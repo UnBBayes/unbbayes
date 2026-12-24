@@ -274,8 +274,9 @@ final class Ui {
 			public void setBounds(int x, int y, int width, int height) {
 				boolean other = width != getWidth();
 				super.setBounds(x, y, width, height);
-				if (other) { // the height depends on it, so the page is laid out once more
+				if (other) { // the height depends on it, so the page is laid out once more, after the layout that is going on
 					revalidate();
+					javax.swing.SwingUtilities.invokeLater(this::revalidate);
 				}
 			}
 
@@ -366,7 +367,7 @@ final class Ui {
 	}
 
 	/** A table whose rows can be chosen, not edited. The arrow keys move between them, Tab leaves the table, and the row that has the keyboard is outlined. */
-	static final class RowTable extends JTable {
+	static class RowTable extends JTable {
 		private static final long serialVersionUID = 1L;
 
 		RowTable(TableModel rows) {
@@ -391,6 +392,27 @@ final class Ui {
 			});
 		}
 
+		/** The colours and sizes of a list on a page. */
+		void style(String name, String spoken, int rowHeight, int... widths) {
+			CanvasPalette p = palette();
+			setName(name);
+			getAccessibleContext().setAccessibleName(spoken);
+			setRowHeight(rowHeight);
+			setShowVerticalLines(false);
+			setShowHorizontalLines(true);
+			setGridColor(p.divider());
+			setBackground(p.nodeFill());
+			setForeground(p.text());
+			setSelectionMode(javax.swing.ListSelectionModel.SINGLE_SELECTION);
+			setSelectionBackground(p.selectionFill());
+			setSelectionForeground(p.text());
+			getTableHeader().setReorderingAllowed(false);
+			getTableHeader().setDefaultRenderer(new HeadCell());
+			for (int i = 0; i < widths.length; i++) {
+				getColumnModel().getColumn(i).setPreferredWidth(widths[i]);
+			}
+		}
+
 		int outlinedRow() {
 			return Math.max(0, getSelectedRow());
 		}
@@ -408,7 +430,8 @@ final class Ui {
 				Graphics2D g = smooth(g0);
 				g.setColor(palette().text());
 				g.setStroke(new BasicStroke(2f));
-				g.draw(new Rectangle2D.Double(1, outlinedRow() * getRowHeight() + 1, getWidth() - 2, getRowHeight() - 3));
+				int row = Math.min(outlinedRow(), getRowCount() - 1);
+				g.draw(new Rectangle2D.Double(1, getCellRect(row, 0, true).y + 1, getWidth() - 2, getRowHeight(row) - 3));
 				g.dispose();
 			}
 		}

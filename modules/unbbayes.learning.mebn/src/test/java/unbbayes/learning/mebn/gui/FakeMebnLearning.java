@@ -34,7 +34,10 @@ import org.json.JSONTokener;
  * is {@code wait}. With {@code --continue} it keeps the steps before STEP and does the rest.</li>
  * <li>{@code tables}: {@code check-data}, with the answers that the real program gave (check-data.json, #3019; python/mebn-learning's
  * test_window_answers.py records them). The name of the tables' folder says which; choices without an answer are an error.</li>
- * <li>{@code tables-wait}: starts to read the tables, as its events say, then waits.</li>
+ * <li>{@code tables} also answers {@code learn-data --estimate-only}: 4 minutes with 2 parents, and with 3 over an hour, which is over the limit.
+ * {@code tables-long} is over it with 2 too, {@code tables-large} needs too much memory with 3, {@code tables-slow} takes a while to say it, and
+ * {@code tables-untimed} can't. Without that option, it is a run that ends well.</li>
+ * <li>{@code tables-wait}: starts to read the tables, as its events say, then waits; it waits with the time, too.</li>
  * <li>{@code sleep}: prints its process id and waits.</li>
  * </ul>
  */
@@ -65,11 +68,19 @@ public final class FakeMebnLearning {
 			Thread.sleep(600000L);
 			return;
 		}
+		if (mode.startsWith("tables") && "learn-data".equals(rest[0])) {
+			if (Arrays.asList(rest).contains("--estimate-only")) {
+				estimate(mode, rest);
+			} else {
+				steps(new File(rest[2]), new String[] { "own", "none", "" }, false);
+			}
+			return;
+		}
 		if (mode.startsWith("tables")) {
 			tables(rest, "tables-wait".equals(mode));
 			return;
 		}
-		File out = new File(arg(rest, "--out"));
+		File out = new File("learn-data".equals(rest[0]) ? rest[2] : arg(rest, "--out"));
 		if (mode.startsWith("own-") || mode.startsWith("check-")) {
 			steps(out, mode.split("-", 3), Arrays.asList(rest).contains("--continue"));
 			return;
@@ -121,6 +132,26 @@ public final class FakeMebnLearning {
 		System.exit(0);
 	}
 
+	private static void estimate(String mode, String[] args) throws Exception {
+		if ("tables-untimed".equals(mode)) {
+			System.exit(1);
+		}
+		if ("tables-slow".equals(mode)) {
+			Thread.sleep(1500);
+		}
+		if ("tables-wait".equals(mode)) {
+			Thread.sleep(600000L);
+		}
+		boolean large = "tables-large".equals(mode), all = "tables-long".equals(mode);
+		JSONObject three = new JSONObject().put("sets", 900).put("seconds", large ? JSONObject.NULL : 4999).put("bytes", large ? 12.2e9 : 2e8);
+		JSONObject two = new JSONObject().put("sets", 90).put("seconds", large ? JSONObject.NULL : all ? 1500 : 250).put("bytes", 1e8);
+		JSONObject over = new JSONObject().put("2", new JSONArray(all ? Arrays.asList("time") : Arrays.asList())).put("3", new JSONArray(Arrays.asList(large ? "memory" : "time")));
+		JSONObject detail = new JSONObject().put("max_parents", Integer.parseInt(arg(args, "--max-parents"))).put("parents", new JSONObject().put("2", two).put("3", three)).put("over_with", over)
+				.put("computer_memory", 16e9);
+		System.err.println(new JSONObject().put("v", 1).put("event", "step").put("step", "estimate").put("state", "done").put("seconds", 0.1).put("detail", detail));
+		System.err.println("{\"v\": 1, \"event\": \"run\", \"state\": \"done\"}");
+	}
+
 	private static void tables(String[] args, boolean waits) throws Exception {
 		String step = "{\"v\": 1, \"event\": \"step\", \"step\": \"check\", \"state\": ";
 		System.err.println(step + "\"running\"}");
@@ -132,10 +163,15 @@ public final class FakeMebnLearning {
 		InputStream recorded = FakeMebnLearning.class.getResourceAsStream("check-data.json");
 		JSONObject said = new JSONObject(new JSONTokener(recorded)).getJSONObject(new File(args[1]).getName());
 		recorded.close();
-		String asked = choices(new JSONObject(new String(Files.readAllBytes(new File(arg(args, "--choices")).toPath()), StandardCharsets.UTF_8)).getJSONArray("choices"));
+		String asked = all(new JSONObject(new String(Files.readAllBytes(new File(arg(args, "--choices")).toPath()), StandardCharsets.UTF_8)));
 		for (Object o : said.getJSONArray("answers")) {
 			JSONObject answer = (JSONObject) o;
-			if (choices(answer.getJSONArray("choices")).equals(asked)) {
+			if (all(answer).equals(asked) && answer.has("error")) {
+				System.err.println("mebn-learning: error: " + answer.getString("error"));
+				System.err.println("{\"v\": 1, \"event\": \"run\", \"state\": \"failed\", \"step\": \"check\", \"exit\": 2, \"reason\": \"bad-input\"}");
+				System.exit(2);
+			}
+			if (all(answer).equals(asked)) {
 				File run = new File(args[2]);
 				if (!run.mkdir()) {
 					throw new IOException("not a new folder: " + run);
@@ -156,6 +192,16 @@ public final class FakeMebnLearning {
 		System.err.println("mebn-learning: error: no recorded answer for " + asked);
 		System.err.println("{\"v\": 1, \"event\": \"run\", \"state\": \"failed\", \"step\": \"check\", \"exit\": 2, \"reason\": \"bad-input\"}");
 		System.exit(2);
+	}
+
+	/** @return the problems' choices and the columns' ones in one spelling; the order of the columns isn't looked at, because the program only follows it */
+	private static String all(JSONObject asked) {
+		Set<String> columns = new TreeSet<String>();
+		for (Object o : asked.optJSONArray("columns") == null ? new JSONArray() : asked.getJSONArray("columns")) {
+			JSONObject c = (JSONObject) o;
+			columns.add(c.getString("table") + "." + c.getString("column") + " as " + c.getString("treat"));
+		}
+		return choices(asked.getJSONArray("choices")) + (columns.isEmpty() ? "" : " " + columns);
 	}
 
 	/** @return choices in one spelling, whatever their order and the order of their fields */
@@ -180,9 +226,9 @@ public final class FakeMebnLearning {
 	}
 
 	private static void steps(File out, String[] mode, boolean goOn) throws Exception {
-		String[] names = "own".equals(mode[0]) ? new String[] { "import", "learn", "export", "test" }
+		String[] names = "own".equals(mode[0]) ? new String[] { "check", "estimate", "import", "test", "learn", "export", "halves", "report" }
 				: new String[] { "check", "copy", "sample", "import", "learn", "export", "record", "compare" };
-		String[] details = { "import", "{\"tables\": 6, \"rows\": 2462, \"columns\": 7}", "learn", "{\"arcs\": 6}", "compare", "{\"recovered\": 4, \"of\": 6}" };
+		String[] details = { "own".equals(mode[0]) ? "check" : "import", "{\"tables\": 6, \"rows\": 2462, \"columns\": 7}", "report", "{\"better\": 5}", "learn", "{\"arcs\": 6}", "compare", "{\"recovered\": 4, \"of\": 6}" };
 		out.mkdirs();
 		write(new File(out, "state.json"), null, "{\"record\": {\"versions\": {\"mebn_learning\": \"0.3.0\"}}}");
 		if (goOn) {
@@ -219,7 +265,9 @@ public final class FakeMebnLearning {
 		}
 		event(out, "{\"v\": 1, \"event\": \"run\", \"state\": \"done\"}");
 		new File(out, "learned").mkdirs();
-		write(new File(out, "original.ubf"), null, "original");
+		if (!"own".equals(mode[0])) { // a run on the user's tables has no original
+			write(new File(out, "original.ubf"), null, "original");
+		}
 		write(new File(out, "learned/learned.ubf"), null, "learned");
 		write(new File(out, "report.md"), null, "# Report\n");
 	}

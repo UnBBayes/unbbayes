@@ -1,0 +1,599 @@
+package unbbayes.learning.mebn.gui;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+
+import java.awt.Component;
+import java.awt.Rectangle;
+import java.awt.event.InputEvent;
+import java.awt.event.KeyEvent;
+import java.awt.event.MouseEvent;
+import java.awt.image.BufferedImage;
+import java.io.File;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
+import java.util.Locale;
+
+import javax.swing.AbstractButton;
+import javax.swing.JComboBox;
+import javax.swing.JComponent;
+import javax.swing.JLabel;
+import javax.swing.JSpinner;
+import javax.swing.JTable;
+import javax.swing.KeyStroke;
+import javax.swing.text.JTextComponent;
+
+import org.json.JSONObject;
+import org.json.JSONTokener;
+import org.junit.Test;
+
+import unbbayes.learning.mebn.gui.resources.Resources_pt;
+
+/** The page <i>Columns</i>, <i>Learning settings…</i>, the question before a long run, and the run that <b>Learn</b> starts (#3019, #3030). */
+public class ColumnsPageTest extends OwnTablesCase {
+
+	/** Opens tables that are fine, and goes on to Columns. */
+	private void columns(String name, String mode) throws Exception {
+		open(name, mode);
+		read();
+		click("main");
+		assertEquals("own.columns", step());
+	}
+
+	private void select(String column) throws Exception {
+		on(() -> {
+			list().setRowSelectionInterval(row(column), row(column));
+			return null;
+		});
+		assertEquals(column, text("inspected"));
+	}
+
+	private JTable list() {
+		return (JTable) Ui.named(w, "columns");
+	}
+
+	private int row(String column) {
+		for (int i = 0; i < list().getRowCount(); i++) {
+			if (column.equals(list().getValueAt(i, 1))) {
+				return i;
+			}
+		}
+		throw new AssertionError(column);
+	}
+
+	/** Presses a key as the list does when it has the keyboard. */
+	private void press(int key, int modifiers) throws Exception {
+		on(() -> {
+			Object name = list().getInputMap(JComponent.WHEN_FOCUSED).get(KeyStroke.getKeyStroke(key, modifiers));
+			assertNotNull("the list knows the key", name);
+			list().getActionMap().get(name).actionPerformed(null);
+			return null;
+		});
+		read();
+	}
+
+	private void tick(String column) throws Exception {
+		select(column);
+		press(KeyEvent.VK_SPACE, 0);
+	}
+
+	private List<String> names() throws Exception {
+		return on(() -> {
+			String[] names = new String[list().getRowCount()];
+			for (int i = 0; i < names.length; i++) {
+				names[i] = list().getValueAt(i, 0) + " " + list().getValueAt(i, 1);
+			}
+			return Arrays.asList(names);
+		});
+	}
+
+	private void type(String field, String value) throws Exception {
+		on(() -> {
+			((JTextComponent) Ui.named(w, field)).setText(value);
+			return null;
+		});
+	}
+
+	/** @return what the list of steps says about one */
+	private String said(int step) throws Exception {
+		return on(() -> w.getModel().saidOf(w.getModel().getPath().steps().get(step)));
+	}
+
+	private RunModel model() throws Exception {
+		return on(w::getModel);
+	}
+
+	private void ended() throws Exception {
+		until(() -> w.getModel().getRun() == StepState.DONE);
+	}
+
+	/** @return the command line of the run that is open */
+	private String command() throws Exception {
+		return on(() -> w.getModel().getLines().get(0));
+	}
+
+	@Test
+	public void eachColumnSaysHowItIsLearnedOrWhyNot() throws Exception {
+		columns("columns", "tables");
+		assertEquals(Arrays.asList("1 | Maker | Plane | Category | 2 | 0 | true", "2 | Size | Plane | Category | 3 | 1 | true", "3 | From | Flight | Category | 6 | 0 | true",
+				"4 | Crew | Flight | Category | 4 | 0 | true", "5 | Delay | Flight | Number | 3 | 0 | true", "\u2013 | Code | Flight | Left out | \u2013 | 0 | false",
+				"\u2013 | Fleet | Flight | Left out | \u2013 | 0 | false", "\u2013 | Day | Flight | Date | \u2013 | 0 | false"), rows("columns"));
+		assertEquals("5 columns to learn, from 2 tables. Takes at least 4 minutes.", text("status"));
+		assertEquals("5 to learn", said(1));
+		assertHas("Order matters: put causes above outcomes.", "Leave a column out if it gives the answer away", "\u2022 At most two parents for each column");
+		select("From");
+		assertEquals("Keeps ATL, BOS, LAX, MCO and ORD. The 4 other values, in 30 rows, become \u201cother\u201d.", text("note"));
+		assertEquals("These become \u201cother\u201d: DEN, JFK, SEA, SFO", text("merged"));
+		assertEquals("Maker, Size", text("canDependOn"));
+		on(() -> {
+			JTable t = list();
+			t.setSize(t.getPreferredSize());
+			t.doLayout();
+			Rectangle cell = t.getCellRect(row("From"), 2, true);
+			String tip = t.getToolTipText(new MouseEvent(t, MouseEvent.MOUSE_MOVED, 0, 0, cell.x + 5, cell.y + 5, 0, false));
+			assertTrue(tip, tip.contains("DEN, JFK, SEA, SFO"));
+			assertTrue("room for what the row says", t.getRowHeight(row("From")) > t.getRowHeight(row("Maker")));
+			return null;
+		});
+		select("Crew");
+		assertEquals("Few different numbers, so each is a state.", text("note"));
+		select("Delay");
+		assertEquals("3 groups: up to 15.1667, 15.1667 to 30.0833, over 30.0833.", text("note"));
+		assertEquals("up to 15.1667", text("state0"));
+		assertHas("33.3%");
+		select("Size");
+		assertHas("Plane \u00b7 12 rows", "66.7%", "missing", "8.3%");
+		select("Code");
+		assertEquals("Looks like an identifier: every row has a different value.", text("note"));
+		select("Fleet");
+		assertEquals("Only one value.", text("note"));
+		assertNull("nothing about its parents", text("canDependOn"));
+		assertHas("Leave a column out if it gives the answer away");
+	}
+
+	@Test
+	public void aColumnIsLeftOutAndTakenInAgain() throws Exception {
+		columns("columns", "tables");
+		tick("Maker");
+		assertEquals(Arrays.asList("\u2013 Maker", "1 Size", "2 From", "3 Crew", "4 Delay", "\u2013 Code", "\u2013 Fleet", "\u2013 Day"), names());
+		assertEquals("4 columns to learn, from 2 tables. Takes at least 4 minutes.", text("status"));
+		assertEquals("You left it out.", text("note"));
+		assertEquals("4 to learn", said(1));
+		assertEquals("the page stays", "own.columns", step());
+		assertEquals("leave-out", saved().getJSONArray("columns").getJSONObject(0).getString("treat"));
+		tick("Maker");
+		assertEquals("as usual again", 0, saved().getJSONArray("columns").length());
+		assertEquals("1 Maker", names().get(0));
+		tick("Code");
+		assertEquals("one that usually isn't learned is a category then", "category", saved().getJSONArray("columns").getJSONObject(0).getString("treat"));
+		assertTrue(names().toString(), names().contains("6 Code"));
+		select("Fleet");
+		press(KeyEvent.VK_SPACE, 0);
+		assertEquals("one value can't be learned, and the program isn't asked", 1, saved().getJSONArray("columns").length());
+		assertNull(text("refused"));
+		on(() -> { // a click
+			JTable t = list();
+			t.setSize(t.getPreferredSize());
+			t.doLayout();
+			Rectangle cell = t.getCellRect(row("Code"), 6, true);
+			t.dispatchEvent(new MouseEvent(t, MouseEvent.MOUSE_CLICKED, 0, 0, cell.x + 15, cell.y + 15, 1, false, MouseEvent.BUTTON1));
+			return null;
+		});
+		until(() -> Ui.named(w, "status") != null && ((JLabel) Ui.named(w, "status")).getText().endsWith("."));
+		assertTrue(names().toString(), names().contains("\u2013 Code"));
+	}
+
+	@Test
+	public void withFewerThanTwoColumnsThereIsNothingToLearn() throws Exception {
+		columns("columns", "tables");
+		for (String c : new String[] { "Maker", "Delay", "Size" }) {
+			assertTrue(canClick("main"));
+			tick(c);
+		}
+		assertEquals("2 columns to learn, from 1 table. Takes at least 4 minutes.", text("status"));
+		tick("From");
+		assertEquals("Tick at least two columns.", text("status"));
+		assertFalse(canClick("main"));
+		assertEquals("the page stays", "own.columns", step());
+	}
+
+	@Test
+	public void aTreatmentThatDoesNotFitIsRefusedInWords() throws Exception {
+		columns("columns", "tables");
+		select("From");
+		pick("treatAs", "Number");
+		assertEquals("It can't be a number: \u201cDEN\u201d isn't one.", text("refused"));
+		assertEquals("nothing changed", "Category", on(() -> ((JComboBox<?>) Ui.named(w, "treatAs")).getSelectedItem()));
+		assertFalse("and nothing is kept", saved().has("columns"));
+		select("Fleet");
+		pick("treatAs", "Category");
+		assertEquals("It has only one value, so there is nothing to learn.", text("refused"));
+		assertTrue(canClick("main"));
+		select("Delay");
+		assertNull("it is about the other column", text("refused"));
+		pick("treatAs", "Category");
+		assertEquals("Category", on(() -> list().getValueAt(row("Delay"), 3)));
+		select("From");
+		assertNull("the next change takes it away", text("refused"));
+	}
+
+	@Test
+	public void theOrderIsTheUsersAndTheKeyboardIsEnough() throws Exception {
+		columns("columns", "tables");
+		select("Crew");
+		press(KeyEvent.VK_UP, InputEvent.ALT_MASK);
+		press(KeyEvent.VK_UP, InputEvent.ALT_MASK);
+		press(KeyEvent.VK_UP, InputEvent.ALT_MASK);
+		press(KeyEvent.VK_UP, InputEvent.ALT_MASK); // it is the first one already
+		assertEquals(Arrays.asList("1 Crew", "2 Maker", "3 Size", "4 From", "5 Delay"), names().subList(0, 5));
+		assertEquals("the row goes along", "Crew", text("inspected"));
+		assertEquals("Nothing: no column above it is close enough.", text("canDependOn"));
+		press(KeyEvent.VK_DOWN, InputEvent.ALT_MASK);
+		assertEquals("2 Crew", names().get(1));
+		assertEquals("Maker", text("canDependOn"));
+		assertEquals("own.columns", step());
+		List<String> order = TablesCheck.strings(saved().getJSONArray("order"));
+		assertEquals(Arrays.asList("Plane.Maker", "Flight.Crew", "Plane.Size"), order.subList(0, 3));
+		assertTrue("every column has a place, also one that isn't learned now", order.containsAll(Arrays.asList("Flight.Code", "Flight.Day", "Flight.Plane")));
+		tick("Maker");
+		assertEquals("what is left out keeps its place", Arrays.asList("\u2013 Maker", "1 Crew", "2 Size"), names().subList(0, 3));
+		drag("Delay", "Maker");
+		assertEquals(Arrays.asList("1 Delay", "\u2013 Maker", "2 Crew"), names().subList(0, 3));
+		click("back");
+		assertEquals("the choices about the columns don't close the page", true, canClick("step.own.columns"));
+	}
+
+	private void drag(String from, String to) throws Exception {
+		on(() -> {
+			JTable t = list();
+			t.setSize(t.getPreferredSize());
+			t.doLayout();
+			Rectangle a = t.getCellRect(row(from), 0, true), b = t.getCellRect(row(to), 0, true);
+			t.setRowSelectionInterval(row(from), row(from));
+			for (Object listener : t.getMouseListeners()) {
+				if (listener.getClass().getName().contains("ColumnsPage")) { // Swing's own one needs a screen
+					java.awt.event.MouseAdapter mouse = (java.awt.event.MouseAdapter) listener;
+					mouse.mousePressed(new MouseEvent(t, MouseEvent.MOUSE_PRESSED, 0, InputEvent.BUTTON1_DOWN_MASK, a.x + 12, a.y + 12, 1, false, MouseEvent.BUTTON1));
+					mouse.mouseDragged(new MouseEvent(t, MouseEvent.MOUSE_DRAGGED, 0, InputEvent.BUTTON1_DOWN_MASK, b.x + 12, b.y + 12, 1, false, MouseEvent.BUTTON1));
+					mouse.mouseReleased(new MouseEvent(t, MouseEvent.MOUSE_RELEASED, 0, 0, b.x + 12, b.y + 12, 1, false, MouseEvent.BUTTON1));
+				}
+			}
+			return null;
+		});
+		read();
+	}
+
+	@Test
+	public void theSettingsAreKeptAndTheLimitFollowsThem() throws Exception {
+		columns("columns", "tables");
+		click("learningSettings");
+		assertHas("Learning settings", "2 \u00b7 takes at least 4 minutes", "3 \u00b7 takes at least 1 hour 20 minutes", "3 can predict better, but makes bigger tables.");
+		assertTrue(picked("parents2"));
+		type("seed", "x");
+		assertFalse("not a number", canClick("main"));
+		type("seed", "7");
+		type("fewestCases", "30");
+		click("parents3");
+		click("cancelSettings");
+		assertHas("\u2022 At most two parents for each column");
+		assertFalse("Cancel keeps nothing", new File(place(), "my-settings.json").exists());
+		click("learningSettings");
+		type("seed", "7");
+		type("fewestCases", "30");
+		click("parents3");
+		click("main");
+		assertHas("\u2022 At most three parents for each column");
+		assertEquals("5 columns to learn, from 2 tables. Takes at least 1 hour 20 minutes.", text("status"));
+		columns("columns", "tables"); // opened again
+		click("learningSettings");
+		assertTrue(picked("parents3"));
+		assertEquals("30", on(() -> ((JTextComponent) Ui.named(w, "fewestCases")).getText()));
+		on(() -> { // Esc
+			ColumnsCard card = (ColumnsCard) Ui.named(w, "settingsCard");
+			card.getActionMap().get(card.getInputMap(JComponent.WHEN_ANCESTOR_OF_FOCUSED_COMPONENT).get(KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0))).actionPerformed(null);
+			return null;
+		});
+		assertNull(on(() -> Ui.named(w, "settingsCard")));
+	}
+
+	@Test
+	public void withSeveralDatesTheUserPicksOne() throws Exception {
+		columns("dates", "tables");
+		assertEquals("Choose which dates to test on.", text("status"));
+		assertFalse(canClick("main"));
+		pick("date", "Sale.Day, from 2024-01-01 to 2024-12-05");
+		assertEquals("2 columns to learn, from 2 tables. Takes at least 4 minutes.", text("status"));
+		click("learningSettings");
+		assertHas("Test on the last", "of 12");
+		assertEquals((Object) 4, on(() -> ((JSpinner) Ui.named(w, "testPeriods")).getValue()));
+		pick("period", "weeks");
+		assertHas("of 19");
+		on(() -> {
+			((JSpinner) Ui.named(w, "testPeriods")).setValue(3);
+			return null;
+		});
+		click("main");
+		click("main"); // Learn
+		ended();
+		assertTrue(command(), command().contains("--max-parents 2 --date Sale.Day --period week --test-periods 3 --seed 0 --min-support 20 --go-ahead"));
+		columns("dates", "tables");
+		pick("date", "None: test on random rows");
+		assertEquals("random rows have no periods", Arrays.asList("--max-parents", "2", "--date", "none"),
+				LearnSettings.fromJson(new JSONObject(new String(Files.readAllBytes(new File(place(), "my-settings.json").toPath()), StandardCharsets.UTF_8))).plan());
+	}
+
+	@Test
+	public void learnStartsARunBesideTheTables() throws Exception {
+		columns("columns", "tables");
+		tick("Maker");
+		click("main");
+		ended();
+		File dir = new File(tmp.getRoot(), "columns-learned");
+		assertTrue(new File(dir, "learned/learned.ubf").isFile());
+		assertTrue(command(), command().contains("learn-data " + new File(tmp.getRoot(), "columns").getAbsolutePath() + " " + dir.getAbsolutePath() + " --choices "));
+		assertEquals("own.quality", step());
+		assertEquals("4 to learn", said(1));
+		assertEquals("2 tables, 192 rows", said(0));
+		File first = choicesOf(0);
+		String asked = new String(Files.readAllBytes(first.toPath()), StandardCharsets.UTF_8);
+		assertTrue(asked, asked.contains("\"Maker\""));
+		assertFalse("the choices aren't in the run folder, which is made to be shared", first.getPath().startsWith(dir.getPath()));
+		click("step.own.columns");
+		tick("Maker");
+		assertEquals("the run keeps what it was started with", asked, new String(Files.readAllBytes(first.toPath()), StandardCharsets.UTF_8));
+		click("main");
+		until(() -> new File(tmp.getRoot(), "columns-learned-2/learned/learned.ubf").isFile());
+		ended();
+		assertEquals("a new run in a new folder", (Object) 2, on(() -> new RunFolders(new File(tmp.getRoot(), "runs.jsonl")).list().size()));
+		on(() -> {
+			w.showStart();
+			return null;
+		});
+		until(() -> now() == null);
+		RunFolders.Run old = on(() -> new RunFolders(new File(tmp.getRoot(), "runs.jsonl")).list().get(1));
+		reopen(old);
+		click("step.own.columns");
+		until(() -> Ui.named(w, "columns") != null);
+		read();
+		assertEquals("the first run's own choices", "\u2013 Maker", names().get(0));
+		assertFalse("which aren't the user's last ones", saved().getJSONArray("columns").length() > 0);
+	}
+
+	private File choicesOf(int run) throws Exception {
+		return on(() -> ((OwnDataRequest) new RunFolders(new File(tmp.getRoot(), "runs.jsonl")).list().get(run).getRequest()).getChoices());
+	}
+
+	private void reopen(RunFolders.Run run) throws Exception {
+		on(() -> {
+			java.lang.reflect.Method open = LearningWindow.class.getDeclaredMethod("open", RunModel.class, RunFolder.class, LearnRun.class);
+			open.setAccessible(true);
+			java.lang.reflect.Method made = LearningWindow.class.getDeclaredMethod("learnRun", RunModel.class, RunRequest.class);
+			made.setAccessible(true);
+			RunModel model = run.toModel();
+			open.invoke(w, model, new RunFolder(run.getDir()), made.invoke(w, model, run.getRequest()));
+			return null;
+		});
+	}
+
+	@Test
+	public void aRunWhoseTablesAreGoneSaysSo() throws Exception {
+		columns("columns", "tables");
+		click("main");
+		ended();
+		on(() -> {
+			w.showStart();
+			return null;
+		});
+		File source = new File(tmp.getRoot(), "columns");
+		assertTrue(source.renameTo(new File(tmp.getRoot(), "moved")));
+		reopen(on(() -> new RunFolders(new File(tmp.getRoot(), "runs.jsonl")).list().get(0)));
+		click("step.own.columns");
+		assertHas("These tables aren't there any more: " + source.getPath());
+	}
+
+	@Test
+	public void aLongRunAsksFirst() throws Exception {
+		columns("columns", "tables");
+		click("learningSettings");
+		click("parents3");
+		click("main");
+		click("main");
+		assertEquals("This will take at least 1 hour 20 minutes", text("cardTitle"));
+		assertEquals("That is with 3 parents for each column. With 2, it takes at least 4 minutes.", text("line0"));
+		assertEquals("You can keep using UnBBayes while it runs, and stop it at any time.", text("line1"));
+		click("backToColumns");
+		assertEquals("nothing has started", StepState.AVAILABLE, model().getRun());
+		assertFalse(new File(tmp.getRoot(), "columns-learned").exists());
+		click("main");
+		click("useTwo");
+		ended();
+		assertTrue(command(), command().contains("--max-parents 2"));
+		click("step.own.columns");
+		assertHas("\u2022 At most two parents for each column");
+		click("learningSettings");
+		click("parents3");
+		click("main");
+		click("main");
+		assertHas("Learn with 3");
+		click("main");
+		ended();
+		assertTrue(command(), command().contains("--max-parents 3"));
+	}
+
+	@Test
+	public void twoParentsCanBeLongToo() throws Exception {
+		columns("columns", "tables-long");
+		click("main");
+		assertEquals("This will take at least 25 minutes", text("cardTitle"));
+		assertEquals("Learning fewer columns takes less time.", text("line0"));
+		assertHas("Learn anyway");
+		assertNull("there is no smaller number", on(() -> Ui.named(w, "useTwo")));
+		click("backToColumns");
+		click("learningSettings");
+		click("parents3");
+		click("main");
+		click("main");
+		click("useTwo");
+		assertEquals("it asks again with the new numbers", "This will take at least 25 minutes", text("cardTitle"));
+		assertEquals(StepState.AVAILABLE, model().getRun());
+		click("main");
+		ended();
+	}
+
+	@Test
+	public void aRunThatNeedsMuchMemoryAsksFirst() throws Exception {
+		columns("columns", "tables-large");
+		assertEquals("5 columns to learn, from 2 tables. Time not known.", text("status"));
+		click("learningSettings");
+		click("parents3");
+		click("main");
+		click("main");
+		assertEquals("This needs about 12 GB of memory", text("cardTitle"));
+		assertEquals("That is with 3 parents for each column.", text("line0"));
+		assertEquals("This computer has 16 GB. Other programs may become slow, or learning may stop.", text("line1"));
+	}
+
+	@Test
+	public void learnCanBePressedBeforeTheTimeIsKnown() throws Exception {
+		open("columns", "tables-slow");
+		read();
+		on(() -> {
+			((AbstractButton) Ui.named(w, "main")).doClick(0);
+			assertEquals("5 columns to learn, from 2 tables. Working out the time\u2026", ((JLabel) Ui.named(w, "status")).getText());
+			assertTrue(Ui.named(w, "main").isEnabled());
+			((AbstractButton) Ui.named(w, "main")).doClick(0);
+			assertFalse("once is enough", Ui.named(w, "main").isEnabled());
+			assertEquals("it waits", StepState.AVAILABLE, w.getModel().getRun());
+			return null;
+		});
+		ended();
+	}
+
+	@Test
+	public void aTimeThatIsNotKnownStopsNothing() throws Exception {
+		columns("columns", "tables-untimed");
+		assertEquals("5 columns to learn, from 2 tables. Time not known.", text("status"));
+		click("main");
+		ended();
+	}
+
+	/** A program that asks for the time and quits as UnBBayes does: nobody closes the page. */
+	public static final class Quits {
+		public static void main(String[] args) throws Exception {
+			TimeCheck time = new TimeCheck(new File(args[0]), LearnMTheoryTest.fake("tables-wait"), () -> System.out.println("answered"));
+			time.ask(new JSONObject("{'v': 1, 'choices': []}"), LearnSettings.USUAL);
+			File temp = new File(System.getProperty("java.io.tmpdir"));
+			while (temp.list((dir, name) -> name.startsWith("mebn-learning-choices")).length == 0) {
+				Thread.sleep(10);
+			}
+			Thread.sleep(Long.parseLong(args[1]));
+			System.out.println("there");
+			System.exit(0);
+		}
+	}
+
+	/** The program would go on for minutes, and its file has the names of the user's columns. */
+	@Test
+	public void quittingStopsTheProgramThatWorksOutTheTime() throws Exception {
+		File temp = tmp.newFolder("temp"), source = tmp.newFolder("mine");
+		for (String after : new String[] { "0", "1000" }) {
+			Process p = new ProcessBuilder(FakeMebnLearning.java(), "-Djava.awt.headless=true", "-Djava.io.tmpdir=" + temp, "-cp", System.getProperty("java.class.path"), Quits.class.getName(), source.getPath(), after)
+					.redirectErrorStream(true).start();
+			p.getOutputStream().close();
+			java.util.Scanner said = new java.util.Scanner(p.getInputStream(), "UTF-8").useDelimiter("\\A");
+			String all = said.hasNext() ? said.next() : "";
+			assertEquals(all, 0, p.waitFor());
+			assertTrue(all, all.contains("there") && !all.contains("answered"));
+			assertEquals("after " + after, 0, temp.list((dir, name) -> name.startsWith("mebn-learning-choices")).length);
+		}
+	}
+
+	@Test
+	public void theTimeIsRoundedDownAsTheProgramDoes() throws Exception {
+		ColumnWords say = new ColumnWords(new DataWords(words, Locale.ENGLISH), Locale.ENGLISH), diga = new ColumnWords(new DataWords(new Resources_pt(), new Locale("pt")), new Locale("pt", "BR"));
+		assertEquals("less than a minute", say.time(59.9));
+		assertEquals("at least 1 minute", say.time(60));
+		assertEquals("at least 10 minutes", say.time(659));
+		assertEquals("at least 10 minutes", say.time(899));
+		assertEquals("at least 1 hour 20 minutes", say.time(4999));
+		assertEquals("at least 2 hours", say.time(7300));
+		assertEquals("pelo menos 1 hora e 20 minutos", diga.time(4999));
+		assertEquals("12 GB", say.memory(12.2e9));
+		assertEquals("300 MB", say.memory(3e8));
+	}
+
+	/** The words of owndata.group_names, with its own test's numbers. */
+	@Test
+	public void groupsAreNamedAsTheProgramNamesThem() throws Exception {
+		ColumnWords say = new ColumnWords(new DataWords(words, Locale.ENGLISH), Locale.ENGLISH), diga = new ColumnWords(new DataWords(new Resources_pt(), new Locale("pt")), new Locale("pt", "BR"));
+		assertEquals("3 groups: up to 1,500,000, 1,500,000 to 2,000,000, over 2,000,000.", say.note(number("[1500000.0, 2000000.5]")));
+		assertEquals("3 groups: up to 1999, 1999 to 2005, over 2005.", say.note(number("[1999.0, 2005.0]").put("years", true)));
+		assertEquals("3 groups: up to 0.1234567, 0.1234567 to 0.1234568, over 0.1234568.", say.note(number("[0.1234567, 0.1234568]")));
+		assertEquals("2 grupos: até 28,67, acima de 28,67.", diga.note(number("[28.67]")));
+		assertEquals("1 group: any number.", say.note(number("[]")));
+	}
+
+	private static JSONObject number(String cuts) {
+		return new JSONObject("{\"learn\": true, \"reason\": \"numbers\", \"cuts\": " + cuts + "}");
+	}
+
+	/** <i>Decide…</i> goes through every table with a link that waits (reviewer on #3614). */
+	@Test
+	public void decideGoesOnToTheNextTable() throws Exception {
+		open("waiting");
+		click("decideLinks");
+		assertHas("Keys of Repair");
+		click("main");
+		until(() -> Ui.named(w, "keysOf") != null && "Visit".equals(((JComboBox<?>) Ui.named(w, "keysOf")).getSelectedItem()));
+		assertHas("Keys of Visit");
+	}
+
+	/** Every page is painted in both languages; a missing word would throw. */
+	@Test
+	public void thePageIsPainted() throws Exception {
+		columns("columns", "tables");
+		for (String part : new String[] { null, "learningSettings" }) {
+			if (part != null) {
+				click(part);
+			}
+			on(() -> {
+				w.setSize(1100, 800);
+				layOut(w);
+				BufferedImage image = new BufferedImage(1100, 800, BufferedImage.TYPE_INT_RGB);
+				w.paint(image.getGraphics());
+				return null;
+			});
+		}
+		JSONObject recorded;
+		try (InputStream in = OwnTablesCase.class.getResourceAsStream("check-data.json")) {
+			recorded = new JSONObject(new JSONTokener(in));
+		}
+		ColumnWords diga = new ColumnWords(new DataWords(new Resources_pt(), new Locale("pt")), new Locale("pt", "BR"));
+		StringBuilder all = new StringBuilder();
+		for (JSONObject c : TablesCheck.objects(recorded.getJSONObject("columns").getJSONArray("answers").getJSONObject(0).getJSONObject("check").getJSONArray("columns"))) {
+			if (!Arrays.asList("key", "link").contains(c.getString("reason"))) {
+				all.append(diga.kind(c)).append(": ").append(diga.note(c)).append('\n');
+			}
+		}
+		assertTrue(all.toString(), all.toString().contains("Categoria: Mantém ATL, BOS, LAX, MCO e ORD. Os outros 4 valores, em 30 linhas, viram \u201cother\u201d."));
+		assertEquals("Não pode ser um número: \u201cnew\u201d não é.", diga.refused("choices: Machine.Age can't be a number: 'new' isn't one"));
+		assertEquals("Machine.Age", ColumnWords.refusedColumn("choices: Machine.Age can't be a number: 'new' isn't one"));
+		assertEquals(Collections.emptyList(), diga.states(new JSONObject()));
+	}
+
+	private static void layOut(java.awt.Container c) {
+		c.doLayout();
+		for (Component child : c.getComponents()) {
+			if (child instanceof java.awt.Container) {
+				layOut((java.awt.Container) child);
+			}
+		}
+	}
+}

@@ -1,0 +1,126 @@
+package unbbayes.learning.mebn.gui;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+
+import org.json.JSONObject;
+
+/** What <i>Learning settings…</i> holds (#3019), with the program's own defaults. It is saved with the run. Immutable. */
+final class LearnSettings {
+
+	static final int FEWEST_PARENTS = 2, MOST_PARENTS = 3;
+	/** Instead of a column of dates: the test hides random rows. */
+	static final String RANDOM_ROWS = "none";
+	static final LearnSettings USUAL = new LearnSettings(FEWEST_PARENTS, 20, 0, null, null, 0);
+
+	private final int parents;
+	private final int fewestCases;
+	private final long seed;
+	private final String date;
+	private final String period;
+	private final int testPeriods;
+
+	private LearnSettings(int parents, int fewestCases, long seed, String date, String period, int testPeriods) {
+		this.parents = parents;
+		this.fewestCases = fewestCases;
+		this.seed = seed;
+		this.date = date;
+		this.period = period;
+		this.testPeriods = testPeriods;
+	}
+
+	int getParents() {
+		return parents;
+	}
+
+	/** @return a warning is shown for a table row that was learned from fewer cases */
+	int getFewestCases() {
+		return fewestCases;
+	}
+
+	long getSeed() {
+		return seed;
+	}
+
+	/** @return the column that orders the rows, as {@code Table.column}, {@link #RANDOM_ROWS}, or null when the user hasn't said */
+	String getDate() {
+		return date;
+	}
+
+	/** @return {@code month}, {@code week} or {@code day}, or null for what fits the dates */
+	String getPeriod() {
+		return period;
+	}
+
+	/** @return how many periods are the test, or 0 for the usual part */
+	int getTestPeriods() {
+		return testPeriods;
+	}
+
+	LearnSettings withParents(int n) {
+		return new LearnSettings(n, fewestCases, seed, date, period, testPeriods);
+	}
+
+	LearnSettings withCasesAndSeed(int cases, long newSeed) {
+		return new LearnSettings(parents, cases, newSeed, date, period, testPeriods);
+	}
+
+	/** Another date has other periods. */
+	LearnSettings withDate(String column) {
+		return column == null ? date == null ? this : new LearnSettings(parents, fewestCases, seed, null, null, 0)
+				: column.equals(date) ? this : new LearnSettings(parents, fewestCases, seed, column, null, 0);
+	}
+
+	LearnSettings withPeriods(String unit, int test) {
+		return new LearnSettings(parents, fewestCases, seed, date, unit, unit == null ? 0 : test);
+	}
+
+	/** @return the options of {@code learn-data} that decide how long it takes */
+	List<String> plan() {
+		List<String> argv = new ArrayList<String>(Arrays.asList("--max-parents", Integer.toString(parents)));
+		if (date != null) {
+			argv.addAll(Arrays.asList("--date", date));
+		}
+		if (period != null && !RANDOM_ROWS.equals(date)) {
+			argv.addAll(Arrays.asList("--period", period));
+			if (testPeriods > 0) {
+				argv.addAll(Arrays.asList("--test-periods", Integer.toString(testPeriods)));
+			}
+		}
+		return argv;
+	}
+
+	/** @return all the options of {@code learn-data} */
+	List<String> argv() {
+		List<String> argv = plan();
+		argv.addAll(Arrays.asList("--seed", Long.toString(seed), "--min-support", Integer.toString(fewestCases)));
+		return argv;
+	}
+
+	JSONObject toJson() {
+		return new JSONObject().put("parents", parents).put("fewest_cases", fewestCases).put("seed", seed).putOpt("date", date).putOpt("period", period)
+				.put("test_periods", testPeriods);
+	}
+
+	/** @return the settings that {@link #toJson} wrote; what is missing or can't be is as usual */
+	static LearnSettings fromJson(JSONObject json) {
+		if (json == null) {
+			return USUAL;
+		}
+		String period = json.optString("period", null);
+		int parents = json.optInt("parents", USUAL.parents), cases = json.optInt("fewest_cases", USUAL.fewestCases);
+		return new LearnSettings(parents == MOST_PARENTS ? parents : USUAL.parents, cases < 0 ? USUAL.fewestCases : cases, Math.max(0, json.optLong("seed", USUAL.seed)),
+				json.optString("date", null), Arrays.asList("month", "week", "day").contains(period) ? period : null, Math.max(0, json.optInt("test_periods")));
+	}
+
+	@Override
+	public boolean equals(Object o) {
+		return o instanceof LearnSettings && ((LearnSettings) o).toJson().similar(toJson());
+	}
+
+	@Override
+	public int hashCode() {
+		return parents * 31 + (int) seed;
+	}
+}

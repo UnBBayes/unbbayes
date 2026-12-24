@@ -12,7 +12,7 @@ from pathlib import Path
 
 from test_owndata import folder, pick
 
-from mebn_learning.owndata import CHECK_FILE, LEFT_OUT_FILE, check_to_folder
+from mebn_learning.owndata import CHECK_FILE, LEFT_OUT_FILE, DataCheckError, check_to_folder
 
 ANSWERS = (
     Path(__file__).resolve().parents[3]
@@ -56,7 +56,31 @@ def _reading(key: list[str], *links: list[str], **more) -> dict:
     return pick("no-key", "Reading", [], "choose-key", key=key, **more)
 
 
-# Each case: the tables, their links (None: no database.json, so no keys are stated either), and the choices asked for, one list for each answer
+def _treat(*columns: str) -> dict:
+    """Column choices, written as ``Flight.Delay as category``."""
+    said = [c.split(" as ") for c in columns]
+    return {"columns": [{"table": n.split(".")[0], "column": n.split(".")[1], "treat": t} for n, t in said]}
+
+
+# Nine airports, so the five most frequent stay; at most six different numbers; a real number; and what isn't learned as it is
+FLIGHTS = _rows(
+    "id,Plane,From,Crew,Delay,Code,Fleet,Day",
+    180,
+    lambda i: (
+        f"f{i}",
+        f"p{i % 12}",
+        ["ATL", "BOS", "LAX", "MCO", "ORD"][i % 5] if i % 6 else ["DEN", "JFK", "SEA", "SFO"][i // 6 % 4],
+        2 + i % 4,
+        round((i * 37 % 180) / 4 + 0.25, 2),
+        f"x{i * 7}",
+        "one",
+        f"2024-{1 + i // 15:02d}-{1 + i % 15:02d}",
+    ),
+)
+PLANES = _rows("id,Maker,Size", 12, lambda i: (f"p{i}", "ab"[i % 2], "" if i == 3 else "large" if i % 3 else "small"))
+
+# Each case: the tables, their links (None: no database.json, so no keys are stated either), and the choices asked for, for each answer: a list for the problems, or
+# a dict with the ``columns`` too
 CASES: dict[str, tuple] = {
     "plain": (PLAIN, [("Sale", "Shop", "Shop")], [[]]),
     "gaps": (
@@ -106,6 +130,28 @@ CASES: dict[str, tuple] = {
             ],
         ],
     ),
+    # Two tables with a link that waits, so *Decide…* goes on to the second one
+    "waiting": (
+        {
+            "Machine": MACHINES,
+            "Repair": _rows("id,Machine,Cost", 16, lambda i: (f"r{i}", f"m{i % 6}", "ab"[i % 2])),
+            "Visit": _rows("id,Machine,Kind", 16, lambda i: (f"v{i}", f"m{i % 6}", "cd"[i % 2])),
+        },
+        [],
+        [
+            [],
+            [
+                pick(
+                    "no-key",
+                    "Repair",
+                    [],
+                    "choose-key",
+                    key=["id"],
+                    links=[{"columns": ["Machine"], "references": "Machine"}],
+                )
+            ],
+        ],
+    ),
     # The machine of a repair is in two proposed links, one of them with the day
     "twolinks": (
         {
@@ -121,6 +167,35 @@ CASES: dict[str, tuple] = {
                 pick("no-key", "Repair", [], "choose-key", key=["id"]),
             ]
         ],
+    ),
+    "columns": (
+        {"Plane": PLANES, "Flight": FLIGHTS},
+        [("Flight", "Plane", "Plane")],
+        [
+            [],
+            _treat("Plane.Maker as leave-out"),
+            _treat("Flight.Delay as category"),
+            _treat("Flight.From as number"),
+            _treat("Flight.Fleet as category"),
+            _treat("Flight.Code as category"),
+            _treat("Flight.Code as leave-out"),
+            _treat("Flight.Crew as number"),
+            _treat("Plane.Maker as leave-out", "Flight.Delay as leave-out"),
+            _treat("Plane.Maker as leave-out", "Flight.Delay as leave-out", "Plane.Size as leave-out"),
+            _treat(*(f"{c} as leave-out" for c in ("Plane.Maker", "Flight.Delay", "Plane.Size", "Flight.From"))),
+        ],
+    ),
+    "dates": (
+        {
+            "Shop": _rows("id,Size,Opened", 6, lambda i: (f"s{i}", "big" if i % 2 else "small", f"20{10 + i}-03-01")),
+            "Sale": _rows(
+                "id,Shop,Paid,Day",
+                60,
+                lambda i: (f"c{i}", f"s{i % 6}", "card" if i % 3 else "cash", f"2024-{1 + i // 5:02d}-{1 + i % 5:02d}"),
+            ),
+        },
+        [("Sale", "Shop", "Shop")],
+        [[]],
     ),
     "broken": ({"Shop": [*SHOPS[:3], "s2,big,extra", *SHOPS[4:]]}, [], [[]]),
     "empty": ({}, None, [[]]),
@@ -138,13 +213,19 @@ def _answers(tmp_path: Path) -> dict:
         said[name] = {"files": sorted(p.name for p in src.iterdir()), "answers": []}
         for i, choices in enumerate(asked):
             mine = at / "mine.json"
-            mine.write_text(json.dumps({"v": 1, "choices": choices}))
-            check_to_folder(src, at / str(i), mine)
+            asked_for = choices if isinstance(choices, dict) else {"choices": choices}
+            asked_for = {"choices": [], **asked_for}
+            mine.write_text(json.dumps({"v": 1, **asked_for}))
+            try:
+                check_to_folder(src, at / str(i), mine)
+            except DataCheckError as e:
+                said[name]["answers"].append({**asked_for, "error": str(e)})
+                continue
             check = json.loads((at / str(i) / CHECK_FILE).read_text())
             check["source"] = name
             check["inputs"] = dict.fromkeys(check["inputs"], "")
             left = (at / str(i) / LEFT_OUT_FILE).read_text()
-            said[name]["answers"].append({"choices": choices, "check": check, "left_out": left})
+            said[name]["answers"].append({**asked_for, "check": check, "left_out": left})
     return said
 
 
@@ -177,3 +258,10 @@ def test_the_cases_have_what_the_windows_tests_need(tmp_path):
         [True, False],
     ]
     assert check("broken")["files_not_read"][0]["line"] == 4
+    columns = {c["column"]: c for c in check("columns")["columns"]}
+    assert columns["From"]["other"]["different"] == 4 and len(columns["From"]["states"]) == 6
+    assert columns["Crew"]["reason"] == "few-numbers" and len(columns["Delay"]["cuts"]) == 2
+    assert [columns[c]["reason"] for c in ("Code", "Fleet", "Day")] == ["identifier", "one-value", "date"]
+    refused = [a["error"] for a in said["columns"]["answers"] if "error" in a]
+    assert len(refused) == 2 and "can't be a number" in refused[0] and "only one value" in refused[1]
+    assert [d["column"] for d in check("dates")["dates"]] == ["Opened", "Day"]

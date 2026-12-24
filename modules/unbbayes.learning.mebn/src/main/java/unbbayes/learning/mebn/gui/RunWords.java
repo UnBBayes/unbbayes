@@ -43,7 +43,7 @@ final class RunWords {
 			return largest == null ? words.getString("fromCheck")
 					: format("fromCheckSizes", number(sizes.optInt(largest)), largest, String.valueOf(run.getRecord().optLong("seed")));
 		}
-		JSONObject read = model == null ? new JSONObject() : model.programStep("import").getDetail();
+		JSONObject read = model == null ? new JSONObject() : model.programStep("check").getDetail();
 		return read.has("tables") && read.has("rows") ? format("fromOwnSizes", number(read.optInt("tables")), number(read.optInt("rows")))
 				: words.getString("fromOwn");
 	}
@@ -103,7 +103,7 @@ final class RunWords {
 	}
 
 	private String result(String step, JSONObject detail) {
-		if ("import".equals(step) && detail.has("tables") && detail.has("rows") && detail.has("columns")) {
+		if (("import".equals(step) || "check".equals(step)) && detail.has("tables") && detail.has("rows") && detail.has("columns")) {
 			return format("phaseTables", number(detail.optInt("tables")), number(detail.optInt("rows")), number(detail.optInt("columns")));
 		}
 		if ("learn".equals(step) && detail.has("arcs")) {
@@ -113,6 +113,9 @@ final class RunWords {
 		if ("compare".equals(step) && detail.has("recovered") && detail.has("of")) {
 			return format("resultRecovered", number(detail.optInt("recovered")), number(detail.optInt("of")));
 		}
+		if ("report".equals(step) && detail.has("better")) {
+			return format("phaseBetter", detail.optInt("better"));
+		}
 		return "export".equals(step) ? "learned.ubf" : null;
 	}
 
@@ -121,6 +124,8 @@ final class RunWords {
 		String of = !detail.has("of") ? null : number(detail.optInt("of")), at = null;
 		if (of != null && detail.has("round")) {
 			at = format(detail.optInt("of") == 5 ? "phaseRoundOfFive" : "phaseRound", number(detail.optInt("round")), of);
+		} else if (of != null && detail.has("half")) {
+			at = format("phaseHalf", number(detail.optInt("half")), of);
 		} else if (of != null && detail.has("question")) {
 			at = format("phaseQuestion", number(detail.optInt("question")), of);
 		} else if (of != null && detail.has("column")) {

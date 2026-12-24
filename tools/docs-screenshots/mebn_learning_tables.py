@@ -59,6 +59,66 @@ def factory(folder: Path) -> None:
     (folder / "database.json").write_text(json.dumps(stated, indent=1), encoding="utf-8")
 
 
+def flights(folder: Path) -> None:
+    """Nine airports, few different numbers, numbers, an identifier, one value, empty cells, and two columns of dates."""
+    shutil.rmtree(folder, ignore_errors=True)
+    folder.mkdir()
+    planes = [f"p{i}" for i in range(1, 41)]
+    old = {p: rng.random() < 0.4 for p in planes}
+    write(
+        folder / "Plane.csv",
+        [["id", "Maker", "Age", "Bought"]]
+        + [
+            [
+                p,
+                rng.choice(["Airbus", "Boeing", "Embraer"]),
+                "old" if old[p] else "new",
+                f"20{rng.randint(10, 22)}-0{rng.randint(1, 9)}-15",
+            ]
+            for p in planes
+        ],
+    )
+    airports, often = ["ATL", "LAX", "ORD", "MCO", "BOS", "SEA", "SFO", "DEN", "JFK"], [30, 22, 16, 13, 10, 3, 3, 2, 1]
+    rows = []
+    for i in range(1, 901):
+        p, origin = rng.choice(planes), rng.choices(airports, often)[0]
+        delay = round(max(0, rng.gauss(35 if old[p] else 12, 12)), 1)
+        day = f"2024-{rng.randint(1, 12):02d}-{rng.randint(1, 28):02d}"
+        rows.append(
+            [
+                f"f{i}",
+                p,
+                day,
+                origin,
+                rng.randint(3, 6),
+                "" if rng.random() < 0.04 else delay,
+                f"K{i * 7919 % 100003:06d}",
+                "USD",
+                "yes" if delay > 30 else "no",
+            ]
+        )
+    write(
+        folder / "Flight.csv", [["id", "Plane", "Day", "Origin", "Crew", "Delay", "Ticket", "Currency", "Late"], *rows]
+    )
+    stated = {
+        "tables": {t: {"primary_key": ["id"]} for t in ("Plane", "Flight")},
+        "foreign_keys": [{"table": "Flight", "columns": ["Plane"], "references": "Plane"}],
+    }
+    (folder / "database.json").write_text(json.dumps(stated, indent=1), encoding="utf-8")
+
+
+def wide(folder: Path) -> None:
+    """Many columns, so learning takes long."""
+    shutil.rmtree(folder, ignore_errors=True)
+    folder.mkdir()
+    names = [f"Sensor{i:03d}" for i in range(1, 141)]
+    rows = [[f"r{i}", *(rng.choice(["low", "normal", "high"]) for _ in names)] for i in range(1, 8001)]
+    write(folder / "Reading.csv", [["id", *names], *rows])
+    (folder / "database.json").write_text(
+        json.dumps({"tables": {"Reading": {"primary_key": ["id"]}}}), encoding="utf-8"
+    )
+
+
 def sqlite(source: Path, database: Path) -> None:
     """The same tables in a SQLite file, with the keys stated in it."""
     spec = json.loads((source / "database.json").read_text(encoding="utf-8"))
@@ -89,4 +149,6 @@ lines = broken.read_text(encoding="utf-8").split("\n")
 lines[212] += ",extra"
 broken.write_text("\n".join(lines), encoding="utf-8")
 factory(out / "factory-tables")
+flights(out / "flights")
+wide(out / "wide")
 (out / "empty-folder").mkdir(exist_ok=True)
