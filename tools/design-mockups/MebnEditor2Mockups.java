@@ -62,6 +62,7 @@ public class MebnEditor2Mockups extends JComponent {
 			s.put("16-condition", () -> editor(star(), 0, modelTab("not"), canvas(dangerToSelf("not")), conditionInspector(), kbLoaded()));
 			s.put("12-prowl2", MebnEditor2Mockups::prowl2);
 			s.put("13-medg", MebnEditor2Mockups::medg);
+			s.put("18-arranged", MebnEditor2Mockups::arranged);
 			s.forEach((k, v) -> {
 				if (only == null || k.contains(only)) {
 					DesignKit.paint(v.get(), W, H, new File(a[0], k + ".png"));
@@ -427,8 +428,10 @@ public class MebnEditor2Mockups extends JComponent {
 				g.setFont(DesignKit.font(Font.PLAIN, 12f));
 				g.setColor(DesignKit.p.mutedText());
 				g.drawString(f.summary, 20, 70);
+				arrange(g, getWidth() - 20, 30);
 				Map<String, N> by = new HashMap<>();
 				f.nodes.forEach(n -> by.put(n.id, n));
+				apart(f);
 				g.setStroke(new BasicStroke(1.6f));
 				for (String[] e : f.edges) {
 					Rectangle2D a = by.get(e[0]).box(), b = by.get(e[1]).box();
@@ -480,6 +483,35 @@ public class MebnEditor2Mockups extends JComponent {
 			g.setColor(DesignKit.p.mutedText());
 			g.drawString((String) e[1], x + 24, y);
 			x += 32 + g.getFontMetrics().stringWidth((String) e[1]);
+		}
+	}
+
+	/** The button that puts the nodes in rows. It's in the MFrag's title line, so it never covers a node. */
+	static void arrange(Graphics2D g, int right, int top) {
+		String name = t("Arrange", "Organizar");
+		Font font = DesignKit.font(Font.PLAIN, 13f);
+		int w = DesignKit.width(font, name) + 24;
+		RoundRectangle2D r = new RoundRectangle2D.Double(right - w, top, w, 28, 14, 14);
+		g.setColor(DesignKit.panel());
+		g.fill(r);
+		g.setColor(DesignKit.outline());
+		g.setStroke(new BasicStroke(1f));
+		g.draw(r);
+		g.setColor(DesignKit.p.text());
+		g.setFont(font);
+		g.drawString(name, right - w + 12, top + 19);
+	}
+
+	/** No picture may show a node over another: at least 16 px are free between any two. */
+	static void apart(Frag f) {
+		for (N a : f.nodes) {
+			Rectangle2D near = a.box();
+			near.setFrame(near.getX() - 16, near.getY() - 16, near.getWidth() + 32, near.getHeight() + 32);
+			for (N b : f.nodes) {
+				if (a != b && near.intersects(b.box())) {
+					System.err.println("error: " + f.name + ": " + a.name + " is too close to " + b.name);
+				}
+			}
 		}
 	}
 
@@ -809,6 +841,29 @@ public class MebnEditor2Mockups extends JComponent {
 		return over(base, dlg, (W - 520) / 2, (H - 500) / 2, 520, 500, true);
 	}
 
+	/** An MFrag after Arrange nodes: a row for each kind, and the residents below their parents. The status line offers the way back. */
+	static JComponent arranged() {
+		List<JComponent> c = new ArrayList<>(List.of(DesignKit.search(t("Filter nodes and MFrags", "Filtrar nós e MFrags")), DesignKit.gap(8), DesignKit.item(0, null, "Starship_MTheory", "8 MFrags", false)));
+		for (String f : new String[] { "DangerToOthers_MFrag", "DangerToSelf_MFrag", "StarshipExistence_MFrag", "SRData_MFrag", "StarshipData_MFrag", "Zone_MFrag" }) {
+			c.add(fold(f, false, false));
+		}
+		c.add(fold("Starship_MFrag", true, true));
+		String[][] in = { { "r", "OperatorSpecies(st)" }, { "r", "HarmPotential(st, t)" }, { "r", "CloakMode(st)" }, { "r", "StarshipClass(st)" }, { "r", "DistFromOwn(st, t)" }, { "i", "ZoneFShips(z)" }, { "i", "DistFromOwn(st, tPrev)" }, { "i", "ZoneEShips(z)" }, { "c", "ItExists(st)" }, { "c", "¬ IsOwnStarship(st)" }, { "c", "StarshipZone(st) = z" } };
+		for (String[] n : in) {
+			c.add(DesignKit.item(28, DesignKit.glyph(n[0].equals("r") ? R : n[0].equals("i") ? I : C), n[1], null, false));
+		}
+		c.add(fold("SensorReport_MFrag", false, false));
+		String zone = t("from Zone_MFrag", "de Zone_MFrag");
+		int a = 130, b = 196, d = 274, e = 366, f = 458, h = 550;
+		List<N> n = List.of(new N("z", V, "isA(z, Zone)", null, 190, a), new N("st", V, "isA(st, Starship)", null, 350, a), new N("t", V, "isA(t, TimeStep)", null, 524, a), new N("tp", V, "isA(tPrev, TimeStep)", null, 714, a),
+				new N("ex", C, "ItExists(st)", null, 260, b), new N("own", C, "¬ IsOwnStarship(st)", null, 440, b), new N("sz", C, "StarshipZone(st) = z", null, 640, b),
+				new N("dp", I, "DistFromOwn(st, tPrev)", t("from Starship_MFrag", "de Starship_MFrag"), 250, d), new N("fs", I, "ZoneFShips(z)", zone, 496, d), new N("es", I, "ZoneEShips(z)", zone, 672, d),
+				new N("do", R, "DistFromOwn(st, t)", t("Absurd · OutOfRange + 4 more", "Absurd · OutOfRange + mais 4"), 250, e), new N("os", R, "OperatorSpecies(st)", t("Absurd · Cardassian · Friend + 3 more", "Absurd · Cardassian · Friend + mais 3"), 584, e), new N("sc", R, "StarshipClass(st)", t("Absurd · Cruiser · Explorer + 3 more", "Absurd · Cruiser · Explorer + mais 3"), 450, f),
+				new N("hp", R, "HarmPotential(st, t)", "true · false · absurd", 300, h), new N("cm", R, "CloakMode(st)", "true · false · absurd", 584, h));
+		return editor(star(), 0, side(0, DesignKit.all(c)), canvas(new Frag("Starship_MTheory", "Starship_MFrag", t("5 residents · 3 inputs · 3 context nodes · 4 variables", "5 residentes · 3 entradas · 3 nós de contexto · 4 variáveis"), n,
+				new String[][] { { "dp", "do" }, { "fs", "os" }, { "es", "os" }, { "os", "sc" }, { "os", "cm" }, { "sc", "hp" }, { "sc", "cm" }, { "do", "hp" } }, null)), null, t("Nodes arranged.  Undo", "Nós organizados.  Desfazer"));
+	}
+
 	/** The knowledge base menu, open: what is loaded, and everything that loads, saves or clears it. */
 	static JComponent kbMenu() {
 		JComponent base = editor(star(), 0, findingsTab(), canvas(dangerToSelf(null)), findingInspector(), kbLoaded());
@@ -907,7 +962,7 @@ public class MebnEditor2Mockups extends JComponent {
 	static JComponent medg() {
 		Doc d = new Doc("MEBN — fisher.ubf", t("Knowledge base: empty", "Base: vazia"), null, new DesignKit.Kind[] { DesignKit.Kind.DECISION, DesignKit.Kind.UTILITY });
 		Frag f = new Frag("MEBN", "FisherMFrag", t("2 residents · 1 decision · 1 utility · 2 inputs · 2 context nodes · 3 variables", "2 residentes · 1 decisão · 1 utilidade · 2 entradas · 2 nós de contexto · 3 variáveis"),
-				List.of(new N("a", V, "isA(tPrev, TimeStep)", null, 150, 112), new N("b", V, "isA(t, TimeStep)", null, 350, 112), new N("c", V, "isA(sea, Sea)", null, 520, 130), new N("d", C, "tPrev = Previous(t)", null, 235, 178),
+				List.of(new N("a", V, "isA(tPrev, TimeStep)", null, 150, 112), new N("b", V, "isA(t, TimeStep)", null, 350, 112), new N("c", V, "isA(sea, Sea)", null, 520, 112), new N("d", C, "tPrev = Previous(t)", null, 235, 178),
 						new N("e", C, "¬ IsFirstTimeStep(t)", null, 455, 178), new N("f", I, "ActualFishVolume(sea, tPrev)", t("from this MFrag, one step earlier", "desta MFrag, um passo antes"), 180, 262), new N("g", I, "AllowableCatchVolume(sea, tPrev)", t("from this MFrag, one step earlier", "desta MFrag, um passo antes"), 500, 262),
 						new N("h", R, "ActualFishVolume(sea, t)", null, 180, 358), new N("i", R, "ObservedFishVolume(sea, t)", null, 500, 358), new N("j", DesignKit.Kind.DECISION, "AllowableCatchVolume(sea, t)", null, 180, 470),
 						new N("k", DesignKit.Kind.UTILITY, "UtilitySea(sea, t)", null, 500, 470)),
