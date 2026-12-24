@@ -88,10 +88,24 @@ abstract class PageWords {
 		return said;
 	}
 
-	/** The limits with six digits, or as many as it takes to tell two of them apart (owndata.py's {@code group_names}). */
+	/** @return the same groups in a few signs, for the head of a narrow table: <i>≤71.6</i> is above the limit before it */
+	final List<String> shortGroups(List<Double> limits, boolean years) {
+		List<String> edges = edges(limits, years, 4), said = new ArrayList<String>();
+		for (String edge : edges) {
+			said.add("≤" + edge);
+		}
+		said.add(edges.isEmpty() ? shared("anyNumber") : ">" + edges.get(edges.size() - 1));
+		return said;
+	}
+
 	private List<String> edges(List<Double> limits, boolean years) {
+		return edges(limits, years, 6);
+	}
+
+	/** The limits with this many digits, or as many as it takes to tell two of them apart (owndata.py's {@code group_names}). */
+	private List<String> edges(List<Double> limits, boolean years, int least) {
 		List<String> edges = new ArrayList<String>();
-		for (int digits = 6; digits < 18; digits++) {
+		for (int digits = least; digits < 18; digits++) {
 			edges.clear();
 			for (Double x : limits) {
 				edges.add(x == null ? shared("infinity") : limit(x, years, digits));

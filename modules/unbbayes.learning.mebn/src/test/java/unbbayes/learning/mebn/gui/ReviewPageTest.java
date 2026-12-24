@@ -1,0 +1,753 @@
+package unbbayes.learning.mebn.gui;
+
+import static org.junit.Assert.assertArrayEquals;
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+
+import java.awt.Component;
+import java.awt.Container;
+import java.awt.Graphics2D;
+import java.awt.Point;
+import java.awt.event.MouseEvent;
+import java.awt.geom.Line2D;
+import java.awt.geom.Rectangle2D;
+import java.awt.image.BufferedImage;
+import java.io.File;
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Random;
+import java.util.ResourceBundle;
+import java.util.UUID;
+import java.util.concurrent.Callable;
+import java.util.concurrent.FutureTask;
+import java.util.prefs.Preferences;
+
+import javax.swing.AbstractButton;
+import javax.swing.JComboBox;
+import javax.swing.JComponent;
+import javax.swing.JLabel;
+import javax.swing.JTable;
+import javax.swing.SwingUtilities;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+import org.junit.After;
+import org.junit.Before;
+import org.junit.Rule;
+import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
+
+import unbbayes.learning.mebn.gui.resources.Resources;
+
+/** The page <i>Review</i> (#3022), on three runs of the learning program: a factory, and vehicles in 400 and in 60 regions. */
+public class ReviewPageTest {
+
+	private static final Locale PT = new Locale("pt", "BR");
+	private static final String[] FILES = { "report.json", "events.jsonl", "learned/theory.json", "check/data/labels.json", "check/data/groups.json" };
+
+	@Rule
+	public TemporaryFolder tmp = new TemporaryFolder();
+
+	private Locale before;
+	private final List<String> asked = new ArrayList<String>();
+	private boolean canLearn = true, again = true;
+
+	@Before
+	public void setUp() {
+		before = Locale.getDefault();
+		Locale.setDefault(Locale.US);
+	}
+
+	@After
+	public void tearDown() {
+		Locale.setDefault(before);
+	}
+
+	// ---- the picture
+
+	@Test
+	public void arcsKeepClearOfTitlesCardsAndEachOthersSigns() throws Exception {
+		for (String name : new String[] { "factory", "vehicle-400", "vehicle-60" }) {
+			ReviewModel model = new ReviewModel(run(name));
+			List<ModelPicture.Arc> arcs = new ArrayList<ModelPicture.Arc>();
+			for (ReviewModel.Joined a : model.arcs) {
+				arcs.add(new ModelPicture.Arc(a.parent, a.child, words(name, Locale.US).sign(a), !a.helps()));
+			}
+			keepsClear(name, model.columns, arcs);
+		}
+	}
+
+	@Test
+	public void arcsKeepClearInModelsOfEveryShape() throws Exception {
+		for (int seed = 0; seed < 60; seed++) {
+			Random random = new Random(seed);
+			List<String> columns = new ArrayList<String>();
+			int size = 2 + random.nextInt(28), tables = 1 + random.nextInt(6);
+			for (int i = 0; i < size; i++) {
+				columns.add("Table" + random.nextInt(tables) + "." + (random.nextInt(9) == 0 ? "A column with a very long name " : "C") + i);
+			}
+			List<ModelPicture.Arc> arcs = new ArrayList<ModelPicture.Arc>();
+			for (int child = 1; child < size; child++) {
+				for (int k = random.nextInt(4); k > 0; k--) {
+					arcs.add(new ModelPicture.Arc(columns.get(random.nextInt(child)), columns.get(child), random.nextBoolean() ? "1.00 ✓" : "0.97 ?  ≥1", random.nextBoolean()));
+				}
+			}
+			keepsClear("seed " + seed, columns, arcs);
+		}
+	}
+
+	private static void keepsClear(final String what, final List<String> columns, final List<ModelPicture.Arc> arcs) throws Exception {
+		onSwing(new Callable<Void>() {
+			public Void call() {
+				ModelPicture p = new ModelPicture(columns, arcs, null);
+				assertEquals(what, columns.size(), p.cards().size());
+				Rectangle2D all = new Rectangle2D.Double(0, 0, p.getPreferredSize().width, p.getPreferredSize().height);
+				for (int i = 0; i < arcs.size(); i++) {
+					String arc = what + ": " + arcs.get(i).parent + " to " + arcs.get(i).child;
+					List<Line2D> pieces = ModelPicture.pieces(p.wayOf(i));
+					Rectangle2D bounds = p.wayOf(i).getBounds2D(); // a level arc has no height, and nothing contains a rectangle without one
+					assertTrue(arc + " is in the picture", all.contains(bounds.getMinX(), bounds.getMinY()) && all.contains(bounds.getMaxX(), bounds.getMaxY()));
+					assertTrue(arc + " has its sign in the picture", all.contains(p.signOf(i)));
+					for (Map.Entry<String, Rectangle2D> t : p.titles().entrySet()) {
+						assertFalse(arc + " crosses the title " + t.getKey(), crosses(pieces, t.getValue()));
+					}
+					for (Map.Entry<String, Rectangle2D> c : p.cards().entrySet()) {
+						assertFalse(arc + " crosses " + c.getKey(), crosses(pieces, inside(c.getValue())));
+					}
+					assertTrue(arc + " has its sign on it", crosses(pieces, p.signOf(i)));
+				}
+				return null;
+			}
+		});
+	}
+
+	/** An arc may touch the edge of a card: it starts and ends there. */
+	private static Rectangle2D inside(Rectangle2D r) {
+		return new Rectangle2D.Double(r.getX() + 1, r.getY() + 1, r.getWidth() - 2, r.getHeight() - 2);
+	}
+
+	private static boolean crosses(List<Line2D> pieces, Rectangle2D r) {
+		for (Line2D piece : pieces) {
+			if (piece.intersects(r)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	@Test
+	public void theSignsOfTheRealModelsDontCoverEachOther() throws Exception {
+		for (final String name : new String[] { "factory", "vehicle-400", "vehicle-60" }) {
+			final ReviewWords say = words(name, Locale.US);
+			onSwing(new Callable<Void>() {
+				public Void call() {
+					ReviewPage page = page(say, new ReviewPage.Open());
+					ModelPicture p = (ModelPicture) Ui.named(page, "reviewPicture");
+					for (int i = 0; i < say.model.arcs.size(); i++) {
+						for (int k = 0; k < i; k++) {
+							assertFalse(name + ": the signs of " + i + " and " + k, p.signOf(i).intersects(p.signOf(k)));
+						}
+					}
+					return null;
+				}
+			});
+		}
+	}
+
+	@Test
+	public void aClickOnAnArcOrItsSignShowsIt() throws Exception {
+		final ReviewWords say = words("factory", Locale.US);
+		onSwing(new Callable<Void>() {
+			public Void call() {
+				ReviewPage page = page(say, new ReviewPage.Open());
+				assertEquals("Type → Temperature", text(page, "arcTitle"));
+				ModelPicture p = (ModelPicture) Ui.named(page, "reviewPicture");
+				p.setSize(p.getPreferredSize());
+				Rectangle2D sign = p.signOf(2);
+				Point at = new Point((int) sign.getCenterX(), (int) sign.getCenterY());
+				assertEquals(2, p.arcAt(at));
+				p.dispatchEvent(new MouseEvent(p, MouseEvent.MOUSE_PRESSED, 0, 0, at.x, at.y, 1, false, MouseEvent.BUTTON1));
+				assertEquals("Temperature → Stopped", text(page, "arcTitle"));
+				assertEquals("nothing is there", -1, p.arcAt(new Point(1, 1)));
+				return null;
+			}
+		});
+	}
+
+	// ---- what an arc says
+
+	@Test
+	public void anArcOverManyRowsSaysWhatItLooksAt() throws Exception {
+		final ReviewWords say = words("factory", Locale.US);
+		ReviewModel.Joined arc = arc(say, "Reading.Temperature", "Machine.Stopped");
+		assertEquals("1.00 ✓  ≥1", say.sign(arc));
+		assertEquals(Arrays.asList("✓ helps, beyond the column's other arcs     ? not clear that it adds anything", "≥1 looks at many rows, and asks whether at least one has a value"),
+				say.legend());
+		assertEquals("Whether <b>at least one</b> Reading linked to this Machine has a Temperature <b>over 71.6</b>.", PageWords.html(say.looksAt(arc.ways.get(0))));
+		assertEquals("Temperature to Stopped, whether at least one Reading linked to this Machine has a Temperature over 71.6, support 1.00, helps on hidden rows", say.spoken(arc));
+		assertEquals("4 arcs learned.", say.status());
+		String panel = panelOf(say, arc);
+		has(panel, "What it looks at", "Support in your data: 1.00", "Given the column order you chose. It shows dependence, not cause.", "On hidden rows: it helps",
+				"Its own gain is 0.14 (0.08 to 0.20). Found in 20 of 20 random halves of Machine.", "Another column could sometimes take this arc's place.",
+				"Stopped, with a Temperature over 71.6 in", "at least one|29%|71%|313|none|91%|9%|87", "A Machine with no Reading counts as “none”.", "Remove this arc",
+				"Temperature gives the answer away…");
+		assertFalse("one parent: the table is all there", panel.contains("All "));
+	}
+
+	@Test
+	public void aPathThroughAnotherTableAndACategory() throws Exception {
+		ReviewWords say = words("vehicle-400", Locale.US);
+		ReviewModel.Joined arc = arc(say, "Region.TerrainType", "Object.ObjectType");
+		assertEquals("Whether <b>at least one</b> Region linked to this Object through Report has <b>Road</b> as its TerrainType.", PageWords.html(say.looksAt(arc.ways.get(0))));
+		assertEquals("ObjectType, with Road as the TerrainType in", say.tableTitle(arc.ways.get(0)));
+	}
+
+	@Test
+	public void manySupportButNotClearThatItHelps() throws Exception {
+		ReviewWords say = words("vehicle-60", Locale.US);
+		ReviewModel.Joined arc = arc(say, "Object.ObjectType", "Report_TimeStep.MTI");
+		assertEquals("0.97 ?", say.sign(arc));
+		has(panelOf(say, arc), "By Report, then ReportedObject", "Support in your data: 0.97", "Not clear that it helps on hidden rows",
+				"Its own gain is 0.02 (−0.27 to 0.30). That is from only 10 separate groups. High support alone isn't enough. Found in 8 of 20 random halves of Region.",
+				"⚠ 1 of 3 rows have under 20 cases. Treat them with caution.", "10 ⚠");
+		assertEquals("5 arcs learned. There are too few separate groups to tell which of them help.", say.status());
+	}
+
+	@Test
+	public void anUntestedArcSaysSo() throws Exception {
+		File dir = copy("factory");
+		JSONObject report = json(dir, "report.json");
+		for (Object a : report.getJSONArray("arcs")) {
+			if (((JSONObject) a).getString("child").equals("Alarm.Kind")) {
+				((JSONObject) a).put("tested", false).put("helps", false).put("own_gain", JSONObject.NULL);
+			}
+		}
+		write(dir, "report.json", report);
+		ReviewWords say = words(dir, Locale.US);
+		ReviewModel.Joined arc = arc(say, "Reading.Temperature", "Alarm.Kind");
+		assertEquals("1.00 ?", say.sign(arc));
+		has(panelOf(say, arc), "Not tested on hidden rows", "No model of the test had this arc: only the model of all rows does. Found in 20 of 20 random halves");
+		assertFalse(panelOf(say, arc).contains("Another column could"));
+	}
+
+	@Test
+	public void aRunBeforeTheSupportWasReportedShowsTheRest() throws Exception {
+		File dir = copy("factory");
+		JSONObject report = json(dir, "report.json");
+		for (Object a : report.getJSONArray("arcs")) {
+			((JSONObject) a).remove("support");
+			((JSONObject) a).remove("same_rows");
+		}
+		write(dir, "report.json", report);
+		ReviewWords say = words(dir, Locale.US);
+		assertEquals("– ✓", say.sign(say.model.arcs.get(0)));
+		has(panelOf(say, say.model.arcs.get(0)), "This run doesn't say how much support its arcs have", "On hidden rows: it helps");
+	}
+
+	@Test
+	public void arcsThatSayTheSameThing() throws Exception {
+		File dir = copy("factory");
+		JSONObject report = json(dir, "report.json");
+		write(dir, "report.json", report.put("same_information", new JSONArray().put("Reading.Temperature")));
+		ReviewWords say = words(dir, Locale.US);
+		assertEquals("The arcs from Load and Type to Temperature say much the same thing: together they help, and either one may be enough.",
+				say.together(arc(say, "Machine.Type", "Reading.Temperature")));
+		assertNull(say.together(arc(say, "Reading.Temperature", "Alarm.Kind")));
+		write(dir, "report.json", report.put("same_information", new JSONArray()).put("only_together", new JSONArray().put("Reading.Temperature")));
+		say = words(dir, Locale.US);
+		assertEquals("The arcs from Load and Type to Temperature help together, but it isn't clear how much each one adds.",
+				say.together(arc(say, "Reading.Load", "Reading.Temperature")));
+	}
+
+	// ---- paths
+
+	@Test
+	public void ofTwoPathsThatFitEquallyTheUserPicksOne() throws Exception {
+		final ReviewWords say = words("vehicle-400", Locale.US);
+		final ReviewPage.Open open = new ReviewPage.Open();
+		open.arc = say.model.arcs.indexOf(arc(say, "Region.TerrainType", "Report.GISReport"));
+		onSwing(new Callable<Void>() {
+			public Void call() {
+				ReviewPage page = page(say, open);
+				has(texts(Ui.named(page, "arcPanel")), "Two paths fit equally well", "TerrainType by ReportedRegion", "TerrainType by ReportedObject, then Location",
+						"They lead every row to the same rows, so the data can't choose. Pick the one that makes sense.");
+				AbstractButton first = (AbstractButton) Ui.named(page, "path0"), second = (AbstractButton) Ui.named(page, "path1"), use = (AbstractButton) Ui.named(page, "usePath");
+				assertTrue(first.isSelected());
+				assertFalse("the model has it already", use.isEnabled());
+				second.doClick(0);
+				assertTrue(use.isEnabled());
+				use.doClick(0);
+				first.doClick(0);
+				assertFalse(use.isEnabled());
+				return null;
+			}
+		});
+		again = false;
+		String panel = panelOf(say, say.model.arcs.get(open.arc));
+		has(panel, "• TerrainType by ReportedRegion|• TerrainType by ReportedObject, then Location|They lead every row to the same rows, so the data can't choose.|GISReport for each");
+		assertEquals(Arrays.asList("use Region.TerrainType to Report.GISReport [Report.ReportedObject, Object.Location]"), asked);
+	}
+
+	@Test
+	public void theSameColumnThroughTwoLinksIsOneArcWithTheWeakerSign() throws Exception {
+		File dir = copy("vehicle-400");
+		JSONObject report = json(dir, "report.json"), theory = json(dir, "learned/theory.json");
+		JSONObject other = null;
+		for (Object a : report.getJSONArray("arcs")) {
+			if (((JSONObject) a).getString("child").equals("Report.GISReport")) {
+				other = new JSONObject(a.toString()).put("links", new JSONArray().put("Report.ReportedObject").put("Object.Location")).put("support", .41).put("helps", false)
+						.put("same_rows", new JSONArray());
+				((JSONObject) a).put("same_rows", new JSONArray());
+			}
+		}
+		report.getJSONArray("arcs").put(other);
+		JSONObject map = theory.getJSONObject("families").getJSONObject("Report.GISReport").getJSONObject("map");
+		map.getJSONArray("features").put(new JSONObject(map.getJSONArray("features").getJSONObject(0).toString()).put("path",
+				new JSONArray().put(new JSONObject().put("fk", "Report.ReportedObject").put("fwd", true)).put(new JSONObject().put("fk", "Object.Location").put("fwd", true))));
+		JSONArray rows = new JSONArray();
+		for (Object row : map.getJSONArray("rows")) {
+			for (int i = 0; i < 3; i++) {
+				rows.put(new JSONObject(row.toString()));
+			}
+		}
+		map.put("rows", rows);
+		write(dir, "report.json", report);
+		write(dir, "learned/theory.json", theory);
+		ReviewWords say = words(dir, Locale.US);
+		assertEquals("one arc for both", 6, say.model.arcs.size());
+		ReviewModel.Joined arc = arc(say, "Region.TerrainType", "Report.GISReport");
+		assertEquals("0.41 ?", say.sign(arc));
+		String panel = panelOf(say, arc);
+		has(panel, "By ReportedRegion", "By ReportedObject, then Location", "Support in your data: 1.00", "Support in your data: 0.41", "GISReport for each TerrainType (by ReportedRegion)",
+				"When TerrainType (by ReportedObject, then Location) is");
+		assertEquals("one for each path", 3, panel.split("Remove this path").length);
+	}
+
+	// ---- the table
+
+	@Test
+	public void theTableOfTwoParentsStartsWhereMostCasesAre() throws Exception {
+		final ReviewWords say = words("factory", Locale.US);
+		final ReviewPage.Open open = new ReviewPage.Open();
+		open.arc = say.model.arcs.indexOf(arc(say, "Machine.Type", "Reading.Temperature"));
+		final ReviewModel.Table table = say.model.tableOf("Reading.Temperature");
+		onSwing(new Callable<Void>() {
+			public Void call() {
+				ReviewPage page = page(say, open);
+				String panel = texts(Ui.named(page, "arcPanel"));
+				has(panel, "Temperature for each Type", "Temperature also depends on Load, so choose one:", "When Load is", "≤62.33|≤71.6|>71.6|Cases", "All 9 rows…");
+				int load = 1 - table.parents.indexOf(say.model.arcs.get(open.arc).ways.get(0));
+				JComboBox<?> list = (JComboBox<?>) Ui.named(page, "when" + load);
+				long[] cases = new long[3];
+				for (ReviewModel.Row r : table.rows) {
+					cases[r.of[load]] += r.cases;
+				}
+				for (long c : cases) {
+					assertTrue(cases[list.getSelectedIndex()] >= c);
+				}
+				String first = texts(Ui.named(page, "arcTable"));
+				list.setSelectedIndex((list.getSelectedIndex() + 1) % 3);
+				String second = texts(Ui.named(page, "arcTable"));
+				assertFalse(first.equals(second));
+				int[] chosen = new int[2];
+				chosen[load] = list.getSelectedIndex();
+				for (ReviewModel.Row r : table.rowsOf(1 - load, chosen)) {
+					has(second, say.percent(r.parts[0]) + "|" + say.percent(r.parts[1]) + "|" + say.percent(r.parts[2]) + "|" + say.cases(r));
+				}
+				((AbstractButton) Ui.named(page, "allRows")).doClick(0);
+				return null;
+			}
+		});
+		assertEquals(Arrays.asList("all rows Reading.Temperature"), asked);
+	}
+
+	@Test
+	public void whatIsPossibleIsNeverShownAsNoneOrAll() throws Exception {
+		ReviewWords say = words("factory", Locale.US);
+		assertEquals(Arrays.asList("0%", "<1%", "1%", "50%", "99%", ">99%", "100%"),
+				Arrays.asList(say.percent(0), say.percent(.0049), say.percent(.006), say.percent(.5), say.percent(.9949), say.percent(.999), say.percent(1)));
+	}
+
+	@Test
+	public void allRowsAreSortedSearchedAndCopied() throws Exception {
+		final ReviewWords say = words("factory", Locale.US);
+		final String[] copied = { null };
+		onSwing(new Callable<Void>() {
+			public Void call() {
+				RowsPanel rows = new RowsPanel(say, "Reading.Temperature", new LearningWindow.Clip() {
+					public void put(String text) {
+						copied[0] = text;
+					}
+				});
+				JTable t = rows.table;
+				assertEquals(9, t.getRowCount());
+				int cases = t.getColumnCount() - 1;
+				assertEquals("Cases", t.getColumnName(cases));
+				t.getRowSorter().toggleSortOrder(cases);
+				List<Long> sorted = new ArrayList<Long>();
+				for (int i = 0; i < 9; i++) {
+					sorted.add(Long.valueOf(t.getValueAt(i, cases).toString().replaceAll("\\D", "")));
+				}
+				List<Long> right = new ArrayList<Long>(sorted);
+				Collections.sort(right);
+				assertEquals("as numbers, not as text", right, sorted);
+				rows.search.setText("press");
+				assertEquals(3, t.getRowCount());
+				assertEquals("3 of 9 rows", text(rows, "rowsShown"));
+				rows.copy.doClick(0);
+				assertEquals("Copied.", text(rows, "rowsShown"));
+				rows.search.setText("press nowhere");
+				assertEquals(0, t.getRowCount());
+				return null;
+			}
+		});
+		String[] lines = copied[0].split("\n");
+		assertEquals("the heads, and what the search left", 4, lines.length);
+		assertTrue(lines[0], lines[0].contains("62.3333 to 71.6") && lines[0].endsWith("\tCases"));
+		assertTrue(lines[1], lines[1].contains("Press"));
+	}
+
+	// ---- the list
+
+	@Test
+	public void theListHasTheWeakestArcFirstAndSpeaksInSentences() throws Exception {
+		final ReviewWords say = words("vehicle-60", Locale.US);
+		onSwing(new Callable<Void>() {
+			public Void call() {
+				ReviewPage page = page(say, new ReviewPage.Open());
+				((AbstractButton) Ui.named(page, "asList")).doClick(0);
+				assertNull(Ui.named(page, "reviewPicture"));
+				JTable list = (JTable) Ui.named(page, "reviewList");
+				List<String> first = new ArrayList<String>();
+				for (int c = 0; c < 4; c++) {
+					first.add(String.valueOf(list.getValueAt(0, c)));
+				}
+				assertEquals(Arrays.asList("TerrainType → ImageTypeReport", "0.89", "? Not clear", "1 of 20"), first);
+				Component cell = list.prepareRenderer(list.getCellRenderer(0, 0), 0, 0);
+				assertEquals("TerrainType to ImageTypeReport, support 0.89, not clear that it helps on hidden rows", cell.getAccessibleContext().getAccessibleName());
+				list.setRowSelectionInterval(1, 1);
+				assertEquals("ObjectType → MTI", text(page, "arcTitle"));
+				((AbstractButton) Ui.named(page, "asPicture")).doClick(0);
+				assertNotNull(Ui.named(page, "reviewPicture"));
+				assertEquals("the same arc is still chosen", "ObjectType → MTI", text(page, "arcTitle"));
+				return null;
+			}
+		});
+	}
+
+	@Test
+	public void aLargeModelOpensOnTheListAndOneWithoutArcsSaysSo() throws Exception {
+		File dir = copy("factory");
+		JSONObject theory = json(dir, "learned/theory.json"), labels = json(dir, "check/data/labels.json");
+		JSONObject lonely = new JSONObject().put("arcs", new JSONArray()).put("map", new JSONObject().put("features", new JSONArray()).put("rows",
+				new JSONArray().put(new JSONObject().put("label", "").put("cases", 400).put("low", false).put("probabilities", new JSONArray().put(.5).put(.5)))));
+		for (int i = 0; theory.getJSONObject("families").length() <= ReviewPage.PICTURE; i++) {
+			theory.getJSONObject("families").put("Machine.More" + i, lonely);
+			theory.getJSONObject("schema").getJSONArray("order").put("Machine.More" + i);
+			labels.put("Machine.More" + i, new JSONArray().put("a").put("b"));
+		}
+		write(dir, "learned/theory.json", theory);
+		write(dir, "check/data/labels.json", labels);
+		final ReviewWords large = words(dir, Locale.US);
+		for (String c : large.model.columns) {
+			theory.getJSONObject("families").put(c, lonely);
+			labels.put(c, new JSONArray().put("a").put("b"));
+		}
+		write(dir, "learned/theory.json", theory);
+		write(dir, "check/data/labels.json", labels);
+		write(dir, "report.json", json(dir, "report.json").put("arcs", new JSONArray()));
+		assertTrue(new File(dir, "check/data/groups.json").delete());
+		final ReviewWords none = words(dir, Locale.US);
+		onSwing(new Callable<Void>() {
+			public Void call() {
+				assertNotNull(Ui.named(page(large, new ReviewPage.Open()), "reviewList"));
+				ReviewPage page = page(none, new ReviewPage.Open());
+				assertEquals("It found no arcs. Every column stands alone.", text(page, "reviewLine"));
+				assertNotNull(Ui.named(page, "reviewPicture"));
+				assertNull(Ui.named(page, "arcPanel"));
+				assertEquals("0 arcs learned.", none.status());
+				return null;
+			}
+		});
+	}
+
+	// ---- learning again
+
+	@Test
+	public void anArcOrAColumnIsLeftOutWhenNothingIsBeingLearned() throws Exception {
+		final ReviewWords say = words("factory", Locale.US);
+		onSwing(new Callable<Void>() {
+			public Void call() {
+				ReviewPage page = page(say, new ReviewPage.Open());
+				((AbstractButton) Ui.named(page, "remove")).doClick(0);
+				((AbstractButton) Ui.named(page, "givesAway")).doClick(0);
+				canLearn = false;
+				page = page(say, new ReviewPage.Open());
+				assertFalse(Ui.named(page, "remove").isEnabled());
+				assertFalse(Ui.named(page, "givesAway").isEnabled());
+				again = false;
+				page = page(say, new ReviewPage.Open());
+				assertNull("its tables are gone", Ui.named(page, "remove"));
+				assertNull(Ui.named(page, "givesAway"));
+				return null;
+			}
+		});
+		assertEquals(Arrays.asList("remove Machine.Type to Reading.Temperature [Reading.Machine]", "leave out Machine.Type"), asked);
+	}
+
+	// ---- in Portuguese
+
+	@Test
+	public void everythingIsSaidInPortugueseToo() throws Exception {
+		for (String name : new String[] { "factory", "vehicle-400", "vehicle-60" }) {
+			ReviewWords say = words(name, PT);
+			for (ReviewModel.Joined arc : say.model.arcs) {
+				String all = panelOf(say, arc) + say.spoken(arc) + say.sign(arc);
+				has(all, "Apoio nos seus dados: ", "nas linhas escondidas", "Outra coluna às vezes poderia ficar no lugar deste arco.");
+				for (String english : new String[] { "Support", "hidden", "least", "Cases", " the ", "{", "}", "''" }) {
+					assertFalse(english + " in " + all, all.contains(english));
+				}
+			}
+		}
+		ReviewWords say = words("factory", PT);
+		assertEquals("Se <b>ao menos uma</b> linha de Reading ligada a esta linha de Machine tem Temperature <b>acima de 71,6</b>.",
+				PageWords.html(say.looksAt(arc(say, "Reading.Temperature", "Machine.Stopped").ways.get(0))));
+		assertEquals("4 arcos aprendidos.", say.status());
+	}
+
+	// ---- in the window
+
+	@Test
+	public void theWindowOpensSavesAndGoesOn() throws Exception {
+		final File dir = copy("factory");
+		write(dir, "learned/learned.owl", "the ontology");
+		write(dir, "learned/learned.ubf", "% header\nVersion=0.04\nPrOwl=\"learned.owl\"\n\nMTheory=learned\n");
+		final File saved = new File(tmp.newFolder("mine"), "Fábrica 1.ubf");
+		final List<String> said = new ArrayList<String>();
+		final Preferences prefs = Preferences.userRoot().node("unbbayes-learning-mebn-test-" + UUID.randomUUID());
+		final WindowHost host = new QualityPageTest.NoHost() {
+			@Override
+			public void openLearned(File ubf) {
+				said.add("open " + ubf.getName());
+			}
+		};
+		try {
+			final LearningWindow w = onSwing(new Callable<LearningWindow>() {
+				public LearningWindow call() {
+					return new LearningWindow(ResourceBundle.getBundle(Resources.class.getName(), Locale.ENGLISH), host, new ProgramLocator(prefs, tmp.getRoot().getPath(), false),
+							new RunFolders(new File(tmp.getRoot(), "runs")));
+				}
+			});
+			AskPageTest.settle(w);
+			onSwing(new Callable<Void>() {
+				public Void call() throws Exception {
+					w.modelSaver = new ModelSaver() {
+						public File ask(Component over, ResourceBundle words, File proposed) {
+							said.add("propose " + proposed.getName());
+							return saved;
+						}
+					};
+					w.rowsWindow = new LearningWindow.RowsWindow() {
+						public void show(RowsPanel rows, String title) {
+							said.add(title);
+						}
+					};
+					RunFolder folder = new RunFolder(dir);
+					RunModel m = new RunModel(LearningPaths.OWN_DATA, "my tables");
+					m.replay(folder.readEvents());
+					w.open(m, folder);
+					w.show(m.getPath().steps().get(4));
+					assertNotNull(Ui.named(w, "reviewPage"));
+					assertEquals("4 arcs learned.", text(w, "status"));
+					((AbstractButton) Ui.named(w, "allRows")).doClick(0);
+					((AbstractButton) Ui.named(w, "edit")).doClick(0);
+					((AbstractButton) Ui.named(w, "save")).doClick(0);
+					assertEquals("Saved as " + saved, text(w, "status"));
+					assertEquals("Ask a question", ((AbstractButton) Ui.named(w, "main")).getText());
+					((AbstractButton) Ui.named(w, "main")).doClick(0);
+					assertEquals("own.ask", w.getStep().getId());
+					write(dir, "learned/theory.json", "{}");
+					w.show(m.getPath().steps().get(4));
+					has(texts(Ui.named(w, "reviewUnreadable")), "This run's model can't be shown.");
+					w.close();
+					return null;
+				}
+			});
+		} finally {
+			prefs.removeNode();
+		}
+		assertEquals(Arrays.asList("Temperature: all 9 rows", "open learned.ubf", "propose my tables.ubf"), said);
+		assertArrayEquals("nothing half written is left", new String[] { "Fábrica 1.ubf", "F_brica 1.owl" }, sorted(saved.getParentFile().list()));
+		assertEquals("% header\nVersion=0.04\nPrOwl=\"F_brica 1.owl\"\n\nMTheory=learned\n", read(saved));
+		assertEquals("the ontology", read(new File(saved.getParentFile(), "F_brica 1.owl")));
+	}
+
+	private static String[] sorted(String[] names) {
+		for (int i = 0; i < names.length; i++) { // a Mac can give the accent as a letter of its own
+			names[i] = java.text.Normalizer.normalize(names[i], java.text.Normalizer.Form.NFC);
+		}
+		Arrays.sort(names, Collections.reverseOrder());
+		return names;
+	}
+
+	// ---- help
+
+	private RunFolder run(String name) throws Exception {
+		return new RunFolder(copy(name));
+	}
+
+	private File copy(String name) throws Exception {
+		File dir = new File(tmp.getRoot(), name + "-" + UUID.randomUUID());
+		for (String file : FILES) {
+			InputStream in = ReviewPageTest.class.getResourceAsStream("/review/" + name + "/" + file);
+			if (in == null) {
+				assertEquals("only the factory has groups of numbers", "check/data/groups.json", file);
+				continue;
+			}
+			File to = new File(dir, file);
+			to.getParentFile().mkdirs();
+			Files.copy(in, to.toPath());
+			in.close();
+		}
+		return dir;
+	}
+
+	private static JSONObject json(File dir, String name) throws IOException {
+		return new JSONObject(read(new File(dir, name)));
+	}
+
+	private static String read(File file) throws IOException {
+		return new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8);
+	}
+
+	private static void write(File dir, String name, Object text) throws IOException {
+		Files.write(new File(dir, name).toPath(), text.toString().getBytes(StandardCharsets.UTF_8));
+	}
+
+	private ReviewWords words(String name, Locale locale) throws Exception {
+		return words(copy(name), locale);
+	}
+
+	private static ReviewWords words(File dir, Locale locale) throws Exception {
+		return new ReviewWords(ResourceBundle.getBundle(Resources.class.getName(), locale.equals(Locale.US) ? Locale.ENGLISH : locale), locale, new ReviewModel(new RunFolder(dir)));
+	}
+
+	private static ReviewModel.Joined arc(ReviewWords say, String parent, String child) {
+		for (ReviewModel.Joined a : say.model.arcs) {
+			if (a.parent.equals(parent) && a.child.equals(child)) {
+				return a;
+			}
+		}
+		throw new AssertionError("no arc from " + parent + " to " + child);
+	}
+
+	private ReviewPage page(ReviewWords say, ReviewPage.Open open) {
+		ReviewPage page = new ReviewPage(say, open, new ReviewPage.Actions() {
+			public boolean isAgain() {
+				return again;
+			}
+
+			public boolean canLearn() {
+				return canLearn;
+			}
+
+			public void remove(ReviewModel.Way way) {
+				asked.add("remove " + name(way, way.facts.links));
+			}
+
+			public void use(ReviewModel.Way way, List<String> links) {
+				asked.add("use " + name(way, links));
+			}
+
+			private String name(ReviewModel.Way way, List<String> links) {
+				return way.facts.parent + " to " + way.facts.child + " " + links;
+			}
+
+			public void leaveOut(String column) {
+				asked.add("leave out " + column);
+			}
+
+			public void allRows(ReviewWords say, String column) {
+				asked.add("all rows " + column);
+			}
+		});
+		page.setSize(1000, 690);
+		BufferedImage image = new BufferedImage(1000, 690, BufferedImage.TYPE_INT_RGB);
+		Graphics2D g = image.createGraphics();
+		for (int i = 0; i < 3; i++) {
+			layOut(page);
+		}
+		page.printAll(g);
+		g.dispose();
+		return page;
+	}
+
+	private static void layOut(Container c) {
+		c.doLayout();
+		for (Component x : c.getComponents()) {
+			if (x instanceof Container) {
+				layOut((Container) x);
+			}
+		}
+	}
+
+	private String panelOf(final ReviewWords say, final ReviewModel.Joined arc) throws Exception {
+		return onSwing(new Callable<String>() {
+			public String call() {
+				ReviewPage.Open open = new ReviewPage.Open();
+				open.arc = say.model.arcs.indexOf(arc);
+				return texts(Ui.named(page(say, open), "arcPanel"));
+			}
+		});
+	}
+
+	private static String text(Container in, String name) {
+		return plain(((JLabel) Ui.named(in, name)).getText());
+	}
+
+	private static String plain(String text) {
+		return text == null ? "" : text.replaceAll("<[a-zA-Z/][^>]*>", "").replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&").replace("&nbsp;", " ");
+	}
+
+	/** All that a part of the page says, with a line between two labels. */
+	private static String texts(Component c) {
+		StringBuilder all = new StringBuilder();
+		collect(c, all);
+		return all.toString();
+	}
+
+	private static void collect(Component c, StringBuilder all) {
+		String text = c instanceof JLabel ? ((JLabel) c).getText() : c instanceof AbstractButton && !(c.getParent() instanceof JComboBox) ? ((AbstractButton) c).getText() : null;
+		if (text != null && !text.trim().isEmpty()) {
+			all.append(all.length() == 0 ? "" : "|").append(plain(text));
+		}
+		if (c instanceof JComponent && !(c instanceof JComboBox)) {
+			for (Component x : ((JComponent) c).getComponents()) {
+				collect(x, all);
+			}
+		}
+	}
+
+	private static void has(String all, String... parts) {
+		for (String part : parts) {
+			assertTrue("“" + part + "” in: " + all, all.contains(part));
+		}
+	}
+
+	private static <T> T onSwing(Callable<T> what) throws Exception {
+		FutureTask<T> task = new FutureTask<T>(what);
+		SwingUtilities.invokeAndWait(task);
+		return task.get();
+	}
+}

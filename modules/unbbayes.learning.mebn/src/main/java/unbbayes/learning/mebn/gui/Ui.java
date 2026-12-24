@@ -451,7 +451,7 @@ final class Ui {
 	 * @param widths each column's width; the last one takes the rest
 	 * @param rows the cells: a String or a component
 	 */
-	static JPanel grid(int[] widths, int rowHeight, String[] head, List<Object[]> rows) {
+	static JPanel grid(int[] widths, int rowHeight, Object[] head, List<Object[]> rows) {
 		JPanel all = panel(null);
 		all.setLayout(new BoxLayout(all, BoxLayout.Y_AXIS));
 		all.setAlignmentX(0);

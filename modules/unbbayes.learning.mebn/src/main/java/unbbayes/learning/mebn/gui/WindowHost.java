@@ -17,6 +17,9 @@ public interface WindowHost {
 	/** Opens the original and the learned MTheory and the report of a finished check. */
 	void showCheck(RunFolder folder);
 
+	/** Opens a learned MTheory in the MEBN editor. It is a new model there: saving it asks where, so that the run keeps what it learned. */
+	void openLearned(File ubf);
+
 	/** Shows a folder in the computer's file manager. */
 	void openFolder(File dir);
 
