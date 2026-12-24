@@ -69,13 +69,15 @@ class MapView extends JPanel {
 	private final JPanel above = new JPanel(new BorderLayout());
 	private final JButton show, zoomOut, zoomIn, fit;
 	private final JPanel zoom = new JPanel(new FlowLayout(FlowLayout.CENTER, 0, 0));
-	private List<MFrag> mfrags = Collections.emptyList();
+	private List<MFrag> mfrags;
 	private final Stage stage;
 	/** Whether the map has to be fitted in the next layout, when its room is known. */
 	private boolean opening;
 
-	MapView(Words words, Commands commands) {
+	/** @param mfrags the model's own list, so that one can be hidden before the map is opened */
+	MapView(List<MFrag> mfrags, Words words, Commands commands) {
 		super(new BorderLayout());
+		this.mfrags = mfrags;
 		this.words = words;
 		this.commands = commands;
 		setName("map");
