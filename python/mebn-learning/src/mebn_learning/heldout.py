@@ -29,6 +29,7 @@ from __future__ import annotations
 import math
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field, replace
+from functools import cached_property
 
 import numpy as np
 from scipy import sparse
@@ -38,7 +39,8 @@ from .confirm import _best_one_set, _one_columns
 from .core import PRIOR_BDEU1, Path, Schema, Skeleton, Slot, _without_diagonal, candidate_slots, config_index
 from .given import log_given_all
 from .h5 import _Cached, _predict, _Rows
-from .learn import candidates, fitted_table, map_family
+from .jobs import Pool
+from .learn import Work, candidates, fitted_table, map_family
 from .relational import OWN, Loaded, RawDatabase, _classify, _is_missing, preprocess
 
 ROUNDS = 5
@@ -295,6 +297,17 @@ class Tables:
     links: dict[str, np.ndarray | str]
     whole: Loaded  # as the saved model learns them
     _first: dict[str, dict[tuple[str, ...], tuple[str, ...]]] = field(default_factory=dict)
+
+    @cached_property
+    def learning(self) -> Work:
+        """For ``learn_theory`` in a pool of processes that have these tables."""
+        return Work(self.whole.schema, self.whole.order, self.whole.skeleton, self.whole.values)
+
+    @cached_property
+    def turned_round(self) -> tuple[Loaded, _Cached]:
+        """The same with the columns in the reverse order."""
+        data = replace(self.whole, order=self.whole.order[::-1])
+        return data, _Cached(data.schema, data.skeleton)
 
     def known(self, column: str) -> np.ndarray:
         """Which rows have a value of ``column``."""
@@ -658,21 +671,30 @@ def _by_day(schema: Schema, found: dict[str, Tested], known: dict[str, np.ndarra
     return Plan(found, rounds, days, Plan(whole, _in_rounds(columns, days, DATED, seed) if columns else []))
 
 
+def _round(tables: Tables, item: tuple) -> dict[str, Scored]:
+    return one_round(tables, *item)
+
+
 def score_hidden_rows(
     tables: Tables,
     seed: int = 0,
     max_parents: int = 2,
     on_round: Callable[[int, int], None] | None = None,
     planned: Plan | None = None,
+    pool: Pool | None = None,
 ) -> dict[str, Tested]:
-    """Every column's rounds, in the learner's order. ``on_round`` gets the number of the round that begins, and of how many."""
+    """Every column's rounds, in the learner's order. ``on_round`` gets the number of the round that begins, and of how many. With
+    a ``pool`` of several processes, whose shared object is ``tables``, the next ones have begun too."""
     planned = planned or plan(tables, seed)
     rounds = planned.all_rounds()
-    for k, (columns, hide) in enumerate(rounds, 1):
+    results = (pool or Pool(1, tables)).in_order(
+        _round, [(columns, hide, seed, max_parents) for columns, hide in rounds]
+    )
+    for k in range(1, len(rounds) + 1):
         if on_round:
             on_round(k, len(rounds))
         tested = planned.tested if k <= len(planned.rounds) else planned.random_days.tested
-        for c, scored in one_round(tables, columns, hide, seed, max_parents).items():
+        for c, scored in next(results).items():
             tested[c].rounds.append(scored)
     return planned.tested
 
@@ -722,15 +744,18 @@ def picks(tables: Tables, column: str, tested: Tested) -> list[Pick]:
     return out
 
 
-def reversed_pairs(tables: Tables, max_parents: int = 2) -> set[frozenset[str]]:
+def _reversed(tables: Tables, item: tuple[str, int]) -> set[frozenset[str]]:
+    (data, g), (c, max_parents) = tables.turned_round, item
+    rows = np.arange(data.skeleton.n[data.schema.attr(c).etype])
+    return {frozenset({c, f.slot.attr}) for f in learn_column(data, g, c, rows, max_parents)[0]}
+
+
+def reversed_pairs(tables: Tables, max_parents: int = 2, pool: Pool | None = None) -> set[frozenset[str]]:
     """The pairs of columns that an arc joins when every column is learned with the order reversed. An arc may turn round, but a
     pair that is no longer joined was there only because of the order."""
-    data = replace(tables.whole, order=tables.whole.order[::-1])
-    g, found = _Cached(data.schema, data.skeleton), set()
-    for c in data.order:
-        rows = np.arange(data.skeleton.n[data.schema.attr(c).etype])
-        found |= {frozenset({c, f.slot.attr}) for f in learn_column(data, g, c, rows, max_parents)[0]}
-    return found
+    # the columns that are last in this order have the most candidate parents, so they start first
+    found = (pool or Pool(1, tables)).run(_reversed, [(c, max_parents) for c in tables.whole.order])
+    return set().union(*(pairs for _, pairs in found))
 
 
 # --- random halves ---------------------------------------------------------------------------------------------------
@@ -789,6 +814,24 @@ def shared_tables(
     return list(found.values())
 
 
+def _half(tables: Tables, item: tuple) -> dict[str, tuple[float, list[Arc]]]:
+    """One half: for each column, the share of its rows that it was learned from, and its arcs."""
+    columns, groups, hide, never, max_parents = item
+    schema, skel = tables.whole.schema, tables.whole.skeleton
+    hidden = {t: x | never[t] for t, x in hidden_rows(schema, skel, groups, hide).items()}
+    data = tables.seen_by_learning(hidden)
+    seen, out = _Seen(data.schema, skel, hidden), {}
+    for c in columns:
+        t = schema.attr(c).etype
+        rows = np.flatnonzero(~hidden[t])
+        found = c in data.values and len(rows)
+        out[c] = (
+            len(rows) / max(1, int((~never[t]).sum())),
+            tables.arcs_of(c, learn_column(data, seen, c, rows, max_parents)[0]) if found else [],
+        )
+    return out
+
+
 def count_halves(
     tables: Tables,
     tested: dict[str, Tested],
@@ -797,6 +840,7 @@ def count_halves(
     max_parents: int = 2,
     on_half: Callable[[int, int, int, int], None] | None = None,
     days: Groups | None = None,
+    pool: Pool | None = None,
 ) -> dict[tuple[str, Arc], list[Found]]:
     """In how many random halves each of ``arcs``, by column, is learned again: halves of the column's own groups first, then of
     each table in :func:`shared_tables`. The lowest count is the one to show. An arc has no entry when there is nothing to halve, and
@@ -819,25 +863,25 @@ def count_halves(
     out: dict[tuple[str, Arc], list[Found]] = {}
     done = learned = 0
     to_learn = HALVES * sum(len(columns) for _, columns in jobs.values())
+    items = [
+        (list(columns), groups, hide, never, max_parents)
+        for groups, columns in jobs.values()
+        for hide in hidden_halves(groups, seed)
+    ]
+    halves = (pool or Pool(1, tables)).in_order(_half, items)
     for groups, columns in jobs.values():
         times = {(c, arc): 0 for c in columns for arc in columns[c]}
         kept = dict.fromkeys(columns, 0.0)
-        for hide in hidden_halves(groups, seed):
+        for _ in range(HALVES):
             done += 1
             if on_half:
                 on_half(done, HALVES * len(jobs), learned, to_learn)
             learned += len(columns)
-            hidden = {t: x | never[t] for t, x in hidden_rows(schema, skel, groups, hide).items()}
-            data = tables.seen_by_learning(hidden)
-            seen = _Seen(data.schema, skel, hidden)
-            for c in columns:
-                t = schema.attr(c).etype
-                rows = np.flatnonzero(~hidden[t])
-                kept[c] += len(rows) / max(1, int((~never[t]).sum())) / HALVES
-                if c in data.values and len(rows):
-                    for arc in tables.arcs_of(c, learn_column(data, seen, c, rows, max_parents)[0]):
-                        if (c, arc) in times:
-                            times[c, arc] += 1
+            for c, (share, found) in next(halves).items():
+                kept[c] += share / HALVES
+                for arc in found:
+                    if (c, arc) in times:
+                        times[c, arc] += 1
         for (c, arc), k in times.items():
             entry = Found(groups.tables, k, kept[c], groups.by_day)
             place = out.setdefault((c, arc), [])
