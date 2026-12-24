@@ -65,7 +65,8 @@ plug-in has its own number and `RELEASE.txt` in its module. "Names and versions"
   {{published_plugin:unbbayes.prs.mebn}}. The [release page](https://github.com/UnBBayes/unbbayes/releases/tag/v{{core}})
   has a table that links to the newest version of each plug-in.
   After an update you can delete the older folder, for example `unbbayes.prs.mebn-1.23.1`: when `plugins/` has two
-  versions of a plug-in, UnBBayes loads only the newest.
+  versions of a plug-in, UnBBayes loads only the newest. **In `~/.unbbayes/plugins`, do delete it:** there the older
+  version would load (#3421).
 
 ## Reporting problems
 
