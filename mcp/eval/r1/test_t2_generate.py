@@ -74,7 +74,7 @@ class Questions(unittest.TestCase):
 class Checker(unittest.TestCase):
 
     def setUp(self):
-        self.q = committed()[0]
+        self.q = next(q for q in committed() if len(q["gold"]["evidence"]) > 1)     # a test drops one finding
         self.gold = json.loads(json.dumps(self.q["gold"]))
 
     def test_the_gold_mapping_is_exact(self):

@@ -250,18 +250,24 @@ export class NetworkStore {
     this.notify();
   }
 
-  /** Puts the kept edits before this page's own, and returns them. */
+  /**
+   * Puts the kept edits before this page's own, and returns them. None while the network is open without the account:
+   * another tab may have kept them for it, and what is left here may refuse them (review of #3338).
+   */
   private takeUpKept(): PendingOp[] {
-    const again = this.account === null ? []
+    const again = this.account === null || this.signInEnded ? []
       : unsentEdits(this.account, this.options.networkId).filter((op) => !this.isPending(op.clientOpId));
     again.forEach((op) => this.kept.add(op.clientOpId));
     this.pending = again.length > 0 ? [...again, ...this.pending] : this.pending;
     return again;
   }
 
-  /** None of the kept edits can be made any more: the network is gone, or closed to this account. */
+  /**
+   * None of the kept edits can be made any more: the network is gone, or closed to this account. If only a page without
+   * the account was refused, they stay: the account may still have access.
+   */
   private dropKept(): void {
-    if (this.account !== null) {
+    if (this.account !== null && (!this.signInEnded || this.deleted)) {
       const lost = unsentEdits(this.account, this.options.networkId);
       this.dropped = [...this.dropped, ...lost];
       lost.forEach((op) => this.forgetKept(op.clientOpId));

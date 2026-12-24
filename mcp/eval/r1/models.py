@@ -29,9 +29,17 @@ from http.client import HTTPException
 import arms
 
 OLLAMA_URL = "http://localhost:11434"
-NUM_CTX = 32768                  # the pilot's settings (run_eval.ollama_chat); recorded on every line
+# The limits, the same for every arm of a model and recorded on every line (the Research lead's ruling on #2853).
+NUM_CTX = 49152                  # tokens of context of a local model
+NUM_CTX_OF = {"qwen3:8b": 40960}                # the most this one has
 MAX_OUTPUT = 12000               # tokens per reply, reasoning included
+MAX_OUTPUT_OF = {"T3": 24000}    # by task: a whole network written out takes up to 14,000 before any reasoning
 TIMEOUT = 1800                   # seconds per request; section 7 calls a timeout a harness failure only over 10 minutes
+# At least twice what the longest prompt and a full reply take each local model, from `runner.py timing`. A measured run
+# refuses a local model that is not here: a timeout must mean that the server hangs, not that the model thinks long.
+TIMEOUT_OF = {}
+KEEP_ALIVE = "2h"                # Ollama unloads an idle model after 5 minutes, and loading it would be timed
+OLLAMA_TIMES = ("load_duration", "prompt_eval_duration", "eval_duration")      # nanoseconds, from Ollama itself
 RETRIES = 4                      # vendors only: a rate limit or an overloaded server is asked again, with a pause
 RETRY_STATUS = (408, 409, 429, 500, 502, 503, 504, 529)
 
@@ -97,8 +105,9 @@ class OllamaModel:
     provider = "ollama"
     paid = False
 
-    def __init__(self, name, seed=1, temperature=0, num_ctx=NUM_CTX, max_output=MAX_OUTPUT, timeout=TIMEOUT,
-                 base_url=None):
+    def __init__(self, name, seed=1, temperature=0, num_ctx=None, max_output=MAX_OUTPUT, timeout=None, base_url=None):
+        num_ctx = num_ctx or NUM_CTX_OF.get(name, NUM_CTX)
+        timeout = timeout or TIMEOUT_OF.get(name, TIMEOUT)
         self.name = name
         self.base_url = (base_url or OLLAMA_URL).rstrip("/")
         self.timeout = timeout
@@ -129,6 +138,12 @@ class OllamaModel:
         except (ModelUnavailable, RequestRefused):
             return False
 
+    def warm(self):
+        """Loads the model with the settings of the run, with a request nobody scores, so that no run pays for it."""
+        http_json(self.base_url + "/api/chat",
+                  {"model": self.name, "messages": [{"role": "user", "content": "Reply with OK."}], "stream": False,
+                   "keep_alive": KEEP_ALIVE, "options": {**self.options, "num_predict": 1}}, timeout=self.timeout)
+
     @staticmethod
     def convert(messages):
         out = []
@@ -145,7 +160,7 @@ class OllamaModel:
         # By default Ollama drops the oldest messages of a prompt that does not fit, and says nothing: in T4 the first
         # message holds the network. `truncate` and `shift` false make it an error instead.
         body = {"model": self.name, "messages": self.convert(messages), "stream": False, "truncate": False,
-                "shift": False, "options": self.options}
+                "shift": False, "keep_alive": KEEP_ALIVE, "options": self.options}
         if tools:
             body["tools"] = tools
         try:
@@ -153,7 +168,7 @@ class OllamaModel:
         except RequestRefused as e:
             text = e.message.lower()
             if "context length" in text or "context size" in text or "exceeds the available context" in text:
-                return arms.Reply(stop="context")
+                return arms.Reply(stop="context", fits=False)
             if e.status == 500 and "tool call" in text:         # the model wrote a call Ollama cannot parse
                 return arms.Reply(text="", stop="bad-tool-call")
             if e.status >= 500:
@@ -165,9 +180,15 @@ class OllamaModel:
             self._calls += 1
             calls.append({"id": "call_%d" % self._calls, "name": call["function"]["name"],
                           "arguments": parse_arguments(call["function"].get("arguments"))})
+        prompt, written = answer.get("prompt_eval_count") or 0, answer.get("eval_count") or 0
+        stop = answer.get("done_reason") or "stop"
+        if stop == "length" and prompt + written >= self.options["num_ctx"] - 1:        # the context was full before
+            stop = "context"                                                            # the output limit was reached
         return arms.Reply(text=message.get("content") or "", tool_calls=calls,
-                          input_tokens=answer.get("prompt_eval_count") or 0, output_tokens=answer.get("eval_count") or 0,
-                          stop=answer.get("done_reason") or "stop", thinking=message.get("thinking") or "", raw=message)
+                          usage={k: answer[k] for k in OLLAMA_TIMES if k in answer},
+                          fits=prompt + self.options["num_predict"] <= self.options["num_ctx"],
+                          input_tokens=prompt, output_tokens=written, stop=stop,
+                          thinking=message.get("thinking") or "", raw=message)
 
 
 # ---------------------------------------------------------------- the two vendors
@@ -195,6 +216,9 @@ class VendorModel:
 
     def healthy(self):
         return True
+
+    def warm(self):
+        """Nothing to load: the vendor keeps its models running, and a request would cost money."""
 
     def post(self, body):
         if not is_local(self.base_url) and not self.approval:

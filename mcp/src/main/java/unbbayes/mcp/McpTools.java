@@ -25,6 +25,7 @@ import unbbayes.actions.Action;
 import unbbayes.actions.ActionException;
 import unbbayes.actions.ActionRegistry;
 import unbbayes.actions.ActionResult;
+import unbbayes.actions.Args;
 import unbbayes.actions.FileAccess;
 import unbbayes.actions.NetworkSession;
 
@@ -79,6 +80,26 @@ public class McpTools implements ToolBackend {
 	private static final Set<String> READ_ONLY_EXTRAS = new HashSet<String>(
 			Arrays.asList("open_network", "set_evidence", "clear_evidence", BayesUpdate.NAME));
 
+	/**
+	 * The learning tools (#736): served only when the Learning plug-in's jar is on the class path, so
+	 * the tests that compare the served tools with a list leave them out.
+	 */
+	static final Set<String> LEARNING_TOOLS = java.util.Collections.unmodifiableSet(new java.util.TreeSet<String>(
+			Arrays.asList("load_data", "learn_network", "fit_cpts")));
+
+	/** Added to the server's instructions when learning is installed. */
+	static final String LEARNING_INSTALLED = " To learn from data, load_data keeps a data set with the open network"
+			+ " (new_network first if there is none); then learn_network learns the arcs and the tables, or fit_cpts"
+			+ " learns only the numbers of the network you have.";
+
+	/** Added to the server's instructions when it is not: what to tell a user who asks for it (#736). */
+	static final String LEARNING_MISSING = " This server cannot learn a network from a data file: UnBBayes Learning is"
+			+ " not installed beside it. If the user asks for that, say so, and that adding the unbbayes.learning jar to"
+			+ " the server's class path turns it on: https://unbbayes.org/unbbayes/developer/mcp-server/#learning-from-data";
+
+	/** The tools that run a learner, which has a time limit of its own (#736). */
+	private static final Set<String> LEARNERS = new HashSet<String>(Arrays.asList("learn_network", "fit_cpts"));
+
 	private final ServerConfig config;
 	private final ActionRegistry registry;
 	private final FileAccess files;
@@ -131,6 +152,19 @@ public class McpTools implements ToolBackend {
 		return registry;
 	}
 
+	/**
+	 * The server's instructions, and whether this server can learn from data (#736): a client shows the
+	 * model no reason for a tool that is missing from {@code tools/list}, so this is where it is said.
+	 */
+	@Override
+	public String instructions() {
+		if (registry.get("learn_network") == null) {
+			return McpServer.INSTRUCTIONS + LEARNING_MISSING;
+		}
+		// with --read-only none of the three learning tools is offered: do not send the model to them
+		return has("learn_network") ? McpServer.INSTRUCTIONS + LEARNING_INSTALLED : McpServer.INSTRUCTIONS;
+	}
+
 	/** True if the tool is offered (it exists and, with --read-only, is allowed). */
 	@Override
 	public boolean has(String name) {
@@ -138,8 +172,10 @@ public class McpTools implements ToolBackend {
 		return action != null && offered(action);
 	}
 
+	/** With --read-only, load_data goes with the learners: it changes no network, but nothing left could use its data. */
 	private boolean offered(Action action) {
-		return !config.isReadOnly() || action.isReadOnly() || READ_ONLY_EXTRAS.contains(action.getName());
+		return !config.isReadOnly() || READ_ONLY_EXTRAS.contains(action.getName())
+				|| action.isReadOnly() && !LEARNING_TOOLS.contains(action.getName());
 	}
 
 	/**
@@ -197,6 +233,9 @@ public class McpTools implements ToolBackend {
 		if (STARTERS.contains(name)) {
 			return start(name, args);
 		}
+		if ("batch".equals(name)) {
+			stepsAsList(args);
+		}
 		// "network": null means "not given", like leaving it out: LLM tool callers often send null for an optional
 		// argument they do not use (#1202). The key is removed either way, so it never reaches the action.
 		Object given = args.remove(NETWORK_ARG);
@@ -213,6 +252,22 @@ public class McpTools implements ToolBackend {
 			return failure(name, id, readOnly);
 		}
 		return withId(run(id, session, name, args), id);
+	}
+
+	/**
+	 * Puts a batch's steps back as a list when they came as JSON text, which small models often send and
+	 * the core accepts (#651). The core's own reader does it, once and before anything here looks at the
+	 * steps, so the read-only guard, the time limit and the layout see the very steps that will run (#736).
+	 */
+	private static void stepsAsList(JSONObject args) {
+		try {
+			JSONArray steps = new Args("batch", args).optArray("actions");
+			if (steps != null) {
+				args.put("actions", steps);
+			}
+		} catch (ActionException e) {
+			// not a list in any form: the action refuses it, with its own message
+		}
 	}
 
 	/**
@@ -284,6 +339,10 @@ public class McpTools implements ToolBackend {
 		session.setFileAccess(files);
 		session.setMaxNodes(config.getMaxNodes());
 		session.setMaxCliqueEntries(config.getMaxCliqueEntries());
+		session.setLearnTimeoutSeconds(config.getLearnTimeoutSeconds());
+		session.setMaxDataFileBytes(config.getMaxDataFileBytes());
+		session.setMaxDataRows(config.getMaxDataRows());
+		session.setMaxDataCells(config.getMaxDataCells());
 		String id = "n" + nextId;
 		JSONObject result = run(id, session, name, args);
 		if (!result.getBoolean("ok")) {
@@ -380,6 +439,36 @@ public class McpTools implements ToolBackend {
 		return new ActionException(e.getCode(), e.getMessage(), where.toString());
 	}
 
+	/**
+	 * How many learner runs a call may make: 1 for learn_network and fit_cpts, the number of such
+	 * steps for a {@code batch} (fit_cpts may be one of its steps), else 0.
+	 */
+	private static int learnerRuns(String name, JSONObject args) {
+		if (LEARNERS.contains(name)) {
+			return 1;
+		}
+		JSONArray steps = "batch".equals(name) && args != null ? args.optJSONArray("actions") : null;
+		int ret = 0;
+		for (int i = 0; steps != null && i < steps.length(); i++) {
+			JSONObject step = steps.optJSONObject(i);
+			if (step != null && LEARNERS.contains(step.optString("action"))) {
+				ret++;
+			}
+		}
+		return ret;
+	}
+
+	/**
+	 * The server's own time limit for a call: {@code --timeout-seconds}, plus
+	 * {@code --learn-timeout-seconds} for each learner run (#736). The action stops its learner at
+	 * the learning limit and answers a {@code timeout} that leaves the network open and unchanged.
+	 * This limit must come after that one, since it closes the network and locks the server; the
+	 * ordinary limit is what the rest of the call (checks, layout, writing the tables) gets.
+	 */
+	private long limitMillis(int learnerRuns) {
+		return config.getTimeoutMillis() + learnerRuns * (config.getLearnTimeoutSeconds() * 1000L);
+	}
+
 	/** Runs one action on the worker thread within the time limit. */
 	private JSONObject run(String id, final NetworkSession session, final String name, final JSONObject args) {
 		ActionException busy = busy();
@@ -405,8 +494,10 @@ public class McpTools implements ToolBackend {
 				return result;
 			}
 		});
+		int learnerRuns = learnerRuns(name, args);
+		long limit = limitMillis(learnerRuns);
 		try {
-			return conform(name, future.get(config.getTimeoutMillis(), TimeUnit.MILLISECONDS).toJSON());
+			return conform(name, future.get(limit, TimeUnit.MILLISECONDS).toJSON());
 		} catch (TimeoutException e) {
 			future.cancel(true);
 			// the abandoned thread may still be using the network: close it, and use a new thread.
@@ -425,7 +516,8 @@ public class McpTools implements ToolBackend {
 				current = null;
 			}
 			return failure(name, id, new ActionException(TIMEOUT, name + " took longer than "
-					+ config.getTimeoutMillis() / 1000.0 + " s (--timeout-seconds); network " + id + " was closed",
+					+ limit / 1000.0 + " s (--timeout-seconds" + (learnerRuns > 0 ? " plus --learn-timeout-seconds" : "")
+					+ "); network " + id + " was closed",
 					"Open it again; use a smaller network or fewer targets."));
 		} catch (InterruptedException e) {
 			Thread.currentThread().interrupt();

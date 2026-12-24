@@ -57,6 +57,9 @@ opens a link without signing in gets the cookie `__Host-ubb_grant`, which lasts 
 opening the link again starts the 90 days again. One link can be open in 1000 browsers; the next one gets `400 not_allowed`,
 and needs a new link. A guest's limits don't apply on a network somebody shared with them.
 
+**Members.** A network can have 200 members, the accounts that opened a share link and joined; one more answers `400
+not_allowed`, and the link still opens the network for them.
+
 **API tokens.** An account can have 20 that work at a time (`409 too_many_tokens`), each for a year at most. What a script does with one
 counts towards the account's own rates and its 200 networks, together with its browsers.
 

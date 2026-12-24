@@ -77,8 +77,7 @@ public final class CsvDataSet {
 	 */
 	public static InputStream open(File file, String missingToken, Set<String> missingMarkers) throws IOException {
 		byte[] bytes = Files.readAllBytes(file.toPath());
-		boolean csv = file.getName().toLowerCase(Locale.ROOT).endsWith("." + EXTENSION);
-		return open(bytes, csv, missingToken, missingMarkers);
+		return open(bytes, isCsvFile(file), missingToken, missingMarkers);
 	}
 
 	/**
@@ -115,6 +114,32 @@ public final class CsvDataSet {
 		}
 		return new ByteArrayInputStream(read(new StringReader(text), missingToken, missingMarkers).getTable()
 				.getBytes(StandardCharsets.UTF_8));
+	}
+
+	/**
+	 * @param file a data set
+	 * @return the column names as the header row of a CSV file gives them (trimmed), before {@link #open} changes
+	 *         them to names without spaces, commas and quotes; null for a whitespace data set
+	 * @throws IOException if the file can't be read, or a quoted field of its header is not closed
+	 */
+	public static List<String> readColumns(File file) throws IOException {
+		byte[] bytes = Files.readAllBytes(file.toPath());
+		int start = hasUtf8Bom(bytes) ? 3 : 0;
+		String text = new String(bytes, start, bytes.length - start, StandardCharsets.UTF_8);
+		if (!isCsvFile(file) && !looksLikeCsv(text)) {
+			return null;
+		}
+		List<String> columns = new ArrayList<String>();
+		for (List<String> record : parse(new StringReader(text), true)) {
+			for (String field : record) {
+				columns.add(field.trim());
+			}
+		}
+		return columns;
+	}
+
+	private static boolean isCsvFile(File file) {
+		return file.getName().toLowerCase(Locale.ROOT).endsWith("." + EXTENSION);
 	}
 
 	/** @return whether the data starts with the UTF-8 byte order mark (EF BB BF) */
@@ -174,7 +199,7 @@ public final class CsvDataSet {
 		List<Integer> missing = new ArrayList<Integer>();
 		for (List<String> record : parse(csv)) {
 			// a blank line parses as one empty field: skip it rather than read a row of missing values
-			if (record.size() == 1 && record.get(0).trim().isEmpty()) {
+			if (isBlank(record)) {
 				continue;
 			}
 			boolean header = columns == null;
@@ -248,6 +273,10 @@ public final class CsvDataSet {
 		}
 	}
 
+	private static boolean isBlank(List<String> record) {
+		return record.size() == 1 && record.get(0).trim().isEmpty();
+	}
+
 	/** One field as a token of the table: trimmed, inner whitespace, commas and quotes as '_', empty as the missing token. */
 	private static String value(String field, String missingToken) {
 		String trimmed = field.trim();
@@ -265,6 +294,11 @@ public final class CsvDataSet {
 	 * {@code ""} for one quote; {@code \r\n}, {@code \n} and {@code \r} all end a record.
 	 */
 	static List<List<String>> parse(Reader reader) throws IOException {
+		return parse(reader, false);
+	}
+
+	/** @param headerOnly whether to stop after the first record that isn't a blank line, and return only that one */
+	private static List<List<String>> parse(Reader reader, boolean headerOnly) throws IOException {
 		// mark/reset steps back one character after a closing quote or a '\r'
 		Reader in = reader.markSupported() ? reader : new java.io.BufferedReader(reader);
 		List<List<String>> records = new ArrayList<List<String>>();
@@ -305,6 +339,9 @@ public final class CsvDataSet {
 					}
 				}
 				record.add(field.toString());
+				if (headerOnly && !isBlank(record)) {
+					return Collections.singletonList(record);
+				}
 				records.add(record);
 				record = new ArrayList<String>();
 				field.setLength(0);
@@ -318,8 +355,11 @@ public final class CsvDataSet {
 		}
 		if (any) {
 			record.add(field.toString());
+			if (headerOnly && !isBlank(record)) {
+				return Collections.singletonList(record);
+			}
 			records.add(record);
 		}
-		return records;
+		return headerOnly ? Collections.<List<String>>emptyList() : records;
 	}
 }

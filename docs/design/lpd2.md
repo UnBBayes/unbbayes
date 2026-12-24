@@ -206,19 +206,29 @@ Clearing the evidence gives the original tables back, and a file saved while evi
 
 1. Every constant that a child compares the node with becomes an edge.
 2. The user's edges are added. They are never moved.
-3. Automatic edges fill up to the requested number of bins (**32** by default), at equal probability under the node's own distribution
-   before evidence. In experiment 2B, equal-probability bins gave narrower intervals than equal-width ones for few
-   bins and for steep links.
+3. Automatic edges fill up to the requested number of bins (**32** by default), at equal probability under the node's own
+   distribution before evidence, **with its parents taken as independent**. In experiment 2B, equal-probability bins gave
+   narrower intervals than equal-width ones for few bins and for steep links.
 
 For a numeric parent, a child's row uses the parent's mean within the bin (the median, if the mean doesn't exist). 2B
 measured that estimate at about 1e-4 from the truth, at worst, for `P(Y = 1)` with 64 bins. That is a measurement on
 its test networks, not a guarantee.
 
 **Why 32.** In 2B's data, 32 equal-probability bins kept `P(Y)` and the worst bin within 0.0003, and 64 within 0.0001. But a
-numeric child with three numeric parents has about 1 million cells with 32 bins and 17 million with 64. It is a starting
-value: 2B hardly covers chains of numeric nodes, so #2803 measures one and may change it.
+numeric child with three numeric parents has about 1 million cells with 32 bins and 17 million with 64. 2B hardly covers
+chains of numeric nodes, so #2803 measured one (below).
 
-**`bins { … }` has only the edges its author wrote.** Nothing is known inside such a bin, so it can't be split and gets no
+**Why the parents are taken as independent.** Otherwise the whole network would have to be compiled before any table exists.
+It doesn't change which answers are exact, but dependent parents make the bins less even. In Core's test, `B` is almost a
+copy of `A` (correlation 0.995). The largest of 32 bins then has a probability of 0.090 for a child with mean `A + B`, and
+0.091 for one with mean `A - B`, where 0.031 would be even. The probability of being above 1 was still within 0.0003 of the
+closed form. The same network always gets the same edges, whatever order its nodes and arcs were added in.
+
+**A chain of numeric nodes** (each one normal around the one before) was within 0.0006 of the closed form after 10 steps
+with 32 bins, and within 0.00025 with 64. So 32 stays.
+
+**`bins { … }` has only the edges its author wrote.** An outer bin without an end is written
+`-inf..13` or `41..inf`. Nothing is known inside such a bin, so it can't be split and gets no
 automatic edges. A child that compares the node with a constant that isn't one of those edges is **refused**, and the
 message lists the edges. For the same reason, the first release also refuses a child that uses the node's value in a
 formula or a link, because that needs a mean inside each bin.
@@ -229,6 +239,17 @@ Tables grow with the product of the bin counts, so #2803 needs a table budget in
 **The limit is 2^22 cells (4,194,304) for one table,** about 16 MB. The system property
 `unbbayes.numeric.maxTableCells` changes it. It says nothing about the whole network: the junction tree multiplies tables
 that share parents, so a network can be too large to compile although each of its tables is under the limit.
+
+**Nothing recalculates a table by itself.** Whoever changes a distribution, an arc, a parent's states or a table further up
+calls `NumericEdit`, which brings everything up to date as one step with undo. If something can't be calculated, nothing
+changes. The language names parents, so a renamed parent or state is also renamed in its children's distributions.
+
+**A child's hand-written table holds the bins of its numeric parents.** Automatic edges then stay where they are, also when
+a change further up would now put them elsewhere, or would give a whole number more or fewer of them. A change that needs
+an edge that isn't there, or asks for another number of bins, is refused, and the message names the child.
+
+**A decision or a utility node can't have a numeric parent yet.** The best choice would change at the edge of a bin and not
+where it should. It is refused: a node with states goes between them. A decision *above* a number works.
 
 **A bin's name is its state's name:** `3.5..7` for the real numbers from 3.5 to below 7, `-inf..3.5` for an open tail,
 `4..6` for the whole numbers 4, 5 and 6, and `4` for 4 alone.

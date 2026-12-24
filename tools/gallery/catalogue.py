@@ -188,10 +188,10 @@ MODELS = {
         "states no licence (#1976)",
         # the same in one line for the web editor's dialog (#1800)
         "differs": {
-            "en": "The source's version differs from the original in 269 of 574 table rows. In 238 of them, "
-            "every state has the same probability.",
-            "pt": "A versão da fonte difere do original em 269 das 574 linhas das tabelas. Em 238 delas, todos "
-            "os estados têm a mesma probabilidade.",
+            "en": "This copy comes from bnlearn. It differs from the original model in 269 of 574 table rows: "
+            "in 238 of them, every state has the same probability.",
+            "pt": "Esta cópia vem do bnlearn. Ela difere do modelo original em 269 das 574 linhas das tabelas: "
+            "em 238 delas, todos os estados têm a mesma probabilidade.",
         },
     },
     "andes": {

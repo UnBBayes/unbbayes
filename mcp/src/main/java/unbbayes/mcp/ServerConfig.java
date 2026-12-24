@@ -11,6 +11,8 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 
+import unbbayes.actions.NetworkSession;
+
 /**
  * Command-line options of the server: the allowed folders, the resource limits (rule 6 of #138) and
  * the transport (stdio, or Streamable HTTP with {@code --http}, issue #724).
@@ -27,7 +29,15 @@ public final class ServerConfig {
 			"  --max-nodes N           most nodes in a network (default 5000)",
 			"  --max-clique-entries N  most entries in all clique tables after compiling (default 20000000)",
 			"  --max-networks N        most networks kept open; the least recently used is closed (default 8)",
-			"  --timeout-seconds N     time limit of every tool call (default 30)",
+			"  --timeout-seconds N     time limit of every tool call but the learning ones (default 30)",
+			"  --learn-timeout-seconds N",
+			"                          time limit of learn_network and fit_cpts, when learning is installed (default "
+					+ NetworkSession.DEFAULT_LEARN_TIMEOUT_SECONDS + ")",
+			"  --max-data-file-mb N    largest data file load_data reads, in MiB (default "
+					+ (NetworkSession.DEFAULT_MAX_DATA_FILE_BYTES >> 20) + ")",
+			"  --max-data-rows N       most rows in a data set (default " + NetworkSession.DEFAULT_MAX_DATA_ROWS + ")",
+			"  --max-data-cells N      most cells (rows times columns) in all data sets of one network (default "
+					+ NetworkSession.DEFAULT_MAX_DATA_CELLS + ")",
 			"  --read-only             only tools that change no network and no file (open, describe, query, ...)",
 			"  --http PORT             serve MCP over Streamable HTTP at http://HOST:PORT/mcp instead of stdio",
 			"                          (0 picks a free port)",
@@ -43,7 +53,8 @@ public final class ServerConfig {
 	/** The options that take a value; any other argument is an unknown option. */
 	private static final java.util.Set<String> VALUE_OPTIONS = new java.util.HashSet<String>(java.util.Arrays.asList(
 			"--root", "--examples", "--max-file-mb", "--max-nodes", "--max-clique-entries", "--max-networks",
-			"--timeout-seconds", "--http", "--host", "--token", "--allow-origin"));
+			"--timeout-seconds", "--learn-timeout-seconds", "--max-data-file-mb", "--max-data-rows", "--max-data-cells",
+			"--http", "--host", "--token", "--allow-origin"));
 
 	private final List<Path> roots;
 	/** Folders the tools may read but not write: the extension's bundled examples. */
@@ -53,6 +64,11 @@ public final class ServerConfig {
 	private long maxCliqueEntries = 20_000_000L;
 	private int maxNetworks = 8;
 	private long timeoutMillis = 30_000L;
+	// the learning tools' limits (#736): the core's own defaults, so there is one place that sets them
+	private int learnTimeoutSeconds = NetworkSession.DEFAULT_LEARN_TIMEOUT_SECONDS;
+	private long maxDataFileBytes = NetworkSession.DEFAULT_MAX_DATA_FILE_BYTES;
+	private int maxDataRows = NetworkSession.DEFAULT_MAX_DATA_ROWS;
+	private long maxDataCells = NetworkSession.DEFAULT_MAX_DATA_CELLS;
 	private boolean help;
 	private boolean version;
 	private boolean debug;
@@ -168,6 +184,18 @@ public final class ServerConfig {
 				break;
 			case "--timeout-seconds":
 				config.timeoutMillis = positive(arg, value) * 1000L;
+				break;
+			case "--learn-timeout-seconds":
+				config.learnTimeoutSeconds = (int) Math.min(Integer.MAX_VALUE, positive(arg, value));
+				break;
+			case "--max-data-file-mb":
+				config.maxDataFileBytes = positive(arg, value) * 1024L * 1024L;
+				break;
+			case "--max-data-rows":
+				config.maxDataRows = (int) Math.min(Integer.MAX_VALUE, positive(arg, value));
+				break;
+			case "--max-data-cells":
+				config.maxDataCells = positive(arg, value);
 				break;
 			case "--http":
 				config.httpPort = port(value);
@@ -377,11 +405,35 @@ public final class ServerConfig {
 	}
 
 	/**
-	 * The time limit of every tool call, not only open_network and query. After a call times out,
-	 * the server refuses calls until its thread ends ({@link McpTools#BUSY}).
+	 * The time limit of every tool call, not only open_network and query; the learning calls get
+	 * {@link #getLearnTimeoutSeconds()} on top. After a call times out, the server refuses calls
+	 * until its thread ends ({@link McpTools#BUSY}).
 	 */
 	public long getTimeoutMillis() {
 		return timeoutMillis;
+	}
+
+	/**
+	 * How long the learner may run in one learn_network or fit_cpts call (#736). Past it the call
+	 * fails with {@code timeout}, and its network stays open and unchanged.
+	 */
+	public int getLearnTimeoutSeconds() {
+		return learnTimeoutSeconds;
+	}
+
+	/** The largest data file load_data reads, in bytes (#736). */
+	public long getMaxDataFileBytes() {
+		return maxDataFileBytes;
+	}
+
+	/** The most rows a data set may have (#736). */
+	public int getMaxDataRows() {
+		return maxDataRows;
+	}
+
+	/** The most cells (rows times columns) all the data sets of one open network may hold together (#736). */
+	public long getMaxDataCells() {
+		return maxDataCells;
 	}
 
 	/**

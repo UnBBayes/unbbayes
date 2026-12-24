@@ -133,9 +133,19 @@ class Tiers(unittest.TestCase):
                 + [good(model_id="claude-sonnet-5-5", correct=c) for c in (True, True, True, False)]
                 + [good(model_id="llama3.3:70b", provider="ollama", tier="mid-open", correct=True)])
 
+    def test_h2_levels_go_by_the_width_the_query_needs(self):
+        self.assertEqual([results.width_level({"query_width": w, "treewidth": 14}) for w in (2, 4, 5, 7, 8, 11)],
+                         ["easy", "easy", None, None, "hard", "hard"])
+
+    def test_questions_the_engine_cannot_answer_are_left_out_for_that_engine_only(self):
+        lines = [{"arm": a, "item": i} for a in ("problog", "mcp") for i in ("t1_x_q1", "t2_x_q1", "t1_x_q2")]
+        self.assertEqual(results.without_engine_limits(lines, {"problog": ["t1_x_q1"]}), lines[2:])
+        self.assertEqual(results.without_engine_limits([{"arm": "pgmpy-code-no-repair", "item": "t1_x_q1"}],
+                                                       {"pgmpy-code": ["t1_x_q1"]}), [])
+
     def test_the_table_is_per_tier_and_model_with_no_overall_row(self):
         table = results.accuracy_table(self.lines())
-        self.assertEqual(table[("small-local", "qwen3:8b", "T1", "mcp")], {"n": 3, "correct": 1, "accuracy": 1 / 3})
+        self.assertEqual(table[("small-local", "qwen3:8b", "T1", "mcp")], {"n": 3, "correct": 1, "excluded": 0, "accuracy": 1 / 3})
         self.assertEqual(table[("frontier", "claude-sonnet-5-5", "T1", "mcp")]["accuracy"], 0.75)
         self.assertEqual(len(table), 3)
         self.assertTrue(all(len(key) == 4 for key in table))

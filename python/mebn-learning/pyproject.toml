@@ -39,6 +39,10 @@ packages = ["src/mebn_learning"]
 [tool.hatch.build.targets.sdist]
 exclude = ["/pilot"]
 
+[tool.pytest.ini_options]
+# CI leaves tests marked slow out on pull requests and on pushes to main, and runs them every night (#2680).
+markers = ["slow: takes too long for every pull request; runs at night and on release branches"]
+
 [tool.ruff]
 line-length = 120
 # docs/evidence holds run records kept as recorded and cited by sha256, so they are not linted.

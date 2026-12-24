@@ -1,6 +1,6 @@
 # Progress events
 
-`mebn-learning e2e` tells another program how far it is, one JSON object a line. The MEBN Learning window will read
+`mebn-learning e2e` and [`learn-data`](learn-data.md) tell another program how far they are, one JSON object a line. The MEBN Learning window will read
 them ([#3017](https://github.com/UnBBayes/unbbayes/issues/3017)); any other program can too.
 
 - **While it runs:** with `--progress json`, on standard error. Without it, nothing is shown.
@@ -28,11 +28,23 @@ a `detail`. In a run that was continued, a step that was already finished gives 
 | `copy` | – |
 | `sample` | `ground_nodes`, `sampled_nodes` |
 | `import` | `tables`, `rows`, `columns` |
-| `estimate` (only in `learn`) | `max_parents`, `learnings`, `over` (the limits that would be passed: `time`, `memory`) and `parents`: for `2`, `3` and the chosen number, the `sets`, `seconds` and `bytes`. `seconds` is `null` when the memory is over its limit, because nothing is timed then ([estimate.md](estimate.md)) |
+| `estimate` (in `learn` and `learn-data`) | `max_parents`, `learnings`, `over` (the limits that would be passed: `time`, `memory`) and `parents`: for `2`, `3` and the chosen number, the `sets`, `seconds` and `bytes`. `seconds` is `null` when the memory is over its limit, because nothing is timed then ([estimate.md](estimate.md)) |
 | `learn` | `arcs`. While the command `learn` runs: `column`, `of`, `seconds_left` |
 | `export` | – |
 | `record` | – |
 | `compare` | `recovered` arcs, `of` the original's arcs that can be learned. While it runs: `question`, `of` |
+
+`learn-data` has seven steps:
+
+| step | `detail` when done |
+|---|---|
+| `check` (your tables, the choices and Java) | `tables`, `rows`, `columns` |
+| `estimate` | as in `learn`; `learnings` has a number for each column: once for the saved model, and the parts of the rows that the rounds learn from |
+| `import` | – |
+| `test` | –. While it runs: `round`, `of`, `seconds_left` |
+| `learn` | `arcs` |
+| `export` | – |
+| `report` | `better`, the number of columns that are predicted better |
 
 ## The last event
 
@@ -51,6 +63,7 @@ going. A line cut short by a kill stays, so skip what isn't a JSON object.
 | `java-not-found` | there is no Java on the `PATH`, `--java` names none, or what is there doesn't start |
 | `java-side-missing` | the bridge jar is missing or damaged: run `mebn-learning setup-java` |
 | `bad-input` | an input is missing or can't be read, or the run folder isn't empty |
+| `not-ready` | `learn-data` only: your tables have something to settle first; the message lists it |
 | `cannot-continue` | the folder's run isn't the same one, a file of it was changed, or it has no `state.json`; nothing in the folder changed |
 | `cannot-write` | a file of the run can't be written, or can't be read back |
 | `over-limit` | learning would pass a limit of time or memory (`over` in the step `estimate`), and nobody said to go ahead. Exit code 5; `--go-ahead` gives the answer in advance |

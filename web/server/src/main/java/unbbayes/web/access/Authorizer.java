@@ -27,9 +27,9 @@ import unbbayes.web.network.Ownership;
  * <caption>Who may do what</caption>
  * <tr><th></th><th>legacy</th><th>guest</th><th>private</th></tr>
  * <tr><td>read</td><td>anyone with the id</td><td>its guest; with no guest, its owner-token holder</td><td>its account, and
- * whoever opened one of its share links</td></tr>
+ * its members, and whoever opened one of its share links</td></tr>
  * <tr><td>edit</td><td>anyone with the id</td><td>its guest</td><td>its account, and
- * whoever opened a link for editors</td></tr>
+ * its members who are editors, and whoever opened a link for editors</td></tr>
  * <tr><td>rename, delete, restore</td><td>its owner-token holder</td><td>its guest</td><td>its account</td></tr>
  * <tr><td>share</td><td></td><td></td><td>its account</td></tr>
  * </table>
@@ -48,8 +48,10 @@ import unbbayes.web.network.Ownership;
  * no conversion that could be late or fail half-way, and moving the date undoes it.
  *
  * <p><b>Share links</b> ({@link ShareLinks}): what a link opened comes on top of who the caller is, so an account or a guest
- * can use one too. It is looked up for each question, and only when nothing else lets the caller in. Members (ADR §5)
- * will add a row to {@link #allowed} in the same way.
+ * can use one too. It is looked up for each question, and only when nothing else lets the caller in.
+ *
+ * <p><b>Members</b> ({@link NetworkMembers}) are accounts that opened a link and chose Join. They have the network without
+ * the link from then on, their scripts too. Whoever has both a membership and a link may do the most of the two.
  *
  * <p><b>Access tokens</b> (ADR §6, #1352) take away: a script with one is its account, and may do what both the table and the
  * token's scopes allow. Sharing and claiming are in no scope, so they need the person's own browser.
@@ -81,23 +83,27 @@ public class Authorizer {
 	private static final LinkGrants NO_LINKS = (networkId, holders) -> Optional.empty();
 
 	private final boolean enabled;
+	private static final Members NO_MEMBERS = (networkId, user) -> Optional.empty();
+
 	private final LinkGrants links;
+	private final Members members;
 	private final NetworkService networks;
 	/** When legacy networks stop opening by their link; null while no date is set, and with sign-in off. */
 	private final Instant graceEnd;
 	private volatile InstantSource clock = InstantSource.system();
 
 	@Autowired
-	Authorizer(AuthProperties auth, NetworkService networks, ObjectProvider<LinkGrants> links) {
-		this(auth, networks, links.getIfAvailable(() -> NO_LINKS));
+	Authorizer(AuthProperties auth, NetworkService networks, ObjectProvider<LinkGrants> links, ObjectProvider<Members> members) {
+		this(auth, networks, links.getIfAvailable(() -> NO_LINKS), members.getIfAvailable(() -> NO_MEMBERS));
 	}
 
 	/** An authorizer on a server without share links. */
 	public Authorizer(AuthProperties auth, NetworkService networks) {
-		this(auth, networks, NO_LINKS);
+		this(auth, networks, NO_LINKS, NO_MEMBERS);
 	}
 
-	Authorizer(AuthProperties auth, NetworkService networks, LinkGrants links) {
+	Authorizer(AuthProperties auth, NetworkService networks, LinkGrants links, Members members) {
+		this.members = members;
 		this.links = links;
 		this.enabled = auth.enabled();
 		this.graceEnd = auth.legacyGraceEnd().orElse(null);
@@ -183,8 +189,8 @@ public class Authorizer {
 		LinkGrants.Grant grant = grant(caller, networkId, ownership).orElse(null);
 		if (grant != null) {
 			// not "sign in": an account would not change what the link allows
-			throw new LimitExceededException(NetworkService.FORBIDDEN_ROLE, "the link you opened lets you "
-					+ (grant.role() == LinkGrants.Role.EDITOR ? "edit" : "view") + " this network, but not do that",
+			throw new LimitExceededException(NetworkService.FORBIDDEN_ROLE, (grant.member() ? "its owner lets you "
+					: "the link you opened lets you ") + (grant.role() == LinkGrants.Role.EDITOR ? "edit" : "view") + " this network, but not do that",
 					"Ask its owner.");
 		}
 		String hint = enabled && ownership.needsToken() ? CLAIM_IT : null;
@@ -262,13 +268,24 @@ public class Authorizer {
 		};
 	}
 
-	/** What a share link lets this caller do with somebody else's network; only a private one has links. */
+	/**
+	 * What a membership or a share link lets this caller do with somebody else's network, the most of the two; only a
+	 * private one has any. A membership comes first when they allow the same: it does not end by itself.
+	 */
 	private Optional<LinkGrants.Grant> grant(Caller caller, String networkId, Ownership ownership) {
-		return enabled && ownership.state() == Ownership.State.PRIVATE && !caller.holders().isEmpty() && !owns(caller, ownership)
-				? links.find(networkId, caller.holders()) : Optional.empty();
+		if (!enabled || ownership.state() != Ownership.State.PRIVATE || owns(caller, ownership)) {
+			return Optional.empty();
+		}
+		Optional<LinkGrants.Grant> member = caller.kind() == Caller.Kind.USER
+				? members.find(networkId, UUID.fromString(caller.principalId())) : Optional.empty();
+		if (caller.holders().isEmpty() || member.filter(m -> m.role() == LinkGrants.Role.EDITOR).isPresent()) {
+			return member;
+		}
+		Optional<LinkGrants.Grant> link = links.find(networkId, caller.holders());
+		return member.isPresent() && link.filter(l -> l.role() == LinkGrants.Role.EDITOR).isEmpty() ? member : link;
 	}
 
-	/** The share link's grant by which this caller has the network; empty for its owner, and for one with no link. */
+	/** How this caller has somebody else's network, by a membership or a share link; empty for its owner, and for no one else's. */
 	public Optional<LinkGrants.Grant> sharedWith(Caller caller, String networkId) {
 		return ownership(networkId).flatMap(ownership -> grant(caller, networkId, ownership));
 	}
@@ -287,7 +304,28 @@ public class Authorizer {
 	}
 
 	/**
-	 * For making, listing and revoking share links: only the account that owns the network.
+	 * For joining a network that a share link opened: any account but its owner's.
+	 *
+	 * @return the account's id
+	 * @throws LimitExceededException as {@link #requireSharer}; {@link NetworkService#NOT_ALLOWED} for the owner too
+	 */
+	public UUID requireJoiner(Caller caller, String networkId) {
+		require(caller, networkId, Need.READ, null);
+		if (!enabled) {
+			throw new LimitExceededException(NetworkService.NOT_ALLOWED, "this server has no accounts to join a network with", null);
+		}
+		requireNoToken(caller, "join a network");
+		if (caller.kind() != Caller.Kind.USER) {
+			throw new LimitExceededException(NetworkService.LOGIN_REQUIRED, "joining a network needs an account", "Sign in first.");
+		}
+		if (ownership(networkId).filter(ownership -> owns(caller, ownership)).isPresent()) {
+			throw new LimitExceededException(NetworkService.NOT_ALLOWED, "this network is yours", null);
+		}
+		return UUID.fromString(caller.principalId());
+	}
+
+	/**
+	 * For making, listing and revoking share links, and for the members: only the account that owns the network.
 	 *
 	 * @return the account's id
 	 * @throws LimitExceededException as {@link #require}; {@link NetworkService#NOT_ALLOWED} on a server without accounts,
@@ -355,8 +393,17 @@ public class Authorizer {
 	 *                                {@link NetworkService#NOT_ALLOWED} on a server without accounts
 	 */
 	public void claim(Caller caller, String networkId, String token) {
+		claim(caller, networkId, token, null);
+	}
+
+	/**
+	 * As {@link #claim(Caller, String, String)}, also for a network this browser made as a guest before signing in (#1348).
+	 *
+	 * @param guest the guest principal of the browser's cookie, or null; the network needs no owner token if it is this guest's
+	 */
+	public void claim(Caller caller, String networkId, String token, String guest) {
 		try {
-			claimOnce(caller, networkId, token);
+			claimOnce(caller, networkId, token, guest);
 		} catch (LimitExceededException e) {
 			// Another claim may have come in between, and it also ended the token. If it was the caller's own (a double
 			// click, a retry) the network is theirs, as asked; if somebody else's, it is hidden from them now
@@ -371,8 +418,21 @@ public class Authorizer {
 		}
 	}
 
-	private void claimOnce(Caller caller, String networkId, String token) {
-		if (!may(caller, networkId, Need.READ, token)) { // not require: a network that was cleaned up can be claimed
+	/**
+	 * Whether {@link #claim(Caller, String, String)} would give the caller this network for its owner token: false for one
+	 * that is somebody's, the caller's own included.
+	 */
+	public boolean claimable(Caller caller, String networkId, String token) {
+		Ownership stored = networks.ownership(networkId).orElse(null);
+		return enabled && caller.kind() == Caller.Kind.USER && stored != null && stored.needsToken()
+				&& networks.holdsOwnerToken(networkId, token) && (isOrphan(stored) || !networks.isDeleted(networkId));
+	}
+
+	private void claimOnce(Caller caller, String networkId, String token, String guest) {
+		// read once, as stored: the claim below is only made if this is still so
+		Ownership ownership = networks.ownership(networkId).orElseThrow(() -> unknown(networkId));
+		boolean madeHere = enabled && caller.kind() == Caller.Kind.USER && guest != null && guest.equals(ownership.ownerGuest());
+		if (!madeHere && !may(caller, networkId, Need.READ, token)) { // not require: a network that was cleaned up can be claimed
 			throw unknown(networkId);
 		}
 		if (!enabled) {
@@ -382,12 +442,11 @@ public class Authorizer {
 		if (caller.kind() != Caller.Kind.USER) {
 			throw new LimitExceededException(NetworkService.LOGIN_REQUIRED, "claiming a network needs an account", "Sign in first.");
 		}
-		Ownership ownership = networks.ownership(networkId).orElseThrow(() -> unknown(networkId)); // as stored
 		if (owns(caller, ownership)) {
 			return;
 		}
 		// never the operator's token: the operator is not a user, and owns nothing
-		if (!networks.holdsOwnerToken(networkId, token)) {
+		if (!madeHere && !networks.holdsOwnerToken(networkId, token)) {
 			throw new LimitExceededException(NetworkService.NOT_OWNER, "only whoever made this network may claim it",
 					"Claim it from the browser that made it, or save a copy.");
 		}

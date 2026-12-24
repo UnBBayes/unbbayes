@@ -27,6 +27,9 @@ Every action is a tool: `new_network`, `create_network`, `open_network`, `save_n
   network (the hypothesis, each test a child of it) and queries it, so the number is the junction tree's,
   and it leaves that network open with the findings entered. It returns the posterior after each result.
   Every number is required: a missing one is an error, never a default.
+- **Learning from data** (#736): `load_data`, `learn_network` and `fit_cpts`, offered only when the UnBBayes Learning jar
+  is on the class path. Without it, `initialize`'s instructions say so. How to add it:
+  [`docs/developer/mcp-server.md`](../docs/developer/mcp-server.md#learning-from-data).
 - **Several networks at once.** `new_network`, `create_network` (a whole network from one spec,
   #734), `open_network` and `bayes_update` return the network's id as
   `network` (`n1`, `n2`, ...). Every other tool takes an optional `network` argument; without it,
@@ -54,7 +57,8 @@ mvn verify                      # builds target/unbbayes-mcp.jar (+ target/lib) 
 
 `mvn verify` runs the unit tests and an end-to-end test that starts the jar and speaks MCP over
 pipes: it opens, queries, builds a network, and checks that stdout carries only JSON-RPC and that no
-Swing user-interface class is loaded. The module is a separate Maven project, not a module of the
+Swing user-interface class is loaded. With `-Dunbbayes.learning.jar=$(../tools/release/mcp/fetch-learning.sh /tmp/learning)`,
+as in CI, `LearningIT` also runs the learning tools with the published Learning plug-in; without it that test is skipped. The module is a separate Maven project, not a module of the
 root pom. CI runs these tests in `.github/workflows/mcp-tests.yml` on every push to main and on
 pull requests that change `mcp/` or the core's action layer (`src/main/java/unbbayes/actions/`).
 
@@ -97,7 +101,11 @@ java -Djava.awt.headless=true -jar target/unbbayes-mcp.jar --root /path/to/netwo
 | `--max-nodes N` | 5000 | most nodes in a network |
 | `--max-clique-entries N` | 20000000 | most entries in all clique tables after compiling |
 | `--max-networks N` | 8 | networks kept open; the least recently used one is closed |
-| `--timeout-seconds N` | 30 | time limit of each tool call |
+| `--timeout-seconds N` | 30 | time limit of each tool call; learning calls get the next one on top |
+| `--learn-timeout-seconds N` | 120 | how long the learner may run in one `learn_network` or `fit_cpts` call (learning tools only, see below) |
+| `--max-data-file-mb N` | 64 | largest data file `load_data` reads (learning tools only) |
+| `--max-data-rows N` | 100000 | most rows in a data set (learning tools only) |
+| `--max-data-cells N` | 20000000 | most cells, rows times columns, in all data sets of one open network (learning tools only) |
 | `--http PORT` | off | serve Streamable HTTP at `http://HOST:PORT/mcp` instead of stdio (`0`: a free port) |
 | `--host HOST` | `127.0.0.1` | address `--http` listens on |
 | `--token TOKEN` | `UNBBAYES_MCP_TOKEN`, else generated | bearer token HTTP clients must send (16+ characters, 8+ different ones, printable ASCII, no spaces) |
@@ -115,6 +123,14 @@ with a `busy` error: junction-tree propagation shares buffers within the process
 at once could corrupt each other's results (issue #812). Retry later; if `busy` persists, restart
 the server (most MCP clients restart it when it exits or on reconnect) and use a smaller network or
 a longer `--timeout-seconds`.
+
+**Learning calls** (`learn_network`, `fit_cpts`; offered only when the Learning jar is on the class path, #736)
+have a limit of their own, `--learn-timeout-seconds`. Past it the call fails with `timeout`, but its network stays
+open and unchanged and the other tools keep working: the learner works on a copy, with
+inference buffers of its own (each thread has had its own since core 4.49.0). Another learning call gets `busy` until the stopped learner has ended. The server's
+own limit for these calls comes later (`--timeout-seconds` plus `--learn-timeout-seconds` for each learning step of a
+`batch`), so it acts only if the rest of the call hangs. `load_data` reads files only inside the `--root` folders,
+over HTTP too, and no error or log line quotes a row of the data.
 
 **Start-up:** on an Apple silicon Mac (Java 21), `initialize` answers about 0.08 s after the
 process starts, and opening asia.net plus the first query take 0.03 s more (3 runs, measured with a

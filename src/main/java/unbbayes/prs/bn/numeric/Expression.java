@@ -47,6 +47,9 @@ public abstract class Expression {
 	/** Tells each parent in the formula, as often as it is named. */
 	abstract void eachParent(Consumer<ParentReference> action);
 
+	/** @return the same formula with a parent's new name */
+	abstract Expression renamed(Renaming renaming);
+
 	/** @return whether no parent is in the formula */
 	final boolean isConstant() {
 		boolean[] constant = { true };
@@ -93,6 +96,11 @@ public abstract class Expression {
 		}
 
 		@Override
+		Expression renamed(Renaming renaming) {
+			return this;
+		}
+
+		@Override
 		public String toString() {
 			return Numbers.text(value);
 		}
@@ -123,6 +131,11 @@ public abstract class Expression {
 		}
 
 		@Override
+		Expression renamed(Renaming renaming) {
+			return new Parent(renaming.parent(parent), getPosition());
+		}
+
+		@Override
 		public String toString() {
 			return parent.toString();
 		}
@@ -149,6 +162,11 @@ public abstract class Expression {
 		@Override
 		void eachParent(Consumer<ParentReference> action) {
 			inner.eachParent(action);
+		}
+
+		@Override
+		Expression renamed(Renaming renaming) {
+			return new Negation(inner.renamed(renaming), getPosition());
 		}
 
 		@Override
@@ -195,6 +213,11 @@ public abstract class Expression {
 		void eachParent(Consumer<ParentReference> action) {
 			left.eachParent(action);
 			right.eachParent(action);
+		}
+
+		@Override
+		Expression renamed(Renaming renaming) {
+			return new Operation(left.renamed(renaming), operator, right.renamed(renaming), getPosition());
 		}
 
 		@Override
@@ -272,6 +295,11 @@ public abstract class Expression {
 			for (Expression argument : arguments) {
 				argument.eachParent(action);
 			}
+		}
+
+		@Override
+		Expression renamed(Renaming renaming) {
+			return new Call(function, renaming.all(arguments), getPosition());
 		}
 
 		@Override
