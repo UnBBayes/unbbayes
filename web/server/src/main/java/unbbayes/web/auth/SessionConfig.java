@@ -3,6 +3,7 @@ package unbbayes.web.auth;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Primary;
+import org.springframework.session.config.SessionRepositoryCustomizer;
 import org.springframework.session.jdbc.JdbcIndexedSessionRepository;
 import org.springframework.session.jdbc.config.annotation.web.http.EnableJdbcHttpSession;
 import org.springframework.session.web.http.CookieSerializer;
@@ -32,6 +33,24 @@ public class SessionConfig {
 
 	/** The session cookie's name. */
 	static final String COOKIE_NAME = SecurityConfig.COOKIE_PREFIX + "session";
+
+	/**
+	 * Spring Session's own query for the sessions of one account, with an order. The library reads a new session each time the
+	 * id differs from the row before, but its query has no {@code ORDER BY}: when the database returned the rows of two
+	 * sessions mixed, each was read as several incomplete ones, and saving those failed (#3646).
+	 */
+	static final String SESSIONS_OF_AN_ACCOUNT = """
+			SELECT S.PRIMARY_ID, S.SESSION_ID, S.CREATION_TIME, S.LAST_ACCESS_TIME, S.MAX_INACTIVE_INTERVAL, SA.ATTRIBUTE_NAME, SA.ATTRIBUTE_BYTES
+			FROM %TABLE_NAME% S
+			LEFT JOIN %TABLE_NAME%_ATTRIBUTES SA ON S.PRIMARY_ID = SA.SESSION_PRIMARY_ID
+			WHERE S.PRINCIPAL_NAME = ?
+			ORDER BY S.PRIMARY_ID
+			""";
+
+	@Bean
+	SessionRepositoryCustomizer<JdbcIndexedSessionRepository> sessionsInOrder() {
+		return sessions -> sessions.setListSessionsByPrincipalNameQuery(SESSIONS_OF_AN_ACCOUNT);
+	}
 
 	@Bean
 	@Primary
