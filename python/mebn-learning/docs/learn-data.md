@@ -146,7 +146,7 @@ of the arcs still join the same two columns. The direction may change, which is 
 ## How often the test rows were used
 
 A score is independent only the first time. If you see it, change something and test again, your choices begin to fit the test rows. So `learn-data` counts with how many different
-choices the same rows were tested, and from the second on, the report says: *These rows were used to test 2 times on this computer, with other choices each time. The score is no longer independent.*
+choices the same rows were tested, and from the second on, the report says: *These rows were used for 2 tests on this computer, each with different choices. The score is no longer independent.* It also says what that means, and what would help.
 
 - **What counts as another use:** another key or link, another choice for a problem, a column treated in another way or left out, another order of the columns, another `--seed` or another `--max-parents`. With a test on later rows, also another column of dates or another unit.
 - **Each test period has its own count,** and so has a test on random rows. A later month that nobody has tested on is new, but one that is part of two periods isn't noticed.

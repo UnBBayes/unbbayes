@@ -223,8 +223,10 @@ def test_other_choices_are_another_use_of_the_test_rows(tmp_path, settings_folde
         assert run(source, out, **kw) == 0
         notes = " ".join(report(out)["says"]["notes"])
         n = report(out)["test_uses"]
-        assert (f"These rows were used to test {n} times on this computer" in notes) == (n > 1)
-        assert f"used to test {n} time{'s' if n > 1 else ''} on this computer" in (out / "report.md").read_text()
+        assert (f"These rows were used for {n} tests on this computer, each with different choices." in notes) == (
+            n > 1
+        )
+        assert f"used for {n} test{'s' if n > 1 else ''} on this computer" in (out / "report.md").read_text()
         return n
 
     usual = ["Region.Terrain", "Object.Kind", "Object.Size", "Object.Weight"]
@@ -273,7 +275,7 @@ def test_a_run_goes_on_when_the_uses_cant_be_counted(tmp_path, monkeypatch):
     out = tmp_path / "run"
     assert run(tables(tmp_path / "tables"), out) == 0
     assert report(out)["test_uses"] is None
-    assert "couldn't be added to the count of uses" in (out / "report.md").read_text()
+    assert "This test couldn't be counted" in (out / "report.md").read_text()
 
 
 def test_nothing_tested_is_no_use(tmp_path, settings_folder):

@@ -522,12 +522,14 @@ def _says(r: dict) -> dict:
             )
     if most_rows and r["test_uses"] is None:
         notes.append(
-            "This run couldn't be added to the count of uses of the test rows, because UnBBayes' settings folder can't be written."
+            "This test couldn't be counted, because UnBBayes can't write to its settings folder. If you tested on these rows before with "
+            "other choices, the score isn't independent."
         )
     elif most_rows and r["test_uses"] > 1:
         notes.append(
-            f"These rows were used to test {r['test_uses']} times on this computer, with other choices each time. The score is no longer "
-            "independent: choices made after seeing a score fit the rows it came from."
+            f"These rows were used for {r['test_uses']} tests on this computer, each with different choices. The score is no longer "
+            "independent: choices made after seeing a score can fit these rows, and then it looks better than on new ones. For an "
+            "independent score, test on rows that weren't used yet."
         )
     if any(c["label"] == WORSE for c in columns):
         worse = ", ".join(c["column"] for c in columns if c["label"] == WORSE)
@@ -694,7 +696,7 @@ def render(r: dict) -> str:
             f"range. The range resamples whole {unit}s, and is wider with more columns."
         ),
         *(
-            ["", f"These rows were used to test {_count(r['test_uses'], 'time')} on this computer."]
+            ["", f"These rows were used for {_count(r['test_uses'], 'test')} on this computer."]
             if r["test_uses"]
             else []
         ),
