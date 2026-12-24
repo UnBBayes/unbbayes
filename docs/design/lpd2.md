@@ -144,6 +144,13 @@ The rule looks at each table and what it reads, because that is where the error 
 - **Any other use of a numeric parent is approximate, even when the child is observed.** An observed logistic child is
   the main case of experiment 2B.
 - **A range that ends inside a bin loses nothing.** It splits the bin, for that calculation only.
+- **A bin that is one whole number loses nothing.** If every bin of a parent is one, using its value is exact.
+- **A finding that names a bin isn't an observed value,** so it doesn't d-separate a node from the ones above it. An observed
+  child that uses the value still says where in the bin it is, and so something about the parents.
+- **With a decision that isn't made yet,** the test for "can affect" is wider: every table above the query, a utility or a
+  finding. The choice depends on all of them. Expected utilities use the same set.
+
+One function gives the label, `AnswerPrecision`. It also names the child and the number that make an answer approximate.
 
 The Research lead wrote this rule and checked it against direct integration on 400 random small networks. A numeric
 parent read by a threshold agreed within 1e-9, both with point evidence and with a threshold child. An approximate
