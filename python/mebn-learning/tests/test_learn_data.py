@@ -1251,7 +1251,9 @@ def test_the_estimate_alone_needs_no_folder_and_no_java(tmp_path, monkeypatch, c
     before = sorted(p.relative_to(tmp_path) for p in tmp_path.rglob("*"))
 
     def said(*more) -> list[dict]:
-        assert cli.main(["learn-data", str(source), "--estimate-only", "--progress", "json", *more]) == 0
+        # One process: on a slow computer several would be worth it, and need more memory
+        args = ["learn-data", str(source), "--estimate-only", "--jobs", "1", "--progress", "json", *more]
+        assert cli.main(args) == 0
         return [json.loads(x) for x in capsys.readouterr().err.splitlines() if x.startswith("{")]
 
     events = said()

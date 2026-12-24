@@ -35,6 +35,7 @@ from typing import TextIO
 
 from . import __version__, bridge, estimate, mtheory
 from .core import PRIOR_BDEU1
+from .jobs import ProcessEndedError
 from .progress import (
     BAD_INPUT,
     CANNOT_CONTINUE,
@@ -513,7 +514,7 @@ def guarded(progress: Progress, work: Callable[[], str]) -> int:
         code, reason = _say(EXIT_INPUT, e), JAVA_NOT_FOUND
     except (mtheory.JavaSideError, bridge.BridgeError) as e:
         code, reason = _say(EXIT_INPUT, e), JAVA_SIDE_MISSING
-    except StepError as e:
+    except (StepError, ProcessEndedError) as e:
         code, reason = _say(EXIT_STEP, e), STEP_FAILED
     except estimate.NotAgreedError:
         code, reason = estimate.EXIT_ASK, OVER_LIMIT
