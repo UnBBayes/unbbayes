@@ -100,6 +100,10 @@ public class ConditionsAnsweredTest {
 				+ link("objectEntityNode", "a", "a") + link("objectEntityNode", "c", "b")
 				+ String.format(DIFFERENT, individuals("a", "b", "c"))
 				+ (statesDiffer ? String.format(DIFFERENT, individuals("Maybe", "No", "Yes")) : "");
+		exampleWith(facts);
+	}
+
+	private void exampleWith(String facts) throws Exception {
 		String text = new String(Files.readAllBytes(resource("/EntityContextExample.owl").toPath()), StandardCharsets.UTF_8);
 		File file = new File(temporary.newFolder(), "Facts.owl");
 		Files.write(file.toPath(), text.replace("</Ontology>", facts + "</Ontology>").getBytes(StandardCharsets.UTF_8));
@@ -221,6 +225,22 @@ public class ConditionsAnsweredTest {
 		check("a", equal(node(entities, z), variable(z)));
 		check("c", not(equal(node(entities, z), variable(z))));
 		check("a b c", equal(variable(z), variable(z)));
+	}
+
+	/** A value that leads back to the variable over another individual isn't the variable itself. */
+	@Test
+	public void aNodeWhoseValueIsItsOwnArgument() throws Exception {
+		String[][] rows = {{"a a", "a"}, {"a b, b a", ""}, {"a b, b c, c a", ""}, {"a b, b b", "b"}, {"a b, b c", ""}};
+		for (String[] row : rows) {
+			StringBuilder facts = new StringBuilder(String.format(DIFFERENT, individuals("a", "b", "c")));
+			for (String fact : row[0].split(", ")) {
+				facts.append(link("objectEntityNode", fact.split(" ")[0], fact.split(" ")[1]));
+			}
+			exampleWith(facts.toString());
+			OrdinaryVariable z = mFrag.getOrdinaryVariableList().get(0);
+			check(row[1], equal(variable(z), node("objectEntityNode", z)));
+			check(row[1], equal(node("objectEntityNode", z), variable(z)));
+		}
 	}
 
 	@Test

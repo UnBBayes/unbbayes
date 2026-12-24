@@ -260,6 +260,8 @@ public class ConditionsAnsweredRlTest {
 		check("p1 p2 p3", or(finished, not(finished)));
 		check("p3", and(not(low), not(high)));
 		check("p1", and(or(low, high), finished));
+		check("p1", and(equal(is(p), is(p)), equal(is(p), individual("Procurement", "p1"))));
+		check("p1", and(finished, equal(is(p), is(p))));
 	}
 
 	@Test

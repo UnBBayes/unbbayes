@@ -113,6 +113,9 @@ class ConditionQuery {
 		if (right instanceof ResidentNodePointer) {
 			return types + node((ResidentNodePointer) right, term(left));
 		}
+		if (left.equals(right) && missing.contains(left)) {
+			return types; // true for each value; Sesame loses other parts of an "and" beside FILTER (?X0 = ?X0)
+		}
 		String one = term(left);
 		String other = term(right);
 		return "{ " + types + "FILTER (" + one + " = " + other + ") } UNION { " + types + one + " owl:sameAs " + other + " . } UNION { "

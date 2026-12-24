@@ -169,13 +169,15 @@ public final class ContextCondition {
 
 	/**
 	 * @return whether it is <code>variable = node(argument)</code>: one question to the reasoner finds what is missing there,
-	 *         and {@link #search} would ask once for each individual
+	 *         and {@link #search} would ask once for each individual. Not for <code>z = node(z)</code>: that one question
+	 *         doesn't ask that both are the same individual
 	 */
 	public boolean isVariableEqualToSimpleNode() {
 		Object value = left instanceof ResidentNodePointer ? right : left;
 		Object node = left instanceof ResidentNodePointer ? left : right;
 		return positive && value instanceof OrdinaryVariable && node instanceof ResidentNodePointer
-				&& ((ResidentNodePointer) node).getResidentNode().getOrdinaryVariableList().size() == 1;
+				&& ((ResidentNodePointer) node).getResidentNode().getOrdinaryVariableList().size() == 1
+				&& !isArgument((OrdinaryVariable) value, node);
 	}
 
 	/**
