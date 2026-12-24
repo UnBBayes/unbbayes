@@ -25,6 +25,7 @@ MEBN learning project). Releases are tagged `mebn-learning-v<version>` in this r
 - **`compare` and `e2e` give both models the links** (#3015). The questions carried no links, so UnBBayes summed over every row that each could point to and ran out of memory with 400 objects. `queries.json` now has `links`. The answers of part (c) therefore differ from those of 0.2.0; a run folder of 0.2.0 is compared as before.
 - **Every answer of `compare` is checked in logarithms** (#3015), and there is none when the check can't run. The bridge jar bundles the MEBN plug-in 1.23.1 for it (it was 1.23.0).
 - **`query` reads `null` as a value that isn't known**, and `--check always` adds the check's numbers (#3015).
+- **Learning with 3 parents is faster and needs less memory** (#3031, first of five changes). Each parent's column is found by its number instead of a slow search for every set of parents. The learned theory is the same, byte for byte; on generated data, learning needed 20% to 35% less memory at its peak.
 
 ## 0.2.0 (2026-12-24)
 
