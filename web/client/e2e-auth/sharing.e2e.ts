@@ -110,6 +110,9 @@ test('someone who may only view reads everything, tries a state, and opens a cop
   const note = page.getByRole('dialog', { name: 'View only' });
   await expect(chip).toHaveAccessibleDescription('You can view this network, not change it. To try evidence, open a copy.');
   const node = page.getByTestId('node-Rain');
+  // the strip pushes the canvas down when it comes, and hover waits until the state holds still: a forced click does not
+  await expect(strip(page)).toBeVisible();
+  await node.getByRole('button', { name: /^yes/ }).hover();
   // forced: Playwright would wait for aria-disabled to go away, and a person clicks
   await node.getByRole('button', { name: /^yes/ }).click({ force: true });
   await expect(note).toBeVisible();
