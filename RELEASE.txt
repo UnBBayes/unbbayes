@@ -23,6 +23,7 @@ Number	Request ID	Summary
 11	3354		UnBBayes Assistant: starting a lesson again no longer replaces the network you saved from it. A lesson's network opens as a copy without a file, as File > Open Example does, so Save asks where to put it. Files already in .unbbayes/lessons stay as they are.
 12	3203		UnBBayes Assistant: a local model no longer takes more and more memory. Ollama keeps the state of every conversation until it unloads the model; UnBBayes now has it unload a model that it loaded itself when the conversation ends, and when UnBBayes closes. A model that UnBBayes sees another program use stays. Settings can't be saved while the assistant is working.
 13	3352		UnBBayes Assistant: Undo or Clear on an older card can't change another network any more. After a switch of network, Settings > Save and start or a new lesson, the older cards have no buttons and say why. A proposal that was waiting is taken away with a line that says it wasn't made, and the message box works again.
+14	3353		UnBBayes Assistant: Cancel on the first set-up closes the assistant; a docked panel couldn't be closed until a model was set. With the service Other, the note on where your questions go names the address you type; it could say "null".
 
 API CHANGES (source and binary)
 Number	Request ID	Summary
