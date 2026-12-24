@@ -175,7 +175,7 @@ public class Prowl2Tutorial {
 	 * @param window the MTheory window whose query has just finished
 	 * @throws Exception if the SSBN cannot be read
 	 */
-	private static void printSsbn(JInternalFrame window) throws Exception {
+	static void printSsbn(JInternalFrame window) throws Exception {
 		Object controller = window.getClass().getMethod("getController").invoke(window);
 		Object network = controller.getClass().getMethod("getSpecificSituationBayesianNetwork").invoke(controller);
 		@SuppressWarnings("unchecked")
