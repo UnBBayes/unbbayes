@@ -60,7 +60,13 @@ public final class LpdDiagnostic {
 		/** LPD 2, a warning: the model has no entity with this name now; whether it matters is decided when the network is built */
 		MISSING_ENTITY,
 		/** LPD 2: a part of the language that this version can't compile yet */
-		NOT_BUILT_YET
+		NOT_BUILT_YET,
+		/** translation: a warning, because the condition can give another answer in LPD 2 when a parent isn't in the network */
+		CAN_CHANGE,
+		/** translation: a warning, because a name without arguments stands for several parents */
+		SEVERAL_PARENTS,
+		/** translation: a part of the old script that LPD 2 can't say, or a script that isn't valid */
+		NOT_TRANSLATED
 	}
 
 	private final Code code;

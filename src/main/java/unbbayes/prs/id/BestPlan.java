@@ -249,6 +249,8 @@ public final class BestPlan {
 		/** The results for each of which the junction tree is calculated again; at least 1. */
 		private long resultsToList = 1;
 		private final BestOptions bestOptions;
+		/** The decisions without a choice, in the order they are made. */
+		private final List<DecisionNode> open = new ArrayList<DecisionNode>();
 
 		Solver(ProbabilisticNetwork net, int maxResults, BestPlan plan) {
 			this.net = net;
@@ -266,7 +268,6 @@ public final class BestPlan {
 			} catch (Exception e) {
 				throw new IllegalStateException(e.getMessage(), e);
 			}
-			List<DecisionNode> open = new ArrayList<DecisionNode>();
 			for (DecisionNode decision : decisions) {
 				if (!decision.isMade()) {
 					open.add(decision);
@@ -425,11 +426,15 @@ public final class BestPlan {
 
 		// ---- the network as it was passed in ----
 
-		/** The nodes that a decision can change: those it leads to, except through a decision that is already made. */
-		private static Set<Node> after(DecisionNode decision) {
-			Set<Node> ret = new HashSet<Node>();
-			List<Node> queue = new ArrayList<Node>();
-			queue.add(decision);
+		/**
+		 * What comes after an open decision: the open decisions that are made later, and the nodes that it or one of them can change.
+		 * Those are the nodes they lead to, except through a decision that is already made. The later decisions are found by their
+		 * order, because the arrows alone miss one behind a decision that is already made (#3806).
+		 */
+		private Set<Node> after(DecisionNode decision) {
+			List<DecisionNode> fromHere = open.subList(open.indexOf(decision), open.size());
+			Set<Node> ret = new HashSet<Node>(fromHere.subList(1, fromHere.size()));
+			List<Node> queue = new ArrayList<Node>(fromHere);
 			while (!queue.isEmpty()) {
 				for (INode child : queue.remove(queue.size() - 1).getChildNodes()) {
 					Node node = (Node) child;

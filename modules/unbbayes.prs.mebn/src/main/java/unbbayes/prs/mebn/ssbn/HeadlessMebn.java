@@ -598,6 +598,17 @@ public final class HeadlessMebn {
 		private long timeoutMillis = 0;
 		private boolean doublePosterior = false;
 		private boolean nodeTables = false;
+		private Runnable whenReady;
+
+		/**
+		 * @param whenReady runs once in the call, when the entities of the call and of the knowledge base file are on the model and before
+		 *                  the network is built; null (default) for nothing. A script can name an entity that only they have, so what
+		 *                  checks or translates the scripts has to run here (#3164). They are off the model again after the call.
+		 */
+		public Options whenReady(Runnable whenReady) {
+			this.whenReady = whenReady;
+			return this;
+		}
 
 		/**
 		 * @param nodeTables also return the table of every SSBN node ({@link Result#getNodeTables()}); default false. The
@@ -1026,6 +1037,9 @@ public final class HeadlessMebn {
 					f.getNode().addRandomVariableFinding(f);
 					added.add(f);
 					kb.insertRandomVariableFinding(f);
+				}
+				if (opt.whenReady != null) {
+					opt.whenReady.run();
 				}
 				SSBN ssbn = service.generateSSBN(queries, kb, newGenerator(opt.prune, opt.maxCells));
 				Result result = answers(ssbn, questions, opt, model, findingsHash);

@@ -1,6 +1,6 @@
 # LPD 2: one language for MEBN distributions, model files and numeric nodes
 
-**Status:** Design agreed on #2869 (D1 to D8; Core has confirmed Part A). Built so far: Part B's parser and formatter (#3162), checker (#3163) and compiler (#2594), without `noisy_or`, `noisy_max`, `bins`, named distributions, and `sum`, `mean`, `min`, `max` and `mode` over a set. [The guide](../user-guide/lpd2.md) says how to use it · **Issue:** #2597 — **Updated:** 2026-12-24
+**Status:** Design agreed on #2869 (D1 to D8; Core has confirmed Part A). Built so far: Part B's parser and formatter (#3162), checker (#3163), compiler (#2594) and translator (#3164), without `noisy_or`, `noisy_max`, `bins`, named distributions, and `sum`, `mean`, `min`, `max` and `mode` over a set. [The guide](../user-guide/lpd2.md) says how to use it · **Issue:** #2597 — **Updated:** 2026-12-24
 
 An **LPD** (local probability distribution) is the script that says how a MEBN node depends on its parents. This
 note defines its next version, **LPD 2**. The same language covers the text format for whole models (#1213) and the
@@ -599,7 +599,7 @@ Read in `Compiler.java` on main (`8b1e2d88d`). The translator has to reproduce e
 
 | Behaviour today | In LPD 2 |
 |---|---|
-| `if all` over no instance is **false** | `any { x : C or not C } and all { x : C }`, shortened to `any { x } and …` when `C` names one parent |
+| `if all` over no instance is **false** | `any { x : C } and all { x : C }`: if there is an instance and `C` holds for all, it holds for one |
 | A parent counts for a clause if **any one** of its variables is in the clause's list | One alternative per matching parent, joined by `or` |
 | A name matches no parent through the clause's variables | Only that comparison is `false`, with a warning. So `~` makes it true |
 | A name does match, but it is written with arguments that have none of the clause's variables | The whole clause is `false`, with a warning |
@@ -607,7 +607,7 @@ Read in `Compiler.java` on main (`8b1e2d88d`). The translator has to reproduce e
 | `CARDINALITY(x)` counts the matches of the nearest enclosing clause over `x`, and is **0** if there is none | `let n = count { … }` on that clause's condition, or 0 |
 | `CARDINALITY()` is the number of parents | `parent_count` |
 | Undeclared states share what is left, equally | `rest` |
-| The filled table is normalised | `normalize { … }`, unless the row's constants already sum to 1 |
+| The filled table is normalised | `normalize { … }`, unless the row is known to sum to 1, as `{ A: n / 10, B: 1 - n / 10 }` is |
 | A state may use another state's value: `Low = 1 - Un` | `let`, in dependency order |
 
 **The second row changes the meaning of a shipped example.** LahoreBombing's `LocationConstraint` says a person can't be
@@ -653,9 +653,25 @@ report names it.
 
 So the set needs additions. #2602 has started them, with script-level tables (#2865):
 
-- [ ] The learner's exported scripts, including #2174's count nodes. They must translate without a warning.
-- [ ] One small case per row of the table above, including a named parent with no instance.
-- [ ] Rare shapes: `Parent(x,y) = Parent(v,w)`, a condition on a variable (`x = a`), `CARDINALITY` after `if all`.
+- [x] The learner's exported scripts, including #2174's count nodes. They must translate without a warning.
+- [x] One small case per row of the table above, including a named parent with no instance.
+- [x] Rare shapes: `Parent(x,y) = Parent(v,w)`, a condition on a variable (`x = a`), `CARDINALITY` after `if all`.
+
+**What is built (#3164).** `Lpd2Translator` does steps 1 to 3 for one script. `LpdTranslation` does step 4 for a model and its
+questions, and `HeadlessMebnCli --to-lpd2` runs it and saves the translation in a new file. Five details:
+
+- **A condition outside a set.** If the clause's parents have only the node's own variables, no set is needed: `Alert(s)`. LPD 2
+  takes such a condition as false when a parent isn't in the network, so the warning's test covers it too.
+- **A name that isn't an entity of the model now** makes an old script invalid: it doesn't compile. So it isn't translated, and the
+  report gives the compiler's message. `LpdTranslation` and the command line translate with the entities of the knowledge base file
+  and of the call on the model.
+- **The scripts of the repository.** All 226 valid scripts in the 77 model files that the MEBN plug-in reads translate, and 10 of them get
+  the warning. A test checks this. In the PR-OWL 2 files we ran it once by hand: 63 of 64 scripts translate, and 6 get the warning.
+  The other one is the table of a utility node, `UtilitySea`, whose numbers add up to 0.
+- **What isn't translated:** a plug-in's function, text between quotes, a state that gets two values, `UNIFORM()` for a node
+  whose states are entities, unless each entry of the row has it (the script would keep today's number of entities), and a
+  condition whose names can be read in more than 64 ways.
+- **Comments.** The old language has none: `//` is an error in it. LPD 2 has them, and `Lpd2Formatter.format(String)` keeps them.
 
 **A first check.** We wrote a throw-away translator and an evaluator that reads only the translated text. A patched copy
 of today's compiler recorded each ground node and its table, and we compared the two. Tables with more than 3,000
