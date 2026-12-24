@@ -33,6 +33,9 @@ Em resumo:
    **`LIVE_DATABASE=1` deixa a nova versão iniciar no banco de produção,** e as migrações dela o alteram na hora, antes de
    qualquer tráfego. Use só quando três coisas valem (#3303): a versão que está no ar foi testada no novo esquema, o Rommel criou
    um ponto de restauração, e o "vai" dele menciona a alteração do banco. Sem isso, o script diz qual banco usaria e para.
+   O teste das duas versões no mesmo banco é `tools/web/migration_trial.py`. O ponto de restauração é um *snapshot* feito pelo Rommel no console do
+   Neon, em **Backup & restore**, logo antes da prévia. Uma migração só acrescenta; remover ou renomear leva duas versões. Os passos, também para
+   voltar atrás, estão em [Before a preview with new migrations](../developer/web-hosting.md#before-a-preview-with-new-migrations) (em inglês).
 8. **Para ver antes os comandos,** acrescente `DRY_RUN=1`: o script mostra todos os comandos `gcloud`, sem executar nenhum e sem
    precisar de login. A saída não contém endereço do banco, senha nem segredo.
 9. **Login** (#3557): o Rommel cria um aplicativo no Google e outro no GitHub e guarda quatro segredos no Secret Manager; o script
