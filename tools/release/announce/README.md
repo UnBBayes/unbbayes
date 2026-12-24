@@ -89,6 +89,10 @@ Publishing the GitHub release also deploys the docs site from the release tag (#
       Assistant alpha 1 post, #1025). `test_render.py` fails if either is missing. Before publishing, bring
       the Known limits section of `docs/user-guide/index.md` up to date with this release's known issues,
       and check that each line's claim still matches the page it links.
+- [ ] **A release without plug-in ZIPs** has `{{plugin_links}}` in place of `{{plugin_table}}`: a table that links to the
+      newest published ZIP of each plug-in, from `published.tsv`. Run `check_published.py --open` right before publishing.
+      It fails if a newer version is out, a checksum differs or a link doesn't open. If it fails, correct
+      `published.tsv` and render again.
 - [ ] **Links checked: n of n.** Run `render.py --links` (add `--site "$SITE"` for the home-site post). It
       prints each http(s) link in the rendered pages once, numbered. Open every one and confirm it loads
       and says what the text around it promises. Then add a comment on the release candidate's issue:

@@ -64,7 +64,11 @@ correções de erros desde a primeira versão dele. Da 4.22.18 à {{core}} o nú
 
 - **Java 21.** O UnBBayes é compilado e testado com o Java 21.
 - O arquivo para baixar é `unbbayes-{{core}}.zip`; o programa dentro dele é `unbbayes.jar`. Os plug-ins são
-  ZIPs separados; a página da versão diz onde eles estão.
+  ZIPs separados.
+- **Os plug-ins que você já tem continuam funcionando e não precisam ser instalados de novo.** Recomendamos uma
+  atualização: MEBN {{published_plugin:unbbayes.prs.mebn}}. A
+  [página da versão](https://github.com/UnBBayes/unbbayes/releases/tag/v{{core}}) tem uma tabela com o link da versão mais
+  nova de cada plug-in.
 
 ## Como informar problemas
 

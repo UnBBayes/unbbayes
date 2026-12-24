@@ -20,11 +20,11 @@ When digits are lost and the findings are very improbable, UnBBayes repeats the 
 
 ### Plug-ins
 
-Plug-ins are separate ZIPs. To add one, unzip it into the `plugins/` folder and restart UnBBayes. The newest ones that work with this version are here:
+**Plug-ins you already have keep working and don't have to be installed again.** We recommend one update: MEBN {{published_plugin:unbbayes.prs.mebn}}, because of a limit of 1.23.1 (see "Known limits").
 
-- **MEBN:** [1.23.2](https://github.com/UnBBayes/unbbayes/releases/tag/mebn-v1.23.2). If you have an older one, please update.
-- **Learning, Incremental Learning, Incremental Junction Tree and MLN:** the [4.51.0 release page](https://github.com/UnBBayes/unbbayes/releases/tag/v4.51.0). Its table also says which plug-ins need another one.
-- **All others:** [plugins-v4.50.0-p3](https://github.com/UnBBayes/unbbayes/releases/tag/plugins-v4.50.0-p3).
+This release has no new plug-ins. The table links to the newest published ZIP of each one. To add a plug-in, download its ZIP and the ones under "Also install", unzip them into the `plugins/` folder and restart UnBBayes.
+
+{{plugin_links}}
 
 ### Check the download
 

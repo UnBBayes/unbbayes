@@ -60,8 +60,10 @@ plug-in has its own number and `RELEASE.txt` in its module. "Names and versions"
 ## Requirements
 
 - **Java 21.** UnBBayes is built and tested with Java 21.
-- The download is `unbbayes-{{core}}.zip`; the program inside is `unbbayes.jar`. Plug-ins are separate ZIPs;
-  the release page says where they are.
+- The download is `unbbayes-{{core}}.zip`; the program inside is `unbbayes.jar`. Plug-ins are separate ZIPs.
+- **Plug-ins you already have keep working and don't have to be installed again.** We recommend one update: MEBN
+  {{published_plugin:unbbayes.prs.mebn}}. The [release page](https://github.com/UnBBayes/unbbayes/releases/tag/v{{core}})
+  has a table that links to the newest version of each plug-in.
 
 ## Reporting problems
 

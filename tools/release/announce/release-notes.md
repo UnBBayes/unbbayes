@@ -21,11 +21,38 @@ When digits are lost and the findings are very improbable, UnBBayes repeats the 
 
 ### Plug-ins
 
-Plug-ins are separate ZIPs. To add one, unzip it into the `plugins/` folder and restart UnBBayes. The newest ones that work with this version are here:
+**Plug-ins you already have keep working and don't have to be installed again.** We recommend one update: MEBN 1.23.2, because of a limit of 1.23.1 (see "Known limits").
 
-- **MEBN:** [1.23.2](https://github.com/UnBBayes/unbbayes/releases/tag/mebn-v1.23.2). If you have an older one, please update.
-- **Learning, Incremental Learning, Incremental Junction Tree and MLN:** the [4.51.0 release page](https://github.com/UnBBayes/unbbayes/releases/tag/v4.51.0). Its table also says which plug-ins need another one.
-- **All others:** [plugins-v4.50.0-p3](https://github.com/UnBBayes/unbbayes/releases/tag/plugins-v4.50.0-p3).
+This release has no new plug-ins. The table links to the newest published ZIP of each one. To add a plug-in, download its ZIP and the ones under "Also install", unzip them into the `plugins/` folder and restart UnBBayes.
+
+| Plug-in | Newest version | Tier | Also install |
+|---|---|---|---|
+| `unbbayes.prs.mebn` (MEBN / PR-OWL) | [1.23.2](https://github.com/UnBBayes/unbbayes/releases/download/mebn-v1.23.2/unbbayes.prs.mebn-1.23.2-dist.zip) | supported | — |
+| `unbbayes.gui.mebn.ontology.protege` (PR-OWL 2) | [1.2.15](https://github.com/UnBBayes/unbbayes/releases/download/plugins-v4.50.0-p3/unbbayes.gui.mebn.ontology.protege-1.2.15-dist.zip) | supported | `unbbayes.prs.mebn` |
+| `unbbayes.prs.mebn.ontology.prowl2.textmode` | [1.1.1](https://github.com/UnBBayes/unbbayes/releases/download/plugins-v4.50.0-p3/unbbayes.prs.mebn.ontology.prowl2.textmode-1.1.1-dist.zip) | supported | `unbbayes.prs.mebn` |
+| `unbbayes.prs.mebn.simulation.sampling.GibbsSampling` | [0.1.6](https://github.com/UnBBayes/unbbayes/releases/download/plugins-v4.50.0-p3/unbbayes.prs.mebn.simulation.sampling.GibbsSampling-0.1.6-dist.zip) | supported | `unbbayes.prs.mebn`, `unbbayes.simulation.sampling.GibbsSampling`, `unbbayes.simulation.montecarlo.sampling` |
+| `unbbayes.prs.mebn.ssbn.noisymax` | [0.0.6](https://github.com/UnBBayes/unbbayes/releases/download/plugins-v4.50.0-p3/unbbayes.prs.mebn.ssbn.noisymax-0.0.6-dist.zip) | supported | `unbbayes.prs.mebn`, `unbbayes.prs.bn.inference.extension.NoisyMax` |
+| `unbbayes.learning` | [1.17.0](https://github.com/UnBBayes/unbbayes/releases/download/learning-v1.17.0/unbbayes.learning-1.17.0-dist.zip) | supported | — |
+| `unbbayes.learning.incrementalLearning` | [1.3.1](https://github.com/UnBBayes/unbbayes/releases/download/learning-v1.17.0/unbbayes.learning.incrementalLearning-1.3.1-dist.zip) | supported | `unbbayes.learning` |
+| `unbbayes.simulation.montecarlo.sampling` | [1.2.1](https://github.com/UnBBayes/unbbayes/releases/download/plugins-v4.50.0-p3/unbbayes.simulation.montecarlo.sampling-1.2.1-dist.zip) | supported | — |
+| `unbbayes.simulation.likelihoodweighting.inference` | [1.3.1](https://github.com/UnBBayes/unbbayes/releases/download/plugins-v4.50.0-p3/unbbayes.simulation.likelihoodweighting.inference-1.3.1-dist.zip) | supported | `unbbayes.simulation.montecarlo.sampling` |
+| `unbbayes.simulation.sampling.GibbsSampling` | [1.4.1](https://github.com/UnBBayes/unbbayes/releases/download/plugins-v4.50.0-p3/unbbayes.simulation.sampling.GibbsSampling-1.4.1-dist.zip) | supported | `unbbayes.simulation.montecarlo.sampling` |
+| `unbbayes.prs.msbn` | [1.2.1](https://github.com/UnBBayes/unbbayes/releases/download/plugins-v4.50.0-p3/unbbayes.prs.msbn-1.2.1-dist.zip) | supported | — |
+| `unbbayes.prs.oobn` | [1.4.1](https://github.com/UnBBayes/unbbayes/releases/download/plugins-v4.50.0-p3/unbbayes.prs.oobn-1.4.1-dist.zip) | supported | `unbbayes.prs.msbn` |
+| `unbbayes.oobn.resources.ja` | [1.1.2](https://github.com/UnBBayes/unbbayes/releases/download/plugins-v4.50.0-p3/unbbayes.oobn.resources.ja-1.1.2-dist.zip) | supported | `unbbayes.prs.oobn`, `unbbayes.prs.msbn` |
+| `unbbayes.prs.bn.incrementalJT` | [1.0.5](https://github.com/UnBBayes/unbbayes/releases/download/v4.49.0/unbbayes.prs.bn.incrementalJT-1.0.5-dist.zip) | supported | — |
+| `unbbayes.prs.bn.inference.extension.JunctionTreeLPEAlgorithm` | [2.0.5](https://github.com/UnBBayes/unbbayes/releases/download/plugins-v4.50.0-p3/unbbayes.prs.bn.inference.extension.JunctionTreeLPEAlgorithm-2.0.5-dist.zip) | supported | `unbbayes.prs.bn.incrementalJT` |
+| `unbbayes.prs.bn.inference.extension.NoisyMax` | [0.2.1](https://github.com/UnBBayes/unbbayes/releases/download/plugins-v4.50.0-p3/unbbayes.prs.bn.inference.extension.NoisyMax-0.2.1-dist.zip) | supported | — |
+| `unbbayes.datamining` | [1.3.1](https://github.com/UnBBayes/unbbayes/releases/download/plugins-v4.50.0-p3/unbbayes.datamining-1.3.1-dist.zip) | experimental | `unbbayes.learning` |
+| `unbbayes.gui.mebn.prowl2rl` | [1.0.11](https://github.com/UnBBayes/unbbayes/releases/download/plugins-v4.50.0-p3/unbbayes.gui.mebn.prowl2rl-1.0.11-dist.zip) | experimental | `unbbayes.prs.mebn`, `unbbayes.gui.mebn.ontology.protege` |
+| `unbbayes.prs.medg` | [0.1.1](https://github.com/UnBBayes/unbbayes/releases/download/plugins-v4.50.0-p3/unbbayes.prs.medg-0.1.1-dist.zip) | experimental | `unbbayes.prs.mebn`, `unbbayes.gui.mebn.ontology.protege` |
+| `unbbayes.metaphor` | [1.3.1](https://github.com/UnBBayes/unbbayes/releases/download/plugins-v4.50.0-p3/unbbayes.metaphor-1.3.1-dist.zip) | experimental | — |
+| `unbbayes.metaphor.afin` | [1.3.1](https://github.com/UnBBayes/unbbayes/releases/download/plugins-v4.50.0-p3/unbbayes.metaphor.afin-1.3.1-dist.zip) | experimental | — |
+| `unbbayes.model.umpst` | [1.2.2](https://github.com/UnBBayes/unbbayes/releases/download/plugins-v4.50.0-p3/unbbayes.model.umpst-1.2.2-dist.zip) | experimental | — |
+| `unbbayes.prs.mln` | [1.0.7](https://github.com/UnBBayes/unbbayes/releases/download/plugins-v4.49.0-p2/unbbayes.prs.mln-1.0.7-dist.zip) | experimental | — |
+| `unbbayes.prs.prm` | [0.2.1](https://github.com/UnBBayes/unbbayes/releases/download/plugins-v4.50.0-p3/unbbayes.prs.prm-0.2.1-dist.zip) | experimental | — |
+| `unbbayes.prs.prm2` | [0.3.1](https://github.com/UnBBayes/unbbayes/releases/download/plugins-v4.50.0-p3/unbbayes.prs.prm2-0.3.1-dist.zip) | experimental | — |
+| `unbbayes.prs.sbn.plugin` | [0.2.1](https://github.com/UnBBayes/unbbayes/releases/download/plugins-v4.50.0-p3/unbbayes.prs.sbn.plugin-0.2.1-dist.zip) | experimental | `unbbayes.learning` |
 
 ### Check the download
 
