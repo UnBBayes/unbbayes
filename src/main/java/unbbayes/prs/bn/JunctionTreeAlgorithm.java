@@ -2058,11 +2058,8 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 		for (int i = decisionNodes.size() - 1; i >= 0; i--) {
 			Node decisionNode = (Node) decisionNodes.get(i);
 			nodeEliminationOrder.add(decisionNode);
-			int sizeAdjacentes = decisionNode.getAdjacents().size();
-			for (int j = 0; j < sizeAdjacentes; j++) {
-				Node v = decisionNode.getAdjacents().get(j);
-				v.getAdjacents().remove(decisionNode);
-			}
+			// its neighbours are linked, as for a chance node: without these links the tree can fall apart, and a utility gets lost (#3531)
+			addChordAndEliminateNode(decisionNode, new ArrayList<Node>(), net);
 			if (net.isCreateLog()) {
 				net.getLogManager().append("\t" + nodeEliminationOrder.size()
 						+ " " + decisionNode.getName() + "\n");
