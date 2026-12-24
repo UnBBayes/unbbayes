@@ -7,7 +7,9 @@ import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import org.json.JSONArray;
@@ -111,6 +113,8 @@ public class McpServer {
 	private final ServerConfig config;
 	/** The record of tool calls, or null: none is kept (#1981). */
 	private CallLog callLog;
+	/** For the record: each tool's argument names. Empty without a record. */
+	private Map<String, Set<String>> argumentNames = Collections.emptyMap();
 
 	/**
 	 * @param tools  the tool backend: {@link McpTools} for stdio and HTTP, or another one, such as
@@ -130,26 +134,27 @@ public class McpServer {
 	 * @return this server
 	 */
 	McpServer withCallLog(CallLog log) {
+		this.argumentNames = log == null ? Collections.emptyMap() : argumentNamesByTool();
 		this.callLog = log;
 		return this;
 	}
 
 	private void log(String tool, JSONObject arguments, String error, long startNanos) {
 		if (callLog != null) {
-			callLog.add(tool, arguments, argumentNames(tool), error, (System.nanoTime() - startNanos) / 1_000_000L);
+			long millis = (System.nanoTime() - startNanos) / 1_000_000L;	// first: the log's own work isn't the tool's time
+			callLog.add(tool, arguments, argumentNames.getOrDefault(tool, Collections.emptySet()), error, millis);
 		}
 	}
 
-	/** The names of the arguments that a tool has, from its definition; none for a tool that doesn't exist. */
-	private Set<String> argumentNames(String tool) {
+	/** The names of the arguments of every tool, from the definitions; the tools are fixed while the server runs. */
+	private Map<String, Set<String>> argumentNamesByTool() {
+		Map<String, Set<String>> names = new HashMap<>();
 		JSONArray definitions = tools.definitions();
 		for (int i = 0; i < definitions.length(); i++) {
-			if (tool.equals(definitions.getJSONObject(i).getString("name"))) {
-				JSONObject known = definitions.getJSONObject(i).getJSONObject("inputSchema").optJSONObject("properties");
-				return known == null ? Collections.<String>emptySet() : known.keySet();
-			}
+			JSONObject known = definitions.getJSONObject(i).getJSONObject("inputSchema").optJSONObject("properties");
+			names.put(definitions.getJSONObject(i).getString("name"), known == null ? Collections.emptySet() : known.keySet());
 		}
-		return Collections.emptySet();
+		return names;
 	}
 
 	/** Reads messages until the input ends, writing each response on its own line. */
