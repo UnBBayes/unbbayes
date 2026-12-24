@@ -13,6 +13,7 @@ O **servidor MCP** (usar o UnBBayes a partir de um assistente de IA) tem versõe
 
 ## Versões anteriores
 
+- [4.51.1](4.51.1.md), dezembro de 2026: Respostas certas para evidências que se contradizem, e uma mensagem quando as evidências não podem ser todas verdadeiras.
 - [4.51.0](4.51.0.md), dezembro de 2026: Respostas em intervalo: a menor e a maior probabilidade quando os números de uma tabela são intervalos; plug-ins de uma pasta só sua; e redes grandes mais rápidas.
 - [4.50.0](4.50.0.md), dezembro de 2026: Uma galeria de redes do bnlearn, aprendizado a partir de dados na camada de ações, compilação mais rápida de redes MEBN grandes e o log4j 1.2 removido.
 - [4.48.85](4.48.85.md), dezembro de 2026: Uma correção de segurança (arquivos XMLBIF e entidades externas), salvamento atômico e correções na árvore de junção e na evidência.
