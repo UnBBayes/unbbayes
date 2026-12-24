@@ -105,7 +105,8 @@ While it loads and reads the first question, nemotron-3.5-lightning:30b took up 
 
 A long conversation takes more. With qwen3.5:9b it was up to 16 GB in the first 30 requests, and up to 18 GB when the
 conversation filled the context, after 44. A new conversation starts small again. We haven't tried any of these models on
-a computer with less memory.
+a computer with less memory. If yours has 16 GB, click **New chat** for each new network, and choose a smaller model if
+the computer gets slow.
 
 When a conversation ends, or you close UnBBayes, it has Ollama unload the model, which frees that memory. The next
 conversation then starts about 6 seconds later on that Mac. UnBBayes unloads only a model that it loaded itself, on this
