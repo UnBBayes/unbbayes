@@ -39,6 +39,7 @@ import unbbayes.controller.ConfigurationsController;
 import unbbayes.controller.IconController;
 import unbbayes.controller.mebn.IMEBNMediator;
 import unbbayes.controller.mebn.MEBNController;
+import unbbayes.controller.mebn.ModelController;
 import unbbayes.gui.EvidenceTree;
 import unbbayes.gui.NetworkWindow;
 import unbbayes.gui.mebn.auxiliary.ButtonLabel;
@@ -130,6 +131,22 @@ public class MEBNNetworkWindow extends NetworkWindow {
 	 */
 	public MEBNNetworkWindow(Network net) {
 		this();
+		build((MultiEntityBayesianNetwork) net, null);
+	}
+
+	/**
+	 * A window that is never shown (#2877). It holds the classic views, such as the MTheory view, the table windows and
+	 * the options, for another editor of the same model. It has no plug-in tabs, because nobody would see them.
+	 *
+	 * @param modelController the other editor's: both then have one knowledge base and one algorithm
+	 */
+	protected MEBNNetworkWindow(ModelController modelController) {
+		this();
+		build(modelController.getModel(), modelController);
+	}
+
+	/** @param shared another editor's model controller; null for a window of its own, which is shown and has plug-in tabs */
+	private void build(MultiEntityBayesianNetwork net, ModelController shared) {
 		this.setModuleName(net.getName());
 		this.setTitle(net.getName());
 		this.setName(this.getName());
@@ -190,7 +207,7 @@ public class MEBNNetworkWindow extends NetworkWindow {
 
 		// instancia variaveis de instancia
 		this.setGraphViewport(new JViewport());
-		this.setController(new MEBNController((MultiEntityBayesianNetwork) net, this));
+		this.setController(shared == null ? new MEBNController(net, this) : new MEBNController(shared, this));
 		this.setMebnEditionPane(((MEBNController)this.getController()).getMebnEditionPane());
 		
 		this.setModuleName(this.resource.getString("MEBNModuleName"));
@@ -231,6 +248,10 @@ public class MEBNNetworkWindow extends NetworkWindow {
 		// inicia com a tela de edicao de rede(PNEditionPane)
 		this.getMebnEditionPane().getGraphPanel().setBottomComponent(this.getJspGraph());
 		this.getCardLayout().show(getMainContentPane(), MEBN_PANE_MEBN_EDITION_PANE);
+
+		if (shared != null) {
+			return;
+		}
 
 		setVisible(true);
 		this.getGraphPane().update();

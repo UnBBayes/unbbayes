@@ -30,7 +30,22 @@ OWL = "pr-owl/pr-owl1-base.owl"
 
 
 class BridgeError(RuntimeError):
-    """The bridge jar could not be fetched or checked; the message says what to do."""
+    """The bridge jar could not be fetched or checked; the message says what to do. ``setup-java --sha256`` exits with
+    ``exit_code``, so that the plug-in's window knows what went wrong."""
+
+    exit_code = 1
+
+
+class WrongFileError(BridgeError):
+    """What was downloaded is not the published file; nothing was stored."""
+
+    exit_code = 3
+
+
+class FetchError(BridgeError):
+    """The download did not work."""
+
+    exit_code = 4
 
 
 def package_version() -> str:
@@ -73,12 +88,12 @@ def _read(url: str) -> bytes:
         with urllib.request.urlopen(url, timeout=120) as r:
             return r.read()
     except urllib.error.HTTPError as e:
-        raise BridgeError(
+        raise FetchError(
             f"{url}: HTTP {e.code}. A bridge jar is published with each release; a development checkout has none. "
             "Build it instead (python/mebn-learning/docs/export-mtheory.md, 'Developers')."
         ) from None
     except (urllib.error.URLError, OSError) as e:
-        raise BridgeError(f"{url}: {getattr(e, 'reason', e)}. Check the network, or pass --classpath.") from None
+        raise FetchError(f"{url}: {getattr(e, 'reason', e)}. Check the network, or pass --classpath.") from None
 
 
 def sha256_of(path: Path) -> str:
@@ -125,23 +140,37 @@ def check_cached(jar: Path) -> None:
         )
 
 
-def setup_java(version: str | None = None, url_base: str | None = None, force: bool = False) -> Path:
-    """Downloads the bridge jar of ``version`` (default: this package's), checks its sha256 and keeps it in the cache. Returns the jar."""
+def setup_java(
+    version: str | None = None, url_base: str | None = None, force: bool = False, sha256: str | None = None
+) -> Path:
+    """Downloads the bridge jar of ``version`` (default: this package's), checks its sha256 and keeps it in the cache. Returns the jar.
+
+    ``sha256`` is the fingerprint the jar must have. Without it, the one published beside the jar is used, which only shows that the
+    download is whole. With it, a jar already in the cache is checked too, and one that differs is removed and fetched again (#3017).
+    """
     v = version or package_version()
     dest = cached_jar(v)
+    if sha256 is not None and dest.is_file() and sha256_of(dest) != sha256.lower():
+        dest.unlink()  # before the download: if that fails, the wrong jar must not be used
     if dest.is_file() and not force:
-        check_cached(dest)
+        if sha256 is None:
+            check_cached(dest)
+        else:
+            dest.with_name(dest.name + ".sha256").write_text(f"{sha256.lower()}  {dest.name}\n")
         prepare_home(dest)
         return dest
     url = release_url(v, url_base)
-    want_line = _read(url + ".sha256").decode("utf-8", "replace").split()
-    if not want_line:
-        raise BridgeError(f"{url}.sha256 is empty")
-    want = want_line[0].lower()
+    if sha256 is None:
+        want_line = _read(url + ".sha256").decode("utf-8", "replace").split()
+        if not want_line:
+            raise BridgeError(f"{url}.sha256 is empty")
+        want = want_line[0].lower()
+    else:
+        want = sha256.lower()
     data = _read(url)
     got = hashlib.sha256(data).hexdigest()
     if got != want:
-        raise BridgeError(f"{url}: sha256 is {got}, the release says {want}; nothing was stored")
+        raise WrongFileError(f"{url}: sha256 is {got}, it should be {want}; nothing was stored")
     dest.parent.mkdir(parents=True, exist_ok=True)
     fd, tmp = tempfile.mkstemp(dir=dest.parent, prefix=".part-")
     try:

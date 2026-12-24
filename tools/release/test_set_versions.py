@@ -600,6 +600,142 @@ class FrozenNotesTest(unittest.TestCase):
             self.assertRegex(version, r"^\d+(\.\d+)*$")
 
 
+class FrozenAtTheCutTest(unittest.TestCase):
+    """``--check-frozen --target`` (#3170): a release branch may keep the notes it was cut with, and may not edit them.
+
+    ``plugins-v4.50.0-p3`` was cut from main before v4.51.0 and tagged after it, so its unfinished 4.51.0 section
+    differed from the released one, and its Build failed."""
+
+    OLD = "UNBBAYES VERSION 4.51.0\n----\nBUG LIST\n1\t1\t\tA released fix.\n"
+    DRAFT = "UNBBAYES VERSION 4.51.1\n----\nBUG LIST\n1\t2\t\tA fix.\n\n"
+    FINAL = DRAFT.replace("A fix.\n", "A fix.\n2\t3\t\tA fix after the cut.\n")
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = Path(self.tmp.name, "repo")
+        self.root.mkdir()
+        self.git("init", "-q", "-b", "main")
+        self.commit("4.51.0", self.OLD)
+        self.git("tag", "v4.51.0")
+        # main goes on to 4.52.0, with a 4.51.1 section that isn't finished; the plug-ins branch is cut there
+        self.commit("4.52.0-SNAPSHOT", self.DRAFT + self.OLD)
+        self.cut = self.git("rev-parse", "HEAD")
+        self.git("checkout", "-q", "-b", "release/plugins-4.51.0-p4")
+        self.commit("4.52.0-SNAPSHOT", self.DRAFT + self.OLD, "a commit of the branch's own")
+        # then 4.51.1 is released, from a branch that starts at v4.51.0, and main takes its final notes
+        self.git("checkout", "-q", "-b", "release/4.51.1", "v4.51.0")
+        self.commit("4.51.1", self.FINAL + self.OLD)
+        self.git("tag", "v4.51.1")
+        self.git("checkout", "-q", "main")
+        self.commit("4.52.0-SNAPSHOT", self.FINAL + self.OLD, "the final notes")
+        for branch in ("main", "release/plugins-4.51.0-p4", "release/4.51.1"):
+            self.git("update-ref", f"refs/remotes/origin/{branch}", branch)
+
+    def git(self, *args, root=None):
+        done = subprocess.run(["git", "-C", str(root or self.root), "-c", "user.name=t", "-c", "user.email=t@example.org",
+                               *args], check=True, capture_output=True, text=True)
+        return done.stdout.strip()
+
+    def commit(self, version, notes, message="notes"):
+        self.write(notes)
+        (self.root / "pom.xml").write_text(f"<project><artifactId>unbbayes</artifactId><version>{version}</version></project>\n")
+        self.git("add", "-A")
+        self.git("commit", "-q", "--allow-empty", "-m", message)
+
+    def write(self, notes):
+        (self.root / "RELEASE.txt").write_text(notes)
+
+    def check(self, target, tag="v4.51.1", root=None):
+        """The exit code, and what was printed: notes, then errors and warnings."""
+        out, err = io.StringIO(), io.StringIO()
+        code = sv.check_frozen(root or self.root, tag, {}, err, target=target, out=out)
+        return code, out.getvalue(), err.getvalue()
+
+    def on_plugins_branch(self):
+        self.git("checkout", "-q", "release/plugins-4.51.0-p4")
+
+    def test_a_branch_cut_with_unfinished_notes_passes_after_the_core_tag(self):
+        self.on_plugins_branch()
+        code, out, err = self.check("refs/heads/release/plugins-4.51.0-p4")
+        self.assertEqual((0, ""), (code, err))
+        self.assertEqual(1, len(out.splitlines()), out)
+        self.assertIn("RELEASE.txt: the 4.51.1 section", out)
+        self.assertIn(self.cut[:9], out)
+
+    def test_its_tag_passes_too(self):
+        self.on_plugins_branch()
+        self.git("tag", "plugins-v4.51.0-p4")
+        self.assertEqual(0, self.check("refs/tags/plugins-v4.51.0-p4")[0])
+
+    def test_a_section_missing_since_the_cut_passes(self):
+        # cut before anybody wrote a 4.51.1 section
+        self.git("checkout", "-q", "-b", "release/learning-1.18.0", "v4.51.0")
+        self.git("update-ref", "refs/remotes/origin/release/learning-1.18.0", "HEAD")
+        code, out, _ = self.check("release/learning-1.18.0")
+        self.assertEqual(0, code)
+        self.assertIn("the 4.51.1 section", out)
+
+    def test_an_edit_on_the_branch_fails(self):
+        self.on_plugins_branch()
+        for notes in (self.DRAFT.replace("A fix.", "Another fix.") + self.OLD,  # neither the cut's nor the tag's
+                      self.DRAFT + self.OLD.replace("A released fix.", "Reworded."),
+                      self.OLD):  # the 4.51.1 section removed
+            with self.subTest(notes=notes):
+                self.write(notes)
+                code, _, err = self.check("release/plugins-4.51.0-p4")
+                self.assertEqual(1, code)
+                self.assertIn("error: RELEASE.txt: the 4.51", err)
+
+    def test_main_and_pull_requests_into_main_stay_strict(self):
+        self.on_plugins_branch()
+        for target in ("refs/heads/main", "main", "refs/pull/1/merge", None):
+            with self.subTest(target=target):
+                code, out, err = self.check(target)
+                self.assertEqual((1, ""), (code, out))
+                self.assertIn("the 4.51.1 section, released in v4.51.1, was changed", err)
+
+    def test_a_patch_branch_that_starts_at_a_tag(self):
+        self.git("checkout", "-q", "release/4.51.1")
+        self.assertEqual((0, "", ""), self.check("release/4.51.1", "v4.51.0"))
+        self.write(self.FINAL + self.OLD.replace("A released fix.", "Reworded."))
+        code, _, err = self.check("release/4.51.1", "v4.51.0")
+        self.assertEqual(1, code)
+        self.assertIn("the 4.51.0 section, released in v4.51.0, was changed", err)
+
+    def test_without_the_cut_it_is_strict_and_says_so(self):
+        self.on_plugins_branch()
+        self.git("update-ref", "-d", "refs/remotes/origin/main")
+        code, out, err = self.check("release/plugins-4.51.0-p4")
+        self.assertEqual((1, ""), (code, out))
+        self.assertIn("can't find where release/plugins-4.51.0-p4 was cut from main", err)
+
+    def test_a_shallow_checkout_asks_github_and_fetches_only_the_cut(self):
+        self.git("config", "uploadpack.allowAnySHA1InWant", "true")
+        ci = Path(self.tmp.name, "ci")
+        subprocess.run(["git", "clone", "-q", "--depth=1", "--no-tags", "--branch", "release/plugins-4.51.0-p4",
+                        self.root.as_uri(), str(ci)], check=True, capture_output=True)
+        self.git("fetch", "-q", "--no-tags", "--depth=1", "origin", "+refs/tags/v4.51.1:refs/tags/v4.51.1", root=ci)
+        with unittest.mock.patch.object(sv, "merge_base_on_github", return_value=self.cut) as ask:
+            code, out, err = self.check("refs/heads/release/plugins-4.51.0-p4", root=ci)
+        self.assertEqual((0, ""), (code, err))
+        self.assertEqual("release/plugins-4.51.0-p4", ask.call_args[0][1])
+        self.assertEqual("3", self.git("rev-list", "--all", "--count", self.cut, root=ci),
+                         "the branch, the tag and the cut, each without its history")
+        # GitHub can't be asked, or names a commit that can't be fetched
+        for answer in (None, "0" * 40):
+            with self.subTest(answer=answer), \
+                    unittest.mock.patch.object(sv, "merge_base_on_github", return_value=answer):
+                code, _, err = self.check("refs/heads/release/plugins-4.51.0-p4", root=ci)
+                self.assertEqual(1, code)
+                self.assertIn("can't find where", err)
+
+    def test_github_is_asked_only_when_a_section_differs(self):
+        with unittest.mock.patch.object(sv, "find_cut") as find:
+            self.assertEqual(0, self.check("release/4.52.0")[0])
+        find.assert_not_called()
+
+
 class ShippedNotesTest(unittest.TestCase):
     """``--check-shipped-notes`` (#2319): every current and every shipped module version has a RELEASE.txt section."""
 
