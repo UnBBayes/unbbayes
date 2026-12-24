@@ -137,9 +137,16 @@ A seeded run gives the **same bytes**: no time, date, host, path or memory goes 
   "unmapped": {"original": [], "learned": ["A5_any0"]},
   "structure": {…},
   "parameters": {…},
-  "queries": {…}
+  "queries": {…},
+  "summary": {"parameters": {"attributes": 5, "not_compared": 2, "tv_mean": 0.04, "tv_worst": 0.072},
+              "queries": {"questions": 5, "not_compared": 0, "tv_mean": 0.03, "tv_worst": 0.05}}
 }
 ```
+
+- **`summary`** ([#3012](https://github.com/UnBBayes/unbbayes/issues/3012)) has the two averages that say how close the learned
+  model came: of `tv_mean` over the attributes of part (b), and of `tv` over the questions of part (c). Each attribute and
+  each question counts once. `tv_worst` is the largest of the same numbers. `not_compared` counts those with no distance,
+  such as an attribute with two arguments or a question that failed. With nothing to average, both numbers are `null`.
 
 - **`data/`:** its sha256 is that of the sorted list of `name sha256` lines of its files.
 - **Engine:** the record is in `run.json`; the report names the jar it ran under `cost.json` only, because a path is
@@ -178,8 +185,9 @@ A seeded run gives the **same bytes**: no time, date, host, path or memory goes 
     `in_both` when the number is the same. The report says which route it used (`"reference": "theory"` or
     `"coverage"`). Comparing exact paths on hand-built models needs coverage to record the chain, which is a later
     change to `coverage.py`.
-  - The arcs the language cannot state are counted under `unstated_arcs` and listed with their reason, never compared
-    as missing.
+  - The arcs the language cannot state are counted under `repair_effort.unstated_arcs`, never compared as missing.
+    `structure.unstated_arcs` lists them: `child`, `parent`, `arc` (with the arguments, as `Speed(obj, t) <- Speed(obj, tPrev)`)
+    and `reason`. It is empty on the `theory` route.
 - **The learned side:** `usefulness.theory_from_families` of `learned/theory.json`.
 - **Statuses:**
   - `in_both` and `missing` are exact.
