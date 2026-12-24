@@ -607,6 +607,16 @@ def _over(links: list[str]) -> str:
     return f", over {' and '.join(said)}" if said else ""
 
 
+def _changed(a: dict) -> str:
+    """One of the user's changes to the model, in words."""
+    arc = f"{a['parent']} → {a['child']}{_over(a['links'])}"
+    if a["choice"] == heldout.REMOVE:
+        return f"**Removed:** {arc}. {a['child']} was learned and tested again without it."
+    return (
+        f"**Path chosen:** {arc}. Another path leads every row to the same rows, so the data can't choose between them."
+    )
+
+
 def _arc_table(arcs: list[dict], level: str, halves: int, unit: str) -> list[str]:
     lines = [f"| Arc | Does it help? | Own gain ({level}% range) | Found again in |", "|---|---|---|---|"]
     for a in arcs:
@@ -725,6 +735,8 @@ def render(r: dict) -> str:
         "",
     ]
     lines += _arc_table(r["arcs"], level, r["halves"], unit) if r["arcs"] else ["None."]
+    if r.get("arc_choices"):
+        lines += ["", "## Your changes", "", *(f"- {_changed(a)}" for a in r["arc_choices"])]
     if r["arcs"]:
         x = r["reversed_order"]
         lines += [
@@ -773,6 +785,7 @@ def _choices(done, settings: dict, dated: dict | None) -> dict:
         "links": [[k["table"], k["columns"], k["references"], k["ref_columns"], k["used"]] for k in r["links"]],
         "problems": [[p["problem"], p["table"], p["columns"], p.get("references"), p["choice"]] for p in r["problems"]],
         "columns": [[c["table"], c["column"], c["treat"]] for c in r["columns"] if c["learn"]],
+        "arcs": sorted(json.dumps(a, sort_keys=True) for a in settings.get("arc_choices", [])),
         # Without a later period, rows are hidden at random, whatever the column
         "dates": settings["dates"] if dated and dated["split"] == LATER else None,
         **{k: settings[k] for k in ("seed", "max_parents")},
@@ -881,7 +894,13 @@ def _steps(
             "links_not_used": [f"{k['table']}.{'+'.join(k['columns'])}" for k in done.report["links"] if not k["used"]],
         }
         data = done.loaded
-        tables = heldout.Tables(done.db, done.links, data)
+        arcs = [heldout.ArcChoice(a["child"], a["parent"], tuple(a["links"]), a["choice"]) for a in done.choices.arcs]
+        try:
+            tables = heldout.Tables(done.db, done.links, data, arcs)
+        except ValueError as e:
+            raise InputError(e) from None
+        if arcs:
+            settings["arc_choices"] = done.choices.arcs
         days, dated = by_time(tables, dates)
         if dated and dated["column"]:
             settings["dates"] = {k: dated.get(k) for k in ("column", "unit", "test_from")}
@@ -944,6 +963,7 @@ def _steps(
                 max_parents=max_parents,
                 min_support=min_support,
                 aggregators=list(AGGREGATORS),
+                among=tables.among,
             )
             (learned / "theory.json").write_text(json.dumps(theory, indent=2) + "\n", encoding="utf-8")
             (learned / "report.md").write_text(render_report(theory), encoding="utf-8")

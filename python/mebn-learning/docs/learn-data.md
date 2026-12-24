@@ -143,14 +143,33 @@ halves of Region*. No group is drawn twice. The five rounds would overstate this
 **What if the columns were in another order?** An arc always goes from an earlier column to a later one. The model is learned once more with the order reversed, and the report says how many
 of the arcs still join the same two columns. The direction may change, which is no reason to doubt an arc.
 
+## Leaving out an arc, or choosing a path
+
+When an arc makes no sense to you, or gives the answer away, learn again without it. Copy the run's `check/choices.json`, add `arcs`, and learn into a new folder with `--choices`:
+
+```json
+{"v": 1, "choices": [],
+ "arcs": [{"child": "Object.ObjectType", "parent": "Region.TerrainType", "links": ["Object.Location"], "choice": "remove"}]}
+```
+
+`child`, `parent` and `links` are as in the arcs of `report.json`.
+
+- **`remove`:** that column is learned without this arc, in the test, in the random halves and in the saved model. Another path that leads every row to the same rows goes too, because it would only
+  bring the arc back. The learner may put another arc in its place.
+- **`use`:** when several paths lead every row to the same rows, the data can't choose between them, and the learner splits their support. This picks the path that the saved model has. What the arc says stays the same.
+- **The other columns are learned as before.** Their score given everything else can change a little, because a column's children say something about it too.
+- **It counts as another use of the test rows** ([below](#how-often-the-test-rows-were-used)). The report lists your changes, and `report.json` has them as `arc_choices`.
+- **An arc that the learner could never find is refused,** such as one from a later column. To add an arc or to edit a table, open the model in the MEBN editor.
+
 ## How often the test rows were used
 
 A score is independent only the first time. If you see it, change something and test again, your choices begin to fit the test rows. So `learn-data` counts with how many different
 choices the same rows were tested, and from the second on, the report says: *These rows were used for 2 tests on this computer, each with different choices. The score is no longer independent.* It also says what that means, and what would help.
 
-- **What counts as another use:** another key or link, another choice for a problem, a column treated in another way or left out, another order of the columns, another `--seed` or another `--max-parents`. With dates, also another column of dates, another test period, or random rows
+- **What counts as another use:** another key or link, another choice for a problem, a column treated in another way or left out, another order of the columns, another `--seed` or another `--max-parents`, an arc removed or a path chosen. With dates, also another column of dates, another test period, or random rows
   instead of later ones: the test is always the last periods, so any two tests share rows.
-- **What doesn't:** the same run again, a run that is continued, another order of the rows in the file, and `--min-support`, which changes no score.
+- **What doesn't:** the same run again, a run that is continued, another order of the rows in the file, and `--min-support`, which changes no score. Another order of the rows hides other rows in the random
+  rounds, so the score can move a little, as with another `--seed`.
 - **The same rows** means the same tables, columns and cells. If you change a cell, or take a column out of the file instead of leaving it out in your choices, the count starts at 1 again. If you only corrected a few cells, the score isn't independent either.
 - **It only knows the uses on this computer.** The count is kept in UnBBayes' settings folder, `~/.unbbayes/mebn-learning-test-uses`, or in the folder that `UNBBAYES_CONFIG_DIR` names. The files there are
   empty, and their names are fingerprints, so they say nothing about your data. When the folder can't be written, the run goes on and the report says that this use wasn't counted.
