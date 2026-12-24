@@ -29,16 +29,24 @@ case "$args" in
     for a in "$@"; do [ "$prev" = "--config" ] && cfg="$a"; prev="$a"; done
     cp "$cfg" "$STUB_DIR/build-config.yaml" ;;
   *"services replace"*) cp "$4" "$STUB_DIR/service.yaml" ;;
-  *"artifacts docker images describe"*) [ -n "$STUB_IMAGE" ] || exit 1 ;;
+  *"artifacts docker images describe"*) [ -n "$STUB_IMAGE" ] || exit 1; echo image ;;
   *"iam service-accounts describe"*) [ -z "$STUB_NO_ACCOUNT" ] || exit 1 ;;
   *"services describe unbbayes-web-gate"*) [ -n "$STUB_GATE" ] || exit 1; echo unbbayes-web-gate ;;
   *"value(projectNumber)"*) echo "${STUB_NUMBER-123456789012}" ;;
-  *"filter(tag="*) [ -n "$STUB_TAG_URL" ] && echo "$STUB_TAG_URL" ;;
-  *"filter(percent=100)"*) echo "unbbayes-web-00012-old" ;;
+  # the real gcloud answers "Transform function expected": no field can follow filter(...) (#3557)
+  *"filter("*")."*) echo "ERROR: Transform function expected" >&2; exit 1 ;;
+  *"status.traffic[]"*) echo "100||unbbayes-web-00012-old|"; [ -z "$STUB_TAG_URL" ] || echo "|v110|unbbayes-web-00013-new|$STUB_TAG_URL" ;;
+  *"revisions describe"*) printf '%%s\n' "SPRING_DATASOURCE_URL=jdbc:postgresql://live.example/db?sslmode=require" "SPRING_DATASOURCE_USERNAME=u" \
+      "UNBBAYES_WEB_ALLOWED_ORIGINS=https://web.unbbayes.org" "UNBBAYES_WEB_ALLOW_DELETE=false" ;;
   *"value(status.url)"*) echo "%s" ;;
 esac
 exit 0
 """ % SERVICE_URL
+
+# curl stub: every server runs the commit that is checked out.
+CURL = """#!/usr/bin/env bash
+echo "{\\"service\\":\\"unbbayes-web-server\\",\\"version\\":\\"1.1.0\\",\\"coreVersion\\":\\"4.53.0\\",\\"commit\\":\\"$(git rev-parse --short HEAD)\\"}"
+"""
 
 GH = """#!/usr/bin/env bash
 echo "gh $*" >> "$STUB_LOG"
@@ -70,7 +78,7 @@ class DeployScriptTest(unittest.TestCase):
         self.addCleanup(shutil.rmtree, self.tmp)
         self.bin = self.tmp / "bin"
         self.bin.mkdir()
-        for name, body in (("gcloud", GCLOUD), ("gh", GH), ("envsubst", ENVSUBST)):
+        for name, body in (("gcloud", GCLOUD), ("gh", GH), ("envsubst", ENVSUBST), ("curl", CURL)):
             path = self.bin / name
             path.write_text(body)
             path.chmod(path.stat().st_mode | stat.S_IEXEC)
@@ -90,7 +98,9 @@ class DeployScriptTest(unittest.TestCase):
 
     def run_script(self, **env):
         full = {"PATH": "%s:%s" % (self.bin, os.environ["PATH"]), "HOME": str(self.tmp), "PROJECT": "proj",
-                "STUB_LOG": str(self.log), "STUB_DIR": str(self.tmp)}
+                "STUB_LOG": str(self.log), "STUB_DIR": str(self.tmp),
+                # what starting on the live database asks for: tested in test_deploy_signin.py
+                "LIVE_DATABASE": "1"}
         full.update(env)
         result = subprocess.run(["bash", "deploy/cloudrun/deploy.sh"], cwd=self.repo, env=full,
                                 capture_output=True, text=True)

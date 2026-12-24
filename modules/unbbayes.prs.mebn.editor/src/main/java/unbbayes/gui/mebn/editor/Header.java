@@ -3,6 +3,7 @@ package unbbayes.gui.mebn.editor;
 import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.Insets;
+import java.awt.event.InputEvent;
 import java.awt.event.MouseEvent;
 import javax.swing.AbstractButton;
 import javax.swing.BorderFactory;
@@ -20,6 +21,7 @@ import com.formdev.flatlaf.util.UIScale;
 
 import unbbayes.draw.CanvasPalette;
 import unbbayes.gui.ViewSwitch;
+import unbbayes.gui.util.Shortcuts;
 
 /**
  * The editor's top row: which view shows, at the left, and what works on the whole model, at the right. What later pieces
@@ -61,7 +63,8 @@ class Header extends JPanel {
 		more = Look.button("more", words.get("more"), null);
 		more.setToolTipText(words.get("moreHint"));
 		Look.opensMenu(more);
-		ask = Look.button("ask", words.get("ask"), words.get("askLater"));
+		ask = Look.button("ask", words.get("ask"), null);
+		ask.setToolTipText(words.get("askHint", keyText()));
 		Look.primary(ask);
 		list = opens("list");
 		details = opens("details");
@@ -79,6 +82,18 @@ class Header extends JPanel {
 			add(button);
 		}
 		applyTheme();
+	}
+
+	/** @return the key that opens the panel, as the menus write it */
+	private static String keyText() {
+		int mask = Shortcuts.menuMask();
+		return mask == InputEvent.META_DOWN_MASK ? "\u2318\u21a9" : InputEvent.getModifiersExText(mask) + "+Enter";
+	}
+
+	/** @param why the tooltip of <b>Ask\u2026</b> while no question can be asked; null when one can */
+	void setPaused(String why) {
+		ask.setEnabled(why == null);
+		ask.setToolTipText(why == null ? words.get("askHint", keyText()) : why);
 	}
 
 	private JToggleButton opens(String key) {

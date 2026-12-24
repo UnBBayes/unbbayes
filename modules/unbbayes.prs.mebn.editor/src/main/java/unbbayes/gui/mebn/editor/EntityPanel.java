@@ -267,6 +267,7 @@ class EntityPanel extends TabPanel {
 		} else {
 			refreshEntity((ObjectEntityInstance) element);
 		}
+		tellRefreshed();
 		revalidate();
 		repaint();
 	}
@@ -290,12 +291,12 @@ class EntityPanel extends TabPanel {
 		users.removeAll();
 		int shown = allUsers || nodes.size() <= NODES + 1 ? nodes.size() : NODES; // "Show all 4" would hide only one
 		for (Node node : nodes.subList(0, shown)) {
-			JButton row = Look.row("user", new PartIcon(Part.of(node)), Part.label(node, words));
+			JButton row = Pause.stays(Look.row("user", new PartIcon(Part.of(node)), Part.label(node, words)));
 			row.addActionListener(e -> commands.show(node));
 			users.add(row);
 		}
 		if (shown < nodes.size()) {
-			JButton rest = Look.link("allUsers", words.get("showAll", nodes.size()));
+			JButton rest = Pause.stays(Look.link("allUsers", words.get("showAll", nodes.size())));
 			rest.addActionListener(e -> {
 				allUsers = true;
 				refresh();
@@ -315,12 +316,12 @@ class EntityPanel extends TabPanel {
 		chips.removeAll();
 		int shown = allChips || all.size() <= CHIPS + 1 ? all.size() : CHIPS;
 		for (ObjectEntityInstance entity : all.subList(0, shown)) {
-			JButton chip = Look.chip("entity", entity.getName());
+			JButton chip = Pause.stays(Look.chip("entity", entity.getName()));
 			chip.addActionListener(e -> commands.show(entity));
 			chips.add(chip);
 		}
 		if (shown < all.size()) {
-			JButton rest = Look.link("allEntities", words.get("showAll", all.size()));
+			JButton rest = Pause.stays(Look.link("allEntities", words.get("showAll", all.size())));
 			rest.addActionListener(e -> {
 				allChips = true;
 				refresh();
@@ -349,7 +350,7 @@ class EntityPanel extends TabPanel {
 	private void refreshEntity(ObjectEntityInstance entity) {
 		ObjectEntity type = entity.getInstanceOf();
 		users.removeAll();
-		JButton row = Look.row("typeOfEntity", new PartIcon(Part.ENTITY_TYPE), type.getName());
+		JButton row = Pause.stays(Look.row("typeOfEntity", new PartIcon(Part.ENTITY_TYPE), type.getName()));
 		row.addActionListener(e -> commands.show(type));
 		users.add(row);
 		int observations = entities.observationsOf(entity);
