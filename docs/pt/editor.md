@@ -1,0 +1,264 @@
+# O editor de redes bayesianas
+
+<!-- tutorial-test: unbbayes.docs.EditorPageTest -->
+
+O editor para desktop: a janela, os menus e as barras de ferramentas, e como montar uma rede, compilá-la, informar
+evidências e salvá-la. Para um primeiro passeio guiado, comece por
+[Sua primeira rede bayesiana](primeira-rede.md).
+
+*In English: [The Bayesian network editor](../user-guide/editor.md).*
+
+!!! success "Conferido por um teste"
+    O [`EditorPageTest`](../../src/test/java/unbbayes/docs/EditorPageTest.java) confere a cada compilação se todos os
+    itens de menu e botões das tabelas abaixo têm esse nome no programa.
+
+Os botões das barras mostram só um ícone: passe o mouse sobre um botão para ver o nome usado aqui. No macOS, use ⌘
+onde esta página diz Ctrl. Para mudar o idioma, veja [Idioma](instalar.md#idioma).
+
+## A janela principal
+
+A janela principal tem os menus, as barras de ferramentas e uma área em que cada rede abre na sua própria janela.
+Várias redes podem ficar abertas ao mesmo tempo.
+
+### Menus
+
+| Menu | Itens |
+|---|---|
+| **Arquivo** | **Novo...** > **BN** (Ctrl+N), **Abrir...** (Ctrl+O), **Abrir exemplo...** (a partir da versão 4.52.0), **Abrir da galeria...**, **Baixar todos os modelos da galeria...**, **Salvar** (Ctrl+S), **Salvar como...** (Ctrl+Shift+S), **Arquivos Recentes**, **Sair** |
+| **Editar** | **Desfazer** (Ctrl+Z), **Refazer** (Ctrl+Shift+Z), **Recortar** (Ctrl+X), **Copiar** (Ctrl+C), **Colar** (Ctrl+V), **Excluir**, **Selecionar tudo** (Ctrl+A) |
+| **Exibir** | **Barras de Ferramentas** (quais barras mostrar), **Mostrar Grade** (Ctrl+'), **Ordem da Árvore de Evidências**, **Ampliar** (Ctrl+=), **Reduzir** (Ctrl+-), **Tamanho Real** (Ctrl+0), **Ajustar à Janela** (Ctrl+Shift+1), **Tema** (**Claro**, **Escuro**, **Igual ao sistema**) |
+| **Janela** | **Em cascata**, **Organizar de cima para baixo**, **Organizar lado a lado** |
+| **Plugins** | **Recarregar Plugins** |
+| **Ajuda** | **Guia do usuário** (F1; ⇧⌘/ no macOS) abre este site no navegador, em português quando a interface está em português; **Sobre o UnBBayes** |
+
+![A janela principal com a asia.net aberta no modo de edição; a imagem mostra a interface em inglês](../assets/whats-new/4.38.64/after/light/02-edit.png#only-light)
+![A janela principal com a asia.net aberta no modo de edição; a imagem mostra a interface em inglês](../assets/whats-new/4.38.64/after/dark/02-edit.png#only-dark)
+
+*As imagens desta página mostram a interface em inglês.*
+
+**Abrir da galeria...** e **Baixar todos os modelos da galeria...** baixam redes conhecidas das fontes delas: veja
+[Abrir um modelo da galeria](abrir-da-galeria.md). O UnBBayes se lembra da grade, do tema e da ordem da árvore de
+evidências: veja [Onde o UnBBayes guarda suas configurações](configuracao.md).
+
+O programa também tem os menus **Ferramentas** e **Amostragem**, que ficam escondidos porque nada no núcleo os
+preenche. Os plug-ins podem acrescentar itens a eles e a **Novo...**.
+
+### Barra de ferramentas principal
+
+Da esquerda para a direita: **Nova rede**, **Abrir rede**, **Salvar rede**; **Tema claro**, **Tema escuro**, **Usar
+tema local** (o tema do sistema); **Organizar as janelas em cascata**, **Organizar as janelas de cima para baixo**,
+**Organizar as janelas lado a lado**; **Abrir o guia do usuário do UnBBayes (site)**. A barra tem ainda os botões
+**Ferramentas** e **Plugins**, escondidos enquanto nenhum plug-in os preenche.
+
+## A janela da rede no modo de edição
+
+**Arquivo > Novo... > BN** abre uma janela vazia com o título **Nova BN**. **Arquivo > Abrir...** abre um arquivo em uma
+janela com o nome da rede e o do arquivo no título, por exemplo **Chest-clinic [asia.net]**. A janela começa no *modo
+de edição*. De cima para baixo, ela tem:
+
+1. Uma barra de ferramentas (descrita abaixo).
+2. **Nome:**, os botões **+** e **−**, e **Descrição:** do nó selecionado.
+3. A aba **Tabela**, com a tabela de probabilidades do nó selecionado.
+4. A área de desenho, com barras de rolagem.
+5. Uma barra de estado (**Pronto**), com o nível de zoom na ponta direita.
+
+### Andar pela área de desenho
+
+- **Zoom**: Ctrl e a roda do mouse, ou o menu **Exibir**. No trackpad de um Mac, o gesto de pinça também funciona.
+  Clique no nível de zoom, na barra de estado, para voltar a 100%.
+- **Ver a rede inteira**: **Exibir > Ajustar à Janela**.
+- **Rolar**: a roda do mouse; com Shift, ela rola para os lados.
+- **Arrastar o desenho**: use o botão do meio, ou segure a barra de espaço e arraste com o botão esquerdo.
+
+### Barra do modo de edição
+
+| Botão | O que faz |
+|---|---|
+| **Imprimir o grafo**, **Visualizar a impressão do grafo**, **Salvar o grafo como imagem** | Imprimem ou exportam o desenho. |
+| **Imprimir tabela**, **Visualizar impressão da tabela**, **Salvar a tabela como imagem** | Imprimem ou exportam a tabela do nó selecionado. |
+| **Resetar** | Volta ao ponteiro de seleção. |
+| **Inserir variável de probabilidade** | Clique na área de desenho para criar um nó de probabilidade. |
+| **Inserir variável de decisão**, **Inserir variável de utilidade** | Criam os nós de um diagrama de influência. |
+| **Inserir um nó de um tipo fornecido por um plug-in** | Só aparece quando um plug-in traz tipos de nó. |
+| **Inserir Arco** | Arraste do pai até o filho para criar um arco. |
+| **Deletar Item** | Exclui o nó selecionado, com os arcos dele. |
+| **Compilar rede bayesiana** | Compila e passa para o [modo compilado](#modo-compilado). |
+| **Avaliar rede probabilística** | Abre o [painel de avaliação](avaliacao.md). |
+| **Opções Globais** | Abre a [janela de opções](#opções-globais). |
+| **Definição de hierarquia** | Edita a hierarquia dos nós (pastas de nós). |
+| **Buscar nó (Ctrl + F)** | Abre uma janela para achar um nó pelo nome. |
+| **Filtrar nó (Ctrl + L)** | Mostra só os nós que atendem a um filtro. |
+| **Aumentar tamanho da tela de pintura** | Aumenta a área de desenho. |
+| **Adicionar estado**, **Remover estado** | Os botões **+** e **−** ao lado de **Nome:**. |
+
+## Montar uma rede
+
+### Nós
+
+1. Clique em **Inserir variável de probabilidade** e depois no lugar da área de desenho em que o nó deve ficar.
+2. O nó novo se chama `C` mais um número (`C1`, `C2`, ...), a descrição dele é o mesmo texto, e ele tem dois estados,
+   `false` e `true`. A tabela começa com `false` = 1 e `true` = 0.
+
+Para mudar o nome de um nó, selecione-o, digite o nome novo em **Nome:** e tecle **Enter**. A **Descrição:** muda do
+mesmo jeito. O nome identifica o nó nos arquivos e na linha de comando; a descrição é um texto livre.
+
+Para excluir um nó, selecione-o e tecle **Delete**, ou use **Deletar Item**.
+
+Clique em um nó com o botão direito para ver mais comandos: ajustar o tamanho ao texto, mudar a cor, alinhar e
+distribuir os nós, mostrar a barra de crença e abrir as **Propriedades...**.
+
+### Arcos
+
+Clique em **Inserir Arco** e arraste do nó pai até o nó filho. A tabela do filho ganha uma coluna para cada estado do
+novo pai. Para remover um arco, selecione-o e tecle **Delete**. Clique em um arco com o botão direito para mudar o
+estilo da linha ou para **Inverter arco**.
+
+### Estados
+
+Com um nó selecionado:
+
+- **+** (**Adicionar estado**) acrescenta um estado chamado `Estado` mais o índice, por exemplo `Estado 2`.
+- **−** (**Remover estado**) remove o último estado.
+- Para mudar o nome de um estado, dê um duplo clique no nome, na primeira coluna da tabela, digite o novo e tecle
+  **Enter**.
+
+### Tabelas de probabilidade
+
+Selecione um nó para ver a tabela dele na aba **Tabela**. Um nó sem pais tem uma coluna de probabilidades, com uma
+linha por estado. Um nó com pais tem uma coluna para cada combinação dos estados dos pais, e esses estados formam o
+cabeçalho da tabela. Cada coluna deve somar 1. A coluna que não soma 1 fica marcada em laranja.
+
+Para mudar um valor, dê um duplo clique na célula, digite o número e tecle **Enter**.
+
+A lista à esquerda da tabela aplica uma função à tabela inteira quando você clica em **Aplicar**:
+
+- **Criar distribuição uniforme**: todos os estados ficam com a mesma probabilidade.
+- **Normalizar tabela**: cada coluna é dividida pela sua soma, para somar 1 (0.5 e 0.1 viram 0.8333 e 0.1667).
+- **Completar células de valor zero usando distribuição uniforme**.
+
+### Copiar, colar e desfazer
+
+Os comandos estão no menu **Editar**. Copiar `A` e colar dá um nó `A_1`. Excluir, recortar e colar também mudam as
+tabelas dos nós vizinhos: veja [O que editar faz com as tabelas](editar-tabelas.md). **Editar > Desfazer** (Ctrl+Z)
+devolve a rede como estava, com todas as tabelas.
+
+### Opções globais
+
+**Opções Globais** abre uma janela com duas abas e os botões **Confirmar**, **Repor** e **Cancelar**:
+
+- **Algoritmo de Inferência**: a lista **Algoritmos disponíveis** tem **Árvore de Junção**, e mais opções se você
+  instalar plug-ins (veja [Algoritmos de inferência e de aprendizagem](algoritmos.md)).
+- **Diversos**: **Gerar Log**, agrupar os cabeçalhos das tabelas, manter a primeira coluna visível, usar a descrição
+  como rótulo dos nós e dividir as tabelas em páginas.
+
+## Modo compilado
+
+Clique em **Compilar rede bayesiana**. O UnBBayes monta uma árvore de junção, e a janela passa para o *modo compilado*:
+
+- à esquerda, a *árvore de evidências*: todos os nós, pelo nome, com a probabilidade de cada estado em porcentagem
+  (`yes 11.03%`) e uma barra. Os números usam sempre o ponto decimal, em qualquer idioma;
+- à direita, a rede, com cada nó desenhado como uma caixa com os estados, as probabilidades e as barras;
+- a barra de estado mostra quanto tempo a compilação levou.
+
+### Barra do modo compilado
+
+| Botão | O que faz |
+|---|---|
+| **Imprimir o grafo**, **Visualizar a impressão do grafo**, **Salvar o grafo como imagem** | Como no modo de edição. |
+| **Contrair a árvore de evidências**, **Expandir a árvore de evidências** | Escondem ou mostram os estados de todos os nós da árvore. |
+| **Ordem da Árvore de Evidências** | A ordem dos nós na árvore: [veja abaixo](#ordenar-a-árvore-de-evidências). |
+| **Propagar as evidências (Ctrl + P)** | Atualiza todas as probabilidades com as evidências informadas. |
+| **Retornar ao modo de edição** | Volta à edição. As evidências se perdem: a próxima compilação começa das probabilidades a priori. |
+| **Informações sobre a compilação (Log)** | Abre a janela **Log do sistema**. |
+| **Reiniciar as crenças (Ctrl + R)** | Remove todas as evidências e mostra de novo as probabilidades a priori. |
+| **Remover a evidência do nó selecionado (Ctrl + Shift + R)** | Remove só a evidência do nó selecionado. |
+| **Filtrar nó (Ctrl + L)** | Como no modo de edição. |
+
+![A rede compilada com evidências, e a árvore de evidências à esquerda; a imagem mostra a interface em inglês](../assets/whats-new/4.38.64/after/light/04-evidence.png#only-light)
+![A rede compilada com evidências, e a árvore de evidências à esquerda; a imagem mostra a interface em inglês](../assets/whats-new/4.38.64/after/dark/04-evidence.png#only-dark)
+
+### Ordenar a árvore de evidências
+
+Escolha a ordem na lista da barra de ferramentas ou em **Exibir > Ordem da Árvore de Evidências**. O UnBBayes se lembra
+dela.
+
+| Ordem | O que faz |
+|---|---|
+| **Posição no Grafo** | como os nós estão na área de desenho; é o padrão |
+| **Alfabética** | pelo rótulo do nó |
+| **Evidências Primeiro** | os nós com evidência no alto |
+| **Ordem do Arquivo** | como no arquivo da rede |
+
+### Informar evidências
+
+Na árvore de evidências:
+
+- **Dê um duplo clique em um estado** para informar uma *evidência certa*: esse estado passa a ser certo (100%), e o nó
+  ganha uma moldura verde e uma marca no desenho. Os outros nós só mudam quando você propaga.
+- **Ctrl e duplo clique em um estado** para informar uma *evidência negativa*: esse estado passa a ser impossível (0%).
+- **Clique com o botão direito em um nó ou estado** para informar uma *evidência por verossimilhança*. Uma janela com a
+  descrição e o nome do nó pede um valor para cada estado. Em **Condições:** você pode fazer a verossimilhança depender
+  de outros nós do mesmo clique. **Confirmar** a aplica. Com a opção **Use soft evidence instead of likelihood
+  evidence** das [Opções Globais](#opções-globais), esses valores viram evidência *soft*.
+- **Clique no nome de um nó** para selecioná-lo no desenho.
+
+Depois clique em **Propagar as evidências** (ou tecle Ctrl + P). Para informar mais evidências, repita e propague de
+novo.
+
+### Limites a partir das faixas das tabelas
+
+Se a rede foi salva com faixas, uma caixa abaixo da árvore de evidências mostra a menor e a maior probabilidade de cada
+estado do nó escolhido (a partir da versão 4.51.0). Veja
+[Veja quão certa é uma resposta](respostas-em-intervalo.md).
+
+### Remover evidências
+
+- **Reiniciar as crenças (Ctrl + R)** remove todas.
+- Para remover a de um só nó, clique no nome dele na árvore de evidências e depois em **Remover a evidência do nó
+  selecionado** (Ctrl + Shift + R). As probabilidades são propagadas de novo.
+
+## Avaliar uma rede
+
+**Avaliar rede probabilística** mede o quanto alguns nós de evidência classificam bem um nó alvo. Os passos e os números
+estão em [Avaliar uma rede](avaliacao.md).
+
+## Abrir e salvar
+
+- **Arquivo > Abrir...** (Ctrl+O) abre uma rede: `.net`, `.net.gz`, `.xml` (XMLBIF) ou `.dne` (Netica).
+- **Arquivo > Salvar** (Ctrl+S) grava no arquivo de onde a rede veio. Para uma rede nova, ou um formato que o editor não
+  grava (`.dne`), ele pede antes um nome.
+- **Arquivo > Salvar como...** (Ctrl+Shift+S) pede um nome. A extensão que você digita define o formato: `.net`, `.xml`
+  ou `.net.gz`.
+- **Quando o arquivo já existe**, o UnBBayes pergunta se você quer substituí-lo antes de gravar.
+- **Quando o arquivo tem problemas que não impedem de abri-lo**, uma janela com o título *Aberto com avisos* os lista. A
+  rede já está aberta, e você pode deixar a janela na tela enquanto confere cada um.
+- **Arquivo > Arquivos Recentes** lista os arquivos abertos antes.
+- **Fechar uma rede com mudanças não salvas** pergunta *Salvar as mudanças em asia.net?*, com **Salvar**, **Não salvar** e
+  **Cancelar**. O que vale é o conteúdo: mudar algo e voltar atrás não conta, nem compilar ou informar evidências.
+- **Quando um formato não guarda uma mudança**, a pergunta volta depois de salvar e diz o que falta. Um arquivo `.net`,
+  por exemplo, não guarda o tamanho de um só nó; **Salvar como...** com `.xml` guarda.
+- **Sair** faz uma só pergunta, com a lista das redes que têm mudanças. O botão diz **Salvar e sair**, ou **Sair sem
+  salvar** se nada estiver marcado; **Continuar trabalhando** volta.
+
+O que cada formato guarda e perde está em [File formats](../reference/file-formats.md) (em inglês). Também dá para abrir
+uma rede pela linha de comando: `java -jar unbbayes.jar -gui -n ARQUIVO` (veja as
+[opções de linha de comando](instalar.md#opções-de-linha-de-comando)).
+
+## Atalhos de teclado
+
+| Teclas | Onde | Ação |
+|---|---|---|
+| Ctrl+N, Ctrl+O, Ctrl+S, Ctrl+Shift+S | em qualquer lugar | Nova rede, abrir, salvar, salvar como |
+| F1 (⇧⌘/ no macOS) | em qualquer lugar | Guia do usuário (este site) |
+| Ctrl+Z, Ctrl+Shift+Z | modo de edição | Desfazer, refazer |
+| Ctrl+=, Ctrl+-, Ctrl+0, Ctrl+Shift+1 | janela da rede | Ampliar, reduzir, 100%, ajustar à janela |
+| Ctrl+' | em qualquer lugar | Mostrar ou esconder a grade |
+| Ctrl+C, Ctrl+X, Ctrl+V, Ctrl+A | área de desenho, modo de edição | Copiar, recortar, colar, selecionar tudo |
+| Delete | área de desenho, modo de edição | Excluir a seleção |
+| Ctrl+F, Ctrl+L | janela da rede | Buscar um nó, filtrar os nós |
+| Enter | nome, descrição, célula da tabela | Aplicar o texto digitado |
+| Ctrl+P | modo compilado | Propagar as evidências |
+| Ctrl+R | modo compilado | Reiniciar as crenças (todas as evidências) |
+| Ctrl+Shift+R | modo compilado | Remover a evidência do nó selecionado |
+
+No macOS, use ⌘ no lugar de Ctrl.
