@@ -259,7 +259,7 @@
   },
   {
    "id": "not-a-parent-without-instance",
-   "pins": "an input of the MFrag with no instance in this network (asked for Z1 at T2, the ancestor Z1 at T3 has no starship) makes its comparison false, so ~ makes it true",
+   "pins": "an input of the MFrag with no instance in this network (asked for Z1 at T2, the ancestor Z1 at T1 has no starship) makes its comparison false, so ~ makes it true",
    "model": "examples/mebn/StarTrek/StarTrek.ubf",
    "kb": "examples/mebn/StarTrek/KnowledgeBase_Situation1.plm",
    "node": "ZoneMD",
@@ -267,7 +267,7 @@
     "Z1",
     "T2"
    ],
-   "table": "ZoneMD__Z1_T3",
+   "table": "ZoneMD__Z1_T1",
    "script": "if any st have ( ~ CloakMode = true ) [ Low = 1 ] else [ Low = .5, Medium = .3, High = .2 ]"
   }
  ]

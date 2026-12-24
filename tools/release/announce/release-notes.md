@@ -24,8 +24,9 @@ UnBBayes numbers each component `major.features.bugs`, counted since its first r
 
 ## Fixed
 
-- Save and Save as ask before they replace another file, and name every file they would replace (#2905, #3047). For the extra files of a MEBN model or an MSBN, this needs MEBN 1.24.0 or MSBN 1.2.2, the next versions of those plug-ins. Cancelling Save as keeps the window's file.
+- Save and Save as ask before they replace another file, and name every file they would replace (#2905, #3047). For the extra files of a MEBN model or an MSBN, this needs MEBN 1.24.0, which is not published yet, or MSBN 1.2.2, listed below. Cancelling Save as keeps the window's file.
 - An XMLBIF file with a picture in it opens again; it failed on Java 9 and later (#3119). The picture isn't shown, and isn't written when you save.
+- Influence diagrams with two or more decisions no longer lose a utility in many cases (#3531). The expected utilities could leave one out, also without evidence, and a wrong option could then have the highest one. What is left is under *Known limits*.
 - Evidence files with many columns are written faster (#2617).
 - For plug-ins: a network canvas (`GraphPane`) works in a window that isn't a `NetworkWindow` (#2959).
 
@@ -36,12 +37,12 @@ UnBBayes numbers each component `major.features.bugs`, counted since its first r
 
 ## Plug-ins in this release
 
-TO CONFIRM ON THE FINAL BUILD: The 26 plug-in ZIPs below were installed together in one copy of this download, and all of them load. **Supported** plug-ins have a tested tutorial ([Tutorials](https://unbbayes.org/unbbayes/tutorials/)); **experimental** ones have a short try-it page.
+The 26 plug-in ZIPs below were installed together in one copy of this download, and all of them load. **Supported** plug-ins have a tested tutorial ([Tutorials](https://unbbayes.org/unbbayes/tutorials/)); **experimental** ones have a short try-it page.
 
 | Plug-in ZIP | Tier | Also install |
 |---|---|---|
-| `unbbayes.prs.mebn-1.23.2-dist.zip` (MEBN / PR-OWL) | supported | — |
-| `unbbayes.gui.mebn.ontology.protege-1.2.15-dist.zip` (PR-OWL 2) | supported | `unbbayes.prs.mebn` |
+| `unbbayes.prs.mebn-1.23.3-dist.zip` (MEBN / PR-OWL) | supported | — |
+| `unbbayes.gui.mebn.ontology.protege-1.2.16-dist.zip` (PR-OWL 2) | supported | `unbbayes.prs.mebn` |
 | `unbbayes.prs.mebn.ontology.prowl2.textmode-1.1.1-dist.zip` | supported | `unbbayes.prs.mebn` |
 | `unbbayes.prs.mebn.simulation.sampling.GibbsSampling-0.1.6-dist.zip` | supported | `unbbayes.prs.mebn`, `unbbayes.simulation.sampling.GibbsSampling`, `unbbayes.simulation.montecarlo.sampling` |
 | `unbbayes.prs.mebn.ssbn.noisymax-0.0.6-dist.zip` | supported | `unbbayes.prs.mebn`, `unbbayes.prs.bn.inference.extension.NoisyMax` |
@@ -50,19 +51,19 @@ TO CONFIRM ON THE FINAL BUILD: The 26 plug-in ZIPs below were installed together
 | `unbbayes.simulation.montecarlo.sampling-1.2.1-dist.zip` | supported | — |
 | `unbbayes.simulation.likelihoodweighting.inference-1.3.1-dist.zip` | supported | `unbbayes.simulation.montecarlo.sampling` |
 | `unbbayes.simulation.sampling.GibbsSampling-1.4.1-dist.zip` | supported | `unbbayes.simulation.montecarlo.sampling` |
-| `unbbayes.prs.msbn-1.2.1-dist.zip` | supported | — |
+| `unbbayes.prs.msbn-1.2.2-dist.zip` | supported | — |
 | `unbbayes.prs.oobn-1.4.1-dist.zip` | supported | `unbbayes.prs.msbn` |
 | `unbbayes.oobn.resources.ja-1.1.2-dist.zip` | supported | `unbbayes.prs.oobn`, `unbbayes.prs.msbn` |
-| `unbbayes.prs.bn.incrementalJT-1.0.5-dist.zip` | supported | — |
-| `unbbayes.prs.bn.inference.extension.JunctionTreeLPEAlgorithm-2.0.5-dist.zip` | supported | `unbbayes.prs.bn.incrementalJT` |
+| `unbbayes.prs.bn.incrementalJT-1.0.6-dist.zip` | supported | — |
+| `unbbayes.prs.bn.inference.extension.JunctionTreeLPEAlgorithm-2.0.6-dist.zip` | supported | `unbbayes.prs.bn.incrementalJT` |
 | `unbbayes.prs.bn.inference.extension.NoisyMax-0.2.1-dist.zip` | supported | — |
-| `unbbayes.datamining-1.3.1-dist.zip` | experimental | `unbbayes.learning` |
+| `unbbayes.datamining-1.3.2-dist.zip` | experimental | `unbbayes.learning` |
 | `unbbayes.gui.mebn.prowl2rl-1.0.11-dist.zip` | experimental | `unbbayes.prs.mebn`, `unbbayes.gui.mebn.ontology.protege` |
 | `unbbayes.prs.medg-0.1.1-dist.zip` | experimental | `unbbayes.prs.mebn`, `unbbayes.gui.mebn.ontology.protege` |
-| `unbbayes.metaphor-1.3.1-dist.zip` | experimental | — |
-| `unbbayes.metaphor.afin-1.3.1-dist.zip` | experimental | — |
+| `unbbayes.metaphor-1.3.2-dist.zip` | experimental | — |
+| `unbbayes.metaphor.afin-1.3.2-dist.zip` | experimental | — |
 | `unbbayes.model.umpst-1.2.2-dist.zip` | experimental | — |
-| `unbbayes.prs.mln-1.0.7-dist.zip` | experimental | — |
+| `unbbayes.prs.mln-1.0.8-dist.zip` | experimental | — |
 | `unbbayes.prs.prm-0.2.1-dist.zip` | experimental | — |
 | `unbbayes.prs.prm2-0.3.1-dist.zip` | experimental | — |
 | `unbbayes.prs.sbn.plugin-0.2.1-dist.zip` | experimental | `unbbayes.learning` |
@@ -71,13 +72,20 @@ TO CONFIRM ON THE FINAL BUILD: The 26 plug-in ZIPs below were installed together
 
 - **Not on Maven Central yet.** `org.unbbayes:unbbayes:4.52.0` is held to **2027-01-01 (UTC)** by Central's monthly cap on new artifact versions. Until then, use the download.
 - After findings were made permanent (`JunctionTreeAlgorithm.setAsPermanentEvidence`) in a network with extreme tables, more later findings are refused as too improbable than before. None of the answers given was wrong (#2923).
+- **New probabilities on several nodes.** With new probabilities on several nodes that depend on each other, a node can end far from the numbers you typed (#3494).
+- **Decisions that aren't made yet.** When evidence rules out an option of such a decision, the probabilities of the other nodes may not add up to 100% (#3488, #3490).
+- In an influence diagram, evidence that rules out an option of a decision can give wrong expected utilities and a wrong best option (#3490, #3520).
+- Influence diagrams with two or more decisions can still show wrong expected utilities, also without evidence (#3531, #3528). To choose an option, read `bestPlan` in the answer of `expected_utilities`. A utility that has no link to any decision is left out of the numbers, in the window and in `bestPlan`, also with only one decision. The best option stays the same. For very large diagrams, `bestPlan` gives no numbers.
+- **Very improbable evidence.** An influence diagram may give no answer for findings that are very improbable together. A message says so (#2923).
+- The LPE and MarkovEngine plug-ins show no message when the findings can't all be true (#2923).
 - The MEBN window still shows 0 for every state, with no message, when the findings can't all be true (#3185).
 - The MEBN editor does not ask about unsaved changes yet (#3068). Save a MEBN model before you close it.
+- **A MEBN model saved after loading a knowledge base with MEBN 1.23.2 or earlier** can have its time steps in the wrong order, and then questions over them get a wrong answer with no message (#3311). MEBN 1.23.3 no longer changes the order, but it can't see it in a saved file. [Its release page](https://github.com/UnBBayes/unbbayes/releases/tag/mebn-v1.23.3) says how to put it right.
+- **Saving a MEBN model can lose parts of its conditions:** a state or an entity in a condition, and the variables of ∀ and ∃. A model with ∀ or ∃ can't be opened again. Keep a copy of the earlier file (#3545). In a call from a program, time steps given without an order can get a wrong answer (#3550). MEBN 1.24.0 will fix both.
 - **Bounds** take only findings of the form "the node is in state S". They follow a double-clicked finding at once, while the beliefs wait for Propagate evidence (#2867).
-- **Open dialogs.** With the sampling plug-ins installed (Gibbs Sampling, Logic Sampling, Likelihood Weighting Sampling), opening a network asks which module should handle it. Pick **Probabilistic Network** to open it in the editor with exact inference (junction tree), as the tutorials do ([#2620](https://github.com/UnBBayes/unbbayes/issues/2620)).
-- **Open dialogs.** With the PR-OWL 2 RL plug-in installed, opening a `.ubf` file asks for the file format. Pick **UnBBayes File with PR-OWL 2.0** for PR-OWL 2 models ([#2620](https://github.com/UnBBayes/unbbayes/issues/2620)).
+- **Open dialogs.** With the MEDG plug-in installed, opening a `.ubf` file asks for the file format. For a PR-OWL 2 model, pick **UnBBayes File with PR-OWL 2.0**: the preselected **PR-OWL Decision** can't read it ([#3117](https://github.com/UnBBayes/unbbayes/issues/3117)). For a MEDG decision model, pick **PR-OWL Decision** or **PR-OWL 2 Decision**. The PR-OWL 2 text mode plug-in also makes UnBBayes ask about PR-OWL 2 files; pick **UnBBayes File with PR-OWL 2.0** there too. Save your other work before you open a MEDG decision model: with the wrong format, UnBBayes freezes (#3333).
+- Nobody has tried 4.52.0 by hand on Windows or Linux yet, only on macOS.
 - **MLN** inference needs a PostgreSQL server, and **PR-OWL 2 RL** queries need a GraphDB server; the tutorials show how to set them up (#511, #606).
-- The Assistant is alpha.
 
 Please report problems as [GitHub issues](https://github.com/UnBBayes/unbbayes/issues).
 

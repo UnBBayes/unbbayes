@@ -35,10 +35,13 @@ antes de descartar mudanças ou substituir um arquivo.
 
 - **Salvar pergunta antes de substituir outro arquivo** (#2905, #3047) e diz o nome de cada arquivo que seria
   substituído. Um modelo MEBN é salvo em três arquivos, e uma MSBN em um para cada seção; a pergunta inclui esses
-  arquivos com as próximas versões dos dois plug-ins, MEBN 1.24.0 e MSBN 1.2.2.
+  arquivos com os plug-ins MSBN 1.2.2, que está na página da versão, e MEBN 1.24.0, que ainda vai sair.
 - **Cancelar o Salvar como mantém o arquivo da janela** (#2905). Antes, a janela o esquecia.
 - **Arquivos XMLBIF com uma imagem abrem de novo** (#3119). Eles falhavam no Java 9 e nos mais novos. O UnBBayes não
   mostra a imagem e não a grava quando você salva.
+- **Diagramas de influência com duas ou mais decisões não perdem mais uma utilidade em muitos casos** (#3531). As
+  utilidades esperadas podiam deixar uma de fora, também sem evidência, e uma opção errada podia então ficar com a
+  mais alta. O que falta está em [Limites conhecidos](#limites-conhecidos).
 - Arquivos de evidências com muitas colunas são gravados mais rápido, com o mesmo conteúdo (#2617).
 
 ### Para desenvolvedores
@@ -59,15 +62,45 @@ antes de descartar mudanças ou substituir um arquivo.
   artefatos, até 1º de janeiro de 2027 (UTC). Até lá, use o arquivo para baixar.
 - **O editor MEBN ainda não pergunta sobre mudanças não salvas**
   ([#3068](https://github.com/UnBBayes/unbbayes/issues/3068)). Salve o modelo MEBN antes de fechar.
+- **Um modelo MEBN salvo depois de carregar uma base de conhecimento com o MEBN 1.23.2 ou anterior** pode ter os passos
+  de tempo na ordem errada, e então perguntas sobre eles recebem uma resposta errada, sem aviso
+  ([#3311](https://github.com/UnBBayes/unbbayes/issues/3311)). O MEBN 1.23.3 não muda mais a ordem, mas não consegue
+  percebê-la em um arquivo salvo. [A página dessa versão](https://github.com/UnBBayes/unbbayes/releases/tag/mebn-v1.23.3) diz
+  como corrigir.
+- **Salvar um modelo MEBN pode perder partes das condições:** um estado ou uma entidade em uma condição, e as variáveis
+  de ∀ e ∃. Um modelo com ∀ ou ∃ não pode ser aberto de novo. Guarde uma cópia do arquivo anterior
+  ([#3545](https://github.com/UnBBayes/unbbayes/issues/3545)). Em uma chamada feita por um programa, passos de
+  tempo sem ordem podem receber uma resposta errada ([#3550](https://github.com/UnBBayes/unbbayes/issues/3550)). O
+  MEBN 1.24.0 corrigirá os dois problemas.
+- **Probabilidades-alvo em vários nós.** Com probabilidades-alvo em vários nós que dependem uns dos outros, um nó
+  pode terminar longe dos números que você digitou ([#3494](https://github.com/UnBBayes/unbbayes/issues/3494)).
+- **Decisões ainda não tomadas.** Quando uma evidência descarta uma opção de uma delas, as probabilidades dos
+  outros nós podem não somar 100% ([#3488](https://github.com/UnBBayes/unbbayes/issues/3488),
+  [#3490](https://github.com/UnBBayes/unbbayes/issues/3490)).
+- Em um diagrama de influência, evidências que tornam impossível uma opção de uma decisão podem dar utilidades
+  esperadas erradas e uma melhor opção errada ([#3490](https://github.com/UnBBayes/unbbayes/issues/3490),
+  [#3520](https://github.com/UnBBayes/unbbayes/issues/3520)).
+- Diagramas de influência com duas ou mais decisões ainda podem mostrar utilidades esperadas erradas, também sem
+  evidência ([#3531](https://github.com/UnBBayes/unbbayes/issues/3531),
+  [#3528](https://github.com/UnBBayes/unbbayes/issues/3528)). Para escolher uma opção, leia `bestPlan` na resposta
+  de `expected_utilities`. Uma utilidade sem ligação com nenhuma decisão fica de fora dos números, na janela e em
+  `bestPlan`, mesmo com uma só decisão. A melhor opção continua a mesma. Em diagramas muito grandes, `bestPlan` não
+  dá números.
+- **Evidências muito improváveis.** Um diagrama de influência pode não dar resposta quando as evidências são muito
+  improváveis em conjunto. Uma mensagem avisa ([#2923](https://github.com/UnBBayes/unbbayes/issues/2923)).
+- Os plug-ins LPE e MarkovEngine não mostram mensagem quando as evidências não podem ser todas verdadeiras
+  ([#2923](https://github.com/UnBBayes/unbbayes/issues/2923)).
 - **Os limites aceitam só evidências da forma "o nó está no estado S".** Qualquer outra é recusada pelo nome.
 - **Os limites mudam assim que você dá um duplo clique num estado; as crenças esperam a propagação da evidência**
   (#2867). Propague antes de comparar.
-- Com os plug-ins de amostragem instalados (Gibbs Sampling, Logic Sampling, Likelihood Weighting Sampling), abrir uma
-  rede pergunta qual módulo deve tratá-la. Escolha **Probabilistic Network** para abrir no editor com inferência exata
-  (árvore de junção), como nos tutoriais ([#2620](https://github.com/UnBBayes/unbbayes/issues/2620)).
-- Com o plug-in PR-OWL 2 RL instalado, abrir um arquivo `.ubf` pergunta o formato do arquivo. Escolha **Arquivo
-  UnBBayes com PR-OWL 2.0** para modelos PR-OWL 2 ([#2620](https://github.com/UnBBayes/unbbayes/issues/2620)).
-- O Assistente é alfa.
+- Ninguém testou a 4.52.0 à mão no Windows nem no Linux ainda, só no macOS.
+- Com o plug-in MEDG instalado, abrir um arquivo `.ubf` pergunta o formato do arquivo. Para um modelo PR-OWL 2, escolha
+  **Arquivo UnBBayes com PR-OWL 2.0**: a opção **PR-OWL Decision**, que já vem marcada, não consegue lê-lo
+  ([#3117](https://github.com/UnBBayes/unbbayes/issues/3117)). Para um modelo de decisão do MEDG, escolha
+  **PR-OWL Decision** ou **PR-OWL 2 Decision**. O plug-in de modo texto do PR-OWL 2 também faz o UnBBayes perguntar sobre
+  arquivos PR-OWL 2; escolha **Arquivo UnBBayes com PR-OWL 2.0** ali também. Salve seus outros trabalhos antes de
+  abrir um modelo de decisão do MEDG: com o formato errado, o UnBBayes trava
+  ([#3333](https://github.com/UnBBayes/unbbayes/issues/3333)).
 
 ## Números de versão
 

@@ -13,6 +13,7 @@ The **MCP server** (use UnBBayes from an AI assistant) is released on its own, w
 
 ## Previous releases
 
+- [4.51.1](4.51.1.md), December 2026: Right answers from findings that contradict each other, and a message when findings can't all be true.
 - [4.51.0](4.51.0.md), December 2026: Interval answers: the lowest and highest probability when a table's numbers are ranges; plug-ins from a folder of your own; and faster large networks.
 - [4.50.0](4.50.0.md), December 2026: A gallery of bnlearn networks, learning from data in the action layer, faster compiling of large MEBN ground networks, and log4j 1.2 removed.
 - [4.48.85](4.48.85.md), December 2026: A security fix (XMLBIF files and external entities), atomic saving, and junction tree and evidence fixes.

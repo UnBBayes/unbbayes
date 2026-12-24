@@ -2357,6 +2357,7 @@ public class OWLAPICompatiblePROWL2IO extends OWLAPICompatiblePROWLIO implements
 		if (!matcher.matches()) {
 			throw new IllegalArgumentException("Invalid name: " + mebn.getName());
 		}
+		FormulaCheck.check(mebn); // before anything is changed (#3242)
 		
 		resetCache();
 		
@@ -2468,12 +2469,15 @@ public class OWLAPICompatiblePROWL2IO extends OWLAPICompatiblePROWLIO implements
 		this.saveGenerativeInputNodes(mebn,ontology); 
 		
 		// save the ontology itself as owl xml file
-		try {
-			ontology.getOWLOntologyManager().saveOntology(ontology, new OWLXMLOntologyFormat(), IRI.create(file));
-		} catch (OWLOntologyStorageException e) {
-			// perform exception translation to match method signature
-			throw new IOMebnException(e);
-		}
+		final OWLOntology complete = ontology;
+		KeepOldFile.write(file, written -> { // the old file stays as it was if this fails (#3242)
+			try {
+				complete.getOWLOntologyManager().saveOntology(complete, new OWLXMLOntologyFormat(), IRI.create(written));
+			} catch (OWLOntologyStorageException e) {
+				// perform exception translation to match method signature
+				throw new IOMebnException(e);
+			}
+		});
 		
 		// mark it as the last used ontology
 		this.setLastOWLOntology(ontology);

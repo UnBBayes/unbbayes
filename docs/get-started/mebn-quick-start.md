@@ -84,17 +84,17 @@ arrow. Choose **ST0** (our starship) and **T0** (the first time step), and click
 UnBBayes builds the *situation-specific Bayesian network* (SSBN) for the question and compiles it. The answer
 is the last node of the tree on the left, **DangerToSelf__ST0_T0**:
 
-![The SSBN, compiled; the tree on the left ends with DangerToSelf__ST0_T0, Un 74.58%](../assets/tutorials/mebn/light/06-ssbn.png#only-light)
-![The SSBN, compiled; the tree on the left ends with DangerToSelf__ST0_T0, Un 74.58%](../assets/tutorials/mebn/dark/06-ssbn.png#only-dark)
+![The SSBN, compiled; the tree on the left ends with DangerToSelf__ST0_T0, Un 74.51%](../assets/tutorials/mebn/light/06-ssbn.png#only-light)
+![The SSBN, compiled; the tree on the left ends with DangerToSelf__ST0_T0, Un 74.51%](../assets/tutorials/mebn/dark/06-ssbn.png#only-dark)
 
 | Node | State | Probability |
 |---|---|---|
-| DangerToSelf__ST0_T0 | Un | 74.58 % |
-| DangerToSelf__ST0_T0 | Hi | 13.91 % |
-| DangerToSelf__ST0_T0 | Medium | 7.14 % |
-| DangerToSelf__ST0_T0 | Low | 4.37 % |
+| DangerToSelf__ST0_T0 | Un | 74.51 % |
+| DangerToSelf__ST0_T0 | Hi | 13.84 % |
+| DangerToSelf__ST0_T0 | Medium | 7.10 % |
+| DangerToSelf__ST0_T0 | Low | 4.55 % |
 
-The danger to our starship is *Un*acceptable with 74.58 %. [A first MEBN model and query](../tutorials/mebn.md)
+The danger to our starship is *Un*acceptable with 74.51 %. [A first MEBN model and query](../tutorials/mebn.md)
 explains why, and what changes when a new sensor report comes in.
 
 ## How long it takes
