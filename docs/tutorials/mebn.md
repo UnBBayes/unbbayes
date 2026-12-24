@@ -297,8 +297,9 @@ A script can also compile and still not say what you meant. Compile this one:
 ![The message "The script compiles, with warnings: 1": Hgih is not a state of DangerToSelf, so it is a variable, and nothing uses it](../assets/tutorials/mebn-script/dark/02-warning.png#only-dark)
 
 A name that is not a state is a variable, so `Hi` does not get the .5 you wrote for it: the states without a probability
-(`Hi`, `Low` and `Medium`) share it equally. The warning says that nothing uses `Hgih` and lists the states. You also get a warning for a name after `any` or `all` that is not a variable of the
-MFrag, because it matches no parent.
+(`Hi`, `Low` and `Medium`) share it equally. The warning says that nothing uses `Hgih` and lists the states.
+You also get a warning for a name after `any` or `all` that is not a variable of the MFrag, when the condition reads a
+parent with arguments: such a name matches none of them.
 
 Click **OK**, then **Exit**. **Compile** does not change the model; only **Save** does.
 

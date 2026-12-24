@@ -61,7 +61,7 @@ public class Resources_pt extends ListResourceBundle {
 		{"StateBeforeIf","Linha {0}, coluna {1}: ''{2}'' é um estado. Antes de um \"if\" interno, só variáveis podem receber um valor."},
 		{"UnknownFunction","Linha {0}, coluna {1}: não existe a função ''{2}''."},
 		{"UnusedVariable","Linha {0}, coluna {1}: ''{2}'' não é um estado de ''{3}'', então é uma variável, e nada a usa. Os estados são: {4}."},
-		{"UnknownVariable","Linha {0}, coluna {1}: ''{2}'' não é uma variável da MFrag, então não corresponde a nenhum pai. As variáveis são: {3}."},
+		{"UnknownVariable","Linha {0}, coluna {1}: ''{2}'' não é uma variável da MFrag, então não corresponde a nenhum pai que tenha argumentos. As variáveis são: {3}."},
 		{"DidYouMean"," Você quis dizer ''{0}''?"},
 		{"ValuesAre"," Os valores são: {0}."},
 	};

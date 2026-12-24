@@ -310,8 +310,9 @@ Um script também pode compilar e não dizer o que você queria. Compile este:
 ![A mensagem "O script compila, com avisos: 1": Hgih não é um estado de DangerToSelf, então é uma variável, e nada a usa](../assets/tutorials/mebn-script-pt/dark/02-warning.png#only-dark)
 
 Um nome que não é um estado é uma variável, então `Hi` não recebe o .5 que você escreveu para ele: os estados sem
-probabilidade (`Hi`, `Low` e `Medium`) o dividem em partes iguais. O aviso diz que nada usa `Hgih` e lista os estados. Também há um aviso para um nome depois de `any` ou `all` que não é uma variável da MFrag,
-porque ele não corresponde a nenhum pai.
+probabilidade (`Hi`, `Low` e `Medium`) o dividem em partes iguais. O aviso diz que nada usa `Hgih` e lista os estados.
+Também há um aviso para um nome depois de `any` ou `all` que não é uma variável da MFrag, quando a condição lê um pai com
+argumentos: esse nome não corresponde a nenhum deles.
 
 Clique em **OK** e depois em **Fechar** (*Exit*). **Compilar** não muda o modelo; só **Salvar** (*Save*) muda.
 

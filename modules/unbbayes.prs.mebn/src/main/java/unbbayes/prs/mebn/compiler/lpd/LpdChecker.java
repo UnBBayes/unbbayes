@@ -199,8 +199,14 @@ public final class LpdChecker {
 		body(let.body, scope);
 	}
 
-	/** Looks up the names after {@code any} or {@code all}. The tree has no place for each, so it is found in the text. */
+	/**
+	 * Looks up the names after {@code any} or {@code all}. The tree has no place for each, so it is found in the text. A parent without
+	 * arguments matches any name, so the names matter only when the condition reads a parent that has arguments.
+	 */
 	private void varset(LpdTree.Quantified guard) {
+		if (!readsArguments(guard.head)) {
+			return;
+		}
 		int from = guard.start + guard.kind.name().length();
 		for (String name : guard.varset) {
 			int start = source.indexOf(name, from);
@@ -209,6 +215,31 @@ public final class LpdChecker {
 				warn(Code.UNKNOWN_VARIABLE, start, from, "UnknownVariable", name, variables());
 			}
 		}
+	}
+
+	/** @return whether the condition reads a parent that has arguments */
+	private boolean readsArguments(Condition c) {
+		if (c instanceof Or || c instanceof And) {
+			for (Condition operand : c instanceof Or ? ((Or) c).operands : ((And) c).operands) {
+				if (readsArguments(operand)) {
+					return true;
+				}
+			}
+			return false;
+		}
+		if (c instanceof Not) {
+			return readsArguments(((Not) c).operand);
+		}
+		return hasArguments(((Compare) c).left.name) || hasArguments(((Compare) c).right.name);
+	}
+
+	private boolean hasArguments(String parentName) {
+		for (MultiEntityNode parent : parents(parentName)) {
+			if (!parent.getOrdinaryVariablesInArgument().isEmpty()) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	private void entries(List<Entry> entries, Scope scope, boolean onlyVariables) {

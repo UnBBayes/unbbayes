@@ -4,6 +4,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
+import java.io.File;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
@@ -18,6 +19,8 @@ import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 
+import unbbayes.io.mebn.UbfIO;
+import unbbayes.prs.Edge;
 import unbbayes.prs.mebn.InputNode;
 import unbbayes.prs.mebn.MFrag;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
@@ -176,13 +179,38 @@ public class LpdCheckerTest {
 
 	@Test
 	public void anUnknownNameAfterAnyOrAllIsAWarning() throws Exception {
-		String unknown = " is not a variable of the MFrag, so it matches no parent. The variables are: ";
+		String unknown = " is not a variable of the MFrag, so it matches no parent that has arguments. The variables are: ";
 		String script = "if any st.zz have ( HarmPotential = true ) [ Un = 1 ] else if all z,zz have ( HarmPotential = true ) [ Un = 1 ] else [ Un = 1 ]";
 		List<LpdDiagnostic> found = LpdChecker.warnings(script, danger());
 		assertEquals("one for each name: " + found, 2, found.size());
 		assertTrue(found.get(0).getMessage(), found.get(0).getMessage().startsWith("Line 1, column 11: 'zz'" + unknown));
 		assertTrue(found.get(1).getMessage(), found.get(1).getMessage().startsWith("Line 1, column 67: 'z'" + unknown));
 		warnings(when("HarmPotential = true"));
+	}
+
+	/** A parent without arguments matches any name, so a made-up name is right there: an MFrag without variables has no other. */
+	@Test
+	public void anyNameMatchesAParentWithoutArguments() throws Exception {
+		ResidentNode node = UbfIO.getInstance().loadMebn(new File("../../examples/mebn/StarTrek/StarTrek.ubf")).getDomainResidentNode("DangerToSelf");
+		MFrag mfrag = node.getMFrag();
+		ResidentNode alert = new ResidentNode("Alert", mfrag);
+		alert.addPossibleValueLink(mfrag.getMultiEntityBayesianNetwork().getBooleanStatesEntityContainer().getTrueStateEntity());
+		alert.addPossibleValueLink(mfrag.getMultiEntityBayesianNetwork().getBooleanStatesEntityContainer().getFalseStateEntity());
+		(mfrag).addResidentNode(alert);
+		mfrag.addEdge(new Edge(alert, node));
+
+		String[] right = { "Alert = false", "~ ( Alert = false | Alert = true )" };
+		for (String condition : right) {
+			String script = "if any x have ( " + condition + " ) [ Un = 1 ] else [ Un = 1 ]";
+			assertTrue(script, LpdParserTest.compiles(node, script));
+			assertEquals(script, Collections.emptyList(), LpdChecker.warnings(script, node));
+		}
+		String[] wrong = { "HarmPotential = true", "Alert = false & ~ ( HarmPotential = true )" };
+		for (String condition : wrong) {
+			String script = "if any x have ( " + condition + " ) [ Un = 1 ] else [ Un = 1 ]";
+			assertTrue(script, LpdParserTest.compiles(node, script));
+			assertEquals(script, 1, LpdChecker.warnings(script, node).size());
+		}
 	}
 
 	/** In Turkish, the lowercase of "I" is not "i", so a state written in another case must not depend on the computer's language. */
