@@ -172,6 +172,7 @@ public class ProbabilisticNodeNumericPartTest {
 		refused("needs a distribution", () -> NumericPart.discrete(null));
 		BinEdges edges = BinEdges.of(NumericType.INT, NONE, NONE, NONE);
 		refused("a node of type", () -> NumericPart.numeric(NumericType.REAL, normal, NONE, 32).withEdges(edges));
-		refused("a node with states", () -> NumericPart.discrete(normal).withEdges(edges));
+		NodeDistribution coin = NumericParser.discrete("bernoulli(0.5)", Arrays.asList("true", "false"), parents());
+		refused("a node with states", () -> NumericPart.discrete(coin).withEdges(edges));
 	}
 }
