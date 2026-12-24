@@ -139,7 +139,7 @@ public final class LpdChecker {
 			return;
 		}
 		Let let = (Let) body;
-		// today's compiler looks for states before an "if" only when a comma stands between them, so scripts without it must stay valid
+		// the compiler looks for states before an "if" only when a comma stands between them, so scripts without it must stay valid
 		Entry last = let.entries.get(let.entries.size() - 1);
 		entries(let.entries, scope, source.substring(last.end, let.body.start).indexOf(',') >= 0);
 		body(let.body, scope);

@@ -13,7 +13,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Random;
 import java.util.Set;
-import java.util.regex.Pattern;
 
 import org.junit.After;
 import org.junit.Before;
@@ -33,8 +32,6 @@ import unbbayes.prs.mebn.entity.Entity;
 public class LpdCheckerTest {
 
 	private static final Set<String> NO_PLUGINS = Collections.emptySet();
-
-	private static final Pattern NAME_WITH_I_AFTER_COMMA = Pattern.compile(",\\s*i(?!(?i:f)\\W)");
 
 	/** loaded once: it takes most of a test's time */
 	private static ResidentNode danger;
@@ -165,9 +162,8 @@ public class LpdCheckerTest {
 
 	/**
 	 * On the shipped examples' scripts, as they are and with one name changed for another of the model or of the script, or in another
-	 * case, the checker finds errors exactly when the compiler refuses the script. Two refusals of the compiler are left out: a sum of
-	 * probabilities that is not 1, because the checker does not look at values, and a name that starts with "i" after a comma, which is
-	 * a fault of the compiler (#2951).
+	 * case, the checker finds errors exactly when the compiler refuses the script. One refusal of the compiler is left out: a sum of
+	 * probabilities that is not 1, because the checker does not look at values.
 	 */
 	@Test
 	public void agreesWithTheCompiler() throws Exception {
@@ -201,9 +197,6 @@ public class LpdCheckerTest {
 				} catch (InvalidProbabilityRangeException e) {
 					continue;
 				} catch (Exception e) {
-					if (noErrors && NAME_WITH_I_AFTER_COMMA.matcher(script).find()) {
-						continue;
-					}
 					refused++;
 					assertFalse(node + ": the compiler refuses (" + e + ")\n" + script, noErrors);
 				}
