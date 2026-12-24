@@ -327,10 +327,16 @@ public class UnsavedChangesTest {
 
 	// ---- what is no change
 
-	/** Compiling in the window, evidence and going back to editing: nothing to save, for every example. */
+	/**
+	 * Compiling in the window, evidence and going back to editing: nothing to save. NetworkContentTest compiles every
+	 * example without a window; here are one plain network and those whose tables compiling scales, or that do not compile.
+	 */
 	@Test(timeout = 600000)
 	public void openingCompilingAndEvidenceAreNoChange() throws Exception {
-		for (File file : NetworkContentTest.examples()) {
+		List<File> files = NetworkContentTest.examples();
+		files.removeIf(f -> !f.getName().matches("asia\\.net|Football\\.net|car_buyer.*\\.xml|CN\\.xml"));
+		assertTrue(files.toString(), files.size() >= 4);
+		for (File file : files) {
 			NetworkWindow window = onEdt(() -> {
 				NetworkWindow opened = (NetworkWindow) new NetworkWindow(new ProbabilisticNetwork("x")).openFile(file);
 				frame.addWindow(opened);
