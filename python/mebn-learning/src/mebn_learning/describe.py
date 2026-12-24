@@ -27,10 +27,10 @@ def owl_of(mtheory_file: Path) -> Path:
     return _read_ubf(src)[2]
 
 
-def model(owl: Path, drawn: Collection[str] = ()) -> coverage.Coverage:
-    """The analysis of a model, whose relations are given as data, except those in ``drawn``."""
+def model(owl: Path, columns: Collection[str] | None = None) -> coverage.Coverage:
+    """The analysis of a model, of which ``columns`` are columns in the data (:func:`coverage.analyse`)."""
     try:
-        found = coverage.analyse_file(owl, drawn)
+        found = coverage.analyse_file(owl, columns)
     except ET.ParseError as e:
         raise InputError(f"{owl}: cannot read the model: {e}") from None
     if not found.resident:
@@ -45,6 +45,7 @@ class Given:
     many: dict[str, int]  # the entities of each type
     relations: set[str]  # the variables that are links or pairs in the tables, not columns to learn
     pairs: dict[str, tuple[str, int]]  # a relation of two entities: the type of the first, and how many pairs are true
+    partly: list[dict]  # what is given for some entities or pairs only: the variable, for how many, and of how many
 
 
 def given(c: coverage.Coverage, population: Path) -> Given:
@@ -59,14 +60,14 @@ def given(c: coverage.Coverage, population: Path) -> Given:
         if t not in c.entity_types:
             refuse(f"the model has no entity type {t!r}; it has {', '.join(sorted(c.entity_types))}")
         for name in names:
-            if not isinstance(name, str):
-                refuse(f"{t}: {name!r} is no name in quotes")
+            if not isinstance(name, str) or not name:
+                refuse(f"{t}: {json.dumps(name)} is no name in quotes")
             if name.upper() in types:
                 refuse(f"the entity name {name!r} is used twice (names are compared without case)")
             types[name.upper()] = t
-    found = Given({t: len(names) for t, names in doc["entities"].items()}, set(), {})
-    true: dict[str, set[tuple[str, ...]]] = {}
-    rows = doc.get("relations", [])
+    found = Given({t: len(names) for t, names in doc["entities"].items()}, set(), {}, [])
+    said_of: dict[str, dict[tuple[str, ...], str]] = {}
+    rows = doc.get("relations") or []
     if not isinstance(rows, list):
         refuse("'relations' must be a list")
     for r in rows:
@@ -82,24 +83,28 @@ def given(c: coverage.Coverage, population: Path) -> Given:
         have = [types.get(a.upper()) if isinstance(a, str) else None for a in args]
         if have != wanted:
             refuse(f"{said}: its arguments must be entities of {', '.join(wanted)}, in this order")
-        truth = value in ("true", "false")
-        if not truth and value.upper() not in types:
-            refuse(f"{said}: the value must be true, false or an entity of the population")
-        if len(args) > 2 or (len(args) == 2 and not truth):
+        takes = c.variables[node].values
+        if takes == "categorical":
+            refuse(f"{said}: {node} has states, so it is drawn and can't be given")
+        if takes == "boolean" and value not in ("true", "false"):
+            refuse(f"{said}: the value must be true or false")
+        if takes.startswith("entity:") and types.get(value.upper()) != takes.removeprefix("entity:"):
+            refuse(f"{said}: the value must be an entity of {takes.removeprefix('entity:')}")
+        if len(args) > 2 or (len(args) == 2 and takes != "boolean"):
             refuse(f"{said}: a relation has one entity, or two with true or false")
-        if len(args) == 2:
+        if len(args) == 2 or takes != "boolean":
             found.relations.add(node)
-            pairs = true.setdefault(node, set())
-            if value == "true":
-                pairs.add(tuple(a.upper() for a in args))
-        elif not truth:
-            found.relations.add(node)
-    found.pairs = {node: (c.variables[node].arguments[0], len(pairs)) for node, pairs in true.items()}
+        before = said_of.setdefault(node, {}).setdefault(tuple(a.upper() for a in args), value)
+        if before != value and takes == "boolean":
+            refuse(f"{said}: it is given as {before} too")
+    for node, values in sorted(said_of.items()):
+        arguments = c.variables[node].arguments
+        if len(arguments) == 2:
+            found.pairs[node] = arguments[0], sum(v == "true" for v in values.values())
+        of = math.prod(found.many[t] for t in arguments)
+        if len(values) < of:
+            found.partly.append({"variable": node, "given": len(values), "of": of})
     return found
-
-
-def _relations(c: coverage.Coverage) -> set[str]:
-    return {v for v, x in c.variables.items() if x.rule in ("V2", "V3")}
 
 
 def things(c: coverage.Coverage, attributes: list[str], g: Given) -> list[dict]:
@@ -121,25 +126,30 @@ def things(c: coverage.Coverage, attributes: list[str], g: Given) -> list[dict]:
 
 
 def describe(mtheory_file: Path, population: Path | None = None) -> dict:
-    """The JSON-ready description: ``attributes``, ``arcs`` (how many), ``learnable`` (how many of them), ``not_learnable`` (each other
-    arc, with its reason) and, with a population, ``not_given`` (the relations it leaves out, which are then drawn like an attribute and
-    link nothing) and ``things``. Without a population, every relation counts as given."""
+    """The JSON-ready description: ``attributes``, ``arcs`` (how many), ``learnable`` (how many of them) and ``not_learnable`` (each other
+    arc, with its reason). With a population also ``not_given`` (the relations it leaves out, which are then drawn like an attribute and
+    link nothing), ``partly_given`` and ``things``. Without a population, every relation counts as given."""
     owl = owl_of(mtheory_file)
     c = model(owl)
-    links = _relations(c)
-    g = None if population is None else given(c, population)
-    not_given: list[str] = []
-    if g is not None:
-        not_given = sorted(links - g.relations)
-        links = g.relations
-        c = model(owl, not_given)
-    attributes = sorted(set(c.variables) - links)
+    attributes = sorted(set(c.variables) - c.relations)
+    more = {}
+    if population is not None:
+        g = given(c, population)
+        attributes = sorted(
+            v for v, x in c.variables.items() if v not in g.relations and all(g.many.get(t) for t in x.arguments)
+        )
+        more = {
+            "not_given": sorted(c.relations - g.relations),
+            "partly_given": g.partly,
+            "things": things(c, attributes, g),
+        }
+        c = model(owl, attributes)
     return {
         "attributes": attributes,
         "arcs": len(c.counted),
         "learnable": len(c.stated_arcs),
         "not_learnable": c.not_learnable(),
-        **({} if g is None else {"not_given": not_given, "things": things(c, attributes, g)}),
+        **more,
     }
 
 
@@ -156,6 +166,10 @@ def says(d: Mapping) -> str:
         *(
             f"The population doesn't give {r}, so it is drawn like an attribute and links nothing."
             for r in d.get("not_given", [])
+        ),
+        *(
+            f"The population gives {p['variable']} for {p['given']:,} of {p['of']:,} only. A run may refuse that."
+            for p in d.get("partly_given", [])
         ),
         *(
             f"{t['type']}: {t['many']:,}, which gives {' + '.join(f'{r:,}' for r in t['rows'])} rows"
