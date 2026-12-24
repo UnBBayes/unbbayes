@@ -261,11 +261,19 @@ def module_tests():
                 yield rel, path
 
 
+#: How a script, a workflow or a module's test would name a file of AS_DOCS. A module's own RELEASE.txt doesn't count.
+HEAVY_MUST_NOT_USE = (r'tools/(release|checks|mkdocs|docs|docs-screenshots|design-mockups|gallery)/|tools/ci/test_|release-notes/|mkdocs\.yml|src/changes/'
+                      r'|\bdeploy/|\.github/(workflows|ISSUE_TEMPLATE|pull_request|lychee)|(?<![\w}/.-])(\.\./\.\./|\./)?RELEASE\.txt')
+
+
 class DocsToolingTest(unittest.TestCase):
     """#3341: files outside docs/ that only the always-run jobs and the Checks and Docs workflows use run what a docs change runs."""
 
     def test_the_sites_tools_the_release_scripts_and_the_cores_page_tests_skip_the_heavy_jobs(self):
         for path in ('mkdocs.yml', 'tools/mkdocs/hooks.py', 'tools/checks/x/y.py', 'tools/release/set_versions.py', 'release-notes/123.txt',
+                     'RELEASE.txt', 'src/changes/changes.xml', 'tools/docs-screenshots/HelpMenuShots.java',
+                     'tools/design-mockups/PlugInKit.java', 'tools/docs/check.py', 'tools/gallery/tests/data/x.json', 'deploy/cloudrun/deploy.sh',
+                     'tools/ci/test_ci_tools.py', '.github/workflows/web.yml', '.github/ISSUE_TEMPLATE/bug.yml',
                      'src/test/java/unbbayes/docs/FirstNetworkPageTest.java', 'src/test/java/unbbayes/docs/TutorialPagesTest.java'):
             result = pick([path])
             self.assertFalse(result['full'], path)
@@ -273,7 +281,8 @@ class DocsToolingTest(unittest.TestCase):
 
     def test_the_exceptions_run_everything(self):
         for path in ('tools/release/versions.txt', 'src/test/java/unbbayes/docs/TutorialPage.java', 'src/test/java/unbbayes/docs/CitePage.java',
-                     'src/test/java/unbbayes/gui/SomePageTest.java', 'tools/ci/modules-shard.py', '.github/workflows/docs.yml', 'tools/plugin-check/x.sh'):
+                     'src/test/java/unbbayes/gui/SomePageTest.java', 'tools/ci/modules-shard.py', '.github/workflows/build.yml', '.github/actions/maven-setup/action.yml',
+                     'tools/ci/class-timeouts.properties', 'tools/plugin-check/x.sh', 'modules/RELEASE.txt', 'src/main/resources/RELEASE.txt'):
             self.assertTrue(pick([path])['full'], path)
 
     def test_no_heavy_job_uses_them(self):
@@ -288,7 +297,17 @@ class DocsToolingTest(unittest.TestCase):
                     texts[path.relative_to(ROOT).as_posix()] = path.read_text(encoding='utf-8', errors='replace')
         for where, text in texts.items():
             code = '\n'.join(line for line in text.splitlines() if not line.lstrip().startswith('#'))
-            self.assertIsNone(re.search(r'tools/(release|checks|mkdocs)\b|release-notes/|mkdocs\.yml', code), where)
+            self.assertIsNone(re.search(HEAVY_MUST_NOT_USE, code), where)
+
+    def test_no_module_test_uses_them(self):
+        for rel, path in module_tests():
+            self.assertIsNone(re.search(HEAVY_MUST_NOT_USE, code_of(path)), rel)
+
+    def test_every_entry_is_checked_and_names_something(self):
+        for pattern in sj.AS_DOCS:
+            if not pattern.startswith('src/test/'):
+                self.assertRegex(pattern.replace('*', 'x'), HEAVY_MUST_NOT_USE)
+            self.assertTrue(list(ROOT.glob(pattern)), pattern)
 
     def test_no_module_test_uses_a_page_test_of_the_core(self):
         names = [p.stem for p in (ROOT / 'src/test/java/unbbayes/docs').glob('*.java')
