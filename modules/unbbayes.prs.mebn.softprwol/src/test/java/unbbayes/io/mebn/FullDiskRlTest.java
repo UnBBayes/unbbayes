@@ -24,6 +24,7 @@ import org.semanticweb.owlapi.model.OWLOntologyFormat;
 import org.semanticweb.owlapi.model.OWLOntologyManager;
 import org.semanticweb.owlapi.model.OWLOntologyStorageException;
 import org.semanticweb.owlapi.model.OWLOntologyStorer;
+import org.semanticweb.owlapi.model.OWLRuntimeException;
 
 import unbbayes.io.mebn.owlapi.IOWLAPIStorageImplementorDecorator;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
@@ -36,6 +37,8 @@ public class FullDiskRlTest {
 
 	/** Writes a part of the file and fails, as OWL API does when the disk is full. */
 	private static final class FullDisk implements OWLOntologyStorer {
+		private boolean unchecked;
+
 		@Override
 		public boolean canStoreOntology(OWLOntologyFormat format) {
 			return true;
@@ -45,7 +48,11 @@ public class FullDiskRlTest {
 		public void storeOntology(OWLOntologyManager manager, OWLOntology ontology, IRI file, OWLOntologyFormat format)
 				throws OWLOntologyStorageException, IOException {
 			Files.write(new File(file.toURI()).toPath(), new byte[] { 1 });
-			throw new OWLOntologyStorageException(new IOException("No space left on device"));
+			IOException full = new IOException("No space left on device");
+			if (unchecked) { // OWL API's writer of OWL/XML does this
+				throw new OWLRuntimeException(full);
+			}
+			throw new OWLOntologyStorageException(full);
 		}
 
 		@Override
@@ -80,9 +87,9 @@ public class FullDiskRlTest {
 		io.saveMebn(ubf, model);
 		Map<String, String> before = contents();
 		assertEquals("[My.owl, My.ubf]", before.keySet().toString());
-		((IOWLAPIStorageImplementorDecorator) model.getStorageImplementor()).getAdaptee().getOWLOntologyManager()
-				.addOntologyStorer(new FullDisk());
-		for (File file : new File[] { owl, ubf }) {
+		FullDisk disk = new FullDisk();
+		((IOWLAPIStorageImplementorDecorator) model.getStorageImplementor()).getAdaptee().getOWLOntologyManager().addOntologyStorer(disk);
+		for (File file : new File[] { owl, ubf, owl, ubf }) {
 			try {
 				if (file == owl) {
 					io.getProwlIO().saveMebn(owl, model);
@@ -95,6 +102,7 @@ public class FullDiskRlTest {
 						.contains("My.owl could not be written. The system says: No space left on device."));
 			}
 			assertEquals(file.getName(), before, contents());
+			disk.unchecked |= file == ubf;
 		}
 	}
 

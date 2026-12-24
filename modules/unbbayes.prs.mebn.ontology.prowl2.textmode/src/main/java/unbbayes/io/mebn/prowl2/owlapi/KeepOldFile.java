@@ -142,7 +142,7 @@ public final class KeepOldFile {
 				throw hadOld ? notReplaced(destination, e) : e;
 			}
 		} finally {
-			Files.deleteIfExists(written);
+			written.toFile().delete(); // a really full disk can refuse even that, which must not hide why the save failed
 		}
 	}
 
