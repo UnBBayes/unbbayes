@@ -278,7 +278,8 @@ public final class NetworkActions {
 			super("describe_network",
 					"Describes the network open in this session: its nodes (type, states, parents, "
 							+ "children, position x and y, and where their tables' numbers came from: how many rows per source), the "
-							+ "evidence entered, which tables are still defaults, whether it is compiled, and what "
+							+ "distribution of a node that is a number or has a calculated table, the evidence entered, "
+							+ "which tables are still defaults, whether it is compiled, and what "
 							+ "undo and redo would do. Use it first to see what is there.",
 					Schema.object(), true);
 		}
@@ -340,6 +341,7 @@ public final class NetworkActions {
 				entry.put("readOnly", true);
 				entry.put("distribution", ContinuousNodes.distribution((ContinuousNode) node));
 			}
+			NumericNodes.describe(node, entry);
 			if (session.hasDefaultTable(node)) {
 				entry.put("defaultTable", true);
 			}

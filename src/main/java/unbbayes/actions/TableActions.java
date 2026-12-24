@@ -41,6 +41,7 @@ public final class TableActions {
 		ret.add(new SetCptNoisyOr());
 		ret.add(new SuggestCpt());
 		ret.add(new SetCptFromCounts());
+		ret.add(new SetDistribution());
 		return ret;
 	}
 
@@ -86,6 +87,7 @@ public final class TableActions {
 		}
 		ret.put("rows", rows);
 		ret.put("defaultTable", session.hasDefaultTable(node));
+		NumericNodes.describe(node, ret);
 		if (layout.isUtility()) {
 			ret.put("utility", true); // one number per row, the utility
 		}
@@ -252,7 +254,8 @@ public final class TableActions {
 							+ "probability per state of the node. For a utility node, the utility table: the "
 							+ "same rows, each with one number, the utility ('utility': true). Says whether it is still a default table, and "
 							+ "where the numbers came from ('provenance': source, reference, range, and the counts "
-							+ "behind each row), for the table and for rows that differ from it.",
+							+ "behind each row), for the table and for rows that differ from it. A table that is calculated has "
+							+ "'distribution', and a node that is a number has 'number'; its states are intervals of values.",
 					Schema.object().required("node", Schema.string("The chance or utility node")), true);
 		}
 

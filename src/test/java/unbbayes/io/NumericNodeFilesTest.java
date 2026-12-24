@@ -109,7 +109,9 @@ public class NumericNodeFilesTest {
 		number(people, NumericType.parse("Int[0..6]"),
 				"case { Alarm = true -> bins { 0..1: 0.5, 1..4: 0.25, 4..6: 0.25 }; else -> bins { 0..1: 0.1, 1..4: 0.6, 4..6: 0.3 } }", 32);
 		NumericTables.compute(network);
-		add(network, "Typed", YES_NO, temperature);
+		ProbabilisticNode typed = add(network, "Typed", YES_NO, temperature);
+		typed.getProbabilityFunction().setValue(0, 0.25f); // not the same for every bin, so it holds the bins
+		typed.getProbabilityFunction().setValue(1, 0.75f);
 		return network;
 	}
 

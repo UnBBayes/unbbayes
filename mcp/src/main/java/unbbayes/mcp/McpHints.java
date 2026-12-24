@@ -44,6 +44,7 @@ public final class McpHints {
 		put("set_cpt", "Use to enter the probabilities of a variable given its causes, from numbers the user gave (never invented).");
 		put("suggest_cpt", "Use to check proposed probabilities before writing them, or to offer numbers to the user first.");
 		put("set_cpt_noisy_or", "Use for a yes/no effect with several independent causes: one number per cause plus a leak.");
+		put("set_distribution", "Use when a variable is a number, such as a temperature, a price or an age, or depends on one: from numbers the user gave.");
 		put("set_cpt_from_counts", "Use when the numbers come from data counts, such as a SQL GROUP BY.");
 		// learn from data; served only with the Learning plug-in (#736)
 		put("load_data", "Use when the user has data (a CSV file, or rows) to learn a network or its probabilities from.");

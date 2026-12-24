@@ -12,6 +12,7 @@ import java.util.Map;
 import javax.swing.undo.CompoundEdit;
 import javax.swing.undo.UndoableEdit;
 
+import org.json.JSONArray;
 import org.json.JSONObject;
 
 import unbbayes.prs.Network;
@@ -78,6 +79,25 @@ public final class NumericNodes {
 		return false;
 	}
 
+	/** Adds what a node's table is calculated from to a description of the node; nothing for an ordinary node. */
+	static void describe(Node node, JSONObject to) {
+		NumericPart part = part(node);
+		if (part == null) {
+			return;
+		}
+		to.put("distribution", part.getDistribution().toString());
+		if (part.isNumeric()) {
+			JSONObject number = new JSONObject().put("type", part.getType().toString()).put("bins", part.getWantedBins());
+			if (part.getType().getUnit() != null) {
+				number.put("unit", part.getType().getUnit());
+			}
+			if (!part.getUserEdges().isEmpty()) {
+				number.put("edges", new JSONArray(part.getUserEdges()));
+			}
+			to.put("number", number);
+		}
+	}
+
 	/** @return the states of every number: its bins */
 	static Map<Node, List<String>> bins(ProbabilisticNetwork network) {
 		Map<Node, List<String>> bins = new IdentityHashMap<Node, List<String>>();
@@ -122,7 +142,7 @@ public final class NumericNodes {
 		if (part(node) != null) {
 			throw new ActionException(ActionException.UNSUPPORTED_NODE, "the table of " + node.getName()
 					+ " is calculated from its distribution, " + part(node).getDistribution() + ", so it can't be set by hand",
-					"get_cpt reads it.");
+					"set_distribution changes the distribution.");
 		}
 	}
 
@@ -255,7 +275,7 @@ public final class NumericNodes {
 	static UndoableEdit follow(NetworkSession session, UndoableEdit edit, Map<ProbabilisticNode, NumericPart> parts)
 			throws ActionException {
 		ProbabilisticNetwork network = session.getNetwork();
-		if (edit == null || network == null || !anyIn(network)) {
+		if (edit == null || network == null || parts.isEmpty() && !anyIn(network)) {
 			return edit;
 		}
 		UndoableEdit step;
