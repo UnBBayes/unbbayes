@@ -101,7 +101,7 @@ class ModelTree extends JPanel {
 	private final CardLayout cards = new CardLayout();
 	private final JPanel body = new JPanel(cards);
 	private final JScrollPane scroll = new JScrollPane(tree, JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED,
-			JScrollPane.HORIZONTAL_SCROLLBAR_AS_NEEDED);
+			JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
 	/** The MFrags the user has open while there is no filter. */
 	private final Set<MFrag> open = new HashSet<MFrag>();
 	/** By identity: a node's hash code is its name's, which can change. */
@@ -459,6 +459,12 @@ class ModelTree extends JPanel {
 
 		private static final long serialVersionUID = 1L;
 
+		/** The tree is as wide as the side bar: a name that is longer is cut at its end, and its tooltip has all of it. */
+		@Override
+		public boolean getScrollableTracksViewportWidth() {
+			return true;
+		}
+
 		/** Showing a row moves the tree only up or down: a long name would push the left edge, where all names begin, out of sight. */
 		@Override
 		public void scrollRectToVisible(Rectangle place) {
@@ -639,6 +645,12 @@ class ModelTree extends JPanel {
 			getAccessibleContext().setAccessibleName(root ? text + ", " + count.getText()
 					: element == null ? "" : text + ", " + words.get(Part.of(element).key));
 			return this;
+		}
+
+		/** The tree gives a row all the width it asks for. It ends at the tree's edge, so that the label cuts the name and says so. */
+		@Override
+		public void setBounds(int x, int y, int width, int height) {
+			super.setBounds(x, y, tree.getWidth() == 0 ? width : Math.max(0, Math.min(width, tree.getWidth() - x)), height);
 		}
 
 		/** The model's row is as wide as the tree, so that its count is at the right edge. */

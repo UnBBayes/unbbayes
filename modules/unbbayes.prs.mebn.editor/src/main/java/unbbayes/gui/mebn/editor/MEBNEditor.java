@@ -10,6 +10,7 @@ import java.awt.GridLayout;
 import java.awt.Point;
 import java.awt.Rectangle;
 import java.awt.datatransfer.Transferable;
+import java.awt.event.ComponentAdapter;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.awt.event.ComponentEvent;
@@ -216,6 +217,12 @@ public class MEBNEditor extends JPanel {
 		canvas.setName("mfragCanvas");
 		canvasScroll = new JScrollPane();
 		canvasScroll.setViewport(viewport);
+		canvasScroll.addComponentListener(new ComponentAdapter() {
+			@Override
+			public void componentResized(ComponentEvent e) {
+				canvas.sized();
+			}
+		});
 		canvas.setTransferHandler(new Drops());
 		JPanel above = new JPanel(new BorderLayout());
 		above.setOpaque(false);
@@ -1463,6 +1470,8 @@ public class MEBNEditor extends JPanel {
 
 		/** A row of nodes goes on in another one when it is wider than the canvas, but never when it is narrower than this. */
 		private static final int LEAST_ROW = 600;
+		/** The space between the outermost nodes and the edge of the canvas when an MFrag is opened. */
+		private static final int BESIDE_NODES = 20;
 
 		private boolean quiet;
 		/** How often the focus was asked for, for the tests: they can't take it. */
@@ -1493,11 +1502,70 @@ public class MEBNEditor extends JPanel {
 		/** Draws the model again, with no node over another. */
 		@Override
 		public void update() {
-			super.update();
+			placing = true;
+			try {
+				super.update();
+			} finally {
+				placing = false;
+			}
 			MFrag mfrag = controller == null || shown == null ? null : MEBNEditor.this.controller.getCurrentMFrag();
 			if (mfrag != null) {
 				giveRoom(mfrag);
 				readyForTool();
+			}
+			if (mfrag != opened) {
+				opened = mfrag;
+				showNodes();
+			}
+		}
+
+		/** On while the new shapes are at the model's places, where they may not stay. */
+		private boolean placing;
+
+		/** The canvas grows for the places the nodes get, and not for those they had before. */
+		@Override
+		public void fitCanvasSizeToAllUShapes() {
+			if (!placing) {
+				super.fitCanvasSizeToAllUShapes();
+			}
+		}
+
+		/** The MFrag that {@link #showNodes()} was for. */
+		private transient MFrag opened;
+		/** On until the window has a size, so that the nodes are shown then. */
+		private boolean showNodesLater;
+
+		/**
+		 * An MFrag was opened: scrolls to all its nodes, or to their top left corner when they don't fit. The canvas ends after the
+		 * last node, so that there is a scroll bar only when there is something to scroll to.
+		 */
+		private void showNodes() {
+			showNodesLater = canvasScroll == null || canvasScroll.getWidth() == 0;
+			if (showNodesLater) {
+				return;
+			}
+			JViewport viewport = canvasScroll.getViewport();
+			Rectangle nodes = getContentBounds();
+			Dimension size = nodes == null ? new Dimension(1, 1)
+					: new Dimension(nodes.x + nodes.width + BESIDE_NODES, nodes.y + nodes.height + BESIDE_NODES);
+			setModelPreferredSize(size, size);
+			Dimension room = viewport.getExtentSize(), view = toViewSize(size);
+			setSize(Math.max(room.width, view.width), Math.max(room.height, view.height));
+			canvasScroll.doLayout(); // now, because the bars come and go with it, and change the room
+			canvasScroll.revalidate();
+			room = viewport.getExtentSize();
+			viewport.setViewPosition(nodes == null ? new Point() : new Point(
+					scrollTo(nodes.x, view.width, room.width), scrollTo(nodes.y, view.height, room.height)));
+		}
+
+		private int scrollTo(int first, int length, int room) {
+			return Math.max(0, Math.min((int) ((first - BESIDE_NODES) * getZoom()), length - room));
+		}
+
+		/** The window has its first size. */
+		void sized() {
+			if (showNodesLater) {
+				showNodes();
 			}
 		}
 

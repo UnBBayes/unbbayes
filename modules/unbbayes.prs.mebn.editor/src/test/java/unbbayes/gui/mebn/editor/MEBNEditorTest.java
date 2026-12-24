@@ -35,6 +35,7 @@ import javax.swing.JPopupMenu;
 import javax.swing.JTextField;
 import javax.swing.JTree;
 import javax.swing.KeyStroke;
+import javax.swing.JScrollPane;
 import javax.swing.SwingUtilities;
 import javax.swing.text.JTextComponent;
 import javax.swing.tree.DefaultMutableTreeNode;
@@ -642,6 +643,71 @@ public class MEBNEditorTest {
 			assertTrue(first.isDisplayable());
 			editor.getCanvas().onShapeDeleted(editor.getCanvas().getNodeUShape(danger));
 			assertFalse("a node that is gone has no table, wherever it was deleted", table[0].isDisplayable());
+		});
+	}
+
+	/** A wide window shows every node of an MFrag and needs no bar; a small one starts at the nodes' top left corner. */
+	@Test
+	public void anMFragOpensAtItsNodes() throws Exception {
+		open(1280);
+		for (MFrag mfrag : starTrek.getDomainMFragList()) {
+			on(() -> editor.getModelTree().getCommands().open(mfrag));
+			on(() -> {
+				Rectangle nodes = editor.getCanvas().getContentBounds();
+				Rectangle seen = editor.getCanvas().getVisibleRect();
+				JScrollPane pane = (JScrollPane) SwingUtilities.getAncestorOfClass(JScrollPane.class, editor.getCanvas());
+				assertEquals(mfrag.getName(), seen.width < nodes.x + nodes.width, pane.getHorizontalScrollBar().isVisible());
+				assertTrue(mfrag.getName() + ": " + seen + nodes, nodes.x >= seen.x && nodes.y >= seen.y);
+				assertTrue("no empty place first", seen.x == 0 || seen.contains(nodes.x, nodes.y));
+				assertEquals("all of them if they fit", nodes.width <= seen.width && nodes.height <= seen.height,
+						seen.contains(nodes));
+			});
+		}
+		// nodes far away from the corner
+		MFrag far = starTrek.getMFragByName("DangerToSelf_MFrag");
+		on(() -> {
+			for (Node node : far.getNodes()) {
+				node.setPosition(node.getPosition().x + 3000, node.getPosition().y + 2000);
+			}
+			show(new MEBNEditor(starTrek, null, Locale.ENGLISH), 1280);
+			editor.getModelTree().getCommands().open(far);
+		});
+		on(() -> {
+			Rectangle nodes = editor.getCanvas().getContentBounds();
+			assertTrue("they are far away", nodes.x > 2000);
+			assertTrue(editor.getCanvas().getVisibleRect() + " " + nodes,
+					editor.getCanvas().getVisibleRect().contains(nodes.x, nodes.y));
+		});
+	}
+
+	/** A name that is too long is cut at its end, with all of it in its tooltip, and the side bar never slides sideways. */
+	@Test
+	public void aLongNameInTheTreeIsCutAtItsEnd() throws Exception {
+		open(1280);
+		String name = "An_MFrag_whose_name_is_much_longer_than_the_side_bar_is_wide";
+		MFrag mfrag = starTrek.getDomainMFragList().get(0);
+		on(() -> assertNull(editor.getModelTree().getCommands().rename(mfrag, name)));
+		on(() -> {
+			JTree tree = editor.getModelTree().getTree();
+			assertEquals("as wide as the side bar", tree.getParent().getWidth(), tree.getWidth());
+			int row = 0;
+			while (((DefaultMutableTreeNode) tree.getPathForRow(row).getLastPathComponent()).getUserObject() != mfrag) {
+				row++;
+			}
+			Rectangle place = tree.getRowBounds(row);
+			assertTrue("it is longer", place.x + place.width > tree.getWidth());
+			assertEquals(name, tree.getToolTipText(new MouseEvent(tree, MouseEvent.MOUSE_MOVED, 0, 0, place.x + 5, place.y + 5, 0, false)));
+			Component shown = tree.getCellRenderer().getTreeCellRendererComponent(tree, tree.getPathForRow(row).getLastPathComponent(),
+					false, false, false, row, false);
+			shown.setBounds(place);
+			assertEquals("the row ends where the tree does", tree.getWidth(), shown.getX() + shown.getWidth());
+			Rectangle other = tree.getRowBounds(row + 1);
+			assertNull("a name that fits", tree.getToolTipText(
+					new MouseEvent(tree, MouseEvent.MOUSE_MOVED, 0, 0, other.x + 5, other.y + 5, 0, false)));
+			tree.startEditingAtPath(tree.getPathForRow(row));
+			Component field = find(tree, "rename");
+			assertEquals("so does its field", tree.getWidth(), field.getX() + field.getWidth());
+			tree.cancelEditing();
 		});
 	}
 
