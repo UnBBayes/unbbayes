@@ -40,7 +40,8 @@ import unbbayes.prs.mebn.ssbn.OVInstance;
  * <li><b>A true-or-false node with arguments</b> is a relation in PowerLoom, not a function, so it can't stand in "=":
  * {@code IsOwnStarship(s) = true} is the node itself, and {@code = false} its negation.
  * </ul>
- * A search without &#8704; and &#8707; is still one question to PowerLoom, written by {@link #write}.
+ * A search tries the entities one by one ({@link #search}) for the kinds of conditions that couldn't be searched before #3548. The
+ * others are still one question to PowerLoom, written by {@link #write}, which misses entities for some of them (#3595).
  */
 class PowerLoomFormula {
 
@@ -82,7 +83,7 @@ class PowerLoomFormula {
 	}
 
 	/**
-	 * Searches for entities by trying them all, for a formula with &#8704; or &#8707;.
+	 * Searches for entities by trying them all, for a formula that {@link #isSearchedByTrying}.
 	 *
 	 * @param searched the variables to find entities for
 	 * @return the combinations of entities, as symbols and in the order of the variables, for which the formula is true
@@ -113,13 +114,18 @@ class PowerLoomFormula {
 		return write(formula, values(instances));
 	}
 
-	/** @return whether the formula has a &#8704; or a &#8707; */
-	static boolean hasQuantifier(NodeFormulaTree formula) {
-		if (formula.getTypeNode() == EnumType.QUANTIFIER_OPERATOR) {
+	/**
+	 * Whether a search has to try the entities, because PowerLoom misses some when it gets the whole formula: one with &#8704; or
+	 * &#8707;, or that compares with a state or an entity, or compares two parts that are true or false.
+	 */
+	static boolean isSearchedByTrying(NodeFormulaTree formula) {
+		List<NodeFormulaTree> children = formula.getChildren();
+		if (formula.getTypeNode() == EnumType.QUANTIFIER_OPERATOR || formula.getSubTypeNode() == EnumSubType.ENTITY
+				|| formula.getSubTypeNode() == EnumSubType.EQUALTO && isTrueOrFalse(children.get(0)) && isTrueOrFalse(children.get(1))) {
 			return true;
 		}
-		for (NodeFormulaTree child : formula.getChildren()) {
-			if (hasQuantifier(child)) {
+		for (NodeFormulaTree child : children) {
+			if (isSearchedByTrying(child)) {
 				return true;
 			}
 		}
@@ -222,8 +228,7 @@ class PowerLoomFormula {
 	private boolean each(List<OrdinaryVariable> variables, int next, Values values, Predicate<Values> visitor) {
 		if (next == variables.size()) {
 			if (++combinations > most) {
-				throw new IllegalStateException("\u2200 and \u2203 in this condition need more than " + most
-						+ " combinations of entities");
+				throw new IllegalStateException("This condition needs more than " + most + " combinations of entities");
 			}
 			return visitor.test(values);
 		}

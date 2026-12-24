@@ -309,6 +309,72 @@ public class ConditionsAskedTest {
 		assertTrue(Arrays.toString(answers), answers[0] > 50 && answers[1] > 5 && answers[2] > 50);
 	}
 
+	/**
+	 * 300 random searches for one ship or two, against {@link #value}, of the kinds that couldn't be searched before. As one question,
+	 * PowerLoom finds other ships for some of them.
+	 */
+	@Test
+	public void randomSearches() throws Exception {
+		addST2();
+		fill();
+		Random random = new Random(3595);
+		int some = 0;
+		for (int i = 0; i < 300;) {
+			NodeFormulaTree formula = random(random, 3);
+			List<OrdinaryVariable> searched = new ArrayList<OrdinaryVariable>(formula.getVariableList());
+			if (searched.isEmpty() || !hasNewKind(formula)) {
+				continue;
+			}
+			i++;
+			Set<String> expected = new TreeSet<String>();
+			for (int s = 0; s < 3; s++) {
+				for (int st = 0; st < 3; st++) {
+					if (value(formula, s, st) > 0) {
+						expected.add((searched.contains(model.s) ? "s=ST" + s : "") + (searched.contains(model.st) ? " st=ST" + st : ""));
+					}
+				}
+			}
+			SearchResult result = kb.evaluateSearchContextNodeFormula(model.condition("C" + ++conditions, formula),
+					new ArrayList<OVInstance>());
+			Set<String> found = new TreeSet<String>();
+			for (String[] line : result == null ? new ArrayList<String[]>() : result.getValuesResultList()) {
+				String s = "";
+				String st = "";
+				for (int at = 0; at < line.length; at++) {
+					if (result.getOrdinaryVariableSequence()[at] == model.s) {
+						s = "s=" + line[at].toUpperCase();
+					} else {
+						st = " st=" + line[at].toUpperCase();
+					}
+				}
+				found.add(s + st);
+			}
+			assertEquals(formula.getFormulaViewText(), expected, found);
+			some += found.isEmpty() ? 0 : 1;
+		}
+		assertTrue(some + " find something", some > 100);
+	}
+
+	/** Whether the condition has a state, an entity or a quantifier. */
+	private static boolean hasNewKind(NodeFormulaTree formula) {
+		EnumSubType kind = formula.getSubTypeNode();
+		boolean is = kind == EnumSubType.ENTITY || kind == EnumSubType.FORALL || kind == EnumSubType.EXISTS;
+		for (NodeFormulaTree part : formula.getChildren()) {
+			is |= hasNewKind(part);
+		}
+		return is;
+	}
+
+	/** Two true-or-false nodes in "=" couldn't be searched before either, and what could be is still one question. */
+	@Test
+	public void whichSearchesTryTheShips() throws Exception {
+		fill();
+		assertEquals(ships("ST0"), found(equal(own(model.s), own(model.st)), is(model.st, "ST0")));
+		assertEquals(ships("ST1"), found(equal(not(own(model.s)), own(model.st)), is(model.st, "ST0")));
+		assertEquals(ships("ST0"), found(own(model.s)));
+		assertEquals(ships("ST1"), found(equal(variable(model.s), variable(model.st)), is(model.st, "ST1")));
+	}
+
 	private NodeFormulaTree random(Random random, int depth) throws Exception {
 		OrdinaryVariable variable = random.nextBoolean() ? model.s : model.st;
 		switch (depth == 0 ? random.nextInt(4) : 4 + random.nextInt(8)) {

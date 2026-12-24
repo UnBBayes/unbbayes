@@ -999,7 +999,7 @@ public class PowerLoomKB implements KnowledgeBase {
 	}
 
 	/**
-	 * Searches for the entities that fulfil a condition with &#8704; or &#8707; (#3548).
+	 * Searches for the entities that fulfil a condition by trying them one by one (#3548).
 	 *
 	 * @param searched the variables to find entities for
 	 * @return the combinations of entities, as PowerLoom symbols
@@ -1035,7 +1035,7 @@ public class PowerLoomKB implements KnowledgeBase {
 			return null; 
 		}
 		
-		if (PowerLoomFormula.hasQuantifier((NodeFormulaTree) context.getFormulaTree())) {
+		if (PowerLoomFormula.isSearchedByTrying((NodeFormulaTree) context.getFormulaTree())) {
 			List<String> names = new ArrayList<String>();
 			for (String[] line : searchByTrying(context, ovFaultList, ovInstances)) {
 				names.add(PowerLoomNames.fromPowerLoom(line[0]));
@@ -1086,7 +1086,7 @@ public class PowerLoomKB implements KnowledgeBase {
 			return null; 
 		}
 		
-		if (PowerLoomFormula.hasQuantifier((NodeFormulaTree) context.getFormulaTree())) {
+		if (PowerLoomFormula.isSearchedByTrying((NodeFormulaTree) context.getFormulaTree())) {
 			SearchResult found = new SearchResult(ovFaultArray);
 			for (String[] line : searchByTrying(context, Arrays.asList(ovFaultArray), ovInstances)) {
 				for (int i = 0; i < line.length; i++) {
@@ -1168,8 +1168,8 @@ public class PowerLoomKB implements KnowledgeBase {
 		requireAlive();
 		for (ContextNode context : contextList) {
 			IncompleteConditions.check(context);
-			if (PowerLoomFormula.hasQuantifier((NodeFormulaTree) context.getFormulaTree())) {
-				throw new UnsupportedOperationException("No search over several conditions with a quantifier: " + context.getName());
+			if (PowerLoomFormula.isSearchedByTrying((NodeFormulaTree) context.getFormulaTree())) {
+				throw new UnsupportedOperationException("No search over several conditions with a quantifier, a state or an entity: " + context.getName());
 			}
 		}
 	
