@@ -161,11 +161,18 @@ export interface ListedNetwork {
   version: number;
   created: string;
   lastChange: string;
+  /** What this account may do there, and whose it is, if it joined somebody else's network (#1349). */
+  role?: 'viewer' | 'editor';
+  by?: string;
+  byProviders?: string[];
+  /** Set if it was deleted and can still be restored (#3434). */
+  deletedAt?: string;
+  restorableUntil?: string;
 }
 
-/** The networks on the service, the most recently changed first. */
-export async function listNetworks(fetcher: typeof fetch = fetch, limit = 50): Promise<ListedNetwork[]> {
-  const response = await fetcher(`/api/networks?limit=${limit}`, { headers: { Accept: 'application/json' } });
+/** The networks on the service, the most recently changed first. `more` adds to the query. */
+export async function listNetworks(fetcher: typeof fetch = fetch, limit = 50, more = ''): Promise<ListedNetwork[]> {
+  const response = await fetcher(`/api/networks?limit=${limit}${more}`, { headers: { Accept: 'application/json' } });
   if (!response.ok) {
     throw new Error(`GET /api/networks answered ${response.status}`);
   }

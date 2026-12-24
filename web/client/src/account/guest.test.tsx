@@ -17,7 +17,10 @@ const GUEST: Account = {
     signedInLimits: { networks: 200, nodes: 1000, compileCells: 10_000_000, importBytes: 5 * 1024 * 1024 },
   },
 };
-const LISTED = [{ id: 'mine', name: 'Mine', version: 3, created: '2026-12-20T10:00:00Z', lastChange: '2026-12-20T10:00:00Z' }];
+const LISTED = [
+  { id: 'mine', name: 'Mine', version: 3, created: '2026-12-20T10:00:00Z', lastChange: '2026-12-20T10:00:00Z' },
+  { id: 'gone', name: 'Gone', version: 3, created: '2026-12-20T10:00:00Z', lastChange: '2026-12-20T10:00:00Z', deletedAt: '2026-12-21T10:00:00Z', restorableUntil: '2026-12-28T10:00:00Z' },
+];
 
 /** A server with sign-in on; `answer` is for everything but the account, the info and the list. */
 function server(answer: () => Response, account = GUEST, signIn = true) {
@@ -62,7 +65,7 @@ describe('a guest (#1348)', () => {
     home(fetcher);
     const banner = await screen.findByRole('complementary', { name: 'Guest' });
     expect((banner).textContent).toContain('kept for 7 days after your last edit, in this browser only. 2 of 3 networks used.');
-    expect(screen.getByRole('heading', { name: "This browser's networks" })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: "This browser's networks" })).toBeTruthy();
     fireEvent.click(within(banner).getByRole('button', { name: 'Sign in to keep them' }));
     expect(screen.getByRole('dialog')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Keep using as a guest' }));
@@ -103,23 +106,18 @@ describe('a guest (#1348)', () => {
     const { calls, fetcher } = server(() => new Response(null, { status: 204 }));
     home(fetcher);
     fireEvent.click(await screen.findByRole('button', { name: /^Delete.*: Mine$/ }));
-    fireEvent.click(within(screen.getByRole('alertdialog')).getAllByRole('button')[0]);
+    fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Delete' }));
     await waitFor(() => expect(calls).toContain('DELETE /api/networks/mine'));
     // the count is asked for again
     await waitFor(() => expect(calls.filter((c) => c === 'GET /api/account')).toHaveLength(2));
   });
 
   it('is offered to sign in when restoring a network would be one too many', async () => {
-    let restoring = false;
-    const { calls, fetcher } = server(() => (restoring ? limited('networks') : new Response(null, { status: 204 })));
+    const { calls, fetcher } = server(() => limited('networks'));
     home(fetcher);
-    fireEvent.click(await screen.findByRole('button', { name: /^Delete.*: Mine$/ }));
-    fireEvent.click(within(screen.getByRole('alertdialog')).getAllByRole('button')[0]);
-    const restore = await screen.findByRole('button', { name: 'Restore' });
-    restoring = true;
-    fireEvent.click(restore);
+    fireEvent.click(await screen.findByRole('button', { name: 'Restore: Gone' }));
     expect(within(await screen.findByRole('dialog')).getByText(/^Guests can keep 3 networks at a time/)).toBeTruthy();
-    expect(calls).toContain('POST /api/networks/mine/restore');
+    expect(calls).toContain('POST /api/networks/gone/restore');
     // the dialog says it, not the row, which can still be restored
     expect(screen.queryByText(messagesFor('en').restoreFailed)).toBeNull();
     expect(screen.getByText(messagesFor('en').restoreNetwork)).toBeTruthy();

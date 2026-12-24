@@ -10,6 +10,7 @@ import java.awt.GridBagLayout;
 import java.awt.GridLayout;
 import java.awt.Point;
 import java.awt.Rectangle;
+import java.awt.Window;
 import java.awt.datatransfer.Transferable;
 import java.awt.event.ComponentAdapter;
 import java.awt.event.ActionEvent;
@@ -95,6 +96,7 @@ import unbbayes.prs.mebn.exception.DuplicatedNameException;
 import unbbayes.prs.mebn.exception.MEBNException;
 import unbbayes.prs.mebn.exception.MFragDoesNotExistException;
 import unbbayes.prs.mebn.exception.ReservedWordException;
+import unbbayes.prs.mebn.kb.FindingsLoad;
 import unbbayes.prs.mebn.kb.KnowledgeBase;
 import unbbayes.prs.mebn.ssbn.EngineBusyException;
 import unbbayes.util.ResourceController;
@@ -166,6 +168,8 @@ public class MEBNEditor extends JPanel {
 	/** Asks a question that a yes or a no answers. */
 	/** Answers the questions before something is lost; null asks the user. */
 	private Predicate<String> confirm;
+	/** Shows a dialog of a load until it is closed. */
+	private transient Consumer<LoadDialog> showDialog = dialog -> dialog.setVisible(true);
 	/** Shows what went wrong. */
 	private Consumer<String> warn = text -> JOptionPane.showMessageDialog(this, Look.plain(text), null, JOptionPane.WARNING_MESSAGE);
 	/** Asks what to do with the tables of these nodes, which have text that isn't in the model. */
@@ -802,6 +806,34 @@ public class MEBNEditor extends JPanel {
 		@Override
 		public boolean confirm(String question, String action) {
 			return confirm == null ? askUser(question, action) : confirm.test(question);
+		}
+
+		@Override
+		public void say(String text, List<FindingsLoad.Problem> problems, String source) {
+			status.setText(text, words.get("show"), () -> {
+				say(text, problems, source); // the word goes when it is used, and the list can be wanted again
+				LoadDialog list = LoadDialog.problems(window(), words, problems,
+						source == null ? words.get("toCheckInBase") : words.get("toCheckIn", source), LoadDialog::copy);
+				showDialog.accept(list);
+				list.dispose();
+			});
+		}
+
+		@Override
+		public FindingsLoad.Choice choose(FindingsLoad load, String source) {
+			String before = status.getText();
+			if (source != null) {
+				status.setText(words.get("loadingNow", source));
+			}
+			LoadDialog question = LoadDialog.question(window(), words, evidence, load, source);
+			showDialog.accept(question); // until it is answered
+			question.dispose();
+			status.setText(before); // for Cancel; a load says more
+			return question.getChoice();
+		}
+
+		private Window window() {
+			return SwingUtilities.getWindowAncestor(MEBNEditor.this);
 		}
 
 		@Override
@@ -1976,6 +2008,11 @@ public class MEBNEditor extends JPanel {
 	/** @return what the plug-ins add; other objects after a reload */
 	EditorPlugins getPlugins() {
 		return plugins;
+	}
+
+	/** Answers a dialog of a load instead of the user, for tests. */
+	void setShowDialog(Consumer<LoadDialog> showDialog) {
+		this.showDialog = showDialog;
 	}
 
 	void setConfirm(Predicate<String> confirm) {

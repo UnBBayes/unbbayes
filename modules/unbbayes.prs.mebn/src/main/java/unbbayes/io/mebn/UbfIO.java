@@ -29,6 +29,7 @@ import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
 import unbbayes.prs.mebn.OrdinaryVariable;
 import unbbayes.prs.mebn.ResidentNode;
 import unbbayes.prs.mebn.context.NodeFormulaTree;
+import unbbayes.prs.mebn.entity.Entity;
 import unbbayes.prs.mebn.entity.ObjectEntity;
 import unbbayes.prs.mebn.entity.ObjectEntityInstance;
 import unbbayes.prs.mebn.entity.ObjectEntityInstanceOrdereable;
@@ -148,6 +149,39 @@ public class UbfIO implements MebnIO {
 			return null;
 		} finally {
 			st.parseNumbers();
+		}
+	}
+	
+	/**
+	 * Reads the names up to the end of the line. As in {@link #readName(StreamTokenizer)}, one can start with a digit.
+	 *
+	 * @param st right after the declarator
+	 */
+	private static List<String> readNames(StreamTokenizer st) throws IOException {
+		List<String> names = new ArrayList<String>();
+		for (String name = readName(st); name != null; name = readName(st)) {
+			names.add(name);
+		}
+		return names;
+	}
+	
+	/**
+	 * Puts a node's states in the order of the file (#3293). {@link IResidentNode#getPossibleValueIndex(String)} is no help here:
+	 * it is the place in the alphabetical order, which the compiler uses.
+	 *
+	 * @param states the node's own list
+	 * @param names  in the order of the file; one that isn't a state is skipped, and states that aren't named come last
+	 */
+	private static void orderStates(List<StateLink> states, List<String> names) {
+		int next = 0;
+		for (String name : names) {
+			for (int i = next; i < states.size(); i++) {
+				Entity state = states.get(i).getState();
+				if (state != null && name.equals(state.getName())) {
+					states.add(next++, states.remove(i));
+					break;
+				}
+			}
 		}
 	}
 	
@@ -699,66 +733,11 @@ public class UbfIO implements MebnIO {
 			}
 			// determine the order of possible values
 			if ( this.getToken("PossibleValuesOrder").equals(st.sval)  )  {
-				while (st.nextToken() != st.TT_EOL) {
-					if (st.ttype == st.TT_WORD || st.ttype == st.TT_NUMBER) { // accept numbers as possible values (for future releases)
-						String name = st.sval;
-						// only update resident nodes
-						if (node instanceof IResidentNode) {
-							Debug.println(this.getClass() , "Solving the order of possible values of " + node.getName());
-							
-							IResidentNode resident = (IResidentNode)node;
-							if (name == null || !resident.hasPossibleValue(name)) { // null for a number
-								// we should only add the instances also declared previously in OWL file
-								continue;
-							}
-							
-							try {
-								// solve order of possible values
-								int possibleValueIndex = 0; // this index will be used to order the possible values
-								do { // because the cursor is already at the 1st possible value, we use do-while instead of just while
-									if (st.ttype == st.TT_EOL) {
-										Debug.println(this.getClass() , "End of line found.");
-										break;
-									} else if (st.ttype == st.TT_WORD) {
-										if (this.isToUseOrderOfUBFFile()) {
-											// find the name of the state
-											Debug.println(this.getClass() , "Reordering the possible value: " + st.sval);
-											int oldIndex = resident.getPossibleValueIndex(st.sval);
-											if (oldIndex >= 0 ) {
-												Debug.println(this.getClass() , "Swapping indexes: " + possibleValueIndex + " - " + oldIndex);
-												try {
-													Collections.swap(resident.getPossibleValueLinkList(), possibleValueIndex, oldIndex);
-													possibleValueIndex++; // only update indexes if swap was successful
-												} catch (Exception e) {
-													Debug.println(this.getClass(), "Could not reorder state indexes: " 
-															+ possibleValueIndex
-															+ ", " + oldIndex, e);
-												}
-												try {
-													Debug.println(this.getClass() , "Altered values: " 
-															+ resident.getPossibleValueLinkList().get(possibleValueIndex - 1).getState().getName()
-															+ ", " 
-															+ resident.getPossibleValueLinkList().get(oldIndex).getState().getName());
-												} catch (Throwable t) {
-													t.printStackTrace();
-												}
-											} else {
-												Debug.println(this.getClass() , "State was not found: " + st.sval);
-											}
-										}
-									}
-								} while (st.nextToken() != st.TT_EOF );
-							} catch(Exception ex){
-								ex.printStackTrace(); 
-							}
-						} else {
-							Debug.println(this.getClass(), node.getName() + " is not a resident node, thus no order is appliable.");
-						}
-					}
+				List<String> names = readNames(st);
+				if (node instanceof IResidentNode && this.isToUseOrderOfUBFFile()) {
+					orderStates(((IResidentNode)node).getPossibleValueLinkList(), names);
 				}
 			}
-			
-			
 				
 		} // while not EOF
 	}

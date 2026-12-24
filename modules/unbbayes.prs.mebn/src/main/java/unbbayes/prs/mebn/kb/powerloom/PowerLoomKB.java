@@ -52,6 +52,7 @@ import unbbayes.prs.mebn.entity.ObjectEntityInstanceOrdereable;
 import unbbayes.prs.mebn.entity.StateLink;
 import unbbayes.prs.mebn.entity.exception.EntityInstanceAlreadyExistsException;
 import unbbayes.prs.mebn.entity.exception.TypeException;
+import unbbayes.prs.mebn.kb.FindingsFile;
 import unbbayes.prs.mebn.kb.KnowledgeBase;
 import unbbayes.prs.mebn.kb.KnowledgeBaseQueryException;
 import unbbayes.prs.mebn.kb.SearchResult;
@@ -229,6 +230,7 @@ public class PowerLoomKB implements KnowledgeBase {
 	 */
 	public synchronized void loadModule(File file, boolean findingModule) throws UBIOException{
 		requireAlive();
+		useOwnModule();
 		Debug.println("Loading module " + file);
 		
 		// a temporary file of its own (#2689): the rewritten copy used to be "Temp.plm" in the working directory, which two
@@ -288,6 +290,41 @@ public class PowerLoomKB implements KnowledgeBase {
 		}
 		
 		Debug.println("Entity instances loaded from file: " + file);
+	}
+
+	/**
+	 * Makes this knowledge base's module the current one of the engine. A new knowledge base takes that place from the others, and
+	 * PowerLoom prints a name of any other module with its path: a load in one window after another window had made its knowledge
+	 * base added every entity a second time, as /PL-KERNEL-KB/PL-USER/GENERATIVE_MODULE_1/FINDINGS_MODULE_1/ST1 (#3388).
+	 */
+	private void useOwnModule() {
+		PLI.sChangeModule(moduleFindingName, environment);
+	}
+
+	/** Reads the file by itself: PowerLoom isn't asked, and nothing is loaded (#3388). */
+	@Override
+	public FindingsFile readFindings(File file) throws UBIOException {
+		return new PowerLoomFile(file);
+	}
+
+	/** Asks PowerLoom, in modules of its own that are removed again. A name such as UNKNOWN is a STELLA class (#2731). */
+	@Override
+	public boolean refuses(String value) {
+		PowerLoomKB probe = getNewInstanceKB();
+		try {
+			probe.requireAlive();
+			PLI.sEvaluate("(defconcept REFUSED_PROBE)", probe.moduleGenerativeName, environment);
+			return PLI.sEvaluate("(assert (REFUSED_PROBE " + PowerLoomNames.symbol(value) + "))",
+					probe.moduleGenerativeName, environment) == null;
+		} catch (RuntimeException e) {
+			Debug.println(getClass(), "PowerLoom refused the value " + value, e);
+			return true;
+		} finally {
+			if (!destroyed) {
+				useOwnModule(); // the probe took it
+			}
+			probe.destroy();
+		}
 	}
 
 	/**
@@ -777,6 +814,7 @@ public class PowerLoomKB implements KnowledgeBase {
 	public void createGenerativeKnowledgeBase(
 			MultiEntityBayesianNetwork mebn) {
 		requireAlive();
+		useOwnModule(); // every question starts here
 		
 		this.mebn = mebn;
 		
@@ -1654,6 +1692,7 @@ public class PowerLoomKB implements KnowledgeBase {
 	 */
 	public void fillFindings(ResidentNode resident) {
 		requireAlive();
+		useOwnModule();
 		final boolean NONBOOLEAN = false;
 		final boolean ISBOOLEAN = true;
 		boolean booleanValue = false;

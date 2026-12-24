@@ -110,6 +110,9 @@ test('someone who may only view reads everything, tries a state, and opens a cop
   const note = page.getByRole('dialog', { name: 'View only' });
   await expect(chip).toHaveAccessibleDescription('You can view this network, not change it. To try evidence, open a copy.');
   const node = page.getByTestId('node-Rain');
+  // the strip pushes the canvas down when it comes, and hover waits until the state holds still: a forced click does not
+  await expect(strip(page)).toBeVisible();
+  await node.getByRole('button', { name: /^yes/ }).hover();
   // forced: Playwright would wait for aria-disabled to go away, and a person clicks
   await node.getByRole('button', { name: /^yes/ }).click({ force: true });
   await expect(note).toBeVisible();
@@ -304,7 +307,7 @@ test("a guest's network leaves the start page once it is kept", async ({ page })
   await expect(page.locator('.react-flow__node')).toHaveCount(1);
   await call(page, 'PATCH', `/api/networks/${new URL(page.url()).searchParams.get('network')}`, { name: diary });
   await expect(title(page, diary)).toBeVisible();
-  expect(await page.evaluate(() => localStorage.getItem('unbbayes.recent'))).toContain(diary);
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('unbbayes.recent'))).toContain(diary);
   await signIn(page, 'Ana Souza');
   await page.getByRole('dialog', { name: 'Keep the networks you made here?' }).getByRole('button', { name: 'Keep 1 network' }).click();
   await expect(page.getByText("Kept 1 network. It's in My networks.")).toBeVisible();

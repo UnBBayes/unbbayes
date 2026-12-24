@@ -154,6 +154,11 @@ class MembersTest {
 		redeem(bia, share(owner, create(owner), "viewer", null)); // opened only
 
 		assertEquals(List.of(second + " editor", first + " viewer"), listed(bia, "?scope=shared"));
+		JSONArray shared = new JSONArray(bia.send("GET", "/api/networks?scope=shared", null).body());
+		assertEquals("Ana", shared.getJSONObject(0).getString("by"));
+		assertEquals(1, shared.getJSONObject(0).getJSONArray("byProviders").length());
+		JSONObject own = new JSONArray(bia.send("GET", "/api/networks?scope=mine", null).body()).getJSONObject(0);
+		assertFalse(own.has("by") || own.has("byProviders"), "one's own say nothing of an owner");
 		assertEquals(List.of(hers), listed(bia, "?scope=mine"));
 		assertEquals(List.of(second + " editor", first + " viewer", hers), listed(bia, ""));
 		assertEquals(List.of(second + " editor"), listed(bia, "?limit=1"));

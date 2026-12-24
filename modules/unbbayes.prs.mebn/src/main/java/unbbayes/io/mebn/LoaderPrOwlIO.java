@@ -1227,6 +1227,8 @@ public class LoaderPrOwlIO extends PROWLModelUser implements
 
 			/* -> hasPossibleValues */
 			{
+				// a state's mark names the node as the file does: SaverPrOwlIO writes it with a prefix, older files have none (#3293)
+				String nameInFile = individualOne.getBrowserText();
 				CategoricalStateEntity state = null;
 				objectProperty = (OWLObjectProperty) owlModel
 						.getOWLObjectProperty("hasPossibleValues");
@@ -1243,8 +1245,7 @@ public class LoaderPrOwlIO extends PROWLModelUser implements
 										.getTrueStateEntity());
 						List<String> globallyObjects = mapBooleanStateGloballyObjects
 								.get("true");
-						if (globallyObjects.contains(domainResidentNode
-								.getName())) {
+						if (globallyObjects.contains(nameInFile)) {
 							link.setGloballyExclusive(true);
 						} else {
 							link.setGloballyExclusive(false);
@@ -1259,8 +1260,7 @@ public class LoaderPrOwlIO extends PROWLModelUser implements
 											.getFalseStateEntity());
 							List<String> globallyObjects = mapBooleanStateGloballyObjects
 									.get("false");
-							if (globallyObjects.contains(domainResidentNode
-									.getName())) {
+							if (globallyObjects.contains(nameInFile)) {
 								link.setGloballyExclusive(true);
 							} else {
 								link.setGloballyExclusive(false);
@@ -1275,8 +1275,7 @@ public class LoaderPrOwlIO extends PROWLModelUser implements
 												.getAbsurdStateEntity());
 								List<String> globallyObjects = mapBooleanStateGloballyObjects
 										.get("absurd");
-								if (globallyObjects.contains(domainResidentNode
-										.getName())) {
+								if (globallyObjects.contains(nameInFile)) {
 									link.setGloballyExclusive(true);
 								} else {
 									link.setGloballyExclusive(false);
@@ -1291,13 +1290,9 @@ public class LoaderPrOwlIO extends PROWLModelUser implements
 									StateLink link = domainResidentNode
 											.addPossibleValueLink(mapTypes
 													.get(stateName));
-									// List<String> globallyObjects =
-									// mapObjectEntityGloballyObjects.get(stateName);
-									// if(globallyObjects.contains(domainResidentNode.getName())){
-									// link.setGloballyExclusive(true);
-									// }else{
-									// link.setGloballyExclusive(false);
-									// }
+									// the writer keeps the mark of an entity too
+									link.setGloballyExclusive(individualTwo.getPropertyValues(
+											owlModel.getOWLObjectProperty("isGloballyExclusive")).contains(individualOne));
 									domainResidentNode
 											.setTypeOfStates(IResidentNode.OBJECT_ENTITY);
 
@@ -1314,9 +1309,7 @@ public class LoaderPrOwlIO extends PROWLModelUser implements
 
 										List<String> globallyObjects = mapCategoricalStateGloballyObjects
 												.get(state.getName());
-										if (globallyObjects
-												.contains(domainResidentNode
-														.getName())) {
+										if (globallyObjects.contains(nameInFile)) {
 											link.setGloballyExclusive(true);
 										} else {
 											link.setGloballyExclusive(false);
