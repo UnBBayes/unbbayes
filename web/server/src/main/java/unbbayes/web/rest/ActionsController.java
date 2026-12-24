@@ -359,7 +359,7 @@ public class ActionsController {
 		return Authorizer.callerOf(http.getAttribute(CallerFilter.ATTRIBUTE));
 	}
 
-	/** Refuses a caller who may not do this with the network (#1349); does nothing with {@code auth.mode=off}. */
+	/** Refuses a caller who may not do this with the network (#1349). */
 	private void require(HttpServletRequest http, String id, Need need) {
 		try {
 			authorizer.require(caller(http), id, need, http.getHeader(NetworkController.OWNER_TOKEN));

@@ -118,7 +118,8 @@ X-ray result.)
 
 Example, in `oil-wildcatter.net`: `expected_utilities` `{}` gives "Best option for Test: yes. Best option for
 Drill: yes." with the utilities 22.5 (test) and 20.0 (no test). With `{"evidence": {"Test": "yes", "Seismic": "diffuse"}}`
-the best Drill option is no (−10 against −40.49). The probability of the evidence assumes the decisions
+the best Drill option is no (−10 against −40.49). While a decision is open, read what comes after it in `bestPlan`:
+here, drill if Seismic is closed or open and not if it is diffuse, assuming the test is made. The probability of the evidence assumes the decisions
 not yet made are chosen uniformly at random (#936).
 
 ## Undo, redo and batch

@@ -13,18 +13,19 @@ class ClassTimeoutWiringTest(unittest.TestCase):
     def steps(self):
         return re.split(r"\n      - name: ", BUILD.read_text(encoding="utf-8"))
 
-    def test_the_three_test_steps_load_the_agent_with_the_budget_file(self):
+    def test_the_four_test_steps_load_the_agent_with_the_budget_file(self):
         """Without the agent a hanging class holds its job until the job's own timeout."""
         # several jobs have a step called "Test" (newer-java's are not wired), so go by the steps that load the agent
         loading = [s.split("\n", 1)[0] for s in self.steps() if "JAVA_TOOL_OPTIONS: " + AGENT in s]
-        self.assertEqual(["Test", "Test headless", "Test the shard's modules"], loading)
+        self.assertEqual(["Test", "Test headless", "Test the shard's modules",
+                          "Test the pinned modules on main's own core"], loading)
 
     def test_the_agent_is_built_right_before_each_step_that_loads_it(self):
         """A step that names a jar nobody built would fail every test JVM at start."""
         steps = self.steps()
         names = [s.split("\n", 1)[0] for s in steps]
         loads = [i for i, s in enumerate(steps) if AGENT in s]
-        self.assertEqual(3, len(loads))
+        self.assertEqual(4, len(loads))
         for i in loads:
             self.assertEqual("Build the class-timeout agent", names[i - 1], names[i])
             self.assertIn("run: tools/ci/class-timeout-agent/build.sh", steps[i - 1])

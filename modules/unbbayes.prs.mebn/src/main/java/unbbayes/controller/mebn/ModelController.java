@@ -5,15 +5,41 @@ import java.text.MessageFormat;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.ResourceBundle;
+import java.util.function.IntSupplier;
+import java.util.function.Predicate;
 
 import unbbayes.controller.INetworkMediator;
+import unbbayes.controller.exception.InvalidOperationException;
 import unbbayes.io.exception.UBIOException;
+import unbbayes.io.mebn.SaverPrOwlIO;
+import unbbayes.prs.Edge;
+import unbbayes.prs.Node;
+import unbbayes.prs.mebn.ContextNode;
 import unbbayes.prs.mebn.IResidentNode;
+import unbbayes.prs.mebn.InputNode;
 import unbbayes.prs.mebn.MFrag;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
+import unbbayes.prs.mebn.OrdinaryVariable;
+import unbbayes.prs.mebn.RandomVariableFinding;
 import unbbayes.prs.mebn.ResidentNode;
+import unbbayes.prs.mebn.entity.CategoricalStateEntity;
+import unbbayes.prs.mebn.entity.Entity;
+import unbbayes.prs.mebn.entity.ObjectEntity;
+import unbbayes.prs.mebn.entity.ObjectEntityContainer;
 import unbbayes.prs.mebn.entity.ObjectEntityInstance;
+import unbbayes.prs.mebn.entity.ObjectEntityInstanceOrdereable;
+import unbbayes.prs.mebn.entity.StateLink;
+import unbbayes.prs.mebn.entity.Type;
+import unbbayes.prs.mebn.entity.TypeContainer;
+import unbbayes.prs.mebn.entity.exception.CategoricalStateDoesNotExistException;
+import unbbayes.prs.mebn.entity.exception.EntityInstanceAlreadyExistsException;
+import unbbayes.prs.mebn.entity.exception.TypeAlreadyExistsException;
+import unbbayes.prs.mebn.entity.exception.TypeException;
+import unbbayes.prs.mebn.exception.DuplicatedNameException;
+import unbbayes.prs.mebn.exception.MEBNConstructionException;
 import unbbayes.prs.mebn.exception.MEBNException;
+import unbbayes.prs.mebn.exception.MFragDoesNotExistException;
+import unbbayes.prs.mebn.exception.ReservedWordException;
 import unbbayes.prs.mebn.kb.KnowledgeBase;
 import unbbayes.prs.mebn.kb.powerloom.PowerLoomKB;
 import unbbayes.prs.mebn.ssbn.EngineLock;
@@ -27,8 +53,8 @@ import unbbayes.prs.mebn.ssbn.laskeyalgorithm.LaskeySSBNGenerator;
 import unbbayes.util.Debug;
 
 /**
- * The part of {@link MEBNController} that needs no window (#2959): a model with its findings, its knowledge base and
- * the algorithm that answers questions. {@link MEBNController} uses it for the classic editor; the MEBN 2.0 editor
+ * The part of {@link MEBNController} that needs no window (#2959): a model with the commands that edit it, its
+ * findings, its knowledge base and the algorithm that answers questions. {@link MEBNController} uses it for the classic editor; the MEBN 2.0 editor
  * uses it directly.
  * <p>
  * Whatever uses the engine holds {@link EngineLock} while the engine works. It never waits for it: when something
@@ -41,6 +67,8 @@ public class ModelController {
 			.getBundle(unbbayes.controller.mebn.resources.Resources.class.getName());
 
 	private MultiEntityBayesianNetwork model;
+	/** Words the file format or the knowledge base keeps for itself. */
+	private final List<String> reservedWords = new MEBNFactoryImpl().getReservedWords();
 	private KnowledgeBase knowledgeBase;
 	private ISSBNGenerator ssbnGenerator;
 	private boolean polymorphismEnabled = false;
@@ -265,5 +293,483 @@ public class ModelController {
 	private EngineLock.Hold hold(String key) {
 		String name = model == null ? "" : model.getName();
 		return EngineLock.getInstance().acquireNow(MessageFormat.format(RESOURCE.getString(key), name));
+	}
+
+	// ---- editing commands: they change the model and nothing else ----
+
+	/**
+	 * Renames the model.
+	 *
+	 * @throws DuplicatedNameException if something in the model has the name
+	 * @throws ReservedWordException   if the file format or the knowledge base uses the word
+	 */
+	public void renameMTheory(String name) throws DuplicatedNameException, ReservedWordException {
+		checkName(name);
+		model.getNamesUsed().remove(model.getName());
+		model.setName(name);
+		model.getNamesUsed().add(name);
+	}
+
+	/** @return a new, empty MFrag, which becomes the current one */
+	public MFrag insertMFrag() {
+		// an MFrag's name is unique in the whole model
+		String name = freeName("domainMFragName", model::getDomainMFragNum,
+				() -> model.setDomainMFragNum(model.getDomainMFragNum() + 1), model.getNamesUsed()::contains);
+		MFrag mfrag = new MFrag(name, model);
+		model.getNamesUsed().add(name);
+		model.addDomainMFrag(mfrag);
+		return mfrag;
+	}
+
+	/** Removes an MFrag. If it was the current one, the first of the others is, or none when it was the last. */
+	public void removeMFrag(MFrag mfrag) {
+		MFrag current = model.getCurrentMFrag();
+		model.removeDomainMFrag(mfrag); // which leaves the model with no current MFrag
+		model.getNamesUsed().remove(mfrag.getName());
+		if (current == mfrag) {
+			current = model.getDomainMFragList().isEmpty() ? null : model.getDomainMFragList().get(0);
+		}
+		model.setCurrentMFrag(current);
+	}
+
+	/** Renames an MFrag; throws as {@link #renameMTheory(String)} does. */
+	public void renameMFrag(MFrag mfrag, String name) throws DuplicatedNameException, ReservedWordException {
+		checkName(name);
+		model.getNamesUsed().remove(mfrag.getName());
+		mfrag.setName(name);
+		model.getNamesUsed().add(name);
+	}
+
+	/**
+	 * Adds an edge to the current MFrag.
+	 *
+	 * @return true
+	 * @throws MEBNConstructionException if the edge isn't allowed, for example because of a cycle; the cause says why
+	 */
+	public boolean insertEdge(Edge edge) throws MEBNConstructionException {
+		try {
+			model.getCurrentMFrag().addEdge(edge);
+		} catch (Exception e) {
+			throw new MEBNConstructionException(e);
+		}
+		return true;
+	}
+
+	/**
+	 * Puts a new Boolean resident node in the current MFrag.
+	 *
+	 * @throws MFragDoesNotExistException if there is no current MFrag
+	 */
+	public ResidentNode insertResidentNode(double x, double y) throws MFragDoesNotExistException {
+		MFrag mfrag = currentMFrag();
+		String name = freeName("residentNodeName", model::getDomainResidentNodeNum, model::plusDomainResidentNodeNum,
+				model.getNamesUsed()::contains);
+		ResidentNode node = new ResidentNode(name, mfrag);
+		place(node, x, y);
+		mfrag.addResidentNode(node);
+		addBooleanAsPossibleValue(node);
+		node.setTypeOfStates(IResidentNode.BOOLEAN_RV_STATES);
+		return node;
+	}
+
+	/**
+	 * Puts a new input node, which is an instance of no resident node yet, in the current MFrag.
+	 *
+	 * @throws MFragDoesNotExistException if there is no current MFrag
+	 */
+	public InputNode insertInputNode(double x, double y) throws MFragDoesNotExistException {
+		MFrag mfrag = currentMFrag();
+		String name = freeName("inputNodeName", model::getGenerativeInputNodeNum, model::plusGenerativeInputNodeNum,
+				model.getNamesUsed()::contains);
+		InputNode node = new InputNode(name, mfrag);
+		place(node, x, y);
+		mfrag.addInputNode(node);
+		return node;
+	}
+
+	/**
+	 * Puts a new context node, without a formula, in the current MFrag.
+	 *
+	 * @throws MFragDoesNotExistException if there is no current MFrag
+	 */
+	public ContextNode insertContextNode(double x, double y) throws MFragDoesNotExistException {
+		MFrag mfrag = currentMFrag();
+		String name = freeName("contextNodeName", model::getContextNodeNum, model::plusContextNodeNul,
+				model.getNamesUsed()::contains);
+		ContextNode node = new ContextNode(name, mfrag);
+		place(node, x, y);
+		mfrag.addContextNode(node);
+		return node;
+	}
+
+	/**
+	 * Puts a new ordinary variable of the {@linkplain #getInitialType() initial type} in the current MFrag.
+	 *
+	 * @throws MFragDoesNotExistException if there is no current MFrag
+	 */
+	public OrdinaryVariable insertOrdinaryVariable(double x, double y) throws MFragDoesNotExistException {
+		OrdinaryVariable variable = newOrdinaryVariable(currentMFrag());
+		variable.setPosition(x, y);
+		variable.setDescription(variable.getName());
+		variable.getMFrag().addOrdinaryVariable(variable);
+		return variable;
+	}
+
+	/** Adds an ordinary variable to the current MFrag, with no position or description of its own. */
+	public OrdinaryVariable addOrdinaryVariable() {
+		OrdinaryVariable variable = newOrdinaryVariable(model.getCurrentMFrag());
+		variable.getMFrag().addOrdinaryVariable(variable);
+		return variable;
+	}
+
+	/** A variable's name is unique in its MFrag only, so it isn't one of the model's names in use. */
+	private OrdinaryVariable newOrdinaryVariable(MFrag mfrag) {
+		String name = freeName("ordinaryVariableName", mfrag::getOrdinaryVariableNum, mfrag::plusOrdinaryVariableNum,
+				used -> mfrag.getOrdinaryVariableByName(used) != null);
+		return new OrdinaryVariable(name, getInitialType(), mfrag);
+	}
+
+	/**
+	 * Removes a node or an edge from the model, and frees the node's name. Something that isn't one of MEBN's own
+	 * nodes, such as a plug-in's, is removed from the current MFrag. Anything else is ignored.
+	 */
+	public void delete(Object selected) {
+		if (selected instanceof ContextNode) {
+			((ContextNode) selected).delete();
+		} else if (selected instanceof IResidentNode) {
+			((IResidentNode) selected).delete();
+		} else if (selected instanceof InputNode) {
+			((InputNode) selected).delete();
+		} else if (selected instanceof OrdinaryVariable) {
+			((OrdinaryVariable) selected).delete();
+		} else {
+			if (selected instanceof Edge) {
+				model.getCurrentMFrag().removeEdge((Edge) selected);
+			} else if (selected instanceof Node) {
+				model.getCurrentMFrag().removeNode((Node) selected);
+			}
+			return;
+		}
+		model.getNamesUsed().remove(((Node) selected).getName());
+	}
+
+	/**
+	 * Renames a resident node. With {@linkplain #isPolymorphismEnabled() polymorphism}, a name another resident node
+	 * has is allowed: the node gets its MFrag's name in front of it, and becomes an alias of the other one.
+	 *
+	 * @throws DuplicatedNameException if something in the model has the name
+	 * @throws ReservedWordException   if the file format or the knowledge base uses the word
+	 */
+	public void renameResidentNode(ResidentNode resident, String name)
+			throws DuplicatedNameException, ReservedWordException {
+		ResidentNode existing = isPolymorphismEnabled() ? model.getDomainResidentNode(name) : null;
+		if (existing != null) {
+			name = resident.getMFrag().getName() + SaverPrOwlIO.SCOPE_SEPARATOR + name;
+			checkName(name);
+			existing.addEquivalentNode(resident);
+		} else if (!isPolymorphismEnabled()) {
+			checkName(name);
+		}
+		model.getNamesUsed().remove(resident.getName());
+		resident.setName(name);
+		model.getNamesUsed().add(name);
+	}
+
+	/**
+	 * Renames an ordinary variable of the current MFrag.
+	 *
+	 * @throws DuplicatedNameException if the MFrag has a variable with the name, or both the name and
+	 *                                 <code>MFrag.name</code> are in use in the model
+	 * @throws ReservedWordException   if the file format or the knowledge base uses the word
+	 */
+	public void renameOrdinaryVariable(OrdinaryVariable variable, String name)
+			throws DuplicatedNameException, ReservedWordException {
+		if (model.getCurrentMFrag().getOrdinaryVariableByName(name) != null) {
+			throw new DuplicatedNameException(name);
+		}
+		try {
+			checkName(name);
+		} catch (DuplicatedNameException e) {
+			// PR-OWL usually supports "MFragName.OVName" as well
+			checkName(variable.getMFrag().getName() + "." + name);
+		}
+		variable.setName(name);
+		variable.updateLabel();
+	}
+
+	/** Changes the type of an ordinary variable, and its label with it. */
+	public void setOrdinaryVariableType(OrdinaryVariable variable, Type type) {
+		variable.setValueType(type);
+		variable.updateLabel();
+	}
+
+	/**
+	 * The type a new ordinary variable gets.
+	 *
+	 * @return the first entity type that is neither built in nor the root of the entities; the default type if there
+	 *         is none
+	 */
+	public Type getInitialType() {
+		TypeContainer types = model.getTypeContainer();
+		ObjectEntityContainer entities = model.getObjectEntityContainer(); // knows which entity is the root
+		if (types == null || entities == null || types.getListOfTypes() == null) {
+			return TypeContainer.getDefaultType();
+		}
+		for (Type type : types.getListOfTypes()) {
+			if (type != null && !type.equals(TypeContainer.typeBoolean) && !type.equals(TypeContainer.typeCategoryLabel)
+					&& !type.equals(TypeContainer.typeLabel) && !isRootType(type, entities)) {
+				return type;
+			}
+		}
+		return TypeContainer.getDefaultType();
+	}
+
+	private static boolean isRootType(Type type, ObjectEntityContainer entities) {
+		for (Object entity : type.getIsTypeOfList()) {
+			if (entity instanceof ObjectEntity) {
+				List<ObjectEntity> parents = entities.getParentsOfObjectEntity((ObjectEntity) entity);
+				if (parents == null || parents.isEmpty()) {
+					return true;
+				}
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * Adds a new state to a resident node.
+	 *
+	 * @throws DuplicatedNameException if something in the model has the name
+	 * @throws ReservedWordException   if the file format or the knowledge base uses the word
+	 */
+	public StateLink addPossibleValue(ResidentNode resident, String name)
+			throws DuplicatedNameException, ReservedWordException {
+		checkName(name);
+		CategoricalStateEntity value = model.getCategoricalStatesEntityContainer().createCategoricalEntity(name);
+		model.getNamesUsed().add(name);
+		StateLink link = resident.addPossibleValueLink(value);
+		value.addNodeToListIsPossibleValueOf(resident);
+		return link;
+	}
+
+	/**
+	 * Adds a state the model already has, or an entity, to a resident node.
+	 *
+	 * @return the link to the state, or null if the node had it
+	 */
+	public StateLink addPossibleValue(ResidentNode resident, Entity state) {
+		if (resident.hasPossibleValue(state)) {
+			return null;
+		}
+		StateLink link = resident.addPossibleValueLink(state);
+		state.addNodeToListIsPossibleValueOf(resident);
+		return link;
+	}
+
+	/** Adds false, true and absurd to a resident node, in this order. */
+	public void addBooleanAsPossibleValue(IResidentNode resident) {
+		resident.addPossibleValueLink(model.getBooleanStatesEntityContainer().getFalseStateEntity());
+		resident.addPossibleValueLink(model.getBooleanStatesEntityContainer().getTrueStateEntity());
+		resident.addPossibleValueLink(model.getBooleanStatesEntityContainer().getAbsurdStateEntity());
+	}
+
+	/** @return whether the model has a state with this name */
+	public boolean existsPossibleValue(String name) {
+		try {
+			model.getCategoricalStatesEntityContainer().getCategoricalState(name);
+			return true;
+		} catch (CategoricalStateDoesNotExistException e) {
+			return false;
+		}
+	}
+
+	/** @param parent the new entity's parent, or null for the root */
+	public ObjectEntity createObjectEntity(ObjectEntity parent) throws TypeException {
+		ObjectEntityContainer entities = model.getObjectEntityContainer();
+		String name = freeName("entityName", entities::getEntityNum,
+				() -> entities.setEntityNum(entities.getEntityNum() + 1), model.getNamesUsed()::contains);
+		ObjectEntity entity = entities.createObjectEntity(name, parent);
+		model.getNamesUsed().add(name);
+		return entity;
+	}
+
+	/**
+	 * Renames an entity. If the name is in use, the entity is removed, and the one with that name gets its parents.
+	 *
+	 * @return true if the entity was renamed, false if it was removed
+	 * @throws ReservedWordException if the file format or the knowledge base uses the word
+	 */
+	public boolean renameObjectEntity(ObjectEntity entity, String name)
+			throws TypeAlreadyExistsException, ReservedWordException {
+		ObjectEntityContainer entities = model.getObjectEntityContainer();
+		checkReservedWord(name);
+		model.getNamesUsed().remove(entity.getName());
+		if (!model.getNamesUsed().contains(name)) {
+			model.getNamesUsed().add(name);
+			entities.renameEntity(entity, name);
+			return true;
+		}
+		for (ObjectEntity parent : entities.getParentsOfObjectEntity(entity)) {
+			try {
+				entities.createObjectEntity(name, parent);
+			} catch (TypeException e) {
+				e.printStackTrace();
+			}
+		}
+		try {
+			entities.removeEntity(entity);
+		} catch (Exception e) {
+			e.printStackTrace();
+		}
+		return false;
+	}
+
+	/** Removes an entity with the ones below it, and frees their names. */
+	public void removeObjectEntity(ObjectEntity entity) throws Exception {
+		List<ObjectEntity> removed = model.getObjectEntityContainer().getDescendantsAndSelf(entity);
+		model.getObjectEntityContainer().removeEntity(entity); // its type goes with it
+		for (ObjectEntity one : removed) {
+			model.getNamesUsed().remove(one.getName());
+		}
+	}
+
+	/**
+	 * Adds an instance to an entity. An instance another entity has is shared, not copied.
+	 *
+	 * @throws InvalidOperationException if the entity's instances have an order
+	 * @throws ReservedWordException     if the file format or the knowledge base uses the word
+	 * @see #createOrderableEntityInstance(ObjectEntity, String, ObjectEntityInstanceOrdereable)
+	 */
+	public void createEntityInstance(ObjectEntity entity, String name)
+			throws InvalidOperationException, ReservedWordException {
+		if (entity.isOrdereable()) {
+			throw new InvalidOperationException();
+		}
+		checkReservedWord(name);
+		ObjectEntityInstance existing = model.getObjectEntityContainer().getEntityInstanceByName(name);
+		if (existing != null) {
+			Debug.println(getClass(), existing + " is already present. Just adding it to " + entity);
+			entity.getInstanceList().add(existing);
+			return;
+		}
+		try {
+			addInstance(entity.addInstance(name));
+		} catch (TypeException e) {
+			e.printStackTrace();
+		} catch (EntityInstanceAlreadyExistsException e) {
+			e.printStackTrace();
+		}
+	}
+
+	/**
+	 * Adds an instance to an entity whose instances have an order.
+	 *
+	 * @param previous the instance before the new one, or null if the new one is the first
+	 * @throws InvalidOperationException            if the entity's instances have no order
+	 * @throws EntityInstanceAlreadyExistsException if the model has an instance with the name
+	 * @throws ReservedWordException                if the file format or the knowledge base uses the word
+	 */
+	public void createOrderableEntityInstance(ObjectEntity entity, String name, ObjectEntityInstanceOrdereable previous)
+			throws EntityInstanceAlreadyExistsException, InvalidOperationException, ReservedWordException {
+		if (!entity.isOrdereable()) {
+			throw new InvalidOperationException();
+		}
+		checkReservedWord(name);
+		if (model.getObjectEntityContainer().getEntityInstanceByName(name) != null) {
+			throw new EntityInstanceAlreadyExistsException();
+		}
+		try {
+			ObjectEntityInstanceOrdereable instance = (ObjectEntityInstanceOrdereable) entity.addInstance(name);
+			instance.setPrev(previous);
+			if (previous != null) {
+				previous.setProc(instance);
+			}
+			addInstance(instance);
+		} catch (TypeException e) {
+			e.printStackTrace();
+		} catch (EntityInstanceAlreadyExistsException e) {
+			e.printStackTrace();
+		}
+	}
+
+	private void addInstance(ObjectEntityInstance instance) throws EntityInstanceAlreadyExistsException {
+		model.getObjectEntityContainer().addEntityInstance(instance);
+		model.getNamesUsed().add(instance.getName());
+	}
+
+	/**
+	 * Renames an instance.
+	 *
+	 * @throws EntityInstanceAlreadyExistsException if the model has an instance with the name
+	 * @throws ReservedWordException                if the file format or the knowledge base uses the word
+	 */
+	public void renameEntityInstance(ObjectEntityInstance instance, String name)
+			throws EntityInstanceAlreadyExistsException, ReservedWordException {
+		checkReservedWord(name);
+		if (model.getObjectEntityContainer().getEntityInstanceByName(name) != null) {
+			throw new EntityInstanceAlreadyExistsException();
+		}
+		model.getNamesUsed().remove(instance.getName());
+		instance.setName(name);
+		model.getNamesUsed().add(name);
+	}
+
+	/**
+	 * Removes an instance, and frees its name.
+	 *
+	 * @see #removeOrderableEntityInstance(ObjectEntityInstanceOrdereable)
+	 */
+	public void removeEntityInstance(ObjectEntityInstance instance) {
+		model.getObjectEntityContainer().removeEntityInstance(instance);
+		model.getNamesUsed().remove(instance.getName());
+	}
+
+	/** Removes an instance that has an order: the ones before and after it become neighbours. */
+	public void removeOrderableEntityInstance(ObjectEntityInstanceOrdereable instance) {
+		ObjectEntityInstanceOrdereable.removeEntityInstanceOrdereableReferences(instance);
+		removeEntityInstance(instance);
+	}
+
+	/** Adds a finding to a resident node: its value for these arguments. */
+	public void addFinding(ResidentNode resident, ObjectEntityInstance[] arguments, Entity state) {
+		resident.addRandomVariableFinding(new RandomVariableFinding(resident, arguments, state, model));
+	}
+
+	private MFrag currentMFrag() throws MFragDoesNotExistException {
+		if (model.getCurrentMFrag() == null) {
+			throw new MFragDoesNotExistException(RESOURCE.getString("withoutMFrag"));
+		}
+		return model.getCurrentMFrag();
+	}
+
+	/** Gives a new node its place and description, and marks its name as used. */
+	private void place(Node node, double x, double y) {
+		model.getNamesUsed().add(node.getName());
+		node.setPosition(x, y);
+		node.setDescription(node.getName());
+	}
+
+	/** @return the text of a resource key with the first number that makes a name nobody has */
+	private static String freeName(String key, IntSupplier number, Runnable nextNumber, Predicate<String> isUsed) {
+		while (true) {
+			String name = RESOURCE.getString(key) + number.getAsInt();
+			if (!isUsed.test(name)) {
+				return name;
+			}
+			nextNumber.run();
+		}
+	}
+
+	private void checkName(String name) throws DuplicatedNameException, ReservedWordException {
+		if (model.getNamesUsed().contains(name)) {
+			throw new DuplicatedNameException(name);
+		}
+		checkReservedWord(name);
+	}
+
+	private void checkReservedWord(String name) throws ReservedWordException {
+		if (reservedWords.contains(name)) {
+			throw new ReservedWordException(name);
+		}
 	}
 }

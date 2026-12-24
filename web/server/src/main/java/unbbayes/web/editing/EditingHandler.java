@@ -50,7 +50,8 @@ import unbbayes.web.network.OpResult;
  * the ops after {@code since} on connect when {@code since} is above 0, then for every op another client (or REST, or MCP)
  * gets accepted, each once and in version order: the replay and the join run on the network's
  * executor, between two ops.</li>
- * <li>{@code ready}: the replay is done; {@code version} is the latest at that moment.</li>
+ * <li>{@code ready}: the replay is done; {@code version} is the latest at that moment. With {@code renameNeedsToken: true}
+ * this client may rename the network only with its owner token (#2972).</li>
  * <li>{@code accepted}, {@code rejected} or {@code busy}: the answer to this client's own op,
  * {@link OpResult#toJSON()} plus the type. The client's own ops are not echoed as {@code op}.</li>
  * <li>{@code beliefs}: every chance node's posteriors with the {@code version} they were
@@ -58,7 +59,9 @@ import unbbayes.web.network.OpResult;
  * cannot be queried (e.g. it has no nodes yet).</li>
  * <li>{@code error}: a message this handler could not read.</li>
  * </ul>
- * Client to server: {@code {type: "op", clientOpId, baseVersion, action, args}}.
+ * Client to server: {@code {type: "op", clientOpId, baseVersion, action, args}}. An op that renames a network made before
+ * accounts also carries {@code ownerToken}: in the message, never in the URL, where it would be logged (#2972). It is
+ * checked and dropped: it is not part of the op, so the log and the other clients never see it.
  * <p>
  * Each client has its own outbound queue and sending thread ({@link Outbox}), so a client that
  * stops reading never holds up the network's executor. The queue is bounded; a client too slow
@@ -223,7 +226,11 @@ public class EditingHandler extends TextWebSocketHandler {
 				ret.add(out);
 				return ret;
 			});
-			send(out, new JSONObject().put("type", "ready").put("networkId", networkId).put("version", version));
+			JSONObject ready = new JSONObject().put("type", "ready").put("networkId", networkId).put("version", version);
+			if (!authorizer.may(caller, networkId, Need.MANAGE, null)) {
+				ready.put("renameNeedsToken", true);
+			}
+			send(out, ready);
 		}).get(30, TimeUnit.SECONDS);
 		if (!joined.isAccepted()) {
 			session.close(new CloseStatus(TRY_AGAIN_LATER, joined.code()));
@@ -294,7 +301,7 @@ public class EditingHandler extends TextWebSocketHandler {
 		}
 		Op op = new Op(author, clientOpId, json.optLong("baseVersion", 0), json.optString("action", null),
 				json.optJSONObject("args"));
-		if (!authorized(session, networkId, op, out)) {
+		if (!authorized(session, networkId, op, json.optString("ownerToken", null), out)) {
 			return;
 		}
 		if (clientOpId != null) {
@@ -317,11 +324,11 @@ public class EditingHandler extends TextWebSocketHandler {
 	 * may no longer read the network is disconnected; someone who only may not do this gets a rejection. With sign-in on,
 	 * nobody may replace a network with a new one, its owner included.
 	 */
-	private boolean authorized(WebSocketSession session, String networkId, Op op, Outbox out) {
+	private boolean authorized(WebSocketSession session, String networkId, Op op, String token, Outbox out) {
 		Caller caller = callerOf(session);
 		try {
 			authorizer.require(caller, networkId,
-					service.isReadOnly(op.action()) ? Need.READ : Authorizer.needOf(op.action(), op.args()), null);
+					service.isReadOnly(op.action()) ? Need.READ : Authorizer.needOf(op.action(), op.args()), token);
 			String making = authorizer.enabled() ? NetworkService.actionIn(NetworkService.NOT_ON_A_NETWORK, op) : null;
 			if (making != null) {
 				throw new LimitExceededException(NetworkService.NOT_ALLOWED, making + " is not an action on a network",

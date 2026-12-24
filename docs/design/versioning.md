@@ -147,6 +147,22 @@ contract (§1):
       while it fails, and the TL's pre-tag GO needs it green. It isn't run on `main` or on other pull requests, where
       `versions.txt` may name the next patch, which has no section until its release.
     - A frozen section (above) is never renamed to fix this: the missing version gets a new section of its own.
+  - **A core release may carry an older plug-in** (the Uber TL's ruling, 2026-12-23, #2856). A plug-in can be cut or
+    published again between a core release's cut and its tag: 4.51.0 carries MEBN 1.23.0, and MEBN 1.23.1 was cut
+    before its tag. On a core release branch (`release/x.y.z`), in pull requests into it and on its tag:
+    - a whole `RELEASE.txt` section may be missing when `versions.txt` names an older version of that module
+      (`--check-frozen-pr`, `--check-shipped-notes`);
+    - `versions.txt` may name an older released version of a plug-in, never of the core (`check_version_steps.py`).
+
+    An edit inside a frozen section still fails, and so does dropping the section of the carried version or an older
+    one. Each check prints a line for every case it lets through. On main nothing changes, and on product branches
+    only the next rule applies.
+  - **A release isn't asked for notes published after its cut** (the Uber TL's ruling, 2026-12-23, #3065). On every
+    release branch (`release/**`), in pull requests into it and on every release tag, `--check-shipped-notes` doesn't
+    ask for a published version newer than the one in that branch's `versions.txt`, and prints a line for each one it
+    lets through. The version in `versions.txt` and every older published one still need their section. Where the
+    check is run for main, or without `--target`, every published version needs one. `--check-frozen-pr` keeps the
+    rule above: a product branch never removes another module's section.
 - **The JPF descriptor follows.** The core's plug-in descriptor (`unbbayes.util.extension.core`) takes
   the Maven version from that release on. Today it's set by hand, and plug-ins import versions from
   4.11.4 to 4.22.19.
@@ -277,6 +293,10 @@ rc2: Web rc2 builds core and the MCP module as `-SNAPSHOT` from the same tree (#
   nothing on main pins an old release.
 - **Order.** A project's final release waits for the releases it depends on: Web 1.0.0 final needs a
   released core and MCP module (#1452), and Python 0.1.0 needs a released Web (agent-org#59).
+- **A plug-in's final ZIP links against the released core it targets** (#2335): run
+  `tools/plugin-check/check-released-core.sh` on the final ZIPs, a release-kit step described in
+  [tools/plugin-check](https://github.com/UnBBayes/unbbayes/blob/main/tools/plugin-check/README.md#against-the-released-core-release-kit). Release branches run it
+  in CI too.
 - **Carried modules are released first** (Rommel, 2026-12-12: "let's always make sure we release the
   plugin before the core makes it available then"). Every module a Core release carries with its own
   version (Learning, each plug-in, the Assistant) is released on its own before the Core release

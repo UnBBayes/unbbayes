@@ -164,6 +164,21 @@ describe('Canvas', () => {
     });
   });
 
+  it('offers no rename where the server wants an owner token this browser does not have (#2972)', async () => {
+    render(<Canvas store={store} messages={messagesFor('en')} />);
+    join();
+    expect(screen.getByRole('button', { name: 'Rename network: Garden' })).toBeTruthy();
+    socket.push({ type: 'ready', networkId: 'n1', version: 3, renameNeedsToken: true });
+    // the name stays, as plain text
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Rename network: Garden' })).toBeNull());
+    expect(screen.getByRole('heading').textContent).toBe('Garden');
+    fireEvent.keyDown(window, { key: 'F2' });
+    expect(screen.queryByRole('textbox', { name: 'Network name' })).toBeNull();
+    fireEvent.keyDown(window, { key: 'k', metaKey: true });
+    await screen.findByRole('option', { name: /New network/ });
+    expect(screen.queryByRole('option', { name: /Rename network/ })).toBeNull();
+  });
+
   it('adds a node where the empty canvas is double-clicked', () => {
     const { container } = render(<Canvas store={store} messages={messagesFor('en')} />);
     join();
