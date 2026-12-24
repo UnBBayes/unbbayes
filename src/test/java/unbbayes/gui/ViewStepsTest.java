@@ -124,6 +124,11 @@ public class ViewStepsTest {
 		net = (ProbabilisticNetwork) new NetIO().load(new File("examples/bn/net/asia.net"));
 		algorithm = new JunctionTreeAlgorithm(net) {
 			@Override
+			public boolean canCalculateDistributions() {
+				return true; // it only counts its runs, so it can what its parent can
+			}
+
+			@Override
 			public void propagate() {
 				try {
 					release.await();
