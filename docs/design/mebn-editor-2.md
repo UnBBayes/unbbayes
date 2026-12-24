@@ -526,6 +526,8 @@ The neutral bars on the belief card are **not** here: they change what 4.x shows
 | Model · Map · Beliefs | Modelo · Mapa · Crenças |
 | Arrange · Arrange nodes | Organizar · Organizar nós |
 | (tooltip) Put the nodes in rows: variables, conditions, inputs, residents | Colocar os nós em linhas: variáveis, condições, entradas, residentes |
+| (states line) + 2 more | e mais 2 |
+| Open in Starship_MFrag | Abrir em Starship_MFrag |
 | Nodes arranged. · Undo | Nós organizados. · Desfazer |
 | The nodes were already arranged. | Os nós já estavam organizados. |
 | Some nodes were too close, so they were moved apart. The file changes only if you save. | Alguns nós estavam perto demais e foram afastados. O arquivo só muda se você salvar. |
