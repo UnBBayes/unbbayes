@@ -7,8 +7,10 @@ import json
 import os
 import tempfile
 import unittest
+from unittest import mock
 
 import arms
+import run_eval
 import t1_generate as t1
 import t3_run
 from test_arms import SPEC, TRUTH, mcp_ready
@@ -59,6 +61,22 @@ class Direct(unittest.TestCase):
         _, score, _ = self.run_arm('[{"p": [NaN, 0.5]}, {"p": [0.9, 0.1]}]')
         self.assertEqual(score["errors"], [1.0, 0.0])
 
+    def test_nan_and_infinity_are_wrong_wherever_they_stand(self):
+        for bad in ("NaN", "Infinity"):
+            for p in ("[%s, %r]" % (bad, TRUTH[1]), "[%r, %s]" % (TRUTH[0], bad)):
+                _, score, _ = self.run_arm('[{"p": %s}, {"p": [0.9, 0.1]}]' % p, [TRUTH, [0.9, 0.1]])
+                self.assertEqual((score["errors"], score["mean_abs_error"], score["exact_recall"], score["matches_original"]),
+                                 ([1.0, 0.0], 0.5, False, [False, True]), p)
+
+    def test_a_reply_that_was_cut_short_is_wrong(self):
+        text = reply([TRUTH, [0.9, 0.1]])
+        result, score, _ = self.run_arm(arms.Reply(text=text, stop="length"))
+        self.assertEqual((result.failure, score["errors"]), ("length", [1.0, 1.0]))
+        with tempfile.TemporaryDirectory() as d:
+            result = t3_run.run("knowledge", item(), arms.StubModel([arms.Reply(text=json.dumps(MODEL_SPEC), stop="length")]), d,
+                                client_factory=None)
+        self.assertEqual((result.failure, result.answer), ("length", None))
+
     def test_a_twin_is_compared_with_the_original(self):
         original = [[0.5, 0.5], [0.9, 0.1]]
         _, score, _ = self.run_arm(reply([[0.5, 0.5], [0.8, 0.2]]), original)
@@ -102,6 +120,22 @@ class Knowledge(unittest.TestCase):
             result = t3_run.run("knowledge", item(), arms.StubModel([json.dumps(MODEL_SPEC)]), d, client_factory=Refusing)
         self.assertEqual(result.failure, "tool")
         self.assertIn("set_cpt", result.build_issues[0])
+
+    def test_a_network_unbbayes_cannot_query_is_the_models_failure(self):
+        def kit(command, net, *rest):
+            if net.endswith("model.net") or rest:
+                raise RuntimeError("EvalKit %s failed: a table" % command)
+            return {"nodes": []}
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(t1, "kit", kit), \
+                mock.patch.object(run_eval, "build_network", lambda *a: []):
+            result = t3_run.run("knowledge", item(), arms.StubModel([json.dumps(MODEL_SPEC)]), d, client_factory=BuildingClient)
+        self.assertEqual((result.failure, result.answer, result.structure), ("tool", None, None))
+        self.assertIn("a table", result.build_issues[-1])
+
+    def test_an_engine_that_does_not_work_at_all_is_not_the_models_failure(self):
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(t1, "kit", side_effect=RuntimeError("no java")), \
+                mock.patch.object(run_eval, "build_network", lambda *a: []), self.assertRaises(arms.ServerGone):
+            t3_run.run("knowledge", item(), arms.StubModel([json.dumps(MODEL_SPEC)]), d, client_factory=BuildingClient)
 
     @unittest.skipUnless(mcp_ready(), "needs Java, UNBBAYES_EVAL_CLASSPATH and UNBBAYES_MCP_JAR")
     def test_unbbayes_builds_and_queries_the_models_network(self):

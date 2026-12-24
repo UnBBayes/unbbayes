@@ -21,6 +21,7 @@ import re
 import shutil
 import subprocess
 import sys
+import threading
 import time
 from dataclasses import dataclass, field
 
@@ -36,6 +37,7 @@ ANSWER_FORMAT = run_eval.ANSWER_FORMAT
 TOLERANCE = 0.01             # the primary measure (section 6)
 TIGHT_TOLERANCE = 0.001
 CODE_TIMEOUT = 120           # seconds per program
+SERVER_TIMEOUT = 600         # seconds per answer of the MCP server
 MAX_ROUNDS = 12              # chat rounds of the tool loop
 MCP_MIN_TOOLS = ("open_network", "describe_network", "set_evidence", "query")
 
@@ -47,8 +49,9 @@ SECONDARY = ("stdlib-code", "mcp-min", "mcp-no-describe", "pgmpy-code-no-repair"
 
 def structure_text(spec, tables=False):
     """A network for a T1 or T2 prompt: one line per variable with its states and parents. With `tables`, each
-    variable's table follows, as TABLES explains it to the model: one line per combination of the parents but the last,
-    holding a row for each state of the last one. With a line per row, 12 of the 42 T1 networks do not fit (#2853)."""
+    variable's table follows, as TABLES explains it to the model: a heading, then one line per combination of the parents
+    but the last, holding a row for each state of the last one. With a line per row, 12 of the 42 T1 networks would not
+    fit a context (#2853). test_arms reads the text back and compares every number."""
     def number(x):
         return ("%g" % x).removeprefix("0")
     lines = []
@@ -61,17 +64,27 @@ def structure_text(spec, tables=False):
             continue
         rows = {tuple(r["given"][p] for p in n["parents"]): " ".join(number(x) for x in r["p"]) for r in n["cpt"]}
         states = [next(m["states"] for m in spec["nodes"] if m["name"] == p) for p in n["parents"]]
+        if states:
+            before, last = n["parents"][:-1], n["parents"][-1]
+            lines.append((" ".join(before) + ": " if before else "") + " | ".join("%s=%s" % (last, s) for s in states[-1]))
         for first in itertools.product(*states[:-1]):
             cells = [rows[first + (last,)] for last in states[-1]] if states else [rows[()]]
             lines.append((" ".join(first) + ": " if first else "") + " | ".join(cells))
     return "\n".join(lines)
 
 
-TABLES = ("Under each variable is its conditional probability table. A group of numbers has the probability of each of the "
-          "variable's states, in the order they are listed. A variable without parents has one group. With one parent, "
-          "there is one group for each state of the parent, in the order listed, separated by |. With more parents, each "
-          "line starts with the states of all parents but the last, in the order the parents are listed, then a colon, "
-          "then one group for each state of the last parent, separated by |.")
+TABLES = """Under each variable is its conditional probability table. A group of numbers holds the probability of each of the \
+variable's own states, in the order the states are listed. A variable without parents has one group. A variable with \
+parents has a heading line first: the names of its parents but the last, a colon, and then the last parent's state for \
+each group, separated by |. Each line below the heading starts with the states of the parents named before the colon. \
+With only one parent there is nothing before the groups, and no colon. An example, which is not part of the network:
+
+- Rain: states no, yes; parents Season, Wind
+Season: Wind=low | Wind=high
+dry: .9 .1 | .75 .25
+wet: .4 .6 | .3 .7
+
+There, P(Rain = yes | Season = wet, Wind = low) = 0.6."""
 
 
 def problog_text(spec):
@@ -155,8 +168,17 @@ class Reply:
     fits: bool = True
 
 
-class Overflow(Exception):
-    """The prompt does not fit the model's context: the failure `context`, scored as wrong."""
+class CutShort(Exception):
+    """A reply that did not end by itself: it ran out of room, or was refused. It is the model's failure, scored as wrong
+    whatever it holds: a first guess in unfinished work is not an answer (deviations log, 2026-12-24)."""
+
+    def __init__(self, stop):
+        super().__init__(stop)
+        self.stop = stop
+
+
+class ServerGone(Exception):
+    """The UnBBayes server or EvalKit ended, hangs or does not start: a harness failure (section 7), never scored."""
 
 
 class StubModel:
@@ -181,7 +203,7 @@ class ArmResult:
     answer: list = None         # probabilities in the order of the item's states, or None (unparsed)
     text: str = ""
     failure: str = None         # None, "parse" (no readable answer), "exec" (code failed), "tool" (tool error, unrecovered),
-                                # "context" (the prompt does not fit)
+                                # or why the reply was cut short (CutShort): "length", "context", "bad-tool-call", "refusal"
     tool_calls: int = 0
     repairs: int = 0
     input_tokens: int = 0
@@ -196,10 +218,10 @@ def score(result, item):
     (an unparsed answer counts as 1.0)."""
     if result.answer is None or len(result.answer) != len(item.truth):
         err = 1.0
+    elif not all(map(math.isfinite, result.answer)):    # JSON accepts NaN and Infinity, and max() skips some NaNs
+        err = 1.0
     else:
         err = max(abs(a - b) for a, b in zip(result.answer, item.truth))
-        if not math.isfinite(err):              # a model can print NaN or Infinity, which JSON accepts
-            err = 1.0
     return {"max_abs_error": err, "correct": err <= TOLERANCE, "correct_0.001": err <= TIGHT_TOLERANCE}
 
 
@@ -215,8 +237,8 @@ class Arm:
         start = time.time()
         try:
             self.execute(item, model, workdir, result)
-        except Overflow:
-            result.answer, result.failure = None, "context"
+        except CutShort as cut:
+            result.answer, result.failure = None, cut.stop
         result.seconds = time.time() - start
         if result.answer is None and result.failure is None:
             result.failure = "parse"
@@ -227,14 +249,16 @@ class Arm:
 
     @staticmethod
     def ask(model, messages, result, tools=None, one_prompt=False):
-        """One request. Raises Overflow when the prompt does not fit. An arm with a single prompt (`one_prompt`) also needs
+        """One request. Raises CutShort for a reply that did not end by itself. An arm with a single prompt (`one_prompt`) also needs
         room for a reply of the full length: an answer that happened to be short does not make a network fit."""
         reply = model.chat(messages, tools)
         result.input_tokens += reply.input_tokens
         result.output_tokens += reply.output_tokens
         result.transcript.append({"role": "assistant", "text": reply.text, "tool_calls": reply.tool_calls})
-        if reply.stop == "context" or (one_prompt and not reply.fits):
-            raise Overflow()
+        if reply.stop != "stop":
+            raise CutShort(reply.stop)
+        if one_prompt and not reply.fits:
+            raise CutShort("context")
         return reply
 
     @staticmethod
@@ -246,10 +270,13 @@ class NoTools(Arm):
     """The network written out in the prompt; the model computes with no code (the pilot's `direct`)."""
     name = "no-tools"
 
+    def prompt(self, item):
+        return ("Here is a Bayesian network. %s\n\nThe network:\n\n%s\n\n"
+                "Compute the exact posterior %s. Work it out yourself; do not write code. %s"
+                % (TABLES, structure_text(item.spec, tables=True), item.question(), ANSWER_FORMAT))
+
     def execute(self, item, model, workdir, result):
-        prompt = ("Here is a Bayesian network. %s\n\n%s\n\n"
-                  "Compute the exact posterior %s. Work it out yourself; do not write code. %s"
-                  % (TABLES, structure_text(item.spec, tables=True), item.question(), ANSWER_FORMAT))
+        prompt = self.prompt(item)
         result.transcript.append({"role": "user", "text": prompt})
         reply = self.ask(model, [{"role": "user", "content": prompt}], result, one_prompt=True)
         result.text = reply.text
@@ -305,7 +332,7 @@ class CodeArm(Arm):
 def run_code(code, python, workdir, timeout=CODE_TIMEOUT):
     """Runs a program in workdir inside the sandbox (sandbox.py); returns (stdout, stderr, returncode)."""
     path = os.path.join(workdir, "answer.py")
-    with open(path, "w") as f:
+    with open(path, "w", encoding="utf-8", errors="replace") as f:      # half of an emoji pair cannot be written
         f.write(code)
     return sandbox.run([python, "-I", path], workdir, python, timeout)
 
@@ -412,7 +439,7 @@ def extract_problog(text):
 
 def run_problog(program, python, workdir, timeout=CODE_TIMEOUT):
     path = os.path.join(workdir, "model.pl")
-    with open(path, "w") as f:
+    with open(path, "w", encoding="utf-8", errors="replace") as f:
         f.write(program)
     stdout, stderr, rc = sandbox.run([python, "-W", "ignore", "-m", "problog", path], workdir, python, timeout,
                                     exec_subpaths=sandbox.problog_bin(python))
@@ -428,7 +455,10 @@ def parse_problog(output, item):
     for line in output.splitlines():
         m = re.match(r"\s*(\w+)\(\s*(\w+)\s*\)\s*:\s*([0-9.eE+-]+)\s*$", line)
         if m and m.group(1).lower() == target:
-            found[m.group(2).lower()] = float(m.group(3))
+            try:
+                found[m.group(2).lower()] = float(m.group(3))
+            except ValueError:                      # a program can print a line of its own
+                pass
     if not all(s.lower() in found for s in item.states):
         return None
     return [found[s.lower()] for s in item.states]
@@ -437,7 +467,8 @@ def parse_problog(output, item):
 class McpClient:
     """A minimal MCP client for the UnBBayes server over stdio (the jar is UNBBAYES_MCP_JAR or mcp/target)."""
 
-    def __init__(self, root, jar=None):
+    def __init__(self, root, jar=None, timeout=SERVER_TIMEOUT):
+        self.timeout = timeout
         jar = jar or os.environ.get("UNBBAYES_MCP_JAR") or run_eval.JAR
         env = dict(os.environ, JAVA_TOOL_OPTIONS="-Djava.awt.headless=true -Dapple.awt.UIElement=true")
         self.proc = subprocess.Popen(["java", "-jar", jar, "--root", root], stdin=subprocess.PIPE,
@@ -452,9 +483,19 @@ class McpClient:
         if params is not None:
             msg["params"] = params
         self.next_id += 1
-        self.proc.stdin.write(json.dumps(msg) + "\n")
-        self.proc.stdin.flush()
-        return json.loads(self.proc.stdout.readline())
+        late = threading.Timer(self.timeout, self.proc.kill)    # ends the readline below, which has no time limit
+        late.start()
+        try:
+            self.proc.stdin.write(json.dumps(msg) + "\n")
+            self.proc.stdin.flush()
+            line = self.proc.stdout.readline()
+        except OSError:                                         # a broken pipe
+            line = ""
+        finally:
+            late.cancel()
+        if not line.endswith("\n"):
+            raise ServerGone("the MCP server ended or did not answer %s within %g s" % (method, self.timeout))
+        return json.loads(line)
 
     def tools(self):
         return self.request("tools/list")["result"]["tools"]
@@ -471,6 +512,8 @@ class McpClient:
             self.proc.wait(timeout=10)
         except Exception:
             self.proc.kill()
+            self.proc.wait()
+        self.proc.stdout.close()
 
 
 class Mcp(Arm):
@@ -520,7 +563,9 @@ class Mcp(Arm):
                     else:
                         try:
                             out = client.call(call["name"], call.get("arguments") or {})
-                        except Exception as e:  # the server went away
+                        except ServerGone:
+                            raise
+                        except Exception as e:  # arguments the client cannot send
                             out = {"ok": False, "error": {"message": str(e)}}
                     unrecovered = None if out.get("ok") else call["name"]
                     result.transcript.append({"role": "tool", "name": call["name"], "result": out})

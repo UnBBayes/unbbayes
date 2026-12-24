@@ -9,22 +9,22 @@
    "t1_network": "t1_n20_w10_a",
    "domain": "a vineyard",
    "type": "intercausal",
-   "text": "Suppose the labour hours of the harvest crew are low, the growth of the tractor is good and the sugar content of the north slope is abnormal. What is the probability of each state of whether there was a frost at the trellis (yes or no)?",
+   "text": "Suppose there was no frost at the trellis. What is the probability of each state of the acidity of the sprayer (poor, fair or good)?",
    "gold": {
-    "target": "trellis_frost",
+    "target": "sprayer_acidity",
     "evidence": {
-     "harvest_crew_labour_hours": "low",
-     "tractor_growth": "good",
-     "north_slope_sugar_content": "abnormal"
+     "trellis_frost": "no"
     }
    },
    "states": [
-    "yes",
-    "no"
+    "poor",
+    "fair",
+    "good"
    ],
    "truth": [
-    0.36326683,
-    0.6367332
+    0.32184035,
+    0.3253548,
+    0.35280484
    ]
   },
   {
@@ -34,24 +34,21 @@
    "t1_network": "t1_n20_w10_a",
    "domain": "a vineyard",
    "type": "causal",
-   "text": "Suppose there was no hail at the north slope, the moisture of the soil sensor is low, the labour hours of the cold store are good, the pest pressure of the trellis is low and the sugar content of the fermentation tank is low. What is the probability of each state of the labour hours of the trellis (normal or abnormal)?",
+   "text": "Suppose the growth of the cellar barrel is high and the growth of the tractor is high. What is the probability of each state of the labour hours of the cold store (low or high)?",
    "gold": {
-    "target": "trellis_labour_hours",
+    "target": "cold_store_labour_hours",
     "evidence": {
-     "north_slope_hail": "no",
-     "soil_sensor_moisture": "low",
-     "cold_store_labour_hours": "good",
-     "trellis_pest_pressure": "low",
-     "fermentation_tank_sugar_content": "low"
+     "cellar_barrel_growth": "high",
+     "tractor_growth": "high"
     }
    },
    "states": [
-    "normal",
-    "abnormal"
+    "low",
+    "high"
    ],
    "truth": [
-    0.5244161,
-    0.47558394
+    0.14699998,
+    0.853
    ]
   },
   {
@@ -61,26 +58,23 @@
    "t1_network": "t1_n20_w10_a",
    "domain": "a vineyard",
    "type": "evidential",
-   "text": "Suppose the acidity of the sprayer is poor, there was a frost at the trellis, the growth of the soil sensor is low, the sugar content of the sprayer is low and the sugar content of the north slope is normal. What is the probability of each state of the labour hours of the cold store (poor, fair or good)?",
+   "text": "Suppose there was no contamination at the north slope and there was a delay at the sprayer. What is the probability of each state of the moisture of the north slope (low, medium or high)?",
    "gold": {
-    "target": "cold_store_labour_hours",
+    "target": "north_slope_moisture",
     "evidence": {
-     "sprayer_acidity": "poor",
-     "trellis_frost": "yes",
-     "soil_sensor_growth": "low",
-     "sprayer_sugar_content": "low",
-     "north_slope_sugar_content": "normal"
+     "north_slope_contamination": "no",
+     "sprayer_delay": "yes"
     }
    },
    "states": [
-    "poor",
-    "fair",
-    "good"
+    "low",
+    "medium",
+    "high"
    ],
    "truth": [
-    0.30812833,
-    0.4287346,
-    0.26313704
+    0.3697639,
+    0.51575935,
+    0.114476755
    ]
   },
   {
@@ -90,22 +84,20 @@
    "t1_network": "t1_n20_w10_b",
    "domain": "a hospital ward",
    "type": "causal",
-   "text": "Suppose the delay of the x-ray unit is low. What is the probability of each state of the reading of the isolation room (low, medium or high)?",
+   "text": "Suppose the alert rate of the night nurse is low. What is the probability of each state of whether there was a contamination at the infusion pump (yes or no)?",
    "gold": {
-    "target": "isolation_room_reading",
+    "target": "infusion_pump_contamination",
     "evidence": {
-     "x_ray_unit_delay": "low"
+     "night_nurse_alert_rate": "low"
     }
    },
    "states": [
-    "low",
-    "medium",
-    "high"
+    "yes",
+    "no"
    ],
    "truth": [
-    0.14572398,
-    0.237319,
-    0.616957
+    0.52679825,
+    0.4732018
    ]
   },
   {
@@ -115,23 +107,21 @@
    "t1_network": "t1_n20_w10_b",
    "domain": "a hospital ward",
    "type": "causal",
-   "text": "Suppose the delay of the x-ray unit is low and the battery level of the oxygen supply is high. What is the probability of each state of the occupancy of the triage desk (low, medium or high)?",
+   "text": "Suppose the delay of the x-ray unit is low and there was a contamination at the infusion pump. What is the probability of each state of whether there was an error at the night nurse (yes or no)?",
    "gold": {
-    "target": "triage_desk_occupancy",
+    "target": "night_nurse_error",
     "evidence": {
      "x_ray_unit_delay": "low",
-     "oxygen_supply_battery_level": "high"
+     "infusion_pump_contamination": "yes"
     }
    },
    "states": [
-    "low",
-    "medium",
-    "high"
+    "yes",
+    "no"
    ],
    "truth": [
-    0.3368817,
-    0.37064916,
-    0.2924692
+    0.5518755,
+    0.4481245
    ]
   },
   {
@@ -141,14 +131,11 @@
    "t1_network": "t1_n20_w10_b",
    "domain": "a hospital ward",
    "type": "evidential",
-   "text": "Suppose the occupancy of the triage desk is medium, the battery level of the lab sample is low, there was no contamination at the infusion pump and the alert rate of the x-ray unit is medium. What is the probability of each state of the alert rate of the night nurse (poor, fair or good)?",
+   "text": "Suppose the workload of the x-ray unit is high. What is the probability of each state of the occupancy of the triage desk (poor, fair or good)?",
    "gold": {
-    "target": "night_nurse_alert_rate",
+    "target": "triage_desk_occupancy",
     "evidence": {
-     "triage_desk_occupancy": "medium",
-     "lab_sample_battery_level": "low",
-     "infusion_pump_contamination": "no",
-     "x_ray_unit_alert_rate": "medium"
+     "x_ray_unit_workload": "high"
     }
    },
    "states": [
@@ -157,9 +144,9 @@
     "good"
    ],
    "truth": [
-    0.438241,
-    0.069902785,
-    0.49185622
+    0.12670575,
+    0.2966253,
+    0.57666904
    ]
   },
   {
@@ -169,26 +156,20 @@
    "t1_network": "t1_n20_w12_a",
    "domain": "a hospital ward",
    "type": "intercausal",
-   "text": "Suppose there was an alarm at the isolation room, there was no error at the ward pharmacy, the battery level of the ward pharmacy is low, the delay of the lab sample is low and there was an alarm at the lab sample. What is the probability of each state of the battery level of the x-ray unit (low, medium or high)?",
+   "text": "Suppose the accuracy of the x-ray unit is good. What is the probability of each state of whether there was a handover mistake at the lab sample (yes or no)?",
    "gold": {
-    "target": "x_ray_unit_battery_level",
+    "target": "lab_sample_handover_mistake",
     "evidence": {
-     "isolation_room_alarm": "yes",
-     "ward_pharmacy_error": "no",
-     "ward_pharmacy_battery_level": "low",
-     "lab_sample_delay": "low",
-     "lab_sample_alarm": "yes"
+     "x_ray_unit_accuracy": "good"
     }
    },
    "states": [
-    "low",
-    "medium",
-    "high"
+    "yes",
+    "no"
    ],
    "truth": [
-    0.25289416,
-    0.35101682,
-    0.39608896
+    0.46267658,
+    0.5373234
    ]
   },
   {
@@ -198,23 +179,23 @@
    "t1_network": "t1_n20_w12_a",
    "domain": "a hospital ward",
    "type": "causal",
-   "text": "Suppose there was no handover mistake at the lab sample, the delay of the lab sample is low, the battery level of the heart monitor is high and there was an alarm at the lab sample. What is the probability of each state of whether there was an alarm at the triage desk (yes or no)?",
+   "text": "Suppose the delay of the ventilator is low, the battery level of the bed sensor is good, the delay of the lab sample is low and the accuracy of the x-ray unit is good. What is the probability of each state of the delay of the isolation room (normal or abnormal)?",
    "gold": {
-    "target": "triage_desk_alarm",
+    "target": "isolation_room_delay",
     "evidence": {
-     "lab_sample_handover_mistake": "no",
+     "ventilator_delay": "low",
+     "bed_sensor_battery_level": "good",
      "lab_sample_delay": "low",
-     "heart_monitor_battery_level": "high",
-     "lab_sample_alarm": "yes"
+     "x_ray_unit_accuracy": "good"
     }
    },
    "states": [
-    "yes",
-    "no"
+    "normal",
+    "abnormal"
    ],
    "truth": [
-    0.49927258,
-    0.5007275
+    0.8117669,
+    0.18823305
    ]
   },
   {
@@ -224,22 +205,24 @@
    "t1_network": "t1_n20_w12_a",
    "domain": "a hospital ward",
    "type": "evidential",
-   "text": "Suppose the flow rate of the oxygen supply is low. What is the probability of each state of the battery level of the bed sensor (low, medium or high)?",
+   "text": "Suppose the flow rate of the oxygen supply is fair, there was no alarm at the night nurse, the occupancy of the blood pressure monitor is low, the flow rate of the lab sample is medium and there was an alarm at the isolation room. What is the probability of each state of the workload of the triage desk (normal or abnormal)?",
    "gold": {
-    "target": "bed_sensor_battery_level",
+    "target": "triage_desk_workload",
     "evidence": {
-     "oxygen_supply_flow_rate": "low"
+     "oxygen_supply_flow_rate": "fair",
+     "night_nurse_alarm": "no",
+     "blood_pressure_monitor_occupancy": "low",
+     "lab_sample_flow_rate": "medium",
+     "isolation_room_alarm": "yes"
     }
    },
    "states": [
-    "low",
-    "medium",
-    "high"
+    "normal",
+    "abnormal"
    ],
    "truth": [
-    0.113584995,
-    0.8268043,
-    0.05961066
+    0.92469996,
+    0.07530004
    ]
   },
   {
@@ -249,13 +232,14 @@
    "t1_network": "t1_n20_w12_a",
    "domain": "a hospital ward",
    "type": "causal",
-   "text": "Suppose the battery level of the bed sensor is medium, the workload of the triage desk is high and the flow rate of the lab sample is abnormal. What is the probability of each state of the delay of the lab sample (low or high)?",
+   "text": "Suppose there was an alarm at the lab sample, the battery level of the bed sensor is fair, the workload of the triage desk is abnormal and the flow rate of the lab sample is medium. What is the probability of each state of the delay of the lab sample (low or high)?",
    "gold": {
     "target": "lab_sample_delay",
     "evidence": {
-     "bed_sensor_battery_level": "medium",
-     "triage_desk_workload": "high",
-     "lab_sample_flow_rate": "abnormal"
+     "lab_sample_alarm": "yes",
+     "bed_sensor_battery_level": "fair",
+     "triage_desk_workload": "abnormal",
+     "lab_sample_flow_rate": "medium"
     }
    },
    "states": [
@@ -263,8 +247,8 @@
     "high"
    ],
    "truth": [
-    0.15367699,
-    0.846323
+    0.58400005,
+    0.41600004
    ]
   },
   {
@@ -274,15 +258,15 @@
    "t1_network": "t1_n20_w12_b",
    "domain": "an online shop",
    "type": "evidential",
-   "text": "Suppose the load of the image cache is good, there was no bug at the order database, the memory use of the payment gateway is normal, the uptime of the search service is poor and there was an outage at the support chat. What is the probability of each state of whether there was an attack at the checkout page (yes or no)?",
+   "text": "Suppose the conversion of the recommendation engine is high, the load of the ad campaign is good, the conversion of the mobile app is low, the queue length of the email queue is normal and the load of the email queue is low. What is the probability of each state of whether there was a bug at the image cache (yes or no)?",
    "gold": {
-    "target": "checkout_page_attack",
+    "target": "image_cache_bug",
     "evidence": {
-     "image_cache_load": "good",
-     "order_database_bug": "no",
-     "payment_gateway_memory_use": "normal",
-     "search_service_uptime": "poor",
-     "support_chat_outage": "yes"
+     "recommendation_engine_conversion": "high",
+     "ad_campaign_load": "good",
+     "mobile_app_conversion": "low",
+     "email_queue_queue_length": "normal",
+     "email_queue_load": "low"
     }
    },
    "states": [
@@ -290,8 +274,8 @@
     "no"
    ],
    "truth": [
-    0.54975545,
-    0.45024455
+    0.65153056,
+    0.34846938
    ]
   },
   {
@@ -301,11 +285,11 @@
    "t1_network": "t1_n20_w12_b",
    "domain": "an online shop",
    "type": "intercausal",
-   "text": "Suppose the conversion of the mobile app is high. What is the probability of each state of whether there was a bug at the order database (yes or no)?",
+   "text": "Suppose the uptime of the search service is good. What is the probability of each state of whether there was an attack at the checkout page (yes or no)?",
    "gold": {
-    "target": "order_database_bug",
+    "target": "checkout_page_attack",
     "evidence": {
-     "mobile_app_conversion": "high"
+     "search_service_uptime": "good"
     }
    },
    "states": [
@@ -313,8 +297,8 @@
     "no"
    ],
    "truth": [
-    0.61383414,
-    0.3861659
+    0.41733685,
+    0.5826632
    ]
   },
   {
@@ -324,25 +308,23 @@
    "t1_network": "t1_n20_w12_b",
    "domain": "an online shop",
    "type": "causal",
-   "text": "Suppose the queue length of the support chat is fair, the load of the support chat is low, there was an outage at the mobile app and there was a bad deploy at the support chat. What is the probability of each state of the conversion of the email queue (low, medium or high)?",
+   "text": "Suppose the queue length of the support chat is fair, there was an outage at the mobile app, the load of the support chat is low and the load of the image cache is low. What is the probability of each state of the memory use of the payment gateway (low or high)?",
    "gold": {
-    "target": "email_queue_conversion",
+    "target": "payment_gateway_memory_use",
     "evidence": {
      "support_chat_queue_length": "fair",
-     "support_chat_load": "low",
      "mobile_app_outage": "yes",
-     "support_chat_bad_deploy": "yes"
+     "support_chat_load": "low",
+     "image_cache_load": "low"
     }
    },
    "states": [
     "low",
-    "medium",
     "high"
    ],
    "truth": [
-    0.4035172,
-    0.30332112,
-    0.2931617
+    0.38739696,
+    0.612603
    ]
   },
   {
@@ -352,13 +334,13 @@
    "t1_network": "t1_n20_w12_b",
    "domain": "an online shop",
    "type": "evidential",
-   "text": "Suppose the conversion of the email queue is medium, there was no bug at the order database and the queue length of the email queue is high. What is the probability of each state of whether there was a bug at the image cache (yes or no)?",
+   "text": "Suppose the memory use of the payment gateway is high, there was no attack at the checkout page and there was a bug at the image cache. What is the probability of each state of whether there was a bad deploy at the support chat (yes or no)?",
    "gold": {
-    "target": "image_cache_bug",
+    "target": "support_chat_bad_deploy",
     "evidence": {
-     "email_queue_conversion": "medium",
-     "order_database_bug": "no",
-     "email_queue_queue_length": "high"
+     "payment_gateway_memory_use": "high",
+     "checkout_page_attack": "no",
+     "image_cache_bug": "yes"
     }
    },
    "states": [
@@ -366,8 +348,8 @@
     "no"
    ],
    "truth": [
-    0.6334032,
-    0.36659682
+    0.42941228,
+    0.57058775
    ]
   },
   {
@@ -377,25 +359,23 @@
    "t1_network": "t1_n20_w15_a",
    "domain": "a bottling plant",
    "type": "causal",
-   "text": "Suppose the vibration of the label printer is good, the wear of the cooling pump is high, the noise of the conveyor belt is medium and the power draw of the label printer is low. What is the probability of each state of the wear of the mixing vat (low, medium or high)?",
+   "text": "Suppose the temperature of the label printer is fair, the temperature of the filling valve is low, the pressure of the label printer is fair and there was a power cut at the air compressor. What is the probability of each state of the power draw of the label printer (low or high)?",
    "gold": {
-    "target": "mixing_vat_wear",
+    "target": "label_printer_power_draw",
     "evidence": {
-     "label_printer_vibration": "good",
-     "cooling_pump_wear": "high",
-     "conveyor_belt_noise": "medium",
-     "label_printer_power_draw": "low"
+     "label_printer_temperature": "fair",
+     "filling_valve_temperature": "low",
+     "label_printer_pressure": "fair",
+     "air_compressor_power_cut": "yes"
     }
    },
    "states": [
     "low",
-    "medium",
     "high"
    ],
    "truth": [
-    0.40164316,
-    0.2882641,
-    0.3100927
+    0.83415717,
+    0.16584282
    ]
   },
   {
@@ -405,26 +385,20 @@
    "t1_network": "t1_n20_w15_a",
    "domain": "a bottling plant",
    "type": "evidential",
-   "text": "Suppose the humidity of the capping machine is abnormal, the wear of the label printer is low, the vibration of the air compressor is high, the temperature of the conveyor belt is low and the power draw of the boiler is fair. What is the probability of each state of the throughput of the quality scanner (low, medium or high)?",
+   "text": "Suppose the wear of the label printer is high. What is the probability of each state of whether there was a leak at the conveyor belt (yes or no)?",
    "gold": {
-    "target": "quality_scanner_throughput",
+    "target": "conveyor_belt_leak",
     "evidence": {
-     "capping_machine_humidity": "abnormal",
-     "label_printer_wear": "low",
-     "air_compressor_vibration": "high",
-     "conveyor_belt_temperature": "low",
-     "boiler_power_draw": "fair"
+     "label_printer_wear": "high"
     }
    },
    "states": [
-    "low",
-    "medium",
-    "high"
+    "yes",
+    "no"
    ],
    "truth": [
-    0.35745198,
-    0.31497645,
-    0.32757154
+    0.639114,
+    0.36088598
    ]
   },
   {
@@ -434,14 +408,13 @@
    "t1_network": "t1_n20_w15_a",
    "domain": "a bottling plant",
    "type": "causal",
-   "text": "Suppose the temperature of the label printer is high, the wear of the mixing vat is low, the temperature of the filling valve is high and the power draw of the label printer is high. What is the probability of each state of the wear of the quality scanner (low or high)?",
+   "text": "Suppose there was no jam at the boiler, the temperature of the label printer is good and the vibration of the label printer is medium. What is the probability of each state of the temperature of the filling valve (low or high)?",
    "gold": {
-    "target": "quality_scanner_wear",
+    "target": "filling_valve_temperature",
     "evidence": {
-     "label_printer_temperature": "high",
-     "mixing_vat_wear": "low",
-     "filling_valve_temperature": "high",
-     "label_printer_power_draw": "high"
+     "boiler_jam": "no",
+     "label_printer_temperature": "good",
+     "label_printer_vibration": "medium"
     }
    },
    "states": [
@@ -449,8 +422,8 @@
     "high"
    ],
    "truth": [
-    0.5758873,
-    0.42411268
+    0.047000006,
+    0.95299995
    ]
   },
   {
@@ -460,22 +433,22 @@
    "t1_network": "t1_n20_w15_a",
    "domain": "a bottling plant",
    "type": "evidential",
-   "text": "Suppose the temperature of the conveyor belt is high. What is the probability of each state of the vibration of the air compressor (low, medium or high)?",
+   "text": "Suppose the humidity of the water filter is good. What is the probability of each state of the pressure of the label printer (poor, fair or good)?",
    "gold": {
-    "target": "air_compressor_vibration",
+    "target": "label_printer_pressure",
     "evidence": {
-     "conveyor_belt_temperature": "high"
+     "water_filter_humidity": "good"
     }
    },
    "states": [
-    "low",
-    "medium",
-    "high"
+    "poor",
+    "fair",
+    "good"
    ],
    "truth": [
-    0.35629314,
-    0.30349803,
-    0.34020883
+    0.42194617,
+    0.29980195,
+    0.2782519
    ]
   },
   {
@@ -485,14 +458,14 @@
    "t1_network": "t1_n20_w15_b",
    "domain": "an online shop",
    "type": "intercausal",
-   "text": "Suppose the load of the mobile app is medium, the load of the order database is good, the latency of the login service is low, the uptime of the image cache is low and the conversion of the email queue is high. What is the probability of each state of the error rate of the recommendation engine (poor, fair or good)?",
+   "text": "Suppose the memory use of the email queue is abnormal, the load of the mobile app is good, the queue length of the email queue is low, the error rate of the recommendation engine is low and the conversion of the email queue is high. What is the probability of each state of the error rate of the mobile app (poor, fair or good)?",
    "gold": {
-    "target": "recommendation_engine_error_rate",
+    "target": "mobile_app_error_rate",
     "evidence": {
-     "mobile_app_load": "medium",
-     "order_database_load": "good",
-     "login_service_latency": "low",
-     "image_cache_uptime": "low",
+     "email_queue_memory_use": "abnormal",
+     "mobile_app_load": "good",
+     "email_queue_queue_length": "low",
+     "recommendation_engine_error_rate": "low",
      "email_queue_conversion": "high"
     }
    },
@@ -502,9 +475,9 @@
     "good"
    ],
    "truth": [
-    0.38340056,
-    0.35615918,
-    0.2604403
+    0.4934182,
+    0.13564369,
+    0.37093812
    ]
   },
   {
@@ -528,8 +501,8 @@
     "high"
    ],
    "truth": [
-    0.15058598,
-    0.84941393
+    0.311,
+    0.689
    ]
   },
   {
@@ -539,22 +512,20 @@
    "t1_network": "t1_n20_w2_a",
    "domain": "an online shop",
    "type": "evidential",
-   "text": "Suppose the queue length of the support chat is high, the latency of the login service is medium and the traffic of the mobile app is low. What is the probability of each state of the traffic of the support chat (low or high)?",
+   "text": "Suppose the latency of the warehouse feed is medium. What is the probability of each state of the conversion of the support chat (normal or abnormal)?",
    "gold": {
-    "target": "support_chat_traffic",
+    "target": "support_chat_conversion",
     "evidence": {
-     "support_chat_queue_length": "high",
-     "login_service_latency": "medium",
-     "mobile_app_traffic": "low"
+     "warehouse_feed_latency": "medium"
     }
    },
    "states": [
-    "low",
-    "high"
+    "normal",
+    "abnormal"
    ],
    "truth": [
-    0.9362525,
-    0.06374766
+    0.35772473,
+    0.64227533
    ]
   },
   {
@@ -564,22 +535,21 @@
    "t1_network": "t1_n20_w2_a",
    "domain": "an online shop",
    "type": "causal",
-   "text": "Suppose the queue length of the warehouse feed is medium. What is the probability of each state of the conversion of the email queue (poor, fair or good)?",
+   "text": "Suppose the queue length of the warehouse feed is high and the memory use of the mobile app is medium. What is the probability of each state of the latency of the ad campaign (low or high)?",
    "gold": {
-    "target": "email_queue_conversion",
+    "target": "ad_campaign_latency",
     "evidence": {
-     "warehouse_feed_queue_length": "medium"
+     "warehouse_feed_queue_length": "high",
+     "mobile_app_memory_use": "medium"
     }
    },
    "states": [
-    "poor",
-    "fair",
-    "good"
+    "low",
+    "high"
    ],
    "truth": [
-    0.11262542,
-    0.36018527,
-    0.5271893
+    0.366,
+    0.634
    ]
   },
   {
@@ -589,20 +559,22 @@
    "t1_network": "t1_n20_w2_a",
    "domain": "an online shop",
    "type": "evidential",
-   "text": "Suppose the queue length of the email queue is high. What is the probability of each state of the traffic of the support chat (low or high)?",
+   "text": "Suppose the latency of the login service is medium. What is the probability of each state of the queue length of the support chat (low, medium or high)?",
    "gold": {
-    "target": "support_chat_traffic",
+    "target": "support_chat_queue_length",
     "evidence": {
-     "email_queue_queue_length": "high"
+     "login_service_latency": "medium"
     }
    },
    "states": [
     "low",
+    "medium",
     "high"
    ],
    "truth": [
-    0.79832864,
-    0.20167169
+    0.0981043,
+    0.7839026,
+    0.11799308
    ]
   },
   {
@@ -629,9 +601,9 @@
     "good"
    ],
    "truth": [
-    0.0625199,
-    0.5153011,
-    0.42217898
+    0.46123224,
+    0.05760228,
+    0.4811654
    ]
   },
   {
@@ -653,8 +625,8 @@
     "no"
    ],
    "truth": [
-    0.6255839,
-    0.37441614
+    0.7219225,
+    0.2780775
    ]
   },
   {
@@ -679,8 +651,8 @@
     "no"
    ],
    "truth": [
-    0.4800004,
-    0.5199996
+    0.3218354,
+    0.6781646
    ]
   },
   {
@@ -705,9 +677,9 @@
     "good"
    ],
    "truth": [
-    0.06251499,
-    0.70945996,
-    0.22802499
+    0.06,
+    0.371,
+    0.569
    ]
   },
   {
@@ -717,11 +689,11 @@
    "t1_network": "t1_n20_w4_a",
    "domain": "a hospital ward",
    "type": "evidential",
-   "text": "Suppose the accuracy of the night nurse is low. What is the probability of each state of the occupancy of the lab sample (normal or abnormal)?",
+   "text": "Suppose the battery level of the oxygen supply is low. What is the probability of each state of the delay of the heart monitor (normal or abnormal)?",
    "gold": {
-    "target": "lab_sample_occupancy",
+    "target": "heart_monitor_delay",
     "evidence": {
-     "night_nurse_accuracy": "low"
+     "oxygen_supply_battery_level": "low"
     }
    },
    "states": [
@@ -729,8 +701,8 @@
     "abnormal"
    ],
    "truth": [
-    0.6632305,
-    0.33676946
+    0.44833738,
+    0.55166256
    ]
   },
   {
@@ -740,15 +712,15 @@
    "t1_network": "t1_n20_w4_a",
    "domain": "a hospital ward",
    "type": "intercausal",
-   "text": "Suppose the flow rate of the infusion pump is low, the workload of the x-ray unit is abnormal, the delay of the ward pharmacy is normal, the accuracy of the night nurse is high and the delay of the heart monitor is good. What is the probability of each state of the occupancy of the lab sample (normal or abnormal)?",
+   "text": "Suppose there was an alarm at the lab sample, the battery level of the lab sample is fair, the delay of the ventilator is poor, the battery level of the oxygen supply is high and the occupancy of the heart monitor is good. What is the probability of each state of the delay of the heart monitor (normal or abnormal)?",
    "gold": {
-    "target": "lab_sample_occupancy",
+    "target": "heart_monitor_delay",
     "evidence": {
-     "infusion_pump_flow_rate": "low",
-     "x_ray_unit_workload": "abnormal",
-     "ward_pharmacy_delay": "normal",
-     "night_nurse_accuracy": "high",
-     "heart_monitor_delay": "good"
+     "lab_sample_alarm": "yes",
+     "lab_sample_battery_level": "fair",
+     "ventilator_delay": "poor",
+     "oxygen_supply_battery_level": "high",
+     "heart_monitor_occupancy": "good"
     }
    },
    "states": [
@@ -756,8 +728,8 @@
     "abnormal"
    ],
    "truth": [
-    0.15160787,
-    0.8483921
+    0.62818027,
+    0.37181973
    ]
   },
   {
@@ -767,23 +739,21 @@
    "t1_network": "t1_n20_w4_a",
    "domain": "a hospital ward",
    "type": "intercausal",
-   "text": "Suppose the delay of the ventilator is low and the workload of the x-ray unit is normal. What is the probability of each state of the workload of the isolation room (low, medium or high)?",
+   "text": "Suppose there was a contamination at the night nurse and the battery level of the lab sample is poor. What is the probability of each state of whether there was a failure at the ventilator (yes or no)?",
    "gold": {
-    "target": "isolation_room_workload",
+    "target": "ventilator_failure",
     "evidence": {
-     "ventilator_delay": "low",
-     "x_ray_unit_workload": "normal"
+     "night_nurse_contamination": "yes",
+     "lab_sample_battery_level": "poor"
     }
    },
    "states": [
-    "low",
-    "medium",
-    "high"
+    "yes",
+    "no"
    ],
    "truth": [
-    0.25538096,
-    0.1656138,
-    0.5790053
+    0.39475936,
+    0.6052407
    ]
   },
   {
@@ -793,14 +763,14 @@
    "t1_network": "t1_n20_w4_b",
    "domain": "an online shop",
    "type": "causal",
-   "text": "Suppose the latency of the mobile app is fair, the queue length of the recommendation engine is high, the memory use of the checkout page is low and there was no outage at the mobile app. What is the probability of each state of the queue length of the ad campaign (poor, fair or good)?",
+   "text": "Suppose the latency of the mobile app is fair, the queue length of the recommendation engine is good, there was no outage at the mobile app and there was an overload at the ad campaign. What is the probability of each state of the load of the login service (poor, fair or good)?",
    "gold": {
-    "target": "ad_campaign_queue_length",
+    "target": "login_service_load",
     "evidence": {
      "mobile_app_latency": "fair",
-     "recommendation_engine_queue_length": "high",
-     "checkout_page_memory_use": "low",
-     "mobile_app_outage": "no"
+     "recommendation_engine_queue_length": "good",
+     "mobile_app_outage": "no",
+     "ad_campaign_overload": "yes"
     }
    },
    "states": [
@@ -809,9 +779,9 @@
     "good"
    ],
    "truth": [
-    0.16085906,
-    0.47319305,
-    0.36594793
+    0.23379669,
+    0.5418954,
+    0.22430801
    ]
   },
   {
@@ -821,15 +791,13 @@
    "t1_network": "t1_n20_w4_b",
    "domain": "an online shop",
    "type": "intercausal",
-   "text": "Suppose the memory use of the recommendation engine is poor, the load of the image cache is high, the conversion of the email queue is medium, the load of the login service is high and the traffic of the mobile app is medium. What is the probability of each state of the traffic of the email queue (poor, fair or good)?",
+   "text": "Suppose the memory use of the image cache is normal, the memory use of the mobile app is medium and there was no outage at the mobile app. What is the probability of each state of the memory use of the checkout page (poor, fair or good)?",
    "gold": {
-    "target": "email_queue_traffic",
+    "target": "checkout_page_memory_use",
     "evidence": {
-     "recommendation_engine_memory_use": "poor",
-     "image_cache_load": "high",
-     "email_queue_conversion": "medium",
-     "login_service_load": "high",
-     "mobile_app_traffic": "medium"
+     "image_cache_memory_use": "normal",
+     "mobile_app_memory_use": "medium",
+     "mobile_app_outage": "no"
     }
    },
    "states": [
@@ -838,9 +806,9 @@
     "good"
    ],
    "truth": [
-    0.36108947,
-    0.40086085,
-    0.23804973
+    0.12854965,
+    0.3992306,
+    0.47221977
    ]
   },
   {
@@ -850,22 +818,24 @@
    "t1_network": "t1_n20_w4_b",
    "domain": "an online shop",
    "type": "causal",
-   "text": "Suppose the latency of the mobile app is poor, the queue length of the recommendation engine is low and the memory use of the checkout page is low. What is the probability of each state of the load of the ad campaign (low or high)?",
+   "text": "Suppose the queue length of the recommendation engine is poor, there was an outage at the mobile app and there was an overload at the ad campaign. What is the probability of each state of the load of the ad campaign (poor, fair or good)?",
    "gold": {
     "target": "ad_campaign_load",
     "evidence": {
-     "mobile_app_latency": "poor",
-     "recommendation_engine_queue_length": "low",
-     "checkout_page_memory_use": "low"
+     "recommendation_engine_queue_length": "poor",
+     "mobile_app_outage": "yes",
+     "ad_campaign_overload": "yes"
     }
    },
    "states": [
-    "low",
-    "high"
+    "poor",
+    "fair",
+    "good"
    ],
    "truth": [
-    0.72846913,
-    0.27153093
+    0.22141418,
+    0.30767214,
+    0.47091365
    ]
   },
   {
@@ -875,23 +845,21 @@
    "t1_network": "t1_n20_w6_a",
    "domain": "a hospital ward",
    "type": "intercausal",
-   "text": "Suppose the reading of the heart monitor is medium and the delay of the heart monitor is good. What is the probability of each state of the alert rate of the lab sample (low, medium or high)?",
+   "text": "Suppose the reading of the isolation room is high and the battery level of the oxygen supply is good. What is the probability of each state of whether there was a contamination at the ventilator (yes or no)?",
    "gold": {
-    "target": "lab_sample_alert_rate",
+    "target": "ventilator_contamination",
     "evidence": {
-     "heart_monitor_reading": "medium",
-     "heart_monitor_delay": "good"
+     "isolation_room_reading": "high",
+     "oxygen_supply_battery_level": "good"
     }
    },
    "states": [
-    "low",
-    "medium",
-    "high"
+    "yes",
+    "no"
    ],
    "truth": [
-    0.25862554,
-    0.43571758,
-    0.30565697
+    0.4433685,
+    0.5566315
    ]
   },
   {
@@ -901,12 +869,12 @@
    "t1_network": "t1_n20_w6_a",
    "domain": "a hospital ward",
    "type": "evidential",
-   "text": "Suppose the reading of the isolation room is abnormal and the delay of the heart monitor is fair. What is the probability of each state of the flow rate of the infusion pump (low or high)?",
+   "text": "Suppose the reading of the heart monitor is poor and there was no contamination at the ventilator. What is the probability of each state of the flow rate of the infusion pump (low or high)?",
    "gold": {
     "target": "infusion_pump_flow_rate",
     "evidence": {
-     "isolation_room_reading": "abnormal",
-     "heart_monitor_delay": "fair"
+     "heart_monitor_reading": "poor",
+     "ventilator_contamination": "no"
     }
    },
    "states": [
@@ -914,8 +882,8 @@
     "high"
    ],
    "truth": [
-    0.6337331,
-    0.36626685
+    0.40470737,
+    0.5952926
    ]
   },
   {
@@ -925,21 +893,20 @@
    "t1_network": "t1_n20_w6_a",
    "domain": "a hospital ward",
    "type": "intercausal",
-   "text": "Suppose there was no shortage at the triage desk and the alert rate of the lab sample is high. What is the probability of each state of the flow rate of the infusion pump (low or high)?",
+   "text": "Suppose the battery level of the infusion pump is low. What is the probability of each state of whether there was a failure at the oxygen supply (yes or no)?",
    "gold": {
-    "target": "infusion_pump_flow_rate",
+    "target": "oxygen_supply_failure",
     "evidence": {
-     "triage_desk_shortage": "no",
-     "lab_sample_alert_rate": "high"
+     "infusion_pump_battery_level": "low"
     }
    },
    "states": [
-    "low",
-    "high"
+    "yes",
+    "no"
    ],
    "truth": [
-    0.59410197,
-    0.40589803
+    0.758765,
+    0.241235
    ]
   },
   {
@@ -949,20 +916,21 @@
    "t1_network": "t1_n20_w6_a",
    "domain": "a hospital ward",
    "type": "causal",
-   "text": "Suppose there was an alarm at the x-ray unit. What is the probability of each state of the battery level of the ventilator (low or high)?",
+   "text": "Suppose there was an alarm at the x-ray unit and the flow rate of the infusion pump is low. What is the probability of each state of whether there was a contamination at the ventilator (yes or no)?",
    "gold": {
-    "target": "ventilator_battery_level",
+    "target": "ventilator_contamination",
     "evidence": {
-     "x_ray_unit_alarm": "yes"
+     "x_ray_unit_alarm": "yes",
+     "infusion_pump_flow_rate": "low"
     }
    },
    "states": [
-    "low",
-    "high"
+    "yes",
+    "no"
    ],
    "truth": [
-    0.28011602,
-    0.7198841
+    0.61939037,
+    0.38060972
    ]
   },
   {
@@ -972,20 +940,22 @@
    "t1_network": "t1_n20_w6_b",
    "domain": "a vineyard",
    "type": "evidential",
-   "text": "Suppose the temperature of the irrigation line is good. What is the probability of each state of the sugar content of the fermentation tank (low or high)?",
+   "text": "Suppose the pest pressure of the sprayer is low. What is the probability of each state of the moisture of the weather station (poor, fair or good)?",
    "gold": {
-    "target": "fermentation_tank_sugar_content",
+    "target": "weather_station_moisture",
     "evidence": {
-     "irrigation_line_temperature": "good"
+     "sprayer_pest_pressure": "low"
     }
    },
    "states": [
-    "low",
-    "high"
+    "poor",
+    "fair",
+    "good"
    ],
    "truth": [
-    0.4678148,
-    0.5321852
+    0.51067597,
+    0.3669775,
+    0.12234655
    ]
   },
   {
@@ -995,20 +965,25 @@
    "t1_network": "t1_n20_w6_b",
    "domain": "a vineyard",
    "type": "causal",
-   "text": "Suppose the moisture of the tractor is medium. What is the probability of each state of whether there was a delay at the weather station (yes or no)?",
+   "text": "Suppose the temperature of the cellar barrel is high, the moisture of the soil sensor is good, the temperature of the soil sensor is low and the moisture of the sprayer is low. What is the probability of each state of the pest pressure of the sprayer (low, medium or high)?",
    "gold": {
-    "target": "weather_station_delay",
+    "target": "sprayer_pest_pressure",
     "evidence": {
-     "tractor_moisture": "medium"
+     "cellar_barrel_temperature": "high",
+     "soil_sensor_moisture": "good",
+     "soil_sensor_temperature": "low",
+     "sprayer_moisture": "low"
     }
    },
    "states": [
-    "yes",
-    "no"
+    "low",
+    "medium",
+    "high"
    ],
    "truth": [
-    0.5429167,
-    0.45708323
+    0.40248954,
+    0.30567127,
+    0.29183918
    ]
   },
   {
@@ -1018,22 +993,23 @@
    "t1_network": "t1_n20_w6_b",
    "domain": "a vineyard",
    "type": "evidential",
-   "text": "Suppose the moisture of the trellis is high. What is the probability of each state of the temperature of the harvest crew (low, medium or high)?",
+   "text": "Suppose the pest pressure of the sprayer is high and the labour hours of the soil sensor are normal. What is the probability of each state of the moisture of the soil sensor (poor, fair or good)?",
    "gold": {
-    "target": "harvest_crew_temperature",
+    "target": "soil_sensor_moisture",
     "evidence": {
-     "trellis_moisture": "high"
+     "sprayer_pest_pressure": "high",
+     "soil_sensor_labour_hours": "normal"
     }
    },
    "states": [
-    "low",
-    "medium",
-    "high"
+    "poor",
+    "fair",
+    "good"
    ],
    "truth": [
-    0.4015789,
-    0.352682,
-    0.24573907
+    0.4437276,
+    0.041664165,
+    0.51460814
    ]
   },
   {
@@ -1043,26 +1019,25 @@
    "t1_network": "t1_n20_w6_b",
    "domain": "a vineyard",
    "type": "intercausal",
-   "text": "Suppose the temperature of the cellar barrel is low, the labour hours of the soil sensor are low, the growth of the soil sensor is normal, the sugar content of the irrigation line is high and the moisture of the tractor is low. What is the probability of each state of the moisture of the soil sensor (poor, fair or good)?",
+   "text": "Suppose the temperature of the harvest crew is high, the labour hours of the soil sensor are normal, the yield of the north slope is medium and the moisture of the trellis is normal. What is the probability of each state of the sugar content of the fermentation tank (low, medium or high)?",
    "gold": {
-    "target": "soil_sensor_moisture",
+    "target": "fermentation_tank_sugar_content",
     "evidence": {
-     "cellar_barrel_temperature": "low",
-     "soil_sensor_labour_hours": "low",
-     "soil_sensor_growth": "normal",
-     "irrigation_line_sugar_content": "high",
-     "tractor_moisture": "low"
+     "harvest_crew_temperature": "high",
+     "soil_sensor_labour_hours": "normal",
+     "north_slope_yield": "medium",
+     "trellis_moisture": "normal"
     }
    },
    "states": [
-    "poor",
-    "fair",
-    "good"
+    "low",
+    "medium",
+    "high"
    ],
    "truth": [
-    0.07330848,
-    0.8904519,
-    0.036239658
+    0.2630396,
+    0.5484866,
+    0.18847375
    ]
   },
   {
@@ -1072,12 +1047,12 @@
    "t1_network": "t1_n20_w8_a",
    "domain": "an online shop",
    "type": "evidential",
-   "text": "Suppose the error rate of the email queue is low and the latency of the order database is high. What is the probability of each state of the memory use of the recommendation engine (poor, fair or good)?",
+   "text": "Suppose there was a bad deploy at the mobile app and the traffic of the order database is high. What is the probability of each state of the memory use of the recommendation engine (poor, fair or good)?",
    "gold": {
     "target": "recommendation_engine_memory_use",
     "evidence": {
-     "email_queue_error_rate": "low",
-     "order_database_latency": "high"
+     "mobile_app_bad_deploy": "yes",
+     "order_database_traffic": "high"
     }
    },
    "states": [
@@ -1086,9 +1061,9 @@
     "good"
    ],
    "truth": [
-    0.3277919,
-    0.31963414,
-    0.35257393
+    0.43907315,
+    0.25564542,
+    0.30528134
    ]
   },
   {
@@ -1098,23 +1073,25 @@
    "t1_network": "t1_n20_w8_a",
    "domain": "an online shop",
    "type": "intercausal",
-   "text": "Suppose the conversion of the email queue is low, the latency of the order database is low, the load of the search service is medium and the load of the recommendation engine is normal. What is the probability of each state of the conversion of the checkout page (low or high)?",
+   "text": "Suppose the conversion of the email queue is low, the error rate of the email queue is low, the conversion of the checkout page is high and the memory use of the ad campaign is low. What is the probability of each state of the latency of the order database (poor, fair or good)?",
    "gold": {
-    "target": "checkout_page_conversion",
+    "target": "order_database_latency",
     "evidence": {
      "email_queue_conversion": "low",
-     "order_database_latency": "low",
-     "search_service_load": "medium",
-     "recommendation_engine_load": "normal"
+     "email_queue_error_rate": "low",
+     "checkout_page_conversion": "high",
+     "ad_campaign_memory_use": "low"
     }
    },
    "states": [
-    "low",
-    "high"
+    "poor",
+    "fair",
+    "good"
    ],
    "truth": [
-    0.44895107,
-    0.551049
+    0.30144972,
+    0.38479692,
+    0.31375337
    ]
   },
   {
@@ -1124,11 +1101,11 @@
    "t1_network": "t1_n20_w8_a",
    "domain": "an online shop",
    "type": "causal",
-   "text": "Suppose the conversion of the support chat is low. What is the probability of each state of the error rate of the email queue (low or high)?",
+   "text": "Suppose the conversion of the payment gateway is high. What is the probability of each state of the traffic of the order database (low or high)?",
    "gold": {
-    "target": "email_queue_error_rate",
+    "target": "order_database_traffic",
     "evidence": {
-     "support_chat_conversion": "low"
+     "payment_gateway_conversion": "high"
     }
    },
    "states": [
@@ -1136,8 +1113,8 @@
     "high"
    ],
    "truth": [
-    0.5182014,
-    0.4817986
+    0.49448505,
+    0.50551504
    ]
   },
   {
@@ -1147,21 +1124,22 @@
    "t1_network": "t1_n20_w8_a",
    "domain": "an online shop",
    "type": "evidential",
-   "text": "Suppose the conversion of the email queue is low and the load of the recommendation engine is normal. What is the probability of each state of the conversion of the payment gateway (normal or abnormal)?",
+   "text": "Suppose the conversion of the checkout page is low. What is the probability of each state of the conversion of the payment gateway (low, medium or high)?",
    "gold": {
     "target": "payment_gateway_conversion",
     "evidence": {
-     "email_queue_conversion": "low",
-     "recommendation_engine_load": "normal"
+     "checkout_page_conversion": "low"
     }
    },
    "states": [
-    "normal",
-    "abnormal"
+    "low",
+    "medium",
+    "high"
    ],
    "truth": [
-    0.8924043,
-    0.10759577
+    0.10413412,
+    0.66045785,
+    0.23540798
    ]
   },
   {
@@ -1171,11 +1149,11 @@
    "t1_network": "t1_n20_w8_b",
    "domain": "an online shop",
    "type": "evidential",
-   "text": "Suppose the uptime of the login service is poor. What is the probability of each state of the latency of the checkout page (normal or abnormal)?",
+   "text": "Suppose the memory use of the order database is normal. What is the probability of each state of the memory use of the mobile app (normal or abnormal)?",
    "gold": {
-    "target": "checkout_page_latency",
+    "target": "mobile_app_memory_use",
     "evidence": {
-     "login_service_uptime": "poor"
+     "order_database_memory_use": "normal"
     }
    },
    "states": [
@@ -1183,8 +1161,8 @@
     "abnormal"
    ],
    "truth": [
-    0.58851296,
-    0.4114871
+    0.53564477,
+    0.4643555
    ]
   },
   {
@@ -1194,23 +1172,26 @@
    "t1_network": "t1_n20_w8_b",
    "domain": "an online shop",
    "type": "intercausal",
-   "text": "Suppose the latency of the checkout page is normal, there was no overload at the payment gateway, the memory use of the order database is high and there was no overload at the login service. What is the probability of each state of the error rate of the checkout page (low or high)?",
+   "text": "Suppose the memory use of the mobile app is normal, the queue length of the support chat is fair, the memory use of the order database is abnormal, the traffic of the recommendation engine is high and the error rate of the checkout page is medium. What is the probability of each state of the conversion of the image cache (low, medium or high)?",
    "gold": {
-    "target": "checkout_page_error_rate",
+    "target": "image_cache_conversion",
     "evidence": {
-     "checkout_page_latency": "normal",
-     "payment_gateway_overload": "no",
-     "order_database_memory_use": "high",
-     "login_service_overload": "no"
+     "mobile_app_memory_use": "normal",
+     "support_chat_queue_length": "fair",
+     "order_database_memory_use": "abnormal",
+     "recommendation_engine_traffic": "high",
+     "checkout_page_error_rate": "medium"
     }
    },
    "states": [
     "low",
+    "medium",
     "high"
    ],
    "truth": [
-    0.5299816,
-    0.4700184
+    0.26359838,
+    0.38888466,
+    0.34751698
    ]
   },
   {
@@ -1220,23 +1201,21 @@
    "t1_network": "t1_n50_w10_a",
    "domain": "a hospital ward",
    "type": "intercausal",
-   "text": "Suppose there was no handover mistake at the oxygen supply and the flow rate of the oxygen supply is abnormal. What is the probability of each state of the workload of the x-ray unit (low, medium or high)?",
+   "text": "Suppose the delay of the night nurse is medium and the battery level of the infusion pump is good. What is the probability of each state of the flow rate of the oxygen supply (low or high)?",
    "gold": {
-    "target": "x_ray_unit_workload",
+    "target": "oxygen_supply_flow_rate",
     "evidence": {
-     "oxygen_supply_handover_mistake": "no",
-     "oxygen_supply_flow_rate": "abnormal"
+     "night_nurse_delay": "medium",
+     "infusion_pump_battery_level": "good"
     }
    },
    "states": [
     "low",
-    "medium",
     "high"
    ],
    "truth": [
-    0.35774216,
-    0.3367964,
-    0.3054614
+    0.38224143,
+    0.6177587
    ]
   },
   {
@@ -1246,24 +1225,25 @@
    "t1_network": "t1_n50_w10_a",
    "domain": "a hospital ward",
    "type": "causal",
-   "text": "Suppose the flow rate of the ward pharmacy is normal, the reading of the x-ray unit is low, the workload of the bed sensor is medium, the occupancy of the isolation room is low and there was a failure at the x-ray unit. What is the probability of each state of the flow rate of the lab sample (low or high)?",
+   "text": "Suppose the reading of the x-ray unit is low, the reading of the triage desk is low, the delay of the ventilator is normal and the occupancy of the isolation room is high. What is the probability of each state of the flow rate of the x-ray unit (poor, fair or good)?",
    "gold": {
-    "target": "lab_sample_flow_rate",
+    "target": "x_ray_unit_flow_rate",
     "evidence": {
-     "ward_pharmacy_flow_rate": "normal",
      "x_ray_unit_reading": "low",
-     "bed_sensor_workload": "medium",
-     "isolation_room_occupancy": "low",
-     "x_ray_unit_failure": "yes"
+     "triage_desk_reading": "low",
+     "ventilator_delay": "normal",
+     "isolation_room_occupancy": "high"
     }
    },
    "states": [
-    "low",
-    "high"
+    "poor",
+    "fair",
+    "good"
    ],
    "truth": [
-    0.35694495,
-    0.6430551
+    0.48871624,
+    0.27709132,
+    0.2341924
    ]
   },
   {
@@ -1273,21 +1253,23 @@
    "t1_network": "t1_n50_w10_a",
    "domain": "a hospital ward",
    "type": "evidential",
-   "text": "Suppose the delay of the night nurse is good and the battery level of the heart monitor is medium. What is the probability of each state of whether there was a contamination at the ventilator (yes or no)?",
+   "text": "Suppose the flow rate of the lab sample is fair and the workload of the lab sample is abnormal. What is the probability of each state of the accuracy of the x-ray unit (poor, fair or good)?",
    "gold": {
-    "target": "ventilator_contamination",
+    "target": "x_ray_unit_accuracy",
     "evidence": {
-     "night_nurse_delay": "good",
-     "heart_monitor_battery_level": "medium"
+     "lab_sample_flow_rate": "fair",
+     "lab_sample_workload": "abnormal"
     }
    },
    "states": [
-    "yes",
-    "no"
+    "poor",
+    "fair",
+    "good"
    ],
    "truth": [
-    0.5571216,
-    0.44287834
+    0.74986106,
+    0.05177051,
+    0.19836842
    ]
   },
   {
@@ -1297,24 +1279,26 @@
    "t1_network": "t1_n50_w10_a",
    "domain": "a hospital ward",
    "type": "intercausal",
-   "text": "Suppose there was no handover mistake at the heart monitor, the battery level of the triage desk is low, there was a contamination at the ventilator, the accuracy of the x-ray unit is good and the delay of the night nurse is poor. What is the probability of each state of the accuracy of the heart monitor (low or high)?",
+   "text": "Suppose the accuracy of the heart monitor is low, the reading of the ward pharmacy is medium, the flow rate of the x-ray unit is poor, there was no alarm at the night nurse and there was no failure at the x-ray unit. What is the probability of each state of the delay of the ward pharmacy (poor, fair or good)?",
    "gold": {
-    "target": "heart_monitor_accuracy",
+    "target": "ward_pharmacy_delay",
     "evidence": {
-     "heart_monitor_handover_mistake": "no",
-     "triage_desk_battery_level": "low",
-     "ventilator_contamination": "yes",
-     "x_ray_unit_accuracy": "good",
-     "night_nurse_delay": "poor"
+     "heart_monitor_accuracy": "low",
+     "ward_pharmacy_reading": "medium",
+     "x_ray_unit_flow_rate": "poor",
+     "night_nurse_alarm": "no",
+     "x_ray_unit_failure": "no"
     }
    },
    "states": [
-    "low",
-    "high"
+    "poor",
+    "fair",
+    "good"
    ],
    "truth": [
-    0.49816233,
-    0.50183773
+    0.13842101,
+    0.6223564,
+    0.23922256
    ]
   },
   {
@@ -1324,20 +1308,20 @@
    "t1_network": "t1_n50_w10_a",
    "domain": "a hospital ward",
    "type": "causal",
-   "text": "Suppose the battery level of the triage desk is medium. What is the probability of each state of the flow rate of the oxygen supply (normal or abnormal)?",
+   "text": "Suppose the accuracy of the oxygen supply is abnormal. What is the probability of each state of the alert rate of the x-ray unit (low or high)?",
    "gold": {
-    "target": "oxygen_supply_flow_rate",
+    "target": "x_ray_unit_alert_rate",
     "evidence": {
-     "triage_desk_battery_level": "medium"
+     "oxygen_supply_accuracy": "abnormal"
     }
    },
    "states": [
-    "normal",
-    "abnormal"
+    "low",
+    "high"
    ],
    "truth": [
-    0.49611098,
-    0.50388896
+    0.368985,
+    0.6310151
    ]
   },
   {
@@ -1347,23 +1331,21 @@
    "t1_network": "t1_n50_w10_b",
    "domain": "a vineyard",
    "type": "evidential",
-   "text": "Suppose there was no frost at the cold store and the pest pressure of the sprayer is high. What is the probability of each state of the sugar content of the soil sensor (poor, fair or good)?",
+   "text": "Suppose the pest pressure of the weather station is poor and there was no frost at the fermentation tank. What is the probability of each state of the sugar content of the soil sensor (normal or abnormal)?",
    "gold": {
     "target": "soil_sensor_sugar_content",
     "evidence": {
-     "cold_store_frost": "no",
-     "sprayer_pest_pressure": "high"
+     "weather_station_pest_pressure": "poor",
+     "fermentation_tank_frost": "no"
     }
    },
    "states": [
-    "poor",
-    "fair",
-    "good"
+    "normal",
+    "abnormal"
    ],
    "truth": [
-    0.34805024,
-    0.29581177,
-    0.35613802
+    0.5749128,
+    0.42508718
    ]
   },
   {
@@ -1373,24 +1355,22 @@
    "t1_network": "t1_n50_w10_b",
    "domain": "a vineyard",
    "type": "intercausal",
-   "text": "Suppose the yield of the tractor is abnormal, the sugar content of the cold store is good and there was a frost at the soil sensor. What is the probability of each state of the pest pressure of the grape press (low, medium or high)?",
+   "text": "Suppose the sugar content of the cold store is high, the temperature of the sprayer is high and the yield of the irrigation line is low. What is the probability of each state of whether there was a breakdown at the cellar barrel (yes or no)?",
    "gold": {
-    "target": "grape_press_pest_pressure",
+    "target": "cellar_barrel_breakdown",
     "evidence": {
-     "tractor_yield": "abnormal",
-     "cold_store_sugar_content": "good",
-     "soil_sensor_frost": "yes"
+     "cold_store_sugar_content": "high",
+     "sprayer_temperature": "high",
+     "irrigation_line_yield": "low"
     }
    },
    "states": [
-    "low",
-    "medium",
-    "high"
+    "yes",
+    "no"
    ],
    "truth": [
-    0.30881238,
-    0.278584,
-    0.41260362
+    0.4628427,
+    0.5371573
    ]
   },
   {
@@ -1400,22 +1380,24 @@
    "t1_network": "t1_n50_w10_b",
    "domain": "a vineyard",
    "type": "evidential",
-   "text": "Suppose there was no breakdown at the tractor. What is the probability of each state of the growth of the north slope (low, medium or high)?",
+   "text": "Suppose the sugar content of the soil sensor is normal, there was no breakdown at the fermentation tank, the pest pressure of the sprayer is good, the yield of the trellis is good and the yield of the irrigation line is high. What is the probability of each state of the growth of the north slope (normal or abnormal)?",
    "gold": {
     "target": "north_slope_growth",
     "evidence": {
-     "tractor_breakdown": "no"
+     "soil_sensor_sugar_content": "normal",
+     "fermentation_tank_breakdown": "no",
+     "sprayer_pest_pressure": "good",
+     "trellis_yield": "good",
+     "irrigation_line_yield": "high"
     }
    },
    "states": [
-    "low",
-    "medium",
-    "high"
+    "normal",
+    "abnormal"
    ],
    "truth": [
-    0.12467816,
-    0.2837865,
-    0.59153545
+    0.30668807,
+    0.693312
    ]
   },
   {
@@ -1425,21 +1407,24 @@
    "t1_network": "t1_n50_w10_b",
    "domain": "a vineyard",
    "type": "intercausal",
-   "text": "Suppose the pest pressure of the irrigation line is normal and there was a frost at the cold store. What is the probability of each state of the growth of the fermentation tank (normal or abnormal)?",
+   "text": "Suppose the growth of the harvest crew is medium, the growth of the cellar barrel is low and the pest pressure of the sprayer is fair. What is the probability of each state of the acidity of the north slope (poor, fair or good)?",
    "gold": {
-    "target": "fermentation_tank_growth",
+    "target": "north_slope_acidity",
     "evidence": {
-     "irrigation_line_pest_pressure": "normal",
-     "cold_store_frost": "yes"
+     "harvest_crew_growth": "medium",
+     "cellar_barrel_growth": "low",
+     "sprayer_pest_pressure": "fair"
     }
    },
    "states": [
-    "normal",
-    "abnormal"
+    "poor",
+    "fair",
+    "good"
    ],
    "truth": [
-    0.6835702,
-    0.31642976
+    0.18406826,
+    0.40557197,
+    0.41035974
    ]
   },
   {
@@ -1449,14 +1434,14 @@
    "t1_network": "t1_n50_w12_a",
    "domain": "a hospital ward",
    "type": "causal",
-   "text": "Suppose the alert rate of the ventilator is medium, the battery level of the blood pressure monitor is high, the flow rate of the lab sample is poor and the accuracy of the lab sample is poor. What is the probability of each state of the workload of the night nurse (normal or abnormal)?",
+   "text": "Suppose the workload of the isolation room is normal, the occupancy of the bed sensor is abnormal, the occupancy of the night nurse is low and the battery level of the blood pressure monitor is medium. What is the probability of each state of the workload of the night nurse (normal or abnormal)?",
    "gold": {
     "target": "night_nurse_workload",
     "evidence": {
-     "ventilator_alert_rate": "medium",
-     "blood_pressure_monitor_battery_level": "high",
-     "lab_sample_flow_rate": "poor",
-     "lab_sample_accuracy": "poor"
+     "isolation_room_workload": "normal",
+     "bed_sensor_occupancy": "abnormal",
+     "night_nurse_occupancy": "low",
+     "blood_pressure_monitor_battery_level": "medium"
     }
    },
    "states": [
@@ -1464,8 +1449,8 @@
     "abnormal"
    ],
    "truth": [
-    0.39471495,
-    0.6052851
+    0.48420468,
+    0.51579535
    ]
   },
   {
@@ -1475,23 +1460,25 @@
    "t1_network": "t1_n50_w12_a",
    "domain": "a hospital ward",
    "type": "evidential",
-   "text": "Suppose the reading of the oxygen supply is fair and the workload of the night nurse is normal. What is the probability of each state of the alert rate of the ventilator (low, medium or high)?",
+   "text": "Suppose the reading of the triage desk is abnormal, there was a shortage at the ward pharmacy, the reading of the oxygen supply is low and the alert rate of the x-ray unit is normal. What is the probability of each state of the delay of the night nurse (poor, fair or good)?",
    "gold": {
-    "target": "ventilator_alert_rate",
+    "target": "night_nurse_delay",
     "evidence": {
-     "oxygen_supply_reading": "fair",
-     "night_nurse_workload": "normal"
+     "triage_desk_reading": "abnormal",
+     "ward_pharmacy_shortage": "yes",
+     "oxygen_supply_reading": "low",
+     "x_ray_unit_alert_rate": "normal"
     }
    },
    "states": [
-    "low",
-    "medium",
-    "high"
+    "poor",
+    "fair",
+    "good"
    ],
    "truth": [
-    0.31656265,
-    0.36593375,
-    0.31750357
+    0.31683677,
+    0.1999786,
+    0.4831846
    ]
   },
   {
@@ -1501,25 +1488,24 @@
    "t1_network": "t1_n50_w12_a",
    "domain": "a hospital ward",
    "type": "intercausal",
-   "text": "Suppose the occupancy of the isolation room is low, the alert rate of the ventilator is medium, there was a handover mistake at the ventilator and the flow rate of the lab sample is good. What is the probability of each state of the occupancy of the bed sensor (poor, fair or good)?",
+   "text": "Suppose the alert rate of the ventilator is abnormal, there was no alarm at the ventilator and the workload of the night nurse is normal. What is the probability of each state of the battery level of the blood pressure monitor (low, medium or high)?",
    "gold": {
-    "target": "bed_sensor_occupancy",
+    "target": "blood_pressure_monitor_battery_level",
     "evidence": {
-     "isolation_room_occupancy": "low",
-     "ventilator_alert_rate": "medium",
-     "ventilator_handover_mistake": "yes",
-     "lab_sample_flow_rate": "good"
+     "ventilator_alert_rate": "abnormal",
+     "ventilator_alarm": "no",
+     "night_nurse_workload": "normal"
     }
    },
    "states": [
-    "poor",
-    "fair",
-    "good"
+    "low",
+    "medium",
+    "high"
    ],
    "truth": [
-    0.0753621,
-    0.44037035,
-    0.4842676
+    0.33409977,
+    0.36342564,
+    0.3024746
    ]
   },
   {
@@ -1529,13 +1515,14 @@
    "t1_network": "t1_n50_w12_a",
    "domain": "a hospital ward",
    "type": "causal",
-   "text": "Suppose the workload of the ward pharmacy is medium, there was no shortage at the infusion pump and the occupancy of the triage desk is poor. What is the probability of each state of the workload of the infusion pump (normal or abnormal)?",
+   "text": "Suppose the occupancy of the bed sensor is normal, the occupancy of the night nurse is high, the battery level of the blood pressure monitor is low and the delay of the night nurse is fair. What is the probability of each state of the flow rate of the bed sensor (normal or abnormal)?",
    "gold": {
-    "target": "infusion_pump_workload",
+    "target": "bed_sensor_flow_rate",
     "evidence": {
-     "ward_pharmacy_workload": "medium",
-     "infusion_pump_shortage": "no",
-     "triage_desk_occupancy": "poor"
+     "bed_sensor_occupancy": "normal",
+     "night_nurse_occupancy": "high",
+     "blood_pressure_monitor_battery_level": "low",
+     "night_nurse_delay": "fair"
     }
    },
    "states": [
@@ -1543,8 +1530,8 @@
     "abnormal"
    ],
    "truth": [
-    0.50911635,
-    0.49088365
+    0.19471729,
+    0.8052828
    ]
   },
   {
@@ -1554,23 +1541,25 @@
    "t1_network": "t1_n50_w12_b",
    "domain": "a hospital ward",
    "type": "intercausal",
-   "text": "Suppose the battery level of the blood pressure monitor is low, the flow rate of the heart monitor is high, the occupancy of the oxygen supply is high and the reading of the lab sample is good. What is the probability of each state of whether there was a handover mistake at the triage desk (yes or no)?",
+   "text": "Suppose the battery level of the blood pressure monitor is low, the flow rate of the heart monitor is high, there was no shortage at the blood pressure monitor and the reading of the lab sample is low. What is the probability of each state of the battery level of the isolation room (low, medium or high)?",
    "gold": {
-    "target": "triage_desk_handover_mistake",
+    "target": "isolation_room_battery_level",
     "evidence": {
      "blood_pressure_monitor_battery_level": "low",
      "heart_monitor_flow_rate": "high",
-     "oxygen_supply_occupancy": "high",
-     "lab_sample_reading": "good"
+     "blood_pressure_monitor_shortage": "no",
+     "lab_sample_reading": "low"
     }
    },
    "states": [
-    "yes",
-    "no"
+    "low",
+    "medium",
+    "high"
    ],
    "truth": [
-    0.49430034,
-    0.50569963
+    0.23636381,
+    0.29839408,
+    0.46524203
    ]
   },
   {
@@ -1580,24 +1569,22 @@
    "t1_network": "t1_n50_w12_b",
    "domain": "a hospital ward",
    "type": "evidential",
-   "text": "Suppose the reading of the oxygen supply is fair, the accuracy of the blood pressure monitor is fair and the accuracy of the isolation room is medium. What is the probability of each state of the occupancy of the lab sample (poor, fair or good)?",
+   "text": "Suppose the workload of the infusion pump is low. What is the probability of each state of the workload of the heart monitor (low, medium or high)?",
    "gold": {
-    "target": "lab_sample_occupancy",
+    "target": "heart_monitor_workload",
     "evidence": {
-     "oxygen_supply_reading": "fair",
-     "blood_pressure_monitor_accuracy": "fair",
-     "isolation_room_accuracy": "medium"
+     "infusion_pump_workload": "low"
     }
    },
    "states": [
-    "poor",
-    "fair",
-    "good"
+    "low",
+    "medium",
+    "high"
    ],
    "truth": [
-    0.3774375,
-    0.3645574,
-    0.25800517
+    0.3546263,
+    0.34439906,
+    0.300975
    ]
   },
   {
@@ -1607,22 +1594,23 @@
    "t1_network": "t1_n50_w12_b",
    "domain": "a hospital ward",
    "type": "intercausal",
-   "text": "Suppose the battery level of the triage desk is poor. What is the probability of each state of the workload of the heart monitor (low, medium or high)?",
+   "text": "Suppose the flow rate of the x-ray unit is poor, the alert rate of the heart monitor is abnormal, the accuracy of the blood pressure monitor is poor and the accuracy of the ward pharmacy is high. What is the probability of each state of the occupancy of the lab sample (low or high)?",
    "gold": {
-    "target": "heart_monitor_workload",
+    "target": "lab_sample_occupancy",
     "evidence": {
-     "triage_desk_battery_level": "poor"
+     "x_ray_unit_flow_rate": "poor",
+     "heart_monitor_alert_rate": "abnormal",
+     "blood_pressure_monitor_accuracy": "poor",
+     "ward_pharmacy_accuracy": "high"
     }
    },
    "states": [
     "low",
-    "medium",
     "high"
    ],
    "truth": [
-    0.32296363,
-    0.36414316,
-    0.31289315
+    0.6567342,
+    0.3432657
    ]
   },
   {
@@ -1632,21 +1620,23 @@
    "t1_network": "t1_n50_w12_b",
    "domain": "a hospital ward",
    "type": "causal",
-   "text": "Suppose the alert rate of the blood pressure monitor is high and the occupancy of the lab sample is poor. What is the probability of each state of the delay of the ventilator (low or high)?",
+   "text": "Suppose the reading of the oxygen supply is good and there was a shortage at the infusion pump. What is the probability of each state of the alert rate of the infusion pump (low, medium or high)?",
    "gold": {
-    "target": "ventilator_delay",
+    "target": "infusion_pump_alert_rate",
     "evidence": {
-     "blood_pressure_monitor_alert_rate": "high",
-     "lab_sample_occupancy": "poor"
+     "oxygen_supply_reading": "good",
+     "infusion_pump_shortage": "yes"
     }
    },
    "states": [
     "low",
+    "medium",
     "high"
    ],
    "truth": [
-    0.5133528,
-    0.4866472
+    0.39824384,
+    0.35395414,
+    0.24780206
    ]
   },
   {
@@ -1656,20 +1646,26 @@
    "t1_network": "t1_n50_w15_a",
    "domain": "a vineyard",
    "type": "intercausal",
-   "text": "Suppose there was no delay at the north slope. What is the probability of each state of the temperature of the tractor (normal or abnormal)?",
+   "text": "Suppose the acidity of the tractor is medium, the moisture of the tractor is medium, the growth of the trellis is high, the pest pressure of the soil sensor is medium and the moisture of the sprayer is medium. What is the probability of each state of the pest pressure of the north slope (low, medium or high)?",
    "gold": {
-    "target": "tractor_temperature",
+    "target": "north_slope_pest_pressure",
     "evidence": {
-     "north_slope_delay": "no"
+     "tractor_acidity": "medium",
+     "tractor_moisture": "medium",
+     "trellis_growth": "high",
+     "soil_sensor_pest_pressure": "medium",
+     "sprayer_moisture": "medium"
     }
    },
    "states": [
-    "normal",
-    "abnormal"
+    "low",
+    "medium",
+    "high"
    ],
    "truth": [
-    0.48315418,
-    0.51684594
+    0.20893542,
+    0.76632166,
+    0.024742872
    ]
   },
   {
@@ -1679,24 +1675,22 @@
    "t1_network": "t1_n50_w15_a",
    "domain": "a vineyard",
    "type": "causal",
-   "text": "Suppose there was no delay at the cold store, the sugar content of the tractor is abnormal and the moisture of the sprayer is high. What is the probability of each state of the growth of the trellis (low, medium or high)?",
+   "text": "Suppose there was a mildew at the cellar barrel, there was a hail at the trellis and the sugar content of the tractor is good. What is the probability of each state of whether there was a delay at the grape press (yes or no)?",
    "gold": {
-    "target": "trellis_growth",
+    "target": "grape_press_delay",
     "evidence": {
-     "cold_store_delay": "no",
-     "tractor_sugar_content": "abnormal",
-     "sprayer_moisture": "high"
+     "cellar_barrel_mildew": "yes",
+     "trellis_hail": "yes",
+     "tractor_sugar_content": "good"
     }
    },
    "states": [
-    "low",
-    "medium",
-    "high"
+    "yes",
+    "no"
    ],
    "truth": [
-    0.3296191,
-    0.33081257,
-    0.33956832
+    0.5443754,
+    0.45562452
    ]
   },
   {
@@ -1706,21 +1700,20 @@
    "t1_network": "t1_n50_w15_a",
    "domain": "a vineyard",
    "type": "evidential",
-   "text": "Suppose the growth of the grape press is low and the acidity of the weather station is low. What is the probability of each state of the yield of the harvest crew (low or high)?",
+   "text": "Suppose the temperature of the harvest crew is low. What is the probability of each state of whether there was a delay at the north slope (yes or no)?",
    "gold": {
-    "target": "harvest_crew_yield",
+    "target": "north_slope_delay",
     "evidence": {
-     "grape_press_growth": "low",
-     "weather_station_acidity": "low"
+     "harvest_crew_temperature": "low"
     }
    },
    "states": [
-    "low",
-    "high"
+    "yes",
+    "no"
    ],
    "truth": [
-    0.458486,
-    0.5415141
+    0.36517826,
+    0.6348219
    ]
   },
   {
@@ -1730,20 +1723,22 @@
    "t1_network": "t1_n50_w15_b",
    "domain": "a vineyard",
    "type": "causal",
-   "text": "Suppose the growth of the trellis is good. What is the probability of each state of the growth of the fermentation tank (low or high)?",
+   "text": "Suppose the acidity of the irrigation line is fair. What is the probability of each state of the temperature of the weather station (low, medium or high)?",
    "gold": {
-    "target": "fermentation_tank_growth",
+    "target": "weather_station_temperature",
     "evidence": {
-     "trellis_growth": "good"
+     "irrigation_line_acidity": "fair"
     }
    },
    "states": [
     "low",
+    "medium",
     "high"
    ],
    "truth": [
-    0.48386028,
-    0.51613975
+    0.22841918,
+    0.36435384,
+    0.40722692
    ]
   },
   {
@@ -1753,24 +1748,22 @@
    "t1_network": "t1_n50_w15_b",
    "domain": "a vineyard",
    "type": "intercausal",
-   "text": "Suppose the acidity of the soil sensor is high, the yield of the trellis is fair, the moisture of the sprayer is high, the yield of the grape press is abnormal and the sugar content of the trellis is medium. What is the probability of each state of the temperature of the cellar barrel (normal or abnormal)?",
+   "text": "Suppose the pest pressure of the weather station is low. What is the probability of each state of the sugar content of the north slope (poor, fair or good)?",
    "gold": {
-    "target": "cellar_barrel_temperature",
+    "target": "north_slope_sugar_content",
     "evidence": {
-     "soil_sensor_acidity": "high",
-     "trellis_yield": "fair",
-     "sprayer_moisture": "high",
-     "grape_press_yield": "abnormal",
-     "trellis_sugar_content": "medium"
+     "weather_station_pest_pressure": "low"
     }
    },
    "states": [
-    "normal",
-    "abnormal"
+    "poor",
+    "fair",
+    "good"
    ],
    "truth": [
-    0.90238726,
-    0.0976127
+    0.65682334,
+    0.15418378,
+    0.18899317
    ]
   },
   {
@@ -1780,23 +1773,23 @@
    "t1_network": "t1_n50_w15_b",
    "domain": "a vineyard",
    "type": "causal",
-   "text": "Suppose the sugar content of the north slope is normal and the labour hours of the irrigation line are abnormal. What is the probability of each state of the temperature of the sprayer (poor, fair or good)?",
+   "text": "Suppose the temperature of the cellar barrel is abnormal, the labour hours of the cellar barrel are high, the growth of the north slope is low and the growth of the trellis is abnormal. What is the probability of each state of the acidity of the cold store (low or high)?",
    "gold": {
-    "target": "sprayer_temperature",
+    "target": "cold_store_acidity",
     "evidence": {
-     "north_slope_sugar_content": "normal",
-     "irrigation_line_labour_hours": "abnormal"
+     "cellar_barrel_temperature": "abnormal",
+     "cellar_barrel_labour_hours": "high",
+     "north_slope_growth": "low",
+     "trellis_growth": "abnormal"
     }
    },
    "states": [
-    "poor",
-    "fair",
-    "good"
+    "low",
+    "high"
    ],
    "truth": [
-    0.28325087,
-    0.38499755,
-    0.33175156
+    0.251,
+    0.7490001
    ]
   },
   {
@@ -1806,23 +1799,22 @@
    "t1_network": "t1_n50_w15_b",
    "domain": "a vineyard",
    "type": "evidential",
-   "text": "Suppose the temperature of the irrigation line is medium and the sugar content of the trellis is medium. What is the probability of each state of the growth of the trellis (poor, fair or good)?",
+   "text": "Suppose there was no contamination at the irrigation line, the sugar content of the weather station is fair and the growth of the fermentation tank is medium. What is the probability of each state of the growth of the north slope (low or high)?",
    "gold": {
-    "target": "trellis_growth",
+    "target": "north_slope_growth",
     "evidence": {
-     "irrigation_line_temperature": "medium",
-     "trellis_sugar_content": "medium"
+     "irrigation_line_contamination": "no",
+     "weather_station_sugar_content": "fair",
+     "fermentation_tank_growth": "medium"
     }
    },
    "states": [
-    "poor",
-    "fair",
-    "good"
+    "low",
+    "high"
    ],
    "truth": [
-    0.35070935,
-    0.193549,
-    0.4557416
+    0.717656,
+    0.28234392
    ]
   },
   {
@@ -1832,15 +1824,15 @@
    "t1_network": "t1_n50_w2_a",
    "domain": "a vineyard",
    "type": "evidential",
-   "text": "Suppose there was a frost at the trellis, there was a contamination at the sprayer, the yield of the north slope is low, there was a mildew at the harvest crew and the pest pressure of the soil sensor is poor. What is the probability of each state of the growth of the tractor (low or high)?",
+   "text": "Suppose the acidity of the grape press is high, the growth of the fermentation tank is medium, the pest pressure of the north slope is high, the acidity of the cold store is fair and the acidity of the fermentation tank is low. What is the probability of each state of the growth of the tractor (low or high)?",
    "gold": {
     "target": "tractor_growth",
     "evidence": {
-     "trellis_frost": "yes",
-     "sprayer_contamination": "yes",
-     "north_slope_yield": "low",
-     "harvest_crew_mildew": "yes",
-     "soil_sensor_pest_pressure": "poor"
+     "grape_press_acidity": "high",
+     "fermentation_tank_growth": "medium",
+     "north_slope_pest_pressure": "high",
+     "cold_store_acidity": "fair",
+     "fermentation_tank_acidity": "low"
     }
    },
    "states": [
@@ -1848,8 +1840,8 @@
     "high"
    ],
    "truth": [
-    0.42525482,
-    0.5747453
+    0.83318204,
+    0.16681804
    ]
   },
   {
@@ -1859,12 +1851,12 @@
    "t1_network": "t1_n50_w2_a",
    "domain": "a vineyard",
    "type": "intercausal",
-   "text": "Suppose the labour hours of the cellar barrel are fair and there was a frost at the north slope. What is the probability of each state of whether there was a frost at the weather station (yes or no)?",
+   "text": "Suppose the sugar content of the cellar barrel is poor and the labour hours of the weather station are normal. What is the probability of each state of whether there was a frost at the weather station (yes or no)?",
    "gold": {
     "target": "weather_station_frost",
     "evidence": {
-     "cellar_barrel_labour_hours": "fair",
-     "north_slope_frost": "yes"
+     "cellar_barrel_sugar_content": "poor",
+     "weather_station_labour_hours": "normal"
     }
    },
    "states": [
@@ -1872,8 +1864,8 @@
     "no"
    ],
    "truth": [
-    0.5400275,
-    0.45997256
+    0.20601349,
+    0.7939865
    ]
   },
   {
@@ -1883,23 +1875,23 @@
    "t1_network": "t1_n50_w2_a",
    "domain": "a vineyard",
    "type": "causal",
-   "text": "Suppose there was a frost at the weather station and the temperature of the sprayer is good. What is the probability of each state of the acidity of the cold store (poor, fair or good)?",
+   "text": "Suppose the sugar content of the sprayer is high and the growth of the tractor is low. What is the probability of each state of the pest pressure of the north slope (low, medium or high)?",
    "gold": {
-    "target": "cold_store_acidity",
+    "target": "north_slope_pest_pressure",
     "evidence": {
-     "weather_station_frost": "yes",
-     "sprayer_temperature": "good"
+     "sprayer_sugar_content": "high",
+     "tractor_growth": "low"
     }
    },
    "states": [
-    "poor",
-    "fair",
-    "good"
+    "low",
+    "medium",
+    "high"
    ],
    "truth": [
-    0.2698551,
-    0.48332894,
-    0.24681586
+    0.078122586,
+    0.34758618,
+    0.5742914
    ]
   },
   {
@@ -1909,14 +1901,11 @@
    "t1_network": "t1_n50_w2_a",
    "domain": "a vineyard",
    "type": "intercausal",
-   "text": "Suppose the yield of the harvest crew is normal, the pest pressure of the sprayer is high, the pest pressure of the weather station is good and there was no delay at the irrigation line. What is the probability of each state of the temperature of the fermentation tank (low or high)?",
+   "text": "Suppose there was no mildew at the harvest crew. What is the probability of each state of the growth of the tractor (low or high)?",
    "gold": {
-    "target": "fermentation_tank_temperature",
+    "target": "tractor_growth",
     "evidence": {
-     "harvest_crew_yield": "normal",
-     "sprayer_pest_pressure": "high",
-     "weather_station_pest_pressure": "good",
-     "irrigation_line_delay": "no"
+     "harvest_crew_mildew": "no"
     }
    },
    "states": [
@@ -1924,8 +1913,8 @@
     "high"
    ],
    "truth": [
-    0.6165516,
-    0.38344833
+    0.49887022,
+    0.50113004
    ]
   },
   {
@@ -1949,8 +1938,8 @@
     "no"
    ],
    "truth": [
-    0.67824,
-    0.32176
+    0.13799998,
+    0.8619999
    ]
   },
   {
@@ -1972,8 +1961,8 @@
     "high"
    ],
    "truth": [
-    0.5564572,
-    0.4435433
+    0.5422026,
+    0.45779794
    ]
   },
   {
@@ -1999,8 +1988,8 @@
     "no"
    ],
    "truth": [
-    0.17123917,
-    0.8287608
+    0.6393589,
+    0.3606412
    ]
   },
   {
@@ -2023,8 +2012,8 @@
     "high"
    ],
    "truth": [
-    0.274951,
-    0.72504896
+    0.18900006,
+    0.811
    ]
   },
   {
@@ -2048,9 +2037,9 @@
     "good"
    ],
    "truth": [
-    0.13433306,
-    0.70779836,
-    0.15786922
+    0.5815751,
+    0.30141392,
+    0.11701153
    ]
   },
   {
@@ -2060,24 +2049,22 @@
    "t1_network": "t1_n50_w4_a",
    "domain": "a hospital ward",
    "type": "intercausal",
-   "text": "Suppose the delay of the heart monitor is medium, the alert rate of the lab sample is abnormal and the reading of the isolation room is good. What is the probability of each state of the workload of the night nurse (low, medium or high)?",
+   "text": "Suppose the delay of the blood pressure monitor is medium, the delay of the triage desk is good and the occupancy of the ward pharmacy is abnormal. What is the probability of each state of whether there was an error at the triage desk (yes or no)?",
    "gold": {
-    "target": "night_nurse_workload",
+    "target": "triage_desk_error",
     "evidence": {
-     "heart_monitor_delay": "medium",
-     "lab_sample_alert_rate": "abnormal",
-     "isolation_room_reading": "good"
+     "blood_pressure_monitor_delay": "medium",
+     "triage_desk_delay": "good",
+     "ward_pharmacy_occupancy": "abnormal"
     }
    },
    "states": [
-    "low",
-    "medium",
-    "high"
+    "yes",
+    "no"
    ],
    "truth": [
-    0.30106884,
-    0.2676775,
-    0.4312536
+    0.1075927,
+    0.8924073
    ]
   },
   {
@@ -2087,24 +2074,24 @@
    "t1_network": "t1_n50_w4_a",
    "domain": "a hospital ward",
    "type": "causal",
-   "text": "Suppose the workload of the ward pharmacy is normal, the occupancy of the lab sample is high and the delay of the blood pressure monitor is medium. What is the probability of each state of the reading of the ward pharmacy (poor, fair or good)?",
+   "text": "Suppose the workload of the ward pharmacy is normal, the reading of the night nurse is high, there was no alarm at the isolation room, the occupancy of the lab sample is good and the occupancy of the ward pharmacy is abnormal. What is the probability of each state of whether there was a shortage at the bed sensor (yes or no)?",
    "gold": {
-    "target": "ward_pharmacy_reading",
+    "target": "bed_sensor_shortage",
     "evidence": {
      "ward_pharmacy_workload": "normal",
-     "lab_sample_occupancy": "high",
-     "blood_pressure_monitor_delay": "medium"
+     "night_nurse_reading": "high",
+     "isolation_room_alarm": "no",
+     "lab_sample_occupancy": "good",
+     "ward_pharmacy_occupancy": "abnormal"
     }
    },
    "states": [
-    "poor",
-    "fair",
-    "good"
+    "yes",
+    "no"
    ],
    "truth": [
-    0.42832357,
-    0.26852405,
-    0.30315235
+    0.8046556,
+    0.19534442
    ]
   },
   {
@@ -2114,11 +2101,14 @@
    "t1_network": "t1_n50_w4_a",
    "domain": "a hospital ward",
    "type": "intercausal",
-   "text": "Suppose the flow rate of the ward pharmacy is low. What is the probability of each state of the battery level of the lab sample (normal or abnormal)?",
+   "text": "Suppose there was no alarm at the blood pressure monitor, the battery level of the infusion pump is high, the alert rate of the night nurse is abnormal and the delay of the oxygen supply is good. What is the probability of each state of the occupancy of the ward pharmacy (normal or abnormal)?",
    "gold": {
-    "target": "lab_sample_battery_level",
+    "target": "ward_pharmacy_occupancy",
     "evidence": {
-     "ward_pharmacy_flow_rate": "low"
+     "blood_pressure_monitor_alarm": "no",
+     "infusion_pump_battery_level": "high",
+     "night_nurse_alert_rate": "abnormal",
+     "oxygen_supply_delay": "good"
     }
    },
    "states": [
@@ -2126,8 +2116,8 @@
     "abnormal"
    ],
    "truth": [
-    0.48172376,
-    0.5182762
+    0.5708423,
+    0.42915767
    ]
   },
   {
@@ -2150,9 +2140,9 @@
     "high"
    ],
    "truth": [
-    0.083864026,
-    0.74049705,
-    0.1756391
+    0.27600002,
+    0.5230002,
+    0.20100003
    ]
   },
   {
@@ -2162,9 +2152,9 @@
    "t1_network": "t1_n50_w4_b",
    "domain": "an online shop",
    "type": "evidential",
-   "text": "Suppose the memory use of the order database is high. What is the probability of each state of the uptime of the warehouse feed (low, medium or high)?",
+   "text": "Suppose the memory use of the order database is high. What is the probability of each state of the load of the checkout page (low, medium or high)?",
    "gold": {
-    "target": "warehouse_feed_uptime",
+    "target": "checkout_page_load",
     "evidence": {
      "order_database_memory_use": "high"
     }
@@ -2175,9 +2165,9 @@
     "high"
    ],
    "truth": [
-    0.3845576,
-    0.24153146,
-    0.37391105
+    0.29527313,
+    0.52213156,
+    0.18259592
    ]
   },
   {
@@ -2187,22 +2177,24 @@
    "t1_network": "t1_n50_w4_b",
    "domain": "an online shop",
    "type": "intercausal",
-   "text": "Suppose the uptime of the warehouse feed is high, the conversion of the search service is fair and there was an outage at the order database. What is the probability of each state of whether there was an outage at the ad campaign (yes or no)?",
+   "text": "Suppose the load of the checkout page is high, the conversion of the search service is fair and there was a bad deploy at the email queue. What is the probability of each state of the traffic of the warehouse feed (low, medium or high)?",
    "gold": {
-    "target": "ad_campaign_outage",
+    "target": "warehouse_feed_traffic",
     "evidence": {
-     "warehouse_feed_uptime": "high",
+     "checkout_page_load": "high",
      "search_service_conversion": "fair",
-     "order_database_outage": "yes"
+     "email_queue_bad_deploy": "yes"
     }
    },
    "states": [
-    "yes",
-    "no"
+    "low",
+    "medium",
+    "high"
    ],
    "truth": [
-    0.5334552,
-    0.4665448
+    0.6738751,
+    0.14142887,
+    0.18469614
    ]
   },
   {
@@ -2212,13 +2204,13 @@
    "t1_network": "t1_n50_w6_a",
    "domain": "a bottling plant",
    "type": "causal",
-   "text": "Suppose the temperature of the boiler is medium, the vibration of the boiler is low and there was an overheating at the mixing vat. What is the probability of each state of the pressure of the water filter (low or high)?",
+   "text": "Suppose the temperature of the boiler is low, there was no power cut at the filling valve and the temperature of the mixing vat is low. What is the probability of each state of the temperature of the packing robot (low or high)?",
    "gold": {
-    "target": "water_filter_pressure",
+    "target": "packing_robot_temperature",
     "evidence": {
-     "boiler_temperature": "medium",
-     "boiler_vibration": "low",
-     "mixing_vat_overheating": "yes"
+     "boiler_temperature": "low",
+     "filling_valve_power_cut": "no",
+     "mixing_vat_temperature": "low"
     }
    },
    "states": [
@@ -2226,8 +2218,8 @@
     "high"
    ],
    "truth": [
-    0.3944744,
-    0.6055256
+    0.2791747,
+    0.7208253
    ]
   },
   {
@@ -2237,20 +2229,22 @@
    "t1_network": "t1_n50_w6_a",
    "domain": "a bottling plant",
    "type": "evidential",
-   "text": "Suppose the temperature of the storage tank is high. What is the probability of each state of whether there was a blockage at the mixing vat (yes or no)?",
+   "text": "Suppose the wear of the quality scanner is high. What is the probability of each state of the pressure of the quality scanner (low, medium or high)?",
    "gold": {
-    "target": "mixing_vat_blockage",
+    "target": "quality_scanner_pressure",
     "evidence": {
-     "storage_tank_temperature": "high"
+     "quality_scanner_wear": "high"
     }
    },
    "states": [
-    "yes",
-    "no"
+    "low",
+    "medium",
+    "high"
    ],
    "truth": [
-    0.5108733,
-    0.48912668
+    0.34277833,
+    0.29425138,
+    0.3629708
    ]
   },
   {
@@ -2260,23 +2254,20 @@
    "t1_network": "t1_n50_w6_a",
    "domain": "a bottling plant",
    "type": "evidential",
-   "text": "Suppose the humidity of the mixing vat is medium and the wear of the storage tank is poor. What is the probability of each state of the throughput of the capping machine (poor, fair or good)?",
+   "text": "Suppose the temperature of the storage tank is fair. What is the probability of each state of the throughput of the capping machine (low or high)?",
    "gold": {
     "target": "capping_machine_throughput",
     "evidence": {
-     "mixing_vat_humidity": "medium",
-     "storage_tank_wear": "poor"
+     "storage_tank_temperature": "fair"
     }
    },
    "states": [
-    "poor",
-    "fair",
-    "good"
+    "low",
+    "high"
    ],
    "truth": [
-    0.35006607,
-    0.32855695,
-    0.3213771
+    0.7614517,
+    0.23854873
    ]
   },
   {
@@ -2286,14 +2277,14 @@
    "t1_network": "t1_n50_w6_b",
    "domain": "a bottling plant",
    "type": "intercausal",
-   "text": "Suppose there was no misalignment at the water filter, the wear of the conveyor belt is high, the vibration of the capping machine is low and the temperature of the storage tank is normal. What is the probability of each state of the humidity of the quality scanner (normal or abnormal)?",
+   "text": "Suppose the pressure of the cooling pump is high, the humidity of the capping machine is high, there was no jam at the capping machine and the throughput of the packing robot is poor. What is the probability of each state of the throughput of the cooling pump (normal or abnormal)?",
    "gold": {
-    "target": "quality_scanner_humidity",
+    "target": "cooling_pump_throughput",
     "evidence": {
-     "water_filter_misalignment": "no",
-     "conveyor_belt_wear": "high",
-     "capping_machine_vibration": "low",
-     "storage_tank_temperature": "normal"
+     "cooling_pump_pressure": "high",
+     "capping_machine_humidity": "high",
+     "capping_machine_jam": "no",
+     "packing_robot_throughput": "poor"
     }
    },
    "states": [
@@ -2301,8 +2292,8 @@
     "abnormal"
    ],
    "truth": [
-    0.4429082,
-    0.5570919
+    0.64792144,
+    0.35207865
    ]
   },
   {
@@ -2312,21 +2303,25 @@
    "t1_network": "t1_n50_w6_b",
    "domain": "a bottling plant",
    "type": "causal",
-   "text": "Suppose the wear of the cooling pump is normal and the pressure of the air compressor is medium. What is the probability of each state of whether there was a jam at the quality scanner (yes or no)?",
+   "text": "Suppose the noise of the label printer is poor, the wear of the cooling pump is high, there was a misalignment at the water filter and the pressure of the capping machine is poor. What is the probability of each state of the temperature of the packing robot (poor, fair or good)?",
    "gold": {
-    "target": "quality_scanner_jam",
+    "target": "packing_robot_temperature",
     "evidence": {
-     "cooling_pump_wear": "normal",
-     "air_compressor_pressure": "medium"
+     "label_printer_noise": "poor",
+     "cooling_pump_wear": "high",
+     "water_filter_misalignment": "yes",
+     "capping_machine_pressure": "poor"
     }
    },
    "states": [
-    "yes",
-    "no"
+    "poor",
+    "fair",
+    "good"
    ],
    "truth": [
-    0.54317206,
-    0.45682812
+    0.68474346,
+    0.12934591,
+    0.1859108
    ]
   },
   {
@@ -2336,21 +2331,22 @@
    "t1_network": "t1_n50_w6_b",
    "domain": "a bottling plant",
    "type": "evidential",
-   "text": "Suppose the vibration of the quality scanner is good and there was an overheating at the quality scanner. What is the probability of each state of whether there was a misalignment at the water filter (yes or no)?",
+   "text": "Suppose the humidity of the conveyor belt is low. What is the probability of each state of the throughput of the storage tank (low, medium or high)?",
    "gold": {
-    "target": "water_filter_misalignment",
+    "target": "storage_tank_throughput",
     "evidence": {
-     "quality_scanner_vibration": "good",
-     "quality_scanner_overheating": "yes"
+     "conveyor_belt_humidity": "low"
     }
    },
    "states": [
-    "yes",
-    "no"
+    "low",
+    "medium",
+    "high"
    ],
    "truth": [
-    0.7681254,
-    0.23187456
+    0.34472036,
+    0.151171,
+    0.5041088
    ]
   },
   {
@@ -2360,20 +2356,22 @@
    "t1_network": "t1_n50_w6_b",
    "domain": "a bottling plant",
    "type": "intercausal",
-   "text": "Suppose the humidity of the boiler is high. What is the probability of each state of the noise of the cooling pump (low or high)?",
+   "text": "Suppose the vibration of the label printer is high. What is the probability of each state of the wear of the capping machine (low, medium or high)?",
    "gold": {
-    "target": "cooling_pump_noise",
+    "target": "capping_machine_wear",
     "evidence": {
-     "boiler_humidity": "high"
+     "label_printer_vibration": "high"
     }
    },
    "states": [
     "low",
+    "medium",
     "high"
    ],
    "truth": [
-    0.51994216,
-    0.4800581
+    0.31016874,
+    0.53765,
+    0.15218139
    ]
   },
   {
@@ -2383,11 +2381,11 @@
    "t1_network": "t1_n50_w8_a",
    "domain": "an online shop",
    "type": "intercausal",
-   "text": "Suppose the latency of the support chat is medium. What is the probability of each state of the conversion of the search service (normal or abnormal)?",
+   "text": "Suppose the memory use of the search service is abnormal. What is the probability of each state of the conversion of the search service (normal or abnormal)?",
    "gold": {
     "target": "search_service_conversion",
     "evidence": {
-     "support_chat_latency": "medium"
+     "search_service_memory_use": "abnormal"
     }
    },
    "states": [
@@ -2395,8 +2393,8 @@
     "abnormal"
    ],
    "truth": [
-    0.45210263,
-    0.54789746
+    0.6508754,
+    0.34912506
    ]
   },
   {
@@ -2406,9 +2404,9 @@
    "t1_network": "t1_n50_w8_a",
    "domain": "an online shop",
    "type": "causal",
-   "text": "Suppose the uptime of the payment gateway is high. What is the probability of each state of the uptime of the checkout page (normal or abnormal)?",
+   "text": "Suppose the uptime of the payment gateway is high. What is the probability of each state of the latency of the mobile app (normal or abnormal)?",
    "gold": {
-    "target": "checkout_page_uptime",
+    "target": "mobile_app_latency",
     "evidence": {
      "payment_gateway_uptime": "high"
     }
@@ -2418,8 +2416,8 @@
     "abnormal"
    ],
    "truth": [
-    0.48265612,
-    0.517344
+    0.4581347,
+    0.54186547
    ]
   },
   {
@@ -2429,11 +2427,11 @@
    "t1_network": "t1_n50_w8_a",
    "domain": "an online shop",
    "type": "evidential",
-   "text": "Suppose the memory use of the search service is medium. What is the probability of each state of the conversion of the email queue (poor, fair or good)?",
+   "text": "Suppose the error rate of the search service is high. What is the probability of each state of the conversion of the email queue (poor, fair or good)?",
    "gold": {
     "target": "email_queue_conversion",
     "evidence": {
-     "search_service_memory_use": "medium"
+     "search_service_error_rate": "high"
     }
    },
    "states": [
@@ -2442,9 +2440,9 @@
     "good"
    ],
    "truth": [
-    0.36660194,
-    0.33690363,
-    0.29649454
+    0.19911376,
+    0.25629684,
+    0.5445898
    ]
   },
   {
@@ -2454,12 +2452,12 @@
    "t1_network": "t1_n50_w8_b",
    "domain": "an online shop",
    "type": "causal",
-   "text": "Suppose the error rate of the mobile app is abnormal and there was a bad deploy at the search service. What is the probability of each state of the memory use of the checkout page (poor, fair or good)?",
+   "text": "Suppose the latency of the ad campaign is low and the error rate of the recommendation engine is medium. What is the probability of each state of the uptime of the mobile app (poor, fair or good)?",
    "gold": {
-    "target": "checkout_page_memory_use",
+    "target": "mobile_app_uptime",
     "evidence": {
-     "mobile_app_error_rate": "abnormal",
-     "search_service_bad_deploy": "yes"
+     "ad_campaign_latency": "low",
+     "recommendation_engine_error_rate": "medium"
     }
    },
    "states": [
@@ -2468,9 +2466,9 @@
     "good"
    ],
    "truth": [
-    0.29774427,
-    0.24985105,
-    0.45240468
+    0.57369035,
+    0.27857256,
+    0.14773704
    ]
   },
   {
@@ -2480,23 +2478,21 @@
    "t1_network": "t1_n50_w8_b",
    "domain": "an online shop",
    "type": "evidential",
-   "text": "Suppose the traffic of the ad campaign is medium and the conversion of the search service is fair. What is the probability of each state of the load of the login service (low, medium or high)?",
+   "text": "Suppose the memory use of the search service is low and the uptime of the search service is abnormal. What is the probability of each state of the error rate of the mobile app (normal or abnormal)?",
    "gold": {
-    "target": "login_service_load",
+    "target": "mobile_app_error_rate",
     "evidence": {
-     "ad_campaign_traffic": "medium",
-     "search_service_conversion": "fair"
+     "search_service_memory_use": "low",
+     "search_service_uptime": "abnormal"
     }
    },
    "states": [
-    "low",
-    "medium",
-    "high"
+    "normal",
+    "abnormal"
    ],
    "truth": [
-    0.3751536,
-    0.27950752,
-    0.34533888
+    0.702842,
+    0.29715794
    ]
   },
   {
@@ -2506,23 +2502,23 @@
    "t1_network": "t1_n50_w8_b",
    "domain": "an online shop",
    "type": "intercausal",
-   "text": "Suppose there was no bad deploy at the recommendation engine and the memory use of the mobile app is normal. What is the probability of each state of the error rate of the recommendation engine (poor, fair or good)?",
+   "text": "Suppose the memory use of the support chat is low, the latency of the recommendation engine is medium, there was a timeout at the email queue and the memory use of the mobile app is poor. What is the probability of each state of whether there was an outage at the recommendation engine (yes or no)?",
    "gold": {
-    "target": "recommendation_engine_error_rate",
+    "target": "recommendation_engine_outage",
     "evidence": {
-     "recommendation_engine_bad_deploy": "no",
-     "mobile_app_memory_use": "normal"
+     "support_chat_memory_use": "low",
+     "recommendation_engine_latency": "medium",
+     "email_queue_timeout": "yes",
+     "mobile_app_memory_use": "poor"
     }
    },
    "states": [
-    "poor",
-    "fair",
-    "good"
+    "yes",
+    "no"
    ],
    "truth": [
-    0.18535048,
-    0.573372,
-    0.24127753
+    0.48586202,
+    0.51413816
    ]
   },
   {
@@ -2532,13 +2528,13 @@
    "t1_network": "t1_n50_w8_b",
    "domain": "an online shop",
    "type": "causal",
-   "text": "Suppose the latency of the ad campaign is high, the error rate of the mobile app is normal and there was an outage at the image cache. What is the probability of each state of the memory use of the mobile app (normal or abnormal)?",
+   "text": "Suppose the latency of the ad campaign is low, the conversion of the mobile app is low and the error rate of the recommendation engine is medium. What is the probability of each state of the load of the mobile app (normal or abnormal)?",
    "gold": {
-    "target": "mobile_app_memory_use",
+    "target": "mobile_app_load",
     "evidence": {
-     "ad_campaign_latency": "high",
-     "mobile_app_error_rate": "normal",
-     "image_cache_outage": "yes"
+     "ad_campaign_latency": "low",
+     "mobile_app_conversion": "low",
+     "recommendation_engine_error_rate": "medium"
     }
    },
    "states": [
@@ -2546,8 +2542,8 @@
     "abnormal"
    ],
    "truth": [
-    0.68572056,
-    0.31427944
+    0.8302889,
+    0.16971111
    ]
   }
  ]

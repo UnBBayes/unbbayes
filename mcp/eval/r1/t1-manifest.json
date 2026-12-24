@@ -1,14 +1,14 @@
 {
  "task": "T1",
  "seed": 20261212,
- "max_parents": 8,
- "delete_fraction": 0.15,
+ "max_parents": 3,
+ "delete_fraction": 0,
  "networks": [
   {
    "n": 20,
    "target_treewidth": 2,
    "rep": 0,
-   "arcs": 31,
+   "arcs": 37,
    "id": "t1_n20_w2_a",
    "treewidth": 2,
    "max_clique_states": 27,
@@ -18,7 +18,7 @@
    "n": 20,
    "target_treewidth": 2,
    "rep": 1,
-   "arcs": 33,
+   "arcs": 37,
    "id": "t1_n20_w2_b",
    "treewidth": 2,
    "max_clique_states": 18,
@@ -28,297 +28,297 @@
    "n": 20,
    "target_treewidth": 4,
    "rep": 0,
-   "arcs": 60,
+   "arcs": 54,
    "id": "t1_n20_w4_a",
    "treewidth": 4,
-   "max_clique_states": 243,
+   "max_clique_states": 108,
    "cliques": 16
   },
   {
    "n": 20,
    "target_treewidth": 4,
    "rep": 1,
-   "arcs": 58,
+   "arcs": 54,
    "id": "t1_n20_w4_b",
    "treewidth": 4,
-   "max_clique_states": 72,
-   "cliques": 16
+   "max_clique_states": 162,
+   "cliques": 15
   },
   {
    "n": 20,
    "target_treewidth": 6,
    "rep": 0,
-   "arcs": 81,
+   "arcs": 54,
    "id": "t1_n20_w6_a",
+   "treewidth": 6,
+   "max_clique_states": 288,
+   "cliques": 14
+  },
+  {
+   "n": 20,
+   "target_treewidth": 6,
+   "rep": 1,
+   "arcs": 54,
+   "id": "t1_n20_w6_b",
+   "treewidth": 6,
+   "max_clique_states": 972,
+   "cliques": 14
+  },
+  {
+   "n": 20,
+   "target_treewidth": 8,
+   "rep": 0,
+   "arcs": 54,
+   "id": "t1_n20_w8_a",
+   "treewidth": 6,
+   "max_clique_states": 432,
+   "cliques": 14
+  },
+  {
+   "n": 20,
+   "target_treewidth": 8,
+   "rep": 1,
+   "arcs": 54,
+   "id": "t1_n20_w8_b",
    "treewidth": 6,
    "max_clique_states": 648,
    "cliques": 14
   },
   {
    "n": 20,
-   "target_treewidth": 6,
-   "rep": 1,
-   "arcs": 87,
-   "id": "t1_n20_w6_b",
+   "target_treewidth": 10,
+   "rep": 0,
+   "arcs": 54,
+   "id": "t1_n20_w10_a",
    "treewidth": 6,
-   "max_clique_states": 2187,
+   "max_clique_states": 1458,
    "cliques": 14
   },
   {
    "n": 20,
-   "target_treewidth": 8,
-   "rep": 0,
-   "arcs": 100,
-   "id": "t1_n20_w8_a",
-   "treewidth": 8,
-   "max_clique_states": 3888,
-   "cliques": 12
+   "target_treewidth": 10,
+   "rep": 1,
+   "arcs": 54,
+   "id": "t1_n20_w10_b",
+   "treewidth": 7,
+   "max_clique_states": 1296,
+   "cliques": 13
   },
   {
    "n": 20,
-   "target_treewidth": 8,
+   "target_treewidth": 12,
+   "rep": 0,
+   "arcs": 54,
+   "id": "t1_n20_w12_a",
+   "treewidth": 6,
+   "max_clique_states": 288,
+   "cliques": 14
+  },
+  {
+   "n": 20,
+   "target_treewidth": 12,
    "rep": 1,
-   "arcs": 104,
-   "id": "t1_n20_w8_b",
+   "arcs": 54,
+   "id": "t1_n20_w12_b",
+   "treewidth": 6,
+   "max_clique_states": 648,
+   "cliques": 14
+  },
+  {
+   "n": 20,
+   "target_treewidth": 15,
+   "rep": 0,
+   "arcs": 54,
+   "id": "t1_n20_w15_a",
    "treewidth": 8,
    "max_clique_states": 2592,
    "cliques": 12
   },
   {
    "n": 20,
-   "target_treewidth": 10,
-   "rep": 0,
-   "arcs": 102,
-   "id": "t1_n20_w10_a",
-   "treewidth": 10,
-   "max_clique_states": 52488,
-   "cliques": 10
-  },
-  {
-   "n": 20,
-   "target_treewidth": 10,
-   "rep": 1,
-   "arcs": 104,
-   "id": "t1_n20_w10_b",
-   "treewidth": 10,
-   "max_clique_states": 52488,
-   "cliques": 10
-  },
-  {
-   "n": 20,
-   "target_treewidth": 12,
-   "rep": 0,
-   "arcs": 112,
-   "id": "t1_n20_w12_a",
-   "treewidth": 12,
-   "max_clique_states": 62208,
-   "cliques": 8
-  },
-  {
-   "n": 20,
-   "target_treewidth": 12,
-   "rep": 1,
-   "arcs": 103,
-   "id": "t1_n20_w12_b",
-   "treewidth": 11,
-   "max_clique_states": 20736,
-   "cliques": 9
-  },
-  {
-   "n": 20,
-   "target_treewidth": 15,
-   "rep": 0,
-   "arcs": 101,
-   "id": "t1_n20_w15_a",
-   "treewidth": 12,
-   "max_clique_states": 472392,
-   "cliques": 8
-  },
-  {
-   "n": 20,
    "target_treewidth": 15,
    "rep": 1,
-   "arcs": 98,
+   "arcs": 54,
    "id": "t1_n20_w15_b",
-   "treewidth": 13,
-   "max_clique_states": 944784,
-   "cliques": 7
+   "treewidth": 7,
+   "max_clique_states": 1944,
+   "cliques": 13
   },
   {
    "n": 50,
    "target_treewidth": 2,
    "rep": 0,
-   "arcs": 82,
+   "arcs": 97,
    "id": "t1_n50_w2_a",
    "treewidth": 2,
    "max_clique_states": 27,
+   "cliques": 48
+  },
+  {
+   "n": 50,
+   "target_treewidth": 2,
+   "rep": 1,
+   "arcs": 97,
+   "id": "t1_n50_w2_b",
+   "treewidth": 2,
+   "max_clique_states": 18,
+   "cliques": 48
+  },
+  {
+   "n": 50,
+   "target_treewidth": 4,
+   "rep": 0,
+   "arcs": 144,
+   "id": "t1_n50_w4_a",
+   "treewidth": 4,
+   "max_clique_states": 162,
+   "cliques": 43
+  },
+  {
+   "n": 50,
+   "target_treewidth": 4,
+   "rep": 1,
+   "arcs": 144,
+   "id": "t1_n50_w4_b",
+   "treewidth": 4,
+   "max_clique_states": 108,
    "cliques": 45
   },
   {
    "n": 50,
-   "target_treewidth": 2,
-   "rep": 1,
-   "arcs": 85,
-   "id": "t1_n50_w2_b",
-   "treewidth": 2,
-   "max_clique_states": 18,
-   "cliques": 47
-  },
-  {
-   "n": 50,
-   "target_treewidth": 4,
-   "rep": 0,
-   "arcs": 168,
-   "id": "t1_n50_w4_a",
-   "treewidth": 4,
-   "max_clique_states": 243,
-   "cliques": 44
-  },
-  {
-   "n": 50,
-   "target_treewidth": 4,
-   "rep": 1,
-   "arcs": 172,
-   "id": "t1_n50_w4_b",
-   "treewidth": 4,
-   "max_clique_states": 162,
-   "cliques": 46
-  },
-  {
-   "n": 50,
    "target_treewidth": 6,
    "rep": 0,
-   "arcs": 224,
+   "arcs": 144,
    "id": "t1_n50_w6_a",
-   "treewidth": 6,
-   "max_clique_states": 972,
-   "cliques": 44
-  },
-  {
-   "n": 50,
-   "target_treewidth": 6,
-   "rep": 1,
-   "arcs": 241,
-   "id": "t1_n50_w6_b",
    "treewidth": 6,
    "max_clique_states": 432,
    "cliques": 43
   },
   {
    "n": 50,
+   "target_treewidth": 6,
+   "rep": 1,
+   "arcs": 144,
+   "id": "t1_n50_w6_b",
+   "treewidth": 6,
+   "max_clique_states": 972,
+   "cliques": 44
+  },
+  {
+   "n": 50,
    "target_treewidth": 8,
    "rep": 0,
-   "arcs": 306,
+   "arcs": 144,
    "id": "t1_n50_w8_a",
    "treewidth": 8,
    "max_clique_states": 2592,
-   "cliques": 41
+   "cliques": 42
   },
   {
    "n": 50,
    "target_treewidth": 8,
    "rep": 1,
-   "arcs": 308,
+   "arcs": 144,
    "id": "t1_n50_w8_b",
-   "treewidth": 8,
-   "max_clique_states": 5832,
-   "cliques": 41
+   "treewidth": 7,
+   "max_clique_states": 1296,
+   "cliques": 43
   },
   {
    "n": 50,
    "target_treewidth": 10,
    "rep": 0,
-   "arcs": 306,
+   "arcs": 144,
    "id": "t1_n50_w10_a",
    "treewidth": 10,
-   "max_clique_states": 23328,
-   "cliques": 38
+   "max_clique_states": 10368,
+   "cliques": 40
   },
   {
    "n": 50,
    "target_treewidth": 10,
    "rep": 1,
-   "arcs": 318,
+   "arcs": 144,
    "id": "t1_n50_w10_b",
    "treewidth": 10,
-   "max_clique_states": 15552,
-   "cliques": 39
+   "max_clique_states": 23328,
+   "cliques": 40
   },
   {
    "n": 50,
    "target_treewidth": 12,
    "rep": 0,
-   "arcs": 313,
+   "arcs": 144,
    "id": "t1_n50_w12_a",
+   "treewidth": 10,
+   "max_clique_states": 10368,
+   "cliques": 40
+  },
+  {
+   "n": 50,
+   "target_treewidth": 12,
+   "rep": 1,
+   "arcs": 144,
+   "id": "t1_n50_w12_b",
+   "treewidth": 10,
+   "max_clique_states": 7776,
+   "cliques": 40
+  },
+  {
+   "n": 50,
+   "target_treewidth": 15,
+   "rep": 0,
+   "arcs": 144,
+   "id": "t1_n50_w15_a",
    "treewidth": 12,
-   "max_clique_states": 314928,
+   "max_clique_states": 209952,
    "cliques": 38
   },
   {
    "n": 50,
-   "target_treewidth": 12,
-   "rep": 1,
-   "arcs": 312,
-   "id": "t1_n50_w12_b",
-   "treewidth": 12,
-   "max_clique_states": 314928,
-   "cliques": 37
-  },
-  {
-   "n": 50,
-   "target_treewidth": 15,
-   "rep": 0,
-   "arcs": 317,
-   "id": "t1_n50_w15_a",
-   "treewidth": 15,
-   "max_clique_states": 746496,
-   "cliques": 35
-  },
-  {
-   "n": 50,
    "target_treewidth": 15,
    "rep": 1,
-   "arcs": 301,
+   "arcs": 144,
    "id": "t1_n50_w15_b",
-   "treewidth": 15,
-   "max_clique_states": 1119744,
-   "cliques": 35
+   "treewidth": 12,
+   "max_clique_states": 62208,
+   "cliques": 38
   },
   {
    "n": 100,
    "target_treewidth": 2,
    "rep": 0,
-   "arcs": 172,
+   "arcs": 197,
    "id": "t1_n100_w2_a",
    "treewidth": 2,
    "max_clique_states": 27,
-   "cliques": 95
+   "cliques": 98
   },
   {
    "n": 100,
    "target_treewidth": 2,
    "rep": 1,
-   "arcs": 171,
+   "arcs": 197,
    "id": "t1_n100_w2_b",
    "treewidth": 2,
-   "max_clique_states": 18,
+   "max_clique_states": 27,
+   "cliques": 98
+  },
+  {
+   "n": 100,
+   "target_treewidth": 4,
+   "rep": 0,
+   "arcs": 294,
+   "id": "t1_n100_w4_a",
+   "treewidth": 4,
+   "max_clique_states": 162,
    "cliques": 91
   },
   {
    "n": 100,
    "target_treewidth": 4,
-   "rep": 0,
-   "arcs": 326,
-   "id": "t1_n100_w4_a",
-   "treewidth": 4,
-   "max_clique_states": 243,
-   "cliques": 90
-  },
-  {
-   "n": 100,
-   "target_treewidth": 4,
    "rep": 1,
-   "arcs": 337,
+   "arcs": 294,
    "id": "t1_n100_w4_b",
    "treewidth": 4,
    "max_clique_states": 243,
@@ -328,101 +328,101 @@
    "n": 100,
    "target_treewidth": 6,
    "rep": 0,
-   "arcs": 500,
+   "arcs": 294,
    "id": "t1_n100_w6_a",
    "treewidth": 6,
    "max_clique_states": 972,
-   "cliques": 90
+   "cliques": 93
   },
   {
    "n": 100,
    "target_treewidth": 6,
    "rep": 1,
-   "arcs": 496,
+   "arcs": 294,
    "id": "t1_n100_w6_b",
    "treewidth": 6,
-   "max_clique_states": 648,
-   "cliques": 90
+   "max_clique_states": 432,
+   "cliques": 91
   },
   {
    "n": 100,
    "target_treewidth": 8,
    "rep": 0,
-   "arcs": 661,
+   "arcs": 294,
    "id": "t1_n100_w8_a",
    "treewidth": 8,
    "max_clique_states": 3888,
-   "cliques": 87
+   "cliques": 92
   },
   {
    "n": 100,
    "target_treewidth": 8,
    "rep": 1,
-   "arcs": 642,
+   "arcs": 294,
    "id": "t1_n100_w8_b",
    "treewidth": 8,
-   "max_clique_states": 8748,
-   "cliques": 90
+   "max_clique_states": 13122,
+   "cliques": 89
   },
   {
    "n": 100,
    "target_treewidth": 10,
    "rep": 0,
-   "arcs": 638,
+   "arcs": 294,
    "id": "t1_n100_w10_a",
    "treewidth": 10,
-   "max_clique_states": 23328,
-   "cliques": 87
+   "max_clique_states": 34992,
+   "cliques": 90
   },
   {
    "n": 100,
    "target_treewidth": 10,
    "rep": 1,
-   "arcs": 634,
+   "arcs": 294,
    "id": "t1_n100_w10_b",
    "treewidth": 10,
-   "max_clique_states": 23328,
+   "max_clique_states": 10368,
    "cliques": 89
   },
   {
    "n": 100,
    "target_treewidth": 12,
    "rep": 0,
-   "arcs": 649,
+   "arcs": 294,
    "id": "t1_n100_w12_a",
    "treewidth": 12,
-   "max_clique_states": 139968,
-   "cliques": 87
+   "max_clique_states": 93312,
+   "cliques": 88
   },
   {
    "n": 100,
    "target_treewidth": 12,
    "rep": 1,
-   "arcs": 649,
+   "arcs": 294,
    "id": "t1_n100_w12_b",
-   "treewidth": 12,
-   "max_clique_states": 472392,
-   "cliques": 87
+   "treewidth": 11,
+   "max_clique_states": 46656,
+   "cliques": 88
   },
   {
    "n": 100,
    "target_treewidth": 15,
    "rep": 0,
-   "arcs": 654,
+   "arcs": 294,
    "id": "t1_n100_w15_a",
-   "treewidth": 15,
-   "max_clique_states": 5668704,
-   "cliques": 84
+   "treewidth": 14,
+   "max_clique_states": 559872,
+   "cliques": 86
   },
   {
    "n": 100,
    "target_treewidth": 15,
    "rep": 1,
-   "arcs": 656,
+   "arcs": 294,
    "id": "t1_n100_w15_b",
-   "treewidth": 15,
-   "max_clique_states": 1119744,
-   "cliques": 85
+   "treewidth": 14,
+   "max_clique_states": 1259712,
+   "cliques": 86
   }
  ],
  "queries": [
@@ -437,8 +437,8 @@
    "id": "t1_n20_w2_a_q1",
    "network": "t1_n20_w2_a",
    "truth": [
-    0.15058598,
-    0.84941393
+    0.311,
+    0.689
    ],
    "states": [
     "s0",
@@ -447,17 +447,15 @@
   },
   {
    "type": "evidential",
-   "target": "V6",
+   "target": "V12",
    "evidence": {
-    "V13": "s2",
-    "V17": "s1",
-    "V18": "s0"
+    "V14": "s1"
    },
    "id": "t1_n20_w2_a_q2",
    "network": "t1_n20_w2_a",
    "truth": [
-    0.9362525,
-    0.06374766
+    0.35772473,
+    0.64227533
    ],
    "states": [
     "s0",
@@ -466,15 +464,19 @@
   },
   {
    "type": "intercausal",
-   "target": "V6",
+   "target": "V15",
    "evidence": {
-    "V8": "s1"
+    "V10": "s1",
+    "V16": "s0",
+    "V18": "s1",
+    "V20": "s1",
+    "V6": "s0"
    },
    "id": "t1_n20_w2_a_q3",
    "network": "t1_n20_w2_a",
    "truth": [
-    0.89442414,
-    0.10557604
+    0.36910415,
+    0.63089585
    ],
    "states": [
     "s0",
@@ -483,38 +485,39 @@
   },
   {
    "type": "causal",
-   "target": "V10",
+   "target": "V3",
    "evidence": {
-    "V1": "s1"
+    "V1": "s2",
+    "V2": "s1"
    },
    "id": "t1_n20_w2_a_q4",
    "network": "t1_n20_w2_a",
    "truth": [
-    0.11262542,
-    0.36018527,
-    0.5271893
+    0.366,
+    0.634
+   ],
+   "states": [
+    "s0",
+    "s1"
+   ]
+  },
+  {
+   "type": "evidential",
+   "target": "V13",
+   "evidence": {
+    "V17": "s1"
+   },
+   "id": "t1_n20_w2_a_q5",
+   "network": "t1_n20_w2_a",
+   "truth": [
+    0.0981043,
+    0.7839026,
+    0.11799308
    ],
    "states": [
     "s0",
     "s1",
     "s2"
-   ]
-  },
-  {
-   "type": "evidential",
-   "target": "V6",
-   "evidence": {
-    "V7": "s1"
-   },
-   "id": "t1_n20_w2_a_q5",
-   "network": "t1_n20_w2_a",
-   "truth": [
-    0.79832864,
-    0.20167169
-   ],
-   "states": [
-    "s0",
-    "s1"
    ]
   },
   {
@@ -530,9 +533,9 @@
    "id": "t1_n20_w2_b_q1",
    "network": "t1_n20_w2_b",
    "truth": [
-    0.0625199,
-    0.5153011,
-    0.42217898
+    0.46123224,
+    0.05760228,
+    0.4811654
    ],
    "states": [
     "s0",
@@ -552,8 +555,8 @@
    "id": "t1_n20_w2_b_q2",
    "network": "t1_n20_w2_b",
    "truth": [
-    0.82459795,
-    0.175402
+    0.113,
+    0.887
    ],
    "states": [
     "s0",
@@ -569,8 +572,8 @@
    "id": "t1_n20_w2_b_q3",
    "network": "t1_n20_w2_b",
    "truth": [
-    0.6255839,
-    0.37441614
+    0.7219225,
+    0.2780775
    ],
    "states": [
     "s0",
@@ -589,8 +592,8 @@
    "id": "t1_n20_w2_b_q4",
    "network": "t1_n20_w2_b",
    "truth": [
-    0.4800004,
-    0.5199996
+    0.3218354,
+    0.6781646
    ],
    "states": [
     "s0",
@@ -608,9 +611,9 @@
    "id": "t1_n20_w2_b_q5",
    "network": "t1_n20_w2_b",
    "truth": [
-    0.06251499,
-    0.70945996,
-    0.22802499
+    0.06,
+    0.371,
+    0.569
    ],
    "states": [
     "s0",
@@ -627,8 +630,8 @@
    "id": "t1_n20_w4_a_q1",
    "network": "t1_n20_w4_a",
    "truth": [
-    0.6632305,
-    0.33676946
+    0.44833738,
+    0.55166256
    ],
    "states": [
     "s0",
@@ -648,8 +651,8 @@
    "id": "t1_n20_w4_a_q2",
    "network": "t1_n20_w4_a",
    "truth": [
-    0.15160787,
-    0.8483921
+    0.62818027,
+    0.37181973
    ],
    "states": [
     "s0",
@@ -668,14 +671,12 @@
    "id": "t1_n20_w4_a_q3",
    "network": "t1_n20_w4_a",
    "truth": [
-    0.35351604,
-    0.40551996,
-    0.24096401
+    0.022,
+    0.978
    ],
    "states": [
     "s0",
-    "s1",
-    "s2"
+    "s1"
    ]
   },
   {
@@ -688,8 +689,8 @@
    "id": "t1_n20_w4_a_q4",
    "network": "t1_n20_w4_a",
    "truth": [
-    0.4431426,
-    0.5568574
+    0.51644087,
+    0.48355904
    ],
    "states": [
     "s0",
@@ -706,14 +707,12 @@
    "id": "t1_n20_w4_a_q5",
    "network": "t1_n20_w4_a",
    "truth": [
-    0.25538096,
-    0.1656138,
-    0.5790053
+    0.39475936,
+    0.6052407
    ],
    "states": [
     "s0",
-    "s1",
-    "s2"
+    "s1"
    ]
   },
   {
@@ -721,16 +720,16 @@
    "target": "V11",
    "evidence": {
     "V1": "s1",
-    "V2": "s1",
-    "V3": "s0",
-    "V5": "s1"
+    "V2": "s2",
+    "V3": "s1",
+    "V5": "s0"
    },
    "id": "t1_n20_w4_b_q1",
    "network": "t1_n20_w4_b",
    "truth": [
-    0.16085906,
-    0.47319305,
-    0.36594793
+    0.23379669,
+    0.5418954,
+    0.22430801
    ],
    "states": [
     "s0",
@@ -740,17 +739,16 @@
   },
   {
    "type": "evidential",
-   "target": "V3",
+   "target": "V10",
    "evidence": {
-    "V13": "s0",
-    "V7": "s1"
+    "V13": "s1"
    },
    "id": "t1_n20_w4_b_q2",
    "network": "t1_n20_w4_b",
    "truth": [
-    0.10956657,
-    0.64773905,
-    0.24269438
+    0.3190608,
+    0.35747504,
+    0.32346416
    ],
    "states": [
     "s0",
@@ -760,78 +758,18 @@
   },
   {
    "type": "intercausal",
-   "target": "V12",
+   "target": "V4",
    "evidence": {
-    "V14": "s0",
-    "V17": "s1",
-    "V20": "s1",
-    "V8": "s1",
-    "V9": "s1"
+    "V13": "s0",
+    "V18": "s1",
+    "V3": "s1"
    },
    "id": "t1_n20_w4_b_q3",
    "network": "t1_n20_w4_b",
    "truth": [
-    0.36108947,
-    0.40086085,
-    0.23804973
-   ],
-   "states": [
-    "s0",
-    "s1",
-    "s2"
-   ]
-  },
-  {
-   "type": "causal",
-   "target": "V4",
-   "evidence": {
-    "V1": "s0",
-    "V2": "s0",
-    "V3": "s0"
-   },
-   "id": "t1_n20_w4_b_q4",
-   "network": "t1_n20_w4_b",
-   "truth": [
-    0.72846913,
-    0.27153093
-   ],
-   "states": [
-    "s0",
-    "s1"
-   ]
-  },
-  {
-   "type": "evidential",
-   "target": "V4",
-   "evidence": {
-    "V16": "s1",
-    "V18": "s1",
-    "V6": "s0"
-   },
-   "id": "t1_n20_w4_b_q5",
-   "network": "t1_n20_w4_b",
-   "truth": [
-    0.33379483,
-    0.66620517
-   ],
-   "states": [
-    "s0",
-    "s1"
-   ]
-  },
-  {
-   "type": "intercausal",
-   "target": "V7",
-   "evidence": {
-    "V11": "s1",
-    "V17": "s2"
-   },
-   "id": "t1_n20_w6_a_q1",
-   "network": "t1_n20_w6_a",
-   "truth": [
-    0.25862554,
-    0.43571758,
-    0.30565697
+    0.12854965,
+    0.3992306,
+    0.47221977
    ],
    "states": [
     "s0",
@@ -843,13 +781,71 @@
    "type": "causal",
    "target": "V6",
    "evidence": {
+    "V2": "s0",
+    "V3": "s0",
     "V5": "s0"
+   },
+   "id": "t1_n20_w4_b_q4",
+   "network": "t1_n20_w4_b",
+   "truth": [
+    0.22141418,
+    0.30767214,
+    0.47091365
+   ],
+   "states": [
+    "s0",
+    "s1",
+    "s2"
+   ]
+  },
+  {
+   "type": "evidential",
+   "target": "V2",
+   "evidence": {
+    "V14": "s0"
+   },
+   "id": "t1_n20_w4_b_q5",
+   "network": "t1_n20_w4_b",
+   "truth": [
+    0.47186953,
+    0.28483114,
+    0.24329935
+   ],
+   "states": [
+    "s0",
+    "s1",
+    "s2"
+   ]
+  },
+  {
+   "type": "intercausal",
+   "target": "V7",
+   "evidence": {
+    "V12": "s1",
+    "V17": "s2"
+   },
+   "id": "t1_n20_w6_a_q1",
+   "network": "t1_n20_w6_a",
+   "truth": [
+    0.4433685,
+    0.5566315
+   ],
+   "states": [
+    "s0",
+    "s1"
+   ]
+  },
+  {
+   "type": "causal",
+   "target": "V6",
+   "evidence": {
+    "V3": "s0"
    },
    "id": "t1_n20_w6_a_q2",
    "network": "t1_n20_w6_a",
    "truth": [
-    0.64494586,
-    0.3550543
+    0.65204024,
+    0.34795997
    ],
    "states": [
     "s0",
@@ -860,14 +856,14 @@
    "type": "evidential",
    "target": "V4",
    "evidence": {
-    "V10": "s1",
-    "V17": "s1"
+    "V13": "s0",
+    "V7": "s1"
    },
    "id": "t1_n20_w6_a_q3",
    "network": "t1_n20_w6_a",
    "truth": [
-    0.6337331,
-    0.36626685
+    0.40470737,
+    0.5952926
    ],
    "states": [
     "s0",
@@ -876,16 +872,15 @@
   },
   {
    "type": "intercausal",
-   "target": "V4",
+   "target": "V15",
    "evidence": {
-    "V15": "s1",
-    "V7": "s2"
+    "V16": "s0"
    },
    "id": "t1_n20_w6_a_q4",
    "network": "t1_n20_w6_a",
    "truth": [
-    0.59410197,
-    0.40589803
+    0.758765,
+    0.241235
    ],
    "states": [
     "s0",
@@ -894,15 +889,16 @@
   },
   {
    "type": "causal",
-   "target": "V2",
+   "target": "V7",
    "evidence": {
-    "V1": "s0"
+    "V1": "s0",
+    "V4": "s0"
    },
    "id": "t1_n20_w6_a_q5",
    "network": "t1_n20_w6_a",
    "truth": [
-    0.28011602,
-    0.7198841
+    0.61939037,
+    0.38060972
    ],
    "states": [
     "s0",
@@ -911,93 +907,37 @@
   },
   {
    "type": "evidential",
-   "target": "V12",
+   "target": "V8",
    "evidence": {
-    "V20": "s2"
+    "V15": "s0"
    },
    "id": "t1_n20_w6_b_q1",
    "network": "t1_n20_w6_b",
    "truth": [
-    0.4678148,
-    0.5321852
+    0.51067597,
+    0.3669775,
+    0.12234655
    ],
    "states": [
     "s0",
-    "s1"
+    "s1",
+    "s2"
    ]
   },
   {
    "type": "intercausal",
-   "target": "V4",
+   "target": "V13",
    "evidence": {
-    "V14": "s2",
-    "V16": "s0"
+    "V12": "s2",
+    "V19": "s1",
+    "V2": "s1"
    },
    "id": "t1_n20_w6_b_q2",
    "network": "t1_n20_w6_b",
    "truth": [
-    0.44417882,
-    0.31774396,
-    0.23807722
-   ],
-   "states": [
-    "s0",
-    "s1",
-    "s2"
-   ]
-  },
-  {
-   "type": "causal",
-   "target": "V9",
-   "evidence": {
-    "V7": "s1"
-   },
-   "id": "t1_n20_w6_b_q3",
-   "network": "t1_n20_w6_b",
-   "truth": [
-    0.5429167,
-    0.45708323
-   ],
-   "states": [
-    "s0",
-    "s1"
-   ]
-  },
-  {
-   "type": "evidential",
-   "target": "V13",
-   "evidence": {
-    "V19": "s1"
-   },
-   "id": "t1_n20_w6_b_q4",
-   "network": "t1_n20_w6_b",
-   "truth": [
-    0.4015789,
-    0.352682,
-    0.24573907
-   ],
-   "states": [
-    "s0",
-    "s1",
-    "s2"
-   ]
-  },
-  {
-   "type": "intercausal",
-   "target": "V2",
-   "evidence": {
-    "V1": "s0",
-    "V16": "s0",
-    "V17": "s0",
-    "V4": "s2",
-    "V7": "s0"
-   },
-   "id": "t1_n20_w6_b_q5",
-   "network": "t1_n20_w6_b",
-   "truth": [
-    0.07330848,
-    0.8904519,
-    0.036239658
+    0.2679092,
+    0.60802954,
+    0.12406118
    ],
    "states": [
     "s0",
@@ -1009,14 +949,17 @@
    "type": "causal",
    "target": "V15",
    "evidence": {
-    "V10": "s2"
+    "V1": "s2",
+    "V2": "s2",
+    "V4": "s0",
+    "V6": "s0"
    },
-   "id": "t1_n20_w8_a_q1",
-   "network": "t1_n20_w8_a",
+   "id": "t1_n20_w6_b_q3",
+   "network": "t1_n20_w6_b",
    "truth": [
-    0.2635677,
-    0.43907285,
-    0.29735947
+    0.40248954,
+    0.30567127,
+    0.29183918
    ],
    "states": [
     "s0",
@@ -1026,17 +969,76 @@
   },
   {
    "type": "evidential",
+   "target": "V2",
+   "evidence": {
+    "V15": "s2",
+    "V17": "s0"
+   },
+   "id": "t1_n20_w6_b_q4",
+   "network": "t1_n20_w6_b",
+   "truth": [
+    0.4437276,
+    0.041664165,
+    0.51460814
+   ],
+   "states": [
+    "s0",
+    "s1",
+    "s2"
+   ]
+  },
+  {
+   "type": "intercausal",
+   "target": "V13",
+   "evidence": {
+    "V14": "s2",
+    "V17": "s0",
+    "V19": "s1",
+    "V20": "s0"
+   },
+   "id": "t1_n20_w6_b_q5",
+   "network": "t1_n20_w6_b",
+   "truth": [
+    0.2630396,
+    0.5484866,
+    0.18847375
+   ],
+   "states": [
+    "s0",
+    "s1",
+    "s2"
+   ]
+  },
+  {
+   "type": "causal",
+   "target": "V15",
+   "evidence": {
+    "V1": "s1"
+   },
+   "id": "t1_n20_w8_a_q1",
+   "network": "t1_n20_w8_a",
+   "truth": [
+    0.5730932,
+    0.4269068
+   ],
+   "states": [
+    "s0",
+    "s1"
+   ]
+  },
+  {
+   "type": "evidential",
    "target": "V9",
    "evidence": {
-    "V12": "s0",
-    "V13": "s2"
+    "V11": "s0",
+    "V12": "s1"
    },
    "id": "t1_n20_w8_a_q2",
    "network": "t1_n20_w8_a",
    "truth": [
-    0.3277919,
-    0.31963414,
-    0.35257393
+    0.43907315,
+    0.25564542,
+    0.30528134
    ],
    "states": [
     "s0",
@@ -1051,70 +1053,14 @@
     "V10": "s0",
     "V13": "s0",
     "V15": "s1",
-    "V18": "s0"
+    "V17": "s0"
    },
    "id": "t1_n20_w8_a_q3",
    "network": "t1_n20_w8_a",
    "truth": [
-    0.44895107,
-    0.551049
-   ],
-   "states": [
-    "s0",
-    "s1"
-   ]
-  },
-  {
-   "type": "causal",
-   "target": "V12",
-   "evidence": {
-    "V4": "s0"
-   },
-   "id": "t1_n20_w8_a_q4",
-   "network": "t1_n20_w8_a",
-   "truth": [
-    0.5182014,
-    0.4817986
-   ],
-   "states": [
-    "s0",
-    "s1"
-   ]
-  },
-  {
-   "type": "evidential",
-   "target": "V3",
-   "evidence": {
-    "V10": "s0",
-    "V18": "s0"
-   },
-   "id": "t1_n20_w8_a_q5",
-   "network": "t1_n20_w8_a",
-   "truth": [
-    0.8924043,
-    0.10759577
-   ],
-   "states": [
-    "s0",
-    "s1"
-   ]
-  },
-  {
-   "type": "intercausal",
-   "target": "V11",
-   "evidence": {
-    "V15": "s1",
-    "V16": "s0",
-    "V20": "s0",
-    "V5": "s1",
-    "V8": "s0"
-   },
-   "id": "t1_n20_w8_b_q1",
-   "network": "t1_n20_w8_b",
-   "truth": [
-    0.37661517,
-    0.29382482,
-    0.32955995
+    0.30144972,
+    0.38479692,
+    0.31375337
    ],
    "states": [
     "s0",
@@ -1124,18 +1070,79 @@
   },
   {
    "type": "causal",
-   "target": "V18",
+   "target": "V12",
    "evidence": {
+    "V2": "s2"
+   },
+   "id": "t1_n20_w8_a_q4",
+   "network": "t1_n20_w8_a",
+   "truth": [
+    0.49448505,
+    0.50551504
+   ],
+   "states": [
+    "s0",
+    "s1"
+   ]
+  },
+  {
+   "type": "evidential",
+   "target": "V2",
+   "evidence": {
+    "V15": "s0"
+   },
+   "id": "t1_n20_w8_a_q5",
+   "network": "t1_n20_w8_a",
+   "truth": [
+    0.10413412,
+    0.66045785,
+    0.23540798
+   ],
+   "states": [
+    "s0",
+    "s1",
+    "s2"
+   ]
+  },
+  {
+   "type": "intercausal",
+   "target": "V11",
+   "evidence": {
+    "V15": "s1",
+    "V16": "s0",
+    "V20": "s2",
+    "V5": "s0",
+    "V8": "s1"
+   },
+   "id": "t1_n20_w8_b_q1",
+   "network": "t1_n20_w8_b",
+   "truth": [
+    0.2696383,
+    0.277667,
+    0.4526947
+   ],
+   "states": [
+    "s0",
+    "s1",
+    "s2"
+   ]
+  },
+  {
+   "type": "causal",
+   "target": "V8",
+   "evidence": {
+    "V2": "s0",
     "V3": "s0",
     "V4": "s0",
-    "V6": "s0"
+    "V5": "s2",
+    "V6": "s2"
    },
    "id": "t1_n20_w8_b_q2",
    "network": "t1_n20_w8_b",
    "truth": [
-    0.30354345,
-    0.38766485,
-    0.30879176
+    0.43032324,
+    0.30145913,
+    0.26821756
    ],
    "states": [
     "s0",
@@ -1152,8 +1159,8 @@
    "id": "t1_n20_w8_b_q3",
    "network": "t1_n20_w8_b",
    "truth": [
-    0.58851296,
-    0.4114871
+    0.53564477,
+    0.4643555
    ],
    "states": [
     "s0",
@@ -1165,19 +1172,22 @@
    "target": "V8",
    "evidence": {
     "V12": "s0",
-    "V13": "s1",
-    "V20": "s1",
-    "V5": "s1"
+    "V15": "s1",
+    "V18": "s1",
+    "V5": "s2",
+    "V6": "s1"
    },
    "id": "t1_n20_w8_b_q4",
    "network": "t1_n20_w8_b",
    "truth": [
-    0.5299816,
-    0.4700184
+    0.26359838,
+    0.38888466,
+    0.34751698
    ],
    "states": [
     "s0",
-    "s1"
+    "s1",
+    "s2"
    ]
   },
   {
@@ -1185,15 +1195,15 @@
    "target": "V12",
    "evidence": {
     "V1": "s1",
-    "V2": "s1",
+    "V4": "s0",
     "V6": "s0",
-    "V7": "s0"
+    "V8": "s1"
    },
    "id": "t1_n20_w8_b_q5",
    "network": "t1_n20_w8_b",
    "truth": [
-    0.4869831,
-    0.51301694
+    0.5528648,
+    0.4471352
    ],
    "states": [
     "s0",
@@ -1204,54 +1214,52 @@
    "type": "evidential",
    "target": "V12",
    "evidence": {
-    "V13": "s2",
-    "V16": "s1"
+    "V13": "s0"
    },
    "id": "t1_n20_w10_a_q1",
    "network": "t1_n20_w10_a",
    "truth": [
-    0.48153442,
-    0.5184655
+    0.2607416,
+    0.5216171,
+    0.21764132
    ],
    "states": [
     "s0",
-    "s1"
+    "s1",
+    "s2"
    ]
   },
   {
    "type": "intercausal",
-   "target": "V12",
+   "target": "V10",
    "evidence": {
-    "V13": "s0",
-    "V3": "s2",
-    "V8": "s1"
+    "V15": "s1"
    },
    "id": "t1_n20_w10_a_q2",
    "network": "t1_n20_w10_a",
    "truth": [
-    0.36326683,
-    0.6367332
+    0.32184035,
+    0.3253548,
+    0.35280484
    ],
    "states": [
     "s0",
-    "s1"
+    "s1",
+    "s2"
    ]
   },
   {
    "type": "causal",
-   "target": "V19",
+   "target": "V3",
    "evidence": {
-    "V1": "s1",
-    "V11": "s0",
-    "V4": "s2",
-    "V5": "s0",
-    "V9": "s0"
+    "V1": "s2",
+    "V2": "s2"
    },
    "id": "t1_n20_w10_a_q3",
    "network": "t1_n20_w10_a",
    "truth": [
-    0.5244161,
-    0.47558394
+    0.14699998,
+    0.853
    ],
    "states": [
     "s0",
@@ -1260,20 +1268,17 @@
   },
   {
    "type": "evidential",
-   "target": "V4",
+   "target": "V14",
    "evidence": {
-    "V10": "s0",
-    "V12": "s0",
-    "V14": "s0",
-    "V17": "s0",
-    "V8": "s0"
+    "V16": "s1",
+    "V20": "s0"
    },
    "id": "t1_n20_w10_a_q4",
    "network": "t1_n20_w10_a",
    "truth": [
-    0.30812833,
-    0.4287346,
-    0.26313704
+    0.3697639,
+    0.51575935,
+    0.114476755
    ],
    "states": [
     "s0",
@@ -1283,16 +1288,17 @@
   },
   {
    "type": "intercausal",
-   "target": "V3",
+   "target": "V12",
    "evidence": {
-    "V11": "s0"
+    "V13": "s1",
+    "V2": "s0"
    },
    "id": "t1_n20_w10_a_q5",
    "network": "t1_n20_w10_a",
    "truth": [
-    0.4008193,
-    0.37999064,
-    0.21919009
+    0.37740144,
+    0.19248931,
+    0.43010932
    ],
    "states": [
     "s0",
@@ -1304,35 +1310,33 @@
    "type": "causal",
    "target": "V3",
    "evidence": {
-    "V1": "s0"
+    "V2": "s0"
    },
    "id": "t1_n20_w10_b_q1",
    "network": "t1_n20_w10_b",
    "truth": [
-    0.14572398,
-    0.237319,
-    0.616957
+    0.52679825,
+    0.4732018
    ],
    "states": [
     "s0",
-    "s1",
-    "s2"
+    "s1"
    ]
   },
   {
    "type": "evidential",
    "target": "V10",
    "evidence": {
-    "V14": "s0",
-    "V16": "s0",
-    "V19": "s1"
+    "V11": "s0",
+    "V14": "s1",
+    "V20": "s1"
    },
    "id": "t1_n20_w10_b_q2",
    "network": "t1_n20_w10_b",
    "truth": [
-    0.3676888,
-    0.29828,
-    0.33403116
+    0.4954386,
+    0.2517539,
+    0.25280756
    ],
    "states": [
     "s0",
@@ -1344,19 +1348,17 @@
    "type": "intercausal",
    "target": "V6",
    "evidence": {
-    "V9": "s1"
+    "V8": "s1"
    },
    "id": "t1_n20_w10_b_q3",
    "network": "t1_n20_w10_b",
    "truth": [
-    0.26111543,
-    0.37668446,
-    0.3622001
+    0.33557636,
+    0.6644237
    ],
    "states": [
     "s0",
-    "s1",
-    "s2"
+    "s1"
    ]
   },
   {
@@ -1364,36 +1366,31 @@
    "target": "V12",
    "evidence": {
     "V1": "s0",
-    "V4": "s2"
+    "V3": "s0"
    },
    "id": "t1_n20_w10_b_q4",
    "network": "t1_n20_w10_b",
    "truth": [
-    0.3368817,
-    0.37064916,
-    0.2924692
+    0.5518755,
+    0.4481245
    ],
    "states": [
     "s0",
-    "s1",
-    "s2"
+    "s1"
    ]
   },
   {
    "type": "evidential",
-   "target": "V2",
+   "target": "V13",
    "evidence": {
-    "V12": "s1",
-    "V20": "s0",
-    "V5": "s1",
-    "V7": "s1"
+    "V14": "s2"
    },
    "id": "t1_n20_w10_b_q5",
    "network": "t1_n20_w10_b",
    "truth": [
-    0.438241,
-    0.069902785,
-    0.49185622
+    0.12670575,
+    0.2966253,
+    0.57666904
    ],
    "states": [
     "s0",
@@ -1405,39 +1402,33 @@
    "type": "intercausal",
    "target": "V7",
    "evidence": {
-    "V10": "s0",
-    "V17": "s1",
-    "V18": "s0",
-    "V4": "s0",
-    "V8": "s0"
+    "V9": "s2"
    },
    "id": "t1_n20_w12_a_q1",
    "network": "t1_n20_w12_a",
    "truth": [
-    0.25289416,
-    0.35101682,
-    0.39608896
+    0.46267658,
+    0.5373234
    ],
    "states": [
     "s0",
-    "s1",
-    "s2"
+    "s1"
    ]
   },
   {
    "type": "causal",
-   "target": "V20",
+   "target": "V16",
    "evidence": {
-    "V11": "s1",
-    "V4": "s0",
-    "V5": "s1",
-    "V8": "s0"
+    "V14": "s0",
+    "V2": "s2",
+    "V5": "s0",
+    "V9": "s2"
    },
    "id": "t1_n20_w12_a_q2",
    "network": "t1_n20_w12_a",
    "truth": [
-    0.49927258,
-    0.5007275
+    0.8117669,
+    0.18823305
    ],
    "states": [
     "s0",
@@ -1446,38 +1437,36 @@
   },
   {
    "type": "evidential",
-   "target": "V1",
+   "target": "V3",
    "evidence": {
-    "V13": "s0"
+    "V15": "s1",
+    "V17": "s1",
+    "V18": "s0",
+    "V4": "s1",
+    "V6": "s0"
    },
    "id": "t1_n20_w12_a_q3",
    "network": "t1_n20_w12_a",
    "truth": [
-    0.113584995,
-    0.8268043,
-    0.05961066
+    0.92469996,
+    0.07530004
    ],
    "states": [
     "s0",
-    "s1",
-    "s2"
+    "s1"
    ]
   },
   {
    "type": "intercausal",
-   "target": "V5",
+   "target": "V1",
    "evidence": {
-    "V1": "s0",
-    "V10": "s1",
-    "V11": "s1",
-    "V20": "s1",
-    "V7": "s2"
+    "V11": "s0"
    },
    "id": "t1_n20_w12_a_q4",
    "network": "t1_n20_w12_a",
    "truth": [
-    0.29629454,
-    0.70370543
+    0.32258767,
+    0.6774124
    ],
    "states": [
     "s0",
@@ -1486,17 +1475,18 @@
   },
   {
    "type": "causal",
-   "target": "V4",
+   "target": "V5",
    "evidence": {
-    "V1": "s1",
+    "V1": "s0",
     "V2": "s1",
-    "V3": "s1"
+    "V3": "s1",
+    "V4": "s1"
    },
    "id": "t1_n20_w12_a_q5",
    "network": "t1_n20_w12_a",
    "truth": [
-    0.15367699,
-    0.846323
+    0.58400005,
+    0.41600004
    ],
    "states": [
     "s0",
@@ -1507,17 +1497,17 @@
    "type": "evidential",
    "target": "V8",
    "evidence": {
-    "V10": "s2",
-    "V14": "s1",
-    "V16": "s0",
+    "V11": "s1",
+    "V13": "s2",
+    "V17": "s0",
     "V18": "s0",
     "V9": "s0"
    },
    "id": "t1_n20_w12_b_q1",
    "network": "t1_n20_w12_b",
    "truth": [
-    0.54975545,
-    0.45024455
+    0.65153056,
+    0.34846938
    ],
    "states": [
     "s0",
@@ -1528,13 +1518,13 @@
    "type": "intercausal",
    "target": "V14",
    "evidence": {
-    "V19": "s2"
+    "V16": "s2"
    },
    "id": "t1_n20_w12_b_q2",
    "network": "t1_n20_w12_b",
    "truth": [
-    0.61383414,
-    0.3861659
+    0.41733685,
+    0.5826632
    ],
    "states": [
     "s0",
@@ -1553,14 +1543,12 @@
    "id": "t1_n20_w12_b_q3",
    "network": "t1_n20_w12_b",
    "truth": [
-    0.4035172,
-    0.30332112,
-    0.2931617
+    0.38739696,
+    0.612603
    ],
    "states": [
     "s0",
-    "s1",
-    "s2"
+    "s1"
    ]
   },
   {
@@ -1569,13 +1557,13 @@
    "evidence": {
     "V12": "s1",
     "V14": "s1",
-    "V20": "s2"
+    "V8": "s0"
    },
    "id": "t1_n20_w12_b_q4",
    "network": "t1_n20_w12_b",
    "truth": [
-    0.6334032,
-    0.36659682
+    0.42941228,
+    0.57058775
    ],
    "states": [
     "s0",
@@ -1586,15 +1574,16 @@
    "type": "intercausal",
    "target": "V7",
    "evidence": {
-    "V2": "s1",
-    "V8": "s1",
-    "V9": "s1"
+    "V10": "s2",
+    "V11": "s0",
+    "V12": "s0",
+    "V19": "s1"
    },
    "id": "t1_n20_w12_b_q5",
    "network": "t1_n20_w12_b",
    "truth": [
-    0.41554284,
-    0.5844571
+    0.5525671,
+    0.44743282
    ],
    "states": [
     "s0",
@@ -1605,164 +1594,33 @@
    "type": "causal",
    "target": "V12",
    "evidence": {
-    "V2": "s2",
-    "V4": "s1",
-    "V8": "s1",
-    "V9": "s0"
+    "V2": "s1",
+    "V4": "s0",
+    "V7": "s1",
+    "V8": "s0"
    },
    "id": "t1_n20_w15_a_q1",
    "network": "t1_n20_w15_a",
    "truth": [
-    0.40164316,
-    0.2882641,
-    0.3100927
+    0.83415717,
+    0.16584282
    ],
    "states": [
     "s0",
-    "s1",
-    "s2"
+    "s1"
    ]
   },
   {
    "type": "evidential",
-   "target": "V10",
+   "target": "V15",
    "evidence": {
-    "V13": "s1",
-    "V15": "s0",
-    "V16": "s2",
-    "V17": "s0",
-    "V18": "s1"
+    "V19": "s1"
    },
    "id": "t1_n20_w15_a_q2",
    "network": "t1_n20_w15_a",
    "truth": [
-    0.35745198,
-    0.31497645,
-    0.32757154
-   ],
-   "states": [
-    "s0",
-    "s1",
-    "s2"
-   ]
-  },
-  {
-   "type": "intercausal",
-   "target": "V4",
-   "evidence": {
-    "V1": "s1",
-    "V11": "s2",
-    "V18": "s0",
-    "V19": "s0",
-    "V8": "s2"
-   },
-   "id": "t1_n20_w15_a_q3",
-   "network": "t1_n20_w15_a",
-   "truth": [
-    0.07587074,
-    0.92412925
-   ],
-   "states": [
-    "s0",
-    "s1"
-   ]
-  },
-  {
-   "type": "causal",
-   "target": "V19",
-   "evidence": {
-    "V1": "s2",
-    "V12": "s0",
-    "V3": "s1",
-    "V9": "s2"
-   },
-   "id": "t1_n20_w15_a_q4",
-   "network": "t1_n20_w15_a",
-   "truth": [
-    0.5758873,
-    0.42411268
-   ],
-   "states": [
-    "s0",
-    "s1"
-   ]
-  },
-  {
-   "type": "evidential",
-   "target": "V16",
-   "evidence": {
-    "V17": "s1"
-   },
-   "id": "t1_n20_w15_a_q5",
-   "network": "t1_n20_w15_a",
-   "truth": [
-    0.35629314,
-    0.30349803,
-    0.34020883
-   ],
-   "states": [
-    "s0",
-    "s1",
-    "s2"
-   ]
-  },
-  {
-   "type": "intercausal",
-   "target": "V6",
-   "evidence": {
-    "V15": "s1",
-    "V16": "s2",
-    "V20": "s0",
-    "V7": "s0",
-    "V9": "s2"
-   },
-   "id": "t1_n20_w15_b_q1",
-   "network": "t1_n20_w15_b",
-   "truth": [
-    0.38340056,
-    0.35615918,
-    0.2604403
-   ],
-   "states": [
-    "s0",
-    "s1",
-    "s2"
-   ]
-  },
-  {
-   "type": "causal",
-   "target": "V6",
-   "evidence": {
-    "V1": "s0",
-    "V4": "s1",
-    "V5": "s0"
-   },
-   "id": "t1_n20_w15_b_q2",
-   "network": "t1_n20_w15_b",
-   "truth": [
-    0.24197084,
-    0.6167064,
-    0.14132279
-   ],
-   "states": [
-    "s0",
-    "s1",
-    "s2"
-   ]
-  },
-  {
-   "type": "evidential",
-   "target": "V8",
-   "evidence": {
-    "V10": "s1",
-    "V18": "s0",
-    "V19": "s0"
-   },
-   "id": "t1_n20_w15_b_q3",
-   "network": "t1_n20_w15_b",
-   "truth": [
-    0.46966898,
-    0.530331
+    0.639114,
+    0.36088598
    ],
    "states": [
     "s0",
@@ -1773,15 +1631,14 @@
    "type": "intercausal",
    "target": "V2",
    "evidence": {
-    "V10": "s0",
-    "V16": "s2"
+    "V5": "s1"
    },
-   "id": "t1_n20_w15_b_q4",
-   "network": "t1_n20_w15_b",
+   "id": "t1_n20_w15_a_q3",
+   "network": "t1_n20_w15_a",
    "truth": [
-    0.2682925,
-    0.5604835,
-    0.17122409
+    0.24652126,
+    0.50659734,
+    0.24688138
    ],
    "states": [
     "s0",
@@ -1791,17 +1648,137 @@
   },
   {
    "type": "causal",
-   "target": "V11",
+   "target": "V4",
    "evidence": {
-    "V6": "s2",
-    "V7": "s1"
+    "V1": "s1",
+    "V2": "s2",
+    "V3": "s1"
+   },
+   "id": "t1_n20_w15_a_q4",
+   "network": "t1_n20_w15_a",
+   "truth": [
+    0.047000006,
+    0.95299995
+   ],
+   "states": [
+    "s0",
+    "s1"
+   ]
+  },
+  {
+   "type": "evidential",
+   "target": "V7",
+   "evidence": {
+    "V18": "s2"
+   },
+   "id": "t1_n20_w15_a_q5",
+   "network": "t1_n20_w15_a",
+   "truth": [
+    0.42194617,
+    0.29980195,
+    0.2782519
+   ],
+   "states": [
+    "s0",
+    "s1",
+    "s2"
+   ]
+  },
+  {
+   "type": "intercausal",
+   "target": "V6",
+   "evidence": {
+    "V13": "s1",
+    "V16": "s2",
+    "V20": "s0",
+    "V7": "s0",
+    "V9": "s2"
+   },
+   "id": "t1_n20_w15_b_q1",
+   "network": "t1_n20_w15_b",
+   "truth": [
+    0.4934182,
+    0.13564369,
+    0.37093812
+   ],
+   "states": [
+    "s0",
+    "s1",
+    "s2"
+   ]
+  },
+  {
+   "type": "causal",
+   "target": "V6",
+   "evidence": {
+    "V2": "s0",
+    "V3": "s0",
+    "V4": "s1"
+   },
+   "id": "t1_n20_w15_b_q2",
+   "network": "t1_n20_w15_b",
+   "truth": [
+    0.43100002,
+    0.35599998,
+    0.21300001
+   ],
+   "states": [
+    "s0",
+    "s1",
+    "s2"
+   ]
+  },
+  {
+   "type": "evidential",
+   "target": "V7",
+   "evidence": {
+    "V10": "s2",
+    "V17": "s1"
+   },
+   "id": "t1_n20_w15_b_q3",
+   "network": "t1_n20_w15_b",
+   "truth": [
+    0.41362333,
+    0.58637667
+   ],
+   "states": [
+    "s0",
+    "s1"
+   ]
+  },
+  {
+   "type": "intercausal",
+   "target": "V2",
+   "evidence": {
+    "V18": "s0"
+   },
+   "id": "t1_n20_w15_b_q4",
+   "network": "t1_n20_w15_b",
+   "truth": [
+    0.35136035,
+    0.17512618,
+    0.4735135
+   ],
+   "states": [
+    "s0",
+    "s1",
+    "s2"
+   ]
+  },
+  {
+   "type": "causal",
+   "target": "V8",
+   "evidence": {
+    "V1": "s1",
+    "V2": "s1",
+    "V3": "s2"
    },
    "id": "t1_n20_w15_b_q5",
    "network": "t1_n20_w15_b",
    "truth": [
-    0.36745963,
-    0.3469831,
-    0.28555727
+    0.3142594,
+    0.5523357,
+    0.13340501
    ],
    "states": [
     "s0",
@@ -1813,17 +1790,17 @@
    "type": "evidential",
    "target": "V4",
    "evidence": {
-    "V14": "s0",
-    "V32": "s0",
-    "V39": "s0",
-    "V42": "s0",
-    "V9": "s0"
+    "V29": "s1",
+    "V44": "s1",
+    "V45": "s2",
+    "V49": "s1",
+    "V5": "s0"
    },
    "id": "t1_n50_w2_a_q1",
    "network": "t1_n50_w2_a",
    "truth": [
-    0.42525482,
-    0.5747453
+    0.83318204,
+    0.16681804
    ],
    "states": [
     "s0",
@@ -1834,14 +1811,14 @@
    "type": "intercausal",
    "target": "V1",
    "evidence": {
-    "V16": "s1",
-    "V37": "s0"
+    "V12": "s0",
+    "V3": "s0"
    },
    "id": "t1_n50_w2_a_q2",
    "network": "t1_n50_w2_a",
    "truth": [
-    0.5400275,
-    0.45997256
+    0.20601349,
+    0.7939865
    ],
    "states": [
     "s0",
@@ -1850,17 +1827,17 @@
   },
   {
    "type": "causal",
-   "target": "V49",
+   "target": "V45",
    "evidence": {
-    "V1": "s0",
-    "V2": "s2"
+    "V22": "s1",
+    "V4": "s0"
    },
    "id": "t1_n50_w2_a_q3",
    "network": "t1_n50_w2_a",
    "truth": [
-    0.2698551,
-    0.48332894,
-    0.24681586
+    0.078122586,
+    0.34758618,
+    0.5742914
    ],
    "states": [
     "s0",
@@ -1877,8 +1854,8 @@
    "id": "t1_n50_w2_a_q4",
    "network": "t1_n50_w2_a",
    "truth": [
-    0.6269107,
-    0.37308934
+    0.4480337,
+    0.55196655
    ],
    "states": [
     "s0",
@@ -1887,18 +1864,15 @@
   },
   {
    "type": "intercausal",
-   "target": "V15",
+   "target": "V4",
    "evidence": {
-    "V30": "s0",
-    "V34": "s1",
-    "V36": "s2",
-    "V46": "s1"
+    "V42": "s1"
    },
    "id": "t1_n50_w2_a_q5",
    "network": "t1_n50_w2_a",
    "truth": [
-    0.6165516,
-    0.38344833
+    0.49887022,
+    0.50113004
    ],
    "states": [
     "s0",
@@ -1916,8 +1890,8 @@
    "id": "t1_n50_w2_b_q1",
    "network": "t1_n50_w2_b",
    "truth": [
-    0.67824,
-    0.32176
+    0.13799998,
+    0.8619999
    ],
    "states": [
     "s0",
@@ -1933,8 +1907,8 @@
    "id": "t1_n50_w2_b_q2",
    "network": "t1_n50_w2_b",
    "truth": [
-    0.5564572,
-    0.4435433
+    0.5422026,
+    0.45779794
    ],
    "states": [
     "s0",
@@ -1954,8 +1928,8 @@
    "id": "t1_n50_w2_b_q3",
    "network": "t1_n50_w2_b",
    "truth": [
-    0.17123917,
-    0.8287608
+    0.6393589,
+    0.3606412
    ],
    "states": [
     "s0",
@@ -1972,8 +1946,8 @@
    "id": "t1_n50_w2_b_q4",
    "network": "t1_n50_w2_b",
    "truth": [
-    0.274951,
-    0.72504896
+    0.18900006,
+    0.811
    ],
    "states": [
     "s0",
@@ -1990,9 +1964,9 @@
    "id": "t1_n50_w2_b_q5",
    "network": "t1_n50_w2_b",
    "truth": [
-    0.13433306,
-    0.70779836,
-    0.15786922
+    0.5815751,
+    0.30141392,
+    0.11701153
    ],
    "states": [
     "s0",
@@ -2005,54 +1979,54 @@
    "target": "V21",
    "evidence": {
     "V10": "s1",
-    "V26": "s1",
-    "V6": "s2"
+    "V26": "s2",
+    "V6": "s1"
    },
    "id": "t1_n50_w4_a_q1",
    "network": "t1_n50_w4_a",
    "truth": [
-    0.30106884,
-    0.2676775,
-    0.4312536
+    0.1075927,
+    0.8924073
    ],
    "states": [
     "s0",
-    "s1",
-    "s2"
+    "s1"
    ]
   },
   {
    "type": "causal",
-   "target": "V34",
+   "target": "V44",
    "evidence": {
     "V1": "s0",
-    "V3": "s2",
-    "V9": "s1"
+    "V13": "s2",
+    "V3": "s1",
+    "V4": "s2",
+    "V6": "s1"
    },
    "id": "t1_n50_w4_a_q2",
    "network": "t1_n50_w4_a",
    "truth": [
-    0.42832357,
-    0.26852405,
-    0.30315235
+    0.8046556,
+    0.19534442
    ],
    "states": [
     "s0",
-    "s1",
-    "s2"
+    "s1"
    ]
   },
   {
    "type": "evidential",
-   "target": "V30",
+   "target": "V7",
    "evidence": {
-    "V31": "s1"
+    "V33": "s0",
+    "V39": "s0",
+    "V50": "s0"
    },
    "id": "t1_n50_w4_a_q3",
    "network": "t1_n50_w4_a",
    "truth": [
-    0.64286673,
-    0.3571333
+    0.86097777,
+    0.13902226
    ],
    "states": [
     "s0",
@@ -2061,15 +2035,18 @@
   },
   {
    "type": "intercausal",
-   "target": "V19",
+   "target": "V6",
    "evidence": {
-    "V47": "s0"
+    "V12": "s1",
+    "V14": "s2",
+    "V2": "s1",
+    "V32": "s2"
    },
    "id": "t1_n50_w4_a_q4",
    "network": "t1_n50_w4_a",
    "truth": [
-    0.48172376,
-    0.5182762
+    0.5708423,
+    0.42915767
    ],
    "states": [
     "s0",
@@ -2078,19 +2055,25 @@
   },
   {
    "type": "causal",
-   "target": "V7",
+   "target": "V30",
    "evidence": {
-    "V3": "s1"
+    "V1": "s1",
+    "V2": "s0",
+    "V3": "s1",
+    "V4": "s0",
+    "V5": "s1"
    },
    "id": "t1_n50_w4_a_q5",
    "network": "t1_n50_w4_a",
    "truth": [
-    0.48620096,
-    0.5137992
+    0.11182099,
+    0.58607095,
+    0.302108
    ],
    "states": [
     "s0",
-    "s1"
+    "s1",
+    "s2"
    ]
   },
   {
@@ -2102,9 +2085,9 @@
    "id": "t1_n50_w4_b_q1",
    "network": "t1_n50_w4_b",
    "truth": [
-    0.3845576,
-    0.24153146,
-    0.37391105
+    0.29527313,
+    0.52213156,
+    0.18259592
    ],
    "states": [
     "s0",
@@ -2116,13 +2099,13 @@
    "type": "intercausal",
    "target": "V4",
    "evidence": {
-    "V41": "s0"
+    "V5": "s0"
    },
    "id": "t1_n50_w4_b_q2",
    "network": "t1_n50_w4_b",
    "truth": [
-    0.6010705,
-    0.3989297
+    0.5618114,
+    0.4381889
    ],
    "states": [
     "s0",
@@ -2138,9 +2121,9 @@
    "id": "t1_n50_w4_b_q3",
    "network": "t1_n50_w4_b",
    "truth": [
-    0.083864026,
-    0.74049705,
-    0.1756391
+    0.27600002,
+    0.5230002,
+    0.20100003
    ],
    "states": [
     "s0",
@@ -2157,9 +2140,9 @@
    "id": "t1_n50_w4_b_q4",
    "network": "t1_n50_w4_b",
    "truth": [
-    0.3845576,
-    0.24153146,
-    0.37391105
+    0.29527313,
+    0.52213156,
+    0.18259592
    ],
    "states": [
     "s0",
@@ -2178,27 +2161,29 @@
    "id": "t1_n50_w4_b_q5",
    "network": "t1_n50_w4_b",
    "truth": [
-    0.5334552,
-    0.4665448
+    0.6738751,
+    0.14142887,
+    0.18469614
    ],
    "states": [
     "s0",
-    "s1"
+    "s1",
+    "s2"
    ]
   },
   {
    "type": "causal",
    "target": "V25",
    "evidence": {
-    "V1": "s1",
-    "V11": "s0",
-    "V3": "s0"
+    "V1": "s0",
+    "V4": "s1",
+    "V5": "s0"
    },
    "id": "t1_n50_w6_a_q1",
    "network": "t1_n50_w6_a",
    "truth": [
-    0.3944744,
-    0.6055256
+    0.2791747,
+    0.7208253
    ],
    "states": [
     "s0",
@@ -2209,17 +2194,19 @@
    "type": "evidential",
    "target": "V6",
    "evidence": {
-    "V19": "s1"
+    "V15": "s1"
    },
    "id": "t1_n50_w6_a_q2",
    "network": "t1_n50_w6_a",
    "truth": [
-    0.5108733,
-    0.48912668
+    0.34277833,
+    0.29425138,
+    0.3629708
    ],
    "states": [
     "s0",
-    "s1"
+    "s1",
+    "s2"
    ]
   },
   {
@@ -2227,35 +2214,52 @@
    "target": "V10",
    "evidence": {
     "V19": "s0",
-    "V34": "s2",
+    "V27": "s2",
     "V44": "s1"
    },
    "id": "t1_n50_w6_a_q3",
    "network": "t1_n50_w6_a",
    "truth": [
-    0.3644094,
-    0.41299918,
-    0.2225914
+    0.5016891,
+    0.49831086
    ],
    "states": [
     "s0",
-    "s1",
-    "s2"
+    "s1"
    ]
   },
   {
    "type": "causal",
    "target": "V46",
    "evidence": {
-    "V17": "s2",
-    "V5": "s1",
-    "V7": "s0"
+    "V24": "s1",
+    "V3": "s0",
+    "V4": "s1"
    },
    "id": "t1_n50_w6_a_q4",
    "network": "t1_n50_w6_a",
    "truth": [
-    0.52309453,
-    0.47690538
+    0.454,
+    0.112,
+    0.434
+   ],
+   "states": [
+    "s0",
+    "s1",
+    "s2"
+   ]
+  },
+  {
+   "type": "evidential",
+   "target": "V7",
+   "evidence": {
+    "V22": "s1"
+   },
+   "id": "t1_n50_w6_a_q5",
+   "network": "t1_n50_w6_a",
+   "truth": [
+    0.7614517,
+    0.23854873
    ],
    "states": [
     "s0",
@@ -2263,18 +2267,59 @@
    ]
   },
   {
-   "type": "evidential",
-   "target": "V8",
+   "type": "intercausal",
+   "target": "V18",
    "evidence": {
-    "V28": "s1",
-    "V50": "s0"
+    "V1": "s2",
+    "V21": "s1",
+    "V25": "s1",
+    "V48": "s0"
    },
-   "id": "t1_n50_w6_a_q5",
-   "network": "t1_n50_w6_a",
+   "id": "t1_n50_w6_b_q1",
+   "network": "t1_n50_w6_b",
    "truth": [
-    0.35006607,
-    0.32855695,
-    0.3213771
+    0.64792144,
+    0.35207865
+   ],
+   "states": [
+    "s0",
+    "s1"
+   ]
+  },
+  {
+   "type": "causal",
+   "target": "V11",
+   "evidence": {
+    "V2": "s0",
+    "V3": "s1",
+    "V4": "s0",
+    "V5": "s0"
+   },
+   "id": "t1_n50_w6_b_q2",
+   "network": "t1_n50_w6_b",
+   "truth": [
+    0.68474346,
+    0.12934591,
+    0.1859108
+   ],
+   "states": [
+    "s0",
+    "s1",
+    "s2"
+   ]
+  },
+  {
+   "type": "evidential",
+   "target": "V46",
+   "evidence": {
+    "V47": "s0"
+   },
+   "id": "t1_n50_w6_b_q3",
+   "network": "t1_n50_w6_b",
+   "truth": [
+    0.34472036,
+    0.151171,
+    0.5041088
    ],
    "states": [
     "s0",
@@ -2284,107 +2329,57 @@
   },
   {
    "type": "intercausal",
-   "target": "V18",
+   "target": "V7",
    "evidence": {
-    "V1": "s1",
-    "V21": "s1",
-    "V31": "s0",
-    "V48": "s0"
-   },
-   "id": "t1_n50_w6_b_q1",
-   "network": "t1_n50_w6_b",
-   "truth": [
-    0.4429082,
-    0.5570919
-   ],
-   "states": [
-    "s0",
-    "s1"
-   ]
-  },
-  {
-   "type": "causal",
-   "target": "V28",
-   "evidence": {
-    "V5": "s0",
-    "V9": "s1"
-   },
-   "id": "t1_n50_w6_b_q2",
-   "network": "t1_n50_w6_b",
-   "truth": [
-    0.54317206,
-    0.45682812
-   ],
-   "states": [
-    "s0",
-    "s1"
-   ]
-  },
-  {
-   "type": "evidential",
-   "target": "V1",
-   "evidence": {
-    "V23": "s2",
-    "V30": "s0"
-   },
-   "id": "t1_n50_w6_b_q3",
-   "network": "t1_n50_w6_b",
-   "truth": [
-    0.7681254,
-    0.23187456
-   ],
-   "states": [
-    "s0",
-    "s1"
-   ]
-  },
-  {
-   "type": "intercausal",
-   "target": "V37",
-   "evidence": {
-    "V46": "s2"
+    "V15": "s1"
    },
    "id": "t1_n50_w6_b_q4",
    "network": "t1_n50_w6_b",
    "truth": [
-    0.51994216,
-    0.4800581
+    0.31016874,
+    0.53765,
+    0.15218139
    ],
    "states": [
     "s0",
-    "s1"
+    "s1",
+    "s2"
    ]
   },
   {
    "type": "causal",
-   "target": "V33",
+   "target": "V26",
    "evidence": {
-    "V14": "s0"
+    "V1": "s2",
+    "V2": "s0",
+    "V4": "s1",
+    "V5": "s0"
    },
    "id": "t1_n50_w6_b_q5",
    "network": "t1_n50_w6_b",
    "truth": [
-    0.56524706,
-    0.43475312
+    0.26556197,
+    0.45062792,
+    0.28381
    ],
    "states": [
     "s0",
-    "s1"
+    "s1",
+    "s2"
    ]
   },
   {
    "type": "evidential",
    "target": "V16",
    "evidence": {
-    "V34": "s1",
-    "V46": "s2"
+    "V46": "s1"
    },
    "id": "t1_n50_w8_a_q1",
    "network": "t1_n50_w8_a",
    "truth": [
-    0.35543334,
-    0.2693478,
-    0.37521902
+    0.58424973,
+    0.25423282,
+    0.16151789
    ],
    "states": [
     "s0",
@@ -2396,13 +2391,13 @@
    "type": "intercausal",
    "target": "V4",
    "evidence": {
-    "V23": "s1"
+    "V41": "s1"
    },
    "id": "t1_n50_w8_a_q2",
    "network": "t1_n50_w8_a",
    "truth": [
-    0.45210263,
-    0.54789746
+    0.6508754,
+    0.34912506
    ],
    "states": [
     "s0",
@@ -2418,8 +2413,8 @@
    "id": "t1_n50_w8_a_q3",
    "network": "t1_n50_w8_a",
    "truth": [
-    0.48265612,
-    0.517344
+    0.4581347,
+    0.54186547
    ],
    "states": [
     "s0",
@@ -2430,14 +2425,14 @@
    "type": "evidential",
    "target": "V9",
    "evidence": {
-    "V40": "s1"
+    "V50": "s1"
    },
    "id": "t1_n50_w8_a_q4",
    "network": "t1_n50_w8_a",
    "truth": [
-    0.36660194,
-    0.33690363,
-    0.29649454
+    0.19911376,
+    0.25629684,
+    0.5445898
    ],
    "states": [
     "s0",
@@ -2449,15 +2444,15 @@
    "type": "intercausal",
    "target": "V8",
    "evidence": {
-    "V28": "s2",
-    "V32": "s2",
+    "V31": "s2",
+    "V38": "s2",
     "V5": "s1"
    },
    "id": "t1_n50_w8_a_q5",
    "network": "t1_n50_w8_a",
    "truth": [
-    0.5571333,
-    0.4428668
+    0.6853188,
+    0.31468117
    ],
    "states": [
     "s0",
@@ -2468,96 +2463,96 @@
    "type": "causal",
    "target": "V10",
    "evidence": {
-    "V2": "s1",
-    "V4": "s0"
+    "V1": "s0",
+    "V3": "s1"
    },
    "id": "t1_n50_w8_b_q1",
    "network": "t1_n50_w8_b",
    "truth": [
-    0.29774427,
-    0.24985105,
-    0.45240468
+    0.57369035,
+    0.27857256,
+    0.14773704
    ],
    "states": [
     "s0",
     "s1",
     "s2"
+   ]
+  },
+  {
+   "type": "evidential",
+   "target": "V2",
+   "evidence": {
+    "V18": "s0",
+    "V7": "s1"
+   },
+   "id": "t1_n50_w8_b_q2",
+   "network": "t1_n50_w8_b",
+   "truth": [
+    0.702842,
+    0.29715794
+   ],
+   "states": [
+    "s0",
+    "s1"
+   ]
+  },
+  {
+   "type": "intercausal",
+   "target": "V28",
+   "evidence": {
+    "V16": "s0",
+    "V33": "s1",
+    "V39": "s0",
+    "V6": "s0"
+   },
+   "id": "t1_n50_w8_b_q3",
+   "network": "t1_n50_w8_b",
+   "truth": [
+    0.48586202,
+    0.51413816
+   ],
+   "states": [
+    "s0",
+    "s1"
+   ]
+  },
+  {
+   "type": "causal",
+   "target": "V19",
+   "evidence": {
+    "V1": "s0",
+    "V12": "s0",
+    "V3": "s1"
+   },
+   "id": "t1_n50_w8_b_q4",
+   "network": "t1_n50_w8_b",
+   "truth": [
+    0.8302889,
+    0.16971111
+   ],
+   "states": [
+    "s0",
+    "s1"
    ]
   },
   {
    "type": "evidential",
    "target": "V9",
    "evidence": {
-    "V39": "s1",
-    "V41": "s1"
-   },
-   "id": "t1_n50_w8_b_q2",
-   "network": "t1_n50_w8_b",
-   "truth": [
-    0.3751536,
-    0.27950752,
-    0.34533888
-   ],
-   "states": [
-    "s0",
-    "s1",
-    "s2"
-   ]
-  },
-  {
-   "type": "intercausal",
-   "target": "V6",
-   "evidence": {
-    "V42": "s1",
-    "V7": "s0"
-   },
-   "id": "t1_n50_w8_b_q3",
-   "network": "t1_n50_w8_b",
-   "truth": [
-    0.18535048,
-    0.573372,
-    0.24127753
-   ],
-   "states": [
-    "s0",
-    "s1",
-    "s2"
-   ]
-  },
-  {
-   "type": "causal",
-   "target": "V7",
-   "evidence": {
-    "V1": "s2",
-    "V2": "s0",
-    "V3": "s0"
-   },
-   "id": "t1_n50_w8_b_q4",
-   "network": "t1_n50_w8_b",
-   "truth": [
-    0.68572056,
-    0.31427944
-   ],
-   "states": [
-    "s0",
-    "s1"
-   ]
-  },
-  {
-   "type": "evidential",
-   "target": "V40",
-   "evidence": {
-    "V47": "s0"
+    "V32": "s1"
    },
    "id": "t1_n50_w8_b_q5",
    "network": "t1_n50_w8_b",
    "truth": [
-    0.58455616,
-    0.41544396
+    0.47771463,
+    0.19312552,
+    0.32916027
    ],
    "states": [
     "s0",
-    "s1"
+    "s1",
+    "s2"
    ]
   },
   {
@@ -2565,14 +2560,77 @@
    "target": "V21",
    "evidence": {
     "V22": "s1",
-    "V23": "s1"
+    "V23": "s2"
    },
    "id": "t1_n50_w10_a_q1",
    "network": "t1_n50_w10_a",
    "truth": [
-    0.35774216,
-    0.3367964,
-    0.3054614
+    0.38224143,
+    0.6177587
+   ],
+   "states": [
+    "s0",
+    "s1"
+   ]
+  },
+  {
+   "type": "causal",
+   "target": "V35",
+   "evidence": {
+    "V3": "s0",
+    "V4": "s0",
+    "V6": "s0",
+    "V7": "s1"
+   },
+   "id": "t1_n50_w10_a_q2",
+   "network": "t1_n50_w10_a",
+   "truth": [
+    0.48871624,
+    0.27709132,
+    0.2341924
+   ],
+   "states": [
+    "s0",
+    "s1",
+    "s2"
+   ]
+  },
+  {
+   "type": "evidential",
+   "target": "V2",
+   "evidence": {
+    "V28": "s1",
+    "V40": "s1"
+   },
+   "id": "t1_n50_w10_a_q3",
+   "network": "t1_n50_w10_a",
+   "truth": [
+    0.74986106,
+    0.05177051,
+    0.19836842
+   ],
+   "states": [
+    "s0",
+    "s1",
+    "s2"
+   ]
+  },
+  {
+   "type": "intercausal",
+   "target": "V18",
+   "evidence": {
+    "V11": "s0",
+    "V33": "s1",
+    "V35": "s0",
+    "V50": "s1",
+    "V9": "s1"
+   },
+   "id": "t1_n50_w10_a_q4",
+   "network": "t1_n50_w10_a",
+   "truth": [
+    0.13842101,
+    0.6223564,
+    0.23922256
    ],
    "states": [
     "s0",
@@ -2582,19 +2640,15 @@
   },
   {
    "type": "causal",
-   "target": "V30",
+   "target": "V14",
    "evidence": {
-    "V1": "s0",
-    "V3": "s0",
-    "V5": "s1",
-    "V7": "s0",
-    "V9": "s0"
+    "V10": "s1"
    },
-   "id": "t1_n50_w10_a_q2",
+   "id": "t1_n50_w10_a_q5",
    "network": "t1_n50_w10_a",
    "truth": [
-    0.35694495,
-    0.6430551
+    0.368985,
+    0.6310151
    ],
    "states": [
     "s0",
@@ -2603,16 +2657,77 @@
   },
   {
    "type": "evidential",
-   "target": "V19",
+   "target": "V10",
    "evidence": {
-    "V24": "s2",
-    "V34": "s1"
+    "V33": "s0",
+    "V41": "s1"
    },
-   "id": "t1_n50_w10_a_q3",
-   "network": "t1_n50_w10_a",
+   "id": "t1_n50_w10_b_q1",
+   "network": "t1_n50_w10_b",
    "truth": [
-    0.5571216,
-    0.44287834
+    0.5749128,
+    0.42508718
+   ],
+   "states": [
+    "s0",
+    "s1"
+   ]
+  },
+  {
+   "type": "intercausal",
+   "target": "V12",
+   "evidence": {
+    "V36": "s1",
+    "V42": "s2",
+    "V9": "s0"
+   },
+   "id": "t1_n50_w10_b_q2",
+   "network": "t1_n50_w10_b",
+   "truth": [
+    0.4628427,
+    0.5371573
+   ],
+   "states": [
+    "s0",
+    "s1"
+   ]
+  },
+  {
+   "type": "causal",
+   "target": "V45",
+   "evidence": {
+    "V10": "s0",
+    "V11": "s2",
+    "V19": "s1",
+    "V2": "s1",
+    "V6": "s0"
+   },
+   "id": "t1_n50_w10_b_q3",
+   "network": "t1_n50_w10_b",
+   "truth": [
+    0.35640585,
+    0.64359415
+   ],
+   "states": [
+    "s0",
+    "s1"
+   ]
+  },
+  {
+   "type": "evidential",
+   "target": "V3",
+   "evidence": {
+    "V10": "s0",
+    "V15": "s1",
+    "V39": "s2",
+    "V6": "s2",
+    "V9": "s2"
+   },
+   "id": "t1_n50_w10_b_q4",
+   "network": "t1_n50_w10_b",
+   "truth": [
+    0.30668807,
+    0.693312
    ],
    "states": [
     "s0",
@@ -2623,214 +2738,37 @@
    "type": "intercausal",
    "target": "V11",
    "evidence": {
-    "V13": "s1",
-    "V14": "s0",
-    "V19": "s0",
-    "V2": "s2",
-    "V24": "s0"
-   },
-   "id": "t1_n50_w10_a_q4",
-   "network": "t1_n50_w10_a",
-   "truth": [
-    0.49816233,
-    0.50183773
-   ],
-   "states": [
-    "s0",
-    "s1"
-   ]
-  },
-  {
-   "type": "causal",
-   "target": "V23",
-   "evidence": {
-    "V14": "s1"
-   },
-   "id": "t1_n50_w10_a_q5",
-   "network": "t1_n50_w10_a",
-   "truth": [
-    0.49611098,
-    0.50388896
-   ],
-   "states": [
-    "s0",
-    "s1"
-   ]
-  },
-  {
-   "type": "evidential",
-   "target": "V10",
-   "evidence": {
-    "V26": "s1",
-    "V41": "s2"
-   },
-   "id": "t1_n50_w10_b_q1",
-   "network": "t1_n50_w10_b",
-   "truth": [
-    0.34805024,
-    0.29581177,
-    0.35613802
-   ],
-   "states": [
-    "s0",
-    "s1",
-    "s2"
-   ]
-  },
-  {
-   "type": "intercausal",
-   "target": "V12",
-   "evidence": {
-    "V24": "s1",
-    "V39": "s2",
-    "V9": "s0"
-   },
-   "id": "t1_n50_w10_b_q2",
-   "network": "t1_n50_w10_b",
-   "truth": [
-    0.30881238,
-    0.278584,
-    0.41260362
-   ],
-   "states": [
-    "s0",
-    "s1",
-    "s2"
-   ]
-  },
-  {
-   "type": "causal",
-   "target": "V45",
-   "evidence": {
-    "V10": "s2",
-    "V11": "s0",
-    "V2": "s2",
-    "V3": "s1",
-    "V7": "s1"
-   },
-   "id": "t1_n50_w10_b_q3",
-   "network": "t1_n50_w10_b",
-   "truth": [
-    0.5336175,
-    0.46638256
-   ],
-   "states": [
-    "s0",
-    "s1"
-   ]
-  },
-  {
-   "type": "evidential",
-   "target": "V2",
-   "evidence": {
-    "V46": "s1"
-   },
-   "id": "t1_n50_w10_b_q4",
-   "network": "t1_n50_w10_b",
-   "truth": [
-    0.12467816,
-    0.2837865,
-    0.59153545
-   ],
-   "states": [
-    "s0",
-    "s1",
-    "s2"
-   ]
-  },
-  {
-   "type": "intercausal",
-   "target": "V1",
-   "evidence": {
-    "V14": "s0",
-    "V26": "s0"
+    "V19": "s1",
+    "V21": "s0",
+    "V39": "s1"
    },
    "id": "t1_n50_w10_b_q5",
    "network": "t1_n50_w10_b",
    "truth": [
-    0.6835702,
-    0.31642976
+    0.18406826,
+    0.40557197,
+    0.41035974
    ],
    "states": [
     "s0",
-    "s1"
+    "s1",
+    "s2"
    ]
   },
   {
    "type": "causal",
    "target": "V43",
    "evidence": {
-    "V21": "s1",
-    "V5": "s1",
-    "V7": "s0",
-    "V9": "s0"
+    "V1": "s0",
+    "V2": "s1",
+    "V3": "s0",
+    "V5": "s1"
    },
    "id": "t1_n50_w12_a_q1",
    "network": "t1_n50_w12_a",
    "truth": [
-    0.39471495,
-    0.6052851
-   ],
-   "states": [
-    "s0",
-    "s1"
-   ]
-  },
-  {
-   "type": "evidential",
-   "target": "V21",
-   "evidence": {
-    "V27": "s1",
-    "V43": "s0"
-   },
-   "id": "t1_n50_w12_a_q2",
-   "network": "t1_n50_w12_a",
-   "truth": [
-    0.31656265,
-    0.36593375,
-    0.31750357
-   ],
-   "states": [
-    "s0",
-    "s1",
-    "s2"
-   ]
-  },
-  {
-   "type": "intercausal",
-   "target": "V2",
-   "evidence": {
-    "V16": "s0",
-    "V21": "s1",
-    "V29": "s0",
-    "V7": "s2"
-   },
-   "id": "t1_n50_w12_a_q3",
-   "network": "t1_n50_w12_a",
-   "truth": [
-    0.0753621,
-    0.44037035,
-    0.4842676
-   ],
-   "states": [
-    "s0",
-    "s1",
-    "s2"
-   ]
-  },
-  {
-   "type": "causal",
-   "target": "V33",
-   "evidence": {
-    "V28": "s1",
-    "V4": "s1",
-    "V8": "s0"
-   },
-   "id": "t1_n50_w12_a_q4",
-   "network": "t1_n50_w12_a",
-   "truth": [
-    0.50911635,
-    0.49088365
+    0.48420468,
+    0.51579535
    ],
    "states": [
     "s0",
@@ -2841,18 +2779,81 @@
    "type": "evidential",
    "target": "V6",
    "evidence": {
-    "V13": "s1",
-    "V25": "s1",
-    "V26": "s1",
-    "V33": "s0",
-    "V47": "s0"
+    "V12": "s1",
+    "V16": "s0",
+    "V27": "s0",
+    "V40": "s0"
+   },
+   "id": "t1_n50_w12_a_q2",
+   "network": "t1_n50_w12_a",
+   "truth": [
+    0.31683677,
+    0.1999786,
+    0.4831846
+   ],
+   "states": [
+    "s0",
+    "s1",
+    "s2"
+   ]
+  },
+  {
+   "type": "intercausal",
+   "target": "V5",
+   "evidence": {
+    "V22": "s1",
+    "V37": "s1",
+    "V43": "s0"
+   },
+   "id": "t1_n50_w12_a_q3",
+   "network": "t1_n50_w12_a",
+   "truth": [
+    0.33409977,
+    0.36342564,
+    0.3024746
+   ],
+   "states": [
+    "s0",
+    "s1",
+    "s2"
+   ]
+  },
+  {
+   "type": "causal",
+   "target": "V18",
+   "evidence": {
+    "V2": "s0",
+    "V3": "s2",
+    "V5": "s0",
+    "V6": "s1"
+   },
+   "id": "t1_n50_w12_a_q4",
+   "network": "t1_n50_w12_a",
+   "truth": [
+    0.19471729,
+    0.8052828
+   ],
+   "states": [
+    "s0",
+    "s1"
+   ]
+  },
+  {
+   "type": "evidential",
+   "target": "V5",
+   "evidence": {
+    "V11": "s0",
+    "V12": "s1",
+    "V16": "s1",
+    "V17": "s2",
+    "V21": "s0"
    },
    "id": "t1_n50_w12_a_q5",
    "network": "t1_n50_w12_a",
    "truth": [
-    0.37822652,
-    0.2147332,
-    0.40704033
+    0.5788675,
+    0.21785575,
+    0.20327678
    ],
    "states": [
     "s0",
@@ -2866,34 +2867,15 @@
    "evidence": {
     "V18": "s0",
     "V25": "s1",
-    "V27": "s2",
-    "V42": "s2"
+    "V27": "s1",
+    "V42": "s0"
    },
    "id": "t1_n50_w12_b_q1",
    "network": "t1_n50_w12_b",
    "truth": [
-    0.49430034,
-    0.50569963
-   ],
-   "states": [
-    "s0",
-    "s1"
-   ]
-  },
-  {
-   "type": "causal",
-   "target": "V39",
-   "evidence": {
-    "V14": "s1",
-    "V15": "s2",
-    "V3": "s1"
-   },
-   "id": "t1_n50_w12_b_q2",
-   "network": "t1_n50_w12_b",
-   "truth": [
-    0.3245994,
-    0.33239764,
-    0.34300306
+    0.23636381,
+    0.29839408,
+    0.46524203
    ],
    "states": [
     "s0",
@@ -2902,19 +2884,38 @@
    ]
   },
   {
-   "type": "evidential",
-   "target": "V8",
+   "type": "causal",
+   "target": "V27",
    "evidence": {
-    "V14": "s1",
-    "V26": "s1",
-    "V45": "s1"
+    "V3": "s0",
+    "V4": "s1",
+    "V5": "s1",
+    "V6": "s0",
+    "V7": "s1"
+   },
+   "id": "t1_n50_w12_b_q2",
+   "network": "t1_n50_w12_b",
+   "truth": [
+    0.6771424,
+    0.32285765
+   ],
+   "states": [
+    "s0",
+    "s1"
+   ]
+  },
+  {
+   "type": "evidential",
+   "target": "V20",
+   "evidence": {
+    "V43": "s0"
    },
    "id": "t1_n50_w12_b_q3",
    "network": "t1_n50_w12_b",
    "truth": [
-    0.3774375,
-    0.3645574,
-    0.25800517
+    0.3546263,
+    0.34439906,
+    0.300975
    ],
    "states": [
     "s0",
@@ -2924,39 +2925,42 @@
   },
   {
    "type": "intercausal",
-   "target": "V20",
+   "target": "V10",
    "evidence": {
-    "V37": "s0"
+    "V12": "s0",
+    "V19": "s1",
+    "V26": "s0",
+    "V4": "s1"
    },
    "id": "t1_n50_w12_b_q4",
    "network": "t1_n50_w12_b",
    "truth": [
-    0.32296363,
-    0.36414316,
-    0.31289315
+    0.6567342,
+    0.3432657
+   ],
+   "states": [
+    "s0",
+    "s1"
+   ]
+  },
+  {
+   "type": "causal",
+   "target": "V33",
+   "evidence": {
+    "V14": "s2",
+    "V7": "s0"
+   },
+   "id": "t1_n50_w12_b_q5",
+   "network": "t1_n50_w12_b",
+   "truth": [
+    0.39824384,
+    0.35395414,
+    0.24780206
    ],
    "states": [
     "s0",
     "s1",
     "s2"
-   ]
-  },
-  {
-   "type": "causal",
-   "target": "V10",
-   "evidence": {
-    "V6": "s1",
-    "V8": "s0"
-   },
-   "id": "t1_n50_w12_b_q5",
-   "network": "t1_n50_w12_b",
-   "truth": [
-    0.5133528,
-    0.4866472
-   ],
-   "states": [
-    "s0",
-    "s1"
    ]
   },
   {
@@ -2964,50 +2968,14 @@
    "target": "V1",
    "evidence": {
     "V13": "s1",
-    "V48": "s2"
+    "V48": "s0"
    },
    "id": "t1_n50_w15_a_q1",
    "network": "t1_n50_w15_a",
    "truth": [
-    0.6199541,
-    0.380046
-   ],
-   "states": [
-    "s0",
-    "s1"
-   ]
-  },
-  {
-   "type": "intercausal",
-   "target": "V37",
-   "evidence": {
-    "V45": "s1"
-   },
-   "id": "t1_n50_w15_a_q2",
-   "network": "t1_n50_w15_a",
-   "truth": [
-    0.48315418,
-    0.51684594
-   ],
-   "states": [
-    "s0",
-    "s1"
-   ]
-  },
-  {
-   "type": "causal",
-   "target": "V43",
-   "evidence": {
-    "V24": "s1",
-    "V6": "s1",
-    "V7": "s2"
-   },
-   "id": "t1_n50_w15_a_q3",
-   "network": "t1_n50_w15_a",
-   "truth": [
-    0.3296191,
-    0.33081257,
-    0.33956832
+    0.32594493,
+    0.6079078,
+    0.06614733
    ],
    "states": [
     "s0",
@@ -3016,17 +2984,58 @@
    ]
   },
   {
-   "type": "evidential",
-   "target": "V18",
+   "type": "intercausal",
+   "target": "V1",
    "evidence": {
-    "V32": "s0",
-    "V47": "s0"
+    "V19": "s1",
+    "V24": "s1",
+    "V45": "s2",
+    "V47": "s1",
+    "V8": "s1"
+   },
+   "id": "t1_n50_w15_a_q2",
+   "network": "t1_n50_w15_a",
+   "truth": [
+    0.20893542,
+    0.76632166,
+    0.024742872
+   ],
+   "states": [
+    "s0",
+    "s1",
+    "s2"
+   ]
+  },
+  {
+   "type": "causal",
+   "target": "V49",
+   "evidence": {
+    "V13": "s0",
+    "V3": "s0",
+    "V6": "s2"
+   },
+   "id": "t1_n50_w15_a_q3",
+   "network": "t1_n50_w15_a",
+   "truth": [
+    0.5443754,
+    0.45562452
+   ],
+   "states": [
+    "s0",
+    "s1"
+   ]
+  },
+  {
+   "type": "evidential",
+   "target": "V34",
+   "evidence": {
+    "V44": "s0"
    },
    "id": "t1_n50_w15_a_q4",
    "network": "t1_n50_w15_a",
    "truth": [
-    0.458486,
-    0.5415141
+    0.36517826,
+    0.6348219
    ],
    "states": [
     "s0",
@@ -3035,16 +3044,18 @@
   },
   {
    "type": "intercausal",
-   "target": "V30",
+   "target": "V24",
    "evidence": {
-    "V42": "s0"
+    "V20": "s1",
+    "V32": "s1",
+    "V6": "s0"
    },
    "id": "t1_n50_w15_a_q5",
    "network": "t1_n50_w15_a",
    "truth": [
-    0.30691892,
-    0.31074443,
-    0.38233674
+    0.32118857,
+    0.40576673,
+    0.27304468
    ],
    "states": [
     "s0",
@@ -3056,53 +3067,113 @@
    "type": "causal",
    "target": "V39",
    "evidence": {
-    "V4": "s2"
+    "V8": "s1"
    },
    "id": "t1_n50_w15_b_q1",
    "network": "t1_n50_w15_b",
    "truth": [
-    0.48386028,
-    0.51613975
+    0.22841918,
+    0.36435384,
+    0.40722692
    ],
    "states": [
     "s0",
-    "s1"
+    "s1",
+    "s2"
    ]
   },
   {
    "type": "evidential",
    "target": "V24",
    "evidence": {
-    "V25": "s0",
-    "V26": "s0",
-    "V39": "s0"
+    "V25": "s1"
    },
    "id": "t1_n50_w15_b_q2",
    "network": "t1_n50_w15_b",
    "truth": [
-    0.52238166,
-    0.4776183
+    0.50288415,
+    0.20662653,
+    0.29048952
    ],
    "states": [
     "s0",
-    "s1"
+    "s1",
+    "s2"
    ]
   },
   {
    "type": "intercausal",
-   "target": "V1",
+   "target": "V16",
    "evidence": {
-    "V15": "s2",
-    "V30": "s1",
-    "V38": "s1",
-    "V42": "s1",
-    "V48": "s1"
+    "V18": "s0"
    },
    "id": "t1_n50_w15_b_q3",
    "network": "t1_n50_w15_b",
    "truth": [
-    0.90238726,
-    0.0976127
+    0.65682334,
+    0.15418378,
+    0.18899317
+   ],
+   "states": [
+    "s0",
+    "s1",
+    "s2"
+   ]
+  },
+  {
+   "type": "causal",
+   "target": "V6",
+   "evidence": {
+    "V1": "s1",
+    "V2": "s1",
+    "V3": "s0",
+    "V4": "s1"
+   },
+   "id": "t1_n50_w15_b_q4",
+   "network": "t1_n50_w15_b",
+   "truth": [
+    0.251,
+    0.7490001
+   ],
+   "states": [
+    "s0",
+    "s1"
+   ]
+  },
+  {
+   "type": "evidential",
+   "target": "V3",
+   "evidence": {
+    "V13": "s1",
+    "V25": "s1",
+    "V38": "s1"
+   },
+   "id": "t1_n50_w15_b_q5",
+   "network": "t1_n50_w15_b",
+   "truth": [
+    0.717656,
+    0.28234392
+   ],
+   "states": [
+    "s0",
+    "s1"
+   ]
+  },
+  {
+   "type": "intercausal",
+   "target": "V75",
+   "evidence": {
+    "V23": "s1",
+    "V45": "s2",
+    "V59": "s1",
+    "V62": "s1",
+    "V97": "s1"
+   },
+   "id": "t1_n100_w2_a_q1",
+   "network": "t1_n100_w2_a",
+   "truth": [
+    0.8842301,
+    0.11576983
    ],
    "states": [
     "s0",
@@ -3111,79 +3182,17 @@
   },
   {
    "type": "causal",
-   "target": "V37",
+   "target": "V92",
    "evidence": {
-    "V16": "s0",
-    "V7": "s1"
-   },
-   "id": "t1_n50_w15_b_q4",
-   "network": "t1_n50_w15_b",
-   "truth": [
-    0.28325087,
-    0.38499755,
-    0.33175156
-   ],
-   "states": [
-    "s0",
-    "s1",
-    "s2"
-   ]
-  },
-  {
-   "type": "evidential",
-   "target": "V4",
-   "evidence": {
-    "V26": "s1",
-    "V48": "s1"
-   },
-   "id": "t1_n50_w15_b_q5",
-   "network": "t1_n50_w15_b",
-   "truth": [
-    0.35070935,
-    0.193549,
-    0.4557416
-   ],
-   "states": [
-    "s0",
-    "s1",
-    "s2"
-   ]
-  },
-  {
-   "type": "intercausal",
-   "target": "V9",
-   "evidence": {
-    "V24": "s1",
-    "V63": "s2",
-    "V72": "s1",
-    "V92": "s1"
-   },
-   "id": "t1_n100_w2_a_q1",
-   "network": "t1_n100_w2_a",
-   "truth": [
-    0.32056993,
-    0.58364666,
-    0.0957835
-   ],
-   "states": [
-    "s0",
-    "s1",
-    "s2"
-   ]
-  },
-  {
-   "type": "causal",
-   "target": "V42",
-   "evidence": {
-    "V2": "s1",
-    "V3": "s0"
+    "V31": "s1",
+    "V9": "s0"
    },
    "id": "t1_n100_w2_a_q2",
    "network": "t1_n100_w2_a",
    "truth": [
-    0.48274562,
-    0.15164553,
-    0.36560884
+    0.16500016,
+    0.7020006,
+    0.13300012
    ],
    "states": [
     "s0",
@@ -3200,9 +3209,9 @@
    "id": "t1_n100_w2_a_q3",
    "network": "t1_n100_w2_a",
    "truth": [
-    0.21785603,
-    0.04009893,
-    0.7420453
+    0.17469802,
+    0.05798457,
+    0.7673183
    ],
    "states": [
     "s0",
@@ -3216,15 +3225,15 @@
    "evidence": {
     "V28": "s1",
     "V51": "s0",
-    "V53": "s1",
-    "V84": "s0"
+    "V79": "s2",
+    "V84": "s1"
    },
    "id": "t1_n100_w2_a_q4",
    "network": "t1_n100_w2_a",
    "truth": [
-    0.7582166,
-    0.2143149,
-    0.027468517
+    0.45884538,
+    0.08832912,
+    0.45282534
    ],
    "states": [
     "s0",
@@ -3234,18 +3243,15 @@
   },
   {
    "type": "causal",
-   "target": "V40",
+   "target": "V77",
    "evidence": {
-    "V1": "s2",
-    "V15": "s1",
-    "V16": "s0",
-    "V2": "s0"
+    "V2": "s1"
    },
    "id": "t1_n100_w2_a_q5",
    "network": "t1_n100_w2_a",
    "truth": [
-    0.46695694,
-    0.53304297
+    0.69565654,
+    0.30434343
    ],
    "states": [
     "s0",
@@ -3265,8 +3271,8 @@
    "id": "t1_n100_w2_b_q1",
    "network": "t1_n100_w2_b",
    "truth": [
-    0.29332185,
-    0.7066791
+    0.24795416,
+    0.7520464
    ],
    "states": [
     "s0",
@@ -3285,9 +3291,9 @@
    "id": "t1_n100_w2_b_q2",
    "network": "t1_n100_w2_b",
    "truth": [
-    0.108921245,
-    0.35745475,
-    0.5336241
+    0.33942047,
+    0.46113545,
+    0.19944406
    ],
    "states": [
     "s0",
@@ -3299,14 +3305,14 @@
    "type": "causal",
    "target": "V51",
    "evidence": {
-    "V13": "s0"
+    "V2": "s1"
    },
    "id": "t1_n100_w2_b_q3",
    "network": "t1_n100_w2_b",
    "truth": [
-    0.20472254,
-    0.22584409,
-    0.56943417
+    0.15654182,
+    0.11350967,
+    0.72994846
    ],
    "states": [
     "s0",
@@ -3316,16 +3322,16 @@
   },
   {
    "type": "evidential",
-   "target": "V19",
+   "target": "V15",
    "evidence": {
-    "V75": "s0",
-    "V96": "s2"
+    "V45": "s2",
+    "V80": "s1"
    },
    "id": "t1_n100_w2_b_q4",
    "network": "t1_n100_w2_b",
    "truth": [
-    0.9733209,
-    0.02668009
+    0.65031004,
+    0.34969056
    ],
    "states": [
     "s0",
@@ -3334,15 +3340,16 @@
   },
   {
    "type": "intercausal",
-   "target": "V1",
+   "target": "V8",
    "evidence": {
-    "V35": "s0"
+    "V1": "s1",
+    "V65": "s0"
    },
    "id": "t1_n100_w2_b_q5",
    "network": "t1_n100_w2_b",
    "truth": [
-    0.82950944,
-    0.17049164
+    0.44038934,
+    0.5596107
    ],
    "states": [
     "s0",
@@ -3359,8 +3366,8 @@
    "id": "t1_n100_w4_a_q1",
    "network": "t1_n100_w4_a",
    "truth": [
-    0.6421461,
-    0.35785416
+    0.664011,
+    0.335989
    ],
    "states": [
     "s0",
@@ -3369,15 +3376,16 @@
   },
   {
    "type": "evidential",
-   "target": "V61",
+   "target": "V46",
    "evidence": {
-    "V79": "s2"
+    "V70": "s0",
+    "V82": "s0"
    },
    "id": "t1_n100_w4_a_q2",
    "network": "t1_n100_w4_a",
    "truth": [
-    0.42249307,
-    0.5775075
+    0.5889689,
+    0.4110321
    ],
    "states": [
     "s0",
@@ -3386,77 +3394,17 @@
   },
   {
    "type": "intercausal",
-   "target": "V4",
+   "target": "V68",
    "evidence": {
-    "V10": "s1",
-    "V31": "s1"
+    "V2": "s0",
+    "V55": "s0",
+    "V77": "s1"
    },
    "id": "t1_n100_w4_a_q3",
    "network": "t1_n100_w4_a",
    "truth": [
-    0.56654227,
-    0.20812435,
-    0.22533336
-   ],
-   "states": [
-    "s0",
-    "s1",
-    "s2"
-   ]
-  },
-  {
-   "type": "causal",
-   "target": "V55",
-   "evidence": {
-    "V4": "s2"
-   },
-   "id": "t1_n100_w4_a_q4",
-   "network": "t1_n100_w4_a",
-   "truth": [
-    0.23828088,
-    0.39568245,
-    0.36603725
-   ],
-   "states": [
-    "s0",
-    "s1",
-    "s2"
-   ]
-  },
-  {
-   "type": "evidential",
-   "target": "V9",
-   "evidence": {
-    "V28": "s1",
-    "V68": "s1",
-    "V77": "s1",
-    "V93": "s1",
-    "V98": "s1"
-   },
-   "id": "t1_n100_w4_a_q5",
-   "network": "t1_n100_w4_a",
-   "truth": [
-    0.630479,
-    0.055511963,
-    0.31400964
-   ],
-   "states": [
-    "s0",
-    "s1",
-    "s2"
-   ]
-  },
-  {
-   "type": "intercausal",
-   "target": "V5",
-   "evidence": {
-    "V89": "s1"
-   },
-   "id": "t1_n100_w4_b_q1",
-   "network": "t1_n100_w4_b",
-   "truth": [
-    0.4085155,
-    0.59148455
+    0.34104246,
+    0.6589575
    ],
    "states": [
     "s0",
@@ -3465,36 +3413,92 @@
   },
   {
    "type": "causal",
-   "target": "V13",
+   "target": "V35",
    "evidence": {
-    "V1": "s0",
-    "V2": "s1"
+    "V2": "s0",
+    "V22": "s1",
+    "V3": "s1",
+    "V4": "s0"
    },
-   "id": "t1_n100_w4_b_q2",
-   "network": "t1_n100_w4_b",
+   "id": "t1_n100_w4_a_q4",
+   "network": "t1_n100_w4_a",
    "truth": [
-    0.3526821,
-    0.45463628,
-    0.19268157
+    0.81341827,
+    0.1865817
    ],
    "states": [
     "s0",
-    "s1",
-    "s2"
+    "s1"
    ]
   },
   {
    "type": "evidential",
-   "target": "V9",
+   "target": "V58",
    "evidence": {
-    "V12": "s1"
+    "V89": "s1"
+   },
+   "id": "t1_n100_w4_a_q5",
+   "network": "t1_n100_w4_a",
+   "truth": [
+    0.47395307,
+    0.5260478
+   ],
+   "states": [
+    "s0",
+    "s1"
+   ]
+  },
+  {
+   "type": "intercausal",
+   "target": "V58",
+   "evidence": {
+    "V74": "s0",
+    "V95": "s0"
+   },
+   "id": "t1_n100_w4_b_q1",
+   "network": "t1_n100_w4_b",
+   "truth": [
+    0.4227377,
+    0.5772626
+   ],
+   "states": [
+    "s0",
+    "s1"
+   ]
+  },
+  {
+   "type": "causal",
+   "target": "V63",
+   "evidence": {
+    "V2": "s0"
+   },
+   "id": "t1_n100_w4_b_q2",
+   "network": "t1_n100_w4_b",
+   "truth": [
+    0.70013076,
+    0.29986942
+   ],
+   "states": [
+    "s0",
+    "s1"
+   ]
+  },
+  {
+   "type": "evidential",
+   "target": "V4",
+   "evidence": {
+    "V12": "s1",
+    "V14": "s0",
+    "V17": "s2",
+    "V38": "s1",
+    "V58": "s0"
    },
    "id": "t1_n100_w4_b_q3",
    "network": "t1_n100_w4_b",
    "truth": [
-    0.49766988,
-    0.26591986,
-    0.2364102
+    0.33074898,
+    0.40149713,
+    0.26775396
    ],
    "states": [
     "s0",
@@ -3504,18 +3508,20 @@
   },
   {
    "type": "intercausal",
-   "target": "V21",
+   "target": "V84",
    "evidence": {
-    "V20": "s2",
-    "V85": "s0",
-    "V98": "s2"
+    "V28": "s2",
+    "V42": "s2",
+    "V52": "s1",
+    "V65": "s1",
+    "V92": "s1"
    },
    "id": "t1_n100_w4_b_q4",
    "network": "t1_n100_w4_b",
    "truth": [
-    0.36117804,
-    0.36352992,
-    0.2752921
+    0.46269953,
+    0.19683644,
+    0.340464
    ],
    "states": [
     "s0",
@@ -3525,17 +3531,16 @@
   },
   {
    "type": "causal",
-   "target": "V67",
+   "target": "V75",
    "evidence": {
-    "V4": "s2",
-    "V41": "s1"
+    "V3": "s1"
    },
    "id": "t1_n100_w4_b_q5",
    "network": "t1_n100_w4_b",
    "truth": [
-    0.40388882,
-    0.33847895,
-    0.25763226
+    0.29726893,
+    0.19734237,
+    0.5053893
    ],
    "states": [
     "s0",
@@ -3547,38 +3552,36 @@
    "type": "evidential",
    "target": "V33",
    "evidence": {
-    "V69": "s2",
-    "V92": "s0",
-    "V96": "s1"
+    "V35": "s0",
+    "V44": "s1",
+    "V66": "s2"
    },
    "id": "t1_n100_w6_a_q1",
    "network": "t1_n100_w6_a",
    "truth": [
-    0.398577,
-    0.21440959,
-    0.38701358
+    0.47785115,
+    0.52214944
    ],
    "states": [
     "s0",
-    "s1",
-    "s2"
+    "s1"
    ]
   },
   {
    "type": "intercausal",
-   "target": "V30",
+   "target": "V58",
    "evidence": {
     "V15": "s0",
-    "V56": "s1",
-    "V59": "s0",
-    "V87": "s0"
+    "V27": "s0",
+    "V38": "s1",
+    "V91": "s1"
    },
    "id": "t1_n100_w6_a_q2",
    "network": "t1_n100_w6_a",
    "truth": [
-    0.31279883,
-    0.3263028,
-    0.36089844
+    0.5995749,
+    0.14039351,
+    0.26003164
    ],
    "states": [
     "s0",
@@ -3588,36 +3591,33 @@
   },
   {
    "type": "causal",
-   "target": "V35",
+   "target": "V42",
    "evidence": {
-    "V2": "s0",
-    "V3": "s1",
-    "V6": "s2"
+    "V1": "s1",
+    "V3": "s2"
    },
    "id": "t1_n100_w6_a_q3",
    "network": "t1_n100_w6_a",
    "truth": [
-    0.52493775,
-    0.2753358,
-    0.19972643
+    0.49958956,
+    0.5004104
    ],
    "states": [
     "s0",
-    "s1",
-    "s2"
+    "s1"
    ]
   },
   {
    "type": "evidential",
-   "target": "V41",
+   "target": "V31",
    "evidence": {
-    "V94": "s1"
+    "V97": "s2"
    },
    "id": "t1_n100_w6_a_q4",
    "network": "t1_n100_w6_a",
    "truth": [
-    0.52299845,
-    0.47700188
+    0.524028,
+    0.47597247
    ],
    "states": [
     "s0",
@@ -3629,17 +3629,17 @@
    "target": "V21",
    "evidence": {
     "V18": "s1",
-    "V3": "s1",
-    "V33": "s2",
-    "V40": "s1",
-    "V43": "s1"
+    "V3": "s2",
+    "V33": "s1",
+    "V40": "s2",
+    "V65": "s2"
    },
    "id": "t1_n100_w6_a_q5",
    "network": "t1_n100_w6_a",
    "truth": [
-    0.2798528,
-    0.3202445,
-    0.3999027
+    0.24060997,
+    0.32346064,
+    0.43592936
    ],
    "states": [
     "s0",
@@ -3651,16 +3651,16 @@
    "type": "causal",
    "target": "V68",
    "evidence": {
-    "V12": "s1",
-    "V2": "s0",
-    "V7": "s1"
+    "V1": "s1",
+    "V3": "s0",
+    "V4": "s1"
    },
    "id": "t1_n100_w6_b_q1",
    "network": "t1_n100_w6_b",
    "truth": [
-    0.52914965,
-    0.33431906,
-    0.13653132
+    0.22403699,
+    0.6075891,
+    0.16837445
    ],
    "states": [
     "s0",
@@ -3677,28 +3677,9 @@
    "id": "t1_n100_w6_b_q2",
    "network": "t1_n100_w6_b",
    "truth": [
-    0.52012837,
-    0.47987217
-   ],
-   "states": [
-    "s0",
-    "s1"
-   ]
-  },
-  {
-   "type": "intercausal",
-   "target": "V8",
-   "evidence": {
-    "V30": "s0",
-    "V52": "s1",
-    "V75": "s1"
-   },
-   "id": "t1_n100_w6_b_q3",
-   "network": "t1_n100_w6_b",
-   "truth": [
-    0.52326846,
-    0.22867587,
-    0.24805567
+    0.24735132,
+    0.39268276,
+    0.3599669
    ],
    "states": [
     "s0",
@@ -3707,16 +3688,35 @@
    ]
   },
   {
+   "type": "intercausal",
+   "target": "V8",
+   "evidence": {
+    "V30": "s0",
+    "V52": "s1",
+    "V75": "s2"
+   },
+   "id": "t1_n100_w6_b_q3",
+   "network": "t1_n100_w6_b",
+   "truth": [
+    0.48767358,
+    0.51232636
+   ],
+   "states": [
+    "s0",
+    "s1"
+   ]
+  },
+  {
    "type": "causal",
-   "target": "V4",
+   "target": "V64",
    "evidence": {
     "V1": "s0"
    },
    "id": "t1_n100_w6_b_q4",
    "network": "t1_n100_w6_b",
    "truth": [
-    0.52934706,
-    0.47065356
+    0.3757367,
+    0.62426424
    ],
    "states": [
     "s0",
@@ -3725,16 +3725,19 @@
   },
   {
    "type": "evidential",
-   "target": "V27",
+   "target": "V4",
    "evidence": {
-    "V58": "s1",
-    "V75": "s0"
+    "V35": "s0",
+    "V36": "s1",
+    "V66": "s1",
+    "V7": "s0",
+    "V72": "s0"
    },
    "id": "t1_n100_w6_b_q5",
    "network": "t1_n100_w6_b",
    "truth": [
-    0.5254926,
-    0.47450793
+    0.33438727,
+    0.66561276
    ],
    "states": [
     "s0",
@@ -3745,160 +3748,36 @@
    "type": "intercausal",
    "target": "V9",
    "evidence": {
-    "V11": "s1",
-    "V53": "s2",
-    "V69": "s1",
-    "V73": "s2",
-    "V76": "s1"
+    "V63": "s0",
+    "V75": "s2"
    },
    "id": "t1_n100_w8_a_q1",
    "network": "t1_n100_w8_a",
    "truth": [
-    0.4527969,
-    0.5472031
+    0.22149576,
+    0.39288586,
+    0.3856184
    ],
    "states": [
     "s0",
-    "s1"
+    "s1",
+    "s2"
    ]
   },
   {
    "type": "causal",
-   "target": "V82",
+   "target": "V71",
    "evidence": {
     "V3": "s1",
-    "V60": "s2"
+    "V4": "s0",
+    "V6": "s2"
    },
    "id": "t1_n100_w8_a_q2",
    "network": "t1_n100_w8_a",
    "truth": [
-    0.44480902,
-    0.55519134
-   ],
-   "states": [
-    "s0",
-    "s1"
-   ]
-  },
-  {
-   "type": "evidential",
-   "target": "V36",
-   "evidence": {
-    "V68": "s2",
-    "V73": "s0"
-   },
-   "id": "t1_n100_w8_a_q3",
-   "network": "t1_n100_w8_a",
-   "truth": [
-    0.37424284,
-    0.33428058,
-    0.29147708
-   ],
-   "states": [
-    "s0",
-    "s1",
-    "s2"
-   ]
-  },
-  {
-   "type": "intercausal",
-   "target": "V43",
-   "evidence": {
-    "V49": "s1",
-    "V66": "s1",
-    "V70": "s0",
-    "V90": "s1",
-    "V91": "s0"
-   },
-   "id": "t1_n100_w8_a_q4",
-   "network": "t1_n100_w8_a",
-   "truth": [
-    0.54722154,
-    0.45277837
-   ],
-   "states": [
-    "s0",
-    "s1"
-   ]
-  },
-  {
-   "type": "causal",
-   "target": "V34",
-   "evidence": {
-    "V1": "s0",
-    "V2": "s2",
-    "V3": "s0",
-    "V6": "s0",
-    "V7": "s1"
-   },
-   "id": "t1_n100_w8_a_q5",
-   "network": "t1_n100_w8_a",
-   "truth": [
-    0.36544627,
-    0.30907416,
-    0.32547957
-   ],
-   "states": [
-    "s0",
-    "s1",
-    "s2"
-   ]
-  },
-  {
-   "type": "evidential",
-   "target": "V29",
-   "evidence": {
-    "V36": "s1",
-    "V66": "s0",
-    "V96": "s1"
-   },
-   "id": "t1_n100_w8_b_q1",
-   "network": "t1_n100_w8_b",
-   "truth": [
-    0.34392428,
-    0.34930086,
-    0.30677503
-   ],
-   "states": [
-    "s0",
-    "s1",
-    "s2"
-   ]
-  },
-  {
-   "type": "intercausal",
-   "target": "V3",
-   "evidence": {
-    "V18": "s1",
-    "V55": "s0",
-    "V7": "s0",
-    "V84": "s1"
-   },
-   "id": "t1_n100_w8_b_q2",
-   "network": "t1_n100_w8_b",
-   "truth": [
-    0.66182894,
-    0.33817106
-   ],
-   "states": [
-    "s0",
-    "s1"
-   ]
-  },
-  {
-   "type": "causal",
-   "target": "V92",
-   "evidence": {
-    "V15": "s0",
-    "V16": "s0",
-    "V9": "s1"
-   },
-   "id": "t1_n100_w8_b_q3",
-   "network": "t1_n100_w8_b",
-   "truth": [
-    0.33918488,
-    0.360098,
-    0.30071712
+    0.4322511,
+    0.32368922,
+    0.24405974
    ],
    "states": [
     "s0",
@@ -3910,13 +3789,13 @@
    "type": "evidential",
    "target": "V46",
    "evidence": {
-    "V93": "s0"
+    "V52": "s0"
    },
-   "id": "t1_n100_w8_b_q4",
-   "network": "t1_n100_w8_b",
+   "id": "t1_n100_w8_a_q3",
+   "network": "t1_n100_w8_a",
    "truth": [
-    0.4688962,
-    0.53110397
+    0.44158542,
+    0.5584153
    ],
    "states": [
     "s0",
@@ -3925,20 +3804,20 @@
   },
   {
    "type": "intercausal",
-   "target": "V40",
+   "target": "V18",
    "evidence": {
-    "V21": "s2",
-    "V23": "s1",
-    "V60": "s0",
-    "V72": "s0",
-    "V83": "s2"
+    "V1": "s1",
+    "V15": "s2",
+    "V25": "s1",
+    "V44": "s1",
+    "V61": "s0"
    },
-   "id": "t1_n100_w8_b_q5",
-   "network": "t1_n100_w8_b",
+   "id": "t1_n100_w8_a_q4",
+   "network": "t1_n100_w8_a",
    "truth": [
-    0.3865431,
-    0.30503976,
-    0.30841714
+    0.205111,
+    0.5338767,
+    0.2610123
    ],
    "states": [
     "s0",
@@ -3948,18 +3827,77 @@
   },
   {
    "type": "causal",
-   "target": "V57",
+   "target": "V34",
    "evidence": {
-    "V1": "s0",
-    "V12": "s2",
-    "V38": "s1",
+    "V2": "s0",
+    "V8": "s1"
+   },
+   "id": "t1_n100_w8_a_q5",
+   "network": "t1_n100_w8_a",
+   "truth": [
+    0.28894454,
+    0.14617227,
+    0.5648833
+   ],
+   "states": [
+    "s0",
+    "s1",
+    "s2"
+   ]
+  },
+  {
+   "type": "evidential",
+   "target": "V12",
+   "evidence": {
+    "V80": "s1"
+   },
+   "id": "t1_n100_w8_b_q1",
+   "network": "t1_n100_w8_b",
+   "truth": [
+    0.4511819,
+    0.5488186
+   ],
+   "states": [
+    "s0",
+    "s1"
+   ]
+  },
+  {
+   "type": "intercausal",
+   "target": "V34",
+   "evidence": {
+    "V10": "s0",
+    "V36": "s1",
+    "V54": "s1",
+    "V61": "s1",
+    "V89": "s0"
+   },
+   "id": "t1_n100_w8_b_q2",
+   "network": "t1_n100_w8_b",
+   "truth": [
+    0.41269138,
+    0.58730865
+   ],
+   "states": [
+    "s0",
+    "s1"
+   ]
+  },
+  {
+   "type": "causal",
+   "target": "V82",
+   "evidence": {
+    "V1": "s2",
+    "V15": "s1",
+    "V2": "s1",
+    "V3": "s0",
     "V5": "s0"
    },
-   "id": "t1_n100_w10_a_q1",
-   "network": "t1_n100_w10_a",
+   "id": "t1_n100_w8_b_q3",
+   "network": "t1_n100_w8_b",
    "truth": [
-    0.5463076,
-    0.45369232
+    0.5777007,
+    0.42229939
    ],
    "states": [
     "s0",
@@ -3968,18 +3906,78 @@
   },
   {
    "type": "evidential",
-   "target": "V3",
+   "target": "V15",
    "evidence": {
-    "V23": "s2",
-    "V32": "s0",
-    "V37": "s1",
-    "V84": "s0"
+    "V24": "s2",
+    "V29": "s0",
+    "V64": "s1",
+    "V75": "s2"
+   },
+   "id": "t1_n100_w8_b_q4",
+   "network": "t1_n100_w8_b",
+   "truth": [
+    0.40391362,
+    0.5960864
+   ],
+   "states": [
+    "s0",
+    "s1"
+   ]
+  },
+  {
+   "type": "intercausal",
+   "target": "V23",
+   "evidence": {
+    "V60": "s1",
+    "V69": "s0"
+   },
+   "id": "t1_n100_w8_b_q5",
+   "network": "t1_n100_w8_b",
+   "truth": [
+    0.4589492,
+    0.5410508
+   ],
+   "states": [
+    "s0",
+    "s1"
+   ]
+  },
+  {
+   "type": "causal",
+   "target": "V57",
+   "evidence": {
+    "V3": "s0",
+    "V6": "s0",
+    "V7": "s0",
+    "V8": "s2"
+   },
+   "id": "t1_n100_w10_a_q1",
+   "network": "t1_n100_w10_a",
+   "truth": [
+    0.45576108,
+    0.2542096,
+    0.29002926
+   ],
+   "states": [
+    "s0",
+    "s1",
+    "s2"
+   ]
+  },
+  {
+   "type": "evidential",
+   "target": "V11",
+   "evidence": {
+    "V21": "s0",
+    "V34": "s0",
+    "V54": "s1",
+    "V83": "s0"
    },
    "id": "t1_n100_w10_a_q2",
    "network": "t1_n100_w10_a",
    "truth": [
-    0.6675029,
-    0.33249718
+    0.5489401,
+    0.45105988
    ],
    "states": [
     "s0",
@@ -3990,7 +3988,7 @@
    "type": "intercausal",
    "target": "V7",
    "evidence": {
-    "V15": "s0",
+    "V10": "s0",
     "V46": "s1",
     "V65": "s1",
     "V86": "s0"
@@ -3998,51 +3996,47 @@
    "id": "t1_n100_w10_a_q3",
    "network": "t1_n100_w10_a",
    "truth": [
-    0.32820177,
-    0.37657368,
-    0.29522467
+    0.30181333,
+    0.6981867
    ],
    "states": [
     "s0",
-    "s1",
-    "s2"
+    "s1"
    ]
   },
   {
    "type": "causal",
    "target": "V85",
    "evidence": {
-    "V1": "s1",
-    "V15": "s0",
-    "V16": "s1",
-    "V8": "s0"
+    "V1": "s0",
+    "V15": "s1",
+    "V3": "s0",
+    "V4": "s2"
    },
    "id": "t1_n100_w10_a_q4",
    "network": "t1_n100_w10_a",
    "truth": [
-    0.36384234,
-    0.37739787,
-    0.25875986
+    0.6350881,
+    0.36491185
    ],
    "states": [
     "s0",
-    "s1",
-    "s2"
+    "s1"
    ]
   },
   {
    "type": "evidential",
    "target": "V2",
    "evidence": {
-    "V45": "s1",
-    "V89": "s0"
+    "V44": "s1",
+    "V88": "s0"
    },
    "id": "t1_n100_w10_a_q5",
    "network": "t1_n100_w10_a",
    "truth": [
-    0.23117724,
-    0.3840913,
-    0.38473153
+    0.11630629,
+    0.32446828,
+    0.559226
    ],
    "states": [
     "s0",
@@ -4052,37 +4046,39 @@
   },
   {
    "type": "intercausal",
-   "target": "V42",
+   "target": "V22",
    "evidence": {
-    "V49": "s1",
-    "V61": "s1"
+    "V38": "s2",
+    "V81": "s1",
+    "V97": "s2"
    },
    "id": "t1_n100_w10_b_q1",
    "network": "t1_n100_w10_b",
    "truth": [
-    0.527202,
-    0.472798
+    0.33379006,
+    0.44320622,
+    0.22300369
    ],
    "states": [
     "s0",
-    "s1"
+    "s1",
+    "s2"
    ]
   },
   {
    "type": "causal",
-   "target": "V95",
+   "target": "V59",
    "evidence": {
-    "V4": "s0",
-    "V6": "s1",
-    "V7": "s0",
-    "V8": "s1",
-    "V9": "s1"
+    "V11": "s1",
+    "V2": "s2",
+    "V5": "s1",
+    "V6": "s2"
    },
    "id": "t1_n100_w10_b_q2",
    "network": "t1_n100_w10_b",
    "truth": [
-    0.61500853,
-    0.38499135
+    0.6017693,
+    0.39823067
    ],
    "states": [
     "s0",
@@ -4093,36 +4089,34 @@
    "type": "evidential",
    "target": "V19",
    "evidence": {
-    "V100": "s1",
-    "V26": "s1",
-    "V77": "s0"
+    "V22": "s1",
+    "V34": "s1",
+    "V81": "s0"
    },
    "id": "t1_n100_w10_b_q3",
    "network": "t1_n100_w10_b",
    "truth": [
-    0.37926066,
-    0.3587373,
-    0.2620021
+    0.1413149,
+    0.8586859
    ],
    "states": [
     "s0",
-    "s1",
-    "s2"
+    "s1"
    ]
   },
   {
    "type": "intercausal",
-   "target": "V20",
+   "target": "V31",
    "evidence": {
-    "V85": "s2",
-    "V89": "s0"
+    "V85": "s1",
+    "V9": "s0"
    },
    "id": "t1_n100_w10_b_q4",
    "network": "t1_n100_w10_b",
    "truth": [
-    0.31180954,
-    0.3472809,
-    0.34090957
+    0.23128211,
+    0.32862502,
+    0.44009292
    ],
    "states": [
     "s0",
@@ -4132,34 +4126,38 @@
   },
   {
    "type": "causal",
-   "target": "V9",
+   "target": "V23",
    "evidence": {
-    "V2": "s1",
-    "V5": "s0",
-    "V8": "s1"
+    "V1": "s1",
+    "V2": "s2",
+    "V3": "s1",
+    "V5": "s1",
+    "V8": "s0"
    },
    "id": "t1_n100_w10_b_q5",
    "network": "t1_n100_w10_b",
    "truth": [
-    0.4930981,
-    0.50690186
+    0.036624007,
+    0.6690361,
+    0.2943399
    ],
    "states": [
     "s0",
-    "s1"
+    "s1",
+    "s2"
    ]
   },
   {
    "type": "evidential",
    "target": "V55",
    "evidence": {
-    "V73": "s1"
+    "V62": "s1"
    },
    "id": "t1_n100_w12_a_q1",
    "network": "t1_n100_w12_a",
    "truth": [
-    0.53029907,
-    0.46970108
+    0.4580099,
+    0.54199094
    ],
    "states": [
     "s0",
@@ -4171,31 +4169,14 @@
    "target": "V59",
    "evidence": {
     "V66": "s2",
-    "V92": "s0"
+    "V74": "s0"
    },
    "id": "t1_n100_w12_a_q2",
    "network": "t1_n100_w12_a",
    "truth": [
-    0.5129317,
-    0.4870683
-   ],
-   "states": [
-    "s0",
-    "s1"
-   ]
-  },
-  {
-   "type": "causal",
-   "target": "V80",
-   "evidence": {
-    "V13": "s0"
-   },
-   "id": "t1_n100_w12_a_q3",
-   "network": "t1_n100_w12_a",
-   "truth": [
-    0.30119914,
-    0.3146807,
-    0.38412035
+    0.38348114,
+    0.4985124,
+    0.118006445
    ],
    "states": [
     "s0",
@@ -4204,17 +4185,37 @@
    ]
   },
   {
-   "type": "evidential",
-   "target": "V22",
+   "type": "causal",
+   "target": "V80",
    "evidence": {
-    "V80": "s1",
-    "V97": "s1"
+    "V11": "s0"
+   },
+   "id": "t1_n100_w12_a_q3",
+   "network": "t1_n100_w12_a",
+   "truth": [
+    0.54653037,
+    0.45347044
+   ],
+   "states": [
+    "s0",
+    "s1"
+   ]
+  },
+  {
+   "type": "evidential",
+   "target": "V16",
+   "evidence": {
+    "V24": "s0",
+    "V35": "s1",
+    "V52": "s1",
+    "V64": "s0",
+    "V97": "s2"
    },
    "id": "t1_n100_w12_a_q4",
    "network": "t1_n100_w12_a",
    "truth": [
-    0.4678011,
-    0.532199
+    0.8147013,
+    0.1852995
    ],
    "states": [
     "s0",
@@ -4223,39 +4224,39 @@
   },
   {
    "type": "intercausal",
-   "target": "V29",
+   "target": "V46",
    "evidence": {
-    "V33": "s1",
-    "V44": "s0",
-    "V56": "s1",
-    "V73": "s1",
-    "V99": "s1"
+    "V35": "s2",
+    "V63": "s1",
+    "V74": "s0"
    },
    "id": "t1_n100_w12_a_q5",
    "network": "t1_n100_w12_a",
    "truth": [
-    0.55064243,
-    0.4493576
+    0.16951016,
+    0.23508483,
+    0.59540504
    ],
    "states": [
     "s0",
-    "s1"
+    "s1",
+    "s2"
    ]
   },
   {
    "type": "causal",
    "target": "V97",
    "evidence": {
-    "V1": "s1",
-    "V21": "s2",
-    "V6": "s1"
+    "V1": "s2",
+    "V3": "s1",
+    "V5": "s1"
    },
    "id": "t1_n100_w12_b_q1",
    "network": "t1_n100_w12_b",
    "truth": [
-    0.3626694,
-    0.32760632,
-    0.3097242
+    0.3729134,
+    0.30308485,
+    0.3240017
    ],
    "states": [
     "s0",
@@ -4272,9 +4273,30 @@
    "id": "t1_n100_w12_b_q2",
    "network": "t1_n100_w12_b",
    "truth": [
-    0.31082904,
-    0.32917172,
-    0.35999942
+    0.56215674,
+    0.43784368
+   ],
+   "states": [
+    "s0",
+    "s1"
+   ]
+  },
+  {
+   "type": "intercausal",
+   "target": "V18",
+   "evidence": {
+    "V31": "s0",
+    "V65": "s0",
+    "V70": "s1",
+    "V71": "s0",
+    "V85": "s1"
+   },
+   "id": "t1_n100_w12_b_q3",
+   "network": "t1_n100_w12_b",
+   "truth": [
+    0.37405294,
+    0.22767979,
+    0.39826718
    ],
    "states": [
     "s0",
@@ -4283,40 +4305,18 @@
    ]
   },
   {
-   "type": "intercausal",
+   "type": "causal",
    "target": "V72",
    "evidence": {
-    "V40": "s1",
-    "V81": "s0",
-    "V87": "s1"
-   },
-   "id": "t1_n100_w12_b_q3",
-   "network": "t1_n100_w12_b",
-   "truth": [
-    0.45301986,
-    0.54698014
-   ],
-   "states": [
-    "s0",
-    "s1"
-   ]
-  },
-  {
-   "type": "causal",
-   "target": "V79",
-   "evidence": {
-    "V12": "s0",
-    "V5": "s1",
-    "V7": "s0",
-    "V8": "s1",
-    "V9": "s2"
+    "V14": "s0",
+    "V9": "s0"
    },
    "id": "t1_n100_w12_b_q4",
    "network": "t1_n100_w12_b",
    "truth": [
-    0.35184735,
-    0.36386472,
-    0.28428796
+    0.36647263,
+    0.25945446,
+    0.3740729
    ],
    "states": [
     "s0",
@@ -4326,16 +4326,18 @@
   },
   {
    "type": "evidential",
-   "target": "V29",
+   "target": "V6",
    "evidence": {
-    "V54": "s0"
+    "V11": "s2",
+    "V57": "s0",
+    "V98": "s2"
    },
    "id": "t1_n100_w12_b_q5",
    "network": "t1_n100_w12_b",
    "truth": [
-    0.31082904,
-    0.32917172,
-    0.35999942
+    0.3547554,
+    0.35124463,
+    0.29400003
    ],
    "states": [
     "s0",
@@ -4347,17 +4349,17 @@
    "type": "intercausal",
    "target": "V57",
    "evidence": {
-    "V28": "s0",
+    "V28": "s2",
     "V64": "s0",
-    "V66": "s2",
-    "V77": "s1"
+    "V66": "s0",
+    "V93": "s1"
    },
    "id": "t1_n100_w15_a_q1",
    "network": "t1_n100_w15_a",
    "truth": [
-    0.34533966,
-    0.32743627,
-    0.32722408
+    0.28750527,
+    0.37387985,
+    0.33861482
    ],
    "states": [
     "s0",
@@ -4369,17 +4371,17 @@
    "type": "causal",
    "target": "V32",
    "evidence": {
-    "V13": "s0",
-    "V3": "s1",
-    "V5": "s1",
-    "V8": "s1",
-    "V9": "s0"
+    "V4": "s1",
+    "V5": "s0",
+    "V7": "s1",
+    "V8": "s2",
+    "V9": "s1"
    },
    "id": "t1_n100_w15_a_q2",
    "network": "t1_n100_w15_a",
    "truth": [
-    0.44751054,
-    0.5524894
+    0.5757446,
+    0.4242553
    ],
    "states": [
     "s0",
@@ -4388,15 +4390,18 @@
   },
   {
    "type": "evidential",
-   "target": "V90",
+   "target": "V4",
    "evidence": {
-    "V96": "s0"
+    "V28": "s0",
+    "V29": "s2",
+    "V30": "s1",
+    "V96": "s2"
    },
    "id": "t1_n100_w15_a_q3",
    "network": "t1_n100_w15_a",
    "truth": [
-    0.50357604,
-    0.49642408
+    0.5307873,
+    0.46921268
    ],
    "states": [
     "s0",
@@ -4405,99 +4410,37 @@
   },
   {
    "type": "intercausal",
-   "target": "V11",
+   "target": "V24",
    "evidence": {
-    "V25": "s0",
-    "V28": "s0",
-    "V51": "s0",
-    "V66": "s1",
-    "V72": "s1"
+    "V82": "s0"
    },
    "id": "t1_n100_w15_a_q4",
    "network": "t1_n100_w15_a",
    "truth": [
-    0.53390324,
-    0.46609685
+    0.13932994,
+    0.46349537,
+    0.39717525
    ],
    "states": [
     "s0",
-    "s1"
+    "s1",
+    "s2"
    ]
   },
   {
    "type": "causal",
-   "target": "V73",
+   "target": "V11",
    "evidence": {
-    "V10": "s2",
-    "V16": "s2",
-    "V2": "s2"
+    "V3": "s0",
+    "V6": "s0",
+    "V8": "s1"
    },
    "id": "t1_n100_w15_a_q5",
    "network": "t1_n100_w15_a",
    "truth": [
-    0.4704115,
-    0.52958846
-   ],
-   "states": [
-    "s0",
-    "s1"
-   ]
-  },
-  {
-   "type": "evidential",
-   "target": "V20",
-   "evidence": {
-    "V56": "s0",
-    "V62": "s2"
-   },
-   "id": "t1_n100_w15_b_q1",
-   "network": "t1_n100_w15_b",
-   "truth": [
-    0.43713555,
-    0.5628646
-   ],
-   "states": [
-    "s0",
-    "s1"
-   ]
-  },
-  {
-   "type": "intercausal",
-   "target": "V20",
-   "evidence": {
-    "V14": "s0",
-    "V33": "s0",
-    "V55": "s0",
-    "V56": "s2",
-    "V71": "s1"
-   },
-   "id": "t1_n100_w15_b_q2",
-   "network": "t1_n100_w15_b",
-   "truth": [
-    0.44238123,
-    0.55761874
-   ],
-   "states": [
-    "s0",
-    "s1"
-   ]
-  },
-  {
-   "type": "causal",
-   "target": "V72",
-   "evidence": {
-    "V1": "s2",
-    "V12": "s0",
-    "V16": "s0",
-    "V5": "s0",
-    "V9": "s0"
-   },
-   "id": "t1_n100_w15_b_q3",
-   "network": "t1_n100_w15_b",
-   "truth": [
-    0.32758826,
-    0.30885816,
-    0.36355358
+    0.5597314,
+    0.30790764,
+    0.1323609
    ],
    "states": [
     "s0",
@@ -4507,15 +4450,15 @@
   },
   {
    "type": "evidential",
-   "target": "V23",
+   "target": "V33",
    "evidence": {
-    "V77": "s1"
+    "V45": "s2"
    },
-   "id": "t1_n100_w15_b_q4",
+   "id": "t1_n100_w15_b_q1",
    "network": "t1_n100_w15_b",
    "truth": [
-    0.5027158,
-    0.49728432
+    0.7481798,
+    0.25182068
    ],
    "states": [
     "s0",
@@ -4524,23 +4467,76 @@
   },
   {
    "type": "intercausal",
-   "target": "V36",
+   "target": "V8",
    "evidence": {
-    "V12": "s0",
-    "V21": "s1",
-    "V58": "s1",
-    "V64": "s1",
-    "V8": "s1"
+    "V90": "s0"
    },
-   "id": "t1_n100_w15_b_q5",
+   "id": "t1_n100_w15_b_q2",
    "network": "t1_n100_w15_b",
    "truth": [
-    0.40929303,
-    0.59070694
+    0.21254131,
+    0.4841146,
+    0.30334455
+   ],
+   "states": [
+    "s0",
+    "s1",
+    "s2"
+   ]
+  },
+  {
+   "type": "causal",
+   "target": "V69",
+   "evidence": {
+    "V14": "s0"
+   },
+   "id": "t1_n100_w15_b_q3",
+   "network": "t1_n100_w15_b",
+   "truth": [
+    0.31181934,
+    0.30518353,
+    0.38299716
+   ],
+   "states": [
+    "s0",
+    "s1",
+    "s2"
+   ]
+  },
+  {
+   "type": "evidential",
+   "target": "V30",
+   "evidence": {
+    "V96": "s0"
+   },
+   "id": "t1_n100_w15_b_q4",
+   "network": "t1_n100_w15_b",
+   "truth": [
+    0.29302317,
+    0.7069773
    ],
    "states": [
     "s0",
     "s1"
+   ]
+  },
+  {
+   "type": "intercausal",
+   "target": "V9",
+   "evidence": {
+    "V49": "s0"
+   },
+   "id": "t1_n100_w15_b_q5",
+   "network": "t1_n100_w15_b",
+   "truth": [
+    0.29458562,
+    0.36070532,
+    0.34470946
+   ],
+   "states": [
+    "s0",
+    "s1",
+    "s2"
    ]
   }
  ]

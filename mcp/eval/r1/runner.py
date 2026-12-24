@@ -376,6 +376,7 @@ class Runner:
         settings (the temperature and the seed apart, which the schedule sets)."""
         for line in lines:
             pins = [(k, line.get(k), self.facts.get(k)) for k in self.PINNED]
+            pins += [(k, line.get(k), v) for k, v in self.facts.get("arm_facts", {}).get(line["arm"], {}).items()]
             if line["model_id"] == identity["model_id"]:
                 pins += [(k, line.get(k), identity.get(k)) for k in ("model_digest", "provider_version", "thinking", "tier")]
                 pins.append(("settings", fixed(line.get("settings")), fixed(settings)))
@@ -426,7 +427,7 @@ class Runner:
                 try:
                     measures = execute(task, arm, item, recorder, workdir)
                     error = None
-                except models.ModelUnavailable as e:
+                except (models.ModelUnavailable, arms.ServerGone) as e:
                     error = str(e)[:500]
             if error is None:
                 break
@@ -451,7 +452,7 @@ class Runner:
             name = transcript_name(key)
             path = os.path.join(self.out, "transcripts", ("" if self.facts["measured"] else "smoke-") + name)
             with open(path, "w", encoding="utf-8") as f:
-                json.dump(finite({"key": key, **recorder.transcript()}), f, ensure_ascii=False)
+                json.dump(finite({"key": key, **recorder.transcript()}), f)      # ASCII: a reply can hold half of an emoji pair
             line.update(transcript=os.path.basename(path), transcript_sha256=sha256_file(path))
         return finite(line)
 
@@ -476,6 +477,7 @@ def summary(line):
 
 TIMEOUT_FLOOR = 660             # section 7: only a timeout over 10 minutes is a harness failure
 
+APPROVAL = r"https://github\.com/UnBBayes/[\w.-]+/(issues|pull)/\d+#issuecomment-\d+$"
 ENGINE = {"model_id": "none", "provider": "unbbayes", "tier": results.REFERENCE_TIER, "model_digest": None,
           "provider_version": None, "thinking": None}
 
@@ -525,6 +527,8 @@ def run(args, log=print):
             raise Stop("which tier is %s in? Give --tier, one of %s" % (name, ", ".join(results.TIERS)))
         if cls.paid and not args.paid_approval:
             raise Stop("%s:%s costs money: give --paid-approval, the link to Rommel's approval of the budget" % (provider, name))
+        if cls.paid and not re.match(APPROVAL, args.paid_approval):
+            raise Stop("--paid-approval is the link to the comment where the budget was approved, not %r" % args.paid_approval)
         identity = {**(cls(name).identity()), "provider": provider, "tier": tier}
         if cls.paid:
             identity["paid_approval"] = args.paid_approval
@@ -638,7 +642,8 @@ def main(argv=None):
             timing(args)
         else:
             run(args)
-    except (Stop, models.RequestRefused, models.PaidCallRefused, models.ModelUnavailable, sandbox.SandboxUnavailable) as e:
+    except (Stop, models.RequestRefused, models.PaidCallRefused, models.ModelUnavailable, sandbox.SandboxUnavailable,
+            arms.ServerGone) as e:
         sys.exit("stopped: %s" % e)
 
 
