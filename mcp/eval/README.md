@@ -136,6 +136,9 @@ parallel; Ollama runs one model at a time.
   **A measured run has the Mac to itself:** H3 compares wall time, so nothing else heavy runs, and no other program uses Ollama.
   All arms answer an item one after the other, in an order drawn with a fixed seed. Before a model's first measured run,
   `timing` measures its time on the longest prompt; put the limit it prints in `models.TIMEOUT_OF` before the freeze.
+  A paid model needs `--paid-approval`, `--price` and `--max-dollars`; `costs.jsonl` in the results folder has what each reply
+  cost, and `run` stops before the amount is passed. The amount is per results folder, so use one folder per approval.
+  `plan --price ... --like RESULTS` estimates the dollars first.
   `results.py` has the counts of cut-off replies, prompts that didn't fit and excluded runs, per network and arm.
 - `run_eval.py`: the harness (tasks, prompts, model back ends, a small MCP client, scoring).
 - `EvalKit.java`: ground truth through UnBBayes: exact posteriors, forward sampling, K2 learning

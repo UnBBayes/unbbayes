@@ -230,6 +230,43 @@ class Running(InFolder):
         self.assertFalse(os.path.exists(os.path.join(self.out, "T1.jsonl")))
 
 
+class Money(InFolder):
+    KEY = ("T1", "no-tools", "m:1", 1, "i0")
+    PAID = {**IDENTITY, "price_per_million": [1000, 50000]}                     # a scripted reply: 10 and 2 tokens, 11 cents
+
+    def paid(self, script, limit, plan=PLAN):
+        r = runner.Runner(self.out, FACTS, lambda *a: None, runner.Costs(self.out, limit))
+        return r.cells("T1", ["no-tools"], items(5), self.PAID, plan, Scripted(script))
+
+    def test_a_run_stops_before_the_approved_amount_is_passed(self):
+        with self.assertRaisesRegex(runner.Stop, r"\$0.22 of the approved \$0.32"):
+            self.paid([ANSWER] * 3, 0.32)
+        self.assertEqual([l["cost_usd"] for l in self.lines()], [0.11, 0.11])
+        with self.assertRaisesRegex(runner.Stop, "ask Rommel"):                 # and a restart knows what was spent
+            self.paid([ANSWER], 0.32)
+        self.assertEqual(self.paid([ANSWER], 0.34), 1)
+
+    def test_what_a_failed_or_lost_run_cost_counts_too(self):
+        costs = runner.Costs(self.out, 1)
+        recorder = runner.Recorder(Scripted([ANSWER, models.ModelUnavailable("x")]), lambda r: costs.add(self.KEY, (1000, 50000), r))
+        recorder.chat([])
+        with self.assertRaises(models.ModelUnavailable):
+            recorder.chat([])
+        self.assertAlmostEqual(runner.Costs(self.out, 1).total(), 0.11)          # no line was written
+
+    def test_the_plan_estimates_the_dollars_from_another_models_tokens(self):
+        self.cells([ANSWER] * 3, PLAN)
+        said = []
+        args = argparse.Namespace(tasks="T1", models="openai:gpt-x", arms="no-tools", price=["openai:gpt-x=1000,50000"], like=self.out)
+        runner.plan(args, said.append)
+        self.assertIn("about $69.30", said[0])                                   # 630 runs of 11 cents
+        self.assertIn("openai:gpt-x: about $69.30", said[-1])
+        args.like, said[:] = None, []
+        runner.plan(args, said.append)
+        self.assertIn("no estimate", said[0])
+        self.assertNotIn("$", "".join(said))
+
+
 class Plan(unittest.TestCase):
 
     def test_open_and_closed_models_get_their_runs(self):
@@ -293,10 +330,21 @@ class Freeze(InFolder):
         with open(path, "w") as f:
             f.write(text)
 
+    def commit_log(self, text):
+        """The log as it is on main."""
+        self.write(self.log, text)
+        self.git("add", "log.md")
+        self.git("-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-qm", "log")
+        self.git("update-ref", "refs/remotes/origin/main", "HEAD")
+
     def test_a_measured_run_needs_the_frozen_harness(self):
-        self.write(self.log, "nothing yet")
+        self.assertRaisesRegex(runner.Stop, "cannot read the deviations log", runner.check_frozen)
+        self.commit_log("nothing yet")
         self.assertRaisesRegex(runner.Stop, "not frozen", runner.check_frozen)
-        self.write(self.log, "| 2026 | Harness freeze: `%s` |\n| 2027 | Harness freeze: `%s` |" % ("0" * 40, self.sha))
+        frozen = "| 2026 | Harness freeze: `%s` |\n| 2027 | Harness freeze: `%s` |" % ("0" * 40, self.sha)
+        self.write(self.log, frozen)                                            # on the disk only: anyone could add it
+        self.assertRaisesRegex(runner.Stop, "not frozen", runner.check_frozen)
+        self.commit_log(frozen)
         self.assertEqual(runner.check_frozen(), self.sha)
         for path in (self.harness, os.path.join(self.out, "mcp/eval/run_eval.py")):
             self.write(path, "two")
@@ -306,8 +354,15 @@ class Freeze(InFolder):
         self.assertRaisesRegex(runner.Stop, "json.py", runner.check_frozen)
 
     def test_an_unknown_freeze_commit_stops_the_run(self):
-        self.write(self.log, "Harness freeze: `%s`" % ("0" * 40))
+        self.commit_log("Harness freeze: `%s`" % ("0" * 40))
         self.assertRaisesRegex(runner.Stop, "not in this repository", runner.check_frozen)
+
+    def test_a_freeze_commit_that_is_not_on_main_stops_the_run(self):
+        self.git("-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-q", "--allow-empty", "-m", "a branch")
+        branch = self.git("rev-parse", "HEAD").strip()
+        self.git("reset", "-q", "--soft", self.sha)
+        self.commit_log("Harness freeze: `%s`" % branch)
+        self.assertRaisesRegex(runner.Stop, "is not on origin/main", runner.check_frozen)
 
 
 class Command(InFolder):
@@ -315,7 +370,8 @@ class Command(InFolder):
 
     def args(self, **changes):
         given = {"tasks": "T1", "models": "ollama:m:1", "arms": "no-tools", "nets": self.out, "out": self.out, "smoke": True,
-                 "limit": 2, "tier": "small-local", "num_ctx": None, "max_output": None, "paid_approval": None}
+                 "limit": 2, "tier": "small-local", "num_ctx": None, "max_output": None, "paid_approval": None,
+                 "price": None, "max_dollars": None}
         return argparse.Namespace(**{**given, **changes})
 
     def run_it(self, **changes):
@@ -371,14 +427,23 @@ class Command(InFolder):
             self.assertEqual(runner.timing(args, log=lambda *a: None), {"m:1": 2640})      # 2 * (100 + 24000 / 20), whole minutes
 
     def test_what_cannot_run_is_refused_before_any_call(self):
+        paid = {"models": "openai:gpt-x", "tier": "frontier", "price": ["openai:gpt-x=1,2"], "max_dollars": 5,
+                "paid_approval": "https://github.com/UnBBayes/unbbayes/issues/2853#issuecomment-1"}
         with mock.patch("urllib.request.urlopen", side_effect=AssertionError("a call was made")):
             for changes, why in (({"smoke": False}, "--limit"), ({"smoke": False, "limit": None}, "not frozen"),
                                  ({"models": "anthropic:claude-x"}, "costs money"), ({"models": "openai:gpt-x"}, "costs money"),
                                  ({"models": "openai:gpt-x", "tier": "frontier", "paid_approval": "yes"}, "link"),
+                                 ({**paid, "price": None}, "--price"), ({**paid, "max_dollars": None}, "--max-dollars"),
+                                 ({**paid, "price": ["openai:gpt-y=1,2"]}, "--price"), ({**paid, "price": ["openai:gpt-x=1"]}, "--price is"),
                                  ({"tier": None}, "tier"), ({"models": "m"}, "provider"), ({"tasks": "T5"}, "T5"),
                                  ({"arms": "rag"}, "no such arm")):
                 with mock.patch.object(runner, "freeze_sha", lambda: None), self.assertRaisesRegex(runner.Stop, why):
                     self.run_it(**changes)
+
+    def test_a_program_must_not_reach_the_networks_or_the_results(self):
+        for changes in ({"nets": "/usr/share"}, {"out": "/usr/share"}):
+            with self.assertRaisesRegex(runner.Stop, "could read /usr/share"):
+                self.run_it(arms="stdlib-code", **changes)
 
     def test_the_code_arms_need_the_sandbox_and_a_real_interpreter(self):
         with mock.patch.dict(os.environ, {"R1_SANDBOX": "off"}), self.assertRaisesRegex(runner.Stop, "sandbox"):

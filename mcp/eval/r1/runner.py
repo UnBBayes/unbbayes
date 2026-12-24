@@ -18,7 +18,8 @@
 - `timing` measures a local model's time limit (models.TIMEOUT_OF), which a measured run needs.
 - Section 7: a harness failure (no answer from the server, or a timeout) is run once more. If that fails too the line
   is written with `excluded`, and has no score. When the server is down, or two runs in a row end so, `run` stops.
-- The paid models refuse to run without --paid-approval, the link to Rommel's approval of the budget.
+- The paid models refuse to run without --paid-approval, the link to Rommel's approval of the budget, their --price and
+  --max-dollars, the amount: `run` stops before it is passed (costs.jsonl). `plan` estimates the dollars beforehand.
 
 T5 has its own runner (mcp/eval/tool-selection, #1496).
 """
@@ -208,15 +209,21 @@ def arms_for(task, asked):
 
 # ---------------------------------------------------------------- the frozen harness, the server, the interpreters
 
+MAIN = "origin/main"
+
+
 def git(*args):
     return subprocess.run(["git", "-C", REPO, *args], capture_output=True, text=True)
 
 
 def freeze_sha(text=None):
-    """The commit the deviations log names last as the frozen harness, or None before the freeze."""
+    """The commit that the deviations log names last as the frozen harness, or None before the freeze. The log is read from
+    main as committed, not from the disk, where anyone could add the line."""
     if text is None:
-        with open(PREREGISTRATION, encoding="utf-8") as f:
-            text = f.read()
+        shown = git("show", "%s:%s" % (MAIN, os.path.relpath(PREREGISTRATION, REPO)))
+        if shown.returncode:
+            raise Stop("git cannot read the deviations log on %s: %s" % (MAIN, shown.stderr.strip()))
+        text = shown.stdout
     found = re.findall(r"Harness freeze:\W*([0-9a-f]{40})\b", text)
     return found[-1] if found else None
 
@@ -225,10 +232,12 @@ def check_frozen():
     """The freeze commit, if the harness in this checkout is the frozen one; else Stop."""
     sha = freeze_sha()
     if sha is None:
-        raise Stop("the harness is not frozen: the deviations log has no \"Harness freeze: `<sha>`\" yet. Use --smoke to "
+        raise Stop("the harness is not frozen: the deviations log on main has no \"Harness freeze: `<sha>`\" yet. Use --smoke to "
                    "try the runner")
     if git("cat-file", "-e", sha + "^{commit}").returncode:
         raise Stop("the freeze commit %s is not in this repository: fetch main" % sha)
+    if git("merge-base", "--is-ancestor", sha, MAIN).returncode:
+        raise Stop("the freeze commit %s is not on %s" % (sha, MAIN))
     changed = git("diff", "--name-only", sha, "--", *FROZEN_PATHS)
     untracked = git("ls-files", "--others", "--exclude-standard", "--", *FROZEN_PATHS)
     if changed.returncode or untracked.returncode:
@@ -308,11 +317,63 @@ def pinned_versions():
 
 # ---------------------------------------------------------------- one run
 
+class Costs:
+    """The money that paid models cost in one results folder. Every reply is written down when it arrives, so a run that
+    failed or was killed counts too. Cached input counts at the full price. (A request that timed out may have been billed,
+    and nobody tells us: the vendor's own limit is the last guard.)"""
+
+    def __init__(self, out, limit):
+        self.path, self.limit = os.path.join(out, "costs.jsonl"), limit
+        self.spent = []
+        if os.path.exists(self.path):
+            with open(self.path) as f:
+                try:
+                    self.spent = [json.loads(line) for line in f]
+                except ValueError:
+                    raise Stop("a line of %s was cut off while it was written: correct it by its transcript" % self.path)
+
+    def total(self):
+        return sum(s["usd"] for s in self.spent)
+
+    def add(self, key, price, reply):
+        entry = {"key": list(key), "price_per_million": list(price), "input_tokens": reply.input_tokens,
+                 "output_tokens": reply.output_tokens, "usd": dollars(price, reply.input_tokens, reply.output_tokens)}
+        self.spent.append(entry)
+        with open(self.path, "a") as f:
+            f.write(json.dumps(entry) + "\n")
+
+    def of_run(self, key):
+        return sum(s["usd"] for s in self.spent if s["key"] == list(key))
+
+    def check(self, model_id):
+        """Stops before a run that could pass the limit, going by the dearest run of this model so far."""
+        runs = {tuple(s["key"]) for s in self.spent if s["key"][2] == model_id}
+        dearest = max((self.of_run(k) for k in runs), default=0)
+        if self.total() >= self.limit or self.total() + dearest > self.limit:
+            raise Stop("$%.2f of the approved $%.2f are spent, and a run of %s cost up to $%.4f: ask Rommel before going on"
+                       % (self.total(), self.limit, model_id, dearest))
+
+
+def dollars(price, input_tokens, output_tokens):
+    return (price[0] * input_tokens + price[1] * output_tokens) / 1e6
+
+
+def prices(texts):
+    """{"openai:gpt-x": (dollars per million input tokens, and output tokens)} from "openai:gpt-x=2.5,10"."""
+    found = {}
+    for text in texts or []:
+        m = re.fullmatch(r"([^=]+)=(\d+(?:\.\d+)?),(\d+(?:\.\d+)?)", text)
+        if not m or not float(m.group(2)) or not float(m.group(3)):
+            raise Stop("--price is <provider>:<name>=<input>,<output> in dollars per million tokens, not %r" % text)
+        found[m.group(1)] = (float(m.group(2)), float(m.group(3)))
+    return found
+
+
 class Recorder:
     """A ChatModel that passes every request on and keeps what the transcript needs."""
 
-    def __init__(self, model):
-        self.model = model
+    def __init__(self, model, on_reply=None):
+        self.model, self.on_reply = model, on_reply
         self.replies = []
         self.messages = []
 
@@ -320,6 +381,8 @@ class Recorder:
         self.messages = messages                    # the arms grow one list, so the last request holds them all
         start = time.time()
         reply = self.model.chat(messages, tools)
+        if self.on_reply:
+            self.on_reply(reply)
         self.replies.append({"text": reply.text, "thinking": reply.thinking, "tool_calls": reply.tool_calls,
                              "stop": reply.stop, "input_tokens": reply.input_tokens, "output_tokens": reply.output_tokens,
                              "usage": reply.usage, "served_model": reply.served_model,
@@ -382,8 +445,8 @@ class Runner:
     """Runs what is not in the results yet. `make_model(seed, temperature)` gives the ChatModel of a run."""
     PINNED = ("measured", "freeze_sha", "server_version", "server_jar_sha256", "server_tools_sha256")
 
-    def __init__(self, out, facts, log=print):
-        self.out, self.facts, self.log = out, facts, log
+    def __init__(self, out, facts, log=print, costs=None):
+        self.out, self.facts, self.log, self.costs = out, facts, log, costs
         self.failures_in_a_row = 0
         os.makedirs(os.path.join(out, "transcripts"), exist_ok=True)
 
@@ -429,6 +492,8 @@ class Runner:
             sample.warm()
         for place, key, temperature in runs:
             _, arm, _, seed, item_id = key
+            if identity.get("price_per_million"):
+                self.costs.check(identity["model_id"])
             line = self.one(key, by_id[item_id], identity, temperature, make_model(seed, temperature), place)
             results.append_line(self.path(task), line)
             written += 1
@@ -450,7 +515,8 @@ class Runner:
                 "access_date": datetime.datetime.now(datetime.timezone.utc).date().isoformat()}
         line.pop("arm_facts", None)
         for attempt in range(1, ATTEMPTS + 1):
-            recorder = Recorder(model) if model else None
+            paid = identity.get("price_per_million")
+            recorder = Recorder(model, (lambda reply: self.costs.add(key, paid, reply)) if paid else None) if model else None
             # a fresh folder per attempt: no program or server sees another run's files
             with tempfile.TemporaryDirectory(prefix="r1-run-") as workdir:
                 try:
@@ -471,6 +537,8 @@ class Runner:
                 line["sandbox"] = arm_sandbox(arm)
         else:
             line.update(measures)
+        if identity.get("price_per_million"):
+            line["cost_usd"] = round(self.costs.of_run(key), 6)
         if recorder:
             stops = [r["stop"] for r in recorder.replies]
             line.update(replies=len(stops), stops={s: stops.count(s) for s in sorted(set(stops))},
@@ -545,10 +613,15 @@ def run(args, log=print):
         check_comparable(wanted, chosen)
     for task in tasks:
         check_prepared(os.path.join(args.nets, task))
+    if everything & set(results.CODE_ARMS):
+        for folder in (args.nets, args.out):
+            for python in {sys.executable, os.environ.get("R1_PGMPY_PYTHON") or sys.executable}:
+                if sandbox.readable(folder, python):
+                    raise Stop("a model's program could read %s: put it under one of %s" % (folder, ", ".join(sandbox.HIDDEN)))
     facts = {"measured": not args.smoke, "freeze_sha": frozen, "harness_commit": git("rev-parse", "HEAD").stdout.strip(),
              **server_facts(), "arm_facts": interpreter_facts(everything), "machine": platform.machine(),
              "os": platform.platform()}
-    identities = []
+    identities, price_of = [], prices(args.price)
     for provider, name in chosen:
         cls = models.PROVIDERS[provider]
         tier = args.tier or TIER_OF.get(name)
@@ -560,10 +633,12 @@ def run(args, log=print):
             raise Stop("--paid-approval is the link to the comment where the budget was approved, not %r" % args.paid_approval)
         identity = {**(cls(name).identity()), "provider": provider, "tier": tier}
         if cls.paid:
-            identity["paid_approval"] = args.paid_approval
+            if "%s:%s" % (provider, name) not in price_of or not args.max_dollars:
+                raise Stop("%s:%s costs money: give its --price, and --max-dollars, the amount Rommel approved" % (provider, name))
+            identity.update(paid_approval=args.paid_approval, price_per_million=list(price_of["%s:%s" % (provider, name)]))
         identities.append((cls, name, identity))
     with only_one(args.out):
-        runner = Runner(args.out, facts, log)
+        runner = Runner(args.out, facts, log, Costs(args.out, args.max_dollars or 0))
         written = 0
         for task in tasks:
             items = load_items(task, args.nets)
@@ -624,17 +699,40 @@ def timing(args, log=print):
     return limits
 
 
+def tokens_like(folder):
+    """{(task, arm): (mean input tokens, mean output tokens) per run} from the lines in a results folder."""
+    seen = {}
+    for task in TASKS:
+        for name in (task + ".jsonl", "smoke-" + task + ".jsonl"):
+            path = os.path.join(folder, name)
+            for line in results.read_lines(path) if os.path.exists(path) else []:
+                if line.get("input_tokens"):
+                    seen.setdefault((task, line["arm"]), []).append((line["input_tokens"], line["output_tokens"]))
+    return {k: tuple(sum(x) / len(v) for x in zip(*v)) for k, v in seen.items()}
+
+
 def plan(args, log=print):
-    """Counts the runs, without networks, a server or a model."""
+    """Counts the runs, without networks, a server or a model. For a paid model it also estimates the dollars, from --price
+    and the mean tokens per run of each task and arm in another model's results (--like)."""
     asked, total = set(args.arms.split(",")) if args.arms else None, 0
+    price_of, tokens, cost = prices(args.price), tokens_like(args.like) if args.like else {}, {}
     for task in args.tasks.split(","):
         ids = item_ids(task)
         for arm in arms_for(task, asked):
             for text in ["none"] if arm == "engine" else args.models.split(","):
                 count = len(ids) if arm == "engine" else len(schedule(ids, models.PROVIDERS[split_model(text)[0]].paid))
                 total += count
-                log("%s %-22s %-28s %5d runs" % (task, arm, text, count))
+                note = ""
+                if arm != "engine" and models.PROVIDERS[split_model(text)[0]].paid:
+                    known = text in price_of and (task, arm) in tokens
+                    usd = count * dollars(price_of[text], *tokens[task, arm]) if known else None
+                    cost.setdefault(text, []).append(usd)
+                    note = ", about $%.2f" % usd if known else ", no estimate: it needs --price, and lines of this arm in --like"
+                log("%s %-22s %-28s %5d runs%s" % (task, arm, text, count, note))
     log("%d runs" % total)
+    for text, parts in cost.items():
+        if None not in parts:
+            log("%s: about $%.2f, if it reads and writes as much as the models in %s" % (text, sum(parts), args.like))
     return total
 
 
@@ -649,6 +747,9 @@ def main(argv=None):
         p.add_argument("--tasks", required=True)
         p.add_argument("--models", default="", help="comma-separated <provider>:<name>, for example ollama:qwen3:8b")
         p.add_argument("--arms", default="", help="comma-separated; the primary arms by default")
+        p.add_argument("--price", action="append", help="of a paid model: <provider>:<name>=<input>,<output>, dollars per million tokens")
+        if name == "plan":
+            p.add_argument("--like", help="a results folder, for the tokens per run in the estimate of the dollars")
         if name == "run":
             p.add_argument("--nets", required=True, help="the folder `prepare` wrote")
             p.add_argument("--out", required=True, help="the results folder")
@@ -658,6 +759,7 @@ def main(argv=None):
             p.add_argument("--num-ctx", type=int, help="with --smoke: instead of the model's own")
             p.add_argument("--max-output", type=int, help="with --smoke: instead of the task's own")
             p.add_argument("--paid-approval", help="the link to Rommel's approval of the budget")
+            p.add_argument("--max-dollars", type=float, help="the amount he approved, for everything in --out")
     p = sub.add_parser("timing", help="measure the time limit of local models")
     p.add_argument("--nets", required=True)
     p.add_argument("--models", required=True)

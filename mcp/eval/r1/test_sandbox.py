@@ -127,6 +127,20 @@ class Sandbox(unittest.TestCase):
         self.assertIn("(deny appleevent-send)", sandbox.profile(self.work, sys.executable))
         self.assertIn("(deny process-exec*)", sandbox.profile(self.work, sys.executable))
 
+    def test_the_networks_and_the_results_are_out_of_reach(self):
+        for place in sorted({tempfile.gettempdir(), "/private/tmp", os.path.dirname(os.path.abspath(sandbox.__file__))}):
+            with tempfile.TemporaryDirectory(dir=place) as folder:
+                self.assertFalse(sandbox.readable(folder, sys.executable))
+                for name in ("t1-truth.json", "transcript.json"):
+                    path = os.path.join(folder, name)
+                    with open(path, "w") as f:
+                        f.write("the answer")
+                    out, err, rc = arms.run_code("print(open(%r).read())" % path, sys.executable, self.work, timeout=30)
+                    self.assertEqual(out, "", place)
+                    self.assertIn("PermissionError", err)
+        self.assertTrue(sandbox.readable("/usr/share", sys.executable))
+        self.assertTrue(sandbox.readable(sandbox.python_paths(sys.executable)[0], sys.executable))
+
     def test_a_program_stops_when_the_harness_is_told_to(self):
         marker = os.path.join(self.work, "pid")
         program = "import os, time\nopen('pid', 'w').write(str(os.getpid()))\ntime.sleep(60)\n"

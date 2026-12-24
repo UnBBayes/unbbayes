@@ -7,8 +7,8 @@ On macOS the program runs under `sandbox-exec` with a profile that
 - denies sending Apple events (so `osascript` or `open` cannot make Terminal or another app run commands outside the
   sandbox) and allows executing only the Python interpreter itself: a program cannot start `osascript`, `open`,
   `curl`, a shell or any other binary;
-- denies reading anything under /Users except the working folder and the folders the Python interpreter itself
-  needs (its prefix, its base prefix, its site-packages): so the contents of ~/.ssh, ~/.aws, the home folder and other
+- denies reading anything under /Users, the temporary folders and /Volumes (HIDDEN) except the working folder and the
+  folders the Python interpreter itself needs (its prefix, its base prefix, its site-packages): so the contents of ~/.ssh, ~/.aws, the home folder and other
   projects are unreadable. (File names and sizes can still be stat'ed: the profile denies reading data, not metadata,
   because the interpreter has to walk the path to its own files.)
 - denies looking up the Launch Services daemons (com.apple.coreservices.launchservicesd, com.apple.lsd.*), so a
@@ -33,6 +33,7 @@ import tempfile
 import time
 
 SANDBOX_EXEC = "/usr/bin/sandbox-exec"
+HIDDEN = ("/Users", "/Volumes", "/private/tmp", "/private/var/folders", "/private/var/tmp")      # a program can't read these
 MAX_MEMORY = 16 * 2 ** 30        # bytes for a program and everything it starts, the same for every code arm (#2853)
 MEMORY_CHECK = 0.25              # seconds between two looks at the memory
 
@@ -86,9 +87,20 @@ def profile(workdir, python, exec_subpaths=()):
 %s
 (deny file-write*)
 (allow file-write* (subpath %s) (literal "/dev/null") (literal "/dev/dtracehelper"))
-(deny file-read-data (subpath "/Users"))
+(deny file-read-data %s)
 %s
-""" % (execs, quote(work), reads)
+""" % (execs, quote(work), " ".join("(subpath %s)" % quote(p) for p in HIDDEN), reads)
+
+
+def inside(path, folders):
+    return any(os.path.commonpath([path, f]) == f for f in folders)
+
+
+def readable(folder, python):
+    """Whether a program in the sandbox could read what is in this folder, for the runner to refuse it: the networks'
+    folder holds the answers, and the results folder earlier transcripts."""
+    path = os.path.realpath(folder)
+    return not inside(path, HIDDEN) or inside(path, python_paths(python))
 
 
 def command(argv, workdir, python, exec_subpaths=()):
