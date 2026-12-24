@@ -5,7 +5,6 @@ import java.util.ArrayList;
 import java.util.List;
 
 import unbbayes.prs.Node;
-import unbbayes.prs.bn.Clique;
 import unbbayes.prs.bn.IRandomVariable;
 import unbbayes.prs.bn.PotentialTable;
 import unbbayes.prs.bn.TreeVariable;
