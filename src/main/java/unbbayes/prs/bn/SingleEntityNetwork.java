@@ -1490,7 +1490,8 @@ public class SingleEntityNetwork extends Network implements java.io.Serializable
 			}
 		} catch (Exception e) {
 			if (tree != null && tree.finishPropagation(this, true)) {
-				// repeated with logarithms: there is an answer after all
+				// repeated with logarithms: there is an answer after all. Write it down, or a bug would never be seen
+				Debug.println(getClass(), "The propagation in float failed; repeated with logarithms", e);
 				if (isToUpdateMarginals) {
 					updateMarginals();
 				}

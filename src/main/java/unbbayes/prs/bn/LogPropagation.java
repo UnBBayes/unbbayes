@@ -20,15 +20,21 @@ import unbbayes.prs.Node;
  */
 final class LogPropagation {
 
+	/** Only for tests: runs when everything is computed and nothing is written, for example to act as if memory ran out. */
+	static Runnable beforeWriting;
+
 	private final JunctionTree tree;
 	/** The logarithms of the cells: one array for each clique, by its position in the tree's list. */
 	private final double[][] cells;
+	/** The logarithms of the separators' cells: for each clique, those of the separator to its parent. */
+	private final double[][] separatorCells;
 	/** The logarithm of the probability of the findings. */
 	private double total;
 
 	private LogPropagation(JunctionTree tree) {
 		this.tree = tree;
 		this.cells = new double[tree.getCliques().size()][];
+		this.separatorCells = new double[cells.length][];
 	}
 
 	/**
@@ -51,6 +57,10 @@ final class LogPropagation {
 			return Double.NaN;
 		}
 		pass.distribute(root, sent);
+		if (beforeWriting != null) {
+			beforeWriting.run();
+		}
+		pass.write();
 		return pass.total;
 	}
 
@@ -149,18 +159,31 @@ final class LogPropagation {
 			if (separator != null) {
 				int c = tree.getCliques().indexOf(child);
 				double[] message = sum(cells[k], positions(table, variables(separator)), separator.tableSize());
+				separatorCells[c] = message.clone();
 				for (int i = 0; i < message.length; i++) {
-					separator.setValue(i, (float) Math.exp(message[i]));
 					message[i] = divide(message[i], sent[c][i]);
 				}
 				multiply(cells[c], message, positions(child.getProbabilityFunction(), variables(separator)));
 			}
 			distribute(child, sent);
 		}
-		for (int i = 0; i < cells[k].length; i++) {
-			table.setValue(i, (float) Math.exp(cells[k][i]));
+	}
+
+	/** Writes all tables at the end, and needs no large memory for it. So a pass that fails leaves every table as it was. */
+	private void write() {
+		for (int k = 0; k < cells.length; k++) {
+			Clique clique = tree.getCliques().get(k);
+			write(cells[k], clique.getProbabilityFunction());
+			if (separatorCells[k] != null) {
+				write(separatorCells[k], separator(clique.getParent(), clique));
+			}
 		}
-		cells[k] = null;	// done with it
+	}
+
+	private static void write(double[] logs, PotentialTable table) {
+		for (int i = 0; i < logs.length; i++) {
+			table.setValue(i, (float) Math.exp(logs[i]));
+		}
 	}
 
 	/** The table of the separator of two cliques, or null if they have no node in common. */

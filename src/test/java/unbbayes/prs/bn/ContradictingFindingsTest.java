@@ -381,4 +381,154 @@ public class ContradictingFindingsTest {
 			}
 		}
 	}
+
+	/** A root with children that are 0 with the given probabilities: one row of children for each child, one column for each state. */
+	private static JunctionTreeAlgorithm compiledStar(double[] prior, double[][] children) throws Exception {
+		ProbabilisticNetwork net = new ProbabilisticNetwork("star");
+		ProbabilisticNode root = add(net, "T", null, prior.length, prior);
+		for (int i = 0; i < children.length; i++) {
+			double[] cells = new double[2 * prior.length];
+			for (int s = 0; s < prior.length; s++) {
+				cells[2 * s] = children[i][s];
+				cells[2 * s + 1] = 1 - children[i][s];
+			}
+			add(net, "R" + i, root, 2, cells);
+		}
+		JunctionTreeAlgorithm algorithm = new JunctionTreeAlgorithm(net);
+		algorithm.run();
+		return algorithm;
+	}
+
+	private static TreeVariable node(JunctionTreeAlgorithm algorithm, String name) {
+		return (TreeVariable) algorithm.getNet().getNode(name);
+	}
+
+	private static void assertRoot(String message, double[] logs, JunctionTreeAlgorithm algorithm) {
+		double total = logSum(logs);
+		for (int s = 0; s < logs.length; s++) {
+			assertEquals(message + ", state " + s, Math.exp(logs[s] - total), node(algorithm, "T").getMarginalAt(s), TOLERANCE);
+		}
+	}
+
+	/**
+	 * Both sides of the limit, one finding at a time. The first two make a state so improbable that a float loses it, while
+	 * the total is still ordinary; the answer is right without the second pass. The later ones make that state the likely
+	 * one, and the total passes 1e-20 on the way.
+	 */
+	@Test
+	public void aStateLostAboveTheLimitComesBackBelowIt() throws Exception {
+		double[][] children = { { 1e-30, .9 }, { 1e-30, .9 }, { .98, 1e-12 }, { .98, 1e-12 }, { .98, 1e-12 }, { .98, 1e-12 },
+				{ .98, 1e-12 }, { .98, 1e-12 } };
+		JunctionTreeAlgorithm algorithm = compiledStar(new double[] { .5, .5 }, children);
+		double[] logs = { Math.log(.5f), Math.log(.5f) };
+		for (int i = 0; i < children.length; i++) {
+			node(algorithm, "R" + i).addFinding(0);
+			algorithm.propagate();
+			logs[0] += Math.log((float) children[i][0]);
+			logs[1] += Math.log((float) children[i][1]);
+			assertRoot("after finding " + i, logs, algorithm);
+			if (i == 1) {
+				assertTrue("above the limit", logSum(logs) > Math.log(1e-20));
+				assertEquals("the state is lost", 0f, node(algorithm, "T").getMarginalAt(0), 0f);
+			}
+		}
+		assertTrue("below the limit", logSum(logs) < Math.log(1e-20));
+		assertEquals("the lost state is the likely one", 1, node(algorithm, "T").getMarginalAt(0), TOLERANCE);
+	}
+
+	/** Likelihoods of 100 to 1 make the total larger than 1, although the findings contradict each other. */
+	@Test
+	public void likelihoodsAboveOneDoNotHideASmallTotal() throws Exception {
+		double[][] children = new double[60][];
+		double[] logs = { Math.log(.5f), Math.log(.5f) };
+		for (int i = 0; i < children.length; i++) {
+			children[i] = i < 30 ? new double[] { .98, .001 } : new double[] { .001, .98 };
+			for (int s = 0; s < 2; s++) {
+				double p = (float) children[i][s];
+				logs[s] += Math.log(100 * p + (float) (1 - children[i][s]));
+			}
+		}
+		assertTrue("the total is large", logSum(logs) > 0);
+		JunctionTreeAlgorithm algorithm = compiledStar(new double[] { .5, .5 }, children);
+		for (int i = 0; i < children.length; i++) {
+			node(algorithm, "R" + i).addLikeliHood(new float[] { 100, 1 });
+		}
+		algorithm.propagate();
+		assertRoot("likelihoods", logs, algorithm);
+	}
+
+	/** A likelihood of R0 that depends on the state of T, together with findings that contradict each other. */
+	@Test
+	public void likelihoodThatDependsOnAnotherNode() throws Exception {
+		double[][] children = new double[61][];
+		double[] logs = { Math.log(.2f), Math.log(.3f), Math.log(.5f) };
+		children[0] = new double[] { .6, .3, .1 };
+		for (int i = 1; i <= 60; i++) {
+			children[i] = new double[3];
+			for (int s = 0; s < 3; s++) {
+				children[i][s] = s == (i - 1) / 20 ? .98 : .001;
+				logs[s] += Math.log((float) children[i][s]);
+			}
+		}
+		JunctionTreeAlgorithm algorithm = compiledStar(new double[] { .2, .3, .5 }, children);
+		// the state of R0 changes fastest, then the state of T
+		float[] likelihood = { .9f, .2f, .5f, .4f, .1f, .7f };
+		for (int s = 0; s < 3; s++) {
+			logs[s] += Math.log(children[0][s] * likelihood[2 * s] + (1 - children[0][s]) * likelihood[2 * s + 1]);
+		}
+		node(algorithm, "R0").addLikeliHood(likelihood, new ArrayList<unbbayes.prs.INode>(Arrays.asList(algorithm.getNet().getNode("T"))));
+		for (int i = 1; i <= 60; i++) {
+			node(algorithm, "R" + i).addFinding(0);
+		}
+		algorithm.propagate();
+		assertRoot("dependent likelihood", logs, algorithm);
+		algorithm.propagate();
+		assertRoot("propagated again", logs, algorithm);
+	}
+
+	/** Without memory for the second pass there is a message, and the next propagation is right again. */
+	@Test
+	public void withoutMemoryThereIsAMessage() throws Exception {
+		double[][] children = new double[45][3];
+		double[] logs = { Math.log(.2f), Math.log(.3f), Math.log(.5f) };
+		for (int i = 0; i < 45; i++) {
+			for (int s = 0; s < 3; s++) {
+				children[i][s] = s == i / 15 ? .98 : .01;
+				logs[s] += Math.log((float) children[i][s]);
+			}
+		}
+		JunctionTreeAlgorithm algorithm = compiledStar(new double[] { .2, .3, .5 }, children);
+		for (int i = 0; i < 45; i++) {
+			node(algorithm, "R" + i).addFinding(0);
+		}
+		LogPropagation.beforeWriting = new Runnable() {
+			public void run() {
+				throw new OutOfMemoryError("test");
+			}
+		};
+		try {
+			algorithm.propagate();
+			JunctionTreeAlgorithm.checkEvidence(algorithm);
+			org.junit.Assert.fail("there must be a message");
+		} catch (ImpossibleEvidenceException e) {
+			assertTrue(e.getMessage(), e.isTooImprobable());
+		} finally {
+			LogPropagation.beforeWriting = null;
+		}
+		// with memory again, first as it is, and then with fewer findings, as the window does it
+		algorithm.propagate();
+		JunctionTreeAlgorithm.checkEvidence(algorithm);
+		assertRoot("the same findings", logs, algorithm);
+		algorithm.reset();
+		double[] few = { Math.log(.2f), Math.log(.3f), Math.log(.5f) };
+		for (int i = 0; i < 3; i++) {
+			node(algorithm, "R" + i).addFinding(0);
+			for (int s = 0; s < 3; s++) {
+				few[s] += Math.log((float) children[i][s]);
+			}
+		}
+		algorithm.propagate();
+		JunctionTreeAlgorithm.checkEvidence(algorithm);
+		assertRoot("fewer findings", few, algorithm);
+	}
 }

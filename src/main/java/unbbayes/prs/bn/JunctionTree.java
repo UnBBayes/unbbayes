@@ -66,7 +66,8 @@ public class JunctionTree implements java.io.Serializable, IJunctionTree {
 	 * Lost digits only matter below this total, as a logarithm: ln(1e-20). A cell loses digits below 1.2e-38. So all lost
 	 * cells of a table with ten million cells hold less than 1.2e-31 of the probability, before the findings that come
 	 * later. The findings can make that at most 1 / (their total) times larger: below 2e-11 of the answer at this limit,
-	 * and a float has 7 digits (#2923).
+	 * and a float has 7 digits (#2923). So a state that is possible can still read 0, but only if its probability is below
+	 * about 1e-11.
 	 */
 	private static final double LOG_SAFE_TOTAL = Math.log(1e-20);
 
@@ -90,6 +91,9 @@ public class JunctionTree implements java.io.Serializable, IJunctionTree {
 
 	/** The largest total that lost cells can be compared with: {@link #logSinceCompiled}, less what tables were scaled down. */
 	private double logForLimit;
+
+	/** What {@link #logOfLargeValues} gave after the last propagation that had lost digits. */
+	private double logOfLargeValues;
 
 	/** {@link #logForLimit} when the compiled tables were stored. */
 	private double logForLimitAtCopy;
@@ -470,7 +474,11 @@ public class JunctionTree implements java.io.Serializable, IJunctionTree {
 		double log = failed || totalUnknown ? Double.NaN : Math.log(totalMantissa) + totalExponent * Math.log(2);
 		logSinceCompiled += log;
 		logForLimit += log - scaledDown * Math.log(2);
-		if (logForLimit >= LOG_SAFE_TOTAL || !(lostDigits || compiledLostDigits || totalUnknown || failed)) {
+		if (!(lostDigits || compiledLostDigits || totalUnknown || failed)) {
+			return !failed;
+		}
+		logOfLargeValues = logOfLargeValues(network);
+		if (logForLimit - logOfLargeValues >= LOG_SAFE_TOTAL) {
 			return !failed;
 		}
 		double all = Double.NaN;
@@ -484,6 +492,7 @@ public class JunctionTree implements java.io.Serializable, IJunctionTree {
 		}
 		if (Double.isNaN(all)) {
 			totalUnknown = true;
+			logForLimit = Double.NaN;	// the tables mean nothing now, so the next propagation can't use their total either
 			return !failed;
 		}
 		// the tables are floats again: cells may have lost digits in them, so the next propagation can't start there
@@ -493,6 +502,32 @@ public class JunctionTree implements java.io.Serializable, IJunctionTree {
 		// the total is the one of this propagation alone, as in float
 		setTotal(Double.isNaN(before) || Double.isInfinite(before) ? all : all - before);
 		return true;
+	}
+
+	/**
+	 * A likelihood is a ratio, so its values may be above 1, such as 100 to 1. They make the total larger without making
+	 * the findings more probable, so they don't count for the limit.
+	 * @return the logarithm of the product of the largest value of each finding, where that is above 1.
+	 */
+	private static double logOfLargeValues(SingleEntityNetwork network) {
+		double log = 0;
+		for (Node node : network.getNodesCopy()) {
+			if (!(node instanceof TreeVariable) || !((TreeVariable) node).hasEvidence()) {
+				continue;
+			}
+			float largest = 1;
+			float[] vector = ((TreeVariable) node).getVectorFinding();
+			for (int i = 0; vector != null && i < vector.length; i++) {
+				largest = Math.max(largest, vector[i]);
+			}
+			// a likelihood with a virtual node is in the table of that node
+			PotentialTable table = node instanceof ProbabilisticNode ? ((ProbabilisticNode) node).getProbabilityFunction() : null;
+			for (int i = 0; table != null && i < table.tableSize(); i++) {
+				largest = Math.max(largest, table.getValue(i));
+			}
+			log += Math.log(largest);
+		}
+		return log;
 	}
 
 	/** Sets the total from its natural logarithm. */
@@ -517,7 +552,8 @@ public class JunctionTree implements java.io.Serializable, IJunctionTree {
 			clique.smallestCopiedCell = 0;
 		}
 		logSinceCompiled = 0;
-		logForLimitAtCopy = logForLimit;
+		// cells that lose digits from now on are compared with the total from now on, but earlier ones with all of it
+		logForLimitAtCopy = lostDigits ? Math.min(0, logForLimit - logOfLargeValues) : Math.min(0, logForLimit);
 	}
 
 	/**
