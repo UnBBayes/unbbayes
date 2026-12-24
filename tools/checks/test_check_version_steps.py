@@ -255,11 +255,9 @@ class TagsTest(unittest.TestCase):
         self.build_history()
         self.commit({cvs.VERSIONS: "unbbayes 4.49.0\nunbbayes.learning 1.16.0\nmontecarlo 1.2.3\n"}, None,
                     "2026-12-14T12:00:00Z")
-        out = io.StringIO()
-        with contextlib.redirect_stdout(out):
-            code = cvs.main()
+        code, out = self.run_main()  # without GitHub's branch: on release/mcp-1.3.0 it narrows the check, and nothing is found (#2935)
         self.assertEqual(code, 1)  # Monte Carlo 1.1.3 -> 1.2.3 is the #2064 skip
-        self.assertIn("::error file=tools/release/versions.txt::montecarlo: next 1.2.3", out.getvalue())
+        self.assertIn("::error file=tools/release/versions.txt::montecarlo: next 1.2.3", out)
 
 
 if __name__ == "__main__":

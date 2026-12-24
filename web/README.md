@@ -77,8 +77,8 @@ issue #525). Phase 1, the service, is tracked in #715.
     release so far behaves. `on` signs people in with Google, GitHub or any OpenID Connect provider, keeps accounts and
     sessions in the database (postgres profile), and adds CSRF protection for signing in and for state changes that a
     `__Host-ubb_*` cookie authenticates (the editor echoes the `__Host-XSRF-TOKEN` cookie in `X-XSRF-TOKEN`; a request with
-    `Authorization: Bearer` ignores cookies and needs no token). Leave it off on a public server for now: claiming
-    older networks is still to come (#1349). It fails to start unless it has:
+    `Authorization: Bearer` ignores cookies and needs no token). Leave it off on a public server for now: sharing (#1349),
+    and the editor's notice that a sign-in ended (#3075), are still to come. It fails to start unless it has:
     - `unbbayes.web.auth.base-url`, the server's public address, for example `https://web.example.org`;
     - a provider: `unbbayes.web.auth.google.client-id` and `client-secret`, the same under `github`, or
       `unbbayes.web.auth.oidc.<id>.issuer-uri`, `client-id`, `client-secret` and optionally `name`. Register
@@ -94,17 +94,21 @@ issue #525). Phase 1, the service, is tracked in #715.
 
     **Who may open a network** (#1349, `unbbayes.web.access.Authorizer`), with sign-in `on`:
 
-    | | made before accounts (`legacy`) | made by a signed-in person (`private`) |
-    |---|---|---|
-    | open, query, export, edit | anyone with its id | its owner |
-    | rename, delete, restore | whoever sends its `X-Owner-Token` | its owner, with no token |
+    | | made before accounts (`legacy`) | made by a guest (`guest`) | made by a signed-in person (`private`) |
+    |---|---|---|---|
+    | open, query, export, edit | anyone with its id | the browser that made it, in the editor only | its owner |
+    | rename, delete, restore | whoever sends its `X-Owner-Token` | the same browser, with no token | its owner, with no token |
 
     Anyone else gets `404 unknown_network`, exactly as for an id that does not exist; a WebSocket is closed with 4401
     (not signed in) or 4403 (signed in). Signing out closes the editors that sign-in opened, with 4401; a session that
-    expires closes them within the hour. Creating and importing answer `401 login_required` to a caller who is not signed
-    in, and `GET /api/networks` lists the caller's own networks only. A network made over MCP belongs to nobody: only
+    expires closes them within the hour. A visitor who creates or
+    imports a network in the editor becomes a guest, with smaller limits and a cookie that opens it again (#1348,
+    `docs/developer/web-limits.md`); under `/api/v1`, and for a script without cookies, both answer `401 login_required`.
+    `GET /api/networks` lists the caller's own networks only. A network made over MCP belongs to nobody: only
     the operator's token edits it, and its `ownerToken` lets its holder read it. Over the WebSocket, `new_network` and
     `create_network` are refused (`not_allowed`): they would replace the whole network.
+    `POST /api/v1/networks/{id}/claim` with `X-Owner-Token` makes an older network, or one made over MCP, the signed-in
+    caller's own: its link then stops working for everyone else, and editors they have open are closed.
 
     Turning sign-in `off` again opens none of these networks (#2968): with nobody signed in, a private one is `404
     unknown_network` for everyone but the operator's token, and no list shows it, until sign-in is on again. Never go back

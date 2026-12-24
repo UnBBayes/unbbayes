@@ -3,7 +3,7 @@ package unbbayes.prs.mebn.compiler.lpd;
 import java.text.MessageFormat;
 import java.util.ResourceBundle;
 
-/** One error in an LPD script: where it is, a code that does not change with the language, and a message for the author (#2602). */
+/** One error or warning in an LPD script: where it is, a code that does not change with the language, and a message for the author (#2602). */
 public final class LpdDiagnostic {
 
 	/** What is wrong. */
@@ -25,7 +25,11 @@ public final class LpdDiagnostic {
 		/** a state gets a probability before a nested {@code if} */
 		STATE_BEFORE_IF,
 		/** neither the language nor a plug-in has this function */
-		UNKNOWN_FUNCTION
+		UNKNOWN_FUNCTION,
+		/** a warning: a variable of the script that nothing uses, which is often a misspelt state */
+		UNUSED_VARIABLE,
+		/** a warning: a name after {@code any} or {@code all} that is not a variable of the MFrag */
+		UNKNOWN_VARIABLE
 	}
 
 	private final Code code;
@@ -34,14 +38,19 @@ public final class LpdDiagnostic {
 	private final int line;
 	private final int column;
 	private final String message;
+	private final String expected;
+	private final boolean inCondition;
 
-	private LpdDiagnostic(Code code, int start, int end, int line, int column, String message) {
+	private LpdDiagnostic(Code code, int start, int end, int line, int column, String message, String expected,
+			boolean inCondition) {
 		this.code = code;
 		this.start = start;
 		this.end = end;
 		this.line = line;
 		this.column = column;
 		this.message = message;
+		this.expected = expected;
+		this.inCondition = inCondition;
 	}
 
 	/** @return the text of the compiler's resources, in the user's language */
@@ -69,7 +78,13 @@ public final class LpdDiagnostic {
 		all[0] = String.valueOf(line);
 		all[1] = String.valueOf(column);
 		System.arraycopy(args, 0, all, 2, args.length);
-		return new LpdDiagnostic(code, start, end, line, column, MessageFormat.format(text(pattern), all));
+		return new LpdDiagnostic(code, start, end, line, column, MessageFormat.format(text(pattern), all), null, false);
+	}
+
+	/** @return the error of a script that needs {@code expected} where {@code found} is */
+	static LpdDiagnostic expected(String source, int start, int end, String expected, String found, boolean inCondition) {
+		LpdDiagnostic error = at(source, Code.EXPECTED, start, end, "ExpectedButFoundAt", expected, found);
+		return new LpdDiagnostic(error.code, start, end, error.line, error.column, error.message, expected, inCondition);
 	}
 
 	/** @return what is wrong */
@@ -100,6 +115,16 @@ public final class LpdDiagnostic {
 	/** @return the message, in the user's language, with the line and column */
 	public String getMessage() {
 		return message;
+	}
+
+	/** @return for {@link Code#EXPECTED}, what was expected, as the message shows it; else null */
+	public String getExpected() {
+		return expected;
+	}
+
+	/** @return for {@link Code#EXPECTED}, whether the place is in the condition of an {@code if}; else false */
+	public boolean isInCondition() {
+		return inCondition;
 	}
 
 	/** @return {@link #getMessage()} */

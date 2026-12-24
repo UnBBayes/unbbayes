@@ -16,9 +16,11 @@ CI or docs are not listed.
 - Operators: turning sign-in off again keeps those networks closed. They answer `404 unknown_network`, no list shows them, and their owners have them back when sign-in is on again. Networks made without accounts work as before (#2968).
 - With sign-in on, the server lets a person link a second provider to their account, unlink one (never the last), change their display name and sign out everywhere (#1347). Linking and unlinking need a sign-in from the last 10 minutes.
 - With sign-in on, the editor has a `Sign in` button, an account menu and an account page (`/account`), in English and Portuguese. With it off, nothing changes on the page (#1347).
+- Operators: with sign-in on, a visitor can work without an account, as a guest: up to 3 networks of 50 nodes, files up to 256 KB, and each network deleted 7 days after its last edit. Past a limit the server answers `401 login_required` and says which limit it was (`guestLimit`). An account keeps up to 200 networks. Every value is a setting, and the server checks them all, see `docs/developer/web-limits.md` (Flyway migration V6, #1348).
 - Fewer networks are rebuilt from their whole edit history when they are loaded. A network with two or more parents on a node, with several findings, or with a node at the very edge of the canvas was hardly ever stored as a snapshot. Such networks now get their snapshots as they are edited; nothing was lost (#2953).
 - With sign-in on, the browser that made a network before accounts can still rename it in the editor, and undo that. Other people with the link can edit it, and are not offered a rename the server would refuse (#2972).
 - With sign-in on, the editor recognises its own edit when it comes back after a lost connection; it could show that edit twice for a moment (#2973).
+- With sign-in on, `POST /api/v1/networks/{id}/claim` with the owner token in `X-Owner-Token` moves a network made before accounts to the signed-in caller's account. Its link then stops working for everyone else, and editors they have open are closed (#1349).
 - With sign-in on, signing out closes the editors opened under that sign-in, and signing out everywhere closes them in every browser (WebSocket close code 4401). Editors of a session that expires are closed within the hour (#1349).
 
 ## 1.1.0 (2026-12-23)
