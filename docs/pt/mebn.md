@@ -181,6 +181,12 @@ continuam lá. A SSBN foi montada de novo para a nova situação; a MTheory não
 escrevem uma entidade em minúsculas (`st3`) e outros em maiúsculas (`ST3`); são a mesma nave
 ([#558](https://github.com/UnBBayes/unbbayes/issues/558)).
 
+**Se as evidências não podem ser todas verdadeiras**, não há resposta para mostrar. O MEBN 1.24.0 e os seguintes avisam
+numa mensagem; as versões anteriores mostram 0 em todos os estados, sem mensagem. As suas evidências ficam. Até você
+remover ou mudar uma delas, os outros nós mostram suas probabilidades sem nenhuma evidência, e a barra de status diz isso.
+Para ver, abra `StarTrek_Laxmi.ubf` com a situação `KB_Laxmi.plm`, os dois nos exemplos StarTrek, e pergunte
+**OperatorSpecies** para **ST0**: a situação diz Romulan, que esse modelo exclui.
+
 ## 5. Outro algoritmo de SSBN: Noisy-MAX
 
 O plug-in **MEBN Noisy-MAX** acrescenta um algoritmo de SSBN para variáveis aleatórias que combinam muitos

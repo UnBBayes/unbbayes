@@ -79,7 +79,7 @@ answer's own `precision`, `getPrecision()` and in the JSON, is then `float64`, o
 the check cannot run (a clique too large for one array, out of memory) the call fails with `EVIDENCE_UNDERFLOW`. The check is
 needed because many findings that contradict each other can push a state out of the range of floats for good, and what is left
 still adds up to 1: MEBN 1.23.0 returned such answers. The check works in logarithms, so no state is lost in it. The MEBN
-window has no such check yet (#2923). A marginal
+window says when findings have probability zero (#3185), but it does not check this case yet (#2923). A marginal
 that sums to zero is never returned. In a question without findings a state can still read 0 when its probability is
 only below the range of floats (about 1e-45); `Options.doublePosterior(true)` gives those values in double precision.
 SSBNs grow fast: the StarTrek example's situation 1 gives 33 nodes and a largest clique of 140,625 cells for most

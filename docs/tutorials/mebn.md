@@ -173,6 +173,12 @@ are still there. The SSBN was rebuilt for the new situation; the MTheory did not
 spell an entity in lower case (`st3`) and others in upper case (`ST3`); they are the same starship
 ([#558](https://github.com/UnBBayes/unbbayes/issues/558)).
 
+**If the findings can't all be true**, there is no answer to show. MEBN 1.24.0 and later say so in a message; earlier
+versions show 0 for every state, with no message. Your findings stay. Until you remove or change one of them, the other
+nodes show their probabilities without any findings, and the status line says so. To see it, open `StarTrek_Laxmi.ubf`
+with the situation `KB_Laxmi.plm`, both in the StarTrek examples, and ask **OperatorSpecies** for **ST0**: the situation
+says Romulan, which that model rules out.
+
 ## 5. Another SSBN algorithm: Noisy-MAX
 
 The **MEBN Noisy-MAX** plug-in adds an SSBN algorithm for random variables that combine many parents with a
