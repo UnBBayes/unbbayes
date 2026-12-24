@@ -14,6 +14,7 @@ describe_network; zero against one repair round") as: the mcp arm without that t
 repair rounds instead of one. A test compares this list with the preregistration.
 """
 import json
+import math
 import os
 import re
 import shutil
@@ -92,11 +93,20 @@ def item_from_t2(out, question):
 
 @dataclass
 class Reply:
-    """What a ChatModel returns: text, tool calls [{id, name, arguments}], and the tokens it used."""
+    """What a ChatModel returns: text, tool calls [{id, name, arguments}], and the tokens it used.
+
+    stop: why the reply ended ("stop"; "length", "context", "bad-tool-call" or "refusal" when it was cut short, see
+    models.py). raw: the provider's own form of the reply, which the arms hand back unchanged on the next request.
+    """
     text: str = ""
     tool_calls: list = field(default_factory=list)
     input_tokens: int = 0
     output_tokens: int = 0
+    stop: str = "stop"
+    thinking: str = ""
+    raw: object = None
+    served_model: str = None
+    usage: dict = None
 
 
 class StubModel:
@@ -137,6 +147,8 @@ def score(result, item):
         err = 1.0
     else:
         err = max(abs(a - b) for a, b in zip(result.answer, item.truth))
+        if not math.isfinite(err):              # a model can print NaN or Infinity, which JSON accepts
+            err = 1.0
     return {"max_abs_error": err, "correct": err <= TOLERANCE, "correct_0.001": err <= TIGHT_TOLERANCE}
 
 
@@ -212,7 +224,7 @@ class CodeArm(Arm):
         result.transcript.append({"role": "user", "text": prompt})
         for attempt in range(self.repair_rounds + 1):
             reply = self.ask(model, messages, result)
-            messages.append({"role": "assistant", "content": reply.text})
+            messages.append({"role": "assistant", "content": reply.text, "raw": reply.raw})
             code = run_eval.extract_code(reply.text)
             if code is None:
                 stdout, stderr, failure = "", "no code block in the reply", "exec"
@@ -302,7 +314,7 @@ class ProbLog(Arm):
         result.transcript.append({"role": "user", "text": prompt})
         for attempt in range(self.repair_rounds + 1):
             reply = self.ask(model, messages, result)
-            messages.append({"role": "assistant", "content": reply.text})
+            messages.append({"role": "assistant", "content": reply.text, "raw": reply.raw})
             program = extract_problog(reply.text)
             if program is None:
                 out, err = "", "no ```prolog block in the reply"
@@ -361,8 +373,9 @@ class McpClient:
         self.proc = subprocess.Popen(["java", "-jar", jar, "--root", root], stdin=subprocess.PIPE,
                                      stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, env=env)
         self.next_id = 1
-        self.request("initialize", {"protocolVersion": "2025-11-25", "capabilities": {},
-                                    "clientInfo": {"name": "unbbayes-r1-harness", "version": "1"}})
+        hello = self.request("initialize", {"protocolVersion": "2025-11-25", "capabilities": {},
+                                            "clientInfo": {"name": "unbbayes-r1-harness", "version": "1"}})
+        self.server_info = hello["result"]["serverInfo"]         # {name, version}: the runner pins it on every line
 
     def request(self, method, params=None):
         msg = {"jsonrpc": "2.0", "id": self.next_id, "method": method}
@@ -424,7 +437,8 @@ class Mcp(Arm):
             unrecovered = None
             for _ in range(self.rounds):
                 reply = self.ask(model, messages, result, tools)
-                messages.append({"role": "assistant", "content": reply.text, "tool_calls": reply.tool_calls})
+                messages.append({"role": "assistant", "content": reply.text, "tool_calls": reply.tool_calls,
+                                 "raw": reply.raw})
                 result.text = reply.text
                 if not reply.tool_calls:
                     break

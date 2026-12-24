@@ -228,7 +228,8 @@ def run_conversation(arm, conv, model, workdir, client_factory=arms.McpClient):
                 reply = model.chat(messages, tools)
                 result.input_tokens += reply.input_tokens
                 result.output_tokens += reply.output_tokens
-                messages.append({"role": "assistant", "content": reply.text, "tool_calls": reply.tool_calls})
+                messages.append({"role": "assistant", "content": reply.text, "tool_calls": reply.tool_calls,
+                                 "raw": reply.raw})
                 result.transcript.append({"role": "assistant", "turn": q["turn"], "text": reply.text,
                                           "tool_calls": reply.tool_calls})
                 text = reply.text

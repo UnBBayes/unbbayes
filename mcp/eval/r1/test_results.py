@@ -16,7 +16,7 @@ PREREGISTRATION = os.path.join(os.path.dirname(HERE), "PREREGISTRATION-R1.md")
 def good(**changes):
     line = {"model_id": "claude-sonnet-5-5", "provider": "anthropic", "access_date": "2026-12-23", "client": "r1-harness",
             "client_version": "1", "server_version": "mcp-v1.2.3", "task": "T1", "arm": "mcp", "seed": 7,
-            "tier": "frontier", "correct": True}
+            "tier": "frontier", "correct": True, "freeze_sha": "a" * 40}
     line.update(changes)
     return line
 

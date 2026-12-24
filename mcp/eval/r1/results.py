@@ -31,7 +31,8 @@ REFERENCE_TIER = "reference"          # the engine arm: no model, so no tier of 
 TAXONOMY = ("parse", "mapping", "import", "tool", "numeric", "other")
 TASKS = ("T1", "T2", "T3", "T4", "T5")
 ARMS = ("no-tools", "pgmpy-code", "problog", "mcp", "engine", "stdlib-code", "mcp-min", "mcp-no-describe",
-        "pgmpy-code-no-repair")
+        "pgmpy-code-no-repair", "knowledge")       # knowledge: T3 only (section 5)
+FROZEN_TASKS = ("T1", "T2", "T3", "T4")            # the tasks this harness runs; T5 has its own runner (#1496)
 HUMAN_SHARE = 0.2
 CODE_ARMS = ("pgmpy-code", "stdlib-code", "problog", "pgmpy-code-no-repair")   # arms that run model-written code
 SANDBOX_PATTERN = re.compile(r"^sandbox-exec/[0-9a-f]{64}$")   # sandbox.state(): "sandbox-exec/<sha256 of the profile>" (#2633)
@@ -84,6 +85,12 @@ def validate_line(line):
             problems.append("the engine arm has no model: its tier is %r" % REFERENCE_TIER)
     elif line["tier"] not in TIERS:
         problems.append("tier %r is not one of %s" % (line["tier"], ", ".join(TIERS)))
+    if (line["arm"] == "knowledge") and line["task"] != "T3":
+        problems.append("the knowledge arm belongs to T3")
+    if line["task"] in FROZEN_TASKS:
+        # a measured line names the frozen harness; a smoke line says that it is one (#2632, #2853)
+        if line.get("measured") is not False and not re.match(r"^[0-9a-f]{40}$", str(line.get("freeze_sha"))):
+            problems.append("a measured line carries freeze_sha, the 40-digit commit of the frozen harness")
     if "judge_class" in line:
         if line["judge_class"] not in TAXONOMY:
             problems.append("judge_class %r is not in the taxonomy" % (line["judge_class"],))
@@ -131,10 +138,15 @@ def pool(lines):
 
 def accuracy_table(lines, correct_key="correct"):
     """Accuracy per (tier, model, task, arm): {(tier, model_id, task, arm): {n, correct, accuracy}}.
-    There is no row for a tier or an arm alone, and none across tiers: that is the point."""
+    There is no row for a tier or an arm alone, and none across tiers: that is the point.
+    A run excluded for a harness failure (section 7) is left out; smoke lines are refused."""
     table = {}
     for l in lines:
         validate_line(l)
+        if l.get("measured") is False:
+            raise ResultError("a smoke line is not a result")
+        if l.get("excluded"):
+            continue
         cell = table.setdefault((l["tier"], l["model_id"], l["task"], l["arm"]), {"n": 0, "correct": 0})
         cell["n"] += 1
         cell["correct"] += 1 if l.get(correct_key) else 0
@@ -167,11 +179,9 @@ def judge_prompt():
 
 def judge_request(question, gold, truth, answer, trace=""):
     """The prompt for one wrong answer. The pieces are data: they are put in as they are."""
-    text = judge_prompt()
-    for marker, value in (("<<QUESTION>>", question), ("<<GOLD>>", gold), ("<<TRUTH>>", truth),
-                          ("<<ANSWER>>", answer), ("<<TRACE>>", trace)):
-        text = text.replace(marker, str(value))
-    return text
+    values = {"QUESTION": question, "GOLD": gold, "TRUTH": truth, "ANSWER": answer, "TRACE": trace}
+    # one pass: a marker that a model wrote in its answer stays as the model wrote it (#2853)
+    return re.sub("<<(%s)>>" % "|".join(values), lambda m: str(values[m.group(1)]), judge_prompt())
 
 
 def parse_judge_reply(text):
