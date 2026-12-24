@@ -354,9 +354,15 @@ def _problem_id(p: dict) -> tuple:
 class Choices(list):
     """The user's choices for the problems, and what they decided in *Columns*: how columns are treated, and their order."""
 
-    def __init__(self, problems=(), treat: dict[tuple[str, str], str] | None = None, order: list[str] | None = None):
+    def __init__(
+        self, problems=(), treat: dict[tuple[str, str], str] | None = None, order: list[str] | None = None, arcs=()
+    ):
         super().__init__(problems)
         self.treat, self.order = treat or {}, order
+        self.arcs: list[dict] = list(arcs)  # about the learned model, so check-data only passes them on
+
+
+ARC_CHOICES = ("remove", "use")  # heldout.ArcChoice
 
 
 def read_choices(path: str | Path) -> Choices:
@@ -369,6 +375,7 @@ def read_choices(path: str | Path) -> Choices:
 
     Two more, if the user decided them: ``"columns": [{table, column, treat}]``, where ``treat`` is one of :data:`TREATMENTS` and a column
     that isn't there has its usual one, and ``"order"``, the columns to learn as ``table.column``, a column only after those it can depend on.
+    And ``"arcs": [{child, parent, links, choice}]``, for ``learn-data``: ``remove`` an arc, or ``use`` one of several equal paths.
     """
     try:
         d = json.loads(Path(path).read_text(encoding="utf-8"))
@@ -394,7 +401,20 @@ def read_choices(path: str | Path) -> Choices:
     order = d.get("order")
     if order is not None and (not _names(order) or len(set(order)) < len(order)):
         raise DataCheckError(f"{where}: 'order' isn't a list of different columns")
-    return Choices(check_choices(d["choices"], where), treat, order)
+    arcs = d.get("arcs") or []
+    if not isinstance(arcs, list):
+        raise DataCheckError(f"{where}: 'arcs' isn't a list")
+    for i, a in enumerate(arcs, start=1):
+        if (
+            not isinstance(a, dict)
+            or not all(isinstance(a.get(k), str) for k in ("child", "parent"))
+            or not _names(a.get("links"))
+        ):
+            raise DataCheckError(f"{where}: arc {i} needs 'child', 'parent' and 'links', as in the run's report.json")
+        if a.get("choice") not in ARC_CHOICES:
+            raise DataCheckError(f"{where}: arc {i}: 'choice' is one of {', '.join(ARC_CHOICES)}")
+    arcs = [{k: a[k] for k in ("child", "parent", "links", "choice")} for a in arcs]
+    return Choices(check_choices(d["choices"], where), treat, order, arcs)
 
 
 def _are_links(v) -> bool:
@@ -979,11 +999,11 @@ def check_data(source: str | Path, choices: list[dict] | None = None) -> Check:
     give the tables in the learner's data model. Reads the source and writes nothing."""
     src = read_source(source)
     asked = choices if isinstance(choices, Choices) else Choices(choices or ())
-    ch = _Checker(src, Choices(check_choices(asked), asked.treat, asked.order))
+    ch = _Checker(src, Choices(check_choices(asked), asked.treat, asked.order, asked.arcs))
     ch.blocked += [f"{f['file']}{': line ' + str(f['line']) if f['line'] else ''}: {f['reason']}" for f in src.not_read]
     if any(f["file"] == "database.json" for f in src.not_read):
         # Its keys can't be trusted, and "no key is stated" about every table would hide the real problem
-        return Check(src, _report(ch, [], [], None, []), Choices((), ch.treat, ch.order), [], None)
+        return Check(src, _report(ch, [], [], None, []), Choices((), ch.treat, ch.order, asked.arcs), [], None)
     ch.table_keys()
     links = ch.links()
     ch.leave_rows_out(links)
@@ -1009,7 +1029,7 @@ def check_data(source: str | Path, choices: list[dict] | None = None) -> Check:
             kept.append({"problem": NO_KEY, "table": p["table"], "columns": [], **guess})
     report = _report(ch, links, ch.who_is_left_out(), loaded, columns)
     report["dates"] = [bytime.facts(c) for c in bytime.date_columns(db)] if db else []
-    return Check(src, report, Choices(kept, ch.treat, ch.order), left_out, loaded, db, given)
+    return Check(src, report, Choices(kept, ch.treat, ch.order, asked.arcs), left_out, loaded, db, given)
 
 
 def _seen(column: str, cells: list) -> dict:
@@ -1423,6 +1443,8 @@ def write_check(done: Check, folder: Path) -> None:
         choices["columns"] = [{"table": t, "column": c, "treat": x} for (t, c), x in done.choices.treat.items()]
     if done.choices.order:
         choices["order"] = done.choices.order
+    if done.choices.arcs:
+        choices["arcs"] = done.choices.arcs
     (folder / CHOICES_FILE).write_text(json.dumps(choices, indent=2) + "\n", encoding="utf-8")
     (folder / CHECK_FILE).write_text(json.dumps(done.report, indent=2) + "\n", encoding="utf-8")
 
