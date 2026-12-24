@@ -915,13 +915,19 @@ public final class HeadlessMebn {
 			protected void buildLocalDistribution(SSBN ssbn) throws MEBNException, SSBNNodeGeneralException {
 				// Filling the tables is the step that cannot be stopped and may run for hours: a node whose own table would
 				// pass the cap is refused before it starts, since the clique that holds that table would pass it anyway.
-				if (maxCells > 0) {
+				// With counting chains (#2593) such a node may never get that table, so the step below, which knows, checks the cap.
+				if (maxCells > 0 && getCountingChains() == CountingChains.Mode.OFF) {
 					String refused = largestFamily(ssbn, maxCells);
 					if (refused != null) {
 						throw new FamilyTooLarge(refused);
 					}
 				}
 				super.buildLocalDistribution(ssbn);
+			}
+
+			@Override
+			protected boolean isAbleToUseCountingChains() {
+				return isUsingOwnTableStep(); // only the check above differs from the generator itself
 			}
 		};
 		generator.setBuilderStructure(BuilderStructureImpl.newInstance());

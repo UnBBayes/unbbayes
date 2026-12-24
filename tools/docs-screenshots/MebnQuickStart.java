@@ -238,7 +238,7 @@ public final class MebnQuickStart {
 	 * shows (classes of the core only).
 	 *
 	 * @param window the MTheory's window, showing the SSBN
-	 * @return the probability, e.g. {@code 0.7458}
+	 * @return the probability, e.g. {@code 0.7443}
 	 * @throws Exception if the node is not there
 	 */
 	private static String answer(JInternalFrame window) throws Exception {

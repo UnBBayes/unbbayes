@@ -183,10 +183,10 @@ inofensivas. Para tirar as linhas do carregador da saída padrão, acrescente
 ```text title="Output"
 Loaded 16 entities and 36 findings.
 Situation 1, an SSBN of 41 nodes:
-  DangerToSelf__ST0_T0   Hi      13.91 %
-  DangerToSelf__ST0_T0   Low      4.37 %
-  DangerToSelf__ST0_T0   Medium   7.14 %
-  DangerToSelf__ST0_T0   Un      74.58 %
+  DangerToSelf__ST0_T0   Hi      13.75 %
+  DangerToSelf__ST0_T0   Low      4.76 %
+  DangerToSelf__ST0_T0   Medium   7.05 %
+  DangerToSelf__ST0_T0   Un      74.43 %
   HarmPotential__st1_T0  absurd   0.00 %
   HarmPotential__st1_T0  false   95.00 %
   HarmPotential__st1_T0  true     5.00 %
@@ -194,8 +194,8 @@ Situation 1, an SSBN of 41 nodes:
   HarmPotential__st2_T0  false    0.00 %
   HarmPotential__st2_T0  true   100.00 %
   HarmPotential__st3_T0  absurd   0.00 %
-  HarmPotential__st3_T0  false   38.79 %
-  HarmPotential__st3_T0  true    61.21 %
+  HarmPotential__st3_T0  false   51.77 %
+  HarmPotential__st3_T0  true    48.23 %
   HarmPotential__st4_T0  absurd   0.00 %
   HarmPotential__st4_T0  false    9.19 %
   HarmPotential__st4_T0  true    90.81 %
@@ -219,6 +219,11 @@ With StarshipClass(ST3) = Freighter:
 ```
 
 São as probabilidades dos passos 3 e 4 do [tutorial com o editor](mebn.md), com todos os estados.
+
+!!! note "74.58 % em vez de 74.43 %?"
+    Você tem o MEBN 1.23.1 ou anterior. O modelo de exemplo dessas versões tem um erro de digitação no script de
+    `SRDistance`, e por isso um relatório de sensor não diz nada sobre a distância de uma nave. O MEBN 1.24.0
+    corrige o erro ([#3149](https://github.com/UnBBayes/unbbayes/issues/3149)).
 
 ## Como funciona
 
@@ -513,7 +518,7 @@ OR(a), Gibbs warns: no
   OR__a = Yes                  Gibbs  87.62 %   exact  87.50 %
   Parent__A = Yes              Gibbs  50.00 %   exact  50.00 %
 DangerToSelf(ST0, T0), Gibbs warns: no
-  DangerToSelf__ST0_T0 = Un    Gibbs  74.40 %   exact  74.58 %
+  DangerToSelf__ST0_T0 = Un    Gibbs  74.46 %   exact  74.43 %
 ```
 
 São os números da tabela da [seção 6](mebn.md#6-outro-algoritmo-de-ssbn-amostragem-de-gibbs).
@@ -721,10 +726,10 @@ The algorithm can be stopped: true
 With a limit of 1 ms:
   stopped, no answer
 With a limit of 600000 ms:
-  Hi      13.91 %
-  Low      4.37 %
-  Medium   7.14 %
-  Un      74.58 %
+  Hi      13.75 %
+  Low      4.76 %
+  Medium   7.05 %
+  Un      74.43 %
 ```
 
 A segunda resposta é a do primeiro programa: uma consulta parada não deixa nada para trás, e o mesmo modelo pode ser
@@ -736,12 +741,12 @@ consultado de novo.
   **Cancelar** muda.
 - **Quais algoritmos podem parar.** `isQueryCancellable()` diz se o escolhido pode. O Algoritmo Padrão (*Default
   Algorithm*) pode. O Noisy-MAX e a amostragem de Gibbs ainda não: eles ignoram o sinal e rodam até o fim.
-- **Quando para.** Enquanto a SSBN e as suas tabelas são montadas, quase na hora. Dois passos não olham o sinal:
-  preencher a base de conhecimento, antes da SSBN, e compilar a rede, depois dela
+- **Quando para.** Enquanto a SSBN e as suas tabelas são montadas, quase imediatamente. Dois passos não olham o
+  sinal: preencher a base de conhecimento, antes da SSBN, e compilar a rede, depois dela
   ([#2913](https://github.com/UnBBayes/unbbayes/issues/2913)). Se o tempo acaba durante um deles, a consulta para quando
   esse passo termina. Compilar uma SSBN grande pode levar vários segundos.
 - **`HeadlessMebn` é diferente.** O limite de tempo dele (`timeoutMillis`) devolve o controle ao seu programa, mas a
-  consulta continua em segundo plano até terminar.
+  consulta continua em segundo plano. A próxima chamada espera até que a consulta antiga termine.
 
 ## Próximos passos
 

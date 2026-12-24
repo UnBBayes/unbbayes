@@ -141,13 +141,18 @@ O UnBBayes monta a SSBN: um nó para cada variável aleatória de cada entidade 
 as evidências inseridas (um visto verde), e a compila. O nó da pergunta, **DangerToSelf__ST0_T0**, é o último
 da árvore à esquerda.
 
-![A SSBN compilada: nós como ZoneNature__Z1, DistFromOwn__ST2_T0, StarshipClass__ST2 com suas probabilidades; a árvore à esquerda termina com DangerToSelf__ST0_T0, Un 74,58%](../assets/tutorials/mebn-pt/light/06-ssbn.png#only-light)
-![A SSBN compilada: nós como ZoneNature__Z1, DistFromOwn__ST2_T0, StarshipClass__ST2 com suas probabilidades; a árvore à esquerda termina com DangerToSelf__ST0_T0, Un 74,58%](../assets/tutorials/mebn-pt/dark/06-ssbn.png#only-dark)
+![A SSBN compilada: nós como ZoneNature__Z1, DistFromOwn__ST2_T0, StarshipClass__ST2 com suas probabilidades; a árvore à esquerda termina com DangerToSelf__ST0_T0, Un 74,43%](../assets/tutorials/mebn-pt/light/06-ssbn.png#only-light)
+![A SSBN compilada: nós como ZoneNature__Z1, DistFromOwn__ST2_T0, StarshipClass__ST2 com suas probabilidades; a árvore à esquerda termina com DangerToSelf__ST0_T0, Un 74,43%](../assets/tutorials/mebn-pt/dark/06-ssbn.png#only-dark)
 
-O perigo é *Un*acceptable (inaceitável) com 74,58 % (coluna **Situação 1** abaixo). O potencial de dano de
+O perigo é *Un*acceptable (inaceitável) com 74,43 % (coluna **Situação 1** abaixo). O potencial de dano de
 cada outra nave explica por quê: ST2 é uma nave de guerra camuflada ao alcance de torpedos (100 %), ST4 está
-camuflada ao alcance de phasers (90,81 %), e não se sabe nada sobre a classe de ST3 (61,21 %). ST1 é um
+camuflada ao alcance de phasers (90,81 %), e não se sabe nada sobre a classe de ST3 (48,23 %). ST1 é um
 cargueiro (5 %).
+
+!!! note "74,58 % em vez de 74,43 %?"
+    Você tem o MEBN 1.23.1 ou anterior. O modelo de exemplo dessas versões tem um erro de digitação no script de
+    `SRDistance`, e por isso um relatório de sensor não diz nada sobre a distância de uma nave. O MEBN 1.24.0
+    corrige o erro ([#3149](https://github.com/UnBBayes/unbbayes/issues/3149)).
 
 ## 4. Acrescente uma evidência e pergunte de novo
 
@@ -167,13 +172,13 @@ Faça a mesma pergunta de novo, **DangerToSelf** com **ST0** e **T0**.
 
 | Nó | Estado | Situação 1 | Com ST3 = Freighter |
 |---|---|---|---|
-| DangerToSelf__ST0_T0 | Un | 74,58 % | **71,08 %** |
-| DangerToSelf__ST0_T0 | Hi | 13,91 % | 15,10 % |
-| DangerToSelf__ST0_T0 | Medium | 7,14 % | 8,00 % |
-| DangerToSelf__ST0_T0 | Low | 4,37 % | 5,83 % |
+| DangerToSelf__ST0_T0 | Un | 74,43 % | **71,08 %** |
+| DangerToSelf__ST0_T0 | Hi | 13,75 % | 15,10 % |
+| DangerToSelf__ST0_T0 | Medium | 7,05 % | 8,00 % |
+| DangerToSelf__ST0_T0 | Low | 4,76 % | 5,83 % |
 | HarmPotential__st1_T0 | true | 5,00 % | 5,00 % |
 | HarmPotential__st2_T0 | true | 100,00 % | 100,00 % |
-| HarmPotential__st3_T0 | true | 61,21 % | **1,00 %** |
+| HarmPotential__st3_T0 | true | 48,23 % | **1,00 %** |
 | HarmPotential__st4_T0 | true | 90,81 % | 90,81 % |
 
 ST3 agora quase não oferece perigo, mas o perigo cai pouco: a nave de guerra camuflada ST2 e a ST4 camuflada
@@ -252,18 +257,18 @@ rede bayesiana.
    **DangerToSelf** com **ST0** e **T0**. Depois de alguns segundos a SSBN aparece, sem alerta, e
    **DangerToSelf__ST0_T0** fica perto da resposta exata do passo 3.
 
-    ![A SSBN das naves com amostragem de Gibbs: na lista, DangerToSelf__ST0_T0 Hi 13,92%, Low 4,52%, Medium 7,15%, Un 74,4%; sem alerta](../assets/tutorials/mebn-gibbs-pt/light/03-starship.png#only-light)
-    ![A SSBN das naves com amostragem de Gibbs: na lista, DangerToSelf__ST0_T0 Hi 13,92%, Low 4,52%, Medium 7,15%, Un 74,4%; sem alerta](../assets/tutorials/mebn-gibbs-pt/dark/03-starship.png#only-dark)
+    ![A SSBN das naves com amostragem de Gibbs: na lista, DangerToSelf__ST0_T0 Hi 13,82%, Low 4,65%, Medium 7,07%, Un 74,46%; sem alerta](../assets/tutorials/mebn-gibbs-pt/light/03-starship.png#only-light)
+    ![A SSBN das naves com amostragem de Gibbs: na lista, DangerToSelf__ST0_T0 Hi 13,82%, Low 4,65%, Medium 7,07%, Un 74,46%; sem alerta](../assets/tutorials/mebn-gibbs-pt/dark/03-starship.png#only-dark)
 
 | Consulta | Nó = estado | Gibbs | Exato | Gibbs avisa |
 |---|---|---|---|---|
 | OR(a) | OR__a = Yes | 87,62 % | 87,50 % | não |
 | OR(a) | Parent__A = Yes | 50,00 % | 50,00 % | não |
-| DangerToSelf(ST0, T0) | DangerToSelf__ST0_T0 = Un | 74,40 % | 74,58 % | não |
+| DangerToSelf(ST0, T0) | DangerToSelf__ST0_T0 = Un | 74,46 % | 74,43 % | não |
 
 *Exato* é o Algoritmo Padrão. A amostragem é aleatória, então os seus números vão variar um pouco; uma execução
 sem alerta fica a no máximo **2 pontos percentuais** do valor exato. Em 20 execuções a maior diferença foi 0,8
-ponto em `or.ubf` e 0,3 ponto na pergunta das naves, que levou de 2 a 8 segundos. O Algoritmo Padrão é exato e
+ponto em `or.ubf` e 0,4 ponto na pergunta das naves, que levou de 2 a 8 segundos. O Algoritmo Padrão é exato e
 rápido em SSBNs deste tamanho; a amostragem de Gibbs compensa quando a SSBN é grande demais para a inferência
 exata. Se o Gibbs avisar (por exemplo, quando chega ao limite de 10 segundos antes de as cadeias concordarem),
 o alerta mostra o maior R-hat e o maior erro padrão, e as probabilidades podem errar por mais de 2 pontos.
