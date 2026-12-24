@@ -26,6 +26,7 @@ import org.junit.rules.Timeout;
 
 import unbbayes.io.mebn.PrOwlIO;
 import unbbayes.io.mebn.UbfIO;
+import unbbayes.io.LoadWarning;
 import unbbayes.prs.Node;
 import unbbayes.prs.mebn.ContextNode;
 import unbbayes.prs.mebn.InputNode;
@@ -119,13 +120,84 @@ public class UbfLinesReadTextModeTest {
 		int opened = 0;
 		for (int cut : cuts) {
 			try {
-				assertNotNull(open(io, text.substring(0, cut)));
+				MultiEntityBayesianNetwork model = open(io, text.substring(0, cut));
+				assertEquals("cut at " + cut, "[T0, T1, T2, T3]", steps(model).toString());
+				assertEquals("cut at " + cut, cut >= text.trim().length(), io.getLoadWarnings().isEmpty());
 				opened++;
 			} catch (IOException e) {
 				assertNotNull("cut at " + cut, e.getMessage());
 			}
 		}
 		assertTrue(opened + " of " + cuts.size(), opened > cuts.size() / 2);
+	}
+
+	/** The steps that a cut file doesn't name stay in the model, and the user hears it: saving the model used to lose them. */
+	@Test
+	public void aCutInTheLastPartKeepsEveryStepAndSaysSo() throws Exception {
+		String until = text.substring(0, text.indexOf("ObjEntity=TimeStep"));
+		String[][] ends = { // the end of the file, the steps in order, the warnings
+				{ "", "T0 T1 T2 T3", "" },
+				{ "ObjEntity=TimeStep", "T0", "UbfIncomplete UbfOrderIncomplete" },
+				{ "ObjEntity=TimeStep\nInst", "T0", "UbfIncomplete UbfOrderIncomplete" },
+				{ "ObjEntity=TimeStep\nInstances=", "T0", "UbfOrderIncomplete" },
+				{ "ObjEntity=TimeStep\nInstances=T0,T1", "T0 T1", "UbfOrderIncomplete" },
+				{ "ObjEntity=TimeStep\nInstances=T0,T1,T2,T", "T0 T1 T2", "UbfOrderIncomplete" },
+				{ "ObjEntity=TimeStep\nInstances=T0,T1,T2,T3", "T0 T1 T2 T3", "" } };
+		for (String[] end : ends) {
+			MultiEntityBayesianNetwork model = starTrek();
+			UbfIO io = withModel(model);
+			open(io, end[0].isEmpty() ? text : until + end[0]);
+			assertEquals(end[0], "[T0, T1, T2, T3]", steps(model).toString());
+			assertEquals(end[0], end[1], inOrder(model));
+			StringBuilder codes = new StringBuilder();
+			for (LoadWarning warning : io.getLoadWarnings()) {
+				codes.append(' ').append(warning.getCode());
+			}
+			assertEquals(end[0], end[2], codes.toString().trim());
+		}
+	}
+
+	/** Both warnings name what is concerned, and a last name that can be a part of a longer one gets no place. */
+	@Test
+	public void theWarningsNameTheFilesAndTheSteps() throws Exception {
+		MultiEntityBayesianNetwork model = starTrek();
+		ObjectEntity type = model.getObjectEntityContainer().getObjectEntityByName("TimeStep");
+		for (int i = 4; i <= 15; i++) {
+			model.getObjectEntityContainer().addEntityInstance(type.addInstance("T" + i));
+		}
+		UbfIO io = withModel(model);
+		String start = text.substring(0, text.indexOf("Instances=", text.indexOf("ObjEntity=TimeStep")));
+		open(io, start + "Instances=T0,T1");
+		assertEquals("T1 has no place", "T0", inOrder(model));
+		String message = io.getLoadWarnings().get(0).getMessage();
+		assertTrue(message, message.contains("TimeStep") && message.contains("T1, T10, T11, T12, T13, T14, T15, T2, T3, T4, T5 and 4 more"));
+		open(io, text.substring(0, text.indexOf("MFrag=")));
+		message = io.getLoadWarnings().get(0).getMessage();
+		assertTrue(message, message.contains("Changed.ubf is incomplete") && message.contains("My.owl"));
+		assertEquals(16, steps(model).size());
+	}
+
+	private static Set<String> steps(MultiEntityBayesianNetwork model) {
+		Set<String> steps = new TreeSet<String>();
+		for (ObjectEntityInstance step : model.getObjectEntityContainer().getObjectEntityByName("TimeStep").getInstanceList()) {
+			steps.add(step.getName());
+			assertTrue("the container has it too", model.getObjectEntityContainer().getListEntityInstances().contains(step));
+		}
+		return steps;
+	}
+
+	/** @return the steps that are linked to T0, from there on */
+	private static String inOrder(MultiEntityBayesianNetwork model) {
+		StringBuilder names = new StringBuilder();
+		for (ObjectEntityInstance step : model.getObjectEntityContainer().getObjectEntityByName("TimeStep").getInstanceList()) {
+			if (step.getName().equals("T0")) {
+				ObjectEntityInstanceOrdereable next = (ObjectEntityInstanceOrdereable) step;
+				for (; next != null; next = next.getProc()) {
+					names.append(' ').append(next.getName());
+				}
+			}
+		}
+		return names.toString().trim();
 	}
 
 	/** Older editors took such names (#3243). Each kind of name is in the .owl and the .ubf. */
