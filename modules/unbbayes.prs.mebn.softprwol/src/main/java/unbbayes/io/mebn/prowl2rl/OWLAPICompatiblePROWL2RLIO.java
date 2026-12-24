@@ -154,6 +154,8 @@ public class OWLAPICompatiblePROWL2RLIO extends OWLAPICompatiblePROWL2IO impleme
 
 		super.setPROWL2ModelFilePath(PROWL2RLMODELFILEPATH);
 		this.setPROWL2IndividualsExtractor(new PROWL2RLIndividualsExtractor());
+		// or PR-OWL 2 RL's own classes are read as entities, and a save writes the parts of old conditions back as their instances (#3564)
+		this.getPROWLOntologyNamespaceURIs().add(IPROWL2RLModelUser.PROWL2RL_NAMESPACEURI);
 		
 		IPROWL2ModelUser modelUser = DefaultPROWL2RLModelUser.getInstance();
 		// configure it to use http://www.pr-owl.org/pr-owl.owl as prowl default prefix

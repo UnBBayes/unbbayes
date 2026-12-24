@@ -21,6 +21,7 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -39,6 +40,7 @@ import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
 import unbbayes.prs.mebn.context.EnumSubType;
 import unbbayes.prs.mebn.context.EnumType;
 import unbbayes.prs.mebn.context.NodeFormulaTree;
+import unbbayes.prs.mebn.entity.ObjectEntity;
 import unbbayes.prs.mebn.entity.StateLink;
 
 /**
@@ -141,6 +143,35 @@ public class ConditionsKeptOrNotSavedRlTest {
 		String portuguese = failingSave(file);
 		assertTrue(portuguese, portuguese.contains("Exists em Ship_MFrag") && portuguese.contains("n\u00e3o foi salvo"));
 		assertSame(old, files(file.getParentFile()));
+	}
+
+	/**
+	 * An opened model has only its own entities. The classes of PR-OWL 2 RL were there too, with the parts of the old conditions as
+	 * their instances, so after a change of a condition the saved file didn't open.
+	 */
+	@Test
+	public void aChangedConditionOfAnOpenedModelIsSaved() throws Exception {
+		model.condition("Either", or(equal(variable(model.st), variable(model.s)),
+				equal(model.is(model.species, model.s), entity(model.state(model.species, "Klingon")))));
+		File file = new File(temporary.newFolder(), "My.ubf");
+		io().saveMebn(file, model.mebn);
+		UbfIO io = io();
+		MultiEntityBayesianNetwork opened = io.loadMebn(file);
+		List<String> entities = new ArrayList<String>();
+		for (ObjectEntity entity : opened.getObjectEntityContainer().getListEntity()) {
+			entities.add(entity.getName());
+		}
+		Collections.sort(entities);
+		assertEquals("[Starship, Thing]", entities.toString());
+		for (ContextNode context : opened.getMFragByName("Ship_MFrag").getContextNodeList()) {
+			NodeFormulaTree either = context.getFormulaTree();
+			List<NodeFormulaTree> sides = new ArrayList<NodeFormulaTree>(either.getChildren());
+			context.setFormulaTree(or(sides.get(1), sides.get(0)));
+		}
+		Map<String, String> changed = formulas(opened);
+		assertEquals("{Either=( ( OperatorSpecies(s) = Klingon ) \u2228 ( st = s ) )}", changed.toString());
+		io.saveMebn(file, opened);
+		assertEquals(changed, formulas(io().loadMebn(file)));
 	}
 
 	/** After a save that stopped, the user repairs the condition, and the same model is saved. */
