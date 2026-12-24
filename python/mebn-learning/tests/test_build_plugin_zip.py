@@ -128,26 +128,39 @@ def test_the_module_jar_is_reproducible_and_carries_its_version(tmp_path):
 
 def test_a_version_other_than_plugin_xml_s_stops_the_build_before_anything_is_fetched(tmp_path):
     args = argparse.Namespace(
-        version="9.9.9", core_release="4.50.0", out=str(tmp_path), core_zip=None, mebn_zip=None, sums=None, program=None
+        version="9.9.9",
+        core_release="4.50.0",
+        out=str(tmp_path),
+        core_zip=None,
+        mebn_zip=None,
+        sums=None,
+        program=None,
+        bridge=None,
     )
     with pytest.raises(SystemExit, match="not 9.9.9"):
         build_plugin_zip.build(args)
     assert not any(tmp_path.iterdir())
 
 
-def test_the_plugin_gets_the_address_and_the_fingerprint_of_the_release_s_wheel(tmp_path):
-    """#3017: LearningWindowTest reads the same three lines with ProgramFile."""
+def test_the_plugin_gets_the_addresses_and_fingerprints_of_the_release_s_files(tmp_path):
+    """#3017: LearningWindowTest reads the same lines with ProgramFile."""
     wheel = tmp_path / "mebn_learning-0.3.0-py3-none-any.whl"
     wheel.write_bytes(b"wheel")
-    assert build_plugin_zip.program_properties(wheel, "0.3.0") == (
+    jar = tmp_path / "mebn-learning-bridge-0.3.0.jar"
+    jar.write_bytes(b"jar")
+    assert build_plugin_zip.program_properties(wheel, jar, "0.3.0") == (
         "version=0.3.0\n"
         "url=https://github.com/UnBBayes/unbbayes/releases/download/mebn-learning-v0.3.0/mebn_learning-0.3.0-py3-none-any.whl\n"
         "sha256=ba59926159d2aa256eb8739b8da7e2b574b960e1202c6d624cbe981cef996c91\n"
+        "java.url=https://github.com/UnBBayes/unbbayes/releases/download/mebn-learning-v0.3.0/mebn-learning-bridge-0.3.0.jar\n"
+        "java.sha256=0163f1eea7894350060624d315234d40c508ab251ba121714e234503045faadd\n"
     )
+    with pytest.raises(SystemExit, match="not the Java part"):
+        build_plugin_zip.program_properties(wheel, tmp_path / "mebn-learning-bridge-0.2.0.jar", "0.3.0")
     with pytest.raises(SystemExit, match="not the program of the release 0.4.0"):
-        build_plugin_zip.program_properties(wheel, "0.4.0")
+        build_plugin_zip.program_properties(wheel, jar, "0.4.0")
     with pytest.raises(SystemExit, match="not a mebn-learning wheel"):
-        build_plugin_zip.program_properties(tmp_path / "other-0.3.0-py3-none-any.whl", None)
+        build_plugin_zip.program_properties(tmp_path / "other-0.3.0-py3-none-any.whl", jar, None)
 
 
 def test_the_plugin_is_compiled_against_the_oldest_mebn_it_accepts():

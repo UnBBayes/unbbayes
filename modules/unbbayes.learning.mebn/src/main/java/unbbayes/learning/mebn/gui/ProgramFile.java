@@ -5,9 +5,9 @@ import java.io.InputStream;
 import java.util.Properties;
 
 /**
- * The one file that <i>Install</i> takes (#3017): the {@code mebn-learning} program attached to UnBBayes' own GitHub release of the same version.
- * Its address and SHA-256 are built into the plug-in by {@code bridge/build_plugin_zip.py}, which gets the file before it builds the plug-in. A
- * plug-in built any other way has none, and then there is no <i>Install</i>.
+ * The two files that <i>Install</i> takes (#3017), the {@code mebn-learning} program and its Java part, both attached to UnBBayes' own GitHub
+ * release of the same version. Their addresses and SHA-256 are built into the plug-in by {@code bridge/build_plugin_zip.py}, which gets the
+ * files before it builds the plug-in. A plug-in built any other way has none, and then there is no <i>Install</i>.
  */
 final class ProgramFile {
 
@@ -17,12 +17,14 @@ final class ProgramFile {
 	private final String version;
 	private final String url;
 	private final String sha256;
+	private final String javaSha256;
 
 	/** For the tests, which have no release to take a file from. */
-	ProgramFile(String version, String url, String sha256) {
+	ProgramFile(String version, String url, String sha256, String javaSha256) {
 		this.version = version;
 		this.url = url;
 		this.sha256 = sha256;
+		this.javaSha256 = javaSha256;
 	}
 
 	/** @return the file this plug-in was built with, or null */
@@ -44,14 +46,29 @@ final class ProgramFile {
 		}
 	}
 
-	/** @throws IllegalStateException when it isn't the file of a release of UnBBayes, with its fingerprint */
+	/** @throws IllegalStateException when they aren't the files of one release of UnBBayes, with their fingerprints */
 	static ProgramFile of(Properties p) {
 		String version = p.getProperty("version", ""), url = p.getProperty("url", ""), sha256 = p.getProperty("sha256", "");
+		String javaUrl = p.getProperty("java.url", ""), javaSha256 = p.getProperty("java.sha256", "");
 		if (!version.matches("[0-9]+\\.[0-9]+\\.[0-9]+[0-9A-Za-z.]*") || !url.equals(RELEASES + version + "/mebn_learning-" + version + "-py3-none-any.whl")
-				|| !sha256.matches("[0-9a-f]{64}")) {
-			throw new IllegalStateException("program.properties doesn't name a file of a mebn-learning release: " + p);
+				|| !sha256.matches("[0-9a-f]{64}") || !javaUrl.equals(RELEASES + version + "/" + javaName(version)) || !javaSha256.matches("[0-9a-f]{64}")) {
+			throw new IllegalStateException("program.properties doesn't name the files of a mebn-learning release: " + p);
 		}
-		return new ProgramFile(version, url, sha256);
+		return new ProgramFile(version, url, sha256, javaSha256);
+	}
+
+	private static String javaName(String version) {
+		return "mebn-learning-bridge-" + version + ".jar";
+	}
+
+	/** @return the name of the Java part's file. The program knows its address: that of its own version */
+	String getJavaName() {
+		return javaName(version);
+	}
+
+	/** @return the SHA-256 the Java part must have; the program checks it */
+	String getJavaSha256() {
+		return javaSha256;
 	}
 
 	String getVersion() {

@@ -1,16 +1,16 @@
 #!/usr/bin/env python3
 """Build the preview plug-in zip of unbbayes.learning.mebn (Tools > Learn MTheory from data...) from released UnBBayes (#2714, #2582).
 
-    python3 bridge/build_plugin_zip.py [--version 0.2.0] [--core-release 4.50.0] [--out DIR] [--program WHEEL] [--core-zip F --mebn-zip F --sums F]
+    python3 bridge/build_plugin_zip.py [--version 0.2.0] [--core-release 4.50.0] [--out DIR] [--program WHEEL --bridge JAR] [--core-zip F --mebn-zip F --sums F]
 
 The Uber TL's ruling on #2714: the 0.2.0 zip ships only if it comes from this committed script at the release tag, from the released
 core and MEBN plug-in, without Maven, with the plug-in load check passing and its sha256 recorded. What it does:
   * checks ``unbbayes-<core>.zip`` and ``unbbayes.prs.mebn-<mebn>-dist.zip`` of release v<core> against that release's SHA256SUMS.txt
     (build_bridge.py's checks); MEBN is the oldest version the plug-in accepts, MEBN_MINIMUM_VERSION, not the newer one in the bridge jar;
   * compiles modules/unbbayes.learning.mebn/src/main/java with javac --release 8 against their jars;
-  * with ``--program``, puts the address and the SHA-256 of the mebn-learning wheel into the jar (``program.properties``, #3017): the
-    window's *Install* takes that file from the release and no other. So the wheel is built first, and the same file is attached to the
-    release. Without it, the window has no *Install*;
+  * with ``--program`` and ``--bridge``, puts the addresses and the SHA-256 of the mebn-learning wheel and of the bridge jar into the
+    module jar (``program.properties``, #3017): the window's *Install* takes those two files from the release and no others. So they
+    are built first, and the same files are attached to the release. Without them, the window has no *Install*;
   * writes the module jar under the name the plug-in's plugin.xml gives its library, with fixed timestamps (the same sources give the
     same bytes);
   * packs ``unbbayes.learning.mebn-<version>/`` with plugin.xml, README.txt, RELEASE.txt and that jar into
@@ -79,15 +79,20 @@ def check_release_zip(zip_path: Path, version: str) -> None:
         raise SystemExit(f"{zip_path.name} holds {own}, not exactly [{want}] (the pom's version {version})")
 
 
-def program_properties(wheel: Path, version: str | None) -> str:
-    """What the plug-in's *Install* knows about the program's file: the class ``ProgramFile`` reads it. ``version`` is the release's."""
+def program_properties(wheel: Path, jar: Path, version: str | None) -> str:
+    """What the plug-in's *Install* knows about its two files: the class ``ProgramFile`` reads it. ``version`` is the release's."""
     m = re.fullmatch(r"mebn_learning-([0-9][0-9A-Za-z.]*)-py3-none-any\.whl", wheel.name)
     if m is None:
         raise SystemExit(f"{wheel.name} is not a mebn-learning wheel")
     if version is not None and m[1] != version:
         raise SystemExit(f"{wheel.name} is not the program of the release {version}")
-    url = f"https://github.com/{build_bridge.REPO}/releases/download/mebn-learning-v{m[1]}/{wheel.name}"
-    return f"version={m[1]}\nurl={url}\nsha256={build_bridge.sha256(wheel)}\n"
+    if jar.name != f"mebn-learning-bridge-{m[1]}.jar":
+        raise SystemExit(f"{jar.name} is not the Java part of {wheel.name}")
+    release = f"https://github.com/{build_bridge.REPO}/releases/download/mebn-learning-v{m[1]}"
+    return (
+        f"version={m[1]}\nurl={release}/{wheel.name}\nsha256={build_bridge.sha256(wheel)}\n"
+        f"java.url={release}/{jar.name}\njava.sha256={build_bridge.sha256(jar)}\n"
+    )
 
 
 def add(zf: zipfile.ZipFile, name: str, data: bytes) -> None:
@@ -218,7 +223,7 @@ def build(args: argparse.Namespace) -> Path:
         if args.program is not None:
             gui = classes / PLUGIN_ID.replace(".", "/") / "gui"
             (gui / "program.properties").write_text(
-                program_properties(Path(args.program), args.version), encoding="ascii", newline="\n"
+                program_properties(Path(args.program), Path(args.bridge), args.version), encoding="ascii", newline="\n"
             )
         jar = work / library
         write_module_jar(jar, classes, version)
@@ -258,13 +263,17 @@ def main() -> int:
         "--program",
         help="the mebn-learning wheel that the release has too; its address and SHA-256 go into the plug-in",
     )
+    ap.add_argument("--bridge", help="the release's bridge jar, the same way; needed with --program")
     ap.add_argument("--out", default=str(HERE / "out"))
     ap.add_argument(
         "--core-zip", help="a local copy of the core release asset (still checked against --sums or the release)"
     )
     ap.add_argument("--mebn-zip", help="a local copy of the MEBN plug-in dist asset")
     ap.add_argument("--sums", help="a local SHA256SUMS.txt (else downloaded from the release)")
-    build(ap.parse_args())
+    args = ap.parse_args()
+    if (args.program is None) != (args.bridge is None):
+        ap.error("--program and --bridge go together")
+    build(args)
     return 0
 
 

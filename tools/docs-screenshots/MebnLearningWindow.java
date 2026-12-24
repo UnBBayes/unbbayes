@@ -21,12 +21,13 @@ import unbbayes.gui.UnBBayesFrame;
  * the user folder, so give it one of its own with {@code -Duser.home} (through {@code JAVA_TOOL_OPTIONS}). The user's saved program is put back.
  *
  * <pre>
- * UNBBAYES_HOME=... [WHEEL=mebn_learning-x.whl UV_DIR=...] tools/docs-screenshots/capture.sh MebnLearningWindow PROGRAM target/window [en|pt]
+ * UNBBAYES_HOME=... [WHEEL=mebn_learning-x.whl JAR=mebn-learning-bridge-x.jar UV_DIR=...] tools/docs-screenshots/capture.sh MebnLearningWindow PROGRAM target/window [en|pt]
  * </pre>
  *
- * PROGRAM is any file that can be started: it is only looked for, never run. The PATH must have no mebn-learning. With WHEEL and UV_DIR, the
- * folder of a real uv, it also takes the states of <i>Install</i>, and the last one really installs the wheel, taken from the disk as if it
- * were the release: set UV_TOOL_DIR and UV_TOOL_BIN_DIR to folders of your own first.
+ * PROGRAM is any file that can be started. The PATH must have no mebn-learning. With WHEEL, JAR and UV_DIR, the folder of a real uv, it also
+ * takes the states of <i>Install</i>, and the last one really installs both files, taken from the disk as if they were the release. First set
+ * UV_TOOL_DIR, UV_TOOL_BIN_DIR and MEBN_LEARNING_CACHE to folders of your own, and MEBN_LEARNING_BRIDGE_URL_BASE to the file: address of the
+ * folder that has JAR as {@code mebn-learning-v<version>/<name>}.
  */
 public class MebnLearningWindow {
 
@@ -50,7 +51,7 @@ public class MebnLearningWindow {
 			shootFocused(window, out, "focus-link", "howToInstall");
 			shootFocused(window, out, "focus-field", "installLine");
 			if (System.getenv("WHEEL") != null) {
-				install(window, out, new File(System.getenv("WHEEL")), new File(System.getenv("UV_DIR")));
+				install(window, out, new File(System.getenv("WHEEL")), new File(System.getenv("JAR")), new File(System.getenv("UV_DIR")));
 				prefs.remove("mebnLearningProgram");
 			}
 			prefs.put("mebnLearningProgram", new File(args[1]).getAbsolutePath());
@@ -89,34 +90,45 @@ public class MebnLearningWindow {
 	}
 
 	/** Each state of the card, through its own buttons. Only where the file comes from, and where uv is, are put in. */
-	private static void install(JInternalFrame window, File out, File wheel, File uv) throws Exception {
-		if (System.getenv("UV_TOOL_DIR") == null || System.getenv("UV_TOOL_BIN_DIR") == null) {
-			throw new IllegalStateException("set UV_TOOL_DIR and UV_TOOL_BIN_DIR: this installs a program");
+	private static void install(JInternalFrame window, File out, File wheel, File jar, File uv) throws Exception {
+		for (String name : new String[] { "UV_TOOL_DIR", "UV_TOOL_BIN_DIR", "MEBN_LEARNING_CACHE", "MEBN_LEARNING_BRIDGE_URL_BASE" }) {
+			if (System.getenv(name) == null) {
+				throw new IllegalStateException("set " + name + ": this installs a program");
+			}
 		}
-		StringBuilder sha256 = new StringBuilder();
-		for (byte b : java.security.MessageDigest.getInstance("SHA-256").digest(java.nio.file.Files.readAllBytes(wheel.toPath()))) {
-			sha256.append(String.format("%02x", b));
-		}
+		String sha256 = sha256(wheel), javaPart = sha256(jar), wrong = new String(new char[64]).replace('\0', '0');
 		String url = wheel.toURI().toString();
-		from(window, url, sha256.toString(), out); // a folder without uv
+		from(window, url, sha256, javaPart, out); // a folder without uv
 		shoot(window, out, "02-start-missing-no-uv");
-		from(window, url, sha256.toString(), uv);
+		from(window, url, sha256, javaPart, uv);
 		shoot(window, out, "02-start-missing-install");
-		from(window, "http://127.0.0.1:1/" + wheel.getName(), sha256.toString(), uv);
+		from(window, "http://127.0.0.1:1/" + wheel.getName(), sha256, javaPart, uv);
 		click(window);
 		shoot(window, out, "02-start-missing-failed");
-		from(window, url, sha256.reverse().toString(), uv);
+		from(window, url, wrong, javaPart, uv);
 		click(window);
 		shoot(window, out, "02-start-missing-wrong-file");
-		from(window, url, sha256.reverse().toString(), uv);
+		from(window, url, sha256, wrong, uv);
+		click(window);
+		shoot(window, out, "02-start-java-part-wrong-file");
+		from(window, url, sha256, javaPart, uv);
+		shoot(window, out, "02-start-java-part");
 		Shots.onEdt(() -> ((AbstractButton) named(window, "install")).doClick(0));
-		shoot(window, out, "02-start-missing-installing");
+		shoot(window, out, "02-start-java-part-installing");
 		done(window);
 		if (named(window, "installLine") != null) {
 			throw new IllegalStateException("the program wasn't installed");
 		}
 		System.out.println(((JLabel) named(window, "startStatus")).getText());
 		shoot(window, out, "02-start-installed");
+	}
+
+	private static String sha256(File file) throws Exception {
+		StringBuilder hex = new StringBuilder();
+		for (byte b : java.security.MessageDigest.getInstance("SHA-256").digest(java.nio.file.Files.readAllBytes(file.toPath()))) {
+			hex.append(String.format("%02x", b));
+		}
+		return hex.toString();
 	}
 
 	private static void click(JInternalFrame window) throws Exception {
@@ -131,10 +143,10 @@ public class MebnLearningWindow {
 			}
 			Thread.sleep(100);
 		}
-		Shots.settle();
+		ready(window);
 	}
 
-	private static void from(JInternalFrame window, String url, String sha256, File uv) throws Exception {
+	private static void from(JInternalFrame window, String url, String sha256, String javaPart, File uv) throws Exception {
 		Component page = named(window, "startStatus");
 		while (!page.getClass().getSimpleName().equals("StartPage")) {
 			page = page.getParent();
@@ -142,7 +154,7 @@ public class MebnLearningWindow {
 		Component start = page;
 		ClassLoader plugin = page.getClass().getClassLoader();
 		java.lang.reflect.Constructor<?> file = plugin.loadClass("unbbayes.learning.mebn.gui.ProgramFile")
-				.getDeclaredConstructor(String.class, String.class, String.class);
+				.getDeclaredConstructor(String.class, String.class, String.class, String.class);
 		file.setAccessible(true);
 		java.lang.reflect.Constructor<?> installer = plugin.loadClass("unbbayes.learning.mebn.gui.ProgramInstaller")
 				.getDeclaredConstructor(file.getDeclaringClass(), java.util.List.class, boolean.class);
@@ -150,14 +162,14 @@ public class MebnLearningWindow {
 		java.lang.reflect.Field field = page.getClass().getDeclaredField("installer");
 		field.setAccessible(true);
 		String version = new File(url).getName().split("-")[1];
-		Object made = installer.newInstance(file.newInstance(version, url, sha256), java.util.Collections.singletonList(uv),
+		Object made = installer.newInstance(file.newInstance(version, url, sha256, javaPart), java.util.Collections.singletonList(uv),
 				System.getProperty("os.name").startsWith("Windows"));
 		field.set(page, made);
 		java.lang.reflect.Field failed = page.getClass().getDeclaredField("failed");
 		failed.setAccessible(true);
 		failed.set(page, null);
 		Shots.onEdt(() -> javax.swing.SwingUtilities.updateComponentTreeUI(start)); // builds the page again
-		Shots.settle();
+		ready(window);
 	}
 
 	/** What View > Theme does, without saving it as the user's choice. */
@@ -193,7 +205,7 @@ public class MebnLearningWindow {
 	private static void ready(JInternalFrame window) throws Exception {
 		for (int i = 0; i < 100; i++) {
 			Shots.settle();
-			if (((JLabel) named(window, "startStatus")).getText().trim().isEmpty()) {
+			if (!((JLabel) named(window, "startStatus")).getText().endsWith("…")) {
 				return;
 			}
 			Thread.sleep(100);

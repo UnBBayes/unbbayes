@@ -19,7 +19,8 @@ import java.util.Locale;
 /**
  * Installs the {@code mebn-learning} program without a terminal (#3017): downloads its {@link ProgramFile}, compares its SHA-256 with the
  * built-in one, and only then hands the file itself to {@code uv tool install}. It never asks uv for the name {@code mebn-learning}: UnBBayes
- * publishes nothing on PyPI, so anyone could take that name there. The program's libraries do come from PyPI. No Swing here.
+ * publishes nothing on PyPI, so anyone could take that name there. The program's libraries do come from PyPI. Then the program just installed
+ * fetches its Java part, which must have the built-in SHA-256 too. No Swing here.
  */
 class ProgramInstaller {
 
@@ -29,23 +30,41 @@ class ProgramInstaller {
 		void downloading(int percent);
 
 		void installing();
+
+		void downloadingJavaPart();
 	}
 
-	/** Nothing was installed, or uv didn't finish. The message is the last line of the output. */
+	/** What went wrong. */
+	enum Reason {
+		/** a file couldn't be downloaded */
+		DOWNLOAD,
+		/** the download isn't the published file */
+		WRONG_FILE,
+		/** anything else; the last line of the output says what */
+		OTHER
+	}
+
+	/** The program, or its Java part, wasn't installed. The message is the last line of the output. */
 	static final class Failure extends Exception {
 		private static final long serialVersionUID = 1L;
-		private final boolean wrongFile;
+		private final Reason reason;
+		private final boolean javaPart;
 		private final String details;
 
-		Failure(boolean wrongFile, String lastLine, String details) {
+		Failure(Reason reason, boolean javaPart, String lastLine, String details) {
 			super(lastLine);
-			this.wrongFile = wrongFile;
+			this.reason = reason;
+			this.javaPart = javaPart;
 			this.details = details;
 		}
 
-		/** @return whether the download isn't the published file */
-		boolean isWrongFile() {
-			return wrongFile;
+		Reason getReason() {
+			return reason;
+		}
+
+		/** @return whether the program is there and its Java part failed */
+		boolean isJavaPart() {
+			return javaPart;
 		}
 
 		/** @return what was done, and everything uv said */
@@ -54,6 +73,10 @@ class ProgramInstaller {
 		}
 	}
 
+	/** The exit codes of {@code setup-java --sha256} (bridge.py). */
+	private static final int EXIT_WRONG_FILE = 3, EXIT_DOWNLOAD = 4;
+	/** A program that doesn't answer by then isn't asked any longer. */
+	private static final int ANSWER_MILLIS = 20000;
 	private static final int MILLIS = 30000;
 	/** Far more than the program needs: a wrong answer must not fill the disk. */
 	private static final long MOST_BYTES = 50L << 20;
@@ -61,6 +84,8 @@ class ProgramInstaller {
 	private final ProgramFile file;
 	private final List<File> places;
 	private final boolean windows;
+	/** The program whose Java part was there when it was last asked, with the time of its file. */
+	private String complete;
 
 	/** The program this plug-in was built with, and this user's uv. */
 	ProgramInstaller() {
@@ -120,7 +145,55 @@ class ProgramInstaller {
 	}
 
 	/**
-	 * Downloads, checks and installs the program. Blocks until it is done.
+	 * Asks a program whether its Java part is missing, for example after an install in a terminal. Blocks until it answers. Only a program of this
+	 * plug-in's version counts: another one can't use this release's Java part, and one from before 0.3.0 doesn't know the question.
+	 */
+	synchronized boolean isJavaPartMissing(File program) {
+		if (file == null || program == null) {
+			return false;
+		}
+		String asked = program.getPath() + '|' + program.lastModified();
+		if (asked.equals(complete)) {
+			return false; // the page asks each time its window is activated
+		}
+		Result r;
+		try {
+			r = run(null, new StringBuilder(), ANSWER_MILLIS, program.getPath(), "setup-java", "--check");
+		} catch (IOException e) {
+			return false; // a run will say what is wrong with it
+		}
+		if (r.code == 1 && r.last.startsWith("missing: ") && r.last.endsWith(file.getJavaName())) {
+			return true;
+		}
+		complete = asked;
+		return false;
+	}
+
+	/**
+	 * Has the program fetch its Java part, or check the one it has. Blocks until it is done.
+	 *
+	 * @param program the program itself, by its full path: another one may come first on the PATH
+	 */
+	void installJavaPart(File program, Progress progress) throws Failure {
+		progress.downloadingJavaPart();
+		StringBuilder details = new StringBuilder("mebn-learning ").append(file.getVersion()).append('\n');
+		try {
+			Result r = run(null, details, 0, program.getPath(), "setup-java", "--version", file.getVersion(), "--sha256", file.getJavaSha256());
+			if (r.code != 0) {
+				throw new Failure(r.code == EXIT_WRONG_FILE ? Reason.WRONG_FILE : r.code == EXIT_DOWNLOAD ? Reason.DOWNLOAD : Reason.OTHER, true, r.why(),
+						details.toString());
+			}
+		} catch (IOException e) {
+			throw new Failure(Reason.OTHER, true, message(e), details.append(message(e)).append('\n').toString());
+		}
+	}
+
+	private static String message(IOException e) {
+		return e.getClass() == IOException.class ? e.getMessage() : e.getClass().getSimpleName() + ": " + e.getMessage();
+	}
+
+	/**
+	 * Downloads, checks and installs the program, without its Java part. Blocks until it is done.
 	 *
 	 * @return the installed program
 	 * @throws Failure when it isn't installed
@@ -128,28 +201,30 @@ class ProgramInstaller {
 	File install(Progress progress) throws Failure {
 		StringBuilder details = new StringBuilder("mebn-learning ").append(file.getVersion()).append('\n').append(file.getUrl()).append('\n');
 		File dir = null;
+		Reason reason = Reason.OTHER;
 		try {
 			dir = Files.createTempDirectory("mebn-learning-").toFile(); // only this user can write in it
 			File wheel = new File(dir, file.getName());
+			reason = Reason.DOWNLOAD;
 			String digest = download(wheel, progress);
+			reason = Reason.OTHER;
 			details.append("SHA-256: ").append(digest).append('\n');
 			if (!file.is(digest)) {
-				throw new Failure(true, "", details.toString());
+				throw new Failure(Reason.WRONG_FILE, false, "", details.toString());
 			}
 			File uv = findUv();
 			if (uv == null) {
 				throw new IOException("uv is no longer there");
 			}
 			progress.installing();
-			run(dir, details, uv.getPath(), "tool", "install", wheel.getPath());
-			File program = new File(run(dir, details, uv.getPath(), "tool", "dir", "--bin"), windows ? ProgramLocator.PROGRAM + ".exe" : ProgramLocator.PROGRAM);
+			uv(dir, details, uv.getPath(), "tool", "install", wheel.getPath());
+			File program = new File(uv(dir, details, uv.getPath(), "tool", "dir", "--bin"), windows ? ProgramLocator.PROGRAM + ".exe" : ProgramLocator.PROGRAM);
 			if (!program.isFile() || !program.canExecute()) {
 				throw new IOException(program + " is missing");
 			}
 			return program;
 		} catch (IOException e) {
-			String why = e.getClass() == IOException.class ? e.getMessage() : e.getClass().getSimpleName() + ": " + e.getMessage();
-			throw new Failure(false, why, details.append(why).append('\n').toString());
+			throw new Failure(reason, false, message(e), details.append(message(e)).append('\n').toString());
 		} finally {
 			if (dir != null) {
 				new File(dir, file.getName()).delete();
@@ -201,21 +276,60 @@ class ProgramInstaller {
 		return hex.toString();
 	}
 
-	/** @return the last line the command printed */
-	private static String run(File dir, final StringBuilder details, String... command) throws IOException {
+	/** @return the last line uv printed */
+	private static String uv(File dir, StringBuilder details, String... command) throws IOException {
+		Result r = run(dir, details, 0, command);
+		if (r.code != 0) {
+			throw new IOException(r.why());
+		}
+		return r.last;
+	}
+
+	/** How a command ended. */
+	private static final class Result {
+		final int code;
+		final String last;
+
+		Result(int code, String last) {
+			this.code = code;
+			this.last = last;
+		}
+
+		String why() {
+			return last.isEmpty() ? "exit " + code : last;
+		}
+	}
+
+	/** @param millis how long it may take, or 0 for as long as it needs */
+	private static Result run(File dir, final StringBuilder details, final long millis, String... command) throws IOException {
 		details.append("> ").append(String.join(" ", command)).append('\n');
 		final String[] last = { "" };
-		int code = new PipelineProcess(Arrays.asList(command), dir).run(new PipelineProcess.LineSink() {
+		final PipelineProcess process = new PipelineProcess(Arrays.asList(command), dir);
+		java.util.Timer timer = null;
+		if (millis > 0) {
+			timer = new java.util.Timer(true);
+			timer.schedule(new java.util.TimerTask() {
+				@Override
+				public void run() {
+					process.cancel();
+				}
+			}, millis);
+		}
+		int code;
+		try {
+			code = process.run(new PipelineProcess.LineSink() {
 			public void line(String line) {
 				details.append(line).append('\n');
 				if (!line.trim().isEmpty()) {
 					last[0] = line.trim();
 				}
 			}
-		});
-		if (code != 0) {
-			throw new IOException(last[0].isEmpty() ? "uv: " + code : last[0]);
+			});
+		} finally {
+			if (timer != null) {
+				timer.cancel();
+			}
 		}
-		return last[0];
+		return new Result(code, last[0]);
 	}
 }
