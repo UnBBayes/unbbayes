@@ -66,8 +66,8 @@ default method (D2), the warning for K2 without an order (D4), and hiding what d
 ![Data with missing values](../assets/design/learning-2/light/03-gaps.png#only-light)
 ![Data with missing values](../assets/design/learning-2/dark/03-gaps.png#only-dark)
 
-**Missing values** are marked in the table and counted by column. The panel says that every row is still used, and that how sure each
-arc is can't be shown, because resampling needs complete rows. Methods that need complete rows are off in step 3, with that reason.
+**Missing values** are marked in the table and counted by column. The panel says that the recommended method still uses every row, and that how sure each
+arc is can't be shown, because resampling needs complete rows. In step 3, *Keep only the arcs that keep coming back* is off, with that reason. *Test for independence* and MMHC stay on, with the line *Each test skips the rows with a gap in its columns*.
 
 ## 2. Variables
 
@@ -88,12 +88,13 @@ arc is can't be shown, because resampling needs complete rows. Methods that need
 |---|---|---|
 | **Find the arcs from the data** (recommended) | GES | Score; under *More settings*: the most steps, and the turning phase |
 | **Keep only the arcs that keep coming back** | Tabu, averaged | Score, resamples (50), share to keep (50%), seed |
-| **I know the order of the variables** | K2 | Order, score, most parents |
+| **I know the order of the variables** | K2 | Order, score, least gain for one more parent |
 | **Test for independence** | PC-stable | Significance level (0.05), and *No limit (may be slow)* for sparse tests |
 | Four more methods | MMHC, Tabu, Hill climbing, B | Their own settings |
 
 - **The score** says what it does in words. BIC is the default. A score that doesn't suit the method isn't offered: with K2 or GH, the open directions that GES shows would be wrong, because those scores don't rate them equally.
 - **Show how sure each arc is** is ticked, and stays as the person leaves it. It is off, with the reason beside it, when values are missing, and not shown for the averaged method, which has its own resamples.
+- **Most parents for one variable** is one number under *More settings*, for GES, Tabu, hill climbing, MMHC and K2, which all obey it. It starts at 10, as today. PC-stable, B and the classifiers don't have it.
 - The seed and the number of resamples (200) are under *More settings*. The same data, settings and seed always give the same result.
 
 **What you already know** opens the page below. Each line is a sentence: *must point to*, *can't point to*, *comes before*, and *every other variable* can be either side.
@@ -102,9 +103,19 @@ The same facts can be drawn on the picture. The methods obey them, whatever the 
 ![What you already know](../assets/design/learning-2/light/06-known.png#only-light)
 ![What you already know](../assets/design/learning-2/dark/06-known.png#only-dark)
 
+**What a line means:**
+
+| Line | The learner |
+|---|---|
+| *A must point to B* | always has that arc |
+| *A can't point to B* | never has that arc; the other direction is still possible |
+| *A comes before B* | never has an arc from B to A. An arc from A to B is possible, not required. Nothing is said about other variables, or about a path from B to A through them |
+
+*Comes before* is stored for each pair, with `StructureConstraints.forbid(B, A)`. Its list of tiers isn't used: *A before B* and *C before D* would then also rule out an arc from D to A, which nobody said.
+
 Lines that can't all hold are marked before the run: *These three lines form a circle: Asia, Tuberculose, TbOrca.*
 
-**The order** appears only for K2 and B. While nobody has set it, the page says so and offers **Use the recommended method**. **This order is right**
+**The order** appears only for K2. While nobody has set it, the page says so and offers **Use the recommended method**. **This order is right**
 takes the note away. The keys ⌥↑ and ⌥↓ move the selected variable, as the buttons do.
 
 ![The method that needs an order](../assets/design/learning-2/light/07-order.png#only-light)
@@ -126,13 +137,15 @@ takes the note away. The keys ⌥↑ and ⌥↓ move the selected variable, as t
 ![Review: how sure each arc is](../assets/design/learning-2/light/09-review.png#only-light)
 ![Review: how sure each arc is](../assets/design/learning-2/dark/09-review.png#only-dark)
 
-**What is drawn.** The arcs are what the method found in *all* the rows. The number on an arc is how often that arc came back in the
-resamples. The two are different things, so a weak arc stays in the picture and shows its number.
+**What is drawn.** The arcs are what the method found in *all* the rows. The number on an arc is the share of resamples that
+**connected the two variables, in either direction** (`ArcStrength.getStrength()`). The two are different things, so a weak arc stays in the picture and shows its number.
 
+- **The number says nothing about the direction.** *Cance → Fumante, 73%* means that 73% of the resamples connected the two; only about 44% had the arc in that direction. The page never shows the second number: a dashed arc says it in a way that is harder to misread.
+- **An arc that the person required** shows *required* and no number, because it would always be 100%. A pair ruled out in both directions is never in **Left out**.
 - **Leave out arcs below** starts at *50%*, and has *Keep all*, *50%*, *80%* and *95%*. The arcs that go move to the list **Left out**, and a click there brings one back.
 - **An arc's panel** has its number, what competes with it, and the buttons **Use {other arc}** and **Remove this arc**. With *Arc*, the person draws a new one. An arc that the person added, turned or brought back has *you* after its number.
-- **Two arcs compete** when an arc into the same node was left out and came back in at least 25% of the resamples. If the two starting columns agree in at least 95% of the rows, the panel says so, with the count: *TbOrca and Cance differ in only 6 of the 1,000 rows.*
-- **Left out** lists the three strongest arcs that aren't in the network, from 5% on, and *All {n}…* opens the rest.
+- **Two arcs compete** when another variable was left out as a parent of the same node, and the resamples connected it to that node, in either direction, at least 25% of the time. If the two starting columns agree in at least 95% of the rows, the panel says so, with the count: *TbOrca and Cance differ in only 6 of the 1,000 rows.*
+- **Left out** lists the three pairs that were connected most often but have no arc in the network, from 5% on, and *All {n}…* opens the rest. A click adds the arc in the direction that was more frequent, dashed if the data can't tell.
 - **Without resamples,** there are no numbers and no *Leave out arcs below*. The panel says why.
 - **When it found no arcs,** the page says *No arcs found*, and that the columns look independent in this data. It names what may help: more rows, another method, or what you already know.
 - **The sentence under the title** is always there: an arc means that two variables go together in the data, not that one causes the other.
@@ -172,7 +185,7 @@ method. **Learn again…** goes back to the steps with the same choices. The lea
 ![Update: the network, the new rows and how they match](../assets/design/learning-2/dark/14-update.png#only-dark)
 
 - Two files, no *frontier set*. The counts of the earlier data are kept beside the network under the same name (`clinic.learning-state`), as [Learning dialog flow](learning-dialog.md) proposes. **Use other counts…** opens another file, also today's `.obj`.
-- **With no saved counts,** the page asks for the data the network was learned from, makes the counts and then goes on with the new rows. If the person doesn't have those data, this first update keeps the arcs and only saves the counts, and says so.
+- **With no saved counts,** the page asks for the data the network was learned from, makes the counts and then goes on with the new rows. If the person doesn't have those data, this first update keeps the arcs, learns the tables from the new rows alone and saves their counts for the next time, as today. The page says so before it runs: *Without the earlier data, the tables will come from the 500 new rows only.*
 - **A column that doesn't match** is marked, with the choices *Is this node: …* and *Leave it out*. A new state is an error with its line, because the network has no place for it.
 - **The new tables come from the new rows only.** The page says so as long as that is how the calculation works ([#567](https://github.com/UnBBayes/unbbayes/issues/567)).
 
@@ -184,7 +197,7 @@ the counts beside it. **Discard** leaves both files as they were.
 
 ## Fill in the tables of a network
 
-The arcs stay. The page is the one of the update, without the counts, and the button is **Learn the probabilities**. The result opens as the learned network does. A state that has no rows gets the message *No rows with {state}: its numbers are only a guess.* in the panel of its node.
+The arcs stay. The page is the one of the update, without the counts, and the button is **Learn the probabilities**. The data can also be scores from 0 to 1, one column for each clue, as in *Learn a classifier*: this is how *Virtual Evidence Learning* trains a network that the person already has. The result opens as the learned network does. A state that has no rows gets the message *No rows with {state}: its numbers are only a guess.* in the panel of its node.
 
 ## Learn a classifier
 
@@ -201,19 +214,20 @@ The arcs stay. The page is the one of the update, without the counts, and the bu
 |---|---|
 | *Tools › Learning*; opening a `.txt` or `.csv` | *Tools › Learning*, the start page of Core, or opening the file |
 | *Tools › TAN*, *Tools › BAN* | *Learn a classifier*, step 2 |
-| *Tools › Virtual Evidence Learning* | *Learn a classifier*, when the clues are scores. *Open network to train*: *Fill in the tables of a network* |
+| *Tools › Virtual Evidence Learning* | *Learn a classifier*, when the clues are scores. *Open network to train*: *Fill in the tables of a network*, which also takes scores |
+| *Training data: {n} cells were skipped* | On the data page, before learning: *3 cells aren't numbers from 0 to 1 and will be left out*, with **Show them** |
 | *Tools › Incremental Learning* | *Update a network with new data* |
 | *Is this a compacted file?* and *Select the column that has the frequencies* | *One column counts repeated rows*, step 1 |
 | *Check the variables to include*; *Choose the class variable* | Step 2 |
 | *Paradigm* and *Algorithm* | *Method*, step 3. The paradigm goes: each method belongs to one |
 | *GES_DAG*, *PC-stable-DAG* | Gone as choices. Every network opens with all its arcs directed, and Review shows which directions are open |
-| *CBL-A*, *CBL-B* | Gone from the window. PC-stable does the same job, without needing an order, and #1158 removes them |
+| *CBL-A*, *CBL-B*: only in the Java API, they left the window with #391 | PC-stable does the same job without needing an order. #1158 removes them from the API |
 | *Metric* | *Score* |
-| *Parameter* | A named setting for each thing it could hold |
-| *Variable order*, *Up*, *Down* | *Order*, only for K2 and B |
-| *Maximum parents* | *More settings* |
-| *Relations* (*Parents*, *Children*) | *What you already know* |
-| *Average over bootstrap resamples*, its three settings | *Keep only the arcs that keep coming back* |
+| *Parameter* | A named setting for each thing it could hold. K2's threshold is *Least gain for one more parent* |
+| *Variable order*, *Up*, *Down* | *Order*, only for K2. B used it only to break ties, and now takes the file's order |
+| *Maximum parents* of one variable (a double-click in the order list opens *Name*, *States* and *Maximum parents*) | *Most parents for one variable*, one number for all, in *More settings*. A limit for a single variable goes from the window and stays in the Java API. The states are in step 2 |
+| *Relations* (*Parents*, *Children*) | *What you already know*. **Goes for BAN and B:** they take those arcs only as a starting point and can't obey the other lines |
+| *Average over bootstrap resamples*, its three settings | *Keep only the arcs that keep coming back*, with Tabu. **Averaging with hill climbing goes** from the window: Tabu does the same search and also gets out of dead ends. It stays in the Java API |
 | *PC-stable: rows per degree of freedom*, *No limit* | Settings of *Test for independence* |
 | Progress bar, *Cancel run* | *While it learns* |
 | *Edit the Learned Network*: add, turn and remove arcs | *Review* |
@@ -270,11 +284,12 @@ start page through the extension point `LearningEntry`, as the older page propos
 
 1. **Stop and keep.** `BootstrapArcStrength` already keeps the finished resamples when its time budget ends, but a cancel throws them away. A click must take the first path.
 2. **One result object.** Arcs, open directions, strengths and the arcs left out, for every method.
-3. **A set of directions that fits,** given the ones the person chose, and which nodes are in the way when none does.
+3. **A set of directions that fits,** given the ones the person chose, and which nodes are in the way when none does. `Pdag.toDag()` already completes a graph with some directions fixed. It returns its problems as text, not as nodes.
 4. **Two arcs that compete,** with the count of rows where two columns differ.
-5. **Facts that contradict each other,** found before the run, with the nodes of the circle.
+5. **Facts that contradict each other,** found before the run, with the nodes of the circle. `StructureConstraints.check` already finds a circle of required arcs, but returns text, and it doesn't see a circle that mixes *must point to* with *comes before*.
 6. **The learning state as a text file,** beside the network. Today's `.obj` is a serialized Java object. It stays readable, but isn't written any more.
 7. **A network of clues from scores,** made from the header of the file. Today the person must bring the network.
+8. **Resamples that obey what the person knows.** `BootstrapArcStrength` learns each resample without the `StructureConstraints`, so today a required arc could show a tiny percentage. Each resample must get the same facts and the same limit on parents as the run on all the rows.
 
 ## Building order
 
@@ -282,7 +297,7 @@ Small pull requests, in this order. Each one that changes a screen gets a design
 
 | # | Piece | Needs | From Core 5.0's shared parts ([#2981](https://github.com/UnBBayes/unbbayes/issues/2981)) |
 |---|---|---|---|
-| 1 | The request, the run and the result, with stop and keep (needs 1 and 2 above) | #1154, the public API | None |
+| 1 | The request, the run and the result, with stop and keep, and resamples that obey the facts (needs 1, 2 and 8 above) | #1154, the public API | None |
 | 2 | Directions, competing arcs and contradicting facts (3, 4 and 5) | 1 | None |
 | 3 | The page in a tab: start page, steps at the left, title, buttons and status line | Core 5.0's tabs | Status line. **New:** the steps |
 | 4 | Steps 1 and 2: Data and Variables | 1, 3 | **New:** the table with boxes and small bars |
@@ -328,7 +343,7 @@ The words of [Core 5.0](core-5.md#words) hold here. New ones:
 | What you already know | O que você já sabe |
 | must point to · can't point to · comes before | precisa apontar para · não pode apontar para · vem antes de |
 | Stop here and use the 120 | Parar aqui e usar as 120 |
-| found in 73% of 200 resamples | encontrado em 73% de 200 reamostras |
+| connected in 73% of 200 resamples · required | ligados em 73% de 200 reamostras · exigido |
 | Leave out arcs below · Left out | Deixar de fora arcos abaixo de · Ficaram de fora |
 | the data can't tell the direction | os dados não dizem a direção |
 | Two arcs compete here | Dois arcos competem aqui |
@@ -345,7 +360,7 @@ The words of [Core 5.0](core-5.md#words) hold here. New ones:
 ## Accessibility
 
 - **Keyboard:** F6 goes between the steps, the page, the panel and the buttons. On the canvas, Tab goes from arc to arc, Enter turns a dashed one, Delete removes one. Everything on the canvas is also in the panel.
-- **Screen readers:** an arc reads *From Cance to Dispneia, found in 51% of 200 resamples*, then *direction not certain* if it is dashed, and *changed by you*. The progress is announced once for each part, and every 25%.
+- **Screen readers:** an arc reads *From Cance to Dispneia; the two were connected in 51% of 200 resamples*, then *direction not certain* if it is dashed, and *changed by you*. The progress is announced once for each part, and every 25%.
 - **Never colour alone:** dashed, **+**, **×**, *you*, *only here* and the warning sign all have a shape or a word.
 - **Contrast** follows Core's colours: 4.5:1 for text and 3:1 for lines. A left-out arc in the update is the only thing below that, and the list names it.
 - **Below 1000 px** the panel opens over the canvas. **Below 800 px** the steps become one line, *Step 4 of 4: Review*, that opens the list.
@@ -353,14 +368,15 @@ The words of [Core 5.0](core-5.md#words) hold here. New ones:
 ## Risks
 
 - **Resampling is slow on wide data.** 200 runs of a method that takes 2 seconds is about 7 minutes. The arcs show as soon as they are found, the percentages fill in while the person already looks, and the person can stop. If piece 1 can't do that, the page stays on *While it learns*.
-- **A percentage looks like the chance that an arc is right.** It isn't: it says how often this method finds it in data like these. The legend and the tooltip always say *found in … of 200 resamples*, never *sure 73%*.
+- **A percentage looks like the chance that an arc is right.** It isn't: it says how often this method connects the two in data like these. The legend and the tooltip always say *connected in … of 200 resamples*, never *sure 73%*.
 - **People may read arcs as causes.** The sentence under the title stays on every review page.
 - **Update and tables from the last rows only** (#567) can surprise. The note stays until that is fixed.
 
 ## Done when
 
 - `Chest_Clinic.txt` goes from *Choose a data file…* to an open network with four clicks, and gives the arcs and probabilities of [Learn a network from data](../tutorials/learning.md).
-- The percentages on Review are those of `BootstrapArcStrength` with 200 resamples and seed 1.
+- The percentages on Review are `ArcStrength.getStrength()`, either direction, from `BootstrapArcStrength` with 200 resamples and seed 1: 73% for Cance and Fumante.
+- With *Asia must point to Tuberculose*, every resample has that arc, and no pair that was ruled out in both directions appears under *Left out*.
 - *Stop here* after 120 resamples shows percentages *of 120 resamples*.
 - The two updates of [the incremental learning tutorial](../tutorials/incremental-learning.md) give the same arcs and beliefs.
 - Every row of [Where every function goes](#where-every-function-goes) has been tried.
