@@ -14,7 +14,7 @@ unbbayes.oobn.resources.ja	1.1.2	plugins-v4.50.0-p3	0939d88136fad4ff87f09a490bf8
 unbbayes.prs.bn.incrementalJT	1.0.6	plugins-v4.50.0-p4	df6bdade8c0cb5092e53ca0e9a71e938ffb36a89cfbdf1ea218bde4de15a8220
 unbbayes.prs.bn.inference.extension.JunctionTreeLPEAlgorithm	2.0.6	plugins-v4.50.0-p4	8552bfd192b53979b4f8b570939f6ee19aa16209f0827aac64321bff5f918fc2
 unbbayes.prs.bn.inference.extension.NoisyMax	0.2.1	plugins-v4.50.0-p3	b98ae6ad3aee28f99860bb75248b02f7c48779cbf887f7b408911bc39c07dd17
-unbbayes.prs.mebn	1.24.0	mebn-v1.24.0	acf92dc139b74568e40ad8f1b3dd654c4b0fda62e96176cfa5a8f697e75952b7
+unbbayes.prs.mebn	1.23.3	mebn-v1.23.3	7cd46d11fbe1fb31f1f2a31a76273c9a71bce32f59c2d1caaf25913cd43d0c3c
 unbbayes.prs.mebn.ontology.prowl2.textmode	1.1.1	plugins-v4.50.0-p3	dfc9a2366698e4878c0e319a4d35b84c9cd5720822fdec517a06f4c0a3274995
 unbbayes.prs.mebn.simulation.sampling.GibbsSampling	0.1.6	plugins-v4.50.0-p3	698766c0bd32cc6c694af14e4d734de22ed55684029f06c7dc5e8d032e6b2abd
 unbbayes.prs.mebn.ssbn.noisymax	0.0.6	plugins-v4.50.0-p3	8a53c02cad98a8705e139dbdea3f83170bbd033dd2eaf59799a7b2ea9377d4d7
