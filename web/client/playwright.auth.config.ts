@@ -20,6 +20,9 @@ const oidc = (id: string, name: string) =>
 /** When the links of networks from before accounts end (#1349): so far off that the banner does not warn yet. */
 export const linksEnd = `${new Date(Date.now() + 60 * 86_400_000).toISOString().slice(0, 10)}T12:00:00Z`;
 
+/** The operator's own privacy notice (#3558): with it the site has its footer and the cookie bar. Only its address is used. */
+export const privacyNotice = 'https://example.org/privacy';
+
 /** The service on one port, with the database and whatever `more` sets. */
 const service = (servicePort: number, origin: string, more: string) => ({
   command:
@@ -53,7 +56,7 @@ export default defineConfig({
       url: `${provider}/.well-known/openid-configuration`,
       reuseExistingServer: false,
     },
-    service(port, site, `--unbbayes.web.auth.mode=on --unbbayes.web.auth.base-url=${site} --unbbayes.web.limits.sign-ins-per-minute=100 --unbbayes.web.auth.legacy-grace-end=${linksEnd} ${oidc('uni', 'Test University')} ${oidc('lab', 'Test Lab')}`),
+    service(port, site, `--unbbayes.web.auth.mode=on --unbbayes.web.auth.base-url=${site} --unbbayes.web.limits.sign-ins-per-minute=100 --unbbayes.web.auth.legacy-grace-end=${linksEnd} --unbbayes.web.auth.privacy-notice=${privacyNotice} ${oidc('uni', 'Test University')} ${oidc('lab', 'Test Lab')}`),
     service(beforePort, beforeAccounts, '--unbbayes.web.auth.mode=off'),
   ],
 });

@@ -15,7 +15,9 @@
   of the items. Closed models: three runs per item; their `seed` is the number of the run, as nothing is sent.
 - All arms answer an item one after the other, in an order drawn with a fixed seed, so that their times compare (H3).
   A local model is loaded by an unscored request first. Measured runs have the machine to themselves.
-- `timing` measures a local model's time limit (models.TIMEOUT_OF), which a measured run needs.
+- `timing` measures a local model's time limit (models.TIMEOUT_OF), which a measured run needs, and the hours of T1, which
+  decide between 210 and 420 questions (models.T1_BLOCKS_OF). `run --block 2` runs the second 210, after the first.
+- The log of a measured run says that a run is done, not how it went.
 - Section 7: a harness failure (no answer from the server, or a timeout) is run once more. If that fails too the line
   is written with `excluded`, and has no score. When the server is down, or two runs in a row end so, `run` stops.
 - The paid models refuse to run without --paid-approval, the link to Rommel's approval of the budget, their --price and
@@ -137,16 +139,21 @@ def query_facts(task):
     t1_generate.query_width), the network's treewidth, the findings and the nodes."""
     networks = {n["id"]: n for n in manifest("T1")["networks"]}
     return {q["id"]: {"query_width": q["width"], "findings": q["findings"], "treewidth": networks[name]["treewidth"],
-                      "nodes": networks[name]["n"]}
+                      "nodes": networks[name]["n"], **({"block": q["block"]} if task == "T1" else {})}
             for q in manifest(task)["queries" if task == "T1" else "questions"]
             for name in [q["network"] if task == "T1" else q["t1_network"]]}
 
 
-def load_items(task, nets):
-    """The items of a task, in the manifest's order."""
+def in_block(task, query, block):
+    """T1 has two blocks of 210 questions; every other task has one."""
+    return task != "T1" or query["block"] == block
+
+
+def load_items(task, nets, block=1):
+    """The items of a task (of T1: of one block), in the manifest's order."""
     folder, m = os.path.join(nets, task), manifest(task)
     if task in ("T1", "T2"):
-        items = ([arms.item_from_manifest(folder, q) for q in m["queries"]] if task == "T1"
+        items = ([arms.item_from_manifest(folder, q) for q in m["queries"] if in_block(task, q, block)] if task == "T1"
                  else [arms.item_from_t2(folder, q) for q in m["questions"]])
         facts = query_facts(task)
         for item in items:
@@ -159,11 +166,11 @@ def load_items(task, nets):
             for name, (spec, situation) in t4.cases().items()]
 
 
-def item_ids(task):
+def item_ids(task, block=1):
     """The same ids without the files, for `plan`."""
     m = manifest(task)
     if task == "T1":
-        return [q["id"] for q in m["queries"]]
+        return [q["id"] for q in m["queries"] if in_block(task, q, block)]
     if task == "T2":
         return [q["id"] for q in m["questions"]]
     if task == "T3":
@@ -175,7 +182,7 @@ def item_ids(task):
 # ---------------------------------------------------------------- what is run
 
 def subset(ids):
-    """The fixed 20% of a task's items that are also run at temperature 0.7."""
+    """The fixed 20% of a task's items (of each block of T1) that are also run at temperature 0.7."""
     return set(results.human_sample(ids, SUBSET_SEED, SUBSET_SHARE))
 
 
@@ -506,7 +513,8 @@ class Runner:
             line = self.one(key, by_id[item_id], identity, temperature, make_model(seed, temperature), place)
             results.append_line(self.path(task), line)
             written += 1
-            self.log("%s %s %s seed %d %s: %s" % (task, arm, identity["model_id"], seed, item_id, summary(line)))
+            shown = blind(line) if self.facts["measured"] else summary(line)
+            self.log("%s %s %s seed %d %s: %s" % (task, arm, identity["model_id"], seed, item_id, shown))
             if line.get("excluded"):
                 self.failures_in_a_row += 1
                 if self.failures_in_a_row == 2:
@@ -567,6 +575,12 @@ def arm_sandbox(arm):
     return sandbox.state(python, sandbox.problog_bin(python) if arm == "problog" else ())
 
 
+def blind(line):
+    """What the log says of a measured run: that it is done, not how it went. Nobody opens a result before the last block of
+    a model is in (the Research lead's ruling on #2853), and the log is on the screen all the time."""
+    return summary(line) if line.get("excluded") else "done in %.0f s" % line.get("seconds", 0)
+
+
 def summary(line):
     if line.get("excluded"):
         return "excluded (%s)" % line["excluded"]
@@ -613,6 +627,7 @@ def run(args, log=print):
     if (args.num_ctx or args.max_output) and not args.smoke:
         raise Stop("--num-ctx and --max-output are for --smoke: a measured run has the limits of models.py")
     chosen = [split_model(m) for m in args.models.split(",")] if args.models else []
+    check_block(args.block, tasks, chosen, args.smoke)
     wanted = {t: arms_for(t, asked) for t in tasks}
     everything = {a for w in wanted.values() for a in w}
     # everything that can refuse the run refuses it here, before the first model call
@@ -651,7 +666,7 @@ def run(args, log=print):
         runner = Runner(args.out, facts, log, Costs(args.out, args.max_dollars or 0))
         written = 0
         for task in tasks:
-            items = load_items(task, args.nets)
+            items = load_items(task, args.nets, args.block)
             items = items[:args.limit] if args.limit is not None else items
             ids = [i.id for i in items]
             if "engine" in wanted[task]:
@@ -660,6 +675,8 @@ def run(args, log=print):
                 asking = [a for a in wanted[task] if a != "engine"]
                 if not asking:
                     continue
+                if args.block > 1 and not args.smoke:
+                    check_first_block(runner.existing(task), identity["model_id"], asking)
                 limit = args.max_output or models.MAX_OUTPUT_OF.get(task, models.MAX_OUTPUT)
 
                 def make(seed, temperature, cls=cls, name=name, limit=limit):
@@ -669,6 +686,26 @@ def run(args, log=print):
                 written += runner.cells(task, asking, items, identity, schedule(ids, cls.paid), make)
     log("%d lines written" % written)
     return written
+
+
+def check_block(block, tasks, chosen, smoke):
+    """The second block of T1 is for the local models whose hours allow it, and no other task has one."""
+    if block == 1:
+        return
+    if tasks != ["T1"]:
+        raise Stop("only T1 has a second block of questions: run it alone")
+    for provider, name in chosen:
+        if not smoke and models.T1_BLOCKS_OF.get(name, 1) < block:
+            raise Stop("%s has 210 questions, not 420: models.T1_BLOCKS_OF says which models have the second block" % name)
+
+
+def check_first_block(lines, model_id, names):
+    """The second block of T1 starts when every run of the first one has its line, in the same arms."""
+    there = {line_key(l) for l in lines}
+    for arm in names:
+        missing = sum(("T1", arm, model_id, seed, item) not in there for seed, _, item in schedule(item_ids("T1"), paid=False))
+        if missing:
+            raise Stop("the first block comes first: %s of %s still has %d runs without a line" % (arm, model_id, missing))
 
 
 def check_comparable(wanted, chosen):
@@ -683,30 +720,109 @@ def check_comparable(wanted, chosen):
             raise Stop("no time limit was measured for %s: run `timing` and put it in models.TIMEOUT_OF" % name)
 
 
+# Three networks that are not in the study: made like its networks, from another seed. The last one's text is longer than
+# that of any network of the study, so the time limit covers the longest prompt, and UnBBayes's largest table for it has
+# 314,928 entries, against up to 1.3 million in the study.
+TIMING_SEED, TIMING_CELLS = 20261234, ((20, 4, 0), (50, 6, 0), (100, 12, 0))
+WIDTHS = (("easy", 0, 4), ("middle", 5, 7), ("hard", 8, math.inf))       # one question of each, on the network in the same place
+MOST_HOURS = 150                                    # for T1 with 420 questions; the ruling on #2853
+
+
+def width_class(width):
+    return next(name for name, low, high in WIDTHS if low <= width <= high)
+
+
+def timing_items(folder, log=print):
+    """One question of each width class, from the networks above."""
+    made = t1.generate(folder, seed=TIMING_SEED, cells=TIMING_CELLS, log=log)
+    networks = {n["id"]: n for n in made["networks"]}
+    found = []
+    for (name, _, _), cell in zip(WIDTHS, TIMING_CELLS):
+        query = next((q for q in made["queries"]
+                      if q["network"] == t1.network_id(*cell) and width_class(q["width"]) == name), None)
+        if query is None:
+            raise Stop("no %s question in %s" % (name, t1.network_id(*cell)))
+        item = arms.item_from_manifest(folder, query)
+        item.facts = {"class": name, "query_width": query["width"], "nodes": networks[query["network"]]["n"]}
+        found.append(item)
+    return found
+
+
 def timing(args, log=print):
-    """Measures, for each local model, its time on the longest prompt and its speed there, and prints the time limit:
-    twice the time of that prompt and the longest reply any task allows. Nothing is scored."""
-    limits = {}
-    check_prepared(os.path.join(args.nets, "T1"))
-    item = max(load_items("T1", args.nets), key=lambda i: len(arms.structure_text(i.spec, tables=True)))
-    longest = max(models.MAX_OUTPUT, *models.MAX_OUTPUT_OF.values())
-    for provider, name in [split_model(m) for m in args.models.split(",")]:
+    """Times each local model on three questions, in each arm of T1 that asks a model. It saves times, tokens and whether
+    the run finished in OUT/timing.jsonl: no answer is scored, saved or shown. What has a line there is skipped. Then it
+    prints the hours of T1, the number of questions they allow, and the time limit of a request."""
+    chosen = [split_model(m) for m in args.models.split(",")]
+    for provider, name in chosen:
         if models.PROVIDERS[provider].paid:
             raise Stop("timing is for local models, not %s" % name)
-        recorder = Recorder(models.PROVIDERS[provider](name, timeout=4 * 3600))
-        recorder.model.warm()
-        with tempfile.TemporaryDirectory(prefix="r1-timing-") as workdir:
-            arms.NoTools().run(item, recorder, workdir)
-        reply = recorder.replies[0]
-        if not reply["output_tokens"] or not (reply["usage"] or {}).get("eval_duration"):
-            raise Stop("%s gave no reply to time (%s)" % (name, reply["stop"]))
-        prompt = reply["usage"].get("prompt_eval_duration", 0) / 1e9
-        speed = reply["output_tokens"] / (reply["usage"]["eval_duration"] / 1e9)
-        limits[name] = max(TIMEOUT_FLOOR, 60 * math.ceil(2 * (prompt + longest / speed) / 60))
-        log("%s: %s, %d tokens of prompt in %.0f s, then %.1f tokens a second over %d tokens; %d tokens would take %.0f s. "
-            "Time limit: %d s" % (name, item.spec["name"], reply["input_tokens"], prompt, speed, reply["output_tokens"], longest,
-                                  prompt + longest / speed, limits[name]))
-    return limits
+    names = [a for a in ARMS_OF["T1"] if a != "engine"]
+    interpreter_facts(names)
+    longest = max(models.MAX_OUTPUT, *models.MAX_OUTPUT_OF.values())
+    summaries = {}
+    with only_one(args.out):
+        items = timing_items(os.path.join(args.out, "timing-nets"), log=lambda *a: None)
+        for python in {sys.executable, os.environ.get("R1_PGMPY_PYTHON") or sys.executable}:
+            if sandbox.readable(args.out, python):
+                raise Stop("a model's program could read %s: it must be under one of %s" % (args.out, ", ".join(sandbox.HIDDEN)))
+        path = os.path.join(args.out, "timing.jsonl")
+        lines = []
+        if os.path.exists(path):
+            with open(path) as f:
+                lines = [json.loads(line) for line in f]
+        for provider, name in chosen:
+            model = models.PROVIDERS[provider](name, timeout=4 * 3600)
+            digest = model.identity()["model_digest"]
+            done = {(l["arm"], l["item"]) for l in lines if l["model_id"] == name and l["model_digest"] == digest}
+            todo = [(item, arm) for item in items for arm in arm_order("T1", names, 1, item.id) if (arm, item.id) not in done]
+            if todo:
+                model.warm()
+            for item, arm in todo:
+                recorder = Recorder(model)
+                with tempfile.TemporaryDirectory(prefix="r1-timing-") as workdir:
+                    r = arms.ARMS[arm]().run(item, recorder, workdir)
+                line = {"model_id": name, "model_digest": digest, "arm": arm, "item": item.id, **item.facts,
+                        "seconds": round(r.seconds, 1), "input_tokens": r.input_tokens, "output_tokens": r.output_tokens,
+                        "finished": r.failure not in ("length", "context", "bad-tool-call", "refusal"),
+                        "replies": [{"input_tokens": x["input_tokens"], "output_tokens": x["output_tokens"], **(x["usage"] or {})}
+                                    for x in recorder.replies]}
+                lines.append(line)
+                with open(path, "a") as f:
+                    f.write(json.dumps(line) + "\n")
+                log("%s %s, %s: %.0f s, %d tokens written%s" % (name, arm, line["class"], line["seconds"], line["output_tokens"],
+                                                                 "" if line["finished"] else ", over a limit of the context or the reply"))
+            if todo:
+                model.unload()                      # the next model needs the memory
+            mine = [l for l in lines if l["model_id"] == name and l["model_digest"] == digest]
+            hours = {blocks: t1_hours(mine, blocks) for blocks in (1, 2)}
+            summaries[name] = {"hours_210": round(hours[1], 1), "hours_420": round(hours[2], 1),
+                               "questions": questions_allowed(hours[1], hours[2]), "timeout": time_limit(mine, longest)}
+            log("%s: T1 takes %.0f h with 210 questions and %.0f h with 420, so it gets %s. Time limit: %d s"
+                % (name, hours[1], hours[2], summaries[name]["questions"] or "neither: ask the Research lead",
+                   summaries[name]["timeout"]))
+    return summaries
+
+
+def t1_hours(lines, blocks):
+    """The hours of T1 for one model: each arm's time per question, by the width classes of the questions, times its runs."""
+    queries = [q for q in manifest("T1")["queries"] if q["block"] <= blocks]
+    share = {name: sum(1 for q in queries if width_class(q["width"]) == name) / len(queries) for name, _, _ in WIDTHS}
+    runs = sum(len(schedule(item_ids("T1", b), paid=False)) for b in range(1, blocks + 1))
+    return runs * sum(share[l["class"]] * l["seconds"] for l in lines) / 3600
+
+
+def questions_allowed(hours_210, hours_420):
+    """420 questions if they fit in MOST_HOURS, else 210 if those do, else None."""
+    return 420 if hours_420 <= MOST_HOURS else 210 if hours_210 <= MOST_HOURS else None
+
+
+def time_limit(lines, longest):
+    """Twice what the longest prompt and the longest reply any task allows take, in whole minutes."""
+    reply = next(l for l in lines if l["arm"] == "no-tools" and l["class"] == "hard")["replies"][0]
+    if not reply["output_tokens"] or not reply.get("eval_duration"):
+        raise Stop("no reply to time in the longest prompt")
+    speed = reply["output_tokens"] / (reply["eval_duration"] / 1e9)
+    return max(TIMEOUT_FLOOR, 60 * math.ceil(2 * (reply.get("prompt_eval_duration", 0) / 1e9 + longest / speed) / 60))
 
 
 def tokens_like(folder):
@@ -727,7 +843,7 @@ def plan(args, log=print):
     asked, total = set(args.arms.split(",")) if args.arms else None, 0
     price_of, tokens, cost = prices(args.price), tokens_like(args.like) if args.like else {}, {}
     for task in args.tasks.split(","):
-        ids = item_ids(task)
+        ids = item_ids(task, args.block)
         for arm in arms_for(task, asked):
             for text in ["none"] if arm == "engine" else args.models.split(","):
                 count = len(ids) if arm == "engine" else len(schedule(ids, models.PROVIDERS[split_model(text)[0]].paid))
@@ -757,6 +873,7 @@ def main(argv=None):
         p.add_argument("--tasks", required=True)
         p.add_argument("--models", default="", help="comma-separated <provider>:<name>, for example ollama:qwen3:8b")
         p.add_argument("--arms", default="", help="comma-separated; the primary arms by default")
+        p.add_argument("--block", type=int, default=1, choices=[1, 2], help="of T1's questions: the first 210, or the second")
         p.add_argument("--price", action="append", help="of a paid model: <provider>:<name>=<input>,<output>, dollars per million tokens")
         if name == "plan":
             p.add_argument("--like", help="a results folder, for the tokens per run in the estimate of the dollars")
@@ -770,8 +887,8 @@ def main(argv=None):
             p.add_argument("--max-output", type=int, help="with --smoke: instead of the task's own")
             p.add_argument("--paid-approval", help="the link to Rommel's approval of the budget")
             p.add_argument("--max-dollars", type=float, help="the amount he approved, for everything in --out")
-    p = sub.add_parser("timing", help="measure the time limit of local models")
-    p.add_argument("--nets", required=True)
+    p = sub.add_parser("timing", help="measure the hours and the time limit of local models, on questions outside the study")
+    p.add_argument("--out", required=True, help="where timing.jsonl and its three networks go")
     p.add_argument("--models", required=True)
     args = ap.parse_args(argv)
     try:

@@ -4,6 +4,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 
 import type { Messages } from '../i18n';
+import { SiteFooter } from '../privacy/SiteFooter';
 import { TopBar } from '../shell/Shell';
 import { START_PAGE, rename, signOutEverywhere, unlink, waysIn, AccountError, type Account } from './account';
 import { useAccount } from './AccountProvider';
@@ -42,6 +43,7 @@ export function AccountPage({ messages, fetcher = fetch, leave = (url) => locati
             </section>
           ))}
       </main>
+      <SiteFooter messages={messages} fetcher={fetcher} />
     </div>
   );
 }

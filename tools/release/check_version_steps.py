@@ -33,7 +33,7 @@ checked. Lines whose version is not ``x.y.z`` (``@core``) are not checked.
 **Product release branches.** A branch ``release/<product>-<version>`` (``release/web-1.1.0``) is cut for one product and
 can predate the core release that came after it, so its versions.txt looks like a step back for every component that
 is not the product's own (#2526). On such a branch only the product's own components are checked: ``web``, ``mcp``,
-``python``, ``docs`` and ``rest`` have none in versions.txt (nothing to check), ``learning`` has ``unbbayes.learning*``,
+``python``, ``docs`` and ``rest`` have none in versions.txt (nothing to check), ``learning`` has ``unbbayes.learning*`` without MEBN Learning,
 ``mebn`` has ``unbbayes.prs.mebn`` alone (a patch such as ``release/mebn-1.23.2``, #3242),
 ``mebn-learning`` has ``unbbayes.learning.mebn`` alone (#3279),
 ``plugins`` has every plug-in (everything but core). A branch that is not of that form (``release/4.50.0``, a pull
@@ -89,7 +89,7 @@ PRODUCT_COMPONENTS = {
     "python": lambda name: False,
     "docs": lambda name: False,
     "rest": lambda name: False,
-    "learning": lambda name: name.startswith("unbbayes.learning"),
+    "learning": lambda name: name.startswith("unbbayes.learning") and name != "unbbayes.learning.mebn",  # that one is mebn-learning's
     "mebn": lambda name: name == "unbbayes.prs.mebn",
     "mebn-learning": lambda name: name == "unbbayes.learning.mebn",
     "plugins": lambda name: name not in ("unbbayes", "unbbayes.modules"),

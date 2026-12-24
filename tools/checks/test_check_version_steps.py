@@ -36,6 +36,10 @@ class ProductBranchTest(unittest.TestCase):
     def test_learning_keeps_its_own_and_plugins_keep_every_plugin(self):
         self.assertTrue(self.keep("release/learning-1.16.0", "unbbayes.learning.incrementalLearning"))
         self.assertFalse(self.keep("release/learning-1.16.0", "unbbayes.prs.mebn"))
+        # #3279: MEBN Learning is released by itself, so a Learning release doesn't ship it
+        for branch in ("release/learning-1.18.0", cvs.tag_branch("refs/tags/learning-v1.18.0")):
+            self.assertTrue(self.keep(branch, "unbbayes.learning"), branch)
+            self.assertFalse(self.keep(branch, "unbbayes.learning.mebn"), branch)
         self.assertTrue(self.keep("release/plugins-4.50.0", "unbbayes.prs.mebn"))
         self.assertFalse(self.keep("release/plugins-4.50.0", "unbbayes"))
 

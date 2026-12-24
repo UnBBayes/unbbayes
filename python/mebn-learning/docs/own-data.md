@@ -151,7 +151,11 @@ says how many rows of the other table are over it. See [scaling-related-instance
 | `choices.json` | The choice in force for each problem, and whether you made it (`"by": "user"`) |
 | `left-out.csv` | Each row left out: table, row (from 1, without the header and blank lines), key and reason, in words and as a code (`why`, JSON) |
 | `import-report.md` | The same in words, and how each column will be treated |
-| `data/` | The tables to learn from. Only when nothing is left to settle. `data/keys.json` has the key of each row, for [`ask --key`](ask.md), and `data/groups.json` the exact limits of the groups of each column of numbers |
+| `data/` | The tables to learn from. Only when nothing is left to settle. `data/keys.json` has the key of each row, for [`ask --key`](ask.md), `data/groups.json` the exact limits of the groups of each column of numbers, and `data/cells.json` the cells of the columns with groups or with *other*, for [`ask`](ask.md) |
+
+**Before you share a run folder:** `data/` has your rows, with their keys and exact numbers. `check.json`, `left-out.csv` and `import-report.md` can have some of them too. After
+[`learn-data`](learn-data.md), all of these are in `check/`. What you can give to others is `report.md`, `report.json` and the folder `learned/`. They have no keys and no exact numbers, but they do have
+the names of your tables and columns, the values of your categories, and the limits of the groups of numbers. Values in *other* aren't named there.
 
 **Who is left out.** Leaving rows out can change what a model learns. For each table, `who_is_left_out` compares the rows left out with
 the rows kept: the share of each value, column by column. The column where they differ most comes first. A difference of 20 percentage
@@ -248,5 +252,5 @@ commas and a header row. Blank lines are skipped. A CSV file that `database.json
 ## Not the evaluation's import
 
 `mebn-learning import` ([loaders.md](loaders.md)) follows the evaluation plan: it drops a relation for one empty key and stops at the first
-unmatched one. It doesn't change. On tables without problems, listed by name, both write the same data, which a test checks; only `check-data` also writes `keys.json` and `groups.json`.
+unmatched one. It doesn't change. On tables without problems, listed by name, both write the same data, which a test checks; only `check-data` also writes `keys.json`, `groups.json` and `cells.json`.
 The one exception is a group of numbers that no row is in: `import` keeps it, as the evaluation's rules say.
