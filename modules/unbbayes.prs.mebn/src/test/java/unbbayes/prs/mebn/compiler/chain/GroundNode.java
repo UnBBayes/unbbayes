@@ -70,14 +70,10 @@ final class GroundNode {
 					if (!own.contains(variable)) {
 						instance.put(variable.getName(), entity);
 					}
-					if (of.getMFrag() != resident.getMFrag()) {
-						OrdinaryVariable home = of.getOrdinaryVariableList().get(a);
-						ground.addArgument(value(home, entity));
-					}
+					ground.addArgument(value(of.getOrdinaryVariableList().get(a), entity));
 				}
-				if (of.getMFrag() == resident.getMFrag()) {
-					ground.setArguments(arguments);
-				}
+				// as the engine: the parent keeps its own variables, and those of the input node are recorded for the child's MFrag. When
+				// the node is its own parent (over tPrev), this marks the parent as recursive
 				ground.addArgumentsForMFrag(resident.getMFrag(), arguments);
 				String id = "parent" + (parents.size() + 1);
 				ground.getProbNode().setName(id);

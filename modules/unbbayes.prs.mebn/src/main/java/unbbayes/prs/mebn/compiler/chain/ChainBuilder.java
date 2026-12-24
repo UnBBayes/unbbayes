@@ -5,6 +5,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -13,6 +14,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
+import java.util.regex.Pattern;
 
 import unbbayes.prs.mebn.compiler.chain.ChainInput.Parent;
 import unbbayes.prs.mebn.compiler.chain.CountingChain.Node;
@@ -97,6 +99,11 @@ public final class ChainBuilder {
 	}
 
 	private final ChainInput input;
+	/** the least that a row may add up to: the compiler's own limit, below which it throws an InvalidProbabilityRangeException */
+	private static final double MIN_ROW_SUM = 0.99995;
+	/** the names that the chain gives its own nodes */
+	private static final Pattern CHAIN_NODE = Pattern.compile("child|(chain|instance)\\d+");
+
 	/** the different conditions in the parentheses, by their text */
 	private final Map<String, LpdTree.Condition> conditions = new LinkedHashMap<String, LpdTree.Condition>();
 	/** the different guards: any or all, and which condition */
@@ -140,6 +147,15 @@ public final class ChainBuilder {
 	private Result run(LpdTree.Script script, BigInteger tableCells, boolean evenIfNotSmaller) throws NoChain {
 		if (script.body == null) {
 			throw new NoChain("the script is empty");
+		}
+		Set<String> ids = new HashSet<String>();
+		for (Parent parent : input.parents) {
+			if (CHAIN_NODE.matcher(parent.id).matches()) {
+				throw new NoChain("the parent id " + parent.id + " is the name of a node of the chain");
+			}
+			if (!ids.add(parent.id)) {
+				throw new NoChain("two parents have the id " + parent.id);
+			}
 		}
 		read(script.body, Collections.<String, Double>emptyMap());
 		if (guards.isEmpty()) {
@@ -241,7 +257,7 @@ public final class ChainBuilder {
 
 	/**
 	 * The distribution of a row, as the compiler fills it: the states that the row does not declare share what is left of 1, and the
-	 * column is normalized.
+	 * column is normalized. A complete row that adds up to less than {@link #MIN_ROW_SUM} is refused, as there.
 	 */
 	private void row(LpdTree.Row row, Map<String, Double> variables) throws NoChain {
 		int label = ++arms;
@@ -272,8 +288,9 @@ public final class ChainBuilder {
 		for (double value : column) {
 			total += value;
 		}
-		if (!(total > 0)) {
-			throw new NoChain("a row whose probabilities are all 0: " + row);
+		// only a row that declares every state can add up to less than 1. As a float, because the compiler adds floats
+		if ((float) total < MIN_ROW_SUM) {
+			throw new NoChain("a row whose probabilities add up to less than 1, which the compiler refuses: " + row);
 		}
 		for (int i = 0; i < column.length; i++) {
 			column[i] /= total;

@@ -5,6 +5,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
 
 import java.io.File;
 import java.math.BigInteger;
@@ -28,6 +29,7 @@ import unbbayes.prs.mebn.compiler.chain.ChainInput.Parent;
 import unbbayes.prs.mebn.compiler.chain.CountingChain.Role;
 import unbbayes.prs.mebn.compiler.lpd.LpdParser;
 import unbbayes.prs.mebn.compiler.lpd.LpdTree;
+import unbbayes.prs.mebn.compiler.exception.InvalidProbabilityRangeException;
 
 /** Tests of {@link ChainBuilder} (#2593): what it builds, what it refuses, and the same table as the compiler's. */
 public class ChainBuilderTest {
@@ -82,9 +84,13 @@ public class ChainBuilderTest {
 
 	/** Compares a script on the procurement node with the compiler's table for 0 to {@code max} indexes. */
 	private static void sameAsTheCompiler(String script, int max) throws Exception {
-		procurement.setTableFunction(script);
+		sameAsTheCompiler(procurement, script, max);
+	}
+
+	private static void sameAsTheCompiler(ResidentNode node, String script, int max) throws Exception {
+		node.setTableFunction(script);
 		for (int n = 0; n <= max; n++) {
-			GroundNode ground = new GroundNode(procurement, n);
+			GroundNode ground = new GroundNode(node, n);
 			CountingChain chain = chain(script, ground.input);
 			assertEquals(n + " instances: " + script, 0, GroundNode.difference(ground.compile(), GroundNode.sumOut(chain, ground.input)), 1e-6);
 		}
@@ -200,7 +206,9 @@ public class ChainBuilderTest {
 				{ "not a comparison with a state", "if any x have ( Pa = PB ) [ yes = 1 ] else [ yes = 0 ]" },
 				{ "other arguments", "if any x have ( Pa(t) = a ) [ yes = 1 ] else [ yes = 0 ]" },
 				{ "negative", "if any x have ( Pa = a ) [ yes = .1 - .2 ] else [ yes = 0 ]" },
-				{ "all 0", "if any x have ( Pa = a ) [ yes = 0, no = 0 ] else [ yes = 0 ]" },
+				{ "less than 1", "if any x have ( Pa = a ) [ yes = 0, no = 0 ] else [ yes = 0 ]" },
+				{ "less than 1", "if any x have ( Pa = a ) [ yes = .5, no = .4 ] else [ yes = 0 ]" },
+				{ "less than 1", "if any x have ( Pa = a ) [ yes = 1 ] else [ yes = .5, no = .4999 ]" },
 				{ "not a number", "if any x have ( Pa = a ) [ yes = 1 / 0 ] else [ yes = 0 ]" },
 				{ "twice", "if any x have ( Pa = a ) [ yes = .1, yes = .2 ] else [ yes = 0 ]" },
 				{ "not known before", "if any x have ( Pa = a ) [ yes = 1 - no, no = .2 ] else [ yes = 0 ]" } };
@@ -225,6 +233,10 @@ public class ChainBuilderTest {
 		parents = new ArrayList<Parent>(input(3, "Pa", "Pb").parents);
 		parents.add(new Parent("another", "Pb", Arrays.asList("a", "b"), Collections.singletonMap("x", "x1")));
 		refused("has two parents Pb", script, new ChainInput(Arrays.asList("yes", "no"), parents));
+		Parent taken = new Parent("chain2", "Pa", Arrays.asList("a", "b"), Collections.singletonMap("x", "x1"));
+		refused("the name of a node of the chain", script, new ChainInput(Arrays.asList("yes", "no"), Collections.singletonList(taken)));
+		Parent same = new Parent("same", "Pa", Arrays.asList("a", "b"), Collections.singletonMap("x", "x1"));
+		refused("two parents have the id", script, new ChainInput(Arrays.asList("yes", "no"), Arrays.asList(same, same)));
 		Map<String, String> two = new LinkedHashMap<String, String>();
 		two.put("x", "x1");
 		two.put("y", "y1");
@@ -244,6 +256,29 @@ public class ChainBuilderTest {
 		sameAsTheCompiler("if all ind have ( ~ IndexType = IE ) [ x = .2, if any ind have ( IndexMinValue = GreaterThan3 ) [ true = x * 2 ]"
 				+ " else if all ind have ( IndexType = ILC | IndexType = ILG ) [ false = MAX(x; .1), true = .1 ] else [ absurd = x ] ]"
 				+ " else if any ind have ( IndexType = Other ) [ true = 1 ] else [ true = .3, false = .3 ]", 2);
+	}
+
+	/** The row that is refused above is one that the compiler refuses, and one that is just enough is normalized by both. */
+	@Test
+	public void aCompleteRowMustAddUpToOneAsInTheCompiler() throws Exception {
+		String script = "if any ind have ( IndexType = Other ) [ true = .5, false = .3, absurd = X ] else [ true = 1 ]";
+		procurement.setTableFunction(script.replace("X", ".1"));
+		GroundNode ground = new GroundNode(procurement, 1);
+		try {
+			ground.compile();
+			fail("the compiler takes a row that adds up to .9");
+		} catch (InvalidProbabilityRangeException expected) {
+			refused("less than 1", script.replace("X", ".1"), ground.input);
+		}
+		sameAsTheCompiler(script.replace("X", ".19998"), 1);
+	}
+
+	/** A node that is its own parent over the previous step (tPrev), as the engine builds it. */
+	@Test
+	public void aRecursiveNodeGivesTheCompilersTable() throws Exception {
+		ResidentNode distance = UbfIO.getInstance().loadMebn(new File("../../examples/mebn/StarTrek/StarTrek.ubf")).getDomainResidentNode("DistFromOwn");
+		sameAsTheCompiler(distance, "if any tPrev have ( DistFromOwn = OutOfRange ) [ OutOfRange = .6, TorpedoRange = .4 ]"
+				+ " else if all tPrev have ( DistFromOwn = TorpedoRange ) [ TorpedoRange = 1 ] else [ Phaser1Range = .7 ]", 3);
 	}
 
 	/** Random scripts of any and all, nested, with and, or and not. The seed is fixed. */

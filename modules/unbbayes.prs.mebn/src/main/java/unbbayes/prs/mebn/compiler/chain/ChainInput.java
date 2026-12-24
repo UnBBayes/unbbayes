@@ -28,7 +28,10 @@ public final class ChainInput {
 
 	/** One ground parent. */
 	public static final class Parent {
-		/** the name of the ground node, unique among the parents; the chain's nodes refer to the parent by it */
+		/**
+		 * the name of the ground node, unique among the parents; the chain's nodes refer to the parent by it, so it cannot be one of
+		 * their own names: {@code child}, {@code chain1}, {@code instance1} and so on
+		 */
 		public final String id;
 		/** the name of the parent in a script */
 		public final String name;
