@@ -32,6 +32,7 @@ import javax.swing.JLabel;
 import javax.swing.JTable;
 import javax.swing.SwingUtilities;
 
+import org.json.JSONArray;
 import org.json.JSONObject;
 import org.json.JSONTokener;
 import org.junit.After;
@@ -276,9 +277,27 @@ public class OwnTablesTest {
 		assertEquals("We think Repair.Machine names a row of Machine. Until you decide, the link isn't used and Machine isn't learned. Confirm the link, or say that it isn't one to learn Machine as an ordinary column. "
 				+ "If it isn't a link: Machine is learned with its 6 values.", text("link0"));
 		assertTrue(text("link1"), text("link1").endsWith("If it isn't a link: Owner is learned with its 5 most frequent values. The 3 others become \u201cother\u201d."));
+		assertEquals("2 links wait for your decision. Until then, they aren't used.", text("dataLine"));
+		assertEquals("3 tables, 30 rows. 2 links wait for a decision.", text("status"));
 		assertTrue("the user can go on without deciding", canClick("main"));
 		click("decideLink1");
 		assertHas("Keys of Repair", "Machine (proposed)", "Owner (proposed)");
+	}
+
+	@Test
+	public void aColumnInTwoProposedLinksIsFreeOnlyWithoutBoth() throws Exception {
+		JSONArray links;
+		try (InputStream recorded = OwnTablesTest.class.getResourceAsStream("check-data.json")) {
+			links = new JSONObject(new JSONTokener(recorded)).getJSONObject("twolinks").getJSONArray("answers").getJSONObject(0).getJSONObject("check").getJSONArray("links");
+		}
+		DataWords say = new DataWords(words, Locale.ENGLISH), diga = new DataWords(new Resources_pt(), new Locale("pt"));
+		String both = "so it is learned only if you give up both. Then Machine is learned with its 6 values.";
+		assertEquals("We think Repair.Machine names a row of Machine. Until you decide, the link isn't used. Confirm it, or say that it isn't one. "
+				+ "If it isn't a link: Machine is also in the proposed link to Reading, " + both, say.about(links.getJSONObject(0), null));
+		String second = say.about(links.getJSONObject(1), null);
+		assertTrue(second, second.contains("say that it isn't one to learn Day as an ordinary column. If it isn't a link: Machine is also in the proposed link to Machine, " + both + " Day is learned"));
+		String pt = diga.about(links.getJSONObject(0), null);
+		assertTrue(pt, pt.contains("Machine também está na ligação proposta para Reading, então só é aprendida se você desistir das duas."));
 	}
 
 	/** What the program found holds whole rows, also of columns that the user leaves out later. A run folder is made to be shared, so they never go there. */

@@ -69,6 +69,15 @@ final class TablesCheck {
 			return null;
 		}
 
+		/** @return how many proposed links the user hasn't confirmed or given up */
+		int waiting() {
+			int waiting = 0;
+			for (JSONObject link : list("links")) {
+				waiting += DataWords.isWaiting(link) ? 1 : 0;
+			}
+			return waiting;
+		}
+
 		/** @return what the user should look at: every problem but a key that the user has settled */
 		List<JSONObject> toCheck() {
 			List<JSONObject> open = new ArrayList<JSONObject>();

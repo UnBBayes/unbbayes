@@ -94,6 +94,22 @@ CASES: dict[str, tuple] = {
         [],
         [[]],
     ),
+    # The machine of a repair is in two proposed links, one of them with the day
+    "twolinks": (
+        {
+            "Machine": MACHINES,
+            "Reading": READINGS,
+            "Repair": _rows("id,Machine,Day,Cost", 24, lambda i: (f"r{i}", f"m{i % 6}", f"d{i % 3}", "ab"[i % 2])),
+        },
+        None,
+        [
+            [
+                MACHINE,
+                _reading(["Machine", "Day"], links=[]),
+                pick("no-key", "Repair", [], "choose-key", key=["id"]),
+            ]
+        ],
+    ),
     "broken": ({"Shop": [*SHOPS[:3], "s2,big,extra", *SHOPS[4:]]}, [], [[]]),
     "empty": ({}, None, [[]]),
 }
@@ -143,4 +159,8 @@ def test_the_cases_have_what_the_windows_tests_need(tmp_path):
     assert [check("nokeys", i)["ready"] for i in range(8)] == [False] * 3 + [True] * 3 + [False, True]
     assert check("nokeys", 3)["links"][0]["by"] == "proposed"
     assert check("unlinked")["ready"] and [len(k["if_not_a_link"]) for k in check("unlinked")["links"]] == [1, 1]
+    assert [[("also_in" in c) for c in k["if_not_a_link"]] for k in check("twolinks")["links"]] == [
+        [True],
+        [True, False],
+    ]
     assert check("broken")["files_not_read"][0]["line"] == 4

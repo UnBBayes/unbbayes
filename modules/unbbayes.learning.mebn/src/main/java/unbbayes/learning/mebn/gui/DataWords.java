@@ -156,7 +156,7 @@ final class DataWords {
 		List<String> learned = new ArrayList<String>();
 		StringBuilder free = new StringBuilder();
 		for (JSONObject c : TablesCheck.objects(link.getJSONArray("if_not_a_link"))) {
-			if (c.getBoolean("learn")) {
+			if (c.getBoolean("learn") && !c.has("also_in")) { // saying no to this link alone is enough
 				learned.add(c.getString("column"));
 			}
 			free.append(free.length() == 0 ? "" : " ").append(asColumn(c));
@@ -171,6 +171,18 @@ final class DataWords {
 		String name = c.getString("column");
 		if (!c.getBoolean("learn")) {
 			return format("stillNotLearned", name, get("why." + c.getString("reason")));
+		}
+		if (c.has("also_in")) {
+			List<JSONObject> also = TablesCheck.objects(c.getJSONArray("also_in"));
+			List<String> to = new ArrayList<String>();
+			for (JSONObject k : also) {
+				if (!to.contains(k.getString("references"))) {
+					to.add(k.getString("references"));
+				}
+			}
+			JSONObject alone = new JSONObject(c.toString());
+			alone.remove("also_in");
+			return format(also.size() == 1 ? "alsoInOne" : "alsoInMany", name, listed(to), asColumn(alone));
 		}
 		int other = c.optInt("other"), different = c.getInt("different");
 		return "number".equals(c.getString("treat")) ? format("learnedNumber", name) : other > 0 ? format("learnedOther", name, different - other, other) : format("learnedValues", name, different);

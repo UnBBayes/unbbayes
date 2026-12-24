@@ -141,7 +141,8 @@ final class DataPage extends JPanel {
 			}
 		}
 		List<JSONObject> all = reading.list("tables");
-		return problems.isEmpty() ? say.format("dataFine", say.size(reading)) : say.format("dataCheck", problems.size(), in.size() > 3 ? say.format("tablesOf", in.size()) : say.listed(in));
+		int waiting = reading.waiting();
+		return problems.isEmpty() ? waiting > 0 ? say.format("dataWaits", say.size(reading), waiting) : say.format("dataFine", say.size(reading)) : say.format("dataCheck", problems.size(), in.size() > 3 ? say.format("tablesOf", in.size()) : say.listed(in));
 	}
 
 	/** @return whether the next step can be opened */
@@ -217,7 +218,8 @@ final class DataPage extends JPanel {
 		}
 		List<String> keys = shown.withoutKey();
 		int n = shown.toCheck().size();
-		return !keys.isEmpty() ? say.format("dataKeysFirst", say.listed(keys), keys.size()) : n > 0 ? say.format("dataDecide", n) : say.get("dataLine");
+		return !keys.isEmpty() ? say.format("dataKeysFirst", say.listed(keys), keys.size()) : n > 0 ? say.format("dataDecide", n)
+				: shown.waiting() > 0 ? say.format("dataWait", shown.waiting()) : say.get("dataLine");
 	}
 
 	private static JPanel top(JComponent... parts) {
