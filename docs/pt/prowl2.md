@@ -326,13 +326,12 @@ carrega o mesmo arquivo de cena, confere os dois números e os compara com um c�
 
 ## Problemas conhecidos
 
+- **Salve uma cópia antes de mudar condições.** Um modelo num formato PR-OWL 2 pode perder partes da condição de um nó de contexto
+  quando você o salva: uma entidade, `= true` ou as variáveis de ∀ e ∃. Com ∃, o modelo é salvo, mas o arquivo não abre mais
+  ([#3564](https://github.com/UnBBayes/unbbayes/issues/3564)). O MEBN 1.24.0 corrige isso só para arquivos `.ubf` em PR-OWL 1.
 - [#602](https://github.com/UnBBayes/unbbayes/issues/602): na interface em português, o leitor, a base de
   conhecimento e as abas do PR-OWL 2 continuam com os nomes em inglês; no tema escuro, os parâmetros do
   raciocinador em Opções para MEBN ficam num painel branco.
-- [#573](https://github.com/UnBBayes/unbbayes/issues/573): no tema escuro, alguns textos do MEBN são difíceis
-  de ler (a caixa Descrição, os rótulos dos argumentos do diálogo Query).
-- [#557](https://github.com/UnBBayes/unbbayes/issues/557): o algoritmo de SSBN imprime um longo rastro na saída
-  padrão (no terminal em que você abriu o UnBBayes).
 - Os botões do MEBN têm ícones e não têm texto; pare o mouse sobre um botão para ver o nome dele.
 
 ## Próximos passos

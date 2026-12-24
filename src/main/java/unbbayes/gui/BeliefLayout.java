@@ -226,6 +226,14 @@ final class BeliefLayout {
 				}
 			}
 		}
+		for (Route route : routes) { // straight down to the end of its own row, so that it can't turn behind a taller card beside its own
+			for (Node beside : rows.get(rowOf.get(route.parent))) {
+				route.y = Math.max(route.y, boxes.get(beside).getMaxY());
+			}
+			if (route.y > boxes.get(route.parent).getMaxY()) {
+				route.path.lineTo(route.x, route.y);
+			}
+		}
 		for (int row = 1; row < rows.size() - 1; row++) {
 			List<Route> passing = new ArrayList<Route>();
 			for (Route route : routes) {

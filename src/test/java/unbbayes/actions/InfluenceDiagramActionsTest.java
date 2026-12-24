@@ -352,7 +352,7 @@ public class InfluenceDiagramActionsTest extends ActionTestSupport {
 		assertEquals("yes", drug.getString("best"));
 		ActionResult result = actions.run(session, "expected_utilities", null);
 		assertTrue(result.getSummary(), result.getSummary().startsWith(
-				"Best option for Drug: yes. Impossible with this evidence, so without an expected utility: Drug = no."));
+				"Equally good best options for Drug: yes, half. Impossible with this evidence, so without an expected utility: Drug = no."));
 
 		ok("remove_edge", "{'from': 'Drug', 'to': 'Reaction'}");
 		ok("add_edge", "{'from': 'Drug', 'to': 'Reaction'}");

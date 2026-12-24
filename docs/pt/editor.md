@@ -210,7 +210,12 @@ Na árvore de evidências:
 Depois clique em **Propagar as evidências** (ou tecle Ctrl + P). Para informar mais evidências, repita e propague de
 novo.
 
-Num diagrama de influência, algumas opções de uma decisão aparecem sem número:
+Num diagrama de influência, uma decisão mostra a utilidade esperada de cada opção.
+Numa decisão que vem depois de outra ainda em aberto, o número de uma opção é a maior utilidade esperada que você ainda
+pode alcançar se ficar com essa opção desde já, não importa o que descubra antes, e escolher a melhor opção em todas as
+outras decisões. Tome as decisões na ordem delas, e cada uma mostra o que escolher naquele momento.
+
+Algumas opções aparecem sem número:
 
 - **impossível**: a opção não pode ser verdadeira junto com as evidências e por isso não tem utilidade esperada. A linha
   de status também avisa.

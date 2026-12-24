@@ -798,7 +798,7 @@ public class GuiResources_pt extends ListResourceBundle {
 		{"nodeListFilter", "Filtrar nós"},
 		{"nodeListEmpty", "Nenhum nó ainda."},
 		{"nodeListNoMatch", "Nenhum nó corresponde a \"{0}\""},
-		{"nodeValuesAll", "Mostrar as {0}"},
+		{"nodeValuesAll", "Mostrar tudo ({0})"},
 		{"nodeObserved", "observado"},
 		{"nodeValuesTakeBack", "Retirar {0}"},
 		{"zoomBoxIn", "Ampliar"},
