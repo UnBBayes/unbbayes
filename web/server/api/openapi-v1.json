@@ -53,6 +53,7 @@
               "storage_limit",
               "timeout",
               "too_large",
+              "unauthenticated",
               "unknown_action",
               "unknown_arc",
               "unknown_data",
@@ -264,6 +265,13 @@
           "name"
         ],
         "type": "object"
+      }
+    },
+    "securitySchemes": {
+      "accessToken": {
+        "description": "On a server with sign-in, a personal access token, ubb_pat_..., made on the account page. Its scope is read, or write, which includes read; for anything else it answers 403 forbidden_role. One that is wrong, expired or revoked answers 401 unauthenticated, and never as if it were not there. A server without sign-in ignores it.",
+        "scheme": "bearer",
+        "type": "http"
       }
     }
   },
@@ -1699,6 +1707,12 @@
       }
     }
   },
+  "security": [
+    {},
+    {
+      "accessToken": []
+    }
+  ],
   "servers": [
     {
       "description": "This server",
