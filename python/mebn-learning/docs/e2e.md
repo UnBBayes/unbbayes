@@ -54,7 +54,7 @@ Object: 60, which gives 60 + 120 rows
 ```
 
 The arcs are those of [coverage](coverage.md). An entity type gives the rows of its own table, then those of each table of tuples or pairs that
-starts with it ([sampling](sampling.md#what-is-written-in-out)). Without `--population`, the rows are left out.
+starts with it ([sampling](sampling.md)). Without `--population`, the rows are left out.
 
 With `--progress json`, the same is the `detail` of the step `describe` ([events](events.md)): `attributes` (their names), `arcs` and `learnable`
 (how many), `not_learnable` (for each other arc: `child`, `parent`, `arc`, `reason` and `code`) and `things` (for each type: `type`, `many` and
