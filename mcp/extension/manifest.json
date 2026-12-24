@@ -4,7 +4,7 @@
   "display_name": "UnBBayes",
   "version": "1.1.0",
   "description": "Build, open, query and save Bayesian networks with UnBBayes. Every probability comes from exact inference, not from the model.",
-  "long_description": "UnBBayes is an open-source Java library and studio for Bayesian networks and influence diagrams. This extension runs its MCP server on your computer, so Claude can open the networks in a folder you choose, describe them, set evidence, compute exact posterior probabilities with the junction tree algorithm, check d-separation, compute expected utilities, and build or edit networks (with undo and redo). The server makes no network calls and calls no language model: the numbers come from UnBBayes. It needs Java 17 or later on your computer.",
+  "long_description": "UnBBayes is an open-source Java library and studio for Bayesian networks and influence diagrams. This extension runs its MCP server on your computer, so Claude can open the networks in a folder you choose, describe them, set evidence, compute exact posterior probabilities with the junction tree algorithm, check d-separation, compute expected utilities, build or edit networks (with undo and redo), and learn a network or its tables from your data. The server makes no network calls and calls no language model: the numbers come from UnBBayes. It needs Java 17 or later on your computer.",
   "author": {
     "name": "UnBBayes contributors",
     "url": "https://github.com/UnBBayes/unbbayes"
@@ -68,6 +68,9 @@
     { "name": "expected_utilities", "description": "Compute the expected utility of each decision option." },
     { "name": "evaluate", "description": "Evaluate how well evidence nodes identify a target: confusion matrix, PCC and the value of each node." },
     { "name": "check_network", "description": "List problems in a network (default tables, extreme probabilities, cut-off nodes, ...) with a fix for each." },
+    { "name": "load_data", "description": "Keep a data set (rows, or a file from the networks folder) to learn from." },
+    { "name": "learn_network", "description": "Learn a network's arcs and tables from the data." },
+    { "name": "fit_cpts", "description": "Learn the tables from the data, keeping the arcs." },
     { "name": "undo", "description": "Undo the last change to a network." },
     { "name": "redo", "description": "Redo the last undone change." },
     { "name": "batch", "description": "Run several actions as one step that undo reverts at once." },
