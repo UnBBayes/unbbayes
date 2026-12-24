@@ -78,7 +78,6 @@ import unbbayes.gui.TextTabs;
 import unbbayes.gui.TitleLine;
 import unbbayes.gui.mebn.FormulaQuestion;
 import unbbayes.gui.mebn.MEBNGraphPane;
-import unbbayes.gui.mebn.MTheoryViewPane;
 import unbbayes.gui.mebn.TablesLeft;
 import unbbayes.gui.mebn.cpt.OpenTables;
 import unbbayes.gui.mebn.plugin.EditorContext;
@@ -145,7 +144,7 @@ public class MEBNEditor extends JPanel {
 		APPLY, DISCARD, CANCEL
 	}
 
-	private static final String CANVAS = "canvas", EMPTY = "empty", MODEL = "model", MAP = "map";
+	private static final String CANVAS = "canvas", EMPTY = "empty", MAP = "map";
 
 	/** How many tables the question about them names; more would make it too high. */
 	private static final int TABLES_NAMED = 5;
@@ -207,10 +206,11 @@ public class MEBNEditor extends JPanel {
 			}
 		}
 	};
-	/** The view that the header's switch chose: the columns, or the classic MTheory view. */
-	private final CardLayout viewCards = new CardLayout();
-	private final JPanel view = new JPanel(viewCards);
-	private final JPanel map = new JPanel(new BorderLayout());
+	private final MapView map;
+	/** Whether the inspector was open when the map came; it has room for more without it. */
+	private boolean openBeforeMap;
+	/** Whether nodes were moved apart in an MFrag that was first selected on the map. */
+	private boolean movedBehindMap;
 	private final ClassicViews classic;
 	/** Asks a question that a yes or a no answers. */
 	/** Answers the questions before something is lost; null asks the user. */
@@ -296,8 +296,8 @@ public class MEBNEditor extends JPanel {
 		context = new PluginContext(controller, words, new PluginHost());
 		header = new Header(words);
 
-		classic = new ClassicViews(controller.getModelController(), () -> SwingUtilities.getWindowAncestor(this),
-				() -> header.views.setSelectedIndex(0));
+		classic = new ClassicViews(controller.getModelController(), () -> SwingUtilities.getWindowAncestor(this));
+		map = new MapView(words, new MapCommands());
 
 		controller.beforeDeleting(classic::closeTable);
 
@@ -343,6 +343,7 @@ public class MEBNEditor extends JPanel {
 		canvasPage.add(canvasScroll, BorderLayout.CENTER);
 		centre.add(canvasPage, CANVAS);
 		centre.add(new EmptyModelPage(words, this::addMFrag, openExample), EMPTY);
+		centre.add(map, MAP);
 
 		inspector.setName("inspector");
 		status.setName("statusLine");
@@ -352,9 +353,7 @@ public class MEBNEditor extends JPanel {
 		notices.setLayout(new BoxLayout(notices, BoxLayout.Y_AXIS));
 		top.add(notices, BorderLayout.CENTER);
 		page.add(top, BorderLayout.NORTH);
-		view.add(columns, MODEL);
-		view.add(map, MAP);
-		page.add(view, BorderLayout.CENTER);
+		page.add(columns, BorderLayout.CENTER);
 		header.views.addChangeListener(e -> showView());
 		header.ask.addActionListener(e -> openAsk());
 		header.more.addActionListener(e -> moreMenu().show(header.more, 0, header.more.getHeight()));
@@ -371,7 +370,7 @@ public class MEBNEditor extends JPanel {
 		askWithEnter();
 		inspector.addCloseListener(e -> leaveAsk(true));
 		moveWithArrows();
-		PartKeys.install(this, header, sideBar, toolPlace, canvasScroll, inspector);
+		PartKeys.install(this, header, sideBar, toolPlace, canvasScroll, map, inspector);
 		status.setText(words.get("ready"));
 		showPlugins();
 		tellNodes(context);
@@ -438,11 +437,10 @@ public class MEBNEditor extends JPanel {
 		}
 	}
 
-	/** Shows the buttons of what no longer fits beside the canvas. The map has the whole width, so it needs none. */
+	/** Shows the buttons of what no longer fits beside the canvas or the map. */
 	private void showColumnButtons() {
-		boolean model = header.views.getSelectedIndex() != 1;
-		header.showList(model && columns.isListFolded(), columns.isListOpen());
-		header.showDetails(model && columns.isPanelFolded() && controller.getCurrentMFrag() != null, columns.isPanelOpen());
+		header.showList(columns.isListFolded(), columns.isListOpen());
+		header.showDetails(columns.isPanelFolded() && controller.getCurrentMFrag() != null, columns.isPanelOpen());
 		// The columns fold in the middle of a layout, when the header has had its turn. Asked of the whole page: what holds the
 		// header waits for a layout already, so a request of the header's would stop there.
 		SwingUtilities.invokeLater(page::revalidate);
@@ -517,14 +515,70 @@ public class MEBNEditor extends JPanel {
 	}
 
 	private void showView() {
-		showColumnButtons();
-		if (header.views.getSelectedIndex() == 1) {
-			map.removeAll(); // the classic view reads the model again each time
-			map.add(classic.mtheory(), BorderLayout.CENTER);
-			viewCards.show(view, MAP);
+		showCentre();
+		if (isMap()) {
+			map.open(getModel().getDomainMFragList());
+			markOnMap();
+			openBeforeMap = columns.isPanelOpen();
+			columns.setPanelOpen(false); // what is selected, or Enter in the side bar, opens it again
+			sayMap();
 		} else {
-			viewCards.show(view, MODEL);
-			redraw(); // the MTheory view moved nodes, if the user did
+			if (openBeforeMap && controller.getCurrentMFrag() != null) {
+				columns.setPanelOpen(true);
+			}
+			openBeforeMap = false;
+			say(words.get(movedBehindMap ? "nodesMovedApart" : "ready"));
+			movedBehindMap = false;
+		}
+		showColumnButtons();
+	}
+
+	private boolean isMap() {
+		return header.views.getSelectedIndex() == 1;
+	}
+
+	/** Shows the canvas or the map; an empty model has one page for both. */
+	private void showCentre() {
+		cards.show(centre, controller.getCurrentMFrag() == null ? EMPTY : isMap() ? MAP : CANVAS);
+	}
+
+	/** The map marks the MFrag that is selected, or the one with the selected nodes. */
+	private void markOnMap() {
+		Object selection = controller.getSelection();
+		map.select(selection == getModel() ? null : controller.getCurrentMFrag());
+	}
+
+	private void sayMap() {
+		int residents = getModel().getDomainMFragList().stream().mapToInt(mfrag -> mfrag.getResidentNodeList().size()).sum();
+		say(controller.getCurrentMFrag() == null ? words.get("ready")
+				: words.get("mapStatus", mfragCount(), words.count("mapResidents", residents)));
+	}
+
+	/** Not while a question is being answered: then the status line says how far it is. */
+	private void say(String text) {
+		if (!isPaused()) {
+			status.setText(text);
+		}
+	}
+
+	/** What the map asks for. */
+	private class MapCommands implements MapView.Commands {
+
+		@Override
+		public void select(MFrag mfrag) {
+			canvas.quietly(() -> MEBNEditor.this.open(mfrag));
+		}
+
+		@Override
+		public void open(MFrag mfrag) {
+			select(mfrag);
+			header.views.setSelectedIndex(0);
+			canvas.requestFocusInWindow();
+		}
+
+		@Override
+		public void savePicture() {
+			classic.savePicture(map.picture());
 		}
 	}
 
@@ -532,7 +586,13 @@ public class MEBNEditor extends JPanel {
 	JPopupMenu moreMenu() {
 		JPopupMenu menu = new JPopupMenu();
 		menu.setName("moreMenu");
-		item(menu, "savePicture", () -> classic.savePicture(shownPicture())).setEnabled(controller.getCurrentMFrag() != null);
+		item(menu, "savePicture", () -> {
+			if (isMap()) {
+				classic.savePicture(map.picture());
+			} else {
+				classic.savePicture(canvas);
+			}
+		}).setEnabled(controller.getCurrentMFrag() != null && (!isMap() || map.hasPicture()));
 		JMenuItem options = item(menu, "options", this::showOptions);
 		if (isPaused()) {
 			options.setEnabled(false);
@@ -547,10 +607,6 @@ public class MEBNEditor extends JPanel {
 		item.addActionListener(e -> action.run());
 		menu.add(item);
 		return item;
-	}
-
-	private GraphPane shownPicture() {
-		return header.views.getSelectedIndex() == 1 ? ((MTheoryViewPane) map.getComponent(0)).getGraphPane() : canvas;
 	}
 
 	private void showOptions() {
@@ -753,6 +809,17 @@ public class MEBNEditor extends JPanel {
 		@Override
 		public String problemOf(Node node) {
 			return Part.of(node) == Part.CONTEXT ? nodeEdits.getConditions().problemOf((ContextNode) node) : null;
+		}
+
+		@Override
+		public boolean isOnMap(MFrag mfrag) {
+			return map.isShown(mfrag);
+		}
+
+		@Override
+		public void showOnMap(MFrag mfrag, boolean shown) {
+			map.setShown(mfrag, shown);
+			markOnMap();
 		}
 
 		@Override
@@ -1160,6 +1227,9 @@ public class MEBNEditor extends JPanel {
 
 	private void readModel() {
 		tree.setModel(getModel());
+		if (isMap()) {
+			map.read(getModel().getDomainMFragList());
+		}
 		variableTree.setModel(getModel());
 		entityTree.readModel();
 		evidenceTree.readModel();
@@ -1189,7 +1259,7 @@ public class MEBNEditor extends JPanel {
 			redraw();
 		}
 		MFrag mfrag = controller.getCurrentMFrag();
-		cards.show(centre, mfrag == null ? EMPTY : CANVAS);
+		showCentre();
 		if (mfrag != null) {
 			title.setTitle(getModel().getName(), mfrag.getName(), summary(mfrag));
 		}
@@ -1211,7 +1281,7 @@ public class MEBNEditor extends JPanel {
 		shownSelection = selection;
 		shownMFrag = mfrag;
 		// a closed inspector is back on the next selection, but it never covers the canvas by itself
-		if (another && !first && !columns.isPanelFolded()) {
+		if (another && !first && !columns.isPanelFolded() && !isMap()) {
 			columns.setPanelOpen(true);
 		}
 		if (mfrag == null) {
@@ -1221,6 +1291,9 @@ public class MEBNEditor extends JPanel {
 			columns.setPanelOpen(false); // an empty model has nothing to say
 		}
 		showColumnButtons();
+		if (isMap()) {
+			markOnMap();
+		}
 		if (edited) {
 			context.tell(EditorContextListener::modelChanged);
 		}
@@ -1462,8 +1535,8 @@ public class MEBNEditor extends JPanel {
 
 	/** Opens the <i>Ask a question</i> panel in the inspector's place, about the resident node that is selected, if one is. */
 	void openAsk() {
-		if (header.views.getSelectedIndex() == 1) {
-			header.views.setSelectedIndex(0); // the map has the inspector's place
+		if (isMap()) {
+			header.views.setSelectedIndex(0); // a question is about a node, which is on the canvas
 		}
 		if (queryPanel == null) {
 			queryPanel = new QueryPanel(words, evidence, entities, new QueryCommands());
@@ -2544,6 +2617,11 @@ public class MEBNEditor extends JPanel {
 		return topTabs;
 	}
 
+	/** @return the map, also while another view shows */
+	MapView getMap() {
+		return map;
+	}
+
 	ClassicViews getClassicViews() {
 		return classic;
 	}
@@ -2758,7 +2836,11 @@ public class MEBNEditor extends JPanel {
 			seen.put(mfrag, now);
 			nodesPlaced();
 			if (moved && known == null) {
-				status.setText(words.get("nodesMovedApart"));
+				if (isMap()) {
+					movedBehindMap = true; // it is about what the canvas shows, so it is said there
+				} else {
+					status.setText(words.get("nodesMovedApart"));
+				}
 			}
 		}
 

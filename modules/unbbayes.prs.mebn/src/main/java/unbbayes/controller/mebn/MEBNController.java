@@ -2382,6 +2382,16 @@ public class MEBNController extends NetworkController implements IMEBNMediator, 
 	 * @see unbbayes.controller.INetworkMediator#saveNetImage()
 	 */
 	public void saveNetImage(GraphPane pane) {
+		saveImage(pane.getGraphViewport(), new Dimension((int) pane.getBiggestPoint().x, (int) pane.getBiggestPoint().y));
+	}
+
+	/**
+	 * Asks for a file and saves in it what a component paints.
+	 *
+	 * @param comp the component, which doesn't have to be on the screen
+	 * @param size how large the picture is
+	 */
+	public void saveImage(Component comp, Dimension size) {
 		String images[] = { "PNG", "JPG", "GIF", "BMP" };
 		JFileChooser chooser = new JFileChooser(FileHistoryController.getInstance().getCurrentDirectory());
 		chooser.setMultiSelectionEnabled(false);
@@ -2391,11 +2401,9 @@ public class MEBNController extends NetworkController implements IMEBNMediator, 
 
 		int opcao = chooser.showSaveDialog(getScreen());
 		if (opcao == JFileChooser.APPROVE_OPTION) {
-			Rectangle r = new Rectangle(0, 0, (int) pane.getBiggestPoint().x, (int) pane.getBiggestPoint().y);
-			Component comp = pane.getGraphViewport();
 			File file = new File(chooser.getSelectedFile().getPath());
 
-			boolean imageSaved = saveComponentAsImage(comp, r.width, r.height, file);
+			boolean imageSaved = saveComponentAsImage(comp, size.width, size.height, file);
 
 			if (imageSaved) {
 				FileHistoryController.getInstance().setCurrentDirectory(chooser.getCurrentDirectory());

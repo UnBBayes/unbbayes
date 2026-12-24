@@ -231,9 +231,8 @@ public class EditorWindowTest {
 			button("details").doClick();
 			assertFalse("one at a time", button("list").isSelected());
 			button("viewMap").doClick();
-			assertFalse("the map has the whole width", button("list").isVisible() || button("details").isVisible());
+			assertTrue("the map has the side bar too", button("list").isVisible() && button("details").isVisible());
 			button("viewModel").doClick();
-			assertTrue(button("list").isVisible() && button("details").isVisible());
 			return null;
 		});
 		width(1280);
