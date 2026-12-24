@@ -233,10 +233,10 @@ ser suspeita.
 ### Conecte
 
 Clique no botão de engrenagem da barra de ferramentas, **Abrir Opções para MEBN** (*Open MEBN Options*). Na aba
-**Base de Conhecimento** (*Knowledge Base*), selecione **Triplestore Reasoner**. Em Connection Configuration,
-informe a **Database URL** `http://localhost:7200/` e o **Repository Name** `procurement`, e clique em
-**Connect**. Uma mensagem diz "Conexão feita com sucesso." e o estado passa a ON, em verde. Clique em
-**Confirmar** (*Confirm*).
+**Base de Conhecimento** (*Knowledge Base*), selecione **Triplestore Reasoner**. Logo abaixo,
+informe a URL do banco de dados (*Database URL*), `http://localhost:7200/`, e o nome do repositório (*Repository
+name*), `procurement`, e clique em **Conectar** (*Connect*). Uma mensagem diz "Conexão feita com sucesso.", e o
+estado ao lado do botão também mostra a conexão. Clique em **Confirmar** (*Confirm*).
 
 ![Opções para MEBN, aba Base de Conhecimento: Triplestore Reasoner selecionado; abaixo, Connection Configuration com Database URL http://localhost:7200/, Repository Name procurement, um botão Connect e um estado ON em verde](../assets/tutorials/prowl2-rl-pt/light/03-knowledge-base.png#only-light)
 ![Opções para MEBN, aba Base de Conhecimento: Triplestore Reasoner selecionado; abaixo, Connection Configuration com Database URL http://localhost:7200/, Repository Name procurement, um botão Connect e um estado ON em verde](../assets/tutorials/prowl2-rl-pt/dark/03-knowledge-base.png#only-dark)
