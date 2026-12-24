@@ -68,7 +68,7 @@ jobs:
             unzip -q -o baseline.zip baseline.json
           fi
           echo "Build: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$RUN_ID" >> "$GITHUB_STEP_SUMMARY"
-          python3 tools/ci/time_guard.py --baseline baseline.json --run run --summary "$GITHUB_STEP_SUMMARY"
+          python3 tools/ci/time_guard.py --baseline baseline.json --run run --newest newest --summary "$GITHUB_STEP_SUMMARY"
 
   baseline:
     if: github.event_name != 'workflow_run'

@@ -3888,6 +3888,7 @@ public class OWLAPICompatiblePROWL2IO
 		if (!matcher.matches()) {
 			throw new IllegalArgumentException("Invalid name: " + mebn.getName());
 		}
+		FormulaCheck.check(mebn); // before anything is changed (#3256)
 
 		resetCache();
 
@@ -4035,13 +4036,7 @@ public class OWLAPICompatiblePROWL2IO
 		this.checkConditionsKept(mebn, ontology);
 
 		// save the ontology itself as owl xml file
-		try {
-			ontology.getOWLOntologyManager().saveOntology(ontology, getOntologyFormatFactory().createFormat(),
-					IRI.create(file));
-		} catch (OWLOntologyStorageException e) {
-			// perform exception translation to match method signature
-			throw new IOMebnException(e);
-		}
+		writeOntology(file, ontology);
 
 		// mark it as the last used ontology
 		this.setLastOWLOntology(ontology);
@@ -7910,6 +7905,18 @@ public class OWLAPICompatiblePROWL2IO
 		}
 	}
 
+	/** Writes the ontology to the file. If this fails, the old file is as it was (#3256). */
+	private void writeOntology(File file, OWLOntology ontology) throws IOException {
+		KeepOldFile.write(file, out -> {
+			try {
+				ontology.getOWLOntologyManager().saveOntology(ontology, getOntologyFormatFactory().createFormat(), out);
+			} catch (OWLOntologyStorageException e) {
+				// perform exception translation to match method signature
+				throw new IOMebnException(e);
+			}
+		});
+	}
+
 	/**
 	 * Saves a classic Bayes net in PR-OWL2-SSBN format.
 	 * 
@@ -8041,13 +8048,7 @@ public class OWLAPICompatiblePROWL2IO
 		saveBN(ontology, net, ssbn);
 
 		// save the ontology itself as owl xml file
-		try {
-			ontology.getOWLOntologyManager().saveOntology(ontology, getOntologyFormatFactory().createFormat(),
-					IRI.create(file));
-		} catch (OWLOntologyStorageException e) {
-			// perform exception translation to match method signature
-			throw new IOMebnException(e);
-		}
+		writeOntology(file, ontology);
 
 		// mark it as the last used ontology
 		this.setLastOWLOntology(ontology);

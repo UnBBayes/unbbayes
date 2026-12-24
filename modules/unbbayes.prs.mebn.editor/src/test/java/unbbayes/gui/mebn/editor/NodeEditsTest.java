@@ -190,6 +190,11 @@ public class NodeEditsTest {
 		assertFalse("Hi is the child's own state there", edits.tablesWith(danger, hi).contains(child));
 		child.setTableFunction("if any s have ( DangerToSelf = Low [ this isn't a table");
 		assertTrue("nobody can tell", edits.tablesWith(danger, low).contains(child));
+		child.setTableFunction("lpd2 case { any { s : DangerToSelf(s, t) = Low } -> Hi; else -> Odd }");
+		assertTrue("LPD 2", edits.tablesWith(danger, low).contains(child));
+		assertFalse(edits.tablesWith(danger, hi).contains(child));
+		child.setTableFunction("lpd2 case { any { s : DangerToSelf(s, t) = Low");
+		assertTrue(edits.tablesWith(danger, low).contains(child));
 	}
 
 	@Test
@@ -228,6 +233,12 @@ public class NodeEditsTest {
 				+ "[ if any st have ( OperatorSpecies = Klingon ) [ Hi = 1 ] else [ Low = 1 ] ] else [ Un = 1 ]");
 		assertEquals(4, NodeEdits.casesOf(danger));
 		danger.setTableFunction("if any");
+		assertEquals(-1, NodeEdits.casesOf(danger));
+		danger.setTableFunction("lpd2 { rest }");
+		assertEquals("LPD 2", 1, NodeEdits.casesOf(danger));
+		danger.setTableFunction("lpd2 case { any { st : HarmPotential(st, t) } -> case { parent_count > 2 -> Un; else -> Hi }; else -> Low }");
+		assertEquals(3, NodeEdits.casesOf(danger));
+		danger.setTableFunction("lpd2 case {");
 		assertEquals(-1, NodeEdits.casesOf(danger));
 	}
 

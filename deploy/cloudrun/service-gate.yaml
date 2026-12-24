@@ -52,7 +52,7 @@ spec:
               value: with-sign-in
             - name: UNBBAYES_WEB_LIST_NETWORKS       # no sign-in: a network is as private as its id, so the list shows only the gallery (#1332)
               value: gallery
-            - name: UNBBAYES_WEB_API_V1_ENABLED      # no sign-in yet: REST v1 stays off here until Web 1.2.0 brings login (ADR #1315 section 7, #1463)
+            - name: UNBBAYES_WEB_API_V1_ENABLED      # off without sign-in; deploy.sh turns both on together (#3696, docs/design/rest-v1.md section 7)
               value: "false"
             - name: JAVA_TOOL_OPTIONS                # Java takes a quarter of the container's memory unless told; the rest is for its threads and buffers (#3592)
               value: -XX:MaxRAMPercentage=55

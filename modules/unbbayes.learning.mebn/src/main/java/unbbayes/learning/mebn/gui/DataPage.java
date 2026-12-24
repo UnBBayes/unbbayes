@@ -376,7 +376,7 @@ final class DataPage extends JPanel {
 			return cards;
 		}
 		for (JSONObject f : shown.list("files_not_read")) {
-			String why = f.optString("reason");
+			String why = say.reason(f);
 			cards.add(Ui.card(true, heading(say.format("fileUnread", f.getString("file"))), Ui.gap(4), indented(f.isNull("line") ? why : say.format("fileLine", f.getInt("line"), why), "why")));
 		}
 		if (!cards.isEmpty()) {
@@ -704,21 +704,8 @@ final class DataPage extends JPanel {
 		return Ui.column(Ui.row(0, show(say.format("showProblems", shown.toCheck().size()), "showProblems", View.PROBLEMS)), Ui.gap(6), box);
 	}
 
-	private static JTable styled(JTable table, String name, String spoken, int rowHeight, int... widths) {
-		CanvasPalette p = Ui.palette();
-		table.setName(name);
-		table.getAccessibleContext().setAccessibleName(spoken);
-		table.setRowHeight(rowHeight);
-		table.setShowVerticalLines(false);
-		table.setShowHorizontalLines(true);
-		table.setGridColor(p.divider());
-		table.setBackground(p.nodeFill());
-		table.setForeground(p.text());
-		table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
-		table.setSelectionBackground(p.selectionFill());
-		table.setSelectionForeground(p.text());
-		table.getTableHeader().setReorderingAllowed(false);
-		table.getTableHeader().setDefaultRenderer(new Ui.HeadCell());
+	private static JTable styled(Ui.RowTable table, String name, String spoken, int rowHeight, int... widths) {
+		table.style(name, spoken, rowHeight, widths);
 		table.setDefaultRenderer(Object.class, new DefaultTableCellRenderer() {
 			private static final long serialVersionUID = 1L;
 
@@ -736,9 +723,6 @@ final class DataPage extends JPanel {
 				return this;
 			}
 		});
-		for (int i = 0; i < widths.length; i++) {
-			table.getColumnModel().getColumn(i).setPreferredWidth(widths[i]);
-		}
 		return table;
 	}
 

@@ -48,6 +48,10 @@ def run(id_, rest_secs, last_end):
 class ParseTest(unittest.TestCase):
     def test_classes_with_their_module(self):
         got = cb.parse_surefire(LOG)
+        # a line as in Build 51629401768: LaTeX's own message came right behind the class
+        stuck = LOG.replace("in unbbayes.learning.TanWithoutBSearchTest", "in unbbayes.learning.TanWithoutBSearchTestERROR: Can't use the class")
+        self.assertNotEqual(LOG, stuck)
+        self.assertEqual(got, cb.parse_surefire(stuck))
         self.assertEqual([
             ("unbbayes.learning", "unbbayes.learning.TanWithoutBSearchTest", 0.96, 1),
             ("unbbayes.learning", "unbbayes.learning.bench.DefaultLearnerShdTest", 2.182, 3),
@@ -373,6 +377,55 @@ class CacheTest(unittest.TestCase):
             with contextlib.redirect_stderr(err):
                 self.assertEqual(1, cb.main(["report", "--cache", os.path.join(d, "none")]))
             self.assertIn("run collect first", err.getvalue())
+
+
+class Newest(unittest.TestCase):
+    """Which Builds of main the guard's second look reads."""
+
+    def pick(self, listing, shards, n=2, look_back=60):
+        """`listing`: (id, ended at, the shards that ran[, branch]); the pull request's Build started at 12:00."""
+        def job(name, ran=True):
+            return {"id": 1, "name": name, "created_at": "2026-12-24T12:00:00Z", "started_at": "2026-12-24T12:00:05Z",
+                    "completed_at": "2026-12-24T12:01:00Z", "conclusion": "success" if ran else "skipped", "status": "completed"}
+        rows = [{"id": r[0], "event": "merge_group", "conclusion": "success", "updated_at": f"2026-12-24T{r[1]}:00Z",
+                 "head_branch": r[3] if len(r) > 3 else "gh-readonly-queue/main/pr-1"} for r in listing]
+        asked = []
+
+        def gh(path):
+            if "/jobs?" not in path:
+                self.assertIn("event=merge_group&status=success", path)
+                self.assertIn("created=%3C%3D2026-12-24T12:00:00Z", path)
+                return {"workflow_runs": rows}
+            rid = int(path.split("/runs/")[1].split("/")[0])
+            asked.append(rid)
+            jobs = [job("route")] + [job(f"modules shard ({s})") for s in next(r[2] for r in listing if r[0] == rid)]
+            return {"jobs": jobs, "total_count": len(jobs)}
+        real = cb.gh_json, cb.save_logs
+        cb.gh_json, cb.save_logs = gh, lambda *a: 1
+        try:
+            with tempfile.TemporaryDirectory() as d:
+                with open(os.path.join(d, "jobs.json"), "w", encoding="utf-8") as f:
+                    json.dump({"jobs": [job("build")]}, f)
+                got = [int(os.path.basename(x)) for x in cb.newest(d, shards, os.path.join(d, "main"), n, look_back)]
+                self.assertEqual(sorted(got), sorted(int(x) for x in os.listdir(os.path.join(d, "main"))) if got else [])
+                return got, asked
+        finally:
+            cb.gh_json, cb.save_logs = real
+
+    def test_the_newest_that_ended_before_the_build_started_oldest_first(self):
+        got, asked = self.pick([(1, "11:10", ["rest"]), (4, "12:30", ["rest"]), (2, "11:20", ["rest"]), (3, "11:30", ["rest"])], ["rest"])
+        self.assertEqual([2, 3], got)
+        self.assertEqual([3, 2], asked, "no call for a Build that isn't needed")
+
+    def test_it_goes_further_back_for_a_shard_that_the_newest_did_not_run(self):
+        runs = [(1, "11:10", ["protege"]), (2, "11:20", ["rest"]), (3, "11:30", ["protege"]), (4, "11:40", ["rest"]), (5, "11:50", ["rest"])]
+        self.assertEqual([1, 3, 4, 5], self.pick(runs, ["protege"])[0])
+        self.assertEqual([4, 5], self.pick(runs, ["protege"], look_back=2)[0])
+
+    def test_builds_without_tests_and_other_branches_don_t_count(self):
+        runs = [(1, "11:10", ["rest"]), (2, "11:20", []), (3, "11:30", ["rest"], "gh-readonly-queue/release/pr-1")]
+        self.assertEqual([1], self.pick(runs, ["rest"])[0])
+        self.assertEqual([], self.pick([], ["rest"])[0])
 
 
 if __name__ == "__main__":

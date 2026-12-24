@@ -1,6 +1,6 @@
 # LPD 2: one language for MEBN distributions, model files and numeric nodes
 
-**Status:** Design agreed on #2869 (D1 to D8; Core has confirmed Part A). Built so far: Part B's parser and formatter (#3162) and checker (#3163), which nothing calls yet · **Issue:** #2597 — **Updated:** 2026-12-23
+**Status:** Design agreed on #2869 (D1 to D8; Core has confirmed Part A). Built so far: Part B's parser and formatter (#3162), checker (#3163) and compiler (#2594), without `noisy_or`, `noisy_max`, `bins`, named distributions, and `sum`, `mean`, `min`, `max` and `mode` over a set. [The guide](../user-guide/lpd2.md) says how to use it · **Issue:** #2597 — **Updated:** 2026-12-24
 
 An **LPD** (local probability distribution) is the script that says how a MEBN node depends on its parents. This
 note defines its next version, **LPD 2**. The same language covers the text format for whole models (#1213) and the
@@ -9,7 +9,7 @@ numeric variables that Core is about to gain.
 - **Part A, the numeric node.** Core 4.52.0 (#2803) and 4.53.0 (#2804) wait on it.
 - **Part B, the language.** The syntax tree (#2602), counting (#2594) and counting chains (#2593) build on it.
 
-It is a design. No code comes with it.
+It is a design. The status line says which parts have code.
 
 ## Problem
 
@@ -435,6 +435,11 @@ noisy_or {
   `any { st } and all { st : Friendly(st) }`.
 - **The other aggregates over nothing.** `count` and `sum` are 0. `mean`, `min`, `max` and `mode` have no answer, so they
   are errors unless the script guards the case, for example with `count { … } >= 1`.
+- **A condition outside a set needs its parents too.** If a parent that it names outside a set isn't in the network, the condition
+  doesn't hold, also with `not` or `or`, and the compile report has a warning. In `case`, the next arm is tried. In `noisy_or` and
+  `noisy_max`, that cause doesn't count. To let one side of an `or` decide alone, write two arms.
+- **A number that needs such a parent is an error only where it's used:** in a `let`, a probability or a formula of an arm that can be
+  reached. So a condition on the parent protects the arm behind it.
 - **`case` is total.** The first true guard wins, and `else` is required.
 - **Rows add up.** A state left out has probability 0, and the row must sum to 1 within 1e-6. `rest` gives the remainder
   to the states left out, in equal shares. `normalize { … }` rescales a row. Nothing else changes a number the author
@@ -445,9 +450,36 @@ noisy_or {
   branch is a single state, or a number or formula for a numeric node: `X = 2 * W`.
 - **`X = 2 * W` is in the language, but #2803 refuses it,** with the reason: a value fixed by its parents has no density. The
   message suggests writing the formula in the child that uses it, or giving `X` a small standard deviation.
-- **Types.** Boolean, a list of states, an entity type, `Real`, `Int`. The checker rejects unknown states, comparisons
+- **Types.** Boolean, a list of states, an entity type, `Real`, `Int`. The checker rejects unknown states ([except entities](#entities-the-model-doesnt-have-yet)), comparisons
   between different types, and branches that aren't distributions. A Boolean node keeps the states its model declares,
   so `absurd` is there when the model has it.
+
+### Entities the model doesn't have yet
+
+A script may name an entity, as in `Location(s) = L1`, before the knowledge base that has `L1` is loaded. So the checker warns
+while the script is written, and the decision comes when the network is built. The order of loading then doesn't matter.
+
+An entity counts as **there** if, when the network is built, the model or its knowledge base has it, or it comes with the
+question or in a finding. In the table, `Location` is a parent whose type is the entity type `Place`, and `L1` isn't there.
+
+| In the script | While writing | When the network is built |
+|---|---|---|
+| `Location(s) = L1` | a warning, with a similar name if there is one | false, and the compile report has a warning |
+| `Location(s) != L1` | the same warning | true, and the same warning |
+| `Location(s) = L1 or Location(s) = L2` | the same warning | only `L2` counts, and the same warning |
+| A row that gives `L1` a probability, or a branch that is `L1` itself | the same warning | the question stops with an error |
+| `Location(s) = M1`, where `M1` is an entity of another type, a node or an MFrag | an error that says what `M1` is | the same error |
+
+- **`!=` and `not` agree:** `Location(s) != L1` gives the same as `not Location(s) = L1`.
+- **This is about the entity, not the parent.** In a set, an instance whose `Location` isn't in the network is left out, as
+  [the rules](#the-rules-behind-the-syntax) say, whether or not `L1` is there.
+- **A row always stops the question,** also if the probability is 0, and also in an arm that no case reaches. Otherwise the same
+  script would work or stop depending on the evidence. The message names the node, the entity, its type and the line.
+- **Why a condition may go on and a row may not:** no ship can be at a place that doesn't exist, so the condition has an answer. A
+  row would give probability to a state that doesn't exist, and leaving it out would change the author's numbers (D6).
+- **Types that can't grow stay strict.** A wrong name for a Boolean or for a list of states is an error at once.
+- **The cost:** a misspelled entity in a condition is only a warning, so the warning must be easy to see and suggest the right
+  name.
 
 ### Grammar
 
@@ -733,7 +765,9 @@ Three points matter most to #2602:
 - **D7. A closed list of aggregates.** Each one can be compiled through a small running value.
 - **D8. A set covers only instances whose named parents exist.** Today a missing parent is sometimes ignored and
   sometimes excludes the instance. The translator warns about every script that this can affect, and leaves
-  a script as it is if its tables differ.
+  a script as it is if its tables differ. The same holds for a condition outside a set.
+- **D9. A missing entity is a warning in a condition and an error in a row,** decided when the network is built
+  ([ruling on #2594](https://github.com/UnBBayes/unbbayes/issues/2594#issuecomment-8037792308)).
 
 | Option for D5 | For | Against |
 |---|---|---|

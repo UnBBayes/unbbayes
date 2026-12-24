@@ -32,10 +32,8 @@ import unbbayes.web.auth.ReservedAuthors;
 import jakarta.annotation.PostConstruct;
 import jakarta.annotation.PreDestroy;
 
-import unbbayes.web.limits.AccountLimits;
 import unbbayes.web.limits.ClientAddress;
 import unbbayes.web.limits.Limits;
-import unbbayes.web.limits.RateLimiter;
 import unbbayes.web.network.LimitExceededException;
 import unbbayes.web.network.NetworkService;
 import unbbayes.web.network.Op;
@@ -128,13 +126,8 @@ public class EditingHandler extends TextWebSocketHandler {
 	private final int sendTimeLimitMillis;
 	private final int bufferSizeLimit;
 	private final Limits limits;
-	/** Edits per person (#1263), except a guest's: a token bucket for each account, and each browser with a share link. */
-	private final RateLimiter edits;
-	/** Edits per address (#3592), for everybody there without an account together: a new cookie is a new person. */
-	private final RateLimiter addressEdits;
-	/** Edits per guest (#1348), besides those of their address: a new cookie is a new guest. */
-	private final RateLimiter guestEdits;
-	private final AccountLimits accounts;
+	/** How fast each person and each address may edit, together with their calls over REST. */
+	private final EditRates rates;
 	/** How many editors each person and each address has open (#1263, #3592). */
 	private final OpenEditors openEditors;
 	/** Every open socket that has a place, to ask whether its client is still there. */
@@ -162,12 +155,9 @@ public class EditingHandler extends TextWebSocketHandler {
 			@Value("${unbbayes.web.beliefs-debounce-ms:100}") long debounceMillis,
 			@Value("${unbbayes.web.ws-send-time-limit-ms:10000}") int sendTimeLimitMillis,
 			@Value("${unbbayes.web.ws-buffer-size-limit:524288}") int bufferSizeLimit, Limits limits,
-			AccountLimits accounts) {
-		this.accounts = accounts;
-		this.guestEdits = new RateLimiter(accounts.guest().editsPerSecond(), accounts.guest().editBurst());
+			EditRates rates) {
+		this.rates = rates;
 		this.limits = limits;
-		this.edits = new RateLimiter(limits.editsPerSecond(), limits.editBurst());
-		this.addressEdits = new RateLimiter(limits.addressEditsPerSecond(), limits.addressEditBurst());
 		this.openEditors = new OpenEditors(limits.connectionsPerClient(), limits.connectionsPerAddress(), limits.connections());
 		this.service = service;
 		this.authorizer = authorizer;
@@ -570,7 +560,8 @@ public class EditingHandler extends TextWebSocketHandler {
 		String networkId = (String) session.getAttributes().get(NETWORK);
 		String author = (String) session.getAttributes().get(AUTHOR);
 		// at most so many edits per second (#1263): answer busy, with when to retry
-		TooFast tooFast = tooFast(session);
+		EditRates.TooFast tooFast = rates.take(callerOf(session).kind(), (String) session.getAttributes().get(PERSON),
+				(String) session.getAttributes().get(CLIENT));
 		if (tooFast != null) {
 			long wait = tooFast.waitMillis();
 			String id = json.optString("clientOpId", null);
@@ -609,32 +600,6 @@ public class EditingHandler extends TextWebSocketHandler {
 				send(out, reply);
 			}
 		});
-	}
-
-	/** An edit that came too soon: how long to wait, and whose limit it is. */
-	private record TooFast(long waitMillis, String from, int perSecond) {
-	}
-
-	/**
-	 * Takes one edit from what this person may make, and, without an account, from what everybody at their address may make
-	 * together (#1348, #3592). An account has its rate for itself, wherever it is.
-	 *
-	 * @return null if the edit may go ahead
-	 */
-	private TooFast tooFast(WebSocketSession session) {
-		Caller caller = callerOf(session);
-		String person = (String) session.getAttributes().get(PERSON);
-		boolean user = caller.kind() == Caller.Kind.USER;
-		boolean guest = caller.kind() == Caller.Kind.GUEST; // on a shared network a guest is the link's holder, with its rate
-		if (person != null) {
-			long wait = (guest ? guestEdits : edits).tryAcquire(person);
-			if (wait > 0) {
-				return new TooFast(wait, user ? "this account" : "this browser",
-						guest ? accounts.guest().editsPerSecond() : limits.editsPerSecond());
-			}
-		}
-		long wait = user ? 0 : addressEdits.tryAcquire((String) session.getAttributes().get(CLIENT));
-		return wait > 0 ? new TooFast(wait, "this address", limits.addressEditsPerSecond()) : null;
 	}
 
 	/**

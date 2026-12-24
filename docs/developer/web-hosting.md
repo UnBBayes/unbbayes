@@ -94,7 +94,7 @@ The public copy already exists (project `unbbayes`, region `us-east4`, service `
 | `UNBBAYES_WEB_ALLOWED_ORIGINS` | `https://web.unbbayes.org` | the page's own origin may open the editing WebSocket. Behind Cloud Run the server sees http while the browser's origin is https, so without this every handshake is refused (403) and the editor stays on "Connecting…" (#1866) |
 | `UNBBAYES_WEB_ALLOW_DELETE` | `with-sign-in` | off while sign-in is off: anyone could delete every network, and the start page hides Delete (#1261). On together with `UNBBAYES_WEB_AUTH_MODE=on`, when everyone can delete only their own (#3434). From Web 1.2.0: an older image doesn't start with this value, so `false` stays there |
 | `UNBBAYES_WEB_LIST_NETWORKS` | `gallery` | with no sign-in a network is as private as its id: the list shows no visitor's network: `gallery` lists curated gallery models, and none exist yet, so it lists nothing and a browser's own networks come from its local storage (#1332 from Web 1.0.0-rc3; #1882 stopped listing unedited example copies) |
-| `UNBBAYES_WEB_API_V1_ENABLED` | `false` | REST API v1 stays off on a public server until Web 1.2.0 brings login (ADR #1315, #1463); self-hosted and CI servers serve it |
+| `UNBBAYES_WEB_API_V1_ENABLED` | `false` | the REST API, `/api/v1`, goes on and off together with sign-in: without accounts anybody could use it, and API tokens work only there (#3696). `deploy.sh` writes it with every preview, and refuses to promote one that has it on without sign-in. On your own server it is on unless you turn it off |
 | `UNBBAYES_WEB_ANALYTICS_GOATCOUNTER` | `https://unbbayes-web.goatcounter.com/count` | counts visits on this copy only (GoatCounter: it uses no cookies, a fixed page name, never a network's id; #1398, from Web 1.0.0-rc3; see [Visit counting](../../web/README.md#visit-counting-off-by-default)). Leave it out to turn counting off. The hosted copy is not cookie-free: Cloud Run's session affinity sets one technical cookie, `GAESA`, for 30 days |
 | `UNBBAYES_WEB_LEARNING` | unset (off) | the learning actions `load_data`, `learn_network` and `fit_cpts` (the Learning plug-in, #1088) are offered only when this is `on` (also `true` or `1`; the system property `unbbayes.web.learning` does the same). Off by default so a build that bundles Learning does not give a public copy CPU-heavy learning nobody decided on (#2188). Before turning it on for a hosted copy, give it its own limits and a privacy note: uploaded data is the visitor's |
 | `UNBBAYES_WEB_LIMITS_STORAGE_BYTES` | `400000000` | Neon's free plan holds 0.5 GB |
@@ -273,11 +273,14 @@ database as it is and don't promote. A restore is for data that was damaged, bec
     If the new version has the traffic already, [roll back](#roll-back) first.
 2. **Look before you replace.** In the Neon console, **Backup & restore** with **Enhanced view** on, at the snapshot: **Restore**, **Multi-step restore**. It makes a new branch and leaves the live one alone.
    Compare the two in the SQL Editor. If only a few networks are damaged, copying those back loses less.
-3. **Restore.** At the snapshot: **Restore**, **One-step restore**. Neon says that the connection string stays the same, so the service needs no new setting.
+3. **Wait until no server is running.** A running one has newer networks in memory and could write their next edits into the older database. Cloud Run stops it
+   about 15 minutes after the last visit, and an open editor counts as a visit, so choose a quiet hour. In the Cloud Run console: `unbbayes-web`, **Metrics**,
+   **Container instance count** is 0. Don't force it with `gcloud run services update`: that copies the **latest** revision, which is the preview's, and
+   would run the migrations again.
+4. **Restore,** at once after that. At the snapshot: **Restore**, **One-step restore**. Neon says that the connection string stays the same, so the service needs no new setting.
    Neon keeps the state from before as a branch with `(old)` in its name.
-4. **Let the live version start afresh,** because a running server still has networks in memory. Cloud Run stops it about 15 minutes after the last visit.
-   Don't force it with `gcloud run services update`: that copies the **latest** revision, which is the preview's, and would run the migrations again.
-   Then open a network that was there before.
+5. **Look at the metrics again.** If a server started between steps 3 and 4, it may still have newer networks in memory: ask people to close the editor, and
+   wait until it has stopped. Then open a network that was there before.
 
 Nobody has tried a restore on the live project yet.
 
@@ -324,7 +327,7 @@ the new revision is broken.
 
 **Once sign-in has been on** (`unbbayes.web.auth.mode=on`), never send traffic to a revision from before #2968. It does not
 know that a network can be private, so anyone with the id could open and edit every private network. If sign-in has a
-fault, turn it off instead: deploy the same revision with `UNBBAYES_WEB_AUTH_MODE=off`. Networks from before accounts
+fault, turn it off instead: deploy the same revision with `UNBBAYES_WEB_AUTH_MODE=off` and `UNBBAYES_WEB_API_V1_ENABLED=false`. Networks from before accounts
 keep working by their links, private networks answer "not found", and they are their owners' again when sign-in is back
 on. So a revision with #2968 must have run in production with sign-in off before sign-in is first turned on: it is the one
 to go back to.
@@ -362,7 +365,8 @@ PROJECT=unbbayes PREVIEW=signin LIVE_DATABASE=1 deploy/cloudrun/deploy.sh
   `DATABASE_URL='jdbc:postgresql://HOST/DATABASE?sslmode=require' DATABASE_USER=USER`. The server uses the same password secret,
   `unbbayes-db-password`, so that database must accept the same password.
 
-**Turn it on for everybody.** Like any other preview, with two more settings. Sign-in goes on for visitors with the promotion:
+**Turn it on for everybody.** Like any other preview, with two more settings. Sign-in goes on for visitors with the promotion,
+**and so does the REST API,** `/api/v1`, for scripts with an API token:
 
 ```bash
 PROJECT=unbbayes PREVIEW=v120 SIGN_IN=on GRACE_END=2027-04-01T00:00:00Z LIVE_DATABASE=1 deploy/cloudrun/deploy.sh
@@ -371,7 +375,7 @@ PROJECT=unbbayes PROMOTE=v120 deploy/cloudrun/deploy.sh
 
 `GRACE_END` is when networks from before accounts stop opening by their link, 90 days after sign-in goes on. The script refuses
 a date less than 90 or more than 100 days away; a date that people were told before may stay until it has come. It also sets `UNBBAYES_WEB_ALLOW_DELETE=with-sign-in` and one instance. Later
-previews keep sign-in as it is on the live service, so they need neither setting. #1353 lists what must be true before this.
+previews keep sign-in, and the API with it, as it is on the live service, so they need neither setting. #1353 lists what must be true before this.
 
 ## Turning sign-in on: deleting comes with it
 
@@ -379,6 +383,10 @@ A release deploy keeps the running service's settings, so a service from before 
 `UNBBAYES_WEB_ALLOW_DELETE=false`. With `SIGN_IN=on`, `deploy.sh` sets it to `with-sign-in` in the same deploy as
 `UNBBAYES_WEB_AUTH_MODE=on` (#3434): a guest with 3 networks is told to delete one. Afterwards `/api/info` must say
 `"deleteAllowed":true`. If sign-in is turned off again, deleting goes off by itself.
+
+The REST API doesn't follow by itself: the server reads its own setting, `UNBBAYES_WEB_API_V1_ENABLED`. `deploy.sh` sets both together, and the
+[rollback](#roll-back) to the earlier revision takes both back. Look with `curl -s -o /dev/null -w '%{http_code}\n' https://web.unbbayes.org/api/v1/actions`:
+200 when it is on, 404 when it is off.
 
 ## Turning sign-in on: check the end date
 

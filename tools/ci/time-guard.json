@@ -1,10 +1,11 @@
 {
- "_comment": "Thresholds of the CI time-budget guard (time_guard.py, #2686), decided by the Uber TL: first on #2686 (2026-12-23), changed in #3666 (2026-12-24) with the measurements there and in #3699 (job_unknown_speed). The rule's text is PLAYBOOK section 5, 'CI wall time' (agent-org). Seconds unless named otherwise.",
+ "_comment": "Thresholds of the CI time-budget guard (time_guard.py, #2686), decided by the Uber TL: first on #2686 (2026-12-23), changed in #3666 (2026-12-24) with the measurements there in #3699 (job_unknown_speed) and on #2686 (main_newest). The rule's text is PLAYBOOK section 5, 'CI wall time' (agent-org). Seconds unless named otherwise.",
  "min_runs": 10,
  "class": {"over_p90_ratio": 1.25, "over_p90_seconds": 5},
  "new_class_seconds": 10,
  "job": {"over_p50_ratio": 1.20, "over_p50_seconds": 30},
  "job_unknown_speed": {"over_p90_times": 3, "over_seconds": 120},
+ "main_newest": {"builds": 10, "at_least": 5, "look_back": 60, "over_ratio": 1.25, "over_seconds": 5},
  "job_limit_seconds": 300,
  "known_debt_jobs": ["modules shard (rest)", "newer-java", "plugins"],
  "run_wall_seconds": 300,
