@@ -28,7 +28,9 @@ chmod 755 "$STAGE/server/unbbayes-mcp"
 cp "$TARGET/unbbayes-mcp.jar" "$STAGE/server/"
 cp -R "$TARGET/lib" "$STAGE/server/lib"
 # the published UnBBayes Learning plug-in, for load_data, learn_network and fit_cpts (#1008)
-echo "build.sh: UnBBayes Learning $("$MCP/../tools/release/mcp/add-learning.sh" "$STAGE/server/lib")"
+# (assigned first: inside an echo, set -e would not see that it failed)
+learning=$("$MCP/../tools/release/mcp/add-learning.sh" "$STAGE/server/lib")
+echo "build.sh: UnBBayes Learning $learning"
 # a few small example networks, read-only, always available to open (--examples in the manifest)
 mkdir -p "$STAGE/server/examples"
 for n in asia alarm car_buyer oil-wildcatter ChestClinic; do cp "$MCP/../examples/bn/net/$n.net" "$STAGE/server/examples/"; done
