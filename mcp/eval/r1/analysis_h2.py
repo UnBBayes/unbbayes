@@ -221,7 +221,8 @@ def fitted(obs, adjusted=False, prior_sd=PRIOR_SD):
     other_drop, other_gradient = _hard_minus_easy(rows["no-tools"], model)
     d, low, high = _interval(drop, gradient, model)
     c, c_low, c_high = _interval(drop - other_drop, gradient - other_gradient, model)
-    return {"n": len(keys), "questions_without_length": len(without_length), "slopes": slopes, "network_sd": float(model.sd[0]), "query_sd": float(model.sd[1]),
+    return {"n": len(keys), "questions_without_length": len(without_length), "slopes": slopes,
+            "network_sd": float(model.sd[0]), "query_sd": float(model.sd[1]),
             "accuracy": {arm: {want: _mean_accuracy(rows[arm][want], model)[0] for want in rows[arm]} for arm in rows},
             "no_tools_falls": slopes["no-tools"]["p_falls"] < ALPHA,
             "mcp_difference": d, "mcp_ci90": (low, high), "mcp_equivalent": low > -MARGIN and high < MARGIN,
