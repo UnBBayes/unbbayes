@@ -10,7 +10,8 @@ import java.util.TreeMap;
 
 /**
  * Puts the nodes of an MFrag in centred rows, from the top: variables, context nodes, input nodes, resident nodes (#2878). A
- * resident node goes below its lowest resident parent, so that every arc points down.
+ * resident node goes below its lowest resident parent, so that every arc points down. An arc that skips a row gets room to
+ * pass between that row's nodes. The same nodes and arcs always get the same places.
  */
 final class NodeRows {
 
@@ -18,10 +19,14 @@ final class NodeRows {
 	static final int VARIABLES = 0, CONTEXT = 1, INPUTS = 2, RESIDENTS = 3;
 
 	private static final int BETWEEN = 24, BELOW = 32, BELOW_WITH_ARCS = 40, MARGIN = 40, SWEEPS = 4;
+	/** How far an arc stays from a node it passes, and how many rounds are tried to get there. */
+	private static final int BESIDE_ARC = 8, ROUNDS = 400;
 
 	private final List<Dimension> sizes;
 	private final int[] row;
 	private final List<int[]> arcs;
+	/** Whether the inputs took more than one row. */
+	private boolean inputsGoOn;
 
 	private NodeRows(List<Dimension> sizes, int[] kinds, List<int[]> arcs) {
 		this.sizes = sizes;
@@ -45,10 +50,25 @@ final class NodeRows {
 	 * @return each node's place
 	 */
 	static List<Rectangle> arrange(List<Dimension> sizes, int[] kinds, List<int[]> arcs, int width) {
-		return new NodeRows(sizes, kinds, arcs).places(width);
+		NodeRows rows = new NodeRows(sizes, kinds, arcs);
+		List<Rectangle> places = rows.places(width, width);
+		if (rows.inputsGoOn) {
+			// arcs need so much room beside a second row of inputs that one long row can be narrower
+			List<Rectangle> inOne = rows.places(width, Integer.MAX_VALUE);
+			return rightEnd(inOne) <= rightEnd(places) ? inOne : places;
+		}
+		return places;
 	}
 
-	private List<Rectangle> places(int width) {
+	private static int rightEnd(List<Rectangle> places) {
+		int right = 0;
+		for (Rectangle place : places) {
+			right = Math.max(right, place.x + place.width);
+		}
+		return right;
+	}
+
+	private List<Rectangle> places(int width, int widthOfInputs) {
 		TreeMap<Integer, List<Integer>> rows = new TreeMap<>();
 		for (int i = 0; i < row.length; i++) {
 			rows.computeIfAbsent(row[i], r -> new ArrayList<>()).add(i);
@@ -59,7 +79,8 @@ final class NodeRows {
 			List<Integer> line = new ArrayList<>();
 			for (int node : nodes) {
 				line.add(node);
-				if (line.size() > 1 && row[node] < RESIDENTS && widthOf(line) + 2 * MARGIN > width) {
+				if (line.size() > 1 && row[node] < RESIDENTS && widthOf(line) + 2 * MARGIN > (row[node] == INPUTS ? widthOfInputs : width)) {
+					inputsGoOn |= row[node] == INPUTS;
 					line.remove(line.size() - 1);
 					lines.add(line);
 					line = new ArrayList<>(Arrays.asList(node));
@@ -83,7 +104,107 @@ final class NodeRows {
 			}
 			y += high + (row[line.get(0)] < INPUTS ? BELOW : BELOW_WITH_ARCS);
 		}
-		return Arrays.asList(places);
+		return Arrays.asList(clear(places, lines));
+	}
+
+	/**
+	 * Moves nodes sideways until no arc runs behind one. In each round every node and arc that are too close share the move: the
+	 * node goes one way and the arc's two ends the other, which also makes the rows wider when they have to be. When some arcs
+	 * can't be freed, the round that left the fewest counts.
+	 */
+	private Rectangle[] clear(Rectangle[] places, List<List<Integer>> lines) {
+		double[] x = new double[places.length]; // the middle of each node
+		for (int i = 0; i < x.length; i++) {
+			x[i] = places[i].getCenterX();
+		}
+		Rectangle[] best = places;
+		int fewest = hidden(places);
+		for (int round = 0; round < ROUNDS && fewest > 0; round++) {
+			for (int[] arc : arcs) {
+				for (int node = 0; node < x.length; node++) {
+					if (passes(arc, node, places)) {
+						part(arc, node, x, places);
+					}
+				}
+			}
+			for (List<Integer> line : lines) {
+				for (int i = 1; i < line.size(); i++) {
+					int left = line.get(i - 1), right = line.get(i);
+					double missing = (places[left].width + places[right].width) / 2.0 + BETWEEN - (x[right] - x[left]);
+					if (missing > 0) {
+						x[left] -= missing / 2;
+						x[right] += missing / 2;
+					}
+				}
+			}
+			Rectangle[] now = whole(x, places, lines);
+			int hidden = hidden(now);
+			if (hidden < fewest) {
+				fewest = hidden;
+				best = now;
+			}
+		}
+		return best;
+	}
+
+	/** @return whether the arc goes through the height of a node that isn't one of its ends, so that it can run behind the node */
+	private static boolean passes(int[] arc, int node, Rectangle[] places) {
+		return node != arc[0] && node != arc[1] && places[arc[0]].getMaxY() <= places[arc[1]].y
+				&& places[arc[0]].getCenterY() < places[node].getMaxY() && places[node].y < places[arc[1]].getCenterY();
+	}
+
+	/** Moves an arc and a node apart, if they are too close: by the least that does it, shared by the node and the arc's ends. */
+	private static void part(int[] arc, int node, double[] x, Rectangle[] places) {
+		Rectangle place = places[node];
+		double from = places[arc[0]].getCenterY(), to = places[arc[1]].getCenterY();
+		double top = Math.max(0, (place.y - from) / (to - from)), bottom = Math.min(1, (place.getMaxY() - from) / (to - from));
+		double across = x[arc[1]] - x[arc[0]];
+		// the node goes to the side where its middle is
+		int side = x[node] >= x[arc[0]] + across * (top + bottom) / 2 ? 1 : -1;
+		double at = across * side > 0 ? bottom : top; // where the arc is nearest
+		double missing = place.width / 2.0 + BESIDE_ARC + 1 - side * (x[node] - x[arc[0]] - across * at);
+		if (missing > 0) {
+			double share = side * missing / (1 + (1 - at) * (1 - at) + at * at);
+			x[node] += share;
+			x[arc[0]] -= share * (1 - at);
+			x[arc[1]] -= share * at;
+		}
+	}
+
+	/** @return the places in whole pixels, from the left margin, with room between the nodes of each line */
+	private static Rectangle[] whole(double[] x, Rectangle[] places, List<List<Integer>> lines) {
+		Rectangle[] whole = new Rectangle[places.length];
+		int first = Integer.MAX_VALUE;
+		for (List<Integer> line : lines) {
+			int least = Integer.MIN_VALUE;
+			for (int node : line) {
+				whole[node] = new Rectangle(places[node]);
+				whole[node].x = Math.max(least, (int) Math.round(x[node] - places[node].width / 2.0));
+				least = whole[node].x + whole[node].width + BETWEEN;
+				first = Math.min(first, whole[node].x);
+			}
+		}
+		for (Rectangle place : whole) {
+			place.x += MARGIN - first;
+		}
+		return whole;
+	}
+
+	/** @return how many times an arc runs behind a node, or too close to it */
+	private int hidden(Rectangle[] places) {
+		int count = 0;
+		for (int[] arc : arcs) {
+			Rectangle from = places[arc[0]], to = places[arc[1]];
+			for (int node = 0; node < places.length; node++) {
+				Rectangle near = new Rectangle(places[node]);
+				near.grow(BESIDE_ARC - 1, 0);
+				if (passes(arc, node, places)
+						&& near.intersectsLine(from.getCenterX(), from.getCenterY(), to.getCenterX(), to.getCenterY())) {
+					count++;
+				}
+			}
+		}
+		return count;
 	}
 
 	private int widthOf(List<Integer> line) {

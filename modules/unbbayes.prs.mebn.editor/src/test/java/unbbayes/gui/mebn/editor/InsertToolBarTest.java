@@ -305,6 +305,24 @@ public class InsertToolBarTest {
 		});
 	}
 
+	/** <i>Arrange</i> (#3332) moves a plug-in's node too: one without arcs goes with the context nodes. */
+	@Test
+	public void arrangeMovesTheNodeOfAPlugin() throws Exception {
+		on(() -> {
+			((AbstractButton) find(openMoreNodes(), "nodeType.Identity node")).doClick(0);
+			clickCanvas(300, 500);
+			Node identity = mfrag().getNodes().get(0);
+			Node resident = draw("toolResident", 300, 100), variable = draw("toolVariable", 300, 300);
+			java.awt.Point before = shape(identity).getLocation();
+			((AbstractButton) find(editor, "arrange")).doClick(0);
+			assertTrue(shape(variable).getY() + shape(variable).getHeight() <= shape(identity).getY());
+			assertTrue(shape(identity).getY() + shape(identity).getHeight() <= shape(resident).getY());
+			assertEquals("the model has its place", shape(identity).getY(), identity.getPosition().y, 0);
+			editor.getCanvas().undo();
+			assertEquals(before, shape(identity).getLocation());
+		});
+	}
+
 	/** Fills the menu as opening it does, without a window. */
 	private JPopupMenu openMoreNodes() {
 		JPopupMenu[] found = new JPopupMenu[1];

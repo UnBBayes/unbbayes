@@ -5,6 +5,8 @@ import java.awt.CardLayout;
 import java.awt.Component;
 import java.awt.Cursor;
 import java.awt.Dimension;
+import javax.swing.undo.AbstractUndoableEdit;
+import java.awt.GridBagLayout;
 import java.awt.Font;
 import java.awt.GridLayout;
 import java.awt.Point;
@@ -123,6 +125,9 @@ public class MEBNEditor extends JPanel {
 	private final TextTabs sideBar;
 	private final ModelTree tree;
 	private final TitleLine title = new TitleLine();
+	/** Puts the nodes in rows; it is at the right of the title. */
+	private final JButton arrange;
+	private final JPanel arrangePlace = new JPanel(new GridBagLayout());
 	private final Canvas canvas;
 	private final JScrollPane canvasScroll;
 	private final JPanel canvasPage = new JPanel(new BorderLayout());
@@ -228,6 +233,12 @@ public class MEBNEditor extends JPanel {
 		above.setOpaque(false);
 		above.add(toolPlace, BorderLayout.NORTH);
 		above.add(title, BorderLayout.CENTER);
+		arrange = Look.button("arrange", words.get("arrange"), null);
+		arrange.setToolTipText(words.get("arrangeHint"));
+		arrange.addActionListener(e -> canvas.arrange());
+		arrangePlace.setOpaque(false);
+		arrangePlace.add(arrange); // a grid bag centres it in the title's height
+		above.add(arrangePlace, BorderLayout.EAST);
 		canvasPage.add(above, BorderLayout.NORTH);
 		canvasPage.add(canvasScroll, BorderLayout.CENTER);
 		centre.add(canvasPage, CANVAS);
@@ -662,6 +673,7 @@ public class MEBNEditor extends JPanel {
 	private void selectionChanged() {
 		boolean edited = controller.takeEdited();
 		if (edited) {
+			canvas.forgetArranging();
 			readModel();
 		}
 		if (controller.takeRenamed()) {
@@ -1151,6 +1163,13 @@ public class MEBNEditor extends JPanel {
 			status.setText(words.get("ready"));
 		}
 		tools.setPaused(paused);
+		arrange.setEnabled(!paused);
+		arrange.setToolTipText(words.get(paused ? "editingPaused" : "arrangeHint"));
+	}
+
+	/** @return the canvas that the program's <i>Edit</i> menu works on now; null while another view shows, or when there is no MFrag */
+	GraphPane getEditableCanvas() {
+		return header.views.getSelectedIndex() == 0 && controller.getCurrentMFrag() != null ? canvas : null;
 	}
 
 	/** The model goes to another editor: its nodes forget this one. Don't use this editor after it. */
@@ -1297,6 +1316,7 @@ public class MEBNEditor extends JPanel {
 
 		@Override
 		public void nodeMoved() {
+			canvas.forgetArranging();
 			canvas.keepPlaces();
 		}
 
@@ -1398,6 +1418,7 @@ public class MEBNEditor extends JPanel {
 		canvasScroll.getViewport().setBackground(palette.canvas());
 		title.setBorder(BorderFactory.createEmptyBorder(UIScale.scale(14), UIScale.scale(20), UIScale.scale(8),
 				UIScale.scale(20)));
+		arrangePlace.setBorder(BorderFactory.createEmptyBorder(UIScale.scale(6), 0, 0, UIScale.scale(18)));
 	}
 
 	// ---- for the tests ----
@@ -1515,6 +1536,7 @@ public class MEBNEditor extends JPanel {
 			}
 			if (mfrag != opened) {
 				opened = mfrag;
+				forgetArranging(); // it was about the other one
 				showNodes();
 			}
 		}
@@ -1527,6 +1549,14 @@ public class MEBNEditor extends JPanel {
 		public void fitCanvasSizeToAllUShapes() {
 			if (!placing) {
 				super.fitCanvasSizeToAllUShapes();
+			}
+		}
+
+		/** Core asks for more room than a node needs, and also after the program moved it. The canvas ends after the last node here. */
+		@Override
+		public void onPositionChanged(UShape shape) {
+			if (shown != null && shape instanceof INodeHolderShape) {
+				fitCanvasSizeToAllUShapes();
 			}
 		}
 
@@ -1635,26 +1665,45 @@ public class MEBNEditor extends JPanel {
 			return 2 * shared > shapes.size();
 		}
 
-		private List<Rectangle> rows(List<MFragNodeShape> shapes) {
+		/** The row of a node's kind. A plug-in's decision or utility node goes with the residents, another type where its arcs allow. */
+		private int rowOf(Node node) {
+			switch (node instanceof IMEBNPluginNode ? Part.OTHER : Part.of(node)) { // a plug-in's class can extend a resident's
+			case VARIABLE:
+				return NodeRows.VARIABLES;
+			case CONTEXT:
+				return NodeRows.CONTEXT;
+			case INPUT:
+				return NodeRows.INPUTS;
+			case OTHER:
+				if (node.getType() == Node.DECISION_NODE_TYPE || node.getType() == Node.UTILITY_NODE_TYPE
+						|| !node.getParents().isEmpty()) {
+					return NodeRows.RESIDENTS;
+				}
+				return node.getChildren().isEmpty() ? NodeRows.CONTEXT : NodeRows.INPUTS;
+			default:
+				return NodeRows.RESIDENTS;
+			}
+		}
+
+		private List<Rectangle> rows(List<? extends UShape> shapes) {
 			List<Dimension> sizes = new ArrayList<>();
 			int[] kinds = new int[shapes.size()];
 			Map<Node, Integer> index = new IdentityHashMap<>();
-			for (MFragNodeShape shape : shapes) {
-				Part part = Part.of(shape.getNode());
-				kinds[sizes.size()] = part == Part.VARIABLE ? NodeRows.VARIABLES : part == Part.CONTEXT ? NodeRows.CONTEXT
-						: part == Part.INPUT ? NodeRows.INPUTS : NodeRows.RESIDENTS;
+			for (UShape shape : shapes) {
+				kinds[sizes.size()] = rowOf(shape.getNode());
 				index.put(shape.getNode(), sizes.size());
-				sizes.add(shape.getBody().getSize());
+				sizes.add(shape instanceof MFragNodeShape ? ((MFragNodeShape) shape).getBody().getSize() : shape.getSize());
 			}
 			List<int[]> arcs = new ArrayList<>();
-			for (MFragNodeShape shape : shapes) {
+			for (UShape shape : shapes) {
 				for (Node child : shape.getNode().getChildren()) {
 					if (index.containsKey(child)) {
 						arcs.add(new int[] {index.get(shape.getNode()), index.get(child)});
 					}
 				}
 			}
-			return NodeRows.arrange(sizes, kinds, arcs, Math.max(LEAST_ROW, getParent() == null ? 0 : getParent().getWidth()));
+			return NodeRows.arrange(sizes, kinds, arcs, Math.max(LEAST_ROW, canvasScroll == null ? 0
+					: canvasScroll.getWidth())); // not the viewport's, which changes when a bar comes
 		}
 
 		private List<MFragNodeShape> nodeShapes() {
@@ -1731,8 +1780,162 @@ public class MEBNEditor extends JPanel {
 			for (int i = 0; i < shapes.size(); i++) {
 				shapes.get(i).place(places.get(i));
 			}
+			forgetArranging();
 			keepPlaces();
 			nodesPlaced();
+		}
+
+		/** Puts the MFrag's nodes in rows by their kind. It is one step for <i>Undo</i>. */
+		void arrange() {
+			if (context.isEditingPaused()) {
+				status.setText(words.get("editingPaused"));
+				return;
+			}
+			List<UShape> shapes = new ArrayList<>();
+			for (Component shape : getComponents()) {
+				if (shape instanceof INodeHolderShape && ((UShape) shape).getNode() != null) {
+					shapes.add((UShape) shape);
+				}
+			}
+			List<Rectangle> places = rows(shapes);
+			Map<Node, Spot> before = new IdentityHashMap<>(), after = new IdentityHashMap<>();
+			boolean moves = false;
+			for (int i = 0; i < shapes.size(); i++) {
+				UShape shape = shapes.get(i);
+				Point to = places.get(i).getLocation();
+				if (shape instanceof MFragNodeShape) {
+					to.translate(-UShape.GAP, -UShape.GAP); // the margin around what is drawn
+				}
+				Node node = shape.getNode();
+				before.put(node, new Spot(shape.getLocation(), node.getPosition().x, node.getPosition().y));
+				after.put(node, new Spot(to, to.x, to.y));
+				moves |= !to.equals(shape.getLocation());
+			}
+			if (!moves) {
+				status.setText(words.get("alreadyArranged"));
+				return;
+			}
+			forgetArranging();
+			getUndoManager().addEdit(new Arranging(before, after));
+			move(after);
+			sayArranged();
+		}
+
+		private void sayArranged() {
+			status.setText(words.get("nodesArranged"), words.get("undo"), this::undo);
+		}
+
+		/** Puts nodes in their places, on the canvas and in the model. */
+		private void move(Map<Node, Spot> spots) {
+			spots.forEach((node, spot) -> {
+				UShape shape = getNodeUShape(node);
+				if (shape == null) {
+					return;
+				}
+				node.setPosition(spot.x, spot.y);
+				shown.remove(node);
+				if (shape instanceof MFragNodeShape) {
+					((MFragNodeShape) shape).placeAt(spot.shown);
+					if (!((MFragNodeShape) shape).isWhereTheModelSays()) {
+						shown.put(node, spot.shown);
+					}
+				} else {
+					shape.setLocation(spot.shown);
+				}
+			});
+			nodesPlaced();
+			showNodes();
+		}
+
+		/** Something else changed: going back to the places before would mix the two. The offer in the status line goes too. */
+		private void forgetArranging() {
+			if (words == null || !getUndoManager().canUndoOrRedo()) {
+				return; // null while the constructor above this one runs
+			}
+			getUndoManager().discardAllEdits();
+			if (status.getText().equals(words.get("nodesArranged"))) {
+				status.setText(words.get("ready"));
+			}
+		}
+
+		@Override
+		public boolean canUndo() {
+			return !context.isEditingPaused() && super.canUndo();
+		}
+
+		@Override
+		public boolean canRedo() {
+			return !context.isEditingPaused() && super.canRedo();
+		}
+
+		/** Where a node is shown, and where the model says it is: until the user arranges nodes, the two can differ. */
+		private class Spot {
+			private final Point shown;
+			private final double x, y;
+
+			Spot(Point shown, double x, double y) {
+				this.shown = shown;
+				this.x = x;
+				this.y = y;
+			}
+		}
+
+		/** The step that <i>Undo</i> takes back. */
+		private class Arranging extends AbstractUndoableEdit {
+
+			private static final long serialVersionUID = 1L;
+
+			private final transient Map<Node, Spot> before, after;
+
+			Arranging(Map<Node, Spot> before, Map<Node, Spot> after) {
+				this.before = before;
+				this.after = after;
+			}
+
+			@Override
+			public String getPresentationName() {
+				return words.get("arrange");
+			}
+
+			@Override
+			public void undo() {
+				super.undo();
+				move(before);
+				status.setText(words.get("ready"));
+			}
+
+			@Override
+			public void redo() {
+				super.redo();
+				move(after);
+				sayArranged();
+			}
+		}
+
+		/** The menu of an empty place. A node has its own, and with a tool on a right click leaves the tool. */
+		JPopupMenu menuOfEmptyPlace() {
+			JPopupMenu menu = new JPopupMenu();
+			menu.setName("canvasMenu");
+			item(menu, "arrangeNodes", this::arrange).setEnabled(!context.isEditingPaused());
+			return menu;
+		}
+
+		private void popUp(MouseEvent e) {
+			if (e.isPopupTrigger() && tool == null && MEBNEditor.this.controller.getCurrentMFrag() != null) {
+				showPopup(menuOfEmptyPlace(), this, e.getX(), e.getY());
+			}
+		}
+
+		@Override
+		public void mousePressed(MouseEvent e) {
+			super.mousePressed(e);
+			popUp(e);
+		}
+
+		@Override
+		public void mouseReleased(MouseEvent e) {
+			super.mouseReleased(e);
+			popUp(e); // Windows asks for the menu here
 		}
 
 		@Override
