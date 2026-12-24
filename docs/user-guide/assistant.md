@@ -178,6 +178,12 @@ thing to click; and one question, whether to change any numbers, add a node, or 
 tables step by step. The network records them as the assistant's estimates (source *llm*);
 change any of them in the table editor or by asking.
 
+**Look at each table before you use the network.** A model can fill in numbers that make no sense, and
+the network still compiles. Click **Return to edit mode**, then the node. In the wet-grass network, the
+grass has to be at least as likely to be wet with rain and the sprinkler as with only one of them. If
+it isn't, type the right numbers in the table, or ask: "With rain and the sprinkler, the grass is 99%
+likely to be wet."
+
 A small model sometimes stops before every table is filled in. The assistant then sends it back to
 finish, up to five times, and arranges and compiles the network itself if only that is left. If the
 network still isn't ready, the answer ends with the nodes that need a table: ask for those, or fill

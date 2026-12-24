@@ -72,10 +72,18 @@ the X-ray, and the path it acts along, X <- E <- L, which it selects in your win
    one, the assistant opens it in a new window and leaves the open one as it was.
 2. For a quick start, ask: *Build me a network for why the grass is wet: rain or the sprinkler.*
 
-The assistant adds the nodes and the arrows, puts causes above their effects, fills in every
-table with its own estimates, and compiles, so you see the bars. Its answer lists every number it
-filled in. They are estimates, not data: change any of them by asking, for example *Rain is more
-like 30%*.
+    The assistant adds the nodes and the arrows, puts causes above their effects, fills in every
+    table with its own estimates, and compiles, so you see the bars. Its answer lists the numbers it
+    filled in. They are estimates, not data: change any of them by asking, for example *Rain is more
+    like 30%*.
+
+3. Look at the table of the wet grass before you use the network. Click **Return to edit mode**, then
+   the wet grass's node: its table is above the network. With rain **and** the sprinkler, the grass has to
+   be at least as likely to be wet as with only one of them.
+
+    Models sometimes get this wrong, small ones above all. If yours did, type the right numbers in the table,
+    or ask, for example: *With rain and the sprinkler, the grass is 99% likely to be wet.* Then look at
+    the table again.
 
 A small local model sometimes stops before the network is finished. If yours does, build a small one by
 hand with the lesson **Build it yourself** (step 6), or try a larger model.

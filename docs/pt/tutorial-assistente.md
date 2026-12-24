@@ -68,10 +68,18 @@ o caminho por onde age, X <- E <- L, que ele seleciona na sua janela.
 2. Para começar rápido, peça: *Monte uma rede para o porquê de a grama estar molhada:
    chuva ou o irrigador.*
 
-O assistente acrescenta os nós e as setas, põe as causas acima dos efeitos, preenche cada tabela
-com as próprias estimativas e compila, e você vê as barras. A resposta lista cada número que ele
-preencheu. São estimativas, não dados: mude qualquer uma pedindo, por exemplo *Chuva está mais para
-30%*.
+    O assistente acrescenta os nós e as setas, põe as causas acima dos efeitos, preenche cada tabela
+    com as próprias estimativas e compila, e você vê as barras. A resposta lista os números que ele
+    preencheu. São estimativas, não dados: mude qualquer uma pedindo, por exemplo *Chuva está mais para
+    30%*.
+
+3. Olhe a tabela da grama molhada antes de usar a rede. Clique em **Retornar ao modo de edição** e depois no
+   nó da grama molhada: a tabela dele fica acima da rede. Com chuva **e** irrigador, a chance de a grama
+   estar molhada tem de ser pelo menos tão alta quanto com só um dos dois.
+
+    Os modelos às vezes erram isso, principalmente os pequenos. Se o seu errou, digite os números certos na
+    tabela ou peça, por exemplo: *Com chuva e irrigador, a chance de a grama estar molhada é de 99%.* Depois,
+    olhe a tabela de novo.
 
 Um modelo local pequeno às vezes para antes de terminar a rede. Se o seu parar, monte uma rede pequena à
 mão com a lição **Monte você mesmo** (passo 6), ou tente um modelo maior.
