@@ -3361,7 +3361,7 @@ else if any soc have ( PossuiImovel = false &amp; PossuiCarro = true &amp; Escol
    absurd = 0
 ] else if any soc have ( PossuiImovel = false &amp; PossuiCarro = true &amp; Escolaridade = EnsinoSuperior &amp; Tamanho = Grande ) [
    true = 0.20,
-   false = 0.30,
+   false = 0.80,
    absurd = 0
 ] else if any soc have ( PossuiImovel = false &amp; PossuiCarro = true &amp; Escolaridade = EnsinoSuperior &amp; Tamanho = Medio ) [
    true = 0.10,

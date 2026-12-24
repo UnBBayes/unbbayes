@@ -91,12 +91,28 @@
   {
    "args": ["procurement1"],
    "node": "isCompetitionCompromised",
-   "error": "SSBN_FAILED"
+   "marginals": [
+    0.3501485,
+    0.64985144
+   ],
+   "ssbnNodes": 42,
+   "states": [
+    "false",
+    "true"
+   ]
   },
   {
    "args": ["procurement2"],
    "node": "isCompetitionCompromised",
-   "error": "SSBN_FAILED"
+   "marginals": [
+    0.7212166,
+    0.2787845
+   ],
+   "ssbnNodes": 54,
+   "states": [
+    "false",
+    "true"
+   ]
   },
   {
    "args": ["enterprise1"],
@@ -357,32 +373,80 @@
   {
    "args": ["procurement1"],
    "node": "doFurtherInvestigation",
-   "error": "SSBN_FAILED"
+   "marginals": [
+    0.17002976,
+    0.8299706
+   ],
+   "ssbnNodes": 50,
+   "states": [
+    "false",
+    "true"
+   ]
   },
   {
    "args": ["procurement2"],
    "node": "doFurtherInvestigation",
-   "error": "SSBN_FAILED"
+   "marginals": [
+    0.24424396,
+    0.7557593
+   ],
+   "ssbnNodes": 92,
+   "states": [
+    "false",
+    "true"
+   ]
   },
   {
    "args": ["procurement1"],
    "node": "hasToChangeCommittee",
-   "error": "SSBN_FAILED"
+   "marginals": [
+    0.999,
+    0.001
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "false",
+    "true"
+   ]
   },
   {
    "args": ["procurement2"],
    "node": "hasToChangeCommittee",
-   "error": "SSBN_FAILED"
+   "marginals": [
+    0.70539075,
+    0.29460934
+   ],
+   "ssbnNodes": 29,
+   "states": [
+    "false",
+    "true"
+   ]
   },
   {
    "args": ["enterprise1"],
    "node": "existsFrontInEnterprise",
-   "error": "SSBN_FAILED"
+   "marginals": [
+    0.550754,
+    0.44924602
+   ],
+   "ssbnNodes": 5,
+   "states": [
+    "false",
+    "true"
+   ]
   },
   {
    "args": ["enterprise2"],
    "node": "existsFrontInEnterprise",
-   "error": "SSBN_FAILED"
+   "marginals": [
+    0.9999,
+    1.0E-4
+   ],
+   "ssbnNodes": 2,
+   "states": [
+    "false",
+    "true"
+   ]
   },
   {
    "args": ["procurement1"],

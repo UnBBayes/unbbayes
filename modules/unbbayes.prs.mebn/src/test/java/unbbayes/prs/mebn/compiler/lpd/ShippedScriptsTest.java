@@ -35,46 +35,21 @@ public class ShippedScriptsTest {
 	private static final Map<String, String> WARNED = new TreeMap<String, String>();
 
 	static {
-		REFUSED.put("examples/mebn/CGU/FraudInPublicProcurement-v03.ubf hasToChangeCommittee",
-				"names that are not parents");
-		REFUSED.put("examples/mebn/CGU/FraudInPublicProcurement-v03.ubf existsFrontInEnterprise",
-				"names that are not parents");
-		REFUSED.put("examples/mebn/CGU/Procurement.ubf IsOwnerFront",
-				"names that are not parents");
-		REFUSED.put("examples/mebn/CGU/Procurement.ubf EnterpriseBusinessRelationship",
-				"names that are not parents");
-		REFUSED.put("examples/mebn/CGU/Procurement.ubf BasicProjectDerivedFromObject",
-				"names that are not parents");
-		REFUSED.put("examples/mebn/CGU/Procurement.ubf IrregularidadeLicitacao",
-				"names that are not parents");
-		REFUSED.put("examples/mebn/CGU/versao 2/Licitacao05.ubf SocioLaranja",
-				"a row that adds up to .5");
-		REFUSED.put("examples/mebn/WineAndPizza/WineAndPizza_Recursion.ubf WineBody",
-				"no final else");
+		String starship = "\"any sr2\" matches no parent; correcting it changes the published numbers of the Starship tutorial, so it waits for a decision";
 		REFUSED.put("examples/mebn/WineAndPizza/WineAndPizza.ubf WineSugar",
 				"the author's placeholder \"formula\" stands for three probabilities");
 		REFUSED.put("examples/mebn/WineAndPizza/WineAndPizza_Recursion.ubf WineType",
 				"no final else, and no other model says which probabilities it needs");
 		REFUSED.put("examples/mebn/WineAndPizza/WineAndPizza_Recursion.ubf OriginCountry",
 				"no final else, and no other model says which probabilities it needs");
-		WARNED.put("examples/mebn/CGU/Procurement_Indexes.ubf IsProcurementDirectedByIndexes",
-				"\"any ind\" matches no parent");
-		WARNED.put("examples/mebn/StarTrek/StarTrek.ubf SRDistance",
-				"\"any sr2\" matches no parent");
-		WARNED.put("examples/mebn/StarTrek/StarTrek_Laxmi.ubf SRDistance",
-				"\"any sr2\" matches no parent");
-		WARNED.put("examples/mebn/StarTrek/StarTrek_Laxmi.ubf SRClass",
-				"\"any sr2\" matches no parent");
-		WARNED.put("examples/mebn/StarTrek/StarTrek_Simple_TwoSTs.ubf SRDistance",
-				"\"any sr2\" matches no parent");
-		WARNED.put("examples/mebn/StarTrek/StarTrek_Simple_TwoSTs.ubf SRClass",
-				"\"any sr2\" matches no parent");
-		WARNED.put("modules/unbbayes.prs.mebn/examples/mebn/StarTrek/StarTrek.ubf SRDistance",
-				"\"any sr2\" matches no parent");
-		WARNED.put("modules/unbbayes.prs.mebn/examples/mebn/StarTrek/StarTrek_Simple_TwoSTs.ubf SRDistance",
-				"\"any sr2\" matches no parent");
-		WARNED.put("modules/unbbayes.prs.mebn/examples/mebn/StarTrek/StarTrek_Simple_TwoSTs.ubf SRClass",
-				"\"any sr2\" matches no parent");
+		WARNED.put("examples/mebn/StarTrek/StarTrek.ubf SRDistance", starship);
+		WARNED.put("examples/mebn/StarTrek/StarTrek_Laxmi.ubf SRDistance", starship);
+		WARNED.put("examples/mebn/StarTrek/StarTrek_Laxmi.ubf SRClass", starship);
+		WARNED.put("examples/mebn/StarTrek/StarTrek_Simple_TwoSTs.ubf SRDistance", starship);
+		WARNED.put("examples/mebn/StarTrek/StarTrek_Simple_TwoSTs.ubf SRClass", starship);
+		WARNED.put("modules/unbbayes.prs.mebn/examples/mebn/StarTrek/StarTrek.ubf SRDistance", starship);
+		WARNED.put("modules/unbbayes.prs.mebn/examples/mebn/StarTrek/StarTrek_Simple_TwoSTs.ubf SRDistance", starship);
+		WARNED.put("modules/unbbayes.prs.mebn/examples/mebn/StarTrek/StarTrek_Simple_TwoSTs.ubf SRClass", starship);
 	}
 
 	@Test
