@@ -44,6 +44,9 @@ class EvidencePanel extends TabPanel {
 		String add(ResidentNode node, List<ObjectEntityInstance> arguments, Entity value);
 
 		void remove(RandomVariableFinding observation);
+
+		/** @return whether the menu can load evidence, so that the form may advise it */
+		boolean loadsEvidence();
 	}
 
 	private final transient ResidentNode node;
@@ -153,7 +156,8 @@ class EvidencePanel extends TabPanel {
 			List<ObjectEntityInstance> found = evidence.entitiesFor(argument);
 			fill(choices.get(i++), found);
 			if (found.isEmpty() && missing == null) {
-				missing = words.get("noEntitiesYet", argument.getValueType().toString());
+				missing = words.get(commands.loadsEvidence() ? "noEntitiesYet" : "noEntitiesYetNoLoading",
+						argument.getValueType().toString());
 			}
 		}
 		List<Entity> values = evidence.valuesOf(node);

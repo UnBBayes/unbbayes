@@ -37,7 +37,9 @@ import unbbayes.gui.mebn.plugin.KnowledgeBaseSection;
 import unbbayes.io.mebn.UbfIO;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
 import unbbayes.prs.mebn.ResidentNode;
+import unbbayes.prs.mebn.RandomVariableFinding;
 import unbbayes.prs.mebn.entity.Entity;
+import unbbayes.prs.mebn.entity.ObjectEntityInstance;
 import unbbayes.prs.mebn.kb.KnowledgeBase;
 import unbbayes.prs.mebn.kb.powerloom.PowerLoomKB;
 import unbbayes.prs.mebn.ssbn.EngineLock;
@@ -312,6 +314,27 @@ public class EvidenceTest {
 			assertFalse(part("addObservation").isEnabled());
 			assertEquals("Starship has no entities yet. Add them in the Entities tab, or load evidence.",
 					((JTextArea) part("evidenceProblem")).getText());
+			// a triplestore's menu has no Load, so the form doesn't advise it
+			Words words = new Words(Locale.ENGLISH);
+			unbbayes.controller.mebn.ModelController commands = editor.getController().getModelController();
+			EvidencePanel form = new EvidencePanel(node("ItExists"), words,
+					new Evidence(commands, new Entities(commands, words), words), new EvidencePanel.Commands() {
+						@Override
+						public String add(ResidentNode node, List<ObjectEntityInstance> arguments, Entity value) {
+							return null;
+						}
+
+						@Override
+						public void remove(RandomVariableFinding observation) {
+						}
+
+						@Override
+						public boolean loadsEvidence() {
+							return false;
+						}
+					});
+			assertEquals("Starship has no entities yet. Add them in the Entities tab.",
+					((JTextArea) all(form, "evidenceProblem").get(0)).getText());
 		});
 	}
 

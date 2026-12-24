@@ -647,6 +647,11 @@ public class MEBNEditor extends JPanel {
 	private class EvidenceCommands implements EvidenceTree.Commands, EvidencePanel.Commands {
 
 		@Override
+		public boolean loadsEvidence() {
+			return knowledgeBase.loadsAndSaves();
+		}
+
+		@Override
 		public void open(ResidentNode node) {
 			showTabPanel(node);
 		}

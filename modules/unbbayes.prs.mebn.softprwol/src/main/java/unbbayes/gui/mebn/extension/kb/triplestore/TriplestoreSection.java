@@ -13,7 +13,7 @@ import unbbayes.util.ResourceController;
 /**
  * What the MEBN 2.0 editor's <i>Knowledge base</i> button and menu say about a triplestore (#2879): whether it is connected, and to
  * which repository, as {@link TriplestoreToolBar} does in the classic editor. Connecting is done in the options. UnBBayes only
- * reads a triplestore, so the menu has nothing that loads, saves or clears.
+ * reads a triplestore, so the menu has nothing that loads or saves; it still clears what was added in the editor.
  */
 public class TriplestoreSection implements KnowledgeBaseSection {
 

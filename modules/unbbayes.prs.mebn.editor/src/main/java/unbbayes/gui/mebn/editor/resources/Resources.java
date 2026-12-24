@@ -85,6 +85,7 @@ public class Resources extends ListResourceBundle {
 			{"observedAlready", "{0} already has the value {1}. Remove it first."},
 			{"observedAlreadyAlone", "It already has the value {0}. Remove it first."},
 			{"noEntitiesYet", "{0} has no entities yet. Add them in the Entities tab, or load evidence."},
+			{"noEntitiesYetNoLoading", "{0} has no entities yet. Add them in the Entities tab."},
 			{"noValuesYet", "{0} has no values to choose from yet."},
 			{"observationAdded", "Added {0}."},
 			{"observationRemoved", "Removed {0}."},

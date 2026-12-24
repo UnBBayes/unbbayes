@@ -85,6 +85,7 @@ public class Resources_pt extends ListResourceBundle {
 			{"observedAlready", "{0} j\u00e1 tem o valor {1}. Remova-o antes."},
 			{"observedAlreadyAlone", "J\u00e1 tem o valor {0}. Remova-o antes."},
 			{"noEntitiesYet", "{0} ainda n\u00e3o tem entidades. Adicione-as na aba Entidades ou carregue evid\u00eancias."},
+			{"noEntitiesYetNoLoading", "{0} ainda n\u00e3o tem entidades. Adicione-as na aba Entidades."},
 			{"noValuesYet", "{0} ainda n\u00e3o tem valores para escolher."},
 			{"observationAdded", "{0} adicionada."},
 			{"observationRemoved", "{0} removida."},

@@ -110,7 +110,7 @@ class KnowledgeBaseMenu {
 	}
 
 	/** @return whether evidence is loaded and saved here; false if it stays where it is, as in a triplestore */
-	private boolean loadsAndSaves() {
+	boolean loadsAndSaves() {
 		KnowledgeBaseSection section = host.section();
 		try {
 			return section == null || section.canLoadAndSave(commands.getKnowledgeBaseInUse());
