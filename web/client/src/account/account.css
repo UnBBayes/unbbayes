@@ -311,6 +311,39 @@
   text-decoration: none;
 }
 
+/* keeping the networks from before the sign-in */
+.keep-list {
+  max-height: 40vh;
+  margin: 12px 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.keep-list label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 2px;
+}
+
+.keep-name {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.keep-when {
+  flex: none;
+  color: var(--ub-muted);
+}
+
+.keep-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
 /* above the toast that says who signed in */
 .ub-toasts:has(> .dropped-edits) {
   bottom: 96px;
