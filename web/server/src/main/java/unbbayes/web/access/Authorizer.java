@@ -172,6 +172,59 @@ public class Authorizer {
 	}
 
 	/**
+	 * Gives a network to the signed-in caller who holds its owner token: one from before accounts, or one no guest holds
+	 * any more (ADR §3, "Claiming"). Its link alone is not enough: it grants access, not ownership. Claiming a network
+	 * that is the caller's already does nothing, so a repeated request is harmless.
+	 *
+	 * @throws LimitExceededException as {@link #require}; {@link NetworkService#LOGIN_REQUIRED} if nobody is signed in,
+	 *                                {@link NetworkService#NOT_OWNER} without the token, and
+	 *                                {@link NetworkService#NOT_ALLOWED} on a server without accounts
+	 */
+	public void claim(Caller caller, String networkId, String token) {
+		try {
+			claimOnce(caller, networkId, token);
+		} catch (LimitExceededException e) {
+			// Another claim may have come in between, and it also ended the token. If it was the caller's own (a double
+			// click, a retry) the network is theirs, as asked; if somebody else's, it is hidden from them now
+			boolean user = enabled && caller.kind() == Caller.Kind.USER;
+			if (user && networks.ownership(networkId).filter(now -> owns(caller, now)).isPresent()) {
+				return;
+			}
+			if (user && NetworkService.NOT_OWNER.equals(e.getCode()) && !may(caller, networkId, Need.READ, null)) {
+				throw unknown(networkId);
+			}
+			throw e;
+		}
+	}
+
+	private void claimOnce(Caller caller, String networkId, String token) {
+		require(caller, networkId, Need.READ, token);
+		if (!enabled) {
+			throw new LimitExceededException(NetworkService.NOT_ALLOWED, "this server has no accounts to claim a network for", null);
+		}
+		if (caller.kind() != Caller.Kind.USER) {
+			throw new LimitExceededException(NetworkService.LOGIN_REQUIRED, "claiming a network needs an account", "Sign in first.");
+		}
+		Ownership ownership = networks.ownership(networkId).orElseThrow(() -> unknown(networkId));
+		if (owns(caller, ownership)) {
+			return;
+		}
+		// never the operator's token: the operator is not a user, and owns nothing
+		if (!networks.holdsOwnerToken(networkId, token)) {
+			throw new LimitExceededException(NetworkService.NOT_OWNER, "only whoever made this network may claim it",
+					"Claim it from the browser that made it, or save a copy.");
+		}
+		if (networks.isDeleted(networkId)) {
+			throw new LimitExceededException(NetworkService.DELETED_NETWORK, "network " + networkId + " was deleted",
+					"Restore it first.");
+		}
+		// what the ownership was when it was checked: private to somebody else never gets here, since READ refused it
+		if (!networks.claim(networkId, ownership, UUID.fromString(caller.principalId()))) {
+			throw unknown(networkId); // another claim was faster
+		}
+	}
+
+	/**
 	 * The author this caller's edits are logged under. With sign-in on it is always the server's to say (ADR §2), so
 	 * nobody can write, or replay an edit, in someone else's name.
 	 *

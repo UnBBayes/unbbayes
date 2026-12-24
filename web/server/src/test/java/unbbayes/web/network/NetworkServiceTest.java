@@ -433,6 +433,11 @@ class NetworkServiceTest {
 			}
 
 			@Override
+			public boolean claim(String networkId, Ownership from, java.util.UUID user) {
+				return store.claim(networkId, from, user);
+			}
+
+			@Override
 			public List<Entry> listOwned(java.util.UUID user, int limit) {
 				return store.listOwned(user, limit);
 			}

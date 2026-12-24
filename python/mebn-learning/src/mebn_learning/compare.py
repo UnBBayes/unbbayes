@@ -7,7 +7,8 @@ writes ``report.json`` (canonical, deterministic for a seed), ``report.md`` (the
 Three parts: (a) structure, the learned slots against the original's reference inside the language, with the repair
 effort of #1912; (b) parameters, per attribute the distance between the original's conditional distribution of each
 sampled ground node (``data/conditionals.jsonl``) and the learned table's row for it; (c) queries, the same questions
-asked of both models through ``HeadlessMebnCli``, one JVM per question and model (#1771).
+asked of both models through the module's ``QueryWorld``, on the sampled world only: a model's own entities and
+findings and a ``.plm`` beside it are left out (#2886). One JVM per question and model (#1771).
 
 A development tool: no registered hypothesis is tested with it. New code that no frozen command imports.
 """
@@ -31,7 +32,7 @@ import numpy as np
 from . import usefulness as u
 
 SCHEMA = "mebn-learning/comparison-report/1"
-HEADLESS_CLI = "unbbayes.prs.mebn.ssbn.HeadlessMebnCli"
+QUERY_WORLD = "unbbayes.learning.mebn.sample.QueryWorld"
 P_TOLERANCE = 1e-6  # the sampler writes the engine's float32 tables (docs/comparison-report.md)
 DIGITS = 12
 
@@ -375,27 +376,28 @@ def headless_runner(
     timeout_ms: int | None = None,
     costs: list | None = None,
 ) -> Runner:
-    """One ``HeadlessMebnCli`` call in its own JVM: the call's JSON in, the result's JSON out (#1771).
+    """One ``QueryWorld`` call in its own JVM: ``HeadlessMebnCli``'s call in, the result's JSON out (#1771).
+
+    The model answers on the call's world only: ``QueryWorld`` removes the entities and findings its file carries, as the
+    sampler does, and a ``.plm`` beside the model is not read. The data were not sampled from those facts, and the
+    learned model does not have them (#2886).
 
     The class path is found as ``export`` finds it (``--classpath``, ``$MEBN_LEARNING_CLASSPATH``, the bridge jar); a
     missing Java side raises ``mtheory.JavaSideError`` before any call."""
     from . import mtheory
 
-    mtheory.java_command([], classpath, java, main_class=HEADLESS_CLI)  # fail now, not once per question
+    mtheory.java_command([], classpath, java, main_class=QUERY_WORLD)  # fail now, not once per question
 
     def run(model: Path, call: dict) -> dict:
         with tempfile.TemporaryDirectory() as tmp:
             f = Path(tmp) / "call.json"
             f.write_text(json.dumps(call), encoding="utf-8")
-            args = ["--model", str(model), "--input", str(f)]
-            plm = model.with_suffix(".plm")
-            if plm.exists():
-                args += ["--kb", str(plm)]
+            args = [str(model), str(f)]
             if max_cells is not None:
                 args += ["--max-cells", str(max_cells)]
             if timeout_ms is not None:
                 args += ["--timeout-ms", str(timeout_ms)]
-            cmd = mtheory.java_command(args, classpath, java, main_class=HEADLESS_CLI)
+            cmd = mtheory.java_command(args, classpath, java, main_class=QUERY_WORLD)
             t0 = time.perf_counter()
             p = subprocess.run(cmd, capture_output=True, text=True, check=False)  # a failed call is a row, not a crash
             if costs is not None:
@@ -415,7 +417,7 @@ def headless_runner(
 def _learned_call(run: Run, q: dict) -> dict:
     """The question in the learned model's names (entity types, residents, states), as the exported MTheory writes them.
 
-    The learner's names (``Table.Column``) are written as identifiers in the UBF (``mtheory.identifier``, #2700); HeadlessMebnCli
+    The learner's names (``Table.Column``) are written as identifiers in the UBF (``mtheory.identifier``, #2700); QueryWorld
     reads the UBF, so the names it gets are the identifiers.
     """
     from . import mtheory

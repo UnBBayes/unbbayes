@@ -277,6 +277,40 @@ class NetworkAccessTest {
 		assertEquals(204, anyone.json("DELETE", at, null, "X-Owner-Token", token).statusCode());
 	}
 
+	/** Claiming moves a network from "anyone with the link" to its owner, also for those who have it open. */
+	@Test
+	void claimingALegacyNetworkMakesItPrivateForEveryone() throws Exception {
+		String id = legacy();
+		String token = networks.issueOwnerToken(id);
+		String at = "/api/v1/networks/" + id;
+		Browser owner = new Browser();
+		owner.signIn();
+		Browser stranger = new Browser();
+		stranger.signIn();
+		TestSocket mine = owner.open(id);
+		TestSocket theirs = stranger.open(id);
+		TestSocket nobodys = new Browser().open(id);
+		for (TestSocket socket : List.of(mine, theirs, nobodys)) {
+			socket.next("ready");
+		}
+		assertEquals("403 not_owner", code(stranger.json("POST", at + "/claim", null)));
+		assertEquals("401 login_required", code(new Browser().json("POST", at + "/claim", null, "X-Owner-Token", token)));
+		assertEquals(200, stranger.json("GET", at, null).statusCode(), "nothing changed yet");
+
+		HttpResponse<String> claimed = owner.json("POST", at + "/claim", null, "X-Owner-Token", token);
+		assertEquals(200, claimed.statusCode(), claimed.body());
+		assertEquals(id, new JSONObject(claimed.body()).getString("id"));
+
+		assertEquals(4403, theirs.closed.get(20, TimeUnit.SECONDS));
+		assertEquals(4401, nobodys.closed.get(20, TimeUnit.SECONDS));
+		mine.op("add_node", "{\"name\":\"A\",\"states\":[\"x\",\"y\"]}");
+		mine.next("accepted");
+		assertEquals("404 unknown_network", code(stranger.json("GET", at, null)));
+		assertEquals("404 unknown_network", code(new Browser().json("DELETE", at, null, "X-Owner-Token", token)));
+		assertTrue(owner.json("GET", "/api/networks", null).body().contains(id));
+		mine.ws.abort();
+	}
+
 	@Test
 	void aSocketOpensOnlyForSomeoneWithAccess() throws Exception {
 		Browser owner = new Browser();

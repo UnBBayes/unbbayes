@@ -131,6 +131,7 @@ public class EditingHandler extends TextWebSocketHandler {
 		this.bufferSizeLimit = bufferSizeLimit;
 		service.addListener(this::accepted);
 		service.addDeleteListener(this::deleted);
+		service.addAccessListener(this::accessChanged);
 	}
 
 	/**
@@ -146,6 +147,37 @@ public class EditingHandler extends TextWebSocketHandler {
 		for (Outbox out : room) {
 			close(out.session(), new CloseStatus(DELETED, "this network was deleted"));
 		}
+	}
+
+	/**
+	 * Who may open a network changed (#1349): everyone who has it open and may no longer is disconnected now, not at
+	 * their next edit, so that they stop seeing the edits of others.
+	 */
+	private void accessChanged(String networkId) {
+		for (Outbox out : rooms.getOrDefault(networkId, Set.of())) {
+			disconnectWithoutAccess(networkId, out);
+		}
+	}
+
+	/** @return true if the client was disconnected */
+	private boolean disconnectWithoutAccess(String networkId, Outbox out) {
+		Caller caller = callerOf(out.session());
+		CloseStatus why;
+		try {
+			if (authorizer.may(caller, networkId, Need.READ, null)) {
+				return false;
+			}
+			why = noAccess(caller);
+		} catch (RuntimeException e) {
+			// not known: nobody looks again, so it may not stay. The client reconnects, and is checked then. The others
+			// in the room must be checked all the same
+			why = new CloseStatus(TRY_AGAIN_LATER, "cannot check the access");
+		}
+		CloseStatus status = why;
+		leave(networkId, out);
+		// a close waits for a browser that stopped reading, and nobody else should
+		Thread.ofVirtual().name("close-no-access").start(() -> close(out.session(), status));
+		return true;
 	}
 
 	@PreDestroy
@@ -252,6 +284,10 @@ public class EditingHandler extends TextWebSocketHandler {
 			}
 			send(out, ready);
 		}).get(30, TimeUnit.SECONDS);
+		// again, now that accessChanged finds this socket: access may have changed since it was checked above
+		if (disconnectWithoutAccess(networkId, out)) {
+			return;
+		}
 		if (!joined.isAccepted()) {
 			session.close(new CloseStatus(TRY_AGAIN_LATER, joined.code()));
 			return;

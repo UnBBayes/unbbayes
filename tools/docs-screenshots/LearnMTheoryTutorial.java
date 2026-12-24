@@ -5,6 +5,8 @@ import java.awt.Point;
 import java.awt.RenderingHints;
 import java.awt.image.BufferedImage;
 import java.io.File;
+import java.util.prefs.BackingStoreException;
+import java.util.prefs.Preferences;
 
 import javax.imageio.ImageIO;
 import javax.swing.AbstractButton;
@@ -34,7 +36,8 @@ import unbbayes.gui.UnBBayesFrame;
  * {@code <name>.population.json} next to the MTheory, as the dialog suggests),
  * {@code shots.seed} (1), {@code shots.run} (the run folder; default the dialog's, {@code <name>-learned-seed<seed>} next
  * to the MTheory, removed first when it holds this scenario's earlier run), {@code shots.program}
- * (the mebn-learning program; default the dialog's setting, then the PATH).
+ * (the mebn-learning program; default the dialog's setting, then the PATH). The dialog saves the program in the user's Java preferences;
+ * the scenario puts back what was there (#2712).
  */
 public class LearnMTheoryTutorial {
 
@@ -45,6 +48,39 @@ public class LearnMTheoryTutorial {
 	static final long RUN_TIMEOUT = 600_000L;
 
 	public static void main(String[] args) throws Exception {
+		Runnable restore = keepProgramSetting();
+		try {
+			shoot(args);
+		} finally {
+			restore.run();
+		}
+		Shots.quit();
+	}
+
+	/**
+	 * Remembers the program saved in the user's Java preferences: a separate home folder doesn't isolate them on a Mac.
+	 *
+	 * @return puts the setting back as it is now
+	 */
+	static Runnable keepProgramSetting() {
+		Preferences prefs = Preferences.userRoot().node("unbbayes/learning/mebn/gui"); // ProgramLocator's node and key
+		String key = "mebnLearningProgram";
+		String saved = prefs.get(key, null);
+		return () -> {
+			try {
+				if (saved == null) {
+					prefs.remove(key);
+				} else {
+					prefs.put(key, saved);
+				}
+				prefs.flush();
+			} catch (BackingStoreException e) {
+				throw new IllegalStateException("could not put back the saved mebn-learning program", e);
+			}
+		};
+	}
+
+	private static void shoot(String[] args) throws Exception {
 		File out = new File(args[0]);
 		File ubf = new File(args[1]).getAbsoluteFile();
 		String population = System.getProperty("shots.population");
@@ -99,7 +135,6 @@ public class LearnMTheoryTutorial {
 		Dialogs.clickLater((AbstractButton) named(dialog, "close"));
 		Shots.settle();
 		Shots.shoot(frame, out, "04-results.png");
-		Shots.quit();
 	}
 
 	/** Waits until Run is enabled again: the run ended, one way or another. */
