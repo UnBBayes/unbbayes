@@ -153,6 +153,8 @@ contract (§1):
     - a whole `RELEASE.txt` section may be missing when `versions.txt` names an older version of that module
       (`--check-frozen-pr`, `--check-shipped-notes`);
     - `versions.txt` may name an older released version of a plug-in, never of the core (`check_version_steps.py`).
+    - the core's own number is compared with core releases up to the branch's version. A patch of an older line,
+      such as 4.51.1, still passes when 4.52.0 is cut or released already (#3290).
 
     An edit inside a frozen section still fails, and so does dropping the section of the carried version or an older
     one. Each check prints a line for every case it lets through. On main and on product branches nothing changes.
