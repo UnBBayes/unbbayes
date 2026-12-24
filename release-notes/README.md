@@ -64,5 +64,6 @@ fragments lead to: use it for texts such as "MEBN 1.24.0 and later".
 hand in `versions.txt`, run `set_versions.py`, add the section to `RELEASE.txt`, and say why in the pull request. The
 release step keeps the higher number.
 
-Releases: see `README.txt`, "CREATING A RELEASE", step 2. The files in `assembled/` list what each version shipped; the
-script writes them.
+Releases: see `README.txt`, "CREATING A RELEASE", step 2. The files in `assembled/` keep the fragments that each version
+shipped; the script writes them. A component that has only `note` or `api` fragments waits for a fix or a feature, or for
+a number raised by hand.

@@ -49,9 +49,10 @@ branch is cut:
 python3 tools/release/fragments.py assemble <component> ... (first with --dry-run to read them)
 Then cut the release branch from the merge commit of that pull request: a change merged later would be in the code without
 an entry. If main moved on and you want the newer code, assemble again.
-A fix picked to a release branch brings its fragment along. There, run "assemble <component> --branch release/<version>";
-then, on main and before the tag, "fragments.py sync --from release/<version> <component>", so that main has the same
-notes and doesn't list the fix again. Running either of them twice changes nothing.
+A fix picked to a release branch brings its fragment along. In the same pull request into that branch, run
+"assemble <component> --branch release/<version>": the build there fails while a fragment is left. Then, on main and
+before the tag, run "fragments.py sync --from release/<version> <component>", so that main has the same notes and doesn't
+list the fix again. Running either of them twice changes nothing.
 2b. Check that no fix is missing (#1101): python3 tools/release/notes_check.py --since <last tag> --to <release commit>
 (for a plug-in, add --notes <module>/RELEASE.txt). It lists the closed "bug" issues that the commits since the
 last tag name and that have no line in the RELEASE.txt. Add a BUG LIST line for each, or re-run with

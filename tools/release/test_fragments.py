@@ -183,7 +183,10 @@ Number\tRequest ID\tSummary
                           ("add", "200, 201", "Opens < 5 & na\u00efve files. (200, 201)")], self.entries())
         self.assertTrue(self.read("src/changes/changes.xml").isascii())
         self.assertEqual([], fr.load(self.root)[0])
-        self.assertEqual(4, len(self.read("release-notes/assembled/unbbayes-4.52.0.txt").splitlines()))
+        shipped = fr.assembled(self.root)[("unbbayes", "4.52.0")]
+        self.assertEqual(4, len(shipped))
+        self.assertEqual("Second in main,\nwith a lower number later.", shipped["release-notes/unbbayes/300.fix.md"])
+        self.assertIn("na\u00efve", shipped["release-notes/unbbayes/200.feature.md"])
 
     def test_rows_go_on_after_the_ones_written_by_hand(self):
         self.fragment("300.fix", "From a fragment.")
@@ -257,6 +260,27 @@ Number\tRequest ID\tSummary
         self.write("RELEASE.txt", "No header here.\n")
         self.stops("no section header", self.assemble)
 
+    def test_notes_and_api_rows_alone_never_go_into_a_released_section(self):
+        for kind in ("note", "api"):
+            self.fragment(f"900.{kind}", "Text.", PROWL)  # versions.txt still has the released 1.2.15
+            self.stops("1.2.15 is already released (v4.51.0)", self.assemble, PROWL)
+            (self.root / f"release-notes/{PROWL}/900.{kind}.md").unlink()
+            self.commit("gone")
+        # with a fix, or a number raised by hand, they ship in the new version
+        self.fragment("900.note", "Needs MEBN 1.24.0.", PROWL)
+        self.fragment("901.fix", "A fix.", PROWL)
+        self.assemble(PROWL)
+        self.assertIn("Needs MEBN 1.24.0.", self.section("1.2.16", "modules/protege/RELEASE.txt"))
+        self.fragment("902.api", "New method.", MEBN)  # 1.23.2, one above the released one
+        self.assemble(MEBN)
+        self.assertIn("1\t902\t\tNew method.", self.section("1.23.2", "modules/unbbayes.prs.mebn/RELEASE.txt"))
+
+    def test_a_dev_with_quotes_keeps_the_xml_well_formed(self):
+        self.fragment("300.fix", 'Says "yes".\n\ndev: Ana "Bia" <A&B>')
+        self.assemble()
+        release = next(ET.fromstring((self.root / "src/changes/changes.xml").read_bytes()).iter("release"))
+        self.assertEqual('Ana "Bia" <A&B>', release[0].get("dev"))
+
     # ---- versions
 
     def test_the_highest_type_decides(self):
@@ -324,6 +348,30 @@ Number\tRequest ID\tSummary
         self.assertIn("The other half", self.section("4.52.0"))
         self.assertNotIn("ships early", self.section("4.52.0"))
         self.assertEqual([("fix", "700", "The other half, still to come. (700)")], self.entries("4.52.0"))
+
+    def test_a_fix_picked_and_assembled_in_one_squashed_commit_is_synced(self):
+        # a pull request into a release branch assembles what it picks, so its squash commit never has the fragment, and
+        # main may not have it either
+        self.git("checkout", "-q", "-b", "release/4.51.1", "v4.51.0")
+        self.write("src/changes/changes.xml", self.read("src/changes/changes.xml").replace(
+            '\t\t<release version="4.51.0"', '\t\t<release version="4.51.1" date="unreleased" description="Fixes.">\n\t\t</release>\n\t\t<release version="4.51.0"', 1))
+        self.fragment("710.fix", "Core, na\u00efve.", commit=False)
+        self.assemble("unbbayes", branch="release/4.51.1")
+        self.commit("squashed")
+        self.git("checkout", "-q", "-b", "release/mebn-1.23.2", "main")
+        self.fragment("711.fix", "MEBN, na\u00efve.", MEBN, commit=False)
+        self.assemble(MEBN, branch="release/mebn-1.23.2")
+        self.commit("squashed")
+        self.assertEqual("", self.git("log", "--all", "--format=%h", "--", "release-notes/unbbayes", f"release-notes/{MEBN}"))
+        self.git("checkout", "-q", "main")
+        self.sync("release/4.51.1", "unbbayes")
+        self.sync("release/mebn-1.23.2", MEBN)
+        self.assertEqual([("fix", "710", "Core, na\u00efve. (710)")], self.entries("4.51.1"))
+        self.assertEqual([("fix", "711", "Plug-in MEBN 1.23.2: MEBN, na\u00efve. (711)")], self.entries())
+        self.assertIn("na\u00efve", self.section("4.51.1"))
+        self.commit("synced")
+        self.sync("release/mebn-1.23.2", MEBN)
+        self.assertEqual("", self.git("status", "--porcelain"))
 
     def test_a_feature_on_a_patch_branch_stops(self):
         self.patch_release()

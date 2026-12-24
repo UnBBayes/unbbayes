@@ -11,8 +11,8 @@ instead of editing ``RELEASE.txt``, ``src/changes/changes.xml`` and ``tools/rele
 
 ``assemble`` runs in the release prep pull request on main, before the branch is cut, or on a release branch (``--branch``)
 for fixes picked there. It writes the component's ``RELEASE.txt`` section, its ``changes.xml`` entries, its ``versions.txt``
-line and, if the version changed, the poms and descriptors (``set_versions.apply``). It deletes the fragments and records
-them in ``release-notes/assembled/<component>-<version>.txt``.
+line and, if the version changed, the poms and descriptors (``set_versions.apply``). It moves the fragments, name and text,
+to ``release-notes/assembled/<component>-<version>.txt``.
 
 ``sync`` runs on main, before the tag, for what was assembled on a release branch: main gets the branch's section and
 entries, and loses exactly the recorded fragments. Nothing is ever matched by issue number: an issue can ship in parts.
@@ -57,7 +57,10 @@ _HEADING = re.compile(r"[A-Z][A-Z]+ [A-Z][A-Z ]*(?:\(.*\).*)?\s*$")
 _RELEASE = re.compile(r"[ \t]*<release version=\"([^\"]+)\" date=\"([^\"]*)\".*?</release>[ \t]*\r?\n", re.S)
 _ACTION = re.compile(r"[ \t]*<action\b[^>]*\bissue=\"([^\"]*)\"[^>]*>(.*?)</action>[ \t]*\r?\n", re.S)
 
-Fragment = namedtuple("Fragment", "path component issue type text changes also dev")
+#: the line above each fragment in an assembled list
+_SHIPPED = "==== "
+
+Fragment = namedtuple("Fragment", "path component issue type text changes also dev source")
 
 
 class Stop(Exception):
@@ -90,13 +93,21 @@ def parse(path, text):
         raise Stop(f"{path}: an empty field")
     if "\t" in text:
         raise Stop(f"{path}: has a tab, which separates the columns of RELEASE.txt")
+    if any(line.startswith(_SHIPPED) for line in text.splitlines()):
+        raise Stop(f"{path}: a line can't start with {_SHIPPED!r}, which separates the fragments of an assembled list")
     also = [n for n in re.split(r"[,\s]+", fields.get("also", "")) if n]
     if not all(n.isdigit() for n in also):
         raise Stop(f"{path}: also: takes issue numbers, such as 'also: 3049, 3050'")
     kind = name.group(2)
     if TYPES[kind][1] is None and "changes.xml" in fields:
         raise Stop(f"{path}: a {kind} has no changes.xml entry")
-    return Fragment(path, parts[1], name.group(1), kind, fields[""], fields.get("changes.xml"), also, fields.get("dev", DEV))
+    return Fragment(path, parts[1], name.group(1), kind, fields[""], fields.get("changes.xml"), also, fields.get("dev", DEV),
+                    _plain(text))
+
+
+def _plain(text):
+    """``text`` without what an editor or git may change: line endings, and blanks at the end of a line or of the file."""
+    return sv._normalized(text.lstrip("\ufeff"))
 
 
 def load(root):
@@ -143,18 +154,22 @@ def names(root):
 
 
 def assembled(root, ref=None):
-    """``{(component, version): {path: blob}}`` of the lists in ``release-notes/assembled``, in the tree or at ``ref``."""
+    """``{(component, version): {path: text}}`` of the lists in ``release-notes/assembled``, in the tree or at ``ref``. They
+    keep each fragment's text: a pull request that picks and assembles a fix is squashed, so git may never have had it."""
     if ref:
         listing = sv._git(root, "ls-tree", "-r", "--name-only", ref, "--", ASSEMBLED) or ""
-        texts = {p: sv._git(root, "show", f"{ref}:{p}") for p in listing.splitlines()}
+        texts = {p: sv._git(root, "show", f"{ref}:{p}").encode("latin-1").decode("utf-8") for p in listing.splitlines()}
     else:
         texts = {p.relative_to(root).as_posix(): p.read_text(encoding="utf-8") for p in sorted((root / ASSEMBLED).glob("*.txt"))}
-    out = {}  # {(component, version): {fragment's path: blob}}
+    out = {}
     for path, text in texts.items():
         name = re.fullmatch(r"(.+)-(\d+\.\d+\.\d+)\.txt", path.split("/")[-1])
         if not name:
             raise Stop(f"{path}: the name must be <component>-<version>.txt")
-        out[name.groups()] = {p: blob for blob, p in (line.split(" ", 1) for line in text.splitlines() if line.strip())}
+        entries = out.setdefault(name.groups(), {})
+        for part in re.split(f"^{_SHIPPED}", text, flags=re.M)[1:]:
+            fragment, _, shipped = part.partition("\n")
+            entries[fragment.strip()] = _plain(shipped)
     return out
 
 
@@ -364,7 +379,7 @@ def actions(fragments, versions, labels):
                 " and ".join(filter(None, [", ".join(owners[:-1]), owners[-1]])) + ": " + text
         if not text.endswith(f"({ids})"):
             text += f" ({ids})"
-        out.append(f'\t\t\t<action dev="{_xml(dev)}" type="{kind}" issue="{ids}">\n\t\t\t\t{_xml(text)}\n\t\t\t</action>\n')
+        out.append(f'\t\t\t<action dev="{_xml(dev).replace(chr(34), "&quot;")}" type="{kind}" issue="{ids}">\n\t\t\t\t{_xml(text)}\n\t\t\t</action>\n')
     return out
 
 
@@ -430,10 +445,11 @@ class Edits:
         return self.texts[path]
 
     def record(self, component, version, entries):
-        """Add ``{fragment path: blob}`` to the list of what ``version`` shipped."""
+        """Add ``{fragment path: text}`` to the list of what ``version`` shipped."""
         path = f"{ASSEMBLED}/{component}-{version}.txt"
         have = self.read(path)
-        self.texts[path] = have + "".join(f"{blob} {p}\n" for p, blob in entries.items() if f" {p}\n" not in have)
+        self.texts[path] = have + "".join(f"{_SHIPPED}{p}\n{_bytes(text)}\n" for p, text in entries.items()
+                                          if f"{_SHIPPED}{p}\n" not in have)
 
     def finish(self, dry_run, out):
         for path, text in self.texts.items():
@@ -490,6 +506,11 @@ def assemble(root, asked=None, branch=None, dry_run=False, allow_major=False, ou
     for name in [c for c in known if any(f.component == c for f in fragments)]:
         component, own = known[name], [f for f in fragments if f.component == name]
         nxt = next_version(name, own, current[name], history.get(name, []), branch, allow_major)
+        shipped = next((ref for version, ref in history.get(name, []) if version == nxt.version), None)
+        if shipped:
+            raise Stop(f"{name}: {nxt.version} is already released ({shipped}), and {', '.join(f.path for f in own)} "
+                       f"{'does' if len(own) == 1 else 'do'}n't ask for a new version. Leave this component out until it has a fix or a "
+                       f"feature, or raise its number by hand in {VERSIONS}")
         versions[name] = nxt.version
         print(f"{name}: {nxt.base or 'first release'} -> {nxt.version}, {len(own)} fragment(s)", file=out)
         notes = add_to_notes(edits.read(component.notes), name, nxt.version, nxt.base, nxt.ref, own,
@@ -499,7 +520,7 @@ def assemble(root, asked=None, branch=None, dry_run=False, allow_major=False, ou
         edits.texts[VERSIONS] = set_line(edits.read(VERSIONS), component, nxt, section)
         if nxt.version != current[name]:
             edits.poms.update(_pom_versions(root, component, nxt.version))
-        edits.record(name, nxt.version, {f.path: (sv._git(root, "hash-object", f.path) or "").strip() for f in own})
+        edits.record(name, nxt.version, {f.path: f.source for f in own})
         edits.deleted += [f.path for f in own]
     labels = names(root)
     # the core's own entries belong to the core's version; a plug-in's go to whatever core release is open
@@ -577,7 +598,7 @@ def sync(root, ref, asked, dry_run=False, out=sys.stdout):
     here, there = assembled(root), assembled(root, ref)
     edits, versions, shipped = Edits(root), {}, []
     for (name, version), entries in sorted(there.items(), key=lambda item: list(known).index(item[0][0]) if item[0][0] in known else -1):
-        new = {p: b for p, b in entries.items() if p not in here.get((name, version), {})}
+        new = {p: text for p, text in entries.items() if p not in here.get((name, version), {})}
         if name not in asked or not new:
             continue
         if name in versions:
@@ -586,15 +607,12 @@ def sync(root, ref, asked, dry_run=False, out=sys.stdout):
         print(f"{name} {version}: {len(new)} fragment(s) shipped on {ref}", file=out)
         notes = known[name].notes
         edits.texts[notes] = copy_section(edits.read(notes), sv._git(root, "show", f"{ref}:{notes}") or "", version, name)
-        for path, blob in new.items():
+        for path, text in new.items():
             if (root / path).is_file():
-                if (sv._git(root, "hash-object", path) or "").strip() != blob:
+                if _plain((root / path).read_text(encoding="utf-8")) != text:
                     raise Stop(f"{path}: main's text isn't the one that shipped in {version}; give main's change a file of its own")
                 edits.deleted.append(path)
-            text = sv._git(root, "cat-file", "blob", blob)
-            if text is None:
-                raise Stop(f"{path}: the text that shipped ({blob}) isn't here; fetch {ref} with its history")
-            shipped.append(parse(path, text.encode("latin-1").decode("utf-8")))
+            shipped.append(parse(path, text))
         edits.record(name, version, new)
         if sv._version_key(sv.read_versions(root / VERSIONS)[name]) < sv._version_key(version):
             raise Stop(f"{name}: main's versions.txt is below {version}; set it first (README.txt, step 12)")
