@@ -8,6 +8,7 @@ import importlib.util
 import io
 import json
 import os
+import pathlib
 import tempfile
 import unittest
 import zipfile
@@ -71,6 +72,27 @@ class ParseTest(unittest.TestCase):
         got = cb.parse_surefire(log, index={"a.OneTest": "one", "a.TwoTest": "two"})
         self.assertEqual([("core", "a.BeforeTest", 1.0, 1), ("one", "a.OneTest", 2.0, 1), ("two", "a.TwoTest", 3.0, 1),
                           ("?", "a.UnknownTest", 4.0, 1)], got)
+
+    def test_two_commands_side_by_side_take_the_module_from_the_source_tree(self):
+        # build.yml's rest (#3628): the two commands write into one log, so the last "surefire" line may be the other command's.
+        script = 'echo "Tested side by side: $BESIDE"\n'
+        mixed = ("[INFO] --- surefire:3.5.4:test (default-test) @ mebn ---\n"
+                 "[INFO] --- surefire:3.5.4:test (default-test) @ textmode ---\n"
+                 "[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 76.0 s -- in a.GoldenTest\n"
+                 "[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 3.0 s -- in a.TextTest\n")
+        index = {"a.GoldenTest": "mebn", "a.TextTest": "textmode"}
+        self.assertEqual([("mebn", "a.GoldenTest", 76.0, 1), ("textmode", "a.TextTest", 3.0, 2)],
+                         cb.parse_surefire(script + "Tested side by side: unbbayes.prs.mebn\n" + mixed, index))
+        # the script's own text, which every shard's log shows, says nothing
+        self.assertEqual(["textmode", "textmode"], [c[0] for c in cb.parse_surefire(script + mixed, index)])
+
+    def test_the_step_that_tests_side_by_side_says_so(self):
+        workflow = (pathlib.Path(__file__).resolve().parents[2] / ".github/workflows/build.yml").read_text(encoding="utf-8")
+        line = 'echo "Tested side by side: $BESIDE"'
+        self.assertEqual(1, workflow.count(line))
+        self.assertLess(workflow.index(line), workflow.index('-pl "$BESIDE"'))
+        self.assertIsNone(cb.PARALLEL_BUILD.search(line))
+        self.assertIsNotNone(cb.PARALLEL_BUILD.search(line.replace("$BESIDE", "unbbayes.prs.mebn")))
 
     def test_the_module_index_reads_artifact_ids_and_test_classes_from_the_tree(self):
         with tempfile.TemporaryDirectory() as d:
