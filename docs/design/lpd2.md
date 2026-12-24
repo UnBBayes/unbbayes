@@ -1,6 +1,6 @@
 # LPD 2: one language for MEBN distributions, model files and numeric nodes
 
-**Status:** Design agreed on #2869 (D1 to D8; D9 is in review on #2594; Core has confirmed Part A). Built so far: Part B's parser and formatter (#3162) and checker (#3163), which nothing calls yet · **Issue:** #2597 — **Updated:** 2026-12-24
+**Status:** Design agreed on #2869 (D1 to D8; Core has confirmed Part A). Built so far: Part B's parser and formatter (#3162) and checker (#3163), which nothing calls yet · **Issue:** #2597 — **Updated:** 2026-12-24
 
 An **LPD** (local probability distribution) is the script that says how a MEBN node depends on its parents. This
 note defines its next version, **LPD 2**. The same language covers the text format for whole models (#1213) and the
@@ -408,6 +408,11 @@ noisy_or {
   `any { st } and all { st : Friendly(st) }`.
 - **The other aggregates over nothing.** `count` and `sum` are 0. `mean`, `min`, `max` and `mode` have no answer, so they
   are errors unless the script guards the case, for example with `count { … } >= 1`.
+- **A condition outside a set needs its parents too.** If a parent that it names outside a set isn't in the network, the condition
+  doesn't hold, also with `not` or `or`, and the compile report has a warning. In `case`, the next arm is tried. In `noisy_or` and
+  `noisy_max`, that cause doesn't count. To let one side of an `or` decide alone, write two arms.
+- **A number that needs such a parent is an error only where it's used:** in a `let`, a probability or a formula of an arm that can be
+  reached. So a condition on the parent protects the arm behind it.
 - **`case` is total.** The first true guard wins, and `else` is required.
 - **Rows add up.** A state left out has probability 0, and the row must sum to 1 within 1e-6. `rest` gives the remainder
   to the states left out, in equal shares. `normalize { … }` rescales a row. Nothing else changes a number the author
@@ -435,7 +440,7 @@ question or in a finding. In the table, `Location` is a parent whose type is the
 | `Location(s) = L1` | a warning, with a similar name if there is one | false, and the compile report has a warning |
 | `Location(s) != L1` | the same warning | true, and the same warning |
 | `Location(s) = L1 or Location(s) = L2` | the same warning | only `L2` counts, and the same warning |
-| A row that gives `L1` a probability | the same warning | the question stops with an error |
+| A row that gives `L1` a probability, or a branch that is `L1` itself | the same warning | the question stops with an error |
 | `Location(s) = M1`, where `M1` is an entity of another type, a node or an MFrag | an error that says what `M1` is | the same error |
 
 - **`!=` and `not` agree:** `Location(s) != L1` gives the same as `not Location(s) = L1`.
@@ -733,7 +738,7 @@ Three points matter most to #2602:
 - **D7. A closed list of aggregates.** Each one can be compiled through a small running value.
 - **D8. A set covers only instances whose named parents exist.** Today a missing parent is sometimes ignored and
   sometimes excludes the instance. The translator warns about every script that this can affect, and leaves
-  a script as it is if its tables differ.
+  a script as it is if its tables differ. The same holds for a condition outside a set.
 - **D9. A missing entity is a warning in a condition and an error in a row,** decided when the network is built
   ([ruling on #2594](https://github.com/UnBBayes/unbbayes/issues/2594#issuecomment-8037792308)).
 
