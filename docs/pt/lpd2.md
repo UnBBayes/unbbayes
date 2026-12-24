@@ -140,7 +140,8 @@ tradução vai para um arquivo novo.
     Deixe `--kb facts.plm` de fora se o modelo não tem um arquivo de base de conhecimento.
 
 3. Leia o relatório. Ele tem cada script com:
-    - `translated`: se o arquivo novo tem o script em LPD 2. Se não tem, `reason` diz por quê.
+    - `translated`: se o arquivo novo tem o script em LPD 2. Se não tem, `reason` diz por quê. Se o motivo é um erro do script
+      traduzido, esse script vem logo depois.
     - `tablesCompared`: quantas das tabelas dele ficaram iguais. Com 0, nenhuma das suas perguntas precisou do script, então nada foi
       comparado. Faça mais perguntas.
     - `warnings`: o que você deve olhar.

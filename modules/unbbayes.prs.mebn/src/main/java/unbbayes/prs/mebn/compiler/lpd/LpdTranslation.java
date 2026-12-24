@@ -131,7 +131,7 @@ public final class LpdTranslation {
 				try {
 					compare(item, tables.get(item), tables(model, entities, findings, questions, withTables, Collections.singletonList(item)));
 				} catch (HeadlessMebnException own) {
-					item.keep("TranslateNoTable", own.getMessage());
+					item.keep("TranslateNoTable", own.getMessage() + "\n\n" + item.getScript()); // its line is one of this script
 				}
 			}
 		}

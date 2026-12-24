@@ -230,7 +230,7 @@ public final class Lpd2Translator {
 		}
 		errors = Lpd2Compiler.check(text, node).getErrors();
 		if (!errors.isEmpty()) {
-			throw refused(0, 0, "TranslateNotLpd2", errors.get(0).getMessage());
+			throw refused(0, 0, "TranslateNotLpd2", errors.get(0).getMessage() + "\n\n" + text); // the message's line is one of this text
 		}
 		return text;
 	}

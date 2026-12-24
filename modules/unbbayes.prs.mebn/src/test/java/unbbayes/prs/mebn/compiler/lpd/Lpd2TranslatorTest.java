@@ -5,6 +5,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
+import java.text.MessageFormat;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -13,6 +14,8 @@ import java.util.Random;
 import org.junit.Test;
 
 import unbbayes.prs.mebn.ResidentNode;
+import unbbayes.prs.mebn.compiler.resources.Resources;
+import unbbayes.prs.mebn.compiler.resources.Resources_pt;
 import unbbayes.prs.mebn.ssbn.SSBNNode;
 
 /** The translation of old scripts to LPD 2 (#3164): its text, its warnings, and that both scripts give the same table. */
@@ -168,7 +171,7 @@ public class Lpd2TranslatorTest extends ScriptTestModel {
 			assertEquals(cannot, new ArrayList<String>(), codes(translate(cannot + rest)));
 		}
 		Lpd2Translator.Result result = translate("if any st have ( A = true | B = true" + rest);
-		assertEquals("Line 1, column 4: this condition can give a different answer in LPD 2 when one of these parents is not in the network: A(st), B(st).",
+		assertEquals("Line 1, column 4: this condition can give a different answer in LPD 2 when a parent that it names is not in the network: A(st), B(st).",
 				result.getWarnings().get(0).getMessage());
 		sameTable("if any st have ( A = true | B = true" + rest, result.getScript(), NETWORKS[0]);
 	}
@@ -177,7 +180,7 @@ public class Lpd2TranslatorTest extends ScriptTestModel {
 
 	@Test
 	public void refusals() throws Exception {
-		refused("lpd2\nLow", "in LPD 2 already");
+		refused("lpd2\nLow", "already in LPD 2");
 		refused("  ", "no script");
 		refused(null, "no script");
 		refused("[ Low = .5, Low = .5 ]", "'Low' gets a probability twice");
@@ -185,7 +188,27 @@ public class Lpd2TranslatorTest extends ScriptTestModel {
 		refused("[ Low = .1, Medium = .1, High = .1 ]", "has an error");
 		refused("if any st have ( At = L9 ) [ Low = 1 ] else [ High = 1 ]", "L9");
 		refused("[ Low = SOMETHING(1) ]", "function of a plug-in");
-		refused("[ x = \"a\", Low = 1 ]", "text between quotes");
+		refused("[ x = \"a\", Low = 1 ]", "text in quotes");
+	}
+
+	/** Each text of the translator with its values, in both languages: a lost quote would lose a value or an apostrophe. */
+	@Test
+	public void texts() {
+		int texts = 0;
+		for (Object[][] contents : new Object[][][] { new Resources().getContents(), new Resources_pt().getContents() }) {
+			for (Object[] each : contents) {
+				if (((String) each[0]).startsWith("Translate")) {
+					String text = (String) each[1];
+					String shown = MessageFormat.format(text, "<0>", "<1>", "<2>", "<3>");
+					for (int i = 0; i < 4; i++) {
+						assertEquals(shown, text.contains("{" + i + "}"), shown.contains("<" + i + ">"));
+					}
+					assertEquals(shown, each[0].equals("TranslateUniform"), shown.contains("\"{ rest }\""));
+					texts++;
+				}
+			}
+		}
+		assertEquals(26, texts);
 	}
 
 	/** Random scripts give the same table, unless the translation says that they can change. */

@@ -138,7 +138,8 @@ goes to a new file.
     Leave out `--kb facts.plm` if the model has no knowledge base file.
 
 3. Read the report. It has each script with:
-    - `translated`: whether the new file has it in LPD 2. If not, `reason` says why.
+    - `translated`: whether the new file has it in LPD 2. If not, `reason` says why. If the reason is an error of the translated
+      script, that script follows it.
     - `tablesCompared`: how many of its tables were the same. With 0, none of your questions needed the script, so nothing was
       compared. Ask more questions.
     - `warnings`: what to look at.
