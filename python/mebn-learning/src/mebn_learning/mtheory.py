@@ -8,6 +8,7 @@ bridge jar that ``mebn-learning setup-java`` stored in the user cache (bridge.py
 
 from __future__ import annotations
 
+import json
 import os
 import shutil
 import subprocess
@@ -15,6 +16,7 @@ import sys
 from pathlib import Path
 
 from mebn_learning import bridge
+from mebn_learning.owndata import MERGED_FILE
 
 MAIN_CLASS = "unbbayes.learning.mebn.Main"
 CLASSPATH_ENV = "MEBN_LEARNING_CLASSPATH"
@@ -162,6 +164,21 @@ def export_args(
             raise ValueError(f"{data} has no labels.json, which says what each state is called: 'import' writes it")
         args += ["--labels", str(labels), "--mapping", str(mapping)]
     return args
+
+
+def name_merged(data: Path, mapping: Path) -> None:
+    """Adds to the mapping that ``export`` wrote which values are in each "other" state, when the data folder says so
+    (``check-data`` writes ``merged.json``; ``import`` doesn't)."""
+    source = data / MERGED_FILE
+    if not source.is_file():
+        return
+    merged = json.loads(source.read_text(encoding="utf-8"))
+    out = json.loads(mapping.read_text(encoding="utf-8"))
+    for name, other in merged.items():
+        # by its place: the tables can have a value called "other" too
+        if name in out["attributes"]:
+            out["attributes"][name]["states"][other.pop("state")]["merged"] = other
+    mapping.write_text(json.dumps(out, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
 
 def query_args(
