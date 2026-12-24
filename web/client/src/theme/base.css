@@ -98,6 +98,17 @@ button:not([class]):disabled,
   background: color-mix(in srgb, var(--ub-accent) 85%, var(--ub-text));
 }
 
+/* something that can't be undone */
+.ub-button.danger {
+  border-color: var(--ub-danger);
+  background: var(--ub-danger);
+  color: var(--ub-on-danger);
+}
+
+.ub-button.danger:hover:not(:disabled, [aria-disabled='true']) {
+  background: color-mix(in srgb, var(--ub-danger) 85%, var(--ub-text));
+}
+
 input[type='text'],
 input[type='number'],
 input:not([type]),

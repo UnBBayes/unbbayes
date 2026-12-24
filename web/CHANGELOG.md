@@ -16,7 +16,7 @@ server works as before. The user guide's
 **Operators:** the update runs the database migrations V3 to V9, with sign-in off too, so make a backup first. How to turn sign-in on is in
 [Sign-in on your own server](https://unbbayes.org/unbbayes/developer/web-hosting/#sign-in-on-your-own-server).
 
-**Known limits:** nobody can delete their own account in the editor yet. Somebody who loses the account at Google or GitHub, and has
+**Known limits:** deleting an account deletes its shared networks too; they can't be handed over to somebody else yet (#3825). Somebody who loses the account at Google or GitHub, and has
 linked no second one, can't get back into theirs. API tokens work on `/api/v1` only, so a server that has the REST API off
 can't use them.
 
@@ -39,7 +39,7 @@ can't use them.
 | 2968 | Turning sign-in off again keeps private networks closed: nobody can open them until it is on again. Networks made without accounts work as before. |
 | 3592 | Limits for operators: `connections-per-client` and `edits-per-second` count people instead of addresses. New ones, all under `unbbayes.web.limits.`: `connections-per-address` (60), `connections` for the whole server (180), `address.edits-per-second` (100), `address.edit-burst` (300), `address.create-burst` and `address.sign-in-burst` (60 each). With sign-in off, only the limits for an address apply. |
 | 3434 | `unbbayes.web.allow-delete=with-sign-in` turns deleting on together with sign-in. |
-| 3824 | With sign-in on, `DELETE /api/account` deletes the caller's own account after a recent sign-in: the name, sign-in methods, tokens, links and memberships go at once, and its networks are deleted, shared ones too. This can't be undone; the same person can sign in again and gets a new, empty account. **For operators:** a row with a random id and times is left. `unbbayes.web.account.purge` is `off` by default; `list` counts such rows in the log, and `delete` removes them after `unbbayes.web.account.delete.retention` (7 days). The purge of deleted networks is unchanged. |
+| 3824 | People can delete their own account on the account page. The dialog says what goes with it and names the shared networks. `DELETE /api/account` does it, after a recent sign-in: the name, sign-in methods, tokens, links and memberships go at once, and its networks are deleted, shared ones too. This can't be undone; the same person can sign in again and gets a new, empty account. **For operators:** a row with a random id and times is left. `unbbayes.web.account.purge` is `off` by default; `list` counts such rows in the log, and `delete` removes them after `unbbayes.web.account.delete.retention` (7 days). The purge of deleted networks is unchanged. |
 | 3696 | On the public copy, switching sign-in on also opens the REST API, `/api/v1`, and switching it off closes both. On your own server the API is on unless you turn it off (`unbbayes.web.api.v1.enabled`). |
 | 3696 | With sign-in on, a script with an API token shares the rate of its account's browsers: 20 edits, queries or other `POST` and `PATCH` calls a second after 50 in a row, then `429` with `Retry-After`. `GET` reads are counted per account instead of per address. With sign-in off nothing changes. |
 

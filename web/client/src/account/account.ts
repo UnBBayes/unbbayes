@@ -93,6 +93,22 @@ export async function signOutEverywhere(fetcher: typeof fetch): Promise<void> {
   await call(fetcher, 'POST', '/api/account/sign-out-everywhere');
 }
 
+/** What goes with the account (#3824): its networks, the names of the shared ones (null if it has none), and whether some are deleted already. */
+export interface Deletion {
+  networks: number;
+  shared: (string | null)[];
+  deletedBefore: boolean;
+}
+
+export async function fetchDeletion(fetcher: typeof fetch): Promise<Deletion> {
+  return (await (await call(fetcher, 'GET', '/api/account/deletion')).json()) as Deletion;
+}
+
+/** Deletes the account for good and signs it out everywhere. The server asks for a recent sign-in. */
+export async function deleteAccount(fetcher: typeof fetch): Promise<void> {
+  await call(fetcher, 'DELETE', '/api/account');
+}
+
 /** The linked providers that still open the account: one the server no longer has does not (the server's own rule). */
 export function waysIn(account: Account): string[] {
   return (account.identities ?? []).map((i) => i.provider).filter((id) => account.providers.some((p) => p.id === id));

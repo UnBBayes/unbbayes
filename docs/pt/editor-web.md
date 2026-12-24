@@ -24,6 +24,7 @@ Começando? Veja o tutorial [Sua primeira rede no navegador](tutorial-web.md).
 - **Compartilhe uma rede** (#1349) com um link para ver ou para editar, com ou sem data de fim. Quem entra em uma conta pode participar. Você vê quem são,
   muda o que cada pessoa pode fazer ou a remove. Quem só pode ver abre uma cópia própria para testar evidências.
 - **Minhas redes, Compartilhadas comigo e Galeria** (#1349) são abas da página inicial. Uma rede excluída pode ser restaurada por 7 dias.
+- **Exclua a sua conta** (#3824) você mesmo, com todas as redes dela, na [página da conta](#exclua-a-sua-conta).
 - **Tokens de API** (#1352) deixam um script ou o cliente Python trabalhar com as suas redes, só para ler ou também para escrever:
   [passo 7 do tutorial da API REST](tutorial-web-api-rest.md#7-num-servidor-com-login-use-um-token).
 - **As suas edições sobrevivem ao fim da sessão** (#3075, #3376): ficam no navegador por 30 dias e são feitas quando você entra de novo, mas
@@ -364,7 +365,7 @@ Todos que estão com a rede aberta veem cada mudança na hora, inclusive as evid
 
 ### Sua conta
 
-**Conta e formas de entrar**, no menu da conta, tem três partes:
+**Conta e formas de entrar**, no menu da conta, tem quatro partes:
 
 ![A página da conta](../assets/user-guide/web-pt/account.png#only-light)
 ![A página da conta](../assets/user-guide/web-pt/account-dark.png#only-dark)
@@ -373,6 +374,20 @@ Todos que estão com a rede aberta veem cada mudança na hora, inclusive as evid
 - **Formas de entrar:** vincule uma segunda. Se você perder a conta do Google ou do GitHub e não tiver outra forma de entrar, ninguém poderá abrir a
   sua conta do UnBBayes para você.
 - **Sessões:** **Sair de todos os lugares** encerra a sessão neste navegador e em todos os outros. Os tokens de API continuam funcionando até você revogá-los.
+- **Excluir conta** (#3824): veja abaixo.
+
+#### Exclua a sua conta
+
+**Excluir conta…** não pode ser desfeito. Uma janela diz antes o que vai junto com a conta, e você digita o seu nome de exibição para confirmar. Se você
+entrou há mais de 10 minutos, ela pede que você entre de novo.
+
+- **Para guardar uma rede,** [exporte-a](#copiar-colar-exportar-e-imprimir) antes. Excluir a conta exclui todas as suas redes. As pessoas com quem você as compartilhou
+  não conseguem mais abri-las, e a janela diz quais são essas redes.
+- **Na hora,** são excluídos o seu nome, os IDs dos provedores com que você entra, os seus links de compartilhamento e os seus tokens de API. Você sai das redes que
+  outras pessoas compartilharam com você; o que você mudou nelas continua lá.
+- **As suas redes** fecham na hora e não podem ser restauradas. O servidor as exclui de vez depois do número de dias que a janela diz, 7 na cópia pública.
+- **Você pode entrar de novo** depois com a mesma conta do Google ou do GitHub. Aí você recebe uma conta nova, vazia.
+
 
 ### Tokens de API
 
@@ -409,7 +424,7 @@ O que a cópia pública em <https://web.unbbayes.org> conta e guarda (a página 
 
 - **Nós contínuos são só para leitura:** uma rede com nós contínuos abre e mostra a distribuição de cada nó, mas o
   editor web ainda não altera esses nós nem calcula crenças para essa rede; use o programa de desktop.
-- **Excluir a sua conta** ainda não é possível no editor. Você mesmo pode excluir as suas redes, encerrar os links e revogar os tokens.
+- **Excluir a sua conta exclui também as redes que você compartilhou.** Ainda não dá para passá-las a outra pessoa nem para baixar tudo de uma vez (#3825).
 - **API REST v1 na cópia pública:** só enquanto o login estiver ligado lá, com um [token de API](#tokens-de-api). Em um servidor sem
   login, todo chamador REST é o mesmo autor anônimo, `rest`.
 - **Ainda não está no editor web:** aprendizagem a partir de dados e os plug-ins (MEBN, OOBN, MSBN, PRM e
