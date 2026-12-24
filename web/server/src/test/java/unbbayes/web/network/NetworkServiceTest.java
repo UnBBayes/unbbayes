@@ -496,8 +496,28 @@ class NetworkServiceTest {
 			}
 
 			@Override
-			public boolean restore(String networkId) {
-				return store.restore(networkId);
+			public boolean restore(String networkId, java.time.Instant at) {
+				return store.restore(networkId, at);
+			}
+
+			@Override
+			public List<Entry> listOwnedByGuest(String principal, int limit) {
+				return store.listOwnedByGuest(principal, limit);
+			}
+
+			@Override
+			public long countOwned(Ownership owner) {
+				return store.countOwned(owner);
+			}
+
+			@Override
+			public List<String> guestNetworksUnchangedSince(java.time.Instant cutoff) {
+				return store.guestNetworksUnchangedSince(cutoff);
+			}
+
+			@Override
+			public boolean expireGuestNetwork(String networkId, java.time.Instant cutoff, java.time.Instant at) {
+				return store.expireGuestNetwork(networkId, cutoff, at);
 			}
 
 			@Override
