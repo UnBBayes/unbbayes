@@ -434,6 +434,39 @@ class SignInDeployTest(unittest.TestCase):
         for right in (90, 100):
             self.works(PREVIEW="v120", SIGN_IN="on", GRACE_END=in_days(right), LIVE_DATABASE="1")
 
+    def test_the_end_date_is_still_90_days_away_when_sign_in_goes_on(self):
+        """The preview may be days old when it is promoted (#3859)."""
+        name = "UNBBAYES_WEB_AUTH_LEGACY_GRACE_END"
+        self.works(PREVIEW="v120", SIGN_IN="on", GRACE_END=in_days(92), LIVE_DATABASE="1")
+
+        def ends(days, told=None):
+            state = self.state()
+            state["revisions"][-1]["env"][name] = "" if days is None else in_days(days)
+            state["revisions"][0]["env"][name] = "" if told is None else in_days(told)
+            self.write(state)
+
+        ends(89)
+        self.refused("89 days from now", PROMOTE="v120")
+        self.assertEqual("r1", self.state()["live"])
+        ends(None)
+        self.refused("no GRACE_END", PROMOTE="v120")
+        ends(0, told=0)
+        self.refused("0 days from now", PROMOTE="v120")
+        ends(40, told=40)  # from an earlier time with sign-in on: people were told this date
+        self.works(PROMOTE="v120")
+        state = self.state()
+        state["live"] = "r1"
+        self.write(state)
+        ends(90)
+        self.works(PROMOTE="v120")
+        # a later release, while sign-in is on: the date stays, however near it is
+        state = self.state()
+        state["revisions"][-1]["env"][name] = in_days(3)
+        self.write(state)
+        self.works(PREVIEW="v121", LIVE_DATABASE="1")
+        self.works(PROMOTE="v121")
+        self.assertEqual(in_days(3), self.latest()["env"][name])
+
     def test_an_end_date_that_people_were_told_before_stays_valid(self):
         state = self.state()
         state["revisions"][0]["env"]["UNBBAYES_WEB_AUTH_LEGACY_GRACE_END"] = in_days(40)
