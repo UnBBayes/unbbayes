@@ -24,6 +24,7 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTextField;
+import javax.swing.JToolTip;
 import javax.swing.JTree;
 import javax.swing.KeyStroke;
 import javax.swing.event.DocumentEvent;
@@ -378,6 +379,14 @@ class ModelTree extends JPanel {
 			java.awt.Rectangle row = getPathBounds(path);
 			return row != null && row.x + row.width > getVisibleRect().x + getVisibleRect().width
 					? convertValueToText(path.getLastPathComponent(), false, false, false, 0, false) : null;
+		}
+
+		/** A name is text, also when it begins with &lt;html>, as in {@link Row}. */
+		@Override
+		public JToolTip createToolTip() {
+			JToolTip tip = super.createToolTip();
+			tip.putClientProperty("html.disable", Boolean.TRUE);
+			return tip;
 		}
 	}
 
