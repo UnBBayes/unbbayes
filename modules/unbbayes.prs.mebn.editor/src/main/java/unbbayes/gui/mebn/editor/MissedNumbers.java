@@ -29,6 +29,9 @@ final class MissedNumbers {
 	/** A name with more letters is cut in the middle, where the start and the entities at the end still tell which node it is. */
 	private static final int LONGEST_NAME = 48;
 
+	/** A link has room for its focus ring on the left: the text below it starts at the same place. */
+	private static final int LINK_INDENT = 3;
+
 	private final Words words;
 	private final PercentText percent;
 
@@ -106,7 +109,7 @@ final class MissedNumbers {
 		JTextArea why = Look.wrapped(words.get("missedWhy"));
 		why.setName("missedWhy");
 		Look.theme(why, Font.PLAIN, 0, true);
-		why.setBorder(BorderFactory.createEmptyBorder(UIScale.scale(12), 0, 0, 0));
+		why.setBorder(BorderFactory.createEmptyBorder(UIScale.scale(12), UIScale.scale(LINK_INDENT), 0, 0));
 		int wide = UIScale.scale(440);
 		why.setSize(wide, Short.MAX_VALUE); // text that wraps knows its height only for a width
 		JPanel content = new JPanel(new BorderLayout());
@@ -125,7 +128,7 @@ final class MissedNumbers {
 			at.gridx = i;
 			at.weightx = i == 0 ? 1 : 0;
 			at.anchor = i == 0 ? GridBagConstraints.LINE_START : GridBagConstraints.LINE_END;
-			at.insets = new Insets(UIScale.scale(3), i == 0 ? 0 : UIScale.scale(24), UIScale.scale(3), 0);
+			at.insets = new Insets(UIScale.scale(3), UIScale.scale(i == 0 ? LINK_INDENT : 24), UIScale.scale(3), 0);
 			rows.add(cell, at);
 		}
 		at.gridy++;

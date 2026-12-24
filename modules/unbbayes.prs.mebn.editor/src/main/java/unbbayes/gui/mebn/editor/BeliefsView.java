@@ -271,6 +271,7 @@ class BeliefsView extends JPanel {
 		bars.setName("beliefsBars");
 		bars.setObserver(this::observe);
 		missedHere.setName("beliefsMissedHere");
+		missedHere.setBorder(BorderFactory.createEmptyBorder(UIScale.scale(8), 0, UIScale.scale(8), 0));
 		changed.setName("beliefsChanged");
 		fromKnowledgeBase = Look.wrapped(words.get("beliefsKnown"));
 		fromKnowledgeBase.setName("beliefsKnown");
