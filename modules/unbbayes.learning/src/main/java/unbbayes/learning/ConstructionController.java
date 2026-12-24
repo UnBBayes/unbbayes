@@ -10,6 +10,7 @@ import java.io.InputStreamReader;
 import java.io.StreamTokenizer;
 import java.text.MessageFormat;
 import java.util.ArrayList;
+import java.util.List;
 import java.util.ResourceBundle;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -201,6 +202,7 @@ public class ConstructionController {
 			return;
 		}
 		loaded = true;
+		List<String> columns = getLearnedColumns(file);
 		// with the data, so the window can offer bootstrap averaging (#1863)
 		OrdenationWindow ordenationWindow = new OrdenationWindow(variables, matrix, vector, caseNumber, compacted);
 		OrdenationInterationController ordenationController = ordenationWindow
@@ -226,7 +228,7 @@ public class ConstructionController {
 //		System.out.println("Resultado = " + resul);
 		/* Gives the probability of each node */
 		ProbabilisticController probabilisticController = new ProbabilisticController(
-				variables, matrix, vector, caseNumber, controller, compacted);
+				variables, matrix, vector, caseNumber, controller, compacted, columns);
 	}
 
 	/**
@@ -266,6 +268,7 @@ public class ConstructionController {
 			return;
 		}
 		loaded = true;
+		List<String> columns = getLearnedColumns(file);
 		OrdenationWindow ordenationWindow = new OrdenationWindow(variables);
 		OrdenationInterationController ordenationController = ordenationWindow
 				.getController();
@@ -304,7 +307,7 @@ public class ConstructionController {
 //		variaveis.get(classex).getParents().clear();
 
 		new ProbabilisticController(variables, matrix, vector, caseNumber,
-				controller, compacted);
+				controller, compacted, columns);
 	}
 
 	/**
@@ -345,7 +348,7 @@ public class ConstructionController {
 			return;
 		}
 		loaded = true;
-		
+		List<String> columns = getLearnedColumns(file);
 		
 //		new B(variables, matrix, vector, caseNumber, "MDL", "", compacted);
 //		CL chowliu = new CL();
@@ -386,7 +389,7 @@ public class ConstructionController {
 		
 
 		new ProbabilisticController(variables, matrix, vector, caseNumber,
-				controller, compacted);
+				controller, compacted, columns);
 	}
 
 	/**
@@ -533,6 +536,29 @@ public class ConstructionController {
 				}
 			}
 		}
+	}
+
+	/**
+	 * @return the names of the columns the variables were read from, as the file writes them and in its order, for
+	 *         {@link LearnedFromFileNote} (#3409). A variable from a CSV file can have another name, because the
+	 *         reader puts {@code _} for spaces, commas and quotes.
+	 */
+	List<String> getLearnedColumns(File file) {
+		List<String> header = null;
+		try {
+			header = CsvDataSet.readColumns(file);
+		} catch (IOException e) {
+			LOGGER.log(Level.WARNING, "Could not read the column names again; the variables' names are used", e);
+		}
+		boolean sameColumns = header != null && header.size() == variablesVector.size();
+		List<String> names = new ArrayList<String>();
+		for (int i = 0; i < variablesVector.size(); i++) {
+			LearningNode column = (LearningNode) variablesVector.get(i);
+			if (column.getParticipa() && !column.getRep()) { // not left out, and not the count of the rows
+				names.add(sameColumns ? header.get(i) : column.getName());
+			}
+		}
+		return names;
 	}
 
 	/**

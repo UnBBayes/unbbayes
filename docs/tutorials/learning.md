@@ -224,6 +224,10 @@ gives 48.87 % for lung cancer after a positive X-ray. The visit to Asia doesn't 
 
 To keep the network, choose **File > Save as...** and save it as a `.net` file.
 
+**The note *learned from a file*.** From version 1.18.0 of the plug-in, the network has a note with the names of the
+columns you used and a random number. It doesn't have the file's name, the number of rows or any value. The note is there
+so that the Assistant can ask you before an online model sees a network learned from your data.
+
 **Missing values.** A data file marks a missing value with `?` (the plug-in's `examples` folder has
 `contact-lenses_missing.txt`). The probability tables are then learned with EM over the whole network: each
 round propagates every incomplete row through the network and counts what its known values make likely, until
