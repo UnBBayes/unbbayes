@@ -17,6 +17,7 @@ import java.awt.event.ComponentEvent;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseEvent;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
@@ -29,6 +30,7 @@ import java.util.function.Function;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
+import java.util.stream.Collectors;
 
 import javax.swing.AbstractAction;
 import javax.swing.BorderFactory;
@@ -576,9 +578,10 @@ public class MEBNEditor extends JPanel {
 						&& !confirmed(formulas == null ? question : question + "\n" + formulas)) {
 					return;
 				}
+				int observations = observationsOf(mfrag.getNodes());
 				controller.deleteMFrag(mfrag);
 				canvas.quietly(canvas::resetGraph);
-				status.setText(words.get("deleted", mfrag.getName()));
+				sayDeleted(words.get("deleted", mfrag.getName()), observations);
 			} else {
 				Node node = (Node) element;
 				String formulas = FormulaQuestion.about(Collections.singleton(node));
@@ -586,6 +589,7 @@ public class MEBNEditor extends JPanel {
 					return;
 				}
 				String name = Part.label(node, words);
+				int observations = observationsOf(Collections.singleton(node));
 				canvas.quietly(() -> {
 					MEBNEditor.this.open(node);
 					controller.deleteSelected(node);
@@ -593,7 +597,7 @@ public class MEBNEditor extends JPanel {
 					canvas.setShapeStateAll(UShape.STATE_NONE, null);
 					controller.unselectAll();
 				});
-				status.setText(words.get("deleted", name));
+				sayDeleted(words.get("deleted", name), observations);
 			}
 		}
 
@@ -1261,14 +1265,29 @@ public class MEBNEditor extends JPanel {
 		if (formulas != null && !confirm.test(formulas)) {
 			return false;
 		}
+		int observations = observationsOf(elements);
 		for (Object element : elements) {
 			controller.deleteSelected(element);
 		}
 		canvas.update();
 		canvas.setShapeStateAll(UShape.STATE_NONE, null);
 		controller.unselectAll();
-		status.setText(elements.size() == 1 ? words.get("deleted", name) : words.get("deletedMany", elements.size()));
+		sayDeleted(elements.size() == 1 ? words.get("deleted", name) : words.get("deletedMany", elements.size()), observations);
 		return true;
+	}
+
+	/** @return how many observations go when these elements are deleted */
+	private int observationsOf(Collection<?> elements) {
+		int found = 0;
+		for (Object element : elements) {
+			found += element instanceof ResidentNode ? evidence.of((ResidentNode) element).size() : 0;
+		}
+		return found;
+	}
+
+	/** Says what was deleted or cut, and how many observations went with it: a paste doesn't bring them back. */
+	private void sayDeleted(String text, int observations) {
+		status.setText(observations == 0 ? text : text + " " + words.count("observationsGone", observations));
 	}
 
 	/**
@@ -1305,13 +1324,14 @@ public class MEBNEditor extends JPanel {
 		}
 		String name = Part.label(nodes.get(0), words);
 		NodeClipboard copied = new NodeClipboard(controller.getCurrentMFrag(), nodes, canvas::centreOf);
+		int observations = cut ? observationsOf(nodes) : 0;
 		if (cut && !deleteFromCanvas(shapes)) {
 			return; // the user said no: the clipboard keeps what it had
 		}
 		InternalClipboard.getInstance().putToClipboard(copied);
 		String said = nodes.size() == 1 ? words.get(cut ? "cut" : "copied", name)
 				: words.get(cut ? "cutMany" : "copiedMany", nodes.size());
-		status.setText(plugins == null ? said : said + " " + words.get("cantCopy", plugins));
+		sayDeleted(plugins == null ? said : said + " " + words.get("cantCopy", plugins), observations);
 	}
 
 	/** Pastes at the pointer, or a little beside the originals when it isn't over the canvas; then each node finds a free place. */
@@ -1331,6 +1351,7 @@ public class MEBNEditor extends JPanel {
 			status.setText(words.get("pasteOtherModel"));
 			return;
 		}
+		String missing = copied.parentsMissingIn(mfrag).stream().map(node -> Part.label(node, words)).collect(Collectors.joining(", "));
 		Point pointer = canvas.getMousePosition(), corner = copied.corner();
 		Map<Node, Point> pasted;
 		try {
@@ -1352,8 +1373,9 @@ public class MEBNEditor extends JPanel {
 			all = all == null ? new Rectangle(shape.getBounds()) : all.union(shape.getBounds());
 		}
 		canvas.scrollRectToVisible(all);
-		status.setText(pasted.size() == 1 ? words.get("pasted", Part.label(pasted.keySet().iterator().next(), words))
-				: words.get("pastedMany", pasted.size(), mfrag.getName()));
+		String said = pasted.size() == 1 ? words.get("pasted", Part.label(pasted.keySet().iterator().next(), words))
+				: words.get("pastedMany", pasted.size(), mfrag.getName());
+		status.setText(missing.isEmpty() ? said : said + " " + words.get("parentsMissing", missing)); // their tables may name them
 	}
 
 	private static final int BESIDE = 24;
