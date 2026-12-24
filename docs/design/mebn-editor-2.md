@@ -192,7 +192,7 @@ So a node has its own colour only when the saved one differs from that default. 
 - The table stays open while the user looks at another MFrag, since a parent's home is often one. The *Map* hides it until *Model* is chosen again.
   While something else is selected, the node's name in the title is a link back to it, and what was typed stays.
 - Saving the file keeps what is typed, also with a problem, and the status line says so. The file can hold such a script, and losing it would be worse.
-  A node whose table has a problem gets the red **!** in the side bar that a condition gets, and so does its MFrag while it is closed. *Ask* says which table to correct first.
+  A node whose table has a problem gets the red **!** in the side bar that a condition gets, and so does its MFrag while it is closed. *Ask* still answers a question that doesn't need that table. One that needs it says which table to correct first, where a failed question says why.
 - A plug-in's own compiler reads a script only on *Apply*, because it may keep what it reads.
 
 ### The new table language

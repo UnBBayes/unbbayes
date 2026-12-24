@@ -1223,7 +1223,7 @@ public class Compiler implements ICompiler {
 			// compile, so they still do.
 			int entriesEnd = let.entries.get(let.entries.size() - 1).end;
 			if (!clause.getCellList().isEmpty() && this.script.substring(entriesEnd, let.body.start).indexOf(',') >= 0) {
-				throw new SomeStateUndeclaredException(getResource().getString("NonUserDefinedVariablesFoundBeforeIfClause"));
+				throw new SomeStateUndeclaredException(getNode() + " : " + getResource().getString("NonUserDefinedVariablesFoundBeforeIfClause"));
 			}
 			buildCase(let.body, clause);
 		} else {
@@ -1299,7 +1299,7 @@ public class Compiler implements ICompiler {
 		
 		IExpressionValue value = buildExpression(entry.value, clause);
 		if (value == null) {
-			throw new TableFunctionMalformedException(getResource().getString("NonDeclaredVarStateAssignment"));
+			throw new TableFunctionMalformedException(getNode() + " : " + getResource().getString("NonDeclaredVarStateAssignment"));
 		}
 		if (isVariable) {
 			// visible in this clause and in the clauses nested in it
@@ -1308,7 +1308,7 @@ public class Compiler implements ICompiler {
 		}
 		if (!value.isNumeric()) {
 			// state of nodes must be probabilities (numbers)
-			throw new TableFunctionMalformedException(getResource().getString("NonNumericProbAssignment"));
+			throw new TableFunctionMalformedException(getNode() + " : " + getResource().getString("NonNumericProbAssignment"));
 		}
 		if (state != null) {
 			TempTableProbabilityCell cell = new TempTableProbabilityCell(null, null);
@@ -1446,7 +1446,7 @@ public class Compiler implements ICompiler {
 			throw new InvalidConditionantException(getNode().toString(), expected("'" + IDENTIFIER_LABEL + "'", name.start));
 		}
 		if (ov.getValueType() == null) {
-			throw new InvalidConditionantException("OV '" + ov + "' has no associated value.");
+			throw new InvalidConditionantException(getNode() + " : OV '" + ov + "' has no associated value.");
 		}
 		Entity entity = null;
 		if (value != null) {

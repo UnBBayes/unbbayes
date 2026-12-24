@@ -24,7 +24,10 @@ final class QueryProblem {
 	private QueryProblem() {
 	}
 
-	/** @return the message nearest to the cause, without the names of Java classes; a network that is too large has words of its own */
+	/**
+	 * @return the message nearest to the cause, without the names of Java classes; a network that is too large has words of its own, and so
+	 *         has a table that can't be used: which one to correct
+	 */
 	static String reason(Throwable problem, MultiEntityBayesianNetwork model, Words words) {
 		String found = null;
 		for (Throwable e = problem; e != null; e = e.getCause()) {
@@ -41,6 +44,10 @@ final class QueryProblem {
 			if (!text.isEmpty()) {
 				found = text;
 			}
+		}
+		ResidentNode node = nodeOf(problem, model);
+		if (node != null && TableCheck.isRefused(node, words)) {
+			return words.get("tableFirst", node.getName()); // the engine's own message is in the details
 		}
 		return found == null ? words.get("askNoReason") : found;
 	}
@@ -104,14 +111,27 @@ final class QueryProblem {
 	 * @return the MFrag that the problem is in; null if nothing says which
 	 */
 	static MFrag mfragOf(Throwable problem, MultiEntityBayesianNetwork model) {
-		MFrag found = null;
+		ResidentNode node = nodeOf(problem, model);
+		return node == null ? mfragOfCondition(problem) : node.getMFrag();
+	}
+
+	private static MFrag mfragOfCondition(Throwable problem) {
 		for (Throwable e = problem; e != null; e = e.getCause()) {
-			if (e instanceof MFragContextFailException) {
-				ContextNode condition = ((MFragContextFailException) e).getContextNode();
-				if (condition != null && condition.getMFrag() != null) {
-					return condition.getMFrag();
-				}
+			ContextNode condition = e instanceof MFragContextFailException ? ((MFragContextFailException) e).getContextNode() : null;
+			if (condition != null && condition.getMFrag() != null) {
+				return condition.getMFrag();
 			}
+		}
+		return null;
+	}
+
+	/** @return the node that the problem names: the nearest to the cause, and there the first; null if none is, or if a condition failed */
+	private static ResidentNode nodeOf(Throwable problem, MultiEntityBayesianNetwork model) {
+		if (mfragOfCondition(problem) != null) {
+			return null;
+		}
+		ResidentNode found = null;
+		for (Throwable e = problem; e != null; e = e.getCause()) {
 			String text = e.getMessage() == null ? "" : e.getMessage();
 			int first = Integer.MAX_VALUE;
 			for (MFrag mfrag : model.getDomainMFragList()) {
@@ -119,7 +139,7 @@ final class QueryProblem {
 					int at = indexOf(node.getName(), text);
 					if (at >= 0 && at < first) {
 						first = at;
-						found = mfrag; // the nearest to the cause wins, and in it the first that is named
+						found = node;
 					}
 				}
 			}
