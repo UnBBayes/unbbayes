@@ -13,6 +13,7 @@ On macOS the program runs under `sandbox-exec` with a profile that
   because the interpreter has to walk the path to its own files.)
 - denies looking up the Launch Services daemons (com.apple.coreservices.launchservicesd, com.apple.lsd.*), so a
   program cannot write a .command file and ask Launch Services to open it in Terminal.
+A program that uses more than MAX_MEMORY, with everything in its process group, is stopped like one that runs too long.
 This is not a full jail: the profile starts from allow-default and denies what is listed here, so anything not listed
 is still allowed. Treat it as a guard against a model's honest mistakes and obvious misbehaviour, not as protection
 from a determined attacker. Use a real interpreter path (not a pyenv/uv shim named python3): the profile allows
@@ -22,14 +23,18 @@ can reach on this machine; it is not a defence against a kernel exploit. sandbox
 is what the run machine has. Without it (other systems) `SandboxUnavailable` is raised: the harness refuses to
 run model-written code unsandboxed unless R1_SANDBOX=off is set, which only tests do.
 """
+import ctypes
 import hashlib
 import os
 import signal
 import subprocess
 import sys
 import tempfile
+import time
 
 SANDBOX_EXEC = "/usr/bin/sandbox-exec"
+MAX_MEMORY = 16 * 2 ** 30        # bytes for a program and everything it starts, the same for every code arm (#2853)
+MEMORY_CHECK = 0.25              # seconds between two looks at the memory
 
 
 class SandboxUnavailable(RuntimeError):
@@ -126,24 +131,47 @@ def state(python=None, exec_subpaths=()):
     return "sandbox-exec/" + hashlib.sha256(text.encode()).hexdigest()
 
 
-def run(argv, workdir, python, timeout, exec_subpaths=()):
+def group_memory(pgid):
+    """Bytes of memory that a process group uses (macOS's footprint, which counts compressed pages too), or 0 where the
+    system does not say."""
+    try:
+        lib = ctypes.CDLL("/usr/lib/libproc.dylib")
+    except OSError:
+        return 0
+    pids = (ctypes.c_int * 4096)()
+    size = lib.proc_listpids(2, ctypes.c_uint32(pgid), pids, ctypes.sizeof(pids))           # 2: PROC_PGRP_ONLY
+    total, info = 0, (ctypes.c_uint64 * 64)()
+    for pid in pids[:max(size, 0) // ctypes.sizeof(ctypes.c_int)]:
+        if pid and lib.proc_pid_rusage(pid, 0, ctypes.byref(info)) == 0:                    # 0: rusage_info_v0
+            total += info[9]                                                                # after a 16-byte uuid: ri_phys_footprint
+    return total
+
+
+def run(argv, workdir, python, timeout, exec_subpaths=(), max_memory=MAX_MEMORY):
     """Runs argv in workdir, sandboxed unless R1_SANDBOX=off; HOME and TMPDIR are the working folder.
 
     exec_subpaths: folders whose programs may also be started (ProbLog's compiler; see problog_bin).
     The program runs in its own process group, and the whole group is killed when it finishes or times out, so a
     grandchild it forked cannot outlive it. Its output goes to files in the working folder, so a grandchild that
-    keeps the output open cannot hold the harness. Returns (stdout, stderr, returncode); a timeout is
-    ("", message, -1)."""
+    keeps the output open cannot hold the harness. Returns (stdout, stderr, returncode); a program that is stopped, for
+    its time or for the memory of its whole group (checked while it runs), is ("", message, -1)."""
     env = {"PATH": "/usr/bin:/bin", "HOME": workdir, "TMPDIR": workdir}
     full = command(argv, workdir, python, exec_subpaths) if enabled() else list(argv)
     out_path, err_path = os.path.join(workdir, ".stdout"), os.path.join(workdir, ".stderr")
     with open(out_path, "w") as out_f, open(err_path, "w") as err_f:
         proc = subprocess.Popen(full, stdout=out_f, stderr=err_f, cwd=workdir, env=env, start_new_session=True)
+        stopped, end = None, time.monotonic() + timeout
         try:
-            proc.wait(timeout=timeout)
-            timed_out = False
-        except subprocess.TimeoutExpired:
-            timed_out = True
+            while stopped is None:
+                left = end - time.monotonic()
+                try:
+                    proc.wait(timeout=max(0, min(left, MEMORY_CHECK)))
+                    break
+                except subprocess.TimeoutExpired:
+                    if left <= MEMORY_CHECK:
+                        stopped = "timed out after %d s" % timeout
+                    elif group_memory(proc.pid) > max_memory:
+                        stopped = "stopped: it used more than %.3g GB of memory" % (max_memory / 2 ** 30)
         finally:
             kill_group(proc)
             proc.wait()
@@ -151,8 +179,8 @@ def run(argv, workdir, python, timeout, exec_subpaths=()):
         out = f.read()
     with open(err_path, errors="replace") as f:
         err = f.read()
-    if timed_out:
-        return "", "timed out after %d s" % timeout, -1
+    if stopped:
+        return "", stopped, -1
     return out, err, proc.returncode
 
 

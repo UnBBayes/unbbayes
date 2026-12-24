@@ -119,6 +119,7 @@ class Item:
     truth: list
     gold: dict = None
     text: str = None
+    facts: dict = field(default_factory=dict)       # T1 and T2: what every line says of the question (runner.query_facts)
 
     def question(self):
         if self.text:
@@ -317,7 +318,7 @@ class CodeArm(Arm):
                 stdout, stderr, rc = run_code(code, python, workdir)
                 failure = "exec" if rc != 0 else None
             result.answer = self.read_answer(stdout, item) if failure is None or stdout else None
-            result.text = stdout
+            result.text = stdout or stderr
             result.failure = failure if result.answer is None else None
             if result.answer is not None:
                 return

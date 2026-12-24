@@ -247,6 +247,14 @@ class Plan(unittest.TestCase):
         self.assertEqual(runner.arms_for("T3", None), ["no-tools", "knowledge"])
         self.assertEqual(runner.arms_for("T4", {"mcp", "problog"}), ["mcp"])
 
+    def test_every_question_says_how_hard_it_is(self):
+        for task, count in (("T1", 210), ("T2", 100)):
+            facts = runner.query_facts(task)
+            self.assertEqual(sorted(facts), sorted(runner.item_ids(task)))
+            self.assertEqual(len(facts), count)
+            for f in facts.values():
+                self.assertEqual(sorted(f), ["findings", "nodes", "query_width", "treewidth"])
+
     def test_regenerated_tasks_are_compared_with_the_committed_ones(self):
         m = runner.manifest("T4")
         made = json.loads(json.dumps(m))

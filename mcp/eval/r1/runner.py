@@ -131,13 +131,26 @@ def check_prepared(folder):
         raise Stop("networks changed after `prepare`: %s" % ", ".join(changed[:5]))
 
 
+def query_facts(task):
+    """{item id: how hard the question is}, for every line of T1 and T2: the width the query needs (H2's measure, see
+    t1_generate.query_width), the network's treewidth, the findings and the nodes."""
+    networks = {n["id"]: n for n in manifest("T1")["networks"]}
+    return {q["id"]: {"query_width": q["width"], "findings": q["findings"], "treewidth": networks[name]["treewidth"],
+                      "nodes": networks[name]["n"]}
+            for q in manifest(task)["queries" if task == "T1" else "questions"]
+            for name in [q["network"] if task == "T1" else q["t1_network"]]}
+
+
 def load_items(task, nets):
     """The items of a task, in the manifest's order."""
     folder, m = os.path.join(nets, task), manifest(task)
-    if task == "T1":
-        return [arms.item_from_manifest(folder, q) for q in m["queries"]]
-    if task == "T2":
-        return [arms.item_from_t2(folder, q) for q in m["questions"]]
+    if task in ("T1", "T2"):
+        items = ([arms.item_from_manifest(folder, q) for q in m["queries"]] if task == "T1"
+                 else [arms.item_from_t2(folder, q) for q in m["questions"]])
+        facts = query_facts(task)
+        for item in items:
+            item.facts = facts[item.id]
+        return items
     if task == "T3":
         return t3_run.items(m, folder)
     return [t4.conversation_for(name, spec, os.path.join(folder, "t4_%s.net" % name), situation,
@@ -416,7 +429,7 @@ class Runner:
         task, arm, _, seed, item_id = key
         line = {**self.facts, **self.facts.get("arm_facts", {}).get(arm, {}), **identity, "client": CLIENT,
                 "client_version": CLIENT_VERSION, "task": task, "arm": arm, "seed": seed, "item": item_id,
-                "network": network_of(task, item), "arm_position": place,
+                "network": network_of(task, item), "arm_position": place, **getattr(item, "facts", {}),
                 "temperature": temperature, "settings": model.settings() if model else None,
                 "access_date": datetime.datetime.now(datetime.timezone.utc).date().isoformat()}
         line.pop("arm_facts", None)

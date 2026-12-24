@@ -125,6 +125,23 @@ class Sandbox(unittest.TestCase):
         self.assertIn("(deny appleevent-send)", sandbox.profile(self.work, sys.executable))
         self.assertIn("(deny process-exec*)", sandbox.profile(self.work, sys.executable))
 
+    def test_a_program_that_uses_too_much_memory_is_stopped(self):
+        grow = "import time\nx = bytearray(300 * 2 ** 20)\nfor i in range(0, len(x), 4096): x[i] = 1\n%s\nprint('done')\n"
+        path = os.path.join(self.work, "grow.py")
+
+        def run(rest, limit):
+            with open(path, "w") as f:
+                f.write(rest)
+            return sandbox.run([sys.executable, "-I", path], self.work, sys.executable, 30, max_memory=limit)
+        out, err, rc = run(grow % "time.sleep(20)", 200 * 2 ** 20)
+        self.assertEqual((out, rc), ("", -1))
+        self.assertIn("used more than 0.195 GB of memory", err)
+        self.assertEqual(run(grow % "time.sleep(1)", 2 ** 30)[0], "done\n")
+        # what a child uses counts too
+        out, err, rc = run("import os, time\nif os.fork():\n    time.sleep(20)\nelse:\n    " +
+                           (grow % "time.sleep(20)").replace("\n", "\n    "), 200 * 2 ** 20)
+        self.assertIn("of memory", err)
+
     def test_a_forked_grandchild_dies_with_the_timeout(self):
         marker = os.path.join(self.work, "grandchild.pid")
         code = ("import os, time\n"

@@ -185,9 +185,16 @@ def on_networks_that_fit(lines):
     return [l for l in lines if (l["model_id"], l["task"], l["network"]) not in out]
 
 
-def treewidth_level(width):
-    """H2's easy and hard networks, by the treewidth UnBBayes measured, not the one the generator aimed at."""
-    return "easy" if width <= 4 else "hard" if width >= 10 else None
+def width_level(line):
+    """H2's easy and hard questions (the equivalence test of `mcp`), by the width the query needs."""
+    return "easy" if line["query_width"] <= 4 else "hard" if line["query_width"] >= 8 else None
+
+
+def without_engine_limits(lines, unanswered):
+    """The lines without the questions that a correct program of the same arm cannot answer within its limits:
+    `unanswered` is {arm: [T1 item ids]} from reference.json. They count as wrong in the main result; this one keeps a slow
+    engine and a wrong program apart. A T2 question goes with the T1 query it was written from."""
+    return [l for l in lines if "t1_" + l["item"][3:] not in unanswered.get(l["arm"].replace("-no-repair", ""), ())]
 
 
 def by_tier(lines):
