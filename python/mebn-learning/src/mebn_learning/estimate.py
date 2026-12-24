@@ -192,18 +192,21 @@ def _price(s: Search, sizes: Iterable[int], schema, g: Grounder, values, prior, 
     for f in [s.features[0][0], *(f for sets in drawn.values() for _, _, choice in sets for f in choice)]:
         if f not in ready:
             t = time.perf_counter()
-            ready[f] = g.column(etype, f, values)[0]
+            column, states = g.column(etype, f, values)
+            # As small as the scorer keeps it: with 8 bytes a row, the estimate would need more memory than learning
+            ready[f] = column.astype(np.min_scalar_type(states))
             prepare.append(time.perf_counter() - t)
     # The median: the first column of a path also works out the path, which happens once
     seconds = float(np.median(prepare)) * int(first[-1])
     # Zeros stand for the columns that aren't ready: the time depends on the values of the parents before the last two only, and those are
-    zeros = np.zeros(s.rows, dtype=np.int64)
+    zeros = np.zeros(s.rows, dtype=np.uint8)
     t = time.perf_counter()
     scorer = family_scorer(
         schema,
         values,
         s.column,
-        [[(ready.get(f, zeros), feature_states(schema, f)) for f in fs] for fs in s.features],
+        # handed over one at a time, so that no column is held twice
+        [[(ready.pop(f, zeros), feature_states(schema, f)) for f in fs] for fs in s.features],
         prior=prior,
     )
     seconds += time.perf_counter() - t

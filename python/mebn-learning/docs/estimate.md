@@ -61,23 +61,25 @@ On one Mac (2026-12-24), estimated and real seconds for learning once:
 
 Below a tenth of a second it can be off by a third, which doesn't matter: it says *less than a minute*.
 
-The memory that a process gained at its peak in one whole learning, every value with 3 states (2026-12-24, two or three runs each):
+The memory that a process gained at its peak, every value with 3 states (2026-12-24, two or three runs each). `learn` always estimates first, so the last
+column is what it needs:
 
-| Data | Parents | Sets | Formula, MB | Gained, MB |
-|---|---:|---:|---:|---:|
-| 41 columns, 200,000 rows | 2 | 11,520 | 116 | 121 to 123 |
-| 41 columns, 1,000,000 rows | 2 | 11,520 | 576 | 529 to 544 |
-| 12 columns, 1,000,000 rows | 3 | 792 | 242 | 191 to 198 |
-| 60 columns, 2,000 rows | 3 | 523,684 | 51 | 18 to 25 |
-| 100 columns, 2,000 rows | 3 | 4,087,974 | 370 | 354 to 365 |
-| 4 linked tables, the largest with 1,000,000 rows | 2 | 1,159 | 538 | 495 to 498 |
-| The same with 6 states | 2 | 2,413 | 1,049 | 924 to 927 |
-| The same with 200,000 rows and more columns | 2 | 3,014 | 136 | 136 to 149 |
-| The same with 200,000 rows and a subclass | 2 | 2,275 | 108 | 141 to 152 |
-| The same with 20,000 rows | 3 | 26,334 | 17 | 22 to 27 |
+| Data | Parents | Sets | Formula, MB | Learning alone, MB | Estimate, then learning, MB |
+|---|---:|---:|---:|---:|---:|
+| 41 columns, 200,000 rows | 2 | 11,520 | 116 | 120 to 123 | 137 to 145 |
+| 41 columns, 1,000,000 rows | 2 | 11,520 | 576 | 529 to 544 | 622 to 637 |
+| 12 columns, 1,000,000 rows | 3 | 792 | 242 | 191 to 198 | 204 to 206 |
+| 60 columns, 2,000 rows | 3 | 523,684 | 51 | 18 to 25 | 21 to 22 |
+| 100 columns, 2,000 rows | 3 | 4,087,974 | 372 | 354 to 365 | 358 to 359 |
+| 4 linked tables, the largest with 1,000,000 rows | 2 | 1,159 | 538 | 495 to 498 | 580 to 586 |
+| The same with 6 states | 2 | 2,413 | 1,049 | 924 to 927 | 1,123 to 1,137 |
+| The same with 200,000 rows and more columns | 2 | 3,014 | 136 | 136 to 149 | 155 to 161 |
+| The same with 200,000 rows and a subclass | 2 | 2,275 | 108 | 141 to 152 | 147 to 149 |
+| The same with 20,000 rows | 3 | 26,334 | 17 | 22 to 27 | 30 to 31 |
 
-So it can say two to three times as much as a small learning takes, and it was up to 35% too low. Freed memory is what makes it uncertain, and it can differ on Windows
-and Linux, where it hasn't been measured.
+So it can say two to three times as much as a small learning takes. With the estimate before it, learning took up to 11% more than the formula says in the
+three tables that need over 500 MB, and up to 80% more in the small ones. The estimate asks for about as much memory as learning does, but on a Mac not all that it frees
+is used again. This can differ on Windows and Linux, where it hasn't been measured.
 
 The sets of a single column with 3 parents and few rows:
 

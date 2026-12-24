@@ -146,6 +146,24 @@ def test_the_estimate_itself_needs_no_more_memory_than_it_says_learning_does(nam
     assert peak < est["parents"]["2"]["bytes"]
 
 
+def test_the_estimate_needs_about_as_much_memory_as_learning(asked_is_used):
+    """With many columns and rows: it keeps the columns that it draws as small as learning does, and none of them twice."""
+    names = [f"T.c{i}" for i in range(30)]
+    schema, skel = (
+        core.Schema(["T"], [], [core.Attr(n, "T", 3) for n in names], {}),
+        core.Skeleton({"T": 20_000}, {}, {}),
+    )
+    rng = np.random.default_rng(0)
+    values, peak = {n: rng.integers(0, 3, 20_000) for n in names}, {}
+    estimate.estimate(*data(flat()))
+    for what in (learn_theory, estimate.estimate):
+        tracemalloc.start()
+        what(schema, names, skel, values)
+        peak[what] = tracemalloc.get_traced_memory()[1]
+        tracemalloc.stop()
+    assert peak[estimate.estimate] < 1.2 * peak[learn_theory]
+
+
 @pytest.mark.parametrize("seed", range(5))
 def test_the_rows_that_a_path_leads_to_are_never_counted_too_low(seed):
     rng = np.random.default_rng(seed)
