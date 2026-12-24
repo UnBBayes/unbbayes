@@ -1,4 +1,4 @@
-"""Which core the module shards test on (UnBBayes#2684): the rules, the Maven argument, the check and the wiring."""
+"""Which core the module shards test on (UnBBayes#2684, #3186): the rules, the Maven argument, the check and the wiring."""
 import contextlib
 import io
 import pathlib
@@ -68,7 +68,7 @@ class DiffTest(unittest.TestCase):
 POM = """<project xmlns="http://maven.apache.org/POM/4.0.0"><version>1</version><properties>
 <unbbayes.core.release>4.49.0</unbbayes.core.release></properties><dependencies><dependency><groupId>org.unbbayes</groupId>
 <artifactId>unbbayes</artifactId><version>%s</version></dependency></dependencies></project>"""
-REPORT = '<testsuite><properties><property name="surefire.test.class.path" value="%s"/></properties></testsuite>'
+REPORT = '<testsuite name="org.example.ATest" failures="0" errors="0"><properties><property name="surefire.test.class.path" value="%s"/></properties></testsuite>'
 JAR = "/home/runner/.m2/repository/org/unbbayes/unbbayes/%s/unbbayes-%s.jar"
 
 
@@ -109,7 +109,35 @@ class CheckTest(unittest.TestCase):
     def test_modules_that_are_not_pinned_or_ran_no_test_are_no_failure(self):
         self.module("free", POM % "4.51.0-SNAPSHOT", "/x/classes")
         self.module("quiet", POM % "${unbbayes.core.release}")
-        self.assertEqual((["quiet: no test ran"], True), shard_core.check(self.root, OWN, ["free", "quiet"]))
+        self.assertEqual((["quiet: no test ran"], True), shard_core.check(self.root, PINNED, ["free", "quiet"]))
+        lines, ok = shard_core.check(self.root, OWN, ["free", "quiet"])
+        self.assertTrue(ok)
+        self.assertEqual(["quiet: no test ran (if it did not compile, that was on core 4.51.0-SNAPSHOT, not on its pinned 4.49.0)"], lines)
+
+    def fail(self, name, report, kind):
+        path = self.root / "modules" / name / "target" / "surefire-reports" / ("TEST-%d.xml" % report)
+        path.write_text(path.read_text().replace(kind + '="0"', kind + '="2"'))
+
+    def test_a_failure_on_the_branch_core_names_both_cores_and_the_classes(self):
+        for kind in ("failures", "errors"):
+            with self.subTest(kind):
+                name = "red-" + kind
+                self.module(name, POM % "${unbbayes.core.release}", JAR % ("4.51.0-SNAPSHOT", "4.51.0-SNAPSHOT"))
+                self.fail(name, 0, kind)
+                lines, ok = shard_core.check(self.root, OWN, [name])
+                self.assertTrue(ok, "the test step is the one that fails")
+                self.assertEqual(2, len(lines))
+                for part in ("::error title=" + name, "ATest failed on core 4.51.0-SNAPSHOT", "not on core 4.49.0", "-pl " + name,
+                             "-Dtest=ATest "):
+                    self.assertIn(part, lines[1])
+                self.assertNotIn("\n", lines[1], "an annotation is one line")
+
+    def test_a_failure_on_the_pinned_core_or_a_green_module_needs_no_explanation(self):
+        self.module("red", POM % "${unbbayes.core.release}", JAR % ("4.49.0", "4.49.0"))
+        self.fail("red", 0, "failures")
+        self.assertEqual((["red: tested on core 4.49.0"], True), shard_core.check(self.root, PINNED, ["red"]))
+        self.module("green", POM % "${unbbayes.core.release}", JAR % ("4.51.0-SNAPSHOT", "4.51.0-SNAPSHOT"))
+        self.assertEqual((["green: tested on core 4.51.0-SNAPSHOT"], True), shard_core.check(self.root, OWN, ["green"]))
 
     def test_the_command_fails_when_the_check_does(self):
         self.module("a", POM % "${unbbayes.core.release}", JAR % ("4.49.0", "4.49.0"))
@@ -128,7 +156,8 @@ class RepositoryTest(unittest.TestCase):
         yml = BUILD.read_text(encoding="utf-8")
         steps = re.split(r"\n      - name: ", yml)
         tests = [s for s in steps if s.startswith("Test the shard's modules\n")]
-        checks = [s for s in steps if s.startswith("Check which core the tests ran on\n")]
+        checks = [s for s in steps if s.startswith("Check which core the tests ran on\n")
+                  and "shard_core.py" in s]  # not the nightly job's, which own_core.py checks
         picks = [s for s in steps if s.startswith("Pick the shard's modules\n")]
         self.assertEqual([2, 2, 2], [len(tests), len(checks), len(picks)], "the hosted and the Mac shard")
         for pick, test, check in zip(picks, tests, checks):
