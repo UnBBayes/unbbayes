@@ -26,6 +26,9 @@ import unbbayes.prs.mebn.ResidentNode;
  *
  * <p>The models are those of the golden tests' list, which {@code MebnExampleListTest} keeps complete. The ones that list excludes need
  * another module's plug-in to load.</p>
+ *
+ * <p>The checker misses one kind of fault (#3181): an "any" that shares no variable with one of the parents its condition names. Of the
+ * shipped scripts, only {@code ZoneMD} has it, in {@code StarTrek_Laxmi} and both copies of {@code StarTrek_Simple_TwoSTs} ("any t").</p>
  */
 public class ShippedScriptsTest {
 
@@ -35,7 +38,7 @@ public class ShippedScriptsTest {
 	private static final Map<String, String> WARNED = new TreeMap<String, String>();
 
 	static {
-		String starship = "\"any sr2\" matches no parent; correcting it in StarTrek.ubf changes the tutorial's numbers, so they wait for a decision";
+		String starship = "\"any sr2\" matches no parent; the Starship models are corrected in a pull request of their own (#3149)";
 		REFUSED.put("examples/mebn/WineAndPizza/WineAndPizza.ubf WineSugar",
 				"the author's placeholder \"formula\" stands for three probabilities");
 		REFUSED.put("examples/mebn/WineAndPizza/WineAndPizza_Recursion.ubf WineType",
