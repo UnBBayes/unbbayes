@@ -191,8 +191,8 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 
 	/**
 	 * The largest clique, in cells, that an influence diagram may have with the links of {@link #isDecisionLinksLeftOut()}. The time
-	 * grows with the cells. {@link unbbayes.prs.id.BestPlan} calculates the tree again for each result: at this limit, 64 results took
-	 * 15 s, and the compilation 0.1 s.
+	 * grows with the cells; at this limit, the compilation took 0.1 s. {@link unbbayes.prs.id.BestPlan} calculates the tree many times and
+	 * has a limit of its own.
 	 */
 	public static final long MAX_CELLS_WITH_DECISION_LINKS = 1L << 18;
 
