@@ -404,7 +404,7 @@ public class GuiResources extends ListResourceBundle {
         {"redoStepInModel","Redo in Model: {0}"},
         {"redoStepInBeliefs","Redo in Beliefs: {0}"},
         {"stepObserve","observe {0} = {1}"},
-        {"stepObserveNot","observe {0} is not {1}"},
+        {"stepObserveNot","observe that {0} is not {1}"},
         {"stepObserveUncertain","uncertain evidence for {0}"},
         {"stepTakeBack","take back the observation of {0}"},
         {"stepClearEvidence","clear evidence"},

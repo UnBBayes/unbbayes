@@ -317,7 +317,7 @@ public class ViewStepsTest {
 		undo();
 		assertEquals("X: yes; A: not yes;", observed());
 		onEdt(() -> steps.observe(node("X"), Observation.is(0)));
-		assertEquals("the same again is no step", "Undo: observe Visit to Asia? is not yes", steps.getUndoTip());
+		assertEquals("the same again is no step", "Undo: observe that Visit to Asia? is not yes", steps.getUndoTip());
 	}
 
 	@Test

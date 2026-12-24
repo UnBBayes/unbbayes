@@ -403,7 +403,7 @@ public class GuiResources_pt extends ListResourceBundle {
         {"redoStepInModel","Refazer no Modelo: {0}"},
         {"redoStepInBeliefs","Refazer em Crenças: {0}"},
         {"stepObserve","observar {0} = {1}"},
-        {"stepObserveNot","observar {0} não é {1}"},
+        {"stepObserveNot","observar que {0} não é {1}"},
         {"stepObserveUncertain","evidência incerta para {0}"},
         {"stepTakeBack","retirar a observação de {0}"},
         {"stepClearEvidence","limpar evidências"},
