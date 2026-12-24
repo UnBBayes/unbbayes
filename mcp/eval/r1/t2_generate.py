@@ -127,9 +127,9 @@ def question_text(labels_by_name, gold):
 
 
 def select_queries(t1_manifest):
-    """100 of the 140 T1 queries on networks with n = 20 and 50, 34 / 33 / 33 over the types, seeded."""
+    """100 of the 140 T1 queries of the first block on networks with n = 20 and 50, 34 / 33 / 33 over the types, seeded."""
     rng = random.Random(SEED)
-    pool = [q for q in t1_manifest["queries"] if int(q["network"].split("_")[1][1:]) in SIZES]
+    pool = [q for q in t1_manifest["queries"] if q.get("block", 1) == 1 and int(q["network"].split("_")[1][1:]) in SIZES]
     chosen = []
     for kind, quota in TYPE_QUOTAS.items():
         of_kind = sorted((q for q in pool if q["type"] == kind), key=lambda q: q["id"])
