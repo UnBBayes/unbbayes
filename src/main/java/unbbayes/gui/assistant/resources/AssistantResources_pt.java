@@ -126,6 +126,10 @@ public class AssistantResources_pt extends ListResourceBundle {
 			{ "reject", "Rejeitar" },
 			{ "applied", "Aplicado como um passo: Editar > Desfazer volta atrás." },
 			{ "rejected", "Rejeitado; nada mudou." },
+			{ "proposalDropped", "A mudança proposta foi retirada, porque uma nova conversa começou. Ela não foi feita; peça de novo se ainda quiser." },
+			{ "oldUndo", "Desfazer não funciona aqui: este cartão é de uma conversa anterior. Use Editar > Desfazer na janela da própria rede." },
+			{ "oldRedo", "Refazer não funciona aqui: este cartão é de uma conversa anterior. Use Editar > Refazer na janela da própria rede." },
+			{ "oldClear", "Limpar não funciona aqui: o assistente já passou deste cartão. Use o botão Reiniciar na janela da própria rede." },
 			{ "compiledMode", "Volte ao modo de edição para aplicar mudanças." },
 			{ "error", "O modelo não conseguiu responder: {0}" },
 			{ "redirected", "o serviço neste endereço repassa os pedidos para {0}. Nada foi enviado para lá. Se você confia nesse endereço, coloque-o em Configurar." }, // {0}: scheme and host (#2940)

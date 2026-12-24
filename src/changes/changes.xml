@@ -35,6 +35,9 @@
 			</action>
 		</release>
 		<release version="4.52.0" date="unreleased" description="Changes after 4.51.1. Issues refer to https://github.com/UnBBayes/unbbayes/issues">
+			<action dev="Rommel Carvalho" type="fix" issue="3352">
+				UnBBayes Assistant: Undo or Clear on an older card no longer changes another network. After a switch of network, Settings &gt; Save and start or a new lesson, the older cards' buttons are off and the cards say why. A proposal that waited is taken away with a line that says so, and the message box works again.
+			</action>
 			<action dev="Rommel Carvalho" type="fix" issue="3203">
 				UnBBayes Assistant: a local model no longer takes more and more memory. Ollama keeps the state of every conversation until it unloads the model; UnBBayes now has it unload a model that it loaded itself when the conversation ends, and when UnBBayes closes. A model that another program uses stays.
 			</action>
