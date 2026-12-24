@@ -45,9 +45,10 @@ mebn-learning e2e --mtheory MTHEORY.ubf --population POPULATION.json --seed SEED
 
 - **It keeps the finished steps and starts at the first one that isn't.** What an unfinished step had written is removed and made again. The results are the
   same, byte for byte, as those of a run without a stop.
-- **It must be the same run.** The seed, the options, the versions of `mebn-learning` and `numpy`, and the contents of each input and of the Java side (the bridge jar, or
-  the files of `--classpath`) have to be the same. If they aren't, it stops with exit code 2 and says what differs. Another `--java` is fine, since a missing or
-  broken Java is a common reason to stop.
+- **It must be the same run.** The seed, the options, the versions of `mebn-learning` and `numpy`, and the contents of each input have to be the same. If they aren't, it stops with
+  exit code 2 and says what differs. Another `--java` is fine, since a missing or broken Java is a common reason to stop.
+- **The Java side (the bridge jar, or the files of `--classpath`) may change only until the step `sample` has finished.** Everything after it is learned from what that step
+  wrote, so from then on another Java side is refused, and the message says so.
 - **It never writes over your changes.** If a file of a finished step was changed since, it says which and stops. Files that no step writes stay as they are.
 - **With no folder, or an empty one,** it starts from the beginning. A folder without `state.json` isn't continued: it is something else, or a
   version before 0.3.0 made it.

@@ -22,6 +22,7 @@ from .core import (
     Grounder,
     Schema,
     Skeleton,
+    Slot,
     candidate_slots,
     check_prior,
     config_index,
@@ -76,6 +77,7 @@ def learn_theory(
     aggregators: Iterable[str] | None = None,
     prior: str = PRIOR_BDEU1,
     on_column: Callable[[str], None] | None = None,
+    among: Callable[[str], Callable[[Slot], bool] | None] | None = None,
 ) -> dict:
     """Learn a theory and return it as a JSON-ready dict (see ``report.render_report`` for the reading).
 
@@ -96,6 +98,7 @@ def learn_theory(
     With ``CELL1`` the theory carries ``"prior": "CELL1"``; with the default it has no such key, so ``theory.json`` is
     the learner's as before, byte for byte (``report.md`` gains one sentence naming the prior). The subclass shares (``subclass_shares``) are not a learned family and keep
     their smoothing under either prior.
+    ``among`` gives for a column which of its candidate parents it may have, or None for all (default: all, for every column).
     ``on_column`` is called with each column's name when it is learned (for progress); it changes nothing.
     """
     check_prior(prior)
@@ -107,6 +110,8 @@ def learn_theory(
         m = fs = None  # the scores of the column before: millions of sets, so don't hold two columns' at once
         attr = schema.attr(child)
         cand = candidates(schema, order, child, max_len, allowed)
+        if among is not None and (stays := among(child)) is not None:
+            cand = [s for s in cand if stays(s)]
         if not cand:
             # The first templates of the order have no candidate parent: their theory is the marginal.
             marginal = fitted_table(values[child], attr.r, [], [], prior=prior)

@@ -916,6 +916,11 @@ public class EvidenceTest {
 		}
 
 		@Override
+		public String paused() {
+			return null;
+		}
+
+		@Override
 		public void modelChanged() {
 		}
 

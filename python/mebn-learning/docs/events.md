@@ -47,6 +47,9 @@ a `detail`. In a run that was continued, a step that was already finished gives 
 | `halves` | –. While it runs: `half`, `of` (20, and 20 more for each shared table), `seconds_left` |
 | `report` | `better`, the number of columns that are predicted better |
 
+`check-data` has one step, `check`. While it reads: `table`, its `number` from 1, and `of`. When done: `tables`, `rows` and `ready`, which is
+`false` when something is left to settle. The last event is `done` then too, with exit code 2. These events are only shown: its folder has no `events.jsonl`.
+
 ## The last event
 
 | `state` | also has |
@@ -62,7 +65,7 @@ going. A line cut short by a kill stays, so skip what isn't a JSON object.
 | `reason` | when |
 |---|---|
 | `java-not-found` | there is no Java on the `PATH`, `--java` names none, or what is there doesn't start |
-| `java-side-missing` | the bridge jar is missing or damaged: run `mebn-learning setup-java` |
+| `java-side-missing` | the Java side (the bridge jar) is missing, damaged or older than this `mebn-learning`: run `mebn-learning setup-java` |
 | `bad-input` | an input is missing or can't be read, or the run folder isn't empty |
 | `not-ready` | `learn-data` only: your tables have something to settle first; the message lists it |
 | `date-to-pick` | `learn-data` only: several columns have dates, and `--date` must say which one orders the rows; the message lists them |

@@ -120,7 +120,15 @@ public final class OptionWeights {
 	 * @return what tells which choices the findings rule out in it, with {@link #isImpossible}
 	 */
 	public static OptionWeights of(Network network) {
-		return new OptionWeights(network, Collections.<Node, double[]>emptyMap());
+		return of(network, null);
+	}
+
+	/**
+	 * As {@link #of(Network)}, for a network where some tables have numbers that are too small for a float.
+	 * @param logTables the exact logarithms of these tables; null if there are none
+	 */
+	public static OptionWeights of(Network network, Map<Node, double[]> logTables) {
+		return new OptionWeights(network, logTables == null ? Collections.<Node, double[]>emptyMap() : logTables);
 	}
 
 	/**

@@ -44,12 +44,17 @@ import json
 import math
 import re
 import sqlite3
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 
 import numpy as np
 
 from .core import FK, Attr, Schema, Skeleton
+
+Reading = Callable[
+    [str, int, int], None
+]  # hears of a table before it is read: its name, its number from 1, and of how many
 
 MISSING_TOKENS = {"", "null", "na", "n/a", "nan", "none", "?"}
 _DATE = re.compile(r"^\d{4}-\d{2}-\d{2}([T ]\d{2}:\d{2}(:\d{2}(\.\d+)?)?)?$")
@@ -210,7 +215,7 @@ def _quote(name: str) -> str:
     return '"' + name.replace('"', '""') + '"'
 
 
-def load_sqlite(path: str | Path) -> RawDatabase:
+def load_sqlite(path: str | Path, reading: Reading | None = None) -> RawDatabase:
     """Read every table of a SQLite file; keys come from its PRIMARY KEY and FOREIGN KEY declarations.
 
     The file is opened read-only. SQLite types guide nothing here: numeric versus categorical is inferred from
@@ -231,7 +236,9 @@ def load_sqlite(path: str | Path) -> RawDatabase:
         ]
         tables: dict[str, RawTable] = {}
         fks: list[ForeignKey] = []
-        for t in names:
+        for number, t in enumerate(names, start=1):
+            if reading:
+                reading(t, number, len(names))
             info = con.execute(f"PRAGMA table_info({_quote(t)})").fetchall()
             cols = [r[1] for r in info]
             pk = [r[1] for r in sorted((r for r in info if r[5] > 0), key=lambda r: r[5])]
@@ -607,6 +614,18 @@ def _to_float(v) -> float | None:
         return float(str(v).strip())
     except ValueError:
         return None
+
+
+_SAYS_YEAR = re.compile(r"(?i:year)|(?<![A-Za-z])([Aa]nos?(?![a-z])|ANOS?(?![A-Za-z]))")
+
+
+def are_years(column: str, cells) -> bool:
+    """Whether a column of numbers holds years, which are shown without a comma (#3561): its name has *year* in it, or the word
+    *ano* or *anos* (Portuguese), and every number is whole and from 1000 to 2999. A quantity such as 1,250 keeps its comma."""
+    numbers = (_to_float(v) for v in cells if not _is_missing(v))
+    return bool(_SAYS_YEAR.search(column)) and all(
+        x is not None and x.is_integer() and 1000 <= x <= 2999 for x in numbers
+    )
 
 
 def mostly_dates(texts: list[str], least: float) -> bool:

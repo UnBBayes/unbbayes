@@ -171,7 +171,8 @@ weather.wind_dir is empty in 157 of 6,178 rows. Counted as empty: NA. Choice: le
 weather.wind_gust is empty in 4,720 of 6,178 rows. Counted as empty: NA. Choice: you left the column out.
 weather.pressure is empty in 683 of 6,178 rows. Counted as empty: NA. Choice: learn-missing.
 wrote flights-check (3 tables, 1,061 rows left out)
-Next: mebn-learning learn-data examples/flights NEW_FOLDER --choices examples/flights-choices.json
+Next: mebn-learning learn-data examples/flights NEW_FOLDER --choices examples/flights-choices.json --date COLUMN
+COLUMN is the column of dates that orders the rows: flights.time_hour, weather.time_hour. Or none, to test on random rows
 ```
 
 The tables are ready to learn from. Before you go on, open `flights-check/import-report.md` and read three of its parts.

@@ -21,6 +21,51 @@ public class JunctionTreeID extends JunctionTree implements java.io.Serializable
 
 	/** Serialization runtime version number */
 	private static final long serialVersionUID = 0;
+
+	/** True if a table read in this propagation has a combination of options under which the findings are impossible (#3520). */
+	private transient boolean unevenOptions;
+
+	@Override
+	public void initBeliefs() throws Exception {
+		unevenOptions = false;
+		super.initBeliefs();
+		tellCliques();
+	}
+
+	@Override
+	public void consistency(Clique rootClique, boolean isToContinueOnEmptySep) throws Exception {
+		unevenOptions = false;
+		super.consistency(rootClique, isToContinueOnEmptySep);
+		tellCliques();
+	}
+
+	/** A combination that is impossible in one clique changes the scales in others, so all of them get the same answer. */
+	private void tellCliques() {
+		unevenOptions = false;	// a table can have been restored since it was read
+		for (Clique clique : getCliques()) {
+			readOptions(clique);
+		}
+		for (Clique clique : getCliques()) {
+			clique.setUnevenOptions(unevenOptions);
+		}
+	}
+
+	private void readOptions(Clique clique) {
+		if (unevenOptions || !hasZero(clique.getProbabilityFunction())) {
+			return;
+		}
+		PotentialTable choices = probabilitiesOfChoices(clique);
+		unevenOptions = choices != null && hasZero(choices);
+	}
+
+	private static boolean hasZero(PotentialTable table) {
+		for (int i = table.tableSize() - 1; i >= 0; i--) {
+			if (table.getValue(i) == 0) {
+				return true;
+			}
+		}
+		return false;
+	}
 	
    /**
     * Overrides the method in JunctionTree.
@@ -46,8 +91,13 @@ public class JunctionTreeID extends JunctionTree implements java.io.Serializable
 
         PotentialTable dummyTable = (PotentialTable) clique2.getUtilityTable().clone();
         dummyTable.directOpTab(clique2.getProbabilityFunction(), PotentialTable.PRODUCT_OPERATOR);
-        for (int i = 0; i < toDie.size(); i++) {
-            dummyTable.removeVariable(toDie.get(i));
+        readOptions(clique2);
+        if (unevenOptions) {
+            ((UtilityTable) dummyTable).removeVariables(toDie, clique2.getProbabilityFunction());
+        } else {
+            for (int i = 0; i < toDie.size(); i++) {
+                dummyTable.removeVariable(toDie.get(i));
+            }
         }
 
         for (int i = separator.getUtilityTable().tableSize()-1; i >= 0; i--) {
