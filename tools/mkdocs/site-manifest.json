@@ -13,7 +13,7 @@
     "rows that link only to them stay off the site (#2722). Remove it in the pull request that sets the release's tag."
   ],
   "site": {
-    "tag": "docs-v4.51.0.1",
+    "tag": "v4.51.1",
     "tag_prefixes": ["docs-v", "v"]
   },
   "products": [
@@ -29,7 +29,7 @@
     },
     {
       "name": "plugins",
-      "tag": "plugins-v4.50.0-p3",
+      "tag": "plugins-v4.50.0-p4",
       "tag_prefix": "plugins-v",
       "pages": [
         "docs/tutorials/prm*.md",
