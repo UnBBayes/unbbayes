@@ -1765,7 +1765,7 @@ public class MEBNEditor extends JPanel {
 		/** A row of nodes goes on in another one when it is wider than the canvas, but never when it is narrower than this. */
 		private static final int LEAST_ROW = 600;
 		/** The space between the outermost nodes and the edge of the canvas when an MFrag is opened. */
-		private static final int BESIDE_NODES = 20;
+		private static final int BESIDE_NODES = NodeRows.MARGIN - UShape.GAP;
 
 		private boolean quiet;
 		/** How often the focus was asked for, for the tests: they can't take it. */

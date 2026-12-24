@@ -14,6 +14,7 @@ import java.awt.Rectangle;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 
@@ -38,6 +39,10 @@ import unbbayes.prs.mebn.MFrag;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
 import unbbayes.prs.mebn.OrdinaryVariable;
 import unbbayes.prs.mebn.ResidentNode;
+import unbbayes.prs.mebn.ResidentNodePointer;
+import unbbayes.prs.mebn.context.EnumSubType;
+import unbbayes.prs.mebn.context.EnumType;
+import unbbayes.prs.mebn.context.NodeFormulaTree;
 import unbbayes.prs.mebn.entity.StateLink;
 import unbbayes.util.clipboard.InternalClipboard;
 
@@ -189,6 +194,48 @@ public class NodeClipboardTest {
 			}
 		});
 		assertEquals(model.getDomainMFragList().size(), saveAndOpen().getDomainMFragList().size());
+	}
+
+	/** Input and context nodes keep their arguments also when they are older than the resident node that they name. */
+	@Test
+	public void theOrderOfTheNodesDoesNotMatter() throws Exception {
+		on(() -> {
+			MFrag mfrag = show("Starship_MFrag");
+			ResidentNode resident = model.getDomainResidentNode("DistFromOwn");
+			InputNode input = mfrag.getInputNodeList().stream()
+					.filter(node -> node.getInputInstanceOf() == resident).findFirst().get();
+			ContextNode condition = mfrag.getContextNodeList().get(0);
+			ResidentNodePointer pointer = new ResidentNodePointer(resident, condition);
+			for (int i = 0; i < resident.getOrdinaryVariableList().size(); i++) {
+				pointer.addOrdinaryVariable(resident.getOrdinaryVariableList().get(i), i);
+			}
+			condition.setFormulaTree(new NodeFormulaTree(resident.getName(), EnumType.OPERAND, EnumSubType.NODE, pointer));
+			mfrag.getNodes().sort(Comparator.comparing(node -> node instanceof ResidentNode)); // the residents last
+			assertTrue(mfrag.getNodes().indexOf(input) < mfrag.getNodes().indexOf(resident));
+			editor.getCanvas().resetGraph();
+			copy(all(mfrag));
+			ResidentNode copied = (ResidentNode) named(paste(), "DistFromOwn_1");
+			assertEquals("nothing is without its arguments", 0, says(mfrag).stream().filter(text -> text.contains("(_")).count());
+			List<ResidentNodePointer> pointers = new ArrayList<>();
+			for (Node node : mfrag.getNodes()) {
+				Object use = node instanceof InputNode ? ((InputNode) node).getResidentNodePointer()
+						: node instanceof ContextNode ? ((ContextNode) node).getFormulaTree().getNodeVariable() : null;
+				if (use instanceof ResidentNodePointer && ((ResidentNodePointer) use).getResidentNode() == copied) {
+					pointers.add((ResidentNodePointer) use);
+				}
+			}
+			assertEquals("the copies of the input and the condition", 2, pointers.size());
+			for (ResidentNodePointer use : pointers) {
+				assertEquals(copied.getOrdinaryVariableList().size(), use.getOrdinaryVariableList().size());
+				assertFalse(use.getOrdinaryVariableList().contains(null));
+			}
+
+			select(all(mfrag));
+			List<String> before = says(mfrag);
+			editor.getCanvas().cutSelection();
+			editor.getCanvas().pasteFromClipboard();
+			assertEquals("a cut and a paste", String.join("\n", before), String.join("\n", says(mfrag)));
+		});
 	}
 
 	@Test

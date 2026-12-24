@@ -18,7 +18,9 @@ final class NodeRows {
 	/** The rows by kind; residents take this one and those below it. */
 	static final int VARIABLES = 0, CONTEXT = 1, INPUTS = 2, RESIDENTS = 3;
 
-	private static final int BETWEEN = 24, BELOW = 32, BELOW_WITH_ARCS = 40, MARGIN = 40, SWEEPS = 4;
+	/** The free space at the edges of the canvas. */
+	static final int MARGIN = 24;
+	private static final int BETWEEN = 24, BELOW = 32, BELOW_WITH_ARCS = 40, SWEEPS = 4;
 	/** How far an arc stays from a node it passes, and how many rounds are tried to get there. */
 	private static final int BESIDE_ARC = 8, ROUNDS = 400;
 

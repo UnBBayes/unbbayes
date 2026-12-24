@@ -223,8 +223,13 @@ final class NodeClipboard {
 				made.put(copy.original.node, node);
 				pasted.add(node);
 			}
-			for (int i = 0; i < pasted.size(); i++) {
-				fill(copies.get(i), pasted.get(i));
+			// the residents first: an input or a formula that names one has a place for each argument that the resident has by then
+			for (boolean residents : new boolean[] {true, false}) {
+				for (int i = 0; i < pasted.size(); i++) {
+					if (pasted.get(i) instanceof ResidentNode == residents) {
+						fill(copies.get(i), pasted.get(i));
+					}
+				}
 			}
 			for (Node[] arc : arcs) {
 				Node from = made.containsKey(arc[0]) ? made.get(arc[0]) : isHere(arc[0]) ? arc[0] : null;

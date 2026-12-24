@@ -21,6 +21,7 @@ import java.util.List;
 import java.util.Locale;
 
 import javax.swing.AbstractButton;
+import javax.swing.JScrollPane;
 import javax.swing.SwingUtilities;
 
 import org.junit.Assume;
@@ -276,6 +277,22 @@ public class ArrangeTest {
 			assertEquals("Ready.", said());
 			assertFalse(offer().isVisible());
 		});
+	}
+
+	/** What fits between the margins needs no bar. */
+	@Test
+	public void anArrangementThatFitsHasNoBar() throws Exception {
+		open(STAR_TREK, Locale.ENGLISH);
+		for (MFrag mfrag : model.getDomainMFragList()) {
+			show(mfrag);
+			on(this::arrange);
+			on(() -> {
+				JScrollPane pane = (JScrollPane) SwingUtilities.getAncestorOfClass(JScrollPane.class, editor.getCanvas());
+				int right = drawn(mfrag).stream().mapToInt(node -> body(node).x + body(node).width).max().getAsInt();
+				assertEquals(mfrag + " ends at " + right, right + NodeRows.MARGIN > pane.getViewport().getWidth(),
+						pane.getHorizontalScrollBar().isVisible());
+			});
+		}
 	}
 
 	/** <i>Undo</i> never takes back what the user did after arranging: moving a node ends the offer, and a late click does nothing. */
