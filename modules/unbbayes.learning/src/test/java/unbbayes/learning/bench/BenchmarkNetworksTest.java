@@ -54,7 +54,8 @@ public class BenchmarkNetworksTest {
 			byte[] jar = read(BenchmarkNetworks.RESOURCES + name + ".net");
 			byte[] gallery = Files.readAllBytes(new File(GALLERY, name + ".net").toPath());
 			assertTrue(name + ": the jar's copy is not the gallery's file", Arrays.equals(gallery, jar));
-			Matcher m = Pattern.compile("- id: \"" + name + "\"\\n(?:.*\\n)*?    sha256: \"([0-9a-f]{64})\"")
+			// \R: Git on Windows can give gallery.yaml CRLF line ends (#3785)
+			Matcher m = Pattern.compile("- id: \"" + name + "\"\\R(?:.*\\R)*?    sha256: \"([0-9a-f]{64})\"")
 					.matcher(yaml);
 			assertTrue(name + " is not in gallery.yaml", m.find());
 			assertEquals(name + ": gallery.yaml's digest", m.group(1), BenchmarkNetworks.sha256(jar));

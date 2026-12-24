@@ -79,6 +79,18 @@ test('screenshots of the tutorial "Build, organise and share"', async ({ page, c
   await page.waitForURL(/\?network=/);
   await waitForEditor(page);
   await shot(page, '4-imported');
+  // the gallery's models, one of ours opened, and an address of the web
+  await page.goto('/');
+  await page.getByRole('button', { name: m.gallery.open }).click();
+  const gallery = page.getByRole('dialog');
+  await expect(gallery.getByRole('link', { name: m.gallery.source })).toHaveCount(11);
+  await expect(gallery.getByText(m.gallery.chip['not-stated'], { exact: true })).toHaveCount(4);
+  await shot(page, '4-gallery');
+  await gallery.getByRole('button', { name: /^Asia \(chest clinic\)/ }).click();
+  await expect(gallery.getByText(m.gallery.comesWithUs)).toBeVisible();
+  await gallery.getByRole('button', { name: m.gallery.openModel }).click();
+  await page.waitForURL(/\?network=/);
+  await waitForEditor(page);
 
   // 5. A large network: Alarm, with evidence
   await openExample(page, 'alarm');
@@ -97,4 +109,20 @@ test('screenshots of the tutorial "Build, organise and share"', async ({ page, c
   await other.setViewportSize({ width: 1600, height: 950 });
   mkdirSync(out, { recursive: true });
   await other.screenshot({ path: resolve(out, '6-second-tab.png') });
+
+  // 1. again: a decision that is made (#3521). No picture: the step only quotes the numbers
+  await openExample(page, 'oil');
+  const values = (node: string) => page.getByTestId(`node-${node}`).locator('.belief-value');
+  await expect(values('Test')).toHaveText([/^22[.,]5$/, '20']);
+  await page.getByTestId('node-Test').locator('.belief-bar').first().getByRole('button').click();
+  await expect(values('Test')).toHaveText([/^22[.,]5$/, '–']);
+  await expect(values('Drill').first()).toHaveText('10');
+
+  // 10. On a phone (#3645), last: it changes the window
+  await page.setViewportSize({ width: 375, height: 812 });
+  await openExample(page, 'asia');
+  await page.getByRole('button', { name: m.hideLeftPanel }).first().click();
+  await page.getByRole('banner').getByRole('button', { name: pt ? 'Mais' : 'More' }).click();
+  await expect(page.getByRole('menu')).toBeVisible();
+  await shot(page, '10-phone');
 });

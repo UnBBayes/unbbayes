@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""The R1 runner (#2853, PREREGISTRATION-R1.md): tasks T1 to T4, one result line per run.
+"""The R1 runner (#2853, PREREGISTRATION-R1.md): tasks T1 to T5, one result line per run.
 
     python3 mcp/eval/r1/runner.py prepare --nets DIR                   # builds the networks and checks the manifests
     python3 mcp/eval/r1/runner.py plan    --tasks T1,T2 --models ollama:qwen3:8b            # counts the runs
     python3 mcp/eval/r1/runner.py run     --nets DIR --out DIR --tasks T1 --models ollama:qwen3:8b [--arms mcp,no-tools]
     python3 mcp/eval/r1/runner.py run     ... --smoke --limit 2        # lines marked as not measured, in their own file
+    python3 mcp/eval/r1/runner.py run     --out DIR --tasks T5 --models ollama:qwen3:8b --servers JAR_1.0.0,JAR_1.1.0
 
 - A run is one (task, arm, model, seed, item). Its line goes to OUT/<task>.jsonl through results.append_line, and its
   whole exchange with the model to OUT/transcripts/. A run that has a line is skipped, so a stopped run goes on.
@@ -23,11 +24,13 @@
 - The paid models refuse to run without --paid-approval, the link to Rommel's approval of the budget, their --price and
   --max-dollars, the amount: `run` stops before a request that could pass it (costs.jsonl). `plan` estimates the dollars beforehand.
 
-T5 has its own runner (mcp/eval/tool-selection, #1496).
+T5 (t5_run.py) needs no networks and compares two servers: it runs alone, with one file per server. Here it is for the models that aren't
+Claude; the Claude models answer it in Claude Code (mcp/eval/tool-selection/run_claude_code.py --measured).
 """
 import argparse
 import contextlib
 import datetime
+import functools
 import hashlib
 import json
 import math
@@ -52,13 +55,16 @@ import t2_generate as t2  # noqa: E402
 import t3_generate as t3  # noqa: E402
 import t3_run  # noqa: E402
 import t4_conversations as t4  # noqa: E402
+import t5_run  # noqa: E402
 
 REPO = t1.REPO
 PREREGISTRATION = os.path.join(os.path.dirname(HERE), "PREREGISTRATION-R1.md")
-FROZEN_PATHS = ("mcp/eval/r1", "mcp/eval/run_eval.py", "mcp/eval/EvalKit.java")     # the last two: r1/ runs them
+FROZEN_PATHS = ("mcp/eval/r1", "mcp/eval/run_eval.py", "mcp/eval/EvalKit.java",             # r1/ runs the last two
+                "mcp/eval/tool-selection/run_claude_code.py", "mcp/eval/tool-selection/prompts.json")          # T5
 CLIENT, CLIENT_VERSION = "unbbayes-r1-harness", "1"
-TASKS = results.FROZEN_TASKS
-ARMS_OF = {"T1": arms.PRIMARY, "T2": arms.PRIMARY, "T3": t3_run.ARMS, "T4": ("no-tools", "mcp")}
+TASKS = results.TASKS
+NETWORK_TASKS = TASKS[:4]                           # T5 has prompts, and no networks to prepare
+ARMS_OF = {"T1": arms.PRIMARY, "T2": arms.PRIMARY, "T3": t3_run.ARMS, "T4": ("no-tools", "mcp"), "T5": t5_run.ARMS}
 SUBSET_SEED, SUBSET_SHARE = 20261224, 0.2           # the items that are also run at temperature 0.7
 SPREAD_TEMPERATURE = 0.7
 ORDER_SEED = 20261225                               # the order of the arms on each item
@@ -102,7 +108,7 @@ def differences(made, committed, path=""):
     return [] if made == committed else ["%s: %r is not %r" % (path, made, committed)]
 
 
-def prepare(nets, tasks=TASKS, log=print):
+def prepare(nets, tasks=NETWORK_TASKS, log=print):
     """Builds every network with UnBBayes, checks the four manifests against the committed ones, and records each
     file's SHA-256, which `run` checks again."""
     for task in tasks:
@@ -171,6 +177,8 @@ def load_items(task, nets, block=1):
 
 def item_ids(task, block=1):
     """The same ids without the files, for `plan`."""
+    if task == "T5":
+        return [i.id for i in t5_run.items()]
     m = manifest(task)
     if task == "T1":
         return [q["id"] for q in m["queries"] if in_block(task, q, block)]
@@ -258,9 +266,10 @@ def check_frozen():
     return sha
 
 
-def server_facts(client_factory=arms.McpClient):
+def server_facts(client_factory=arms.McpClient, jar=None):
     """The server's version, its jar and its tool list, read from the server itself."""
-    jar = os.environ.get("UNBBAYES_MCP_JAR") or run_eval.JAR
+    client_factory = functools.partial(client_factory, jar=jar) if jar else client_factory
+    jar = jar or os.environ.get("UNBBAYES_MCP_JAR") or run_eval.JAR
     if not os.path.exists(jar):
         raise Stop("no MCP server at %s: build mcp/, or name the released jar in UNBBAYES_MCP_JAR" % jar)
     with tempfile.TemporaryDirectory(prefix="r1-server-") as root:
@@ -435,11 +444,13 @@ def finite(value):
 
 def network_of(task, item):
     """The network a line is about. An excluded line has it too, for the counts per network."""
-    return {"T3": lambda: item.network, "T4": lambda: item.id}.get(task, lambda: item.spec["name"])()
+    return {"T3": lambda: item.network, "T4": lambda: item.id, "T5": lambda: None}.get(task, lambda: item.spec["name"])()
 
 
 def execute(task, arm, item, model, workdir):
     """Runs one item and returns the measures of its line, and in T1 and T2 `last_text`, which goes to the transcript instead."""
+    if task == "T5":
+        return t5_run.run(arm, item, model, workdir)
     if task == "T4":
         r = t4.run_conversation(arm, item, model, workdir)
         return {"answers": r.answers, "tool_calls": r.tool_calls, "input_tokens": r.input_tokens,
@@ -474,13 +485,15 @@ class Runner:
     """Runs what is not in the results yet. `make_model(seed, temperature)` gives the ChatModel of a run."""
     PINNED = ("measured", "freeze_sha", "server_version", "server_jar_sha256", "server_tools_sha256")
 
-    def __init__(self, out, facts, log=print, costs=None):
+    def __init__(self, out, facts, log=print, costs=None, server=""):
+        """`server` names T5's server in the files and keys, because T5 asks the same prompts with two of them."""
+        self.server = server
         self.out, self.facts, self.log, self.costs = out, facts, log, costs
         self.failures_in_a_row = 0
         os.makedirs(os.path.join(out, "transcripts"), exist_ok=True)
 
     def path(self, task):
-        return os.path.join(self.out, ("" if self.facts["measured"] else "smoke-") + task + ".jsonl")
+        return os.path.join(self.out, ("" if self.facts["measured"] else "smoke-") + task + ("-" + self.server if self.server else "") + ".jsonl")
 
     def existing(self, task):
         path = self.path(task)
@@ -542,10 +555,13 @@ class Runner:
                 "temperature": temperature, "settings": model.settings() if model else None,
                 "access_date": datetime.datetime.now(datetime.timezone.utc).date().isoformat()}
         line.pop("arm_facts", None)
+        if task == "T5":
+            line["repeat"] = seed
+        named = (*key, self.server) if self.server else key         # the costs and the transcript of this server's run
         failed = []
         for attempt in range(1, ATTEMPTS + 1):
             started = time.time()
-            recorder = Recorder(model, self.costs, key, identity.get("price_per_million")) if model else None
+            recorder = Recorder(model, self.costs, named, identity.get("price_per_million")) if model else None
             # a fresh folder per attempt: no program or server sees another run's files
             with tempfile.TemporaryDirectory(prefix="r1-run-") as workdir:
                 try:
@@ -561,7 +577,7 @@ class Runner:
             self.log("%s: harness failure, attempt %d: %s" % (item_id, attempt, error))
             if not model.healthy():
                 with open(os.path.join(self.out, "stopped-attempts.jsonl"), "a", encoding="utf-8") as f:       # this run gets no line now
-                    f.write(json.dumps({"key": key, "failed_attempts": failed}) + "\n")
+                    f.write(json.dumps({"key": named, "failed_attempts": failed}) + "\n")
                 raise Stop("the model's server does not answer (%s): this run was not counted; run again when it is up" % error)
             model.warm()                            # the server may have lost the model: the next run must not pay for it
         line["attempts"] = attempt
@@ -575,7 +591,7 @@ class Runner:
         else:
             line.update(measures)
         if identity.get("price_per_million"):
-            line["cost_usd"] = round(self.costs.of_run(key), 6)
+            line["cost_usd"] = round(self.costs.of_run(named), 6)
         if recorder:
             stops = [r["stop"] for r in recorder.replies]
             line.update(replies=len(stops), stops={s: stops.count(s) for s in sorted(set(stops))},
@@ -583,10 +599,10 @@ class Runner:
             times = [r["usage"] for r in recorder.replies if r["usage"]] if identity["provider"] == "ollama" else []
             if times:                               # Ollama's own times: they show where it reused the start of a prompt
                 line["ollama_ns"] = {k: sum(t.get(k, 0) for t in times) for k in models.OLLAMA_TIMES}
-            name = transcript_name(key)
+            name = transcript_name(named)
             path = os.path.join(self.out, "transcripts", ("" if self.facts["measured"] else "smoke-") + name)
             with open(path, "w", encoding="utf-8") as f:
-                json.dump(finite({"key": key, **recorder.transcript(last_text)}), f)      # ASCII: a reply can hold half of an emoji pair
+                json.dump(finite({"key": named, **recorder.transcript(last_text)}), f)      # ASCII: a reply can hold half of an emoji pair
             line.update(transcript=os.path.basename(path), transcript_sha256=sha256_file(path))
         return finite(line)
 
@@ -605,6 +621,8 @@ def blind(line):
 def summary(line):
     if line.get("excluded"):
         return "excluded (%s)" % line["excluded"]
+    if line["task"] == "T5":
+        return "%s, %s" % (line["label"], "called" if line["tool_called"] else "not called")
     if line["task"] == "T4":
         return "%d of 12 answered, largest residual %s" % (line["answered"], line["max_residual"])
     if line["task"] == "T3":
@@ -649,24 +667,30 @@ def run(args, log=print):
         raise Stop("--num-ctx and --max-output are for --smoke: a measured run has the limits of models.py")
     chosen = [split_model(m) for m in args.models.split(",")] if args.models else []
     check_block(args.block, tasks, chosen, args.smoke)
+    if "T5" in tasks:
+        check_t5(tasks, chosen)
     wanted = {t: arms_for(t, asked) for t in tasks}
     everything = {a for w in wanted.values() for a in w}
     # everything that can refuse the run refuses it here, before the first model call
     frozen = None if args.smoke else check_frozen()
     if not args.smoke:
         check_comparable(wanted, chosen)
-    for task in tasks:
-        check_prepared(os.path.join(args.nets, task))
+    if "T5" not in tasks:
+        if not args.nets:
+            raise Stop("--nets is missing: the folder `prepare` wrote")
+        for task in tasks:
+            check_prepared(os.path.join(args.nets, task))
     if everything & set(results.CODE_ARMS):
         for folder in (args.nets, args.out, REPO):              # the manifests in the checkout hold the answers too
             for python in {sys.executable, os.environ.get("R1_PGMPY_PYTHON") or sys.executable}:
                 if sandbox.readable(folder, python):
                     raise Stop("a model's program could read %s: it must be under one of %s" % (folder, ", ".join(sandbox.HIDDEN)))
     facts = {"measured": not args.smoke, "freeze_sha": frozen, "harness_commit": git("rev-parse", "HEAD").stdout.strip(),
-             **server_facts(), "arm_facts": interpreter_facts(everything), "machine": platform.machine(),
+             **({} if "T5" in tasks else server_facts()), "arm_facts": interpreter_facts(everything), "machine": platform.machine(),
              "os": platform.platform()}
     if args.max_dollars is not None and not 0 < args.max_dollars < math.inf:
         raise Stop("--max-dollars is an amount above zero, not %s" % args.max_dollars)
+    servers = t5_servers(args.servers, args.smoke) if "T5" in tasks else None
     identities, price_of = [], prices(args.price)
     for provider, name in chosen:
         cls = models.PROVIDERS[provider]
@@ -687,6 +711,19 @@ def run(args, log=print):
                 raise Stop("%s:%s costs money: give its --price, and --max-dollars, the amount Rommel approved" % (provider, name))
             identity.update(paid_approval=args.paid_approval, price_per_million=list(price_of["%s:%s" % (provider, name)]))
         identities.append((cls, name, identity))
+
+
+    def maker(cls, name, limit):
+        def make(seed, temperature):
+            if cls.paid:
+                return cls(name, max_output=limit, approval=args.paid_approval)
+            return cls(name, seed=seed, temperature=temperature, num_ctx=args.num_ctx, max_output=limit)
+        return make
+    if servers:
+        with only_one(args.out):
+            written = run_t5(args, facts, servers, identities, wanted["T5"], maker, log)
+        log("%d lines written" % written)
+        return written
     with only_one(args.out):
         runner = Runner(args.out, facts, log, Costs(args.out, args.max_dollars or 0))
         written = 0
@@ -703,13 +740,52 @@ def run(args, log=print):
                 if args.block > 1 and not args.smoke:
                     check_first_block(runner.existing(task), identity["model_id"], asking)
                 limit = args.max_output or models.MAX_OUTPUT_OF.get(task, models.MAX_OUTPUT)
-
-                def make(seed, temperature, cls=cls, name=name, limit=limit):
-                    if cls.paid:
-                        return cls(name, max_output=limit, approval=args.paid_approval)
-                    return cls(name, seed=seed, temperature=temperature, num_ctx=args.num_ctx, max_output=limit)
-                written += runner.cells(task, asking, items, identity, schedule(ids, cls.paid), make)
+                written += runner.cells(task, asking, items, identity, schedule(ids, cls.paid), maker(cls, name, limit))
     log("%d lines written" % written)
+    return written
+
+
+def check_t5(tasks, chosen):
+    if tasks != ["T5"]:
+        raise Stop("T5 compares two servers and the other tasks have one: run it alone")
+    for provider, name in chosen:
+        if provider == "anthropic":
+            raise Stop("%s answers T5 in Claude Code (section 5): use mcp/eval/tool-selection/run_claude_code.py --measured" % name)
+
+
+def t5_servers(text, smoke, facts_of=server_facts):
+    """{"mcp-v1.0.0": its jar and facts, "mcp-v1.1.0": ...} from the two jars of --servers. A measured run takes only the published jars."""
+    jars = [os.path.abspath(j) for j in (text or "").split(",") if j]
+    found = {}
+    for jar in jars:
+        facts = facts_of(jar=jar)
+        found[facts["server_version"]] = {"jar": jar, "facts": facts}
+    if len(jars) != 2 or set(found) != set(t5_run.RELEASED):
+        raise Stop("--servers needs the two jars of %s, and has %s" % (" and ".join(t5_run.RELEASED), ", ".join(sorted(found)) or "none"))
+    for version, server in found.items():
+        if not smoke and server["facts"]["server_jar_sha256"] != t5_run.RELEASED[version]:
+            raise Stop("%s isn't the published %s, whose SHA-256 is %s in t5_run.RELEASED" % (server["jar"], version, t5_run.RELEASED[version]))
+    return found
+
+
+def run_t5(args, facts, servers, identities, names, maker, log):
+    """Three runs of every prompt with each server, and without one. A repeat is done with both servers before the next one starts, so that
+    a run that is stopped has no server far ahead."""
+    costs, written = Costs(args.out, args.max_dollars or 0), 0
+    none = {"server_version": t5_run.NO_SERVER, "server_jar_sha256": None, "server_tools_sha256": None}
+    runners = {t5_run.NO_SERVER: Runner(args.out, {**facts, **none}, log, costs, server="no-server")}
+    for version, server in servers.items():
+        runners[version] = Runner(args.out, {**facts, **server["facts"]}, log, costs, server=version)
+    for cls, name, identity in identities:
+        make = maker(cls, name, args.max_output or models.MAX_OUTPUT_OF.get("T5", models.MAX_OUTPUT))
+        ids = item_ids("T5")[:args.limit] if args.limit is not None else item_ids("T5")
+        for seed in t5_run.SEEDS:
+            cells = [r for r in t5_run.schedule(ids, cls.paid) if r[0] == seed]
+            asked = ([("no-tools", t5_run.NO_SERVER)] if "no-tools" in names else []) + (
+                [("mcp", version) for version in t5_run.servers_in_order(seed)] if "mcp" in names else [])
+            for arm, version in asked:
+                items = t5_run.items(servers[version]["jar"] if arm == "mcp" else None)
+                written += runners[version].cells("T5", [arm], items, identity, cells, make)
     return written
 
 
@@ -854,9 +930,9 @@ def tokens_like(folder):
     """{(task, arm): (mean input tokens, mean output tokens) per run} from the lines in a results folder."""
     seen = {}
     for task in TASKS:
-        for name in (task + ".jsonl", "smoke-" + task + ".jsonl"):
+        for name in sorted(n for n in os.listdir(folder) if re.fullmatch(r"(smoke-)?%s(-.*)?\.jsonl" % task, n)):
             path = os.path.join(folder, name)
-            for line in results.read_lines(path) if os.path.exists(path) else []:
+            for line in results.read_lines(path):
                 if line.get("input_tokens"):
                     seen.setdefault((task, line["arm"]), []).append((line["input_tokens"], line["output_tokens"]))
     return {k: tuple(sum(x) / len(v) for x in zip(*v)) for k, v in seen.items()}
@@ -871,7 +947,9 @@ def plan(args, log=print):
         ids = item_ids(task, args.block)
         for arm in arms_for(task, asked):
             for text in ["none"] if arm == "engine" else args.models.split(","):
-                count = len(ids) if arm == "engine" else len(schedule(ids, models.PROVIDERS[split_model(text)[0]].paid))
+                paid = arm != "engine" and models.PROVIDERS[split_model(text)[0]].paid
+                count = (len(ids) if arm == "engine" else len(t5_run.schedule(ids, paid)) * (2 if arm == "mcp" else 1) if task == "T5"
+                         else len(schedule(ids, paid)))              # T5's mcp runs with two servers
                 total += count
                 note = ""
                 if arm != "engine" and models.PROVIDERS[split_model(text)[0]].paid:
@@ -892,7 +970,7 @@ def main(argv=None):
     sub = ap.add_subparsers(dest="command", required=True)
     p = sub.add_parser("prepare", help="build the networks and check them against the committed manifests")
     p.add_argument("--nets", required=True)
-    p.add_argument("--tasks", default=",".join(TASKS))
+    p.add_argument("--tasks", default=",".join(NETWORK_TASKS))
     for name, text in (("plan", "count the runs"), ("run", "run what has no result line yet")):
         p = sub.add_parser(name, help=text)
         p.add_argument("--tasks", required=True)
@@ -903,7 +981,8 @@ def main(argv=None):
         if name == "plan":
             p.add_argument("--like", help="a results folder, for the tokens per run in the estimate of the dollars")
         if name == "run":
-            p.add_argument("--nets", required=True, help="the folder `prepare` wrote")
+            p.add_argument("--nets", help="the folder `prepare` wrote; every task but T5 needs it")
+            p.add_argument("--servers", help="for T5: the unbbayes-mcp.jar of 1.0.0 and of 1.1.0, comma-separated")
             p.add_argument("--out", required=True, help="the results folder")
             p.add_argument("--smoke", action="store_true", help="try the runner: the lines are marked as not measured")
             p.add_argument("--limit", type=int, help="with --smoke: only the first items of each task")

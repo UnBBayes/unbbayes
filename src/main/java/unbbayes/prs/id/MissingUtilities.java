@@ -70,7 +70,7 @@ public final class MissingUtilities {
 	public static Map<DecisionNode, MissingUtilities> of(Network network) {
 		List<MissingUtilities> inTheWay = new ArrayList<MissingUtilities>();
 		for (Node node : network.getNodes()) {
-			if (node instanceof DecisionNode && !((DecisionNode) node).hasEvidence()) {
+			if (node instanceof DecisionNode && !((DecisionNode) node).isMade()) {
 				List<Node> findings = findingsBelow((DecisionNode) node);
 				List<Node> unknown = findings.isEmpty() ? findings : unknownAt((DecisionNode) node);
 				if (!unknown.isEmpty()) {
@@ -85,7 +85,7 @@ public final class MissingUtilities {
 		for (DecisionNode node : decisions) {
 			Optional<MissingUtilities> reason = inTheWay.stream().filter(other -> other.decision != node).findFirst();
 			if (!reason.isPresent() && OptionValues.areTooMany(node)) {
-				reason = decisions.stream().filter(other -> !other.hasEvidence()).findFirst()
+				reason = decisions.stream().filter(other -> !other.isMade()).findFirst()
 						.map(first -> new MissingUtilities(first, Collections.emptyList(), Collections.emptyList()));
 			}
 			reason.ifPresent(found -> result.put(node, found));
@@ -104,13 +104,13 @@ public final class MissingUtilities {
 		List<Node> findings = new ArrayList<Node>();
 		Set<Node> seen = new LinkedHashSet<Node>();
 		List<Node> queue = new ArrayList<Node>();
-		if (!decision.hasEvidence()) {
+		if (!decision.isMade()) {
 			queue.add(decision);
 		}
 		while (!queue.isEmpty()) {
 			for (INode child : queue.remove(0).getChildNodes()) {
 				Node node = (Node) child;
-				boolean made = node instanceof DecisionNode && ((DecisionNode) node).hasEvidence();
+				boolean made = node instanceof DecisionNode && ((DecisionNode) node).isMade();
 				if (!made && seen.add(node)) {
 					queue.add(node);
 					if (node instanceof ProbabilisticNode && ((ProbabilisticNode) node).hasEvidence()) { // a likelihood counts too

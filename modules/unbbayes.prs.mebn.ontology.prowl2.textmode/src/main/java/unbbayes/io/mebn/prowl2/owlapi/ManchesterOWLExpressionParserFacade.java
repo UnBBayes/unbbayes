@@ -8,6 +8,7 @@ import org.apache.log4j.Logger;
 import org.semanticweb.owlapi.apibinding.OWLManager;
 import org.semanticweb.owlapi.expression.ShortFormEntityChecker;
 import org.semanticweb.owlapi.model.OWLClassExpression;
+import org.semanticweb.owlapi.model.OWLEntity;
 import org.semanticweb.owlapi.model.OWLOntology;
 import org.semanticweb.owlapi.util.BidirectionalShortFormProvider;
 import org.semanticweb.owlapi.util.BidirectionalShortFormProviderAdapter;
@@ -124,7 +125,13 @@ public class ManchesterOWLExpressionParserFacade implements IOWLClassExpressionP
 		
 		// this should enable support for short names/forms
 		BidirectionalShortFormProvider shortFormProvider = new BidirectionalShortFormProviderAdapter(
-				ontology.getOWLOntologyManager(), ontology.importsClosure().collect(Collectors.toSet()), new SimpleShortFormProvider());
+				ontology.getOWLOntologyManager(), ontology.importsClosure().collect(Collectors.toSet()), new SimpleShortFormProvider() {
+					@Override
+					public String getShortForm(OWLEntity entity) {
+						String name = DefaultPROWL2ModelUser.shortName(entity.getIRI());
+						return !name.isEmpty() && Character.isDigit(name.charAt(0)) ? name : super.getShortForm(entity);
+					}
+				});
 		
 		// set a entity/syntax checker that uses the above short form map
 		parser.setOWLEntityChecker(new ShortFormEntityChecker(shortFormProvider));

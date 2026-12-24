@@ -3314,6 +3314,19 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 		this.propagate(null, true);
 	}
 
+	/** A decision isn't more or less probable: the likelihood has no meaning there, and every number would be wrong (#3675). */
+	private void refuseLikelihoodOnADecision() {
+		if (getNet() == null) {
+			return;
+		}
+		for (Node node : getNet().getNodes()) {
+			if (node instanceof DecisionNode && (((DecisionNode) node).hasLikelihood() || ((DecisionNode) node).getVectorFinding() != null)) {
+				throw new IllegalArgumentException(java.text.MessageFormat.format(unbbayes.util.ResourceController.newInstance()
+						.getBundle(unbbayes.prs.bn.resources.BnResources.class.getName()).getString("likelihoodOnDecision"), node.getName()));
+			}
+		}
+	}
+
 	/**
 	 * Performs a junction tree algorithm propagation, but only for the subtree
 	 * of the junction tree which is rooted by the clique passed as the
@@ -3337,6 +3350,7 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 	 *            several times unnecessarily).
 	 */
 	public void propagate(Clique rootOfSubtree, boolean isToUpdateMarginals) {
+		refuseLikelihoodOnADecision();
 		beforePropagateDepth++;
 		try {
 			for (IInferenceAlgorithmListener listener : this

@@ -3,6 +3,8 @@ package unbbayes.learning;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
 
 import java.io.ByteArrayInputStream;
 import java.io.File;
@@ -11,17 +13,24 @@ import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.UUID;
 
 import org.json.JSONObject;
+import org.junit.Assume;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 
+import unbbayes.io.BaseIO;
+import unbbayes.io.NetIO;
+import unbbayes.io.XMLBIFIO;
 import unbbayes.learning.io.CsvDataSet;
 import unbbayes.learning.virtualevidence.CSVLikelihoodEvidenceParameterLearning;
+import unbbayes.learning.virtualevidence.CSVLikelihoodEvidenceTesting;
 import unbbayes.prs.Edge;
+import unbbayes.prs.Graph;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.ProbabilisticNode;
@@ -91,6 +100,75 @@ public class LearnedFromFileNoteTest {
 		}
 	}
 
+	/**
+	 * Core reads the note with a class of its own (#3408), and both must agree on which notes can be read. If only Core
+	 * could read one, a second file would add no columns and no new id here, and a yes for the first file would cover it.
+	 */
+	@Test
+	public void coreAndLearningReadTheSameNotes() throws Exception {
+		assumeCoreKeepsTheNote();
+		String[] texts = { "{\"version\": 1, \"columns\": [\"A\", \"n\u00e3o\"], \"id\": \"x\"}",
+				"{\"id\": \"x\", \"new\": true, \"columns\": [\"A\", \"A\"], \"version\": 1}",
+				"{\"version\": 1.0, \"columns\": [\"A\"], \"id\": \"x\"}", "{\"version\": 1.5, \"columns\": [\"A\"], \"id\": \"x\"}",
+				"{\"version\": 2, \"columns\": [\"A\"], \"id\": \"x\"}", "{\"version\": \"1\", \"columns\": [\"A\"], \"id\": \"x\"}",
+				"{\"columns\": [\"A\"], \"id\": \"x\"}", "{\"version\": 1, \"id\": \"x\"}", "{\"version\": 1, \"columns\": [\"A\"]}",
+				"{\"version\": 1, \"columns\": [], \"id\": \"x\"}", "{\"version\": 1, \"columns\": [\"A\", null], \"id\": \"x\"}",
+				"{\"version\": 1, \"columns\": [\"A\"], \"id\": \"\"}", "{\"version\": 1, \"columns\": [\"A\"], \"id\": 7}",
+				"{\"version\": 1, \"columns\": [\"A\"], \"id\": \"x\"} more", "not JSON", "" };
+		int readable = 0;
+		for (String text : texts) {
+			ProbabilisticNetwork net = new ProbabilisticNetwork("net");
+			net.addProperty(LearnedFromFileNote.PROPERTY, text);
+			List<Object> expected = new ArrayList<Object>((List<?>) core(net, "getColumns"));
+			Object coreReadsIt = core(net, "isReadable");
+			LearnedFromFileNote.write(net, Collections.singletonList("B"));
+			boolean read = !text.equals(net.getProperty(LearnedFromFileNote.PROPERTY));
+			assertEquals(text, coreReadsIt, read);
+			if (read) {
+				expected.add("B");
+				assertEquals(text, new ArrayList<Object>(new LinkedHashSet<Object>(expected)), core(net, "getColumns"));
+				readable++;
+			}
+		}
+		assertEquals(3, readable);
+	}
+
+	/** A name with a comma, quotes, a backslash, a letter outside ASCII and what ends a comment in XML. */
+	@Test
+	public void theNoteIsThereAfterSavingAndOpening() throws Exception {
+		assumeCoreKeepsTheNote();
+		ProbabilisticNetwork net = new ProbabilisticNetwork("net");
+		net.addNode(node("Kind", "a", "b"));
+		((ProbabilisticNode) net.getNode("Kind")).getProbabilityFunction().setValue(0, 0.5f);
+		((ProbabilisticNode) net.getNode("Kind")).getProbabilityFunction().setValue(1, 0.5f);
+		List<String> columns = Arrays.asList("Idade, anos", "Diz \"n\u00e3o\"", "a\\b", "c --> d", "% e");
+		LearnedFromFileNote.write(net, columns);
+		assertSavedAndOpened(net, columns, folder.getRoot());
+	}
+
+	/** On the core that a release is built with, the class isn't there yet (pom.xml); everywhere else it must be. */
+	static void assumeCoreKeepsTheNote() {
+		Assume.assumeFalse("the released core doesn't save the note",
+				"false".equals(System.getProperty("unbbayes.core.expectLearnedFromFile")));
+	}
+
+	/** Saves the network in Core's two main formats and opens it: Core reads the same columns and the same id. */
+	static void assertSavedAndOpened(ProbabilisticNetwork net, List<String> columns, File folder) throws Exception {
+		for (Object[] format : new Object[][] { { "learned.net", new NetIO() }, { "learned.xml", new XMLBIFIO() } }) {
+			File file = new File(folder, (String) format[0]);
+			((BaseIO) format[1]).save(file, net);
+			ProbabilisticNetwork opened = (ProbabilisticNetwork) ((BaseIO) format[1]).load(file);
+			assertEquals(file.getName(), columns, core(opened, "getColumns"));
+			assertEquals(file.getName(), note(net).getString("id"), core(opened, "getId"));
+		}
+	}
+
+	/** Asks unbbayes.prs.LearnedFromFile by name, so that this compiles with the released core. */
+	private static Object core(ProbabilisticNetwork net, String question) throws Exception {
+		Class<?> type = Class.forName("unbbayes.prs.LearnedFromFile");
+		return type.getMethod(question).invoke(type.getMethod("of", Graph.class).invoke(null, net));
+	}
+
 	@Test
 	public void noNetworkIsNoError() {
 		LearnedFromFileNote.write(null, Collections.singletonList("A"));
@@ -125,6 +203,63 @@ public class LearnedFromFileNoteTest {
 	/** Virtual Evidence Learning fills the tables of a network that the user has. */
 	@Test
 	public void fillingTheTablesWritesTheNote() throws Exception {
+		ProbabilisticNetwork net = kindWithTwoClues();
+		// the reader ignores the case of the header, and sorts its names
+		String data = "kind,Clue,Alarm\na,0.9,0.2\nb,0.1,0.7\n";
+		CSVLikelihoodEvidenceParameterLearning
+				.getInstance(net, new ByteArrayInputStream(data.getBytes(StandardCharsets.UTF_8))).run();
+		assertEquals(Arrays.<Object>asList("kind", "Clue", "Alarm"), columns(net));
+		assertEquals(3, net.getNodeCount());
+	}
+
+	/** The rows before the one that fails are in the tables already, so the network needs the note. */
+	@Test
+	public void aRunThatStopsHalfwayWritesTheNote() throws Exception {
+		ProbabilisticNetwork net = kindWithTwoClues();
+		stops(net, "Kind,Clue,Alarm\nzzz,0.9,0.2\na,0.1,0.7\n");
+		assertEquals("no table changed yet", 0.5f, ((ProbabilisticNode) net.getNode("Clue")).getProbabilityFunction().getValue(0), 0);
+		assertNull(net.getProperty(LearnedFromFileNote.PROPERTY));
+
+		stops(net, "Kind,Clue,Alarm\na,0.1,0.2\nzzz,0.9,0.7\n");
+		assertTrue(((ProbabilisticNode) net.getNode("Clue")).getProbabilityFunction().getValue(0) > 0.6f);
+		assertEquals(Arrays.<Object>asList("Kind", "Clue", "Alarm"), columns(net));
+	}
+
+	private static void stops(ProbabilisticNetwork net, String data) {
+		try {
+			CSVLikelihoodEvidenceParameterLearning
+					.getInstance(net, new ByteArrayInputStream(data.getBytes(StandardCharsets.UTF_8))).run();
+			fail("zzz is no state");
+		} catch (IllegalArgumentException e) {
+			assertTrue(e.getMessage(), e.getMessage().contains("zzz"));
+		}
+	}
+
+	/** It uses the code that learns, but learns nothing: the network has the note it had, or none. */
+	@Test
+	public void testingANetworkWritesNoNote() throws Exception {
+		for (String before : new String[] { null, "{\"version\":1,\"columns\":[\"Kind\"],\"id\":\"x\"}" }) {
+			ProbabilisticNetwork net = kindWithTwoClues();
+			if (before != null) {
+				net.addProperty(LearnedFromFileNote.PROPERTY, before);
+			}
+			int[] saved = new int[1];
+			CSVLikelihoodEvidenceTesting testing = new CSVLikelihoodEvidenceTesting() {
+				@Override
+				public void saveEvidence(File file, Graph graph) {
+					saved[0]++; // the class itself can't write its result file
+				}
+			};
+			testing.setNet(net);
+			testing.setData(new ByteArrayInputStream("Kind,Clue,Alarm\na,0.9,0.2\nb,0.1,0.7\n".getBytes(StandardCharsets.UTF_8)));
+			testing.run();
+			assertEquals(2, saved[0]);
+			assertEquals(before, net.getProperty(LearnedFromFileNote.PROPERTY));
+		}
+	}
+
+	/** Every table is 0.5 everywhere. */
+	private static ProbabilisticNetwork kindWithTwoClues() throws Exception {
 		ProbabilisticNetwork net = new ProbabilisticNetwork("net");
 		ProbabilisticNode kind = node("Kind", "a", "b"), clue = node("Clue", "false", "true"),
 				other = node("Alarm", "false", "true");
@@ -138,12 +273,7 @@ public class LearnedFromFileNoteTest {
 				node.getProbabilityFunction().setValue(i, 0.5f);
 			}
 		}
-		// the reader ignores the case of the header, and sorts its names
-		String data = "kind,Clue,Alarm\na,0.9,0.2\nb,0.1,0.7\n";
-		CSVLikelihoodEvidenceParameterLearning
-				.getInstance(net, new ByteArrayInputStream(data.getBytes(StandardCharsets.UTF_8))).run();
-		assertEquals(Arrays.<Object>asList("kind", "Clue", "Alarm"), columns(net));
-		assertEquals(3, net.getNodeCount());
+		return net;
 	}
 
 	private static ProbabilisticNode node(String name, String... states) {

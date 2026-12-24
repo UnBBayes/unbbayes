@@ -69,6 +69,18 @@ final class TimeCheck {
 		}
 	}
 
+	/** What <b>Learn</b> must do first. */
+	enum Before {
+		/** Wait: the program is working out the time. */
+		WAIT,
+		/** Ask the user: the run passes a limit of time or memory. */
+		ASK,
+		/** Nothing, but nobody knows the time, so the program must not be told that the user agreed. */
+		UNKNOWN,
+		/** Nothing: the page says how long it takes, and that is within the limits. */
+		NOTHING
+	}
+
 	/** How long the choices must stay as they are before the program is asked. */
 	private static final int PAUSE_MILLIS = 300;
 	private static final int LEAVE_SECONDS = 10;
@@ -108,6 +120,10 @@ final class TimeCheck {
 	private volatile PipelineProcess going;
 	private boolean busy;
 	private Estimate estimate;
+	/** What the program was asked last: the tables as they were read, the choices and the settings. */
+	private Object askedOf;
+	private String askedFor;
+	private LearnSettings askedWith;
 
 	/** @param changed called on the Swing thread when there is an answer */
 	TimeCheck(File source, List<String> program, Runnable changed) {
@@ -124,6 +140,34 @@ final class TimeCheck {
 	/** @return the last answer, or null while there is none, or when the program couldn't say */
 	Estimate getEstimate() {
 		return estimate;
+	}
+
+	/**
+	 * Whether a run with these choices and settings needs the question first. The one place that decides it: every way to start a run on the user's
+	 * tables goes through here. It asks the program when its last answer doesn't say; the caller tries again when that has changed.
+	 *
+	 * @param tables the tables as they were read; read again, they are others
+	 */
+	Before before(Object tables, JSONObject choices, LearnSettings settings) {
+		askFor(tables, choices, settings);
+		int parents = settings.getParents();
+		return busy ? Before.WAIT : estimate == null ? Before.UNKNOWN : estimate.isTooLong(parents) || estimate.isTooLarge(parents) ? Before.ASK
+				: estimate.seconds(parents) < 0 ? Before.UNKNOWN : Before.NOTHING;
+	}
+
+	/**
+	 * Asks the program, unless it was asked the same. An answer has the time with 2 and with 3 parents, so another number of parents needs a new one
+	 * only when the time isn't in it: when the number that was asked for needs too much memory, the program times neither.
+	 */
+	void askFor(Object tables, JSONObject choices, LearnSettings settings) {
+		boolean same = askedWith != null && tables == askedOf && choices.toString().equals(askedFor) && settings.withParents(askedWith.getParents()).plan().equals(askedWith.plan());
+		if (same && (busy || settings.getParents() == askedWith.getParents() || estimate != null && estimate.seconds(settings.getParents()) >= 0)) {
+			return;
+		}
+		ask(choices, settings);
+		askedOf = tables;
+		askedFor = choices.toString();
+		askedWith = settings;
 	}
 
 	/** Asks for these choices and settings. */
@@ -193,6 +237,7 @@ final class TimeCheck {
 		turn++;
 		busy = false;
 		estimate = null;
+		askedWith = null;
 		PipelineProcess last = going;
 		if (last != null) {
 			last.cancel();
