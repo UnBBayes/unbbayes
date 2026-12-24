@@ -494,7 +494,7 @@ public class EditorPluginsTest {
 					edit.run();
 					fail("it was edited");
 				} catch (IllegalStateException e) {
-					assertEquals("Editing is paused until the answer is ready.", e.getMessage());
+					assertEquals("Working out the answer. You can change the model when it is done.", e.getMessage());
 				}
 			}
 			assertNull(resident("Late"));
@@ -556,7 +556,7 @@ public class EditorPluginsTest {
 		on(() -> {
 			assertNull(editor.getTopTabs());
 			assertEquals(4, editor.getSideBar().getTabCount());
-			assertTrue(all(editor, "tools").isEmpty());
+			assertEquals("the editor's own tools", 1, all(editor, "tools").size());
 			assertTrue("MEBN's own Identity node works here", all(editor, "classicOnly").isEmpty());
 		});
 	}

@@ -23,9 +23,10 @@ doesn't say how much memory it has, only the time is checked.
 **The memory is checked first.** Timing a few sets needs some of the memory that learning needs. So when the memory is over its limit, nothing is timed,
 and the message says so. At a terminal, after a *yes*, the time is measured, and it asks again if that is over its limit too.
 
-**[`learn-data`](learn-data.md) says it too,** with the same limits. It learns each column up to six times: in the rounds that test it, from about 80% of the
-rows, and once for the saved model. The time counts all of them, and preparing the tables again for each round. The memory is that of one learning and
-90 bytes for each cell of your tables, to prepare them. In six measured tables that took 34 to 85.
+**[`learn-data`](learn-data.md) says it too,** with the same limits. It learns each column up to 26 times: in five rounds that test it, from about 80% of the
+rows; on 20 random halves; and once for the saved model. The time counts all of them, and preparing the tables again each time. It leaves out what isn't known
+before the arcs are: learning a column again without one of them, and halves of the tables that many rows share. The memory is that of one
+learning and 150 bytes for each cell of your tables, to prepare them. In six measured tables that took 56 to 134.
 
 ## How it is worked out
 
@@ -34,7 +35,7 @@ rows, and once for the saved model. The time counts all of them, and preparing t
 - **The time of a set is measured on your computer.** For each column, up to 40 sets drawn at random from the largest size are scored by the
   learner's own code, for about 0.05 seconds. The first sets would give too low a number, because small sets come first and are cheaper.
 - **The memory comes from a formula.** One column is learned at a time, so the column that needs most counts. It adds up:
-  - **the sets of the column:** 570 bytes a set, plus 9.7 for each candidate link;
+  - **the sets of the column:** 375 bytes a set, plus 9.7 for each candidate link;
   - **the rows:** 8 bytes a row for each candidate link and aggregator, 64 more a row while sets are scored, the counts for one link, and which rows each
     path of links leads to. The paths are kept until the last column;
   - **what was freed, but the process still has:** 420 bytes for every set of the columns before, and a quarter more for the rows. Each column needs
@@ -46,7 +47,8 @@ rounded down and called *at least*.
 
 ## How good it is
 
-On one Mac (2026-12-23), estimated and real seconds for learning once:
+On one Mac (2026-12-23), estimated and real seconds for learning once. A set has become cheaper since (#3031); the estimate follows, because it times
+the same code:
 
 | Data | Parents | Sets | Estimated | Took |
 |---|---:|---:|---:|---:|
@@ -58,20 +60,20 @@ On one Mac (2026-12-23), estimated and real seconds for learning once:
 
 Below a tenth of a second it can be off by a third, which doesn't matter: it says *less than a minute*.
 
-The memory that a process gained at its peak in one whole learning, every value with 3 states:
+The memory that a process gained at its peak in one whole learning, every value with 3 states (2026-12-24, one or two runs each):
 
 | Data | Parents | Sets | Formula, MB | Gained, MB |
 |---|---:|---:|---:|---:|
-| 41 columns, 200,000 rows | 2 | 11,520 | 110 | 124 to 156 |
+| 41 columns, 200,000 rows | 2 | 11,520 | 110 | 115 to 156 |
 | 41 columns, 1,000,000 rows | 2 | 11,520 | 530 | 368 |
 | 12 columns, 1,000,000 rows | 3 | 792 | 235 | 134 |
-| 60 columns, 2,000 rows | 3 | 523,684 | 246 | 215 |
-| 100 columns, 2,000 rows | 3 | 4,087,974 | 1,899 | 1,044 |
-| 4 linked tables, the largest with 1,000,000 rows | 2 | 1,159 | 458 | 456 |
-| The same with 6 states | 2 | 2,413 | 609 | 574 |
-| The same with 200,000 rows and more columns | 2 | 3,014 | 117 | 119 |
-| The same with 20,000 rows | 3 | 26,334 | 26 | 19 |
-| `financial-like`, 21 columns in several tables | 3 | 262,510 | 139 | 87 |
+| 60 columns, 2,000 rows | 3 | 523,684 | 239 | 207 to 211 |
+| 100 columns, 2,000 rows | 3 | 4,087,974 | 1,868 | 1,166 to 1,422 |
+| 4 linked tables, the largest with 1,000,000 rows | 2 | 1,159 | 458 | 460 |
+| The same with 6 states | 2 | 2,413 | 609 | 596 to 609 |
+| The same with 200,000 rows and more columns | 2 | 3,014 | 117 | 111 to 138 |
+| The same with 20,000 rows | 3 | 26,334 | 24 | 16 to 18 |
+| `financial-like`, 21 columns in several tables | 3 | 262,510 | 124 | 69 to 72 |
 
 So it can say up to about twice as much as learning takes, and it was once 30% too low. Freed memory is what makes it uncertain, and it can differ on Windows
 and Linux, where it hasn't been measured.
@@ -80,11 +82,11 @@ The sets of a single column with 3 parents and few rows:
 
 | Links of the column | Sets | Bytes a set | Formula |
 |---:|---:|---:|---:|
-| 60 | 36,051 | 1,141 | 1,152 |
-| 100 | 166,751 | 1,525 | 1,540 |
-| 150 | 562,626 | 2,030 | 2,025 |
+| 60 | 36,051 | 944 | 957 |
+| 100 | 166,751 | 1,345 to 1,367 | 1,345 |
+| 150 | 562,626 | 1,827 to 1,830 | 1,830 |
 
-The scored sets alone take 260 to 360 bytes each. The rest is needed for a moment, when their probabilities are computed.
+The scored sets alone take 157 to 247 bytes each. The rest is needed for a moment, when their probabilities are computed.
 
 ## For a program
 

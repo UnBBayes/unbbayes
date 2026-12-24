@@ -28,6 +28,7 @@ import unbbayes.prs.mebn.RandomVariableFinding;
 import unbbayes.prs.mebn.ResidentNode;
 import unbbayes.prs.mebn.entity.Entity;
 import unbbayes.prs.mebn.entity.ObjectEntityInstance;
+import unbbayes.prs.mebn.entity.TypeContainer;
 
 /** What the inspector shows about a node's observations (#2879): the list, which can be made shorter, and a form that adds one. */
 class EvidencePanel extends TabPanel {
@@ -36,6 +37,9 @@ class EvidencePanel extends TabPanel {
 
 	/** How many observations show before <i>Show all</i>. */
 	private static final int SHOWN = 30;
+
+	/** The last line of the list <i>Value</i>, which isn't a value: it opens the part for uncertain evidence. */
+	private static final Entity UNCERTAIN = new Entity("uncertain", TypeContainer.typeCategoryLabel) { };
 
 	/** What the panel asks for. */
 	interface Commands {
@@ -47,6 +51,9 @@ class EvidencePanel extends TabPanel {
 
 		/** @return whether the menu can load evidence, so that the form may advise it */
 		boolean loadsEvidence();
+
+		/** @return whether the options allow uncertain evidence (#3319) */
+		boolean allowsUncertain();
 	}
 
 	private final transient ResidentNode node;
@@ -58,11 +65,14 @@ class EvidencePanel extends TabPanel {
 	private final JPanel list = column();
 	private final JLabel addTitle = new JLabel();
 	private final JPanel form = column();
+	private final transient UncertainForm uncertain;
 	private final JTextArea problem = Look.wrapped("");
 	private final JButton add;
 	private final transient List<Object> arguments = new ArrayList<Object>();
 	private final transient List<JComboBox<Entity>> choices = new ArrayList<JComboBox<Entity>>();
 	private boolean all;
+	/** Whether there is something to choose in each list. */
+	private boolean complete;
 
 	EvidencePanel(ResidentNode node, Words words, Evidence evidence, Commands commands) {
 		this.node = node;
@@ -82,11 +92,14 @@ class EvidencePanel extends TabPanel {
 		add = Look.button("addObservation", words.get("add"), null);
 		Look.primary(add);
 		add.addActionListener(e -> addOne());
+		uncertain = new UncertainForm(words, this::numbersChanged);
+		uncertain.setVisible(false);
 		add(0, title);
 		add(4, none);
 		add(2, list);
 		add(18, addTitle);
 		add(4, form);
+		add(2, uncertain);
 		add(4, problem);
 		add(8, add);
 		applyTheme();
@@ -161,12 +174,38 @@ class EvidencePanel extends TabPanel {
 			}
 		}
 		List<Entity> values = evidence.valuesOf(node);
-		fill(choices.get(i), values);
+		uncertain.setValues(values);
+		List<Entity> offered = new ArrayList<Entity>(values);
+		if (!values.isEmpty() && commands.allowsUncertain()) {
+			offered.add(UNCERTAIN);
+		}
+		fill(choices.get(i), offered);
 		if (values.isEmpty() && missing == null) {
 			missing = words.get("noValuesYet", node.getName());
 		}
-		add.setEnabled(missing == null);
+		complete = missing == null;
+		showUncertain();
 		say(missing);
+	}
+
+	private boolean isUncertain() {
+		return !choices.isEmpty() && choices.get(choices.size() - 1).getSelectedItem() == UNCERTAIN;
+	}
+
+	/** Shows the part for uncertain evidence while its line is chosen. */
+	private void showUncertain() {
+		uncertain.setVisible(isUncertain());
+		add.setEnabled(complete && (!isUncertain() || uncertain.isReady()));
+		revalidate();
+	}
+
+	private void numbersChanged() {
+		if (uncertain != null && isUncertain()) { // null while it is being made
+			showUncertain();
+			if (complete) {
+				say(null); // the reason was about other numbers
+			}
+		}
 	}
 
 	private void addChoice(String name, String label) {
@@ -199,14 +238,20 @@ class EvidencePanel extends TabPanel {
 
 			@Override
 			public Component getListCellRendererComponent(JList<?> of, Object value, int index, boolean selected, boolean focus) {
-				return super.getListCellRendererComponent(of, value == null ? " " : ((Entity) value).getName(), index, selected,
-						focus);
+				String text = value == null ? " " : value == UNCERTAIN ? words.get("uncertainEvidence") : ((Entity) value).getName();
+				super.getListCellRendererComponent(of, text, index, selected, focus);
+				if (value == UNCERTAIN && index >= 0) { // a line above it, but not in the closed list
+					setBorder(BorderFactory.createCompoundBorder(
+							BorderFactory.createMatteBorder(1, 0, 0, 0, CanvasPalette.current().divider()), getBorder()));
+				}
+				return this;
 			}
 		});
 		caption.setLabelFor(choice);
 		choice.setAlignmentX(LEFT_ALIGNMENT);
 		choice.addActionListener(e -> {
-			if (add.isEnabled()) {
+			if (complete) {
+				showUncertain();
 				say(null); // the reason was about another choice
 			}
 		});
@@ -235,7 +280,8 @@ class EvidencePanel extends TabPanel {
 		for (JComboBox<Entity> choice : choices.subList(0, choices.size() - 1)) {
 			chosen.add((ObjectEntityInstance) choice.getSelectedItem());
 		}
-		say(commands.add(node, chosen, (Entity) choices.get(choices.size() - 1).getSelectedItem()));
+		say(commands.add(node, chosen, isUncertain() ? uncertain.getEvidence(node)
+				: (Entity) choices.get(choices.size() - 1).getSelectedItem()));
 	}
 
 	private void say(String reason) {
@@ -258,15 +304,19 @@ class EvidencePanel extends TabPanel {
 			setBackground(palette.canvas());
 			setBorder(BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(palette.divider()),
 					BorderFactory.createEmptyBorder(UIScale.scale(2), UIScale.scale(8), UIScale.scale(2), UIScale.scale(2))));
-			String about = Evidence.about(observation), value = observation.getState().toString();
-			JLabel entities = Look.plain(about.isEmpty() ? "" : about + " =");
+			String about = Evidence.about(observation), value = evidence.valueOf(observation);
+			boolean numbers = Evidence.isUncertain(observation);
+			JLabel entities = Look.plain(about.isEmpty() ? "" : about + (numbers ? ":" : " ="));
 			Look.theme(entities, Font.PLAIN, 0, false);
 			JLabel state = Look.plain(value);
 			Look.theme(state, Font.BOLD, 0, false);
-			state.setToolTipText(value);
+			state.setToolTipText(numbers ? evidence.numbersOf(observation) : value);
 			JButton remove = Look.link("removeObservation", words.get("remove"));
 			remove.getAccessibleContext().setAccessibleName(
-					words.get("removeSpoken", about.isEmpty() ? value : about + " = " + value));
+					words.get("removeSpoken", about.isEmpty() ? value : about + (numbers ? ": " : " = ") + value));
+			if (numbers) { // a tooltip only helps with a mouse
+				remove.getAccessibleContext().setAccessibleDescription(state.getToolTipText());
+			}
 			remove.addActionListener(e -> commands.remove(observation));
 			if (!about.isEmpty()) {
 				add(entities, BorderLayout.WEST);
@@ -286,6 +336,7 @@ class EvidencePanel extends TabPanel {
 		super.updateUI();
 		if (add != null) { // null while JPanel's constructor calls this
 			applyTheme();
+			uncertain.applyTheme();
 			choices.clear(); // the captions and the rows have the theme's colours
 			refresh();
 		}

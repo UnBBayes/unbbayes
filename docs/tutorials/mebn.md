@@ -135,8 +135,8 @@ UnBBayes builds the SSBN: one node for each random variable of each entity the q
 findings entered (a green tick), and compiles it. The query node, **DangerToSelf__ST0_T0**, is last in the tree
 on the left.
 
-![The SSBN, compiled: nodes such as ZoneNature__Z1, DistFromOwn__ST2_T0, StarshipClass__ST2 with their probabilities; the tree on the left ends with DangerToSelf__ST0_T0, Un 74.43%](../assets/tutorials/mebn/light/06-ssbn.png#only-light)
-![The SSBN, compiled: nodes such as ZoneNature__Z1, DistFromOwn__ST2_T0, StarshipClass__ST2 with their probabilities; the tree on the left ends with DangerToSelf__ST0_T0, Un 74.43%](../assets/tutorials/mebn/dark/06-ssbn.png#only-dark)
+![The SSBN, compiled: nodes such as ZoneNature__Z1, ZoneFShips__z1, StarshipClass__ST2 with their probabilities; the tree on the left ends with DangerToSelf__ST0_T0, Un 74.43%](../assets/tutorials/mebn/light/06-ssbn.png#only-light)
+![The SSBN, compiled: nodes such as ZoneNature__Z1, ZoneFShips__z1, StarshipClass__ST2 with their probabilities; the tree on the left ends with DangerToSelf__ST0_T0, Un 74.43%](../assets/tutorials/mebn/dark/06-ssbn.png#only-dark)
 
 The danger is *Un*acceptable with 74.43 % (column **Situation 1** below). The harm potential of each other
 starship tells why: ST2 is a cloaked warbird at torpedo range (100 %), ST4 is cloaked at phaser range
@@ -252,8 +252,8 @@ Bayesian network.
    **ST0** and **T0**. After a few seconds the SSBN appears, with no warning, and **DangerToSelf__ST0_T0** is
    close to the exact answer of step 3.
 
-    ![The Starship SSBN with Gibbs sampling: in the list, DangerToSelf__ST0_T0 Hi 13.82%, Low 4.65%, Medium 7.07%, Un 74.46%; no warning](../assets/tutorials/mebn-gibbs/light/03-starship.png#only-light)
-    ![The Starship SSBN with Gibbs sampling: in the list, DangerToSelf__ST0_T0 Hi 13.82%, Low 4.65%, Medium 7.07%, Un 74.46%; no warning](../assets/tutorials/mebn-gibbs/dark/03-starship.png#only-dark)
+    ![The Starship SSBN with Gibbs sampling: in the list, DangerToSelf__ST0_T0 Hi 13.73%, Low 4.63%, Medium 7.02%, Un 74.62%; no warning](../assets/tutorials/mebn-gibbs/light/03-starship.png#only-light)
+    ![The Starship SSBN with Gibbs sampling: in the list, DangerToSelf__ST0_T0 Hi 13.73%, Low 4.63%, Medium 7.02%, Un 74.62%; no warning](../assets/tutorials/mebn-gibbs/dark/03-starship.png#only-dark)
 
 | Query | Node = state | Gibbs | Exact | Gibbs warns |
 |---|---|---|---|---|

@@ -511,7 +511,11 @@ def score_family(
     prior: str = PRIOR_BDEU1,
 ) -> FamilyScores:
     """Score every parent set of ``child`` with at most ``max_parents`` parents, without a gate and with each gate."""
-    feats = [variants(schema, s, aggregators) for s in slots]
+    etype = schema.attr(child).etype
+    feats = [variants(schema, s, aggregators) for s in slots] if max_parents else []
+    # Every candidate parent once, by its slot's number. Looking its column up by its Feature hashed a nested object for
+    # every parent of every set (#3031).
+    options = [[parent(g, etype, i, f, values) for f in fs] for i, fs in enumerate(feats)]
     n_gates = 1 + sum(x is not None for x in gates or [])
 
     def every():
@@ -520,10 +524,16 @@ def score_family(
                 if k == 0 and gi > 0:
                     continue  # a gate with no parents is the same model as no gate
                 for combo in itertools.combinations(range(len(slots)), k):
-                    for choice in itertools.product(*[feats[i] for i in combo]):
+                    for choice in itertools.product(*[options[i] for i in combo]):
                         yield gi, combo, choice
 
     return score_sets(schema, g, values, child, slots, every(), alpha, gates, aggregators, prior)
+
+
+def parent(g: Grounder, etype: str, slot: int, f: Feature, values: dict[str, np.ndarray]) -> tuple:
+    """A candidate parent as :func:`score_sets` takes it: (its entry in ``FamilyScores.sets``, its column, its number of
+    states). ``slot`` is the number of its slot."""
+    return ((slot, f), *g.column(etype, f, values))
 
 
 def score_sets(
@@ -532,35 +542,29 @@ def score_sets(
     values: dict[str, np.ndarray],
     child: str,
     slots: list[Slot],
-    which: Iterable[tuple[int, tuple[int, ...], tuple[Feature, ...]]],
+    which: Iterable[tuple[int, tuple[int, ...], tuple[tuple, ...]]],
     alpha: float = 1.0,
     gates: list[Gate | None] | None = None,
     aggregators: frozenset[str] | None = None,
     prior: str = PRIOR_BDEU1,
-    cache: dict | None = None,
 ) -> FamilyScores:
-    """Score the parent sets ``which``, each a gate's number (0 = no gate), its slots' numbers and their features.
+    """Score the parent sets ``which``, each a gate's number (0 = no gate), its slots' numbers and its parents, as
+    :func:`parent` makes them.
 
-    :func:`score_family` gives every set. ``estimate.py`` gives a few, to time what learning will do, with a ``cache`` of
-    columns so that they are not timed again."""
+    :func:`score_family` gives every set. ``estimate.py`` gives a few, to time what learning will do. The columns are
+    worked out before, so they are not timed again."""
     a = schema.attr(child)
     y = values[child]
     gate_list = [None] + [x for x in (gates or []) if x is not None]  # index 0 = no gate
     feats = [variants(schema, s, aggregators) for s in slots]
-    cache = {} if cache is None else cache
     masks: dict[int, np.ndarray | None] = {0: None}
 
-    def col(f: Feature):
-        if f not in cache:
-            cache[f] = g.column(a.etype, f, values)
-        return cache[f]
-
     sets, set_gates, logml, member, gate_id = [], [], [], [], []
-    for gi, combo, choice in which:
+    for gi, combo, parents in which:
         if gi not in masks:
             masks[gi] = g.gate_mask(gate_list[gi], a.etype)
-        cols, cards = zip(*[col(f) for f in choice]) if choice else ((), ())
-        sets.append(tuple(zip(combo, choice)))
+        entries, cols, cards = zip(*parents) if parents else ((), (), ())
+        sets.append(entries)
         set_gates.append(gate_list[gi])
         gate_id.append(gi)
         logml.append(log_ml(y, a.r, list(cols), list(cards), alpha, masks[gi], prior))

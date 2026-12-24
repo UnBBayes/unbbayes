@@ -164,7 +164,8 @@ describe('the dialog', () => {
     expect(screen.getByRole('link', { name: /UnBBayes's own example/ }).getAttribute('href')).toBe('https://github.com/UnBBayes/unbbayes/blob/main/examples/bn/net/asia.net');
     expect(screen.queryByText(/downloads the file from the source/)).toBeNull();
     const go = screen.getByRole('button', { name: 'Open model' });
-    expect(document.activeElement).toBe(go);
+    // the dialog moves the focus in an effect, which can run just after the button shows (#3453)
+    await waitFor(() => expect(document.activeElement).toBe(go));
     expect(w.calls).toEqual([]);
     fireEvent.click(go);
     await waitFor(() => expect(onOpened).toHaveBeenCalledWith('n1', asia));
@@ -231,7 +232,7 @@ describe('the dialog', () => {
     pick(new File(['other'], 'mine.net'));
     const anyway = await screen.findByRole('button', { name: 'Open it anyway' });
     expect(screen.getByRole('alert').textContent).toContain('expected for Water (wastewater treatment)');
-    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Choose another file…' }));
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Choose another file…' })));
     expect(w.files()).toEqual([]);
     fireEvent.click(anyway);
     await waitFor(() => expect(onOpened).toHaveBeenCalledWith('n1', null));

@@ -68,8 +68,12 @@ The first time, pick the model service:
 | Service | Cost | Where your network goes |
 |---|---|---|
 | **Ollama** on this computer | free | stays on this computer |
+| **Ollama** on another computer, by its address | free | that computer |
 | **Google Gemini** | your own key: free tier or paid; in the European Economic Area, Switzerland and the United Kingdom, a paid key | Google |
 | **OpenAI**, **Anthropic** or another compatible service | your paid key | that service |
+
+Ollama can also use a model on another computer, or one of its cloud models. Then your network and questions go
+there, and the set-up says where.
 
 UnBBayes selects Ollama when it's running and has a model. To install one, run
 `ollama pull qwen3.5:9b` in a terminal (about 7 GB to download). [How much memory a
@@ -78,8 +82,8 @@ model takes](#how-much-memory-a-model-takes) has the numbers. In our
 networks well, at about 10 seconds per task. If you have the memory for it,
 nemotron-3.5-lightning:30b built networks a little better but takes two to three times as long.
 If several models are installed, UnBBayes picks the first of nemotron-3.5-lightning:30b,
-qwen3.5:9b, gpt-oss:20b, gemma4:12b, qwen3:8b and llama3.2. Without a
-model, no service is selected: pick one yourself. UnBBayes never chooses a cloud service for you.
+qwen3.5:9b, gpt-oss:20b, gemma4:12b and qwen3:8b. It never picks llama3.2, which is too small to
+build networks. Without a model, no service is selected: pick one yourself. UnBBayes never chooses a cloud service for you.
 
 The assistant asks Ollama for a context of 32,768 tokens, the amount of text the model can read at once, so there
 is nothing to set. If you set a larger one in Ollama, it keeps yours. Two messages can still come up:
@@ -99,7 +103,6 @@ After one question, on our test Mac, which has 128 GB:
 | gpt-oss:20b | 13 GB |
 | gemma4:12b | 9 GB |
 | qwen3:8b | 9 GB |
-| llama3.2 | 6 GB |
 
 While it loads and reads the first question, nemotron-3.5-lightning:30b took up to 39 GB for a moment.
 
