@@ -64,6 +64,8 @@ public class LoadWarningResources extends ListResourceBundle {
 		// XMLBIF
 		{"numeric.notRead", "The distributions in the file could not be read. The network was opened with the states and"
 				+ " the tables that the file has. Saving the file does not write the distributions."},
+		{"numeric.noNode", "The file has a distribution for node {0}, but no node with this name, so the distribution was"
+				+ " not opened. Saving the file does not write it."},
 		{"xmlbif.version.fallback", "The file declares XMLBIF version {0}, but it was read as XMLBIF {1} (the"
 				+ " version whose format it has): please check the network. Saving the file writes XMLBIF 0.6."},
 	};
