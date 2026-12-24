@@ -160,7 +160,7 @@ public final class CheapInstanceRetrieval {
 			OWLDataHasValue hasValue = (OWLDataHasValue) expression;
 			if (!hasValue.getProperty().isAnonymous()) {
 				OWLDataProperty property = hasValue.getProperty().asOWLDataProperty();
-				if (reasoner.getDataPropertyValues(individual, property).contains(hasValue.getValue())) {
+				if (DataValues.of(individual, property, reasoner).contains(hasValue.getValue())) {
 					return true;
 				}
 			}
