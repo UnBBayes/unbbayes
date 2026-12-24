@@ -17,6 +17,7 @@ import java.awt.event.MouseListener;
 import java.awt.event.WindowEvent;
 import java.awt.event.WindowListener;
 import java.beans.PropertyChangeEvent;
+import java.beans.PropertyChangeListener;
 import java.beans.PropertyVetoException;
 import java.beans.VetoableChangeListener;
 import java.io.File;
@@ -34,6 +35,8 @@ import java.util.Map;
 import java.util.ResourceBundle;
 import java.util.Set;
 
+import javax.swing.AbstractButton;
+import javax.swing.ButtonGroup;
 import javax.swing.ImageIcon;
 import javax.swing.JButton;
 import javax.swing.JCheckBoxMenuItem;
@@ -46,6 +49,7 @@ import javax.swing.JMenuBar;
 import javax.swing.JMenuItem;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
+import javax.swing.JRadioButtonMenuItem;
 import javax.swing.JPopupMenu;
 import javax.swing.JPopupMenu.Separator;
 import javax.swing.JScrollPane;
@@ -97,6 +101,8 @@ public class UnBBayesFrame extends JFrame {
 	private static final long serialVersionUID = 0;
 
 	private MDIDesktopPane desktop;
+	/** The windows as tabs, side by side or in a cascade (#2982); null with the classic window. */
+	private WindowTabs windowTabs;
 
 	private JPanel topPanel;
 
@@ -381,6 +387,10 @@ public class UnBBayesFrame extends JFrame {
 
 		// instantiate panels
 		desktop = new MDIDesktopPane();
+		if (WindowStyle.current() == WindowStyle.NEW) {
+			windowTabs = new WindowTabs(desktop, UnBBayesFrame::tabName, UnBBayesFrame::fileForTab,
+					UnBBayesFrame::unsavedForTab, resource);
+		}
 		topPanel = new JPanel(new FlowLayout(FlowLayout.LEFT));
 		bottomPanel = new JPanel(new FlowLayout(FlowLayout.LEFT, 5, 1));
 
@@ -391,9 +401,7 @@ public class UnBBayesFrame extends JFrame {
 
 		// add panels to the content pane
 		contentPane.add(topPanel, BorderLayout.NORTH);
-		contentPane.add(WindowStyle.current() == WindowStyle.NEW
-				? new WindowTabs(desktop, UnBBayesFrame::tabName, UnBBayesFrame::unsavedForTab, resource)
-				: new JScrollPane(desktop), BorderLayout.CENTER);
+		contentPane.add(windowTabs != null ? windowTabs : new JScrollPane(desktop), BorderLayout.CENTER);
 		contentPane.add(bottomPanel, BorderLayout.SOUTH);
 
 		applyBrandIcon(this, iconController);
@@ -879,7 +887,11 @@ public class UnBBayesFrame extends JFrame {
 		// create an ActionListener for ordering windows as cascade
 		alCascade = new ActionListener() {
 			public void actionPerformed(ActionEvent e) {
-				desktop.cascadeFrames();
+				if (windowTabs != null) {
+					windowTabs.arrange(WindowTabs.Arrangement.CASCADE);
+				} else {
+					desktop.cascadeFrames();
+				}
 			}
 		};
 
@@ -893,7 +905,11 @@ public class UnBBayesFrame extends JFrame {
 		// create an ActionListener for ordering windows as horizontal tile
 		alTileHorizontally = new ActionListener() {
 			public void actionPerformed(ActionEvent e) {
-				desktop.tileFramesHorizontally();
+				if (windowTabs != null) {
+					windowTabs.arrange(WindowTabs.Arrangement.TILE);
+				} else {
+					desktop.tileFramesHorizontally();
+				}
 			}
 		};
 
@@ -1206,8 +1222,19 @@ public class UnBBayesFrame extends JFrame {
 		String problem = writeModule(module, file, own);
 		if (problem != null && !file.equals(before)) {
 			module.setFile(before);
+			fileChanged();
 		}
 		return problem;
+	}
+
+	/**
+	 * The tabs read a window's file again (#2982). A title with the same file name sends no event, and a plug-in's
+	 * window may not change its title at all.
+	 */
+	private void fileChanged() {
+		if (windowTabs != null) {
+			windowTabs.syncLater();
+		}
 	}
 
 	/**
@@ -1305,6 +1332,44 @@ public class UnBBayesFrame extends JFrame {
 	/** @return the name of a window's tab (#2982) */
 	private static String tabName(JInternalFrame window) {
 		return window instanceof UnBBayesModule ? nameOf((UnBBayesModule) window) : window.getTitle();
+	}
+
+	/** Adds the two ways to tile, <i>Cascade</i> and <i>Tabs</i> to the <i>Window</i> menu, with a mark at the one of now (#2982). */
+	private void addArrangements(JMenu windowMenu) {
+		ButtonGroup group = new ButtonGroup();
+		for (final WindowTabs.Arrangement one : new WindowTabs.Arrangement[] { WindowTabs.Arrangement.TILE,
+				WindowTabs.Arrangement.TILE_DOWN, WindowTabs.Arrangement.CASCADE, WindowTabs.Arrangement.TABS }) {
+			String key = one == WindowTabs.Arrangement.TILE ? "windowTileItem"
+					: one == WindowTabs.Arrangement.TILE_DOWN ? "windowTileDownItem"
+					: one == WindowTabs.Arrangement.CASCADE ? "cascadeItem" : "windowTabsItem";
+			final JMenuItem item = new JRadioButtonMenuItem(resource.getString(key),
+					one == windowTabs.getArrangement());
+			item.setMnemonic(resource.getString(key + "Mn").charAt(0));
+			item.addActionListener(e -> windowTabs.arrange(one));
+			windowTabs.addPropertyChangeListener(WindowTabs.ARRANGEMENT_PROPERTY,
+					e -> item.setSelected(e.getNewValue() == one));
+			if (one == WindowTabs.Arrangement.TILE || one == WindowTabs.Arrangement.TILE_DOWN) {
+				offerWithTwoWindows(item);
+			}
+			group.add(item);
+			windowMenu.add(item);
+		}
+	}
+
+	/** Switches a way to tile off while fewer than two windows are open, and its tooltip then says why (#2982). */
+	private void offerWithTwoWindows(AbstractButton button) {
+		String tooltip = button.getToolTipText();
+		PropertyChangeListener update = e -> {
+			button.setEnabled(windowTabs.canTile());
+			button.setToolTipText(windowTabs.canTile() ? tooltip : resource.getString("windowTileNeedsTwo"));
+		};
+		windowTabs.addPropertyChangeListener(WindowTabs.CAN_TILE_PROPERTY, update);
+		update.propertyChange(null);
+	}
+
+	/** @return the file of a window's tab (#2982), or null */
+	private static File fileForTab(JInternalFrame window) {
+		return window instanceof UnBBayesModule ? ((UnBBayesModule) window).getFile() : null;
 	}
 
 	/** @return whether a window's tab has the dot of unsaved changes (#2982); null while it compiles, when it can't be told */
@@ -1457,6 +1522,7 @@ public class UnBBayesFrame extends JFrame {
 		} else if (savedWindow != null && file != null && savedWindow.getClientProperty(EXAMPLE_TITLE) != null) {
 			savedWindow.setTitle(file.getName()); // a plug-in's window: no longer "(example)" (#2905)
 		}
+		fileChanged();
 	}
 
 	private void showAboutPane() {
@@ -1758,9 +1824,13 @@ public class UnBBayesFrame extends JFrame {
 		// samplingMenu.add(lwItem);
 		// samplingMenu.add(gibbsItem);
 
-		windowMenu.add(cascadeItem);
-		windowMenu.add(tileItem);
-		windowMenu.add(tileHorizontallyItem);
+		if (windowTabs != null) {
+			addArrangements(windowMenu);
+		} else {
+			windowMenu.add(cascadeItem);
+			windowMenu.add(tileItem);
+			windowMenu.add(tileHorizontallyItem);
+		}
 		helpMenu.add(helpItem);
 		// the UnBBayes Assistant (issue #489): development builds only, until it is ready for a release
 		if (unbbayes.gui.assistant.AssistantWindow.isOffered()) {
@@ -2391,7 +2461,11 @@ public class UnBBayesFrame extends JFrame {
 		jtbView.add(motif);
 		jtbView.add(homeSystem);
 		jtbWindow.add(cascade);
-		jtbWindow.add(tile);
+		if (windowTabs == null) {
+			jtbWindow.add(tile);
+		} else { // the other way to tile is in the menu
+			offerWithTwoWindows(tileHorizontally);
+		}
 		jtbWindow.add(tileHorizontally);
 		jtbHelp.add(help);
 		// the assistant, beside help, so it is easy to find (issue #711); like its menu item, only
