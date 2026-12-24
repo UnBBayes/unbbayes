@@ -297,7 +297,7 @@ public class MEBNEditor extends JPanel {
 		header = new Header(words);
 
 		classic = new ClassicViews(controller.getModelController(), () -> SwingUtilities.getWindowAncestor(this));
-		map = new MapView(words, new MapCommands());
+		map = new MapView(model.getDomainMFragList(), words, new MapCommands());
 
 		controller.beforeDeleting(classic::closeTable);
 

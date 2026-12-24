@@ -323,6 +323,26 @@ public class MapTest {
 		});
 	}
 
+	/** The side bar's menu works before the Map was looked at for the first time. */
+	@Test
+	public void anMFragIsHiddenBeforeTheMapIsOpened() throws Exception {
+		Assume.assumeFalse("needs a display", GraphicsEnvironment.isHeadless());
+		on(() -> {
+			editor = new MEBNEditor(model, null, Locale.ENGLISH);
+			MFrag zone = mfrag("Zone_MFrag"), report = mfrag("SensorReport_MFrag");
+			in(editor.getModelTree().menuOf(zone), "mapHide").doClick();
+			in(editor.getModelTree().menuOf(report), "mapHide").doClick();
+			in(editor.getModelTree().menuOf(report), "mapShowOne").doClick();
+			editor.setSize(1280, 780);
+			layOut(editor);
+			button("viewMap").doClick();
+			layOut(editor);
+			assertNull(canvas().boundsOf(zone));
+			assertNotNull(canvas().boundsOf(report));
+			assertEquals("8 MFrags (1 hidden), 17 resident nodes. Double-click an MFrag to open it.", editor.getStatus().getText());
+		});
+	}
+
 	private void mouse(int kind, Point2D at, int clicks) {
 		Point2D view = canvas().toView(at);
 		canvas().dispatchEvent(new MouseEvent(canvas(), kind, 0, kind == MouseEvent.MOUSE_PRESSED ? MouseEvent.BUTTON1_DOWN_MASK : 0,
