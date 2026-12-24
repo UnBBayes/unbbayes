@@ -662,6 +662,56 @@ public class NumericTablesTest {
 		assertEquals(6, x.getStatesSize());
 	}
 
+	/** #3691: this took over a minute, because the 64 edges were looked for in 262,144 rows before the size was checked. */
+	@Test(timeout = 10000)
+	public void aTableThatWillBeTooLargeIsRefusedBeforeItsEdgesAreLookedFor() {
+		Node[] parents = new Node[3];
+		for (int i = 0; i < parents.length; i++) {
+			parents[i] = number("ABC".substring(i, i + 1), NumericType.REAL, "normal(0, 1)", NONE, 64);
+		}
+		number("Sum", NumericType.REAL, "normal(A + B + C, 1)", NONE, 64, parents);
+		assertEquals("Sum: its table would have 16,777,216 cells: 64 (Sum) x 64 (A) x 64 (B) x 64 (C). The limit for one table is"
+				+ " 4,194,304. Use fewer bins or fewer parents, or raise the limit with the system property"
+				+ " unbbayes.numeric.maxTableCells.", refused());
+	}
+
+	/** #3691: some nodes get fewer bins than they ask for. Their tables fit, so an early check must not refuse them. */
+	@Test
+	public void aTableThatEndsUpSmallEnoughIsNotRefusedEarly() {
+		ProbabilisticNode a = discrete("A", 0.6f, 0.4f);
+		ProbabilisticNode b = discrete("B", 0.5f, 0.5f);
+		// near 1e16, doubles are 2 apart, so 40 quantiles of a normal distribution with sd 1 are only a few numbers
+		ProbabilisticNode x = number("X", NumericType.REAL, "normal(1e16, 1)", NONE, 40, a, b);
+		// more than half of the probability is on one number, so several quantiles are that number
+		ProbabilisticNode y = number("Y", NumericType.whole(0, 60), "case { A = true -> uniform(30, 30); else -> uniform(0, 60) }",
+				NONE, 40, a, b);
+		System.setProperty(NumericTables.MAX_CELLS_PROPERTY, "159"); // 40 bins would need 160 cells
+		NumericTables.compute(network);
+		assertTrue(x.getStatesSize() + " bins", x.getStatesSize() > 1 && x.getStatesSize() < 40);
+		assertTrue(y.getStatesSize() + " bins", y.getStatesSize() > 10 && y.getStatesSize() < 40);
+
+		int cells = 4 * y.getStatesSize();
+		System.setProperty(NumericTables.MAX_CELLS_PROPERTY, "" + cells);
+		NumericTables.compute(network);
+		System.setProperty(NumericTables.MAX_CELLS_PROPERTY, "" + (cells - 1));
+		assertTrue(refused().startsWith("Y: its table would have " + cells + " cells: "));
+	}
+
+	/** #3691: under a table that someone wrote the bins stay, so their number is known at once. */
+	@Test
+	public void aTableWithBinsThatStayIsRefusedWithTheirNumber() {
+		ProbabilisticNode a = number("A", NumericType.REAL, "normal(0, 1)", NONE, 2);
+		ProbabilisticNode x = number("X", NumericType.REAL, "normal(A, 1)", NONE, 8, a);
+		NumericTables.compute(network);
+		add("Written", Arrays.asList("true", "false"), x);
+		a.setNumericPart(NumericPart.numeric(NumericType.REAL, a.getNumericPart().getDistribution(), NONE, 30));
+		System.setProperty(NumericTables.MAX_CELLS_PROPERTY, "239");
+		assertTrue(refused().startsWith("X: its table would have 240 cells: 8 (X) x 30 (A)."));
+		System.setProperty(NumericTables.MAX_CELLS_PROPERTY, "240");
+		NumericTables.compute(network);
+		assertEquals(240, x.getProbabilityFunction().tableSize());
+	}
+
 	/** From the review of part 2b: every message says which node it is about. */
 	@Test
 	public void aConstantThatIsNoNumberIsRefusedWithTheNodesName() {
