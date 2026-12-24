@@ -42,7 +42,7 @@ test('a person deletes the account: its networks close, its unsent edits go, and
 
   await signIn(page, 'Carla Dias');
   await page.goto('/account');
-  await page.getByRole('button', { name: 'Delete account' }).click();
+  await page.getByRole('button', { name: 'Delete account…' }).click();
   const dialog = page.getByRole('dialog', { name: 'Delete account' });
   await expect(dialog).toContainText('This deletes your account. Share links');
   await expect(dialog.getByRole('textbox')).toBeFocused();
@@ -80,7 +80,7 @@ test('a person deletes the account: its networks close, its unsent edits go, and
   await joined.locator('.react-flow__pane').dblclick({ position: { x: 300, y: 250 } });
   await expect(joined.locator('.react-flow__node')).toHaveCount(1);
 
-  await page.getByRole('button', { name: 'Delete account' }).click();
+  await page.getByRole('button', { name: 'Delete account…' }).click();
   await expect(dialog).toContainText('This deletes your account and 6 networks.');
   await expect(dialog).toContainText("Networks you deleted before can't be restored any more.");
   await expect(dialog).toContainText('and 1 more. If someone still needs one');
@@ -123,7 +123,7 @@ test('the dialog in Portuguese, in the dark and on a phone', async ({ browser })
   await page.getByRole('main').getByRole('button', { name: 'Entrar' }).click();
   await page.getByRole('button', { name: 'Continuar com Test University' }).click();
   await page.getByRole('link', { name: 'Continue as Carla Dias' }).click();
-  await page.getByRole('button', { name: 'Excluir conta' }).click();
+  await page.getByRole('button', { name: 'Excluir conta…' }).click();
   const dialog = page.getByRole('dialog', { name: 'Excluir conta' });
   await expect(dialog).toContainText('Para confirmar, digite seu nome de exibição: Carla Dias');
   const box = (await dialog.boundingBox())!;

@@ -100,6 +100,8 @@ export interface AccountMessages {
   /** Deleting the account (#3824); the words of docs/design/web-sign-in-ux.md §9. */
   signInToDelete: string;
   deleteAccount: string;
+  /** The button that opens the dialog. */
+  deleteAccountOpen: string;
   deletes: (networks: number) => string;
   deletesNow: string;
   deletedBefore: string;
@@ -304,6 +306,7 @@ const en: AccountMessages = {
   signOutEverywhere: 'Sign out everywhere',
   signInToDelete: 'To delete your account, first sign in again. This keeps someone else from deleting it if you left a browser open.',
   deleteAccount: 'Delete account',
+  deleteAccountOpen: 'Delete account…',
   deletes: (n) => (n === 0 ? 'This deletes your account.' : `This deletes your account and ${n === 1 ? '1 network' : `${n} networks`}.`),
   deletesNow: "Share links and API tokens stop working now. This can't be undone.",
   deletedBefore: "Networks you deleted before can't be restored any more.",
@@ -552,6 +555,7 @@ const pt: AccountMessages = {
   signOutEverywhere: 'Sair de todos os lugares',
   signInToDelete: 'Para excluir sua conta, entre de novo primeiro. Isso impede que outra pessoa a exclua se você deixou um navegador aberto.',
   deleteAccount: 'Excluir conta',
+  deleteAccountOpen: 'Excluir conta…',
   deletes: (n) => (n === 0 ? 'Isto exclui sua conta.' : `Isto exclui sua conta e ${n === 1 ? '1 rede' : `${n} redes`}.`),
   deletesNow: 'Os links de compartilhamento e os tokens de API deixam de funcionar agora. Não é possível desfazer.',
   deletedBefore: 'As redes que você excluiu antes não podem mais ser restauradas.',

@@ -52,7 +52,7 @@ function page(what: Deletion | (() => Response), answer: () => Response = () => 
 }
 
 async function open(name = 'Delete account') {
-  fireEvent.click(await screen.findByRole('button', { name }));
+  fireEvent.click(await screen.findByRole('button', { name: `${name}…` }));
   return screen.findByRole('dialog', { name });
 }
 
@@ -159,7 +159,7 @@ describe('the dialog that deletes the account', () => {
     [500, '', "That didn't work. Try again in a minute."],
   ])('does not open without knowing what would be deleted (%i)', async (status, code, words) => {
     page(refusal(status, code));
-    fireEvent.click(await screen.findByRole('button', { name: 'Delete account' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Delete account…' }));
     expect(await screen.findByText(words)).toBeTruthy();
     expect(screen.queryByRole('dialog', { name: 'Delete account' })).toBeNull();
   });

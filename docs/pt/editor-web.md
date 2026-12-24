@@ -378,7 +378,7 @@ Todos que estão com a rede aberta veem cada mudança na hora, inclusive as evid
 
 #### Exclua a sua conta
 
-**Excluir conta** não pode ser desfeito. Uma janela diz antes o que vai junto com a conta, e você digita o seu nome de exibição para confirmar. Se você
+**Excluir conta…** não pode ser desfeito. Uma janela diz antes o que vai junto com a conta, e você digita o seu nome de exibição para confirmar. Se você
 entrou há mais de 10 minutos, ela pede que você entre de novo.
 
 - **Para guardar uma rede,** [exporte-a](#copiar-colar-exportar-e-imprimir) antes. Excluir a conta exclui todas as suas redes. As pessoas com quem você as compartilhou

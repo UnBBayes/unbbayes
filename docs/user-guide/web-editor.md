@@ -375,7 +375,7 @@ Everyone who has the network open sees each change at once, evidence included.
 
 #### Delete your account
 
-**Delete account** can't be undone. A dialog first says what goes with the account, and you type your display name to confirm. If you signed in more than 10 minutes ago,
+**Delete account…** can't be undone. A dialog first says what goes with the account, and you type your display name to confirm. If you signed in more than 10 minutes ago,
 it asks you to sign in again.
 
 - **To keep a network,** [export it](#copy-paste-export-and-print) first. Deleting the account deletes all your networks. The people you shared them with

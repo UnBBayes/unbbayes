@@ -75,7 +75,7 @@ export function DeleteAccount({ account, messages, fetcher, leave }: DeleteAccou
     <section aria-labelledby="account-delete">
       <h2 id="account-delete">{words.deleteAccount}</h2>
       <button type="button" className="ub-button danger" aria-disabled={busy} onClick={() => !busy && void ask()}>
-        {words.deleteAccount}
+        {words.deleteAccountOpen}
       </button>
       {asking && <DeleteDialog name={account.displayName ?? ''} {...asking} messages={messages} onDelete={remove} onClose={() => setAsking(null)} />}
     </section>
