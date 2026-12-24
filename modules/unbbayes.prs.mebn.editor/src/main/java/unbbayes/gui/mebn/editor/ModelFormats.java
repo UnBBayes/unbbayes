@@ -48,7 +48,10 @@ class ModelFormats extends PluginAwareFileExtensionIODelegator {
 		reloadPlugins();
 	}
 
-	/** Also when the user reloads the plug-ins: the model's format is then the new object of the same name. */
+	/**
+	 * Also when the user reloads the plug-ins: the model's format is then the new object of the same class. If its plug-in is gone, the old
+	 * object stays, also in the list to choose from. Otherwise a save would write the file in another format without a question.
+	 */
 	@Override
 	public final void reloadPlugins() {
 		if (saving == null) {
@@ -62,10 +65,16 @@ class ModelFormats extends PluginAwareFileExtensionIODelegator {
 		for (BaseIO format : found) {
 			formats.add(new Format(format));
 		}
-		setDelegators(formats);
 		if (own != null) {
-			own = (Format) findIOByName(formats, own.getName());
+			// not by its name, which changes with the language; and the plug-in may have a new class loader, so the classes aren't the same object
+			String type = own.format.getClass().getName();
+			BaseIO now = formats.stream().filter(one -> ((Format) one).format.getClass().getName().equals(type)).findFirst().orElse(own);
+			if (now == own) {
+				formats.add(own);
+			}
+			own = (Format) now;
 		}
+		setDelegators(formats);
 	}
 
 	/** To save, the model's own format wins, so that there is no question. */
