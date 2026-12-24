@@ -4044,6 +4044,8 @@ public class OWLAPICompatiblePROWL2IO
 			throw new IOMebnException(e);
 		}
 
+		ontology.getOWLOntologyManager().setOntologyDocumentIRI(ontology, IRI.create(file)); // its imports are looked for there
+
 		// mark it as the last used ontology
 		this.setLastOWLOntology(ontology);
 
@@ -9537,6 +9539,8 @@ public class OWLAPICompatiblePROWL2IO
 				resetCache();
 			}
 			this.setLastOWLOntology(loadedOntology);
+			// it was read from a stream, so the manager doesn't know in what folder its imports are looked for
+			manager.setOntologyDocumentIRI(loadedOntology, IRI.create(file));
 		}
 
 		// specify reasoner if it is not set
