@@ -217,7 +217,7 @@ class Scored:
     frequencies: np.ndarray
     parents: np.ndarray
     one_row: np.ndarray
-    arcs: list[str]  # the columns that this round's model reads
+    arcs: list[tuple[str, tuple[str, ...]]]  # the columns that this round's model reads, each with its links
     learned_from: int  # how many rows the column was learned from
 
 
@@ -266,7 +266,15 @@ def one_round(
         feats, gate, table = learn_column(data, seen, c, train, max_parents)
         parents = _predict(_Rows(everything, t, test), t, feats, gate, table, data.values, y[test]) if feats else base
         one = _one_row(data, seen, everything, c, train, test, [seed, 0, tables.whole.order.index(c)])
-        out[c] = Scored(test, way.of[test], base, parents, one, sorted({f.slot.attr for f in feats}), len(train))
+        out[c] = Scored(
+            test,
+            way.of[test],
+            base,
+            parents,
+            one,
+            sorted({(f.slot.attr, tuple(step.fk for step in f.slot.path)) for f in feats}),
+            len(train),
+        )
     return out
 
 

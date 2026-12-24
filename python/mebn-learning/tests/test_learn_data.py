@@ -283,7 +283,7 @@ def test_labels(low, high, groups, arcs, said):
     assert heldout.label(Gain(0.0, low, high, groups), arcs) == said
 
 
-def report(columns: list[dict], dates=(), parents=None) -> dict:
+def report(columns: list[dict], dates=(), parents=None, left_out=0) -> dict:
     done = {"level": 99.0, "date_columns": list(dates), "columns": []}
     for i, c in enumerate(columns):
         gains = {"mean": 0.2, "low": c.get("low", 0.1), "high": c.get("high", 0.3)}
@@ -293,7 +293,9 @@ def report(columns: list[dict], dates=(), parents=None) -> dict:
     theory = {"families": {c["column"]: {"map": {"features": []}} for c in done["columns"]}}
     for child, parent in (parents or {}).items():
         theory["families"][child]["map"]["features"] = [{"attr": parent}]
-    return learndata.build_report(done, theory, {"seed": 0, "max_parents": 2})
+    return learndata.build_report(
+        done, theory, {"seed": 0, "max_parents": 2}, {"rows_left_out": left_out, "links_not_used": []}
+    )
 
 
 def test_headlines():
@@ -321,6 +323,7 @@ def test_headlines():
     assert (
         "less than" not in says({"low": -0.3, "high": -0.1})[1] and "did worse" in says({"low": -0.3, "high": -0.1})[1]
     )
+    assert "3 rows of your tables were left out" in says({}, left_out=3)[1] and "left out" not in says({})[1]
     assert "somewhat too narrow" in says({"other_paths": 1})[1] and "too narrow" not in says({})[1]
 
 

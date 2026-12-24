@@ -77,7 +77,7 @@ def scores(tables: heldout.Tables, found: dict[str, heldout.Tested]) -> dict:
             }
             entry |= {"rows": len(who), "groups": len(np.unique(who))}
             entry |= {name: _gain(heldout.gain(d, who, level)) for name, d in gains.items()}
-        entry["read"] = sorted({a for r in x.rounds for a in r.arcs})
+        entry["read"] = sorted([a, list(links)] for a, links in {arc for r in x.rounds for arc in r.arcs})
         columns.append(entry)
     dates = [f"{t}.{c}" for t, found_dates in tables.whole.dates.items() for c in found_dates]
     return {"level": level, "date_columns": dates, "columns": columns}
@@ -87,9 +87,12 @@ def _count(n: int, what: str) -> str:
     return f"{n:,} {what}" + ("" if n == 1 else "s")
 
 
-def build_report(done: dict, theory: dict, settings: dict) -> dict:
+def build_report(done: dict, theory: dict, settings: dict, checked: dict) -> dict:
     """``report.json``: the scores, a label for each column, the arcs of the saved model, and what may be said about it all."""
-    parents = {c: sorted({f["attr"] for f in x["map"]["features"]}) for c, x in theory["families"].items()}
+    parents = {  # the same parent over another link is another arc
+        c: sorted({(f["attr"], tuple(step["fk"] for step in f["path"])) for f in x["map"]["features"]})
+        for c, x in theory["families"].items()
+    }
     columns = []
     for s in done["columns"]:
         entry = {k: v for k, v in s.items() if k != "read"}
@@ -101,11 +104,16 @@ def build_report(done: dict, theory: dict, settings: dict) -> dict:
             entry["label"] = UNTESTED
         columns.append(entry)
     read = {s["column"]: s["read"] for s in done["columns"]}
-    arcs = [{"parent": p, "child": c, "tested": p in read[c]} for c, ps in parents.items() for p in ps]
+    arcs = [
+        {"parent": p, "links": list(links), "child": c, "tested": [p, list(links)] in read[c]}
+        for c, found in parents.items()
+        for p, links in found
+    ]
     report = {
         "format": FORMAT,
         "version": __version__,
         **settings,
+        "check": checked,
         "score": "from-parents",
         "level": round(done["level"], 4),
         "columns": columns,
@@ -163,6 +171,15 @@ def _says(r: dict) -> dict:
             "Rows in different groups can still point to the same row of another table, so the ranges can be somewhat too "
             "narrow."
         )
+    left_out, unused = r["check"]["rows_left_out"], r["check"]["links_not_used"]
+    if left_out:
+        notes.append(
+            f"{_count(left_out, 'row')} of your tables {'was' if left_out == 1 else 'were'} left out: check/import-report.md says why."
+        )
+    if unused:
+        notes.append(
+            f"Not used as {'a link' if len(unused) == 1 else 'links'}: {', '.join(unused)}. check/import-report.md says why."
+        )
     notes.append(
         "The saved model was learned again on all the rows, with the same choices. The scores come from before that."
     )
@@ -218,7 +235,9 @@ def render(r: dict) -> str:
         "",
     ]
     lines += [
-        f"- {a['parent']} → {a['child']}" + ("" if a["tested"] else ": **not tested**, no tested model had it")
+        f"- {a['parent']} → {a['child']}"
+        + (f", over {' and '.join(a['links'])}" if a["links"] else "")
+        + ("" if a["tested"] else ": **not tested**, no tested model had it")
         for a in r["arcs"]
     ] or ["None."]
     return "\n".join(lines) + "\n"
@@ -272,6 +291,10 @@ def _steps(source, out, choices, seed, max_parents, min_support, classpath, java
             java_side = java_side_sha256(classpath)
         settings = {"seed": seed, "max_parents": max_parents, "min_support": min_support, "aggregators": AGGREGATORS}
         settings = json.loads(json.dumps(settings))
+        checked = {
+            "rows_left_out": sum(t["left_out"] for t in done.report["tables"] if t.get("left_out")),
+            "links_not_used": [f"{k['table']}.{'+'.join(k['columns'])}" for k in done.report["links"] if not k["used"]],
+        }
         steps.open(out, {"command": "learn-data", "version": __version__, "settings": settings, "java_side": java_side})
         data = done.loaded
         detail.update(tables=len(data.schema.types), rows=sum(data.skeleton.n.values()), columns=len(data.order))
@@ -311,7 +334,7 @@ def _steps(source, out, choices, seed, max_parents, min_support, classpath, java
         )
         _java_step(runner, "export", args, mtheory.MAIN_CLASS, out)
     with steps.step("report") as detail:
-        report = build_report(tested, theory, settings)
+        report = build_report(tested, theory, settings, checked)
         _write_json(out / "report.json", report)
         (out / "report.md").write_text(render(report), encoding="utf-8")
         detail["better"] = sum(c["label"] == BETTER for c in report["columns"])
