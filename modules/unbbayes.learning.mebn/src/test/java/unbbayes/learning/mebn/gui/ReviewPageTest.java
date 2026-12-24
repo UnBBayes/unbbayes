@@ -491,6 +491,18 @@ public class ReviewPageTest {
 		assertEquals("Alarm.Kind", say.model.arcs.get(say.weakestFirst().get(0)).child);
 	}
 
+	/** From the reviews of #3577 and #3272: an old Java part isn't a missing one, and a saved model leaves the mapping behind. */
+	@Test
+	public void theWordsNameAnOldJavaPartAndTheMapping() {
+		ResourceBundle en = new unbbayes.learning.mebn.gui.resources.Resources(), pt = new unbbayes.learning.mebn.gui.resources.Resources_pt();
+		for (String key : new String[] { "why.java-side-missing", "reason.java-side-missing" }) {
+			assertTrue(en.getString(key), en.getString(key).contains("missing or too old"));
+			assertTrue(pt.getString(key), pt.getString(key).contains("falta ou é antiga demais"));
+		}
+		assertTrue(en.getString("review.save.stays").contains("mapping.json"));
+		assertTrue(pt.getString("review.save.stays").contains("mapping.json"));
+	}
+
 	@Test
 	public void aLargeModelOpensOnTheListAndOneWithoutArcsSaysSo() throws Exception {
 		File dir = copy("factory");

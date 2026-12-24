@@ -2,7 +2,6 @@ package unbbayes.learning.mebn.gui;
 
 import java.awt.BorderLayout;
 import java.awt.Component;
-import java.awt.Font;
 import java.awt.HeadlessException;
 import java.io.File;
 import java.io.IOException;
@@ -36,7 +35,7 @@ interface ModelSaver {
 				@Override
 				protected JDialog createDialog(Component parent) throws HeadlessException {
 					JDialog dialog = super.createDialog(parent);
-					dialog.getContentPane().add(Ui.pad(Ui.column(Ui.text(PageWords.format(words, locale, "review.save.stays"), Font.PLAIN, Ui.BODY, Ui.palette().text())), 4, 16, 12, 16),
+					dialog.getContentPane().add(Ui.pad(Ui.column(Ui.wrapped(PageWords.format(words, locale, "review.save.stays"), 440, Ui.BODY, Ui.palette().text())), 4, 16, 12, 16),
 							BorderLayout.SOUTH);
 					dialog.pack();
 					dialog.setLocationRelativeTo(parent);
