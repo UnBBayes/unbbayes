@@ -482,7 +482,7 @@ class Command(InFolder):
     def args(self, **changes):
         given = {"tasks": "T1", "models": "ollama:m:1", "arms": "no-tools", "nets": self.out, "out": self.out, "smoke": True,
                  "limit": 2, "tier": "small-local", "num_ctx": None, "max_output": None, "paid_approval": None,
-                 "price": None, "max_dollars": None, "block": 1}
+                 "price": None, "max_dollars": None, "block": 1, "servers": None}
         return argparse.Namespace(**{**given, **changes})
 
     def run_it(self, **changes):
@@ -564,7 +564,9 @@ class Command(InFolder):
                                  *(({**paid, "max_dollars": x}, "above zero") for x in (float("nan"), float("inf"), 0, -1)),
                                  ({**paid, "price": ["openai:gpt-y=1,2"]}, "--price"), ({**paid, "price": ["openai:gpt-x=1"]}, "--price is"),
                                  ({**paid, "tier": "mid-open"}, "is a closed model"), ({"tier": "small-closed"}, "is an open model"),
-                                 ({"tier": None}, "tier"), ({"models": "m"}, "provider"), ({"tasks": "T5"}, "T5"),
+                                 ({"tier": None}, "tier"), ({"models": "m"}, "provider"), ({"tasks": "T6"}, "T6"),
+                                 ({"tasks": "T1,T5"}, "run it alone"), ({"tasks": "T5"}, "needs the two jars"), ({"nets": None}, "--nets"),
+                                 ({"tasks": "T5", "models": "anthropic:claude-x"}, "Claude Code"),
                                  ({"arms": "rag"}, "no such arm")):
                 with mock.patch.object(runner, "freeze_sha", lambda: None), self.assertRaisesRegex(runner.Stop, why):
                     self.run_it(**changes)

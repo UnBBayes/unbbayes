@@ -272,7 +272,8 @@ probabilities for one option, choose it.
 ### Bounds from the tables' ranges
 
 For a network saved with ranges, a box under the evidence tree gives the lowest and the highest probability of each
-state of the chosen node (from version 4.51.0). See [See how sure an answer is](../tutorials/interval-answers.md).
+state of the chosen node (from version 4.51.0). These bounds change with **Propagate evidence**, like the
+probabilities. See [See how sure an answer is](../tutorials/interval-answers.md).
 
 ### Remove evidence
 

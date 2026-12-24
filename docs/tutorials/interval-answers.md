@@ -65,8 +65,8 @@ Before any evidence:
 ## 3. Enter the positive test
 
 1. In the evidence tree, double-click the state `positive` of `Test`.
-2. Click **Propagate evidence**. The bounds change as soon as you double-click, but the probabilities wait for this
-   button, so propagate before you compare them.
+2. Click **Propagate evidence**. The probabilities and the bounds change together. Before version 4.53.0, the bounds
+   change as soon as you double-click.
 3. Next to **Node:**, choose `Disease`, if it isn't chosen already.
 
 | Test = positive | Probability | Lowest | Highest |

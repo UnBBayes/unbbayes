@@ -57,6 +57,7 @@ import unbbayes.io.mebn.exceptions.IOMebnException;
 import unbbayes.io.mebn.owlapi.Conditions;
 import unbbayes.io.mebn.owlapi.IOWLAPIStorageImplementorDecorator;
 import unbbayes.io.mebn.owlapi.IPROWL2ModelUser;
+import unbbayes.io.mebn.owlapi.KeepOldFile;
 import unbbayes.io.mebn.owlapi.OWLAPICompatiblePROWL2IO;
 import unbbayes.io.mebn.owlapi.OWLAPICompatiblePROWLIO;
 import unbbayes.io.mebn.owlapi.OWLAPIStorageImplementorDecorator;
@@ -1010,16 +1011,18 @@ public class OWLAPICompatiblePROWL2RLIO extends OWLAPICompatiblePROWL2IO impleme
 		this.saveContextNodes(mebn,ontology); 
 		
 		this.saveGenerativeInputNodes(mebn,ontology); 
-		this.checkConditionsKept(mebn, ontology);
+		this.checkConditionsKept(mebn, ontology, file);
 		
 		// save the ontology itself as owl xml file
-		try {
-//			ontology.getOWLOntologyManager().saveOntology(ontology, new OWLXMLOntologyFormat(), IRI.create(file));
-			ontology.getOWLOntologyManager().saveOntology(ontology, new RDFXMLOntologyFormat(), IRI.create(file));
-		} catch (OWLOntologyStorageException e) {
-			// perform exception translation to match method signature
-			throw new IOMebnException(e);
-		}
+		final OWLOntology complete = ontology;
+		KeepOldFile.write(file, written -> { // the old file stays as it was if this fails (#3767)
+			try {
+				complete.getOWLOntologyManager().saveOntology(complete, new RDFXMLOntologyFormat(), IRI.create(written));
+			} catch (OWLOntologyStorageException e) {
+				// perform exception translation to match method signature
+				throw KeepOldFile.notWritten(file, e);
+			}
+		});
 		
 		// mark it as the last used ontology
 		this.setLastOWLOntology(ontology);

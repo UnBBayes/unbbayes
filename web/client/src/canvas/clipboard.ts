@@ -57,25 +57,13 @@ export function copyNodes(doc: NetworkDoc, names: string[]): Clip | null {
 
 /**
  * The longest clipboard text read as a clip: longer text is not parsed at all. A clip that long
- * would make an op over {@link MAX_OP_CHARS} anyway.
+ * would make a message larger than the server takes anyway.
  */
 export const MAX_CLIP_CHARS = 2_000_000;
-
-/**
- * The longest op a paste may send, as JSON. The server closes the socket on a message over
- * 1 MiB (unbbayes.web.ws-max-message-size), and the store resends unanswered ops on reconnect,
- * so an op over that would never get through; this leaves room for the envelope.
- */
-export const MAX_OP_CHARS = 1_000_000;
 
 /** True for text too long to be read as a clip that still says it is one, to tell the user. */
 export function isOversizedClip(text: string | null | undefined): boolean {
   return !!text && text.length > MAX_CLIP_CHARS && text.slice(0, 200).includes(CLIPBOARD_KIND);
-}
-
-/** The length of the op as the store sends it. */
-export function opChars(op: CanvasOp): number {
-  return JSON.stringify({ type: 'op', ...op }).length;
 }
 
 const isString = (value: unknown): value is string => typeof value === 'string';

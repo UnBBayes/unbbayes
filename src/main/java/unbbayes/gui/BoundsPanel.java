@@ -40,7 +40,7 @@ import unbbayes.prs.bn.TreeVariable;
 /**
  * The read-only bounds display under the evidence tree (issue #2589, C4 of the interval answers, #1335): for one
  * chance node, the lowest and the highest probability of each state over every choice of the table rows inside
- * their ranges, given the findings shown in the window.
+ * their ranges, given the findings that the beliefs in the window include.
  * <ul>
  * <li><b>Same answer as the assistants.</b> The numbers come from {@link WindowBounds#answer}, which calls the code
  * the {@code bounds} action and the MCP tool call, so a soft, likelihood or "not" finding is refused the same way,
@@ -53,7 +53,9 @@ import unbbayes.prs.bn.TreeVariable;
  * <li><b>The method is shown with the numbers</b>, because an outer interval read as exact is the failure the
  * design note warns about.</li>
  * </ul>
- * It follows the findings through {@link EvidenceTree#addUpdateListener}, and the node selected in the tree.
+ * It changes with the beliefs, through {@link EvidenceTree#addUpdateListener}: a finding that isn't propagated yet doesn't
+ * count, also when another node is chosen, so no belief shows outside its own bounds (#2867). It also follows the node
+ * selected in the tree.
  */
 public class BoundsPanel extends JPanel {
 
@@ -78,6 +80,8 @@ public class BoundsPanel extends JPanel {
 	private final JTextArea message = new JTextArea(" ");
 	/** The message always gets room for about two lines. */
 	private static final int MIN_MESSAGE_HEIGHT = 40;
+	/** What {@link #findingsShown} gave after the last propagation or reset; null if it has to be read again. */
+	private JSONObject propagated;
 	/** Counts refreshes, so a slow answer for old findings does not overwrite a newer one. */
 	private int generation;
 	/** True while the node box is filled in code, so its listener does not refresh for each item. */
@@ -157,7 +161,10 @@ public class BoundsPanel extends JPanel {
 				refresh();
 			}
 		});
-		tree.addUpdateListener(this::refresh);
+		tree.addUpdateListener(() -> {
+			propagated = null; // the beliefs changed: refresh() reads the findings again
+			refresh();
+		});
 		tree.addTreeSelectionListener(e -> {
 			Node selected = e.getPath() == null ? null : tree.getNodeMap(
 					(javax.swing.tree.DefaultMutableTreeNode) e.getPath().getLastPathComponent());
@@ -168,8 +175,8 @@ public class BoundsPanel extends JPanel {
 	}
 
 	/**
-	 * Reads the window again and computes the bounds in the background. Must run on the Swing thread. Hidden when
-	 * the window is not compiled or its network has no ranges.
+	 * Computes the bounds of the chosen node in the background, for the findings of the last propagation. Must run
+	 * on the Swing thread. Hidden when the window is not compiled or its network has no ranges.
 	 */
 	public void refresh() {
 		final int mine = ++generation;
@@ -187,7 +194,10 @@ public class BoundsPanel extends JPanel {
 		final ProbabilisticNetwork net = (ProbabilisticNetwork) window.getNet();
 		fillNodes(net);
 		final String node = (String) nodeBox.getSelectedItem();
-		final JSONObject findings = findingsShown(net);
+		if (propagated == null) {
+			propagated = findingsShown(net);
+		}
+		final JSONObject findings = propagated;
 		final ProbabilisticNetwork copy;
 		try {
 			copy = copy(net);

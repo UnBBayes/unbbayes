@@ -158,6 +158,9 @@ than one reply under way (`--jobs`), the total can pass the limit by a little.
   `r1/simulate_h6.py` how often its tests are right with only four conversations.
   `r1/analysis_h7.py` compares how often a client calls UnBBayes in T5 with the servers 1.0.0 and 1.1.0; it refuses the pilot runs of
   `tool-selection/`. `r1/simulate_h7.py` shows how often its test finds a difference with 20 prompts.
+  `r1/t5_run.py` is T5 for the models that aren't Claude. It needs no `prepare` and no `--nets`, and runs alone:
+  `runner.py run --tasks T5 --models ollama:qwen3:8b --out DIR --servers JAR_1.0.0,JAR_1.1.0`, with one results file per server.
+  The Claude models answer T5 in Claude Code (`tool-selection/README.md`).
   `r1/judge.py` labels the wrong answers of T1 and T2 with a local model, Gemma 4 12B. `check` comes first and runs once: the judge must get
   at least 80% right of the 60 wrong answers in `r1/judge-cases.json`, whose faults `r1/judge_cases.py` put in by script. Both are heavy
   runs. `r1/trace_mapping.py` finds the mapping errors of `mcp` from its trace, without a model, as a description beside the judge.

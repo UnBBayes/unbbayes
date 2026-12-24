@@ -1283,6 +1283,115 @@ describe('Canvas', () => {
       expect(socket.ops()).toHaveLength(sent);
     });
 
+    describe('of more than one message can hold (#3670)', () => {
+      const en = messagesFor('en');
+      /** A server that takes little, with a table that is too large to put back. */
+      function joinSmall(limit = 3000) {
+        const probabilities = Array.from({ length: 400 }, () => 0.123456);
+        const large = { ...garden, nodes: garden.nodes.map((n) => (n.name === 'Rain' ? { ...n, table: { rows: [{ given: {}, probabilities }], defaultTable: false } } : n)) };
+        act(() => {
+          socket.push({ type: 'state', ...large });
+          socket.push({ type: 'ready', networkId: 'n1', version: 3, maxMessage: limit });
+        });
+      }
+      const select = (name: string) => fireEvent.click(screen.getByTestId(`node-${name}`).querySelector('.belief-title')!);
+      const pressDelete = async () => {
+        await act(async () => void fireEvent.keyDown(document.body, { key: 'Delete', code: 'Delete' }));
+        await act(async () => void fireEvent.keyUp(document.body, { key: 'Delete', code: 'Delete' }));
+      };
+
+      it.each(['en', 'pt'] as const)('asks before a delete that can not be undone, and Cancel leaves everything (%s)', async (locale) => {
+        const words = messagesFor(locale);
+        render(<Canvas store={store} messages={words} />);
+        joinSmall();
+        select('Rain');
+        await pressDelete();
+        const dialog = await screen.findByRole('alertdialog');
+        expect(dialog.textContent).toContain(words.deleteForGood);
+        expect(document.activeElement?.textContent).toBe(words.cancel);
+        await act(async () => {
+          fireEvent.click(within(dialog).getByRole('button', { name: words.cancel }));
+        });
+        expect(screen.queryByRole('alertdialog')).toBeNull();
+        expect(socket.ops()).toHaveLength(0);
+        expect(screen.getByTestId('node-Rain').className).toContain('selected');
+
+        await pressDelete();
+        await act(async () => {
+          fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: words.deleteStep }));
+        });
+        await waitFor(() => expect(socket.ops()).toHaveLength(1));
+        expect(socket.ops()[0]).toMatchObject({ action: 'remove_node', args: { name: 'Rain' } });
+        expect(screen.queryByTestId('node-Rain')).toBeNull();
+        expect(screen.queryByText(words.undoReset), 'the question said it').toBeNull();
+      });
+
+      it('does not ask before a delete that can be undone', async () => {
+        render(<Canvas store={store} messages={en} />);
+        joinSmall();
+        select('WetGrass');
+        await pressDelete();
+        await waitFor(() => expect(socket.ops()).toHaveLength(1));
+        expect(screen.queryByRole('alertdialog')).toBeNull();
+      });
+
+      it('asks before such a cut, with the nodes already on the clipboard', async () => {
+        render(<Canvas store={store} messages={en} />);
+        joinSmall();
+        select('Rain');
+        const cut = clipboardEvent('cut');
+        expect(JSON.parse(cut.text()).nodes[0].name).toBe('Rain');
+        expect(screen.getByRole('alertdialog').textContent).toContain(en.cutForGood);
+        expect(socket.ops()).toHaveLength(0);
+        await act(async () => {
+          fireEvent.click(screen.getByRole('button', { name: en.cutStep }));
+        });
+        expect(socket.ops()).toMatchObject([{ action: 'remove_node', args: { name: 'Rain' } }]);
+      });
+
+      it('takes away only what is still there when the person says yes', async () => {
+        render(<Canvas store={store} messages={en} />);
+        joinSmall();
+        fireEvent.keyDown(window, { key: 'a', ctrlKey: true });
+        clipboardEvent('cut');
+        act(() => socket.push({ type: 'op', networkId: 'n1', version: 4, clientOpId: 'x', author: 'bob', action: 'remove_node', args: { name: 'WetGrass' }, result: { ok: true } }));
+        await act(async () => {
+          fireEvent.click(screen.getByRole('button', { name: en.cutStep }));
+        });
+        expect(socket.ops()).toMatchObject([{ action: 'remove_node', args: { name: 'Rain' } }]);
+      });
+
+      it('closes the question and deletes nothing when the person can not edit any more', async () => {
+        render(<Canvas store={store} messages={en} />);
+        joinSmall();
+        select('Rain');
+        await pressDelete();
+        expect(screen.getByRole('alertdialog')).toBeTruthy();
+        await act(async () => {
+          socket.onclose?.({ code: 4403 });
+          socket.onclose?.({ code: 4403 });
+        });
+        expect(screen.queryByRole('alertdialog')).toBeNull();
+        expect(socket.ops()).toHaveLength(0);
+        expect(screen.getByTestId('node-Rain')).toBeTruthy();
+      });
+
+      it('says that a change was not made until the person closes it, next to any other message', async () => {
+        render(<Canvas store={store} messages={en} />);
+        joinSmall();
+        await act(async () => void store.edit('rename_node', { name: 'Rain', new_name: 'Rain', description: 'd'.repeat(4000) }));
+        const text = en.notMade('change', 1, null, 0);
+        expect(screen.getByText(text).closest('[role="alert"]')).toBeTruthy();
+        // an edit without a way back brings the other message
+        await act(async () => void store.edit('set_cpt', { node: 'Rain', rows: [{ given: {}, probabilities: [1, 0] }] }));
+        expect(screen.getByText(en.undoReset)).toBeTruthy();
+        const box = screen.getByText(text).closest('[role="alert"]') as HTMLElement;
+        expect(box.contains(screen.getByText(en.undoReset))).toBe(false);
+        fireEvent.click(within(box).getByRole('button', { name: en.dismiss }));
+        expect(screen.queryByText(text)).toBeNull();
+      });
+    });
+
     it('ignores a malformed clip without throwing', () => {
       render(<Canvas store={store} messages={messagesFor('en')} />);
       join();

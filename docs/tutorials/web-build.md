@@ -2,9 +2,9 @@
 
 This is the second part of the web editor's tutorials. [Your first network](web.md) builds a network, and
 [Ask more of your network](web-evidence.md) asks it more. Here you use an influence diagram, organise a network with
-folders, colours and an explanation, copy and paste nodes, bring files in and out, open a large network, watch a second
-tab follow your edits, drive a server from an AI assistant, and open a network with continuous nodes. It takes about
-twenty minutes.
+folders, colours and an explanation, copy and paste nodes, bring files in and out, open a model from the gallery, open a large network, watch a second
+tab follow your edits, drive a server from an AI assistant, open a network with continuous nodes, and use the editor on a phone. It takes about
+twenty-five minutes.
 
 *Em português: [Monte, organize e compartilhe no navegador](../pt/tutorial-web-construir.md).*
 
@@ -16,6 +16,7 @@ Open <http://localhost:8080/> (or <https://web.unbbayes.org>).
    utility node (pink diamonds: **Cost** and **Payoff**) and chance nodes (**Oil** and **Seismic**).
 2. A decision's card shows the expected utility of each option, and the best one is in bold: testing is worth 22.5, not
    testing 20, and drilling is worth 20. Observing a decision's option (click it) fixes that decision, and the others update.
+   Click **yes** on **Test**: **no** now shows a dash, because that option is no longer open, and drilling is worth 10. Click **yes** again to take it back.
 3. Click the title of **Drill** to open its inspector. A utility node has a table with one row of values per
    combination of its parents' states, edited the same way as a probability table.
 
@@ -59,10 +60,19 @@ copied nodes and its table. Cut (⌘X / Ctrl+X) moves nodes instead. Undo takes 
    the whole network on white, fitted to the page. **Print table…** in Find prints one node's table.
 2. Go back to the start page, click **Open a file…** (or drop a file on the page) and pick `asia.net` from the
    repository's `examples/bn/net` folder. Import reads the same formats, and the editor lists any warnings from the file.
+3. On the start page, click **From the gallery or a URL…**. The list has 11 classic models, each with its number of nodes, its licence and a link to its
+   source. Click **Asia (chest clinic)**: the next page says who made the model and where it comes from. **Open model** opens a copy of your own.
+   Seven of the models come with UnBBayes. The other four are marked **not stated**, because their source names no licence: if your browser can't get the
+   file from there, the dialog asks you to download it from the source's page and then open it. UnBBayes checks that it is the expected file.
+4. To open a file from the web, type its address under the list, for example
+   `https://raw.githubusercontent.com/UnBBayes/unbbayes/main/examples/bn/net/asia.net`, and click **Open**. It must start with `https://` and end in `.net`,
+   `.net.gz`, `.dne` or `.xml`. Nobody has checked such a file, so open only what you trust.
 
 ![The Export menu](../assets/tutorials/web-build/4-export.png)
 
 ![asia.net imported from a file](../assets/tutorials/web-build/4-imported.png)
+
+![The gallery's models, and the field for an address](../assets/tutorials/web-build/4-gallery.png)
 
 ## 5. A large network
 
@@ -140,6 +150,17 @@ Networks with continuous nodes (a mean and a variance instead of states) open in
 ![C2 in the inspector: a continuous node, its distribution, and the read-only note](../assets/tutorials/web-build/9-continuous.png)
 
 To change a continuous node, or to compute beliefs for such a network, open the file in the desktop program.
+
+## 10. On a phone
+
+Open the same address on your phone, or make the browser window narrow.
+
+1. The Evidence panel covers nearly everything at first. Close it with **Hide the evidence panel**, the button in its corner: the network then fills the screen.
+2. The top bar keeps the network's name. The button with three dots has the rest: **Find**, **Undo**, **Redo**, **Clear evidence**, **Arrange**,
+   **File**, **Export**, the theme and **Help**.
+3. If you lose sight of the network, tap **Fit the network on screen**, the last button on the left. Pinch to zoom in on a card.
+
+![The editor on a phone, with the menu open](../assets/tutorials/web-build/10-phone.png)
 
 ## What next
 
