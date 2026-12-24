@@ -42,6 +42,8 @@ import unbbayes.prs.mebn.entity.Entity;
 import unbbayes.prs.mebn.entity.ObjectEntity;
 import unbbayes.prs.mebn.entity.ObjectEntityInstance;
 import unbbayes.prs.mebn.entity.ObjectEntityInstanceOrdereable;
+import unbbayes.prs.mebn.ssbn.HeadlessMebn;
+import unbbayes.prs.mebn.ssbn.exception.ImplementationRestrictionException;
 
 /**
  * What UnBBayes answers when a variable depends on the step before (#3042). Two MTheories written by hand, each checked against the sum over
@@ -483,14 +485,70 @@ public class StepBeforeTest {
 		}
 	}
 
-	/** Steps that were added without saying which comes before which are all first steps, with nothing to warn about it (#3550). */
+	/** Steps that were added without saying which comes before which all looked like the first one, and the answer was wrong (#3550). */
 	@Test
-	public void itselfIsWrongWhenTheOrderOfTheStepsIsNotSet() throws Exception {
-		RoundTrip.Result got = ask(withThings(itself(Script.WRITTEN_OUT), false).mebn, NODES, 5);
-		assertArrayEquals(itselfByEnumeration(3, 3), got.marginals, 1e-6);
-		assertTrue(difference(itselfByEnumeration(3, 5), got.marginals) > 0.05);
-		assertEquals(Collections.emptyList(), got.warnings);
-		assertEquals(Collections.emptyList(), got.contextFailures);
+	public void itselfHasNoAnswerWhenTheOrderOfTheStepsIsNotSet() throws Exception {
+		assertEquals("the answer was the first step's", 0.081, difference(itselfByEnumeration(3, 5), itselfByEnumeration(3, 3)), 0.001);
+		Theory y = withThings(itself(Script.WRITTEN_OUT), false);
+		try {
+			fail(Arrays.toString(ask(y.mebn, NODES, 5).marginals));
+		} catch (ImplementationRestrictionException e) {
+			assertTrue(e.getMessage(), e.getMessage().contains("The steps of Step have no order") && e.getMessage().contains("t1, t2, t3"));
+		}
+		assertArrayEquals("W doesn't need the step before", W, ask(y.mebn, NODES, 2).marginals, 1e-6);
+	}
+
+	/** The steps can come with the question, some or all of them; they get the order of the call, after the model's own (#3550). */
+	@Test
+	public void itselfIsRightWhenTheStepsComeWithTheQuestion() throws Exception {
+		for (int inTheFile = 0; inTheFile <= STEPS.length; inTheFile++) {
+			Theory y = itself(Script.WRITTEN_OUT);
+			ObjectEntity step = y.mebn.getObjectEntityContainer().getObjectEntityByName("Step");
+			y.instances(step, true, Arrays.copyOf(STEPS, inTheFile));
+			HeadlessMebn.Model model = headless(y.mebn);
+			Map<String, List<String>> call = new TreeMap<String, List<String>>();
+			call.put("Thing", Arrays.asList("x1", "x2"));
+			call.put("Step", Arrays.asList(STEPS).subList(inTheFile, STEPS.length));
+			for (int[] q : ITSELF) {
+				List<HeadlessMebn.Finding> findings = new ArrayList<HeadlessMebn.Finding>();
+				for (int e = 1; e < q.length; e += 2) {
+					String[] n = NODES[q[e]];
+					findings.add(new HeadlessMebn.Finding(n[0], Arrays.copyOfRange(n, 1, n.length), n[0] + "_s" + q[e + 1]));
+				}
+				String[] n = NODES[q[0]];
+				HeadlessMebn.Answer got = HeadlessMebn.query(model, call, findings, Collections.singletonList(
+						new HeadlessMebn.Question(n[0], Arrays.copyOfRange(n, 1, n.length))), null).getAnswers().get(0);
+				double[] right = itselfByEnumeration(3, q[0], evidence(q));
+				for (int k = 0; k < right.length; k++) {
+					assertEquals(inTheFile + " in the file, " + Arrays.toString(q), right[k], got.getMarginals()[got.getStates().indexOf(n[0] + "_s" + k)], 1e-6);
+				}
+			}
+		}
+	}
+
+	/** Steps without an order that were saved are all in the file, in the order they were added. */
+	@Test
+	public void savingKeepsTheStepsThatHaveNoOrder() throws Exception {
+		Theory y = withThings(itself(Script.WRITTEN_OUT), false);
+		List<String> told = new ArrayList<String>();
+		y.mebn.setSaveNotices(told::add);
+		assertArrayEquals(itselfByEnumeration(3, 5), ask(savedAndLoaded(y.mebn), NODES, 5).marginals, 1e-6);
+		assertEquals(told.toString(), 1, told.size());
+		assertTrue(told.get(0), told.get(0).contains("t1, t2, t3"));
+	}
+
+	private static HeadlessMebn.Model headless(MultiEntityBayesianNetwork mebn) throws Exception {
+		File folder = Files.createTempDirectory("step-before").toFile();
+		try {
+			File ubf = new File(folder, "S.ubf");
+			new TheoryExporter().save(mebn, ubf);
+			return HeadlessMebn.load(ubf);
+		} finally {
+			for (File f : folder.listFiles()) {
+				f.delete();
+			}
+			folder.delete();
+		}
 	}
 
 	@Test

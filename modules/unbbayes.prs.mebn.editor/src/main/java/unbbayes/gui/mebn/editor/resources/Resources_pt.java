@@ -49,6 +49,7 @@ public class Resources_pt extends ListResourceBundle {
 			{"entitiesMany", "{0} entidades"},
 			{"ordered", "Ordenado (como passos de tempo)"},
 			{"orderedFixed", "Para mudar isto, exclua antes as entidades dele."},
+			{"noOrder", "Estas ainda n\u00e3o t\u00eam ordem. Mova uma para cima ou para baixo para definir a ordem que voc\u00ea v\u00ea."},
 			{"orderList", "Entidades, na ordem delas"},
 			{"entitiesNoneHere", "Nenhuma ainda."},
 			{"usedBy", "Usado por"},

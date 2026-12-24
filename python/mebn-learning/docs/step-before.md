@@ -22,9 +22,10 @@ At step 1, UnBBayes adds no parent from the step before. The other parent stays.
 |---|---|
 | The first step has lines of its own: *if S before = s0 … else if s1 … else if s2 … else* the first step's lines, which read W | **Right** |
 | The last state is the *else*, as the export writes other tables today | **Wrong.** Step 1 gets the lines of the last state. It still reads W. There is no warning. Without evidence, step 1 is off by up to 0.145 |
-| Right table, but nobody said which step comes before which | **Wrong.** Every step counts as the first, without a warning (#3550). Without evidence, step 3 is off by up to 0.08 |
+| Right table, but nobody said which step comes before which | **None.** UnBBayes stops and names the steps, from MEBN 1.24.0. Before, every step counted as the first, without a warning (#3550): without evidence, step 3 was off by up to 0.08. A question that doesn't need the step before is answered |
 
-It doesn't matter whether the table asks for S before or for W first. A saved model that is loaded again gives the same answers.
+It doesn't matter whether the table asks for S before or for W first. A saved model that is loaded again gives the same answers. The steps can also come with
+the question: from MEBN 1.24.0 they have the order in which the call gives them, after the model's own.
 
 ## Another variable
 

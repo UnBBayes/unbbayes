@@ -1688,6 +1688,11 @@ public class MEBNEditor extends JPanel {
 		this.warn = warn;
 	}
 
+	/** Shows a warning when what runs now, such as saving a file, is done. */
+	void warnLater(String text) {
+		SwingUtilities.invokeLater(() -> warn.accept(text));
+	}
+
 	/** Pauses or resumes editing by the plug-ins. The rest of the editor pauses with the query panel (#2880). */
 	void setEditingPaused(boolean paused) {
 		context.setEditingPaused(paused);

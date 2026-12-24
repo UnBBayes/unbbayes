@@ -52,6 +52,7 @@ public class MEBNEditorWindow extends UnBBayesModule implements EditableCanvasWi
 				editor.close(); // setClosed(true) doesn't dispose
 			}
 		});
+		model.setSaveNotices(editor::warnLater);
 		model.startTrackingChanges(); // last: from here on the changes are the user's
 	}
 

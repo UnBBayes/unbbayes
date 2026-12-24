@@ -31,6 +31,7 @@ import unbbayes.prs.Node;
 import unbbayes.prs.mebn.entity.Entity;
 import unbbayes.prs.mebn.entity.ObjectEntity;
 import unbbayes.prs.mebn.entity.ObjectEntityInstance;
+import unbbayes.prs.mebn.ssbn.StepOrder;
 
 /**
  * What the inspector shows about an entity type or an entity (#2879). A type has its name, whether it is ordered, its entities
@@ -81,6 +82,7 @@ class EntityPanel extends TabPanel {
 	private final DefaultListModel<ObjectEntityInstance> order = new DefaultListModel<ObjectEntityInstance>();
 	private final JList<ObjectEntityInstance> list = new JList<ObjectEntityInstance>(order);
 	private final JPanel listPart = new JPanel(new BorderLayout(0, UIScale.scale(6)));
+	private final JTextArea noOrder = Look.wrapped("");
 	private JButton up, down, remove;
 	private final JTextArea none = Look.wrapped("");
 	private final NameField newEntity;
@@ -198,6 +200,9 @@ class EntityPanel extends TabPanel {
 		onKey(KeyStroke.getKeyStroke(KeyEvent.VK_DELETE, 0), "deleteEntity", remove);
 		list.addListSelectionListener(e -> showListButtons());
 		listPart.setOpaque(false);
+		noOrder.setText(words.get("noOrder"));
+		noOrder.setName("noOrder");
+		listPart.add(noOrder, BorderLayout.NORTH);
 		listPart.add(new JScrollPane(list), BorderLayout.CENTER);
 		WrapRow buttons = new WrapRow();
 		buttons.add(up);
@@ -281,6 +286,7 @@ class EntityPanel extends TabPanel {
 		none.setVisible(all.isEmpty());
 		chips.setVisible(!all.isEmpty() && !hasOrder);
 		listPart.setVisible(!all.isEmpty() && hasOrder);
+		noOrder.setVisible(StepOrder.isMissing(type));
 		if (hasOrder) {
 			fillList(all);
 		} else {
@@ -411,6 +417,7 @@ class EntityPanel extends TabPanel {
 	private void applyTheme() {
 		Look.theme(nameLabel, Font.PLAIN, -1, true);
 		Look.theme(orderedLine, Font.PLAIN, -1, true);
+		Look.theme(noOrder, Font.PLAIN, 0, true);
 		Look.theme(entitiesTitle, Font.BOLD, 0, false);
 		Look.theme(usersTitle, Font.BOLD, 0, false);
 		Look.theme(none, Font.PLAIN, 0, true);

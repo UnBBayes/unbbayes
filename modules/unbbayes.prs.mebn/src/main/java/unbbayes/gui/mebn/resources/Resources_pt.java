@@ -126,6 +126,7 @@ public class Resources_pt extends GuiResources_pt {
 		
 		// miscellaneous messages
 		{"selectOnlyOneEntry" , "Por favor, selecione somente um único elemento."},
+		{"stepsWithoutOrder", "Estes ainda não têm ordem. Mova um para cima ou para baixo para definir a ordem que você vê."},
 		
 		{"useNewLPDEditor" , "Usar novo editor de LPD (em teste)."},
 		

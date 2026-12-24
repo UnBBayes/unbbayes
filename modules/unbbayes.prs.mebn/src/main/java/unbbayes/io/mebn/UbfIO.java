@@ -33,6 +33,7 @@ import unbbayes.prs.mebn.entity.ObjectEntityInstanceOrdereable;
 import unbbayes.prs.mebn.entity.StateLink;
 import unbbayes.prs.mebn.entity.exception.ObjectEntityHasInstancesException;
 import unbbayes.prs.mebn.entity.exception.TypeException;
+import unbbayes.prs.mebn.ssbn.StepOrder;
 import unbbayes.util.Debug;
 
 /**
@@ -53,6 +54,9 @@ public class UbfIO implements MebnIO {
 		unbbayes.util.ResourceController.newInstance().getBundle(unbbayes.io.mebn.resources.IoUbfResources.class.getName());	
 	
 	private MebnIO prowlIO = null;	// stores files w/ .owl extension
+
+	/** Whether {@link #saveMebn} already looked for steps without an order. */
+	private boolean askedToCheckSteps;
 		
 	
 	private String[][] tokens = { // tokens used for .ubf file construction
@@ -737,8 +741,21 @@ public class UbfIO implements MebnIO {
 	 * @see unbbayes.io.BaseIO#save(java.io.File, unbbayes.prs.Graph)
 	 */
 	public void save(File output, Graph net) throws IOException {
+		askedToCheckSteps = false;
 		this.saveMebn(output, (MultiEntityBayesianNetwork)net);
 		((MultiEntityBayesianNetwork)net).markSaved(); // here, because the PR-OWL 2 formats have a saveMebn of their own
+		if (!askedToCheckSteps) { // the same goes for this
+			askToCheckSteps((MultiEntityBayesianNetwork) net);
+		}
+	}
+
+	/** Says so when steps had no order: the file gives them one, so opening it won't show that it was missing (#3550). */
+	private void askToCheckSteps(MultiEntityBayesianNetwork mebn) {
+		askedToCheckSteps = true;
+		String unordered = StepOrder.savedWithoutOrder(mebn);
+		if (unordered != null) {
+			mebn.giveSaveNotice(unordered);
+		}
 	}
 	
 	/**
@@ -892,6 +909,7 @@ public class UbfIO implements MebnIO {
 			throws IOException, IOMebnException {
 		// both files are complete before an old one is replaced, and the .ubf comes last (#3242)
 		SafeSave.write(withExtension(file), written -> writeFiles(written, mebn));
+		askToCheckSteps(mebn);
 	}
 
 	/** Writes the .ubf file, and its .owl beside it. */
