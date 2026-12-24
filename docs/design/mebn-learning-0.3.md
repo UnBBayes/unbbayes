@@ -127,7 +127,7 @@ all rows apart, and how many rows each link matches. A link to a table with a ke
   12, 12 to 40, over 40*), which can't be changed in 0.3.0. A **date** isn't learned, but it is used to test on later rows.
 - **A category with more than 6 different values is merged:** the 5 most frequent stay, and the rest become one state, *other*. The row says so before the user
   continues: *Keeps ATL, BOS, LAX, MCO and ORD. The 4 other values, in 31 rows, become “other”.* A tooltip lists the merged values. This can't be changed in 0.3.0.
-- **A column of whole numbers with at most 6 different values is a category,** with one state for each number, and the row says *Few different numbers, so each is a state.*
+- **A column of numbers with at most 6 different values is a category,** with one state for each number, and the row says *Few different numbers, so each is a state.*
   An empty value learned as *missing* is a state of its own, on top of these limits.
 - Columns that look like identifiers or free text start unticked, with the reason.
 - **Columns that give the answer away** can be left out here, and the panel on the right says when to. The user often notices only later, so
