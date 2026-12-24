@@ -152,6 +152,10 @@ says how many rows of the other table are over it. See [scaling-related-instance
 | `import-report.md` | The same in words, and how each column will be treated |
 | `data/` | The tables to learn from. Only when nothing is left to settle. `data/keys.json` has the key of each row, for [`ask --key`](ask.md), `data/groups.json` the exact limits of the groups of each column of numbers, and `data/cells.json` the cells of the columns with groups or with *other*, for [`ask`](ask.md) |
 
+**Before you share a run folder:** `data/` has your rows, with their keys and exact numbers. `check.json`, `left-out.csv` and `import-report.md` can have some of them too. After
+[`learn-data`](learn-data.md), all of these are in `check/`. What you can give to others is `report.md`, `report.json` and the folder `learned/`. They have no keys and no exact numbers, but they do have
+the names of your tables and columns, the values of your categories, and the limits of the groups of numbers. Values in *other* aren't named there.
+
 **Who is left out.** Leaving rows out can change what a model learns. For each table, `who_is_left_out` compares the rows left out with
 the rows kept: the share of each value, column by column. The column where they differ most comes first. A difference of 20 percentage
 points or more on any value is `large`. `is` says what each state is, as in `columns` below. With only a few rows left out, a large difference can be chance, so look at the counts too.

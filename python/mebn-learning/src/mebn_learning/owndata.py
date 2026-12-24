@@ -1594,6 +1594,12 @@ def write_keys(folder: Path, ld: Loaded) -> None:
     (folder / KEYS_FILE).write_text(json.dumps(keys, ensure_ascii=False) + "\n", encoding="utf-8")
 
 
+NOT_TO_SHARE = (
+    "**Before you share this folder:** it has rows of your tables, with their keys and exact numbers. They are in `data/`, "
+    "`check.json`, `left-out.csv` and this report."
+)
+
+
 def write_cells(folder: Path, ld: Loaded, db: RawDatabase) -> None:
     """``cells.json``: column -> the cell of each row, as text (``null``: empty). Only for the columns whose states don't show it: a
     number is in a group, and a rare value is in *other*. ``ask`` shows them; the learner doesn't read them. Without such a column
@@ -1621,7 +1627,7 @@ def write_check(done: Check, folder: Path, first_rows: bool = False) -> None:
     """The files of a check. An earlier check's files in ``folder`` are replaced.
 
     ``first_rows`` keeps the first rows of each table in ``check.json``. They have every column, also one that the user
-    left out, so they never go into a folder that is made to be shared, as ``learn-data``'s is."""
+    left out, so ``learn-data`` doesn't keep them. Its ``check/`` still isn't to be shared: see :data:`NOT_TO_SHARE`."""
     folder.mkdir(parents=True, exist_ok=True)
     _clear(folder)
     text = render_check(done.report)
@@ -1647,7 +1653,7 @@ def write_check(done: Check, folder: Path, first_rows: bool = False) -> None:
             (data / GROUPS_FILE).write_text(json.dumps(groups, indent=2) + "\n", encoding="utf-8")
         if skipped := skipped_relations(ld):
             (data / WARNINGS_FILE).write_text(json.dumps(skipped, indent=2) + "\n", encoding="utf-8")
-        text += "\n" + render_import_report(ld)
+        text += f"\n{render_import_report(ld).rstrip()}\n\n{NOT_TO_SHARE}\n"
     (folder / REPORT_FILE).write_text(text, encoding="utf-8")
     with open(folder / LEFT_OUT_FILE, "w", newline="", encoding="utf-8") as fh:
         w = csv.DictWriter(fh, ["table", "row", "key", "reason"])

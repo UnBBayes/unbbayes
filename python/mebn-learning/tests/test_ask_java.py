@@ -3,11 +3,13 @@ as the closed form does. Skips without ``$MEBN_LEARNING_CLASSPATH``, so it runs 
 
 import json
 import os
+import re
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import numpy as np
 import pytest
+from test_ask_page import RARE, made_machines
 from test_given import learned, with_empty_cells
 from test_learn_data import loaded
 
@@ -246,3 +248,24 @@ def test_a_model_learned_with_three_parents_answers_a_question(tmp_path, capsys)
     question = ["--node", "Object.ObjectType", "--row", "194", "--out", str(tmp_path / "answer.json")]
     assert cli.main(["ask", str(out / "check/data"), str(out / "learned/theory.json"), *question]) == 0
     assert sum(json.loads((tmp_path / "answer.json").read_text())["probabilities"]) == pytest.approx(1)
+
+
+def test_no_exact_number_or_key_is_in_the_report_or_the_model(tmp_path):
+    """``cells.json`` has the numbers of the user's tables; the files that ``own-data.md`` calls safe to give away don't (#3023)."""
+    numbers, keys = made_machines(tmp_path / "mine")
+    run = tmp_path / "run"
+    assert cli.main(["learn-data", str(tmp_path / "mine"), str(run)]) == 0
+    cells = json.loads((run / "check/data/cells.json").read_text())
+    assert set(cells) == {"Reading.Temp", "Reading.Part"} and set(cells["Reading.Temp"]) == set(numbers)
+
+    def held(file, words):
+        text = file.read_text(encoding="utf-8")
+        return [w for w in words if re.search(rf"(?<![\w.]){re.escape(w)}(?![\w])", text)]
+
+    assert len(held(run / "check/data/cells.json", numbers)) == len(set(numbers))  # they would be found
+    assert held(run / "check/data/keys.json", keys)
+    safe = [run / "report.md", run / "report.json", *(run / "learned").iterdir()]
+    assert {"learned.ubf", "learned.owl", "theory.json"} <= {f.name for f in safe}
+    for file in safe:
+        assert not held(file, [*numbers, *(str(float(x)) for x in numbers), *keys, *RARE]), file.name
+    assert "Before you share this folder" in (run / "check/import-report.md").read_text()

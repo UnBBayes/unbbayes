@@ -409,3 +409,54 @@ def test_the_cells_go_when_other_tables_come(flights, tmp_path):
     shutil.copytree(flights / "run", run)
     assert cli.main(["check-data", PICTURE, str(run)]) == 0  # a new check in the same folder
     assert not (run / "data/cells.json").exists()
+
+
+RARE = ("zeta", "eta", "theta")  # parts that become *other*
+
+
+def made_machines(folder):
+    """45 machines and 400 readings, two of them in the middle of the table with a machine that isn't there. The numbers
+    and the keys of the readings that stay."""
+    rng = np.random.default_rng(3)
+    folder.mkdir()
+    machines = [f"mqx{i},{('Press', 'Drill', 'Saw')[i % 3]}" for i in range(45)]
+    (folder / "Machine.csv").write_text("\n".join(["id,Kind", *machines]) + "\n")
+    rows, numbers, keys = [], [], [f"mqx{i}" for i in range(45)]
+    for i in range(400):
+        m = int(rng.integers(45))
+        temp = f"{60 + 10 * (m % 3) + 3 * rng.normal():.5f}"
+        part = rng.choice(["a", "b", "c", "d", "e", *RARE], p=[0.3, 0.25, 0.2, 0.1, 0.09, 0.03, 0.02, 0.01])
+        lost = i in (100, 250)
+        rows.append(f"rqx{i},{'gone' if lost else f'mqx{m}'},{temp},{part},{'yes' if float(temp) > 72 else 'no'}")
+        if not lost:
+            numbers.append(temp)
+            keys.append(f"rqx{i}")
+    (folder / "Reading.csv").write_text("\n".join(["id,machine,Temp,Part,Stopped", *rows]) + "\n")
+    spec = {
+        "tables": {"Machine": {"primary_key": ["id"]}, "Reading": {"primary_key": ["id"]}},
+        "foreign_keys": [{"table": "Reading", "columns": ["machine"], "references": "Machine"}],
+    }
+    (folder / "database.json").write_text(json.dumps(spec))
+    return numbers, keys
+
+
+def test_each_row_has_its_own_cells_also_after_rows_left_out(tmp_path):
+    """Two rows in the middle are left out. For the column in groups and the one with *other*, every kept row has the cell
+    of its key, and the state that the learner reads is the one of that cell."""
+    made_machines(tmp_path / "mine")
+    assert cli.main(["check-data", str(tmp_path / "mine"), str(tmp_path / "run")]) == 0
+    data = tmp_path / "run/data"
+    lines = [r.split(",") for r in (tmp_path / "mine/Reading.csv").read_text().split()[1:]]
+    mine = {r[0]: (r[2], r[3]) for r in lines}
+    keys = [k for (k,) in json.loads((data / "keys.json").read_text())["Reading"]["keys"]]
+    assert len(keys) == 398 and keys[99:101] == ["rqx99", "rqx101"] and keys[-1] == "rqx399"
+    cells = json.loads((data / "cells.json").read_text())
+    assert list(zip(cells["Reading.Temp"], cells["Reading.Part"], strict=True)) == [mine[k] for k in keys]
+
+    values = read_dataset(data)[3]
+    cuts = json.loads((data / "groups.json").read_text())["Reading.Temp"]["cuts"]
+    assert [int(np.searchsorted(cuts, float(x))) for x in cells["Reading.Temp"]] == values["Reading.Temp"].tolist()
+    names = json.loads((data / "labels.json").read_text())["Reading.Part"]
+    other = json.loads((data / "merged.json").read_text())["Reading.Part"]["state"]
+    assert set(cells["Reading.Part"]) - set(names) == set(RARE)
+    assert [names.index(x) if x in names else other for x in cells["Reading.Part"]] == values["Reading.Part"].tolist()
