@@ -94,6 +94,17 @@ public class Resources_pt extends ListResourceBundle {
 			{"deleted", "Exclu\u00eddo: {0}."},
 			{"deleteMFrag", "Excluir {0} e todos os seus n\u00f3s? N\u00e3o d\u00e1 para desfazer."},
 			{"notAModel", "Este arquivo n\u00e3o tem um modelo MEBN: {0}"},
+			{"topTabs", "O editor e os plug-ins"},
+			{"tabMTheory", "MTheory"},
+			{"tools", "Ferramentas"},
+			{"toolSelect", "Sele\u00e7\u00e3o"},
+			{"classicOnly", "{0} s\u00f3 funciona no editor cl\u00e1ssico."},
+			{"classicOnlyUnnamed", "Um plug-in s\u00f3 funciona no editor cl\u00e1ssico. Ele acrescenta: {0}."},
+			{"openClassic", "Abrir no editor cl\u00e1ssico"},
+			{"dismiss", "Dispensar"},
+			{"pluginFailed", "N\u00e3o foi poss\u00edvel abrir {0}. O resto do editor continua funcionando."},
+			{"pluginError", "O plug-in n\u00e3o conseguiu fazer isto. A sa\u00edda de erros diz por qu\u00ea."},
+			{"editingPaused", "A edi\u00e7\u00e3o est\u00e1 em pausa at\u00e9 a resposta ficar pronta."},
 		};
 	}
 }
