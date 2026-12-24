@@ -385,6 +385,18 @@ class DocsSiteWorkflowTest(unittest.TestCase):
         wf = yaml.safe_load((HERE.parents[1] / ".github" / "workflows" / "docs-site.yml").read_text())
         cls.on = wf.get("on", wf.get(True))
         cls.jobs = wf["jobs"]
+        cls.concurrency = wf["concurrency"]
+
+    def test_a_run_that_deploys_nothing_cannot_cancel_a_waiting_deploy(self):
+        """Only the runs that build share the group `docs-site`; any other run has a group of its own (#3129)."""
+        deploys = " ".join(self.jobs["build"]["if"].split())
+        self.assertEqual("${{ (" + deploys + ") && 'docs-site' || format('docs-site-no-deploy-{0}', github.run_id) }}",
+                         " ".join(self.concurrency["group"].split()))
+
+    def test_waiting_deploys_queue_up(self):
+        """Without `queue: max`, a second release cancels the first one's waiting deploy and manifest check (#3129)."""
+        self.assertEqual("max", self.concurrency["queue"])
+        self.assertIs(False, self.concurrency["cancel-in-progress"])
 
     def test_triggers_are_the_docs_run_and_manual_only(self):
         """No push, pull request or schedule deploys (#1487): only a release's Docs run, or a person."""
