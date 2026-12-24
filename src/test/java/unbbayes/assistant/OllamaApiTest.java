@@ -111,6 +111,7 @@ public class OllamaApiTest {
 			} catch (ChatClient.ModelTooLargeException e) {
 				assertEquals("qwen3:8b", e.getModel());
 				assertEquals(32768, e.getContext());
+				org.junit.Assert.assertNull("this computer", e.getComputer());
 			}
 		}
 		loaded(32768).reply(200, HI);
@@ -398,6 +399,7 @@ public class OllamaApiTest {
 		assertEquals(4098, cut(4098, QWEN3, 80).getRead());
 		assertEquals(2050, cut(2050, QWEN3, 80).getRead());
 		assertEquals("its own engine has no template", 4098, cut(4098, "{{ .Prompt }}", 80).getRead());
+		assertEquals("another variable", 4098, cut(4098, "{{ if and .Tools (gt $lastUserIdx 0) }}{{ .Tools }}{{ end }}", 80).getRead());
 		assertEquals("no template in the answer", 4098, cut(4098, "", 80).getRead());
 	}
 
