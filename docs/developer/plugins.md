@@ -155,7 +155,8 @@ public List<File> getFilesWritten(File output) {
 }
 ```
 
-The method is optional: by default a format writes the chosen file alone.
+The method is optional: by default a format writes the chosen file alone. It is new in core 4.52.0. A plug-in that builds
+against an older core leaves `@Override` out: UnBBayes 4.52.0 still calls the method, and older versions ignore it.
 
 ## Where this is in the code
 

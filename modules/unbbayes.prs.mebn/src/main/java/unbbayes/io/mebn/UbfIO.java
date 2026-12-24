@@ -1363,8 +1363,10 @@ public class UbfIO implements MebnIO {
 		return new File(file.getPath().substring(0, file.getPath().lastIndexOf(FILE_EXTENSION)) + PROWL_EXTENSION);
 	}
 
-	/** Saving writes two files: X.ubf, and the model itself in X.owl beside it (issue #3047). */
-	@Override
+	/**
+	 * Saving writes two files: X.ubf, and the model itself in X.owl beside it (issue #3047). This overrides a method that
+	 * BaseIO has since core 4.52.0. The module builds against an older core, so there is no Override annotation yet.
+	 */
 	public List<File> getFilesWritten(File output) {
 		File file = withExtension(output);
 		return file.getPath().lastIndexOf(FILE_EXTENSION) < 0 ? java.util.Collections.singletonList(file)
