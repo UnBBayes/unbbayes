@@ -2,6 +2,7 @@ package unbbayes.prs.mebn.compiler.chain;
 
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
@@ -30,23 +31,27 @@ import unbbayes.prs.mebn.compiler.chain.CountingChain.Role;
 import unbbayes.prs.mebn.compiler.lpd.LpdParser;
 import unbbayes.prs.mebn.compiler.lpd.LpdTree;
 import unbbayes.prs.mebn.compiler.exception.InvalidProbabilityRangeException;
+import unbbayes.prs.mebn.exception.MEBNException;
 
 /** Tests of {@link ChainBuilder} (#2593): what it builds, what it refuses, and the same table as the compiler's. */
 public class ChainBuilderTest {
 
-	/** The conditions of the procurement model's IsProcurementDirectedByIndexes, with two parents per index; its own rows count (part 1b). */
+	/** The conditions of the procurement model's IsProcurementDirectedByIndexes, with two parents per index, with rows that do not count. */
 	private static final String PROCUREMENT = "if any ind have ( IndexType = Other & IndexMinValue = GreaterThan3 ) [ true = .8, false = 1 - true, absurd = 0 ]"
 			+ " else if any ind have ( IndexType = Other & IndexMinValue = Between2and3 ) [ true = .7, false = 1 - true, absurd = 0 ]"
 			+ " else if any ind have ( IndexMinValue = GreaterThan3 ) [ true = .4, false = 1 - true, absurd = 0 ]"
 			+ " else [ true = .01, false = .99, absurd = 0 ]";
 
 	private static ResidentNode procurement;
+	/** the script of the procurement node as it is in the model, before the tests change it */
+	private static String procurementCounts;
 
 	@BeforeClass
 	public static void load() throws Exception {
 		procurement = UbfIO.getInstance().loadMebn(new File("../../examples/mebn/CGU/Procurement_Indexes_EvidenceAsParent.ubf"))
 				.getDomainResidentNode("IsProcurementDirectedByIndexes");
 		assertNotNull(procurement);
+		procurementCounts = procurement.getTableFunction();
 	}
 
 	private static LpdTree.Script parse(String script) {
@@ -190,12 +195,60 @@ public class ChainBuilderTest {
 		assertNotNull(ChainBuilder.build(parse("if any x have ( Pa = a ) [ yes = 1 ] else [ yes = 0 ]"), input(4, "Pa")).getChain());
 	}
 
+	/**
+	 * Ten arms of all over ten parents per instance: 1,024 letters and 1,024 states, each within its own limit. Together they are too much
+	 * work, and that is found while the states are looked for, not after it.
+	 */
+	@Test(timeout = 20000)
+	public void tooManyLettersTimesStatesAreRefusedEarly() {
+		StringBuilder script = new StringBuilder();
+		List<Parent> parents = new ArrayList<Parent>();
+		for (int i = 0; i < 10; i++) {
+			script.append("if all x have ( P").append(i).append(" = a ) [ yes = .").append(10 + i).append(" ] else ");
+			for (String instance : new String[] { "x1", "x2", "x3" }) {
+				parents.add(new Parent("P" + i + "_" + instance, "P" + i, Arrays.asList("a", "b"), Collections.singletonMap("x", instance)));
+			}
+		}
+		refused("too much work", script + "[ yes = .9 ]", new ChainInput(Arrays.asList("yes", "no"), parents));
+	}
+
+	/**
+	 * Nine arms of all over nine parents per instance are just under the limit of letters times states, and 300 instances must not repeat
+	 * that work 300 times before the chain is found to be too large.
+	 */
+	@Test(timeout = 20000)
+	public void manyInstancesJustUnderTheWorkLimitAreRefusedEarly() {
+		StringBuilder script = new StringBuilder();
+		List<Parent> parents = new ArrayList<Parent>();
+		for (int i = 0; i < 9; i++) {
+			script.append("if all x have ( P").append(i).append(" = a ) [ yes = .").append(10 + i).append(" ] else ");
+			for (int instance = 1; instance <= 300; instance++) {
+				parents.add(new Parent("P" + i + "_x" + instance, "P" + i, Arrays.asList("a", "b"), Collections.singletonMap("x", "x" + instance)));
+			}
+		}
+		refused("too large", script + "[ yes = .9 ]", new ChainInput(Arrays.asList("yes", "no"), parents));
+	}
+
+	/** The cells worked out while the instances are read are those of the tables that are built, also with nodes per instance and counts. */
+	@Test
+	public void theCellsWorkedOutAreThoseBuilt() {
+		String script = "if any x have ( Pa = a & Pb = b ) [ yes = MIN(.6; .2 * CARDINALITY(x)) ] else if all x have ( Pa = c ) [ yes = .5 ] else [ yes = 0 ]";
+		for (int n = 0; n < 12; n++) {
+			ChainBuilder.Result result = ChainBuilder.build(parse(script), input(n, "Pa", "Pb"), true);
+			long cells = 0;
+			for (CountingChain.Node node : result.getChain().nodes) {
+				cells += node.getTable().length;
+			}
+			assertEquals(BigInteger.valueOf(cells), result.getChainCells());
+		}
+	}
+
 	// ---------------------------------------------------------------- what is refused
 
 	@Test
 	public void whatIsNotUnderstoodGetsAReason() {
 		String[][] scripts = { { "no if", "[ yes = 1 ]" }, { "empty", " " },
-				{ "a count", "if any x have ( Pa = a ) [ yes = MIN(1; .1 * CARDINALITY(x)) ] else [ yes = 0 ]" },
+				{ "negative", "if any x have ( Pa = a ) [ yes = 1 - .4 * CARDINALITY(x) ] else [ yes = 0 ]" },
 				{ "the function", "if any x have ( Pa = a ) [ yes = UNIFORM() ] else [ yes = 0 ]" },
 				{ "different variables", "if any x have ( Pa = a ) [ yes = 1 ] else if any z have ( Pa = b ) [ yes = 1 ] else [ yes = 0 ]" },
 				{ "over x, not over z", "if any z have ( Pa = a ) [ yes = 1 ] else [ yes = 0 ]" },
@@ -227,7 +280,7 @@ public class ChainBuilderTest {
 		String script = "if any x have ( Pa = a & Pb = b ) [ yes = 1 ] else [ yes = 0 ]";
 		List<Parent> parents = new ArrayList<Parent>(input(3, "Pa", "Pb").parents);
 		parents.remove(3);
-		refused("has no parent pb", script, new ChainInput(Arrays.asList("yes", "no"), parents));
+		refused("has no parent Pb", script, new ChainInput(Arrays.asList("yes", "no"), parents));
 		parents.add(new Parent("Pb", "Pb", Arrays.asList("a", "b"), Collections.<String, String>emptyMap()));
 		refused("belongs to no instance", script, new ChainInput(Arrays.asList("yes", "no"), parents));
 		parents = new ArrayList<Parent>(input(3, "Pa", "Pb").parents);
@@ -237,6 +290,8 @@ public class ChainBuilderTest {
 		refused("the name of a node of the chain", script, new ChainInput(Arrays.asList("yes", "no"), Collections.singletonList(taken)));
 		Parent same = new Parent("same", "Pa", Arrays.asList("a", "b"), Collections.singletonMap("x", "x1"));
 		refused("two parents have the id", script, new ChainInput(Arrays.asList("yes", "no"), Arrays.asList(same, same)));
+		refused("differ only in case", "if any x have ( Pa = a ) [ yes = 1 ] else [ yes = 0 ]", new ChainInput(Arrays.asList("yes", "no"),
+				Arrays.asList(parent("Pa", "x1"), parent("Pa", "X1"), parent("Pa", "x2"))));
 		Map<String, String> two = new LinkedHashMap<String, String>();
 		two.put("x", "x1");
 		two.put("y", "y1");
@@ -288,6 +343,189 @@ public class ChainBuilderTest {
 		for (int i = 0; i < 60; i++) {
 			sameAsTheCompiler(cases(random, 2), 2);
 		}
+	}
+
+	// ---------------------------------------------------------------- counts
+
+	/** A cap of 4 matches leaves 5 states, none and 1 to 4, however many instances there are. */
+	@Test
+	public void aCountStopsAtItsCap() {
+		CountingChain chain = chain("if any x have ( Pa = a ) [ yes = MIN(.10; .025 * CARDINALITY(x)) ] else [ yes = .5 ]", input(30, "Pa"));
+		CountingChain.Node last = chain.nodes.get(29);
+		assertEquals(5, last.states.size());
+		assertEquals(5 * 5 * 3, last.getTable().length);
+		CountingChain uncapped = chain("if any x have ( Pa = a ) [ yes = .025 * CARDINALITY(x) ] else [ yes = .5 ]", input(30, "Pa"));
+		assertEquals("without a cap every count is kept", 31, uncapped.nodes.get(29).states.size());
+	}
+
+	/** The count of an arm that an earlier arm has overruled is dropped, so the counts of several arms add up and do not multiply. */
+	@Test
+	public void theCountsOfSeveralArmsAddUp() {
+		CountingChain chain = chain("if any x have ( Pa = a ) [ yes = MIN(.4; .1 * CARDINALITY(x)) ]"
+				+ " else if any x have ( Pa = b ) [ yes = MIN(.9; .15 * CARDINALITY(x)) ] else [ yes = 0 ]", input(20, "Pa"));
+		assertEquals(4 + 6 + 1, chain.nodes.get(19).states.size());
+	}
+
+	@Test
+	public void theProcurementModelsOwnScriptGivesTheCompilersTable() throws Exception {
+		assertTrue(procurementCounts, procurementCounts.toLowerCase().contains("cardinality"));
+		sameAsTheCompiler(procurementCounts, 3);
+	}
+
+	@Test
+	public void theStarTrekScriptsWithCountsGiveTheCompilersTable() throws Exception {
+		ResidentNode danger = UbfIO.getInstance().loadMebn(new File("../../examples/mebn/StarTrek/StarTrek.ubf")).getDomainResidentNode("DangerToSelf");
+		String script = danger.getTableFunction();
+		assertTrue(script, script.toLowerCase().contains("cardinality"));
+		sameAsTheCompiler(danger, script, 3);
+	}
+
+	/** Which clause a count refers to: the nearest with those variables, else 0; after all, every instance; without variables, the parents. */
+	@Test
+	public void aCountRefersToTheClauseThatTheCompilerTakes() throws Exception {
+		String[] scripts = {
+				"if all ind have ( ~ IndexType = IE ) [ true = .1 * CARDINALITY(ind) ] else [ true = .5 ]",
+				"if any ind have ( IndexType = IE ) [ if any ind have ( IndexMinValue = GreaterThan3 ) [ true = .1 * CARDINALITY(ind) ]"
+						+ " else [ true = .3 * CARDINALITY(IND) ] ] else [ true = .5 + .1 * CARDINALITY(ind) ]",
+				"if any ind have ( IndexType = IE ) [ true = .2 + CARDINALITY(proc) ] else [ true = .05 * CARDINALITY() ]",
+				"if any ind have ( IndexType = IE ) [ x = .1 * CARDINALITY(ind), if any ind have ( IndexMinValue = GreaterThan3 )"
+						+ " [ true = x + .2 * CARDINALITY(ind) ] else [ true = x ] ] else [ true = 0 ]" };
+		for (String script : scripts) {
+			sameAsTheCompiler(script, 3);
+		}
+	}
+
+	/** Random scripts as above, whose rows count. The seed is fixed. */
+	@Test
+	public void randomScriptsWithCountsGiveTheCompilersTable() throws Exception {
+		Random random = new Random(25931);
+		for (int i = 0; i < 60; i++) {
+			String script = cases(random, 2);
+			StringBuilder counting = new StringBuilder();
+			for (String part : script.split("(?<=true = )")) {
+				counting.append(part);
+				if (part.endsWith("true = ")) {
+					counting.append(new String[] { "", ".05 * CARDINALITY(ind) + ", "MIN(.2; .15 * CARDINALITY(ind)) + ", ".1 * MAX(1; CARDINALITY(ind)) + ",
+							".02 * CARDINALITY() + " }[random.nextInt(5)]);
+				}
+			}
+			sameAsTheCompiler(counting.toString(), i % 6 == 0 ? 3 : 2);
+		}
+	}
+
+	/** A count too large for the row: the compiler fails on that table, and there is no chain; with fewer instances both work. */
+	@Test
+	public void aCountThatMakesARowInvalidIsRefusedAsByTheCompiler() throws Exception {
+		String script = "if any ind have ( IndexType = IE ) [ true = 1 - .4 * CARDINALITY(ind), false = .4 * CARDINALITY(ind), absurd = 0 ] else [ true = 1 ]";
+		sameAsTheCompiler(script, 2);
+		GroundNode ground = new GroundNode(procurement, 3);
+		try {
+			ground.compile();
+			fail("the compiler takes a negative probability");
+		} catch (InvalidProbabilityRangeException expected) {
+			refused("negative", script, ground.input);
+		}
+	}
+
+	/** The compiler checks every row once with its counts at 0, before it looks at any instance, so such a script never compiles. */
+	@Test
+	public void aRowThatIsInvalidWithACountOfZeroIsRefusedAsByTheCompiler() throws Exception {
+		String[][] scripts = { { "less than 1", "if any ind have ( IndexType = IE ) [ true = .1 * CARDINALITY(ind), false = .9, absurd = 0 ] else [ true = 0 ]" },
+				{ "negative", "if any ind have ( IndexType = IE ) [ true = MIN(.3; CARDINALITY(ind) - .05) ] else [ true = 0 ]" },
+				{ "negative", "if all ind have ( IndexType = IE ) [ true = CARDINALITY(ind) - .5 ] else [ true = 0 ]" } };
+		for (String[] script : scripts) {
+			for (int n = 1; n <= 2; n++) {
+				refusedByBoth(script[0], script[1], n);
+			}
+		}
+		// valid at 0, which is no state of the chain: none, 1 and 2 matches are
+		CountingChain chain = chain("if any x have ( Pa = a ) [ yes = MIN(.2; .1 * CARDINALITY(x)) ] else [ yes = .5 ]", input(9, "Pa"));
+		assertEquals(3, chain.nodes.get(8).states.size());
+	}
+
+	/** The compiler compares the names of variables and parents exactly, except in CARDINALITY. */
+	@Test
+	public void aNameInAnotherCaseIsNotTheSameName() throws Exception {
+		String script = "if any ind have ( IndexType = IE ) [ true = 1 ] else [ true = 0 ]";
+		procurement.setTableFunction(script.replace("any ind", "any IND"));
+		GroundNode ground = new GroundNode(procurement, 2);
+		for (int column = 0; column < ground.compile().length / 3; column++) {
+			assertEquals("the arm over IND matches nothing", 0, ground.compile()[column * 3 + 1], 1e-6);
+		}
+		refused("not over IND", script.replace("any ind", "any IND"), ground.input);
+		refusedByBoth("other arguments", script.replace("IndexType =", "IndexType(IND) ="), 2);
+		refusedByBoth("not a parent", script.replace("IndexType", "indextype"), 2);
+		sameAsTheCompiler("if any ind have ( IndexType = IE ) [ true = .1 * CARDINALITY(IND) ] else [ true = 0 ]", 2);
+	}
+
+	/** Random rows that declare every state, and names in another case: where there is a chain, the compiler gives the same table. */
+	@Test
+	public void aChainIsOnlyBuiltForWhatTheCompilerTakes() throws Exception {
+		Random random = new Random(3165);
+		String[] counts = { "CARDINALITY(ind)", "CARDINALITY(IND)", "CARDINALITY()", "MIN(2; CARDINALITY(ind))", "1" };
+		int chains = 0;
+		int refused = 0;
+		for (int i = 0; i < 200; i++) {
+			String value = "." + (5 + random.nextInt(40)) + (random.nextBoolean() ? " + " : " - ") + ".0" + (1 + random.nextInt(9)) + " * "
+					+ counts[random.nextInt(counts.length)];
+			String rest = random.nextInt(3) == 0 ? "." + (50 + random.nextInt(50)) : "1 - true";
+			String script = (random.nextBoolean() ? "if any " : "if all ") + (random.nextInt(8) == 0 ? "IND" : "ind") + " have ( "
+					+ (random.nextInt(8) == 0 ? "indextype" : "IndexType") + " = IE ) [ true = " + value + ", false = " + rest
+					+ ", absurd = 0 ] else [ true = .5 ]";
+			procurement.setTableFunction(script);
+			GroundNode ground = new GroundNode(procurement, 1 + i % 2);
+			ChainBuilder.Result result = ChainBuilder.build(parse(script), ground.input, true);
+			if (result.getChain() == null) {
+				refused++;
+			} else {
+				chains++;
+				assertEquals(script, 0, GroundNode.difference(ground.compile(), GroundNode.sumOut(result.getChain(), ground.input)), 1e-6);
+			}
+		}
+		assertTrue(chains + " chains, " + refused + " refused", chains > 50 && refused > 50);
+	}
+
+	private static void refusedByBoth(String reason, String script, int n) throws Exception {
+		procurement.setTableFunction(script);
+		GroundNode ground = new GroundNode(procurement, n);
+		boolean compiles = true;
+		try {
+			ground.compile();
+		} catch (MEBNException expected) {
+			compiles = false;
+		}
+		assertFalse("the compiler takes " + script, compiles);
+		refused(reason, script, ground.input);
+	}
+
+	/** 200 instances with a cap of 4 against the binomial distribution. */
+	@Test
+	public void manyInstancesWithACapGiveTheBinomialAnswer() throws Exception {
+		int n = 200;
+		double prior = .015;
+		ChainInput input = input(n, "Pa");
+		ChainBuilder.Result result = ChainBuilder.build(parse("if any x have ( Pa = a ) [ yes = MIN(.8; .2 * CARDINALITY(x)) ] else [ yes = .05 ]"), input);
+		assertNotNull(result.getReason(), result.getChain());
+		double expected = 0;
+		double left = 1;
+		double term = Math.pow(1 - prior, n);
+		for (int k = 0; k < 4; k++) {
+			expected += term * (k == 0 ? .05 : .2 * k);
+			left -= term;
+			term *= (n - k) / (k + 1.0) * prior / (1 - prior);
+		}
+		expected += .8 * left;
+		Map<String, double[]> priors = Collections.singletonMap("Pa", new double[] { prior, .5, .5 - prior });
+		assertEquals(expected, marginal(GroundNode.network(result.getChain(), input, priors), "child", "yes"), 1e-6);
+	}
+
+	/** Two counts in one row need every combination of them; beyond the limit the row is refused before any is worked out. */
+	@Test
+	public void tooManyCombinationsOfCountsAreRefused() {
+		String script = "if any x have ( Pa = a ) [ y = .001 * CARDINALITY(x), if any x have ( Pa = b ) [ yes = y + .001 * CARDINALITY(x) ] else [ yes = 0 ] ]"
+				+ " else [ yes = 0 ]";
+		assertNotNull(ChainBuilder.build(parse(script), input(10, "Pa")).getChain());
+		refused("combinations of counts", script, input(100, "Pa"));
 	}
 
 	private static String cases(Random random, int depth) {
