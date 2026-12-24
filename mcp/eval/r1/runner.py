@@ -184,8 +184,12 @@ def item_ids(task, block=1):
 # ---------------------------------------------------------------- what is run
 
 def subset(ids):
-    """The fixed 20% of a task's items (of each block of T1) that are also run at temperature 0.7."""
-    return set(results.human_sample(ids, SUBSET_SEED, SUBSET_SHARE))
+    """The fixed 20% of a task's items (of each block of T1) that are also run at temperature 0.7. T3's are drawn by version, one
+    network from each, because the versions differ in how much a reply can vary."""
+    groups = {}
+    for i in ids:
+        groups.setdefault(t3_run.version_of(i) if i.startswith("t3_") else None, []).append(i)
+    return {i for group in groups.values() for i in results.human_sample(group, SUBSET_SEED, SUBSET_SHARE)}
 
 
 def schedule(ids, paid):

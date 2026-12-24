@@ -77,6 +77,12 @@ def item_ids(manifest):
              if version not in SAME_PROMPT] + [entry["id"] for entry in manifest["baselines"].values()])
 
 
+def version_of(item_id):
+    """The version of a T3 item by its id: t3_<network>_<version>, or t3_<network> for the never-seen networks."""
+    last = item_id.rsplit("_", 1)[-1]
+    return last if last in t3.SAME_ANSWERS + SAME_PROMPT else "never-seen"
+
+
 def prompts(item):
     """{arm: the prompt of this item}."""
     return {"no-tools": run_eval.build_prompt({"desc": item.spec, "queries": item.queries}, "direct"),
