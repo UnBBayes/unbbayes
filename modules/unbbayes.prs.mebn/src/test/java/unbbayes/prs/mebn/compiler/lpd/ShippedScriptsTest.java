@@ -35,7 +35,7 @@ public class ShippedScriptsTest {
 	private static final Map<String, String> WARNED = new TreeMap<String, String>();
 
 	static {
-		String starship = "\"any sr2\" matches no parent; correcting it changes the published numbers of the Starship tutorial, so it waits for a decision";
+		String starship = "\"any sr2\" matches no parent; correcting it in StarTrek.ubf changes the tutorial's numbers, so they wait for a decision";
 		REFUSED.put("examples/mebn/WineAndPizza/WineAndPizza.ubf WineSugar",
 				"the author's placeholder \"formula\" stands for three probabilities");
 		REFUSED.put("examples/mebn/WineAndPizza/WineAndPizza_Recursion.ubf WineType",
