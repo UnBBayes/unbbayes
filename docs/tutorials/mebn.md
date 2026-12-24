@@ -263,12 +263,25 @@ If Gibbs does warn (for example, when it hits the 10-second limit before the cha
 the largest R-hat and standard error, and the probabilities may be off by more than 2 points.
 
 **When an SSBN is too large.** A node's table has a cell for each combination of its states and its parents'
-states, so it doubles with each two-state parent: with 30 entities, `OR__a` would read 30 `Parent` nodes and need
-2^31 cells. Before it builds any table, a query checks every node's table against a budget that follows the heap (its size
-over 2,048 bytes a cell, and at least 1,048,576 cells: 4,194,304 on an 8 GB heap), and the estimated junction tree against 100,000,000 cells. Over either one, the query stops at once with an error that
-names the node (or the largest clique), its size, the budget and the heap, instead of running out of memory minutes later.
+states, so it doubles with each two-state parent: with 30 entities, `OR__a` reads 30 `Parent` nodes, and one table for it
+would need 2^31 cells. Before it builds any table, a query checks every node's table against a budget that follows the heap (its size
+over 2,048 bytes a cell, and at least 1,048,576 cells: 4,194,304 on an 8 GB heap).
+
+MEBN 1.24.0 and later can give a node over that budget a **chain** of small tables instead of the large one, with the same
+answer. A chain is possible when all the conditions of the script are over the same variables, as in
+`if any y have (...) [...] else if any y have (...) [...]`. A script with one condition over `y` and another over `x` can't
+have one yet.
+
+In the network, the node then has helper nodes, such as `OR__a__chain1`, one after the other. Each reads the parents of one
+entity and passes on what the script needs to know so far. **The arrows from the parents go to the helper nodes, not to
+`OR__a`, and that is correct.** The description of a helper node says which node it belongs to. A saved network has them too.
+
+If the node can't have a chain, the query stops at once with an error that names the node, its size, the budget and the heap,
+and says why there is no chain. It also stops if the estimated junction tree is over 100,000,000 cells, and names the largest
+clique.
 Query with fewer entities, add findings that narrow the parents, or raise a budget by starting UnBBayes with
 `-Dunbbayes.mebn.maxTableCells=<cells>` or `-Dunbbayes.mebn.maxJunctionTreeCells=<cells>` (0 turns the check off).
+`-Dunbbayes.mebn.countingChains=off` turns the chains off.
 
 ## 7. Find the mistakes in a script
 

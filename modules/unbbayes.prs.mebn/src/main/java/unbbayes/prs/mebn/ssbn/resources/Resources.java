@@ -81,6 +81,8 @@ public class Resources extends ListResourceBundle {
 		{"NoChain.VirtualNode","the option that limits the number of parents already splits it"},
 		{"NoChain.TwoNamings","the parent {0} is a parent under more than one set of variables"},
 		{"NoChain.Compiler","another compiler fills its table"},
+		{"NoChain.NotNormalized","its compiler is set not to make the probabilities of a column add up to 1"},
+		{"NoChain.ExactMatch","its compiler is set to read a parent only when it has exactly the variables of the condition"},
 		{"NoChain.Script","its script cannot be read"},
 		{"NoChain.TableOverBudget","one table of the chain would have {0} cells"},
 	};

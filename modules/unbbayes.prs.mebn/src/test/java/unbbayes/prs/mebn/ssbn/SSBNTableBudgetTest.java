@@ -44,6 +44,7 @@ public class SSBNTableBudgetTest {
 	public void thirtyEntitiesAreRefusedInUnderASecond() throws Exception {
 		MultiEntityBayesianNetwork mtheory = orWithEntities(30);
 		LaskeySSBNGenerator generator = generator();
+		generator.setCountingChains(CountingChains.Mode.OFF); // with chains it is answered (#2593): see CountingChainsTest
 		long budget = SSBNTableBudget.heapTableCells(Runtime.getRuntime().maxMemory());
 		assertEquals(budget, generator.getMaxTableCells());
 		long start = System.nanoTime();
@@ -101,6 +102,7 @@ public class SSBNTableBudgetTest {
 	@Test
 	public void theTableBudgetIsConfigurable() throws Exception {
 		LaskeySSBNGenerator tight = generator();
+		tight.setCountingChains(CountingChains.Mode.OFF); // with chains it is answered (#2593)
 		tight.setMaxTableCells(2047);
 		try {
 			queryOrA(orWithEntities(10), tight);
