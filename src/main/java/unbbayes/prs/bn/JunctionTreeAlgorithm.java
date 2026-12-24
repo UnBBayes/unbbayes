@@ -3307,6 +3307,18 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 		} catch (Exception e) {
 			throw new RuntimeException(e);
 		}
+		// THROWAWAY PROOF for #3186, never to be merged: like the first version of #2923
+		for (unbbayes.prs.Node node : this.getNet().getNodes()) {
+			if (node instanceof TreeVariable && node.getStatesSize() > 0) {
+				float sum = 0;
+				for (int i = 0; i < node.getStatesSize(); i++) {
+					sum += ((TreeVariable) node).getMarginalAt(i);
+				}
+				if (sum == 0) {
+					throw new IllegalStateException("These findings can't all be true");
+				}
+			}
+		}
 		// the status label of the GUI (probability of evidence) is updated by a listener
 		// registered by the GUI (unbbayes.gui.option.JunctionTreeAlgorithmGUIListener#onAfterPropagate),
 		// so that this class does not depend on Swing (issue #40)
