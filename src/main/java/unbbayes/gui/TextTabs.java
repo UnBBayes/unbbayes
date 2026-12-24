@@ -104,6 +104,7 @@ public class TextTabs extends JPanel {
 		Tab tab = tabs.remove(index);
 		row.remove(tab);
 		content.remove(tab.component);
+		tab.component.setVisible(true); // the card layout hides it, and the caller may use it elsewhere
 		if (index < selected) {
 			selected--;
 		} else if (index == selected) {

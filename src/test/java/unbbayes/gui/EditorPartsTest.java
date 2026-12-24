@@ -34,6 +34,7 @@ import javax.swing.JPanel;
 import javax.swing.JPopupMenu;
 import javax.swing.LookAndFeel;
 import javax.swing.SwingUtilities;
+import javax.swing.ToolTipManager;
 import javax.swing.UIManager;
 
 import org.junit.After;
@@ -215,6 +216,28 @@ public class EditorPartsTest {
 		tool.setWordShown(true);
 		assertEquals("Available when the answer is ready", tool.getToolTipText(null));
 		assertEquals("Delete", tool.getAccessibleContext().getAccessibleName());
+	}
+
+	/** Swing asks a component for its tooltip only while it is registered, and a null text ends that. */
+	@Test
+	public void aToolWhoseReasonIsGoneStillShowsItsWord() {
+		WordTool tool = WordTool.action(new Box(0), "Delete");
+		tool.setWordShown(false);
+		tool.setToolTipText("Available when the answer is ready");
+		tool.setToolTipText(null);
+		assertEquals("Delete", tool.getToolTipText(null));
+		assertTrue(java.util.Arrays.asList(tool.getMouseListeners()).contains(ToolTipManager.sharedInstance()));
+	}
+
+	@Test
+	public void aRemovedTabsComponentCanBeUsedElsewhere() {
+		TextTabs tabs = tabs(Locale.ENGLISH, "Model", "Variables");
+		Component chosen = tabs.getComponentAt(0);
+		Component other = tabs.getComponentAt(1);
+		tabs.removeTab(1);
+		assertTrue(other.isVisible());
+		tabs.removeTab(0);
+		assertTrue(chosen.isVisible());
 	}
 
 	@Test
