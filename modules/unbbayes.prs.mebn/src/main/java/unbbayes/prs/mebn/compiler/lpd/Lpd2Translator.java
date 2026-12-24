@@ -374,7 +374,7 @@ public final class Lpd2Translator {
 		return new Lpd2Tree.Row(0, 0, !one && !(rest && lessThanOne), entries);
 	}
 
-	/** @return whether each state of the row has UNIFORM(), once */
+	/** @return whether each state that the row names has UNIFORM(), once; true if it names none */
 	private boolean isAllUniform(LpdTree.Row row) {
 		Set<String> states = new HashSet<String>();
 		for (LpdTree.Entry entry : row.entries) {
@@ -383,7 +383,7 @@ public final class Lpd2Translator {
 				return false;
 			}
 		}
-		return !states.isEmpty();
+		return true;
 	}
 
 	private static boolean isUniform(Expression e) {
