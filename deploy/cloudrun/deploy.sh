@@ -246,13 +246,13 @@ signs_in() {
   [ "$(setting "$1" UNBBAYES_WEB_AUTH_MODE | tr -d ' ' | tr '[:upper:]' '[:lower:]')" = on ]
 }
 
-# A database's host and name, the same for the two ways Neon writes its host (with and without -pooler).
+# A database's server and name. Only the first part of the host counts, without -pooler: at Neon it names the server, whatever
+# follows it. Two servers that share it look like one, which errs on the safe side.
 database_of() {
-  local address="${1#jdbc:postgresql://}"
+  local address="${1#jdbc:postgresql://}" server
   address="${address%%\?*}"
-  address="${address/-pooler/}"
-  address="${address/:5432\//\/}"
-  tr '[:upper:]' '[:lower:]' <<< "$address"
+  server="${address%%[.:/]*}"
+  tr '[:upper:]' '[:lower:]' <<< "${server%-pooler}/${address#*/}"
 }
 
 # info <address> <field>: a field of a server's /api/info; empty when it doesn't answer.
@@ -326,6 +326,15 @@ if [ -n "$PROMOTE" ]; then
       live="$(settings_of "$live_revision")"
       if [ "$(database_of "$(setting "$promoted" SPRING_DATASOURCE_URL)")" != "$(database_of "$(setting "$live" SPRING_DATASOURCE_URL)")" ]; then
         echo "refusing: tag \"$PROMOTE\" doesn't use the live database." >&2
+        exit 1
+      fi
+      # Two previews of one release may differ: made before and after sign-in went on, or with two end dates.
+      if signs_in "$live" && ! signs_in "$promoted"; then
+        echo "refusing: sign-in is on for everybody, and tag \"$PROMOTE\" would turn it off. Make the preview again: it then keeps sign-in." >&2
+        exit 1
+      fi
+      if signs_in "$live" && [ "$(setting "$promoted" UNBBAYES_WEB_AUTH_LEGACY_GRACE_END)" != "$(setting "$live" UNBBAYES_WEB_AUTH_LEGACY_GRACE_END)" ]; then
+        echo "refusing: tag \"$PROMOTE\" would change the date that people were told for networks from before accounts. Make the preview again." >&2
         exit 1
       fi
     fi
@@ -415,8 +424,13 @@ if [ -n "$PREVIEW" ]; then
       signed_in=1
       check_live_keeps_networks_private
       # A wrong year deletes networks (docs/developer/web-hosting.md). People get 90 days; a few more, since the go comes later.
-      # A date from an earlier time with sign-in on stays: people were told that one.
+      # A date from an earlier time with sign-in on stays, since people were told that one, but not once it has come: the preview
+      # itself would delete networks a minute after it starts.
       days=$(($(day_number "$GRACE_END") - $(day_number "$(date -u +%Y-%m-%d)")))
+      if [ "$days" -lt 1 ]; then
+        echo "refusing: GRACE_END $GRACE_END has come already, so old networks would be deleted at once. Give a new date." >&2
+        exit 1
+      fi
       if [ "$GRACE_END" != "$(setting "$live" UNBBAYES_WEB_AUTH_LEGACY_GRACE_END)" ] && { [ "$days" -lt 90 ] || [ "$days" -gt 100 ]; }; then
         echo "refusing: GRACE_END $GRACE_END is $days days from now. It must be 90 days after sign-in goes on (90 to 100 from today)." >&2
         exit 1

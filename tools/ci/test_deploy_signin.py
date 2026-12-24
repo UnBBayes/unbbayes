@@ -277,8 +277,9 @@ class SignInDeployTest(unittest.TestCase):
                       result.stdout)
 
     def test_the_end_date_is_90_days_away(self):
-        for wrong in (in_days(89), in_days(101), in_days(-275), in_days(456)):
+        for wrong in (in_days(89), in_days(101), in_days(456)):
             self.refused("It must be 90 days", PREVIEW="v120", SIGN_IN="on", GRACE_END=wrong, LIVE_DATABASE="1")
+        self.refused("has come already", PREVIEW="v120", SIGN_IN="on", GRACE_END=in_days(-275), LIVE_DATABASE="1")
         for wrong in ("", "2027-13-01T00:00:00Z", "2027-04-01", "2027-04-01T00:00:00Z|X=1"):
             self.refused("needs GRACE_END", PREVIEW="v120", SIGN_IN="on", GRACE_END=wrong, LIVE_DATABASE="1")
         for right in (90, 100):
@@ -291,6 +292,14 @@ class SignInDeployTest(unittest.TestCase):
         self.works(PREVIEW="v121", LIVE_DATABASE="1")
         self.assertEqual(in_days(40), self.latest()["env"]["UNBBAYES_WEB_AUTH_LEGACY_GRACE_END"], "kept while sign-in is off")
         self.works(PREVIEW="v122", SIGN_IN="on", GRACE_END=in_days(40), LIVE_DATABASE="1")
+
+    def test_an_end_date_that_has_come_is_refused_even_if_people_were_told_it(self):
+        for days in (0, -1, -30):
+            state = self.state()
+            state["revisions"][0]["env"]["UNBBAYES_WEB_AUTH_LEGACY_GRACE_END"] = in_days(days)
+            self.write(state)
+            self.refused("has come already", PREVIEW="v120", SIGN_IN="on", GRACE_END=in_days(days), LIVE_DATABASE="1")
+        self.works(PREVIEW="v120", SIGN_IN="on", GRACE_END=in_days(91), LIVE_DATABASE="1")
 
     def test_the_days_are_counted_right(self):
         script = (CLOUDRUN / "deploy.sh").read_text()
@@ -325,11 +334,26 @@ class SignInDeployTest(unittest.TestCase):
         self.write(state)
         self.refused("doesn't use the live database", PROMOTE="v120")
 
+    def test_a_preview_from_before_sign_in_went_on_does_not_turn_it_off(self):
+        self.works(PREVIEW="v121", LIVE_DATABASE="1")
+        self.turn_on()
+        self.refused("would turn it off", PROMOTE="v121")
+        self.works(PREVIEW="v121", LIVE_DATABASE="1")
+        self.works(PROMOTE="v121")
+        self.assertEqual("on", self.latest()["env"]["UNBBAYES_WEB_AUTH_MODE"])
+
+    def test_a_second_preview_does_not_change_the_date_people_were_told(self):
+        self.works(PREVIEW="v121", SIGN_IN="on", GRACE_END=in_days(95), LIVE_DATABASE="1")
+        self.turn_on()
+        self.refused("would change the date that people were told", PROMOTE="v121")
+
     # --- The database ---
 
     def test_nothing_starts_on_the_live_database_without_its_own_switch(self):
         same = LIVE_DB.replace("ep-live-1.", "EP-live-1-pooler.").replace("/unbbayes", ":5432/unbbayes")
-        for env in ({"PREVIEW": "v120"}, {"PREVIEW": "signin"}, {"PREVIEW": "signin", "DATABASE_URL": same, "DATABASE_USER": "u"},
+        longer = LIVE_DB.replace("ep-live-1.", "ep-live-1.c-2.")
+        for env in ({"PREVIEW": "signin", "DATABASE_URL": longer, "DATABASE_USER": "u"},
+                    {"PREVIEW": "v120"}, {"PREVIEW": "signin"}, {"PREVIEW": "signin", "DATABASE_URL": same, "DATABASE_USER": "u"},
                     {"DATABASE_URL": same, "DATABASE_USER": "u"}):
             self.refused("Rommel made a restore point", **env)
             result, _ = self.deploy(**env)

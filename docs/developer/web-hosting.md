@@ -150,7 +150,8 @@ workflow made the draft, Rommel published it).
     PROJECT=unbbayes PROMOTE=v110 deploy/cloudrun/deploy.sh
     ```
 
-    It first checks that the tag serves the release you have checked out (#1874) and uses the live database. Then it sends
+    It first checks that the tag serves the release you have checked out (#1874), uses the live database, and leaves sign-in
+    and its end date as they are for visitors, unless the preview was made to turn sign-in on. Then it sends
     100% of traffic to the tag and prints the rollback line for the revision that had it. The promoted
     revision keeps the preview's URL among its allowed origins. That URL serves the same revision, so it opens
     nothing new.
@@ -284,7 +285,7 @@ PROJECT=unbbayes PROMOTE=v120 deploy/cloudrun/deploy.sh
 ```
 
 `GRACE_END` is when networks from before accounts stop opening by their link, 90 days after sign-in goes on. The script refuses
-a date less than 90 or more than 100 days away. It also sets `UNBBAYES_WEB_ALLOW_DELETE=with-sign-in` and one instance. Later
+a date less than 90 or more than 100 days away; a date that people were told before may stay until it has come. It also sets `UNBBAYES_WEB_ALLOW_DELETE=with-sign-in` and one instance. Later
 previews keep sign-in as it is on the live service, so they need neither setting. #1353 lists what must be true before this.
 
 ## Turning sign-in on: deleting comes with it
