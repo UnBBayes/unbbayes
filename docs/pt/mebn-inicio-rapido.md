@@ -86,8 +86,8 @@ clique em **Executar Query**.
 O UnBBayes monta a *rede bayesiana específica da situação* (SSBN) para a pergunta e a compila. A resposta é o
 último nó da árvore à esquerda, **DangerToSelf__ST0_T0**:
 
-![A SSBN compilada; a árvore à esquerda termina com DangerToSelf__ST0_T0, Un 74,58%](../assets/tutorials/mebn-pt/light/06-ssbn.png#only-light)
-![A SSBN compilada; a árvore à esquerda termina com DangerToSelf__ST0_T0, Un 74,58%](../assets/tutorials/mebn-pt/dark/06-ssbn.png#only-dark)
+![A SSBN compilada; a árvore à esquerda termina com DangerToSelf__ST0_T0, Un 74,51%](../assets/tutorials/mebn-pt/light/06-ssbn.png#only-light)
+![A SSBN compilada; a árvore à esquerda termina com DangerToSelf__ST0_T0, Un 74,51%](../assets/tutorials/mebn-pt/dark/06-ssbn.png#only-dark)
 
 | Nó | Estado | Probabilidade |
 |---|---|---|

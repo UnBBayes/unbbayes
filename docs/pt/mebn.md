@@ -141,8 +141,8 @@ O UnBBayes monta a SSBN: um nó para cada variável aleatória de cada entidade 
 as evidências inseridas (um visto verde), e a compila. O nó da pergunta, **DangerToSelf__ST0_T0**, é o último
 da árvore à esquerda.
 
-![A SSBN compilada: nós como ZoneNature__Z1, DistFromOwn__ST2_T0, StarshipClass__ST2 com suas probabilidades; a árvore à esquerda termina com DangerToSelf__ST0_T0, Un 74,58%](../assets/tutorials/mebn-pt/light/06-ssbn.png#only-light)
-![A SSBN compilada: nós como ZoneNature__Z1, DistFromOwn__ST2_T0, StarshipClass__ST2 com suas probabilidades; a árvore à esquerda termina com DangerToSelf__ST0_T0, Un 74,58%](../assets/tutorials/mebn-pt/dark/06-ssbn.png#only-dark)
+![A SSBN compilada: nós como ZoneNature__Z1, DistFromOwn__ST2_T0, StarshipClass__ST2 com suas probabilidades; a árvore à esquerda termina com DangerToSelf__ST0_T0, Un 74,51%](../assets/tutorials/mebn-pt/light/06-ssbn.png#only-light)
+![A SSBN compilada: nós como ZoneNature__Z1, DistFromOwn__ST2_T0, StarshipClass__ST2 com suas probabilidades; a árvore à esquerda termina com DangerToSelf__ST0_T0, Un 74,51%](../assets/tutorials/mebn-pt/dark/06-ssbn.png#only-dark)
 
 O perigo é *Un*acceptable (inaceitável) com 74,51 % (coluna **Situação 1** abaixo). O potencial de dano de
 cada outra nave explica por quê: ST2 é uma nave de guerra camuflada ao alcance de torpedos (100 %), ST4 está
@@ -252,8 +252,8 @@ rede bayesiana.
    **DangerToSelf** com **ST0** e **T0**. Depois de alguns segundos a SSBN aparece, sem alerta, e
    **DangerToSelf__ST0_T0** fica perto da resposta exata do passo 3.
 
-    ![A SSBN das naves com amostragem de Gibbs: na lista, DangerToSelf__ST0_T0 Hi 13,92%, Low 4,52%, Medium 7,15%, Un 74,4%; sem alerta](../assets/tutorials/mebn-gibbs-pt/light/03-starship.png#only-light)
-    ![A SSBN das naves com amostragem de Gibbs: na lista, DangerToSelf__ST0_T0 Hi 13,92%, Low 4,52%, Medium 7,15%, Un 74,4%; sem alerta](../assets/tutorials/mebn-gibbs-pt/dark/03-starship.png#only-dark)
+    ![A SSBN das naves com amostragem de Gibbs: na lista, DangerToSelf__ST0_T0 Hi 13,77%, Low 4,46%, Medium 7,03%, Un 74,74%; sem alerta](../assets/tutorials/mebn-gibbs-pt/light/03-starship.png#only-light)
+    ![A SSBN das naves com amostragem de Gibbs: na lista, DangerToSelf__ST0_T0 Hi 13,77%, Low 4,46%, Medium 7,03%, Un 74,74%; sem alerta](../assets/tutorials/mebn-gibbs-pt/dark/03-starship.png#only-dark)
 
 | Consulta | Nó = estado | Gibbs | Exato | Gibbs avisa |
 |---|---|---|---|---|

@@ -84,8 +84,8 @@ arrow. Choose **ST0** (our starship) and **T0** (the first time step), and click
 UnBBayes builds the *situation-specific Bayesian network* (SSBN) for the question and compiles it. The answer
 is the last node of the tree on the left, **DangerToSelf__ST0_T0**:
 
-![The SSBN, compiled; the tree on the left ends with DangerToSelf__ST0_T0, Un 74.58%](../assets/tutorials/mebn/light/06-ssbn.png#only-light)
-![The SSBN, compiled; the tree on the left ends with DangerToSelf__ST0_T0, Un 74.58%](../assets/tutorials/mebn/dark/06-ssbn.png#only-dark)
+![The SSBN, compiled; the tree on the left ends with DangerToSelf__ST0_T0, Un 74.51%](../assets/tutorials/mebn/light/06-ssbn.png#only-light)
+![The SSBN, compiled; the tree on the left ends with DangerToSelf__ST0_T0, Un 74.51%](../assets/tutorials/mebn/dark/06-ssbn.png#only-dark)
 
 | Node | State | Probability |
 |---|---|---|
