@@ -22,10 +22,15 @@ They are in the folder `.unbbayes` in your home folder: `~/.unbbayes` on macOS a
 | `config.cfg` | the list in **File > Recent Files**, up to 10 files | when you quit |
 | `plugins/` | plug-ins you add for yourself (from version 4.51.0) | made on the first start; you fill it |
 | `examples/gallery/` | the models you download with **File > Get All Gallery Models...**, unless you choose another folder | when you download them |
+| `lessons/` | the networks of the [assistant's lessons](../user-guide/assistant.md#learn-with-a-lesson), with your changes if you saved them | when you start a lesson: a new copy replaces the one there |
 | `assistant.properties` | the assistant's provider, model and **API key** | when you save the assistant's setup |
 | `mln.properties` | the database of the [Markov logic](../tutorials/mln.md) plug-in, with its password | you write it |
 
-Other plug-ins may keep files of their own in the same folder.
+Other plug-ins may keep files of their own in the same folder, such as the MEBN Learning plug-in's list of runs,
+`mebn-learning-runs.jsonl`.
+
+To keep a lesson's network that you changed, save it in another folder with **File > Save as...**. Starting that lesson
+again replaces the copy in `lessons/`.
 
 !!! warning "Two of these files can hold secrets"
     `assistant.properties` can hold an API key and `mln.properties` a database password. Leave them out when you
@@ -36,7 +41,7 @@ to its jar, if there is one, and never writes to that copy.
 
 ## Choices kept by Java
 
-These are kept in Java's own preferences, not in `.unbbayes`:
+These, among others, are kept in Java's own preferences, not in `.unbbayes`:
 
 - the theme (**View > Look and Feel**);
 - the grid (**View > Show Grid**);
@@ -70,5 +75,8 @@ The options that go after the jar, such as `-gui` and `-n`, are in
 ## Start again without your settings
 
 To clear the list of recent files, quit UnBBayes and delete `config.cfg`. The next time you quit, UnBBayes writes a
-new one. Don't delete the whole `.unbbayes` folder unless you also want to lose your plug-ins, downloaded models and
-API key.
+new one.
+
+Don't delete the whole `.unbbayes` folder unless you want to lose everything in it: your plug-ins, the models you
+downloaded, the lesson networks you changed, your API key, the database settings in `mln.properties` and the files of
+other plug-ins.

@@ -22,10 +22,15 @@ Eles ficam na pasta `.unbbayes`, dentro da sua pasta pessoal: `~/.unbbayes` no m
 | `config.cfg` | a lista de **Arquivo > Arquivos Recentes**, com até 10 arquivos | quando você sai |
 | `plugins/` | os plug-ins que você instala só para você (a partir da versão 4.51.0) | a pasta é criada no primeiro início; você põe os plug-ins |
 | `examples/gallery/` | os modelos que você baixa com **Arquivo > Baixar todos os modelos da galeria...**, se não escolher outra pasta | quando você os baixa |
+| `lessons/` | as redes das [lições do assistente](assistente.md#aprenda-com-uma-lição), com as suas mudanças, se você as salvou | quando você começa uma lição: uma cópia nova substitui a que estava lá |
 | `assistant.properties` | o provedor, o modelo e a **chave de API** do assistente | quando você salva a configuração do assistente |
 | `mln.properties` | o banco de dados do plug-in de [lógica de Markov](mln.md), com a senha | você mesmo escreve |
 
-Outros plug-ins podem guardar arquivos próprios na mesma pasta.
+Outros plug-ins podem guardar arquivos próprios na mesma pasta, como a lista de execuções do plug-in MEBN Learning,
+`mebn-learning-runs.jsonl`.
+
+Para ficar com a rede de uma lição que você mudou, salve-a em outra pasta com **Arquivo > Salvar como...**. Começar a
+mesma lição de novo substitui a cópia que está em `lessons/`.
 
 !!! warning "Dois desses arquivos podem guardar segredos"
     O `assistant.properties` pode ter uma chave de API, e o `mln.properties`, a senha de um banco de dados. Deixe os
@@ -36,7 +41,7 @@ O `config.cfg` não é um arquivo de texto, então não dá para editá-lo. Se v
 
 ## Escolhas guardadas pelo Java
 
-Estas ficam nas preferências do próprio Java, e não em `.unbbayes`:
+Estas, entre outras, ficam nas preferências do próprio Java, e não em `.unbbayes`:
 
 - o tema (**Exibir > Tema**);
 - a grade (**Exibir > Mostrar Grade**);
@@ -71,5 +76,8 @@ As opções que vêm depois do jar, como `-gui` e `-n`, estão em
 ## Começar de novo sem suas configurações
 
 Para limpar a lista de arquivos recentes, saia do UnBBayes e apague o `config.cfg`. Na próxima vez que você sair, o
-UnBBayes grava um novo. Não apague a pasta `.unbbayes` inteira, a não ser que também queira perder seus plug-ins, os
-modelos baixados e a chave de API.
+UnBBayes grava um novo.
+
+Não apague a pasta `.unbbayes` inteira, a não ser que queira perder tudo o que está nela: seus plug-ins, os modelos
+baixados, as redes das lições que você mudou, a chave de API, o banco de dados configurado em `mln.properties` e os
+arquivos de outros plug-ins.
