@@ -49,6 +49,8 @@ async function reserveCreations(count: number) {
 // makes is noted (id and owner token, from the browser's storage), deleted at the end where the server allows it,
 // and the count in /api/info before and after is compared. A run that grew the store fails, unless
 // PREVIEW_ALLOW_GROWTH=1 says that is expected (a throwaway preview). The counts go to store-count-<browser>.json.
+// With PREVIEW_STORE_URL the run creates its networks on PREVIEW_URL, a gate copy with a database of its own (#2247),
+// and the counts are those of the other server, the live one: they prove that the run left nothing there.
 interface Made { id: string; token?: string }
 const made: Made[] = [];
 let countBefore: number | null = null;
@@ -74,8 +76,11 @@ async function storeCount(baseURL: string): Promise<{ count: number | null; limi
   return { count: info.networkCount ?? null, limit: info.networkLimit ?? null, deleteAllowed: info.deleteAllowed ?? false };
 }
 
+/** The server whose store must not grow. */
+const storeOf = (baseURL: string) => process.env.PREVIEW_STORE_URL || baseURL;
+
 test.beforeAll(async ({}, testInfo) => {
-  countBefore = (await storeCount(testInfo.project.use.baseURL!)).count;
+  countBefore = (await storeCount(storeOf(testInfo.project.use.baseURL!))).count;
 });
 
 test.afterEach(async ({ context }) => {
@@ -95,14 +100,20 @@ test.afterAll(async ({}, testInfo) => {
       deleted += answer.status === 204 ? 1 : 0;
     }
   }
-  const after = await storeCount(baseURL);
+  const store = storeOf(baseURL);
+  const elsewhere = new URL(store).origin !== new URL(baseURL).origin;
+  const after = await storeCount(store);
   const grew = countBefore !== null && after.count !== null ? after.count - countBefore : null;
   mkdirSync(SHOTS, { recursive: true });
   writeFileSync(`${SHOTS}/store-count-${testInfo.project.name}.json`, JSON.stringify({
-    project: testInfo.project.name, url: baseURL, countBefore, countAfter: after.count, limit: after.limit,
+    project: testInfo.project.name, url: store, ranOn: baseURL, countBefore, countAfter: after.count, limit: after.limit,
     created: made.length, deleted, deleteAllowed: before.deleteAllowed, grew,
   }, null, 2));
-  console.log(`store: ${countBefore} before, ${after.count} after (limit ${after.limit}); this run made ${made.length}, deleted ${deleted}`);
+  console.log(`store of ${store}: ${countBefore} before, ${after.count} after (limit ${after.limit}); this run made ${made.length}, deleted ${deleted}`);
+  if (grew !== null && grew > 0 && elsewhere) {
+    throw new Error(`the store of ${store} grew by ${grew} during this run, which made its ${made.length} network(s) on ${baseURL}. `
+      + 'A visitor may have made one there: run again, and look closer if it grows each time.');
+  }
   if (grew !== null && grew > 0 && process.env.PREVIEW_ALLOW_GROWTH !== '1') {
     throw new Error(`this run left ${grew} network(s) in the server's store: it made ${made.length}, deleted ${deleted} (`
       + (before.deleteAllowed ? 'an unedited example copy cannot be deleted, and a deleted network counts until the purge' : 'deleting is off there')

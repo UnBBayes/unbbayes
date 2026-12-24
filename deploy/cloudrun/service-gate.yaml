@@ -1,0 +1,97 @@
+# The gate copy of the web version (#2247): for the release gate's flows that create networks. The server runs as in
+# service.yaml, next to an empty PostgreSQL in the same instance; both are gone when the service is deleted. It must
+# never name the live database, its user or its secret. deploy/cloudrun/deploy.sh (GATE=1) fills in the ${...} values.
+# Keep the server's settings the same as service.yaml: tools/ci/test_deploy_cloudrun.py compares them.
+apiVersion: serving.knative.dev/v1
+kind: Service
+metadata:
+  name: unbbayes-web-gate
+  annotations:
+    run.googleapis.com/ingress: all
+spec:
+  template:
+    metadata:
+      annotations:
+        # one instance: each would have a database of its own
+        autoscaling.knative.dev/maxScale: "1"
+        autoscaling.knative.dev/minScale: "0"
+        run.googleapis.com/sessionAffinity: "true"
+        # CPU only while a request (or an open WebSocket) is being served
+        run.googleapis.com/cpu-throttling: "true"
+        run.googleapis.com/startup-cpu-boost: "true"
+        run.googleapis.com/execution-environment: gen2       # a full Linux kernel, for PostgreSQL's shared memory
+        run.googleapis.com/container-dependencies: '{"server":["database"]}'
+    spec:
+      # An account without any role: this copy could not read the live database's password even if it tried.
+      serviceAccountName: ${GATE_ACCOUNT}
+      containerConcurrency: 80
+      timeoutSeconds: 3600        # WebSockets last up to 60 minutes; the editor reconnects
+      containers:
+        - name: server
+          image: ${IMAGE}
+          ports:
+            - containerPort: 8080
+          resources:
+            limits:
+              memory: 1Gi
+              cpu: "1"
+          env:
+            - name: SPRING_PROFILES_ACTIVE
+              value: postgres
+            - name: SERVER_ADDRESS
+              value: 0.0.0.0
+            - name: UNBBAYES_WEB_ALLOW_REMOTE      # #1263's guard: this deploy is meant to be public
+              value: "true"
+            - name: UNBBAYES_WEB_EXPOSURE_ACK      # empty: the image sets "container", but this port is public, so keep the start-up warning (#2181)
+              value: ""
+            - name: UNBBAYES_WEB_ALLOWED_ORIGINS    # the page's own origin may open the WebSocket, whatever the proxy forwards (#1866)
+              value: ${GATE_URL}
+            - name: UNBBAYES_WEB_TRUST_PROXY       # per-client limits use X-Forwarded-For (#1263)
+              value: "true"
+            - name: UNBBAYES_WEB_ALLOW_DELETE        # no sign-in: nobody may delete others' networks (#1261)
+              value: "false"
+            - name: UNBBAYES_WEB_LIST_NETWORKS       # no sign-in: a network is as private as its id, so the list shows only the gallery (#1332)
+              value: gallery
+            - name: UNBBAYES_WEB_API_V1_ENABLED      # no sign-in yet: REST v1 stays off here until Web 1.2.0 brings login (ADR #1315 section 7, #1463)
+              value: "false"
+            - name: UNBBAYES_WEB_LIMITS_STORAGE_BYTES   # Neon's free plan holds 0.5 GB
+              value: "400000000"
+            - name: UNBBAYES_WEB_LIMITS_NETWORKS         # the default 200 filled up with our own gate and test networks on 2026-12-16 (#2154); raised to 1000 by Rommel's go
+              value: "1000"
+            - name: SPRING_DATASOURCE_URL
+              value: jdbc:postgresql://127.0.0.1:5432/unbbayes
+            - name: SPRING_DATASOURCE_USERNAME
+              value: unbbayes
+            - name: SPRING_DATASOURCE_PASSWORD
+              value: ${GATE_PASSWORD}
+            # The server waits for the database by itself: Cloud Run's documentation does not say that a probe reaches a
+            # container that listens on 127.0.0.1 only, and one that did not would stop every start.
+            - name: SPRING_FLYWAY_CONNECT_RETRIES
+              value: "30"
+            - name: SPRING_FLYWAY_CONNECT_RETRIES_INTERVAL
+              value: 2s
+          startupProbe:
+            httpGet:
+              path: /actuator/health/readiness
+            periodSeconds: 5
+            failureThreshold: 36
+          livenessProbe:
+            httpGet:
+              path: /actuator/health/liveness
+            periodSeconds: 30
+        - name: database
+          image: docker.io/library/postgres:17-alpine@sha256:af0fdbc877fc571fd90e131fc083cd84b6ab35e2123a34192592c016cffb8428
+          # Its data is in the container's file system, which is memory and counts towards the limit below. Nothing has to
+          # survive a crash, so it does not wait for the disk.
+          args: ["-c", "listen_addresses=127.0.0.1", "-c", "fsync=off", "-c", "max_wal_size=64MB", "-c", "min_wal_size=32MB"]
+          resources:
+            limits:
+              memory: 512Mi
+              cpu: "1"
+          env:
+            - name: POSTGRES_DB
+              value: unbbayes
+            - name: POSTGRES_USER
+              value: unbbayes
+            - name: POSTGRES_PASSWORD
+              value: ${GATE_PASSWORD}
