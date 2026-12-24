@@ -199,7 +199,7 @@ class ProtegeOntology implements ModelOntology {
 			return;
 		}
 		throw new ImportRefusedException(ImportRefusedException.Reason.OTHER_FOLDER, 
-				beside.getFolder() == null ? model.toString() : beside.getFolder().getPath());
+				beside.getFolder() == null ? null : beside.getFolder().getPath());
 	}
 
 	@Override

@@ -198,7 +198,7 @@ class Prowl2Ontology implements ModelOntology {
 			return;
 		}
 		throw new ImportRefusedException(ImportRefusedException.Reason.OTHER_FOLDER,
-				"file".equals(model.getScheme()) ? new File(model.toURI()).getParent() : model.toString());
+				"file".equals(model.getScheme()) ? new File(model.toURI()).getParent() : null);
 	}
 
 	@Override
