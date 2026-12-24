@@ -160,6 +160,29 @@ class ShareLinkTest {
 		own.ws.abort();
 	}
 
+	/** Without a limit, one address could add a grant with every request (#1349). */
+	@Test
+	void aLinkIsOpenInAThousandBrowsersAtMost() throws Exception {
+		TestBrowser owner = signedIn("Ana");
+		String id = create(owner);
+		JSONObject link = share(owner, id, "viewer", null);
+		TestBrowser reader = visitor();
+		assertEquals(200, redeem(reader, link).statusCode());
+		String more = "INSERT INTO link_grants (id, share_link_id, holder_hash, created_at, expires_at) SELECT gen_random_uuid(),"
+				+ " ?::uuid, ?::text || n, now(), now() + ?::interval FROM generate_series(1, ?) n";
+		jdbc.update(more, link.getString("id"), "over", "-1 minute", 1000);
+		jdbc.update(more, link.getString("id"), "open", "1 day", 998);
+		assertEquals(200, redeem(visitor(), link).statusCode(), "the last place; grants that are over take none");
+
+		HttpResponse<String> full = redeem(visitor(), link);
+		assertEquals("400 not_allowed", code(full));
+		assertTrue(full.body().contains("Ask the network's owner for a new link."), full.body());
+		assertTrue(full.headers().allValues("set-cookie").stream().noneMatch(c -> c.startsWith(GrantCookies.NAME)), "no cookie");
+		assertEquals(200, redeem(reader, link).statusCode(), "who has it open can open it again");
+		assertEquals(200, reader.send("GET", "/api/networks/" + id, null).statusCode());
+		assertEquals(200, redeem(visitor(), share(owner, id, "viewer", null)).statusCode(), "a new link has its own places");
+	}
+
 	/** A guest too: on somebody else's network they are the link's holder, with neither their name nor their limits. */
 	@Test
 	void anEditorsLinkLetsAVisitorAndAGuestEditUnderTheLinksName() throws Exception {

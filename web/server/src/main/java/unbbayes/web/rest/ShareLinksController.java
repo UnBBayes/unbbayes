@@ -186,6 +186,8 @@ public class ShareLinksController {
 			+ "or when nobody is signed in, by a cookie that lasts as long as the link, and at most 90 days. Opening the link "
 			+ "again starts the 90 days again.")
 	@ApiResponse(responseCode = "200", description = "The network, and what the link allows there")
+	@ApiResponse(responseCode = "400", description = "1000 browsers have the link open already (code not_allowed)",
+			content = @Content(schema = @Schema(implementation = ApiError.class)))
 	@ApiResponse(responseCode = "404", description = "No link that works has this token (code unknown_link)",
 			content = @Content(schema = @Schema(implementation = ApiError.class)))
 	@ApiResponse(responseCode = "429", description = "Too many links opened from this address (code rate_limited)",
@@ -200,7 +202,7 @@ public class ShareLinksController {
 					.retryAfter((wait + 999) / 1000);
 		}
 		GrantCookies.Holder holder = GrantCookies.holderOf(caller(http), http);
-		ShareLinks.Opened opened = links.open(request.token(), holder.hash()).orElseThrow(() -> ApiException.of(
+		ShareLinks.Opened opened = call(() -> links.open(request.token(), holder.hash())).orElseThrow(() -> ApiException.of(
 				ErrorCodes.UNKNOWN_LINK, "this link does not work", "It may have been revoked, or be over. Ask for a new one."));
 		GrantCookies.send(response, holder, opened.holderEnds());
 		return ResponseEntity.ok().cacheControl(CacheControl.noStore())
