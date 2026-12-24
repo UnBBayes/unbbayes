@@ -21,8 +21,10 @@ def expit(x):
     return 1 / (1 + math.exp(-x))
 
 
-def made_up(chance, seed=1, runs=1, tier="mid-open"):
-    """T1 lines of the first 210 questions, with right answers drawn by `chance(arm, query)`."""
+def made_up(chance, seed=1, runs=1, tier="mid-open", provider=None):
+    """T1 lines of the first 210 questions, with right answers drawn by `chance(arm, query)`. The provider is a closed model's
+    in the frontier tier, and Ollama in the others, unless given."""
+    provider = provider or ("anthropic" if tier == "frontier" else "ollama")
     rng = random.Random(seed)
     with open(os.path.join(HERE, "t1-manifest.json")) as f:
         manifest = json.load(f)
@@ -34,7 +36,7 @@ def made_up(chance, seed=1, runs=1, tier="mid-open"):
         net = networks[q["network"]]
         for arm in ("no-tools", "mcp"):
             for run in range(1, runs + 1):
-                lines.append({"model_id": "made-up:1b", "provider": "ollama", "access_date": "2026-12-24", "client": "r1-harness",
+                lines.append({"model_id": "made-up:1b", "provider": provider, "access_date": "2026-12-24", "client": "r1-harness",
                               "client_version": "1", "server_version": "mcp-v1.3.0", "task": "T1", "arm": arm, "seed": run,
                               "tier": tier, "freeze_sha": "a" * 40, "item": q["id"], "network": q["network"],
                               "query_width": q["width"], "findings": q["findings"], "treewidth": net["treewidth"],
@@ -51,7 +53,7 @@ def filled(lines):
     out = list(lines)
     for arm in sorted(set(arms.PRIMARY) - {"engine"}):
         code = {"sandbox": "sandbox-exec/" + "0" * 64} if arm in results.CODE_ARMS else {}
-        for seed, _, item in runner.schedule(runner.item_ids("T1"), lines[0]["tier"] == "frontier"):
+        for seed, _, item in runner.schedule(runner.item_ids("T1"), analysis_h2.closed(lines[0])):
             if (arm, seed, item) not in there:
                 like = there.get((arm, 1, item)) or there["mcp", 1, item]
                 out.append(dict(like, arm=arm, seed=seed, **code))

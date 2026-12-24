@@ -122,11 +122,21 @@ class H1(unittest.TestCase):
             self.assertTrue(analysis_h1.report(full, blocks=1)["h1_holds"])         # its second block was dropped
 
     def test_a_closed_model_needs_its_three_runs(self):
-        full = filled(made_up({"no-tools": 0.4, "mcp": 1.0, "pgmpy-code": 1.0}, tier="frontier"))
-        self.assertTrue(analysis_h1.report(full)["h1_holds"])
-        for report in (analysis_h1.report, test_analysis_h2.analysis_h2.report):
-            with self.assertRaisesRegex(results.ResultError, "has no line yet for 420 of its 630 runs, on 210 questions"):
-                report([l for l in full if l["seed"] == 1])
+        for tier in ("frontier", "mid-open", "small-local"):                # a small closed model isn't a frontier one
+            full = filled(made_up({"no-tools": 0.4, "mcp": 1.0, "pgmpy-code": 1.0}, tier=tier, provider="anthropic"))
+            self.assertTrue(analysis_h1.report(full)["h1_holds"])
+            for report in (analysis_h1.report, test_analysis_h2.analysis_h2.report):
+                with self.assertRaisesRegex(results.ResultError, "has no line yet for 420 of its 630 runs, on 210 questions"):
+                    report([l for l in full if l["seed"] == 1])
+            later_wrong = [dict(l, correct=l["seed"] == 1) if l["arm"] == "mcp" else l for l in full]
+            r = analysis_h1.report(later_wrong)                             # all three runs count, not the first one alone
+            self.assertAlmostEqual(r["versions"]["main"]["against_code"]["difference"], 1 / 3 - 1, delta=0.01)
+            self.assertFalse(r["h1_holds"])
+
+    def test_an_unknown_provider_is_refused(self):
+        full = filled(made_up({"no-tools": 0.4, "mcp": 1.0, "pgmpy-code": 1.0}))
+        with self.assertRaisesRegex(results.ResultError, "unknown provider 'other'"):
+            analysis_h1.report([dict(l, provider="other") for l in full])
 
 
 if __name__ == "__main__":

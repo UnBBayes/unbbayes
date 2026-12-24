@@ -145,6 +145,14 @@ def check_line(line):
         raise results.ResultError("a smoke line is not a result")
 
 
+def closed(line):
+    """Whether the line's model is a closed, paid one, whose three runs all count. The runner goes by the provider, and so does
+    this; the tier doesn't say it: a small closed model isn't in the frontier tier."""
+    if line["provider"] not in models.PROVIDERS:
+        raise results.ResultError("unknown provider %r: is its model a closed one?" % line["provider"])
+    return models.PROVIDERS[line["provider"]].paid
+
+
 def all_in(lines, blocks=None):
     """The T1 lines of the questions this model answers, after checking that its last run is in: nobody looks at a part of a
     model's results. Every primary arm that asks a model must have a line for every run of the runner's schedule: three runs
@@ -155,9 +163,8 @@ def all_in(lines, blocks=None):
     lines = [l for l in lines if l["task"] == "T1"]
     if not lines:
         raise results.ResultError("no T1 lines")
-    paid = lines[0]["tier"] == "frontier"
     in_blocks = [runner.item_ids("T1", b) for b in range(1, (blocks or models.T1_BLOCKS_OF.get(lines[0]["model_id"], 1)) + 1)]
-    due = {(seed, item) for ids in in_blocks for seed, _, item in runner.schedule(ids, paid)}
+    due = {(seed, item) for ids in in_blocks for seed, _, item in runner.schedule(ids, closed(lines[0]))}
     there = {}
     for l in lines:
         there.setdefault(l["arm"], set()).add((l["seed"], l["item"]))
@@ -177,7 +184,7 @@ def observations(lines, excluded_as_wrong=False):
     runs = {}
     for l in lines:
         check_line(l)
-        if l["task"] != "T1" or (l["tier"] != "frontier" and l["seed"] != 1):
+        if l["task"] != "T1" or (l["seed"] != 1 and not closed(l)):
             continue
         if l.get("excluded") and not excluded_as_wrong:
             continue
