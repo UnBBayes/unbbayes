@@ -41,7 +41,7 @@ public class WordTool extends PartButton {
 		super(word, shape, 12.5f, 7, 5, role);
 		this.menu = menu;
 		getAccessibleContext().setAccessibleName(word);
-		ToolTipManager.sharedInstance().registerComponent(this); // the word, when it isn't shown
+		setToolTipText(null);
 		if (menu != null) {
 			addActionListener(e -> menu.show(this, 0, getHeight()));
 		}
@@ -108,6 +108,13 @@ public class WordTool extends PartButton {
 	@Override
 	int widthAfter() {
 		return menu == null ? 0 : UIScale.scale(12); // the arrow and its gap
+	}
+
+	/** @param text more than the word, such as why the tool is off; null for the word alone */
+	@Override
+	public void setToolTipText(String text) {
+		super.setToolTipText(text);
+		ToolTipManager.sharedInstance().registerComponent(this); // null ends it, and the word would have no tooltip
 	}
 
 	/** The tool's own tooltip if it has one, after the word when only the shape shows. */
