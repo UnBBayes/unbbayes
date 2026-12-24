@@ -160,7 +160,7 @@ public class ImportsTabTest {
 			assertEquals("not an address isn't an address.", view.problem.getText());
 			file = new File(folder.getRoot(), "missing.owl");
 			view.addFile.doClick(0);
-			assertTrue(view.problem.getText(), view.problem.getText().contains("missing.owl wasn't imported. It couldn't be read as an ontology. Details: "));
+			assertTrue(view.problem.getText(), view.problem.getText().startsWith("missing.owl wasn't imported. It couldn't be read as an ontology. Details: "));
 			assertFalse(view.problem.getText().contains("\n"));
 			assertEquals(before, rows(view));
 		});
@@ -196,8 +196,11 @@ public class ImportsTabTest {
 			ImportsTab.View view = view();
 			List<String> before = rows(view);
 			view.addFile.doClick(0);
-			assertTrue(view.problem.getText(), view.problem.getText().endsWith("wasn't imported. Put the file in the model's folder, "
-					+ owl.getParent() + ", and import it from there. From another folder, the saved model couldn't be opened again."));
+			assertTrue(view.problem.getText(), view.problem.getText().equals("new.owl wasn't imported. Put the file in the model's folder, "
+					+ owl.getParent() + ", and import it from there. Otherwise the saved model can't be opened again."));
+			assertEquals("new.owl wasn't imported. Save the model first, put the file in the same folder, and import it from there. "
+					+ "Otherwise the saved model can't be opened again.",
+					new ImportRefusedException(ImportRefusedException.Reason.OTHER_FOLDER, null).getWords("new.owl"));
 			assertEquals(before, rows(view));
 			assertFalse(knowsColor(model));
 		});
@@ -259,7 +262,7 @@ public class ImportsTabTest {
 			List<String> before = rows(view);
 			view.addFile.doClick(0);
 			assertTrue(view.problem.getText(), view.problem.getText()
-					.endsWith("new.owl wasn't imported. The ontology in it has no address (IRI), so the model can't name it."));
+					.equals("new.owl wasn't imported. The ontology in it has no address (IRI), so the model can't refer to it."));
 			assertEquals(before, rows(view));
 		});
 	}
