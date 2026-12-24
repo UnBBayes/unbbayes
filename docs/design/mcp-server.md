@@ -26,6 +26,8 @@ ten networks (#742); §5.7 ranks the claims by the strength of the evidence.
   does not fix wrong inputs.
 - **Hybrid works well today.** The model's structure plus data for the numbers comes within 0.01
   of the true-structure ceiling from 1,000 rows on 8 of 10 networks, and within 0.016 on all.
+  Run again through the MCP tools, Sonnet reaches it on all ten. But data alone is now about as good with
+  1,000 rows, because the tools' hill climbing is better than the pilot's (§5.2, #1009).
   With data spread over "business tables" and a read-only SQL tool, Sonnet's networks beat its
   knowledge alone on all 7 networks tested (Haiku on 6). The earlier exception, Ads, was
   run-to-run variance; the arcs the agent loses there follow the layout of the tables (§5.2).
@@ -516,6 +518,52 @@ or failed. Their variable order stays useful: K2 in their order matched Sonnet's
 small models the division of labour is narrower: build the network a piece at a time through
 the tools (#734) rather than in one long reply, and let UnBBayes learn the numbers.
 
+#### The hybrids again, through the MCP tools (2026-12-24, #1009)
+
+The runs above fitted the networks with the evaluation's own code. This run repeats the knowledge and hybrid arms with the
+server's `learn_network` and `fit_cpts`: Claude Haiku 5.5 (`claude-haiku-5-5`) and Claude Sonnet 5.5 (`claude-sonnet-5-5`),
+three runs each on the ten networks. All 60 replies were usable networks. The two models are never pooled. The margin for
+"as good as", 0.01 in mean error, was fixed before the results.
+
+Mean error over the ten networks (lower is better):
+
+| Model | Its own numbers | Hybrid, 100 rows | Data only, 100 | Hybrid, 1,000 | Data only, 1,000 | True arcs, 1,000 |
+|---|---:|---:|---:|---:|---:|---:|
+| Haiku 5.5 | 0.176 | 0.078 | 0.072 | 0.029 | 0.022 | 0.018 |
+| Sonnet 5.5 | 0.166 | 0.071 | 0.072 | 0.022 | 0.022 | 0.018 |
+
+On how many of the ten networks the hybrid is better / as good / worse:
+
+| Model | Rows | Than the model's own numbers | Than data alone | Than the true arcs |
+|---|---:|---:|---:|---:|
+| Haiku 5.5 | 100 | 8 / 1 / 1 | 3 / 4 / 3 | 3 / 4 / 3 |
+| Haiku 5.5 | 1,000 | 9 / 0 / 1 | 1 / 6 / 3 | 0 / 7 / 3 |
+| Haiku 5.5 | 10,000 | 9 / 1 / 0 | 1 / 6 / 3 | 0 / 5 / 5 |
+| Sonnet 5.5 | 100 | 7 / 2 / 1 | 5 / 2 / 3 | 4 / 3 / 3 |
+| Sonnet 5.5 | 1,000 | 9 / 0 / 1 | 2 / 6 / 2 | 0 / 10 / 0 |
+| Sonnet 5.5 | 10,000 | 9 / 1 / 0 | 1 / 8 / 1 | 0 / 9 / 1 |
+
+Every network's numbers are in [`hybrid.md`](../../mcp/eval/results/hybrid.md).
+
+1. **The gain over the model's own numbers holds.** With 1,000 rows, both models' networks answer better on nine of ten
+   networks. The exception is Asia, which both models know by heart.
+2. **With Sonnet, 1,000 rows are enough to answer as well as the true arcs do:** within 0.01 on all ten networks (8 of 10 in
+   the pilot). With Haiku, on seven.
+3. **The gain over data alone is mostly gone at 1,000 rows.** Sonnet's hybrid is clearly better on Child and Insurance only,
+   and worse on Incident and Insurance-perturbed. In the pilot, Asia and Alarm were clear gains too. The change comes from the
+   learner, not from the models: `learn_network` scores hill climbing with BIC, the pilot used BDeu, and BIC finds better arcs
+   here. On Asia with 1,000 rows, the error of data alone fell from 0.041 to 0.014.
+4. **With 100 rows the hybrid helps where the model's numbers follow common sense.** Sonnet's is better than data alone on
+   five of the six original networks and as good on the sixth, Alarm. On three of the four twins, whose numbers were redrawn at
+   random, it is worse.
+5. **The pilot's claim about structure needs a new look.** With 10,000 rows, hill climbing with BIC is now 0 arcs off on Ads (Sonnet:
+   5.3), 2 on Asia (0), and 11 on Incident (6.3) and Child (1.0). On Insurance and Alarm it is still 35 and 45 off (2.7 and 2.0).
+
+*Caveats:* "data only" is the better of K2 and hill climbing, chosen after the fact, which favours it. The rows are drawn from
+the true network, so a learner has it easier than with real data. There are eight questions per network, and three runs show the
+spread, not a confidence interval. The pilot didn't record its exact model names, so its hybrids can differ from these because
+of the model as well as the tools. The data-only arms use no model, so there only the tools changed.
+
 ### 5.3 Experiment 3: one long what-if conversation
 
 Four answers in one reply hardly test coherence. Asked P(x), P(y), P(x|y) and P(y|x) in one
@@ -637,10 +685,13 @@ Ranked by the strength of the evidence, with the caveat that goes with each.
    tables make strong dependencies, hill climbing came close (1–4 arcs on three of them) and beat
    Sonnet once (Incident-perturbed, 1 against 3); public graphs may be partly recalled (on the new
    Ads and Incident, 3–8); the learning baselines are UnBBayes's own, not the best available
-   (#925); Haiku's graphs are clearly worse.
+   (#925); Haiku's graphs are clearly worse. With the BIC score that `learn_network` uses, hill climbing
+   gets much closer on the small networks, and has no arc wrong on Ads (§5.2, #1009).
 3. **Hybrid (the model's graph, the data's numbers) reaches the ceiling from about 1,000 rows.**
    Within 0.01 of the true-structure fit on 8 of 10 networks, and within 0.016 on all (§5.2).
-   *Caveat:* data sampled from the true network; it needs a good graph (Haiku on Insurance stalls),
+   Through the MCP tools: on all ten with Sonnet 5.5, on seven with Haiku 5.5 (§5.2, #1009).
+   *Caveat:* with 1,000 rows, data alone is now about as good on most networks;
+   data sampled from the true network; it needs a good graph (Haiku on Insurance stalls),
    and at 100 rows a fixed prior weight hurts whenever the model's numbers are wrong.
 4. **Numbers from the model's knowledge are not reliable on their own.** On every perturbed twin,
    both Claude models were off by 0.25–0.38 whether they answered in text or built a network

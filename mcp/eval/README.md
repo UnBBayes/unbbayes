@@ -80,7 +80,11 @@ mvn -q -DskipTests install                  # the core, from the repository root
 python3 mcp/eval/run_eval.py compute  --models ollama:qwen3:8b,claude:sonnet --large --reps 3 --jobs 4
 python3 mcp/eval/run_eval.py build    --models ollama:gpt-oss:20b,claude:sonnet --reps 3 --jobs 4
 python3 mcp/eval/run_eval.py converse --models ollama:gpt-oss:20b,claude:sonnet --reps 3 --jobs 4
-python3 mcp/eval/report.py                  # writes results/summary.md
+python3 mcp/eval/report.py                  # writes results/summary.md, and results/hybrid.md for the run below
+
+# the hybrids through the learning tools (#1009): Claude only on the login of your Claude plan, at most $6 by its own count
+python3 mcp/eval/run_eval.py build --models claude:haiku,claude:sonnet --reps 3 --parts knowledge --out hybrid.jsonl \
+    --plan-only --max-dollars 6
 ```
 
 Models are given as `ollama:<model>` (a local [Ollama](https://ollama.com), temperature 0) or
@@ -92,6 +96,12 @@ networks, queries and data. Networks, queries and data are seeded, so a new `wor
 same tasks. `--reps 3` runs each Claude cell three times (`claude -p` has no temperature setting, so
 runs differ); Ollama runs once, at temperature 0 with a fixed seed. `--jobs` runs Claude cells in
 parallel; Ollama runs one model at a time.
+
+With `--out`, `build` also keeps every whole reply of the `knowledge` arm in `results/<name>-replies.jsonl`, with the exact model
+name, before anything is done with it. A reply that is there is used again, so a change in the fitting needs no new model call:
+delete the lines of `hybrid.jsonl` and run the same command. `--plan-only` starts Claude without any API key, refuses a login
+that isn't a Claude plan's, and stops at `--max-dollars`, at the first reply billed as extra usage, and at an error. With more
+than one reply under way (`--jobs`), the total can pass the limit by a little.
 
 ## Files
 
