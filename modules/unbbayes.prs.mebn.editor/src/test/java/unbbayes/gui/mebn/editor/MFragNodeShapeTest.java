@@ -16,6 +16,7 @@ import java.awt.Shape;
 import java.awt.event.MouseEvent;
 import java.awt.image.BufferedImage;
 import java.io.File;
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -28,10 +29,17 @@ import javax.swing.SwingUtilities;
 
 import org.junit.Assume;
 import org.junit.Before;
+import org.junit.Rule;
 import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
 
 import unbbayes.draw.NodeNameFit;
+import unbbayes.draw.UCanvas;
+import unbbayes.draw.UShape;
+import unbbayes.draw.UShapeLine;
+import unbbayes.gui.StatusLine;
 import unbbayes.io.mebn.UbfIO;
+import unbbayes.prs.Edge;
 import unbbayes.prs.Node;
 import unbbayes.prs.mebn.MFrag;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
@@ -41,6 +49,9 @@ import unbbayes.prs.mebn.entity.StateLink;
 
 /** The nodes on the new editor's canvas: what they say, how they look, and that they leave the model alone (#2878). */
 public class MFragNodeShapeTest {
+
+	@Rule
+	public final TemporaryFolder folder = new TemporaryFolder();
 
 	private interface Step {
 		void run() throws Exception;
@@ -169,6 +180,7 @@ public class MFragNodeShapeTest {
 		int moved = 0;
 		for (File file : files) {
 			model = new UbfIO().loadMebn(file);
+			model.startTrackingChanges();
 			on(() -> show(new MEBNEditor(model, null, Locale.ENGLISH)));
 			List<String> before = places();
 			for (MFrag mfrag : model.getDomainMFragList()) {
@@ -181,6 +193,7 @@ public class MFragNodeShapeTest {
 				moved += here[0];
 			}
 			assertEquals(file.getName(), before, places());
+			assertFalse(file.getName(), model.hasUnsavedChanges());
 		}
 		assertTrue("the examples have nodes that needed room", moved > 0);
 	}
@@ -195,7 +208,7 @@ public class MFragNodeShapeTest {
 					&& shape(node).getY() == Math.max(0, (int) node.getPosition().y) ? 0 : 1;
 			for (Node other : nodes.subList(i + 1, nodes.size())) {
 				assertFalse(where + ": " + node.getName() + " and " + other.getName(),
-						shape(node).getBody().intersects(shape(other).getBody()));
+						NodeSpread.areClose(shape(node).getBody(), shape(other).getBody()));
 			}
 		}
 		return moved;
@@ -212,6 +225,141 @@ public class MFragNodeShapeTest {
 		assertTrue("some nodes needed room", waiting[0] > 0);
 		on(() -> shape(node).setLocation(shape(node).getX(), shape(node).getY() + 60));
 		on(() -> assertEquals("the model has every place now", 0, assertSpread("after", mfrag)));
+	}
+
+	/** As in ProcurementRedFlags.ubf, a PR-OWL 2 file that this module's tests can't read. */
+	@Test
+	public void anMFragThatNobodyArrangedGetsRows() throws Exception {
+		for (MFrag mfrag : model.getDomainMFragList()) {
+			for (Node node : mfrag.getNodes()) {
+				node.setPosition(100, 100);
+			}
+		}
+		on(() -> show(new MEBNEditor(model, null, Locale.ENGLISH)));
+		int checked = 0;
+		for (MFrag mfrag : model.getDomainMFragList()) {
+			if (mfrag.getOrdinaryVariableList().isEmpty() || mfrag.getResidentNodeList().isEmpty()) {
+				continue;
+			}
+			show(mfrag);
+			on(() -> {
+				for (Node variable : mfrag.getOrdinaryVariableList()) {
+					for (Node resident : mfrag.getResidentNodeList()) {
+						assertTrue(shape(variable).getY() < shape(resident).getY());
+					}
+				}
+				int arcs = 0;
+				for (Component line : editor.getCanvas().getComponents()) {
+					if (line instanceof UShapeLine) {
+						Edge edge = ((UShapeLine) line).getEdge();
+						Rectangle painted = line.getBounds();
+						// Core draws no arc from a node to itself
+						assertTrue(edge.toString(), edge.getOriginNode() == edge.getDestinationNode()
+								|| painted.intersects(shape(edge.getOriginNode()).getBounds())
+								&& painted.intersects(shape(edge.getDestinationNode()).getBounds()));
+						arcs++;
+					}
+				}
+				assertEquals(mfrag.getEdges().size(), arcs);
+				for (Node node : mfrag.getNodes()) {
+					for (Node child : node.getChildren()) {
+						assertTrue(node + " to " + child, node == child || shape(node).getY() < shape(child).getY());
+					}
+				}
+			});
+			checked++;
+		}
+		assertTrue(checked > 0);
+	}
+
+	@Test
+	public void theStatusLineSaysOnceThatNodesMoved() throws Exception {
+		String said = new Words(Locale.ENGLISH).get("nodesMovedApart");
+		StatusLine status = (StatusLine) find(editor, "statusLine");
+		show(mfrag("SensorReport_MFrag"));
+		on(() -> assertEquals(said, status.getText()));
+		on(() -> status.setText("something else"));
+		show(mfrag("DangerToSelf_MFrag"));
+		on(() -> status.setText("something else"));
+		show(mfrag("SensorReport_MFrag"));
+		on(() -> assertEquals("something else", status.getText()));
+	}
+
+	@Test
+	public void aFileGetsThePlacesOnTheCanvas() throws Exception {
+		File file = new File(folder.getRoot(), "saved.ubf");
+		MEBNEditorWindow[] window = new MEBNEditorWindow[1];
+		on(() -> {
+			window[0] = new MEBNEditorWindow(model);
+			show(window[0].getEditor());
+		});
+		MFrag mfrag = mfrag("SensorReport_MFrag");
+		show(mfrag);
+		List<String> before = places();
+		List<Rectangle> seen = new ArrayList<>();
+		on(() -> {
+			assertFalse(window[0].hasUnsavedChanges());
+			for (Node node : mfrag.getNodes()) {
+				seen.add(shape(node).getBounds());
+			}
+			// a save that fails leaves the model as it was
+			try {
+				window[0].getIO().save(new File(folder.getRoot(), "no/such/folder/saved.ubf"), model);
+				throw new AssertionError("it was saved");
+			} catch (IOException expected) {
+				assertEquals(before, places());
+			}
+			window[0].getIO().save(file, model);
+			assertFalse("the model has them now", before.equals(places()));
+			assertFalse(window[0].hasUnsavedChanges());
+		});
+		MultiEntityBayesianNetwork saved = new UbfIO().loadMebn(file);
+		for (MFrag one : saved.getDomainMFragList()) {
+			if (one.getName().equals(mfrag.getName())) {
+				for (Node node : one.getNodes()) {
+					boolean found = false;
+					for (Rectangle place : seen) {
+						found |= place.x == (int) node.getPosition().x && place.y == (int) node.getPosition().y;
+					}
+					assertTrue(node.getName(), found);
+				}
+			}
+		}
+		on(() -> window[0].dispose());
+	}
+
+	@Test
+	public void aNodeDroppedOnAnotherGoesBesideIt() throws Exception {
+		MFrag mfrag = mfrag("DangerToSelf_MFrag");
+		show(mfrag);
+		Node dropped = mfrag.getResidentNodeList().get(0), under = mfrag.getInputNodeList().get(0);
+		on(() -> {
+			Rectangle stays = shape(under).getBounds();
+			MFragNodeShape shape = shape(dropped);
+			mouse(shape, MouseEvent.MOUSE_PRESSED);
+			shape.setLocation(stays.x + 5, stays.y + 5);
+			mouse(shape, MouseEvent.MOUSE_RELEASED);
+			assertEquals(stays, shape(under).getBounds());
+			assertEquals("the model has the place beside it", shape.getX(), dropped.getPosition().x, 0);
+		});
+		on(() -> assertEquals("and that of the others", 0, assertSpread("dropped", mfrag)));
+	}
+
+	private static void mouse(Component on, int id) {
+		on.dispatchEvent(new MouseEvent(on, id, System.currentTimeMillis(), 0, 20, 20, 1, false, MouseEvent.BUTTON1));
+	}
+
+	@Test
+	public void aligningNodesPutsNoneOnAnother() throws Exception {
+		MFrag mfrag = mfrag("SensorReport_MFrag");
+		show(mfrag);
+		on(() -> {
+			for (Node node : mfrag.getInputNodeList()) {
+				shape(node).setState(UShape.STATE_SELECTED, null);
+			}
+			editor.getCanvas().onAlignNodes(UCanvas.NODE_ALIGN_LEFT);
+		});
+		on(() -> assertEquals(0, assertSpread("aligned", mfrag)));
 	}
 
 	/** A node that grows makes room for itself. */
@@ -343,7 +491,7 @@ public class MFragNodeShapeTest {
 					items.add(item.getName());
 				}
 			}
-			assertEquals(Arrays.asList("menuRename", "menuDelete"), items);
+			assertEquals(Arrays.asList("menuRename", "menuDelete", null, null), items); // Core's two have no names
 		});
 	}
 

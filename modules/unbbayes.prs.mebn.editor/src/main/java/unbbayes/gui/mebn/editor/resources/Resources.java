@@ -58,6 +58,7 @@ public class Resources extends ListResourceBundle {
 			{"inputUnset", "Input with no resident node"},
 			{"from", "from {0}"},
 			{"moreStates", "+ {0} more"},
+			{"nodesMovedApart", "Some nodes were too close, so they were moved apart. The file changes only if you save."},
 			{"someStates", "{0} states"},
 			{"noStates", "No states yet"},
 			{"openHome", "Open in {0}"},

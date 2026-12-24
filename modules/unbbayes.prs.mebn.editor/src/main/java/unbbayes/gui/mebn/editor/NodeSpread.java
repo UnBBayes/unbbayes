@@ -2,53 +2,81 @@ package unbbayes.gui.mebn.editor;
 
 import java.awt.Rectangle;
 import java.util.ArrayList;
-import java.util.Arrays;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
 
 /**
  * Finds places where no node covers another (#2878). A model keeps the places that suited the smaller nodes of the classic
  * editor, and the new shapes are larger, because they show their whole text.
- * <p>
- * From the top down, a node that has room stays where it is, and one that hasn't goes to the nearest place that has. The same
- * nodes always get the same places.
  */
 final class NodeSpread {
 
 	/** The least room between two nodes, in pixels at 100%. */
-	static final int ROOM = 12;
+	static final int ROOM = 16;
 
 	private NodeSpread() {
 	}
 
 	/**
+	 * Moves only the nodes that are too close, right or down, by the shorter of the two ways. What was left of another node stays
+	 * left of it, and what was above stays above. The same nodes always get the same places.
+	 *
 	 * @param nodes where each node is drawn; not changed
 	 * @param fixed nodes that must stay where they are, such as a plug-in's; not changed
 	 * @return the new places, in the order of <code>nodes</code>
 	 */
-	static List<Rectangle> spread(List<Rectangle> nodes, List<Rectangle> fixed) {
-		Rectangle[] places = new Rectangle[nodes.size()];
-		Integer[] order = new Integer[nodes.size()];
-		for (int i = 0; i < order.length; i++) {
-			order[i] = i;
+	static List<Rectangle> separate(List<Rectangle> nodes, List<Rectangle> fixed) {
+		List<Rectangle> places = new ArrayList<>();
+		List<Integer> order = new ArrayList<>();
+		for (Rectangle node : nodes) {
+			order.add(places.size());
+			places.add(new Rectangle(node));
 		}
-		Arrays.sort(order, Comparator.<Integer>comparingInt(i -> nodes.get(i).y).thenComparingInt(i -> nodes.get(i).x));
-		List<Rectangle> taken = new ArrayList<>(fixed);
-		for (int i : order) {
-			places[i] = nearestFree(nodes.get(i), taken);
-			taken.add(places[i]);
+		order.sort(Comparator.<Integer>comparingInt(i -> nodes.get(i).y).thenComparingInt(i -> nodes.get(i).x));
+		// It ends: a node moves only beyond one that comes before it in the first order, or beyond a fixed one, and never back.
+		boolean moved = true;
+		while (moved) {
+			moved = false;
+			for (int a = 0; a < order.size(); a++) {
+				int one = order.get(a);
+				for (Rectangle other : fixed) {
+					if (areClose(places.get(one), other)) {
+						pushBeyond(places.get(one), other, places.get(one), other);
+						moved = true;
+					}
+				}
+				for (int b = a + 1; b < order.size(); b++) {
+					int two = order.get(b);
+					if (areClose(places.get(one), places.get(two))) {
+						// "one" was above or level; which of them was on the right?
+						boolean oneIsRight = nodes.get(one).x > nodes.get(two).x;
+						pushBeyond(places.get(oneIsRight ? one : two), places.get(oneIsRight ? two : one), places.get(two), places.get(one));
+						moved = true;
+					}
+				}
+			}
 		}
-		return Arrays.asList(places);
+		return places;
 	}
 
-	private static Rectangle nearestFree(Rectangle node, List<Rectangle> taken) {
+	/** Makes room between two nodes: the right one goes right, or the lower one goes down. */
+	private static void pushBeyond(Rectangle right, Rectangle left, Rectangle lower, Rectangle upper) {
+		int x = left.x + left.width + ROOM, y = upper.y + upper.height + ROOM;
+		if (x - right.x <= y - lower.y) {
+			right.x = x;
+		} else {
+			lower.y = y;
+		}
+	}
+
+	/** @return the nearest place with room for a node that was added or dropped; the others stay */
+	static Rectangle nearestFree(Rectangle node, List<Rectangle> taken) {
 		if (isFree(node, taken)) {
 			return new Rectangle(node);
 		}
-		// the nearest free place touches the room around other nodes, so only those lines need a look
-		List<Integer> xs = new ArrayList<>(), ys = new ArrayList<>();
-		xs.add(node.x);
-		ys.add(node.y);
+		// that place touches the room around other nodes, so only those lines need a look
+		List<Integer> xs = new ArrayList<>(Collections.singleton(node.x)), ys = new ArrayList<>(Collections.singleton(node.y));
 		for (Rectangle other : taken) {
 			xs.add(other.x + other.width + ROOM);
 			xs.add(other.x - ROOM - node.width);
@@ -87,12 +115,16 @@ final class NodeSpread {
 	}
 
 	private static boolean isFree(Rectangle node, List<Rectangle> taken) {
-		Rectangle room = new Rectangle(node.x - ROOM, node.y - ROOM, node.width + 2 * ROOM, node.height + 2 * ROOM);
 		for (Rectangle other : taken) {
-			if (room.intersects(other)) {
+			if (areClose(node, other)) {
 				return false;
 			}
 		}
 		return true;
+	}
+
+	static boolean areClose(Rectangle one, Rectangle other) {
+		return one.x < other.x + other.width + ROOM && other.x < one.x + one.width + ROOM
+				&& one.y < other.y + other.height + ROOM && other.y < one.y + one.height + ROOM;
 	}
 }

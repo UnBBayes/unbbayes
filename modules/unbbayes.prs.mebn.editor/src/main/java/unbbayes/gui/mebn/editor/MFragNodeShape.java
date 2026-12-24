@@ -17,6 +17,7 @@ import java.util.List;
 
 import javax.accessibility.AccessibleContext;
 import javax.accessibility.AccessibleRole;
+import javax.swing.JMenuItem;
 import javax.swing.JPopupMenu;
 import javax.swing.SwingUtilities;
 
@@ -59,8 +60,11 @@ class MFragNodeShape extends UShapeMultiEntityNode implements INodeHolderShape {
 		/** Adds what can be done with this node to its menu. */
 		void fillMenu(JPopupMenu menu, Node node);
 
-		/** The user moved a node, so what is on the canvas is now how the user wants it. */
+		/** The user moves a node, so what is on the canvas is now how the user wants it. */
 		void nodeMoved();
+
+		/** The user let go of a node that was dragged. */
+		void nodeDropped(MFragNodeShape shape);
 	}
 
 	private final transient Host host;
@@ -73,6 +77,7 @@ class MFragNodeShape extends UShapeMultiEntityNode implements INodeHolderShape {
 	private boolean overLink;
 	/** Where the canvas put this node; null once the place is the model's. */
 	private Point placed;
+	private Point pressedAt;
 
 	MFragNodeShape(UCanvas canvas, Node node, Words words, Host host) {
 		super(canvas, node, (int) node.getPosition().x, (int) node.getPosition().y, node.getWidth(), node.getHeight());
@@ -286,7 +291,12 @@ class MFragNodeShape extends UShapeMultiEntityNode implements INodeHolderShape {
 		}
 	}
 
-	/** Only a node that the user moved tells the model. A place is in whole pixels here, and not in every file. */
+	/** A place is in whole pixels here, and not in every file. */
+	boolean isWhereTheModelSays() {
+		return getX() == Math.max(0, (int) getNode().getPosition().x) && getY() == Math.max(0, (int) getNode().getPosition().y);
+	}
+
+	/** Only a node that the user moved tells the model. */
 	private boolean isWhereTheCanvasPutIt() {
 		return placed != null && placed.equals(getLocation());
 	}
@@ -353,11 +363,35 @@ class MFragNodeShape extends UShapeMultiEntityNode implements INodeHolderShape {
 		super.mouseClicked(e);
 	}
 
-	/** The classic menu's first part changes the colour in the model, which the new editor doesn't show. */
+	@Override
+	public void mousePressed(MouseEvent e) {
+		pressedAt = getLocation();
+		super.mousePressed(e);
+	}
+
+	@Override
+	public void mouseReleased(MouseEvent e) {
+		if (pressedAt != null && !pressedAt.equals(getLocation())) {
+			host.nodeDropped(this); // first, so that the way to its free place is part of the same move
+		}
+		pressedAt = null;
+		super.mouseReleased(e);
+	}
+
+	/**
+	 * The classic menu, without the size, which follows from the text, and the colour, which says the kind. Core adds the align
+	 * commands to it.
+	 */
 	@Override
 	public void createBasicPopupMenu() {
 		popup.removeAll();
 		host.fillMenu(popup, getNode());
 		popup.addSeparator();
+		JMenuItem across = new JMenuItem(resource.getString("popupDistributeHorizontally"));
+		across.addActionListener(e -> getCanvas().redistributeUShapeProbabilisticNode());
+		popup.add(across);
+		JMenuItem down = new JMenuItem(resource.getString("popupDistributeVertically"));
+		down.addActionListener(e -> getCanvas().redistributeUShapeProbabilisticNodeVertically());
+		popup.add(down);
 	}
 }
