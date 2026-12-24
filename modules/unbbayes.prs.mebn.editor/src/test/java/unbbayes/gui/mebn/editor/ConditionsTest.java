@@ -148,8 +148,8 @@ public class ConditionsTest {
 	@Test
 	public void theWrongPartIsNamed() {
 		wrong("s = x", "x", words.get("conditionUnknown", "x"));
-		wrong("s = t", "t", words.get("conditionOtherType", mfrag.getOrdinaryVariableByName("t").getValueType(),
-				mfrag.getOrdinaryVariableByName("s").getValueType()));
+		wrong("s = t", "t", words.get("conditionOtherType", mfrag.getOrdinaryVariableByName("s").getValueType(),
+				mfrag.getOrdinaryVariableByName("t").getValueType()));
 		wrong("s", "s", words.get("conditionAlone", "s"));
 		wrong("s = s s = s", "s", words.get("conditionNoOperator", "s"));
 		wrong("s =", "", words.get("conditionMissing", "="));
@@ -187,6 +187,8 @@ public class ConditionsTest {
 				assertTrue(checked.isCondition() != (checked.problem != null));
 				assertTrue(checked.start <= checked.end && checked.end <= i - from);
 				conditions.nodeBefore(text, i);
+				Conditions.Change change = conditions.compareWith(text.substring(0, i), from, "Low");
+				assertTrue(change.start <= change.end && change.end <= i);
 			}
 		}
 	}
@@ -196,5 +198,28 @@ public class ConditionsTest {
 		String call = conditions.callOf(model.getDomainResidentNode("DangerToSelf"), mfrag);
 		List<?> all = mfrag.getOrdinaryVariableList();
 		assertTrue(call + " with " + all, call.startsWith("DangerToSelf(") && call.contains("t)"));
+	}
+
+	/** @param text has | where the cursor is */
+	private String withState(String text) {
+		int at = text.indexOf('|');
+		String all = text.replace("|", "");
+		Conditions.Change change = conditions.compareWith(all, at, "Low");
+		return all.substring(0, change.start) + change.text + all.substring(change.end);
+	}
+
+	/** Wherever the cursor is after the node, the state ends up on the other side of an equals sign, and only one. */
+	@Test
+	public void aStateIsComparedWithTheNodeBefore() {
+		String right = "DangerToSelf(s, t) = Low";
+		assertEquals(right, withState("DangerToSelf(s, t)|"));
+		assertEquals(right, withState("DangerToSelf(s, t) =|"));
+		assertEquals(right, withState("DangerToSelf(s, t) = Hi|"));
+		assertEquals(right, withState("DangerToSelf(s|, t) = Hi"));
+		assertEquals(right + " \u2227 s = s", withState("DangerToSelf(s, t) \u2227 s = s|"));
+		assertEquals("(" + right + ")", withState("(DangerToSelf(s, t)|)"));
+		assertEquals("Low = DangerToSelf(s, t)", withState("Hi = DangerToSelf(s, t)|"));
+		assertEquals("Low = DangerToSelf(s, t)", withState("= DangerToSelf(s, t)|"));
+		assertEquals("DangerToSelf(s, t) = Low HarmPotential(s, t)", withState("DangerToSelf(s, t) =| HarmPotential(s, t)"));
 	}
 }

@@ -12,6 +12,7 @@ import java.awt.Component;
 import java.awt.Container;
 import java.awt.GraphicsEnvironment;
 import java.awt.Rectangle;
+import java.awt.event.MouseEvent;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -488,12 +489,52 @@ public class InspectorTest {
 		assertEquals(Arrays.asList("s", "st", "t"), texts("insertVariable"));
 		click("insertVariable", 0);
 		on(() -> field().setCaretPosition(field().getText().length()));
-		click("insertOperator", 0);
 		List<String> states = danger.getPossibleValueList().stream().map(Entity::getName).collect(Collectors.toList());
 		assertEquals("the states of the node before", states, texts("insertState"));
-		click("insertState", 1);
+		click("insertState", 0);
+		assertEquals("DangerToSelf(s, t) = " + states.get(0), condition(node));
+		click("insertState", 1); // instead of the first
 		assertEquals("DangerToSelf(s, t) = " + states.get(1), condition(node));
 		on(() -> assertEquals("DangerToSelf(s, t) = " + states.get(1), field().getText()));
+	}
+
+	/** One can look at another node with half a condition in the field. */
+	@Test
+	public void whatWasTypedIsThereAgain() throws Exception {
+		ContextNode node = notTheSame();
+		on(() -> field().setText("s = other"));
+		select(danger);
+		select(node);
+		on(() -> {
+			assertEquals("s = other", field().getText());
+			assertTrue(find("conditionKept").isVisible());
+			assertEquals("\u00ac (s = st)", condition(node));
+		});
+		OrdinaryVariable t = mfrag.getOrdinaryVariableByName("st");
+		on(() -> assertNull(editor.getModelTree().getCommands().rename(t, "other")));
+		on(() -> { }); // the condition is right now, and the model gets it a step later
+		on(() -> assertEquals("s = other", condition(node)));
+		select(danger);
+		select(node);
+		on(() -> assertEquals("s = other", field().getText()));
+	}
+
+	/** A double click must not put the node in twice. */
+	@Test
+	public void aDoubleClickPutsOneNodeIn() throws Exception {
+		notTheSame();
+		on(() -> {
+			field().setText("");
+			RowTree nodes = (RowTree) find("insertNodes");
+			nodes.setSize(240, 400);
+			Rectangle row = nodes.getRowBounds(0);
+			for (int count = 1; count <= 2; count++) {
+				nodes.dispatchEvent(new MouseEvent(nodes, MouseEvent.MOUSE_CLICKED, 0, 0, row.x + 5, row.y + 5, count, false,
+						MouseEvent.BUTTON1));
+			}
+			assertEquals("CloakMode()".length(), field().getText().length(), 2);
+			assertTrue(field().getText(), field().getText().startsWith("CloakMode("));
+		});
 	}
 
 	@Test
@@ -515,6 +556,11 @@ public class InspectorTest {
 		click("editArguments");
 		choose("addArgument", "st");
 		assertEquals("Argument 3 of DangerToSelf is missing: a variable of the type Starship.", tree.problem(node));
+		on(() -> {
+			assertNull("its own row says it", tree.problem(mfrag));
+			tree.collapsePath(tree.getSelectionPath().getParentPath());
+			assertEquals("A condition in this MFrag has a problem.", tree.problem(mfrag));
+		});
 		select(node);
 		on(() -> assertEquals(Arrays.asList(tree.problem(node)), texts("conditionAnswer")));
 	}

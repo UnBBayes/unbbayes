@@ -178,7 +178,8 @@ class ConditionPanel extends JPanel {
 		tree.addMouseListener(new MouseAdapter() {
 			@Override
 			public void mouseClicked(MouseEvent e) {
-				if (SwingUtilities.isLeftMouseButton(e) && tree.rowForMenu(e.getX(), e.getY()) != null) {
+				// a double click is for one node too
+				if (SwingUtilities.isLeftMouseButton(e) && e.getClickCount() == 1 && tree.rowForMenu(e.getX(), e.getY()) != null) {
 					insert(RowTree.elementOf(tree.rowForMenu(e.getX(), e.getY())));
 				}
 			}
@@ -186,6 +187,9 @@ class ConditionPanel extends JPanel {
 		PartPanel.addTo(this, 6, scroll);
 		PartPanel.addTo(this, 0, nothing);
 		applyTheme();
+		if (conditions.draftOf(node) != null) {
+			show(conditions.draftOf(node));
+		}
 		refresh();
 		field.setCaretPosition(field.getDocument().getLength());
 	}
@@ -212,12 +216,17 @@ class ConditionPanel extends JPanel {
 
 	// ---- the field ----
 
-	/** Reads the model again. What is being typed stays, unless the model has another condition now, as after a node got another name. */
+	/**
+	 * Reads the model again. What was typed and has a problem stays. If it has none any more, because the
+	 * model was changed, it becomes the condition.
+	 */
 	final void refresh() {
 		String now = conditions.textOf(node);
 		if (!now.equals(shown)) {
 			shown = now;
-			show(now);
+			if (conditions.draftOf(node) == null) {
+				show(now);
+			}
 		}
 		variables.removeAll();
 		List<OrdinaryVariable> all = new ArrayList<OrdinaryVariable>(node.getMFrag().getOrdinaryVariableList());
@@ -233,7 +242,9 @@ class ConditionPanel extends JPanel {
 		offered = null;
 		offerStates();
 		fillTree();
-		check();
+		if (check().isCondition() && conditions.draftOf(node) != null) {
+			SwingUtilities.invokeLater(this::typed); // after whoever told about the change is done
+		}
 		revalidate();
 		repaint();
 	}
@@ -258,6 +269,7 @@ class ConditionPanel extends JPanel {
 			return;
 		}
 		Conditions.Checked checked = check();
+		conditions.keepDraft(node, checked.isCondition() ? null : field.getText());
 		if (checked.isCondition() && !conditions.isSame(node, checked)) {
 			boolean changed = host.edit(null, null, () -> {
 				conditions.set(node, checked);
@@ -340,6 +352,13 @@ class ConditionPanel extends JPanel {
 		field.requestFocusInWindow();
 	}
 
+	private void insertState(String state) {
+		Conditions.Change change = conditions.compareWith(field.getText(), field.getCaretPosition(), state);
+		field.replaceRange(change.text, change.start, change.end);
+		field.setCaretPosition(change.start + change.text.length());
+		field.requestFocusInWindow();
+	}
+
 	/** Offers the states of the last node before the cursor, which a comparison needs. */
 	private void offerStates() {
 		ResidentNode of = conditions.nodeBefore(field.getText(), field.getCaretPosition());
@@ -357,7 +376,7 @@ class ConditionPanel extends JPanel {
 			PartPanel.addTo(stateTitle, 6, PartPanel.column());
 			for (StateLink state : of.getPossibleValueLinkList()) {
 				String name = state.getState().getName();
-				states.add(chip("insertState", name, () -> insert(name, 0)));
+				states.add(chip("insertState", name, () -> insertState(name)));
 			}
 		}
 		stateTitle.setVisible(of != null);

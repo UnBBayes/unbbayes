@@ -370,9 +370,11 @@ live model and knowledge base. The panel shows the elapsed time; the engine repo
 is checked like the table script. Skolem terms aren't offered: today's editor has a button for them, but it is always disabled.
 
 The model gets a condition as soon as it has no problem. Until then it keeps the one before, and a line says so; the wrong part is
-underlined. The states of the last node before the cursor are offered too. The operators can also be typed as
+underlined. The states of the last node before the cursor are offered too, and
+a click compares the node with one. The operators can also be typed as
 `! & | -> <->`, or as `not and or implies iff forall exists`. A condition that stops fitting, because a node it names got another
-argument, has a red **!** in the side bar.
+argument, has a red **!** in the side bar, and so has its MFrag while it is closed. What was typed for a node and has a problem
+is there again when the node is selected again, as long as the editor is open.
 
 ![After: the states of a resident node being edited](../assets/design/mebn-editor-2/light/15-states.png#only-light)
 ![After: the states of a resident node being edited](../assets/design/mebn-editor-2/dark/15-states.png#only-dark)
@@ -751,8 +753,9 @@ The neutral bars on the belief card are **not** here: they change what 4.x shows
 | Compare only two things with =. Join two comparisons with ∧. · Two conditions can’t be compared with =. Use ↔. · These two are never equal: their types are {0} and {1}. · {1} has no state {0}. | Compare só duas coisas com =. Junte duas comparações com ∧. · Duas condições não podem ser comparadas com =. Use ↔. · Estes dois nunca são iguais: os tipos são {0} e {1}. · {1} não tem o estado {0}. |
 | {0} isn’t true or false. Compare it with one of its values, using =. · {0} alone isn’t a condition. Compare it with something, using =. | {0} não é verdadeiro ou falso. Compare com um dos valores do nó, usando =. · {0} sozinho não é uma condição. Compare com algo, usando =. |
 | Insert an operator · Insert a variable · Insert a state of {0} · Insert a node or an entity | Inserir um operador · Inserir uma variável · Inserir um estado de {0} · Inserir um nó ou uma entidade |
-| Equal · Not · And · Or · Implies · If and only if · For all · There is | Igual · Não · E · Ou · Implica · Se e somente se · Para todo · Existe |
+| Equal · Not · And · Or · Implies · If and only if · For all · There exists | Igual · Não · E · Ou · Implica · Se e somente se · Para todo · Existe |
 | Filter nodes and entities · No nodes or entities match "{0}". · Insert · This MFrag has no variables yet. | Filtrar nós e entidades · Nenhum nó ou entidade corresponde a "{0}". · Inserir · Esta MFrag ainda não tem variáveis. |
+| (tooltip) A condition in this MFrag has a problem. | Uma condição desta MFrag tem um problema. |
 | Filter variables and types · Add variable · Select an MFrag first. · Add a variable | Filtrar variáveis e tipos · Adicionar variável · Selecione antes uma MFrag. · Adicionar uma variável |
 | Nodes arranged. · Undo | Nós organizados. · Desfazer |
 | The nodes were already arranged. | Os nós já estavam organizados. |

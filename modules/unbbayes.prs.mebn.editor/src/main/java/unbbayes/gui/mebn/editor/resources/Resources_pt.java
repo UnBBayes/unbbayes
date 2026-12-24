@@ -202,6 +202,7 @@ public class Resources_pt extends ListResourceBundle {
 			{"operatorIFF", "Se e somente se"},
 			{"operatorFOR_ALL", "Para todo"},
 			{"operatorEXISTS", "Existe"},
+			{"problemInMFrag", "Uma condi\u00e7\u00e3o desta MFrag tem um problema."},
 			{"insertVariable", "Inserir uma vari\u00e1vel"},
 			{"noVariables", "Esta MFrag ainda n\u00e3o tem vari\u00e1veis."},
 			{"insertState", "Inserir um estado de {0}"},

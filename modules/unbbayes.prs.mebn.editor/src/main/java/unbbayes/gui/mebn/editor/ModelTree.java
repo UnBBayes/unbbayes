@@ -174,7 +174,16 @@ class ModelTree extends JPanel {
 		applyTheme();
 	}
 
+	/** @return whether a node in an MFrag's closed row has a problem, which nobody would see */
+	private boolean hidesProblem(MFrag mfrag) {
+		DefaultMutableTreeNode row = rows.get(mfrag);
+		return row != null && !tree.isExpanded(new TreePath(row.getPath()))
+				&& childrenOf(mfrag).stream().anyMatch(problems::containsKey);
+	}
+
 	private void remember(TreeExpansionEvent event, boolean opened) {
+		// its mark comes or goes, and the tree keeps the sizes of its rows
+		((RowTree.Rows) tree.getModel()).nodeChanged((DefaultMutableTreeNode) event.getPath().getLastPathComponent());
 		Object element = RowTree.elementOf(event.getPath());
 		if (!quiet && filterText().isEmpty() && element instanceof MFrag) {
 			if (opened) {
@@ -521,7 +530,7 @@ class ModelTree extends JPanel {
 
 		@Override
 		String problem(Object element) {
-			return problems.get(element);
+			return element instanceof MFrag && hidesProblem((MFrag) element) ? getWords().get("problemInMFrag") : problems.get(element);
 		}
 
 		@Override

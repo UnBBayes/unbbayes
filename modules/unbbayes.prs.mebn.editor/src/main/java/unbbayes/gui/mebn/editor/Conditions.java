@@ -3,7 +3,9 @@ package unbbayes.gui.mebn.editor;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
@@ -145,6 +147,21 @@ final class Conditions {
 		}
 	}
 
+	/** A text that takes the place of a part of another one. */
+	static final class Change {
+
+		final int start, end;
+		final String text;
+
+		private Change(int start, int end, String text) {
+			this.start = start;
+			this.end = end;
+			this.text = text;
+		}
+	}
+
+	/** What was typed for a node and still has a problem, by identity: equal nodes can be others. */
+	private final Map<ContextNode, String> drafts = new IdentityHashMap<ContextNode, String>();
 	private final ModelController commands;
 	private final Entities entities;
 	private final Words words;
@@ -153,6 +170,20 @@ final class Conditions {
 		this.commands = commands;
 		this.entities = entities;
 		this.words = words;
+	}
+
+	/** Keeps what was typed for a node while it has a problem, so that the user can look at another node first. @param text null for nothing */
+	void keepDraft(ContextNode node, String text) {
+		if (text == null) {
+			drafts.remove(node);
+		} else {
+			drafts.put(node, text);
+		}
+	}
+
+	/** @return what was typed for a node and isn't its condition, because it had a problem; null for nothing */
+	String draftOf(ContextNode node) {
+		return drafts.get(node);
 	}
 
 	/** @return the node's condition as the canvas shows it; empty if it has none */
@@ -300,6 +331,43 @@ final class Conditions {
 			found = node == null ? found : node;
 		}
 		return found;
+	}
+
+	/**
+	 * @return what makes a text compare the node of {@link #nodeBefore} with a state: the state goes in the place of the one it is
+	 *         compared with already, or after the node with an equals sign
+	 */
+	Change compareWith(String text, int at, String state) {
+		List<Token> tokens = tokens(text);
+		int node = -1;
+		for (int i = 0; i < tokens.size() && tokens.get(i).end <= at; i++) {
+			node = isNode(tokens.get(i)) ? i : node;
+		}
+		if (node < 0) {
+			return new Change(at, at, state);
+		}
+		if (node > 0 && tokens.get(node - 1).operator == Operator.EQUAL) { // the state comes first
+			Token before = node > 1 && tokens.get(node - 2).isName() ? tokens.get(node - 2) : null;
+			return before != null ? new Change(before.start, before.end, state)
+					: new Change(tokens.get(node - 1).start, tokens.get(node - 1).start, state + " ");
+		}
+		int last = node;
+		if (tokens.get(node + 1).is("(")) {
+			do {
+				last++;
+			} while (last < tokens.size() - 2 && !tokens.get(last).is(")")); // arguments have no parentheses of their own
+		}
+		Token after = tokens.get(last + 1);
+		if (after.operator != Operator.EQUAL) {
+			return new Change(tokens.get(last).end, tokens.get(last).end, " = " + state);
+		}
+		Token other = tokens.get(last + 2);
+		return other.isName() && !isNode(other) ? new Change(other.start, other.end, state)
+				: new Change(after.end, after.end, " " + state);
+	}
+
+	private boolean isNode(Token token) {
+		return token.isName() && commands.getModel().getDomainResidentNode(token.text) != null;
 	}
 
 	private static List<Token> tokens(String text) {
@@ -526,7 +594,7 @@ final class Conditions {
 			}
 			Type one = typeOf(left), other = typeOf(right);
 			if (one != null && other != null && !entities.isWithin(one, other) && !entities.isWithin(other, one)) {
-				throw wrong(right, "conditionOtherType", other, one);
+				throw wrong(right, "conditionOtherType", one, other);
 			}
 			return both(Operator.EQUAL, left, right);
 		}
