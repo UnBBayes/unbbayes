@@ -71,7 +71,8 @@ import unbbayes.util.Debug;
  */
 public class ModelController {
 
-	private static final Pattern FILE_NAME = Pattern.compile("[a-zA-Z_][a-zA-Z_0-9]*");
+	/** The names that {@link #isFileName} takes. The classic editor's own rule is made from it. */
+	public static final Pattern FILE_NAME = Pattern.compile("[a-zA-Z_][a-zA-Z_0-9]*");
 
 	private static final ResourceBundle RESOURCE = unbbayes.util.ResourceController.newInstance()
 			.getBundle(unbbayes.controller.mebn.resources.Resources.class.getName());

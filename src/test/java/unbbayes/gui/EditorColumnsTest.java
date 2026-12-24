@@ -30,6 +30,7 @@ import javax.swing.ImageIcon;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
 import javax.swing.JComponent;
+import javax.swing.JFrame;
 import javax.swing.JInternalFrame;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
@@ -363,6 +364,66 @@ public class EditorColumnsTest {
 		title.setTitle(null, "<html><b>x", null);
 		assertEquals("a name from a file is shown as it is", "<html><b>x", name.getText());
 		assertNull(name.getClientProperty(javax.swing.plaf.basic.BasicHTML.propertyKey));
+	}
+
+	/** Closing gives the focus back to where it was when the panel was last asked for, and else to the canvas's control. */
+	@Test
+	public void theFocusGoesBackToWhereItWas() throws Exception {
+		Assume.assumeFalse("only what is on the screen can have the focus", GraphicsEnvironment.isHeadless());
+		SwingUtilities.invokeAndWait(() -> {
+			JFrame window = new JFrame();
+			try {
+				Asked onCanvas = new Asked(), inList = new Asked();
+				Component[] owner = {inList};
+				JPanel canvas = new JPanel();
+				canvas.add(onCanvas);
+				SidePanel panel = new SidePanel(words(true));
+				EditorColumns columns = new EditorColumns(inList, canvas, panel, words(true)) {
+					private static final long serialVersionUID = 1L;
+
+					@Override
+					Component focusOwner() {
+						return owner[0];
+					}
+				};
+				window.setFocusableWindowState(false); // a test never takes the keyboard
+				window.add(columns);
+				window.setSize(1280, 400);
+				window.setVisible(true);
+				columns.setPanelOpen(false);
+				columns.setPanelOpen(true);
+				owner[0] = onCanvas;
+				columns.setPanelOpen(true); // it was open, and is asked for again
+				owner[0] = panel.getCloseButton();
+				columns.setPanelOpen(true); // from inside: that is no place to go back to
+				columns.setPanelOpen(false);
+				assertEquals("not the list, where it was the first time", 0, inList.times);
+				assertEquals(1, onCanvas.times);
+
+				owner[0] = inList;
+				columns.setPanelOpen(true);
+				inList.setVisible(false);
+				owner[0] = panel.getCloseButton();
+				columns.setPanelOpen(false);
+				assertEquals("what is gone can't have it: the canvas's own control gets it", 2, onCanvas.times);
+			} finally {
+				window.dispose();
+			}
+		});
+	}
+
+	/** A button that counts how often it was given the focus. */
+	private static class Asked extends JButton {
+
+		private static final long serialVersionUID = 1L;
+
+		private int times;
+
+		@Override
+		public boolean requestFocusInWindow() {
+			times++;
+			return true;
+		}
 	}
 
 	@Test
