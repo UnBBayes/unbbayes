@@ -135,7 +135,8 @@ Enquanto carrega e lê a primeira pergunta, o nemotron-3.5-lightning:30b chegou 
 
 Uma conversa longa ocupa mais. Com o qwen3.5:9b, foram até 16 GB nos primeiros 30 pedidos, e até 18 GB quando a conversa
 encheu o contexto, depois de 44. Uma conversa nova começa pequena de novo. Não testamos nenhum desses modelos num
-computador com menos memória.
+computador com menos memória. Se o seu tem 16 GB, clique em **Nova conversa** para cada rede nova, e escolha um modelo
+menor se o computador ficar lento.
 
 Quando uma conversa termina, ou quando você fecha o UnBBayes, ele pede ao Ollama que descarregue o modelo, o que libera
 essa memória. A conversa seguinte então começa cerca de 6 segundos mais tarde, nesse Mac. O UnBBayes só descarrega um modelo que ele
