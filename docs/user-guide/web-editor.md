@@ -186,6 +186,12 @@ in their order, and each one shows what to choose then.
 
 An option that says **impossible** can't be true together with the evidence, so it has no expected utility.
 Once you have observed one of its options, the others show **–**: nothing is computed for an option that wasn't chosen.
+Options that show **?** have no number yet, because some of the evidence depends on another decision that is still open. The
+status bar says what to do.
+
+If some of the evidence depends on a decision that is still open, make that decision first. Until then, its numbers answer
+a what-if and don't say which option to choose. Each number counts only the cases that end with this evidence. An option can
+look good because its bad cases are left out. So no option is in bold or has a bar, and the status bar says why.
 
 ![The oil wildcatter: expected utilities of Test and Drill](../assets/user-guide/web/influence-diagram.png)
 

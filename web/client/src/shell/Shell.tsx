@@ -334,20 +334,25 @@ export interface StatusBarProps {
   connection: string;
   connected: boolean;
   items: ReactNode[];
+  /** A sentence after the items; in a narrow window it has a line of its own above them, and wraps (#3528). */
+  note?: ReactNode;
   /** Shown at the right end. */
   trailing?: ReactNode;
 }
 
-export function StatusBar({ connection, connected, items, trailing }: StatusBarProps) {
+export function StatusBar({ connection, connected, items, note, trailing }: StatusBarProps) {
   return (
     <footer className="ub-statusbar">
-      <span className={`ub-connection${connected ? ' ok' : ''}`}>
-        <span className="ub-dot" aria-hidden="true" />
-        <span role="status">{connection}</span>
-      </span>
-      {items.map((item, i) => (item ? <span key={i}>{item}</span> : null))}
-      <div className="ub-spacer" />
-      {trailing}
+      {note && <p className="ub-status-note">{note}</p>}
+      <div className="ub-status-line">
+        <span className={`ub-connection${connected ? ' ok' : ''}`}>
+          <span className="ub-dot" aria-hidden="true" />
+          <span role="status">{connection}</span>
+        </span>
+        {items.map((item, i) => (item ? <span key={i}>{item}</span> : null))}
+        <div className="ub-spacer" />
+        {trailing}
+      </div>
     </footer>
   );
 }

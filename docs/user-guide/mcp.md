@@ -141,6 +141,11 @@ An option can be impossible with the evidence, for example a patient who had a r
 didn't get it. It then has `null` instead of a number, the decision lists it in `impossible`, and it is never the best
 option.
 
+While a decision is open, evidence that depends on it can leave another decision without numbers. Its options then have
+`null`, `best` is `null`, and `noUtilities` says what to decide, or which evidence to add or remove. For the open decision
+itself, `noBest` says that its numbers answer a what-if: no option is the best. Make the decision first, then enter what you
+see after it.
+
 ## Undo, redo and batch
 
 | Tool | What it does |

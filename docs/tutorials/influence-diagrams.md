@@ -188,6 +188,16 @@ UnBBayes solved the diagram.
 - **impossible** means that the option can't be true together with the evidence. This diagram has no such case. Take a
   drug and a reaction that only the drug can cause: once the reaction is seen, *no drug* is impossible. It has no
   expected utility, so it can't be the best option.
+- **?** means that the number can't be calculated yet, because another decision is still open and some of the evidence
+  depends on it. This diagram has no such case either. The status line says what to do: make that decision, add evidence
+  on what is known by then, or remove the evidence that depends on it.
+
+### Evidence that depends on an open decision
+
+Click **Reset beliefs**, double-click **closed** under **Seismic** without choosing anything under **Test**, and
+propagate. `Test` still shows two numbers, but they answer a what-if: *if* the result is closed, how good was each option?
+They don't say which option to choose. Each number counts only the cases that end with this evidence. An option can look
+good because its bad cases are left out. So enter your decision first, and then what you see after it.
 
 ## Known issues
 

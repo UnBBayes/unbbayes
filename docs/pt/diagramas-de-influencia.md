@@ -197,6 +197,17 @@ o UnBBayes resolveu o diagrama.
 - **impossível** quer dizer que a opção não pode ser verdadeira junto com as evidências. Este diagrama não tem esse caso.
   Pense num remédio e numa reação que só ele pode causar: vista a reação, *sem remédio* é impossível. Essa opção não tem
   utilidade esperada e por isso não pode ser a melhor.
+- **?** quer dizer que o número ainda não pode ser calculado, porque outra decisão está em aberto e parte das evidências
+  depende dela. Este diagrama também não tem esse caso. A linha de status diz o que fazer: tomar essa decisão, adicionar
+  evidências no que já se sabe naquele momento, ou remover as evidências que dependem dela.
+
+### Evidências que dependem de uma decisão em aberto
+
+Clique em **Reiniciar as crenças**, dê um duplo clique em **closed** em **Seismic** sem escolher nada em **Test** e
+propague. `Test` ainda mostra dois números, mas eles respondem a um "e se": *se* o resultado for closed, quão boa foi cada
+opção? Eles não dizem qual opção escolher. Cada número conta só os casos que terminam com esta evidência. Uma opção pode
+parecer boa porque os casos ruins dela ficam de fora. Por isso, entre primeiro a sua decisão e depois o que você vê depois
+dela.
 
 ## Problemas conhecidos
 
