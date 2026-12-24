@@ -43,8 +43,8 @@ CREATING A RELEASE
    release candidate) to write them everywhere. See "Names and versions" in CONTRIBUTING.md.
 2. Define the features implemented and bugs fixed in the RELEASE.txt file and in src/changes/changes.xml 
 and the candidates features and bugs for the next version in README.txt. 
-2a. Pull requests leave their entries as files in release-notes/ (#2797; from the first release after Core 4.52.0's
-cut). In the release prep pull request on main, put those of the components you release into the three files, before the
+2a. Pull requests leave their entries as files in release-notes/ (#2797; on main since Core 4.52.0's cut). In the
+release prep pull request on main, put those of the components you release into the three files, before the
 branch is cut:
 python3 tools/release/fragments.py assemble <component> ... (first with --dry-run to read them)
 Then cut the release branch from the merge commit of that pull request: a change merged later would be in the code without

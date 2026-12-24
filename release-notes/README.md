@@ -3,8 +3,11 @@
 A pull request that adds a feature or fixes a bug adds one small file here. It doesn't edit `RELEASE.txt`,
 `src/changes/changes.xml` or `tools/release/versions.txt`, so two pull requests don't conflict in them (#2797).
 
-> **Not yet: use fragments only after Core 4.52.0 is cut.** Until then, keep editing the three files, or 4.52.0's notes
-> would be half here and half there. The issue says when it starts.
+In use on `main` since Core 4.52.0 was cut (2026-12-24). An entry that was already in the three files stays there: the
+release step adds the fragments below it.
+
+**Release branches from before that,** such as `release/4.51.1`, don't have the script. A fix picked to one of them gets its
+entry by hand, in the three files, there and on `main`, and no fragment.
 
 ## The file
 
