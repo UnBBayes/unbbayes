@@ -145,6 +145,7 @@ issue #525). Phase 1, the service, is tracked in #715.
     link it, and the site has its footer and a bar about cookies (#3558). Without it they show neither, and the dialog links the
     user guide's section on privacy. The bar says that UnBBayes uses only necessary cookies, with examples. If your hosting or proxy adds others, say so in your notice. The value `/privacy` is only for the project's
     public copy: it shows the notice in the program, which names who runs web.unbbayes.org (#3830).
+    `unbbayes.web.auth.terms-of-use` does the same for your own terms of use, if you have any (#3863); `/terms` is the public copy's page.
 
     Turning sign-in `off` again opens none of these networks (#2968): with nobody signed in, a private one is `404
     unknown_network` for everyone but the operator's token, and no list shows it, until sign-in is on again. Never go back

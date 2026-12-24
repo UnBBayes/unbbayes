@@ -136,7 +136,7 @@ function TitleEdit({ messages, title, renaming, onRenaming, onRename }: {
 export function TopBar({ messages, title, badge, actions, commands, quick, exports, exportHint, onShare, onShortcuts, homeHref, fileItems, onRename, renaming = false, onRenaming }: TopBarProps) {
   const file = useAfterClose();
   const help = useAfterClose();
-  const { notice, showCookies } = usePrivacy();
+  const { notice, terms, showCookies } = usePrivacy();
   const theme = useThemeSwitch(messages);
   const accountMenu = useAccountMenu(messages);
   const short = useWindow(NARROW) && commands !== undefined;
@@ -147,6 +147,7 @@ export function TopBar({ messages, title, badge, actions, commands, quick, expor
     ? [
         { label: messages.privacy.privacy, href: notice, newTab: true },
         { label: messages.privacy.cookies, onSelect: showCookies, opensDialog: true },
+        ...(terms ? [{ label: messages.privacy.terms, href: terms, newTab: true }] : []),
         { label: messages.privacy.licence, href: LICENCE_URL, newTab: true },
         { label: messages.privacy.source, href: SOURCE_URL, newTab: true },
       ]

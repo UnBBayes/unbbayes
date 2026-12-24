@@ -11,31 +11,47 @@ import java.util.Optional;
 import java.util.Properties;
 
 /**
- * The words of the privacy notice of the project's public copy (issue #3830), one HTML page per language. They are read
- * from a folder on the class path:
+ * The words of a page of the project's public copy, one HTML page per language: its privacy notice (issue #3830) or its
+ * terms of use (#3863). They are read from a folder on the class path:
  * <ul>
- * <li>{@code en.html} and {@code pt.html}: the text, as the HTML inside the page's {@code main}. Both have a section with
- * the id {@code guests}, which the editor links.</li>
+ * <li>{@code en.html} and {@code pt.html}: the text, as the HTML inside the page's {@code main}. In the notice
+ * both have a section with the id {@code guests}, which the editor links.</li>
  * <li>{@code notice.properties}: {@code applies-from}, the day from which the text applies, as 2030-01-31. Empty while the
  * text is a placeholder. Whoever changes the words changes the date.</li>
  * </ul>
  * The text is in the page itself, readable without JavaScript: the deploy script looks for it there.
  */
-public final class PrivacyNotice {
+public final class SiteText {
+
+	/** Which text it is, and its title. */
+	public enum Kind {
+		PRIVACY("Privacy notice", "Aviso de privacidade"),
+		TERMS("Terms of use", "Termos de uso");
+
+		private final String english;
+		private final String portuguese;
+
+		Kind(String english, String portuguese) {
+			this.english = english;
+			this.portuguese = portuguese;
+		}
+
+		String title(Language language) {
+			return language == Language.EN ? english : portuguese;
+		}
+	}
 
 	/** The page's languages, the same two as the editor's. */
 	public enum Language {
-		EN("en", "Privacy notice", "Applies from ", "d MMMM uuuu", Locale.UK),
-		PT("pt", "Aviso de privacidade", "Vale a partir de ", "d 'de' MMMM 'de' uuuu", Locale.forLanguageTag("pt-BR"));
+		EN("en", "Applies from ", "d MMMM uuuu", Locale.UK),
+		PT("pt", "Vale a partir de ", "d 'de' MMMM 'de' uuuu", Locale.forLanguageTag("pt-BR"));
 
 		private final String code;
-		private final String title;
 		private final String appliesFrom;
 		private final DateTimeFormatter dates;
 
-		Language(String code, String title, String appliesFrom, String dates, Locale locale) {
+		Language(String code, String appliesFrom, String dates, Locale locale) {
 			this.code = code;
-			this.title = title;
 			this.appliesFrom = appliesFrom;
 			this.dates = DateTimeFormatter.ofPattern(dates, locale);
 		}
@@ -105,11 +121,13 @@ public final class PrivacyNotice {
 			</html>
 			""";
 
+	private final Kind kind;
 	private final Optional<LocalDate> appliesFrom;
 	private final String[] pages = new String[Language.values().length];
 
 	/** @param folder the folder on the class path, with neither a leading nor a trailing slash */
-	public PrivacyNotice(String folder) {
+	public SiteText(Kind kind, String folder) {
+		this.kind = kind;
 		Properties properties = new Properties();
 		try (InputStream in = open(folder + "/notice.properties")) {
 			properties.load(in);
@@ -129,7 +147,7 @@ public final class PrivacyNotice {
 				+ (other == Language.PT ? "Português" : "English") + "</a>";
 		String since = appliesFrom.map(day -> "<p class=\"applies\">" + language.appliesFrom + "<time datetime=\"" + day + "\">"
 				+ language.format(day) + "</time>.</p>\n").orElse("");
-		return PAGE.formatted(language.code, language.title, link, since, text.strip());
+		return PAGE.formatted(language.code, kind.title(language), link, since, text.strip());
 	}
 
 	/** True once the approved words are in, with the day from which they apply; false while the text is a placeholder. */
@@ -151,9 +169,9 @@ public final class PrivacyNotice {
 	}
 
 	private static InputStream open(String name) {
-		InputStream in = PrivacyNotice.class.getResourceAsStream("/" + name);
+		InputStream in = SiteText.class.getResourceAsStream("/" + name);
 		if (in == null) {
-			throw new IllegalStateException("the privacy notice's file " + name + " is missing");
+			throw new IllegalStateException("the page's file " + name + " is missing");
 		}
 		return in;
 	}

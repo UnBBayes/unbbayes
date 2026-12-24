@@ -22,6 +22,7 @@ export const linksEnd = `${new Date(Date.now() + 60 * 86_400_000).toISOString().
 
 /** The operator's own privacy notice (#3558): with it the site has its footer and the cookie bar. Only its address is used. */
 export const privacyNotice = 'https://example.org/privacy';
+export const termsOfUse = 'https://example.org/terms';
 
 /** The service on one port, with the database and whatever `more` sets. */
 const service = (servicePort: number, origin: string, more: string) => ({
@@ -56,7 +57,7 @@ export default defineConfig({
       url: `${provider}/.well-known/openid-configuration`,
       reuseExistingServer: false,
     },
-    service(port, site, `--unbbayes.web.auth.mode=on --unbbayes.web.auth.base-url=${site} --unbbayes.web.limits.sign-ins-per-minute=100 --unbbayes.web.auth.legacy-grace-end=${linksEnd} --unbbayes.web.auth.privacy-notice=${privacyNotice} ${oidc('uni', 'Test University')} ${oidc('lab', 'Test Lab')}`),
+    service(port, site, `--unbbayes.web.auth.mode=on --unbbayes.web.auth.base-url=${site} --unbbayes.web.limits.sign-ins-per-minute=100 --unbbayes.web.auth.legacy-grace-end=${linksEnd} --unbbayes.web.auth.privacy-notice=${privacyNotice} --unbbayes.web.auth.terms-of-use=${termsOfUse} ${oidc('uni', 'Test University')} ${oidc('lab', 'Test Lab')}`),
     service(beforePort, beforeAccounts, '--unbbayes.web.auth.mode=off'),
   ],
 });
