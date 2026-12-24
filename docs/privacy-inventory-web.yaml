@@ -81,6 +81,10 @@ storage:
     kind: session
     purpose: a message for the next page this tab loads, for example that a network was claimed, with its name; deleted as soon as that page shows it (#1349)
     conditional: true
+  - key: unbbayes.share
+    kind: session
+    purpose: the id of the network whose Share dialog opens after signing in and keeping the network; deleted when it opens, or when the sign-in or the keeping is called off (#1349)
+    conditional: true
 files: []
 hosts:
   - host: unbbayes-web.goatcounter.com

@@ -7,8 +7,9 @@ import { messagesFor } from '../i18n';
 import { connectedStore } from '../test/fakeSocket';
 import type { Account } from './account';
 import { AccountProvider } from './AccountProvider';
+import { placeBeside } from './NoteBeside';
 import type { Shared } from './sharing';
-import { placeBeside } from './ViewOnly';
+
 
 const WHY = 'You can view this network, not change it. To try evidence, open a copy.';
 const GUEST: Account = { signedIn: false, providers: [{ id: 'google', name: 'Google' }] };
@@ -141,7 +142,7 @@ describe('a network the person may only view (#1349)', () => {
     fireEvent.click(button); // a double click makes one copy
     await waitFor(() => expect(go).toHaveBeenCalledWith('copy'));
     expect(calls.filter((c) => c.includes('import'))).toHaveLength(1);
-    expect(Object.values({ ...sessionStorage })).toContain("This is your copy, without the evidence. The original hasn't changed.");
+    expect(Object.values({ ...sessionStorage })).toContain(JSON.stringify({ text: "This is your copy, without the evidence. The original hasn't changed." }));
   });
 
   it('offers to sign in when a guest has no room for a copy', async () => {

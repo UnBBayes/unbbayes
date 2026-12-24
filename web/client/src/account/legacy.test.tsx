@@ -1,4 +1,5 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { messagesFor, type Locale } from '../i18n';
@@ -42,7 +43,8 @@ function server(account: Account, { answer = () => Response.json({ id: 'n1', ver
 /** As the editor shows it: for the open network, or once its link has ended. */
 function Page({ locale, ends, open, onClaimed, fetcher }: { locale: Locale; ends: string | null; open: boolean; onClaimed: () => void; fetcher: typeof fetch }) {
   const over = useEndedLegacy('n1');
-  const common = { messages: messagesFor(locale), networkId: 'n1', name: 'Asia', onClaimed, fetcher };
+  const [asking, onAsking] = useState(false);
+  const common = { messages: messagesFor(locale), networkId: 'n1', name: 'Asia', asking, onAsking, onClaimed, fetcher };
   if (open) {
     return <LegacyBanner {...common} ends={ends} />;
   }
@@ -214,6 +216,6 @@ describe('the banner on a network from before accounts (#1349)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Claim it' }));
     fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Claim it' }));
     await waitFor(() => expect(reload).toHaveBeenCalledOnce());
-    expect(sessionStorage.getItem('unbbayes.notice')).toBe('"Asia" is yours now. Only you can open it.');
+    expect(sessionStorage.getItem('unbbayes.notice')).toBe('{"text":"\\"Asia\\" is yours now. Only you can open it.","share":true}');
   });
 });
