@@ -8,6 +8,7 @@ import importlib.util
 import io
 import json
 import os
+import re
 import tempfile
 import unittest
 import zipfile
@@ -243,6 +244,8 @@ class FakeGitHub:
         if "/actions/workflows/" in path:
             return {"workflow_runs": self.runs if "page=1" in path else []}
         run_id = int(path.split("/runs/")[1].split("/")[0])
+        if re.search(r"/actions/runs/\d+$", path):
+            return {"created_at": "2026-12-23T07:00:00Z"}
         page = int(path.split("page=")[-1])
         jobs = self.jobs_of[run_id]
         n = self.page_size
@@ -329,7 +332,9 @@ class CollectTest(unittest.TestCase):
             calls = len(fake.paths)
             tests = [j for j in skip_run_jobs() if cb.job_times(j) and cb.TEST_JOBS.match(j["name"])]
             self.assertEqual(bool(tests), self.collect(fake, d, lambda: cb.fetch(8, os.path.join(d, "b"))))
-            self.assertEqual(calls + 1 + bool(tests), len(fake.paths))
+            self.assertEqual(calls + 2 + bool(tests), len(fake.paths))
+            with open(os.path.join(d, "a", "jobs.json"), encoding="utf-8") as f:
+                self.assertEqual({"id": 7, "created_at": "2026-12-23T07:00:00Z"}, json.load(f)["run"])
 
     def test_stops_at_the_wanted_number_of_runs(self):
         listed = [api_run(i) for i in range(50, 40, -1)]
@@ -405,7 +410,9 @@ class Newest(unittest.TestCase):
         try:
             with tempfile.TemporaryDirectory() as d:
                 with open(os.path.join(d, "jobs.json"), "w", encoding="utf-8") as f:
-                    json.dump({"jobs": [job("build")]}, f)
+                    # run again at 12:40: the jobs are new, the run and the main it tests are those of 12:00
+                    again = dict(job("build"), created_at="2026-12-24T12:40:00Z")
+                    json.dump({"run": {"id": 7, "created_at": "2026-12-24T12:00:00Z"}, "jobs": [again]}, f)
                 got = [int(os.path.basename(x)) for x in cb.newest(d, shards, os.path.join(d, "main"), n, look_back)]
                 self.assertEqual(sorted(got), sorted(int(x) for x in os.listdir(os.path.join(d, "main"))) if got else [])
                 return got, asked

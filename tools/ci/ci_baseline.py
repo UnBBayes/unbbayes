@@ -346,9 +346,10 @@ def save_logs(run_id, jobs, folder):
 def fetch(run_id, folder):
     """One run's jobs and logs in the cache's layout, for time_guard.py. False when none of its test jobs ran."""
     jobs, _ = all_jobs(run_id)
+    created = gh_json(f"repos/{REPO}/actions/runs/{run_id}")["created_at"]
     os.makedirs(folder, exist_ok=True)
     with open(os.path.join(folder, "jobs.json"), "w", encoding="utf-8") as f:
-        json.dump({"run": {"id": run_id}, "jobs": jobs}, f)
+        json.dump({"run": {"id": run_id, "created_at": created}, "jobs": jobs}, f)
     if not any(job_times(j) is not None and TEST_JOBS.match(j["name"]) for j in jobs):
         return False
     save_logs(run_id, jobs, folder)
@@ -368,9 +369,10 @@ def newest(run_folder, shards, cache, n=10, look_back=60):
     (time_guard.py): `n` that ran tests, and further back until each of `shards` has run in `n` of them, at most `look_back`
     Builds. Each is saved in the cache's layout; returns their folders, oldest first.
 
-    A pull request's Build contains main as it was at its start, and what a queue Build tested is on main when it ends."""
+    A pull request's Build contains main as it was when the run was created, and what a queue Build tested is on main when it
+    ends. A Build that is run again still tests that same main, so the time is the run's own, not that of the newest attempt's jobs."""
     with open(os.path.join(run_folder, "jobs.json"), encoding="utf-8") as f:
-        start = min(j["created_at"] for j in json.load(f)["jobs"] if j.get("created_at"))
+        start = json.load(f)["run"]["created_at"]
     listing = gh_json(f"repos/{REPO}/actions/workflows/{WORKFLOW}/runs?event=merge_group&status=success&per_page=100"
                       f"&created=%3C%3D{start}")["workflow_runs"]
     before = sorted((r for r in listing if counts(r) and r["updated_at"] <= start), key=lambda r: r["updated_at"], reverse=True)
