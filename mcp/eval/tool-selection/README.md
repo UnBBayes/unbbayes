@@ -48,6 +48,9 @@ A run in which Claude Code itself failed (a timeout, an API error, a server that
 line has `excluded` and no `tool_called`. If the next prompt fails too, the runner stops and counts neither. `options` on each line has what else
 was asked of Claude Code, such as `--defer`. The result files from before 24 December 2026 have neither field.
 
+The runner leaves out the settings of the person whose machine it is (`CLAUDE.md`, hooks, plug-ins). A refusal, a reply over the output limit
+and a full context aren't failures of Claude Code: `failure` names them.
+
 ### Measured runs of R1 (T5)
 
 ```bash

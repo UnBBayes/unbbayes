@@ -16,6 +16,8 @@ the Mac four hours before the release commit, with the same server classes as th
 
 Reading it:
 
+- **A limit found on 2026-12-24:** in all runs on this page in Claude Code, the model could also read the `CLAUDE.md` of the machine's owner, which
+  named UnBBayes in a rule about windows. The call rates may be too high for that reason. The runner now leaves such files out.
 - **The Claude Code baseline is already high:** with 1.0.0, Sonnet 5.5 called UnBBayes on 60/60 should-use runs and
   Haiku 5.5 on 56/60 (the four misses: u09, the umbrella decision, three times, and u11, Monty Hall, once: the two prompts that don't read as a test result). No run
   called it on a should-not-use prompt. After #1495 both models reach 60/60 on should-use and 0/30 false calls.

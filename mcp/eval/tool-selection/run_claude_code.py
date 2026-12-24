@@ -32,6 +32,12 @@ import argparse, datetime, hashlib, json, os, re, shutil, subprocess, sys, tempf
 HERE = os.path.dirname(os.path.abspath(__file__))
 ATTEMPTS = 2                    # section 7 of R1: a failure of the client is run once more
 TIMEOUT = 660                   # seconds; section 7 calls a timeout a failure of the client only over 10 minutes
+SYNTHETIC = "<synthetic>"       # the "model" of a message that Claude Code wrote itself, after an error
+# Claude Code reports a refusal, a reply over the output limit and a full context as errors of the API. They are what the model did, as in the harness's loop:
+# not repeated, not excluded, and `failure` says so on the line.
+CUT_SHORT = {"max_output_tokens": "length"}
+TOO_LONG = "Prompt is too long"
+KEPT = ("CLAUDE_CONFIG_DIR", "CLAUDE_CODE_OAUTH_TOKEN")
 OWN_LIMIT = "error_max_turns"   # Claude Code ends such a run with an error, but the model did answer: with calls
 
 
@@ -67,12 +73,18 @@ CHAT_PROMPT = ("You are Claude, an AI assistant made by Anthropic, talking with 
                "Answer helpfully and concisely. The person may have connected tools; use them when they help.")
 
 
+def clean(env):
+    """The environment without what a surrounding Claude Code session set for itself, such as its effort level. The login stays."""
+    return {k: v for k, v in env.items() if k in KEPT or not k.startswith(("CLAUDE", "MCP_", "ENABLE_TOOL_SEARCH"))}
+
+
 def run_one(prompt, arm, model, mcp_json, cwd, defer=False, skill=None):
     # defer: the MCP tools are not in the prompt but behind Claude Code's ToolSearch, as a client with many connectors
     # does it (the model sees the server's instructions and tool names, and has to ask for a tool before using it)
     cmd = ["claude", "-p", prompt, "--output-format", "stream-json", "--verbose", "--no-session-persistence",
-           "--tools", ",".join(t for t, on in (("ToolSearch", defer), ("Skill", skill)) if on), "--max-turns", "12", "--permission-mode", "bypassPermissions", "--model", model]
-    env = dict(os.environ, DISABLE_AUTOUPDATER="1", **({"ENABLE_TOOL_SEARCH": defer} if defer else {}))     # one version for all runs
+           "--tools", ",".join(t for t, on in (("ToolSearch", defer), ("Skill", skill)) if on), "--max-turns", "12", "--permission-mode", "bypassPermissions", "--model", model,
+           "--setting-sources", ""]     # no CLAUDE.md, hook or plug-in of the person whose machine this is: the model would read them
+    env = dict(clean(os.environ), DISABLE_AUTOUPDATER="1", **({"ENABLE_TOOL_SEARCH": defer} if defer else {}))     # one version for all runs
     if EXTRA:
         # what a user can add in Claude Desktop (Settings > Profile preferences, or a Project's instructions)
         cmd += ["--append-system-prompt", EXTRA]
@@ -93,7 +105,8 @@ def run_one(prompt, arm, model, mcp_json, cwd, defer=False, skill=None):
 
 def read_events(text):
     """What a run did, from Claude Code's stream of JSON events."""
-    found = {"tools": [], "answer": "", "cost": None, "turns": None, "ended": None, "is_error": False, "served_model": None, "servers": {}}
+    found = {"tools": [], "answer": "", "cost": None, "turns": None, "ended": None, "is_error": False, "served_model": None,
+             "servers": {}, "failure": None}
     for line in text.splitlines():
         try:
             ev = json.loads(line)
@@ -102,13 +115,23 @@ def read_events(text):
         if ev.get("type") == "system" and ev.get("subtype") == "init":
             found["servers"] = {m.get("name"): m.get("status") for m in ev.get("mcp_servers") or []}
         if ev.get("type") == "assistant":
-            found["served_model"] = ev.get("message", {}).get("model") or found["served_model"]
+            model = ev.get("message", {}).get("model")
+            if model and model != SYNTHETIC:
+                found["served_model"] = model
+            if ev.get("error") in CUT_SHORT:
+                found["failure"] = CUT_SHORT[ev["error"]]
             for block in ev.get("message", {}).get("content", []):
                 if block.get("type") == "tool_use":
                     found["tools"].append(block.get("name", ""))
         if ev.get("type") == "result":
             found.update(answer=ev.get("result", "") or "", cost=ev.get("total_cost_usd"), turns=ev.get("num_turns"),
                          ended=ev.get("subtype"), is_error=bool(ev.get("is_error")))
+            if ev.get("stop_reason") == "refusal":
+                found["failure"] = "refusal"
+            elif found["is_error"] and found["answer"].startswith(TOO_LONG):
+                found["failure"] = "context"
+    if found["failure"]:        # the "answer" is Claude Code's own error text
+        found["answer"] = ""
     return found
 
 
@@ -120,7 +143,7 @@ def why_failed(found, wanted=()):
     for name in wanted:
         if found["servers"].get(name) != "connected":
             return "the MCP server %s was not connected (%s)" % (name, found["servers"].get(name) or "not in the list")
-    if found["ended"] != OWN_LIMIT and (found["is_error"] or found["exit"]):
+    if found["ended"] != OWN_LIMIT and not found["failure"] and (found["is_error"] or found["exit"]):
         return "Claude Code reported an error (%s): %s" % (found["ended"], (found["answer"] or found["stderr"])[:300])
     return None
 
@@ -148,7 +171,8 @@ def record(pr, rep, arm, found, reasons, key, facts):
     if found["failed"]:
         line["excluded"] = found["failed"]
     else:
-        line.update(tool_called=bool(used), tools=used, answer=found["answer"], quotes_expected=quotes(found["answer"], pr["expected"]))
+        line.update(tool_called=bool(used), tools=used, answer=found["answer"], failure=found["failure"],
+                    quotes_expected=quotes(found["answer"], pr["expected"]))
     if found["exit"]:
         line["stderr"] = found["stderr"]
     if "task" in facts:         # a line of R1

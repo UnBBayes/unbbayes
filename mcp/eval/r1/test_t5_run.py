@@ -186,6 +186,34 @@ class ClaudeCode(unittest.TestCase):
             self.assertIn(why, self.found(*events, code=code)["failed"])
         self.assertIsNone(self.found(INIT, USED, {**DONE, "subtype": claude.OWN_LIMIT, "is_error": True}, code=1)["failed"])
 
+    def test_what_the_model_did_is_not_a_failure_of_the_client(self):
+        """The events are those of Claude Code 2.1.332 with a stand-in for the API."""
+        own = {"type": "assistant", "error": "invalid_request", "message": {"model": claude.SYNTHETIC, "content": [{"type": "text", "text": "API Error"}]}}
+        error = {**DONE, "is_error": True, "result": "API Error: x"}
+        for name, last in (("refusal", [own, {**error, "stop_reason": "refusal"}]),
+                           ("length", [{**own, "error": "max_output_tokens"}, {**error, "stop_reason": "stop_sequence"}]),
+                           ("context", [own, {**error, "result": "Prompt is too long · the request is ~250000 tokens"}])):
+            f = self.found(INIT, USED, *last, code=1)
+            self.assertEqual((f["failed"], f["failure"], f["answer"], f["tools"], f["served_model"]),
+                             (None, name, "", ["mcp__unbbayes__bayes_update"], "claude-x"))      # the call before it still counts
+            line = claude.record({"id": "n01", "label": "should-not-use", "expected": None}, 1, "mcp", self.found(INIT, *last, code=1), [], "unbbayes", {})
+            self.assertEqual((line["failure"], line["tool_called"], line["attempts"], "excluded" in line), (name, False, 1, False))
+
+    def test_an_excluded_line_names_no_model(self):
+        own = {"type": "assistant", "error": "server_error", "message": {"model": claude.SYNTHETIC, "content": []}}
+        f = self.found(INIT, own, {**DONE, "is_error": True, "result": "API Error: 500"}, code=1)
+        self.assertEqual((f["served_model"], f["failure"]), (None, None))
+        self.assertIn("API Error: 500", f["failed"])
+
+    def test_nothing_of_the_person_or_the_session_around_it_goes_in(self):
+        said = types.SimpleNamespace(stdout=stream(INIT, DONE), stderr="", returncode=0)
+        around = {"CLAUDE_EFFORT": "high", "CLAUDECODE": "1", "MCP_TIMEOUT": "1", "CLAUDE_CODE_OAUTH_TOKEN": "made-up", "HOME": "/h"}
+        with mock.patch.dict(os.environ, around, clear=True), mock.patch.object(claude.subprocess, "run", return_value=said) as run:
+            claude.run_one("Hi", "mcp", "m", "{}", ".")
+        cmd = run.call_args.args[0]
+        self.assertEqual(cmd[cmd.index("--setting-sources") + 1], "")
+        self.assertEqual(run.call_args.kwargs["env"], {"CLAUDE_CODE_OAUTH_TOKEN": "made-up", "HOME": "/h", "DISABLE_AUTOUPDATER": "1"})
+
     def test_the_server_has_to_be_connected_only_where_there_is_one(self):
         said = types.SimpleNamespace(stdout=stream({**INIT, "mcp_servers": []}, DONE), stderr="", returncode=0)
         with mock.patch.object(claude.subprocess, "run", return_value=said):
