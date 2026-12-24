@@ -259,8 +259,8 @@ UnBBayes' part once, about 35 MB:
 uv run mebn-learning setup-java
 ```
 
-Now learn. The command is the one that the last check printed, with `--date` added: two of our columns are dates, and only you know which
-one says what came first.
+Now learn. The command is the one that the last check printed. In place of `COLUMN`, name the column of dates that says what came first. Only you
+know which one that is: here, the flight's own.
 
 ```sh
 uv run mebn-learning learn-data examples/flights flights-model --choices examples/flights-choices.json --date flights.time_hour
@@ -345,7 +345,50 @@ never that it is the cause.
 
 You can open `learned.ubf` in UnBBayes, with the MEBN plug-in. Keep `learned.owl` beside it, because the two files belong together.
 
-## 8. Ask about one flight
+## 8. Leave out what makes no sense
+
+The test can't tell you whether an arc makes sense. Only you can. This one got a ✓:
+
+<!-- from report.md -->
+
+| Arc | Does it help? | Own gain (99% range) | Found again in |
+|---|---|---|---|
+| weather.humid → flights.hour, over flights.origin+time_hour | ✓ Helps | 0.05 (0.02 to 0.08) | 20 of 20 random halves of the days to learn from |
+
+The humidity does help to guess a flight's hour, because evenings and mornings differ. But the weather doesn't make the timetable. If you would
+rather not have such arcs in your model, remove them and learn again.
+
+Copy `examples/flights-choices.json` to a new file, `my-choices.json`, and add `arcs` to it, next to `choices` and `columns`:
+
+```json title="arcs"
+{"arcs": [
+  {"child": "flights.hour", "parent": "weather.humid", "links": ["flights.origin+time_hour"], "choice": "remove"},
+  {"child": "flights.hour", "parent": "weather.temp", "links": ["flights.origin+time_hour"], "choice": "remove"}
+]}
+```
+
+`child` is the column that the arc goes to, and `links` says over which link. The report names both. Then learn into a new folder:
+
+```sh
+uv run mebn-learning learn-data examples/flights flights-model-2 --choices my-choices.json --date flights.time_hour
+```
+
+```text title="Last lines, second model"
+On later months, it predicts 3 of 5 columns better than their overall frequencies.
+wrote flights-model-2 (report.md, report.json, learned/learned.ubf)
+```
+
+The new report ends with *Your changes*, which lists the two arcs. Three things to notice:
+
+- **`flights.hour` is now *Not clear*.** You gave up a prediction for a model that makes more sense to you. That is your decision, and the program doesn't make it.
+- **The learner found another arc in their place,** from the wind speed. To keep all of the weather away from the hour, you would remove that one as well.
+- **The test isn't fair any more,** because you had already seen its result. The report says so:
+
+> These rows were used for 2 tests on this computer, each with different choices. The score is no longer independent: choices made after seeing a score can fit these rows, and then it looks better than on new ones. For an independent score, test on rows that weren't used yet.
+
+The other columns are learned as before, so the answers in the next step are the same with either model. We go on with the first one.
+
+## 9. Ask about one flight
 
 `ask` answers a question about one row of your tables. You name the column and the row's key. Flight 33401 was due to leave JFK at
 18:20 on a day in October, and no rain was recorded at that hour:

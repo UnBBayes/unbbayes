@@ -264,8 +264,8 @@ do UnBBayes uma única vez, cerca de 35 MB:
 uv run mebn-learning setup-java
 ```
 
-Agora aprenda. O comando é o que a última conferência mostrou, com `--date` a mais: duas das nossas colunas são datas, e só você sabe
-qual delas diz o que veio primeiro.
+Agora aprenda. O comando é o que a última conferência mostrou. No lugar de `COLUMN`, ponha a coluna de datas que diz o que veio primeiro. Só você
+sabe qual é: aqui, a do próprio voo.
 
 ```sh
 uv run mebn-learning learn-data examples/flights flights-model --choices examples/flights-choices.json --date flights.time_hour
@@ -353,7 +353,51 @@ nunca que é a causa.
 
 Você pode abrir o `learned.ubf` no UnBBayes, com o plug-in de MEBN. Deixe o `learned.owl` ao lado, porque os dois arquivos andam juntos.
 
-## 8. Pergunte sobre um voo
+## 8. Deixe de fora o que não faz sentido
+
+O teste não sabe dizer se um arco faz sentido. Só você sabe. Este recebeu um ✓:
+
+<!-- from report.md -->
+
+| Arc | Does it help? | Own gain (99% range) | Found again in |
+|---|---|---|---|
+| weather.humid → flights.hour, over flights.origin+time_hour | ✓ Helps | 0.05 (0.02 to 0.08) | 20 of 20 random halves of the days to learn from |
+
+A umidade ajuda mesmo a adivinhar a hora de um voo, porque a noite e a manhã são diferentes. Mas não é o clima que faz a tabela de horários. Se você
+prefere não ter arcos assim no seu modelo, retire-os e aprenda de novo.
+
+Copie `examples/flights-choices.json` para um arquivo novo, `my-choices.json`, e acrescente `arcs` a ele, ao lado de `choices` e `columns`:
+
+```json title="arcs"
+{"arcs": [
+  {"child": "flights.hour", "parent": "weather.humid", "links": ["flights.origin+time_hour"], "choice": "remove"},
+  {"child": "flights.hour", "parent": "weather.temp", "links": ["flights.origin+time_hour"], "choice": "remove"}
+]}
+```
+
+`child` é a coluna a que o arco chega, e `links` diz por qual ligação. O relatório mostra os dois. Depois aprenda numa pasta nova:
+
+```sh
+uv run mebn-learning learn-data examples/flights flights-model-2 --choices my-choices.json --date flights.time_hour
+```
+
+```text title="Last lines, second model"
+On later months, it predicts 3 of 5 columns better than their overall frequencies.
+wrote flights-model-2 (report.md, report.json, learned/learned.ubf)
+```
+
+O novo relatório termina com *Your changes* (as suas mudanças), que lista os dois arcos. Repare em três coisas:
+
+- **`flights.hour` agora é *Not clear*.** Você abriu mão de uma previsão por um modelo que faz mais sentido para você. A decisão é sua, e o programa não a toma.
+- **O aprendizado achou outro arco para o lugar deles,** a partir da velocidade do vento. Para afastar todo o clima da hora, você retiraria esse também.
+- **O teste não é mais justo,** porque você já tinha visto o resultado. O relatório avisa:
+
+> These rows were used for 2 tests on this computer, each with different choices. The score is no longer independent: choices made after seeing a score can fit these rows, and then it looks better than on new ones. For an independent score, test on rows that weren't used yet.
+
+(Estas linhas foram usadas em 2 testes neste computador, cada um com escolhas diferentes, e o resultado não é mais independente.) As outras colunas são
+aprendidas como antes, então as respostas do próximo passo são as mesmas com qualquer dos dois modelos. Seguimos com o primeiro.
+
+## 9. Pergunte sobre um voo
 
 O `ask` responde uma pergunta sobre uma linha das suas tabelas. Você diz a coluna e a chave da linha. O voo 33401 deveria sair do JFK às
 18h20 de um dia de outubro, e nenhuma chuva foi registrada nessa hora:
