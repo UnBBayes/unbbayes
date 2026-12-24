@@ -3,8 +3,8 @@
 # then open http://localhost:8080/. Networks are kept in the "db" volume between runs;
 # `docker compose down -v` deletes them.
 #
-# There is no login yet (design D10), so the service listens on localhost only. This file is
-# for local use, not for hosting.
+# Sign-in is off unless you turn it on (docs/developer/web-hosting.md, "Sign-in on your own server"), so the
+# service listens on localhost only. As it is, this file is for local use, not for hosting.
 name: unbbayes-web
 
 services:
