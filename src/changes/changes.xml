@@ -114,6 +114,36 @@
 			<action dev="Rommel Carvalho" type="fix" issue="3620">
 				Plug-in MEBN 1.24.0: After an MFrag is deleted, the names of its nodes are free again. A new node or an entity could not get such a name: the message said that an object with this name exists, although nothing in the model had it. In an older version, save the model and open it again to free the names. (3620)
 			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3627">
+				Plug-in MEBN 1.25.0: a program that asks many queries without the window no longer gets slower with each one. PowerLoom now forgets the names of a knowledge base that was removed. (3627)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3595">
+				Plug-in MEBN 1.25.0: the search for the entities that fulfil a condition no longer misses some or finds too many; some questions use more parents than before. (3595)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3615">
+				Plug-in MEBN 1.25.0: a .ubf file ends with the line "% End of file", so a file that was cut off always opens with a message. (3615)
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="2594">
+				Plug-in MEBN 1.25.0: Tables can be written in LPD 2, a new version of the script language that counts parents and compares the counts. Scripts without the word lpd2 at the start keep their meaning. (2594)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3628">
+				Plug-in MEBN 1.25.0: MEBN queries with findings answer a little sooner: the exact check of each answer takes about 40% less time. The answers stay the same. (3628)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3513">
+				Plug-in MEBN 1.25.0: Deleting one of two input nodes that say the same, or only its arc, takes that one. Before, the other node was taken out of the MFrag, the deleted one stayed, and the resident node lost both as parents. A copy pasted into the same MFrag makes such a pair. (3513)
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="3164">
+				Plug-in MEBN 1.25.0: The command line HeadlessMebnCli can translate the old table scripts of a model to LPD 2, and compares the tables. (3164)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="2217">
+				Plug-in MEBN 1.25.0: A new model that was saved as PR-OWL 2 can be saved as a "UnBBayes File" again. Before, that save stopped with an error. (2217)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3482">
+				Plug-in MEBN 1.25.0: uncertain evidence of both kinds in one model gives the right answer, and nodes that miss their new probabilities are named. (3482)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3792">
+				Plug-in MEBN 1.25.0: A MEBN save that fails on a full disk gives the system's reason, not another program. (3792)
+			</action>
 		</release>
 		<release version="4.52.0" date="unreleased" description="Changes after 4.51.1. Issues refer to https://github.com/UnBBayes/unbbayes/issues">
 			<action dev="Rommel Carvalho" type="fix" issue="3354">
