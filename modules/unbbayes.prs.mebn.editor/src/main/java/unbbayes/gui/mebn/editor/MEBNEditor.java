@@ -3,29 +3,44 @@ package unbbayes.gui.mebn.editor;
 import java.awt.BorderLayout;
 import java.awt.CardLayout;
 import java.awt.Component;
+import java.awt.Cursor;
+import java.awt.Font;
+import java.awt.Point;
 import java.awt.Rectangle;
+import java.awt.datatransfer.Transferable;
+import java.awt.event.ActionEvent;
 import java.awt.event.ComponentEvent;
+import java.awt.event.KeyEvent;
+import java.awt.event.MouseEvent;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.function.Predicate;
-import java.util.regex.Pattern;
+import java.util.function.Supplier;
 
+import javax.swing.AbstractAction;
 import javax.swing.BorderFactory;
+import javax.swing.BoxLayout;
+import javax.swing.ButtonGroup;
 import javax.swing.JButton;
 import javax.swing.JDialog;
 import javax.swing.JMenuItem;
 import javax.swing.JOptionPane;
+import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JPopupMenu;
 import javax.swing.JScrollPane;
 import javax.swing.JTextArea;
 import javax.swing.JViewport;
+import javax.swing.KeyStroke;
 import javax.swing.SwingUtilities;
+import javax.swing.TransferHandler;
 
 import com.formdev.flatlaf.util.UIScale;
 
 import unbbayes.draw.CanvasPalette;
+import unbbayes.draw.UCanvas;
 import unbbayes.draw.UShape;
 import unbbayes.gui.EditorColumns;
 import unbbayes.gui.GraphPane;
@@ -33,8 +48,16 @@ import unbbayes.gui.SidePanel;
 import unbbayes.gui.StatusLine;
 import unbbayes.gui.TextTabs;
 import unbbayes.gui.TitleLine;
+import unbbayes.gui.WordTool;
+import unbbayes.gui.WordToolBar;
 import unbbayes.gui.mebn.MEBNGraphPane;
 import unbbayes.gui.mebn.MTheoryViewPane;
+import unbbayes.gui.mebn.plugin.EditorContext;
+import unbbayes.gui.mebn.plugin.EditorContextListener;
+import unbbayes.gui.mebn.plugin.EditorPanel;
+import unbbayes.gui.mebn.plugin.EditorTool;
+import unbbayes.gui.mebn.plugin.InspectorPanel;
+import unbbayes.gui.mebn.plugin.KnowledgeBaseSection;
 import unbbayes.prs.Node;
 import unbbayes.prs.mebn.MFrag;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
@@ -42,7 +65,10 @@ import unbbayes.prs.mebn.ResidentNode;
 import unbbayes.prs.mebn.exception.DuplicatedNameException;
 import unbbayes.prs.mebn.exception.MFragDoesNotExistException;
 import unbbayes.prs.mebn.exception.ReservedWordException;
+import unbbayes.prs.mebn.kb.KnowledgeBase;
 import unbbayes.prs.mebn.ssbn.EngineBusyException;
+import unbbayes.util.ResourceController;
+import unbbayes.util.extension.manager.UnBBayesPluginContextHolder;
 
 /**
  * The new editor of an MTheory (MEBN 2.0, #2206; the page <code>docs/design/mebn-editor-2.md</code>): a header, a side bar with the
@@ -58,10 +84,10 @@ public class MEBNEditor extends JPanel {
 
 	private static final long serialVersionUID = 1L;
 
-	private static final String CANVAS = "canvas", EMPTY = "empty", MODEL = "model", MAP = "map";
+	/** How many of the side bar's tabs are the editor's own; the plug-ins' come after them. */
+	private static final int OWN_TABS = 4;
 
-	/** The letters the classic editor allows in a name. It also allows a digit at the start, which {@link #startsWithDigit} refuses. */
-	private static final Pattern NAME = Pattern.compile("[a-zA-Z_0-9]+");
+	private static final String CANVAS = "canvas", EMPTY = "empty", MODEL = "model", MAP = "map";
 
 	/** Between a node that is added from the tree and the nodes above it. */
 	private static final int NODE_GAP = 40;
@@ -87,28 +113,60 @@ public class MEBNEditor extends JPanel {
 	private final ClassicViews classic;
 	/** Asks a question that a yes or a no answers. */
 	private Predicate<String> confirm = this::askUser;
+	/** The whole editor without the plug-ins' tabs above it. */
+	private final JPanel page = new JPanel(new BorderLayout());
+	/** The lines about plug-ins that work only in the classic editor. */
+	private final JPanel notices = new JPanel();
+	private final JPanel toolPlace = new JPanel(new BorderLayout());
+	private final transient Runnable openClassic;
+	private final transient Supplier<EditorPlugins> loadPlugins;
+	/** Held here because the holder of the plug-ins has only a weak reference to it, so that a closed editor can be freed. */
+	private final transient UnBBayesPluginContextHolder.OnReloadActionListener reloaded = e -> onInterfaceThread(this::showPlugins);
+	private final transient PluginContext context;
+	private transient EditorPlugins plugins;
+	/** The tabs above the editor; null while no plug-in adds one. */
+	private TextTabs topTabs;
+	private final List<PluginPage> pluginPages = new ArrayList<PluginPage>();
+	private WordTool select;
+	/** The node whose panel comes from a plug-in, and that panel; null when the inspector shows something else. */
+	private transient Node pluginNode;
+	private InspectorContent pluginContent;
 	/** What the canvas and the inspector show, to see what changed. */
 	private MFrag shownMFrag;
 	private Object shownSelection;
 
-	/** @param openExample shows the examples; null if there is nothing that can */
-	public MEBNEditor(MultiEntityBayesianNetwork model, Runnable openExample) {
-		this(model, openExample, new Words());
+	/**
+	 * @param openExample shows the examples; null if there is nothing that can
+	 * @param openClassic opens the model in the classic editor instead of this one; null if there is nothing that can
+	 */
+	public MEBNEditor(MultiEntityBayesianNetwork model, Runnable openExample, Runnable openClassic) {
+		this(model, openExample, openClassic, new Words(), UnBBayesPluginContextHolder.newInstance(),
+				ResourceController.newInstance().getDefaultLocale());
 	}
 
 	/** An editor in one language, for tests and pictures. */
 	MEBNEditor(MultiEntityBayesianNetwork model, Runnable openExample, Locale locale) {
-		this(model, openExample, new Words(locale));
+		this(model, openExample, null, locale, UnBBayesPluginContextHolder.newInstance());
 	}
 
-	private MEBNEditor(MultiEntityBayesianNetwork model, Runnable openExample, Words words) {
+	/** An editor with its own plug-ins, for tests and pictures. */
+	MEBNEditor(MultiEntityBayesianNetwork model, Runnable openExample, Runnable openClassic, Locale locale,
+			UnBBayesPluginContextHolder installed) {
+		this(model, openExample, openClassic, new Words(locale), installed, locale);
+	}
+
+	private MEBNEditor(MultiEntityBayesianNetwork model, Runnable openExample, Runnable openClassic, Words words,
+			UnBBayesPluginContextHolder installed, Locale locale) {
 		super(new BorderLayout());
+		this.openClassic = openClassic;
+		loadPlugins = () -> EditorPlugins.load(installed, locale);
 		this.words = words;
 		setName("mebnEditor");
 		if (model.getCurrentMFrag() == null && !model.getDomainMFragList().isEmpty()) {
 			model.setCurrentMFrag(model.getDomainMFragList().get(0));
 		}
 		controller = new EditorController(model, this::selectionChanged);
+		context = new PluginContext(controller, words, new PluginHost());
 		header = new Header(words);
 
 		classic = new ClassicViews(controller.getModelController(), () -> SwingUtilities.getWindowAncestor(this),
@@ -128,7 +186,12 @@ public class MEBNEditor extends JPanel {
 		canvas.setName("mfragCanvas");
 		canvasScroll = new JScrollPane();
 		canvasScroll.setViewport(viewport);
-		canvasPage.add(title, BorderLayout.NORTH);
+		canvas.setTransferHandler(new Drops());
+		JPanel above = new JPanel(new BorderLayout());
+		above.setOpaque(false);
+		above.add(toolPlace, BorderLayout.NORTH);
+		above.add(title, BorderLayout.CENTER);
+		canvasPage.add(above, BorderLayout.NORTH);
 		canvasPage.add(canvasScroll, BorderLayout.CENTER);
 		centre.add(canvasPage, CANVAS);
 		centre.add(new EmptyModelPage(words, this::addMFrag, openExample), EMPTY);
@@ -136,16 +199,35 @@ public class MEBNEditor extends JPanel {
 		inspector.setName("inspector");
 		status.setName("statusLine");
 		columns = new EditorColumns(sideBar, centre, inspector);
-		add(header, BorderLayout.NORTH);
+		JPanel top = new JPanel(new BorderLayout());
+		top.add(header, BorderLayout.NORTH);
+		notices.setLayout(new BoxLayout(notices, BoxLayout.Y_AXIS));
+		top.add(notices, BorderLayout.CENTER);
+		page.add(top, BorderLayout.NORTH);
 		view.add(columns, MODEL);
 		view.add(map, MAP);
-		add(view, BorderLayout.CENTER);
+		page.add(view, BorderLayout.CENTER);
 		header.views.addChangeListener(e -> showView());
 		header.more.addActionListener(e -> moreMenu().show(header.more, 0, header.more.getHeight()));
-		add(status, BorderLayout.SOUTH);
+		header.knowledgeBase.addActionListener(
+				e -> knowledgeBaseMenu().show(header.knowledgeBase, 0, header.knowledgeBase.getHeight()));
+		page.add(status, BorderLayout.SOUTH);
+		add(page, BorderLayout.CENTER);
+		backToSelectWithEsc();
 		status.setText(words.get("ready"));
+		showPlugins();
+		tellNodes(context);
 		applyTheme();
 		modelChanged();
+		installed.addWeakListener(reloaded);
+	}
+
+	private static void onInterfaceThread(Runnable action) {
+		if (SwingUtilities.isEventDispatchThread()) {
+			action.run();
+		} else {
+			SwingUtilities.invokeLater(action);
+		}
 	}
 
 	private void addTab(String key, JPanel content) {
@@ -228,6 +310,7 @@ public class MEBNEditor extends JPanel {
 	private void showOptions() {
 		try {
 			classic.options().setVisible(true);
+			readModel(); // another knowledge base may have been chosen
 		} catch (EngineBusyException e) {
 			status.setText(e.getMessage()); // it says what is using the engine
 		}
@@ -335,14 +418,9 @@ public class MEBNEditor extends JPanel {
 
 		@Override
 		public String rename(Object element, String name) {
-			if (name.isEmpty()) {
-				return words.get("nameEmpty");
-			}
-			if (!NAME.matcher(name).matches()) {
-				return words.get("nameLetters");
-			}
-			if (startsWithDigit(name)) {
-				return words.get("nameDigit");
+			String problem = Names.problem(name, words);
+			if (problem != null) {
+				return problem;
 			}
 			String before = RenameField.nameOf(element);
 			try {
@@ -363,11 +441,6 @@ public class MEBNEditor extends JPanel {
 		public void say(String text) {
 			status.setText(text == null ? words.get("ready") : text);
 		}
-	}
-
-	/** With such a node or MFrag a model is saved without an error, and its file can't be opened again; the model's own name is changed. */
-	private static boolean startsWithDigit(String name) {
-		return name.charAt(0) >= '0' && name.charAt(0) <= '9';
 	}
 
 	private MFrag mfragOf(Node node) {
@@ -412,6 +485,14 @@ public class MEBNEditor extends JPanel {
 	private void readModel() {
 		tree.setModel(getModel());
 		header.setObservations(observations());
+		KnowledgeBaseSection section = knowledgeBaseSection();
+		if (section != null) {
+			try {
+				header.setKnowledgeBase(section.getTitle(controller.getModelController().getKnowledgeBaseInUse()));
+			} catch (RuntimeException | LinkageError e) {
+				context.failed(e);
+			}
+		}
 	}
 
 	private int observations() {
@@ -426,7 +507,8 @@ public class MEBNEditor extends JPanel {
 
 	/** Brings the title, the side bar and the inspector in line with the canvas and the model. */
 	private void selectionChanged() {
-		if (controller.takeEdited()) {
+		boolean edited = controller.takeEdited();
+		if (edited) {
 			readModel();
 		}
 		if (controller.takeRenamed()) {
@@ -452,6 +534,12 @@ public class MEBNEditor extends JPanel {
 		if (mfrag == null) {
 			columns.setPanelOpen(false); // an empty model has nothing to say
 		}
+		if (edited) {
+			context.tell(EditorContextListener::modelChanged);
+		}
+		if (another) {
+			context.tell(EditorContextListener::selectionChanged);
+		}
 	}
 
 	/** Whether two selections are the same nodes, and not only nodes with the same names. */
@@ -468,6 +556,13 @@ public class MEBNEditor extends JPanel {
 	}
 
 	private void inspect(Object selection) {
+		if (selection != null && selection == pluginNode) {
+			// what the user is typing in the plug-in's panel stays
+			pluginContent.setShownName(Part.label(pluginNode, words));
+			return;
+		}
+		pluginNode = null;
+		pluginContent = null;
 		if (selection instanceof List) {
 			inspector.setTitle(null, words.get("severalSelected", ((List<?>) selection).size()));
 			inspector.setContent(new InspectorContent(null, "", words.get("severalHint")));
@@ -484,7 +579,307 @@ public class MEBNEditor extends JPanel {
 			table.addActionListener(e -> classic.openTable((ResidentNode) selection));
 			content.addButton(table);
 		}
+		EditorPlugins.Added<InspectorPanel> plugin = selection instanceof Node ? plugins.inspectorPanelFor((Node) selection)
+				: null;
+		if (plugin != null) {
+			try {
+				content.setPanel(plugin.code.create(context, (Node) selection));
+				pluginNode = (Node) selection;
+				pluginContent = content;
+			} catch (Exception | LinkageError e) {
+				context.failed(e);
+			}
+		}
 		inspector.setContent(content);
+	}
+
+	// ---- the plug-ins ----
+
+	/** Reads the plug-ins and shows what they add, in the place of what they added before. */
+	private void showPlugins() {
+		context.forgetPlugins();
+		for (PluginPage old : pluginPages) {
+			old.discard();
+		}
+		pluginPages.clear();
+		boolean again = plugins != null;
+		plugins = loadPlugins.get();
+
+		while (sideBar.getTabCount() > OWN_TABS) {
+			sideBar.removeTab(sideBar.getTabCount() - 1);
+		}
+		for (EditorPlugins.Added<EditorPanel> tab : plugins.sideBarTabs) {
+			addPluginTab(sideBar, tab);
+		}
+		if (topTabs != null) {
+			topTabs.removeTab(0); // the editor itself, which it may hide
+			remove(topTabs);
+			topTabs = null;
+		} else {
+			remove(page);
+		}
+		if (plugins.tabs.isEmpty()) {
+			add(page, BorderLayout.CENTER);
+		} else {
+			topTabs = new TextTabs(words.get("topTabs"));
+			topTabs.setName("topTabs");
+			topTabs.addTab(words.get("tabMTheory"), page);
+			topTabs.setNameAt(0, "tabMTheory");
+			for (EditorPlugins.Added<EditorPanel> tab : plugins.tabs) {
+				addPluginTab(topTabs, tab);
+			}
+			add(topTabs, BorderLayout.CENTER);
+		}
+		showTools();
+		showNotices();
+		if (again) {
+			tellNodes(context); // their listeners were forgotten with the others
+			pluginNode = null; // its panel is the old plug-in's
+			readModel();
+			inspect(shownSelection);
+		}
+		revalidate();
+		repaint();
+	}
+
+	private void addPluginTab(TextTabs tabs, EditorPlugins.Added<EditorPanel> tab) {
+		PluginPage content = new PluginPage(tab, context, words);
+		pluginPages.add(content);
+		tabs.addTab(tab.name, content);
+		tabs.setNameAt(tabs.getTabCount() - 1, tab.id);
+	}
+
+	/** The plug-ins' tools, with <i>Select</i> to leave them. MEBN's own tools come with #2878; until then there is no bar without plug-ins. */
+	private void showTools() {
+		canvas.setTool(null);
+		toolPlace.removeAll();
+		select = null;
+		if (plugins.tools.isEmpty()) {
+			return;
+		}
+		WordToolBar bar = new WordToolBar(words.get("tools"));
+		bar.setName("tools");
+		ButtonGroup group = new ButtonGroup();
+		select = addTool(bar, group, "toolSelect", WordTool.mode(new SelectIcon(), words.get("toolSelect")), null);
+		select.setSelected(true);
+		for (EditorPlugins.Added<EditorTool> tool : plugins.tools) {
+			WordTool button = WordTool.mode(tool.icon == null ? new PartIcon(Part.OTHER) : tool.icon, tool.name);
+			button.setToolTipText(tool.description);
+			addTool(bar, group, tool.id, button, tool.code).setEnabled(!context.isEditingPaused());
+		}
+		toolPlace.add(bar, BorderLayout.CENTER);
+	}
+
+	private WordTool addTool(WordToolBar bar, ButtonGroup group, String name, WordTool button, EditorTool code) {
+		button.setName(name);
+		button.putClientProperty("html.disable", Boolean.TRUE);
+		button.addActionListener(e -> canvas.setTool(code));
+		group.add(button);
+		return bar.addTool(button);
+	}
+
+	private void backToSelect() {
+		if (select != null) {
+			select.setSelected(true);
+			canvas.setTool(null);
+		}
+	}
+
+	private void backToSelectWithEsc() {
+		canvasPage.getInputMap(WHEN_ANCESTOR_OF_FOCUSED_COMPONENT).put(KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0),
+				"backToSelect");
+		canvasPage.getActionMap().put("backToSelect", new AbstractAction() {
+
+			private static final long serialVersionUID = 1L;
+
+			/** Only while a plug-in's tool is on: otherwise Esc is for whoever else wants it. */
+			@Override
+			public boolean isEnabled() {
+				return canvas.tool != null;
+			}
+
+			@Override
+			public void actionPerformed(ActionEvent e) {
+				backToSelect();
+			}
+		});
+	}
+
+	private void useTool(EditorTool tool, double x, double y) {
+		if (context.isEditingPaused()) {
+			status.setText(words.get("editingPaused"));
+			return;
+		}
+		try {
+			tool.use(context, x, y);
+		} catch (Exception | LinkageError e) {
+			context.failed(e);
+		}
+	}
+
+	private void showNotices() {
+		notices.removeAll();
+		for (Map.Entry<String, EditorPlugins.ClassicOnly> plugin : plugins.classicOnly.entrySet()) {
+			if (!ClassicOnlyNotice.isDismissed(plugin.getKey())) {
+				ClassicOnlyNotice[] line = new ClassicOnlyNotice[1];
+				line[0] = new ClassicOnlyNotice(words, plugin.getKey(), plugin.getValue(),
+						openClassic == null ? null : this::openInClassic, () -> takeOut(line[0]));
+				notices.add(line[0]);
+			}
+		}
+	}
+
+	private void takeOut(ClassicOnlyNotice line) {
+		notices.remove(line);
+		notices.revalidate();
+		notices.repaint();
+		tree.getTree().requestFocusInWindow(); // the button that was pressed is gone
+	}
+
+	private void openInClassic() {
+		try {
+			openClassic.run();
+		} catch (EngineBusyException e) {
+			status.setText(e.getMessage()); // it says what is using the engine
+		}
+	}
+
+	/** @return the plug-in's section for the knowledge base in use, or null */
+	private KnowledgeBaseSection knowledgeBaseSection() {
+		KnowledgeBase used = controller.getModelController().getKnowledgeBaseInUse();
+		if (used != null) {
+			for (EditorPlugins.Added<KnowledgeBaseSection> section : plugins.knowledgeBaseSections) {
+				try {
+					if (section.code.isFor(used)) {
+						return section.code;
+					}
+				} catch (RuntimeException | LinkageError e) {
+					e.printStackTrace(); // the next one may be for it
+				}
+			}
+		}
+		return null;
+	}
+
+	/** @return the menu of the header's <i>Knowledge base</i> button: what the plug-in says, which is only shown */
+	JPopupMenu knowledgeBaseMenu() {
+		readModel(); // the button says the same as the menu
+		JPopupMenu menu = new JPopupMenu();
+		menu.setName("knowledgeBaseMenu");
+		KnowledgeBaseSection section = knowledgeBaseSection();
+		if (section != null) {
+			try {
+				KnowledgeBase used = controller.getModelController().getKnowledgeBaseInUse();
+				addLine(menu, section.getTitle(used), Font.BOLD, false);
+				for (String detail : section.getDetails(used)) {
+					addLine(menu, detail, Font.PLAIN, true);
+				}
+			} catch (RuntimeException | LinkageError e) {
+				context.failed(e);
+			}
+		}
+		return menu;
+	}
+
+	/** Adds a line that is only read, not a command. A screen reader says the lines when the menu opens: they are its description. */
+	private static void addLine(JPopupMenu menu, String text, int style, boolean muted) {
+		JLabel line = Look.plain(text);
+		Look.theme(line, style, muted ? -1 : 0, muted);
+		line.setBorder(BorderFactory.createEmptyBorder(UIScale.scale(3), UIScale.scale(12), UIScale.scale(3), UIScale.scale(12)));
+		menu.add(line);
+		String before = menu.getAccessibleContext().getAccessibleDescription();
+		menu.getAccessibleContext().setAccessibleDescription(before == null ? text : before + "\n" + text);
+	}
+
+	/** Pauses or resumes editing by the plug-ins. The rest of the editor pauses with the query panel (#2880). */
+	void setEditingPaused(boolean paused) {
+		context.setEditingPaused(paused);
+		if (select != null) {
+			if (paused) {
+				backToSelect();
+			}
+			for (Component tool : select.getParent().getComponents()) {
+				tool.setEnabled(!paused || tool == select);
+			}
+		}
+	}
+
+	/** The model goes to another editor: its nodes forget this one. Don't use this editor after it. */
+	void leaveModel() {
+		tellNodes(null);
+	}
+
+	private void tellNodes(EditorContext context) {
+		for (MFrag mfrag : getModel().getDomainMFragList()) {
+			for (Node node : mfrag.getNodes()) {
+				PluginContext.setContext(node, context);
+			}
+		}
+	}
+
+	/** What the plug-ins ask for through their context. */
+	private class PluginHost implements PluginContext.Host {
+
+		@Override
+		public void show(MFrag mfrag) {
+			canvas.quietly(() -> showMFrag(mfrag));
+		}
+
+		@Override
+		public void select(Node node) {
+			if (node != null) {
+				canvas.quietly(() -> open(node));
+			}
+		}
+
+		@Override
+		public void changed(Node added) {
+			controller.editedElsewhere();
+			for (ResidentNode node : controller.residents()) {
+				classic.renameTable(node);
+			}
+			if (added != null) {
+				canvas.quietly(() -> {
+					canvas.update();
+					selectOnCanvas(added);
+				});
+			} // else the canvas is drawn again with the rest, after this event
+		}
+
+		@Override
+		public void openTable(ResidentNode node) {
+			classic.openTable(node);
+		}
+
+		@Override
+		public void say(String text) {
+			status.setText(text);
+		}
+	}
+
+	/** Gives what is dropped on the canvas to the plug-ins. */
+	private class Drops extends TransferHandler {
+
+		private static final long serialVersionUID = 1L;
+
+		@Override
+		public boolean canImport(TransferSupport support) {
+			return support.isDrop() && context.canDrop(support.getDataFlavors());
+		}
+
+		@Override
+		public boolean importData(TransferSupport support) {
+			if (!canImport(support)) {
+				return false;
+			}
+			return drop(support.getTransferable(), support.getDropLocation().getDropPoint());
+		}
+	}
+
+	/** @param where as Swing gives it, which is unlike a mouse event's place on a canvas that is zoomed */
+	boolean drop(Transferable data, Point where) {
+		Point place = UCanvas.toModelHitPoint(canvas, where.x, where.y);
+		return context.drop(data, place.getX(), place.getY());
 	}
 
 	/** What an MFrag has: "1 resident · 2 inputs · 2 context nodes · 3 variables". */
@@ -548,6 +943,18 @@ public class MEBNEditor extends JPanel {
 		return inspector;
 	}
 
+	PluginContext getContext() {
+		return context;
+	}
+
+	TextTabs getSideBar() {
+		return sideBar;
+	}
+
+	TextTabs getTopTabs() {
+		return topTabs;
+	}
+
 	ClassicViews getClassicViews() {
 		return classic;
 	}
@@ -564,7 +971,7 @@ public class MEBNEditor extends JPanel {
 	 * The canvas. It asks for the keyboard's focus when it is drawn again and when a shape is selected. While the user is in
 	 * the side bar the focus must stay there.
 	 */
-	static class Canvas extends MEBNGraphPane {
+	class Canvas extends MEBNGraphPane {
 
 		private static final long serialVersionUID = 1L;
 
@@ -574,6 +981,28 @@ public class MEBNEditor extends JPanel {
 
 		Canvas(EditorController controller, JViewport viewport) {
 			super(controller, viewport, controller);
+		}
+
+		/** The plug-in's tool that is on; null for <i>Select</i>. */
+		private transient EditorTool tool;
+
+		private void setTool(EditorTool tool) {
+			this.tool = tool;
+			setCursor(Cursor.getPredefinedCursor(tool == null ? Cursor.DEFAULT_CURSOR : Cursor.CROSSHAIR_CURSOR));
+		}
+
+		/** A click uses the plug-in's tool that is on; a right click leaves it, as it leaves the classic tools. */
+		@Override
+		public void mouseClicked(MouseEvent e) {
+			if (tool == null) {
+				super.mouseClicked(e);
+			} else if (SwingUtilities.isLeftMouseButton(e) && e.getClickCount() > 1) {
+				return; // the first click of a double click has used the tool
+			} else if (SwingUtilities.isLeftMouseButton(e)) {
+				useTool(tool, e.getX(), e.getY());
+			} else if (SwingUtilities.isRightMouseButton(e)) {
+				backToSelect();
+			}
 		}
 
 		/** Does something with the canvas and leaves the focus where it is, so that the arrows go on moving through the tree. */
@@ -610,36 +1039,6 @@ public class MEBNEditor extends JPanel {
 				focusRequests++;
 				super.requestFocus();
 			}
-		}
-	}
-
-	/** A side bar tab that a later piece fills. */
-	private static class Later extends JPanel {
-
-		private static final long serialVersionUID = 1L;
-
-		private final JTextArea text;
-
-		Later(String words) {
-			super(new BorderLayout());
-			text = Look.wrapped(words);
-			add(text, BorderLayout.NORTH);
-			applyTheme();
-		}
-
-		@Override
-		public void updateUI() {
-			super.updateUI();
-			if (text != null) { // null while JPanel's constructor calls this
-				applyTheme();
-			}
-		}
-
-		private void applyTheme() {
-			setBackground(CanvasPalette.current().nodeFill());
-			int margin = UIScale.scale(12);
-			setBorder(BorderFactory.createEmptyBorder(margin, margin, margin, margin));
-			Look.theme(text, java.awt.Font.PLAIN, 0, true);
 		}
 	}
 }

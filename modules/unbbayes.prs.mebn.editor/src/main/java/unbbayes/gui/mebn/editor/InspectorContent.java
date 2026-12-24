@@ -46,6 +46,20 @@ class InspectorContent extends JPanel {
 		applyTheme();
 	}
 
+	/** Shows another name, because the element was renamed. */
+	void setShownName(String shown) {
+		if (!shown.equals(name.getText())) {
+			name.setText(shown);
+		}
+	}
+
+	/** Puts a plug-in's panel in the place of the hint: under the name, above the buttons. */
+	void setPanel(JComponent panel) {
+		hint.setVisible(false);
+		panel.setAlignmentX(LEFT_ALIGNMENT);
+		add(panel, getComponentZOrder(hint));
+	}
+
 	/** Puts a button at the bottom. */
 	void addButton(JButton button) {
 		button.setAlignmentX(LEFT_ALIGNMENT);

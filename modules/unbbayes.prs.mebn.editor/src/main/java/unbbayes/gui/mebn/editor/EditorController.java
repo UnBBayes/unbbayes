@@ -58,7 +58,7 @@ class EditorController extends NetworkController implements MFragCommands {
 		this.listener = listener;
 	}
 
-	/** @param action is given each resident node before it is deleted, from the canvas or the side bar */
+	/** @param action is given each resident node before it is deleted, from the canvas or the side bar, or after a plug-in deleted it */
 	void beforeDeleting(Consumer<ResidentNode> action) {
 		beforeDeleting = action;
 	}
@@ -148,6 +148,45 @@ class EditorController extends NetworkController implements MFragCommands {
 		commands.removeMFrag(mfrag);
 		edited = true;
 		unselectAll();
+	}
+
+	/**
+	 * Something else than these commands changed the model. The selection forgets the nodes that are gone, and if the MFrag that
+	 * was drawn is gone, the first of the others takes its place.
+	 */
+	void editedElsewhere() {
+		if (!getModel().getDomainMFragList().contains(getCurrentMFrag())) {
+			getModel().setCurrentMFrag(
+					getModel().getDomainMFragList().isEmpty() ? null : getModel().getDomainMFragList().get(0));
+		}
+		MFrag mfrag = getCurrentMFrag();
+		selected.removeIf(node -> mfrag == null || mfrag.getNodes().stream().noneMatch(one -> one == node));
+		renamed = true;
+		edited();
+	}
+
+	/** Runs a change that something else makes, and tells {@link #beforeDeleting} of the resident nodes that went with it. */
+	void editElsewhere(Runnable change) {
+		List<ResidentNode> before = residents();
+		try {
+			change.run();
+		} finally {
+			List<ResidentNode> after = residents();
+			for (ResidentNode node : before) {
+				if (after.stream().noneMatch(one -> one == node)) {
+					beforeDeleting.accept(node);
+				}
+			}
+		}
+	}
+
+	/** @return the resident nodes of every MFrag */
+	List<ResidentNode> residents() {
+		List<ResidentNode> found = new ArrayList<ResidentNode>();
+		for (MFrag mfrag : getModel().getDomainMFragList()) {
+			found.addAll(mfrag.getResidentNodeList());
+		}
+		return found;
 	}
 
 	/**
@@ -274,9 +313,9 @@ class EditorController extends NetworkController implements MFragCommands {
 		edited();
 	}
 
-	/** @return null until the window offers the plug-ins' node types */
+	/** @return the plug-ins' node types: the canvas draws one that is in the model, also a type that this editor doesn't offer */
 	@Override
 	public MEBNPluginNodeManager getPluginNodeManager() {
-		return null;
+		return MEBNPluginNodeManager.newInstance();
 	}
 }
