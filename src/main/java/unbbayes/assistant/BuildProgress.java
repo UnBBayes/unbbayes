@@ -45,17 +45,30 @@ final class BuildProgress {
 	 * Any mention of numbers or tables. The user may want to give, guard or skip them, in more ways
 	 * than a list can hold, so the numbers are theirs unless {@link #HANDED_OVER} says otherwise.
 	 */
-	private static final Pattern NUMBERS = Pattern.compile("%|\\b(?:numbers?|numeric\\w*|figures|values?|probabilit\\w+|estimat\\w+|tables?"
+	private static final Pattern NUMBERS = Pattern.compile("%|\\b0[.,]\\d|\\b\\d+ (?:in|out of|em|de)(?: cada)? \\d"
+			+ "|\\b(?:numbers?|rates?|taxas?|odds|numeric\\w*|figures|values?|probabilit\\w+|estimat\\w+|tables?"
 			+ "|cpts?|percent\\w*|priors?|números?|valor(?:es)?|probabilidades?|estimativas?|estim[ae]\\w*|tabelas?|porcentage\\w+"
-			+ "|percentua\\w+)\\b", FLAGS);
-	/** The user has no numbers, or tells the assistant to choose them. */
+			+ "|percentua\\w+|my data|have (?:the |some |real )?data|tenho (?:os |alguns )?dados|meus dados)\\b", FLAGS);
+	private static final String EN_NUMBERS = "(?:numbers?|probabilit(?:y|ies)|estimates?|tables?|data)";
+	private static final String PT_NUMBERS = "(?:números?|probabilidades?|estimativas?|tabelas?|dados)";
+	/**
+	 * The numbers are named as what is handed over: "use your best judgment", "you choose the
+	 * numbers", "I don't have any numbers". "You choose the nodes" is about something else, and
+	 * "show me your estimates" hands nothing over. A limit after it takes it back: "yet", "for
+	 * Fever", "only where I say so".
+	 */
 	private static final Pattern HANDED_OVER = Pattern.compile("\\b(?:"
-			+ "(?:don't|do not) have (?:any |the |real )?(?:numbers|probabilities|estimates|data)|have no (?:numbers|probabilities|estimates|data)"
-			+ "|your (?:own )?(?:best |realistic )?(?:judge?ment|estimates?|guess(?:es)?|numbers|probabilities)"
-			+ "|you (?:can )?(?:choose|pick|decide|estimate)"
-			+ "|não tenho (?:os |as |nenhum |nenhuma )?(?:números?|probabilidades?|estimativas?|dados)"
-			+ "|(?:seu|teu) (?:próprio |melhor )?(?:julgamento|critério|bom senso)|(?:suas|tuas) (?:próprias |melhores )?(?:estimativas|probabilidades)"
-			+ "|seus (?:próprios )?números|você (?:pode )?(?:escolh\\w+|decid\\w+|defin\\w+|estim\\w+))\\b", FLAGS);
+			+ "(?:(?:don't|do not) have|have no) (?:any |the |real )?" + EN_NUMBERS
+			+ "|(?:use|using|with) your (?:own )?(?:best |realistic )?(?:judge?ment|guess(?:es)?|" + EN_NUMBERS + ")"
+			+ "|you (?:can |should )?(?:choose|pick|decide|estimate|set|fill in) (?:all )?(?:the |any )?(?:other )?" + EN_NUMBERS
+			+ "|não tenho (?:os |as |nenhum |nenhuma )?" + PT_NUMBERS
+			+ "|(?:use|usando|com) (?:o |as |os )?(?:seu|teu|suas|tuas|seus|teus) (?:próprio |próprias |próprios |melhor |melhores )?"
+			+ "(?:julgamento|critério|bom senso|" + PT_NUMBERS + ")"
+			+ "|(?:so|please) (?:estimate|fill in) (?:all )?(?:the )?" + EN_NUMBERS
+			+ "|você (?:pode )?(?:escolh\\w+|decid\\w+|defin\\w+|estim\\w+|preench\\w+) (?:todos |todas )?(?:os |as )?(?:outros |outras )?"
+			+ PT_NUMBERS + ")\\b(?: (?:for|in) (?:all )?(?:the )?" + EN_NUMBERS + "\\b| (?:para|em|n[ao]s) (?:todas )?(?:as |os )?"
+			+ PT_NUMBERS + "\\b)?+(?!\\W+(?:yet|here|now|today|at|with|for|in|on|of|from|only|where|when|if|until|but|except|to"
+			+ "|ainda|aqui|agora|hoje|em|com|comigo|para|d[aeo]s?|n[ao]s?|só|somente|apenas|onde|quando|se|até|mas|exceto)\\b)", FLAGS);
 	/**
 	 * Words of a user who wants a say, sets the pace or wants to learn: a question to them then ends
 	 * the turn, as in any conversation. They win over {@link #HANDED_OVER}. The list is broad on
@@ -65,14 +78,18 @@ final class BuildProgress {
 	private static final Pattern USER_DECIDES = Pattern.compile("\\b(?:"
 			// a say in it
 			+ "ask|asking|wait (?:for|until|before)|confirm\\w*|approv\\w+|check (?:with|them|it|the|each|before)|review|from me|you need"
+			// a claim to the numbers, or a delay
+			+ "|mine|ours|i(?: have(?! no\\b)|'ve| provide| give| bring| supply| set| choose| fill)|we (?:have|provide|give)|our|come from|not? yet|yet|empty|before"
 			+ "|let me|let us|let's|i'll|i will|i'm going to|i am going to|we'll|we will|i can|my own"
 			+ "|i(?: want|'d like| would like) to (?!build|create|make|have|see|get)"
 			+ "|(?:don't|do not|never|not|without) (?:\\w+ ){0,2}(?:invent\\w*|mak(?:e|ing)|guess\\w*|assum\\w+|estimat\\w+|us(?:e|ing)|choos\\w+)"
 			+ "|pergunt\\w+|confirme\\w*|aprov\\w+|confer\\w+|revis\\w+|de mim|você precisa|espere|deix[ae]\\w*|vou|vamos|eu mesm[oa]|posso"
+			+ "|minhas?|meus?|noss[oa]s?|(?<!não )tenho|eu (?:te |lhe )?(?:passo|dou|forneço|informo|escolho|defino|preencho|trago)|vêm d\\w+"
+			+ "|ainda não|ainda|vazi[oa]s?|antes de"
 			+ "|quero (?!uma|criar|montar|construir|fazer|ver|que você)|gostaria de (?!uma|criar|montar|construir|ter|ver)"
 			+ "|(?:não|sem|nunca) (?:\\w+ ){0,2}(?:invent\\w+|chut\\w+|adivinh\\w+|estim\\w+|us[ea]\\w*|suponh\\w+|escolh\\w+)"
 			// the pace
-			+ "|step by step|step-by-step|at a time|one by one|slowly|with me|together|passo a passo|(?:de cada|por) vez|uma? (?:a|por) uma?"
+			+ "|step by step|step-by-step|at a time|one by one|slowly|first|primeiro|with me|together|passo a passo|(?:de cada|por) vez|uma? (?:a|por) uma?"
 			+ "|devagar|comigo|junt[oa]s"
 			// to learn
 			+ "|learn|teach\\w*|tutorial|lesson|guide|walk me|show me how|explain\\w*|understand|aprend\\w+|ensin\\w+|gui[ae]|guiar|aula|lição"
@@ -102,7 +119,8 @@ final class BuildProgress {
 		String t = text.replace('\u2019', '\''); // a curly apostrophe, as in "I\u2019ll"
 		return NETWORK.matcher(t).find() && (BUILD.matcher(t).find() || !OPEN.matcher(t).find())
 				&& !QUESTION.matcher(t).find() && !PARTS.matcher(t).find()
-				&& (!NUMBERS.matcher(t).find() || HANDED_OVER.matcher(t).find())
+				// every mention of numbers has to be part of handing them over
+				&& !NUMBERS.matcher(HANDED_OVER.matcher(t).replaceAll(" ")).find()
 				&& !USER_DECIDES.matcher(t).find() && !STRUCTURE_ONLY.matcher(t).find();
 	}
 

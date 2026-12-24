@@ -224,6 +224,15 @@ public class AssistantFinishesBuildsTest {
 		assertEquals(2, run("describe_network", "{}").getJSONArray("defaultTables").length());
 	}
 
+	/** The conversation of its second review: "you choose" was about the nodes. */
+	@Test
+	public void choosingTheNodesDoesNotHandOverTheNumbers() throws Exception {
+		model.calls(null, NODES).text("How common is flu?");
+		assertEquals("How common is flu?",
+				assistant.ask("Build a network for flu. You choose the nodes and I provide the probabilities.").getText());
+		assertEquals(2, run("describe_network", "{}").getJSONArray("defaultTables").length());
+	}
+
 	/** At the round limit, a build with all its tables is still arranged and shown, without the model. */
 	@Test
 	public void aBuildWithAllItsTablesIsShownAtTheRoundLimit() throws Exception {
@@ -245,7 +254,10 @@ public class AssistantFinishesBuildsTest {
 				"Build a network for whether I'm late: oversleeping or traffic. Then show me it working.",
 				"Build me a network from scratch about whether my flight will be delayed: bad weather and a late incoming "
 						+ "plane both cause delays. I don't have any numbers, so use your best judgment.",
-				"Build a network for flu; you choose the numbers", "Build a network for flu with your own estimates",
+				"Build a network for flu; you choose the numbers", "Build a network for flu and use your best guess for the tables",
+				"Build a network about data breaches", "Build a network for flu with your estimates for the tables",
+				"Monte uma rede sobre gripe usando suas próprias estimativas", "Build a network for flu. I have no data, so estimate the probabilities.",
+				"Build a network for flu with your own estimates",
 				"Monte uma rede para o porquê de a grama estar molhada: chuva ou o irrigador.",
 				"Crie uma rede do zero sobre atrasos de voo", "Abra uma rede nova e monte uma sobre gripe",
 				"Quero uma rede sobre gripe e febre", "Crie uma rede sobre gripe. Não tenho números, use suas estimativas.",
@@ -271,8 +283,36 @@ public class AssistantFinishesBuildsTest {
 				"Build a network. I\u2019ll give you the numbers.", "Build a network with my own numbers",
 				"Build a network and let me check the tables before you compile", "Monte uma rede; eu quero dar os números",
 				"Build a network for flu, but don't make anything up", "Monte uma rede sobre gripe sem inventar nada",
-				"Build a network where 30% of days are rainy", "Build a network for flu. What do you need from me?",
+				"Build a network where 30% of days are rainy", "Build a network for flu. P(flu) is 0.1",
+				"Build a network for flu; flu hits 1 in 10 people", "Build a network for flu; my doctor will send the rates", "Build a network for flu. What do you need from me?",
 				"I don't have the numbers yet. Build a network for flu and ask me for each one.");
+		// "you choose" something else, "your" numbers not handed over, not yet (second review of #3103)
+		assertRequests(false, "Build a network for flu. You choose the nodes and I provide the probabilities.",
+				"Build a network for flu. You choose the nodes, the probabilities are mine",
+				"Build a network for flu. You pick the variables and I provide the probabilities",
+				"Build a network for flu. You decide the structure, the numbers come from our study",
+				"Monte uma rede sobre gripe. Você escolhe os nós, as probabilidades são minhas",
+				"Monte uma rede sobre gripe. Você define a estrutura e eu passo os números",
+				"Build a network for flu. You choose the structure and leave the tables empty",
+				"Build a network for flu. You choose the nodes. No numbers yet.",
+				"Build a network for flu. Show me your estimates before setting them",
+				"Build a network for flu. Your numbers are usually wrong, so take mine",
+				"Build a network for flu. I don't have the numbers yet, they arrive tomorrow",
+				"Build a network for flu. I don't have the numbers here, my colleague does",
+				"Monte uma rede sobre gripe. Não tenho os números ainda, chegam amanhã", "Build a network for flu from my data",
+				"Build a network for flu. I have data", "Monte uma rede sobre gripe. Tenho os dados",
+				"Build a network for flu. You choose the numbers for rain, I have the others",
+				"Build a network for flu. Show me your estimates");
+		// handed over in part, or for something else
+		assertRequests(false, "Build a network for flu; you pick the states, and the table for Fever comes from a paper",
+				"Build a network for flu using your numbers only where I say so",
+				"Build a network for flu. Use your judgment for the nodes; the tables are in my spreadsheet",
+				"Build a network for flu. Use your judgment for the structure. The probabilities will follow.",
+				"Build a network for flu. I don't have the numbers at the moment", "Build a network for flu. I don't have all the numbers",
+				"Build a network for flu. I don't have the numbers for Fever, only for Cough",
+				"Monte uma rede sobre gripe. Use seu critério para os nós; os números virão depois",
+				"Monte uma rede sobre gripe. Não tenho todos os números",
+				"Monte uma rede sobre gripe, use suas estimativas só para a febre");
 		// their own pace
 		assertRequests(false, "Build this with me, step by step: Rain causes WetGrass.", "Build a network for flu, one table at a time",
 				"Build a network for flu and go through the tables one by one", "Monte uma rede sobre gripe, uma tabela de cada vez",
