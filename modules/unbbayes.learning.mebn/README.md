@@ -111,6 +111,17 @@ never on Maven Central. It needs core 4.50.0 or later and the MEBN plug-in 1.22.
   3 (the run folder can't be written) and 4 (a step failed) each get their own message, and the streamed output names the step
   and its log.
 
+### The *Quality* page of Tools > MEBN Learning...
+
+The page (#3021) shows a finished `learn-data` run, from the `report.json` in its folder ([format](../../python/mebn-learning/docs/learn-data.md#reportjson)):
+
+- `HeldOutResults` reads the file. It works out no number, and refuses a format that it doesn't know; the page then says so.
+- `QualityWords` makes every sentence in the user's language. `QualityPage` and `QualityExport` (a web page or Markdown) both show these, so they can't differ.
+- All `quality.*` texts in `Resources` go through `MessageFormat`: write an apostrophe twice.
+
+`QualityPageTest` holds the page against the program's own `report.md` for five whole runs in `src/test/resources/quality`: the headline, and each column's
+label, gain, range and rows. When the report's format or words change, make them again with `mebn-learning learn-data` and copy `report.json` and `report.md`.
+
 Build the zip:
 
 ```sh

@@ -256,6 +256,10 @@ public class QualityPageTest {
 		assertEquals("May and June 2024 · 120 rows of Report on 60 days", plain(say.strip().get(1)));
 		assertEquals("On these months, ImageTypeReport did worse than its overall frequencies. On random days it looked useful (0.14). Find out what changed after April 2024 before you use it.",
 				plain(say.message()));
+		JSONObject bad = report("by-month");
+		bad.getJSONArray("random_days").getJSONObject(1).put("label", "not-clear");
+		assertEquals("Report.ImageTypeReport", bad.getJSONArray("random_days").getJSONObject(1).getString("column"));
+		assertEquals("no hint when it didn't look useful", "On these months, ImageTypeReport did worse than its overall frequencies.", plain(words(bad).message()));
 		assertEquals("The test months were used once.", say.status());
 		assertEquals("TerrainType, Weather, ObjectType and Speed\nRegion, Object and Object_TimeStep have no date in this test. We assume these values were known from the start.",
 				card(say, "Not tested on later months"));
@@ -293,6 +297,61 @@ public class QualityPageTest {
 		assertTrue(plain(say.cards(true).get(0).get(1)).contains("wind_speed, precip, pressure and visib\n"));
 		assertTrue(card(say, "Is it better than a simple rule?").startsWith("Worse for late. It is compared with a simpler method"));
 		assertEquals("Don't rely on this model to predict late. For late, the test doesn't show that it does better than the column's overall frequencies.", plain(say.message()));
+	}
+
+	/** An arc between shared tables is halved for each: its lowest count is the one shown, and the arcs found least often come first. */
+	@Test
+	public void theArcsFoundLeastOftenAreNamed() throws Exception {
+		JSONObject report = report("many-regions");
+		String half = "{'found': %d, 'of': ['%s'], 'unit': 'group', 'kept': %s}";
+		String[] halves = { "[" + String.format(half, 19, "Region", "0.5") + "]", "[" + String.format(half, 20, "Region", "0.5") + "," + String.format(half, 3, "Region", "0.25") + "]",
+				"[" + String.format(half, 11, "Region", "0.5") + "]", "[" + String.format(half, 18, "Region", "0.5") + "]", "[]" };
+		JSONArray arcs = new JSONArray();
+		for (int i = 0; i < halves.length; i++) {
+			arcs.put(json("{'parent': 'T.a" + i + "', 'child': 'T.b', 'halves': " + halves[i] + "}"));
+		}
+		String said = card(words(report.put("arcs", arcs)), "Would it learn this again?");
+		assertTrue(said, said.startsWith("None of the 4 arcs was found in all 20 random halves of Region. Least often: a1 → b (3, each with about 25% of the rows), a2 → b (11) and a3 → b (18).\n"
+				+ "1 arc has no count: its tables have too few rows to halve."));
+	}
+
+	/** <i>No better</i> counts as zero, whatever its last digits say. */
+	@Test
+	public void theLargestGainIsFirstAndNoBetterIsZero() throws Exception {
+		JSONObject report = report("few-regions");
+		column(report, "Region.Weather").put("given_all", json("{'mean': -0.9, 'low': -1, 'high': 0}"));
+		List<Column> tested = words(report).results.tested();
+		assertEquals("Region.Weather", tested.get(5).name);
+		assertEquals("Report.ImageTypeReport", tested.get(6).name);
+	}
+
+	/** In a window, a text that gets another width asks for another layout, since its height may no longer fit. */
+	@Test
+	public void aTextWithAnotherWidthIsLaidOutAgain() throws Exception {
+		onSwing(new Callable<Void>() {
+			public Void call() {
+				final int[] asked = { 0 };
+				javax.swing.RepaintManager old = javax.swing.RepaintManager.currentManager(null);
+				javax.swing.RepaintManager.setCurrentManager(new javax.swing.RepaintManager() {
+					@Override
+					public synchronized void addInvalidComponent(javax.swing.JComponent c) {
+						asked[0]++;
+					}
+				});
+				try {
+					JLabel text = Ui.flowing("one two three", 0, Ui.BODY, Color.BLACK);
+					Ui.panel(new java.awt.BorderLayout()).add(text);
+					asked[0] = 0;
+					text.setBounds(0, 0, 40, 20);
+					assertEquals(1, asked[0]);
+					text.setBounds(0, 5, 40, 30);
+					assertEquals("the same width", 1, asked[0]);
+				} finally {
+					javax.swing.RepaintManager.setCurrentManager(old);
+				}
+				return null;
+			}
+		});
 	}
 
 	/** From the second use on, and from the first arc that was left out, with dates and without. */
@@ -621,6 +680,10 @@ public class QualityPageTest {
 				((JComboBox<?>) Ui.named(w, "pickValue")).setSelectedIndex(2);
 				assertEquals("Of the 190 rows it ranked highest, 190 had over 1,076. Picking 190 at random finds about 64.", said(w, "pickAnswer"));
 				assertTrue(Ui.named(w, "pickLimit").isVisible());
+				((JComboBox<?>) Ui.named(w, "pickColumn")).setSelectedItem("carrier");
+				assertEquals("another column starts at its first value", "B6", ((JComboBox<?>) Ui.named(w, "pickValue")).getSelectedItem());
+				((JComboBox<?>) Ui.named(w, "pickColumn")).setSelectedItem("distance");
+				((JComboBox<?>) Ui.named(w, "pickValue")).setSelectedIndex(2);
 				click(w, "moreUntested");
 				assertNull("the whole list is open", Ui.named(w, "moreUntested"));
 				assertTrue(texts((Container) Ui.named(w, "qualityCards")).toString().contains("pressure and visib"));
