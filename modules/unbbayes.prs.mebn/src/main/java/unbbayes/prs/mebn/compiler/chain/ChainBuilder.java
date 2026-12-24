@@ -24,9 +24,10 @@ import unbbayes.prs.mebn.compiler.lpd.LpdTree.Kind;
 import unbbayes.prs.mebn.compiler.lpd.LpdTree.Quantified;
 
 /**
- * Builds a {@link CountingChain} for a script whose arms are {@code any} and {@code all} conditions over one set of variables, and whose
- * rows may count the instances with {@code CARDINALITY} (#2593, part 1). The table of such a node grows exponentially with the number of instances, although the script only needs to know which arm
- * the instances lead to; the chain finds that out one instance at a time, so its tables grow linearly.
+ * Builds a {@link CountingChain} for a script whose arms are {@code any} and {@code all} conditions over one set of variables, and
+ * whose rows may count the instances with {@code CARDINALITY} (#2593, part 1). The table of such a node grows exponentially with the
+ * number of instances, although the script only needs to know which arm the instances lead to; the chain finds that out one instance
+ * at a time, so its tables grow linearly.
  *
  * <p>Nothing calls this class yet: part 2 connects it to the compiler. It is stateless and safe to use from several threads.</p>
  *
@@ -42,8 +43,11 @@ import unbbayes.prs.mebn.compiler.lpd.LpdTree.Quantified;
  * <p><b>Counts.</b> If a row counts the matches of an arm, the state also holds that count, up to the number from which on no row changes
  * any more: 4 for {@code MIN(.10; .025 * CARDINALITY(st))}. The cap is found by working the rows out, not by looking for a
  * {@code MIN}. Without one the full count is kept, and the chain's tables then grow with the cube of the number of instances. Every
- * count from 1 to the number of instances must give a valid distribution; if one does not, the compiler could fail on it, so there is
- * no chain.</p>
+ * count from 0, which the compiler checks first, to the number of instances must give a valid distribution; if one does not, the
+ * compiler could fail on it, so there is no chain.</p>
+ *
+ * <p><b>Rounding.</b> The rows are worked out in {@code double} and the compiler uses {@code float}. So a row such as
+ * {@code 1 - a - b} can be exactly 0 here and -3e-8 there, where the compiler then refuses it as negative.</p>
  */
 public final class ChainBuilder {
 
@@ -120,7 +124,7 @@ public final class ChainBuilder {
 		}
 	}
 
-	/** One instance: its parents that the script names, by the name in lower case, in the order of the table. */
+	/** One instance: its parents that the script names, by their names, in the order of the table. */
 	private static final class Instance {
 		final Map<String, Parent> parents = new LinkedHashMap<String, Parent>();
 		/** the conditions that are true, one bit per condition, for each combination of the parents' states; the first parent changes fastest */
@@ -253,7 +257,7 @@ public final class ChainBuilder {
 		}
 		Set<String> variables = new TreeSet<String>();
 		for (String variable : guard.varset) {
-			if (!variables.add(lower(variable))) {
+			if (!variables.add(variable)) { // in the case written: the compiler compares these names exactly
 				throw new NoChain("the variable " + variable + " is written twice in one arm");
 			}
 		}
@@ -317,6 +321,9 @@ public final class ChainBuilder {
 			}
 			combinations *= instances;
 		}
+		// The compiler checks every row once before it looks at the instances, when all counts are still 0, those of an all too. A row
+		// that is not valid then is refused for any number of instances. It is only a check: 0 is not one of the counts below.
+		row(row, counted.path, new int[guards.size()], 0);
 		counted.distribution = new int[combinations];
 		for (int k = 0; k < combinations; k++) {
 			int rest = k;
@@ -546,7 +553,7 @@ public final class ChainBuilder {
 		Set<String> ids = new LinkedHashSet<String>();
 		Set<String> parentNames = new LinkedHashSet<String>();
 		for (Parent parent : input.parents) {
-			parentNames.add(lower(parent.name));
+			parentNames.add(parent.name);
 			if (!ids.add(parent.id)) {
 				throw new NoChain("two parents are called " + parent.id);
 			}
@@ -555,13 +562,14 @@ public final class ChainBuilder {
 		for (LpdTree.Condition condition : conditions.values()) {
 			names(condition, parentNames, named);
 		}
+		Set<String> inLowerCase = new HashSet<String>();
 		Map<Map<String, String>, Instance> byInstance = new LinkedHashMap<Map<String, String>, Instance>();
 		for (Parent parent : input.parents) {
 			Map<String, String> instance = new TreeMap<String, String>();
 			for (Map.Entry<String, String> argument : parent.instance.entrySet()) {
-				instance.put(lower(argument.getKey()), argument.getValue());
+				instance.put(argument.getKey(), argument.getValue());
 			}
-			if (!named.contains(lower(parent.name))) {
+			if (!named.contains(parent.name)) {
 				continue; // the script never reads it, so no column depends on it
 			}
 			if (instance.isEmpty()) {
@@ -572,9 +580,12 @@ public final class ChainBuilder {
 						+ String.join(".", varset));
 			}
 			if (!byInstance.containsKey(instance)) {
+				if (!inLowerCase.add(lower(instance.toString()))) {
+					throw new NoChain("two instances differ only in case, and the compiler takes them for one: " + instance);
+				}
 				byInstance.put(instance, new Instance());
 			}
-			if (byInstance.get(instance).parents.put(lower(parent.name), parent) != null) {
+			if (byInstance.get(instance).parents.put(parent.name, parent) != null) {
 				throw new NoChain("one instance has two parents " + parent.name + ": " + instance);
 			}
 		}
@@ -589,7 +600,16 @@ public final class ChainBuilder {
 		return new ArrayList<Instance>(byInstance.values());
 	}
 
-	/** Adds the parents that a condition names, in lower case, or refuses the condition. */
+	private static boolean containsInAnyCase(Set<String> names, String name) {
+		for (String other : names) {
+			if (other.equalsIgnoreCase(name)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/** Adds the parents that a condition names, or refuses the condition. */
 	private void names(LpdTree.Condition condition, Set<String> parentNames, Set<String> out) throws NoChain {
 		if (condition instanceof LpdTree.And) {
 			for (LpdTree.Condition operand : ((LpdTree.And) condition).operands) {
@@ -603,20 +623,20 @@ public final class ChainBuilder {
 			names(((LpdTree.Not) condition).operand, parentNames, out);
 		} else if (condition instanceof LpdTree.Compare) {
 			LpdTree.Compare compare = (LpdTree.Compare) condition;
-			String left = lower(compare.left.name);
+			String left = compare.left.name;
 			if (compare.op != LpdTree.Comparison.EQUAL) {
 				throw new NoChain("neither = nor a state: " + compare);
 			}
 			if (!input.parents.isEmpty() && !parentNames.contains(left)) {
 				throw new NoChain("not a parent of the node: " + compare.left);
 			}
-			if (compare.right.args != null || parentNames.contains(lower(compare.right.name)) || varset.contains(lower(compare.right.name))) {
+			if (compare.right.args != null || containsInAnyCase(parentNames, compare.right.name) || containsInAnyCase(varset, compare.right.name)) {
 				throw new NoChain("not a comparison with a state: " + compare);
 			}
 			if (compare.left.args != null) {
 				Set<String> arguments = new TreeSet<String>();
 				for (String argument : compare.left.args) {
-					arguments.add(lower(argument));
+					arguments.add(argument);
 				}
 				if (!arguments.equals(varset)) {
 					throw new NoChain("a parent with other arguments than the arm's variables: " + compare.left);
@@ -675,7 +695,7 @@ public final class ChainBuilder {
 			return !holds(((LpdTree.Not) condition).operand, instance, states);
 		}
 		LpdTree.Compare compare = (LpdTree.Compare) condition; // names() let nothing else through
-		String parent = lower(compare.left.name);
+		String parent = compare.left.name;
 		if (!instance.parents.get(parent).states.contains(compare.right.name)) {
 			throw new NoChain("not a state of " + compare.left.name + ": " + compare.right.name);
 		}

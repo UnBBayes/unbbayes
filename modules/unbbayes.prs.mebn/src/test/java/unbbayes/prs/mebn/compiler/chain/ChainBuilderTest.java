@@ -2,6 +2,7 @@ package unbbayes.prs.mebn.compiler.chain;
 
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
@@ -30,6 +31,7 @@ import unbbayes.prs.mebn.compiler.chain.CountingChain.Role;
 import unbbayes.prs.mebn.compiler.lpd.LpdParser;
 import unbbayes.prs.mebn.compiler.lpd.LpdTree;
 import unbbayes.prs.mebn.compiler.exception.InvalidProbabilityRangeException;
+import unbbayes.prs.mebn.exception.MEBNException;
 
 /** Tests of {@link ChainBuilder} (#2593): what it builds, what it refuses, and the same table as the compiler's. */
 public class ChainBuilderTest {
@@ -247,7 +249,7 @@ public class ChainBuilderTest {
 		String script = "if any x have ( Pa = a & Pb = b ) [ yes = 1 ] else [ yes = 0 ]";
 		List<Parent> parents = new ArrayList<Parent>(input(3, "Pa", "Pb").parents);
 		parents.remove(3);
-		refused("has no parent pb", script, new ChainInput(Arrays.asList("yes", "no"), parents));
+		refused("has no parent Pb", script, new ChainInput(Arrays.asList("yes", "no"), parents));
 		parents.add(new Parent("Pb", "Pb", Arrays.asList("a", "b"), Collections.<String, String>emptyMap()));
 		refused("belongs to no instance", script, new ChainInput(Arrays.asList("yes", "no"), parents));
 		parents = new ArrayList<Parent>(input(3, "Pa", "Pb").parents);
@@ -257,6 +259,8 @@ public class ChainBuilderTest {
 		refused("the name of a node of the chain", script, new ChainInput(Arrays.asList("yes", "no"), Collections.singletonList(taken)));
 		Parent same = new Parent("same", "Pa", Arrays.asList("a", "b"), Collections.singletonMap("x", "x1"));
 		refused("two parents have the id", script, new ChainInput(Arrays.asList("yes", "no"), Arrays.asList(same, same)));
+		refused("differ only in case", "if any x have ( Pa = a ) [ yes = 1 ] else [ yes = 0 ]", new ChainInput(Arrays.asList("yes", "no"),
+				Arrays.asList(parent("Pa", "x1"), parent("Pa", "X1"), parent("Pa", "x2"))));
 		Map<String, String> two = new LinkedHashMap<String, String>();
 		two.put("x", "x1");
 		two.put("y", "y1");
@@ -390,6 +394,77 @@ public class ChainBuilderTest {
 		} catch (InvalidProbabilityRangeException expected) {
 			refused("negative", script, ground.input);
 		}
+	}
+
+	/** The compiler checks every row once with its counts at 0, before it looks at any instance, so such a script never compiles. */
+	@Test
+	public void aRowThatIsInvalidWithACountOfZeroIsRefusedAsByTheCompiler() throws Exception {
+		String[][] scripts = { { "less than 1", "if any ind have ( IndexType = IE ) [ true = .1 * CARDINALITY(ind), false = .9, absurd = 0 ] else [ true = 0 ]" },
+				{ "negative", "if any ind have ( IndexType = IE ) [ true = MIN(.3; CARDINALITY(ind) - .05) ] else [ true = 0 ]" },
+				{ "negative", "if all ind have ( IndexType = IE ) [ true = CARDINALITY(ind) - .5 ] else [ true = 0 ]" } };
+		for (String[] script : scripts) {
+			for (int n = 1; n <= 2; n++) {
+				refusedByBoth(script[0], script[1], n);
+			}
+		}
+		// valid at 0, which is no state of the chain: none, 1 and 2 matches are
+		CountingChain chain = chain("if any x have ( Pa = a ) [ yes = MIN(.2; .1 * CARDINALITY(x)) ] else [ yes = .5 ]", input(9, "Pa"));
+		assertEquals(3, chain.nodes.get(8).states.size());
+	}
+
+	/** The compiler compares the names of variables and parents exactly, except in CARDINALITY. */
+	@Test
+	public void aNameInAnotherCaseIsNotTheSameName() throws Exception {
+		String script = "if any ind have ( IndexType = IE ) [ true = 1 ] else [ true = 0 ]";
+		procurement.setTableFunction(script.replace("any ind", "any IND"));
+		GroundNode ground = new GroundNode(procurement, 2);
+		for (int column = 0; column < ground.compile().length / 3; column++) {
+			assertEquals("the arm over IND matches nothing", 0, ground.compile()[column * 3 + 1], 1e-6);
+		}
+		refused("not over IND", script.replace("any ind", "any IND"), ground.input);
+		refusedByBoth("other arguments", script.replace("IndexType =", "IndexType(IND) ="), 2);
+		refusedByBoth("not a parent", script.replace("IndexType", "indextype"), 2);
+		sameAsTheCompiler("if any ind have ( IndexType = IE ) [ true = .1 * CARDINALITY(IND) ] else [ true = 0 ]", 2);
+	}
+
+	/** Random rows that declare every state, and names in another case: where there is a chain, the compiler gives the same table. */
+	@Test
+	public void aChainIsOnlyBuiltForWhatTheCompilerTakes() throws Exception {
+		Random random = new Random(3165);
+		String[] counts = { "CARDINALITY(ind)", "CARDINALITY(IND)", "CARDINALITY()", "MIN(2; CARDINALITY(ind))", "1" };
+		int chains = 0;
+		int refused = 0;
+		for (int i = 0; i < 200; i++) {
+			String value = "." + (5 + random.nextInt(40)) + (random.nextBoolean() ? " + " : " - ") + ".0" + (1 + random.nextInt(9)) + " * "
+					+ counts[random.nextInt(counts.length)];
+			String rest = random.nextInt(3) == 0 ? "." + (50 + random.nextInt(50)) : "1 - true";
+			String script = (random.nextBoolean() ? "if any " : "if all ") + (random.nextInt(8) == 0 ? "IND" : "ind") + " have ( "
+					+ (random.nextInt(8) == 0 ? "indextype" : "IndexType") + " = IE ) [ true = " + value + ", false = " + rest
+					+ ", absurd = 0 ] else [ true = .5 ]";
+			procurement.setTableFunction(script);
+			GroundNode ground = new GroundNode(procurement, 1 + i % 2);
+			ChainBuilder.Result result = ChainBuilder.build(parse(script), ground.input, true);
+			if (result.getChain() == null) {
+				refused++;
+			} else {
+				chains++;
+				assertEquals(script, 0, GroundNode.difference(ground.compile(), GroundNode.sumOut(result.getChain(), ground.input)), 1e-6);
+			}
+		}
+		assertTrue(chains + " chains, " + refused + " refused", chains > 50 && refused > 50);
+	}
+
+	private static void refusedByBoth(String reason, String script, int n) throws Exception {
+		procurement.setTableFunction(script);
+		GroundNode ground = new GroundNode(procurement, n);
+		boolean compiles = true;
+		try {
+			ground.compile();
+		} catch (MEBNException expected) {
+			compiles = false;
+		}
+		assertFalse("the compiler takes " + script, compiles);
+		refused(reason, script, ground.input);
 	}
 
 	/** 200 instances with a cap of 4 against the binomial distribution. */
