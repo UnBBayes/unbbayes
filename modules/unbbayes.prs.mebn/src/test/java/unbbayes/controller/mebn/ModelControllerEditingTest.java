@@ -8,8 +8,10 @@ import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
 import java.io.File;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 
 import org.junit.Test;
@@ -48,6 +50,85 @@ public class ModelControllerEditingTest {
 			fail("there is no MFrag to put it in");
 		} catch (MFragDoesNotExistException expected) {
 			assertEquals("no name was taken", names, model.getNamesUsed());
+		}
+	}
+
+	/** The names stayed taken, and nobody could find what had them (#3620). */
+	@Test
+	public void deletingAnMFragFreesTheNamesOfItsNodes() throws Exception {
+		MFrag mfrag = controller.insertMFrag();
+		String mfragName = mfrag.getName();
+		controller.renameResidentNode(controller.insertResidentNode(10, 20), "IsLate");
+		controller.renameResidentNode(controller.insertResidentNode(30, 40), "IsPaid");
+		String input = controller.insertInputNode(50, 60).getName();
+		String context = controller.insertContextNode(70, 80).getName();
+		controller.removeMFrag(mfrag);
+		for (String name : new String[] {mfragName, "IsLate", "IsPaid", input, context}) {
+			assertFalse(name, model.getNamesUsed().contains(name));
+		}
+		controller.insertMFrag();
+		controller.renameResidentNode(controller.insertResidentNode(10, 20), "IsLate");
+		ObjectEntity order = controller.createObjectEntity(null);
+		assertTrue(controller.renameObjectEntity(order, "IsPaid"));
+	}
+
+	/** Two MFrags can each have an input node called IX1 in a file; an entity can have a node's name in an old one (#3596). */
+	@Test
+	public void aNameThatSomethingElseStillHasStaysTaken() throws Exception {
+		MFrag first = controller.insertMFrag();
+		ResidentNode node = controller.insertResidentNode(10, 20);
+		InputNode input = controller.insertInputNode(50, 60);
+		MFrag second = controller.insertMFrag();
+		controller.insertInputNode(50, 60).setName(input.getName());
+		controller.createObjectEntity(null).setName(node.getName());
+		controller.removeMFrag(first);
+		assertTrue("the other MFrag has it", model.getNamesUsed().contains(input.getName()));
+		assertTrue("an entity has it", model.getNamesUsed().contains(node.getName()));
+		controller.removeMFrag(second);
+		assertFalse("nothing has it any more", model.getNamesUsed().contains(input.getName()));
+	}
+
+	/** The new editor deletes an MFrag's nodes one by one. A variable's name was never one of the model's. */
+	@Test
+	public void deletingANodeOrAVariableLeavesTheNameOfSomethingElseTaken() throws Exception {
+		controller.insertMFrag();
+		ResidentNode node = controller.insertResidentNode(10, 20);
+		OrdinaryVariable variable = controller.addOrdinaryVariable();
+		ObjectEntity entity = controller.createObjectEntity(null);
+		variable.setName(entity.getName());
+		controller.delete(variable);
+		assertTrue("the entity has it", model.getNamesUsed().contains(entity.getName()));
+		entity.setName(node.getName());
+		controller.delete(node);
+		assertTrue("the entity has it", model.getNamesUsed().contains(node.getName()));
+	}
+
+	/** A state is the model's: another node can use it, so it isn't deleted with the MFrag. */
+	@Test
+	public void theStatesOfADeletedMFragKeepTheirNames() throws Exception {
+		MFrag mfrag = controller.insertMFrag();
+		controller.addPossibleValue(controller.insertResidentNode(10, 20), "Late");
+		controller.removeMFrag(mfrag);
+		assertTrue(controller.existsPossibleValue("Late"));
+		assertTrue(model.getNamesUsed().contains("Late"));
+	}
+
+	@Test
+	public void theNamesOfEachMFragOfStarTrekAreFreeAfterItIsDeleted() throws Exception {
+		File file = new File("examples/mebn/StarTrek/StarTrek.ubf");
+		int mfrags = UbfIO.getInstance().loadMebn(file).getDomainMFragList().size();
+		for (int i = 0; i < mfrags; i++) {
+			ModelController opened = new ModelController(UbfIO.getInstance().loadMebn(file));
+			MFrag mfrag = opened.getModel().getDomainMFragList().get(i);
+			List<String> names = new ArrayList<String>();
+			for (ResidentNode node : mfrag.getResidentNodeList()) {
+				names.add(node.getName());
+			}
+			assertTrue(opened.getModel().getNamesUsed().containsAll(names));
+			opened.removeMFrag(mfrag);
+			for (String name : names) {
+				assertFalse(name, opened.getModel().getNamesUsed().contains(name));
+			}
 		}
 	}
 
