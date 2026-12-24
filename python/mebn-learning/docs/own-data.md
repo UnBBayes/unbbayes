@@ -129,6 +129,7 @@ proposed links yet. The report says that they can only be proposed once it has o
 | `links[].by`, `match`, `rows` | Where the link is from, and how many of the table's rows find their row, for example 800 of 800 |
 | `links[].parts` | For each column of the link and its `ref_column`, how many `different` values it has, and how many of them are `found` in the other table. Not there when the link couldn't be checked |
 | `links[].if_not_a_link` | Only for a link that waits for your decision: for each of its columns, how it would be treated if you gave up the link (`treat`, `learn`, `reason`, how many `different` values, and how many of those become `other`). A column that is in other waiting links too names them in `also_in`: it is learned only if you give up all of them. Without the columns of the key and those you left out |
+| `links[].reason`, `why` | Why a link isn't used, in words and [as a code](#reasons-as-codes) |
 | `links[].most_rows` | The most rows that point at one row of the other table |
 | `links[].ask_limit`, `ask_limit_column`, `above_limit` | See below. Only when nothing is left to settle |
 
@@ -148,7 +149,7 @@ says how many rows of the other table are over it. See [scaling-related-instance
 |---|---|
 | `check.json` | Everything below, for a program to read. `ready` says whether `data/` was written, and `to_settle` why not |
 | `choices.json` | The choice in force for each problem, and whether you made it (`"by": "user"`) |
-| `left-out.csv` | Each row left out: table, row (from 1, without the header and blank lines), key and reason |
+| `left-out.csv` | Each row left out: table, row (from 1, without the header and blank lines), key and reason, in words and as a code (`why`, JSON) |
 | `import-report.md` | The same in words, and how each column will be treated |
 | `data/` | The tables to learn from. Only when nothing is left to settle. `data/keys.json` has the key of each row, for [`ask --key`](ask.md), `data/groups.json` the exact limits of the groups of each column of numbers, and `data/cells.json` the cells of the columns with groups or with *other*, for [`ask`](ask.md) |
 
@@ -159,6 +160,17 @@ the names of your tables and columns, the values of your categories, and the lim
 **Who is left out.** Leaving rows out can change what a model learns. For each table, `who_is_left_out` compares the rows left out with
 the rows kept: the share of each value, column by column. The column where they differ most comes first. A difference of 20 percentage
 points or more on any value is `large`. `is` says what each state is, as in `columns` below. With only a few rows left out, a large difference can be chance, so look at the counts too.
+
+### Reasons as codes
+
+`files_not_read`, `links` and `left-out.csv` say why in English (`reason`), and the same in `why`, with a `code` and its values, for a program that speaks
+another language: `{"code": "not-there", "columns": ["ReportedObject"], "value": "o999", "table": "Object"}`. A `reason` without a `why` is only in English.
+
+| Where | `code` and its values |
+|---|---|
+| `files_not_read` | `empty-file`, `not-utf-8`, `no-commas`, `no-name` (`column`, from 1), `same-name` (`name`), `cells` (`cells` in the line, and in the `header`), `not-csv` (`said`, the parser's words), `no-file`, `file-name` (the table's name can't be one), `no-csv` (in the folder), `no-tables` (in the SQLite file) |
+| `links` | `only-proposed`, `drop-link`, `leave-table-out` (`table`), `table-not-read` (`table`), `no-key-yet`, `other-key` (`columns`, how many the link has, and the `key`), `same-column`, `key-repeats` (`table`, `columns`, `rows`) |
+| `left-out.csv` | `empty` (`columns`), `empty-key` (`columns`), `not-there` (`columns`, `value`, `table`), `belongs` (`table`: the row belongs to one of that table that is left out) |
 
 ## How each column will be treated
 
@@ -180,6 +192,7 @@ the data that `learn` gets, so the saved model has the same groups and states.
 | `rows`, `empty`, `different` | The rows kept, how many of them are empty, and how many different values the others have |
 | `states` | What is learned. `is` says what each one is: a `value`, a `group` of numbers, `other` or `missing`. So a value of yours called *other* isn't mistaken for the rest |
 | `cuts` | A number: its cut points. Each group holds the values over `over` and up to `up_to`; `null` is no limit. There are up to three groups (below) |
+| `can_depend_on` | Only for what is learned: the columns that it could depend on, as `Table.column`, at most two links away. The order still decides: only those above it count |
 | `years` | `true` when the numbers are years, so that they are shown without a comma (below) |
 | `other` | A category with more than 6 different values: how many became *other*, in how many rows, and which. It names the 100 most frequent of them |
 
