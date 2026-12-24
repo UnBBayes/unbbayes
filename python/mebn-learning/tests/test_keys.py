@@ -361,7 +361,7 @@ def test_a_proposed_link_says_what_waits_and_both_ways_out(tmp_path):
     assert r["ready"] and learned(r) == {"id": False, "tailnum": False, "origin": False, "Late": True}
     plane, port = owndata.to_decide(r)
     assert plane["if_not_a_link"] == [
-        {"column": "tailnum", "treat": "category", "reason": "values", "learn": True, "different": 9}
+        {"column": "tailnum", "treat": "category", "reason": "values", "learn": True, "different": 9, "other": 4}
     ]
     assert owndata.proposed_text(plane) == (
         "We think Trip.tailnum names a row of Plane. Until you decide, the link isn't used and tailnum isn't learned. Confirm the "

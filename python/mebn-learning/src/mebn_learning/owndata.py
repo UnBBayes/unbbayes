@@ -1108,6 +1108,8 @@ def _given_up(ch: _Checker, k: _Link) -> dict:
         treat = _TREAT.get(kind, LEAVE_OUT)
         learn = treat in (NUMBER, CATEGORY)
         found.append({"column": c, "treat": treat, "reason": reason, "learn": learn, "different": different})
+        if treat == CATEGORY and different > OWN.max_plain:
+            found[-1]["other"] = different - OWN.keep_values  # as many values share the state "other"
     return {"if_not_a_link": found}
 
 
@@ -1243,9 +1245,8 @@ def _as_column(x: dict) -> str:
         return f"{x['column']} still isn't learned. {_WHY[x['reason']]}"
     if x["treat"] == NUMBER:
         return f"{x['column']} is learned as a number, in groups."
-    if x["different"] > OWN.max_plain:
-        others = x["different"] - OWN.keep_values
-        return f'{x["column"]} is learned with its {OWN.keep_values} most frequent values. The {others:,} others become "other".'
+    if others := x.get("other"):
+        return f'{x["column"]} is learned with its {x["different"] - others} most frequent values. The {others:,} others become "other".'
     return f"{x['column']} is learned with its {x['different']} values."
 
 
