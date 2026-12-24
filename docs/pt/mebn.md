@@ -346,6 +346,10 @@ argumentos: esse nome não corresponde a nenhum deles. Um pai na condição tamb
 variáveis está depois de `any` ou `all`. Em `any t have (OperatorSpecies = Klingon)`, `OperatorSpecies` precisa de `st`,
 e sem ela a comparação é sempre falsa.
 
+A partir do MEBN 1.24.0, uma consulta também avisa sobre um nome assim, quando a resposta usa a tabela. As versões anteriores
+deixavam o nome antigo nas tabelas quando você renomeava uma variável; por isso, um arquivo salvo com uma delas pode ter esse
+nome. Corrija o nome na tabela e pergunte de novo.
+
 Clique em **OK** e depois em **Fechar** (*Exit*). **Compilar** não muda o modelo; só **Salvar** (*Save*) muda.
 
 **Feche a janela do modelo** quando terminar. Se você mudou o modelo, por exemplo com **Salvar** na janela da tabela, o
