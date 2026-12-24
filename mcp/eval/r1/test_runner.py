@@ -230,29 +230,69 @@ class Running(InFolder):
         self.assertFalse(os.path.exists(os.path.join(self.out, "T1.jsonl")))
 
 
+class PaidModel(Scripted):
+    max_output = 1000
+
+    def body(self, messages, tools):
+        return {"messages": messages}
+
+
 class Money(InFolder):
-    KEY = ("T1", "no-tools", "m:1", 1, "i0")
-    PAID = {**IDENTITY, "price_per_million": [1000, 50000]}                     # a scripted reply: 10 and 2 tokens, 11 cents
+    KEY, PRICE = ("T1", "no-tools", "m:1", 1, "i0"), [2.5, 10]
+    PAID = {**IDENTITY, "price_per_million": PRICE}
 
     def paid(self, script, limit, plan=PLAN):
         r = runner.Runner(self.out, FACTS, lambda *a: None, runner.Costs(self.out, limit))
-        return r.cells("T1", ["no-tools"], items(5), self.PAID, plan, Scripted(script))
+        return r.cells("T1", ["no-tools"], items(5), self.PAID, plan, PaidModel(script))
 
-    def test_a_run_stops_before_the_approved_amount_is_passed(self):
-        with self.assertRaisesRegex(runner.Stop, r"\$0.22 of the approved \$0.32"):
-            self.paid([ANSWER] * 3, 0.32)
-        self.assertEqual([l["cost_usd"] for l in self.lines()], [0.11, 0.11])
+    def reply(self, output, text=ANSWER, **more):
+        return arms.Reply(text=text, input_tokens=100, output_tokens=output, **more)
+
+    def spent(self):
+        return runner.Costs(self.out, 1).total()
+
+    def test_the_first_request_must_fit_too(self):
+        with self.assertRaisesRegex(runner.Stop, r"\$0.00 of the approved \$0.01 .* ask Rommel"):
+            self.paid([], 0.01)
+        self.assertFalse(os.path.exists(os.path.join(self.out, "costs.jsonl")))
+
+    def test_a_dear_run_after_cheap_ones_does_not_pass_the_limit(self):
+        with self.assertRaisesRegex(runner.Stop, "ask Rommel"):
+            self.paid([self.reply(2), self.reply(2), self.reply(1000)] * 9, 0.025, [(1, 0, "i%d" % n) for n in range(5)])
+        self.assertLessEqual(self.spent(), 0.025)
+        self.assertEqual(len(self.lines()), 3)
+        self.assertAlmostEqual(sum(l["cost_usd"] for l in self.lines()), self.spent(), 5)
         with self.assertRaisesRegex(runner.Stop, "ask Rommel"):                 # and a restart knows what was spent
-            self.paid([ANSWER], 0.32)
-        self.assertEqual(self.paid([ANSWER], 0.34), 1)
+            self.paid([], 0.025, [(1, 0, "i4")])
 
-    def test_what_a_failed_or_lost_run_cost_counts_too(self):
-        costs = runner.Costs(self.out, 1)
-        recorder = runner.Recorder(Scripted([ANSWER, models.ModelUnavailable("x")]), lambda r: costs.add(self.KEY, (1000, 50000), r))
-        recorder.chat([])
-        with self.assertRaises(models.ModelUnavailable):
-            recorder.chat([])
-        self.assertAlmostEqual(runner.Costs(self.out, 1).total(), 0.11)          # no line was written
+    def test_a_run_of_many_requests_stops_in_the_middle(self):
+        model = PaidModel([self.reply(1000)] * 12)
+        recorder = runner.Recorder(model, runner.Costs(self.out, 0.1), self.KEY, self.PRICE)
+        with self.assertRaisesRegex(runner.Stop, "ask Rommel"):
+            for _ in range(12):
+                recorder.chat([{"role": "user", "content": "x"}])
+        self.assertTrue(0.05 < self.spent() <= 0.1, self.spent())
+        self.assertEqual(len(recorder.replies), 12 - len(model.script))
+
+    def test_the_most_a_request_can_cost_is_never_too_low(self):
+        """For both vendors' real request bodies, with tools and text that needs many tokens per character."""
+        tools = [{"function": {"name": "f", "description": "d" * 500, "parameters": {"type": "object"}}}]
+        for cls in (models.AnthropicModel, models.OpenAIModel):
+            asked = []
+            recorder = runner.Recorder(cls("x", max_output=50), mock.Mock(allow=asked.append), self.KEY, [1e6, 0])
+            with mock.patch.object(cls, "chat", lambda *a: self.reply(1)):
+                recorder.chat([{"role": "user", "content": "\u20ac" * 1000}], tools)
+            self.assertGreater(asked[0], 3000 + 500)
+
+    def test_a_request_without_an_answer_counts_as_the_most_it_can_cost(self):
+        self.paid([models.ModelUnavailable("timed out"), self.reply(2)], 1, PLAN[:1])
+        first, second = runner.Costs(self.out, 1).spent
+        self.assertEqual((first["answered"], first["output_tokens"], second["answered"]), (False, 1000, True))
+        self.assertAlmostEqual(self.lines()[0]["cost_usd"], first["usd"] + second["usd"], 5)
+
+    def test_a_limit_that_is_not_an_amount_stops_nothing_by_accident(self):
+        with self.assertRaises(runner.Stop):
+            runner.Costs(self.out, float("nan")).allow(0.01)
 
     def test_the_plan_estimates_the_dollars_from_another_models_tokens(self):
         self.cells([ANSWER] * 3, PLAN)
@@ -434,6 +474,7 @@ class Command(InFolder):
                                  ({"models": "anthropic:claude-x"}, "costs money"), ({"models": "openai:gpt-x"}, "costs money"),
                                  ({"models": "openai:gpt-x", "tier": "frontier", "paid_approval": "yes"}, "link"),
                                  ({**paid, "price": None}, "--price"), ({**paid, "max_dollars": None}, "--max-dollars"),
+                                 *(({**paid, "max_dollars": x}, "above zero") for x in (float("nan"), float("inf"), 0, -1)),
                                  ({**paid, "price": ["openai:gpt-y=1,2"]}, "--price"), ({**paid, "price": ["openai:gpt-x=1"]}, "--price is"),
                                  ({"tier": None}, "tier"), ({"models": "m"}, "provider"), ({"tasks": "T5"}, "T5"),
                                  ({"arms": "rag"}, "no such arm")):
@@ -444,6 +485,8 @@ class Command(InFolder):
         for changes in ({"nets": "/usr/share"}, {"out": "/usr/share"}):
             with self.assertRaisesRegex(runner.Stop, "could read /usr/share"):
                 self.run_it(arms="stdlib-code", **changes)
+        with mock.patch.object(runner, "REPO", "/usr/share"), self.assertRaisesRegex(runner.Stop, "could read /usr/share"):
+            self.run_it(arms="stdlib-code")
 
     def test_the_code_arms_need_the_sandbox_and_a_real_interpreter(self):
         with mock.patch.dict(os.environ, {"R1_SANDBOX": "off"}), self.assertRaisesRegex(runner.Stop, "sandbox"):

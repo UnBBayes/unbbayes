@@ -19,7 +19,7 @@
 - Section 7: a harness failure (no answer from the server, or a timeout) is run once more. If that fails too the line
   is written with `excluded`, and has no score. When the server is down, or two runs in a row end so, `run` stops.
 - The paid models refuse to run without --paid-approval, the link to Rommel's approval of the budget, their --price and
-  --max-dollars, the amount: `run` stops before it is passed (costs.jsonl). `plan` estimates the dollars beforehand.
+  --max-dollars, the amount: `run` stops before a request that could pass it (costs.jsonl). `plan` estimates the dollars beforehand.
 
 T5 has its own runner (mcp/eval/tool-selection, #1496).
 """
@@ -318,9 +318,11 @@ def pinned_versions():
 # ---------------------------------------------------------------- one run
 
 class Costs:
-    """The money that paid models cost in one results folder. Every reply is written down when it arrives, so a run that
-    failed or was killed counts too. Cached input counts at the full price. (A request that timed out may have been billed,
-    and nobody tells us: the vendor's own limit is the last guard.)"""
+    """The money that paid models cost in one results folder. Before every request, `allow` stops the run if the most that
+    the request can cost would pass the limit. Every reply is written down when it arrives, so a run that failed or was
+    killed counts too. A request without an answer may have been billed, so it counts as the most it can cost. Cached input
+    counts at the full price."""
+    MARGIN = 2000                   # input tokens that a vendor may add to a request of ours, for example about its tools
 
     def __init__(self, out, limit):
         self.path, self.limit = os.path.join(out, "costs.jsonl"), limit
@@ -335,23 +337,20 @@ class Costs:
     def total(self):
         return sum(s["usd"] for s in self.spent)
 
-    def add(self, key, price, reply):
-        entry = {"key": list(key), "price_per_million": list(price), "input_tokens": reply.input_tokens,
-                 "output_tokens": reply.output_tokens, "usd": dollars(price, reply.input_tokens, reply.output_tokens)}
-        self.spent.append(entry)
-        with open(self.path, "a") as f:
-            f.write(json.dumps(entry) + "\n")
-
     def of_run(self, key):
         return sum(s["usd"] for s in self.spent if s["key"] == list(key))
 
-    def check(self, model_id):
-        """Stops before a run that could pass the limit, going by the dearest run of this model so far."""
-        runs = {tuple(s["key"]) for s in self.spent if s["key"][2] == model_id}
-        dearest = max((self.of_run(k) for k in runs), default=0)
-        if self.total() >= self.limit or self.total() + dearest > self.limit:
-            raise Stop("$%.2f of the approved $%.2f are spent, and a run of %s cost up to $%.4f: ask Rommel before going on"
-                       % (self.total(), self.limit, model_id, dearest))
+    def allow(self, most):
+        if not self.total() + most <= self.limit:
+            raise Stop("$%.2f of the approved $%.2f are spent, and the next request can cost up to $%.4f: ask Rommel before "
+                       "going on" % (self.total(), self.limit, most))
+
+    def add(self, key, price, input_tokens, output_tokens, answered=True):
+        entry = {"key": list(key), "price_per_million": list(price), "input_tokens": input_tokens,
+                 "output_tokens": output_tokens, "usd": dollars(price, input_tokens, output_tokens), "answered": answered}
+        self.spent.append(entry)
+        with open(self.path, "a") as f:
+            f.write(json.dumps(entry) + "\n")
 
 
 def dollars(price, input_tokens, output_tokens):
@@ -372,21 +371,33 @@ def prices(texts):
 class Recorder:
     """A ChatModel that passes every request on and keeps what the transcript needs."""
 
-    def __init__(self, model, on_reply=None):
-        self.model, self.on_reply = model, on_reply
+    def __init__(self, model, costs=None, key=None, price=None):
+        self.model, self.costs, self.key, self.price = model, costs, key, price
         self.replies = []
         self.messages = []
 
     def chat(self, messages, tools=None):
         self.messages = messages                    # the arms grow one list, so the last request holds them all
         start = time.time()
-        reply = self.model.chat(messages, tools)
-        if self.on_reply:
-            self.on_reply(reply)
+        reply = self.paid(messages, tools) if self.price else self.model.chat(messages, tools)
         self.replies.append({"text": reply.text, "thinking": reply.thinking, "tool_calls": reply.tool_calls,
                              "stop": reply.stop, "input_tokens": reply.input_tokens, "output_tokens": reply.output_tokens,
                              "usage": reply.usage, "served_model": reply.served_model,
                              "seconds": round(time.time() - start, 3)})
+        return reply
+
+    def paid(self, messages, tools):
+        """One request within the limit. A token has at least one byte, so the bytes of the request are more than its input
+        tokens. The reasoning that goes back can be encrypted, so what the model wrote before is added to be safe."""
+        most = (len(json.dumps(self.model.body(messages, tools))) + sum(r["output_tokens"] for r in self.replies) + Costs.MARGIN,
+                self.model.max_output)
+        self.costs.allow(dollars(self.price, *most))
+        try:
+            reply = self.model.chat(messages, tools)
+        except models.ModelUnavailable:
+            self.costs.add(self.key, self.price, *most, answered=False)
+            raise
+        self.costs.add(self.key, self.price, reply.input_tokens, reply.output_tokens)
         return reply
 
     def transcript(self):
@@ -492,8 +503,6 @@ class Runner:
             sample.warm()
         for place, key, temperature in runs:
             _, arm, _, seed, item_id = key
-            if identity.get("price_per_million"):
-                self.costs.check(identity["model_id"])
             line = self.one(key, by_id[item_id], identity, temperature, make_model(seed, temperature), place)
             results.append_line(self.path(task), line)
             written += 1
@@ -515,8 +524,7 @@ class Runner:
                 "access_date": datetime.datetime.now(datetime.timezone.utc).date().isoformat()}
         line.pop("arm_facts", None)
         for attempt in range(1, ATTEMPTS + 1):
-            paid = identity.get("price_per_million")
-            recorder = Recorder(model, (lambda reply: self.costs.add(key, paid, reply)) if paid else None) if model else None
+            recorder = Recorder(model, self.costs, key, identity.get("price_per_million")) if model else None
             # a fresh folder per attempt: no program or server sees another run's files
             with tempfile.TemporaryDirectory(prefix="r1-run-") as workdir:
                 try:
@@ -614,13 +622,15 @@ def run(args, log=print):
     for task in tasks:
         check_prepared(os.path.join(args.nets, task))
     if everything & set(results.CODE_ARMS):
-        for folder in (args.nets, args.out):
+        for folder in (args.nets, args.out, REPO):              # the manifests in the checkout hold the answers too
             for python in {sys.executable, os.environ.get("R1_PGMPY_PYTHON") or sys.executable}:
                 if sandbox.readable(folder, python):
-                    raise Stop("a model's program could read %s: put it under one of %s" % (folder, ", ".join(sandbox.HIDDEN)))
+                    raise Stop("a model's program could read %s: it must be under one of %s" % (folder, ", ".join(sandbox.HIDDEN)))
     facts = {"measured": not args.smoke, "freeze_sha": frozen, "harness_commit": git("rev-parse", "HEAD").stdout.strip(),
              **server_facts(), "arm_facts": interpreter_facts(everything), "machine": platform.machine(),
              "os": platform.platform()}
+    if args.max_dollars is not None and not 0 < args.max_dollars < math.inf:
+        raise Stop("--max-dollars is an amount above zero, not %s" % args.max_dollars)
     identities, price_of = [], prices(args.price)
     for provider, name in chosen:
         cls = models.PROVIDERS[provider]
