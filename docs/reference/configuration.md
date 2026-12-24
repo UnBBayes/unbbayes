@@ -30,7 +30,7 @@ Other plug-ins may keep files of their own in the same folder, such as the MEBN 
 `mebn-learning-runs.jsonl`.
 
 To keep a lesson's network that you changed, save it in another folder with **File > Save as...**. Starting that lesson
-again replaces the copy in `lessons/`.
+again, or another one that uses the same network, replaces the copy in `lessons/`.
 
 !!! warning "Two of these files can hold secrets"
     `assistant.properties` can hold an API key and `mln.properties` a database password. Leave them out when you
