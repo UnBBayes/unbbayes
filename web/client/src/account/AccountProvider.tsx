@@ -64,6 +64,9 @@ export function useAccount(): AccountContextValue {
   return useContext(AccountContext);
 }
 
+/** The id of the network this page has open, if any. */
+const openNetwork = () => new URLSearchParams(location.search).get('network');
+
 /** How long a toast stays. */
 export const NOTICE_MS = 6000;
 
@@ -235,7 +238,7 @@ export function AccountProvider({ messages, fetcher = fetch, outcome = null, rel
     setKeeping((shown) => shown && left(shown));
     if (ids.length > 0) {
       setKeptTimes((n) => n + 1);
-      openKept.current ||= ids.includes(new URLSearchParams(location.search).get('network') ?? '');
+      openKept.current ||= ids.includes(openNetwork() ?? '');
       if (all) {
         setNotice({ text: words.kept(ids.length) });
       }
@@ -255,6 +258,7 @@ export function AccountProvider({ messages, fetcher = fetch, outcome = null, rel
         <KeepDialog
           messages={messages}
           networks={keeping}
+          openNow={openNetwork()}
           fetcher={fetcher}
           onKept={kept}
           onSignedOut={(error) => {
