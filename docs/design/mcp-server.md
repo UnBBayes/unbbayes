@@ -19,12 +19,13 @@ ten networks (#742); §5.7 ranks the claims by the strength of the evidence.
   including two networks written for this evaluation. On the networks with realistic tables,
   UnBBayes's own structure learning was 9–67 arcs off even with 10,000 rows. On the perturbed
   twins, whose random tables make strong dependencies, hill climbing did much better and once
-  beat Sonnet (§5.2). Haiku's graphs are weaker.
+  beat Sonnet (§5.2). Haiku's graphs are weaker. The learner in today's MCP tools does better: 0–11 arcs
+  off on Asia, Ads, Incident and Child with 10,000 rows, and still 35 and 45 on Insurance and Alarm (#1009).
 - **Numbers from the model's knowledge: only where common sense pins them.** On Asia it is exact
   because it remembers it. Redraw every table at random (four "perturbed twins") and both Claude
   models are off by 0.25–0.38, whether they answer in text or build a network. Exact inference
   does not fix wrong inputs.
-- **Hybrid works well today.** The model's structure plus data for the numbers comes within 0.01
+- **Hybrid works well today, and with 1,000 rows so does data alone.** The model's structure plus data for the numbers comes within 0.01
   of the true-structure ceiling from 1,000 rows on 8 of 10 networks, and within 0.016 on all.
   Run again through the MCP tools, Sonnet reaches it on all ten. But data alone is now about as good with
   1,000 rows, because the tools' hill climbing is better than the pilot's (§5.2, #1009).
@@ -455,7 +456,8 @@ perturbed twin is the test (their numbers could come from memory). For structure
 learners with 10,000 rows scored SHD 9–26 on Child, 36–58 on Insurance, 47–67 on Alarm, 10–15 on
 Ads and 20–28 on Incident.
 
-What this says:
+What this says, for the pilot's own learners. The run through the MCP tools, [below](#the-hybrids-again-through-the-mcp-tools-2026-12-24-1009),
+changes points 1, 3 and 6: data alone does better there.
 
 1. **The model is good at structure, and this holds across runs.** Sonnet's graphs were within
    0–8 arcs of the truth on every network in every run, with little spread (0 on Child's 25 arcs
@@ -655,7 +657,7 @@ model is a frontier model. Said plainly: for a single textbook question, the gai
 - **Small samples:** 20 compute questions and 8 build queries per network; three runs per Claude
   cell, one per local model. Three runs show the spread, not a confidence interval. Differences of
   a few hundredths are noise; the large effects (local models with the tool, structure, numbers on
-  the twins, hybrid) repeat on every run and network.
+  the twins, hybrid against the model's own numbers) repeat on every run and network.
 - **Few models.** Two Claude models and two local models. The local models built every network once, and could not write
   networks of 20 or more nodes in one reply.
 - **Synthetic data:** sampled from the true network, so it fits the network's assumptions
@@ -942,10 +944,11 @@ asks what the MCP use cases need from it, and in what order.
 1. **Priors and constraints from the LLM:** required and forbidden arcs and an order in hill
    climbing; Dirichlet priors taken from the current CPTs (the `fit_cpts` of §6.3). This is small
    work in Java (days) and has the most leverage: the literature (§3, findings 5 and 7) and our
-   pilot (§5) point to hybrid as the best route. The evaluation also shows where data-only search
+   pilot (§5) point to hybrid as the best route. Through the MCP tools (#1009) that holds with few rows; with
+   1,000, data alone is about as good on most of our networks (§5.2). The pilot also shows where data-only search
    is enough: on tables with strong dependencies (the perturbed twins) hill climbing recovered
    the graph within 1–4 arcs, while on realistic, weaker dependencies it was 9–47 arcs off with
-   10,000 rows. Real domains look like the second case, which is where the LLM's arcs and order
+   10,000 rows (0–45 through the tools). Real domains look like the second case, which is where the LLM's arcs and order
    are needed.
 2. **Learning from counts and partial tables:** CPTs from aggregate counts (trivial). EM for rows
    with missing values already exists in parameter learning (#363); the work is to expose it
