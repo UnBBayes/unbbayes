@@ -257,6 +257,17 @@ If Rommel rejects trigger 2, only edit 7's id rename is skipped, and `core-java-
 - **What doesn't protect a 5.0 core:** `match="greater-or-equal"`, and an import without a version. JPF
   accepts any later core for both, 5.0 included. On 2026-12-23, 80 of the 114 core imports in this
   repository's descriptors were like that (20 and 60), so those 4.x plug-ins would load on 5.0 (#3167).
+- **Core 5.0 refuses the older ZIPs** (Uber TL, 2026-12-24, #3167). JPF alone would accept most of them, so our own
+  loader (#2395) applies the rule. It changes nothing on a 4.x core:
+  - a plug-in whose import of the core names another major version than the running core, or no version, isn't
+    loaded. No version counts as 4, and `match="greater-or-equal"` doesn't get around the rule;
+  - a plug-in that needs a refused one isn't loaded either, and the message says which one is missing;
+  - one message, in English and Portuguese, names every refused plug-in with its version, and says that it was made
+    for UnBBayes 4 and needs a newer version. UnBBayes and the other plug-ins start normally;
+  - it applies to plug-ins made by others too, so the migration guide (#1050) tells their authors what to change.
+- **Our own plug-ins** move to `match="compatible"` one by one, each with its next version, and none gets a new
+  version only for this. `tools/checks/plugin_imports.py` fails for a plug-in that ships without it, unless it is on
+  the list in `tools/checks/allowlist.toml`. The list only gets shorter, and it is empty before 5.0 is cut (#1438).
 - **What #1048 enforces in CI:**
   - japicmp compares the plug-in-facing packages against the last release tag of the same major;
   - a binary or source break fails the build unless the major is bumped;
