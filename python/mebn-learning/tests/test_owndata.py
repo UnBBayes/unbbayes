@@ -15,7 +15,7 @@ from mebn_learning.cli import main
 from mebn_learning.dataio import read_dataset
 from mebn_learning.importer import import_database
 from mebn_learning.owndata import DataCheckError, NotOurFolder, check_data, check_to_folder
-from mebn_learning.relational import MAIN, RULE_SETS, preprocess
+from mebn_learning.relational import MAIN, OWN, RULE_SETS, _encode_numeric, load_database, preprocess
 
 HERE = Path(__file__).parent
 FIXTURES = HERE / "fixtures"
@@ -395,6 +395,75 @@ def test_a_number_has_its_groups_and_cut_points(tmp_path):
         ("group", high, None, 10),
     ]
     assert [s["state"] for s in f["states"]] == c.loaded.labels["T.delay"]
+
+
+HOURS = [*[40] * 10, 10, 15, 18, 20, 22, 25, 28, 30, 34, 36]  # a cap: the last group had no row
+MOSTLY_LARGEST = [*[40] * 14, 10, 15, 18, 20, 22, 25]  # one group had every row
+MIDDLE = [1, 2, 3, *[40] * 8, 45, 50, 55, 60, 65, 70]  # the middle group had none
+
+
+@pytest.mark.parametrize("empty", [0, 3])
+@pytest.mark.parametrize(
+    ("numbers", "groups"),
+    [
+        (HOURS, [(None, 28.6667, 7), (28.6667, None, 13)]),
+        (MOSTLY_LARGEST, [(None, 25, 6), (25, None, 14)]),
+        (MIDDLE, [(None, 40, 11), (40, None, 6)]),
+    ],
+)
+def test_a_group_that_no_row_is_in_is_merged_and_the_model_has_the_same_groups(tmp_path, numbers, groups, empty):
+    cells = [*numbers, *[""] * empty]
+    src, run = folder(tmp_path, {"T": lines(hours=cells, y=["uv"[i % 2] for i in range(len(cells))])}), tmp_path / "run"
+    f = facts(check_to_folder(src, run).report)["T", "hours"]
+    said = [(s["over"], s["up_to"], s["rows"]) for s in f["states"] if s["is"] == "group"]
+    assert [x[2] for x in said] == [g[2] for g in groups]
+    for got, want in zip(said, groups, strict=True):
+        assert got[:2] == tuple(None if x is None else pytest.approx(x, abs=1e-4) for x in want[:2])
+    rows = [s["rows"] for s in f["states"]]
+    assert sum(rows) == len(cells) and 0 not in rows
+    assert [s["rows"] for s in f["states"] if s["is"] == "missing"] == [empty] * bool(empty)
+    assert main(["learn", str(run / "data"), "--out", str(tmp_path / "out")]) == 0
+    learned = json.loads((tmp_path / "out" / "theory.json").read_text())["families"]["T.hours"]["map"]["table"]
+    r = len(rows)
+    assert learned == [pytest.approx([(k + 1 / r) / (len(cells) + 1) for k in rows])]
+
+
+def test_a_group_is_empty_by_the_learning_rows_and_a_hidden_row_still_gets_a_learned_one(tmp_path):
+    """The learning rows are capped at 40. Of the hidden ones, 50 and 60 are over the cap: there was a group for them that
+    no learning row was in."""
+    cells = [*HOURS, 50, 60, 12]
+    db = owndata.read_source(folder(tmp_path, {"T": lines(hours=cells)})).db
+    ld = preprocess(db, OWN, {"T": np.arange(len(cells)) < 20})
+    (f,) = (f for f in owndata.column_facts(ld, db) if f["learn"])
+    assert [s["rows"] for s in f["states"]] == [8, 15]
+    assert ld.values["T.hours"][20:].tolist() == [1, 1, 0]
+    only_hidden = preprocess(db, OWN, {"T": np.arange(len(cells)) >= 20})  # and the other way round
+    assert set(only_hidden.values["T.hours"][20:]) == set(range(len(only_hidden.labels["T.hours"])))
+
+
+def test_no_group_is_ever_empty_and_the_others_keep_their_cut_points():
+    rng = np.random.default_rng(3)
+    merged = 0
+    for _ in range(3000):
+        n = int(rng.integers(2, 40))
+        cells = np.minimum(rng.integers(0, 30, n), rng.integers(1, 30)).tolist()
+        train = rng.random(n) < 0.8
+        if len({c for c, t in zip(cells, train, strict=True) if t}) < 2:
+            continue
+        before, _, old = _encode_numeric(cells, train, MAIN)
+        after, labels, new = _encode_numeric(cells, train, OWN)
+        assert len(labels) == len(new) + 1 >= 2
+        assert np.bincount(after[train], minlength=len(labels)).min() > 0
+        if np.bincount(before[train], minlength=len(old) + 1).min() > 0:
+            assert new == old
+        else:
+            merged += 1
+    assert merged > 100
+
+
+def test_the_evaluations_import_keeps_its_groups(tmp_path):
+    src = folder(tmp_path, {"T": lines(hours=HOURS)})
+    assert len(preprocess(load_database(src), MAIN).labels["T.hours"]) == 3
 
 
 @pytest.mark.parametrize("empty", [0, 2])

@@ -134,7 +134,7 @@ all rows apart, and how many rows each link matches. A link to a table with a ke
 
 - **The order is the user's decision,** and the page says so first. It starts with referenced tables before the tables that
   point at them, then the order in the file. Drag, or Alt+Up and Alt+Down, moves a row.
-- **Treat as** offers Category, Number, Date and Leave out. A **number** shows its three groups and their cut points (*up to
+- **Treat as** offers Category, Number, Date and Leave out. A **number** shows its groups, up to three, and their cut points (*up to
   12, 12 to 40, over 40*), which can't be changed in 0.3.0. A **date** isn't learned, but it is used to test on later rows.
 - **A category with more than 6 different values is merged:** the 5 most frequent stay, and the rest become one state, *other*. The row says so before the user
   continues: *Keeps ATL, BOS, LAX, MCO and ORD. The 4 other values, in 31 rows, become “other”.* A tooltip lists the merged values. This can't be changed in 0.3.0.
@@ -384,7 +384,7 @@ HTML or Markdown.
 | **Order** | The user sets it; the effect of reversing it is shown | Suggesting an order |
 | **Review** | Read-only picture; remove an arc; choose between equal paths | Editing on the MEBN 2.0 canvas |
 | **Ask** | Its own small form, one row at a time | The MEBN 2.0 panel *Ask a question*; many rows at once |
-| **Learner** | Two parents, or three if the user chooses; paths of two steps; three groups for a number | Paths of three steps, and three parents from the start if they hold up (#2585); previous time step (#2584) |
+| **Learner** | Two parents, or three if the user chooses; paths of two steps; up to three groups for a number | Paths of three steps, and three parents from the start if they hold up (#2585); previous time step (#2584) |
 | **Layout** | A, steps | B, one window, if people ask for it |
 
 ## What the pipeline must do
