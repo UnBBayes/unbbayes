@@ -416,6 +416,8 @@ public class MEBNEditorTest {
 			choose(starship, "menuDelete");
 			assertEquals(1, asked.size());
 			assertTrue(asked.get(0), asked.get(0).contains("Starship_MFrag"));
+			assertTrue("the input nodes that stay (#3384): " + asked.get(0), asked.get(0).contains(
+					"- " + copy[0].getName() + " in DangerToSelf_MFrag: OperatorSpecies"));
 			assertEquals("the answer was no", 8, starTrek.getDomainMFragList().size());
 			editor.setConfirm(question -> true);
 			choose(starship, "menuDelete");
@@ -424,6 +426,7 @@ public class MEBNEditorTest {
 			assertEquals(7, starTrek.getDomainMFragList().size());
 			assertFalse(rows().toString(), rows().contains("Starship_MFrag"));
 			assertNull("the copy has nothing to copy now", copy[0].getInputInstanceOf());
+			assertEquals(" ", copy[0].getLabel());
 			assertFalse("its nodes' names are free", starTrek.getNamesUsed().contains("OperatorSpecies"));
 			assertFalse(starTrek.getNamesUsed().contains("Starship_MFrag"));
 		});

@@ -31,6 +31,8 @@ import unbbayes.util.ResourceController;
  * A resident node loses the argument whose variable is deleted, and then every formula and input node that uses the node loses
  * it too, also in other MFrags (#3323). The model can be saved, but it says something else, so this is asked as well. The same
  * goes for an argument that is taken off the node in its panel (#3406).
+ * <p>
+ * An input node stands for a resident node, often one of another MFrag. Without it the input node is empty (#3384).
  */
 public final class FormulaQuestion {
 
@@ -41,8 +43,8 @@ public final class FormulaQuestion {
 
 	/**
 	 * @param deleted nodes and MFrags of one model that are about to be deleted together. Anything else in it is ignored
-	 * @return the question, which has several lines; null when no formula that stays names one of them, and no formula or input
-	 *         node that stays loses an argument, so there is nothing to ask
+	 * @return the question, which has several lines; null when no formula or input node that stays uses one of them or loses an
+	 *         argument, so there is nothing to ask
 	 */
 	public static String about(Collection<?> deleted) {
 		Set<Object> gone = Collections.newSetFromMap(new IdentityHashMap<Object, Boolean>()); // nodes with one name are equal
@@ -110,6 +112,8 @@ public final class FormulaQuestion {
 		Set<String> named = new LinkedHashSet<String>();
 		List<String> lines = new ArrayList<String>();
 		List<String> cut = new ArrayList<String>();
+		Set<String> copied = new LinkedHashSet<String>();
+		List<String> emptied = new ArrayList<String>();
 		for (MFrag mfrag : mfrags) {
 			for (ContextNode context : mfrag.getContextNodeList()) {
 				if (gone.contains(context) || context.getFormulaTree() == null) {
@@ -129,18 +133,28 @@ public final class FormulaQuestion {
 				}
 			}
 			for (InputNode input : mfrag.getInputNodeList()) {
-				if (!gone.contains(input) && shorter.contains(input.getInputInstanceOf())) {
+				if (gone.contains(input)) {
+					continue;
+				}
+				Object original = input.getInputInstanceOf();
+				if (gone.contains(original)) {
+					copied.add(((Node) original).getName());
+					emptied.add(line(words, input, mfrag, input.getLabel()));
+				} else if (shorter.contains(original)) {
 					cut.add(line(words, input, mfrag, input.getLabel()));
 				}
 			}
 		}
-		if (lines.isEmpty() && cut.isEmpty()) {
+		if (lines.isEmpty() && cut.isEmpty() && emptied.isEmpty()) {
 			return null;
 		}
 		StringBuilder question = new StringBuilder();
 		if (!cut.isEmpty()) {
 			append(question, words, MessageFormat.format(words.getString("deletedArgument"), String.join(", ", variables),
 					String.join(", ", shorterNames)), cut);
+		}
+		if (!emptied.isEmpty()) {
+			append(question, words, MessageFormat.format(words.getString("deletedNodeOfInputs"), String.join(", ", copied)), emptied);
 		}
 		if (lines.isEmpty()) {
 			return question.append(words.getString("deleteAndShorten")).toString();

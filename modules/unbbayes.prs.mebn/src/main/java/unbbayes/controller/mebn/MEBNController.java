@@ -536,6 +536,7 @@ public class MEBNController extends NetworkController implements IMEBNMediator, 
 		if (mFragActive != domainMFrag) {
 			// If the removed MFrag is not the active one, go back to the active
 			multiEntityBayesianNetwork.setCurrentMFrag(mFragActive);
+			getScreen().getGraphPane().update(); // its input nodes may have lost their node
 		} else if (multiEntityBayesianNetwork.getCurrentMFrag() != null) {
 			// If the removed MFrag is the active one, show the one that took its place
 			showGraphMFrag(multiEntityBayesianNetwork.getCurrentMFrag());
