@@ -14,6 +14,7 @@ rows the model hasn't seen.
 from __future__ import annotations
 
 import json
+import math
 import time
 from collections import Counter
 from dataclasses import dataclass
@@ -33,6 +34,7 @@ from .e2e import (
     java_side_sha256,
 )
 from .heldout import AGGREGATORS, BETTER, FEW, FIRM, LEAST_ROWS, UNTESTED, WORSE, Gain
+from .jobs import Pool
 from .progress import Progress
 from .relational import _is_missing, _label, are_years
 from .steps import Steps, is_new
@@ -44,6 +46,7 @@ NOT_THERE = "Not available for this group: the test rounds cut the numbers into 
 NEW_NAMED = 3  # so many of a column's new values are named
 SAID_KEPT = 0.4  # a half is said to keep few rows below this part of them: about 0.5 with one link to the halved table, 0.25 with two
 SAME = 0.5  # arcs say the same thing when their own gains add up to less than this part of the column's gain (#3458)
+JOB_CELL_BYTES = 350  # the same in each of several processes, with its copy of the tables: 270 to 390 measured
 CELL_BYTES = 200  # memory for preparing the tables again and again, for each cell: 56 to 186 measured
 OUTPUTS = {
     "import": ["check"],
@@ -85,6 +88,7 @@ class Limits:
     minutes: float = estimate.MINUTES
     memory: float = estimate.MEMORY_SHARE
     go_ahead: bool = False
+    jobs: int | None = None  # how many rounds, halves or columns to learn at once; None: worked out
 
 
 # --- the report ------------------------------------------------------------------------------------------------------
@@ -828,7 +832,7 @@ def render(r: dict) -> str:
 
 def run(
     source: str | Path,
-    out: str | Path,
+    out: str | Path | None,
     choices: str | Path | None = None,
     seed: int = 0,
     max_parents: int = 2,
@@ -843,11 +847,26 @@ def run(
 ) -> int:
     """Learn from ``source`` into the new or empty folder ``out``, or with ``go_on`` go on with the run that stopped there, and return the exit code: 0 done, 2 for what the user can
     settle (the tables, a choice, Java), 3 when a file can't be written, 4 when a step fails, 5 when it would pass a limit and
-    nobody said to go ahead."""
+    nobody said to go ahead. Without ``out`` it only says how long it would take, and writes nothing."""
     progress = Progress(events)
-    given = (Path(source), Path(out), choices, seed, max_parents, min_support, classpath, java, runner)
+    given = (
+        Path(source),
+        None if out is None else Path(out),
+        choices,
+        seed,
+        max_parents,
+        min_support,
+        classpath,
+        java,
+        runner,
+    )
     steps = Steps(progress, OUTPUTS, java=JAVA_STEPS, alone=JAVA_STEPS)
-    return guarded(progress, lambda: _steps(*given, limits, dates, go_on, events is None, steps))
+
+    def work() -> str:
+        with Pool() as pool:  # how many jobs is known after the estimate
+            return _steps(*given, limits, dates, go_on, events is None, steps, pool)
+
+    return guarded(progress, work)
 
 
 def _read_json(path: Path) -> dict | list:
@@ -879,10 +898,16 @@ def _choices(done, tables: heldout.Tables, settings: dict, dated: dict | None) -
 
 
 def _agreed(
-    tables: heldout.Tables, planned: heldout.Plan, max_parents: int, limits: Limits, terminal: bool, steps
+    tables: heldout.Tables,
+    planned: heldout.Plan,
+    max_parents: int,
+    limits: Limits,
+    terminal: bool,
+    steps,
+    ask: bool = True,
 ) -> dict:
     """The step ``estimate``: the time of all the learnings that are left, those of the test and the last one, and the question if that
-    or the memory passes a limit. Raises :class:`estimate.NotAgreedError`."""
+    or the memory passes a limit, unless ``ask`` is off. Raises :class:`estimate.NotAgreedError`."""
     data = tables.whole
     test, learn, halve = (not steps.finished(x) for x in ("test", "learn", "halves"))
     if not (test or learn or halve):
@@ -892,9 +917,9 @@ def _agreed(
     # The saved model and the reversed order each learn every column once
     times = {c: test * rounds[c] + learn + halve * (1 + halves[c]) for c in rounds}
     memory = estimate.computer_memory()
-    prepared = CELL_BYTES * sum(
-        len(t.columns) * len(next(iter(t.data.values()), ())) for t in tables.db.tables.values()
-    )
+    cells = sum(len(t.columns) * len(next(iter(t.data.values()), ())) for t in tables.db.tables.values())
+    prepared = CELL_BYTES * cells
+    room = None if memory is None else limits.memory * memory
 
     def measure(most: float | None) -> dict:
         est = estimate.estimate(
@@ -924,15 +949,17 @@ def _agreed(
                 est["one_row"] = each * sum(pairs[c] for columns, _ in rounds for c in columns)
             for e in est["parents"].values():
                 e["seconds"] += est["prepare"] + est.get("one_row", 0.0)
+        each = estimate.PROCESS_BYTES + (JOB_CELL_BYTES - CELL_BYTES) * cells
+        estimate.share_out(est, each, heldout.HALVES, limits.jobs, room)
         return est
 
     with steps.progress.step("estimate") as detail:
         est = measure(None if limits.go_ahead or memory is None else limits.memory * memory)
-        over = estimate.over(est, memory, limits.minutes, limits.memory)
-        detail.update({k: est[k] for k in ("max_parents", "learnings", "parents")}, over=over)
+        detail.update(estimate.described(est, memory, limits.minutes, limits.memory))
+        over = detail["over"]
     for k, e in est["parents"].items():
         print(f"With {k} parents: {estimate.words(e)}", flush=True)
-    while over and not limits.go_ahead:
+    while ask and over and not limits.go_ahead:
         if not estimate.asked(est, memory, over, limits.minutes, limits.memory, terminal):
             raise estimate.NotAgreedError
         if est["parents"][str(max_parents)]["seconds"] is not None:
@@ -943,7 +970,21 @@ def _agreed(
 
 
 def _steps(
-    source, out, choices, seed, max_parents, min_support, classpath, java, runner, limits, dates, go_on, terminal, steps
+    source,
+    out,
+    choices,
+    seed,
+    max_parents,
+    min_support,
+    classpath,
+    java,
+    runner,
+    limits,
+    dates,
+    go_on,
+    terminal,
+    steps,
+    pool,
 ) -> str:
     from .learn import learn_theory
     from .report import render_report
@@ -951,15 +992,16 @@ def _steps(
     with steps.first("check") as detail:
         if max_parents not in (2, 3):
             raise InputError("--max-parents is 2 or 3")
-        if out.exists() and not out.is_dir():
+        if out and out.exists() and not out.is_dir():
             raise InputError(f"{out.name}: this is a file; choose a new or empty folder")
-        go_on = go_on and not is_new(out)
-        if not go_on and not is_new(out):
+        go_on = go_on and out is not None and not is_new(out)
+        if out and not go_on and not is_new(out):
             raise InputError(
                 f"{out.name}: this folder isn't empty; choose a new or empty one, or go on with the run in it (--continue)"
             )
         try:
-            owndata.check_place(source, out)
+            if out:
+                owndata.check_place(source, out)
             done = owndata.check_data(source, owndata.read_choices(choices) if choices else None)
         except ValueError as e:
             raise InputError(e) from None
@@ -998,7 +1040,7 @@ def _steps(
             settings["dates"] = {k: dated.get(k) for k in ("column", "unit", "test_from")}
         planned = heldout.plan(tables, seed, days)
         java_side = None
-        if runner is None:  # before it learns: without a Java side that can do it, there is no model to open
+        if runner is None and out:  # before it learns: without a Java side that can do it, there is no model to open
             runner = java_runner(classpath, java)
             java_side = java_side_sha256(classpath)
         detail.update(tables=len(data.schema.types), rows=sum(data.skeleton.n.values()), columns=len(data.order))
@@ -1017,8 +1059,11 @@ def _steps(
                 print(
                     f"The Java part has changed since the step {', '.join(steps.again)} finished, so it is done again."
                 )
-    est = _agreed(tables, planned, max_parents, limits, terminal, steps)
-    seconds = est["parents"][str(max_parents)]["seconds"] if est else 0.0
+    est = _agreed(tables, planned, max_parents, limits, terminal, steps, ask=out is not None)
+    if out is None:
+        return "Nothing was learned or written."
+    seconds, jobs = (est["parents"][str(max_parents)][k] for k in ("seconds", "jobs")) if est else (0.0, 1)
+    pool.share(jobs, tables)
     if not go_on:  # only now, so that a "no" leaves no folder behind
         steps.open(out, record)
     if not steps.kept("import"):
@@ -1034,10 +1079,13 @@ def _steps(
                 """The rounds that are done say how long the rest of the run takes, and before the first one, the estimate does."""
                 nonlocal spent
                 spent = time.perf_counter() - start
-                left = spent / (k - 1) * (of - k + 1 + of * after) if k > 1 else seconds
+                left = seconds
+                if k > 1:  # with several jobs, as many rounds as jobs take about as long as one
+                    each = spent / math.ceil((k - 1) / jobs)
+                    left = each * (math.ceil((of - k + 1) / jobs) + of * after / jobs)
                 steps.progress.update(round=k, of=of, seconds_left=round(left, 3))
 
-            tested = scores(tables, heldout.score_hidden_rows(tables, seed, max_parents, on_round, planned)) | {
+            tested = scores(tables, heldout.score_hidden_rows(tables, seed, max_parents, on_round, planned, pool)) | {
                 "dates": dated
             }
             if planned.random_days:
@@ -1064,6 +1112,7 @@ def _steps(
                 min_support=min_support,
                 aggregators=list(AGGREGATORS),
                 among=tables.among,
+                pool=pool,
             )
             (learned / "theory.json").write_text(json.dumps(theory, indent=2) + "\n", encoding="utf-8")
             (learned / "report.md").write_text(render_report(theory), encoding="utf-8")
@@ -1089,7 +1138,7 @@ def _steps(
 
             def on_half(k: int, of: int, learned: int, to_learn: int) -> None:
                 """As in the rounds, by the columns learned. The arcs are known by now, so halves of shared tables count from the first one."""
-                each = (time.perf_counter() - start) / learned if learned else one
+                each = (time.perf_counter() - start) / learned if k > jobs else one
                 left = each * (to_learn - learned)
                 steps.progress.update(half=k, of=of, seconds_left=round(left, 3))
 
@@ -1101,9 +1150,10 @@ def _steps(
                 max_parents=max_parents,
                 on_half=on_half,
                 days=days,
+                pool=pool,
             )
             _write_json(out / "halves.json", again)
-            pairs = heldout.reversed_pairs(tables, max_parents)
+            pairs = heldout.reversed_pairs(tables, max_parents, pool)
             reversed_order = {
                 "joined": sum(frozenset({a["parent"], a["child"]}) in pairs for a in again),
                 "of": len(again),

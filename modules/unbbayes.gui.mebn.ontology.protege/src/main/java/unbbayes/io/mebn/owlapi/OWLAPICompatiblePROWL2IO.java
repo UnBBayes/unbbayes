@@ -735,6 +735,7 @@ public class OWLAPICompatiblePROWL2IO extends OWLAPICompatiblePROWLIO implements
 			}
 		}	
 		
+		this.warnAboutSameTypes(entityClasses, ontology);
 		return mapObjectEntityLabels;
 	}
 

@@ -1364,7 +1364,9 @@ For networks with decision and utility nodes, `DefaultJunctionTreeBuilder` creat
 passes utility tables, combined with `PLUS_OPERATOR` as expected utilities. Decision nodes and their
 parents are eliminated last, cliques sort their variables by elimination order, `removeVariable` on a
 decision node keeps the decided state or averages, and `Clique.normalize()` normalises separately for
-each configuration of the decisions. Virtual nodes are not supported, so likelihood evidence always takes
+each configuration of the decisions. The tree is valid towards its root only: a decision after another
+open one takes its expected utilities from the root, once for each option
+([`OptionValues`](../../../src/main/java/unbbayes/prs/id/OptionValues.java), #3531). Virtual nodes are not supported, so likelihood evidence always takes
 the fallback path of [#814](https://github.com/UnBBayes/unbbayes/issues/814).
 
 ### E. Memory per cell

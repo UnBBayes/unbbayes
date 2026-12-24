@@ -1,6 +1,6 @@
 /* The home page (#904), in the editor's tokens. */
 .home-page {
-  min-height: 100vh;
+  min-height: calc(100vh - var(--ub-cookie-bar, 0px));
   background: var(--ub-canvas);
   color: var(--ub-text);
 }

@@ -74,7 +74,9 @@ custo. Em milhares de dólares, digamos:
 
 ## 1. Abra o exemplo
 
-Escolha **Arquivo > Abrir...** (*File > Open...*) e abra `examples/bn/net/oil-wildcatter.net` da sua pasta do
+Se a sua versão tem **Arquivo > Abrir exemplo...** (*File > Open Example...*), escolha essa opção, selecione *Prospecção de
+petróleo* e clique em **Abrir**. Em uma versão mais antiga, escolha **Arquivo > Abrir...** (*File > Open...*) e abra
+`examples/bn/net/oil-wildcatter.net` da sua pasta do
 UnBBayes ([`examples/bn/net/oil-wildcatter.net`](../../examples/bn/net/oil-wildcatter.net) no código-fonte).
 
 ![O diagrama de influência do prospector no modo de edição: ovais Oil e Seismic, retângulos Test e Drill, losangos Cost e Payoff](../assets/tutorials/influence-diagrams-pt/light/01-open.png#only-light)
@@ -120,25 +122,26 @@ Leia primeiro a primeira decisão, e entre a decisão antes de ler qualquer nó 
 ### O que os números mostram antes de uma decisão ser entrada
 
 Logo depois de compilar, `Drill` e `Seismic` também mostram números, mas eles vêm *antes* de o teste ser
-decidido, e o UnBBayes não usa nenhum plano para `Test` ali. Ele conta as duas opções de `Test` como igualmente
-prováveis (como se ela escolhesse jogando uma moeda) e, em `Drill`, deixa de fora o custo do teste. Por exemplo:
+decidido:
 
-- `Drill` mostra 20 para *yes* e 0 para *no*. São os números de "sem teste": falta o custo do teste (-10). Depois
-  de `Test = yes`, as mesmas opções valem 10 e -10 (passo 4).
+- `Drill` mostra 20 para *yes* e 0 para *no*. Numa decisão que vem depois, o número de uma opção é a maior utilidade
+  esperada que você ainda pode alcançar se ficar com essa opção desde já, não importa o que descubra antes, e escolher a
+  melhor opção em todas as outras decisões. Se ela já decide perfurar, o teste não muda nada, e o melhor é não pagar por
+  ele: 20. Depois de `Test = yes`, as mesmas opções valem 10 e -10 (passo 4).
 - `Seismic` mostra closed 28,67 %, open 34,17 %, diffuse 37,17 %. É a média de "com teste" (24, 35 e 41 %) e de
-  "sem teste" (um terço cada). Não é o resultado do melhor plano (testar: 24, 35, 41 %) nem algo em que ela
+  "sem teste" (um terço cada), como se ela escolhesse jogando uma moeda. Não é o resultado do melhor plano (testar: 24, 35, 41 %) nem algo em que ela
   possa se basear.
 
-Os números não estão errados para o que calculam; eles só respondem a uma pergunta que ninguém fez. Só a
+Os números não estão errados para o que calculam; eles só respondem a outra pergunta. Só a
 primeira decisão do diagrama tem números finais logo depois de compilar (`Test`: 22,5 e 20). Então:
 
 - **Leia uma decisão só depois de entrar todas as decisões e observações antes dela**, na ordem da história:
   `Test`, depois `Seismic`, depois `Drill`. Assim, todos os números estão certos (passos 4 e 5).
 - **Não leia os outros nós logo depois de compilar** para escolher um plano, e não copie esses números para um
   relatório.
-- Hoje o editor não marca esses nós como "ainda não decidido". Se ele deve mostrar os números do melhor plano ou
-  escondê-los ainda está em aberto ([#627](https://github.com/UnBBayes/unbbayes/issues/627)); esta página muda
-  quando isso for decidido.
+- O editor não marca esses nós como "ainda não decidido". A partir do UnBBayes 4.52.0, um programa pode obter os números do
+  melhor plano: veja [O melhor plano numa chamada só](diagramas-de-influencia-api.md#o-melhor-plano-numa-chamada-só).
+  Mostrá-los no editor está planejado ([#2993](https://github.com/UnBBayes/unbbayes/issues/2993)).
 
 ## 4. Decida testar
 
@@ -196,6 +199,21 @@ o UnBBayes resolveu o diagrama.
 - **impossível** quer dizer que a opção não pode ser verdadeira junto com as evidências. Este diagrama não tem esse caso.
   Pense num remédio e numa reação que só ele pode causar: vista a reação, *sem remédio* é impossível. Essa opção não tem
   utilidade esperada e por isso não pode ser a melhor.
+- **?** quer dizer que o número ainda não pode ser calculado, porque outra decisão está em aberto e parte das evidências
+  depende dela. Este diagrama também não tem esse caso. A linha de status diz o que fazer: tomar essa decisão, adicionar
+  evidências no que já se sabe naquele momento, ou remover as evidências que dependem dela.
+
+### Evidências que dependem de uma decisão em aberto
+
+Clique em **Reiniciar as crenças**, dê um duplo clique em **closed** em **Seismic** sem escolher nada em **Test** e
+propague. `Test` ainda mostra dois números, mas eles respondem a um "e se": *se* o resultado for closed, quão boa foi cada
+opção? Eles não dizem qual opção escolher. Cada número conta só os casos que terminam com esta evidência. Uma opção pode
+parecer boa porque os casos ruins dela ficam de fora. Por isso, entre primeiro a sua decisão e depois o que você vê depois
+dela.
+
+Os outros nós contam as duas opções de `Test`, como se ela tivesse jogado uma moeda e não contasse o resultado. Mas agora os
+dois lados não contam o mesmo: um resultado closed é mais provável sem o teste (33 %) do que com ele (24 %), então *sem teste*
+conta mais. Para ver as probabilidades com uma opção, escolha essa opção.
 
 ## Problemas conhecidos
 

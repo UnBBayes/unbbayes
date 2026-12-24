@@ -24,6 +24,9 @@ public final class ReadingWarnings {
 	/** {@link LoadWarning#getCode()}: a type is read without the type above it. */
 	public static final String NO_PARENT = "TypeWithoutParent";
 
+	/** {@link LoadWarning#getCode()}: the file makes several types one and the same, for example each below the other. */
+	public static final String SAME_TYPE = "TypesReadWithoutTheirLinks";
+
 	/** {@link LoadWarning#getCode()}: decision and utility nodes are read as ordinary nodes. */
 	public static final String DECISION_NODES = "DecisionNodesReadAsOrdinary";
 

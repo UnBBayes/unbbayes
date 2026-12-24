@@ -58,7 +58,7 @@ sua.
 | evidência de verossimilhança | `node.addLikeliHood(new float[] {1f, 0.8f})`, um valor por estado ([`SimpleTextMode`](../../src/main/java/unbbayes/example/SimpleTextMode.java) tem um exemplo) |
 | propagar | `algorithm.propagate()` depois de inserir as evidências |
 | remover todas as evidências | `algorithm.reset()` |
-| probabilidade da evidência | `net.PET()` (sem sentido em diagramas de influência, [#193](https://github.com/UnBBayes/unbbayes/issues/193)) |
+| probabilidade da evidência | `net.PET()` (num diagrama de influência, a média das opções das decisões em aberto) |
 | utilidades esperadas | num diagrama de influência, `decisionNode.getMarginalAt(i)` é a utilidade esperada da opção `i` (veja [Tomar uma decisão com um diagrama de influência](diagramas-de-influencia.md)) |
 | avaliar nós de evidência | `unbbayes.evaluation.ExactEvaluation` (veja [Avaliar uma rede](avaliacao.md#em-java)) |
 | montar uma rede em código | [`SimpleTextMode`](../../src/main/java/unbbayes/example/SimpleTextMode.java) acrescenta um nó, um arco e uma tabela à Asia |
@@ -75,7 +75,7 @@ A partir da versão 1.22.0, o plug-in MEBN tem `HeadlessMebn`: ele abre uma MTeo
 arquivo de situação PowerLoom (`.plm`) uma vez, e cada `query` monta a SSBN com o algoritmo padrão do editor e
 devolve, para cada pergunta, os estados com as suas probabilidades. Nenhuma janela se abre, e os achados que você
 passa valem só para aquela chamada. Na 1.22.0, uma consulta cuja SSBN não pode ser montada pode fazer falhar as
-chamadas seguintes no mesmo programa; a próxima versão do MEBN corrige isso (#1771).
+chamadas seguintes no mesmo programa; o MEBN 1.23.0 corrige isso (#1771).
 
 Este programa pergunta que tipo de objeto é `Obj1` no exemplo *VehicleIdentification*, primeiro só com o arquivo de
 situação, depois com um relatório de imagem que diz que o objeto parece ter rodas (`Wheeled`). Ele precisa só do

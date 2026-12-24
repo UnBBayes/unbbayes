@@ -2,6 +2,8 @@
 
 import { accountMessages, type AccountMessages } from './account/messages';
 import { tokenMessages, type TokenMessages } from './account/tokenMessages';
+import type { MissingUtilities } from './canvas/graph';
+import { privacyMessages, type PrivacyMessages } from './privacy/messages';
 import { galleryMessages, type GalleryMessages } from './gallery/messages';
 
 export type Locale = 'en' | 'pt';
@@ -12,6 +14,8 @@ export interface Messages {
   account: AccountMessages;
   /** The API tokens page (#1352). */
   tokens: TokenMessages;
+  /** The site footer and the cookie bar (#3558). */
+  privacy: PrivacyMessages;
   /** From the gallery or a URL (#1800). */
   gallery: GalleryMessages;
   title: string;
@@ -121,6 +125,11 @@ export interface Messages {
   /** What an option shows instead of its expected utility when the evidence is impossible under it (#3490). */
   impossibleOption: string;
   impossibleOptionOf: (node: string, option: string) => string;
+  /** Why a decision has no expected utilities yet, and what to do about it; the desktop's words (#3528). */
+  missingUtilities: (node: string, missing: MissingUtilities) => string;
+  missingUtilityOf: (node: string, option: string) => string;
+  /** Why no option is the best: this evidence depends on the decision (#3528). */
+  noBestOption: (node: string, evidence: string[]) => string;
   /** Why an option has no expected utility once the decision is made; the desktop's words (#3521). */
   notChosenOption: (node: string, chosen: string) => string;
   noExpectedUtilities: (error: string) => string;
@@ -231,6 +240,8 @@ export interface Messages {
   shortcutRuleOut: string;
   close: string;
   helpMenu: string;
+  /** The button for the commands that a narrow window has no room for (#3645). */
+  moreMenu: string;
   cmdGoTo: string;
   cmdEditTable: string;
   cmdClearNode: string;
@@ -470,6 +481,7 @@ const messages: Record<Locale, Messages> = {
   en: {
     account: accountMessages.en,
     tokens: tokenMessages.en,
+    privacy: privacyMessages.en,
     gallery: galleryMessages.en,
     title: 'UnBBayes',
     subtitle: 'Bayesian networks in the browser',
@@ -567,6 +579,13 @@ const messages: Record<Locale, Messages> = {
     bestOption: 'best',
     impossibleOption: 'impossible',
     impossibleOptionOf: (node: string, option: string) => `${node} = ${option} is impossible with this evidence, so it has no expected utility.`,
+    missingUtilities: (node: string, { decide, enter, remove }: MissingUtilities) =>
+      remove.length === 0
+        ? `No expected utilities for ${node} yet. This network is too large to calculate them while ${decide} is open, so decide ${decide} first.`
+        : `No expected utilities for ${node} yet. Decide ${decide}, add evidence on ${enter.length > 2 ? `everything that is known at ${decide}` : enter.join(' and ')}, or remove the evidence ${remove.length > 2 ? `that depends on ${decide}` : `on ${remove.join(' and ')}`}.`,
+    missingUtilityOf: (node: string, option: string) => `Expected utility of ${node} = ${option}: not known yet.`,
+    noBestOption: (node: string, evidence: string[]) =>
+      `No best option for ${node}: ${evidence.length > 2 ? 'some of the evidence depends' : `the evidence on ${evidence.join(' and ')} depends`} on this decision. The numbers answer a what-if. They don't say which option to choose.`,
     notChosenOption: (node: string, chosen: string) => `Not chosen: you decided ${node} = ${chosen}.`,
     noExpectedUtilities: (error: string) => `No expected utilities yet: ${error}`,
     tableLoading: 'Loading the table…',
@@ -669,6 +688,7 @@ const messages: Record<Locale, Messages> = {
     shortcutRuleOut: 'Rule a state out',
     close: 'Close',
     helpMenu: 'Help',
+    moreMenu: 'More',
     cmdGoTo: 'Go to node',
     cmdEditTable: 'Edit node and table',
     cmdClearNode: 'Clear its evidence',
@@ -893,6 +913,7 @@ const messages: Record<Locale, Messages> = {
   pt: {
     account: accountMessages.pt,
     tokens: tokenMessages.pt,
+    privacy: privacyMessages.pt,
     gallery: galleryMessages.pt,
     title: 'UnBBayes',
     subtitle: 'Redes bayesianas no navegador',
@@ -990,6 +1011,13 @@ const messages: Record<Locale, Messages> = {
     bestOption: 'melhor',
     impossibleOption: 'impossível',
     impossibleOptionOf: (node: string, option: string) => `${node} = ${option} é impossível com estas evidências e por isso não tem utilidade esperada.`,
+    missingUtilities: (node: string, { decide, enter, remove }: MissingUtilities) =>
+      remove.length === 0
+        ? `Ainda não há utilidades esperadas para ${node}. Esta rede é grande demais para calculá-las enquanto ${decide} estiver em aberto, por isso decida ${decide} primeiro.`
+        : `Ainda não há utilidades esperadas para ${node}. Decida ${decide}, ${enter.length > 2 ? `adicione evidências em tudo o que se sabe em ${decide}` : `adicione uma evidência em ${enter.join(' e ')}`} ou ${remove.length > 2 ? `remova as evidências que dependem de ${decide}` : `remova a evidência de ${remove.join(' e ')}`}.`,
+    missingUtilityOf: (node: string, option: string) => `Utilidade esperada de ${node} = ${option}: ainda desconhecida.`,
+    noBestOption: (node: string, evidence: string[]) =>
+      `Sem melhor opção para ${node}: ${evidence.length > 2 ? 'parte das evidências depende' : `a evidência de ${evidence.join(' e ')} depende`} desta decisão. Os números respondem a um "e se". Eles não dizem qual opção escolher.`,
     notChosenOption: (node: string, chosen: string) => `Não escolhida: você decidiu ${node} = ${chosen}.`,
     noExpectedUtilities: (error: string) => `Ainda sem utilidades esperadas: ${error}`,
     tableLoading: 'Carregando a tabela…',
@@ -1092,6 +1120,7 @@ const messages: Record<Locale, Messages> = {
     shortcutRuleOut: 'Descartar um estado',
     close: 'Fechar',
     helpMenu: 'Ajuda',
+    moreMenu: 'Mais',
     cmdGoTo: 'Ir para o nó',
     cmdEditTable: 'Editar o nó e a tabela',
     cmdClearNode: 'Limpar a evidência dele',

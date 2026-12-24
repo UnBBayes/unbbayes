@@ -3,7 +3,8 @@
 The web editor is UnBBayes's network editor in your browser, with the same numbers as the desktop
 program. This tutorial takes you from the start page to a network of your own: you open the chest
 clinic example and watch evidence move the beliefs, then build the sprinkler network from scratch,
-fill its tables, name it, export it, and delete and restore it. It takes about fifteen minutes. The
+fill its tables, name it, export it, and delete and restore it. Where you can sign in, you then keep the
+network in your account and share it. It takes about twenty minutes. The
 [user guide](../user-guide/web-editor.md) describes every part of the editor.
 
 *Em português: [Sua primeira rede no navegador](../pt/tutorial-web.md).*
@@ -12,13 +13,18 @@ Before you start, run the web editor on your computer: unzip the release's compo
 `docker compose up`, or run `java -jar unbbayes-web-1.1.0.jar` with Java 21 (see
 [Start it](../user-guide/web-editor.md#start-it)). Then open <http://localhost:8080/>.
 
-**Or try it online** at <https://web.unbbayes.org>: nothing to install. There, anyone with a network's link can open
-and edit it, so keep private models off it, and deleting is turned off, so skip step 10.
+**Or try it online** at <https://web.unbbayes.org>: nothing to install. Look at the right end of its top bar:
+
+- **With a Sign in button,** you work as a guest until you use it. Only this browser can open the networks you make, and
+  they are kept for 7 days after your last edit. Step 11 keeps one for good and shares it.
+- **Without one,** anyone with a network's link can open and edit it, so keep private models off it. Deleting is
+  turned off, so skip step 10, and step 11 too.
 
 ## 1. The start page
 
 The start page has **New network**, **Open a file…** (or drop a file on the page), four examples, and
-your recent networks (on a public server, only those this browser opened). Under the connection line are the versions of the web editor and of the
+your recent networks (on a public server, only those this browser opened). Where you can sign in, the examples are in the
+**Gallery** tab, next to the tab with your networks. Under the connection line are the versions of the web editor and of the
 core. On the public copy, a note under them says what that site counts and stores, with a link, **What it counts
 and stores**, to the user guide's Privacy section; a server you run yourself sends nothing and shows no such note.
 
@@ -117,6 +123,49 @@ network (SVG and PNG), and **Print network…**.
 ![Deleting a network: the confirmation](../assets/tutorials/web/10-delete.png)
 
 ![The deleted network's row offers Restore](../assets/tutorials/web/11-restore.png)
+
+## 11. Sign in, and share your network
+
+This step needs a server with sign-in: its top bar has a **Sign in** button. A server you run yourself has none unless you
+[turn sign-in on](../developer/web-hosting.md#sign-in-on-your-own-server), so skip the step there.
+
+1. On the start page, a line at the top says that you're using UnBBayes as a guest. Click **Sign in to keep them**.
+
+    ![The start page of a guest: the line at the top, and My sprinkler in the list](../assets/tutorials/web/12-guest.png#only-light)
+    ![The start page of a guest: the line at the top, and My sprinkler in the list](../assets/tutorials/web/12-guest-dark.png#only-dark)
+
+2. Click **Continue with Google** or **Continue with GitHub**, and sign in there. UnBBayes keeps your name and an ID from
+    Google or GitHub, not your e-mail address and no password.
+
+    ![The sign-in dialog. This server also offers a sign-in of its own, Example University](../assets/tutorials/web/13-sign-in.png#only-light)
+    ![The sign-in dialog. This server also offers a sign-in of its own, Example University](../assets/tutorials/web/13-sign-in-dark.png#only-dark)
+
+3. Back in UnBBayes, a dialog asks which of the networks you made here you want to keep. Leave **My sprinkler** ticked. Your copy of
+    the chest clinic is in the list too: untick it if you don't need it. Then click the **Keep** button.
+
+    ![The dialog that asks which networks to keep](../assets/tutorials/web/14-keep.png#only-light)
+    ![The dialog that asks which networks to keep](../assets/tutorials/web/14-keep-dark.png#only-dark)
+
+4. My sprinkler is now in **My networks**. It no longer expires, and it opens in every browser where you sign in.
+
+    ![My networks, with My sprinkler](../assets/tutorials/web/15-my-networks.png#only-light)
+    ![My networks, with My sprinkler](../assets/tutorials/web/15-my-networks-dark.png#only-dark)
+
+5. Click **Share** in its row. Leave **Can view** as it is, click **New link**, then **Copy**. Copy it now: the
+    link is shown only this once.
+
+    ![The Share dialog with a new link](../assets/tutorials/web/16-share.png#only-light)
+    ![The Share dialog with a new link](../assets/tutorials/web/16-share-dark.png#only-dark)
+
+6. Send the link to somebody, or open it in a private window to see what they see. The network opens without signing in. People who
+    sign in can click **Join** to find it later under **Shared with me**. The line next to the button says what you will see of them.
+
+    ![What Bruno sees: Ana's network, and the Join button](../assets/tutorials/web/17-join.png#only-light)
+    ![What Bruno sees: Ana's network, and the Join button](../assets/tutorials/web/17-join-dark.png#only-dark)
+
+With this link people can look at the network but not change it. To try evidence, they open a copy of their own. If you change
+your mind, open **Share** again and click **Revoke** next to the link. The guide has the rest:
+[Guests and accounts](../user-guide/web-editor.md#guests-and-accounts).
 
 ## What next
 

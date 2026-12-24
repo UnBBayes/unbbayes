@@ -140,9 +140,9 @@ AllowableCatchVolume__NORTHSEA_YEAR2015:
   Low      300.0
   Medium   301.0
 ActualFishVolume__NORTHSEA_YEAR2015:
-  High     0.0016
-  Low      0.9966
-  Medium   0.0018
+  High     0.0017
+  Low      0.9964
+  Medium   0.0019
   absurd   0.0000
 ```
 

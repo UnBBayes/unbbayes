@@ -33,6 +33,9 @@ both models use each column's own frequencies, tie, and the verdict is "supporte
 predicts well. The report says this under the verdict, with the number of families that have no learned parent in each
 database.
 
+For the run of 23 December 2026, the losses of plain guessing (each column's own frequencies) are in
+`docs/evidence/h5-plain-guessing-exploratory/`: exploratory, made after the results, and without a claim.
+
 ## What it computes
 
 | step | what the plan says | what the harness does |

@@ -236,6 +236,34 @@ public class NumericSummaryTest {
 		check("warm", summary(heat, NOTHING, on, 0, warm, 0), 0, 60, x -> x < 25 ? 0 : switchedOn.applyAsDouble(x), 0.001, 1e-5, 24, 26, 33);
 	}
 
+	/** While a decision is open, a number counts each option as much as it makes the findings probable, as the chance nodes do (#3488). */
+	@Test
+	public void aFindingThatDependsOnAnOpenDecision() {
+		DecisionNode on = add(new DecisionNode(), "On", YES_NO);
+		ProbabilisticNode heat = real("Heat", "case { On = true -> normal(30, 4); else -> normal(20, 3) }", 5, on);
+		ProbabilisticNode alarm = add(new ProbabilisticNode(), "Alarm", YES_NO, on);
+		for (double other : new double[] { .3, 0 }) { // 0: the option is impossible
+			set(alarm, .9, .1, other, 1 - other);
+			NumericTables.compute(network);
+			NumericEvidence evidence = NumericEvidence.of(network, NOTHING);
+			JunctionTreeAlgorithm algorithm = new JunctionTreeAlgorithm(evidence.getNetwork());
+			algorithm.run();
+			evidence.enter();
+			((ProbabilisticNode) evidence.copyOf(alarm)).addFinding(0);
+			algorithm.propagate();
+			evidence.check(algorithm);
+			NumericSummary summary = evidence.summary(heat);
+			assertEquals((.9 * 30 + other * 20) / (.9 + other), summary.average(), 1e-3);
+			double before = 0;
+			BinEdges edges = heat.getNumericPart().getEdges();
+			for (int i = 0; i < edges.getBinCount(); i++) {
+				assertEquals(before, summary.below(edges.getEdge(i)), 1e-6);
+				before += evidence.beliefs(heat)[i];
+			}
+			assertEquals(1, before, 1e-6);
+		}
+	}
+
 	/** Evidence far out, in a wide bin, on a node that uses the value: the answer is off, and more bins there repair it. */
 	@Test
 	public void aWideStep() {

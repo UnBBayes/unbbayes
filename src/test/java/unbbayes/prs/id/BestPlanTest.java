@@ -250,6 +250,37 @@ public class BestPlanTest {
 		assertEquals(Status.BEST_FOR_EACH_RESULT, BestPlan.of(net, 3).getEntry(net.getNode("Drill")).getStatus());
 	}
 
+	/**
+	 * The 2,000 results aren't listed, so the junction tree isn't calculated for each of them. They don't count for the limit of cells
+	 * times results, and the first decision keeps its numbers.
+	 */
+	@Test
+	public void resultsThatAreNotListedDoNotMakeTheDiagramTooLarge() throws Exception {
+		ProbabilisticNetwork net = new ProbabilisticNetwork("many results");
+		int results = 2000;
+		Node first = add(net, new DecisionNode(), "First", 2);
+		Node seen = add(net, new ProbabilisticNode(), "Seen", results);
+		Node second = add(net, new DecisionNode(), "Second", 2);
+		Node utility = add(net, new UtilityNode(), "U", 0);
+		net.addEdge(new Edge(first, seen));
+		net.addEdge(new Edge(first, second));
+		net.addEdge(new Edge(seen, second));
+		net.addEdge(new Edge(first, utility));
+		net.addEdge(new Edge(second, utility));
+		PotentialTable chances = ((ProbabilisticNode) seen).getProbabilityFunction();
+		for (int i = 0; i < chances.tableSize(); i++) {
+			chances.setValue(i, 1f / results);
+		}
+		PotentialTable utilities = ((UtilityNode) utility).getProbabilityFunction();
+		for (int i = 0; i < 4; i++) {
+			utilities.setValue(i, 10 * (i + 1));
+		}
+		BestPlan plan = BestPlan.of(net);
+		assertEquals(Status.EXPECTED_UTILITIES, plan.getEntry(first).getStatus());
+		assertArrayEquals(new double[] { 30, 40 }, plan.getEntry(first).getValues(), UTILITY_DELTA);
+		assertEquals(Status.TOO_MANY_RESULTS, plan.getEntry(second).getStatus());
+	}
+
 	@Test
 	public void aFindingAfterAnOpenDecisionAsksForTheDecision() throws Exception {
 		ProbabilisticNetwork net = oilWildcatter();

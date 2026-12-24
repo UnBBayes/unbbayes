@@ -161,7 +161,7 @@ A network can also hold decisions and utilities: an influence diagram. `oil-wild
 classic oil wildcatter: decide whether to run a seismic test (`Test`, which costs 10), then whether
 to drill (`Drill`); the payoff depends on how much oil there is. `expected_utilities()` gives each
 decision's options with their expected utilities, given the evidence so far, or `None` for an option that is impossible
-with that evidence. Take the decisions in
+with that evidence or can't be calculated yet. Take the decisions in
 order, and enter each choice as evidence before you ask about the next one:
 
 ```python

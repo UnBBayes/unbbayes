@@ -6,7 +6,7 @@ import { useRef, useState, type CSSProperties, type ReactNode } from 'react';
 
 import { onlyExplains } from '../account/ViewOnly';
 import { stateMarks, takesEvidence, utilityText, type BeliefFlowNode } from '../canvas/graph';
-import { noUtility, type EvidenceHandler } from '../canvas/evidence';
+import { noUtility, whatIfText, type EvidenceHandler } from '../canvas/evidence';
 import type { Messages } from '../i18n';
 import { isFolder } from '../protocol/hierarchy';
 import type { HierarchyItem } from '../protocol/types';
@@ -248,31 +248,32 @@ function EvidenceNode({ node, evidence }: { node: BeliefFlowNode; evidence: Evid
                 ? evidence.messages.ruledOut(data.name, bar.state)
                 : evidence.messages.observe(data.name, bar.state);
           const none = noUtility(bar, data.name, evidence.messages);
+          const whatIf = whatIfText(bar, data.name, evidence.messages);
           const row = (
             <>
               <span className="evidence-state">{bar.state}</span>
-              {/* an empty track would look like 0 (#3490) */}
-              {!none && (
+              {/* an empty track would look like 0 (#3490), and a full one like advice (#3528) */}
+              {!none && !whatIf && (
                 <span className="belief-track">
                   <span className="belief-fill" style={{ width: `${(bar.probability ?? 0) * 100}%`, '--p': bar.probability ?? 0 } as CSSProperties} />
                 </span>
               )}
               {/* a decision's option shows its expected utility, not a probability (#908) */}
-              <span className={`evidence-value${bar.best ? ' best' : ''}${none ? ' no-utility' : ''}`}>{none ? none.text : bar.utility !== undefined ? utilityText(bar.utility) : percent(bar.probability)}</span>
+              <span className={`evidence-value${bar.best ? ' best' : ''}${none ? ' no-utility' : ''}${whatIf ? ' no-bar' : ''}`}>{none ? none.text : bar.utility !== undefined ? utilityText(bar.utility) : percent(bar.probability)}</span>
             </>
           );
           return (
-            <li key={bar.state} className={`evidence-row${mark ? ` ${mark}` : ''}${data.stale ? ' stale' : ''}`} title={none?.why}>
+            <li key={bar.state} className={`evidence-row${mark ? ` ${mark}` : ''}${data.stale ? ' stale' : ''}`} title={whatIf ?? none?.why}>
               {clickable ? (
                 <button
                   type="button"
                   className="evidence-row-button"
                   aria-pressed={mark === 'observed'}
                   aria-label={label}
-                  title={none ? undefined : `${label} ${evidence.messages.ruleOutHint}`}
+                  title={none || whatIf ? undefined : `${label} ${evidence.messages.ruleOutHint}`}
                   onClick={(event) => evidence.onState(data.name, bar.state, event.altKey)}
                   {...readOnly}
-                  {...(none && { 'aria-label': `${evidence.explain ? bar.state : label}. ${none.why}` })}
+                  {...((none || whatIf) && { 'aria-label': `${evidence.explain ? bar.state : label}. ${whatIf ?? none!.label ?? none!.why}` })}
                 >
                   {row}
                 </button>

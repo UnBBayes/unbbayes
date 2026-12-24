@@ -107,7 +107,7 @@ public class AssistantResources extends ListResourceBundle {
 			{ "thinking", "Thinking..." },
 			{ "you", "You" },
 			{ "assistant", "Assistant" },
-			{ "welcome", "I work in your window, where you can watch: I build or fix your network, fill in tables, and show how evidence changes the probabilities, one step at a time. Every number comes from UnBBayes. Each change has an Undo link, and Edit > Undo works too." },
+			{ "welcome", "I work in your window, where you can watch: I build or fix your network, fill in tables, and show how evidence changes the probabilities, one step at a time. UnBBayes calculates the probabilities. The numbers I put into tables are my own estimates, unless you give them to me, so please check them. Each change has an Undo link, and Edit > Undo works too." },
 			{ "noNetwork", "Open or select a Bayesian network or influence diagram first." },
 			{ "openedNew", "Opened a new network, {0}, in its own window. Your other network is unchanged." },
 			{ "switched", "Now working on {0}." },
@@ -152,7 +152,7 @@ public class AssistantResources extends ListResourceBundle {
 			{ "modelTooLarge", "{0} is too large for this computer: there isn''t enough free memory for it with the {1} tokens of context the assistant needs. Close other programs, or choose a smaller model." }, // {0}: model; {1}: tokens (#3154)
 			{ "modelSlowToLoad", "Ollama took more than {1} seconds to load {0}. Try again, or choose a smaller model." }, // {0}: model; {1}: seconds (#3154)
 			{ "inputPlaceholder", "Ask about your network…" },
-			{ "welcomeAskFirst", "I work in your window, where you can watch: I build or fix your network, fill in tables, and show how evidence changes the probabilities. Every number comes from UnBBayes, and I only change your network after you click Apply." },
+			{ "welcomeAskFirst", "I work in your window, where you can watch: I build or fix your network, fill in tables, and show how evidence changes the probabilities. UnBBayes calculates the probabilities. The numbers I put into tables are my own estimates, unless you give them to me, so please check them. I only change your network after you click Apply." },
 			{ "examplesName", "Suggested questions" }, // the starter buttons' group, for screen readers (#1855)
 			{ "example1", "Show me how evidence changes the probabilities in this network." },
 			{ "example2", "Check my network for problems and fix them." },

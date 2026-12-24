@@ -11,7 +11,8 @@
     "typecheck": "tsc --noEmit",
     "e2e": "playwright test",
     "e2e-auth": "playwright test -c playwright.auth.config.ts",
-    "docs-shots": "playwright test -c playwright.docs.config.ts"
+    "docs-shots": "playwright test -c playwright.docs.config.ts",
+    "docs-shots-auth": "playwright test -c playwright.docs-auth.config.ts"
   },
   "engines": {
     "node": ">=20.19"
