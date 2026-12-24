@@ -318,10 +318,14 @@ public class ModelController {
 	 */
 	public SSBN query(List<Query> queries, BooleanSupplier cancelled) throws MEBNException {
 		try (EngineLock.Hold hold = holdForQuery()) {
-			resetKnowledgeBase();
-			return generateSSBN(queries, null, cancelled);
-		} finally {
-			SimpleSSBNNodeUtils.forgetNodes(); // so that a model can be freed when its window is closed
+			try {
+				resetKnowledgeBase();
+				return generateSSBN(queries, null, cancelled);
+			} finally {
+				// So that a model can be freed when its window is closed. The nodes are one map for the whole program, so only while the
+				// engine is still held: after it, or when it was refused, they are another question's.
+				SimpleSSBNNodeUtils.forgetNodes();
+			}
 		}
 	}
 

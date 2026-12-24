@@ -547,6 +547,7 @@ public class MEBNEditor extends JPanel {
 		try {
 			classic.options(words, plugins).setVisible(true);
 			readModel(); // another knowledge base may have been chosen
+			forgetFailedAnswer(); // or another algorithm
 			if (tabPanel != null) {
 				tabPanel.refresh(); // uncertain evidence may be allowed now, or no longer
 			}
@@ -1101,8 +1102,15 @@ public class MEBNEditor extends JPanel {
 	/** Reads the whole model again: the side bar, the header's count and the canvas. */
 	private void modelChanged() {
 		readModel();
+		forgetFailedAnswer();
 		canvas.resetGraph();
 		selectionChanged();
+	}
+
+	private void forgetFailedAnswer() {
+		if (queryPanel != null) {
+			queryPanel.modelChanged();
+		}
 	}
 
 	private void readModel() {
@@ -1129,6 +1137,7 @@ public class MEBNEditor extends JPanel {
 		if (edited) {
 			canvas.forgetArranging();
 			readModel();
+			forgetFailedAnswer();
 		}
 		if (controller.takeRenamed()) {
 			redraw();

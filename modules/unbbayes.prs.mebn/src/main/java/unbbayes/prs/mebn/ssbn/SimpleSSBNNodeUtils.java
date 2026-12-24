@@ -30,7 +30,7 @@ public class SimpleSSBNNodeUtils {
 
 	/**
 	 * Lets go of the nodes of the last translation, which would keep their model in memory until the next query (#2880). To call when a query
-	 * has ended: nothing reads them after that.
+	 * has ended, by the thread that still holds {@link EngineLock}: the map is the running query's.
 	 */
 	public static void forgetNodes() {
 		correspondencyMap = null;

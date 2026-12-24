@@ -249,6 +249,12 @@ class QueryPanel extends JPanel {
 		fillForm();
 	}
 
+	/** The model isn't the one that was asked any more, so why it had no answer may be wrong now. */
+	void modelChanged() {
+		forgetFailure();
+		showState();
+	}
+
 	/** Makes the question about this node. */
 	void setNode(ResidentNode node) {
 		if (running || node == this.node) {

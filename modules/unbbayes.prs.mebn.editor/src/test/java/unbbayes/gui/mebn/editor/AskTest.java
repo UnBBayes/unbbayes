@@ -990,6 +990,35 @@ public class AskTest {
 			assertEquals("The evidence leaves no answer.", shown("queryMessageTitle"));
 			assertTrue(shown("queryMessageText").startsWith("These observations can't all be true"));
 			assertTrue("no window with zeros", answers.isEmpty());
+			esc();
+			editor.openAsk();
+			assertEquals("closing the panel changes nothing", "The evidence leaves no answer.", shown("queryMessageTitle"));
+			// what the text asks for: the reason is gone with the observations
+			commands().clearFindings();
+			editor.getController().editedElsewhere();
+			return null;
+		});
+		on(() -> { // the editor is told after the event
+			assertFalse("The evidence leaves no answer.".equals(shown("queryMessageTitle")));
+			return null;
+		});
+	}
+
+	/** The model changes while the panel is closed. */
+	@Test
+	public void aFailureIsForgottenWhenTheModelChanges() throws Exception {
+		openAbout("HarmPotential", "ST4", "T0");
+		on(() -> {
+			editor.getQueryPanel().showFailure("Old", "news", "details");
+			assertEquals("Old", shown("queryMessageTitle"));
+			esc();
+			editor.getController().editedElsewhere();
+			return null;
+		});
+		on(() -> {
+			editor.openAsk();
+			assertFalse("Old".equals(shown("queryMessageTitle")));
+			assertFalse(isShown(all(editor.getQueryPanel(), "queryDetails").get(0)));
 			return null;
 		});
 	}
