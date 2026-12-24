@@ -7,6 +7,8 @@ import java.util.regex.Pattern;
 
 import javax.swing.JOptionPane;
 
+import unbbayes.controller.mebn.ModelController;
+
 /**
  * The names that the classic editor takes for a model, an MFrag, a node, a variable or an entity: letters, digits and _, with
  * no digit at the start. XML doesn't allow a digit there, so such a name was saved in a file that couldn't be opened again, or
@@ -14,8 +16,11 @@ import javax.swing.JOptionPane;
  */
 public final class NameRule {
 
-	/** An empty text matches, so that a field that is being emptied isn't red. The editor doesn't take it as a name. */
-	public static final Pattern PATTERN = Pattern.compile("(?![0-9])[a-zA-Z_0-9]*");
+	/**
+	 * The names that {@link ModelController#isFileName} takes, and an empty text, so that a field that is being emptied isn't
+	 * red. The editor doesn't take that as a name.
+	 */
+	public static final Pattern PATTERN = Pattern.compile("|" + ModelController.FILE_NAME.pattern());
 
 	/** Shows a text beside a component. Tests replace it. */
 	private static BiConsumer<Component, String[]> dialog = (parent, texts) -> JOptionPane.showMessageDialog(parent, texts[0], texts[1],

@@ -45,10 +45,10 @@ PR-OWL ontology language, learning networks from data, and sampling.
 - [UnBBayes-Learning](../wiki/unbbayes-learning.md)
 - [A tutorial on how to create Monte Carlo samples](../wiki/a-tutorial-on-how-to-create-monte-carlo-samples.md)
 
-## Planned
+## Tutorials for these models
 
-Tracked in [issue #151](https://github.com/UnBBayes/unbbayes/issues/151) and
-[issue #153](https://github.com/UnBBayes/unbbayes/issues/153):
-
-- Bayesian networks and influence diagrams: concepts, with the examples shipped with UnBBayes.
-- Object-oriented Bayesian networks (OOBN) and multiply sectioned Bayesian networks (MSBN).
+- [Make a decision with an influence diagram](../tutorials/influence-diagrams.md)
+- [Object-oriented networks](../tutorials/oobn.md) (OOBN)
+- [Multiply-sectioned networks](../tutorials/msbn.md) (MSBN)
+- [A first MEBN model and query](../tutorials/mebn.md)
+- [Learn a network from data](../tutorials/learning.md)

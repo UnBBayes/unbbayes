@@ -132,6 +132,16 @@ public class Resources extends ListResourceBundle {
 			{"dismiss", "Dismiss"},
 			{"pluginFailed", "{0} couldn't be opened. The rest of the editor still works."},
 			{"pluginError", "The plug-in couldn't do this. The error output says why."},
+			{"list", "List"},
+			{"listHint", "Show or hide the model's parts"},
+			{"details", "Details"},
+			{"detailsHint", "Show or hide the details of the selected element"},
+			{"tablesTitle", "Apply the changes?"},
+			{"tableTyped", "The table of {0} has changes that aren't in the model yet."},
+			{"tablesTyped", "These tables have changes that aren't in the model yet:"},
+			{"tablesMore", "and {0} more"},
+			{"tablesApply", "Apply"},
+			{"tablesDiscard", "Discard"},
 			{"editingPaused", "Editing is paused until the answer is ready."},
 		};
 	}

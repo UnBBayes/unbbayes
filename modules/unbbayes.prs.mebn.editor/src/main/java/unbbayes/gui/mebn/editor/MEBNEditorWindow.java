@@ -1,10 +1,12 @@
 package unbbayes.gui.mebn.editor;
 
 import java.awt.BorderLayout;
+import java.beans.PropertyVetoException;
 import java.io.File;
 import java.io.IOException;
 
 import javax.swing.JInternalFrame;
+import javax.swing.plaf.basic.BasicHTML;
 
 import unbbayes.controller.mebn.MEBNController;
 import unbbayes.gui.UnBBayesFrame;
@@ -35,7 +37,7 @@ public class MEBNEditorWindow extends UnBBayesModule {
 
 	/** @param model the model to edit */
 	public MEBNEditorWindow(MultiEntityBayesianNetwork model) {
-		super(model.getName());
+		super(asText(model.getName()));
 		editor = new MEBNEditor(model, this::openExample, this::openInClassicEditor);
 		setLayout(new BorderLayout());
 		add(editor, BorderLayout.CENTER);
@@ -44,6 +46,36 @@ public class MEBNEditorWindow extends UnBBayesModule {
 		setMaximizable(true);
 		setIconifiable(true);
 		setDefaultCloseOperation(JInternalFrame.DISPOSE_ON_CLOSE);
+		addVetoableChangeListener(e -> {
+			// before the main window's own question about the file, so that what is kept is in the model by then
+			if (IS_CLOSED_PROPERTY.equals(e.getPropertyName()) && Boolean.TRUE.equals(e.getNewValue()) && !editor.mayClose()) {
+				throw new PropertyVetoException(getTitle(), e);
+			}
+		});
+		addPropertyChangeListener(IS_CLOSED_PROPERTY, e -> {
+			if (Boolean.TRUE.equals(e.getNewValue())) {
+				editor.close(); // setClosed(true) doesn't dispose
+			}
+		});
+	}
+
+	@Override
+	public void dispose() {
+		editor.close(); // first: a window that the program disposes of has nothing to ask
+		super.dispose();
+	}
+
+	/**
+	 * Sets the title, which is shown as it is, also when a model's name begins with &lt;html>. Swing reads such a text as a page
+	 * in the title bar, in menus and in tooltips, but not with a space before it.
+	 */
+	@Override
+	public void setTitle(String title) {
+		super.setTitle(asText(title));
+	}
+
+	private static String asText(String title) {
+		return BasicHTML.isHTMLString(title) ? " " + title : title;
 	}
 
 	/** @return the editor in this window */
@@ -61,7 +93,7 @@ public class MEBNEditorWindow extends UnBBayesModule {
 	/** Opens the model, as it is now, in a window of the classic editor, which takes this window's place. */
 	private void openInClassicEditor() {
 		UnBBayesFrame main = getUnbbayesFrame();
-		if (main == null) {
+		if (main == null || !editor.mayClose()) {
 			return;
 		}
 		MEBNNetworkWindow classic = classicWindow();
