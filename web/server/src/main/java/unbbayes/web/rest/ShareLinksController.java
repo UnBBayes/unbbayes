@@ -49,7 +49,8 @@ import unbbayes.web.network.NetworkService;
 @RestController
 @RequestMapping({ "/api", ApiV1.PREFIX })
 @Tag(name = "Share links", description = "Links that open a private network for whoever has them")
-@ApiResponse(responseCode = "400", description = "Bad arguments, or this server has no accounts (code not_allowed)",
+@ApiResponse(responseCode = "400", description = "Bad arguments, or (code not_allowed) the network has 20 links, 1000 browsers have "
+		+ "the link open, or this server has no accounts",
 		content = @Content(schema = @Schema(implementation = ApiError.class)))
 public class ShareLinksController {
 
@@ -186,8 +187,6 @@ public class ShareLinksController {
 			+ "or when nobody is signed in, by a cookie that lasts as long as the link, and at most 90 days. Opening the link "
 			+ "again starts the 90 days again.")
 	@ApiResponse(responseCode = "200", description = "The network, and what the link allows there")
-	@ApiResponse(responseCode = "400", description = "1000 browsers have the link open already (code not_allowed)",
-			content = @Content(schema = @Schema(implementation = ApiError.class)))
 	@ApiResponse(responseCode = "404", description = "No link that works has this token (code unknown_link)",
 			content = @Content(schema = @Schema(implementation = ApiError.class)))
 	@ApiResponse(responseCode = "429", description = "Too many links opened from this address (code rate_limited)",
