@@ -27,7 +27,7 @@ export function KeepDialog({ messages, networks, fetcher, onKept, onSignedOut, o
   );
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
-  const { frame, onKeyDown } = useDialogKeys('.keep-go', onClose);
+  const { frame, onKeyDown } = useDialogKeys('.keep-go', () => !busy && onClose());
 
   const toggle = (id: string) =>
     setChosen((old) => {
@@ -88,7 +88,8 @@ export function KeepDialog({ messages, networks, fetcher, onKept, onSignedOut, o
           <button type="button" className="ub-button" disabled={busy} onClick={onClose}>
             {words.notNow}
           </button>
-          <button type="button" className="ub-button primary keep-go" disabled={busy || chosen.size === 0} onClick={() => void keep()}>
+          {/* not disabled while it works: the browser would take the focus out of the dialog */}
+          <button type="button" className="ub-button primary keep-go" disabled={chosen.size === 0} aria-disabled={busy} onClick={() => !busy && void keep()}>
             {words.keepThem(networks.filter((n) => chosen.has(n.id)).length)}
           </button>
         </div>

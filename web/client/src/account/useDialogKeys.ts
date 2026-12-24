@@ -1,10 +1,11 @@
 // The keyboard in the account's dialogs: Tab stays inside, Escape closes, and the focus goes back to where it was.
-import { useEffect, useRef, type KeyboardEvent, type RefObject } from 'react';
+import { useLayoutEffect, useRef, type KeyboardEvent, type RefObject } from 'react';
 
 /** @param first selects what gets the focus when the dialog opens; the first button if there is no such element */
 export function useDialogKeys(first: string, onClose: () => void): { frame: RefObject<HTMLDivElement | null>; onKeyDown: (event: KeyboardEvent) => void } {
   const frame = useRef<HTMLDivElement>(null);
-  useEffect(() => {
+  // before the dialog is painted, so that no key pressed once it shows is missed
+  useLayoutEffect(() => {
     const opener = document.activeElement as HTMLElement | null;
     (frame.current?.querySelector<HTMLElement>(first) ?? frame.current?.querySelector<HTMLElement>('button'))?.focus();
     return () => opener?.focus?.();

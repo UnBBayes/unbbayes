@@ -1,7 +1,7 @@
 // Who is signed in, for the whole page (issue #1347, docs/design/web-sign-in-ux.md). With sign-in off the server's
 // /api/info has no `signIn`, nothing else is asked for and nothing here shows.
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
 import { ServiceError, fetchInfo } from '../api';
 import type { Messages } from '../i18n';
@@ -87,6 +87,8 @@ export function AccountProvider({ messages, fetcher = fetch, outcome = null, rel
   /** The networks the dialog that offers to keep them is open for. */
   const [keeping, setKeeping] = useState<Claimable[] | null>(null);
   const [keptTimes, setKeptTimes] = useState(0);
+  /** The network this page has open was kept: it opens once the dialog is closed. */
+  const openKept = useRef(false);
 
   const refresh = useCallback(async () => {
     try {
@@ -218,20 +220,28 @@ export function AccountProvider({ messages, fetcher = fetch, outcome = null, rel
     [state, account, refresh, words, metLimit, refused, claimable, keptTimes],
   );
 
+  const closeKeep = () => {
+    setKeeping(null);
+    // the editor was refused it, as the network was a guest's; now it opens
+    if (openKept.current) {
+      openKept.current = false;
+      reload();
+    }
+  };
+
   const kept = (ids: string[], all: boolean) => {
     const left = (networks: Claimable[]) => networks.filter((n) => !ids.includes(n.id));
     setClaimable(left);
-    setKeeping((shown) => (all || !shown ? null : left(shown)));
-    if (ids.length === 0) {
-      return;
-    }
-    setKeptTimes((n) => n + 1);
-    if (all) {
-      setNotice({ text: words.kept(ids.length) });
-      // the editor was refused it, as the network was a guest's; now it opens
-      if (ids.includes(new URLSearchParams(location.search).get('network') ?? '')) {
-        reload();
+    setKeeping((shown) => shown && left(shown));
+    if (ids.length > 0) {
+      setKeptTimes((n) => n + 1);
+      openKept.current ||= ids.includes(new URLSearchParams(location.search).get('network') ?? '');
+      if (all) {
+        setNotice({ text: words.kept(ids.length) });
       }
+    }
+    if (all) {
+      closeKeep();
     }
   };
 
@@ -251,7 +261,7 @@ export function AccountProvider({ messages, fetcher = fetch, outcome = null, rel
             setKeeping(null);
             value.explain(error);
           }}
-          onClose={() => setKeeping(null)}
+          onClose={closeKeep}
         />
       )}
       {/* the region is there before its text, so a screen reader reads the text when it comes */}
