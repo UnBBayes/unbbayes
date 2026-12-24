@@ -242,16 +242,21 @@ public abstract class ImportsTab extends OntologyTab {
 					try {
 						ontology.addImport(ontology.getOntology(), address);
 					} catch (ImportRefusedException e) {
-						problem.setText(e.getWords(address));
+						problem.setText(e.getWords(name(address)));
 					} catch (Exception e) { // also a runtime exception of a parser: the file isn't an ontology
 						e.printStackTrace();
-						problem.setText(Texts.get("importFailed", address, Texts.details(e)));
+						problem.setText(Texts.get("importFailed", name(address), Texts.details(e)));
 					}
 				});
 			} finally {
 				setCursor(null);
 			}
 			fill();
+		}
+
+		/** @return what the user calls it: a file's name, or the address on the web */
+		private static String name(URI address) {
+			return "file".equalsIgnoreCase(address.getScheme()) ? new File(address).getName() : address.toString();
 		}
 
 		private void remove() {
