@@ -70,7 +70,8 @@ test('a visitor opens a share link, signs in, joins, and keeps the network when 
   await expect(strip(page)).toHaveText(/Someone shared this network with you\. You can edit it without signing in\./);
   await expect(strip(page)).not.toContainText('Ana');
   await shot(page, '50-shared-visitor');
-  await page.locator('.react-flow__pane').dblclick({ position: { x: 300, y: 300 } });
+  // clear of the card, which the opening zoom puts in the middle of the canvas
+  await page.locator('.react-flow__pane').dblclick({ position: { x: 60, y: 500 } });
   await expect(page.locator('.react-flow__node')).toHaveCount(2);
 
   await strip(page).getByRole('button', { name: 'Sign in' }).click();
