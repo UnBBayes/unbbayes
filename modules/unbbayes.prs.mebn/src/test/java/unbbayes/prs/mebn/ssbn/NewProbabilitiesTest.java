@@ -16,6 +16,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 import org.json.JSONArray;
@@ -270,6 +271,39 @@ public class NewProbabilitiesTest {
 
 		one.reinitializeSSBN();
 		assertArrayEquals("as before", ask(oneReport(), TYPE_OF_1, false), marginals((Node) type), 1e-5);
+	}
+
+	/** One warning for each node in the classic editor, the reason once at the end, in the user's language. */
+	@Test
+	public void theClassicEditorWarnsAboutEachNode() throws Exception {
+		Model model = twoReports();
+		for (String report : new String[] {"Rpt1", "Rpt2"}) {
+			uncertain(model, "ImageTypeReport", report, WANTED, false);
+		}
+		List<NewProbabilities> missed = build(model, "ObjectType", "Obj1").getMissedNumbers();
+		assertEquals(2, missed.size());
+		Locale usual = Locale.getDefault();
+		try {
+			for (boolean english : new boolean[] {true, false}) {
+				Locale.setDefault(english ? Locale.ENGLISH : new Locale("pt", "BR"));
+				List<SSBNWarning> warnings = SSBNWarning.missedNumbers(missed);
+				assertEquals(2, warnings.size());
+				for (int i = 0; i < 2; i++) {
+					double[] now = marginals(missed.get(i).getNode());
+					String[] shown = Arrays.stream(now).mapToObj(one -> String.format(Locale.getDefault(), "%.1f%%", one * 100)).toArray(String[]::new);
+					String name = missed.get(i).getName();
+					assertEquals((english ? name + " didn't end on your numbers. You gave: " : name + " n\u00e3o ficou com os seus n\u00fameros. Voc\u00ea deu: ")
+							+ "NonVehicle 20%, Tracked 30%, Wheeled 50%. " + (english ? "In the answer" : "Na resposta") + ": NonVehicle " + shown[0]
+							+ ", Tracked " + shown[1] + ", Wheeled " + shown[2] + ".", warnings.get(i).getExplanation());
+					String why = i == 0 ? "" : english ? "Each of these nodes was set" : "Cada um destes n\u00f3s recebeu";
+					String detail = warnings.get(i).getDetalhedExplanation();
+					assertTrue(detail, i == 0 ? detail.trim().isEmpty() : detail.startsWith(why));
+				}
+			}
+		} finally {
+			Locale.setDefault(usual);
+		}
+		assertEquals("nothing to say", 0, SSBNWarning.missedNumbers(Collections.<NewProbabilities>emptyList()).size());
 	}
 
 	private Model oneReport() throws Exception {
