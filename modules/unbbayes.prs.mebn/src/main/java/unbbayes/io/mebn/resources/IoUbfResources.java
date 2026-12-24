@@ -51,6 +51,8 @@ public class IoUbfResources extends ListResourceBundle {
 		{"UbfIncomplete", "{0} is incomplete: it ends too early. The rest of the model comes from {1}.\nWhere nodes are drawn, their colors, and the order of entities such as time steps may be missing.\nIf you have another copy of {0}, open that one. If you save this model over it, what is missing stays lost."},
 		{"UbfOrderIncomplete", "These entities of {0} have no place in the order: {1}.\nThe file is damaged, or an earlier version of UnBBayes left them out. They are in the model, after the others.\nPut all of {0} in the right order and save the model. Until then, a question that needs the order can''t be answered."},
 		{"UbfNamesMore", "{0} and {1} more"},
+		{"UbfStateOfNode", "{0} of {1}"},
+		{"UbfMarksNotKept", "This format can''t keep the mark \"Globally exclusive\". The saved file doesn''t have it for: {0}."},
 		{"UbfIncompleteTitle", "Incomplete file"},
 		{"UbfNotWritten", "The file could not be written completely"},
 		{"UnknownPrOWLError", "Error manipulating pr-owl file (.owl)"}
