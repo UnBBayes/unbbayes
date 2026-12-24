@@ -8,6 +8,12 @@
 	</properties>
 	<body>
 	
+		<release version="4.52.1" date="unreleased" description="Changes after 4.52.0. Issues refer to https://github.com/UnBBayes/unbbayes/issues">
+			<action dev="Rommel Carvalho" type="fix" issue="3686">
+				Changing or removing the evidence of one node no longer drops the likelihood evidence of another. (3686)
+			</action>
+		</release>
+
 		<release version="4.52.0" date="unreleased" description="Changes after 4.51.1. Issues refer to https://github.com/UnBBayes/unbbayes/issues">
 			<action dev="Rommel Carvalho" type="fix" issue="3354">
 				UnBBayes Assistant: starting a lesson again no longer replaces the network you saved from it. A lesson's network opens as a copy without a file, as File &gt; Open Example does, so Save asks where to put it. Files already in .unbbayes/lessons stay as they are.
