@@ -1026,7 +1026,7 @@ public class LearningWindowTest {
 		assertTrue(uvLog().delete());
 		install(w);
 		assertTrue(textOf(w, "installFailed"), textOf(w, "installFailed").contains(Ui.escape(say("programExists", bin))));
-		assertTrue(page(w), page(w).contains("\npipx uninstall mebn-learning\n"));
+		assertTrue(page(w), page(w).contains("\npipx uninstall mebn-learning\n") && page(w).contains("\nIn a terminal:\n"));
 		assertFalse("never by force", log().contains("--force"));
 		assertTrue(on(w, "goOnWith") && on(w, "chooseMTheory"));
 		clickNow(w, "checkAgain");

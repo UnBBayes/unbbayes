@@ -108,6 +108,7 @@ public class Resources_pt extends ListResourceBundle {
 			{ "usingOlder", "Usando o mebn-learning {0}. Esta janela foi feita para o {1}." },
 			{ "openUpdate", "Atualizar…" },
 			{ "needsVersion", "Precisa do mebn-learning {0} ou mais novo" },
+			{ "nextInTerminal", "Em um terminal:" },
 			{ "programExists", "Já existe um mebn-learning em {0} que não foi instalado pelo uv, por isso ele não foi substituído. Se ele veio do pipx, execute isto em um terminal e tente de novo:" },
 			{ "installPython", "O instalador, uv, também baixa o Python se este computador não tiver o 3.11 ou mais novo." },
 			{ "saveFailed", "Não foi possível salvar o arquivo em {0}. Verifique se há espaço livre no disco e se você pode gravar nessa pasta, e tente de novo." },

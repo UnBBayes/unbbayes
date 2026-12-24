@@ -109,6 +109,7 @@ public class Resources extends ListResourceBundle {
 			{ "usingOlder", "Using mebn-learning {0}. This window is made for {1}." },
 			{ "openUpdate", "Update…" },
 			{ "needsVersion", "Needs mebn-learning {0} or later" },
+			{ "nextInTerminal", "In a terminal:" },
 			{ "programExists", "There is already a mebn-learning in {0} that uv didn''t install, so it wasn''t replaced. If it came from pipx, run this in a terminal, then try again:" },
 			{ "installPython", "The installer, uv, also downloads Python if this computer doesn't have 3.11 or later." },
 			{ "saveFailed", "The file couldn''t be saved in {0}. Check that the disk has free space and that you can write in that folder, then try again." },

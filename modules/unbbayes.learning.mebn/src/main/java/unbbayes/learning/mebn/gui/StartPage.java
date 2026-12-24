@@ -392,7 +392,8 @@ final class StartPage extends JPanel {
 		sqlite.setEnabled(!off);
 		return Ui.card(false, Ui.text(words.getString("ownTitle"), Font.BOLD, 20f, Ui.palette().text()), Ui.gap(6),
 				Ui.wrapped(words.getString("ownText"), 470, Ui.BODY, Ui.palette().text()), Ui.gap(10), new TablesToModel(), Ui.gap(14),
-				off ? Ui.row(8, folder, sqlite, Ui.caption(missing ? whenOn() : MessageFormat.format(words.getString("needsVersion"), OWN_DATA_SINCE))) : Ui.row(8, folder, sqlite, example), Ui.gap(9),
+				off ? Ui.column(Ui.row(8, folder, sqlite), Ui.gap(6), Ui.caption(missing ? whenOn() : format("needsVersion", OWN_DATA_SINCE)))
+						: Ui.row(8, folder, sqlite, example), Ui.gap(9),
 				Ui.wrapped(words.getString("ownNote"), 480, Ui.SMALL, Ui.palette().mutedText()));
 	}
 
@@ -457,10 +458,15 @@ final class StartPage extends JPanel {
 		return s.append(' ').append(words.getString("installPython")).toString();
 	}
 
+	/** Whether uv found a program that it didn't install: then the line for the terminal is the next step, not another way to install. */
+	private boolean isExisting() {
+		return failed != null && failed.getReason() == ProgramInstaller.Reason.EXISTS;
+	}
+
 	/** @return the line that does the same in a terminal */
 	private String terminalLine(ProgramFile file, boolean javaPart) {
 		File home = new File(System.getProperty("user.home")), program = locator.locate(), uv = installer.findUv();
-		if (failed != null && failed.getReason() == ProgramInstaller.Reason.EXISTS) {
+		if (isExisting()) {
 			return "pipx uninstall mebn-learning";
 		}
 		if (javaPart) {
@@ -480,12 +486,12 @@ final class StartPage extends JPanel {
 		JButton how = Ui.link(words.getString("howToInstall"));
 		final ProgramFile file = installer.getFile();
 		boolean javaPart = onlyJavaPart();
-		final String line = terminalLine(file, javaPart);
+		final String line = terminalLine(file, javaPart), inTerminal = words.getString(isExisting() ? "nextInTerminal" : "inTerminal");
 		JTextField command = new JTextField(line);
 		command.setEditable(false);
 		command.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 11));
 		command.setName("installLine");
-		command.getAccessibleContext().setAccessibleName(words.getString("inTerminal"));
+		command.getAccessibleContext().setAccessibleName(inTerminal);
 		command.setMinimumSize(new Dimension(80, command.getPreferredSize().height));
 		command.setMaximumSize(new Dimension(command.getPreferredSize().width + 16, command.getPreferredSize().height));
 		command.setCaretPosition(0);
@@ -526,7 +532,7 @@ final class StartPage extends JPanel {
 		act(again, "checkAgain", new Runnable() {
 			public void run() {
 				refused = null;
-				if (failed != null && failed.getReason() == ProgramInstaller.Reason.EXISTS) {
+				if (isExisting()) {
 					failed = null; // the user may have removed it since
 				}
 				checkedAgain = true;
@@ -545,7 +551,7 @@ final class StartPage extends JPanel {
 		}
 		have.setEnabled(installing == null);
 		again.setEnabled(installing == null);
-		Collections.addAll(parts, file == null ? Ui.row(8, have, how) : installRow(file, javaPart, have, how, parts), Ui.gap(9), Ui.row(8, Ui.caption(words.getString("inTerminal")), command, copy, again));
+		Collections.addAll(parts, file == null ? Ui.row(8, have, how) : installRow(file, javaPart, have, how, parts), Ui.gap(9), Ui.row(8, Ui.caption(inTerminal), command, copy, again));
 		return Ui.card(true, parts.toArray(new JComponent[0]));
 	}
 
