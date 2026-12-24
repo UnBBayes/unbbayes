@@ -84,9 +84,19 @@ def test_the_change_is_in_the_report_and_counts_as_a_use(source, tmp_path):
     assert [r["report"].get("arc_choices") for r in runs] == [None, [removed], [removed]]
     text = (tmp_path / "b/report.md").read_text()
     assert "## Your changes" in text and "**Removed:** Region.Terrain → Object.Kind, over Object.region." in text
+    assert text.index("With the column order reversed") < text.index("## Your changes")  # it is about the model's arcs
     assert "Your changes" not in (tmp_path / "a/report.md").read_text()
     # The run's own file can be given back
     assert owndata.read_choices(tmp_path / "b/check/choices.json").arcs == [removed]
+
+
+def test_removing_an_arc_by_either_of_two_equal_paths_is_one_choice(source, tmp_path):
+    ways = [["Report.region"], ["Report.object", "Object.region"]]
+    for choice, uses in (("remove", [1, 1]), ("use", [2, 3])):
+        runs = [
+            run(source, tmp_path / f"{choice}{i}", SIZE | {"links": x, "choice": choice}) for i, x in enumerate(ways)
+        ]
+        assert [r["report"]["test_uses"] for r in runs] == uses
 
 
 def test_the_learner_does_not_take_the_same_arc_over_an_equal_path(source, first, tmp_path):

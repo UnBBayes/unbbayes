@@ -733,14 +733,14 @@ def render(r: dict) -> str:
         "",
     ]
     lines += _arc_table(r["arcs"], level, r["halves"], unit) if r["arcs"] else ["None."]
-    if r.get("arc_choices"):
-        lines += ["", "## Your changes", "", *(f"- {_changed(a)}" for a in r["arc_choices"])]
     if r["arcs"]:
         x = r["reversed_order"]
         lines += [
             "",
             f"With the column order reversed, {x['joined']} of the {x['of']} still join the same two columns.",
         ]
+    if r.get("arc_choices"):
+        lines += ["", "## Your changes", "", *(f"- {_changed(a)}" for a in r["arc_choices"])]
     return "\n".join(lines) + "\n"
 
 
@@ -774,16 +774,24 @@ def _read_json(path: Path) -> dict | list:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
-def _choices(done, settings: dict, dated: dict | None) -> dict:
+def _choices(done, tables: heldout.Tables, settings: dict, dated: dict | None) -> dict:
     """What the user can change that changes the scores: when any of it is another, a test is another use of its rows (uses.py). As it was
     applied, so that a choice that is written down and the same one by default are one."""
     r = done.report
+
+    def arc(a: dict) -> dict:
+        """Removing an arc removes its equal paths too, so whichever of them was named is one choice."""
+        if a["choice"] != heldout.REMOVE:
+            return a
+        first = tables.first_links(tables.whole.schema.attr(a["child"]).etype)
+        return a | {"links": list(first[tuple(a["links"])])}
+
     return {
         "keys": {t["table"]: t["key"] for t in r["tables"] if t["used"]},
         "links": [[k["table"], k["columns"], k["references"], k["ref_columns"], k["used"]] for k in r["links"]],
         "problems": [[p["problem"], p["table"], p["columns"], p.get("references"), p["choice"]] for p in r["problems"]],
         "columns": [[c["table"], c["column"], c["treat"]] for c in r["columns"] if c["learn"]],
-        "arcs": sorted(json.dumps(a, sort_keys=True) for a in settings.get("arc_choices", [])),
+        "arcs": sorted(json.dumps(arc(a), sort_keys=True) for a in settings.get("arc_choices", [])),
         # Without a later period, rows are hidden at random, whatever the column
         "dates": settings["dates"] if dated and dated["split"] == LATER else None,
         **{k: settings[k] for k in ("seed", "max_parents")},
@@ -943,7 +951,7 @@ def _steps(
             _write_json(out / "scores.json", tested)
             # Counted as soon as there is a score to see. When nothing could be tested, no row was used
             used = (
-                uses.count(uses.of_data(done.source.db), _choices(done, settings, dated))
+                uses.count(uses.of_data(done.source.db), _choices(done, tables, settings, dated))
                 if any(c["rows"] for c in tested["columns"])
                 else 0
             )

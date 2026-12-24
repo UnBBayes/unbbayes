@@ -158,6 +158,7 @@ parent can take its place.
 - **`remove`:** that column is learned without this arc, in the test, in the random halves and in the saved model. The one-row method doesn't get it either, so that comparison still shows only
   what reading several linked rows adds. Another path that leads every row to the same rows goes too, because it would only
   bring the arc back. The learner may put another arc in its place.
+  Another path to *other* rows of the same column stays. To take the column away altogether, remove each path, or leave the column out.
 - **`use`:** when several paths lead every row to the same rows, the data can't tell which one is right, and the learner splits their support. This picks the path that the saved model has. What the arc says stays the same.
 - **The other columns are learned as before.** Their score given everything else can change a little, because a column's children say something about it too.
 - **It counts as another use of the test rows** ([below](#how-often-the-test-rows-were-used)). The report lists your changes, and `report.json` has them as `arc_choices`.
