@@ -30,6 +30,7 @@ import unbbayes.io.mebn.exceptions.IOMebnException;
 import unbbayes.io.mebn.prowl2.owlapi.OWLAPICompatiblePROWL2IO;
 import unbbayes.io.mebn.prowl2.owlapi.Conditions;
 import unbbayes.io.mebn.prowl2.owlapi.KeepOldFile;
+import unbbayes.io.mebn.prowl2.owlapi.OtherFormatException;
 import unbbayes.io.mebn.prowl2.owlapi.ReadingWarnings;
 import unbbayes.prs.Graph;
 import unbbayes.prs.Node;
@@ -244,6 +245,9 @@ public class UbfIO2Simple extends UbfIO {
 			}
 		
 			mebn = this.getProwlIO().loadMebn(prowlFile);
+		} catch (OtherFormatException e) {
+			reader.close();
+			throw e; // it says which format to choose
 		} catch(Exception e) {
 			reader.close();
 			throw new IOException(e.getLocalizedMessage() + ". This can be because of invalid PR-OWL scheme.", e);

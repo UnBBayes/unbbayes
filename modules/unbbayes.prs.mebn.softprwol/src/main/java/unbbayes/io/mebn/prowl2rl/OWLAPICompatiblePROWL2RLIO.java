@@ -58,6 +58,7 @@ import unbbayes.io.mebn.owlapi.Conditions;
 import unbbayes.io.mebn.owlapi.IOWLAPIStorageImplementorDecorator;
 import unbbayes.io.mebn.owlapi.IPROWL2ModelUser;
 import unbbayes.io.mebn.owlapi.KeepOldFile;
+import unbbayes.io.mebn.owlapi.OtherFormatException;
 import unbbayes.io.mebn.owlapi.OWLAPICompatiblePROWL2IO;
 import unbbayes.io.mebn.owlapi.OWLAPICompatiblePROWLIO;
 import unbbayes.io.mebn.owlapi.OWLAPIStorageImplementorDecorator;
@@ -230,6 +231,12 @@ public class OWLAPICompatiblePROWL2RLIO extends OWLAPICompatiblePROWL2IO impleme
 		
 	}
 	
+	/** @throws OtherFormatException if the file has the MFrags of ordinary PR-OWL 2, and none that this reader finds */
+	@Override
+	protected void refuseOtherFormat(File file) throws OtherFormatException {
+		OtherFormatException.refuse(file, OtherFormatException.RL);
+	}
+
 	/*
 	 * (non-Javadoc)
 	 * @see unbbayes.io.mebn.owlapi.IOWLAPIOntologyUser#loadMEBNFromOntology(unbbayes.prs.mebn.MultiEntityBayesianNetwork, org.semanticweb.owlapi.model.OWLOntology, org.semanticweb.owlapi.reasoner.OWLReasoner)

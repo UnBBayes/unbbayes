@@ -15,6 +15,7 @@ public class ReadingWarningsResources_pt extends ListResourceBundle {
 			{ReadingWarnings.UBF_INCOMPLETE, "{0} está incompleto: termina antes do fim. O resto do modelo vem de {1}.\nPodem faltar o lugar dos nós no desenho, as cores deles e a ordem de entidades como passos de tempo.\nSe você tem outra cópia de {0}, abra essa cópia. Se salvar este modelo por cima, o que falta fica perdido."},
 			{ReadingWarnings.ORDER_INCOMPLETE, "Estas entidades de {0} não têm lugar na ordem: {1}.\nO arquivo está danificado, ou uma versão anterior do UnBBayes deixou essas entidades de fora. Elas estão no modelo, depois das outras.\nPonha todas as entidades de {0} na ordem certa e salve o modelo. Até lá, uma pergunta que precise da ordem não pode ser respondida."},
 			{ReadingWarnings.NAMES_MORE, "{0} e mais {1}"},
+			{OtherFormatException.IS_RL, "{0} não foi aberto. É um modelo PR-OWL 2 RL, não um PR-OWL 2 comum.\nAbra-o de novo e escolha \"UnBBayes File with PR-OWL 2 RL\".\nSe o UnBBayes não oferecer esse formato, instale o plug-in PR-OWL 2 RL."},
 			{Conditions.NOT_SAVED, "O modelo não foi salvo, porque um arquivo PR-OWL 2 perderia uma parte destas condições:{0}"},
 			{Conditions.OLD_FILE, "O arquivo antigo está como estava."},
 			{Conditions.REPAIR, "Complete essas condições ou escreva-as de outra forma, e salve de novo."},

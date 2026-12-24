@@ -28,6 +28,7 @@ import unbbayes.io.mebn.owlapi.Conditions;
 import unbbayes.io.mebn.owlapi.FormulaCheck;
 import unbbayes.io.mebn.owlapi.KeepOldFile;
 import unbbayes.io.mebn.owlapi.OWLAPICompatiblePROWLIO;
+import unbbayes.io.mebn.owlapi.OtherFormatException;
 import unbbayes.io.mebn.owlapi.ReadingWarnings;
 import unbbayes.io.mebn.protege.Protege41CompatiblePROWL2IO;
 import unbbayes.prs.Graph;
@@ -263,6 +264,9 @@ public class UbfIO2 extends UbfIO {
 			}
 		
 			mebn = this.getProwlIO().loadMebn(prowlFile);
+		} catch (OtherFormatException e) {
+			reader.close();
+			throw e; // it says which format to choose
 		} catch(Exception e) {
 			reader.close();
 			e.printStackTrace();
