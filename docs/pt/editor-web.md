@@ -180,6 +180,12 @@ Clique no nome de um nó para abrir o inspetor à direita.
 Nós de decisão (D) e de utilidade (U) formam diagramas de influência. O cartão de uma decisão mostra a
 utilidade esperada de cada opção, com a melhor em negrito. Um nó de utilidade tem uma linha de valores por
 combinação de estados dos pais, editada no inspetor. Observar uma opção de uma decisão fixa essa decisão.
+Se duas opções são igualmente boas, as duas ficam em negrito.
+
+Numa decisão que vem depois de outra ainda em aberto, o número de uma opção é a maior utilidade esperada que você ainda
+pode alcançar se ficar com essa opção desde já, não importa o que descubra antes, e escolher a melhor opção em todas as
+outras decisões. Tome as decisões na ordem delas, e cada uma mostra o que escolher naquele momento.
+
 Uma opção que mostra **impossível** não pode ser verdadeira junto com as evidências e por isso não tem utilidade esperada.
 Depois de observar uma das opções, as outras mostram **–**: nada é calculado para uma opção que não foi escolhida.
 

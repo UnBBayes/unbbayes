@@ -178,6 +178,12 @@ Click a node's name to open its inspector on the right.
 Decision nodes (D) and utility nodes (U) build influence diagrams. A decision's card shows the expected
 utility of each option, with the best one in bold. A utility node has one row of values per combination
 of its parents' states, edited in its inspector. Observing a decision's option fixes that decision.
+If two options are equally good, both are in bold.
+
+For a decision that comes after another open one, the number of an option is the best expected utility you can still reach
+if you settle on this option now, whatever you learn before, and choose the best option everywhere else. Make the decisions
+in their order, and each one shows what to choose then.
+
 An option that says **impossible** can't be true together with the evidence, so it has no expected utility.
 Once you have observed one of its options, the others show **–**: nothing is computed for an option that wasn't chosen.
 
