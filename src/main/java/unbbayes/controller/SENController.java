@@ -8,6 +8,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.ResourceBundle;
+import java.util.concurrent.CancellationException;
 
 import javax.swing.JOptionPane;
 import javax.swing.JTable;
@@ -311,9 +312,19 @@ public class SENController {
 //			}
 //			// Finally propage evidence
 			clearFindingsStatus();
-			this.getInferenceAlgorithm().propagate();
+			IInferenceAlgorithm algorithm = this.getInferenceAlgorithm();
+			if (algorithm instanceof JunctionTreeAlgorithm && ((JunctionTreeAlgorithm) algorithm).isFitOfSeveralNodes()) {
+				LongPropagation.propagate((JunctionTreeAlgorithm) algorithm, screen); // can take a while (#3494)
+			} else {
+				algorithm.propagate();
+			}
 			JunctionTreeAlgorithm.checkEvidence(this.getInferenceAlgorithm());
 			showFindings(true);
+		} catch (CancellationException e) {
+			// the evidence and the bars are as they were
+			screen.setStatus(resource.getString("fitCanceled"));
+			screen.setCursor(new Cursor(Cursor.DEFAULT_CURSOR));
+			return;
 		} catch (Exception e) {
 			Debug.println(getClass(), "Error when propagating", e);
 			showFindings(false);

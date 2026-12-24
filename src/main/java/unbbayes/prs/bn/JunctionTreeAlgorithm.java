@@ -3476,6 +3476,23 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 	}
 
 	/**
+	 * @return true if the next propagation has to fit new probabilities on more than one node, which can take a while (#3494):
+	 *         ask {@link #setFitCanceled(BooleanSupplier)} for a way out
+	 */
+	public boolean isFitOfSeveralNodes() {
+		if (!(getLikelihoodExtractor() instanceof JeffreyRuleLikelihoodExtractor) || getNet() == null) {
+			return false;
+		}
+		Set<Node> nodes = new HashSet<Node>(newProbabilities.keySet());
+		for (Node node : getNet().getNodes()) {
+			if (node instanceof TreeVariable && ((TreeVariable) node).hasLikelihood()) {
+				nodes.add(node);
+			}
+		}
+		return nodes.size() > 1;
+	}
+
+	/**
 	 * Fitting new probabilities on several nodes can take many propagations (#3494).
 	 * @param canceled asked before each of them. When it says true, {@link #propagate()} throws a
 	 *                 {@link java.util.concurrent.CancellationException} and leaves the evidence and all numbers as they were.
