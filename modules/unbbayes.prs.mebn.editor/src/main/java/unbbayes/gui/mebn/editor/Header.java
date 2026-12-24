@@ -33,10 +33,11 @@ class Header extends JPanel {
 		views.setNameAt(0, "viewModel");
 		views.setNameAt(1, "viewMap");
 		views.setNameAt(2, "viewBeliefs");
-		views.setEnabledAt(1, false, words.get("mapLater"));
 		views.setEnabledAt(2, false, words.get("beliefsLater"));
 		knowledgeBase = Look.button("knowledgeBase", words.get("knowledgeBaseEmpty"), words.get("knowledgeBaseLater"));
-		more = Look.button("more", words.get("more"), words.get("moreLater"));
+		more = Look.button("more", words.get("more"), null);
+		more.setToolTipText(words.get("moreHint"));
+		Look.opensMenu(more);
 		ask = Look.button("ask", words.get("ask"), words.get("askLater"));
 		Look.primary(ask);
 		add(views);
@@ -52,6 +53,8 @@ class Header extends JPanel {
 	void setObservations(int observations) {
 		knowledgeBase.setText(observations == 0 ? words.get("knowledgeBaseEmpty")
 				: words.count("knowledgeBase", observations));
+		knowledgeBase.getAccessibleContext().setAccessibleName(observations == 0 ? words.get("knowledgeBaseLongEmpty")
+				: words.count("knowledgeBaseLong", observations));
 	}
 
 	@Override

@@ -28,7 +28,7 @@ public class MEBNEditorWindow extends UnBBayesModule {
 
 	/** A window with a new model, which has no MFrag. */
 	public MEBNEditorWindow() {
-		this(new MultiEntityBayesianNetwork("MEBN"));
+		this(new MultiEntityBayesianNetwork(new Words().get("newModel")));
 	}
 
 	/** @param model the model to edit */
