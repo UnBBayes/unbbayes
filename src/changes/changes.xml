@@ -9,6 +9,9 @@
 	<body>
 	
 		<release version="4.52.0" date="unreleased" description="Changes after 4.51.1. Issues refer to https://github.com/UnBBayes/unbbayes/issues">
+			<action dev="Rommel Carvalho" type="fix" issue="3002">
+				Plug-in MLN 1.0.8: the windows that load a model, evidence or query file started in the folder UnBBayes was started from, which is the root of the disk in the macOS desktop app. They now start in the folder that File &gt; Open uses, and File &gt; Open follows them when you pick a file in another folder. (3002)
+			</action>
 			<action dev="Rommel Carvalho" type="add" issue="2602">
 				Plug-in MEBN 1.24.0: both LPD script editors show every error of a script at once, each with its line and column, instead of only the first; a script that compiles gets a warning for a name that is probably a misspelt state, and for a name after any or all that is not a variable of the MFrag. (2602)
 			</action>
