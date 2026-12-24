@@ -2,6 +2,8 @@ package unbbayes.prs.mebn.ssbn;
 
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 
 import java.io.File;
 import java.nio.charset.StandardCharsets;
@@ -129,6 +131,21 @@ public class UncertainEvidencePruningTest {
 		Model model = model(false, "(= (IMAGETYPEREPORT RPT1) TRACKED)");
 		uncertain(model, "ObjectType", "Obj1", NEW_PROBABILITIES, false);
 		check("new probabilities", NEW_PROBABILITIES, model, new Question("ObjectType", "Obj1"), false);
+	}
+
+	/** With both kinds in one model nothing is separated. The numbers aren't checked: they are wrong until #3482 is fixed. */
+	@Test
+	public void aLikelihoodBesideNewProbabilitiesPrunesNothing() throws Exception {
+		Model model = model(false);
+		uncertain(model, "ObjectType", "Obj1", NEW_PROBABILITIES, false);
+		assertFalse("the report is behind the known numbers", hasTheReport(model));
+		uncertain(model, "ImageTypeReport", "Rpt1", LIKELIHOOD, true);
+		assertTrue("the report counts", hasTheReport(model));
+	}
+
+	private static boolean hasTheReport(Model model) throws Exception {
+		return HeadlessMebn.query(model, Collections.<Finding>emptyList(), Collections.singletonList(new Question("ObjectType", "Obj1")),
+				new Options().nodeTables(true)).getNodeTables().keySet().stream().anyMatch(node -> node.startsWith("ImageTypeReport"));
 	}
 
 	/**

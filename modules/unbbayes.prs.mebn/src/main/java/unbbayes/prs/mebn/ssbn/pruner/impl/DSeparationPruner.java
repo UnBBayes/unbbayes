@@ -100,7 +100,10 @@ public class DSeparationPruner implements IPruner {
 	/**
 	 * A likelihood on a node doesn't make its value known, so the evidence behind the node still says something about the query (#3481).
 	 * Its finding also connects the node's parents, and a separation utility needn't know that, so nothing is pruned then.
-	 * New probabilities (Jeffrey's rule) are another matter: the node ends on the given numbers, whatever the evidence behind it says.
+	 * <p>
+	 * New probabilities (Jeffrey's rule) are another matter, so don't treat the two alike. Say that node X must end on given numbers and
+	 * separates the question Q from other evidence E. Then P(Q | x, E) = P(Q | x), and the answer is the sum over x of (the given number of
+	 * x) * P(Q | x): E isn't in it. With a likelihood E still changes X, and so the answer.
 	 * @return true if a node of the network has a likelihood
 	 */
 	private static boolean hasLikelihood(SSBN ssbn) {
