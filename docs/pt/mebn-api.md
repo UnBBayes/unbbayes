@@ -104,7 +104,7 @@ public class MebnQuery {
         print(ssbn);
     }
 
-    /** Runs the query; the SSBN algorithm prints a trace on standard output, so that is muted meanwhile. */
+    /** Runs the query; old versions of the algorithm print a trace on standard output, so that is muted meanwhile. */
     private static SSBN quietly(MEBNQueryService service, MultiEntityBayesianNetwork mtheory, KnowledgeBase kb,
             Query query) throws Exception {
         PrintStream out = System.out;
