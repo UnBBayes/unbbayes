@@ -155,6 +155,9 @@ than one reply under way (`--jobs`), the total can pass the limit by a little.
   cost, and `run` stops before a request that could pass the amount. The amount is per results folder, so use one folder per approval.
   `plan --price ... --like RESULTS` estimates the dollars first.
   `results.py` has the counts of cut-off replies, prompts that didn't fit and excluded runs, per network and arm.
+- `run_tests.py`: runs every Python test of this folder and of `r1/`, as CI does on each change here (#3697). It fails when a test
+  is skipped for a reason other than a tool that CI lacks (Java, pgmpy, ProbLog, the macOS sandbox). Without numpy and scipy
+  (`requirements-tests.txt`) it fails, because the tests of the analyses would be skipped.
 - `run_eval.py`: the harness (tasks, prompts, model back ends, a small MCP client, scoring).
 - `EvalKit.java`: ground truth through UnBBayes: exact posteriors, forward sampling, K2 learning
   (the Learning plug-in), CPT fitting with a Dirichlet prior, SHD.
