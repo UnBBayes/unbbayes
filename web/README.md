@@ -78,7 +78,7 @@ issue #525). Phase 1, the service, is tracked in #715.
     sessions in the database (postgres profile), and adds CSRF protection for signing in and for state changes that a
     `__Host-ubb_*` cookie authenticates (the editor echoes the `__Host-XSRF-TOKEN` cookie in `X-XSRF-TOKEN`; a request with
     `Authorization: Bearer` ignores cookies and needs no token). Leave it off on a public server for now: claiming
-    older networks, and closing open connections on sign-out, are still to come (#1349). It fails to start unless it has:
+    older networks is still to come (#1349). It fails to start unless it has:
     - `unbbayes.web.auth.base-url`, the server's public address, for example `https://web.example.org`;
     - a provider: `unbbayes.web.auth.google.client-id` and `client-secret`, the same under `github`, or
       `unbbayes.web.auth.oidc.<id>.issuer-uri`, `client-id`, `client-secret` and optionally `name`. Register
@@ -100,7 +100,8 @@ issue #525). Phase 1, the service, is tracked in #715.
     | rename, delete, restore | whoever sends its `X-Owner-Token` | its owner, with no token |
 
     Anyone else gets `404 unknown_network`, exactly as for an id that does not exist; a WebSocket is closed with 4401
-    (not signed in) or 4403 (signed in). Creating and importing answer `401 login_required` to a caller who is not signed
+    (not signed in) or 4403 (signed in). Signing out closes the editors that sign-in opened, with 4401; a session that
+    expires closes them within the hour. Creating and importing answer `401 login_required` to a caller who is not signed
     in, and `GET /api/networks` lists the caller's own networks only. A network made over MCP belongs to nobody: only
     the operator's token edits it, and its `ownerToken` lets its holder read it. Over the WebSocket, `new_network` and
     `create_network` are refused (`not_allowed`): they would replace the whole network.
@@ -192,6 +193,7 @@ npm run e2e
 `npm run e2e-auth` runs the sign-in flows against a small provider on this computer (`e2e-auth/provider.mjs`; Google and
 GitHub are never contacted). It needs an empty PostgreSQL: `playwright.auth.config.ts` says how to start one. Set
 `UB_AUTH_SHOTS` to a folder to get a screenshot of each step.
+A second copy of the service runs on the same database with sign-in off, to make networks from before accounts.
 
 ### MCP for agents (#851)
 

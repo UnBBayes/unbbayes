@@ -37,6 +37,27 @@ public interface Transport {
 	}
 
 	/**
+	 * A server answered a request that has a body with a redirect the transport does not follow
+	 * (issue #2940): the body is the user's conversation and network, and the user chose the first
+	 * address, not this one. Nothing was sent to {@link #getTarget()}.
+	 */
+	final class RedirectException extends IOException {
+		private static final long serialVersionUID = 1L;
+		private final String target;
+
+		/** @param target where the server pointed: scheme, host and port, without the path */
+		public RedirectException(String target) {
+			super("redirected to " + target + "; nothing was sent there");
+			this.target = target;
+		}
+
+		/** The address the server pointed to, as scheme, host and port, without the path. */
+		public String getTarget() {
+			return target;
+		}
+	}
+
+	/**
 	 * Sends a request.
 	 *
 	 * @param method    GET or POST
@@ -143,6 +164,12 @@ public interface Transport {
 	/**
 	 * The default transport, over {@link HttpURLConnection}. An {@link Abort} closes the
 	 * connection, which also tells the server (a local model) to stop writing the answer.
+	 * <p>
+	 * Redirects (issue #2940): a request with a body, a chat message, only follows a 307 or 308 to
+	 * the same scheme, host and port, such as a server that adds a final slash to the path, and is
+	 * sent again whole. A redirect to another server throws {@link RedirectException}. A request without
+	 * a body (the list of Ollama's models, the documentation's search index) carries nothing of the
+	 * user's, and follows redirects as {@link HttpURLConnection} does.
 	 */
 	Transport DEFAULT = new Transport() {
 		public Response send(String method, String url, Map<String, String> headers, String body, int timeoutMs)
@@ -165,6 +192,32 @@ public interface Transport {
 		@Override
 		public Response stream(String method, String url, Map<String, String> headers, String body, int timeoutMs,
 				Lines lines, Abort abort) throws IOException {
+			String address = url;
+			for (int redirects = 0; ; redirects++) {
+				Object answer = attempt(method, address, headers, body, timeoutMs, lines, abort);
+				if (answer instanceof Response) {
+					return (Response) answer;
+				}
+				if (redirects == MAX_REDIRECTS) {
+					throw new IOException("too many redirects");
+				}
+				if (abort != null && abort.isAborted()) {
+					throw new IOException("aborted");
+				}
+				address = answer.toString();
+			}
+		}
+
+		/** Same-server redirects followed for one request; a server that loops stops here. */
+		private static final int MAX_REDIRECTS = 5;
+
+		/**
+		 * Sends the request once.
+		 *
+		 * @return the {@link Response}, or the {@link URL} on the same server to send it to instead
+		 */
+		private Object attempt(String method, String url, Map<String, String> headers, String body, int timeoutMs,
+				Lines lines, Abort abort) throws IOException {
 			final HttpURLConnection connection = (HttpURLConnection) new URL(url).openConnection();
 			if (abort != null) {
 				// closing the socket from the Stop thread ends a blocked connect, write or read here
@@ -180,6 +233,8 @@ public interface Transport {
 					connection.setRequestProperty(header.getKey(), header.getValue());
 				}
 				if (body != null) {
+					// Java would send the body on to any host the server names
+					connection.setInstanceFollowRedirects(false);
 					connection.setDoOutput(true);
 					connection.setRequestProperty("Content-Type", "application/json; charset=utf-8");
 					OutputStream out = connection.getOutputStream();
@@ -190,6 +245,18 @@ public interface Transport {
 					}
 				}
 				int status = connection.getResponseCode();
+				String location = connection.getHeaderField("Location");
+				if (body != null && location != null && isRedirect(status)) {
+					URL from = connection.getURL();
+					URL to = new URL(from, location);
+					if (!sameServer(from, to)) {
+						throw new RedirectException(server(to));
+					}
+					if (status == 307 || status == 308) {
+						return to; // the two that ask for the same request again
+					}
+					throw new IOException("error " + status + " (redirected to " + to.getPath() + ")");
+				}
 				String type = connection.getContentType();
 				if (lines != null && status < 400 && type != null && type.startsWith("text/event-stream")) {
 					// the read time limit applies between lines, so a long answer is not cut off
@@ -210,6 +277,25 @@ public interface Transport {
 			} finally {
 				connection.disconnect();
 			}
+		}
+
+		private boolean isRedirect(int status) {
+			return status == 301 || status == 302 || status == 303 || status == 307 || status == 308;
+		}
+
+		private boolean sameServer(URL a, URL b) {
+			return a.getProtocol().equalsIgnoreCase(b.getProtocol()) && a.getHost().equalsIgnoreCase(b.getHost())
+					&& port(a) == port(b);
+		}
+
+		private int port(URL url) {
+			return url.getPort() >= 0 ? url.getPort() : url.getDefaultPort();
+		}
+
+		/** Scheme, host and any unusual port: no path or user info, which could hold a token. */
+		private String server(URL url) {
+			return url.getProtocol() + "://" + url.getHost()
+					+ (port(url) == url.getDefaultPort() ? "" : ":" + url.getPort());
 		}
 
 		private String read(InputStream in) throws IOException {

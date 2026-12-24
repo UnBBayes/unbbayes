@@ -636,8 +636,7 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 						// virtual node has failed)
 						// so, use old routine for likelihood evidence
 						((TreeVariable) net.getNode(name))
-								.setMarginalProbabilities(
-										likelihoodMap.get(name));
+								.addVectorFinding(likelihoodMap.get(name));
 					}
 				}
 
@@ -917,7 +916,7 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 					// failed)
 					// so, use old routine for likelihood evidence
 					((TreeVariable) ((JunctionTreeAlgorithm) algorithm).getNet()
-							.getNode(name)).setMarginalProbabilities(
+							.getNode(name)).addVectorFinding(
 									likelihoodMap.get(name));
 				}
 			}

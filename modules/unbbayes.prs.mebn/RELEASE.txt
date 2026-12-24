@@ -6,6 +6,11 @@ Base: 1.23.1 (release/mebn-1.23.1).
 BUG LIST
 Number	Request ID	Summary
 1	2997		One reader (UbfIO or PrOwlIO) can open several different MEBN files, one after the other. The second, different file failed with "File contains invalid pr-owl format", because the reader kept the nodes of the first; each load now starts empty, also after a file that failed to load. Only code that reuses a reader was affected: the MEBN window makes a new one for each window.
+2	2959		Two things no longer use the MEBN engine at the same moment in one program. While a query runs, or a knowledge base is loaded, saved, cleared or created, the same actions in another MEBN window show a message that says what is using the engine and change nothing; before, both ran in the one PowerLoom engine and could disturb each other. Headless queries (HeadlessMebn) and MEBN Learning wait for their turn instead, as headless queries already did among themselves. For plug-ins and scripts: the controller's methods for queries, findings and the knowledge base, IMEBNMediator.getKnowledgeBase() included, can throw EngineBusyException (an IllegalStateException).
+3	3055		A model given by its file name alone, with no folder, opens: HeadlessMebnCli --model model.ubf, HeadlessMebn.load(new File("model.ubf"), ...) or UbfIO. It failed with a NullPointerException (LOAD_FAILED), and only ./model.ubf or a full path worked.
+
+NOTES
+- The classic editor's controller is split (2959): the new ModelController edits a model and answers queries without a window, and MEBNGraphPane can edit through any MFragCommands. MEBNController and MEBNGraphPane keep their constructors and public methods. Not a counted change.
 
 
 UNBBAYES PLUGIN - MEBN VERSION 1.23.1

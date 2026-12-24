@@ -16,6 +16,9 @@ import java.awt.event.KeyListener;
 import java.awt.event.MouseListener;
 import java.awt.event.WindowEvent;
 import java.awt.event.WindowListener;
+import java.beans.PropertyChangeEvent;
+import java.beans.PropertyVetoException;
+import java.beans.VetoableChangeListener;
 import java.io.File;
 import java.io.IOException;
 import java.net.URL;
@@ -144,6 +147,9 @@ public class UnBBayesFrame extends JFrame {
 
 	/** Client property of a module's window: the title of an example that has not been saved yet (#2905). */
 	static final String EXAMPLE_TITLE = "unbbayes.exampleTitle";
+
+	/** Client property of a window that asks about its unsaved changes when it closes (#2908). */
+	private static final String ASKS_BEFORE_CLOSING = "unbbayes.asksBeforeClosing";
 
 	/** Client property of a module's window: the file name Save offers for an example (#2905). */
 	private static final String EXAMPLE_FILE_NAME = "unbbayes.exampleFileName";
@@ -304,6 +310,54 @@ public class UnBBayesFrame extends JFrame {
 	}
 
 	/**
+	 * Makes the application menu's Quit (Cmd+Q on a Mac) ask about unsaved changes like File &gt; Exit (#2908); without a
+	 * handler, macOS ends the program at once. By reflection, as {@link #setTaskbarIcon}: the class came with Java 9.
+	 */
+	private void installQuitHandler() {
+		try {
+			Class<?> desktopClass = Class.forName("java.awt.Desktop");
+			if (!Boolean.TRUE.equals(desktopClass.getMethod("isDesktopSupported").invoke(null))) {
+				return;
+			}
+			Object awtDesktop = desktopClass.getMethod("getDesktop").invoke(null);
+			Class<?> actionClass = Class.forName("java.awt.Desktop$Action");
+			Object quitAction = Enum.valueOf(actionClass.asSubclass(Enum.class), "APP_QUIT_HANDLER");
+			if (!Boolean.TRUE.equals(desktopClass.getMethod("isSupported", actionClass).invoke(awtDesktop, quitAction))) {
+				return;
+			}
+			Class<?> handlerClass = Class.forName("java.awt.desktop.QuitHandler");
+			Object handler = java.lang.reflect.Proxy.newProxyInstance(UnBBayesFrame.class.getClassLoader(),
+					new Class<?>[] { handlerClass }, (proxy, method, args) -> {
+						if (method.getDeclaringClass() == Object.class) { // not part of the handler
+							return "equals".equals(method.getName()) ? (Object) (proxy == args[0])
+									: "hashCode".equals(method.getName()) ? (Object) System.identityHashCode(proxy)
+											: "UnBBayes quit handler";
+						}
+						answerQuitRequest(args[1]);
+						return null;
+					});
+			desktopClass.getMethod("setQuitHandler", handlerClass).invoke(awtDesktop, handler);
+		} catch (ReflectiveOperationException | RuntimeException e) {
+			Debug.println(getClass(), "No handler for the application menu's Quit", e); // Java 8 or another desktop
+		}
+	}
+
+	/** @param response a {@code java.awt.desktop.QuitResponse}: it has to hear yes or no, or macOS waits */
+	void answerQuitRequest(Object response) throws ReflectiveOperationException {
+		boolean quit = false;
+		try {
+			quit = !isDisplayable() || confirmQuit();
+			if (quit) {
+				controller.saveConfigurations();
+			}
+		} catch (IOException e) {
+			Debug.println(getClass(), "Could not save configurations", e);
+		} finally {
+			Class.forName("java.awt.desktop.QuitResponse").getMethod(quit ? "performQuit" : "cancelQuit").invoke(response);
+		}
+	}
+
+	/**
 	 * Build the main program frame, adjusting the layouts and building the
 	 * buttons, labels, and others elements of the interface. Create too the
 	 * listeners.
@@ -319,6 +373,7 @@ public class UnBBayesFrame extends JFrame {
 
 		setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
 		addWindowListener(new ListenerCloserFrame());
+		installQuitHandler();
 
 		fileHistoryController = FileHistoryController.getInstance();
 
@@ -439,6 +494,9 @@ public class UnBBayesFrame extends JFrame {
 	 *            nova janela.
 	 */
 	public void addWindow(JInternalFrame newWindow) {
+		if (newWindow instanceof UnBBayesModule) {
+			askBeforeClosing((UnBBayesModule) newWindow);
+		}
 		desktop.add(newWindow);
 	}
 
@@ -449,8 +507,34 @@ public class UnBBayesFrame extends JFrame {
 	 *            new module to add.
 	 */
 	public void addWindow(UnBBayesModule newModule) {
+		askBeforeClosing(newModule);
 		desktop.add(newModule);
 		newModule.setUnbbayesFrame(this);
+	}
+
+	/**
+	 * Makes a window ask about its unsaved changes when it closes, by its close button or by
+	 * {@link JInternalFrame#setClosed(boolean)} (#2908). Not while it compiles: then the window itself
+	 * refuses to close (#125).
+	 */
+	private void askBeforeClosing(final UnBBayesModule module) {
+		if (module.getClientProperty(ASKS_BEFORE_CLOSING) != null) {
+			return; // added before
+		}
+		module.putClientProperty(ASKS_BEFORE_CLOSING, Boolean.TRUE);
+		if (module instanceof NetworkWindow) {
+			((NetworkWindow) module).markUnchanged(); // just opened or created
+		}
+		module.addVetoableChangeListener(new VetoableChangeListener() {
+			public void vetoableChange(PropertyChangeEvent evt) throws PropertyVetoException {
+				boolean closing = JInternalFrame.IS_CLOSED_PROPERTY.equals(evt.getPropertyName())
+						&& Boolean.TRUE.equals(evt.getNewValue());
+				boolean compiling = module instanceof NetworkWindow && ((NetworkWindow) module).isCompiling();
+				if (closing && !compiling && !confirmClose(module)) {
+					throw new PropertyVetoException(module.getTitle(), evt);
+				}
+			}
+		});
 	}
 
 	/**
@@ -577,124 +661,21 @@ public class UnBBayesFrame extends JFrame {
 
 		alSave = new ActionListener() {
 			public void actionPerformed(ActionEvent ae) {
-				setCursor(new Cursor(Cursor.WAIT_CURSOR));
-
-				// Select filter using currently focused window
-				String[] nets = null; // file filter content
-				// message to be added to file filter
-				String filterMessage = null;
-				String dialogueTitle = null; // title of the file chooser
-				// currently focused window
-				JInternalFrame focusedInnerFrame = desktop.getSelectedFrame();
-				UnBBayesModule currentWindow = null;
-
-				File file;
-
-				// Get a file to save
-				if (focusedInnerFrame != null) {
-					if (focusedInnerFrame instanceof UnBBayesModule) {
-						currentWindow = ((UnBBayesModule) focusedInnerFrame);
-						nets = currentWindow.getSupportedFileExtensions(false);
-						filterMessage = currentWindow
-								.getSupportedFilesDescription(false);
-
-						file = currentWindow.getFile();
-
-						// re-choose file if extension is not supported
-						boolean supports = true;
-						if (file != null) {
-							try {
-								supports = currentWindow.getIO()
-										.supports(file, false);
-							} catch (Exception e) {
-								Debug.println(getClass(), e.getMessage(), e);
-							}
-						}
-
-						if (file == null || !supports) {
-							file = chooseFile(filterMessage, nets);
-							if (file != null) { // cancelled: the window keeps what it had (#2905)
-								currentWindow.setFile(file);
-							}
-						}
-						dialogueTitle = currentWindow.getSavingMessage();
-					} else {
-						// unsupported window type...
-						setCursor(new Cursor(Cursor.DEFAULT_CURSOR));
-						return;
-					}
-				} else {
-					// no window is focused
-					// so, nothing is to be stored by now
-					Debug.println(this.getClass(),
-							"No focused window to save.");
-					setCursor(new Cursor(Cursor.DEFAULT_CURSOR));
-					return;
-				}
-
-				// Save the network in file
-				if (file != null) {
-					saveNetwork(currentWindow, file);
-				}
-
-				setCursor(new Cursor(Cursor.DEFAULT_CURSOR));
+				saveSelectedWindow(false);
 			}
 		};
 
 		// Create an action listener for saving as.
 		alSaveAs = new ActionListener() {
 			public void actionPerformed(ActionEvent ae) {
-				setCursor(new Cursor(Cursor.WAIT_CURSOR));
-
-				// Select filter using currently focused window
-				String[] nets = null; // file filter content
-				String filterMessage = null; // message to be added to file
-												// filter
-//				String dialogueTitle = null; // title of the file chooser
-				JInternalFrame focusedInnerFrame = desktop.getSelectedFrame(); // currently
-																				// focused
-																				// window
-				UnBBayesModule currentWindow = null;
-				if (focusedInnerFrame != null) {
-					if (focusedInnerFrame instanceof UnBBayesModule) {
-						currentWindow = ((UnBBayesModule) focusedInnerFrame);
-						nets = currentWindow.getSupportedFileExtensions(false);
-						filterMessage = currentWindow
-								.getSupportedFilesDescription(false);
-//						dialogueTitle = 
-								currentWindow.getSavingMessage();
-					} else {
-						// unsupported window type...
-						setCursor(new Cursor(Cursor.DEFAULT_CURSOR));
-						return;
-					}
-				} else {
-					// no window is focused
-					// so, nothing is to be stored by now
-					Debug.println(this.getClass(), "No focused window to save.");
-					setCursor(new Cursor(Cursor.DEFAULT_CURSOR));
-					return;
-				}
-
-				// Choose a file
-				File file = chooseFile(filterMessage, nets);
-				if (file != null) { // cancelled: the window keeps its file (#2905)
-					currentWindow.setFile(file);
-				}
-				
-				// Save the network in file
-				if (file != null) {
-					saveNetwork(currentWindow, file);
-				}
-
-				setCursor(new Cursor(Cursor.DEFAULT_CURSOR));
+				saveSelectedWindow(true);
 			}
 		};
 
 		// create an ActionListener for exiting
 		alExit = new ActionListener() {
 			public void actionPerformed(ActionEvent ae) {
-				if (refuseToCloseWhileCompiling()) {
+				if (!confirmQuit()) {
 					return;
 				}
 				try {
@@ -1100,74 +1081,275 @@ public class UnBBayesFrame extends JFrame {
 		return Character.toUpperCase(end.charAt(0)) + end.substring(1);
 	}
 
-	/*
-	 * Saves a UnBBayes module in a File.
+	/** File > Save and File > Save as: saves the window in front, and says how it went. */
+	private void saveSelectedWindow(boolean saveAs) {
+		JInternalFrame selected = desktop.getSelectedFrame();
+		if (!(selected instanceof UnBBayesModule)) {
+			Debug.println(this.getClass(), "No focused window to save.");
+			return;
+		}
+		setCursor(new Cursor(Cursor.WAIT_CURSOR));
+		try {
+			showSaveResult(saveModule((UnBBayesModule) selected, saveAs));
+		} finally {
+			setCursor(new Cursor(Cursor.DEFAULT_CURSOR));
+		}
+	}
+
+	/**
+	 * The file to save a window to: its own, or the one the user chooses if it has none, if its format cannot be written
+	 * or for Save as. The window takes the chosen file; cancelled, it keeps what it had (#2905).
+	 * @return the file, or null if the user cancelled
+	 */
+	private File fileToSave(UnBBayesModule window, boolean saveAs) {
+		File file = window.getFile();
+		boolean supports = true;
+		if (file != null && !saveAs) {
+			try {
+				supports = window.getIO().supports(file, false);
+			} catch (Exception e) {
+				Debug.println(getClass(), e.getMessage(), e);
+			}
+		}
+		if (file == null || saveAs || !supports) {
+			file = chooseFile(window.getSupportedFilesDescription(false), window.getSupportedFileExtensions(false));
+			if (file != null) {
+				window.setFile(file);
+			}
+		}
+		return file;
+	}
+
+	/**
+	 * Saves a window to its file, or to the one the user chooses. If that fails, the window keeps the file it had, so that
+	 * its title does not name a file that was never written and saving again asks again.
+	 * @return as {@link #writeModule(UnBBayesModule, File)}
+	 */
+	private String saveModule(UnBBayesModule module, boolean saveAs) {
+		File before = module.getFile();
+		File file = fileToSave(module, saveAs);
+		if (file == null) {
+			return "";
+		}
+		String problem = writeModule(module, file);
+		if (problem != null && !file.equals(before)) {
+			module.setFile(before);
+		}
+		return problem;
+	}
+
+	/**
+	 * Saves a UnBBayes module in a File, and shows a message that says whether it worked.
 	 * 
 	 * @param currentWindow module for saving
 	 * 
 	 * @param file file to save the module.
 	 */
 	protected void saveNetwork(UnBBayesModule currentWindow, File file) {
-		try {
-			if (controller.saveNet(file, currentWindow)) {
-				// successful
-				showSavedFileName(currentWindow, file);
-				JOptionPane.showMessageDialog(UnBBayesFrame.this,
-						resource.getString("saveSucess"),
-						resource.getString("sucess"),
-						JOptionPane.INFORMATION_MESSAGE);
-				ConfigurationsController.getInstance().addFileToListRecentFiles(file); 
-			}
-		} catch (FileExtensionIODelegator.MoreThanOneCompatibleIOException more) {
-			// OBS.
-			// FileExtensionIODelegator.MoreThanOneCompatibleIOException is
-			// managed
-			// differently by load and save. This is because load is done by
-			// the module and the
-			// save is done by IO (on load, we are not sure what module to
-			// use, but on save we
-			// are sure that we should use the currently active
-			// module/window).
-			// Thats why MoreThanOneCompatibleIOException must be treated by
-			// modules on load,
-			// but treated by UnBBayesFrame on save.
+		showSaveResult(writeModule(currentWindow, file));
+	}
 
-			// More than one I/O was found to be compatible. Ask user to
-			// select one.
-			String[] possibleValues = FileExtensionIODelegator
-					.getNamesFromIOs(more.getIOs());
-			String selectedValue = (String) JOptionPane.showInputDialog(
-					UnBBayesFrame.this,
-					resource.getString("IOConflictMessage"),
-					resource.getString("IOConflictTitle"),
-					JOptionPane.INFORMATION_MESSAGE, null, possibleValues,
-					possibleValues[0]);
-			// if user has selected something, use it to save
-			if (selectedValue != null) {
-				BaseIO io = FileExtensionIODelegator.findIOByName(
-						more.getIOs(), selectedValue);
-				try {
-					if (controller.saveNet(file, io,
-							currentWindow.getPersistingGraph())) {
-						// save successful
-						showSavedFileName(currentWindow, file);
-						JOptionPane.showMessageDialog(UnBBayesFrame.this,
-								resource.getString("saveSucess"),
-								resource.getString("sucess"),
-								JOptionPane.WARNING_MESSAGE);
-					}
-					ConfigurationsController.getInstance().addFileToListRecentFiles(file); 
-				} catch (Exception e) {
-					Debug.println(getClass(), "Could not save Bayesian Network", e);
-					JOptionPane.showMessageDialog(UnBBayesFrame.this,
-							e.getMessage(), resource.getString("error"),
-							JOptionPane.ERROR_MESSAGE);
+	/** Tells the user what came of saving, as returned by {@link #writeModule(UnBBayesModule, File)}. */
+	private void showSaveResult(String problem) {
+		if (problem == null) {
+			JOptionPane.showMessageDialog(UnBBayesFrame.this,
+					resource.getString("saveSucess"),
+					resource.getString("sucess"),
+					JOptionPane.INFORMATION_MESSAGE);
+		} else if (problem.length() > 0) {
+			JOptionPane.showMessageDialog(UnBBayesFrame.this, problem,
+					resource.getString("error"), JOptionPane.ERROR_MESSAGE);
+		}
+	}
+
+	/**
+	 * Writes a module to a file, without a message about the result.
+	 * @return null if it was saved; empty if the user cancelled; else what went wrong
+	 */
+	private String writeModule(UnBBayesModule currentWindow, File file) {
+		try {
+			BaseIO io = currentWindow.getIO();
+			try {
+				controller.saveNet(file, currentWindow);
+			} catch (FileExtensionIODelegator.MoreThanOneCompatibleIOException more) {
+				// Loading treats this in the module, because only the module knows its formats. Saving treats it here,
+				// because the window to save is known: ask the user which format to write.
+				String[] possibleValues = FileExtensionIODelegator.getNamesFromIOs(more.getIOs());
+				String selectedValue = (String) JOptionPane.showInputDialog(
+						UnBBayesFrame.this,
+						resource.getString("IOConflictMessage"),
+						resource.getString("IOConflictTitle"),
+						JOptionPane.INFORMATION_MESSAGE, null, possibleValues,
+						possibleValues[0]);
+				if (selectedValue == null) {
+					return "";
 				}
+				io = FileExtensionIODelegator.findIOByName(more.getIOs(), selectedValue);
+				controller.saveNet(file, io, currentWindow.getPersistingGraph());
 			}
+			showSavedFileName(currentWindow, file);
+			if (currentWindow instanceof NetworkWindow) {
+				((NetworkWindow) currentWindow).markSaved(io, fileOnDisk(file));
+			}
+			ConfigurationsController.getInstance().addFileToListRecentFiles(file);
+			return null;
 		} catch (Exception e) {
 			Debug.println(getClass(), "Could not save Bayesian Network", e);
-			JOptionPane.showMessageDialog(UnBBayesFrame.this, e.getMessage(),
-					resource.getString("error"), JOptionPane.ERROR_MESSAGE);
+			return e.getMessage() == null || e.getMessage().length() == 0 ? e.toString() : e.getMessage();
+		}
+	}
+
+	/** @return the file that saving wrote: a format may add its extension to a name that has none, such as ".net.gz" */
+	private static File fileOnDisk(final File chosen) {
+		File newest = chosen;
+		File[] candidates = chosen.isFile() || chosen.getParentFile() == null ? null
+				: chosen.getParentFile().listFiles((folder, name) -> name.startsWith(chosen.getName() + "."));
+		if (candidates != null) {
+			for (File candidate : candidates) {
+				if (candidate.lastModified() > newest.lastModified()) { // 0 for the chosen one, which does not exist
+					newest = candidate;
+				}
+			}
+		}
+		return newest;
+	}
+
+	/** Whether to ask before this window closes. A module that cannot tell is asked about, never closed silently. */
+	private static boolean hasUnsavedChanges(UnBBayesModule module) {
+		try {
+			return module.hasUnsavedChanges();
+		} catch (RuntimeException e) {
+			Debug.println(UnBBayesFrame.class, "Could not tell whether " + module.getTitle() + " has changes", e);
+			return true;
+		}
+	}
+
+	/** @return the name of a window's file, or of its content while it has no file */
+	private static String nameOf(UnBBayesModule module) {
+		if (module.getFile() != null) {
+			return module.getFile().getName();
+		}
+		if (module.getClientProperty(EXAMPLE_TITLE) == null && module instanceof NetworkWindow) {
+			return ((NetworkWindow) module).getNet().getName();
+		}
+		return module.getTitle();
+	}
+
+	/** @return a sentence about what the format of the last save could not keep, or null if there are other changes too */
+	private static String notKept(UnBBayesModule module) {
+		Set<String> parts = module instanceof NetworkWindow ? ((NetworkWindow) module).getOnlyNotKept()
+				: Collections.<String>emptySet();
+		if (parts.isEmpty()) {
+			return null;
+		}
+		Set<String> names = new java.util.TreeSet<String>();
+		for (String part : parts) {
+			names.add(resource.getString(part.endsWith("/size") || part.equals("net/node size") ? "notKeptSize"
+					: part.endsWith("/counts") ? "notKeptCounts"
+					: part.endsWith("/position") ? "notKeptPosition" // the NET reader moves nodes at 0 or less
+					: "notKeptOther"));
+		}
+		StringBuilder list = new StringBuilder();
+		for (String name : names) {
+			list.append(list.length() == 0 ? "" : ", ").append(name);
+		}
+		return java.text.MessageFormat.format(resource.getString("notKept"), list);
+	}
+
+	/** Brings a window to the front, so that the file window and the question are about what the user sees. */
+	private static void bringToFront(UnBBayesModule module) {
+		try {
+			if (module.isIcon()) {
+				module.setIcon(false);
+			}
+			module.setSelected(true);
+		} catch (PropertyVetoException e) {
+			Debug.println(UnBBayesFrame.class, "Could not bring " + module.getTitle() + " to the front", e);
+		}
+	}
+
+	/**
+	 * Asks what to do with the unsaved changes of a window that is closing (#2908), and saves them if the user wants that.
+	 * @return whether the window can close: it has no changes, they were saved, or the user does not want them
+	 */
+	private boolean confirmClose(UnBBayesModule module) {
+		while (hasUnsavedChanges(module)) {
+			bringToFront(module);
+			String notKept = notKept(module);
+			// what a format cannot keep needs another file, so the button says so
+			Object[] answers = { resource.getString(notKept == null ? "closeSave" : "closeSaveAs"),
+					resource.getString(notKept == null ? "closeDontSave" : "closeAnyway"),
+					resource.getString("closeCancel") };
+			String question = notKept == null
+					? java.text.MessageFormat.format(resource.getString("closeQuestion"), nameOf(module))
+					: java.text.MessageFormat.format(resource.getString("closeNotKept"), nameOf(module), notKept);
+			int answer = JOptionPane.showOptionDialog(this, question, resource.getString("closeQuestionTitle"),
+					JOptionPane.YES_NO_CANCEL_OPTION, JOptionPane.QUESTION_MESSAGE, null, answers, answers[0]);
+			if (answer == 1) {
+				return true;
+			}
+			if (answer != 0) { // Cancel, Esc or the close button of the question
+				return false;
+			}
+			String problem = saveModule(module, notKept != null);
+			if (problem != null) {
+				showSaveResult(problem);
+				return false; // not saved, so the window stays
+			}
+		}
+		return true;
+	}
+
+	/**
+	 * Asks once about every window with unsaved changes before UnBBayes quits (#2908), and saves the ones the user leaves
+	 * checked. A window that could not be saved brings the question back, with the reason; the saved ones leave the list.
+	 * @return whether UnBBayes can quit
+	 */
+	boolean confirmQuit() {
+		if (refuseToCloseWhileCompiling()) {
+			return false;
+		}
+		Map<UnBBayesModule, QuitDialog.Line> before = new HashMap<UnBBayesModule, QuitDialog.Line>();
+		while (true) {
+			Map<UnBBayesModule, QuitDialog.Line> lines = new java.util.LinkedHashMap<UnBBayesModule, QuitDialog.Line>();
+			for (JInternalFrame frame : desktop.getAllFrames()) {
+				if (!(frame instanceof UnBBayesModule) || !hasUnsavedChanges((UnBBayesModule) frame)) {
+					continue;
+				}
+				UnBBayesModule module = (UnBBayesModule) frame;
+				String notKept = notKept(module);
+				QuitDialog.Line line = before.get(module);
+				if (line == null) {
+					line = new QuitDialog.Line(module, nameOf(module), resource.getString("quitUnsaved"));
+				}
+				line.needsAnotherFile = notKept != null;
+				if (notKept != null && !line.failed) { // the reason of a failed save matters more
+					line.message = java.text.MessageFormat.format(resource.getString("quitNotKept"), notKept);
+				}
+				lines.put(module, line);
+			}
+			if (lines.isEmpty()) {
+				return true;
+			}
+			if (!new QuitDialog(this, new ArrayList<QuitDialog.Line>(lines.values()), resource).ask()) {
+				return false;
+			}
+			boolean allSaved = true;
+			for (QuitDialog.Line line : lines.values()) {
+				if (line.save) {
+					bringToFront(line.module);
+					String problem = saveModule(line.module, notKept(line.module) != null);
+					line.failed = problem != null && problem.length() > 0;
+					if (problem != null) {
+						line.message = (resource.getString("quitNotSaved") + " " + problem).trim();
+					}
+					allSaved &= problem == null && !hasUnsavedChanges(line.module);
+				}
+			}
+			if (allSaved) {
+				return true;
+			}
+			before = lines;
 		}
 	}
 
@@ -2263,7 +2445,7 @@ public class UnBBayesFrame extends JFrame {
 		 * system menu.
 		 */
 		public void windowClosing(WindowEvent e) {
-			if (refuseToCloseWhileCompiling()) {
+			if (!confirmQuit()) {
 				// keep the window: the close operation runs after this listener, so do
 				// nothing this time and restore it afterwards
 				final int closeOperation = getDefaultCloseOperation();

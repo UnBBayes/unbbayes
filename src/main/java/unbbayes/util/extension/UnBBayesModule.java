@@ -182,4 +182,17 @@ public abstract class UnBBayesModule extends JInternalFrame implements
 		return java.util.Collections.emptyList();
 	}
 
+	/**
+	 * Tells whether closing this window would lose something the user changed (#2908). The main window asks before it
+	 * closes such a window or quits, and saves it as File &gt; Save does. A module that can be edited should override it.
+	 * Evidence and results that are never saved are not changes.
+	 * <p>
+	 * It is called on the event dispatch thread when the user closes the window or quits, so it should be quick. If it
+	 * throws an exception, the main window asks.
+	 * @return true if there are unsaved changes; false (the default) if there are none or the module does not know.
+	 */
+	public boolean hasUnsavedChanges() {
+		return false;
+	}
+
 }

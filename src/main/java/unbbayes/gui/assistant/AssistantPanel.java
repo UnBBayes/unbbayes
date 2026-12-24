@@ -164,7 +164,7 @@ public class AssistantPanel extends JPanel {
 	private static final String SETUP = "setup";
 	private static final String CHAT = "chat";
 	/** Google's terms for the Gemini API, linked from the notes on its rules (#2906). */
-	static final String GEMINI_TERMS = "https://ai.google.dev/gemini-api/terms";
+	static final String GEMINI_TERMS = "https://aistudio.google.com/docs/terms";
 	/** Links the conversation handles itself: {@code undo/ID}, {@code redo/ID}, {@code lesson/ID}, {@code new}, {@code open}. */
 	static final String LINK = "unbbayes-assistant:";
 	/** How many example questions the welcome offers as buttons ({@code example1} ...). */
@@ -389,7 +389,7 @@ public class AssistantPanel extends JPanel {
 			}
 		});
 		thinkingBox.setToolTipText(text("thinkingNote"));
-		row(form, c, text("thinking"), thinkingBox);
+		row(form, c, text("thinkingSetting"), thinkingBox);
 
 		c.gridx = 0;
 		c.gridwidth = 2;
@@ -599,7 +599,7 @@ public class AssistantPanel extends JPanel {
 		try {
 			next.save(settingsFolder);
 		} catch (IOException e) {
-			setupMessage.setText(text("saveFailed", e.getMessage()));
+			setupMessage.setText(text("saveSettingsFailed", e.getMessage()));
 			return;
 		}
 		settings = next;
@@ -1360,7 +1360,10 @@ public class AssistantPanel extends JPanel {
 				try {
 					turn = work.call();
 				} catch (ChatClient.ChatException e) {
-					error = e.getMessage();
+					// #2940: the one failure whose cure is a setting, so it is said in the user's language
+					error = e.getCause() instanceof Transport.RedirectException
+							? text("redirected", ((Transport.RedirectException) e.getCause()).getTarget())
+							: e.getMessage();
 				} catch (RuntimeException | Error e) {
 					// as done() reported it: the panel must not stay busy
 					error = String.valueOf(e);

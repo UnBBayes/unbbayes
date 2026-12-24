@@ -38,7 +38,7 @@ public class AssistantResources_pt extends ListResourceBundle {
 			{ "geminiTerms", "Termos do Google" },
 			{ "geminiGuide", "O que é enviado e os limites" },
 			{ "incomplete", "Preencha o modelo e, para este serviço, a chave de API." },
-			{ "saveFailed", "Não foi possível salvar a configuração: {0}" },
+			{ "saveSettingsFailed", "Não foi possível salvar a configuração: {0}" },
 			{ "provider.OLLAMA", "Ollama (neste computador, gratuito)" },
 			{ "provider.GEMINI", "Google Gemini" },
 			{ "provider.GITHUB", "GitHub Models (gratuito, com limite de uso)" },
@@ -128,6 +128,7 @@ public class AssistantResources_pt extends ListResourceBundle {
 			{ "rejected", "Rejeitado; nada mudou." },
 			{ "compiledMode", "Volte ao modo de edição para aplicar mudanças." },
 			{ "error", "O modelo não conseguiu responder: {0}" },
+			{ "redirected", "o serviço neste endereço repassa os pedidos para {0}. Nada foi enviado para lá. Se você confia nesse endereço, coloque-o em Configurar." }, // {0}: scheme and host (#2940)
 			{ "inputPlaceholder", "Pergunte sobre a sua rede…" },
 			{ "welcomeAskFirst", "Trabalho na sua janela, onde você pode acompanhar: monto ou corrijo a sua rede, preencho tabelas e mostro como as evidências mudam as probabilidades. Todos os números vêm do UnBBayes, e só mudo a sua rede depois que você clicar em Aplicar." },
 			{ "examplesName", "Perguntas sugeridas" }, // the starter buttons' group, for screen readers (#1855)
@@ -141,7 +142,7 @@ public class AssistantResources_pt extends ListResourceBundle {
 			{ "undoBlocked", "A rede mudou depois desta mudança. Use Editar > Desfazer para voltar até ela." },
 			{ "redoBlocked", "A rede mudou depois de desfazer, então esta mudança não pode voltar por aqui." },
 			{ "stepName", "Mudança do assistente" },
-			{ "thinking", "Raciocínio do modelo" },
+			{ "thinkingSetting", "Raciocínio do modelo" },
 			{ "thinkingNote", "O raciocínio deixa os modelos locais mais lentos (qwen3:8b: 14 s por resposta em vez de 1 s) e ajuda nas perguntas difíceis, como d-separação. Nem todo serviço aceita todos os níveis." },
 			{ "thinking.default", "Padrão do modelo" },
 			{ "thinking.none", "Desligado (mais rápido)" },
