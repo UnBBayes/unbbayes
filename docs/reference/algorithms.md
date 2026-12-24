@@ -1,18 +1,32 @@
 # Inference and learning algorithms
 
-The algorithms in the code of the `main` branch, where each one is chosen in the editor and in text mode,
-and their classes. Algorithms that live in plug-ins outside `main` are listed at the end, without detail.
+<!-- tutorial-test: unbbayes.docs.AlgorithmsPageTest -->
 
-!!! note "How this page was checked"
-    The class list comes from the source code on `main`. The editor's choices were read on screen (the
-    **Global Option** dialog, run under xvfb). The text-mode runs below used a `main` build and the Asia
-    network with the evidence `X: yes`.
+Which algorithms UnBBayes has, when to use each one, where to choose it in the editor and in text mode, and
+its class. The first part is about the core program; the [plug-ins](#in-plug-ins) are at the end.
+
+!!! success "Checked by a test"
+    On each build,
+    [`AlgorithmsPageTest`](../../src/test/java/unbbayes/docs/AlgorithmsPageTest.java) checks that every class and
+    plug-in in the tables exists, and runs each text-mode algorithm on the Asia network with the evidence
+    `X: yes`. The editor's choices were read from the running program, without plug-ins.
+
+## Which one to use
+
+- **The junction tree**, unless you have a reason not to. It is exact and it is the default.
+- **The network is too large to compile**: likelihood weighting, or Gibbs sampling if the evidence is unlikely.
+  Both are approximate and both are [plug-ins](#in-plug-ins).
+- **You want the most likely state of all nodes together**, not of each node alone: the most probable
+  explanation, a plug-in.
+- **The tables hold counts, not probabilities**: the [second-order](#second-order-bayesian-networks) algorithms,
+  from Java.
+- **You have data and no network**: [learning](../tutorials/learning.md), a plug-in.
 
 ## Summary
 
 | Algorithm | Class | Editor | Text mode (`-a CLASS`) |
 |---|---|---|---|
-| Junction tree (exact) | `unbbayes.prs.bn.JunctionTreeAlgorithm` | **Junction tree**, the default and only choice | default |
+| Junction tree (exact) | `unbbayes.prs.bn.JunctionTreeAlgorithm` | **Junction tree**, the default and, without plug-ins, the only choice | default |
 | Junction tree, other triangulation heuristic | `unbbayes.prs.bn.EqualWeightHeuristicsJunctionTreeAlgorithm` | no | yes |
 | Second-order Bayesian networks | `unbbayes.prs.bn.IterativeSecondOrderJunctionTreeAlgorithm` | no | yes |
 | Second-order sensitivity (quasi Monte Carlo) | `unbbayes.prs.bn.sensitivity.SecondOrderJunctionTreeQuasiMonteCarloSensitivityAlgorithm` | no | yes |
@@ -20,15 +34,14 @@ and their classes. Algorithms that live in plug-ins outside `main` are listed at
 | Likelihood weighting sampling | `unbbayes.simulation.likelihoodweighting.sampling.LikelihoodWeightingSampling` | only inside **Evaluate probabilistic network** | no |
 | Forward (logic) sampling | `unbbayes.simulation.montecarlo.sampling.MatrixMonteCarloSampling`, `MapMonteCarloSampling` | no | no |
 
-There is no Gibbs sampling and no learning algorithm on `main`: see
-[Not on `main`](#not-on-main).
+Gibbs sampling, learning and others are in [plug-ins](#in-plug-ins).
 
 ## Choosing the algorithm
 
 ### In the editor
 
 In a network window, click **Global Option**. The **Inference Algorithm** tab lists the algorithms under
-**Available algorithms**. On `main` the list has one entry, **Junction tree**, with these parameters:
+**Available algorithms**. Without plug-ins the list has one entry, **Junction tree**, with these parameters:
 
 - **Delete virtual nodes when returning to edit mode**
 - **Use soft evidence instead of likelihood evidence**
@@ -36,8 +49,8 @@ In a network window, click **Global Option**. The **Inference Algorithm** tab li
 
 Plug-ins can add algorithms to this list through the `InferenceAlgorithm` extension point of
 [`plugins/unbbayes.core/plugin.xml`](../../plugins/unbbayes.core/plugin.xml); each one provides an option
-panel (`unbbayes.util.extension.bn.inference.InferenceAlgorithmOptionPanel`). The core plug-ins in the
-release add none. The choice is used by **Compile Bayesian Network**
+panel (`unbbayes.util.extension.bn.inference.InferenceAlgorithmOptionPanel`). The plug-ins inside the core's
+release zip add none. The choice is used by **Compile Bayesian Network**
 ([`SENController`](../../src/main/java/unbbayes/controller/SENController.java)).
 
 ### In text mode
@@ -55,10 +68,10 @@ java -jar unbbayes.jar -n examples/bn/net/asia.net -i evidence.txt -q T -q L \
 and has a public constructor without arguments. Text mode first looks for it among the plug-in
 algorithms, then on the class path.
 
-!!! warning "A wrong class name is not reported"
-    If the class cannot be loaded (a typo, a missing plug-in), text mode uses the junction tree and says
-    so only in debug mode (`-d`). `-a no.such.Class` prints the junction tree's results
-    ([#159](https://github.com/UnBBayes/unbbayes/issues/159)).
+!!! note "A wrong class name"
+    If the class cannot be loaded (a typo, a missing plug-in), text mode prints a warning and uses the junction
+    tree: `Warning: could not use inference algorithm no.such.Class given with -a (...). Using the junction tree
+    algorithm instead.` Versions before 4.38.64 used the junction tree without a word.
 
 ## Exact inference
 
@@ -102,8 +115,7 @@ same as the junction tree's. Use them from Java to read the other results.
 [`GaussianMixture`](../../src/main/java/unbbayes/prs/hybridbn/GaussianMixture.java) computed the prior
 probabilities of networks with continuous (Gaussian) nodes. It is deprecated: its documentation says that
 propagation was never implemented and that continuous nodes moved to a plug-in. It is not offered in the
-editor. Text mode accepts it, but on Asia it prints `-0.0` for every state, without an error
-([#159](https://github.com/UnBBayes/unbbayes/issues/159)). Do not use it.
+editor. Text mode accepts it, but on Asia it prints `-0.0` for every state, without an error. Do not use it.
 
 ## Evaluation
 
@@ -124,12 +136,11 @@ evaluations, used from Java only:
 | `MemoryEfficientApproximateEvaluation` | forward sampling with `MapMonteCarloSampling` |
 | `FastLWApproximateEvaluation` | likelihood weighting (the editor's choice) |
 
-!!! warning "Known bias"
-    On `main` the sampling evaluations overestimate the PCC. For AirID, the Monte Carlo evaluation gives
-    0.76 with 500,000 samples, against 0.71 for the exact evaluation
-    ([#56](https://github.com/UnBBayes/unbbayes/issues/56)); likelihood weighting has the same bias
-    ([#61](https://github.com/UnBBayes/unbbayes/issues/61)). Fixes are in open pull requests. These
-    numbers come from the issues and were not rerun for this page.
+!!! note "Results from before 4.38.64"
+    The sampling evaluations of older versions gave a PCC that was too high. That is fixed
+    ([#56](https://github.com/UnBBayes/unbbayes/issues/56),
+    [#61](https://github.com/UnBBayes/unbbayes/issues/61)): the estimate has no such bias, and the dialog shows
+    its [standard error](../user-guide/evaluation.md#sample-size-and-error).
 
 ## Sampling
 
@@ -143,21 +154,22 @@ The package `unbbayes.simulation` generates samples (cases) from a network:
   forward sampling where evidence nodes are not sampled but set to their evidence, and each sample is
   weighted by the probability of the evidence given its parents.
 
-On `main` these classes are used by the evaluations above and from Java. The editor's **Sampling** menu is
-empty and hidden. The wiki's [Monte Carlo samples](../wiki/a-tutorial-on-how-to-create-monte-carlo-samples.md)
-tutorial uses a sampling plug-in.
+In the core these classes are used by the evaluations above and from Java. The editor's **Sampling** menu is
+hidden until a sampling [plug-in](#in-plug-ins) fills it.
 
-## Not on `main`
+## In plug-ins
 
-- **Gibbs sampling** and **likelihood weighting as an inference algorithm**: the editor once had them in
-  the **Sampling** menu and in **Global Option**. On `main` that code is commented out in
-  [`UnBBayesFrame`](../../src/main/java/unbbayes/gui/UnBBayesFrame.java) and
-  [`GlobalOptionsDialog`](../../src/main/java/unbbayes/gui/GlobalOptionsDialog.java), and there is no Gibbs
-  class. The names remain in `SENController.InferenceAlgorithmEnum` and in the resource bundles.
-- **Learning** (structure learning such as K2 and B, parameter learning, TAN): in the learning plug-in,
-  see [UnBBayes-Learning](../wiki/unbbayes-learning.md). The core keeps only the editor panes the plug-in
-  uses (`LearningPNEditionPane`, `LearningPNEditionDialog`).
-- **MEBN** reasoning (situation-specific Bayesian networks): in the MEBN plug-in, see
-  [Modelling](../modelling/index.md).
+These algorithms are in this repository too, each in a plug-in with a zip of its own on the
+[releases page](https://github.com/UnBBayes/unbbayes/releases). Unzip it into the `plugins/` folder; the
+tutorial shows where the algorithm then appears and how to use it.
 
-The plug-ins' source is being imported in [PR #144](https://github.com/UnBBayes/unbbayes/pull/144).
+| Algorithm | Plug-in | Use it for | Tutorial |
+|---|---|---|---|
+| Likelihood weighting | [`unbbayes.simulation.likelihoodweighting.inference`](../../modules/unbbayes.simulation.likelihoodweighting.inference/pom.xml) | large networks, when the evidence is not too unlikely | [Approximate inference](../tutorials/approximate-inference.md#2-likelihood-weighting) |
+| Gibbs sampling | [`unbbayes.simulation.sampling.GibbsSampling`](../../modules/unbbayes.simulation.sampling.GibbsSampling/pom.xml) | large networks, also with unlikely evidence or deterministic nodes | [Approximate inference](../tutorials/approximate-inference.md#3-gibbs-sampling) |
+| Logic sampling | [`unbbayes.simulation.montecarlo.sampling`](../../modules/unbbayes.simulation.montecarlo.sampling/pom.xml) | making data from a network | [Approximate inference](../tutorials/approximate-inference.md#1-simulate-cases-with-logic-sampling) |
+| Incremental junction tree | [`unbbayes.prs.bn.incrementalJT`](../../modules/unbbayes.prs.bn.incrementalJT/pom.xml) | large networks compiled again after a small edit, from Java; in the editor it saves no time today | [Choose the incremental junction tree](../tutorials/incremental-junction-tree.md) |
+| Most (and least) probable explanation | [`unbbayes.prs.bn.inference.extension.JunctionTreeLPEAlgorithm`](../../modules/unbbayes.prs.bn.inference.extension.JunctionTreeLPEAlgorithm/pom.xml) | the one most likely state of all nodes together | [Find the most probable explanation](../tutorials/most-probable-explanation.md) |
+| Noisy-MAX | [`unbbayes.prs.bn.inference.extension.NoisyMax`](../../modules/unbbayes.prs.bn.inference.extension.NoisyMax/pom.xml) | nodes with many independent causes | [Fill a table with Noisy-MAX](../tutorials/noisy-max.md) |
+| Learning structure and tables | [`unbbayes.learning`](../../modules/unbbayes.learning/pom.xml) | making a network from data | [Learn a network from data](../tutorials/learning.md) |
+| MEBN (builds a situation-specific network, then runs the junction tree) | [`unbbayes.prs.mebn`](../../modules/unbbayes.prs.mebn/pom.xml) | models with entities and relations | [A first MEBN model and query](../tutorials/mebn.md) |

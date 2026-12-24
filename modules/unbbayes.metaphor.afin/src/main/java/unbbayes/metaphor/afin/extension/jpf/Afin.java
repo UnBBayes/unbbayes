@@ -5,16 +5,13 @@ package unbbayes.metaphor.afin.extension.jpf;
 
 import java.io.File;
 import java.io.IOException;
-import java.util.ArrayList;
 
 import unbbayes.controller.exception.InvalidFileNameException;
 import unbbayes.io.BaseIO;
-import unbbayes.io.FileExtensionIODelegator;
-import unbbayes.io.NetIO;
-import unbbayes.io.XMLBIFIO;
 import unbbayes.io.exception.LoadException;
 import unbbayes.io.exception.UBIOException;
 import unbbayes.metaphor.afin.AFINMetaphorMainPanel;
+import unbbayes.metaphor.extension.SaveOnlyNetworkIO;
 import unbbayes.prs.Graph;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.util.extension.UnBBayesModule;
@@ -35,11 +32,8 @@ public class Afin extends UnBBayesModule implements UnBBayesModuleBuilder {
 		this.mainPanel = new AFINMetaphorMainPanel();
 		this.add(this.mainPanel);
 		this.setVisible(false);
-		FileExtensionIODelegator delegator = FileExtensionIODelegator.newInstance();
-		delegator.setDelegators(new ArrayList<BaseIO>());
-		delegator.getDelegators().add(new NetIO());
-		delegator.getDelegators().add(new XMLBIFIO());
-		this.setIO(delegator);
+		// saves for File > Save, but claims no file for File > Open, which would ask which module to use (#3116)
+		this.setIO(new SaveOnlyNetworkIO());
 	}
 	
 	
@@ -81,14 +75,6 @@ public class Afin extends UnBBayesModule implements UnBBayesModuleBuilder {
 	 */
 	public String getSavingMessage() {
 		return "Save Afin";
-	}
-
-	/* (non-Javadoc)
-	 * @see unbbayes.gui.IPersistenceAwareWindow#getSupportedFileExtensions()
-	 */
-	public String[] getSupportedFileExtensions(boolean isLoadOnly) {
-		String[] ret = {"net", "xml"};
-		return ret;
 	}
 
 	/* (non-Javadoc)

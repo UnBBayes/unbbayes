@@ -4,7 +4,11 @@ import java.io.File;
 import java.text.MessageFormat;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.regex.Pattern;
+import java.util.Set;
+import java.util.HashSet;
 import java.util.ResourceBundle;
+import java.util.function.BooleanSupplier;
 import java.util.function.IntSupplier;
 import java.util.function.Predicate;
 
@@ -15,6 +19,7 @@ import unbbayes.io.mebn.SaverPrOwlIO;
 import unbbayes.prs.Edge;
 import unbbayes.prs.Node;
 import unbbayes.prs.mebn.ContextNode;
+import unbbayes.prs.mebn.IMultiEntityNode;
 import unbbayes.prs.mebn.IResidentNode;
 import unbbayes.prs.mebn.InputNode;
 import unbbayes.prs.mebn.MFrag;
@@ -40,14 +45,17 @@ import unbbayes.prs.mebn.exception.MEBNConstructionException;
 import unbbayes.prs.mebn.exception.MEBNException;
 import unbbayes.prs.mebn.exception.MFragDoesNotExistException;
 import unbbayes.prs.mebn.exception.ReservedWordException;
+import unbbayes.prs.mebn.extension.IMEBNPluginNode;
 import unbbayes.prs.mebn.kb.KnowledgeBase;
 import unbbayes.prs.mebn.kb.powerloom.PowerLoomKB;
+import unbbayes.prs.mebn.ssbn.CancellableSSBNGenerator;
 import unbbayes.prs.mebn.ssbn.EngineLock;
 import unbbayes.prs.mebn.ssbn.IMediatorAwareSSBNGenerator;
 import unbbayes.prs.mebn.ssbn.ISSBNGenerator;
 import unbbayes.prs.mebn.ssbn.MEBNQueryService;
 import unbbayes.prs.mebn.ssbn.Query;
 import unbbayes.prs.mebn.ssbn.SSBN;
+import unbbayes.prs.mebn.ssbn.exception.QueryCancelledException;
 import unbbayes.prs.mebn.ssbn.laskeyalgorithm.LaskeyAlgorithmParameters;
 import unbbayes.prs.mebn.ssbn.laskeyalgorithm.LaskeySSBNGenerator;
 import unbbayes.util.Debug;
@@ -62,6 +70,9 @@ import unbbayes.util.Debug;
  * names the holder.
  */
 public class ModelController {
+
+	/** The names that {@link #isFileName} takes. The classic editor's own rule is made from it. */
+	public static final Pattern FILE_NAME = Pattern.compile("[a-zA-Z_][a-zA-Z_0-9]*");
 
 	private static final ResourceBundle RESOURCE = unbbayes.util.ResourceController.newInstance()
 			.getBundle(unbbayes.controller.mebn.resources.Resources.class.getName());
@@ -96,6 +107,11 @@ public class ModelController {
 				knowledgeBase = PowerLoomKB.getNewInstanceKB();
 			}
 		}
+		return knowledgeBase;
+	}
+
+	/** @return the knowledge base, or null if none was set or needed yet; it never makes one, unlike {@link #getKnowledgeBase()} */
+	public KnowledgeBase getKnowledgeBaseInUse() {
 		return knowledgeBase;
 	}
 
@@ -216,10 +232,30 @@ public class ModelController {
 	 * @throws MEBNException if the network can't be generated; the cause says why
 	 */
 	public SSBN query(List<Query> queries) throws MEBNException {
+		return query(queries, null);
+	}
+
+	/**
+	 * Like {@link #query(List)}, for a query that can be stopped (#2960). Filling the knowledge base has no check, so a
+	 * stop asked for meanwhile takes effect right after it.
+	 *
+	 * @param queries   what is asked
+	 * @param cancelled says whether to stop; null for never. Without effect unless {@link #isQueryCancellable()}
+	 * @return the answer (null if the algorithm returns null)
+	 * @throws QueryCancelledException if it stopped; the same query can be asked again
+	 * @throws MEBNException if the network can't be generated; the cause says why
+	 */
+	public SSBN query(List<Query> queries, BooleanSupplier cancelled) throws MEBNException {
 		try (EngineLock.Hold hold = holdForQuery()) {
 			resetKnowledgeBase();
-			return generateSSBN(queries, null);
+			return generateSSBN(queries, null, cancelled);
 		}
+	}
+
+	/** @return whether a query with the algorithm chosen now can be stopped (#2960) */
+	public boolean isQueryCancellable() {
+		ISSBNGenerator generator = getSSBNGenerator();
+		return generator instanceof CancellableSSBNGenerator && ((CancellableSSBNGenerator) generator).isCancellable();
 	}
 
 	/**
@@ -231,13 +267,20 @@ public class ModelController {
 	 * @throws MEBNException if the network can't be generated; the cause says why
 	 */
 	public SSBN generateSSBN(List<Query> queries, INetworkMediator mediator) throws MEBNException {
+		return generateSSBN(queries, mediator, null);
+	}
+
+	private SSBN generateSSBN(List<Query> queries, INetworkMediator mediator, BooleanSupplier cancelled)
+			throws MEBNException {
 		try (EngineLock.Hold hold = holdForQuery()) {
 			ISSBNGenerator generator = getSSBNGenerator();
 			if (generator instanceof IMediatorAwareSSBNGenerator) {
 				((IMediatorAwareSSBNGenerator) generator).setMediator(mediator);
 			}
 			try {
-				return newQueryService().generateSSBN(queries, getKnowledgeBase(), generator);
+				return newQueryService().generateSSBN(queries, getKnowledgeBase(), generator, cancelled);
+			} catch (QueryCancelledException e) {
+				throw e; // a stop, not a failure
 			} catch (Exception e) {
 				throw new MEBNException(e);
 			}
@@ -413,6 +456,90 @@ public class ModelController {
 		variable.setDescription(variable.getName());
 		variable.getMFrag().addOrdinaryVariable(variable);
 		return variable;
+	}
+
+	/**
+	 * Whether a model with this name in it can be saved and opened again. Other names are saved without an error, and then
+	 * the file can't be read (#3243).
+	 *
+	 * @return whether it has only letters without accents, digits and _, and doesn't start with a digit
+	 */
+	public static boolean isFileName(String name) {
+		return name != null && FILE_NAME.matcher(name).matches();
+	}
+
+	private static void checkFileName(Node node) {
+		if (!isFileName(node.getName())) {
+			throw new IllegalArgumentException("A file can't have a node with this name: " + node.getName());
+		}
+	}
+
+	/** Puts a plug-in's node in the MFrag, or leaves nothing of it behind if the node refuses. */
+	private void addPluginNode(IMEBNPluginNode plugin, Node node, MFrag mfrag, double x, double y)
+			throws MFragDoesNotExistException {
+		Set<String> names = new HashSet<String>(model.getNamesUsed());
+		boolean added = false;
+		try {
+			node.setPosition(x, y);
+			mfrag.addNode(node);
+			plugin.onAddToMFrag(mfrag);
+			checkFileName(node); // only now, because it may have taken another name
+			added = true;
+		} finally {
+			if (!added) {
+				mfrag.takeOut(node);
+				model.getNamesUsed().retainAll(names);
+			}
+		}
+	}
+
+	/**
+	 * Puts a node that was made elsewhere, such as in a plug-in, in the current MFrag. A resident node keeps its name,
+	 * which must be free. A plug-in's node is told of its MFrag, and may take another name then. If anything is thrown, the
+	 * model is as it was.
+	 *
+	 * @param node a node that is in no MFrag yet. MEBN's own nodes must be made for the current MFrag
+	 * @throws IllegalArgumentException   if it was made for another one, or {@link #isFileName} refuses its name
+	 * @throws MFragDoesNotExistException if there is no current MFrag
+	 * @throws DuplicatedNameException    if something in the model, or for a variable in the MFrag, has the name
+	 * @throws ReservedWordException      if the file format or the knowledge base uses the word
+	 */
+	public void addNode(Node node, double x, double y)
+			throws MFragDoesNotExistException, DuplicatedNameException, ReservedWordException {
+		MFrag mfrag = currentMFrag();
+		if (node instanceof IMEBNPluginNode) {
+			addPluginNode((IMEBNPluginNode) node, node, mfrag, x, y);
+			return;
+		}
+		if (node instanceof IMultiEntityNode && ((IMultiEntityNode) node).getMFrag() != mfrag
+				|| node instanceof OrdinaryVariable && ((OrdinaryVariable) node).getMFrag() != mfrag) {
+			throw new IllegalArgumentException(node + " was made for another MFrag than " + mfrag);
+		}
+		checkFileName(node);
+		if (node instanceof OrdinaryVariable) {
+			if (mfrag.getOrdinaryVariableByName(node.getName()) != null) {
+				throw new DuplicatedNameException(node.getName());
+			}
+			checkReservedWord(node.getName());
+			node.setPosition(x, y);
+			mfrag.addOrdinaryVariable((OrdinaryVariable) node);
+			return;
+		}
+		checkName(node.getName());
+		String description = node.getDescription();
+		place(node, x, y);
+		if (description != null && !description.isEmpty()) {
+			node.setDescription(description); // it came with its own
+		}
+		if (node instanceof ResidentNode) {
+			mfrag.addResidentNode((ResidentNode) node);
+		} else if (node instanceof InputNode) {
+			mfrag.addInputNode((InputNode) node);
+		} else if (node instanceof ContextNode) {
+			mfrag.addContextNode((ContextNode) node);
+		} else {
+			mfrag.addNode(node);
+		}
 	}
 
 	/** Adds an ordinary variable to the current MFrag, with no position or description of its own. */

@@ -5,13 +5,9 @@ package unbbayes.metaphor.extension;
 
 import java.io.File;
 import java.io.IOException;
-import java.util.ArrayList;
 import java.util.ResourceBundle;
 
 import unbbayes.io.BaseIO;
-import unbbayes.io.FileExtensionIODelegator;
-import unbbayes.io.NetIO;
-import unbbayes.io.XMLBIFIO;
 import unbbayes.io.exception.LoadException;
 import unbbayes.io.exception.UBIOException;
 import unbbayes.metaphor.MetaphorFrame;
@@ -47,12 +43,8 @@ public class MetaphorModule extends UnBBayesModule implements UnBBayesModuleBuil
 		this.add(this.getFrame().getContentPane());
 		this.setVisible(false);
 		
-		FileExtensionIODelegator delegator = FileExtensionIODelegator.newInstance();
-		delegator.setDelegators(new ArrayList<BaseIO>());
-		delegator.getDelegators().add(new NetIO());
-		delegator.getDelegators().add(new XMLBIFIO());
-		
-		this.setIO(delegator);
+		// saves for File > Save, but claims no file for File > Open, which would ask which module to use (#3116)
+		this.setIO(new SaveOnlyNetworkIO());
 	}
 	
 	
@@ -99,14 +91,6 @@ public class MetaphorModule extends UnBBayesModule implements UnBBayesModuleBuil
 	 */
 	public String getSavingMessage() {
 		return this.resource.getString("saveFile");
-	}
-
-	/* (non-Javadoc)
-	 * @see unbbayes.gui.IPersistenceAwareWindow#getSupportedFileExtensions()
-	 */
-	public String[] getSupportedFileExtensions(boolean isLoadOnly) {
-		String[] ret = {"net", "xml"};
-		return ret;
 	}
 
 	/* (non-Javadoc)

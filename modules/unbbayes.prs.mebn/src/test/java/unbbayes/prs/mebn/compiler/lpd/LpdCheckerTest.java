@@ -36,7 +36,7 @@ public class LpdCheckerTest {
 
 	private static final Set<String> NO_PLUGINS = Collections.emptySet();
 
-	/** loaded once: it takes most of a test's time */
+	/** loaded once, and not changed by any test */
 	private static ResidentNode danger;
 
 	private Locale locale;
@@ -53,13 +53,9 @@ public class LpdCheckerTest {
 		Locale.setDefault(locale);
 	}
 
-	private static ResidentNode node(String name) throws Exception {
-		for (ResidentNode node : LpdParserTest.scripts()) {
-			if (node.getName().equals(name) && node.getMFrag().getMultiEntityBayesianNetwork().getDomainResidentNode("HarmPotential") != null) {
-				return node;
-			}
-		}
-		throw new AssertionError("no " + name);
+	/** A new load of StarTrek's DangerToSelf. */
+	private static ResidentNode loadDanger() throws Exception {
+		return UbfIO.getInstance().loadMebn(new File("../../examples/mebn/StarTrek/StarTrek.ubf")).getDomainResidentNode("DangerToSelf");
 	}
 
 	/** Checks the messages, and that the compiler refuses the script too. */
@@ -75,7 +71,7 @@ public class LpdCheckerTest {
 	/** StarTrek's DangerToSelf has the parents HarmPotential(st,t) and OperatorSpecies(st), and the states Un, Hi, Medium and Low. */
 	private static ResidentNode danger() throws Exception {
 		if (danger == null) {
-			danger = node("DangerToSelf");
+			danger = loadDanger();
 		}
 		return danger;
 	}
@@ -191,7 +187,7 @@ public class LpdCheckerTest {
 	/** A parent without arguments matches any name, so a made-up name is right there: an MFrag without variables has no other. */
 	@Test
 	public void anyNameMatchesAParentWithoutArguments() throws Exception {
-		ResidentNode node = UbfIO.getInstance().loadMebn(new File("../../examples/mebn/StarTrek/StarTrek.ubf")).getDomainResidentNode("DangerToSelf");
+		ResidentNode node = loadDanger();
 		MFrag mfrag = node.getMFrag();
 		ResidentNode alert = new ResidentNode("Alert", mfrag);
 		alert.addPossibleValueLink(mfrag.getMultiEntityBayesianNetwork().getBooleanStatesEntityContainer().getTrueStateEntity());
@@ -211,6 +207,33 @@ public class LpdCheckerTest {
 			assertTrue(script, LpdParserTest.compiles(node, script));
 			assertEquals(script, 1, LpdChecker.warnings(script, node).size());
 		}
+	}
+
+	/** Such a comparison is always false (#3181); {@code UnmatchedParentTableTest} compares this with the tables. */
+	@Test
+	public void anAnyThatNeverMatchesAParentIsAWarning() throws Exception {
+		String species = "OperatorSpecies = Klingon";
+		warnings("if any t have ( " + species + " ) [ Un = 1 ] else [ Un = 1 ]",
+				"Line 1, column 17: 'OperatorSpecies' needs 'st' after \"any\". Without it, this comparison is always false.");
+		warnings("if all s have ( HarmPotential(st,t) = true ) [ Un = 1 ] else [ Un = 1 ]", "Line 1, column 17: 'HarmPotential(st,t)' needs one of "
+				+ "these variables after \"all\": st, t. Without one, this comparison is always false.");
+		// the parent on the right, one warning for a parent that is there twice, and each "if" on its own
+		assertEquals(1, LpdChecker.warnings("if any t have ( HarmPotential = true & " + species + " | " + species + " ) [ Un = 1 ] else [ Un = 1 ]",
+				danger()).size());
+		assertEquals(2, LpdChecker.warnings("if any t have ( " + species + " ) [ Un = 1 ] else if any s have ( " + species + " ) [ Un = 1 ] else [ Un = 1 ]",
+				danger()).size());
+		// the nested "if" has the variable, the one around it doesn't, and the other way round
+		String nested = "if any %s have ( " + species + " ) [ if any %s have ( " + species + " ) [ Un = 1 ] else [ Un = 1 ] ] else [ Un = 1 ]";
+		assertEquals(17, LpdChecker.warnings(String.format(nested, "t", "st"), danger()).get(0).getColumn());
+		assertTrue(LpdChecker.warnings(String.format(nested, "st", "t"), danger()).get(0).getColumn() > 40);
+		warnings(when("HarmPotential = true & " + species));
+		warnings("if any t.st have ( " + species + " ) [ Un = 1 ] else [ Un = 1 ]");
+		// a name that is not a variable has its own warning, and is probably the missing one
+		assertEquals(Code.UNKNOWN_VARIABLE, LpdChecker.warnings("if any t.ts have ( " + species + " ) [ Un = 1 ] else [ Un = 1 ]", danger()).get(0).getCode());
+		assertEquals(1, LpdChecker.warnings("if any t.ts have ( " + species + " ) [ Un = 1 ] else [ Un = 1 ]", danger()).size());
+		Locale.setDefault(new Locale("pt", "BR"));
+		assertTrue(LpdChecker.warnings("if any t have ( " + species + " ) [ Un = 1 ] else [ Un = 1 ]", danger()).get(0).getMessage()
+				.startsWith("Linha 1, coluna 17: 'OperatorSpecies' precisa de 'st' depois de \"any\"."));
 	}
 
 	/** In Turkish, the lowercase of "I" is not "i", so a state written in another case must not depend on the computer's language. */

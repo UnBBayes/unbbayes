@@ -37,6 +37,8 @@ Each run writes `light/` and `dark/` folders. Pages show the one that matches th
   `shots.run`) through `JAVA_TOOL_OPTIONS`. The run folder defaults to the dialog's, `<name>-learned-seed<seed>` next to the
   MTheory, and the scenario's earlier run there is removed first. Pictures: `docs/assets/tutorials/mebn-learning-gui` and
   `mebn-learning-gui-pt`.
+- `MebnLearningWindow.java`: the MEBN Learning window (#3017) through its real menu item: the start page without and with the learning
+  program, then each run of its list opened. The class comment says what it needs.
 - `McpOpenedNetwork.java`: a network opened, compiled and (with `MCP_EVIDENCE="Node=state,..."`) given evidence, for the MCP tutorial (#1432).
 - `HelpMenuShots.java`: the Help menu (#449).
 - `ToolsMenuShots.java`: the Tools menu with the icons of the plug-ins in `UNBBAYES_HOME` (#1806), for before and after shots of plug-in icons. `-Dshots.menu=samplingMenu` (through `JAVA_TOOL_OPTIONS`) shoots the Sampling menu instead (#1807). A submenu works too: `-Dshots.menu=newMenu` shoots File > New (#1808).

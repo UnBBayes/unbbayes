@@ -45,6 +45,15 @@ final class LogPosterior {
 	 *         whose table isn't in exactly one clique
 	 */
 	static LogPosterior of(ProbabilisticNetwork net, ProbabilisticNode query) {
+		return of(net, query, java.util.Collections.<Node>emptySet());
+	}
+
+	/**
+	 * As {@link #of(ProbabilisticNetwork, ProbabilisticNode)}, for a network that may have findings of the kind "not this state".
+	 *
+	 * @param negative the nodes whose finding rules out its state instead of the others
+	 */
+	static LogPosterior of(ProbabilisticNetwork net, ProbabilisticNode query, Set<Node> negative) {
 		if (net.getJunctionTree() == null) {
 			throw new IllegalStateException("the network has no junction tree");
 		}
@@ -92,8 +101,9 @@ final class LogPosterior {
 			}
 			if (p.hasEvidence()) {
 				Table observed = new Table(new int[] { id.get(n) }, new int[] { n.getStatesSize() });
-				Arrays.fill(observed.x, Double.NEGATIVE_INFINITY);
-				observed.x[p.getEvidence()] = 0;
+				boolean not = negative.contains(n);
+				Arrays.fill(observed.x, not ? 0 : Double.NEGATIVE_INFINITY);
+				observed.x[p.getEvidence()] = not ? Double.NEGATIVE_INFINITY : 0;
 				for (Clique c : cliques) {
 					if (c.getNodes().contains(n)) {
 						table.get(c).multiply(observed);

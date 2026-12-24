@@ -18,10 +18,8 @@ import java.beans.PropertyChangeEvent;
 import java.beans.PropertyChangeListener;
 import java.io.File;
 import java.io.IOException;
-import java.util.EventObject;
 import java.util.ResourceBundle;
 import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 import javax.swing.Icon;
 import javax.swing.JButton;
@@ -39,11 +37,13 @@ import unbbayes.controller.ConfigurationsController;
 import unbbayes.controller.IconController;
 import unbbayes.controller.mebn.IMEBNMediator;
 import unbbayes.controller.mebn.MEBNController;
+import unbbayes.controller.mebn.ModelController;
 import unbbayes.gui.EvidenceTree;
 import unbbayes.gui.NetworkWindow;
 import unbbayes.gui.mebn.auxiliary.ButtonLabel;
 import unbbayes.gui.mebn.auxiliary.FocusListenerTextField;
 import unbbayes.gui.mebn.auxiliary.MebnToolkit;
+import unbbayes.gui.mebn.auxiliary.NameRule;
 import unbbayes.gui.mebn.extension.editor.IMEBNEditionPanelBuilder;
 import unbbayes.gui.mebn.extension.editor.IMEBNEditionPanelPluginManager;
 import unbbayes.gui.mebn.extension.editor.MEBNEditionPanelPluginManager;
@@ -100,6 +100,9 @@ public class MEBNNetworkWindow extends NetworkWindow {
 	/** This is the context for UnBBayes' plugin framework */
 	private IMEBNEditionPanelPluginManager pluginManager = MEBNEditionPanelPluginManager.newInstance(false);	// instantiate, do not initialize
 
+	/** A field, because the holder of the plug-ins has only a weak reference to it, so that a closed window can be freed. */
+	private final transient UnBBayesPluginContextHolder.OnReloadActionListener reloadTabs = event -> reloadMEBNEditionTabs();
+
 	private JScrollPane pluginDistributionScrollPane;
 	
 	private JToolBar pluginDistributionBar;
@@ -130,6 +133,22 @@ public class MEBNNetworkWindow extends NetworkWindow {
 	 */
 	public MEBNNetworkWindow(Network net) {
 		this();
+		build((MultiEntityBayesianNetwork) net, null);
+	}
+
+	/**
+	 * A window that is never shown (#2877). It holds the classic views, such as the MTheory view, the table windows and
+	 * the options, for another editor of the same model. It has no plug-in tabs, because nobody would see them.
+	 *
+	 * @param modelController the other editor's: both then have one knowledge base and one algorithm
+	 */
+	protected MEBNNetworkWindow(ModelController modelController) {
+		this();
+		build(modelController.getModel(), modelController);
+	}
+
+	/** @param shared another editor's model controller; null for a window of its own, which is shown and has plug-in tabs */
+	private void build(MultiEntityBayesianNetwork net, ModelController shared) {
 		this.setModuleName(net.getName());
 		this.setTitle(net.getName());
 		this.setName(this.getName());
@@ -190,7 +209,7 @@ public class MEBNNetworkWindow extends NetworkWindow {
 
 		// instancia variaveis de instancia
 		this.setGraphViewport(new JViewport());
-		this.setController(new MEBNController((MultiEntityBayesianNetwork) net, this));
+		this.setController(shared == null ? new MEBNController(net, this) : new MEBNController(shared, this));
 		this.setMebnEditionPane(((MEBNController)this.getController()).getMebnEditionPane());
 		
 		this.setModuleName(this.resource.getString("MEBNModuleName"));
@@ -232,16 +251,16 @@ public class MEBNNetworkWindow extends NetworkWindow {
 		this.getMebnEditionPane().getGraphPanel().setBottomComponent(this.getJspGraph());
 		this.getCardLayout().show(getMainContentPane(), MEBN_PANE_MEBN_EDITION_PANE);
 
+		if (shared != null) {
+			return;
+		}
+
 		setVisible(true);
 		this.getGraphPane().update();
 		
 		// add a listener to reload tabs when "reload plugins" button is pressed
 		try {
-			this.getPluginManager().getPluginContextHolder().addListener(new UnBBayesPluginContextHolder.OnReloadActionListener() {
-				public void onReload(EventObject eventObject) {
-					reloadMEBNEditionTabs();	// only reload tabs.
-				}
-			});
+			this.getPluginManager().getPluginContextHolder().addWeakListener(reloadTabs);
 		} catch (Throwable t) {
 			t.printStackTrace();
 		}
@@ -506,7 +525,7 @@ public class MEBNNetworkWindow extends NetworkWindow {
       				if ((e.getKeyCode() == KeyEvent.VK_ENTER) && (getPluginNodeNameTextField().getText().length()>0)) {
       					try {
       						String name = getPluginNodeNameTextField().getText(0,getPluginNodeNameTextField().getText().length());
-      						Matcher matcher = Pattern.compile("[a-zA-Z_0-9]*").matcher(name);
+      						Matcher matcher = NameRule.PATTERN.matcher(name);
       						if (matcher.matches()) {
       							// update name
       							nodeAux.setName(name);
@@ -526,10 +545,7 @@ public class MEBNNetworkWindow extends NetworkWindow {
       							getPluginNodeNameTextField().setBackground(MebnToolkit.getColorTextFieldError());
 //      							getPluginNodeNameTextField().setForeground(Color.WHITE);
       							getPluginNodeNameTextField().selectAll();
-      							JOptionPane.showMessageDialog(MEBNNetworkWindow.this,
-      									resource.getString("nameError"),
-      									resource.getString("nameException"),
-      									JOptionPane.ERROR_MESSAGE);
+      							NameRule.showError(MEBNNetworkWindow.this, name, resource);
       						}
       					}
       					catch (javax.swing.text.BadLocationException ble) {
@@ -547,7 +563,7 @@ public class MEBNNetworkWindow extends NetworkWindow {
       			public void keyReleased(KeyEvent e){
       				try{
       						String name = getPluginNodeNameTextField().getText(0,getPluginNodeNameTextField().getText().length());
-      						Matcher matcher = Pattern.compile("[a-zA-Z_0-9]*").matcher(name);
+      						Matcher matcher = NameRule.PATTERN.matcher(name);
     						if (!matcher.matches()) {
     							getPluginNodeNameTextField().setBackground(MebnToolkit.getColorTextFieldError());
 //    							getPluginNodeNameTextField().setForeground(Color.WHITE);
