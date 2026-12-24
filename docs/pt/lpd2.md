@@ -1,12 +1,16 @@
-# LPD 2: escreva uma tabela MEBN que conta e compara
+# Tabelas MEBN em LPD 2: conte e compare os pais
 
 A tabela de probabilidades de um nó residente é um script, chamado **LPD** (distribuição de probabilidade local). A partir do MEBN
 1.25.0, você pode escrevê-lo em **LPD 2**, uma nova versão da linguagem. Ela conta pais, compara contagens e diz exatamente de qual
 pai se trata.
 
-*In English: [LPD 2: write a MEBN table that counts and compares](../user-guide/lpd2.md).*
+*In English: [MEBN tables in LPD 2: count and compare the parents](../user-guide/lpd2.md).*
 
 <!-- tutorial-test: unbbayes.docs.Lpd2PageTest -->
+
+!!! success "Verificado por um teste"
+    Todos os scripts desta página são compilados para o modelo de exemplo a cada build, por
+    [`Lpd2PageTest`](../../modules/unbbayes.prs.mebn/src/test/java/unbbayes/docs/Lpd2PageTest.java).
 
 **Seus scripts antigos não mudam.** Um script só está em LPD 2 se a primeira palavra dele é `lpd2`. Todos os outros mantêm o
 significado, e um modelo pode ter os dois.

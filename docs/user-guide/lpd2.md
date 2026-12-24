@@ -1,11 +1,15 @@
-# LPD 2: write a MEBN table that counts and compares
+# MEBN tables in LPD 2: count and compare the parents
 
 The probability table of a resident node is a script, called an **LPD** (local probability distribution). From MEBN 1.25.0 you can
 write it in **LPD 2**, a new version of the language. It can count parents, compare counts, and say exactly which parent it means.
 
-*Em português: [LPD 2: escreva uma tabela MEBN que conta e compara](../pt/lpd2.md).*
+*Em português: [Tabelas MEBN em LPD 2: conte e compare os pais](../pt/lpd2.md).*
 
 <!-- tutorial-test: unbbayes.docs.Lpd2PageTest -->
+
+!!! success "Checked by a test"
+    Every script on this page is compiled for the example model on each build, by
+    [`Lpd2PageTest`](../../modules/unbbayes.prs.mebn/src/test/java/unbbayes/docs/Lpd2PageTest.java).
 
 **Your old scripts don't change.** A script is in LPD 2 only if its first word is `lpd2`. All others keep their meaning, and one model
 can have both.
