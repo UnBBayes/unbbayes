@@ -176,6 +176,25 @@ public class AssistantPanelTest {
 		}
 	}
 
+	/** With Other, the note names the address in the field as it is typed, and never says "null" (#3353). */
+	@Test
+	public void theCloudNoteFollowsTheTypedAddress() throws Exception {
+		AssistantPanel panel = panel(folder.newFolder());
+		SwingUtilities.invokeAndWait(() -> {
+			panel.selectProviderForTest(Provider.CUSTOM);
+			assertTrue(panel.setupTextsForTest(), panel.setupTextsForTest().contains("are sent to the address you type."));
+			for (String partial : new String[] { "h", "https:", "https://", "my address" }) {
+				panel.urlFieldForTest().setText(partial);
+				assertFalse(partial, panel.setupTextsForTest().contains("null"));
+				assertTrue(partial, panel.setupTextsForTest().contains("the address you type"));
+			}
+			panel.urlFieldForTest().setText("https://models.example.org/v1");
+			assertTrue(panel.setupTextsForTest(), panel.setupTextsForTest().contains("are sent to models.example.org."));
+			panel.selectProviderForTest(Provider.OLLAMA);
+			assertTrue(panel.setupTextsForTest(), panel.setupTextsForTest().contains("Runs on this computer"));
+		});
+	}
+
 	/** Both of Google's rules show whenever Gemini is selected, before a key can be saved (#2906). */
 	@Test
 	public void geminiShowsGooglesRulesBeforeAKeyIsSaved() throws Exception {

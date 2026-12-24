@@ -95,6 +95,12 @@
 							<!-- file names as copied by maven-dependency-plugin (jpf-1.5-SNAPSHOT.jar, not a timestamp) -->
 							<useUniqueVersions>false</useUniqueVersions>
 						</manifest>
+						<manifestEntries>
+							<!-- added to the libraries: the UnBBayes Learning plug-in, if it is there (#1008). The downloads
+							     carry it (tools/release/mcp/add-learning.sh). Java skips a file that is missing, and the
+							     server then has no learning tools. -->
+							<Class-Path>lib/unbbayes.learning.jar</Class-Path>
+						</manifestEntries>
 					</archive>
 				</configuration>
 			</plugin>

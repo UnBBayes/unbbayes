@@ -103,6 +103,10 @@ the server finds with `ServiceLoader`. The core never imports the Learning modul
    every package we ship: the desktop extension, the npm/npx launcher and the container image
    bundle the Learning jar, so learning tools appear there out of the box. Only Maven-library users
    add the jar themselves, and the README says so. C (the learners in the core) stays a 2.x idea.
+   **Built (#1008):** the five zips and the desktop extension have the published plug-in as `lib/unbbayes.learning.jar`. The
+   manifest of `unbbayes-mcp.jar` names that file in its `Class-Path`, and Java ignores the entry where the file is missing,
+   as it is for Maven users. The core's plug-in folder (`lib/plugins`) isn't used. There is no npm launcher or container
+   image yet; one that is made later must call `tools/release/mcp/add-learning.sh` too.
 2. **Two limits:** 30 s for inference and `--learn-timeout-seconds` (default 120) for learning.
    **Built (#736):** the learning limit is the session's, and the learner stops at it with the action's own
    `timeout`. The server's limit for such a call is `--timeout-seconds` plus `--learn-timeout-seconds` for each

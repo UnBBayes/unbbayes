@@ -318,14 +318,20 @@ endereço do túnel terminado em `/mcp` e o token. Antes disso:
 ## Aprender com dados
 
 `load_data`, `learn_network` e `fit_cpts` precisam do plug-in UnBBayes Learning. O servidor as oferece quando o jar dele está no
-class path. Sem ele, elas não aparecem na lista de ferramentas, e as instruções do servidor dizem o motivo ao assistente. Os
-arquivos da 1.4.0 já trazem o jar. Para acrescentá-lo você mesmo, pegue `unbbayes.learning-1.17.0-dist.zip` na
-[página da versão](https://github.com/UnBBayes/unbbayes/releases/tag/learning-v1.17.0), ponha o
-`unbbayes.learning-1.17.0.jar` dele ao lado do `unbbayes-mcp.jar` e inicie o servidor assim (no Windows, `;` no lugar de `:`):
+class path. Sem ele, elas não aparecem na lista de ferramentas, e as instruções do servidor dizem o motivo ao assistente.
+
+**Os arquivos para baixar já o trazem a partir da 1.4.0:** cada zip e a extensão do Claude Desktop têm o
+`lib/unbbayes.learning.jar`, e não há nada a configurar. Um servidor compilado do código-fonte não o tem. Acrescente-o à pasta
+`lib` da compilação (o comando baixa o plug-in publicado e confere o SHA-256) e inicie o servidor como sempre:
 
 ```sh
-java -Djava.awt.headless=true -cp unbbayes-mcp.jar:unbbayes.learning-1.17.0.jar unbbayes.mcp.McpMain --root /path/to/networks
+tools/release/mcp/add-learning.sh mcp/target/lib
 ```
+
+À mão, pegue `unbbayes.learning-1.17.0-dist.zip` na
+[página da versão](https://github.com/UnBBayes/unbbayes/releases/tag/learning-v1.17.0) e salve o
+`unbbayes.learning-1.17.0.jar` dele como `unbbayes.learning.jar` na pasta `lib` ao lado do `unbbayes-mcp.jar`. O nome
+importa: o `unbbayes-mcp.jar` procura esse arquivo. Para ficar sem as ferramentas de aprendizado, apague-o.
 
 O [passo 11 do tutorial](tutorial-mcp.md#11-aprenda-com-dados) tem um exemplo.
 

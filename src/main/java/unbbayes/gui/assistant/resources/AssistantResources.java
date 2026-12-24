@@ -26,6 +26,7 @@ public class AssistantResources extends ListResourceBundle {
 			{ "keyNote", "Saved only on this computer, in {0}, readable by you only." },
 			{ "localNote", "Runs on this computer: your network and questions stay here." },
 			{ "cloudNote", "Cloud service: your questions and the network''s names and numbers are sent to {0}." },
+			{ "typedAddress", "the address you type" },
 			{ "ollamaRunning", "Ollama is running with: {0}" },
 			{ "ollamaNoModel", "Ollama is running but has no model yet. In a terminal: ollama pull qwen3.5:9b" },
 			{ "ollamaMissing", "Ollama is not running on this computer." },
