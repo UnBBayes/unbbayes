@@ -38,7 +38,7 @@ public interface EditorContext {
 	void selectNode(Node node);
 
 	/**
-	 * Puts a new node in the current MFrag and selects it. A resident node keeps the name it was made with. A plug-in's
+	 * Puts a new node in the current MFrag and selects it. A tab above the editor, the map or an answer makes way for the canvas. A resident node keeps the name it was made with. A plug-in's
 	 * node gets this context and is told of its MFrag, as when the user draws one.
 	 *
 	 * @param node a node that is in no MFrag yet: a plug-in's, or a resident, input or context node or a variable that was
@@ -77,7 +77,7 @@ public interface EditorContext {
 
 	/**
 	 * Shows a note above the canvas until the user dismisses it, for what must not be missed, such as a part of a command that
-	 * couldn't be done. There is one note at a time: a new one takes the place of the one before it.
+	 * couldn't be done. A tab above the editor, the map or an answer makes way for it. There is one note at a time: a new one takes the place of the one before it.
 	 *
 	 * @param lead what happened, in one sentence; it is shown in bold. Null takes the note away
 	 * @param text the rest, or null
