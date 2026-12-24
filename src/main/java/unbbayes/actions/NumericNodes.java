@@ -34,6 +34,10 @@ final class NumericNodes {
 		return node instanceof ProbabilisticNode ? ((ProbabilisticNode) node).getNumericPart() : null;
 	}
 
+	static boolean isNumber(Node node) {
+		return part(node) != null && part(node).isNumeric();
+	}
+
 	static boolean anyIn(ProbabilisticNetwork network) {
 		for (Node node : network.getNodes()) {
 			if (part(node) != null) {
@@ -47,7 +51,7 @@ final class NumericNodes {
 	static Map<Node, List<String>> bins(ProbabilisticNetwork network) {
 		Map<Node, List<String>> bins = new IdentityHashMap<Node, List<String>>();
 		for (Node node : network.getNodes()) {
-			if (part(node) != null && part(node).isNumeric()) {
+			if (isNumber(node)) {
 				bins.put(node, NetworkSession.states(node));
 			}
 		}
@@ -80,7 +84,7 @@ final class NumericNodes {
 
 	/** Refuses to edit the states of a number: they are its bins. */
 	static void requireOwnStates(Node node) throws ActionException {
-		if (part(node) != null && part(node).isNumeric()) {
+		if (isNumber(node)) {
 			throw new ActionException(ActionException.UNSUPPORTED_NODE, node.getName()
 					+ " is a number: its states are its bins, " + part(node).getEdges() + ", so they can't be edited");
 		}

@@ -53,8 +53,6 @@ public class NumericNodesTest extends ActionTestSupport {
 				Arrays.asList("on", "off"), ParentTypes.of(Collections.singletonMap("Temp", NumericType.REAL),
 						Collections.<String, List<String>>emptyMap()))));
 		NumericTables.compute(session.getNetwork());
-		session.markTableSet(node("Temp"));
-		session.markTableSet(node("Alarm"));
 		session.getUndoManager().discardAllEdits();
 	}
 
@@ -114,6 +112,27 @@ public class NumericNodesTest extends ActionTestSupport {
 		assertFalse(bin.equals(node("Temp").getStateAt(0)));
 		assertTrue(data.toString(), data.getJSONArray("notes").getString(0).startsWith("Removed the evidence on Temp"));
 		assertEquals(0.9, posterior(ok("query", "{'targets': ['Alarm']}"), "Alarm")[0], 1e-5);
+	}
+
+	/** Evidence with one weight per bin means the bins it was entered for: it goes when they move, also by undo and redo. */
+	@Test
+	public void weightsBelongToTheirBins() {
+		String weights = "'weights': [0, 1, 0, 0]}";
+		for (String finding : new String[] { "{'likelihood': [0, 1, 0, 0]}", "{'soft': [0.1, 0.7, 0.1, 0.1]}",
+				"{'conditional': [{'given': {'Hot': 'yes'}, " + weights + ", {'given': {'Hot': 'no'}, " + weights + "]}" }) {
+			String evidence = "{'evidence': {'Temp': " + finding + "}}";
+			ok("set_evidence", evidence);
+			ok("rename_node", "{'name': 'Hot', 'new_name': 'Summer'}");
+			ok("rename_node", "{'name': 'Summer', 'new_name': 'Hot'}");
+			assertEquals("the bins are the same", 1, session.getEvidence().size());
+			JSONObject data = step("set_cpt", "{'node': 'Hot', 'probabilities': [0.9, 0.1]}");
+			assertTrue(finding, session.getEvidence().isEmpty());
+			assertTrue(data.toString(), data.getJSONArray("notes").getString(0).contains("the bins of Temp have moved since"));
+
+			ok("set_evidence", evidence); // for the new bins
+			ok("undo", null);
+			assertTrue(finding + " after undo", session.getEvidence().isEmpty());
+		}
 	}
 
 	@Test
@@ -216,6 +235,7 @@ public class NumericNodesTest extends ActionTestSupport {
 	/** An inverse gives the same network back; removing a node with a distribution has none, as no action can set one. */
 	@Test
 	public void inverses() {
+		ok("set_cpt", "{'node': 'Hot', 'probabilities': [0.6, 0.4]}"); // the first change clears the calculated tables' flags
 		for (String[] call : new String[][] { { "set_cpt", "{'node': 'Hot', 'probabilities': [0.9, 0.1]}" },
 				{ "add_edge", "{'from': 'Extra', 'to': 'Temp'}" }, { "rename_node", "{'name': 'Temp', 'new_name': 'T'}" },
 				{ "set_states", "{'name': 'Hot', 'states': ['no', 'yes']}" }, { "set_states", "{'name': 'Hot', 'states': ['yes', 'no', 'x']}" } }) {

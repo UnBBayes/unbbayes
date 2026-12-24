@@ -102,9 +102,9 @@ public class NetworkSession {
 	private int learnTimeoutSeconds = DEFAULT_LEARN_TIMEOUT_SECONDS;
 
 	private final LinkedHashMap<String, Finding> evidence = new LinkedHashMap<String, Finding>();
-	/** Chance nodes whose table is still the default made by add_node or a resize. */
 	/** see {@link #takeNotes()} */
 	private final List<String> notes = new ArrayList<String>();
+	/** Chance nodes whose table is still the default made by add_node or a resize. */
 	private final Set<Node> defaultTables = Collections.newSetFromMap(new IdentityHashMap<Node, Boolean>());
 	/** Where the numbers of each chance node's table came from (#735); kept by node identity. */
 	private final Map<Node, Provenance> provenance = new IdentityHashMap<Node, Provenance>();
@@ -652,7 +652,7 @@ public class NetworkSession {
 		invalidate();
 		UndoableEdit step = NumericNodes.follow(this, edit, parts);
 		if (step != edit) {
-			notes.addAll(pruneEvidence()); // a finding on a bin that is gone
+			notes.addAll(pruneEvidence()); // a finding on bins that are gone
 		}
 		recordKeepingTree(step);
 	}
@@ -1050,7 +1050,8 @@ public class NetworkSession {
 
 	/** Sets the finding on a node, replacing any earlier one; the caller has checked it. */
 	void putEvidence(String node, Finding finding) {
-		evidence.put(node, finding);
+		Node on = network == null ? null : network.getNode(node);
+		evidence.put(node, on == null ? finding : finding.on(on));
 	}
 
 	/** Removes the finding on a node; true if there was one. */
