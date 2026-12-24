@@ -55,9 +55,13 @@ import unbbayes.prs.mebn.entity.ObjectEntityInstance;
  * state's name is not case-sensitive, and any other name is a variable of the script. A variable is known from its entry on, and inside
  * the {@code if}s nested after it.</p>
  *
- * <p>Two kinds of script that the compiler accepts are errors here, because they can't give a table or a number:
- * a name without a value in a {@code MIN} or {@code MAX} after an argument such as {@code CARDINALITY}, which fails later, when the table
- * is filled; and text in a {@code MIN} or {@code MAX} that only a variable gets.</p>
+ * <p>Three kinds of script that the compiler accepts are errors here:</p>
+ * <ul>
+ * <li>a name without a value in a {@code MIN} or {@code MAX} after an argument such as {@code CARDINALITY}, which fails later, when the
+ * table is filled;</li>
+ * <li>text in a {@code MIN} or {@code MAX} that only a variable gets, which can't give a number;</li>
+ * <li>a name without a value as an argument of a plug-in's function: the function gets a null and can't tell which name it was.</li>
+ * </ul>
  *
  * <p>It does not check values: that probabilities are not negative and add up to 1 depends on the evaluation.</p>
  */
@@ -70,7 +74,7 @@ public final class LpdChecker {
 	private static final class Scope {
 		final Scope outer;
 		final Map<String, Boolean> variables = new HashMap<String, Boolean>();
-		/** the states given a probability so far, in lower case */
+		/** the states given a probability so far, as written */
 		final Set<String> states = new LinkedHashSet<String>();
 
 		Scope(Scope outer) {
@@ -153,7 +157,7 @@ public final class LpdChecker {
 			}
 			if (state) {
 				number(entry.value, scope);
-				scope.states.add(entry.name.toLowerCase());
+				scope.states.add(entry.name);
 			} else {
 				scope.variables.put(entry.name, value(entry.value, scope));
 			}
@@ -177,7 +181,7 @@ public final class LpdChecker {
 		if (e instanceof NameValue) {
 			String name = ((NameValue) e).name;
 			Boolean text = scope.variable(name);
-			if (text == null && !scope.states.contains(name.toLowerCase())) {
+			if (text == null && ignoringCase(scope.states, name) == null) {
 				String similar = scope.similar(name);
 				error(Code.UNDECLARED_VALUE, e, "UndeclaredValue", name, similar == null ? "" : didYouMean(similar));
 			}

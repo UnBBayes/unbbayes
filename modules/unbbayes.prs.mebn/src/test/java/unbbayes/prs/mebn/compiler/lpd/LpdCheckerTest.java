@@ -153,6 +153,21 @@ public class LpdCheckerTest {
 		assertEquals(Code.UNDECLARED_VALUE, LpdChecker.check(script, danger(), NO_PLUGINS).get(0).getCode());
 	}
 
+	/** In Turkish, the lowercase of "I" is not "i", so a state written in another case must not depend on the computer's language. */
+	@Test
+	public void statesDoNotDependOnTheComputersLanguage() throws Exception {
+		Locale.setDefault(new Locale("tr", "TR"));
+		String script = "[ Hi = .2, Un = 1 - HI ]";
+		assertTrue(LpdParserTest.compiles(danger(), script));
+		assertEquals(Collections.emptyList(), LpdChecker.check(script, danger(), NO_PLUGINS));
+	}
+
+	@Test
+	public void aPluginsFunctionNeedsArgumentsWithAValue() throws Exception {
+		assertEquals(Code.UNDECLARED_VALUE,
+				LpdChecker.check("[ Un = normal(z; .5) ]", danger(), Collections.singleton("normal")).get(0).getCode());
+	}
+
 	@Test
 	public void messagesInPortuguese() throws Exception {
 		Locale.setDefault(new Locale("pt", "BR"));
