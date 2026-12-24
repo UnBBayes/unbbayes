@@ -187,10 +187,11 @@ docs are not counted.
   (`python3 tools/release/set_versions.py tools/release/versions.txt --suffix=-SNAPSHOT`).
   Run it after every change to `versions.txt`: the Build fails when a pom's own version is not
   its `versions.txt` number (`--check-poms`, #2874).
-  **From the first release after Core 4.52.0's cut**, a feature or a bug fix adds a small
-  file in `release-notes/` instead of editing these files (#2797; `release-notes/README.md`). Until then:
-  after a change that counts as a feature or a bug fix, add it to the
-  component's `RELEASE.txt` and raise its number in `versions.txt`. Before a
+- A pull request with a feature or a bug fix adds a small file in
+  `release-notes/`, for example `release-notes/unbbayes/2905.fix.md`, and
+  leaves `RELEASE.txt`, `changes.xml` and `versions.txt` alone (#2797;
+  `release-notes/README.md` has the format). The release step writes the
+  entries and works out the next version. Before a
   release, `tools/release/notes_check.py` lists the fixes merged since the last
   tag that have no line (README.txt, "CREATING A RELEASE", step 2b; #1101).
 - A plug-in that did not change keeps its number. Its ZIP is still rebuilt

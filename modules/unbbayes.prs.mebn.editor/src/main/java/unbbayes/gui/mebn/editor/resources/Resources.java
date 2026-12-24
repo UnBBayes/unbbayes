@@ -94,6 +94,17 @@ public class Resources extends ListResourceBundle {
 			{"deleted", "Deleted {0}."},
 			{"deleteMFrag", "Delete {0} and all its nodes? This can't be undone."},
 			{"notAModel", "This file has no MEBN model: {0}"},
+			{"topTabs", "The editor and the plug-ins"},
+			{"tabMTheory", "MTheory"},
+			{"tools", "Tools"},
+			{"toolSelect", "Select"},
+			{"classicOnly", "{0} works only in the classic editor."},
+			{"classicOnlyUnnamed", "A plug-in works only in the classic editor. It adds: {0}."},
+			{"openClassic", "Open in the classic editor"},
+			{"dismiss", "Dismiss"},
+			{"pluginFailed", "{0} couldn't be opened. The rest of the editor still works."},
+			{"pluginError", "The plug-in couldn't do this. The error output says why."},
+			{"editingPaused", "Editing is paused until the answer is ready."},
 		};
 	}
 }
