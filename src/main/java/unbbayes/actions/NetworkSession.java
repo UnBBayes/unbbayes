@@ -23,8 +23,8 @@ import org.json.JSONObject;
 
 import unbbayes.prs.INode;
 import unbbayes.prs.Node;
-import unbbayes.prs.bn.ImpossibleEvidenceException;
 import unbbayes.prs.bn.Clique;
+import unbbayes.prs.bn.ImpossibleEvidenceException;
 import unbbayes.prs.bn.JunctionTreeAlgorithm;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.ProbabilisticNode;
@@ -1363,7 +1363,7 @@ public class NetworkSession {
 			}
 			try {
 				algorithm.propagate();
-				JunctionTreeAlgorithm.checkEvidence(algorithm.getNetwork());
+				JunctionTreeAlgorithm.checkEvidence(algorithm);
 			} catch (RuntimeException e) {
 				throw impossible(e);
 			}
@@ -1450,7 +1450,7 @@ public class NetworkSession {
 			}
 			try {
 				algorithm.propagate();
-				JunctionTreeAlgorithm.checkEvidence(algorithm.getNetwork());
+				JunctionTreeAlgorithm.checkEvidence(algorithm);
 			} catch (RuntimeException e) {
 				throw impossible(e);
 			}

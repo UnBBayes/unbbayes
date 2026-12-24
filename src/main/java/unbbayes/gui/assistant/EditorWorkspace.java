@@ -31,6 +31,7 @@ import unbbayes.gui.GraphPane;
 import unbbayes.gui.NetworkWindow;
 import unbbayes.io.NetIO;
 import unbbayes.controller.SENController;
+import unbbayes.prs.bn.ImpossibleEvidenceException;
 import unbbayes.prs.bn.JunctionTreeAlgorithm;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.TreeVariable;
@@ -416,10 +417,15 @@ public class EditorWorkspace implements Workspace {
 		}
 		try {
 			sen.getInferenceAlgorithm().propagate();
-			JunctionTreeAlgorithm.checkEvidence(sen.getInferenceAlgorithm().getNetwork());
+			JunctionTreeAlgorithm.checkEvidence(sen.getInferenceAlgorithm());
 		} catch (Exception e) {
 			sen.getInferenceAlgorithm().reset(); // leave the window at the priors, not half-propagated
 			window.getEvidenceTree().updateTree(true);
+			if (e instanceof ImpossibleEvidenceException && ((ImpossibleEvidenceException) e).isTooImprobable()) {
+				throw new ActionException(ActionException.INVALID_ARGUMENTS,
+						"this evidence is too improbable to compute an answer",
+						"It may be possible, but its probability is too small for the engine. Use fewer findings.", e);
+			}
 			throw new ActionException(ActionException.INVALID_ARGUMENTS,
 					"this evidence is impossible in the network: " + e.getMessage(),
 					"Its probability is 0; choose other states.", e);

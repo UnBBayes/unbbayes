@@ -2,6 +2,8 @@ package unbbayes.gui;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotEquals;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 
 import java.awt.GraphicsEnvironment;
 import java.awt.Window;
@@ -27,6 +29,7 @@ import unbbayes.io.NetIO;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.TreeVariable;
+import unbbayes.util.extension.bn.inference.AbstractInferenceAlgorithm;
 
 /**
  * The compilation pane's "remove evidence" (of the selected node) and "reset beliefs"
@@ -260,6 +263,67 @@ public class LikelihoodEvidenceRetractGuiTest {
 					window.getController().removeEvidence(net.getNode("E"));
 					assertSameMarginals("after removing E", before, marginals(net, names));
 					assertNotEquals("the numbers include the findings again", texts.getString("statusWithoutFindings"), window.getStatus().getText());
+				} finally {
+					window.dispose();
+				}
+			}
+		});
+	}
+
+	/**
+	 * After findings that can't all be true, the user switches to an algorithm that doesn't use the junction tree, and
+	 * enters possible ones. The window must not show the message of the last propagation again, nor replace the numbers.
+	 */
+	@Test
+	public void anotherAlgorithmDoesNotGetTheMessage() throws Throwable {
+		Assume.assumeFalse("needs a display", GraphicsEnvironment.isHeadless());
+		final ProbabilisticNetwork net = loadAsia();
+		onEdt(new ThrowingRunnable() {
+			public void run() throws Exception {
+				final NetworkWindow window = new NetworkWindow(net);
+				final Runnable propagate = new Runnable() {
+					public void run() {
+						window.getController().propagate();
+					}
+				};
+				try {
+					if (!window.getController().compileNetwork()) {
+						throw new IllegalStateException("Could not compile " + net);
+					}
+					window.changeToPNCompilationPane();
+					final TreeVariable lung = (TreeVariable) net.getNode("L");
+					lung.addFinding(0);
+					((TreeVariable) net.getNode("E")).addFinding(1);
+					assertNotNull("the junction tree says that they can't all be true", messageOf(propagate));
+
+					window.getController().setInferenceAlgorithm(new AbstractInferenceAlgorithm() {
+						{
+							setNetwork(net);
+						}
+
+						public void run() {
+						}
+
+						public void reset() {
+						}
+
+						/** Stands for the sampling plug-ins: writes its numbers and leaves the junction tree alone. */
+						public void propagate() {
+							((TreeVariable) net.getNode("X")).setMarginalAt(0, .98f);
+						}
+
+						public String getName() {
+							return "sampling";
+						}
+
+						public String getDescription() {
+							return "sampling";
+						}
+					});
+					((TreeVariable) net.getNode("E")).resetEvidence();
+					lung.addFinding(0);
+					assertNull("no message", messageOf(propagate));
+					assertEquals("the algorithm's own number stays", .98f, ((TreeVariable) net.getNode("X")).getMarginalAt(0), 0f);
 				} finally {
 					window.dispose();
 				}

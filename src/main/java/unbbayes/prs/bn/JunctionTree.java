@@ -365,7 +365,10 @@ public class JunctionTree implements java.io.Serializable, IJunctionTree {
 		return getClass() == JunctionTree.class || this instanceof unbbayes.prs.id.JunctionTreeID;
 	}
 
-	/** After a propagation: true if the findings can't all be true, because they have probability 0 (#2923). */
+	/**
+	 * After a propagation: true if the total is 0. The findings can't all be true then, or a product of small numbers
+	 * became 0; {@link EvidenceSupport} tells which (#2923).
+	 */
 	boolean isEvidenceImpossible() {
 		return holdsProbabilities() && totalMantissa == 0 && !totalUnknown;
 	}

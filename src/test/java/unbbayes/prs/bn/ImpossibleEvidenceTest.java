@@ -9,12 +9,15 @@ import static org.junit.Assert.fail;
 import java.io.File;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Random;
 
 import org.junit.Before;
 import org.junit.Test;
 
 import unbbayes.io.NetIO;
+import unbbayes.prs.Edge;
 import unbbayes.prs.Node;
+import unbbayes.util.extension.bn.inference.AbstractInferenceAlgorithm;
 
 /**
  * Findings that can't all be true get a message, and never zeros; the findings stay, and removing the last one gives the
@@ -48,7 +51,7 @@ public class ImpossibleEvidenceTest {
 	private void assertImpossible() {
 		try {
 			algorithm.propagate();
-			JunctionTreeAlgorithm.checkEvidence(net);
+			JunctionTreeAlgorithm.checkEvidence(algorithm);
 			fail("impossible evidence was accepted");
 		} catch (ImpossibleEvidenceException e) {
 			assertFalse(e.isTooImprobable());
@@ -137,5 +140,120 @@ public class ImpossibleEvidenceTest {
 		algorithm.propagate();
 		assertEquals(Double.NEGATIVE_INFINITY, net.getJunctionTree().getLogN(), 0);
 		assertEquals(0, node("B").getMarginalAt(0) + node("B").getMarginalAt(1), 0);
+	}
+
+	/** The check for "can't all be true" agrees with the sum over all combinations of states, also with 0 in many tables. */
+	@Test
+	public void impossibleMeansNoCombinationOfStates() throws Exception {
+		int impossible = 0;
+		for (int seed = 1; seed <= 400; seed++) {
+			Random random = new Random(seed);
+			ProbabilisticNetwork random8 = InferenceHuntSupport.randomNet(seed, 8, 3, 2, 3);
+			for (Node n : random8.getNodes()) {
+				PotentialTable table = ((ProbabilisticNode) n).getProbabilityFunction();
+				for (int row = 0; row < table.tableSize(); row += n.getStatesSize()) {
+					if (random.nextInt(3) > 0) { // move the probability of one state to another
+						int from = random.nextInt(n.getStatesSize());
+						int to = (from + 1) % n.getStatesSize();
+						table.setValue(row + to, table.getValue(row + to) + table.getValue(row + from));
+						table.setValue(row + from, 0f);
+					}
+				}
+			}
+			double[] joint = InferenceHuntSupport.joint(random8);
+			new JunctionTreeAlgorithm(random8).run();
+			double[][] weights = new double[8][];
+			for (int i = 0; i < 8; i++) {
+				if (random.nextBoolean()) {
+					continue;
+				}
+				TreeVariable node = (TreeVariable) random8.getNodes().get(i);
+				int state = random.nextInt(node.getStatesSize());
+				boolean not = random.nextInt(4) == 0;
+				node.addFinding(state, not);
+				weights[i] = new double[node.getStatesSize()];
+				for (int s = 0; s < weights[i].length; s++) {
+					weights[i][s] = (s == state) != not ? 1 : 0;
+				}
+			}
+			boolean possible = InferenceHuntSupport.evidenceProb(random8, joint, weights) > 0;
+			assertEquals("seed " + seed, possible, EvidenceSupport.isPossible(random8, (JunctionTree) random8.getJunctionTree()));
+			impossible += possible ? 0 : 1;
+		}
+		assertTrue("both cases are tested: " + impossible, impossible > 50 && impossible < 350);
+	}
+
+	/** Eight possible findings whose products become 0 in a float: too improbable, never "can't all be true". */
+	@Test
+	public void possibleFindingsAreNotCalledImpossible() throws Exception {
+		ProbabilisticNetwork star = new ProbabilisticNetwork("star");
+		ProbabilisticNode root = addNode(star, "T", null, .5f, .5f);
+		for (int i = 0; i < 8; i++) {
+			float first = i < 4 ? .98f : 1e-12f;
+			float second = i < 4 ? 1e-12f : .98f;
+			addNode(star, "R" + i, root, first, 1 - first, second, 1 - second);
+		}
+		JunctionTreeAlgorithm starAlgorithm = new JunctionTreeAlgorithm(star);
+		starAlgorithm.run();
+		for (int i = 0; i < 8; i++) {
+			((TreeVariable) star.getNode("R" + i)).addFinding(0);
+		}
+		starAlgorithm.propagate();
+		try {
+			JunctionTreeAlgorithm.checkEvidence(starAlgorithm);
+			assertEquals("an answer has to be the right one", .5, root.getMarginalAt(0), TOLERANCE);
+		} catch (ImpossibleEvidenceException e) {
+			assertTrue(e.getMessage(), e.isTooImprobable());
+		}
+	}
+
+	private static ProbabilisticNode addNode(ProbabilisticNetwork network, String name, ProbabilisticNode parent,
+			float... cells) throws Exception {
+		ProbabilisticNode node = new ProbabilisticNode();
+		node.setName(name);
+		node.appendState("y");
+		node.appendState("n");
+		node.getProbabilityFunction().addVariable(node);
+		network.addNode(node);
+		if (parent != null) {
+			network.addEdge(new Edge(parent, node));
+		}
+		for (int i = 0; i < cells.length; i++) {
+			node.getProbabilityFunction().setValue(i, cells[i]);
+		}
+		return node;
+	}
+
+	/** Another algorithm on the same network must not get the message for the last total of the junction tree. */
+	@Test
+	public void anAlgorithmWithoutTheTreeIsNotChecked() {
+		node("L").addFinding(0);
+		node("E").addFinding(1);
+		assertImpossible();
+		JunctionTreeAlgorithm.checkEvidence(new SamplingStandIn(net));
+	}
+
+	/** Stands for the sampling plug-ins: uses the network, but not its junction tree. */
+	private static class SamplingStandIn extends AbstractInferenceAlgorithm {
+		SamplingStandIn(ProbabilisticNetwork network) {
+			setNetwork(network);
+		}
+
+		public void run() {
+		}
+
+		public void reset() {
+		}
+
+		public void propagate() {
+		}
+
+		public String getName() {
+			return "sampling";
+		}
+
+		public String getDescription() {
+			return "sampling";
+		}
 	}
 }

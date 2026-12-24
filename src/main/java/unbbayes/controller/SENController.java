@@ -293,7 +293,7 @@ public class SENController {
 //			// Finally propage evidence
 			clearNoAnswerStatus();
 			this.getInferenceAlgorithm().propagate();
-			JunctionTreeAlgorithm.checkEvidence(this.getInferenceAlgorithm().getNetwork());
+			JunctionTreeAlgorithm.checkEvidence(this.getInferenceAlgorithm());
 		} catch (Exception e) {
 			Debug.println(getClass(), "Error when propagating", e);
 			String message = e.getMessage();

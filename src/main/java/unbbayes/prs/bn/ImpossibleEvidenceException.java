@@ -1,8 +1,8 @@
 package unbbayes.prs.bn;
 
 /**
- * Thrown by {@link JunctionTreeAlgorithm#checkEvidence(unbbayes.prs.Graph)} when there is no answer to give for the
- * findings: they can't all be true, or together they are too improbable for the numbers of the engine (#2923). Before,
+ * Thrown by {@link JunctionTreeAlgorithm#checkEvidence(unbbayes.util.extension.bn.inference.IInferenceAlgorithm)} when
+ * there is no answer to give for the findings: they can't all be true, or together they are too improbable for the numbers of the engine (#2923). Before,
  * the network window showed only zeros, with no message.
  * <p>
  * The findings stay entered, so the user can remove or change one and propagate again. The probabilities of the other

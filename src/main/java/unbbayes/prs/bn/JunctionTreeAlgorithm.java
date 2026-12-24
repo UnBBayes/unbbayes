@@ -33,6 +33,7 @@ import unbbayes.util.Debug;
 import unbbayes.util.SetToolkit;
 import unbbayes.util.dseparation.impl.MSeparationUtility;
 import unbbayes.util.extension.bn.inference.IAlgorithmChainEntry;
+import unbbayes.util.extension.bn.inference.CPTMutualInformationAlgorithm;
 import unbbayes.util.extension.bn.inference.IInferenceAlgorithm;
 import unbbayes.util.extension.bn.inference.IInferenceAlgorithmListener;
 import unbbayes.util.extension.bn.inference.IMutualInformationAlgorithm;
@@ -3261,7 +3262,7 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 	 * <p>
 	 * It returns without a warning when there is no answer for the findings: every
 	 * probability is then 0 or NaN. If you show or use the numbers, call
-	 * {@link #checkEvidence(Graph)} after it (#2923).
+	 * {@link #checkEvidence(IInferenceAlgorithm)} after it (#2923).
 	 * 
 	 * @see unbbayes.util.extension.bn.inference.IInferenceAlgorithm#propagate()
 	 */
@@ -3328,11 +3329,21 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 	 * <p>
 	 * {@link #propagate()} itself doesn't throw: MEBN's headless queries, for one, answer such findings on their own.
 	 * 
-	 * @param network : the network that was propagated. Nothing happens if it has no junction tree, or one that a plug-in
-	 *            uses for other numbers than probabilities.
+	 * @param algorithm : the algorithm that has just propagated. Nothing happens if it didn't use a junction tree, such as
+	 *            a sampling algorithm: the network may still have the tree of an earlier one. Nor if a plug-in uses the
+	 *            tree for other numbers than probabilities.
 	 * @throws ImpossibleEvidenceException if there is no answer for these findings
 	 */
-	public static void checkEvidence(Graph network) {
+	public static void checkEvidence(IInferenceAlgorithm algorithm) {
+		if (algorithm instanceof ApproximateMutualInformationAlgorithmWrapper) {
+			algorithm = ((ApproximateMutualInformationAlgorithmWrapper) algorithm).getWrappedAlgorithm();
+		} else if (algorithm instanceof CPTMutualInformationAlgorithm) {
+			algorithm = ((CPTMutualInformationAlgorithm) algorithm).getWrappedObject();
+		}
+		if (!(algorithm instanceof JunctionTreeAlgorithm)) {
+			return;
+		}
+		Graph network = algorithm.getNetwork();
 		if (!(network instanceof SingleEntityNetwork)
 				|| !(((SingleEntityNetwork) network).getJunctionTree() instanceof JunctionTree)) {
 			return;
@@ -3341,6 +3352,10 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 		boolean tooImprobable = tree.isEvidenceTooImprobable();
 		if (!tooImprobable && !tree.isEvidenceImpossible()) {
 			return;
+		}
+		if (!tooImprobable) {
+			// a product of small numbers can become 0 too: say "can't all be true" only if that is certain
+			tooImprobable = EvidenceSupport.isPossible((SingleEntityNetwork) network, tree);
 		}
 		for (Node node : ((SingleEntityNetwork) network).getNodesCopy()) {
 			if (!(node instanceof TreeVariable)) {
