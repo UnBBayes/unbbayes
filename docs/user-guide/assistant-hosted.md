@@ -16,7 +16,7 @@ until you pick one.
 
     **On the free tier, don't use a network with private data.** Google uses what you send, and the answers, to improve its products, and
     human reviewers may read them. Google's terms say not to submit "sensitive, confidential, or personal
-    information" to it. With [Ollama](assistant.md#set-it-up), everything stays on your computer.
+    information" to it. With [Ollama](assistant.md#set-it-up) on your computer, everything stays there.
 
     The setup screen shows both notes when you choose Gemini.
 

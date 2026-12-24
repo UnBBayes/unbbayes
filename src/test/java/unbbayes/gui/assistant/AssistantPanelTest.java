@@ -167,7 +167,7 @@ public class AssistantPanelTest {
 			String texts = panel.setupTextsForTest();
 			assertTrue(texts, texts.contains(models == null ? "Ollama is not running on this computer."
 					: "Ollama is running but has no model yet."));
-			assertTrue(texts, texts.contains("With Ollama, everything stays on this computer."));
+			assertTrue(texts, texts.contains("Ollama can run it on this computer, and then your network and questions stay here."));
 
 			SwingUtilities.invokeAndWait(() -> panel.saveSetupForTest());
 			assertFalse("nothing chosen: not saved", new File(settings, AssistantSettings.FILE_NAME).exists());

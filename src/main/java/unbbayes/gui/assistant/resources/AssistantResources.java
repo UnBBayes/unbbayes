@@ -34,7 +34,7 @@ public class AssistantResources extends ListResourceBundle {
 			{ "ollamaMissing", "Ollama is not running on this computer." },
 			{ "chooseService", "Choose a service" },
 			{ "saveWhileBusy", "The assistant is still working. Click Cancel, then wait for its answer or click Stop, and save after that." },
-			{ "nothingChosen", "Choose where the model runs. With Ollama, everything stays on this computer. UnBBayes never chooses a cloud service for you." },
+			{ "nothingChosen", "Choose where the model runs. Ollama can run it on this computer, and then your network and questions stay here. UnBBayes never chooses a cloud service for you." },
 			{ "geminiRegionTitle", "In the European Economic Area, Switzerland or the United Kingdom, you need a paid key." },
 			{ "geminiRegion", "Google's terms allow only the paid service in apps offered to people there." },
 			{ "geminiFreeTitle", "On the free tier, don't use a network with private data." },
