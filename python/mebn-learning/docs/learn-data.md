@@ -20,6 +20,8 @@ wrote my-run (report.md, report.json, learned/learned.ubf)
 | `check/` | what [`check-data`](own-data.md) writes: the problems, how each column is treated, and the rows left out |
 | `scores.json`, `uses.json`, `halves.json`, `reversed.json`, `events.jsonl`, `state.json`, `logs/` | the scores without labels, [how often the test rows were used](#how-often-the-test-rows-were-used), how often each arc was found again, how many are left with the column order reversed, the [progress](events.md), what is [finished](#going-on-after-a-stop) and the export's log |
 
+`check/` has your rows, with their keys and exact numbers: see [before you share a run folder](own-data.md#what-it-writes).
+
 | Option | What it is |
 |---|---|
 | `--choices` | your choices for the problems in your tables: `choices.json` of a `check-data` run, changed ([how](own-data.md#problems-and-choices)). It can also say [how columns are treated and their order](own-data.md#how-columns-are-treated-and-their-order). Without it, the usual choices are used |

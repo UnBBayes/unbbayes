@@ -460,7 +460,19 @@ def _build_parser() -> argparse.ArgumentParser:
         default=None,
         help="use at most this many rows; an answer that leaves rows out is marked approximate",
     )
-    a.add_argument("--out", type=Path, required=True, help="the answer, JSON (docs/ask.md)")
+    a.add_argument(
+        "--known",
+        type=Path,
+        default=None,
+        help="a JSON file with single values to leave out or to change, for a 'what if' (docs/ask.md)",
+    )
+    a.add_argument("--before", action="store_true", help="also give the answer when only the links are known")
+    a.add_argument(
+        "--list",
+        action="store_true",
+        help="ask nothing: write the known values that the answer would rest on, and the states of their columns (no Java)",
+    )
+    a.add_argument("--out", type=Path, required=True, help="the answer, or with --list the list, JSON (docs/ask.md)")
     _java_options(a)
 
     j = sub.add_parser(
@@ -872,16 +884,14 @@ def _run_command(args) -> int:
             from mebn_learning import ask
 
             observe = None if args.observe is None else [x.strip() for x in args.observe.split(",") if x.strip()]
+            question = (args.data, args.theory, args.node, args.key or args.row, args.out, observe)
+            if args.list:
+                if args.before or args.max_rows is not None:
+                    raise ValueError("--list asks nothing, so --before and --max-rows don't go with it")
+                print(ask.list_line(ask.list_file(*question, changed=args.known)))
+                return 0
             answer = ask.ask_file(
-                args.data,
-                args.theory,
-                args.node,
-                args.key or args.row,
-                args.out,
-                observe,
-                args.max_rows,
-                args.classpath,
-                args.java,
+                *question, args.max_rows, args.classpath, args.java, changed=args.known, before=args.before
             )
             print(ask.line(answer))
         elif args.command == "setup-java":
