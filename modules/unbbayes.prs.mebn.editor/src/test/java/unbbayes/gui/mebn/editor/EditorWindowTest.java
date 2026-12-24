@@ -12,6 +12,7 @@ import java.awt.Container;
 import java.awt.FocusTraversalPolicy;
 import java.awt.GraphicsEnvironment;
 import java.awt.event.KeyEvent;
+import java.awt.geom.AffineTransform;
 import java.beans.PropertyVetoException;
 import java.io.File;
 import java.lang.ref.WeakReference;
@@ -243,8 +244,19 @@ public class EditorWindowTest {
 	/** In Portuguese, whose words are longer. 640 px is what text at 200% leaves of a screen of 1280 px. */
 	@Test
 	public void theHeaderFitsIn640Pixels() throws Exception {
+		headerFits(1);
+	}
+
+	/** The fonts of Linux are about 14% wider than those of a Mac. */
+	@Test
+	public void theHeaderFitsIn640PixelsWithWideFonts() throws Exception {
+		headerFits(1.15f);
+	}
+
+	private void headerFits(float wider) throws Exception {
 		MEBNEditor narrow = on(() -> {
 			MEBNEditor shown = new MEBNEditor(new UbfIO().loadMebn(STAR_TREK), null, new Locale("pt"));
+			widen((Container) find(shown, "editorHeader"), wider);
 			shown.setBounds(0, 0, 640, 600);
 			desktop.add(shown);
 			main.validate();
@@ -268,6 +280,15 @@ public class EditorWindowTest {
 			desktop.remove(narrow);
 			return null;
 		});
+	}
+
+	private static void widen(Container parent, float factor) {
+		for (Component child : parent.getComponents()) {
+			child.setFont(child.getFont() == null ? null : child.getFont().deriveFont(AffineTransform.getScaleInstance(factor, 1)));
+			if (child instanceof Container) {
+				widen((Container) child, factor);
+			}
+		}
 	}
 
 	@Test

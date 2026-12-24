@@ -2,7 +2,9 @@ package unbbayes.gui.mebn.editor;
 
 import java.awt.Component;
 import java.awt.Dimension;
+import java.awt.Insets;
 import java.awt.event.MouseEvent;
+import javax.swing.AbstractButton;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
@@ -26,7 +28,11 @@ class Header extends JPanel {
 
 	private static final long serialVersionUID = 1L;
 
+	/** The space at each side of a button's words, in pixels at 100%: the theme's, and less when the row is too short. */
+	private static final int BESIDE_WORDS = 14, BESIDE_WORDS_TIGHT = 6;
+
 	private final Words words;
+	private boolean tight;
 	/** Opens and closes the side bar; it shows only while the window is too narrow for the side bar. */
 	final JToggleButton list;
 	final ViewSwitch views;
@@ -113,6 +119,35 @@ class Header extends JPanel {
 				: words.count("knowledgeBase", observations));
 		knowledgeBase.getAccessibleContext().setAccessibleName(observations == 0 ? words.get("knowledgeBaseLongEmpty")
 				: words.count("knowledgeBaseLong", observations));
+	}
+
+	/**
+	 * When the row is still too long with the knowledge base's words cut, the buttons get less space beside their words. That
+	 * happens with wide fonts, such as those of Linux, in a window of 640 px.
+	 */
+	@Override
+	public void doLayout() {
+		int needed = getMinimumSize().width;
+		if (tight) {
+			for (AbstractButton button : narrowed()) {
+				needed += button.isVisible() ? UIScale.scale(2 * (BESIDE_WORDS - BESIDE_WORDS_TIGHT)) : 0;
+			}
+		}
+		boolean now = needed > getWidth();
+		if (now != tight) {
+			tight = now;
+			int beside = tight ? BESIDE_WORDS_TIGHT : BESIDE_WORDS;
+			for (AbstractButton button : narrowed()) {
+				button.setMargin(new Insets(2, beside, 2, beside)); // the theme scales it
+			}
+			((BoxLayout) getLayout()).invalidateLayout(this); // it has read the widths already
+		}
+		super.doLayout();
+	}
+
+	/** The knowledge base's button isn't one of them: it is cut before. */
+	private AbstractButton[] narrowed() {
+		return new AbstractButton[] {list, details, more, ask};
 	}
 
 	/** The space between two buttons, from outline to outline 12 px, and 6 px while <b>List</b> says that the row is short. */
