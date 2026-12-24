@@ -5,6 +5,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.Map;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
 import javax.annotation.Nonnull;
@@ -83,19 +84,31 @@ public class IRIAwareMultiEntityBayesianNetwork extends
 	 * the window without a question after only one of these was changed (#2217). A MEBN before 1.25.0 doesn't ask for it.
 	 */
 	protected Object getFormatContent() {
+		return formatContent(this);
+	}
+
+	/** Lets a model of another kind, which has just been put in an ontology, tell its links and imports as {@link #getFormatContent()} does. */
+	public static void tellFormatContent(MultiEntityBayesianNetwork mebn) {
+		if (!(mebn instanceof IRIAwareMultiEntityBayesianNetwork)) {
+			// the property's name as text: a MEBN before 1.25.0 doesn't have the constant
+			mebn.addProperty("unbbayes.prs.mebn.MultiEntityBayesianNetwork.formatContent", (Supplier<Object>) () -> formatContent(mebn));
+		}
+	}
+
+	private static Object formatContent(MultiEntityBayesianNetwork mebn) {
 		Map<String, Object> content = new HashMap<String, Object>();
-		for (MFrag mfrag : getDomainMFragList()) {
+		for (MFrag mfrag : mebn.getDomainMFragList()) {
 			for (ResidentNode node : mfrag.getResidentNodeList()) {
-				content.put("property/" + node.getName(), getDefineUncertaintyFromMEBN(this, node));
+				content.put("property/" + node.getName(), getDefineUncertaintyFromMEBN(mebn, node));
 				for (Argument argument : node.getArgumentList()) {
 					String key = "/" + node.getName() + "/" + argument.getArgNumber();
-					content.put("subject" + key, copy(getIsSubjectFromMEBN(this, argument)));
-					content.put("object" + key, copy(getIsObjectFromMEBN(this, argument)));
+					content.put("subject" + key, copy(getIsSubjectFromMEBN(mebn, argument)));
+					content.put("object" + key, copy(getIsObjectFromMEBN(mebn, argument)));
 				}
 			}
 		}
-		if (getStorageImplementor() instanceof IOWLAPIStorageImplementorDecorator) {
-			OWLOntology ontology = ((IOWLAPIStorageImplementorDecorator) getStorageImplementor()).getAdaptee();
+		if (mebn.getStorageImplementor() instanceof IOWLAPIStorageImplementorDecorator) {
+			OWLOntology ontology = ((IOWLAPIStorageImplementorDecorator) mebn.getStorageImplementor()).getAdaptee();
 			if (ontology != null) {
 				content.put("imports", ontology.importsDeclarations().collect(Collectors.toSet()));
 			}

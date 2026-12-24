@@ -35,6 +35,7 @@ import unbbayes.io.BaseIO;
 import unbbayes.io.FileExtensionIODelegator.MoreThanOneCompatibleIOException;
 import unbbayes.io.mebn.UbfIO;
 import unbbayes.io.mebn.prowl2.owlapi.IOWLAPIStorageImplementorDecorator;
+import unbbayes.prs.mebn.MFrag;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
 import unbbayes.prs.mebn.ResidentNode;
 import unbbayes.prs.mebn.prowl2.IRIAwareMultiEntityBayesianNetwork;
@@ -233,6 +234,18 @@ public class ModelFormatsTest {
 			List<Component> before = components(window);
 			window.getIO().save(saved, window.getPersistingGraph());
 			assertEquals("the tabs aren't made again without a reason", before, components(window));
+
+			MultiEntityBayesianNetwork model = model(window);
+			MFrag mfrag = new MFrag("Things_MFrag", model);
+			model.addDomainMFrag(mfrag);
+			ResidentNode node = new ResidentNode("Thing", mfrag);
+			mfrag.addResidentNode(node);
+			window.getIO().save(saved, model);
+			assertFalse(window.hasUnsavedChanges());
+			IRIAwareMultiEntityBayesianNetwork.addDefineUncertaintyToMEBN(model, node, IRI.create(LINK));
+			assertTrue("only a link", window.hasUnsavedChanges());
+			window.getIO().save(saved, model);
+			assertFalse(window.hasUnsavedChanges());
 		});
 	}
 
