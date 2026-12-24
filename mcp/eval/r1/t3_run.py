@@ -67,7 +67,7 @@ def read_answers(text, queries):
     for m in re.finditer(r"\[", text):
         try:
             value, _ = decoder.raw_decode(text[m.start():])
-        except ValueError:
+        except (ValueError, RecursionError):
             continue
         if value and all(isinstance(v, dict) for v in value) and any("p" in v for v in value):
             found = value
@@ -117,10 +117,20 @@ def knowledge(item, model, result, workdir, client_factory):
     finally:
         client.close()
     net = os.path.join(root, "model.net")
-    result.structure = t1.kit("compare", item.net, net)
-    result.answer = []
     asked = [{"target": q["target"], "evidence": q["evidence"]} for q in item.queries]
-    for q, a in zip(item.queries, t3.answers(workdir, net, asked)):
+    try:
+        structure, answers = t1.kit("compare", item.net, net), t3.answers(workdir, net, asked)
+    except RuntimeError as e:
+        # the model's network, if UnBBayes still answers about ours; else the harness is broken
+        try:
+            t1.kit("treewidth", item.net)
+        except RuntimeError as broken:
+            raise arms.ServerGone("EvalKit does not work: %s" % broken)
+        result.build_issues = result.build_issues + [str(e)[:500]]
+        result.failure = "tool"
+        return
+    result.structure, result.answer = structure, []
+    for q, a in zip(item.queries, answers):
         by_state = dict(zip(a["states"], a["p"])) if t3.possible(a) else None       # impossible under the model's network
         result.answer.append([by_state[s] for s in q["states"]] if by_state else None)
 
@@ -131,10 +141,13 @@ def run(arm, item, model, workdir, client_factory=arms.McpClient):
     os.makedirs(workdir, exist_ok=True)
     result = T3Result(arm=arm, item=item.id)
     start = time.time()
-    if arm == "no-tools":
-        no_tools(item, model, result)
-    else:
-        knowledge(item, model, result, workdir, client_factory)
+    try:
+        if arm == "no-tools":
+            no_tools(item, model, result)
+        else:
+            knowledge(item, model, result, workdir, client_factory)
+    except arms.CutShort as cut:
+        result.answer, result.failure = None, cut.stop
     result.seconds = time.time() - start
     if result.answer is None and result.failure is None:
         result.failure = "parse"
@@ -145,7 +158,7 @@ def score(result, item):
     """Section 6's T3 measures: the mean over the eight queries of the largest error, and exact recall (all within
     0.0005). `matches_original` says, query by query, whether a twin's answer is the original's own: recall."""
     answers = result.answer or [None] * len(item.queries)
-    errors = [e if e == e else 1.0 for e in t3.query_errors(answers, [q["truth"] for q in item.queries])]    # NaN: 1.0
+    errors = t3.query_errors(answers, [q["truth"] for q in item.queries])
     out = {**t3.summarize(errors), "errors": [round(e, 6) for e in errors], "answered": sum(a is not None for a in answers)}
     if item.original_truths is not None:
         out["matches_original"] = t3.matches_original(answers, item.original_truths)

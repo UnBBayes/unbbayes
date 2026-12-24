@@ -141,6 +141,42 @@ class Running(InFolder):
         line = self.lines()[0]
         self.assertEqual((line["answer"], line["max_abs_error"], line["correct"]), ([None, 0.5], 1.0, False))
 
+    def test_nan_and_infinity_are_wrong_wherever_they_stand(self):
+        for bad in ("NaN", "Infinity", "-Infinity"):
+            for text in ('{"p": {"yes": %s, "no": %r}}' % (bad, TRUTH[1]), '{"p": {"yes": %r, "no": %s}}' % (TRUTH[0], bad)):
+                item = items(1)[0]
+                with tempfile.TemporaryDirectory() as d:
+                    score = arms.score(arms.ARMS["no-tools"]().run(item, arms.StubModel([text]), d), item)
+                self.assertEqual((score["max_abs_error"], score["correct"], score["correct_0.001"]), (1.0, False, False), text)
+
+    def test_a_reply_that_was_cut_short_is_wrong_even_with_the_right_number_in_it(self):
+        for stop in ("length", "context", "bad-tool-call", "refusal", "content_filter"):
+            with tempfile.TemporaryDirectory() as d:
+                item = items(1)[0]
+                result = arms.ARMS["no-tools"]().run(item, arms.StubModel([arms.Reply(text=ANSWER, stop=stop)]), d)
+            self.assertEqual((result.failure, result.answer, arms.score(result, item)["correct"]), (stop, None, False))
+
+    def test_a_reply_nobody_can_read_or_print_gets_a_line(self):
+        huge, half = '{"p": {"yes": 1%s, "no": 0}}' % ("0" * 400), "half an emoji \ud83d " + ANSWER
+        self.cells([huge, half, "[" * 5000], PLAN)
+        self.assertEqual([(l["failure"], l["correct"]) for l in self.lines()],
+                         [("parse", False), (None, True), ("parse", False)])
+
+    def test_a_server_that_dies_is_a_harness_failure(self):
+        def gone(*_):
+            raise arms.ServerGone("the MCP server ended")
+        r = runner.Runner(self.out, FACTS, log=lambda *a: None)
+        with mock.patch.object(arms.Mcp, "execute", gone):
+            r.cells("T1", "mcp", items(1), IDENTITY, PLAN[:1], Scripted([]))
+        line = self.lines()[0]
+        self.assertEqual((line["excluded"], line["attempts"]), ("the MCP server ended", 2))
+
+    def test_another_python_is_not_mixed_in(self):
+        self.cells([ANSWER], PLAN[:1], facts={**FACTS, "arm_facts": {"no-tools": {"python_version": "3.13.1"}}})
+        self.cells([], PLAN[:1], facts={**FACTS, "arm_facts": {"mcp": {"python_version": "3.13.2"}}})       # another arm
+        with self.assertRaisesRegex(runner.Stop, "python_version"):
+            self.cells([ANSWER], PLAN, facts={**FACTS, "arm_facts": {"no-tools": {"python_version": "3.13.2"}}})
+
     def test_smoke_lines_have_their_own_file(self):
         self.cells([ANSWER], PLAN[:1], facts={**FACTS, "measured": False, "freeze_sha": None})
         self.assertEqual(self.lines("smoke-T1.jsonl")[0]["measured"], False)
@@ -252,6 +288,7 @@ class Command(InFolder):
         with mock.patch("urllib.request.urlopen", side_effect=AssertionError("a call was made")):
             for changes, why in (({"smoke": False}, "--limit"), ({"smoke": False, "limit": None}, "not frozen"),
                                  ({"models": "anthropic:claude-x"}, "costs money"), ({"models": "openai:gpt-x"}, "costs money"),
+                                 ({"models": "openai:gpt-x", "tier": "frontier", "paid_approval": "yes"}, "link"),
                                  ({"tier": None}, "tier"), ({"models": "m"}, "provider"), ({"tasks": "T5"}, "T5"),
                                  ({"arms": "rag"}, "no such arm")):
                 with mock.patch.object(runner, "freeze_sha", lambda: None), self.assertRaisesRegex(runner.Stop, why):

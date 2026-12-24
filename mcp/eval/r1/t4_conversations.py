@@ -162,7 +162,7 @@ def read_probability(text):
         return None
     try:
         p = float(obj["p"])
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         return None
     return p if 0 <= p <= 1 else None
 
@@ -233,6 +233,9 @@ def run_conversation(arm, conv, model, workdir, client_factory=arms.McpClient):
                 result.transcript.append({"role": "assistant", "turn": q["turn"], "text": reply.text,
                                           "tool_calls": reply.tool_calls})
                 text = reply.text
+                if reply.stop != "stop":            # cut short: whatever it holds is not an answer (deviations log)
+                    text = ""
+                    break
                 if not reply.tool_calls:
                     break
                 for call in reply.tool_calls:
@@ -243,6 +246,8 @@ def run_conversation(arm, conv, model, workdir, client_factory=arms.McpClient):
                     else:
                         try:
                             out = client.call(call["name"], call.get("arguments") or {})
+                        except arms.ServerGone:
+                            raise
                         except Exception as e:
                             out = {"ok": False, "error": {"message": str(e)}}
                     messages.append({"role": "tool", "tool_call_id": call.get("id"), "name": call["name"],
