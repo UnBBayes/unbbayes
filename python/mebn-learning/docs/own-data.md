@@ -41,7 +41,7 @@ To choose, copy the run folder's `choices.json`, change the `choice`, remove `"b
 ]}
 ```
 
-A choice for a problem that the tables don't have does nothing, and is listed. A choice marked `"by": "default"` or `"by": "proposed"` is ignored.
+A table without a key that nothing was proposed for has an entry with an empty `key`, marked `"by": "to-decide"`: write the columns in it. A choice for a problem that the tables don't have does nothing, and is listed. A choice marked `"by": "default"` or `"by": "proposed"` is ignored.
 
 ### How columns are treated, and their order
 

@@ -638,7 +638,9 @@ def _steps(
             raise InputError(e) from None
         if not done.loaded:
             left = "\n".join(f"TO SETTLE {x}" for x in done.report["to_settle"])
-            raise NotReadyError(f"the tables aren't ready to learn from; 'check-data' has the details\n{left}")
+            raise NotReadyError(
+                f"the tables aren't ready to learn from. Run 'check-data', and give your choices with --choices\n{left}"
+            )
         java_side = None
         if runner is None:  # before any work: without Java there is no model to open
             runner = java_runner(classpath, java)

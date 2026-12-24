@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import shlex
 import sys
 import time
 from contextlib import nullcontext
@@ -604,6 +605,11 @@ def _learn(args) -> int:
     progress = Progress(sys.stderr if args.progress == "json" else None)
     reason = BAD_INPUT
     try:
+        run = args.folder.parent
+        if not args.folder.exists() and args.folder.name == "data" and (run / "check.json").is_file():
+            raise ValueError(
+                f"{run}: 'check-data' still has something to settle there, so there is nothing to learn from yet"
+            )
         with cancellable() if args.progress == "json" else nullcontext():
             with progress.step("estimate") as detail:
                 schema, order, skel, values = read_dataset(args.folder)
@@ -699,7 +705,11 @@ def _check_data(args) -> int:
             link = f"{k['table']}.{' + '.join(k['columns'])} to {k['references']}"
             print(f"WARN not used: the proposed link {link}. Name it in the choices to use it", file=sys.stderr)
     for c in r["choices_not_used"]:
-        print(f"WARN no such problem in these tables: {c['problem']} in {c['table']}", file=sys.stderr)
+        where = ".".join([c["table"], *([" + ".join(c["columns"])] if c.get("columns") else [])])
+        said = f"WARN no such problem in these tables: {c['problem']} in {where}"
+        if c["choice"] == owndata.LEAVE_COLUMN_OUT:
+            said += '. To leave out a column without empty cells, list it under "columns" with "treat": "leave-out"'
+        print(said, file=sys.stderr)
     for text in r["to_settle"]:
         print(f"TO SETTLE {text}", file=sys.stderr)
     out = sum(t["left_out"] for t in r["tables"])
@@ -707,6 +717,14 @@ def _check_data(args) -> int:
         f"wrote {args.run} ({len(r['tables'])} tables, {out:,} rows left out)"
         + ("" if r["ready"] else "; not ready to learn")
     )
+    choices = "" if args.choices is None else f" --choices {shlex.quote(str(args.choices))}"
+    if r["ready"]:
+        print(f"Next: mebn-learning learn-data {shlex.quote(str(args.source))} NEW_FOLDER{choices}")
+    elif not r["files_not_read"]:
+        mine = shlex.quote(str(args.run / owndata.CHOICES_FILE))
+        print(
+            f"Next: copy {mine}, fill in what is to settle, and check again with --choices and your copy (docs/own-data.md)"
+        )
     return 0 if r["ready"] else 2
 
 

@@ -385,3 +385,37 @@ def test_the_command_has_the_option(whole, tmp_path, monkeypatch):
     monkeypatch.setattr(learndata, "java_side_sha256", lambda *a: None)
     assert cli.main(["learn-data", str(source), str(out), "--continue"]) == 0
     assert results(out) == results(done)
+
+
+# --- what a beginner needs to be told (#3540) ------------------------------------------------------------------------
+
+
+def test_check_data_says_what_to_do_next(tmp_path, capsys):
+    rows = [{"day": i % 7, "Kind": "xy"[i % 2], "Late": "yn"[i % 3 == 0]} for i in range(40)]
+    source, out = write(tmp_path / "my tables", {"T": rows}, {}, []), tmp_path / "check"
+    (source / "database.json").unlink()
+    assert cli.main(["check-data", str(source), str(out)]) == 2
+    assert f"Next: copy {out / 'choices.json'}, fill in what is to settle" in capsys.readouterr().out
+    assert cli.main(["learn", str(out / "data")]) != 0
+    said = capsys.readouterr().err
+    assert "'check-data' still has something to settle" in said and "Errno" not in said
+    # The entry to fill in is there, and does nothing until it is
+    given = json.loads((out / "choices.json").read_text())
+    assert given["choices"] == [
+        {"problem": "no-key", "table": "T", "columns": [], "choice": "choose-key", "key": [], "by": "to-decide"}
+    ]
+    assert cli.main(["check-data", str(source), str(out), "--choices", str(out / "choices.json")]) == 2
+    rows = [{"n": i, **r} for i, r in enumerate(rows)]
+    source = write(tmp_path / "my tables 2", {"T": rows}, {}, [])
+    (source / "database.json").unlink()
+    given["choices"][0]["key"] = ["day", "n"]
+    mine = tmp_path / "mine.json"
+    given["choices"].append({"problem": "empty-value", "table": "T", "columns": ["Late"], "choice": "leave-column-out"})
+    mine.write_text(json.dumps(given))
+    capsys.readouterr()
+    assert cli.main(["check-data", str(source), str(out), "--choices", str(mine)]) == 0
+    said = capsys.readouterr()
+    assert f"Next: mebn-learning learn-data '{source}' NEW_FOLDER --choices {mine}" in said.out
+    assert 'empty-value in T.Late. To leave out a column without empty cells, list it under "columns"' in said.err
+    text = (out / "import-report.md").read_text()
+    assert "| T | day | leave out | no | It names the table's rows, so it isn't learned. |" in text

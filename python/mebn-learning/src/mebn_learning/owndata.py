@@ -95,6 +95,7 @@ CHOICES = {
     NO_KEY: (CHOOSE_KEY, LEAVE_TABLE_OUT),
 }
 STATED, PROPOSED, USER = "stated", "proposed", "user"  # where a key or a link comes from
+TO_DECIDE = "to-decide"  # an entry of choices.json for the user to fill in
 CATEGORY, NUMBER, DATE, LEAVE_OUT = TREATMENTS = ("category", "number", "date", "leave-out")  # *Treat as* in Columns
 TABLE_CELLS = 2**20 / 3  # the largest table that the exporter lets UnBBayes build, over the 3 states of a hub's count
 LARGE_POINTS = 20  # a difference of this many percentage points or more, on any state, is large (#3009)
@@ -414,7 +415,7 @@ def check_choices(choices: list[dict], where: str = "choices") -> list[dict]:
             raise DataCheckError(f"{at}: needs 'table' and a 'problem' out of {', '.join(CHOICES)}")
         if not _names(c.get("columns") or []):
             raise DataCheckError(f"{at}: 'columns' isn't a list of column names")
-        if c.get("by") in ("default", PROPOSED):
+        if c.get("by") in ("default", PROPOSED) or (c.get("by") == TO_DECIDE and not c.get("key")):
             continue
         if c.get("choice") not in CHOICES[c["problem"]]:
             raise DataCheckError(f"{at}: {c['problem']} offers {', '.join(CHOICES[c['problem']])}")
@@ -1105,8 +1106,8 @@ def problem_text(p: dict) -> str:
 
 
 _WHY = {
-    "key": "It names the table's rows.",
-    "link": "It is a link to another table.",
+    "key": "It names the table's rows, so it isn't learned.",
+    "link": "It is a link to another table, so it isn't learned.",
     "chosen": "It has empty values, and you chose not to learn it.",
     "one-value": "Only one value.",
     "all-empty": "Every row is empty.",
@@ -1252,8 +1253,7 @@ def render_check(r: dict) -> str:
             else "Much like the rows kept."
         )
         out += ["", f"{said} This is the column where they differ most: {c['points']:.0f} percentage points.", ""]
-    shown = [c for c in r["columns"] if c["reason"] not in ("key", "link")]
-    if shown:
+    if shown := r["columns"]:
         out += ["## How each column will be treated", ""]
         out += ["In the order to start with: a column can only depend on those above it.", ""]
         out += ["| table | column | treated as | learned | why |", "|---|---|---|---|---|"]
@@ -1331,7 +1331,12 @@ def write_check(done: Check, folder: Path) -> None:
         w = csv.DictWriter(fh, ["table", "row", "key", "reason"])
         w.writeheader()
         w.writerows(done.left_out)
-    choices = {"v": 1, "choices": list(done.choices)}
+    fill_in = {"columns": [], "choice": CHOOSE_KEY, "key": [], "by": TO_DECIDE}
+    to_decide = [p for p in done.report["problems"] if p["choice"] is None and "proposed" not in p]
+    choices = {
+        "v": 1,
+        "choices": [*done.choices, *({k: p[k] for k in ("problem", "table")} | fill_in for p in to_decide)],
+    }
     if done.choices.treat:
         choices["columns"] = [{"table": t, "column": c, "treat": x} for (t, c), x in done.choices.treat.items()]
     if done.choices.order:
