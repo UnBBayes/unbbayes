@@ -33,7 +33,7 @@ public class NumericEvidenceTest {
 	private static final List<String> YES_NO = Arrays.asList("true", "false");
 	private static final List<Double> NONE = Collections.emptyList();
 
-	private final ProbabilisticNetwork network = new ProbabilisticNetwork("numeric");
+	private ProbabilisticNetwork network = new ProbabilisticNetwork("numeric");
 
 	private <T extends Node> T add(T node, String name, List<String> states, Node... parents) {
 		node.setName(name);
@@ -763,5 +763,60 @@ public class NumericEvidenceTest {
 		assertEquals(null, utilities(Collections.singletonMap(heat, NumericFinding.value(20)), -1));
 		assertEquals(null, utilities(Collections.singletonMap(heat, NumericFinding.value(60)), -1));
 		assertTrue(utilities(Collections.singletonMap(heat, NumericFinding.value(25)), 1) != null);
+	}
+
+	/** A state that another finding rules out doesn't count: the options are compared for the other states only. */
+	@Test
+	public void aRuledOutStateIsNoReasonToRefuse() {
+		ProbabilisticNode test = written("Test", YES_NO, new float[] { 0.5f, 0.5f });
+		on = add(new DecisionNode(), "On", YES_NO, test);
+		broken = written("Broken", YES_NO, new float[] { 0.2f, 0.8f });
+		heat = number("Heat", "case { On = true and Test = true -> normal(60, 2); else -> normal(20, 2) }", 6, on, test);
+		UtilityNode value = add(new UtilityNode(), "Value", Collections.<String>emptyList(), broken, on);
+		set(value.getProbabilityFunction(), -50f, -10f, -20f, -5f);
+		NumericTables.compute(network);
+		for (boolean ruledOut : new boolean[] { false, true }) {
+			NumericEvidence evidence = NumericEvidence.of(network, Collections.singletonMap(heat, NumericFinding.value(20)));
+			JunctionTreeAlgorithm algorithm = new JunctionTreeAlgorithm(evidence.getNetwork());
+			algorithm.run();
+			evidence.enter();
+			if (ruledOut) {
+				((ProbabilisticNode) evidence.copyOf(test)).addLikeliHood(new float[] { 0, 1 });
+			}
+			algorithm.propagate();
+			try {
+				evidence.check(algorithm);
+				assertTrue("Test can be true", ruledOut);
+			} catch (ImpossibleEvidenceException e) {
+				assertTrue(e.getMessage(), e.isTooImprobable() && !ruledOut);
+			}
+		}
+	}
+
+	/**
+	 * An outcome that is known before the decision and nearly impossible, whatever was observed, is no reason to refuse. That is
+	 * different if only that outcome allows the findings: then the whole option is too improbable.
+	 */
+	@Test
+	public void anOutcomeThatIsNearlyImpossibleByItself() {
+		for (double limit : new double[] { 24, 30, 40, 60 }) {
+			network = new ProbabilisticNetwork("n");
+			ProbabilisticNode room = number("Room", "normal(20, 2)", 4);
+			ProbabilisticNode hot = child("Hot", "case { Room > " + limit + " -> true; else -> false }", room);
+			on = add(new DecisionNode(), "On", YES_NO, hot);
+			broken = written("Broken", YES_NO, new float[] { 0.2f, 0.8f });
+			heat = number("Heat", "case { Broken = true -> uniform(0, 30); else -> uniform(10, 30) }", 6, broken);
+			ProbabilisticNode fire = number("Fire", "case { Hot = true -> uniform(0, 2); On = true -> uniform(3, 4); else -> uniform(0, 4) }",
+					4, hot, on);
+			UtilityNode value = add(new UtilityNode(), "Value", Collections.<String>emptyList(), broken, on);
+			set(value.getProbabilityFunction(), -50f, -10f, -20f, -5f);
+			NumericTables.compute(network);
+			double[] utilities = utilities(Collections.singletonMap(heat, NumericFinding.value(5)), -1);
+			assertTrue("an answer for " + limit, utilities != null);
+			assertArrayEquals("for " + limit, new double[] { -50, -20 }, utilities, 1e-3);
+			// switched on, Fire = 1 needs Hot = true
+			utilities = utilities(Collections.singletonMap(fire, NumericFinding.value(1)), -1);
+			assertEquals("Fire for " + limit, limit < 35, utilities != null);
+		}
 	}
 }

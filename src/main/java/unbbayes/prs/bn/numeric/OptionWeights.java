@@ -1,6 +1,7 @@
 package unbbayes.prs.bn.numeric;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -124,7 +125,9 @@ final class OptionWeights {
 
 	/**
 	 * Computes how probable the findings are for each combination of the open decisions and what is known then. It does so in a network
-	 * of chance nodes only, where the engine has a second pass with logarithms.
+	 * of chance nodes only, where the engine has a second pass with logarithms. What is known then can be nearly impossible by itself,
+	 * whatever the findings are. Losing that is no harm, as it adds nothing that counts to an expected utility. The findings of an
+	 * option as a whole must not be lost, though.
 	 */
 	private boolean isOneLost() {
 		long combinations = 1;
@@ -143,22 +146,46 @@ final class OptionWeights {
 
 		List<Node> nodes = new ArrayList<Node>(open);
 		int[] state = new int[nodes.size()];
+		Map<List<Integer>, Double> options = new HashMap<List<Integer>, Double>();
 		for (long i = 0; i < combinations; i++) {
 			if (isAllowed(nodes, state)) {
-				algorithm.reset();
-				((JunctionTree) chances.getJunctionTree()).setLogTables(twinLogs);
-				enter(twins, nodes, state);
-				algorithm.propagate();
-				double weight = chances.getJunctionTree().getLogN();
-				if (Double.isNaN(weight) || weight > Double.NEGATIVE_INFINITY && weight < LEAST) {
+				double weight = weight(algorithm, chances, twins, twinLogs, nodes, state, true);
+				if (Double.isNaN(weight)) {
 					return true;
+				}
+				if (weight > Double.NEGATIVE_INFINITY) {
+					if (weight < LEAST && !(weight(algorithm, chances, twins, twinLogs, nodes, state, false) < LEAST)) {
+						return true;
+					}
+					options.merge(options(nodes, state), weight, Expression::logOfSum);
 				}
 			}
 			for (int j = 0; j < state.length && ++state[j] == nodes.get(j).getStatesSize(); j++) {
 				state[j] = 0;
 			}
 		}
-		return false;
+		return options.values().stream().anyMatch(weight -> weight < LEAST);
+	}
+
+	/** @return the options in a combination, without what is known when the decisions are made */
+	private static List<Integer> options(List<Node> nodes, int[] state) {
+		List<Integer> options = new ArrayList<Integer>();
+		for (int i = 0; i < state.length; i++) {
+			if (nodes.get(i) instanceof DecisionNode) {
+				options.add(state[i]);
+			}
+		}
+		return options;
+	}
+
+	/** @return the logarithm of the probability of a combination, together with the findings or without them; NaN if it isn't known */
+	private double weight(JunctionTreeAlgorithm algorithm, ProbabilisticNetwork chances, Map<Node, Node> twins,
+			Map<Node, double[]> twinLogs, List<Node> nodes, int[] state, boolean withFindings) {
+		algorithm.reset();
+		((JunctionTree) chances.getJunctionTree()).setLogTables(twinLogs);
+		enter(twins, nodes, state, withFindings);
+		algorithm.propagate();
+		return chances.getJunctionTree().getLogN();
 	}
 
 	/** @return whether the findings on the open nodes themselves, such as a range, leave these states */
@@ -172,15 +199,15 @@ final class OptionWeights {
 		return true;
 	}
 
-	private void enter(Map<Node, Node> twins, List<Node> nodes, int[] state) {
+	private void enter(Map<Node, Node> twins, List<Node> nodes, int[] state, boolean withFindings) {
 		for (Node node : twins.keySet()) {
 			TreeVariable twin = (TreeVariable) twins.get(node);
 			double[] finding = finding(node);
 			if (open.contains(node)) {
 				twin.addFinding(state[nodes.indexOf(node)]);
-			} else if (isFixed(node)) {
+			} else if (isFixed(node) && (withFindings || node instanceof DecisionNode)) {
 				twin.addFinding(((TreeVariable) node).getEvidence());
-			} else if (finding != null) {
+			} else if (finding != null && withFindings) {
 				float[] vector = new float[finding.length];
 				for (int i = 0; i < vector.length; i++) {
 					vector[i] = (float) finding[i];
