@@ -40,6 +40,7 @@ QUEUE_BRANCH = re.compile(r'gh-readonly-queue/main/pr-(\d+)-')
 SHARD_JOB = re.compile(r'modules shard \(([\w-]+)\)')
 CORE_JOBS = ('build', 'headless')
 NEWER_JAVA = 'newer-java (25, 27)'
+REPORTS_OF = {'surefire-reports': 'build', 'plugin-check': 'plugins', 'surefire-reports-modules-own-core': 'modules-own-core'}
 
 
 class GitHub:
@@ -59,27 +60,41 @@ class GitHub:
         return file.read_bytes()
 
     def runs(self, event, since, status=None, branch=None):
-        """The Builds of one event since a time, newest first. GitHub lists at most 1000."""
-        query = 'actions/workflows/build.yml/runs?event=%s&created=%%3E%%3D%s&per_page=100' % (event, since)
+        """The Builds of one event since a time, newest first. GitHub lists at most 1000 for a question, so it is asked again for the older ones."""
+        query = 'actions/workflows/build.yml/runs?event=%s&per_page=100' % event
         query += ''.join('&%s=%s' % (k, v) for k, v in (('status', status), ('branch', branch)) if v)
-        found = []
-        for page in range(1, 11):
-            batch = json.loads(self.call('%s&page=%d' % (query, page)))['workflow_runs']
-            found += batch
-            if len(batch) < 100:
-                break
-        return found
+        found, until = {}, '*'
+        while True:
+            before = len(found)
+            for page in range(1, 11):
+                batch = json.loads(self.call('%s&created=%s..%s&page=%d' % (query, since, until, page)))['workflow_runs']
+                found.update((r['id'], r) for r in batch)
+                if len(batch) < 100:
+                    return sorted(found.values(), key=lambda r: r['created_at'], reverse=True)
+            if len(found) == before:
+                raise SystemExit('Over 1000 Builds in one second (%s): the count would leave some out' % until)
+            until = min(r['created_at'] for r in found.values())   # this second again: more Builds can have it
 
     def merged(self, since):
         out = subprocess.run(['gh', 'pr', 'list', '-R', self.repo, '--state', 'merged', '--base', 'main', '--limit', '1000', '--search', 'merged:>=' + since,
                               '--json', 'number,headRefName,mergedAt,title'], capture_output=True, check=True).stdout
-        return json.loads(out)
+        found = json.loads(out)
+        if len(found) >= 1000:
+            raise SystemExit('GitHub lists at most 1000 merged pull requests, so the count would leave some out: take a later --since')
+        return found
+
+    def whole(self, name, path, key):
+        """A list that has to fit in one page, so that nothing is left out."""
+        answer = json.loads(self.kept(name, path + '?per_page=100'))
+        if answer['total_count'] > len(answer[key]):
+            raise SystemExit('%s has %d %s, and only %d were read' % (path, answer['total_count'], key, len(answer[key])))
+        return answer[key]
 
     def artifacts(self, run):
-        return json.loads(self.kept('artifacts-%d.json' % run, 'actions/runs/%d/artifacts?per_page=100' % run))['artifacts']
+        return self.whole('artifacts-%d.json' % run, 'actions/runs/%d/artifacts' % run, 'artifacts')
 
     def jobs(self, run):
-        return json.loads(self.kept('jobs-%d.json' % run, 'actions/runs/%d/jobs?per_page=100' % run))['jobs']
+        return self.whole('jobs-%d.json' % run, 'actions/runs/%d/jobs' % run, 'jobs')
 
     def archive(self, artifact):
         return zipfile.ZipFile(io.BytesIO(self.kept('artifact-%d.zip' % artifact['id'], 'actions/artifacts/%d/zip' % artifact['id'])))
@@ -101,13 +116,29 @@ def failed_tests(name, archive):
     return found
 
 
+def job_of(artifact):
+    """The name of the job that keeps its reports in this artifact, or how that name starts; None for another artifact."""
+    if artifact in REPORTS_OF:
+        return REPORTS_OF[artifact]
+    if artifact.startswith('surefire-reports-java-'):
+        return NEWER_JAVA
+    if artifact.startswith('surefire-reports-modules-'):   # the shards of the nightly end in "on Mac"
+        return 'modules shard (%s)' % artifact[len('surefire-reports-modules-'):]
+    return artifact[len('surefire-reports-'):] if artifact.startswith('surefire-reports-') else None
+
+
 def failures(github, run):
     """(failed test classes, failed jobs that left no failed test class) of one Build."""
-    found = set()
+    found, explained = set(), []
     for a in github.artifacts(run):
-        if (a['name'].startswith('surefire-reports') or a['name'] == 'plugin-check') and not a['expired']:
-            found |= failed_tests(a['name'], github.archive(a))
-    return found, sorted(j['name'] for j in github.jobs(run) if j['conclusion'] == 'failure' and j['name'] != 'modules') if not found else []
+        job = job_of(a['name'])
+        if job and not a['expired']:
+            tests = failed_tests(a['name'], github.archive(a))
+            found |= tests
+            explained += [job] if tests else []
+    # `modules` only says whether the shards passed
+    failed = [j['name'] for j in github.jobs(run) if j['conclusion'] in ('failure', 'timed_out') and j['name'] != 'modules']
+    return found, sorted(name for name in failed if not name.startswith(tuple(explained)))
 
 
 def selection(github, run):

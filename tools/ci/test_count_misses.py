@@ -129,6 +129,59 @@ class MissesTest(unittest.TestCase):
         self.assertIn('- #7, pull request: `plugins` in [this Build](https://github.com/o/r/actions/runs/20)', cm.report(r, 'o/r', 'x'))
 
 
+    def test_a_failed_job_without_a_failed_test_class_is_listed_beside_failed_tests_of_other_jobs(self):
+        names = ('build', 'headless', 'newer-java (25, 27)', 'modules shard (rest)', 'modules shard (protege)', 'modules shard (protege-query)', 'plugins')
+        self.github.build(20, 'pull_request', 'b7', 'failure', selected={'.|a.FastTest'}, jobs=[job(n, 0, 60, 'failure') for n in names] + [job('client', 0, 9)],
+                          surefire_reports={'TEST-a.SlowTest.xml': suite('a.SlowTest', failures=1)},
+                          surefire_reports_headless={'TEST-a.SlowTest.xml': suite('a.SlowTest')},
+                          surefire_reports_java_27={'TEST-a.SlowTest.xml': suite('a.SlowTest', errors=1)},
+                          surefire_reports_modules_protege={'x/target/TEST-p.OtherTest.xml': suite('p.OtherTest', failures=1)})
+        self.assertEqual(['headless', 'modules shard (protege-query)', 'modules shard (rest)', 'plugins'], [u[3] for u in cm.collect(self.github, '')['unread']])
+
+    def test_the_artifacts_belong_to_the_jobs_of_the_build(self):
+        for artifact, name in (('surefire-reports', 'build'), ('surefire-reports-headless', 'headless'), ('surefire-reports-java-25', cm.NEWER_JAVA),
+                               ('surefire-reports-modules-rest', 'modules shard (rest)'), ('surefire-reports-modules-own-core', 'modules-own-core'),
+                               ('surefire-reports-learning-macos', 'learning-macos'), ('plugin-check', 'plugins'), ('coverage-map', None)):
+            self.assertEqual(name, cm.job_of(artifact))
+
+
+class LimitsTest(unittest.TestCase):
+    """GitHub lists at most 1000 of anything: none may be left out silently."""
+
+    def github(self, builds):
+        """A GitHub with these times of Builds, newest first, that answers like the real one."""
+        found = [{'id': i, 'created_at': t} for i, t in enumerate(sorted(builds, reverse=True))]
+
+        class Limited(cm.GitHub):
+            def __init__(self):
+                self.repo = 'o/r'
+
+            def call(self, path):
+                asked = dict(x.split('=') for x in path.split('?')[1].split('&'))
+                since, until = asked['created'].split('..')
+                hits = [r for r in found if since <= r['created_at'] and (until == '*' or r['created_at'] <= until)][:1000]
+                start = 100 * (int(asked['page']) - 1)
+                return json.dumps({'workflow_runs': hits[start:start + 100]})
+
+        return Limited()
+
+    def test_all_builds_are_found_above_the_limit(self):
+        for number in (0, 99, 100, 1000, 1001, 2500):
+            builds = ['2026-12-25T%02d:%02d:%02dZ' % (i // 2 // 3600, i // 2 // 60 % 60, i // 2 % 60) for i in range(number)]   # two in each second
+            runs = self.github(builds).runs('pull_request', '2026-12-25T00:00:00Z')
+            self.assertEqual(sorted(builds, reverse=True), [r['created_at'] for r in runs])
+
+    def test_too_many_in_one_second_stops_with_a_message(self):
+        with self.assertRaises(SystemExit):
+            self.github(['2026-12-25T00:00:01Z'] * 1200).runs('pull_request', '2026-12-25T00:00:00Z')
+
+    def test_a_list_that_is_not_whole_stops_with_a_message(self):
+        github = self.github([])
+        github.kept = lambda name, path: json.dumps({'total_count': 130, 'jobs': [{}] * 100})
+        with self.assertRaises(SystemExit):
+            github.jobs(5)
+
+
 class SavingTest(unittest.TestCase):
 
     def test_a_job_runs_the_tests_of_its_modules(self):
