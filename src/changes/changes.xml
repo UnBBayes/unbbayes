@@ -9,6 +9,9 @@
 	<body>
 	
 		<release version="4.52.0" date="unreleased" description="Changes after 4.51.1. Issues refer to https://github.com/UnBBayes/unbbayes/issues">
+			<action dev="Rommel Carvalho" type="fix" issue="3116">
+				Plug-ins Medical Metaphor 1.3.2 and AFIN Metaphor 1.3.2: with either one installed, File &gt; Open asked which module to use for every .net and XMLBIF file. The network now opens in the editor with no question, and the plug-ins' own windows open and save networks as before. (3116)
+			</action>
 			<action dev="Rommel Carvalho" type="add" issue="2960">
 				Plug-in MEBN 1.24.0: a program can stop a query of the default algorithm. ModelController.query and MEBNQueryService.generateSSBN take a signal that is asked between the steps, while the structure is built and while a table is filled; a stop throws QueryCancelledException, and the same query can be asked again. ModelController.isQueryCancellable says whether the chosen algorithm can stop. No window uses it yet. (2960)
 			</action>
