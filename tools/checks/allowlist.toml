@@ -92,7 +92,6 @@ files = [
   "modules/unbbayes.metaphor/plugins/unbbayes.metaphor/plugin.xml",
   "modules/unbbayes.plugins.examples.helloworld/plugins/unbbayes.plugin.module.stub/plugin.xml",
   "modules/unbbayes.pomc/pomcPlugin/plugins/unbbayes.umpst/plugin.xml",
-  "modules/unbbayes.prs.mebn.ontology.prowl2.textmode/plugins/unbbayes.prs.mebn.ontology.prowl2.textmode/plugin.xml",
   "modules/unbbayes.prs.msbn/plugins/unbbayes.prs.msbn/plugin.xml",
   "modules/unbbayes.prs.oobn/plugins/unbbayes.prs.oobn/plugin.xml",
   "modules/unbbayes.prs.prm.ru/plugins/unbbayes.prs.prm.ru/plugin.xml",
@@ -102,12 +101,10 @@ files = [
   "modules/unbbayes.simulation.montecarlo.sampling/plugins/unbbayes.simulation.montecarlo.sampling/plugin.xml",
   "modules/unbbayes.simulation.sampling.GibbsSampling/plugins/unbbayes.simulation.sampling.GibbsSampling/plugin.xml",
   # Doesn't import the core. These import MEBN or another plug-in, which says nothing about the core.
-  "modules/unbbayes.gui.mebn.ontology.protege/plugins/unbbayes.io.mebn.UbfIO2/plugin.xml",
   "modules/unbbayes.prs.mebn.softprwol/plugins/unbbayes.io.mebn.UbfIO2RL/plugin.xml",
   "modules/unbbayes.prs.mebn.softprwol/plugins/unbbayes.prs.mebn.prowl2rl/plugin.xml",
   "modules/unbbayes.prs.medg/plugins/unbbayes.prs.medg/plugin.xml",
   # Imports the core without a match. JPF refuses a 5.0 core for these already; only the match="compatible" is missing.
-  "modules/unbbayes.gui.mebn.ontology.protege/plugins/unbbayes.gui.mebn.ontology.protege/plugin.xml",
   "modules/unbbayes.learning/plugins/unbbayes.io.CountCompatibleNetIO/plugin.xml",
   "modules/unbbayes.prs.bn.incrementalJT/plugins/unbbayes.prs.bn.incrementalJT/plugin.xml",
   "modules/unbbayes.prs.bn.inference.extension.JunctionTreeLPEAlgorithm/plugins/unbbayes.gui.option.extension.AutomaticAbsortionJunctionTreeOptionPanel/plugin.xml",
