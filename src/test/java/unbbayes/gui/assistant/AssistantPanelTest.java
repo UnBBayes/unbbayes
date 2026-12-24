@@ -764,6 +764,31 @@ public class AssistantPanelTest {
 		});
 	}
 
+	/** Settings can't be saved while a turn runs: that would end its conversation under it (#3203). */
+	@Test
+	public void settingsAreNotSavedWhileAnAnswerRuns() throws Exception {
+		AssistantPanel panel = fluPanel(false);
+		model.holdAt(0).text("P(Flu = yes) is **0.1**.");
+		SwingUtilities.invokeAndWait(() -> panel.sendForTest("How likely is flu?"));
+		model.awaitHold();
+		SwingUtilities.invokeAndWait(() -> {
+			panel.showSetup();
+			panel.saveSetupForTest();
+			assertTrue(panel.setupTextsForTest(), panel.setupTextsForTest().startsWith("The assistant is still working."));
+		});
+		model.release.countDown();
+		settle(panel);
+		model.text("Still the same conversation.");
+		SwingUtilities.invokeAndWait(() -> panel.sendForTest("And now?"));
+		settle(panel);
+		assertTrue("the conversation goes on", model.bodies.get(model.bodies.size() - 1).contains("How likely is flu?"));
+		SwingUtilities.invokeAndWait(() -> {
+			panel.showSetup();
+			panel.saveSetupForTest();
+			assertFalse(panel.setupTextsForTest(), panel.setupTextsForTest().startsWith("The assistant is still"));
+		});
+	}
+
 	/**
 	 * Save waits for the answer (#1876): while a turn runs, the header button and the menu item
 	 * are off and the button says why; when it ends, both are on again.

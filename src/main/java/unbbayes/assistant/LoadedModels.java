@@ -26,8 +26,10 @@ import org.json.JSONObject;
  * <li>Ollama runs on this computer;</li>
  * <li>the model wasn't loaded before UnBBayes asked for it;</li>
  * <li>the user hasn't set Ollama to keep its models loaded for good;</li>
- * <li>nobody else used it since: Ollama says until when it keeps a model, and each use moves that
- * time. If it isn't where our own last answer put it, or can't be read, the model stays.</li>
+ * <li>nobody else was seen to use it since: Ollama says until when it keeps a model, and each use moves
+ * that time. We look before each of our requests and before unloading. If the time isn't where our own last
+ * answer put it, or can't be read, the model stays. A use that ends while we wait for an answer isn't seen,
+ * because our answer moves the time again.</li>
  * </ul>
  * An answer another program is waiting for is not cut: Ollama unloads after it. Nothing here is
  * ever said to the user, because Ollama frees the memory by itself after a few minutes.
@@ -52,6 +54,8 @@ final class LoadedModels {
 		private final String root;
 		private final String model;
 		private int conversations;
+		/** Our requests that Ollama is answering now. */
+		private int running;
 		/** How long Ollama keeps the model after a use; null if it isn't ours or that isn't known. */
 		private Duration kept;
 		/** The end of our last request. */
@@ -81,8 +85,8 @@ final class LoadedModels {
 	synchronized void started(Transport transport, String root, String model, Transport.Response ps) {
 		Use use = uses.computeIfAbsent(key(root, model), k -> new Use(transport, root, model));
 		use.conversations++;
-		use.lastUse = Instant.now();
 		if (ps != null && isThisComputer(root)) {
+			use.lastUse = Instant.now(); // we just loaded it
 			Instant until = until(ps, model);
 			Duration kept = until == null ? null : Duration.between(use.lastUse, until);
 			use.kept = kept == null || kept.compareTo(FOR_GOOD) > 0 ? null : kept;
@@ -93,12 +97,46 @@ final class LoadedModels {
 		}
 	}
 
+	/**
+	 * A request to the model is about to start: our answer will move the time that Ollama keeps the model until, so
+	 * this is the last chance to see that somebody else used it since our last one. Then the model isn't ours any more.
+	 */
+	void using(String root, String model) {
+		Use use;
+		synchronized (this) {
+			use = uses.get(key(root, model));
+			if (use == null || use.running++ > 0 || use.kept == null) {
+				return; // while another request of ours runs, the time says nothing
+			}
+		}
+		boolean ours;
+		try {
+			Transport.Response ps = ps(use); // not while holding the lock: closing UnBBayes needs it
+			// gone after a pause: our request loads it again
+			ours = OllamaApi.loadedContext(ps, model) == 0 || isWhereWeLeftIt(use, ps);
+		} catch (IOException | RuntimeException e) {
+			ours = false;
+		}
+		if (!ours) {
+			synchronized (this) {
+				use.kept = null;
+			}
+		}
+	}
+
 	/** A request to the model ended. */
 	synchronized void used(String root, String model) {
 		Use use = uses.get(key(root, model));
 		if (use != null) {
+			use.running = Math.max(0, use.running - 1);
 			use.lastUse = Instant.now();
 		}
+	}
+
+	/** Whether Ollama keeps the model until the time that our own last use gave it. */
+	private static boolean isWhereWeLeftIt(Use use, Transport.Response ps) {
+		Instant until = until(ps, use.model);
+		return until != null && Duration.between(use.lastUse.plus(use.kept), until).abs().compareTo(TOLERANCE) <= 0;
 	}
 
 	/** A conversation with the model ended; the last one unloads it, without waiting. */
@@ -160,8 +198,7 @@ final class LoadedModels {
 	/** Unloads the model if only we used it, and waits until Ollama no longer lists it. */
 	private static void unload(Use use) {
 		try {
-			Instant until = until(ps(use), use.model);
-			if (until == null || Duration.between(use.lastUse.plus(use.kept), until).abs().compareTo(TOLERANCE) > 0) {
+			if (!isWhereWeLeftIt(use, ps(use))) {
 				return; // gone already, or somebody else's use moved the time
 			}
 			use.transport.send("POST", use.root + "/api/generate", Collections.<String, String>emptyMap(),

@@ -134,7 +134,7 @@ deles num computador com menos memória.
 
 Quando uma conversa termina, ou quando você fecha o UnBBayes, ele pede ao Ollama que descarregue o modelo, o que libera
 essa memória. A conversa seguinte então começa TODO segundos mais tarde. O UnBBayes só descarrega um modelo que ele
-mesmo carregou, neste computador, e que nenhum outro programa usou desde então. Qualquer outro modelo fica até o Ollama
+mesmo carregou, neste computador, e não mexe nele se perceber que outro programa também o usou. Qualquer outro modelo fica até o Ollama
 descarregá-lo, por padrão depois de cinco minutos sem uso.
 
 A chave fica só no seu computador, em `~/.unbbayes/assistant.properties`. A página
