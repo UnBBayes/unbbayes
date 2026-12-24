@@ -37,8 +37,8 @@ class FakeGitHub:
     def pull_request(self, number, merged='2026-12-25T12:00:00Z', branch=None):
         self.prs.append({'number': number, 'headRefName': branch or 'b%d' % number, 'mergedAt': merged, 'title': 't'})
 
-    def build(self, run, event, branch, conclusion, created='2026-12-25T10:00:00Z', selected=None, skipped=(), jobs=(), mapped=True, **artifacts):
-        self.run_list.insert(0, {'id': run, 'event': event, 'head_branch': branch, 'conclusion': conclusion, 'created_at': created})
+    def build(self, run, event, branch, conclusion, created='2026-12-25T10:00:00Z', selected=None, skipped=(), jobs=(), mapped=True, attempt=1, **artifacts):
+        self.run_list.insert(0, {'id': run, 'event': event, 'head_branch': branch, 'conclusion': conclusion, 'created_at': created, 'run_attempt': attempt})
         self.files[run] = {name.replace('_', '-'): files for name, files in artifacts.items()}
         if selected is not None:
             chosen = {'selected': sorted(selected), 'skipped': sorted(skipped), 'map': {'run_url': 'https://github.com/o/r/actions/runs/1'} if mapped else None}
@@ -106,6 +106,12 @@ class MissesTest(unittest.TestCase):
         self.github.build(21, 'pull_request', 'same', 'success', created='2026-12-25T11:00:00Z', selected={'.|a.SlowTest'})
         covered = cm.collect(self.github, '')['covered']
         self.assertEqual({7: ['.|a.FastTest'], 9: ['.|a.SlowTest']}, {n: s['selected'] for n, s in covered.items()})
+
+    def test_a_build_that_was_run_again_does_not_count_for_the_time(self):
+        jobs = [job('build', 0, 100), job('plugins', 0, 90)]
+        for run, attempt, saved in ((20, 1, [(7, (10, 60), (10, 60))]), (21, 2, [(7, (10, 60), (10, 60))])):
+            self.github.build(run, 'pull_request', 'b7', 'success', selected={'.|a.FastTest'}, skipped={'.|a.SlowTest'}, jobs=jobs if attempt == 1 else [], attempt=attempt)
+            self.assertEqual(saved, cm.collect(self.github, '')['savings'])
 
     def test_a_failure_on_main_names_the_pull_requests_since_the_last_green_nightly(self):
         self.github.pull_request(8, merged='2026-12-25T13:00:00Z')

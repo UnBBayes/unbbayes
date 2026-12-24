@@ -14,7 +14,7 @@ A failed Build of main names no pull request, so for its failed test classes the
 that select it and that skip it, to be judged by hand. A failure that has nothing to do with the change (a test that fails now and then)
 counts too: explain it where the report is posted. Not seen: failures of a Build that was cancelled, or that passed when run again.
 
-Time saved. For the last green Build of each pull request, every job that runs tests becomes shorter by the map's seconds of the
+Time saved. For the last green Build of each pull request that was not run again, every job that runs tests becomes shorter by the map's seconds of the
 test classes it would skip; a module shard with none left goes away. The saving is how much earlier the last job would have ended.
 `plugins` stays as it is, and `newer-java` is shortened only in the second figure (stage 3 of the design).
 """
@@ -43,7 +43,7 @@ NEWER_JAVA = 'newer-java (25, 27)'
 
 
 class GitHub:
-    """The API calls, with finished answers kept in a folder: a run that has ended doesn't change."""
+    """The API calls, with finished answers kept in a folder. A run that has ended changes only if it is run again: use a new folder then."""
 
     def __init__(self, repo, cache):
         self.repo, self.cache = repo, Path(cache)
@@ -211,7 +211,8 @@ def collect(github, since):
         if not usable:
             continue
         covered[number] = chosen[usable[0]['id']]
-        green = next((r for r in usable if r['conclusion'] == 'success'), None)
+        # a job that was run again ends long after the others, so such a Build says nothing about the time
+        green = next((r for r in usable if r['conclusion'] == 'success' and r['run_attempt'] == 1), None)
         times = map_seconds(github, chosen[green['id']]) if green else None
         if times is not None:
             jobs = github.jobs(green['id'])
