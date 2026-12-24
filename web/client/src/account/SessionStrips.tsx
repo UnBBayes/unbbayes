@@ -34,8 +34,11 @@ export function EndedStrip({ messages, ended }: { messages: Messages; ended: Acc
   );
 }
 
-/** Says how many kept edits could not be made, and lists them on request, until it is closed. */
-export function DroppedEdits({ messages, edits, onClose }: { messages: Messages; edits: PendingOp[]; onClose: () => void }) {
+/**
+ * Says how many edits could not be made, and lists them on request, until it is closed. With the network `closed` to this
+ * browser some were made just now, so it does not say that they are from while the person was signed out.
+ */
+export function DroppedEdits({ messages, edits, closed, onClose }: { messages: Messages; edits: PendingOp[]; closed: boolean; onClose: () => void }) {
   const [shown, setShown] = useState(false);
   const words = messages.account;
   if (edits.length === 0) {
@@ -44,7 +47,7 @@ export function DroppedEdits({ messages, edits, onClose }: { messages: Messages;
   return (
     <div className="ub-toasts">
       <div role="alert" className="ub-toast problem dropped-edits">
-        <span>{words.droppedEdits(edits.length)}</span>
+        <span>{closed ? words.lostEdits(edits.length) : words.droppedEdits(edits.length)}</span>
         <button type="button" className="ub-button" aria-expanded={shown} onClick={() => setShown(!shown)}>
           {shown ? words.hide : words.show}
         </button>

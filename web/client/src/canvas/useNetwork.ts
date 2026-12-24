@@ -22,7 +22,9 @@ export interface NetworkSnapshot {
   guest: boolean;
   /** Why this browser may not edit it any more (#3075). */
   ended: AccessEnd | null;
-  /** Edits from before signing in again that could not be made (#3075). */
+  /** The network is open again, without the account whose sign-in ended (#3075). */
+  signInEnded: boolean;
+  /** Edits that could not be made (#3075). */
   dropped: PendingOp[];
 }
 
@@ -41,6 +43,7 @@ export function useNetwork(store: NetworkStore): NetworkSnapshot {
       canRename: store.canRename,
       guest: store.guest,
       ended: store.ended,
+      signInEnded: store.signInEnded,
       dropped: store.dropped,
     };
     const old = cache.current;
@@ -56,6 +59,7 @@ export function useNetwork(store: NetworkStore): NetworkSnapshot {
       old.canRename === next.canRename &&
       old.guest === next.guest &&
       old.ended === next.ended &&
+      old.signInEnded === next.signInEnded &&
       old.dropped === next.dropped
     ) {
       return old;

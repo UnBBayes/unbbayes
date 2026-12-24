@@ -141,7 +141,7 @@ function saveLeftPanel(open: boolean) {
 }
 
 function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps) {
-  const { doc, beliefs, stale, status, deleted, rejection, history, canRename: mayRename, guest, ended, dropped } = useNetwork(store);
+  const { doc, beliefs, stale, status, deleted, rejection, history, canRename: mayRename, guest, ended, signInEnded, dropped } = useNetwork(store);
   const { account, metLimit, refused, refresh } = useAccount();
   const accountId = account?.signedIn ? account.id : undefined;
   useEffect(() => {
@@ -150,10 +150,10 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
     }
   }, [store, accountId]);
   useEffect(() => {
-    if (ended) {
+    if (ended || signInEnded) {
       void refresh(); // the top bar still shows who was signed in
     }
-  }, [ended, refresh]);
+  }, [ended, signInEnded, refresh]);
   // with sign-in on, only its maker's browser may rename a network made before accounts (#2972)
   const canRename = status !== 'closed' && mayRename;
   const expected = useExpectedUtilities(store, doc, status !== 'closed');
@@ -1006,7 +1006,7 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
         ]}
       />
       {ended ? <EndedStrip messages={messages} ended={ended} /> : guest && <GuestBanner messages={messages} />}
-      <DroppedEdits messages={messages} edits={dropped} onClose={() => store.dismissDropped()} />
+      <DroppedEdits messages={messages} edits={dropped} closed={status === 'closed'} onClose={() => store.dismissDropped()} />
       <div className="editor-body">
         {leftPanel && doc && (
           <EvidencePanel

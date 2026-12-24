@@ -342,6 +342,11 @@ button.belief-soft:hover {
   font-size: 0.875rem;
 }
 
+/* only disables what is in it; the sections lay out as if it were not there */
+.panel-fields {
+  display: contents;
+}
+
 .node-panel h2 {
   font-size: 0.875rem;
   margin: 1rem 0 0.5rem;

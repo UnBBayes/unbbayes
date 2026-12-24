@@ -354,7 +354,11 @@ it can't describe.
   may edit opens again without the account; a second 4401 in a row is final. Someone who
   was not signed in reads the guest's strip, also when a network open to anyone was claimed. Kept edits are stored per
   account (`GET /api/account` gives its `id`), so the next person on a shared computer neither sees nor
-  makes them, and are forgotten after 30 days.
+  makes them. Each is deleted 30 days after it was kept, when the web app next starts in that browser, whoever is signed
+  in. The node panel is read-only too, and keeps what was typed in it. If the second try opens the network through a
+  link that only lets people look, edits still waiting are kept for the account and the editor ends as signed out.
+  When the access ends (4403) or the network is deleted, edits without an answer are listed as well:
+  `{n} changes may not have been saved.`
 - **4403** (role removed or link revoked):
   - the strip reads `You no longer have access to this network.`, with `[Go to My networks]`;
   - the canvas is read-only.
