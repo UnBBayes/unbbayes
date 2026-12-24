@@ -118,7 +118,7 @@ nodes of this MFrag in rows, each centred:
 
 - **An empty kind leaves no empty row.** Any other plug-in type goes in the last row that its arcs allow, or with the context
   nodes when it has none.
-- **A long row** of variables, context or input nodes goes on in a second one when it is wider than the canvas.
+- **A long row** of any kind goes on in a second one when it is wider than the canvas. For resident nodes the second row is still above everything that they point to.
 - **One step back.** The status line says *Nodes arranged.* with an **Undo** link, and *Edit › Undo* does the same. The link goes
   away at the next change to the MFrag. If nothing had to move, it says *The nodes were already arranged.*
 - **Nothing else changes:** the selection, the zoom, the arcs and the other MFrags stay. While a question runs, *Arrange* is disabled.
@@ -203,24 +203,38 @@ The column beside the script has two tabs, and the title line says which languag
     | Route | The sentence |
     |---|---|
     | `table` | It is one table, with {0} numbers. |
-    | `chain` | It counts the ships one at a time. As one table, {0} other ships would need {1} numbers. |
+    | `chain` | It goes through the entities of type {0} one at a time. As one table, {1} of them would need {2} numbers. |
     | `noisy` | Each cause is calculated by itself, so many causes stay fast. |
     | `bins` | It is calculated in steps, {0} numbers in all. |
     | `refused` | Too big: {0} numbers, and the limit is {1}. Then what to change, as the report says it. **Apply** stays on, because the script is right and a smaller question may work |
 
     The size depends on the evidence. The sentence uses what is loaded now, and says so when nothing is loaded.
 
+    **When a node misses a faster way,** a second sentence gives the report's reason, such as *It could go through them one at a time, but this is turned off.* The report never falls back without saying why, and neither does the window.
+
+- **After a question,** the report's warnings are with the others in Beliefs, under *3 warnings while building this network*: an `all` that was true because there was nothing to check, and each entity that was left out because a parent isn't in the network, with
+  that parent's name. Each has a link to its line of the script.
+- **A new table starts in the new language,** with its marker in the first line, once MEBN has it. A table that exists keeps its language until it is translated.
+
 **Translate to LPD 2…** ([#3164](https://github.com/UnBBayes/unbbayes/issues/3164)) is in the title line of an old script. It changes nothing by itself:
 
 1. The new script appears in the editor, with the comments kept. **Show the old script** puts both side by side.
-2. *Check* compares the two tables. *The same table* is the only result that leaves **Apply** on. If they differ, the old script stays, and *Check* names the case that differs.
+2. *Check* compares the two tables, for every combination of entities that the evidence loaded now gives this node, within 0.000001. **Apply is on only after *The same table*.** For the other results it is off, and the old script stays.
 3. **A script that can change later gets a warning with its line,** also when the tables are equal now. These are the scripts the design note flags: a
    `~`, or an *or* between two parents. In the picture it is line 21: when a ship has only one of the two parents, the old script used it and the new one doesn't.
-4. Without entities there is nothing to compare. *Check* says *Not compared yet: load evidence or add entities*, and **Apply** asks first.
-5. **Apply** puts it in the model, and *Undo* brings the old script back.
+4. **Apply** puts it in the model, and *Undo* brings the old script back.
+
+The results that leave **Apply** off:
+
+| Result | What *Check* says |
+|---|---|
+| They differ | The first case that differs, with both numbers |
+| No entities | Not compared: there are no entities. Load evidence or add some |
+| There are entities, but none that this node applies to | Not compared: with this evidence, {0} is in no network. Load evidence that uses it |
+| The table is too big | Not compared: the old table would have {0} numbers. Load evidence with fewer entities, compare, and load the rest again |
 
 **Translate all…**, in **More**, does the same for the whole model: a list of the tables with *same*, *same, with a warning* or *differs*, and a tick for each. Those that
-differ can't be ticked. Nobody has to translate: old scripts keep working in every 2.x version.
+differ or couldn't be compared can't be ticked, and say why. It builds networks for the whole model, so it runs like a question: with progress, **Cancel**, and editing paused. Nobody has to translate: old scripts keep working in every 2.x version.
 
 This part is the shell only. The editor inside it, `gui/mebn/cpt/**`, belongs to the Table scale work, and its new table
 views go in the same place.
@@ -245,7 +259,7 @@ views go in the same place.
 - **Two values for the same entities contradict each other,** so the second is refused. The form says which value is there, and to remove it first.
 - **Uncertain evidence** ([#3319](https://github.com/UnBBayes/unbbayes/issues/3319)): with *Allow uncertain evidence* on in Options, the
   list **Value** ends with *Uncertain evidence…*. It asks what the numbers say, how often the sign would be seen in each state or how probable each
-  state is now, and has one field for each state. In the list, the observation reads *ST3 ≈ uncertain*. Without the option, nothing changes.
+  state is now, and has one field for each state. In the list, the observation reads *ST3: uncertain*. The sign ≈ isn't used here: it marks an answer that is close and not exact. Without the option, nothing changes.
 
 ![After: the knowledge base menu](../assets/design/mebn-editor-2/light/14-knowledge-base.png#only-light)
 ![After: the knowledge base menu](../assets/design/mebn-editor-2/dark/14-knowledge-base.png#only-dark)
@@ -272,21 +286,31 @@ For [#3388](https://github.com/UnBBayes/unbbayes/issues/3388). **After a load, n
 **The file has another value for the same entities.** One question comes before anything is loaded, with every such observation in a list that scrolls:
 
 - **Keep the values here** (the main button) leaves out those lines of the file and loads the rest.
-- **Use the file's values** replaces the values in the list and loads the rest.
+- **Use the file's values** replaces the values in the list and loads the rest. There is no undo for a load today, so the question says that the values here are lost.
 - **Cancel**, or Esc, loads nothing: no entities and no observations.
 - It is one answer for the whole list. To mix them, keep the values here and change single ones in the form afterwards.
 - The same value in both places isn't a difference, so loading the same file twice asks nothing.
+- **Uncertain evidence here and a plain value in the file, or the other way round, is a difference.** The list shows *uncertain* on that side, with its numbers in the tooltip. Two uncertain ones with the same numbers are the same.
 
 **The file can't be used in part.** These lines are left out, and the rest is loaded:
 
-- a value that isn't one of the node's states, or an entity of the wrong type;
+- a value that isn't one of the node's states;
+- an entity of the wrong type, such as a zone where a ship belongs;
+- a node that the model doesn't have, or the wrong number of arguments. This is what another model's file gives;
 - two values for the same entities inside the file. Neither is used, because the file doesn't say which is right.
 
-The status line then says how many: *Knowledge base loaded: 16 entities, 35 observations. 1 wasn't loaded.* **Show** opens the list, with the
-line of the file and the reason, such as *StarshipClass(ST1) = TUGBOAT: not one of its states*. The list has **Copy**. Its words are also what a screen reader announces.
+**An entity that no line declares** is loaded and added, as today, and it is in the list too: *ST77 was added: no line declares it*. It is often a typing error.
 
-**Every way to load follows this:** a file, a plug-in's knowledge base and, later, the Assistant and the web. A program that loads without a window gets
-the list of differences back and has to choose; it never chooses in silence.
+**A file that can't be read,** for example because a bracket is missing: nothing is loaded and nothing changes. The message says where reading stopped: *KnowledgeBase_Situation1.plm couldn't be read: it stops making sense at line 41.*
+
+The status line then says how many: *Knowledge base loaded: 16 entities, 35 observations. 1 wasn't loaded.* **Show** opens the list, with the
+line of the file and the reason, such as *StarshipClass(ST1) = TUGBOAT: not one of its states*. A triplestore has no lines, so there it is the observation and the reason. The list has **Copy**. Its words are also what a screen reader announces.
+
+**The file is read by itself first,** and compared with the model and with what is loaded, before anything goes into the knowledge base. Comparing afterwards isn't enough: by then PowerLoom has already dropped or accepted most
+of these lines without a word. It drops the file's value of a true/false node, for example, when another one is here.
+
+**Every way to load follows this:** a file, a plug-in's knowledge base and, later, the Assistant and the web. **A program that loads without a window** gets
+the whole list back, also what the file contradicts inside itself, and has to say which values win; it never chooses in silence. This needs a new method, because `loadFindings(File)` only answers true or false. `HeadlessMebn` uses it too.
 
 ## Asking a question
 
@@ -348,7 +372,7 @@ is checked like the table script. Skolem terms aren't offered: today's editor ha
 
 **States › Edit…** opens the states in the same column. *Values* says what kind of node it is: a list of states, true or false, or the
 entities of a type. Each state opens to show **Globally exclusive**, with a line that says what it means. **Choose existing…**
-picks states that other nodes already use. Removing a state that a table uses asks first and names the table.
+picks states that other nodes already use. Removing a state that a table or an observation uses asks first. It names the table, and the observations are removed with the state.
 
 ### A number as a resident node
 
@@ -363,10 +387,12 @@ For [#2595](https://github.com/UnBBayes/unbbayes/issues/2595), MEBN 1.26.0. It i
   residents and inputs. A formula writes a node with its arguments, `Load(m)`, because an MFrag can have the same node for two different entities.
 - **A parent that can occur many times**, such as the load of every machine in a room, needs one number made of them: `mean`, `sum`, `min`, `max` or `count`. The
   list for a formula offers these for such a parent, and *Check* explains it when one is missing.
+- **When there is none of them,** such as a room without machines: `sum` and `count` are 0, but a `mean`, `min` or `max` of nothing has no answer. So a formula with one of these adds a line **When there is none**, with its own shape and numbers. Until it is
+  filled in, *Check* says *Say what Temperature(r) is when there is no machine*, and **Apply** is off. In LPD 2 it is a case of its own.
 - **As text** shows the same in LPD 2. A node with states that depends on a number uses *By limits* or *By a curve*, or a script.
-- **Accuracy** is Core's too. Each network made for a question gets its own steps from the evidence of that question.
+- **Accuracy** is Core's too. The automatic steps come from the numbers before evidence, for each network that a question builds; typed evidence only splits the step in which it ends.
 - **In Beliefs**, the card, the curve, *Chance of 90 or more* and typed evidence are Core's.
-- **An observation** is typed: *Temperature(M1) = 95 °C*, with *≈* as in Core.
+- **An observation** is typed: *Temperature(M1) = 95 °C*. It is exact, so it has no sign. In Beliefs an answer that is *close, not exact* has Core's ≈. When a file has a number outside the range, that line isn't loaded and is in [the list](#when-a-file-doesnt-fit).
 - **The file:** a `.ubf` file keeps everything. PR-OWL 2 has no numbers of this kind yet, so saving in that format says which nodes would be lost, and asks.
 
 ## Beliefs
@@ -499,19 +525,23 @@ part of the pieces under [Delivery](#delivery). A later release gets its own rev
 |---|---|---|
 | **1.24.0** | Bigger questions, by counting ([#2593](https://github.com/UnBBayes/unbbayes/issues/2593), [#3227](https://github.com/UnBBayes/unbbayes/issues/3227)) | No control. The sentence *How it is calculated* |
 | **1.24.0** | Renaming a node changes the tables that use it ([#3253](https://github.com/UnBBayes/unbbayes/issues/3253)) | No control. The status line says how many tables changed |
-| In 2.0 | Deleting a node or changing its arguments keeps formulas and input nodes right ([#3384](https://github.com/UnBBayes/unbbayes/issues/3384), [#3406](https://github.com/UnBBayes/unbbayes/issues/3406)) | The question before a deletion lists the input nodes and formulas that change, in every MFrag. After a change of arguments, a formula that no longer fits is marked in the tree and in *Check* |
+| In 2.0 | Deleting a node or changing its arguments keeps what uses it right ([#3384](https://github.com/UnBBayes/unbbayes/issues/3384), [#3406](https://github.com/UnBBayes/unbbayes/issues/3406)) | The question before a deletion lists the input nodes, formulas and tables that use the node, in every MFrag, and the observations that go with it. After a change of arguments, a formula that no longer fits is marked in the tree and in *Check* |
 | **1.25.0** | The new table language, its report and the translation | [Above](#the-new-table-language) |
 | **1.26.0** | A number as a resident node | [Above](#a-number-as-a-resident-node) |
 | **1.27.0**, or 2.1 | The model as text ([#1213](https://github.com/UnBBayes/unbbayes/issues/1213)) | **More › Model as text**, in the place of the canvas, with the same *Check* and *Apply*. Import and export are in *Open…* and *Save as…*. It has its own pictures and review before it is built |
 | **1.27.0**, or 2.1 | A new reader for PR-OWL files ([#345](https://github.com/UnBBayes/unbbayes/issues/345)), and a check of them ([#1328](https://github.com/UnBBayes/unbbayes/issues/1328)) | No control for the reader. What it can't read is listed when a file opens, as [above](#when-a-file-doesnt-fit). **More › Check the model** lists what breaks PR-OWL's rules; a click selects the node |
 | Later, not in the queue yet | Many entities at once | *Entities*: **Add…** takes a pasted list or a CSV column, or makes *n* names from a start, such as *ST0 to ST99*. It shows the names, and those already there, before it adds them |
-| Later, not in the queue yet | Entities and observations from an ontology or a SPARQL query | The **Knowledge base** menu: *Import…*, with a preview, and the same question when values differ |
-| **Learning 0.6.0** | MEBN Learning inside this editor | The six steps open as a tab of the same window ([its page](mebn-learning-0.3.md)). Support and cases stand on this canvas and in the inspector |
+| Later, not in the queue yet | Entities and observations from an ontology or a SPARQL query ([#1215](https://github.com/UnBBayes/unbbayes/issues/1215)) | The **Knowledge base** menu: *Import…*, with a preview, and the same question when values differ. A fact with a confidence becomes [uncertain evidence](#entities-evidence-and-the-knowledge-base), and the preview shows the number |
+| **Learning 0.6.0** | MEBN Learning inside this editor | The six steps open as a tab of the same window ([its page](mebn-learning-0.3.md)). Support and cases stand on this canvas and in the inspector. Three more functions get their places from the design in [#3402](https://github.com/UnBBayes/unbbayes/issues/3402): start from the open model ([#3403](https://github.com/UnBBayes/unbbayes/issues/3403)), show and take over differences on the canvas ([#3404](https://github.com/UnBBayes/unbbayes/issues/3404)), and ask both models ([#3405](https://github.com/UnBBayes/unbbayes/issues/3405)) |
 | After 2.0 | Several nodes in one question ([#288](https://github.com/UnBBayes/unbbayes/issues/288)) | **Add another node** under *For which entities?*. Beliefs opens on all the answers and their parents. The program interface can do it today, and the window has room for it; not in 2.0 |
 | After 2.0 | Export as a network over time ([#1183](https://github.com/UnBBayes/unbbayes/issues/1183)) | **Save network…**, for an answer over an ordered type, with a list of what can't be carried over |
 | After 2.0 | The Assistant writes a table ([#357](https://github.com/UnBBayes/unbbayes/issues/357)) or adds entities | It proposes and *Check* checks. **Apply** stays with the user, and *Undo* takes it back ([Assistant](https://github.com/UnBBayes/unbbayes/pull/3381)) |
 | Web | See a model, add evidence and ask ([#1216](https://github.com/UnBBayes/unbbayes/issues/1216)) | A page of its own. Every command here is an action with a name, so the web, the Assistant and AI tools use the same ones |
 | In 2.0 | A condition the evidence can't decide ([#2007](https://github.com/UnBBayes/unbbayes/issues/2007), [#2549](https://github.com/UnBBayes/unbbayes/issues/2549), [#248](https://github.com/UnBBayes/unbbayes/issues/248)) | *Warnings* in Beliefs, with the condition and what was used instead: its probability, or the usual distribution |
+| In 2.0 | A condition that finds several entities ([#246](https://github.com/UnBBayes/unbbayes/issues/246)) | The question stops with words in place of an internal message: *{0} finds more than one {1}: {2}. This node can use only one.* It links to the condition |
+| In 2.0 | One spelling for an entity ([#3389](https://github.com/UnBBayes/unbbayes/issues/3389)) | No control. Beliefs shows each entity as it was entered, and one entity never appears twice |
+| In 2.0 | A warning that a whole `if` never applies ([#3228](https://github.com/UnBBayes/unbbayes/issues/3228)) | *Check*, with its line |
+| In 2.0 | Why a file didn't open ([#2414](https://github.com/UnBBayes/unbbayes/issues/2414)), and saving an `.owl` model as `.ubf` ([#2977](https://github.com/UnBBayes/unbbayes/issues/2977)) | The message says what was wrong and, where the reader knows it, the line. *Save as…* offers the name with the new ending |
 | In 2.0 | Longer recursion ([#1521](https://github.com/UnBBayes/unbbayes/issues/1521)), and its limit ([#3281](https://github.com/UnBBayes/unbbayes/issues/3281)) | *Options* has the limit. When a question reaches it, the message names the node and the limit, with a link to the option. Chains over types that aren't ordered come later, with no new control |
 | In 2.0 | The log of a question ([#295](https://github.com/UnBBayes/unbbayes/issues/295)) | **More › Show log** has **Copy** and **Save…** |
 | In 2.0 | A node without states ([#257](https://github.com/UnBBayes/unbbayes/issues/257)) | A mark in the tree, and *{0} has no states yet* with **Edit states** when a question needs it |
@@ -520,7 +550,10 @@ part of the pieces under [Delivery](#delivery). A later release gets its own rev
 | Not in this version | Remove *Globally exclusive* ([#287](https://github.com/UnBBayes/unbbayes/issues/287)) | It stays, with a line that explains it. Files use it |
 | Not in this version | States of several types ([#261](https://github.com/UnBBayes/unbbayes/issues/261)), any formula as evidence ([#267](https://github.com/UnBBayes/unbbayes/issues/267)), conditions inside a script ([#271](https://github.com/UnBBayes/unbbayes/issues/271)), time links between different nodes ([#281](https://github.com/UnBBayes/unbbayes/issues/281)) | These change the language, not the editor. If the language gets them, they fit in *Values*, *Evidence*, *Insert* and the *Arc* tool |
 
-The other open issues change no screen: they are about the engine, the examples, files that don't open, or publishing.
+**MEBN 1.24.0 to 1.27.0 have only the classic window.** This page doesn't design anything for it. In those versions the translation and the report are for programs and AI tools, and an old-looking window for them, or for numbers, is made only if the
+MEBN team proposes one and it gets its own design review.
+
+The other open issues change no screen: they are about the engine, the examples or publishing.
 
 ## How it is built
 
@@ -720,11 +753,23 @@ The neutral bars on the belief card are **not** here: they change what 4.x shows
 | Observation · Here now · In the file | Observação · Aqui agora · No arquivo |
 | Keep the values here · Use the file's values | Manter os daqui · Usar os do arquivo |
 | Knowledge base loaded: {0}. {1} weren't loaded. · Show | Base de conhecimento carregada: {0}. {1} não foram carregadas. · Mostrar |
+| Using the file's values replaces the ones here. This can't be undone. | Usar os valores do arquivo substitui os daqui. Isto não pode ser desfeito. |
+| uncertain (in the list of differences and of observations) | incerta |
 | {0}: not one of its states · {0}: the file has two values for it · {0}: {1} isn't a {2} | {0}: não é um dos estados do nó · {0}: o arquivo tem dois valores para ela · {0}: {1} não é do tipo {2} |
+| {0}: this model has no node {1} · {0}: {1} takes {2} arguments, not {3} | {0}: este modelo não tem o nó {1} · {0}: {1} recebe {2} argumentos, não {3} |
+| {0} was added: no line declares it | {0} foi adicionada: nenhuma linha a declara |
+| {0} couldn't be read: it stops making sense at line {1}. Nothing was loaded. | Não foi possível ler {0}: o texto deixa de fazer sentido na linha {1}. Nada foi carregado. |
 | Translate to LPD 2… · Translate all… · Show the old script | Traduzir para LPD 2… · Traduzir todos… · Mostrar o script antigo |
-| The same table · Line {0} can differ later · Not compared yet: load evidence or add entities | A mesma tabela · A linha {0} pode mudar depois · Ainda não comparado: carregue evidências ou adicione entidades |
+| The same table · Line {0} can differ later | A mesma tabela · A linha {0} pode mudar depois |
+| Not compared: there are no entities. Load evidence or add some. | Não comparado: não há entidades. Carregue evidências ou adicione algumas. |
+| Not compared: with this evidence, {0} is in no network. Load evidence that uses it. | Não comparado: com estas evidências, {0} não está em nenhuma rede. Carregue evidências que o usem. |
+| Not compared: the old table would have {0} numbers. Load evidence with fewer entities, compare, and load the rest again. | Não comparado: a tabela antiga teria {0} números. Carregue evidências com menos entidades, compare e carregue o resto de novo. |
+| It goes through the entities of type {0} one at a time. As one table, {1} of them would need {2} numbers. | Passa pelas entidades do tipo {0} uma por vez. Em uma só tabela, {1} delas precisariam de {2} números. |
+| It could go through them one at a time, but this is turned off. | Poderia passar por elas uma por vez, mas isso está desligado. |
 | How it is calculated | Como é calculado |
 | A number, {0} to {1} {2} · Edit distribution | Um número, {0} a {1} {2} · Editar distribuição |
+| When there is none · Say what {0} is when there is no {1} | Quando não há nenhuma · Diga quanto vale {0} quando não há {1} |
+| {0} finds more than one {1}: {2}. This node can use only one. | {0} encontra mais de uma entidade do tipo {1}: {2}. Este nó só pode usar uma. |
 | The answer and its parents · Everything the answer depends on · All nodes | A resposta e seus pais · Tudo de que a resposta depende · Todos os nós |
 
 Counts use plural forms (*1 observation, 2 observations*; *1 observação, 2 observações*).
@@ -755,7 +800,9 @@ Counts use plural forms (*1 observation, 2 observations*; *1 observação, 2 obs
 - Every screen here has a light and a dark capture, painted with `printAll`, that matches it, and `01` and `05` also in Portuguese.
 - No node covers another in any MFrag of the example models, and opening one and closing it leaves the file as it was.
 - With twelve placed nodes and two of them on one spot, the other ten don't move, unless one is in the way.
-- After any load, no node has two values for the same entities, and each line that wasn't loaded is in the list.
+- After any load, no node has two values for the same entities, and each line that wasn't loaded is in the list. The tests have a true/false node and a node with states, each with another value than the model's and with two values inside
+  the file, and one line for every other reason in the list.
+- A script can't be applied as a translation when its table differs or wasn't compared.
 - A node with a colour of its own shows it in light and dark, also from a file saved by the classic editor, and the first colour takes it back.
 - Each interface pull request has the designer's `Design: ok`.
 
@@ -775,7 +822,7 @@ Counts use plural forms (*1 observation, 2 observations*; *1 observação, 2 obs
 | D10 | *Arrange* is a button you press; only an MFrag where more than half of the nodes share a place is arranged by itself | Arranging every model, which would undo the places its author chose |
 | D11 | A node's own colour changes its fill, not its line | Colouring the whole node, which would hide its kind |
 | D12 | A load asks once when values differ, and never keeps two | Letting the file win in silence, or an answer for each line |
-| D13 | A translated script needs *Apply*, and only the same table can be applied | Translating a model when it opens |
+| D13 | A translated script needs *Apply*, and only the same table can be applied. One that couldn't be compared can't | Translating a model when it opens, or letting a script through after a question |
 | D14 | A number has Core's lines and words, with arguments | A second editor for the same thing |
 
 ## About the pictures

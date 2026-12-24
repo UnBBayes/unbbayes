@@ -654,7 +654,7 @@ public class MebnEditor2Mockups extends JComponent {
 				say(t("Old and new script give the same numbers for the evidence loaded now.", "O script antigo e o novo dão os mesmos números para as evidências carregadas agora.")), DesignKit.gap(12), DesignKit.strong(t("! Line 21 can differ later", "! A linha 21 pode mudar depois")), DesignKit.gap(2),
 				say(t("If a ship lacks one of the two parents, the new script leaves that ship out.", "Se uma nave não tiver um dos dois pais, o script novo deixa essa nave de fora.")), DesignKit.gap(3), DesignKit.link(t("Go to line 21", "Ir para a linha 21")), DesignKit.gap(12),
 				DesignKit.strong(t("How it is calculated", "Como é calculado")), DesignKit.gap(2),
-				say(t("It counts the ships one at a time. As one table, 4 other ships would need %,d numbers.", "Conta as naves uma por vez. Em uma só tabela, 4 outras naves precisariam de %,d números.").formatted(four)), DesignKit.gap(12), DesignKit.link(t("Show the old script", "Mostrar o script antigo")));
+				say(t("It goes through the entities of type Starship one at a time. As one table, 4 of them would need %,d numbers.", "Passa pelas entidades do tipo Starship uma por vez. Em uma só tabela, 4 delas precisariam de %,d números.").formatted(four)), DesignKit.gap(12), DesignKit.link(t("Show the old script", "Mostrar o script antigo")));
 		d.add(DesignKit.pad(DesignKit.width(check, 232), 4, 12, 10, 12), BorderLayout.EAST);
 		x.add(DesignKit.pref(d, 1, 372), BorderLayout.SOUTH);
 		return x;
@@ -673,9 +673,9 @@ public class MebnEditor2Mockups extends JComponent {
 				new Object[] { "StarshipClass(ST2)", "Frigate", "WarBird" });
 		dlg.add(DesignKit.pad(DesignKit.column(DesignKit.section(t("2 observations have another value in the file", "2 observações têm outro valor no arquivo")), DesignKit.gap(6),
 				DesignKit.wrapped(t("Which values do you want? The other 34 observations in KnowledgeBase_Situation1.plm are loaded either way.", "Quais valores você quer? As outras 34 observações de KnowledgeBase_Situation1.plm são carregadas de qualquer forma."), 370, DesignKit.BODY, DesignKit.p.mutedText()),
-				DesignKit.gap(14), rows), 16, 18, 10, 18));
+				DesignKit.gap(14), rows, DesignKit.gap(12), DesignKit.wrapped(t("Using the file's values replaces the ones here. This can't be undone.", "Usar os valores do arquivo substitui os daqui. Isto não pode ser desfeito."), 370, DesignKit.BODY, DesignKit.p.mutedText())), 16, 18, 10, 18));
 		dlg.add(DesignKit.pad(DesignKit.edge(DesignKit.row(8, DesignKit.button(t("Cancel", "Cancelar")), DesignKit.push(), DesignKit.button(t("Use the file's values", "Usar os do arquivo")), DesignKit.primary(t("Keep the values here", "Manter os daqui"))), 1, 0, 0, 0), 12, 18, 14, 18), BorderLayout.SOUTH);
-		return over(base, dlg, (W - 530) / 2, (H - 246) / 2, 530, 246, true);
+		return over(base, dlg, (W - 530) / 2, (H - 284) / 2, 530, 284, true);
 	}
 
 	/** A number as a resident node: the machine of Core's numeric nodes page, for any machine m. */
