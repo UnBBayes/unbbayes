@@ -6,6 +6,7 @@
 !src
 !web
 !examples/bn
+!examples/gallery/bnlearn
 !mcp
 !tools/release/web
 web/client/node_modules

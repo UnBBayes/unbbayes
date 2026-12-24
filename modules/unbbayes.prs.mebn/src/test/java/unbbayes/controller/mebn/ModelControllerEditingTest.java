@@ -23,8 +23,10 @@ import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
 import unbbayes.prs.mebn.OrdinaryVariable;
 import unbbayes.prs.mebn.ResidentNode;
 import unbbayes.prs.mebn.entity.ObjectEntity;
+import unbbayes.prs.mebn.entity.ObjectEntityInstance;
 import unbbayes.prs.mebn.entity.ObjectEntityInstanceOrdereable;
 import unbbayes.prs.mebn.entity.TypeContainer;
+import unbbayes.prs.mebn.entity.exception.EntityInstanceAlreadyExistsException;
 import unbbayes.prs.mebn.exception.DuplicatedNameException;
 import unbbayes.prs.mebn.exception.MFragDoesNotExistException;
 import unbbayes.prs.mebn.exception.ReservedWordException;
@@ -215,5 +217,23 @@ public class ModelControllerEditingTest {
 		assertEquals("T0", previous.getPrev().getName());
 		assertSame(previous, previous.getPrev().getProc());
 		assertFalse(model.getNamesUsed().contains("T1"));
+	}
+
+	/** Names of entities are compared without small and capital letters, so an entity finds itself (#2879). */
+	@Test
+	public void anEntityCanChangeTheCaseOfItsOwnNameButNotTakeAnothers() throws Exception {
+		ObjectEntity ship = controller.createObjectEntity(null);
+		controller.createEntityInstance(ship, "st1");
+		controller.createEntityInstance(ship, "ST2");
+		ObjectEntityInstance first = model.getObjectEntityContainer().getEntityInstanceByName("st1");
+		controller.renameEntityInstance(first, "ST1");
+		assertEquals("ST1", first.getName());
+		assertFalse(model.getNamesUsed().contains("st1"));
+		try {
+			controller.renameEntityInstance(first, "st2");
+			fail("ST2 has that name");
+		} catch (EntityInstanceAlreadyExistsException expected) {
+			assertEquals("ST1", first.getName());
+		}
 	}
 }

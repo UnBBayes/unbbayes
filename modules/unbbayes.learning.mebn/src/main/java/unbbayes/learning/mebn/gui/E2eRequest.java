@@ -5,6 +5,8 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
+import org.json.JSONObject;
+
 /**
  * What the "Learn MTheory from data..." dialog asks the E1 pipeline to do (#2582): the original MTheory, the
  * population file (which individuals to sample, a JSON file as python/mebn-learning/docs/sampling.md describes), the
@@ -12,7 +14,7 @@ import java.util.List;
  * argument list of {@code mebn-learning e2e}; the files go in as arguments, never through a shell (Uber TL's
  * condition 2 on #2582).
  */
-public final class E2eRequest {
+public final class E2eRequest implements RunRequest {
 
 	/** The subcommand of {@code mebn-learning} that runs the whole pipeline (E1, #2580). */
 	public static final String SUBCOMMAND = "e2e";
@@ -104,6 +106,7 @@ public final class E2eRequest {
 		return seed;
 	}
 
+	@Override
 	public File getOutDir() {
 		return outDir;
 	}
@@ -132,10 +135,24 @@ public final class E2eRequest {
 		return problems;
 	}
 
-	/**
-	 * @param program how to start {@code mebn-learning}: its executable, or a longer prefix (a test's fake)
-	 * @return the full argument list for {@link ProcessBuilder}
-	 */
+	@Override
+	public List<File> missing() {
+		return new RunFolder(outDir).missing();
+	}
+
+	@Override
+	public JSONObject toJson() {
+		return new JSONObject().put("mtheory", mtheory.getAbsolutePath()).put("population", population.getAbsolutePath()).put("seed", seed);
+	}
+
+	/** @return the request {@link #toJson} came from, or null when something is missing in it */
+	static E2eRequest fromJson(JSONObject json, File outDir) {
+		String mtheory = json.optString("mtheory"), population = json.optString("population");
+		return mtheory.isEmpty() || population.isEmpty() || !json.has("seed") ? null
+				: new E2eRequest(new File(mtheory), new File(population), json.optLong("seed"), outDir);
+	}
+
+	@Override
 	public List<String> argv(List<String> program) {
 		List<String> argv = new ArrayList<String>(program);
 		argv.add(SUBCOMMAND);

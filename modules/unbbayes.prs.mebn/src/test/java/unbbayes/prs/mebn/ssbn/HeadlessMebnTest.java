@@ -37,13 +37,12 @@ import unbbayes.util.Debug;
  * Weather is (0.75, 0.25). The enumeration agrees with the engine to about 1e-8. The two objects share no node, so a
  * question on one does not move the other.</p>
  *
- * <p><b>Known engine bug (#2419), pinned.</b> In the engine's SSBN, Speed(obj, T0) is conditioned on Speed(obj, T1), not the
- * other way round. The goldens below are derived on the engine's (reversed) chain. For Obj1 the MTI evidence is Slow at
- * both times, so the direction does not change its ObjectType posteriors; for Obj2 (Medium, then Fast) it does: OBJ2 and
- * OBJ2_TRACKED_IMAGE are #2419 values, and the values after the fix (the T0 to T1 chain) are written beside them. The
- * Speed(Obj1, T1) values change to (Fast 6.70e-4, Medium 0.01834, Slow 0.97933, Stationary 1.61e-3, VeryFast 5.79e-5).</p>
+ * <p><b>Time runs from T0 to T1 (#2419, #3311).</b> Speed(obj, T1) is conditioned on Speed(obj, T0). Loading the {@code .plm}
+ * used to turn the time steps around, and these tests pinned the values of the reversed chain until that was fixed. For
+ * Obj1 the MTI evidence is Slow at both times, so the direction does not change its ObjectType posteriors; for Obj2
+ * (Medium, then Fast) it does.</p>
  *
- * <p><b>StarTrek</b> builds one SSBN of 33 nodes with a largest clique of 140,625 cells for any question that the file's
+ * <p><b>StarTrek</b> builds one SSBN of 30 nodes with a largest clique of 140,625 cells for any question that the file's
  * facts do not answer, which is beyond a hand calculation. Its golden checks are the ones that follow from the files alone:
  * StarshipClass(ST1) = Freighter is a fact, so P(Freighter) = 1; ZoneNature(Z1) = DeepSpace likewise; and the StarshipClass
  * table gives Freighter probability 0 under OperatorSpecies = Absurd, so P(OperatorSpecies(ST1) = Absurd) = 0. The rest
@@ -92,12 +91,13 @@ public class HeadlessMebnTest {
 
 	// hand-derived posteriors (class comment), over (NonVehicle, Tracked, Wheeled); VehicleIdentificationByHandTest re-derives them
 	static final double[] OBJ1 = { 0.0328238254, 0.949104701, 0.0180714737 };
-	static final double[] OBJ2 = { 0.185616191, 0.012708524, 0.801675285 }; // known bug #2419
-	static final double[] OBJ2_AFTER_2419 = { 0.119121565, 0.0118849092, 0.868993526 };
+	static final double[] OBJ2 = { 0.119121565, 0.0118849092, 0.868993526 };
 	static final double[] OBJ1_WHEELED_IMAGE = { 0.0126914207, 0.917434738, 0.0698738409 };
 	static final double[] OBJ1_TRACKED_IMAGE = { 0.00343561439, 0.993411868, 0.00315251773 };
-	static final double[] OBJ2_TRACKED_IMAGE = { 0.112574698, 0.0770761563, 0.810349146 }; // known bug #2419
-	static final double[] OBJ2_TRACKED_IMAGE_AFTER_2419 = { 0.0706410754, 0.0704794943, 0.85887943 };
+	static final double[] OBJ2_TRACKED_IMAGE = { 0.0706410754, 0.0704794943, 0.85887943 };
+
+	// Speed(Obj1, T1) with a Wheeled image, over (Fast, Medium, Slow, Stationary, VeryFast)
+	static final double[] OBJ1_SPEED_T1_WHEELED_IMAGE = { 6.70276455e-04, 0.0183390198, 0.979326691, 1.60610396e-03, 5.79093262e-05 };
 
 	/** The file's own facts alone (terrain and MTI reports): two independent objects, six nodes each. */
 	@Test
@@ -106,7 +106,7 @@ public class HeadlessMebnTest {
 		assertEquals(12, r.getSsbnNodes());
 		assertEquals(4, r.getLargestClique());
 		check(r.getAnswers().get(0), "ObjectType__Obj1", TYPES, OBJ1);
-		check(r.getAnswers().get(1), "ObjectType__Obj2", TYPES, OBJ2); // known bug #2419: OBJ2_AFTER_2419 once fixed
+		check(r.getAnswers().get(1), "ObjectType__Obj2", TYPES, OBJ2);
 	}
 
 	/** An image report of type Wheeled adds the report and the weather: eight nodes. */
@@ -129,18 +129,17 @@ public class HeadlessMebnTest {
 				q1, new Question("ObjectType", "Obj2"));
 		assertEquals(16, both.getSsbnNodes());
 		check(both.getAnswers().get(0), "ObjectType__Obj1", TYPES, OBJ1_WHEELED_IMAGE);
-		check(both.getAnswers().get(1), "ObjectType__Obj2", TYPES, OBJ2_TRACKED_IMAGE); // known bug #2419
+		check(both.getAnswers().get(1), "ObjectType__Obj2", TYPES, OBJ2_TRACKED_IMAGE);
 	}
 
-	/** Two questions of different nodes share one SSBN. The Speed values are those of the reversed time chain of #2419. */
+	/** Two questions of different nodes share one SSBN. */
 	@Test
 	public void twoNodesOnOneSsbn() throws Exception {
 		Result r = ask(vehicles, Arrays.asList(finding("ImageTypeReport", "Wheeled", "Rpt1")),
 				new Question("ObjectType", "Obj1"), new Question("Speed", "Obj1", "T1"));
 		assertEquals(8, r.getSsbnNodes());
 		check(r.getAnswers().get(0), "ObjectType__Obj1", TYPES, OBJ1_WHEELED_IMAGE);
-		check(r.getAnswers().get(1), "Speed__Obj1_T1", Arrays.asList("Fast", "Medium", "Slow", "Stationary", "VeryFast"),
-				1.77567271e-4, 0.0189277112, 0.980679401, 2.0220273e-4, 1.31175822e-5); // known bug #2419
+		check(r.getAnswers().get(1), "Speed__Obj1_T1", Arrays.asList("Fast", "Medium", "Slow", "Stationary", "VeryFast"), OBJ1_SPEED_T1_WHEELED_IMAGE);
 	}
 
 	private static final List<String> SPECIES = Arrays.asList("Absurd", "Cardassian", "Friend", "Klingon", "Romulan", "Unknown");
@@ -155,7 +154,7 @@ public class HeadlessMebnTest {
 	@Test
 	public void starTrekOperatorSpecies() throws Exception {
 		Result r = ask(starTrek, none(), new Question("OperatorSpecies", "ST1"));
-		assertEquals(33, r.getSsbnNodes());
+		assertEquals(30, r.getSsbnNodes());
 		Answer a = r.getAnswers().get(0);
 		assertEquals(0.0, a.getMarginal("Absurd"), 0.0); // derived golden: exactly 0
 		check(a, "OperatorSpecies__ST1", SPECIES, SPECIES_ST1); // regression
@@ -490,10 +489,10 @@ public class HeadlessMebnTest {
 		assertArrayEquals("float32 answer unchanged", plain.getMarginals(), a.getMarginals(), 0);
 		assertTrue(r.toJson(), r.toJson().contains("\"doublePosterior\":\"" + HeadlessMebn.DOUBLE_LABEL + "\""));
 		assertTrue(r.toJson(), r.toJson().contains("\"doubleMarginals\":["));
-		// StarTrek: a 33-node SSBN since the knowledge-base findings reach it (#2406); it used to be four nodes
+		// StarTrek: a 30-node SSBN since the knowledge-base findings reach it (#2406); it used to be four nodes
 		Result starTrekResult = HeadlessMebn.query(starTrek, none(), Arrays.asList(new Question("OperatorSpecies", "ST1")),
 				new Options().doublePosterior(true));
-		assertEquals(33, starTrekResult.getSsbnNodes());
+		assertEquals(30, starTrekResult.getSsbnNodes());
 		Answer st = starTrekResult.getAnswers().get(0);
 		assertArrayEquals(st.getMarginals(), st.getDoubleMarginals(), TOL);
 	}
