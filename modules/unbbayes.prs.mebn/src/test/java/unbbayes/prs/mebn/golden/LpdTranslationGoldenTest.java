@@ -25,12 +25,13 @@ import unbbayes.prs.mebn.ssbn.HeadlessMebn.HeadlessMebnException;
 
 /**
  * The shipped examples' scripts, translated to LPD 2, give the same tables for the examples' questions (#3164). A question about a node
- * whose table was compared before isn't asked, to keep the build short; {@code -Dgolden.translateAll=true} asks all of them.
+ * whose script was compared before, in this model or in another version of it, isn't asked, to keep the build short;
+ * {@code -Dgolden.translateAll=true} asks all of them.
  */
 @RunWith(Parameterized.class)
 public class LpdTranslationGoldenTest {
 
-	/** "model node" of the scripts that were compared */
+	/** node and script of the ones that were compared */
 	private static final Set<String> COMPARED = new HashSet<String>();
 
 	private final JSONObject golden;
@@ -57,7 +58,7 @@ public class LpdTranslationGoldenTest {
 		int tables = 0;
 		for (String[] q : GoldenCases.questions(model.getMebn(), kb, entities, golden.optInt("perNode", GoldenCases.DEFAULT_PER_NODE),
 				golden.optInt("maxQueries", GoldenCases.DEFAULT_MAX_QUERIES))) {
-			if (COMPARED.contains(golden.getString("model") + " " + q[0]) && !Boolean.getBoolean("golden.translateAll")) {
+			if (COMPARED.contains(key(model.getMebn().getDomainResidentNode(q[0]))) && !Boolean.getBoolean("golden.translateAll")) {
 				continue;
 			}
 			List<LpdTranslation.Item> items;
@@ -71,7 +72,7 @@ public class LpdTranslationGoldenTest {
 			for (LpdTranslation.Item item : items) {
 				tables += item.getTables();
 				if (item.getTables() > 0) {
-					COMPARED.add(golden.getString("model") + " " + item.getNode().getName());
+					COMPARED.add(key(item.getNode()));
 				}
 				if (item.getScript() == null && compiles(item.getNode())) {
 					kept.add(item.getNode().getName() + ": " + item.getReason());
@@ -80,6 +81,10 @@ public class LpdTranslationGoldenTest {
 		}
 		System.out.println("translated case " + golden.getString("id") + ": " + tables + " tables in " + (System.nanoTime() - start) / 1000000L + " ms");
 		assertEquals("valid scripts that stay", "", String.join("\n", kept));
+	}
+
+	private static String key(ResidentNode node) {
+		return node.getName() + " " + node.getTableFunction();
 	}
 
 	/** ShippedScriptsTest names the examples' scripts that don't. */

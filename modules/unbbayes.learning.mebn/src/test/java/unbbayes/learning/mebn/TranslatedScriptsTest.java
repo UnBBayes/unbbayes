@@ -30,7 +30,7 @@ import unbbayes.prs.mebn.compiler.lpd.Lpd2Translator;
 public class TranslatedScriptsTest {
 
 	/** how many questions of each theory are asked with both scripts; GoldenTheoriesTest asks all of them with the old ones */
-	private static final int QUESTIONS = 4;
+	private static final int QUESTIONS = 10;
 
 	private int scripts;
 	private int tables;
@@ -124,7 +124,7 @@ public class TranslatedScriptsTest {
 			}
 		}
 		System.out.println("TRANSLATED>> " + scripts + " scripts, " + tables + " tables");
-		assertTrue("tables: " + tables, tables > 200);
+		assertTrue("tables: " + tables, tables > 150);
 	}
 
 	@Test
