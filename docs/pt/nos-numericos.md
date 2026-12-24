@@ -89,6 +89,22 @@ probabilidade depois do que foi observado. Para ver quanto os passos importam, p
 **Uma média e uma chance** têm o rótulo da resposta. Um **extremo de *9 de cada 10 casos*** também pode ser aproximado porque quase
 nenhum valor é provável perto dele: então uma diferença mínima o leva para longe, e mais passos não ajudam.
 
+## Com o assistente ou um cliente MCP
+
+O assistente do UnBBayes e qualquer programa conectado ao [servidor MCP](guia-mcp.md) (1.4.0 ou mais novo) podem fazer de um nó um
+número, mudá-lo e perguntar sobre ele. Diga o que você sabe com as suas palavras, como *um forno bom fica em torno de 60 °C, 5 para mais
+ou para menos*. O [tutorial do MCP](tutorial-mcp.md#12-um-número-o-forno-está-com-defeito) monta este forno.
+
+| Ferramenta | O que faz aqui |
+|---|---|
+| `set_distribution` | dá ao nó a sua distribuição. Com `type`, o nó vira um número; sem ele, um nó com estados recebe a tabela de uma fórmula |
+| `set_evidence`, `query` | aceitam um valor, `{"value": 75}`, ou um intervalo, `{"range": [70, 80]}` |
+| `describe_network`, `get_cpt` | mostram a distribuição, o tipo e a unidade |
+
+Um desfazer volta uma mudança inteira, com todas as tabelas que vieram dela. **A tabela de um filho que você preencheu mantém os passos
+no lugar.** Uma mudança que os moveria é recusada, e a mensagem diz qual é o filho. Uma tabela que ninguém preencheu ainda acompanha os
+passos.
+
 ## Arquivos
 
 **`.net` e `.xml` guardam tudo:** o tipo, a distribuição, os passos e as tabelas. Os passos são salvos como estados comuns, e o resto vai

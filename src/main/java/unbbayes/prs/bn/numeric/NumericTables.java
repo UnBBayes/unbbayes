@@ -115,7 +115,7 @@ public final class NumericTables {
 
 	/** what was observed, for a calculation on a copy that keeps the present edges; null for a stored network */
 	private final Map<Node, NumericFinding> findings;
-	/** the wider tables of nodes that were written by hand and have a parent with other states in the calculation */
+	/** the tables, for the new states, of nodes that were written by hand and have a parent with other states in the calculation */
 	private final Map<Node, float[]> widened = new IdentityHashMap<Node, float[]>();
 	private double logScale;
 
@@ -233,8 +233,8 @@ public final class NumericTables {
 			}
 			tables.weights.put(node, tables.weigh(node, plan));
 		}
+		network.getNodes().forEach(this::widen);
 		if (findings != null) {
-			network.getNodes().forEach(this::widen);
 			weighValues();
 		}
 		// nothing is refused from here on
@@ -520,7 +520,7 @@ public final class NumericTables {
 	}
 
 	/** @return whether the node has a table over itself and exactly its parents */
-	private static boolean hasUsualTable(Node node) {
+	static boolean hasUsualTable(Node node) {
 		if (!(node instanceof ProbabilisticNode)
 				|| !(((ProbabilisticNode) node).getProbabilityFunction() instanceof PotentialTable)) {
 			return false;
@@ -653,17 +653,38 @@ public final class NumericTables {
 		return true;
 	}
 
-	/** @return a child whose table someone wrote, or null */
+	/** @return a child whose table someone wrote with something else for some bin than for another, or null */
 	private INode handWrittenChild(Plan plan) {
 		for (INode child : plan.node.getChildNodes()) {
-			if (child instanceof IRandomVariable && !plans.containsKey(child)) {
+			if (child instanceof IRandomVariable && !plans.containsKey(child) && !isSameForAllStates((Node) child, plan.node)) {
 				return child;
 			}
 		}
 		return null;
 	}
 
-	/** A table that someone wrote has a column for each of this node's present bins, so these can't move. */
+	/**
+	 * @return whether the table says the same whatever state the parent has, as one that nobody filled in yet after the arc was
+	 *         added. It holds for any bins, so it doesn't keep the present ones
+	 */
+	private static boolean isSameForAllStates(Node node, Node parent) {
+		if (!hasUsualTable(node)) {
+			return false;
+		}
+		PotentialTable table = ((ProbabilisticNode) node).getProbabilityFunction();
+		int stride = 1; // from a cell to the same one for the parent's next state
+		for (int i = 0; i < table.getVariablesSize() && table.getVariableAt(i) != parent; i++) {
+			stride *= table.getVariableAt(i).getStatesSize();
+		}
+		for (int cell = 0; cell < table.tableSize(); cell++) {
+			if (table.getValue(cell) != table.getValue(cell - cell / stride % parent.getStatesSize() * stride)) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	/** A table that someone wrote has a column for each of this node's present bins, so these can't move if the columns differ. */
 	private void checkHandWrittenChildren(Plan plan) {
 		INode child = handWrittenChild(plan);
 		if (child == null && !isHeld(plan)) {
@@ -684,10 +705,13 @@ public final class NumericTables {
 		return plans.get(variable).hasValue() ? 2 : plans.get(variable).edges.getBinCount();
 	}
 
-	/** A table that someone wrote says the same for all values in a bin. So all parts of a split bin get its column. */
+	/**
+	 * A table that someone wrote says the same for all values in a bin. So all parts of a split bin get its column. In a stored
+	 * network the bins only move under a table that is the same for all of them; then each new bin gets that column.
+	 */
 	private void widen(Node node) {
-		if (findings == null || plans.containsKey(node) || widened.containsKey(node) || !hasUsualTable(node)
-				|| node.getParents().stream().noneMatch(this::isNumeric)) {
+		if (plans.containsKey(node) || widened.containsKey(node) || !hasUsualTable(node) || node.getParents().stream()
+				.noneMatch(parent -> isNumeric(parent) && (findings != null || size(parent) != parent.getStatesSize()))) {
 			return;
 		}
 		PotentialTable table = ((ProbabilisticNode) node).getProbabilityFunction();
@@ -701,7 +725,7 @@ public final class NumericTables {
 			wide *= size(parent);
 		}
 		if (wide > getMaxCells()) {
-			throw new Refusal(String.format(Locale.ROOT, "%s: with this evidence its table would have %,.0f cells. The limit for one"
+			throw new Refusal(String.format(Locale.ROOT, "%s: its table would have %,.0f cells. The limit for one"
 					+ " table is %,d.", node.getName(), wide, getMaxCells()));
 		}
 		Row row = new Row(node);
@@ -711,6 +735,9 @@ public final class NumericTables {
 			for (int i = 0; i < row.parents.length; i++) {
 				Plan parent = plans.get(row.parents[i]);
 				int state = parent != null && parent.presentBin != null ? parent.presentBin[row.at[i]] : row.at[i];
+				if (findings == null && size(row.parents[i]) != row.parents[i].getStatesSize()) {
+					state = 0;
+				}
 				from += state * strides.get(row.parents[i]);
 			}
 			for (int i = 0; i < node.getStatesSize(); i++) {

@@ -850,7 +850,8 @@ public class Assistant {
 				+ "each answer at once with set_cpt (rows with partial: true), then ask about the next row. For a "
 				+ "node with 3 or more parents, first offer a shortcut: noisy-OR (one number per parent, the chance "
 				+ "of the effect with only that cause, plus a leak for none of them; set_cpt_noisy_or), or a usual "
-				+ "row plus the exceptions.\n"
+				+ "row plus the exceptions. A quantity with a value, such as a temperature or a price, can be a "
+				+ "number: set_distribution with a type, once the user agreed to its average and spread.\n"
 				+ (askFirst
 						? "5. To change the network, call the edit tools (add_node, add_edge, set_cpt, ...). They are "
 								+ "not run at once: the user sees them as a proposal and applies or rejects it. Propose "
