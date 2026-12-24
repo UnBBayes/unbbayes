@@ -12,6 +12,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.TreeSet;
+import java.util.function.Consumer;
 
 import unbbayes.prs.INode;
 import unbbayes.prs.Network;
@@ -64,8 +65,28 @@ public final class NumericTables {
 			this.part = node.getNumericPart();
 		}
 
-		NumericModelException refuse(String why) {
-			return new NumericModelException(node.getName() + ": " + why);
+		Refusal refuse(String why) {
+			return new Refusal(node.getName() + ": " + why);
+		}
+
+		/** Does something for this node, and puts its name in front of every message. */
+		void run(Consumer<Plan> step) {
+			try {
+				step.accept(this);
+			} catch (Refusal e) {
+				throw e;
+			} catch (NumericModelException e) {
+				throw refuse(e.getMessage());
+			}
+		}
+	}
+
+	/** A refusal that names its node already. */
+	private static final class Refusal extends NumericModelException {
+		private static final long serialVersionUID = 1L;
+
+		Refusal(String message) {
+			super(message);
 		}
 	}
 
@@ -101,14 +122,14 @@ public final class NumericTables {
 				tables.order.add(plan);
 			}
 		}
-		tables.order.forEach(tables::readParents);
+		tables.order.forEach(plan -> plan.run(tables::readParents));
 		tables.order.forEach(NumericTables::checkValueIsKnown);
 		for (Node node : tables.parentsFirst()) {
 			Plan plan = tables.plans.get(node);
 			if (plan != null) {
-				tables.chooseEdges(plan);
-				tables.checkSize(plan);
-				tables.computeCells(plan);
+				plan.run(tables::chooseEdges);
+				plan.run(tables::checkSize);
+				plan.run(tables::computeCells);
 			}
 			tables.weights.put(node, tables.weigh(node, plan));
 		}
@@ -143,12 +164,8 @@ public final class NumericTables {
 			@Override
 			public void threshold(ParentReference parent, Comparison comparison, double constant) {
 				Plan numeric = numericParent(plan, parent);
-				try {
-					for (double edge : BinEdges.thresholds(numeric.part.getType(), comparison, constant)) {
-						numeric.thresholds.putIfAbsent(edge + 0.0, plan.node.getName()); // + 0.0: -0.0 is the same edge
-					}
-				} catch (NumericModelException e) {
-					throw plan.refuse(e.getMessage());
+				for (double edge : BinEdges.thresholds(numeric.part.getType(), comparison, constant)) {
+					numeric.thresholds.putIfAbsent(edge + 0.0, plan.node.getName()); // + 0.0: -0.0 is the same edge
 				}
 			}
 
@@ -248,15 +265,19 @@ public final class NumericTables {
 		NumericType type = plan.part.getType();
 		TreeSet<Double> thresholds = new TreeSet<Double>(plan.thresholds.keySet());
 		List<Double> user = new ArrayList<Double>(plan.part.getUserEdges());
-		try {
-			if (plan.written) {
-				addWrittenEdges(plan, user);
-			}
-			plan.edges = BinEdges.of(type, thresholds, user, Collections.<Double>emptyList());
-		} catch (NumericModelException e) {
-			throw plan.refuse(e.getMessage());
+		if (plan.written) {
+			addWrittenEdges(plan, user);
 		}
+		plan.edges = BinEdges.of(type, thresholds, user, Collections.<Double>emptyList());
 		boolean fills = !plan.written && plan.edges.getBinCount() < plan.part.getWantedBins();
+		if (fills) {
+			// whole numbers can't have more bins than values
+			double most = type.isWhole() ? Math.min(plan.part.getWantedBins(), type.getHigh() - type.getLow() + 1)
+					: plan.part.getWantedBins();
+			if (most > getMaxCells()) {
+				checkSize(plan, most); // before making that many edges
+			}
+		}
 		Mixture all = null;
 		if (fills || plan.valueUser != null) {
 			checkSize(plan); // there may be too many rows already
@@ -436,13 +457,19 @@ public final class NumericTables {
 	}
 
 	private void checkSize(Plan plan) {
+		checkSize(plan, size(plan.node));
+	}
+
+	/** @param states how many states the node itself has, or would have */
+	private void checkSize(Plan plan, double states) {
 		PotentialTable table = plan.node.getProbabilityFunction();
 		double cells = 1; // a double doesn't overflow
 		StringBuilder product = new StringBuilder();
 		for (int i = 0; i < table.getVariablesSize(); i++) {
 			Node variable = (Node) table.getVariableAt(i);
-			cells *= size(variable);
-			product.append(i == 0 ? "" : " x ").append(size(variable)).append(" (").append(variable.getName()).append(")");
+			double count = i == 0 ? states : size(variable);
+			cells *= count;
+			product.append(i == 0 ? "" : " x ").append(Numbers.text(count)).append(" (").append(variable.getName()).append(")");
 		}
 		if (cells > getMaxCells()) {
 			throw plan.refuse(String.format(Locale.ROOT,

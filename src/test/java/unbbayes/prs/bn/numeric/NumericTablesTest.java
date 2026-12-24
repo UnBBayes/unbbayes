@@ -604,6 +604,25 @@ public class NumericTablesTest {
 		}
 	}
 
+	/** From the review of part 2b: this ran for half a minute and then ran out of memory. */
+	@Test(timeout = 10000)
+	public void tooManyWantedBinsAreRefusedBeforeMakingThem() {
+		ProbabilisticNode x = number("X", NumericType.REAL, "normal(0, 1)", NONE, 50000000);
+		assertTrue(refused().startsWith("X: its table would have 50,000,000 cells: 50000000 (X). The limit"));
+		x.setNumericPart(NumericPart.numeric(NumericType.whole(1, 6), NumericParser.numeric("uniform(1, 6)", NumericType.whole(1, 6),
+				types()), NONE, 50000000));
+		NumericTables.compute(network);
+		assertEquals(6, x.getStatesSize());
+	}
+
+	/** From the review of part 2b: every message says which node it is about. */
+	@Test
+	public void aConstantThatIsNoNumberIsRefusedWithTheNodesName() {
+		ProbabilisticNode x = number("X", NumericType.REAL, "normal(0, 1)", NONE, 2);
+		child("Y", "case { X > 1 / 0 -> true; else -> false }", x);
+		assertEquals("Y: 1 / 0 isn't a number for these parents.", refused());
+	}
+
 	/** Far more cells than an int or a long can count. */
 	@Test
 	public void aHugeTableIsRefusedWithoutBuildingIt() {
