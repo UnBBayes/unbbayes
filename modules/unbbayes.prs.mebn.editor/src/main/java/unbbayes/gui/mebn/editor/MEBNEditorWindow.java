@@ -6,6 +6,7 @@ import java.io.IOException;
 
 import javax.swing.JInternalFrame;
 
+import unbbayes.controller.mebn.MEBNController;
 import unbbayes.gui.UnBBayesFrame;
 import unbbayes.gui.mebn.MEBNNetworkWindow;
 import unbbayes.io.BaseIO;
@@ -73,6 +74,9 @@ public class MEBNEditorWindow extends UnBBayesModule {
 	/** @return a window of the classic editor with this model and file. Only close this window after it */
 	MEBNNetworkWindow classicWindow() {
 		MEBNNetworkWindow classic = new MEBNNetworkWindow(editor.getModel());
+		ClassicViews views = editor.getClassicViews();
+		OptionsWindow.handOver(editor.getController().getModelController(), views.isMade() ? views.controller() : null,
+				(MEBNController) classic.getController());
 		editor.leaveModel(); // when nothing failed: until then this window keeps working
 		if (getFile() != null) {
 			classic.setFile(getFile()); // which also puts its name in the title

@@ -309,7 +309,7 @@ public class MEBNEditor extends JPanel {
 
 	private void showOptions() {
 		try {
-			classic.options().setVisible(true);
+			classic.options(words, plugins).setVisible(true);
 			readModel(); // another knowledge base may have been chosen
 		} catch (EngineBusyException e) {
 			status.setText(e.getMessage()); // it says what is using the engine
@@ -957,6 +957,11 @@ public class MEBNEditor extends JPanel {
 
 	ClassicViews getClassicViews() {
 		return classic;
+	}
+
+	/** @return what the plug-ins add; other objects after a reload */
+	EditorPlugins getPlugins() {
+		return plugins;
 	}
 
 	void setConfirm(Predicate<String> confirm) {

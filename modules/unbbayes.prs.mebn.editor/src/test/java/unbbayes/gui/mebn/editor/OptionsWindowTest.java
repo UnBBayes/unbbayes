@@ -1,0 +1,637 @@
+package unbbayes.gui.mebn.editor;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotSame;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertSame;
+import static org.junit.Assert.assertTrue;
+
+import java.awt.Component;
+import java.awt.Container;
+import java.awt.GraphicsEnvironment;
+import java.io.File;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Locale;
+import java.util.concurrent.CountDownLatch;
+
+import javax.swing.AbstractButton;
+import javax.swing.JCheckBox;
+import javax.swing.JComponent;
+import javax.swing.JLabel;
+import javax.swing.JRadioButton;
+import javax.swing.JTextArea;
+import javax.swing.JTextField;
+import javax.swing.SwingUtilities;
+
+import org.junit.After;
+import org.junit.Assume;
+import org.junit.Rule;
+import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
+
+import unbbayes.controller.mebn.IMEBNMediator;
+import unbbayes.controller.mebn.MEBNController;
+import unbbayes.controller.mebn.ModelController;
+import unbbayes.gui.mebn.MEBNNetworkWindow;
+import unbbayes.gui.mebn.OptionsDialog;
+import unbbayes.gui.mebn.extension.kb.IKBOptionPanelBuilder;
+import unbbayes.gui.mebn.extension.ssbn.ISSBNOptionPanelBuilder;
+import unbbayes.io.mebn.UbfIO;
+import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
+import unbbayes.prs.mebn.kb.KnowledgeBase;
+import unbbayes.prs.mebn.kb.extension.IKnowledgeBaseBuilder;
+import unbbayes.prs.mebn.kb.powerloom.PowerLoomKB;
+import unbbayes.prs.mebn.ssbn.EngineLock;
+import unbbayes.prs.mebn.ssbn.ISSBNGenerator;
+import unbbayes.prs.mebn.ssbn.bayesballalgorithm.BayesBallSSBNGenerator;
+import unbbayes.prs.mebn.ssbn.extension.ISSBNGeneratorBuilder;
+import unbbayes.prs.mebn.ssbn.laskeyalgorithm.LaskeyAlgorithmParameters;
+import unbbayes.prs.mebn.ssbn.laskeyalgorithm.LaskeySSBNGenerator;
+import unbbayes.util.extension.manager.UnBBayesPluginContextHolder;
+
+/** The MEBN options (#2884): what they list, what OK and Cancel do, and that no option of the classic dialog is missing. */
+public class OptionsWindowTest {
+
+	private static final String ID = "test.options.plugin", BROKEN = "test.broken";
+	private static final String BAYES_BALL = "unbbayes.prs.mebn.BayesBall";
+
+	@Rule
+	public final TemporaryFolder folder = new TemporaryFolder();
+
+	private MEBNEditor editor;
+	private OptionsWindow options;
+
+	// ---- the test plug-in, with the interfaces that released plug-ins use ----
+
+	/** An algorithm with one setting. */
+	public static class Sampler extends LaskeySSBNGenerator {
+		int samples = 100;
+
+		public Sampler() {
+			super(new LaskeyAlgorithmParameters());
+		}
+	}
+
+	/** Makes the algorithm, and keeps the name it gets. */
+	public static class SamplerBuilder implements ISSBNGeneratorBuilder {
+		private String name;
+
+		@Override
+		public ISSBNGenerator buildSSBNGenerator() throws InstantiationException {
+			return new Sampler();
+		}
+
+		@Override
+		public String getName() {
+			return name;
+		}
+
+		@Override
+		public void setName(String name) {
+			this.name = name;
+		}
+	}
+
+	/** Can't make its algorithm. */
+	public static class BrokenBuilder extends SamplerBuilder {
+		@Override
+		public ISSBNGenerator buildSSBNGenerator() throws InstantiationException {
+			throw new InstantiationException("broken on purpose");
+		}
+	}
+
+	/** One field; a text that isn't a number is refused, as Noisy-MAX does. */
+	public static class SamplerPanel implements ISSBNOptionPanelBuilder {
+		private final JTextField field = new JTextField("100");
+		private Sampler sampler;
+
+		@Override
+		public JComponent getPanel() {
+			field.setName("samples");
+			return field;
+		}
+
+		@Override
+		public void commitChanges() {
+			sampler.samples = Integer.parseInt(field.getText());
+		}
+
+		@Override
+		public void discardChanges() {
+			field.setText(String.valueOf(sampler.samples));
+		}
+
+		@Override
+		public void setSSBNGenerator(ISSBNGenerator generator) {
+			sampler = (Sampler) generator;
+		}
+
+		@Override
+		public ISSBNGenerator getSSBNGenerator() {
+			return sampler;
+		}
+	}
+
+	/** Another type of knowledge base than the default one. */
+	public static class Base extends PowerLoomKB {
+		private static boolean fails;
+
+		public Base() {
+			super(9);
+		}
+
+		@Override
+		public void clearKnowledgeBase() {
+			if (fails) {
+				throw new IllegalStateException("broken on purpose");
+			}
+			super.clearKnowledgeBase();
+		}
+	}
+
+	/** Makes {@link Base}. */
+	public static class BaseBuilder implements IKnowledgeBaseBuilder {
+		private String name;
+
+		@Override
+		public KnowledgeBase buildKB() throws InstantiationException {
+			return new Base();
+		}
+
+		@Override
+		public KnowledgeBase buildKB(MultiEntityBayesianNetwork mebn, IMEBNMediator mediator) throws InstantiationException {
+			assertSame(mebn, mediator.getMultiEntityBayesianNetwork());
+			return new Base();
+		}
+
+		@Override
+		public String getName() {
+			return name;
+		}
+
+		@Override
+		public void setName(String name) {
+			this.name = name;
+		}
+	}
+
+	/** The settings of a knowledge base. */
+	public static class BasePanel implements IKBOptionPanelBuilder {
+		private KnowledgeBase base;
+
+		@Override
+		public JComponent getPanel() {
+			return new JLabel("settings of a base");
+		}
+
+		@Override
+		public void commitChanges() {
+			// nothing to keep
+		}
+
+		@Override
+		public void discardChanges() {
+			// nothing to put back
+		}
+
+		@Override
+		public void setKB(KnowledgeBase kb) {
+			base = kb;
+		}
+
+		@Override
+		public KnowledgeBase getKB() {
+			return base;
+		}
+	}
+
+	// ---- helpers ----
+
+	private static String extension(String point, String id, Class<?> code, String name, Class<?> panel) {
+		return "<extension plugin-id=\"unbbayes.prs.mebn\" point-id=\"" + point + "\" id=\"" + id + "\"><parameter id=\"class\" value=\""
+				+ code.getName() + "\"/><parameter id=\"name\" value=\"" + name + "\"/>"
+				+ (panel == null ? "" : "<parameter id=\"optionPanel\" value=\"" + panel.getName() + "\"/>") + "</extension>";
+	}
+
+	private void plugin(String id, String inside) throws Exception {
+		File place = new File(folder.getRoot(), "plugins/" + id);
+		assertTrue(place.mkdirs());
+		Files.write(new File(place, "plugin.xml").toPath(), ("<?xml version=\"1.0\" ?>\n<!DOCTYPE plugin PUBLIC "
+				+ "\"-//JPF//Java Plug-in Manifest 1.0\" \"http://jpf.sourceforge.net/plugin_1_0.dtd\">\n<plugin id=\"" + id
+				+ "\" version=\"1.0.0\"><requires><import plugin-id=\"unbbayes.prs.mebn\"/></requires>" + inside + "</plugin>")
+				.getBytes(StandardCharsets.UTF_8));
+	}
+
+	/** An algorithm with settings, a knowledge base without any, and an algorithm that fails. */
+	private void plugins() throws Exception {
+		plugin(ID, extension("SSBN", "sampler", SamplerBuilder.class, "A sampler", SamplerPanel.class)
+				+ extension("KnowledgeBase", "base", BaseBuilder.class, "Test base", null));
+		plugin(BROKEN, extension("SSBN", "broken", BrokenBuilder.class, "Broken", null));
+	}
+
+	private interface Step {
+		void run() throws Exception;
+	}
+
+	/** Runs a step on the interface thread, and then what it left for later. */
+	private static void on(Step step) throws Exception {
+		Throwable[] failed = new Throwable[1];
+		SwingUtilities.invokeAndWait(() -> {
+			try {
+				step.run();
+			} catch (Throwable e) {
+				failed[0] = e;
+			}
+		});
+		if (failed[0] != null) {
+			throw new AssertionError(failed[0].getMessage(), failed[0]);
+		}
+		SwingUtilities.invokeAndWait(() -> { });
+	}
+
+	/** Makes the options for Star Trek, without showing them. */
+	private void open(Locale locale) throws Exception {
+		Assume.assumeFalse("needs a display", GraphicsEnvironment.isHeadless());
+		UnBBayesPluginContextHolder holder = new UnBBayesPluginContextHolder() { };
+		holder.setPluginsDirectoryName(new File("plugins").getAbsolutePath());
+		holder.setUserPluginsDirectory(new File(folder.getRoot(), "plugins"));
+		MultiEntityBayesianNetwork model = new UbfIO().loadMebn(new File("examples/mebn/StarTrek/StarTrek.ubf"));
+		on(() -> {
+			editor = new MEBNEditor(model, null, null, locale, holder);
+			options = editor.getClassicViews().options(new Words(locale), editor.getPlugins());
+		});
+	}
+
+	@After
+	public void close() throws Exception {
+		Base.fails = false;
+		if (options != null) {
+			on(options::dispose);
+		}
+	}
+
+	private static List<Component> all(Container parent) {
+		List<Component> found = new ArrayList<Component>();
+		for (Component child : parent.getComponents()) {
+			found.add(child);
+			if (child instanceof Container) {
+				found.addAll(all((Container) child));
+			}
+		}
+		return found;
+	}
+
+	/** @return the part with this name; null if there is none */
+	private Component find(String name) {
+		Component found = null;
+		for (Component one : all(options.getContentPane())) {
+			if (name.equals(one.getName())) {
+				assertNull("two parts are called " + name, found);
+				found = one;
+			}
+		}
+		return found;
+	}
+
+	private void click(String name) {
+		((AbstractButton) find(name)).doClick(0);
+	}
+
+	private boolean isOn(String name) {
+		return ((AbstractButton) find(name)).isSelected();
+	}
+
+	private String text(String name) {
+		Component part = find(name);
+		return part == null || !part.isVisible() ? null
+				: part instanceof JLabel ? ((JLabel) part).getText() : ((javax.swing.text.JTextComponent) part).getText();
+	}
+
+	private List<String> names(int tab) {
+		List<String> names = new ArrayList<String>();
+		for (Component one : all((Container) options.getTabs().getComponentAt(tab))) {
+			if (one instanceof JRadioButton) {
+				names.add(((JRadioButton) one).getText());
+			}
+		}
+		return names;
+	}
+
+	private ModelController used() {
+		return editor.getController().getModelController();
+	}
+
+	private MEBNController classic() {
+		return editor.getClassicViews().controller();
+	}
+
+	// ---- tests ----
+
+	@Test
+	public void theAlgorithmsAreInAFixedOrderWithALineEach() throws Exception {
+		plugins();
+		open(Locale.ENGLISH);
+		on(() -> {
+			assertEquals("the default one, then by name; one that fails is left out",
+					Arrays.asList("Default algorithm", "A sampler", "Bayes-Ball algorithm"), names(1));
+			assertTrue(isOn("defaultAlgorithm"));
+			assertEquals("The same, but leaves out nodes that can't change the answer.", text(BAYES_BALL + ".line"));
+			assertNull("a plug-in without a line shows only its name", find(ID + ".sampler.line"));
+			assertEquals(Arrays.asList("PowerLoom", "Test base"), names(0));
+		});
+	}
+
+	@Test
+	public void theSettingsOfTheChosenOneAreBelowTheList() throws Exception {
+		plugins();
+		open(Locale.ENGLISH);
+		on(() -> {
+			assertEquals(Arrays.asList("Settings for the default algorithm"), titles());
+			click(ID + ".sampler");
+			assertEquals("100", text("samples"));
+			assertNull("the default algorithm's are gone", find("settingPrune"));
+			assertTrue(titles().contains("Settings for A sampler"));
+			click(BAYES_BALL);
+			assertNull(find("samples"));
+			assertFalse("it has no settings", titles().contains("Settings for Bayes-Ball algorithm"));
+		});
+	}
+
+	/** @return the titles above settings that show; each of the two lists has one */
+	private List<String> titles() {
+		List<String> titles = new ArrayList<String>();
+		for (Component one : all(options.getContentPane())) {
+			if ("settingsTitle".equals(one.getName()) && one.isVisible()) {
+				titles.add(((JLabel) one).getText());
+			}
+		}
+		return titles;
+	}
+
+	/** Every check box and field of the classic dialog, whatever it says, is here too: they are the classic panel's own. */
+	@Test
+	public void everyOptionOfTheClassicDialogIsHere() throws Exception {
+		open(Locale.ENGLISH);
+		on(() -> {
+			OptionsDialog old = new OptionsDialog(null, classic());
+			int boxes = 0, fields = 0;
+			for (Component one : all(old.getContentPane())) {
+				boxes += one instanceof JCheckBox ? 1 : 0;
+				fields += one instanceof JTextField ? 1 : 0;
+			}
+			for (Component one : all(options.getContentPane())) {
+				boxes -= one instanceof JCheckBox ? 1 : 0;
+				fields -= one instanceof JTextField ? 1 : 0;
+			}
+			assertEquals(0, boxes);
+			assertEquals(0, fields);
+			assertEquals(old.getTabPane().getTabCount(), options.getTabs().getTabCount());
+			assertEquals(old.getSSBNToOptionMap().size(), names(1).size());
+			assertEquals(old.getKbToOptionMap().size(), names(0).size());
+			old.dispose();
+		});
+	}
+
+	@Test
+	public void okUsesWhatIsChosen() throws Exception {
+		plugins();
+		open(Locale.ENGLISH);
+		on(() -> {
+			click(ID + ".sampler");
+			((JTextField) find("samples")).setText("250");
+			click(ID + ".base");
+			click("optionSoftEvidence");
+			click("optionTableEditor");
+			click("optionAliases");
+			assertTrue("nothing changes before OK", used().getSSBNGenerator().getClass() == LaskeySSBNGenerator.class);
+			click("ok");
+			assertEquals(250, ((Sampler) used().getSSBNGenerator()).samples);
+			assertEquals(Base.class, used().getKnowledgeBaseInUse().getClass());
+			assertTrue(classic().isToIncludeSoftEvidences());
+			assertTrue(used().isPolymorphismEnabled());
+			assertNotSame(MEBNController.DEFAULT_CPT_FRAME_FACTORY, classic().getLPDFrameFactory());
+		});
+		on(() -> {
+			Object factory = classic().getLPDFrameFactory();
+			assertSame(options, editor.getClassicViews().options(new Words(Locale.ENGLISH), editor.getPlugins()));
+			assertTrue(isOn(ID + ".sampler") && isOn(ID + ".base") && isOn("optionTableEditor"));
+			click("ok");
+			assertSame("a plug-in's own table editor would stay too", factory, classic().getLPDFrameFactory());
+			click("optionTableEditor");
+			click("ok");
+			assertSame(MEBNController.DEFAULT_CPT_FRAME_FACTORY, classic().getLPDFrameFactory());
+		});
+	}
+
+	@Test
+	public void theDefaultAlgorithmTakesItsSettings() throws Exception {
+		open(Locale.ENGLISH);
+		on(() -> {
+			click("settingUncertain");
+			click("settingBarren");
+			click("ok");
+			LaskeySSBNGenerator algorithm = (LaskeySSBNGenerator) used().getSSBNGenerator();
+			assertEquals("true", algorithm.getParameters()
+					.getParameterValue(LaskeyAlgorithmParameters.ENABLE_SIMPLE_CONTEXT_NODE_UNCERTAINTY));
+			click("settingPrune");
+			assertFalse("they are part of taking nodes out", find("settingSeparated").isEnabled());
+		});
+	}
+
+	@Test
+	public void cancelPutsEverythingBack() throws Exception {
+		plugins();
+		open(Locale.ENGLISH);
+		on(() -> {
+			ISSBNGenerator before = used().getSSBNGenerator();
+			click("settingUncertain");
+			boolean changed = isOn("settingUncertain");
+			click(ID + ".sampler");
+			((JTextField) find("samples")).setText("250");
+			click("optionAliases");
+			click("cancel");
+			assertSame(before, used().getSSBNGenerator());
+			editor.getClassicViews().options(new Words(Locale.ENGLISH), editor.getPlugins());
+			assertTrue(isOn("defaultAlgorithm"));
+			assertFalse(isOn("optionAliases"));
+			click(ID + ".sampler");
+			assertEquals("100", text("samples"));
+			assertTrue(changed != isOnAfterChoosingDefault());
+		});
+	}
+
+	private boolean isOnAfterChoosingDefault() {
+		click("defaultAlgorithm");
+		return isOn("settingUncertain");
+	}
+
+	/** The plug-in throws an exception; the user gets a sentence, and what was typed stays to be corrected. */
+	@Test
+	public void settingsThatThePluginRefusesKeepTheWindowOpen() throws Exception {
+		plugins();
+		open(Locale.ENGLISH);
+		on(() -> {
+			ISSBNGenerator before = used().getSSBNGenerator();
+			click(ID + ".sampler");
+			((JTextField) find("samples")).setText("many");
+			options.getTabs().setSelectedIndex(2);
+			click("optionAliases");
+			click("ok");
+			assertEquals("A sampler didn't take its settings, so nothing has changed. Check them and press OK again.", text("problem"));
+			assertEquals("the tab with the settings", 1, options.getTabs().getSelectedIndex());
+			assertSame(before, used().getSSBNGenerator());
+			assertFalse(used().isPolymorphismEnabled());
+			click("defaultAlgorithm");
+			click("ok"); // the other one's text is wrong still, but it isn't used
+			assertTrue(used().isPolymorphismEnabled());
+			click(ID + ".sampler");
+			assertEquals("100", text("samples"));
+		});
+	}
+
+	/** Another window's question has the engine: the knowledge base can't change, so nothing does. */
+	@Test
+	public void whileTheEngineIsBusyTheKnowledgeBaseStays() throws Exception {
+		plugins();
+		open(Locale.ENGLISH);
+		CountDownLatch taken = new CountDownLatch(1), done = new CountDownLatch(1);
+		Thread other = new Thread(() -> {
+			try (EngineLock.Hold hold = EngineLock.getInstance().acquire("another model")) {
+				taken.countDown();
+				done.await();
+			} catch (InterruptedException e) {
+				Thread.currentThread().interrupt();
+			}
+		});
+		other.start();
+		taken.await();
+		try {
+			on(() -> {
+				KnowledgeBase before = used().getKnowledgeBaseInUse();
+				click(BAYES_BALL);
+				click(ID + ".base");
+				click("ok");
+				assertTrue(text("problem"), text("problem").contains("another model"));
+				assertSame(before, used().getKnowledgeBaseInUse());
+				assertEquals(LaskeySSBNGenerator.class, used().getSSBNGenerator().getClass());
+				click("defaultKnowledgeBase");
+				click("ok"); // the algorithm alone doesn't need the engine
+				assertEquals(BayesBallSSBNGenerator.class, used().getSSBNGenerator().getClass());
+			});
+		} finally {
+			done.countDown();
+			other.join();
+		}
+	}
+
+	@Test
+	public void aKnowledgeBaseThatCantTakeTheModelIsntUsed() throws Exception {
+		plugins();
+		open(Locale.ENGLISH);
+		on(() -> {
+			KnowledgeBase before = used().getKnowledgeBaseInUse();
+			Base.fails = true;
+			click(ID + ".base");
+			click("ok");
+			assertEquals("Test base couldn't take this model, so the knowledge base stays the same. The error output says why.",
+					text("problem"));
+			assertSame(before, used().getKnowledgeBaseInUse());
+		});
+	}
+
+	/** The settings of a knowledge base are committed and shown like an algorithm's. */
+	@Test
+	public void aKnowledgeBaseCanHaveSettings() throws Exception {
+		plugin(ID, extension("KnowledgeBase", "base", BaseBuilder.class, "Test base", BasePanel.class));
+		open(Locale.ENGLISH);
+		on(() -> {
+			click(ID + ".base");
+			assertTrue(titles().contains("Settings for Test base"));
+			click("ok");
+			assertEquals(Base.class, used().getKnowledgeBaseInUse().getClass());
+		});
+	}
+
+	/** <i>Open in the classic editor</i>: its own dialog shows what was chosen here. */
+	@Test
+	public void theClassicEditorHasTheSameChoice() throws Exception {
+		open(Locale.ENGLISH);
+		on(() -> {
+			click(BAYES_BALL);
+			click("optionSoftEvidence");
+			click("optionAliases");
+			click("ok");
+			MEBNNetworkWindow window = new MEBNNetworkWindow(editor.getModel());
+			MEBNController taken = (MEBNController) window.getController();
+			OptionsWindow.handOver(used(), classic(), taken);
+			assertSame(used().getKnowledgeBaseInUse(), taken.getModelController().getKnowledgeBaseInUse());
+			OptionsDialog dialog = new OptionsDialog(null, taken);
+			dialog.getSSBNToOptionMap().forEach((button, panel) -> assertEquals(button.getText(),
+					panel.getSSBNGenerator() instanceof BayesBallSSBNGenerator, button.isSelected()));
+			assertTrue(dialog.getUseSoftEvidence().isSelected());
+			assertTrue(dialog.getIsPolymorphismEnabledCheckbox().isSelected());
+			dialog.dispose();
+			window.dispose();
+		});
+	}
+
+	@Test
+	public void inPortugueseEverythingIsInPortuguese() throws Exception {
+		open(new Locale("pt"));
+		on(() -> {
+			assertEquals("Op\u00e7\u00f5es de MEBN", options.getTitle());
+			assertEquals(Arrays.asList("Algoritmo padr\u00e3o", "Algoritmo Bayes-Ball"), names(1));
+			assertEquals("O mesmo, mas deixa de fora n\u00f3s que n\u00e3o mudam a resposta.", text(BAYES_BALL + ".line"));
+		});
+	}
+
+	/** At any width, a line wraps, and what is below it moves down. */
+	@Test
+	public void theLinesWrapInANarrowWindow() throws Exception {
+		open(Locale.ENGLISH);
+		on(() -> {
+			options.addNotify(); // laid out as if it were shown
+			options.getTabs().setSelectedIndex(1);
+			options.setSize(560, 540);
+			options.validate();
+		});
+		int[] wide = new int[1];
+		on(() -> {
+			options.validate();
+			wide[0] = find("defaultAlgorithm.line").getHeight();
+			options.setSize(380, 540);
+			options.validate();
+		});
+		on(() -> {
+			options.validate();
+			JTextArea line = (JTextArea) find("defaultAlgorithm.line");
+			assertTrue(line.getHeight() + " > " + wide[0], line.getHeight() > wide[0]);
+			assertEquals("all of the text shows", line.getPreferredSize().height, line.getHeight());
+			assertTrue(find(BAYES_BALL).getY() >= line.getY() + line.getHeight());
+		});
+	}
+
+	/** After a reload of the plug-ins the window is made again, with what they add now. */
+	@Test
+	public void aReloadBringsNewAlgorithms() throws Exception {
+		open(Locale.ENGLISH);
+		plugins();
+		on(() -> {
+			EditorPlugins now = EditorPlugins.load(new UnBBayesPluginContextHolder() {
+				{
+					setPluginsDirectoryName(new File("plugins").getAbsolutePath());
+					setUserPluginsDirectory(new File(folder.getRoot(), "plugins"));
+				}
+			}, Locale.ENGLISH);
+			OptionsWindow old = options;
+			options = editor.getClassicViews().options(new Words(Locale.ENGLISH), now);
+			assertNotSame(old, options);
+			assertTrue(names(1).contains("A sampler"));
+		});
+	}
+}

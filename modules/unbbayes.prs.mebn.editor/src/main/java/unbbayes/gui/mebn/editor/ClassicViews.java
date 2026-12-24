@@ -12,13 +12,12 @@ import unbbayes.controller.mebn.ModelController;
 import unbbayes.gui.GraphPane;
 import unbbayes.gui.mebn.MEBNNetworkWindow;
 import unbbayes.gui.mebn.MTheoryViewPane;
-import unbbayes.gui.mebn.OptionsDialog;
 import unbbayes.prs.mebn.ResidentNode;
 import unbbayes.prs.mebn.ssbn.EngineLock;
 
 /**
- * The classic editor's views that the new editor opens until it has its own (#2882, #2883, #2884): the MTheory view, the
- * table windows and the options. They need the classic window and its controller, so this makes one, the first time a
+ * The classic editor's views that the new editor opens until it has its own (#2882, #2883): the MTheory view and the table
+ * windows; and the new options (#2884). They need the classic window and its controller, so this makes one, the first time a
  * view is asked for. That window is never shown. It has the new editor's {@link ModelController}, so an algorithm or a
  * knowledge base chosen in the options is the new editor's too.
  */
@@ -28,7 +27,9 @@ class ClassicViews {
 	private final Supplier<Window> owner;
 	private final Runnable backToModel;
 	private Hidden window;
-	private OptionsDialog options;
+	private OptionsWindow options;
+	/** What the options were made with. */
+	private EditorPlugins optionPlugins;
 
 	/**
 	 * @param owner       gives the window that the options dialog belongs to; it may give null
@@ -91,17 +92,25 @@ class ClassicViews {
 	}
 
 	/**
-	 * @return the options dialog, not shown yet; the same one each time
-	 * @throws unbbayes.prs.mebn.ssbn.EngineBusyException if a question is being answered: the dialog makes a knowledge base for each one it offers
+	 * The options need the classic controller, which has some of them and which the plug-ins' knowledge bases ask for the model.
+	 *
+	 * @param plugins the plug-ins that are installed now; after a reload, the window is made again with the new ones
+	 * @return the options, not shown yet, with what is in use
+	 * @throws unbbayes.prs.mebn.ssbn.EngineBusyException if a question is being answered: the window makes a knowledge base for each one it offers
 	 */
-	OptionsDialog options() {
-		if (options == null) {
-			MEBNController controller = controller();
-			try (EngineLock.Hold hold = commands.holdForKnowledgeBase()) {
-				Window parent = owner.get();
-				options = new OptionsDialog(parent instanceof Frame ? (Frame) parent : null, controller);
-				options.setName("mebnOptions");
+	OptionsWindow options(Words words, EditorPlugins plugins) {
+		if (options != null && optionPlugins == plugins) {
+			options.showInUse();
+			return options;
+		}
+		MEBNController controller = controller();
+		try (EngineLock.Hold hold = commands.holdForKnowledgeBase()) {
+			OptionsWindow made = new OptionsWindow(owner.get(), words, plugins, controller);
+			if (options != null) {
+				options.dispose();
 			}
+			options = made;
+			optionPlugins = plugins;
 		}
 		return options;
 	}
