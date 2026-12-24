@@ -604,6 +604,7 @@ final class ColumnsPage extends JPanel {
 						tables.forget(arc);
 					}
 				});
+				undo.setBorder(BorderFactory.createEmptyBorder(0, 4, 0, 4)); // in line with the text beside it
 				undo.setEnabled(!tables.isBusy());
 				undo.getAccessibleContext().setAccessibleName(say.get("arcUndo") + ": " + text);
 				JPanel right = Ui.panel(new BorderLayout()), row = Ui.panel(new BorderLayout(10, 0));

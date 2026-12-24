@@ -150,6 +150,7 @@ public class LearnAgainTest extends OwnTablesCase {
 		assertEquals("Maker \u2192 Delay", text("arcTitle"));
 		toColumns();
 		assertNull("nothing was changed", text("arc0"));
+		assertEquals("the time without the change", "5 columns to learn, from 2 tables. Takes at least 4 minutes.", text("status"));
 		assertFalse("nor were the user's last choices", new File(place(), "my-choices.json").exists());
 		click("step.own.review");
 		click("remove");
@@ -170,6 +171,25 @@ public class LearnAgainTest extends OwnTablesCase {
 		click("main");
 		ended();
 		assertEquals("[]", arcs(sent()));
+	}
+
+	@Test
+	public void goingToAnotherStepForgetsTheQuestion() throws Exception {
+		review("tables");
+		click("remove");
+		timed();
+		toColumns();
+		assertNull(text("arc0"));
+		assertEquals("5 columns to learn, from 2 tables. Takes at least 4 minutes.", text("status"));
+		click("step.own.review");
+		assertNull(text("cardTitle"));
+		click("remove");
+		on(() -> {
+			w.updateUI(); // the theme changed
+			return null;
+		});
+		assertNull(text("cardTitle"));
+		assertEquals("Maker \u2192 Delay", text("arcTitle"));
 	}
 
 	@Test

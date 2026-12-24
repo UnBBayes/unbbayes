@@ -916,7 +916,7 @@ public class Resources_pt extends ListResourceBundle {
 			{ "review.again.leaveOut.title", "Deixar {0} de fora e aprender de novo?" },
 			{ "review.again.leaveOut", "O modelo fica sem {0}, e nada é previsto a partir dela. Você pode incluí-la de novo em Colunas." },
 			{ "review.again.new", "Tudo é aprendido e testado de novo, como uma nova execução. Esta fica como está, e você pode abri-la na página inicial." },
-			{ "review.again.test", "As mesmas linhas são testadas mais uma vez, então a nova nota não é mais independente." },
+			{ "review.again.test", "As mesmas linhas são testadas mais uma vez, então o novo resultado já não é independente." },
 			{ "review.again.columnsToo", "A nova execução também tem o que você mudou em Dados e Colunas depois desta." },
 			{ "review.again.running", "Uma execução com as mesmas tabelas está em andamento. Espere até ela terminar." },
 			{ "review.remove", "Remover este arco" },
