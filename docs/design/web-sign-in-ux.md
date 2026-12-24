@@ -119,6 +119,7 @@ name, `View only`, `Share` as an icon and `⋯` with every other command. From 6
 - **Colours:** the info style, a muted surface with the accent icon. It isn't the warning colour:
   nothing is wrong.
 - **Count:** when the guest has networks, the home page adds `{n} of 3 networks used.`
+- **The line about the terms of use** ends the banner: on the home page on a line of its own, in the editor as the last sentence of the strip (§11b).
 - **After the 7 days** the network stays in the guest's list for 7 more, as `Deleted on {date} · [Restore]`. Then it is gone.
 
 ### One strip at a time
@@ -643,13 +644,22 @@ it can't describe.
 The *Terms of use* are a short page of their own, apart from the privacy notice, and Rommel approves the text. The name is the same everywhere, also as the page's title. A short *Terms* could be
 taken for the program's licence, which stands beside it. They are linked from:
 
-- **The site footer,** after `Cookies`, and at the same place in the editor's Help menu (`?`). Guests need it there: they use the site without ever seeing the sign-in dialog.
+- **The site footer,** after `Cookies`, and at the same place in the editor's Help menu (`?`). Guests need it there too: not all of them see the banner's line (below).
 - **The sign-in dialog:** a line of its own below the privacy line, in the same muted style, whenever the dialog opens: `By signing in, you accept the Terms of use.` The name is the link.
   - There is no checkbox: signing in is the action, and the line stands beside its buttons.
   - It is apart from the privacy line, because people accept the terms, but the privacy notice only informs them.
+- **The guest banner (§3):** `By using this site, you accept the Terms of use.` The name is the link. `✕` hides it with the banner, and nothing about it is stored on the server.
+  Some guests don't see the line, and that is intended: a strip that takes the banner's place says something more urgent, and the link is one step away.
+
+  | Case | Where the link is |
+  |---|---|
+  | A shared network, a network from before accounts, no room for another editor, or the access has ended: another strip is there | the Help menu |
+  | The account's data can't be loaded, so the page doesn't know that this is a guest | the Help menu |
+  | The account and tokens pages while signed out, and a share link that doesn't work: no guest banner | the footer |
+  | The banner was closed in this tab | they have seen the line |
 
 The link opens a new tab, in the editor's language. **It is there only if the server has terms with approved words.** Without them there is no link, no sentence and no empty space. On a server run by
-someone else, the operator can give the address of their own terms, as with the notice. There is no link in the account menu, at the top of `/account`, in the cookie bar or in the guest banner: the
+someone else, the operator can give the address of their own terms, as with the notice. There is no link in the account menu, at the top of `/account` or in the cookie bar: the
 footer is on those pages already.
 
 ## 12. Session ends while editing (WebSocket 4401, 4403)
@@ -781,6 +791,7 @@ For everything on this page that isn't built yet. What is built has its words in
 | Revoke "{name}"? Scripts that use it stop working now. | Revogar "{nome}"? Os scripts que o usam param de funcionar agora. |
 | **Terms of use (§11b)** |  |
 | By signing in, you accept the Terms of use. | Ao entrar, você aceita os Termos de uso. |
+| By using this site, you accept the Terms of use. | Ao usar este site, você aceita os Termos de uso. |
 | **Cookies (§11a)** |  |
 | UnBBayes uses only the cookies it needs to work, for example to keep you signed in, to keep the networks you made or opened as a guest, and to protect forms. No ads. Page views are counted without cookies. | O UnBBayes usa só os cookies de que precisa para funcionar, por exemplo para manter sua conta aberta, guardar as redes que você criou ou abriu como visitante e proteger formulários. Sem anúncios. As visitas às páginas são contadas sem cookies. |
 | Learn more | Saiba mais |
@@ -868,7 +879,7 @@ All four are built in [#3434](https://github.com/UnBBayes/unbbayes/issues/3434);
 - At 375 px no strip, toast or cookie bar covers a button, in English and in Portuguese.
 - Screenshots of §1–§10 in light and dark, in the release kit.
 - The privacy link is reachable from each place in §11. A test checks the dialog's link.
-- The terms of use are reachable from each place in §11b, and nothing of them shows on a server without them. A test checks both.
+- The terms of use are reachable from each place in §11b, and nothing of them shows on a server without them. A test checks both, and the guest banner's line for a guest with networks and one without any.
 - The cookie bar shows on a first visit, `OK` hides it, and it stays hidden on reload. The footer's
   `Cookies` link reopens it. A test checks that no request goes to an analytics host.
 - Frontend evidence before going live (Rommel, 2026-12-14): the flows above run in a real browser,
