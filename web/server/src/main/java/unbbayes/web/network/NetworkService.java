@@ -238,15 +238,26 @@ public class NetworkService {
 			}
 		};
 
-		OpenNetwork(String id, int queueCapacity) {
+		OpenNetwork(String id, int queueCapacity, long now) {
 			this.id = id;
-			this.executor = new ThreadPoolExecutor(1, 1, 0, TimeUnit.MILLISECONDS,
-					new ArrayBlockingQueue<>(queueCapacity), runnable -> {
-						Thread thread = new Thread(runnable, "network-" + id);
-						thread.setDaemon(true);
-						return thread;
-					}, new ThreadPoolExecutor.AbortPolicy());
+			this.lastUsed = now; // else a new network would look like the one not used for the longest time
+			this.executor = executor(id, queueCapacity);
 		}
+	}
+
+	/**
+	 * The executor of one network. Its thread is there from the start: with a thread that starts with the first op, an
+	 * op queued while that one is refused by a {@code shutdown()} is never run, and nobody hears of it (#3737).
+	 */
+	static ThreadPoolExecutor executor(String id, int queueCapacity) {
+		ThreadPoolExecutor executor = new ThreadPoolExecutor(1, 1, 0, TimeUnit.MILLISECONDS,
+				new ArrayBlockingQueue<>(queueCapacity), runnable -> {
+					Thread thread = new Thread(runnable, "network-" + id);
+					thread.setDaemon(true);
+					return thread;
+				}, new ThreadPoolExecutor.AbortPolicy());
+		executor.prestartCoreThread();
+		return executor;
 	}
 
 	/** Thrown on an executor's thread when a network cannot be loaded. */
@@ -1501,7 +1512,7 @@ public class NetworkService {
 	}
 
 	private OpenNetwork openOrNull(String networkId) {
-		return oplog.exists(networkId) ? new OpenNetwork(networkId, queueCapacity) : null;
+		return oplog.exists(networkId) ? new OpenNetwork(networkId, queueCapacity, clock.getAsLong()) : null;
 	}
 
 	private static void stop(OpenNetwork net) {

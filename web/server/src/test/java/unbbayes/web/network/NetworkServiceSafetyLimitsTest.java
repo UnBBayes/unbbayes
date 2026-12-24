@@ -9,10 +9,19 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.Callable;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.atomic.AtomicReference;
 
 import org.json.JSONObject;
 import org.junit.jupiter.api.AfterEach;
@@ -220,6 +229,54 @@ class NetworkServiceSafetyLimitsTest {
 			assertTrue(edit.isAccepted(), edit.toString());
 		}
 		assertEquals(3, service.version(id));
+	}
+
+	/** Two edits and the closing of a network at the same moment, on new networks: what is taken is also run. */
+	@Test
+	void anEditIsRefusedOrRunWhenANewNetworkIsClosed() throws Exception {
+		int rounds = 20_000;
+		AtomicReference<ThreadPoolExecutor> network = new AtomicReference<>();
+		List<ThreadPoolExecutor> all = new ArrayList<>();
+		CyclicBarrier together = new CyclicBarrier(3, () -> {
+			network.set(NetworkService.executor("n", 8));
+			all.add(network.get());
+		});
+		CyclicBarrier done = new CyclicBarrier(3);
+		AtomicInteger taken = new AtomicInteger();
+		AtomicInteger run = new AtomicInteger();
+		Callable<Void> edits = () -> {
+			for (int i = 0; i < rounds; i++) {
+				together.await(20, TimeUnit.SECONDS);
+				try {
+					network.get().execute(run::incrementAndGet);
+					taken.incrementAndGet();
+				} catch (RejectedExecutionException e) {
+					// its sender hears of it, and sends it again
+				}
+				done.await(20, TimeUnit.SECONDS);
+			}
+			return null;
+		};
+		Callable<Void> closes = () -> {
+			for (int i = 0; i < rounds; i++) {
+				together.await(20, TimeUnit.SECONDS);
+				network.get().shutdown();
+				done.await(20, TimeUnit.SECONDS);
+			}
+			return null;
+		};
+		ExecutorService clients = Executors.newFixedThreadPool(3);
+		try {
+			for (Future<Void> client : clients.invokeAll(List.of(edits, edits, closes))) {
+				client.get();
+			}
+		} finally {
+			clients.shutdownNow();
+		}
+		for (ThreadPoolExecutor one : all) {
+			assertTrue(one.awaitTermination(5, TimeUnit.SECONDS), "it never ends: " + one);
+		}
+		assertEquals(taken.get(), run.get());
 	}
 
 	@Test
