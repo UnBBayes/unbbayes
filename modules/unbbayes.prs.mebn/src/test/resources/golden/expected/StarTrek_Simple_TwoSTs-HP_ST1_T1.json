@@ -27,11 +27,11 @@
    ],
    "node": "DangerToOthers",
    "marginals": [
-    0.5144537,
-    0.48554632,
+    0.5232177,
+    0.47678244,
     0
    ],
-   "ssbnNodes": 8,
+   "ssbnNodes": 6,
    "states": [
     "false",
     "true",
@@ -159,10 +159,10 @@
    "node": "ZoneMD",
    "marginals": [
     0,
-    0.99999994,
+    1,
     0
    ],
-   "ssbnNodes": 11,
+   "ssbnNodes": 8,
    "states": [
     "High",
     "Low",
@@ -177,10 +177,10 @@
    "node": "ZoneMD",
    "marginals": [
     0,
-    0.99999994,
+    1,
     0
    ],
-   "ssbnNodes": 10,
+   "ssbnNodes": 9,
    "states": [
     "High",
     "Low",
