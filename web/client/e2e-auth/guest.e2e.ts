@@ -80,6 +80,7 @@ test('a guest signs in from the editor and keeps the network', async ({ page }) 
   await page.goto('/');
   await page.getByRole('button', { name: 'New network' }).click(); // unnamed and empty
   await expect(page).toHaveURL(/\?network=/);
+  const empty = page.url();
   await page.goto(network);
   await page.getByRole('complementary', { name: 'Guest' }).getByRole('button', { name: 'Sign in to keep them' }).click();
   await page.getByRole('button', { name: 'Continue with Test University' }).click();
@@ -114,6 +115,17 @@ test('a guest signs in from the editor and keeps the network', async ({ page }) 
   await expect(page.getByText('1 network from before you signed in.')).toBeVisible();
   await expect(page.locator('.home-rows li').filter({ has: page.locator(`a[href="${new URL(network).search}"]`) }).getByTitle(/^2 edits · /)).toBeVisible();
   await shot(page, '29-kept-home');
+
+  // the other one too: both are in My networks, also after loading the page again
+  await page.getByRole('button', { name: 'Keep…' }).click();
+  await dialog.getByRole('checkbox').check();
+  await go.click();
+  await expect(page.getByText('1 network from before you signed in.')).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByRole('tab', { name: /^My networks/ })).toHaveAttribute('aria-selected', 'true');
+  for (const url of [network, empty]) {
+    await expect(page.locator(`.home-rows a[href="${new URL(url).search}"]`)).toBeVisible();
+  }
 });
 
 test('a guest in Portuguese, in the dark and on a phone', async ({ browser }) => {
