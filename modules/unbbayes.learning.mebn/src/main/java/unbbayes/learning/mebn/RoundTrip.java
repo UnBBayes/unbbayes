@@ -283,14 +283,16 @@ public final class RoundTrip {
 	}
 
 	/**
-	 * The marginals in the learner's state order, state k first (#2182): UnBBayes lists a node's states sorted by name ({@code A_s10} before {@code A_s2}), so from 11
-	 * states up its position i is not the learner's state i. A node whose states do not all follow {@code <resident>_s<k>} keeps UnBBayes' order.
+	 * The marginals in the learner's state order, state k first (#2182): UnBBayes lists a node's states sorted by name ({@code A_s10} before {@code A_s2}), so its
+	 * position i is not the learner's state i.
+	 *
+	 * @param order the names of the node's states in the learner's order ({@link TheoryExporter#stateNames})
 	 */
-	static double[] inLearnerOrder(String resident, ProbabilisticNode node, double[] marginals) {
+	static double[] inLearnerOrder(List<String> order, ProbabilisticNode node, double[] marginals) {
 		double[] ordered = new double[marginals.length];
 		boolean[] seen = new boolean[marginals.length];
 		for (int i = 0; i < marginals.length; i++) {
-			int k = TheoryExporter.stateIndex(resident + "_s", node.getStateAt(i));
+			int k = order.indexOf(node.getStateAt(i));
 			if (k < 0 || k >= ordered.length || seen[k]) {
 				return marginals;
 			}
@@ -383,7 +385,8 @@ public final class RoundTrip {
 		for (int i = 0; i < marginals.length; i++) {
 			marginals[i] = node.getMarginalAt(i);
 		}
-		marginals = inLearnerOrder(resident, node, marginals);
+		List<String> order = TheoryExporter.stateNames(mebn.getDomainResidentNode(resident));
+		marginals = inLearnerOrder(order, node, marginals);
 		List<String> failures = new ArrayList<String>();
 		if (ssbn.getWarningList() != null) {
 			for (unbbayes.prs.mebn.ssbn.SSBNWarning w : ssbn.getWarningList()) {
@@ -419,14 +422,14 @@ public final class RoundTrip {
 		}
 		if (engineBudgets) {
 			String question = resident + "(" + String.join(", ", arguments) + ")";
-			double[] exact = exact(question, resident, (ProbabilisticNetwork) net, node, alwaysCheck);
+			double[] exact = exact(question, order, (ProbabilisticNetwork) net, node, alwaysCheck);
 			Result checked = new Result(exact == null ? marginals : choose(question, marginals, exact, null, warnings), warnings, failures, largest, total);
 			checked.exact = alwaysCheck ? exact : null;
 			return checked;
 		}
 		Result result = new Result(marginals, warnings, failures, largest, total);
 		try {
-			result.doubleMarginals = inLearnerOrder(resident, node, DoublePass.marginal((ProbabilisticNetwork) net, node));
+			result.doubleMarginals = inLearnerOrder(order, node, DoublePass.marginal((ProbabilisticNetwork) net, node));
 		} catch (OutOfMemoryError e) {
 			result.doubleError = "out_of_memory";
 		} catch (Exception | StackOverflowError e) {
@@ -447,7 +450,7 @@ public final class RoundTrip {
 	 * @return the posterior of {@link LogPosterior}; null for a question without findings, unless {@code always}
 	 * @throws IllegalStateException when the check could not run
 	 */
-	private static double[] exact(String question, String resident, ProbabilisticNetwork net, ProbabilisticNode node, boolean always) {
+	private static double[] exact(String question, List<String> order, ProbabilisticNetwork net, ProbabilisticNode node, boolean always) {
 		List<String> findings = new ArrayList<String>();
 		for (unbbayes.prs.Node n : net.getNodes()) {
 			if (n instanceof ProbabilisticNode && ((ProbabilisticNode) n).hasEvidence()) {
@@ -466,7 +469,7 @@ public final class RoundTrip {
 						+ (findings.size() > shown ? "; and " + (findings.size() - shown) + " more" : "") + ". (An exported MTheory writes "
 						+ LpdScript.DECIMALS + " decimals, so a smaller probability is zero in it.)");
 			}
-			return inLearnerOrder(resident, node, pass.posterior);
+			return inLearnerOrder(order, node, pass.posterior);
 		} catch (ImpossibleFindings e) {
 			throw e;
 		} catch (OutOfMemoryError | RuntimeException e) {
