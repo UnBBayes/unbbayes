@@ -60,6 +60,7 @@ CI or docs are not listed.
 - With sign-in on, a script with an API token shares the rate of its account's browsers: `POST` and `PATCH` calls to `/api/v1` count like edits in the editor, 20 a second after a burst of 50, and answer `429 rate_limited` with `Retry-After` past it. `GET` reads are counted per account instead of per address. With sign-in off nothing changes (#3696).
 - The public copy turns the REST API, `/api/v1`, on and off together with sign-in, so that API tokens work there (#3696).
 - `Fit the network on screen`, and opening a network, show every card with a free edge around them, also on a phone and for large networks. The margin was missing, and the canvas couldn't zoom out far enough. Showing or hiding the evidence panel fits the network again, unless you have moved it (#3638).
+- Operators: with sign-in on, `DELETE /api/account` deletes the caller's account after a recent sign-in. The name, sign-in methods, tokens, links and memberships go at once, and its networks are deleted, shared ones too. This can't be undone; the same person can sign in again and gets a new, empty account. `unbbayes.web.account.purge` (`off` by default, `list` or `delete`) says whether the row that is left, a random id and times, is removed after `unbbayes.web.account.delete.retention` (7 days). The purge of deleted networks is unchanged (#3824).
 
 ## 1.1.0 (2026-12-23)
 

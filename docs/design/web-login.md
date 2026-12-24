@@ -536,16 +536,24 @@ leave room for it.
   - private networks: until deleted;
   - sessions: 90 days at most;
   - tokens: at most 1 year;
-  - deleted accounts: purged after 7 days.
+  - deleted accounts: the name and the sign-in ids at once, the networks 7 days later, and the row that is left as
+    `unbbayes.web.account.purge` says.
   - **Backups:** purged data survives in Neon's history and backups for that plan's retention window.
     The notice states it (unverified length; Rommel's plan sets it).
-- **Account deletion** (self-service):
-  - it first offers a data export (JSON plus each network as `.net`);
-  - it offers to **transfer ownership** of each shared network to one of its editors. Networks that
-    aren't transferred are soft-deleted, and their members are told on their next open;
-  - it signs out everywhere and revokes tokens and links;
-  - after 7 days the user row is purged, and ops by that user show "deleted user": the pseudonymous id
-    stays in the log, and the display name is gone.
+- **Account deletion** (self-service, #3824; the small form of Web 1.2.0):
+  - the signed-in person deletes their own account, after a sign-in from the last 10 minutes. There is no other way to ask for it:
+    no e-mail address is stored, so nobody could tell whose account a letter means;
+  - **at once, in one transaction:** the display name, the provider ids, sessions, tokens, share links and memberships are
+    deleted, and the account's networks are soft-deleted, shared ones too. If a step fails, nothing has changed. Open editors
+    close after the commit: with 4410 on the account's own networks, elsewhere with 4401 and the reason `account deleted`;
+  - it can't be undone. Nobody can restore the networks, and the same person can sign in again at once: they get a new, empty account;
+  - it works with `unbbayes.web.allow-delete=false` too, which protects networks from people they don't belong to;
+  - **a request already on its way** can still make, claim or restore a network, or finish a sign-in. The hourly clean-up takes that away;
+  - **what stays** is a row with a random id and times, and edits in other people's networks under that id, without the name.
+    What the person typed there stays too. `unbbayes.web.account.purge` says what happens to the row
+    `unbbayes.web.account.delete.retention` (7 days) later: `off` (the default: nothing), `list` (the log says once an hour how
+    many there are) or `delete`. The networks are purged as any deleted network, whatever this says;
+  - **later (#3825):** a data export (JSON plus each network as `.net`), and handing shared networks to one of their editors.
 - **Recovery:** there is none beyond the provider. The account page asks users to link a second
   provider, and says why.
 - **The data notice** (`/privacy`, #1341) covers all of the above. Rommel approves the text.
