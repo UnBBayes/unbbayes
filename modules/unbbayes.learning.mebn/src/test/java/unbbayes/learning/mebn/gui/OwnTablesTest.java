@@ -265,6 +265,22 @@ public class OwnTablesTest {
 		assertFalse("nothing was chosen", saved().getJSONArray("choices").length() > 0);
 	}
 
+	/** In the words of {@code check-data} (#3560). */
+	@Test
+	public void aProposedLinkSaysWhatWaitsAndBothWaysOut() throws Exception {
+		open("unlinked");
+		on(() -> {
+			((JTable) Ui.named(w, "tables")).setRowSelectionInterval(2, 2);
+			return null;
+		});
+		assertEquals("We think Repair.Machine names a row of Machine. Until you decide, the link isn't used and Machine isn't learned. Confirm the link, or say that it isn't one to learn Machine as an ordinary column. "
+				+ "If it isn't a link: Machine is learned with its 6 values.", text("link0"));
+		assertTrue(text("link1"), text("link1").endsWith("If it isn't a link: Owner is learned with its 5 most frequent values. The 3 others become \u201cother\u201d."));
+		assertTrue("the user can go on without deciding", canClick("main"));
+		click("decideLink1");
+		assertHas("Keys of Repair", "Machine (proposed)", "Owner (proposed)");
+	}
+
 	/** What the program found holds whole rows, also of columns that the user leaves out later. A run folder is made to be shared, so they never go there. */
 	@Test
 	public void theFirstRowsStayInTheUsersOwnFolderAndGoWithThePage() throws Exception {

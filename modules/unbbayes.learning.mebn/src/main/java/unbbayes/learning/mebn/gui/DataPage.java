@@ -785,7 +785,7 @@ final class DataPage extends JPanel {
 				JLabel line = Ui.wrapped(say.about(k, shown), SIDE_TEXT, Ui.CAPTION, p.mutedText());
 				line.setName("link" + i++);
 				parts.add(line);
-				if (DataWords.isProposed(k)) {
+				if (DataWords.isWaiting(k)) {
 					parts.add(act(Ui.link(say.get("decideLink")), "decideLink" + i, new Runnable() {
 						public void run() {
 							actions.editKeys(selected);

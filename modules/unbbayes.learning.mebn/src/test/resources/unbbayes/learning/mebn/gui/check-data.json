@@ -1944,7 +1944,8 @@
        "rows": 18,
        "match": null,
        "used": false,
-       "reason": "it is only proposed; name it in the table's links to use it"
+       "reason": "it is only proposed; name it in the table's links to use it",
+       "if_not_a_link": []
       }
      ],
      "who_is_left_out": [],
@@ -3087,6 +3088,371 @@
          "state": "old",
          "is": "value",
          "rows": 3
+        }
+       ]
+      }
+     ],
+     "dates": []
+    },
+    "left_out": "table,row,key,reason\n"
+   }
+  ]
+ },
+ "unlinked": {
+  "files": [
+   "Machine.csv",
+   "Owner.csv",
+   "Repair.csv",
+   "database.json"
+  ],
+  "answers": [
+   {
+    "choices": [],
+    "check": {
+     "v": 1,
+     "source": "unlinked",
+     "keys_from": "database.json",
+     "inputs": {
+      "Machine.csv": "",
+      "Owner.csv": "",
+      "Repair.csv": "",
+      "database.json": ""
+     },
+     "ready": true,
+     "to_settle": [],
+     "files_not_read": [],
+     "files_not_listed": [],
+     "problems": [],
+     "choices_not_used": [],
+     "tables": [
+      {
+       "table": "Machine",
+       "rows": 6,
+       "key": [
+        "id"
+       ],
+       "key_by": "stated",
+       "different_keys": 6,
+       "used": true,
+       "columns": [
+        {
+         "column": "id",
+         "different": 6,
+         "example": "m0"
+        },
+        {
+         "column": "Age",
+         "different": 2,
+         "example": "new"
+        }
+       ],
+       "first": [
+        [
+         "m0",
+         "new"
+        ],
+        [
+         "m1",
+         "old"
+        ],
+        [
+         "m2",
+         "new"
+        ],
+        [
+         "m3",
+         "old"
+        ],
+        [
+         "m4",
+         "new"
+        ]
+       ],
+       "kept": 6,
+       "left_out": 0,
+       "belong_to": {}
+      },
+      {
+       "table": "Owner",
+       "rows": 8,
+       "key": [
+        "id"
+       ],
+       "key_by": "stated",
+       "different_keys": 8,
+       "used": true,
+       "columns": [
+        {
+         "column": "id",
+         "different": 8,
+         "example": "o0"
+        },
+        {
+         "column": "City",
+         "different": 2,
+         "example": "x"
+        }
+       ],
+       "first": [
+        [
+         "o0",
+         "x"
+        ],
+        [
+         "o1",
+         "y"
+        ],
+        [
+         "o2",
+         "x"
+        ],
+        [
+         "o3",
+         "y"
+        ],
+        [
+         "o4",
+         "x"
+        ]
+       ],
+       "kept": 8,
+       "left_out": 0,
+       "belong_to": {}
+      },
+      {
+       "table": "Repair",
+       "rows": 16,
+       "key": [
+        "id"
+       ],
+       "key_by": "stated",
+       "different_keys": 16,
+       "used": true,
+       "columns": [
+        {
+         "column": "id",
+         "different": 16,
+         "example": "r0"
+        },
+        {
+         "column": "Machine",
+         "different": 6,
+         "example": "m0"
+        },
+        {
+         "column": "Owner",
+         "different": 8,
+         "example": "o0"
+        },
+        {
+         "column": "Cost",
+         "different": 2,
+         "example": "a"
+        }
+       ],
+       "first": [
+        [
+         "r0",
+         "m0",
+         "o0",
+         "a"
+        ],
+        [
+         "r1",
+         "m1",
+         "o1",
+         "b"
+        ],
+        [
+         "r2",
+         "m2",
+         "o2",
+         "a"
+        ],
+        [
+         "r3",
+         "m3",
+         "o3",
+         "b"
+        ],
+        [
+         "r4",
+         "m4",
+         "o4",
+         "a"
+        ]
+       ],
+       "kept": 16,
+       "left_out": 0,
+       "belong_to": {}
+      }
+     ],
+     "links": [
+      {
+       "table": "Repair",
+       "columns": [
+        "Machine"
+       ],
+       "references": "Machine",
+       "ref_columns": [
+        "id"
+       ],
+       "by": "proposed",
+       "rows": 16,
+       "match": null,
+       "used": false,
+       "reason": "it is only proposed; name it in the table's links to use it",
+       "if_not_a_link": [
+        {
+         "column": "Machine",
+         "treat": "category",
+         "reason": "values",
+         "learn": true,
+         "different": 6
+        }
+       ]
+      },
+      {
+       "table": "Repair",
+       "columns": [
+        "Owner"
+       ],
+       "references": "Owner",
+       "ref_columns": [
+        "id"
+       ],
+       "by": "proposed",
+       "rows": 16,
+       "match": null,
+       "used": false,
+       "reason": "it is only proposed; name it in the table's links to use it",
+       "if_not_a_link": [
+        {
+         "column": "Owner",
+         "treat": "category",
+         "reason": "values",
+         "learn": true,
+         "different": 8,
+         "other": 3
+        }
+       ]
+      }
+     ],
+     "who_is_left_out": [],
+     "columns": [
+      {
+       "table": "Machine",
+       "column": "id",
+       "treat": "leave-out",
+       "reason": "key",
+       "learn": false,
+       "rows": 6,
+       "empty": 0,
+       "different": 6
+      },
+      {
+       "table": "Machine",
+       "column": "Age",
+       "treat": "category",
+       "reason": "values",
+       "learn": true,
+       "rows": 6,
+       "empty": 0,
+       "different": 2,
+       "states": [
+        {
+         "state": "new",
+         "is": "value",
+         "rows": 3
+        },
+        {
+         "state": "old",
+         "is": "value",
+         "rows": 3
+        }
+       ]
+      },
+      {
+       "table": "Owner",
+       "column": "id",
+       "treat": "leave-out",
+       "reason": "key",
+       "learn": false,
+       "rows": 8,
+       "empty": 0,
+       "different": 8
+      },
+      {
+       "table": "Owner",
+       "column": "City",
+       "treat": "category",
+       "reason": "values",
+       "learn": true,
+       "rows": 8,
+       "empty": 0,
+       "different": 2,
+       "states": [
+        {
+         "state": "x",
+         "is": "value",
+         "rows": 4
+        },
+        {
+         "state": "y",
+         "is": "value",
+         "rows": 4
+        }
+       ]
+      },
+      {
+       "table": "Repair",
+       "column": "id",
+       "treat": "leave-out",
+       "reason": "key",
+       "learn": false,
+       "rows": 16,
+       "empty": 0,
+       "different": 16
+      },
+      {
+       "table": "Repair",
+       "column": "Machine",
+       "treat": "leave-out",
+       "reason": "link",
+       "learn": false,
+       "rows": 16,
+       "empty": 0,
+       "different": 6
+      },
+      {
+       "table": "Repair",
+       "column": "Owner",
+       "treat": "leave-out",
+       "reason": "link",
+       "learn": false,
+       "rows": 16,
+       "empty": 0,
+       "different": 8
+      },
+      {
+       "table": "Repair",
+       "column": "Cost",
+       "treat": "category",
+       "reason": "values",
+       "learn": true,
+       "rows": 16,
+       "empty": 0,
+       "different": 2,
+       "states": [
+        {
+         "state": "a",
+         "is": "value",
+         "rows": 8
+        },
+        {
+         "state": "b",
+         "is": "value",
+         "rows": 8
         }
        ]
       }

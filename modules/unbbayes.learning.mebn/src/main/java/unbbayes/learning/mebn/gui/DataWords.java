@@ -128,8 +128,8 @@ final class DataWords {
 	/** @return what a link is like: how many rows meet in one, or why it isn't used */
 	String about(JSONObject link, TablesCheck.Reading reading) {
 		String table = link.getString("table"), to = link.getString("references"), columns = listed(TablesCheck.strings(link.getJSONArray("columns")));
-		if (isProposed(link) && !link.optBoolean("used")) {
-			return format("linkProposed", columns, to);
+		if (isWaiting(link)) {
+			return waits(link);
 		}
 		if (!link.optBoolean("used")) {
 			return isDropped(link, reading) ? get("linkDropped") : format("linkUnused", link.optString("reason"));
@@ -138,6 +138,36 @@ final class DataWords {
 		int match = link.optInt("match"), most = link.optInt("most_rows"), rows = there == null ? 0 : there.getInt("rows");
 		String text = most <= 1 || rows == 0 ? format("linkOne", table, to) : format("linkMany", decimal(match / (double) rows), table, to, number(most));
 		return match == link.getInt("rows") ? text : format("linkMatches", match, rows(link.getInt("rows")), to) + " " + text;
+	}
+
+	/** @return whether the user still has to confirm a proposed link or give it up; until then its columns aren't learned */
+	static boolean isWaiting(JSONObject link) {
+		return link.has("if_not_a_link");
+	}
+
+	/** What {@code check-data} says about a link that waits (#3560), with both ways out. */
+	private String waits(JSONObject link) {
+		List<String> learned = new ArrayList<String>();
+		StringBuilder free = new StringBuilder();
+		for (JSONObject c : TablesCheck.objects(link.getJSONArray("if_not_a_link"))) {
+			if (c.getBoolean("learn")) {
+				learned.add(c.getString("column"));
+			}
+			free.append(free.length() == 0 ? "" : " ").append(asColumn(c));
+		}
+		String waits = learned.isEmpty() ? get("linkWaits") : format(learned.size() == 1 ? "linkWaitsOne" : "linkWaitsMany", listed(learned));
+		String text = format("linkProposed", link.getString("table") + "." + join(TablesCheck.strings(link.getJSONArray("columns")), " + "), link.getString("references")) + " " + waits;
+		return free.length() == 0 ? text : text + " " + format("ifNotLink", free);
+	}
+
+	/** @return what learning a column means once the user says that its link isn't one */
+	private String asColumn(JSONObject c) {
+		String name = c.getString("column");
+		if (!c.getBoolean("learn")) {
+			return format("stillNotLearned", name, get("why." + c.getString("reason")));
+		}
+		int other = c.optInt("other"), different = c.getInt("different");
+		return "number".equals(c.getString("treat")) ? format("learnedNumber", name) : other > 0 ? format("learnedOther", name, different - other, other) : format("learnedValues", name, different);
 	}
 
 	static boolean isProposed(JSONObject link) {

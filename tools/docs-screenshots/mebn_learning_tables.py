@@ -1,6 +1,6 @@
 """Tables for the pictures of the MEBN Learning window's Data page (#3019): python3 mebn_learning_tables.py EXAMPLE OUT
 
-EXAMPLE is the folder of the vehicle tables that come with the plug-in. The others are made from it, always the same: with gaps, without keys, with
+EXAMPLE is the folder of the vehicle tables that come with the plug-in. The others are made from it, always the same: with gaps, without keys, without links, with
 a line that can't be read; and one of machines, whose readings have a key of two columns."""
 
 import csv
@@ -61,6 +61,10 @@ out.mkdir(parents=True, exist_ok=True)
 copy("vehicle-tables")
 gaps(copy("vehicle-gaps"))
 (copy("vehicle-nokeys") / "database.json").unlink()
+unlinked = copy("vehicle-unlinked") / "database.json"
+unlinked.write_text(
+    json.dumps(json.loads(unlinked.read_text(encoding="utf-8")) | {"foreign_keys": []}), encoding="utf-8"
+)
 broken = copy("vehicle-broken") / "Report.csv"
 lines = broken.read_text(encoding="utf-8").split("\n")
 lines[212] += ",extra"

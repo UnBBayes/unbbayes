@@ -84,6 +84,16 @@ CASES: dict[str, tuple] = {
             [MACHINE, pick("no-key", "Reading", [], "leave-table-out")],
         ],
     ),
+    # Its keys are stated and no link is, as in many SQLite files: the program proposes them, and learning can start without them
+    "unlinked": (
+        {
+            "Machine": MACHINES,
+            "Owner": _rows("id,City", 8, lambda i: (f"o{i}", "xy"[i % 2])),
+            "Repair": _rows("id,Machine,Owner,Cost", 16, lambda i: (f"r{i}", f"m{i % 6}", f"o{i % 8}", "ab"[i % 2])),
+        },
+        [],
+        [[]],
+    ),
     "broken": ({"Shop": [*SHOPS[:3], "s2,big,extra", *SHOPS[4:]]}, [], [[]]),
     "empty": ({}, None, [[]]),
 }
@@ -132,4 +142,5 @@ def test_the_cases_have_what_the_windows_tests_need(tmp_path):
     )  # three sales, and the line of each
     assert [check("nokeys", i)["ready"] for i in range(8)] == [False] * 3 + [True] * 3 + [False, True]
     assert check("nokeys", 3)["links"][0]["by"] == "proposed"
+    assert check("unlinked")["ready"] and [len(k["if_not_a_link"]) for k in check("unlinked")["links"]] == [1, 1]
     assert check("broken")["files_not_read"][0]["line"] == 4
