@@ -209,6 +209,12 @@ Na árvore de evidências:
 Depois clique em **Propagar as evidências** (ou tecle Ctrl + P). Para informar mais evidências, repita e propague de
 novo.
 
+Num diagrama de influência, algumas opções de uma decisão aparecem sem número:
+
+- **impossível**: a opção não pode ser verdadeira junto com as evidências e por isso não tem utilidade esperada. A linha
+  de status também avisa.
+- **–**: você escolheu outra opção dessa decisão.
+
 ### Limites a partir dos intervalos das tabelas
 
 Se a rede foi salva com intervalos, uma caixa abaixo da árvore de evidências mostra a menor e a maior probabilidade de

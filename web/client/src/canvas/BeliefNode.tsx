@@ -108,10 +108,13 @@ export function BeliefNode({ data, selected }: NodeProps<BeliefFlowNode>) {
             const row = (
               <>
                 <span className="belief-state">{bar.state}</span>
-                <span className="belief-value">{bar.utility !== undefined ? utilityText(bar.utility) : p === null ? '–' : percent(p)}</span>
-                <span className="belief-track">
-                  <span className="belief-fill" style={{ width: p === null ? 0 : `${p * 100}%`, '--p': p ?? 0 } as CSSProperties} />
-                </span>
+                <span className="belief-value">{bar.impossible && evidence ? evidence.messages.impossibleOption : bar.utility !== undefined ? utilityText(bar.utility) : p === null ? '–' : percent(p)}</span>
+                {/* an empty track would look like 0 (#3490) */}
+                {!bar.impossible && (
+                  <span className="belief-track">
+                    <span className="belief-fill" style={{ width: p === null ? 0 : `${p * 100}%`, '--p': p ?? 0 } as CSSProperties} />
+                  </span>
+                )}
               </>
             );
             const label =
@@ -124,16 +127,16 @@ export function BeliefNode({ data, selected }: NodeProps<BeliefFlowNode>) {
             return (
               <li
                 key={bar.state}
-                className={`belief-bar${mark ? ` ${mark}` : ''}${bar.best ? ' best' : ''}`}
-                title={bar.utility !== undefined && evidence ? evidence.messages.expectedUtilityOf(data.name, bar.state, utilityText(bar.utility)) + (bar.best ? ` (${evidence.messages.bestOption})` : '') : undefined}
+                className={`belief-bar${mark ? ` ${mark}` : ''}${bar.best ? ' best' : ''}${bar.impossible ? ' impossible' : ''}`}
+                title={bar.impossible && evidence ? evidence.messages.impossibleOptionOf(data.name, bar.state) : bar.utility !== undefined && evidence ? evidence.messages.expectedUtilityOf(data.name, bar.state, utilityText(bar.utility)) + (bar.best ? ` (${evidence.messages.bestOption})` : '') : undefined}
               >
                 {clickable ? (
                   <button
                     type="button"
                     className="belief-state-button nodrag"
                     aria-pressed={mark === 'observed'}
-                    aria-label={label ?? undefined}
-                    title={label ? `${label} ${evidence.messages.ruleOutHint}` : undefined}
+                    aria-label={label && bar.impossible ? `${label}. ${evidence.messages.impossibleOptionOf(data.name, bar.state)}` : (label ?? undefined)}
+                    title={bar.impossible ? undefined : label ? `${label} ${evidence.messages.ruleOutHint}` : undefined}
                     onClick={(event) => {
                       event.stopPropagation();
                       evidence.onState(data.name, bar.state, event.altKey);

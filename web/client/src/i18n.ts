@@ -118,6 +118,9 @@ export interface Messages {
   utilityNoChildren: (name: string) => string;
   expectedUtilityOf: (node: string, option: string, value: string) => string;
   bestOption: string;
+  /** What an option shows instead of its expected utility when the evidence is impossible under it (#3490). */
+  impossibleOption: string;
+  impossibleOptionOf: (node: string, option: string) => string;
   noExpectedUtilities: (error: string) => string;
   tableLoading: string;
   tableDefault: string;
@@ -560,6 +563,8 @@ const messages: Record<Locale, Messages> = {
     utilityNoChildren: (name: string) => `${name} is a utility node: arcs can go into it, not out of it.`,
     expectedUtilityOf: (node: string, option: string, value: string) => `Expected utility of ${node} = ${option}: ${value}`,
     bestOption: 'best',
+    impossibleOption: 'impossible',
+    impossibleOptionOf: (node: string, option: string) => `${node} = ${option} is impossible with this evidence, so it has no expected utility.`,
     noExpectedUtilities: (error: string) => `No expected utilities yet: ${error}`,
     tableLoading: 'Loading the table…',
     tableDefault: 'This is still the default table: every row is uniform.',
@@ -980,6 +985,8 @@ const messages: Record<Locale, Messages> = {
     utilityNoChildren: (name: string) => `${name} é um nó de utilidade: arcos podem entrar nele, não sair.`,
     expectedUtilityOf: (node: string, option: string, value: string) => `Utilidade esperada de ${node} = ${option}: ${value}`,
     bestOption: 'melhor',
+    impossibleOption: 'impossível',
+    impossibleOptionOf: (node: string, option: string) => `${node} = ${option} é impossível com estas evidências e por isso não tem utilidade esperada.`,
     noExpectedUtilities: (error: string) => `Ainda sem utilidades esperadas: ${error}`,
     tableLoading: 'Carregando a tabela…',
     tableDefault: 'Esta ainda é a tabela padrão: todas as linhas são uniformes.',
