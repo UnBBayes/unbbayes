@@ -365,7 +365,7 @@ The list was checked against the code by a reviewer of the Core team, who didn't
 | *Print table* prints only the words *Mean* and *Variance* | It prints the lines of the distribution, as in [The distribution](#the-distribution) |
 | The web editor shows the distribution, read-only, and says that beliefs need the desktop program | The same for old nodes. New ones wait for #3361, and a web release doesn't take Core 4.53.0 before that is decided. |
 | The Assistant and other tools can read a continuous node, and refuse to change or observe it | The same for old nodes. New ones: read, change and observe with #3360, with the same words for what is refused. |
-| *Evaluate a network* refuses | Still refuses in the first version, and says so. Sampling, sensitivity and interval answers refuse a numeric node too, naming it. |
+| *Evaluate a network* refuses | The window still refuses in the first version, and says so. The action `evaluate` answers, with its label. Sampling, sensitivity and interval answers refuse a numeric node too, naming it. |
 | Object-oriented networks: *not implemented yet* | The same |
 | The old plug-in for continuous nodes (PROGNOS) can't be built | These nodes replace it. In MEBN they come with #2595 |
 
