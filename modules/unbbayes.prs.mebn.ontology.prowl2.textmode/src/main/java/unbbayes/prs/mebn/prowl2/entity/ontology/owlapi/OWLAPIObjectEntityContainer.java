@@ -330,7 +330,9 @@ public class OWLAPIObjectEntityContainer extends ObjectEntityContainer {
 		if (id == null || !id.getOntologyIRI().isPresent()) {
 			return;
 		}
-		String oldStart = id.getOntologyIRI().get().getNamespace() + "#";
+		// not getNamespace(): this OWL API cuts a name such as "My model.owl" or "3cars.owl" in the middle
+		String ontologyAddress = id.getOntologyIRI().get().toString();
+		String oldStart = ontologyAddress.substring(0, ontologyAddress.lastIndexOf('/') + 1) + "#";
 		OWLOntologyManager manager = ontology.getOWLOntologyManager();
 		OWLEntityRenamer renamer = new OWLEntityRenamer(manager, Collections.singleton(ontology));
 		for (OWLClass divided : new ArrayList<OWLClass>(ontology.getClassesInSignature())) {

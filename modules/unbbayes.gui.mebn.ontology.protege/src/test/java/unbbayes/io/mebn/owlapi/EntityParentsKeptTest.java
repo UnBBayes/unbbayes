@@ -46,7 +46,7 @@ public class EntityParentsKeptTest {
 
 	/** The name and the folder decided whether a parent was lost, so the tests run with several of both. */
 	private static final String[] FILES = {"a/hier-old.owl", "a/hier-new.owl", "My models/a.owl", "My models/3 cars.owl",
-			"deep/er/Truck.owl", "deep/er/hier-old.owl"};
+			"deep/er/Truck.owl", "deep/er/hier-old.owl", "a/x(2).owl", "2024 plan.owl"};
 
 	private static final String SAVED = "{Pickup=[Truck], Place=[Thing], Truck=[Vehicle], Vehicle=[Thing]}";
 
@@ -221,13 +221,19 @@ public class EntityParentsKeptTest {
 		}
 	}
 
+	/** The address that the old version gave its classes. It is made here by hand, because OWL API's versions cut addresses differently. */
+	private static String oldStart(OWLOntology ontology) {
+		String address = ontology.getOntologyID().getOntologyIRI().toString();
+		return address.substring(0, address.lastIndexOf('/') + 1) + "#";
+	}
+
 	/** Moves the parents to classes whose address has no file name, which is what is in the old files. */
 	private static void divideAsTheOldVersionDid(File file) throws Exception {
 		OWLOntology ontology = read(file);
 		OWLOntologyManager manager = ontology.getOWLOntologyManager();
 		OWLDataFactory factory = manager.getOWLDataFactory();
 		String address = ontology.getOntologyID().getOntologyIRI().toString();
-		String old = ontology.getOntologyID().getOntologyIRI().getStart() + "#";
+		String old = oldStart(ontology);
 		for (String[] pair : new String[][] {{"Truck", "Vehicle"}, {"Pickup", "Truck"}}) {
 			OWLClass child = factory.getOWLClass(IRI.create(address + "#" + pair[0]));
 			manager.removeAxiom(ontology, factory.getOWLSubClassOfAxiom(child, factory.getOWLClass(IRI.create(address + "#" + pair[1]))));
@@ -259,7 +265,7 @@ public class EntityParentsKeptTest {
 		io().saveMebn(file, newModel());
 		OWLOntology ontology = read(file);
 		OWLDataFactory factory = ontology.getOWLOntologyManager().getOWLDataFactory();
-		OWLClass alone = factory.getOWLClass(IRI.create(ontology.getOntologyID().getOntologyIRI().getStart() + "#Alone"));
+		OWLClass alone = factory.getOWLClass(IRI.create(oldStart(ontology) + "Alone"));
 		ontology.getOWLOntologyManager().addAxiom(ontology, factory.getOWLSubClassOfAxiom(alone, factory.getOWLThing()));
 		int axioms = ontology.getAxiomCount();
 		OWLAPIObjectEntityContainer.joinDividedClasses(ontology);
