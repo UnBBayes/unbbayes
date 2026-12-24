@@ -138,7 +138,8 @@ export function AccountNetworks({ messages, fetcher, gallery, onBrowse }: Accoun
   const here = (lists?.recent ?? []).filter((n) => !known.has(n.id));
   // from before accounts: this browser has their key. The server says which of them an account can still claim
   const legacy = here.filter((n) => ownerToken(n.id) !== null && (!signedIn || claimable.some((c) => c.id === n.id)));
-  const opened = here.filter((n) => ownerToken(n.id) === null);
+  // by a link: one made here as a guest and not kept is not, and the strip with `Keep…` has it
+  const opened = here.filter((n) => ownerToken(n.id) === null && !(signedIn && claimable.some((c) => c.id === n.id)));
   const count = live.length + legacy.length;
 
   // a guest who has nothing yet finds the examples; anybody else their networks
@@ -300,9 +301,9 @@ export function AccountNetworks({ messages, fetcher, gallery, onBrowse }: Accoun
                     const { id, deletedAt, restorableUntil } = row.n;
                     return (
                       <Row key={id} id={id} name={name} detail={signedIn ? words.deletedRow(messages.changedAgo(deletedAt!), new Date(restorableUntil!)) : words.deletedOn(new Date(deletedAt!))}>
-                                                  <button type="button" className="ub-button" aria-label={`${messages.restoreNetwork}: ${name}`} aria-disabled={busy} onClick={() => void restore(id)}>
-                            {messages.restoreNetwork}
-                          </button>
+                        <button type="button" className="ub-button" aria-label={`${messages.restoreNetwork}: ${name}`} aria-disabled={busy} onClick={() => void restore(id)}>
+                          {messages.restoreNetwork}
+                        </button>
                       </Row>
                     );
                   }
@@ -310,27 +311,27 @@ export function AccountNetworks({ messages, fetcher, gallery, onBrowse }: Accoun
                     const { id } = row.n;
                     return (
                       <Row key={id} id={id} name={name} opens detail={words.beforeAccounts}>
-                                                  <button type="button" className="ub-button" aria-label={`${signedIn ? words.claim : words.signInToClaim}: ${name}`} onClick={() => (signedIn ? setOpen({ kind: 'claim', id, name }) : openSignIn())}>
-                            {signedIn ? words.claim : words.signInToClaim}
-                          </button>
+                        <button type="button" className="ub-button" aria-label={`${signedIn ? words.claim : words.signInToClaim}: ${name}`} onClick={() => (signedIn ? setOpen({ kind: 'claim', id, name }) : openSignIn())}>
+                          {signedIn ? words.claim : words.signInToClaim}
+                        </button>
                       </Row>
                     );
                   }
                   const { id, lastChange, version } = row.n;
                   return (
                     <Row key={id} id={id} name={name} opens detail={words.edited(messages.changedAgo(lastChange))} title={`${messages.editCount(version)} · ${new Date(lastChange).toLocaleString()}`}>
-                                              <>
-                          {signedIn && (
-                            <button type="button" className="ub-button" aria-label={`${words.share}: ${name}`} onClick={() => setOpen({ kind: 'share', id, name })}>
-                              {words.share}
-                            </button>
-                          )}
-                          {canDelete && (
-                            <button type="button" className="ub-button" aria-label={`${messages.deleteNetwork}: ${name}`} aria-disabled={busy} onClick={() => void askDelete(row.n)}>
-                              {messages.deleteNetwork}
-                            </button>
-                          )}
-                        </>
+                      <>
+                        {signedIn && (
+                          <button type="button" className="ub-button" aria-label={`${words.share}: ${name}`} onClick={() => setOpen({ kind: 'share', id, name })}>
+                            {words.share}
+                          </button>
+                        )}
+                        {canDelete && (
+                          <button type="button" className="ub-button" aria-label={`${messages.deleteNetwork}: ${name}`} aria-disabled={busy} onClick={() => void askDelete(row.n)}>
+                            {messages.deleteNetwork}
+                          </button>
+                        )}
+                      </>
                     </Row>
                   );
                 })}

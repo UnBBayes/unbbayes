@@ -21,15 +21,17 @@ interface Setup {
   shared?: ListedNetwork[];
   /** The networks from before accounts that the account can claim. */
   owned?: string[];
+  /** Those made here as a guest, which the account can keep. */
+  guest?: object[];
   links?: object[];
   members?: object[];
   /** Answers instead of the server, by "METHOD path" without the query. */
-  instead?: Record<string, () => Response>;
+  instead?: Record<string, () => Response | Promise<Response>>;
   locale?: Locale;
 }
 
 /** The start page of a server with sign-in on, which deletes and restores as the real one does. */
-function home({ account = RITA, mine = [], shared = [], owned = [], links = [], members = [], instead = {}, locale = 'en' }: Setup = {}) {
+function home({ account = RITA, mine = [], shared = [], owned = [], guest = [], links = [], members = [], instead = {}, locale = 'en' }: Setup = {}) {
   let own = mine;
   const calls: string[] = [];
   const fetcher = (async (url: string, init?: RequestInit) => {
@@ -61,7 +63,7 @@ function home({ account = RITA, mine = [], shared = [], owned = [], links = [], 
       return Response.json(account);
     }
     if (path === '/api/account/claimable') {
-      return Response.json({ guest: [], owned });
+      return Response.json({ guest, owned });
     }
     return Response.json(query?.includes('scope=shared') ? shared : own);
   }) as typeof fetch;
@@ -103,6 +105,7 @@ describe('My networks (#1349)', () => {
   });
 
   it('asks before it deletes, says that people lose it, and restores, with the focus on the row', async () => {
+    rememberNetwork('a', 'Asia');
     const { calls } = home({ mine: [net('a', 'Asia')], members: [{ id: 'ana' }] });
     fireEvent.click(await screen.findByRole('button', { name: 'Delete: Asia' }));
     const ask = await screen.findByRole('alertdialog');
@@ -111,6 +114,7 @@ describe('My networks (#1349)', () => {
     const restore = await screen.findByRole('button', { name: 'Restore: Asia' });
     expect(calls).toContain('DELETE /api/networks/a');
     await waitFor(() => expect(document.activeElement).toBe(restore));
+    expect(recentNetworks()).toEqual([]); // nor does this browser's list bring it back
     fireEvent.click(restore);
     await waitFor(() => expect(document.activeElement).toBe(within(row('Asia')).getByRole('link')));
     expect(screen.getByRole('tab', { name: 'My networks (1)' })).toBeTruthy();
@@ -124,6 +128,29 @@ describe('My networks (#1349)', () => {
     fireEvent.click(within(ask).getByRole('button', { name: 'Delete' }));
     expect(await screen.findByText(messagesFor('en').deleteNetworkFailed)).toBeTruthy();
     expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(rows()).toEqual(['Asia']);
+  });
+
+  it('speaks of other people when the server does not say whether there are any', async () => {
+    home({ mine: [net('a', 'Asia')], instead: { 'GET /api/networks/a/members': () => new Response(null, { status: 503 }) } });
+    fireEvent.click(await screen.findByRole('button', { name: 'Delete: Asia' }));
+    expect((await screen.findByRole('alertdialog')).textContent).toContain("The people you shared it with can't open it any more.");
+  });
+
+  it('keeps the latest answer when an earlier one comes after it', async () => {
+    const answers: ((response: Response) => void)[] = [];
+    home({ instead: { 'GET /api/networks': () => new Promise<Response>((resolve) => answers.push(resolve)) } });
+    await waitFor(() => expect(answers).toHaveLength(2));
+    history.replaceState(null, '', '/#home-networks');
+    act(() => void window.dispatchEvent(new HashChangeEvent('hashchange')));
+    await waitFor(() => expect(answers).toHaveLength(4));
+    const say = (at: number, networks: ListedNetwork[]) => act(async () => answers[at](Response.json(networks)));
+    await say(2, [net('a', 'Asia')]);
+    await say(3, []);
+    expect(await screen.findByRole('link', { name: 'Asia' })).toBeTruthy();
+    await say(0, [net('b', 'Before')]);
+    await say(1, []);
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
     expect(rows()).toEqual(['Asia']);
   });
 
@@ -200,6 +227,14 @@ describe('the networks opened in this browser (#1349)', () => {
     expect(rows()).toEqual(['Asia', 'Lab model']);
     await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'My networks' })));
   });
+});
+
+it('has no network among those of a link that the person made as a guest and has not kept', async () => {
+  rememberNetwork('picnic', 'Picnic');
+  rememberNetwork('class', 'Class example');
+  home({ guest: [{ id: 'picnic', name: 'Picnic', version: 3, created: ago(50), lastChange: ago(2) }] });
+  await screen.findByRole('link', { name: 'Class example' });
+  await waitFor(() => expect(screen.queryByRole('link', { name: 'Picnic' })).toBeNull()); // once the server has said that it is theirs
 });
 
 describe('the tabs', () => {

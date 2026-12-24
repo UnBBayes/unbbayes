@@ -5,6 +5,7 @@ import { Canvas } from '../canvas/Canvas';
 import { recentNetworks, rememberNetwork } from '../home/recent';
 import { Home } from '../home/Home';
 import { messagesFor, type Locale } from '../i18n';
+import { NETWORK_DELETED, NO_ACCESS, SIGN_IN_NEEDED } from '../protocol/store';
 import { connectedStore } from '../test/fakeSocket';
 import { returnTo, type Account } from './account';
 import { AccountProvider } from './AccountProvider';
@@ -237,6 +238,30 @@ describe('the list of networks opened in this browser', () => {
     socket().push({ type: 'ready', networkId: 'n1', version: 1, shared: { ...BY_LINK, member: true } });
     await waitFor(() => expect(recentNetworks()).toEqual([]));
     expect(screen.queryByRole('button', { name: 'Join' })).toBeNull();
+  });
+
+  it.each([
+    ['you no longer have access', [NO_ACCESS], []],
+    ['it was deleted', [NETWORK_DELETED], []],
+    // signing in again may open it
+    ['the sign-in ended', [SIGN_IN_NEEDED, SIGN_IN_NEEDED], ['n1']],
+  ])('drops one that does not open any more, unless only the sign-in ended (%s)', async (_why, codes, left) => {
+    const { fetcher } = server(BRUNO);
+    const { store, socket } = connectedStore();
+    render(
+      <AccountProvider messages={messagesFor('en')} fetcher={fetcher}>
+        <Canvas store={store} messages={messagesFor('en')} fitView={false} />
+      </AccountProvider>,
+    );
+    socket().push({ type: 'state', ...doc });
+    socket().push({ type: 'ready', networkId: 'n1', version: 1, shared: BY_LINK });
+    await waitFor(() => expect(recentNetworks()).toHaveLength(1));
+    for (const code of codes) {
+      act(() => socket().onclose!({ code }));
+    }
+    expect(store.status).toBe('closed');
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+    expect(recentNetworks().map((n) => n.id)).toEqual(left);
   });
 
   it.each([
