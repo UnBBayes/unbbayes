@@ -80,6 +80,16 @@ export interface AccountMessages {
   /** Why the editor stopped (#3075). */
   ended: Record<AccessEnd, string>;
   goToMyNetworks: string;
+  /** Keeping what the browser made before the sign-in (#1348). */
+  keepTitle: string;
+  keepLead: string;
+  keepThem: (n: number) => string;
+  kept: (n: number) => string;
+  keptSome: (kept: number, of: number, names: string[], why: 'gone' | 'failed') => string;
+  keepLabel: string;
+  fromBefore: (n: number) => string;
+  thisFromBefore: string;
+  keep: string;
   droppedEdits: (n: number) => string;
   lostEdits: (n: number) => string;
   show: string;
@@ -163,6 +173,16 @@ const en: AccountMessages = {
     'no-access': 'You no longer have access to this network.',
   },
   goToMyNetworks: 'Go to My networks',
+  keepTitle: 'Keep the networks you made here?',
+  keepLead: 'They move to your account, open wherever you sign in, and no longer expire.',
+  keepThem: (n) => (n === 1 ? 'Keep 1 network' : `Keep ${n} networks`),
+  kept: (n) => (n === 1 ? "Kept 1 network. It's in My networks." : `Kept ${n} networks. They're in My networks.`),
+  keptSome: (kept, of, names, why) =>
+    `Kept ${kept} of ${of}. ${names.map((n) => `"${n}"`).join(', ')} couldn't be moved: ${why === 'gone' ? 'deleted, or kept by someone else.' : 'the server had a problem. Try again.'}`,
+  keepLabel: 'Networks from before you signed in',
+  fromBefore: (n) => (n === 1 ? '1 network from before you signed in.' : `${n} networks from before you signed in.`),
+  thisFromBefore: 'This network is from before you signed in. Keep it to open it with your account.',
+  keep: 'Keep…',
   droppedEdits: (n) =>
     n === 1 ? "1 change made while you were signed out couldn't be applied." : `${n} changes made while you were signed out couldn't be applied.`,
   lostEdits: (n) => (n === 1 ? '1 change may not have been saved.' : `${n} changes may not have been saved.`),
@@ -262,6 +282,16 @@ const pt: AccountMessages = {
     'no-access': 'Você não tem mais acesso a esta rede.',
   },
   goToMyNetworks: 'Ir para Minhas redes',
+  keepTitle: 'Manter as redes que você criou aqui?',
+  keepLead: 'Elas passam para sua conta, abrem onde você entrar e não expiram mais.',
+  keepThem: (n) => (n === 1 ? 'Manter 1 rede' : `Manter ${n} redes`),
+  kept: (n) => (n === 1 ? '1 rede mantida. Ela está em Minhas redes.' : `${n} redes mantidas. Elas estão em Minhas redes.`),
+  keptSome: (kept, of, names, why) =>
+    `${kept} de ${of} ${of === 1 ? 'mantida' : 'mantidas'}. Não foi possível mover ${names.map((n) => `"${n}"`).join(', ')}: ${why === 'gone' ? 'excluída ou mantida por outra pessoa.' : 'houve um problema no servidor. Tente de novo.'}`,
+  keepLabel: 'Redes de antes de você entrar',
+  fromBefore: (n) => (n === 1 ? '1 rede de antes de você entrar.' : `${n} redes de antes de você entrar.`),
+  thisFromBefore: 'Esta rede é de antes de você entrar. Mantenha-a para abri-la com sua conta.',
+  keep: 'Manter…',
   droppedEdits: (n) =>
     n === 1 ? '1 alteração feita enquanto você estava desconectado não pôde ser aplicada.' : `${n} alterações feitas enquanto você estava desconectado não puderam ser aplicadas.`,
   lostEdits: (n) => (n === 1 ? '1 alteração pode não ter sido salva.' : `${n} alterações podem não ter sido salvas.`),

@@ -334,7 +334,8 @@ public class NetworkController {
 			content = @Content(schema = @Schema(implementation = ApiError.class)))
 	public NetworkView claim(@PathVariable String id, HttpServletRequest http) {
 		call(() -> {
-			authorizer.claim(caller(http), id, http.getHeader(OWNER_TOKEN));
+			// what the editor's guest made before signing in needs no token (#1348); the public API has no guests
+			authorizer.claim(caller(http), id, http.getHeader(OWNER_TOKEN), isV1(http) ? null : guests.principal(http).orElse(null));
 			return null;
 		});
 		return run(id, null, "describe_network", new JSONObject(), null);

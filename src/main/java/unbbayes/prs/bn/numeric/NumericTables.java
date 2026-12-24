@@ -22,6 +22,8 @@ import unbbayes.prs.bn.PotentialTable;
 import unbbayes.prs.bn.ProbabilisticNode;
 import unbbayes.prs.bn.SingleEntityNetwork;
 import unbbayes.prs.bn.numeric.BinEdges.Origin;
+import unbbayes.prs.id.DecisionNode;
+import unbbayes.prs.id.UtilityNode;
 
 /**
  * Chooses the bins of a network's numeric nodes and computes the tables of all nodes with a {@link NumericPart}. Only a call of
@@ -107,7 +109,7 @@ public final class NumericTables {
 
 	/**
 	 * Chooses the bins and computes the tables. A numeric node's states become its bins. Findings of a node whose bins change
-	 * are removed. Compile the network afterwards. A network without a {@link NumericPart} isn't touched.
+	 * are removed. Compile the network afterwards. {@link NumericEdit} does the same and can be undone. A network without a {@link NumericPart} isn't touched.
 	 * <p>
 	 * A table that fits {@link #getMaxCells()} can still belong to a network that is too large to compile.
 	 * @throws NumericModelException if something can't be computed; the message starts with the node's name, and the network is
@@ -122,6 +124,7 @@ public final class NumericTables {
 				tables.order.add(plan);
 			}
 		}
+		tables.order.forEach(NumericTables::checkChildren);
 		tables.order.forEach(plan -> plan.run(tables::readParents));
 		tables.order.forEach(NumericTables::checkValueIsKnown);
 		for (Node node : tables.parentsFirst()) {
@@ -135,9 +138,21 @@ public final class NumericTables {
 		}
 		// nothing is refused from here on
 		tables.order.forEach(NumericTables::apply);
-		if (!tables.order.isEmpty() && network instanceof SingleEntityNetwork) {
-			// or clearing the findings after the next compilation would bring back the probabilities from before
-			((SingleEntityNetwork) network).setFirstInitialization(true);
+		if (!tables.order.isEmpty()) {
+			forgetLastCompilation(network);
+		}
+	}
+
+	/** A decision would get one best choice for each bin, and a utility node one number: both would hang on where the edges are. */
+	private static void checkChildren(Plan plan) {
+		if (!plan.part.isNumeric()) {
+			return;
+		}
+		for (INode child : plan.node.getChildNodes()) {
+			if (child instanceof DecisionNode || child instanceof UtilityNode) {
+				throw new Refusal(child.getName() + ": a " + (child instanceof DecisionNode ? "decision" : "utility node")
+						+ " can't use the number " + plan.node.getName() + " yet. Put a node with states between them.");
+			}
 		}
 	}
 
@@ -286,6 +301,9 @@ public final class NumericTables {
 		if (fills) {
 			plan.edges = BinEdges.of(type, thresholds, user, fill(plan.edges, all, plan.part.getWantedBins()));
 		}
+		if (!plan.written && plan.part.hasEdgesForWantedBins() && handWrittenChild(plan) != null) {
+			keepPresentEdges(plan, thresholds, user);
+		}
 		plan.withEdges = plan.part.withEdges(plan.edges);
 		plan.numbers = numbers(plan.edges, plan.valueUser == null ? null : all);
 		checkHandWrittenChildren(plan);
@@ -433,22 +451,53 @@ public final class NumericTables {
 		return edges;
 	}
 
+	/**
+	 * Under a hand-written table the edges stay where they are, although automatic ones would now be at other places, or there
+	 * would be another number of them. So another table of a node further up can still change. This holds as long as the present
+	 * edges have every edge that is needed, and nobody asked for another number of bins.
+	 */
+	private static void keepPresentEdges(Plan plan, TreeSet<Double> thresholds, List<Double> user) {
+		BinEdges present = plan.part.getEdges();
+		BinEdges needed = BinEdges.of(present.getType(), thresholds, user, Collections.<Double>emptyList());
+		for (int i = 0; i <= needed.getBinCount(); i++) {
+			if (!present.isEdge(needed.getEdge(i))) {
+				return; // refused later, with the edges it would have
+			}
+		}
+		List<Double> others = new ArrayList<Double>();
+		for (int i = 1; i < present.getBinCount(); i++) {
+			if (!needed.isEdge(present.getEdge(i))) {
+				others.add(present.getEdge(i));
+			}
+		}
+		plan.edges = BinEdges.of(present.getType(), thresholds, user, others);
+	}
+
+	/** @return a child whose table someone wrote, or null */
+	private INode handWrittenChild(Plan plan) {
+		for (INode child : plan.node.getChildNodes()) {
+			if (child instanceof IRandomVariable && !plans.containsKey(child)) {
+				return child;
+			}
+		}
+		return null;
+	}
+
 	/** A table that someone wrote has a column for each of this node's present bins, so these can't move. */
 	private void checkHandWrittenChildren(Plan plan) {
-		for (INode child : plan.node.getChildNodes()) {
-			if (!(child instanceof IRandomVariable) || plans.containsKey(child)) {
-				continue;
-			}
-			BinEdges present = plan.part.getEdges();
-			boolean same = present != null && present.getBinCount() == plan.edges.getBinCount();
-			for (int i = 0; same && i <= present.getBinCount(); i++) {
-				same = present.getEdge(i) == plan.edges.getEdge(i);
-			}
-			if (!same) {
-				throw plan.refuse("its bins can't change, because the table of " + child.getName() + " was written for "
-						+ (present == null ? "its present states" : "the edges " + present) + ". The new edges would be "
-						+ plan.edges + ".");
-			}
+		INode child = handWrittenChild(plan);
+		if (child == null) {
+			return;
+		}
+		BinEdges present = plan.part.getEdges();
+		boolean same = present != null && present.getBinCount() == plan.edges.getBinCount();
+		for (int i = 0; same && i <= present.getBinCount(); i++) {
+			same = present.getEdge(i) == plan.edges.getEdge(i);
+		}
+		if (!same) {
+			throw plan.refuse("its bins can't change, because the table of " + child.getName() + " was written for "
+					+ (present == null ? "its present states" : "the edges " + present) + ". The new edges would be "
+					+ plan.edges + ".");
 		}
 	}
 
@@ -479,10 +528,7 @@ public final class NumericTables {
 	}
 
 	private void computeCells(Plan plan) {
-		List<String> states = new ArrayList<String>();
-		for (int i = 0; i < plan.node.getStatesSize(); i++) {
-			states.add(plan.node.getStateAt(i));
-		}
+		List<String> states = states(plan.node);
 		Row row = new Row(plan.node);
 		plan.cells = new float[row.cellCount()];
 		do {
@@ -626,29 +672,45 @@ public final class NumericTables {
 	}
 
 	private static void apply(Plan plan) {
-		ProbabilisticNode node = plan.node;
+		List<String> names = null;
 		if (plan.part.isNumeric()) {
-			List<String> names = new ArrayList<String>();
+			names = new ArrayList<String>();
 			for (int i = 0; i < plan.edges.getBinCount(); i++) {
 				names.add(stateName(plan.edges, i));
 			}
-			boolean same = names.size() == node.getStatesSize();
-			for (int i = 0; same && i < names.size(); i++) {
-				same = names.get(i).equals(node.getStateAt(i));
-			}
-			if (!same) {
-				// all at once: appendState would make every child's table larger, once for each bin
-				node.setStates(names);
-				node.atualizatamanhoinfoestados();
-				node.initMarginalList();
-				node.resetEvidence();
-			}
-			node.setNumericPart(plan.withEdges);
+			plan.node.setNumericPart(plan.withEdges);
+		}
+		write(plan.node, names, plan.cells);
+		plan.cells = null;
+	}
+
+	/** Gives a node its states and its table. Its children's tables aren't touched. @param states null to leave them as they are */
+	static void write(ProbabilisticNode node, List<String> states, float[] cells) {
+		if (states != null && !states.equals(states(node))) {
+			// all at once: appendState would make every child's table larger, once for each bin
+			node.setStates(new ArrayList<String>(states));
+			node.atualizatamanhoinfoestados();
+			node.initMarginalList();
+			node.resetEvidence();
 		}
 		PotentialTable table = node.getProbabilityFunction();
-		table.setTableSize(plan.cells.length);
-		table.setValues(plan.cells);
+		table.setTableSize(cells.length);
+		table.setValues(cells);
 		table.notifyModification();
-		plan.cells = null;
+	}
+
+	static List<String> states(Node node) {
+		List<String> states = new ArrayList<String>();
+		for (int i = 0; i < node.getStatesSize(); i++) {
+			states.add(node.getStateAt(i));
+		}
+		return states;
+	}
+
+	/** Clearing the findings after the next compilation would otherwise bring back the probabilities from before. */
+	static void forgetLastCompilation(Network network) {
+		if (network instanceof SingleEntityNetwork) {
+			((SingleEntityNetwork) network).setFirstInitialization(true);
+		}
 	}
 }

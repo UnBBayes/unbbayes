@@ -325,7 +325,11 @@ spring_session, spring_session_attributes
   can "Save a copy to my account".
 - **The call** is `POST /api/v1/networks/{id}/claim` with the token in `X-Owner-Token`, one network at a time, so each
   succeeds or fails on its own. Repeating it does no harm. The owner token stops working, and everyone else who has the
-  network open is disconnected at once (4401 or 4403). Claiming by guest principal comes with #1348.
+  network open is disconnected at once (4401 or 4403). A guest's network needs no token: the
+  guest cookie the browser sends along shows that it made it (#1348). That works only in the editor, not under `/api/v1`,
+  which has no guests.
+- **What to offer:** `POST /api/account/claimable` takes the owner tokens the browser still holds and answers with the
+  guest's networks and the ones among the tokens' that can be claimed. It is a POST so that no token gets into an address.
 - **A claim is never refused for the number of networks the account has.** The network exists already, and refusing would
   lose it to its maker when the grace period ends. It counts like any other when the account next makes one.
 

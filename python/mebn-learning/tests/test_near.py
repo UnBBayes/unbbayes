@@ -101,6 +101,31 @@ def test_the_near_rows_give_the_answer_of_all_rows(worlds):
     assert fewer > len(worlds) / 2
 
 
+def test_known_rows_that_make_no_difference_to_a_link_are_left_out_and_nothing_changes(worlds):
+    """#3230: the answer stays that of all rows. A left-out row that is in the file for another reason keeps its known value:
+    without it, the link reads the row as unknown, and answers are wrong."""
+    smaller = kept = wrong = 0
+    for near, schema, theory, net, asked, known in worlds:
+        q = near.question(asked, known)
+        assert q.known.items() <= known.items() and not q.settled.keys() & q.used.keys()
+        all_read = {near.row(p) for n in q.computed for p in near.parents(n)}
+        smaller += not all_read <= q.rows
+        world, me = near.world(q), near.name(near.type_of[asked[0]], asked[1])
+        without = 0
+        for (a, i), v in q.settled.items():
+            t = near.type_of[a]
+            if near.name(t, i) in world["entities"][t]:
+                at = world["entities"][t].index(near.name(t, i))
+                assert world["states"]["values"][a][at] == v
+                world["states"]["values"][a][at] = None
+                without += 1
+        if without:
+            kept += 1
+            got = _answer(schema, theory, world, asked[0], me)
+            wrong += abs(got - ve.posterior(net, asked, known)).max() > 1e-6
+    assert smaller > 20 and kept > 10 and wrong > 5
+
+
 def test_a_cut_answers_exactly_with_what_is_still_known(worlds):
     """Leaving rows out may forget something, and never says anything false: the answer is that of all rows with only the
     values that are left. A cut that can't do that is refused."""
@@ -115,9 +140,9 @@ def test_a_cut_answers_exactly_with_what_is_still_known(worlds):
                 refused += 1
                 continue
             assert len(c.rows) <= most and c.approximate and c.rows | c.left_out == q.rows
-            assert c.used.items() <= q.used.items()
+            assert c.used.items() <= q.used.items() and c.known.items() <= q.known.items()
             got = _answer(schema, theory, near.world(c), asked[0], near.name(near.type_of[asked[0]], asked[1]))
-            assert got == pytest.approx(ve.posterior(net, asked, dict(c.used)), abs=1e-9)
+            assert got == pytest.approx(ve.posterior(net, asked, c.known), abs=1e-9)
             cuts += 1
     assert cuts > 100 and refused > 100
 
@@ -215,18 +240,55 @@ def test_a_question_not_built_for_another_reason_is_not_asked_with_fewer_rows(fi
 
 
 def test_a_question_that_does_not_fit_with_nothing_to_leave_out_is_asked_once():
-    near, known = _airport(30)
+    near, _ = _airport(30)
     calls = []
     with pytest.raises(ask.NoAnswer, match="too large"):
-        ask.ask(near, ("Busy", 0), known, _engine(20, calls))
+        ask.ask(near, ("Busy", 0), {}, _engine(20, calls))  # nothing is known, so every flight counts
     assert len(calls) == 1
+
+
+@pytest.mark.parametrize("late", [[], [57], [3, 57, 199], range(200)], ids=len)
+def test_200_known_flights_are_answered_with_the_tables_numbers(late):
+    """#3230: with "is any flight late?", one late flight says it all, and the others say nothing."""
+    near, known = _airport(200)
+    known = {n: int(n[1] in late) if n[0] == "Late" else v for n, v in known.items()}
+    calls = []
+    answer = ask.ask(near, ("Busy", 0), known, _engine(4, calls))  # an airport, a late flight; a bag and its flight
+    assert len(calls) == 1 and answer["probabilities"] == pytest.approx([0.2, 0.8] if late else [0.9, 0.1])
+    assert answer["calculation"] == "exact" and answer["rows"] == {"used": 1 + bool(late), "left_out": 0}
+    assert len(answer["known"]) == 200  # the answer rests on all of them: an unknown one would change it
+    del known["Late", 60], known["Late", 61]
+    assert ("Flight", 60) in near.question(("Busy", 0), known).rows
+
+
+def test_only_a_link_that_asks_is_any_of_them_leaves_known_rows_out():
+    """A value read as it is keeps its row; and with two questions over one link, each value asked for keeps one row."""
+    near, _ = _airport(4)
+    schema = Schema(AIRPORT.types, AIRPORT.fks, [Attr("Late", "Flight", 3), *AIRPORT.attrs[1:]])
+    late = Slot((Step("at", False),), "Late")
+    of_flight = Feature(Slot((Step("on", True),), "Late"), ("VALUE",))
+    known = {("Late", 0): 0, ("Late", 1): 1, ("Late", 2): 1, ("Late", 3): 2}
+
+    def rows(*features):
+        families = {
+            "Late": ([], None, [[0.5, 0.3, 0.2]]),
+            "Busy": (list(features), None, np.full((2 ** len(features), 2), 0.5)),
+            "Lost": ([of_flight], None, np.full((3, 2), 0.5)),
+        }
+        n = Near(schema, near.skel, _theory(families))
+        assert n.question(("Lost", 2), known).rows == {("Bag", 2), ("Flight", 2)}
+        return {i for t, i in n.question(("Busy", 0), known).rows if t == "Flight"}
+
+    assert rows(Feature(late, ("ANY", 1))) == {1}
+    assert rows(Feature(late, ("ANY", 1)), Feature(late, ("ANY", 2))) == {1, 3}
+    assert rows(Feature(late, ("ANY", 1)), Feature(late, ("MODE",))) == {0, 1, 2, 3}
 
 
 def test_the_asked_value_is_never_given():
     near, known = _airport(3)
     q = near.question(("Late", 2), known)
     assert ("Late", 2) in known and ("Late", 2) not in q.used
-    assert q.used == {("Busy", 0): 0, ("Late", 0): 0, ("Late", 1): 0, ("Lost", 2): 0}
+    assert q.used == {("Busy", 0): 0, ("Lost", 2): 0} and q.settled == {("Late", 0): 0, ("Late", 1): 0}
 
 
 def test_a_known_value_ends_the_search_and_a_gate_cuts_the_link():
@@ -234,7 +296,8 @@ def test_a_known_value_ends_the_search_and_a_gate_cuts_the_link():
     q = near.question(("Lost", 0), known)  # the flight is known, so the other flights can't matter
     assert q.rows == {("Bag", 0), ("Flight", 0)} and q.used == {("Late", 0): 0}
     del known["Late", 0]
-    assert len(near.question(("Lost", 0), known).rows) == 7
+    # its flight, the airport and the one late flight; the three that are known not to be late make no difference (#3230)
+    assert near.question(("Lost", 0), known).rows == {("Bag", 0), ("Flight", 0), ("Airport", 0), ("Flight", 4)}
 
     schema = Schema(AIRPORT.types, AIRPORT.fks, AIRPORT.attrs, {"Airport": ["Big"]})
     gated = _theory(
@@ -283,8 +346,8 @@ def test_the_answer_file_uses_the_words_of_the_tables_and_only_its_own_theory(tm
     out.unlink()
     assert cli.main([*question, "Buzy"]) == 1
     assert "the tables have no 'Buzy': they have Busy, Late, Lost" in capsys.readouterr().err
-    assert cli.main([*question, "Busy", "--max-rows", "2"]) == 1
-    assert "no answer with at most 2 rows" in capsys.readouterr().err
+    assert cli.main([*question, "Busy", "--max-rows", "1"]) == 1
+    assert "no answer with at most 1 rows" in capsys.readouterr().err
     other = Schema(AIRPORT.types, AIRPORT.fks[:1], AIRPORT.attrs)
     theory.write_text(json.dumps({**FLIGHTS, "schema": schema_to_dict(other, order)}))
     assert cli.main([*question, "Busy"]) == 1

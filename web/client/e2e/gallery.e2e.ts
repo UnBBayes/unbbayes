@@ -55,7 +55,7 @@ test('a source that refuses other sites: the user downloads the file and picks i
   await page.goto('/open?gallery=water');
   await expect(dialog(page)).toContainText('for your own use; cite the paper');
   await page.getByRole('button', { name: 'Open model' }).click();
-  await expect(dialog(page).getByRole('alert')).toContainText("doesn't allow opening its files from another site");
+  await expect(dialog(page).getByRole('alert')).toContainText("the source may not allow it");
   // another file than the model's is not opened as the model
   await dialog(page).locator('input[type=file]').setInputFiles(EXAMPLES + 'asia.net');
   await expect(dialog(page).getByRole('alert')).toContainText("isn't the file we expected");
@@ -65,10 +65,10 @@ test('a source that refuses other sites: the user downloads the file and picks i
 });
 
 test('a source that is down, then answers with another file than the expected one', async ({ page }) => {
-  await page.route(SOURCE, (route) => route.abort('connectionrefused'));
+  await page.route(SOURCE, (route) => route.fulfill({ status: 503, body: '', headers: { 'access-control-allow-origin': '*' } }));
   await page.goto('/open?gallery=hepar2');
   await page.getByRole('button', { name: 'Open model' }).click();
-  await expect(dialog(page).getByRole('alert')).toContainText("The source didn't answer (no connection)");
+  await expect(dialog(page).getByRole('alert')).toContainText("The source didn't answer (503)");
   await page.unroute(SOURCE);
   await page.route(SOURCE, (route) => route.fulfill({ status: 200, body: 'net { changed }', headers: { 'access-control-allow-origin': '*' } }));
   await page.getByRole('button', { name: 'Try again' }).click();

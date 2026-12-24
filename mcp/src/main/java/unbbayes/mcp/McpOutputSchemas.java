@@ -172,6 +172,14 @@ public final class McpOutputSchemas {
 		put("set_cpt_noisy_or", table());
 		put("set_cpt_from_counts", table("countTotal", num(), "rowsWithoutCounts", list(any()), "zeroProbabilities", num(),
 				"provenance", map()));
+		// learn from data; served only with the Learning plug-in (#736)
+		put("load_data", obj("name,rows,missing,columns", "name", str(), "rows", num(), "path", str(), "missing", num(),
+				"columns", list(obj("name,states,missing", "name", str(), "states", list(str()), "missing", num()))));
+		put("learn_network", network("arcs", list(list(str())), "data", str(), "seconds", num(), "stopped_early", bool(),
+				"report", map()));
+		put("fit_cpts", obj("fitted,data,ignoredColumns", "fitted", list(str()), "data", str(), "ignoredColumns", list(str()),
+				"pseudocount", num(), "prior", str(), "priorNotes", map(), "rowsWithMissingValues", num(),
+				"emIterations", num(), "emConverged", bool()));
 		// ask
 		put("compile", obj("nodes,cliques", "nodes", num(), "cliques", num(), "cliqueTableEntries", num(),
 				"defaultTables", list(str()), "notes", list(str())));

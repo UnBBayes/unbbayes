@@ -63,7 +63,8 @@ The answer to the question with `--key` above. `import` gives the same one with 
 
 - `key` is the row's own key, column by column, and `null` when the data folder doesn't have it. `entity` is the row's name in UnBBayes, and `row` its number.
 - `calculation` is `exact` or `approximate`. It is `approximate` exactly when `rows.left_out` isn't 0.
-- `known` lists the known values that the answer uses. The others can't change it.
+- `known` lists the known values that the answer rests on. The others can't change it.
+- `rows.used` counts the rows that UnBBayes gets. It can be smaller than the number of rows in `known`: see below.
 - *Exact* is about the calculation. How good the learned theory is, is another question.
 
 ## Which rows
@@ -75,12 +76,17 @@ A question carries every link of its rows, and only the rows that can change the
   more about one of its reports.
 
 The answer is the same as with all rows. A row that only stands between two others, or that a used row points to, is given with its
-links and without values, because UnBBayes needs it to follow a link. It isn't counted in `rows`.
+links, because UnBBayes needs it to follow a link. It isn't counted in `rows`.
+
+**Known rows that change nothing over a link stay out.** Take *is any flight of this airport late?* with 200 flights. When you know that
+none is late, the answer to that is *no*, with or without those flights in the question. When you know that some are late, one of them is
+enough. So UnBBayes gets at most one of the 200, and the answer is still exact. All 200 are in `known`, because the answer would change
+if one of them weren't known. A known row stays in when something else needs it: a flight that isn't late can say something about its airline.
 
 ## When a question is too large
 
-UnBBayes builds a table over all the rows that one row depends on. *Is any flight of this airport late?* over 20 flights has more cells
-than 4 GB of memory for Java allows. `ask` then leaves rows out, the farthest first, and only rows that nothing depends on. The same
+UnBBayes builds a table over the rows that one row depends on, except the known ones that change nothing. *Is any flight of this airport
+late?* over 20 flights that you don't know about has more cells than 4 GB of memory for Java allows. `ask` then leaves rows out, the farthest first, and only rows that nothing depends on. The same
 happens with `--max-rows`. Such an answer is `approximate`, and the number of linked rows it leaves out is beside it. Don't use it to
 measure how good a theory is.
 

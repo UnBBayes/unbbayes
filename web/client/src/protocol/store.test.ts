@@ -669,6 +669,23 @@ describe('when the sign-in or the access ends (#3075)', () => {
     expect(unsentEdits('ana', 'n1').map((o) => o.clientOpId)).toEqual(keeps ? ['a1'] : []);
   });
 
+  it.each([
+    [NO_ACCESS, []],
+    [NETWORK_DELETED, ['a1']],
+  ])('leaves what another tab kept to the account, while it is open without it (then %i)', (code, dropped) => {
+    const store = page('b', 'ana');
+    state();
+    ready();
+    close(SIGN_IN_NEEDED);
+    keepUnsent('ana', 'n1', [{ clientOpId: 'a1', action: 'move_node', args: { name: 'Rain', x: 1, y: 2 }, baseVersion: 2 }]);
+    ready({ shared: { role: 'viewer' } });
+    expect(last().ops()).toEqual([]);
+    expect(unsentEdits('ana', 'n1')).toHaveLength(1);
+    close(code);
+    expect(store.dropped.map((o) => o.clientOpId)).toEqual(dropped);
+    expect(unsentEdits('ana', 'n1')).toHaveLength(1 - dropped.length);
+  });
+
   it('stays open for looking when only a link to look is left and no edit waits', () => {
     const store = page('a', 'ana');
     state();

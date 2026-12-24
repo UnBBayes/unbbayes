@@ -39,7 +39,19 @@ public class McpHintsTest {
 			assertTrue(name + " is " + description.length() + " characters, over " + MAX_DESCRIPTION,
 					description.length() <= MAX_DESCRIPTION);
 		}
-		assertEquals("a cue for every served tool and no more", served, new TreeSet<String>(McpHints.all().keySet()));
+		Set<String> cued = new TreeSet<String>(McpHints.all().keySet());
+		cued.removeAll(McpTools.LEARNING_TOOLS); // served only with the Learning jar
+		assertEquals("a cue for every served tool and no more", served, cued);
+	}
+
+	/** Learning's tools have cues too, and fit_cpts' warns about a high weight on a wrong model (#736). */
+	@Test
+	public void learningToolsHaveCues() {
+		for (String tool : McpTools.LEARNING_TOOLS) {
+			String cue = McpHints.all().get(tool);
+			assertTrue(tool + ": " + cue, cue != null && cue.startsWith("Use ") && cue.length() <= MAX_CUE);
+		}
+		assertTrue(McpHints.all().get("fit_cpts").contains("A high prior_weight on a wrong model makes the numbers worse"));
 	}
 
 	/** The instructions say plainly to use UnBBayes for probability, name the shortest path, and repeat the no-invented-numbers rule. */
@@ -59,6 +71,7 @@ public class McpHintsTest {
 	public void initializeCarriesTheInstructions() throws Exception {
 		McpServer server = new McpServer(new McpTools(ServerConfig.parse(new String[] {"--root", "."})), ServerConfig.parse(new String[] {"--root", "."}));
 		Object reply = server.handleLine("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\",\"params\":{\"protocolVersion\":\"2025-06-18\",\"capabilities\":{},\"clientInfo\":{\"name\":\"t\",\"version\":\"1\"}}}");
-		assertEquals(McpServer.INSTRUCTIONS, ((JSONObject) reply).getJSONObject("result").getString("instructions"));
+		// no Learning jar in the unit tests: the instructions say so, and where to read how to add it (#736)
+		assertEquals(McpServer.INSTRUCTIONS + McpTools.LEARNING_MISSING, ((JSONObject) reply).getJSONObject("result").getString("instructions"));
 	}
 }

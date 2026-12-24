@@ -357,10 +357,11 @@ function Credit({ messages, model }: { messages: Messages; model: GalleryModel }
         <dt>{words.licence}</dt>
         <dd>{words.licenceText[model.licence]}</dd>
       </dl>
-      {model.differs && <p>{model.differs[language]}</p>}
       <p className="ub-hint">
         {ours ? (model.licence === 'own' ? words.comesWithUs : words.opensOurCopy) : words.fromSource} {words.cite}
       </p>
+      {/* after the line that says whose copy opens: it begins with "This copy" */}
+      {model.differs && <p>{model.differs[language]}</p>}
     </>
   );
 }
@@ -401,7 +402,7 @@ function Failed({ messages, target, failure, maxBytes, onRetry, onFile, onAnyway
   const { model } = target;
   const ours = !!model && origin(model).ours;
   // our own copy is a file of this page: whatever stops it from loading, the user can only try again
-  const retry = failure.kind === 'down' || (ours && failure.kind === 'blocked');
+  const retry = ['down', 'offline', 'broken'].includes(failure.kind) || (ours && failure.kind === 'blocked');
   const text = (): string => {
     if (ours && failure.kind === 'mismatch') {
       return words.oursDamaged;
@@ -415,7 +416,11 @@ function Failed({ messages, target, failure, maxBytes, onRetry, onFile, onAnyway
       case 'picked-mismatch':
         return words.pickedMismatch(model?.title ?? '');
       case 'down':
-        return words.down(failure.status === null ? words.noAnswer : String(failure.status));
+        return words.down(String(failure.status));
+      case 'offline':
+        return words.offline;
+      case 'broken':
+        return words.broken;
       case 'blocked':
         return model ? words.blocked : words.blockedUrl;
       case 'too-large':

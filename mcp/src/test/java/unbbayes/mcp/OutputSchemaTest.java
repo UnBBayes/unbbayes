@@ -116,7 +116,9 @@ public class OutputSchemaTest {
 		for (int i = 0; i < definitions.length(); i++) {
 			served.add(definitions.getJSONObject(i).getString("name"));
 		}
-		assertEquals(served, McpOutputSchemas.all().keySet());
+		Set<String> declared = new HashSet<String>(McpOutputSchemas.all().keySet());
+		declared.removeAll(McpTools.LEARNING_TOOLS); // served only with the Learning jar; LearningIT checks them
+		assertEquals(served, declared);
 	}
 
 	/** Every tool is run, so its real result is checked against the schema, and a failure's too. */
@@ -187,6 +189,7 @@ public class OutputSchemaTest {
 
 		Set<String> all = new HashSet<String>(McpOutputSchemas.all().keySet());
 		all.removeAll(succeeded);
+		all.removeAll(McpTools.LEARNING_TOOLS); // LearningIT runs these, with the real learner
 		assertTrue("tools whose success was not checked: " + all, all.isEmpty());
 	}
 

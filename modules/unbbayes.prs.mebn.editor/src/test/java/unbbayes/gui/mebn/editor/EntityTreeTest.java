@@ -263,6 +263,17 @@ public class EntityTreeTest {
 		on(() -> assertEquals(Arrays.asList("ST0", "ST1", "ST2", "ST3", "ST4", "ST5", "ST6"), names("Starship")));
 	}
 
+	/** PowerLoom doesn't see capitals: with the types Aa and aa, each had the other's entities too. */
+	@Test
+	public void twoTypesNeedMoreThanOtherCapitals() throws Exception {
+		on(() -> {
+			Entities entities = new Entities(editor.getController().getModelController(), new Words(Locale.ENGLISH));
+			assertEquals(new Words(Locale.ENGLISH).get("nameTaken", "timestep"), entities.rename(type("Starship"), "timestep"));
+			assertNull("the capitals of its own name", entities.rename(type("Starship"), "StarShip"));
+			assertEquals("StarShip", type("StarShip").getName());
+		});
+	}
+
 	@Test
 	public void aTypeAddedUnderAnotherIsShownUnderIt() throws Exception {
 		ObjectEntity ship = type("Starship");
@@ -350,6 +361,28 @@ public class EntityTreeTest {
 			assertNotNull(type("Starship"));
 			assertTrue(asked.isEmpty());
 			assertTrue(editor.getStatus().getText(), editor.getStatus().getText().startsWith("Starship can't be deleted"));
+		});
+	}
+
+	@Test
+	public void aTypeIsDeletedFromTheInspector() throws Exception {
+		on(() -> select("Starship"));
+		on(() -> press(part("deleteType")));
+		on(() -> {
+			assertNotNull("the model uses it", type("Starship"));
+			assertTrue(editor.getStatus().getText(), editor.getStatus().getText().startsWith("Starship can't be deleted"));
+			assertTrue("the button stays on", part("deleteType").isEnabled());
+			press(part("addTypeUnder"));
+		});
+		ObjectEntity[] added = new ObjectEntity[1];
+		on(() -> {
+			added[0] = (ObjectEntity) editor.getEntityTree().getSelected();
+			assertNotNull(added[0]);
+			press(part("deleteType"));
+		});
+		on(() -> {
+			assertNull(type(added[0].getName()));
+			assertTrue("nothing else is lost", asked.isEmpty());
 		});
 	}
 

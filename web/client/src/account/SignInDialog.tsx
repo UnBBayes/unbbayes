@@ -1,10 +1,9 @@
 // The sign-in dialog (docs/design/web-sign-in-ux.md §2).
 
-import { useEffect, useRef, type KeyboardEvent } from 'react';
-
 import type { Messages } from '../i18n';
 import { START_PAGE, waysIn, type Account, type GuestLimit } from './account';
 import { ProviderForm, useLeaving } from './ProviderForm';
+import { useDialogKeys } from './useDialogKeys';
 
 /** Why it opened: the person asked, a sign-in did not work, a change needs a fresh sign-in, or a guest met a limit (#1348). */
 export type DialogReason = { kind: 'start' } | { kind: 'problem'; text: string } | { kind: 'again' } | { kind: 'limit'; limit: GuestLimit };
@@ -19,30 +18,9 @@ export interface SignInDialogProps {
 
 export function SignInDialog({ messages, account, reason, refresh, onClose }: SignInDialogProps) {
   const words = messages.account;
-  const frame = useRef<HTMLDivElement>(null);
+  // the first way in, or Close when there is none
+  const { frame, onKeyDown } = useDialogKeys('form button', onClose);
   const [leaving, leave] = useLeaving();
-  useEffect(() => {
-    const opener = document.activeElement as HTMLElement | null;
-    // the first way in, or Close when there is none
-    (frame.current?.querySelector<HTMLElement>('form button') ?? frame.current?.querySelector<HTMLElement>('button'))?.focus();
-    return () => opener?.focus?.();
-  }, []);
-
-  /** Tab stays inside: the page behind is out of reach while the dialog is open. */
-  const onKeyDown = (event: KeyboardEvent) => {
-    // the editor's own shortcuts listen on the window
-    event.stopPropagation();
-    if (event.key === 'Escape') {
-      onClose();
-    } else if (event.key === 'Tab') {
-      const stops = [...(frame.current?.querySelectorAll<HTMLElement>('a[href], button:not(:disabled)') ?? [])];
-      const [first, last] = [stops[0], stops[stops.length - 1]];
-      if (event.shiftKey ? document.activeElement === first : document.activeElement === last) {
-        event.preventDefault();
-        (event.shiftKey ? last : first)?.focus();
-      }
-    }
-  };
 
   // signing in again must open the same account, so only its own providers are offered
   const again = reason.kind === 'again' && account?.signedIn === true;

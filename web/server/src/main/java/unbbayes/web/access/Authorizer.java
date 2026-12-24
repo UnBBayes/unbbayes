@@ -393,8 +393,17 @@ public class Authorizer {
 	 *                                {@link NetworkService#NOT_ALLOWED} on a server without accounts
 	 */
 	public void claim(Caller caller, String networkId, String token) {
+		claim(caller, networkId, token, null);
+	}
+
+	/**
+	 * As {@link #claim(Caller, String, String)}, also for a network this browser made as a guest before signing in (#1348).
+	 *
+	 * @param guest the guest principal of the browser's cookie, or null; the network needs no owner token if it is this guest's
+	 */
+	public void claim(Caller caller, String networkId, String token, String guest) {
 		try {
-			claimOnce(caller, networkId, token);
+			claimOnce(caller, networkId, token, guest);
 		} catch (LimitExceededException e) {
 			// Another claim may have come in between, and it also ended the token. If it was the caller's own (a double
 			// click, a retry) the network is theirs, as asked; if somebody else's, it is hidden from them now
@@ -409,8 +418,21 @@ public class Authorizer {
 		}
 	}
 
-	private void claimOnce(Caller caller, String networkId, String token) {
-		if (!may(caller, networkId, Need.READ, token)) { // not require: a network that was cleaned up can be claimed
+	/**
+	 * Whether {@link #claim(Caller, String, String)} would give the caller this network for its owner token: false for one
+	 * that is somebody's, the caller's own included.
+	 */
+	public boolean claimable(Caller caller, String networkId, String token) {
+		Ownership stored = networks.ownership(networkId).orElse(null);
+		return enabled && caller.kind() == Caller.Kind.USER && stored != null && stored.needsToken()
+				&& networks.holdsOwnerToken(networkId, token) && (isOrphan(stored) || !networks.isDeleted(networkId));
+	}
+
+	private void claimOnce(Caller caller, String networkId, String token, String guest) {
+		// read once, as stored: the claim below is only made if this is still so
+		Ownership ownership = networks.ownership(networkId).orElseThrow(() -> unknown(networkId));
+		boolean madeHere = enabled && caller.kind() == Caller.Kind.USER && guest != null && guest.equals(ownership.ownerGuest());
+		if (!madeHere && !may(caller, networkId, Need.READ, token)) { // not require: a network that was cleaned up can be claimed
 			throw unknown(networkId);
 		}
 		if (!enabled) {
@@ -420,12 +442,11 @@ public class Authorizer {
 		if (caller.kind() != Caller.Kind.USER) {
 			throw new LimitExceededException(NetworkService.LOGIN_REQUIRED, "claiming a network needs an account", "Sign in first.");
 		}
-		Ownership ownership = networks.ownership(networkId).orElseThrow(() -> unknown(networkId)); // as stored
 		if (owns(caller, ownership)) {
 			return;
 		}
 		// never the operator's token: the operator is not a user, and owns nothing
-		if (!networks.holdsOwnerToken(networkId, token)) {
+		if (!madeHere && !networks.holdsOwnerToken(networkId, token)) {
 			throw new LimitExceededException(NetworkService.NOT_OWNER, "only whoever made this network may claim it",
 					"Claim it from the browser that made it, or save a copy.");
 		}

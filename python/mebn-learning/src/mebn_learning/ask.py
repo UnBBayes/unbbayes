@@ -165,7 +165,7 @@ def _record(near: Near, whole: Question, question: Question, answer: dict) -> di
         "probabilities": answer["exact"],
         "calculation": "approximate" if left_out else "exact",
         "rows": {"used": len(question.rows), "left_out": left_out},
-        "known": [{**_row(near, a, i), "state": s} for (a, i), s in sorted(question.used.items())],
+        "known": [{**_row(near, a, i), "state": s} for (a, i), s in sorted(question.known.items())],
         "warnings": [w for w in answer["warnings"] if not w.startswith("answered in double precision")],
         "context_failures": answer.get("context_failures", []),
     }
