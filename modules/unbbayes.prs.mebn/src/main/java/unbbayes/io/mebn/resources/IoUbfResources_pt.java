@@ -53,7 +53,6 @@ public class IoUbfResources_pt extends ListResourceBundle {
 		{"UbfOrderIncomplete", "Estas entidades de {0} não têm lugar na ordem: {1}.\nO arquivo está danificado, ou uma versão anterior do UnBBayes deixou essas entidades de fora. Elas estão no modelo, depois das outras.\nPonha todas as entidades de {0} na ordem certa e salve o modelo. Até lá, uma pergunta que precise da ordem não pode ser respondida."},
 		{"UbfNamesMore", "{0} e mais {1}"},
 		{"UbfIncompleteTitle", "Arquivo incompleto"},
-		{"UbfNotWritten", "O arquivo não pôde ser escrito por completo"},
 		{"UnknownPrOWLError", "Erro ao manipular pr-owl file (.owl)"}
 	};
 }

@@ -3,7 +3,6 @@ package unbbayes.io.mebn;
 import java.awt.Color;
 import java.io.BufferedReader;
 import java.io.File;
-import java.io.FileOutputStream;
 import java.io.FileReader;
 import java.io.IOException;
 import java.io.PrintStream;
@@ -982,19 +981,14 @@ public class UbfIO implements MebnIO {
 		// save .owl
 		try {
 			this.prowlIO.saveMebn(prowlFile,mebn);
-		} catch(ConditionNotSavedException e) {
+		} catch(ConditionNotSavedException | SafeSave.NotWrittenException e) {
 			throw e; // it says what the user can repair
 		} catch(Exception e) {
 			e.printStackTrace();
 			throw new IOException(e.getLocalizedMessage() + " : " + this.resource.getString("UnknownPrOWLError"));
 		}
 		
-		try (PrintStream out = new PrintStream(new FileOutputStream(file))) {
-			writeUbf(out, prowlFile.getName(), mebn);
-			if (out.checkError()) { // a PrintStream doesn't throw, for example when the disk is full
-				throw new IOException(file.getName() + " : " + this.resource.getString("UbfNotWritten"));
-			}
-		}
+		SafeSave.print(file, out -> writeUbf(out, prowlFile.getName(), mebn));
 	}
 
 	/** Writes what the .ubf file has: the name of its .owl file, which is beside it, and where each node is drawn. */
