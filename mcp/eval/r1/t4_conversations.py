@@ -237,7 +237,7 @@ def run_conversation(arm, conv, model, workdir, client_factory=arms.McpClient):
                     break
                 for call in reply.tool_calls:
                     result.tool_calls += 1
-                    allowed = {t["function"]["name"] for t in tools}
+                    allowed = {t["function"]["name"] for t in tools or ()}     # no-tools: a call the model made up
                     if call["name"] not in allowed:
                         out = {"ok": False, "error": {"message": "no such tool: %s" % call["name"]}}
                     else:
