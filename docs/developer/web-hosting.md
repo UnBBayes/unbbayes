@@ -67,7 +67,8 @@ and compare the result with the table. Both start on `127.0.0.1` only; see [the 
         --display-name="Gate copy of the web version: no roles"
     ```
 
-6. **Sign in the GitHub CLI** (`gh auth login`): the deploy script asks GitHub whether the tag's release is published.
+6. **Create the sign-in apps and store their four secrets,** before sign-in is first tried: [Sign-in](#sign-in), below.
+7. **Sign in the GitHub CLI** (`gh auth login`): the deploy script asks GitHub whether the tag's release is published.
 
 The public copy already exists (project `unbbayes`, region `us-east4`, service `unbbayes-web`, images in
 `us-east4-docker.pkg.dev/unbbayes/unbbayes/unbbayes-web`), so for a release you skip to the next section.
@@ -122,8 +123,13 @@ workflow made the draft, Rommel published it).
 
     ```bash
     git clone --depth 1 --branch web-v1.1.0 https://github.com/UnBBayes/unbbayes.git && cd unbbayes
-    PROJECT=unbbayes PREVIEW=v110 deploy/cloudrun/deploy.sh
+    PROJECT=unbbayes PREVIEW=v110 LIVE_DATABASE=1 deploy/cloudrun/deploy.sh
     ```
+
+    **`LIVE_DATABASE=1` lets the new version start on the live database,** and its migrations change it at once, before any
+    traffic. Set it only when all three are true (#3303): the version that is live now was tested on the new schema, Rommel
+    has made a restore point, and Rommel's go names the change to the live database. Without it the script says which
+    database it would use, and stops.
 
     The script checks that HEAD is a published release's tag and prints `deploying release <tag>`. Then:
     - It uses the image the gate copy ran, or builds it if there is none, from `web/Dockerfile` with Cloud Build, with BuildKit on. The Dockerfile's
@@ -134,7 +140,8 @@ workflow made the draft, Rommel published it).
     - It deploys the image as a new revision with **0% traffic** under the Cloud Run tag `v110`, and prints that
       tag's URL (`https://v110---<service host>`). The revision copies the live one's settings, database
       included, so no database values are typed. It adds the tag URL to `UNBBAYES_WEB_ALLOWED_ORIGINS`; without
-      that, the editor's WebSocket on the preview gets 403 (#1866).
+      that, the editor's WebSocket on the preview gets 403 (#1866). An earlier preview's settings don't come along, sign-in's
+      included: Cloud Run would take them, so the script writes the live revision's out each time (#3557).
 
     The preview shares the production database, so it gets only the gate's flows that create nothing (PLAYBOOK §5).
     The others ran on the gate copy; the script warns if that still exists. At least 60 minutes after the preview, and after the go, move traffic:
@@ -143,20 +150,25 @@ workflow made the draft, Rommel published it).
     PROJECT=unbbayes PROMOTE=v110 deploy/cloudrun/deploy.sh
     ```
 
-    It sends 100% of traffic to the tag and prints the rollback line for the revision that had it. The promoted
+    It first checks that the tag serves the release you have checked out (#1874) and uses the live database. Then it sends
+    100% of traffic to the tag and prints the rollback line for the revision that had it. The promoted
     revision keeps the preview's URL among its allowed origins. That URL serves the same revision, so it opens
     nothing new.
 
     **Direct mode** is for the first deploy or a change to `service.yaml`: without `PREVIEW` or `PROMOTE`, the
     script needs the Neon URL and user (the running revision's; `describe` above shows them). It applies
-    `service.yaml` and moves 100% of traffic at once:
+    `service.yaml` and moves 100% of traffic at once. It needs `LIVE_DATABASE=1` too when that is the live database, and it
+    refuses while sign-in is on, because `service.yaml` would turn it off:
 
     ```bash
     PROJECT=unbbayes DATABASE_URL='jdbc:postgresql://HOST/DATABASE?sslmode=require' \
     DATABASE_USER=USER deploy/cloudrun/deploy.sh
     ```
 
-    Nothing is deployed if a check fails. Tests: `python3 -m unittest tools/ci/test_deploy_cloudrun.py` (stub
+    **To see the commands first,** add `DRY_RUN=1` to any of these. It prints every `gcloud` command and runs none, needs no
+    login, and has no address, password or secret in it, so its output can be pasted into an issue.
+
+    Nothing is deployed if a check fails. Tests: `python3 -m unittest discover -s tools/ci -p 'test_deploy_*.py'` (stub
     `gcloud` and `gh`; nothing reaches the cloud).
 
 4. **Verify** against <https://web.unbbayes.org>:
@@ -218,6 +230,9 @@ Send traffic back to the previous revision (its name is in `gcloud run revisions
 gcloud run services update-traffic unbbayes-web --region us-east4 --project unbbayes --to-revisions <previous>=100
 ```
 
+This goes back to the whole earlier revision, with its own settings. Don't put the earlier image into the present service: the
+1.1.0 image doesn't start with `UNBBAYES_WEB_ALLOW_DELETE=with-sign-in` (#3447).
+
 Networks live in Neon, so a rollback loses nothing. An older revision lists every network again: roll back only if
 the new revision is broken.
 
@@ -228,11 +243,55 @@ keep working by their links, private networks answer "not found", and they are t
 on. So a revision with #2968 must have run in production with sign-in off before sign-in is first turned on: it is the one
 to go back to.
 
+## Sign-in
+
+Sign-in needs one app at Google and one at GitHub. Rommel creates both and stores their four values, step by step in
+[#1353](https://github.com/UnBBayes/unbbayes/issues/1353#issuecomment-8033465266); no agent sees a value. `deploy.sh` gives the
+server references to them and asks Secret Manager only whether each has a value that can be used.
+
+| Secret | Setting on Cloud Run |
+|---|---|
+| `unbbayes-google-client-id` | `UNBBAYES_WEB_AUTH_GOOGLE_CLIENT_ID` |
+| `unbbayes-google-client-secret` | `UNBBAYES_WEB_AUTH_GOOGLE_CLIENT_SECRET` |
+| `unbbayes-github-client-id` | `UNBBAYES_WEB_AUTH_GITHUB_CLIENT_ID` |
+| `unbbayes-github-client-secret` | `UNBBAYES_WEB_AUTH_GITHUB_CLIENT_SECRET` |
+
+Each app has these two addresses to come back to. They must match exactly:
+
+| | Production | Preview |
+|---|---|---|
+| Google | `https://web.unbbayes.org/auth/callback/google` | `https://signin---unbbayes-web-ydsettmimq-uk.a.run.app/auth/callback/google` |
+| GitHub | `https://web.unbbayes.org/auth/callback/github` | `https://signin---unbbayes-web-ydsettmimq-uk.a.run.app/auth/callback/github` |
+
+**Try it, on a preview.** The tag is always `signin`, because the addresses above name it:
+
+```bash
+PROJECT=unbbayes PREVIEW=signin LIVE_DATABASE=1 deploy/cloudrun/deploy.sh
+```
+
+- **It is never promoted.** It sends whoever signs in back to its own address, so the script refuses `PROMOTE=signin`.
+- **On the live database, an account made there is a real one.** So the script refuses until the live service runs Web 1.2.0 or
+  later: an older one doesn't know private networks (#2968), and anyone with the id could open them there.
+- **On another database** it can run earlier, and needs no `LIVE_DATABASE=1`: add
+  `DATABASE_URL='jdbc:postgresql://HOST/DATABASE?sslmode=require' DATABASE_USER=USER`. The server uses the same password secret,
+  `unbbayes-db-password`, so that database must accept the same password.
+
+**Turn it on for everybody.** Like any other preview, with two more settings. Sign-in goes on for visitors with the promotion:
+
+```bash
+PROJECT=unbbayes PREVIEW=v120 SIGN_IN=on GRACE_END=2027-04-01T00:00:00Z LIVE_DATABASE=1 deploy/cloudrun/deploy.sh
+PROJECT=unbbayes PROMOTE=v120 deploy/cloudrun/deploy.sh
+```
+
+`GRACE_END` is when networks from before accounts stop opening by their link, 90 days after sign-in goes on. The script refuses
+a date less than 90 or more than 100 days away. It also sets `UNBBAYES_WEB_ALLOW_DELETE=with-sign-in` and one instance. Later
+previews keep sign-in as it is on the live service, so they need neither setting. #1353 lists what must be true before this.
+
 ## Turning sign-in on: deleting comes with it
 
 A release deploy keeps the running service's settings, so a service from before Web 1.2.0 still has
-`UNBBAYES_WEB_ALLOW_DELETE=false`. When you set `UNBBAYES_WEB_AUTH_MODE=on`, set `UNBBAYES_WEB_ALLOW_DELETE=with-sign-in`
-in the same deploy (#3434): a guest with 3 networks is told to delete one. Afterwards `/api/info` must say
+`UNBBAYES_WEB_ALLOW_DELETE=false`. With `SIGN_IN=on`, `deploy.sh` sets it to `with-sign-in` in the same deploy as
+`UNBBAYES_WEB_AUTH_MODE=on` (#3434): a guest with 3 networks is told to delete one. Afterwards `/api/info` must say
 `"deleteAllowed":true`. If sign-in is turned off again, deleting goes off by itself.
 
 ## Turning sign-in on: check the end date
