@@ -62,7 +62,7 @@ going. A line cut short by a kill stays, so skip what isn't a JSON object.
 | `reason` | when |
 |---|---|
 | `java-not-found` | there is no Java on the `PATH`, `--java` names none, or what is there doesn't start |
-| `java-side-missing` | the bridge jar is missing or damaged: run `mebn-learning setup-java` |
+| `java-side-missing` | the Java side (the bridge jar) is missing, damaged or older than this `mebn-learning`: run `mebn-learning setup-java` |
 | `bad-input` | an input is missing or can't be read, or the run folder isn't empty |
 | `not-ready` | `learn-data` only: your tables have something to settle first; the message lists it |
 | `date-to-pick` | `learn-data` only: several columns have dates, and `--date` must say which one orders the rows; the message lists them |

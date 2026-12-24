@@ -53,6 +53,7 @@ OUTPUTS = {
     "halves": ["halves.json", "reversed.json"],
     "report": ["report.json", "report.md"],
 }
+JAVA_STEPS = ("export",)  # no other step reads what it writes, so it can be done again alone
 
 
 class NotReadyError(InputError):
@@ -757,7 +758,8 @@ def run(
     nobody said to go ahead."""
     progress = Progress(events)
     given = (Path(source), Path(out), choices, seed, max_parents, min_support, classpath, java, runner)
-    return guarded(progress, lambda: _steps(*given, limits, dates, go_on, events is None, Steps(progress, OUTPUTS)))
+    steps = Steps(progress, OUTPUTS, java=JAVA_STEPS, alone=JAVA_STEPS)
+    return guarded(progress, lambda: _steps(*given, limits, dates, go_on, events is None, steps))
 
 
 def _read_json(path: Path) -> dict | list:
@@ -870,10 +872,6 @@ def _steps(
             raise NotReadyError(
                 f"the tables aren't ready to learn from. Run 'check-data', and give your choices with --choices\n{left}"
             )
-        java_side = None
-        if runner is None:  # before any work: without Java there is no model to open
-            runner = java_runner(classpath, java)
-            java_side = java_side_sha256(classpath)
         settings = {"seed": seed, "max_parents": max_parents, "min_support": min_support, "aggregators": AGGREGATORS}
         settings = json.loads(json.dumps(settings))
         checked = {
@@ -886,6 +884,10 @@ def _steps(
         if dated and dated["column"]:
             settings["dates"] = {k: dated.get(k) for k in ("column", "unit", "test_from")}
         planned = heldout.plan(tables, seed, days)
+        java_side = None
+        if runner is None:  # before it learns: without a Java side that can do it, there is no model to open
+            runner = java_runner(classpath, java)
+            java_side = java_side_sha256(classpath)
         detail.update(tables=len(data.schema.types), rows=sum(data.skeleton.n.values()), columns=len(data.order))
         # What has to be the same for a run to go on. ``--java`` isn't in it: another Java is what mends a run that found no good one
         record = {
@@ -898,6 +900,10 @@ def _steps(
         }
         if go_on:
             steps.open(out, record, go_on)
+            if steps.again:
+                print(
+                    f"The Java part has changed since the step {', '.join(steps.again)} finished, so it is done again."
+                )
     est = _agreed(tables, planned, max_parents, limits, terminal, steps)
     seconds = est["parents"][str(max_parents)]["seconds"] if est else 0.0
     if not go_on:  # only now, so that a "no" leaves no folder behind
