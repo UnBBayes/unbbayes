@@ -79,6 +79,9 @@ public class McpTools implements ToolBackend {
 	private static final Set<String> READ_ONLY_EXTRAS = new HashSet<String>(
 			Arrays.asList("open_network", "set_evidence", "clear_evidence", BayesUpdate.NAME));
 
+	/** The tools that run a learner, which has a time limit of its own (#736). */
+	private static final Set<String> LEARNERS = new HashSet<String>(Arrays.asList("learn_network", "fit_cpts"));
+
 	private final ServerConfig config;
 	private final ActionRegistry registry;
 	private final FileAccess files;
@@ -284,6 +287,10 @@ public class McpTools implements ToolBackend {
 		session.setFileAccess(files);
 		session.setMaxNodes(config.getMaxNodes());
 		session.setMaxCliqueEntries(config.getMaxCliqueEntries());
+		session.setLearnTimeoutSeconds(config.getLearnTimeoutSeconds());
+		session.setMaxDataFileBytes(config.getMaxDataFileBytes());
+		session.setMaxDataRows(config.getMaxDataRows());
+		session.setMaxDataCells(config.getMaxDataCells());
 		String id = "n" + nextId;
 		JSONObject result = run(id, session, name, args);
 		if (!result.getBoolean("ok")) {
@@ -380,6 +387,36 @@ public class McpTools implements ToolBackend {
 		return new ActionException(e.getCode(), e.getMessage(), where.toString());
 	}
 
+	/**
+	 * How many learner runs a call may make: 1 for learn_network and fit_cpts, the number of such
+	 * steps for a {@code batch} (fit_cpts may be one of its steps), else 0.
+	 */
+	private static int learnerRuns(String name, JSONObject args) {
+		if (LEARNERS.contains(name)) {
+			return 1;
+		}
+		JSONArray steps = "batch".equals(name) && args != null ? args.optJSONArray("actions") : null;
+		int ret = 0;
+		for (int i = 0; steps != null && i < steps.length(); i++) {
+			JSONObject step = steps.optJSONObject(i);
+			if (step != null && LEARNERS.contains(step.optString("action"))) {
+				ret++;
+			}
+		}
+		return ret;
+	}
+
+	/**
+	 * The server's own time limit for a call: {@code --timeout-seconds}, plus
+	 * {@code --learn-timeout-seconds} for each learner run (#736). The action stops its learner at
+	 * the learning limit and answers a {@code timeout} that leaves the network open and unchanged.
+	 * This limit must come after that one, since it closes the network and locks the server; the
+	 * ordinary limit is what the rest of the call (checks, layout, writing the tables) gets.
+	 */
+	private long limitMillis(int learnerRuns) {
+		return config.getTimeoutMillis() + learnerRuns * (config.getLearnTimeoutSeconds() * 1000L);
+	}
+
 	/** Runs one action on the worker thread within the time limit. */
 	private JSONObject run(String id, final NetworkSession session, final String name, final JSONObject args) {
 		ActionException busy = busy();
@@ -405,8 +442,10 @@ public class McpTools implements ToolBackend {
 				return result;
 			}
 		});
+		int learnerRuns = learnerRuns(name, args);
+		long limit = limitMillis(learnerRuns);
 		try {
-			return conform(name, future.get(config.getTimeoutMillis(), TimeUnit.MILLISECONDS).toJSON());
+			return conform(name, future.get(limit, TimeUnit.MILLISECONDS).toJSON());
 		} catch (TimeoutException e) {
 			future.cancel(true);
 			// the abandoned thread may still be using the network: close it, and use a new thread.
@@ -425,7 +464,8 @@ public class McpTools implements ToolBackend {
 				current = null;
 			}
 			return failure(name, id, new ActionException(TIMEOUT, name + " took longer than "
-					+ config.getTimeoutMillis() / 1000.0 + " s (--timeout-seconds); network " + id + " was closed",
+					+ limit / 1000.0 + " s (--timeout-seconds" + (learnerRuns > 0 ? " plus --learn-timeout-seconds" : "")
+					+ "); network " + id + " was closed",
 					"Open it again; use a smaller network or fewer targets."));
 		} catch (InterruptedException e) {
 			Thread.currentThread().interrupt();
