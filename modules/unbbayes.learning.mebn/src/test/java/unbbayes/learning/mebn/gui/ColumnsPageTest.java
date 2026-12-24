@@ -234,7 +234,7 @@ public class ColumnsPageTest extends OwnTablesCase {
 		press(KeyEvent.VK_UP, InputEvent.ALT_MASK); // it is the first one already
 		assertEquals(Arrays.asList("1 Crew", "2 Maker", "3 Size", "4 From", "5 Delay"), names().subList(0, 5));
 		assertEquals("the row goes along", "Crew", text("inspected"));
-		assertEquals("Nothing: no column above it is close enough.", text("canDependOn"));
+		assertEquals("Nothing: it is the first column.", text("canDependOn"));
 		press(KeyEvent.VK_DOWN, InputEvent.ALT_MASK);
 		assertEquals("2 Crew", names().get(1));
 		assertEquals("Maker", text("canDependOn"));
@@ -275,6 +275,7 @@ public class ColumnsPageTest extends OwnTablesCase {
 		columns("columns", "tables");
 		click("learningSettings");
 		assertHas("Learning settings", "2 \u00b7 takes at least 4 minutes", "3 \u00b7 takes at least 1 hour 20 minutes", "3 can predict better, but makes bigger tables.");
+		assertEquals("the time stands beside each choice", " ", text("status"));
 		assertTrue(picked("parents2"));
 		type("seed", "x");
 		assertFalse("not a number", canClick("main"));
@@ -324,7 +325,9 @@ public class ColumnsPageTest extends OwnTablesCase {
 		ended();
 		assertTrue(command(), command().contains("--max-parents 2 --date Sale.Day --period week --test-periods 3 --seed 0 --min-support 20 --go-ahead"));
 		columns("dates", "tables");
+		assertHas("The latest dates are the test, and learning sees none of their rows.");
 		pick("date", "None: test on random rows");
+		assertHas("The test rows are picked at random. The dates aren't used.");
 		assertEquals("random rows have no periods", Arrays.asList("--max-parents", "2", "--date", "none"),
 				LearnSettings.fromJson(new JSONObject(new String(Files.readAllBytes(new File(place(), "my-settings.json").toPath()), StandardCharsets.UTF_8))).plan());
 	}
@@ -533,6 +536,7 @@ public class ColumnsPageTest extends OwnTablesCase {
 	@Test
 	public void groupsAreNamedAsTheProgramNamesThem() throws Exception {
 		ColumnWords say = new ColumnWords(new DataWords(words, Locale.ENGLISH), Locale.ENGLISH), diga = new ColumnWords(new DataWords(new Resources_pt(), new Locale("pt")), new Locale("pt", "BR"));
+		assertEquals("3 groups: up to 1, 1 to 2, over 2, and \u201cmissing\u201d.", say.note(number("[1.0, 2.0]").put("states", new org.json.JSONArray("[{\"state\": \"missing\", \"is\": \"missing\"}]"))));
 		assertEquals("3 groups: up to 1,500,000, 1,500,000 to 2,000,000, over 2,000,000.", say.note(number("[1500000.0, 2000000.5]")));
 		assertEquals("3 groups: up to 1999, 1999 to 2005, over 2005.", say.note(number("[1999.0, 2005.0]").put("years", true)));
 		assertEquals("3 groups: up to 0.1234567, 0.1234567 to 0.1234568, over 0.1234568.", say.note(number("[0.1234567, 0.1234568]")));
@@ -553,6 +557,10 @@ public class ColumnsPageTest extends OwnTablesCase {
 		click("main");
 		until(() -> Ui.named(w, "keysOf") != null && "Visit".equals(((JComboBox<?>) Ui.named(w, "keysOf")).getSelectedItem()));
 		assertHas("Keys of Visit");
+		click("cancelKeys");
+		click("main"); // its link still waits, so its column is far from every other one
+		select("Kind");
+		assertEquals("Nothing: no column above it is close enough.", text("canDependOn"));
 	}
 
 	/** Every page is painted in both languages; a missing word would throw. */

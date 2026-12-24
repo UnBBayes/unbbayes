@@ -93,6 +93,10 @@ final class RunWords {
 			String why = model.getReason() == null ? null : optional("reason." + model.getReason());
 			return why == null ? words.getString("phaseFailed") : why;
 		}
+		JSONObject report = model.programStep("report").getDetail();
+		if (phase.getProgramSteps().contains("test") && report.has("better")) { // what the test found is counted only for the report
+			return format("phaseBetter", report.optInt("better"));
+		}
 		String result = null;
 		for (String s : phase.getProgramSteps()) { // the last one that has something to say
 			RunModel.ProgramStep step = model.programStep(s);
@@ -112,9 +116,6 @@ final class RunWords {
 		}
 		if ("compare".equals(step) && detail.has("recovered") && detail.has("of")) {
 			return format("resultRecovered", number(detail.optInt("recovered")), number(detail.optInt("of")));
-		}
-		if ("report".equals(step) && detail.has("better")) {
-			return format("phaseBetter", detail.optInt("better"));
 		}
 		return "export".equals(step) ? "learned.ubf" : null;
 	}

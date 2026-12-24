@@ -1409,7 +1409,8 @@ public class LearningWindowTest {
 				assertEquals("the result opens by itself", "own.quality", w.getStep().getId());
 				click(w, "step.own.learn");
 				assertEquals("DDDDD", phases(w.getModel()));
-				assertEquals("5 columns predicted better than by overall frequencies", text(w, "about.halves"));
+				assertEquals("5 columns predicted better than by overall frequencies", text(w, "about.test"));
+				assertEquals("Done", text(w, "about.halves"));
 				assertEquals("a kept step has the time it took then", 0.5, w.getModel().secondsOf(LearningPaths.OWN_DATA.phases().get(1)), 1e-9);
 				assertTrue(w.getModel().getLines().toString(), w.getModel().getLines().toString().contains("--progress json --continue"));
 				return null;

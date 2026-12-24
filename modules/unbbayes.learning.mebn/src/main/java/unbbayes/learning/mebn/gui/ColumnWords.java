@@ -56,7 +56,11 @@ final class ColumnWords {
 		}
 		if (column.has("cuts")) {
 			List<String> groups = groups(column);
-			return say.format("groupsAre", groups.size(), DataWords.join(groups, ", "));
+			boolean missing = false;
+			for (JSONObject s : TablesCheck.objects(column.optJSONArray("states"))) {
+				missing |= "missing".equals(s.optString("is"));
+			}
+			return say.format(missing ? "groupsAndMissing" : "groupsAre", groups.size(), DataWords.join(groups, ", "));
 		}
 		return "few-numbers".equals(column.optString("reason")) ? say.get("fewNumbers") : null;
 	}

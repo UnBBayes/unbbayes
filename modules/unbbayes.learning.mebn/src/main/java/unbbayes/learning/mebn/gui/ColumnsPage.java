@@ -572,7 +572,7 @@ final class ColumnsPage extends JPanel {
 			if (!datesFirst) {
 				dates.add(Ui.gap(12), BorderLayout.NORTH);
 			}
-			dates.add(Ui.card(mustChooseDate(), title, Ui.gap(4), Ui.flowing(Ui.escape(say.get("dateText")), Font.PLAIN, Ui.BODY, Ui.palette().text()), Ui.gap(8), Ui.row(10, Ui.body(say.get("dateOrder")), which, Ui.push())));
+			dates.add(Ui.card(mustChooseDate(), title, Ui.gap(4), Ui.flowing(Ui.escape(say.get(LearnSettings.RANDOM_ROWS.equals(settings.getDate()) ? "dateTextRandom" : "dateText")), Font.PLAIN, Ui.BODY, Ui.palette().text()), Ui.gap(8), Ui.row(10, Ui.body(say.get("dateOrder")), which, Ui.push())));
 		}
 		limits.removeAll();
 		JPanel two = Ui.panel(new GridLayout(1, 2, 24, 0));
@@ -672,12 +672,14 @@ final class ColumnsPage extends JPanel {
 	/** Of the columns that are close enough, says the program, those that are above it now. */
 	private String above(JSONObject c, int row) {
 		List<String> near = TablesCheck.strings(c.getJSONArray("can_depend_on")), names = new ArrayList<String>();
+		boolean first = true;
 		for (JSONObject other : rows.subList(0, row)) {
+			first &= !tables.learns(other);
 			if (tables.learns(other) && near.contains(TablesCheck.nameOf(other))) {
 				names.add(ColumnWords.name(TablesCheck.nameOf(other), rows));
 			}
 		}
-		return names.isEmpty() ? say.get("dependsOnNone") : DataWords.join(names, ", ");
+		return names.isEmpty() ? say.get(first ? "dependsOnNoneFirst" : "dependsOnNone") : DataWords.join(names, ", ");
 	}
 
 	private JComboBox<String> treatment(final JSONObject c) {

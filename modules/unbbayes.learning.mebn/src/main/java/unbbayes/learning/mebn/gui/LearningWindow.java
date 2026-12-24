@@ -906,7 +906,7 @@ public final class LearningWindow extends JPanel {
 			status.setText(data.status());
 		}
 		if (step == columnsStep()) {
-			status.setText(learnWhenTimed ? words.getString("timeWorking") : columns.status());
+			status.setText(learnWhenTimed ? words.getString("timeWorking") : card instanceof ColumnsCard.Settings ? " " : columns.status());
 			if (card != null) {
 				main = card.getMain();
 				return foot(Ui.row(8, status));
