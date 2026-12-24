@@ -45,6 +45,9 @@ import unbbayes.draw.CanvasPalette;
  * When the window gets wide again, the list comes back. The panel does too, unless it was closed: then it waits for
  * {@link #setPanelOpen}, which the window calls on the next selection.
  * <p>
+ * <b>Widths.</b> Beside the list and the panel, the canvas keeps 320 px. In a window that is too
+ * small for the widths that were chosen, the columns are narrower than that, and get their widths back when it grows.
+ * <p>
  * When the panel or the list closes while it has the keyboard's focus, the focus goes back to where it was.
  * <p>
  * It needs nothing from the main window, and it follows a change of theme while it is open. Use it on the interface
@@ -66,6 +69,8 @@ public class EditorColumns extends JPanel {
 	private static final int LIST_GROWS_TO = 340;
 	/** The least the user can make them; the panel's buttons don't wrap. */
 	private static final int SMALLEST_LIST = 180, SMALLEST_PANEL = 240, SMALLEST_CANVAS = 320;
+	/** How much of the canvas shows next to a column that is over it. */
+	private static final int CANVAS_BESIDE_OVER = 40;
 	/** How far one press of an arrow moves a line. */
 	private static final int STEP = 16;
 
@@ -148,7 +153,7 @@ public class EditorColumns extends JPanel {
 		return list.folded;
 	}
 
-	/** @return the width of the panel's column, in pixels at 100% */
+	/** @return the width of the panel's column, in pixels at 100%; it may be narrower while the window is too small */
 	public int getPanelWidth() {
 		return panel.width > 0 ? panel.width : PANEL_WIDTH;
 	}
@@ -158,7 +163,7 @@ public class EditorColumns extends JPanel {
 		setWidth(panel, width);
 	}
 
-	/** @return the width of the list's column, in pixels at 100% */
+	/** @return the width of the list's column, in pixels at 100%; it may be narrower while the window is too small */
 	public int getListWidth() {
 		if (list.width > 0) {
 			return list.width;
@@ -227,16 +232,56 @@ public class EditorColumns extends JPanel {
 	}
 
 	private void setWidth(Side side, int width) {
-		int least = side == list ? SMALLEST_LIST : SMALLEST_PANEL;
-		int most = side.folded ? Integer.MAX_VALUE
-				: Math.max(least, (int) UIScale.unscale((float) getWidth()) - SMALLEST_CANVAS
-						- (side == list ? (panel.isOpen() && !panel.folded ? getPanelWidth() : 0)
-								: list.isOpen() && !list.folded ? getListWidth() : 0));
-		int allowed = Math.max(least, getWidth() == 0 ? width : Math.min(most, width));
+		int allowed = Math.max(side.least(), width);
+		if (getWidth() > 0) {
+			Side other = other(side);
+			int othersWidth = other.standsBeside() ? shownWidth(other) : 0;
+			int most = widthAt100() - (side.folded ? CANVAS_BESIDE_OVER : SMALLEST_CANVAS + othersWidth);
+			allowed = Math.max(side.least(), Math.min(most, width));
+			if (side.width > 0 && allowed == shownWidth(side)) {
+				return; // nothing would move, so a wider one that was chosen stays chosen
+			}
+			if (!side.folded && othersWidth > 0 && other.width > 0) {
+				other.width = othersWidth; // else it would take the room that this one gives
+			}
+		}
 		if (side.width != allowed) {
 			side.width = allowed;
 			changed();
 		}
+	}
+
+	private Side other(Side side) {
+		return side == list ? panel : list;
+	}
+
+	/** @return the width of these columns, in pixels at 100% */
+	private int widthAt100() {
+		return (int) UIScale.unscale((float) getWidth());
+	}
+
+	/**
+	 * How wide a column is in this window: what was chosen, or less if the canvas would have too little room. Then the
+	 * chosen widths give way, each by its share of what it has above its least. A width that nobody chose stays, since
+	 * there is always room for it.
+	 *
+	 * @return the width in pixels at 100%
+	 */
+	private int shownWidth(Side side) {
+		int width = side.currentWidth();
+		if (side.folded) {
+			return Math.max(0, Math.min(width, widthAt100() - CANVAS_BESIDE_OVER));
+		}
+		Side other = other(side);
+		int tooMuch = width + (other.standsBeside() ? other.currentWidth() : 0) - (widthAt100() - SMALLEST_CANVAS);
+		int gives = side.canGive();
+		if (tooMuch <= 0 || gives == 0) {
+			return width;
+		}
+		int all = gives + (other.standsBeside() ? other.canGive() : 0);
+		double share = tooMuch * (double) gives / all;
+		// one of them rounds up and the other down, so that together they give what is needed
+		return width - Math.min(gives, (int) (side == list ? Math.ceil(share) : Math.floor(share)));
 	}
 
 	/** Folds and unfolds before the layout, so that a listener can still change the window around these columns. */
@@ -298,6 +343,20 @@ public class EditorColumns extends JPanel {
 			return folded ? over : beside;
 		}
 
+		boolean standsBeside() {
+			return !folded && beside;
+		}
+
+		/** @return the least the user can make it, in pixels at 100% */
+		int least() {
+			return this == list ? SMALLEST_LIST : SMALLEST_PANEL;
+		}
+
+		/** @return how much narrower it can be for the canvas's sake; nothing if its width wasn't chosen */
+		int canGive() {
+			return width > 0 ? width - least() : 0;
+		}
+
 		boolean isOver() {
 			return folded && over;
 		}
@@ -348,8 +407,7 @@ public class EditorColumns extends JPanel {
 			if (!side.isOpen()) {
 				return 0;
 			}
-			int most = width - UIScale.scale(side.folded ? 40 : SMALLEST_CANVAS / 2);
-			int w = Math.max(0, Math.min(UIScale.scale(side.currentWidth()), most));
+			int w = UIScale.scale(shownWidth(side));
 			int x = side == list ? 0 : width - w;
 			side.setBounds(x, 0, w, height);
 			int line = side.divider.getPreferredSize().width;
@@ -406,7 +464,7 @@ public class EditorColumns extends JPanel {
 				@Override
 				public void mousePressed(MouseEvent e) {
 					from = e.getXOnScreen();
-					widthThen = side.currentWidth();
+					widthThen = shownWidth(side);
 				}
 
 				@Override
@@ -441,7 +499,7 @@ public class EditorColumns extends JPanel {
 
 				@Override
 				public void actionPerformed(ActionEvent e) {
-					setWidth(side, side.currentWidth() + direction * step);
+					setWidth(side, shownWidth(side) + direction * step);
 				}
 			});
 		}

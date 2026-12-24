@@ -13,8 +13,10 @@ import java.awt.Container;
 import java.awt.Dimension;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
+import java.awt.GraphicsEnvironment;
 import java.awt.GridLayout;
 import java.awt.event.ActionEvent;
+import java.awt.event.KeyAdapter;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseEvent;
 import java.awt.image.BufferedImage;
@@ -24,25 +26,34 @@ import java.util.ResourceBundle;
 
 import javax.imageio.ImageIO;
 import javax.swing.Action;
+import javax.swing.ImageIcon;
 import javax.swing.JButton;
+import javax.swing.JComboBox;
 import javax.swing.JComponent;
 import javax.swing.JInternalFrame;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
+import javax.swing.JScrollPane;
+import javax.swing.JTable;
 import javax.swing.JTextField;
+import javax.swing.JViewport;
 import javax.swing.KeyStroke;
 import javax.swing.LookAndFeel;
 import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
 
 import org.junit.After;
+import org.junit.Assume;
 import org.junit.Before;
 import org.junit.Test;
 
 import com.formdev.flatlaf.FlatDarkLaf;
 import com.formdev.flatlaf.FlatLightLaf;
 
+import unbbayes.controller.NetworkController;
 import unbbayes.draw.CanvasPalette;
+import unbbayes.prs.Graph;
+import unbbayes.prs.bn.ProbabilisticNetwork;
 
 /** The columns, the panel, the title line and F6 of the new editors (#2981). Nothing here needs a display. */
 public class EditorColumnsTest {
@@ -155,6 +166,71 @@ public class EditorColumnsTest {
 		assertEquals("its buttons still fit", 240, editor.columns.getPanelWidth());
 		editor.columns.setListWidth(10);
 		assertEquals(180, editor.columns.getListWidth());
+	}
+
+	@Test
+	public void theCanvasKeepsItsRoomWhenTheWindowGetsSmaller() {
+		Editor editor = new Editor(true, "Model").at(1600);
+		editor.columns.setPanelWidth(700);
+		editor.at(1000);
+		assertEquals("the list's width wasn't chosen, so only the panel gives way", 252, editor.canvas.getX());
+		assertEquals(320, editor.canvas.getWidth());
+		editor.at(1600);
+		assertEquals("the chosen width comes back", 1600 - 252 - 700, editor.canvas.getWidth());
+
+		editor.at(1900);
+		editor.columns.setPanelWidth(600);
+		editor.columns.setListWidth(600);
+		for (int width : new int[] {1280, 1000}) {
+			editor.at(width);
+			assertEquals("at " + width, 320, editor.canvas.getWidth());
+			assertTrue("the list keeps its least", editor.canvas.getX() >= 180);
+			assertTrue("so does the panel", width - editor.canvas.getX() - 320 >= 240);
+		}
+		editor.at(1900);
+		assertEquals(600, editor.canvas.getX());
+		assertEquals(700, editor.canvas.getWidth());
+	}
+
+	@Test
+	public void savedWidthsLeaveRoomForTheCanvas() {
+		Editor editor = new Editor(true, "Model");
+		editor.columns.setListWidth(500);
+		editor.columns.setPanelWidth(500);
+		editor.at(1000);
+		assertEquals(320, editor.canvas.getWidth());
+		assertEquals("they are still the ones to save", 500, editor.columns.getListWidth());
+		assertEquals(500, editor.columns.getPanelWidth());
+
+		int list = editor.canvas.getX();
+		press(editor.columns.getListDivider(), KeyEvent.VK_RIGHT);
+		editor.at(1000);
+		assertEquals("there is no room to grow", list, editor.canvas.getX());
+		assertEquals("so nothing was chosen", 500, editor.columns.getListWidth());
+		press(editor.columns.getListDivider(), KeyEvent.VK_LEFT);
+		editor.at(1000);
+		assertEquals("a line moves from where it is seen", list - 16, editor.canvas.getX());
+		assertEquals("and the panel stays as it is", 320 + 16, editor.canvas.getWidth());
+	}
+
+	@Test
+	public void aPanelMadeWideOverTheCanvasLeavesRoomBesideIt() {
+		Editor editor = new Editor(true, "Model").at(700);
+		editor.columns.setPanelOpen(true);
+		editor.at(700);
+		drag(editor.columns.getPanelDivider(), 400, -2000);
+		editor.at(700);
+		assertEquals("some of the canvas shows", 40, editor.panel.getParent().getX());
+		editor.at(1200);
+		assertEquals(320, editor.canvas.getWidth());
+
+		editor.columns.setListWidth(180);
+		editor.at(1900);
+		editor.columns.setListWidth(600);
+		editor.at(850);
+		editor.columns.setPanelOpen(true);
+		press(editor.columns.getPanelDivider(), KeyEvent.VK_RIGHT);
+		assertEquals("over the canvas it takes no room from the list", 600, editor.columns.getListWidth());
 	}
 
 	@Test
@@ -304,6 +380,66 @@ public class EditorColumnsTest {
 		editor.columns.setPanelOpen(false);
 		assertSame("a part that is closed is skipped", editor.list.getComponentAt(0), keys.move(onCanvas, 1));
 		assertSame("from outside, back goes to the last part", onCanvas, keys.move(null, -1));
+	}
+
+	/** The canvas of both editors: its keys come only from key listeners. */
+	@Test
+	public void f6FindsTheRealCanvas() throws Exception {
+		Assume.assumeFalse("a GraphPane needs a display", GraphicsEnvironment.isHeadless());
+		SwingUtilities.invokeAndWait(() -> {
+			GraphPane graph = new GraphPane(new NetworkController() {
+				private final ProbabilisticNetwork network = new ProbabilisticNetwork("network");
+
+				@Override
+				public Graph getGraph() {
+					return network;
+				}
+
+				@Override
+				public NetworkWindow getScreen() {
+					return null;
+				}
+			}, new JViewport());
+			JButton before = new JButton("before");
+			assertSame(graph, PartKeys.install(new JPanel(), before, new JScrollPane(graph)).move(before, 1));
+		});
+	}
+
+	/** What takes the focus without any keys in its own input map. */
+	@Test
+	public void f6FindsATableAChoiceAndAKeyListener() {
+		JPanel graph = new JPanel();
+		graph.addKeyListener(new KeyAdapter() {
+		});
+		JTable table = new JTable(2, 2);
+		JComboBox<String> choice = new JComboBox<String>(new String[] {"yes", "no"});
+		JComboBox<String> editable = new JComboBox<String>(new String[] {"yes", "no"});
+		editable.setEditable(true);
+		JComponent[] parts = {new JScrollPane(graph), new JScrollPane(table), new JPanel(), new JPanel(), new JPanel()};
+		parts[2].add(choice);
+		parts[3].add(editable);
+		JLabel words = new JLabel("only words");
+		words.setToolTipText("for which Swing listens to its keys");
+		parts[4].add(words);
+		PartKeys keys = PartKeys.install(new JPanel(), parts);
+		assertSame(graph, keys.move(null, 1));
+		assertSame(table, keys.move(graph, 1));
+		assertSame(choice, keys.move(table, 1));
+		Component field = editable.getEditor().getEditorComponent();
+		assertSame("one that can be typed in has the focus in its field", field, keys.move(choice, 1));
+		assertSame("a part without a control is skipped", graph, keys.move(field, 1));
+	}
+
+	@Test
+	public void aCutTitleWithAnIconHasATooltip() {
+		CutLabel label = new CutLabel();
+		label.setText("Resident node");
+		label.setIcon(new ImageIcon(new BufferedImage(20, 20, BufferedImage.TYPE_INT_ARGB)));
+		label.setIconTextGap(8);
+		label.setSize(label.getPreferredSize());
+		assertNull("all of it shows", label.getToolTipText(null));
+		label.setSize(label.getWidth() - 1, label.getHeight());
+		assertEquals("Resident node", label.getToolTipText(null));
 	}
 
 	/** An internal frame, as the MEBN editor is, whose theme changes while it is open. */

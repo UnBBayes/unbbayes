@@ -6,12 +6,16 @@ import java.awt.KeyboardFocusManager;
 import java.awt.event.ActionEvent;
 import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
+import java.awt.event.KeyListener;
 import java.util.WeakHashMap;
 
 import javax.swing.AbstractAction;
+import javax.swing.JComboBox;
 import javax.swing.JComponent;
+import javax.swing.JTable;
 import javax.swing.KeyStroke;
 import javax.swing.SwingUtilities;
+import javax.swing.ToolTipManager;
 
 /**
  * <b>F6</b> and <b>⇧F6</b>, which move the keyboard's focus to the next and the previous part of a window (Core 5.0,
@@ -103,6 +107,9 @@ public final class PartKeys {
 		if (!c.isVisible()) {
 			return null;
 		}
+		if (c instanceof JComboBox && ((JComboBox<?>) c).isEditable()) {
+			c = ((JComboBox<?>) c).getEditor().getEditorComponent(); // its field takes the keys
+		}
 		if (c.isFocusable() && c.isEnabled() && isControl(c)) {
 			return c;
 		}
@@ -117,10 +124,24 @@ public final class PartKeys {
 		return null;
 	}
 
-	/** Every Swing component can have the focus; only the ones that do something with keys are worth it. */
+	/**
+	 * Every Swing component can have the focus; only the ones that do something with keys are worth it. The canvas
+	 * listens to its keys, and a table and a combo box have theirs in another input map.
+	 */
 	private static boolean isControl(Component c) {
-		return !(c instanceof JComponent)
+		return !(c instanceof JComponent) || listensToKeys(c) || c instanceof JTable
+				|| c instanceof JComboBox
 				|| ((JComponent) c).getInputMap(JComponent.WHEN_FOCUSED).allKeys() != null;
+	}
+
+	/** Swing's tooltips listen to the keys of everything that has one, also of a label. They don't count. */
+	private static boolean listensToKeys(Component c) {
+		for (KeyListener listener : c.getKeyListeners()) {
+			if (listener.getClass().getEnclosingClass() != ToolTipManager.class) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	/** Visible, and so is everything around it; unlike isShowing(), it doesn't need a window on the screen. */
