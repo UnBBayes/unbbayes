@@ -25,6 +25,7 @@ import unbbayes.actions.Action;
 import unbbayes.actions.ActionException;
 import unbbayes.actions.ActionRegistry;
 import unbbayes.actions.ActionResult;
+import unbbayes.actions.Args;
 import unbbayes.actions.FileAccess;
 import unbbayes.actions.NetworkSession;
 
@@ -200,6 +201,9 @@ public class McpTools implements ToolBackend {
 		if (STARTERS.contains(name)) {
 			return start(name, args);
 		}
+		if ("batch".equals(name)) {
+			stepsAsList(args);
+		}
 		// "network": null means "not given", like leaving it out: LLM tool callers often send null for an optional
 		// argument they do not use (#1202). The key is removed either way, so it never reaches the action.
 		Object given = args.remove(NETWORK_ARG);
@@ -216,6 +220,22 @@ public class McpTools implements ToolBackend {
 			return failure(name, id, readOnly);
 		}
 		return withId(run(id, session, name, args), id);
+	}
+
+	/**
+	 * Puts a batch's steps back as a list when they came as JSON text, which small models often send and
+	 * the core accepts (#651). The core's own reader does it, once and before anything here looks at the
+	 * steps, so the read-only guard, the time limit and the layout see the very steps that will run (#736).
+	 */
+	private static void stepsAsList(JSONObject args) {
+		try {
+			JSONArray steps = new Args("batch", args).optArray("actions");
+			if (steps != null) {
+				args.put("actions", steps);
+			}
+		} catch (ActionException e) {
+			// not a list in any form: the action refuses it, with its own message
+		}
 	}
 
 	/**

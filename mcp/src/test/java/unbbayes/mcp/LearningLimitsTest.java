@@ -215,6 +215,8 @@ public class LearningLimitsTest {
 		ok(tools.call("fit_cpts", none()));
 		ok(tools.call("batch", new JSONObject().put("actions", new JSONArray()
 				.put(new JSONObject().put("action", "fit_cpts").put("args", none())))));
+		// the steps as JSON text, as small models often write them (#651)
+		ok(tools.call("batch", new JSONObject().put("actions", "[{'action': 'fit_cpts'}]")));
 		ok(tools.call("learn_network", none()));
 	}
 
