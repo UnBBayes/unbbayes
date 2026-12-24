@@ -382,12 +382,14 @@ def collect(cache, runs, max_pages=10):
     """Caches the newest `runs` green Builds of main that ran the Linux tests (see the module docstring)."""
     os.makedirs(cache, exist_ok=True)
     calls = done = 0
+    seen = set()                          # a run that starts meanwhile moves the list, and the last of a page comes again
     for page in range(1, max_pages + 1):
         listing = gh_json(f"repos/{REPO}/actions/workflows/{WORKFLOW}/runs?status=success&per_page=100&page={page}")
         calls += 1
         for run in listing["workflow_runs"]:
-            if not counts(run):
+            if run["id"] in seen or not counts(run):
                 continue
+            seen.add(run["id"])
             folder = os.path.join(cache, str(run["id"]))
             jobs_file = os.path.join(folder, "jobs.json")
             if not os.path.exists(jobs_file):
