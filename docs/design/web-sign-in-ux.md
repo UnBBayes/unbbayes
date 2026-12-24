@@ -695,6 +695,10 @@ The [design review](https://github.com/UnBBayes/unbbayes/issues/1353#issuecommen
 
 **Needs work outside these screens, before sign-in goes live** ([#1353](https://github.com/UnBBayes/unbbayes/issues/1353))
 
+All four are built in [#3434](https://github.com/UnBBayes/unbbayes/issues/3434); *today* below is before it. The deleted networks come with
+`GET /api/networks?deleted=true`, the owner's providers as `shared.byProviders` in `ready`, and deleting follows sign-in with
+`UNBBAYES_WEB_ALLOW_DELETE=with-sign-in`.
+
 | What | Why |
 |---|---|
 | Deleting is on in the public copy | §4 tells guests to delete a network; `UNBBAYES_WEB_ALLOW_DELETE` is `false` today |
