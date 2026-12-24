@@ -589,6 +589,10 @@ public class AssistantPanel extends JPanel {
 			setupMessage.setText(text("chooseService"));
 			return;
 		}
+		if (busy) {
+			setupMessage.setText(text("saveWhileBusy")); // saving ends the conversation, and with it the turn (#3203)
+			return;
+		}
 		AssistantSettings next = new AssistantSettings();
 		next.setProvider((Provider) providerBox.getSelectedItem());
 		// with Gemini selected, its notes are on this screen

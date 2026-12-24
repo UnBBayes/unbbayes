@@ -136,6 +136,8 @@ class Loaded:
     notes: list[dict]  # {table, column, action, reason}
     dates: dict[str, dict[str, list]] = field(default_factory=dict)  # table -> date column -> raw values
     columns: list[Column] = field(default_factory=list)  # every column of every table, in the order they were read
+    # table -> the columns of its key, and the key of each row kept. Only ``owndata.py`` gives it; the learner doesn't read it
+    keys: dict[str, tuple[list[str], list[tuple[str, ...] | None]]] = field(default_factory=dict)
 
 
 # --------------------------------------------------------------------------------------

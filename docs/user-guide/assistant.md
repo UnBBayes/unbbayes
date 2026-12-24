@@ -106,7 +106,7 @@ any of them on a computer with less memory.
 
 When a conversation ends, or you close UnBBayes, it has Ollama unload the model, which frees that memory. The next
 conversation then starts TODO seconds later. UnBBayes unloads only a model that it loaded itself, on this
-computer, and that no other program has used since. Any other model stays until Ollama unloads it, by default after
+computer, and leaves it alone if it sees that another program has used it too. Any other model stays until Ollama unloads it, by default after
 five minutes without use.
 
 ### Your key

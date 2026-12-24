@@ -20,7 +20,8 @@ Object.ObjectType of Objectx194: NonVehicle 0.0087, Tracked 0.9728, Wheeled 0.01
 | option | what it is |
 |---|---|
 | `--node` | the column to ask about, as `Table.Column` |
-| `--row` | the row: its number in the table, from 0 |
+| `--key` | the row, by its own key in your tables. For a key of several columns, give `--key` once for each, in the key's order: `--key JFK --key 2` |
+| `--row` | or the row by its number in the data folder's table, from 0 |
 | `--observe` | the columns whose values are known, with commas between them; `""` for none. Without it, every column is known |
 | `--max-rows` | use at most this many rows |
 | `--out` | the answer file |
@@ -28,20 +29,39 @@ Object.ObjectType of Objectx194: NonVehicle 0.0087, Tracked 0.9728, Wheeled 0.01
 
 The value you ask about is never given to the model, also when its column is in `--observe`.
 
+**Use `--key` with your own tables.** [`check-data`](own-data.md) can leave rows out, and then the row numbers aren't those of your file:
+
+```bash
+uv run mebn-learning check-data docs/evidence/design-0.3.0-pictures/vehicle-400 run
+uv run mebn-learning learn run/data --out learned --aggregators VALUE,ANY
+uv run mebn-learning ask run/data learned/theory.json --node Object.ObjectType --key 0:o195 \
+  --observe Region.TerrainType,Region.Weather,Report.GISReport,Report.ImageTypeReport --out answer.json
+```
+
+```
+Object.ObjectType of id 0:o195: NonVehicle 0.0087, Tracked 0.9728, Wheeled 0.0185 (calculated exactly from the learned model)
+```
+
+Keys are compared [as `check-data` compares them](own-data.md#how-keys-are-compared). `import` doesn't write them, so `--key` doesn't work on its folders.
+It never leaves a row out, so there `--row 0` is the first row of your file.
+
 ## The answer file
 
 ```json
 {"schema": "mebn-learning/answer/1",
- "node": "Object.ObjectType", "entity": "Objectx194",
+ "node": "Object.ObjectType", "entity": "Objectx194", "row": 194, "key": {"id": "0:o195"},
  "states": ["NonVehicle", "Tracked", "Wheeled"],
  "probabilities": [0.0087, 0.9728, 0.0185],
  "calculation": "exact",
  "rows": {"used": 3, "left_out": 0},
- "known": [{"node": "Region.TerrainType", "entity": "Regionx0", "state": "VeryRough"},
-           {"node": "Report.ImageTypeReport", "entity": "Reportx194", "state": "Tracked"}],
+ "known": [{"node": "Region.TerrainType", "entity": "Regionx0", "row": 0, "key": {"id": "0:r1"}, "state": "VeryRough"},
+           {"node": "Report.ImageTypeReport", "entity": "Reportx194", "row": 194, "key": {"id": "0:p195"}, "state": "Tracked"}],
  "warnings": [], "context_failures": []}
 ```
 
+The answer to the question with `--key` above. `import` gives the same one with every `key` as `null`.
+
+- `key` is the row's own key, column by column, and `null` when the data folder doesn't have it. `entity` is the row's name in UnBBayes, and `row` its number.
 - `calculation` is `exact` or `approximate`. It is `approximate` exactly when `rows.left_out` isn't 0.
 - `known` lists the known values that the answer uses. The others can't change it.
 - *Exact* is about the calculation. How good the learned theory is, is another question.
@@ -68,8 +88,11 @@ A row that another row depends on is never left out: without the one late flight
 flight is late. When the question is still too large, there is **no answer**. The error names the link:
 
 ```
-mebn-learning: error: no answer: the question is too large. Airport.Busy of Airportx0 depends on Flight.Late in 20 linked rows (through Flight.airport). UnBBayes said: …
+mebn-learning: error: no answer: the question is too large. Airport.Busy of code JFK depends on Flight.Late in 20 linked rows (through Flight.airport). UnBBayes said: …
 ```
+
+Rows are left out only when UnBBayes says that the question is too large. When it can't build it for another reason, there is no answer, and
+the error gives that reason.
 
 More memory for Java helps a little (`JAVA_TOOL_OPTIONS=-Xmx8g`): each doubling allows one more row with two states.
 
