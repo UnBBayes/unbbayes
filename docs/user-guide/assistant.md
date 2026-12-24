@@ -68,6 +68,7 @@ The first time, pick the model service:
 | Service | Cost | Where your network goes |
 |---|---|---|
 | **Ollama** on this computer | free | stays on this computer |
+| **Ollama** on another computer, by its address | free | that computer |
 | **Google Gemini** | your own key: free tier or paid; in the European Economic Area, Switzerland and the United Kingdom, a paid key | Google |
 | **OpenAI**, **Anthropic** or another compatible service | your paid key | that service |
 

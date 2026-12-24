@@ -111,6 +111,7 @@ public class OllamaApiTest {
 			} catch (ChatClient.ModelTooLargeException e) {
 				assertEquals("qwen3:8b", e.getModel());
 				assertEquals(32768, e.getContext());
+				org.junit.Assert.assertNull("this computer", e.getComputer());
 			}
 		}
 		loaded(32768).reply(200, HI);

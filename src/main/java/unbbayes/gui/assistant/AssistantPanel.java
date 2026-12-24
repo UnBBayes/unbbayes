@@ -64,6 +64,7 @@ import unbbayes.assistant.AssistantSettings;
 import unbbayes.assistant.ChatClient;
 import unbbayes.assistant.DocsSearch;
 import unbbayes.assistant.Provider;
+import unbbayes.assistant.ServerAddress;
 import unbbayes.assistant.Transport;
 import unbbayes.assistant.Workspace;
 import unbbayes.util.DocsLinks;
@@ -250,6 +251,8 @@ public class AssistantPanel extends JPanel {
 	// chat card
 	private final JCheckBox askFirstBox = new JCheckBox();
 	private final JLabel modelLabel = new JLabel();
+	/** The longest name of a computer in {@link #modelLabel}, in characters. */
+	private static final int HOST_LENGTH = 28;
 	private final JEditorPane conversation = new JEditorPane();
 	private final JScrollPane conversationScroll = new JScrollPane(conversation);
 	/** The conversation: HTML fragments, and changes, whose cards are drawn as they are now. */
@@ -558,11 +561,11 @@ public class AssistantPanel extends JPanel {
 		urlField.setEnabled(provider != null);
 		modelRowLabel.setEnabled(provider != null);
 		urlLabel.setEnabled(provider != null);
-		ollamaNote.setVisible(provider == null || provider == Provider.OLLAMA);
 		ollamaNote.setText("<html><body style='width: 270px'>" + escape(ollamaModels == null ? text("ollamaMissing")
 				: ollamaModels.isEmpty() ? text("ollamaNoModel") : text("ollamaRunning", String.join(", ", ollamaModels)))
 				+ "</body></html>");
 		if (provider == null) {
+			ollamaNote.setVisible(true);
 			nothingChosen();
 			return;
 		}
@@ -582,16 +585,28 @@ public class AssistantPanel extends JPanel {
 		updatePrivacyNote();
 	}
 
-	/** Says where the questions go: for a cloud service, the host of the address in the field, as typed (#3353). */
+	/**
+	 * Says where the questions go, by the address in the field, as typed: for a cloud service (#3353), and for
+	 * Ollama, which can run on another computer (#3475). What we know about Ollama's models is about this one.
+	 */
 	private void updatePrivacyNote() {
 		Provider provider = (Provider) providerBox.getSelectedItem();
 		if (provider == null) {
 			return; // nothingChosen() has its own text
 		}
-		String host = host(urlField.getText().trim());
+		String url = urlField.getText();
+		String host = ServerAddress.host(url);
+		ollamaNote.setVisible(provider == Provider.OLLAMA && ServerAddress.isThisComputer(url));
+		String note;
+		if (!provider.isLocal()) {
+			note = text("cloudNote", host == null ? text("typedAddress") : host);
+		} else if (host == null) {
+			note = text("ollamaTypedNote");
+		} else {
+			note = ServerAddress.isThisComputer(url) ? text("localNote") : text("ollamaNote", host);
+		}
 		privacyNote.setText("<html><body style='width: 270px'>"
-				+ escape(provider.isLocal() ? text("localNote")
-						: text("cloudNote", host == null ? text("typedAddress") : host))
+				+ escape(note)
 				+ (provider.needsKey() ? "<br>" + escape(text("keyNote",
 						displayPath(new File(settingsFolder, AssistantSettings.FILE_NAME))))
 						: "")
@@ -918,8 +933,16 @@ public class AssistantPanel extends JPanel {
 
 	private void showChat() {
 		Provider provider = settings.getProvider();
-		modelLabel.setText(settings.getModel() + " · " + (provider.isLocal() ? text("local") : text("cloud")));
-		modelLabel.setToolTipText(text("provider." + provider.name()));
+		String where = text("cloud");
+		String tooltip = text("provider." + provider.name());
+		if (provider.isLocal()) { // by the address, which may be another computer's (#3475)
+			String host = ServerAddress.host(settings.getBaseUrl());
+			boolean here = ServerAddress.isThisComputer(settings.getBaseUrl());
+			where = here ? text("local") : host == null ? text("onSavedAddress") : text("onComputer", shortened(host));
+			tooltip = here ? text("ollamaHere") : host == null ? "Ollama" : text("ollamaOn", host);
+		}
+		modelLabel.setText(settings.getModel() + " · " + where);
+		modelLabel.setToolTipText(tooltip);
 		modelLabel.setBackground(mix(panelBackground(), UIManager.getColor("Label.foreground"), 0.08));
 		if (parts.isEmpty()) {
 			welcome();
@@ -1455,7 +1478,8 @@ public class AssistantPanel extends JPanel {
 		}
 		if (e instanceof ChatClient.ModelTooLargeException) {
 			ChatClient.ModelTooLargeException large = (ChatClient.ModelTooLargeException) e;
-			return text("modelTooLarge", large.getModel(), large.getContext());
+			return large.getComputer() == null ? text("modelTooLarge", large.getModel(), large.getContext())
+					: text("modelTooLargeThere", large.getModel(), large.getContext(), large.getComputer());
 		}
 		if (e instanceof ChatClient.SlowLoadException) {
 			return text("modelSlowToLoad", ((ChatClient.SlowLoadException) e).getModel(), ChatClient.CHAT_TIMEOUT_MS / 1000);
@@ -2300,13 +2324,10 @@ public class AssistantPanel extends JPanel {
 		return s.length() > 40 ? s.substring(0, 40) + "…" : s;
 	}
 
-	/** The host of an address, or null when it has none (yet). */
-	private static String host(String url) {
-		try {
-			return new URI(url).getHost();
-		} catch (java.net.URISyntaxException e) {
-			return null;
-		}
+	/** A computer's name for the line in the chat: a long one is cut in the middle (#3475). */
+	static String shortened(String host) {
+		return host.length() <= HOST_LENGTH ? host
+				: host.substring(0, HOST_LENGTH / 2) + "…" + host.substring(host.length() - HOST_LENGTH / 2 + 1);
 	}
 
 	private static String hex(Color c, String fallback) {
@@ -2661,6 +2682,11 @@ public class AssistantPanel extends JPanel {
 	/** For tests: the address field of the setup screen. */
 	JTextField urlFieldForTest() {
 		return urlField;
+	}
+
+	/** For tests: the line in the chat with the model's name and where it runs. */
+	JLabel modelLabelForTest() {
+		return modelLabel;
 	}
 
 	/** For tests: the setup screen's message, note and Ollama status, one per line. */

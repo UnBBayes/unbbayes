@@ -27,6 +27,8 @@ public class AssistantResources_pt extends ListResourceBundle {
 			{ "localNote", "Roda neste computador: a sua rede e as suas perguntas ficam aqui." },
 			{ "cloudNote", "Serviço na nuvem: as suas perguntas e os nomes e números da rede são enviados para {0}." },
 			{ "typedAddress", "o endereço que você digitar" },
+			{ "ollamaNote", "Roda em {0}: as suas perguntas e os nomes e números da rede são enviados para lá." },
+			{ "ollamaTypedNote", "Roda no endereço que você digitar: as suas perguntas e os nomes e números da rede são enviados para lá." },
 			{ "ollamaRunning", "O Ollama está rodando com: {0}" },
 			{ "ollamaNoModel", "O Ollama está rodando, mas ainda sem modelo. Num terminal: ollama pull qwen3.5:9b" },
 			{ "ollamaMissing", "O Ollama não está rodando neste computador." },
@@ -41,7 +43,7 @@ public class AssistantResources_pt extends ListResourceBundle {
 			{ "geminiGuide", "O que é enviado e os limites" },
 			{ "incomplete", "Preencha o modelo e, para este serviço, a chave de API." },
 			{ "saveSettingsFailed", "Não foi possível salvar a configuração: {0}" },
-			{ "provider.OLLAMA", "Ollama (neste computador, gratuito)" },
+			{ "provider.OLLAMA", "Ollama (gratuito, sem chave)" },
 			{ "provider.GEMINI", "Google Gemini" },
 			{ "provider.GITHUB", "GitHub Models (gratuito, com limite de uso)" },
 			{ "provider.OPENAI", "OpenAI (chave paga)" },
@@ -49,6 +51,10 @@ public class AssistantResources_pt extends ListResourceBundle {
 			{ "provider.CUSTOM", "Outro serviço compatível com OpenAI" },
 			// conversa
 			{ "local", "neste computador" },
+			{ "onComputer", "em {0}" },
+			{ "onSavedAddress", "no endereço que você salvou" },
+			{ "ollamaHere", "Ollama neste computador" },
+			{ "ollamaOn", "Ollama em {0}" },
 			{ "cloud", "nuvem" },
 			{ "settings", "Configurar" },
 			{ "newChat", "Nova conversa" },
@@ -136,6 +142,7 @@ public class AssistantResources_pt extends ListResourceBundle {
 			{ "error", "O modelo não conseguiu responder: {0}" },
 			{ "redirected", "o serviço neste endereço repassa os pedidos para {0}. Nada foi enviado para lá. Se você confia nesse endereço, coloque-o em Configurar." }, // {0}: scheme and host (#2940)
 			{ "contextTooSmall", "o Ollama leu só parte do pedido ({0} de cerca de {1} tokens), porque o contexto dele é pequeno demais, então parei. Nas configurações do Ollama, ponha o tamanho do contexto (context length) em {2} tokens ou mais e pergunte de novo. Se acontecer outra vez, comece uma nova conversa ou escolha outro modelo." }, // {0}, {1}: tokens read and sent; {2}: tokens needed (#3154)
+			{ "modelTooLargeThere", "o {0} é grande demais para {2}: não há memória livre suficiente lá para ele com os {1} tokens de contexto de que o assistente precisa. Feche outros programas lá ou escolha um modelo menor." },
 			{ "modelTooLarge", "o {0} é grande demais para este computador: não há memória livre suficiente para ele com os {1} tokens de contexto de que o assistente precisa. Feche outros programas ou escolha um modelo menor." }, // {0}: model; {1}: tokens (#3154)
 			{ "modelSlowToLoad", "o Ollama levou mais de {1} segundos para carregar o {0}. Tente de novo ou escolha um modelo menor." }, // {0}: model; {1}: seconds (#3154)
 			{ "inputPlaceholder", "Pergunte sobre a sua rede…" },

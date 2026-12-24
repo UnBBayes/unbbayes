@@ -104,7 +104,7 @@ Na primeira vez, escolha o serviço:
 
 - o **Ollama** neste computador, gratuito, e a rede não sai do computador (para instalar o
   modelo padrão: `ollama pull qwen3.5:9b`, uns 7 GB para baixar). A tabela abaixo mostra quanta memória cada
-  modelo ocupa;
+  modelo ocupa. Com o endereço de outro computador, a rede e as perguntas vão para lá;
 - o **Google Gemini**, com a sua própria chave, do nível gratuito ou paga; no Espaço Econômico Europeu, na Suíça e no
   Reino Unido, uma chave paga;
 - outro serviço, com uma chave paga.

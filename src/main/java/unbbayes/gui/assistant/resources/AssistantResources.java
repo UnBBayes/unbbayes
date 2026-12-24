@@ -27,6 +27,8 @@ public class AssistantResources extends ListResourceBundle {
 			{ "localNote", "Runs on this computer: your network and questions stay here." },
 			{ "cloudNote", "Cloud service: your questions and the network''s names and numbers are sent to {0}." },
 			{ "typedAddress", "the address you type" },
+			{ "ollamaNote", "Runs on {0}: your questions and the network''s names and numbers are sent there." }, // {0}: the computer in the address (#3475)
+			{ "ollamaTypedNote", "Runs at the address you type: your questions and the network's names and numbers are sent there." },
 			{ "ollamaRunning", "Ollama is running with: {0}" },
 			{ "ollamaNoModel", "Ollama is running but has no model yet. In a terminal: ollama pull qwen3.5:9b" },
 			{ "ollamaMissing", "Ollama is not running on this computer." },
@@ -41,7 +43,7 @@ public class AssistantResources extends ListResourceBundle {
 			{ "geminiGuide", "What is sent, and the limits" },
 			{ "incomplete", "Fill in the model and, for this service, the API key." },
 			{ "saveSettingsFailed", "Could not save the settings: {0}" },
-			{ "provider.OLLAMA", "Ollama (on this computer, free)" },
+			{ "provider.OLLAMA", "Ollama (free, no key)" },
 			{ "provider.GEMINI", "Google Gemini" },
 			{ "provider.GITHUB", "GitHub Models (free, rate-limited)" },
 			{ "provider.OPENAI", "OpenAI (paid key)" },
@@ -49,6 +51,10 @@ public class AssistantResources extends ListResourceBundle {
 			{ "provider.CUSTOM", "Other OpenAI-compatible service" },
 			// chat
 			{ "local", "on this computer" },
+			{ "onComputer", "on {0}" }, // {0}: the computer in the address (#3475)
+			{ "onSavedAddress", "at the address you saved" },
+			{ "ollamaHere", "Ollama on this computer" },
+			{ "ollamaOn", "Ollama on {0}" },
 			{ "cloud", "cloud" },
 			{ "settings", "Settings" },
 			{ "newChat", "New chat" },
@@ -136,6 +142,7 @@ public class AssistantResources extends ListResourceBundle {
 			{ "error", "The model could not answer: {0}" },
 			{ "redirected", "the service at this address passes requests on to {0}. Nothing was sent there. If you trust that address, put it in Settings." }, // {0}: scheme and host (#2940)
 			{ "contextTooSmall", "Ollama read only part of the request ({0} of about {1} tokens), because its context length is too small, so I stopped. In Ollama''s settings, set the context length to {2} tokens or more, then ask again. If it happens again, start a new conversation or choose another model." }, // {0}, {1}: tokens read and sent; {2}: tokens needed (#3154)
+			{ "modelTooLargeThere", "{0} is too large for {2}: there isn''t enough free memory there for it with the {1} tokens of context the assistant needs. Close other programs there, or choose a smaller model." }, // {2}: the computer in the address (#3475)
 			{ "modelTooLarge", "{0} is too large for this computer: there isn''t enough free memory for it with the {1} tokens of context the assistant needs. Close other programs, or choose a smaller model." }, // {0}: model; {1}: tokens (#3154)
 			{ "modelSlowToLoad", "Ollama took more than {1} seconds to load {0}. Try again, or choose a smaller model." }, // {0}: model; {1}: seconds (#3154)
 			{ "inputPlaceholder", "Ask about your network…" },

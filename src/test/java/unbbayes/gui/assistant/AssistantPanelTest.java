@@ -195,6 +195,72 @@ public class AssistantPanelTest {
 		});
 	}
 
+	/** With Ollama at another address, no text says that the network stays on this computer (#3475). */
+	@Test
+	public void ollamaElsewhereIsNotThisComputer() throws Exception {
+		for (Locale locale : new Locale[] { Locale.ENGLISH, new Locale("pt", "BR") }) {
+			boolean en = locale == Locale.ENGLISH;
+			String here = en ? "this computer" : "neste computador";
+			model.ollamaModels = Arrays.asList("qwen3.5:9b");
+			File settings = folder.newFolder();
+			AssistantPanel[] made = new AssistantPanel[1];
+			SwingUtilities.invokeAndWait(() -> made[0] = new AssistantPanel(sessionTarget(), settings, model, locale));
+			AssistantPanel panel = made[0];
+			settle(panel);
+			SwingUtilities.invokeAndWait(() -> {
+				panel.selectProviderForTest(Provider.OLLAMA);
+				for (String address : new String[] { "http://localhost:11434/v1", "http://127.0.0.1:11434/v1", "http://[::1]:11434/v1" }) {
+					panel.urlFieldForTest().setText(address);
+					String shown = panel.setupTextsForTest();
+					assertTrue(shown, shown.contains(en ? "Runs on this computer: your network and questions stay here."
+							: "Roda neste computador: a sua rede e as suas perguntas ficam aqui."));
+					assertTrue("its models", shown.contains("qwen3.5:9b"));
+				}
+				for (String partial : new String[] { "", "http", "http://", "localhost:11434" }) {
+					panel.urlFieldForTest().setText(partial);
+					String shown = panel.setupTextsForTest();
+					assertTrue(shown, shown.contains(en ? "Runs at the address you type: " : "Roda no endereço que você digitar: "));
+					assertFalse(shown, shown.contains(here));
+				}
+				panel.urlFieldForTest().setText("http://lab-server:11434/v1");
+				String shown = panel.setupTextsForTest().replace("&#39;", "'");
+				assertTrue(shown, shown.contains(en
+						? "Runs on lab-server: your questions and the network's names and numbers are sent there."
+						: "Roda em lab-server: as suas perguntas e os nomes e números da rede são enviados para lá."));
+				assertFalse(shown, shown.contains(here));
+				assertFalse("this computer's models say nothing about that one", shown.contains("qwen3.5:9b"));
+				panel.saveSetupForTest();
+			});
+			settle(panel);
+			assertEquals("qwen3.5:9b · " + (en ? "on lab-server" : "em lab-server"), panel.modelLabelForTest().getText());
+			assertEquals(en ? "Ollama on lab-server" : "Ollama em lab-server", panel.modelLabelForTest().getToolTipText());
+			SwingUtilities.invokeAndWait(() -> {
+				panel.showSetup();
+				assertTrue("saved, it shows again", panel.setupTextsForTest().contains("lab-server"));
+				assertFalse(panel.setupTextsForTest().contains(here));
+			});
+			assertFalse(panel.text("provider.OLLAMA"), panel.text("provider.OLLAMA").contains(here));
+		}
+	}
+
+	/** The line in the chat for this computer, a long name, and a saved address with no computer in it (#3475). */
+	@Test
+	public void theChatSaysWhereOllamaRuns() throws Exception {
+		String[][] cases = { { "http://localhost:11434/v1", "on this computer", "Ollama on this computer" },
+				{ "http://a-very-long-name-of-a-computer.lab.example.org:11434/v1", "on a-very-long-na…b.example.org",
+						"Ollama on a-very-long-name-of-a-computer.lab.example.org" },
+				{ "lab-server:11434", "at the address you saved", "Ollama" } };
+		for (String[] each : cases) {
+			File settings = folder.newFolder();
+			AssistantSettings saved = AssistantSettings.of(Provider.OLLAMA, null);
+			saved.setBaseUrl(each[0]);
+			saved.save(settings);
+			AssistantPanel panel = panel(settings);
+			assertEquals("qwen3:8b · " + each[1], panel.modelLabelForTest().getText());
+			assertEquals(each[2], panel.modelLabelForTest().getToolTipText());
+		}
+	}
+
 	/** Both of Google's rules show whenever Gemini is selected, before a key can be saved (#2906). */
 	@Test
 	public void geminiShowsGooglesRulesBeforeAKeyIsSaved() throws Exception {
@@ -330,6 +396,18 @@ public class AssistantPanelTest {
 			assertTrue(shown, shown.contains(locale == Locale.ENGLISH ? "qwen3:8b is too large for this computer: there isn't enough free memory for it with the 32,768 tokens"
 					: "o qwen3:8b é grande demais para este computador: não há memória livre suficiente para ele com os 32.768 tokens"));
 			assertFalse(shown, shown.contains("buffer"));
+
+			File elsewhere = folder.newFolder(); // on another computer, it's that one's memory (#3475)
+			AssistantSettings there = AssistantSettings.of(Provider.OLLAMA, null);
+			there.setBaseUrl("http://lab-server:11434/v1");
+			there.save(elsewhere);
+			SwingUtilities.invokeAndWait(() -> made[0] = new AssistantPanel(sessionTarget(), elsewhere, full, locale));
+			SwingUtilities.invokeAndWait(() -> made[0].sendForTest("Hi"));
+			settle(made[0]);
+			shown = made[0].visibleConversationTextForTest().replaceAll("\\s+", " ");
+			assertTrue(shown, shown.contains(locale == Locale.ENGLISH
+					? "qwen3:8b is too large for lab-server: there isn't enough free memory there for it with the 32,768 tokens"
+					: "o qwen3:8b é grande demais para lab-server: não há memória livre suficiente lá para ele com os 32.768 tokens"));
 		}
 	}
 

@@ -185,7 +185,7 @@ public class ChatClient {
 	}
 
 	/**
-	 * The model is too large for this computer with the context the assistant needs (#3154): Ollama
+	 * The model is too large for the computer that Ollama runs on, with the context the assistant needs (#3154): Ollama
 	 * could not load it, or it doesn't fit in graphics memory and the answer took too long. Ollama's
 	 * own message is about buffers, or there is none; this one says what to do.
 	 */
@@ -193,13 +193,22 @@ public class ChatClient {
 		private static final long serialVersionUID = 1L;
 		private final String model;
 		private final int context;
+		private final String computer;
 
-		ModelTooLargeException(String model, int context, int status) {
-			super(model + " is too large for this computer: there isn't enough free memory for it with the " + context
+		/** @param url the address of the server */
+		ModelTooLargeException(String model, int context, String url, int status) {
+			super(model + " is too large for " + (ServerAddress.isThisComputer(url) ? "this computer" : ServerAddress.host(url))
+					+ ": there isn't enough free memory for it with the " + context
 					+ " tokens of context the assistant needs. Close other programs, or choose a smaller model.", status,
 					null);
 			this.model = model;
 			this.context = context;
+			this.computer = ServerAddress.isThisComputer(url) ? null : ServerAddress.host(url);
+		}
+
+		/** The computer that the model is too large for, as in the address; null for this one (#3475). */
+		public String getComputer() {
+			return computer;
 		}
 
 		/** The model's name. */
@@ -507,7 +516,7 @@ public class ChatClient {
 		}
 		if (OllamaApi.isPartlyOutsideGraphicsMemory(ps, asked.model)) {
 			plan = null; // the user may free memory: look again next time
-			return new ModelTooLargeException(asked.model, asked.context, 0);
+			return new ModelTooLargeException(asked.model, asked.context, settings.getBaseUrl(), 0);
 		}
 		return OllamaApi.loadedContext(ps, asked.model) == 0 ? new SlowLoadException(asked.model) : error;
 	}
@@ -527,7 +536,8 @@ public class ChatClient {
 			return new CutRequestException(tooLong[1], tooLong[0]);
 		}
 		return OllamaApi.isOutOfMemory(error)
-				? new ModelTooLargeException(settings.getModel(), Math.max(asked.context, CONTEXT_NEEDED), status) : null;
+				? new ModelTooLargeException(settings.getModel(), Math.max(asked.context, CONTEXT_NEEDED),
+						settings.getBaseUrl(), status) : null;
 	}
 
 	private Reply send(List<JSONObject> messages, JSONArray tools, final Progress progress, boolean stream)
