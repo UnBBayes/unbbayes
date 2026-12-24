@@ -38,7 +38,7 @@ on:
       - '.github/workflows/mcp-tests.yml'
   # A PR skips this workflow only when every changed file is on the "cannot affect it" list below
   # (#1566): a pattern with ! removes files from the match, so anything not listed there still runs it.
-  # The server depends on the core (src/, lib/, pom.xml, .github/ ...) and reads examples/bn/ and
+  # The server depends on the core (src/, lib/, pom.xml, .github/actions/ ...) and reads examples/bn/ and
   # docs/design/mcp-server.md (DocsToolListTest), which is listed again after docs/**.
   # Unlike build.yml, PRs from this repository are checked here too. Tests pin this list:
   # tools/ci/test_workflow_paths.py.

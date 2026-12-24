@@ -43,7 +43,8 @@ on:
   # list above to the PR's files instead (tools/ci/web_gate.py), so a PR still skips the heavy jobs only
   # when every changed file is on the "cannot affect it" list (#1566): a pattern with ! removes files from
   # the match, so anything not listed there still runs them. Web needs the core (src/, lib/, pom.xml,
-  # .github/ ...), mcp/ (it embeds the server), examples/bn/ and examples/gallery/. Tests pin the list:
+  # .github/actions/ ...), mcp/ (it embeds the server), examples/bn/, examples/gallery/, and two files its
+  # server tests read: deploy/cloudrun/service.yaml and docs/design/rest-v1.md (#3341). Tests pin the list:
   # tools/ci/test_workflow_paths.py.
   pull_request:
     # opened/synchronize as by default, plus the draft switches: a draft runs only the light job(s), and
