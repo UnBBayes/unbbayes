@@ -60,15 +60,12 @@ Keep the three files together.
 
 ## 1. Open the ontology
 
-Choose **File > Open...** and open `VehicleIdentification.ubf`. If UnBBayes asks which reader to use,
-choose **UnBBayes File with PR-OWL 2 and structural reasoner** and click **OK**. It asks with MEBN 1.23.0 and
-older; since MEBN 1.23.1 the file opens at once when no other PR-OWL 2 plug-in is installed.
-
-![The question "I/O extension conflict": "More than one I/O component can handle this file extension. Please, choose one.", with UnBBayes File with PR-OWL 2 and structural reasoner chosen](../assets/tutorials/prowl2/light/01-reader.png#only-light)
-![The question "I/O extension conflict": "More than one I/O component can handle this file extension. Please, choose one.", with UnBBayes File with PR-OWL 2 and structural reasoner chosen](../assets/tutorials/prowl2/dark/01-reader.png#only-dark)
-
-The other reader in the question, *UnBBayes File*, is the PR-OWL 1 one of [A first MEBN model and query](mebn.md); it does not
-read PR-OWL 2.
+Choose **File > Open...** and open `VehicleIdentification.ubf`. The file says in its first line that it is a
+PR-OWL 2 file (`Version=2.0`), so UnBBayes opens it with the plug-in's reader, **UnBBayes File with PR-OWL 2 and
+structural reasoner**, without asking. The MEBN plug-in's own reader, *UnBBayes File*, is the PR-OWL 1 one of
+[A first MEBN model and query](mebn.md); it opens only PR-OWL 1 files.
+With a MEBN plug-in older than 1.23.1, UnBBayes asks which reader to use: choose
+**UnBBayes File with PR-OWL 2 and structural reasoner** and click **OK**.
 
 ## 2. Look at the MTheory
 
@@ -136,7 +133,8 @@ MTheory. It brings its own reader and its own knowledge base, with a choice of O
 `plugins/`, next to the MEBN plug-in, and start UnBBayes again. Its folder,
 `plugins/unbbayes.gui.mebn.ontology.protege-<version>/`, has the same example in `examples/VehicleIdentification/`.
 
-Open `VehicleIdentification.ubf` from that folder and choose **UnBBayes File with PR-OWL 2.0**.
+Open `VehicleIdentification.ubf` from that folder. With this plug-in and the one of step 1 installed, two readers
+open PR-OWL 2 files, so UnBBayes asks which one to use: choose **UnBBayes File with PR-OWL 2.0** and click **OK**.
 
 ![The question "I/O extension conflict", with UnBBayes File with PR-OWL 2.0 chosen](../assets/tutorials/prowl2-protege/light/01-reader.png#only-light)
 ![The question "I/O extension conflict", with UnBBayes File with PR-OWL 2.0 chosen](../assets/tutorials/prowl2-protege/dark/01-reader.png#only-dark)
@@ -210,11 +208,10 @@ rule set's inferences.
 
 ### Open the model
 
-Open `plugins/unbbayes.gui.mebn.prowl2rl-<version>/examples/FraudInPublicProcurement.ubf` and choose
-**UnBBayes File with PR-OWL 2 RL**.
-
-![The question "I/O extension conflict", with UnBBayes File with PR-OWL 2 RL chosen](../assets/tutorials/prowl2-rl/light/01-reader.png#only-light)
-![The question "I/O extension conflict", with UnBBayes File with PR-OWL 2 RL chosen](../assets/tutorials/prowl2-rl/dark/01-reader.png#only-dark)
+Open `plugins/unbbayes.gui.mebn.prowl2rl-<version>/examples/FraudInPublicProcurement.ubf`. The file says it is a
+PR-OWL 2 RL file (`Version=2.5`), so UnBBayes opens it with **UnBBayes File with PR-OWL 2 RL** without asking.
+With a MEBN plug-in older than 1.23.1 or a PR-OWL 2 plug-in older than 1.2.15, UnBBayes asks which reader to use:
+choose **UnBBayes File with PR-OWL 2 RL** and click **OK**.
 
 The MTheory, *FraudPreventionAndDetectionInPublicProcurements_MTheory*, opens. In **SuspiciousProcurement_MFrag**,
 whether a procurement is suspicious, **isSuspiciousProcurement(procurement)**, depends on whether its competition
