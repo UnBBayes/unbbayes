@@ -39,6 +39,10 @@ public class NetworkMembers implements Members {
 	public record Member(UUID user, String displayName, List<String> providers, Role role, Instant addedAt) {
 	}
 
+	/** SQL: the ids of the providers that the user {@code u} signs in with. */
+	static final String PROVIDERS = "ARRAY(SELECT i.provider FROM identities i WHERE i.user_id = u.id"
+			+ " ORDER BY i.created_at, i.provider) AS providers";
+
 	private final JdbcTemplate jdbc;
 	private final NetworkService networks;
 	private final ShareLinks links;
@@ -51,18 +55,26 @@ public class NetworkMembers implements Members {
 
 	@Override
 	public Optional<Grant> find(String networkId, UUID user) {
-		return jdbc.query("SELECT m.role, u.display_name FROM network_members m JOIN network n ON n.id = m.network_id"
+		return jdbc.query("SELECT m.role, u.display_name, " + PROVIDERS + " FROM network_members m JOIN network n ON n.id = m.network_id"
 				+ " JOIN users u ON u.id = n.owner_user_id WHERE m.network_id = ? AND m.user_id = ?",
-				(rs, row) -> new Grant("", role(rs), null, rs.getString("display_name"), true), networkId, user).stream().findFirst();
+				(rs, row) -> new Grant("", role(rs), null, owner(rs), true), networkId, user).stream().findFirst();
+	}
+
+	/** The network's owner, from a row with their {@code display_name} and {@link #PROVIDERS}. */
+	static LinkGrants.Owner owner(ResultSet rs) throws SQLException {
+		return new LinkGrants.Owner(rs.getString("display_name"), providers(rs));
+	}
+
+	private static List<String> providers(ResultSet rs) throws SQLException {
+		return List.of((String[]) rs.getArray("providers").getArray());
 	}
 
 	/** The network's members, whoever joined first at the top. */
 	public List<Member> list(String networkId) {
-		return jdbc.query("SELECT m.user_id, u.display_name, m.role, m.added_at, ARRAY(SELECT i.provider FROM identities i"
-				+ " WHERE i.user_id = u.id ORDER BY i.created_at, i.provider) AS providers FROM network_members m"
+		return jdbc.query("SELECT m.user_id, u.display_name, m.role, m.added_at, " + PROVIDERS + " FROM network_members m"
 				+ " JOIN users u ON u.id = m.user_id WHERE m.network_id = ? AND u.deleted_at IS NULL ORDER BY m.added_at, m.user_id",
 				(rs, row) -> new Member(rs.getObject("user_id", UUID.class), rs.getString("display_name"),
-						List.of((String[]) rs.getArray("providers").getArray()), role(rs), rs.getTimestamp("added_at").toInstant()),
+						providers(rs), role(rs), rs.getTimestamp("added_at").toInstant()),
 				networkId);
 	}
 

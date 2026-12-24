@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -71,9 +72,9 @@ class AuthorizerTest {
 		for (LinkGrants.Role member : LinkGrants.Role.values()) {
 			for (LinkGrants.Role link : LinkGrants.Role.values()) {
 				Authorizer shared = new Authorizer(auth, networks,
-						(network, holders) -> Optional.of(new LinkGrants.Grant("g1", link, Instant.MAX, "Ana")),
+						(network, holders) -> Optional.of(new LinkGrants.Grant("g1", link, Instant.MAX, new LinkGrants.Owner("Ana", List.of("google")))),
 						(network, user) -> user.toString().equals(OTHER.principalId())
-								? Optional.of(new LinkGrants.Grant("", member, null, "Ana", true)) : Optional.empty());
+								? Optional.of(new LinkGrants.Grant("", member, null, new LinkGrants.Owner("Ana", List.of("google")), true)) : Optional.empty());
 				boolean edits = member == LinkGrants.Role.EDITOR;
 				assertEquals("ok", ask(shared, OTHER, own, Need.READ, null));
 				assertEquals(edits ? "ok" : "forbidden_role", ask(shared, OTHER, own, Need.EDIT, null));
@@ -99,7 +100,7 @@ class AuthorizerTest {
 		String guests = networks.create(null, Ownership.ofGuest(GUEST.principalId()));
 		for (LinkGrants.Role role : LinkGrants.Role.values()) {
 			Authorizer shared = new Authorizer(auth, networks, (network, holders) -> holders.contains("holder")
-					? Optional.of(new LinkGrants.Grant("g1", role, Instant.MAX, "Ana")) : Optional.empty(), (network, user) -> Optional.empty());
+					? Optional.of(new LinkGrants.Grant("g1", role, Instant.MAX, new LinkGrants.Owner("Ana", List.of("google")))) : Optional.empty(), (network, user) -> Optional.empty());
 			for (Caller who : new Caller[] { OTHER, GUEST, NOBODY }) {
 				Caller holder = new Caller(who.kind(), who.principalId(), "", who.clientKey(), Set.of(), Set.of("holder"));
 				assertEquals("ok", ask(shared, holder, own, Need.READ, null));

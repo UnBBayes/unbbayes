@@ -521,6 +521,8 @@ leave room for it.
 - **Who sees what:**
   - display names are shown to collaborators on networks you edit, and to the owner of a network
     whose link you redeem while signed in;
+  - the owner's display name and sign-in providers are shown to people who open their network by a link while signed in, and
+    to its members. Somebody without an account doesn't get them (#3434);
   - authors in the op log are pseudonymous ids.
 - **Where:** Neon Postgres (AWS us-east-1) and Cloud Run (us-east4). The notice names both, and
   Google and GitHub for sign-in.
@@ -598,6 +600,8 @@ leave room for it.
 - **`GET /api/v1/networks`:**
   - anonymous callers and guests get the gallery list, capped by `list-networks` (#1342);
   - signed-in callers can add `?scope=mine|shared` (the default for them is `gallery,mine,shared`);
+  - `?deleted=true` adds the caller's own deleted networks that can still be restored, after the others (#3434). Guests can
+    ask for theirs in the editor's own API;
   - personalised responses are `Cache-Control: private` with `Vary: Cookie, Authorization`, and their
     `ETag`s are never shared with the public gallery list;
   - the cursor is opaque and stable over the union.

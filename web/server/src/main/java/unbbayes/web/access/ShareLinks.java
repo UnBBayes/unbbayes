@@ -163,12 +163,12 @@ public class ShareLinks implements LinkGrants {
 			return Optional.empty();
 		}
 		Timestamp now = now();
-		return jdbc.query("SELECT g.id, l.role, g.expires_at, u.display_name FROM link_grants g JOIN share_links l ON"
-				+ " l.id = g.share_link_id JOIN network n ON n.id = l.network_id JOIN users u ON u.id = n.owner_user_id"
-				+ " WHERE l.network_id = ? AND g.holder_hash = ANY (?) AND g.expires_at > ? AND " + WORKS
+		return jdbc.query("SELECT g.id, l.role, g.expires_at, u.display_name, " + NetworkMembers.PROVIDERS
+				+ " FROM link_grants g JOIN share_links l ON l.id = g.share_link_id JOIN network n ON n.id = l.network_id"
+				+ " JOIN users u ON u.id = n.owner_user_id WHERE l.network_id = ? AND g.holder_hash = ANY (?) AND g.expires_at > ? AND " + WORKS
 				+ " ORDER BY l.role = 'editor' DESC, g.expires_at DESC, g.id LIMIT 1",
 				(rs, row) -> new Grant(rs.getString("id"), role(rs), rs.getTimestamp("expires_at").toInstant(),
-						rs.getString("display_name")),
+						NetworkMembers.owner(rs)),
 				networkId, holders.toArray(String[]::new), now, now).stream().findFirst();
 	}
 

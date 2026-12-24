@@ -9,6 +9,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
@@ -249,6 +250,10 @@ public class NetworkController {
 			@Parameter(description = "Only the caller's own (mine), or only those they joined (shared); both when omitted. Says "
 					+ "nothing without sign-in", schema = @Schema(allowableValues = { MINE, SHARED }))
 			@RequestParam(required = false) String scope,
+			@Parameter(description = "Whether the caller's own networks that were deleted and can still be restored are listed "
+					+ "too, after the others, the last deleted first, and at most limit of them. They have deletedAt and "
+					+ "restorableUntil. Says nothing without sign-in")
+			@RequestParam(defaultValue = "false") boolean deleted,
 			HttpServletRequest http) {
 		if (scope != null && !scope.equals(MINE) && !scope.equals(SHARED)) {
 			throw ApiException.of(ActionException.INVALID_ARGUMENTS, "scope must be mine or shared", "Leave it out for both.");
@@ -263,13 +268,25 @@ public class NetworkController {
 		Caller caller = caller(http);
 		// a guest sees their own in the editor (#1348); everyone else sees the gallery only, which has no models before
 		// web-1.3.0 (#1882); never the server's networks, whatever unbbayes.web.list-networks says
-		List<NetworkService.Listed> own = caller.kind() == Caller.Kind.USER
+		List<NetworkService.Listed> ret = new ArrayList<>(caller.kind() == Caller.Kind.USER
 				? listOf(UUID.fromString(caller.principalId()), scope, limit)
 				: caller.kind() == Caller.Kind.GUEST && !SHARED.equals(scope)
 				? networks.listOwnedByGuest(caller.principalId(), limit)
-				: List.of();
+				: List.of());
+		if (deleted && !SHARED.equals(scope)) {
+			ownerOf(caller).ifPresent(owner -> ret.addAll(networks.listDeleted(owner, limit)));
+		}
 		return ResponseEntity.ok().cacheControl(CacheControl.noCache().cachePrivate())
-				.header("Vary", "Cookie", "Authorization").body(own);
+				.header("Vary", "Cookie", "Authorization").body(ret);
+	}
+
+	/** Whose networks this caller's own are; empty for a caller who has none. */
+	private static Optional<Ownership> ownerOf(Caller caller) {
+		return switch (caller.kind()) {
+			case USER -> Optional.of(Ownership.ofUser(UUID.fromString(caller.principalId())));
+			case GUEST -> Optional.of(Ownership.ofGuest(caller.principalId()));
+			default -> Optional.empty();
+		};
 	}
 
 	/** An account's own networks, those it joined, or both, the most recently changed first. */
