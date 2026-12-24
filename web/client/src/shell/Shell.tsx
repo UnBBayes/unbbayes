@@ -11,7 +11,7 @@ import { ThemeToggle, useThemeSwitch } from '../theme/ThemeToggle';
 import { useAfterClose } from './afterClose';
 import { BrandMark } from './BrandMark';
 import { Icon } from './Icon';
-import { MoreMenu, useNarrow, type BarGroup } from './MoreMenu';
+import { MoreMenu, NARROW, ROOMY, useWindow, type BarGroup } from './MoreMenu';
 import { Tip } from './Tip';
 
 export interface TopBarProps {
@@ -27,6 +27,8 @@ export interface TopBarProps {
    * page without any has room for its few buttons.
    */
   commands?: BarGroup[][];
+  /** The buttons of `actions` that the short bar keeps where it has room (Undo and Redo). */
+  quick?: ReactNode;
   /** Export links; no menu while there is nothing to export. */
   exports?: ({ label: string; href: string } | { label: string; onSelect: () => void })[];
   exportHint?: string;
@@ -129,12 +131,13 @@ function TitleEdit({ messages, title, renaming, onRenaming, onRename }: {
   );
 }
 
-export function TopBar({ messages, title, badge, actions, commands, exports, exportHint, onShare, onShortcuts, homeHref, fileItems, onRename, renaming = false, onRenaming }: TopBarProps) {
+export function TopBar({ messages, title, badge, actions, commands, quick, exports, exportHint, onShare, onShortcuts, homeHref, fileItems, onRename, renaming = false, onRenaming }: TopBarProps) {
   const file = useAfterClose();
   const help = useAfterClose();
   const theme = useThemeSwitch(messages);
   const accountMenu = useAccountMenu(messages);
-  const short = useNarrow() && commands !== undefined;
+  const short = useWindow(NARROW) && commands !== undefined;
+  const roomy = useWindow(ROOMY);
   const guide = { label: messages.userGuide, href: messages.userGuideUrl, newTab: true };
   const share = onShare && (
     <Tip label={messages.account.share}>
@@ -165,6 +168,7 @@ export function TopBar({ messages, title, badge, actions, commands, exports, exp
       <div className="ub-spacer" />
       {short ? (
         <>
+          {roomy && quick}
           {share}
           <MoreMenu
             messages={messages}
@@ -172,12 +176,12 @@ export function TopBar({ messages, title, badge, actions, commands, exports, exp
               ...commands,
               [
                 ...(fileItems?.length ? [{ label: messages.fileMenu, items: fileItems }] : []),
-                ...(exports?.length ? [{ label: messages.exportMenu, items: exports.map((e) => ('href' in e ? { ...e, download: true } : e)) }] : []),
+                ...(exports?.length ? [{ label: messages.exportMenu, note: exportHint, items: exports.map((e) => ('href' in e ? { ...e, download: true } : e)) }] : []),
               ],
               [
                 { items: [{ label: theme.label, onSelect: theme.change }] },
                 onShortcuts
-                  ? { label: messages.helpMenu, items: [guide, { label: messages.shortcutsTitle, onSelect: onShortcuts, opensDialog: true }] }
+                  ? { label: messages.helpMenu, items: [guide, { label: messages.shortcutsTitle, onSelect: onShortcuts, opensDialog: true, shortcut: '?' }] }
                   : { items: [guide] },
               ],
               accountMenu ? [accountMenu] : [],

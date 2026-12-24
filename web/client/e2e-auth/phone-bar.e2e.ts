@@ -9,8 +9,8 @@ async function shot(page: Page, file: string) {
 }
 
 const WORDS = {
-  en: { signIn: 'Sign in', go: 'Continue with Test University', account: 'Account: Ana Souza', more: 'More', share: 'Share', viewOnly: 'View only', undo: 'Undo', copy: 'Open a copy', signOut: 'Sign out' },
-  'pt-BR': { signIn: 'Entrar', go: 'Continuar com Test University', account: 'Conta: Ana Souza', more: 'Mais', share: 'Compartilhar', viewOnly: 'Só leitura', undo: 'Desfazer', copy: 'Abrir uma cópia', signOut: 'Sair' },
+  en: { signIn: 'Sign in', go: 'Continue with Test University', account: 'Account: Ana Souza', more: 'More', share: 'Share', viewOnly: 'View only', undo: 'Undo', export: 'Export', copy: 'Open a copy', signOut: 'Sign out' },
+  'pt-BR': { signIn: 'Entrar', go: 'Continuar com Test University', account: 'Conta: Ana Souza', more: 'Mais', share: 'Compartilhar', viewOnly: 'Só leitura', undo: 'Desfazer', export: 'Exportar', copy: 'Abrir uma cópia', signOut: 'Sair' },
 } as const;
 const NAME = 'A very long name for a network about rain in the orchard';
 const pageWidth = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth);
@@ -47,6 +47,10 @@ for (const locale of ['en', 'pt-BR'] as const) {
     await expect(bar.getByRole('button', { name: words.share })).toBeInViewport({ ratio: 1 });
     expect(await pageWidth(page)).toBe(375);
     await more.tap();
+    const saved = page.getByRole('menuitem', { name: words.export, exact: true });
+    await saved.tap();
+    await shot(page, `94-phone-menu-export-${locale}`);
+    await saved.tap();
     await shot(page, `95-phone-menu-guest-${locale}`);
     await page.getByRole('menuitem', { name: words.signIn }).tap();
     await page.getByRole('button', { name: words.go }).tap();
@@ -68,6 +72,9 @@ for (const locale of ['en', 'pt-BR'] as const) {
     await shot(page, `97-phone-menu-account-${locale}`);
     await page.keyboard.press('Escape');
     // the whole bar of a wider window fits too, with the longest of everything in it
+    await page.setViewportSize({ width: 768, height: 812 });
+    await expect(bar.getByRole('button', { name: words.undo })).toBeInViewport({ ratio: 1 });
+    await shot(page, `96-tablet-bar-${locale}`);
     for (const width of [600, 768, 1100, 1101, 1200, 1280, 1281]) {
       await page.setViewportSize({ width, height: 812 });
       await expect(more).toHaveCount(width <= 1100 ? 1 : 0);

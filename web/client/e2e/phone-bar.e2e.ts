@@ -70,6 +70,19 @@ test('the menu works with the keyboard alone', async ({ page }) => {
   await expect(more(page)).toBeFocused();
 });
 
+test('on a phone held sideways, a list that opens is in sight, and Undo is in the bar', async ({ page }) => {
+  await page.setViewportSize({ width: 844, height: 390 });
+  await openFile(page, 'asia.net');
+  await expect(page.getByRole('banner').getByRole('button', { name: 'Undo' })).toBeInViewport({ ratio: 1 });
+  await more(page).click();
+  for (const [list, first] of [['Export', 'Export .net'], ['Help', 'User guide']] as const) {
+    await page.getByRole('menuitem', { name: list, exact: true }).click();
+    await expect(page.getByRole('menuitem', { name: first, exact: true })).toBeInViewport({ ratio: 1 });
+    await expect(page.getByRole('menuitem', { name: list, exact: true })).toBeInViewport({ ratio: 1 });
+  }
+  await expect(page.getByRole('menuitem', { name: 'Undo' })).toHaveCount(0);
+});
+
 test('a window of any width shows the whole bar', async ({ page }) => {
   await openFile(page, 'asia.net');
   for (const width of [320, 768, 1100, 1101, 1200, 1280, 1281]) {

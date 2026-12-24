@@ -108,10 +108,12 @@
   flex: none;
 }
 
-/* the editor's whole bar in a window of up to 1280 px: icons say it where they can, and the buttons keep their names */
+/* the editor's whole bar in a window of up to 1280 px: icons say it where they can, the buttons keep their
+   names, and Find's shortcut is in its tooltip */
 @media (max-width: 1280px) {
   .ub-topbar:has(.palette-open) .ub-brand-name,
   .ub-topbar .share-open > span,
+  .ub-topbar .palette-open > kbd,
   .ub-topbar:has(.palette-open) .account-name {
     display: none;
   }
@@ -161,6 +163,13 @@
   min-height: 40px;
 }
 
+.more-menu .ub-menu-item kbd {
+  margin-left: auto;
+  color: var(--ub-muted);
+  font: inherit;
+  font-size: 12px;
+}
+
 .more-menu .ub-menu-item.inside {
   padding-left: 26px;
 }
@@ -185,6 +194,7 @@
 
 .ub-menu-note {
   padding: 4px 10px 4px 26px;
+  max-width: 240px;
   color: var(--ub-muted);
   font-size: 12px;
 }

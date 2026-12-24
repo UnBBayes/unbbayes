@@ -120,8 +120,8 @@ may have, 1000 by default).
   it, or press F2, to rename the network (Enter keeps the new name, Esc cancels); **Find** (⌘K / Ctrl+K),
   **Undo** and **Redo**, **Clear evidence**, **File** (New network, Open a file…), **Export**, the light or
   dark theme, and help. Hover over a button, or tab to it, to see what it does and its shortcut.
-  On a phone, or in a narrow window, the bar keeps the network's name, and the button with three dots (**More**)
-  has the other commands.
+  In a narrow window the bar keeps the network's name, **Undo** and **Redo**, and the button with three dots
+  (**More**) has the other commands. On a phone, **Undo** and **Redo** are in there too.
 - **Tool rail** (left): select (V), chance node (N), decision node (D), utility node (U); show the
   evidence panel, the analysis panel and the nodes list; zoom and fit the network on screen.
 - **Canvas:** each node is a card with its states and belief bars, in the desktop's colours.
