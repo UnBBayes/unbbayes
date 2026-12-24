@@ -9,6 +9,8 @@ How to use the UnBBayes editor, task by task. For a first tour, see
   ([em português](../pt/editar-tabelas.md)).
 - [Numeric nodes](numeric-nodes.md): nodes whose values are numbers, what you can say about them, and exact and
   approximate answers ([em português](../pt/nos-numericos.md)).
+- [MEBN tables in LPD 2](lpd2.md): the script language that counts parents and compares the counts
+  ([em português](../pt/lpd2.md)).
 - [The web editor](web-editor.md): the editor in your browser, run on your own computer: building and
   editing networks, evidence, influence diagrams, analysis, export and print.
 - [Evaluating a network](evaluation.md): what the evaluation dialog computes (PCC, MPCC, IPCC, MI, the

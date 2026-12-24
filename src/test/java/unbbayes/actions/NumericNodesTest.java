@@ -127,7 +127,7 @@ public class NumericNodesTest extends ActionTestSupport {
 			assertEquals("the bins are the same", 1, session.getEvidence().size());
 			JSONObject data = step("set_cpt", "{'node': 'Hot', 'probabilities': [0.9, 0.1]}");
 			assertTrue(finding, session.getEvidence().isEmpty());
-			assertTrue(data.toString(), data.getJSONArray("notes").getString(0).contains("the bins of Temp have moved since"));
+			assertTrue(data.toString(), data.getJSONArray("notes").getString(0).contains("(it was entered for other bins of Temp)"));
 
 			ok("set_evidence", evidence); // for the new bins
 			ok("undo", null);

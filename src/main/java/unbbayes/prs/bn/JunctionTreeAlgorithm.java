@@ -5878,6 +5878,7 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 		if (junctionTree == null) {
 			return ret;
 		}
+		LearnedFromFile.setText(ret, LearnedFromFile.textOf(getNetwork())); // the cliques' tables have the file's numbers (#3408)
 
 		// create a node for each clique
 		Map<Clique, ProbabilisticNode> cliqueToNodeMap = new HashMap<Clique, ProbabilisticNode>();

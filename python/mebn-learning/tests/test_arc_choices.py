@@ -117,6 +117,56 @@ def test_the_learner_does_not_take_the_same_arc_over_an_equal_path(source, first
         assert a["probability"] > 0.99  # no longer shared between the two paths
 
 
+def test_the_report_names_an_arcs_equal_paths_and_adds_up_their_support(source, first, tmp_path):
+    ways = [["Report.region"], ["Report.object", "Object.region"]]
+
+    def terrain(r: dict) -> dict:
+        return next(a for a in r["report"]["arcs"] if (a["parent"], a["child"]) == ("Region.Terrain", "Report.Seen"))
+
+    arc = terrain(first)
+    assert sorted([arc["links"], *arc["same_rows"]]) == sorted(ways)
+    each = [a["probability"] for a in first["families"]["Report.Seen"]["arcs"] if a["attr"] == "Region.Terrain"]
+    # A set of parents can have both paths, so the two may add up to a little more than 1
+    assert max(each) < 0.55 and arc["support"] == pytest.approx(min(sum(each), 1.0), abs=1e-6)
+    # An arc within the row has no other path
+    (size,) = [a for a in first["report"]["arcs"] if a["child"] == "Object.Size"]
+    (own,) = [x for x in first["families"]["Object.Size"]["arcs"] if x["attr"] == size["parent"] and x["path"] == []]
+    assert size["same_rows"] == [] and size["support"] == pytest.approx(own["probability"], abs=1e-6)
+    text = (first["out"] / "report.md").read_text()
+    assert (
+        "**More than one path fits equally well.**" in text
+        and "- Region.Terrain → Report.Seen: the model has it, over " in text
+    )
+    # The user can change their mind: after a choice the other path is still named
+    for i, links in enumerate(ways):
+        r = run(source, tmp_path / f"way{i}", SIZE | {"links": links, "choice": "use"})
+        assert (terrain(r)["links"], terrain(r)["same_rows"]) == (links, [ways[1 - i]])
+        assert terrain(r)["support"] == pytest.approx(arc["support"], abs=0.01)
+    r = run(source, tmp_path / "none", SIZE | {"links": ways[0], "choice": "remove"})
+    assert "Region.Terrain → Report.Seen: the model has it" not in (r["out"] / "report.md").read_text()
+
+
+def test_a_path_to_another_column_of_the_same_rows_is_not_an_equal_path(tmp_path):
+    folder = tables(tmp_path / "tables")
+    lines = (folder / "Region.csv").read_text().splitlines()
+    (folder / "Region.csv").write_text(
+        "\n".join([lines[0] + ",Weather", *(f"{x},{'wet' if i % 3 else 'dry'}" for i, x in enumerate(lines[1:]))])
+    )
+    done = owndata.check_data(folder)
+    t = heldout.Tables(done.db, done.links, done.loaded)
+    assert "Region.Weather" in t.whole.order
+    path = [{"fk": "Report.region", "fwd": True}]
+    family = {"arcs": [{"attr": "Region.Terrain", "path": path, "probability": 0.25}]}
+    family["map"] = {"features": [{"attr": "Region.Terrain", "path": path}]}
+    said = learndata.arc_supports(t, {"families": {"Report.Seen": family}})
+    assert said == {
+        ("Report.Seen", "Region.Terrain", ("Report.region",)): {
+            "support": 0.25,
+            "same_rows": [["Report.object", "Object.region"]],
+        }
+    }
+
+
 @pytest.mark.parametrize(
     "arc, said",
     [

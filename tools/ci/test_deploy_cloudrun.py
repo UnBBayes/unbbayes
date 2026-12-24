@@ -37,7 +37,7 @@ case "$args" in
   *"filter("*")."*) echo "ERROR: Transform function expected" >&2; exit 1 ;;
   *"status.traffic[]"*) echo "100||unbbayes-web-00012-old|"; [ -z "$STUB_TAG_URL" ] || echo "|v110|unbbayes-web-00013-new|$STUB_TAG_URL" ;;
   *"revisions describe"*) printf '%%s\n' "SPRING_DATASOURCE_URL=jdbc:postgresql://live.example/db?sslmode=require" "SPRING_DATASOURCE_USERNAME=u" \
-      "UNBBAYES_WEB_ALLOWED_ORIGINS=https://web.unbbayes.org" "UNBBAYES_WEB_ALLOW_DELETE=false" ;;
+      "UNBBAYES_WEB_ALLOWED_ORIGINS=https://web.unbbayes.org" "UNBBAYES_WEB_ALLOW_DELETE=false" "UNBBAYES_WEB_API_V1_ENABLED=false" ;;
   *"value(status.url)"*) echo "%s" ;;
 esac
 exit 0

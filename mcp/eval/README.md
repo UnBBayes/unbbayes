@@ -151,6 +151,13 @@ than one reply under way (`--jobs`), the total can pass the limit by a little.
   analyses refuse a model until every primary arm has a line for every run of the schedule.
   `r1/analysis_h1.py` and `r1/analysis_h2.py` are the analyses of H1 and H2, one model at a time. `r1/power.py` simulates studies, to show how
   often each test finds an effect that is there; no model runs.
+  `r1/analysis_h3.py` compares the output tokens and the wall time of `mcp` with those of the code arms, and `r1/analysis_h4.py` says
+  whether most errors of `mcp` on T2 are mapping errors. Each takes the lines of one model; H4's verdict then needs all models, because
+  the judge is checked over all of them. `r1/simulate_h4.py` shows how often that check hides a true result or lets a false one through.
+  `r1/judge.py` labels the wrong answers of T1 and T2 with a local model, Gemma 4 12B. `check` comes first and runs once: the judge must get
+  at least 80% right of the 60 wrong answers in `r1/judge-cases.json`, whose faults `r1/judge_cases.py` put in by script. Both are heavy
+  runs. `r1/trace_mapping.py` finds the mapping errors of `mcp` from its trace, without a model, as a description beside the judge.
+  A transcript of T1 or T2 also has what the last program printed (`output`).
   A paid model needs `--paid-approval`, `--price` and `--max-dollars`; `costs.jsonl` in the results folder has what each reply
   cost, and `run` stops before a request that could pass the amount. The amount is per results folder, so use one folder per approval.
   `plan --price ... --like RESULTS` estimates the dollars first.
@@ -158,6 +165,8 @@ than one reply under way (`--jobs`), the total can pass the limit by a little.
 - `run_tests.py`: runs every Python test of this folder and of `r1/`, as CI does on each change here (#3697). It fails when a test
   is skipped for a reason other than a tool that CI lacks (Java, pgmpy, ProbLog, the macOS sandbox). Without numpy and scipy
   (`requirements-tests.txt`) it fails, because the tests of the analyses would be skipped.
+  **For reviewers:** the check "MCP evaluation tests" isn't a required one, so name its result in the verdict on any change here. A change
+  to `r1/sandbox.py` also needs a run of the tests on a Mac, because Linux has no `sandbox-exec` and skips those tests.
 - `run_eval.py`: the harness (tasks, prompts, model back ends, a small MCP client, scoring).
 - `EvalKit.java`: ground truth through UnBBayes: exact posteriors, forward sampling, K2 learning
   (the Learning plug-in), CPT fitting with a Dirichlet prior, SHD.

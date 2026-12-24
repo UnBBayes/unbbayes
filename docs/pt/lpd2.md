@@ -1,0 +1,138 @@
+# Tabelas MEBN em LPD 2: conte e compare os pais
+
+A tabela de probabilidades de um nó residente é um script, chamado **LPD** (distribuição de probabilidade local). A partir do MEBN
+1.25.0, você pode escrevê-lo em **LPD 2**, uma nova versão da linguagem. Ela conta pais, compara contagens e diz exatamente de qual
+pai se trata.
+
+*In English: [MEBN tables in LPD 2: count and compare the parents](../user-guide/lpd2.md).*
+
+<!-- tutorial-test: unbbayes.docs.Lpd2PageTest -->
+
+!!! success "Verificado por um teste"
+    Todos os scripts desta página são compilados para o modelo de exemplo a cada build, por
+    [`Lpd2PageTest`](../../modules/unbbayes.prs.mebn/src/test/java/unbbayes/docs/Lpd2PageTest.java).
+
+**Seus scripts antigos não mudam.** Um script só está em LPD 2 se a primeira palavra dele é `lpd2`. Todos os outros mantêm o
+significado, e um modelo pode ter os dois.
+
+Para experimentar, siga o [passo 9 do tutorial de MEBN](mebn.md#9-conte-os-pais-em-uma-tabela). Os exemplos daqui são do mesmo nó,
+**DangerToSelf(s, t)**: quanto perigo a nossa nave *s* corre no tempo *t*. Os estados dele são `Un` (inaceitável), `Hi` (alto),
+`Medium` (médio) e `Low` (baixo). Os pais são **HarmPotential(st, t)** e **OperatorSpecies(st)** de cada outra nave *st*.
+
+## Um primeiro script
+
+```lpd
+lpd2
+// Duas ou mais naves que podem nos causar dano são piores do que uma.
+let harmful = count { st : HarmPotential(st, t) };
+case {
+  harmful >= 2 -> { Un: 0.8, Hi: 0.2 };
+  harmful = 1 -> { Un: 0.3, Hi: 0.3, rest };
+  else -> Low
+}
+```
+
+- **`let`** dá um nome a um número e termina com `;`.
+- **`count { st : … }`** é o número de naves para as quais a condição é verdadeira.
+- **`case`** testa as condições de cima para baixo e usa a primeira que é verdadeira. O `else` é obrigatório.
+- **`{ Un: 0.8, … }`** dá as probabilidades. Um estado que você não escreve recebe 0.
+- **`rest`** dá o que sobra aos outros estados, em partes iguais. Aqui, `Medium` e `Low` recebem 0.2 cada um.
+- **`Low`** sozinho significa que `Low` tem probabilidade 1.
+- **`//`** começa um comentário.
+
+## Condições
+
+| Você escreve | É verdadeira quando |
+|---|---|
+| `any { st : C }` | C é verdadeira para pelo menos uma nave |
+| `all { st : C }` | C é verdadeira para todas as naves |
+| `any { st where D : C }` | C é verdadeira para pelo menos uma das naves para as quais D é verdadeira |
+| `count { st : C } >= 2` | C é verdadeira para duas naves ou mais |
+| `any { st }` | alguma nave tem um pai na rede |
+| `not C`, `C and D`, `C or D` | não C, C e D, C ou D; use parênteses quando misturar `and` e `or` |
+
+Uma condição compara com `=`, `!=`, `<`, `<=`, `>` ou `>=`. Um pai é escrito com os seus argumentos, como em
+`OperatorSpecies(st) = Klingon`. Para um pai que é verdadeiro ou falso, basta o nome: `HarmPotential(st, t)`.
+
+Aqui, as duas condições falam da mesma nave, porque estão no mesmo conjunto:
+
+```lpd
+lpd2
+case {
+  any { st : OperatorSpecies(st) = Klingon and HarmPotential(st, t) } -> { Un: 0.6, Hi: 0.4 };
+  any { st } and all { st : OperatorSpecies(st) = Friend } -> Low;
+  else -> { rest }
+}
+```
+
+**`all` também é verdadeira quando não há nada para verificar.** Sem `any { st }`, a segunda linha também seria verdadeira sem
+nenhuma nave. Quando isso acontece, uma mensagem avisa junto com a resposta.
+
+## Números
+
+Use `+`, `-`, `*`, `/`, parênteses e estas funções: `min`, `max`, `abs`, `exp`, `log`, `sqrt`, `logistic` e `probit`.
+`parent_count` é o número de pais que o nó tem na rede.
+
+```lpd
+lpd2
+let n = count { st : OperatorSpecies(st) = Cardassian and HarmPotential(st, t) };
+let un = 0.9 + min(0.1, 0.025 * n);
+case {
+  n >= 1 -> { Un: un, Hi: (1 - un) * 0.8, Medium: (1 - un) * 0.2 };
+  else -> { Un: 0.1, rest }
+}
+```
+
+**Os números precisam somar 1.** Se não somam, há um erro com a linha e a soma. Escreva `normalize` antes da linha de
+probabilidades quando quiser que o UnBBayes as divida pela soma:
+
+```lpd
+lpd2
+normalize { Un: 1, Hi: 2, Medium: 3, Low: 4 }
+```
+
+## Quando algo não está lá
+
+O UnBBayes constrói uma rede para cada pergunta. Por isso, um pai ou uma entidade pode faltar em uma pergunta e estar presente na
+seguinte.
+
+| O que falta | O que acontece |
+|---|---|
+| Um pai que um conjunto cita, para uma nave | O conjunto deixa essa nave de fora, e uma mensagem diz qual é |
+| Um pai que uma condição fora de um conjunto cita, como `Alert(s)` | A condição não é verdadeira, nem com `not` ou `or`, e há uma mensagem |
+| Um pai de que um número precisa | A pergunta para com um erro, a não ser que uma condição sobre esse pai venha antes |
+| Uma entidade em uma condição, como em `Location(s) = L1` | Nada é igual a ela, e há uma mensagem |
+| Uma entidade que recebe uma probabilidade | A pergunta para com um erro |
+
+O editor avisa sobre uma entidade desconhecida quando você clica em **Compilar** e sugere um nome parecido. Você pode escrever o
+script primeiro e carregar a base de conhecimento depois.
+
+## A partir da linguagem antiga
+
+| Antiga | LPD 2 |
+|---|---|
+| `if any st have ( OperatorSpecies = Klingon )` | `any { st : OperatorSpecies(st) = Klingon }` em um `case` |
+| `~`, `&`, `\|` | `not`, `and`, `or` |
+| `[ Un = .9, Hi = .1 ]` | `{ Un: 0.9, Hi: 0.1 }` |
+| `CARDINALITY(st)` | `count { … }` com a condição escrita dentro |
+| Os estados que você não escreve dividem o que sobra | Eles recebem 0, a não ser que você escreva `rest` |
+| Números que somam mais de 1 são reduzidos sem mensagem; uma soma menor que 1 é um erro | Os dois casos são erros, a não ser que você escreva `normalize` |
+| `if all` sem nada para verificar é falsa | `all` é verdadeira, e há uma mensagem |
+
+Use as duas linguagens lado a lado e compare as respostas antes de trocar uma tabela.
+
+## O que ainda não é possível
+
+- `noisy_or` e `noisy_max`, para causas que agem de forma independente.
+- `sum`, `mean`, `min`, `max` e `mode` sobre um conjunto. `min(a, b)` e `max(a, b)` funcionam.
+- Distribuições com nome, como `bernoulli`, e `bins`.
+- Uma tabela em LPD 2 para um nó com a opção que limita o número de pais ou para um nó de utilidade.
+- Tabelas menores para muitos pais: uma [cadeia de contagem](mebn.md#6-outro-algoritmo-de-ssbn-amostragem-de-gibbs) precisa de um script na linguagem antiga.
+
+**Compilar** diz qual parte ainda não é possível e onde ela está.
+
+## Próximos passos
+
+- [Um primeiro modelo MEBN e uma consulta](mebn.md): o tutorial, com uma tabela em LPD 2 no passo 9.
+- [O projeto da LPD 2](../design/lpd2.md#part-b-the-language) (em inglês): a gramática completa e as razões dela.
+- [LPD script](../wiki/unbbayes-mebn-lpd-script.md) (em inglês): a linguagem antiga.

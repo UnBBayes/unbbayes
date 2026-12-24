@@ -901,7 +901,7 @@
 					</reportSet>
 				</reportSets>
 				<configuration>
-					<issueLinkTemplate>http://sourceforge.net/support/tracker.php?aid=%ISSUE%</issueLinkTemplate>
+					<issueLinkTemplate>https://github.com/UnBBayes/unbbayes/issues/%ISSUE%</issueLinkTemplate>
   				</configuration>
 			</plugin>
 

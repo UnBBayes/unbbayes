@@ -15,6 +15,7 @@ import org.json.JSONObject;
 
 import unbbayes.prs.INode;
 import unbbayes.prs.Node;
+import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.numeric.OptionWeights;
 import unbbayes.prs.id.BestOptions;
 import unbbayes.prs.id.BestPlan;
@@ -161,13 +162,19 @@ public final class AnalysisActions {
 			final Map<String, Finding> used = new LinkedHashMap<String, Finding>(session.getEvidence());
 			used.putAll(extra);
 			final JSONObject bestPlan = new JSONObject();
+			final JSONObject precision = new JSONObject(); // stays empty in a network without a number
 			JSONArray result = session.withEvidence(extra, new NetworkSession.Work<JSONArray>() {
 				public JSONArray call() throws ActionException {
 					JSONArray ret = new JSONArray();
-					Map<DecisionNode, Set<Integer>> ruledOut = OptionWeights.impossible(session.getNetwork());
-					Map<DecisionNode, MissingUtilities> missing = MissingUtilities.of(session.getNetwork());
-					BestOptions bestOptions = new BestOptions(session.getNetwork());
-					for (DecisionNode decision : decisions) {
+					ProbabilisticNetwork answered = session.answered(); // with the findings; a copy if there is a number (#2803)
+					Map<DecisionNode, Set<Integer>> ruledOut = OptionWeights.impossible(answered);
+					Map<DecisionNode, MissingUtilities> missing = MissingUtilities.of(answered);
+					BestOptions bestOptions = new BestOptions(answered);
+					if (session.numericAnswer() != null) {
+						InferenceActions.putPrecision(precision, session.numericAnswer().precisionOfUtilities());
+					}
+					for (DecisionNode own : decisions) {
+						DecisionNode decision = (DecisionNode) session.answered(own);
 						Set<Integer> impossible = ruledOut.getOrDefault(decision, Collections.<Integer>emptySet());
 						JSONArray names = new JSONArray();
 						JSONArray values = new JSONArray();
@@ -217,7 +224,7 @@ public final class AnalysisActions {
 								.put("noUtilities", describe(missing.get(decision), decision)).put("noBest", noBest == null ? JSONObject.NULL : noBest)
 								.put("fixedByEvidence", fixed));
 					}
-					describe(BestPlan.of(session.getNetwork()), bestPlan);
+					describe(session, BestPlan.of(answered), bestPlan);
 					return ret;
 				}
 			});
@@ -255,6 +262,12 @@ public final class AnalysisActions {
 			JSONObject data = new JSONObject().put("decisions", result)
 					.put("bestPlan", bestPlan.length() == 0 ? JSONObject.NULL : bestPlan)
 					.put("evidence", InferenceActions.evidenceJSON(used)).put("algorithm", InferenceActions.ALGORITHM);
+			for (String key : precision.keySet()) {
+				data.put(key, precision.get(key));
+			}
+			if (precision.has("approximateBecause")) {
+				summary.append(" The numbers are approximate: ").append(precision.getString("approximateBecause")).append('.');
+			}
 			return ok(summary.toString(), data, false);
 		}
 
@@ -286,7 +299,7 @@ public final class AnalysisActions {
 		}
 
 		/** Writes a plan (#627) into {@code into}, which stays empty if no decision is open. */
-		private static void describe(BestPlan plan, JSONObject into) {
+		private static void describe(NetworkSession session, BestPlan plan, JSONObject into) {
 			if (plan.getFirstOpenDecision() == null) {
 				return;
 			}
@@ -294,7 +307,7 @@ public final class AnalysisActions {
 			for (BestPlan.Entry entry : plan.getEntries()) {
 				JSONObject node = new JSONObject().put("node", entry.getNode().getName())
 						.put("status", entry.getStatus().name().toLowerCase(Locale.ROOT))
-						.put("states", new JSONArray(NetworkSession.states(entry.getNode())));
+						.put("states", new JSONArray(NetworkSession.states(session.getNetwork().getNode(entry.getNode().getName()))));
 				if (entry.getStatus() == BestPlan.Status.EXPECTED_UTILITIES) {
 					node.put("expectedUtilities", numbers(entry.getValues())).put("best", new JSONArray(entry.getBest()));
 				} else if (entry.getStatus() == BestPlan.Status.PROBABILITIES) {

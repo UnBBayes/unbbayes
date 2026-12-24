@@ -36,6 +36,7 @@ import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
 import unbbayes.prs.mebn.RandomVariableFinding;
 import unbbayes.prs.mebn.ResidentNode;
 import unbbayes.prs.mebn.exception.MEBNException;
+import unbbayes.prs.mebn.exception.ScriptException;
 import unbbayes.prs.mebn.entity.Entity;
 import unbbayes.prs.mebn.entity.ObjectEntity;
 import unbbayes.prs.mebn.entity.ObjectEntityInstance;
@@ -1039,7 +1040,8 @@ public final class HeadlessMebn {
 						throw new HeadlessMebnException(ErrorCode.CELL_CAP_EXCEEDED, t.getMessage(), t);
 					}
 				}
-				boolean forTheUser = e instanceof ImplementationRestrictionException && e.getMessage() != null; // it says what is wrong
+				// these say what is wrong
+				boolean forTheUser = (e instanceof ImplementationRestrictionException || e instanceof ScriptException) && e.getMessage() != null;
 				throw new HeadlessMebnException(ErrorCode.SSBN_FAILED, "The SSBN could not be built: " + (forTheUser ? e.getMessage() : e), e);
 			} finally {
 				// Take the call's PowerLoom modules out of the engine, whether the call worked or not. PowerLoom is one engine per JVM

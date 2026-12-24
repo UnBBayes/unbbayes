@@ -13,7 +13,11 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 import unbbayes.prs.Node;
+import unbbayes.prs.bn.ProbabilisticNode;
 import unbbayes.prs.bn.TreeVariable;
+import unbbayes.prs.bn.numeric.NumericEvidence;
+import unbbayes.prs.bn.numeric.NumericFinding;
+import unbbayes.prs.bn.numeric.NumericModelException;
 import unbbayes.prs.id.DecisionNode;
 import unbbayes.prs.id.UtilityNode;
 
@@ -33,6 +37,8 @@ import unbbayes.prs.id.UtilityNode;
  *   {"given": {"B": "b2"}, "weights": [0.2, 0.8]}]}   nodes, as the desktop's dialog enters
  * {"soft": [0.7, 0.3]}         soft evidence by Jeffrey's rule (issue #967): the probability
  *                              each state should end up with, given the other findings
+ * {"value": 85}                a number has this value (issue #2803)
+ * {"range": [80, 92]}          a number is from 80 to 92, both included; null for an end that is open
  * </pre>
  * A finding is kept by state name, not index, so it still means the same after the node's
  * states are reordered; {@link #check(Node)} tells whether it still fits the node.
@@ -56,7 +62,11 @@ public final class Finding {
 		 * Conditional likelihood: weights per state of the node for each combination of states
 		 * of {@link Finding#getGiven()}, the desktop's conditional likelihood evidence.
 		 */
-		CONDITIONAL
+		CONDITIONAL,
+		/** A number has this value: {@link Finding#getNumeric()}. */
+		VALUE,
+		/** A number is in this range: {@link Finding#getNumeric()}. */
+		RANGE
 	}
 
 	private final Kind kind;
@@ -68,6 +78,8 @@ public final class Finding {
 	private final List<Row> rows;
 	/** For one weight per bin of a number: the bins they were given for, see {@link #on(Node)}; null otherwise. */
 	private final List<String> bins;
+	/** For VALUE and RANGE. */
+	private final NumericFinding numeric;
 
 	/** One row of a conditional likelihood. */
 	static final class Row {
@@ -91,6 +103,27 @@ public final class Finding {
 		this.likelihood = likelihood;
 		this.given = given == null ? null : Collections.unmodifiableList(new ArrayList<String>(given));
 		this.rows = rows == null ? null : Collections.unmodifiableList(new ArrayList<Row>(rows));
+		this.numeric = null;
+	}
+
+	private Finding(NumericFinding numeric) {
+		this.numeric = numeric;
+		this.kind = numeric.isValue() ? Kind.VALUE : Kind.RANGE;
+		this.bins = null;
+		this.state = null;
+		this.likelihood = null;
+		this.given = null;
+		this.rows = null;
+	}
+
+	/** What was observed of a number: its value, or a range that it is in. It stays true when the node's bins move. */
+	public static Finding numeric(NumericFinding finding) {
+		return new Finding(finding);
+	}
+
+	/** The value or the range of a number; null for the other kinds. */
+	public NumericFinding getNumeric() {
+		return numeric;
 	}
 
 	/**
@@ -189,6 +222,9 @@ public final class Finding {
 			if (object.length() == 1 && object.opt("conditional") instanceof JSONArray) {
 				return parseConditional(node, object.getJSONArray("conditional"));
 			}
+			if (object.length() == 1 && (object.has("value") || object.opt("range") instanceof JSONArray)) {
+				return parseNumeric(node, object);
+			}
 			for (String key : new String[] { "likelihood", "soft" }) {
 				if (object.length() == 1 && object.opt(key) instanceof JSONArray) {
 					JSONArray array = object.getJSONArray(key);
@@ -206,6 +242,24 @@ public final class Finding {
 						+ "with one weight per state, {\"soft\": [p1, p2, ...]} with the probability "
 						+ "each state should end up with, or {\"conditional\": [{\"given\": {\"B\": \"b1\"}, "
 						+ "\"weights\": [w1, w2, ...]}, ...]} with a row per combination of the given nodes' states.");
+	}
+
+	private static Finding parseNumeric(String node, JSONObject object) throws ActionException {
+		try {
+			if (object.has("value")) {
+				return numeric(NumericFinding.value(Args.number(object.get("value"), "the value of " + node)));
+			}
+			JSONArray ends = object.getJSONArray("range");
+			if (ends.length() != 2) {
+				throw new ActionException(ActionException.INVALID_EVIDENCE, "the range of " + node + " has " + ends.length() + " numbers",
+						"Give its two ends, both included: {\"range\": [80, 92]}. An end that is open is null.");
+			}
+			return numeric(NumericFinding.range(
+					ends.isNull(0) ? Double.NEGATIVE_INFINITY : Args.number(ends.get(0), "the start of the range of " + node),
+					ends.isNull(1) ? Double.POSITIVE_INFINITY : Args.number(ends.get(1), "the end of the range of " + node)));
+		} catch (NumericModelException e) {
+			throw new ActionException(ActionException.INVALID_EVIDENCE, node + ": " + e.getMessage(), null, e);
+		}
 	}
 
 	private static Finding parseConditional(String node, JSONArray array) throws ActionException {
@@ -323,15 +377,24 @@ public final class Finding {
 					node.getName() + " cannot take evidence (it is not a chance or decision node)");
 		}
 		if (bins != null && !bins.equals(NetworkSession.states(node))) {
-			throw new ActionException(ActionException.INVALID_EVIDENCE, "the bins of " + node.getName()
-					+ " have moved since: they were " + bins + " and are " + NetworkSession.states(node));
+			throw new ActionException(ActionException.INVALID_EVIDENCE, "it was entered for other bins of " + node.getName());
 		}
-		if (node instanceof DecisionNode && kind != Kind.STATE && kind != Kind.NOT_STATE) {
+		if (node instanceof DecisionNode && numeric == null && kind != Kind.STATE && kind != Kind.NOT_STATE) {
 			throw new ActionException(ActionException.INVALID_EVIDENCE,
 					"the decision " + node.getName() + " can't have a likelihood or soft evidence",
 					"Choose one of its options, or rule one out with {\"not\": option}: " + NetworkSession.states(node) + ".");
 		}
-		if (kind == Kind.CONDITIONAL) {
+		if (numeric != null) {
+			if (!NumericNodes.isNumber(node)) {
+				throw new ActionException(ActionException.INVALID_EVIDENCE,
+						node.getName() + " isn't a number, so it can't be " + numeric, "Give one of its states: " + NetworkSession.states(node) + ".");
+			}
+			try {
+				NumericEvidence.check((ProbabilisticNode) node, numeric);
+			} catch (NumericModelException e) {
+				throw new ActionException(ActionException.INVALID_EVIDENCE, e.getMessage(), null, e);
+			}
+		} else if (kind == Kind.CONDITIONAL) {
 			if (given.contains(node.getName())) {
 				throw new ActionException(ActionException.INVALID_EVIDENCE,
 						"the conditional likelihood of " + node.getName() + " is given the node itself");
@@ -396,6 +459,9 @@ public final class Finding {
 			break;
 		case CONDITIONAL:
 			throw new IllegalStateException("a conditional likelihood is entered by NetworkSession, which knows the given nodes");
+		case VALUE:
+		case RANGE:
+			throw new IllegalStateException("the value of a number is entered by NumericEvidence, on a copy of the network");
 		case SOFT:
 			throw new IllegalStateException("soft evidence is entered by NetworkSession, as a likelihood ratio");
 		default:
@@ -414,6 +480,10 @@ public final class Finding {
 			return state;
 		case NOT_STATE:
 			return new JSONObject().put("not", state);
+		case VALUE:
+			return new JSONObject().put("value", numeric.getLow());
+		case RANGE:
+			return new JSONObject().put("range", new JSONArray().put(end(numeric.getLow())).put(end(numeric.getHigh())));
 		case CONDITIONAL:
 			JSONArray array = new JSONArray();
 			for (Row row : rows) {
@@ -427,13 +497,21 @@ public final class Finding {
 		}
 	}
 
-	/** A short phrase: "yes", "not yes", "likelihood [0.8, 0.2]". */
+	/** JSON has no infinity: an open end is null. */
+	static Object end(double value) {
+		return Double.isInfinite(value) ? JSONObject.NULL : (Object) value;
+	}
+
+	/** A short phrase: "yes", "not yes", "likelihood [0.8, 0.2]", "85", "80..92". */
 	public String describe() {
 		switch (kind) {
 		case STATE:
 			return state;
 		case NOT_STATE:
 			return "not " + state;
+		case VALUE:
+		case RANGE:
+			return numeric.toString();
 		case CONDITIONAL:
 			return "conditional likelihood given " + given;
 		case SOFT:

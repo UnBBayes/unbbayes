@@ -42,8 +42,15 @@ public class CheapInstanceRetrievalTest {
 		reasoner = kb.getDefaultOWLReasoner();
 	}
 
+	/**
+	 * The answer by the reasoner's own tests: it confirms each individual, and it confirms that nobody else has to be an instance
+	 * ({@link JointInstanceCheck}, which doesn't use the lookups that are tested here). HermiT's list says the same, but it takes seconds
+	 * for each question, 94% of this class's time (#3628).
+	 */
 	private static Set<OWLNamedIndividual> byReasoner(OWLClassExpression expression) {
-		return new HashSet<OWLNamedIndividual>(reasoner.getInstances(expression, false).getFlattened());
+		Set<OWLNamedIndividual> ret = JointInstanceCheck.instances(expression, reasoner);
+		assertNotNull("settled by the reasoner: " + expression, ret);
+		return ret;
 	}
 
 	private static void assertSameAsReasoner(String expression) {
@@ -52,6 +59,12 @@ public class CheapInstanceRetrievalTest {
 		Set<OWLNamedIndividual> cheap = CheapInstanceRetrieval.instances(parsed, reasoner);
 		assertNotNull("handled: " + expression, cheap);
 		assertEquals(expression, byReasoner(parsed), new HashSet<OWLNamedIndividual>(cheap));
+	}
+
+	/** Compares with the names that HermiT's own list gives (written down on 2026-12-24, because the list takes a second or more). */
+	private static void assertAnswer(String expression, String names) {
+		assertNotNull("handled: " + expression, CheapInstanceRetrieval.instances(kb.parseExpression(expression), reasoner));
+		assertEquals(expression, names, names(expression));
 	}
 
 	/** {@code P value i} and {@code inverse P value i}: the property values of the individual. */
@@ -67,17 +80,17 @@ public class CheapInstanceRetrievalTest {
 	/** A nominal alone, and conjoined with a data value (checked for the one candidate, not for every individual). */
 	@Test
 	public void nominalsAndDataValuesAreTheReasonersAnswer() {
-		assertSameAsReasoner("{T0}");
-		assertSameAsReasoner("{T0} that isFirstTimeStep value false");
-		assertSameAsReasoner("{T0} that isFirstTimeStep value true");
-		assertSameAsReasoner("{T1} that isFirstTimeStep value false");
+		assertAnswer("{T0}", "[T0]");
+		assertAnswer("{T0} that isFirstTimeStep value false", "[]");
+		assertAnswer("{T0} that isFirstTimeStep value true", "[T0]");
+		assertAnswer("{T1} that isFirstTimeStep value false", "[T1]");
 	}
 
 	/** A named class conjoined with a value restriction: the class's instances are the candidates. */
 	@Test
 	public void classAndValueRestrictionIsTheReasonersAnswer() {
-		assertSameAsReasoner("Object that ( inverse ReportedObject value Rpt1 )");
-		assertSameAsReasoner("Report that ( ReportedRegion value Rgn1 )");
+		assertAnswer("Object that ( inverse ReportedObject value Rpt1 )", "[Obj1]");
+		assertAnswer("Report that ( ReportedRegion value Rgn1 )", "[Rpt1]");
 	}
 
 	/** Shapes that need the reasoner's tableau are left to it: the caller then asks HermiT. */

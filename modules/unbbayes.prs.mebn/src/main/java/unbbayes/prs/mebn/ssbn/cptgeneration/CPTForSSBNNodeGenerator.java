@@ -3,8 +3,10 @@ package unbbayes.prs.mebn.ssbn.cptgeneration;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.BooleanSupplier;
 
 import unbbayes.io.log.ISSBNLogManager;
@@ -14,9 +16,11 @@ import unbbayes.prs.bn.ProbabilisticNode;
 import unbbayes.prs.mebn.OrdinaryVariable;
 import unbbayes.prs.mebn.compiler.Compiler;
 import unbbayes.prs.mebn.compiler.ICompiler;
+import unbbayes.prs.mebn.compiler.lpd.Lpd2Parser;
 import unbbayes.prs.mebn.exception.MEBNException;
 import unbbayes.prs.mebn.ssbn.ContextFatherSSBNNode;
 import unbbayes.prs.mebn.ssbn.ILiteralEntityInstance;
+import unbbayes.prs.mebn.ssbn.OVInstance;
 import unbbayes.prs.mebn.ssbn.SSBN;
 import unbbayes.prs.mebn.ssbn.SSBNNode;
 import unbbayes.prs.mebn.ssbn.exception.InvalidOperationException;
@@ -315,6 +319,7 @@ public class CPTForSSBNNodeGenerator {
 		}
 
 		int indexEntity = -1; 
+		Set<String> tableWarnings = new LinkedHashSet<String>();
 
 		for(ILiteralEntityInstance entity: contextFather.getPossibleValues()){
 
@@ -340,10 +345,16 @@ public class CPTForSSBNNodeGenerator {
 			//Generate the table for this group of parents (this temp table
 			// will be used at the xor. 
 			SSBNNode tempNode = SSBNNode.getInstance(ssbnNode.getResident()); 
+			if (Lpd2Parser.isLpd2(ssbnNode.getTableFunction())) {
+				// The script can use the node's own variables, and its messages name the node with its entities (#2594). Today's language
+				// also compares these arguments with those of the parents, so with them its tables could change: it gets none, as before.
+				tempNode.setArguments(new ArrayList<OVInstance>(ssbnNode.getArgumentsAsList()));
+			}
 			for(SSBNNode parent: parentsForEntityList){
 				tempNode.addParent(parent, false); 
 			}
 			PotentialTable cpt = tempNode.getCompiler().generateCPT(tempNode); 
+			tableWarnings.addAll(tempNode.getTableWarnings()); // most come again for each entity
 
 //			if(debugMethod) {
 //				GUIPotentialTable gpt; 
@@ -391,6 +402,7 @@ public class CPTForSSBNNodeGenerator {
 				firstEvaluateOK = true; 
 			}
 		}	
+		ssbnNode.setTableWarnings(new ArrayList<String>(tableWarnings));
 
 		// Print the Column Valid for debug
 		if(debugMethod) {

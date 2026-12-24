@@ -146,6 +146,7 @@ nav:
           - Tomar uma decisão com um diagrama de influência com a API: pt/diagramas-de-influencia-api.md
           - Veja quão certa é uma resposta: pt/respostas-em-intervalo.md
           - Nós numéricos: pt/nos-numericos.md
+          - Tabelas MEBN em LPD 2: pt/lpd2.md
           - Perguntar sobre um número com a API: pt/nos-numericos-api.md
           - Aprender uma rede a partir de dados: pt/aprendizagem.md
           - Aprender uma rede a partir de dados com a API: pt/aprendizagem-api.md
@@ -287,6 +288,7 @@ nav:
       - user-guide/index.md
       - The Bayesian network editor: user-guide/editor.md
       - Numeric nodes: user-guide/numeric-nodes.md
+      - MEBN tables in LPD 2: user-guide/lpd2.md
       - The web editor: user-guide/web-editor.md
       - The UnBBayes Assistant: user-guide/assistant.md
       - Use a hosted model with the assistant: user-guide/assistant-hosted.md

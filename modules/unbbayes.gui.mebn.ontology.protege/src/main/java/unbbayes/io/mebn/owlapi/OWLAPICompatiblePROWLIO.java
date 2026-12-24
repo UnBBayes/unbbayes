@@ -289,6 +289,7 @@ public class OWLAPICompatiblePROWLIO extends PrOwlIO implements IOWLAPIOntologyU
 				this.addLocalIRIMappers(manager);
 				
 				this.setLastOWLOntology(manager.loadOntologyFromOntologyDocument(file));
+				OWLAPIObjectEntityContainer.joinDividedClasses(this.getLastOWLOntology()); // before the reasoner starts (#3598)
 			} catch (OWLOntologyCreationException e) {
 				if (file != null) {
 					throw new IllegalArgumentException(file.toString(), e);
