@@ -448,7 +448,7 @@ The list was checked against the code by a reviewer of the Core team, who didn't
 | ! one wide step | ! um passo largo |
 | ! This can be far off · Nearly all of the answer is in one step, 108 to 200 °C. With more steps there it gets closer. · Add steps there | ! Pode estar longe do certo · Quase toda a resposta está em um só passo, de 108 a 200 °C. Com mais passos ali, ela fica mais próxima. · Acrescentar passos ali |
 | A value counts as its whole step: 8.4 years as 5 to 10. · counts as 5 to 10 | Um valor conta como o passo inteiro: 8,4 anos como 5 a 10. · conta como 5 a 10 |
-| Most likely combination can't calculate a network with numbers yet: Temperature. | A combinação mais provável ainda não calcula uma rede com números: Temperatura. |
+| "Maximum a Posteriori" can't calculate this network, because the table of Temperature comes from a distribution. Only "Junction tree" can do that. | "Máximo a Posteriori" não consegue calcular esta rede, porque a tabela de Temperatura vem de uma distribuição. Só "Árvore de Junção" consegue fazer isso. |
 | This way to calculate gives only the steps. | Esta forma de calcular só dá os passos. |
 | This node is a number. This version can show it but not change it. | Este nó é um número. Esta versão pode mostrá-lo, mas não mudá-lo. |
 | Kept between 0 and 100, the average becomes 20.2 | Mantida entre 0 e 100, a média passa a ser 20,2 |
@@ -541,7 +541,7 @@ classDiagram
 
 ## Plan
 
-For **Core 4.53.0**, in the window of 4.x (#2804), after #2803. **Core refuses every way of calculating that doesn't say it can handle numbers,** and names the node and the way: *Most likely combination can't calculate a network with numbers yet: Temperature.* So a plug-in installed today is refused too, without a new release of it. **Each other refusal is built in the piece that makes it possible.** Until piece 4 is in, *Values* shows only with a start-up setting, so 4.53.0 can ship with #2803 alone.
+For **Core 4.53.0**, in the window of 4.x (#2804), after #2803. **Core refuses every way of calculating that doesn't say it can handle numbers,** and names the node and the way: *"Maximum a Posteriori" can't calculate this network, because the table of Temperature comes from a distribution. Only "Junction tree" can do that.* (Built in #3847.) So a plug-in installed today is refused too, without a new release of it. **Each other refusal is built in the piece that makes it possible.** Until piece 4 is in, *Values* shows only with a start-up setting, so 4.53.0 can ship with #2803 alone.
 
 | Piece | Builds | Done when |
 |---|---|---|
