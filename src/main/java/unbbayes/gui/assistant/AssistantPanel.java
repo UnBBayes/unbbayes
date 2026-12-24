@@ -2002,6 +2002,8 @@ public class AssistantPanel extends JPanel {
 			return text("did.set_cpt", node);
 		case "set_cpt_noisy_or":
 			return text("did.set_cpt_noisy_or", node);
+		case "set_distribution":
+			return text("did.set_distribution", node, data.optString("distribution", args.optString("distribution", "")));
 		case "move_node":
 			return text("did.move_node", name);
 		case "layout_network":

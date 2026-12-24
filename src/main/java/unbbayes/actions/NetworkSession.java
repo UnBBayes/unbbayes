@@ -676,6 +676,11 @@ public class NetworkSession {
 		recordKeepingTree(edit);
 	}
 
+	/** Adds something that the result of the action in progress has to tell. */
+	void addNote(String note) {
+		notes.add(note);
+	}
+
 	/** @return what {@link #record} had to tell since the last call, such as evidence that was removed */
 	List<String> takeNotes() {
 		List<String> taken = new ArrayList<String>(notes);

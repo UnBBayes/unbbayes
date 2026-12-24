@@ -529,6 +529,43 @@ você confie nos números que tem; nesse caso, escolha o peso por quantos casos 
 !!! success "Conferido por um teste"
     `LearningIT` roda as chamadas acima com o plug-in Learning publicado e compara os números, em inglês e em português.
 
+## 12. Um número: o forno está com defeito?
+
+Este passo precisa do MCP 1.4.0 ou mais novo. Até aqui toda variável tinha estados, como sim e não. Uma temperatura tem um valor. A
+partir desta versão, um nó pode ser um [número](nos-numericos.md) com uma distribuição. A pergunta:
+
+> Use o UnBBayes. 5% dos nossos fornos têm defeito. Um forno bom fica em torno de 60 °C, 5 para mais ou para menos; um com defeito, em
+> torno de 85, 10 para mais ou para menos. Um alarme toca a partir de 80. O termômetro marca 75: qual a chance de o forno estar com
+> defeito? E se eu só souber que o alarme tocou?
+
+As chamadas (`Faulty` é "com defeito"):
+
+```text
+[tool] new_network {"name": "Oven"}
+[tool] add_node {"name": "Faulty", "states": ["yes", "no"]}
+[tool] add_node {"name": "Temperature", "states": ["low", "high"]}
+[tool] add_node {"name": "Alarm", "states": ["on", "off"]}
+[tool] add_edge {"from": "Faulty", "to": "Temperature"}
+[tool] add_edge {"from": "Temperature", "to": "Alarm"}
+[tool] set_cpt {"node": "Faulty", "probabilities": [0.05, 0.95], "source": "user"}
+[tool] set_distribution {"node": "Temperature", "type": "Real", "unit": "°C", "distribution": "case { Faulty = yes -> normal(85, 10); else -> normal(60, 5) }"}
+[tool] set_distribution {"node": "Alarm", "distribution": "case { Temperature >= 80 -> on; else -> off }"}
+[tool] query {"targets": ["Faulty"], "evidence": {"Temperature": {"value": 75}}}
+[tool] query {"targets": ["Faulty"], "evidence": {"Alarm": "on"}}
+```
+
+A 75 °C, o forno está com defeito com 58,96%, e com o alarme tocando, com 99,91%. As duas respostas trazem `"precision": "exact"`
+(exata).
+
+- **`type` faz do nó um número.** Os dois estados, low e high, dão lugar a 32 intervalos com que o UnBBayes calcula.
+- **Alarm continua com os seus estados,** e a tabela é calculada a partir do limite de 80. Ninguém digita uma tabela de 32 linhas.
+- **Um valor ou um intervalo** é a evidência: `{"value": 75}` ou `{"range": [70, 80]}`.
+- **Algumas respostas são aproximadas,** e dizem por quê. [Respostas exatas e aproximadas](nos-numericos.md#respostas-exatas-e-aproximadas)
+  explica quando.
+
+!!! success "Conferido por um teste"
+    `McpTutorialNumberStepTest` roda as chamadas acima e compara os números, em inglês e em português.
+
 ## Para onde ir depois
 
 - O [guia do usuário](guia-mcp.md): cada grupo de ferramentas com um exemplo, as configurações, os limites e o

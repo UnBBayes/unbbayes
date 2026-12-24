@@ -86,6 +86,21 @@ hold nearly all of the probability after what was observed. To see how much the 
 **An average and a chance** have the label of the answer. One **end of *9 of 10 cases*** can also be approximate because hardly any
 value is probable near it: then a tiny difference moves it far, and more steps don't help.
 
+## With the assistant or an MCP client
+
+The assistant in UnBBayes and any program connected to the [MCP server](mcp.md) (1.4.0 or later) can make a node a number, change it and
+ask about it. Say what you know in your own words, such as *a good oven is around 60 °C, give or take 5*. The
+[MCP tutorial](../tutorials/mcp.md#12-a-number-is-the-oven-faulty) builds this oven.
+
+| Tool | What it does here |
+|---|---|
+| `set_distribution` | gives a node its distribution. With `type` the node becomes a number; without it, a node with states gets its table from a formula |
+| `set_evidence`, `query` | take a value, `{"value": 75}`, or a range, `{"range": [70, 80]}` |
+| `describe_network`, `get_cpt` | show the distribution, the type and the unit |
+
+One undo takes a change back, with every table that followed from it. **A child's table that you filled in keeps the steps where they
+are.** A change that would move them is refused, and the message names the child. A table that nobody filled in yet follows the steps.
+
 ## Files
 
 **`.net` and `.xml` keep everything:** the type, the distribution, the steps and the tables. The steps are saved as ordinary states, and

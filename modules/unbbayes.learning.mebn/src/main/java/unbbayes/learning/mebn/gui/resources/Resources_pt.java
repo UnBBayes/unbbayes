@@ -319,7 +319,7 @@ public class Resources_pt extends ListResourceBundle {
 			{ "because.other-key", "tem {0,choice,1#1 coluna|1<{0} colunas}, e a chave {1} tem {2}" },
 			{ "because.same-column", "a mesma coluna já tem uma ligação" },
 			{ "because.key-repeats", "{0}.{1} é igual em {2,choice,1#1 linha|1<{2} linhas}, então não identifica uma linha só" },
-			{ "linkNotLearned", "As colunas {0} servem para encontrar a linha em {1}, por isso elas não são aprendidas. Se uma delas importa, acrescente uma cópia dela a {2} com outro nome e leia as tabelas de novo. A cópia pode ser aprendida, a não ser que seja uma data." },
+			{ "linkNotLearned", "As colunas {0} servem para encontrar a linha em {1}, por isso elas não são aprendidas. Se uma delas for importante, inclua em {2} uma cópia dela com outro nome e leia as tabelas de novo. A cópia pode ser aprendida, a não ser que seja uma data." },
 			{ "firstRows", "Primeiras linhas" },
 			{ "emptyCell", "(vazia)" },
 			{ "manyTitle", "{0,number} de {1} de {2} {0,choice,1#liga|1<ligam} mais de aproximadamente {3,number} linhas de {4}, {5,number} no máximo." },

@@ -527,6 +527,41 @@ unless you trust the numbers you have, and then choose it by how many cases they
     `LearningIT` runs the calls above with the published Learning plug-in and compares the numbers, in English and in
     Portuguese.
 
+## 12. A number: is the oven faulty?
+
+This step needs MCP 1.4.0 or later. So far every variable had states, such as yes and no. A temperature has a value. From this
+version a node can be a [number](../user-guide/numeric-nodes.md) with a distribution. The question:
+
+> Use UnBBayes. 5% of our ovens are faulty. A good oven is around 60 °C, give or take 5; a faulty one around 85, give or take 10. An
+> alarm starts at 80. The thermometer says 75: how likely is it that the oven is faulty? And if all I know is that the alarm is on?
+
+The calls:
+
+```text
+[tool] new_network {"name": "Oven"}
+[tool] add_node {"name": "Faulty", "states": ["yes", "no"]}
+[tool] add_node {"name": "Temperature", "states": ["low", "high"]}
+[tool] add_node {"name": "Alarm", "states": ["on", "off"]}
+[tool] add_edge {"from": "Faulty", "to": "Temperature"}
+[tool] add_edge {"from": "Temperature", "to": "Alarm"}
+[tool] set_cpt {"node": "Faulty", "probabilities": [0.05, 0.95], "source": "user"}
+[tool] set_distribution {"node": "Temperature", "type": "Real", "unit": "°C", "distribution": "case { Faulty = yes -> normal(85, 10); else -> normal(60, 5) }"}
+[tool] set_distribution {"node": "Alarm", "distribution": "case { Temperature >= 80 -> on; else -> off }"}
+[tool] query {"targets": ["Faulty"], "evidence": {"Temperature": {"value": 75}}}
+[tool] query {"targets": ["Faulty"], "evidence": {"Alarm": "on"}}
+```
+
+At 75 °C the oven is faulty with 58.96%, and with an alarm with 99.91%. Both answers say `"precision": "exact"`.
+
+- **`type` makes the node a number.** Its two states, low and high, are replaced by 32 intervals that UnBBayes calculates with.
+- **Alarm keeps its states,** and its table is calculated from the limit of 80. Nobody types a table with 32 rows.
+- **A value or a range** is the evidence: `{"value": 75}` or `{"range": [70, 80]}`.
+- **Some answers are approximate,** and say why. [Exact and approximate answers](../user-guide/numeric-nodes.md#exact-and-approximate-answers)
+  explains when.
+
+!!! success "Checked by a test"
+    `McpTutorialNumberStepTest` runs the calls above and compares the numbers, in English and in Portuguese.
+
 ## Where to go next
 
 - The [user guide](../user-guide/mcp.md): every group of tools with an example, the settings, the limits and

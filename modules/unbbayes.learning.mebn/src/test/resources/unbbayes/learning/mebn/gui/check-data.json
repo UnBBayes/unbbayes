@@ -5185,6 +5185,5353 @@
    }
   ]
  },
+ "alarms": {
+  "files": [
+   "Alarm.csv",
+   "Machine.csv",
+   "Reading.csv",
+   "database.json"
+  ],
+  "answers": [
+   {
+    "choices": [],
+    "check": {
+     "v": 1,
+     "source": "alarms",
+     "keys_from": "database.json",
+     "inputs": {
+      "Alarm.csv": "",
+      "Machine.csv": "",
+      "Reading.csv": "",
+      "database.json": ""
+     },
+     "ready": true,
+     "to_settle": [],
+     "files_not_read": [],
+     "files_not_listed": [],
+     "problems": [],
+     "choices_not_used": [],
+     "tables": [
+      {
+       "table": "Machine",
+       "rows": 6,
+       "key": [
+        "id"
+       ],
+       "key_by": "stated",
+       "different_keys": 6,
+       "used": true,
+       "columns": [
+        {
+         "column": "id",
+         "different": 6,
+         "example": "m0"
+        },
+        {
+         "column": "Age",
+         "different": 2,
+         "example": "new"
+        }
+       ],
+       "first": [
+        [
+         "m0",
+         "new"
+        ],
+        [
+         "m1",
+         "old"
+        ],
+        [
+         "m2",
+         "new"
+        ],
+        [
+         "m3",
+         "old"
+        ],
+        [
+         "m4",
+         "new"
+        ]
+       ],
+       "kept": 6,
+       "left_out": 0,
+       "belong_to": {}
+      },
+      {
+       "table": "Reading",
+       "rows": 18,
+       "key": [
+        "Machine",
+        "Day"
+       ],
+       "key_by": "stated",
+       "different_keys": 18,
+       "used": true,
+       "columns": [
+        {
+         "column": "Machine",
+         "different": 6,
+         "example": "m0"
+        },
+        {
+         "column": "Day",
+         "different": 3,
+         "example": "d0"
+        },
+        {
+         "column": "Heat",
+         "different": 2,
+         "example": "low"
+        }
+       ],
+       "first": [
+        [
+         "m0",
+         "d0",
+         "low"
+        ],
+        [
+         "m1",
+         "d0",
+         "high"
+        ],
+        [
+         "m2",
+         "d0",
+         "high"
+        ],
+        [
+         "m3",
+         "d0",
+         "high"
+        ],
+        [
+         "m4",
+         "d0",
+         "high"
+        ]
+       ],
+       "kept": 18,
+       "left_out": 0,
+       "belong_to": {}
+      },
+      {
+       "table": "Alarm",
+       "rows": 24,
+       "key": [
+        "id"
+       ],
+       "key_by": "stated",
+       "different_keys": 24,
+       "used": true,
+       "columns": [
+        {
+         "column": "id",
+         "different": 24,
+         "example": "a0"
+        },
+        {
+         "column": "Machine",
+         "different": 6,
+         "example": "m0"
+        },
+        {
+         "column": "Day",
+         "different": 3,
+         "example": "d0"
+        },
+        {
+         "column": "Kind",
+         "different": 2,
+         "example": "a"
+        }
+       ],
+       "first": [
+        [
+         "a0",
+         "m0",
+         "d0",
+         "a"
+        ],
+        [
+         "a1",
+         "m1",
+         "d1",
+         "b"
+        ],
+        [
+         "a2",
+         "m2",
+         "d2",
+         "a"
+        ],
+        [
+         "a3",
+         "m3",
+         "d0",
+         "b"
+        ],
+        [
+         "a4",
+         "m4",
+         "d1",
+         "a"
+        ]
+       ],
+       "kept": 24,
+       "left_out": 0,
+       "belong_to": {}
+      }
+     ],
+     "links": [
+      {
+       "table": "Reading",
+       "columns": [
+        "Machine"
+       ],
+       "references": "Machine",
+       "ref_columns": [
+        "id"
+       ],
+       "by": "stated",
+       "rows": 18,
+       "match": 18,
+       "used": true,
+       "reason": null,
+       "parts": [
+        {
+         "column": "Machine",
+         "ref_column": "id",
+         "different": 6,
+         "found": 6
+        }
+       ],
+       "most_rows": 3,
+       "ask_limit": 18,
+       "ask_limit_column": "Heat",
+       "above_limit": 0
+      },
+      {
+       "table": "Alarm",
+       "columns": [
+        "Machine",
+        "Day"
+       ],
+       "references": "Reading",
+       "ref_columns": [
+        "Machine",
+        "Day"
+       ],
+       "by": "stated",
+       "rows": 24,
+       "match": 24,
+       "used": true,
+       "reason": null,
+       "parts": [
+        {
+         "column": "Machine",
+         "ref_column": "Machine",
+         "different": 6,
+         "found": 6
+        },
+        {
+         "column": "Day",
+         "ref_column": "Day",
+         "different": 3,
+         "found": 3
+        }
+       ],
+       "most_rows": 4,
+       "ask_limit": 18,
+       "ask_limit_column": "Kind",
+       "above_limit": 0
+      }
+     ],
+     "who_is_left_out": [],
+     "columns": [
+      {
+       "table": "Machine",
+       "column": "id",
+       "treat": "leave-out",
+       "reason": "key",
+       "learn": false,
+       "rows": 6,
+       "empty": 0,
+       "different": 6
+      },
+      {
+       "table": "Machine",
+       "column": "Age",
+       "treat": "category",
+       "reason": "values",
+       "learn": true,
+       "rows": 6,
+       "empty": 0,
+       "different": 2,
+       "states": [
+        {
+         "state": "new",
+         "is": "value",
+         "rows": 3
+        },
+        {
+         "state": "old",
+         "is": "value",
+         "rows": 3
+        }
+       ],
+       "can_depend_on": [
+        "Reading.Heat",
+        "Alarm.Kind"
+       ]
+      },
+      {
+       "table": "Reading",
+       "column": "Machine",
+       "treat": "leave-out",
+       "reason": "link",
+       "learn": false,
+       "rows": 18,
+       "empty": 0,
+       "different": 6
+      },
+      {
+       "table": "Reading",
+       "column": "Day",
+       "treat": "leave-out",
+       "reason": "key",
+       "learn": false,
+       "rows": 18,
+       "empty": 0,
+       "different": 3
+      },
+      {
+       "table": "Reading",
+       "column": "Heat",
+       "treat": "category",
+       "reason": "values",
+       "learn": true,
+       "rows": 18,
+       "empty": 0,
+       "different": 2,
+       "states": [
+        {
+         "state": "high",
+         "is": "value",
+         "rows": 14
+        },
+        {
+         "state": "low",
+         "is": "value",
+         "rows": 4
+        }
+       ],
+       "can_depend_on": [
+        "Machine.Age",
+        "Alarm.Kind"
+       ]
+      },
+      {
+       "table": "Alarm",
+       "column": "id",
+       "treat": "leave-out",
+       "reason": "key",
+       "learn": false,
+       "rows": 24,
+       "empty": 0,
+       "different": 24
+      },
+      {
+       "table": "Alarm",
+       "column": "Machine",
+       "treat": "leave-out",
+       "reason": "link",
+       "learn": false,
+       "rows": 24,
+       "empty": 0,
+       "different": 6
+      },
+      {
+       "table": "Alarm",
+       "column": "Day",
+       "treat": "leave-out",
+       "reason": "link",
+       "learn": false,
+       "rows": 24,
+       "empty": 0,
+       "different": 3
+      },
+      {
+       "table": "Alarm",
+       "column": "Kind",
+       "treat": "category",
+       "reason": "values",
+       "learn": true,
+       "rows": 24,
+       "empty": 0,
+       "different": 2,
+       "states": [
+        {
+         "state": "a",
+         "is": "value",
+         "rows": 12
+        },
+        {
+         "state": "b",
+         "is": "value",
+         "rows": 12
+        }
+       ],
+       "can_depend_on": [
+        "Machine.Age",
+        "Reading.Heat"
+       ]
+      }
+     ],
+     "dates": []
+    },
+    "left_out": "table,row,key,reason,why\n"
+   },
+   {
+    "choices": [
+     {
+      "problem": "no-key",
+      "table": "Alarm",
+      "columns": [],
+      "references": null,
+      "choice": "choose-key",
+      "key": [
+       "id"
+      ],
+      "links": []
+     }
+    ],
+    "check": {
+     "v": 1,
+     "source": "alarms",
+     "keys_from": "database.json",
+     "inputs": {
+      "Alarm.csv": "",
+      "Machine.csv": "",
+      "Reading.csv": "",
+      "database.json": ""
+     },
+     "ready": true,
+     "to_settle": [],
+     "files_not_read": [],
+     "files_not_listed": [],
+     "problems": [],
+     "choices_not_used": [],
+     "tables": [
+      {
+       "table": "Machine",
+       "rows": 6,
+       "key": [
+        "id"
+       ],
+       "key_by": "stated",
+       "different_keys": 6,
+       "used": true,
+       "columns": [
+        {
+         "column": "id",
+         "different": 6,
+         "example": "m0"
+        },
+        {
+         "column": "Age",
+         "different": 2,
+         "example": "new"
+        }
+       ],
+       "first": [
+        [
+         "m0",
+         "new"
+        ],
+        [
+         "m1",
+         "old"
+        ],
+        [
+         "m2",
+         "new"
+        ],
+        [
+         "m3",
+         "old"
+        ],
+        [
+         "m4",
+         "new"
+        ]
+       ],
+       "kept": 6,
+       "left_out": 0,
+       "belong_to": {}
+      },
+      {
+       "table": "Reading",
+       "rows": 18,
+       "key": [
+        "Machine",
+        "Day"
+       ],
+       "key_by": "stated",
+       "different_keys": 18,
+       "used": true,
+       "columns": [
+        {
+         "column": "Machine",
+         "different": 6,
+         "example": "m0"
+        },
+        {
+         "column": "Day",
+         "different": 3,
+         "example": "d0"
+        },
+        {
+         "column": "Heat",
+         "different": 2,
+         "example": "low"
+        }
+       ],
+       "first": [
+        [
+         "m0",
+         "d0",
+         "low"
+        ],
+        [
+         "m1",
+         "d0",
+         "high"
+        ],
+        [
+         "m2",
+         "d0",
+         "high"
+        ],
+        [
+         "m3",
+         "d0",
+         "high"
+        ],
+        [
+         "m4",
+         "d0",
+         "high"
+        ]
+       ],
+       "kept": 18,
+       "left_out": 0,
+       "belong_to": {}
+      },
+      {
+       "table": "Alarm",
+       "rows": 24,
+       "key": [
+        "id"
+       ],
+       "key_by": "user",
+       "different_keys": 24,
+       "used": true,
+       "columns": [
+        {
+         "column": "id",
+         "different": 24,
+         "example": "a0"
+        },
+        {
+         "column": "Machine",
+         "different": 6,
+         "example": "m0"
+        },
+        {
+         "column": "Day",
+         "different": 3,
+         "example": "d0"
+        },
+        {
+         "column": "Kind",
+         "different": 2,
+         "example": "a"
+        }
+       ],
+       "first": [
+        [
+         "a0",
+         "m0",
+         "d0",
+         "a"
+        ],
+        [
+         "a1",
+         "m1",
+         "d1",
+         "b"
+        ],
+        [
+         "a2",
+         "m2",
+         "d2",
+         "a"
+        ],
+        [
+         "a3",
+         "m3",
+         "d0",
+         "b"
+        ],
+        [
+         "a4",
+         "m4",
+         "d1",
+         "a"
+        ]
+       ],
+       "kept": 24,
+       "left_out": 0,
+       "belong_to": {}
+      }
+     ],
+     "links": [
+      {
+       "table": "Reading",
+       "columns": [
+        "Machine"
+       ],
+       "references": "Machine",
+       "ref_columns": [
+        "id"
+       ],
+       "by": "stated",
+       "rows": 18,
+       "match": 18,
+       "used": true,
+       "reason": null,
+       "parts": [
+        {
+         "column": "Machine",
+         "ref_column": "id",
+         "different": 6,
+         "found": 6
+        }
+       ],
+       "most_rows": 3,
+       "ask_limit": 18,
+       "ask_limit_column": "Heat",
+       "above_limit": 0
+      }
+     ],
+     "who_is_left_out": [],
+     "columns": [
+      {
+       "table": "Machine",
+       "column": "id",
+       "treat": "leave-out",
+       "reason": "key",
+       "learn": false,
+       "rows": 6,
+       "empty": 0,
+       "different": 6
+      },
+      {
+       "table": "Machine",
+       "column": "Age",
+       "treat": "category",
+       "reason": "values",
+       "learn": true,
+       "rows": 6,
+       "empty": 0,
+       "different": 2,
+       "states": [
+        {
+         "state": "new",
+         "is": "value",
+         "rows": 3
+        },
+        {
+         "state": "old",
+         "is": "value",
+         "rows": 3
+        }
+       ],
+       "can_depend_on": [
+        "Reading.Heat"
+       ]
+      },
+      {
+       "table": "Reading",
+       "column": "Machine",
+       "treat": "leave-out",
+       "reason": "link",
+       "learn": false,
+       "rows": 18,
+       "empty": 0,
+       "different": 6
+      },
+      {
+       "table": "Reading",
+       "column": "Day",
+       "treat": "leave-out",
+       "reason": "key",
+       "learn": false,
+       "rows": 18,
+       "empty": 0,
+       "different": 3
+      },
+      {
+       "table": "Reading",
+       "column": "Heat",
+       "treat": "category",
+       "reason": "values",
+       "learn": true,
+       "rows": 18,
+       "empty": 0,
+       "different": 2,
+       "states": [
+        {
+         "state": "high",
+         "is": "value",
+         "rows": 14
+        },
+        {
+         "state": "low",
+         "is": "value",
+         "rows": 4
+        }
+       ],
+       "can_depend_on": [
+        "Machine.Age"
+       ]
+      },
+      {
+       "table": "Alarm",
+       "column": "id",
+       "treat": "leave-out",
+       "reason": "key",
+       "learn": false,
+       "rows": 24,
+       "empty": 0,
+       "different": 24
+      },
+      {
+       "table": "Alarm",
+       "column": "Machine",
+       "treat": "leave-out",
+       "reason": "link",
+       "learn": false,
+       "rows": 24,
+       "empty": 0,
+       "different": 6
+      },
+      {
+       "table": "Alarm",
+       "column": "Day",
+       "treat": "leave-out",
+       "reason": "link",
+       "learn": false,
+       "rows": 24,
+       "empty": 0,
+       "different": 3
+      },
+      {
+       "table": "Alarm",
+       "column": "Kind",
+       "treat": "category",
+       "reason": "values",
+       "learn": true,
+       "rows": 24,
+       "empty": 0,
+       "different": 2,
+       "states": [
+        {
+         "state": "a",
+         "is": "value",
+         "rows": 12
+        },
+        {
+         "state": "b",
+         "is": "value",
+         "rows": 12
+        }
+       ],
+       "can_depend_on": []
+      }
+     ],
+     "dates": []
+    },
+    "left_out": "table,row,key,reason,why\n"
+   },
+   {
+    "choices": [
+     {
+      "problem": "no-key",
+      "table": "Alarm",
+      "columns": [],
+      "references": null,
+      "choice": "choose-key",
+      "key": [
+       "id"
+      ],
+      "links": [
+       {
+        "columns": [
+         "Machine",
+         "Day"
+        ],
+        "references": "Reading"
+       }
+      ]
+     }
+    ],
+    "check": {
+     "v": 1,
+     "source": "alarms",
+     "keys_from": "database.json",
+     "inputs": {
+      "Alarm.csv": "",
+      "Machine.csv": "",
+      "Reading.csv": "",
+      "database.json": ""
+     },
+     "ready": true,
+     "to_settle": [],
+     "files_not_read": [],
+     "files_not_listed": [],
+     "problems": [],
+     "choices_not_used": [],
+     "tables": [
+      {
+       "table": "Machine",
+       "rows": 6,
+       "key": [
+        "id"
+       ],
+       "key_by": "stated",
+       "different_keys": 6,
+       "used": true,
+       "columns": [
+        {
+         "column": "id",
+         "different": 6,
+         "example": "m0"
+        },
+        {
+         "column": "Age",
+         "different": 2,
+         "example": "new"
+        }
+       ],
+       "first": [
+        [
+         "m0",
+         "new"
+        ],
+        [
+         "m1",
+         "old"
+        ],
+        [
+         "m2",
+         "new"
+        ],
+        [
+         "m3",
+         "old"
+        ],
+        [
+         "m4",
+         "new"
+        ]
+       ],
+       "kept": 6,
+       "left_out": 0,
+       "belong_to": {}
+      },
+      {
+       "table": "Reading",
+       "rows": 18,
+       "key": [
+        "Machine",
+        "Day"
+       ],
+       "key_by": "stated",
+       "different_keys": 18,
+       "used": true,
+       "columns": [
+        {
+         "column": "Machine",
+         "different": 6,
+         "example": "m0"
+        },
+        {
+         "column": "Day",
+         "different": 3,
+         "example": "d0"
+        },
+        {
+         "column": "Heat",
+         "different": 2,
+         "example": "low"
+        }
+       ],
+       "first": [
+        [
+         "m0",
+         "d0",
+         "low"
+        ],
+        [
+         "m1",
+         "d0",
+         "high"
+        ],
+        [
+         "m2",
+         "d0",
+         "high"
+        ],
+        [
+         "m3",
+         "d0",
+         "high"
+        ],
+        [
+         "m4",
+         "d0",
+         "high"
+        ]
+       ],
+       "kept": 18,
+       "left_out": 0,
+       "belong_to": {}
+      },
+      {
+       "table": "Alarm",
+       "rows": 24,
+       "key": [
+        "id"
+       ],
+       "key_by": "user",
+       "different_keys": 24,
+       "used": true,
+       "columns": [
+        {
+         "column": "id",
+         "different": 24,
+         "example": "a0"
+        },
+        {
+         "column": "Machine",
+         "different": 6,
+         "example": "m0"
+        },
+        {
+         "column": "Day",
+         "different": 3,
+         "example": "d0"
+        },
+        {
+         "column": "Kind",
+         "different": 2,
+         "example": "a"
+        }
+       ],
+       "first": [
+        [
+         "a0",
+         "m0",
+         "d0",
+         "a"
+        ],
+        [
+         "a1",
+         "m1",
+         "d1",
+         "b"
+        ],
+        [
+         "a2",
+         "m2",
+         "d2",
+         "a"
+        ],
+        [
+         "a3",
+         "m3",
+         "d0",
+         "b"
+        ],
+        [
+         "a4",
+         "m4",
+         "d1",
+         "a"
+        ]
+       ],
+       "kept": 24,
+       "left_out": 0,
+       "belong_to": {}
+      }
+     ],
+     "links": [
+      {
+       "table": "Reading",
+       "columns": [
+        "Machine"
+       ],
+       "references": "Machine",
+       "ref_columns": [
+        "id"
+       ],
+       "by": "stated",
+       "rows": 18,
+       "match": 18,
+       "used": true,
+       "reason": null,
+       "parts": [
+        {
+         "column": "Machine",
+         "ref_column": "id",
+         "different": 6,
+         "found": 6
+        }
+       ],
+       "most_rows": 3,
+       "ask_limit": 18,
+       "ask_limit_column": "Heat",
+       "above_limit": 0
+      },
+      {
+       "table": "Alarm",
+       "columns": [
+        "Machine",
+        "Day"
+       ],
+       "references": "Reading",
+       "ref_columns": [
+        "Machine",
+        "Day"
+       ],
+       "by": "user",
+       "rows": 24,
+       "match": 24,
+       "used": true,
+       "reason": null,
+       "parts": [
+        {
+         "column": "Machine",
+         "ref_column": "Machine",
+         "different": 6,
+         "found": 6
+        },
+        {
+         "column": "Day",
+         "ref_column": "Day",
+         "different": 3,
+         "found": 3
+        }
+       ],
+       "most_rows": 4,
+       "ask_limit": 18,
+       "ask_limit_column": "Kind",
+       "above_limit": 0
+      }
+     ],
+     "who_is_left_out": [],
+     "columns": [
+      {
+       "table": "Machine",
+       "column": "id",
+       "treat": "leave-out",
+       "reason": "key",
+       "learn": false,
+       "rows": 6,
+       "empty": 0,
+       "different": 6
+      },
+      {
+       "table": "Machine",
+       "column": "Age",
+       "treat": "category",
+       "reason": "values",
+       "learn": true,
+       "rows": 6,
+       "empty": 0,
+       "different": 2,
+       "states": [
+        {
+         "state": "new",
+         "is": "value",
+         "rows": 3
+        },
+        {
+         "state": "old",
+         "is": "value",
+         "rows": 3
+        }
+       ],
+       "can_depend_on": [
+        "Reading.Heat",
+        "Alarm.Kind"
+       ]
+      },
+      {
+       "table": "Reading",
+       "column": "Machine",
+       "treat": "leave-out",
+       "reason": "link",
+       "learn": false,
+       "rows": 18,
+       "empty": 0,
+       "different": 6
+      },
+      {
+       "table": "Reading",
+       "column": "Day",
+       "treat": "leave-out",
+       "reason": "key",
+       "learn": false,
+       "rows": 18,
+       "empty": 0,
+       "different": 3
+      },
+      {
+       "table": "Reading",
+       "column": "Heat",
+       "treat": "category",
+       "reason": "values",
+       "learn": true,
+       "rows": 18,
+       "empty": 0,
+       "different": 2,
+       "states": [
+        {
+         "state": "high",
+         "is": "value",
+         "rows": 14
+        },
+        {
+         "state": "low",
+         "is": "value",
+         "rows": 4
+        }
+       ],
+       "can_depend_on": [
+        "Machine.Age",
+        "Alarm.Kind"
+       ]
+      },
+      {
+       "table": "Alarm",
+       "column": "id",
+       "treat": "leave-out",
+       "reason": "key",
+       "learn": false,
+       "rows": 24,
+       "empty": 0,
+       "different": 24
+      },
+      {
+       "table": "Alarm",
+       "column": "Machine",
+       "treat": "leave-out",
+       "reason": "link",
+       "learn": false,
+       "rows": 24,
+       "empty": 0,
+       "different": 6
+      },
+      {
+       "table": "Alarm",
+       "column": "Day",
+       "treat": "leave-out",
+       "reason": "link",
+       "learn": false,
+       "rows": 24,
+       "empty": 0,
+       "different": 3
+      },
+      {
+       "table": "Alarm",
+       "column": "Kind",
+       "treat": "category",
+       "reason": "values",
+       "learn": true,
+       "rows": 24,
+       "empty": 0,
+       "different": 2,
+       "states": [
+        {
+         "state": "a",
+         "is": "value",
+         "rows": 12
+        },
+        {
+         "state": "b",
+         "is": "value",
+         "rows": 12
+        }
+       ],
+       "can_depend_on": [
+        "Machine.Age",
+        "Reading.Heat"
+       ]
+      }
+     ],
+     "dates": []
+    },
+    "left_out": "table,row,key,reason,why\n"
+   },
+   {
+    "choices": [
+     {
+      "problem": "no-key",
+      "table": "Alarm",
+      "columns": [],
+      "references": null,
+      "choice": "choose-key",
+      "key": [
+       "id",
+       "Kind"
+      ],
+      "links": [
+       {
+        "columns": [
+         "Machine",
+         "Day"
+        ],
+        "references": "Reading"
+       }
+      ]
+     }
+    ],
+    "check": {
+     "v": 1,
+     "source": "alarms",
+     "keys_from": "database.json",
+     "inputs": {
+      "Alarm.csv": "",
+      "Machine.csv": "",
+      "Reading.csv": "",
+      "database.json": ""
+     },
+     "ready": true,
+     "to_settle": [],
+     "files_not_read": [],
+     "files_not_listed": [],
+     "problems": [],
+     "choices_not_used": [],
+     "tables": [
+      {
+       "table": "Machine",
+       "rows": 6,
+       "key": [
+        "id"
+       ],
+       "key_by": "stated",
+       "different_keys": 6,
+       "used": true,
+       "columns": [
+        {
+         "column": "id",
+         "different": 6,
+         "example": "m0"
+        },
+        {
+         "column": "Age",
+         "different": 2,
+         "example": "new"
+        }
+       ],
+       "first": [
+        [
+         "m0",
+         "new"
+        ],
+        [
+         "m1",
+         "old"
+        ],
+        [
+         "m2",
+         "new"
+        ],
+        [
+         "m3",
+         "old"
+        ],
+        [
+         "m4",
+         "new"
+        ]
+       ],
+       "kept": 6,
+       "left_out": 0,
+       "belong_to": {}
+      },
+      {
+       "table": "Reading",
+       "rows": 18,
+       "key": [
+        "Machine",
+        "Day"
+       ],
+       "key_by": "stated",
+       "different_keys": 18,
+       "used": true,
+       "columns": [
+        {
+         "column": "Machine",
+         "different": 6,
+         "example": "m0"
+        },
+        {
+         "column": "Day",
+         "different": 3,
+         "example": "d0"
+        },
+        {
+         "column": "Heat",
+         "different": 2,
+         "example": "low"
+        }
+       ],
+       "first": [
+        [
+         "m0",
+         "d0",
+         "low"
+        ],
+        [
+         "m1",
+         "d0",
+         "high"
+        ],
+        [
+         "m2",
+         "d0",
+         "high"
+        ],
+        [
+         "m3",
+         "d0",
+         "high"
+        ],
+        [
+         "m4",
+         "d0",
+         "high"
+        ]
+       ],
+       "kept": 18,
+       "left_out": 0,
+       "belong_to": {}
+      },
+      {
+       "table": "Alarm",
+       "rows": 24,
+       "key": [
+        "id",
+        "Kind"
+       ],
+       "key_by": "user",
+       "different_keys": 24,
+       "used": true,
+       "columns": [
+        {
+         "column": "id",
+         "different": 24,
+         "example": "a0"
+        },
+        {
+         "column": "Machine",
+         "different": 6,
+         "example": "m0"
+        },
+        {
+         "column": "Day",
+         "different": 3,
+         "example": "d0"
+        },
+        {
+         "column": "Kind",
+         "different": 2,
+         "example": "a"
+        }
+       ],
+       "first": [
+        [
+         "a0",
+         "m0",
+         "d0",
+         "a"
+        ],
+        [
+         "a1",
+         "m1",
+         "d1",
+         "b"
+        ],
+        [
+         "a2",
+         "m2",
+         "d2",
+         "a"
+        ],
+        [
+         "a3",
+         "m3",
+         "d0",
+         "b"
+        ],
+        [
+         "a4",
+         "m4",
+         "d1",
+         "a"
+        ]
+       ],
+       "kept": 24,
+       "left_out": 0,
+       "belong_to": {}
+      }
+     ],
+     "links": [
+      {
+       "table": "Reading",
+       "columns": [
+        "Machine"
+       ],
+       "references": "Machine",
+       "ref_columns": [
+        "id"
+       ],
+       "by": "stated",
+       "rows": 18,
+       "match": 18,
+       "used": true,
+       "reason": null,
+       "parts": [
+        {
+         "column": "Machine",
+         "ref_column": "id",
+         "different": 6,
+         "found": 6
+        }
+       ],
+       "most_rows": 3,
+       "ask_limit": 18,
+       "ask_limit_column": "Heat",
+       "above_limit": 0
+      },
+      {
+       "table": "Alarm",
+       "columns": [
+        "Machine",
+        "Day"
+       ],
+       "references": "Reading",
+       "ref_columns": [
+        "Machine",
+        "Day"
+       ],
+       "by": "user",
+       "rows": 24,
+       "match": 24,
+       "used": true,
+       "reason": null,
+       "parts": [
+        {
+         "column": "Machine",
+         "ref_column": "Machine",
+         "different": 6,
+         "found": 6
+        },
+        {
+         "column": "Day",
+         "ref_column": "Day",
+         "different": 3,
+         "found": 3
+        }
+       ],
+       "most_rows": 4
+      }
+     ],
+     "who_is_left_out": [],
+     "columns": [
+      {
+       "table": "Machine",
+       "column": "id",
+       "treat": "leave-out",
+       "reason": "key",
+       "learn": false,
+       "rows": 6,
+       "empty": 0,
+       "different": 6
+      },
+      {
+       "table": "Machine",
+       "column": "Age",
+       "treat": "category",
+       "reason": "values",
+       "learn": true,
+       "rows": 6,
+       "empty": 0,
+       "different": 2,
+       "states": [
+        {
+         "state": "new",
+         "is": "value",
+         "rows": 3
+        },
+        {
+         "state": "old",
+         "is": "value",
+         "rows": 3
+        }
+       ],
+       "can_depend_on": [
+        "Reading.Heat"
+       ]
+      },
+      {
+       "table": "Reading",
+       "column": "Machine",
+       "treat": "leave-out",
+       "reason": "link",
+       "learn": false,
+       "rows": 18,
+       "empty": 0,
+       "different": 6
+      },
+      {
+       "table": "Reading",
+       "column": "Day",
+       "treat": "leave-out",
+       "reason": "key",
+       "learn": false,
+       "rows": 18,
+       "empty": 0,
+       "different": 3
+      },
+      {
+       "table": "Reading",
+       "column": "Heat",
+       "treat": "category",
+       "reason": "values",
+       "learn": true,
+       "rows": 18,
+       "empty": 0,
+       "different": 2,
+       "states": [
+        {
+         "state": "high",
+         "is": "value",
+         "rows": 14
+        },
+        {
+         "state": "low",
+         "is": "value",
+         "rows": 4
+        }
+       ],
+       "can_depend_on": [
+        "Machine.Age"
+       ]
+      },
+      {
+       "table": "Alarm",
+       "column": "id",
+       "treat": "leave-out",
+       "reason": "key",
+       "learn": false,
+       "rows": 24,
+       "empty": 0,
+       "different": 24
+      },
+      {
+       "table": "Alarm",
+       "column": "Machine",
+       "treat": "leave-out",
+       "reason": "link",
+       "learn": false,
+       "rows": 24,
+       "empty": 0,
+       "different": 6
+      },
+      {
+       "table": "Alarm",
+       "column": "Day",
+       "treat": "leave-out",
+       "reason": "link",
+       "learn": false,
+       "rows": 24,
+       "empty": 0,
+       "different": 3
+      },
+      {
+       "table": "Alarm",
+       "column": "Kind",
+       "treat": "leave-out",
+       "reason": "key",
+       "learn": false,
+       "rows": 24,
+       "empty": 0,
+       "different": 2
+      }
+     ],
+     "dates": []
+    },
+    "left_out": "table,row,key,reason,why\n"
+   },
+   {
+    "choices": [
+     {
+      "problem": "no-key",
+      "table": "Alarm",
+      "columns": [],
+      "references": null,
+      "choice": "choose-key",
+      "key": [
+       "id"
+      ],
+      "links": [
+       {
+        "columns": [
+         "Machine",
+         "Day"
+        ],
+        "references": "Reading"
+       },
+       {
+        "columns": [
+         "Machine"
+        ],
+        "references": "Machine"
+       }
+      ]
+     }
+    ],
+    "check": {
+     "v": 1,
+     "source": "alarms",
+     "keys_from": "database.json",
+     "inputs": {
+      "Alarm.csv": "",
+      "Machine.csv": "",
+      "Reading.csv": "",
+      "database.json": ""
+     },
+     "ready": true,
+     "to_settle": [],
+     "files_not_read": [],
+     "files_not_listed": [],
+     "problems": [],
+     "choices_not_used": [],
+     "tables": [
+      {
+       "table": "Machine",
+       "rows": 6,
+       "key": [
+        "id"
+       ],
+       "key_by": "stated",
+       "different_keys": 6,
+       "used": true,
+       "columns": [
+        {
+         "column": "id",
+         "different": 6,
+         "example": "m0"
+        },
+        {
+         "column": "Age",
+         "different": 2,
+         "example": "new"
+        }
+       ],
+       "first": [
+        [
+         "m0",
+         "new"
+        ],
+        [
+         "m1",
+         "old"
+        ],
+        [
+         "m2",
+         "new"
+        ],
+        [
+         "m3",
+         "old"
+        ],
+        [
+         "m4",
+         "new"
+        ]
+       ],
+       "kept": 6,
+       "left_out": 0,
+       "belong_to": {}
+      },
+      {
+       "table": "Reading",
+       "rows": 18,
+       "key": [
+        "Machine",
+        "Day"
+       ],
+       "key_by": "stated",
+       "different_keys": 18,
+       "used": true,
+       "columns": [
+        {
+         "column": "Machine",
+         "different": 6,
+         "example": "m0"
+        },
+        {
+         "column": "Day",
+         "different": 3,
+         "example": "d0"
+        },
+        {
+         "column": "Heat",
+         "different": 2,
+         "example": "low"
+        }
+       ],
+       "first": [
+        [
+         "m0",
+         "d0",
+         "low"
+        ],
+        [
+         "m1",
+         "d0",
+         "high"
+        ],
+        [
+         "m2",
+         "d0",
+         "high"
+        ],
+        [
+         "m3",
+         "d0",
+         "high"
+        ],
+        [
+         "m4",
+         "d0",
+         "high"
+        ]
+       ],
+       "kept": 18,
+       "left_out": 0,
+       "belong_to": {}
+      },
+      {
+       "table": "Alarm",
+       "rows": 24,
+       "key": [
+        "id"
+       ],
+       "key_by": "user",
+       "different_keys": 24,
+       "used": true,
+       "columns": [
+        {
+         "column": "id",
+         "different": 24,
+         "example": "a0"
+        },
+        {
+         "column": "Machine",
+         "different": 6,
+         "example": "m0"
+        },
+        {
+         "column": "Day",
+         "different": 3,
+         "example": "d0"
+        },
+        {
+         "column": "Kind",
+         "different": 2,
+         "example": "a"
+        }
+       ],
+       "first": [
+        [
+         "a0",
+         "m0",
+         "d0",
+         "a"
+        ],
+        [
+         "a1",
+         "m1",
+         "d1",
+         "b"
+        ],
+        [
+         "a2",
+         "m2",
+         "d2",
+         "a"
+        ],
+        [
+         "a3",
+         "m3",
+         "d0",
+         "b"
+        ],
+        [
+         "a4",
+         "m4",
+         "d1",
+         "a"
+        ]
+       ],
+       "kept": 24,
+       "left_out": 0,
+       "belong_to": {}
+      }
+     ],
+     "links": [
+      {
+       "table": "Reading",
+       "columns": [
+        "Machine"
+       ],
+       "references": "Machine",
+       "ref_columns": [
+        "id"
+       ],
+       "by": "stated",
+       "rows": 18,
+       "match": 18,
+       "used": true,
+       "reason": null,
+       "parts": [
+        {
+         "column": "Machine",
+         "ref_column": "id",
+         "different": 6,
+         "found": 6
+        }
+       ],
+       "most_rows": 3,
+       "ask_limit": 18,
+       "ask_limit_column": "Heat",
+       "above_limit": 0
+      },
+      {
+       "table": "Alarm",
+       "columns": [
+        "Machine",
+        "Day"
+       ],
+       "references": "Reading",
+       "ref_columns": [
+        "Machine",
+        "Day"
+       ],
+       "by": "user",
+       "rows": 24,
+       "match": 24,
+       "used": true,
+       "reason": null,
+       "parts": [
+        {
+         "column": "Machine",
+         "ref_column": "Machine",
+         "different": 6,
+         "found": 6
+        },
+        {
+         "column": "Day",
+         "ref_column": "Day",
+         "different": 3,
+         "found": 3
+        }
+       ],
+       "most_rows": 4,
+       "ask_limit": 18,
+       "ask_limit_column": "Kind",
+       "above_limit": 0
+      },
+      {
+       "table": "Alarm",
+       "columns": [
+        "Machine"
+       ],
+       "references": "Machine",
+       "ref_columns": [
+        "id"
+       ],
+       "by": "user",
+       "rows": 24,
+       "match": 24,
+       "used": true,
+       "reason": null,
+       "parts": [
+        {
+         "column": "Machine",
+         "ref_column": "id",
+         "different": 6,
+         "found": 6
+        }
+       ],
+       "most_rows": 4,
+       "ask_limit": 18,
+       "ask_limit_column": "Kind",
+       "above_limit": 0
+      }
+     ],
+     "who_is_left_out": [],
+     "columns": [
+      {
+       "table": "Machine",
+       "column": "id",
+       "treat": "leave-out",
+       "reason": "key",
+       "learn": false,
+       "rows": 6,
+       "empty": 0,
+       "different": 6
+      },
+      {
+       "table": "Machine",
+       "column": "Age",
+       "treat": "category",
+       "reason": "values",
+       "learn": true,
+       "rows": 6,
+       "empty": 0,
+       "different": 2,
+       "states": [
+        {
+         "state": "new",
+         "is": "value",
+         "rows": 3
+        },
+        {
+         "state": "old",
+         "is": "value",
+         "rows": 3
+        }
+       ],
+       "can_depend_on": [
+        "Reading.Heat",
+        "Alarm.Kind"
+       ]
+      },
+      {
+       "table": "Reading",
+       "column": "Machine",
+       "treat": "leave-out",
+       "reason": "link",
+       "learn": false,
+       "rows": 18,
+       "empty": 0,
+       "different": 6
+      },
+      {
+       "table": "Reading",
+       "column": "Day",
+       "treat": "leave-out",
+       "reason": "key",
+       "learn": false,
+       "rows": 18,
+       "empty": 0,
+       "different": 3
+      },
+      {
+       "table": "Reading",
+       "column": "Heat",
+       "treat": "category",
+       "reason": "values",
+       "learn": true,
+       "rows": 18,
+       "empty": 0,
+       "different": 2,
+       "states": [
+        {
+         "state": "high",
+         "is": "value",
+         "rows": 14
+        },
+        {
+         "state": "low",
+         "is": "value",
+         "rows": 4
+        }
+       ],
+       "can_depend_on": [
+        "Machine.Age",
+        "Alarm.Kind"
+       ]
+      },
+      {
+       "table": "Alarm",
+       "column": "id",
+       "treat": "leave-out",
+       "reason": "key",
+       "learn": false,
+       "rows": 24,
+       "empty": 0,
+       "different": 24
+      },
+      {
+       "table": "Alarm",
+       "column": "Machine",
+       "treat": "leave-out",
+       "reason": "link",
+       "learn": false,
+       "rows": 24,
+       "empty": 0,
+       "different": 6
+      },
+      {
+       "table": "Alarm",
+       "column": "Day",
+       "treat": "leave-out",
+       "reason": "link",
+       "learn": false,
+       "rows": 24,
+       "empty": 0,
+       "different": 3
+      },
+      {
+       "table": "Alarm",
+       "column": "Kind",
+       "treat": "category",
+       "reason": "values",
+       "learn": true,
+       "rows": 24,
+       "empty": 0,
+       "different": 2,
+       "states": [
+        {
+         "state": "a",
+         "is": "value",
+         "rows": 12
+        },
+        {
+         "state": "b",
+         "is": "value",
+         "rows": 12
+        }
+       ],
+       "can_depend_on": [
+        "Machine.Age",
+        "Reading.Heat"
+       ]
+      }
+     ],
+     "dates": []
+    },
+    "left_out": "table,row,key,reason,why\n"
+   }
+  ]
+ },
+ "alarms-copy": {
+  "files": [
+   "Alarm.csv",
+   "Machine.csv",
+   "Reading.csv",
+   "database.json"
+  ],
+  "answers": [
+   {
+    "choices": [],
+    "check": {
+     "v": 1,
+     "source": "alarms-copy",
+     "keys_from": "database.json",
+     "inputs": {
+      "Alarm.csv": "",
+      "Machine.csv": "",
+      "Reading.csv": "",
+      "database.json": ""
+     },
+     "ready": true,
+     "to_settle": [],
+     "files_not_read": [],
+     "files_not_listed": [],
+     "problems": [],
+     "choices_not_used": [],
+     "tables": [
+      {
+       "table": "Machine",
+       "rows": 6,
+       "key": [
+        "id"
+       ],
+       "key_by": "stated",
+       "different_keys": 6,
+       "used": true,
+       "columns": [
+        {
+         "column": "id",
+         "different": 6,
+         "example": "m0"
+        },
+        {
+         "column": "Age",
+         "different": 2,
+         "example": "new"
+        }
+       ],
+       "first": [
+        [
+         "m0",
+         "new"
+        ],
+        [
+         "m1",
+         "old"
+        ],
+        [
+         "m2",
+         "new"
+        ],
+        [
+         "m3",
+         "old"
+        ],
+        [
+         "m4",
+         "new"
+        ]
+       ],
+       "kept": 6,
+       "left_out": 0,
+       "belong_to": {}
+      },
+      {
+       "table": "Reading",
+       "rows": 18,
+       "key": [
+        "Machine",
+        "Day"
+       ],
+       "key_by": "stated",
+       "different_keys": 18,
+       "used": true,
+       "columns": [
+        {
+         "column": "Machine",
+         "different": 6,
+         "example": "m0"
+        },
+        {
+         "column": "Day",
+         "different": 3,
+         "example": "d0"
+        },
+        {
+         "column": "Heat",
+         "different": 2,
+         "example": "low"
+        }
+       ],
+       "first": [
+        [
+         "m0",
+         "d0",
+         "low"
+        ],
+        [
+         "m1",
+         "d0",
+         "high"
+        ],
+        [
+         "m2",
+         "d0",
+         "high"
+        ],
+        [
+         "m3",
+         "d0",
+         "high"
+        ],
+        [
+         "m4",
+         "d0",
+         "high"
+        ]
+       ],
+       "kept": 18,
+       "left_out": 0,
+       "belong_to": {}
+      },
+      {
+       "table": "Alarm",
+       "rows": 24,
+       "key": [
+        "id"
+       ],
+       "key_by": "stated",
+       "different_keys": 24,
+       "used": true,
+       "columns": [
+        {
+         "column": "id",
+         "different": 24,
+         "example": "a0"
+        },
+        {
+         "column": "Machine",
+         "different": 6,
+         "example": "m0"
+        },
+        {
+         "column": "Day",
+         "different": 3,
+         "example": "d0"
+        },
+        {
+         "column": "Kind",
+         "different": 2,
+         "example": "a"
+        },
+        {
+         "column": "Weekday",
+         "different": 3,
+         "example": "d0"
+        }
+       ],
+       "first": [
+        [
+         "a0",
+         "m0",
+         "d0",
+         "a",
+         "d0"
+        ],
+        [
+         "a1",
+         "m1",
+         "d1",
+         "b",
+         "d1"
+        ],
+        [
+         "a2",
+         "m2",
+         "d2",
+         "a",
+         "d2"
+        ],
+        [
+         "a3",
+         "m3",
+         "d0",
+         "b",
+         "d0"
+        ],
+        [
+         "a4",
+         "m4",
+         "d1",
+         "a",
+         "d1"
+        ]
+       ],
+       "kept": 24,
+       "left_out": 0,
+       "belong_to": {}
+      }
+     ],
+     "links": [
+      {
+       "table": "Reading",
+       "columns": [
+        "Machine"
+       ],
+       "references": "Machine",
+       "ref_columns": [
+        "id"
+       ],
+       "by": "stated",
+       "rows": 18,
+       "match": 18,
+       "used": true,
+       "reason": null,
+       "parts": [
+        {
+         "column": "Machine",
+         "ref_column": "id",
+         "different": 6,
+         "found": 6
+        }
+       ],
+       "most_rows": 3,
+       "ask_limit": 18,
+       "ask_limit_column": "Heat",
+       "above_limit": 0
+      },
+      {
+       "table": "Alarm",
+       "columns": [
+        "Machine",
+        "Day"
+       ],
+       "references": "Reading",
+       "ref_columns": [
+        "Machine",
+        "Day"
+       ],
+       "by": "stated",
+       "rows": 24,
+       "match": 24,
+       "used": true,
+       "reason": null,
+       "parts": [
+        {
+         "column": "Machine",
+         "ref_column": "Machine",
+         "different": 6,
+         "found": 6
+        },
+        {
+         "column": "Day",
+         "ref_column": "Day",
+         "different": 3,
+         "found": 3
+        }
+       ],
+       "most_rows": 4,
+       "ask_limit": 12,
+       "ask_limit_column": "Weekday",
+       "above_limit": 0
+      }
+     ],
+     "who_is_left_out": [],
+     "columns": [
+      {
+       "table": "Machine",
+       "column": "id",
+       "treat": "leave-out",
+       "reason": "key",
+       "learn": false,
+       "rows": 6,
+       "empty": 0,
+       "different": 6
+      },
+      {
+       "table": "Machine",
+       "column": "Age",
+       "treat": "category",
+       "reason": "values",
+       "learn": true,
+       "rows": 6,
+       "empty": 0,
+       "different": 2,
+       "states": [
+        {
+         "state": "new",
+         "is": "value",
+         "rows": 3
+        },
+        {
+         "state": "old",
+         "is": "value",
+         "rows": 3
+        }
+       ],
+       "can_depend_on": [
+        "Reading.Heat",
+        "Alarm.Kind",
+        "Alarm.Weekday"
+       ]
+      },
+      {
+       "table": "Reading",
+       "column": "Machine",
+       "treat": "leave-out",
+       "reason": "link",
+       "learn": false,
+       "rows": 18,
+       "empty": 0,
+       "different": 6
+      },
+      {
+       "table": "Reading",
+       "column": "Day",
+       "treat": "leave-out",
+       "reason": "key",
+       "learn": false,
+       "rows": 18,
+       "empty": 0,
+       "different": 3
+      },
+      {
+       "table": "Reading",
+       "column": "Heat",
+       "treat": "category",
+       "reason": "values",
+       "learn": true,
+       "rows": 18,
+       "empty": 0,
+       "different": 2,
+       "states": [
+        {
+         "state": "high",
+         "is": "value",
+         "rows": 14
+        },
+        {
+         "state": "low",
+         "is": "value",
+         "rows": 4
+        }
+       ],
+       "can_depend_on": [
+        "Machine.Age",
+        "Alarm.Kind",
+        "Alarm.Weekday"
+       ]
+      },
+      {
+       "table": "Alarm",
+       "column": "id",
+       "treat": "leave-out",
+       "reason": "key",
+       "learn": false,
+       "rows": 24,
+       "empty": 0,
+       "different": 24
+      },
+      {
+       "table": "Alarm",
+       "column": "Machine",
+       "treat": "leave-out",
+       "reason": "link",
+       "learn": false,
+       "rows": 24,
+       "empty": 0,
+       "different": 6
+      },
+      {
+       "table": "Alarm",
+       "column": "Day",
+       "treat": "leave-out",
+       "reason": "link",
+       "learn": false,
+       "rows": 24,
+       "empty": 0,
+       "different": 3
+      },
+      {
+       "table": "Alarm",
+       "column": "Kind",
+       "treat": "category",
+       "reason": "values",
+       "learn": true,
+       "rows": 24,
+       "empty": 0,
+       "different": 2,
+       "states": [
+        {
+         "state": "a",
+         "is": "value",
+         "rows": 12
+        },
+        {
+         "state": "b",
+         "is": "value",
+         "rows": 12
+        }
+       ],
+       "can_depend_on": [
+        "Machine.Age",
+        "Reading.Heat",
+        "Alarm.Weekday"
+       ]
+      },
+      {
+       "table": "Alarm",
+       "column": "Weekday",
+       "treat": "category",
+       "reason": "values",
+       "learn": true,
+       "rows": 24,
+       "empty": 0,
+       "different": 3,
+       "states": [
+        {
+         "state": "d0",
+         "is": "value",
+         "rows": 8
+        },
+        {
+         "state": "d1",
+         "is": "value",
+         "rows": 8
+        },
+        {
+         "state": "d2",
+         "is": "value",
+         "rows": 8
+        }
+       ],
+       "can_depend_on": [
+        "Machine.Age",
+        "Reading.Heat",
+        "Alarm.Kind"
+       ]
+      }
+     ],
+     "dates": []
+    },
+    "left_out": "table,row,key,reason,why\n"
+   },
+   {
+    "choices": [
+     {
+      "problem": "no-key",
+      "table": "Alarm",
+      "columns": [],
+      "references": null,
+      "choice": "choose-key",
+      "key": [
+       "id"
+      ],
+      "links": []
+     }
+    ],
+    "check": {
+     "v": 1,
+     "source": "alarms-copy",
+     "keys_from": "database.json",
+     "inputs": {
+      "Alarm.csv": "",
+      "Machine.csv": "",
+      "Reading.csv": "",
+      "database.json": ""
+     },
+     "ready": true,
+     "to_settle": [],
+     "files_not_read": [],
+     "files_not_listed": [],
+     "problems": [],
+     "choices_not_used": [],
+     "tables": [
+      {
+       "table": "Machine",
+       "rows": 6,
+       "key": [
+        "id"
+       ],
+       "key_by": "stated",
+       "different_keys": 6,
+       "used": true,
+       "columns": [
+        {
+         "column": "id",
+         "different": 6,
+         "example": "m0"
+        },
+        {
+         "column": "Age",
+         "different": 2,
+         "example": "new"
+        }
+       ],
+       "first": [
+        [
+         "m0",
+         "new"
+        ],
+        [
+         "m1",
+         "old"
+        ],
+        [
+         "m2",
+         "new"
+        ],
+        [
+         "m3",
+         "old"
+        ],
+        [
+         "m4",
+         "new"
+        ]
+       ],
+       "kept": 6,
+       "left_out": 0,
+       "belong_to": {}
+      },
+      {
+       "table": "Reading",
+       "rows": 18,
+       "key": [
+        "Machine",
+        "Day"
+       ],
+       "key_by": "stated",
+       "different_keys": 18,
+       "used": true,
+       "columns": [
+        {
+         "column": "Machine",
+         "different": 6,
+         "example": "m0"
+        },
+        {
+         "column": "Day",
+         "different": 3,
+         "example": "d0"
+        },
+        {
+         "column": "Heat",
+         "different": 2,
+         "example": "low"
+        }
+       ],
+       "first": [
+        [
+         "m0",
+         "d0",
+         "low"
+        ],
+        [
+         "m1",
+         "d0",
+         "high"
+        ],
+        [
+         "m2",
+         "d0",
+         "high"
+        ],
+        [
+         "m3",
+         "d0",
+         "high"
+        ],
+        [
+         "m4",
+         "d0",
+         "high"
+        ]
+       ],
+       "kept": 18,
+       "left_out": 0,
+       "belong_to": {}
+      },
+      {
+       "table": "Alarm",
+       "rows": 24,
+       "key": [
+        "id"
+       ],
+       "key_by": "user",
+       "different_keys": 24,
+       "used": true,
+       "columns": [
+        {
+         "column": "id",
+         "different": 24,
+         "example": "a0"
+        },
+        {
+         "column": "Machine",
+         "different": 6,
+         "example": "m0"
+        },
+        {
+         "column": "Day",
+         "different": 3,
+         "example": "d0"
+        },
+        {
+         "column": "Kind",
+         "different": 2,
+         "example": "a"
+        },
+        {
+         "column": "Weekday",
+         "different": 3,
+         "example": "d0"
+        }
+       ],
+       "first": [
+        [
+         "a0",
+         "m0",
+         "d0",
+         "a",
+         "d0"
+        ],
+        [
+         "a1",
+         "m1",
+         "d1",
+         "b",
+         "d1"
+        ],
+        [
+         "a2",
+         "m2",
+         "d2",
+         "a",
+         "d2"
+        ],
+        [
+         "a3",
+         "m3",
+         "d0",
+         "b",
+         "d0"
+        ],
+        [
+         "a4",
+         "m4",
+         "d1",
+         "a",
+         "d1"
+        ]
+       ],
+       "kept": 24,
+       "left_out": 0,
+       "belong_to": {}
+      }
+     ],
+     "links": [
+      {
+       "table": "Reading",
+       "columns": [
+        "Machine"
+       ],
+       "references": "Machine",
+       "ref_columns": [
+        "id"
+       ],
+       "by": "stated",
+       "rows": 18,
+       "match": 18,
+       "used": true,
+       "reason": null,
+       "parts": [
+        {
+         "column": "Machine",
+         "ref_column": "id",
+         "different": 6,
+         "found": 6
+        }
+       ],
+       "most_rows": 3,
+       "ask_limit": 18,
+       "ask_limit_column": "Heat",
+       "above_limit": 0
+      }
+     ],
+     "who_is_left_out": [],
+     "columns": [
+      {
+       "table": "Machine",
+       "column": "id",
+       "treat": "leave-out",
+       "reason": "key",
+       "learn": false,
+       "rows": 6,
+       "empty": 0,
+       "different": 6
+      },
+      {
+       "table": "Machine",
+       "column": "Age",
+       "treat": "category",
+       "reason": "values",
+       "learn": true,
+       "rows": 6,
+       "empty": 0,
+       "different": 2,
+       "states": [
+        {
+         "state": "new",
+         "is": "value",
+         "rows": 3
+        },
+        {
+         "state": "old",
+         "is": "value",
+         "rows": 3
+        }
+       ],
+       "can_depend_on": [
+        "Reading.Heat"
+       ]
+      },
+      {
+       "table": "Reading",
+       "column": "Machine",
+       "treat": "leave-out",
+       "reason": "link",
+       "learn": false,
+       "rows": 18,
+       "empty": 0,
+       "different": 6
+      },
+      {
+       "table": "Reading",
+       "column": "Day",
+       "treat": "leave-out",
+       "reason": "key",
+       "learn": false,
+       "rows": 18,
+       "empty": 0,
+       "different": 3
+      },
+      {
+       "table": "Reading",
+       "column": "Heat",
+       "treat": "category",
+       "reason": "values",
+       "learn": true,
+       "rows": 18,
+       "empty": 0,
+       "different": 2,
+       "states": [
+        {
+         "state": "high",
+         "is": "value",
+         "rows": 14
+        },
+        {
+         "state": "low",
+         "is": "value",
+         "rows": 4
+        }
+       ],
+       "can_depend_on": [
+        "Machine.Age"
+       ]
+      },
+      {
+       "table": "Alarm",
+       "column": "id",
+       "treat": "leave-out",
+       "reason": "key",
+       "learn": false,
+       "rows": 24,
+       "empty": 0,
+       "different": 24
+      },
+      {
+       "table": "Alarm",
+       "column": "Machine",
+       "treat": "leave-out",
+       "reason": "link",
+       "learn": false,
+       "rows": 24,
+       "empty": 0,
+       "different": 6
+      },
+      {
+       "table": "Alarm",
+       "column": "Day",
+       "treat": "leave-out",
+       "reason": "link",
+       "learn": false,
+       "rows": 24,
+       "empty": 0,
+       "different": 3
+      },
+      {
+       "table": "Alarm",
+       "column": "Kind",
+       "treat": "category",
+       "reason": "values",
+       "learn": true,
+       "rows": 24,
+       "empty": 0,
+       "different": 2,
+       "states": [
+        {
+         "state": "a",
+         "is": "value",
+         "rows": 12
+        },
+        {
+         "state": "b",
+         "is": "value",
+         "rows": 12
+        }
+       ],
+       "can_depend_on": [
+        "Alarm.Weekday"
+       ]
+      },
+      {
+       "table": "Alarm",
+       "column": "Weekday",
+       "treat": "category",
+       "reason": "values",
+       "learn": true,
+       "rows": 24,
+       "empty": 0,
+       "different": 3,
+       "states": [
+        {
+         "state": "d0",
+         "is": "value",
+         "rows": 8
+        },
+        {
+         "state": "d1",
+         "is": "value",
+         "rows": 8
+        },
+        {
+         "state": "d2",
+         "is": "value",
+         "rows": 8
+        }
+       ],
+       "can_depend_on": [
+        "Alarm.Kind"
+       ]
+      }
+     ],
+     "dates": []
+    },
+    "left_out": "table,row,key,reason,why\n"
+   },
+   {
+    "choices": [
+     {
+      "problem": "no-key",
+      "table": "Alarm",
+      "columns": [],
+      "references": null,
+      "choice": "choose-key",
+      "key": [
+       "id"
+      ],
+      "links": [
+       {
+        "columns": [
+         "Machine",
+         "Day"
+        ],
+        "references": "Reading"
+       }
+      ]
+     }
+    ],
+    "check": {
+     "v": 1,
+     "source": "alarms-copy",
+     "keys_from": "database.json",
+     "inputs": {
+      "Alarm.csv": "",
+      "Machine.csv": "",
+      "Reading.csv": "",
+      "database.json": ""
+     },
+     "ready": true,
+     "to_settle": [],
+     "files_not_read": [],
+     "files_not_listed": [],
+     "problems": [],
+     "choices_not_used": [],
+     "tables": [
+      {
+       "table": "Machine",
+       "rows": 6,
+       "key": [
+        "id"
+       ],
+       "key_by": "stated",
+       "different_keys": 6,
+       "used": true,
+       "columns": [
+        {
+         "column": "id",
+         "different": 6,
+         "example": "m0"
+        },
+        {
+         "column": "Age",
+         "different": 2,
+         "example": "new"
+        }
+       ],
+       "first": [
+        [
+         "m0",
+         "new"
+        ],
+        [
+         "m1",
+         "old"
+        ],
+        [
+         "m2",
+         "new"
+        ],
+        [
+         "m3",
+         "old"
+        ],
+        [
+         "m4",
+         "new"
+        ]
+       ],
+       "kept": 6,
+       "left_out": 0,
+       "belong_to": {}
+      },
+      {
+       "table": "Reading",
+       "rows": 18,
+       "key": [
+        "Machine",
+        "Day"
+       ],
+       "key_by": "stated",
+       "different_keys": 18,
+       "used": true,
+       "columns": [
+        {
+         "column": "Machine",
+         "different": 6,
+         "example": "m0"
+        },
+        {
+         "column": "Day",
+         "different": 3,
+         "example": "d0"
+        },
+        {
+         "column": "Heat",
+         "different": 2,
+         "example": "low"
+        }
+       ],
+       "first": [
+        [
+         "m0",
+         "d0",
+         "low"
+        ],
+        [
+         "m1",
+         "d0",
+         "high"
+        ],
+        [
+         "m2",
+         "d0",
+         "high"
+        ],
+        [
+         "m3",
+         "d0",
+         "high"
+        ],
+        [
+         "m4",
+         "d0",
+         "high"
+        ]
+       ],
+       "kept": 18,
+       "left_out": 0,
+       "belong_to": {}
+      },
+      {
+       "table": "Alarm",
+       "rows": 24,
+       "key": [
+        "id"
+       ],
+       "key_by": "user",
+       "different_keys": 24,
+       "used": true,
+       "columns": [
+        {
+         "column": "id",
+         "different": 24,
+         "example": "a0"
+        },
+        {
+         "column": "Machine",
+         "different": 6,
+         "example": "m0"
+        },
+        {
+         "column": "Day",
+         "different": 3,
+         "example": "d0"
+        },
+        {
+         "column": "Kind",
+         "different": 2,
+         "example": "a"
+        },
+        {
+         "column": "Weekday",
+         "different": 3,
+         "example": "d0"
+        }
+       ],
+       "first": [
+        [
+         "a0",
+         "m0",
+         "d0",
+         "a",
+         "d0"
+        ],
+        [
+         "a1",
+         "m1",
+         "d1",
+         "b",
+         "d1"
+        ],
+        [
+         "a2",
+         "m2",
+         "d2",
+         "a",
+         "d2"
+        ],
+        [
+         "a3",
+         "m3",
+         "d0",
+         "b",
+         "d0"
+        ],
+        [
+         "a4",
+         "m4",
+         "d1",
+         "a",
+         "d1"
+        ]
+       ],
+       "kept": 24,
+       "left_out": 0,
+       "belong_to": {}
+      }
+     ],
+     "links": [
+      {
+       "table": "Reading",
+       "columns": [
+        "Machine"
+       ],
+       "references": "Machine",
+       "ref_columns": [
+        "id"
+       ],
+       "by": "stated",
+       "rows": 18,
+       "match": 18,
+       "used": true,
+       "reason": null,
+       "parts": [
+        {
+         "column": "Machine",
+         "ref_column": "id",
+         "different": 6,
+         "found": 6
+        }
+       ],
+       "most_rows": 3,
+       "ask_limit": 18,
+       "ask_limit_column": "Heat",
+       "above_limit": 0
+      },
+      {
+       "table": "Alarm",
+       "columns": [
+        "Machine",
+        "Day"
+       ],
+       "references": "Reading",
+       "ref_columns": [
+        "Machine",
+        "Day"
+       ],
+       "by": "user",
+       "rows": 24,
+       "match": 24,
+       "used": true,
+       "reason": null,
+       "parts": [
+        {
+         "column": "Machine",
+         "ref_column": "Machine",
+         "different": 6,
+         "found": 6
+        },
+        {
+         "column": "Day",
+         "ref_column": "Day",
+         "different": 3,
+         "found": 3
+        }
+       ],
+       "most_rows": 4,
+       "ask_limit": 12,
+       "ask_limit_column": "Weekday",
+       "above_limit": 0
+      }
+     ],
+     "who_is_left_out": [],
+     "columns": [
+      {
+       "table": "Machine",
+       "column": "id",
+       "treat": "leave-out",
+       "reason": "key",
+       "learn": false,
+       "rows": 6,
+       "empty": 0,
+       "different": 6
+      },
+      {
+       "table": "Machine",
+       "column": "Age",
+       "treat": "category",
+       "reason": "values",
+       "learn": true,
+       "rows": 6,
+       "empty": 0,
+       "different": 2,
+       "states": [
+        {
+         "state": "new",
+         "is": "value",
+         "rows": 3
+        },
+        {
+         "state": "old",
+         "is": "value",
+         "rows": 3
+        }
+       ],
+       "can_depend_on": [
+        "Reading.Heat",
+        "Alarm.Kind",
+        "Alarm.Weekday"
+       ]
+      },
+      {
+       "table": "Reading",
+       "column": "Machine",
+       "treat": "leave-out",
+       "reason": "link",
+       "learn": false,
+       "rows": 18,
+       "empty": 0,
+       "different": 6
+      },
+      {
+       "table": "Reading",
+       "column": "Day",
+       "treat": "leave-out",
+       "reason": "key",
+       "learn": false,
+       "rows": 18,
+       "empty": 0,
+       "different": 3
+      },
+      {
+       "table": "Reading",
+       "column": "Heat",
+       "treat": "category",
+       "reason": "values",
+       "learn": true,
+       "rows": 18,
+       "empty": 0,
+       "different": 2,
+       "states": [
+        {
+         "state": "high",
+         "is": "value",
+         "rows": 14
+        },
+        {
+         "state": "low",
+         "is": "value",
+         "rows": 4
+        }
+       ],
+       "can_depend_on": [
+        "Machine.Age",
+        "Alarm.Kind",
+        "Alarm.Weekday"
+       ]
+      },
+      {
+       "table": "Alarm",
+       "column": "id",
+       "treat": "leave-out",
+       "reason": "key",
+       "learn": false,
+       "rows": 24,
+       "empty": 0,
+       "different": 24
+      },
+      {
+       "table": "Alarm",
+       "column": "Machine",
+       "treat": "leave-out",
+       "reason": "link",
+       "learn": false,
+       "rows": 24,
+       "empty": 0,
+       "different": 6
+      },
+      {
+       "table": "Alarm",
+       "column": "Day",
+       "treat": "leave-out",
+       "reason": "link",
+       "learn": false,
+       "rows": 24,
+       "empty": 0,
+       "different": 3
+      },
+      {
+       "table": "Alarm",
+       "column": "Kind",
+       "treat": "category",
+       "reason": "values",
+       "learn": true,
+       "rows": 24,
+       "empty": 0,
+       "different": 2,
+       "states": [
+        {
+         "state": "a",
+         "is": "value",
+         "rows": 12
+        },
+        {
+         "state": "b",
+         "is": "value",
+         "rows": 12
+        }
+       ],
+       "can_depend_on": [
+        "Machine.Age",
+        "Reading.Heat",
+        "Alarm.Weekday"
+       ]
+      },
+      {
+       "table": "Alarm",
+       "column": "Weekday",
+       "treat": "category",
+       "reason": "values",
+       "learn": true,
+       "rows": 24,
+       "empty": 0,
+       "different": 3,
+       "states": [
+        {
+         "state": "d0",
+         "is": "value",
+         "rows": 8
+        },
+        {
+         "state": "d1",
+         "is": "value",
+         "rows": 8
+        },
+        {
+         "state": "d2",
+         "is": "value",
+         "rows": 8
+        }
+       ],
+       "can_depend_on": [
+        "Machine.Age",
+        "Reading.Heat",
+        "Alarm.Kind"
+       ]
+      }
+     ],
+     "dates": []
+    },
+    "left_out": "table,row,key,reason,why\n"
+   },
+   {
+    "choices": [
+     {
+      "problem": "no-key",
+      "table": "Alarm",
+      "columns": [],
+      "references": null,
+      "choice": "choose-key",
+      "key": [
+       "id",
+       "Kind"
+      ],
+      "links": [
+       {
+        "columns": [
+         "Machine",
+         "Day"
+        ],
+        "references": "Reading"
+       }
+      ]
+     }
+    ],
+    "check": {
+     "v": 1,
+     "source": "alarms-copy",
+     "keys_from": "database.json",
+     "inputs": {
+      "Alarm.csv": "",
+      "Machine.csv": "",
+      "Reading.csv": "",
+      "database.json": ""
+     },
+     "ready": true,
+     "to_settle": [],
+     "files_not_read": [],
+     "files_not_listed": [],
+     "problems": [],
+     "choices_not_used": [],
+     "tables": [
+      {
+       "table": "Machine",
+       "rows": 6,
+       "key": [
+        "id"
+       ],
+       "key_by": "stated",
+       "different_keys": 6,
+       "used": true,
+       "columns": [
+        {
+         "column": "id",
+         "different": 6,
+         "example": "m0"
+        },
+        {
+         "column": "Age",
+         "different": 2,
+         "example": "new"
+        }
+       ],
+       "first": [
+        [
+         "m0",
+         "new"
+        ],
+        [
+         "m1",
+         "old"
+        ],
+        [
+         "m2",
+         "new"
+        ],
+        [
+         "m3",
+         "old"
+        ],
+        [
+         "m4",
+         "new"
+        ]
+       ],
+       "kept": 6,
+       "left_out": 0,
+       "belong_to": {}
+      },
+      {
+       "table": "Reading",
+       "rows": 18,
+       "key": [
+        "Machine",
+        "Day"
+       ],
+       "key_by": "stated",
+       "different_keys": 18,
+       "used": true,
+       "columns": [
+        {
+         "column": "Machine",
+         "different": 6,
+         "example": "m0"
+        },
+        {
+         "column": "Day",
+         "different": 3,
+         "example": "d0"
+        },
+        {
+         "column": "Heat",
+         "different": 2,
+         "example": "low"
+        }
+       ],
+       "first": [
+        [
+         "m0",
+         "d0",
+         "low"
+        ],
+        [
+         "m1",
+         "d0",
+         "high"
+        ],
+        [
+         "m2",
+         "d0",
+         "high"
+        ],
+        [
+         "m3",
+         "d0",
+         "high"
+        ],
+        [
+         "m4",
+         "d0",
+         "high"
+        ]
+       ],
+       "kept": 18,
+       "left_out": 0,
+       "belong_to": {}
+      },
+      {
+       "table": "Alarm",
+       "rows": 24,
+       "key": [
+        "id",
+        "Kind"
+       ],
+       "key_by": "user",
+       "different_keys": 24,
+       "used": true,
+       "columns": [
+        {
+         "column": "id",
+         "different": 24,
+         "example": "a0"
+        },
+        {
+         "column": "Machine",
+         "different": 6,
+         "example": "m0"
+        },
+        {
+         "column": "Day",
+         "different": 3,
+         "example": "d0"
+        },
+        {
+         "column": "Kind",
+         "different": 2,
+         "example": "a"
+        },
+        {
+         "column": "Weekday",
+         "different": 3,
+         "example": "d0"
+        }
+       ],
+       "first": [
+        [
+         "a0",
+         "m0",
+         "d0",
+         "a",
+         "d0"
+        ],
+        [
+         "a1",
+         "m1",
+         "d1",
+         "b",
+         "d1"
+        ],
+        [
+         "a2",
+         "m2",
+         "d2",
+         "a",
+         "d2"
+        ],
+        [
+         "a3",
+         "m3",
+         "d0",
+         "b",
+         "d0"
+        ],
+        [
+         "a4",
+         "m4",
+         "d1",
+         "a",
+         "d1"
+        ]
+       ],
+       "kept": 24,
+       "left_out": 0,
+       "belong_to": {}
+      }
+     ],
+     "links": [
+      {
+       "table": "Reading",
+       "columns": [
+        "Machine"
+       ],
+       "references": "Machine",
+       "ref_columns": [
+        "id"
+       ],
+       "by": "stated",
+       "rows": 18,
+       "match": 18,
+       "used": true,
+       "reason": null,
+       "parts": [
+        {
+         "column": "Machine",
+         "ref_column": "id",
+         "different": 6,
+         "found": 6
+        }
+       ],
+       "most_rows": 3,
+       "ask_limit": 18,
+       "ask_limit_column": "Heat",
+       "above_limit": 0
+      },
+      {
+       "table": "Alarm",
+       "columns": [
+        "Machine",
+        "Day"
+       ],
+       "references": "Reading",
+       "ref_columns": [
+        "Machine",
+        "Day"
+       ],
+       "by": "user",
+       "rows": 24,
+       "match": 24,
+       "used": true,
+       "reason": null,
+       "parts": [
+        {
+         "column": "Machine",
+         "ref_column": "Machine",
+         "different": 6,
+         "found": 6
+        },
+        {
+         "column": "Day",
+         "ref_column": "Day",
+         "different": 3,
+         "found": 3
+        }
+       ],
+       "most_rows": 4,
+       "ask_limit": 12,
+       "ask_limit_column": "Weekday",
+       "above_limit": 0
+      }
+     ],
+     "who_is_left_out": [],
+     "columns": [
+      {
+       "table": "Machine",
+       "column": "id",
+       "treat": "leave-out",
+       "reason": "key",
+       "learn": false,
+       "rows": 6,
+       "empty": 0,
+       "different": 6
+      },
+      {
+       "table": "Machine",
+       "column": "Age",
+       "treat": "category",
+       "reason": "values",
+       "learn": true,
+       "rows": 6,
+       "empty": 0,
+       "different": 2,
+       "states": [
+        {
+         "state": "new",
+         "is": "value",
+         "rows": 3
+        },
+        {
+         "state": "old",
+         "is": "value",
+         "rows": 3
+        }
+       ],
+       "can_depend_on": [
+        "Reading.Heat",
+        "Alarm.Weekday"
+       ]
+      },
+      {
+       "table": "Reading",
+       "column": "Machine",
+       "treat": "leave-out",
+       "reason": "link",
+       "learn": false,
+       "rows": 18,
+       "empty": 0,
+       "different": 6
+      },
+      {
+       "table": "Reading",
+       "column": "Day",
+       "treat": "leave-out",
+       "reason": "key",
+       "learn": false,
+       "rows": 18,
+       "empty": 0,
+       "different": 3
+      },
+      {
+       "table": "Reading",
+       "column": "Heat",
+       "treat": "category",
+       "reason": "values",
+       "learn": true,
+       "rows": 18,
+       "empty": 0,
+       "different": 2,
+       "states": [
+        {
+         "state": "high",
+         "is": "value",
+         "rows": 14
+        },
+        {
+         "state": "low",
+         "is": "value",
+         "rows": 4
+        }
+       ],
+       "can_depend_on": [
+        "Machine.Age",
+        "Alarm.Weekday"
+       ]
+      },
+      {
+       "table": "Alarm",
+       "column": "id",
+       "treat": "leave-out",
+       "reason": "key",
+       "learn": false,
+       "rows": 24,
+       "empty": 0,
+       "different": 24
+      },
+      {
+       "table": "Alarm",
+       "column": "Machine",
+       "treat": "leave-out",
+       "reason": "link",
+       "learn": false,
+       "rows": 24,
+       "empty": 0,
+       "different": 6
+      },
+      {
+       "table": "Alarm",
+       "column": "Day",
+       "treat": "leave-out",
+       "reason": "link",
+       "learn": false,
+       "rows": 24,
+       "empty": 0,
+       "different": 3
+      },
+      {
+       "table": "Alarm",
+       "column": "Kind",
+       "treat": "leave-out",
+       "reason": "key",
+       "learn": false,
+       "rows": 24,
+       "empty": 0,
+       "different": 2
+      },
+      {
+       "table": "Alarm",
+       "column": "Weekday",
+       "treat": "category",
+       "reason": "values",
+       "learn": true,
+       "rows": 24,
+       "empty": 0,
+       "different": 3,
+       "states": [
+        {
+         "state": "d0",
+         "is": "value",
+         "rows": 8
+        },
+        {
+         "state": "d1",
+         "is": "value",
+         "rows": 8
+        },
+        {
+         "state": "d2",
+         "is": "value",
+         "rows": 8
+        }
+       ],
+       "can_depend_on": [
+        "Machine.Age",
+        "Reading.Heat"
+       ]
+      }
+     ],
+     "dates": []
+    },
+    "left_out": "table,row,key,reason,why\n"
+   },
+   {
+    "choices": [
+     {
+      "problem": "no-key",
+      "table": "Alarm",
+      "columns": [],
+      "references": null,
+      "choice": "choose-key",
+      "key": [
+       "id"
+      ],
+      "links": [
+       {
+        "columns": [
+         "Machine",
+         "Day"
+        ],
+        "references": "Reading"
+       },
+       {
+        "columns": [
+         "Machine"
+        ],
+        "references": "Machine"
+       }
+      ]
+     }
+    ],
+    "check": {
+     "v": 1,
+     "source": "alarms-copy",
+     "keys_from": "database.json",
+     "inputs": {
+      "Alarm.csv": "",
+      "Machine.csv": "",
+      "Reading.csv": "",
+      "database.json": ""
+     },
+     "ready": true,
+     "to_settle": [],
+     "files_not_read": [],
+     "files_not_listed": [],
+     "problems": [],
+     "choices_not_used": [],
+     "tables": [
+      {
+       "table": "Machine",
+       "rows": 6,
+       "key": [
+        "id"
+       ],
+       "key_by": "stated",
+       "different_keys": 6,
+       "used": true,
+       "columns": [
+        {
+         "column": "id",
+         "different": 6,
+         "example": "m0"
+        },
+        {
+         "column": "Age",
+         "different": 2,
+         "example": "new"
+        }
+       ],
+       "first": [
+        [
+         "m0",
+         "new"
+        ],
+        [
+         "m1",
+         "old"
+        ],
+        [
+         "m2",
+         "new"
+        ],
+        [
+         "m3",
+         "old"
+        ],
+        [
+         "m4",
+         "new"
+        ]
+       ],
+       "kept": 6,
+       "left_out": 0,
+       "belong_to": {}
+      },
+      {
+       "table": "Reading",
+       "rows": 18,
+       "key": [
+        "Machine",
+        "Day"
+       ],
+       "key_by": "stated",
+       "different_keys": 18,
+       "used": true,
+       "columns": [
+        {
+         "column": "Machine",
+         "different": 6,
+         "example": "m0"
+        },
+        {
+         "column": "Day",
+         "different": 3,
+         "example": "d0"
+        },
+        {
+         "column": "Heat",
+         "different": 2,
+         "example": "low"
+        }
+       ],
+       "first": [
+        [
+         "m0",
+         "d0",
+         "low"
+        ],
+        [
+         "m1",
+         "d0",
+         "high"
+        ],
+        [
+         "m2",
+         "d0",
+         "high"
+        ],
+        [
+         "m3",
+         "d0",
+         "high"
+        ],
+        [
+         "m4",
+         "d0",
+         "high"
+        ]
+       ],
+       "kept": 18,
+       "left_out": 0,
+       "belong_to": {}
+      },
+      {
+       "table": "Alarm",
+       "rows": 24,
+       "key": [
+        "id"
+       ],
+       "key_by": "user",
+       "different_keys": 24,
+       "used": true,
+       "columns": [
+        {
+         "column": "id",
+         "different": 24,
+         "example": "a0"
+        },
+        {
+         "column": "Machine",
+         "different": 6,
+         "example": "m0"
+        },
+        {
+         "column": "Day",
+         "different": 3,
+         "example": "d0"
+        },
+        {
+         "column": "Kind",
+         "different": 2,
+         "example": "a"
+        },
+        {
+         "column": "Weekday",
+         "different": 3,
+         "example": "d0"
+        }
+       ],
+       "first": [
+        [
+         "a0",
+         "m0",
+         "d0",
+         "a",
+         "d0"
+        ],
+        [
+         "a1",
+         "m1",
+         "d1",
+         "b",
+         "d1"
+        ],
+        [
+         "a2",
+         "m2",
+         "d2",
+         "a",
+         "d2"
+        ],
+        [
+         "a3",
+         "m3",
+         "d0",
+         "b",
+         "d0"
+        ],
+        [
+         "a4",
+         "m4",
+         "d1",
+         "a",
+         "d1"
+        ]
+       ],
+       "kept": 24,
+       "left_out": 0,
+       "belong_to": {}
+      }
+     ],
+     "links": [
+      {
+       "table": "Reading",
+       "columns": [
+        "Machine"
+       ],
+       "references": "Machine",
+       "ref_columns": [
+        "id"
+       ],
+       "by": "stated",
+       "rows": 18,
+       "match": 18,
+       "used": true,
+       "reason": null,
+       "parts": [
+        {
+         "column": "Machine",
+         "ref_column": "id",
+         "different": 6,
+         "found": 6
+        }
+       ],
+       "most_rows": 3,
+       "ask_limit": 18,
+       "ask_limit_column": "Heat",
+       "above_limit": 0
+      },
+      {
+       "table": "Alarm",
+       "columns": [
+        "Machine",
+        "Day"
+       ],
+       "references": "Reading",
+       "ref_columns": [
+        "Machine",
+        "Day"
+       ],
+       "by": "user",
+       "rows": 24,
+       "match": 24,
+       "used": true,
+       "reason": null,
+       "parts": [
+        {
+         "column": "Machine",
+         "ref_column": "Machine",
+         "different": 6,
+         "found": 6
+        },
+        {
+         "column": "Day",
+         "ref_column": "Day",
+         "different": 3,
+         "found": 3
+        }
+       ],
+       "most_rows": 4,
+       "ask_limit": 12,
+       "ask_limit_column": "Weekday",
+       "above_limit": 0
+      },
+      {
+       "table": "Alarm",
+       "columns": [
+        "Machine"
+       ],
+       "references": "Machine",
+       "ref_columns": [
+        "id"
+       ],
+       "by": "user",
+       "rows": 24,
+       "match": 24,
+       "used": true,
+       "reason": null,
+       "parts": [
+        {
+         "column": "Machine",
+         "ref_column": "id",
+         "different": 6,
+         "found": 6
+        }
+       ],
+       "most_rows": 4,
+       "ask_limit": 12,
+       "ask_limit_column": "Weekday",
+       "above_limit": 0
+      }
+     ],
+     "who_is_left_out": [],
+     "columns": [
+      {
+       "table": "Machine",
+       "column": "id",
+       "treat": "leave-out",
+       "reason": "key",
+       "learn": false,
+       "rows": 6,
+       "empty": 0,
+       "different": 6
+      },
+      {
+       "table": "Machine",
+       "column": "Age",
+       "treat": "category",
+       "reason": "values",
+       "learn": true,
+       "rows": 6,
+       "empty": 0,
+       "different": 2,
+       "states": [
+        {
+         "state": "new",
+         "is": "value",
+         "rows": 3
+        },
+        {
+         "state": "old",
+         "is": "value",
+         "rows": 3
+        }
+       ],
+       "can_depend_on": [
+        "Reading.Heat",
+        "Alarm.Kind",
+        "Alarm.Weekday"
+       ]
+      },
+      {
+       "table": "Reading",
+       "column": "Machine",
+       "treat": "leave-out",
+       "reason": "link",
+       "learn": false,
+       "rows": 18,
+       "empty": 0,
+       "different": 6
+      },
+      {
+       "table": "Reading",
+       "column": "Day",
+       "treat": "leave-out",
+       "reason": "key",
+       "learn": false,
+       "rows": 18,
+       "empty": 0,
+       "different": 3
+      },
+      {
+       "table": "Reading",
+       "column": "Heat",
+       "treat": "category",
+       "reason": "values",
+       "learn": true,
+       "rows": 18,
+       "empty": 0,
+       "different": 2,
+       "states": [
+        {
+         "state": "high",
+         "is": "value",
+         "rows": 14
+        },
+        {
+         "state": "low",
+         "is": "value",
+         "rows": 4
+        }
+       ],
+       "can_depend_on": [
+        "Machine.Age",
+        "Alarm.Kind",
+        "Alarm.Weekday"
+       ]
+      },
+      {
+       "table": "Alarm",
+       "column": "id",
+       "treat": "leave-out",
+       "reason": "key",
+       "learn": false,
+       "rows": 24,
+       "empty": 0,
+       "different": 24
+      },
+      {
+       "table": "Alarm",
+       "column": "Machine",
+       "treat": "leave-out",
+       "reason": "link",
+       "learn": false,
+       "rows": 24,
+       "empty": 0,
+       "different": 6
+      },
+      {
+       "table": "Alarm",
+       "column": "Day",
+       "treat": "leave-out",
+       "reason": "link",
+       "learn": false,
+       "rows": 24,
+       "empty": 0,
+       "different": 3
+      },
+      {
+       "table": "Alarm",
+       "column": "Kind",
+       "treat": "category",
+       "reason": "values",
+       "learn": true,
+       "rows": 24,
+       "empty": 0,
+       "different": 2,
+       "states": [
+        {
+         "state": "a",
+         "is": "value",
+         "rows": 12
+        },
+        {
+         "state": "b",
+         "is": "value",
+         "rows": 12
+        }
+       ],
+       "can_depend_on": [
+        "Machine.Age",
+        "Reading.Heat",
+        "Alarm.Weekday"
+       ]
+      },
+      {
+       "table": "Alarm",
+       "column": "Weekday",
+       "treat": "category",
+       "reason": "values",
+       "learn": true,
+       "rows": 24,
+       "empty": 0,
+       "different": 3,
+       "states": [
+        {
+         "state": "d0",
+         "is": "value",
+         "rows": 8
+        },
+        {
+         "state": "d1",
+         "is": "value",
+         "rows": 8
+        },
+        {
+         "state": "d2",
+         "is": "value",
+         "rows": 8
+        }
+       ],
+       "can_depend_on": [
+        "Machine.Age",
+        "Reading.Heat",
+        "Alarm.Kind"
+       ]
+      }
+     ],
+     "dates": []
+    },
+    "left_out": "table,row,key,reason,why\n"
+   }
+  ]
+ },
+ "alarms-broken": {
+  "files": [
+   "Alarm.csv",
+   "Machine.csv",
+   "Reading.csv",
+   "database.json"
+  ],
+  "answers": [
+   {
+    "choices": [],
+    "check": {
+     "v": 1,
+     "source": "alarms-broken",
+     "keys_from": "database.json",
+     "inputs": {
+      "Alarm.csv": "",
+      "Reading.csv": "",
+      "database.json": ""
+     },
+     "ready": false,
+     "to_settle": [
+      "Machine.csv: line 4: the line has 3 cells and the header has 2"
+     ],
+     "files_not_read": [
+      {
+       "file": "Machine.csv",
+       "line": 4,
+       "reason": "the line has 3 cells and the header has 2",
+       "why": {
+        "code": "cells",
+        "cells": 3,
+        "header": 2
+       }
+      }
+     ],
+     "files_not_listed": [],
+     "problems": [],
+     "choices_not_used": [],
+     "tables": [
+      {
+       "table": "Reading",
+       "rows": 18,
+       "key": [
+        "Machine",
+        "Day"
+       ],
+       "key_by": "stated",
+       "different_keys": 18,
+       "used": true,
+       "columns": [
+        {
+         "column": "Machine",
+         "different": 6,
+         "example": "m0"
+        },
+        {
+         "column": "Day",
+         "different": 3,
+         "example": "d0"
+        },
+        {
+         "column": "Heat",
+         "different": 2,
+         "example": "low"
+        }
+       ],
+       "first": [
+        [
+         "m0",
+         "d0",
+         "low"
+        ],
+        [
+         "m1",
+         "d0",
+         "high"
+        ],
+        [
+         "m2",
+         "d0",
+         "high"
+        ],
+        [
+         "m3",
+         "d0",
+         "high"
+        ],
+        [
+         "m4",
+         "d0",
+         "high"
+        ]
+       ],
+       "kept": 18,
+       "left_out": 0,
+       "belong_to": {}
+      },
+      {
+       "table": "Alarm",
+       "rows": 24,
+       "key": [
+        "id"
+       ],
+       "key_by": "stated",
+       "different_keys": 24,
+       "used": true,
+       "columns": [
+        {
+         "column": "id",
+         "different": 24,
+         "example": "a0"
+        },
+        {
+         "column": "Machine",
+         "different": 6,
+         "example": "m0"
+        },
+        {
+         "column": "Day",
+         "different": 3,
+         "example": "d0"
+        },
+        {
+         "column": "Kind",
+         "different": 2,
+         "example": "a"
+        }
+       ],
+       "first": [
+        [
+         "a0",
+         "m0",
+         "d0",
+         "a"
+        ],
+        [
+         "a1",
+         "m1",
+         "d1",
+         "b"
+        ],
+        [
+         "a2",
+         "m2",
+         "d2",
+         "a"
+        ],
+        [
+         "a3",
+         "m3",
+         "d0",
+         "b"
+        ],
+        [
+         "a4",
+         "m4",
+         "d1",
+         "a"
+        ]
+       ],
+       "kept": 24,
+       "left_out": 0,
+       "belong_to": {}
+      }
+     ],
+     "links": [
+      {
+       "table": "Reading",
+       "columns": [
+        "Machine"
+       ],
+       "references": "Machine",
+       "ref_columns": [],
+       "by": "stated",
+       "rows": 18,
+       "match": null,
+       "used": false,
+       "reason": "table Machine couldn't be read",
+       "why": {
+        "code": "table-not-read",
+        "table": "Machine"
+       }
+      },
+      {
+       "table": "Alarm",
+       "columns": [
+        "Machine",
+        "Day"
+       ],
+       "references": "Reading",
+       "ref_columns": [
+        "Machine",
+        "Day"
+       ],
+       "by": "stated",
+       "rows": 24,
+       "match": 24,
+       "used": true,
+       "reason": null,
+       "parts": [
+        {
+         "column": "Machine",
+         "ref_column": "Machine",
+         "different": 6,
+         "found": 6
+        },
+        {
+         "column": "Day",
+         "ref_column": "Day",
+         "different": 3,
+         "found": 3
+        }
+       ],
+       "most_rows": 4
+      }
+     ],
+     "who_is_left_out": [],
+     "columns": [],
+     "dates": []
+    },
+    "left_out": "table,row,key,reason,why\n"
+   }
+  ]
+ },
+ "alarms-less": {
+  "files": [
+   "Alarm.csv",
+   "Machine.csv",
+   "Reading.csv",
+   "database.json"
+  ],
+  "answers": [
+   {
+    "choices": [],
+    "check": {
+     "v": 1,
+     "source": "alarms-less",
+     "keys_from": "database.json",
+     "inputs": {
+      "Alarm.csv": "",
+      "Machine.csv": "",
+      "Reading.csv": "",
+      "database.json": ""
+     },
+     "ready": true,
+     "to_settle": [],
+     "files_not_read": [],
+     "files_not_listed": [],
+     "problems": [],
+     "choices_not_used": [],
+     "tables": [
+      {
+       "table": "Machine",
+       "rows": 6,
+       "key": [
+        "id"
+       ],
+       "key_by": "stated",
+       "different_keys": 6,
+       "used": true,
+       "columns": [
+        {
+         "column": "id",
+         "different": 6,
+         "example": "m0"
+        },
+        {
+         "column": "Age",
+         "different": 2,
+         "example": "new"
+        }
+       ],
+       "first": [
+        [
+         "m0",
+         "new"
+        ],
+        [
+         "m1",
+         "old"
+        ],
+        [
+         "m2",
+         "new"
+        ],
+        [
+         "m3",
+         "old"
+        ],
+        [
+         "m4",
+         "new"
+        ]
+       ],
+       "kept": 6,
+       "left_out": 0,
+       "belong_to": {}
+      },
+      {
+       "table": "Reading",
+       "rows": 18,
+       "key": [
+        "Machine",
+        "Day"
+       ],
+       "key_by": "stated",
+       "different_keys": 18,
+       "used": true,
+       "columns": [
+        {
+         "column": "Machine",
+         "different": 6,
+         "example": "m0"
+        },
+        {
+         "column": "Day",
+         "different": 3,
+         "example": "d0"
+        },
+        {
+         "column": "Heat",
+         "different": 2,
+         "example": "low"
+        }
+       ],
+       "first": [
+        [
+         "m0",
+         "d0",
+         "low"
+        ],
+        [
+         "m1",
+         "d0",
+         "high"
+        ],
+        [
+         "m2",
+         "d0",
+         "high"
+        ],
+        [
+         "m3",
+         "d0",
+         "high"
+        ],
+        [
+         "m4",
+         "d0",
+         "high"
+        ]
+       ],
+       "kept": 18,
+       "left_out": 0,
+       "belong_to": {}
+      },
+      {
+       "table": "Alarm",
+       "rows": 24,
+       "key": [
+        "id"
+       ],
+       "key_by": "stated",
+       "different_keys": 24,
+       "used": true,
+       "columns": [
+        {
+         "column": "id",
+         "different": 24,
+         "example": "a0"
+        },
+        {
+         "column": "Machine",
+         "different": 6,
+         "example": "m0"
+        },
+        {
+         "column": "Level",
+         "different": 2,
+         "example": "x"
+        }
+       ],
+       "first": [
+        [
+         "a0",
+         "m0",
+         "x"
+        ],
+        [
+         "a1",
+         "m1",
+         "y"
+        ],
+        [
+         "a2",
+         "m2",
+         "x"
+        ],
+        [
+         "a3",
+         "m3",
+         "y"
+        ],
+        [
+         "a4",
+         "m4",
+         "x"
+        ]
+       ],
+       "kept": 24,
+       "left_out": 0,
+       "belong_to": {}
+      }
+     ],
+     "links": [
+      {
+       "table": "Reading",
+       "columns": [
+        "Machine"
+       ],
+       "references": "Machine",
+       "ref_columns": [
+        "id"
+       ],
+       "by": "stated",
+       "rows": 18,
+       "match": 18,
+       "used": true,
+       "reason": null,
+       "parts": [
+        {
+         "column": "Machine",
+         "ref_column": "id",
+         "different": 6,
+         "found": 6
+        }
+       ],
+       "most_rows": 3,
+       "ask_limit": 18,
+       "ask_limit_column": "Heat",
+       "above_limit": 0
+      }
+     ],
+     "who_is_left_out": [],
+     "columns": [
+      {
+       "table": "Machine",
+       "column": "id",
+       "treat": "leave-out",
+       "reason": "key",
+       "learn": false,
+       "rows": 6,
+       "empty": 0,
+       "different": 6
+      },
+      {
+       "table": "Machine",
+       "column": "Age",
+       "treat": "category",
+       "reason": "values",
+       "learn": true,
+       "rows": 6,
+       "empty": 0,
+       "different": 2,
+       "states": [
+        {
+         "state": "new",
+         "is": "value",
+         "rows": 3
+        },
+        {
+         "state": "old",
+         "is": "value",
+         "rows": 3
+        }
+       ],
+       "can_depend_on": [
+        "Reading.Heat"
+       ]
+      },
+      {
+       "table": "Reading",
+       "column": "Machine",
+       "treat": "leave-out",
+       "reason": "link",
+       "learn": false,
+       "rows": 18,
+       "empty": 0,
+       "different": 6
+      },
+      {
+       "table": "Reading",
+       "column": "Day",
+       "treat": "leave-out",
+       "reason": "key",
+       "learn": false,
+       "rows": 18,
+       "empty": 0,
+       "different": 3
+      },
+      {
+       "table": "Reading",
+       "column": "Heat",
+       "treat": "category",
+       "reason": "values",
+       "learn": true,
+       "rows": 18,
+       "empty": 0,
+       "different": 2,
+       "states": [
+        {
+         "state": "high",
+         "is": "value",
+         "rows": 14
+        },
+        {
+         "state": "low",
+         "is": "value",
+         "rows": 4
+        }
+       ],
+       "can_depend_on": [
+        "Machine.Age"
+       ]
+      },
+      {
+       "table": "Alarm",
+       "column": "id",
+       "treat": "leave-out",
+       "reason": "key",
+       "learn": false,
+       "rows": 24,
+       "empty": 0,
+       "different": 24
+      },
+      {
+       "table": "Alarm",
+       "column": "Machine",
+       "treat": "category",
+       "reason": "values",
+       "learn": true,
+       "rows": 24,
+       "empty": 0,
+       "different": 6,
+       "states": [
+        {
+         "state": "m0",
+         "is": "value",
+         "rows": 4
+        },
+        {
+         "state": "m1",
+         "is": "value",
+         "rows": 4
+        },
+        {
+         "state": "m2",
+         "is": "value",
+         "rows": 4
+        },
+        {
+         "state": "m3",
+         "is": "value",
+         "rows": 4
+        },
+        {
+         "state": "m4",
+         "is": "value",
+         "rows": 4
+        },
+        {
+         "state": "m5",
+         "is": "value",
+         "rows": 4
+        }
+       ],
+       "can_depend_on": [
+        "Alarm.Level"
+       ]
+      },
+      {
+       "table": "Alarm",
+       "column": "Level",
+       "treat": "category",
+       "reason": "values",
+       "learn": true,
+       "rows": 24,
+       "empty": 0,
+       "different": 2,
+       "states": [
+        {
+         "state": "x",
+         "is": "value",
+         "rows": 12
+        },
+        {
+         "state": "y",
+         "is": "value",
+         "rows": 12
+        }
+       ],
+       "can_depend_on": [
+        "Alarm.Machine"
+       ]
+      }
+     ],
+     "dates": []
+    },
+    "left_out": "table,row,key,reason,why\n"
+   },
+   {
+    "choices": [
+     {
+      "problem": "no-key",
+      "table": "Alarm",
+      "columns": [],
+      "references": null,
+      "choice": "choose-key",
+      "key": [
+       "id"
+      ],
+      "links": []
+     }
+    ],
+    "check": {
+     "v": 1,
+     "source": "alarms-less",
+     "keys_from": "database.json",
+     "inputs": {
+      "Alarm.csv": "",
+      "Machine.csv": "",
+      "Reading.csv": "",
+      "database.json": ""
+     },
+     "ready": true,
+     "to_settle": [],
+     "files_not_read": [],
+     "files_not_listed": [],
+     "problems": [],
+     "choices_not_used": [],
+     "tables": [
+      {
+       "table": "Machine",
+       "rows": 6,
+       "key": [
+        "id"
+       ],
+       "key_by": "stated",
+       "different_keys": 6,
+       "used": true,
+       "columns": [
+        {
+         "column": "id",
+         "different": 6,
+         "example": "m0"
+        },
+        {
+         "column": "Age",
+         "different": 2,
+         "example": "new"
+        }
+       ],
+       "first": [
+        [
+         "m0",
+         "new"
+        ],
+        [
+         "m1",
+         "old"
+        ],
+        [
+         "m2",
+         "new"
+        ],
+        [
+         "m3",
+         "old"
+        ],
+        [
+         "m4",
+         "new"
+        ]
+       ],
+       "kept": 6,
+       "left_out": 0,
+       "belong_to": {}
+      },
+      {
+       "table": "Reading",
+       "rows": 18,
+       "key": [
+        "Machine",
+        "Day"
+       ],
+       "key_by": "stated",
+       "different_keys": 18,
+       "used": true,
+       "columns": [
+        {
+         "column": "Machine",
+         "different": 6,
+         "example": "m0"
+        },
+        {
+         "column": "Day",
+         "different": 3,
+         "example": "d0"
+        },
+        {
+         "column": "Heat",
+         "different": 2,
+         "example": "low"
+        }
+       ],
+       "first": [
+        [
+         "m0",
+         "d0",
+         "low"
+        ],
+        [
+         "m1",
+         "d0",
+         "high"
+        ],
+        [
+         "m2",
+         "d0",
+         "high"
+        ],
+        [
+         "m3",
+         "d0",
+         "high"
+        ],
+        [
+         "m4",
+         "d0",
+         "high"
+        ]
+       ],
+       "kept": 18,
+       "left_out": 0,
+       "belong_to": {}
+      },
+      {
+       "table": "Alarm",
+       "rows": 24,
+       "key": [
+        "id"
+       ],
+       "key_by": "user",
+       "different_keys": 24,
+       "used": true,
+       "columns": [
+        {
+         "column": "id",
+         "different": 24,
+         "example": "a0"
+        },
+        {
+         "column": "Machine",
+         "different": 6,
+         "example": "m0"
+        },
+        {
+         "column": "Level",
+         "different": 2,
+         "example": "x"
+        }
+       ],
+       "first": [
+        [
+         "a0",
+         "m0",
+         "x"
+        ],
+        [
+         "a1",
+         "m1",
+         "y"
+        ],
+        [
+         "a2",
+         "m2",
+         "x"
+        ],
+        [
+         "a3",
+         "m3",
+         "y"
+        ],
+        [
+         "a4",
+         "m4",
+         "x"
+        ]
+       ],
+       "kept": 24,
+       "left_out": 0,
+       "belong_to": {}
+      }
+     ],
+     "links": [
+      {
+       "table": "Reading",
+       "columns": [
+        "Machine"
+       ],
+       "references": "Machine",
+       "ref_columns": [
+        "id"
+       ],
+       "by": "stated",
+       "rows": 18,
+       "match": 18,
+       "used": true,
+       "reason": null,
+       "parts": [
+        {
+         "column": "Machine",
+         "ref_column": "id",
+         "different": 6,
+         "found": 6
+        }
+       ],
+       "most_rows": 3,
+       "ask_limit": 18,
+       "ask_limit_column": "Heat",
+       "above_limit": 0
+      }
+     ],
+     "who_is_left_out": [],
+     "columns": [
+      {
+       "table": "Machine",
+       "column": "id",
+       "treat": "leave-out",
+       "reason": "key",
+       "learn": false,
+       "rows": 6,
+       "empty": 0,
+       "different": 6
+      },
+      {
+       "table": "Machine",
+       "column": "Age",
+       "treat": "category",
+       "reason": "values",
+       "learn": true,
+       "rows": 6,
+       "empty": 0,
+       "different": 2,
+       "states": [
+        {
+         "state": "new",
+         "is": "value",
+         "rows": 3
+        },
+        {
+         "state": "old",
+         "is": "value",
+         "rows": 3
+        }
+       ],
+       "can_depend_on": [
+        "Reading.Heat"
+       ]
+      },
+      {
+       "table": "Reading",
+       "column": "Machine",
+       "treat": "leave-out",
+       "reason": "link",
+       "learn": false,
+       "rows": 18,
+       "empty": 0,
+       "different": 6
+      },
+      {
+       "table": "Reading",
+       "column": "Day",
+       "treat": "leave-out",
+       "reason": "key",
+       "learn": false,
+       "rows": 18,
+       "empty": 0,
+       "different": 3
+      },
+      {
+       "table": "Reading",
+       "column": "Heat",
+       "treat": "category",
+       "reason": "values",
+       "learn": true,
+       "rows": 18,
+       "empty": 0,
+       "different": 2,
+       "states": [
+        {
+         "state": "high",
+         "is": "value",
+         "rows": 14
+        },
+        {
+         "state": "low",
+         "is": "value",
+         "rows": 4
+        }
+       ],
+       "can_depend_on": [
+        "Machine.Age"
+       ]
+      },
+      {
+       "table": "Alarm",
+       "column": "id",
+       "treat": "leave-out",
+       "reason": "key",
+       "learn": false,
+       "rows": 24,
+       "empty": 0,
+       "different": 24
+      },
+      {
+       "table": "Alarm",
+       "column": "Machine",
+       "treat": "category",
+       "reason": "values",
+       "learn": true,
+       "rows": 24,
+       "empty": 0,
+       "different": 6,
+       "states": [
+        {
+         "state": "m0",
+         "is": "value",
+         "rows": 4
+        },
+        {
+         "state": "m1",
+         "is": "value",
+         "rows": 4
+        },
+        {
+         "state": "m2",
+         "is": "value",
+         "rows": 4
+        },
+        {
+         "state": "m3",
+         "is": "value",
+         "rows": 4
+        },
+        {
+         "state": "m4",
+         "is": "value",
+         "rows": 4
+        },
+        {
+         "state": "m5",
+         "is": "value",
+         "rows": 4
+        }
+       ],
+       "can_depend_on": [
+        "Alarm.Level"
+       ]
+      },
+      {
+       "table": "Alarm",
+       "column": "Level",
+       "treat": "category",
+       "reason": "values",
+       "learn": true,
+       "rows": 24,
+       "empty": 0,
+       "different": 2,
+       "states": [
+        {
+         "state": "x",
+         "is": "value",
+         "rows": 12
+        },
+        {
+         "state": "y",
+         "is": "value",
+         "rows": 12
+        }
+       ],
+       "can_depend_on": [
+        "Alarm.Machine"
+       ]
+      }
+     ],
+     "dates": []
+    },
+    "left_out": "table,row,key,reason,why\n"
+   }
+  ]
+ },
  "columns": {
   "files": [
    "Flight.csv",

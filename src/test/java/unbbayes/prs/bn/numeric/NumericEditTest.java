@@ -293,6 +293,32 @@ public class NumericEditTest {
 		assertArrayEquals(new float[] { 0.1f, 0.9f, 0.8f, 0.2f }, table(y), 0);
 	}
 
+	/** A table that says the same for every bin, such as one nobody filled in yet, holds no bins: it follows them, undo included. */
+	@Test
+	public void aTableThatIsTheSameForAllBinsFollowsThem() {
+		ProbabilisticNode x = number("X", "normal(0, 1)", 2);
+		ProbabilisticNode w = number("W", "normal(0, 1)", 2);
+		ProbabilisticNode d = written("D", YES_NO, new float[] { 0.5f, 0.5f });
+		NumericEdit.update(network, "First", null);
+		// it depends on D and on W, and not on X, which is between them
+		float[] small = { 0.1f, 0.9f, 0.2f, 0.8f, 0.1f, 0.9f, 0.2f, 0.8f, 0.3f, 0.7f, 0.4f, 0.6f, 0.3f, 0.7f, 0.4f, 0.6f };
+		ProbabilisticNode y = written("Y", YES_NO, small, d, x, w);
+		NumericEdit edit = change(x, real("normal(0, 1)", NONE, 3));
+		float[] large = { 0.1f, 0.9f, 0.2f, 0.8f, 0.1f, 0.9f, 0.2f, 0.8f, 0.1f, 0.9f, 0.2f, 0.8f,
+				0.3f, 0.7f, 0.4f, 0.6f, 0.3f, 0.7f, 0.4f, 0.6f, 0.3f, 0.7f, 0.4f, 0.6f };
+		assertEquals(3, x.getStatesSize());
+		assertArrayEquals(large, table(y), 0);
+		edit.undo();
+		assertEquals(2, x.getStatesSize());
+		assertArrayEquals(small, table(y), 0);
+		edit.redo();
+		assertArrayEquals(large, table(y), 0);
+		change(x, real("normal(5, 1)", NONE, 3)); // as many bins, at other places
+		assertArrayEquals(large, table(y), 0);
+		assertTrue(refused(() -> change(w, real("normal(0, 1)", NONE, 3))).contains("the table of Y"));
+		assertArrayEquals(large, table(y), 0);
+	}
+
 	/** From the review: whole numbers get as many bins as the tables above leave values for. Nobody asked for another number. */
 	@Test
 	public void aHandWrittenTableHoldsWholeNumbers() {
@@ -307,6 +333,8 @@ public class NumericEditTest {
 			BinEdges held = edges(x);
 			float[] cells = new float[2 * held.getBinCount()];
 			Arrays.fill(cells, 0.5f);
+			cells[0] = 0.4f; // a table that is the same for all bins would hold none
+			cells[1] = 0.6f;
 			each.written("Y", YES_NO, cells, x);
 			set(d.getProbabilityFunction(), prior[1], 1 - prior[1]);
 			assertNull("only a table that the bins no longer follow", NumericEdit.update(each.network, "Table", null));

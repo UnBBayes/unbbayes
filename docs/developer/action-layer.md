@@ -142,6 +142,7 @@ those folders (after resolving symbolic links). `setMaxNodes`, `setMaxStates` an
 | `set_cpt_noisy_or` | `node`, `state`, `causes`, `leak` | Fills the table of a two-state node with noisy-OR, from one number per cause (a parent in one state) and a leak. | yes |
 | `suggest_cpt` | `node`, `probabilities` or `rows`, `normalize` | Checks a whole table like `set_cpt` and returns it marked `suggested`, without writing it: the assistant offers numbers this way before asking the user (#919). | read-only |
 | `set_cpt_from_counts` | `node`, `counts`, `prior_weight`, `reference` | Sets the table from counts (`{given, state, count}`, e.g. a SQL `GROUP BY`), optionally with pseudo-cases spread as the current table. Records `source: data` and the counts behind each row; lists rows with no counts. | yes |
+| `set_distribution` | `node`, `distribution`, `type`, `unit`, `bins`, `edges` | With `type`, makes a chance node a number (#2803): its states become bins. Without it, calculates the table of a node with states from its parents. For a node that is a number already, what is left out stays. The language is in the [design](../design/lpd2.md). Refuses a change that gives any number more bins than the session's limit on states, also through the limits and intervals in the text, and a change that would move the bins under a child's hand-written table. | yes |
 | `compile` | — | Checks the network (cycles, tables, size) and builds the junction tree. | read-only |
 | `junction_tree` | — | Compiles with the log on and returns the desktop's compilation log (#965) and the junction tree: cliques and separators with their nodes and table sizes. Log cut at 200,000 characters. | read-only |
 | `set_evidence` | `evidence` | Keeps findings for later queries; refuses impossible evidence. | — |
@@ -236,6 +237,7 @@ A finding can also be a conditional likelihood (#966): `{"conditional": [{"given
 combination of the given nodes' states. As in the desktop's dialog, it becomes a virtual node whose
 parents are the node and the given nodes, so they must share a clique of the junction tree (e.g. the
 node's parents); weights above 1 are divided by their sum.
+For a node that is a number, a finding is also its value, `{"value": 75}`, or a range, `{"range": [70, 80]}` (`null` for an open end).
 
 **Error codes**: `invalid_arguments`, `unknown_action`, `no_network`, `unknown_node`,
 `unknown_state`, `duplicate_name`, `arc_exists`, `unknown_arc`, `would_create_cycle`,

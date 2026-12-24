@@ -167,7 +167,7 @@ final class Inverses {
 	 */
 	static JSONObject forRemoveNode(Node node) {
 		if (NumericNodes.part(node) != null) {
-			return null; // no action sets a distribution yet
+			return null; // undo gives it back; its bins, which its children's tables may need, aren't in any call
 		}
 		List<JSONObject> calls = new ArrayList<JSONObject>();
 		JSONObject add = new JSONObject().put("name", node.getName())
