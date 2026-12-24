@@ -7,7 +7,8 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * Something about a request that a person should know before the run. A window writes its own sentence from the parts;
+ * Something that a person should know about a request before the run, or about a change in a
+ * {@link ReviewModel}. A window writes its own sentence from the parts;
  * {@link #toString()} is English, for programs.
  * <p>
  * <b>Preview: may change until Learning 2.0.</b>
@@ -45,7 +46,11 @@ public final class LearningProblem {
 		/** The order for K2 leaves out these variables. */
 		ORDER_INCOMPLETE(true, "The order leaves out these variables"),
 		/** The order for K2 puts the second variable before the first, but the facts need the first one earlier. */
-		ORDER_AGAINST_KNOWLEDGE(true, "The order goes against what is already known: the first must come before the second");
+		ORDER_AGAINST_KNOWLEDGE(true, "The order goes against what is already known: the first must come before the second"),
+		/** A change in the review, for example this arc, goes against a fact. The fact has to go first. */
+		CHANGE_AGAINST_KNOWLEDGE(false, "This change goes against what is already known"),
+		/** A change in the review would close a circle through these variables. */
+		CHANGE_CLOSES_CIRCLE(false, "This change would close a circle");
 
 		private final boolean stopsRun;
 		private final String english;
