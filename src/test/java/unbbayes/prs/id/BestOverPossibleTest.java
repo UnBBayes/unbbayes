@@ -7,6 +7,7 @@ import static org.junit.Assert.fail;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
@@ -19,6 +20,7 @@ import unbbayes.prs.Edge;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.IRandomVariable;
 import unbbayes.prs.bn.ImpossibleEvidenceException;
+import unbbayes.prs.bn.JunctionTree;
 import unbbayes.prs.bn.JunctionTreeAlgorithm;
 import unbbayes.prs.bn.PotentialTable;
 import unbbayes.prs.bn.ProbabilisticNetwork;
@@ -109,6 +111,96 @@ public class BestOverPossibleTest {
 	}
 
 	/**
+	 * D0, D1 and D2 in a row, each with an arc only from the one before, so that the junction tree has two cliques. The findings are
+	 * impossible with D1 = a and D2 = a. So D1 = a goes with D2 = b: -10 - 3 or -20 - 3. D1 = b goes with D2 = a: -15 - 2 or -25 - 2.
+	 */
+	@Test
+	public void threeDecisionsInARow() throws Exception {
+		for (int more : new int[] { 0, 40 }) { // positive utilities had wrong numbers too
+			setUp();
+			DecisionNode d0 = add(new DecisionNode(), "D0", 2);
+			DecisionNode d1 = add(new DecisionNode(), "D1", 2, d0);
+			DecisionNode d2 = add(new DecisionNode(), "D2", 2, d1);
+			ProbabilisticNode seen = add(new ProbabilisticNode(), "F", 2, d1, d2);
+			set(seen, 0, 1, .5, .5, .5, .5, .5, .5);
+			set(add(new UtilityNode(), "U0", 0, d0, d1), more - 10, more - 20, more - 15, more - 25);
+			set(add(new UtilityNode(), "U1", 0, d1, d2), -1, -2, -3, -5);
+			observeFirstStates(seen);
+			assertEquals(2, net.getJunctionTree().getCliques().size());
+			assertArrayEquals(new double[] { more - 13, more - 23 }, numbers(d0), 1e-4);
+			assertArrayEquals(new double[] { more - 13, more - 17 }, numbers(d1), 1e-4);
+			assertArrayEquals("a: only with D1 = b", new double[] { more - 17, more - 13 }, numbers(d2), 1e-4);
+
+			net.initialize(); // without the evidence, D2 = a is possible again
+			assertArrayEquals(new double[] { more - 11, more - 21 }, numbers(d0), 1e-4);
+			assertArrayEquals(new double[] { more - 11, more - 17 }, numbers(d1), 1e-4);
+		}
+	}
+
+	/** Two to five decisions in a row, with a utility and a finding on each two neighbours, against adding up all combinations. */
+	@Test
+	public void randomRows() throws Exception {
+		int withImpossible = 0;
+		for (int run = 0; run < 400; run++) {
+			Random random = new Random(run);
+			setUp();
+			int count = 2 + run % 4;
+			DecisionNode[] row = new DecisionNode[count];
+			ProbabilisticNode[] seen = new ProbabilisticNode[count - 1];
+			UtilityNode[] utilities = new UtilityNode[count - 1];
+			for (int i = 0; i < count; i++) {
+				row[i] = i == 0 ? add(new DecisionNode(), "D0", 2) : add(new DecisionNode(), "D" + i, 2, row[i - 1]);
+			}
+			for (int i = 0; i < count - 1; i++) {
+				seen[i] = add(new ProbabilisticNode(), "F" + i, 2, row[i], row[i + 1]);
+				fill(random, seen[i], .25);
+				utilities[i] = add(new UtilityNode(), "U" + i, 0, row[i], row[i + 1]);
+				for (int k = 0; k < 4; k++) {
+					table(utilities[i]).setValue(k, random.nextInt(100) - 50);
+				}
+			}
+			double[][] best = new double[count][2];
+			for (double[] options : best) {
+				Arrays.fill(options, Double.NEGATIVE_INFINITY);
+			}
+			int possible = 0;
+			for (int choices = 0; choices < 1 << count; choices++) {
+				Map<Node, Integer> state = new IdentityHashMap<Node, Integer>();
+				for (int i = 0; i < count; i++) {
+					state.put(row[i], choices >> i & 1);
+				}
+				double probability = 1;
+				double utility = 0;
+				for (int i = 0; i < count - 1; i++) {
+					state.put(seen[i], 0);
+					probability *= cell(seen[i], state);
+					utility += cell(utilities[i], state);
+				}
+				if (probability > 0) {
+					possible++;
+					for (int i = 0; i < count; i++) {
+						int option = state.get(row[i]);
+						best[i][option] = Math.max(best[i][option], utility);
+					}
+				}
+			}
+			if (possible == 0) {
+				continue;
+			}
+			withImpossible += possible < 1 << count ? 1 : 0;
+			observeFirstStates(seen);
+			for (int i = 0; i < count; i++) {
+				for (int option = 0; option < 2; option++) {
+					if (best[i][option] > Double.NEGATIVE_INFINITY) {
+						assertEquals("run " + run + ", D" + i + " = " + option, best[i][option], row[i].getMarginalAt(option), .01);
+					}
+				}
+			}
+		}
+		assertTrue("only " + withImpossible, withImpossible > 200);
+	}
+
+	/**
 	 * With x, two findings say that A is s0 and two that it is s1, so all four together have a probability of about 1e-60, which is 0 in
 	 * a float. That isn't impossible, so there is no answer instead of a wrong one.
 	 */
@@ -130,6 +222,73 @@ public class BestOverPossibleTest {
 	@Test
 	public void theSameFindingsWhenTheyAreOnlyImprobable() throws Exception {
 		assertArrayEquals("x counts", new double[] { -10, -20 }, observeFour(1e-6), 1e-4);
+	}
+
+	/** A 0 in the table that is only too small for a float: the exact logarithm says that the finding is possible with x. */
+	@Test
+	public void aCombinationThatOnlyTheLogarithmsKnow() throws Exception {
+		for (boolean isKnown : new boolean[] { false, true }) {
+			setUp();
+			DecisionNode d1 = add(new DecisionNode(), "D1", 2);
+			DecisionNode d2 = add(new DecisionNode(), "D2", 2, d1);
+			ProbabilisticNode seen = add(new ProbabilisticNode(), "F", 2, d2);
+			set(seen, 0, 1, .5, .5);
+			set(add(new UtilityNode(), "U", 0, d1, d2), -10, -20, -30, -40);
+			JunctionTreeAlgorithm algorithm = new JunctionTreeAlgorithm(net);
+			algorithm.run();
+			if (isKnown) {
+				((JunctionTree) net.getJunctionTree()).setLogTables(
+						Collections.<Node, double[]>singletonMap(seen, new double[] { -200, 0, Math.log(.5), Math.log(.5) }));
+			}
+			seen.addFinding(0);
+			algorithm.propagate();
+			boolean isTooImprobable = false;
+			try {
+				JunctionTreeAlgorithm.checkEvidence(algorithm);
+				assertArrayEquals(new double[] { -30, -40 }, numbers(d1), 1e-4);
+			} catch (ImpossibleEvidenceException e) {
+				isTooImprobable = e.isTooImprobable();
+			}
+			assertEquals(isKnown, isTooImprobable);
+		}
+	}
+
+	/**
+	 * Every option of D2 but the first is impossible. A = s1 is lost in a float, so each 0 has to be asked about. That is done for up
+	 * to 1000 combinations; with more, there is no answer.
+	 */
+	@Test(timeout = 20000)
+	public void tooManyCombinationsToAsk() throws Exception {
+		for (int options : new int[] { 10, 1100 }) {
+			setUp();
+			DecisionNode d1 = add(new DecisionNode(), "D1", 2);
+			DecisionNode d2 = add(new DecisionNode(), "D2", options, d1);
+			ProbabilisticNode a = add(new ProbabilisticNode(), "A", 2);
+			set(a, .5, .5);
+			ProbabilisticNode[] seen = new ProbabilisticNode[2];
+			for (int i = 0; i < 2; i++) {
+				seen[i] = add(new ProbabilisticNode(), "F" + i, 2, a, d2);
+				double[] cells = new double[4 * options];
+				for (int k = 0; k < cells.length; k += 2) {
+					cells[k] = k == 0 ? 1 : k == 2 ? 1e-30 : 0;
+					cells[k + 1] = 1 - cells[k];
+				}
+				set(seen[i], cells);
+			}
+			double[] utilities = new double[2 * options];
+			Arrays.fill(utilities, -1);
+			utilities[0] = -10;
+			utilities[1] = -20;
+			set(add(new UtilityNode(), "U", 0, d1, d2), utilities);
+			boolean isTooImprobable = false;
+			try {
+				observeFirstStates(seen);
+				assertArrayEquals(new double[] { -10, -20 }, numbers(d1), 1e-4);
+			} catch (ImpossibleEvidenceException e) {
+				isTooImprobable = e.isTooImprobable();
+			}
+			assertEquals(options + " options", options > 1000, isTooImprobable);
+		}
 	}
 
 	private double[] observeFour(double other) throws Exception {

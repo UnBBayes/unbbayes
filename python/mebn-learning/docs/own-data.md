@@ -135,12 +135,27 @@ the data that `learn` gets, so the saved model has the same groups and states.
 | `values` | `category` | Text. With more than 6 different values, the 5 most frequent are kept |
 | `few-numbers` | `category` | At most 6 different numbers, so each is a state |
 | `numbers` | `number` | More than 6 different numbers |
-| `date` | `date` | Dates written as `2024-01-31`, with or without a time |
+| `date` | `date` | At least 90% of the values are dates written as `2024-01-31`, with or without a time. See [below](#dates) |
 | `identifier`, `free-text` | `leave-out` | Every row has a different value; or the text is 40 characters long or more on average |
 | `one-value`, `one-group`, `all-empty` | `leave-out` | Nothing to learn: one value, numbers that are nearly all the same, or no value at all |
 | `key`, `link` | `leave-out` | It names the table's rows, or a row of another table |
 | `chosen` | `leave-out` | You chose `leave-column-out` |
 | `declared` | any | `columns` in `database.json` says so |
+
+### Dates
+
+A date isn't learned. It can order the rows, so that `learn-data` [tests on later ones](learn-data.md#when-your-tables-have-dates). `dates` in `check.json` has every column of dates, also one that is part of a
+key, with its empty cells, the ones that can't be read, and the test that each kind of period would give:
+
+```json
+{"table": "Order", "column": "day", "rows": 360, "empty": 2, "unreadable": 4,
+ "examples": [{"value": "2023-02-30", "rows": 2}, {"value": "31/01/2023", "rows": 2}],
+ "first": "2023-01-01", "last": "2023-06-29", "proposed": "month",
+ "by": {"month": {"periods": 6, "test": 2, "test_from": "2023-05", "test_rows": 120, "test_days": 60}, "week": "…", "day": "…"}}
+```
+
+A unit is missing from `by` when all the rows are from one period of it, and `proposed` is `null` when they are all from one day. If fewer than 90% of a column's values look like dates, it is a category or an identifier, unless `columns` in
+`database.json` says `date`.
 
 **The groups of a number.** A number gets up to three groups, cut so that each has about a third of the rows. When many rows have the same value, a
 group can end up with no row in it. Such a group is merged into its neighbour, so that the model has no state that was never seen. For example, when

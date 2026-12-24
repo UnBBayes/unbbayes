@@ -23,6 +23,7 @@ import unbbayes.learning.ClassOrientation;
 import unbbayes.learning.LearningCancelledException;
 import unbbayes.learning.StructureConstraints;
 import unbbayes.learning.TextModeConstructionController;
+import unbbayes.learning.constraint.KnownDirections;
 import unbbayes.learning.constraint.Pdag;
 import unbbayes.prs.Node;
 
@@ -39,6 +40,9 @@ public class LearningRunTest {
 	}
 
 	private static List<String> learn(LearningRequest.Builder request) {
+		if (!request.build().getMethod().isAveraged()) {
+			request.resamples(0); // only the arcs are looked at
+		}
 		List<String> arcs = new ArrayList<String>();
 		for (LearnedArc arc : new LearningRun(request.build()).learn().getArcs()) {
 			arcs.add(arc.getFrom() + "->" + arc.getTo());
@@ -143,6 +147,10 @@ public class LearningRunTest {
 			assertEquals(method.name(), learn(LearningRequest.of(writtenOut).method(method)),
 					learn(LearningRequest.of(counted).method(method)));
 		}
+		for (LearningScore score : LearningScore.values()) { // MDL took the number of rows for the number of cases
+			LearningRequest.Builder request = LearningRequest.of(writtenOut).method(LearningMethod.TABU).score(score);
+			assertEquals(score.name(), learn(request), learn(LearningRequest.of(counted).method(LearningMethod.TABU).score(score)));
+		}
 	}
 
 	@Test
@@ -155,7 +163,9 @@ public class LearningRunTest {
 			}
 			LearningRequest.Builder request = LearningRequest.of(chest).method(method).knowledge(facts);
 			List<String> arcs = learn(request);
-			assertEquals(method.name(), today(CHEST, facts, "Scoring", method.algorithm(), "BIC", ""), arcs);
+			if (!method.isAveraged()) { // today's averaging takes no facts
+				assertEquals(method.name(), today(CHEST, facts, "Scoring", method.algorithm(), "BIC", ""), arcs);
+			}
 			assertTrue(method + " " + arcs, arcs.contains("Asia->Tuberculose"));
 			assertFalse(method + " " + arcs, arcs.contains("Fumante->Cance") || arcs.contains("Fumante->Bronquite"));
 			for (LearnedArc arc : new LearningRun(request.build()).learn().getArcs()) {
@@ -217,8 +227,8 @@ public class LearningRunTest {
 		for (String arc : new String[] { "ab", "ac", "ad", "cd", "db" }) {
 			network.addDirected(arc.substring(0, 1), arc.substring(1));
 		}
-		assertTrue(StructureSearch.sureDirections(network, new StructureConstraints()).isUndirected("a", "b"));
-		Pdag sure = StructureSearch.sureDirections(network, new StructureConstraints().require("c", "d").require("d", "b"));
+		assertTrue(KnownDirections.of(network, new StructureConstraints()).isUndirected("a", "b"));
+		Pdag sure = KnownDirections.of(network, new StructureConstraints().require("c", "d").require("d", "b"));
 		assertTrue(sure.getEdges().toString(), sure.isDirected("a", "b"));
 		assertTrue(sure.getEdges().toString(), sure.isUndirected("a", "c"));
 	}

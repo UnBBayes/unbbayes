@@ -111,7 +111,9 @@ distribuir os nós, mostrar a barra de crença e abrir as **Propriedades...**.
 
 Clique em **Inserir Arco** e arraste do nó pai até o nó filho. A tabela do filho ganha uma coluna para cada estado do
 novo pai. Para remover um arco, selecione-o e tecle **Delete**. Clique em um arco com o botão direito para mudar o
-estilo da linha ou para **Inverter arco**.
+estilo da linha ou para **Inverter arco**, que faz do filho o pai. **Desfazer** devolve o arco e os números das duas
+tabelas. O UnBBayes não inverte um arco se isso formar um ciclo ou se o filho não puder ser pai: um nó de utilidade não tem
+filhos. Com a rede compilada, o comando fica desativado.
 
 ### Estados
 
@@ -237,8 +239,8 @@ estão em [Avaliar uma rede](avaliacao.md).
 - **Arquivo > Abrir...** (Ctrl+O) abre uma rede: `.net`, `.net.gz`, `.xml` (XMLBIF) ou `.dne` (Netica).
 - **Arquivo > Salvar** (Ctrl+S) grava no arquivo de onde a rede veio. Para uma rede nova, ou um formato que o editor não
   grava (`.dne`), ele pede antes um nome.
-- **Arquivo > Salvar como...** (Ctrl+Shift+S) pede um nome. A extensão que você digita define o formato: `.net`, `.xml`
-  ou `.net.gz`.
+- **Arquivo > Salvar como...** (Ctrl+Shift+S) pede um nome. A extensão que você digita define o formato: `.net`, `.xml`,
+  `.net.gz` ou `.fg`. O UnBBayes salva um arquivo `.fg`, mas não o abre: guarde também uma cópia em outro formato.
 - **Quando o arquivo já existe**, o UnBBayes pergunta se você quer substituí-lo antes de gravar.
 - **Quando o arquivo tem problemas que não impedem de abri-lo**, uma janela com o título *Aberto com avisos* os lista. A
   rede já está aberta, e você pode deixar a janela na tela enquanto confere cada um.

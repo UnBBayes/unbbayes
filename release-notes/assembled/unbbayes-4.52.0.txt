@@ -1,0 +1,42 @@
+==== release-notes/unbbayes/3203.fix.md
+UnBBayes Assistant: a local model no longer takes more and more memory. Ollama keeps the state of every conversation
+until it unloads the model; UnBBayes now has it unload a model that it loaded itself when the conversation ends, and
+when UnBBayes closes. A model that UnBBayes sees another program use stays. Settings can't be saved while the assistant
+is working.
+
+changes.xml: UnBBayes Assistant: a local model no longer takes more and more memory; Ollama unloads it when the
+conversation ends and when UnBBayes closes.
+==== release-notes/unbbayes/3352.fix.md
+UnBBayes Assistant: Undo or Clear on an older card can't change another network any more. After a switch of network,
+Settings > Save and start or a new lesson, the older cards have no buttons and say why. A proposal that was waiting is
+taken away with a line that says it wasn't made, and the message box works again.
+
+changes.xml: UnBBayes Assistant: Undo or Clear on an older card can't change another network any more; the older cards
+have no buttons and say why.
+==== release-notes/unbbayes/3353.fix.md
+UnBBayes Assistant: Cancel on the first set-up closes the assistant; a docked panel couldn't be closed until a model was
+set. With the service Other, the note on where your questions go names the address you type; it could say "null".
+
+changes.xml: UnBBayes Assistant: Cancel on the first set-up closes the assistant, and the note for the service Other
+names the address you type.
+==== release-notes/unbbayes/3470.fix.md
+UnBBayes Assistant: with a Llama 3 model in Ollama it no longer stops after its first change and says that Ollama read only
+part of the request. These models don't get the list of tools again after a tool's result, so the request is shorter, not
+cut. UnBBayes no longer selects llama3.2 by itself, because it is too small to build networks. If it is the only model you
+have, the set-up says which one to get. You can still choose it yourself.
+
+changes.xml: UnBBayes Assistant: with a Llama 3 model in Ollama it no longer stops after its first change with a wrong
+message about the context, and llama3.2, too small to build networks, is no longer selected by itself.
+==== release-notes/unbbayes/3475.fix.md
+UnBBayes Assistant: with Ollama on another computer, the set-up and the chat no longer say that your network and questions
+stay on this one. They name the computer that gets them.
+
+changes.xml: UnBBayes Assistant: with Ollama on another computer, the set-up and the chat no longer say that your network
+stays on this one; they name the computer that gets it.
+==== release-notes/unbbayes/3479.fix.md
+UnBBayes Assistant: with one of Ollama's cloud models, the set-up and the chat no longer say that your network and
+questions stay on this computer. They say that the model runs on Ollama's servers. UnBBayes never selects such a model by
+itself.
+
+changes.xml: UnBBayes Assistant: with one of Ollama's cloud models, the set-up and the chat say that it runs on Ollama's
+servers, and UnBBayes never selects such a model by itself.

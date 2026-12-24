@@ -58,41 +58,37 @@ public class UtilityTable extends PotentialTable implements java.io.Serializable
 	}
 	
 	/**
-	 * Removes variables from a table of utilities that are multiplied by probabilities. The best option of a decision is chosen among
-	 * those with a probability above 0: under another option the findings are impossible, so it has no expected utility. Its product
-	 * is 0, which would be better than any negative utility (#3520).
+	 * Removes variables from a table of utilities that are multiplied by probabilities, for findings that are impossible under some
+	 * combination of options (#3520).
+	 * <p>
+	 * The best option of a decision is the one with the largest expected utility: the product divided by the option's own
+	 * probability. The products themselves can't be compared: that of an impossible option is 0, which would be better than any
+	 * negative utility, and the other options can have different scales. That is because a table of probabilities loses a decision
+	 * by averaging over all its options, also the impossible ones. The best expected utility is multiplied by that average here,
+	 * so that who divides by it, such as a separator, gets the expected utility back.
 	 * @param variables are removed in this order
 	 * @param probabilities the probabilities in the product, cell by cell; not changed
+	 * @return the probabilities without the variables
 	 */
-	public void removeVariables(Collection<? extends INode> variables, PotentialTable probabilities) {
-		PotentialTable left = null; // the probabilities without the variables that are gone; needed only for an open decision
+	public PotentialTable removeVariables(Collection<? extends INode> variables, PotentialTable probabilities) {
+		PotentialTable left = (PotentialTable) probabilities.clone();
 		for (INode variable : variables) {
-			if (variable.getType() == Node.DECISION_NODE_TYPE && !((DecisionNode) variable).hasEvidence()) {
-				left = (PotentialTable) probabilities.clone();
-				break;
-			}
-		}
-		for (INode variable : variables) {
-			boolean isChoice = left != null && variable.getType() == Node.DECISION_NODE_TYPE && !((DecisionNode) variable).hasEvidence();
+			boolean isChoice = variable.getType() == Node.DECISION_NODE_TYPE && !((DecisionNode) variable).hasEvidence();
 			if (isChoice) {
 				for (int i = tableSize() - 1; i >= 0; i--) {
-					if (left.getValue(i) == 0) {
-						setValue(i, Float.NEGATIVE_INFINITY);
-					}
+					setValue(i, left.getValue(i) == 0 ? Float.NEGATIVE_INFINITY : getValue(i) / left.getValue(i));
 				}
 			}
 			removeVariable(variable);
-			if (left != null) {
-				left.removeVariable(variable);
-			}
+			left.removeVariable(variable);
 			if (isChoice) {
 				for (int i = tableSize() - 1; i >= 0; i--) {
-					if (getValue(i) == Float.NEGATIVE_INFINITY) {
-						setValue(i, 0); // impossible under every option
-					}
+					// 0 if it is impossible under every option
+					setValue(i, left.getValue(i) == 0 ? 0 : getValue(i) * left.getValue(i));
 				}
 			}
 		}
+		return left;
 	}
 
 	/**

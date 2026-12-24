@@ -545,16 +545,7 @@ public class JunctionTree implements java.io.Serializable, IJunctionTree {
 		int asked = 0;
 		Set<Map<DecisionNode, Integer>> known = new HashSet<Map<DecisionNode, Integer>>();
 		for (Clique clique : cliques) {
-			PotentialTable left = (PotentialTable) clique.getProbabilityFunction().clone();
-			for (Node node : clique.getNodesList()) {
-				if (!(node instanceof DecisionNode) || ((DecisionNode) node).hasEvidence()) {
-					if (left.variableCount() == 1) {
-						left = null;	// no open decision here
-						break;
-					}
-					left.removeVariable(node);
-				}
-			}
+			PotentialTable left = probabilitiesOfChoices(clique);
 			for (int i = 0; left != null && i < left.tableSize(); i++) {
 				if (left.getValue(i) != 0) {
 					continue;
@@ -576,6 +567,20 @@ public class JunctionTree implements java.io.Serializable, IJunctionTree {
 			}
 		}
 		return false;
+	}
+
+	/** @return the total of a clique's table for each combination of its open decisions; null if it has none */
+	protected static PotentialTable probabilitiesOfChoices(Clique clique) {
+		PotentialTable left = (PotentialTable) clique.getProbabilityFunction().clone();
+		for (Node node : clique.getNodesList()) {
+			if (!(node instanceof DecisionNode) || ((DecisionNode) node).hasEvidence()) {
+				if (left.variableCount() == 1) {
+					return null;
+				}
+				left.removeVariable(node);
+			}
+		}
+		return left;
 	}
 
 	/**

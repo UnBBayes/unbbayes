@@ -162,7 +162,14 @@ public class DecisionNode extends TreeVariable implements java.io.Serializable, 
                 others.add(probabilities.getVariableAt(i));
             }
         }
-        ((UtilityTable) auxTab).removeVariables(others, probabilities);
+        if (((Clique) cliqueAssociado).hasUnevenOptions()) {
+            PotentialTable left = ((UtilityTable) auxTab).removeVariables(others, probabilities);
+            auxTab.directOpTab(left, PotentialTable.DIVISION_OPERATOR);
+        } else {
+            for (INode other : others) {
+                auxTab.removeVariable(other);
+            }
+        }
 
         if (hasEvidence()) {
             marginalList[getEvidence()] = auxTab.getValue(getEvidence());

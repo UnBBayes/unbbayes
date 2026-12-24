@@ -1,7 +1,7 @@
 // The service's REST API (web/server): /api/info, and creating, importing and exporting networks
 // (unbbayes.web.rest.NetworkController, #750; used by slice 7 of #764, issue #800).
 import { START_PAGE, type GuestLimit } from './account/account';
-import { recentNetworks, rememberNetwork } from './home/recent';
+import { recentNetworks } from './home/recent';
 
 /** What GET /api/info answers. */
 export interface ServiceInfo {
@@ -66,6 +66,8 @@ function keepOwnerToken(network: NetworkView): NetworkView {
 }
 
 const EXAMPLE_KEY = 'unbbayes.example.';
+/** How many copies of an example are asked about, one request each. */
+const MOST_COPIES = 30;
 
 /**
  * True if this browser may delete the network as listed: it holds the owner token, and the network
@@ -119,7 +121,7 @@ export function explainServiceError(error: ServiceError, messages: {
 }
 
 /** The service's error body as a ServiceError; a body that is not one gets the code "http_<status>". */
-async function failure(response: Response): Promise<ServiceError> {
+export async function failure(response: Response): Promise<ServiceError> {
   try {
     const body = (await response.json()) as { code?: unknown; message?: unknown; hint?: unknown; details?: { guestLimit?: GuestLimit } | null };
     if (typeof body.code === 'string' && typeof body.message === 'string') {
@@ -214,18 +216,27 @@ export async function restoreNetwork(networkId: string, fetcher: typeof fetch = 
   }
 }
 
+/** The latest networks this browser imported as that example. Not all are in its list: that has none of an account's (#1349). */
+function copiesOf(example: string): string[] {
+  try {
+    const marked = Object.keys(localStorage).filter((key) => key.startsWith(EXAMPLE_KEY) && localStorage.getItem(key) === example)
+      .map((key) => key.slice(EXAMPLE_KEY.length));
+    const opened = recentNetworks().map((n) => n.id).filter((id) => marked.includes(id));
+    return [...new Set([...opened, ...marked])].slice(0, MOST_COPIES);
+  } catch {
+    return [];
+  }
+}
+
 /**
  * This browser's own unedited copy of a start-page example, if it has one: the newest network it opened
- * as that example (remembered when it was imported, #1283) that is still at version 1. Opening an example
+ * as that example (marked when it was imported, #1283) that is still at version 1. Opening an example
  * again reopens it instead of making another (#1260). Only this browser's copies count: the service gives
  * every import a network of its own, so no visitor lands in another's (#1879).
  */
 export async function ownUneditedCopy(example: string, fetcher: typeof fetch = fetch): Promise<string | null> {
-  for (const { id } of recentNetworks()) {
+  for (const id of copiesOf(example)) {
     try {
-      if (localStorage.getItem(EXAMPLE_KEY + id) !== example) {
-        continue;
-      }
       const response = await fetcher(`/api/networks/${encodeURIComponent(id)}`, { headers: { Accept: 'application/json' } });
       if (!response.ok) {
         continue;
@@ -260,7 +271,6 @@ export async function importNetwork(file: File, fetcher: typeof fetch = fetch, e
     try {
       // remembered so the start page offers no Delete the server would refuse
       localStorage.setItem(EXAMPLE_KEY + network.id, example);
-      rememberNetwork(network.id, null); // so the next open of this example finds this browser's own copy (#1879)
     } catch {
       // storage off: Delete shows and the server explains
     }

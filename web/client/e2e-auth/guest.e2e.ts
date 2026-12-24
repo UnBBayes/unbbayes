@@ -8,7 +8,11 @@ async function shot(page: Page, name: string) {
 }
 
 const nodes = (page: Page) => page.locator('.react-flow__node');
-const add = (page: Page, x: number, y: number) => page.locator('.react-flow__pane').dblclick({ position: { x, y } });
+async function add(page: Page, x: number, y: number) {
+  // the canvas is there before the network is, and takes no double-click until then
+  await expect(page.getByRole('contentinfo')).toContainText(/\d nodes?/);
+  await page.locator('.react-flow__pane').dblclick({ position: { x, y } });
+}
 
 /** A network of `n` nodes with no arcs, as a file. */
 function file(n: number) {

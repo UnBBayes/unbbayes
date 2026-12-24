@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 
-import { forgetNetwork, recentNetworks, rememberNetwork } from './recent';
+import { forgetNetwork, forgetOtherAccounts, noteOpened, recentNetworks, rememberNetwork } from './recent';
 
 describe('recent networks (#1332)', () => {
   beforeEach(() => localStorage.clear());
@@ -31,5 +31,32 @@ describe('recent networks (#1332)', () => {
     expect(recentNetworks().map((n) => n.id)).toEqual(['b']);
     localStorage.setItem('unbbayes.recent', '{not json');
     expect(recentNetworks()).toEqual([]);
+  });
+
+  it('notes for a signed-in person only what does not come from the server, and private networks for that account (#1349)', () => {
+    // made or opened before signing in, so already in the list
+    for (const id of ['mine', 'joined', 'old', 'linked']) {
+      noteOpened(id, id, null, 'own');
+    }
+    noteOpened('mine', 'mine', 'ana', 'own');
+    noteOpened('joined', 'joined', 'ana', 'own');
+    noteOpened('old', 'old', 'ana', 'legacy');
+    noteOpened('linked', 'linked', 'ana', 'link');
+    expect(recentNetworks().map((n) => [n.id, n.account])).toEqual([
+      ['linked', 'ana'],
+      ['old', undefined],
+    ]);
+  });
+
+  it('takes one account\'s networks off the list for another, and for nobody (#1349)', () => {
+    noteOpened('guest', 'By a guest', null, 'link');
+    noteOpened('ana', 'Secret', 'ana', 'link');
+    forgetOtherAccounts('ana');
+    expect(recentNetworks()).toHaveLength(2);
+    forgetOtherAccounts('bruno');
+    expect(recentNetworks().map((n) => n.id)).toEqual(['guest']);
+    noteOpened('ana', 'Secret', 'ana', 'link');
+    forgetOtherAccounts(null);
+    expect(localStorage.getItem('unbbayes.recent')).not.toContain('Secret');
   });
 });
