@@ -72,15 +72,16 @@ o caminho por onde age, X <- E <- L, que ele seleciona na sua janela.
     O assistente acrescenta os nós e as setas, põe as causas acima dos efeitos, preenche cada tabela
     com as próprias estimativas e compila, e você vê as barras. Os números são sempre estimativas do
     próprio assistente, não dados, mesmo quando ele não avisa. Leia-os na rede, não na resposta.
-    Mude qualquer um pedindo, por exemplo *Chuva está mais para 30%*.
+    Mude qualquer um na tabela dele, ou peça, por exemplo *Chuva está mais para 30%*, e olhe as tabelas
+    de novo.
 
 3. Olhe a tabela da grama molhada antes de usar a rede. Clique em **Retornar ao modo de edição** e depois no
    nó da grama molhada: a tabela dele fica acima da rede. Com chuva **e** irrigador, a chance de a grama
    estar molhada tem de ser pelo menos tão alta quanto com só um dos dois.
 
-    Os modelos às vezes erram isso, principalmente os pequenos. Se o seu errou, digite os números certos na
-    tabela ou peça, por exemplo: *Com chuva e irrigador, a chance de a grama estar molhada é de 99%.* Depois,
-    olhe a tabela de novo.
+    Os modelos às vezes erram isso, principalmente os pequenos. Se o seu errou, digite você
+    mesmo os números certos na tabela. Quando você pede para mudar uma linha, o assistente às vezes muda
+    outras tabelas também.
 
 Um modelo local pequeno às vezes para antes de terminar a rede. Se o seu parar, monte uma rede pequena à
 mão com a lição **Monte você mesmo** (passo 6), ou tente um modelo maior.

@@ -76,15 +76,16 @@ the X-ray, and the path it acts along, X <- E <- L, which it selects in your win
     The assistant adds the nodes and the arrows, puts causes above their effects, fills in every
     table with its own estimates, and compiles, so you see the bars. The numbers are always its own
     estimates, not data, even when it doesn't say so. Read them in the network, not in the answer.
-    Change any of them by asking, for example *Rain is more like 30%*.
+    Change any of them in its table, or ask, for example *Rain is more like 30%*, and look at the tables
+    again.
 
 3. Look at the table of the wet grass before you use the network. Click **Return to edit mode**, then
    the wet grass's node: its table is above the network. With rain **and** the sprinkler, the grass has to
    be at least as likely to be wet as with only one of them.
 
-    Models sometimes get this wrong, small ones above all. If yours did, type the right numbers in the table,
-    or ask, for example: *With rain and the sprinkler, the grass is 99% likely to be wet.* Then look at
-    the table again.
+    Models sometimes get this wrong, small ones above all. If yours did, type
+    the right numbers in the table yourself. Asked to change one row, the assistant sometimes changes
+    other tables too.
 
 A small local model sometimes stops before the network is finished. If yours does, build a small one by
 hand with the lesson **Build it yourself** (step 6), or try a larger model.

@@ -184,7 +184,7 @@ estimates, even when it doesn't say so. Read them in the network, not in the ans
 can fill in numbers that make no sense, and the network still compiles. Click **Return to edit
 mode**, then the node. In the wet-grass network, the grass has to be at least as likely to be
 wet with rain and the sprinkler as with only one of them. If it isn't, type the right numbers
-in the table, or ask: "With rain and the sprinkler, the grass is 99% likely to be wet."
+in the table yourself. Asked to change one row, the assistant sometimes changes other tables too.
 
 A small model sometimes stops before every table is filled in. The assistant then sends it back to
 finish, up to five times, and arranges and compiles the network itself if only that is left. If the

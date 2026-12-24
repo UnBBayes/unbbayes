@@ -61,8 +61,9 @@ um nó ou passar pelas tabelas passo a passo. As estimativas ficam marcadas como
 mesmo quando ele não avisa. Leia-os na rede, não na resposta. Um modelo pode preencher números que
 não fazem sentido, e a rede compila mesmo assim. Clique em **Retornar ao modo de edição** e depois
 no nó. Na rede da grama molhada, a chance de a grama estar molhada com chuva e irrigador tem de ser
-pelo menos tão alta quanto com só um dos dois. Se não for, digite os números certos na tabela ou
-peça: "Com chuva e irrigador, a chance de a grama estar molhada é de 99%."
+pelo menos tão alta quanto com só um dos dois. Se não for, digite você mesmo os
+números certos na tabela. Quando você pede para mudar uma linha, o assistente às vezes muda outras
+tabelas também.
 
 Um modelo pequeno às vezes para antes de preencher todas as tabelas. O assistente então o manda
 terminar, até cinco vezes, e ele mesmo organiza e compila a rede se só faltar isso. Se mesmo assim a
