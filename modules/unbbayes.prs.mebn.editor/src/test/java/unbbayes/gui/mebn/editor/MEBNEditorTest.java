@@ -7,9 +7,12 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
+import java.awt.BorderLayout;
+import java.awt.Color;
 import java.awt.Component;
 import java.awt.Container;
 import java.awt.GraphicsEnvironment;
+import java.awt.Rectangle;
 import java.awt.event.ActionEvent;
 import java.awt.event.InputEvent;
 import java.awt.event.MouseEvent;
@@ -26,11 +29,15 @@ import java.util.Set;
 import javax.swing.AbstractButton;
 import javax.swing.DefaultCellEditor;
 import javax.swing.JComponent;
+import javax.swing.JMenuItem;
+import javax.swing.JOptionPane;
+import javax.swing.JPopupMenu;
 import javax.swing.JTextField;
 import javax.swing.JTree;
 import javax.swing.KeyStroke;
 import javax.swing.SwingUtilities;
 import javax.swing.text.JTextComponent;
+import javax.swing.tree.DefaultMutableTreeNode;
 import javax.swing.tree.TreePath;
 
 import org.junit.After;
@@ -39,6 +46,7 @@ import org.junit.Before;
 import org.junit.Test;
 
 import unbbayes.controller.mebn.IMEBNMediator;
+import unbbayes.draw.CanvasPalette;
 import unbbayes.draw.UShape;
 import unbbayes.gui.mebn.MEBNNetworkWindow;
 import unbbayes.gui.mebn.MTheoryGraphPane;
@@ -249,19 +257,107 @@ public class MEBNEditorTest {
 			ModelTree tree = editor.getModelTree();
 			MFrag mfrag = mfrag("DangerToSelf_MFrag");
 			assertEquals(Arrays.asList("menuRename", "menuAddMFrag"), names(tree.menuOf(starTrek)));
-			assertEquals(Arrays.asList("menuOpen", "menuRename", "menuAddResident", "menuAddInput", "menuAddContext",
-					"menuDelete"), names(tree.menuOf(mfrag)));
-			assertEquals(Arrays.asList("menuOpen", "menuRename", "menuDelete"),
+			assertEquals(Arrays.asList("menuRename", "menuAddResident", "menuAddInput", "menuAddContext", "menuDelete"),
+					names(tree.menuOf(mfrag)));
+			assertEquals(Arrays.asList("menuRename", "menuDelete"),
 					names(tree.menuOf(mfrag.getResidentNodeList().get(0))));
-			assertEquals(Arrays.asList("menuOpen", "menuDelete"), names(tree.menuOf(mfrag.getInputNodeList().get(0))));
+			JPopupMenu input = tree.menuOf(mfrag.getInputNodeList().get(0));
+			assertEquals(Collections.singletonList("menuDelete"), names(input));
+			assertEquals("no line above the only item", 1, input.getComponentCount());
+			assertEquals("the menu teaches the key", KeyStroke.getKeyStroke("F2"),
+					((JMenuItem) find(tree.menuOf(mfrag), "menuRename")).getAccelerator());
+		});
+	}
+
+	/** The last row can be a node, and deleting a node asks nothing. */
+	@Test
+	public void aRightClickBelowTheRowsIsAboutTheModel() throws Exception {
+		open(1280);
+		on(() -> {
+			ModelTree tree = editor.getModelTree();
+			JTree rows = tree.getTree();
+			rows.expandRow(rows.getRowCount() - 1);
+			int last = rows.getRowCount() - 1;
+			assertTrue(elementAt(rows.getPathForRow(last)) instanceof Node);
+			Rectangle row = rows.getRowBounds(last);
+			assertEquals(rows.getPathForRow(last), tree.rowForMenu(row.x + 2, row.y + row.height - 1));
+			assertEquals("beside the name", rows.getPathForRow(last), tree.rowForMenu(row.x + row.width + 50, row.y + 1));
+			assertSame(starTrek, elementAt(tree.rowForMenu(row.x + 2, row.y + row.height)));
+			assertSame(starTrek, elementAt(tree.rowForMenu(row.x + 2, row.y + row.height + 200)));
+		});
+	}
+
+	private static Object elementAt(TreePath path) {
+		return ((DefaultMutableTreeNode) path.getLastPathComponent()).getUserObject();
+	}
+
+	/** Nodes with the same name are equal, and a model from elsewhere can have two. */
+	@Test
+	public void twoNodesWithOneNameAreTwoNodes() throws Exception {
+		open(1280);
+		MFrag self = mfrag("DangerToSelf_MFrag"), others = mfrag("DangerToOthers_MFrag");
+		ResidentNode one = self.getResidentNodeList().get(0), two = others.getResidentNodeList().get(0);
+		Node variable = self.getOrdinaryVariableList().get(0), input = self.getInputNodeList().get(0);
+		on(() -> {
+			one.setName("Danger");
+			two.setName("Danger");
+			variable.setName("Danger");
+			input.setName("Danger");
+			assertEquals(one, two);
+			editor.getModelTree().setModel(starTrek);
+			editor.getCanvas().resetGraph();
+		});
+		for (Node node : Arrays.asList(one, two, one, input)) {
+			on(() -> editor.getModelTree().select(node == two ? others : self));
+			on(() -> editor.getModelTree().getTree().setSelectionPath(rowOf(node)));
+			on(() -> {
+				assertSame(node == two ? others : self, editor.getController().getCurrentMFrag());
+				assertEquals(1, editor.getController().getSelectedNodes().size());
+				assertSame(node, editor.getController().getSelectedNode());
+				assertSame(node, elementAt(editor.getModelTree().getTree().getSelectionPath()));
+				assertEquals(1, editor.getCanvas().getSelectedShapes().size());
+				assertSame(node, editor.getCanvas().getSelectedShapes().get(0).getNode());
+			});
+		}
+		on(() -> {
+			editor.getController().unselectAll();
+			Node context = self.getContextNodeList().get(0);
+			context.setName("Danger");
+			editor.getController().selectNode(one);
+			editor.getController().selectNode(context);
+			assertEquals("both are selected", 2, editor.getController().getSelectedNodes().size());
+		});
+	}
+
+	/** The row of this very node, in an MFrag that it opens. */
+	private TreePath rowOf(Node node) {
+		DefaultMutableTreeNode root = (DefaultMutableTreeNode) editor.getModelTree().getTree().getModel().getRoot();
+		for (Object row : Collections.list(root.depthFirstEnumeration())) {
+			if (((DefaultMutableTreeNode) row).getUserObject() == node) {
+				return new TreePath(((DefaultMutableTreeNode) row).getPath());
+			}
+		}
+		throw new AssertionError("no row for " + node);
+	}
+
+	/** Enter must not delete: the question opens on Cancel. */
+	@Test
+	public void theQuestionBeforeDeletingSaysWhatItsButtonsDo() throws Exception {
+		open(1280);
+		on(() -> {
+			JOptionPane question = editor.deleteQuestion("Delete <html><b>x?");
+			assertEquals(Arrays.asList("Delete", "Cancel"), Arrays.asList(question.getOptions()));
+			assertEquals("Cancel", question.getInitialValue());
+			assertNull("a name is text", ((JComponent) question.getMessage())
+					.getClientProperty(javax.swing.plaf.basic.BasicHTML.propertyKey));
 		});
 	}
 
 	@Test
-	public void theMenuOpensAddsAndDeletes() throws Exception {
+	public void theMenuAddsAndDeletes() throws Exception {
 		open(1280);
 		MFrag zone = mfrag("Zone_MFrag");
-		on(() -> choose(zone, "menuOpen"));
+		on(() -> selectRow("Zone_MFrag"));
 		on(() -> assertSame(zone, editor.getController().getCurrentMFrag()));
 		MFrag danger = mfrag("DangerToSelf_MFrag");
 		on(() -> choose(danger, "menuAddResident"));
@@ -362,6 +458,10 @@ public class MEBNEditorTest {
 				assertFalse(wrong, rename(zone, wrong));
 				assertFalse(wrong, editor.getStatus().getText().isEmpty());
 			}
+			JComponent field = (JComponent) ((DefaultCellEditor) editor.getModelTree().getTree().getCellEditor()).getComponent();
+			assertEquals("the outline can be seen, with the focus and without",
+					Collections.singleton(CanvasPalette.current().warning()),
+					new HashSet<>(Arrays.asList((Color[]) field.getClientProperty("JComponent.outline"))));
 			editor.getModelTree().getTree().cancelEditing();
 			assertEquals("the reason goes too", "Ready.", editor.getStatus().getText());
 			assertEquals("Zone_MFrag", zone.getName());
@@ -406,6 +506,8 @@ public class MEBNEditorTest {
 		on(() -> {
 			MTheoryViewPane map = shownMap();
 			assertTrue(map.getParent().isVisible());
+			assertFalse("one status line is enough", ((BorderLayout) map.getLayout())
+					.getLayoutComponent(BorderLayout.SOUTH).isVisible());
 			assertFalse(editor.getColumns().isVisible());
 			assertEquals(8, ((MTheoryGraphPane) map.getGraphPane()).getShapes().size());
 		});
@@ -442,7 +544,7 @@ public class MEBNEditorTest {
 					};
 				}
 			});
-			choose(danger, "menuOpen");
+			editor.getModelTree().getTree().setSelectionPath(rowOf(danger));
 		});
 		on(() -> ((AbstractButton) find(editor, "editTable")).doClick());
 		on(() -> {

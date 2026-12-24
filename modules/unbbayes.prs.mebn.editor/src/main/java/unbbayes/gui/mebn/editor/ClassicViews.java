@@ -11,6 +11,7 @@ import unbbayes.controller.mebn.MEBNController;
 import unbbayes.controller.mebn.ModelController;
 import unbbayes.gui.GraphPane;
 import unbbayes.gui.mebn.MEBNNetworkWindow;
+import unbbayes.gui.mebn.MTheoryViewPane;
 import unbbayes.gui.mebn.OptionsDialog;
 import unbbayes.prs.mebn.ResidentNode;
 import unbbayes.prs.mebn.ssbn.EngineLock;
@@ -54,7 +55,8 @@ class ClassicViews {
 	/** @return the MTheory view of the model as it is now, taken out of its window */
 	JComponent mtheory() {
 		window().changeToMTheoryPane();
-		JComponent view = window().getMtheoryViewPane();
+		MTheoryViewPane view = window().getMtheoryViewPane();
+		view.setStatusVisible(false); // the editor has a status line
 		if (view.getParent() != null) {
 			view.getParent().remove(view); // the window's card layout hides what is taken out of it
 		}

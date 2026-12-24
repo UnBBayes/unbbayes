@@ -1,5 +1,6 @@
 package unbbayes.gui.mebn.editor;
 
+import java.awt.Color;
 import java.awt.Component;
 import java.awt.event.MouseEvent;
 import java.util.EventObject;
@@ -12,6 +13,7 @@ import javax.swing.JTree;
 import javax.swing.SwingUtilities;
 import javax.swing.tree.DefaultMutableTreeNode;
 
+import unbbayes.draw.CanvasPalette;
 import unbbayes.prs.Node;
 import unbbayes.prs.mebn.MFrag;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
@@ -76,7 +78,9 @@ class RenameField extends DefaultCellEditor {
 		String name = field().getText().trim();
 		String reason = name.equals(nameOf(element)) ? null : rename.apply(element, name);
 		if (reason != null) {
-			field().putClientProperty("JComponent.outline", "error");
+			// the theme's own red is too faint beside the selected row, and it has another colour without the focus
+			Color warning = CanvasPalette.current().warning();
+			field().putClientProperty("JComponent.outline", new Color[] {warning, warning});
 			say.accept(reason);
 			refused = true;
 			return false;

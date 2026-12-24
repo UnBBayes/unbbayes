@@ -2,6 +2,7 @@ package unbbayes.gui.mebn.editor;
 
 import java.awt.BorderLayout;
 import java.awt.CardLayout;
+import java.awt.Component;
 import java.awt.Rectangle;
 import java.awt.event.ComponentEvent;
 import java.util.ArrayList;
@@ -12,6 +13,7 @@ import java.util.regex.Pattern;
 
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
+import javax.swing.JDialog;
 import javax.swing.JMenuItem;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
@@ -230,8 +232,19 @@ public class MEBNEditor extends JPanel {
 	}
 
 	private boolean askUser(String question) {
-		return JOptionPane.showConfirmDialog(this, Look.plain(question), words.get("menuDelete"),
-				JOptionPane.OK_CANCEL_OPTION, JOptionPane.QUESTION_MESSAGE) == JOptionPane.OK_OPTION;
+		JOptionPane pane = deleteQuestion(question);
+		JDialog dialog = pane.createDialog(this, words.get("menuDelete"));
+		dialog.setName("deleteQuestion");
+		dialog.setVisible(true); // until it is answered
+		dialog.dispose();
+		return words.get("menuDelete").equals(pane.getValue()); // Esc and the close button are a no
+	}
+
+	/** @return the question before something is deleted for good. <i>Cancel</i> has the focus, so that Enter deletes nothing. */
+	JOptionPane deleteQuestion(String question) {
+		String delete = words.get("menuDelete"), cancel = words.get("cancel");
+		return new JOptionPane(Look.plain(question), JOptionPane.QUESTION_MESSAGE, JOptionPane.OK_CANCEL_OPTION, null,
+				new Object[] {delete, cancel}, cancel);
 	}
 
 	/** Draws the MFrag again and leaves the selection and the focus as they are. */
@@ -355,8 +368,10 @@ public class MEBNEditor extends JPanel {
 
 	private MFrag mfragOf(Node node) {
 		for (MFrag mfrag : getModel().getDomainMFragList()) {
-			if (mfrag.getNodes().contains(node)) {
-				return mfrag;
+			for (Node one : mfrag.getNodes()) {
+				if (one == node) { // a node of another MFrag with the same name is equal to it
+					return mfrag;
+				}
 			}
 		}
 		return null;
@@ -422,7 +437,7 @@ public class MEBNEditor extends JPanel {
 		Object selection = nodes.size() > 1 ? new ArrayList<Node>(nodes) : controller.getSelection();
 		tree.select(nodes.size() > 1 ? mfrag : selection);
 		inspect(selection);
-		boolean another = !selection.equals(shownSelection) || mfrag != shownMFrag;
+		boolean another = !same(selection, shownSelection) || mfrag != shownMFrag;
 		boolean first = shownSelection == null;
 		shownSelection = selection;
 		shownMFrag = mfrag;
@@ -433,6 +448,19 @@ public class MEBNEditor extends JPanel {
 		if (mfrag == null) {
 			columns.setPanelOpen(false); // an empty model has nothing to say
 		}
+	}
+
+	/** Whether two selections are the same nodes, and not only nodes with the same names. */
+	private static boolean same(Object one, Object other) {
+		if (!(one instanceof List) || !(other instanceof List)) {
+			return one == other;
+		}
+		List<?> a = (List<?>) one, b = (List<?>) other;
+		boolean same = a.size() == b.size();
+		for (int i = 0; same && i < a.size(); i++) {
+			same = a.get(i) == b.get(i);
+		}
+		return same;
 	}
 
 	private void inspect(Object selection) {
@@ -552,6 +580,18 @@ public class MEBNEditor extends JPanel {
 			} finally {
 				quiet = false;
 			}
+		}
+
+		/** The shape of this very node: the default also takes one of a node with the same name. */
+		@Override
+		public UShape getNodeUShape(Node node) {
+			for (Component shape : getComponents()) {
+				if (shape instanceof UShape && ((UShape) shape).getNode() == node && node != null) {
+					return (UShape) shape;
+				}
+			}
+			UShape inside = super.getNodeUShape(node); // it also looks in shapes that hold others
+			return inside != null && inside.getNode() == node ? inside : null;
 		}
 
 		/** The canvas moves when it scrolls. The selection stays then; the classic canvas forgets it. */

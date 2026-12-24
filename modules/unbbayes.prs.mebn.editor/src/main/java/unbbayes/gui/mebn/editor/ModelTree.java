@@ -14,6 +14,7 @@ import java.awt.event.KeyEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
@@ -255,17 +256,14 @@ class ModelTree extends JPanel {
 	/** The nodes of an MFrag in the order the tree shows them: resident, input, context, then those of plug-ins. */
 	static List<Node> nodesOf(MFrag mfrag) {
 		List<Node> nodes = new ArrayList<Node>();
-		for (ResidentNode node : mfrag.getResidentNodeList()) {
-			nodes.add(node);
-		}
-		for (InputNode node : mfrag.getInputNodeList()) {
-			nodes.add(node);
-		}
-		for (ContextNode node : mfrag.getContextNodeList()) {
-			nodes.add(node);
-		}
+		nodes.addAll(mfrag.getResidentNodeList());
+		nodes.addAll(mfrag.getInputNodeList());
+		nodes.addAll(mfrag.getContextNodeList());
+		// by identity: two nodes with the same name are equal
+		Set<Node> known = Collections.newSetFromMap(new IdentityHashMap<Node, Boolean>());
+		known.addAll(nodes);
 		for (Node node : mfrag.getNodes()) {
-			if (!nodes.contains(node) && !(node instanceof OrdinaryVariable)) {
+			if (!known.contains(node) && !(node instanceof OrdinaryVariable)) {
 				nodes.add(node);
 			}
 		}
@@ -323,16 +321,14 @@ class ModelTree extends JPanel {
 		}
 	}
 
-	/** @return the menu of a row: what the classic tree's has, and <i>Rename</i> */
+	/** @return the menu of a row, which the click that asked for it has selected and opened */
 	JPopupMenu menuOf(Object element) {
 		JPopupMenu menu = new JPopupMenu();
 		menu.setName("treeMenu");
 		Part part = Part.of(element);
-		if (part != Part.MODEL) {
-			item(menu, "menuOpen", () -> commands.open(element));
-		}
 		if (canRename(element)) {
-			item(menu, "menuRename", () -> rename(element));
+			// the tree has the key; the menu shows it
+			item(menu, "menuRename", () -> rename(element)).setAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_F2, 0));
 		}
 		if (part == Part.MODEL) {
 			menu.addSeparator();
@@ -344,17 +340,30 @@ class ModelTree extends JPanel {
 				item(menu, "menuAddInput", () -> commands.addNode(Part.INPUT, (MFrag) element));
 				item(menu, "menuAddContext", () -> commands.addNode(Part.CONTEXT, (MFrag) element));
 			}
-			menu.addSeparator();
+			if (menu.getComponentCount() > 0) {
+				menu.addSeparator();
+			}
 			item(menu, "menuDelete", () -> commands.delete(element));
 		}
 		return menu;
 	}
 
-	private void item(JPopupMenu menu, String key, Runnable action) {
+	private JMenuItem item(JPopupMenu menu, String key, Runnable action) {
 		JMenuItem item = new JMenuItem(words.get(key));
 		item.setName(key);
 		item.addActionListener(e -> action.run());
 		menu.add(item);
+		return item;
+	}
+
+	/**
+	 * @return the row whose menu a click opens: the one at that height, also beside its name; below the last row the model's, so that
+	 *         a click on nothing never offers to delete something
+	 */
+	TreePath rowForMenu(int x, int y) {
+		TreePath path = tree.getClosestPathForLocation(x, y);
+		Rectangle row = path == null ? null : tree.getPathBounds(path);
+		return row != null && y >= row.y + row.height ? tree.getPathForRow(0) : path;
 	}
 
 	private void showMenu(TreePath path, int x, int y) {
@@ -458,7 +467,7 @@ class ModelTree extends JPanel {
 
 				private void popup(MouseEvent e) {
 					if (e.isPopupTrigger()) {
-						showMenu(getClosestPathForLocation(e.getX(), e.getY()), e.getX(), e.getY());
+						showMenu(rowForMenu(e.getX(), e.getY()), e.getX(), e.getY());
 					}
 				}
 			});

@@ -43,6 +43,7 @@ class EditorController extends NetworkController implements MFragCommands {
 	private final Runnable listener;
 	/** What the canvas draws when the model has no MFrag. */
 	private final Graph nothing = new ProbabilisticNetwork("");
+	/** Compared by identity: two nodes with the same name, such as a variable and a resident node, are equal. */
 	private final List<Node> selected = new ArrayList<Node>();
 	private boolean modelSelected;
 	private boolean told = true;
@@ -176,7 +177,7 @@ class EditorController extends NetworkController implements MFragCommands {
 
 	@Override
 	public void selectNode(Node node) {
-		if (node != null && !selected.contains(node)) {
+		if (node != null && selected.stream().noneMatch(one -> one == node)) {
 			selected.add(node);
 		}
 		modelSelected = false;
@@ -204,7 +205,7 @@ class EditorController extends NetworkController implements MFragCommands {
 	@Override
 	public void deleteSelected(Object element) {
 		commands.delete(element);
-		selected.remove(element);
+		selected.removeIf(one -> one == element);
 		edited();
 	}
 
