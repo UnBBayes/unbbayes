@@ -74,10 +74,9 @@ public final class BestPlan {
 		/** No numbers until {@link Entry#getDecision()} is decided. */
 		DECIDE_FIRST,
 		/**
-		 * No numbers: the diagram is too large (#3531). Either the plan can't be calculated exactly
-		 * ({@link JunctionTreeAlgorithm#isDecisionLinksLeftOut()}), or it would take too long, because there are many results to list in a
-		 * large diagram. In the second case, it can help to enter what is already known: there are fewer results then. Every node has
-		 * this status, and {@link Entry#getDecision()} is null, because making a decision usually doesn't help.
+		 * No numbers: the diagram is too large (#3531). The plan would take too long, usually because there are many results to list in a
+		 * large diagram. It can help to enter what is already known: there are fewer results then. Every node has this status, and
+		 * {@link Entry#getDecision()} is null, because making a decision usually doesn't help.
 		 */
 		TOO_LARGE
 	}
@@ -241,8 +240,7 @@ public final class BestPlan {
 			@Override
 			public List<INode> triangulate(ProbabilisticNetwork copy) {
 				List<INode> order = super.triangulate(copy);
-				if (isDecisionLinksLeftOut()
-						|| getLastTriangulationReport().getChosenLargestCliqueCells() > MAX_CELLS_TIMES_RESULTS / resultsToList) {
+				if (getLastTriangulationReport().getChosenLargestCliqueCells() > MAX_CELLS_TIMES_RESULTS / resultsToList) {
 					throw new TooLarge();
 				}
 				return order;
