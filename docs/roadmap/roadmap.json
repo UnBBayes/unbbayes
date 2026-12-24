@@ -376,6 +376,13 @@
       "shipped": "December 2026"
     },
     {
+      "id": "learning-1.16.0",
+      "project": "learning",
+      "name": "Learning 1.16.0 · Learning as actions",
+      "column": "Shipped",
+      "shipped": "December 2026"
+    },
+    {
       "id": "web-1.1.0",
       "project": "web",
       "name": "Web 1.1.0 · Noisy-OR and REST v1",
