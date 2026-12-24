@@ -255,6 +255,9 @@ public class ChatClient {
 	private volatile boolean streaming;
 	/** How to ask Ollama, decided once per model (#3154); null before the first request, or to decide again. */
 	private Plan plan;
+	private final LoadedModels loadedModels;
+	/** The model this conversation told {@link #loadedModels} about, or null. */
+	private String started;
 
 	/** How to ask Ollama for one model: at which address, with how much context, thinking or not. */
 	private static final class Plan {
@@ -275,8 +278,28 @@ public class ChatClient {
 	 * @param transport how to send requests; {@link Transport#DEFAULT} outside tests
 	 */
 	public ChatClient(AssistantSettings settings, Transport transport) {
+		this(settings, transport, LoadedModels.SHARED);
+	}
+
+	/** For tests: with its own record of the loaded models. */
+	ChatClient(AssistantSettings settings, Transport transport, LoadedModels loadedModels) {
 		this.settings = settings;
 		this.transport = transport;
+		this.loadedModels = loadedModels;
+	}
+
+	/**
+	 * The conversation ended. If it was the last one with a local model that UnBBayes made Ollama
+	 * load, Ollama is asked to unload it, which frees the memory of all its conversations (issue
+	 * #3203). Returns at once, and does nothing the second time. Not to be called while {@code complete} runs: its
+	 * next request would count as a new conversation.
+	 */
+	public void end() {
+		if (started != null) {
+			loadedModels.ended(OllamaApi.root(settings.getBaseUrl()), started);
+			started = null;
+			plan = null;
+		}
 	}
 
 	/**
@@ -414,6 +437,7 @@ public class ChatClient {
 		if (plan != null && plan.model.equals(model)) {
 			return plan;
 		}
+		loadedModels.settle();
 		Transport.Response ps;
 		try {
 			ps = ollama("GET", "/api/ps", null, progress);
@@ -423,7 +447,8 @@ public class ChatClient {
 			return new Plan(model, 0, null); // no answer: the chat request says why, and the next one asks again
 		}
 		int context = OllamaApi.loadedContext(ps, model);
-		if (context == 0) {
+		boolean ours = context == 0;
+		if (ours) {
 			try {
 				ollama("POST", "/api/generate", new JSONObject().put("model", model).put("stream", false).toString(),
 						progress);
@@ -432,11 +457,17 @@ public class ChatClient {
 			}
 			// a refusal is not said here: the chat request says that a model isn't there, and one that
 			// doesn't fit with the user's own larger context may still fit with the one it asks for
-			context = Math.max(0, OllamaApi.loadedContext(ollama("GET", "/api/ps", null, progress), model));
+			ps = ollama("GET", "/api/ps", null, progress);
+			context = Math.max(0, OllamaApi.loadedContext(ps, model));
 		}
 		if (context < 0) {
 			plan = new Plan(model, 0, null);
 			return plan;
+		}
+		if (!model.equals(started)) {
+			end(); // another model in the settings
+			loadedModels.started(transport, OllamaApi.root(settings.getBaseUrl()), model, ours ? ps : null);
+			started = model;
 		}
 		String effort = settings.getReasoningEffort();
 		Transport.Response show = effort == null || "none".equals(effort) ? null
@@ -520,12 +551,19 @@ public class ChatClient {
 		final StreamReader events = new StreamReader(progress);
 		final Transport.Lines lines = own ? new OllamaApi.Lines(events) : events;
 		Transport.Response response;
+		if (own) {
+			loadedModels.using(OllamaApi.root(settings.getBaseUrl()), asked.model);
+		}
 		try {
 			response = request("POST", own ? OllamaApi.root(settings.getBaseUrl()) + "/api/chat" : url("/chat/completions"),
 					(own ? OllamaApi.request(request, asked.context, asked.think) : request).toString(),
 					stream ? lines : null, progress);
 		} catch (ChatException e) {
 			throw own && isTimeout(e) ? timeout(e, asked, progress) : e;
+		} finally {
+			if (own) {
+				loadedModels.used(OllamaApi.root(settings.getBaseUrl()), asked.model);
+			}
 		}
 		if (own && OllamaApi.isNoSuchAddress(response)) {
 			plan = new Plan(settings.getModel(), 0, null); // an Ollama from before /api/chat
