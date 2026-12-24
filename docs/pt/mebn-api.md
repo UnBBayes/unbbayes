@@ -634,6 +634,10 @@ With ImageTypeReport(Rpt1) = Wheeled: an SSBN of 8 nodes, float32:
   precisa do passo anterior para, e a mensagem diz quais são os passos. Numa chamada a `query`, o código é
   `SSBN_FAILED`. As outras perguntas são respondidas. Um arquivo PR-OWL (`.owl`) não guarda a ordem; abra o
   arquivo `.ubf` que fica ao lado dele.
+- **Um arquivo `.ubf` em que falta algo.** A partir do MEBN 1.24.0, os passos que o arquivo `.owl` tem e o `.ubf`
+  não cita ficam no modelo, sem ordem. `getOpeningNotices()`, no `MultiEntityBayesianNetwork` aberto, diz quais
+  são, e avisa quando o arquivo termina antes do fim; a lista é vazia para um arquivo completo. O mesmo texto vai
+  para a saída de erro ([#3584](https://github.com/UnBBayes/unbbayes/issues/3584)).
 - **Mais no resultado.** `result.toJson()` dá a resposta inteira em JSON, com o tamanho da SSBN e hashes SHA-256
   do modelo, da situação e das evidências. `new HeadlessMebn.Options()` desliga a poda, limita as células do maior
   clique (`maxCells`, a proteção a definir em modelos grandes), define um limite de tempo ou acrescenta uma
