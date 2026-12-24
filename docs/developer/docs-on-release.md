@@ -103,6 +103,19 @@ through a pull request to `main` (a core or docs release changes `site.tag`). If
 product's tag was cut, name the docs release that carries them (the web pages name `docs-v4.49.0.3`). A product page
 that is new must already be in the `site` tag's nav, or the strict build fails.
 
+**A product that isn't released yet** (#2722): its pages can be on `main`, and in a core or docs release, before the
+product's tag has them. Give its manifest entry `"unreleased": true`. Its `tag` can be an earlier release of the product.
+The composed site then leaves out:
+
+- the pages its `pages` globs match;
+- their nav entries, and any section that this empties;
+- the table rows that link only to those pages, such as its row in the tutorials index.
+
+Any other link to one of those pages fails the compose, which names the page and the line. Pictures that only those
+pages use stay in the site's files, but no page shows them. In the pull request that sets the `tag` to the release,
+remove `"unreleased"`; the compose fails while both are there. Without the mark, a product whose tag has none of its
+pages fails too, so a typo in a tag or a glob can't take live pages off the site.
+
 **Rolling back:** change the line back through a pull request, then run **Docs site** by hand.
 
 **Renamed or deleted pages:** a product's pages are laid over the site tag's tree; nothing is removed. A page that a
