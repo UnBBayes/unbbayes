@@ -20,6 +20,8 @@ public class ConditionNotAnsweredException extends KnowledgeBaseQueryException {
 	public enum Reason {
 		/** the knowledge base has no way to ask this kind of condition */
 		NOT_SUPPORTED,
+		/** a variable that has to be searched is of a type without an entity */
+		NO_ENTITY,
 		/** the condition needs two values to be different, and the ontology doesn't say whether they are */
 		NOT_KNOWN_DIFFERENT,
 		/** the question to the reasoner ended with an error */
@@ -33,7 +35,7 @@ public class ConditionNotAnsweredException extends KnowledgeBaseQueryException {
 	/**
 	 * @param reason  why there is no answer
 	 * @param context the context node with the condition
-	 * @param detail  the two values, or the error, or null
+	 * @param detail  the two values, the variable, or the error, or null
 	 * @param cause   the error, or null
 	 */
 	public ConditionNotAnsweredException(Reason reason, ContextNode context, String detail, Throwable cause) {

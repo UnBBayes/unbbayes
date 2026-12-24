@@ -308,6 +308,19 @@ public class ConditionsAnsweredTest {
 		}
 	}
 
+	@Test
+	public void aSearchForATypeWithoutAnEntityStops() throws Exception {
+		example(true);
+		OrdinaryVariable odd = new OrdinaryVariable("odd", mebn.getTypeContainer().createType("Odd_label"), mFrag);
+		mFrag.addOrdinaryVariable(odd);
+		try {
+			fail(search(equal(variable(odd), variable(odd))));
+		} catch (ConditionNotAnsweredException e) {
+			assertEquals(Reason.NO_ENTITY, e.getReason());
+			assertTrue(e.getMessage(), e.getMessage().contains("odd"));
+		}
+	}
+
 	/** The whole way of a question from the window, in both languages. */
 	@Test
 	public void theQuestionStopsWithTheMessage() throws Exception {

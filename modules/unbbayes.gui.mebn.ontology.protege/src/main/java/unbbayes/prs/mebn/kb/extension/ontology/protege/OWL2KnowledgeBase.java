@@ -2546,6 +2546,9 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 		
 		// not "nothing found": stops if the condition can't be asked here (#3583)
 		ContextCondition condition = context.getFormulaTree() == null ? null : ContextCondition.of(context);
+		if (condition != null && this.getDefaultMEBN() != null) {
+			ContextCondition.checkEntities(context, ovInstances, this.getDefaultMEBN());
+		}
 		
 		// check cache
 		if (this.getSearchContextCache() != null && this.getSearchContextCache().containsKey(context)) {

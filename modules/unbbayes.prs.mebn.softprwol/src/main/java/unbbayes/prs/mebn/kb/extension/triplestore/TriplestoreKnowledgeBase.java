@@ -38,6 +38,7 @@ import unbbayes.prs.mebn.kb.KnowledgeBase;
 import unbbayes.prs.mebn.kb.SearchResult;
 import unbbayes.prs.mebn.kb.extension.ontology.protege.ConditionNotAnsweredException;
 import unbbayes.prs.mebn.kb.extension.ontology.protege.ConditionNotAnsweredException.Reason;
+import unbbayes.prs.mebn.kb.extension.ontology.protege.ContextCondition;
 import unbbayes.prs.mebn.ssbn.OVInstance;
 import unbbayes.prs.mebn.ssbn.exception.OVInstanceFaultException;
 import unbbayes.triplestore.TriplestoreController;
@@ -254,6 +255,7 @@ public class TriplestoreKnowledgeBase implements KnowledgeBase {
 		triplestoreController.checkConnected();
 		List<String[]> rows;
 		try {
+			ContextCondition.checkEntities(context, ovInstanceList, defaultMEBN);
 			String query = new ConditionQuery(this, context, ovInstanceList, missing).select();
 			Debug.println(getClass(), "Query = " + query);
 			rows = triplestoreController.executeSelectQuery(query);

@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Map;
 
 import unbbayes.prs.mebn.ContextNode;
+import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
 import unbbayes.prs.mebn.OrdinaryVariable;
 import unbbayes.prs.mebn.ResidentNode;
 import unbbayes.prs.mebn.ResidentNodePointer;
@@ -101,6 +102,22 @@ public final class ContextCondition {
 			}
 		}
 		return null;
+	}
+
+	/**
+	 * Stops a search for a variable whose type has no entity in the model: there is nothing to search in.
+	 *
+	 * @param context a context node
+	 * @param known   the values that are known
+	 * @param model   the model that has the entities
+	 * @throws ConditionNotAnsweredException if there is such a variable
+	 */
+	public static void checkEntities(ContextNode context, List<OVInstance> known, MultiEntityBayesianNetwork model) {
+		for (OrdinaryVariable variable : context.getOVFaultForOVInstanceSet(known)) {
+			if (model.getObjectEntityContainer().getObjectEntityByType(variable.getValueType()) == null) {
+				throw new ConditionNotAnsweredException(Reason.NO_ENTITY, context, variable.getName(), null);
+			}
+		}
 	}
 
 	private static List<NodeFormulaTree> children(NodeFormulaTree tree) {
