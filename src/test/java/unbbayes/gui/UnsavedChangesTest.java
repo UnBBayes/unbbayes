@@ -325,6 +325,42 @@ public class UnsavedChangesTest {
 		assertTrue(result(closing));
 	}
 
+	/** Reproduces #3047: a name without extension saved as gzip replaces the plain file without a question. */
+	@Test(timeout = 60000)
+	public void savingAsGzipWithoutExtension() throws Exception {
+		open("a.net");
+		File plain = new File(folder.getRoot(), "asia");
+		java.nio.file.Files.write(plain.toPath(), "mine".getBytes());
+		java.lang.reflect.Method saveAs = UnBBayesFrame.class.getDeclaredMethod("saveSelectedWindow", boolean.class);
+		saveAs.setAccessible(true);
+		SwingUtilities.invokeLater(new FutureTask<Object>(() -> saveAs.invoke(frame, true)));
+		choose(plain);
+		for (int i = 0; i < 4; i++) {
+			JDialog next = dialog(JOptionPane.class);
+			JOptionPane pane = onEdt(() -> all(next, JOptionPane.class, new ArrayList<>()).get(0));
+			System.err.println("R dialog: " + next.getTitle() + " | " + pane.getMessage() + " | "
+					+ java.util.Arrays.toString(pane.getSelectionValues()));
+			boolean formats = pane.getSelectionValues() != null;
+			onEdt(() -> {
+				if (formats) {
+					for (Object value : pane.getSelectionValues()) {
+						if (String.valueOf(value).endsWith(".net.gz")) {
+							pane.setInputValue(value);
+						}
+					}
+				}
+				pane.setValue(JOptionPane.OK_OPTION);
+				return null;
+			});
+			if (!formats) {
+				break;
+			}
+		}
+		byte[] now = java.nio.file.Files.readAllBytes(plain.toPath());
+		System.err.println("R files: " + java.util.Arrays.toString(folder.getRoot().list()) + " asia: " + now.length
+				+ " bytes, gzip " + ((now[0] & 0xff) == 0x1f));
+	}
+
 	// ---- what is no change
 
 	/**
