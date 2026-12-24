@@ -3,7 +3,9 @@ package unbbayes.web.rest;
 import java.io.IOException;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.Base64;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -49,6 +51,8 @@ import jakarta.servlet.http.HttpServletResponse;
 import unbbayes.actions.ActionException;
 import unbbayes.web.access.Authorizer;
 import unbbayes.web.access.Authorizer.Need;
+import unbbayes.web.access.LinkGrants.Role;
+import unbbayes.web.access.NetworkMembers;
 import unbbayes.web.auth.Caller;
 import unbbayes.web.auth.CallerFilter;
 import unbbayes.web.auth.GuestCookies;
@@ -80,6 +84,10 @@ public class NetworkController {
 	/** The public, versioned contract (ADR #1315, #1463): the same handlers, under /api/v1. */
 	static final String V1 = "/api/v1/networks";
 
+	/** The lists of a signed-in caller: their own networks, and those of others they joined (#1349). */
+	private static final String MINE = "mine";
+	private static final String SHARED = "shared";
+
 	/** The name of a network created without one. */
 	static final String DEFAULT_NAME = "Untitled";
 
@@ -93,6 +101,8 @@ public class NetworkController {
 	private final NetworkService networks;
 	private final Authorizer authorizer;
 	private final GuestCookies guests;
+	/** Null with sign-in off. */
+	private final NetworkMembers members;
 	private final long timeoutSeconds;
 
 	/**
@@ -103,11 +113,13 @@ public class NetworkController {
 	private final String engineTag;
 
 	public NetworkController(NetworkService networks, Authorizer authorizer, GuestCookies guests,
+			ObjectProvider<NetworkMembers> members,
 			@Value("${unbbayes.web.rest.timeout-seconds:60}") long timeoutSeconds,
 			ObjectProvider<BuildProperties> build) {
 		this.networks = networks;
 		this.authorizer = authorizer;
 		this.guests = guests;
+		this.members = members.getIfAvailable();
 		this.timeoutSeconds = timeoutSeconds;
 		this.engineTag = engineTag(ActionsController.engineVersion(build.getIfAvailable()));
 	}
@@ -228,12 +240,19 @@ public class NetworkController {
 	@GetMapping(produces = MediaType.APPLICATION_JSON_VALUE)
 	@Operation(summary = "List networks",
 			description = "The networks on this server, the most recently changed first: id, name, version (how many "
-					+ "edits), when each was created and last changed. With sign-in on, the signed-in caller's own networks "
-					+ "and nobody else's; without sign-in, what unbbayes.web.list-networks says.")
+					+ "edits), when each was created and last changed. With sign-in on, the signed-in caller's own networks, "
+					+ "and those of others they joined, which have the caller's role there; without sign-in, what "
+					+ "unbbayes.web.list-networks says.")
 	@ApiResponse(responseCode = "200", description = "The networks")
 	public ResponseEntity<List<NetworkService.Listed>> list(
 			@Parameter(description = "At most this many (1 to 200)") @RequestParam(defaultValue = "50") int limit,
+			@Parameter(description = "Only the caller's own (mine), or only those they joined (shared); both when omitted. Says "
+					+ "nothing without sign-in", schema = @Schema(allowableValues = { MINE, SHARED }))
+			@RequestParam(required = false) String scope,
 			HttpServletRequest http) {
+		if (scope != null && !scope.equals(MINE) && !scope.equals(SHARED)) {
+			throw ApiException.of(ActionException.INVALID_ARGUMENTS, "scope must be mine or shared", "Leave it out for both.");
+		}
 		if (limit < 1 || limit > LIST_LIMIT) {
 			throw ApiException.of(ActionException.INVALID_ARGUMENTS, "limit must be between 1 and " + LIST_LIMIT,
 					"Send a smaller limit.");
@@ -245,11 +264,25 @@ public class NetworkController {
 		// a guest sees their own in the editor (#1348); everyone else sees the gallery only, which has no models before
 		// web-1.3.0 (#1882); never the server's networks, whatever unbbayes.web.list-networks says
 		List<NetworkService.Listed> own = caller.kind() == Caller.Kind.USER
-				? networks.listOwned(UUID.fromString(caller.principalId()), limit)
-				: caller.kind() == Caller.Kind.GUEST ? networks.listOwnedByGuest(caller.principalId(), limit)
+				? listOf(UUID.fromString(caller.principalId()), scope, limit)
+				: caller.kind() == Caller.Kind.GUEST && !SHARED.equals(scope)
+				? networks.listOwnedByGuest(caller.principalId(), limit)
 				: List.of();
 		return ResponseEntity.ok().cacheControl(CacheControl.noCache().cachePrivate())
 				.header("Vary", "Cookie", "Authorization").body(own);
+	}
+
+	/** An account's own networks, those it joined, or both, the most recently changed first. */
+	private List<NetworkService.Listed> listOf(UUID user, String scope, int limit) {
+		List<NetworkService.Listed> ret = new ArrayList<>(SHARED.equals(scope) ? List.of() : networks.listOwned(user, limit));
+		if (!MINE.equals(scope) && members != null) {
+			Map<String, Role> roles = members.of(user);
+			// one without a role was joined or left between the two questions
+			networks.listJoined(user, limit).stream().filter(network -> roles.containsKey(network.id()))
+					.forEach(network -> ret.add(NetworkService.withRole(network, roles.get(network.id()).wire())));
+		}
+		ret.sort(Comparator.comparing(NetworkService.Listed::lastChange).reversed().thenComparing(NetworkService.Listed::id));
+		return ret.subList(0, Math.min(limit, ret.size()));
 	}
 
 	@DeleteMapping(path = "/{id}")

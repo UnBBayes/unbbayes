@@ -96,7 +96,7 @@ issue #525). Phase 1, the service, is tracked in #715.
 
     | | made before accounts (`legacy`) | made by a guest (`guest`) | made by a signed-in person (`private`) |
     |---|---|---|---|
-    | open, query, export, edit | anyone with its id | the browser that made it, in the editor only | its owner; whoever opened one of its share links (editing: a link for editors) |
+    | open, query, export, edit | anyone with its id | the browser that made it, in the editor only | its owner; its members, and whoever opened one of its share links (editing: editors, and a link for editors) |
     | rename, delete, restore | whoever sends its `X-Owner-Token` | the same browser, with no token | its owner, with no token |
     | share | nobody: claim it first | nobody | its owner |
 
@@ -118,6 +118,14 @@ issue #525). Phase 1, the service, is tracked in #715.
     `GET` on the same address lists the links and `DELETE .../share-links/{link}` revokes one, which closes the editors it
     had opened at once (4403). A link that reaches its `expiresAt` closes them within a minute. The editor has no screen
     for this yet.
+
+    **Members** (#1349, `unbbayes.web.access.NetworkMembers`). Someone who opened a link while signed in can join with `POST
+    /api/v1/networks/{id}/members`. The network is then theirs to open, with the link's role, also when the link is revoked.
+    The owner lists the members with `GET` on that address, and changes a role (`PATCH .../members/{member}`) or removes one
+    (`DELETE`). An open editor follows at once: with a new role it connects again (1013), and without access it closes
+    (4403). **Removing somebody does not revoke a link they still have:** they can open it and join again, so revoke that too.
+    `GET /api/v1/networks` lists the networks one owns and has joined, the latter with a `role`; `?scope=mine` or `shared`
+    asks for one of the two.
 
     **API tokens** (#1352, `unbbayes.web.auth.ApiTokens`). A signed-in person makes them at `/account/tokens`, and a script
     sends one as `Authorization: Bearer ubb_pat_...` to `/api/v1`, and nowhere else. It acts as that person: `read` opens,

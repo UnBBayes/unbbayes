@@ -172,6 +172,25 @@ public class ShareLinks implements LinkGrants {
 				networkId, holders.toArray(String[]::new), now, now).stream().findFirst();
 	}
 
+	/**
+	 * Makes an account a member of a network by the links it has open; see {@link NetworkMembers#join}. One statement, so a
+	 * link that is being revoked cannot make a member any more.
+	 *
+	 * @return the role the member has now; empty if none of the holders has a link that works
+	 */
+	Optional<Role> join(String networkId, UUID user, Set<String> holders) {
+		if (holders.isEmpty()) {
+			return Optional.empty();
+		}
+		Timestamp now = now();
+		return jdbc.query("INSERT INTO network_members AS m (network_id, user_id, role, added_by, added_at)"
+				+ " SELECT l.network_id, ?, l.role, l.created_by, ? FROM link_grants g JOIN share_links l ON l.id = g.share_link_id"
+				+ " WHERE l.network_id = ? AND g.holder_hash = ANY (?) AND g.expires_at > ? AND " + WORKS
+				+ " ORDER BY l.role = 'editor' DESC LIMIT 1 ON CONFLICT (network_id, user_id) DO UPDATE"
+				+ " SET role = CASE WHEN m.role = 'editor' THEN m.role ELSE EXCLUDED.role END RETURNING role",
+				(rs, row) -> role(rs), user, now, networkId, holders.toArray(String[]::new), now, now).stream().findFirst();
+	}
+
 	/** Removes grants that are over, and links that have been over for {@link #KEEP_ENDED}; returns how many rows. */
 	public int purge() {
 		Timestamp ended = Timestamp.from(clock.instant().minus(KEEP_ENDED));

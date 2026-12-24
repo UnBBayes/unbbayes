@@ -58,6 +58,7 @@
               "unknown_arc",
               "unknown_data",
               "unknown_link",
+              "unknown_member",
               "unknown_network",
               "unknown_node",
               "unknown_state",
@@ -148,9 +149,56 @@
           "name": {
             "type": "string"
           },
+          "role": {
+            "type": "string"
+          },
           "version": {
             "format": "int64",
             "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "MemberRole": {
+        "description": "What a member may do",
+        "properties": {
+          "role": {
+            "description": "viewer: open, query and export; editor: edit as well",
+            "enum": [
+              "viewer",
+              "editor"
+            ],
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "MemberView": {
+        "description": "A member of a network",
+        "properties": {
+          "addedAt": {
+            "type": "string"
+          },
+          "displayName": {
+            "type": "string"
+          },
+          "id": {
+            "description": "The account's id",
+            "type": "string"
+          },
+          "providers": {
+            "description": "The ids of the providers they sign in with: anyone can choose any name",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "role": {
+            "enum": [
+              "viewer",
+              "editor"
+            ],
+            "type": "string"
           }
         },
         "type": "object"
@@ -316,8 +364,8 @@
     },
     "/api/v1/networks": {
       "get": {
-        "description": "The networks on this server, the most recently changed first: id, name, version (how many edits), when each was created and last changed. With sign-in on, the signed-in caller's own networks and nobody else's; without sign-in, what unbbayes.web.list-networks says.",
-        "operationId": "list_1",
+        "description": "The networks on this server, the most recently changed first: id, name, version (how many edits), when each was created and last changed. With sign-in on, the signed-in caller's own networks, and those of others they joined, which have the caller's role there; without sign-in, what unbbayes.web.list-networks says.",
+        "operationId": "list_2",
         "parameters": [
           {
             "description": "At most this many (1 to 200)",
@@ -328,6 +376,19 @@
               "default": 50,
               "format": "int32",
               "type": "integer"
+            }
+          },
+          {
+            "description": "Only the caller's own (mine), or only those they joined (shared); both when omitted. Says nothing without sign-in",
+            "in": "query",
+            "name": "scope",
+            "required": false,
+            "schema": {
+              "enum": [
+                "mine",
+                "shared"
+              ],
+              "type": "string"
             }
           }
         ],
@@ -1243,6 +1304,312 @@
         ]
       }
     },
+    "/api/v1/networks/{id}/members": {
+      "get": {
+        "description": "Whoever joined first is at the top; the owner is not in the list. Only the network's owner may.",
+        "operationId": "list_1",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/MemberView"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "The members"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Bad arguments, or (code not_allowed) the network has 200 members, it is your own, or this server has no accounts"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Nobody is signed in (code login_required)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not the owner (code forbidden_role)"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "No network with this id that you can open (code unknown_network)"
+          }
+        },
+        "summary": "List a network's members",
+        "tags": [
+          "Members"
+        ]
+      },
+      "post": {
+        "description": "Makes the signed-in caller a member of a network they opened with a share link, with the link's role. They keep it when the link is revoked, until its owner removes them. Joining again is harmless; by a link for editors, a viewer becomes an editor.",
+        "operationId": "join",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemberRole"
+                }
+              }
+            },
+            "description": "The role the caller has now"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Bad arguments, or (code not_allowed) the network has 200 members, it is your own, or this server has no accounts"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Nobody is signed in (code login_required)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "An access token cannot join (code forbidden_role)"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "No network with this id that you can open (code unknown_network)"
+          }
+        },
+        "summary": "Join a network",
+        "tags": [
+          "Members"
+        ]
+      }
+    },
+    "/api/v1/networks/{id}/members/{member}": {
+      "delete": {
+        "description": "The editors they have open are closed (WebSocket close code 4403). Only the network's owner may. Whoever still has a share link that works can open the network with it, and join again: revoke that link too.",
+        "operationId": "remove",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "member",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Removed"
+          },
+          "400": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Bad arguments, or (code not_allowed) the network has 200 members, it is your own, or this server has no accounts"
+          },
+          "401": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Nobody is signed in (code login_required)"
+          },
+          "403": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not the owner (code forbidden_role)"
+          },
+          "404": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "No network with this id that you can open (code unknown_network)), or it has no such member (code unknown_member"
+          }
+        },
+        "summary": "Remove a member",
+        "tags": [
+          "Members"
+        ]
+      },
+      "patch": {
+        "description": "Takes effect at once, in the editors they have open too. Only the network's owner may. Whoever still has a link for editors open can edit with it until it is revoked.",
+        "operationId": "change",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "member",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MemberRole"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemberView"
+                }
+              }
+            },
+            "description": "The member, with the new role"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Bad arguments, or (code not_allowed) the network has 200 members, it is your own, or this server has no accounts"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Nobody is signed in (code login_required)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not the owner (code forbidden_role)"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "No network with this id that you can open (code unknown_network)), or it has no such member (code unknown_member"
+          }
+        },
+        "summary": "Change a member's role",
+        "tags": [
+          "Members"
+        ]
+      }
+    },
     "/api/v1/networks/{id}/query": {
       "post": {
         "description": "Exact inference (junction tree) given the network's evidence plus any evidence sent here for this query only, at the current version or at an earlier one. Nothing is kept.",
@@ -1727,6 +2094,10 @@
     {
       "description": "Links that open a private network for whoever has them",
       "name": "Share links"
+    },
+    {
+      "description": "Accounts that joined somebody else's private network",
+      "name": "Members"
     },
     {
       "description": "Run the action layer's actions on a network (the MCP tools, over HTTP)",

@@ -77,6 +77,9 @@ public interface OpLog {
 	/** As {@link #list(int)}, only the networks this account owns (#1349). */
 	List<Entry> listOwned(java.util.UUID user, int limit);
 
+	/** As {@link #list(int)}, only the networks of others that this account is a member of (#1349). */
+	List<Entry> listJoined(java.util.UUID user, int limit);
+
 	/** As {@link #list(int)}, only the networks this guest owns (#1348). */
 	List<Entry> listOwnedByGuest(String principal, int limit);
 
