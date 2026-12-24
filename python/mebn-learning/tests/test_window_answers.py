@@ -83,7 +83,8 @@ PLANES = _rows("id,Maker,Size", 12, lambda i: (f"p{i}", "ab"[i % 2], "" if i == 
 # An alarm finds its reading by machine and day, so neither is learned (#3313)
 ALARMS = _rows("id,Machine,Day,Kind", 24, lambda i: (f"a{i}", f"m{i % 6}", f"d{i % 3}", "ab"[i % 2]))
 TO_READING = {"columns": ["Machine", "Day"], "references": "Reading"}
-READING_TO_MACHINE = {"table": "Reading", "columns": ["Machine"], "references": "Machine"}
+TO_MACHINE = {"columns": ["Machine"], "references": "Machine"}
+READING_TO_MACHINE = {"table": "Reading", **TO_MACHINE}
 ALARM_KEYS = {"keys": {"Reading": ["Machine", "Day"]}}
 
 
@@ -183,7 +184,7 @@ CASES: dict[str, tuple] = {
     "alarms": (
         {"Machine": MACHINES, "Reading": READINGS, "Alarm": ALARMS},
         [],
-        [[], _alarm(), _alarm(TO_READING), _alarm(TO_READING, key=("id", "Kind"))],
+        [[], _alarm(), _alarm(TO_READING), _alarm(TO_READING, key=("id", "Kind")), _alarm(TO_READING, TO_MACHINE)],
         {**ALARM_KEYS, "foreign_keys": [READING_TO_MACHINE, {"table": "Alarm", **TO_READING}]},
     ),
     # The same tables after the user added a copy of the day to the alarms
@@ -194,7 +195,14 @@ CASES: dict[str, tuple] = {
             "Alarm": [f"{line},{line.split(',')[2] if i else 'Weekday'}" for i, line in enumerate(ALARMS)],
         },
         [],
-        [[], _alarm(), _alarm(TO_READING)],
+        [[], _alarm(), _alarm(TO_READING), _alarm(TO_READING, key=("id", "Kind")), _alarm(TO_READING, TO_MACHINE)],
+        {**ALARM_KEYS, "foreign_keys": [READING_TO_MACHINE, {"table": "Alarm", **TO_READING}]},
+    ),
+    # With a machine that has a cell too many
+    "alarms-broken": (
+        {"Machine": [*MACHINES[:3], "m2,new,extra", *MACHINES[4:]], "Reading": READINGS, "Alarm": ALARMS},
+        [],
+        [[]],
         {**ALARM_KEYS, "foreign_keys": [READING_TO_MACHINE, {"table": "Alarm", **TO_READING}]},
     ),
     # And after the day and the kind were taken out of them

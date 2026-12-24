@@ -558,6 +558,25 @@ public class OwnTablesTest extends OwnTablesCase {
 	}
 
 	@Test
+	public void readingAgainKeepsAKeyThatWasTickedAndAFormThatIsOpen() throws Exception {
+		open("alarms");
+		select(2);
+		click("editKeys");
+		click("part3");
+		change("alarms-copy");
+		click("notLearned0Read");
+		assertTrue("Kind is still ticked", picked("part3"));
+		assertEquals("id and Kind together name all 24 rows.", text("keyResult"));
+		click("cancelKeys");
+		click("editKeys");
+		assertFalse("Cancel gave it up", picked("part3"));
+		click("addLink");
+		assertEquals("24 of 24 rows of Alarm find their row in Machine.", text("newLinkResult"));
+		click("notLearned0Read");
+		assertEquals("24 of 24 rows of Alarm find their row in Machine.", text("newLinkResult"));
+	}
+
+	@Test
 	public void whatTheFilesDontHaveAnyMoreIsTakenOut() throws Exception {
 		open("alarms");
 		select(2);
@@ -576,10 +595,21 @@ public class OwnTablesTest extends OwnTablesCase {
 		open("alarms");
 		select(2);
 		click("editKeys");
-		change("broken");
+		change("alarms-broken");
 		click("notLearned0Read");
 		assertNull("Edit keys is closed", on(() -> Ui.named(w, "keysPage")));
-		assertHas("Shop.csv can't be read", "Line 4 of the file");
+		assertHas("Machine.csv can't be read", "Line 4 of the file");
+	}
+
+	@Test
+	public void withoutItsTableEditKeysCloses() throws Exception {
+		open("alarms");
+		select(2);
+		click("editKeys");
+		change("plain");
+		click("notLearned0Read");
+		assertNull(on(() -> Ui.named(w, "keysPage")));
+		assertEquals("2 tables, 46 rows. Nothing to fix.", text("status"));
 	}
 
 	@Test
