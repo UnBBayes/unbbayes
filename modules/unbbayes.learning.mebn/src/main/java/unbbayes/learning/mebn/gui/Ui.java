@@ -24,6 +24,7 @@ import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
 import javax.swing.JButton;
+import javax.swing.JComboBox;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
@@ -319,6 +320,36 @@ final class Ui {
 		b.setBorder(BorderFactory.createEmptyBorder(3, 4, 3, 4));
 		b.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
 		return outlined(b);
+	}
+
+	/** A list to choose from. @param spoken what a screen reader calls it */
+	static JComboBox<String> combo(String name, String spoken) {
+		JComboBox<String> box = new JComboBox<String>() {
+			private static final long serialVersionUID = 1L;
+
+			@Override
+			public Dimension getMaximumSize() {
+				return new Dimension(260, getPreferredSize().height);
+			}
+
+			@Override
+			public Dimension getMinimumSize() { // a long value must not make the page wider
+				return new Dimension(80, getPreferredSize().height);
+			}
+		};
+		box.setName(name);
+		box.setFont(font(Font.PLAIN, Ui.BODY));
+		box.getAccessibleContext().setAccessibleName(spoken);
+		box.setRenderer(new javax.swing.DefaultListCellRenderer() {
+			private static final long serialVersionUID = 1L;
+
+			@Override
+			public Component getListCellRendererComponent(javax.swing.JList<?> list, Object value, int index, boolean selected, boolean focus) {
+				putClientProperty("html.disable", Boolean.TRUE);
+				return super.getListCellRendererComponent(list, value, index, selected, focus);
+			}
+		});
+		return box;
 	}
 
 	// ---- drawing

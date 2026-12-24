@@ -101,6 +101,11 @@ public class LearningModule extends UnBBayesModule implements UnBBayesModuleBuil
 			public void internalFrameActivated(InternalFrameEvent e) {
 				window.refresh(); // a check may have run, or the program been installed, since
 			}
+
+			@Override
+			public void internalFrameClosed(InternalFrameEvent e) {
+				window.closed();
+			}
 		});
 		setContentPane(window);
 		Dimension room = desktop.getSize();
