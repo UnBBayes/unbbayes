@@ -152,6 +152,8 @@ export class NetworkStore {
   signInEnded = false;
   /** Edits that could not be made: kept from before signing in again, or unanswered when the access ended (#3075). */
   dropped: DroppedEdit[] = [];
+  /** The network as it was shown when each waiting edit was made; it goes away with the edit. */
+  private madeOn = new WeakMap<PendingOp, NetworkDoc>();
   /** How many edits wait in this browser for the account whose sign-in ended (#3376). */
   keptCount = 0;
   /** The account that signed in here, whose edits are kept if the sign-in ends. */
@@ -306,12 +308,14 @@ export class NetworkStore {
     this.pending = [];
   }
 
-  /** The edits without an answer, each with what it touches, to tell later whether somebody changed that (#3376). */
+  /**
+   * The edits without an answer, each with what it touches, to tell later whether somebody changed that (#3376). It is
+   * compared with the network the person saw when making the edit: the one here now may have somebody's change already.
+   */
   private withTouched(): UnsentEdit[] {
-    let doc = this.confirmed;
     return this.pending.map((op) => {
+      const doc = this.madeOn.get(op);
       const step = doc && touchedBy(doc, op);
-      doc = step ? step.after : doc;
       return step ? { ...op, touched: step.touched } : op;
     });
   }
@@ -454,6 +458,10 @@ export class NetworkStore {
 
   private enqueue(action: string, args: Record<string, unknown> | null): { clientOpId: string; answer: Promise<OpAnswer> } {
     const op: PendingOp = { clientOpId: this.options.newId(), action, args, baseVersion: this.confirmed?.version ?? 0 };
+    const seen = this.view();
+    if (seen) {
+      this.madeOn.set(op, seen);
+    }
     this.pending = [...this.pending, op];
     const answer = this.wait(op.clientOpId);
     this.sendOp(op);

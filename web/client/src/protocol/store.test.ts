@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NETWORK_DELETED, NO_ACCESS, NetworkStore, SIGN_IN_NEEDED, defaultId, type SocketLike } from './store';
+import { judge } from './kept';
 import { UNSENT_KEPT_MS, forgetExpired, forgetUnsent, keepUnsent, unsentEdits } from './unsent';
 import type { NetworkDoc } from './types';
 
@@ -707,6 +708,21 @@ describe('when the sign-in or the access ends (#3075)', () => {
     close(code);
     expect(store.dropped.map((o) => o.clientOpId)).toEqual(dropped);
     expect(unsentEdits('ana', 'n1')).toHaveLength(1 - dropped.length);
+  });
+
+  it('keeps how the table looked when the edit was made, not after somebody\'s change (review of #3452)', () => {
+    const rain = (p: number) => ({ node: 'Rain', rows: [{ given: {}, probabilities: [p, 1 - p] }] });
+    const store = page('a', 'ana');
+    state();
+    ready();
+    void store.edit('set_cpt', rain(0.3));
+    close(SIGN_IN_NEEDED);
+    // the page opens again without the account, and gets what happened meanwhile before it learns that it may only look
+    last().push({ type: 'op', networkId: 'n1', version: store.confirmed!.version + 1, clientOpId: 'b', author: 'bruno', action: 'set_cpt', args: rain(0.6) });
+    ready({ shared: { role: 'viewer' } });
+    expect(store.ended).toBe('signed-out');
+    const [kept] = unsentEdits('ana', 'n1');
+    expect(judge(store.confirmed!, [kept])).toEqual(['changed']);
   });
 
   it('stays open for looking when only a link to look is left and no edit waits', () => {
