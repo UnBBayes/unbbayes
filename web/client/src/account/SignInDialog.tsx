@@ -1,6 +1,7 @@
 // The sign-in dialog (docs/design/web-sign-in-ux.md §2).
 
 import type { Messages } from '../i18n';
+import { AcceptTerms } from '../privacy/AcceptTerms';
 import { START_PAGE, waysIn, type Account, type GuestLimit } from './account';
 import { ProviderForm, useLeaving } from './ProviderForm';
 import { useDialogKeys } from './useDialogKeys';
@@ -66,12 +67,7 @@ export function SignInDialog({ messages, account, reason, refresh, privacyNotice
         </p>
         {termsOfUse && (
           <p className="sign-in-privacy">
-            {messages.privacy.acceptTerms.before}
-            <a href={termsOfUse} target="_blank" rel="noreferrer">
-              {messages.privacy.terms}
-              <span className="ub-visually-hidden"> ({words.opensInNewTab})</span>
-            </a>
-            {messages.privacy.acceptTerms.after}
+            <AcceptTerms messages={messages} terms={termsOfUse} sentence={messages.privacy.acceptTerms} />
           </p>
         )}
         {reason.kind === 'limit' && reason.limit === 'networks' && (
