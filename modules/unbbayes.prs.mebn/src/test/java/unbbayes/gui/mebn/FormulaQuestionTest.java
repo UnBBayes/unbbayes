@@ -211,7 +211,7 @@ public class FormulaQuestionTest {
 		}
 		String after = texts(model).toString();
 		assertTrue(after, after.contains("IsFrontFor(person1,enterprise1, )"));
-		assertTrue(after, after.contains("IsParticipantIn(enterprise1,procurement,)"));
+		assertTrue(after, after.contains("IsParticipantIn(enterprise1,procurement,\u2026)"));
 		theFileHasWhatTheWindowShows();
 
 		// taking it off again gives the model of before
