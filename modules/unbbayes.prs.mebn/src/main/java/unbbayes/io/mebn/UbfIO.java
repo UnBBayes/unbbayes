@@ -923,7 +923,7 @@ public class UbfIO implements MebnIO {
 		// save .owl
 		try {
 			this.prowlIO.saveMebn(prowlFile,mebn);
-		} catch(DeletedNodeInFormulaException e) {
+		} catch(ConditionNotSavedException e) {
 			throw e; // it says what the user can repair
 		} catch(Exception e) {
 			e.printStackTrace();

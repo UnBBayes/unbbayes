@@ -87,5 +87,10 @@ public class Resources extends ListResourceBundle {
 		{"NoChain.ExactMatch","its compiler is set to read a parent only when it has exactly the variables of the condition"},
 		{"NoChain.Script","its script cannot be read"},
 		{"NoChain.TableOverBudget","one table of the chain would have {0} cells"},
+		{"IncompleteConditions","Something is missing in these conditions:"},
+		{"IncompleteConditionLine","- {0} in {1}: {2}"},
+		{"IncompleteConditionsMore","- and {0} more"},
+		{"IncompleteConditionsRepair","Write them again and save the model. Until then, a question that needs one of them has no answer.\nEarlier versions of UnBBayes left parts of some conditions out of the file."},
+		{"IncompleteConditionInQuestion","The question has no answer, because something is missing in the condition {0} in {1}: {2}. Write the condition again and ask once more."},
 	};
 }

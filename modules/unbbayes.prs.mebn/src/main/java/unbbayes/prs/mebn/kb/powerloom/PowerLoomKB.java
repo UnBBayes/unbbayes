@@ -43,6 +43,7 @@ import unbbayes.prs.mebn.builtInRV.BuiltInRVNot;
 import unbbayes.prs.mebn.builtInRV.BuiltInRVOr;
 import unbbayes.prs.mebn.context.EnumSubType;
 import unbbayes.prs.mebn.context.EnumType;
+import unbbayes.prs.mebn.context.IncompleteConditions;
 import unbbayes.prs.mebn.context.NodeFormulaTree;
 import unbbayes.prs.mebn.entity.Entity;
 import unbbayes.prs.mebn.entity.ObjectEntity;
@@ -946,6 +947,7 @@ public class PowerLoomKB implements KnowledgeBase {
 
 		String formula = "";
 
+		IncompleteConditions.check(context);
 		NodeFormulaTree formulaTree = (NodeFormulaTree) context
 				.getFormulaTree();
 
@@ -987,6 +989,7 @@ public class PowerLoomKB implements KnowledgeBase {
     	
     	String formula = ""; 
 		
+		IncompleteConditions.check(context);
 		NodeFormulaTree formulaTree = (NodeFormulaTree)context.getFormulaTree(); 
 		
 		List<OrdinaryVariable> ovFaultList = context.getOVFaultForOVInstanceSet(ovInstances); 
@@ -1037,6 +1040,7 @@ public class PowerLoomKB implements KnowledgeBase {
 		
     	String formula = ""; 
 		
+		IncompleteConditions.check(context);
 		NodeFormulaTree formulaTree = (NodeFormulaTree)context.getFormulaTree(); 
 		
 		OrdinaryVariable ovFaultArray[] = context.getOVFaultForOVInstanceSet(ovInstances).toArray(
@@ -1118,6 +1122,9 @@ public class PowerLoomKB implements KnowledgeBase {
 	 */
 	public Map<OrdinaryVariable, List<String>> evaluateMultipleSearchContextNodeFormula(List<ContextNode> contextList, List<OVInstance> ovInstances){
 		requireAlive();
+		for (ContextNode context : contextList) {
+			IncompleteConditions.check(context);
+		}
 	
 		
 		HashMap<OrdinaryVariable, List<String>> values = new HashMap<OrdinaryVariable, List<String>>(); 

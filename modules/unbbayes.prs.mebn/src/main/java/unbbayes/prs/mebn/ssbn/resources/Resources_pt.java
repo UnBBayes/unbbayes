@@ -85,5 +85,10 @@ public class Resources_pt extends ListResourceBundle {
 		{"NoChain.ExactMatch","o seu compilador está configurado para ler um pai só quando ele tem exatamente as variáveis da condição"},
 		{"NoChain.Script","o seu script não pode ser lido"},
 		{"NoChain.TableOverBudget","uma tabela da cadeia teria {0} células"},
+		{"IncompleteConditions","Falta algo nestas condições:"},
+		{"IncompleteConditionLine","- {0} em {1}: {2}"},
+		{"IncompleteConditionsMore","- e mais {0}"},
+		{"IncompleteConditionsRepair","Escreva-as de novo e salve o modelo. Até lá, uma pergunta que precise de uma delas fica sem resposta.\nVersões anteriores do UnBBayes deixavam partes de algumas condições fora do arquivo."},
+		{"IncompleteConditionInQuestion","A pergunta ficou sem resposta, porque falta algo na condição {0} em {1}: {2}. Escreva a condição de novo e pergunte outra vez."},
 	};
 }
