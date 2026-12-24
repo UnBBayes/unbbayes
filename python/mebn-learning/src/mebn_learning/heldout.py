@@ -1,0 +1,312 @@
+"""How well a model learned from a user's own tables predicts rows it hasn't seen (#3014).
+
+There is no original model to compare with, so rows are hidden instead. In each of five rounds a fifth of the *groups* is hidden,
+every column is learned from the other rows, and the hidden ones are scored. A group is a row of a table that points to no
+other table, with every row that points to it, directly or through others: a region with its objects and their reports.
+Whole groups, because the rows of one region resemble each other: hiding single rows would make every column look too good.
+
+**Learning sees only the learning rows.** The groups of numbers, the frequent values and the columns that are kept come from them.
+A row that points at a hidden row is hidden too, and :class:`_Seen` leaves the hidden rows out of every path of links, so
+no row that is learned from reads one. The test fills in one value given the others, so it may read other hidden rows.
+
+A *gain* is the drop in log-loss against the column's own frequencies among the learning rows. Its range resamples whole groups and is
+wider with more columns, so that seven columns don't bring seven chances of a false alarm.
+
+Today a column is predicted from its parents only. The evaluation (``h5.py``) isn't changed; this uses its pieces.
+"""
+
+from __future__ import annotations
+
+import math
+from collections.abc import Callable
+from dataclasses import dataclass, replace
+
+import numpy as np
+from scipy import sparse
+from scipy.sparse.csgraph import connected_components
+
+from .confirm import _best_one_set, _one_columns
+from .core import PRIOR_BDEU1, Path, Schema, Skeleton, Slot, _without_diagonal, candidate_slots, config_index, variants
+from .h5 import _Cached, _predict, _Rows
+from .learn import fitted_table, map_family
+from .relational import OWN, Loaded, RawDatabase, _classify, preprocess
+
+ROUNDS = 5
+FIRM = 30  # separate groups needed before a gain may be called better or worse
+FEW = 10  # below this many groups there is no range
+LEAST_ROWS = 20  # below this many hidden rows a column is untested
+RESAMPLES = 20_000
+AGGREGATORS = ("VALUE", "ANY")  # what UnBBayes can hold exactly
+
+BETTER, WORSE, NOT_CLEAR, NO_BETTER, UNTESTED = "better", "worse", "not-clear", "no-better", "untested"
+
+
+# --- groups ----------------------------------------------------------------------------------------------------------
+
+
+@dataclass
+class Groups:
+    """The groups made by the rows of ``tables``, which point to no other table (several only when they point at each other)."""
+
+    tables: list[str]
+    n: int
+    of: dict[str, np.ndarray]  # table -> the group of each row; a table that doesn't reach ``tables`` isn't here
+
+
+def groupings(schema: Schema, skel: Skeleton) -> list[Groups]:
+    """The ways to put linked rows into groups: one for each table that points to no other table."""
+    number = {t: i for i, t in enumerate(schema.types)}
+    ends = [(number[f.src], number[f.dst]) for f in schema.fks]
+    size = len(number)
+    links = sparse.csr_matrix(([1] * len(ends), tuple(zip(*ends)) if ends else ([], [])), shape=(size, size))
+    _, circle = connected_components(links, directed=True, connection="strong")  # tables that point at each other
+    points_on = {circle[a] for a, b in ends if circle[a] != circle[b]}
+    found = []
+    for c in dict.fromkeys(circle.tolist()):
+        if c in points_on:
+            continue
+        tables = [t for t in schema.types if circle[number[t]] == c]
+        start = dict(zip(tables, np.cumsum([0, *[skel.n[t] for t in tables]]).tolist()))
+        n = sum(skel.n[t] for t in tables)
+        inside = [f for f in schema.fks if f.src in start and f.dst in start]
+        a = np.concatenate([np.zeros(0, int), *[start[f.src] + np.arange(skel.n[f.src]) for f in inside]])
+        b = np.concatenate([np.zeros(0, int), *[start[f.dst] + skel.fk[f.name] for f in inside]])
+        n_groups, group = connected_components(
+            sparse.csr_matrix((np.ones(len(a)), (a, b)), shape=(n, n)), directed=False
+        )
+        of = {t: group[start[t] : start[t] + skel.n[t]].astype(np.int64) for t in tables}
+        while more := [f for f in schema.fks if f.src not in of and f.dst in of]:
+            for f in more:  # with two links to the groups, the first one in the file decides
+                of.setdefault(f.src, of[f.dst][skel.fk[f.name]])
+        found.append(Groups(tables, int(n_groups), of))
+    return found
+
+
+def choose(ways: list[Groups], table: str) -> tuple[Groups, int]:
+    """The groups that the columns of ``table`` are tested on, and how many of them its rows are in: the fewest that are at
+    least :data:`FIRM`, because fewer and larger groups are the stricter test; when none are, the most."""
+    counted = [(g, len(np.unique(g.of[table]))) for g in ways if table in g.of]
+    firm = [x for x in counted if x[1] >= FIRM]
+    return min(firm, key=lambda x: x[1]) if firm else max(counted, key=lambda x: x[1])
+
+
+def hidden_rows(schema: Schema, skel: Skeleton, groups: Groups, hide: np.ndarray) -> dict[str, np.ndarray]:
+    """The rows of every table that learning must not see when the groups marked in ``hide`` are hidden: theirs, and every
+    row that points at one of those through any link."""
+    hidden = {t: np.zeros(skel.n[t], bool) for t in schema.types}
+    for t in groups.tables:
+        hidden[t] = hide[groups.of[t]]
+    changed = True
+    while changed:
+        changed = False
+        for f in schema.fks:
+            more = hidden[f.src] | hidden[f.dst][skel.fk[f.name]]
+            if (more != hidden[f.src]).any():
+                hidden[f.src], changed = more, True
+    return hidden
+
+
+# --- one round -------------------------------------------------------------------------------------------------------
+
+
+class _Seen(_Cached):
+    """The links as learning may use them: no path goes through a hidden row or ends at one.
+
+    What points at a hidden row is hidden itself (:func:`hidden_rows`), so from a row that is learned from, only a step
+    down a link, to the rows that point here, can reach a hidden one."""
+
+    def __init__(self, schema: Schema, skel: Skeleton, hidden: dict[str, np.ndarray]):
+        super().__init__(schema, skel)
+        self.hidden = hidden
+
+    def path_matrix(self, start: str, path: Path) -> sparse.csr_matrix:
+        if (start, path) not in self._pm:
+            t = start
+            m = sparse.identity(self.skel.n[start], dtype=np.int32, format="csr")
+            for step in path:
+                f = self.schema.fk(step.fk)
+                rows = np.arange(self.skel.n[f.src])
+                here = sparse.csr_matrix(
+                    ((~self.hidden[f.src]).astype(np.int32), (rows, self.skel.fk[f.name])),
+                    shape=(self.skel.n[f.src], self.skel.n[f.dst]),
+                )
+                m, t = (m @ here, f.dst) if step.fwd else (m @ here.T.tocsr(), f.src)
+                m.eliminate_zeros()
+                m.data[:] = 1  # a row is reached or it is not
+            self._pm[start, path] = _without_diagonal(m) if path and t == start else m
+        return self._pm[start, path]
+
+    def _up_down_counts(self, start: str, path: Path, end: str, onehot: np.ndarray) -> np.ndarray:
+        onehot[self.hidden[end]] = 0
+        return super()._up_down_counts(start, path, end, onehot)
+
+
+@dataclass
+class Tables:
+    """A user's tables after ``check-data``: the rows that are kept, each link's target rows, the columns' order and how
+    each one is treated (``kinds``)."""
+
+    db: RawDatabase
+    links: dict[str, np.ndarray | str]
+    whole: Loaded  # as the saved model learns them
+
+    def seen_by_learning(self, hidden: dict[str, np.ndarray]) -> Loaded:
+        """The learner's data model when the groups of numbers, the frequent values and the columns that are kept come from the
+        rows that aren't hidden. A column stays a number or a category, as the user saw it in *Columns*."""
+        learned = {(c.table, c.column): c.kind for c in self.whole.columns if c.learned}
+        tables = {}
+        for t, raw in self.db.tables.items():
+            shown = np.flatnonzero(~hidden[t]).tolist()
+            kinds = {}
+            for c in raw.columns:
+                kind = learned.get((t, c), "drop")
+                if kind != "drop" and c not in raw.kinds:
+                    now = _classify(t, c, [raw.data[c][i] for i in shown], None, OWN)[0]
+                    kind = kind if now in ("numeric", "categorical") else "drop"
+                kinds[c] = kind
+            tables[t] = replace(raw, kinds=kinds)
+        ld = preprocess(replace(self.db, tables=tables, order=[]), OWN, {t: ~h for t, h in hidden.items()}, self.links)
+        ld.order = [a for a in self.whole.order if a in ld.values]
+        return ld
+
+
+@dataclass
+class Scored:
+    """The hidden rows of one column in one round, and the log-probability that each method gave to their values."""
+
+    rows: np.ndarray
+    groups: np.ndarray
+    frequencies: np.ndarray
+    parents: np.ndarray
+    one_row: np.ndarray
+    arcs: list[str]  # the columns that this round's model reads
+
+
+def _candidates(data: Loaded, column: str) -> list[Slot]:
+    """What ``learn_theory`` lets a column read: the columns before it in the order, over at most two links."""
+    before = set(data.order[: data.order.index(column)])
+    slots = candidate_slots(data.schema, column, 2, allowed=before)
+    return [s for s in slots if variants(data.schema, s, frozenset(AGGREGATORS))]
+
+
+def learn_column(data: Loaded, g: _Cached, column: str, rows: np.ndarray, max_parents: int = 2):
+    """One column learned on ``rows``: its features, its condition and its table."""
+    a = data.schema.attr(column)
+    y = data.values[column][rows]
+    slots = _candidates(data, column)
+    if not slots:
+        return (), None, fitted_table(y, a.r, [], [], prior=PRIOR_BDEU1)
+    values = {**data.values, column: y}
+    m = map_family(
+        data.schema, _Rows(g, a.etype, rows), values, column, slots, max_parents, True, frozenset(AGGREGATORS)
+    )
+    return m["feats"], m["gate"], m["table"]
+
+
+def one_round(
+    tables: Tables, columns: list[str], groups: Groups, hide: np.ndarray, seed: int, max_parents: int
+) -> dict[str, Scored]:
+    """Learns ``columns`` without the hidden groups and scores them on those."""
+    schema, skel = tables.whole.schema, tables.whole.skeleton
+    hidden = hidden_rows(schema, skel, groups, hide)
+    data = tables.seen_by_learning(hidden)
+    seen, everything = _Seen(data.schema, skel, hidden), _Cached(data.schema, skel)
+    out = {}
+    for c in columns:
+        t = schema.attr(c).etype
+        test, train = np.flatnonzero(hide[groups.of[t]]), np.flatnonzero(~hidden[t])
+        if not len(test):
+            continue
+        if c not in data.values or not len(train):  # one value among the learning rows: there is nothing to learn
+            nothing = np.zeros(len(test))
+            out[c] = Scored(test, groups.of[t][test], nothing, nothing, nothing, [])
+            continue
+        a, y = data.schema.attr(c), data.values[c]
+        base = np.log(fitted_table(y[train], a.r, [], [])[0, y[test]])
+        feats, gate, table = learn_column(data, seen, c, train, max_parents)
+        parents = _predict(_Rows(everything, t, test), t, feats, gate, table, data.values, y[test]) if feats else base
+        out[c] = Scored(
+            test,
+            groups.of[t][test],
+            base,
+            parents,
+            _one_row(data, seen, everything, c, train, test, [seed, 0, tables.whole.order.index(c)]),
+            sorted({f.slot.attr for f in feats}),
+        )
+    return out
+
+
+def _one_row(data: Loaded, seen: _Seen, everything: _Cached, column: str, train, test, seed: list[int]) -> np.ndarray:
+    """The evaluation's ONE, which reads one linked row at a time, drawn at random. It draws once for each row of the
+    table, so with the same seed the two calls below read the same rows, except that learning gets no hidden one."""
+    a = data.schema.attr(column)
+    slots = _candidates(data, column)
+    ytr, yte = data.values[column][train], data.values[column][test]
+    if not slots:
+        return np.log(fitted_table(ytr, a.r, [], [])[0, yte])
+    learned, cards = _one_columns(np.random.default_rng(seed), seen, a.etype, slots, data.values)
+    asked, _ = _one_columns(np.random.default_rng(seed), everything, a.etype, slots, data.values)
+    best = _best_one_set(ytr, a.r, [x[train] for x in learned], cards, math.log(1.0 / len(slots)))
+    table = fitted_table(ytr, a.r, [learned[j][train] for j in best], [cards[j] for j in best])
+    cfg, _ = config_index([asked[j][test] for j in best], [cards[j] for j in best], len(yte))
+    return np.log(table[cfg, yte])
+
+
+# --- gains -----------------------------------------------------------------------------------------------------------
+
+
+@dataclass
+class Gain:
+    mean: float
+    low: float | None  # None below FEW groups
+    high: float | None
+    groups: int
+
+
+def gain(d: np.ndarray, groups: np.ndarray, level: float, seed: int = 0) -> Gain:
+    """The mean of ``d``, one number a row, with the range that ``level`` percent of the resamples of whole groups are in."""
+    _, number = np.unique(groups, return_inverse=True)
+    sums = np.column_stack([np.bincount(number, weights=d), np.bincount(number).astype(float)])
+    n = len(sums)
+    if n < FEW:
+        return Gain(float(d.mean()), None, None, n)
+    rng, means = np.random.default_rng(seed), []
+    for _ in range(RESAMPLES // 500):
+        s = sums[rng.integers(0, n, size=(500, n))].sum(1)
+        means.append(s[:, 0] / s[:, 1])
+    low, high = np.percentile(np.concatenate(means), [(100 - level) / 2, 100 - (100 - level) / 2])
+    return Gain(float(d.mean()), float(low), float(high), n)
+
+
+def label(g: Gain, rows: int, arcs: bool) -> str:
+    """What may be said about a column. ``arcs``: whether any model, tested or saved, reads another column for it."""
+    if rows < LEAST_ROWS or g.groups < 2:
+        return UNTESTED
+    if not arcs:
+        return NO_BETTER
+    if g.groups >= FIRM and g.low > 0:
+        return BETTER
+    return WORSE if g.groups >= FIRM and g.high < 0 else NOT_CLEAR
+
+
+def test_on_hidden_rows(
+    tables: Tables, seed: int = 0, max_parents: int = 2, on_round: Callable[[int, int], None] | None = None
+) -> dict[str, dict]:
+    """Every column's rounds: ``{column: {"groups": Groups, "rounds": [Scored, …]}}``, in the learner's order."""
+    schema, skel, order = tables.whole.schema, tables.whole.skeleton, tables.whole.order
+    ways = groupings(schema, skel)
+    found: dict[str, dict] = {c: {"groups": choose(ways, schema.attr(c).etype)[0], "rounds": []} for c in order}
+    used = [g for g in ways if g.n > 1 and any(x["groups"] is g for x in found.values())]
+    of = sum(min(ROUNDS, g.n) for g in used)
+    k = 0
+    for g in used:
+        fold = np.empty(g.n, int)
+        fold[np.random.default_rng(seed).permutation(g.n)] = np.arange(g.n) % ROUNDS
+        columns = [c for c in order if found[c]["groups"] is g]
+        for r in range(min(ROUNDS, g.n)):
+            k += 1
+            if on_round:
+                on_round(k, of)
+            for c, scored in one_round(tables, columns, g, fold == r, seed, max_parents).items():
+                found[c]["rounds"].append(scored)
+    return found
