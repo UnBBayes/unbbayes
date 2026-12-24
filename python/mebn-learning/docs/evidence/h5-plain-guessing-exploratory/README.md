@@ -29,7 +29,10 @@ Held-out log-loss per value in nats, under the registered rules; lower is better
 - **There are no intervals.** The published report has no loss per cluster, so they would need the arms to run again.
 - **Every value is predicted with its parents as observed,** as in H5. Part of the gain is one column that nearly gives away another: `BILLINGCOMPANYCODE` has a loss of 0.0005 with
   `SALESORGANIZATION` as its parent, and 1.4546 when guessed.
-- **rel-stack has only three columns here,** all of `badges`: the other tables reach no root entity, and H5 didn't score them.
+- **On rel-stack the gain is one column.** `badges.Name` makes up 0.0786 of the 0.0799. The database has only three columns here, all of `badges`: the other tables reach
+  no root entity, and H5 didn't score them.
+- **The totals count every value the same,** so tables with many rows decide them. On rel-salt, three columns of `salesdocumentitem` make up 0.49 of the 0.69: `PLANT`,
+  `SHIPPINGPOINT` and `ITEMINCOTERMSCLASSIFICATION`.
 
 ## How it was made
 
