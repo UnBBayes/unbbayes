@@ -225,7 +225,11 @@ class Entities {
 
 	private static Predicate<RandomVariableFinding> about(Set<Entity> entities) {
 		return finding -> {
-			boolean about = has(entities, finding.getState());
+			Entity state = finding.getState();
+			boolean about = has(entities, state);
+			if (state instanceof UncertainEvidence) {
+				about = entities.stream().anyMatch(((UncertainEvidence) state)::names);
+			}
 			for (ObjectEntityInstance argument : finding.getArguments()) {
 				about |= has(entities, argument);
 			}

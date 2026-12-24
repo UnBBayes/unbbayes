@@ -1,5 +1,6 @@
 package unbbayes.gui.mebn.editor;
 
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
@@ -16,14 +17,17 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 import javax.swing.AbstractButton;
 import javax.swing.JComboBox;
 import javax.swing.JLabel;
 import javax.swing.JPopupMenu;
 import javax.swing.JTextArea;
+import javax.swing.JTextField;
 import javax.swing.SwingUtilities;
 
 import org.junit.After;
@@ -33,16 +37,25 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 
+import unbbayes.controller.mebn.MEBNController;
+import unbbayes.controller.mebn.ModelController;
+import unbbayes.gui.mebn.MEBNNetworkWindow;
 import unbbayes.gui.mebn.plugin.KnowledgeBaseSection;
 import unbbayes.io.mebn.UbfIO;
+import unbbayes.prs.Network;
+import unbbayes.prs.bn.TreeVariable;
+import unbbayes.prs.mebn.IResidentNode;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
 import unbbayes.prs.mebn.ResidentNode;
 import unbbayes.prs.mebn.RandomVariableFinding;
 import unbbayes.prs.mebn.entity.Entity;
+import unbbayes.prs.mebn.entity.ObjectEntity;
 import unbbayes.prs.mebn.entity.ObjectEntityInstance;
+import unbbayes.prs.mebn.entity.SoftEvidenceEntity;
 import unbbayes.prs.mebn.kb.KnowledgeBase;
 import unbbayes.prs.mebn.kb.powerloom.PowerLoomKB;
 import unbbayes.prs.mebn.ssbn.EngineLock;
+import unbbayes.prs.mebn.ssbn.MEBNQueryService;
 
 /** The side bar's <i>Evidence</i> tab, its inspector, and the <i>Knowledge base</i> button with its menu (#2879). */
 public class EvidenceTest {
@@ -332,10 +345,275 @@ public class EvidenceTest {
 						public boolean loadsEvidence() {
 							return false;
 						}
+
+						@Override
+						public boolean allowsUncertain() {
+							return false;
+						}
 					});
 			assertEquals("Starship has no entities yet. Add them in the Entities tab.",
 					((JTextArea) all(form, "evidenceProblem").get(0)).getText());
 		});
+	}
+
+	/** Opens a node with the option on or off, as OK in the options does. */
+	private void allowUncertain(boolean allowed) throws Exception {
+		java.lang.reflect.Field field = MEBNEditor.class.getDeclaredField("classic");
+		field.setAccessible(true);
+		((ClassicViews) field.get(editor)).controller().setToIncludeSoftEvidences(allowed);
+		((TabPanel) part("evidencePanel")).refresh();
+	}
+
+	private JComboBox<?> values() {
+		return (JComboBox<?>) part("value");
+	}
+
+	private void type(String... percents) {
+		List<Component> fields = all(editor.getInspector(), "percent");
+		assertEquals(percents.length, fields.size());
+		for (int i = 0; i < percents.length; i++) {
+			((JTextField) fields.get(i)).setText(percents[i]);
+		}
+	}
+
+	private String text(String name) {
+		return part(name) instanceof JLabel ? ((JLabel) part(name)).getText() : ((JTextArea) part(name)).getText();
+	}
+
+	@Test
+	public void uncertainEvidenceIsOfferedOnlyWithTheOption() throws Exception {
+		on(() -> select(node("StarshipClass")));
+		on(() -> {
+			assertEquals("the values only", 5, values().getItemCount());
+			assertFalse(part("uncertainForm").isVisible());
+			allowUncertain(true);
+			assertEquals(6, values().getItemCount());
+			assertFalse("not chosen yet", part("uncertainForm").isVisible());
+			assertTrue(part("addObservation").isEnabled());
+			values().setSelectedIndex(5);
+			assertTrue(part("uncertainForm").isVisible());
+			assertFalse("no numbers yet", part("addObservation").isEnabled());
+			allowUncertain(false);
+			assertEquals(5, values().getItemCount());
+			assertFalse(part("uncertainForm").isVisible());
+			assertTrue(part("addObservation").isEnabled());
+		});
+	}
+
+	@Test
+	public void theNumbersDecideWhetherItCanBeAdded() throws Exception {
+		on(() -> select(node("StarshipClass")));
+		on(() -> {
+			allowUncertain(true);
+			values().setSelectedIndex(5);
+			Component add = part("addObservation");
+			assertEquals("Each state needs a number, 0 or more.", text("uncertainRatio"));
+			type("40", "30", "20", "10", "");
+			assertFalse("a field is empty", add.isEnabled());
+			for (String wrong : new String[] { "-1", "x", "NaN", "1e3" }) {
+				type("40", "30", "20", "10", wrong);
+				assertFalse(wrong, add.isEnabled());
+				assertEquals(wrong, "Each state needs a number, 0 or more.", text("uncertainRatio"));
+			}
+			type("0", "0", "0", "0", "0");
+			assertFalse("all are 0", add.isEnabled());
+			assertEquals("At least one number must be above 0.", text("uncertainRatio"));
+			assertEquals(text("uncertainRatio"), part("uncertainLikelihood").getAccessibleContext().getAccessibleDescription());
+			type("90", "80", "20", "10", "0");
+			assertTrue("likelihoods needn't add up to 100", add.isEnabled());
+			assertEquals("Only the ratio between the numbers matters.", text("uncertainRatio"));
+			assertFalse(part("uncertainSum").isVisible());
+			press(part("uncertainProbability"));
+			assertFalse(add.isEnabled());
+			assertTrue(part("uncertainSum").isVisible());
+			assertEquals("Add up to 100% to continue. Now: 200%.", text("uncertainSum"));
+			type("60", "40", "", "", "");
+			assertFalse("the sum is 100%, but fields are empty", add.isEnabled());
+			assertTrue(part("uncertainSum").isVisible());
+			assertEquals("Each state needs a number, 0 or more.", text("uncertainSum"));
+			assertEquals(text("uncertainSum"), part("uncertainProbability").getAccessibleContext().getAccessibleDescription());
+			assertEquals("the other choice has its own line", "Only the ratio between the numbers matters.", text("uncertainRatio"));
+			type("33.3", "33,3", "33.4", "0", "0");
+			assertTrue("a comma is a decimal sign too", add.isEnabled());
+			assertFalse(part("uncertainSum").isVisible());
+			((TabPanel) part("evidencePanel")).refresh();
+			assertEquals("a refresh keeps what was typed", "33.3", ((JTextField) part("percent")).getText());
+		});
+	}
+
+	@Test
+	public void anUncertainObservationIsShownAndRefusesASecondOne() throws Exception {
+		ResidentNode node = node("StarshipClass");
+		on(() -> select(node));
+		on(() -> {
+			allowUncertain(true);
+			((JComboBox<?>) part("argument")).setSelectedIndex(3);
+			values().setSelectedIndex(5);
+			type("12.5", "50", "0", "0", "0");
+			press(part("addObservation"));
+		});
+		on(() -> {
+			assertEquals("Added uncertain evidence: StarshipClass(ST3).", editor.getStatus().getText());
+			allowUncertain(false); // it stays
+			Container row = (Container) part("observation");
+			assertEquals("ST3:", ((JLabel) row.getComponent(0)).getText());
+			JLabel value = (JLabel) row.getComponent(1);
+			assertEquals("uncertain", value.getText());
+			assertEquals("How often you would see this sign in each state: "
+					+ "Cruiser 12.5%, Explorer 50%, Freighter 0%, Frigate 0%, WarBird 0%", value.getToolTipText());
+			assertEquals(value.getToolTipText(), part("removeObservation").getAccessibleContext().getAccessibleDescription());
+			assertEquals("Remove ST3: uncertain", part("removeObservation").getAccessibleContext().getAccessibleName());
+			press(part("addObservation"));
+			assertEquals("ST3 already has uncertain evidence. Remove it first.", text("evidenceProblem"));
+			// one that the classic editor added
+			node.getRandomVariableFindingList().clear();
+			node.addRandomVariableFinding(new RandomVariableFinding(node, new ObjectEntityInstance[] {
+					(ObjectEntityInstance) ((JComboBox<?>) part("argument")).getItemAt(3) },
+					new SoftEvidenceEntity("x", Arrays.asList(0f, 2f), false), model));
+			((TabPanel) part("evidencePanel")).refresh();
+			value = (JLabel) ((Container) part("observation")).getComponent(1);
+			assertEquals("uncertain", value.getText());
+			assertEquals("How probable each state should be in the answer: Absurd 0.0, Cruiser 2.0", value.getToolTipText());
+			press(part("removeObservation"));
+		});
+		on(() -> {
+			assertTrue(node.getRandomVariableFindingList().isEmpty());
+			assertEquals("Removed uncertain evidence: StarshipClass(ST3).", editor.getStatus().getText());
+		});
+	}
+
+	/** The engine reads the numbers by place; here an entity goes and another comes after they were typed. */
+	@Test
+	public void theNumbersStayWithTheirEntities() throws Exception {
+		ModelController commands = editor.getController().getModelController();
+		ResidentNode node = model.getDomainResidentNodes().stream().filter(one -> one.getTypeOfStates() == IResidentNode.OBJECT_ENTITY)
+				.findFirst().get();
+		Words words = new Words(Locale.ENGLISH);
+		Entities entities = new Entities(commands, words);
+		Evidence evidence = new Evidence(commands, entities, words);
+		on(() -> {
+			ObjectEntity type = (ObjectEntity) node.getPossibleValueLinkList().get(0).getState();
+			while (type.getInstanceList().size() < 3) {
+				assertNull(entities.addEntity(type, "EXTRA" + type.getInstanceList().size()));
+			}
+			List<Entity> all = evidence.valuesOf(node);
+			Map<Entity, Double> percents = new LinkedHashMap<>();
+			for (Entity one : all) {
+				percents.put(one, 0d);
+			}
+			percents.put(all.get(1), 20d);
+			percents.put(all.get(2), 60d);
+			UncertainEvidence likelihood = new UncertainEvidence("uncertain", node, percents, true);
+			UncertainEvidence probability = new UncertainEvidence("uncertain", node, percents, false);
+			assertEquals("the largest is 1", 1 / 3f, numberOf(likelihood, node, all.get(1)), 1e-6f);
+			assertEquals(1f, numberOf(likelihood, node, all.get(2)), 1e-6f);
+			assertEquals("they add up to 1", .75f, numberOf(probability, node, all.get(2)), 1e-6f);
+			node.addRandomVariableFinding(new RandomVariableFinding(node, new ObjectEntityInstance[0], likelihood, model));
+			assertEquals("0% isn't about it", 0, entities.observationsOf(all.get(0)));
+			assertEquals(1, entities.observationsOf(all.get(1)));
+			entities.delete(all.get(0));
+			assertNull(entities.addEntity(type, "AAA"));
+			assertEquals(1, node.getRandomVariableFindingList().size());
+			assertEquals(1f, numberOf(likelihood, node, all.get(2)), 1e-6f);
+			assertEquals(type.getInstanceList().size(), likelihood.getSoftEvidence().size());
+			entities.delete(all.get(2));
+			assertTrue("it was about that entity", node.getRandomVariableFindingList().isEmpty());
+		});
+	}
+
+	private static float numberOf(UncertainEvidence evidence, ResidentNode node, Entity value) {
+		return evidence.getSoftEvidence().get(node.getPossibleValueListIncludingEntityInstances().indexOf(value));
+	}
+
+	@Test
+	public void savingSaysThatUncertainEvidenceIsLeftOut() throws Exception {
+		on(() -> load(SITUATION));
+		on(() -> select(node("StarshipClass")));
+		File file = new File(folder.getRoot(), "rest.plm");
+		on(() -> {
+			allowUncertain(true);
+			JComboBox<?> ship = (JComboBox<?>) part("argument");
+			for (int i = 0; i < ship.getItemCount(); i++) { // the first ship without an observation
+				ship.setSelectedIndex(i);
+				values().setSelectedIndex(5);
+				type("1", "2", "3", "4", "5");
+				press(part("addObservation"));
+				if (editor.getStatus().getText().startsWith("Added")) {
+					break;
+				}
+			}
+		});
+		on(() -> {
+			assertEquals("Knowledge base: 37 observations", button().getText());
+			editor.getKnowledgeBase().setChoose((chooser, toLoad) -> file);
+			answer = false;
+			choose("saveEvidence");
+			assertEquals(Arrays.asList("1 uncertain observation can't be saved: a knowledge base only keeps plain values. Save the rest?"),
+					asked);
+			assertFalse(file.exists());
+			answer = true;
+			choose("saveEvidence");
+			assertTrue(file.isFile());
+			choose("clearEvidence");
+			load(file);
+		});
+		on(() -> assertEquals("Knowledge base: 36 observations", button().getText()));
+	}
+
+	/** The same numbers and question give the same answer as in the classic editor, for both choices. */
+	@Test
+	public void theAnswerIsTheClassicEditorsAnswer() throws Exception {
+		List<double[]> answers = new ArrayList<>();
+		// a prior that isn't uniform: with a uniform one, both choices would give the same answer
+		String prior = "[ Absurd = 0, Cruiser = 0.4, Explorer = 0.3, Freighter = 0.1, Frigate = 0.1, WarBird = 0.1 ]";
+		for (boolean likelihood : new boolean[] { true, false }) {
+			ResidentNode node = node("StarshipClass");
+			on(() -> {
+				node.setTableFunction(prior);
+				node.getRandomVariableFindingList().clear();
+				select(node);
+			});
+			on(() -> {
+				allowUncertain(true);
+				((JComboBox<?>) part("argument")).setSelectedIndex(3);
+				values().setSelectedIndex(5);
+				press(part(likelihood ? "uncertainLikelihood" : "uncertainProbability"));
+				type("5", "10", "15", "20", "50");
+				press(part("addObservation"));
+			});
+			assertEquals(1, node.getRandomVariableFindingList().size());
+			double[][] found = new double[2][];
+			on(() -> {
+				found[0] = marginals(editor.getController().getModelController()
+						.query(Arrays.asList(new MEBNQueryService().createQuery(model, "StarshipClass", "ST3"))).getNetwork());
+				MultiEntityBayesianNetwork other = new UbfIO().loadMebn(new File(FOLDER, "StarTrek.ubf"));
+				MEBNController classic = new MEBNController(other, new MEBNNetworkWindow(other));
+				classic.setSSBNGenerator(editor.getController().getModelController().getSSBNGenerator());
+				ResidentNode same = other.getDomainResidentNode("StarshipClass");
+				same.setTableFunction(prior);
+				ObjectEntityInstance ship = other.getObjectEntityContainer().getListEntityInstances().stream()
+						.filter(one -> one.getName().equals("ST3")).findFirst().get();
+				// what its form makes of "0,0.05,0.1,0.15,0.2,0.5": the first state is Absurd
+				classic.createRandomVariableFinding(same, new ObjectEntityInstance[] { ship },
+						new SoftEvidenceEntity("x", Arrays.asList(0f, .05f, .1f, .15f, .2f, .5f), likelihood));
+				found[1] = marginals(classic.executeQuery(Arrays.asList(new MEBNQueryService().createQuery(other, "StarshipClass", "ST3"))));
+			});
+			assertArrayEquals(found[1], found[0], 1e-5);
+			answers.add(found[0]);
+		}
+		assertArrayEquals("the probabilities that were typed", new double[] { 0, .05, .1, .15, .2, .5 }, answers.get(1), 1e-5);
+		// prior times number: .02, .03, .015, .02, .05, which add up to .135
+		assertArrayEquals("the likelihoods that were typed", new double[] { 0, .02 / .135, .03 / .135, .015 / .135, .02 / .135, .05 / .135 },
+				answers.get(0), 1e-5);
+	}
+
+	private static double[] marginals(Network network) {
+		TreeVariable node = (TreeVariable) network.getNode("StarshipClass__ST3");
+		double[] found = new double[node.getStatesSize()];
+		for (int i = 0; i < found.length; i++) {
+			found[i] = node.getMarginalAt(i);
+		}
+		return found;
 	}
 
 	@Test

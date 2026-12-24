@@ -83,10 +83,16 @@ export interface AccountMessages {
   /** Keeping what the browser made before the sign-in (#1348). */
   keepTitle: string;
   keepLead: string;
+  openNow: string;
+  openByLink: string;
+  linksStop: string;
+  notKept: string;
+  onlyYours: string;
   keepThem: (n: number) => string;
   kept: (n: number) => string;
   keptSome: (kept: number, of: number, names: string[], why: 'gone' | 'failed') => string;
   keepLabel: string;
+  guestsExpire: string;
   fromBefore: (n: number) => string;
   thisFromBefore: string;
   keep: string;
@@ -192,11 +198,17 @@ const en: AccountMessages = {
   goToMyNetworks: 'Go to My networks',
   keepTitle: 'Keep the networks you made here?',
   keepLead: 'They move to your account, open wherever you sign in, and no longer expire.',
-  keepThem: (n) => (n === 1 ? 'Keep 1 network' : `Keep ${n} networks`),
+  openNow: 'open now',
+  openByLink: 'open by link',
+  linksStop: '"Open by link" networks become private: their present link stops working for everyone else at once. You can share them again with a new link.',
+  notKept: "Guest networks you don't keep are deleted 7 days after their last edit. You can't open them while signed in.",
+  onlyYours: "Only your account can open the networks you keep. On a shared computer, untick any that aren't yours.",
+  keepThem: (n) => (n === 0 ? 'Keep' : n === 1 ? 'Keep 1 network' : `Keep ${n} networks`),
   kept: (n) => (n === 1 ? "Kept 1 network. It's in My networks." : `Kept ${n} networks. They're in My networks.`),
   keptSome: (kept, of, names, why) =>
     `Kept ${kept} of ${of}. ${names.map((n) => `"${n}"`).join(', ')} couldn't be moved: ${why === 'gone' ? 'deleted, or kept by someone else.' : 'the server had a problem. Try again.'}`,
   keepLabel: 'Networks from before you signed in',
+  guestsExpire: 'Guest networks are deleted 7 days after their last edit.',
   fromBefore: (n) => (n === 1 ? '1 network from before you signed in.' : `${n} networks from before you signed in.`),
   thisFromBefore: 'This network is from before you signed in. Keep it to open it with your account.',
   keep: 'Keep…',
@@ -318,11 +330,18 @@ const pt: AccountMessages = {
   goToMyNetworks: 'Ir para Minhas redes',
   keepTitle: 'Manter as redes que você criou aqui?',
   keepLead: 'Elas passam para sua conta, abrem onde você entrar e não expiram mais.',
-  keepThem: (n) => (n === 1 ? 'Manter 1 rede' : `Manter ${n} redes`),
+  openNow: 'aberta agora',
+  openByLink: 'aberta por link',
+  linksStop:
+    'As redes "abertas por link" passam a ser privadas: o link atual deixa de funcionar para todos os outros na hora. Você pode compartilhá-las de novo com um link novo.',
+  notKept: 'As redes de visitante que você não mantiver são excluídas 7 dias depois da última edição. Você não consegue abri-las com a conta aberta.',
+  onlyYours: 'Só a sua conta poderá abrir as redes que você mantiver. Em um computador compartilhado, desmarque as que não são suas.',
+  keepThem: (n) => (n === 0 ? 'Manter' : n === 1 ? 'Manter 1 rede' : `Manter ${n} redes`),
   kept: (n) => (n === 1 ? '1 rede mantida. Ela está em Minhas redes.' : `${n} redes mantidas. Elas estão em Minhas redes.`),
   keptSome: (kept, of, names, why) =>
     `${kept} de ${of} ${of === 1 ? 'mantida' : 'mantidas'}. Não foi possível mover ${names.map((n) => `"${n}"`).join(', ')}: ${why === 'gone' ? 'excluída ou mantida por outra pessoa.' : 'houve um problema no servidor. Tente de novo.'}`,
   keepLabel: 'Redes de antes de você entrar',
+  guestsExpire: 'As redes de visitante são excluídas 7 dias depois da última edição.',
   fromBefore: (n) => (n === 1 ? '1 rede de antes de você entrar.' : `${n} redes de antes de você entrar.`),
   thisFromBefore: 'Esta rede é de antes de você entrar. Mantenha-a para abri-la com sua conta.',
   keep: 'Manter…',

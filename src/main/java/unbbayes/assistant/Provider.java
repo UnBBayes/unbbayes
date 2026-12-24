@@ -20,8 +20,8 @@ package unbbayes.assistant;
  */
 public enum Provider {
 
-	/** A local model through Ollama: nothing leaves the machine, no key. */
-	OLLAMA("Ollama (on this computer)", "http://localhost:11434/v1", "qwen3:8b", false, true,
+	/** A model in Ollama, no key. Normally on this computer; the address says where ({@link ServerAddress}). */
+	OLLAMA("Ollama (free, no key)", "http://localhost:11434/v1", "qwen3:8b", false, true,
 			"https://ollama.com/download"),
 	/** Google Gemini through its OpenAI-compatible endpoint, with the user's own key. */
 	GEMINI("Google Gemini", "https://generativelanguage.googleapis.com/v1beta/openai", "gemini-3.5-flash-lite",
@@ -71,7 +71,10 @@ public enum Provider {
 		return needsKey;
 	}
 
-	/** True if the model runs on this computer, so the network never leaves it. */
+	/**
+	 * True for a model server that the user runs, on this computer or on another one. Whether the network leaves
+	 * this computer is a question for {@link ServerAddress} (#3475).
+	 */
 	public boolean isLocal() {
 		return local;
 	}
