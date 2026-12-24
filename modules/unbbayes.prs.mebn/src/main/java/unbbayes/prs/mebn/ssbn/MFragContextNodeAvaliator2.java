@@ -257,6 +257,7 @@ public class MFragContextNodeAvaliator2  implements IMFragContextNodeAvaliator {
 		}
 		
 		for(ContextNode contextNode: scheduleList){
+			ssbn.stopIfCancelled();
 			
 			if (logManager != null) {
 				logManager.printText(IdentationLevel.LEVEL_4, false, "Context Node: " + contextNode);
@@ -383,6 +384,7 @@ public class MFragContextNodeAvaliator2  implements IMFragContextNodeAvaliator {
 					boolean haveValidResult = false; 
 
 					for(String[] resultLine: possibleCombinationsForOvSetB){
+						ssbn.stopIfCancelled(); // each one asks the knowledge base
 
 						if (logManager != null) {
 							logManager.printText(IdentationLevel.LEVEL_5, false, "Evaluation with possible values: " + Arrays.toString(resultLine) );

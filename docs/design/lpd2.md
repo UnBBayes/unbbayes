@@ -1,6 +1,6 @@
 # LPD 2: one language for MEBN distributions, model files and numeric nodes
 
-**Status:** Design agreed on #2869 (D1 to D8; Core has confirmed Part A), nothing built yet · **Issue:** #2597 — **Updated:** 2026-12-23
+**Status:** Design agreed on #2869 (D1 to D8; Core has confirmed Part A). Built so far: Part B's parser and formatter (#3162), which nothing calls yet · **Issue:** #2597 — **Updated:** 2026-12-23
 
 An **LPD** (local probability distribution) is the script that says how a MEBN node depends on its parents. This
 note defines its next version, **LPD 2**. The same language covers the text format for whole models (#1213) and the

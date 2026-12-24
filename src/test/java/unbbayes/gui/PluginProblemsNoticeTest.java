@@ -17,9 +17,11 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.ResourceBundle;
+import java.util.concurrent.atomic.AtomicReference;
 
 import javax.imageio.ImageIO;
 import javax.swing.JScrollPane;
+import javax.swing.SwingUtilities;
 
 import org.junit.Rule;
 import org.junit.Test;
@@ -131,21 +133,14 @@ public class PluginProblemsNoticeTest {
 	 * {@code target/screenshots/} for the pull request.
 	 */
 	@Test
-	public void theContentPaints() throws IOException {
+	public void theContentPaints() throws Exception {
 		String text = PluginProblemsNotice.text(Arrays.asList(PROBLEM), bundle(Locale.ENGLISH),
 				DocsLinks.installPlugins(Locale.ENGLISH));
-		JScrollPane content = PluginProblemsNotice.scrollable(text);
-		content.setSize(content.getPreferredSize());
-		content.doLayout();
-		content.getViewport().doLayout();
-		content.getViewport().getView().setSize(content.getViewport().getExtentSize().width,
-				content.getViewport().getView().getPreferredSize().height);
-		BufferedImage image = new BufferedImage(content.getWidth(), content.getHeight(), BufferedImage.TYPE_INT_RGB);
-		Graphics2D g = image.createGraphics();
-		g.setColor(java.awt.Color.WHITE);
-		g.fillRect(0, 0, image.getWidth(), image.getHeight());
-		content.printAll(g);
-		g.dispose();
+		// on the event thread, as in the program: Swing lays the same text out there too, and the crash of #3148 was that
+		// happening while this thread painted
+		AtomicReference<BufferedImage> painted = new AtomicReference<BufferedImage>();
+		SwingUtilities.invokeAndWait(() -> painted.set(paint(text)));
+		BufferedImage image = painted.get();
 
 		int dark = 0;
 		for (int y = 0; y < image.getHeight(); y++) {
@@ -160,5 +155,22 @@ public class PluginProblemsNoticeTest {
 		File out = new File("target/screenshots");
 		out.mkdirs();
 		ImageIO.write(image, "png", new File(out, "plugin-problems-notice.png"));
+	}
+
+	/** Builds, lays out and paints the notice's content. */
+	private static BufferedImage paint(String text) {
+		JScrollPane content = PluginProblemsNotice.scrollable(text);
+		content.setSize(content.getPreferredSize());
+		content.doLayout();
+		content.getViewport().doLayout();
+		content.getViewport().getView().setSize(content.getViewport().getExtentSize().width,
+				content.getViewport().getView().getPreferredSize().height);
+		BufferedImage image = new BufferedImage(content.getWidth(), content.getHeight(), BufferedImage.TYPE_INT_RGB);
+		Graphics2D g = image.createGraphics();
+		g.setColor(java.awt.Color.WHITE);
+		g.fillRect(0, 0, image.getWidth(), image.getHeight());
+		content.printAll(g);
+		g.dispose();
+		return image;
 	}
 }

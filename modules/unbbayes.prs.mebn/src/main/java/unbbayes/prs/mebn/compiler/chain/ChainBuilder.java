@@ -24,9 +24,10 @@ import unbbayes.prs.mebn.compiler.lpd.LpdTree.Kind;
 import unbbayes.prs.mebn.compiler.lpd.LpdTree.Quantified;
 
 /**
- * Builds a {@link CountingChain} for a script whose arms are {@code any} and {@code all} conditions over one set of variables (#2593,
- * part 1). The table of such a node grows exponentially with the number of instances, although the script only needs to know which arm
- * the instances lead to; the chain finds that out one instance at a time, so its tables grow linearly.
+ * Builds a {@link CountingChain} for a script whose arms are {@code any} and {@code all} conditions over one set of variables, and
+ * whose rows may count the instances with {@code CARDINALITY} (#2593, part 1). The table of such a node grows exponentially with the
+ * number of instances, although the script only needs to know which arm the instances lead to; the chain finds that out one instance
+ * at a time, so its tables grow linearly.
  *
  * <p>Nothing calls this class yet: part 2 connects it to the compiler. It is stateless and safe to use from several threads.</p>
  *
@@ -35,9 +36,19 @@ import unbbayes.prs.mebn.compiler.lpd.LpdTree.Quantified;
  * null and {@link Result#getReason()} says why. So it is for a chain that would not be smaller than the table.</p>
  *
  * <p><b>How it works.</b> An instance matters only through the conditions it makes true: its <i>letter</i>. The instances are read as a
- * word of such letters by an automaton whose state is the value, so far, of every {@code any} and {@code all} that can still matter. States from which every
- * continuation gives the same distribution are then merged. For arms that are all {@code any} exactly the arm that decides so far is
- * left.</p>
+ * word of such letters by an automaton whose state is the value, so far, of every {@code any} and {@code all} that can still matter.
+ * States from which every continuation gives the same distribution are then merged. For arms that are all {@code any} exactly the arm
+ * that decides so far is left.</p>
+ *
+ * <p><b>Counts.</b> If a row counts the matches of an arm, the state also holds that count, up to the number from which on no row changes
+ * any more: 4 for {@code MIN(.10; .025 * CARDINALITY(st))}. The cap is found by working the rows out, not by looking for a
+ * {@code MIN}. Without one the full count is kept, and the chain's tables then grow with the cube of the number of instances. Every
+ * count from 0, which the compiler checks first, to the number of instances must give a valid distribution; if one does not, the
+ * compiler could fail on it, so there is no chain. That also refuses a row that divides by its own count, such as
+ * {@code MIN(.45; .2 / CARDINALITY(st))}, although the compiler takes some of those.</p>
+ *
+ * <p><b>Rounding.</b> The rows are worked out in {@code double} and the compiler uses {@code float}. So a row such as
+ * {@code 1 - a - b} can be exactly 0 here and -3e-8 there, where the compiler then refuses it as negative.</p>
  */
 public final class ChainBuilder {
 
@@ -45,6 +56,10 @@ public final class ChainBuilder {
 	private static final int MAX_CONDITIONS = 60;
 	private static final int MAX_INSTANCE_COLUMNS = 1 << 16;
 	private static final int MAX_STATES = 1 << 10;
+	/** the most states times different letters: every state is compared under every letter, so this bounds the time and the memory */
+	private static final int MAX_WORK = 1 << 18;
+	/** the most combinations of counts for which one row is worked out */
+	private static final int MAX_COUNTS = 1 << 12;
 	private static final BigInteger MAX_CHAIN_CELLS = BigInteger.valueOf(1 << 24);
 
 	/** What {@link ChainBuilder#build} found: a chain, or the reason why there is none. */
@@ -91,7 +106,26 @@ public final class ChainBuilder {
 		}
 	}
 
-	/** One instance: its parents that the script names, by the name in lower case, in the order of the table. */
+	/** A row of the script with what surrounds it, and the distributions it gives for the counts of the arms around it. */
+	private static final class CountedRow {
+		final int label;
+		/** from the outside in: the {@link Quantified} of an arm, or the entries of a {@link LpdTree.Let} as a {@link LpdTree.Entry} each */
+		final List<LpdTree.Node> path;
+		/** the guards ({@code any}) whose matches the row counts, in order */
+		final List<Integer> counted = new ArrayList<Integer>();
+		/** for each of them, the count from which on this row does not change any more */
+		int[] cap;
+		/** the index in {@link ChainBuilder#rows} for the counts from 1 to {@link #size}; the first counted guard changes fastest */
+		int[] distribution;
+		int size;
+
+		CountedRow(int label, List<LpdTree.Node> path) {
+			this.label = label;
+			this.path = path;
+		}
+	}
+
+	/** One instance: its parents that the script names, by their names, in the order of the table. */
 	private static final class Instance {
 		final Map<String, Parent> parents = new LinkedHashMap<String, Parent>();
 		/** the conditions that are true, one bit per condition, for each combination of the parents' states; the first parent changes fastest */
@@ -112,8 +146,10 @@ public final class ChainBuilder {
 	/** the different distributions, with the number of the first arm that gives it, in the order of the script */
 	private final List<double[]> rows = new ArrayList<double[]>();
 	private final List<Integer> rowLabel = new ArrayList<Integer>();
-	private final Map<LpdTree.Row, Integer> rowIndex = new HashMap<LpdTree.Row, Integer>();
-	private int arms;
+	/** what each row of the script gives, by the counts it uses */
+	private final Map<LpdTree.Row, CountedRow> countedRows = new LinkedHashMap<LpdTree.Row, CountedRow>();
+	/** for each guard whose matches some row counts, the count from which on no row changes any more */
+	private final Map<Integer, Integer> caps = new TreeMap<Integer, Integer>();
 	private Set<String> varset;
 
 	private ChainBuilder(ChainInput input) {
@@ -157,11 +193,14 @@ public final class ChainBuilder {
 				throw new NoChain("two parents have the id " + parent.id);
 			}
 		}
-		read(script.body, Collections.<String, Double>emptyMap());
+		read(script.body, Collections.<LpdTree.Node>emptyList());
 		if (guards.isEmpty()) {
 			throw new NoChain("the script has no if");
 		}
 		List<Instance> instances = instances();
+		for (Map.Entry<LpdTree.Row, CountedRow> row : countedRows.entrySet()) {
+			distributions(row.getKey(), row.getValue(), Math.max(1, instances.size()));
+		}
 		Automaton automaton = new Automaton(script.body, instances);
 
 		BigInteger chainCells = automaton.cells();
@@ -177,27 +216,29 @@ public final class ChainBuilder {
 
 	// ---------------------------------------------------------------- the script
 
-	/** Collects the guards and the distributions of a body, or refuses it. */
-	private void read(LpdTree.Body body, Map<String, Double> variables) throws NoChain {
+	/** Collects the guards and the rows of a body, or refuses it. */
+	private void read(LpdTree.Body body, List<LpdTree.Node> path) throws NoChain {
 		if (body instanceof LpdTree.Row) {
-			row((LpdTree.Row) body, variables);
+			countedRows.put((LpdTree.Row) body, new CountedRow(countedRows.size() + 1, path));
 		} else if (body instanceof LpdTree.Let) {
 			LpdTree.Let let = (LpdTree.Let) body;
-			Map<String, Double> scope = new HashMap<String, Double>(variables);
+			List<LpdTree.Node> inside = new ArrayList<LpdTree.Node>(path);
 			for (LpdTree.Entry entry : let.entries) {
 				if (state(entry.name) >= 0) {
 					throw new NoChain("the state " + entry.name + " gets a value before an if");
 				}
-				define(scope, entry.name, value(entry.value, scope));
+				inside.add(entry);
 			}
-			read(let.body, scope);
+			read(let.body, inside);
 		} else if (body instanceof LpdTree.Case) {
 			LpdTree.Case cases = (LpdTree.Case) body;
 			for (LpdTree.Arm arm : cases.arms) {
 				guard(arm.guard);
-				read(arm.body, variables);
+				List<LpdTree.Node> inside = new ArrayList<LpdTree.Node>(path);
+				inside.add(arm.guard);
+				read(arm.body, inside);
 			}
-			read(cases.otherwise, variables);
+			read(cases.otherwise, path); // so a count in an else is that of an arm around the whole if
 		} else {
 			throw new NoChain("unknown form: " + body);
 		}
@@ -217,7 +258,7 @@ public final class ChainBuilder {
 		}
 		Set<String> variables = new TreeSet<String>();
 		for (String variable : guard.varset) {
-			if (!variables.add(lower(variable))) {
+			if (!variables.add(variable)) { // in the case written: the compiler compares these names exactly
 				throw new NoChain("the variable " + variable + " is written twice in one arm");
 			}
 		}
@@ -255,20 +296,147 @@ public final class ChainBuilder {
 		scope.put(name, value);
 	}
 
+	/** Works out what a row gives for every count that it uses, from 1 to the number of instances, and where the counts stop to matter. */
+	private void distributions(LpdTree.Row row, CountedRow counted, int instances) throws NoChain {
+		int[] counts = new int[guards.size()];
+		Arrays.fill(counts, 1);
+		// once to see which counts it uses, whatever the values
+		Set<Integer> used = new TreeSet<Integer>();
+		List<Quantified> around = new ArrayList<Quantified>();
+		for (LpdTree.Node step : counted.path) {
+			if (step instanceof Quantified) {
+				around.add(0, (Quantified) step);
+			} else {
+				counted(((LpdTree.Entry) step).value, around, used);
+			}
+		}
+		for (LpdTree.Entry entry : row.entries) {
+			counted(entry.value, around, used);
+		}
+		counted.counted.addAll(used);
+		counted.size = instances;
+		int combinations = 1;
+		for (int i = 0; i < used.size(); i++) {
+			if (combinations > MAX_COUNTS / instances) {
+				throw new NoChain("a row with more than " + MAX_COUNTS + " combinations of counts: " + row);
+			}
+			combinations *= instances;
+		}
+		// The compiler checks every row once before it looks at the instances, when all counts are still 0, those of an all too. A row
+		// that is not valid then is refused for any number of instances. It is only a check: 0 is not one of the counts below.
+		row(row, counted.path, new int[guards.size()], 0);
+		counted.distribution = new int[combinations];
+		for (int k = 0; k < combinations; k++) {
+			int rest = k;
+			for (int guard : counted.counted) {
+				counts[guard] = 1 + rest % instances;
+				rest /= instances;
+			}
+			counted.distribution[k] = index(row(row, counted.path, counts, instances), counted.label);
+		}
+		counted.cap = new int[used.size()];
+		for (int i = 0, step = 1; i < counted.cap.length; i++, step *= instances) {
+			int cap = instances;
+			while (cap > 1 && sameBelow(counted.distribution, step, instances, cap)) {
+				cap--;
+			}
+			counted.cap[i] = cap;
+			Integer before = caps.get(counted.counted.get(i));
+			caps.put(counted.counted.get(i), before == null ? cap : Math.max(before, cap));
+		}
+	}
+
+	/** @return whether a count of {@code cap - 1} gives the same as {@code cap}, whatever the other counts are */
+	private static boolean sameBelow(int[] distribution, int step, int instances, int cap) {
+		for (int k = 0; k < distribution.length; k++) {
+			if (k / step % instances == cap - 1 && distribution[k] != distribution[k - step]) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	/** Adds the guards ({@code any}) whose matches an expression counts. */
+	private void counted(LpdTree.Expression expression, List<Quantified> around, Set<Integer> out) {
+		if (expression instanceof LpdTree.Cardinality) {
+			Quantified guard = clause((LpdTree.Cardinality) expression, around);
+			if (guard != null && guard.kind == Kind.ANY) {
+				out.add(guardIndex.get(key(guard)));
+			}
+		} else if (expression instanceof LpdTree.Negate) {
+			counted(((LpdTree.Negate) expression).operand, around, out);
+		} else if (expression instanceof LpdTree.Binary) {
+			counted(((LpdTree.Binary) expression).left, around, out);
+			counted(((LpdTree.Binary) expression).right, around, out);
+		} else if (expression instanceof LpdTree.Call) {
+			for (LpdTree.Expression argument : ((LpdTree.Call) expression).args) {
+				counted(argument, around, out);
+			}
+		}
+	}
+
 	/**
-	 * The distribution of a row, as the compiler fills it: the states that the row does not declare share what is left of 1, and the
-	 * column is normalized. A complete row that adds up to less than {@link #MIN_ROW_SUM} is refused, as there.
+	 * The clause that a count refers to: the nearest arm around it whose variables are written as in the count, in any case but in the
+	 * same order, as the compiler compares them.
+	 *
+	 * @param around the arms around the count, the nearest first
+	 * @return the clause, or null if there is none, and then the count is 0
 	 */
-	private void row(LpdTree.Row row, Map<String, Double> variables) throws NoChain {
-		int label = ++arms;
-		Map<String, Double> scope = new HashMap<String, Double>(variables);
+	private static Quantified clause(LpdTree.Cardinality count, List<Quantified> around) {
+		for (Quantified guard : around) {
+			if (String.join(".", guard.varset).equalsIgnoreCase(String.join(".", count.varset))) {
+				return guard;
+			}
+		}
+		return null;
+	}
+
+	/** What the expressions of a row can read: the values given before, the arms around, and how many instances each of them matches. */
+	private final class Scope {
+		final Map<String, Double> values = new HashMap<String, Double>();
+		/** the nearest first */
+		final List<Quantified> around = new ArrayList<Quantified>();
+		final int[] counts;
+		final int instances;
+
+		Scope(int[] counts, int instances) {
+			this.counts = counts;
+			this.instances = instances;
+		}
+
+		double count(LpdTree.Cardinality count) {
+			if (count.varset == null || count.varset.isEmpty()) {
+				return input.parents.size(); // CARDINALITY() is the number of parents, named by the script or not
+			}
+			Quantified guard = clause(count, around);
+			if (guard == null) {
+				return 0;
+			}
+			return guard.kind == Kind.ALL ? instances : counts[guardIndex.get(key(guard))]; // where an all is true, every instance matches
+		}
+	}
+
+	/**
+	 * The distribution of a row for these counts, as the compiler fills it: the states that the row does not declare share what is left
+	 * of 1, and the column is normalized. A complete row that adds up to less than {@link #MIN_ROW_SUM} is refused, as there.
+	 */
+	private double[] row(LpdTree.Row row, List<LpdTree.Node> path, int[] counts, int instances) throws NoChain {
+		Scope scope = new Scope(counts, instances);
+		for (LpdTree.Node step : path) {
+			if (step instanceof Quantified) {
+				scope.around.add(0, (Quantified) step);
+			} else {
+				LpdTree.Entry entry = (LpdTree.Entry) step;
+				define(scope.values, entry.name, value(entry.value, scope));
+			}
+		}
 		double[] column = new double[input.states.size()];
 		Arrays.fill(column, -1);
 		double sum = 0;
 		int missing = column.length;
 		for (LpdTree.Entry entry : row.entries) {
 			double value = value(entry.value, scope);
-			define(scope, entry.name, value);
+			define(scope.values, entry.name, value);
 			int state = state(entry.name);
 			if (state >= 0) {
 				if (value < 0) {
@@ -295,19 +463,33 @@ public final class ChainBuilder {
 		for (int i = 0; i < column.length; i++) {
 			column[i] /= total;
 		}
-		for (int i = 0; i < rows.size(); i++) {
-			if (Arrays.equals(rows.get(i), column)) {
-				rowIndex.put(row, i);
-				return;
-			}
-		}
-		rowIndex.put(row, rows.size());
-		rows.add(column);
-		rowLabel.add(label);
+		return column;
 	}
 
-	/** The value of an expression that is the same for all columns, or a refusal. */
-	private static double value(LpdTree.Expression expression, Map<String, Double> scope) throws NoChain {
+	/** @return the index of a distribution in {@link #rows}, where it is added if it is new */
+	private int index(double[] column, int label) {
+		for (int i = 0; i < rows.size(); i++) {
+			if (same(rows.get(i), column)) {
+				return i;
+			}
+		}
+		rows.add(column);
+		rowLabel.add(label);
+		return rows.size() - 1;
+	}
+
+	/** Equal but for rounding: {@code .025 * 4} need not be {@code .10} to the last bit, and that must not move the cap. */
+	private static boolean same(double[] a, double[] b) {
+		for (int i = 0; i < a.length; i++) {
+			if (Math.abs(a[i] - b[i]) > 1e-14) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	/** The value of an expression, or a refusal. */
+	private double value(LpdTree.Expression expression, Scope scope) throws NoChain {
 		double value = compute(expression, scope);
 		if (Double.isNaN(value) || Double.isInfinite(value)) {
 			throw new NoChain("not a number: " + expression);
@@ -315,16 +497,16 @@ public final class ChainBuilder {
 		return value;
 	}
 
-	private static double compute(LpdTree.Expression expression, Map<String, Double> scope) throws NoChain {
+	private double compute(LpdTree.Expression expression, Scope scope) throws NoChain {
 		if (expression instanceof LpdTree.NumberLiteral) {
 			return Double.parseDouble(((LpdTree.NumberLiteral) expression).text);
 		}
 		if (expression instanceof LpdTree.NameValue) {
 			String name = ((LpdTree.NameValue) expression).name;
-			if (!scope.containsKey(name)) {
+			if (!scope.values.containsKey(name)) {
 				throw new NoChain("a value that is not known before it is used: " + name);
 			}
-			return scope.get(name);
+			return scope.values.get(name);
 		}
 		if (expression instanceof LpdTree.Negate) {
 			return -value(((LpdTree.Negate) expression).operand, scope);
@@ -360,7 +542,7 @@ public final class ChainBuilder {
 			throw new NoChain("the function " + call.name);
 		}
 		if (expression instanceof LpdTree.Cardinality) {
-			throw new NoChain("a count: " + expression);
+			return scope.count((LpdTree.Cardinality) expression);
 		}
 		throw new NoChain("unknown expression: " + expression);
 	}
@@ -372,7 +554,7 @@ public final class ChainBuilder {
 		Set<String> ids = new LinkedHashSet<String>();
 		Set<String> parentNames = new LinkedHashSet<String>();
 		for (Parent parent : input.parents) {
-			parentNames.add(lower(parent.name));
+			parentNames.add(parent.name);
 			if (!ids.add(parent.id)) {
 				throw new NoChain("two parents are called " + parent.id);
 			}
@@ -381,13 +563,14 @@ public final class ChainBuilder {
 		for (LpdTree.Condition condition : conditions.values()) {
 			names(condition, parentNames, named);
 		}
+		Set<String> inLowerCase = new HashSet<String>();
 		Map<Map<String, String>, Instance> byInstance = new LinkedHashMap<Map<String, String>, Instance>();
 		for (Parent parent : input.parents) {
 			Map<String, String> instance = new TreeMap<String, String>();
 			for (Map.Entry<String, String> argument : parent.instance.entrySet()) {
-				instance.put(lower(argument.getKey()), argument.getValue());
+				instance.put(argument.getKey(), argument.getValue());
 			}
-			if (!named.contains(lower(parent.name))) {
+			if (!named.contains(parent.name)) {
 				continue; // the script never reads it, so no column depends on it
 			}
 			if (instance.isEmpty()) {
@@ -398,9 +581,12 @@ public final class ChainBuilder {
 						+ String.join(".", varset));
 			}
 			if (!byInstance.containsKey(instance)) {
+				if (!inLowerCase.add(lower(instance.toString()))) {
+					throw new NoChain("two instances differ only in case, and the compiler takes them for one: " + instance);
+				}
 				byInstance.put(instance, new Instance());
 			}
-			if (byInstance.get(instance).parents.put(lower(parent.name), parent) != null) {
+			if (byInstance.get(instance).parents.put(parent.name, parent) != null) {
 				throw new NoChain("one instance has two parents " + parent.name + ": " + instance);
 			}
 		}
@@ -415,7 +601,16 @@ public final class ChainBuilder {
 		return new ArrayList<Instance>(byInstance.values());
 	}
 
-	/** Adds the parents that a condition names, in lower case, or refuses the condition. */
+	private static boolean containsInAnyCase(Set<String> names, String name) {
+		for (String other : names) {
+			if (other.equalsIgnoreCase(name)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/** Adds the parents that a condition names, or refuses the condition. */
 	private void names(LpdTree.Condition condition, Set<String> parentNames, Set<String> out) throws NoChain {
 		if (condition instanceof LpdTree.And) {
 			for (LpdTree.Condition operand : ((LpdTree.And) condition).operands) {
@@ -429,20 +624,20 @@ public final class ChainBuilder {
 			names(((LpdTree.Not) condition).operand, parentNames, out);
 		} else if (condition instanceof LpdTree.Compare) {
 			LpdTree.Compare compare = (LpdTree.Compare) condition;
-			String left = lower(compare.left.name);
+			String left = compare.left.name;
 			if (compare.op != LpdTree.Comparison.EQUAL) {
 				throw new NoChain("neither = nor a state: " + compare);
 			}
 			if (!input.parents.isEmpty() && !parentNames.contains(left)) {
 				throw new NoChain("not a parent of the node: " + compare.left);
 			}
-			if (compare.right.args != null || parentNames.contains(lower(compare.right.name)) || varset.contains(lower(compare.right.name))) {
+			if (compare.right.args != null || containsInAnyCase(parentNames, compare.right.name) || containsInAnyCase(varset, compare.right.name)) {
 				throw new NoChain("not a comparison with a state: " + compare);
 			}
 			if (compare.left.args != null) {
 				Set<String> arguments = new TreeSet<String>();
 				for (String argument : compare.left.args) {
-					arguments.add(lower(argument));
+					arguments.add(argument);
 				}
 				if (!arguments.equals(varset)) {
 					throw new NoChain("a parent with other arguments than the arm's variables: " + compare.left);
@@ -501,7 +696,7 @@ public final class ChainBuilder {
 			return !holds(((LpdTree.Not) condition).operand, instance, states);
 		}
 		LpdTree.Compare compare = (LpdTree.Compare) condition; // names() let nothing else through
-		String parent = lower(compare.left.name);
+		String parent = compare.left.name;
 		if (!instance.parents.get(parent).states.contains(compare.right.name)) {
 			throw new NoChain("not a state of " + compare.left.name + ": " + compare.right.name);
 		}
@@ -518,17 +713,26 @@ public final class ChainBuilder {
 		private final int[] conditionOf = new int[guards.size()];
 		/** the bits of the guards that are {@code all} */
 		private long allGuards;
-		/** the values of the guards, one bit each, for each state of the automaton before merging; the first is the start */
-		private final List<Long> values = new ArrayList<Long>();
-		private final Map<Long, Integer> stateOf = new HashMap<Long, Integer>();
+		/** the guards whose matches are counted: those that some row uses, if more than one match makes a difference */
+		private final int[] counters;
+		/**
+		 * for each state of the automaton before merging, the values of the guards, one bit each, and then for each counter how many
+		 * instances matched, up to the cap; the first is the start
+		 */
+		private final List<List<Long>> values = new ArrayList<List<Long>>();
+		private final Map<List<Long>, Integer> stateOf = new HashMap<List<Long>, Integer>();
+		/** for each state before merging, the state after each letter, in the order of the letters */
+		private final List<int[]> after = new ArrayList<int[]>();
+		/** the column of each letter in {@link #after} */
+		private final Map<Long, Integer> letterIndex = new HashMap<Long, Integer>();
 		/** the merged state of each state */
 		private int[] block;
 		/** for each merged state, one of its states */
 		private final List<Integer> member = new ArrayList<Integer>();
 		/** the merged states that are possible after each number of instances, in order */
 		private final List<List<Integer>> possible = new ArrayList<List<Integer>>();
-		/** for each instance, the different things its letters do, each as one of the letters that do it */
-		private final List<List<Long>> kinds = new ArrayList<List<Long>>();
+		/** for each instance, what its letters do */
+		private final List<Step> steps = new ArrayList<Step>();
 
 		Automaton(LpdTree.Body script, List<Instance> instances) throws NoChain {
 			this.script = script;
@@ -540,19 +744,51 @@ public final class ChainBuilder {
 					allGuards |= 1L << i;
 				}
 			}
+			List<Integer> matter = new ArrayList<Integer>();
+			for (Map.Entry<Integer, Integer> cap : caps.entrySet()) {
+				if (cap.getValue() > 1) {
+					matter.add(cap.getKey());
+				}
+			}
+			counters = new int[matter.size()];
+			for (int i = 0; i < counters.length; i++) {
+				counters[i] = matter.get(i);
+			}
 			Set<Long> letters = new TreeSet<Long>();
 			for (Instance instance : instances) {
 				for (long letter : instance.letters) {
 					letters.add(letter);
 				}
 			}
+			for (long letter : letters) {
+				letterIndex.put(letter, letterIndex.size());
+			}
 			explore(letters);
-			merge(letters);
+			merge();
 			walk();
 		}
 
-		/** The guards' values after one more instance: any is true once it was, all is false once it was. */
-		private long next(long value, long letter) {
+		/** The guards' values and the counts after one more instance: any is true once it was, all is false once it was. */
+		private List<Long> next(List<Long> before, long letter) {
+			long bits = nextGuards(before.get(0), letter);
+			List<Long> result = new ArrayList<Long>(before.size());
+			result.add(bits);
+			for (int i = 0; i < counters.length; i++) {
+				// the count of a guard that is not true, or that cannot matter any more, is 0, so that no states differ by it alone
+				long matches = before.get(i + 1) + (letter >> conditionOf[counters[i]] & 1);
+				result.add((bits >> counters[i] & 1) == 1 ? Math.min(matches, caps.get(counters[i])) : 0L);
+			}
+			return result;
+		}
+
+		/** A state with these guards true and nothing counted yet. */
+		private List<Long> uncounted(long bits) {
+			List<Long> result = new ArrayList<Long>(Collections.nCopies(counters.length + 1, 0L));
+			result.set(0, bits);
+			return result;
+		}
+
+		private long nextGuards(long value, long letter) {
 			long result = 0;
 			for (int i = 0; i < conditionOf.length; i++) {
 				boolean before = (value >> i & 1) == 1;
@@ -593,28 +829,36 @@ public final class ChainBuilder {
 		}
 
 		private void explore(Set<Long> letters) throws NoChain {
-			long start = allGuards & relevant(script, allGuards); // before the first instance no any is true, and no all is false yet
+			List<Long> start = uncounted(allGuards & relevant(script, allGuards)); // before the first instance no any is true, and no all is false yet
 			values.add(start);
 			stateOf.put(start, 0);
 			for (int i = 0; i < values.size(); i++) {
+				if ((long) values.size() * letters.size() > MAX_WORK) {
+					throw new NoChain("too much work: " + letters.size() + " different instances and at least " + values.size() + " states");
+				}
+				int[] row = new int[letters.size()];
+				int column = 0;
 				for (long letter : letters) {
-					long next = next(values.get(i), letter);
+					List<Long> next = next(values.get(i), letter);
 					if (!stateOf.containsKey(next)) {
 						stateOf.put(next, values.size());
 						values.add(next);
 						if (values.size() > MAX_STATES) {
-							throw new NoChain("the arms have more than " + MAX_STATES + " combinations of values");
+							throw new NoChain("the arms have more than " + MAX_STATES + " combinations of values and counts");
 						}
 					}
+					row[column++] = stateOf.get(next);
 				}
+				after.add(row);
 			}
 		}
 
-		/** The distribution, as an index of {@link ChainBuilder#rows}, when the guards have these values. */
-		private int decide(LpdTree.Body body, long value) {
+		/** The distribution, as an index of {@link ChainBuilder#rows}, when the guards and the counts have these values. */
+		private int decide(LpdTree.Body body, List<Long> values) {
+			long value = values.get(0);
 			while (true) {
 				if (body instanceof LpdTree.Row) {
-					return rowIndex.get(body);
+					return distribution(countedRows.get(body), values);
 				}
 				if (body instanceof LpdTree.Let) {
 					body = ((LpdTree.Let) body).body;
@@ -631,8 +875,21 @@ public final class ChainBuilder {
 			}
 		}
 
+		private int distribution(CountedRow row, List<Long> values) {
+			int index = 0;
+			for (int i = 0, step = 1; i < row.cap.length; i++, step *= row.size) {
+				int guard = row.counted.get(i);
+				for (int k = 0; k < counters.length; k++) {
+					if (counters[k] == guard) {
+						index += step * ((int) Math.min(values.get(k + 1), row.cap[i]) - 1);
+					}
+				}
+			}
+			return row.distribution[index];
+		}
+
 		/** Merges the states that no continuation tells apart (Moore's algorithm). */
-		private void merge(Set<Long> letters) {
+		private void merge() {
 			block = new int[values.size()];
 			for (int i = 0; i < block.length; i++) {
 				block[i] = decide(script, values.get(i));
@@ -644,8 +901,8 @@ public final class ChainBuilder {
 				for (int i = 0; i < block.length; i++) {
 					List<Integer> signature = new ArrayList<Integer>();
 					signature.add(block[i]);
-					for (long letter : letters) {
-						signature.add(block[stateOf.get(next(values.get(i), letter))]);
+					for (int next : after.get(i)) {
+						signature.add(block[next]);
 					}
 					if (!signatures.containsKey(signature)) {
 						signatures.put(signature, signatures.size());
@@ -666,34 +923,61 @@ public final class ChainBuilder {
 		}
 
 		private int step(int state, long letter) {
-			return block[stateOf.get(next(values.get(member.get(state)), letter))];
+			return block[after.get(member.get(state))[letterIndex.get(letter)]];
 		}
 
-		/** Finds the merged states possible after each instance, and the kinds of letters of each instance. */
-		private void walk() {
+		/**
+		 * Finds the merged states possible after each instance, and the kinds of letters of each instance. Instances that read the same
+		 * letters in the same states share the work, and the walk stops as soon as the chain is too large.
+		 */
+		private void walk() throws NoChain {
+			Map<List<Object>, Step> known = new HashMap<List<Object>, Step>();
+			BigInteger cells = BigInteger.ZERO;
 			possible.add(Collections.singletonList(block[0]));
-			for (Instance instance : instances) {
-				List<Integer> before = possible.get(possible.size() - 1);
-				Map<List<Integer>, Long> different = new LinkedHashMap<List<Integer>, Long>();
-				Set<Integer> after = new TreeSet<Integer>();
-				for (long letter : new TreeSet<Long>(asList(instance.letters))) {
-					List<Integer> effect = effect(before, letter);
-					after.addAll(effect);
-					if (!different.containsKey(effect)) {
-						different.put(effect, letter);
-					}
+			for (int i = 0; i < instances.size(); i++) {
+				List<Integer> before = possible.get(i);
+				Set<Long> letters = new TreeSet<Long>(asList(instances.get(i).letters));
+				List<Object> key = Arrays.<Object>asList(before, letters);
+				Step step = known.get(key);
+				if (step == null) {
+					step = new Step(before, letters);
+					known.put(key, step);
 				}
-				kinds.add(new ArrayList<Long>(different.values()));
-				possible.add(new ArrayList<Integer>(after));
+				steps.add(step);
+				possible.add(step.after);
+				cells = cells.add(cellsOf(i));
+				if (cells.compareTo(MAX_CHAIN_CELLS) > 0) {
+					throw new NoChain("the chain itself is too large: more than " + MAX_CHAIN_CELLS + " cells after " + (i + 1) + " instances");
+				}
 			}
 		}
 
-		private List<Integer> effect(List<Integer> before, long letter) {
-			List<Integer> effect = new ArrayList<Integer>();
-			for (int state : before) {
-				effect.add(step(state, letter));
+		/** What the letters of an instance do in the states that are possible before it. */
+		private final class Step {
+			/** the different things the letters do, each as the first of the letters that do it */
+			final List<Long> kinds = new ArrayList<Long>();
+			/** for each letter, the index of its kind */
+			final Map<Long, Integer> kindOf = new HashMap<Long, Integer>();
+			/** the states that are possible after the instance, in order */
+			final List<Integer> after;
+
+			Step(List<Integer> before, Set<Long> letters) {
+				Map<List<Integer>, Integer> different = new HashMap<List<Integer>, Integer>();
+				Set<Integer> reached = new TreeSet<Integer>();
+				for (long letter : letters) {
+					List<Integer> effect = new ArrayList<Integer>(before.size());
+					for (int state : before) {
+						effect.add(step(state, letter));
+					}
+					if (!different.containsKey(effect)) {
+						different.put(effect, kinds.size());
+						kinds.add(letter);
+						reached.addAll(effect);
+					}
+					kindOf.put(letter, different.get(effect));
+				}
+				after = new ArrayList<Integer>(reached);
 			}
-			return effect;
 		}
 
 		private List<Long> asList(long[] numbers) {
@@ -713,15 +997,20 @@ public final class ChainBuilder {
 		BigInteger cells() {
 			BigInteger sum = product(input.states.size(), possible.get(instances.size()).size());
 			for (int i = 0; i < instances.size(); i++) {
-				int columns = instances.get(i).letters.length;
-				int read = columns;
-				if (hasNode(i)) {
-					read = kinds.get(i).size();
-					sum = sum.add(product(read, columns));
-				}
-				sum = sum.add(product(possible.get(i + 1).size(), possible.get(i).size()).multiply(BigInteger.valueOf(read)));
+				sum = sum.add(cellsOf(i));
 			}
 			return sum;
+		}
+
+		/** The cells of an instance's chain node and, if it has one, of its own node. */
+		private BigInteger cellsOf(int i) {
+			BigInteger own = BigInteger.ZERO;
+			int read = instances.get(i).letters.length;
+			if (hasNode(i)) {
+				own = product(steps.get(i).kinds.size(), read);
+				read = steps.get(i).kinds.size();
+			}
+			return own.add(product(possible.get(i + 1).size(), possible.get(i).size()).multiply(BigInteger.valueOf(read)));
 		}
 
 		private BigInteger product(long a, long b) {
@@ -743,7 +1032,7 @@ public final class ChainBuilder {
 					Node node = instanceNode(i, parents);
 					nodes.add(node);
 					parents = new ArrayList<String>(Collections.singletonList(node.id));
-					read = kinds.get(i);
+					read = steps.get(i).kinds;
 				}
 				if (i > 0) {
 					parents.add(0, "chain" + i);
@@ -762,7 +1051,7 @@ public final class ChainBuilder {
 			int size = input.states.size();
 			double[] table = new double[size * last.size()];
 			for (int i = 0; i < last.size(); i++) {
-				long value = instances.isEmpty() ? 0 : values.get(member.get(last.get(i))); // with no instances any and all are both false
+				List<Long> value = instances.isEmpty() ? uncounted(0) : values.get(member.get(last.get(i))); // with no instances any and all are both false
 				System.arraycopy(rows.get(decide(script, value)), 0, table, i * size, size);
 			}
 			List<String> parents = instances.isEmpty() ? Collections.<String>emptyList()
@@ -772,18 +1061,15 @@ public final class ChainBuilder {
 		}
 
 		private Node instanceNode(int i, List<String> parents) {
-			List<Long> letters = kinds.get(i);
-			List<Integer> before = possible.get(i);
-			List<List<Integer>> effects = new ArrayList<List<Integer>>();
+			List<Long> letters = steps.get(i).kinds;
 			List<String> names = new ArrayList<String>();
 			for (long letter : letters) {
-				effects.add(effect(before, letter));
 				names.add(conditions.size() == 1 ? letter == 0 ? "no" : "yes" : "true" + trueConditions(letter));
 			}
 			long[] columns = instances.get(i).letters;
 			double[] table = new double[letters.size() * columns.length];
 			for (int column = 0; column < columns.length; column++) {
-				table[column * letters.size() + effects.indexOf(effect(before, columns[column]))] = 1;
+				table[column * letters.size() + steps.get(i).kindOf.get(columns[column])] = 1;
 			}
 			return new Node(Role.INSTANCE, "instance" + (i + 1), names, parents, table);
 		}

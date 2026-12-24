@@ -187,7 +187,9 @@ docs are not counted.
   (`python3 tools/release/set_versions.py tools/release/versions.txt --suffix=-SNAPSHOT`).
   Run it after every change to `versions.txt`: the Build fails when a pom's own version is not
   its `versions.txt` number (`--check-poms`, #2874).
-  After a change that counts as a feature or a bug fix, add it to the
+  **From the first release after Core 4.52.0's cut**, a feature or a bug fix adds a small
+  file in `release-notes/` instead of editing these files (#2797; `release-notes/README.md`). Until then:
+  after a change that counts as a feature or a bug fix, add it to the
   component's `RELEASE.txt` and raise its number in `versions.txt`. Before a
   release, `tools/release/notes_check.py` lists the fixes merged since the last
   tag that have no line (README.txt, "CREATING A RELEASE", step 2b; #1101).

@@ -308,6 +308,7 @@ public class GuiResources extends ListResourceBundle {
         {"exampleNoneText","This copy of UnBBayes came without its examples folder. The gallery has models you can download."},
         {"replaceFileTitle","Replace file?"},
         {"replaceFileMessage","{0} already exists. Do you want to replace it?"},
+        {"replaceFilesMessage","These files already exist:\n{0}\nDo you want to replace them?"},
         {"replaceFileYes","Replace"},
         {"replaceFileNo","Cancel"},
         {"closeQuestionTitle","Save changes?"},

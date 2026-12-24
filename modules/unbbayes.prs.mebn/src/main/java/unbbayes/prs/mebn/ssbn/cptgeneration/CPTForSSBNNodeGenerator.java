@@ -5,18 +5,22 @@ import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.BooleanSupplier;
 
 import unbbayes.io.log.ISSBNLogManager;
 import unbbayes.io.log.IdentationLevel;
 import unbbayes.prs.bn.PotentialTable;
 import unbbayes.prs.bn.ProbabilisticNode;
 import unbbayes.prs.mebn.OrdinaryVariable;
+import unbbayes.prs.mebn.compiler.Compiler;
+import unbbayes.prs.mebn.compiler.ICompiler;
 import unbbayes.prs.mebn.exception.MEBNException;
 import unbbayes.prs.mebn.ssbn.ContextFatherSSBNNode;
 import unbbayes.prs.mebn.ssbn.ILiteralEntityInstance;
 import unbbayes.prs.mebn.ssbn.SSBN;
 import unbbayes.prs.mebn.ssbn.SSBNNode;
 import unbbayes.prs.mebn.ssbn.exception.InvalidOperationException;
+import unbbayes.prs.mebn.ssbn.exception.QueryCancelledException;
 import unbbayes.prs.mebn.ssbn.exception.SSBNNodeGeneralException;
 import unbbayes.util.Debug;
 
@@ -28,6 +32,9 @@ import unbbayes.util.Debug;
 public class CPTForSSBNNodeGenerator {
 
 	private ISSBNLogManager logManager; 
+
+	/** The stop signal of the query whose tables are built now; null for none (#2960). */
+	private BooleanSupplier cancelled;
 	
 	IdentationLevel level1 = new IdentationLevel(null); 
 	IdentationLevel level2 = new IdentationLevel(level1); 
@@ -851,17 +858,47 @@ public class CPTForSSBNNodeGenerator {
 		if (ssbn == null) {
 			return;
 		}
-		for (SSBNNode node : ssbn.getSsbnNodeList()) {
-			if(node.isCptAlreadyGenerated()){
-				// ignore nodes returning true for isCptAlreadyGenerated
-				continue; 
-			}else{
-				// generate cpt of this node, but make sure parents are generated
-				this.generateCPTForAllSSBNNodesParentsRecursive(node);
+		this.cancelled = ssbn.getCancelled();
+		try {
+			for (SSBNNode node : ssbn.getSsbnNodeList()) {
+				if(node.isCptAlreadyGenerated()){
+					// ignore nodes returning true for isCptAlreadyGenerated
+					continue; 
+				}else{
+					// generate cpt of this node, but make sure parents are generated
+					this.generateCPTForAllSSBNNodesParentsRecursive(node);
+				}
 			}
+		} finally {
+			this.cancelled = null;
 		}
 	}
 	
+	/**
+	 * Gives the stop signal to the node's compiler for this table only: the compiler belongs to the resident node, which
+	 * later queries use too (#2960).
+	 */
+	private void generateCPTUnlessCancelled(SSBNNode node) throws MEBNException, SSBNNodeGeneralException {
+		if (cancelled == null) {
+			generateCPT(node);
+			return;
+		}
+		if (cancelled.getAsBoolean()) {
+			throw new QueryCancelledException(); // a table from the cache, or of a plug-in's compiler, has no check of its own
+		}
+		ICompiler compiler = node.getCompiler();
+		if (compiler instanceof Compiler) {
+			((Compiler) compiler).setCancelled(cancelled);
+		}
+		try {
+			generateCPT(node);
+		} finally {
+			if (compiler instanceof Compiler) {
+				((Compiler) compiler).setCancelled(null);
+			}
+		}
+	}
+
 	/**
 	 * Recursively generate cpt for ssbn nodes, starting from parents (i.e. make sure parents are generated before child).
 	 * @param node
@@ -876,7 +913,7 @@ public class CPTForSSBNNodeGenerator {
 			}
 			this.generateCPTForAllSSBNNodesParentsRecursive(parent);
 		}
-		generateCPT(node);
+		generateCPTUnlessCancelled(node);
 		// set flag to ignore next time
 		node.setCptAlreadyGenerated(true); 
 		

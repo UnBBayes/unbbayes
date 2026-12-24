@@ -5,8 +5,9 @@ MTheory, loads the same situation, asks how much danger our starship ST0 is in a
 that ST3 is a freighter and asks again. Use it to query MTheories from your own programs, for example for many
 situations at once. Two more programs use the SSBN algorithms of the
 [Noisy-MAX](#another-ssbn-algorithm-noisy-max) and [Gibbs sampling](#another-ssbn-algorithm-gibbs-sampling)
-plug-ins, and the last one asks the same kind of question in a few lines with
-[`HeadlessMebn`](#headless-queries-in-a-few-lines) (MEBN plug-in 1.22.0 and later).
+plug-ins, another asks the same kind of question in a few lines with
+[`HeadlessMebn`](#headless-queries-in-a-few-lines) (MEBN plug-in 1.22.0 and later), and the last one
+[stops a query that takes too long](#stop-a-query-that-takes-too-long) (1.24.0 and later).
 
 *Em português: [Um primeiro modelo MEBN e uma consulta com a API](../pt/mebn-api.md).*
 
@@ -623,6 +624,120 @@ With ImageTypeReport(Rpt1) = Wheeled: an SSBN of 8 nodes, float32:
 - **What it does not read yet.** PR-OWL 2 files (step 2 of
   [#358](https://github.com/UnBBayes/unbbayes/issues/358)). A few shipped examples answer no headless query
   yet ([#2480](https://github.com/UnBBayes/unbbayes/issues/2480)).
+
+## Stop a query that takes too long
+
+From version 1.24.0 a program can stop a query while it runs, for example after a time limit or when the user presses
+a button. This program asks the first program's question twice: with a limit of 1 millisecond, so short that the query
+always stops, and with a limit of 10 minutes, which it never reaches.
+
+<!-- api-tutorial: plugin=unbbayes.prs.mebn main=StopQuery args=modules/unbbayes.prs.mebn/examples/mebn/StarTrek/StarTrek.ubf modules/unbbayes.prs.mebn/examples/mebn/StarTrek/KnowledgeBase_Situation1.plm -->
+<!-- run-api-tutorials.sh runs this program on the installed MEBN ZIP (#3172). -->
+
+You need only the MEBN plug-in, version 1.24.0 or later. Save the program as `StopQuery.java`.
+
+```java title="StopQuery.java"
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.PrintStream;
+import java.util.Collections;
+import java.util.List;
+import java.util.Locale;
+import java.util.concurrent.Callable;
+import java.util.function.BooleanSupplier;
+
+import unbbayes.controller.mebn.ModelController;
+import unbbayes.io.mebn.UbfIO;
+import unbbayes.prs.bn.ProbabilisticNode;
+import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
+import unbbayes.prs.mebn.ssbn.MEBNQueryService;
+import unbbayes.prs.mebn.ssbn.Query;
+import unbbayes.prs.mebn.ssbn.SSBN;
+import unbbayes.prs.mebn.ssbn.exception.QueryCancelledException;
+import unbbayes.util.Debug;
+
+/** Asks how dangerous the situation is for our own starship, and gives up when the answer takes too long. */
+public class StopQuery {
+
+    public static void main(String[] args) throws Exception {
+        Debug.setDebug(false);
+        // 1. The MTheory and the situation, in a controller that needs no window
+        MultiEntityBayesianNetwork mtheory =
+                (MultiEntityBayesianNetwork) UbfIO.getInstance().load(new File(args[0]));
+        ModelController controller = new ModelController(mtheory);
+        quietly(() -> controller.loadFindings(new File(args[1])));
+        System.out.println("The algorithm can be stopped: " + controller.isQueryCancellable());
+
+        // 2. The same question with two time limits
+        ask(controller, 1);
+        ask(controller, 600_000);
+    }
+
+    /** Asks DangerToSelf(ST0, T0) and stops the query once the time is up. */
+    private static void ask(ModelController controller, long milliseconds) throws Exception {
+        List<Query> queries = Collections.singletonList(
+                new MEBNQueryService().createQuery(controller.getModel(), "DangerToSelf", "ST0", "T0"));
+        long start = System.nanoTime();
+        BooleanSupplier timeIsUp = () -> System.nanoTime() - start > milliseconds * 1_000_000;
+        System.out.println("With a limit of " + milliseconds + " ms:");
+        try {
+            SSBN ssbn = quietly(() -> controller.query(queries, timeIsUp));
+            ProbabilisticNode danger = (ProbabilisticNode) ssbn.getNetwork().getNode("DangerToSelf__ST0_T0");
+            for (int s = 0; s < danger.getStatesSize(); s++) {
+                System.out.println(String.format(Locale.ROOT, "  %-6s %6.2f %%",
+                        danger.getStateAt(s), 100 * danger.getMarginalAt(s)));
+            }
+        } catch (QueryCancelledException e) {
+            System.out.println("  stopped, no answer");
+        }
+    }
+
+    /** Loading and the SSBN algorithm print a trace on standard output, so that is muted meanwhile. */
+    private static <T> T quietly(Callable<T> work) throws Exception {
+        PrintStream out = System.out;
+        System.setOut(new PrintStream(new ByteArrayOutputStream()));
+        try {
+            return work.call();
+        } finally {
+            System.setOut(out);
+        }
+    }
+}
+```
+
+Compile and run it as [the first program](#compile-and-run-it), with its own name:
+
+```sh
+M=plugins/unbbayes.prs.mebn-<version>
+javac -cp "unbbayes.jar:lib/*:$M/*:$M/lib/*" StopQuery.java
+java -cp ".:unbbayes.jar:lib/*:$M/*:$M/lib/*" StopQuery \
+    $M/examples/mebn/StarTrek/StarTrek.ubf $M/examples/mebn/StarTrek/KnowledgeBase_Situation1.plm
+```
+
+```text title="Output"
+The algorithm can be stopped: true
+With a limit of 1 ms:
+  stopped, no answer
+With a limit of 600000 ms:
+  Hi      13.91 %
+  Low      4.37 %
+  Medium   7.14 %
+  Un      74.58 %
+```
+
+The second answer is the first program's: a stopped query leaves nothing behind, and the same model can be asked again.
+
+- **The signal.** `ModelController.query` takes the questions and a `BooleanSupplier`. The algorithm calls it many
+  times while it works, and stops with a `QueryCancelledException` the first time it returns `true`. So it must be
+  quick. Any condition will do: here the time, in a window a `volatile` field that a **Cancel** button sets.
+- **Which algorithms can stop.** `isQueryCancellable()` says whether the chosen one can. The Default Algorithm can.
+  Noisy-MAX and Gibbs sampling can't yet: they ignore the signal and run to their end.
+- **When it stops.** While the SSBN and its tables are built, almost at once. Two steps don't look at the signal:
+  filling the knowledge base, before the SSBN, and compiling the network, after it
+  ([#2913](https://github.com/UnBBayes/unbbayes/issues/2913)). If the time runs out during one of them, the query stops
+  when that step ends. Compiling a large SSBN can take several seconds.
+- **`HeadlessMebn` is different.** Its time limit (`timeoutMillis`) gives your program back the control, but the
+  query goes on in the background until it ends.
 
 ## Next steps
 

@@ -140,6 +140,27 @@ the plug-in's name. To give them names, add `examples/examples.json` (UTF-8):
 - An entry that names no such file is left out. Without a list, or with one that is not valid JSON, every file UnBBayes can
   open shows by its file name.
 
+## File formats: say which files you write
+
+UnBBayes asks before saving replaces a file. It knows the file the user chose, but not the others a format writes. If your
+`BaseIO` adds an extension to the name, or writes a second file beside it, override `getFilesWritten`. The question then
+names every one of them that exists:
+
+```java
+/** X.ubf, and X.owl beside it. */
+@Override
+public List<File> getFilesWritten(File output, Graph graph) {
+    String base = output.getPath().replaceAll("\\.ubf$", "");
+    return Arrays.asList(new File(base + ".ubf"), new File(base + ".owl"));
+}
+```
+
+`graph` is the network or model that would be saved, for a format that names its files after what is in it. The MSBN
+plug-in, for example, saves to a folder, with one file for each section.
+
+The method is optional: by default a format writes the chosen file alone. It is new in core 4.52.0. A plug-in that builds
+against an older core leaves `@Override` out: UnBBayes 4.52.0 still calls the method, and older versions ignore it.
+
 ## Where this is in the code
 
 | Part | Class |

@@ -36,7 +36,7 @@ public class LpdCheckerTest {
 
 	private static final Set<String> NO_PLUGINS = Collections.emptySet();
 
-	/** loaded once: it takes most of a test's time */
+	/** loaded once, and not changed by any test */
 	private static ResidentNode danger;
 
 	private Locale locale;
@@ -53,13 +53,9 @@ public class LpdCheckerTest {
 		Locale.setDefault(locale);
 	}
 
-	private static ResidentNode node(String name) throws Exception {
-		for (ResidentNode node : LpdParserTest.scripts()) {
-			if (node.getName().equals(name) && node.getMFrag().getMultiEntityBayesianNetwork().getDomainResidentNode("HarmPotential") != null) {
-				return node;
-			}
-		}
-		throw new AssertionError("no " + name);
+	/** A new load of StarTrek's DangerToSelf. */
+	private static ResidentNode loadDanger() throws Exception {
+		return UbfIO.getInstance().loadMebn(new File("../../examples/mebn/StarTrek/StarTrek.ubf")).getDomainResidentNode("DangerToSelf");
 	}
 
 	/** Checks the messages, and that the compiler refuses the script too. */
@@ -75,7 +71,7 @@ public class LpdCheckerTest {
 	/** StarTrek's DangerToSelf has the parents HarmPotential(st,t) and OperatorSpecies(st), and the states Un, Hi, Medium and Low. */
 	private static ResidentNode danger() throws Exception {
 		if (danger == null) {
-			danger = node("DangerToSelf");
+			danger = loadDanger();
 		}
 		return danger;
 	}
@@ -191,7 +187,7 @@ public class LpdCheckerTest {
 	/** A parent without arguments matches any name, so a made-up name is right there: an MFrag without variables has no other. */
 	@Test
 	public void anyNameMatchesAParentWithoutArguments() throws Exception {
-		ResidentNode node = UbfIO.getInstance().loadMebn(new File("../../examples/mebn/StarTrek/StarTrek.ubf")).getDomainResidentNode("DangerToSelf");
+		ResidentNode node = loadDanger();
 		MFrag mfrag = node.getMFrag();
 		ResidentNode alert = new ResidentNode("Alert", mfrag);
 		alert.addPossibleValueLink(mfrag.getMultiEntityBayesianNetwork().getBooleanStatesEntityContainer().getTrueStateEntity());

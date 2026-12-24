@@ -931,7 +931,7 @@ public class UnBBayesFrame extends JFrame {
 		JInternalFrame selected = desktop.getSelectedFrame();
 		UnBBayesModule window = selected instanceof UnBBayesModule ? (UnBBayesModule) selected : null;
 		chooser = new SaveFileChooser(fileHistoryController.getCurrentDirectory(), resource,
-				window == null ? null : window.getFile(), chosen -> writtenFile(window, chosen));
+				chosen -> replacedFiles(window, chosen));
 		chooser.setMultiSelectionEnabled(false);
 		chooser.setFileSelectionMode(JFileChooser.FILES_AND_DIRECTORIES);
 		// chooser.setDialogTitle(dialogueTitle);
@@ -953,15 +953,56 @@ public class UnBBayesFrame extends JFrame {
 		return null;
 	}
 
-	/** @return the file that saving to the chosen one writes: a format that takes a name without extension adds its own */
-	static File writtenFile(UnBBayesModule window, File chosen) {
-		if (window == null || chosen.getName().indexOf('.') >= 0 || window.getIO() == null
-				|| !window.getIO().supports(chosen, false)) {
-			return chosen;
+	/**
+	 * The files that saving to the chosen one would replace, for the question of Save as (#3047). A format says itself what
+	 * it writes ({@link BaseIO#getFilesWritten(File, Graph)}). If one that takes a name without extension says nothing else, the
+	 * name with its first extension counts too, because older formats add it without saying so. That doesn't hold for a folder
+	 * and a model that isn't a single network: such a format writes into the folder, as the MSBN plug-in does.
+	 */
+	static List<File> replacedFiles(UnBBayesModule window, File chosen) {
+		if (window == null || window.getIO() == null) {
+			return existingFiles(Collections.singletonList(chosen), Collections.emptyList());
 		}
+		unbbayes.prs.Graph graph = window.getPersistingGraph();
+		List<File> written = new ArrayList<File>(window.getIO().getFilesWritten(chosen, graph));
+		boolean intoFolder = chosen.isDirectory() && graph != null && !(graph instanceof unbbayes.prs.bn.SingleEntityNetwork);
 		String[] extensions = window.getSupportedFileExtensions(false);
-		return extensions == null || extensions.length == 0 ? chosen
-				: new File(chosen.getParentFile(), chosen.getName() + "." + extensions[0]);
+		if (!intoFolder && written.equals(Collections.singletonList(chosen)) && chosen.getName().indexOf('.') < 0 && extensions != null
+				&& extensions.length > 0 && window.getIO().supports(chosen, false)) {
+			written.add(new File(chosen.getPath() + "." + extensions[0]));
+		}
+		return existingFiles(written, ownFiles(window));
+	}
+
+	/** @return the files that the window was read from or saved to, which it may write again without a question */
+	private static List<File> ownFiles(UnBBayesModule window) {
+		List<File> own = new ArrayList<File>();
+		if (window.getFile() != null) {
+			own.add(fileOnDisk(window.getFile()));
+			if (window.getIO() != null) {
+				own.addAll(window.getIO().getFilesWritten(window.getFile(), window.getPersistingGraph()));
+			}
+		}
+		return own;
+	}
+
+	/** @return those of the files that exist, without the window's own */
+	private static List<File> existingFiles(List<File> files, List<File> own) {
+		List<File> existing = new ArrayList<File>();
+		for (File file : files) {
+			if (file.isFile() && own.stream().noneMatch(o -> isSameFile(o, file))) {
+				existing.add(file);
+			}
+		}
+		return existing;
+	}
+
+	private static boolean isSameFile(File one, File other) {
+		try {
+			return one.isFile() && java.nio.file.Files.isSameFile(one.toPath(), other.toPath());
+		} catch (IOException e) {
+			return false; // cannot tell: ask
+		}
 	}
 
 	/**
@@ -1082,7 +1123,7 @@ public class UnBBayesFrame extends JFrame {
 	}
 
 	/** File > Save and File > Save as: saves the window in front, and says how it went. */
-	private void saveSelectedWindow(boolean saveAs) {
+	void saveSelectedWindow(boolean saveAs) {
 		JInternalFrame selected = desktop.getSelectedFrame();
 		if (!(selected instanceof UnBBayesModule)) {
 			Debug.println(this.getClass(), "No focused window to save.");
@@ -1123,15 +1164,16 @@ public class UnBBayesFrame extends JFrame {
 	/**
 	 * Saves a window to its file, or to the one the user chooses. If that fails, the window keeps the file it had, so that
 	 * its title does not name a file that was never written and saving again asks again.
-	 * @return as {@link #writeModule(UnBBayesModule, File)}
+	 * @return as {@link #writeModule(UnBBayesModule, File, List)}
 	 */
 	private String saveModule(UnBBayesModule module, boolean saveAs) {
 		File before = module.getFile();
+		List<File> own = ownFiles(module);
 		File file = fileToSave(module, saveAs);
 		if (file == null) {
 			return "";
 		}
-		String problem = writeModule(module, file);
+		String problem = writeModule(module, file, own);
 		if (problem != null && !file.equals(before)) {
 			module.setFile(before);
 		}
@@ -1146,10 +1188,10 @@ public class UnBBayesFrame extends JFrame {
 	 * @param file file to save the module.
 	 */
 	protected void saveNetwork(UnBBayesModule currentWindow, File file) {
-		showSaveResult(writeModule(currentWindow, file));
+		showSaveResult(writeModule(currentWindow, file, ownFiles(currentWindow)));
 	}
 
-	/** Tells the user what came of saving, as returned by {@link #writeModule(UnBBayesModule, File)}. */
+	/** Tells the user what came of saving, as returned by {@link #writeModule(UnBBayesModule, File, List)}. */
 	private void showSaveResult(String problem) {
 		if (problem == null) {
 			JOptionPane.showMessageDialog(UnBBayesFrame.this,
@@ -1164,9 +1206,10 @@ public class UnBBayesFrame extends JFrame {
 
 	/**
 	 * Writes a module to a file, without a message about the result.
+	 * @param own the files the module had before, which may be replaced without a question
 	 * @return null if it was saved; empty if the user cancelled; else what went wrong
 	 */
-	private String writeModule(UnBBayesModule currentWindow, File file) {
+	private String writeModule(UnBBayesModule currentWindow, File file, List<File> own) {
 		try {
 			BaseIO io = currentWindow.getIO();
 			try {
@@ -1185,6 +1228,11 @@ public class UnBBayesFrame extends JFrame {
 					return "";
 				}
 				io = FileExtensionIODelegator.findIOByName(more.getIOs(), selectedValue);
+				// only now is it known which files this writes, so the file window could not ask (#3047)
+				List<File> written = io.getFilesWritten(file, currentWindow.getPersistingGraph());
+				if (!SaveFileChooser.confirmsReplacing(this, resource, existingFiles(written, own))) {
+					return "";
+				}
 				controller.saveNet(file, io, currentWindow.getPersistingGraph());
 			}
 			showSavedFileName(currentWindow, file);

@@ -12,6 +12,8 @@ public final class LpdDiagnostic {
 		EXPECTED,
 		/** an {@code if} without its {@code else} */
 		MISSING_ELSE,
+		/** LPD 2: a named distribution where a number is needed, as a part of a formula or in a {@code let} */
+		DISTRIBUTION_IN_FORMULA,
 		/** a condition is on a name that is not a parent or a variable of the MFrag */
 		UNKNOWN_PARENT,
 		/** the parent has no such state, or the variable no such entity, and it is not something to compare with either */

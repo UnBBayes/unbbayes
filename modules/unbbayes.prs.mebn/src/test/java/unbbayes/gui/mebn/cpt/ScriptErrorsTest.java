@@ -3,8 +3,11 @@ package unbbayes.gui.mebn.cpt;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
 
+import java.io.ByteArrayOutputStream;
 import java.io.File;
+import java.io.PrintStream;
 import java.util.List;
 import java.util.Locale;
 
@@ -19,6 +22,7 @@ import unbbayes.prs.mebn.ResidentNode;
 import unbbayes.prs.mebn.compiler.Compiler;
 import unbbayes.prs.mebn.compiler.ICompiler;
 import unbbayes.prs.mebn.compiler.IdentityNodeCompiler;
+import unbbayes.prs.mebn.compiler.lpd.LpdChecker;
 import unbbayes.prs.mebn.compiler.lpd.LpdDiagnostic;
 
 /** The list of a script's errors in the editors (#2602). No window: the dialog itself is only the list in a JOptionPane. */
@@ -93,6 +97,30 @@ public class ScriptErrorsTest {
 		ScriptErrors.select(editor, warnings.get(0));
 		assertEquals("Hgih", editor.getSelectedText());
 		assertTrue("another compiler", ScriptErrors.warnings(new IdentityNodeCompiler(), node, script).isEmpty());
+	}
+
+	/** The script compiled, so the editor must say so and not show the check's own failure as an error in it (#3161). */
+	@Test
+	public void aFailureOfTheWarningCheckGivesNoWarnings() throws Exception {
+		String script = "[ Un = .5, Hgih = .5 ]";
+		ICompiler compiler = Compiler.getInstance(node);
+		compiler.init(script);
+		compiler.parse();
+		try {
+			LpdChecker.warnings(script, null);
+			fail("without a node the check itself must fail, or this test shows nothing");
+		} catch (RuntimeException expected) {
+			// what the editors must not see
+		}
+		PrintStream err = System.err;
+		ByteArrayOutputStream log = new ByteArrayOutputStream();
+		System.setErr(new PrintStream(log, true));
+		try {
+			assertTrue(ScriptErrors.warnings(compiler, null, script).isEmpty());
+		} finally {
+			System.setErr(err);
+		}
+		assertTrue("the failure is logged: " + log, log.toString().contains(LpdChecker.class.getName()));
 	}
 
 	@Test

@@ -5,6 +5,7 @@ import java.text.MessageFormat;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.ResourceBundle;
+import java.util.function.BooleanSupplier;
 import java.util.function.IntSupplier;
 import java.util.function.Predicate;
 
@@ -42,12 +43,14 @@ import unbbayes.prs.mebn.exception.MFragDoesNotExistException;
 import unbbayes.prs.mebn.exception.ReservedWordException;
 import unbbayes.prs.mebn.kb.KnowledgeBase;
 import unbbayes.prs.mebn.kb.powerloom.PowerLoomKB;
+import unbbayes.prs.mebn.ssbn.CancellableSSBNGenerator;
 import unbbayes.prs.mebn.ssbn.EngineLock;
 import unbbayes.prs.mebn.ssbn.IMediatorAwareSSBNGenerator;
 import unbbayes.prs.mebn.ssbn.ISSBNGenerator;
 import unbbayes.prs.mebn.ssbn.MEBNQueryService;
 import unbbayes.prs.mebn.ssbn.Query;
 import unbbayes.prs.mebn.ssbn.SSBN;
+import unbbayes.prs.mebn.ssbn.exception.QueryCancelledException;
 import unbbayes.prs.mebn.ssbn.laskeyalgorithm.LaskeyAlgorithmParameters;
 import unbbayes.prs.mebn.ssbn.laskeyalgorithm.LaskeySSBNGenerator;
 import unbbayes.util.Debug;
@@ -216,10 +219,30 @@ public class ModelController {
 	 * @throws MEBNException if the network can't be generated; the cause says why
 	 */
 	public SSBN query(List<Query> queries) throws MEBNException {
+		return query(queries, null);
+	}
+
+	/**
+	 * Like {@link #query(List)}, for a query that can be stopped (#2960). Filling the knowledge base has no check, so a
+	 * stop asked for meanwhile takes effect right after it.
+	 *
+	 * @param queries   what is asked
+	 * @param cancelled says whether to stop; null for never. Without effect unless {@link #isQueryCancellable()}
+	 * @return the answer (null if the algorithm returns null)
+	 * @throws QueryCancelledException if it stopped; the same query can be asked again
+	 * @throws MEBNException if the network can't be generated; the cause says why
+	 */
+	public SSBN query(List<Query> queries, BooleanSupplier cancelled) throws MEBNException {
 		try (EngineLock.Hold hold = holdForQuery()) {
 			resetKnowledgeBase();
-			return generateSSBN(queries, null);
+			return generateSSBN(queries, null, cancelled);
 		}
+	}
+
+	/** @return whether a query with the algorithm chosen now can be stopped (#2960) */
+	public boolean isQueryCancellable() {
+		ISSBNGenerator generator = getSSBNGenerator();
+		return generator instanceof CancellableSSBNGenerator && ((CancellableSSBNGenerator) generator).isCancellable();
 	}
 
 	/**
@@ -231,13 +254,20 @@ public class ModelController {
 	 * @throws MEBNException if the network can't be generated; the cause says why
 	 */
 	public SSBN generateSSBN(List<Query> queries, INetworkMediator mediator) throws MEBNException {
+		return generateSSBN(queries, mediator, null);
+	}
+
+	private SSBN generateSSBN(List<Query> queries, INetworkMediator mediator, BooleanSupplier cancelled)
+			throws MEBNException {
 		try (EngineLock.Hold hold = holdForQuery()) {
 			ISSBNGenerator generator = getSSBNGenerator();
 			if (generator instanceof IMediatorAwareSSBNGenerator) {
 				((IMediatorAwareSSBNGenerator) generator).setMediator(mediator);
 			}
 			try {
-				return newQueryService().generateSSBN(queries, getKnowledgeBase(), generator);
+				return newQueryService().generateSSBN(queries, getKnowledgeBase(), generator, cancelled);
+			} catch (QueryCancelledException e) {
+				throw e; // a stop, not a failure
 			} catch (Exception e) {
 				throw new MEBNException(e);
 			}

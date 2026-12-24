@@ -158,6 +158,7 @@ jobs:
       # Sections a release tag shipped stay as the tag has them (#1556): only the newest final v*
       # tag is fetched, at depth 1, and known cases are listed in tools/release/frozen-notes-exceptions.txt.
       # Each pom has its versions.txt number too (#2874): the frozen check reads what a tag released from its poms.
+      # Every release-note fragment (release-notes/) can be assembled (#2797).
       - name: Release notes agree with versions.txt
         run: |
           python3 tools/release/set_versions.py tools/release/versions.txt --check-notes
@@ -167,6 +168,8 @@ jobs:
           python3 tools/release/set_versions.py tools/release/versions.txt --check-frozen --tag "$tag"
           python3 -m unittest discover tools/release -p 'test_set_versions.py'
           python3 -m unittest discover tools/release -p 'test_notes_check.py'
+          python3 tools/release/fragments.py check
+          python3 -m unittest discover tools/release -p 'test_fragments.py'
 
       # Every module version that this release ships or an earlier one shipped has a RELEASE.txt section (#2319,
       # docs/design/versioning.md section 4). Only on release branches, release tags and pull requests into a
@@ -664,6 +667,8 @@ jobs:
         run: |
           # only the shard's affected modules (select's module_list); all of them when the list is empty
           echo "modules=$(python3 tools/ci/modules-shard.py '${{ matrix.shard }}' --only "$MODULE_LIST")" >> "$GITHUB_OUTPUT"
+          # the same without the modules that only install jars, which would hold up the other test thread (INSTALL_ONLY)
+          echo "tested=$(python3 tools/ci/modules-shard.py '${{ matrix.shard }}' --tested "$MODULE_LIST")" >> "$GITHUB_OUTPUT"
           echo "tests=$(python3 tools/ci/modules-shard.py --test '${{ matrix.shard }}')" >> "$GITHUB_OUTPUT"
           echo "args=$(python3 tools/ci/modules-shard.py --args '${{ matrix.shard }}')" >> "$GITHUB_OUTPUT"
 
@@ -717,7 +722,7 @@ jobs:
           # draw-by-draw comparison; pinned by tools/ci/test_nightly_full_tests.py)
           NIGHTLY_ARGS: ${{ github.event_name == 'schedule' && '-Dunbbayes.test.full=true' || '' }}
           JAVA_TOOL_OPTIONS: -javaagent:${{ github.workspace }}/tools/ci/class-timeout-agent/target/class-timeout-agent.jar=budgets=${{ github.workspace }}/tools/ci/class-timeouts.properties ${{ env.COVERAGE_AGENT }}
-        run: xvfb-run -a mvn -B -fae -f modules/pom.xml -pl '${{ steps.pick.outputs.modules }}' ${SHARD_TESTS:+"-Dtest=$SHARD_TESTS"} $SHARD_ARGS $NIGHTLY_ARGS test
+        run: xvfb-run -a mvn -B -fae -f modules/pom.xml -pl '${{ steps.pick.outputs.tested }}' ${SHARD_TESTS:+"-Dtest=$SHARD_TESTS"} $SHARD_ARGS $NIGHTLY_ARGS test
 
       - name: Keep the coverage part (nightly)
         if: ${{ always() && github.event_name == 'schedule' && env.COVERAGE_AGENT != '' }}
