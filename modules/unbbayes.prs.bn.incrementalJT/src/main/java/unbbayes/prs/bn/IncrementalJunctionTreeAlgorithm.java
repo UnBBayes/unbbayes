@@ -27,6 +27,10 @@ import unbbayes.util.extension.bn.inference.IInferenceAlgorithmListener;
 /**
  * This is a customization of {@link JunctionTreeAlgorithm} which dynamically (incrementally)
  * builds (compiles) a junction tree given the junction tree previously built.
+ * <p>
+ * <b>Likelihood evidence needs a choice:</b> with {@link #isToCreateVirtualNode()} false, the default, and the listener that a new
+ * object has ({@link JunctionTreeAlgorithm#DEFAULT_INFERENCE_ALGORITHM_LISTENER}), {@link #propagate()} loses it without a message.
+ * Call {@link #setToCreateVirtualNode(boolean)} with true, or use a listener that doesn't reset the tree (#3851).
  * @author Shou Matsumoto
  *
  */
@@ -4050,7 +4054,9 @@ public class IncrementalJunctionTreeAlgorithm extends JunctionTreeAlgorithm {
 
 	/**
 	 * @param isToCreateVirtualNode : true if {@link #addVirtualNode(Graph, List)} will create virtual nodes for soft/likelihood evidences.
-	 * False if such evidences will be inserted directly to cliques without using virtual nodes
+	 * False, the default, if such evidences will be inserted directly to cliques without using virtual nodes. Then
+	 * {@link JunctionTreeAlgorithm#DEFAULT_INFERENCE_ALGORITHM_LISTENER} loses them, because it resets the cliques afterwards;
+	 * {@link JunctionTreeAlgorithm#CLEAR_VIRTUAL_NODES_ALGORITHM_LISTENER} keeps them (#3851)
 	 */
 	public void setToCreateVirtualNode(boolean isToCreateVirtualNode) {
 		this.isToCreateVirtualNode = isToCreateVirtualNode;
