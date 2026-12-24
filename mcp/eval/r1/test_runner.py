@@ -535,6 +535,24 @@ class Command(InFolder):
                 with mock.patch.object(runner, "freeze_sha", lambda: None), self.assertRaisesRegex(runner.Stop, why):
                     self.run_it(**changes)
 
+    def test_a_known_model_keeps_its_tier(self):
+        haiku, sonnet = "claude-haiku-5-5", "claude-sonnet-5-5"
+        both = {"models": "anthropic:%s,anthropic:%s" % (haiku, sonnet), "max_dollars": 5,
+                "price": ["anthropic:%s=1,2" % m for m in (haiku, sonnet)],
+                "paid_approval": "https://github.com/UnBBayes/unbbayes/issues/2853#issuecomment-1"}
+        used = {}
+        def cells(self, task, arms, items, identity, *rest):
+            used[identity["model_id"]] = identity["tier"]
+            return 0
+        with mock.patch.object(runner.Runner, "cells", cells):
+            self.run_it(**both, tier=None)
+            self.assertEqual(used, {haiku: "small-closed", sonnet: "frontier"})
+            for changes, why in (({**both, "tier": "frontier"}, haiku + " is in the tier small-closed, not frontier"),
+                                 ({**both, "tier": "small-closed"}, sonnet + " is in the tier frontier, not small-closed"),
+                                 ({"models": "ollama:qwen3:8b", "tier": "mid-open"}, "is in the tier small-local, not mid-open")):
+                with self.assertRaisesRegex(runner.Stop, why):
+                    self.run_it(**changes)
+
     def test_a_program_must_not_reach_the_networks_or_the_results(self):
         for changes in ({"nets": "/usr/share"}, {"out": "/usr/share"}):
             with self.assertRaisesRegex(runner.Stop, "could read /usr/share"):
