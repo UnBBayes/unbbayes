@@ -710,8 +710,9 @@ def check_comparable(wanted, chosen):
 
 
 # Three networks that are not in the study: made like its networks, from another seed. The last one's text is longer than
-# that of any network of the study, so the time limit covers the longest prompt.
-TIMING_SEED, TIMING_CELLS = 20261235, ((20, 4, 0), (50, 6, 0), (100, 15, 0))
+# that of any network of the study, so the time limit covers the longest prompt, and UnBBayes's largest table for it has
+# 314,928 entries, against up to 1.3 million in the study.
+TIMING_SEED, TIMING_CELLS = 20261234, ((20, 4, 0), (50, 6, 0), (100, 12, 0))
 WIDTHS = (("easy", 0, 4), ("middle", 5, 7), ("hard", 8, math.inf))       # one question of each, on the network in the same place
 MOST_HOURS = 150                                    # for T1 with 420 questions; the ruling on #2853
 
