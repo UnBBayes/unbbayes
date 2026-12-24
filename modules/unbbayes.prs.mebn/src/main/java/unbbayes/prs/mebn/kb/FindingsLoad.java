@@ -27,6 +27,7 @@ import unbbayes.prs.mebn.entity.ObjectEntity;
 import unbbayes.prs.mebn.entity.ObjectEntityContainer;
 import unbbayes.prs.mebn.entity.ObjectEntityInstance;
 import unbbayes.prs.mebn.entity.ObjectEntityInstanceOrdereable;
+import unbbayes.prs.mebn.entity.SoftEvidenceEntity;
 import unbbayes.prs.mebn.kb.FindingsFile.Statement;
 import unbbayes.prs.mebn.ssbn.MEBNQueryService;
 import unbbayes.util.Debug;
@@ -39,7 +40,8 @@ import unbbayes.util.Debug;
  * <li>{@link #getDifferences()} are the findings that have another value in the model. {@link #apply(Choice)} puts what was read
  * into the model; with differences, the caller has to say which values win. Without this call nothing is loaded.</li>
  * </ol>
- * {@link #getProblems()} says what couldn't be used, and why.
+ * {@link #getProblems()} says what couldn't be used, and why. {@link #complete(KnowledgeBase)} joins the model's own findings with
+ * what was read in the knowledge base too.
  * <p>
  * PowerLoom is one engine for the whole program: the caller holds {@link unbbayes.prs.mebn.ssbn.EngineLock} during the first step.
  * The model must not change between the two steps.
@@ -234,8 +236,8 @@ public final class FindingsLoad {
 	 * Reads findings and compares them with the model, which stays as it was.
 	 *
 	 * @param model the model
-	 * @param base  the knowledge base. It is emptied, and keeps what was read; fill it again from the model before the next use if
-	 *              the model had findings
+	 * @param base  the knowledge base. It is emptied, and keeps what was read; if the model had findings, call {@link #complete(KnowledgeBase)} or fill
+	 *              it again from the model before the next use
 	 * @param file  the file, or null for a knowledge base that isn't in a file
 	 * @return what was read; call {@link #apply(Choice)} to load it
 	 * @throws FindingsFile.UnreadableException if the file stops making sense
@@ -616,6 +618,82 @@ public final class FindingsLoad {
 			}
 			one.getKey().getRandomVariableFindingList().clear();
 			one.getKey().getRandomVariableFindingList().addAll(all);
+		}
+	}
+
+	/**
+	 * After {@link #apply(Choice)}, gives the knowledge base the findings that the model had before, and the model what the rules of
+	 * the file conclude from them. The context nodes ask the knowledge base, so a finding that is only on its node doesn't count there.
+	 * <p>
+	 * Only for a load without {@link #getDifferences()}: the knowledge base has the values that were read, and can't have others too.
+	 * The caller holds the engine. {@link #getProblems()} and {@link #getUnread()} can have more after it.
+	 *
+	 * @param base the knowledge base of {@link #read(MultiEntityBayesianNetwork, KnowledgeBase, File)}, as that call left it
+	 * @throws IllegalStateException if there are differences
+	 */
+	public void complete(KnowledgeBase base) {
+		if (!differences.isEmpty()) {
+			throw new IllegalStateException("The knowledge base has other values: " + differences);
+		}
+		boolean more = false;
+		for (List<RandomVariableFinding> own : before.findings.values()) {
+			for (RandomVariableFinding finding : own) {
+				if (!(finding.getState() instanceof SoftEvidenceEntity)) { // as MEBNQueryService.fillKnowledgeBase
+					base.insertRandomVariableFinding(finding);
+					more = true;
+				}
+			}
+		}
+		if (!more) {
+			return;
+		}
+		Set<String> said = new HashSet<String>();
+		for (Problem problem : problems) {
+			if (problem.reason == Reason.TWO_VALUES) {
+				said.add(key(problem.observation));
+			}
+		}
+		for (ResidentNode node : model.getDomainResidentNodes()) {
+			if (!unread.contains(node)) {
+				addConclusions(base, node, said);
+			}
+		}
+	}
+
+	/** Reads a node again, and keeps what is new and has one value. */
+	private void addConclusions(KnowledgeBase base, ResidentNode node, Set<String> said) {
+		List<RandomVariableFinding> known = new ArrayList<RandomVariableFinding>(node.getRandomVariableFindingList());
+		try {
+			base.fillFindings(node);
+		} catch (RuntimeException e) {
+			Debug.println(FindingsLoad.class, "Could not read the findings of " + node, e);
+			unread.add(node);
+		}
+		Map<String, List<RandomVariableFinding>> all = new LinkedHashMap<String, List<RandomVariableFinding>>();
+		for (RandomVariableFinding finding : known) {
+			all.computeIfAbsent(key(finding), k -> new ArrayList<RandomVariableFinding>()).add(finding);
+		}
+		List<RandomVariableFinding> found = new ArrayList<RandomVariableFinding>(node.getRandomVariableFindingList());
+		found.removeAll(known);
+		Map<String, List<RandomVariableFinding>> conclusions = new LinkedHashMap<String, List<RandomVariableFinding>>();
+		for (RandomVariableFinding finding : found) {
+			List<RandomVariableFinding> here = all.get(key(finding));
+			if (here == null || here.stream().noneMatch(one -> sameValue(one, finding))) {
+				conclusions.computeIfAbsent(key(finding), k -> new ArrayList<RandomVariableFinding>()).add(finding);
+			}
+		}
+		node.getRandomVariableFindingList().clear();
+		node.getRandomVariableFindingList().addAll(known);
+		for (Map.Entry<String, List<RandomVariableFinding>> one : conclusions.entrySet()) {
+			RandomVariableFinding first = one.getValue().get(0);
+			if (one.getValue().size() == 1 && !all.containsKey(one.getKey())) {
+				node.getRandomVariableFindingList().add(first);
+				continue;
+			}
+			String observation = node.getName() + "(" + String.join(", ", argumentsOf(first)) + ")";
+			if (said.add(key(observation))) {
+				problems.add(new Problem(Reason.TWO_VALUES, Collections.<Integer>emptyList(), observation));
+			}
 		}
 	}
 }

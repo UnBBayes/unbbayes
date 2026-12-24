@@ -805,15 +805,16 @@ public final class HeadlessMebn {
 		} catch (FindingsFile.UnreadableException e) {
 			throw new HeadlessMebnException(ErrorCode.BAD_INPUT, e.getMessage(), e);
 		}
-		if (!load.getUnread().isEmpty()) {
-			throw new HeadlessMebnException(ErrorCode.SSBN_FAILED, "The findings of these nodes couldn't be read: " + load.getUnread());
-		}
 		if (!load.getDifferences().isEmpty()) {
 			// a call can't be asked which values win, so it doesn't choose in silence
 			throw new HeadlessMebnException(ErrorCode.BAD_INPUT, file.getName() + " has another value than the model: "
 					+ load.getDifferences());
 		}
 		load.apply(null);
+		load.complete(kb); // the model can have findings of its own: getMebn() gives it to a script
+		if (!load.getUnread().isEmpty()) {
+			throw new HeadlessMebnException(ErrorCode.SSBN_FAILED, "The findings of these nodes couldn't be read: " + load.getUnread());
+		}
 		for (FindingsLoad.Problem problem : load.getProblems()) {
 			problems.add(problem.getLines().isEmpty() ? problem.toString() : "Line "
 					+ problem.getLines().toString().replaceAll("[\\[\\]]", "") + ": " + problem);
@@ -896,7 +897,7 @@ public final class HeadlessMebn {
 				} else {
 					// The file's findings go onto the resident nodes, which is where the generator reads evidence, as the editors do. Without
 					// it a fact of the file such as StarshipClass(ST1) = Freighter never reaches the SSBN (#2406 review). What it adds is
-					// taken off in finally. The knowledge base keeps what was read: the model of a call has no findings of its own.
+					// taken off in finally. The model's own findings go into the knowledge base too, which the context nodes ask.
 					snapshot = new ModelSnapshot(mebn);
 					loadFile(mebn, kb, model.knowledgeBaseFile, problems);
 				}

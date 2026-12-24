@@ -151,7 +151,15 @@ JSON, e `new HeadlessMebn.Options()` desliga a poda, limita as células do maior
 limite ou acrescenta uma posterior em precisão dupla. Sem `maxCells`, valem os limites do próprio motor: o heap dividido por 2.048 bytes
 por célula (no mínimo 1.048.576 células) na tabela de um nó e 100.000.000 na árvore de junção estimada, verificados antes de montar as tabelas
 (`CELL_CAP_EXCEEDED` acima deles). `unbbayes.prs.mebn.ssbn.HeadlessMebnCli` faz o mesmo a partir de
-um arquivo JSON, na linha de comando. Os detalhes estão no
+um arquivo JSON, na linha de comando.
+
+A partir da versão 1.24.0, o resultado diz quais linhas do arquivo de situação não foram usadas como estão, cada uma com o seu número e o
+motivo: `result.getKnowledgeBaseProblems()`, e `knowledgeBaseProblems` no JSON (só se houver alguma). Por exemplo: um valor que não é um
+dos estados do nó, uma entidade do tipo errado ou dois valores para as mesmas entidades (nenhum dos dois é usado). Olhe essa lista antes de
+confiar numa resposta. Um arquivo que deixa de fazer sentido, por exemplo porque falta um parêntese, dá o erro `BAD_INPUT`, que diz a linha.
+Um arquivo com um valor diferente do de um achado que já está no próprio modelo (`model.getMebn()`) também dá `BAD_INPUT`.
+
+Os detalhes estão no
 [guia da biblioteca](../developer/library.md#query-a-mebn-ubf-without-a-window) (em inglês). Arquivos PR-OWL 2 ainda
 não são lidos ([#358](https://github.com/UnBBayes/unbbayes/issues/358)).
 
