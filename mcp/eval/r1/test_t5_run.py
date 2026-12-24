@@ -172,18 +172,25 @@ class ClaudeCode(unittest.TestCase):
 
     def found(self, *events, code=0):
         f = {**claude.read_events(stream(*events)), "exit": code, "stderr": "err"}
-        return {**f, "failed": claude.why_failed(f)}
+        return {**f, "failed": claude.why_failed(f, ["unbbayes"])}
 
     def test_a_good_run(self):
         f = self.found(INIT, USED, DONE)
         self.assertEqual((f["failed"], f["tools"], f["answer"], f["served_model"]), (None, ["mcp__unbbayes__bayes_update"], "7.8%", "claude-x"))
 
     def test_a_client_that_failed_is_not_a_prompt_without_a_call(self):
-        down = {**INIT, "mcp_servers": [{"name": "unbbayes", "status": "failed"}]}
-        for events, code, why in (((down, DONE), 0, "did not connect"), ((INIT,), 1, "without a result"),
+        for servers in ([{"name": "unbbayes", "status": s}] for s in ("failed", "pending", "needs-auth", None)):
+            self.assertIn("not connected", self.found({**INIT, "mcp_servers": servers}, DONE)["failed"])
+        for events, code, why in ((({**INIT, "mcp_servers": []}, DONE), 0, "not in the list"), ((INIT,), 1, "without a result"),
                                   ((INIT, {**DONE, "is_error": True, "result": "API Error"}), 1, "API Error")):
             self.assertIn(why, self.found(*events, code=code)["failed"])
         self.assertIsNone(self.found(INIT, USED, {**DONE, "subtype": claude.OWN_LIMIT, "is_error": True}, code=1)["failed"])
+
+    def test_the_server_has_to_be_connected_only_where_there_is_one(self):
+        said = types.SimpleNamespace(stdout=stream({**INIT, "mcp_servers": []}, DONE), stderr="", returncode=0)
+        with mock.patch.object(claude.subprocess, "run", return_value=said):
+            self.assertIsNone(claude.run_one("Hi", "no-tools", "m", "{}", ".")["failed"])
+            self.assertIn("unbbayes was not connected", claude.run_one("Hi", "mcp", "m", '{"mcpServers": {"unbbayes": {}}}', ".")["failed"])
 
     def test_a_timeout_is_a_failure(self):
         late = claude.subprocess.TimeoutExpired("claude", claude.TIMEOUT)

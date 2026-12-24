@@ -88,7 +88,7 @@ def run_one(prompt, arm, model, mcp_json, cwd, defer=False, skill=None):
     except subprocess.TimeoutExpired:
         return {**read_events(""), "exit": None, "stderr": "", "failed": "no answer from Claude Code within %d s" % TIMEOUT}
     found = {**read_events(p.stdout), "exit": p.returncode, "stderr": p.stderr[-300:]}
-    return {**found, "failed": why_failed(found)}
+    return {**found, "failed": why_failed(found, list(json.loads(mcp_json).get("mcpServers", {})) if arm == "mcp" else [])}
 
 
 def read_events(text):
@@ -112,13 +112,14 @@ def read_events(text):
     return found
 
 
-def why_failed(found):
-    """Why the client failed, or None. Without this a run that never reached the model would count as "not called"."""
-    down = [name for name, status in found["servers"].items() if status == "failed"]
-    if down:
-        return "the MCP server %s did not connect" % ", ".join(down)
+def why_failed(found, wanted=()):
+    """Why the client failed, or None. Without this a run that never reached the model would count as "not called". Every server in
+    `wanted` must be `connected`: any other status, or none, could mean that the model never saw the tools."""
     if found["ended"] is None:
         return "Claude Code ended without a result (exit %s): %s" % (found["exit"], found["stderr"])
+    for name in wanted:
+        if found["servers"].get(name) != "connected":
+            return "the MCP server %s was not connected (%s)" % (name, found["servers"].get(name) or "not in the list")
     if found["ended"] != OWN_LIMIT and (found["is_error"] or found["exit"]):
         return "Claude Code reported an error (%s): %s" % (found["ended"], (found["answer"] or found["stderr"])[:300])
     return None

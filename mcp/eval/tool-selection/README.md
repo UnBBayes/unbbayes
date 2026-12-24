@@ -44,7 +44,7 @@ tools are the server's. A run costs about a cent on a small model. The results a
 `answer`, `expected`, `quotes_expected`, `cost_usd`, `turns`. Record the model and client version of every run;
 they are in each line.
 
-A run in which Claude Code itself failed (a timeout, an API error, a server that didn't connect) is run once more. If it fails again, its
+A run in which Claude Code itself failed (a timeout, an API error, a server that isn't `connected`) is run once more. If it fails again, its
 line has `excluded` and no `tool_called`. If the next prompt fails too, the runner stops and counts neither. `options` on each line has what else
 was asked of Claude Code, such as `--defer`. The result files from before 24 December 2026 have neither field.
 
@@ -56,7 +56,7 @@ python3 mcp/eval/tool-selection/run_claude_code.py --measured --out DIR --server
 ```
 
 It runs all 30 prompts three times, and takes no other option. It refuses to start before the harness is frozen, and with a jar that isn't the
-published one. Run it once per server, and once with `--arm no-tools`, one after the other: the analysis refuses two versions of Claude Code.
+published one. Run it once per server, and once with `--arm no-tools`, one after the other on the same day: the analysis refuses two versions of Claude Code, or two models.
 The models that aren't Claude answer T5 in the harness's own loop (`../r1/t5_run.py`).
 
 ## Claude Desktop (by hand: no agent drives it)

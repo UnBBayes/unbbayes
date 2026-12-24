@@ -13,11 +13,13 @@ Choices that section 7 leaves open (deviations log):
 - The test is the exact one: of the prompts whose answer changed, how many changed from no to yes. Fewer than five changes can never pass: the
   verdict is "too few changes" then. A client that already calls on 16 or more of the 20 prompts with 1.0 can't gain five: "no room to show it".
   Neither is evidence against H7.
-- The false-call rate is over runs, as #1496 has it. Its Wilson interval takes one yes or no per prompt, because three runs of a prompt aren't
+- The false-call rate is over runs, as #1496 has it. The limit has to hold twice: as it is, and with every run that was cut short, or whose
+  call couldn't be read, as a false call. A broken reply mustn't help H7. Its Wilson interval takes one yes or no per prompt, because three runs of a prompt aren't
   independent; it is reported and not tested.
 - The mean call rates over the runs, and the test on each repeat alone, are reported beside the result and decide nothing.
 - Only runs of the frozen harness count. #1496's own runs are pilot data (section 5) and have no `freeze_sha`, so they are refused.
 """
+import collections
 import json
 import os
 
@@ -32,6 +34,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 PROMPTS = os.path.join(os.path.dirname(HERE), "tool-selection", "prompts.json")
 BEFORE, AFTER = t5_run.BEFORE, t5_run.AFTER
 ALPHA, MOST_FALSE, REPEATS = 0.05, 0.10, len(t5_run.SEEDS)
+STATEMENT = ("on these 30 prompts, the client called UnBBayes on more of the should-use prompts with the server 1.1.0 than with 1.0.0, "
+             "and rarely on the others")          # about the servers as released, never about the descriptions alone
 FEWEST_CHANGES = 5              # 0.5 ** 5 is below 0.05, 0.5 ** 4 isn't
 SAME = ("freeze_sha", "model_digest", "provider_version", "thinking", "tier", "options")
 # (client, model): of the 20 should-use prompts, those with a call with 1.0 in #1496's pilot runs, known before the freeze
@@ -91,12 +95,28 @@ def rate(runs, ids):
     return sum(counted) / len(counted) if counted else None
 
 
+def cut_as_calls(lines):
+    """The lines with every run that was cut short, or whose call couldn't be read, as a run with a call."""
+    return [dict(l, tool_called=True) if l.get("failure") else l for l in lines]
+
+
+def of_each_server(lines, field):
+    """{server: the different values of a field, sorted}; a line without it, such as an excluded run, says nothing."""
+    return {s: sorted({l[field] for l in lines if l["server_version"] == s and l.get(field)}) for s in (BEFORE, AFTER)}
+
+
 def report(lines):
     """H7 for one client with one model."""
     runs, labels = checked(lines), prompts()
+    served = of_each_server(lines, "served_model")
+    if served[BEFORE] != served[AFTER]:
+        raise results.ResultError("the two servers were asked by different models: %s" % served)
+    strict = checked(cut_as_calls(lines))
     use, not_use = ([i for i, l in labels.items() if l == label] for label in ("should-use", "should-not-use"))
     test = mcnemar([(called(runs[BEFORE][i], True), called(runs[AFTER][i], False)) for i in use])
-    false = rate(runs[AFTER], not_use)
+    # what a reply cut short with 1.0.0 may have hidden: it counts as not called there, which can look like a gain
+    careful = mcnemar([(called(strict[BEFORE][i], True), called(runs[AFTER][i], False)) for i in use])
+    false, most_false = rate(runs[AFTER], not_use), rate(strict[AFTER], not_use)
     prompts_called = sum(called(runs[AFTER][i], True) for i in not_use)
     repeats = sorted({r for of in runs.values() for by in of.values() for r in by})
     before = sum(called(runs[BEFORE][i], True) for i in use)
@@ -104,15 +124,19 @@ def report(lines):
     verdict = ("shown" if test["passed"] else "no room to show it" if not room
                else "too few changes" if test["gained"] + test["lost"] < FEWEST_CHANGES else "not shown")
     known = KNOWN.get((lines[0]["client"], lines[0]["model_id"]))
-    low = false is not None and false <= MOST_FALSE
-    return {"should-use": dict(test, prompts=len(use), called_with_before=before, five_gains_possible=room, verdict=verdict),
-            "should-not-use": {"false_call_rate": false, "at_most_10_percent": low, "prompts_called": prompts_called,
+    low = false is not None and most_false <= MOST_FALSE            # most_false is never below false
+    return {"should-use": dict(test, prompts=len(use), called_with_before=before, five_gains_possible=room, verdict=verdict,
+                               if_cut_short_with_before_were_calls=careful),
+            "should-not-use": {"false_call_rate": false, "false_call_rate_with_cut_short_as_calls": most_false, "at_most_10_percent": low, "prompts_called": prompts_called,
                                "wilson95": analysis_h4.wilson(prompts_called, len(not_use))},
             "h7_holds": test["passed"] and low,
+            "statement": STATEMENT if test["passed"] and low else None,
             "call_rate": {s: rate(runs[s], use) for s in runs}, "false_call_rate_before": rate(runs[BEFORE], not_use),
             "by_repeat": {r: mcnemar([(runs[BEFORE][i][r], runs[AFTER][i][r]) for i in use
                                       if None not in (runs[BEFORE][i].get(r), runs[AFTER][i].get(r))]) for r in repeats},
-            "cut_short": {s: sum(bool(l.get("failure")) for l in lines if l["server_version"] == s) for s in runs},     # not a call
+            "cut_short": {s: dict(collections.Counter(l["failure"] for l in lines if l["server_version"] == s and l.get("failure")))
+                          for s in runs},
+            "served_model": served, "access_dates": of_each_server(lines, "access_date"),
             "excluded_runs": {s: sum(c is None for by in of.values() for c in by.values()) for s, of in runs.items()},
             "known_before_the_freeze": None if known is None else "#1496: a call on %d of %d prompts with %s" % (known, len(use), BEFORE),
             "by_hand": lines[0]["client"] == BY_HAND}
