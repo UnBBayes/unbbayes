@@ -228,6 +228,26 @@ def test_keys_are_compared_as_text(tmp_path):
     assert c.loaded.skeleton.fk["B.a"].tolist() == [1, 0, 3, 1]
 
 
+def test_unmatched_keys_that_would_match_as_numbers_are_said_and_nothing_else_changes(tmp_path):
+    tables = {
+        "A": ["id,x", "007,u", "0008.50,v", "x9,u", "10,v"],
+        "B": ["id,a,y", "1,7,u", "2,7,v", "3,+8.5,u", "4,9,v", "5,-10,u", "6,x09,v", "7,10,u", "8,007,v"],
+    }
+    c = check_data(folder(tmp_path, tables, [("B", "a", "A")]))
+    (p,) = c.report["problems"]
+    assert (p["rows"], p["different"]) == (6, 5)
+    assert p["as_numbers"] == {"rows": 3, "value": "7", "key": "007"}
+    assert owndata.problem_text(p).endswith(" 3 of them would match if 007 and 7 were the same key.")
+    assert by_table(c.report)["B"] == (2, 6)  # still unmatched
+
+
+def test_long_keys_that_differ_only_at_the_end_never_match_as_numbers(tmp_path):
+    long = "9" * 5000
+    tables = {"A": ["id,x", f"{long}1,u", "a,v"], "B": ["id,a,y", f"1,{long}2,u", "2,a,v", "3,b,u"]}
+    (p,) = check_data(folder(tmp_path, tables, [("B", "a", "A")])).report["problems"]
+    assert p["rows"] == 2 and "as_numbers" not in p
+
+
 def test_a_row_without_its_own_key_is_left_out_and_counted(tmp_path):
     tables = {"A": ["id,x", "a1,u", ",v", "a3,u"], "B": ["id,a,y", "1,a1,u", "2,a3,v"]}
     c = check_data(folder(tmp_path, tables, [("B", "a", "A")]))

@@ -85,6 +85,7 @@ LARGE_POINTS = 20  # a difference of this many percentage points or more, on any
 EXAMPLES = 5  # how many different unmatched keys, or spellings of an empty key, a problem names
 
 _WHOLE = re.compile(r"^([+-]?\d+)\.0+$")
+_NUMBER = re.compile(r"^([+-]?)([0-9]+)(?:\.([0-9]+))?$")
 
 Key = tuple[str, ...]
 
@@ -395,6 +396,16 @@ def _key_part(v) -> str:
     return m.group(1) if m else s
 
 
+def _as_number(key: str) -> str | None:
+    """One text for every way to write a number (``007``, ``7``, ``+7``), or None when it isn't one. Exact at any length."""
+    m = _NUMBER.match(key)
+    if not m:
+        return None
+    whole, part = m[2].lstrip("0") or "0", (m[3] or "").rstrip("0")
+    text = f"{whole}.{part}" if part else whole
+    return f"-{text}" if m[1] == "-" and text != "0" else text
+
+
 def _row_keys(t: RawTable, columns: list[str] | tuple[str, ...]) -> list[Key | None]:
     """The key of each row; None when any of its cells is blank."""
     cols = [t.data[c] for c in columns]
@@ -569,6 +580,14 @@ class _Checker:
         if unmatched:
             n = sum(unmatched.values())
             more = {"different": len(unmatched), "examples": examples(unmatched)}
+            numbers = {_as_number(k[0]): k[0] for k in reversed(row_of)}  # the first row that has the number
+            near = [(v, numbers[x]) for v in unmatched if (x := _as_number(v)) is not None and x in numbers]
+            if near:  # nothing is matched this way: it says that two files may write one key in two ways
+                more["as_numbers"] = {
+                    "rows": sum(unmatched[v] for v, _ in near),
+                    "value": near[0][0],
+                    "key": near[0][1],
+                }
             link.problems.append(self.problem(UNMATCHED_KEY, f.table, f.columns, n, **where, **more))
         if any(p["choice"] == DROP_LINK for p in link.problems):
             link.unused = "you chose to keep the rows and not use this link"
@@ -780,7 +799,10 @@ def problem_text(p: dict) -> str:
         return f"{where}: {p['reason']}."
     if p["problem"] == UNMATCHED_KEY:
         named = ", ".join(e["value"] for e in p["examples"]) + (", ..." if p["different"] > len(p["examples"]) else "")
-        return f"{where}.{cols} names a row that isn't in {p['references']} in {p['rows']:,} of {_rows(p['of'])} ({named})."
+        said = f"{where}.{cols} names a row that isn't in {p['references']} in {p['rows']:,} of {_rows(p['of'])} ({named})."
+        if near := p.get("as_numbers"):
+            said += f" {near['rows']:,} of them would match if {near['key']} and {near['value']} were the same key."
+        return said
     odd = [e["value"] for e in p.get("written_as", []) if e["value"]]
     said = f" Counted as empty: {', '.join(odd)}." if odd else ""
     return f"{where}.{cols} is empty in {p['rows']:,} of {_rows(p['of'])}.{said}"

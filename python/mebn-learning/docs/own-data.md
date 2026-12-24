@@ -59,7 +59,8 @@ points or more on any value is `large`. With only a few rows left out, a large d
 
 ## How keys are compared
 
-- As text, with the spaces around them removed. `5` and `5.0` are the same key; `007` and `7` are not.
+- As text, with the spaces around them removed. `5` and `5.0` are the same key; `007` and `7` are not. When unmatched keys would match as numbers,
+  the report says so, for example *388 of them would match if 007 and 7 were the same key* (`as_numbers` in `check.json`). It changes nothing.
 - An empty cell is a blank, NULL, or one of the words `null`, `na`, `n/a`, `nan`, `none` and `?`. A word counts as empty only when no row has it
   as its key, so a country called `NA` works. `written_as` lists the words that were counted as empty.
 - A key of several columns can name a table's rows, but a link can't use one yet (#3010). Such a link is listed as not used.
