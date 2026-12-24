@@ -1026,7 +1026,7 @@ public final class AssistantMockups {
 	}
 
 	static String[] clinicTabs() {
-		return new String[] { t("Start", "Início"), "asia.net", "Chest_Clinic •" };
+		return new String[] { t("Start", "Início"), "asia.net", t("Learned network •", "Rede aprendida •") };
 	}
 
 	static JComponent learnFile() {
@@ -1088,7 +1088,8 @@ public final class AssistantMockups {
 		return behind(assistant(talk(me(t("Smoking causes cancer. What else could I say?", "Fumar causa câncer. O que mais posso dizer?")),
 				it(t("Two more links look clear to me. They come from general knowledge, not from your data, so they count only if you tick them.", "Mais duas ligações me parecem claras. Elas vêm de conhecimento geral, não dos seus dados, então só contam se você marcar.")),
 				card(t("Ready to learn", "Pronto para aprender"), null, c.toArray(new JComponent[0])),
-				PlugInKit.quiet(t("The other arcs and all tables come from the data. For every setting, and for how sure each arc is,", "Os outros arcos e as tabelas vêm dos dados. Para todos os ajustes, e para saber a certeza de cada arco,") + "&nbsp;<u>" + t("go on in Learning", "continue em Aprendizagem") + "</u>.", IN - 6))));
+				PlugInKit.quiet(t("The other arcs and all tables come from the data. The Learning window has every setting, and shows how sure each arc is.", "Os outros arcos e as tabelas vêm dos dados. A janela Aprendizagem tem todos os ajustes e mostra a certeza de cada arco."), IN - 6),
+				DesignKit.row(0, DesignKit.link(t("Go on in Learning…", "Continuar em Aprendizagem…")), DesignKit.push()))));
 	}
 
 	// ---- the same in the window of UnBBayes 4.x, because this release comes before Core 5.0 ----
@@ -1161,7 +1162,7 @@ public final class AssistantMockups {
 		boolean done = step == 2;
 		JComponent tools = done ? icons("printer", "scan-eye", "image-down", null, "list-chevrons-down-up", "list-chevrons-up-down", null, "square-pen", "info", "funnel") : icons("printer", "scan-eye", "image-down", null, "mouse-pointer-2", "trash-2", null, "settings", "search", "funnel");
 		JPanel inner = DesignKit.filled(new BorderLayout(), DesignKit.panel());
-		inner.add(DesignKit.edge(DesignKit.column(DesignKit.pad(DesignKit.row(6, DesignKit.body(done ? "Chest_Clinic *" : "asia"), DesignKit.push()), 6, 12, 4, 12), DesignKit.pad(DesignKit.row(0, tools, DesignKit.push()), 5, 12, 8, 12)), 0, 0, 1, 0), BorderLayout.NORTH);
+		inner.add(DesignKit.edge(DesignKit.column(DesignKit.pad(DesignKit.row(6, DesignKit.body(done ? t("Learned network *", "Rede aprendida *") : "asia"), DesignKit.push()), 6, 12, 4, 12), DesignKit.pad(DesignKit.row(0, tools, DesignKit.push()), 5, 12, 8, 12)), 0, 0, 1, 0), BorderLayout.NORTH);
 		inner.add(PlugInKit.still(done ? clinic(true, null) : new Net(asiaModel("D"), asiaArcs("ED", "BD"))));
 		if (done) {
 			List<JComponent> tree = new ArrayList<>();

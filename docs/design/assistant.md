@@ -193,10 +193,15 @@ This is the next release, so its screens are also drawn [for UnBBayes 4.x](#in-u
 - **Send** agrees for this file, these columns and this service. Another file, one more column or another service asks again.
 - **Don't send** keeps the file unused, and the box offers **Learn in the Learning window** and **Another file…**.
 
-**A network that was learned from a file keeps that with it:** the columns, and the service that the person agreed to, if any. It is saved beside the network, where the sources of its tables already are. Before an
-online model without that agreement reads the network for the first time, the same card comes up: *Send this network to Google? It was learned from your file. Gemini would get the names, the values and the probabilities.* So it also comes after
-**Don't send**, after a change from a model on this computer to an online one, and when the file is opened again next month. Without a yes, the Assistant answers only what needs no network, and says so.
-Networks from the Learning window need the same note, which Learning has to write.
+**A network whose numbers came from a file carries a note:** *learned from a file*, and the names of the columns. Before an online model reads such a network for the first time, the same card comes up: *Send this network to Google? It was learned from your file. Gemini would get the names, the values and
+the probabilities.* So it also comes after **Don't send**, after a change from a model on this computer to an online one, and when the file is opened again next month. Without a yes, the Assistant answers only what needs no network, and says so.
+
+- **The note belongs to the whole network,** not to a table. It stays when an arc or a state changes, and every way of saving writes it: *File > Save*, *Save as* and the Assistant's own action.
+- **Three ways to get one:** the Assistant learned the network, *Keep my arcs, learn only the tables* filled it (its *Undo* takes the note away again), or it came from the Learning window. All three are in the same release, because the card promises it.
+- **The agreement stays on this computer,** in the Assistant's settings: which columns, and which service. It is never saved with the network, so a colleague who gets the file is asked.
+- **If the note is missing,** UnBBayes can't know that the network came from a file, and treats it like any other. That is so for networks that were learned before this release or in another program, or when a note beside the network wasn't copied with it. The guide says this.
+
+**The learned network has a neutral name,** *Learned network*, because its name also goes to the model. The person can save it under any name. For a network with the note, the model still gets *Learned network*, never that name or its folder. Only the person sees *Learned from Chest_Clinic.txt*.
 
 **Which model is on this computer.** The card isn't shown for one. Both must be true: Ollama's address is this computer, **and** the model itself runs here. Ollama also offers models that run on its own servers through the same local address. Its list of models marks them
 (`remote_model` and `remote_host`, [Ollama's documentation](https://docs.ollama.com/api/tags)). Such a model, or one that UnBBayes can't tell, counts as online: the header names *Ollama's servers*, and the card says *Send this to Ollama?*
@@ -268,7 +273,7 @@ The release comes before Core 5.0, so there is no strip, no marks and no tabs. T
 |---|---|
 | Leave out a column, facts, suggestions, *Stop*, three things to check | Yes |
 | **Keep my arcs, learn only the tables** | Yes. It is the one that changes the open network, so its card has *Undo*, as every step today |
-| **Learn in the Learning window,** after *Don't send* | Yes: it opens the window, where the person chooses the file again |
+| **Learn in the Learning window,** after *Don't send* | Yes: it opens the window, where the person chooses the file again. The network it makes has the note |
 | **Go on in Learning,** with the file and the facts | Later. Learning's window can't take them today; it comes with Learning 2.0 |
 | **More,** with other search methods, and smoothing | Later. The usual one is used. The Learning window has them |
 | Group numbers into ranges | Later, with Learning. Until then, *Leave it out* |
@@ -434,7 +439,7 @@ The list comes from the code, main at 798667b47, and was checked by the reviewer
 | Today | New design |
 |---|---|
 | The action can load any data file you can read, or cases typed in the chat. Today the desktop Assistant can't reach it yet (#3370) | **Only you choose the file**, in the usual window or by dropping it on the Assistant. The model can't name one or open one. It says how many cases and columns there are and what is missing ([Choose the file](#choose-the-file)). Typing cases still works |
-| Loading gives the model every column's name and its values | With an online model, you see all of it and agree **before** anything is sent, and you can leave columns out ([Before an online model sees anything](#before-an-online-model-sees-anything)). If you say no, you can still learn in the Learning window, without a model. A network learned from a file asks again before an online model reads it. |
+| Loading gives the model every column's name and its values | With an online model, you see all of it and agree **before** anything is sent, and you can leave columns out ([Before an online model sees anything](#before-an-online-model-sees-anything)). If you say no, you can still learn in the Learning window, without a model. A network learned from a file has a note that says so, also when you saved it or made it in the Learning window. An online model reads it only after you agree, on this computer. |
 | Arcs that the Assistant proposes from what it knows: planned (#1074) | Each is a box that starts empty, with a reason. It counts only if you tick it ([What you already know](#what-you-already-know)) |
 | The Learning window, with every setting and how sure each arc is: planned for Learning 2.0 (#1153) | **Go on in Learning** takes the file and what you already said to that window ([What you already know](#what-you-already-know)) |
 | Values that also mean *missing*, such as -99 | It asks when a column has a value that looks like one |
@@ -444,7 +449,7 @@ The list comes from the code, main at 798667b47, and was checked by the reviewer
 | Only one learning at a time: a second call is refused | **Learn** is off while it learns, and its tooltip says so |
 | Smoothing (*pseudocount*) | The usual one case for each cell. Another value: in **More**, later, and in the Learning window. |
 | Arcs that must or must not be there, and an order | It asks what you already know, in your words, and shows how it understood you ([Choose the file](#choose-the-file)) |
-| It learns arcs and tables, and replaces the network that is open | The new network opens in its own tab, so nothing is replaced ([What it learned](#what-it-learned)). In UnBBayes 4.x, in a new window ([In UnBBayes 4.x](#in-unbbayes-4x)) |
+| It learns arcs and tables, and replaces the network that is open | The new network opens in its own tab, with a neutral name, so nothing is replaced ([What it learned](#what-it-learned)). In UnBBayes 4.x, in a new window ([In UnBBayes 4.x](#in-unbbayes-4x)) |
 | A time limit of 120 seconds. The best network found so far is kept; if its tables don't finish either, there is no network | The same two outcomes, each with its words. **Learn longer** comes later, because today's limit can't be passed. Not drawn |
 | Five search methods | The usual one. The others come later, in **More** on the card. The Learning window has them |
 | It can learn only the tables of the network that is open. At least one column must have the name of a node, its values must be the node's states, and all nodes must be chance nodes with states | The same: *Keep my arcs, learn only the tables*. Before it starts, it lists the columns that aren't used and the values that don't fit, and says why it can't work with a decision or a utility node. Your own numbers can count as a number of cases. **Undo all** brings every table back. Not drawn |
@@ -559,11 +564,13 @@ classDiagram
 2. **Evidence kept by names** through an edit and its undo, as in Core 5.0's *Beliefs*.
 3. **The source of each cell,** not only of each row, to draw ≈ and =. A row that mixes them is recorded as mixed today.
 4. **The number of cases for each column** in what `learn_network` and `fit_cpts` return.
-5. **A consent that code checks, not the model.** One method (`DataConsent`) stands before every way from a file to an online model, and needs the person's answer for that file, those columns and that service. The ways are: what `load_data` returns, which includes the path today; what `learn_network` and `fit_cpts` return, with `ignoredColumns`; every error message of the three; and every action that reads a network learned from a file, `describe_network` and the summary of the open network included. The note on where a table's numbers come from names the file today; a model gets *a data file* instead.
+5. **A consent that code checks, not the model.** One method (`DataConsent`) stands before every way from a file to an online model, and needs the person's answer for that file, those columns and that service. The ways are: what `load_data` returns, which includes the path today; what `learn_network` and `fit_cpts` return, with `ignoredColumns`; every error message of the three; and every action that reads a network learned from a file, `describe_network` and the summary of the open network included. For a network with the note, the model gets a neutral name in place of the network's. The note on where a table's numbers come from names the file today; a model gets *a data file* instead.
 6. **The model can't choose a file.** `load_data` has an argument `path` and counts as read-only, and the Assistant runs such actions at once. So the desktop never offers a model `load_data` with `path`, and refuses a call that has it anyway. Only the window's own code loads a file. The model gets the data set by a neutral name, *your file*.
 7. **Leaving out columns while the file is read,** because messages and results list the names of all columns that were loaded.
 8. **The contradictions checked before the search.** The learner does it only when it starts; the same check has to be callable alone.
 9. **The learning actions in the desktop app:** finding them (#3370), keeping the data between calls (#3371), and running in the background with *Stop* (#3372).
+10. **The note *learned from a file* on the whole network.** Nothing in the desktop writes one today: only the action `save_network` writes the sources of the tables, to `<network>.provenance.json`, and those of a table go away when an arc changes. The note needs one place in the network, and every way of saving has to write it. Inside
+    the network's own file is best, because it then survives a copy; where a format can't keep it, it goes beside the file. The Core team decides which formats can. The Learning window sets the same note on what it makes.
 
 ## Building order
 
@@ -574,7 +581,7 @@ Small pull requests, in this order. Each one that changes a screen gets a design
 | # | Piece | Needs |
 |---|---|---|
 | 1 | #3370, #3371 and #3372, without a screen | Nothing |
-| 2 | Choosing the file, reading it without the columns left out, and the consent for the file and for the learned network (5, 6 and 7 above) | 1 |
+| 2 | Choosing the file, reading it without the columns left out, and the consent for the file and for the learned network (5, 6 and 7 above). The note, in every way of saving and from the Learning window (10 above) | 1 |
 | 3 | The box *Ready to learn*, with the person's facts, the contradictions (8 above) and what stops the learning | 2 |
 | 4 | Suggestions (#1074). The release doesn't wait for them | 3 |
 | 5 | The number of cases for each column (4 above), and the result in a new window with up to three things to check | 3 |
@@ -643,7 +650,9 @@ The words of [Core 5.0](core-5.md#words) hold here. New ones:
 ## Done when
 
 - Each row of [Where every function goes](#where-every-function-goes) has been tried.
-- A test with an online model records everything that is sent: before *Send*, no column name or value; after it, only the ticked columns, and never a case, the file's name or its folder. The same test asks a question after **Don't send**, after a change of service, after an error, about a network from the Learning window, and with one of Ollama's cloud models behind the local address.
+- A test with an online model records everything that is sent: before *Send*, no column name or value; after it, only the ticked columns, and never a case, the file's name or its folder. The same test asks a question after **Don't send**, after a change of service, after an error, about a network from the Learning window, about one that was saved, changed and opened again, and with one of Ollama's cloud models behind the local address.
+- After a change of service, the new one gets a new conversation, as today, and nothing of the old one.
+- Another user account that opens the saved network is asked. A model never gets the file's name as the network's name.
 - A model that calls `load_data` with a `path` gets a refusal, and no file is read.
 - With `Chest_Clinic.txt` and *Smoking causes cancer*, the network has the 7 arcs of the picture. With *Smoking comes before cancer*, no arc *Cance → Fumante* appears, and none is forced.
 - Evidence that the user entered is still there after every kind of change and undo, or the window named what was dropped.
