@@ -48,6 +48,9 @@ final class DataPage extends JPanel {
 		void anotherFolder();
 
 		void editKeys(String table);
+
+		/** Opens <i>Edit keys…</i> for each table with a link that waits, one after the other. */
+		void decideLinks();
 	}
 
 	private static final int SIDE = 300, SIDE_TEXT = 200, SHOWN_ROWS = 200;
@@ -164,7 +167,8 @@ final class DataPage extends JPanel {
 			view = View.TABLES;
 		}
 		JLabel title = Ui.text(say.get(view == View.LEFT_OUT ? "leftOutTitle" : "dataTitle"), Font.BOLD, Ui.TITLE, p.text());
-		JLabel line = Ui.wrapped(view == View.LEFT_OUT ? say.get("leftOutLine") : line(), 700, Ui.BODY, p.mutedText());
+		boolean waits = shown != null && view == View.TABLES && trouble().isEmpty() && shown.waiting() > 0;
+		JLabel line = waits ? Ui.body(line()) : Ui.wrapped(view == View.LEFT_OUT ? say.get("leftOutLine") : line(), 700, Ui.BODY, p.mutedText());
 		line.setName("dataLine");
 		JPanel rest = Ui.panel(new BorderLayout(0, 12));
 		rest.add(source(), BorderLayout.NORTH);
@@ -176,7 +180,7 @@ final class DataPage extends JPanel {
 		} else if (!trouble().isEmpty()) {
 			body.add(top(trouble().toArray(new JComponent[0])));
 		} else if (view == View.LEFT_OUT) {
-			body.add(top(rowsLeftOut()));
+			body.add(rowsLeftOut());
 		} else if (view == View.PROBLEMS) {
 			body.add(top(problems()));
 			body.add(fixed(consequences()), BorderLayout.EAST);
@@ -191,7 +195,15 @@ final class DataPage extends JPanel {
 			inspect();
 		}
 		rest.add(body);
-		sheet.add(Ui.column(title, Ui.gap(3), line), BorderLayout.NORTH);
+		if (waits) {
+			line.setIcon(Ui.warning());
+			line.setIconTextGap(8);
+		}
+		sheet.add(Ui.column(title, Ui.gap(3), !waits ? line : Ui.row(12, line, act(Ui.button(say.get("decideLink")), "decideLinks", new Runnable() {
+			public void run() {
+				actions.decideLinks();
+			}
+		}), Ui.push())), BorderLayout.NORTH);
 		sheet.add(rest);
 		sheet.revalidate();
 		sheet.repaint();
@@ -213,13 +225,30 @@ final class DataPage extends JPanel {
 		if (shown == null) {
 			return say.get(tables.isBusy() ? "readingTables" : "dataLine");
 		}
+		if (nothing()) {
+			return say.get(tables.getSource().isDirectory() ? "dataNoCsv" : "dataNoTables");
+		}
 		if (!trouble().isEmpty()) {
 			return say.get(shown.list("files_not_read").isEmpty() ? "dataBlocked" : "dataUnread");
 		}
 		List<String> keys = shown.withoutKey();
 		int n = shown.toCheck().size();
-		return !keys.isEmpty() ? say.format("dataKeysFirst", say.listed(keys), keys.size()) : n > 0 ? say.format("dataDecide", n)
-				: shown.waiting() > 0 ? say.format("dataWait", shown.waiting()) : say.get("dataLine");
+		return !keys.isEmpty() ? say.format("dataKeysFirst", keys.size() > 3 ? say.format("tablesOf", keys.size()) : say.listed(keys), keys.size()) : n > 0 ? say.format("dataDecide", n)
+				: shown.waiting() > 0 ? say.format(noLinkUsed() ? "dataWaitAll" : "dataWait", shown.waiting()) : say.get("dataLine");
+	}
+
+	private boolean noLinkUsed() {
+		for (JSONObject k : shown.list("links")) {
+			if (k.optBoolean("used")) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	/** @return whether the folder or file has no tables at all; nothing is broken then */
+	private boolean nothing() {
+		return shown.list("tables").isEmpty() && !hasCsv();
 	}
 
 	private static JPanel top(JComponent... parts) {
@@ -342,13 +371,8 @@ final class DataPage extends JPanel {
 	/** A card for each file that can't be read, or for what else stops the tables from being learned when no problem has a choice for it. */
 	private List<JComponent> trouble() {
 		List<JComponent> cards = new ArrayList<JComponent>();
-		if (shown.list("tables").isEmpty() && !hasCsv()) {
-			JButton another = act(Ui.button(say.get("chooseAnother")), "chooseAnotherHere", new Runnable() {
-				public void run() {
-					actions.anotherFolder();
-				}
-			});
-			cards.add(Ui.card(true, heading(say.get(tables.getSource().isDirectory() ? "noCsv" : "noTables")), Ui.gap(8), Ui.row(8, another)));
+		if (nothing()) {
+			cards.add(Ui.card(true, heading(say.get(tables.getSource().isDirectory() ? "noCsv" : "noTables"))));
 			return cards;
 		}
 		for (JSONObject f : shown.list("files_not_read")) {
@@ -515,7 +539,7 @@ final class DataPage extends JPanel {
 			large |= column.optBoolean("large");
 			List<Object[]> states = new ArrayList<Object[]>();
 			for (JSONObject s : TablesCheck.objects(column.getJSONArray("states"))) {
-				states.add(new Object[] { s.getString("state"), say.percent(s.getDouble("left_out")), say.percent(s.getDouble("kept")) });
+				states.add(new Object[] { s.getString("state"), say.percent(s.getDouble("kept")), say.percent(s.getDouble("left_out")) });
 			}
 			parts.add(Ui.gap(14));
 			JLabel title = Ui.text(say.format("whoTitleOf", who.getString("table")), Font.BOLD, Ui.SECTION, p.text());
@@ -524,7 +548,7 @@ final class DataPage extends JPanel {
 			}
 			parts.add(title);
 			parts.add(Ui.gap(5));
-			parts.add(Ui.grid(new int[] { 138, 58, 56 }, 21, new String[] { column.getString("column"), say.get("leftOut"), say.get("kept") }, states));
+			parts.add(Ui.grid(new int[] { 138, 58, 56 }, 21, new String[] { column.getString("column"), say.get("kept"), say.get("leftOut") }, states));
 			parts.add(Ui.gap(4));
 			JLabel text = Ui.wrapped(say.who(who), SIDE_TEXT, Ui.CAPTION, column.optBoolean("large") ? p.text() : p.mutedText());
 			text.setName("who." + who.getString("table"));
@@ -569,7 +593,7 @@ final class DataPage extends JPanel {
 		JScrollPane rows = new JScrollPane(table);
 		rows.setBorder(BorderFactory.createLineBorder(Ui.palette().nodeBorder()));
 		rows.getViewport().setBackground(Ui.palette().nodeFill());
-		rows.setPreferredSize(new Dimension(700, Math.min(560, 34 + 26 * model.getRowCount())));
+		rows.setPreferredSize(new Dimension(700, 160)); // it gets the height that is left, so only the table scrolls
 		all.add(trouble == null ? rows : Ui.body(trouble));
 		return all;
 	}
@@ -652,8 +676,9 @@ final class DataPage extends JPanel {
 				}
 			}
 			for (JSONObject k : shown.linksOf(name)) {
-				if (k.optBoolean("used") && !to.contains(k.getString("references"))) {
-					to.add(k.getString("references"));
+				String there = DataWords.isWaiting(k) ? say.format("linkIsProposed", k.getString("references")) : k.getString("references");
+				if ((k.optBoolean("used") || DataWords.isWaiting(k)) && !to.contains(there)) {
+					to.add(there);
 				}
 			}
 			at = name.equals(selected) ? model.getRowCount() : at;
@@ -700,10 +725,12 @@ final class DataPage extends JPanel {
 			@Override
 			public Component getTableCellRendererComponent(JTable t, Object value, boolean on, boolean focus, int row, int column) {
 				putClientProperty("html.disable", Boolean.TRUE); // a table can be named like a tag
+				on = t.isRowSelected(row); // a table that is painted for a picture says that no row is
 				super.getTableCellRendererComponent(t, value, on, false, row, column);
 				setBackground(on ? Ui.palette().selectionFill() : Ui.palette().nodeFill()); // also while the keyboard is elsewhere
 				setFont(Ui.font(Font.PLAIN, Ui.BODY));
-				setBorder(BorderFactory.createEmptyBorder(0, 10, 0, 6));
+				setBorder(on && column == 0 ? BorderFactory.createCompoundBorder(BorderFactory.createMatteBorder(0, 3, 0, 0, Ui.palette().accent()), BorderFactory.createEmptyBorder(0, 7, 0, 6))
+						: BorderFactory.createEmptyBorder(0, 10, 0, 6));
 				String text = String.valueOf(value);
 				setToolTipText(getPreferredSize().width > t.getColumnModel().getColumn(column).getWidth() ? Ui.escaped(text) : null);
 				return this;
@@ -784,7 +811,7 @@ final class DataPage extends JPanel {
 				parts.add(Ui.gap(10));
 				parts.add(Ui.html("<b>" + Ui.escape(DataWords.join(columns, " + ")) + " \u2192 " + Ui.escape(k.getString("references")) + "</b>", SIDE_TEXT, Ui.BODY, p.text()));
 				parts.add(Ui.gap(2));
-				JLabel line = Ui.wrapped(say.about(k, shown), SIDE_TEXT, Ui.CAPTION, p.mutedText());
+				JLabel line = Ui.html(Ui.escape(say.about(k, shown)).replace("\n", "<br><br>"), SIDE_TEXT, Ui.CAPTION, p.mutedText());
 				line.setName("link" + i++);
 				parts.add(line);
 				if (DataWords.isWaiting(k)) {

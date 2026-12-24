@@ -178,6 +178,9 @@ final class KeysPage extends JPanel {
 		if (failed) {
 			return say.get("checkFailed");
 		}
+		if (target != null && fits()) {
+			return say.get("keyNewLinkOpen");
+		}
 		return found == null || matching ? say.get("counting") : say.format("keysStatus", table, say.rows(rows()), different()) + more;
 	}
 

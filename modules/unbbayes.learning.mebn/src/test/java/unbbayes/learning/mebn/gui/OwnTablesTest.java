@@ -176,7 +176,7 @@ public class OwnTablesTest {
 	}
 
 	private static String plain(String html) {
-		return html.replaceAll("<[^>]*>", "").replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&");
+		return html.replace("<br><br>", "\n").replaceAll("<[^>]*>", "").replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&");
 	}
 
 	/** @return every text of the page, one in a line */
@@ -274,14 +274,23 @@ public class OwnTablesTest {
 			((JTable) Ui.named(w, "tables")).setRowSelectionInterval(2, 2);
 			return null;
 		});
-		assertEquals("We think Repair.Machine names a row of Machine. Until you decide, the link isn't used and Machine isn't learned. Confirm the link, or say that it isn't one to learn Machine as an ordinary column. "
-				+ "If it isn't a link: Machine is learned with its 6 values.", text("link0"));
-		assertTrue(text("link1"), text("link1").endsWith("If it isn't a link: Owner is learned with its 5 most frequent values. The 3 others become \u201cother\u201d."));
-		assertEquals("2 links wait for your decision. Until then, they aren't used.", text("dataLine"));
+		assertEquals("We think Repair.Machine names a row of Machine.\nUntil you decide, the link isn't used and Machine isn't learned.\n"
+				+ "If it isn't a link, Machine is learned as an ordinary column, with its 6 values.", text("link0"));
+		assertTrue(text("link1"), text("link1").endsWith("If it isn't a link, Owner is learned as an ordinary column, with its 5 most frequent values. The 3 others become \u201cother\u201d."));
+		assertEquals("no link is used yet", "2 links wait for your decision. Until then, nothing in one table can explain another.", text("dataLine"));
 		assertEquals("3 tables, 30 rows. 2 links wait for a decision.", text("status"));
 		assertTrue("the user can go on without deciding", canClick("main"));
+		assertEquals("Repair | 16 | Cost | Machine (proposed), Owner (proposed)", rows("tables").get(2));
 		click("decideLink1");
 		assertHas("Keys of Repair", "Machine (proposed)", "Owner (proposed)");
+		click("cancelKeys");
+		assertHas("Your tables");
+		click("decideLinks");
+		assertHas("Keys of Repair");
+		click("main");
+		until(() -> Ui.named(w, "keysPage") == null && Ui.named(w, "dataLine") != null && ((AbstractButton) Ui.named(w, "main")).isEnabled());
+		assertEquals("both links hold now", "Check that every table is here and that the links between them are right.", text("dataLine"));
+		assertNull(on(() -> Ui.named(w, "decideLinks")));
 	}
 
 	@Test
@@ -291,11 +300,11 @@ public class OwnTablesTest {
 			links = new JSONObject(new JSONTokener(recorded)).getJSONObject("twolinks").getJSONArray("answers").getJSONObject(0).getJSONObject("check").getJSONArray("links");
 		}
 		DataWords say = new DataWords(words, Locale.ENGLISH), diga = new DataWords(new Resources_pt(), new Locale("pt"));
-		String both = "so it is learned only if you give up both. Then Machine is learned with its 6 values.";
-		assertEquals("We think Repair.Machine names a row of Machine. Until you decide, the link isn't used. Confirm it, or say that it isn't one. "
-				+ "If it isn't a link: Machine is also in the proposed link to Reading, " + both, say.about(links.getJSONObject(0), null));
+		String both = "so it is learned only if you give up both. Then Machine is learned as an ordinary column, with its 6 values.";
+		assertEquals("We think Repair.Machine names a row of Machine.\nUntil you decide, the link isn't used.\n"
+				+ "If it isn't a link, Machine is also in the proposed link to Reading, " + both, say.about(links.getJSONObject(0), null));
 		String second = say.about(links.getJSONObject(1), null);
-		assertTrue(second, second.contains("say that it isn't one to learn Day as an ordinary column. If it isn't a link: Machine is also in the proposed link to Machine, " + both + " Day is learned"));
+		assertTrue(second, second.contains("the link isn't used and Day isn't learned.\nIf it isn't a link, Machine is also in the proposed link to Machine, " + both + " Day is learned"));
 		String pt = diga.about(links.getJSONObject(0), null);
 		assertTrue(pt, pt.contains("Machine também está na ligação proposta para Reading, então só é aprendida se você desistir das duas."));
 	}
@@ -370,7 +379,7 @@ public class OwnTablesTest {
 	@Test
 	public void whatCantBeReadIsNamedWithItsLineAndReason() throws Exception {
 		open("broken");
-		assertHas("Shop.csv can't be read", "Line 4: the line has 3 cells and the header has 2", "Read the tables again");
+		assertHas("Shop.csv can't be read", "Line 4 of the file: the line has 3 cells and the header has 2", "Read the tables again");
 		assertFalse(canClick("main"));
 		assertNull("no key can be chosen before the file is right", on(() -> Ui.named(w, "editKeys")));
 		assertEquals("The tables can't be learned from yet.", text("status"));
@@ -380,6 +389,7 @@ public class OwnTablesTest {
 	public void aFolderWithNoTablesAsksForAnother() throws Exception {
 		open("empty");
 		assertHas("There are no CSV files in this folder.");
+		assertEquals("nothing is broken", "Choose a folder with one CSV file for each table.", text("dataLine"));
 		assertFalse(canClick("main"));
 		open("plain");
 		on(() -> {
@@ -491,6 +501,7 @@ public class OwnTablesTest {
 		click("addLink");
 		assertEquals("These columns already have a link.", text("newLinkResult"));
 		assertFalse(canClick("addThisLink"));
+		assertEquals("Add the new link first, or choose Don't add.", text("status"));
 		click("dontAdd");
 		click("main");
 		assertEquals("2 tables, 24 rows. Nothing to fix.", text("status"));

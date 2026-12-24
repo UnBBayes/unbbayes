@@ -151,7 +151,7 @@ final class DataWords {
 		return link.has("if_not_a_link");
 	}
 
-	/** What {@code check-data} says about a link that waits (#3560), with both ways out. */
+	/** What {@code check-data} says about a link that waits (#3560), a paragraph on each line. */
 	private String waits(JSONObject link) {
 		List<String> learned = new ArrayList<String>();
 		StringBuilder free = new StringBuilder();
@@ -162,8 +162,8 @@ final class DataWords {
 			free.append(free.length() == 0 ? "" : " ").append(asColumn(c));
 		}
 		String waits = learned.isEmpty() ? get("linkWaits") : format(learned.size() == 1 ? "linkWaitsOne" : "linkWaitsMany", listed(learned));
-		String text = format("linkProposed", link.getString("table") + "." + join(TablesCheck.strings(link.getJSONArray("columns")), " + "), link.getString("references")) + " " + waits;
-		return free.length() == 0 ? text : text + " " + format("ifNotLink", free);
+		String text = format("linkProposed", link.getString("table") + "." + join(TablesCheck.strings(link.getJSONArray("columns")), " + "), link.getString("references")) + "\n" + waits;
+		return free.length() == 0 ? text : text + "\n" + format("ifNotLink", free);
 	}
 
 	/** @return what learning a column means once the user says that its link isn't one */

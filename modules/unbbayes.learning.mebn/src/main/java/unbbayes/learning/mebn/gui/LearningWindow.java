@@ -12,6 +12,7 @@ import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
 import java.io.File;
 import java.text.MessageFormat;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
@@ -25,6 +26,8 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.KeyStroke;
 import javax.swing.SwingUtilities;
+
+import org.json.JSONObject;
 
 /**
  * The MEBN Learning window (#3017, docs/design/mebn-learning-0.3.md): a start page with two ways to learn, then one page for each step,
@@ -154,6 +157,7 @@ public final class LearningWindow extends JPanel {
 		keys = null;
 		agreed = null;
 		askedForKeys = false;
+		deciding = null;
 	}
 
 	/** The window is gone: stops what only it waits for. A run that learns goes on. */
@@ -192,6 +196,9 @@ public final class LearningWindow extends JPanel {
 				editKeys(reading.withoutKey().get(0));
 				return;
 			}
+			if (!tables.isBusy() && nextLink()) {
+				return;
+			}
 			data.refresh();
 			refreshFoot();
 		}
@@ -203,6 +210,24 @@ public final class LearningWindow extends JPanel {
 
 	/** Whether <i>Edit keys…</i> opened by itself for these tables. It does once; the page says what is missing after that. */
 	private boolean askedForKeys;
+
+	/** The tables whose waiting links were shown since <i>Decide…</i>, or null when the user isn't going through them. */
+	private List<String> deciding;
+
+	/** Opens <i>Edit keys…</i> for the next table with a link that waits. @return whether there was one */
+	private boolean nextLink() {
+		TablesCheck.Reading reading = tables.getReading();
+		for (JSONObject k : deciding == null || reading == null ? new ArrayList<JSONObject>() : reading.list("links")) {
+			String table = k.getString("table");
+			if (DataWords.isWaiting(k) && !deciding.contains(table)) {
+				deciding.add(table);
+				editKeys(table);
+				return true;
+			}
+		}
+		deciding = null;
+		return false;
+	}
 
 	private void editKeys(String table) {
 		if (keys != null) {
@@ -233,6 +258,7 @@ public final class LearningWindow extends JPanel {
 			askedForKeys = false; // the next table without a key
 			left.use();
 		} else {
+			deciding = null;
 			left.close();
 		}
 		if (keys == null && step == dataStep()) {
@@ -512,6 +538,11 @@ public final class LearningWindow extends JPanel {
 
 				public void editKeys(String table) {
 					LearningWindow.this.editKeys(table);
+				}
+
+				public void decideLinks() {
+					deciding = new ArrayList<String>();
+					nextLink();
 				}
 			});
 		} else if (keys == null) {

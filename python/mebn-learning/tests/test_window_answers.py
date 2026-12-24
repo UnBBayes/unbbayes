@@ -92,7 +92,19 @@ CASES: dict[str, tuple] = {
             "Repair": _rows("id,Machine,Owner,Cost", 16, lambda i: (f"r{i}", f"m{i % 6}", f"o{i % 8}", "ab"[i % 2])),
         },
         [],
-        [[]],
+        [
+            [],
+            [
+                pick(
+                    "no-key",
+                    "Repair",
+                    [],
+                    "choose-key",
+                    key=["id"],
+                    links=[{"columns": [t], "references": t} for t in ("Machine", "Owner")],
+                )
+            ],
+        ],
     ),
     # The machine of a repair is in two proposed links, one of them with the day
     "twolinks": (
@@ -159,6 +171,7 @@ def test_the_cases_have_what_the_windows_tests_need(tmp_path):
     assert [check("nokeys", i)["ready"] for i in range(8)] == [False] * 3 + [True] * 3 + [False, True]
     assert check("nokeys", 3)["links"][0]["by"] == "proposed"
     assert check("unlinked")["ready"] and [len(k["if_not_a_link"]) for k in check("unlinked")["links"]] == [1, 1]
+    assert [k["used"] for k in check("unlinked", 1)["links"]] == [True, True]
     assert [[("also_in" in c) for c in k["if_not_a_link"]] for k in check("twolinks")["links"]] == [
         [True],
         [True, False],
