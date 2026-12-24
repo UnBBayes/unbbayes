@@ -786,12 +786,13 @@ public class Janela extends JPanel implements KeyListener{
 				JFileChooser fc = new JFileChooser();
 				 // restringe a amostra a diretorios apenas
 				fc.setFileSelectionMode(JFileChooser.FILES_AND_DIRECTORIES);
-			    fc.setCurrentDirectory (new File ("."));
+			    fc.setCurrentDirectory (new File(FileWindows.startFolder()));
 
 			    int res = fc.showOpenDialog(null);
 			    //if(res!=null){
             	if(res == JFileChooser.APPROVE_OPTION){
             		loadedFile = fc.getSelectedFile();
+            		FileWindows.remember(fc);
             		System.out.println(loadedFile);
             		MLNFile = loadedFile.toString();
             		MLNFile = loadedFile.getPath();
@@ -861,12 +862,13 @@ public class Janela extends JPanel implements KeyListener{
 				JFileChooser fc = new JFileChooser();
 				// restringe a amostra a diretorios apenas
 				fc.setFileSelectionMode(JFileChooser.FILES_AND_DIRECTORIES);
-				fc.setCurrentDirectory (new File ("."));
+				fc.setCurrentDirectory (new File(FileWindows.startFolder()));
 				
 				int res = fc.showOpenDialog(null);
 				//if(res!=null){
 				if(res == JFileChooser.APPROVE_OPTION){
 					loadedFile = fc.getSelectedFile();
+					FileWindows.remember(fc);
 					System.out.println(loadedFile);
 					EvdFile = loadedFile.toString();
 					EvdFile = loadedFile.getPath();
@@ -893,12 +895,13 @@ public class Janela extends JPanel implements KeyListener{
 				JFileChooser fc = new JFileChooser();
 				// restringe a amostra a diretorios apenas
 				fc.setFileSelectionMode(JFileChooser.FILES_AND_DIRECTORIES);
-				fc.setCurrentDirectory (new File ("."));
+				fc.setCurrentDirectory (new File(FileWindows.startFolder()));
 				
 				int res = fc.showOpenDialog(null);
 				//if(res!=null){
 				if(res == JFileChooser.APPROVE_OPTION){
 					loadedFile = fc.getSelectedFile();
+					FileWindows.remember(fc);
 					System.out.println(loadedFile);
 					QryFile = loadedFile.toString();
 					QryFile = loadedFile.getPath();

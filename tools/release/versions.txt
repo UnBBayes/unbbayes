@@ -34,7 +34,7 @@ unbbayes.model.umpst                                      1.2.2   # 1.2.1 (relea
 unbbayes.prs.sbn.plugin                                   0.2.1   # 0.2.0 (v4.50.0) + 2 bugs (#2719, #2543)
 unbbayes.prs.sbn                                          0.2.1   # parent of the SBN plug-in, CLI and server
 unbbayes.prs.sbn.cli                                      0.2.1   # inherits it; the SBN server names it
-unbbayes.prs.mln                                          1.0.7   # 1.0.0 + 7 bugs (#512)
+unbbayes.prs.mln                                          1.0.8   # 1.0.7 (released, plugins-v4.49.0-p2) + 1 bug (#3002)
 unbbayes.prs.msbn                                         1.2.2   # 1.2.1 (released, plugins-v4.50.0-p3) + 1 bug (#3047)
 unbbayes.prs.mebn.simulation.sampling.GibbsSampling       0.1.6   # 0.1.5 (released with v4.49.0) + 2 bugs (#2544, #2745)
 unbbayes.prs.bn.inference.extension.JunctionTreeLPEAlgorithm 2.0.5   # 2.0.4 (released) + 1 bug (#2330)
