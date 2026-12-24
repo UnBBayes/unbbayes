@@ -363,6 +363,37 @@ def counts(run):
         branch.startswith(want) if want.endswith("/") else branch == want)
 
 
+def newest(run_folder, shards, cache, n=10, look_back=60):
+    """Main's newest green merge queue Builds that ended before the run in `run_folder` started, for the guard's second look
+    (time_guard.py): `n` that ran tests, and further back until each of `shards` has run in `n` of them, at most `look_back`
+    Builds. Each is saved in the cache's layout; returns their folders, oldest first.
+
+    A pull request's Build contains main as it was at its start, and what a queue Build tested is on main when it ends."""
+    with open(os.path.join(run_folder, "jobs.json"), encoding="utf-8") as f:
+        start = min(j["created_at"] for j in json.load(f)["jobs"] if j.get("created_at"))
+    listing = gh_json(f"repos/{REPO}/actions/workflows/{WORKFLOW}/runs?event=merge_group&status=success&per_page=100"
+                      f"&created=%3C%3D{start}")["workflow_runs"]
+    before = sorted((r for r in listing if counts(r) and r["updated_at"] <= start), key=lambda r: r["updated_at"], reverse=True)
+    picked, have = [], {s: 0 for s in shards}
+    for run in before[:look_back]:
+        if len(picked) >= n and all(v >= n for v in have.values()):
+            break
+        jobs, _ = all_jobs(run["id"])
+        ran = {shard_of(j["name"]) for j in jobs if job_times(j) is not None}
+        wanted = [s for s in have if s in ran and have[s] < n]
+        if not any(TEST_JOBS.match(j["name"]) and job_times(j) is not None for j in jobs) or (len(picked) >= n and not wanted):
+            continue
+        folder = os.path.join(cache, str(run["id"]))
+        os.makedirs(folder, exist_ok=True)
+        with open(os.path.join(folder, "jobs.json"), "w", encoding="utf-8") as f:
+            json.dump({"run": {"id": run["id"]}, "jobs": jobs}, f)
+        save_logs(run["id"], jobs, folder)
+        picked.append(folder)
+        for s in wanted:
+            have[s] += 1
+    return picked[::-1]
+
+
 def ran_linux_tests(jobs):
     """Whether a Linux modules shard ran in a run (not skipped): false for the skip runs of the merge queue."""
     return any(LINUX_SHARD.match(j["name"]) and job_times(j) is not None for j in jobs)
