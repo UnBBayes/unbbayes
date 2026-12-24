@@ -126,6 +126,9 @@ def test_after_a_failed_export_nothing_is_learned_again(whole, tmp_path, monkeyp
 def test_the_estimate_is_for_what_is_left(whole, tmp_path, monkeypatch):
     source, _, base = whole
     monkeypatch.setattr("mebn_learning.heldout.FIXED_ROWS", 0)  # counted by the rows alone
+    monkeypatch.setattr(
+        "mebn_learning.estimate.MOST_JOBS", 1
+    )  # with several at once, the time below is shared among them
     asked = []
     monkeypatch.setattr("mebn_learning.heldout.time_one_row", lambda tables, column: asked.append(column) or 5.0)
     times = {}

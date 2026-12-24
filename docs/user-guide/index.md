@@ -7,6 +7,8 @@ How to use the UnBBayes editor, task by task. For a first tour, see
   arcs, states, probability tables); compiling, entering and removing evidence; opening and saving;
   keyboard shortcuts ([em português](../pt/editor.md)); what delete, cut and paste do to arcs and tables
   ([em português](../pt/editar-tabelas.md)).
+- [Numeric nodes](numeric-nodes.md): nodes whose values are numbers, what you can say about them, and exact and
+  approximate answers ([em português](../pt/nos-numericos.md)).
 - [The web editor](web-editor.md): the editor in your browser, run on your own computer: building and
   editing networks, evidence, influence diagrams, analysis, export and print.
 - [Evaluating a network](evaluation.md): what the evaluation dialog computes (PCC, MPCC, IPCC, MI, the

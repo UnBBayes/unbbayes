@@ -98,6 +98,8 @@ public class EditingHandler extends TextWebSocketHandler {
 	public static final int TOO_MANY_OF_YOURS = 4429;
 	/** Close code when all the people behind this address together have as many editors open as they may (#3592). */
 	public static final int TOO_MANY_HERE = 4430;
+	/** Close code when the whole server has as many editors open as it may (#3592). */
+	public static final int SERVER_FULL = 4431;
 	/** Close code when the network was deleted while open (#1261): do not reconnect. */
 	public static final int DELETED = 4410;
 
@@ -166,7 +168,7 @@ public class EditingHandler extends TextWebSocketHandler {
 		this.limits = limits;
 		this.edits = new RateLimiter(limits.editsPerSecond(), limits.editBurst());
 		this.addressEdits = new RateLimiter(limits.addressEditsPerSecond(), limits.addressEditBurst());
-		this.openEditors = new OpenEditors(limits.connectionsPerClient(), limits.connectionsPerAddress());
+		this.openEditors = new OpenEditors(limits.connectionsPerClient(), limits.connectionsPerAddress(), limits.connections());
 		this.service = service;
 		this.authorizer = authorizer;
 		this.signedIn = signedIn;
@@ -356,10 +358,12 @@ public class EditingHandler extends TextWebSocketHandler {
 		}
 		OpenEditors.Answer answer = openEditors.open(person, client);
 		if (answer.place() == null) {
-			session.close(answer.refusal() == OpenEditors.Refusal.PERSON
-					? new CloseStatus(TOO_MANY_OF_YOURS, "you have too many editors open (the limit is " + limits.connectionsPerClient() + ")")
-					: new CloseStatus(TOO_MANY_HERE, "too many editors are open from this address (the limit is "
-							+ limits.connectionsPerAddress() + ")"));
+			session.close(switch (answer.refusal()) {
+			case PERSON -> new CloseStatus(TOO_MANY_OF_YOURS, "you have too many editors open (the limit is " + limits.connectionsPerClient() + ")");
+			case ADDRESS -> new CloseStatus(TOO_MANY_HERE, "too many editors are open from this address (the limit is "
+					+ limits.connectionsPerAddress() + ")");
+			case SERVER -> new CloseStatus(SERVER_FULL, "too many editors are open on this server (the limit is " + limits.connections() + ")");
+			});
 			return;
 		}
 		session.getAttributes().put(PLACE, answer.place());

@@ -8,7 +8,8 @@ import unbbayes.web.auth.Caller;
 /**
  * How many editors each person and each address has open (#1263, #3592). A school often has one address for everybody, so
  * a person is counted by what is their own, and the address only has a higher limit, which holds for all of them
- * together: a new cookie is a new guest, so the limit per person alone would stop nobody.
+ * together: a new cookie is a new guest, so the limit per person alone would stop nobody. All editors of the server have a
+ * limit too, so that there is always room for pages and other requests.
  */
 final class OpenEditors {
 
@@ -17,7 +18,9 @@ final class OpenEditors {
 		/** This person has too many open. */
 		PERSON,
 		/** All the people behind this address together have too many open. */
-		ADDRESS
+		ADDRESS,
+		/** The whole server has as many open as it may. */
+		SERVER
 	}
 
 	/** One open editor's place. Giving it back twice frees it once. */
@@ -40,6 +43,7 @@ final class OpenEditors {
 			}
 			leave(person);
 			leave(address);
+			leave(ALL);
 		}
 	}
 
@@ -47,13 +51,18 @@ final class OpenEditors {
 	record Answer(Place place, Refusal refusal) {
 	}
 
+	/** What every editor is counted by; no person's or address's key looks like it. */
+	private static final String ALL = "all";
+
 	private final int perPerson;
 	private final int perAddress;
+	private final int altogether;
 	private final ConcurrentMap<String, Integer> open = new ConcurrentHashMap<>();
 
-	OpenEditors(int perPerson, int perAddress) {
+	OpenEditors(int perPerson, int perAddress, int altogether) {
 		this.perPerson = perPerson;
 		this.perAddress = perAddress;
+		this.altogether = altogether;
 	}
 
 	/**
@@ -86,6 +95,11 @@ final class OpenEditors {
 			leave(person);
 			return new Answer(null, Refusal.ADDRESS);
 		}
+		if (!enter(ALL, altogether)) {
+			leave(person);
+			leave(from);
+			return new Answer(null, Refusal.SERVER);
+		}
 		return new Answer(new Place(person, from), null);
 	}
 
@@ -108,7 +122,7 @@ final class OpenEditors {
 		}
 	}
 
-	/** How many people and addresses have an editor open, for tests. */
+	/** How many counts are kept: of people, of addresses, and the one of all editors. For tests. */
 	int size() {
 		return open.size();
 	}

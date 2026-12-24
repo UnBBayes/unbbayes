@@ -18,6 +18,7 @@ when it starts.
 | `address.edits-per-second` / `address.edit-burst` | 100 / 300 | the same answer, for all the people without an account behind one address together (from Web 1.2.0) |
 | `connections-per-client` | 10 | open editors per person: the connection is closed (4429) with the reason |
 | `connections-per-address` | 60 | open editors of all the people behind one address together, with or without an account: closed with 4430 (from Web 1.2.0) |
+| `connections` | 180 | open editors on the whole server: closed with 4431 (from Web 1.2.0). If its host limits how many requests come in at once, keep this below that number, because each open editor is one of them; pages then still load when there is no room for another editor |
 | `ops-per-network` | 20 000 | the edit is refused: `507`, code `op_limit`, hint to export and import as a new network |
 | `storage-bytes` | 1 073 741 824 | create and edits are refused: `507`, code `storage_limit` (the size is the text of every logged op) |
 | `body-bytes` | 1 048 576 | a REST body or WebSocket message over it: `413`, code `too_large`. An upload keeps its own limit, 5 MB |

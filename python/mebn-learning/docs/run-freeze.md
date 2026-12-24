@@ -115,6 +115,28 @@ python3 $HEAVYRUN --label "rerun h6c-confirm" -- uv run mebn-learning measure h6
 
 The run facts quote the full error stream of the command, or say that it is empty.
 
+## When a command is clean (#1945)
+
+For every confirmation run after the two above. The first `h6c-confirm` exited 0 with two warnings on its error stream, and only a later count found
+what they meant. So an exit code of 0 isn't enough. A command counts as **clean** only when all of these hold:
+
+- it exits 0;
+- its error stream is empty, or each line on it was ruled on: a list, the *allowance*, has the exact text of the line, who ruled on it and where;
+- the checkout is the same commit before and after, without changes.
+
+`mebn_learning.clean_run` checks this. It stands right before the command, inside `heavyrun.py` and `uv run`, which write lines of their own:
+
+```bash
+python3 $HEAVYRUN --label "run h1" -- uv run python -m mebn_learning.clean_run --facts $OUT/h1/run-facts.txt -- mebn-learning measure h1 --freeze $FREEZE --jobs 4 --out $OUT/h1
+```
+
+- **Clean:** it exits with 0 and writes the run facts: the command, the exit code, the commit, the platform, the versions, the times, and the error stream in full, or *empty*.
+- **Not clean:** it prints the lines without a ruling and writes the facts to `run-facts.not-clean.txt` instead. It exits with the command's own code, or exits with 3 when that was 0.
+- **The allowance** (`--allow FILE`) is JSON: `[{"line": "...", "ruled_by": "...", "where": "..."}]`. Commit it with the run freeze. There are no patterns: at a frozen commit a warning's
+  text is fixed. Copy it from the facts, where `<checkout>` and `~` stand for local folders. A Python warning often has a second line, which needs an entry too.
+- **`PYTHONWARNINGS`** is taken out of the command's environment, so it can't silence a warning.
+- **It changes no result.** It is outside the frozen code, and the records are the same with it and without it.
+
 ## Comparing records
 
 On the reference platform (`reference_platform: true` in `run.json`) a rerun of a command at the same commit gives byte-identical

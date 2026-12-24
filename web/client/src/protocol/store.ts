@@ -72,9 +72,12 @@ export const NO_ACCESS = 4403;
 /** This person has as many editors open as one may; and all the people behind their address together have (#3592). */
 export const TOO_MANY_OF_YOURS = 4429;
 export const TOO_MANY_HERE = 4430;
+/** The whole server has as many editors open as it may (#3592). */
+export const SERVER_FULL = 4431;
+const NO_ROOM: Record<number, Full> = { [TOO_MANY_OF_YOURS]: 'person', [TOO_MANY_HERE]: 'address', [SERVER_FULL]: 'server' };
 
-/** Whose limit of open editors keeps this one waiting: this person's, or that of everybody at their address. */
-export type Full = 'person' | 'address';
+/** Whose limit of open editors keeps this one waiting: this person's, that of everybody at their address, or the server's. */
+export type Full = 'person' | 'address' | 'server';
 
 /**
  * Why the server ended the connection for good (#3075): the sign-in ended while editing; a browser that was not signed in
@@ -588,7 +591,7 @@ export class NetworkStore {
       this.socket = null;
       this.tableReads.clear();
       this.status = 'connecting';
-      const whose = event?.code === TOO_MANY_OF_YOURS ? 'person' : event?.code === TOO_MANY_HERE ? 'address' : null;
+      const whose = NO_ROOM[event?.code] ?? null;
       this.full = this.noRoomOnce ? whose : null;
       this.noRoomOnce = whose !== null;
       const delay = this.options.reconnectDelay(this.attempts++);

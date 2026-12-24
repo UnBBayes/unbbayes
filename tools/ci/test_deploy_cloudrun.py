@@ -306,6 +306,14 @@ class DeployScriptTest(unittest.TestCase):
         self.assertIn("no value for JAVA_TOOL_OPTIONS", result.stderr)
         self.assertNotIn("run deploy", calls)
 
+    def test_pages_still_load_when_no_other_editor_gets_in(self):
+        # each open editor is one of the requests that Cloud Run lets in at once (#3592)
+        properties = (ROOT / "web" / "server" / "src" / "main" / "resources" / "application.properties").read_text()
+        editors = int(re.search(r"(?m)^unbbayes\.web\.limits\.connections=(\d+)$", properties)[1])
+        for file in (LIVE, GATE):
+            self.assertNotIn("UNBBAYES_WEB_LIMITS_CONNECTIONS", settings(file.read_text()), "set it for all servers, or compare it here")
+            self.assertGreaterEqual(int(re.search(r"containerConcurrency: (\d+)", file.read_text())[1]), editors + 20, file.name)
+
     def test_refuses_a_draft_release(self):
         result, calls = self.run_script(PREVIEW="v110", STUB_DRAFT="true")
         self.assertEqual(result.returncode, 1)

@@ -307,7 +307,8 @@ def report(lines, blocks=None):
     A version that cannot be computed, for example because the networks that fit have no hard question, is
     {"not_computed": the reason}; it counts as not shown, and the other results stay.
     `h2_holds` needs the two registered parts, in the main result and on the networks that fit (section 7 and its log claim
-    H2 only then), and no ceiling for a frontier model. The other checks are reported beside it, and so is H2c. All the
+    H2 only then), and no ceiling for a frontier model (`ceiling`). `no_tools_at_ceiling` says the same of a model in any tier
+    and changes no verdict. The other checks are reported beside it, and so is H2c. All the
     model's questions must have their lines (all_in)."""
     lines = all_in(lines, blocks)
     asked = {MAIN: (lines, {}), FIT: (results.on_networks_that_fit(lines), {}),
@@ -322,7 +323,9 @@ def report(lines, blocks=None):
     verdict = {test: judged({name: v.get(test, False) for name, v in versions.items()})
                for test in ("no_tools_falls", "mcp_equivalent", "h2c")}
     cells = by_treewidth(lines)
-    at_ceiling = lines[0]["tier"] == "frontier" and ceiling(cells)
+    near_perfect = ceiling(cells)
+    at_ceiling = lines[0]["tier"] == "frontier" and near_perfect
     return {"versions": versions, "verdict": verdict, "by_treewidth": cells, "ceiling": at_ceiling,
+            "no_tools_at_ceiling": near_perfect,
             "h2_holds": not at_ceiling and all(versions[v].get(test, False) for v in (MAIN, FIT)
                                                for test in ("no_tools_falls", "mcp_equivalent"))}

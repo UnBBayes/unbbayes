@@ -108,6 +108,8 @@ describe('Canvas', () => {
   it.each([
     ['en', 4429, 'You have UnBBayes open in too many tabs or windows. Close one, and this one connects by itself.'],
     ['en', 4430, "Too many people are using UnBBayes from the same internet connection, such as a school's or a company's. This page connects by itself when there is room."],
+    ['en', 4431, 'Too many people are using UnBBayes right now. This page connects by itself when there is room.'],
+    ['pt', 4431, 'Há pessoas demais usando o UnBBayes neste momento. Esta página se conecta sozinha quando houver lugar.'],
     ['pt', 4429, 'Você está com o UnBBayes aberto em abas ou janelas demais. Feche uma, e esta se conecta sozinha.'],
     ['pt', 4430, 'Há pessoas demais usando o UnBBayes pela mesma conexão de internet, como a de uma escola ou empresa. Esta página se conecta sozinha quando houver lugar.'],
   ] as const)('says in %s why there is no room after a second %i, until there is (#3592)', (locale, code, text) => {

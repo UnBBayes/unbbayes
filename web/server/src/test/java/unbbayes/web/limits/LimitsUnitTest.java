@@ -169,6 +169,7 @@ class LimitsUnitTest {
 		assertEquals(50, l.editBurst());
 		assertEquals(10, l.connectionsPerClient());
 		assertEquals(60, l.connectionsPerAddress());
+		assertEquals(180, l.connections());
 		assertEquals(60, l.addressCreateBurst());
 		assertEquals(100, l.addressEditsPerSecond());
 		assertEquals(300, l.addressEditBurst());

@@ -24,7 +24,7 @@ spec:
     spec:
       # An account without any role: this copy could not read the live database's password even if it tried.
       serviceAccountName: ${GATE_ACCOUNT}
-      containerConcurrency: 200   # each open editor holds one; room for three classes of 60, the limit per address (#3592). Only for Web 1.2.0 and later: 80 before
+      containerConcurrency: 200   # each open editor holds one; keep it above unbbayes.web.limits.connections, 180 (#3592). Only for Web 1.2.0 and later: 80 before
       timeoutSeconds: 3600        # WebSockets last up to 60 minutes; the editor reconnects
       containers:
         - name: server

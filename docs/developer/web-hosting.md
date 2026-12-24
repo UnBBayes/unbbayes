@@ -1,7 +1,7 @@
 # Hosting the public web copy on Google Cloud Run and Neon
 
 The public copy, <https://web.unbbayes.org>, runs as one container on **Google Cloud Run**, with its networks in
-a free **Neon** PostgreSQL database. At light traffic this costs nothing. There is no sign-in yet, so read
+a free **Neon** PostgreSQL database. At light traffic this costs nothing. While it has no sign-in, anyone can use it, so read
 [the safety limits](web-limits.md) first: they are what keeps a public server from being filled up or overloaded.
 Nothing in this repository holds a password; the database password lives in Google Secret Manager.
 
@@ -83,7 +83,7 @@ The public copy already exists (project `unbbayes`, region `us-east4`, service `
 | `minScale` | 0 | scales to zero when idle, which keeps it in the free tier; the first visit after a pause takes a few seconds |
 | request timeout | 3600 s | WebSockets last up to 60 minutes; the editor reconnects |
 | memory / CPU | 1 GiB / 1 | the compile-cost cap (`compile-cells`) is sized for this |
-| `containerConcurrency` | 200 | each open editor holds one place for as long as it is open. One internet connection can have 60 (`connections-per-address`), so three classes fit (#3592) |
+| `containerConcurrency` | 200 | each open editor holds one place for as long as it is open. The server takes 180 editors (`connections`), so 20 places are left for pages and other requests. One internet connection can have 60 (`connections-per-address`), so three classes fit (#3592) |
 | `JAVA_TOOL_OPTIONS` | `-XX:MaxRAMPercentage=55` | Java's share of the container's memory; without it Java takes a quarter (#3592) |
 | `UNBBAYES_WEB_LIMITS_CONNECTIONS_PER_CLIENT` | `10` | open editors for each person (#3592) |
 | session affinity | on | a returning client reaches the same instance |
@@ -367,6 +367,58 @@ Verify these numbers on Google's and Neon's pricing pages before relying on them
 
 Measure the cold start (a request after 15 minutes idle) and check a network is still there after the service
 scaled to zero. Write both in issue #1266.
+
+## Sign-in on your own server
+
+A server you run yourself has no sign-in until you turn it on. With it, everybody has networks of their own, guests have smaller limits, and
+networks are shared by links made for that: [Guests and accounts](../user-guide/web-editor.md#guests-and-accounts) shows what people see. It needs PostgreSQL,
+which `docker compose` starts for you, and at least one place to sign in with.
+
+1. **Choose the server's address,** the one people type, with no path: `https://web.example.org`, or `http://localhost:8080` to try it
+   on your own computer. Any other address must be `https`. For a trial on `localhost` use Chrome: Safari's engine doesn't keep the
+   sign-in and guest cookies without `https`, so there nobody stays signed in and **New network** goes back to the start page.
+2. **Register an app** with Google, with GitHub or with both. It is free, and each gives you a client ID and a client secret. Give it this address to come back to:
+
+    | | Where | Address to come back to |
+    |---|---|---|
+    | GitHub | Settings, Developer settings, OAuth Apps | `<the server's address>/auth/callback/github` |
+    | Google | Google Cloud console, OAuth client of the type *Web application* | `<the server's address>/auth/callback/google` |
+
+3. **Give the server the settings.** With `docker compose`, write a file `compose.override.yaml` next to `compose.yaml`. This one is for GitHub:
+
+    ```yaml
+    services:
+      server:
+        environment:
+          UNBBAYES_WEB_AUTH_MODE: "on"
+          UNBBAYES_WEB_AUTH_BASE_URL: http://localhost:8080
+          UNBBAYES_WEB_ALLOWED_ORIGINS: http://localhost:8080
+          UNBBAYES_WEB_AUTH_GITHUB_CLIENT_ID: ${GITHUB_CLIENT_ID}
+          UNBBAYES_WEB_AUTH_GITHUB_CLIENT_SECRET: ${GITHUB_CLIENT_SECRET}
+    ```
+
+    For Google the names are `UNBBAYES_WEB_AUTH_GOOGLE_CLIENT_ID` and `UNBBAYES_WEB_AUTH_GOOGLE_CLIENT_SECRET`. The quotes around `"on"` are needed.
+4. **Keep the secret out of files that others see.** Set `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET` in the environment of the shell that starts the server, or in a
+   file `.env` in the same folder that only you can read. Never commit either. On a hosted server, use its secret store.
+5. **Start it** with `docker compose up`. The top bar now has **Sign in**. If a setting is missing, the server doesn't start,
+   and the last lines of its log say which one.
+
+**Another provider,** such as your university's, works if it speaks OpenID Connect. Set `unbbayes.web.auth.oidc.uni.name`, `issuer-uri`, `client-id` and `client-secret`,
+where `uni` is an id of your choice. As environment variables: `UNBBAYES_WEB_AUTH_OIDC_UNI_NAME`, `..._ISSUERURI`, `..._CLIENTID` and
+`..._CLIENTSECRET`, with no underscore inside the last word. The address to come back to ends in the id: `/auth/callback/uni`.
+
+**Before you turn it on for others:**
+
+- **Networks that are there already** belong to nobody, and open by their link as before. Set `UNBBAYES_WEB_AUTH_LEGACY_GRACE_END` to when that ends, a date
+  and time such as `2030-01-31T00:00:00Z`, and tell people that they can claim theirs until then. Those that nobody claimed are deleted 7 days after that date.
+  So [check the year](#turning-sign-in-on-check-the-end-date): with a date more than 7 days in the past, the server deletes them one minute after it starts, except
+  those edited or restored in the last 7 days.
+- **Your privacy notice.** Set `UNBBAYES_WEB_AUTH_PRIVACY_NOTICE` to its whole address. The sign-in dialog and the account menu then link
+  to it, and the site gets a footer and a bar about cookies. Without it their link opens the Privacy section of our user guide, which is about our public copy, not yours.
+- **Behind a proxy** that ends TLS, set `UNBBAYES_WEB_TRUST_PROXY=true`.
+- **The limits** of guests and accounts are settings too: [Safety limits](web-limits.md#guests-and-accounts-with-sign-in-on).
+
+To turn sign-in off again, set the mode to `off` and keep the same version. Private networks then open for nobody until it is on again.
 
 ## Operators of other public servers
 

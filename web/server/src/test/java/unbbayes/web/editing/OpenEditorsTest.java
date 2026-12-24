@@ -14,7 +14,7 @@ class OpenEditorsTest {
 
 	@Test
 	void aPersonIsCountedWhereverTheyAreAndAnAddressForAllItsPeople() {
-		OpenEditors editors = new OpenEditors(2, 3);
+		OpenEditors editors = new OpenEditors(2, 3, 10);
 		OpenEditors.Place first = editors.open("ana", "school").place();
 		assertNotNull(editors.open("ana", "home").place());
 		assertEquals(Refusal.PERSON, editors.open("ana", "cafe").refusal());
@@ -31,13 +31,26 @@ class OpenEditorsTest {
 
 	@Test
 	void aRefusedEditorTakesNoPlace() {
-		OpenEditors editors = new OpenEditors(1, 1);
+		OpenEditors editors = new OpenEditors(1, 1, 10);
 		OpenEditors.Place place = editors.open("ana", "school").place();
 		assertEquals(Refusal.ADDRESS, editors.open("bia", "school").refusal());
 		assertNotNull(editors.open("bia", "home").place());
 		assertEquals(Refusal.PERSON, editors.open("bia", "cafe").refusal());
 		place.free();
-		assertEquals(2, editors.size(), "bia and her home; nothing is kept of those who left or were refused");
+		assertEquals(3, editors.size(), "bia, her home and the count of all; nothing is kept of those who left or were refused");
+	}
+
+	@Test
+	void theWholeServerHasALimitToo() {
+		OpenEditors editors = new OpenEditors(2, 2, 3);
+		OpenEditors.Place place = editors.open("ana", "school").place();
+		assertNotNull(editors.open("bia", "school").place());
+		assertNotNull(editors.open("caio", "home").place());
+		assertEquals(Refusal.ADDRESS, editors.open("davi", "school").refusal(), "the nearer limit is the one to name");
+		assertEquals(Refusal.SERVER, editors.open("davi", "cafe").refusal());
+		assertEquals(6, editors.size(), "three people, two addresses, the count of all; nothing of davi");
+		place.free();
+		assertNotNull(editors.open("davi", "cafe").place());
 	}
 
 	@Test

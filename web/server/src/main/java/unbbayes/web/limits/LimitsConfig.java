@@ -22,6 +22,7 @@ public class LimitsConfig {
 			@Value("${unbbayes.web.limits.edit-burst:50}") int editBurst,
 			@Value("${unbbayes.web.limits.connections-per-client:10}") int connectionsPerClient,
 			@Value("${unbbayes.web.limits.connections-per-address:60}") int connectionsPerAddress,
+			@Value("${unbbayes.web.limits.connections:180}") int connections,
 			@Value("${unbbayes.web.limits.address.create-burst:60}") int addressCreateBurst,
 			@Value("${unbbayes.web.limits.address.edits-per-second:100}") int addressEditsPerSecond,
 			@Value("${unbbayes.web.limits.address.edit-burst:300}") int addressEditBurst,
@@ -33,7 +34,7 @@ public class LimitsConfig {
 			@Value("${unbbayes.web.limits.idle-minutes:30}") int idleMinutes,
 			@Value("${unbbayes.web.trust-proxy:false}") boolean trustProxy) {
 		Limits limits = new Limits(networks, createPerMinute, editsPerSecond, editBurst, connectionsPerClient,
-				connectionsPerAddress, addressCreateBurst, addressEditsPerSecond, addressEditBurst, opsPerNetwork, storageBytes,
+				connectionsPerAddress, connections, addressCreateBurst, addressEditsPerSecond, addressEditBurst, opsPerNetwork, storageBytes,
 				bodyBytes, compileCells, openNetworks, idleMinutes, trustProxy);
 		check(limits);
 		return limits;
@@ -79,6 +80,7 @@ public class LimitsConfig {
 		require("edit-burst", l.editBurst());
 		require("connections-per-client", l.connectionsPerClient());
 		require("connections-per-address", l.connectionsPerAddress());
+		require("connections", l.connections());
 		require("address.create-burst", l.addressCreateBurst());
 		require("address.edits-per-second", l.addressEditsPerSecond());
 		require("address.edit-burst", l.addressEditBurst());

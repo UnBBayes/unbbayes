@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { NETWORK_DELETED, NO_ACCESS, NetworkStore, SIGN_IN_NEEDED, TOO_MANY_HERE, TOO_MANY_OF_YOURS, defaultId, type SocketLike } from './store';
+import { NETWORK_DELETED, NO_ACCESS, NetworkStore, SERVER_FULL, SIGN_IN_NEEDED, TOO_MANY_HERE, TOO_MANY_OF_YOURS, defaultId, type SocketLike } from './store';
 import { judge } from './kept';
 import { UNSENT_KEPT_MS, forgetExpired, forgetUnsent, keepUnsent, unsentEdits } from './unsent';
 import type { NetworkDoc } from './types';
@@ -535,7 +535,7 @@ describe('when the sign-in or the access ends (#3075)', () => {
     expect(store.pending).toEqual([]);
   });
 
-  it.each([[TOO_MANY_OF_YOURS, 'person'], [TOO_MANY_HERE, 'address']])('waits for room after a %i and keeps its edits (#3592)', (code, whose) => {
+  it.each([[TOO_MANY_OF_YOURS, 'person'], [TOO_MANY_HERE, 'address'], [SERVER_FULL, 'server']])('waits for room after a %i and keeps its edits (#3592)', (code, whose) => {
     const store = page('a', 'ana');
     state();
     ready();

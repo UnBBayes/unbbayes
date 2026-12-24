@@ -284,6 +284,7 @@ const en: AccountMessages = {
   full: {
     person: 'You have UnBBayes open in too many tabs or windows. Close one, and this one connects by itself.',
     address: "Too many people are using UnBBayes from the same internet connection, such as a school's or a company's. This page connects by itself when there is room.",
+    server: 'Too many people are using UnBBayes right now. This page connects by itself when there is room.',
   },
   fullAccount: 'You have UnBBayes open in too many tabs or windows, here or on another device. Close one, and this one connects by itself.',
   fullEdits: 'Keep this page open: your latest changes are sent then.',
@@ -512,6 +513,7 @@ const pt: AccountMessages = {
   full: {
     person: 'Você está com o UnBBayes aberto em abas ou janelas demais. Feche uma, e esta se conecta sozinha.',
     address: 'Há pessoas demais usando o UnBBayes pela mesma conexão de internet, como a de uma escola ou empresa. Esta página se conecta sozinha quando houver lugar.',
+    server: 'Há pessoas demais usando o UnBBayes neste momento. Esta página se conecta sozinha quando houver lugar.',
   },
   fullAccount: 'Você está com o UnBBayes aberto em abas ou janelas demais, aqui ou em outro aparelho. Feche uma, e esta se conecta sozinha.',
   fullEdits: 'Deixe esta página aberta: suas últimas alterações serão enviadas nesse momento.',

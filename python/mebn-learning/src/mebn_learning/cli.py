@@ -567,6 +567,12 @@ def _limit_options(p: argparse.ArgumentParser) -> None:
         default=estimate.MEMORY_SHARE,
         help="ask first when learning will need more than this share of the computer's memory (default 0.5)",
     )
+    p.add_argument(
+        "--jobs",
+        type=_at_least_one,
+        help=f"how many columns to learn at once, each in its own process (default: up to {estimate.MOST_JOBS} when that is worth it). "
+        "Fewer start when the memory limit has no room for them. The result is the same",
+    )
 
 
 def _java_options(p: argparse.ArgumentParser) -> None:
@@ -629,6 +635,13 @@ def _dry_load(args: argparse.Namespace) -> int:
 EXIT_ASK, EXIT_CANCELLED = estimate.EXIT_ASK, 130
 
 
+def _at_least_one(text: str) -> int:
+    x = int(text)
+    if x < 1:
+        raise argparse.ArgumentTypeError("it must be 1 or more")
+    return x
+
+
 def _positive(text: str) -> float:
     x = float(text)
     if not 0 < x < float("inf"):
@@ -654,7 +667,14 @@ def _learn(args) -> int:
                 kw |= {"aggregators": aggregators, "prior": args.prior}
                 memory = estimate.computer_memory()
                 most = None if args.go_ahead or memory is None else args.limit_memory * memory
-                est = estimate.estimate(schema, order, skel, values, **kw, most_bytes=most)
+                each = estimate.of_each_process(skel, values)
+                room = None if memory is None else args.limit_memory * memory
+
+                def measure(most_bytes: float | None) -> tuple[dict, int]:
+                    est = estimate.estimate(schema, order, skel, values, **kw, most_bytes=most_bytes)
+                    return est, estimate.share_out(est, each, len(order), args.jobs, room)
+
+                est, jobs = measure(most)
                 detail.update(estimate.described(est, memory, args.limit_minutes, args.limit_memory))
                 over = detail["over"]
             for k, e in est["parents"].items():
@@ -670,9 +690,7 @@ def _learn(args) -> int:
                     return EXIT_ASK
                 if est["parents"][str(args.max_parents)]["seconds"] is not None:
                     break
-                est = estimate.estimate(
-                    schema, order, skel, values, **kw
-                )  # the memory is fine: now the time can be measured
+                est, jobs = measure(None)  # the memory is fine: now the time can be measured
                 over = [
                     x for x in estimate.over(est, memory, args.limit_minutes, args.limit_memory) if x == estimate.TIME
                 ]
@@ -696,6 +714,7 @@ def _learn(args) -> int:
                     noisy_or_margin=args.noisy_or_margin,
                     min_support=args.min_support,
                     on_column=on_column,
+                    jobs=jobs,
                 )
                 est["took"] = {"seconds": time.perf_counter() - t0}
                 detail["arcs"] = sum(len(f["map"]["features"]) for f in theory["families"].values())
@@ -960,7 +979,7 @@ def _run_command(args) -> int:
                 args.min_support,
                 args.classpath,
                 args.java,
-                limits=learndata.Limits(args.limit_minutes, args.limit_memory, args.go_ahead),
+                limits=learndata.Limits(args.limit_minutes, args.limit_memory, args.go_ahead, args.jobs),
                 dates=learndata.Dates(args.date, args.period, args.test_periods),
                 go_on=args.go_on,
                 events=sys.stderr if args.progress == "json" else None,

@@ -1,14 +1,15 @@
 # O editor web
 
 O editor web é o editor de redes do UnBBayes no navegador. Ele usa o mesmo núcleo do programa de
-desktop, então os números são os mesmos. As versões para baixar rodam no seu próprio computador; ainda não há
-login, por isso só aceitam conexões desse computador. A única exceção é a cópia pública abaixo. In English: [The web editor](../user-guide/web-editor.md).
+desktop, então os números são os mesmos. As versões para baixar rodam no seu próprio computador e só aceitam conexões
+dele, sem login, a não ser que você o ligue. Há também uma cópia pública, abaixo. In English: [The web editor](../user-guide/web-editor.md).
 Começando? Veja o tutorial [Sua primeira rede no navegador](tutorial-web.md).
 
 !!! tip "Experimente online"
-    Uma cópia pública roda em <https://web.unbbayes.org>, sem instalar nada. Duas diferenças: qualquer pessoa com o link de
-    uma rede pode abri-la e editá-la, então não coloque nada privado ali, e excluir está desligado.
-    A lista de redes mostra só a galeria, mais as redes que o seu navegador abriu (#1332). Esta cópia conta visitas
+    Uma cópia pública roda em <https://web.unbbayes.org>, sem instalar nada. Se a barra superior tem o botão **Entrar**, as suas
+    redes são privadas: [Visitantes e contas](#visitantes-e-contas) diz o que dá para fazer com e sem uma conta. Se não tem,
+    qualquer pessoa com o link de uma rede pode abri-la e editá-la, então não coloque nada privado ali, e excluir está desligado.
+    A lista de redes nunca mostra as de outros visitantes (#1332). Esta cópia conta visitas
     com o GoatCounter, que não usa cookies: envia só o nome fixo de uma página, nunca o link, o nome ou o conteúdo de uma
     rede. A hospedagem define um cookie técnico, `GAESA` (afinidade de sessão), por 30 dias, e o editor guarda
     as suas redes recentes e quais são suas no armazenamento local deste navegador. As cópias que você roda por conta própria não enviam nada.
@@ -97,12 +98,14 @@ rede, 1000 por padrão).
 - **Exemplos** abre uma cópia da Clínica de tórax (Asia), do Irrigador, da Prospecção de petróleo ou de Alarm.
   Cada visitante recebe uma cópia só sua: o que você informa ou muda nunca aparece para outro visitante
   que abra o mesmo exemplo. Abrir o mesmo exemplo de novo neste navegador reabre a sua cópia enquanto você
-  não a editar, para a lista não se encher de cópias. O link de uma rede continua compartilhado de
-  propósito: quem receber o link abre a mesma rede, porque o id no link é a chave.
+  não a editar, para a lista não se encher de cópias. Onde não há contas, quem receber o link de uma rede
+  abre a mesma rede, porque o id no link é a chave. Onde há, os exemplos ficam na aba **Galeria**, e você
+  [compartilha uma rede](#compartilhar-uma-rede) com um link feito para isso.
 - A lista abaixo mostra as suas redes recentes, das mais novas para as mais antigas, para você
   encontrar uma rede de novo. Em um servidor público ela traz só as redes que este navegador abriu (o título
   diz "Suas redes recentes (neste navegador)"): outro navegador ou aparelho não as mostra. Um servidor que
-  lista as suas redes, como um no seu computador, mostra todas em "Redes neste servidor".
+  lista as suas redes, como um no seu computador, mostra todas em "Redes neste servidor". Onde é possível entrar
+  em uma conta, a lista tem [abas](#suas-redes).
 - **Excluir** apaga uma rede que você criou neste navegador, depois de confirmar. A linha passa a
   oferecer **Restaurar** por alguns dias (7 por padrão). Uma cópia de exemplo que ninguém editou não pode
   ser excluída, porque outras pessoas podem estar com ela aberta.
@@ -251,6 +254,108 @@ Os nós de que um resultado trata ficam destacados no canvas.
 - **Imprimir rede…** (⌘P / Ctrl+P) imprime a rede inteira em fundo branco, ajustada à página; **Imprimir
   tabela…** em Buscar imprime a tabela de um nó.
 
+## Visitantes e contas
+
+Esta parte trata dos servidores em que é possível entrar em uma conta: a barra superior tem o botão **Entrar** na ponta direita. O caminho passo a passo está no
+[passo 11 do tutorial](tutorial-web.md#11-entre-na-sua-conta-e-compartilhe-a-rede). Um servidor que você mesmo roda só tem contas se você
+[ligar o login](web-hosting.md#login-no-seu-próprio-servidor).
+
+### Usar como visitante
+
+Você pode usar o editor sem entrar. Só o navegador que criou a rede de um visitante consegue abri-la: o endereço dela não
+funciona em nenhum outro lugar. Estes são os limites, a não ser que quem opera o servidor os tenha mudado:
+
+| | Como visitante | Com uma conta |
+|---|---|---|
+| Redes ao mesmo tempo | 3 | 200 |
+| Nós em uma rede | 50 | 1000 |
+| Tamanho de um arquivo que você abre | 256 KB | 5 MB |
+| Tamanho das tabelas quando a rede é compilada | 1 milhão de células | 10 milhões de células |
+| Por quanto tempo uma rede fica guardada | 7 dias depois da última edição | até você excluí-la |
+| Compartilhar, e tokens de API | não | sim |
+
+Quando você chega a um limite, uma janela diz qual foi, e nada muda na sua rede. Uma rede excluída não conta, então você pode excluir uma
+para abrir espaço. Se você apagar os cookies do navegador, ou fechar uma janela anônima, não será mais possível abrir as redes que criou ali como visitante.
+
+![A janela depois que um visitante abriu um arquivo grande demais](../assets/user-guide/web-pt/guest-limit.png#only-light)
+![A janela depois que um visitante abriu um arquivo grande demais](../assets/user-guide/web-pt/guest-limit-dark.png#only-dark)
+
+### Entrar e sair
+
+Clique em **Entrar** e escolha Google, GitHub ou o que mais o servidor oferecer. O UnBBayes guarda o seu nome e um identificador de lá, sem o seu
+e-mail e sem nenhuma senha. Se você criou redes como visitante, uma janela pergunta quais **manter**. Essas passam para a sua conta.
+As outras ficam para trás: você não consegue abri-las com a conta aberta, e elas são excluídas 7 dias depois da última edição. **Manter…**, na
+página inicial, pergunta de novo.
+
+O botão com o seu nome abre o menu da conta, com **Sair** no fim. Sua conta fica aberta por até 90 dias, ou até você passar 14 dias sem
+usar o editor. Se a sessão terminar enquanto você edita, o editor avisa. As alterações que ainda não tinham sido salvas ficam naquele navegador por 30 dias
+e são salvas quando você entra com a mesma conta.
+
+### Suas redes
+
+A página inicial tem três abas:
+
+- **Minhas redes** tem as redes que são suas. Digite em **Buscar nas minhas redes** para achar uma pelo nome. **Compartilhar** e **Excluir** ficam na linha
+  dela. Uma rede excluída continua na lista com **Restaurar** e o dia em que some, por padrão 7 dias depois. Enquanto está excluída, as pessoas com quem
+  você a compartilhou não conseguem abri-la.
+- **Compartilhadas comigo** tem as redes de outras pessoas em que você participa, com o nome do dono e o que você pode fazer.
+- **Galeria** tem os exemplos.
+
+Abaixo das suas redes, **Abertas neste navegador** lista as redes que você abriu por um link sem participar. Só aquele navegador conhece essa
+lista, e **Limpar lista…** a esvazia.
+
+### Compartilhar uma rede
+
+Uma rede da sua conta é privada até você compartilhá-la. Só o dono pode fazer isso. Clique em **Compartilhar** na barra superior do editor, ou na
+linha da rede na página inicial.
+
+![A janela Compartilhar: um link, e Bruno, que participa](../assets/user-guide/web-pt/share.png#only-light)
+![A janela Compartilhar: um link, e Bruno, que participa](../assets/user-guide/web-pt/share-dark.png#only-dark)
+
+- **Links.** Escolha **Pode ver** ou **Pode editar** e quando o link termina, e clique em **Novo link**. Copie-o na hora, porque ele só aparece desta
+  vez. Quem tiver o link abre a rede sem entrar em uma conta, então mande-o só para quem deve ver. Uma rede pode ter 20 links.
+- **Pessoas.** Quem abriu um link e entrou em uma conta pode clicar em **Participar**. A pessoa passa a aparecer aqui, e a rede continua
+  aberta para ela quando o link termina. Você pode mudar o que cada pessoa pode fazer, ou usar **Remover**.
+- **Para impedir que alguém volte,** revogue os links que a pessoa possa ter *e* remova-a em **Pessoas**. **Revogar** para o link na hora, para todos
+  que o abriram, mas quem participa continua. Alguém que você removeu pode voltar com um link que ainda funciona.
+- **Só leitura.** Quem só pode ver enxerga as crenças e as tabelas, mas não pode informar evidências. **Só leitura**, na barra superior, tem **Abrir
+  uma cópia**: a cópia é da pessoa, sem as evidências, e a original fica como está.
+
+Todos que estão com a rede aberta veem cada mudança na hora, inclusive as evidências.
+
+### Sua conta
+
+**Conta e formas de entrar**, no menu da conta, tem três partes:
+
+![A página da conta](../assets/user-guide/web-pt/account.png#only-light)
+![A página da conta](../assets/user-guide/web-pt/account-dark.png#only-dark)
+
+- **Nome:** o que as pessoas com quem você compartilha veem.
+- **Formas de entrar:** vincule uma segunda. Se você perder a conta do Google ou do GitHub e não tiver outra forma de entrar, ninguém poderá abrir a
+  sua conta do UnBBayes para você.
+- **Sessões:** **Sair de todos os lugares** encerra a sessão neste navegador e em todos os outros. Os tokens de API continuam funcionando até você revogá-los.
+
+### Tokens de API
+
+Com um token, um script ou o cliente Python trabalha com as suas redes em seu nome, sem o seu navegador. Escolha **Tokens de API** no menu da conta, dê um
+nome ao token, escolha o que ele pode fazer (**read**, ou também **write**) e quando expira, e clique em **Criar token**. Ele só aparece uma vez.
+
+![Criando um token](../assets/user-guide/web-pt/tokens.png#only-light)
+![Criando um token](../assets/user-guide/web-pt/tokens-dark.png#only-dark)
+
+Guarde-o como uma senha: ponha-o na variável de ambiente `UNBBAYES_TOKEN`, nunca em um notebook ou em um arquivo que você compartilha. Um script o envia como
+`Authorization: Bearer <token>` para `/api/v1`. **Revogar** encerra um token na hora. Uma conta pode ter 20, cada um por no máximo um ano.
+
+### Redes de antes das contas
+
+As redes que um servidor já tinha antes de ter contas ainda não são de ninguém. Quem tiver o link pode abri-las e editá-las até a data que aparece na linha
+acima do canvas. A cópia pública dá 90 dias.
+
+- **Você a criou, neste navegador:** entre e clique em **Reivindicar**. A rede passa a ser privada e sua, e o link antigo deixa de funcionar para os outros.
+- **Você só tem o link:** entre e clique em **Salvar uma cópia na minha conta**. A cópia não tem as evidências.
+
+Depois da data o link para de funcionar, e uma rede que ninguém reivindicou é excluída 7 dias depois.
+
 ## Privacidade
 
 O que a cópia pública em <https://web.unbbayes.org> conta e guarda (a página inicial aponta para cá). As cópias que você roda por conta própria não enviam nada.
@@ -258,24 +363,26 @@ O que a cópia pública em <https://web.unbbayes.org> conta e guarda (a página 
 - **Contagem de visitas.** O GoatCounter conta visualizações de página. O GoatCounter não define cookie e recebe só o nome fixo de uma página: nunca o link, o nome ou o conteúdo de uma rede.
 - **Um cookie técnico.** A hospedagem (Google Cloud Run) define o `GAESA`, para afinidade de sessão, por cerca de 30 dias. Ele não carrega informação sobre você.
 - **O armazenamento do seu navegador.** Suas redes recentes, as chaves para editar as que você criou, as suas cópias dos exemplos e as suas preferências de exibição (tema, painéis) ficam guardadas só no armazenamento local deste navegador; o seu nome de autor do histórico de edições fica no armazenamento de sessão da aba. Nada disso é enviado para outro lugar.
+- **Onde é possível entrar em uma conta,** o servidor também define os cookies de que precisa para manter a sua conta aberta, abrir as suas redes de visitante e proteger formulários. O que uma conta guarda, e por quanto
+  tempo, está no **Aviso de privacidade** do site. A janela para entrar e o menu da conta apontam para ele.
 
 ## Limitações conhecidas
 
 - **Nós contínuos são só para leitura:** uma rede com nós contínuos abre e mostra a distribuição de cada nó, mas o
   editor web ainda não altera esses nós nem calcula crenças para essa rede; use o programa de desktop.
-- **API REST v1 na cópia pública:** desligada até existir login (Web 1.2.0). Rode o seu próprio servidor para usá-la;
-  até lá, todo chamador REST é o mesmo autor anônimo, `rest`.
+- **API REST v1 na cópia pública:** só enquanto o login estiver ligado lá, com um [token de API](#tokens-de-api). Em um servidor sem
+  login, todo chamador REST é o mesmo autor anônimo, `rest`.
 - **Ainda não está no editor web:** aprendizagem a partir de dados e os plug-ins (MEBN, OOBN, MSBN, PRM e
   outros) só existem no programa de desktop. O plano da primeira versão, e o que ainda falta em relação ao
   desktop, está na [issue #974](https://github.com/UnBBayes/unbbayes/issues/974).
-- **Sem login e limites de segurança:** veja abaixo.
+- **Servidores sem login e limites de segurança:** veja abaixo.
 
 ## Limites de segurança
 
-Não há login. Rode no seu próprio computador, ou em uma rede privada em que você confie: quem alcança o
-servidor pode ler, alterar e apagar todas as redes. O jar e o arquivo compose só escutam em `127.0.0.1`.
-A exceção é a cópia pública (**Experimente online**, no começo desta página): também sem login,
-qualquer pessoa com o link de uma rede pode abri-la e editá-la; lá, excluir está desligado e cada
+Um servidor sem login (o padrão) deve rodar no seu próprio computador, ou em uma rede privada em que você confie: quem alcança o
+servidor pode ler e alterar todas as redes. Para deixar outras pessoas entrarem, [ligue o login](web-hosting.md#login-no-seu-próprio-servidor). O jar e o arquivo compose só escutam em `127.0.0.1`.
+A exceção é a cópia pública (**Experimente online**, no começo desta página): enquanto ela não tem login,
+qualquer pessoa com o link de uma rede pode abri-la e editá-la, e excluir está desligado lá. Cada
 conexão de internet tem no máximo 60 editores abertos e 60 redes novas em seguida, depois 10 por minuto. A lista de redes mostra só modelos
 selecionados da galeria, nenhum ainda (`UNBBAYES_WEB_LIST_NETWORKS=gallery`, desde a Web 1.0.0-rc5): ninguém acha as suas
 redes pela lista, mas o link ainda abre a rede. Se você opera um servidor que outras pessoas alcançam, configure
@@ -293,6 +400,7 @@ cliente que o esgote. Os limites (com o padrão) são propriedades `unbbayes.web
 | `address.edits-per-second` / `address.edit-burst` | 100 / 300 | a mesma resposta, para todas as pessoas sem conta atrás de um endereço, juntas (desde a Web 1.2.0) |
 | `connections-per-client` | 10 | editores abertos por pessoa: a conexão é fechada (4429) com o motivo |
 | `connections-per-address` | 60 | editores abertos de todas as pessoas atrás de um endereço, juntas, com ou sem conta: fechada com 4430 (desde a Web 1.2.0) |
+| `connections` | 180 | editores abertos no servidor inteiro: fechada com 4431 (desde a Web 1.2.0). Se a hospedagem limita quantas requisições entram ao mesmo tempo, deixe este número abaixo do dela, porque cada editor aberto é uma: assim as páginas ainda abrem quando não há lugar para mais um editor |
 | `ops-per-network` | 20 000 | a edição é recusada (`op_limit`): exporte e importe como nova rede |
 | `storage-bytes` | 1 GB | criar e editar são recusados (`storage_limit`) |
 | `body-bytes` | 1 MB | `413`; o envio de arquivo continua em 5 MB |
@@ -310,7 +418,7 @@ podem ser forjados). Isso supõe um único proxy confiável na frente. O servido
 `unbbayes.web.allow-remote=true` (a imagem Docker já define isso, e o `compose.yaml` publica a porta só em
 `127.0.0.1`). Detalhes em inglês: `docs/developer/web-limits.md`.
 
-**Excluir redes** (#1261, #1283). Ainda não há login: só o navegador que criou uma rede pode excluí-la, e
+**Excluir redes** (#1261, #1283). Sem login, só o navegador que criou uma rede pode excluí-la, e
 uma rede excluída pode ser restaurada por 7 dias (`unbbayes.web.delete.retention`); depois disso some de
 vez. Uma cópia de exemplo que ninguém editou não pode ser excluída.
 

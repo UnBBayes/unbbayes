@@ -21,7 +21,7 @@ spec:
         run.googleapis.com/cpu-throttling: "true"
         run.googleapis.com/startup-cpu-boost: "true"
     spec:
-      containerConcurrency: 200   # each open editor holds one; room for three classes of 60, the limit per address (#3592). Only for Web 1.2.0 and later: 80 before
+      containerConcurrency: 200   # each open editor holds one; keep it above unbbayes.web.limits.connections, 180 (#3592). Only for Web 1.2.0 and later: 80 before
       timeoutSeconds: 3600        # WebSockets last up to 60 minutes; the editor reconnects
       containers:
         - image: ${IMAGE}
