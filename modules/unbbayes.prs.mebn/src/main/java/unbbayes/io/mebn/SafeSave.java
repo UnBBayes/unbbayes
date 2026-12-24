@@ -10,6 +10,7 @@ import java.nio.file.StandardCopyOption;
 import java.nio.file.attribute.PosixFilePermission;
 import java.text.MessageFormat;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -24,8 +25,8 @@ import unbbayes.util.ResourceController;
  * <p>
  * The files are written to a new folder beside the target, under their real names, because X.ubf says the name of its X.owl.
  * Only when all of them are complete do they replace the old ones, and the target itself comes last. If one can't be
- * replaced, those that were are put back; an old file that can't be put back stays in the new folder, and the message says
- * where. The core's AtomicFileWrite does this for one file, and isn't public.
+ * replaced, for example because another program has it open on Windows, those that were are put back, and the message names
+ * the file in the way. An old file that can't be put back stays in the new folder, and the message says where. The core's AtomicFileWrite does this for one file, and isn't public.
  */
 final class SafeSave {
 
@@ -44,12 +45,15 @@ final class SafeSave {
 		private static final long serialVersionUID = 1L;
 
 		OldFilesKeptException(List<String> names, Path folder, Exception cause) {
-			super(MessageFormat.format(ResourceController.newInstance().getBundle(IoMebnResources.class.getName())
-					.getString("OldFilesKept"), String.join(", ", names), folder), cause);
+			super(text("OldFilesKept", String.join(", ", names), folder), cause);
 		}
 	}
 
 	private SafeSave() {
+	}
+
+	private static String text(String key, Object... values) {
+		return MessageFormat.format(ResourceController.newInstance().getBundle(IoMebnResources.class.getName()).getString(key), values);
 	}
 
 	/**
@@ -104,7 +108,11 @@ final class SafeSave {
 				if (!Files.isRegularFile(destination) || !Files.isWritable(destination)) {
 					throw new FileNotFoundException(destination + " (it cannot be written)");
 				}
-				Files.copy(destination, old.resolve(name), StandardCopyOption.COPY_ATTRIBUTES);
+				try {
+					Files.copy(destination, old.resolve(name), StandardCopyOption.COPY_ATTRIBUTES);
+				} catch (IOException e) { // on Windows, another program can keep a file from being read, too
+					throw new IOException(text("FileNotReplaced", name), e);
+				}
 				keepPermissions(destination, written.resolve(name));
 			}
 		}
@@ -126,19 +134,26 @@ final class SafeSave {
 			if (!kept.isEmpty()) {
 				throw new OldFilesKeptException(kept, old, e);
 			}
+			String refused = replaced.get(replaced.size() - 1);
+			if (e instanceof IOException && Files.exists(written.resolve(refused)) && Files.exists(folder.resolve(refused))) {
+				throw new IOException(text("FileNotReplaced", refused), e);
+			}
 			throw e;
 		}
 	}
 
 	/**
-	 * Puts one old file back, or takes a new one away where there was none.
+	 * Puts one old file back, or takes a new one away where there was none. An old file that never left its place is left
+	 * alone: what kept it from being replaced would keep it from being put back, too.
 	 * @return false if there is an old file that couldn't be put back
 	 */
 	private static boolean undo(Path old, Path written, Path folder, String name, Mover mover, Exception cause) {
 		boolean hadOld = Files.exists(old);
 		try {
 			Path destination = destination(folder, name);
-			if (hadOld) {
+			if (hadOld && sameContent(old, destination)) {
+				old.toFile().delete();
+			} else if (hadOld) {
 				mover.move(old, destination);
 			} else if (!Files.exists(written)) { // it had been moved
 				Files.deleteIfExists(destination);
@@ -147,6 +162,15 @@ final class SafeSave {
 		} catch (IOException | RuntimeException e) {
 			cause.addSuppressed(e);
 			return !hadOld;
+		}
+	}
+
+	/** @return whether both files can be read and have the same bytes */
+	private static boolean sameContent(Path one, Path other) {
+		try {
+			return Files.size(one) == Files.size(other) && Arrays.equals(Files.readAllBytes(one), Files.readAllBytes(other));
+		} catch (IOException e) {
+			return false;
 		}
 	}
 
