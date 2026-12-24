@@ -257,6 +257,12 @@ public class AssistantPanel extends JPanel {
 	// chat card
 	private final JCheckBox askFirstBox = new JCheckBox();
 	private final JLabel modelLabel = new JLabel();
+	/** The row of {@link #modelLabel}. */
+	private final JPanel modelRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+	/** What {@link #modelLabel} says after the model's name, with its separator; empty while it isn't known. */
+	private String modelPlace = "";
+	/** The tooltip of {@link #modelLabel} when all of it fits. */
+	private String modelTooltip;
 	/** The longest name of a computer in {@link #modelLabel}, in characters. */
 	private static final int HOST_LENGTH = 28;
 	private final JEditorPane conversation = new JEditorPane();
@@ -709,14 +715,19 @@ public class AssistantPanel extends JPanel {
 		JPanel panel = new JPanel(new BorderLayout(0, 8));
 		panel.setBorder(BorderFactory.createEmptyBorder(8, 10, 10, 10));
 
-		// one compact row: the model as a pill (the service in its tooltip), then two quiet buttons
-		JPanel header = new JPanel(new BorderLayout(6, 0));
+		// the model and where it runs as a pill on its own row, so the place is never cut (#3475), then quiet buttons
+		JPanel header = new JPanel(new BorderLayout(0, 4));
 		modelLabel.setBorder(BorderFactory.createEmptyBorder(3, 10, 3, 10));
 		modelLabel.setOpaque(true);
 		modelLabel.putClientProperty(FlatClientProperties.STYLE, "arc: 999");
-		JPanel pill = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
-		pill.add(new RoundedLabelHolder(modelLabel));
-		header.add(pill, BorderLayout.CENTER);
+		modelRow.add(new RoundedLabelHolder(modelLabel));
+		modelRow.addComponentListener(new java.awt.event.ComponentAdapter() {
+			@Override
+			public void componentResized(java.awt.event.ComponentEvent e) {
+				fitModelLine();
+			}
+		});
+		header.add(modelRow, BorderLayout.NORTH);
 		JPanel headerButtons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 2, 0));
 		JButton newChat = quietButton(text("newChat"));
 		newChat.addActionListener(e -> newChat());
@@ -725,7 +736,7 @@ public class AssistantPanel extends JPanel {
 		lessons.addActionListener(e -> showLessons());
 		JButton setup = quietButton(text("settings"));
 		setup.addActionListener(e -> showSetup());
-		// an icon, not a word: the header is already full and the model's name must stay readable
+		// an icon, not a word: the row of buttons is already full
 		JButton save = saveButton;
 		save.setIcon(unbbayes.gui.SvgIcons.lucide("save"));
 		save.setToolTipText(text("saveChatHint"));
@@ -752,7 +763,7 @@ public class AssistantPanel extends JPanel {
 		headerButtons.add(dockButton);
 		headerButtons.add(setup);
 		headerButtons.add(closeButton);
-		header.add(headerButtons, BorderLayout.EAST);
+		header.add(headerButtons, BorderLayout.CENTER);
 		panel.add(header, BorderLayout.NORTH);
 
 		conversation.setContentType("text/html");
@@ -1001,9 +1012,26 @@ public class AssistantPanel extends JPanel {
 			// nothing until its list was asked for, which takes a moment
 			where = modelLists.containsKey(ServerAddress.server(url)) ? text("notKnownWhere") : null;
 		}
-		String line = settings.getModel() + (where == null ? "" : " · " + where);
-		modelLabel.setText(line);
-		modelLabel.setToolTipText(tooltip == null ? line : tooltip); // the line itself is cut in a narrow window
+		modelPlace = where == null ? "" : " · " + where;
+		modelTooltip = tooltip;
+		modelLabel.getAccessibleContext().setAccessibleName(settings.getModel() + modelPlace);
+		fitModelLine();
+	}
+
+	/** Cuts the model's name if the line is too long for its row, and never the place; the tooltip then has it all (#3475). */
+	private void fitModelLine() {
+		String name = settings.getModel() == null ? "" : settings.getModel();
+		String line = name + modelPlace;
+		int room = modelRow.getWidth() - modelLabel.getInsets().left - modelLabel.getInsets().right;
+		java.awt.FontMetrics metrics = modelLabel.getFontMetrics(modelLabel.getFont());
+		String shown = line;
+		if (modelRow.getWidth() > 0) { // laid out already
+			for (int i = name.length() - 1; i >= 0 && metrics.stringWidth(shown) > room; i--) {
+				shown = name.substring(0, i) + "…" + modelPlace;
+			}
+		}
+		modelLabel.setText(shown);
+		modelLabel.setToolTipText(modelTooltip == null || !shown.equals(line) ? line : modelTooltip);
 	}
 
 	/** Asks the chat's Ollama for its list of models, not on the Swing thread, and then says where the model runs. */
@@ -2775,6 +2803,12 @@ public class AssistantPanel extends JPanel {
 	/** For tests: the address field of the setup screen. */
 	JTextField urlFieldForTest() {
 		return urlField;
+	}
+
+	/** For tests: fits the chat's line into a row this wide. */
+	void fitModelLineForTest(int width) {
+		modelRow.setSize(width, 24);
+		fitModelLine();
 	}
 
 	/** For tests: the line in the chat with the model's name and where it runs, once Ollama was asked. */

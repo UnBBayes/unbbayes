@@ -634,7 +634,7 @@ public class AssistantScreenshots {
 		model.text(pt ? "Montei **Sprinkler** com 3 nós e compilei. As barras na janela são as crenças sem "
 				+ "evidência.\n\n**O que preenchi** (estimativas minhas, não dados; mude qualquer uma):\n\n"
 				+ "- Rain: 20% yes\n- Sprinkler: 30% on\n"
-				+ "- WetGrass: 99% yes com Rain e Sprinkler on, 80% só com Rain, 90% só com o Sprinkler, "
+				+ "- WetGrass: 99% yes com Rain e Sprinkler on, 90% só com Rain, 80% só com o Sprinkler, "
 				+ "5% sem nenhum dos dois\n\n"
 				+ "Experimente: na árvore de evidências à esquerda, clique duas vezes em **yes** sob WetGrass, "
 				+ "depois em **Propagar as evidências**, e veja Rain e Sprinkler mudarem.\n\n"
@@ -642,7 +642,7 @@ public class AssistantScreenshots {
 				: "I built **Sprinkler** with 3 nodes and compiled it. The bars in the window are the beliefs "
 				+ "with no evidence.\n\n**What I filled in** (my estimates, not data; change any of them):\n\n"
 				+ "- Rain: 20% yes\n- Sprinkler: 30% on\n"
-				+ "- WetGrass: 99% yes if Rain and Sprinkler on, 80% if only Rain, 90% if only the Sprinkler, "
+				+ "- WetGrass: 99% yes if Rain and Sprinkler on, 90% if only Rain, 80% if only the Sprinkler, "
 				+ "5% if neither\n\n"
 				+ "Try it: in the evidence tree on the left, double-click **yes** under WetGrass, then click "
 				+ "**Propagate evidence**, and watch Rain and Sprinkler move.\n\n"
@@ -653,9 +653,7 @@ public class AssistantScreenshots {
 		ask(assistant.getPanel(), pt ? "Monte uma rede para o porquê de a grama estar molhada: chuva ou o irrigador."
 				: "Build me a network for why the grass is wet: rain or the sprinkler.");
 		Thread.sleep(300);
-		SwingUtilities.invokeAndWait(assistant.getPanel()::scrollToLastQuestion);
-		Thread.sleep(200);
-		capture(frame, assistant, file);
+		capture(frame, assistant, file, false); // the answer, with the estimates that the guide points at (#3355)
 		capture(frame, assistant, null);
 	}
 

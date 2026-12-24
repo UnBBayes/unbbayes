@@ -109,6 +109,9 @@ Na primeira vez, escolha o serviço:
   Reino Unido, uma chave paga;
 - outro serviço, com uma chave paga.
 
+O Ollama também pode usar um modelo em outro computador ou um dos modelos dele na nuvem. Nesse caso, a sua rede e as
+suas perguntas vão para lá, e a tela de configuração diz para onde.
+
 O UnBBayes seleciona o Ollama quando ele está rodando com um modelo. Ele nunca escolhe o llama3.2, que é pequeno
 demais para montar redes. Sem um modelo, nenhum serviço vem selecionado: o UnBBayes
 nunca escolhe por você um serviço na nuvem.

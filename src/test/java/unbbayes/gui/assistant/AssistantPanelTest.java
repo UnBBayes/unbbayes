@@ -368,6 +368,33 @@ public class AssistantPanelTest {
 		assertEquals("qwen3:8b · on this computer", panel.modelLabelForTest().getText());
 	}
 
+	/** In a narrow window the model's name is cut, never the place, and the tooltip has the whole line (#3475). */
+	@Test
+	public void aNarrowWindowCutsTheModelsNameAndNotThePlace() throws Exception {
+		model.cloudModel = "a-model-with-a-rather-long-name:120b-instruct-cloud";
+		model.ollamaModels = Arrays.asList(model.cloudModel);
+		File settings = folder.newFolder();
+		AssistantSettings saved = AssistantSettings.of(Provider.OLLAMA, null);
+		saved.setModel(model.cloudModel);
+		saved.save(settings);
+		AssistantPanel panel = panel(settings);
+		javax.swing.JLabel line = panel.modelLabelForTest();
+		String all = model.cloudModel + " · on Ollama's servers";
+		SwingUtilities.invokeAndWait(() -> {
+			for (int width : new int[] { 1200, 300, 1200 }) {
+				panel.fitModelLineForTest(width);
+				if (width == 1200) {
+					assertEquals(all, line.getText());
+				} else {
+					assertTrue(line.getText(), line.getText().matches("a-model.*… · on Ollama's servers"));
+					assertTrue(line.getPreferredSize().width <= width);
+					assertEquals(all, line.getToolTipText());
+				}
+				assertEquals("a screen reader gets all of it", all, line.getAccessibleContext().getAccessibleName());
+			}
+		});
+	}
+
 	/** Both of Google's rules show whenever Gemini is selected, before a key can be saved (#2906). */
 	@Test
 	public void geminiShowsGooglesRulesBeforeAKeyIsSaved() throws Exception {

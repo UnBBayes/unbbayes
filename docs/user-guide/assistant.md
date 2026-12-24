@@ -72,6 +72,9 @@ The first time, pick the model service:
 | **Google Gemini** | your own key: free tier or paid; in the European Economic Area, Switzerland and the United Kingdom, a paid key | Google |
 | **OpenAI**, **Anthropic** or another compatible service | your paid key | that service |
 
+Ollama can also use a model on another computer, or one of its cloud models. Then your network and questions go
+there, and the set-up says where.
+
 UnBBayes selects Ollama when it's running and has a model. To install one, run
 `ollama pull qwen3.5:9b` in a terminal (about 7 GB to download). [How much memory a
 model takes](#how-much-memory-a-model-takes) has the numbers. In our
