@@ -19,7 +19,7 @@ import urllib.error
 import urllib.request
 
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-NAME = "ub-migration-trial"
+NAME = f"ub-migration-trial-{os.getpid()}"  # its own, so that two trials at once leave each other alone
 PASSWORD = "trial"  # of a database that lives for a few minutes, on a network of its own
 # what may differ between two answers about the same network: words, caches and the undo of one server's memory
 VOLATILE = {"compiled", "compiledNow", "undo", "redo", "notes", "dataNotice", "file", "allTablesSet"}
@@ -30,6 +30,11 @@ def sh(*command, stdin=None):
     if done.returncode:
         raise SystemExit(f"{' '.join(command[:4])} ... failed:\n{done.stderr or done.stdout}")
     return done.stdout.strip()
+
+
+def logs(container, *options):
+    """What a container wrote, errors of java itself too, which docker answers on the other stream."""
+    return subprocess.run(["docker", "logs", *options, container], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True).stdout
 
 
 def sql(statement):
@@ -71,12 +76,14 @@ class Server:
                 self.call("GET", "/actuator/health/readiness")
                 return self
             except (OSError, AssertionError):  # not listening yet, or 503 while it starts
+                if sh("docker", "inspect", "-f", "{{.State.Running}}", self.name) != "true":
+                    break
                 time.sleep(1)
-        raise SystemExit(f"{self.label} did not start:\n" + sh("docker", "logs", "--tail", "40", self.name))
+        raise SystemExit(f"{self.label} did not start:\n" + logs(self.name, "--tail", "40"))
 
     def stop(self):
         sh("docker", "stop", "-t", "20", self.name)
-        self.log = sh("docker", "logs", self.name)
+        self.log = logs(self.name)
         sh("docker", "rm", self.name)
 
     def call(self, method, path, body=None, headers=None, raw=None):
@@ -219,6 +226,15 @@ def trial(live, following, wait):
     same("after rolling back, the live version opens all of them, with the same beliefs", seen, {n: live.read(n) for n in seen})
     live.node(newest, "Back", 300)
     check("  and edits a network that the next version made", len(live.read(newest)["data"]["nodes"]) == 5)
+
+    # its timed job, now alone, removes for good what was deleted more than 7 days ago; nothing in the new schema may stop that
+    sql(f"UPDATE network SET deleted_at = now() - interval '8 days' WHERE id = '{copy}';")
+    before = {t: [r for r in rows if copy not in r] for t, rows in tables().items()}
+    end = time.monotonic() + wait
+    while sql(f"SELECT count(*) FROM network WHERE id = '{copy}';") != "0" and time.monotonic() < end:
+        time.sleep(2)
+    after = tables()
+    check("  and removes a network of the next version that was deleted 8 days ago, and nothing else", before == after, str(lost(before, after)))
     live.stop()
     for server in (live, following):
         errors = [line for line in server.log.splitlines() if " ERROR " in line]
@@ -232,13 +248,14 @@ def main():
     parser.add_argument("--wait", type=int, default=75, help="seconds for the timed jobs: they first run after 60 (default 75)")
     parser.add_argument("--port", type=int, default=18120, help="the first of two free local ports (default 18120)")
     options = parser.parse_args()
+    if options.next.endswith(".jar") and not os.path.isfile(options.next):
+        parser.error(f"there is no file {options.next}")  # docker would make an empty folder there
 
     def clean():
         for part in ("live", "next", "db"):
             subprocess.run(["docker", "rm", "-f", "-v", f"{NAME}-{part}"], capture_output=True)
         subprocess.run(["docker", "network", "rm", NAME], capture_output=True)
 
-    clean()  # what an interrupted trial left
     try:
         sh("docker", "network", "create", NAME)
         sh("docker", "run", "-d", "--name", f"{NAME}-db", "--network", NAME, "-e", "POSTGRES_USER=unbbayes", "-e", "POSTGRES_DB=unbbayes",

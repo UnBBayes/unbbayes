@@ -233,7 +233,7 @@ git diff --name-only --diff-filter=A web-v1.1.0 HEAD -- web/server/src/main/reso
 
 If it prints nothing, only the go is needed. Otherwise:
 
-1. **Try both versions on one database,** with the image that is live and the one to come. It takes about two minutes, needs Docker, and uses an
+1. **Try both versions on one database,** with the image that is live and the one to come. It takes about three minutes, needs Docker, and uses an
    empty database that it deletes again. It ends with `The live version works on the new schema, and so does going back.`
 
     ```bash
@@ -242,7 +242,7 @@ If it prints nothing, only the go is needed. Otherwise:
 
 2. **Ask for the go.** Rommel's go for such a preview says that it changes the live database, and names the migrations, for example "V3 to V9".
 3. **Rommel makes the restore point,** right before the preview. No agent signs in to Neon or handles the database password. In the Neon console:
-   the project, **Backup & restore**, **Create snapshot**. The free plan keeps one snapshot made by hand, so an older one has to go first. It has no end
+   the project, **Backup & restore**, turn on **Enhanced view** (without it the older page shows, which has no snapshots), **Create snapshot**. The free plan keeps one snapshot made by hand, so an older one has to go first. It has no end
    date unless you set one. Write its time on the release issue.
 4. **Start the preview,** with `LIVE_DATABASE=1`.
 
@@ -262,7 +262,7 @@ database as it is and don't promote. A restore is for data that was damaged, bec
     ```
 
     If the new version has the traffic already, [roll back](#roll-back) first.
-2. **Look before you replace.** In the Neon console, at the snapshot: **Restore**, **Multi-step restore**. It makes a new branch and leaves the live one alone.
+2. **Look before you replace.** In the Neon console, **Backup & restore** with **Enhanced view** on, at the snapshot: **Restore**, **Multi-step restore**. It makes a new branch and leaves the live one alone.
    Compare the two in the SQL Editor. If only a few networks are damaged, copying those back loses less.
 3. **Restore.** At the snapshot: **Restore**, **One-step restore**. Neon says that the connection string stays the same, so the service needs no new setting.
    Neon keeps the state from before as a branch with `(old)` in its name.
@@ -290,10 +290,13 @@ With sign-in off, 1.2.0 has one timed job that changes stored data: every minute
 ### A migration only adds
 
 - It adds tables, columns, indexes or constraints that every row of the older version fits. A new column has a default or may be empty, because the older version goes on
-  inserting rows without it. `MigrationsOnlyAddTest` reads the SQL and fails on anything else.
+  inserting rows without it.
+- `MigrationsOnlyAddTest` knows the few forms that are always safe: a new table, a new column, an index. It fails on every other statement. It can't judge
+  a `CHECK` or a unique constraint on a table that exists already, so those need an entry in the test's list, with the reason why the older version's rows fit.
+- A new table that points to an older one says `ON DELETE CASCADE` or `SET NULL`. Otherwise the older version could no longer remove the row it points to.
 - The version that is live must work on the new schema, and on what the new version wrote. The trial above tests both, and it is what makes a rollback possible.
 - **Removing or renaming takes two releases.** The first one stops using the old name. The second removes it, once the first is live and
-  nobody would go back further. That second migration needs an exception in the test, with the issue's number.
+  nobody would go back further. That second migration needs an entry in the test's list too, with the issue's number.
 
 ## Roll back
 
