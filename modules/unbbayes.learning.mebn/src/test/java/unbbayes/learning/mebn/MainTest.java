@@ -181,14 +181,59 @@ public class MainTest {
 		}
 		assertTrue(big != null);
 		File posteriors = new File(tmp.getRoot(), "big.json");
-		Run q = run("query", res("world-big", "theory.json"), res("world-big", "roundtrip.json"), "--node", "A2", "--entity", "T0x1",
-				"--observe", "A0,A1", "--out", posteriors.getPath());
+		// the MEBN plug-in's counting chains (#2593) would build it, see theSameQueryBuildsWithTheEnginesCountingChains
+		String before = System.setProperty(COUNTING_CHAINS, "off");
+		Run q;
+		try {
+			q = run("query", res("world-big", "theory.json"), res("world-big", "roundtrip.json"), "--node", "A2", "--entity", "T0x1",
+					"--observe", "A0,A1", "--out", posteriors.getPath());
+		} finally {
+			restore(COUNTING_CHAINS, before);
+		}
 		assertEquals(q.err, 0, q.code);
 		JSONObject got = new JSONObject(new String(Files.readAllBytes(posteriors.toPath()), StandardCharsets.UTF_8)).getJSONArray("queries")
 				.getJSONObject(0);
 		assertEquals(false, got.getBoolean("built"));
 		String error = got.getString("error"); // #2496: names the real cause (heap or 2^31), never the exporter's 2^20 guard
 		assertTrue(error, error.contains("too large") && error.contains("UnBBayes") && !error.contains("2^20"));
+	}
+
+	/** The MEBN plug-in's property that turns its counting chains on and off (#2593). */
+	private static final String COUNTING_CHAINS = "unbbayes.mebn.countingChains";
+
+	private static void restore(String key, String value) {
+		if (value == null) {
+			System.clearProperty(key);
+		} else {
+			System.setProperty(key, value);
+		}
+	}
+
+	/**
+	 * #2593: the MEBN plug-in builds counting chains itself where a table is over its budget, so the query that
+	 * {@link #aQueryTheEngineCannotBuildIsListedNotAnError()} could not build is answered, and as with the exporter's own chain.
+	 */
+	@Test
+	public void theSameQueryBuildsWithTheEnginesCountingChains() throws Exception {
+		org.json.JSONArray engine = probabilitiesOfTheBigQuery("engine.json");
+		org.json.JSONArray exporter = probabilitiesOfTheBigQuery("exporter.json", "--any-as", "chain");
+		assertEquals(exporter.length(), engine.length());
+		for (int i = 0; i < engine.length(); i++) {
+			assertEquals("state " + i, exporter.getDouble(i), engine.getDouble(i), 1e-6);
+		}
+	}
+
+	private org.json.JSONArray probabilitiesOfTheBigQuery(String file, String... more) throws Exception {
+		File posteriors = new File(tmp.getRoot(), file);
+		java.util.List<String> args = new java.util.ArrayList<String>(java.util.Arrays.asList("query", res("world-big", "theory.json"),
+				res("world-big", "roundtrip.json"), "--node", "A2", "--entity", "T0x1", "--observe", "A0,A1", "--out", posteriors.getPath()));
+		args.addAll(java.util.Arrays.asList(more));
+		Run q = run(args.toArray(new String[0]));
+		assertEquals(q.err, 0, q.code);
+		JSONObject got = new JSONObject(new String(Files.readAllBytes(posteriors.toPath()), StandardCharsets.UTF_8)).getJSONArray("queries")
+				.getJSONObject(0);
+		assertTrue(got.toString(), got.getBoolean("built"));
+		return got.getJSONArray("probabilities");
 	}
 
 	@Test

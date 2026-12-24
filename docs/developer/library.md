@@ -87,7 +87,13 @@ questions, so on models of that size or larger set `maxCells` as the guard, sinc
 thread. With the cap, a node whose own table passes it is refused before the tables are filled; the largest clique is
 checked after the build. Without a cap the engine's own budgets still apply (#2592): a node's table may have at most
 the heap over 2,048 bytes a cell (`Runtime.maxMemory() / 2048`, and at least 1,048,576 cells) and the estimated junction tree at most 100,000,000, both checked before any table is built, and
-`maxCells` replaces the first. Over a budget the call fails with `CELL_CAP_EXCEEDED`, naming the node or clique. The
+`maxCells` replaces the first. Over a budget the call fails with `CELL_CAP_EXCEEDED`, naming the node or clique. From MEBN 1.24.0
+a node over the table budget can get a chain of small tables instead, with the same answer, if all the conditions of its script
+are over the same variables (#2593); otherwise the message also says why it has none. The network then has helper nodes, which
+are not nodes of the model: `Result.getSsbnNodes()` doesn't count them, `getHelperNodes()` and `helperNodes` in the JSON (only
+if there are any) do, `NodeTable.isHelper()` marks their tables, and `SSBN.getHelperNodes()` gives them to code that reads the
+network. `SSBNNode.getParents()` still gives the parents of the model. The property `unbbayes.mebn.countingChains=off` turns
+the chains off for the whole program, and `LaskeySSBNGenerator.setCountingChains` for one generator. The
 system properties `unbbayes.mebn.maxTableCells` and `unbbayes.mebn.maxJunctionTreeCells` change them for the whole
 program (0 turns a check off); `SSBNTableBudget` gives the measurements behind the defaults. Give the JVM the heap the
 largest SSBN you expect needs.

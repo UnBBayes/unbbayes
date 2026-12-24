@@ -70,11 +70,9 @@ public final class Findings {
 				if (states.isNull(i)) {
 					continue;
 				}
-				Entity state = null;
-				for (Entity s : node.getPossibleValueList()) {
-					if (s.getName().equals(attr + "_s" + states.getInt(i))) {
-						state = s;
-					}
+				Entity state = state(node, states.getInt(i));
+				if (state == null) {
+					throw noState(node, states.getInt(i));
 				}
 				node.addRandomVariableFinding(new RandomVariableFinding(node,
 						new ObjectEntityInstance[] { instance(mebn, names.getString(i)) }, state, mebn));
@@ -122,17 +120,41 @@ public final class Findings {
 		if (node == null) {
 			return; // not exported
 		}
+		Entity s = state(node, state);
+		if (s == null) {
+			throw noState(node, state);
+		}
+		try {
+			node.addRandomVariableFinding(new RandomVariableFinding(node, new ObjectEntityInstance[] { instance(mebn, entity) }, s, mebn));
+		} catch (Exception e) {
+			throw new IllegalStateException(e);
+		}
+	}
+
+	/** The learner's state k of a node, or null: by its name in the data (#3013) when the order is known, else {@code <node>_s<k>}. */
+	private static Entity state(ResidentNode node, int k) {
+		List<String> named = StateNames.of(node.getMFrag().getMultiEntityBayesianNetwork(), node.getName());
+		if (named != null && (k < 0 || k >= named.size())) {
+			return null;
+		}
+		String name = named == null ? node.getName() + "_s" + k : named.get(k);
 		for (Entity s : node.getPossibleValueList()) {
-			if (s.getName().equals(attr + "_s" + state)) {
-				try {
-					node.addRandomVariableFinding(new RandomVariableFinding(node, new ObjectEntityInstance[] { instance(mebn, entity) }, s, mebn));
-				} catch (Exception e) {
-					throw new IllegalStateException(e);
-				}
-				return;
+			if (s.getName().equals(name)) {
+				return s;
 			}
 		}
-		throw new IllegalArgumentException(attr + " has no state " + state);
+		return null;
+	}
+
+	private static IllegalArgumentException noState(ResidentNode node, int k) {
+		boolean known = StateNames.of(node.getMFrag().getMultiEntityBayesianNetwork(), node.getName()) != null;
+		List<String> names = new java.util.ArrayList<String>();
+		for (Entity s : node.getPossibleValueList()) {
+			names.add(s.getName());
+		}
+		boolean numbered = names.contains(node.getName() + "_s0");
+		return new IllegalArgumentException(node.getName() + " has no state " + k + (known || numbered ? ""
+				: " by number: its states are named after the data (" + String.join(", ", names) + "), so give the mapping that was written with the model (--mapping)"));
 	}
 
 	private static String typeOf(MultiEntityBayesianNetwork mebn, ResidentNode node) {

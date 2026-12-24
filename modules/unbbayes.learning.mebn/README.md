@@ -45,6 +45,8 @@ The package `unbbayes.learning.mebn.sample` goes the other way: it samples relat
   it; every family of the five other worlds is checked on a built query, and a to-many family on one with c of at least 2. The engine's chain option
   (`setToLimitQuantityOfParentsInstances`, #1218) is refused for an exported attribute (its states are `A_s0`, `A_s1`, never `true`/`false`); it is used
   by the `ANY` helper with `--any-as chain` (below), which builds those 3 queries.
+  Since MEBN 1.24.0 the engine builds such chains itself where a table is over its budget and the script's arms are all over the same
+  variables (#2593), so the `world-big` query of `MainTest` is answered without `--any-as chain` too. `-Dunbbayes.mebn.countingChains=off` turns this off.
   **For users:** a node with c related instances of an r-state parent needs states x r^c cells and exponential time. Real data with dozens of
   related instances will hit this; `export --any-as chain` writes an `ANY` over such a slot as a chain of two-parent nodes (checked on c = 0 to 500 with one feature, and with a gate and a second feature at c = 0 to 2; 500 instances in 2.4 s),
   but UnBBayes' pruning of the SSBN then does not finish, so a query must run with pruning off (`query` does so by itself; in the editor switch pruning

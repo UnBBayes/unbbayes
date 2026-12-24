@@ -14,6 +14,7 @@ import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.ResourceBundle;
 import java.util.Set;
 
@@ -56,21 +57,23 @@ public class CountingChainsTest {
 
 	// ---------------------------------------------------------------- when
 
-	/** Chains are off unless the property says otherwise, and a word that is no mode is off too. */
+	/** Chains are for the nodes over the budget unless the property says otherwise; a word that is no mode changes nothing. */
 	@Test
-	public void chainsAreOffByDefault() throws Exception {
+	public void chainsAreForTheNodesOverTheBudgetByDefault() throws Exception {
 		assertNull("another test left the property set", System.getProperty(CountingChains.MODE_PROPERTY));
-		assertEquals(Mode.OFF, CountingChains.defaultMode());
-		assertEquals(Mode.OFF, generator().getCountingChains());
+		assertEquals(Mode.OVER_BUDGET, CountingChains.defaultMode());
+		assertEquals(Mode.OVER_BUDGET, generator().getCountingChains());
 		try {
-			System.setProperty(CountingChains.MODE_PROPERTY, "Over_Budget");
-			assertEquals(Mode.OVER_BUDGET, generator().getCountingChains());
-			System.setProperty(CountingChains.MODE_PROPERTY, "yes please");
+			System.setProperty(CountingChains.MODE_PROPERTY, "Off");
 			assertEquals(Mode.OFF, generator().getCountingChains());
+			System.setProperty(CountingChains.MODE_PROPERTY, "yes please");
+			assertEquals(Mode.OVER_BUDGET, generator().getCountingChains());
 		} finally {
 			System.clearProperty(CountingChains.MODE_PROPERTY);
 		}
-		assertEquals(11, query(generator(), 10, "a").getNetwork().getNodeCount());
+		SSBN small = query(generator(), 10, "a");
+		assertEquals("a table that fits stays", 11, small.getNetwork().getNodeCount());
+		assertTrue(small.getHelperNodes().isEmpty());
 	}
 
 	/** 30 parents are 2^31 cells: refused before, answered now. OR(a) is No when no parent is Yes, and the parents are independent. */
@@ -174,7 +177,9 @@ public class CountingChainsTest {
 			} finally {
 				System.clearProperty(CountingChains.MODE_PROPERTY);
 			}
-			assertTrue("there is a chain", chain.getSsbnNodes() > full.getSsbnNodes());
+			assertTrue("there is a chain", chain.getHelperNodes() > 0);
+			assertEquals(0, full.getHelperNodes());
+			assertEquals("the helper nodes are not counted as nodes of the model", full.getSsbnNodes(), chain.getSsbnNodes());
 			assertEquals("the helper nodes are no answers", 1, chain.getAnswers().size());
 			for (int i = 0; i < 2; i++) {
 				assertEquals(full.getAnswers().get(0).getDoubleMarginals()[i], chain.getAnswers().get(0).getDoubleMarginals()[i], 1e-9);
@@ -188,19 +193,68 @@ public class CountingChainsTest {
 	public void theCapOfAHeadlessCallKnowsTheChains() throws Exception {
 		HeadlessMebn.Model model = HeadlessMebn.load(OR_UBF, null);
 		List<HeadlessMebn.Question> question = Collections.singletonList(new HeadlessMebn.Question("OR", "a"));
-		HeadlessMebn.Options options = new HeadlessMebn.Options().maxCells(15); // the table has 16 cells
+		HeadlessMebn.Options options = new HeadlessMebn.Options().maxCells(100); // the table has 2,048 cells
+		System.setProperty(CountingChains.MODE_PROPERTY, "off");
 		try {
-			HeadlessMebn.query(model, null, question, options);
-			fail("16 cells");
+			HeadlessMebn.query(model, tenEntities(), null, question, options);
+			fail("2,048 cells");
 		} catch (HeadlessMebn.HeadlessMebnException e) {
 			assertEquals(HeadlessMebn.ErrorCode.CELL_CAP_EXCEEDED, e.getCode());
-		}
-		System.setProperty(CountingChains.MODE_PROPERTY, "always");
-		try {
-			assertEquals(1, HeadlessMebn.query(model, null, question, options).getAnswers().size());
 		} finally {
 			System.clearProperty(CountingChains.MODE_PROPERTY);
 		}
+		assertEquals("the default", 1, HeadlessMebn.query(model, tenEntities(), null, question, options).getAnswers().size());
+	}
+
+	/** With chains on, a node without one is refused as before: the same code, the same node and the same words, plus the reason. */
+	@Test
+	public void aHeadlessRefusalKeepsItsCodeAndItsWords() throws Exception {
+		List<HeadlessMebn.Question> question = Collections.singletonList(new HeadlessMebn.Question("OR", "a"));
+		for (long cap : new long[] { 100, 0 }) { // the call's own cap, then the engine's budget
+			String[] messages = new String[2];
+			for (Mode mode : new Mode[] { Mode.OFF, Mode.OVER_BUDGET }) {
+				HeadlessMebn.Model model = HeadlessMebn.load(OR_UBF, null);
+				model.getMebn().getDomainResidentNode("OR").setTableFunction(
+						"if any y have ( Parent=Yes ) [ Yes = 1, No = 0, absurd = 0 ] else if any x have ( Parent=Yes ) [ Yes = .5, No = .5, absurd = 0 ] else [ Yes = 0, No = 1, absurd = 0 ]");
+				System.setProperty(CountingChains.MODE_PROPERTY, mode.name());
+				System.setProperty(SSBNTableBudget.MAX_TABLE_CELLS_PROPERTY, "100");
+				try {
+					HeadlessMebn.query(model, tenEntities(), null, question, new HeadlessMebn.Options().maxCells(cap));
+					fail("2,048 cells");
+				} catch (HeadlessMebn.HeadlessMebnException e) {
+					assertEquals(HeadlessMebn.ErrorCode.CELL_CAP_EXCEEDED, e.getCode());
+					messages[mode.ordinal()] = e.getMessage().replaceAll("\\[\\d+\\]", ""); // the number of the simple node
+				} finally {
+					System.clearProperty(CountingChains.MODE_PROPERTY);
+					System.clearProperty(SSBNTableBudget.MAX_TABLE_CELLS_PROPERTY);
+				}
+			}
+			assertTrue(messages[0], messages[0].contains("OR") && messages[0].contains("2048 cells"));
+			assertFalse(messages[0], messages[0].contains("chain"));
+			assertTrue(messages[1], messages[1].startsWith(messages[0]));
+			assertTrue(messages[1], messages[1].contains("the arms are over different variables: y and x"));
+		}
+	}
+
+	/** Whoever reads the tables or the JSON of a headless answer can tell the helper nodes from those of the model. */
+	@Test
+	public void aHeadlessAnswerSaysWhichNodesAreHelpers() throws Exception {
+		HeadlessMebn.Model model = HeadlessMebn.load(OR_UBF, null);
+		List<HeadlessMebn.Question> question = Collections.singletonList(new HeadlessMebn.Question("OR", "a"));
+		HeadlessMebn.Result full = HeadlessMebn.query(model, tenEntities(), null, question, new HeadlessMebn.Options());
+		assertFalse("nothing new for an SSBN without chains", full.toJson().contains("helperNodes"));
+		HeadlessMebn.Result chain = HeadlessMebn.query(model, tenEntities(), null, question,
+				new HeadlessMebn.Options().maxCells(100).nodeTables(true));
+		assertEquals(11, full.getSsbnNodes());
+		assertEquals(11, chain.getSsbnNodes());
+		assertEquals(10, chain.getHelperNodes());
+		assertTrue(chain.toJson(), chain.toJson().contains("\"ssbn\":{\"nodes\":11,\"helperNodes\":10,"));
+		int helpers = 0;
+		for (HeadlessMebn.NodeTable table : chain.getNodeTables().values()) {
+			assertEquals(table.getNode(), table.getNode().contains("__chain"), table.isHelper());
+			helpers += table.isHelper() ? 1 : 0;
+		}
+		assertEquals(10, helpers);
 	}
 
 	// ---------------------------------------------------------------- the network
@@ -227,6 +281,10 @@ public class CountingChainsTest {
 			}
 		}
 		assertEquals("no simple node is kept", null, ssbn.getCountingChains());
+		assertEquals(4, ssbn.getHelperNodes().size());
+		for (Node helper : ssbn.getHelperNodes()) {
+			assertTrue(net.getNodes().contains(helper) && helper.getName().contains("__chain"));
+		}
 	}
 
 	/** An entity called a__chain1 makes a node OR__a__chain1: the helper node of OR(a) takes another name, and both answers are right. */
@@ -303,6 +361,22 @@ public class CountingChainsTest {
 		assertEquals(5, query(generator, model, "a").getNetwork().getNodeCount());
 		utilities.setToNormalize(true);
 		assertTrue(query(generator, model, "a").getNetwork().getNodeCount() > 5);
+		// the refusal says which setting it is
+		generator.setCountingChains(Mode.OVER_BUDGET);
+		generator.setMaxTableCells(31);
+		for (boolean exactMatch : new boolean[] { false, true }) {
+			utilities.setToNormalize(exactMatch);
+			utilities.setExactMatchStrongOV(exactMatch);
+			try {
+				query(generator, model, "a");
+				fail("32 cells");
+			} catch (SSBNTableTooLargeException e) {
+				assertTrue(e.getMessage(), e.getMessage().contains(exactMatch ? "exactly the variables of the condition" : "add up to 1"));
+			} finally {
+				utilities.setToNormalize(true);
+				utilities.setExactMatchStrongOV(false);
+			}
+		}
 	}
 
 	/** The nodes under an undecided context node keep their tables. */
@@ -358,6 +432,12 @@ public class CountingChainsTest {
 	}
 
 	// ---------------------------------------------------------------- helpers
+
+	/** @return seven entities besides the a, b and c of or.ubf, so OR(a) has ten parents and 2,048 cells */
+	private static Map<String, List<String>> tenEntities() throws Exception {
+		String type = model(3).getObjectEntityContainer().getEntityInstanceByName("a").getInstanceOf().getName();
+		return Collections.singletonMap(type, Arrays.asList("E4", "E5", "E6", "E7", "E8", "E9", "E10"));
+	}
 
 	private static SimpleSSBNNode simple(MultiEntityBayesianNetwork model, String resident, String... entities) {
 		SimpleSSBNNode node = SimpleSSBNNode.getInstance(model.getDomainResidentNode(resident));

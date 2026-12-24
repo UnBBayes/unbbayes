@@ -10,7 +10,22 @@ cookies:
     lifetime: about 30 days (observed expiry on 2026-12-16 was 2027-01-15)
     purpose: keeps a visitor's requests on the same server instance
     conditional: false
-  # Only on a server with sign-in on (unbbayes.web.auth.mode=on), which the hosted copy is not yet (#1353).
+  # The next four only on a server with sign-in on (unbbayes.web.auth.mode=on), which the hosted copy is not yet (#1353).
+  - name: __Host-ubb_session
+    set_by: the UnBBayes web server, on signing in (#1347)
+    lifetime: 90 days at most; the server ends it after 14 days without use
+    purpose: keeps a person signed in
+    conditional: true
+  - name: __Host-XSRF-TOKEN
+    set_by: the UnBBayes web server
+    lifetime: until the browser is closed
+    purpose: proves that a change comes from the editor's own page (CSRF protection)
+    conditional: true
+  - name: __Host-ubb_guest
+    set_by: the UnBBayes web server, with a visitor's first network (#1348)
+    lifetime: 90 days from its last use in the editor (unbbayes.web.auth.guest-cookie-lifetime)
+    purpose: opens a guest's networks again in the browser that made them; the server keeps only its hash
+    conditional: true
   - name: __Host-ubb_grant
     set_by: the UnBBayes web server, when somebody who is not signed in opens a share link (#1349)
     lifetime: until the last link opened in this browser ends, and 90 days at most
@@ -54,6 +69,10 @@ storage:
   - key: unbbayes.author
     kind: session
     purpose: this tab's author name in the edit log, kept for the tab's life
+  - key: unbbayes.guest-banner
+    kind: session
+    purpose: the guest's banner was closed (#1348)
+    conditional: true
 files: []
 hosts:
   - host: unbbayes-web.goatcounter.com

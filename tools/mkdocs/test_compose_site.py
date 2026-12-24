@@ -167,7 +167,7 @@ class MergeNavTest(unittest.TestCase):
         self.assertEqual(nav, compose_site.read_nav(written))
 
 
-class ComposeTest(unittest.TestCase):
+class ComposeCase(unittest.TestCase):
     """Composes a tiny repository: the site tag has old pages; the product tag's newer page and picture win."""
 
     def git(self, *args):
@@ -227,6 +227,8 @@ class ComposeTest(unittest.TestCase):
         finally:
             os.chdir(cwd)
 
+
+class ComposeTest(ComposeCase):
     def test_compose_takes_a_products_new_page_into_the_nav(self):
         # #2302: the page the learning tag added is in the composed nav, where that tag's nav puts it
         _, out = self.compose([self.LEARNING])
@@ -269,6 +271,72 @@ class ComposeTest(unittest.TestCase):
         self.assertEqual({"product": "learning", "tag": "learning-v1.15.0"}, sources["pages"]["docs/tutorials/learning.md"])
         self.assertEqual("learning-v1.15.0", sources["files"]["docs/assets/l/1.png"])
         self.assertEqual(sources, json.loads((out / "compose-sources.json").read_text()))
+
+
+class UnreleasedProductTest(ComposeCase):
+    """#2722: a claimed product whose tag has none of its pages yet stays off the composed site."""
+
+    LAB = {"name": "lab", "tag": "learning-v1.15.0", "tag_prefix": "lab-v", "unreleased": True,
+           "pages": ["docs/tutorials/lab*.md"]}
+    INDEX = ("# Tutorials\n\n| product | tutorial |\n|---|---|\n| Learning | [learn](learning.md) |\n"
+             "| Lab | [lab](lab.md#start), [more](lab-more.md), [#1](https://example.org/1.md) |\n")
+
+    def setUp(self):
+        super().setUp()
+        # A later site tag that already has the lab pages, a row about them, and their nav lines, one in a new section.
+        self.write("docs/tutorials/lab.md", "# Lab\n[more](lab-more.md)\n")
+        self.write("docs/tutorials/lab-more.md", "# More lab\n")
+        self.write("docs/tutorials/index.md", self.INDEX)
+        self.write("mkdocs.yml", SITE_YML + "      - Lab: tutorials/lab.md\n"
+                                            "      - Labs:\n          - More: tutorials/lab-more.md\n")
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", "site with lab")
+        self.git("tag", "-f", "docs-v1")
+
+    def test_its_pages_nav_entries_and_rows_are_gone_and_a_released_products_stay(self):
+        sources, out = self.compose([self.LAB, self.LEARNING])
+        self.assertEqual([], list((out / "docs").rglob("lab*")))
+        self.assertEqual([{"Home": "index.md"},
+                          {"Tutorials": [{"Learning": "tutorials/learning.md"},
+                                         {"More learning": "tutorials/learning-more.md"},
+                                         {"Other": "tutorials/other.md"}]}],
+                         compose_site.read_nav((out / "mkdocs.yml").read_text()))
+        self.assertEqual(self.INDEX[:self.INDEX.index("| Lab")], (out / "docs/tutorials/index.md").read_text())
+        self.assertIn("Learning 1.15.0", (out / "docs/tutorials/learning.md").read_text())
+        self.assertEqual({"docs/tutorials/learning.md", "docs/tutorials/learning-more.md"}, set(sources["pages"]))
+        self.assertEqual({"lab": ["docs/tutorials/lab-more.md", "docs/tutorials/lab.md"]}, sources["hidden"])
+
+    def test_it_is_accepted_when_the_site_has_no_page_of_it_either(self):
+        sources, _ = self.compose([self.LEARNING, dict(self.LAB, pages=["docs/tutorials/nothing-yet*.md"])])
+        self.assertEqual({"lab": []}, sources["hidden"])
+
+    def test_without_the_mark_an_empty_product_still_fails(self):
+        # a typo in a glob or a tag must not take live pages off the site
+        with self.assertRaises(compose_site.ComposeError) as e:
+            self.compose([{k: v for k, v in self.LAB.items() if k != "unreleased"}])
+        self.assertIn("lab: no page at learning-v1.15.0 matches its globs", str(e.exception))
+
+    def test_the_mark_must_go_once_the_tag_has_the_pages(self):
+        with self.assertRaises(compose_site.ComposeError) as e:
+            self.compose([dict(self.LEARNING, unreleased=True)])
+        self.assertIn('learning-v1.15.0 has its pages (docs/tutorials/learning-more.md); remove "unreleased"',
+                      str(e.exception))
+
+    def test_it_cannot_hide_a_released_products_page(self):
+        with self.assertRaises(compose_site.ComposeError) as e:
+            self.compose([dict(self.LAB, tag="learning-v1.15.0-base", pages=["docs/tutorials/learning-more.md"]),
+                          self.LEARNING])
+        self.assertIn("learning-more.md is claimed by two products, learning (learning-v1.15.0) and lab (unreleased)",
+                      str(e.exception))
+
+    def test_any_other_link_to_a_hidden_page_fails_with_its_line(self):
+        hidden = {"docs/tutorials/lab.md"}
+        for text in ("# T\nSee [the lab](../tutorials/lab.md).\n", "# T\n| a | [lab](lab.md) and [web](web.md) |\n"):
+            with self.subTest(text=text), self.assertRaises(compose_site.ComposeError) as e:
+                compose_site.unlink_hidden("docs/tutorials/x.md", text, hidden)
+            self.assertIn("docs/tutorials/x.md, line 2, links to docs/tutorials/lab.md", str(e.exception))
+        fenced = "```md\n[lab](lab.md)\n```\n[lab](https://example.org/lab.md)\n"
+        self.assertEqual(fenced, compose_site.unlink_hidden("docs/tutorials/x.md", fenced, hidden))
 
 
 class CheckLiveTest(unittest.TestCase):
