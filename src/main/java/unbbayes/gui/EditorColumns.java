@@ -42,6 +42,9 @@ import unbbayes.draw.CanvasPalette;
  * listeners are told. Only one of them is over the canvas at a time, and Esc closes it. What counts is the width of
  * these columns, not of the main window, because an editor may be one of several windows.
  * <p>
+ * When the window gets wide again, the list comes back. The panel does too, unless it was closed: then it waits for
+ * {@link #setPanelOpen}, which the window calls on the next selection.
+ * <p>
  * When the panel or the list closes while it has the keyboard's focus, the focus goes back to where it was.
  * <p>
  * It needs nothing from the main window, and it follows a change of theme while it is open. Use it on the interface
@@ -165,6 +168,11 @@ public class EditorColumns extends JPanel {
 		return Math.max(LIST_WIDTH, Math.min(LIST_GROWS_TO, names));
 	}
 
+	/** @return whether {@link #getListWidth} was chosen, by the user or by {@link #setListWidth}; if not, it follows the tabs */
+	public boolean isListWidthChosen() {
+		return list.width > 0;
+	}
+
 	/** Changes the width of the list's column, for example to the one the user left. The canvas keeps some room. */
 	public void setListWidth(int width) {
 		setWidth(list, width);
@@ -203,6 +211,8 @@ public class EditorColumns extends JPanel {
 			side.over = open;
 			if (open) {
 				other.over = false;
+			} else if (side == panel) {
+				side.beside = false; // the next selection brings it back; the list has nothing that would
 			}
 		} else {
 			side.beside = open;

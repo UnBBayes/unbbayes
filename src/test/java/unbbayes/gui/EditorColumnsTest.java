@@ -134,7 +134,9 @@ public class EditorColumnsTest {
 			editor.list.addTab("A plug-in's tab " + i, new JLabel());
 		}
 		assertEquals("but it leaves room for the canvas", 340, editor.columns.getListWidth());
+		assertFalse("the tabs decide it", editor.columns.isListWidthChosen());
 		editor.columns.setListWidth(200);
+		assertTrue(editor.columns.isListWidthChosen());
 		assertEquals("the user's width wins", 200, editor.columns.getListWidth());
 	}
 
@@ -233,6 +235,24 @@ public class EditorColumnsTest {
 		editor.at(900);
 		editor.at(1280);
 		assertFalse(editor.columns.isPanelOpen());
+	}
+
+	@Test
+	public void aPanelClosedOverTheCanvasStaysClosedWhenTheWindowGrows() {
+		Editor editor = new Editor().at(700);
+		editor.columns.setPanelOpen(true);
+		editor.panel.getCloseButton().doClick(0);
+		editor.columns.setListOpen(true);
+		editor.columns.setListOpen(false);
+		editor.at(1280);
+		assertFalse("until the next selection", editor.columns.isPanelOpen());
+		assertTrue("nothing else would bring the list back", editor.columns.isListOpen());
+		editor.columns.setPanelOpen(true);
+		assertTrue(editor.columns.isPanelOpen());
+
+		Editor untouched = new Editor().at(700);
+		untouched.at(1280);
+		assertTrue("one that only folded comes back", untouched.columns.isPanelOpen());
 	}
 
 	@Test
