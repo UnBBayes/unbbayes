@@ -5,6 +5,8 @@
 Which algorithms UnBBayes has, when to use each one, where to choose it in the editor and in text mode, and
 its class. The first part is about the core program; the [plug-ins](#in-plug-ins) are at the end.
 
+*Em português: [Algoritmos de inferência e de aprendizagem](../pt/algoritmos.md).*
+
 !!! success "Checked by a test"
     On each build,
     [`AlgorithmsPageTest`](../../src/test/java/unbbayes/docs/AlgorithmsPageTest.java) checks that every class and
@@ -166,7 +168,7 @@ tutorial shows where the algorithm then appears and how to use it.
 | Algorithm | Plug-in | Use it for | Tutorial |
 |---|---|---|---|
 | Likelihood weighting | [`unbbayes.simulation.likelihoodweighting.inference`](../../modules/unbbayes.simulation.likelihoodweighting.inference/pom.xml) | large networks, when the evidence is not too unlikely | [Approximate inference](../tutorials/approximate-inference.md#2-likelihood-weighting) |
-| Gibbs sampling | [`unbbayes.simulation.sampling.GibbsSampling`](../../modules/unbbayes.simulation.sampling.GibbsSampling/pom.xml) | large networks, also with unlikely evidence or deterministic nodes | [Approximate inference](../tutorials/approximate-inference.md#3-gibbs-sampling) |
+| Gibbs sampling | [`unbbayes.simulation.sampling.GibbsSampling`](../../modules/unbbayes.simulation.sampling.GibbsSampling/pom.xml) | large networks, also with unlikely evidence or deterministic nodes. If UnBBayes warns that it did not converge, the numbers may be wrong | [Approximate inference](../tutorials/approximate-inference.md#3-gibbs-sampling) |
 | Logic sampling | [`unbbayes.simulation.montecarlo.sampling`](../../modules/unbbayes.simulation.montecarlo.sampling/pom.xml) | making data from a network | [Approximate inference](../tutorials/approximate-inference.md#1-simulate-cases-with-logic-sampling) |
 | Incremental junction tree | [`unbbayes.prs.bn.incrementalJT`](../../modules/unbbayes.prs.bn.incrementalJT/pom.xml) | large networks compiled again after a small edit, from Java; in the editor it saves no time today | [Choose the incremental junction tree](../tutorials/incremental-junction-tree.md) |
 | Most (and least) probable explanation | [`unbbayes.prs.bn.inference.extension.JunctionTreeLPEAlgorithm`](../../modules/unbbayes.prs.bn.inference.extension.JunctionTreeLPEAlgorithm/pom.xml) | the one most likely state of all nodes together | [Find the most probable explanation](../tutorials/most-probable-explanation.md) |

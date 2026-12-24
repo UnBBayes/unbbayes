@@ -24,6 +24,9 @@ public class ProgramLocator {
 	/** The preferences key of the saved path. */
 	static final String KEY = "mebnLearningProgram";
 
+	/** The preferences key of the older program the user went on with, and the plug-in's version then (#3252). */
+	static final String WENT_ON = "mebnLearningWentOn";
+
 	private final Preferences prefs;
 	private final String path;
 	private final boolean windows;
@@ -58,6 +61,42 @@ public class ProgramLocator {
 		} else {
 			prefs.put(KEY, program.trim());
 		}
+	}
+
+	/** @return whether the user chose to go on with this older program, for this version of the plug-in */
+	boolean wentOn(String program, String plugin) {
+		return (program + ' ' + plugin).equals(prefs.get(WENT_ON, null));
+	}
+
+	/** Remembers that the user goes on with an older program. A newer plug-in asks again. */
+	void goOn(String program, String plugin) {
+		prefs.put(WENT_ON, program + ' ' + plugin);
+	}
+
+	/**
+	 * How a program is written in a line for the terminal (#3252): its name alone when that finds it on the PATH, else its full path. This is the
+	 * PATH of UnBBayes, which can be shorter than the terminal's: then the line is longer than it needs to be, and works too.
+	 */
+	String inTerminal(File program, File home) {
+		String name = program.getName(), plain = windows && name.toLowerCase(Locale.ROOT).endsWith(".exe") ? name.substring(0, name.length() - 4) : name;
+		for (String dir : (path == null ? "" : path).split(File.pathSeparator)) {
+			File f = new File(dir, name);
+			if (!dir.isEmpty() && f.isFile() && f.canExecute()) {
+				if (f.getAbsoluteFile().equals(program.getAbsoluteFile())) {
+					return plain;
+				}
+				break; // another one comes first
+			}
+		}
+		String full = program.getAbsolutePath(), inHome = home.getAbsolutePath() + File.separator;
+		return !windows && full.startsWith(inHome) ? "~/" + quoted(full.substring(inHome.length())) : quoted(full); // in quotes, ~ isn't the home folder
+	}
+
+	private String quoted(String path) {
+		if (path.matches("[\\p{L}\\p{N}/\\\\:._+@%-]*")) {
+			return path;
+		}
+		return '"' + (windows ? path : path.replaceAll("[\\\\\"$`]", "\\\\$0")) + '"';
 	}
 
 	/**

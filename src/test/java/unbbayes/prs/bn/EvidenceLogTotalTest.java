@@ -154,19 +154,19 @@ public class EvidenceLogTotalTest extends TestCase {
 		}
 	}
 
-	/** Findings so contradicting that every cell of a table becomes 0: not reported as impossible. */
+	/** Findings so contradicting that every cell of a table became 0 in float: the total and the numbers are right (#2923). */
 	public void testTooImprobableForAFloatIsNotImpossible() throws Exception {
 		int[] blocks = new int[180];
 		for (int i = 0; i < blocks.length; i++) {
 			blocks[i] = i / 60;
 		}
 		ProbabilisticNetwork net = star(3, blocks);
-		assertTrue("cannot tell: " + net.getJunctionTree().getLogN(), Double.isNaN(net.getJunctionTree().getLogN()));
-		assertEquals("as before", 0f, net.getJunctionTree().getN());
-		// all zeros, as before: one lost state must not look like a normal answer (#2923 adds the message)
+		// each state has 60 findings for it and 120 against it, so the findings tell nothing about the root
+		assertEquals(60 * Math.log(.98f) + 120 * Math.log(.01f), net.getJunctionTree().getLogN(), 1e-3);
+		assertEquals("too small for a float", 0f, net.getJunctionTree().getN());
 		ProbabilisticNode root = (ProbabilisticNode) net.getNode("T");
 		for (int s = 0; s < 3; s++) {
-			assertEquals(0f, root.getMarginalAt(s));
+			assertEquals(root.getProbabilityFunction().getValue(s), root.getMarginalAt(s), 1e-4);
 		}
 	}
 

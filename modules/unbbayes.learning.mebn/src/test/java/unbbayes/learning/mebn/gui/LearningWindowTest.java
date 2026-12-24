@@ -655,8 +655,12 @@ public class LearningWindowTest {
 	 * get it. It writes down what it is asked.
 	 */
 	private void program(File bin, String name, String fetch) throws IOException {
+		program(bin, name, "0.3.0", fetch);
+	}
+
+	private void program(File bin, String name, String version, String fetch) throws IOException {
 		File program = new File(bin, name);
-		Files.write(program.toPath(), ("#!/bin/sh\ncd \"$(dirname \"$0\")\"\necho \"$0 $@\" >> '" + uvLog().getPath() + "'\nif [ \"$2\" = --check ]; then "
+		Files.write(program.toPath(), ("#!/bin/sh\n[ \"$1\" = --version ] && { echo 'mebn-learning " + version + "'; exit 0; }\ncd \"$(dirname \"$0\")\"\necho \"$0 $@\" >> '" + uvLog().getPath() + "'\nif [ \"$2\" = --check ]; then "
 				+ "[ -f java-part ] && { echo ready: x; exit 0; }; echo missing: /cache/mebn-learning-bridge-0.3.0.jar; exit 1; fi\n" + fetch + "\n").getBytes(StandardCharsets.UTF_8));
 		assertTrue(program.setExecutable(true));
 	}
@@ -863,6 +867,214 @@ public class LearningWindowTest {
 		assertFalse(new ProgramInstaller(null, none, false).isJavaPartMissing(program));
 		Files.write(program.toPath(), "#!/bin/sh\necho 'error: unrecognized arguments: --check' >&2; exit 2\n".getBytes(StandardCharsets.UTF_8)); // 0.2.0
 		assertFalse(new ProgramInstaller(release(true), none, false).isJavaPartMissing(program));
+	}
+
+	/** Without the file of a failed write, the network isn't to blame (#3252). */
+	@Test
+	public void aFileThatCannotBeSavedSaysWhere() throws Exception {
+		Assume.assumeFalse("the fake uv is a shell script", WINDOWS);
+		File bin = uv(INSTALLS), gone = new File(tmp.getRoot(), "gone");
+		ProgramInstaller installer = new ProgramInstaller(release(true), java.util.Collections.singletonList(bin), WINDOWS);
+		installer.temp = gone;
+		LearningWindow w = window(new FakeHost(), false, new RunFolders(new File(tmp.getRoot(), "none.jsonl")), installer);
+		install(w);
+		assertTrue(textOf(w, "installFailed"), textOf(w, "installFailed").contains(java.text.MessageFormat.format(words.getString("saveFailed"), gone)));
+		assertEquals("", log());
+
+		installer.temp = tmp.getRoot(); // now the program is saved, and its Java part isn't: exit 5 of bridge.py
+		program(bin, "program", "echo 'mebn-learning: error: x' >&2; exit 5");
+		install(w);
+		assertTrue(textOf(w, "installFailed"), textOf(w, "installFailed").contains(java.text.MessageFormat.format(words.getString("saveFailed"), "/cache")));
+		assertEquals(words.getString("tryAgain"), textOf(w, "install"));
+		assertNull("only the Java part is missing", named(w, "haveProgram"));
+	}
+
+	// ---- a program older than the plug-in (#3252)
+
+	/** An older program in the folder of the PATH, which isn't the one where uv installs. */
+	private File olderProgram(String version) throws IOException {
+		File bin = new File(tmp.getRoot(), "bin");
+		bin.mkdirs();
+		program(bin, "mebn-learning", version, "");
+		return new File(bin, "mebn-learning");
+	}
+
+	private static void clickNow(final LearningWindow w, final String name) throws Exception {
+		onSwing(new Callable<Void>() {
+			public Void call() {
+				click(w, name);
+				return null;
+			}
+		});
+	}
+
+	private static boolean on(final LearningWindow w, final String name) throws Exception {
+		return onSwing(new Callable<Boolean>() {
+			public Boolean call() {
+				return named(w, name).isEnabled();
+			}
+		});
+	}
+
+	/** Everything the page says. */
+	private static String page(final LearningWindow w) throws Exception {
+		return onSwing(new Callable<String>() {
+			public String call() {
+				return page((Container) start(w));
+			}
+		}).replaceAll("<[^>]*>", "");
+	}
+
+	private static String page(Container root) {
+		StringBuilder s = new StringBuilder();
+		for (Component c : root.getComponents()) {
+			String text = c instanceof javax.swing.JLabel ? ((javax.swing.JLabel) c).getText() : c instanceof AbstractButton ? ((AbstractButton) c).getText()
+					: c instanceof javax.swing.JTextField ? ((javax.swing.JTextField) c).getText() : "";
+			s.append(text).append('\n').append(c instanceof Container ? page((Container) c) : "");
+		}
+		return s.toString();
+	}
+
+	private String say(String key, Object... with) {
+		return java.text.MessageFormat.format(words.getString(key), with);
+	}
+
+	@Test
+	public void onlyAReadableOlderVersionIsOlder() throws Exception {
+		Assume.assumeFalse("the program is a shell script", WINDOWS);
+		assertTrue(ProgramInstaller.isOlder("0.2.0", "0.3.0") && ProgramInstaller.isOlder("0.9.0", "0.10.0") && ProgramInstaller.isOlder("0.2.0", "0.2.1"));
+		assertFalse(ProgramInstaller.isOlder("0.3.0", "0.3.0") || ProgramInstaller.isOlder("0.3.1", "0.3.0") || ProgramInstaller.isOlder("1.0.0", "0.3.0"));
+		File bin = tmp.newFolder(), program = new File(bin, "mebn-learning");
+		List<File> none = java.util.Collections.emptyList();
+		String[][] answers = { { "0.2.0", "0.2.0" }, { "0.3.0", null }, { "0.4.0", null }, { "0.3.0.dev1+g1234", null }, { "0.2.0.dev1", null }, { "unknown", null } };
+		for (String[] a : answers) {
+			program(bin, "mebn-learning", a[0], "");
+			assertEquals(a[0], a[1], new ProgramInstaller(release(true), none, false).olderVersion(program));
+		}
+		program(bin, "mebn-learning", "0.2.0", "");
+		assertNull("a build without the release's file has nothing to install", new ProgramInstaller(null, none, false).olderVersion(program));
+		Files.write(program.toPath(), "#!/bin/sh\necho 'mebn-learning 0.2.0'; exit 2\n".getBytes(StandardCharsets.UTF_8));
+		assertNull(new ProgramInstaller(release(true), none, false).olderVersion(program));
+		Files.write(program.toPath(), ("#!/bin/sh\necho x >> '" + uvLog() + "'\nexec sleep 60\n").getBytes(StandardCharsets.UTF_8));
+		ProgramInstaller slow = new ProgramInstaller(release(true), none, false);
+		slow.answerMillis = 1000;
+		assertNull(slow.olderVersion(program));
+		assertNull(slow.olderVersion(program));
+		assertEquals("asked once", "x\n", log());
+	}
+
+	/** The card offers the update, the user goes on with 0.2.0, and what that can't do is off with the reason. */
+	@Test
+	public void anOlderProgramCanStillBeUsed() throws Exception {
+		Assume.assumeFalse("the program is a shell script", WINDOWS);
+		File old = olderProgram("0.2.0"), bin = uv(INSTALLS);
+		LearningWindow w = missing(release(true), bin);
+		String page = page(w);
+		assertTrue(page, page.contains(words.getString("updateTitle")) && page.contains(say("updateText", "0.2.0", "0.3.0")) && page.contains(say("updateOwnData", "0.2.0"))
+				&& page.contains(say("updateStays", "0.2.0", old.getParent())) && page.contains(words.getString("installPython")));
+		assertEquals("Update to 0.3.0", textOf(w, "install"));
+		assertTrue(on(w, "chooseMTheory"));
+		assertFalse(on(w, "chooseTables") || on(w, "chooseSqlite"));
+		assertTrue(page, page.contains("Needs mebn-learning 0.3.0 or later"));
+		assertNull(named(w, "tryExample"));
+
+		clickNow(w, "goOnWith");
+		assertNull(named(w, "install"));
+		assertEquals("Using mebn-learning 0.2.0. This window is made for 0.3.0.", textOf(w, "usingOlder"));
+		assertTrue(on(w, "chooseMTheory"));
+		assertFalse(on(w, "chooseTables"));
+		LearningWindow again = missing(release(true), bin);
+		assertNotNull("remembered", named(again, "usingOlder"));
+		LearningWindow newer = window(new FakeHost(), false, new RunFolders(new File(tmp.getRoot(), "none.jsonl")),
+				new ProgramInstaller(new ProgramFile("0.4.0", "", "", ""), java.util.Collections.singletonList(bin), WINDOWS));
+		assertEquals("a newer plug-in asks again", "Update to 0.4.0", textOf(newer, "install"));
+
+		clickNow(w, "openUpdate");
+		assertEquals("Update to 0.3.0", textOf(w, "install"));
+		assertFalse("nothing is installed by itself", log().contains("tool install"));
+		assertTrue(uvLog().delete());
+		install(w);
+		assertNull(named(w, "install"));
+		assertNull(named(w, "usingOlder"));
+		assertTrue(on(w, "chooseTables"));
+		assertEquals(new File(bin, "mebn-learning"), locator(false).locate());
+		assertTrue("the old one is still there", old.isFile());
+	}
+
+	@Test
+	public void aProgramThatCanLearnFromTablesStillDoes() throws Exception {
+		Assume.assumeFalse("the program is a shell script", WINDOWS);
+		olderProgram("0.3.0");
+		LearningWindow w = window(new FakeHost(), false, new RunFolders(new File(tmp.getRoot(), "none.jsonl")),
+				new ProgramInstaller(new ProgramFile("0.4.0", "", "", ""), java.util.Collections.<File>emptyList(), WINDOWS));
+		assertEquals("Update to 0.4.0", textOf(w, "install"));
+		assertFalse("uv is needed", on(w, "install"));
+		assertTrue(on(w, "chooseTables") && on(w, "goOnWith"));
+		assertFalse(page(w).contains("but not learn from your own data"));
+	}
+
+	/** In the folder where uv installs, the old file is replaced: then the card doesn't say that it stays. A failed update leaves the old one usable. */
+	@Test
+	public void aFailedUpdateLeavesTheOldProgram() throws Exception {
+		Assume.assumeFalse("the program is a shell script", WINDOWS);
+		File bin = uv("[ -f \"$0.second\" ] || { touch \"$0.second\"; echo 'error: Executable already exists: mebn-learning (use `--force` to overwrite)' >&2; exit 2; }\n" + INSTALLS);
+		program(bin, "mebn-learning", "0.2.0", "");
+		locator(false).setSetting(new File(bin, "mebn-learning").getPath());
+		LearningWindow w = missing(release(true), bin);
+		assertFalse(page(w), page(w).contains(" stays in "));
+		assertTrue("uv isn't on the PATH: its full path", page(w).contains(new File(bin, "uv") + " tool install \"git+"));
+		assertTrue(uvLog().delete());
+		install(w);
+		assertTrue(textOf(w, "installFailed"), textOf(w, "installFailed").contains(Ui.escape(say("programExists", bin))));
+		assertTrue(page(w), page(w).contains("\npipx uninstall mebn-learning\n") && page(w).contains("\nIn a terminal:\n"));
+		assertFalse("never by force", log().contains("--force"));
+		assertTrue(on(w, "goOnWith") && on(w, "chooseMTheory"));
+		clickNow(w, "checkAgain");
+		settle(w);
+		assertNull(named(w, "installFailed"));
+		assertEquals("Update to 0.3.0", textOf(w, "install"));
+		assertTrue(uvLog().delete());
+		install(w);
+		assertTrue(on(w, "chooseTables"));
+	}
+
+	@Test
+	public void theUpdateWaitsForARunToEnd() throws Exception {
+		Assume.assumeFalse("the program is a shell script", WINDOWS);
+		olderProgram("0.2.0");
+		final LearningWindow w = missing(release(true), uv(INSTALLS));
+		assertTrue(on(w, "install"));
+		Follower f = new Follower();
+		PipelineRun run = PipelineRun.withProgress(request("going"), LearnMTheoryTest.fake("hang"));
+		run.start(f);
+		assertTrue("the fake started: " + f.lines, f.ready.await(45, TimeUnit.SECONDS));
+		clickNow(w, "install"); // the card was built before the run began
+		assertFalse(on(w, "install"));
+		assertNull(named(w, "installProgress"));
+		assertTrue(page(w).contains("Available when the run ends"));
+		run.cancel();
+		assertTrue(f.end.await(30, TimeUnit.SECONDS));
+		long deadline = System.currentTimeMillis() + 10000;
+		while (!on(w, "install")) {
+			assertTrue("the button came back by itself", System.currentTimeMillis() < deadline);
+			Thread.sleep(50);
+		}
+	}
+
+	@Test
+	public void theTerminalLineHasTheFullPathOnlyWhenItIsNeeded() throws Exception {
+		File bin = tmp.newFolder("on the path"), home = tmp.newFolder("home"), other = new File(home, ".local/bin"), spaced = new File(home, "my programs");
+		assertTrue(other.mkdirs() && spaced.mkdirs());
+		String name = WINDOWS ? "mebn-learning.exe" : "mebn-learning";
+		for (File dir : new File[] { bin, other, spaced }) {
+			assertTrue(new File(dir, name).createNewFile() && new File(dir, name).setExecutable(true));
+		}
+		ProgramLocator onPath = new ProgramLocator(prefs, bin.getPath(), WINDOWS), notOnPath = new ProgramLocator(prefs, "", WINDOWS);
+		assertEquals("mebn-learning", onPath.inTerminal(new File(bin, name), home));
+		assertEquals('"' + new File(bin, name).getPath() + '"', notOnPath.inTerminal(new File(bin, name), home));
+		Assume.assumeFalse("only a shell knows ~", WINDOWS);
+		assertEquals("another one is first on the PATH", "~/.local/bin/mebn-learning", onPath.inTerminal(new File(other, name), home));
+		assertEquals("~/\"my programs/mebn-learning\"", notOnPath.inTerminal(new File(spaced, name), home));
 	}
 
 	/** The keyboard stays where the user put it while the install ran. */

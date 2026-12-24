@@ -76,7 +76,7 @@ the data that `learn` gets, so the saved model has the same groups and states.
 | `learn` | Whether it starts ticked. Only categories and numbers do |
 | `rows`, `empty`, `different` | The rows kept, how many of them are empty, and how many different values the others have |
 | `states` | What is learned. `is` says what each one is: a `value`, a `group` of numbers, `other` or `missing`. So a value of yours called *other* isn't mistaken for the rest |
-| `cuts` | A number: its cut points. Each group holds the values over `over` and up to `up_to`; `null` is no limit. Equal cut points become one, so there can be fewer than three groups |
+| `cuts` | A number: its cut points. Each group holds the values over `over` and up to `up_to`; `null` is no limit. There are up to three groups (below) |
 | `other` | A category with more than 6 different values: how many became *other*, in how many rows, and which. It names the 100 most frequent of them |
 
 | `reason` | `treat` | When |
@@ -90,6 +90,11 @@ the data that `learn` gets, so the saved model has the same groups and states.
 | `key`, `link` | `leave-out` | It names the table's rows, or a row of another table |
 | `chosen` | `leave-out` | You chose `leave-column-out` |
 | `declared` | any | `columns` in `database.json` says so |
+
+**The groups of a number.** A number gets up to three groups, cut so that each has about a third of the rows. When many rows have the same value, a
+group can end up with no row in it. Such a group is merged into its neighbour, so that the model has no state that was never seen. For example, when
+half of the rows have the largest value, 40, there are two groups: *up to 28.67* and *over 28.67*. When most rows have the largest value, there is one cut,
+just below it. Only the rows learned from count: a row kept back for a test gets the group that its value belongs to. *missing* is always a state of its own.
 
 **The order.** The columns are listed in the order to start with, and the ones with `learn` are in the order that `data/` gives the learner: tables
 that others point at come first, then the order of the tables and columns in your file. A column can only depend on those above it. An `order`
@@ -112,3 +117,4 @@ commas and a header row. Blank lines are skipped. A CSV file that `database.json
 
 `mebn-learning import` ([loaders.md](loaders.md)) follows the evaluation plan: it drops a relation for one empty key and stops at the first
 unmatched one. It doesn't change. On tables without problems, listed by name, both write the same data, which a test checks.
+The one exception is a group of numbers that no row is in: `import` keeps it, as the evaluation's rules say.

@@ -60,6 +60,30 @@ class AuthorizerTest {
 		return new Caller(kind, principal, "", "192.0.2.1", Set.of());
 	}
 
+	/** Each role a share link can give, to an account, a guest and a visitor alike, on private networks only. */
+	@Test
+	void aShareLinkAddsToWhatItsHolderMayDo() {
+		var auth = new AuthProperties(new MockEnvironment().withProperty("unbbayes.web.auth.mode", "on"));
+		String own = networks.create(null, Ownership.ofUser(UUID.fromString(ANA)));
+		String guests = networks.create(null, Ownership.ofGuest(GUEST.principalId()));
+		for (LinkGrants.Role role : LinkGrants.Role.values()) {
+			Authorizer shared = new Authorizer(auth, networks, (network, holders) -> holders.contains("holder")
+					? Optional.of(new LinkGrants.Grant("g1", role, Instant.MAX, "Ana")) : Optional.empty());
+			for (Caller who : new Caller[] { OTHER, GUEST, NOBODY }) {
+				Caller holder = new Caller(who.kind(), who.principalId(), "", who.clientKey(), Set.of(), Set.of("holder"));
+				assertEquals("ok", ask(shared, holder, own, Need.READ, null));
+				assertEquals(role == LinkGrants.Role.EDITOR ? "ok" : "forbidden_role", ask(shared, holder, own, Need.EDIT, null));
+				assertEquals("forbidden_role", ask(shared, holder, own, Need.MANAGE, null));
+				assertEquals(who == OTHER ? "user:" + OTHER.principalId() : "link:g1",
+						shared.author(shared.on(holder, own), "anonymous"));
+				assertEquals("unknown_network", ask(shared, who, own, Need.READ, null), "without having opened it");
+				assertEquals(who == GUEST ? "ok" : "unknown_network", ask(shared, holder, guests, Need.READ, null));
+				assertEquals(holder, shared.on(holder, guests), "no link opens a guest's network");
+			}
+			assertTrue(shared.sharedWith(OWNER, own).isEmpty());
+		}
+	}
+
 	@AfterEach
 	void shutDown() {
 		networks.shutdown();
@@ -151,6 +175,41 @@ class AuthorizerTest {
 		String id = networks.create(null, Ownership.ofUser(UUID.fromString(ANA)));
 		check(id, NOBODY, "operator-secret", "unknown_network", "unknown_network", "ok");
 		assertEquals(Authorizer.Proof.TOKEN, on.requireManager(NOBODY, id, "operator-secret"));
+	}
+
+	private static String code(org.junit.jupiter.api.function.Executable refused) {
+		return assertThrows(LimitExceededException.class, refused).getCode();
+	}
+
+	/** The scopes of an access token (#1352) take away from what its account may do, and never add. */
+	@Test
+	void aTokenDoesWhatItsAccountMayAndItsScopesCover() {
+		String own = networks.create(null, Ownership.ofUser(UUID.fromString(ANA)));
+		String others = networks.create(null, Ownership.ofUser(UUID.fromString(OTHER.principalId())));
+		String legacy = networks.create();
+		String token = networks.issueOwnerToken(legacy);
+		Caller read = new Caller(Kind.USER, ANA, "", "a", Set.of("read"));
+		Caller write = new Caller(Kind.USER, ANA, "", "a", Set.of("write"));
+		Caller mcp = new Caller(Kind.USER, ANA, "", "a", Set.of("mcp"));
+
+		check(own, read, null, "ok", "forbidden_role", "forbidden_role");
+		check(own, write, null, "ok", "ok", "ok");
+		check(own, mcp, null, "forbidden_role", "forbidden_role", "forbidden_role");
+		// a visitor without any token may edit this one, but whoever made the token wanted it to change nothing
+		check(legacy, read, token, "ok", "forbidden_role", "forbidden_role");
+		check(legacy, write, token, "ok", "ok", "ok");
+		for (Caller any : new Caller[] { read, write, mcp }) {
+			check(others, any, null, "unknown_network", "unknown_network", "unknown_network");
+			assertEquals("forbidden_role", code(() -> on.requireSharer(any, own, null)));
+			assertEquals(any == mcp ? "unknown_network" : "forbidden_role", claim(on, any, legacy, token));
+		}
+		assertEquals("forbidden_role", code(() -> on.requireManager(read, own, null)));
+		assertEquals("forbidden_role", code(() -> on.requireManager(read, legacy, token)));
+		assertEquals("unknown_network", code(() -> on.requireManager(read, others, null)));
+		assertEquals(Authorizer.Proof.PRINCIPAL, on.requireManager(write, own, null));
+		assertEquals("forbidden_role", code(() -> on.ownershipFor(read)));
+		assertEquals(Ownership.ofUser(UUID.fromString(ANA)), on.ownershipFor(write));
+		assertEquals("user:" + ANA, on.author(write, "rest"));
 	}
 
 	@Test

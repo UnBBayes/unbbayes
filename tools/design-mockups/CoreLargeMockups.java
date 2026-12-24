@@ -750,6 +750,58 @@ final class CoreLargeMockups {
 		return over(back, list, 172, 270, more, W - 384, 132);
 	}
 
+	/** Beliefs with some nodes as shapes: these look as in Model, and an observed one says what was observed. */
+	static class Mixed extends CoreMockups.Beliefs {
+		final Set<String> shapes;
+
+		Mixed(String sel, Set<String> shapes) {
+			super(sel);
+			this.shapes = shapes;
+		}
+
+		@Override
+		Rectangle2D box(CoreMockups.N n) {
+			Rectangle2D r = super.box(n);
+			if (!shapes.contains(n.id())) {
+				return r;
+			}
+			double w = Math.max(116, DesignKit.width(DesignKit.font(Font.BOLD, 13f), n.label()) + (n.seen() ? 72 : 32));
+			return new Rectangle2D.Double(r.getCenterX() - w / 2, r.getCenterY() - 22, w, 44);
+		}
+
+		@Override
+		protected void paintComponent(Graphics g0) {
+			Graphics2D g = DesignKit.aa(g0);
+			DesignKit.grid(g, getWidth(), getHeight());
+			arcs(g, sel);
+			for (CoreMockups.N n : CoreMockups.ASIA) {
+				Rectangle2D r = box(n);
+				if (!shapes.contains(n.id())) {
+					card(g, n, r, n.id().equals(sel));
+					continue;
+				}
+				Shape x = DesignKit.shape(CoreMockups.CH, r.getX(), r.getY(), r.getWidth(), r.getHeight());
+				g.setColor(CoreMockups.CH.fill());
+				g.fill(x);
+				g.setColor(n.seen() ? DesignKit.p.evidence() : CoreMockups.CH.line());
+				g.setStroke(new BasicStroke(n.seen() ? 2.2f : 1.4f));
+				g.draw(x);
+				CoreMockups.centre(g, n.label(), DesignKit.font(Font.BOLD, 13f), DesignKit.p.text(), r.getCenterX(), r.getY() + 19);
+				CoreMockups.centre(g, n.seen() ? CoreMockups.yes() : CoreMockups.yes() + " · " + CoreMockups.no(), DesignKit.font(n.seen() ? Font.BOLD : Font.PLAIN, 11.5f), n.seen() ? DesignKit.p.text() : DesignKit.p.mutedText(), r.getCenterX(), r.getY() + 34);
+				if (n.seen()) {
+					CoreMockups.check(g, r.getMaxX() - 14, r.getY() + 14);
+				}
+			}
+		}
+	}
+
+	/** The right-click menu of a node in Beliefs. Three nodes are already shown as shapes. */
+	static JComponent nodeMenu() {
+		JComponent back = CoreMockups.app(1, CoreMockups.document(1, null, CoreMockups.beliefSide("L"), new Mixed("L", Set.of("A", "S", "T")), CoreMockups.evidenceInspector()), t("Junction tree · updated in 0.02 s", "Árvore de junção · atualizado em 0,02 s"), "100%");
+		JComponent menu = popup(236, t("Not this state", "Não é este estado"), "", t("Uncertain evidence…", "Evidência incerta…"), "", "-", "", t("Show as a shape", "Mostrar como forma"), "", t("Align", "Alinhar"), "›", t("Distribute", "Distribuir"), "›", t("Colour…", "Cor…"), "", "-", "", t("Edit in Model", "Editar no Modelo"), "");
+		return over(back, menu, 610, 372, new JPanel(null), 0, 0);
+	}
+
 	static final int W = CoreMockups.W;
 
 	static JComponent fileMenu() {
