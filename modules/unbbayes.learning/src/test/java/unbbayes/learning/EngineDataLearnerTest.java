@@ -5,6 +5,7 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
+import static org.junit.Assume.assumeTrue;
 
 import java.io.File;
 import java.nio.charset.StandardCharsets;
@@ -105,6 +106,7 @@ public class EngineDataLearnerTest {
 	 */
 	@Test
 	public void aSearchOutOfTimeStillGivesANetwork() throws Exception {
+		assumeSearchLimit();
 		JSONObject weather = weather(2000, false);
 		List<String> columns = new ArrayList<String>();
 		for (int c = 0; c < weather.getJSONArray("columns").length(); c++) {
@@ -132,6 +134,7 @@ public class EngineDataLearnerTest {
 	/** With time to spare, a time limit changes nothing (#1090). */
 	@Test
 	public void aSearchWithTimeToSpareGivesTheSameNetwork() {
+		assumeSearchLimit();
 		for (String algorithm : EngineDataLearner.ALGORITHMS) {
 			ok("load_data", weather(2000, false));
 			JSONObject free = ok("learn_network", json("{'algorithm': '" + algorithm + "'}"));
@@ -261,9 +264,33 @@ public class EngineDataLearnerTest {
 	/** On a core with {@code Request.getSearchSeconds} (main's core), the limit is read as given (#2650). */
 	@Test
 	public void theSearchLimitIsReadOnACoreThatHasIt() throws Exception {
+		assumeSearchLimit();
 		assertTrue(EngineDataLearner.SEARCH_SECONDS.present());
 		assertEquals(4, EngineDataLearner.SEARCH_SECONDS.read(timedRequest("GES", null, 4)), 0);
 		assertEquals(0, EngineDataLearner.SEARCH_SECONDS.read(new DataLearner.Request("GES", null, null, null)), 0);
+	}
+
+	/**
+	 * The property the build sets (#2811): true on main, false only in the release profile, which builds on core
+	 * 4.50.0. Run outside Maven, it is true.
+	 */
+	static final boolean EXPECT_SEARCH_SECONDS = !"false".equals(System.getProperty("unbbayes.core.expectSearchSeconds"));
+
+	/** Skips a test of #2481's time limit when the build says the core has none (core 4.50.0, #2811). */
+	static void assumeSearchLimit() {
+		assumeTrue("the search time limit needs core 4.51.0 or later (#2481); this build is on a core without it (#2811)",
+				EngineDataLearner.SEARCH_SECONDS.present());
+	}
+
+	/**
+	 * The time-limit tests above skip only where the build expects a core without the limit (#2811, Uber TL): on
+	 * main's core a missing getSearchSeconds fails here instead of skipping three tests quietly, and in the release
+	 * build the core really is one without it.
+	 */
+	@Test
+	public void theCoreHasTheSearchLimitWhenTheBuildExpectsIt() {
+		assertEquals("DataLearner.Request.getSearchSeconds present (unbbayes.core.expectSearchSeconds="
+				+ EXPECT_SEARCH_SECONDS + ")", EXPECT_SEARCH_SECONDS, EngineDataLearner.SEARCH_SECONDS.present());
 	}
 
 	/** Core 4.50.0's Request, which has no getSearchSeconds. */

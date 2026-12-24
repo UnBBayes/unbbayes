@@ -21,6 +21,16 @@ import unbbayes.io.NetIO;
  */
 public class PotentialTableSumBufferTest {
 
+	/**
+	 * An addition that isn't the default operation. Since #2684 the default one sums in place and needs no buffer; every other
+	 * operation (the maximum of the LPE plug-in, for example) still uses it, so these tests go through this one.
+	 */
+	private static final PotentialTable.ISumOperation ADDITION_THROUGH_THE_BUFFER = new PotentialTable.ISumOperation() {
+		public float operate(float arg1, float arg2) {
+			return arg1 + arg2;
+		}
+	};
+
 	/** Number of binary variables in the large table: 2^20 cells, enough to grow the buffer. */
 	private static final int LARGE_TABLE_VARIABLES = 20;
 
@@ -83,6 +93,7 @@ public class PotentialTableSumBufferTest {
 			large.addVariable(variable);
 		}
 		large.fillTable(1f);
+		large.setSumOperation(ADDITION_THROUGH_THE_BUFFER);
 		// Removing the first variable marks half of the cells as removed.
 		large.removeVariable(first, false);
 		assertEquals(1 << (LARGE_TABLE_VARIABLES - 1), large.tableSize());
@@ -108,6 +119,11 @@ public class PotentialTableSumBufferTest {
 		ProbabilisticTable after = smallTable(a, b);
 		after.removeVariable(a, false);
 		assertArrayEquals(expected, values(after), 0f);
+
+		ProbabilisticTable afterThroughTheBuffer = smallTable(a, b);
+		afterThroughTheBuffer.setSumOperation(ADDITION_THROUGH_THE_BUFFER);
+		afterThroughTheBuffer.removeVariable(a, false);
+		assertArrayEquals(expected, values(afterThroughTheBuffer), 0f);
 	}
 
 	/**
@@ -123,6 +139,7 @@ public class PotentialTableSumBufferTest {
 		marginaliseLargeTable();
 
 		ProbabilisticTable small = smallTable(node("A", 3), node("B", 3));
+		small.setSumOperation(ADDITION_THROUGH_THE_BUFFER);
 		int smallSize = small.tableSize();
 		small.removeVariable(small.getVariableAt(0), false);
 

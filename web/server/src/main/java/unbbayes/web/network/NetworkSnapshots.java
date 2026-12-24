@@ -11,6 +11,8 @@ import java.util.Map;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
 
+import org.json.JSONArray;
+import org.json.JSONException;
 import org.json.JSONObject;
 
 import unbbayes.actions.ActionRegistry;
@@ -27,10 +29,17 @@ import unbbayes.prs.bn.ProbabilisticNetwork;
 /**
  * Turns a network session into a {@link Snapshot}'s content and back (design D7, issue #746).
  * <p>
- * Format {@value #FORMAT}: a JSON object with the network in the .net format (the desktop
- * app's own, written by {@link NetIO}; table values are floats, which .net writes exactly) and
- * the session's evidence in {@code set_evidence}'s form, and {@code defaultTables}, the names of the
- * nodes whose tables are still defaults (#1225). A session without a network is
+ * Format {@value #FORMAT}: a JSON object with
+ * <ul>
+ * <li>{@code net}: the network in the .net format (the desktop app's own, written by {@link NetIO}; table values are
+ * floats, which .net writes exactly);</li>
+ * <li>{@code nodes}: what .net does not keep of each node (#2953): the order of its {@code parents}, which comes
+ * back reversed, and its position ({@code x}, {@code y}), which .net cuts to whole numbers and moves away from 0;</li>
+ * <li>{@code evidence}: the findings in the order they were entered, each {@code {node, finding}} with the finding in
+ * {@code set_evidence}'s form;</li>
+ * <li>{@code defaultTables}: the names of the nodes whose tables are still defaults (#1225).</li>
+ * </ul>
+ * A session without a network is
  * {@code {"net": null}}. Loading goes through the action layer's {@code open_network} and
  * {@code set_evidence}, the same path as opening a file in the desktop app.
  * <p>
@@ -38,19 +47,28 @@ import unbbayes.prs.bn.ProbabilisticNetwork;
  * round trip with {@link #fingerprint} and returns null when it does not hold: the network is
  * then only ever loaded from its op log, which is always exact.
  * <p>
- * Format 1 (without {@code defaultTables}) is not read: a snapshot of another format is skipped, and the
- * network loads from its op log, which is exact. Not kept: the session's undo history, which the service
+ * Format {@value #FORMAT_2} is still read: it has no {@code nodes}, and its {@code evidence} is an object, without an
+ * order. It was only ever stored for networks that lost nothing by that. Format 1 (without {@code defaultTables}) is
+ * not read: a snapshot of another format is skipped, and the network loads from its op log, which is exact. Not kept: the session's undo history, which the service
  * does not use (undo is refused as an op).
  */
 public final class NetworkSnapshots {
 
-	/** The {@link Snapshot#format()} this class writes and reads. */
-	public static final String FORMAT = "net+evidence/2";
+	/** The {@link Snapshot#format()} this class writes. */
+	public static final String FORMAT = "net+evidence/3";
+
+	/** An older format that this class still reads. */
+	static final String FORMAT_2 = "net+evidence/2";
 
 	private final ActionRegistry actions;
 
 	public NetworkSnapshots(ActionRegistry actions) {
 		this.actions = actions;
+	}
+
+	/** Whether {@link #decode} reads content of this {@link Snapshot#format()}. */
+	public static boolean reads(String format) {
+		return FORMAT.equals(format) || FORMAT_2.equals(format);
 	}
 
 	/**
@@ -79,12 +97,18 @@ public final class NetworkSnapshots {
 		} finally {
 			deleteRecursively(dir);
 		}
-		JSONObject evidence = new JSONObject();
+		JSONArray nodes = new JSONArray();
+		for (Node node : network.getNodes()) {
+			nodes.put(new JSONObject().put("name", node.getName()).put("x", node.getPosition().getX())
+					.put("y", node.getPosition().getY()).put("parents", new JSONArray(NetworkSession.names(node.getParents()))));
+		}
+		content.put("nodes", nodes);
+		JSONArray evidence = new JSONArray();
 		for (Map.Entry<String, Finding> entry : session.getEvidence().entrySet()) {
-			evidence.put(entry.getKey(), entry.getValue().toJSON());
+			evidence.put(new JSONObject().put("node", entry.getKey()).put("finding", entry.getValue().toJSON()));
 		}
 		content.put("evidence", evidence);
-		content.put("defaultTables", new org.json.JSONArray(session.nodesWithDefaultTables()));
+		content.put("defaultTables", new JSONArray(session.nodesWithDefaultTables()));
 		String encoded = content.toString();
 		NetworkSession check;
 		try {
@@ -119,12 +143,19 @@ public final class NetworkSnapshots {
 			Files.writeString(file, json.getString("net"), StandardCharsets.UTF_8);
 			session.setFileAccess(FileAccess.within(List.of(dir.toFile())));
 			run(session, "open_network", new JSONObject().put("path", file.toString()));
-			JSONObject evidence = json.optJSONObject("evidence");
-			if (evidence != null && evidence.length() > 0) {
-				run(session, "set_evidence", new JSONObject().put("evidence", evidence));
+			restoreNodes(session.getNetwork(), json.optJSONArray("nodes"));
+			if (json.opt("evidence") instanceof JSONArray evidence) {
+				// one by one: an object with all of them would not keep their order
+				for (int i = 0; i < evidence.length(); i++) {
+					JSONObject entry = evidence.getJSONObject(i);
+					run(session, "set_evidence", new JSONObject().put("evidence",
+							new JSONObject().put(entry.getString("node"), entry.get("finding"))));
+				}
+			} else if (json.opt("evidence") instanceof JSONObject evidence && !evidence.isEmpty()) {
+				run(session, "set_evidence", new JSONObject().put("evidence", evidence)); // format 2
 			}
 			// the tables nobody has set yet: open_network treats every table as set (#1225)
-			org.json.JSONArray defaults = json.optJSONArray("defaultTables");
+			JSONArray defaults = json.optJSONArray("defaultTables");
 			for (int i = 0; defaults != null && i < defaults.length(); i++) {
 				Node node = session.getNetwork().getNode(defaults.getString(i));
 				if (node != null) {
@@ -134,11 +165,32 @@ public final class NetworkSnapshots {
 			return session;
 		} catch (IOException e) {
 			throw new SnapshotException("cannot write the snapshot's temporary file: " + e.getMessage());
+		} catch (JSONException e) {
+			throw new SnapshotException("the snapshot is not in the form expected: " + e.getMessage());
 		} finally {
 			session.setFileAccess(files);
 			if (dir != null) {
 				deleteRecursively(dir);
 			}
+		}
+	}
+
+	/**
+	 * Puts back what .net lost of each node: its position and the order of its parents. The table needs nothing: it
+	 * has an order of its own, which .net keeps.
+	 *
+	 * @param nodes the snapshot's {@code nodes}; null in format 2
+	 */
+	private static void restoreNodes(ProbabilisticNetwork network, JSONArray nodes) throws SnapshotException {
+		for (int i = 0; nodes != null && i < nodes.length(); i++) {
+			JSONObject saved = nodes.getJSONObject(i);
+			Node node = network.getNode(saved.getString("name"));
+			if (node == null) {
+				throw new SnapshotException("the snapshot's network has no node " + saved.getString("name"));
+			}
+			node.setPosition(saved.getDouble("x"), saved.getDouble("y"));
+			List<Object> order = saved.getJSONArray("parents").toList();
+			node.getParents().sort(Comparator.comparingInt(parent -> order.indexOf(parent.getName())));
 		}
 	}
 

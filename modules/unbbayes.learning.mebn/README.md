@@ -91,7 +91,7 @@ The editor case (`theFiveWorldsOpenInTheMebnEditor`) needs a display: it runs on
 
 A **preview** plug-in (#2582): `plugins/unbbayes.learning.mebn/plugin.xml` adds Tools > "Learn MTheory from data... (preview)"
 (PT: "Aprender MTheory a partir de dados... (prévia)"). Its zip ships only as an asset of the mebn-learning GitHub release,
-never on Maven Central. It needs core 4.50.0 or later and the MEBN plug-in 1.22.0 or later.
+never on Maven Central. It needs core 4.50.0 or later and the MEBN plug-in 1.22.0 or later (1.23.1 recommended).
 
 - The dialog (`LearnMTheoryDialog`) asks for the original MTheory (the active MEBN window's `.ubf` by default), the
   population file (`<name>.population.json` next to the MTheory by default; see
@@ -99,7 +99,7 @@ never on Maven Central. It needs core 4.50.0 or later and the MEBN plug-in 1.22.
   run folder must not exist or must be empty, since a run never overwrites another. The default is
   `<name>-learned-seed<seed>` next to the MTheory, with `-2`, `-3` and so on added when that folder already holds a run.
 - `ProgramLocator` finds the program: the dialog's setting (Java preferences) first, then `PATH`. If neither has it, a dialog
-  says how to install it (`uv tool install` or `pipx install` from `python/mebn-learning`) and links the tutorial.
+  says how to install it (`uv tool install` or `pipx install` from `python/mebn-learning` at the plug-in's release tag, such as `mebn-learning-v0.2.0`) and links the tutorial.
 - `PipelineRun` and `PipelineProcess` run `mebn-learning e2e --mtheory M.ubf --population P.json --seed S --out DIR` (E1, #2580) as a
   child process. The command is an argument list, never a shell string. Its output streams into the dialog, and Cancel ends
   the program and every process it started (ProcessHandle on Java 9 or later).

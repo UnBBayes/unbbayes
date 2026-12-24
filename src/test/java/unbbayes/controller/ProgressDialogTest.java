@@ -4,6 +4,8 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
 import java.awt.GraphicsEnvironment;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 
 import org.junit.Assume;
 import org.junit.Test;
@@ -64,5 +66,94 @@ public class ProgressDialogTest {
 		}
 		long millis = (System.nanoTime() - start) / 1000000L;
 		assertTrue("10 loads took " + millis + " ms", millis < 4000);
+	}
+
+	/**
+	 * A dialog whose {@code show()} pauses between becoming visible and starting its modal loop. The JDK's
+	 * {@code ModalEventFilter.createFilterForDialog} asks for the modality type exactly there, so the job's end falls in
+	 * that gap every time instead of once in thousands of loads.
+	 */
+	private static final class PausingDialog extends ProgressDialog {
+		private static final long serialVersionUID = 1L;
+		private final AtomicBoolean paused = new AtomicBoolean();
+
+		PausingDialog(IProgress job) {
+			super("test", job);
+		}
+
+		@Override
+		public ModalityType getModalityType() {
+			// null while the superclass constructor runs
+			if (paused != null && !paused.get() && isVisible()) {
+				for (StackTraceElement frame : new Throwable().getStackTrace()) {
+					if ("createFilterForDialog".equals(frame.getMethodName()) && paused.compareAndSet(false, true)) {
+						try {
+							Thread.sleep(300);
+						} catch (InterruptedException e) {
+							Thread.currentThread().interrupt();
+						}
+						break;
+					}
+				}
+			}
+			return super.getModalityType();
+		}
+	}
+
+	/**
+	 * {@code load()} on a thread of its own, as the data-mining plug-in's evaluation calls it, returns when the job ends
+	 * while the dialog is still opening (#2899). The hide found no modal loop to end, and {@code load()} never returned.
+	 */
+	@Test
+	public void aJobThatEndsWhileTheDialogOpensDoesNotHangTheCaller() throws Exception {
+		Assume.assumeFalse("needs a display", GraphicsEnvironment.isHeadless());
+		final PausingDialog dialog = new PausingDialog(new Steps(1001));
+		final AtomicReference<Boolean> completed = new AtomicReference<Boolean>();
+		Thread caller = new Thread(new Runnable() {
+			public void run() {
+				completed.set(dialog.load());
+			}
+		}, "evaluation");
+		caller.setDaemon(true);
+		caller.start();
+		caller.join(10000);
+		boolean hung = caller.isAlive();
+		// also ends the modal loop of a hung load, so a failure here does not block the tests after it
+		dialog.dispose();
+		assertTrue("the test did not pause the dialog while it opened", dialog.paused.get());
+		assertTrue("load() did not return within 10 s", !hung);
+		assertEquals("the job completes", Boolean.TRUE, completed.get());
+	}
+
+	/** An interrupted caller stops waiting: the job is cancelled, the dialog closes and the interrupt flag stays set (#2899). */
+	@Test
+	public void anInterruptedCallerCancelsTheJob() throws Exception {
+		Assume.assumeFalse("needs a display", GraphicsEnvironment.isHeadless());
+		// far more steps than run before the interrupt
+		final ProgressDialog dialog = new ProgressDialog("test", new Steps(Integer.MAX_VALUE));
+		final AtomicReference<Boolean> completed = new AtomicReference<Boolean>();
+		final AtomicBoolean flag = new AtomicBoolean();
+		Thread caller = new Thread(new Runnable() {
+			public void run() {
+				completed.set(dialog.load());
+				flag.set(Thread.currentThread().isInterrupted());
+			}
+		}, "evaluation");
+		caller.setDaemon(true);
+		caller.start();
+		for (int i = 0; i < 100 && !dialog.isShowing(); i++) {
+			Thread.sleep(50);
+		}
+		assertTrue("the dialog shows", dialog.isShowing());
+		caller.interrupt();
+		caller.join(10000);
+		for (int i = 0; i < 100 && dialog.isShowing(); i++) {
+			Thread.sleep(50);
+		}
+		boolean open = dialog.isShowing();
+		dialog.dispose();
+		assertEquals("the job is reported as cancelled", Boolean.FALSE, completed.get());
+		assertTrue("the interrupt flag stays set", flag.get());
+		assertTrue("the dialog closes", !open);
 	}
 }

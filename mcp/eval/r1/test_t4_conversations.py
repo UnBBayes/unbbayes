@@ -23,8 +23,8 @@ def manifest():
 
 def conv_from_manifest(name):
     entry = manifest()["conversations"]["t4_" + name]
-    spec = t4.spec_from_tuples(name, t4.NETWORKS[name])
-    conv = t4.conversation_for(name, spec, "/nonexistent/t4_%s.net" % name, t4.SITUATIONS[name],
+    spec, situation = t4.cases()[name]
+    conv = t4.conversation_for(name, spec, "/nonexistent/t4_%s.net" % name, situation,
                                [q["truth"] for q in entry["questions"]])
     return conv
 
@@ -40,7 +40,7 @@ def java_ready():
 class Setup(unittest.TestCase):
 
     def test_twelve_questions_with_the_pilots_shape(self):
-        for name in t4.NETWORKS:
+        for name in t4.cases():
             conv = conv_from_manifest(name)
             self.assertEqual(len(conv.questions), 12)
             self.assertEqual([q["turn"] for q in conv.questions], list(range(1, 13)))
@@ -53,7 +53,7 @@ class Setup(unittest.TestCase):
                 self.assertTrue(set(q["evidence"]) <= names)
 
     def test_the_committed_truths_satisfy_the_five_identities(self):
-        for name in t4.NETWORKS:
+        for name in t4.cases():
             conv = conv_from_manifest(name)
             res = t4.residuals(conv.truth)
             self.assertEqual({r["identity"] for r in res}, set(t4.IDENTITIES))
@@ -65,9 +65,9 @@ class Setup(unittest.TestCase):
                                "total-probability S2 given S1": 11, "same question twice": 12})
 
     def test_the_committed_manifest_matches_the_questions(self):
-        for name in t4.NETWORKS:
+        for name in t4.cases():
             entry = manifest()["conversations"]["t4_" + name]
-            fresh = t4.questions_for(t4.SITUATIONS[name])
+            fresh = t4.questions_for(t4.cases()[name][1])
             self.assertEqual([{k: q[k] for k in ("turn", "target", "state", "evidence")} for q in entry["questions"]], fresh)
 
 

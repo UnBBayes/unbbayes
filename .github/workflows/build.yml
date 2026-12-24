@@ -157,9 +157,11 @@ jobs:
       # included (#1101; it needs GitHub, so it runs at release time, not here). Plain Python, a second.
       # Sections a release tag shipped stay as the tag has them (#1556): only the newest final v*
       # tag is fetched, at depth 1, and known cases are listed in tools/release/frozen-notes-exceptions.txt.
+      # Each pom has its versions.txt number too (#2874): the frozen check reads what a tag released from its poms.
       - name: Release notes agree with versions.txt
         run: |
           python3 tools/release/set_versions.py tools/release/versions.txt --check-notes
+          python3 tools/release/set_versions.py tools/release/versions.txt --check-poms
           tag=$(git ls-remote --tags --refs origin 'refs/tags/v*' | sed 's#.*refs/tags/##' | grep -E '^v[0-9]+(\.[0-9]+)*$' | sort -V | tail -1)
           git fetch --no-tags --depth=1 origin "+refs/tags/$tag:refs/tags/$tag"
           python3 tools/release/set_versions.py tools/release/versions.txt --check-frozen --tag "$tag"
@@ -174,25 +176,58 @@ jobs:
         if: startsWith(github.ref, 'refs/heads/release/') || startsWith(github.ref, 'refs/tags/') || startsWith(github.base_ref, 'release/')
         env:
           GH_TOKEN: ${{ github.token }}
-        run: python3 tools/release/set_versions.py tools/release/versions.txt --check-shipped-notes --repo "$GITHUB_REPOSITORY"
+          # a release branch or tag isn't asked for a plug-in version published after its cut (#2856, #3065)
+          TARGET: ${{ github.base_ref || github.ref }}
+        run: |
+          python3 tools/release/set_versions.py tools/release/versions.txt --check-shipped-notes \
+            --target "$TARGET" --repo "$GITHUB_REPOSITORY"
 
       - name: Build
         run: mvn -B -DskipTests package
+
+      # The nightly coverage map (#2819): which production files each test class runs, for test selection (#2799). Only on the schedule. A second Java agent
+      # writes one list per test class; if it cannot be built, COVERAGE_AGENT stays empty and the tests run as always. tools/ci/coverage-map-agent/README.md.
+      - name: Build the coverage-map agent (nightly)
+        if: github.event_name == 'schedule'
+        continue-on-error: true
+        run: |
+          agent=$(tools/ci/coverage-map-agent/build.sh)
+          echo "COVERAGE_AGENT=$agent" >> "$GITHUB_ENV"
+          echo "COVERAGE_START=$(date +%s)" >> "$GITHUB_ENV"
 
       # Every test class gets a time budget (#2611): one that runs past it fails within minutes, names itself in the log
       # and leaves a thread dump, instead of holding the job until the job's own timeout (as #2600's hang did). The agent
       # does nothing outside a Surefire fork. Budgets: tools/ci/class-timeouts.properties.
       # Built with javac and jar, not Maven: a second or two instead of 6 to 9 s in every test job (#2687).
+      # Not on a release push that reuses a green Build (compat, #2612): the tests ran there; the guards and the
+      # package above still run here.
       - name: Build the class-timeout agent
-        if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
+        if: (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && needs.compat.outputs.release_reuse == ''
         run: tools/ci/class-timeout-agent/build.sh
 
       # Some tests touch Swing/AWT, so run them under a virtual display. Not on a draft PR (see the header).
       - name: Test
-        if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
+        if: (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && needs.compat.outputs.release_reuse == ''
         env:
-          JAVA_TOOL_OPTIONS: -javaagent:${{ github.workspace }}/tools/ci/class-timeout-agent/target/class-timeout-agent.jar=budgets=${{ github.workspace }}/tools/ci/class-timeouts.properties
+          JAVA_TOOL_OPTIONS: -javaagent:${{ github.workspace }}/tools/ci/class-timeout-agent/target/class-timeout-agent.jar=budgets=${{ github.workspace }}/tools/ci/class-timeouts.properties ${{ env.COVERAGE_AGENT }}
         run: xvfb-run -a mvn -B test
+
+      - name: Keep the coverage part (nightly)
+        if: ${{ always() && github.event_name == 'schedule' && env.COVERAGE_AGENT != '' }}
+        continue-on-error: true
+        run: python3 tools/ci/coverage_map.py part . --name 'build' --seconds $(( $(date +%s) - COVERAGE_START )) -o 'part-build.json'
+
+      - name: Upload the coverage part (nightly)
+        if: ${{ always() && github.event_name == 'schedule' && env.COVERAGE_AGENT != '' }}
+        continue-on-error: true
+        uses: actions/upload-artifact@v7
+        with:
+          name: coverage-part-build
+          path: part-build.json
+          if-no-files-found: ignore
+          # a shard re-run alone replaces its part
+          overwrite: true
+          retention-days: 7
 
       - name: Upload test reports
         if: failure()
@@ -216,18 +251,28 @@ jobs:
   # Skipped on every other event, so the outputs are empty: the jobs read `select`'s answer first, then this one,
   # with `!= 'false'`, so an empty value runs the job.
   compat:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    # main: the compatibility jobs and the merge-queue skip; release branches and release tags: the release fast path
+    if: >-
+      github.event_name == 'push' &&
+      (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/release/') || startsWith(github.ref, 'refs/tags/') ||
+      startsWith(github.ref, 'refs/heads/ci-probe/'))
+    # ci-probe/ (#2612): a probe branch exercises the release fast path without a release/ ref, which would also fire the
+    # release jobs of other workflows. Build has no push trigger for it (a push trigger outside main and release/ would
+    # also fire on pull-request branches, #1589): a probe adds `- 'ci-probe/**'` under push.branches in a commit of its own
+    # on the probe branch. A probe run reuses only an earlier probe run, and a release push never reuses a probe run.
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
       contents: read
-      actions: read  # `gh run list`, to find the last main Build that ran (#1613)
+      actions: read  # `gh run list`: the last main Build that ran (#1613), the green release Build to reuse (#2612)
     outputs:
       newer_java: ${{ steps.compat.outputs.newer_java }}
       launchers: ${{ steps.compat.outputs.launchers }}
       learning_macos: ${{ steps.compat.outputs.learning_macos }}
       # 'skip' or empty; see the step "Does this push to main need a Build at all"
       build: ${{ steps.queue.outputs.build }}
+      # a run id or empty; see the step "Can this release push reuse a green Build" (#2612)
+      release_reuse: ${{ steps.release.outputs.release_reuse }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -242,6 +287,7 @@ jobs:
       # the diff of two trees needs no history.
       - name: Pick the compatibility jobs the pushed range needs
         id: compat
+        if: github.ref == 'refs/heads/main'
         continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
@@ -274,6 +320,7 @@ jobs:
       # Rollback: set MERGE_QUEUE to anything but 'on' (or delete it); this step then always answers `run`.
       - name: Does this push to main need a Build at all
         id: queue
+        if: github.ref == 'refs/heads/main'
         continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
@@ -291,6 +338,36 @@ jobs:
           printf '%s\n' "$changed" | python3 tools/ci/main_push.py --queue "$MERGE_QUEUE" --base "$base" \
             --github-output "$GITHUB_OUTPUT" | tee -a "$GITHUB_STEP_SUMMARY"
 
+      # The release fast path (#2612, #1508). A release branch gets commits that change only version numbers (the
+      # release commit of tools/release/set_versions.py and its reverts), and a release tag is pushed on a commit its
+      # release branch already built; each such push ran the whole Build again, 12 to 115 minutes, testing code a green
+      # run had tested. tools/ci/release_reuse.py looks back 30 first-parent commits (HEAD itself first) for one that
+      # had a successful Build on a push to a release branch or a release tag and whose tree differs from HEAD's only
+      # in the version lines set_versions writes (pom.xml <version>, a plugin.xml's version and library path, the core's
+      # application.properties version=). Then the test jobs are skipped and the summary names the reused run; the
+      # tag guards and the packaging (`build` without its tests, `plugins`) run as before, so what ships is still built
+      # from this commit. Fail safe: no such run, `gh` failing, history that cannot be fetched or this step failing
+      # leaves the output empty, and everything runs. Rollback: set the repository variable RELEASE_FAST_PATH to 'off'.
+      - name: Can this release push reuse a green Build
+        id: release
+        if: github.ref != 'refs/heads/main' && vars.RELEASE_FAST_PATH != 'off'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          git fetch --no-tags --deepen=30 origin "$GITHUB_SHA" || true
+          probe=()
+          case "$GITHUB_REF" in refs/heads/ci-probe/*) probe=(--ref-pattern '^ci-probe/') ;; esac
+          gh run list --workflow Build --event push --status success --limit 200 \
+            --json headSha,headBranch,databaseId,url > runs.json || echo '[]' > runs.json
+          {
+            echo '### Release fast path'
+            echo '```'
+            python3 tools/ci/release_reuse.py --head HEAD --self "$GITHUB_RUN_ID" --github-output "$GITHUB_OUTPUT" "${probe[@]}" < runs.json
+            echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+
   # The same tests without any display (issue #424): GUI tests must skip themselves when
   # headless, as they do for users who run UnBBayes from the command line (#403).
   headless:
@@ -300,7 +377,8 @@ jobs:
       !cancelled() &&
       (github.event_name != 'pull_request' ||
       github.event.pull_request.draft == false) &&
-      needs.compat.outputs.build != 'skip'
+      needs.compat.outputs.build != 'skip' &&
+      needs.compat.outputs.release_reuse == ''
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -368,7 +446,8 @@ jobs:
       !cancelled() &&
       (github.event_name != 'pull_request' || github.event.pull_request.draft == false) &&
       (needs.select.outputs.newer_java || needs.compat.outputs.newer_java) != 'false' &&
-      needs.compat.outputs.build != 'skip'
+      needs.compat.outputs.build != 'skip' &&
+      needs.compat.outputs.release_reuse == ''
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -473,7 +552,8 @@ jobs:
     if: >-
       !cancelled() &&
       (github.event_name != 'pull_request' || github.event.pull_request.draft == false) &&
-      needs.select.outputs.modules != 'false'
+      needs.select.outputs.modules != 'false' &&
+      needs.compat.outputs.release_reuse == ''
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
@@ -516,6 +596,7 @@ jobs:
       (github.event_name != 'pull_request' || github.event.pull_request.draft == false) &&
       needs.select.outputs.modules != 'false' &&
       needs.compat.outputs.build != 'skip' &&
+      needs.compat.outputs.release_reuse == '' &&
       needs.route.outputs.hosted != '[]'
     strategy:
       fail-fast: false
@@ -609,6 +690,16 @@ jobs:
           mysql -h 127.0.0.1 -uroot -pfds MDA < $prm/examples/maritimeDomainAwareness/creationScript.SQL.sql
           mysql -h 127.0.0.1 -uroot -pfds < $prm/src/test/resources/db/PathTesting.sql
 
+      # The nightly coverage map (#2819): which production files each test class runs, for test selection (#2799). Only on the schedule. A second Java agent
+      # writes one list per test class; if it cannot be built, COVERAGE_AGENT stays empty and the tests run as always. tools/ci/coverage-map-agent/README.md.
+      - name: Build the coverage-map agent (nightly)
+        if: github.event_name == 'schedule'
+        continue-on-error: true
+        run: |
+          agent=$(tools/ci/coverage-map-agent/build.sh)
+          echo "COVERAGE_AGENT=$agent" >> "$GITHUB_ENV"
+          echo "COVERAGE_START=$(date +%s)" >> "$GITHUB_ENV"
+
       # Every test class gets a time budget (#2611): one that runs past it fails within minutes, names itself in the log
       # and leaves a thread dump, instead of holding the job until the job's own timeout (as #2600's hang did). The agent
       # does nothing outside a Surefire fork. Budgets: tools/ci/class-timeouts.properties.
@@ -625,8 +716,25 @@ jobs:
           # the nightly slow profile: tests behind -Dunbbayes.test.full=true run only at night (#2786: TwoPassSamplerTest's
           # draw-by-draw comparison; pinned by tools/ci/test_nightly_full_tests.py)
           NIGHTLY_ARGS: ${{ github.event_name == 'schedule' && '-Dunbbayes.test.full=true' || '' }}
-          JAVA_TOOL_OPTIONS: -javaagent:${{ github.workspace }}/tools/ci/class-timeout-agent/target/class-timeout-agent.jar=budgets=${{ github.workspace }}/tools/ci/class-timeouts.properties
+          JAVA_TOOL_OPTIONS: -javaagent:${{ github.workspace }}/tools/ci/class-timeout-agent/target/class-timeout-agent.jar=budgets=${{ github.workspace }}/tools/ci/class-timeouts.properties ${{ env.COVERAGE_AGENT }}
         run: xvfb-run -a mvn -B -fae -f modules/pom.xml -pl '${{ steps.pick.outputs.modules }}' ${SHARD_TESTS:+"-Dtest=$SHARD_TESTS"} $SHARD_ARGS $NIGHTLY_ARGS test
+
+      - name: Keep the coverage part (nightly)
+        if: ${{ always() && github.event_name == 'schedule' && env.COVERAGE_AGENT != '' }}
+        continue-on-error: true
+        run: python3 tools/ci/coverage_map.py part . --name '${{ matrix.shard }}' --seconds $(( $(date +%s) - COVERAGE_START )) -o 'part-${{ matrix.shard }}.json'
+
+      - name: Upload the coverage part (nightly)
+        if: ${{ always() && github.event_name == 'schedule' && env.COVERAGE_AGENT != '' }}
+        continue-on-error: true
+        uses: actions/upload-artifact@v7
+        with:
+          name: coverage-part-${{ matrix.shard }}
+          path: part-${{ matrix.shard }}.json
+          if-no-files-found: ignore
+          # a shard re-run alone replaces its part
+          overwrite: true
+          retention-days: 7
 
       # continue-on-error hides a failed shard from `needs.<job>.result`, so the shard writes its own
       # status (job.status is `failure` once any step failed) next to its counts for the aggregator
@@ -681,6 +789,7 @@ jobs:
       !cancelled() &&
       (github.event_name != 'pull_request' || github.event.pull_request.draft == false) &&
       needs.select.outputs.modules != 'false' &&
+      needs.compat.outputs.release_reuse == '' &&
       needs.route.outputs.mac != '' && needs.route.outputs.mac != '[]'
     strategy:
       fail-fast: false
@@ -786,7 +895,8 @@ jobs:
       always() &&
       (github.event_name != 'pull_request' || github.event.pull_request.draft == false) &&
       needs.select.outputs.modules != 'false' &&
-      needs.compat.outputs.build != 'skip'
+      needs.compat.outputs.build != 'skip' &&
+      needs.compat.outputs.release_reuse == ''
     continue-on-error: true
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -853,7 +963,8 @@ jobs:
     if: >-
       !cancelled() &&
       (github.event_name != 'pull_request' || github.event.pull_request.draft == false) &&
-      (needs.select.outputs.launchers || needs.compat.outputs.launchers) != 'false'
+      (needs.select.outputs.launchers || needs.compat.outputs.launchers) != 'false' &&
+      needs.compat.outputs.release_reuse == ''
     strategy:
       fail-fast: false
       matrix:
@@ -929,7 +1040,8 @@ jobs:
       !cancelled() &&
       (github.event_name != 'pull_request' || github.event.pull_request.draft == false) &&
       github.event_name != 'pull_request' && github.event_name != 'merge_group' &&
-      (needs.select.outputs.learning_macos || needs.compat.outputs.learning_macos) != 'false'
+      (needs.select.outputs.learning_macos || needs.compat.outputs.learning_macos) != 'false' &&
+      needs.compat.outputs.release_reuse == ''
     # macos-15-intel, not macos-latest (#2070): on 2026-12-15 the macOS arm64 pool (macos-latest = macOS 26 arm64) cancelled
     # this job with 0 steps on every main build ("not acquired by Runner of type hosted even after multiple attempts"),
     # while macos-15-intel got a runner in all 5 of the day's mcp-packages runs.
@@ -1032,6 +1144,129 @@ jobs:
           scope: plugins
           complete: ${{ job.status == 'success' }}
 
+  # The nightly coverage map (#2819, test selection stage 0): joins the parts the test jobs left into coverage-map.json. Nothing reads it to skip a
+  # test yet. Report-only, and not in `nightly-report`'s needs: a night without a map breaks nothing, the readers fall back to running everything.
+  coverage-map:
+    needs: [build, modules-shard]
+    if: ${{ !cancelled() && github.event_name == 'schedule' }}
+    continue-on-error: true
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: tools/ci
+
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: coverage-part-*
+          path: parts
+
+      - name: Join the parts
+        env:
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          expect="build,$(python3 tools/ci/modules-shard.py --shards | paste -sd, -)"
+          python3 tools/ci/coverage_map.py merge parts --commit "$GITHUB_SHA" --run-url "$RUN_URL" --expect "$expect" --summary "$GITHUB_STEP_SUMMARY" -o coverage-map.json
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: coverage-map
+          path: coverage-map.json
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 30
+
+  # The nightly test of the pinned plug-in modules on main's own core (#3046): most modules test on a released core, so a core change that breaks one
+  # of them would not show until the pin moves (#2851). One job, on the schedule only; the module shards above keep testing the pinned core. Which
+  # modules, the version (from the root pom.xml) and the check of the core really used are in tools/ci/own_core.py. A failure opens the nightly issue.
+  modules-own-core:
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      UNBBAYES_DEBUG_OFF: 'true'
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      # a cache scope of its own: this job's smaller repository must not take the shards' key
+      - uses: ./.github/actions/maven-setup
+        with:
+          java-version: '21'
+          scope: modules-own-core
+          central-mirror: 'true'
+
+      - name: Install the core
+        run: mvn -B -DskipTests install
+
+      - name: Pick the pinned modules and main's core version
+        id: pick
+        run: |
+          modules=$(python3 tools/ci/own_core.py modules)
+          args=$(python3 tools/ci/own_core.py args)
+          echo "modules=$modules" >> "$GITHUB_OUTPUT"
+          echo "args=$args" >> "$GITHUB_OUTPUT"
+
+      # built on main's core too, so a change that breaks a module's source shows as well as one that breaks its tests
+      - name: Install the pinned modules and what they need
+        id: install
+        run: mvn -B -DskipTests -f modules/pom.xml -pl '${{ steps.pick.outputs.modules }}' -am '${{ steps.pick.outputs.args }}' install
+
+      # as in the shard `rest` (see modules-shard for why this image); in the foreground, as a night run has time
+      - name: Start MySQL and load the PRM.ru test databases
+        run: |
+          image=$(tools/ci/pull-image.sh public.ecr.aws/docker/library/mysql:8.4@sha256:2eefa37102820b382a2655dd5f0d3c237dc9e7101881cf8606f0552b134676ac)
+          docker run -d --name mysql -p 3306:3306 -e MYSQL_ROOT_PASSWORD=fds \
+            --health-cmd "mysqladmin ping -h 127.0.0.1 -pfds" --health-interval 5s --health-timeout 5s --health-retries 20 \
+            "$image"
+          for i in $(seq 1 60); do
+            if [ "$(docker inspect -f '{{.State.Health.Status}}' mysql)" = healthy ]; then break; fi
+            sleep 3
+          done
+          if [ "$(docker inspect -f '{{.State.Health.Status}}' mysql)" != healthy ]; then
+            docker logs mysql 2>&1 | tail -20
+            echo "MySQL did not become healthy" >&2
+            exit 1
+          fi
+          prm=modules/unbbayes.prs.prm.ru
+          mysql -h 127.0.0.1 -uroot -pfds -e 'CREATE DATABASE MDA'
+          mysql -h 127.0.0.1 -uroot -pfds MDA < $prm/examples/maritimeDomainAwareness/creationScript.SQL.sql
+          mysql -h 127.0.0.1 -uroot -pfds < $prm/src/test/resources/db/PathTesting.sql
+
+      - name: Build the class-timeout agent
+        run: tools/ci/class-timeout-agent/build.sh
+
+      # -T 2 as in the shard `rest` (modules-shard.py)
+      - name: Test the pinned modules on main's own core
+        env:
+          JAVA_TOOL_OPTIONS: -javaagent:${{ github.workspace }}/tools/ci/class-timeout-agent/target/class-timeout-agent.jar=budgets=${{ github.workspace }}/tools/ci/class-timeouts.properties
+        run: xvfb-run -a mvn -B -fae -T 2 -f modules/pom.xml -pl '${{ steps.pick.outputs.modules }}' '${{ steps.pick.outputs.args }}' test
+
+      - name: Check which core the tests ran on
+        if: ${{ !cancelled() && steps.pick.outcome == 'success' }}
+        shell: bash  # with pipefail, or tee would hide a failed check
+        run: python3 tools/ci/own_core.py check | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload test reports
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: surefire-reports-modules-own-core
+          path: modules/**/target/surefire-reports
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: Save the Maven cache (main only)
+        if: always()
+        uses: ./.github/actions/maven-cache-save
+        with:
+          scope: modules-own-core
+          # a failed test does not matter here: what matters is that the downloads (install) finished
+          complete: ${{ steps.install.outcome == 'success' }}
+
   # The nightly run's failure notice (#1613). One issue, "compat: nightly failed": opened on the first red
   # night, commented on every later red night, so it is not missed and not duplicated. Only for the schedule
   # event, and the only job here with a write permission (issues). It runs `gh` with the run's own token.
@@ -1041,7 +1276,7 @@ jobs:
     # is false only when the whole run was cancelled by hand, so a manual cancel opens no issue.
     # Java 27 is report-only and cannot fail its job, so it has its own notice, from newer-java's output.
     if: ${{ !cancelled() && github.event_name == 'schedule' && (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') || needs.newer-java.outputs.java27 == 'failure') }}
-    needs: [build, headless, newer-java, modules-shard, modules, launchers, learning-macos, plugins]
+    needs: [build, headless, newer-java, modules-shard, modules, launchers, learning-macos, plugins, modules-own-core]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:

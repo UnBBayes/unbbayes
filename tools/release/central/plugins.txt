@@ -14,3 +14,4 @@ modules/unbbayes.prs.bn.inference.extension.NoisyMax
 modules/unbbayes.prs.bn.incrementalJT
 modules/unbbayes.prs.msbn
 modules/unbbayes.prs.prm
+modules/unbbayes.simulation.montecarlo.sampling

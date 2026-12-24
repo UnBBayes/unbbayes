@@ -4,7 +4,8 @@
     "the `site` tag (the core docs, mkdocs.yml, the nav and every page no product claims) and lays each product's pages",
     "over it from that product's own tag, so a deploy for one product never rolls another back.",
     "A product's release changes only its own `tag` line, in a pull request to main, before the release is published.",
-    "A page that a product adds must already be in the `site` tag's nav (mkdocs.yml), or the strict build fails.",
+    "A product's nav entries come from its own mkdocs.yml at its tag and are merged into the `site` tag's nav (#2302);",
+    "the section they sit in must already exist there, or the compose fails.",
     "`pages` are globs relative to the repository root. A product's pages bring the files under docs/ they link to",
     "(pictures, downloads) from the same tag. A product's `tag` may be a docs release (docs-v*) when its pages were",
     "written after its own tag was cut. See docs/developer/docs-on-release.md."
@@ -16,8 +17,7 @@
   "products": [
     {
       "name": "learning",
-      "_comment": "Learning 1.16.0 and the Learning API tutorial fix (#2591, after learning-v1.16.0 was cut) go live with docs-v4.50.0.1, which carries both (Rommel's go on #1038, 2026-12-22).",
-      "tag": "docs-v4.50.0.1",
+      "tag": "learning-v1.17.0",
       "tag_prefix": "learning-v",
       "pages": [
         "docs/tutorials/learning*.md",
@@ -72,6 +72,16 @@
         "docs/pt/tutorial-web*.md",
         "docs/pt/editor-web.md",
         "docs/pt/web-hosting.md"
+      ]
+    },
+    {
+      "name": "mebn-learning",
+      "_comment": "mebn-learning 0.2.0: the headless and GUI tutorials, EN and PT (#2583, #2674, #2826). Its nav lines come from the tag's mkdocs.yml (merge_nav, #2302), so no docs release is needed (Uber TL, #1761). docs/tutorials/index.md stays the site tag's until the next docs or core release.",
+      "tag": "mebn-learning-v0.2.0",
+      "tag_prefix": "mebn-learning-v",
+      "pages": [
+        "docs/tutorials/mebn-learning-*.md",
+        "docs/pt/mebn-learning-*.md"
       ]
     }
   ]

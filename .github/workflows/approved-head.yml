@@ -1,0 +1,54 @@
+# The `approved-head` check of a merge queue entry (#1508): the head being merged must carry an approval that names it.
+#
+# Why: since 2026-12-23 the repository allows auto-merge. The last approver turns it on at the approved commit, and
+# GitHub queues the pull request when its checks pass. GitHub compares the expected head only at that moment: a push
+# made afterwards by anyone with write access leaves auto-merge on, and the new, unreviewed head would queue itself.
+# Reviews here are comments ("Agent-Role: reviewer | Verdict: APPROVE (at <sha>)"), so GitHub's "dismiss stale
+# approvals" cannot help. tools/ci/approved_head.py reads the pull request's head and verdicts and fails unless an
+# approval names that head; a failed entry drops out of the queue and the pull request stays open.
+#
+# Two triggers, one job name, because a required check must report in both places:
+#   - merge_group: the real check.
+#   - pull_request: never fails. A pull request is reviewed after its checks start, so "not approved yet" there
+#     would only be a red mark on every new pull request. The gate is the queue. The job prints what the queue would
+#     decide now, read with this run's token, so a token that cannot read the verdicts or the authors' access shows
+#     up here first (the first five queue entries failed that way, 2026-12-23).
+#
+# The script is read from the base branch, not from the entry: a pull request cannot pass by changing the script
+# it is judged by. (It can still change this workflow file; a change to a workflow needs the Uber TL's review.)
+name: Approved head
+
+on:
+  merge_group:
+  pull_request:
+
+permissions:
+  contents: read
+  issues: read
+  pull-requests: read
+
+jobs:
+  approved-head:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # In the queue the script comes from the base branch (the gate must not be judged by the entry's own copy).
+      # On a pull request it is the pull request's own copy: that run only reports, so a change to the script is
+      # exercised with the real token before it lands.
+      - name: Check out the script
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'merge_group' && github.event.merge_group.base_ref || '' }}
+          sparse-checkout: tools/ci
+          sparse-checkout-cone-mode: false
+      - name: Pull request (report only; the approval is checked in the merge queue)
+        if: github.event_name != 'merge_group'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: python3 tools/ci/approved_head.py --repo "$GITHUB_REPOSITORY" --pr "$PR" --report-only || echo "approved-head report failed; the pull request is not blocked"
+      - name: The entry's pull request has an approval that names its head
+        if: github.event_name == 'merge_group'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 tools/ci/approved_head.py --repo "$GITHUB_REPOSITORY" --ref "$GITHUB_REF"

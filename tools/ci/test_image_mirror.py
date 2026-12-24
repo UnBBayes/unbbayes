@@ -30,6 +30,8 @@ class FindPinsTest(unittest.TestCase):
                         ref = s.split(":", 1)[1].strip()
                     elif s.startswith("FROM "):
                         ref = [w for w in s.split()[1:] if not w.startswith("--")][0]
+                    elif s.startswith("ARG ") and "_BASE=" in s:      # what a FROM $..._BASE pulls (#2376)
+                        ref = s.split("=", 1)[1]
                     if ref and not ref.startswith(("public.ecr.aws/", "ghcr.io/", "$", "${")) and "@sha256:" not in ref:
                         bare.append("%s:%d %s" % (p.relative_to(ROOT), n, ref))
         self.assertEqual([], bare)
@@ -46,6 +48,12 @@ class RuntimeBaseTest(unittest.TestCase):
                       + " AS build\nRUN mvn package\nFROM public.ecr.aws/docker/library/eclipse-temurin:21-jre@" + D
                       + "\nCOPY --from=build /x /x\n")
         self.assertEqual({("eclipse-temurin", "21-jre")}, image_mirror.runtime_bases(dockerfile))
+
+    def test_a_base_given_as_a_build_argument_is_read_from_its_default(self):
+        dockerfile = ("ARG BUILD_BASE=public.ecr.aws/docker/library/maven:3.9@" + D + "\nARG RUNTIME_BASE=public.ecr.aws/docker/library/"
+                      "eclipse-temurin:21-jre@" + D + "\nFROM $BUILD_BASE AS build\nFROM %s\n")
+        for name in ("$RUNTIME_BASE", "${RUNTIME_BASE}"):
+            self.assertEqual({("eclipse-temurin", "21-jre")}, image_mirror.runtime_bases(dockerfile % name))
 
     def test_repository_runtime_base_is_the_jre(self):
         text = (ROOT / image_mirror.RUNTIME_DOCKERFILE).read_text()

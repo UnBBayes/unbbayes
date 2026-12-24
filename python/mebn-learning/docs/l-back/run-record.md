@@ -366,7 +366,7 @@ after amendment 4 in this file because it was merged later. Rommel allowed sciki
    - Neither the default install nor the preview plug-in zip contains any of them, and every module imports without
      them. `tests/test_boosting_extra.py` checks all three.
 2. **Lock:** the baseline runs with the `uv.lock` of this amendment's merge commit, sha256
-   `db4335e3e642a68d37ebf41ddc78537ed1affd49740b24300861bb067d15c0b3` as committed here. The boosting run records the
+   `e468c2d60dd0edd6070bbb426c79201bbdf60a24c915bde2cfa6e737b94984c9` as committed here. The boosting run records the
    hash it used, in each world's measures and in the report; a different hash is reported, not hidden.
 3. **The target:** binary. The class is "the target is in the query's state", and the baseline gives the probability of
    that class, which is what decision quality ranks and scores. A multiclass fit is not used.

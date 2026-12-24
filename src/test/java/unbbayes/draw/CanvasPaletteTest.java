@@ -8,6 +8,8 @@ import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 import java.awt.Color;
+import java.util.HashSet;
+import java.util.Set;
 
 import org.junit.Test;
 
@@ -152,6 +154,62 @@ public class CanvasPaletteTest {
 				Color.black, Color.white, Color.gray, new Color(0x1A3670)}) {
 			for (CanvasPalette p : new CanvasPalette[] {CanvasPalette.LIGHT, CanvasPalette.DARK}) {
 				assertAtLeast(4.5, p.textOn(fill), fill);
+			}
+		}
+	}
+
+	/**
+	 * The MFrag node colours (#2876), in both themes: each line is at least 3:1 against the canvas and its own
+	 * fill, and both text colours at least 4.5:1 on the fill.
+	 */
+	@Test
+	public void mfragNodesHaveEnoughContrast() {
+		for (CanvasPalette p : new CanvasPalette[] {CanvasPalette.LIGHT, CanvasPalette.DARK}) {
+			Set<Color> lines = new HashSet<Color>();
+			for (CanvasPalette.MFragNode kind : CanvasPalette.MFragNode.values()) {
+				assertAtLeast(3, p.line(kind), p.canvas());
+				assertAtLeast(3, p.line(kind), p.fill(kind));
+				assertAtLeast(4.5, p.text(), p.fill(kind));
+				assertAtLeast(4.5, p.mutedText(), p.fill(kind));
+				assertTrue("a line of its own: " + kind, lines.add(p.line(kind)));
+			}
+		}
+	}
+
+	/** Decision and utility nodes look the same in an MFrag as in an influence diagram. */
+	@Test
+	public void medgNodesMatchTheInfluenceDiagram() {
+		for (CanvasPalette p : new CanvasPalette[] {CanvasPalette.LIGHT, CanvasPalette.DARK}) {
+			assertEquals(p.badge(NodeStyle.Kind.DECISION), p.line(CanvasPalette.MFragNode.DECISION));
+			assertEquals(p.decisionFill(), p.fill(CanvasPalette.MFragNode.DECISION));
+			assertEquals(p.badge(NodeStyle.Kind.UTILITY), p.line(CanvasPalette.MFragNode.UTILITY));
+			assertEquals(p.utilityFill(), p.fill(CanvasPalette.MFragNode.UTILITY));
+		}
+	}
+
+	/** Card outlines are at least 3:1 where they are drawn, which the decorative border is not. */
+	@Test
+	public void outlineIsVisibleAndTheOldBorderStays() {
+		for (CanvasPalette p : new CanvasPalette[] {CanvasPalette.LIGHT, CanvasPalette.DARK}) {
+			assertAtLeast(3, p.outline(), p.canvas());
+			assertAtLeast(3, p.outline(), p.nodeFill());
+		}
+		assertEquals(new Color(0xCDD3DC), CanvasPalette.LIGHT.nodeBorder());
+		assertEquals(new Color(0x343A46), CanvasPalette.DARK.nodeBorder());
+	}
+
+	/** The roles of Core 5.0's windows (#2980), against the backgrounds that the design page names. */
+	@Test
+	public void newWindowRolesHaveEnoughContrast() {
+		for (CanvasPalette p : new CanvasPalette[] {CanvasPalette.LIGHT, CanvasPalette.DARK}) {
+			for (Color role : new Color[] {p.controlOutline(), p.observed(), p.mostLikely(), p.otherStates()}) {
+				assertAtLeast(3, role, p.canvas());
+				assertAtLeast(3, role, p.nodeFill());
+			}
+			assertAtLeast(4.5, p.mostLikely(), p.canvas());
+			for (Color background : new Color[] {p.canvas(), p.nodeFill()}) {
+				assertAtLeast(4.5, p.text(), background);
+				assertAtLeast(4.5, p.mutedText(), background);
 			}
 		}
 	}

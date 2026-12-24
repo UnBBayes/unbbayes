@@ -46,11 +46,14 @@ public final class ErrorCodes {
 			ActionException.IMPOSSIBLE_EVIDENCE, ActionException.COMPILE_FAILED, ActionException.TOO_LARGE,
 			ActionException.IO_ERROR, ActionException.UNSUPPORTED_FORMAT, ActionException.PATH_NOT_ALLOWED,
 			ActionException.NOTHING_TO_UNDO, ActionException.UNKNOWN_DATA, ActionException.INTERNAL,
+			// the bounds action's refusals (#2589, #2838): 422, like impossible_evidence
+			ActionException.BOUNDS_REFUSED, ActionException.BOUNDS_FINDING_NOT_HARD, ActionException.BOUNDS_FINDING_STALE,
 			NetworkService.BUSY, NetworkService.UNKNOWN_NETWORK, NetworkService.INVALID_OP, NetworkService.NOT_ALLOWED,
 			NetworkService.NOT_COMMITTED, NetworkService.LOAD_FAILED, NetworkService.CLOSED,
 			NetworkService.NETWORK_LIMIT, NetworkService.RATE_LIMITED, NetworkService.DELETES_DISABLED,
 			NetworkService.DELETED_NETWORK, NetworkService.NOT_OWNER, NetworkService.EXAMPLE_COPY,
 			NetworkService.NOT_DELETED, NetworkService.OP_LIMIT, NetworkService.STORAGE_LIMIT,
+			NetworkService.LOGIN_REQUIRED, NetworkService.FORBIDDEN_ROLE,
 			TIMEOUT, STALE_VERSION, IDEMPOTENCY_KEY_REUSED, URI_TOO_LONG, BATCH_TOO_LONG, NON_CANONICAL_ARGS)));
 
 	private ErrorCodes() {
@@ -90,6 +93,10 @@ public final class ErrorCodes {
 			return HttpStatus.INSUFFICIENT_STORAGE;
 		case NetworkService.RATE_LIMITED:
 			return HttpStatus.TOO_MANY_REQUESTS;
+		case NetworkService.LOGIN_REQUIRED:
+			// no WWW-Authenticate: it is a limit that signing in lifts, not a challenge (login ADR section 4)
+			return HttpStatus.UNAUTHORIZED;
+		case NetworkService.FORBIDDEN_ROLE:
 		case NetworkService.DELETES_DISABLED:
 		case NetworkService.NOT_OWNER:
 		case NetworkService.EXAMPLE_COPY:
@@ -105,6 +112,10 @@ public final class ErrorCodes {
 		case IDEMPOTENCY_KEY_REUSED:
 		case ActionException.IMPOSSIBLE_EVIDENCE:
 		case ActionException.COMPILE_FAILED:
+		// the request is well formed, but the network's findings or ranges cannot give bounds (#2838)
+		case ActionException.BOUNDS_REFUSED:
+		case ActionException.BOUNDS_FINDING_NOT_HARD:
+		case ActionException.BOUNDS_FINDING_STALE:
 			return HttpStatus.UNPROCESSABLE_CONTENT;
 		case ActionException.INTERNAL:
 		case NetworkService.LOAD_FAILED:

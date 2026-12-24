@@ -6,8 +6,12 @@ import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.UUID;
 
 import org.springframework.context.annotation.Primary;
 import org.springframework.context.annotation.Profile;
@@ -23,6 +27,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import unbbayes.web.network.OpLog;
 import unbbayes.web.network.OpLogException;
 import unbbayes.web.network.OpRecord;
+import unbbayes.web.network.Ownership;
 
 /**
  * The {@link OpLog} in PostgreSQL (design D7, issue #746), used with the postgres profile. The
@@ -50,13 +55,26 @@ public class PostgresOpLog implements OpLog {
 	}
 
 	@Override
-	public void create(String networkId) {
+	public void create(String networkId, Ownership ownership) {
 		try {
-			jdbc.update("INSERT INTO network (id) VALUES (?)", networkId);
+			jdbc.update("INSERT INTO network (id, state, owner_user_id, owner_guest) VALUES (?, ?, ?, ?)", networkId,
+					ownership.state().name().toLowerCase(Locale.ROOT), ownership.ownerUser(), ownership.ownerGuest());
 		} catch (DuplicateKeyException e) {
 			throw new OpLogException("network " + networkId + " exists already", e);
 		} catch (DataAccessException e) {
 			throw new OpLogException("cannot create network " + networkId + ": " + e.getMessage(), e);
+		}
+	}
+
+	@Override
+	public Optional<Ownership> ownership(String networkId) {
+		try {
+			return jdbc.query("SELECT state, owner_user_id, owner_guest FROM network WHERE id = ?",
+					(rs, row) -> new Ownership(Ownership.State.valueOf(rs.getString("state").toUpperCase(Locale.ROOT)),
+							rs.getObject("owner_user_id", UUID.class), rs.getString("owner_guest")),
+					networkId).stream().findFirst();
+		} catch (DataAccessException e) {
+			throw new OpLogException("cannot read the owner of " + networkId + ": " + e.getMessage(), e);
 		}
 	}
 
@@ -275,6 +293,27 @@ public class PostgresOpLog implements OpLog {
 
 	@Override
 	public List<Entry> list(int limit) {
+		return list(limit, "");
+	}
+
+	@Override
+	public List<Entry> listLegacy(int limit) {
+		return list(limit, "AND n.state = 'legacy' ");
+	}
+
+	@Override
+	public List<Entry> listOwned(UUID user, int limit) {
+		return list(limit, "AND n.owner_user_id = ? ", Objects.requireNonNull(user, "user"));
+	}
+
+	/**
+	 * @param condition more SQL for the WHERE clause, a constant of this class; may be empty
+	 * @param values    the condition's parameters
+	 */
+	private List<Entry> list(int limit, String condition, Object... values) {
+		List<Object> args = new ArrayList<>(List.of(RENAME));
+		args.addAll(List.of(values));
+		args.add(Math.max(limit, 0));
 		try {
 			// one round trip: each network with its latest op's version and time, and the op that named
 			// it: its latest rename (#1262), else its first op
@@ -286,7 +325,7 @@ public class PostgresOpLog implements OpLog {
 					+ "ORDER BY version DESC LIMIT 1) l ON true "
 					+ "LEFT JOIN LATERAL (SELECT * FROM op WHERE op.network_id = n.id AND (op.version = 1 OR op.action = ?) "
 					+ "ORDER BY version DESC LIMIT 1) f ON true "
-					+ "WHERE n.deleted_at IS NULL "
+					+ "WHERE n.deleted_at IS NULL " + condition
 					+ "ORDER BY coalesce(l.created_at, n.created_at) DESC, n.id LIMIT ?", (rs, row) -> {
 						String id = rs.getString("id");
 						Instant created = instant(rs, "created_at");
@@ -297,7 +336,7 @@ public class PostgresOpLog implements OpLog {
 										rs.getString("client_op_id"), rs.getLong("base_version"), rs.getString("action"),
 										rs.getString("args"), rs.getString("result"), instant(rs, "named_at"));
 						return new Entry(id, created, version, last == null ? created : last, named);
-					}, RENAME, Math.max(limit, 0));
+					}, args.toArray());
 		} catch (DataAccessException e) {
 			throw new OpLogException("cannot list networks: " + e.getMessage(), e);
 		}

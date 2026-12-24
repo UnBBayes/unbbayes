@@ -49,6 +49,10 @@ import unbbayes.actions.Action;
 import unbbayes.actions.ActionException;
 import unbbayes.actions.ActionRegistry;
 import unbbayes.web.WebActions;
+import unbbayes.web.access.Authorizer;
+import unbbayes.web.access.Authorizer.Need;
+import unbbayes.web.auth.Caller;
+import unbbayes.web.auth.CallerFilter;
 import unbbayes.web.limits.RateLimiter;
 import unbbayes.web.network.NetworkService;
 import unbbayes.web.network.Op;
@@ -84,7 +88,7 @@ public class ActionsController {
 	static final String AUTHOR = "rest";
 
 	/** Actions that make a network rather than act on one: POST /api/v1/networks does that (ADR #1315 section 2). */
-	static final java.util.Set<String> NOT_ON_A_NETWORK = java.util.Set.of("new_network", "create_network");
+	static final java.util.Set<String> NOT_ON_A_NETWORK = NetworkService.NOT_ON_A_NETWORK;
 
 	/** The most calls one batch runs (ADR #1315 section 2). */
 	static final int BATCH_LIMIT = 200;
@@ -103,6 +107,7 @@ public class ActionsController {
 	private final ActionRegistry actions = WebActions.registry();
 
 	private final NetworkService networks;
+	private final Authorizer authorizer;
 	private final long timeoutSeconds;
 
 	/** The longest URL a GET read accepts (ADR #1315 section 5); longer is 414 and the client uses POST. */
@@ -117,7 +122,7 @@ public class ActionsController {
 	/** Reads that reach a network's executor, per client (reads-per-second, read-burst; #1466). */
 	private final RateLimiter reads;
 
-	public ActionsController(NetworkService networks,
+	public ActionsController(NetworkService networks, Authorizer authorizer,
 			@Value("${unbbayes.web.rest.timeout-seconds:60}") long timeoutSeconds,
 			ObjectProvider<BuildProperties> build,
 			@Value("${unbbayes.web.limits.reads-per-second:20}") int readsPerSecond,
@@ -125,6 +130,7 @@ public class ActionsController {
 			@Value("${unbbayes.web.rest.memo-entries:1000}") int memoEntries,
 			@Value("${unbbayes.web.rest.memo-bytes:16777216}") long memoBytes) {
 		this.networks = networks;
+		this.authorizer = authorizer;
 		this.timeoutSeconds = timeoutSeconds;
 		this.engine = engineVersion(build.getIfAvailable());
 		this.engineTag = NetworkController.engineTag(engine);
@@ -208,6 +214,7 @@ public class ActionsController {
 		if (version != null && version < 0) {
 			throw ApiException.of(ActionException.INVALID_ARGUMENTS, "version must be 0 or more", null).action(action);
 		}
+		require(http, id, Need.READ);
 		if (networks.isDeleted(id)) {
 			throw ApiException.of(NetworkService.DELETED_NETWORK, "network " + id + " was deleted",
 					"Restore it with POST /api/v1/networks/" + id + "/restore.");
@@ -308,7 +315,7 @@ public class ActionsController {
 			@RequestHeader(name = "Idempotency-Key", required = false) String idempotencyKey,
 			@Parameter(description = "\"N\": refuse the edit unless the network is at version N; *: it only has to exist")
 			@RequestHeader(name = "If-Match", required = false) String ifMatch,
-			@RequestBody(required = false) String body) {
+			@RequestBody(required = false) String body, HttpServletRequest http) {
 		JSONObject args = arguments(body);
 		Action found = NOT_ON_A_NETWORK.contains(action) ? null : actions.get(action);
 		if (found == null) {
@@ -317,6 +324,7 @@ public class ActionsController {
 		if ("batch".equals(action)) {
 			checkBatch(args);
 		}
+		require(http, id, found.isReadOnly() ? Need.READ : Authorizer.needOf(action, args));
 		OpResult result;
 		if (found.isReadOnly()) {
 			if (version != null) {
@@ -335,7 +343,7 @@ public class ActionsController {
 			String clientOpId = clientOpId(idempotencyKey);
 			long expected = expectedVersion(ifMatch);
 			long base = networkVersion(id);
-			result = await(networks.submitIfVersion(id, new Op(AUTHOR, clientOpId, base, action, args), expected));
+			result = await(networks.submitIfVersion(id, new Op(authorizer.author(caller(http), AUTHOR), clientOpId, base, action, args), expected));
 		}
 		NetworkView view;
 		try {
@@ -345,6 +353,19 @@ public class ActionsController {
 		}
 		// the network's ETag form, as GET /networks/{id} sends it: echo it as If-Match on the next edit
 		return ResponseEntity.ok().eTag(NetworkController.networkTag(view.version(), engineTag)).body(view);
+	}
+
+	private static Caller caller(HttpServletRequest http) {
+		return Authorizer.callerOf(http.getAttribute(CallerFilter.ATTRIBUTE));
+	}
+
+	/** Refuses a caller who may not do this with the network (#1349). */
+	private void require(HttpServletRequest http, String id, Need need) {
+		try {
+			authorizer.require(caller(http), id, need, http.getHeader(NetworkController.OWNER_TOKEN));
+		} catch (RuntimeException e) {
+			throw NetworkController.translate(e);
+		}
 	}
 
 	/** The body as arguments: empty means none. */

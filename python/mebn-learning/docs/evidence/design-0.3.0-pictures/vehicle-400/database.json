@@ -1,0 +1,20 @@
+{
+  "name": "sampled",
+  "tables": {
+    "Object": {"primary_key": ["id"], "columns": {"ObjectType": "categorical"}},
+    "Object_TimeStep": {"primary_key": ["id"], "columns": {"Speed": "categorical"}},
+    "Region": {"primary_key": ["id"], "columns": {"TerrainType": "categorical", "Weather": "categorical"}},
+    "Report": {"primary_key": ["id"], "columns": {"GISReport": "categorical", "ImageTypeReport": "categorical"}},
+    "Report_TimeStep": {"primary_key": ["id"], "columns": {"MTI": "categorical"}},
+    "TimeStep": {"primary_key": ["id"], "columns": {}}
+  },
+  "foreign_keys": [
+    {"table": "Object", "columns": ["Location"], "references": "Region"},
+    {"table": "Object_TimeStep", "columns": ["Object"], "references": "Object"},
+    {"table": "Object_TimeStep", "columns": ["TimeStep"], "references": "TimeStep"},
+    {"table": "Report", "columns": ["ReportedObject"], "references": "Object"},
+    {"table": "Report", "columns": ["ReportedRegion"], "references": "Region"},
+    {"table": "Report_TimeStep", "columns": ["Report"], "references": "Report"},
+    {"table": "Report_TimeStep", "columns": ["TimeStep"], "references": "TimeStep"}
+  ]
+}

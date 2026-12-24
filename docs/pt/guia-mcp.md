@@ -1,7 +1,7 @@
 # O servidor MCP do UnBBayes: guia do usuário
 
 O servidor MCP deixa um assistente de IA usar o UnBBayes. Ele roda no seu computador e o assistente chama as
-suas **36 ferramentas** para abrir, montar, editar, salvar e consultar redes bayesianas e diagramas de
+suas **38 ferramentas** para abrir, montar, editar, salvar e consultar redes bayesianas e diagramas de
 influência. Toda probabilidade de uma resposta vem da inferência exata do UnBBayes, não do modelo de linguagem.
 Esta página é a referência de uso; se você está começando, veja o [tutorial](tutorial-mcp.md). A instalação e a
 conexão de cada cliente estão na [página de instalação](servidor-mcp.md).
@@ -40,6 +40,7 @@ redes; um caminho fora dela é recusado (`path_not_allowed`).
 | `set_states` | define os estados de um nó |
 | `add_edge`, `remove_edge` | põe ou tira uma seta de um pai para um filho |
 | `move_node` | move um nó na tela |
+| `layout_network` | organiza a rede inteira em camadas, causas acima dos efeitos; a partir do MCP 1.3.0 ([tutorial, passo 10](tutorial-mcp.md#10-um-desenho-arrumado)) |
 | `set_explanation` | faz de um nó um nó de explicação, com texto e frases |
 | `set_hierarchy` | agrupa nós de chance em pastas |
 | `set_node_color` | colore um nó |
@@ -77,6 +78,7 @@ uma proposta antes.
 | `query` | probabilidades posteriores exatas dos nós perguntados, dada a evidência |
 | `query_scenarios` | uma consulta por cenário, cada um sozinho, como os cenários CSV do desktop |
 | `evidence_impact` | explica por que uma probabilidade mudou: quanto cada achado contribui |
+| `bounds` | quando as tabelas têm intervalos (o `range` do `set_cpt`), a menor e a maior probabilidade de cada estado, exata ou um intervalo externo identificado; a partir do MCP 1.3.0 ([tutorial, passo 9](tutorial-mcp.md#9-quão-certa-é-a-resposta-intervalos-e-limites)) |
 | `bayes_update` | a pergunta inteira "taxa base, teste, resultado" numa chamada: qual é a probabilidade agora? |
 
 Exemplo: *"O que sabemos sobre tuberculose, câncer de pulmão e bronquite se o raio X for positivo?"* `query`
@@ -115,7 +117,9 @@ Exemplo: `d_separated` `{"x": ["A"], "y": ["S"], "z": []}`: "[A] and [S] are d-s
 
 Exemplo, em `oil-wildcatter.net`: `expected_utilities` `{}` dá "Best option for Test: yes. Best option for Drill: yes."
 com as utilidades 22,5 (testar) e 20,0 (não testar). Com `{"evidence": {"Test": "yes", "Seismic": "diffuse"}}` a
-melhor opção de Drill é não perfurar (−10 contra −40,49). A probabilidade da evidência supõe que as decisões
+melhor opção de Drill é não perfurar (−10 contra −40,49). Enquanto uma decisão está em aberto, leia em `bestPlan` o
+que vem depois dela: aqui, perfurar se Seismic for closed ou open e não perfurar se for diffuse, supondo que o teste é
+feito. A probabilidade da evidência supõe que as decisões
 ainda não tomadas são escolhidas ao acaso, com a mesma chance (#936).
 
 ## Desfazer, refazer e lote
@@ -279,7 +283,7 @@ Uma rede grande demais para compilar dentro dos limites é recusada, com uma men
   segundo plano. Tente depois, aumente `--timeout-seconds` ou reinicie o servidor.
 - **`401` ou `403` por HTTP.** O token falta ou está errado (`Authorization: Bearer <token>`), ou o pedido veio de
   uma página de outro site; veja a página de instalação.
-- **Qual versão está instalada?** Rode `unbbayes-mcp --version` na pasta descompactada (vem na 1.2.1); ele mostra a
+- **Qual versão está instalada?** Rode `unbbayes-mcp --version` na pasta descompactada (1.2.1 ou mais nova); ele mostra a
   versão e termina. Uma opção digitada errado aparece no erro: `unknown option: --x`.
 - **O cliente diz que o servidor não iniciou.** Rode o lançador num terminal: os erros saem no stderr. Ele procura
   o Java em `UNBBAYES_JAVA`, em `runtime/` ao lado dele, em `JAVA_HOME`, nos lugares usuais de instalação e no

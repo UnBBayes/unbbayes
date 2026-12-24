@@ -1,7 +1,7 @@
 # Web login: Google and GitHub sign-in, guests with limits, sharing
 
-**Status:** In review (ADR) · **Issue:** #1346 · **Updated:** 2026-12-12 (revision 2, after the Web
-reviewer's technical pass)
+**Status:** In review (ADR) · **Issue:** #1346 · **Updated:** 2026-12-23 (revision 3: §1 and §2 as built in
+#1347, with the Uber TL's rulings on that issue)
 
 Rommel's decision (relayed by the Chief of Staff): *"let's prioritize login then for the web so we do
 this properly. OK to still use as guest, but with limitations. Full feature set with login only and we
@@ -95,26 +95,70 @@ providers.
 **OAuth flow, written down because this is where the usual mistakes are made**
 - **Fixed redirect URIs.** `unbbayes.web.auth.base-url` (for example `https://web.unbbayes.org`) and
   each registration's `redirect-uri` are set in configuration. They're **never derived from the
-  request**. Behind Cloud Run, `server.forward-headers-strategy=framework` is set for scheme and host,
-  but the redirect doesn't depend on it, so a forged `Host` header can't steer the callback.
+  request**, so a forged `Host` header can't steer the callback. The callback is
+  `<base-url>/auth/callback/<provider>`.
+- **Behind a proxy** (Cloud Run), only the scheme is taken from it: the **last** `X-Forwarded-Proto`
+  entry, only `http` or `https`, and only with `unbbayes.web.trust-proxy` on. A forwarded host or port is
+  never used. `server.forward-headers-strategy=framework` stays **off**: Spring takes the client's address
+  from the *first* `X-Forwarded-For` entry, which the client writes, so anyone could choose their own
+  rate-limit key (#1263).
+- **Another provider is configuration only:** any OpenID Connect provider under
+  `unbbayes.web.auth.oidc.<id>.{name,issuer-uri,client-id,client-secret}`, found from its issuer at
+  start-up. The id is stored with each identity, so it is never reused for another issuer.
 - **`state`** on every request (Spring's default), checked on the callback.
 - **Google:** OIDC `nonce` (default) and **PKCE enabled explicitly**, with
   `OAuth2AuthorizationRequestCustomizers.withPkce()` on the request resolver. Spring turns PKCE on by
   default only for public clients.
-- **GitHub:** `state` at minimum. Use PKCE too if GitHub supports it for OAuth apps (unverified: check
-  in the implementation issue, #1347).
+- **GitHub:** `state`, and PKCE too: GitHub's documentation lists `code_challenge` (S256) as "strongly
+  recommended" for OAuth apps (checked in #1347).
 - **Starting sign-in:** `POST /auth/login/{provider}` with the CSRF token. That blocks login CSRF
-  (signing a victim into the attacker's account).
+  (signing a victim into the attacker's account). The token is asked for even when the browser has no
+  cookie of ours yet, since that visitor is the one a forged sign-in targets. A `GET` answers 405. Starts
+  are limited per client (10 at once, then one every 6 seconds), and a session made only for a sign-in
+  ends after 10 idle minutes.
 - **Return path:** the page to come back to is stored in the session *before* the redirect. Only a
-  same-origin relative path (`^/[A-Za-z0-9/_-]*$`, no `//`, no scheme) is accepted. It never comes from
-  the callback's query.
+  same-origin relative path (`/[A-Za-z0-9/_-]*`, matched as a whole, and never with `//`, which a browser
+  reads as another site) is accepted, with at most one query parameter: `network`, whose value must have
+  the form of this server's ids. Anything else falls back to `/`. The redirect is built from the parsed
+  parts and `base-url`, and it never comes from the callback's query. Coming back to a network gives no
+  access to it.
+- **The outcome** is added to that address for the editor: `signin=done`, `failed` (cancelled, or the
+  answer didn't check out) or `error` (this server couldn't store it), and `provider=<id>`.
+  A start that is refused before it reaches the provider comes back too, because the button is a form and the
+  answer replaces the page: `signin=busy` (too many starts) or `expired` (no valid CSRF token). A client that
+  does not ask for HTML gets the plain 429 or 403.
+- **Signing out:** `POST /auth/logout` with the CSRF token ends the session and answers 204.
+  `POST /api/account/sign-out-everywhere` ends every session of the account.
+- **The `SignedOut` event** (user id, and the session id or null for all of them) is published inside the
+  server once the sessions are deleted, also when a new sign-in replaces one. `SignedInSockets` closes the
+  account's sockets on it with 4401 (#1349). A session that expires publishes nothing, so open sockets are checked
+  against their session once an hour.
+- **Who am I:** `GET /api/account` (never cached, only with login on) tells the editor who is signed in
+  and which providers there are. `/api/info` says `signIn: true` when login is on.
 - **Account linking** (adding a second provider) is a state change:
   - it starts from `POST /account/link/{provider}` with the CSRF token;
-  - the session records `(linking user id, a random nonce)`;
-  - the callback is accepted only in **that same session**, for **that user**, with that nonce;
-  - otherwise it aborts, and nothing is linked.
+  - the session records the linking user's id together with the request's random `state`, which serves as
+    the nonce: a plain sign-in under way in another tab can't turn into a link;
+  - the callback is accepted only in **that same session**, for **that user**, with that `state`;
+  - otherwise it aborts, and nothing is linked;
+  - an identity that already opens another account stays there, and an account has at most one identity
+    per provider;
+  - linking doesn't replace the session. The outcome comes back as `signin=linked`, `link-failed`,
+    `link-error` (this server couldn't store it), `link-taken` (it opens another account) or `link-exists`
+    (another identity of that provider is linked).
 
   This stops an attacker attaching their Google account to a victim's account.
+- **Linking and unlinking need a recent sign-in:** at most 10 minutes ago in this session (the Uber TL's
+  ruling on #2954). Otherwise a stolen session could add a provider of its own, which outlives "Sign out
+  everywhere". It counts from when the session was made, not from `authenticated_at`, which can be old right
+  after a sign-in. A link then comes back with `signin=sign-in-again`; an unlink answers 403
+  `recent_sign_in_required`.
+- **Unlinking:** `DELETE /api/account/identities/{provider}`. It is refused (409
+  `last_sign_in_method`) unless another linked provider still works on this server; the
+  account's row is locked meanwhile, so two unlinks at once can't remove both.
+  Unlinking ends no session: the account page has "Sign out everywhere" for that.
+- **Display name:** `PATCH /api/account` with `{"displayName": …}`, 1 to 40 characters, without control or
+  invisible formatting characters.
 - **Identity:**
   - **Google:** `sub`. The `name` is taken as a display name the user can edit.
   - **GitHub:** the numeric `id` (the `login` can change), plus the `name` or `login` as the display
@@ -148,15 +192,25 @@ record Caller(Kind kind, String principalId, String displayName, String clientKe
 **Sessions and cookies**
 - **The user session:** Spring Session JDBC on Neon. Cookie `__Host-ubb_session`, with `Secure`,
   `HttpOnly`, `SameSite=Lax` and `Path=/`.
-  - The id rotates at sign-in.
+  - Sign-in **replaces the session**: the old one is deleted and a new one made, so an id planted or read
+    before it is worth nothing. Spring Security's own rotation is switched off, because the two together
+    kept the old id (found by a test in #1347).
+  - It holds five plain values (the account id, the name, the provider, `authenticated_at` and
+    `createdAt`) and nothing from the provider. `authenticated_at` is the provider's `auth_time` when it
+    sends one, else the moment of the callback.
   - Idle timeout is 14 days. The **absolute lifetime of 90 days** is checked by our filter against a
     `createdAt` session attribute, since Spring Session has no absolute limit.
-  - Last-access writes happen at most once a minute.
+  - The cookie's `Max-Age` is the 90 days, so closing the browser doesn't sign anyone out. It is written
+    only when a session is made, so 14 days there would end a session in daily use; the server ends idle
+    sessions itself.
+  - Last-access writes happen at most once a minute. Ended sessions are cleaned up once an hour, not
+    Spring Session's once a minute, so that a database that sleeps when idle can sleep.
 - **The guest cookie** (login on only): `__Host-ubb_guest`, **set by the server** on the first
   request that needs it, `HttpOnly`, `Secure`, `SameSite=Lax`, with a 256-bit random value. The server
   stores only its SHA-256 as the guest principal. Owner tokens it issues are recorded against that
   principal, so the browser never needs script-readable tokens.
-- **CSRF:** `CookieCsrfTokenRepository` (an `XSRF-TOKEN` cookie echoed in `X-XSRF-TOKEN`) on every
+- **CSRF:** `CookieCsrfTokenRepository` (a `__Host-XSRF-TOKEN` cookie echoed in `X-XSRF-TOKEN`; the prefix
+  stops another site under the same domain from planting one) on signing in and on every
   cookie-authenticated state change, whichever cookie authenticates it: session, guest or link grant. **If a request carries `Authorization: Bearer`, the bearer token
   wins and every cookie is ignored.** Only that makes the CSRF exemption for bearer requests safe.
 
@@ -166,12 +220,15 @@ record Caller(Kind kind, String principalId, String displayName, String clientKe
   - the `Origin` must be in `unbbayes.web.allowed-origins` (already set in `EditingConfig`);
   - **no tokens in URLs.**
   - The server **accepts the upgrade, then closes** with **4401** (not signed in, or a guest without
-    access) or **4403** (signed in without the role). A failed upgrade gives the browser no status, so
+    access) or **4403** (signed in without the role). An id that doesn't exist gets the same code, so
+    ids aren't confirmed here either. A failed upgrade gives the browser no status, so
     it couldn't tell "not allowed" from "network down".
+  - These closes ship with the access rules in **#1349**, which also closes a user's sockets on sign-out.
+    `auth.mode` stays `off` in production until then.
 - **`author` is set by the server, never by the client:**
   - with login on, `EditingHandler` ignores the `?author=` parameter, and the author is
     `user:<uuid>`, `guest:<first 16 hex of the guest principal>`, `link:<grant id>` or `admin`;
-  - **the prefixes `user:`, `guest:`, `link:`, `rest` and the name `admin` are reserved**: with login
+  - **the prefixes `user:`, `guest:`, `link:`, `rest` and the names `admin`, `mcp-agent` and `anonymous` are reserved**: with login
     off, a client-supplied author using them is rejected (`invalid_op`);
   - the idempotent replay key `(network, author, clientOpId)` can't then be forged across principals.
 - **Every op** is authorised against the caller's current role (§5).
@@ -196,7 +253,7 @@ users        (id uuid pk, display_name text, created_at, last_seen_at, deleted_a
               gallery_maintainer bool default false)        -- granted by Rommel only (§5a)
 identities   (provider text, subject text, user_id uuid fk, created_at, primary key (provider, subject))
 guests       (id_hash bytea pk, created_at, last_seen_at)                 -- guest principals
-network      + owner_user_id uuid null, + owner_guest bytea null,
+network      + owner_user_id uuid null, + owner_guest text null,      -- V5; the hash in hex, like owner_hash (V2)
              + state text check (state in ('legacy','guest','private'))
 network_members (network_id, user_id, role check (role in ('viewer','editor')), added_by, added_at,
                  primary key (network_id, user_id))
@@ -302,7 +359,17 @@ What signing in unlocks is enforced exactly, because it is keyed to the account.
 
 - A caller who can't read a network gets **`404 unknown_network`**, so ids aren't confirmed.
 - A signed-in caller without the needed role gets `403 forbidden_role`.
-- With `auth.mode=off`, everything is `legacy` forever: today's behaviour.
+- **Renaming from the editor** goes over the WebSocket, as every edit does. Where only the owner token's holder may rename,
+  the server's `ready` message says `renameNeedsToken`, and the editor sends the token its browser keeps inside the rename
+  op, never in the URL (#2972). The server checks it for each such op and keeps it neither in the log nor for the connection.
+  A browser without the token is offered no rename.
+- Nobody replaces a network with a new one (`new_network`, `create_network`), its owner included: REST has no such action
+  on a network, and the WebSocket answers `not_allowed`.
+- With `auth.mode=off`, every network made is `legacy`, and `legacy` networks behave as before accounts. **A network made
+  while sign-in was on keeps its row of this table** (#2968): nobody is signed in, so a private one answers `404
+  unknown_network` (a WebSocket closes with 4404), one made over MCP still opens with its owner token, and the operator's
+  token works as with sign-in on. No list shows them. The server starts, and nothing is converted: they are their owners'
+  again when sign-in is back on, and networks made in between stay `legacy`.
 
 **Share links**
 - **The token travels in the fragment:** `/n/{id}#s=<token>`. The fragment never reaches the server,
@@ -441,9 +508,11 @@ leave room for it.
 ### 8. Self-hosted, jar and Docker
 
 - **`unbbayes.web.auth.mode`:**
-  - **`off`** (the default): today's behaviour exactly. All networks are effectively `legacy`, there
-    are no guest limits beyond #1263, and no login UI.
-  - **`on`:** startup **fails closed** without at least one provider configured, or with
+  - **`off`** (the default): today's behaviour exactly on a server that never had accounts. All its networks are
+    `legacy`, there are no guest limits beyond #1263, and no login UI. On a server where sign-in has been on, the
+    networks made then stay closed (section 5, #2968).
+  - **`on`:** startup **fails closed** without at least one provider configured, with a provider that has
+    only half its credentials, without `base-url` (https, or http on this computer) or a database, or with
     `allowed-origins` empty on a non-local host.
 - `compose.yaml` and the jar docs keep `off`. `deploy/cloudrun/service.yaml` sets `on`, with secrets
   referenced from Secret Manager.

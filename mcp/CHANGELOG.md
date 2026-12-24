@@ -7,17 +7,42 @@ on the "Unreleased" heading.
 
 ## Unreleased (1.3.0)
 
+Two new tools, and the core moves from 4.49.0 to 4.51.0. The learning tools once planned as 1.3.0 are now 1.4.0.
+
+### New features
+
+| Issue | Summary |
+|---|---|
+| 2589 | A new tool, `bounds`: when the tables' numbers were entered with ranges (`set_cpt`'s `range`), it gives the lowest and highest probability of each state of a node, given the findings, with `method` `exact` (every corner of the ranges tried) or `outer` (a sound interval that may be wider), and which tables it used. It refuses a soft or likelihood finding by name. Needs core 4.51.0, which the downloads include. The MCP tutorial has a new step 9 with the example. |
+| 1729 | A new tool, `layout_network`: it arranges the whole network in layers, causes above effects, with room for compiled cards, in one step that `undo` takes back. The MCP tutorial has a new step 10 with the example. |
+
+### Bugs fixed
+
+These come with the core, from 4.49.0 to 4.51.0; each was tried on the published 1.2.3 and on this version.
+
+| Issue | Summary |
+|---|---|
+| 1522 | A table that nobody filled in is still known as a default table after `save_network` and `open_network`, and `query` warns about it. Before, the reopened network said "Every table is set" and gave the default numbers with no warning. |
+| 2109 | Larger networks compile: triangulation uses the min-fill heuristic, so the clique tables are smaller. A 15 by 15 grid of two-state nodes, refused before as too large, compiles in about half a second. |
+| 1296 | `new_network` and `create_network` take names with spaces and accents, up to 100 characters, the same names as `rename_network`. |
+| 1457 | `set_cpt` and `suggest_cpt` take the whole table as one flat list, row after row, also when the node has parents. |
+| 1200 | A `.dne` file that is not a network is refused, with the reason. Before, it opened as an empty network. |
+| 1684 | A `.net` file with numbers in exponent form, such as `0.000e+00`, opens. |
+| 844 | `set_cpt` stores rounding noise just below zero, such as -1e-10, as 0 instead of refusing the table. |
+
 ### Evaluation (not in the release files)
 
 - 2561: R1 harness part 1 of 6, `mcp/eval/r1/`: the generator of task T1, the treewidth sweep (42 networks, 210 stratified queries, deterministic from one seed), with a cross-check of every answer against pgmpy. No model runs.
 - 2562: R1 harness part 2 of 6: the arms (`mcp/eval/r1/arms.py`): no-tools, pgmpy-code, problog, mcp and engine, and the secondary arms, behind one interface on the same items, tested offline against a stub model. No model runs.
 - 2564: R1 harness part 4 of 6: task T3's twins (`mcp/eval/r1/t3_generate.py`): random, plausible and renamed twins of Asia, Child, Insurance and Alarm, deterministic from the seed, with the 8 fixed queries of each version and UnBBayes's answers. No model runs.
+- 2632: R1 harness, task T3: a fifth version of each network, the anonymized twin (variables V1 to Vn, no descriptions), and two model-free references beside every score (uniform tables, and the true original scored on the twin). Two of the 32 queries had impossible evidence and were replaced. No model runs.
+- 2854: R1 harness, tasks T3 and T4: the two never-seen networks, written by `gemma4:12b`, run locally, from a fixed prompt and accepted by coded checks, and the T3 queries of the four never-seen baselines. No measured model runs.
 - 2633: R1 harness: the arms that run model-written code (pgmpy-code, stdlib-code, problog, pgmpy-code-no-repair) now run in a real sandbox (`mcp/eval/r1/sandbox.py`, macOS `sandbox-exec`: no network, writes only in the working folder, no reads of the user's files), with tests. No model runs.
 - 2566: R1 harness part 6 of 6: the frozen LLM-judge prompt for the error taxonomy (`mcp/eval/r1/judge-prompt.md`, SHA-256 recorded in `results.py`), result lines that pin model id, provider, access date, client and server version, task, arm, seed and model tier (a test rejects a line missing any), and per-tier reporting that never pools tiers. No model runs.
 - 2563: R1 harness part 3 of 6: task T2 (`mcp/eval/r1/t2_generate.py`): 100 natural-language questions on renamed T1 networks, each with a gold mapping to variables and states, and a checker that scores a model's mapping against gold. No model runs.
 - 2565: R1 harness part 5 of 6: task T4 (`mcp/eval/r1/t4_conversations.py`): the 12-turn what-if conversations on `ads` and `incident` for the `no-tools` and `mcp` arms, with the five identities scored per turn. No model runs.
 
-## Unreleased (1.2.3)
+## 1.2.3 (2026-12-23)
 
 A patch for the default layout of the networks the server builds.
 
@@ -27,7 +52,7 @@ A patch for the default layout of the networks the server builds.
 |---|---|
 | 1843 | Nodes that `add_node`, `create_network` and `bayes_update` place by default no longer overlap once the network is compiled: they are 300 px apart across (a belief card is 250 px wide, they were 160 apart, so a second test's card was drawn over the first's) and 254 px down (a card of eight states and a gap). The server places them itself, so the fix does not wait for a new core release. Positions given with `x` and `y` are unchanged. |
 
-## Unreleased (1.2.2)
+## 1.2.2 (2026-12-22)
 
 A patch for two defects of 1.2.1 found in Claude Desktop. In `create_network`'s result, `defaultTables` went back to
 plain node names, as the output schema and the other tools have it; the reasons are in the new `defaultTableReasons`.
@@ -39,7 +64,7 @@ plain node names, as the output schema and the other tools have it; the reasons 
 | 2287 | The gallery's networks open by name in the Claude Desktop extension: `child`, `hailfinder`, `insurance`, `sachs` and `win95pts` are bundled with it (read-only, with their attribution), next to the other examples, and a bare file name that is not in the networks folder, with or without its `.net`, opens from them. When a file cannot be opened, the error names the networks folder, lists the bundled networks and says to copy the file into the networks folder; before, the model could not tell the user what to do and asked for access to a folder the server cannot widen. |
 | 2286 | `create_network` no longer fails the output schema in clients that validate it (Claude Desktop): `defaultTables` lists plain node names, as in every other tool, and the new `defaultTableReasons` says why each table was left at its default. Before, its entries were `{node, reason}` objects, the client rejected the result, and the model went on without UnBBayes. A test now runs a result of every tool, and the partly filled shape of `create_network`, against the declared schema. A `create_network` that fails leaves the network that was open as it was. |
 
-## Unreleased (1.2.1)
+## 1.2.1 (2026-12-16)
 
 ### Features
 
@@ -55,7 +80,7 @@ plain node names, as the output schema and the other tools have it; the reasons 
 |---|---|
 | 2043 | `unbbayes-mcp --version` (and `-V`) prints the server's version, the one `initialize` reports, and exits; before, it failed with "missing value after --version". A misspelt option now says `unknown option: --x` with the help text, instead of "missing value after" or swallowing the next argument. `--help` lists `--version`. |
 
-## Unreleased (1.2.0)
+## 1.2.0 (2026-12-15)
 
 UnBBayes now works from ChatGPT and claude.ai, not only Claude Desktop and Claude Code, and the tool-selection eval
 is finished. The server's behaviour is the same as 1.1.0; this release is the guide, the evidence and a matching
@@ -68,7 +93,7 @@ version number.
 | 727 | A step-by-step guide, EN and PT, for ChatGPT and claude.ai through a tunnel, tried live on 2026-12-15: `--http` with a token plus a Cloudflare tunnel. claude.ai takes the token as its *API key* sign-in (sent as `Authorization: Bearer`); ChatGPT's custom MCP server form offers OAuth or no authentication only, so a short read-only test uses `--no-auth`. Four screenshots. Follow-ups: OAuth in HTTP mode (#1989), per-session state (#1988). |
 | 1496 | The tool-selection eval is complete: 30 prompts, the Claude Code runner, the Claude Desktop hand-run sheet and results. With the released 1.1.0, Claude Code calls UnBBayes on 119 of 120 should-use runs (Haiku 98%, Sonnet 100%) and on none of the 60 should-not-use runs; Claude Desktop with the `unbbayes-probability` skill, by hand: 8 of 8 and 0 of 4 false calls (the 2026-12-12 baseline was 0 of 1). Claude Desktop 18.35 writes no `tools/call` to its log, so the run sheet no longer relies on it (#1981). |
 
-## Unreleased (1.1.0)
+## 1.1.0 (2026-12-14)
 
 An assistant now reaches for UnBBayes on its own. Every tool says when to use it, a new tool answers the
 "base rate, test, result" question in one call, three prompts start the common jobs, and every tool declares the

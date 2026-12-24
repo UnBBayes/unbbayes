@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { NETWORK_DELETED, NetworkStore, type SocketLike } from './store';
+import { NETWORK_DELETED, NetworkStore, defaultId, type SocketLike } from './store';
 import type { NetworkDoc } from './types';
 
 class FakeSocket implements SocketLike {
@@ -45,6 +45,20 @@ const garden: NetworkDoc = {
   evidence: {},
   defaultTables: [],
 };
+
+describe('defaultId', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('is random also where there is no randomUUID, as on plain http', () => {
+    const { getRandomValues } = crypto;
+    vi.stubGlobal('crypto', { getRandomValues: getRandomValues.bind(crypto) });
+    const ids = new Set(Array.from({ length: 100 }, defaultId));
+    expect(ids.size).toBe(100);
+    ids.forEach((id) => expect(id).toMatch(/^op-[0-9a-f]{32}$/));
+  });
+});
 
 describe('NetworkStore', () => {
   let sockets: FakeSocket[];
@@ -176,6 +190,27 @@ describe('NetworkStore', () => {
     expect(socket().ops()).toEqual([]);
   });
 
+  // with sign-in on, the server names the author and ignores the name this client sent (#2973)
+  it.each(['user:0b8f3c1e-8a3e-4a55-9d0e-3f6f0c1a2b3c', 'anonymous'])('knows its own replayed op when the server logged it under %s', (author) => {
+    join();
+    store.edit('add_node', { name: 'Wet', states: ['y', 'n'], x: 1, y: 2 });
+    socket().drop();
+    vi.advanceTimersByTime(100);
+    socket().push({ type: 'op', networkId: 'n1', version: 3, author, clientOpId: 'id1', action: 'add_node', args: { name: 'Wet', states: ['y', 'n'], x: 1, y: 2 } });
+    expect(store.pending).toEqual([]);
+    expect(store.view()?.nodes.map((n) => n.name)).toEqual(['Rain', 'Wet']);
+    socket().push({ type: 'ready', networkId: 'n1', version: 3 });
+    expect(socket().ops()).toEqual([]);
+  });
+
+  it("keeps a pending op when someone else's op arrives", () => {
+    join();
+    store.edit('move_node', { name: 'Rain', x: 1, y: 2 });
+    socket().push({ type: 'op', networkId: 'n1', version: 3, author: 'anonymous', clientOpId: 'other', action: 'move_node', args: { name: 'Rain', x: 9, y: 9 } });
+    expect(store.pending.map((p) => p.clientOpId)).toEqual(['id1']);
+    expect(store.view()?.nodes[0]).toMatchObject({ x: 1, y: 2 });
+  });
+
   it('a resend answered as a duplicate does not apply the op twice', () => {
     join();
     store.edit('move_node', { name: 'Rain', x: 1, y: 2 });
@@ -185,6 +220,66 @@ describe('NetworkStore', () => {
     expect(store.confirmed?.nodes[0]).toMatchObject({ x: 1, y: 2 });
     answer('accepted', 'id1', 4, { duplicate: true });
     expect(store.confirmed?.version).toBe(4);
+  });
+
+  describe('renaming a network made before accounts, with sign-in on (#2972)', () => {
+    /** Connects; the server says that renaming needs the owner token. */
+    function joinAskedForToken(token: string | null) {
+      store = new NetworkStore({
+        networkId: 'n1',
+        author: 'ana',
+        url: () => 'ws://test',
+        socketFactory: (url) => {
+          const s = new FakeSocket(url);
+          sockets.push(s);
+          return s;
+        },
+        newId: () => `id${++ids}`,
+        reconnectDelay: () => 100,
+        ownerToken: () => token,
+      });
+      store.connect();
+      socket().push({ type: 'state', ...garden });
+      socket().push({ type: 'ready', networkId: 'n1', version: 2, renameNeedsToken: true });
+    }
+
+    it('sends the owner token with a rename, its undo, its redo and a batch with one, and with nothing else', () => {
+      joinAskedForToken('secret');
+      expect(store.canRename).toBe(true);
+      void store.edit('rename_network', { name: 'Jardim' });
+      answer('accepted', 'id1', 3);
+      expect(store.undo()).toBeNull();
+      answer('accepted', 'id2', 4);
+      expect(store.view()?.name).toBe('Garden');
+      expect(store.redo()).toBeNull();
+      answer('accepted', 'id3', 5);
+      expect(store.view()?.name).toBe('Jardim');
+      void store.edit('batch', { actions: [{ action: 'rename_network', args: { name: 'X' } }] });
+      void store.edit('move_node', { name: 'Rain', x: 1, y: 2 });
+      expect(socket().ops().map((m) => m.ownerToken)).toEqual(['secret', 'secret', 'secret', 'secret', undefined]);
+    });
+
+    it('sends it again with a resend, on a new connection', () => {
+      joinAskedForToken('secret');
+      void store.edit('rename_network', { name: 'Jardim' });
+      socket().drop();
+      vi.advanceTimersByTime(100);
+      socket().push({ type: 'ready', networkId: 'n1', version: 2, renameNeedsToken: true });
+      expect(socket().ops()).toMatchObject([{ clientOpId: 'id1', ownerToken: 'secret' }]);
+    });
+
+    it('may not rename without the token', () => {
+      joinAskedForToken(null);
+      expect(store.canRename).toBe(false);
+    });
+
+    it('keeps the token to itself when the server does not ask for it', () => {
+      joinAskedForToken('secret');
+      socket().push({ type: 'ready', networkId: 'n1', version: 2 });
+      void store.edit('rename_network', { name: 'Jardim' });
+      expect(store.canRename).toBe(true);
+      expect(socket().ops()[0]).not.toHaveProperty('ownerToken');
+    });
   });
 
   it('sends an op again when the server is busy', () => {

@@ -128,7 +128,7 @@
 			<dependency>
 				<groupId>org.unbbayes</groupId>
 				<artifactId>unbbayes.prs.mebn</artifactId>
-				<version>1.23.0-SNAPSHOT</version>
+				<version>1.24.0-SNAPSHOT</version>
 			</dependency>
 			
 			<dependency>
@@ -370,7 +370,7 @@
 			<artifactId>unbbayes</artifactId>
 			<!-- test scope only, from the reactor's core: the 4.49.0 tests jar is not on Maven Central
 			     (it ships from 4.50.0, #1642). The release profile excludes exactly this artifact. -->
-			<version>4.51.0-SNAPSHOT</version>
+			<version>4.52.0-SNAPSHOT</version>
 			<type>test-jar</type>
 			<scope>test</scope>
 		</dependency>

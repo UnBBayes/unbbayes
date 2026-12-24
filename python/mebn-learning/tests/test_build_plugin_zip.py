@@ -2,6 +2,7 @@
 
 import argparse
 import importlib.util
+import re
 import zipfile
 from pathlib import Path
 
@@ -20,6 +21,61 @@ def test_the_committed_plugin_xml_names_its_version_and_one_code_library():
     version, library = build_plugin_zip.plugin_descriptor(PLUGIN_XML.read_text(encoding="utf-8"))
     assert version == "0.2.0"
     assert library.startswith("unbbayes.learning.mebn-") and library.endswith(".jar")
+
+
+def test_the_committed_pom_and_plugin_xml_name_the_same_release_jar():
+    """#1761: the module's version (set by tools/release/set_versions.py) names the code library, with no -SNAPSHOT."""
+    pom = (PLUGIN_XML.parents[2] / "pom.xml").read_text(encoding="utf-8")
+    version = build_plugin_zip.pom_version(pom)
+    plugin_version, library = build_plugin_zip.plugin_descriptor(PLUGIN_XML.read_text(encoding="utf-8"))
+    assert "SNAPSHOT" not in version
+    assert plugin_version == version
+    assert library == f"unbbayes.learning.mebn-{version}.jar"
+
+
+def _zip(path, names):
+    with zipfile.ZipFile(path, "w") as zf:
+        for n in names:
+            zf.writestr(n, b"x")
+    return path
+
+
+def test_a_release_zip_with_exactly_its_jar_passes(tmp_path):
+    z = _zip(
+        tmp_path / "a.zip",
+        ["unbbayes.learning.mebn-0.2.0/plugin.xml", "unbbayes.learning.mebn-0.2.0/unbbayes.learning.mebn-0.2.0.jar"],
+    )
+    build_plugin_zip.check_release_zip(z, "0.2.0")
+
+
+@pytest.mark.parametrize(
+    "jars",
+    [
+        ["unbbayes.learning.mebn-0.2.0/unbbayes.learning.mebn-0.2.0-SNAPSHOT.jar"],
+        [
+            "unbbayes.learning.mebn-0.2.0/unbbayes.learning.mebn-0.2.0.jar",
+            "unbbayes.learning.mebn-0.2.0/lib/dep-1.0-SNAPSHOT.jar",
+        ],
+        ["unbbayes.learning.mebn-0.2.0/unbbayes.learning.mebn-0.1.0.jar"],
+        [],
+        [
+            "unbbayes.learning.mebn-0.2.0/unbbayes.learning.mebn-0.2.0.jar",
+            "unbbayes.learning.mebn-0.2.0/unbbayes.learning.mebn-0.1.0.jar",
+        ],
+    ],
+)
+def test_a_release_zip_refuses_a_snapshot_or_a_jar_not_of_the_pom_version(tmp_path, jars):
+    z = _zip(tmp_path / "a.zip", ["unbbayes.learning.mebn-0.2.0/plugin.xml", *jars])
+    with pytest.raises(SystemExit):
+        build_plugin_zip.check_release_zip(z, "0.2.0")
+
+
+def test_the_pom_version_is_the_module_s_not_the_parent_s():
+    pom = (
+        "<project><parent><artifactId>unbbayes.modules</artifactId><version>4.51.0-SNAPSHOT</version></parent>"
+        "<artifactId>unbbayes.learning.mebn</artifactId><name>x</name><version>0.2.0</version></project>"
+    )
+    assert build_plugin_zip.pom_version(pom) == "0.2.0"
 
 
 @pytest.mark.parametrize(
@@ -77,3 +133,13 @@ def test_a_version_other_than_plugin_xml_s_stops_the_build_before_anything_is_fe
     with pytest.raises(SystemExit, match="not 9.9.9"):
         build_plugin_zip.build(args)
     assert not any(tmp_path.iterdir())
+
+
+def test_the_plugin_is_compiled_against_the_oldest_mebn_it_accepts():
+    """#2712: the bridge jar bundles a newer MEBN, so the two versions are apart, and plugin.xml's minimum is the one compiled against."""
+    minimum = re.search(
+        r'plugin-id="unbbayes.prs.mebn" plugin-version="([^"]+)" match="greater-or-equal"',
+        PLUGIN_XML.read_text(encoding="utf-8"),
+    )
+    assert minimum is not None and minimum.group(1) == build_plugin_zip.MEBN_MINIMUM_VERSION
+    assert build_plugin_zip.build_bridge.MEBN_PLUGIN_VERSION == "1.23.0"

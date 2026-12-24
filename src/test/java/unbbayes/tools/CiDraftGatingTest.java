@@ -77,8 +77,13 @@ public class CiDraftGatingTest {
 			if (name.equals("compat")) {
 				continue; // only for a push to main (#1613, #2622), so it never runs for a pull request
 			}
-			if (name.equals("nightly-report")) {
-				continue; // only for the schedule event (#1613), so it never runs for a pull request
+			if (name.equals("nightly-report") || name.equals("coverage-map")) {
+				continue; // only for the schedule event (#1613, #2819), so they never run for a pull request
+			}
+			if (name.equals("modules-own-core")) {
+				// only for the schedule event (#3046): the whole condition, so nothing can be added to it unseen
+				assertTrue("modules-own-core runs at night only", job[1].startsWith("\n    if: github.event_name == 'schedule'\n"));
+				continue;
 			}
 			if (name.equals("build")) {
 				String head = job[1].substring(0, job[1].indexOf("steps:"));
@@ -86,7 +91,9 @@ public class CiDraftGatingTest {
 				// main the queue already built), which says nothing about drafts
 				assertEquals("build has one condition", 1, head.split("\n    if:", -1).length - 1);
 				assertTrue("and it is the merge-queue one", head.contains("\n    if: ${{ !cancelled() && needs.compat.outputs.build != 'skip' }}\n"));
-				assertTrue("only the tests of build wait for a ready PR", job[1].contains("- name: Test\n        if: " + HEAVY_GUARD));
+				// a release push that reuses a green Build skips them too (#2612); the draft guard is unchanged
+				assertTrue("only the tests of build wait for a ready PR", job[1].contains("- name: Test\n        if: (" + HEAVY_GUARD
+						+ ") && needs.compat.outputs.release_reuse == ''"));
 			} else {
 				assertTrue(name + " must skip on a draft: " + HEAVY_GUARD, text.contains(HEAVY_GUARD));
 				guarded++;
