@@ -265,9 +265,11 @@ network      + owner_user_id uuid null, + owner_guest text null,      -- V5; the
                                                                       -- no guests table: the hash on the network is enough (#1348)
 network_members (network_id, user_id, role check (role in ('viewer','editor')), added_by, added_at,
                  primary key (network_id, user_id))
-share_links  (id uuid pk, network_id, token_hash bytea unique, role check (role in ('viewer','editor')),
+share_links  (id uuid pk, network_id, token_hash text unique,          -- V7; hashes in hex, like owner_hash
+              role check (role in ('viewer','editor')),
               created_by, created_at, expires_at null, revoked_at null)
-link_grants  (id uuid pk, share_link_id fk, holder_hash bytea, created_at)  -- anonymous holders
+link_grants  (id uuid pk, share_link_id fk, holder_hash text, created_at, expires_at,
+              unique (share_link_id, holder_hash))   -- a browser's cookie, or a sign-in's session
 api_tokens   (id text pk, user_id, name, secret_hash bytea, scopes text[], created_at,
               last_used_at, expires_at, revoked_at null)
 gallery_models (id text, version int, file bytea, provenance jsonb, published_at, published_by uuid,
@@ -406,6 +408,15 @@ What signing in unlocks is enforced exactly, because it is keyed to the account.
   - **For an anonymous caller,** the server sets an `HttpOnly` **link-grant cookie**
     (`__Host-ubb_grant`) naming the grant (`link_grants`). The WebSocket uses that cookie. Their ops
     carry the author `link:<grant id>`.
+- **As built (#1349, server):**
+  - One `__Host-ubb_grant` cookie holds a random value for every link the browser opens; `link_grants` has a row per link.
+    The cookie lasts until the last of its links ends, and each link ends by itself on the server.
+  - A grant lasts at most 90 days. Opening the link again renews it.
+  - A sign-in holds its grants by its session, so signing out ends them. What the browser opened before signing in stays.
+  - A guest is `link:<grant id>` on a network shared with them, and a guest's limits don't apply there.
+  - A link's holder without the needed role gets `403 forbidden_role`, signed in or not: signing in would not help.
+  - The token is shown once, when the link is made. The server can't show it again, so an older link can't be copied later.
+  - An open editor whose link is revoked closes with 4403 at once, and within a minute of the link's own end.
 - **Revoking a link** ends every grant made from it immediately, and the registry closes their sockets.
   It doesn't remove members who clicked "Join".
 - **The owner sees the member list** (display names, role, joined date) with **Remove**, and can
