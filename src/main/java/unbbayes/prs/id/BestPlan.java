@@ -246,7 +246,11 @@ public final class BestPlan {
 			DecisionNode first = open.get(0);
 			plan.firstOpenDecision = first.getName();
 			Set<Node> after = after(first);
-			if (!isSupported() || hasFinding(after) || !copyAndCompile()) {
+			boolean findingAfter = false; // under such a finding an option can be impossible, and its number a 0 that means nothing (#3490)
+			for (DecisionNode decision : open) {
+				findingAfter |= hasFinding(after(decision));
+			}
+			if (!isSupported() || findingAfter || !copyAndCompile()) {
 				for (Node node : net.getNodes()) {
 					if (!isObserved(node)) {
 						putWithout(node, Status.DECIDE_FIRST, first);

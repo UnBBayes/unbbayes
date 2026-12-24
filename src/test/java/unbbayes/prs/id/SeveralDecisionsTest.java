@@ -105,6 +105,25 @@ public class SeveralDecisionsTest {
 		assertEquals(Arrays.asList(best), entry.getBest());
 	}
 
+	/** D0 is open, D1 is made and D2 is open. The evidence rules out an option of D2, which the engine shows as 0 (#3490). */
+	@Test
+	public void evidenceAfterALaterOpenDecision() throws Exception {
+		DecisionNode d0 = add(new DecisionNode(), "D0", 2);
+		DecisionNode d1 = add(new DecisionNode(), "D1", 2, d0);
+		DecisionNode d2 = add(new DecisionNode(), "D2", 2, d1);
+		ProbabilisticNode f = add(new ProbabilisticNode(), "F", 2, d2);
+		set(f, 0, 1, .5, .5);
+		set(add(new UtilityNode(), "U", 0, d0, d2), -10, -20, -30, -40);
+		new JunctionTreeAlgorithm(net).run();
+		d1.addFinding(0);
+		f.addFinding(0);
+		BestPlan plan = BestPlan.of(net);
+		for (Node node : new Node[] { d0, d2 }) {
+			assertEquals(BestPlan.Status.DECIDE_FIRST, plan.getEntry(node).getStatus());
+			assertEquals("D0", plan.getEntry(node).getDecision());
+		}
+	}
+
 	// ---- the size of the junction tree ----
 
 	/**
