@@ -136,8 +136,8 @@ def failures(github, run):
             tests = failed_tests(a['name'], github.archive(a))
             found |= tests
             explained += [job] if tests else []
-    # `modules` only says whether the shards passed
-    failed = [j['name'] for j in github.jobs(run) if j['conclusion'] in ('failure', 'timed_out') and j['name'] != 'modules']
+    # `modules` only says whether the shards passed. GitHub calls a job that ran into its time limit cancelled.
+    failed = [j['name'] for j in github.jobs(run) if j['conclusion'] in ('failure', 'timed_out', 'cancelled') and j['name'] != 'modules']
     return found, sorted(name for name in failed if not name.startswith(tuple(explained)))
 
 

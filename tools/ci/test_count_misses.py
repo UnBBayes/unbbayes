@@ -138,6 +138,10 @@ class MissesTest(unittest.TestCase):
                           surefire_reports_modules_protege={'x/target/TEST-p.OtherTest.xml': suite('p.OtherTest', failures=1)})
         self.assertEqual(['headless', 'modules shard (protege-query)', 'modules shard (rest)', 'plugins'], [u[3] for u in cm.collect(self.github, '')['unread']])
 
+    def test_a_job_that_ran_into_its_time_limit_is_listed(self):
+        self.github.build(20, 'pull_request', 'b7', 'failure', selected={'.|a.FastTest'}, jobs=[job(cm.NEWER_JAVA, 0, 2700, 'cancelled'), job('build', 0, 60)])
+        self.assertEqual([(7, 'pull request', 20, cm.NEWER_JAVA)], cm.collect(self.github, '')['unread'])
+
     def test_the_artifacts_belong_to_the_jobs_of_the_build(self):
         for artifact, name in (('surefire-reports', 'build'), ('surefire-reports-headless', 'headless'), ('surefire-reports-java-25', cm.NEWER_JAVA),
                                ('surefire-reports-modules-rest', 'modules shard (rest)'), ('surefire-reports-modules-own-core', 'modules-own-core'),
