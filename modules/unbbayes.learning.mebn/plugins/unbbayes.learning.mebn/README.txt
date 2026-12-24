@@ -8,7 +8,8 @@ the original and the learned MTheory open side by side in the MEBN editor,
 where you can query them as usual, and the comparison report opens below.
 
 Needs:
-- UnBBayes 4.50.0 or later, with the MEBN plug-in 1.22.0 or later.
+- UnBBayes 4.50.0 or later, with the MEBN plug-in 1.22.0 or later
+  (1.23.1 is recommended).
 - The mebn-learning program. Install it with uv or pipx:
     uv tool install "git+https://github.com/UnBBayes/unbbayes@mebn-learning-v0.2.0#subdirectory=python/mebn-learning"
     pipx install "git+https://github.com/UnBBayes/unbbayes@mebn-learning-v0.2.0#subdirectory=python/mebn-learning"
@@ -16,6 +17,11 @@ Needs:
 
 Install: unzip this file into the "plugins" folder of UnBBayes, then choose
 Plugins > Reload Plugins (or restart UnBBayes).
+
+Known limit: in the MEBN window, and in "mebn-learning compare" with questions
+of your own, many strong findings that contradict each other can give a wrong
+answer with no error (issue 2926). In the window, very many findings that
+agree can also show NaN or zeros instead of an answer. "mebn-learning query" is not affected.
 
 Tutorial: https://unbbayes.org/unbbayes/tutorials/mebn-learning-headless/
 Releases: https://github.com/UnBBayes/unbbayes/releases

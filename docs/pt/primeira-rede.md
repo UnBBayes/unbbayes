@@ -222,6 +222,17 @@ Para criar a rede do zero:
    O formato `.net` (Hugin) guarda nós, estados, tabelas e posições; o XMLBIF (`.xml`) e o `.net.gz` também
    estão disponíveis. O que cada formato guarda está em [File formats](../reference/file-formats.md) (em
    inglês).
+8. Feche a janela da rede. Se você mudou algo depois de salvar, o UnBBayes pergunta antes: **Salvar**, **Não
+   salvar** ou **Cancelar**. Compilar e informar evidências não são mudanças, porque o arquivo não as guarda.
+
+![Salvar as mudanças em asia.net? Cancelar, Não salvar, Salvar](../assets/unsaved-changes/close-pt-light.png#only-light)
+![Salvar as mudanças em asia.net? Cancelar, Não salvar, Salvar](../assets/unsaved-changes/close-pt-dark.png#only-dark)
+
+Ao sair, o UnBBayes pergunta uma única vez sobre todas as redes com mudanças. Deixe **Salvar** marcado nas que
+você quer guardar.
+
+![Sair do UnBBayes? asia.net e ChestClinic.net têm mudanças que não foram salvas, cada uma com Salvar marcado. Continuar trabalhando, Salvar e sair](../assets/unsaved-changes/quit-pt-light.png#only-light)
+![Sair do UnBBayes? asia.net e ChestClinic.net têm mudanças que não foram salvas, cada uma com Salvar marcado. Continuar trabalhando, Salvar e sair](../assets/unsaved-changes/quit-pt-dark.png#only-dark)
 
 ## 6. Experimente um modelo maior
 

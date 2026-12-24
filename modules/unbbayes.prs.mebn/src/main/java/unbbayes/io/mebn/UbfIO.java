@@ -834,8 +834,8 @@ public class UbfIO implements MebnIO {
 			throw e;
 		}
 		
-		// Make owl file path relative to ubf file path
-		owlFilePath = file.getParentFile().getCanonicalPath().concat("/" + owlFilePath);
+		// Make owl file path relative to ubf file path (absolute first: a file name with no folder has no parent, #3055)
+		owlFilePath = file.getAbsoluteFile().getParentFile().getCanonicalPath().concat("/" + owlFilePath);
 		
 		
 		Debug.println("Opening .owl file: " + owlFilePath);

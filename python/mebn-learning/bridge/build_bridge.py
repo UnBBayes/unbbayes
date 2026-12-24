@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 """Build the Java bridge jar of mebn-learning: one shaded jar with the export and query entry points (#2100).
 
-    python3 bridge/build_bridge.py --version 0.2.0 [--core-release 4.50.0] [--out DIR] [--core-zip F --mebn-zip F]
+    python3 bridge/build_bridge.py --version 0.2.0 [--core-release 4.50.0] [--out DIR] [--core-zip F --sums F] [--mebn-zip F --mebn-sums F]
 
 What goes in, and why nothing unreleased does (Uber TL ruling on #2100):
   * the module's own classes (modules/unbbayes.learning.mebn/src/main/java, compiled here with javac --release 8);
-  * the MEBN plug-in jar and its lib/ from the released ``unbbayes.prs.mebn-<v>-dist.zip`` asset of the core release v<core>;
-  * the core jar and its lib/ from the released ``unbbayes-<core>.zip`` asset of the same release.
-Both assets are checked against the release's SHA256SUMS.txt before anything is read from them. The result is
+  * the MEBN plug-in jar and its lib/ from the ``unbbayes.prs.mebn-<v>-dist.zip`` asset of the plug-in's own release mebn-v<v>
+    (MEBN_PLUGIN_VERSION below);
+  * the core jar and its lib/ from the released ``unbbayes-<core>.zip`` asset of the core release v<core>.
+Each asset is checked against its own release's SHA256SUMS.txt before anything is read from them. The result is
 ``mebn-learning-bridge-<version>.jar`` and ``mebn-learning-bridge-<version>.jar.sha256`` in --out (default ``bridge/out``). Run it from a
 checkout of the tag; needs a JDK (javac) and Python 3.11+, no Maven. Without --core-zip/--mebn-zip the assets are downloaded from the
 GitHub release.
@@ -25,7 +26,9 @@ import zipfile
 from pathlib import Path
 
 REPO = "UnBBayes/unbbayes"
-MEBN_PLUGIN_VERSION = "1.22.0"  # the unbbayes.prs.mebn release in the core release below; 1.22.0 is the first with HeadlessMebnCli, which `compare` runs (#2581)
+# The MEBN plug-in bundled in the bridge jar, from its own release mebn-v<version>. 1.23.0 refuses impossible findings and says which finding is
+# missing (#2712). The plug-in zip is compiled against the oldest MEBN it accepts instead: build_plugin_zip.py's MEBN_MINIMUM_VERSION.
+MEBN_PLUGIN_VERSION = "1.23.0"
 MAIN_CLASS = "unbbayes.learning.mebn.Main"
 FIXED_TIME = (2026, 1, 1, 0, 0, 0)  # reproducible jar
 SIGNATURES = (".SF", ".DSA", ".RSA", ".EC")
@@ -66,6 +69,15 @@ def checked_asset(name: str, given: str | None, sums: dict[str, str], work: Path
     return path
 
 
+def release_sums(tag: str, given: str | None, dest: Path) -> dict[str, str]:
+    """The SHA256SUMS.txt of release ``tag`` (or the local copy ``given``): file name to sha256."""
+    if given:
+        shutil.copy(given, dest)
+    else:
+        fetch(f"https://github.com/{REPO}/releases/download/{tag}/SHA256SUMS.txt", dest)
+    return expected_sums(dest.read_text())
+
+
 def jars_of(root: Path) -> list[Path]:
     """The plug-in or core jar first, then its lib/ jars in name order."""
     lib = sorted((root / "lib").glob("*.jar")) if (root / "lib").is_dir() else []
@@ -82,14 +94,13 @@ def build(args: argparse.Namespace) -> Path:
     out.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="mebn-bridge-") as tmp:
         work = Path(tmp)
-        sums_file = work / "SHA256SUMS.txt"
-        if args.sums:
-            shutil.copy(args.sums, sums_file)
-        else:
-            fetch(f"https://github.com/{REPO}/releases/download/{tag}/SHA256SUMS.txt", sums_file)
-        sums = expected_sums(sums_file.read_text())
+        mebn_tag = f"mebn-v{MEBN_PLUGIN_VERSION}"
+        sums = release_sums(tag, args.sums, work / "core-SHA256SUMS.txt")
+        mebn_sums = release_sums(mebn_tag, args.mebn_sums, work / "mebn-SHA256SUMS.txt")
         core_zip = checked_asset(f"unbbayes-{args.core_release}.zip", args.core_zip, sums, work, tag)
-        mebn_zip = checked_asset(f"unbbayes.prs.mebn-{MEBN_PLUGIN_VERSION}-dist.zip", args.mebn_zip, sums, work, tag)
+        mebn_zip = checked_asset(
+            f"unbbayes.prs.mebn-{MEBN_PLUGIN_VERSION}-dist.zip", args.mebn_zip, mebn_sums, work, mebn_tag
+        )
         core_dir, mebn_dir = work / "core", work / "mebn"
         for z, d in ((core_zip, core_dir), (mebn_zip, mebn_dir)):
             with zipfile.ZipFile(z) as zf:
@@ -227,15 +238,14 @@ def main() -> int:
         required=True,
         help="the mebn-learning version the jar is for (file name, and what setup-java looks for)",
     )
-    ap.add_argument(
-        "--core-release", default="4.50.0", help="the released core that provides the core jar and the MEBN plug-in zip"
-    )
+    ap.add_argument("--core-release", default="4.50.0", help="the released core that provides the core jar")
     ap.add_argument("--out", default=str(Path(__file__).resolve().parent / "out"))
     ap.add_argument(
         "--core-zip", help="a local copy of the core release asset (still checked against --sums or the release)"
     )
     ap.add_argument("--mebn-zip", help="a local copy of the MEBN plug-in dist asset")
-    ap.add_argument("--sums", help="a local SHA256SUMS.txt (else downloaded from the release)")
+    ap.add_argument("--sums", help="a local copy of the core release's SHA256SUMS.txt (else downloaded)")
+    ap.add_argument("--mebn-sums", help="a local copy of the MEBN release's SHA256SUMS.txt (else downloaded)")
     args = ap.parse_args()
     build(args)
     return 0
