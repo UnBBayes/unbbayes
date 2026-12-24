@@ -7,6 +7,7 @@ H7 holds for a client if both are shown: on the 20 should-use prompts it calls U
 test, one-sided, alpha 0.05), and on the 10 should-not-use prompts it calls it in at most MOST_FALSE of the runs with 1.1.
 
 Choices that section 7 leaves open (deviations log):
+- Every prompt has exactly three runs with each server: more runs of a few prompts, added after a look, could turn H7 from no to yes.
 - McNemar's test takes one yes or no per prompt and server. It is yes if UnBBayes was called in more than half of the prompt's runs. After an
   excluded run there can be a tie: it counts against H7, as called with 1.0 and not called with 1.1.
 - The test is the exact one: of the prompts whose answer changed, how many changed from no to yes. Fewer than five changes can never pass: the
@@ -62,6 +63,9 @@ def checked(lines):
     missing = sum(len(due - set(of.get(p, {}))) for of in runs.values() for p in labels)
     if missing:
         raise results.ResultError("%d runs are missing: no analysis before the last run" % missing)
+    extra = sorted({r for of in runs.values() for by in of.values() for r in by} - due)
+    if extra:
+        raise results.ResultError("runs %s are extra: every prompt has the runs %s with both servers" % (extra, sorted(due)))
     return runs
 
 

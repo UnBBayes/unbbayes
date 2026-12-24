@@ -110,6 +110,16 @@ class H7(unittest.TestCase):
         with self.assertRaisesRegex(results.ResultError, "two runs"):
             h7.report(good + good[:1])
 
+    def test_extra_runs_are_refused(self):
+        good = lines(better(4))
+        more = [dict(l, repeat=r, tool_called=True) for l in good for r in (4, 5, 6, 7)
+                if (l["prompt_id"], l["server_version"], l["repeat"]) == ("u13", h7.AFTER, 1)]
+        self.assertEqual(len(more), 4)
+        with self.assertRaisesRegex(results.ResultError, r"runs \[4, 5, 6, 7\] are extra"):
+            h7.report(good + more)
+        with self.assertRaisesRegex(results.ResultError, "are extra"):
+            h7.report(lines(better(6), repeats=5))
+
     def test_claude_desktop_has_one_run_by_hand(self):
         r = h7.report(lines(better(6), repeats=1, client=h7.BY_HAND))
         self.assertTrue(r["by_hand"] and r["h7_holds"])
