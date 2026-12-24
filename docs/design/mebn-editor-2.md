@@ -299,7 +299,9 @@ For [#3388](https://github.com/UnBBayes/unbbayes/issues/3388). **After a load, n
 - a value that isn't one of the node's states;
 - an entity of the wrong type, such as a zone where a ship belongs;
 - a node that the model doesn't have, or the wrong number of arguments. This is what another model's file gives;
-- two values for the same entities inside the file. Neither is used, because the file doesn't say which is right.
+- two values for the same entities inside the file. Neither is used, because the file doesn't say which is right;
+- a value that the knowledge base refuses, because it keeps the word for itself, such as *Unknown* in PowerLoom. If *Use the file's values* was
+  chosen, the value that was here stays. The form that adds an observation refuses such a value too.
 
 **An entity that no line declares** is loaded and added, as today, and it is in the list too: *ST77 was added: no line declares it*. It is often a typing error.
 
@@ -789,6 +791,13 @@ The neutral bars on the belief card are **not** here: they change what 4.x shows
 | uncertain (in the list of differences and of observations) | incerta |
 | {0}: not one of its states · {0}: the file has two values for it · {0}: {1} isn't a {2} | {0}: não é um dos estados do nó · {0}: o arquivo tem dois valores para ela · {0}: {1} não é do tipo {2} |
 | {0}: this model has no node {1} · {0}: {1} takes {2} arguments, not {3} | {0}: este modelo não tem o nó {1} · {0}: {1} recebe {2} argumentos, não {3} |
+| What to check in {0} · What to check in the knowledge base | O que conferir em {0} · O que conferir na base de conhecimento |
+| Line · Observation and reason · Copy · Close | Linha · Observação e motivo · Copiar · Fechar |
+| Loading {0}… | Carregando {0}… |
+| The other observation in {0} is loaded either way. | A outra observação de {0} é carregada de qualquer forma. |
+| {0}: {1} takes 1 argument, not {2} | {0}: {1} recebe 1 argumento, não {2} |
+| {0}: the knowledge base can't store the value {1} | {0}: a base de conhecimento não aceita o valor {1} |
+| The knowledge base can't store the value {0}, so nothing was added. | A base de conhecimento não aceita o valor {0}, por isso nada foi adicionado. |
 | {0} was added: no line declares it | {0} foi adicionada: nenhuma linha a declara |
 | {0} couldn't be read: it stops making sense at line {1}. Nothing was loaded. | Não foi possível ler {0}: o texto deixa de fazer sentido na linha {1}. Nada foi carregado. |
 | Translate to LPD 2… · Translate all… · Show the old script | Traduzir para LPD 2… · Traduzir todos… · Mostrar o script antigo |

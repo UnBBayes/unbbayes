@@ -165,6 +165,9 @@ class Evidence {
 						: words.get("observedAlready", about(known), known.getState());
 			}
 		}
+		if (!(value instanceof SoftEvidenceEntity) && commands.refuses(value.getName())) { // a question would fail later (#3388)
+			return words.get("addRefused", value.getName());
+		}
 		commands.addFinding(node, arguments.toArray(new ObjectEntityInstance[0]), value);
 		return null;
 	}
