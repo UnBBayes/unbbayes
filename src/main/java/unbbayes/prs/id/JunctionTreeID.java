@@ -3,6 +3,8 @@ package unbbayes.prs.id;
 
 
 import java.util.ArrayList;
+import java.util.IdentityHashMap;
+import java.util.Map;
 
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.Clique;
@@ -22,51 +24,25 @@ public class JunctionTreeID extends JunctionTree implements java.io.Serializable
 	/** Serialization runtime version number */
 	private static final long serialVersionUID = 0;
 
-	/** True if a table read in this propagation has a combination of options under which the findings are impossible (#3520). */
-	private transient boolean unevenOptions;
+	/**
+	 * For each two cliques with no node in common, the expected utility that was last told from one to the other. A table that has no
+	 * node can't hold it. It is needed to tell only the difference the next time (#3531).
+	 */
+	private final Map<Separator, Double> told = new IdentityHashMap<Separator, Double>();
+
+	/** {@link #told} as it was when the network was compiled, as the copies of the tables. */
+	private final Map<Separator, Double> toldWhenCompiled = new IdentityHashMap<Separator, Double>();
 
 	@Override
 	public void initBeliefs() throws Exception {
-		unevenOptions = false;
+		boolean isRestored = isInitialized();
+		if (!isRestored) {
+			told.clear();
+		}
 		super.initBeliefs();
-		tellCliques();
+		(isRestored ? told : toldWhenCompiled).putAll(isRestored ? toldWhenCompiled : told);
 	}
 
-	@Override
-	public void consistency(Clique rootClique, boolean isToContinueOnEmptySep) throws Exception {
-		unevenOptions = false;
-		super.consistency(rootClique, isToContinueOnEmptySep);
-		tellCliques();
-	}
-
-	/** A combination that is impossible in one clique changes the scales in others, so all of them get the same answer. */
-	private void tellCliques() {
-		unevenOptions = false;	// a table can have been restored since it was read
-		for (Clique clique : getCliques()) {
-			readOptions(clique);
-		}
-		for (Clique clique : getCliques()) {
-			clique.setUnevenOptions(unevenOptions);
-		}
-	}
-
-	private void readOptions(Clique clique) {
-		if (unevenOptions || !hasZero(clique.getProbabilityFunction())) {
-			return;
-		}
-		PotentialTable choices = probabilitiesOfChoices(clique);
-		unevenOptions = choices != null && hasZero(choices);
-	}
-
-	private static boolean hasZero(PotentialTable table) {
-		for (int i = table.tableSize() - 1; i >= 0; i--) {
-			if (table.getValue(i) == 0) {
-				return true;
-			}
-		}
-		return false;
-	}
-	
    /**
     * Overrides the method in JunctionTree.
     *
@@ -86,19 +62,13 @@ public class JunctionTreeID extends JunctionTree implements java.io.Serializable
 
         PotentialTable originalSeparatorUtilityTable = (PotentialTable) separator.getUtilityTable().clone();
         if (originalSeparatorUtilityTable.tableSize() <= 0) {
+        	tellExpectedUtility(clique1, clique2, separator);
         	return;
         }
 
         PotentialTable dummyTable = (PotentialTable) clique2.getUtilityTable().clone();
         dummyTable.directOpTab(clique2.getProbabilityFunction(), PotentialTable.PRODUCT_OPERATOR);
-        readOptions(clique2);
-        if (unevenOptions) {
-            ((UtilityTable) dummyTable).removeVariables(toDie, clique2.getProbabilityFunction());
-        } else {
-            for (int i = 0; i < toDie.size(); i++) {
-                dummyTable.removeVariable(toDie.get(i));
-            }
-        }
+        ((UtilityTable) dummyTable).removeVariables(toDie, clique2.getProbabilityFunction());
 
         for (int i = separator.getUtilityTable().tableSize()-1; i >= 0; i--) {
             separator.getUtilityTable().setValue(i, dummyTable.getValue(i));
@@ -108,4 +78,14 @@ public class JunctionTreeID extends JunctionTree implements java.io.Serializable
         dummyTable.directOpTab(originalSeparatorUtilityTable, PotentialTable.MINUS_OPERATOR);
         clique1.getUtilityTable().opTab(dummyTable, PotentialTable.PLUS_OPERATOR);
     }
+
+	/** The utilities add up, so what one part of the tree is worth is a number for every cell of the other. */
+	private void tellExpectedUtility(Clique to, Clique from, Separator separator) {
+		double now = OptionValues.expectedUtility(from);
+		Double before = told.put(separator, now);
+		PotentialTable utilities = to.getUtilityTable();
+		for (int i = 0; i < utilities.tableSize(); i++) {
+			utilities.setValue(i, (float) (utilities.getValue(i) + now - (before == null ? 0 : before)));
+		}
+	}
 }

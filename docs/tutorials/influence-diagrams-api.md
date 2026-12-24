@@ -131,8 +131,8 @@ These are the numbers of steps 3 to 5 of [the GUI tutorial](influence-diagrams.m
    look for the best one.
 2. **Decide.** A decision is entered like evidence: `addFinding(i)` on the decision node, then `propagate()`.
    The same holds for an observation such as the test result. Enter them in the order they happen, and read
-   each decision once the decisions and observations before it are in: before that, its numbers do not use
-   them ([#627](https://github.com/UnBBayes/unbbayes/issues/627)).
+   each decision once the decisions and observations before it are in: before that, the number of an
+   option is the best expected utility that can still be reached if you settle on it now, whatever you learn before.
 3. **One run per test result.** The program opens the diagram again for each result, as **Reset beliefs**
    does in the editor, decides to test, reads the result's probability, enters the result and compares the two
    options of `Drill`.
