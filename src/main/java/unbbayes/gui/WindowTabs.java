@@ -6,8 +6,10 @@ import java.awt.Color;
 import java.awt.Component;
 import java.awt.Container;
 import java.awt.Dimension;
+import java.awt.Font;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
+import java.awt.Insets;
 import java.awt.KeyEventDispatcher;
 import java.awt.KeyboardFocusManager;
 import java.awt.LayoutManager;
@@ -20,15 +22,19 @@ import java.awt.event.ComponentEvent;
 import java.awt.event.ContainerAdapter;
 import java.awt.event.ContainerEvent;
 import java.awt.event.KeyEvent;
+import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.beans.PropertyChangeEvent;
 import java.beans.PropertyChangeListener;
 import java.beans.PropertyVetoException;
+import java.io.File;
 import java.text.MessageFormat;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
 import java.util.ResourceBundle;
+import java.util.Set;
 import java.util.function.Function;
 
 import javax.accessibility.AccessibleContext;
@@ -36,12 +42,15 @@ import javax.accessibility.AccessibleRole;
 import javax.swing.BorderFactory;
 import javax.swing.Icon;
 import javax.swing.JInternalFrame;
+import javax.swing.JLabel;
 import javax.swing.JLayeredPane;
 import javax.swing.JMenuItem;
 import javax.swing.JPanel;
 import javax.swing.JPopupMenu;
 import javax.swing.SwingUtilities;
 import javax.swing.Timer;
+import javax.swing.border.AbstractBorder;
+import javax.swing.border.Border;
 import javax.swing.plaf.basic.BasicInternalFrameUI;
 
 import com.formdev.flatlaf.util.UIScale;
@@ -60,6 +69,8 @@ import unbbayes.util.Debug;
  * is open, the tabs don't change the shown frame and don't close one.</li>
  * <li>When a plug-in moves or resizes its frame, or the theme changes, the frame fills the desktop again.</li>
  * <li>A tab closes by the frame's own close action, so what can refuse a close still does.</li>
+ * <li>The frames can also stand {@linkplain Arrangement#TILE next to each other} or
+ * {@linkplain Arrangement#CASCADE one behind the other}. The row of tabs stays.</li>
  * </ul>
  * Only the {@linkplain WindowStyle#NEW new window} makes one. Use it on the interface thread, like every Swing component.
  */
@@ -67,23 +78,53 @@ class WindowTabs extends JPanel {
 
 	private static final long serialVersionUID = 1L;
 
+	/** Where the frames are. */
+	enum Arrangement {
+		/** Each frame fills the desktop, and one shows. */
+		TABS,
+		/** All frames next to each other, in the order of the tabs, each with its name and ×. */
+		TILE,
+		/** As {@link #TILE}, but up to three frames stand one below the other. */
+		TILE_DOWN,
+		/** Frames with the theme's title bar, which the user moves and resizes. */
+		CASCADE
+	}
+
+	/** The property of {@link #getArrangement()}, for listeners. */
+	static final String ARRANGEMENT_PROPERTY = "arrangement";
+	/** The property of {@link #canTile()}, for listeners. */
+	static final String CAN_TILE_PROPERTY = "canTile";
+
 	/** How long after the last key or click the shown window is checked for unsaved changes, in milliseconds. */
 	private static final int CHECK_AFTER = 400;
 	/** The check may take at most one part in this many of the time, so that a large network doesn't slow the typing. */
 	private static final int CHECK_SHARE = 20;
 	/** The longest name on a tab; the tooltip has all of it. */
 	private static final int LONGEST_NAME = 40;
+	/** The longest folder after a name; the tooltip has all of it. */
+	private static final int LONGEST_FOLDER = 24;
+	/** Up to this many tiles stand in one row or one below the other; more make a grid. */
+	private static final int TILES_IN_A_ROW = 3;
+	/** More than two tiles stand beside each other only if each is at least this wide, in pixels at 100%. */
+	private static final int NARROWEST_TILE = 480;
+	/** How far each window of a cascade is from the one behind it, in pixels at 100%: its title bar stays readable. */
+	private static final int CASCADE_STEP = 30;
+	/** How much of a window's title bar stays inside the desktop, in pixels at 100%. */
+	private static final int REACHABLE = 100;
 	/** The space at each side of a name, in pixels at 100%. */
 	private static final int SIDE = 14;
 
 	private final MDIDesktopPane desktop;
 	private final Function<JInternalFrame, String> nameOf;
+	private final Function<JInternalFrame, File> fileOf;
 	private final Function<JInternalFrame, Boolean> hasUnsavedChanges;
 	private final ResourceBundle words;
 	private final List<Tab> tabs = new ArrayList<Tab>();
 	private final Row row = new Row();
 	private final More more;
 	private boolean syncWaits;
+	private Arrangement arrangement = Arrangement.TABS;
+	private boolean canTile;
 
 	private final FrameListener frameListener = new FrameListener();
 	private final Timer check = new Timer(CHECK_AFTER, e -> checkShown());
@@ -97,14 +138,16 @@ class WindowTabs extends JPanel {
 	/**
 	 * @param desktop           the desktop with the frames; it goes below the tabs
 	 * @param nameOf            the name of a frame's tab
+	 * @param fileOf            a frame's file, whose folder is added to the name when two tabs have the same; or null
 	 * @param hasUnsavedChanges whether closing a frame would lose changes; null if that can't be told now
 	 * @param words             the texts, from {@code GuiResources}
 	 */
 	WindowTabs(MDIDesktopPane desktop, Function<JInternalFrame, String> nameOf,
-			Function<JInternalFrame, Boolean> hasUnsavedChanges, ResourceBundle words) {
+			Function<JInternalFrame, File> fileOf, Function<JInternalFrame, Boolean> hasUnsavedChanges, ResourceBundle words) {
 		super(new BorderLayout());
 		this.desktop = desktop;
 		this.nameOf = nameOf;
+		this.fileOf = fileOf;
 		this.hasUnsavedChanges = hasUnsavedChanges;
 		this.words = words;
 		more = new More(words.getString("textTabsMore"));
@@ -153,7 +196,157 @@ class WindowTabs extends JPanel {
 	public void doLayout() {
 		super.doLayout();
 		for (Tab tab : tabs) {
+			place(tab);
+		}
+	}
+
+	// ---- tabs, tile and cascade
+
+	/** @return where the frames are now */
+	Arrangement getArrangement() {
+		return arrangement;
+	}
+
+	/** @return whether there are two frames, so that they can be tiled */
+	boolean canTile() {
+		return canTile;
+	}
+
+	private boolean isTiled() {
+		return arrangement == Arrangement.TILE || arrangement == Arrangement.TILE_DOWN;
+	}
+
+	/**
+	 * Moves the frames. A tile needs a second one beside it, so with fewer than two frames they stay tabs. A frame that
+	 * opens or closes later is part of the arrangement.
+	 */
+	void arrange(Arrangement wanted) {
+		Tab shown = shown();
+		setArrangement(wanted);
+		if (wanted == Arrangement.CASCADE) {
+			cascade();
+		}
+		keepShown(shown);
+		sync();
+	}
+
+	/** Swing selects a frame that leaves or enters the maximised state, so the shown one is selected again. */
+	private void keepShown(Tab shown) {
+		if (shown != null && shown() != shown && !dialogIsOpen()) {
+			select(shown);
+		}
+	}
+
+	private void setArrangement(Arrangement value) {
+		Arrangement old = arrangement;
+		arrangement = value;
+		if (!isTiled()) {
+			for (Tab tab : tabs) {
+				desktop.remove(tab.title);
+			}
+		}
+		firePropertyChange(ARRANGEMENT_PROPERTY, old, value);
+	}
+
+	/** The one in front comes last, so that it stands before the others and shows all of itself. */
+	private void cascade() {
+		int step = UIScale.scale(CASCADE_STEP);
+		int steps = Math.max(1, Math.min(tabs.size(), desktop.getHeight() / 2 / step)); // many start again at the corner
+		JInternalFrame[] frames = desktop.getAllFrames();
+		int at = 0;
+		for (int i = frames.length - 1; i >= 0; i--) {
+			if (tabOf(frames[i]) != null) {
+				restore(frames[i]);
+				showTitleBar(frames[i]);
+				frames[i].setBounds(at % steps * step, at % steps * step, desktop.getWidth() - (steps - 1) * step,
+						desktop.getHeight() - (steps - 1) * step);
+				frames[i].moveToFront();
+				at++;
+			}
+		}
+	}
+
+	/** @return how many tiles stand beside each other */
+	private int columns() {
+		int all = tabs.size();
+		if (all <= TILES_IN_A_ROW && arrangement == Arrangement.TILE_DOWN) {
+			return 1;
+		}
+		int wanted = all <= TILES_IN_A_ROW ? all : (int) Math.ceil(Math.sqrt(all));
+		int wideEnough = Math.max(2, desktop.getWidth() / UIScale.scale(NARROWEST_TILE));
+		return Math.min(wanted, wideEnough);
+	}
+
+	/** @return the place of the tile with this number; the tiles of a last row that isn't full are wider */
+	private Rectangle tile(int index) {
+		int all = tabs.size(), columns = columns();
+		int rows = (all + columns - 1) / columns;
+		int row = index / columns, column = index % columns;
+		int inThisRow = row < rows - 1 ? columns : all - row * columns;
+		int x = desktop.getWidth() * column / inThisRow, y = desktop.getHeight() * row / rows;
+		return new Rectangle(x, y, desktop.getWidth() * (column + 1) / inThisRow - x,
+				desktop.getHeight() * (row + 1) / rows - y);
+	}
+
+	/**
+	 * Puts a frame where the arrangement has it, with the title that belongs to it. A tile's title stands on the desktop
+	 * above the frame: Swing would add it to the frame's own content.
+	 */
+	private void place(Tab tab) {
+		if (arrangement == Arrangement.TABS) {
 			fill(tab.frame);
+		} else if (isTiled()) {
+			restore(tab.frame);
+			hideTitleBar(tab.frame, new TileBorder());
+			if (tab.title.getParent() != desktop) {
+				SwingUtilities.updateComponentTreeUI(tab.title); // it wasn't there while the theme changed
+				desktop.add(tab.title);
+			}
+			Rectangle tile = tile(tabs.indexOf(tab));
+			int height = tab.title.getPreferredSize().height;
+			tab.title.setBounds(tile.x, tile.y, tile.width, height);
+			tab.title.doLayout();
+			setBounds(tab.frame, new Rectangle(tile.x, tile.y + height, tile.width, Math.max(0, tile.height - height)));
+		} else if (!tab.frame.isIcon() && !tab.frame.isMaximum()) {
+			showTitleBar(tab.frame);
+			keepReachable(tab.frame);
+		}
+	}
+
+	private static void setBounds(JInternalFrame frame, Rectangle bounds) {
+		if (!frame.getBounds().equals(bounds)) {
+			frame.setBounds(bounds);
+		}
+	}
+
+	/** The desktop doesn't scroll, so a part of the title bar always stays inside it. */
+	private void keepReachable(JInternalFrame frame) {
+		int part = UIScale.scale(REACHABLE), bar = UIScale.scale(CASCADE_STEP);
+		Rectangle bounds = frame.getBounds();
+		bounds.x = Math.max(part - bounds.width, Math.min(bounds.x, desktop.getWidth() - part));
+		bounds.y = Math.max(0, Math.min(bounds.y, desktop.getHeight() - bar));
+		setBounds(frame, bounds);
+	}
+
+	/** Leaves the maximised and the minimised state. */
+	private void restore(JInternalFrame frame) {
+		try {
+			if (frame.isIcon()) {
+				frame.setIcon(false);
+			}
+			if (frame.isMaximum()) {
+				frame.setMaximum(false);
+			}
+		} catch (PropertyVetoException e) {
+			Debug.println(getClass(), frame.getTitle() + " refused to leave its size; it is moved anyway", e);
+		}
+	}
+
+	/** Gives a frame the theme's title bar and border again, if the tabs or the tiles took them away. */
+	private static void showTitleBar(JInternalFrame frame) {
+		if (frame.getUI() instanceof BasicInternalFrameUI && ((BasicInternalFrameUI) frame.getUI()).getNorthPane() == null) {
+			frame.setBorder(null);
+			frame.updateUI(); // makes both
 		}
 	}
 
@@ -184,8 +377,9 @@ class WindowTabs extends JPanel {
 		}
 
 		private void fillAgain(ComponentEvent e) {
-			if (tabOf((JInternalFrame) e.getComponent()) != null) {
-				fill((JInternalFrame) e.getComponent());
+			Tab tab = tabOf((JInternalFrame) e.getComponent());
+			if (tab != null) {
+				place(tab);
 			}
 		}
 
@@ -204,7 +398,7 @@ class WindowTabs extends JPanel {
 			JInternalFrame frame = (JInternalFrame) e.getSource();
 			String what = e.getPropertyName();
 			if ("UI".equals(what) && tabOf(frame) != null) {
-				hideTitleBar(frame); // a change of theme made a new one
+				place(tabOf(frame)); // a change of theme made a new title bar
 			} else if (JInternalFrame.TITLE_PROPERTY.equals(what) || JInternalFrame.IS_SELECTED_PROPERTY.equals(what)
 					|| JInternalFrame.IS_CLOSED_PROPERTY.equals(what) || JInternalFrame.IS_ICON_PROPERTY.equals(what)
 					|| JInternalFrame.IS_MAXIMUM_PROPERTY.equals(what) || "closable".equals(what)) {
@@ -214,7 +408,7 @@ class WindowTabs extends JPanel {
 	}
 
 	/** Brings the tabs in line with the frames when the event of now has ended; many changes make one update. */
-	private void syncLater() {
+	void syncLater() {
 		if (!syncWaits) {
 			syncWaits = true;
 			SwingUtilities.invokeLater(this::sync);
@@ -234,6 +428,7 @@ class WindowTabs extends JPanel {
 				tabs.remove(tab);
 				row.remove(tab);
 				row.remove(tab.close);
+				desktop.remove(tab.title);
 				if (!Arrays.asList(desktop.getAllFrames()).contains(tab.frame)) {
 					stopListeningTo(tab.frame);
 				}
@@ -246,12 +441,21 @@ class WindowTabs extends JPanel {
 			row.add(tab, row.getComponentCount() - 1); // before the menu
 			row.add(tab.close, row.getComponentCount() - 1);
 		}
-		for (Tab tab : tabs) {
-			fill(tab.frame);
+		boolean couldTile = canTile;
+		canTile = tabs.size() > 1;
+		firePropertyChange(CAN_TILE_PROPERTY, couldTile, canTile);
+		if (isTiled() && !canTile || arrangement == Arrangement.CASCADE && isOneMaximum()) {
+			setArrangement(Arrangement.TABS); // maximising a window of a cascade is the way back
 		}
-		if (shown() == null && !tabs.isEmpty()) {
+		Tab before = shown();
+		for (Tab tab : tabs) {
+			place(tab);
+		}
+		keepShown(before);
+		if (shown() == null && !tabs.isEmpty() && !tabOfFrameInFront().frame.isIcon()) {
 			select(tabOfFrameInFront()); // a plug-in removed its frame without closing it
 		}
+		nameTabs();
 		Tab shown = shown();
 		for (Tab tab : tabs) {
 			tab.setSelected(tab == shown);
@@ -264,6 +468,16 @@ class WindowTabs extends JPanel {
 		row.setVisible(!tabs.isEmpty());
 		row.revalidate();
 		row.repaint();
+	}
+
+	/** @return whether no frame is open or one was maximised */
+	private boolean isOneMaximum() {
+		for (Tab tab : tabs) {
+			if (tab.frame.isMaximum()) {
+				return true;
+			}
+		}
+		return tabs.isEmpty();
 	}
 
 	/** @return whether this frame is open, and not a dialog that Swing put in the desktop */
@@ -297,18 +511,18 @@ class WindowTabs extends JPanel {
 		} catch (PropertyVetoException e) {
 			Debug.println(getClass(), frame.getTitle() + " refused to be maximised; it fills the desktop anyway", e);
 		}
-		hideTitleBar(frame);
-		Rectangle all = new Rectangle(desktop.getSize());
-		if (!frame.getBounds().equals(all)) {
-			frame.setBounds(all);
-		}
+		hideTitleBar(frame, BorderFactory.createEmptyBorder());
+		setBounds(frame, new Rectangle(desktop.getSize()));
 	}
 
-	private static void hideTitleBar(JInternalFrame frame) {
-		if (frame.getUI() instanceof BasicInternalFrameUI && ((BasicInternalFrameUI) frame.getUI()).getNorthPane() != null) {
-			((BasicInternalFrameUI) frame.getUI()).setNorthPane(null);
-			frame.setBorder(BorderFactory.createEmptyBorder());
-			frame.revalidate();
+	private static void hideTitleBar(JInternalFrame frame, Border border) {
+		if (frame.getUI() instanceof BasicInternalFrameUI) {
+			BasicInternalFrameUI ui = (BasicInternalFrameUI) frame.getUI();
+			if (ui.getNorthPane() != null || frame.getBorder() == null || frame.getBorder().getClass() != border.getClass()) {
+				ui.setNorthPane(null);
+				frame.setBorder(border);
+				frame.revalidate();
+			}
 		}
 	}
 
@@ -323,9 +537,10 @@ class WindowTabs extends JPanel {
 		return null;
 	}
 
+	/** @return the tab of the frame in front; of a minimised one only if all are */
 	private Tab tabOfFrameInFront() {
 		for (JInternalFrame frame : desktop.getAllFrames()) {
-			if (tabOf(frame) != null) {
+			if (tabOf(frame) != null && !frame.isIcon()) {
 				return tabOf(frame);
 			}
 		}
@@ -355,6 +570,9 @@ class WindowTabs extends JPanel {
 	/** Never asks for an update itself: {@link #sync()} calls it, and a frame can refuse, or not be showing. */
 	private void select(Tab tab) {
 		try {
+			if (tab.frame.isIcon()) {
+				tab.frame.setIcon(false);
+			}
 			tab.frame.setSelected(true);
 			tab.frame.moveToFront();
 		} catch (PropertyVetoException e) {
@@ -369,6 +587,51 @@ class WindowTabs extends JPanel {
 			names.add(tab.fullName);
 		}
 		return names;
+	}
+
+	/** Gives each tab its name, with the folder when another tab has the same: <i>asia.net — examples</i>. */
+	private void nameTabs() {
+		for (Tab tab : tabs) {
+			String name = nameOf.apply(tab.frame);
+			tab.name = name == null || name.trim().isEmpty() ? words.getString("windowTabNoName") : name;
+			File file = fileOf.apply(tab.frame);
+			tab.file = file == null ? null : file.getAbsoluteFile();
+		}
+		for (Tab tab : tabs) {
+			Set<File> files = new HashSet<File>();
+			for (Tab other : tabs) {
+				if (other.name.equals(tab.name)) {
+					files.add(other.file);
+				}
+			}
+			// the same file opened twice has only one folder, which tells nothing
+			tab.folder = tab.file == null || files.size() < 2 ? null : folderThatDiffers(tab.file, files);
+		}
+	}
+
+	/** @return the file's folder, with as many of the folders above it as it takes to differ from the other files' */
+	private static String folderThatDiffers(File file, Set<File> files) {
+		String folder = "";
+		for (File up = file.getParentFile(); up != null; up = up.getParentFile()) {
+			String name = up.getName(); // a disk's root has none
+			folder = name.isEmpty() ? up.getPath() + folder : folder.isEmpty() ? name : name + File.separator + folder;
+			boolean differs = true;
+			for (File other : files) {
+				differs &= other == null || other.equals(file)
+						|| !(File.separator + other.getParent()).endsWith(File.separator + folder);
+			}
+			if (differs) {
+				break;
+			}
+		}
+		return folder.isEmpty() ? null : folder;
+	}
+
+	/** Cuts in the middle: versions of a file often differ only at the end. */
+	private static String shorten(String text, int longest) {
+		int end = longest / 2 - 1;
+		return text.length() <= longest ? text
+				: text.substring(0, longest - 1 - end) + "\u2026" + text.substring(text.length() - end);
 	}
 
 	/** Checks the shown window for unsaved changes, for its dot. */
@@ -430,6 +693,10 @@ class WindowTabs extends JPanel {
 
 		private final JInternalFrame frame;
 		private final Close close = new Close(this);
+		private final TileTitle title = new TileTitle(this);
+		private String name = "";
+		private File file;
+		private String folder;
 		private String fullName = "";
 		private boolean unsaved;
 
@@ -443,19 +710,20 @@ class WindowTabs extends JPanel {
 		}
 
 		void update() {
-			String name = nameOf.apply(frame);
-			fullName = name == null || name.trim().isEmpty() ? words.getString("windowTabNoName") : name;
-			boolean tooLong = fullName.length() > LONGEST_NAME;
-			int end = LONGEST_NAME / 2 - 1; // cut in the middle: versions of a file often differ only at the end
-			setText(tooLong ? fullName.substring(0, LONGEST_NAME - 1 - end) + "\u2026"
-					+ fullName.substring(fullName.length() - end) : fullName);
-			setToolTipText(tooLong ? fullName : null);
+			String dash = " \u2014 ";
+			fullName = folder == null ? name : name + dash + folder;
+			String text = shorten(name, LONGEST_NAME) + (folder == null ? "" : dash + shorten(folder, LONGEST_FOLDER));
+			setText(text);
+			setToolTipText(text.equals(fullName) ? null : fullName);
 			setIcon(unsaved ? new Dot() : null);
 			getAccessibleContext().setAccessibleName(unsaved
 					? MessageFormat.format(words.getString("windowTabUnsaved"), fullName) : fullName);
 			String closes = MessageFormat.format(words.getString("windowTabClose"), fullName);
-			close.setToolTipText(closes);
-			close.getAccessibleContext().setAccessibleName(closes);
+			for (Close button : Arrays.asList(close, title.close)) {
+				button.setToolTipText(closes);
+				button.getAccessibleContext().setAccessibleName(closes);
+			}
+			title.update();
 		}
 
 		/** The × brings its own space, so the name needs none before it. */
@@ -498,6 +766,90 @@ class WindowTabs extends JPanel {
 		@Override
 		Color wordColor(CanvasPalette palette) {
 			return palette.mutedText();
+		}
+	}
+
+	/** The first line of a tile: its name and ×. A double-click goes back to the tabs. */
+	private class TileTitle extends JPanel {
+
+		private static final long serialVersionUID = 1L;
+
+		private final Tab tab;
+		private final JLabel name = new JLabel();
+		private final Close close;
+
+		TileTitle(Tab tab) {
+			super(new BorderLayout());
+			this.tab = tab;
+			close = new Close(tab);
+			close.setFocusable(false); // or a selected window gives it the focus first; the tab has a × for the keyboard
+			name.putClientProperty("html.disable", true);
+			add(name, BorderLayout.CENTER);
+			add(close, BorderLayout.EAST);
+			addMouseListener(new MouseAdapter() {
+				@Override
+				public void mousePressed(MouseEvent e) {
+					WindowTabs.this.show(tab);
+				}
+
+				@Override
+				public void mouseClicked(MouseEvent e) {
+					if (e.getClickCount() == 2 && SwingUtilities.isLeftMouseButton(e)) {
+						arrange(Arrangement.TABS);
+					}
+				}
+			});
+		}
+
+		@Override
+		public void updateUI() {
+			super.updateUI();
+			if (tab != null) { // null while the constructor above calls this
+				update();
+			}
+		}
+
+		void update() {
+			CanvasPalette palette = CanvasPalette.current();
+			name.setText(tab.getText());
+			setToolTipText(tab.getToolTipText());
+			name.setFont(PartButton.font(tab.isSelected() ? Font.BOLD : Font.PLAIN, 12.5f));
+			name.setForeground(tab.isSelected() ? palette.text() : palette.mutedText());
+			name.setBorder(BorderFactory.createEmptyBorder(0, UIScale.scale(12), 0, 0));
+			close.setVisible(tab.frame.isClosable());
+		}
+
+		@Override
+		protected void paintComponent(Graphics g) {
+			g.setColor(CanvasPalette.current().nodeFill());
+			g.fillRect(0, 0, getWidth(), getHeight());
+			if (getX() + getWidth() < getParent().getWidth()) { // the line of the tile's border goes on
+				int line = Math.max(1, UIScale.scale(1));
+				g.setColor(CanvasPalette.current().divider());
+				g.fillRect(getWidth() - line, 0, line, getHeight());
+			}
+		}
+	}
+
+	/** The line between a tile and the ones beside and below it. */
+	private static class TileBorder extends AbstractBorder {
+
+		private static final long serialVersionUID = 1L;
+
+		@Override
+		public Insets getBorderInsets(Component c, Insets insets) {
+			int line = c.getParent() == null ? 0 : Math.max(1, UIScale.scale(1));
+			insets.set(0, 0, line > 0 && c.getY() + c.getHeight() < c.getParent().getHeight() ? line : 0,
+					line > 0 && c.getX() + c.getWidth() < c.getParent().getWidth() ? line : 0);
+			return insets;
+		}
+
+		@Override
+		public void paintBorder(Component c, Graphics g, int x, int y, int width, int height) {
+			Insets line = getBorderInsets(c);
+			g.setColor(CanvasPalette.current().divider());
+			g.fillRect(x + width - line.right, y, line.right, height);
+			g.fillRect(x, y + height - line.bottom, width, line.bottom);
 		}
 	}
 
