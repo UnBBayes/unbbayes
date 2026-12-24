@@ -29,7 +29,6 @@ stale modules/unbbayes.pomc/generationOfPOPlugin/plugins/unbbayes.umpst/plugin.x
 stale modules/unbbayes.pomc/pomcPlugin/plugins/unbbayes.io.NetIO/plugin.xml
 stale modules/unbbayes.prs.bn.inference.extension.JunctionTreeLPEAlgorithm/plugins/unbbayes.prs.bn.incrementalJT/plugin.xml
 stale modules/unbbayes.prs.bn.inference.extension.NoisyMax/plugins/unbbayes.io.NetIO/plugin.xml
-stale modules/unbbayes.prs.mebn.ontology.prowl2.textmode/plugins/unbbayes.prs.mebn/plugin.xml
 stale modules/unbbayes.prs.mebn.simulation.sampling.GibbsSampling/plugins/unbbayes.io.NetIO/plugin.xml
 stale modules/unbbayes.prs.mebn.simulation.sampling.GibbsSampling/plugins/unbbayes.prs.mebn/plugin.xml
 stale modules/unbbayes.prs.mebn.simulation.sampling.GibbsSampling/plugins/unbbayes.simulation.montecarlo.sampling/plugin.xml
