@@ -220,7 +220,7 @@ public final class LearningRequest {
 		if (variables.isEmpty()) {
 			report(problems, Kind.NO_VARIABLES);
 		}
-		if (data.getRowCount() == 0) {
+		if (data.getCaseCount() == 0) { // no rows, or every count is 0
 			report(problems, Kind.NO_ROWS);
 			return;
 		}
@@ -241,7 +241,8 @@ public final class LearningRequest {
 	private void checkMethod(List<LearningProblem> problems) {
 		for (LearningSetting setting : LearningSetting.values()) {
 			boolean used = method.getSettings().contains(setting)
-					&& (setting != EQUIVALENT_ROWS || getScore() == LearningScore.BDEU);
+					&& (setting != EQUIVALENT_ROWS || getScore() == LearningScore.BDEU)
+					&& (setting != CHANGES_AT_RESTART || getRestarts() > 0);
 			if (isSet(setting) && !used) {
 				problems.add(new LearningProblem(Kind.SETTING_NOT_USED, Collections.<String>emptyList(), setting));
 			}
@@ -474,7 +475,7 @@ public final class LearningRequest {
 
 		/** @see LearningSetting#STEPS_WITHOUT_GAIN */
 		public Builder stepsWithoutGain(int number) {
-			return setWhole(STEPS_WITHOUT_GAIN, number, 0);
+			return setWhole(STEPS_WITHOUT_GAIN, number, 1);
 		}
 
 		/** @see LearningSetting#RESTARTS */

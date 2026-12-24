@@ -17,7 +17,7 @@ public final class LearningProblem {
 
 	/** What it is about. */
 	public enum Kind {
-		/** There are no rows. */
+		/** There are no rows, or the count of every row is 0. */
 		NO_ROWS(true, "There are no rows to learn from"),
 		/** No variable was chosen. */
 		NO_VARIABLES(true, "There are no variables to learn"),
