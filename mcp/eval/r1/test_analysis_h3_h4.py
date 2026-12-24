@@ -100,12 +100,12 @@ class H3(unittest.TestCase):
                 l["excluded"] = "timeout"
         self.assertEqual(analysis_h3.report(lines)["questions_without_a_pair"], {"pgmpy-code": 0, "problog": 1})
 
-    def excluded(self, lines, which):
+    def excluded(self, lines, which, reason="timeout"):
         for l in lines:
             if which(l):
                 for k in ("seconds", "output_tokens", "input_tokens", "correct"):
                     del l[k]
-                l["excluded"] = "timeout"
+                l["excluded"] = reason
         return lines
 
     def test_timeouts_of_mcp_do_not_make_it_faster(self):
@@ -115,10 +115,19 @@ class H3(unittest.TestCase):
         self.assertEqual(set(r["verdict"].values()), {"shown in the main result, not shown with: " + analysis_h3.AGAINST_MCP})
         self.assertEqual(r["excluded_runs"], {"mcp": {"runs": 93, "for time": 93}, "pgmpy-code": {"runs": 0, "for time": 0},
                                               "problog": {"runs": 0, "for time": 0}})
+        self.assertFalse(r["h3_holds"])
         # one of three runs of a closed model, on every question
         r = analysis_h3.report(self.excluded(made_up("T1", faster, "openai"), lambda l: l["arm"] == "mcp" and l["seed"] == 1))
         self.assertEqual((r["excluded_runs"]["mcp"]["runs"], r["questions_without_a_pair"]["problog"]), (210, 0))
         self.assertEqual({t["p"] for t in r["versions"][analysis_h3.AGAINST_MCP]["tests"].values()}, {1.0})
+
+    def test_an_outage_is_not_held_against_mcp_and_a_timeout_of_the_other_arm_is_left_out(self):
+        ids, faster = runner.item_ids("T1"), used({"mcp": 200}, {"mcp": 20})
+        for arm, reason in (("mcp", "HTTP 503"), ("problog", "timeout")):
+            r = analysis_h3.report(self.excluded(made_up("T1", faster), lambda l: l["arm"] == arm and l["item"] in ids[:93], reason))
+            tests = r["versions"][analysis_h3.AGAINST_MCP]["tests"]
+            self.assertEqual(tests["wall time", "problog"]["n"], 117)
+            self.assertEqual((r["h3_holds"], r["questions_without_a_pair"]["problog"]), (True, 93))
 
     def test_large_savings_on_fewer_than_half_of_the_questions(self):
         ids = runner.item_ids("T1")
