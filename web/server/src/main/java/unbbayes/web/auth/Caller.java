@@ -14,8 +14,16 @@ import java.util.Set;
  * @param displayName a name to show, may be empty
  * @param clientKey   what the rate limits are keyed on (the client's address today)
  * @param scopes      what a personal token allows; empty for everything else
+ * @param holders     who the caller is to the share links they opened, see {@link GrantCookies}: besides their kind, since
+ *                    a guest and an account can open somebody else's link too
  */
-public record Caller(Kind kind, String principalId, String displayName, String clientKey, Set<String> scopes) {
+public record Caller(Kind kind, String principalId, String displayName, String clientKey, Set<String> scopes,
+		Set<String> holders) {
+
+	/** A caller who has opened no share link. */
+	public Caller(Kind kind, String principalId, String displayName, String clientKey, Set<String> scopes) {
+		this(kind, principalId, displayName, clientKey, scopes, Set.of());
+	}
 
 	/** The kinds of caller. */
 	public enum Kind {
@@ -25,7 +33,7 @@ public record Caller(Kind kind, String principalId, String displayName, String c
 		GUEST,
 		/** A signed-in account. */
 		USER,
-		/** Someone holding a share link's grant. */
+		/** Someone on a network that a share link opened for them, by the grant's id; see {@code Authorizer.on}. */
 		LINK,
 		/** The operator's admin token. */
 		ADMIN
@@ -34,5 +42,10 @@ public record Caller(Kind kind, String principalId, String displayName, String c
 	/** The anonymous caller of {@code clientKey}. */
 	public static Caller anonymous(String clientKey) {
 		return new Caller(Kind.ANONYMOUS, "", "", clientKey, Set.of());
+	}
+
+	/** The same caller, with the share links they opened. */
+	Caller withHolders(Set<String> opened) {
+		return new Caller(kind, principalId, displayName, clientKey, scopes, opened);
 	}
 }
