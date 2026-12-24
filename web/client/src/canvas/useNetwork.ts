@@ -3,7 +3,7 @@
 import { useCallback, useRef, useSyncExternalStore } from 'react';
 
 import type { Shared } from '../account/sharing';
-import type { AccessEnd, NetworkStore, DroppedEdit, Rejection, StoreStatus, UndoCounts } from '../protocol/store';
+import type { AccessEnd, NetworkStore, DroppedEdit, Full, Rejection, StoreStatus, UndoCounts } from '../protocol/store';
 import type { BeliefsMessage, NetworkDoc } from '../protocol/types';
 
 export interface NetworkSnapshot {
@@ -30,6 +30,10 @@ export interface NetworkSnapshot {
   viewOnly: boolean;
   /** Why this browser may not edit it any more (#3075). */
   ended: AccessEnd | null;
+  /** Whose limit keeps this editor waiting for room (#3592). */
+  full: Full | null;
+  /** Whether edits wait in this page for the connection. */
+  waiting: boolean;
   /** The network is open again, without the account whose sign-in ended (#3075). */
   signInEnded: boolean;
   /** Edits that could not be made (#3075). */
@@ -55,6 +59,8 @@ export function useNetwork(store: NetworkStore): NetworkSnapshot {
       shared: store.shared,
       viewOnly: store.viewOnly,
       ended: store.ended,
+      full: store.full,
+      waiting: store.status !== 'ready' && store.pending.length > 0,
       signInEnded: store.signInEnded,
       dropped: store.dropped,
     };
@@ -75,6 +81,8 @@ export function useNetwork(store: NetworkStore): NetworkSnapshot {
       old.shared === next.shared &&
       old.viewOnly === next.viewOnly &&
       old.ended === next.ended &&
+      old.full === next.full &&
+      old.waiting === next.waiting &&
       old.signInEnded === next.signInEnded &&
       old.dropped === next.dropped
     ) {

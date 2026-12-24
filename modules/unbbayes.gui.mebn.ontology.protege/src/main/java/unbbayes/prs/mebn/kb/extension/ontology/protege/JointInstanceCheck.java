@@ -91,7 +91,7 @@ final class JointInstanceCheck {
 			OWLDataHasValue has = (OWLDataHasValue) expression;
 			Set<OWLNamedIndividual> ret = new LinkedHashSet<OWLNamedIndividual>();
 			for (OWLNamedIndividual individual : individuals) {
-				if (reasoner.getDataPropertyValues(individual, has.getProperty().asOWLDataProperty()).contains(has.getValue())) {
+				if (DataValues.of(individual, has.getProperty().asOWLDataProperty(), reasoner).contains(has.getValue())) {
 					ret.add(individual);
 				}
 			}

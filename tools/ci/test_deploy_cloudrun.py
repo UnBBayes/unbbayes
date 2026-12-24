@@ -265,6 +265,55 @@ class DeployScriptTest(unittest.TestCase):
         self.assertEqual({k: v for k, v in live.items() if k not in own}, {k: v for k, v in gate.items() if k not in own})
         self.assertNotIn("UNBBAYES_WEB_ANALYTICS_GOATCOUNTER", gate, "our own runs are not visits")
 
+    def release(self, tag):
+        git = ["git", "-C", str(self.repo)]
+        subprocess.run(git + ["tag", "-d", "web-v9.9.9"], check=True, capture_output=True)
+        subprocess.run(git + ["tag", tag], check=True)
+
+    def test_refuses_a_release_from_before_these_limits(self):
+        # service.yaml's limits are for Web 1.2.0 and later (#3592)
+        self.release("web-v1.1.9")
+        direct = {"DATABASE_URL": "jdbc:postgresql://h/db?sslmode=require", "DATABASE_USER": "u"}
+        for env in ({"PREVIEW": "v119"}, {"PROMOTE": "v119"}, {"GATE": "1"}, direct):
+            result, calls = self.run_script(**env)
+            self.assertEqual(result.returncode, 1, env)
+            self.assertEqual("", calls, env)
+            self.assertRegex(result.stderr, r"^refusing: web-v1\.1\.9 is older than Web 1\.2\.0, [^\n]*#3592[^\n]*\n$")
+
+    def test_takes_the_first_release_candidate_with_the_new_limits(self):
+        self.release("web-v1.2.0-rc1")
+        result, _ = self.run_script(PREVIEW="v120")
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_a_preview_takes_the_limits_from_the_release_and_not_from_the_live_service(self):
+        text = LIVE.read_text()
+        concurrency = re.search(r"containerConcurrency: (\d+)", text)[1]
+        result, calls = self.run_script(PREVIEW="v120")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        deploy = [c for c in calls.splitlines() if c.startswith("gcloud run deploy")][0]
+        self.assertIn("--concurrency %s " % concurrency, deploy)
+        for name in ("JAVA_TOOL_OPTIONS", "UNBBAYES_WEB_LIMITS_CONNECTIONS_PER_CLIENT"):
+            value = settings(text)[name][len("value: "):].strip('"')
+            self.assertRegex(deploy, r"[|^]%s=%s(\||\s)" % (name, re.escape(value)))
+
+    def test_refuses_a_preview_when_a_limit_is_missing_from_the_file(self):
+        file = self.repo / "deploy" / "cloudrun" / "service.yaml"
+        file.write_text(file.read_text().replace("- name: JAVA_TOOL_OPTIONS", "- name: OTHER"))
+        subprocess.run(["git", "-C", str(self.repo), "-c", "user.name=t", "-c", "user.email=t@example.org", "commit", "-qam", "y"], check=True)
+        self.release("web-v9.9.8")
+        result, calls = self.run_script(PREVIEW="v120")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("no value for JAVA_TOOL_OPTIONS", result.stderr)
+        self.assertNotIn("run deploy", calls)
+
+    def test_pages_still_load_when_no_other_editor_gets_in(self):
+        # each open editor is one of the requests that Cloud Run lets in at once (#3592)
+        properties = (ROOT / "web" / "server" / "src" / "main" / "resources" / "application.properties").read_text()
+        editors = int(re.search(r"(?m)^unbbayes\.web\.limits\.connections=(\d+)$", properties)[1])
+        for file in (LIVE, GATE):
+            self.assertNotIn("UNBBAYES_WEB_LIMITS_CONNECTIONS", settings(file.read_text()), "set it for all servers, or compare it here")
+            self.assertGreaterEqual(int(re.search(r"containerConcurrency: (\d+)", file.read_text())[1]), editors + 20, file.name)
+
     def test_refuses_a_draft_release(self):
         result, calls = self.run_script(PREVIEW="v110", STUB_DRAFT="true")
         self.assertEqual(result.returncode, 1)

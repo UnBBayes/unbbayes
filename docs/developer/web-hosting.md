@@ -83,6 +83,9 @@ The public copy already exists (project `unbbayes`, region `us-east4`, service `
 | `minScale` | 0 | scales to zero when idle, which keeps it in the free tier; the first visit after a pause takes a few seconds |
 | request timeout | 3600 s | WebSockets last up to 60 minutes; the editor reconnects |
 | memory / CPU | 1 GiB / 1 | the compile-cost cap (`compile-cells`) is sized for this |
+| `containerConcurrency` | 200 | each open editor holds one place for as long as it is open. The server takes 180 editors (`connections`), so 20 places are left for pages and other requests. One internet connection can have 60 (`connections-per-address`), so three classes fit (#3592) |
+| `JAVA_TOOL_OPTIONS` | `-XX:MaxRAMPercentage=55` | Java's share of the container's memory; without it Java takes a quarter (#3592) |
+| `UNBBAYES_WEB_LIMITS_CONNECTIONS_PER_CLIENT` | `10` | open editors for each person (#3592) |
 | session affinity | on | a returning client reaches the same instance |
 | `SPRING_PROFILES_ACTIVE`, `SERVER_ADDRESS` | `postgres`, `0.0.0.0` | networks in Neon; listen inside the container |
 | `UNBBAYES_WEB_ALLOW_REMOTE` | `true` | the server refuses to listen beyond this computer otherwise (#1263) |
@@ -139,7 +142,9 @@ workflow made the draft, Rommel published it).
       and Cloud Run can't pull it.
     - It deploys the image as a new revision with **0% traffic** under the Cloud Run tag `v110`, and prints that
       tag's URL (`https://v110---<service host>`). The revision copies the live one's settings, database
-      included, so no database values are typed. It adds the tag URL to `UNBBAYES_WEB_ALLOWED_ORIGINS`; without
+      included, so no database values are typed. Three come from the release's `service.yaml` instead, because they
+      belong to the server's version: `containerConcurrency`, `JAVA_TOOL_OPTIONS` and
+      `UNBBAYES_WEB_LIMITS_CONNECTIONS_PER_CLIENT` (#3592). It adds the tag URL to `UNBBAYES_WEB_ALLOWED_ORIGINS`; without
       that, the editor's WebSocket on the preview gets 403 (#1866). An earlier preview's settings don't come along, sign-in's
       included: Cloud Run would take them, so the script writes the live revision's out each time (#3557).
 
@@ -168,6 +173,10 @@ workflow made the draft, Rommel published it).
 
     **To see the commands first,** add `DRY_RUN=1` to any of these. It prints every `gcloud` command and runs none, needs no
     login, and has no address, password or secret in it, so its output can be pasted into an issue.
+
+    **Only Web 1.2.0 and later:** the script refuses an older release, because the limits in
+    `service.yaml` are for the new server (#3592). To go back to an older one, send the traffic to its own earlier revision
+    ([Roll back](#roll-back)).
 
     Nothing is deployed if a check fails. Tests: `python3 -m unittest discover -s tools/ci -p 'test_deploy_*.py'` (stub
     `gcloud` and `gh`; nothing reaches the cloud).

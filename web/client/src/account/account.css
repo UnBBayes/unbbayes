@@ -280,6 +280,11 @@
   border-radius: 0;
 }
 
+/* room above and below several lines; one line still fits the 32 px */
+.editor > .guest-banner p {
+  padding: 5px 0;
+}
+
 .editor:has(> .guest-banner) {
   grid-template-rows: 48px auto minmax(0, 1fr) 28px;
   grid-template-areas:
