@@ -1558,31 +1558,52 @@ else [ false = 1 , true = 0  , absurd = 0]</hasDeclaration>
       <DeclarativeDist rdf:ID="ZoneMD_Table">
         <isProbDistOf rdf:resource="#ZoneMD"/>
         <hasDeclaration rdf:datatype="http://www.w3.org/2001/XMLSchema#string"
-        >if any t have ( ZoneNature = BlackHoleBoundary &amp; CloakMode = true &amp; ZoneMD = Low ) 
-  [ Low = .02, Medium = .05, High = .93 ]
-else if any t have ( ZoneNature = BlackHoleBoundary &amp; CloakMode = true &amp; ZoneMD = Medium ) 
-  [ Low = .08, Medium =  .04,  High = .88 ]
-else if any t have ( ZoneNature = BlackHoleBoundary &amp; CloakMode = true &amp; ZoneMD = High ) 
-  [ Low = .12, Medium =  .18,  High = .70 ]
-else if any t have ( ZoneNature = BlackHoleBoundary &amp; CloakMode = false ) 
-  [ Low = .07, Medium =  .11,  High = .82 ]
-else if any t have ( ZoneNature = DeepSpace &amp; CloakMode = true &amp; ZoneMD = Low ) 
-  [ Low = .70, Medium =  .18,  High = .12 ]
-else if any t have ( ZoneNature = DeepSpace &amp; CloakMode = true &amp; ZoneMD = Medium ) 
-  [ Low = .80, Medium =  .05,  High = .15 ]  
-else if any t have ( ZoneNature = DeepSpace &amp; CloakMode = true &amp; ZoneMD = High ) 
-  [ Low = .83, Medium =  .15,  High = .02 ]
-else if any t have ( ZoneNature = DeepSpace &amp; CloakMode = false ) 
-  [ Low = .85, Medium =  .10,  High = .05 ]
-else if any t have ( ZoneNature = PlanetarySystem &amp; CloakMode = true &amp; ZoneMD = Low ) 
-  [ Low = .15, Medium =  .37,  High = .48 ]
-else if any t have ( ZoneNature = PlanetarySystem &amp; CloakMode = true &amp; ZoneMD = Medium ) 
-  [ Low = .30, Medium =  .20,  High = .50 ]
-else if any t have ( ZoneNature = PlanetarySystem &amp; CloakMode = true &amp; ZoneMD = High )
-  [ Low = .26, Medium =  .39,  High = .35 ]
-else if any t have ( ZoneNature = PlanetarySystem &amp; CloakMode = false )
-  [ Low = .25, Medium = .30,  High = .45 ]
-else [ Low = 1, Medium = 0,  High = 0 ]</hasDeclaration>
+        >if any z have (  ZoneNature = BlackHoleBoundary &amp; ZoneMD = Low ) [
+  if any st have ( CloakMode = true ) 
+    [ Low = .02, Medium = .05, High = .93 ]
+  else 
+    [ Low = .07, Medium =  .11,  High = .82 ]
+] else if any z have ( ZoneNature = BlackHoleBoundary &amp; ZoneMD = Medium ) [
+  if any st have ( CloakMode = true ) 
+    [ Low = .08, Medium =  .04,  High = .88 ]
+  else 
+    [ Low = .07, Medium =  .11,  High = .82 ]
+] else if any z have ( ZoneNature = BlackHoleBoundary &amp; ZoneMD = High ) [
+  if any st have ( CloakMode = true ) 
+    [ Low = .12, Medium =  .18,  High = .70 ]
+  else 
+    [ Low = .07, Medium =  .11,  High = .82 ]
+] else if any z have (  ZoneNature = DeepSpace &amp; ZoneMD = Low ) [
+  if any st have ( CloakMode = true ) 
+    [ Low = .70, Medium =  .18,  High = .12 ]
+  else 
+    [ Low = .85, Medium =  .10,  High = .05 ]
+] else if any z have ( ZoneNature = DeepSpace &amp; ZoneMD = Medium ) [
+  if any st have ( CloakMode = true ) 
+    [ Low = .80, Medium =  .05,  High = .15 ]
+  else 
+    [ Low = .85, Medium =  .10,  High = .05 ]
+] else if any z have ( ZoneNature = DeepSpace &amp; ZoneMD = High ) [
+  if any st have ( CloakMode = true ) 
+    [ Low = .83, Medium =  .15,  High = .02 ]
+  else 
+    [ Low = .85, Medium =  .10,  High = .05 ]
+] else if any z have (  ZoneNature = PlanetarySystem &amp; ZoneMD = Low ) [
+  if any st have ( CloakMode = true ) 
+    [ Low = .15, Medium =  .37,  High = .48 ]
+  else 
+    [ Low = .25, Medium = .30,  High = .45 ]
+] else if any z have ( ZoneNature = PlanetarySystem &amp; ZoneMD = Medium ) [
+  if any st have ( CloakMode = true ) 
+    [ Low = .30, Medium =  .20,  High = .50 ]
+  else 
+    [ Low = .25, Medium = .30,  High = .45 ]
+] else if any z have ( ZoneNature = PlanetarySystem &amp; ZoneMD = High ) [
+  if any st have ( CloakMode = true ) 
+    [ Low = .26, Medium =  .39,  High = .35 ]
+  else 
+    [ Low = .25, Medium = .30,  High = .45 ]
+] else [ Low = 1, Medium = 0,  High = 0 ]</hasDeclaration>
       </DeclarativeDist>
     </hasProbDist>
     <hasParent rdf:resource="#IX6"/>

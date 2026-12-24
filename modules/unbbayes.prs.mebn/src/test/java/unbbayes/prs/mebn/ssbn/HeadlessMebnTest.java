@@ -358,8 +358,10 @@ public class HeadlessMebnTest {
 		Model laxmi = HeadlessMebn.load(new File(STAR_TREK, "StarTrek_Laxmi.ubf"), new File(STAR_TREK, "KB_Laxmi.plm"));
 		expect(ErrorCode.IMPOSSIBLE_EVIDENCE, "OperatorSpecies(ST0) has no posterior: the model rules out the finding OperatorSpecies(ST0) = Romulan",
 				laxmi, none(), new Question("OperatorSpecies", "ST0"));
-		// two findings that the model rules out together: ZoneMD(Z0,T0) = High and ZoneNature(Z0) = DeepSpace, among others
-		expect(ErrorCode.IMPOSSIBLE_EVIDENCE, "ZoneMD(Z0,T0) = High", laxmi, none(), new Question("CloakMode", "ST0"));
+		// several findings that the model rules out, the species of ST1 to ST4: the message names them all
+		expect(ErrorCode.IMPOSSIBLE_EVIDENCE, "the model rules out these findings, alone or together: OperatorSpecies(ST4) = Romulan; "
+				+ "OperatorSpecies(ST3) = Friend; OperatorSpecies(ST2) = Cardassian; OperatorSpecies(ST1) = Friend", laxmi, none(),
+				new Question("DangerToSelf", "ST0", "T0"));
 		Answer harm = ask(laxmi, none(), new Question("HarmPotential", "ST0", "T0")).getAnswers().get(0);
 		assertEquals(1.0, harm.getMarginals()[0], 0);
 	}
