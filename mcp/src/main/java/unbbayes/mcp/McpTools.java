@@ -161,7 +161,7 @@ public class McpTools implements ToolBackend {
 		if (registry.get("learn_network") == null) {
 			return McpServer.INSTRUCTIONS + LEARNING_MISSING;
 		}
-		// with --read-only the learner's tools are not offered: do not send the model to them
+		// with --read-only none of the three learning tools is offered: do not send the model to them
 		return has("learn_network") ? McpServer.INSTRUCTIONS + LEARNING_INSTALLED : McpServer.INSTRUCTIONS;
 	}
 
@@ -172,8 +172,10 @@ public class McpTools implements ToolBackend {
 		return action != null && offered(action);
 	}
 
+	/** With --read-only, load_data goes with the learners: it changes no network, but nothing left could use its data. */
 	private boolean offered(Action action) {
-		return !config.isReadOnly() || action.isReadOnly() || READ_ONLY_EXTRAS.contains(action.getName());
+		return !config.isReadOnly() || READ_ONLY_EXTRAS.contains(action.getName())
+				|| action.isReadOnly() && !LEARNING_TOOLS.contains(action.getName());
 	}
 
 	/**

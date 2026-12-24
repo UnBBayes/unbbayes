@@ -276,7 +276,12 @@ public class LearningLimitsTest {
 	@Test
 	public void testInstructionsSayWhetherTheServerCanLearn() throws Exception {
 		assertEquals(McpServer.INSTRUCTIONS + McpTools.LEARNING_INSTALLED, tools(config()).instructions());
-		assertEquals(McpServer.INSTRUCTIONS, tools(config("--read-only")).instructions());
+		McpTools readOnly = tools(config("--read-only"));
+		assertEquals(McpServer.INSTRUCTIONS, readOnly.instructions());
+		for (String learning : McpTools.LEARNING_TOOLS) {
+			assertTrue(learning, tools(config()).has(learning));
+			assertFalse(learning + " with --read-only", readOnly.has(learning));
+		}
 		assertEquals(McpServer.INSTRUCTIONS + McpTools.LEARNING_MISSING, new McpTools(config()).instructions());
 	}
 

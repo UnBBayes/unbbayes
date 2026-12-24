@@ -17,6 +17,7 @@ on:
       - 'docs/design/mcp-server.md'
       - 'docs/tutorials/mcp.md'
       - 'docs/pt/tutorial-mcp.md'
+      - 'docs/assets/mcp-tutorial/learning/**'
       - '!*.md'
       - '!python/**'
       - '!testdata/**'
@@ -26,7 +27,7 @@ on:
   # A PR skips this workflow only when every changed file is on the "cannot affect it" list below
   # (#1566): a pattern with ! removes files from the match, so anything not listed there still runs it.
   # The server depends on the core (src/, lib/, pom.xml, .github/ ...) and reads examples/bn/ and
-  # docs/design/mcp-server.md (DocsToolListTest) and the two tutorials (LearningIT), which are listed again after docs/**.
+  # docs/design/mcp-server.md (DocsToolListTest) and the two tutorials with their data (LearningIT), which are listed again after docs/**.
   # Unlike build.yml, PRs from this repository are checked here too. Tests pin this list:
   # tools/ci/test_workflow_paths.py.
   pull_request:
@@ -36,6 +37,7 @@ on:
       - 'docs/design/mcp-server.md'
       - 'docs/tutorials/mcp.md'
       - 'docs/pt/tutorial-mcp.md'
+      - 'docs/assets/mcp-tutorial/learning/**'
       - '!*.md'
       - '!python/**'
       - '!testdata/**'

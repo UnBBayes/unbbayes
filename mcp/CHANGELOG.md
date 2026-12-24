@@ -18,7 +18,7 @@ on the "Unreleased" heading.
 
 | Issue | Summary |
 |---|---|
-| 736 | A `batch` whose steps come as JSON text, as small models often write them, can no longer save into the read-only examples folder. Before, only steps sent as a list were checked. Such a batch also spaces its new nodes as any other. |
+| 736 | A `batch` whose steps come as JSON text, as small models often write them, can no longer save into the read-only examples folder. MCP 1.3.0 has this bug: it checks only steps sent as a list. Such a batch also spaces its new nodes as any other. |
 
 ## 1.3.0 (2026-12-24)
 
