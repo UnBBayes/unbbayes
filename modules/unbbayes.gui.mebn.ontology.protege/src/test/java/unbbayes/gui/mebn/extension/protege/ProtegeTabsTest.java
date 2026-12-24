@@ -7,7 +7,10 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
+import java.awt.Component;
+import java.awt.Container;
 import java.awt.GraphicsEnvironment;
+import java.awt.image.BufferedImage;
 import java.io.File;
 import java.io.InputStream;
 import java.lang.reflect.Proxy;
@@ -21,7 +24,9 @@ import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 import javax.swing.JComponent;
+import javax.swing.JMenuBar;
 import javax.swing.SwingUtilities;
+import javax.swing.UIManager;
 
 import org.junit.Assume;
 import org.junit.BeforeClass;
@@ -190,6 +195,30 @@ public class ProtegeTabsTest {
 		JComponent[] content = new JComponent[1];
 		SwingUtilities.invokeAndWait(() -> content[0] = new ProtegeTabs.Entities().create(context));
 		assertTrue(content[0].getComponentCount() > 0);
+		SwingUtilities.invokeAndWait(() -> {
+			JMenuBar menu = menuBar(content[0]);
+			UIManager.put("MenuBarUI", "com.apple.laf.AquaMenuBarUI"); // as FlatLaf does on a Mac
+			try {
+				if (System.getProperty("os.name").startsWith("Mac")) {
+					menu.updateUI(); // as when the user changes the theme
+				}
+			} finally {
+				UIManager.put("MenuBarUI", null);
+			}
+			menu.setSize(400, 30);
+			menu.paint(new BufferedImage(400, 30, BufferedImage.TYPE_INT_RGB).createGraphics()); // threw on a Mac
+			assertFalse(menu.getUI().getClass().getName().startsWith("com.apple."));
+		});
 		assertEquals("the same ontology, so its changes are the model's", before, ontology());
+	}
+
+	private static JMenuBar menuBar(Container parent) {
+		for (Component child : parent.getComponents()) {
+			JMenuBar found = child instanceof JMenuBar ? (JMenuBar) child : child instanceof Container ? menuBar((Container) child) : null;
+			if (found != null) {
+				return found;
+			}
+		}
+		return null;
 	}
 }
