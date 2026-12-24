@@ -68,6 +68,7 @@ More than 1,000 groups are first put together at random into 1,000 batches, whic
 **Would it help you pick?** For each value of a column, the report ranks the tested rows by how likely the model says the value is, and counts how many of the top 10% have it. Next to
 it is how many a random 10% would have. For numbers, the value is a group of the saved model, such as *over 71.6*, and its limits decide which rows have it. The rounds cut the numbers
 themselves, at slightly different points, so the ranking is a little less sharp. When a round has another number of groups, a group in the middle has no count.
+When many rows are equally likely, they share the places in the top 10%. A column that is *No better* has no counts, because its model ranks nothing.
 
 ## What supports each arc
 

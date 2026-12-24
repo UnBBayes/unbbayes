@@ -849,7 +849,13 @@ def test_headlines():
     )
     notes = says({}, none, {"low": -0.1}, {"low": -0.3, "high": -0.1})[1]
     assert "Don't rely on this model to predict T.c1, T.c2 and T.c3. It found nothing that goes with T.c1," in notes
-    assert "For T.c2 and T.c3, the test doesn't show that it does better than that." in notes
+    assert "For T.c2, the test doesn't show that it does better than the column's overall frequencies." in notes
+    assert "On these rows, the model did worse than the overall frequencies: T.c3." in notes
+    notes = says({}, {"low": -0.1}, {"low": -0.2})[1]
+    assert (
+        "Don't rely on this model to predict T.c1 and T.c2. For T.c1 and T.c2, the test doesn't show that it does better than their overall "
+        "frequencies." in notes
+    )
     assert "rely" not in says({})[1] and "rely" not in says({"groups": 12}, none)[1]
     head, notes = says(none, none)
     assert head == "It doesn't predict any column better than its overall frequencies."
@@ -893,6 +899,35 @@ def test_the_top_tenth_and_the_reversed_order_equal_the_pictures():
     pairs = heldout.reversed_pairs(tables)
     joined = [frozenset({p, c}) in pairs for c, arcs in saved_model_arcs(tables).items() for p, _ in arcs]
     assert (sum(joined), len(joined)) == (3, 6)
+
+
+def test_rows_that_are_equally_likely_share_the_places():
+    """In a file with the rows of one value first or last, the top tenth would have all of them or none."""
+    whole = SimpleNamespace(
+        columns=[Column("T", "A", "categorical", "values", True)], labels={"T.A": ["a", "b"]}, values={}
+    )
+    rng, found = np.random.default_rng(0), []
+    has = np.arange(1000) < 330  # a third have the value a
+    p = np.where(np.arange(1000) % 20 == 0, 0.6, 0.4)  # 50 rows are more likely to have it, and 17 of them do
+    for order in (np.arange(1000), np.arange(1000)[::-1], rng.permutation(1000)):
+        whole.values["T.A"] = np.where(has[order], 0, 1)
+        q = p[order] + rng.uniform(0, 1e-12, 1000)  # equal but for the last digits
+        n = np.zeros(1000)
+        r = heldout.Scored(
+            np.arange(1000), n, n, n, n, np.log(np.stack([q, 1 - q], 1)), whole.values["T.A"], ["a", "b"], [], {}, 1
+        )
+        found.append([x.found for x in heldout.picks(SimpleNamespace(whole=whole), "T.A", SimpleNamespace(rounds=[r]))])
+    # 17, and 50 places for 950 rows of which 313 have it. For b: 100 places for 950 rows of which 637 have it
+    assert found == [[17 + round(50 * 313 / 950), round(100 * 637 / 950)]] * 3
+
+
+def test_a_column_that_is_no_better_ranks_nothing(tmp_path):
+    out = tmp_path / "run"
+    assert learndata.run(PICTURES / "vehicle-400", out, runner=exported) == 0
+    columns = {c["column"]: c for c in json.loads((out / "report.json").read_text())["columns"]}
+    assert columns["Region.Weather"]["label"] == NO_BETTER and columns["Region.Weather"]["picks"] == []
+    assert [p["found"] for p in columns["Report.ImageTypeReport"]["picks"]] == [33, 24, 25]
+    assert "| Region.Weather | Clear |" not in (out / "report.md").read_text()
 
 
 def test_the_top_tenth_when_the_rounds_have_other_values_and_cut_points():
