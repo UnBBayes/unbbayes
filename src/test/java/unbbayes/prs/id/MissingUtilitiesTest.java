@@ -158,6 +158,30 @@ public class MissingUtilitiesTest {
 				+ " qual opção escolher.", MissingUtilities.getNoBestText(d2, MissingUtilities.findingsBelow(d2), Node::getName, new Locale("pt")));
 	}
 
+	/** Only one certain state counts as entered, and evidence behind a decision that is made doesn't depend on what comes before it. */
+	@Test
+	public void whatCounts() throws Exception {
+		ProbabilisticNode order = add(new ProbabilisticNode(), "Order", 3);
+		DecisionNode d1 = add(new DecisionNode(), "D1", 2);
+		DecisionNode d2 = add(new DecisionNode(), "D2", 2, d1, order);
+		ProbabilisticNode review = add(new ProbabilisticNode(), "Review", 2, d2);
+		review.addLikeliHood(new float[] { 1, .5f });
+		assertEquals("a likelihood below", Collections.singletonList(review), MissingUtilities.findingsBelow(d1));
+		order.addFinding(0, true); // one state is ruled out, and two are left
+		assertEquals(Collections.singletonList(order), MissingUtilities.of(net).get(d1).getUnknown());
+		order.resetEvidence();
+		order.addLikeliHood(new float[] { 1, .5f, .5f });
+		assertEquals(Collections.singletonList(order), MissingUtilities.of(net).get(d1).getUnknown());
+		order.resetEvidence();
+		order.addFinding(0);
+		assertTrue(MissingUtilities.of(net).isEmpty());
+
+		order.resetEvidence();
+		d2.addFinding(0);
+		assertTrue(MissingUtilities.findingsBelow(d1).isEmpty());
+		assertTrue("a decision that is made", MissingUtilities.findingsBelow(d2).isEmpty());
+	}
+
 	/** The passes to the root for D2, with 64 options, would go through 17 million cells: over the limit of about 16.8 million. */
 	@Test
 	public void aNetworkThatIsTooLarge() throws Exception {

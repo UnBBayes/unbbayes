@@ -113,7 +113,7 @@ public final class MissingUtilities {
 				boolean made = node instanceof DecisionNode && ((DecisionNode) node).hasEvidence();
 				if (!made && seen.add(node)) {
 					queue.add(node);
-					if (node instanceof ProbabilisticNode && (((ProbabilisticNode) node).hasEvidence() || ((ProbabilisticNode) node).hasLikelihood())) {
+					if (node instanceof ProbabilisticNode && ((ProbabilisticNode) node).hasEvidence()) { // a likelihood counts too
 						findings.add(node);
 					}
 				}
