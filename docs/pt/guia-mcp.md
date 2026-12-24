@@ -169,7 +169,8 @@ UnBBayes. Ele fica desligado até você indicar um arquivo. Cada chamada acresce
 ```
 
 - **As respostas nunca entram.** A linha tem a hora (UTC), a ferramenta, *ok* ou *error* (erro), quantos milissegundos levou e
-  os nomes dos argumentos. Depois de um erro, `error` traz o código dele.
+  os nomes dos argumentos. Depois de um erro, `error` traz o código dele. Um nome que a ferramenta não tem é só contado, em
+  `unknownArgs`, porque pode ser um nome da sua rede.
 - **Os valores dos argumentos ficam de fora,** porque podem ter nomes e números privados. Para incluí-los, inicie o servidor
   com `--call-log-args`. A extensão não oferece isso.
 - **Dê o caminho completo,** ou um que comece com `~/`. A pasta precisa existir. Se não for possível gravar o arquivo, o

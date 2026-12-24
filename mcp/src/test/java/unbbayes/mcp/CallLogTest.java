@@ -116,6 +116,24 @@ public class CallLogTest {
 	}
 
 	@Test
+	public void aNameTheToolDoesNotHaveIsOnlyCounted() throws Exception {
+		Path file = folder.getRoot().toPath().resolve("calls.jsonl");
+		call(server(new CallLog(file, false)), "query", "{\"PatientSmith\": \"yes\", \"targets\": []}");
+		JSONObject line = lines(file).get(0);
+		assertEquals(Arrays.asList("targets"), line.getJSONArray("args").toList());
+		assertEquals(1, line.getInt("unknownArgs"));
+		assertFalse(new String(Files.readAllBytes(file), StandardCharsets.UTF_8).contains("PatientSmith"));
+	}
+
+	@Test
+	public void aLastLineLeftOpenIsClosedFirst() throws Exception {
+		Path file = folder.getRoot().toPath().resolve("calls.jsonl");
+		Files.write(file, "{\"tool\":\"earlier\"}".getBytes(StandardCharsets.UTF_8));
+		call(server(new CallLog(file, false)), "create_network", CREATE);
+		assertEquals(2, lines(file).size());
+	}
+
+	@Test
 	public void valuesOnlyWhenAsked() throws Exception {
 		Path file = folder.getRoot().toPath().resolve("calls.jsonl");
 		Files.write(file, "{\"tool\":\"earlier\"}\n".getBytes(StandardCharsets.UTF_8));
@@ -145,7 +163,13 @@ public class CallLogTest {
 	public void onlyTheOwnerCanReadIt() throws Exception {
 		Path file = folder.getRoot().toPath().resolve("calls.jsonl");
 		org.junit.Assume.assumeTrue(file.getFileSystem().supportedFileAttributeViews().contains("posix"));
-		new CallLog(file, false);
+		McpServer server = server(new CallLog(file, true));
+		assertEquals("rw-------", PosixFilePermissions.toString(Files.getPosixFilePermissions(file)));
+		// moved away between two calls: the new file is private too
+		call(server, "create_network", CREATE);
+		Files.move(file, folder.getRoot().toPath().resolve("old.jsonl"));
+		call(server, "query", "{\"targets\": [\"HiddenCause\"]}");
+		assertEquals(1, lines(file).size());
 		assertEquals("rw-------", PosixFilePermissions.toString(Files.getPosixFilePermissions(file)));
 	}
 
@@ -171,6 +195,28 @@ public class CallLogTest {
 		ServerConfig both = parse(env, "--call-log", "other.jsonl", "--call-log-args");
 		assertEquals("the option wins", new File("other.jsonl").getAbsoluteFile().toPath(), both.getCallLog());
 		assertTrue(both.isCallLogArgs());
+	}
+
+	/** NUL is a character that no system allows in a path; on Windows a quote is another. */
+	@Test
+	public void aBadPathInTheVariableDoesNotStopTheServer() {
+		Map<String, String> env = Collections.singletonMap(ServerConfig.CALL_LOG_ENV, "calls\0.jsonl");
+		ServerConfig[] config = new ServerConfig[1];
+		String said = stderr(() -> config[0] = parse(env, "--call-log-args"));
+		assertNull(config[0].getCallLog());
+		assertTrue(said, said.contains(ServerConfig.CALL_LOG_ENV) && said.contains("without a call log"));
+		try {
+			parse(env, "--call-log", "calls\0.jsonl");
+			fail("expected an IllegalArgumentException for the option");
+		} catch (IllegalArgumentException e) {
+			assertTrue(e.getMessage(), e.getMessage().contains("--call-log"));
+		}
+	}
+
+	@Test
+	public void quotesAroundAPastedPathAreTakenOff() {
+		Map<String, String> env = Collections.singletonMap(ServerConfig.CALL_LOG_ENV, "\"~/my calls.jsonl\"");
+		assertEquals(Paths.get(System.getProperty("user.home"), "my calls.jsonl"), parse(env).getCallLog());
 	}
 
 	@Test

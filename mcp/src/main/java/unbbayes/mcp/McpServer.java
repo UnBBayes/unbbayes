@@ -6,7 +6,9 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
+import java.util.Set;
 
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -134,8 +136,20 @@ public class McpServer {
 
 	private void log(String tool, JSONObject arguments, String error, long startNanos) {
 		if (callLog != null) {
-			callLog.add(tool, arguments, error, (System.nanoTime() - startNanos) / 1_000_000L);
+			callLog.add(tool, arguments, argumentNames(tool), error, (System.nanoTime() - startNanos) / 1_000_000L);
 		}
+	}
+
+	/** The names of the arguments that a tool has, from its definition; none for a tool that doesn't exist. */
+	private Set<String> argumentNames(String tool) {
+		JSONArray definitions = tools.definitions();
+		for (int i = 0; i < definitions.length(); i++) {
+			if (tool.equals(definitions.getJSONObject(i).getString("name"))) {
+				JSONObject known = definitions.getJSONObject(i).getJSONObject("inputSchema").optJSONObject("properties");
+				return known == null ? Collections.<String>emptySet() : known.keySet();
+			}
+		}
+		return Collections.emptySet();
 	}
 
 	/** Reads messages until the input ends, writing each response on its own line. */

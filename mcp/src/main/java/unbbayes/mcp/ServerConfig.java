@@ -133,7 +133,7 @@ public final class ServerConfig {
 		List<String> rootValues = new ArrayList<String>();
 		List<String> exampleValues = new ArrayList<String>();
 		boolean createRoots = false;
-		String callLogValue = env == null ? null : env.get(CALL_LOG_ENV);
+		String callLogValue = null;
 		ServerConfig config = new ServerConfig(roots);
 		for (int i = 0; i < args.length; i++) {
 			String arg = args[i];
@@ -246,9 +246,16 @@ public final class ServerConfig {
 		if (roots.isEmpty() && !config.help && !config.version) {
 			throw new IllegalArgumentException("give at least one --root folder; the server reads no file outside them");
 		}
-		// like a blank --root, an extension setting that nobody filled in is not a file
-		if (callLogValue != null && !callLogValue.trim().isEmpty() && !callLogValue.contains("${")) {
-			config.callLog = file("--call-log", callLogValue.trim());
+		String callLogSetting = env == null ? null : env.get(CALL_LOG_ENV);
+		if (named(callLogValue)) {
+			config.callLog = file("--call-log", callLogValue);
+		} else if (named(callLogSetting)) {
+			try {
+				config.callLog = file(CALL_LOG_ENV, callLogSetting);
+			} catch (IllegalArgumentException e) {
+				// an optional setting of the extension must not keep the server from starting
+				System.err.println("unbbayes-mcp: " + e.getMessage() + "; the server goes on without a call log");
+			}
 		} else if (config.callLogArgs) {
 			throw new IllegalArgumentException("--call-log-args needs --call-log FILE, or " + CALL_LOG_ENV);
 		}
@@ -370,8 +377,20 @@ public final class ServerConfig {
 		return Paths.get(home, "Documents", "UnBBayes");
 	}
 
-	/** A file named by the user, as an absolute path. "~/" is the home folder: no shell expands it in a client's settings. */
-	private static Path file(String option, String value) {
+	/** Whether a file was named: like a blank --root, an extension setting that nobody filled in is not one. */
+	private static boolean named(String value) {
+		return value != null && !value.trim().isEmpty() && !value.contains("${");
+	}
+
+	/**
+	 * A file named by the user, as an absolute path. "~/" is the home folder: no shell expands it in a client's settings.
+	 * Quotes around the whole value are taken off: Windows' "Copy as path" adds them.
+	 */
+	private static Path file(String option, String given) {
+		String value = given.trim();
+		if (value.length() > 2 && value.startsWith("\"") && value.endsWith("\"")) {
+			value = value.substring(1, value.length() - 1);
+		}
 		String home = System.getProperty("user.home");
 		String path = value.startsWith("~/") && home != null ? home + value.substring(1) : value;
 		try {

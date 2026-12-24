@@ -171,7 +171,8 @@ It is off unless you name a file. Each call adds one line, and what is already i
 ```
 
 - **It never has the answers.** A line has the time (UTC), the tool, *ok* or *error*, the milliseconds it took and the
-  arguments' names. After an error, `error` has its code.
+  arguments' names. After an error, `error` has its code. A name that the tool doesn't have is only counted, in
+  `unknownArgs`, because it can be a name from your network.
 - **The arguments' values are left out,** because they can hold private names and numbers. To add them, start the server with
   `--call-log-args`. The extension doesn't offer that.
 - **Give a full path,** or one that starts with `~/`. The folder must exist. If the file can't be written, the server says
