@@ -30,7 +30,7 @@ public class PrivacyPage extends SitePage {
 	/** The page with the text in the program. */
 	@Autowired
 	public PrivacyPage(AuthProperties auth) {
-		this(auth, new SiteText(SiteText.Kind.PRIVACY, "privacy"));
+		this(auth, new SiteText(SiteText.Kind.PRIVACY, "privacy", auth.legacyGraceEnd()));
 	}
 
 	/** For tests: with any text. */
