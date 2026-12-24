@@ -39,7 +39,15 @@ MEBN. The last two sections also use the **MEBN Noisy-MAX** plug-in
 MEBN Gibbs needs two more plug-ins, which you install the same way: the Gibbs sampling plug-in
 (`unbbayes.simulation.sampling.GibbsSampling-<version>-dist.zip`) and the one it needs, Monte Carlo sampling
 (`unbbayes.simulation.montecarlo.sampling-<version>-dist.zip`). If one of them is missing, **Grounded Gibbs Sampling**
-is not in the **SSBN Algorithm** list, and UnBBayes prints a warning on the console that names the missing plug-in.
+is not in the **SSBN Algorithm** list, and UnBBayes shows a notice at start-up that names the missing plug-in:
+unzip its ZIP too and start UnBBayes again.
+
+![The notice at start-up: Gibbs sampling cannot be used, because it needs the Monte Carlo sampling plug-in](../assets/tutorials/mebn/light/missing-plugin.png#only-light)
+![The notice at start-up: Gibbs sampling cannot be used, because it needs the Monte Carlo sampling plug-in](../assets/tutorials/mebn/dark/missing-plugin.png#only-dark)
+
+You can also unzip plug-ins into **`~/.unbbayes/plugins`**, a folder of your own in your home folder, which UnBBayes
+creates the first time it starts. Plug-ins there stay when you replace the installation. Put each plug-in in only one
+of the two folders: a second copy is refused.
 
 ### Find the plug-in
 
@@ -256,6 +264,52 @@ over 2,048 bytes a cell, and at least 1,048,576 cells: 4,194,304 on an 8 GB heap
 names the node (or the largest clique), its size, the budget and the heap, instead of running out of memory minutes later.
 Query with fewer entities, add findings that narrow the parents, or raise a budget by starting UnBBayes with
 `-Dunbbayes.mebn.maxTableCells=<cells>` or `-Dunbbayes.mebn.maxJunctionTreeCells=<cells>` (0 turns the check off).
+
+## 7. Find the mistakes in a script
+
+The probability table of a resident node is a script, and **Compile** checks it. MEBN 1.24.0 and later show every
+mistake at once; earlier versions stop at the first one. Return to edit mode, double-click **DangerToSelf(s, t)** in
+the MTheory tree and click **Edit Table**, the grid button of the **Resident Node** panel that opens. In the script
+editor, replace the script with this one and click **Compile**:
+
+```text
+if any st have ( Operatorspecies = Klingon ) [
+  Un = 1 - Hgih,
+  Hi = .2
+] else [
+  Un = "a"
+]
+```
+
+![The script editor with the message "Errors in the script: 3" and the three errors; Operatorspecies is selected in the script](../assets/tutorials/mebn-script/light/01-errors.png#only-light)
+![The script editor with the message "Errors in the script: 3" and the three errors; Operatorspecies is selected in the script](../assets/tutorials/mebn-script/dark/01-errors.png#only-dark)
+
+The first mistake is selected in the script, and the list gives the place of each one:
+
+| Line | Column | Mistake |
+|---|---|---|
+| 1 | 18 | `Operatorspecies` is not a parent of the node; the message suggests `OperatorSpecies`. |
+| 2 | 12 | `Hgih` has no value: it is `Hi` misspelt. |
+| 5 | 8 | `"a"` is text, and a probability is a number. |
+
+A script can also compile and still not say what you meant. Compile this one:
+
+```text
+[
+  Un = .5,
+  Hgih = .5
+]
+```
+
+![The message "The script compiles, with warnings: 1": Hgih is not a state of DangerToSelf, so it is a variable, and nothing uses it](../assets/tutorials/mebn-script/light/02-warning.png#only-light)
+![The message "The script compiles, with warnings: 1": Hgih is not a state of DangerToSelf, so it is a variable, and nothing uses it](../assets/tutorials/mebn-script/dark/02-warning.png#only-dark)
+
+A name that is not a state is a variable, so `Hi` does not get the .5 you wrote for it: the states without a probability
+(`Hi`, `Low` and `Medium`) share it equally. The warning says that nothing uses `Hgih` and lists the states.
+You also get a warning for a name after `any` or `all` that is not a variable of the MFrag, when the condition reads a
+parent with arguments: such a name matches none of them.
+
+Click **OK**, then **Exit**. **Compile** does not change the model; only **Save** does.
 
 !!! quote "Cite the MEBN and PR-OWL work"
     For work that uses MEBN or PR-OWL in UnBBayes, cite the 2010 chapter:
