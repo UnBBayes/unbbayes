@@ -44,6 +44,13 @@ preprocessing; see [docs/loaders.md](docs/loaders.md). Nothing is downloaded:
 uv run mebn-learning import tests/fixtures/uw-cse-like /tmp/uw-data
 ```
 
+**For your own tables, start with `check-data`.** It lists every empty or unmatched key, empty value and unreadable file at once, applies your
+choices and never changes your files; see [docs/own-data.md](docs/own-data.md):
+
+```bash
+uv run mebn-learning check-data my-tables /tmp/run
+```
+
 ```bash
 uv run mebn-learning datasets
 ```

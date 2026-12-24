@@ -1,0 +1,909 @@
+"""``mebn-learning check-data``: a user's own tables in; every problem listed at once, the choices applied, and the
+learner's data folder out (#3009, pipeline change 2 of docs/design/mebn-learning-0.3.md).
+
+The evaluation's import (``importer.py``) drops a whole relation for one empty key and stops at the first key without a
+row. That is right for a registered evaluation, where nobody is there to ask, and it doesn't change. Here somebody is
+there to ask, so nothing is dropped or refused before everything has been listed:
+
+==================  =====================================================  =============================================
+problem             what it is                                             choices (the first is the default)
+==================  =====================================================  =============================================
+``empty-key``       a link's cell is empty                                 ``leave-rows-out``, ``drop-link``
+``unmatched-key``   a link names a row that isn't there                    ``leave-rows-out``, ``drop-link``
+``empty-value``     a column to learn has empty cells                      ``learn-missing``, ``leave-column-out``
+``empty-row-key``   a row's own key is empty                               ``leave-rows-out``
+``no-key``          no key is stated, or it doesn't tell the rows apart    ``choose-key`` with ``key``, or
+                                                                           ``leave-table-out`` (no default)
+==================  =====================================================  =============================================
+
+``leave-rows-out`` also leaves out the rows that point at a left-out row, and counts them. ``drop-link`` keeps every row
+and doesn't use the link at all, whichever of its two problems it was chosen for.
+
+The run folder gets ``check.json`` (everything above, for the window), ``choices.json`` (the choices in force, in the
+form this command reads back), ``left-out.csv`` (each row left out, and why), ``import-report.md`` and, only when nothing
+is left to decide, ``data/`` (what ``mebn-learning learn`` reads). The user's files are only read.
+
+Keys are compared as text, with spaces around them removed; ``5`` and ``5.0`` are the same key, because a program that
+met an empty cell often writes whole numbers that way. ``007`` and ``7`` are different keys.
+"""
+
+from __future__ import annotations
+
+import csv
+import hashlib
+import io
+import json
+import math
+import re
+import sqlite3
+from collections import Counter
+from dataclasses import dataclass, field
+from pathlib import Path
+
+import numpy as np
+
+from .dataio import write_dataset
+from .importer import WARNINGS_FILE, render_import_report, skipped_relations
+from .relational import (
+    _KINDS,
+    MAIN,
+    ForeignKey,
+    Loaded,
+    RawDatabase,
+    RawTable,
+    _classify,
+    _encode_categorical,
+    _encode_numeric,
+    _is_missing,
+    _to_float,
+    load_sqlite,
+    preprocess,
+    sha256_file,
+)
+
+CHECK_FILE = "check.json"
+CHOICES_FILE = "choices.json"
+LEFT_OUT_FILE = "left-out.csv"
+REPORT_FILE = "import-report.md"
+DATA_FOLDER = "data"
+
+EMPTY_KEY, UNMATCHED_KEY, EMPTY_VALUE = "empty-key", "unmatched-key", "empty-value"
+EMPTY_ROW_KEY, NO_KEY = "empty-row-key", "no-key"
+LEAVE_ROWS_OUT, DROP_LINK = "leave-rows-out", "drop-link"
+LEARN_MISSING, LEAVE_COLUMN_OUT = "learn-missing", "leave-column-out"
+CHOOSE_KEY, LEAVE_TABLE_OUT = "choose-key", "leave-table-out"
+
+#: The choices for each problem. The first is the default, except for ``no-key``, which only the user can settle.
+CHOICES = {
+    EMPTY_KEY: (LEAVE_ROWS_OUT, DROP_LINK),
+    UNMATCHED_KEY: (LEAVE_ROWS_OUT, DROP_LINK),
+    EMPTY_VALUE: (LEARN_MISSING, LEAVE_COLUMN_OUT),
+    EMPTY_ROW_KEY: (LEAVE_ROWS_OUT,),
+    NO_KEY: (CHOOSE_KEY, LEAVE_TABLE_OUT),
+}
+LARGE_POINTS = 20  # a difference of this many percentage points or more, on any state, is large (#3009)
+EXAMPLES = 5  # how many different unmatched keys, or spellings of an empty key, a problem names
+
+_WHOLE = re.compile(r"^([+-]?\d+)\.0+$")
+
+Key = tuple[str, ...]
+
+
+class DataCheckError(ValueError):
+    """The request itself is wrong: a choice that doesn't exist, or a run folder that isn't one (exit 2)."""
+
+
+class NotOurFolder(DataCheckError):
+    """The run folder has files this command didn't write, or it is the user's own folder (exit 3)."""
+
+
+@dataclass
+class Source:
+    """The user's tables as read, and every file that couldn't be."""
+
+    name: str
+    db: RawDatabase
+    keys_from: str  # "database.json", "sqlite" or "none"
+    not_read: list[dict] = field(default_factory=list)  # {file, line, reason}
+    not_listed: list[str] = field(default_factory=list)  # CSV files that database.json doesn't name
+
+
+# --------------------------------------------------------------------------------------
+# Reading: every file is tried, and every failure is listed
+# --------------------------------------------------------------------------------------
+
+
+class _Unreadable(Exception):
+    def __init__(self, reason: str, line: int | None = None):
+        super().__init__(reason)
+        self.reason, self.line = reason, line
+
+
+def _decode(raw: bytes) -> str:
+    """UTF-8 text, with or without the mark that Excel puts first; the error names the line."""
+    try:
+        return raw.decode("utf-8-sig")
+    except UnicodeDecodeError as e:
+        # e.object, not raw: the codec has taken the mark off, and counts from there
+        line = e.object[: e.start].count(b"\n") + 1
+        raise _Unreadable("it has a character that isn't UTF-8; save the file as CSV UTF-8", line) from None
+
+
+def _parse_csv(text: str) -> tuple[list[str], dict[str, list]]:
+    """The header and the columns. Blank lines are skipped; any other line must have a cell for each column."""
+    reader = csv.reader(io.StringIO(text, newline=""), strict=True)
+    header: list[str] | None = None
+    data: dict[str, list] = {}
+    start = 1  # the line a row starts on: a quoted cell can hold line breaks
+    try:
+        for row in reader:
+            if header is None and row:
+                header = [c.strip() for c in row]
+                if len(header) == 1 and re.search(r"[;\t]", header[0]):
+                    raise _Unreadable("its cells aren't separated by commas; save it with commas", start)
+                if "" in header:
+                    raise _Unreadable(f"column {header.index('') + 1} has no name", start)
+                twice = [c for c, k in Counter(header).items() if k > 1]
+                if twice:
+                    raise _Unreadable(f"two columns are called '{twice[0]}'", start)
+                data = {c: [] for c in header}
+            elif row:
+                if len(row) != len(header):
+                    raise _Unreadable(f"the line has {len(row)} cells and the header has {len(header)}", start)
+                for c, v in zip(header, row, strict=True):
+                    data[c].append(v)
+            start = reader.line_num + 1
+    except csv.Error as e:
+        raise _Unreadable(f"it isn't valid CSV: {e}", start) from None
+    if header is None:
+        raise _Unreadable("the file is empty")
+    return header, data
+
+
+def _name_problem(name: str) -> str | None:
+    """Why a table's name can't be a file name here, or None: it names the file read and the one written."""
+    if not name.strip() or name in (".", "..") or re.search(r'[/\\:*?"<>|\x00-\x1f]', name):
+        return "the table's name can't be used as a file name"
+    return None
+
+
+def _read_spec(path: Path) -> tuple[dict, bytes]:
+    raw = path.read_bytes()
+    try:
+        spec = json.loads(_decode(raw))
+    except json.JSONDecodeError as e:
+        raise _Unreadable(f"it isn't valid JSON: {e.msg}", e.lineno) from None
+    except RecursionError:
+        raise _Unreadable("it isn't valid JSON: too many nested levels") from None
+    if not isinstance(spec, dict) or not isinstance(spec.get("tables"), dict):
+        raise _Unreadable("it has no 'tables'")
+    for t, tspec in spec["tables"].items():
+        if not isinstance(tspec, dict):
+            raise _Unreadable(f"table {t} isn't an object")
+        if not _names(tspec.get("primary_key", [])):
+            raise _Unreadable(f"table {t}: 'primary_key' isn't a list of column names")
+        if not isinstance(tspec.get("columns", {}), dict):
+            raise _Unreadable(f"table {t}: 'columns' isn't an object")
+    links = spec.get("foreign_keys", [])
+    if not isinstance(links, list):
+        raise _Unreadable("'foreign_keys' isn't a list")
+    for i, f in enumerate(links, start=1):
+        ok = isinstance(f, dict) and isinstance(f.get("table"), str) and isinstance(f.get("references"), str)
+        if not ok or not f.get("columns") or not _names(f["columns"]) or not _names(f.get("ref_columns", [])):
+            raise _Unreadable(f"foreign key {i} needs 'table', 'columns' and 'references'")
+    if spec.get("order") is not None and not _names(spec["order"]):
+        raise _Unreadable("'order' isn't a list of column names")
+    return spec, raw
+
+
+def _names(v) -> bool:
+    return isinstance(v, list) and all(isinstance(x, str) for x in v)
+
+
+def _read_folder(src: Path) -> Source:
+    spec_path = src / "database.json"
+    files = sorted(p.name for p in src.iterdir() if p.is_file() and p.suffix.lower() == ".csv")
+    db = RawDatabase(src.resolve().name, {}, [])
+    out = Source(db.name, db, "none")
+
+    def bad(file: str, e: _Unreadable) -> None:
+        out.not_read.append({"file": file, "line": e.line, "reason": e.reason})
+
+    spec: dict = {"tables": {Path(f).stem: {} for f in files}}
+    file_of = {Path(f).stem: f for f in files}
+    if spec_path.exists():
+        out.keys_from = "database.json"
+        try:
+            spec, raw = _read_spec(spec_path)
+            db.inputs["database.json"] = hashlib.sha256(raw).hexdigest()
+        except _Unreadable as e:
+            bad("database.json", e)  # the tables are still read, so that their own problems are listed too
+        except OSError as e:
+            bad("database.json", _Unreadable(e.strerror or "it can't be opened"))
+    elif not files:
+        bad(db.name, _Unreadable("there are no CSV files in this folder"))
+    for t, tspec in spec["tables"].items():
+        file = file_of.get(t, f"{t}.csv")
+        try:
+            if why := _name_problem(t):
+                raise _Unreadable(why)
+            if not (src / file).is_file():
+                raise _Unreadable("the file isn't there")
+            raw = (src / file).read_bytes()
+            header, data = _parse_csv(_decode(raw))
+        except _Unreadable as e:
+            bad(file, e)
+            continue
+        except OSError as e:
+            bad(file, _Unreadable(e.strerror or "it can't be opened"))
+            continue
+        db.inputs[file] = hashlib.sha256(raw).hexdigest()
+        pk, kinds = list(tspec.get("primary_key", [])), dict(tspec.get("columns", {}))
+        for c in [*pk, *kinds]:
+            if c not in data:
+                bad("database.json", _Unreadable(f"table {t} has no column '{c}'"))
+        for c, k in kinds.items():
+            if k not in _KINDS:
+                bad("database.json", _Unreadable(f"table {t}: column '{c}' can't be '{k}'; use {', '.join(_KINDS)}"))
+            elif k == "numeric" and c in data:
+                text = next((v for v in data[c] if not _is_missing(v) and _to_float(v) is None), None)
+                if text is not None:
+                    why = f"table {t}: column '{c}' is declared numeric, and '{text.strip()}' isn't a number"
+                    bad("database.json", _Unreadable(why))
+        db.tables[t] = RawTable(t, header, data, pk, kinds)
+    if out.keys_from == "database.json" and "database.json" in db.inputs:
+        used = {file_of.get(t, f"{t}.csv") for t in spec["tables"]}
+        out.not_listed = [f for f in files if f not in used]
+        if isinstance(spec.get("name"), str):
+            db.name = spec["name"]
+        db.order = spec.get("order")
+        for f in spec.get("foreign_keys", []):
+            fk = ForeignKey(f["table"], tuple(f["columns"]), f["references"], tuple(f.get("ref_columns", ())))
+            for t, cols in ((fk.table, fk.columns), (fk.references, fk.ref_columns)):
+                if t not in spec["tables"]:
+                    bad("database.json", _Unreadable(f"the link {fk.table} to {fk.references} names no table '{t}'"))
+                for c in cols:
+                    if t in db.tables and c not in db.tables[t].data:
+                        bad("database.json", _Unreadable(f"table {t} has no column '{c}'"))
+            db.foreign_keys.append(fk)
+    return out
+
+
+def _read_sqlite(path: Path) -> Source:
+    out = Source(path.stem, RawDatabase(path.stem, {}, []), "sqlite")
+
+    def bad(reason: str) -> None:
+        out.not_read.append({"file": path.name, "line": None, "reason": reason})
+
+    try:
+        db = load_sqlite(path)
+        db.inputs[path.name] = sha256_file(path)
+    except (sqlite3.Error, OSError) as e:
+        bad(f"it can't be read as a SQLite database: {e}")
+        return out
+    out.db = db
+    if not db.tables:
+        bad("there are no tables in this file")
+    for t in db.tables:
+        if why := _name_problem(t):
+            bad(f"table '{t}': {why}")
+    # SQLite finds a table or a column whatever its case, so a declaration may be spelled another way
+    tables = {t.casefold(): t for t in db.tables}
+
+    def column(t: str, c: str) -> str:
+        return {x.casefold(): x for x in db.tables[t].columns}.get(c.casefold(), c) if t in db.tables else c
+
+    fixed = []
+    for f in db.foreign_keys:
+        target = tables.get(f.references.casefold(), f.references)
+        fk = ForeignKey(
+            f.table,
+            tuple(column(f.table, c) for c in f.columns),
+            target,
+            tuple(column(target, c) for c in f.ref_columns),
+        )
+        if target not in db.tables:
+            bad(f"the link {f.table} to {f.references} names no table '{f.references}'")
+        elif gone := [c for c in fk.ref_columns if c not in db.tables[target].data]:
+            bad(f"table {target} has no column '{gone[0]}'")
+        fixed.append(fk)
+    db.foreign_keys = fixed
+    return out
+
+
+def read_source(source: str | Path) -> Source:
+    """Read a folder of CSV files (with ``database.json`` or without) or a SQLite file; failures are listed, not raised."""
+    p = Path(source)
+    if p.is_dir():
+        return _read_folder(p)
+    if p.is_file() and p.suffix.lower() in (".sqlite", ".sqlite3", ".db"):
+        return _read_sqlite(p)
+    reason = (
+        "expected a folder of CSV files or a SQLite file (.sqlite, .sqlite3, .db)" if p.exists() else "it isn't there"
+    )
+    out = Source(p.name, RawDatabase(p.name, {}, []), "none")
+    out.not_read.append({"file": p.name, "line": None, "reason": reason})
+    return out
+
+
+# --------------------------------------------------------------------------------------
+# Choices
+# --------------------------------------------------------------------------------------
+
+
+def _problem_id(p: dict) -> tuple:
+    return p["problem"], p["table"], tuple(p.get("columns") or ()), p.get("references")
+
+
+def read_choices(path: str | Path) -> list[dict]:
+    """Read a choices file: ``{"v": 1, "choices": [{problem, table, columns, references, choice, key}]}``.
+
+    ``columns`` names the link or the column, ``references`` the table a link points at, and ``key`` the columns chosen
+    with ``choose-key``. A choice that the problem doesn't offer is an error. One marked ``"by": "default"`` is ignored:
+    that is how ``choices.json`` records the defaults, so a run folder's own file can be given back.
+    """
+    try:
+        d = json.loads(Path(path).read_text(encoding="utf-8"))
+    except ValueError as e:
+        raise DataCheckError(f"{Path(path).name}: not valid JSON: {e}") from None
+    if not isinstance(d, dict) or d.get("v") != 1 or not isinstance(d.get("choices"), list):
+        raise DataCheckError(f'{Path(path).name}: expected {{"v": 1, "choices": [...]}}')
+    return check_choices(d["choices"], Path(path).name)
+
+
+def check_choices(choices: list[dict], where: str = "choices") -> list[dict]:
+    """The choices the user made, checked: each names a problem, a table and one of the problem's choices, once."""
+    out: dict[tuple, dict] = {}
+    for i, c in enumerate(choices, start=1):
+        at = f"{where}: choice {i}"
+        if not isinstance(c, dict) or c.get("problem") not in CHOICES or not isinstance(c.get("table"), str):
+            raise DataCheckError(f"{at}: needs 'table' and a 'problem' out of {', '.join(CHOICES)}")
+        if not _names(c.get("columns") or []):
+            raise DataCheckError(f"{at}: 'columns' isn't a list of column names")
+        if c.get("by") == "default":
+            continue
+        if c.get("choice") not in CHOICES[c["problem"]]:
+            raise DataCheckError(f"{at}: {c['problem']} offers {', '.join(CHOICES[c['problem']])}")
+        if c["choice"] == CHOOSE_KEY and (
+            not c.get("key") or not _names(c["key"]) or len(set(c["key"])) < len(c["key"])
+        ):
+            raise DataCheckError(f"{at}: {CHOOSE_KEY} needs 'key', a list of different column names")
+        if _problem_id(c) in out:
+            raise DataCheckError(f"{at}: this problem already has a choice")
+        out[_problem_id(c)] = c
+    return list(out.values())
+
+
+# --------------------------------------------------------------------------------------
+# Finding the problems, and applying the choices
+# --------------------------------------------------------------------------------------
+
+
+def _blank(v) -> bool:
+    return v is None or (isinstance(v, float) and math.isnan(v)) or (isinstance(v, str) and not v.strip())
+
+
+def _key_part(v) -> str:
+    """A key cell as text: spaces around it removed, a whole number without its ``.0``. Never through a float's text, so
+    that long numbers stay different."""
+    if isinstance(v, bool | int):
+        return str(int(v))
+    if isinstance(v, float):
+        return str(int(v)) if v.is_integer() else repr(v)
+    s = str(v).strip()
+    m = _WHOLE.match(s)
+    return m.group(1) if m else s
+
+
+def _row_keys(t: RawTable, columns: list[str] | tuple[str, ...]) -> list[Key | None]:
+    """The key of each row; None when any of its cells is blank."""
+    cols = [t.data[c] for c in columns]
+    return [None if any(_blank(c[i]) for c in cols) else tuple(_key_part(c[i]) for c in cols) for i in range(t.n)]
+
+
+@dataclass
+class _Link:
+    fk: ForeignKey
+    name: str
+    unused: str | None = None  # why the link isn't used, or None
+    target: np.ndarray | None = None  # row pointed at, -1 where there is none
+    problems: list[dict] = field(default_factory=list)
+
+
+@dataclass
+class Check:
+    """What :func:`check_data` found and did. ``loaded`` is None when something is left to decide."""
+
+    source: Source
+    report: dict
+    choices: list[dict]
+    left_out: list[dict]  # {table, row, key, reason}: row counts from 1, without the header
+    loaded: Loaded | None
+
+
+def _rows(k: int) -> str:
+    return f"{k:,} row" + ("" if k == 1 else "s")
+
+
+def _share(p: int, whole: int) -> float:
+    return round(100 * p / whole, 1)
+
+
+class _Checker:
+    def __init__(self, source: Source, choices: list[dict]):
+        self.source, self.db = source, source.db
+        self.asked = {_problem_id(c): c for c in choices}
+        self.used: set[tuple] = set()
+        self.problems: list[dict] = []
+        self.blocked: list[str] = []  # why the data can't be learned yet
+        self.key: dict[str, list[str]] = {}  # table -> its key, once settled
+        self.keys: dict[str, list[Key | None]] = {}
+        self.no_table: set[str] = set()  # tables the user leaves out
+        self.out: dict[str, np.ndarray] = {}  # table -> mask of the rows left out
+        self.why: dict[str, dict[int, str]] = {t: {} for t in self.db.tables}
+        self.through: dict[str, Counter] = {t: Counter() for t in self.db.tables}
+
+    def problem(self, kind: str, table: str, columns, rows: int, **more) -> dict:
+        """Record a problem with the choice in force: the user's, or the default (none for ``no-key``)."""
+        p = {"problem": kind, "table": table, "columns": list(columns), **more, "rows": rows}
+        p["of"] = self.db.tables[table].n
+        p["choices"] = list(CHOICES[kind])
+        asked = self.asked.get(_problem_id(p))
+        if asked:
+            self.used.add(_problem_id(p))
+            p["choice"], p["by"] = asked["choice"], "user"
+            if asked["choice"] == CHOOSE_KEY:
+                p["key"] = list(asked["key"])
+        else:
+            p["choice"], p["by"] = (None, None) if kind == NO_KEY else (CHOICES[kind][0], "default")
+        self.problems.append(p)
+        return p
+
+    # --- what names a row
+
+    def _repeats(self, t: RawTable, key: list[str]) -> tuple[list[Key | None], int]:
+        """The keys of the rows, and how many rows share theirs with another row."""
+        keys = _row_keys(t, key)
+        counts = Counter(k for k in keys if k is not None)
+        return keys, sum(k for k in counts.values() if k > 1)
+
+    def table_keys(self) -> None:
+        for name, t in self.db.tables.items():
+            key, reason, rows = list(t.primary_key), "no key is stated", t.n
+            if key:
+                keys, rows = self._repeats(t, key)
+                reason = f"the key {' + '.join(key)} is the same in {_rows(rows)}"
+            if not key or rows:
+                unique = [c for c in t.columns if not self._repeats(t, [c])[1] and not any(map(_blank, t.data[c]))]
+                p = self.problem(NO_KEY, name, [], rows, reason=reason, unique_columns=unique if t.n else [])
+                if p["choice"] == LEAVE_TABLE_OUT:
+                    self.no_table.add(name)
+                    continue
+                if p["choice"] is None:
+                    self.blocked.append(f"{name}: {reason}; choose its key columns or leave the table out")
+                    continue
+                key = p["key"]
+                gone = [c for c in key if c not in t.data]
+                if gone:
+                    raise DataCheckError(f"table {name} has no column '{gone[0]}' to use as its key")
+                keys, rows = self._repeats(t, key)
+                p["repeats"] = rows
+                if rows:
+                    self.blocked.append(f"{name}: the key {' + '.join(key)} is the same in {_rows(rows)}")
+                    continue
+            self.key[name], self.keys[name] = key, keys
+            empty = [i for i, k in enumerate(keys) if k is None]
+            self.out[name] = np.zeros(t.n, dtype=bool)
+            if empty:
+                self.problem(EMPTY_ROW_KEY, name, key, len(empty))
+                self._leave(name, empty, f"its key {' + '.join(key)} is empty")
+
+    def _leave(self, table: str, rows, reason: str, through: str | None = None) -> int:
+        """Leave rows out, each with the first reason found for it; how many were new."""
+        new = [i for i in rows if not self.out[table][i]]
+        for i in new:
+            self.out[table][i] = True
+            self.why[table][i] = reason
+        if through and new:
+            self.through[table][through] += len(new)
+        return len(new)
+
+    # --- where its links go
+
+    def links(self) -> list[_Link]:
+        found: list[_Link] = []
+        seen: set[str] = set()
+        for f in self.db.foreign_keys:
+            if f.table not in self.db.tables or f.table in self.no_table:
+                continue
+            link = _Link(f, f"{f.table}.{'+'.join(f.columns)}")
+            found.append(link)
+            if f.references in self.no_table:
+                link.unused = f"table {f.references} is left out"
+            elif f.references not in self.db.tables:
+                link.unused = f"table {f.references} couldn't be read"
+            elif f.table not in self.key or f.references not in self.key:
+                link.unused = "not checked: one of its tables has no key yet"
+            elif len(f.columns) != 1 or len(f.ref_columns or self.key[f.references]) != 1:
+                link.unused = "a key of several columns can't be used yet (#3010)"
+            elif link.name in seen:
+                link.unused = "the same column already has a link"
+            else:
+                seen.add(link.name)
+                self._match(link)
+        return found
+
+    def _match(self, link: _Link) -> None:
+        f = link.fk
+        there = list(f.ref_columns or self.key[f.references])
+        if there == self.key[f.references]:
+            named = self.keys[f.references]
+        else:
+            named, repeats = self._repeats(self.db.tables[f.references], there)
+            if repeats:
+                link.unused = (
+                    f"{f.references}.{' + '.join(there)} is the same in {_rows(repeats)}, so it doesn't name one row"
+                )
+                return
+        row_of = {k: i for i, k in enumerate(named) if k is not None}
+        cells = self.db.tables[f.table].data[f.columns[0]]
+        link.target = np.full(len(cells), -1, dtype=np.int64)
+        empty: Counter = Counter()
+        unmatched: Counter = Counter()
+        for i, v in enumerate(cells):
+            key = None if _blank(v) else (_key_part(v),)
+            if key in row_of:  # before the words for "missing": NA can be a country
+                link.target[i] = row_of[key]
+            elif key is None or _is_missing(v):
+                empty["" if key is None else key[0]] += 1
+            else:
+                unmatched[key[0]] += 1
+        where = {"references": f.references}
+
+        def examples(c: Counter) -> list[dict]:
+            return [{"value": v, "rows": k} for v, k in sorted(c.items(), key=lambda x: (-x[1], x[0]))[:EXAMPLES]]
+
+        if empty:
+            n = sum(empty.values())
+            link.problems.append(self.problem(EMPTY_KEY, f.table, f.columns, n, **where, written_as=examples(empty)))
+        if unmatched:
+            n = sum(unmatched.values())
+            more = {"different": len(unmatched), "examples": examples(unmatched)}
+            link.problems.append(self.problem(UNMATCHED_KEY, f.table, f.columns, n, **where, **more))
+        if any(p["choice"] == DROP_LINK for p in link.problems):
+            link.unused = "you chose to keep the rows and not use this link"
+
+    def leave_rows_out(self, links: list[_Link]) -> None:
+        """First the rows with a problem of their own, then the rows that point at a left-out row, until none is left."""
+        inuse = [k for k in links if k.unused is None]
+        for k in inuse:
+            cells = self.db.tables[k.fk.table].data[k.fk.columns[0]]
+            for i in np.flatnonzero(k.target < 0):
+                v = cells[i]
+                reason = (
+                    "is empty"
+                    if _blank(v) or _is_missing(v)
+                    else f"names {_key_part(v)}, which isn't in {k.fk.references}"
+                )
+                self._leave(k.fk.table, [int(i)], f"{k.fk.columns[0]} {reason}")
+        again = True
+        while again:
+            again = False
+            for k in inuse:
+                goes = (k.target >= 0) & ~self.out[k.fk.table]
+                goes[goes] = self.out[k.fk.references][k.target[goes]]
+                reason = f"it belongs to a row of {k.fk.references} that is left out"
+                again |= self._leave(k.fk.table, np.flatnonzero(goes).tolist(), reason, k.fk.references) > 0
+
+    # --- the other columns
+
+    def identifiers(self, t: str) -> set[str]:
+        ids = set(self.key.get(t, self.db.tables[t].primary_key))
+        for f in self.db.foreign_keys:
+            if f.table == t:
+                ids.update(f.columns)
+        return ids
+
+    def learnable(self, t: str) -> dict[str, str]:
+        """The columns that would be learned, judged on all the rows: column -> ``numeric`` or ``categorical``.
+
+        On all the rows, so that the list of problems stays the same whatever is chosen."""
+        raw, ids = self.db.tables[t], self.identifiers(t)
+        kinds = {c: _classify(t, c, raw.data[c], raw.kinds.get(c), MAIN)[0] for c in raw.columns if c not in ids}
+        return {c: k for c, k in kinds.items() if k in ("numeric", "categorical")}
+
+    def empty_values(self) -> set[tuple[str, str]]:
+        """List the columns with empty cells; returns those the user leaves out."""
+        dropped = set()
+        for t, raw in self.db.tables.items():
+            if t in self.no_table:
+                continue
+            for c in self.learnable(t):
+                written = Counter("" if _blank(v) else str(v).strip() for v in raw.data[c] if _is_missing(v))
+                if not written:
+                    continue
+                spelled = [{"value": v, "rows": k} for v, k in sorted(written.items(), key=lambda x: (-x[1], x[0]))]
+                p = self.problem(EMPTY_VALUE, t, [c], sum(written.values()), written_as=spelled[:EXAMPLES])
+                if p["choice"] == LEAVE_COLUMN_OUT:
+                    dropped.add((t, c))
+        return dropped
+
+    def who_is_left_out(self) -> list[dict]:
+        """For each table with rows left out: every column's shares among those rows and among the rows kept, the column
+        where they differ most first. The difference is the largest over the states, in percentage points."""
+        found = []
+        for t, mask in self.out.items():
+            a, b = int(mask.sum()), int((~mask).sum())
+            if not a or not b:
+                continue
+            columns = []
+            for c, kind in self.learnable(t).items():
+                cells = self.db.tables[t].data[c]
+                encode = _encode_numeric if kind == "numeric" else _encode_categorical
+                state, labels = encode(cells, ~mask, MAIN)[
+                    :2
+                ]  # groups and frequent values as the learner will have them
+                outs = np.bincount(state[mask], minlength=len(labels)).tolist()
+                kept = np.bincount(state[~mask], minlength=len(labels)).tolist()
+                gap = max(abs(x * b - y * a) for x, y in zip(outs, kept, strict=True))  # whole numbers: 20 is 20
+                states = [
+                    {"state": s, "left_out": _share(x, a), "kept": _share(y, b)}
+                    for s, x, y in zip(labels, outs, kept, strict=True)
+                ]
+                large = 100 * gap >= LARGE_POINTS * a * b
+                columns.append((gap, {"column": c, "points": _share(gap, a * b), "large": large, "states": states}))
+            columns.sort(key=lambda x: -x[0])  # stable: on a tie, the first in the file
+            found.append({"table": t, "left_out": a, "kept": b, "columns": [c for _, c in columns]})
+        return found
+
+
+def _load(ch: _Checker, links: list[_Link], dropped: set[tuple[str, str]]) -> Loaded:
+    """The kept rows and tables in the learner's data model, by the evaluation's own rules for columns."""
+    names = [t for t in ch.db.tables if t not in ch.no_table]
+    tables, new_row = {}, {}
+    for t in names:
+        raw, keep = ch.db.tables[t], np.flatnonzero(~ch.out[t]).tolist()
+        # Every key column is an identifier, also one whose link points at a table that is left out
+        ids = [c for c in raw.columns if c in ch.identifiers(t)]
+        kinds = {**raw.kinds, **{c: "drop" for tt, c in dropped if tt == t}}
+        tables[t] = RawTable(t, raw.columns, {c: [v[i] for i in keep] for c, v in raw.data.items()}, ids, kinds)
+        new_row[t] = np.cumsum(~ch.out[t]) - 1
+    # One link a column: a used one wins over one that isn't, whatever their order in the file
+    named: dict[str, _Link] = {}
+    for k in sorted((k for k in links if k.fk.references in tables), key=lambda k: k.unused is not None):
+        named.setdefault(k.name, k)
+    fks = [k.fk for k in links if named.get(k.name) is k]
+    given = {name: k.unused or new_row[k.fk.references][k.target[~ch.out[k.fk.table]]] for name, k in named.items()}
+    ld = preprocess(RawDatabase(ch.db.name, tables, fks), MAIN, links=given)
+    for n in ld.notes:
+        if (n["table"], n["column"]) in dropped:
+            n["reason"] = "it has empty values, and you chose not to learn it"
+    for k in links:
+        if k.fk.references not in tables:
+            ld.notes.append(
+                {
+                    "table": k.fk.table,
+                    "column": "+".join(k.fk.columns),
+                    "action": "relation skipped",
+                    "reason": k.unused,
+                }
+            )
+    if ch.db.order:
+        # A choice can take a column away from the user's list; it can't add one
+        gone = [a for a in ld.order if a not in ch.db.order]
+        if gone:
+            raise DataCheckError(f"database.json: 'order' doesn't list {', '.join(gone)}")
+        ld.order = [a for a in ch.db.order if a in ld.values]
+    return ld
+
+
+def check_data(source: str | Path, choices: list[dict] | None = None) -> Check:
+    """List every problem in the user's tables, apply the choices (or the defaults) and, if nothing is left to decide,
+    give the tables in the learner's data model. Reads the source and writes nothing."""
+    src = read_source(source)
+    ch = _Checker(src, check_choices(choices or []))
+    ch.blocked += [f"{f['file']}{': line ' + str(f['line']) if f['line'] else ''}: {f['reason']}" for f in src.not_read]
+    if any(f["file"] == "database.json" for f in src.not_read):
+        # Its keys can't be trusted, and "no key is stated" about every table would hide the real problem
+        return Check(src, _report(ch, [], [], None), [], [], None)
+    ch.table_keys()
+    links = ch.links()
+    ch.leave_rows_out(links)
+    dropped = ch.empty_values()
+    for t, mask in ch.out.items():
+        if len(mask) and mask.all():
+            ch.blocked.append(f"{t}: every row would be left out")
+    if ch.db.tables and len(ch.no_table) == len(ch.db.tables):
+        ch.blocked.append("every table is left out")
+    loaded = None if ch.blocked else _load(ch, links, dropped)
+    left_out = [
+        {"table": t, "row": int(i) + 1, "key": " + ".join(ch.keys[t][i] or ()), "reason": ch.why[t][int(i)]}
+        for t, mask in ch.out.items()
+        for i in np.flatnonzero(mask)
+    ]
+    kept = [
+        {k: p[k] for k in ("problem", "table", "columns", "references", "choice", "key", "by") if k in p}
+        for p in ch.problems
+        if p["choice"]
+    ]
+    return Check(src, _report(ch, links, ch.who_is_left_out(), loaded), kept, left_out, loaded)
+
+
+def _report(ch: _Checker, links: list[_Link], who: list[dict], loaded: Loaded | None) -> dict:
+    src = ch.source
+    tables = []
+    for t, raw in ch.db.tables.items():
+        mask = ch.out.get(t)
+        row = {"table": t, "rows": raw.n, "key": ch.key.get(t), "used": t not in ch.no_table}
+        if t in ch.no_table:
+            row |= {"kept": 0, "left_out": raw.n, "belong_to": {}}
+        else:
+            out = int(mask.sum()) if mask is not None else 0
+            row |= {"kept": raw.n - out, "left_out": out, "belong_to": dict(ch.through[t])}
+        tables.append(row)
+    unused = [c for k, c in ch.asked.items() if k not in ch.used]
+    return {
+        "v": 1,
+        "source": src.name,
+        "keys_from": src.keys_from,
+        "inputs": dict(sorted(ch.db.inputs.items())),
+        "ready": loaded is not None,
+        "to_settle": ch.blocked,
+        "files_not_read": src.not_read,
+        "files_not_listed": src.not_listed,
+        "problems": ch.problems,
+        "choices_not_used": unused,
+        "tables": tables,
+        "links": [
+            {
+                "table": k.fk.table,
+                "columns": list(k.fk.columns),
+                "references": k.fk.references,
+                "used": k.unused is None,
+                "reason": k.unused,
+            }
+            for k in links
+        ],
+        "who_is_left_out": who,
+    }
+
+
+# --------------------------------------------------------------------------------------
+# The report in words
+# --------------------------------------------------------------------------------------
+
+
+def problem_text(p: dict) -> str:
+    """One problem as a sentence, with its table, its column and its count."""
+    where, cols = p["table"], " + ".join(p["columns"])
+    if p["problem"] == NO_KEY:
+        return f"{where}: {p['reason']}."
+    if p["problem"] == UNMATCHED_KEY:
+        named = ", ".join(e["value"] for e in p["examples"]) + (", ..." if p["different"] > len(p["examples"]) else "")
+        return f"{where}.{cols} names a row that isn't in {p['references']} in {p['rows']:,} of {_rows(p['of'])} ({named})."
+    odd = [e["value"] for e in p.get("written_as", []) if e["value"]]
+    said = f" Counted as empty: {', '.join(odd)}." if odd else ""
+    return f"{where}.{cols} is empty in {p['rows']:,} of {_rows(p['of'])}.{said}"
+
+
+_DONE = {
+    LEAVE_ROWS_OUT: "those rows are left out",
+    DROP_LINK: "the rows are kept, and the link isn't used",
+    LEARN_MISSING: '"missing" is learned as a state',
+    LEAVE_COLUMN_OUT: "the column isn't learned",
+    LEAVE_TABLE_OUT: "the table is left out",
+}
+
+
+def _cell(v) -> str:
+    """Text of the user's, safe inside a Markdown table."""
+    return re.sub(r"\s+", " ", str(v)).replace("\\", "\\\\").replace("|", "\\|")
+
+
+def render_check(r: dict) -> str:
+    """The first part of ``import-report.md``: files, problems and choices, rows kept, and who is left out."""
+    out = [f"# Your tables: {_cell(r['source'])}", ""]
+    if r["to_settle"]:
+        out += ["**Not ready to learn.** Still to settle:", ""] + [f"- {_cell(x)}" for x in r["to_settle"]] + [""]
+    if r["files_not_listed"]:
+        out += [f"Not in `database.json`, so not read: {_cell(', '.join(r['files_not_listed']))}.", ""]
+    if r["problems"]:
+        out += ["## Problems and choices", "", "| problem | choice | made by |", "|---|---|---|"]
+        for p in r["problems"]:
+            done = (
+                f"its key is {' + '.join(p['key'])}"
+                if p["choice"] == CHOOSE_KEY
+                else _DONE.get(p["choice"], "**to decide**")
+            )
+            out.append(f"| {_cell(problem_text(p))} | {_cell(done)} | {p['by'] or ''} |")
+        out.append("")
+    if r["choices_not_used"]:
+        out += [
+            f"{len(r['choices_not_used'])} of your choices match no problem in these tables, so they did nothing.",
+            "",
+        ]
+    out += [
+        "## Rows kept",
+        "",
+        "| table | kept | left out | of those, they belong to a left-out row of |",
+        "|---|---:|---:|---|",
+    ]
+    for t in r["tables"]:
+        belong = ", ".join(f"{o} ({k:,})" for o, k in t["belong_to"].items())
+        name = t["table"] + ("" if t["used"] else " (left out)")
+        out.append(f"| {_cell(name)} | {t['kept']:,} | {t['left_out']:,} | {_cell(belong)} |")
+    out.append("")
+    unused = [k for k in r["links"] if not k["used"]]
+    if unused:
+        out += ["## Links not used", ""]
+        out += [
+            f"- {_cell(k['table'])}.{_cell(' + '.join(k['columns']))} to {_cell(k['references'])}: {_cell(k['reason'])}"
+            for k in unused
+        ]
+        out.append("")
+    for w in r["who_is_left_out"]:
+        out += [f"## Who is left out of {_cell(w['table'])}", ""]
+        if not w["columns"]:
+            out += ["The table has no column to compare.", ""]
+            continue
+        c = w["columns"][0]
+        out += [f"| {_cell(c['column'])} | left out ({w['left_out']:,}) | kept ({w['kept']:,}) |", "|---|---:|---:|"]
+        out += [f"| {_cell(s['state'])} | {s['left_out']:.0f}% | {s['kept']:.0f}% |" for s in c["states"]]
+        said = (
+            "**A large difference.** Leaving these rows out changes what the model learns."
+            if c["large"]
+            else "Much like the rows kept."
+        )
+        out += ["", f"{said} This is the column where they differ most: {c['points']:.0f} percentage points.", ""]
+    return "\n".join(out)
+
+
+# --------------------------------------------------------------------------------------
+# The run folder
+# --------------------------------------------------------------------------------------
+
+
+def _clear(run: Path) -> None:
+    """Remove what an earlier check wrote, and only that: old tables must not be learned with new choices."""
+    data = run / DATA_FOLDER
+    schema = data / "schema.json"
+    if schema.is_file():
+        types = json.loads(schema.read_text())["types"]
+        for f in [*(f"{t}.csv" for t in types), "labels.json", WARNINGS_FILE, "schema.json"]:
+            (data / f).unlink(missing_ok=True)
+    for f in (CHOICES_FILE, LEFT_OUT_FILE, REPORT_FILE):
+        (run / f).unlink(missing_ok=True)
+    # If this check is stopped here, the folder says so, and can still be used again
+    unfinished = {"v": 1, "ready": False, "to_settle": ["the check didn't finish; run it again"]}
+    (run / CHECK_FILE).write_text(json.dumps(unfinished) + "\n", encoding="utf-8")
+
+
+def check_to_folder(source: str | Path, run: str | Path, choices: str | Path | None = None) -> Check:
+    """:func:`check_data`, with the choices of a file, written to the run folder ``run``.
+
+    ``run`` is new, empty, or the folder of an earlier check, which is replaced. The choices are read first, so
+    ``run``'s own ``choices.json`` can be the file."""
+    src, folder = Path(source).resolve(), Path(run)
+    if folder.resolve() == src or src in folder.resolve().parents:
+        raise NotOurFolder(f"{folder.name}: choose a run folder outside your data, which is never changed")
+    if folder.exists() and (not folder.is_dir() or (any(folder.iterdir()) and not (folder / CHECK_FILE).is_file())):
+        raise NotOurFolder(f"{folder.name}: this isn't an empty folder or an earlier check")
+    done = check_data(source, read_choices(choices) if choices else None)
+    folder.mkdir(parents=True, exist_ok=True)
+    _clear(folder)
+    text = render_check(done.report)
+    if done.loaded:
+        ld, data = done.loaded, folder / DATA_FOLDER
+        write_dataset(data, ld.schema, ld.order, ld.skeleton, ld.values)
+        (data / "labels.json").write_text(json.dumps(ld.labels, indent=2) + "\n", encoding="utf-8")
+        if skipped := skipped_relations(ld):
+            (data / WARNINGS_FILE).write_text(json.dumps(skipped, indent=2) + "\n", encoding="utf-8")
+        text += "\n" + render_import_report(ld)
+    (folder / REPORT_FILE).write_text(text, encoding="utf-8")
+    with open(folder / LEFT_OUT_FILE, "w", newline="", encoding="utf-8") as fh:
+        w = csv.DictWriter(fh, ["table", "row", "key", "reason"])
+        w.writeheader()
+        w.writerows(done.left_out)
+    (folder / CHOICES_FILE).write_text(json.dumps({"v": 1, "choices": done.choices}, indent=2) + "\n", encoding="utf-8")
+    (folder / CHECK_FILE).write_text(json.dumps(done.report, indent=2) + "\n", encoding="utf-8")
+    return done
