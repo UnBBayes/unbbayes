@@ -253,8 +253,8 @@ than `exact`) is flagged `export_fidelity` in its row.
   - A run folder of 0.2.0 has no `links` and is compared as before.
 - **Every answer is checked in logarithms (0.3.0, #3015).** Many strong findings that contradict each other can leave UnBBayes'
   single-precision tables with a wrong answer that looks normal ([#2926](https://github.com/UnBBayes/unbbayes/issues/2926)). The marginals
-  are the check's numbers. When the check can't run, the row has the error `NOT_CHECKED` and no answer. It needs MEBN 1.23.1 or later,
-  which the bridge jar holds.
+  are the check's numbers. When the check can't run, the row has the error `NOT_CHECKED` and no answer. The check needs MEBN 1.23.1 or
+  later, which the bridge jar holds. With a bridge jar from before 0.3.0 the error is `OLD_JAVA_SIDE`.
 - **A failure:** `{"error": {"code": "SSBN_NOT_BUILT", "message": "…"}}` in that model's place, and no difference
   in that row. The error code is `HeadlessMebn.ErrorCode`.
 - **States:** the learned model's states are put in the original's order through `mapping.json` before the

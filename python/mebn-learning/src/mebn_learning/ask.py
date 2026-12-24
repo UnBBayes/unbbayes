@@ -52,6 +52,8 @@ def engine(theory: Path, classpath: str | None = None, java: str | None = None) 
         said = said.removeprefix("error: ")
         if TOO_BIG_TO_CHECK in said:
             return {"built": False, "error": said}
+        if "unknown option --check" in said:
+            said = mtheory.OLD_JAVA_SIDE
         raise NoAnswer(said)
 
     return run

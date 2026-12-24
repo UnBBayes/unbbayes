@@ -2,6 +2,7 @@
 answered by the learner's own exact inference (``ve.py``), and compared with the answer from all rows."""
 
 import json
+import sys
 
 import numpy as np
 import pytest
@@ -385,3 +386,27 @@ def test_names_with_dots_are_written_as_the_export_writes_them(tmp_path):
     call = near.call(q)
     assert call["queries"] == [{"node": identifier("My Table.Kind"), "arguments": ["My_Tablex1"]}]
     json.dumps([near.world(q), call])  # no numpy number in either
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="the stand-in for java is a shell script")
+def test_an_answer_of_a_java_side_that_cannot_check_is_refused(tmp_path):
+    """#3015: the bridge jar of 0.2.0 ignores ``checked`` in a call and doesn't know ``--check``."""
+    java = tmp_path / "java"
+    answer = {"states": ["a", "b"], "marginals": [0.5, 0.5]}
+
+    def says(line, code=0):
+        java.write_text(f"#!/bin/sh\n{line}\nexit {code}\n")
+        java.chmod(0o755)
+
+    runner = compare.headless_runner(classpath="old.jar.dir", java=str(java))
+    says(f"echo '{json.dumps({'answers': [answer]})}'")
+    error = compare._answer(runner(tmp_path / "learned.ubf", {}))["error"]
+    assert error["code"] == "OLD_JAVA_SIDE" and "setup-java" in error["message"]
+    assert error["code"] not in compare.TOO_LARGE  # else the question is asked again with fewer rows
+    says(f"echo '{json.dumps({'answers': [{**answer, 'doubleMarginals': [0.25, 0.75]}]})}'")
+    assert compare._answer(runner(tmp_path / "learned.ubf", {}))["marginals"] == [0.25, 0.75]
+
+    says("echo 'error: unknown option --check' >&2", 2)
+    run = ask.engine(tmp_path / "theory.json", classpath="old.jar.dir", java=str(java))
+    with pytest.raises(ask.NoAnswer, match="setup-java"):
+        run({"states": {"values": {}}}, "A.x", "Ax0")

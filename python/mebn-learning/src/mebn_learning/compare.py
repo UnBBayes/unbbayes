@@ -441,9 +441,13 @@ def headless_runner(
             tail = (p.stderr.strip().splitlines() or [f"exit {p.returncode}"])[-1]
             return {"error": {"code": "NO_OUTPUT", "message": tail}}
         try:
-            return json.loads(out.splitlines()[-1])
+            result = json.loads(out.splitlines()[-1])
         except ValueError:
             return {"error": {"code": "BAD_OUTPUT", "message": out[-200:]}}
+        if "error" not in result and any("doubleMarginals" not in a for a in result["answers"]):
+            # it doesn't know "checked" and ignored it. Not in TOO_LARGE: fewer rows wouldn't help
+            return {"error": {"code": "OLD_JAVA_SIDE", "message": f"no answer: {mtheory.OLD_JAVA_SIDE}"}}
+        return result
 
     return run
 
