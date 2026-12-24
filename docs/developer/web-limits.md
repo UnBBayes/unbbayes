@@ -88,7 +88,7 @@ and `Deprecation` when the grace period began. After it:
 **If you run the server:** set `unbbayes.web.auth.legacy-grace-end` when you turn sign-in on, to a date and time with its offset, for example
 `2030-01-31T00:00:00Z`. Check the year: with a date in the past the links stop at once, and the server warns in
 its log at each start, with the date from which unclaimed networks are deleted. Moving the date later opens the links
-again, but not those of networks already deleted. Without a date the links work for ever, and the server's log says so at each start. With sign-in off the setting does nothing.
+again, but not those of networks already deleted: [how to bring them back](web-hosting.md#turning-sign-in-on-check-the-end-date). Without a date the links work for ever, and the server's log says so at each start. With sign-in off the setting does nothing.
 
 ## More about the limits
 
