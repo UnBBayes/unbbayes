@@ -167,6 +167,30 @@ def test_a_path_to_another_column_of_the_same_rows_is_not_an_equal_path(tmp_path
     }
 
 
+def test_every_other_path_is_named_when_there_are_several(tmp_path):
+    folder = tables(tmp_path / "tables")
+    lines = (folder / "Report.csv").read_text().splitlines()
+    at = lines[0].split(",").index("region")
+    # a third way from a report to the same region
+    (folder / "Report.csv").write_text(
+        "\n".join([lines[0] + ",place", *(f"{x},{x.split(',')[at]}" for x in lines[1:])])
+    )
+    spec = json.loads((folder / "database.json").read_text())
+    spec["foreign_keys"].append({"table": "Report", "columns": ["place"], "references": "Region"})
+    (folder / "database.json").write_text(json.dumps(spec))
+    done = owndata.check_data(folder)
+    path = [{"fk": "Report.region", "fwd": True}]
+    family = {"arcs": [{"attr": "Region.Terrain", "path": path, "probability": 0.25}]}
+    family["map"] = {"features": [{"attr": "Region.Terrain", "path": path}]}
+    t = heldout.Tables(done.db, done.links, done.loaded)
+    ((key, said),) = learndata.arc_supports(t, {"families": {"Report.Seen": family}}).items()
+    assert sorted(said["same_rows"]) == [["Report.object", "Object.region"], ["Report.place"]]
+    line = learndata._equal_paths([{"child": key[0], "parent": key[1], "links": list(key[2]), **said}])[-1]
+    assert "the model has it, over Report.region." in line
+    other = line.split("It could also go ")[1].rstrip(".").split("; or ")
+    assert sorted(other) == ["over Report.object and Object.region", "over Report.place"]
+
+
 @pytest.mark.parametrize(
     "arc, said",
     [
