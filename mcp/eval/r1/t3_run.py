@@ -93,14 +93,14 @@ def clean_spec(spec):
 def no_tools(item, model, result):
     prompt = run_eval.build_prompt({"desc": item.spec, "queries": item.queries}, "direct")
     result.transcript.append({"role": "user", "text": prompt})
-    result.text = arms.Arm.ask(model, [{"role": "user", "content": prompt}], result).text
+    result.text = arms.Arm.ask(model, [{"role": "user", "content": prompt}], result, one_prompt=True).text
     result.answer = read_answers(result.text, item.queries)
 
 
 def knowledge(item, model, result, workdir, client_factory):
     prompt = run_eval.build_prompt({"desc": item.spec}, "knowledge")
     result.transcript.append({"role": "user", "text": prompt})
-    result.text = arms.Arm.ask(model, [{"role": "user", "content": prompt}], result).text
+    result.text = arms.Arm.ask(model, [{"role": "user", "content": prompt}], result, one_prompt=True).text
     spec = run_eval.last_json(result.text, "nodes")
     if spec is None or not clean_spec(spec)["nodes"]:
         return
@@ -131,10 +131,13 @@ def run(arm, item, model, workdir, client_factory=arms.McpClient):
     os.makedirs(workdir, exist_ok=True)
     result = T3Result(arm=arm, item=item.id)
     start = time.time()
-    if arm == "no-tools":
-        no_tools(item, model, result)
-    else:
-        knowledge(item, model, result, workdir, client_factory)
+    try:
+        if arm == "no-tools":
+            no_tools(item, model, result)
+        else:
+            knowledge(item, model, result, workdir, client_factory)
+    except arms.Overflow:
+        result.answer, result.failure = None, "context"
     result.seconds = time.time() - start
     if result.answer is None and result.failure is None:
         result.failure = "parse"

@@ -13,6 +13,7 @@ mcp-no-describe, pgmpy-code-no-repair. The last two read the third secondary bul
 describe_network; zero against one repair round") as: the mcp arm without that tool, and the code arm with zero
 repair rounds instead of one. A test compares this list with the preregistration.
 """
+import itertools
 import json
 import math
 import os
@@ -46,22 +47,31 @@ SECONDARY = ("stdlib-code", "mcp-min", "mcp-no-describe", "pgmpy-code-no-repair"
 
 def structure_text(spec, tables=False):
     """A network for a T1 or T2 prompt: one line per variable with its states and parents. With `tables`, each
-    variable's rows follow, with only the parents' states and the probabilities (ROWS says how to read them)."""
+    variable's table follows, as TABLES explains it to the model: one line per combination of the parents but the last,
+    holding a row for each state of the last one. With a line per row, 12 of the 42 T1 networks do not fit (#2853)."""
+    def number(x):
+        return ("%g" % x).removeprefix("0")
     lines = []
     for n in spec["nodes"]:
         described = n.get("description") and n["description"] != n["name"]
         lines.append("- %s%s: states %s%s" % (n["name"], " (%s)" % n["description"] if described else "",
                                               ", ".join(n["states"]),
                                               "; parents " + ", ".join(n["parents"]) if n["parents"] else ""))
-        for row in n["cpt"] if tables else ():
-            given = " ".join(row["given"][p] for p in n["parents"])
-            lines.append("  %s%s" % (given + ": " if given else "", " ".join("%g" % x for x in row["p"])))
+        if not tables:
+            continue
+        rows = {tuple(r["given"][p] for p in n["parents"]): " ".join(number(x) for x in r["p"]) for r in n["cpt"]}
+        states = [next(m["states"] for m in spec["nodes"] if m["name"] == p) for p in n["parents"]]
+        for first in itertools.product(*states[:-1]):
+            cells = [rows[first + (last,)] for last in states[-1]] if states else [rows[()]]
+            lines.append((" ".join(first) + ": " if first else "") + " | ".join(cells))
     return "\n".join(lines)
 
 
-ROWS = ("Under each variable is its conditional probability table, one row per line: the states of its parents, in the "
-        "order the parents are listed, then a colon, then the probability of each of its own states, in the order "
-        "listed. A variable without parents has one row, with no colon.")
+TABLES = ("Under each variable is its conditional probability table. A group of numbers has the probability of each of the "
+          "variable's states, in the order they are listed. A variable without parents has one group. With one parent, "
+          "there is one group for each state of the parent, in the order listed, separated by |. With more parents, each "
+          "line starts with the states of all parents but the last, in the order the parents are listed, then a colon, "
+          "then one group for each state of the last parent, separated by |.")
 
 
 def problog_text(spec):
@@ -131,6 +141,7 @@ class Reply:
 
     stop: why the reply ended ("stop"; "length", "context", "bad-tool-call" or "refusal" when it was cut short, see
     models.py). raw: the provider's own form of the reply, which the arms hand back unchanged on the next request.
+    fits: the context has room for this prompt and a reply of the full length allowed.
     """
     text: str = ""
     tool_calls: list = field(default_factory=list)
@@ -141,6 +152,11 @@ class Reply:
     raw: object = None
     served_model: str = None
     usage: dict = None
+    fits: bool = True
+
+
+class Overflow(Exception):
+    """The prompt does not fit the model's context: the failure `context`, scored as wrong."""
 
 
 class StubModel:
@@ -164,7 +180,8 @@ class ArmResult:
     item: str
     answer: list = None         # probabilities in the order of the item's states, or None (unparsed)
     text: str = ""
-    failure: str = None         # None, "parse" (no readable answer), "exec" (code failed), "tool" (tool error, unrecovered)
+    failure: str = None         # None, "parse" (no readable answer), "exec" (code failed), "tool" (tool error, unrecovered),
+                                # "context" (the prompt does not fit)
     tool_calls: int = 0
     repairs: int = 0
     input_tokens: int = 0
@@ -196,7 +213,10 @@ class Arm:
         os.makedirs(workdir, exist_ok=True)
         result = ArmResult(arm=self.name, item=item.id)
         start = time.time()
-        self.execute(item, model, workdir, result)
+        try:
+            self.execute(item, model, workdir, result)
+        except Overflow:
+            result.answer, result.failure = None, "context"
         result.seconds = time.time() - start
         if result.answer is None and result.failure is None:
             result.failure = "parse"
@@ -206,11 +226,15 @@ class Arm:
         raise NotImplementedError
 
     @staticmethod
-    def ask(model, messages, result, tools=None):
+    def ask(model, messages, result, tools=None, one_prompt=False):
+        """One request. Raises Overflow when the prompt does not fit. An arm with a single prompt (`one_prompt`) also needs
+        room for a reply of the full length: an answer that happened to be short does not make a network fit."""
         reply = model.chat(messages, tools)
         result.input_tokens += reply.input_tokens
         result.output_tokens += reply.output_tokens
         result.transcript.append({"role": "assistant", "text": reply.text, "tool_calls": reply.tool_calls})
+        if reply.stop == "context" or (one_prompt and not reply.fits):
+            raise Overflow()
         return reply
 
     @staticmethod
@@ -225,9 +249,9 @@ class NoTools(Arm):
     def execute(self, item, model, workdir, result):
         prompt = ("Here is a Bayesian network. %s\n\n%s\n\n"
                   "Compute the exact posterior %s. Work it out yourself; do not write code. %s"
-                  % (ROWS, structure_text(item.spec, tables=True), item.question(), ANSWER_FORMAT))
+                  % (TABLES, structure_text(item.spec, tables=True), item.question(), ANSWER_FORMAT))
         result.transcript.append({"role": "user", "text": prompt})
-        reply = self.ask(model, [{"role": "user", "content": prompt}], result)
+        reply = self.ask(model, [{"role": "user", "content": prompt}], result, one_prompt=True)
         result.text = reply.text
         result.answer = self.read_answer(reply.text, item)
 
@@ -300,8 +324,8 @@ class PgmpyCode(CodeArm):
     def prompt(self, item):
         return ("Here are the variables of a Bayesian network, with their states and parents:\n\n%s\n\n"
                 "The whole network, with every conditional probability table, is in the file network.bif in the "
-                "working directory. Python 3 with pgmpy is installed. Write a complete Python program that computes the exact posterior %s and prints only "
-                "the JSON object {\"p\": {\"<state>\": <probability>, ...}}. Reply with the program in one "
+                "working directory. Python 3 with pgmpy is installed. Write a complete Python program that computes the "
+                "exact posterior %s and prints only the JSON object {\"p\": {\"<state>\": <probability>, ...}}. Reply with the program in one "
                 "```python block." % (structure_text(item.spec), item.question()))
 
 
@@ -327,8 +351,8 @@ class StdlibCode(CodeArm):
                 "working directory: {\"nodes\": [{\"name\": \"<variable>\", \"states\": [\"<state>\", ...], "
                 "\"parents\": [\"<variable>\", ...], \"cpt\": [{\"given\": {\"<parent>\": \"<state>\", ...}, "
                 "\"p\": [<one probability per state, in the order of states>]}, ...]}, ...]}. \"cpt\" has one row for "
-                "every combination of the parents' states. Write a complete Python 3 program, standard library only, that computes the exact posterior %s "
-                "and prints only the JSON object {\"p\": {\"<state>\": <probability>, ...}}. "
+                "every combination of the parents' states. Write a complete Python 3 program, standard library only, "
+                "that computes the exact posterior %s and prints only the JSON object {\"p\": {\"<state>\": <probability>, ...}}. "
                 "Reply with the program in one ```python block." % (structure_text(item.spec), item.question()))
 
 
