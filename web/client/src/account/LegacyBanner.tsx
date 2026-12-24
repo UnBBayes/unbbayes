@@ -89,7 +89,7 @@ export function LegacyBanner({ messages, networkId, name, ends, claimBy, asking,
   );
 }
 
-interface ClaimDialogProps {
+export interface ClaimDialogProps {
   messages: Messages;
   networkId: string;
   name: string;
@@ -99,7 +99,7 @@ interface ClaimDialogProps {
 }
 
 /** Asks before claiming, because it closes the link for whoever else uses it. */
-function ClaimDialog({ messages, networkId, name, fetcher, onClaimed, onClose }: ClaimDialogProps) {
+export function ClaimDialog({ messages, networkId, name, fetcher, onClaimed, onClose }: ClaimDialogProps) {
   const { explain } = useAccount();
   const words = messages.account;
   const [busy, setBusy] = useState(false);

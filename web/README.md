@@ -125,7 +125,7 @@ issue #525). Phase 1, the service, is tracked in #715.
     (`DELETE`). An open editor follows at once: with a new role it connects again (1013), and without access it closes
     (4403). **Neither revokes a link they still have:** with it
     they can join again, with the link's role, so revoke that first.
-    `GET /api/v1/networks` lists the networks one owns and has joined, the latter with a `role`; `?scope=mine` or `shared`
+    `GET /api/v1/networks` lists the networks one owns and has joined, the latter with a `role` and the owner's `by` and `byProviders`; `?scope=mine` or `shared`
     asks for one of the two. With `?deleted=true` one's own deleted networks that can still be restored come after them, each
     with `deletedAt` and `restorableUntil`; a guest gets theirs too, on `/api/networks` (#3434).
 

@@ -155,6 +155,30 @@ export interface AccountMessages {
   claimToShare: string;
   addressOpens: (until: string | null) => string;
   copyAddress: string;
+  /** The start page's lists. The dates are given as they are, and `when` as words such as "2 hours ago". */
+  networksLabel: string;
+  myNetworks: string;
+  sharedWithMe: string;
+  galleryTab: string;
+  beforeAccounts: string;
+  searchNetworks: string;
+  noneFound: string;
+  showMore: string;
+  edited: (when: string) => string;
+  /** `shared`: somebody joined it, or a link of it works. */
+  deleteAsk: (name: string, days: number, shared: boolean) => string;
+  deletedRow: (when: string, gone: Date) => string;
+  deletedOn: (at: Date) => string;
+  networksFailed: string;
+  openedHere: string;
+  openedOn: (at: Date) => string;
+  onlyThisBrowser: string;
+  clearList: string;
+  clearAsk: string;
+  clear: string;
+  noNetworks: string;
+  browseGallery: string;
+  nothingShared: string;
   /** For somebody who may only view the network. */
   viewOnly: string;
   viewOnlyWhy: string;
@@ -331,6 +355,35 @@ const en: AccountMessages = {
   claimToShare: 'Claim this network first to share it.',
   addressOpens: (until) => `Anyone with the address can open this network${until ? ` until ${until}` : ''}.`,
   copyAddress: 'Copy the address',
+  networksLabel: 'Networks',
+  myNetworks: 'My networks',
+  sharedWithMe: 'Shared with me',
+  galleryTab: 'Gallery',
+  beforeAccounts: 'made before accounts',
+  searchNetworks: 'Search my networks',
+  noneFound: 'No network has that in its name.',
+  showMore: 'Show more',
+  edited: (when) => `edited ${when}`,
+  deleteAsk: (name, days, shared) =>
+    [
+      `Delete "${name}"?`,
+      days > 0 ? `You can restore it for ${days} ${days === 1 ? 'day' : 'days'}.` : "It can't be undone.",
+      shared && "The people you shared it with can't open it any more.",
+    ]
+      .filter(Boolean)
+      .join(' '),
+  deletedRow: (when, gone) => `deleted ${when}, gone on ${dayOf(gone, 'en')}`,
+  deletedOn: (at) => `Deleted on ${dayOf(at, 'en')}`,
+  networksFailed: "We couldn't load your networks.",
+  openedHere: 'Opened in this browser',
+  openedOn: (at) => `opened ${dayOf(at, 'en')}, by link`,
+  onlyThisBrowser: 'Only this browser knows this list.',
+  clearList: 'Clear list…',
+  clearAsk: 'Clear this list? The networks stay. To open one again, you need its link.',
+  clear: 'Clear',
+  noNetworks: 'No networks yet.',
+  browseGallery: 'Browse the gallery',
+  nothingShared: 'Nothing shared with you yet. When someone shares a network, open its link and choose Join.',
   viewOnly: 'View only',
   viewOnlyWhy: 'You can view this network, not change it. To try evidence, open a copy.',
   openCopy: 'Open a copy',
@@ -524,6 +577,35 @@ const pt: AccountMessages = {
   claimToShare: 'Reivindique esta rede antes de compartilhá-la.',
   addressOpens: (until) => `Quem tiver o endereço pode abrir esta rede${until ? ` até ${until}` : ''}.`,
   copyAddress: 'Copiar o endereço',
+  networksLabel: 'Redes',
+  myNetworks: 'Minhas redes',
+  sharedWithMe: 'Compartilhadas comigo',
+  galleryTab: 'Galeria',
+  beforeAccounts: 'de antes das contas',
+  searchNetworks: 'Buscar nas minhas redes',
+  noneFound: 'Nenhuma rede tem isso no nome.',
+  showMore: 'Mostrar mais',
+  edited: (when) => `editada ${when}`,
+  deleteAsk: (name, days, shared) =>
+    [
+      `Excluir "${name}"?`,
+      days > 0 ? `Você pode restaurá-la por ${days} ${days === 1 ? 'dia' : 'dias'}.` : 'Não é possível desfazer.',
+      shared && 'As pessoas com quem você a compartilhou não conseguem mais abri-la.',
+    ]
+      .filter(Boolean)
+      .join(' '),
+  deletedRow: (when, gone) => `excluída ${when}, some em ${dayOf(gone, 'pt-BR')}`,
+  deletedOn: (at) => `Excluída em ${dayOf(at, 'pt-BR')}`,
+  networksFailed: 'Não foi possível carregar suas redes.',
+  openedHere: 'Abertas neste navegador',
+  openedOn: (at) => `aberta em ${dayOf(at, 'pt-BR')}, por link`,
+  onlyThisBrowser: 'Só este navegador conhece esta lista.',
+  clearList: 'Limpar lista…',
+  clearAsk: 'Limpar esta lista? As redes continuam existindo. Para abrir uma de novo, você precisa do link dela.',
+  clear: 'Limpar',
+  noNetworks: 'Nenhuma rede ainda.',
+  browseGallery: 'Ver a galeria',
+  nothingShared: 'Nada foi compartilhado com você ainda. Quando alguém compartilhar uma rede, abra o link e escolha Participar.',
   viewOnly: 'Só leitura',
   viewOnlyWhy: 'Você pode ver esta rede, mas não mudá-la. Para testar evidências, abra uma cópia.',
   openCopy: 'Abrir uma cópia',
