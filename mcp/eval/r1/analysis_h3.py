@@ -5,14 +5,17 @@
 
 Four paired Wilcoxon signed-rank tests per model, one-sided: output tokens and wall time, `mcp` against `pgmpy-code` and against
 `problog`, on the T1 questions, with Holm's correction over the four. H3 holds if all four are passed in the main result, by network,
-and on the questions that both arms got right, and `mcp`'s median difference is below zero in each (NEEDED).
+on the questions that both arms got right, and with the timeouts of `mcp` against it, and `mcp`'s median difference is below zero in
+each (NEEDED).
 
 - One value per question and arm: the median of its runs that weren't excluded (a closed model has three; of an open model only
   the run at temperature 0 counts, as in H1 and H2). A question without such a run in one of the two arms leaves that pair, and is counted.
 - A failed run, or a reply cut off at a limit, counts with the tokens and the time it used: the user paid for them. A failure can also be
   cheap, hence the version with the questions that both arms got right in every run (BOTH_RIGHT).
 - A timeout or an outage is an excluded run (section 7) and has no time and no tokens. The slowest runs of `mcp` would drop out, so in
-  one version (AGAINST_MCP) every question with an excluded run of `mcp` counts as if `mcp` had lost it by the most.
+  one version (AGAINST_MCP) every question where a run of `mcp` was excluded for time counts as if `mcp` had lost it by the most, whatever
+  the other arm did. An outage isn't the arm's fault and stays left out. So does a question where only the other arm ran out of time,
+  although `mcp` was faster there: that makes H3 harder to pass.
 - Questions about one network are not independent, and the test per question then finds a difference too often: without a real one, in
   up to 19% of simulated studies instead of 5%. So one version has one value per network, the median of its differences (BY_NETWORK).
 - The test weighs how large a difference is. It can be passed with large savings on fewer than half of the questions, so the report gives
@@ -33,8 +36,8 @@ MEASURES = {"output tokens": "output_tokens", "wall time": "seconds"}
 OTHERS = ("pgmpy-code", "problog")
 TESTS = tuple((m, o) for m in MEASURES for o in OTHERS)
 MAIN, BY_NETWORK = mixed.MAIN, analysis_h1.BY_NETWORK
-BOTH_RIGHT, AGAINST_MCP = "questions both arms got right", "excluded runs of mcp against it"
-NEEDED = (MAIN, BY_NETWORK, BOTH_RIGHT)
+BOTH_RIGHT, AGAINST_MCP = "questions both arms got right", "timeouts of mcp against it"
+NEEDED = (MAIN, BY_NETWORK, BOTH_RIGHT, AGAINST_MCP)
 NOT_TYPICAL = "; on the typical question mcp isn't lower"
 
 
@@ -81,9 +84,14 @@ def signed_rank(differences):
     return float(stats.wilcoxon([x if math.isfinite(x) else largest for x in d], alternative="less").pvalue)
 
 
+def for_time(reason):
+    """Whether a run was excluded because it, or the MCP server, took too long. Any other reason is an outage."""
+    return bool(re.search(r"time(d )?out|did not answer", reason, re.I))
+
+
 def h3(lines, both_right=False, by_network=False, against_mcp=False):
     """The four tests on these lines."""
-    lost = {l["item"] for l in counting(lines) if l["arm"] == "mcp" and l.get("excluded")} if against_mcp else set()
+    lost = {l["item"] for l in counting(lines) if l["arm"] == "mcp" and for_time(l.get("excluded") or "")} if against_mcp else set()
     tests = {}
     for measure, other in TESTS:
         paired = pairs(lines, MEASURES[measure], other, both_right)
@@ -100,7 +108,7 @@ def h3(lines, both_right=False, by_network=False, against_mcp=False):
 def excluded(lines, arm):
     """How many runs of an arm were excluded, and how many of them for time: a slow run that is taken out makes its arm look faster."""
     reasons = [l["excluded"] for l in counting(lines) if l["arm"] == arm and l.get("excluded")]
-    return {"runs": len(reasons), "for time": sum(bool(re.search(r"time(d )?out|did not answer", r, re.I)) for r in reasons)}
+    return {"runs": len(reasons), "for time": sum(map(for_time, reasons))}
 
 
 def typical(version, test):
