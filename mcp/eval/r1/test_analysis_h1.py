@@ -75,6 +75,34 @@ class H1(unittest.TestCase):
         own = [l["correct"] for l in lines if l["arm"] == "problog" and l["item"] not in wide]
         self.assertEqual(r["own_limits"], {"problog": {"n": len(own), "observed": sum(own) / len(own)}})
 
+    def test_the_test_by_network(self):
+        r = analysis_h1.network_test([0.1, -0.1, 0.0, 0.2])                 # by hand: mean 0.05, standard error 0.0645
+        self.assertAlmostEqual(r["difference"], 0.05)
+        self.assertAlmostEqual(r["p"], 0.2475, places=3)                    # t = 0.7746 with 3 degrees of freedom
+        self.assertAlmostEqual(r["lower95"], -0.1019, places=3)
+        for equal, margin, passed in ((0.0, 0.03, True), (0.0, 0.0, False), (-0.03, 0.03, False), (0.1, 0.0, True)):
+            self.assertEqual(analysis_h1.network_test([equal] * 42, margin)["p"] < 0.025, passed, (equal, margin))
+
+    def test_an_mcp_that_fails_on_whole_networks(self):
+        """mcp fails all the questions of two networks, code fails 15 questions of 15 other networks: the main test takes the
+        ten failures as ten pieces of evidence and is passed, the test by network isn't."""
+        lines = made_up({"no-tools": 0.4, "mcp": 1.0, "pgmpy-code": 1.0})
+        nets, first = sorted({l["network"] for l in lines}), {}
+        for l in lines:
+            first.setdefault(l["network"], l["item"])
+        spread = {first[net] for net in nets[1:16]}
+        out = [dict(l, correct=False) if (l["arm"] == "mcp" and l["network"] in (nets[0], nets[20]))
+               or (l["arm"] == "pgmpy-code" and l["item"] in spread) else l for l in lines]
+        r = analysis_h1.report(out)
+        main, nets_only = r["versions"]["main"], r["versions"]["by network"]
+        self.assertAlmostEqual(nets_only["against_code"]["difference"], 5 / 210)
+        self.assertEqual((nets_only["against_code"]["networks"], nets_only["n"]["mcp"]), (42, 210))
+        self.assertTrue(main["passed"]["not_worse_than_code"])
+        self.assertFalse(nets_only["passed"]["not_worse_than_code"])
+        self.assertTrue(nets_only["passed"]["better_than_no_tools"])
+        self.assertIn("by network", r["verdict"]["not_worse_than_code"])
+        self.assertTrue(r["h1_holds"])                                      # reported beside it: the rule doesn't change
+
     def test_no_report_before_a_models_last_run(self):
         lines = made_up({"no-tools": 0.4, "mcp": 1.0, "pgmpy-code": 1.0})
         with self.assertRaisesRegex(results.ResultError, "mcp has no line yet for 1 of its 210"):
