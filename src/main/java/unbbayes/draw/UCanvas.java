@@ -1241,6 +1241,22 @@ public class UCanvas extends JLayeredPane implements MouseMotionListener,
 	}
 
 	/**
+	 * Turns an arc: the parent becomes the child. This canvas has no undo history and checks nothing; the network editor
+	 * overrides it (issue #3483).
+	 *
+	 * @param edge the arc to turn
+	 */
+	public void turnArc(Edge edge) {
+		edge.changeDirection();
+		update();
+	}
+
+	/** True if arcs can be turned now; the network editor says no while the network is compiled. */
+	public boolean isArcTurnEnabled() {
+		return true;
+	}
+
+	/**
 	 * @return the controller
 	 */
 	public NetworkController getController() {

@@ -373,11 +373,11 @@ public class UShapeLine extends UShape implements IEdgeHolderShape {
 							return;
 						}
 						Debug.println(getClass(), "Inverting Edge " + edge);
-						edge.changeDirection();
-						getCanvas().update();
+						getCanvas().turnArc(edge);
 						update();
 					}
 				});
+				invertEdgeItem.setEnabled(getCanvas().isArcTurnEnabled());
 				popupLine.add(invertEdgeItem);
 			}
 
