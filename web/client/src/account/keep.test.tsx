@@ -190,6 +190,15 @@ describe('keeping the networks from before the sign-in (#1348)', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
+  it('has the focus also when nothing is chosen, so Escape closes it', async () => {
+    home(server([BLANK]).fetcher);
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByRole<HTMLButtonElement>('button', { name: /^Keep/ }).disabled).toBe(true);
+    expect(document.activeElement).toBe(within(dialog).getByRole('button', { name: 'Not now' }));
+    fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
   it('reads in Portuguese', async () => {
     home(server([ASIA]).fetcher, DONE, 'pt');
     const dialog = await screen.findByRole('dialog', { name: 'Manter as redes que você criou aqui?' });

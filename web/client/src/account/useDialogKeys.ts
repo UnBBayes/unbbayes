@@ -1,13 +1,15 @@
 // The keyboard in the account's dialogs: Tab stays inside, Escape closes, and the focus goes back to where it was.
 import { useLayoutEffect, useRef, type KeyboardEvent, type RefObject } from 'react';
 
-/** @param first selects what gets the focus when the dialog opens; the first button if there is no such element */
+/** @param first selects what gets the focus when the dialog opens; the first button if there is none that is enabled */
 export function useDialogKeys(first: string, onClose: () => void): { frame: RefObject<HTMLDivElement | null>; onKeyDown: (event: KeyboardEvent) => void } {
   const frame = useRef<HTMLDivElement>(null);
   // before the dialog is painted, so that no key pressed once it shows is missed
   useLayoutEffect(() => {
     const opener = document.activeElement as HTMLElement | null;
-    (frame.current?.querySelector<HTMLElement>(first) ?? frame.current?.querySelector<HTMLElement>('button'))?.focus();
+    // a disabled one can't take the focus, and without the focus in the dialog Escape would not reach it
+    const enabled = (selector: string) => [...(frame.current?.querySelectorAll<HTMLElement>(selector) ?? [])].find((e) => !e.matches(':disabled'));
+    (enabled(first) ?? enabled('button'))?.focus();
     return () => opener?.focus?.();
     // only when it opens
     // eslint-disable-next-line react-hooks/exhaustive-deps
