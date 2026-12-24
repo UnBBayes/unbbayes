@@ -15,9 +15,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.CompletionStage;
-import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Collectors;
@@ -110,13 +107,13 @@ class NetworkAccessTest {
 			return body.getString("id");
 		}
 
-		Socket open(String id) {
+		TestSocket open(String id) {
 			// with sign-in on the author is ignored, even a reserved one
 			return open(id, "admin");
 		}
 
-		Socket open(String id, String author) {
-			Socket socket = new Socket();
+		TestSocket open(String id, String author) {
+			TestSocket socket = new TestSocket();
 			WebSocket.Builder builder = http.newWebSocketBuilder().header("Origin", "http://localhost")
 					.header("X-Forwarded-For", address);
 			if (!cookies.isEmpty()) {
@@ -125,50 +122,6 @@ class NetworkAccessTest {
 			socket.ws = builder.buildAsync(URI.create(base.replace("http", "ws") + "/ws/networks/" + id
 					+ "?author=" + author), socket).join();
 			return socket;
-		}
-	}
-
-	private static final class Socket implements WebSocket.Listener {
-		final LinkedBlockingQueue<JSONObject> messages = new LinkedBlockingQueue<>();
-		final CompletableFuture<Integer> closed = new CompletableFuture<>();
-		private final StringBuilder text = new StringBuilder();
-		WebSocket ws;
-
-		@Override
-		public CompletionStage<?> onText(WebSocket socket, CharSequence data, boolean last) {
-			text.append(data);
-			if (last) {
-				messages.add(new JSONObject(text.toString()));
-				text.setLength(0);
-			}
-			socket.request(1);
-			return null;
-		}
-
-		@Override
-		public CompletionStage<?> onClose(WebSocket socket, int code, String reason) {
-			closed.complete(code);
-			return null;
-		}
-
-		JSONObject next(String type) throws Exception {
-			for (;;) {
-				JSONObject message = messages.poll(20, TimeUnit.SECONDS);
-				assertTrue(message != null, "no " + type + " message");
-				if (type.equals(message.getString("type"))) {
-					return message;
-				}
-			}
-		}
-
-		void op(String action, String args) {
-			op(action, args, null);
-		}
-
-		void op(String action, String args, String ownerToken) {
-			ws.sendText(new JSONObject().put("type", "op").put("clientOpId", UUID.randomUUID().toString())
-					.put("baseVersion", 0).put("action", action).put("args", new JSONObject(args))
-					.put("ownerToken", ownerToken).toString(), true).join();
 		}
 	}
 
@@ -336,7 +289,7 @@ class NetworkAccessTest {
 			assertEquals(4403, stranger.open(hidden).closed.get(20, TimeUnit.SECONDS));
 			assertEquals(4401, new Browser().open(hidden).closed.get(20, TimeUnit.SECONDS));
 		}
-		Socket socket = owner.open(id);
+		TestSocket socket = owner.open(id);
 		socket.next("ready");
 		socket.op("add_node", "{\"name\":\"A\",\"states\":[\"x\",\"y\"]}");
 		socket.next("accepted");
@@ -351,7 +304,7 @@ class NetworkAccessTest {
 		owner.signIn();
 		String id = owner.create();
 		String other = new Browser().signIn();
-		Socket socket = owner.open(id);
+		TestSocket socket = owner.open(id);
 		socket.next("ready");
 		SERVER.context.getBean(org.springframework.jdbc.core.JdbcTemplate.class)
 				.update("update network set owner_user_id = ?::uuid where id = ?", other, id);
@@ -364,7 +317,7 @@ class NetworkAccessTest {
 	@Test
 	void renamingALegacyNetworkOverASocketIsRefusedAndTheSocketStaysOpen() throws Exception {
 		String id = legacy();
-		Socket socket = new Browser().open(id);
+		TestSocket socket = new Browser().open(id);
 		socket.next("ready");
 		socket.op("rename_network", "{\"name\":\"Taken\"}");
 		assertEquals("not_owner", socket.next("rejected").getJSONObject("error").getString("code"));
@@ -379,9 +332,9 @@ class NetworkAccessTest {
 	void theOwnerTokensHolderRenamesALegacyNetworkOverASocket() throws Exception {
 		String id = legacy();
 		String token = networks.issueOwnerToken(id);
-		Socket other = new Browser().open(id);
+		TestSocket other = new Browser().open(id);
 		assertTrue(other.next("ready").getBoolean("renameNeedsToken"));
-		Socket maker = new Browser().open(id);
+		TestSocket maker = new Browser().open(id);
 		assertTrue(maker.next("ready").getBoolean("renameNeedsToken"), "the server cannot know yet who holds the token");
 		maker.op("rename_network", "{\"name\":\"Wrong\"}", "not-the-token");
 		assertEquals("not_owner", maker.next("rejected").getJSONObject("error").getString("code"));
@@ -398,11 +351,11 @@ class NetworkAccessTest {
 
 		Browser ana = new Browser();
 		ana.signIn();
-		Socket own = ana.open(ana.create());
+		TestSocket own = ana.open(ana.create());
 		assertFalse(own.next("ready").has("renameNeedsToken"));
 		own.op("rename_network", "{\"name\":\"Mine too\"}");
 		own.next("accepted");
-		for (Socket socket : List.of(other, maker, own)) {
+		for (TestSocket socket : List.of(other, maker, own)) {
 			socket.ws.abort();
 		}
 	}
@@ -417,7 +370,7 @@ class NetworkAccessTest {
 				{ "batch", "{\"actions\":[{\"action\":\"new_network\",\"args\":{\"name\":\"Taken\"}}]}" } };
 		String old = legacy();
 		String own = ana.create();
-		for (Socket socket : List.of(new Browser().open(old), ana.open(own))) {
+		for (TestSocket socket : List.of(new Browser().open(old), ana.open(own))) {
 			socket.next("ready");
 			socket.op("add_node", "{\"name\":\"A\",\"states\":[\"x\",\"y\"]}");
 			socket.next("accepted");
@@ -471,7 +424,7 @@ class NetworkAccessTest {
 
 			// a legacy network is as before: anyone with the id renames it, by REST and over a socket
 			assertEquals(200, anyone.json("PATCH", "/api/v1/networks/" + old, "{\"name\":\"Older\"}").statusCode());
-			Socket socket = anyone.open(old, "web-1");
+			TestSocket socket = anyone.open(old, "web-1");
 			socket.next("ready");
 			socket.op("rename_network", "{\"name\":\"Oldest\"}");
 			socket.next("accepted");

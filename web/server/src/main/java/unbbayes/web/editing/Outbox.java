@@ -56,7 +56,7 @@ final class Outbox {
 	 *                        so the limit bounds only the messages that follow it
 	 */
 	void send(String text, boolean outsideTheLimit) {
-		if (closed.get()) {
+		if (isOver()) {
 			return;
 		}
 		long since = writingSince.get();
@@ -72,7 +72,7 @@ final class Outbox {
 		try {
 			sender.execute(() -> {
 				try {
-					if (!closed.get() && session.isOpen()) {
+					if (!isOver() && session.isOpen()) {
 						writingSince.set(System.nanoTime());
 						session.sendMessage(new TextMessage(text));
 					}
@@ -104,6 +104,11 @@ final class Outbox {
 				}
 			});
 		}
+	}
+
+	/** Whether nothing more may be sent: the client went away or was disconnected, or its sign-in ended (#1349). */
+	boolean isOver() {
+		return closed.get() || SignedInSockets.ended(session);
 	}
 
 	/** Stops the sender after the client went away. */
