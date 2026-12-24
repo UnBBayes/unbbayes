@@ -131,7 +131,10 @@ class PathFilterTest(unittest.TestCase):
 
     def test_python_only_runs_python_only(self):
         self.check(["python/src/unbbayes/x.py"], False, False, True)
-        self.check(["testdata/parity/cases/a.json"], False, False, True)
+        self.check(["testdata/triangulation/a.txt"], False, False, True)
+
+    def test_the_parity_cases_run_python_and_web_which_both_test_against_them(self):
+        self.check(["testdata/parity/cases/a.json"], True, False, True)  # web: ParityCorpusRestTest
 
     def test_build_files_and_shared_actions_run_everything(self):
         for f in ["pom.xml", ".github/actions/maven-setup/action.yml",

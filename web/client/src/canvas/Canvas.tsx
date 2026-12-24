@@ -22,7 +22,7 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 
 import { IMPORT_EXTENSIONS, exportUrl, homeUrl, ownerToken, restoreNetwork } from '../api';
-import { rememberNetwork } from '../home/recent';
+import { recentNetworks, rememberNetwork } from '../home/recent';
 import { GalleryDialog } from '../gallery/GalleryDialog';
 import { openedUrl } from '../api';
 import { defaultStartDeps, hasFiles, startFromFile, startNew, type StartDeps } from './startActions';
@@ -40,6 +40,7 @@ import '../shell/shell.css';
 import { Icon } from '../shell/Icon';
 import { useAccount } from '../account/AccountProvider';
 import { GuestBanner } from '../account/GuestBanner';
+import { LegacyBanner, useEndedLegacy } from '../account/LegacyBanner';
 import { DroppedEdits, EndedStrip } from '../account/SessionStrips';
 import { StatusBar, ToolRail, TopBar } from '../shell/Shell';
 import { Tip } from '../shell/Tip';
@@ -143,7 +144,7 @@ function saveLeftPanel(open: boolean) {
 }
 
 function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps) {
-  const { doc, beliefs, stale, status, deleted, rejection, history, canRename: mayRename, guest, ended, signInEnded, dropped } = useNetwork(store);
+  const { doc, beliefs, stale, status, deleted, rejection, history, canRename: mayRename, guest, legacy, linkEnds, ended, signInEnded, dropped } = useNetwork(store);
   const { account, metLimit, refused, refresh } = useAccount();
   const accountId = account?.signedIn ? account.id : undefined;
   useEffect(() => {
@@ -156,6 +157,7 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
       void refresh(); // the top bar still shows who was signed in
     }
   }, [ended, signInEnded, refresh]);
+  const endedLegacy = useEndedLegacy(store.networkId);
   // with sign-in on, only its maker's browser may rename a network made before accounts (#2972)
   const canRename = status !== 'closed' && mayRename;
   const expected = useExpectedUtilities(store, doc, status !== 'closed');
@@ -1018,7 +1020,15 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
           ],
         ]}
       />
-      {ended ? <EndedStrip messages={messages} ended={ended} kept={store.keptCount} /> : guest && <GuestBanner messages={messages} />}
+      {ended && ended !== 'signed-out' && endedLegacy ? (
+        <LegacyBanner messages={messages} networkId={store.networkId} name={doc?.name ?? recentNetworks().find((n) => n.id === store.networkId)?.name ?? null} ends={endedLegacy.end} claimBy={endedLegacy.claimBy} onClaimed={() => undefined} />
+      ) : ended ? (
+        <EndedStrip messages={messages} ended={ended} kept={store.keptCount} />
+      ) : legacy && !deleted ? (
+        <LegacyBanner messages={messages} networkId={store.networkId} name={doc?.name ?? null} ends={linkEnds} onClaimed={() => store.reconnect()} />
+      ) : (
+        guest && <GuestBanner messages={messages} />
+      )}
       <DroppedEdits messages={messages} edits={dropped} closed={status === 'closed'} onClose={() => store.dismissDropped()} />
       <div className="editor-body">
         {leftPanel && doc && (

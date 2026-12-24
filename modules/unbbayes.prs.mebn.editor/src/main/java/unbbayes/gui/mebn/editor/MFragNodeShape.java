@@ -285,7 +285,12 @@ class MFragNodeShape extends UShapeMultiEntityNode implements INodeHolderShape {
 
 	/** The canvas shows the node here, so that it covers no other. The model isn't told. */
 	void place(Rectangle body) {
-		placed = new Point(body.x - GAP, body.y - GAP);
+		placeAt(new Point(body.x - GAP, body.y - GAP));
+	}
+
+	/** Like {@link #place}, with the margin around the node in it. */
+	void placeAt(Point corner) {
+		placed = new Point(corner);
 		setLocation(placed);
 	}
 

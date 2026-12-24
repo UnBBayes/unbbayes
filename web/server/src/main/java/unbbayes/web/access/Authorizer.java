@@ -136,6 +136,11 @@ public class Authorizer {
 		return networks.ownership(networkId).filter(Ownership.LEGACY::equals).map(legacy -> graceEnd);
 	}
 
+	/** Whether it is a network from before accounts that its link still opens; false with sign-in off, where all are. */
+	public boolean opensAsLegacy(String networkId) {
+		return enabled && ownership(networkId).filter(Ownership.LEGACY::equals).isPresent();
+	}
+
 	/** Who the network belongs to now: as stored, but a legacy one belongs to nobody once the grace period is over. */
 	private Optional<Ownership> ownership(String networkId) {
 		return networks.ownership(networkId).map(stored -> isOrphan(stored) ? Ownership.TOKEN_ONLY : stored);

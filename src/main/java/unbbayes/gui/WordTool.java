@@ -33,12 +33,15 @@ public class WordTool extends PartButton {
 
 	private static final long serialVersionUID = 1L;
 
+	/** The space at each side of its content, in pixels at 100%, and when the bar gets narrow. */
+	static final int SIDE = 7, SIDE_TIGHT = 4;
+
 	private final JPopupMenu menu;
 	private boolean wordShown = true;
 	private boolean losesWordFirst;
 
 	private WordTool(Icon shape, String word, AccessibleRole role, JPopupMenu menu) {
-		super(word, shape, 12.5f, 7, 5, role);
+		super(word, shape, 12.5f, SIDE, 5, role);
 		this.menu = menu;
 		getAccessibleContext().setAccessibleName(word);
 		setToolTipText(null);
@@ -100,9 +103,11 @@ public class WordTool extends PartButton {
 		return wordShown ? getText() : null;
 	}
 
-	/** @return its size with the word or with the shape alone, whichever it shows now */
-	Dimension size(boolean withWord) {
-		return sizeWith(withWord || getIcon() == null ? getText() : null);
+	/** @return its size with the word or with the shape alone, and with this space at each side, whatever it shows now */
+	Dimension size(boolean withWord, int side) {
+		Dimension size = sizeWith(withWord || getIcon() == null ? getText() : null);
+		size.width += widthWith(side) - getPreferredSize().width;
+		return size;
 	}
 
 	@Override

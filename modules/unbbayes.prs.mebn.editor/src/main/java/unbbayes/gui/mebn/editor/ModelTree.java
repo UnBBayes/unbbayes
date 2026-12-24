@@ -85,7 +85,7 @@ class ModelTree extends JPanel {
 	private final CardLayout cards = new CardLayout();
 	private final JPanel body = new JPanel(cards);
 	private final JScrollPane scroll = new JScrollPane(tree, JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED,
-			JScrollPane.HORIZONTAL_SCROLLBAR_AS_NEEDED);
+			JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
 	/** The MFrags the user has open while there is no filter. */
 	private final Set<MFrag> open = new HashSet<MFrag>();
 	/** By identity: a node's hash code is its name's, which can change. */

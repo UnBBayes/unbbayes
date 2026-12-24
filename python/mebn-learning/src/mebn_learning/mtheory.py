@@ -134,7 +134,7 @@ def run_java(args: list[str], classpath: str | None = None, java: str | None = N
     """Runs the Java command; its stdout and stderr pass through; returns its exit code (0 done, 1 failed, 2 usage)."""
     cmd = java_command(args, classpath, java)
     find_java(java)
-    done = subprocess.run(cmd, stdout=sys.stdout, stderr=sys.stderr, check=False)
+    done = run_program(cmd, stdout=sys.stdout, stderr=sys.stderr)
     return done.returncode
 
 

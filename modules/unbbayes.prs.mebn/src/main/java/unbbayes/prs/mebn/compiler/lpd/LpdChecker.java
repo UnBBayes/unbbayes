@@ -503,6 +503,11 @@ public final class LpdChecker {
 		return listed(out);
 	}
 
+	/** @return whether a condition of this node's table that has the conditionant on its left reads the name on its right as a value */
+	static boolean isValue(ResidentNode node, String conditionant, String name) {
+		return new LpdChecker("", node, new ArrayList<String>()).values(conditionant).contains(name);
+	}
+
 	/** @return the states of a node, or the entities of a variable's type */
 	private Collection<String> values(String conditionant) {
 		Set<String> out = new LinkedHashSet<String>();

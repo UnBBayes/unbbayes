@@ -3,7 +3,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
-import { ServiceError, fetchInfo } from '../api';
+import { ServiceError, editorUrl, fetchInfo, type ServiceInfo } from '../api';
 import type { Messages } from '../i18n';
 import { forgetExpired } from '../protocol/unsent';
 import { AccountError, fetchAccount, type Account, type GuestLimit, type Outcome } from './account';
@@ -40,6 +40,12 @@ export interface AccountContextValue {
   claimable: Claimable[];
   /** Offers to keep them. */
   openKeep: () => void;
+  /** This network moved to the account by its own banner (#1349). It is not offered any more. */
+  claimed: (id: string) => void;
+  /** Leaves this text for the page that is loaded next, and loads it: the network's, or this page again. */
+  goWith: (text: string, networkId?: string) => void;
+  /** The dates for networks from before accounts, if the operator set them. */
+  legacyLinks: ServiceInfo['legacyLinks'] | null;
   /** Goes up each time networks moved to the account, so a list of them can be read again. */
   keptTimes: number;
 }
@@ -55,14 +61,33 @@ const nothing: AccountContextValue = {
   refused: () => false,
   claimable: [],
   openKeep: () => undefined,
+  claimed: () => undefined,
+  goWith: () => undefined,
+  legacyLinks: null,
   keptTimes: 0,
 };
+
+/** What the page before this one left to say. */
+const LEFT_NOTICE = 'unbbayes.notice';
+
+function takeLeftNotice(): string | null {
+  try {
+    const text = sessionStorage.getItem(LEFT_NOTICE);
+    sessionStorage.removeItem(LEFT_NOTICE);
+    return text;
+  } catch {
+    return null;
+  }
+}
 
 const AccountContext = createContext<AccountContextValue>(nothing);
 
 export function useAccount(): AccountContextValue {
   return useContext(AccountContext);
 }
+
+/** The id of the network this page has open, if any. */
+const openNetwork = () => new URLSearchParams(location.search).get('network');
 
 /** How long a toast stays. */
 export const NOTICE_MS = 6000;
@@ -74,10 +99,19 @@ export interface AccountProviderProps {
   outcome?: Outcome | null;
   /** Loads the page again, for the open network that just became the account's; tests replace it. */
   reload?: () => void;
+  /** Loads another network's page; tests replace it. */
+  go?: (networkId: string) => void;
   children: ReactNode;
 }
 
-export function AccountProvider({ messages, fetcher = fetch, outcome = null, reload = () => location.reload(), children }: AccountProviderProps) {
+export function AccountProvider({
+  messages,
+  fetcher = fetch,
+  outcome = null,
+  reload = () => location.reload(),
+  go = (id) => location.assign(editorUrl(id)),
+  children,
+}: AccountProviderProps) {
   const words = messages.account;
   const [state, setState] = useState<SignInState>('unknown');
   const [account, setAccount] = useState<Account | null>(null);
@@ -87,6 +121,7 @@ export function AccountProvider({ messages, fetcher = fetch, outcome = null, rel
   /** The networks the dialog that offers to keep them is open for. */
   const [keeping, setKeeping] = useState<Claimable[] | null>(null);
   const [keptTimes, setKeptTimes] = useState(0);
+  const [legacyLinks, setLegacyLinks] = useState<ServiceInfo['legacyLinks'] | null>(null);
   /** The network this page has open was kept: it opens once the dialog is closed. */
   const openKept = useRef(false);
 
@@ -105,14 +140,12 @@ export function AccountProvider({ messages, fetcher = fetch, outcome = null, rel
   useEffect(() => {
     let current = true;
     void (async () => {
-      const on = await fetchInfo(fetcher).then(
-        (info) => info.signIn === true,
-        () => false,
-      );
+      const info = await fetchInfo(fetcher).catch(() => null);
       if (!current) {
         return;
       }
-      if (!on) {
+      setLegacyLinks(info?.legacyLinks ?? null);
+      if (info?.signIn !== true) {
         setState('off');
         return;
       }
@@ -121,6 +154,10 @@ export function AccountProvider({ messages, fetcher = fetch, outcome = null, rel
         return;
       }
       setState('on');
+      const left = takeLeftNotice();
+      if (left) {
+        setNotice({ text: left });
+      }
       if (now?.signedIn) {
         // not worth a message if it fails: the next page asks again
         void fetchClaimable(fetcher).then(
@@ -205,6 +242,23 @@ export function AccountProvider({ messages, fetcher = fetch, outcome = null, rel
       // after a sign-out in this page they are a guest's again
       claimable: account?.signedIn ? claimable : [],
       openKeep: () => setKeeping(claimable),
+      claimed: (id) => {
+        setClaimable((networks) => networks.filter((n) => n.id !== id));
+        setKeptTimes((n) => n + 1);
+      },
+      goWith: (text, networkId) => {
+        try {
+          sessionStorage.setItem(LEFT_NOTICE, text);
+        } catch {
+          // storage off: the network opens without the message
+        }
+        if (networkId) {
+          go(networkId);
+        } else {
+          reload();
+        }
+      },
+      legacyLinks,
       keptTimes,
       explain: (error) => {
         if (error instanceof AccountError && error.code === 'recent_sign_in_required') {
@@ -217,7 +271,9 @@ export function AccountProvider({ messages, fetcher = fetch, outcome = null, rel
         }
       },
     }),
-    [state, account, refresh, words, metLimit, refused, claimable, keptTimes],
+    // go and reload are new functions on every render
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [state, account, refresh, words, metLimit, refused, claimable, keptTimes, legacyLinks],
   );
 
   const closeKeep = () => {
@@ -235,7 +291,7 @@ export function AccountProvider({ messages, fetcher = fetch, outcome = null, rel
     setKeeping((shown) => shown && left(shown));
     if (ids.length > 0) {
       setKeptTimes((n) => n + 1);
-      openKept.current ||= ids.includes(new URLSearchParams(location.search).get('network') ?? '');
+      openKept.current ||= ids.includes(openNetwork() ?? '');
       if (all) {
         setNotice({ text: words.kept(ids.length) });
       }
@@ -255,6 +311,7 @@ export function AccountProvider({ messages, fetcher = fetch, outcome = null, rel
         <KeepDialog
           messages={messages}
           networks={keeping}
+          openNow={openNetwork()}
           fetcher={fetcher}
           onKept={kept}
           onSignedOut={(error) => {

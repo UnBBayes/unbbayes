@@ -17,12 +17,17 @@ const oidc = (id: string, name: string) =>
   `"--unbbayes.web.auth.oidc.${id}.name=${name}" --unbbayes.web.auth.oidc.${id}.issuer-uri=${provider} ` +
   `--unbbayes.web.auth.oidc.${id}.client-id=test-client --unbbayes.web.auth.oidc.${id}.client-secret=test-secret`;
 
+/** When the links of networks from before accounts end (#1349): so far off that the banner does not warn yet. */
+export const linksEnd = `${new Date(Date.now() + 60 * 86_400_000).toISOString().slice(0, 10)}T12:00:00Z`;
+
 /** The service on one port, with the database and whatever `more` sets. */
 const service = (servicePort: number, origin: string, more: string) => ({
   command:
     `java -jar ${jar} --server.port=${servicePort} --server.address=localhost --spring.profiles.active=postgres ` +
     `--spring.datasource.url=${process.env.UB_AUTH_DB ?? 'jdbc:postgresql://127.0.0.1:5432/postgres'} --spring.datasource.username=postgres ` +
-    `--spring.datasource.password=${process.env.UB_AUTH_DB_PASSWORD ?? 'test'} --unbbayes.web.allowed-origins=${origin} ${more}`,
+    `--spring.datasource.password=${process.env.UB_AUTH_DB_PASSWORD ?? 'test'} --unbbayes.web.allowed-origins=${origin} ` +
+    // all tests come from one address, and make more networks in a minute than a person may, above all with --repeat-each
+    `--unbbayes.web.limits.create-per-minute=1000 ${more}`,
   url: `${origin}/actuator/health`,
   timeout: 120_000,
   reuseExistingServer: false,
@@ -48,7 +53,7 @@ export default defineConfig({
       url: `${provider}/.well-known/openid-configuration`,
       reuseExistingServer: false,
     },
-    service(port, site, `--unbbayes.web.auth.mode=on --unbbayes.web.auth.base-url=${site} --unbbayes.web.limits.sign-ins-per-minute=100 ${oidc('uni', 'Test University')} ${oidc('lab', 'Test Lab')}`),
+    service(port, site, `--unbbayes.web.auth.mode=on --unbbayes.web.auth.base-url=${site} --unbbayes.web.limits.sign-ins-per-minute=100 --unbbayes.web.auth.legacy-grace-end=${linksEnd} ${oidc('uni', 'Test University')} ${oidc('lab', 'Test Lab')}`),
     service(beforePort, beforeAccounts, '--unbbayes.web.auth.mode=off'),
   ],
 });

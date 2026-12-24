@@ -49,6 +49,11 @@ branch. The tag needs the `docs-v*` pattern in the `github-pages` environment an
 
 **Release kit (#2439):** every non-desktop publish says `--latest=false` (`python3 tools/release/check_latest.py --flags` fails a workflow that doesn't, in the `checks` job). Before and after every publish, run `python3 tools/release/check_latest.py --latest`: it fails, and the kit stays open, unless GitHub's latest release is the newest `v4.*` desktop tag. If it fails, reset it with `gh release edit v<core> --latest`.
 
+**ZIPs on the release page (#2943):** before publishing a release with core or plug-in ZIPs, run
+`python3 tools/release/announce/check_release_page.py --tag <tag>` on its draft. It fails if the page names a ZIP that
+people can't find, or if a ZIP was published before under the same name with other contents. The Docs run
+of the published release repeats it (job `release-page`); a failure there doesn't stop the docs from going live.
+
 **Maven Central (#2979):** once the release's Maven Central uploads are published, and before its notes go out, run
 `python3 tools/release/check_central.py`. It fails if a module's README or newest notes name a version that isn't on
 Maven Central. If it can't reach Maven Central, it only warns, so run it again.

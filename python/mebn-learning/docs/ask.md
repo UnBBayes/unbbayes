@@ -102,6 +102,10 @@ the error gives that reason.
 
 More memory for Java helps a little (`JAVA_TOOL_OPTIONS=-Xmx8g`): each doubling allows one more row with two states.
 
+## Stopping it
+
+Ctrl+C, or a request to end the program (SIGTERM), also stops the Java that `ask` started. The exit code is 130, and there is no answer file.
+
 ## Every answer is checked
 
 UnBBayes' tables hold single-precision numbers. Many findings that pull opposite ways can leave them with a wrong answer that looks

@@ -162,10 +162,15 @@ final class StructureSearch {
 				}
 			}
 		}
-		do {
-			PCStable.applyMeekRules(sure);
-		} while (applyFourthRule(sure));
+		applyAllRules(sure);
 		return sure;
+	}
+
+	/** Gives a direction to each connection where the sure ones leave only one (Meek's four rules). */
+	static void applyAllRules(Pdag graph) {
+		do {
+			PCStable.applyMeekRules(graph);
+		} while (applyFourthRule(graph));
 	}
 
 	/** a - b becomes a -> b if there are c and d with a - c -> d -> b, a joined to d, and b not joined to c. */
@@ -182,7 +187,7 @@ final class StructureSearch {
 					}
 					for (int d = 0; d < n; d++) {
 						if (d != a && d != b && d != c && graph.isAdjacent(a, d) && graph.isDirected(c, d)
-								&& graph.isDirected(d, b)) {
+								&& graph.isDirected(d, b) && !graph.hasDirectedPath(b, a)) {
 							graph.addDirected(a, b);
 							return true;
 						}

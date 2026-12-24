@@ -525,7 +525,7 @@ public class AskTest {
 
 			// the commands themselves, which a key can reach
 			editor.getModelTree().getCommands().addNode(Part.RESIDENT, editor.getController().getCurrentMFrag());
-			assertEquals("Editing is paused until the answer is ready.", status());
+			assertEquals("Working out the answer. You can change the model when it is done.", status());
 			editor.getModelTree().getCommands().addMFrag();
 			editor.getModelTree().getCommands().delete(node("StarshipClass"));
 			assertNotNull(editor.getModelTree().getCommands().rename(node("StarshipClass"), "Other"));
@@ -550,7 +550,7 @@ public class AskTest {
 			assertTrue(items(editor.knowledgeBaseMenu()).get(0).isEnabled());
 			editor.getController().setCurrentMFrag(editor.getModel().getDomainMFragList().get(0));
 			editor.getModelTree().getCommands().addNode(Part.RESIDENT, editor.getController().getCurrentMFrag());
-			assertNotSame("Editing is paused until the answer is ready.", status());
+			assertNotSame("Working out the answer. You can change the model when it is done.", status());
 			return null;
 		});
 		assertTrue(nodes > 0);
@@ -580,6 +580,7 @@ public class AskTest {
 			assertEquals(before, shape.getLocation());
 			assertFalse(editor.getCanvas().isStructureEditable());
 			editor.getCanvas().deleteSelection();
+			assertEquals("the Delete key says why", "Working out the answer. You can change the model when it is done.", status());
 			editor.getCanvas().cutSelection();
 			editor.getCanvas().DeleteSelectedShape();
 			assertNotNull(node("StarshipClass"));
