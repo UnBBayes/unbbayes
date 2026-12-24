@@ -23,7 +23,7 @@ unbbayes.learning.incrementalLearning                     1.3.1   # learning-v1.
 unbbayes.datamining                                       1.3.1
 unbbayes.metaphor                                         1.3.1
 unbbayes.metaphor.afin                                    1.3.1
-unbbayes.prs.mebn                                         1.23.1
+unbbayes.prs.mebn                                         1.23.2
 unbbayes.gui.mebn.prowl2rl                                1.0.11
 unbbayes.prs.mebn.ontology.prowl2.textmode                1.1.1
 unbbayes.gui.mebn.ontology.protege                        1.2.15
