@@ -1450,11 +1450,18 @@ public class SingleEntityNetwork extends Network implements java.io.Serializable
 	public void updateEvidences(Clique rootClique, boolean isToUpdateMarginals) throws Exception {
 			
 		// TODO search for evidences only in nodes reachable from rootClique
+		JunctionTree tree = junctionTree instanceof JunctionTree ? (JunctionTree) junctionTree : null;
+		if (tree != null) {
+			tree.startPropagation();
+		}
 		int numEvidences = 0;	// how many nodes with evidences
 		int sizeNos = this.getNodesCopy().size();
 		for (int c = 0; c < sizeNos; c++) {
 			TreeVariable node = (TreeVariable) copiaNos.get(c);
 			if (node.hasEvidence()) {
+				if (tree != null && node.getVectorFinding() != null) {
+					tree.checkFinding(node.getCliqueForEvidence(), node.getVectorFinding());
+				}
 				node.updateEvidences();
 				numEvidences++;
 			}
@@ -1478,7 +1485,18 @@ public class SingleEntityNetwork extends Network implements java.io.Serializable
 			} else {
 				junctionTree.consistency();
 			}
+			if (tree != null) {
+				tree.finishPropagation(this, false);
+			}
 		} catch (Exception e) {
+			if (tree != null && tree.finishPropagation(this, true)) {
+				// repeated with logarithms: there is an answer after all
+				if (isToUpdateMarginals) {
+					updateMarginals();
+				}
+				resetLikelihoods();
+				return;
+			}
 			try {
 				initialize();
 			} catch (Exception e2) {

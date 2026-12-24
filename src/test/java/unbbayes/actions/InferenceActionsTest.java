@@ -79,9 +79,9 @@ public class InferenceActionsTest extends ActionTestSupport {
 		fails(ActionException.IMPOSSIBLE_EVIDENCE, "query", "{'evidence': {'Disease': 'yes'}}");
 	}
 
-	/** Findings too improbable to compute with are refused too, without numbers, and not called impossible (#2923). */
+	/** Findings whose probability is far below the end of a float get the right answer (#2923). */
 	@Test
-	public void tooImprobableEvidenceIsRefused() {
+	public void extremelyImprobableEvidenceIsAnswered() {
 		StringBuilder nodes = new StringBuilder("{'name': 'T', 'states': ['a', 'b', 'c'], 'cpt': [{'probabilities': [0.2, 0.3, 0.5]}]}");
 		StringBuilder evidence = new StringBuilder();
 		for (int i = 0; i < 180; i++) {
@@ -95,9 +95,10 @@ public class InferenceActionsTest extends ActionTestSupport {
 			evidence.append(i == 0 ? "" : ", ").append("'R").append(i).append("': 'y'");
 		}
 		ok("create_network", "{'name': 'extreme', 'nodes': [" + nodes + "]}");
-		ActionException e = fails(ActionException.IMPOSSIBLE_EVIDENCE, "query", "{'evidence': {" + evidence + "}}");
-		assertTrue(e.getMessage(), e.getMessage().contains("too improbable"));
-		fails(ActionException.IMPOSSIBLE_EVIDENCE, "query", "{'evidence': {" + evidence + "}}"); // and again
+		// 60 findings for each state, and 120 against it: together they tell nothing about T
+		double[] answer = posterior(ok("query", "{'evidence': {" + evidence + "}}"), "T");
+		assertEquals(0.2, answer[0], 1e-4);
+		assertEquals(0.3, answer[1], 1e-4);
 		assertEquals("the next query is right", 0.2, posterior(ok("query", null), "T")[0], EPS);
 	}
 

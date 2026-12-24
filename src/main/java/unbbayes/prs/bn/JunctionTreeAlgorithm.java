@@ -4565,6 +4565,9 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 		for (Separator sep : getNet().getJunctionTree().getSeparators()) {
 			sep.getProbabilityFunction().copyData();
 		}
+		if (getNet().getJunctionTree() instanceof JunctionTree) {
+			((JunctionTree) getNet().getJunctionTree()).compiledTablesReplaced();
+		}
 
 		// reset evidences from nodes that were handled already
 		for (TreeVariable node : nodesToResetEvidenceAtTheEnd) {

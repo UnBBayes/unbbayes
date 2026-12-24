@@ -19,6 +19,15 @@ import unbbayes.util.Debug;
  */
 public class Clique implements IRandomVariable, java.io.Serializable, Cloneable {
 
+	/**
+	 * No cell of this clique's table is below this, except those that are 0; or 0 if that isn't known. The junction tree
+	 * keeps it during a propagation, so that it needn't read the table to know that no cell can lose digits (#2923).
+	 */
+	transient float smallestCell;
+
+	/** {@link #smallestCell} of the stored copy of the table. */
+	transient float smallestCopiedCell;
+
 	/** Serialization runtime version number */
 	private static final long serialVersionUID = 0;
 
