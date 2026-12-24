@@ -45,30 +45,34 @@ final class BuildProgress {
 	 * Any mention of numbers or tables. The user may want to give, guard or skip them, in more ways
 	 * than a list can hold, so the numbers are theirs unless {@link #HANDED_OVER} says otherwise.
 	 */
-	private static final Pattern NUMBERS = Pattern.compile("%|\\b0[.,]\\d|\\b\\d+ (?:in|out of|em|de)(?: cada)? \\d"
+	private static final Pattern NUMBERS = Pattern.compile("%|\\b0[.,]\\d|\\b\\d+ (?:in|of|out of|em|de|a)(?: cada)? \\d"
 			+ "|\\b(?:numbers?|rates?|taxas?|odds|numeric\\w*|figures|values?|probabilit\\w+|estimat\\w+|tables?"
+			+ "|likelihoods?|chances?|prevalence|incidence|frequenc\\w+|statistics|parameters?|distributions?"
+			+ "|how (?:common|likely|often)|\\d+/\\d+|one (?:in|out of) \\w+"
+			+ "|prevalência|incidência|frequências?|estatísticas?|parâmetros?|distribuiç\\w+|(?:quão|qu[ea]) (?:comum|provável|frequente)"
+			+ "|uma? (?:em|a) (?:cada )?(?:\\d+|dois|duas|três|quatro|cinco|dez|vinte|cem|mil)"
 			+ "|cpts?|percent\\w*|priors?|números?|valor(?:es)?|probabilidades?|estimativas?|estim[ae]\\w*|tabelas?|porcentage\\w+"
 			+ "|percentua\\w+|my data|have (?:the |some |real )?data|tenho (?:os |alguns )?dados|meus dados)\\b", FLAGS);
 	private static final String EN_NUMBERS = "(?:numbers?|probabilit(?:y|ies)|estimates?|tables?|data)";
 	private static final String PT_NUMBERS = "(?:números?|probabilidades?|estimativas?|tabelas?|dados)";
+	/** The user has no numbers. Alone it hands nothing over: "I don't have the numbers, my colleague does". */
+	private static final Pattern LACKS = Pattern.compile("\\b(?:(?:(?:don't|do not) have|have no) (?:any |the |real )?" + EN_NUMBERS
+			+ "|não tenho (?:os |as |nenhum |nenhuma )?" + PT_NUMBERS + ")\\b", FLAGS);
 	/**
 	 * The numbers are named as what is handed over: "use your best judgment", "you choose the
-	 * numbers", "I don't have any numbers". "You choose the nodes" is about something else, and
-	 * "show me your estimates" hands nothing over. A limit after it takes it back: "yet", "for
-	 * Fever", "only where I say so".
+	 * numbers". "You choose the nodes" is about something else, and "show me your estimates" hands
+	 * nothing over. The sentence has to end there, since anything after it may be a limit ("that are
+	 * missing from the paper", "unless I say otherwise"), and "when" or "if" before it is one too.
 	 */
-	private static final Pattern HANDED_OVER = Pattern.compile("\\b(?:"
-			+ "(?:(?:don't|do not) have|have no) (?:any |the |real )?" + EN_NUMBERS
-			+ "|(?:use|using|with) your (?:own )?(?:best |realistic )?(?:judge?ment|guess(?:es)?|" + EN_NUMBERS + ")"
+	private static final Pattern HANDED_OVER = Pattern.compile("(?<!\\b(?:when|if|once|should|quando|se) )\\b(?:"
+			+ "(?:use|using|with) your (?:own )?(?:best |realistic )?(?:judge?ment|guess(?:es)?|" + EN_NUMBERS + ")"
 			+ "|you (?:can |should )?(?:choose|pick|decide|estimate|set|fill in) (?:all )?(?:the |any )?(?:other )?" + EN_NUMBERS
-			+ "|não tenho (?:os |as |nenhum |nenhuma )?" + PT_NUMBERS
 			+ "|(?:use|usando|com) (?:o |as |os )?(?:seu|teu|suas|tuas|seus|teus) (?:próprio |próprias |próprios |melhor |melhores )?"
 			+ "(?:julgamento|critério|bom senso|" + PT_NUMBERS + ")"
 			+ "|(?:so|please) (?:estimate|fill in) (?:all )?(?:the )?" + EN_NUMBERS
 			+ "|você (?:pode )?(?:escolh\\w+|decid\\w+|defin\\w+|estim\\w+|preench\\w+) (?:todos |todas )?(?:os |as )?(?:outros |outras )?"
 			+ PT_NUMBERS + ")\\b(?: (?:for|in) (?:all )?(?:the )?" + EN_NUMBERS + "\\b| (?:para|em|n[ao]s) (?:todas )?(?:as |os )?"
-			+ PT_NUMBERS + "\\b)?+(?!\\W+(?:yet|here|now|today|at|with|for|in|on|of|from|only|where|when|if|until|but|except|to"
-			+ "|ainda|aqui|agora|hoje|em|com|comigo|para|d[aeo]s?|n[ao]s?|só|somente|apenas|onde|quando|se|até|mas|exceto)\\b)", FLAGS);
+			+ PT_NUMBERS + "\\b)?+(?=\\s*(?:[.!;]|\\R|$))", FLAGS);
 	/**
 	 * Words of a user who wants a say, sets the pace or wants to learn: a question to them then ends
 	 * the turn, as in any conversation. They win over {@link #HANDED_OVER}. The list is broad on
@@ -119,9 +123,15 @@ final class BuildProgress {
 		String t = text.replace('\u2019', '\''); // a curly apostrophe, as in "I\u2019ll"
 		return NETWORK.matcher(t).find() && (BUILD.matcher(t).find() || !OPEN.matcher(t).find())
 				&& !QUESTION.matcher(t).find() && !PARTS.matcher(t).find()
-				// every mention of numbers has to be part of handing them over
-				&& !NUMBERS.matcher(HANDED_OVER.matcher(t).replaceAll(" ")).find()
+				&& leavesNumbers(t)
 				&& !USER_DECIDES.matcher(t).find() && !STRUCTURE_ONLY.matcher(t).find();
+	}
+
+	/** Whether {@code text} says nothing of numbers, or every mention of them is part of handing them over. */
+	private static boolean leavesNumbers(String text) {
+		String rest = HANDED_OVER.matcher(text).replaceAll(" ");
+		boolean lacks = LACKS.matcher(rest).find();
+		return (!lacks || !rest.equals(text)) && !NUMBERS.matcher(LACKS.matcher(rest).replaceAll(" ")).find();
 	}
 
 	/** Takes note of the edits of one step that worked, in their order. */

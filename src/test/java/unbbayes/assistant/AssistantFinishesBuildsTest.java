@@ -233,6 +233,21 @@ public class AssistantFinishesBuildsTest {
 		assertEquals(2, run("describe_network", "{}").getJSONArray("defaultTables").length());
 	}
 
+	/** The conversations of its third review: other words for numbers, none at hand, and a limit. */
+	@Test
+	public void numbersThatComeFromElsewhereAreAskedFor() throws Exception {
+		for (String ask : new String[] { "Build a network for flu. The prevalence is in the paper.",
+				"Build a network for flu. I don't have the numbers, my colleague does.",
+				"Build a network for flu. You choose the numbers that are missing from the paper." }) {
+			setUp();
+			int before = model.requests.size();
+			model.calls(null, NODES).text("How common is flu?");
+			assertEquals(ask, "How common is flu?", assistant.ask(ask).getText());
+			assertEquals(ask, 2, model.requests.size() - before);
+			assertEquals(ask, 2, run("describe_network", "{}").getJSONArray("defaultTables").length());
+		}
+	}
+
 	/** At the round limit, a build with all its tables is still arranged and shown, without the model. */
 	@Test
 	public void aBuildWithAllItsTablesIsShownAtTheRoundLimit() throws Exception {
@@ -255,7 +270,8 @@ public class AssistantFinishesBuildsTest {
 				"Build me a network from scratch about whether my flight will be delayed: bad weather and a late incoming "
 						+ "plane both cause delays. I don't have any numbers, so use your best judgment.",
 				"Build a network for flu; you choose the numbers", "Build a network for flu and use your best guess for the tables",
-				"Build a network about data breaches", "Build a network for flu with your estimates for the tables",
+				"Build a network about data breaches", "Build a network for flu.\nYou choose the numbers\nThank you",
+				"Build a network for flu with your estimates for the tables",
 				"Monte uma rede sobre gripe usando suas próprias estimativas", "Build a network for flu. I have no data, so estimate the probabilities.",
 				"Build a network for flu with your own estimates",
 				"Monte uma rede para o porquê de a grama estar molhada: chuva ou o irrigador.",
@@ -313,6 +329,17 @@ public class AssistantFinishesBuildsTest {
 				"Monte uma rede sobre gripe. Use seu critério para os nós; os números virão depois",
 				"Monte uma rede sobre gripe. Não tenho todos os números",
 				"Monte uma rede sobre gripe, use suas estimativas só para a febre");
+		// other words for numbers, numbers someone else has, open-ended limits (third review of #3103)
+		assertRequests(false, "Build a network for flu; the likelihoods are in my spreadsheet",
+				"Build a network for flu; the chance of flu is one in ten", "Build a network for flu; flu hits 1/20 of us",
+				"Build a network for flu and tell me how common each cause is", "Build a network for flu; 1 of 10 people get it",
+				"Monte uma rede sobre gripe; a prevalência está no artigo", "Monte uma rede sobre gripe; uma em dez pessoas pega",
+				"Monte uma rede sobre gripe. Não tenho os números, a Ana vai mandar", "Build a network for flu. I don't have any numbers.",
+				"Build a network for flu. You choose the numbers unless I say otherwise",
+				"Build a network for flu. You choose the numbers once I agree",
+				"Build a network for flu and tell me when you set the probabilities",
+				"Build a network for flu. You choose the numbers, except for Fever",
+				"Monte uma rede sobre gripe. Você escolhe os números que faltam no artigo");
 		// their own pace
 		assertRequests(false, "Build this with me, step by step: Rain causes WetGrass.", "Build a network for flu, one table at a time",
 				"Build a network for flu and go through the tables one by one", "Monte uma rede sobre gripe, uma tabela de cada vez",
