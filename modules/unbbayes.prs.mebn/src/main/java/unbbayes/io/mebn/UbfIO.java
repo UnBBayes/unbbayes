@@ -128,6 +128,26 @@ public class UbfIO implements MebnIO {
 	
 	
 	/**
+	 * Goes to the next word, number or sign of the line. Every loop over a line uses it: at the end of the file the tokenizer
+	 * gives TT_EOF again and again, so a loop that waits for the end of the line alone never ends (#3499).
+	 *
+	 * @return false at the end of the line or of the file
+	 */
+	private static boolean nextInLine(StreamTokenizer st) throws IOException {
+		return st.nextToken() != StreamTokenizer.TT_EOL && st.ttype != StreamTokenizer.TT_EOF;
+	}
+	
+	/** Goes to the next number of the line, skipping what comes before it. @return false if the line has no more numbers */
+	private static boolean nextNumber(StreamTokenizer st) throws IOException {
+		while (nextInLine(st)) {
+			if (st.ttype == StreamTokenizer.TT_NUMBER) {
+				return true;
+			}
+		}
+		return false;
+	}
+	
+	/**
 	 * Reads the name after a declarator such as "Node=". A name that starts with a digit is one word too: older versions
 	 * of the editor took such names (#3243), and as a number and a word they were not found, so the file didn't open (#3246).
 	 *
@@ -138,7 +158,7 @@ public class UbfIO implements MebnIO {
 		st.ordinaryChars('0', '9'); // digits are letters now, and no longer the start of a number
 		st.wordChars('0', '9');
 		try {
-			while (st.nextToken() != StreamTokenizer.TT_EOL && st.ttype != StreamTokenizer.TT_EOF) {
+			while (nextInLine(st)) {
 				if (st.ttype == StreamTokenizer.TT_WORD) {
 					return st.sval;
 				}
@@ -258,7 +278,7 @@ public class UbfIO implements MebnIO {
 		while (st.nextToken() != st.TT_EOF) {
 			if ( ( st.ttype == st.TT_WORD ) 
 					&& ( this.getToken("PrOwlFileDeclarator").equals(st.sval)) ) {
-				if (st.nextToken() != st.TT_EOL) {
+				if (nextInLine(st) && st.sval != null) {
 					return st.sval;
 				}  else {
 					break;
@@ -305,12 +325,8 @@ public class UbfIO implements MebnIO {
 				continue;
 			}
 			if ( this.getToken("NextMFragDeclarator").equals(st.sval) )  {
-				while (st.nextToken() != st.TT_EOL) {
-					if (st.ttype == st.TT_NUMBER) {
-						mebn.setDomainMFragNum((int)st.nval);
-						//System.out.println("Setting mfrag number to " + st.nval);
-						break;
-					}
+				if (nextNumber(st)) {
+					mebn.setDomainMFragNum((int)st.nval);
 				}
 			}
 			
@@ -318,12 +334,8 @@ public class UbfIO implements MebnIO {
 				continue;
 			}
 			if ( this.getToken("NextResidentDeclarator").equals(st.sval)  )  {
-				while (st.nextToken() != st.TT_EOL) {
-					if (st.ttype == st.TT_NUMBER) {
-						mebn.setDomainResidentNodeNum((int)st.nval);
-						//System.out.println("Setting NextResidentDeclarator to " + st.nval);
-						break;
-					}
+				if (nextNumber(st)) {
+					mebn.setDomainResidentNodeNum((int)st.nval);
 				}
 			}
 			
@@ -331,12 +343,8 @@ public class UbfIO implements MebnIO {
 				continue;
 			}
 			if ( this.getToken("NextInputDeclarator").equals(st.sval) )  {
-				while (st.nextToken() != st.TT_EOL) {
-					if (st.ttype == st.TT_NUMBER) {
-						mebn.setGenerativeInputNodeNum((int)st.nval);
-						//System.out.println("Setting NextInputDeclarator to " + st.nval);
-						break;
-					}
+				if (nextNumber(st)) {
+					mebn.setGenerativeInputNodeNum((int)st.nval);
 				}
 			}
 			
@@ -344,12 +352,8 @@ public class UbfIO implements MebnIO {
 				continue;
 			}
 			if ( this.getToken("NextContextDeclarator").equals(st.sval) )  {
-				while (st.nextToken() != st.TT_EOL) {
-					if (st.ttype == st.TT_NUMBER) {
-						mebn.setContextNodeNum((int)st.nval);
-						//System.out.println("Setting NextContextDeclarator to " + st.nval);
-						break;
-					}
+				if (nextNumber(st)) {
+					mebn.setContextNodeNum((int)st.nval);
 				}
 			}
 			
@@ -357,12 +361,8 @@ public class UbfIO implements MebnIO {
 				continue;
 			}
 			if ( this.getToken("NextEntityDeclarator").equals(st.sval) )  {
-				while (st.nextToken() != st.TT_EOL) {
-					if (st.ttype == st.TT_NUMBER) {
-						mebn.setEntityNum((int)st.nval);
-						//System.out.println("Setting NextEntityDeclarator to " + st.nval);
-						break;
-					}
+				if (nextNumber(st)) {
+					mebn.setEntityNum((int)st.nval);
 				}
 			} 
 			
@@ -432,12 +432,8 @@ public class UbfIO implements MebnIO {
 			}
 			// Set NextOrdinalVarDeclarator
 			if ( this.getToken("NextOrdinalVarDeclarator").equals(st.sval)  )  {
-				while (st.nextToken() != st.TT_EOL) {
-					if (st.ttype == st.TT_NUMBER) {
-						mfrag.setOrdinaryVariableNum((int)st.nval);
-						//System.out.println("Setting OV to " + st.nval);
-						break;
-					}
+				if (nextNumber(st)) {
+					mfrag.setOrdinaryVariableNum((int)st.nval);
 				}
 			}
 			
@@ -514,7 +510,7 @@ public class UbfIO implements MebnIO {
 			// Set NextOrdinalVarDeclarator
 			if ( this.getToken("EntityInstancesDeclarator").equals(st.sval) )  {
 				ObjectEntityInstanceOrdereable prev = null; 
-				while (st.nextToken() != st.TT_EOL) {
+				while (nextInLine(st)) {
 					if (st.ttype == st.TT_WORD) {
 						String name = st.sval;
 						if (!owlDeclaredInstanceNames.contains(name)) {
@@ -637,18 +633,10 @@ public class UbfIO implements MebnIO {
 			}
 			// Set node position
 			if ( this.getToken("PositionDeclarator").equals(st.sval)  )  {
-				int posx = 15;
-				while (st.nextToken() != st.TT_EOL) {
-					if (st.ttype == st.TT_NUMBER) {
-						posx = (int)st.nval;
-						while (st.nextToken() != st.TT_EOL) {
-							if (st.ttype == st.TT_NUMBER) {
-								node.setPosition(posx,(int)st.nval);
-								//System.out.println("Setting node pos:" + posx + "," + st.nval);
-								break;
-							}
-						}
-						break;
+				if (nextNumber(st)) {
+					int posx = (int)st.nval;
+					if (nextNumber(st)) {
+						node.setPosition(posx,(int)st.nval);
 					}
 				}
 			}
@@ -658,25 +646,13 @@ public class UbfIO implements MebnIO {
 			}
 //			 Set node size (height,width)
 			if ( this.getToken("SizeDeclarator").equals(st.sval)  )  {
-				double width = 100;
-				double height = 100;
-				while (st.nextToken() != st.TT_EOL) {
-					if (st.ttype == st.TT_NUMBER) {
-						//by young						
-						width = Math.max(node.getWidth(), st.nval);
-												
-						while (st.nextToken() != st.TT_EOL) {
-							if (st.ttype == st.TT_NUMBER) {
-								
-								//by young
-								height = Math.max(node.getHeight(), st.nval);
-//								System.out.println("Setting node size:" + width + "," + height);
-								node.setSize(width,height);
-								
-								break;
-							}
-						}
-						break;
+				if (nextNumber(st)) {
+					//by young
+					double width = Math.max(node.getWidth(), st.nval);
+					if (nextNumber(st)) {
+						//by young
+						double height = Math.max(node.getHeight(), st.nval);
+						node.setSize(width,height);
 					}
 				}
 			}
@@ -684,14 +660,9 @@ public class UbfIO implements MebnIO {
 			//by young
 			// determine node color 
 			if ( this.getToken("ColorDeclarator").equals(st.sval)  )  {
-				
-				while (st.nextToken() != st.TT_EOL) {
-					if (st.ttype == st.TT_NUMBER) {
-						Color c = new Color((int)st.nval);
-						node.setColor(c);
-						}
-						break;
-					}
+				if (nextNumber(st)) {
+					node.setColor(new Color((int)st.nval));
+				}
 			}
 			
 			
