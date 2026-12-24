@@ -29,7 +29,7 @@
     },
     {
       "name": "plugins",
-      "tag": "plugins-v4.50.0-p3",
+      "tag": "plugins-v4.50.0-p4",
       "tag_prefix": "plugins-v",
       "pages": [
         "docs/tutorials/prm*.md",
