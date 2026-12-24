@@ -69,7 +69,8 @@ counted:
 ## 1. Open the model
 
 Choose **File > Open...** and open `fisher.ubf`. UnBBayes asks which reader to use: choose
-**PR-OWL 2 Decision** and click **OK**. (The other readers don't know decision and utility nodes.)
+**PR-OWL 2 Decision** and click **OK**. (The other reader doesn't know decision
+and utility nodes.) UnBBayes asks only for models that have such nodes; up to MEDG 0.1.1, it asked for every `.ubf`.
 
 ![The question "I/O extension conflict": "More than one I/O component can handle this file extension. Please, choose one.", with PR-OWL 2 Decision chosen](../assets/tutorials/medg/light/01-reader.png#only-light)
 ![The question "I/O extension conflict": "More than one I/O component can handle this file extension. Please, choose one.", with PR-OWL 2 Decision chosen](../assets/tutorials/medg/dark/01-reader.png#only-dark)
