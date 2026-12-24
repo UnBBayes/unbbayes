@@ -7,8 +7,13 @@ import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
+import java.util.Set;
 
 import org.semanticweb.owlapi.model.IRI;
+import org.semanticweb.owlapi.model.OWLAxiom;
+import org.semanticweb.owlapi.model.OWLOntology;
+
+import unbbayes.io.mebn.owlapi.IOWLAPIStorageImplementorDecorator;
 
 /**
  * This is a MEBN containing a map from MEBN elements (e.g. resident nodes, input nodes,
@@ -47,6 +52,42 @@ public class IRIAwareMultiEntityBayesianNetwork extends
 	 */
 	public static MultiEntityBayesianNetwork getInstance(String name) {
 		return new IRIAwareMultiEntityBayesianNetwork(name);
+	}
+
+	/**
+	 * The OWL property of each node, how its arguments fit, what the ontology imports, and what it says about classes and
+	 * properties, which Protégé's tab can change: without this, UnBBayes would close the window without a question after only one
+	 * of these was changed (#2217). A MEBN before 1.25.0 doesn't ask for it.
+	 * <p>
+	 * Individuals aren't in it, because a knowledge base adds its findings to the ontology, and those are no change of the model.
+	 */
+	protected Object getFormatContent() {
+		Map<String, Object> content = new HashMap<String, Object>();
+		for (MFrag mfrag : getDomainMFragList()) {
+			for (ResidentNode node : mfrag.getResidentNodeList()) {
+				content.put("property/" + node.getName(), getDefineUncertaintyFromMEBN(this, node));
+				for (Argument argument : node.getArgumentList()) {
+					String key = "/" + node.getName() + "/" + argument.getArgNumber();
+					content.put("subject" + key, copy(getIsSubjectFromMEBN(this, argument)));
+					content.put("object" + key, copy(getIsObjectFromMEBN(this, argument)));
+				}
+			}
+		}
+		if (getStorageImplementor() instanceof IOWLAPIStorageImplementorDecorator) {
+			OWLOntology ontology = ((IOWLAPIStorageImplementorDecorator) getStorageImplementor()).getAdaptee();
+			if (ontology != null) {
+				content.put("imports", new HashSet<Object>(ontology.getImportsDeclarations()));
+				Set<OWLAxiom> definitions = new HashSet<OWLAxiom>(ontology.getAxioms());
+				definitions.removeIf(axiom -> !axiom.getIndividualsInSignature().isEmpty());
+				content.put("definitions", definitions);
+			}
+		}
+		return content;
+	}
+
+	/** @return a set of its own, because the maps' collections change; an argument that nothing is said about may have none or an empty one */
+	private static Collection<IRI> copy(Collection<IRI> some) {
+		return some == null ? new HashSet<IRI>() : new HashSet<IRI>(some);
 	}
 
 //	/* (non-Javadoc)

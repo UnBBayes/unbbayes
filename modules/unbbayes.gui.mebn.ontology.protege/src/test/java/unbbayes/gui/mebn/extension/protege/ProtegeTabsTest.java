@@ -1,0 +1,195 @@
+package unbbayes.gui.mebn.extension.protege;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotEquals;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+
+import java.awt.GraphicsEnvironment;
+import java.io.File;
+import java.io.InputStream;
+import java.lang.reflect.Proxy;
+import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.List;
+import java.util.Properties;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
+
+import javax.swing.JComponent;
+import javax.swing.SwingUtilities;
+
+import org.junit.Assume;
+import org.junit.BeforeClass;
+import org.junit.Test;
+import org.semanticweb.owlapi.model.AddAxiom;
+import org.semanticweb.owlapi.model.IRI;
+import org.semanticweb.owlapi.model.OWLDataFactory;
+import org.semanticweb.owlapi.model.OWLOntology;
+
+import unbbayes.gui.mebn.plugin.EditorContext;
+import unbbayes.gui.mebn.plugin.EditorPanel;
+import unbbayes.gui.mebn.plugin.ontology.ImportedOntology;
+import unbbayes.gui.mebn.plugin.ontology.OwlProperty;
+import unbbayes.io.mebn.owlapi.IOWLAPIStorageImplementorDecorator;
+import unbbayes.io.mebn.protege.Protege41CompatiblePROWL2IO;
+import unbbayes.prs.mebn.Argument;
+import unbbayes.prs.mebn.IRIAwareMultiEntityBayesianNetwork;
+import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
+import unbbayes.prs.mebn.ResidentNode;
+
+/** What the tabs of the MEBN 2.0 editor get from a model that Protégé opened (#2217). The tabs themselves are tested in PR-OWL 2's module. */
+public class ProtegeTabsTest {
+
+	private static MultiEntityBayesianNetwork model;
+
+	/** Once, because Protégé takes a while to start, and starts once in a program (#618). */
+	@BeforeClass
+	public static void open() throws Exception {
+		model = Protege41CompatiblePROWL2IO.newInstance().loadMebn(
+				new File(ProtegeTabsTest.class.getResource("/VehicleIdentification/VehicleIdentification.owl").toURI()));
+	}
+
+	private static OWLOntology ontology() {
+		return ((IOWLAPIStorageImplementorDecorator) model.getStorageImplementor()).getAdaptee();
+	}
+
+	/** The classes and both languages' names of what plugin.xml adds to the MEBN 2.0 editor. */
+	@Test
+	public void thePlugInNamesItsTabs() throws Exception {
+		String id = "unbbayes.gui.mebn.ontology.protege";
+		String descriptor = new String(Files.readAllBytes(new File("plugins/" + id + "/plugin.xml").toPath()), "UTF-8");
+		Matcher tabs = Pattern.compile("point-id=\"Editor(?:SideBar)?Tab\" id=\"(\\w+)\">\\s*<parameter id=\"class\" value=\"([^\"]+)\"").matcher(descriptor);
+		int found = 0;
+		for (; tabs.find(); found++) {
+			assertTrue(Class.forName(tabs.group(2)).newInstance() instanceof EditorPanel);
+			String english = names("").getProperty(tabs.group(1) + ".name");
+			assertNotNull(tabs.group(1), english);
+			String portuguese = names("_pt").getProperty(tabs.group(1) + ".name");
+			assertNotNull(tabs.group(1), portuguese);
+			assertNotEquals(english, portuguese);
+		}
+		assertEquals(4, found);
+	}
+
+	private static Properties names(String language) throws Exception {
+		Properties names = new Properties();
+		try (InputStream in = ProtegeTabsTest.class.getResourceAsStream("/unbbayes/gui/mebn/ontology/protege/PluginResources" + language + ".properties")) {
+			names.load(in);
+		}
+		return names;
+	}
+
+	@Test
+	public void theTabsAreForModelsInAnOntologyOnly() {
+		assertTrue(new ProtegeTabs.Entities().isFor(model));
+		assertTrue(new ProtegeTabs.Imports().isFor(model));
+		assertTrue(new ProtegeTabs.PropertiesToNodes().isFor(model));
+		assertTrue(new ProtegeTabs.OwlProperties().isFor(model));
+		MultiEntityBayesianNetwork plain = new MultiEntityBayesianNetwork("Plain");
+		assertFalse(new ProtegeTabs.Entities().isFor(plain));
+		assertFalse(new ProtegeTabs.Imports().isFor(plain));
+	}
+
+	@Test
+	public void propertiesHaveTheirKindAndIcon() {
+		List<OwlProperty> properties = ProtegeOntology.of(model).getProperties();
+		assertFalse(properties.isEmpty());
+		for (OwlProperty property : properties) {
+			assertNotNull(property.getName(), property.getIcon());
+		}
+		assertTrue(properties.stream().anyMatch(one -> one.getKind() == OwlProperty.Kind.OBJECT));
+		assertTrue(properties.stream().anyMatch(one -> one.getKind() == OwlProperty.Kind.DATA));
+	}
+
+	@Test
+	public void aNodesLinkAndItsArgumentsCanBeChanged() {
+		ProtegeOntology ontology = ProtegeOntology.of(model);
+		ResidentNode node = model.getDomainResidentNodes().stream().filter(one -> !one.getArgumentList().isEmpty()).findFirst().get();
+		Argument argument = node.getArgumentList().get(0);
+		String before = ontology.getProperty(node);
+		Collection<String> subjects = ontology.getSubjectOf(argument);
+		Collection<String> objects = ontology.getObjectOf(argument);
+		try {
+			model.startTrackingChanges();
+			ontology.setProperty(node, "http://example.org/a#b");
+			assertEquals("http://example.org/a#b", ontology.getProperty(node));
+			assertTrue(model.hasUnsavedChanges());
+			ontology.setProperty(node, null);
+			assertNull(ontology.getProperty(node));
+			ontology.clear(argument);
+			assertTrue(isEmpty(ontology.getSubjectOf(argument)));
+			assertTrue(isEmpty(ontology.getObjectOf(argument)));
+		} finally {
+			ontology.setProperty(node, before);
+			for (String one : subjects == null ? new ArrayList<String>() : subjects) {
+				IRIAwareMultiEntityBayesianNetwork.addSubjectToMEBN(model, argument, IRI.create(one));
+			}
+			for (String one : objects == null ? new ArrayList<String>() : objects) {
+				IRIAwareMultiEntityBayesianNetwork.addObjectToMEBN(model, argument, IRI.create(one));
+			}
+		}
+		assertFalse("as it was", model.hasUnsavedChanges());
+	}
+
+	private static boolean isEmpty(Collection<String> some) {
+		return some == null || some.isEmpty();
+	}
+
+	/** Such as a class that the user adds in <i>OWL 2 entities</i>. */
+	@Test
+	public void aChangeOfTheOntologyIsHeardAndUnsaved() {
+		model.startTrackingChanges();
+		assertFalse(model.hasUnsavedChanges());
+		int[] heard = {0};
+		Runnable listener = () -> heard[0]++;
+		ProtegeOntology tabs = ProtegeOntology.of(model);
+		tabs.addListener(listener);
+		OWLDataFactory factory = ontology().getOWLOntologyManager().getOWLDataFactory();
+		AddAxiom add = new AddAxiom(ontology(), factory.getOWLDeclarationAxiom(factory.getOWLClass(IRI.create("http://example.org/a#Ship"))));
+		ontology().getOWLOntologyManager().applyChange(add);
+		assertEquals(1, heard[0]);
+		assertTrue(model.hasUnsavedChanges());
+		tabs.removeListener(listener);
+		ontology().getOWLOntologyManager().removeAxiom(ontology(), add.getAxiom());
+		assertEquals(1, heard[0]);
+		assertFalse(model.hasUnsavedChanges());
+	}
+
+	@Test
+	public void anImportCanBeAddedAndRemoved() throws Exception {
+		ProtegeOntology tabs = ProtegeOntology.of(model);
+		ImportedOntology own = tabs.getOntology();
+		List<String> before = addresses(own);
+		File file = File.createTempFile("other", ".owl");
+		file.deleteOnExit();
+		Files.write(file.toPath(), ("<?xml version=\"1.0\"?><rdf:RDF xmlns:rdf=\"http://www.w3.org/1999/02/22-rdf-syntax-ns#\" "
+				+ "xmlns:owl=\"http://www.w3.org/2002/07/owl#\"><owl:Ontology rdf:about=\"http://example.org/other\"/></rdf:RDF>").getBytes("UTF-8"));
+		tabs.addImport(own, file.toURI());
+		assertTrue(addresses(own).contains("http://example.org/other"));
+		ImportedOntology added = own.getImports().stream().filter(one -> one.getAddress().equals("http://example.org/other")).findFirst().get();
+		tabs.removeImport(own, added);
+		assertEquals(before, addresses(own));
+	}
+
+	private static List<String> addresses(ImportedOntology ontology) {
+		return ontology.getImports().stream().map(ImportedOntology::getAddress).sorted().collect(Collectors.toList());
+	}
+
+	/** Prot&eacute;g&eacute;'s own window goes into the tab, of the ontology that the model has. */
+	@Test
+	public void theEntitiesTabShowsProtege() throws Exception {
+		Assume.assumeFalse("needs a display", GraphicsEnvironment.isHeadless());
+		EditorContext context = (EditorContext) Proxy.newProxyInstance(getClass().getClassLoader(), new Class<?>[] {EditorContext.class},
+				(proxy, method, arguments) -> method.getName().equals("getModel") ? model : null);
+		OWLOntology before = ontology();
+		JComponent[] content = new JComponent[1];
+		SwingUtilities.invokeAndWait(() -> content[0] = new ProtegeTabs.Entities().create(context));
+		assertTrue(content[0].getComponentCount() > 0);
+		assertEquals("the same ontology, so its changes are the model's", before, ontology());
+	}
+}
