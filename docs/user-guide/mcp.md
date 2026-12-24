@@ -249,6 +249,12 @@ These keep a runaway request from hanging your computer. Each has an option; the
 | Most entries in all clique tables after compiling | 20,000,000 | `--max-clique-entries` |
 | Networks kept open (the least recently used closes) | 8 | `--max-networks` |
 | Time limit of every tool call | 30 seconds | `--timeout-seconds` |
+| Time limit of the learner in `learn_network` and `fit_cpts` | 120 seconds | `--learn-timeout-seconds` |
+| Largest data file `load_data` reads | 64 MiB | `--max-data-file-mb` |
+| Most rows in a data set | 100,000 | `--max-data-rows` |
+| Most cells (rows × columns) in all data sets of one network | 20,000,000 | `--max-data-cells` |
+
+The last four are for the learning tools, which the server offers only when UnBBayes Learning is installed beside it.
 
 A network too big to compile within the limits is refused with a message that says which limit.
 

@@ -329,3 +329,5 @@ endereço do túnel terminado em `/mcp` e o token. Antes disso:
 - **`403` por HTTP.** A requisição veio de uma página de outro site (cabeçalho `Origin`).
   Acrescente essa origem com `--allow-origin` se confiar nela.
 - **`timeout`.** A rede é grande demais para o limite de tempo (`--timeout-seconds`, 30 por padrão).
+  `learn_network` e `fit_cpts` (oferecidas quando o aprendizado está instalado) têm limite próprio,
+  `--learn-timeout-seconds` (120 por padrão); passado o limite, a rede continua aberta e sem mudanças.

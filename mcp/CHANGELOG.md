@@ -5,7 +5,21 @@ https://github.com/UnBBayes/unbbayes. The columns follow `web/CHANGELOG.md`. Cha
 tests, CI or docs are listed in one line at the end of a section. A release puts its version and date
 on the "Unreleased" heading.
 
-## Unreleased (1.3.0)
+## Unreleased (1.4.0)
+
+### New features
+
+| Issue | Summary |
+|---|---|
+| 736 | Learning calls get limits of their own, for a server with UnBBayes Learning beside it. `learn_network` and `fit_cpts` may take 120 s (`--learn-timeout-seconds`); past that the call fails with `timeout`, its network stays open and unchanged, and the other tools keep working. Before, the server cut such a call off after 30 s and closed the network. `--max-data-file-mb`, `--max-data-rows` and `--max-data-cells` limit the data that `load_data` takes. |
+
+### Bugs fixed
+
+| Issue | Summary |
+|---|---|
+| 736 | A `batch` whose steps come as JSON text, as small models often write them, can no longer save into the read-only examples folder. Before, only steps sent as a list were checked. Such a batch also spaces its new nodes as any other. |
+
+## 1.3.0 (2026-12-24)
 
 Two new tools, and the core moves from 4.49.0 to 4.51.0. The learning tools once planned as 1.3.0 are now 1.4.0.
 
