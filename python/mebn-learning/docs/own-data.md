@@ -125,7 +125,7 @@ proposed links yet. The report says that they can only be proposed once it has o
 | `problems[].links_later` | True when links from or to this table can only be proposed once it has a key |
 | `links[].by`, `match`, `rows` | Where the link is from, and how many of the table's rows find their row, for example 800 of 800 |
 | `links[].parts` | For each column of the link and its `ref_column`, how many `different` values it has, and how many of them are `found` in the other table. Not there when the link couldn't be checked |
-| `links[].if_not_a_link` | Only for a link that waits for your decision: for each of its columns, how it would be treated if you gave up the link (`treat`, `learn`, `reason`, and how many `different` values). Without the columns of the key and those you left out |
+| `links[].if_not_a_link` | Only for a link that waits for your decision: for each of its columns, how it would be treated if you gave up the link (`treat`, `learn`, `reason`, how many `different` values, and how many of those become `other`). Without the columns of the key and those you left out |
 | `links[].most_rows` | The most rows that point at one row of the other table |
 | `links[].ask_limit`, `ask_limit_column`, `above_limit` | See below. Only when nothing is left to settle |
 
