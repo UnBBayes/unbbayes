@@ -4,14 +4,12 @@ import java.awt.BasicStroke;
 import java.awt.Cursor;
 import java.awt.Dimension;
 import java.awt.Font;
-import java.awt.FontMetrics;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.Rectangle;
 import java.awt.RenderingHints;
 import java.awt.event.FocusEvent;
 import java.awt.event.FocusListener;
-import java.awt.event.MouseEvent;
 import java.awt.geom.RoundRectangle2D;
 import java.text.MessageFormat;
 import java.util.ArrayList;
@@ -30,7 +28,6 @@ import javax.swing.JPanel;
 import javax.swing.JPopupMenu;
 import javax.swing.JScrollPane;
 import javax.swing.JTextArea;
-import javax.swing.JToolTip;
 
 import com.formdev.flatlaf.FlatClientProperties;
 import com.formdev.flatlaf.util.UIScale;
@@ -295,36 +292,5 @@ public class StatusLine extends JPanel {
 	/** @return the label with the text, for tests */
 	JLabel getTextLabel() {
 		return text;
-	}
-
-	/** A label that gives way to what is on its right, and whose tooltip is its text when that is cut. */
-	private static class CutLabel extends JLabel {
-
-		private static final long serialVersionUID = 1L;
-
-		CutLabel() {
-			super(" ");
-			putClientProperty(HTML_DISABLE, true);
-			setToolTipText(""); // registers it for tooltips; the text is decided when one is asked for
-		}
-
-		@Override
-		public Dimension getMinimumSize() {
-			return new Dimension(0, super.getMinimumSize().height);
-		}
-
-		/** A tooltip that shows the text as it is, like the label. */
-		@Override
-		public JToolTip createToolTip() {
-			JToolTip tip = super.createToolTip();
-			tip.putClientProperty(HTML_DISABLE, true);
-			return tip;
-		}
-
-		@Override
-		public String getToolTipText(MouseEvent event) {
-			FontMetrics metrics = getFontMetrics(getFont());
-			return metrics.stringWidth(getText()) > getWidth() - getInsets().right ? getText() : null;
-		}
 	}
 }
