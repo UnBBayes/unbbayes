@@ -281,8 +281,9 @@ What the numbers mean is in [Evaluating a network](evaluation.md).
 - **File > Save** (Ctrl+S) writes the network back to the file it was opened from. For a new network,
   or a file in a format the editor cannot write (`.dne`), it asks for a file name first.
 - **File > Save as...** (Ctrl+Shift+S) asks for a file name. The filter is **Net (.net), XMLBIF (.xml), NET in
-  GZIP (.net.gz)**: the format follows the extension you type. A message **File saved** confirms it, and the
-  window title shows the new name.
+  GZIP (.net.gz), LibDAI's factor graph (.fg)**: the format follows the extension you type. UnBBayes can save a `.fg`
+  file but not open it, so keep a copy in another format. A message **File saved** confirms it, and the window title
+  shows the new name.
 - **When a file is already there**, UnBBayes asks *Do you want to replace it?* before it writes anything. The question
   names every file that would be replaced: a MEBN model, for example, is saved as `X.ubf`, `X.owl` and
   `X.repository`, and an MSBN as one file for each section, in the folder you choose.

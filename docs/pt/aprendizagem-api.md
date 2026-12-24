@@ -956,7 +956,9 @@ Cada uma recebe e devolve JSON, e os erros voltam como um `code` e uma dica, nun
   dele e, quando esse tempo acaba, fica com a melhor rede que achou (veja
   [Dê à busca um limite de tempo](#dê-à-busca-um-limite-de-tempo)). O resultado então diz `"stopped_early": true`, e
   a rede continua inteira, com todas as tabelas. A opção precisa do núcleo 4.51.0 ou mais novo: o `learn_network` do
-  núcleo 4.50.0 a recusa com o código `invalid_arguments`, e a busca roda sem prazo próprio.
+  núcleo 4.50.0 a recusa com o código `invalid_arguments` e não aprende nada. Nesse núcleo, deixe a opção de fora; a
+  busca então não tem prazo próprio. Com o `MMHC`, um limite de tempo curto demais pode dar uma rede sem arcos, ou só
+  com os obrigatórios: quando o tempo acaba na primeira fase, a dos testes, ele ainda não acrescentou nenhum arco.
 - `fit_cpts` aprende as tabelas da rede aberta no momento e mantém a sua estrutura. Use-a para uma estrutura que
   você ou um modelo de linguagem desenhou; `prior_weight` mantém as tabelas atuais como distribuição a priori
   valendo esse número de casos por linha. Sem distribuição a priori, cada célula ganha um caso de suavização,
