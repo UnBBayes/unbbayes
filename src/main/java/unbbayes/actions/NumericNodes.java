@@ -8,10 +8,12 @@ import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import javax.swing.undo.CompoundEdit;
 import javax.swing.undo.UndoableEdit;
 
+import org.json.JSONArray;
 import org.json.JSONObject;
 
 import unbbayes.prs.Network;
@@ -78,6 +80,25 @@ public final class NumericNodes {
 		return false;
 	}
 
+	/** Adds what a node's table is calculated from to a description of the node; nothing for an ordinary node. */
+	static void describe(Node node, JSONObject to) {
+		NumericPart part = part(node);
+		if (part == null) {
+			return;
+		}
+		to.put("distribution", part.getDistribution().toString());
+		if (part.isNumeric()) {
+			JSONObject number = new JSONObject().put("type", part.getType().toString()).put("bins", part.getWantedBins());
+			if (part.getType().getUnit() != null) {
+				number.put("unit", part.getType().getUnit());
+			}
+			if (!part.getUserEdges().isEmpty()) {
+				number.put("edges", new JSONArray(part.getUserEdges()));
+			}
+			to.put("number", number);
+		}
+	}
+
 	/** @return the states of every number: its bins */
 	static Map<Node, List<String>> bins(ProbabilisticNetwork network) {
 		Map<Node, List<String>> bins = new IdentityHashMap<Node, List<String>>();
@@ -122,7 +143,7 @@ public final class NumericNodes {
 		if (part(node) != null) {
 			throw new ActionException(ActionException.UNSUPPORTED_NODE, "the table of " + node.getName()
 					+ " is calculated from its distribution, " + part(node).getDistribution() + ", so it can't be set by hand",
-					"get_cpt reads it.");
+					"set_distribution changes the distribution.");
 		}
 	}
 
@@ -255,8 +276,17 @@ public final class NumericNodes {
 	static UndoableEdit follow(NetworkSession session, UndoableEdit edit, Map<ProbabilisticNode, NumericPart> parts)
 			throws ActionException {
 		ProbabilisticNetwork network = session.getNetwork();
-		if (edit == null || network == null || !anyIn(network)) {
+		if (edit == null || network == null || parts.isEmpty() && !anyIn(network)) {
 			return edit;
+		}
+		Map<Node, List<String>> before = bins(network);
+		parts.keySet().forEach(node -> before.put(node, NetworkSession.states(node)));
+		Map<Node, Provenance> sources = new IdentityHashMap<Node, Provenance>();
+		for (Node node : network.getNodes()) {
+			CptLayout layout = part(node) == null && !parts.containsKey(node) ? Provenance.layoutOrNull(node) : null;
+			if (layout != null && session.provenance(layout) != null) {
+				sources.put(node, session.provenance(layout));
+			}
 		}
 		UndoableEdit step;
 		try {
@@ -264,6 +294,22 @@ public final class NumericNodes {
 		} catch (NumericModelException e) {
 			throw new ActionException(ActionException.INVALID_TABLE, e.getMessage(), "Nothing was changed.", e);
 		}
+		Set<Node> moved = Collections.newSetFromMap(new IdentityHashMap<Node, Boolean>());
+		for (Map.Entry<Node, List<String>> each : before.entrySet()) {
+			Node node = each.getKey();
+			int states = node.getStatesSize();
+			// the text of a distribution brings edges of its own, also to the numbers above it
+			if (isNumber(node) && states > session.getMaxStates() && states > each.getValue().size()) {
+				step.undo();
+				throw new ActionException(ActionException.TOO_LARGE, node.getName() + " would have " + states
+						+ " bins; the limit here is " + session.getMaxStates(),
+						"Nothing was changed. Use fewer limits, or fewer intervals in bins { ... }.");
+			}
+			if (!each.getValue().equals(NetworkSession.states(node))) {
+				moved.add(node);
+			}
+		}
+		step = keepSources(session, step, sources, moved);
 		List<Node> calculated = new ArrayList<Node>();
 		for (Node node : network.getNodes()) {
 			if (part(node) != null) {
@@ -272,6 +318,24 @@ public final class NumericNodes {
 		}
 		calculated.forEach(session::markTableSet); // nobody has to fill it in
 		return step;
+	}
+
+	/** A typed table whose bins moved says the same for all of them, so its numbers are still from the same source. */
+	private static UndoableEdit keepSources(NetworkSession session, UndoableEdit step, Map<Node, Provenance> sources, Set<Node> moved) {
+		List<UndoableEdit> edits = new ArrayList<UndoableEdit>();
+		edits.add(step);
+		for (Map.Entry<Node, Provenance> each : sources.entrySet()) {
+			Node node = each.getKey();
+			CptLayout layout = Provenance.layoutOrNull(node);
+			if (layout == null || node.getParents().stream().noneMatch(moved::contains)) {
+				continue;
+			}
+			Provenance now = each.getValue().withoutStatesOf(layout, moved, () -> session.addNote("Removed the sources of single rows of "
+					+ node.getName() + "'s table, because the bins above it changed."));
+			session.putProvenance(node, now);
+			edits.add(new Provenance.Edit(session, node, each.getValue(), now, step.getPresentationName()));
+		}
+		return edits.size() == 1 ? step : together(step.getPresentationName(), edits);
 	}
 
 	/**

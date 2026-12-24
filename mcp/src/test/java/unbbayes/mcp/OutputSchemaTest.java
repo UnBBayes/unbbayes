@@ -144,6 +144,21 @@ public class OutputSchemaTest {
 		ok("set_cpt", "{'node':'S','probabilities':[[0.5,0.5]]}");
 		ok("set_cpt_noisy_or", "{'node':'B','state':'yes','causes':[{'parent':'S','state':'yes','probability':0.3}],'leak':0.1}");
 		ok("set_cpt_from_counts", "{'node':'S','counts':[{'given':{},'state':'yes','count':10},{'given':{},'state':'no','count':20}]}");
+		// #2803: a number in the network, and #3360: no P(evidence) once its value was observed, in all three tools that give one
+		ok("add_node", "{'name':'Heat','states':['a','b']}");
+		ok("add_edge", "{'from':'S','to':'Heat'}");
+		JSONObject number = ok("set_distribution", "{'node':'Heat','type':'Real[0..200]','unit':'C','edges':[50],"
+				+ "'distribution':'case { S = yes -> uniform(0, 100); else -> uniform(50, 200) }'}").getJSONObject("data");
+		assertEquals("C", number.getJSONObject("number").getString("unit"));
+		ok("get_cpt", "{'node':'Heat'}");
+		ok("describe_network", "{}");
+		assertTrue(ok("set_evidence", "{'evidence':{'Heat':{'value':75}}}").getJSONObject("data").isNull("probabilityOfEvidence"));
+		assertTrue(ok("query", "{'targets':['S']}").getJSONObject("data").isNull("probabilityOfEvidence"));
+		assertTrue(ok("query_scenarios", "{'scenarios':[{'Heat':{'value':75}}],'targets':['S']}").getJSONObject("data")
+				.getJSONArray("scenarios").getJSONObject(0).isNull("probabilityOfEvidence"));
+		ok("query", "{'targets':['Heat'],'evidence':{'Heat':{'range':[40,80]}}}");
+		ok("clear_evidence", "{}");
+		ok("remove_node", "{'name':'Heat'}");
 		ok("add_node", "{'name':'Z','states':['a','b']}");
 		ok("add_edge", "{'from':'S','to':'Z'}");
 		ok("remove_edge", "{'from':'S','to':'Z'}");

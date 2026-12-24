@@ -15,9 +15,11 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 
+import javax.swing.AbstractButton;
 import javax.swing.BorderFactory;
 import javax.swing.ButtonGroup;
 import javax.swing.JButton;
+import javax.swing.JComboBox;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
@@ -108,8 +110,8 @@ final class DataPage extends JPanel {
 		}
 	}
 
-	private static void enable(Component c, boolean on) {
-		if (c instanceof JButton || c instanceof JRadioButton) {
+	static void enable(Component c, boolean on) {
+		if (c instanceof AbstractButton || c instanceof JComboBox) {
 			c.setEnabled(on);
 		}
 		if (c instanceof JComponent) {
@@ -123,8 +125,7 @@ final class DataPage extends JPanel {
 	String status() {
 		TablesCheck.Reading reading = tables.getReading();
 		if (tables.isBusy()) {
-			JSONObject at = tables.getProgress();
-			return at == null ? say.get("readingTables") : say.format("readingTable", at.optString("table"), at.optInt("number"), at.optInt("of"));
+			return say.reading(tables);
 		}
 		if (reading == null) {
 			return say.get("checkFailed");
@@ -807,7 +808,11 @@ final class DataPage extends JPanel {
 				}
 				if (columns.size() > 1 && k.optBoolean("used")) {
 					parts.add(Ui.gap(6));
-					parts.add(Ui.note(Ui.wrapped(say.format("linkNotLearned", say.listed(columns), k.getString("references"), selected), SIDE_TEXT - 24, Ui.CAPTION, p.text()), Ui.gap(4), readAgain(Ui.link(say.get("readAgain")))));
+					JLabel note = Ui.wrapped(say.format("linkNotLearned", say.listed(columns), k.getString("references"), selected), SIDE_TEXT - 24, Ui.CAPTION, p.text());
+					note.setName("notLearned" + (i - 1));
+					JButton again = readAgain(Ui.link(say.get("readAgain")));
+					again.setBorder(BorderFactory.createEmptyBorder(2, 0, 2, 0)); // in line with the text above it
+					parts.add(Ui.note(note, Ui.gap(4), again));
 				}
 			}
 			parts.add(Ui.gap(14));

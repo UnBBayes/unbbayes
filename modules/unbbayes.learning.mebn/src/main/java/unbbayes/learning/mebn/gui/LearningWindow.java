@@ -305,6 +305,10 @@ public final class LearningWindow extends JPanel {
 			}
 			data.refresh();
 			refreshFoot();
+		} else if (!keys.refresh()) {
+			keys = null;
+			deciding = null;
+			show(dataStep());
 		}
 	}
 

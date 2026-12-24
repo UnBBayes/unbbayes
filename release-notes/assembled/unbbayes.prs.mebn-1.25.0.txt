@@ -51,6 +51,16 @@ A new model that was saved as PR-OWL 2 can be saved as a "UnBBayes File" again. 
 ==== release-notes/unbbayes.prs.mebn/3164.api.md
 New class LpdTranslation: translate(...) translates the old table scripts of a model to LPD 2, compares the tables of your questions,
 and gives the script, the reason or the warning for each node. Lpd2Translator translates a single script. Additions only.
+==== release-notes/unbbayes.prs.mebn/3482.fix.md
+When a MEBN model has uncertain evidence of both kinds, new probabilities on one node and a likelihood on another, each finding
+is now entered as its own kind. Before, the last one decided for all, so the answer could be wrong and could change with the order.
+A node with new probabilities now ends on them also when there is other evidence. When several nodes have new probabilities, they
+move each other: the list of warnings then names each node that is more than 1 percentage point away, with your numbers and the ones
+in the answer. New probabilities for a state that the other evidence makes impossible stop the question, with a message that names
+the node and the state.
+
+changes.xml: uncertain evidence of both kinds in one model gives the right answer, and nodes that miss their new probabilities
+are named.
 ==== release-notes/unbbayes.prs.mebn/3792.fix.md
 When a MEBN model can't be saved because the disk is full, the message names the file and gives the system's reason. It blames another program only when the old file really can't be read or replaced.
 

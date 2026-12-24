@@ -61,6 +61,8 @@ public class LoadWarningResources_pt extends ListResourceBundle {
 		// XMLBIF
 		{"numeric.notRead", "Não foi possível ler as distribuições do arquivo. A rede foi aberta com os estados e"
 				+ " as tabelas que estão no arquivo. Salvar o arquivo não grava as distribuições."},
+		{"numeric.noNode", "O arquivo tem uma distribuição para o nó {0}, mas nenhum nó com esse nome, por isso a"
+				+ " distribuição não foi aberta. Salvar o arquivo não a grava."},
 		{"xmlbif.version.fallback", "O arquivo declara a versão {0} do XMLBIF, mas foi lido como XMLBIF {1}"
 				+ " (a versão cujo formato ele tem): verifique a rede. Salvar o arquivo grava XMLBIF 0.6."},
 	};

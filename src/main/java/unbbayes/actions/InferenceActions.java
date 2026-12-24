@@ -186,7 +186,8 @@ public final class InferenceActions {
 							+ "refused where the other findings make a state impossible), or a conditional likelihood that depends on other nodes ({\"conditional\": "
 							+ "[{\"given\": {\"Disease\": \"yes\"}, \"weights\": [0.9, 0.1]}, {\"given\": "
 							+ "{\"Disease\": \"no\"}, \"weights\": [0.2, 0.8]}]}: one row per combination of the "
-							+ "given nodes' states, which must share a clique with the node). Replaces earlier "
+							+ "given nodes' states, which must share a clique with the node). For a node that is a number: its "
+							+ "value ({\"value\": 75}) or a range ({\"range\": [70, 80]}; null for an open end). Replaces earlier "
 							+ "evidence on the same nodes. Refuses evidence that is "
 							+ "impossible in the network.",
 					Schema.object().required("evidence", Schema.anyObject(

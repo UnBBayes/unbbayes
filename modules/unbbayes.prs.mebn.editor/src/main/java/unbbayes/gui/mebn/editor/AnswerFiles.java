@@ -8,6 +8,7 @@ import java.awt.Graphics2D;
 import java.awt.Rectangle;
 import java.awt.Toolkit;
 import java.awt.datatransfer.StringSelection;
+import java.awt.event.KeyEvent;
 import java.awt.image.BufferedImage;
 import java.awt.print.PageFormat;
 import java.io.File;
@@ -24,11 +25,13 @@ import java.util.function.Function;
 
 import javax.imageio.ImageIO;
 import javax.swing.JButton;
+import javax.swing.JComponent;
 import javax.swing.JDialog;
 import javax.swing.JFileChooser;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTextArea;
+import javax.swing.KeyStroke;
 import javax.swing.SwingUtilities;
 
 import com.formdev.flatlaf.util.UIScale;
@@ -206,10 +209,22 @@ final class AnswerFiles {
 		content.setPreferredSize(new Dimension(UIScale.scale(760), UIScale.scale(520)));
 		content.add(new JScrollPane(text), BorderLayout.CENTER);
 		content.add(buttons, BorderLayout.SOUTH);
+		show(title, content);
+	}
+
+	/**
+	 * Opens a window of its own, beside which the answer can still be used. Esc closes it.
+	 *
+	 * @return the window
+	 */
+	JDialog show(String title, JComponent content) {
 		JDialog dialog = dialog(title, content);
+		dialog.getRootPane().registerKeyboardAction(e -> dialog.dispose(), KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0),
+				JComponent.WHEN_IN_FOCUSED_WINDOW);
 		dialog.pack();
 		dialog.setLocationRelativeTo(window);
 		open.accept(dialog);
+		return dialog;
 	}
 
 	void copy(String text) {

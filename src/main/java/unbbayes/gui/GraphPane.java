@@ -1986,8 +1986,10 @@ public class GraphPane extends UCanvas {
 
 	private final UndoManager undoManager = createUndoManager();
 
-	private static UndoManager createUndoManager() {
-		UndoManager manager = new UndoManager();
+	/** In the windows of Core 5.0 the same list also has the observations made in <i>Beliefs</i> (#2999). */
+	private UndoManager createUndoManager() {
+		UndoManager manager = WindowStyle.current() == WindowStyle.NEW
+				? new ViewSteps(() -> controller == null ? null : controller.getGraph()) : new UndoManager();
 		manager.setLimit(UNDO_LIMIT);
 		return manager;
 	}

@@ -87,13 +87,13 @@ public final class CheapInstanceRetrieval {
 			// x is an instance of "P value i" iff P(x, i), that is, iff x is a value of i for the inverse of P;
 			// i stands for every individual the ontology entails to be the same as i (no unique name assumption)
 			Set<OWLNamedIndividual> ret = new LinkedHashSet<OWLNamedIndividual>();
-			for (OWLNamedIndividual same : sameAs(hasValue.getValue().asOWLNamedIndividual(), reasoner)) {
+			for (OWLNamedIndividual same : SameIndividuals.of(hasValue.getValue().asOWLNamedIndividual(), reasoner)) {
 				ret.addAll(reasoner.getObjectPropertyValues(same,
 						hasValue.getProperty().getInverseProperty().getSimplified()).getFlattened());
 			}
 			// and so does every individual the ontology entails to be the same as one of those
 			for (OWLNamedIndividual found : new ArrayList<OWLNamedIndividual>(ret)) {
-				ret.addAll(sameAs(found, reasoner));
+				ret.addAll(SameIndividuals.of(found, reasoner));
 			}
 			return ret;
 		}
@@ -104,7 +104,7 @@ public final class CheapInstanceRetrieval {
 					return null;
 				}
 				// {i} holds for i and for every individual the ontology entails to be the same as i
-				ret.addAll(sameAs(individual.asOWLNamedIndividual(), reasoner));
+				ret.addAll(SameIndividuals.of(individual.asOWLNamedIndividual(), reasoner));
 			}
 			return ret;
 		}
@@ -176,14 +176,6 @@ public final class CheapInstanceRetrieval {
 		// another way ("false" and "false"^^xsd:boolean) is not missed
 		OWLDataFactory factory = reasoner.getRootOntology().getOWLOntologyManager().getOWLDataFactory();
 		return reasoner.isEntailed(factory.getOWLClassAssertionAxiom(expression, individual));
-	}
-
-	/** The individual and every named individual the ontology entails to be the same as it (the individual itself always). */
-	private static Set<OWLNamedIndividual> sameAs(OWLNamedIndividual individual, OWLReasoner reasoner) {
-		Set<OWLNamedIndividual> ret = new LinkedHashSet<OWLNamedIndividual>();
-		ret.add(individual);
-		ret.addAll(reasoner.getSameIndividuals(individual).getEntities());
-		return ret;
 	}
 
 	private static Set<OWLNamedIndividual> flatten(Collection<? extends OWLNamedIndividual> individuals) {

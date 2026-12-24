@@ -57,7 +57,8 @@ edge involved changes, and it is never edited by hand.
 
 **A child may still have an ordinary, hand-written table on a numeric parent,** with one column per bin. Such a child
 **fixes the parent's edges**. A new threshold, a new bin count or any other change that would move an edge is refused, and
-the message names the child whose table would no longer fit.
+the message names the child whose table would no longer fit. A table that says the same for every bin, such as one that
+nobody filled in yet, fits any bins: it follows them.
 
 Conventions, fixed here because every layer depends on them:
 
@@ -326,7 +327,8 @@ gone afterwards, the evidence is removed and the result says so.
 
 **A child's hand-written table holds the bins of its numeric parents.** Automatic edges then stay where they are, also when
 a change further up would now put them elsewhere, or would give a whole number more or fewer of them. A change that needs
-an edge that isn't there, or asks for another number of bins, is refused, and the message names the child.
+an edge that isn't there, or asks for another number of bins, is refused, and the message names the child. Only a table that differs from one bin to
+another does this. One that is the same for all of them, as after a new arc, is resized with the bins, in the same undo step.
 
 **A decision or a utility node can't have a numeric parent yet.** The best choice would change at the edge of a bin and not
 where it should. It is refused: a node with states goes between them. A decision *above* a number works.
@@ -374,6 +376,7 @@ opens the file. The numeric part is text, one attribute each:
 **When a file is opened,** every table is calculated and compared with the file's. If they agree within 1e-6, the file's own numbers
 and edges stay, so that saving again changes nothing, also on another computer. Otherwise the calculated table counts, with a
 warning. A distribution that can't be read is left out, with those that use its node as a number, and a warning names each.
+So does a warning for each name in the XMLBIF note that no node has, such as a node that was renamed outside UnBBayes.
 
 ### What Core must provide
 
