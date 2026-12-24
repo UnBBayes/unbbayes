@@ -430,6 +430,7 @@ public class GuiResources extends ListResourceBundle {
         {"pasteUnsupportedNode","{0} was not pasted: this kind of node cannot be copied yet."},
         {"pasteNumericParent","{0} wasn''t pasted: its distribution uses {1}, which isn''t in this network."},
         {"pasteNumericParents","{0} wasn''t pasted: its distribution uses nodes that aren''t in this network: {1}."},
+        {"pasteOtherSteps","{0} wasn''t pasted: its table was filled in for other calculation steps than {1} has in this network."},
         {"pasteMore","And {0} more."},
         {"tableNotCalculated","With this change, the table of {0} couldn''t be calculated."},
         {"arcUsedDelete","The arc from {0} to {1} can''t be deleted: the distribution of {1} uses {0}."},

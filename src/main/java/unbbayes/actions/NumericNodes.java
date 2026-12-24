@@ -1,6 +1,7 @@
 package unbbayes.actions;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -268,8 +269,12 @@ public final class NumericNodes {
 		if (tables == null) {
 			return edit;
 		}
-		final String name = edit.getPresentationName();
-		CompoundEdit both = new CompoundEdit() {
+		return together(edit.getPresentationName(), Arrays.asList(edit, tables)); // the tables last, so that they are undone first
+	}
+
+	/** @return one step with this name; its edits are undone from the last to the first */
+	static UndoableEdit together(String name, List<? extends UndoableEdit> edits) {
+		CompoundEdit all = new CompoundEdit() {
 			private static final long serialVersionUID = 1L;
 
 			@Override
@@ -277,9 +282,8 @@ public final class NumericNodes {
 				return name;
 			}
 		};
-		both.addEdit(edit);
-		both.addEdit(tables); // last, so that it is undone first
-		both.end();
-		return both;
+		edits.forEach(all::addEdit);
+		all.end();
+		return all;
 	}
 }

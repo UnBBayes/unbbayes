@@ -66,6 +66,7 @@ import javax.swing.undo.UndoableEdit;
 
 import org.apache.commons.math3.util.MultidimensionalCounter.Iterator;
 
+import unbbayes.actions.BinsFromCopy;
 import unbbayes.actions.NumericNodes;
 import unbbayes.controller.IconController;
 import unbbayes.controller.NetworkController;
@@ -1891,6 +1892,9 @@ public class GraphPane extends UCanvas {
 	 * </ul>
 	 * Node types that cannot be copied yet are skipped, with a warning. So is a node whose table is calculated from a distribution
 	 * that uses a parent the copy can't be linked to (issue #3483); a child of such a node follows the same rules.
+	 * <p>
+	 * If a number above a typed-in table has other bins than when the node was copied, it gets the bins from the copy back. If that
+	 * would change something the user chose, the node isn't pasted, with a warning ({@link BinsFromCopy}).
 	 */
 	@SuppressWarnings("unchecked")
 	public void pasteFromClipboard() {
@@ -1913,8 +1917,9 @@ public class GraphPane extends UCanvas {
 		try {
 			List<Node> pasted = new ArrayList<Node>();
 			Map<ProbabilisticNode, NumericPart> numericParts = new IdentityHashMap<ProbabilisticNode, NumericPart>();
-			List<String> warnings = pasteSupport.pasteAndDrawNodes(snapshot, pasted, numericParts);
-			String problem = recordPaste(pasted, numericParts);
+			BinsFromCopy bins = new BinsFromCopy(controller.getNetwork(), resource.getString("pasteItem"), afterUndoOrRedo);
+			List<String> warnings = pasteSupport.pasteAndDrawNodes(snapshot, pasted, numericParts, bins);
+			String problem = recordPaste(pasted, numericParts, bins);
 			if (problem != null) {
 				warnings = Collections.singletonList(problem); // nothing was pasted
 			}
@@ -2173,14 +2178,16 @@ public class GraphPane extends UCanvas {
 	/**
 	 * Records that {@code pasted} were just added by a paste, and calculates the tables that come from a distribution, all as one step.
 	 * @param numericParts what the tables of some of them are calculated from
+	 * @param bins what changed before, so that their typed-in tables fit
 	 * @return null, or why the nodes were taken out again
 	 */
-	private String recordPaste(List<Node> pasted, Map<ProbabilisticNode, NumericPart> numericParts) {
+	private String recordPaste(List<Node> pasted, Map<ProbabilisticNode, NumericPart> numericParts, BinsFromCopy bins) {
 		Graph graph = controller == null ? null : controller.getGraph();
 		if (graph instanceof Network && !pasted.isEmpty()) {
 			NodeGroupSnapshot snapshot = NodeGroupSnapshot.capture((Network) graph, pasted,
 					Collections.<Edge> emptyList());
-			UndoableEdit edit = new NodeGroupEdit(snapshot, (Network) graph, false, resource.getString("pasteItem"), afterUndoOrRedo);
+			UndoableEdit edit = bins.before(
+					new NodeGroupEdit(snapshot, (Network) graph, false, resource.getString("pasteItem"), afterUndoOrRedo));
 			if (numericParts.isEmpty()) {
 				// ordinary nodes change no calculated table, so one elsewhere can't be a reason to refuse them
 				undoManager.addEdit(edit);
@@ -2735,9 +2742,9 @@ public class GraphPane extends UCanvas {
 		 * @return messages for the user (unlinked parents, skipped nodes); never null
 		 */
 		private List<String> pasteAndDrawNodes(SelectionSnapshot snapshot, List<Node> pasted,
-				Map<ProbabilisticNode, NumericPart> numericParts) {
+				Map<ProbabilisticNode, NumericPart> numericParts, BinsFromCopy bins) {
 			List<String> warnings = new ArrayList<String>();
-			List<SelectionSnapshot.Entry> entries = withoutUnlinkedNumericNodes(snapshot.getEntries(), warnings);
+			List<SelectionSnapshot.Entry> entries = withoutThoseThatCannotBePasted(snapshot.getEntries(), warnings, bins);
 			if (entries.isEmpty()) {
 				return warnings;
 			}
@@ -2806,10 +2813,13 @@ public class GraphPane extends UCanvas {
 
 		/**
 		 * Leaves out the nodes whose distribution uses a parent that the copy can't be linked to, because it is neither pasted nor in
-		 * this network. That can leave out their children too, so it goes on until nothing changes.
+		 * this network. That can leave out their children too, so it goes on until nothing changes. Also leaves out the nodes with a
+		 * typed-in table below a number that has other bins than when they were copied, if it can't get those back.
 		 * @param warnings gets a line for each node left out, and after eight of them how many more there are
+		 * @param bins gives numbers in this network the bins from the copy back
 		 */
-		private List<SelectionSnapshot.Entry> withoutUnlinkedNumericNodes(List<SelectionSnapshot.Entry> entries, List<String> warnings) {
+		private List<SelectionSnapshot.Entry> withoutThoseThatCannotBePasted(List<SelectionSnapshot.Entry> entries,
+				List<String> warnings, BinsFromCopy bins) {
 			List<Node> networkNodes = controller.getGraph().getNodes();
 			List<SelectionSnapshot.Entry> kept = new ArrayList<SelectionSnapshot.Entry>(entries);
 			Map<Node, String> leftOut = new IdentityHashMap<Node, String>();
@@ -2822,6 +2832,19 @@ public class GraphPane extends UCanvas {
 				for (java.util.Iterator<SelectionSnapshot.Entry> it = kept.iterator(); it.hasNext();) {
 					SelectionSnapshot.Entry entry = it.next();
 					if (entry.getNumericPart() == null) {
+						List<Integer> staying = new ArrayList<Integer>();
+						for (int i = 0; i < entry.getParents().size(); i++) {
+							Node parent = entry.getParents().get(i);
+							if (!containsSameObject(pastedOriginals, parent) && containsSameObject(networkNodes, parent)) {
+								staying.add(i);
+							}
+						}
+						Node number = bins.giveBack(entry, staying);
+						if (number != null) {
+							it.remove();
+							leftOut.put(entry.getNode(), java.text.MessageFormat.format(resource.getString("pasteOtherSteps"),
+									entry.getNode().getName(), number.getName()));
+						}
 						continue;
 					}
 					List<String> missing = new ArrayList<String>();
@@ -2895,7 +2918,7 @@ public class GraphPane extends UCanvas {
 			for (int k = missingParents.size() - 1; k >= 0; k--) {
 				int parentIndex = missingParents.get(k);
 				int variable = parentIndex + 1; // table variable 0 is the node itself
-				float[] weights = SelectionSnapshot.parentWeights(entry.getParents().get(parentIndex));
+				float[] weights = entry.getParentWeights(parentIndex);
 				values = SelectionSnapshot.marginalizeOut(sizes, values, variable, weights);
 				sizes = SelectionSnapshot.without(sizes, variable);
 			}

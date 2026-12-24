@@ -457,6 +457,7 @@ The list was checked against the code by a reviewer of the Core team, who didn't
 | A utility node can't use a number yet. Put a node with states between them. | Um nó de utilidade ainda não pode usar um número. Ponha um nó com estados entre eles. |
 | Alarm wasn't pasted: its distribution uses Temperature, which isn't in this network. | Alarme não foi colado: a distribuição dele usa Temperatura, que não está nesta rede. |
 | Alarm wasn't pasted: its distribution uses nodes that aren't in this network: Temperature, Load. | Alarme não foi colado: a distribuição dele usa nós que não estão nesta rede: Temperatura, Carga. |
+| Alarm wasn't pasted: its table was filled in for other calculation steps than Temperature has in this network. | Alarme não foi colado: a tabela dele foi preenchida para passos de cálculo diferentes dos que Temperatura tem nesta rede. |
 | And 3 more. | E mais 3. |
 | With this change, the table of Temperature couldn't be calculated. | Com esta mudança, não seria possível calcular a tabela de Temperatura. |
 | The arc from Temperature to Alarm can't be deleted: the distribution of Alarm uses Temperature. | O arco de Temperatura para Alarme não pode ser excluído: a distribuição de Alarme usa Temperatura. |

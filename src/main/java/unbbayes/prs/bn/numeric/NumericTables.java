@@ -3,6 +3,7 @@ package unbbayes.prs.bn.numeric;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.Deque;
@@ -118,8 +119,12 @@ public final class NumericTables {
 	private final Map<Node, float[]> widened = new IdentityHashMap<Node, float[]>();
 	private double logScale;
 
-	private NumericTables(Map<Node, NumericFinding> findings) {
+	/** numbers whose present edges have to stay, as under a hand-written table */
+	private final Collection<? extends Node> held;
+
+	private NumericTables(Map<Node, NumericFinding> findings, Collection<? extends Node> held) {
 		this.findings = findings;
+		this.held = held;
 	}
 
 	/** @return the largest number of cells that one table may have, from {@link #MAX_CELLS_PROPERTY} if that is above 0 */
@@ -137,7 +142,19 @@ public final class NumericTables {
 	 *             as it was
 	 */
 	public static void compute(Network network) {
-		new NumericTables(null).computeAll(network);
+		compute(network, Collections.<Node>emptyList());
+	}
+
+	/**
+	 * As {@link #compute(Network)}, but the present bins of some numbers have to stay, as if a hand-written table hung on them.
+	 * @throws NumericModelException also if one of them needs other edges
+	 */
+	static void compute(Network network, Collection<? extends Node> held) {
+		new NumericTables(null, held).computeAll(network);
+	}
+
+	private boolean isHeld(Plan plan) {
+		return held.stream().anyMatch(node -> node == plan.node); // equals compares names
 	}
 
 	/**
@@ -149,7 +166,7 @@ public final class NumericTables {
 	 * @return what is needed to read the answer
 	 */
 	static NumericTables forEvidence(Network copy, Map<Node, NumericFinding> findings) {
-		NumericTables tables = new NumericTables(findings);
+		NumericTables tables = new NumericTables(findings, Collections.<Node>emptyList());
 		tables.computeAll(copy);
 		return tables;
 	}
@@ -249,7 +266,7 @@ public final class NumericTables {
 		for (Node parent : plan.node.getParents()) {
 			plan.parents.put(parent.getName(), parent);
 		}
-		if (plan.part.isNumeric() && plan.part.getEdges() != null
+		if (plan.part.isNumeric() && plan.part.getEdges() != null && !isHeld(plan) // held bins may be new to the node
 				&& plan.part.getEdges().getBinCount() != plan.node.getStatesSize()) {
 			throw plan.refuse("it has " + plan.node.getStatesSize() + " states, but " + plan.part.getEdges().getBinCount()
 					+ " bins. A numeric node's states can't be edited.");
@@ -390,7 +407,7 @@ public final class NumericTables {
 		if (fills) {
 			plan.edges = BinEdges.of(type, thresholds, user, fill(plan.edges, all, plan.part.getWantedBins()));
 		}
-		if (!plan.written && plan.part.hasEdgesForWantedBins() && handWrittenChild(plan) != null) {
+		if (!plan.written && plan.part.hasEdgesForWantedBins() && (isHeld(plan) || handWrittenChild(plan) != null)) {
 			keepPresentEdges(plan, thresholds, user);
 		}
 		plan.withEdges = plan.part.withEdges(plan.edges);
@@ -633,16 +650,12 @@ public final class NumericTables {
 	/** A table that someone wrote has a column for each of this node's present bins, so these can't move. */
 	private void checkHandWrittenChildren(Plan plan) {
 		INode child = handWrittenChild(plan);
-		if (child == null) {
+		if (child == null && !isHeld(plan)) {
 			return;
 		}
 		BinEdges present = plan.part.getEdges();
-		boolean same = present != null && present.getBinCount() == plan.edges.getBinCount();
-		for (int i = 0; same && i <= present.getBinCount(); i++) {
-			same = present.getEdge(i) == plan.edges.getEdge(i);
-		}
-		if (!same) {
-			throw plan.refuse("its bins can't change, because the table of " + child.getName() + " was written for "
+		if (!plan.edges.hasSameBins(present)) {
+			throw plan.refuse("its bins can't change, because the table of " + (child == null ? "a child" : child.getName()) + " was written for "
 					+ (present == null ? "its present states" : "the edges " + present) + ". The new edges would be "
 					+ plan.edges + ".");
 		}

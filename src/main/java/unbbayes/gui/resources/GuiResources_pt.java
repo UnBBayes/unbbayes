@@ -429,6 +429,7 @@ public class GuiResources_pt extends ListResourceBundle {
         {"pasteUnsupportedNode","{0} não foi colado: este tipo de nó ainda não pode ser copiado."},
         {"pasteNumericParent","{0} não foi colado: a distribuição dele usa {1}, que não está nesta rede."},
         {"pasteNumericParents","{0} não foi colado: a distribuição dele usa nós que não estão nesta rede: {1}."},
+        {"pasteOtherSteps","{0} não foi colado: a tabela dele foi preenchida para passos de cálculo diferentes dos que {1} tem nesta rede."},
         {"pasteMore","E mais {0}."},
         {"tableNotCalculated","Com esta mudança, não seria possível calcular a tabela de {0}."},
         {"arcUsedDelete","O arco de {0} para {1} não pode ser excluído: a distribuição de {1} usa {0}."},
