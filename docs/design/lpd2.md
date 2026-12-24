@@ -352,6 +352,29 @@ One shape for discrete, numeric and interval answers (#1335):
 continuous nodes, and in the first release every network with a numeric node. A later one can lift that where the label would
 be `exact`. An interval on top of an approximate point would look like a guarantee it isn't.
 
+### In a file
+
+The bins are the node's ordinary states and the table is its ordinary table, so a version that knows nothing of numeric nodes
+opens the file. The numeric part is text, one attribute each:
+
+| Attribute | On | Holds |
+|---|---|---|
+| `UnBBayes_Distribution` | every node with a calculated table | the distribution, in this language |
+| `UnBBayes_Number_Type` | numeric nodes | `Real`, `Int` or either with a range |
+| `UnBBayes_Number_Unit` | numeric nodes, if there is one | the unit |
+| `UnBBayes_Number_Bins` | numeric nodes | how many bins were asked for |
+| `UnBBayes_Number_Own_Edges` | numeric nodes, if there are any | the edges that the user asked for |
+| `UnBBayes_Number_Edges` | numeric nodes | the edges in use; `:threshold` or `:user` after one that isn't automatic |
+
+- **`.net`:** quoted attributes of the node. Older readers skip an attribute that they don't know (checked with 4.50.0 and 4.52.0).
+- **XMLBIF:** the same names in one comment, `UnBBayes_Numeric_Nodes`, as JSON. Older readers refuse an unknown element, but skip a
+  comment.
+- **`.dne`:** refuses the network, unless the caller says that the states are enough.
+
+**When a file is opened,** every table is calculated and compared with the file's. If they agree within 1e-6, the file's own numbers
+and edges stay, so that saving again changes nothing, also on another computer. Otherwise the calculated table counts, with a
+warning. A distribution that can't be read is left out, with those that use its node as a number, and a warning names each.
+
 ### What Core must provide
 
 This is the contract for #2803. Class names are Core's choice, but no new class starts with `Continuous`, so that nobody

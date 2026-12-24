@@ -19,6 +19,7 @@ import org.junit.Test;
 
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.PotentialTable;
+import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.ProbabilisticNode;
 import unbbayes.prs.bn.numeric.NumericParser;
 import unbbayes.prs.bn.numeric.NumericPart;
@@ -614,5 +615,18 @@ public class NumericEvidenceActionsTest extends ActionTestSupport {
 		assertEquals("Level can't be 30: its distribution never gives that.", message);
 		session.setMaxCliqueEntries(session.getCliqueEntries());
 		fails(ActionException.TOO_LARGE, "query", "{'evidence': {'Temp': {'range': [61, 62]}}}");
+	}
+
+	/** The copy that check_network and evaluate work on, through a temporary .net file, still has its numbers (part 6). */
+	@Test
+	public void theCopyThroughAFileKeepsTheNumbers() throws Exception {
+		alarm();
+		ProbabilisticNetwork copy = CheckActions.CheckNetwork.copyOf((ProbabilisticNetwork) session.getNetwork());
+		for (String name : new String[] { "Temp", "Alarm" }) {
+			ProbabilisticNode twin = (ProbabilisticNode) copy.getNode(name);
+			assertFalse(name, twin.getNumericPart() == null);
+			assertEquals(name, node(name).getNumericPart(), twin.getNumericPart());
+			assertArrayEquals(name, node(name).getProbabilityFunction().getValues(), twin.getProbabilityFunction().getValues(), 0f);
+		}
 	}
 }

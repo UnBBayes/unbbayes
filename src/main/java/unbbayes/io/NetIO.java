@@ -13,7 +13,10 @@ import java.io.Reader;
 import java.io.StreamTokenizer;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.IdentityHashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.ResourceBundle;
 import java.util.Stack;
 
@@ -34,6 +37,7 @@ import unbbayes.prs.bn.PotentialTable;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.ProbabilisticNode;
 import unbbayes.prs.bn.SingleEntityNetwork;
+import unbbayes.prs.bn.numeric.NumericPartText;
 import unbbayes.prs.builder.IProbabilisticNetworkBuilder;
 import unbbayes.prs.builder.impl.DefaultProbabilisticNetworkBuilder;
 import unbbayes.prs.builder.impl.DefaultProbabilisticNodeBuilder;
@@ -87,6 +91,9 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
 	
 	/** Non-fatal problems found by the last load (issue #116). */
 	private List<LoadWarning> loadWarnings = new ArrayList<LoadWarning>();
+
+	/** The texts of nodes with a distribution (issue #2803), until all nodes and arcs are there: {@link #loadNumericParts}. */
+	private final Map<Node, Map<String, String>> numericTexts = new IdentityHashMap<Node, Map<String, String>>();
 
 	/** Line of the "tree" declaration of the last load, for the warning of repaired labels (#120). */
 	private int hierarchyLine = 0;
@@ -286,10 +293,16 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
 	 */
 	protected void load(File input, SingleEntityNetwork net, IProbabilisticNetworkBuilder networkBuilder) 
 				throws IOException, LoadException {
+		boolean loaded = false;
 		try {
 			loadDeclarations(input, net, networkBuilder);
+			loaded = true;
 		} catch (RuntimeException e) {
 			throw new LoadException(ERROR_NET + " l." + this.lineno + ": " + e);
+		} finally {
+			if (!loaded) {
+				net.getNodes().forEach(this.numericTexts::remove);
+			}
 		}
 	}
 
@@ -1095,6 +1108,26 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
 		repairUnescapedHierarchyLabels(net);
 		// links the hierarchy to the description nodes, and adds the missing ones at its top level (#66)
 		net.updateNodeHierarchy();
+		// here, and not in load: the OOBN plug-in has a load of its own, which ends with this call
+		this.loadNumericParts(net);
+	}
+
+	/**
+	 * Gives the nodes that were read with a distribution their {@link unbbayes.prs.bn.numeric.NumericPart} (issue #2803). It is
+	 * called when all nodes, arcs and tables are there. What can't be taken over as the file has it becomes a warning.
+	 * @param net the network that was read
+	 */
+	protected void loadNumericParts(SingleEntityNetwork net) {
+		Map<Node, Map<String, String>> texts = new IdentityHashMap<Node, Map<String, String>>();
+		for (Node node : net.getNodes()) {
+			Map<String, String> text = this.numericTexts.remove(node);
+			if (text != null) {
+				texts.put(node, text);
+			}
+		}
+		for (NumericPartText.Problem problem : NumericPartText.restore(net, texts)) {
+			this.addLoadWarning(LoadWarning.of(problem));
+		}
 	}
 
 	/**
@@ -1218,6 +1251,12 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
 				stdDev[i] = Double.parseDouble(array.get(i));
 			}
 			node.setStandardDeviation(stdDev);
+		} else if (NumericPartText.isKey(st.sval)) {
+			String key = st.sval;
+			if (getNext(st) == '"') {
+				this.numericTexts.computeIfAbsent(node, n -> new LinkedHashMap<String, String>()).put(key, st.sval);
+				getNext(st);
+			}
 		} else if (st.sval.equals("%descricao")) {
 			getNext(st);
 			node.setExplanationDescription(
@@ -1467,6 +1506,8 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
 							"     states = (" + auxString.toString() + ");");
 					}
 				}
+				// an older version skips these attributes and reads a node with states (issue #2803)
+				NumericPartText.of(node).forEach((key, text) -> stream.println("     " + key + " = \"" + escapeString(text) + "\";"));
 				
 				if (node.getInformationType() == Node.EXPLANATION_TYPE)
 		                        {

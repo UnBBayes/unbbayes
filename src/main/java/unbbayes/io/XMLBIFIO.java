@@ -81,6 +81,7 @@ public class XMLBIFIO implements BaseIO{
 		// warn if the file declares another version than the one that read it (#120)
 		this.checkDeclaredVersion(input, VERSION_NAMES.get(lastLoaderIndex));
 		LearnedFromFileIO.loadComment(input, pn);
+		this.loadWarnings.addAll(NumericNodesXml.load(input, pn));
 		return pn;
 	}
 

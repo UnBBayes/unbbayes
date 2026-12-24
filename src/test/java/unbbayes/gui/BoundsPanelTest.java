@@ -14,6 +14,7 @@ import java.awt.event.MouseEvent;
 import java.awt.image.BufferedImage;
 import java.io.File;
 import java.text.NumberFormat;
+import java.util.Collections;
 import java.util.concurrent.Callable;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -38,6 +39,12 @@ import unbbayes.controller.CompilationThread;
 import unbbayes.io.NetIO;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.ProbabilisticNetwork;
+import unbbayes.prs.bn.ProbabilisticNode;
+import unbbayes.prs.bn.numeric.NumericParser;
+import unbbayes.prs.bn.numeric.NumericPart;
+import unbbayes.prs.bn.numeric.NumericTables;
+import unbbayes.prs.bn.numeric.NumericType;
+import unbbayes.prs.bn.numeric.ParentTypes;
 
 /**
  * The bounds display under the evidence tree (#2589, C4): a finding set through the window's evidence tree, by a
@@ -217,6 +224,28 @@ public class BoundsPanelTest {
 		doubleClickState("Test", "positive", true);
 		ActionResult refused = waitForAnswer(null);
 		assertEquals("bounds_finding_not_hard", refused.getError().getCode());
+		assertEquals(BoundsPanel.refusalText(refused), call(() -> panel().getMessage().getText()));
+		assertEquals("no numbers for a refused question", 0, (int) call(() -> panel().getTable().getRowCount()));
+	}
+
+	/** The copy behind the display keeps a number, so its bounds are refused here as the action refuses them (#2803, part 6). */
+	@Test
+	public void aNumberIsRefusedByName() throws Exception {
+		File file = saveNetwork(true);
+		ProbabilisticNetwork net = (ProbabilisticNetwork) new NetIO().load(file);
+		ProbabilisticNode size = new ProbabilisticNode();
+		size.setName("Size");
+		size.appendState("?");
+		size.getProbabilityFunction().addVariable(size);
+		net.addNode(size);
+		size.setNumericPart(NumericPart.numeric(NumericType.REAL,
+				NumericParser.numeric("normal(3, 2)", NumericType.REAL, ParentTypes.of(Collections.emptyMap(), Collections.emptyMap())), Collections.<Double>emptyList(), 6));
+		NumericTables.compute(net);
+		new NetIO().save(file, net);
+
+		openAndCompile(file);
+		ActionResult refused = waitForAnswer(null);
+		assertTrue(refused.toString(), refused.getError().getMessage().contains("Size"));
 		assertEquals(BoundsPanel.refusalText(refused), call(() -> panel().getMessage().getText()));
 		assertEquals("no numbers for a refused question", 0, (int) call(() -> panel().getTable().getRowCount()));
 	}

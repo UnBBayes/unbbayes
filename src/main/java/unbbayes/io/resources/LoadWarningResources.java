@@ -53,7 +53,17 @@ public class LoadWarningResources extends ListResourceBundle {
 		{"net.potential.empty", "The potential of node {0} is empty: its table was left empty, please fill it"
 				+ " in before compiling the network."},
 
+		// numbers, in .net and XMLBIF
+		{"numeric.leftOut", "The distribution of node {0} could not be read: {1} The node was opened with the states"
+				+ " and the table that the file has. Saving the file does not write the distribution."},
+		{"numeric.calculatedAgain", "The table of node {0} was not the one that its distribution gives, so it was"
+				+ " calculated again."},
+		{"numeric.notCalculated", "The tables could not be calculated from the distributions. The network was opened"
+				+ " with the tables that the file has. The reason: {0}"},
+
 		// XMLBIF
+		{"numeric.notRead", "The distributions in the file could not be read. The network was opened with the states and"
+				+ " the tables that the file has. Saving the file does not write the distributions."},
 		{"xmlbif.version.fallback", "The file declares XMLBIF version {0}, but it was read as XMLBIF {1} (the"
 				+ " version whose format it has): please check the network. Saving the file writes XMLBIF 0.6."},
 	};
