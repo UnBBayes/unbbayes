@@ -492,6 +492,8 @@ def test_a_whole_run(tmp_path, capsys):
     assert (r["max_parents"], r["score"], r["seed"]) == (3, "from-parents", 0)
     assert all(len(c["learned_from"]) == 5 and c["path"] is not None for c in r["columns"])
     assert (out / "learned/learned.ubf").is_file() and (out / "check/check.json").is_file()
+    keys = json.loads((out / "check/data/keys.json").read_text())  # what `ask --key` reads
+    assert keys["Region"]["columns"] == ["id"] and len(keys["Region"]["keys"]) == 10
     text = (out / "report.md").read_text()
     assert text.startswith("# There isn't enough data") and "from its parents" in text
     for word in ("supported", "verdict", "correct", "Don't rely"):
