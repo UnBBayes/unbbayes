@@ -5,6 +5,7 @@ import java.util.Collections;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
@@ -13,6 +14,7 @@ import org.json.JSONObject;
 
 import unbbayes.prs.INode;
 import unbbayes.prs.Node;
+import unbbayes.prs.id.BestPlan;
 import unbbayes.prs.id.DecisionNode;
 import unbbayes.util.dseparation.impl.MSeparationUtility;
 
@@ -123,7 +125,10 @@ public final class AnalysisActions {
 					"For an influence diagram (a network with decision and utility nodes): the expected "
 							+ "utility of each option of each decision, given the session's evidence plus "
 							+ "any 'evidence' passed here, and the best option. A decision can be fixed to one "
-							+ "of its options with a state name; its other options then show 0.",
+							+ "of its options with a state name; its other options then show 0. While a decision "
+							+ "is open, read what comes after it in bestPlan: the best choice of the next decision "
+							+ "for each result, the probabilities if those choices are made, or that a decision "
+							+ "comes first.",
 					Schema.object().optional("evidence",
 							Schema.anyObject("Extra findings for this call only, as in set_evidence")),
 					true);
@@ -153,6 +158,7 @@ public final class AnalysisActions {
 							"a decision (" + entry.getKey() + ") can only be fixed to one of its options");
 				}
 			}
+			final JSONObject bestPlan = new JSONObject();
 			JSONArray result = session.withEvidence(extra, new NetworkSession.Work<JSONArray>() {
 				public JSONArray call() throws ActionException {
 					JSONArray ret = new JSONArray();
@@ -178,6 +184,7 @@ public final class AnalysisActions {
 								.put("best", fixed != null ? fixed.getState() : best)
 								.put("fixedByEvidence", fixed != null));
 					}
+					describe(BestPlan.of(session.getNetwork()), bestPlan);
 					return ret;
 				}
 			});
@@ -187,9 +194,60 @@ public final class AnalysisActions {
 				summary.append(i == 0 ? "" : " ").append("Best option for ").append(decision.getString("node"))
 						.append(": ").append(decision.getString("best")).append('.');
 			}
+			if (bestPlan.length() > 0 && bestPlan.getJSONArray("nodes").length() > 1) {
+				String first = bestPlan.getString("firstOpenDecision");
+				summary.append(" The numbers in decisions for what comes after ").append(first)
+						.append(" do not use a choice of ").append(first).append("; bestPlan does.");
+			}
 			JSONObject data = new JSONObject().put("decisions", result)
+					.put("bestPlan", bestPlan.length() == 0 ? JSONObject.NULL : bestPlan)
 					.put("evidence", InferenceActions.evidenceJSON(used)).put("algorithm", InferenceActions.ALGORITHM);
 			return ok(summary.toString(), data, false);
+		}
+
+		/** Writes a plan (#627) into {@code into}, which stays empty if no decision is open. */
+		private static void describe(BestPlan plan, JSONObject into) {
+			if (plan.getFirstOpenDecision() == null) {
+				return;
+			}
+			JSONArray nodes = new JSONArray();
+			for (BestPlan.Entry entry : plan.getEntries()) {
+				JSONObject node = new JSONObject().put("node", entry.getNode().getName())
+						.put("status", entry.getStatus().name().toLowerCase(Locale.ROOT))
+						.put("states", new JSONArray(NetworkSession.states(entry.getNode())));
+				if (entry.getStatus() == BestPlan.Status.EXPECTED_UTILITIES) {
+					node.put("expectedUtilities", numbers(entry.getValues())).put("best", new JSONArray(entry.getBest()));
+				} else if (entry.getStatus() == BestPlan.Status.PROBABILITIES) {
+					node.put("probabilities", numbers(entry.getValues()));
+				} else if (entry.getStatus() == BestPlan.Status.BEST_FOR_EACH_RESULT) {
+					JSONArray results = new JSONArray();
+					for (BestPlan.Result result : entry.getResults()) {
+						results.put(new JSONObject().put("given", new JSONObject(result.getGiven()))
+								.put("probability", NetworkSession.round(result.getProbability()))
+								.put("expectedUtilities", numbers(result.getExpectedUtilities()))
+								.put("best", new JSONArray(result.getBest())));
+					}
+					node.put("results", results);
+				}
+				if (!entry.getAssumedChoices().isEmpty()) {
+					node.put("assumes", new JSONObject(entry.getAssumedChoices()));
+				}
+				if (entry.getDecision() != null) {
+					// tie, decide_first: the decision to make first; probabilities: the best choice for each result of it
+					node.put(entry.getStatus() == BestPlan.Status.PROBABILITIES ? "assumesBestOf" : "decision",
+							entry.getDecision());
+				}
+				nodes.put(node);
+			}
+			into.put("firstOpenDecision", plan.getFirstOpenDecision()).put("nodes", nodes);
+		}
+
+		private static JSONArray numbers(double[] values) {
+			JSONArray ret = new JSONArray();
+			for (double value : values) {
+				ret.put(NetworkSession.decimal((float) value));
+			}
+			return ret;
 		}
 	}
 }

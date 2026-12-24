@@ -3,6 +3,7 @@
  */
 package unbbayes.gui.mebn;
 
+import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.event.MouseEvent;
 import java.util.ArrayList;
@@ -10,18 +11,21 @@ import java.util.List;
 import java.util.ResourceBundle;
 
 import javax.swing.JDialog;
+import javax.swing.JInternalFrame;
 import javax.swing.JOptionPane;
 import javax.swing.JViewport;
 import javax.swing.SwingUtilities;
 
 import unbbayes.controller.NetworkController;
 import unbbayes.controller.mebn.IMEBNMediator;
-import unbbayes.controller.mebn.MEBNController;
+import unbbayes.controller.mebn.MFragCommands;
 import unbbayes.draw.UShape;
 import unbbayes.draw.UShapeContextNode;
 import unbbayes.draw.UShapeInputNode;
 import unbbayes.draw.UShapeOrdinaryVariableNode;
+import unbbayes.draw.UShapeProbabilisticNode;
 import unbbayes.draw.UShapeResidentNode;
+import unbbayes.draw.UShapeState;
 import unbbayes.gui.GraphAction;
 import unbbayes.gui.GraphPane;
 import unbbayes.prs.Edge;
@@ -61,7 +65,9 @@ public class MEBNGraphPane extends GraphPane {
 	
 	/** The resource is not static, so that hotplug would become easier */
 	private ResourceBundle resource;
-	
+
+	/** Given to the constructor; null to use the controller, see {@link #getCommands()}. */
+	private MFragCommands commands;
 	
 	/**
 	 * @param dlg
@@ -74,11 +80,26 @@ public class MEBNGraphPane extends GraphPane {
 	}
 
 	/**
+	 * A canvas that edits through its controller, if it can: {@link unbbayes.controller.mebn.MEBNController} can.
+	 *
 	 * @param controller
 	 * @param graphViewport
 	 */
 	public MEBNGraphPane(NetworkController controller, JViewport graphViewport) {
+		this(controller, graphViewport, null);
+	}
+
+	/**
+	 * A canvas with commands of its own (#2959), so that it works in a window other than the classic editor's.
+	 *
+	 * @param controller    gives the graph to draw and hears about the selection, the edges and what is deleted. Its
+	 *                      {@link NetworkController#getScreen()} may be null
+	 * @param graphViewport shows the canvas
+	 * @param commands      what inserts nodes; null to use the controller if it is a {@link MFragCommands}
+	 */
+	public MEBNGraphPane(NetworkController controller, JViewport graphViewport, MFragCommands commands) {
 		super(controller, graphViewport);
+		this.commands = commands;
 		this.resource = ResourceController.newInstance().getBundle(
 				unbbayes.gui.mebn.resources.Resources.class.getName());
 		
@@ -119,23 +140,23 @@ public class MEBNGraphPane extends GraphPane {
 		// following, MEBN specific codes .
 		
 		// first, lets test if we can apply mebn specific codes to controller
-		if (!(this.getController() instanceof MEBNController)) {
+		MFragCommands commands = getCommands();
+		if (commands == null) {
 			// do nothing if we cannot apply specific code
 			return;
 		}
 		
 		// do actions for MEBN
-		MEBNController controller = (MEBNController)this.getController();
 		if (SwingUtilities.isLeftMouseButton(e)) {
 			Node newNode = null;
 			switch (this.getAction()) {
 				case CREATE_DOMAIN_MFRAG: {
-					controller.insertDomainMFrag();
+					commands.insertDomainMFrag();
 				}
 					break;
 				case CREATE_CONTEXT_NODE: {
 					try {
-						newNode = controller.insertContextNode(e.getX(), e.getY());
+						newNode = commands.insertContextNode(e.getX(), e.getY());
 						UShapeContextNode shape = new UShapeContextNode(this,
 								newNode, (int) newNode.getPosition().x
 										- newNode.getWidth() / 2, (int) newNode
@@ -146,16 +167,14 @@ public class MEBNGraphPane extends GraphPane {
 						shape.setState(UShape.STATE_SELECTED, null);
 						controller.selectNode(newNode);
 					} catch (MEBNConstructionException exception) {
-						JOptionPane.showMessageDialog(((MEBNNetworkWindow)controller.getScreen())
-								.getMebnEditionPane(), resource.getString("withoutMFrag"), 
-								resource.getString("operationError"),
+						showMessage(resource.getString("withoutMFrag"), resource.getString("operationError"),
 								JOptionPane.WARNING_MESSAGE);
 					}
 				}
 					break;
 				case CREATE_RESIDENT_NODE: {
 					try {
-						newNode = controller.insertResidentNode(e.getX(), e.getY());
+						newNode = commands.insertResidentNode(e.getX(), e.getY());
 						UShapeResidentNode shape = new UShapeResidentNode(this,
 								newNode, (int) newNode.getPosition().x
 										- newNode.getWidth() / 2, (int) newNode
@@ -166,18 +185,14 @@ public class MEBNGraphPane extends GraphPane {
 						shape.setState(UShape.STATE_SELECTED, null);
 						controller.selectNode(newNode);
 					} catch (MEBNConstructionException exception) {
-						JOptionPane.showMessageDialog(
-									((MEBNNetworkWindow)controller.getScreen()).getMebnEditionPane(), 
-									resource.getString("withoutMFrag"), 
-									resource.getString("operationError"),
-									JOptionPane.WARNING_MESSAGE
-								);
+						showMessage(resource.getString("withoutMFrag"), resource.getString("operationError"),
+								JOptionPane.WARNING_MESSAGE);
 					}
 				}
 					break;
 				case CREATE_INPUT_NODE: {
 					try {
-						newNode = controller.insertInputNode(e.getX(), e.getY());
+						newNode = commands.insertInputNode(e.getX(), e.getY());
 						UShapeInputNode shape = new UShapeInputNode(this, newNode,
 								(int) newNode.getPosition().x - newNode.getWidth()
 										/ 2, (int) newNode.getPosition().y
@@ -187,17 +202,14 @@ public class MEBNGraphPane extends GraphPane {
 						shape.setState(UShape.STATE_SELECTED, null);
 						controller.selectNode(newNode);
 					} catch (MFragDoesNotExistException exception) {
-						JOptionPane.showMessageDialog(
-								((MEBNNetworkWindow)controller.getScreen()), resource
-								.getString("withoutMFrag"), resource
-								.getString("operationError"),
+						showMessage(resource.getString("withoutMFrag"), resource.getString("operationError"),
 								JOptionPane.WARNING_MESSAGE);
 					}
 				}
 					break;
 				case CREATE_ORDINARYVARIABLE_NODE: {
 					try {
-						newNode = controller.insertOrdinaryVariable(e.getX(), e.getY());
+						newNode = commands.insertOrdinaryVariable(e.getX(), e.getY());
 						UShapeOrdinaryVariableNode shape = new UShapeOrdinaryVariableNode(
 								this, newNode, (int) newNode.getPosition().x
 										- newNode.getWidth() / 2, (int) newNode
@@ -209,10 +221,7 @@ public class MEBNGraphPane extends GraphPane {
 						controller.selectNode(newNode);
 	
 					} catch (MEBNConstructionException exception) {
-						JOptionPane.showMessageDialog(
-								((MEBNNetworkWindow)controller.getScreen()), 
-								resource.getString("withoutMFrag"), 
-								resource.getString("operationError"),
+						showMessage(resource.getString("withoutMFrag"), resource.getString("operationError"),
 								JOptionPane.WARNING_MESSAGE);
 					}
 				}
@@ -223,80 +232,73 @@ public class MEBNGraphPane extends GraphPane {
 					newNode = this.getNodeDataTransferObject().getNodeBuilder().buildNode();
 					newNode.setPosition(e.getX(), e.getY());
 					
-					if (this.getController() instanceof MEBNController) {
-						if (((MEBNController)this.getController()).getCurrentMFrag() != null) {
-							// update mediator if it is a MEBN plugin node
-							if (newNode instanceof IMEBNPluginNode) {
-								IMEBNPluginNode pluginNode = (IMEBNPluginNode) newNode;
-								try {
-									pluginNode.setMediator(((MEBNController)this.getController()));
-								}catch (Exception exc) {
-									Debug.println(this.getClass(), pluginNode + " is not a Plugin Node, but we'll keep running the program.", exc);
-								}
-							}
-							// add new node into MFrag
-							((MEBNController)this.getController()).getCurrentMFrag().addNode(newNode);
-						} else {
-							JOptionPane.showMessageDialog(
-									((MEBNNetworkWindow)controller.getScreen()), 
-									resource.getString("withoutMFrag"), 
-									resource.getString("operationError"),
-									JOptionPane.WARNING_MESSAGE);
-							return;
-						}
-						
-						// notify node that it was added to a mfrag
-						if (newNode instanceof IMEBNPluginNode) {
+					if (commands.getCurrentMFrag() != null) {
+						// update mediator if it is a MEBN plugin node
+						// (only the classic editor is a mediator: no other window can be one)
+						if (newNode instanceof IMEBNPluginNode && commands instanceof IMEBNMediator) {
 							IMEBNPluginNode pluginNode = (IMEBNPluginNode) newNode;
 							try {
-								pluginNode.onAddToMFrag(((MEBNController)this.getController()).getCurrentMFrag());
-							} catch (MFragDoesNotExistException e1) {
-								e1.printStackTrace();
-								JOptionPane.showMessageDialog(
-										((MEBNNetworkWindow)controller.getScreen()), 
-										resource.getString("withoutMFrag"), 
-										resource.getString("operationError"),
-										JOptionPane.WARNING_MESSAGE);
+								pluginNode.setMediator((IMEBNMediator) commands);
+							}catch (Exception exc) {
+								Debug.println(this.getClass(), pluginNode + " is not a Plugin Node, but we'll keep running the program.", exc);
 							}
 						}
-						
-						// build a new shape for new node
-						UShape shape = null;
-						try {
-							shape = this.getNodeDataTransferObject().getShapeBuilder().build().getUShape(newNode, this);
-						} catch (IllegalAccessException e1) {
-							throw new RuntimeException(e1);
-						} catch (InstantiationException e1) {
-							throw new RuntimeException(e1);
-						}
-						shape.setNode(newNode);
-						shape.setCanvas(this);
-						shape.setLocation((int)(newNode.getPosition().getX()), (int)(newNode.getPosition().getY()));
-						
-						// add shape into this pane (canvas)
-						addShape(shape);
-						
-						// set this node/shape as selected
-						shape.setState(UShape.STATE_SELECTED, null);
-						
-						shape.update();
-						
-						// notify the probability function panel's builder that a new node is currently "selected" as owner			
-						this.getNodeDataTransferObject().getProbabilityFunctionPanelBuilder().setProbabilityFunctionOwner(newNode);
-						try {
-							this.getNodeDataTransferObject().getProbabilityFunctionPanelBuilder()
-									.setNetwork(((MEBNController) this.getController()).getCurrentMFrag());
-						} catch (Exception exp) {
-							Debug.println(getClass(), "Failed to set network of panel builder", exp);
-						}
-						
-						// The following method expects that 
-						// controller.getPluginNodeManager().getPluginNodeInformation(this.getNodeDataTransferObject().getProbabilityFunctionPanelBuilder().getProbabilityFunctionOwner().getClass())
-						// which is the same as controller.getPluginNodeManager().getPluginNodeInformation(newNode.getClass())
-						// can retrieve the same values of this.getNodeDataTransferObject()
-						
-						this.getController().selectNode(newNode);
+						// add new node into MFrag
+						commands.getCurrentMFrag().addNode(newNode);
+					} else {
+						showMessage(resource.getString("withoutMFrag"), resource.getString("operationError"),
+							JOptionPane.WARNING_MESSAGE);
+						return;
 					}
+					
+					// notify node that it was added to a mfrag
+					if (newNode instanceof IMEBNPluginNode) {
+						IMEBNPluginNode pluginNode = (IMEBNPluginNode) newNode;
+						try {
+							pluginNode.onAddToMFrag(commands.getCurrentMFrag());
+						} catch (MFragDoesNotExistException e1) {
+							e1.printStackTrace();
+							showMessage(resource.getString("withoutMFrag"), resource.getString("operationError"),
+							JOptionPane.WARNING_MESSAGE);
+						}
+					}
+					
+					// build a new shape for new node
+					UShape shape = null;
+					try {
+						shape = this.getNodeDataTransferObject().getShapeBuilder().build().getUShape(newNode, this);
+					} catch (IllegalAccessException e1) {
+						throw new RuntimeException(e1);
+					} catch (InstantiationException e1) {
+						throw new RuntimeException(e1);
+					}
+					shape.setNode(newNode);
+					shape.setCanvas(this);
+					shape.setLocation((int)(newNode.getPosition().getX()), (int)(newNode.getPosition().getY()));
+					
+					// add shape into this pane (canvas)
+					addShape(shape);
+					
+					// set this node/shape as selected
+					shape.setState(UShape.STATE_SELECTED, null);
+					
+					shape.update();
+					
+					// notify the probability function panel's builder that a new node is currently "selected" as owner			
+					this.getNodeDataTransferObject().getProbabilityFunctionPanelBuilder().setProbabilityFunctionOwner(newNode);
+					try {
+						this.getNodeDataTransferObject().getProbabilityFunctionPanelBuilder()
+								.setNetwork(commands.getCurrentMFrag());
+					} catch (Exception exp) {
+						Debug.println(getClass(), "Failed to set network of panel builder", exp);
+					}
+					
+					// The following method expects that 
+					// controller.getPluginNodeManager().getPluginNodeInformation(this.getNodeDataTransferObject().getProbabilityFunctionPanelBuilder().getProbabilityFunctionOwner().getClass())
+					// which is the same as controller.getPluginNodeManager().getPluginNodeInformation(newNode.getClass())
+					// can retrieve the same values of this.getNodeDataTransferObject()
+					
+					this.getController().selectNode(newNode);
 					
 				}
 					break;
@@ -322,18 +324,10 @@ public class MEBNGraphPane extends GraphPane {
 		try {
 			return this.controller.insertEdge(edge);
 		} catch (MEBNConstructionException me) {
-			JOptionPane.showMessageDialog(
-					((MEBNNetworkWindow)controller.getScreen()).getMebnEditionPane(), 
-					me.getMessage(), 
-					resource.getString("error"), 
-					JOptionPane.ERROR_MESSAGE);
+			showMessage(me.getMessage(), resource.getString("error"), JOptionPane.ERROR_MESSAGE);
 			return false;
 		} catch (CycleFoundException cycle) {
-			JOptionPane.showMessageDialog(
-					((MEBNNetworkWindow)controller.getScreen()).getMebnEditionPane(), 
-					cycle.getMessage(), 
-					resource.getString("error"), 
-					JOptionPane.ERROR_MESSAGE);
+			showMessage(cycle.getMessage(), resource.getString("error"), JOptionPane.ERROR_MESSAGE);
 			return false;
 		} catch (Exception e) {
 			e.printStackTrace();
@@ -408,7 +402,7 @@ public class MEBNGraphPane extends GraphPane {
 	}
 	
 	private Boolean nameExists(String name){
-		List<Node> nodes = ((MEBNController)controller).getCurrentMFrag().getNodes();
+		List<Node> nodes = getCommands().getCurrentMFrag().getNodes();
 		for (Node node : nodes) {
 			if (name.equals(node.getName())) {
 				return true;
@@ -445,7 +439,7 @@ public class MEBNGraphPane extends GraphPane {
 			else{
 				OrdinaryVariable newOVar;
 				try {
-					newOVar = ((MEBNController)controller).insertOrdinaryVariable(positionX, positionY-50);
+					newOVar = getCommands().insertOrdinaryVariable(positionX, positionY-50);
 					newOVar.setName(oVar.getName());
 					newOVar.setValueType(oVar.getValueType());
 					newOVarList.add(newOVar);
@@ -475,23 +469,23 @@ public class MEBNGraphPane extends GraphPane {
 		
 		try {
 			if(originalNode instanceof InputNode){
-				clonedNode = (InputNode)((MEBNController)controller).insertInputNode(positionX, positionY);
+				clonedNode = (InputNode) getCommands().insertInputNode(positionX, positionY);
 			
 				
 				Object inputInstance = ((InputNode)originalNode).getInputInstanceOf();
 				if(inputInstance instanceof ResidentNode)
-					((MEBNController)controller).setInputInstanceOf((InputNode) clonedNode, (ResidentNode)inputInstance);
+					getCommands().setInputInstanceOf((InputNode) clonedNode, (ResidentNode)inputInstance);
 					
 			}else if(originalNode instanceof OrdinaryVariable){
 				Type type = ((OrdinaryVariable)originalNode).getValueType();
-				clonedNode = (OrdinaryVariable)((MEBNController)controller).insertOrdinaryVariable(positionX, positionY);
+				clonedNode = (OrdinaryVariable) getCommands().insertOrdinaryVariable(positionX, positionY);
 				((OrdinaryVariable)clonedNode).setValueType(type);
 				
 			}else if(originalNode instanceof ContextNode){
-				clonedNode = (ContextNode)((MEBNController)controller).insertContextNode(positionX, positionY);
+				clonedNode = (ContextNode) getCommands().insertContextNode(positionX, positionY);
 				((ContextNode)clonedNode).setFormulaTree(((ContextNode)originalNode).getFormulaTree());
 			}else if(originalNode instanceof ResidentNode){
-				clonedNode = (ResidentNode)((MEBNController)controller).insertResidentNode(positionX, positionY);
+				clonedNode = (ResidentNode) getCommands().insertResidentNode(positionX, positionY);
 				((ResidentNode)clonedNode).setTableFunction(((ResidentNode) originalNode).getTableFunction());
 				((ResidentNode)clonedNode).setPossibleValueLinkList(((ResidentNode) originalNode).getPossibleValueLinkList());
 				((ResidentNode)clonedNode).setTypeOfStates(((ResidentNode) originalNode).getTypeOfStates());
@@ -533,7 +527,7 @@ public class MEBNGraphPane extends GraphPane {
 		createNode(clonedNode);
 //		getNodeUShape(clonedNode).setState(UShape.STATE_SELECTED, null);
 //		controller.selectNode(clonedNode);
-		((MEBNController)controller).updateArgumentsOfObject(clonedNode);
+		getCommands().updateArgumentsOfObject(clonedNode);
 		selectNode(clonedNode);
 		// Clear the default states
 		clonedNode.removeStates();
@@ -549,18 +543,59 @@ public class MEBNGraphPane extends GraphPane {
 	}
 
 	/**
-	 * 
-	 * delegates to {@link #getController()}
-	 * @see {@link #getController()}
-	 * @see {@link IMEBNMediator#getPluginNodeManager()}
+	 * What inserts nodes and knows the current MFrag.
+	 *
+	 * @return the commands given to the constructor, else the controller if it is a {@link MFragCommands}, else null
+	 */
+	protected MFragCommands getCommands() {
+		if (commands != null) {
+			return commands;
+		}
+		return getController() instanceof MFragCommands ? (MFragCommands) getController() : null;
+	}
+
+	/** Shows a message in the middle of the internal window this canvas is in, or of the canvas if it is in none. */
+	protected void showMessage(String message, String title, int messageType) {
+		Component window = SwingUtilities.getAncestorOfClass(JInternalFrame.class, this);
+		JOptionPane.showMessageDialog(window != null ? window : this, message, title, messageType);
+	}
+
+	/**
+	 * Tells the controller which nodes are selected. {@link GraphPane} also marks them in the window's tree of
+	 * evidence, so without a window only the controller is told.
+	 */
+	@Override
+	public void onSelectionChanged() {
+		if (controller == null || controller.getScreen() != null) {
+			super.onSelectionChanged();
+			return;
+		}
+		controller.unselectAll();
+		for (Node node : getSelectedGroup()) {
+			controller.selectNode(node);
+		}
+	}
+
+	/**
+	 * {@link GraphPane} shows a plug-in node's panel, or a state in the tree of evidence, in the window. Without a
+	 * window only the node with the state is redrawn; the controller hears about the node from
+	 * {@link #onSelectionChanged()}.
+	 */
+	@Override
+	public void onShapeChanged(UShape shape) {
+		if (controller == null || controller.getScreen() != null) {
+			super.onShapeChanged(shape);
+		} else if (shape instanceof UShapeState) {
+			((UShapeProbabilisticNode) shape.getParent()).update(shape.getName());
+		}
+	}
+
+	/**
+	 * @return the node types plug-ins add, or null if there are no commands
+	 * @see #getCommands()
 	 */
 	public MEBNPluginNodeManager getPluginNodeManager() {
-		try {
-			return ((IMEBNMediator)this.getController()).getPluginNodeManager();
-		} catch (Throwable t) {
-			t.printStackTrace();
-		}
-		return null;
+		return getCommands() == null ? null : getCommands().getPluginNodeManager();
 	}
 
 	/**
