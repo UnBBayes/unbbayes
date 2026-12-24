@@ -1,71 +1,64 @@
 # What's new in {{core}}
 
-UnBBayes {{core}} (December 2026) follows 4.50.0 (23 December 2026). Download it from the
+UnBBayes {{core}} (December 2026) follows 4.51.1 (December 2026). Download it from the
 [{{core}} release page](https://github.com/UnBBayes/unbbayes/releases/tag/v{{core}}) and follow
 [Install and run](../../get-started/install.md). Earlier releases have their own pages, listed in
 [What's new](index.md).
 
-![A compiled network in the {{core}} desktop application: under the evidence tree, the bounds of Disease = yes, 5.07% to 39.26%, given Test = positive](../../assets/whats-new/{{core}}/after/light/bounds.png#only-light)
-![A compiled network in the {{core}} desktop application: under the evidence tree, the bounds of Disease = yes, 5.07% to 39.26%, given Test = positive](../../assets/whats-new/{{core}}/after/dark/bounds.png#only-dark)
+![File > Open Example in the {{core}} desktop application: the networks that come with UnBBayes, with a search](../../assets/whats-new/{{core}}/after/light/open-example.png#only-light)
+![File > Open Example in the {{core}} desktop application: the networks that come with UnBBayes, with a search](../../assets/whats-new/{{core}}/after/dark/open-example.png#only-dark)
 
 *Em português: [Novidades da versão {{core}}](../../pt/novidades/{{core}}.md).*
 
 ## What changed
 
-{{core}} answers the question "how sure is this number?". When the numbers of a table are known only as ranges,
-UnBBayes gives the lowest and the highest probability they allow, not one number that looks exact.
+{{core}} makes the first minutes easier and your work safer: the examples are one click away, and UnBBayes asks before
+it discards changes or replaces a file.
 
 ### New
 
-- **Interval answers** (#2587, #2588, #2589). A published number often comes as a range, such as "sensitivity between
-  0.85 and 0.95". Open a network saved with ranges and compile it: under the evidence tree, **Bounds from the tables'
-  ranges** gives the lowest and highest probability of each state given your findings. It says whether the interval is
-  exact or a wider one that surely contains the exact one. The new `bounds` action gives the same answer to Java
-  programs, and AI assistants get it with version 1.3.0 of the MCP server, the next one. Follow
-  [See how sure an answer is](../../tutorials/interval-answers.md).
-- **A plug-ins folder of your own** (#1782). UnBBayes also loads plug-ins from `~/.unbbayes/plugins`, so they stay
-  when you replace the installation. See
-  [Install the MEBN plug-in](../../tutorials/mebn.md#install-the-mebn-plug-in).
-- **A notice for plug-ins that cannot be used** (#2377, #2866). One notice at start-up names each of them, the reason
-  (for example, a plug-in it needs is missing or too old) and what to do, with the install page's address. It appears
-  once per session and replaces the older error window.
-- **A time limit for `learn_network`** (#1090). `time_limit_seconds` limits the whole call; a learner that supports it
-  keeps the best network found so far. It needs the Learning plug-in {{plugin:unbbayes.learning}}. See
-  [Learning from the API](../../tutorials/learning-api.md).
+- **File > Open Example** (#2905) lists the networks that come with UnBBayes and with each plug-in, with a search. While
+  nothing is open, the main window offers a new network, **Open** and three examples. An example opens as a copy: **Save**
+  asks where to keep it, and the example itself never changes. See
+  [Your first network](../../get-started/first-network.md#1-open-the-example).
+- **A question before unsaved changes are lost** (#2908). Closing a network offers **Save**, **Don't save** and
+  **Cancel**. Quitting lists every changed network, each with a box to save it. When a file format can't keep a change,
+  the question names what would be lost and offers **Save as**. See
+  [Build it yourself](../../get-started/first-network.md#5-build-it-yourself).
+- **The best plan of an influence diagram** (#627). While a decision is open, the action `expected_utilities` also says
+  what follows if the best choice is made: the probabilities of later results, and the best later decision for each
+  result. Java programs call `BestPlan.of(net)`, and AI assistants get it with the MCP server's next release. See
+  [Make a decision with the API](../../tutorials/influence-diagrams-api.md#the-best-plan-in-one-call).
 
 ### Fixed
 
-- **Large networks compile and propagate faster**, with the same results (#2684, #2692, #2693).
-- **Open and Save no longer start at the root of the disk** (#2905). When UnBBayes is started from there, they
-  start in your Documents folder; otherwise in the folder it was started from.
-- **Start-up no longer looks up the name of the computer** (#2903), which UnBBayes does not use. On Linux, Java itself
-  still looks it up once.
-- **Belief cards no longer overlap** in networks built through the action layer without positions (#1843). The
-  MCP server has this since its version 1.2.3.
-- Loading and saving more than 1,000 rows of data ends as soon as the work does (#2694).
-- The main window's toolbar buttons have names for screen readers (#2385).
+- **Saving asks before it replaces another file** (#2905, #3047), and names every file it would replace. A MEBN model is
+  saved as three files and an MSBN as one for each section; the question covers those too with the next versions of the
+  two plug-ins, MEBN 1.24.0 and MSBN 1.2.2.
+- **Cancelling Save as keeps the window's file** (#2905). The window used to forget it.
+- **XMLBIF files with a picture open again** (#3119). They failed on Java 9 and later. UnBBayes doesn't show the picture,
+  and doesn't write it when you save.
+- Evidence files with many columns are written faster, with the same content (#2617).
 
 ### For developers
 
-- New public types in `unbbayes.prs.bn`: `PosteriorBounds`, `RowRanges`, `BoundsResult` and `BoundsRefusedException`
-  (#2587). The maths and the limits are in the [design note](../../design/interval-answers.md).
-- `DataLearner.Request` gains a constructor with a search limit (#1090), and `UnBBayesPluginContextHolder` gains the
-  user plug-ins folder (#1782). `UnBBayesFrame.showPluginDependencyError()`
-  is deprecated, because the new notice replaces it (#2866). Every other change is an addition.
+- A plug-in can [list its examples](../../developer/plugins.md#examples-for-file--open-example) in an `examples.json`
+  beside the files (#2905).
+- `BaseIO.getFilesWritten(File, Graph)` [says which files a format
+  writes](../../developer/plugins.md#file-formats-say-which-files-you-write), so that saving can ask about all of them
+  (#3047). It has a default, so existing plug-ins need no change.
+- A plug-in's window that overrides `UnBBayesModule.hasUnsavedChanges()` is asked about too on closing and quitting
+  (#2908).
+- New public classes `unbbayes.prs.id.BestPlan` (#627) and `unbbayes.io.xmlbif.PictureConverter` (#3119). Every change is
+  an addition.
+- A network canvas (`GraphPane`) can be used in a window that isn't a `NetworkWindow` (#2959).
 
 ## Known limits
 
 - **{{core}} is not on Maven Central yet.** The upload waits for Central's monthly cap on new artifact versions,
   until 2027-01-01 (UTC). Until then, use the download.
-- **Four problems with evidence, also in 4.50.0.** The next four items; fixes are planned for 4.51.1.
-- **Observations that can't all be true** show every probability as 0, with no message (#2923). If you then remove one
-  of them, the numbers look normal but are wrong. **Reset beliefs** and enter the evidence again to get the right ones.
-- **Many strong observations can give a wrong answer with no error** when they contradict each other (#2923). In a test
-  on one node with three states, 15 observations for each state were enough. Very many observations that agree can show
-  NaN instead of an answer; 100 were enough in the same test.
-- **The probability of the evidence can be far too large** when many nodes are observed (#2916).
-- **Likelihood evidence in an influence diagram becomes certain** when you propagate a second
-  time, with no message. Before each new propagation, use **Reset beliefs** and enter all the evidence again (#3049).
+- **The MEBN editor doesn't ask about unsaved changes yet** ([#3068](https://github.com/UnBBayes/unbbayes/issues/3068)).
+  Save a MEBN model before you close it.
 - **Bounds take only findings of the form "the node is in state S".** Any other finding is refused by name.
 - **Bounds follow a double-clicked finding at once; the beliefs wait for Propagate evidence** (#2867). Propagate
   before you compare them.

@@ -17,6 +17,8 @@ Number	Request ID	Summary
 5	3047		Saving asks about every file it would replace. A MEBN model saved as X.ubf also writes X.owl and X.repository, and those were replaced without a question (this needs plug-in MEBN 1.24.0); so were the files of an MSBN's sections in the chosen folder (plug-in MSBN 1.2.2), and a file without an extension, such as asia, when .net.gz was picked as the format.
 6	3119		An XMLBIF file (.xml, versions 0.4 to 0.6) with a picture in it opens again. It failed on Java 9 and later, so also in the desktop packages. UnBBayes doesn't show the picture and doesn't write it when you save. A damaged picture is left out, and the rest of the file opens.
 7	2617		CSVMultiEvidenceIO's appendEvidenceDataByColumn and mergeEvidenceDataByColumn write large files faster. They wrote every value to the disk on its own; the files are the same.
+8	3069		UnBBayes Assistant: when you ask for a network and leave the numbers to it, the assistant checks that the network is finished: a small model that stops early is sent back to fill in the missing tables.
+9	2271		UnBBayes Assistant: a request to build a network with a larger table no longer ends with a question about the numbers, unless you asked to give or check them.
 
 API CHANGES (source and binary)
 Number	Request ID	Summary

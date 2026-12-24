@@ -1,75 +1,64 @@
 # Novidades: versão {{core}}
 
-O UnBBayes {{core}} (dezembro de 2026) vem depois da 4.50.0 (23 de dezembro de 2026). Baixe-o na
+O UnBBayes {{core}} (dezembro de 2026) vem depois da 4.51.1 (dezembro de 2026). Baixe-o na
 [página da versão {{core}}](https://github.com/UnBBayes/unbbayes/releases/tag/v{{core}})
 e siga [Instalar e executar](../instalar.md). As versões anteriores têm página própria, na lista de
 [Novidades](index.md).
 
-![Uma rede compilada na versão {{core}} do programa: sob a árvore de evidências, os limites de Disease = yes, 5,07% a 39,26%, dado Test = positive](../../assets/whats-new/{{core}}/after-pt/light/bounds.png#only-light)
-![Uma rede compilada na versão {{core}} do programa: sob a árvore de evidências, os limites de Disease = yes, 5,07% a 39,26%, dado Test = positive](../../assets/whats-new/{{core}}/after-pt/dark/bounds.png#only-dark)
+![Arquivo > Abrir exemplo na versão {{core}} do programa: as redes que vêm com o UnBBayes, com uma busca](../../assets/whats-new/{{core}}/after-pt/light/open-example.png#only-light)
+![Arquivo > Abrir exemplo na versão {{core}} do programa: as redes que vêm com o UnBBayes, com uma busca](../../assets/whats-new/{{core}}/after-pt/dark/open-example.png#only-dark)
 
 *In English: [What's new in {{core}}](../../project/whats-new/{{core}}.md).*
 
 ## O que mudou
 
-A {{core}} responde à pergunta "quão certo é este número?". Quando os números de uma tabela são conhecidos só como
-intervalos, o UnBBayes dá a menor e a maior probabilidade que eles permitem, e não um número só que parece exato.
+A {{core}} facilita os primeiros minutos e protege o seu trabalho: os exemplos estão a um clique, e o UnBBayes pergunta
+antes de descartar mudanças ou substituir um arquivo.
 
 ### Novo
 
-- **Respostas em intervalo** (#2587, #2588, #2589). Um número publicado muitas vezes vem como intervalo, como
-  "sensibilidade entre 0,85 e 0,95". Abra uma rede salva com intervalos e compile: sob a árvore de evidências, **Limites
-  pelos intervalos das tabelas** dá a menor e a maior probabilidade de cada estado dadas as suas evidências. O quadro
-  diz se o intervalo é exato ou um mais largo, que com certeza contém o exato. A nova ação `bounds` dá a mesma resposta
-  a programas em Java, e os assistentes de IA a recebem com a versão 1.3.0 do servidor MCP, a próxima. Siga
-  [Veja quão certa é uma resposta](../respostas-em-intervalo.md).
-- **Uma pasta de plug-ins só sua** (#1782). O UnBBayes também carrega plug-ins de `~/.unbbayes/plugins`, então eles
-  continuam lá quando você troca a instalação. Veja
-  [Instale o plug-in MEBN](../mebn.md#instale-o-plug-in-mebn).
-- **Um aviso para plug-ins que não podem ser usados** (#2377, #2866). Um só aviso na abertura diz quais são, o motivo
-  (por exemplo, falta um plug-in de que ele precisa, ou esse plug-in é antigo demais) e o que fazer, com o endereço da
-  página de instalação. Ele aparece uma vez por sessão e substitui a janela de erro antiga.
-- **Limite de tempo no `learn_network`** (#1090). `time_limit_seconds` limita a chamada inteira; um aprendiz que
-  aceita o limite guarda a melhor rede encontrada até ali. Precisa do plug-in Learning
-  {{plugin:unbbayes.learning}}. Veja [Aprendizagem pela API](../aprendizagem-api.md).
+- **Arquivo > Abrir exemplo** (#2905) lista as redes que vêm com o UnBBayes e com cada plug-in, com uma busca. Enquanto
+  nada está aberto, a janela principal oferece uma rede nova, **Abrir** e três exemplos. O exemplo abre como cópia: ao
+  salvar, o UnBBayes pergunta onde guardar, e o exemplo em si nunca muda. Veja
+  [Sua primeira rede](../primeira-rede.md#1-abra-o-exemplo).
+- **Uma pergunta antes de perder mudanças não salvas** (#2908). Ao fechar uma rede, você escolhe entre **Salvar**, **Não
+  salvar** e **Cancelar**. Ao sair, uma lista mostra todas as redes com mudanças, cada uma com uma caixa para salvar.
+  Quando o formato do arquivo não consegue guardar uma mudança, a pergunta diz o que se perderia e oferece **Salvar
+  como**. Veja [Monte a rede você mesmo](../primeira-rede.md#5-monte-a-rede-você-mesmo).
+- **O melhor plano de um diagrama de influência** (#627). Enquanto uma decisão está em aberto, a ação
+  `expected_utilities` também diz o que vem depois se a melhor escolha for feita: as probabilidades dos resultados
+  seguintes e a melhor decisão seguinte para cada resultado. Programas em Java chamam `BestPlan.of(net)`, e os
+  assistentes de IA o recebem com a próxima versão do servidor MCP. Veja
+  [Tomar uma decisão com a API](../diagramas-de-influencia-api.md#o-melhor-plano-numa-chamada-só).
 
 ### Corrigido
 
-- **Redes grandes compilam e propagam mais rápido**, com os mesmos resultados (#2684, #2692, #2693).
-- **Abrir e Salvar não começam mais na raiz do disco** (#2905). Quando o UnBBayes é aberto a partir dela, eles
-  começam na sua pasta Documentos; senão, na pasta em que ele foi aberto.
-- **A abertura não consulta mais o nome do computador** (#2903), que o UnBBayes não usa. No Linux, o próprio Java
-  ainda o consulta uma vez.
-- **Os cartões de crença não se sobrepõem mais** nas redes criadas sem posições pela camada de ações (#1843). O
-  servidor MCP tem isso desde a versão 1.2.3.
-- Carregar e salvar mais de 1.000 linhas de dados termina assim que o trabalho acaba (#2694).
-- Os botões da barra de ferramentas da janela principal têm nomes para leitores de tela (#2385).
+- **Salvar pergunta antes de substituir outro arquivo** (#2905, #3047) e diz o nome de cada arquivo que seria
+  substituído. Um modelo MEBN é salvo em três arquivos, e uma MSBN em um para cada seção; a pergunta inclui esses
+  arquivos com as próximas versões dos dois plug-ins, MEBN 1.24.0 e MSBN 1.2.2.
+- **Cancelar o Salvar como mantém o arquivo da janela** (#2905). Antes, a janela o esquecia.
+- **Arquivos XMLBIF com uma imagem abrem de novo** (#3119). Eles falhavam no Java 9 e nos mais novos. O UnBBayes não
+  mostra a imagem e não a grava quando você salva.
+- Arquivos de evidências com muitas colunas são gravados mais rápido, com o mesmo conteúdo (#2617).
 
 ### Para desenvolvedores
 
-- Tipos públicos novos em `unbbayes.prs.bn`: `PosteriorBounds`, `RowRanges`, `BoundsResult` e
-  `BoundsRefusedException` (#2587). A matemática e os limites estão na
-  [nota de projeto](../../design/interval-answers.md) (em inglês).
-- `DataLearner.Request` ganha um construtor com limite de busca (#1090), e `UnBBayesPluginContextHolder` ganha a
-  pasta de plug-ins do usuário (#1782). `UnBBayesFrame.showPluginDependencyError()` fica
-  obsoleto, porque o novo aviso o substitui (#2866). Todo o resto são acréscimos.
+- Um plug-in pode [listar os seus exemplos](../../developer/plugins.md#examples-for-file--open-example) (em inglês) num
+  `examples.json` ao lado dos arquivos (#2905).
+- A janela de um plug-in que redefine `UnBBayesModule.hasUnsavedChanges()` também entra na pergunta ao fechar e ao sair
+  (#2908).
+- `BaseIO.getFilesWritten(File, Graph)` diz quais arquivos um formato grava, para que a pergunta ao salvar inclua todos
+  (#3047). O método tem um padrão, então os plug-ins existentes não precisam mudar.
+- Classes públicas novas: `unbbayes.prs.id.BestPlan` (#627) e `unbbayes.io.xmlbif.PictureConverter` (#3119). Todas as
+  mudanças são acréscimos.
+- A área de desenho (`GraphPane`) pode ser usada numa janela que não é uma `NetworkWindow` (#2959).
 
 ## Limites conhecidos
 
 - **A {{core}} ainda não está no Maven Central.** O envio espera o limite mensal do Central para versões novas de
   artefatos, até 1º de janeiro de 2027 (UTC). Até lá, use o arquivo para baixar.
-- **Quatro problemas com evidências, também na 4.50.0.** São os quatro itens a seguir; as correções estão planejadas para
-  a 4.51.1.
-- **Observações que não podem ser todas verdadeiras** mostram todas as probabilidades como 0, sem mensagem (#2923). Se
-  depois você remover uma delas, os números parecem normais, mas estão errados. Clique em **Reiniciar as crenças** e
-  informe as evidências de novo para obter os certos.
-- **Muitas observações fortes podem dar uma resposta errada sem nenhum erro** quando se contradizem (#2923). Num teste
-  com um nó de três estados, bastaram 15 observações para cada estado. Observações demais que concordam entre si podem
-  mostrar NaN em vez de uma resposta; no mesmo teste, bastaram 100.
-- **A probabilidade da evidência pode sair grande demais** quando muitos nós são observados (#2916).
-- **A evidência de verossimilhança num diagrama de influência vira certeza** quando você propaga pela segunda vez, sem
-  mensagem. Antes de cada nova propagação, clique em **Reiniciar as crenças** e informe todas as evidências de novo
-  (#3049).
+- **O editor MEBN ainda não pergunta sobre mudanças não salvas**
+  ([#3068](https://github.com/UnBBayes/unbbayes/issues/3068)). Salve o modelo MEBN antes de fechar.
 - **Os limites aceitam só evidências da forma "o nó está no estado S".** Qualquer outra é recusada pelo nome.
 - **Os limites mudam assim que você dá um duplo clique num estado; as crenças esperam a propagação da evidência**
   (#2867). Propague antes de comparar.
