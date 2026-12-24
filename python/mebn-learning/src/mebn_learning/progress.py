@@ -1,7 +1,7 @@
 """Progress events of a run (#3012): one JSON object a line, for a window or another program that follows it.
 
 Each event has ``"v": 1``. A step gives ``running`` (again, with a ``detail``, when it can say how far it is) and then
-``done``. The last event is about the run: ``done``, ``failed`` (with the step, the exit code and a reason) or
+``done``; a step that a continued run took over gives only ``kept`` (#3153). The last event is about the run: ``done``, ``failed`` (with the step, the exit code and a reason) or
 ``cancelled``. Events go to a stream, if one is given, and to ``events.jsonl`` in the run folder once that exists. A run
 with no last event was killed. No event holds a path or a message, since a run folder is made to be shared (#2712).
 See docs/events.md.
@@ -27,6 +27,7 @@ JAVA_NOT_FOUND = "java-not-found"
 JAVA_SIDE_MISSING = "java-side-missing"
 BAD_INPUT = "bad-input"
 CANNOT_WRITE = "cannot-write"
+CANNOT_CONTINUE = "cannot-continue"
 STEP_FAILED = "step-failed"
 UNEXPECTED = "unexpected-error"
 
@@ -44,11 +45,18 @@ class Progress:
         self._waiting: list[str] = []  # events from before the run folder exists
         self.step_name: str | None = None
 
-    def save_in(self, folder: Path) -> None:
-        """From now on the events are saved in ``folder`` too, with the ones there have been. Raises ``OSError``."""
+    def save_in(self, folder: Path, continued: bool = False) -> None:
+        """From now on the events are saved in ``folder`` too, with the ones there have been. ``continued``: after those of
+        the run that stopped there, and an event says so. Raises ``OSError``."""
         path = Path(folder) / EVENTS_FILE
-        path.write_text("".join(self._waiting), encoding="utf-8")
+        before = path.read_bytes() if continued and path.is_file() else b""
+        with open(path, "ab" if continued else "wb") as fh:
+            if before and not before.endswith(b"\n"):  # the program was killed while it wrote a line
+                fh.write(b"\n")
+            fh.write("".join(self._waiting).encode())
         self._file, self._waiting = path, []
+        if continued:
+            self._emit({"event": "run", "state": "continued"})
 
     @contextmanager
     def step(self, name: str) -> Iterator[dict]:
@@ -59,6 +67,11 @@ class Progress:
         t, detail = time.perf_counter(), {}
         yield detail
         self._step("done", seconds=round(time.perf_counter() - t, 3), **({"detail": detail} if detail else {}))
+
+    def kept(self, name: str, detail: dict) -> None:
+        """A step that was finished before the run was continued, with what it said then."""
+        self.step_name = name
+        self._step("kept", **({"detail": detail} if detail else {}))
 
     def update(self, **detail) -> None:
         """How far the current step is, such as ``question=3, of=5``."""
