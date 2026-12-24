@@ -1,0 +1,43 @@
+# Nightly: does the MEBN Learning tutorial without a window still work as written, and are its numbers right (#2721)?
+# It follows the page from an empty folder, as a reader does: a clone of the release's tag, setup-java with the published
+# jar, the run and the two questions. Then it compares every number of the English and the Portuguese page with the run.
+# Not on pull requests, so it never slows one (#1508); start it by hand after editing the pages.
+name: mebn-learning tutorial
+
+on:
+  schedule:
+    # Daily at 04:53 UTC (off the hour).
+    - cron: '53 4 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  UV_VERSION: '0.13.12'
+  # UnBBayes answers a question only if its tables fit in Java's memory, so the page's answers need 4 GB or more.
+  JAVA_TOOL_OPTIONS: -Xmx4g
+
+jobs:
+  follow:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+      - name: Install uv
+        run: python -m pip install "uv==$UV_VERSION"
+      - name: Follow the tutorial and check its numbers
+        run: python tools/docs/check_mebn_learning_tutorial.py
