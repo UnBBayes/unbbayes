@@ -42,6 +42,7 @@ public class Resources extends GuiResources {
 	 */
 	static final Object[][] contents =
 	{	
+		{"nameStartsWithDigit", "A name can't start with a digit: the saved model could not be opened again. Put a letter or _ first."},
 		{"defaultMEBNEditor" , "MTheory"},
 		{"defaultMEBNEditorTip" , "Default MTheory Editor"},
 		{"MEBNModuleName" , "Multi Entity Bayesian Network"},

@@ -45,6 +45,7 @@ public class Resources_pt extends GuiResources_pt {
 	{	
 
 
+		{"nameStartsWithDigit", "Um nome não pode começar com um dígito: o modelo salvo não poderia ser aberto de novo. Comece com uma letra ou _."},
 		{"defaultMEBNEditor" , "MTheory"},
 		{"defaultMEBNEditorTip" , "Editor padrão de MTheory"},
 		{"MEBNModuleName" , "Rede Bayesiana Multi-Entidade"},
