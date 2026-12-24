@@ -22,19 +22,21 @@ You need **Java 21**: `java -version` in a terminal says which Java you have
 
 ## 1. Download UnBBayes
 
-From the core release on GitHub, for example [v4.49.0](https://github.com/UnBBayes/unbbayes/releases/tag/v4.49.0),
-download `unbbayes-<version>.zip` (`unbbayes-4.49.0.zip`, 16 MB).
+From the core release on GitHub, for example [v4.52.0](https://github.com/UnBBayes/unbbayes/releases/tag/v4.52.0),
+download `unbbayes-<version>.zip` (`unbbayes-4.52.0.zip`, 18 MB).
 
 ## 2. Download the MEBN plug-in
 
-From the newest **plug-ins** release, for example
-[plugins-v4.49.0-p2](https://github.com/UnBBayes/unbbayes/releases/tag/plugins-v4.49.0-p2), download
-`unbbayes.prs.mebn-<version>-dist.zip` (`unbbayes.prs.mebn-1.21.0-dist.zip`, 16 MB).
+From the newest **MEBN** release, for example
+[mebn-v1.24.0](https://github.com/UnBBayes/unbbayes/releases/tag/mebn-v1.24.0), download
+`unbbayes.prs.mebn-<version>-dist.zip` (`unbbayes.prs.mebn-1.24.0-dist.zip`, 16 MB).
 
 !!! tip "Take the newest one"
-    The core release has a MEBN ZIP too, the one that was current when the core came out
-    (`unbbayes.prs.mebn-1.20.20-dist.zip` on v4.49.0). Both work for this page; the plug-ins release has the
-    newer one.
+    The core release has a MEBN ZIP too, the one that was current when the core came out. Both work for this page, but an older
+    one gives a slightly different answer, and the MEBN release has the newest.
+
+!!! note "Which core"
+    MEBN 1.24.0 needs UnBBayes 4.49.0 or later. For an older UnBBayes, stay with MEBN 1.23.3.
 
 ## 3. Unzip both
 
@@ -42,8 +44,8 @@ Unzip `unbbayes-<version>.zip` anywhere. Then unzip the MEBN ZIP into the `plugi
 got. In a terminal:
 
 ```sh
-unzip unbbayes-4.49.0.zip
-unzip unbbayes.prs.mebn-1.21.0-dist.zip -d unbbayes-4.49.0/plugins
+unzip unbbayes-4.52.0.zip
+unzip unbbayes.prs.mebn-1.24.0-dist.zip -d unbbayes-4.52.0/plugins
 ```
 
 ## 4. Start UnBBayes
@@ -97,10 +99,11 @@ is the last node of the tree on the left, **DangerToSelf__ST0_T0**:
 The danger to our starship is *Un*acceptable with 74.43 %. [A first MEBN model and query](../tutorials/mebn.md)
 explains why, and what changes when a new sensor report comes in.
 
-!!! note "74.58 % instead of 74.43 %?"
-    You have MEBN 1.23.1 or earlier. The example model of those versions has a typing mistake in the script of
-    `SRDistance`, so a sensor report says nothing about the distance of a ship. MEBN 1.24.0 corrects it
-    ([#3149](https://github.com/UnBBayes/unbbayes/issues/3149)).
+!!! note "74.51 % or 74.58 % instead of 74.43 %?"
+    You have an earlier version of MEBN: 1.23.3 answers 74.51 %, and 1.23.2 and older answer 74.58 %. Their example model has a
+    typing mistake in the script of `SRDistance`, so a sensor report says nothing about the distance of a ship
+    ([#3149](https://github.com/UnBBayes/unbbayes/issues/3149)). Versions before 1.23.3 also change the order of the time steps when they
+    load the situation ([#3311](https://github.com/UnBBayes/unbbayes/issues/3311)). MEBN 1.24.0 has neither fault.
 
 ## How long it takes
 
@@ -150,7 +153,7 @@ Reading this page from step 1 to the answer (270 words), at 200 words a minute, 
 The slowest steps, and what #358 can remove:
 
 - **Step 2, finding the plug-in.** It is on another release than the core, which carries an older MEBN ZIP as
-  well. A first-time user has to know that MEBN is a plug-in, and which of the two ZIPs to take.
+  well. (In this measurement it was one of 16 ZIPs of a plug-ins release; MEBN has its own releases now.) A first-time user has to know that MEBN is a plug-in, and which of the two ZIPs to take.
 - **Step 5, opening the MTheory.** The example sits five folders deep inside the plug-in's folder, and the
   path has the plug-in's version in it.
 - **Steps 6 and 7, finding the buttons.** **Load Knowledge Base** and **Execute Query** have icons and no text;

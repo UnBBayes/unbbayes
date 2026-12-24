@@ -65,6 +65,7 @@ export function applyChoice(
   const query = media('(prefers-color-scheme: dark)');
   const follow = () => {
     root.dataset.theme = query.matches ? 'dark' : 'light';
+    changed();
   };
   query.addEventListener('change', follow);
   return () => query.removeEventListener('change', follow);
@@ -73,6 +74,15 @@ export function applyChoice(
 /** The theme shown on the page now. */
 export function currentTheme(root: HTMLElement = document.documentElement): Theme {
   return root.dataset.theme === 'dark' ? 'dark' : 'light';
+}
+
+const listeners = new Set<() => void>();
+const changed = () => listeners.forEach((listener) => listener());
+
+/** Calls back after each change of the theme on the page, whoever made it; returns a function that stops that. */
+export function onThemeChange(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
 }
 
 let stopFollowing: () => void = () => {};
@@ -89,5 +99,6 @@ export function toggleTheme(): Theme {
   saveChoice(next);
   stopFollowing();
   stopFollowing = applyChoice(next);
+  changed();
   return next;
 }

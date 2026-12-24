@@ -8,6 +8,7 @@ import unbbayes.util.Debug;
 
 import java.awt.datatransfer.*;
 import java.util.*;
+import java.util.List; // not the one of java.awt
 
 /**
  * ExcelAdapter enables Copy-Paste Clipboard functionality on JTables. The
@@ -17,7 +18,6 @@ import java.util.*;
  * From: http://www.javaworld.com/javaworld/javatips/jw-javatip77.html
  */
 public class ExcelAdapter implements ActionListener {
-	private String rowstring, value;
 
 	private Clipboard system;
 
@@ -112,23 +112,54 @@ public class ExcelAdapter implements ActionListener {
 				String trstring = (String) (system.getContents(this)
 						.getTransferData(DataFlavor.stringFlavor));
 				Debug.println("String is:" + trstring);
-				StringTokenizer st1 = new StringTokenizer(trstring, "\r\n");
-				for (int i = 0; st1.hasMoreTokens(); i++) {
-					rowstring = st1.nextToken();
-					StringTokenizer st2 = new StringTokenizer(rowstring, "\t");
-					for (int j = 0; st2.hasMoreTokens(); j++) {
-						value = (String) st2.nextToken();
-						if (startRow + i < jTable1.getRowCount()
-								&& startCol + j < jTable1.getColumnCount())
-							jTable1.setValueAt(value, startRow + i, startCol
-									+ j);
-						Debug.println("Putting " + value + "atrow="
-								+ startRow + i + "column=" + startCol + j);
-					}
-				}
+				paste(trstring, startRow, startCol);
 			} catch (Exception ex) {
 				Debug.println(getClass(), "Could not paste", ex);
 			}
+		}
+	}
+
+	/**
+	 * Writes lines of values into the table, from this cell on; what lies outside is left out. If one of the cells belongs to a
+	 * table that is calculated, nothing is written and the user reads why (issue #3483).
+	 */
+	void paste(String text, int startRow, int startCol) {
+		List<String[]> lines = new ArrayList<String[]>();
+		String refusal = null;
+		StringTokenizer rows = new StringTokenizer(text, "\r\n");
+		while (rows.hasMoreTokens()) {
+			StringTokenizer cells = new StringTokenizer(rows.nextToken(), "\t");
+			String[] line = new String[cells.countTokens()];
+			for (int j = 0; j < line.length; j++) {
+				line[j] = cells.nextToken();
+				if (refusal == null && isInside(startRow + lines.size(), startCol + j)
+						&& jTable1.getModel() instanceof CptTableModel) {
+					refusal = ((CptTableModel) jTable1.getModel()).refusal(jTable1.convertColumnIndexToModel(startCol + j));
+				}
+			}
+			lines.add(line);
+		}
+		if (refusal != null) {
+			tellRefused(refusal);
+			return;
+		}
+		for (int i = 0; i < lines.size(); i++) {
+			for (int j = 0; j < lines.get(i).length; j++) {
+				if (isInside(startRow + i, startCol + j)) {
+					jTable1.setValueAt(lines.get(i)[j], startRow + i, startCol + j);
+				}
+			}
+		}
+	}
+
+	private boolean isInside(int row, int column) {
+		return row < jTable1.getRowCount() && column < jTable1.getColumnCount();
+	}
+
+	/** Shows why nothing was pasted. */
+	void tellRefused(String why) {
+		if (!GraphicsEnvironment.isHeadless()) {
+			JOptionPane.showMessageDialog(jTable1, why, CptTableModel.resource("nothingChangedTitle"), JOptionPane.INFORMATION_MESSAGE);
 		}
 	}
 }

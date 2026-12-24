@@ -4,9 +4,7 @@ import java.awt.Color;
 import java.util.ArrayList;
 import java.util.List;
 
-import unbbayes.prs.INode;
 import unbbayes.prs.Node;
-import unbbayes.prs.bn.Clique;
 import unbbayes.prs.bn.IRandomVariable;
 import unbbayes.prs.bn.PotentialTable;
 import unbbayes.prs.bn.TreeVariable;
@@ -150,35 +148,9 @@ public class DecisionNode extends TreeVariable implements java.io.Serializable, 
    		 color = new Color(rgb);
     }
    	 
+    /** The expected utility of each option. See {@link OptionValues} for what the number of a later decision means. */
     protected void marginal() {
-        marginalList = new float[getStatesSize()];
-        PotentialTable auxTab = (PotentialTable)((Clique)cliqueAssociado).getUtilityTable().clone();
-        auxTab.directOpTab((PotentialTable)cliqueAssociado.getProbabilityFunction(), PotentialTable.PRODUCT_OPERATOR);
-        int index = auxTab.indexOfVariable(this);
-        PotentialTable probabilities = (PotentialTable) cliqueAssociado.getProbabilityFunction();
-        List<INode> others = new ArrayList<INode>();
-        for (int i = 0; i < probabilities.variableCount(); i++) {
-            if (i != index) {
-                others.add(probabilities.getVariableAt(i));
-            }
-        }
-        if (((Clique) cliqueAssociado).hasUnevenOptions()) {
-            PotentialTable left = ((UtilityTable) auxTab).removeVariables(others, probabilities);
-            auxTab.directOpTab(left, PotentialTable.DIVISION_OPERATOR);
-        } else {
-            for (INode other : others) {
-                auxTab.removeVariable(other);
-            }
-        }
-
-        if (hasEvidence()) {
-            marginalList[getEvidence()] = auxTab.getValue(getEvidence());
-        } else {
-            int tableSize = auxTab.tableSize();
-            for (int i = 0; i < tableSize; i++) {
-                marginalList[i] = auxTab.getValue(i);
-            }
-        }
+        marginalList = OptionValues.of(this);
     }
 
 	@Override

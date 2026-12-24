@@ -98,7 +98,7 @@ parallel; Ollama runs one model at a time.
 - `PREREGISTRATION-R1.md`: the R1 pre-registration (#1319): hypotheses, arms, tasks and
   metrics, fixed before the new runs. The runs above are the exploratory pilot.
 - `r1/`: the R1 harness, built in parts (#2561 to #2566). `r1/t1_generate.py` is task T1, the treewidth sweep:
-  `generate` writes the 42 networks (`.net` and BIF) and the 210 queries with UnBBayes's answers, `crosscheck`
+  `generate` writes the 42 networks (`.net` and BIF) and the 420 queries with UnBBayes's answers, in two blocks of 210, `crosscheck`
   compares every answer with pgmpy (`r1/requirements-r1.txt`). `r1/t1-manifest.json` is the sweep's record:
   achieved treewidth per network, and each query with its answer. Generated networks go to `work/`.
   A node has at most 3 parents, so that every network fits a prompt, and each query is the one of 1,000 that needs the widest inference.
@@ -135,7 +135,12 @@ parallel; Ollama runs one model at a time.
   `EvalKit.java` differ from it. `run --smoke --limit 2` tries the runner and marks its lines as not measured.
   **A measured run has the Mac to itself:** H3 compares wall time, so nothing else heavy runs, and no other program uses Ollama.
   All arms answer an item one after the other, in an order drawn with a fixed seed. Before a model's first measured run,
-  `timing` measures its time on the longest prompt; put the limit it prints in `models.TIMEOUT_OF` before the freeze.
+  `timing` times three questions outside the study in each arm. It saves no answers. Put the time limit it prints in `models.TIMEOUT_OF`
+  before the freeze, and the model in `models.T1_BLOCKS_OF` if its hours allow 420 questions: `run --block 2` then runs the second 210.
+  **Nobody opens a result before a model's last block is in.** The log of a measured run says only that a run is done, and the
+  analyses refuse a model until every primary arm has a line for every run of the schedule.
+  `r1/analysis_h1.py` and `r1/analysis_h2.py` are the analyses of H1 and H2, one model at a time. `r1/power.py` simulates studies, to show how
+  often each test finds an effect that is there; no model runs.
   A paid model needs `--paid-approval`, `--price` and `--max-dollars`; `costs.jsonl` in the results folder has what each reply
   cost, and `run` stops before a request that could pass the amount. The amount is per results folder, so use one folder per approval.
   `plan --price ... --like RESULTS` estimates the dollars first.
@@ -146,6 +151,10 @@ parallel; Ollama runs one model at a time.
 - `demo_medical.py`: the scripted medical base-rate demo (#741): published inputs through the MCP
   tools, checked against Bayes' rule and the published answers; `results/demo-medical-scripted.md`
   is its report. Page: `docs/developer/mcp-demo-medical.md` (and `docs/pt/demo-medico.md`).
+- `demo_expert_data.py`: the worked example of an expert's network plus a small CSV (#1010), through `load_data`,
+  `learn_network` and `fit_cpts`, on made-up deliveries whose right answers are known. The MCP tests workflow runs it: it fails
+  if a call or a number on `docs/tutorials/mcp-expert-data.md` or its Portuguese version is not what the tools return.
+  `test_demo_expert_data.py` tests its parts without a server.
 - `report.py`: tables for `results/summary.md`.
 - `results/`: the raw runs (`compute.jsonl`, `build.jsonl`, `converse.jsonl`) and the summary.
   Knowledge and messy runs keep the model's arcs, and messy runs also keep the SQL queries and

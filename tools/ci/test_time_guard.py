@@ -22,15 +22,28 @@ with open(HERE / 'time-guard.json', encoding='utf-8') as f:
 K = "rest|unbbayes.prs.prm.ru|a.SlowTest"
 
 
+# Classes that take the same time everywhere, so that the guard knows the speed of the runner in these fixtures.
+SHARDS = ("rest", "headless", "compat", "build", "newer-java (25, 27)", "newer-java (25)")
+
+
+def steady(classes, entry):
+    out = dict(classes)
+    for s in SHARDS:
+        if sum(k.startswith(s + "|") for k in classes) < 5:
+            out.update({f"{s}|m|steady.S{i}": entry for i in range(5)})
+    return out
+
+
 def base(classes=None, jobs=None, wall=(280, 295)):
     return {"runs": 20, "wall": {"p50": wall[0], "p90": wall[1]},
-            "classes": classes if classes is not None else {K: {"n": 20, "p50": 40.0, "p90": 48.0}},
+            "classes": steady(classes if classes is not None else {K: {"n": 20, "p50": 40.0, "p90": 48.0}},
+                              {"n": 20, "p50": 2.0, "p90": 2.2}),
             "jobs": jobs if jobs is not None else {"modules shard (rest)": {"n": 20, "p50": 200.0, "p90": 230.0},
                                                    "headless": {"n": 20, "p50": 100.0, "p90": 110.0}}}
 
 
 def cur(classes=None, jobs=None, wall=250):
-    return {"wall": wall, "classes": classes or {}, "jobs": jobs or {}}
+    return {"wall": wall, "classes": steady(classes or {}, 2.0), "jobs": jobs or {}}
 
 
 def kinds(flags):
@@ -38,10 +51,11 @@ def kinds(flags):
 
 
 class Thresholds(unittest.TestCase):
-    """The file is the Uber TL's ruling on #2686; a change to it is a change to the rule."""
+    """The Uber TL decides these values (#2686, changed in #3666); a change to it is a change to the rule."""
 
     def test_the_ruled_values(self):
-        self.assertEqual({"over_p50_ratio": 1.25, "over_p50_seconds": 5}, T["class"])
+        self.assertEqual({"over_p90_ratio": 1.25, "over_p90_seconds": 5}, T["class"])
+        self.assertEqual(10, T["min_runs"])
         self.assertEqual(10, T["new_class_seconds"])
         self.assertEqual({"over_p50_ratio": 1.2, "over_p50_seconds": 30}, T["job"])
         self.assertEqual((300, 300, False), (T["job_limit_seconds"], T["run_wall_seconds"], T["run_wall_fails"]))
@@ -51,8 +65,8 @@ class Thresholds(unittest.TestCase):
 
 class ClassFlags(unittest.TestCase):
     def test_noise_inside_the_margin_passes(self):
-        # 47 s: under p90. 49 s: over p90 but not 25% over p50 (50 s). Neither is a regression.
-        for now in (47.0, 49.0, 50.0):
+        # 47 s: under p90 (48 s). 59 and 60 s: over p90, but not by more than 25%.
+        for now in (47.0, 59.0, 60.0):
             self.assertEqual([], tg.compare(base(), cur({K: now}), T), now)
 
     def test_a_real_regression_flags(self):
@@ -63,11 +77,11 @@ class ClassFlags(unittest.TestCase):
 
     def test_a_tiny_class_needs_five_seconds_too(self):
         b = base({K: {"n": 20, "p50": 1.0, "p90": 1.2}})
-        self.assertEqual([], tg.compare(b, cur({K: 5.9}), T))       # 5.9x, but under p50 + 5 s
+        self.assertEqual([], tg.compare(b, cur({K: 5.9}), T))       # 4.9x p90, but under p90 + 5 s
         self.assertEqual(1, len(tg.compare(b, cur({K: 6.5}), T)))
 
     def test_all_three_conditions_are_needed(self):
-        # over p50 by 25% and 5 s, but main's own p90 is higher: main varies that much already
+        # far over p50, but main's own p90 is higher: main varies that much already
         b = base({K: {"n": 20, "p50": 40.0, "p90": 70.0}})
         self.assertEqual([], tg.compare(b, cur({K: 61.0}), T))
 
@@ -75,12 +89,45 @@ class ClassFlags(unittest.TestCase):
         flags = tg.compare(base(), cur({"rest|m|a.NewTest": 10.5, "rest|m|a.QuickTest": 9.9}), T)
         self.assertEqual([("new-class", "rest|m|a.NewTest", True)], kinds(flags))
 
-    def test_a_class_in_another_shard_is_new_there(self):
-        # moving a class between shards is a new key; it flags only over 10 s, which is the point of the look
-        self.assertEqual("new-class", tg.compare(base(), cur({K.replace("rest|", "optimizer|"): 41.0}), T)[0]["kind"])
+    def test_a_class_that_moved_to_another_shard_is_not_new(self):
+        self.assertEqual([], tg.compare(base(), cur({K.replace("rest|", "optimizer|"): 41.0}), T))
+
+    def test_a_class_must_be_slow_in_every_job_that_runs_it(self):
+        two = {s + "|unbbayes|a.CoreTest": {"n": 20, "p50": 6.0, "p90": 8.0} for s in ("build", "headless")}
+        one_slow = {"build|unbbayes|a.CoreTest": 30.0, "headless|unbbayes|a.CoreTest": 7.0}
+        self.assertEqual([], tg.compare(base(two), cur(one_slow), T))
+        flags = tg.compare(base(two), cur({"build|unbbayes|a.CoreTest": 30.0, "headless|unbbayes|a.CoreTest": 25.0}), T)
+        self.assertEqual([("class", "build|unbbayes|a.CoreTest", True)], kinds(flags), "one flag, where it is slowest")
+        self.assertIn("all 2 jobs", flags[0]["why"])
+
+    def test_a_slow_runner_is_taken_out_of_the_times(self):
+        names = [f"rest|m|a.T{i}" for i in range(6)]
+        b = base({n: {"n": 20, "p50": 20.0, "p90": 22.0} for n in names},
+                 {"modules shard (rest)": {"n": 20, "p50": 200.0, "p90": 230.0}})
+        slow_runner = {n: 30.0 for n in names}                # everything takes 1.5 times as long, so the job does too
+        self.assertEqual([], tg.compare(b, cur(slow_runner, {"modules shard (rest)": 290.0}), T))
+        flags = tg.compare(b, cur(dict(slow_runner, **{names[0]: 60.0})), T)
+        self.assertEqual([("class", names[0], True)], kinds(flags), "a class slower than its runner explains still shows")
+
+    def test_without_a_known_speed_a_flag_is_only_reported(self):
+        k = "optimizer|m|a.OneBigTest"                        # the only class of its job: is it slow, or its runner?
+        b = base({k: {"n": 20, "p50": 100.0, "p90": 140.0}}, {"modules shard (optimizer)": {"n": 20, "p50": 180.0, "p90": 219.0}})
+        flags = tg.compare(b, cur({k: 181.0}, {"modules shard (optimizer)": 260.0}), T)
+        self.assertEqual({("class", k, False), ("job", "modules shard (optimizer)", False)}, set(kinds(flags)))
+
+    def test_a_job_that_is_slower_as_a_whole_is_named_in_the_table(self):
+        c = cur()
+        c["classes"] = {k: v * (1.4 if k.startswith("rest|") else 1) for k, v in c["classes"].items()}
+        self.assertEqual([], tg.compare(base({}), c, T))
+        self.assertIn("rest **1.4**, ", tg.markdown(base({}), c, [], "x"))
+
+    def test_a_fast_runner_makes_no_time_look_slow(self):
+        names = [f"rest|m|a.T{i}" for i in range(6)]
+        b = base({n: {"n": 20, "p50": 20.0, "p90": 22.0} for n in names})
+        self.assertEqual([], tg.compare(b, cur(dict({n: 10.0 for n in names}, **{names[0]: 20.0})), T))
 
     def test_a_thin_baseline_flags_nothing(self):
-        b = base({K: {"n": 4, "p50": 40.0, "p90": 48.0}})
+        b = base({K: {"n": 9, "p50": 40.0, "p90": 48.0}})
         self.assertEqual([], tg.compare(b, cur({K: 400.0}), T))
 
     def test_a_missing_baseline_flags_nothing_not_even_new_classes(self):
@@ -116,6 +163,11 @@ class JobFlags(unittest.TestCase):
                           ("job-limit", "plugins", False), ("job-limit", "modules shard (protege)", True)}, set(kinds(flags)))
         self.assertIn("known debt", [f for f in flags if f["name"] == "plugins"][0]["why"])
 
+    def test_a_job_that_is_over_300_on_main_too_does_not_fail_on_that_line(self):
+        b = base(jobs={"modules shard (learning-mebn)": {"n": 20, "p50": 260.0, "p90": 302.0}})
+        self.assertEqual([("job-limit", "modules shard (learning-mebn)", False)],
+                         kinds(tg.compare(b, cur(jobs={"modules shard (learning-mebn)": 307.0}), T)))
+
     def test_known_debt_gets_no_reprieve_from_the_job_flag(self):
         # the TL's ruling: rest is excused from the 300 s line, not from getting slower than main
         b = base(jobs={"modules shard (rest)": {"n": 20, "p50": 400.0, "p90": 450.0}})
@@ -137,6 +189,9 @@ class JobFlags(unittest.TestCase):
 
 
 class RunAndVerdict(unittest.TestCase):
+    def test_a_class_name_does_not_break_the_table(self):
+        self.assertEqual("rest · unbbayes.prs.prm.ru · a.SlowTest", tg.shown(K))
+
     def test_wall_time_over_budget_is_reported_only(self):
         flags = tg.compare(base(), cur(wall=436.0), T)
         self.assertEqual([("run", "wall time of the run", False)], kinds(flags))
@@ -185,6 +240,9 @@ class CommandLine(unittest.TestCase):
                 json.dump({"jobs": jobs}, f)
             with open(os.path.join(run, "7.log"), "w", encoding="utf-8") as f:
                 f.write(SUREFIRE.format(secs))
+                f.write("\n[INFO] --- surefire:3.2.5:test (default-test) @ m ---\n")
+                f.writelines("[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.0 s -- in "
+                             f"steady.S{i}\n" for i in range(5))
             b = os.path.join(d, "baseline.json")
             if baseline:
                 with open(b, "w", encoding="utf-8") as f:
@@ -200,9 +258,10 @@ class CommandLine(unittest.TestCase):
         code, out, summary, _ = self.run_cli(61)
         self.assertEqual(0, code)
         self.assertEqual(out, summary)
-        self.assertIn("| class | `rest|unbbayes.prs.prm.ru|a.SlowTest` | 61 s | 40 s | 48 s |", out)
+        self.assertIn("| class | `rest · unbbayes.prs.prm.ru · a.SlowTest` | 61 s | 40 s | 48 s |", out)
         self.assertIn("wall time **210 s**", out)                    # 07:00:00 queued to 07:03:30 done
         self.assertIn("report-only now", out)
+        self.assertIn("rest **1.0**", out)
 
     def test_enforce_exits_one_and_the_label_zero(self):
         self.assertEqual(1, self.run_cli(61, extra=["--enforce"])[0])

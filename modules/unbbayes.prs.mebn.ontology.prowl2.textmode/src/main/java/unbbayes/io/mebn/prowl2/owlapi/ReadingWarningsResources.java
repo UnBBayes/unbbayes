@@ -1,0 +1,16 @@
+package unbbayes.io.mebn.prowl2.owlapi;
+
+import java.util.ListResourceBundle;
+
+/** The texts of {@link ReadingWarnings}. In a {@link java.text.MessageFormat}, '' is one apostrophe. */
+public class ReadingWarningsResources extends ListResourceBundle {
+
+	@Override
+	protected Object[][] getContents() {
+		return new Object[][] {
+			{ReadingWarnings.NO_PARENT, "The type {0} was read without the type above it, {1}."},
+			{ReadingWarnings.SAME_TYPE, "The file makes these types one and the same, for example by putting each below the other: {0}. They were read as separate types, without the links between them, and a saved copy can lack these links. Keep the original file."},
+			{ReadingWarnings.DECISION_NODES, "This model has decision or utility nodes: {0}. They were read as ordinary nodes, so don''t trust the answers. To use the decisions, install the MEDG plug-in and open the file with PR-OWL 2 Decision."},
+		};
+	}
+}

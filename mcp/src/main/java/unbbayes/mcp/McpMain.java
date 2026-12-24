@@ -65,6 +65,9 @@ public final class McpMain {
 		McpServer server;
 		try {
 			server = new McpServer(new McpTools(config), config);
+			if (config.getCallLog() != null) {
+				server.withCallLog(new CallLog(config.getCallLog(), config.isCallLogArgs()));
+			}
 		} catch (java.io.IOException e) {
 			System.err.println("unbbayes-mcp: " + e.getMessage());
 			System.exit(2);

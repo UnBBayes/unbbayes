@@ -77,8 +77,8 @@ issue #525). Phase 1, the service, is tracked in #715.
     release so far behaves. `on` signs people in with Google, GitHub or any OpenID Connect provider, keeps accounts and
     sessions in the database (postgres profile), and adds CSRF protection for signing in and for state changes that a
     `__Host-ubb_*` cookie authenticates (the editor echoes the `__Host-XSRF-TOKEN` cookie in `X-XSRF-TOKEN`; a request with
-    `Authorization: Bearer` ignores cookies and needs no token). Leave it off on a public server for now: sharing (#1349),
-    and the editor's notice that a sign-in ended (#3075), are still to come. It fails to start unless it has:
+    `Authorization: Bearer` ignores cookies and needs no token). Step by step:
+    [Sign-in on your own server](../docs/developer/web-hosting.md#sign-in-on-your-own-server). It fails to start unless it has:
     - `unbbayes.web.auth.base-url`, the server's public address, for example `https://web.example.org`;
     - a provider: `unbbayes.web.auth.google.client-id` and `client-secret`, the same under `github`, or
       `unbbayes.web.auth.oidc.<id>.issuer-uri`, `client-id`, `client-secret` and optionally `name`. Register
@@ -116,8 +116,8 @@ issue #525). Phase 1, the service, is tracked in #715.
     keeps only a hash. The link is `/n/{id}#s={token}`; a browser never sends what follows `#`, so the token is in no log.
     The page posts it to `POST /api/v1/share-links/redeem`, and the network then opens in that browser with no account.
     `GET` on the same address lists the links and `DELETE .../share-links/{link}` revokes one, which closes the editors it
-    had opened at once (4403). A link that reaches its `expiresAt` closes them within a minute. The editor has no screen
-    for this yet.
+    had opened at once (4403). A link that reaches its `expiresAt` closes them within a minute. In the editor all this is in
+    the **Share** dialog.
 
     **Members** (#1349, `unbbayes.web.access.NetworkMembers`). Someone who opened a link while signed in can join with `POST
     /api/v1/networks/{id}/members`. The network is then theirs to open, with the link's role, also when the link is revoked.
@@ -138,6 +138,10 @@ issue #525). Phase 1, the service, is tracked in #715.
     Set `unbbayes.web.auth.legacy-grace-end` when you turn sign-in on: until then `legacy` networks open by their link, and
     REST answers about them carry `Deprecation` and `Sunset`. Afterwards only the owner token's holder can read and claim one,
     and unclaimed ones are deleted (#1349, `docs/developer/web-limits.md`, "Networks made before accounts").
+
+    Set `unbbayes.web.auth.privacy-notice` to the whole address of your own privacy notice. The sign-in dialog and the account menu then
+    link it, and the site has its footer and a bar about cookies (#3558). Without it they show neither, and the dialog links the
+    user guide's section on privacy. The bar says that UnBBayes uses only necessary cookies, with examples. If your hosting or proxy adds others, say so in your notice.
 
     Turning sign-in `off` again opens none of these networks (#2968): with nobody signed in, a private one is `404
     unknown_network` for everyone but the operator's token, and no list shows it, until sign-in is on again. Never go back

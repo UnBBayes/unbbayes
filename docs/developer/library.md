@@ -111,7 +111,7 @@ list before you trust an answer. A file that stops making sense, for example bec
 that names the line. A file with another value than a finding on the model itself (`Model.getMebn()`) is a `BAD_INPUT` error too (#3388).
 Entity names stay as in the file. Calls are safe to repeat in one JVM (hundreds of queries give identical
 numbers) but run one at a time: PowerLoom is one engine per process. In 1.22.0, a query whose SSBN cannot be built can make later
-calls in the same program fail; the next MEBN release fixes this (#1771). The tests
+calls in the same program fail; MEBN 1.23.0 fixes this (#1771). The tests
 ([`HeadlessMebnTest`](../../modules/unbbayes.prs.mebn/src/test/java/unbbayes/prs/mebn/ssbn/HeadlessMebnTest.java))
 check the posteriors of the shipped VehicleIdentification and StarTrek examples to 1e-6; the VehicleIdentification
 values are derived without UnBBayes, by an enumeration that
@@ -138,7 +138,7 @@ compiles, but evidence it should read counts for nothing. Code that generates th
 | likelihood evidence | `node.addLikeliHood(new float[] {1f, 0.8f})`, one value per state ([`SimpleTextMode`](../../src/main/java/unbbayes/example/SimpleTextMode.java) has an example) |
 | propagate | `algorithm.propagate()` after entering evidence |
 | remove all evidence | `algorithm.reset()` |
-| probability of the evidence | `net.PET()` (not meaningful for influence diagrams, [#193](https://github.com/UnBBayes/unbbayes/issues/193)) |
+| probability of the evidence | `net.PET()` (in an influence diagram, the average over the options of the open decisions) |
 | expected utilities | on an influence diagram, `decisionNode.getMarginalAt(i)` is the expected utility of option `i` (see [Make a decision with the API](../tutorials/influence-diagrams-api.md)) |
 | evaluate evidence nodes | `unbbayes.evaluation.ExactEvaluation` (see [Evaluating a network](../user-guide/evaluation.md#from-java)) |
 | build a network in code | [`SimpleTextMode`](../../src/main/java/unbbayes/example/SimpleTextMode.java) adds a node, an arc and a table to Asia |

@@ -3,6 +3,7 @@
 <!-- This is a sample I/O plugin for MEBN.  -->
 <plugin id="unbbayes.io.mebn.UbfIO" version="1.1.0">
     <requires>
+        <import plugin-id="unbbayes.util.extension.core" plugin-version="4.49.0" match="compatible"/>
         <import plugin-id="unbbayes.prs.mebn" plugin-version="1.19.15"/>
     </requires>
     <extension plugin-id="unbbayes.prs.mebn" point-id="MEBNIO" id="UbfIO">

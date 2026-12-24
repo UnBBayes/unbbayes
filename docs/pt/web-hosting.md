@@ -1,7 +1,7 @@
 # Hospedar a versão web: Google Cloud Run e Neon
 
 A versão web roda como um contêiner no **Google Cloud Run**, com as redes num banco PostgreSQL
-gratuito do **Neon**. Com pouco tráfego não custa nada. Ainda não há login: leia antes os
+gratuito do **Neon**. Com pouco tráfego não custa nada. Enquanto não há login, qualquer pessoa pode usá-la: leia antes os
 [limites de segurança](../developer/web-limits.md). Nada neste repositório guarda senha; a senha do
 banco fica no Google Secret Manager.
 
@@ -44,3 +44,55 @@ Em resumo:
 Configuração: lista de redes só com a galeria (`UNBBAYES_WEB_LIST_NETWORKS=gallery`, desde a Web 1.0.0-rc3: veja o [aviso de segurança](seguranca-lista-redes-web.md)), exclusão de redes desligada (`UNBBAYES_WEB_ALLOW_DELETE=with-sign-in`: ela só é ligada junto com o login; antes da Web 1.2.0, `false`), no máximo 1 instância, mínimo 0 (escala a zero), tempo limite de 3600 s para os
 WebSockets, 1 GiB de memória. O plano gratuito do Neon tem 0,5 GB: reduza
 `UNBBAYES_WEB_LIMITS_STORAGE_BYTES` para cerca de 400000000.
+
+## Login no seu próprio servidor
+
+Um servidor que você mesmo roda não tem login até você ligá-lo. Com ele, cada pessoa tem as próprias redes, visitantes têm limites menores, e as redes
+são compartilhadas por links feitos para isso: [Visitantes e contas](editor-web.md#visitantes-e-contas) mostra o que as pessoas veem. Ele precisa do PostgreSQL, que o
+`docker compose` inicia para você, e de pelo menos um lugar com que entrar.
+
+1. **Escolha o endereço do servidor,** o que as pessoas digitam, sem caminho: `https://web.example.org`, ou `http://localhost:8080` para testar
+   no seu computador. Qualquer outro endereço precisa ser `https`. Para testar em `localhost`, use o Chrome: o motor do Safari não guarda os
+   cookies de login e de visitante sem `https`, então ninguém continua conectado e **Nova rede** volta à página inicial.
+2. **Registre um aplicativo** no Google, no GitHub ou nos dois. É grátis, e cada um dá um client ID e um client secret. Informe este endereço de retorno:
+
+    | | Onde | Endereço de retorno |
+    |---|---|---|
+    | GitHub | Settings, Developer settings, OAuth Apps | `<endereço do servidor>/auth/callback/github` |
+    | Google | console do Google Cloud, cliente OAuth do tipo *aplicativo da Web* | `<endereço do servidor>/auth/callback/google` |
+
+3. **Passe as configurações ao servidor.** Com o `docker compose`, crie um arquivo `compose.override.yaml` ao lado do `compose.yaml`. Este é para o GitHub:
+
+    ```yaml
+    services:
+      server:
+        environment:
+          UNBBAYES_WEB_AUTH_MODE: "on"
+          UNBBAYES_WEB_AUTH_BASE_URL: http://localhost:8080
+          UNBBAYES_WEB_ALLOWED_ORIGINS: http://localhost:8080
+          UNBBAYES_WEB_AUTH_GITHUB_CLIENT_ID: ${GITHUB_CLIENT_ID}
+          UNBBAYES_WEB_AUTH_GITHUB_CLIENT_SECRET: ${GITHUB_CLIENT_SECRET}
+    ```
+
+    Para o Google, os nomes são `UNBBAYES_WEB_AUTH_GOOGLE_CLIENT_ID` e `UNBBAYES_WEB_AUTH_GOOGLE_CLIENT_SECRET`. As aspas em `"on"` são necessárias.
+4. **Não deixe o segredo em arquivos que outras pessoas veem.** Defina `GITHUB_CLIENT_ID` e `GITHUB_CLIENT_SECRET` no ambiente do shell que inicia o servidor, ou em um
+   arquivo `.env` na mesma pasta que só você possa ler. Nunca faça commit deles. Em um servidor hospedado, use o cofre de segredos dele.
+5. **Inicie** com `docker compose up`. A barra superior agora tem **Entrar**. Se faltar uma configuração, o servidor não inicia,
+   e as últimas linhas do log dizem qual é.
+
+**Outro provedor,** como o da sua universidade, funciona se usar OpenID Connect. Defina `unbbayes.web.auth.oidc.uni.name`, `issuer-uri`, `client-id` e `client-secret`,
+em que `uni` é um id que você escolhe. Como variáveis de ambiente: `UNBBAYES_WEB_AUTH_OIDC_UNI_NAME`, `..._ISSUERURI`, `..._CLIENTID` e
+`..._CLIENTSECRET`, sem sublinhado dentro da última palavra. O endereço de retorno termina no id: `/auth/callback/uni`.
+
+**Antes de ligá-lo para outras pessoas:**
+
+- **As redes que já existem** não são de ninguém e continuam abrindo pelo link. Defina `UNBBAYES_WEB_AUTH_LEGACY_GRACE_END` com o momento em que isso acaba, data e
+  hora, como `2030-01-31T00:00:00Z`, e avise que cada pessoa pode reivindicar as suas até lá. As que ninguém reivindicou são excluídas 7 dias depois dessa data. Por isso, confira o
+  ano: com uma data há mais de 7 dias no passado, o servidor as exclui um minuto depois de iniciar, menos as editadas ou restauradas nos últimos 7 dias
+  ([detalhes, em inglês](../developer/web-hosting.md#turning-sign-in-on-check-the-end-date)).
+- **O seu aviso de privacidade.** Defina `UNBBAYES_WEB_AUTH_PRIVACY_NOTICE` com o endereço completo dele. A janela para entrar e o menu da conta passam a
+  apontar para ele, e o site ganha um rodapé e uma barra sobre cookies. Sem ele, o link abre a seção Privacidade do nosso guia, que é sobre a nossa cópia pública, não sobre a sua.
+- **Atrás de um proxy** que termina o TLS, defina `UNBBAYES_WEB_TRUST_PROXY=true`.
+- **Os limites** de visitantes e contas também são configurações: [Safety limits](../developer/web-limits.md#guests-and-accounts-with-sign-in-on) (em inglês).
+
+Para desligar o login de novo, mude o modo para `off` e mantenha a mesma versão. As redes privadas então não abrem para ninguém até ele voltar.

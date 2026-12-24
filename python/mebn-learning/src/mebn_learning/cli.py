@@ -240,7 +240,12 @@ def _build_parser() -> argparse.ArgumentParser:
     ld.add_argument(
         "source", type=Path, help="a folder of CSV files, with database.json for the keys, or a SQLite file"
     )
-    ld.add_argument("run", type=Path, help="the run folder: new or empty")
+    ld.add_argument("run", type=Path, nargs="?", help="the run folder: new or empty")
+    ld.add_argument(
+        "--estimate-only",
+        action="store_true",
+        help="say how long the whole run would take with 2 and with 3 parents, and stop; it needs no RUN and no Java, and writes nothing",
+    )
     ld.add_argument(
         "--continue",
         dest="go_on",
@@ -460,7 +465,19 @@ def _build_parser() -> argparse.ArgumentParser:
         default=None,
         help="use at most this many rows; an answer that leaves rows out is marked approximate",
     )
-    a.add_argument("--out", type=Path, required=True, help="the answer, JSON (docs/ask.md)")
+    a.add_argument(
+        "--known",
+        type=Path,
+        default=None,
+        help="a JSON file with single values to leave out or to change, for a 'what if' (docs/ask.md)",
+    )
+    a.add_argument("--before", action="store_true", help="also give the answer when only the links are known")
+    a.add_argument(
+        "--list",
+        action="store_true",
+        help="ask nothing: write the known values that the answer would rest on, and the states of their columns (no Java)",
+    )
+    a.add_argument("--out", type=Path, required=True, help="the answer, or with --list the list, JSON (docs/ask.md)")
     _java_options(a)
 
     j = sub.add_parser(
@@ -550,6 +567,12 @@ def _limit_options(p: argparse.ArgumentParser) -> None:
         default=estimate.MEMORY_SHARE,
         help="ask first when learning will need more than this share of the computer's memory (default 0.5)",
     )
+    p.add_argument(
+        "--jobs",
+        type=_at_least_one,
+        help=f"how many columns to learn at once, each in its own process (default: up to {estimate.MOST_JOBS} when that is worth it). "
+        "Fewer start when the memory limit has no room for them. The result is the same",
+    )
 
 
 def _java_options(p: argparse.ArgumentParser) -> None:
@@ -612,6 +635,13 @@ def _dry_load(args: argparse.Namespace) -> int:
 EXIT_ASK, EXIT_CANCELLED = estimate.EXIT_ASK, 130
 
 
+def _at_least_one(text: str) -> int:
+    x = int(text)
+    if x < 1:
+        raise argparse.ArgumentTypeError("it must be 1 or more")
+    return x
+
+
 def _positive(text: str) -> float:
     x = float(text)
     if not 0 < x < float("inf"):
@@ -637,9 +667,16 @@ def _learn(args) -> int:
                 kw |= {"aggregators": aggregators, "prior": args.prior}
                 memory = estimate.computer_memory()
                 most = None if args.go_ahead or memory is None else args.limit_memory * memory
-                est = estimate.estimate(schema, order, skel, values, **kw, most_bytes=most)
-                over = estimate.over(est, memory, args.limit_minutes, args.limit_memory)
-                detail.update({k: est[k] for k in ("max_parents", "learnings", "parents")}, over=over)
+                each = estimate.of_each_process(skel, values)
+                room = None if memory is None else args.limit_memory * memory
+
+                def measure(most_bytes: float | None) -> tuple[dict, int]:
+                    est = estimate.estimate(schema, order, skel, values, **kw, most_bytes=most_bytes)
+                    return est, estimate.share_out(est, each, len(order), args.jobs, room)
+
+                est, jobs = measure(most)
+                detail.update(estimate.described(est, memory, args.limit_minutes, args.limit_memory))
+                over = detail["over"]
             for k, e in est["parents"].items():
                 print(f"With {k} parents: {estimate.words(e)}", flush=True)
             if args.estimate_only:
@@ -653,9 +690,7 @@ def _learn(args) -> int:
                     return EXIT_ASK
                 if est["parents"][str(args.max_parents)]["seconds"] is not None:
                     break
-                est = estimate.estimate(
-                    schema, order, skel, values, **kw
-                )  # the memory is fine: now the time can be measured
+                est, jobs = measure(None)  # the memory is fine: now the time can be measured
                 over = [
                     x for x in estimate.over(est, memory, args.limit_minutes, args.limit_memory) if x == estimate.TIME
                 ]
@@ -679,6 +714,7 @@ def _learn(args) -> int:
                     noisy_or_margin=args.noisy_or_margin,
                     min_support=args.min_support,
                     on_column=on_column,
+                    jobs=jobs,
                 )
                 est["took"] = {"seconds": time.perf_counter() - t0}
                 detail["arcs"] = sum(len(f["map"]["features"]) for f in theory["families"].values())
@@ -872,16 +908,14 @@ def _run_command(args) -> int:
             from mebn_learning import ask
 
             observe = None if args.observe is None else [x.strip() for x in args.observe.split(",") if x.strip()]
+            question = (args.data, args.theory, args.node, args.key or args.row, args.out, observe)
+            if args.list:
+                if args.before or args.max_rows is not None:
+                    raise ValueError("--list asks nothing, so --before and --max-rows don't go with it")
+                print(ask.list_line(ask.list_file(*question, changed=args.known)))
+                return 0
             answer = ask.ask_file(
-                args.data,
-                args.theory,
-                args.node,
-                args.key or args.row,
-                args.out,
-                observe,
-                args.max_rows,
-                args.classpath,
-                args.java,
+                *question, args.max_rows, args.classpath, args.java, changed=args.known, before=args.before
             )
             print(ask.line(answer))
         elif args.command == "setup-java":
@@ -932,6 +966,10 @@ def _run_command(args) -> int:
         elif args.command == "learn-data":
             from mebn_learning import learndata
 
+            if args.estimate_only and (args.run or args.go_on):
+                _build_parser().error("--estimate-only writes nothing: leave RUN and --continue out")
+            if not args.estimate_only and not args.run:
+                _build_parser().error("learn-data needs RUN, a new or empty folder")
             return learndata.run(
                 args.source,
                 args.run,
@@ -941,7 +979,7 @@ def _run_command(args) -> int:
                 args.min_support,
                 args.classpath,
                 args.java,
-                limits=learndata.Limits(args.limit_minutes, args.limit_memory, args.go_ahead),
+                limits=learndata.Limits(args.limit_minutes, args.limit_memory, args.go_ahead, args.jobs),
                 dates=learndata.Dates(args.date, args.period, args.test_periods),
                 go_on=args.go_on,
                 events=sys.stderr if args.progress == "json" else None,

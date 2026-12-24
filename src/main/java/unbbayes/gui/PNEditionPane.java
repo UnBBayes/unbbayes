@@ -56,9 +56,11 @@ import javax.swing.table.DefaultTableModel;
 import javax.swing.table.TableColumn;
 import javax.swing.table.TableModel;
 
+import unbbayes.actions.NumericNodes;
 import unbbayes.controller.CompilationThread;
 import unbbayes.controller.IconController;
 import unbbayes.controller.NetworkController;
+import unbbayes.gui.table.CptTableModel;
 import unbbayes.gui.table.ColumnGroup;
 import unbbayes.gui.table.GUIPotentialTableImpl;
 import unbbayes.gui.table.GroupableTableCellRenderer;
@@ -759,6 +761,7 @@ public class PNEditionPane extends JPanel {
 		// the below line is for backward compatibility
 		this.setTableOwner(tableOwner);
 
+		showWhatIsCalculated(tableOwner);
 		// cell and state-name edits in this table can be undone (issue #12, slice 5)
 		if (netWindow.getGraphPane() != null && table != null && table.getTable() != null) {
 			netWindow.getGraphPane().recordTableEdits(table.getTable().getModel(), tableOwner);
@@ -847,7 +850,8 @@ public class PNEditionPane extends JPanel {
 		    frozenTable.getColumnModel().getColumn(0).setCellEditor(new ReplaceTextCellEditor());
 		    frozenTable.setSurrendersFocusOnKeystroke(true);
 		    frozenTable.setAutoResizeMode(JTable.AUTO_RESIZE_OFF);
-		    frozenTable.setEnabled(true);
+		    frozenTable.setEnabled(CptTableModel.statesRefusal(tableOwner) == null);
+		    frozenTable.setToolTipText(CptTableModel.statesRefusal(tableOwner));
 	
 //	    	cornerTable.getColumnModel().getColumn(0).setPreferredWidth(10);
 //	    	cornerTable.getColumnModel().getColumn(0).setPreferredWidth(10);
@@ -1120,6 +1124,14 @@ public class PNEditionPane extends JPanel {
 					}
 				});
 
+				String refusal = CptTableModel.tableRefusal(getTableOwner());
+				if (refusal != null) { // its numbers come from the distribution (#3483)
+					cmbFunction.setEnabled(false);
+					cmbFunction.setToolTipText(refusal);
+					btnRun.setEnabled(false);
+					btnRun.setToolTipText(refusal);
+				}
+
 				JPanel functionPane = new JPanel();
 
 				functionPane.add(cmbFunction);
@@ -1140,6 +1152,21 @@ public class PNEditionPane extends JPanel {
 	}
 
 	/**
+	 * Switches off what can't be done with a node whose table is calculated from a distribution, with the reason as tooltip
+	 * (issue #3483). The cells that can't be edited come from {@link CptTableModel}.
+	 */
+	private void showWhatIsCalculated(Node node) {
+		String states = node == null ? null : CptTableModel.statesRefusal(node);
+		btnAddState.setEnabled(states == null);
+		btnAddState.setToolTipText(states == null ? resource.getString("moreToolTip") : states);
+		btnRemoveState.setEnabled(states == null);
+		btnRemoveState.setToolTipText(states == null ? resource.getString("lessToolTip") : states);
+		if (node != null && table != null && table.getTable() != null && NumericNodes.isCalculated(node)) {
+			table.getTable().setToolTipText(CptTableModel.tableRefusal(node));
+		}
+	}
+
+	/**
 	 * Shows an empty table and empties the name and description fields, as when no node
 	 * has been selected yet. Used after undo or redo removed the node shown here, so the
 	 * panel does not keep showing (and editing) a node that is no longer in the network
@@ -1151,6 +1178,7 @@ public class PNEditionPane extends JPanel {
 		this.table = new GUIPotentialTableImpl(empty);
 		this.table.getTopComponent().setPreferredSize(new Dimension(150, 50));
 		this.tableOwner = null;
+		showWhatIsCalculated(null);
 		this.cpfPane = null;
 		// keep the divider where the user left it
 		int divider = centerPanel.getDividerLocation();
