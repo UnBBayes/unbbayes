@@ -41,11 +41,11 @@ The run folder is the one [comparison-report.md](comparison-report.md) describes
 mebn-learning describe X.ubf --population P.json
 ```
 
-says what a run would do, in a moment and without Java. It writes nothing.
+says what there is to learn, in a moment and without Java. It writes nothing, and says nothing of the time a run takes.
 
 ```text
-7 attributes to learn, 8 arcs between them.
-The learner can express 6 of the 8 arcs.
+7 attributes to learn.
+The model has 8 arcs, and the learner can express 6 of them.
   Not MTI(rpt, t) <- Speed(obj, t): tied along 2 chains at once, ...
   Not Speed(obj, t) <- Speed(obj, tPrev): on its own instances (A2)
 Region: 10, which gives 10 rows
@@ -54,11 +54,15 @@ Object: 60, which gives 60 + 120 rows
 ```
 
 The arcs are those of [coverage](coverage.md). An entity type gives the rows of its own table, then those of each table of tuples or pairs that
-starts with it ([sampling](sampling.md)). Without `--population`, the rows are left out.
+starts with it ([sampling](sampling.md)). Without `--population`, the rows are left out,
+and every relation counts as given.
+
+A relation that the population doesn't give is drawn like an attribute, and then links nothing. `describe` names it, and the arcs that need it can't be
+learned. A population that the sampler would refuse for its names, types or values is refused here too.
 
 With `--progress json`, the same is the `detail` of the step `describe` ([events](events.md)): `attributes` (their names), `arcs` and `learnable`
 (how many), `not_learnable` (for each other arc: `child`, `parent`, `arc`, `reason` and `code`) and `things` (for each type: `type`, `many` and
-`rows`). Exit codes: 0 done, 2 when the model or the population can't be read.
+`rows`), and `not_given` (the relations that the population leaves out). Exit codes: 0 done, 2 when the model or the population can't be read.
 
 | `code` | The arc can't be learned because |
 |---|---|

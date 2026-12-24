@@ -547,7 +547,7 @@ def _build_parser() -> argparse.ArgumentParser:
 
     d = sub.add_parser(
         "describe",
-        help="say what e2e would do with an MTheory: what there is to learn, which arcs can't be, and the rows a population gives "
+        help="say what there is to learn from an MTheory before e2e runs: its attributes, which arcs can't be, and the rows a population gives "
         "(docs/e2e.md; no Java)",
     )
     d.add_argument("mtheory", type=Path, help="the MTheory, a .ubf file (its .owl beside it)")

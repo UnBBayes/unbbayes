@@ -1,4 +1,4 @@
-"""``mebn-learning describe`` (#3024): what a check of the learner would do, before it runs."""
+"""``mebn-learning describe`` (#3024): what there is to learn in a check of the learner, before it runs."""
 
 from __future__ import annotations
 
@@ -40,10 +40,64 @@ def test_the_rows_are_those_of_the_tables_that_the_sampler_writes():
     assert fraud == {"Enterprise": [3, 4], "Person": [4, 12, 16, 4, 3, 2], "Procurement": [2], "PublicAgency": [2]}
 
 
-def test_what_the_population_gives_is_not_learned():
-    given = "isProcurementFinished"
-    assert given in describe.describe(FRAUD)["attributes"]
-    assert given not in describe.describe(FRAUD, FRAUD_POPULATION)["attributes"]
+def without(tmp_path: Path, population: Path, node: str) -> Path:
+    """The population, without what it gives of ``node``."""
+    doc = json.loads(population.read_text())
+    doc["relations"] = [r for r in doc["relations"] if r["node"] != node]
+    (tmp_path / "p.json").write_text(json.dumps(doc))
+    return tmp_path / "p.json"
+
+
+def test_a_variable_that_the_population_gives_as_a_column_is_learned():
+    """The learner has a family for ``isProcurementFinished``, which the population gives; a relation is a link or a table of pairs."""
+    d = describe.describe(FRAUD, FRAUD_POPULATION)
+    assert (len(d["attributes"]), d["arcs"], d["learnable"], d["not_given"]) == (17, 17, 11, [])
+    assert "isProcurementFinished" in d["attributes"]
+    assert not {"worksFor", "isParticipantIn"} & set(d["attributes"])
+
+
+def test_a_link_that_the_population_leaves_out_is_drawn_and_links_nothing(tmp_path):
+    d = describe.describe(VI, without(tmp_path, VI_60, "ReportedObject"))
+    assert d["not_given"] == ["ReportedObject"]
+    assert "ReportedObject" in d["attributes"] and len(d["attributes"]) == 8
+    assert (d["arcs"], d["learnable"]) == (8, 4)
+    assert [(a["child"], a["parent"], a["code"]) for a in d["not_learnable"]] == [
+        ("ImageTypeReport", "ObjectType", "no-link"),
+        ("ImageTypeReport", "Weather", "no-link"),
+        ("MTI", "Speed", "no-link"),  # the time step still ties them, but to the speed of every object
+        ("Speed", "Speed", "own-instances"),
+    ]
+    assert "The population doesn't give ReportedObject" in describe.says(d)
+
+
+@pytest.mark.parametrize("ubf", sorted(MEBN.rglob("*.ubf")), ids=lambda p: p.stem)
+def test_leaving_out_a_relation_never_makes_an_arc_learnable(ubf):
+    try:
+        owl = describe.owl_of(ubf)
+        full = describe.model(owl)
+    except describe.InputError:
+        pytest.skip("no PR-OWL 1 model")
+    stated = {a.label for a in full.stated_arcs}
+    for relation in (v for v, x in full.variables.items() if x.rule in ("V2", "V3")):
+        less = describe.model(owl, [relation])
+        assert {a.label for a in less.stated_arcs} <= stated
+        assert [a.label for a in less.counted] == [a.label for a in full.counted]
+
+
+def test_pairs_that_the_population_leaves_out_are_drawn_for_every_pair(tmp_path):
+    d = describe.describe(FRAUD, without(tmp_path, FRAUD_POPULATION, "isParticipantIn"))
+    assert d["not_given"] == ["isParticipantIn"] and "isParticipantIn" in d["attributes"]
+    assert (d["arcs"], d["learnable"]) == (17, 10)
+    assert {t["type"]: t["rows"] for t in d["things"]}["Enterprise"] == [3, 6]  # 3 enterprises x 2 procurements
+
+
+def test_a_true_pair_listed_twice_is_one_row(tmp_path):
+    doc = json.loads(FRAUD_POPULATION.read_text())
+    doc["relations"] += [r for r in doc["relations"] if r["node"] == "isParticipantIn"]
+    (tmp_path / "p.json").write_text(json.dumps(doc))
+    assert (
+        describe.describe(FRAUD, tmp_path / "p.json")["things"] == describe.describe(FRAUD, FRAUD_POPULATION)["things"]
+    )
 
 
 def test_every_reason_has_a_code():
@@ -61,7 +115,7 @@ def test_every_reason_has_a_code():
 def test_the_command_prints_it_and_gives_it_as_an_event(capsys):
     assert main(["describe", str(VI), "--population", str(VI_60), "--progress", "json"]) == 0
     out, err = capsys.readouterr()
-    assert out.startswith("7 attributes to learn, 8 arcs between them.\nThe learner can express 6 of the 8 arcs.\n")
+    assert out.startswith("7 attributes to learn.\nThe model has 8 arcs, and the learner can express 6 of them.\n")
     assert "Object: 60, which gives 60 + 120 rows" in out
     events = [json.loads(line) for line in err.splitlines()]
     assert events[1]["detail"] == describe.describe(VI, VI_60)
@@ -89,9 +143,29 @@ def test_a_model_that_cannot_be_read_is_refused(tmp_path, capsys, name, text, sa
     assert said in capsys.readouterr().err
 
 
-@pytest.mark.parametrize("relations", ["x", [1], [{"args": ["o1"]}], [{"node": "Location"}]])
-def test_a_population_with_a_bad_relation_is_refused(tmp_path, capsys, relations):
+ONE = {"Object": ["o1"], "Region": ["r1"]}
+
+
+@pytest.mark.parametrize(
+    ("entities", "relations", "said"),
+    [
+        ({"object": ["o1"]}, [], "no entity type 'object'; it has Object, Region, Report, TimeStep"),
+        ({"Object": [1]}, [], "no name in quotes"),
+        ({"Object": ["o1"], "Region": ["O1"]}, [], "used twice"),
+        (ONE, "x", "must be a list"),
+        (ONE, [1], "needs a 'node'"),
+        (ONE, [{"node": ["a"], "args": ["o1"], "value": "r1"}], "needs a 'node'"),
+        (ONE, [{"node": "Location", "value": "r1"}], "needs a 'node'"),
+        (ONE, [{"node": "Location", "args": ["o1"], "value": True}], "in quotes"),
+        (ONE, [{"node": "location", "args": ["o1"], "value": "r1"}], "no variable 'location'"),
+        (ONE, [{"node": "Location", "args": ["r1"], "value": "r1"}], "entities of Object, in this order"),
+        (ONE, [{"node": "Location", "args": ["o1", "o1"], "value": "r1"}], "entities of Object, in this order"),
+        (ONE, [{"node": "Location", "args": ["o2"], "value": "r1"}], "entities of Object, in this order"),
+        (ONE, [{"node": "Location", "args": ["o1"], "value": "True"}], "must be true, false or an entity"),
+    ],
+)
+def test_a_population_that_the_sampler_would_refuse_is_refused(tmp_path, capsys, entities, relations, said):
     p = tmp_path / "p.json"
-    p.write_text(json.dumps({"entities": {"Object": ["o1"]}, "relations": relations}))
+    p.write_text(json.dumps({"entities": entities, "relations": relations}))
     assert main(["describe", str(VI), "--population", str(p)]) == 2
-    assert "relations" in capsys.readouterr().err
+    assert said in capsys.readouterr().err

@@ -27,6 +27,7 @@ import itertools
 import re
 import sys
 import xml.etree.ElementTree as ET
+from collections.abc import Collection
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -254,7 +255,9 @@ def _short(name: str) -> str:
     return name.removeprefix("Domain_Res.")
 
 
-def analyse(graph: Graph, name: str = "") -> Coverage:
+def analyse(graph: Graph, name: str = "", drawn: Collection[str] = ()) -> Coverage:
+    """The coverage of a model. ``drawn`` names the relations that aren't given as data but drawn, like any variable (#3024): V2 and V3
+    don't hold for them, so they tie nothing. By default every relation is given."""
     g = graph
     res = g.of_type("Domain_Res")
     inputs = g.of_type("Generative_input")
@@ -351,8 +354,14 @@ def analyse(graph: Graph, name: str = "") -> Coverage:
     cov.context = len(top)
 
     v1 = {r for r, (m, ty, k, n) in info.items() if len(ty) == 1 and k in DISCRETE}
-    v2 = {r for r, (m, ty, k, n) in info.items() if len(ty) == 1 and k.startswith("entity:") and n == 0}
-    v3 = {r for r, (m, ty, k, n) in info.items() if len(ty) == 2 and k == "boolean" and n == 0}
+    v2 = {
+        r
+        for r, (m, ty, k, n) in info.items()
+        if len(ty) == 1 and k.startswith("entity:") and n == 0 and _short(r) not in drawn
+    }
+    v3 = {
+        r for r, (m, ty, k, n) in info.items() if len(ty) == 2 and k == "boolean" and n == 0 and _short(r) not in drawn
+    }
 
     def tree(c: str):
         head = g.out(c, "isContextInstanceOf", "hasContextInstance")
@@ -430,6 +439,8 @@ def analyse(graph: Graph, name: str = "") -> Coverage:
 
     def why_not(r: str) -> str:
         _, ty, k, _ = info[r]
+        if _short(r) in drawn:
+            return "a relation that isn't given as data (V2, V3)"
         if len(ty) not in (1, 2):
             return f"{len(ty)} arguments: V1 to V4 read one or two (V1 to V4)"
         if len(ty) == 1:
@@ -584,12 +595,21 @@ def analyse(graph: Graph, name: str = "") -> Coverage:
                         arc.reading = "with link tables" if pairs_used or r in v4 or base in v4 else "direct"
                         arc.use = use(decl, _short(base), to_one)
             cov.arcs.append(arc)
+    if (
+        drawn
+    ):  # a relation less can only take a link away; what is left may reach rows that the relation would have excluded
+        for i, full in enumerate(analyse(graph, name).arcs):
+            if full.stated and full.use == "not named":  # still left out of every count
+                cov.arcs[i] = full
+            elif cov.arcs[i].stated and not full.stated:
+                status = "not stated: no relation given as data ties the two as the model does (A3)"
+                cov.arcs[i] = Arc(label=full.label, status=status)
     return cov
 
 
-def analyse_file(path: str | Path) -> Coverage:
+def analyse_file(path: str | Path, drawn: Collection[str] = ()) -> Coverage:
     p = Path(path)
-    return analyse(Graph.from_path(p), name=p.name)
+    return analyse(Graph.from_path(p), p.name, drawn)
 
 
 # --- output -----------------------------------------------------------------------------------------------------
