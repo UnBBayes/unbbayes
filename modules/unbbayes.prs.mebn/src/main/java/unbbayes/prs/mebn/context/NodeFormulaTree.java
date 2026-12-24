@@ -299,6 +299,8 @@ public class NodeFormulaTree{
 							returnName+=name;
 						}
 //					   returnName+= pointer.getArgument(i).getName();
+					} else {
+						returnName+= "\u2026"; // so that one sees that it is missing
 					}
 					returnName+= ","; 
 				}
@@ -314,6 +316,8 @@ public class NodeFormulaTree{
 								returnName+=name;
 							}
 //					    returnName+= pointer.getArgument(numberAguments - 1).getName(); // without ","
+					} else {
+						returnName+= "\u2026";
 					}
 				}
 				return returnName + ")"; 

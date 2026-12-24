@@ -2,14 +2,12 @@ package unbbayes.gui.mebn;
 
 import java.awt.Component;
 import java.awt.GraphicsEnvironment;
-import java.util.ResourceBundle;
 
 import javax.swing.JOptionPane;
 import javax.swing.SwingUtilities;
 
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
 import unbbayes.prs.mebn.context.IncompleteConditions;
-import unbbayes.util.ResourceController;
 
 /** Tells the user, when a model was opened, which conditions have to be written again because something is missing in them (#3545). */
 public final class IncompleteConditionsMessage {
@@ -26,9 +24,7 @@ public final class IncompleteConditionsMessage {
 		if (message == null || GraphicsEnvironment.isHeadless()) {
 			return;
 		}
-		ResourceBundle words = ResourceController.newInstance().getBundle(
-				unbbayes.gui.mebn.resources.Resources.class.getName());
-		SwingUtilities.invokeLater(() -> JOptionPane.showMessageDialog(window, message, words.getString("warning"),
+		SwingUtilities.invokeLater(() -> JOptionPane.showMessageDialog(window, message, IncompleteConditions.title(),
 				JOptionPane.WARNING_MESSAGE));
 	}
 }

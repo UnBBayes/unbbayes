@@ -85,10 +85,12 @@ public class Resources_pt extends ListResourceBundle {
 		{"NoChain.ExactMatch","o seu compilador está configurado para ler um pai só quando ele tem exatamente as variáveis da condição"},
 		{"NoChain.Script","o seu script não pode ser lido"},
 		{"NoChain.TableOverBudget","uma tabela da cadeia teria {0} células"},
-		{"IncompleteConditions","Falta algo nestas condições:"},
-		{"IncompleteConditionLine","- {0} em {1}: {2}"},
-		{"IncompleteConditionsMore","- e mais {0}"},
-		{"IncompleteConditionsRepair","Escreva-as de novo e salve o modelo. Até lá, uma pergunta que precise de uma delas fica sem resposta.\nVersões anteriores do UnBBayes deixavam partes de algumas condições fora do arquivo."},
-		{"IncompleteConditionInQuestion","A pergunta ficou sem resposta, porque falta algo na condição {0} em {1}: {2}. Escreva a condição de novo e pergunte outra vez."},
+		{"IncompleteConditions","Neste modelo, faltam partes de condições. Cada uma aparece como \"\u2026\".\nUma versão anterior do UnBBayes pode ter deixado essas partes fora do arquivo."},
+		{"IncompleteConditionLine","\u2022 {0} em {1}: {2}"},
+		{"IncompleteConditionsMore","\u2022 e mais {0}"},
+		{"IncompleteConditionsRepair","Escreva o que falta e salve o modelo. Até lá, uma pergunta que precise de uma dessas condições não pode ser respondida."},
+		{"IncompleteConditionInQuestion","Esta pergunta não pode ser respondida, porque falta uma parte da condição {0} em {1}: {2}. Escreva o que falta e pergunte de novo."},
+		{"IncompleteConditionsTitle","Condições incompletas"},
+		{"IncompleteConditionCut","(e mais)"},
 	};
 }

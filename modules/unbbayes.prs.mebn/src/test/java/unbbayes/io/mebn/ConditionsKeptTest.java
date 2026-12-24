@@ -26,6 +26,7 @@ import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.TreeMap;
 
@@ -161,8 +162,33 @@ public class ConditionsKeptTest {
 			assertTrue(message, message.contains(name) && message.contains("Ship_MFrag"));
 		}
 		assertFalse(message, message.contains("CX_kept"));
+		assertTrue(message, message.contains("\n\n\u2022 CX_") && message.contains(": (s = \u2026)\n"));
 
 		assertEquals(formulas(opened), formulas(saveAndOpen(opened))); // it stays incomplete; saving makes nothing up
+	}
+
+	/** The message in both languages. A long condition is cut with words, because the three dots mean that something is missing. */
+	@Test
+	public void theMessageIsInBothLanguages() throws Exception {
+		NodeFormulaTree formula = equal(variable(model.s), gap());
+		while (formula.getFormulaViewText().length() < 400) {
+			formula = and(formula, model.is(model.own, model.s));
+		}
+		model.condition("Long", formula);
+		Locale before = Locale.getDefault();
+		try {
+			Locale.setDefault(Locale.ENGLISH);
+			String message = IncompleteConditions.message(model.mebn);
+			assertTrue(message, message.startsWith("In this model, parts of conditions are missing.")
+					&& message.contains("Long in Ship_MFrag: ((((") && message.contains(" (and more)\n\nWrite what is missing"));
+			assertEquals("Incomplete conditions", IncompleteConditions.title());
+			Locale.setDefault(new Locale("pt"));
+			message = IncompleteConditions.message(model.mebn);
+			assertTrue(message, message.startsWith("Neste modelo, faltam partes de condi\u00e7\u00f5es.")
+					&& message.contains("Long em Ship_MFrag: ((((") && message.contains(" (e mais)\n\nEscreva o que falta"));
+		} finally {
+			Locale.setDefault(before);
+		}
 	}
 
 	private static List<String> sorted(List<String> names, String... order) {
@@ -192,7 +218,7 @@ public class ConditionsKeptTest {
 		model.condition("NoFormula", exists(gap(), model.st));
 		MultiEntityBayesianNetwork opened = saveAndOpen(model.mebn);
 		assertEquals("( \u2026 \u2192 IsOwnStarship(s) )", text(opened, "Left"));
-		assertEquals("IsOwnStarship()", text(opened, "Argument"));
+		assertEquals("IsOwnStarship(\u2026)", text(opened, "Argument"));
 		assertEquals("( \u2203( st )\u2026)", text(opened, "NoFormula"));
 		assertEquals(4, IncompleteConditions.in(opened).size());
 	}

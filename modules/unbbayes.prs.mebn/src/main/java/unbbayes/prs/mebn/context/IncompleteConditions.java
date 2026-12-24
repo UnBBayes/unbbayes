@@ -19,7 +19,7 @@ import unbbayes.util.ResourceController;
 public final class IncompleteConditions {
 
 	private static final int LONGEST_LIST = 8;
-	private static final int LONGEST_LINE = 90;
+	private static final int LONGEST_FORMULA = 250; // the dialog wraps long lines
 
 	private IncompleteConditions() { }
 
@@ -51,17 +51,16 @@ public final class IncompleteConditions {
 			return null;
 		}
 		ResourceBundle words = words();
-		StringBuilder message = new StringBuilder(words.getString("IncompleteConditions"));
+		StringBuilder message = new StringBuilder(words.getString("IncompleteConditions")).append('\n');
 		int shown = incomplete.size() > LONGEST_LIST ? LONGEST_LIST - 1 : incomplete.size();
 		for (ContextNode context : incomplete.subList(0, shown)) {
-			String line = MessageFormat.format(words.getString("IncompleteConditionLine"), context.getName(),
-					context.getMFrag().getName(), text(context));
-			message.append('\n').append(line.length() <= LONGEST_LINE ? line : line.substring(0, LONGEST_LINE - 1) + "\u2026");
+			message.append('\n').append(MessageFormat.format(words.getString("IncompleteConditionLine"), context.getName(),
+					context.getMFrag().getName(), text(context)));
 		}
 		if (shown < incomplete.size()) {
 			message.append('\n').append(MessageFormat.format(words.getString("IncompleteConditionsMore"), incomplete.size() - shown));
 		}
-		return message.append('\n').append(words.getString("IncompleteConditionsRepair")).toString();
+		return message.append("\n\n").append(words.getString("IncompleteConditionsRepair")).toString();
 	}
 
 	/**
@@ -77,9 +76,18 @@ public final class IncompleteConditions {
 		}
 	}
 
-	/** What is left of the condition; a blank one shows as &#8230; */
+	/** @return the title of a window that shows {@link #message(MultiEntityBayesianNetwork)} */
+	public static String title() {
+		return words().getString("IncompleteConditionsTitle");
+	}
+
+	/** What is left of the condition, without spaces inside the parentheses; a blank one shows as &#8230; */
 	private static String text(ContextNode context) {
 		String text = context.getFormulaTree() == null ? "" : context.getFormulaTree().getFormulaViewText().trim();
+		text = text.replaceAll("\\( +", "(").replaceAll(" +\\)", ")");
+		if (text.length() > LONGEST_FORMULA) { // the sign of a missing part can't mean "cut" too
+			text = text.substring(0, LONGEST_FORMULA) + " " + words().getString("IncompleteConditionCut");
+		}
 		return text.isEmpty() ? "\u2026" : text;
 	}
 
