@@ -310,7 +310,8 @@ public class LearnMTheoryDialog extends JDialog {
 		current = run;
 		lastOutcome = null;
 		log.setText("");
-		log.append("$ " + join(run.argv(program)) + "\n");
+		log.append("$ " + join(run.argv()) + "\n");
+		new RunFolders().add(LearningPaths.CHECK, request.getOutDir(), request.getMtheory().getName().replaceFirst("(?i)\\.ubf$", ""));
 		status.setText(resource.getString("statusRunning"));
 		runButton.setEnabled(false);
 		cancelButton.setEnabled(true);

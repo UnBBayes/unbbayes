@@ -7,6 +7,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Map.Entry;
+import java.util.regex.Pattern;
 
 import org.apache.log4j.Logger;
 
@@ -26,6 +27,8 @@ public class LastBinSamplerListener implements ISamplerStateListener {
 	private int lastIndexToSample = -1;	// negative is counted from end
 	private int firstIndexToSample = -3;	// negative is counted from end
 	private String attributeNamePattern = ".*";	
+	/** {@link #getAttributeNamePattern()} as last compiled: it is checked once per row (#2617). */
+	private Pattern compiledNamePattern;
 	
 	private Map<Attribute, String> otherAttributeConstraints = new HashMap<Attribute, String>();
 	
@@ -68,7 +71,12 @@ public class LastBinSamplerListener implements ISamplerStateListener {
 //		float stateLabelAsFloat = binStateLabel.getValue();
 		
 		// check if name of attribute is expected
-		if (!attribute.getAttributeName().matches(getAttributeNamePattern())) {
+		Pattern namePattern = compiledNamePattern;
+		if (namePattern == null || !namePattern.pattern().equals(getAttributeNamePattern())) {
+			namePattern = Pattern.compile(getAttributeNamePattern());
+			compiledNamePattern = namePattern;
+		}
+		if (!namePattern.matcher(attribute.getAttributeName()).matches()) {
 			return false;
 		}
 		
