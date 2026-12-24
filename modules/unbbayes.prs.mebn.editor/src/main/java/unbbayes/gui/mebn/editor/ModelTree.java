@@ -341,6 +341,12 @@ class ModelTree extends JPanel {
 	JPopupMenu menuOf(Object element) {
 		JPopupMenu menu = new JPopupMenu();
 		menu.setName("treeMenu");
+		fillMenu(menu, element);
+		return menu;
+	}
+
+	/** Adds what can be done with an element, also to the canvas' menu. */
+	void fillMenu(JPopupMenu menu, Object element) {
 		Part part = Part.of(element);
 		if (canRename(element)) {
 			// the tree has the key; the menu shows it
@@ -361,7 +367,6 @@ class ModelTree extends JPanel {
 			}
 			item(menu, "menuDelete", () -> commands.delete(element));
 		}
-		return menu;
 	}
 
 	private JMenuItem item(JPopupMenu menu, String key, Runnable action) {

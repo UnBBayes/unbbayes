@@ -8,6 +8,7 @@ import { TopBar } from '../shell/Shell';
 import { START_PAGE, rename, signOutEverywhere, unlink, waysIn, AccountError, type Account } from './account';
 import { useAccount } from './AccountProvider';
 import { ProviderForm, ProviderMark, useLeaving } from './ProviderForm';
+import { TOKENS_PAGE } from './tokens';
 
 const MAX_NAME = 40;
 
@@ -199,7 +200,11 @@ function Sessions({ messages, fetcher, leave }: { messages: Messages; fetcher: t
     <section aria-labelledby="account-sessions">
       <h2 id="account-sessions">{words.sessionsTitle}</h2>
       <p>{words.sessionsLead}</p>
-      <p>{words.sessionsCheck}</p>
+      <p>
+        {words.sessionsCheck} {words.sessionsTokens.before}
+        <a href={TOKENS_PAGE}>{words.sessionsTokens.link}</a>
+        {words.sessionsTokens.after}
+      </p>
       <button type="button" className="ub-button" disabled={busy} onClick={() => void everywhere()}>
         {words.signOutEverywhere}
       </button>

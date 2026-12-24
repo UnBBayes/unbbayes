@@ -1,15 +1,18 @@
 # The Bayesian network editor
 
-This page describes the editor of the `main` branch: its window, menus and toolbars, and how to build a
-network, compile it, enter evidence and save it. Every label below is the English text of the program,
-from `GuiResources` and the classes that build the window; the Portuguese labels are in
-`GuiResources_pt` (see [Language](../get-started/install.md#language)). For a guided first tour, start with
-[Your first Bayesian network](../get-started/first-network.md).
+<!-- tutorial-test: unbbayes.docs.EditorPageTest -->
 
-!!! note "Screenshots pending (new look)"
-    The editor's look is being renewed in open pull requests (themes, icons, an Edit menu, undo and redo,
-    zoom). This page describes the editor on `main`; screenshots will be added once the new look is merged.
-    Toolbar buttons show only an icon: hover over a button to see the name used here.
+The desktop editor: its window, menus and toolbars, and how to build a network, compile it, enter evidence and save
+it. For a guided first tour, start with [Your first Bayesian network](../get-started/first-network.md).
+
+*Em português: [O editor de redes bayesianas](../pt/editor.md).*
+
+!!! success "Checked by a test"
+    [`EditorPageTest`](../../src/test/java/unbbayes/docs/EditorPageTest.java) checks on each build that every menu
+    item and button in the tables below has that name in the program.
+
+Toolbar buttons show only an icon: hover over a button to see the name used here. On macOS, press ⌘ where this page
+says Ctrl.
 
 ## The main window
 
@@ -20,27 +23,29 @@ window. Several networks can be open at the same time.
 
 | Menu | Items |
 |---|---|
-| **File** | **New...** > **BN** (Ctrl+N), **Open...** (Ctrl+O), **Save** (Ctrl+S), **Save as...** (Ctrl+I), **Recent Files**, **Exit** |
-| **View** | **Toolbars** (check boxes: **New Project Toolbar**, **File Toolbar**, **View Toolbar**, **Tools Toolbar**, **Window Toolbar**, **Help Toolbar**, **Plugin Toolbar**), **Look and Feel** (**Metal**, **Motif**, **Home**) |
+| **File** | **New...** > **BN** (Ctrl+N), **Open...** (Ctrl+O), **Open Example...** (from version 4.52.0), **Open from Gallery...**, **Get All Gallery Models...**, **Save** (Ctrl+S), **Save as...** (Ctrl+Shift+S), **Recent Files**, **Exit** |
+| **Edit** | **Undo** (Ctrl+Z), **Redo** (Ctrl+Shift+Z), **Cut** (Ctrl+X), **Copy** (Ctrl+C), **Paste** (Ctrl+V), **Delete**, **Select All** (Ctrl+A) |
+| **View** | **Toolbars** (which toolbars to show), **Show Grid** (Ctrl+'), **Evidence Tree Order**, **Zoom In** (Ctrl+=), **Zoom Out** (Ctrl+-), **Actual Size** (Ctrl+0), **Zoom to Fit** (Ctrl+Shift+1), **Look and Feel** (**Light**, **Dark**, **Match System**) |
 | **Window** | **Cascade**, **Tile top to bottom**, **Tile side by side** |
 | **Plugins** | **Reload Plugins** |
 | **Help** | **User guide** (F1; ⇧⌘/ on macOS) opens this site in your browser, in Portuguese when the UI is in Portuguese; **About UnBBayes** |
 
-![The Help menu with User guide and About UnBBayes](../assets/user-guide/help-menu-light.png#only-light)
-![The Help menu with User guide and About UnBBayes](../assets/user-guide/help-menu-dark.png#only-dark)
+![The main window with asia.net open in edit mode](../assets/whats-new/4.38.64/after/light/02-edit.png#only-light)
+![The main window with asia.net open in edit mode](../assets/whats-new/4.38.64/after/dark/02-edit.png#only-dark)
+
+**Open from Gallery...** and **Get All Gallery Models...** download known networks from their own sources: see
+[Open a model from the gallery](open-from-gallery.md). UnBBayes remembers the grid, the theme and the order of the
+evidence tree: see [Where UnBBayes keeps your settings](../reference/configuration.md).
 
 The program also builds a **Tools** and a **Sampling** menu, but no core feature fills them, so
 they are not shown. Plug-ins can add items to them, and to **New...**.
 
-In Portuguese some shortcuts change, because they follow the menu's mnemonic letter: **Abrir...** is
-Ctrl+A and **Ajuda** is Ctrl+U.
-
 ### Main toolbar
 
-From left to right: **New net**, **Open net**, **Save net**; **Metal Look And Feel**, **Motif Look And
-Feel**, **Home System Look And Feel**; **Organize windows in cascade**, **Organize windows in tile** (twice,
-like the Window menu); **Open the UnBBayes user guide (website)**. The toolbar also has **Tools** and **Plugins** buttons, hidden
-while no plug-in fills them.
+From left to right: **New net**, **Open net**, **Save net**; **Light theme**, **Dark theme**, **Home System Look And
+Feel** (follow the system's theme); **Organize windows in cascade**, **Organize windows from top to bottom**,
+**Organize windows side by side**; **Open the UnBBayes user guide (website)**. The toolbar also has **Tools** and
+**Plugins** buttons, hidden while no plug-in fills them.
 
 ## The network window in edit mode
 
@@ -52,9 +57,15 @@ starts in *edit mode*. From top to bottom it has:
 2. **Name:**, the **+** and **−** buttons, and **Description:** for the selected node.
 3. The **Table** tab with the selected node's probability table.
 4. The drawing area (the *canvas*), with scroll bars.
-5. A status bar (**Ready**).
+5. A status bar (**Ready**), with the zoom level at its right end.
 
-The window may be smaller than the network: scroll, or click the window's **Maximize** button.
+### Move around the canvas
+
+- **Zoom** with Ctrl and the mouse wheel, or with the **View** menu. On a Mac trackpad you can also pinch. Click the
+  zoom level in the status bar to go back to 100%.
+- **See the whole network** with **View > Zoom to Fit**.
+- **Scroll** with the wheel; with Shift it scrolls sideways.
+- **Drag the canvas** with the middle button, or hold Space and drag with the left one.
 
 ### Edit-mode toolbar
 
@@ -65,6 +76,7 @@ The window may be smaller than the network: scroll, or click the window's **Maxi
 | **Reset** | Back to the selection pointer. |
 | **Insert probabilistic variable** | Click the canvas to add a chance node. |
 | **Insert decision variable**, **Insert utility variable** | Add the nodes of an influence diagram. |
+| **Add a node of a type that a plug-in provides** | Shown only when a plug-in adds node types. |
 | **Insert edge** | Drag from a parent to a child to add an arc. |
 | **Delete Item** | Delete the selected node (with its arcs). |
 | **Compile Bayesian Network** | Compile and switch to [compiled mode](#compiled-mode). |
@@ -82,7 +94,7 @@ The window may be smaller than the network: scroll, or click the window's **Maxi
 
 1. Click **Insert probabilistic variable**, then click the canvas where the node should go.
 2. The new node is named `C` followed by a number (`C1`, `C2`, ...), its description is the same text, and
-   it has two states, `false` and `true`. Its table starts as `false` = 1, `true` = 0.
+  it has two states, `false` and `true`. Its table starts as `false` = 1, `true` = 0.
 
 To rename a node, select it, type the new name in **Name:** and press **Enter**. The description works
 the same way in **Description:**. A node name is its identifier in files and on the command line; the
@@ -98,7 +110,8 @@ bar** and **Properties...**.
 ### Arcs
 
 Click **Insert edge**, then drag from the parent node to the child node. The child's table gets a column
-for each state of the new parent. To remove an arc, select it and press **Delete**.
+for each state of the new parent. To remove an arc, select it and press **Delete**. Right-click an arc for its line
+style and for **Invert Edge**.
 
 ### States
 
@@ -113,7 +126,8 @@ With a node selected:
 
 Select a node to show its table in the **Table** tab. A node without parents has one column of
 probabilities, one row per state. A node with parents has one column for each combination of its parents'
-states; the parents' states are the header rows of the table. Each column must add up to 1.
+states; the parents' states are the header rows of the table. Each column must add up to 1. A column that doesn't is
+marked in orange.
 
 To change a value, double-click its cell, type the number and press **Enter**.
 
@@ -133,16 +147,15 @@ editing does to the tables of the nodes around them is in the next section.
 
 ### What editing does to your tables
 
-Deleting, cutting and pasting change more than the nodes you select. A table has one column per state of the
-node and one row per combination of its parents' states, so when a parent goes away its rows have to go
-too. These are the four things to know; each is pinned by a test in
+Deleting, cutting and pasting change more than the nodes you select. A table has one column
+per combination of its parents' states, so when a parent goes away its columns have to go too. These are the four things to know; each is pinned by a test in
 [`EditNetworkIntegrityTest`](https://github.com/UnBBayes/unbbayes/blob/main/src/test/java/unbbayes/gui/EditNetworkIntegrityTest.java)
 (named below), on the Chest Clinic network.
 
 - **Delete or cut a node: its arcs go, and the children it leaves behind get an averaged table.** Each child
-  loses that parent. Its table is rewritten, not kept: each row of the new table is the plain average of the
-  old rows over the removed parent's states, so it still adds up to 1. Deleting *Smoker* leaves *Bronchitis*
-  with one row, `0.3, 0.467, 0.233`, the average of its three old rows; the other nodes keep their parents
+  loses that parent. Its table is rewritten, not kept: each column of the new table is the plain average of
+  the old columns over the removed parent's states, so it still adds up to 1. Deleting *Smoker* leaves *Bronchitis*
+  with one column, `0.3, 0.467, 0.233`, the average of its three old columns; the other nodes keep their parents
   and tables (`deletingAParentLeavesItsChildrenWithAveragedTables`,
   `cuttingNodesRemovesThemAndRewritesTheTableOfTheNodeLeftBehind`). Deleting a node in the middle shrinks its
   child's table the same way (`deletingAMiddleNodeKeepsTheOtherLinksAndShrinksTheChildsTable`); deleting a
@@ -154,7 +167,7 @@ too. These are the four things to know; each is pinned by a test in
   arcs back, draw them, or use Undo (below).
 - **Paste after the source's parent was deleted: the link is dropped, the table is averaged, and you get a
   warning.** Copy *LungCancer*, delete *Smoker*, then paste: the new node has no parent, its table is the
-  average of the old rows, and a message names the node and the missing parent
+  average of the old columns, and a message names the node and the missing parent
   (`pastingAfterTheParentWasDeletedDropsTheLinkAveragesTheTableAndWarns`). If the parent is still in the
   network, a pasted copy of a single node keeps its arc to it
   (`copyingANodeKeepsItsLinkToAParentThatIsStillThere`).
@@ -167,7 +180,7 @@ too. These are the four things to know; each is pinned by a test in
 
 **Global Option** opens a dialog with two tabs, and **Confirm**, **Reset** and **Cancel** buttons:
 
-- **Inference Algorithm**: **Available algorithms** lists **Junction tree** (the only one on `main`, see
+- **Inference Algorithm**: **Available algorithms** lists **Junction tree**, and more if you add plug-ins (see
   [Inference and learning algorithms](../reference/algorithms.md)). **Parameters for the algorithm**:
   **Delete virtual nodes when returning to edit mode**, **Use soft evidence instead of likelihood
   evidence**, **Show Junction Tree structure (beta)**.
@@ -181,7 +194,8 @@ Click **Compile Bayesian Network**. UnBBayes builds a junction tree, and the win
 mode*:
 
 - on the left, the *evidence tree*: every node by its name, with the probability of each state in percent
-  (`yes: 11.03`). All nodes start expanded. The numbers always use a decimal point, in any language;
+  (`yes 11.03%`) and a bar. All nodes start expanded. The numbers use a decimal point in English and a comma in
+  Portuguese;
 - on the right, the network, each node drawn as a box with its states, their probabilities and bars;
 - the status bar shows how long the compilation took.
 
@@ -191,6 +205,7 @@ mode*:
 |---|---|
 | **Print graph**, **Print graph preview**, **Save graph as an image** | As in edit mode. |
 | **Collapse evidence tree**, **Expand evidence tree** | Hide or show the states of every node in the tree. |
+| **Evidence Tree Order** | The order of the nodes in the evidence tree: [see below](#order-the-evidence-tree). |
 | **Propagate evidence (Ctrl + P)** | Update all probabilities with the evidence entered. |
 | **Return to edit mode** | Back to editing. The evidence is dropped: the next compilation starts from the prior probabilities. |
 | **Information about Compilation (Log)** | Open the **System Log** window. |
@@ -198,16 +213,31 @@ mode*:
 | **Remove evidence of selected node (Ctrl + Shift + R)** | Remove the evidence of the selected node only. |
 | **Filter Node (Ctrl + L)** | As in edit mode. |
 
+![The compiled network with evidence, and the evidence tree on the left](../assets/whats-new/4.38.64/after/light/04-evidence.png#only-light)
+![The compiled network with evidence, and the evidence tree on the left](../assets/whats-new/4.38.64/after/dark/04-evidence.png#only-dark)
+
+### Order the evidence tree
+
+Choose the order in the list of the toolbar, or in **View > Evidence Tree Order**. UnBBayes remembers it.
+
+| Order | What it does |
+|---|---|
+| **Graph Position** | as the nodes stand on the canvas; the default |
+| **Alphabetical** | by the node's label |
+| **Evidence First** | the nodes with evidence at the top |
+| **File Order** | as in the network's file |
+
 ### Enter evidence
 
 In the evidence tree:
 
-- **Double-click a state** to enter *hard evidence*: that state becomes certain (100) and the node turns
-  grey in the drawing. The other nodes are only updated when you propagate.
-- **Ctrl + double-click a state** to enter *negative evidence*: that state becomes impossible (0).
+- **Double-click a state** to enter *hard evidence*: that state becomes certain (100%) and the node gets a
+  green frame and a check mark in the drawing. The other nodes are only updated when you propagate.
+- **Ctrl + double-click a state** to enter *negative evidence*: that state becomes impossible (0%).
 - **Right-click a node or a state** to enter *likelihood evidence*. A dialog titled with the node's
   description and name, for example **Has bronchitis (B)**, asks for a value for each state. With
-  **Conditions:** you can make the likelihood depend on other nodes of the same clique. **Confirm** applies
+  **Conditions:** you can make the likelihood depend on other nodes of the same clique of the junction tree.
+  **Confirm** applies
   it. The **Use soft evidence instead of likelihood evidence** option in [Global options](#global-options)
   turns these values into soft evidence.
 - **Click a node's name** to select the node in the drawing.
@@ -242,12 +272,14 @@ What the numbers mean is in [Evaluating a network](evaluation.md).
   Files**, **Netica (.dne), Net (.net), XMLBIF (.xml), NET in GZIP (.net.gz)** and **All Files**.
 - **File > Save** (Ctrl+S) writes the network back to the file it was opened from. For a new network,
   or a file in a format the editor cannot write (`.dne`), it asks for a file name first.
-- **File > Save as...** (Ctrl+I) asks for a file name. The filter is **Net (.net), XMLBIF (.xml), NET in
+- **File > Save as...** (Ctrl+Shift+S) asks for a file name. The filter is **Net (.net), XMLBIF (.xml), NET in
   GZIP (.net.gz)**: the format follows the extension you type. A message **File saved** confirms it, and the
   window title shows the new name.
 - **When a file is already there**, UnBBayes asks *Do you want to replace it?* before it writes anything. The question
   names every file that would be replaced: a MEBN model, for example, is saved as `X.ubf`, `X.owl` and
   `X.repository`, and an MSBN as one file for each section, in the folder you choose.
+- **When a file has problems that don't stop it from opening**, a window titled *Opened with warnings* lists them. The
+  network is open and you can keep it on screen while you check each one; **Copy** copies the list.
 - **File > Recent Files** lists the files opened before.
 - **Closing a network with unsaved changes** asks *Save changes to asia.net?*, with **Save**, **Don't save** and
   **Cancel**. A change counts by content: what you change and change back is not a change, and neither are compiling
@@ -267,8 +299,11 @@ opened from the command line: `java -jar unbbayes-<version>.jar -gui -n FILE` (s
 
 | Keys | Where | Action |
 |---|---|---|
-| Ctrl+N, Ctrl+O, Ctrl+S, Ctrl+I | anywhere | New BN, Open, Save, Save as |
+| Ctrl+N, Ctrl+O, Ctrl+S, Ctrl+Shift+S | anywhere | New BN, Open, Save, Save as |
 | F1 (⇧⌘/ on macOS) | anywhere | User guide (this site) |
+| Ctrl+Z, Ctrl+Shift+Z | edit mode | Undo, redo |
+| Ctrl+=, Ctrl+-, Ctrl+0, Ctrl+Shift+1 | network window | Zoom in, zoom out, 100%, fit the network |
+| Ctrl+' | anywhere | Show or hide the grid |
 | Ctrl+C, Ctrl+X, Ctrl+V, Ctrl+A | canvas, edit mode | Copy, cut, paste, select all nodes |
 | Delete | canvas, edit mode | Delete the selection |
 | Ctrl+F, Ctrl+L | network window | Search for a node, filter nodes |
@@ -277,8 +312,7 @@ opened from the command line: `java -jar unbbayes-<version>.jar -gui -n FILE` (s
 | Ctrl+R | compiled mode | Reset beliefs (all evidence) |
 | Ctrl+Shift+R | compiled mode | Remove the evidence of the selected node |
 
-On macOS the shortcuts also use Ctrl on `main`; ⌘ is in an open pull request
-([#16](https://github.com/UnBBayes/unbbayes/pull/16)).
+On macOS, use ⌘ instead of Ctrl.
 
 ## Where this is in the code
 
