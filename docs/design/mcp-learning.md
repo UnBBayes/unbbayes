@@ -67,13 +67,14 @@ the server finds with `ServiceLoader`. The core never imports the Learning modul
   separately. Until it exists, **at most one learning call runs at a time, and a new one is refused
   (`busy`) while an abandoned learner is still running**, so there is never more than one abandoned
   data set. **Memory bound:** the data set an abandoned thread keeps is limited by D4 before the
-  learner starts: `--max-rows` (default 100,000) times `--max-variables` (default 200) cells of 4
-  bytes, so at most 80 MB, plus the learner's own counts, which `--max-clique-entries` and the
+  learner starts: at most `--max-data-cells` (default 20,000,000) cells, each a reference to its value's
+  text, plus the learner's own counts, which `--max-clique-entries` and the
   size of the CPTs bound (the same limits as inference). It is freed when the thread ends; a learner
   that never ends keeps that one data set until the process stops, and the server says so on stderr.
 - **D4. Data comes from the allowed folders only,** by the same path check as `open_network`
-  (`path_not_allowed`), with `--max-data-mb` (default 20), `--max-rows` and `--max-variables`
-  limits. Error text never quotes a row or a file's content.
+  (`path_not_allowed`), with these limits: `--max-data-file-mb` (default 64), `--max-data-rows`
+  (100,000) and `--max-data-cells` (20,000,000, all data sets of one network together). A data set has
+  at most 200 columns, the core's fixed limit. Error text never quotes a row or a file's content.
 - **D5. Headless is a test, not a hope.** A test runs the three tools with
   `java.awt.headless=true` and fails if any Swing class loads.
 - **D6. Learning is publishable later.** Publishing `unbbayes.learning` to Central is a separate
@@ -93,7 +94,7 @@ the server finds with `ServiceLoader`. The core never imports the Learning modul
 - A learner that runs past the limit: the call fails with `timeout`; another learning call is
   refused with `busy` until the abandoned one ends, other tools keep working (test with a stub
   learner that sleeps).
-- A data set over `--max-rows` or `--max-variables`: refused before the learner starts (test).
+- A data set over `--max-data-rows` or `--max-data-cells`: refused before the learner starts (test).
 - A malformed or ragged data file: a plain error naming the line number, not the line (test).
 
 ## Decisions of the TL (2026-12-13, on the PR)
@@ -103,6 +104,9 @@ the server finds with `ServiceLoader`. The core never imports the Learning modul
    bundle the Learning jar, so learning tools appear there out of the box. Only Maven-library users
    add the jar themselves, and the README says so. C (the learners in the core) stays a 2.x idea.
 2. **Two limits:** 30 s for inference and `--learn-timeout-seconds` (default 120) for learning.
+   **Built (#736):** the learning limit is the session's, and the learner stops at it with the action's own
+   `timeout`. The server's limit for such a call is `--timeout-seconds` plus `--learn-timeout-seconds` for each
+   learning step (a `batch` may hold several `fit_cpts`), so it always comes after the action's.
 3. **The cancel flag in `HillClimbing` and `K2` is a core change before 1.2.0,** filed for the core's
    active release, with a test that a cancelled search returns within one iteration and frees its
    data. Once it lands, the "one learning call at a time" rule goes or becomes a configurable limit.

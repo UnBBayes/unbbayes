@@ -63,9 +63,9 @@ final class BinsDistribution implements NumericDistribution {
 		return sum;
 	}
 
-	/** @return whether every value is below this number, or a real number is at the end, where it has probability 0 */
+	/** @return whether every value is below this number, or it is an end that has no probability itself: a real one, or infinity */
 	private boolean isAbove(double value) {
-		return whole ? value > getHigh() : value >= getHigh();
+		return whole && !Double.isInfinite(getHigh()) ? value > getHigh() : value >= getHigh();
 	}
 
 	private int edge(double value) {

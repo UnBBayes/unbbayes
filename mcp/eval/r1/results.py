@@ -136,23 +136,65 @@ def pool(lines):
     return lines
 
 
-def accuracy_table(lines, correct_key="correct"):
-    """Accuracy per (tier, model, task, arm): {(tier, model_id, task, arm): {n, correct, accuracy}}.
+def accuracy_table(lines, correct_key="correct", excluded_as_wrong=False):
+    """Accuracy per (tier, model, task, arm): {(tier, model_id, task, arm): {n, correct, accuracy, excluded}}.
     There is no row for a tier or an arm alone, and none across tiers: that is the point.
-    A run excluded for a harness failure (section 7) is left out; smoke lines are refused."""
+    A run excluded for a harness failure (section 7) is left out of `n` and counted in `excluded`; the report also gives
+    the table with `excluded_as_wrong`, because a timeout would take out the questions a model thinks longest about.
+    Smoke lines are refused."""
     table = {}
     for l in lines:
         validate_line(l)
         if l.get("measured") is False:
             raise ResultError("a smoke line is not a result")
+        cell = table.setdefault((l["tier"], l["model_id"], l["task"], l["arm"]), {"n": 0, "correct": 0, "excluded": 0})
         if l.get("excluded"):
-            continue
-        cell = table.setdefault((l["tier"], l["model_id"], l["task"], l["arm"]), {"n": 0, "correct": 0})
+            cell["excluded"] += 1
+            if not excluded_as_wrong:
+                continue
         cell["n"] += 1
         cell["correct"] += 1 if l.get(correct_key) else 0
     for cell in table.values():
-        cell["accuracy"] = cell["correct"] / cell["n"]
+        cell["accuracy"] = cell["correct"] / cell["n"] if cell["n"] else None
     return table
+
+
+def failure_table(lines):
+    """What was cut short, per (tier, model, task, network, arm): {runs, excluded, context, replies, cut_off}. `context`
+    counts the runs whose prompt did not fit; `cut_off` the replies that ended at the output limit."""
+    table = {}
+    for l in lines:
+        validate_line(l)
+        if l.get("measured") is False:
+            raise ResultError("a smoke line is not a result")
+        cell = table.setdefault((l["tier"], l["model_id"], l["task"], l["network"], l["arm"]),
+                                {"runs": 0, "excluded": 0, "context": 0, "replies": 0, "cut_off": 0})
+        stops = l.get("stops") or {}
+        cell["runs"] += 1
+        cell["excluded"] += 1 if l.get("excluded") else 0
+        cell["context"] += 1 if l.get("failure") == "context" or stops.get("context") else 0
+        cell["replies"] += l.get("replies") or 0
+        cell["cut_off"] += stops.get("length", 0)
+    return table
+
+
+def on_networks_that_fit(lines):
+    """The lines about networks that `no-tools` could hold: H1 against no-tools, and H2, are also computed on these, and
+    claimed only if they hold there too. A network is out for a model if one of its no-tools runs did not fit."""
+    out = {(l["model_id"], l["task"], l["network"]) for l in lines if l["arm"] == "no-tools" and l.get("failure") == "context"}
+    return [l for l in lines if (l["model_id"], l["task"], l["network"]) not in out]
+
+
+def width_level(line):
+    """H2's easy and hard questions (the equivalence test of `mcp`), by the width the query needs."""
+    return "easy" if line["query_width"] <= 4 else "hard" if line["query_width"] >= 8 else None
+
+
+def without_engine_limits(lines, unanswered):
+    """The lines without the questions that a correct program of the same arm cannot answer within its limits:
+    `unanswered` is {arm: [T1 item ids]} from reference.json. They count as wrong in the main result; this one keeps a slow
+    engine and a wrong program apart. A T2 question goes with the T1 query it was written from."""
+    return [l for l in lines if "t1_" + l["item"][3:] not in unanswered.get(l["arm"].replace("-no-repair", ""), ())]
 
 
 def by_tier(lines):

@@ -23,6 +23,7 @@ import org.springframework.web.socket.handler.TextWebSocketHandler;
 import org.springframework.web.util.UriComponentsBuilder;
 import unbbayes.web.access.Authorizer;
 import unbbayes.web.access.Authorizer.Need;
+import unbbayes.web.access.LinkGrants;
 import unbbayes.web.auth.Caller;
 import unbbayes.web.auth.CallerFilter;
 import unbbayes.web.auth.ReservedAuthors;
@@ -100,6 +101,8 @@ public class EditingHandler extends TextWebSocketHandler {
 	private static final String CLIENT = "client";
 	/** When the share link that opened this socket ends, an Instant; missing for a socket no link opened. */
 	private static final String LINK_ENDS = "linkEnds";
+	/** Session attribute: the role an editor of a shared network was told it has. */
+	private static final String SHARED_ROLE = "sharedRole";
 
 	private final NetworkService service;
 	private final Authorizer authorizer;
@@ -211,10 +214,25 @@ public class EditingHandler extends TextWebSocketHandler {
 	private void renewLinkEnd(String networkId, Outbox out) {
 		try {
 			authorizer.sharedWith(callerOf(out.session()), networkId)
-					.ifPresent(grant -> out.session().getAttributes().put(LINK_ENDS, grant.ends()));
+					.ifPresent(grant -> keepEnd(out.session(), grant));
 		} catch (RuntimeException e) {
 			// the old time stays, so the next round looks again
 		}
+	}
+
+	/** Keeps when this way in ends; a membership has no end. */
+	private static void keepEnd(WebSocketSession session, LinkGrants.Grant grant) {
+		if (grant.ends() == null) {
+			session.getAttributes().remove(LINK_ENDS);
+		} else {
+			session.getAttributes().put(LINK_ENDS, grant.ends());
+		}
+	}
+
+	/** Whether this socket's editor was told another role than its caller has now: one that let edits through, or did not. */
+	private boolean hasAnotherRole(String networkId, Outbox out) {
+		Object told = out.session().getAttributes().get(SHARED_ROLE);
+		return told != null && authorizer.sharedWith(callerOf(out.session()), networkId).filter(now -> now.role() != told).isPresent();
 	}
 
 	/**
@@ -229,15 +247,23 @@ public class EditingHandler extends TextWebSocketHandler {
 		rooms.keySet().forEach(this::accessChanged);
 	}
 
-	/** @return true if the client was disconnected */
+	/**
+	 * Also disconnects an editor whose role changed: it connects again, and is told the new one.
+	 *
+	 * @return true if the client was disconnected
+	 */
 	private boolean disconnectWithoutAccess(String networkId, Outbox out) {
 		Caller caller = callerOf(out.session());
 		CloseStatus why;
 		try {
 			if (authorizer.may(caller, networkId, Need.READ, null)) {
-				return false;
+				if (!hasAnotherRole(networkId, out)) {
+					return false;
+				}
+				why = new CloseStatus(TRY_AGAIN_LATER, "your role on this network changed");
+			} else {
+				why = noAccess(caller);
 			}
-			why = noAccess(caller);
 		} catch (RuntimeException e) {
 			// not known: nobody looks again, so it may not stay. The client reconnects, and is checked then. The others
 			// in the room must be checked all the same
@@ -358,8 +384,10 @@ public class EditingHandler extends TextWebSocketHandler {
 				ready.put("guest", true);
 			}
 			authorizer.sharedWith(caller, networkId).ifPresent(grant -> {
-				session.getAttributes().put(LINK_ENDS, grant.ends());
-				ready.put("shared", new JSONObject().put("role", grant.role().wire()).put("by", grant.by()));
+				keepEnd(session, grant);
+				session.getAttributes().put(SHARED_ROLE, grant.role());
+				ready.put("shared", new JSONObject().put("role", grant.role().wire()).put("by", grant.by())
+						.put("member", grant.member()));
 			});
 			authorizer.linkEnds(networkId).ifPresent(end -> ready.put("linkEnds", end.toString()));
 			send(out, ready);
