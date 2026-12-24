@@ -25,7 +25,7 @@ from .learn import learn_theory
 from .measure import Settings, run_h6c
 from .measure import render as render_h6c
 from .noisy_or import REGISTERED_MARGIN
-from .progress import BAD_INPUT, CANNOT_WRITE, OVER_LIMIT, STEP_FAILED, Cancelled, Progress, cancellable
+from .progress import BAD_INPUT, CANNOT_WRITE, OVER_LIMIT, STEP_FAILED, UNEXPECTED, Cancelled, Progress, cancellable
 from .relational import RULE_SETS, dry_load_report, load_relbench, preprocess, read_declaration, render_dry_load
 from .report import render_report
 from .seeds import SeedPlan, checked_out_commit
@@ -706,9 +706,16 @@ def _learn(args) -> int:
 
 def _check_data(args) -> int:
     """``check-data``: 0 when the tables are ready to learn, 2 when something is left to settle, 3 when RUN can't be written."""
-    from . import owndata
-
     progress = Progress(sys.stderr if args.progress == "json" else None)
+    try:
+        return _check_tables(args, progress)
+    except Exception:
+        progress.failed(1, UNEXPECTED)  # what the window waits for; the error itself is still shown
+        raise
+
+
+def _check_tables(args, progress: Progress) -> int:
+    from . import owndata
 
     def failed(code: int, reason: str, e: Exception) -> int:
         print(f"mebn-learning: error: {e}", file=sys.stderr)

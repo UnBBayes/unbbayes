@@ -1062,6 +1062,8 @@ def test_a_whole_run(tmp_path, capsys):
     assert (r["max_parents"], r["score"], r["seed"]) == (3, "given-all-known", 0)
     assert all(len(c["learned_from"]) == 5 and c["path"] is not None for c in r["columns"])
     assert (out / "learned/learned.ubf").is_file() and (out / "check/check.json").is_file()
+    # a run folder is made to be shared, and the first rows have the columns that the user left out
+    assert all("first" not in t for t in json.loads((out / "check/check.json").read_text())["tables"])
     keys = json.loads((out / "check/data/keys.json").read_text())  # what `ask --key` reads
     assert keys["Region"]["columns"] == ["id"] and len(keys["Region"]["keys"]) == 10
     text = (out / "report.md").read_text()

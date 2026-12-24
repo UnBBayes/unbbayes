@@ -6,8 +6,10 @@ import pytest
 from test_keys import FLIGHT, PARTS, WEATHER, flights, sqlite
 from test_owndata import folder, pick
 
-from mebn_learning.cli import main
+from mebn_learning import owndata
+from mebn_learning.cli import EXIT_CANCELLED, main
 from mebn_learning.owndata import check_data
+from mebn_learning.progress import Cancelled
 
 
 def table(c, name):
@@ -77,6 +79,11 @@ def test_a_key_that_repeats_says_how_many_different_ones_it_has(tmp_path):
     assert "tried" not in table(check_data(src), "Flight")
 
 
+def test_a_row_without_a_key_isnt_one_more_different_key(tmp_path):
+    src = folder(tmp_path, {"T": ["id,a", "1,x", "1,y", "2,x", ",y", ",x"]})
+    assert table(check_data(src), "T")["tried"] == {"key": ["id"], "different_keys": 2}
+
+
 def test_a_table_that_is_left_out_or_has_no_key_tried_none(tmp_path):
     src = flights(tmp_path, weather=[*WEATHER, WEATHER[-1]])
     c = check_data(src, [pick("no-key", "Weather", [], "leave-table-out")])
@@ -112,6 +119,28 @@ def test_progress_ends_also_when_something_is_left_to_settle_or_wrong(tmp_path, 
     }  # fmt: skip
     assert main(["check-data", str(src), str(src / "run"), "--progress", "json"]) == 3
     assert events(capsys.readouterr().err)[-1]["reason"] == "cannot-write"
+
+
+def test_only_the_folder_of_a_check_has_the_first_rows(tmp_path):
+    src = flights(tmp_path)
+    owndata.check_to_folder(src, tmp_path / "own")
+    owndata.write_check(check_data(src), tmp_path / "shared")
+    own, shared = (json.loads((tmp_path / f / "check.json").read_text()) for f in ("own", "shared"))
+    assert all(len(t.pop("first")) >= 4 for t in own["tables"]) and own == shared
+
+
+@pytest.mark.parametrize(("raised", "code", "last"), [
+    (Cancelled, EXIT_CANCELLED, {"state": "cancelled"}),
+    (KeyError, 1, {"state": "failed", "exit": 1, "reason": "unexpected-error"}),
+])  # fmt: skip
+def test_a_cancel_and_an_error_in_the_program_are_the_last_event(tmp_path, monkeypatch, capsys, raised, code, last):
+    def stop(*_):
+        raise raised
+
+    monkeypatch.setattr(owndata, "render_check", stop)
+    run = ["check-data", str(flights(tmp_path)), str(tmp_path / "run"), "--progress", "json"]
+    assert main(run) == code
+    assert events(capsys.readouterr().err)[-1] == {"v": 1, "event": "run", "step": "check", **last}
 
 
 def test_without_the_option_nothing_is_shown(tmp_path, capsys):
