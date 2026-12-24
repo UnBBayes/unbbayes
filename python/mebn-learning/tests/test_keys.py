@@ -385,7 +385,7 @@ def test_a_table_without_a_key_says_that_its_links_come_next(tmp_path):
     [carrier, said] = [p for p in r["problems"] if p["problem"] == "no-key"]
     assert "links_later" not in carrier
     assert owndata.problem_text(said) == (
-        "Trip: no key is stated. Links between it and other tables are proposed once it has a key."
+        "Trip: no key is stated. Links between it and other tables can only be proposed once it has a key."
     )
     assert "carrier_id" not in [
         c for p in r["problems"] for c in p["columns"]
@@ -419,7 +419,7 @@ def test_a_key_that_almost_works_says_how_close_it_is(tmp_path):
     assert "proposed" not in p
     assert owndata.problem_text(p) == (
         "Weather: no key is stated. origin + time comes closest: of 102 rows, it is the same in 4 (such as JFK + 0-7). "
-        "Links between it and other tables are proposed once it has a key."
+        "Links between it and other tables can only be proposed once it has a key."
     )
 
 
@@ -433,6 +433,37 @@ def test_empty_cells_count_as_in_the_way_of_a_key(tmp_path):
 def test_only_columns_that_nearly_name_the_rows_are_close(same, close):
     t = raw("T", t_id=[*range(100 - same), *[1000] * same])
     assert bool(keys.closest_key(t, {"T": t})) is close
+
+
+def test_a_proposed_key_beside_a_stated_link_is_said_without_links(tmp_path):
+    trip = ["trip_id,carrier_id,late", "1,AA,yes", "2,BB,no", "3,AA,no"]
+    links = [("Trip", "carrier_id", "Carrier")]
+    src = folder(tmp_path, {"Carrier": CARRIER, "Trip": trip}, links, keys={"Carrier": ["carrier_id"], "Trip": []})
+    [p] = check_data(src).report["problems"]
+    assert p["proposed"] == {"key": ["trip_id"]}
+    assert owndata.problem_text(p) == "Trip: no key is stated. Proposed key: trip_id."
+
+
+def test_the_closest_of_the_close_ones_is_named():
+    near, nearer = [*range(98), 0, 1], [*range(99), 0]
+    t = raw("T", t_id=near, t_code=nearer)
+    assert keys.closest_key(raw("T", t_id=near), {})["repeats"] == 4  # close too
+    assert keys.closest_key(t, {"T": t})["key"] == ["t_code"]
+
+
+def test_a_long_table_has_a_closest_key_too_and_few_are_counted_on_all_rows(monkeypatch):
+    n = 6000  # the last row repeats the first
+    cols = {f"p{i}_id": [(r // 20**i) % 20 for r in range(n - 1)] + [0] for i in range(4)}
+    cols |= {f"q{i}_id": [r % 1000 for r in range(n - 1)] + [0] for i in range(4)}
+    tables = {"T": raw("T", **cols), **{f"{x}{i}": raw(f"{x}{i}", id=range(20)) for i in range(4) for x in "PQ"}}
+    whole = []
+    real = keys.row_keys
+    monkeypatch.setattr(
+        keys, "row_keys", lambda t, c, rows=None: (whole.append(c) if rows is None else None, real(t, c, rows))[1]
+    )
+    close = keys.closest_key(tables["T"], tables)
+    assert (len(close["key"]), close["repeats"], close["empty"]) == (2, 2, 0)
+    assert len(whole) <= keys._COUNTED
 
 
 def test_the_closest_key_has_the_fewest_columns():

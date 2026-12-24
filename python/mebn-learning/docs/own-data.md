@@ -68,7 +68,7 @@ write another key or other links there:
 
 **When no key fits,** `check-data` names the columns that come closest, if at most 5% of the rows are in the way. It says in how many rows they
 are the same or empty, with one example, so that you can repair those rows. A table without a key has no
-proposed links yet. The report says that they follow once it has one.
+proposed links yet. The report says that they can only be proposed once it has one.
 
 - `links` replaces all the links of that table; `[]` means none. Without `links`, stated links stay, and proposed ones are listed but not used.
 - The same choice changes a key or the links of a table that does state them.
@@ -85,7 +85,7 @@ proposed links yet. The report says that they follow once it has one.
 | `tables[].rows`, `different_keys` | The key tells all rows apart when the two are equal |
 | `tables[].columns` | For each column, how many `different` values it has and an `example` |
 | `problems[].closest` | When no key fits: the columns that come closest (`key`), in how many rows they are the same (`repeats`) or empty (`empty`), and one `example` |
-| `problems[].links_later` | True when links are proposed once the table has a key |
+| `problems[].links_later` | True when links from or to this table can only be proposed once it has a key |
 | `links[].by`, `match`, `rows` | Where the link is from, and how many of the table's rows find their row, for example 800 of 800 |
 | `links[].most_rows` | The most rows that point at one row of the other table |
 | `links[].ask_limit`, `ask_limit_column`, `above_limit` | See below. Only when nothing is left to settle |

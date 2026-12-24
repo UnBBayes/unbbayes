@@ -1038,13 +1038,13 @@ def problem_text(p: dict) -> str:
         said = f"{where}: {p['reason']}."
         if guess := p.get("proposed"):
             said += f" Proposed key: {' + '.join(guess['key'])}."
-            if guess["links"]:
+            if guess.get("links"):  # none are proposed for a table that states its own
                 links = [f"{' + '.join(k['columns'])} to {k['references']}" for k in guess["links"]]
                 said += f" Proposed links: {_listed(links)}."
         if close := p.get("closest"):
             said += _closest_text(close, p["of"])
         if p.get("links_later"):
-            said += " Links between it and other tables are proposed once it has a key."
+            said += " Links between it and other tables can only be proposed once it has a key."
         return said
     if p["problem"] == UNMATCHED_KEY:
         named = ", ".join(e["value"] for e in p["examples"]) + (", ..." if p["different"] > len(p["examples"]) else "")

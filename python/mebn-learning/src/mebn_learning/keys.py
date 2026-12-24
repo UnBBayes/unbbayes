@@ -27,6 +27,7 @@ _LARGEST = 5  # a proposed key has at most this many columns,
 _TRIED = 8  # out of at most this many
 _FIRST = 5000  # a key that repeats in the first rows needn't be tried on all
 _CLOSE = 0.05  # columns are close to a key when at most this share of the rows is in the way
+_COUNTED = 5  # and in a long table, only the best few in the first rows are counted on all of them
 
 
 # --- reading a key
@@ -186,9 +187,10 @@ def closest_key(t: RawTable, tables: dict[str, RawTable]) -> dict | None:
     several = [list(combinations(parts, size)) for size in range(2, min(_LARGEST, len(parts)) + 1)]
     for some in [[(c,) for c in alone], *several]:
         best = None
+        if t.n > _FIRST:  # a hint need not be the best one
+            first = [(sum(in_the_way(row_keys(t, c, _FIRST))), i, c) for i, c in enumerate(some)]
+            some = [c for k, _, c in sorted(first)[:_COUNTED] if k <= _CLOSE * _FIRST]
         for columns in some:
-            if t.n > _FIRST and sum(in_the_way(row_keys(t, columns, _FIRST))) > _CLOSE * _FIRST:
-                continue  # judged on the first rows, as a hint need not be the best one
             keys = row_keys(t, columns)
             repeats, empty = in_the_way(keys)
             if repeats + empty <= (_CLOSE * t.n if best is None else best["repeats"] + best["empty"] - 1):
