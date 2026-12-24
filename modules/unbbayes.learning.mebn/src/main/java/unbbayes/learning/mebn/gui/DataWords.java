@@ -120,7 +120,7 @@ final class DataWords {
 	/** @return which columns come closest to a key, or null */
 	String closest(JSONObject problem) {
 		JSONObject c = problem == null ? null : problem.optJSONObject("closest");
-		return c == null ? null : format("keyClosest", listed(TablesCheck.strings(c.getJSONArray("key"))), number(c.optInt("repeats") + c.optInt("empty")), rows(problem.getInt("of")));
+		return c == null ? null : format("keyClosest", listed(TablesCheck.strings(c.getJSONArray("key"))), number(c.optInt("repeats") + c.optInt("empty")), rows(problem.getInt("of")), c.getJSONArray("key").length());
 	}
 
 	// ---- links

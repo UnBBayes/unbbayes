@@ -69,6 +69,22 @@ final class TablesCheck {
 			return null;
 		}
 
+		/** @return what the user should look at: every problem but a key that the user has settled */
+		List<JSONObject> toCheck() {
+			List<JSONObject> open = new ArrayList<JSONObject>();
+			for (JSONObject p : list("problems")) {
+				if (!CHOOSE_KEY.equals(p.optString("choice")) || withoutKey().contains(p.getString("table"))) {
+					open.add(p);
+				}
+			}
+			return open;
+		}
+
+		/** @return whether these are the choices it was found with */
+		boolean isOf(JSONObject asked) {
+			return choices.similar(asked);
+		}
+
 		List<JSONObject> linksOf(String table) {
 			List<JSONObject> links = new ArrayList<JSONObject>();
 			for (JSONObject k : list("links")) {
@@ -218,7 +234,7 @@ final class TablesCheck {
 		readWith(next);
 	}
 
-	/** @return the choices in force and this key, with these links, for a table */
+	/** @return the choices in force and this key for a table, with these links; null for links lets the program propose them */
 	JSONObject withKey(String table, List<String> key, List<JSONObject> links) {
 		return with(mine, keyOf(table), CHOOSE_KEY, key, links);
 	}
@@ -247,7 +263,9 @@ final class TablesCheck {
 			}
 			if (key != null) {
 				c.put("key", new JSONArray(key));
-				c.put("links", new JSONArray(links));
+				if (links != null) {
+					c.put("links", new JSONArray(links));
+				}
 			}
 			all.put(c);
 		}

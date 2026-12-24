@@ -126,7 +126,7 @@ final class DataPage extends JPanel {
 		if (reading == null) {
 			return say.get("checkFailed");
 		}
-		List<JSONObject> problems = reading.list("problems");
+		List<JSONObject> problems = reading.toCheck();
 		int keys = reading.withoutKey().size();
 		if (keys > 0) {
 			return say.format("dataKeysMissing", keys);
@@ -158,8 +158,8 @@ final class DataPage extends JPanel {
 		map = null;
 		side = null;
 		CanvasPalette p = Ui.palette();
-		View view = shown == null ? null : asked != null ? asked : shown.list("problems").isEmpty() ? View.TABLES : View.PROBLEMS;
-		if (view == View.PROBLEMS && shown.list("problems").isEmpty() || view == View.LEFT_OUT && leftOut() == 0) {
+		View view = shown == null ? null : asked != null ? asked : shown.toCheck().isEmpty() ? View.TABLES : View.PROBLEMS;
+		if (view == View.PROBLEMS && shown.toCheck().isEmpty() || view == View.LEFT_OUT && leftOut() == 0) {
 			view = View.TABLES;
 		}
 		JLabel title = Ui.text(say.get(view == View.LEFT_OUT ? "leftOutTitle" : "dataTitle"), Font.BOLD, Ui.TITLE, p.text());
@@ -216,7 +216,7 @@ final class DataPage extends JPanel {
 			return say.get(shown.list("files_not_read").isEmpty() ? "dataBlocked" : "dataUnread");
 		}
 		List<String> keys = shown.withoutKey();
-		int n = shown.list("problems").size();
+		int n = shown.toCheck().size();
 		return !keys.isEmpty() ? say.format("dataKeysFirst", say.listed(keys), keys.size()) : n > 0 ? say.format("dataDecide", n) : say.get("dataLine");
 	}
 
@@ -377,7 +377,7 @@ final class DataPage extends JPanel {
 	}
 
 	private static JComponent indented(String text, String name) {
-		JLabel l = Ui.wrapped(text, 480, Ui.BODY, Ui.palette().text());
+		JLabel l = Ui.wrapped(text, 380, Ui.BODY, Ui.palette().text());
 		l.setName(name);
 		return Ui.pad(l, 0, 26, 0, 0);
 	}
@@ -387,7 +387,7 @@ final class DataPage extends JPanel {
 	private JComponent[] problems() {
 		List<JComponent> cards = new ArrayList<JComponent>();
 		int i = 0;
-		for (JSONObject p : shown.list("problems")) {
+		for (JSONObject p : shown.toCheck()) {
 			cards.add(TablesCheck.NO_KEY.equals(p.getString("problem")) ? keyCard(p, i++) : card(p, i++));
 		}
 		if (shown.withoutKey().isEmpty() && !shown.isReady()) { // each problem has its choice, and still nothing can be learned
@@ -422,7 +422,7 @@ final class DataPage extends JPanel {
 	/** Not using a link is a choice about the link: its two problems can't have different answers. */
 	private List<JSONObject> together(JSONObject p, String choice) {
 		List<JSONObject> all = new ArrayList<JSONObject>();
-		for (JSONObject other : shown.list("problems")) {
+		for (JSONObject other : shown.toCheck()) {
 			boolean link = p.has("references") && other.has("references") && p.getString("references").equals(other.getString("references"));
 			if (p.getString("table").equals(other.getString("table")) && TablesCheck.strings(p.getJSONArray("columns")).equals(TablesCheck.strings(other.getJSONArray("columns")))
 					&& (link || p.getString("problem").equals(other.getString("problem")))) {
@@ -435,9 +435,8 @@ final class DataPage extends JPanel {
 	private JComponent keyCard(JSONObject p, int number) {
 		final String table = p.getString("table");
 		boolean out = TablesCheck.LEAVE_TABLE_OUT.equals(p.optString("choice"));
-		boolean settled = !out && !shown.withoutKey().contains(table);
-		JLabel title = settled ? Ui.text(say.format("keysTitle", table), Font.BOLD, Ui.SECTION, Ui.palette().text()) : heading(say.title(p));
-		String text = out ? say.get("tableIsOut") : settled ? say.listed(TablesCheck.strings(shown.table(table).getJSONArray("key"))) : say.text(p, shown);
+		JLabel title = heading(say.title(p));
+		String text = out ? say.get("tableIsOut") : say.text(p, shown);
 		List<JComponent> buttons = new ArrayList<JComponent>();
 		buttons.add(act(Ui.button(say.get("chooseKey")), "chooseKey" + number, new Runnable() {
 			public void run() {
@@ -502,7 +501,7 @@ final class DataPage extends JPanel {
 			for (String other : through == null ? Collections.<String>emptySet() : new java.util.TreeSet<String>(through.keySet())) {
 				int n = through.getInt(other), of = shown.table(other).getInt("left_out");
 				parts.add(Ui.gap(8));
-				parts.add(Ui.wrapped(say.format("belongTo", say.rows(n), t.getString("table"), n, say.rows(of), other, of), SIDE_TEXT, Ui.CAPTION, p.mutedText()));
+				parts.add(Ui.wrapped(say.format("belongTo", say.rows(n), t.getString("table"), n, say.rows(of), other), SIDE_TEXT, Ui.CAPTION, p.mutedText()));
 			}
 		}
 		boolean large = false;
@@ -672,10 +671,10 @@ final class DataPage extends JPanel {
 		box.add(table.getTableHeader(), BorderLayout.NORTH);
 		box.add(table);
 		box.setBorder(BorderFactory.createLineBorder(Ui.palette().nodeBorder()));
-		if (shown.list("problems").isEmpty()) {
+		if (shown.toCheck().isEmpty()) {
 			return box;
 		}
-		return Ui.column(Ui.row(0, show(say.format("showProblems", shown.list("problems").size()), "showProblems", View.PROBLEMS)), Ui.gap(6), box);
+		return Ui.column(Ui.row(0, show(say.format("showProblems", shown.toCheck().size()), "showProblems", View.PROBLEMS)), Ui.gap(6), box);
 	}
 
 	private static JTable styled(JTable table, String name, String spoken, int rowHeight, int... widths) {
@@ -785,6 +784,13 @@ final class DataPage extends JPanel {
 				JLabel line = Ui.wrapped(say.about(k, shown), SIDE_TEXT, Ui.CAPTION, p.mutedText());
 				line.setName("link" + i++);
 				parts.add(line);
+				if (DataWords.isProposed(k)) {
+					parts.add(act(Ui.link(say.get("decideLink")), "decideLink" + i, new Runnable() {
+						public void run() {
+							actions.editKeys(selected);
+						}
+					}));
+				}
 				if (columns.size() > 1 && k.optBoolean("used")) {
 					parts.add(Ui.gap(6));
 					parts.add(Ui.note(Ui.wrapped(say.format("linkNotLearned", say.listed(columns), k.getString("references"), selected), SIDE_TEXT - 24, Ui.CAPTION, p.text()), Ui.gap(4), readAgain(Ui.link(say.get("readAgain")))));

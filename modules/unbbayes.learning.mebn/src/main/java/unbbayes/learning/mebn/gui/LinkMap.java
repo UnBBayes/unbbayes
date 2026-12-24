@@ -20,7 +20,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-import javax.swing.JComponent;
+import javax.swing.JPanel;
 
 import unbbayes.draw.CanvasPalette;
 
@@ -29,7 +29,7 @@ import unbbayes.draw.CanvasPalette;
  * to the table it names; one that passes a column of tables gets a place of its own there, so that no arrow runs through a table. The list beside it
  * says the same to a screen reader and the keyboard. The layout only depends on the tables and their order.
  */
-final class LinkMap extends JComponent {
+final class LinkMap extends JPanel {
 
 	private static final long serialVersionUID = 1L;
 
@@ -38,7 +38,7 @@ final class LinkMap extends JComponent {
 		void table(String name);
 	}
 
-	static final int HEIGHT = 36, DOWN = 26, ACROSS = 74, MIN = 100, MAX = 170, EDGE = 4;
+	static final int HEIGHT = 36, DOWN = 26, ACROSS = 50, MIN = 84, MAX = 150, EDGE = 4;
 
 	/** A link between two tables, and whether it is used. */
 	private static final class Arrow {
@@ -58,6 +58,8 @@ final class LinkMap extends JComponent {
 	private String selected;
 
 	LinkMap(List<String> tables, final Picked picked) {
+		super(null);
+		setOpaque(false);
 		for (String t : tables) {
 			places.put(t, null);
 		}
@@ -154,7 +156,7 @@ final class LinkMap extends JComponent {
 			most = Math.max(most, c.size());
 		}
 		for (String t : places.keySet()) {
-			width = Math.max(width, Math.min(MAX, getFontMetrics(getFont()).stringWidth(t) + 26));
+			width = Math.max(width, Math.min(MAX, getFontMetrics(getFont()).stringWidth(t) + 14));
 		}
 		Map<String, Point2D> middle = new HashMap<String, Point2D>();
 		for (int c = 0; c < columns.size(); c++) {
@@ -267,8 +269,10 @@ final class LinkMap extends JComponent {
 			way.lineTo(out, m.getY());
 			at = new Point2D.Double(out, m.getY());
 		}
+		double near = tip.getX() + (tip.getX() < at.getX() ? 14 : -14), bend = (at.getX() + near) / 2; // the last bit is straight, for the arrow's head
+		way.curveTo(bend, at.getY(), bend, tip.getY(), near, tip.getY());
 		g.draw(way);
-		Ui.arrow(g, at.getX(), at.getY(), tip.getX(), tip.getY(), Ui.palette().mutedText(), line);
+		Ui.arrow(g, near, tip.getY(), tip.getX(), tip.getY(), Ui.palette().mutedText(), line);
 	}
 
 	/** Where an arrow touches a table: the middle of the side that looks at the other end, or, in the same column, its top or bottom. */

@@ -59,12 +59,16 @@ final class KeysPage extends JPanel {
 	/** Whether the program proposed the key, and the user has not ticked anything yet. */
 	private boolean proposed;
 	private boolean changed;
+	/** Whether the user removed or added a link. Until then the program proposes the links of a table that states none. */
+	private boolean ownLinks;
 	/** The link that is being added: the table it points at, and a column for each part of that table's key; null when none is. */
 	private String target;
 	private List<String> parts;
 	/** What the program found with the ticks and links on the page; null while it counts. */
 	private TablesCheck.Reading found;
 	private boolean failed;
+	/** Whether the program still counts how many rows match the links that it proposed. */
+	private boolean matching;
 	private final Timer soon = new Timer(250, new ActionListener() {
 		public void actionPerformed(ActionEvent e) {
 			ask();
@@ -89,6 +93,7 @@ final class KeysPage extends JPanel {
 		scroll.setBorder(BorderFactory.createEmptyBorder());
 		scroll.getVerticalScrollBar().setUnitIncrement(16);
 		add(scroll);
+		matchProposed();
 		build();
 	}
 
@@ -121,8 +126,9 @@ final class KeysPage extends JPanel {
 		if (!changed && !proposed && !hasProposedLinks()) {
 			return; // as it was
 		}
-		JSONObject choices = choices(false);
-		if (changed && target == null && found != tables.getReading()) {
+		// with no link found while another table has no key, they can still be proposed later
+		JSONObject choices = tables.withKey(table, key, links.isEmpty() && proposesLinks() && others() > 0 ? null : plainLinks());
+		if (found.isOf(choices)) {
 			tables.use(found);
 		} else {
 			tables.readWith(choices);
@@ -132,6 +138,25 @@ final class KeysPage extends JPanel {
 	void close() {
 		soon.stop();
 		tables.stopTrying();
+	}
+
+	/** @return whether the links are still the program's to propose */
+	private boolean proposesLinks() {
+		if (ownLinks || tables.getReading().keyProblem(table) == null && !hasProposedLinks()) {
+			return false;
+		}
+		for (JSONObject k : links) {
+			if (!DataWords.isProposed(k)) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	/** @return how many other tables have no key yet */
+	private int others() {
+		List<String> all = tables.getReading().withoutKey();
+		return all.size() - (all.contains(table) ? 1 : 0);
 	}
 
 	private boolean hasProposedLinks() {
@@ -145,7 +170,7 @@ final class KeysPage extends JPanel {
 
 	/** @return what the status line says */
 	String status() {
-		int others = tables.getReading().withoutKey().size() - (tables.getReading().withoutKey().contains(table) ? 1 : 0);
+		int others = others();
 		String more = others > 0 ? " " + say.format("keysLeft", say.number(others), others) : "";
 		if (key.isEmpty()) {
 			return say.get("keyTick");
@@ -153,7 +178,7 @@ final class KeysPage extends JPanel {
 		if (failed) {
 			return say.get("checkFailed");
 		}
-		return found == null ? say.get("counting") : say.format("keysStatus", table, say.rows(rows()), different()) + more;
+		return found == null || matching ? say.get("counting") : say.format("keysStatus", table, say.rows(rows()), different()) + more;
 	}
 
 	private int rows() {
@@ -168,15 +193,12 @@ final class KeysPage extends JPanel {
 
 	// ---- asking the program
 
-	private JSONObject choices(boolean withNew) {
+	private List<JSONObject> plainLinks() {
 		List<JSONObject> all = new ArrayList<JSONObject>();
 		for (JSONObject k : links) {
 			all.add(plain(k));
 		}
-		if (withNew && newLinkTrouble() == null) {
-			all.add(newLink());
-		}
-		return tables.withKey(table, key, all);
+		return all;
 	}
 
 	private static JSONObject plain(JSONObject link) {
@@ -196,7 +218,7 @@ final class KeysPage extends JPanel {
 
 	private void recount() {
 		found = null;
-		failed = false;
+		failed = matching = false;
 		tables.stopTrying();
 		if (key.isEmpty()) {
 			soon.stop();
@@ -208,14 +230,43 @@ final class KeysPage extends JPanel {
 	}
 
 	private void ask() {
-		tables.tryOut(choices(true), new TablesCheck.Answer() {
+		List<JSONObject> asked = plainLinks();
+		final boolean proposes = target == null && proposesLinks();
+		if (target != null && newLinkTrouble() == null) {
+			asked.add(newLink());
+		}
+		tables.tryOut(tables.withKey(table, key, proposes ? null : asked), new TablesCheck.Answer() {
 			public void got(TablesCheck.Reading reading) {
 				found = reading;
 				failed = reading == null;
+				if (proposes && reading != null) {
+					links.clear();
+					links.addAll(reading.linksOf(table));
+					matchProposed();
+				}
 				build();
 				actions.changed();
 			}
 		});
+	}
+
+	/** The program doesn't count the rows of a link that it only proposes. The user can't judge the link without them, so this asks as if it was confirmed. */
+	private void matchProposed() {
+		boolean uncounted = false;
+		for (JSONObject k : links) {
+			uncounted |= DataWords.isProposed(k) && k.isNull("match");
+		}
+		matching = uncounted && fits();
+		if (matching) {
+			tables.tryOut(tables.withKey(table, key, plainLinks()), new TablesCheck.Answer() {
+				public void got(TablesCheck.Reading reading) {
+					matching = false;
+					found = reading == null ? found : reading;
+					build();
+					actions.changed();
+				}
+			});
+		}
 	}
 
 	// ---- the page
@@ -290,7 +341,7 @@ final class KeysPage extends JPanel {
 		List<JComponent> all = new ArrayList<JComponent>();
 		all.add(Ui.text(say.get("keyQuestion"), Font.BOLD, Ui.SECTION, p.text()));
 		all.add(Ui.gap(3));
-		all.add(Ui.wrapped(say.get(proposed ? "keyProposed" : "keyHint"), 430, Ui.BODY, p.mutedText()));
+		all.add(Ui.wrapped(say.get(proposed ? "keyProposed" : "keyHint"), 390, Ui.BODY, p.mutedText()));
 		all.add(Ui.gap(8));
 		List<Object[]> rows = new ArrayList<Object[]>();
 		final List<JSONObject> columns = TablesCheck.objects(tables.getReading().table(table).getJSONArray("columns"));
@@ -313,7 +364,7 @@ final class KeysPage extends JPanel {
 		}
 		all.add(Ui.grid(new int[] { 230, 130, 200 }, 29, new String[] { say.get("keyPart"), say.get("keyValues"), say.get("keyExample") }, rows));
 		all.add(Ui.gap(8));
-		JLabel result = Ui.wrapped(result(), 430, Ui.BODY, p.text());
+		JLabel result = Ui.wrapped(result(), 390, Ui.BODY, p.text());
 		result.setName("keyResult");
 		if (found != null && !fits()) {
 			result.setIcon(Ui.warning());
@@ -324,7 +375,7 @@ final class KeysPage extends JPanel {
 		String closest = fits() ? null : say.closest(problem);
 		if (closest != null) {
 			all.add(Ui.gap(4));
-			all.add(Ui.wrapped(closest, 430, Ui.CAPTION, p.mutedText()));
+			all.add(Ui.wrapped(closest, 390, Ui.CAPTION, p.mutedText()));
 		}
 		if (problem != null) { // a table with a key of its own is left out in the step Columns
 			all.add(Ui.gap(8));
@@ -393,10 +444,10 @@ final class KeysPage extends JPanel {
 		}
 		JSONObject problem = tables.getReading().keyProblem(table);
 		if (links.isEmpty()) {
-			all.add(Ui.wrapped(problem != null && problem.optBoolean("links_later") ? say.get("linksLater") : say.format("linksNone", table), 430, Ui.BODY, p.mutedText()));
+			all.add(Ui.wrapped(!ownLinks && problem != null && problem.optBoolean("links_later") && (!fits() || others() > 0) ? say.get("linksLater") : say.format("linksNone", table), 390, Ui.BODY, p.mutedText()));
 		} else {
 			if (waiting > 0) {
-				all.add(Ui.wrapped(say.format("proposedLinks", waiting), 430, Ui.BODY, p.mutedText()));
+				all.add(Ui.wrapped(say.format("proposedLinks", waiting), 390, Ui.BODY, p.mutedText()));
 				all.add(Ui.gap(8));
 			}
 			List<Object[]> rows = new ArrayList<Object[]>();
@@ -406,6 +457,7 @@ final class KeysPage extends JPanel {
 				JButton remove = act(Ui.link(say.get("remove")), "removeLink" + i, new Runnable() {
 					public void run() {
 						links.remove(k);
+						ownLinks = true;
 						change();
 					}
 				});
@@ -442,7 +494,7 @@ final class KeysPage extends JPanel {
 	}
 
 	private String match(JSONObject link) {
-		return found == null && !key.isEmpty() && !failed ? say.get("counting") : link == null || link.isNull("match") ? say.get("linkUnchecked")
+		return (found == null || matching && (link == null || link.isNull("match"))) && !key.isEmpty() && !failed ? say.get("counting") : link == null || link.isNull("match") ? say.get("linkUnchecked")
 				: say.format("ofRows", link.getInt("match"), link.getInt("rows"));
 	}
 
@@ -450,17 +502,23 @@ final class KeysPage extends JPanel {
 	private void aim(String to) {
 		target = to;
 		parts = new ArrayList<String>();
-		List<String> mine = columns();
-		for (String part : TablesCheck.strings(tables.getReading().table(to).getJSONArray("key"))) {
-			String guess = mine.get(0);
-			for (String c : mine) {
-				if (c.equalsIgnoreCase(part) || c.equalsIgnoreCase(to) && !guess.equalsIgnoreCase(part)) {
-					guess = c;
-				}
-			}
-			parts.add(guess);
+		List<String> there = TablesCheck.strings(tables.getReading().table(to).getJSONArray("key"));
+		for (String part : there) {
+			// a key of one column is named after its table where it is used: Object, not id
+			String guess = there.size() == 1 ? named(to) : null;
+			guess = guess == null ? named(part) : guess;
+			parts.add(guess == null ? columns().get(0) : guess);
 		}
 		recount();
+	}
+
+	private String named(String name) {
+		for (String c : columns()) {
+			if (c.equalsIgnoreCase(name)) {
+				return c;
+			}
+		}
+		return null;
 	}
 
 	private List<String> columns() {
@@ -528,7 +586,7 @@ final class KeysPage extends JPanel {
 		boolean none = counted != null && !counted.isNull("match") && counted.getInt("match") == 0;
 		String text = trouble != null ? trouble : key.isEmpty() || found != null && !fits() ? say.get("newLinkKeyFirst") : failed ? result() : counted == null || counted.isNull("match")
 				? say.get(found == null ? "counting" : "linkUnchecked") : none ? say.get("newLinkNone") : say.format("newLinkRows", counted.getInt("match"), say.rows(counted.getInt("rows")), table, target);
-		JLabel result = Ui.wrapped(text, 420, Ui.BODY, p.text());
+		JLabel result = Ui.wrapped(text, 380, Ui.BODY, p.text());
 		result.setName("newLinkResult");
 		if (none || trouble != null) {
 			result.setIcon(Ui.warning());
@@ -537,7 +595,7 @@ final class KeysPage extends JPanel {
 		all.add(result);
 		if (parts.size() > 1 && trouble == null && !none) {
 			all.add(Ui.gap(6));
-			JLabel note = Ui.wrapped(say.format("linkNotLearned", say.listed(parts), target, table), 420, Ui.CAPTION, p.mutedText());
+			JLabel note = Ui.wrapped(say.format("linkNotLearned", say.listed(parts), target, table), 380, Ui.CAPTION, p.mutedText());
 			note.setName("newLinkNote");
 			all.add(note);
 		}
@@ -546,7 +604,7 @@ final class KeysPage extends JPanel {
 			public void run() {
 				links.add(newLink());
 				target = null;
-				changed = true;
+				changed = ownLinks = true;
 				build();
 				actions.changed();
 			}
