@@ -1,5 +1,6 @@
 """Tests of set_versions.py (#475). Run: python3 -m unittest discover tools/release"""
 
+import contextlib
 import io
 import re
 import subprocess
@@ -1019,6 +1020,116 @@ class FrozenPullRequestTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class CompareNotesTest(unittest.TestCase):
+    """``--compare-notes`` and what ``--check-frozen-pr`` does with a section equal to the cut branch's (#3112).
+
+    An origin with ``main`` and ``release/4.51.1``, cut at tag v4.51.0, whose pom still says 4.51.0; and a clone."""
+
+    OLD = "UNBBAYES VERSION 4.51.0\n----\nBUG LIST\n1\t10\t\tAn older fix.\n"
+    DRAFT = "UNBBAYES VERSION 4.51.1\n----\nBUG LIST\n1\t2916\t\tA fix.\n\n"
+    FINAL = DRAFT.rstrip("\n") + "\n2\t2923\t\tAnother fix.\n\n"
+    NEXT = "UNBBAYES VERSION 4.52.0\n----\nFEATURE LIST\n1\t2905\t\tNew.\n\n"
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.origin, self.clone = Path(self.tmp.name) / "origin", Path(self.tmp.name) / "clone"
+        self.origin.mkdir()
+        self.git(self.origin, "init", "-q", "-b", "main")
+        self.write(self.origin, "4.51.0", self.OLD, "released")
+        self.git(self.origin, "tag", "v4.51.0")
+        self.git(self.origin, "checkout", "-q", "-b", "release/4.51.1")
+        self.write(self.origin, "4.51.0", self.FINAL + self.OLD, "notes on the branch")
+        self.git(self.origin, "checkout", "-q", "main")
+        self.write(self.origin, "4.52.0-SNAPSHOT", self.NEXT + self.DRAFT + self.OLD, "notes on main")
+        self.git(self.origin.parent, "clone", "-q", str(self.origin), str(self.clone))
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def git(self, folder, *args):
+        sv.subprocess.run(["git", "-C", str(folder), "-c", "user.name=t", "-c", "user.email=t@example.org", *args],
+                          check=True, capture_output=True)
+
+    def write(self, folder, version, notes, message):
+        (folder / "pom.xml").write_text(f"<project><artifactId>unbbayes</artifactId><version>{version}</version></project>\n")
+        (folder / "RELEASE.txt").write_text(notes)
+        self.git(folder, "add", "-A")
+        self.git(folder, "commit", "-qm", message)
+
+    def compare(self, branch="release/4.51.1"):
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stderr(err):
+            code = sv.compare_notes(self.clone, branch, out=out)
+        return code, out.getvalue() + err.getvalue()
+
+    def pull_request(self, notes):
+        """What --check-frozen-pr says about a change of main's notes to ``notes`` in the clone."""
+        (self.clone / "RELEASE.txt").write_text(notes)
+        refs, errors = sv.frozen_refs(self.clone, "v4.51.0", skip_branch="main", assets=lambda root, tag, repo: None)
+        self.assertEqual([], errors)
+        return sv.frozen_pr_problems(self.clone, "HEAD", refs)
+
+    def test_names_the_line_main_lacks_though_the_branch_pom_has_the_old_version(self):
+        # the first version of the command read only the pom, 4.51.0, and called this equal
+        code, text = self.compare()
+        self.assertEqual(1, code)
+        self.assertIn("RELEASE.txt: the 4.51.1 section differs", text)
+        self.assertIn("+2\t2923\t\tAnother fix.", text)
+        self.assertNotIn("4.52.0", text)
+
+    def test_equal_once_main_has_the_final_section_whatever_the_working_tree_has(self):
+        self.write(self.origin, "4.52.0-SNAPSHOT", self.NEXT + self.FINAL + self.OLD, "the final 4.51.1 section")
+        (self.clone / "RELEASE.txt").write_text("something else\n")
+        code, text = self.compare()
+        self.assertEqual(0, code, text)
+        self.assertIn("equal: main has every section", text)
+
+    def test_a_section_missing_on_main_and_a_changed_older_one_are_named(self):
+        self.write(self.origin, "4.52.0-SNAPSHOT", self.NEXT + self.OLD.replace("older", "edited"), "4.51.1 lost")
+        code, text = self.compare()
+        self.assertEqual(1, code)
+        self.assertIn("the 4.51.1 section is missing on main", text)
+        self.assertIn("the 4.51.0 section differs", text)
+
+    def test_nothing_to_compare_is_an_error_not_equal(self):
+        for branch, why in (("release/4.51.2", "can't fetch"), ("release/next", "not a release branch"), ("main", "not a release branch")):
+            code, text = self.compare(branch)
+            self.assertEqual(1, code, branch)
+            self.assertIn(why, text)
+        self.git(self.origin, "branch", "release/4.51.3", "v4.51.0")
+        code, text = self.compare("release/4.51.3")
+        self.assertEqual(1, code)
+        self.assertIn("no 4.51.3 section", text)
+
+    def test_a_pull_request_may_make_the_section_exactly_the_branchs(self):
+        self.assertEqual([], self.pull_request(self.NEXT + self.FINAL + self.OLD))
+
+    def test_a_pull_request_that_takes_only_part_of_it_or_adds_to_it_fails(self):
+        more = self.FINAL.rstrip("\n") + "\n3\t9\t\tNot on the branch.\n\n"
+        for notes in (more, self.FINAL.replace("Another fix", "Another repair"), self.FINAL.replace("1\t2916\t\tA fix.\n", "")):
+            found = self.pull_request(self.NEXT + notes + self.OLD)
+            self.assertEqual(1, len(found), found)
+            self.assertIn("4.51.1 section, already on the cut release branch release/4.51.1", found[0])
+
+    def test_after_the_tag_the_section_must_still_equal_the_tag(self):
+        self.git(self.origin, "checkout", "-q", "release/4.51.1")
+        self.write(self.origin, "4.51.1", self.FINAL + self.OLD, "release commit")
+        self.git(self.origin, "tag", "v4.51.1")
+        self.git(self.clone, "fetch", "-q", "--tags", "origin")
+        self.assertEqual([], self.pull_request(self.NEXT + self.FINAL + self.OLD))
+        found = self.pull_request(self.NEXT + self.FINAL.replace("Another fix", "Another repair") + self.OLD)
+        self.assertTrue(any("released in v4.51.1" in line for line in found), found)
+
+    def test_a_release_branch_that_was_not_fetched_is_an_error(self):
+        self.assertEqual([], sv.unread_release_branches(self.clone))
+        self.git(self.clone, "update-ref", "-d", "refs/remotes/origin/release/4.51.1")
+        self.assertIn("release/4.51.1 is on origin but wasn't fetched", sv.unread_release_branches(self.clone)[0])
+        self.git(self.clone, "remote", "set-url", "origin", str(self.origin) + "-gone")
+        self.assertIn("can't ask origin", sv.unread_release_branches(self.clone)[0])
+        self.git(self.clone, "remote", "remove", "origin")
+        self.assertEqual([], sv.unread_release_branches(self.clone))
 
 
 class SbnLearningPinTest(unittest.TestCase):
