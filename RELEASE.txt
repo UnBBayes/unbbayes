@@ -1,3 +1,18 @@
+UNBBAYES VERSION 4.52.0
+-----------------------------
+Request IDs are GitHub issues of https://github.com/UnBBayes/unbbayes.
+
+FEATURE LIST
+Number	Request ID	Summary
+
+BUG LIST
+Number	Request ID	Summary
+1	2940		UnBBayes Assistant: if a model service redirects a message to another address, the message is no longer sent there. The assistant names the address, so you can choose it in Settings if you trust it. A redirect within the same server is still followed.
+2	2930		UnBBayes Assistant: when the settings can't be saved, the setup screen says so, instead of "Could not save the conversation"; and while the assistant works, the panel says "Thinking..." instead of "Model thinking".
+
+API CHANGES (source and binary)
+Number	Request ID	Summary
+
 UNBBAYES VERSION 4.51.1
 -----------------------------
 Request IDs are GitHub issues of https://github.com/UnBBayes/unbbayes.

@@ -1,11 +1,9 @@
 package unbbayes.prs.mebn.compiler.lpd;
 
-import java.text.MessageFormat;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
-import java.util.ResourceBundle;
 
 import unbbayes.prs.mebn.compiler.lpd.LpdDiagnostic.Code;
 import unbbayes.prs.mebn.compiler.lpd.LpdTree.And;
@@ -35,7 +33,7 @@ import unbbayes.prs.mebn.compiler.lpd.LpdTree.TextLiteral;
 
 /**
  * Turns an LPD script into its {@link LpdTree}, or into the list of its errors (#2602). It reads the text only: it knows no model, so it
- * does not say whether a name exists.
+ * does not say whether a name exists; {@link LpdChecker} does.
  *
  * <pre>
  * script     ::= [ block | if ]
@@ -255,7 +253,7 @@ public final class LpdParser {
 	// ---- errors
 
 	private static String text(String key) {
-		return ResourceBundle.getBundle(unbbayes.prs.mebn.compiler.resources.Resources.class.getName()).getString(key);
+		return LpdDiagnostic.text(key);
 	}
 
 	/** Records that the grammar needs something else at the token being looked at. */
@@ -264,23 +262,13 @@ public final class LpdParser {
 	}
 
 	private Bail error(Code code, String what, Token found, int offset) {
-		int line = 1;
-		int lineStart = 0;
-		for (int i = 0; i < offset; i++) {
-			if (source.charAt(i) == '\n') {
-				line++;
-				lineStart = i + 1;
-			}
-		}
-		int column = offset - lineStart + 1;
-		String message;
+		int to = Math.max(offset, found.end);
 		if (code == Code.MISSING_ELSE) {
-			message = MessageFormat.format(text("MissingElse"), String.valueOf(line), String.valueOf(column));
+			errors.add(LpdDiagnostic.at(source, code, offset, to, "MissingElse"));
 		} else {
 			String was = found.type == Type.END ? text("EndOfScript") : "'" + source.substring(found.start, found.end) + "'";
-			message = MessageFormat.format(text("ExpectedButFoundAt"), String.valueOf(line), String.valueOf(column), what, was);
+			errors.add(LpdDiagnostic.at(source, code, offset, to, "ExpectedButFoundAt", what, was));
 		}
-		errors.add(new LpdDiagnostic(code, offset, Math.max(offset, found.end), line, column, message));
 		return new Bail();
 	}
 

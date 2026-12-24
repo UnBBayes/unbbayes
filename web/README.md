@@ -78,7 +78,7 @@ issue #525). Phase 1, the service, is tracked in #715.
     sessions in the database (postgres profile), and adds CSRF protection for signing in and for state changes that a
     `__Host-ubb_*` cookie authenticates (the editor echoes the `__Host-XSRF-TOKEN` cookie in `X-XSRF-TOKEN`; a request with
     `Authorization: Bearer` ignores cookies and needs no token). Leave it off on a public server for now: claiming
-    older networks, and closing open connections on sign-out, are still to come (#1349). It fails to start unless it has:
+    older networks is still to come (#1349). It fails to start unless it has:
     - `unbbayes.web.auth.base-url`, the server's public address, for example `https://web.example.org`;
     - a provider: `unbbayes.web.auth.google.client-id` and `client-secret`, the same under `github`, or
       `unbbayes.web.auth.oidc.<id>.issuer-uri`, `client-id`, `client-secret` and optionally `name`. Register
@@ -100,7 +100,8 @@ issue #525). Phase 1, the service, is tracked in #715.
     | rename, delete, restore | whoever sends its `X-Owner-Token` | the same browser, with no token | its owner, with no token |
 
     Anyone else gets `404 unknown_network`, exactly as for an id that does not exist; a WebSocket is closed with 4401
-    (not signed in) or 4403 (signed in). A visitor who creates or
+    (not signed in) or 4403 (signed in). Signing out closes the editors that sign-in opened, with 4401; a session that
+    expires closes them within the hour. A visitor who creates or
     imports a network in the editor becomes a guest, with smaller limits and a cookie that opens it again (#1348,
     `docs/developer/web-limits.md`); under `/api/v1`, and for a script without cookies, both answer `401 login_required`.
     `GET /api/networks` lists the caller's own networks only. A network made over MCP belongs to nobody: only
