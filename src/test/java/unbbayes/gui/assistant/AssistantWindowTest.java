@@ -12,6 +12,7 @@ import java.awt.Component;
 import java.awt.GraphicsEnvironment;
 import java.util.prefs.Preferences;
 
+import javax.swing.JButton;
 import javax.swing.JFrame;
 import javax.swing.JInternalFrame;
 import javax.swing.JSplitPane;
@@ -133,6 +134,48 @@ public class AssistantWindowTest {
 				assertTrue(AssistantWindow.current().isDocked());
 			}
 		});
+	}
+
+	/**
+	 * Cancel on the first set-up closes the docked panel and the floating window, and the next opening shows the
+	 * set-up again (#3353).
+	 */
+	@Test
+	public void cancelOnTheFirstSetupClosesTheAssistant() throws Throwable {
+		final Component desktop = center();
+		final java.io.File settings = java.nio.file.Files.createTempDirectory("assistant-setup").toFile();
+		EdtTestSupport.runOnEdt(new EdtTestSupport.EdtTask() {
+			public void run() {
+				AssistantWindow assistant = new AssistantWindow(frame, settings, new ScriptedTransport(),
+						java.util.Locale.ENGLISH);
+				JButton cancel = button(assistant.getPanel(), "Cancel");
+				assistant.place(true);
+				assertTrue(assistant.isDocked());
+				cancel.doClick();
+				assertFalse(assistant.isDocked());
+				assertSame("the desktop is back", desktop, center());
+
+				assistant.place(false);
+				assertNotNull(assistant.getDialog());
+				assertTrue("the set-up again", cancel.isShowing());
+				cancel.doClick();
+				assertNull(assistant.getDialog());
+			}
+		});
+	}
+
+	/** The button with this text in {@code parent}, or null. */
+	private static JButton button(java.awt.Container parent, String text) {
+		for (Component c : parent.getComponents()) {
+			if (c instanceof JButton && text.equals(((JButton) c).getText())) {
+				return (JButton) c;
+			}
+			JButton inside = c instanceof java.awt.Container ? button((java.awt.Container) c, text) : null;
+			if (inside != null) {
+				return inside;
+			}
+		}
+		return null;
 	}
 
 	/** With no network open, the host's create() starts one and selects it. */

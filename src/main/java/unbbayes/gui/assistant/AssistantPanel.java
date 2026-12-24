@@ -362,6 +362,19 @@ public class AssistantPanel extends JPanel {
 			}
 		});
 		providerBox.addActionListener(e -> providerChanged());
+		urlField.getDocument().addDocumentListener(new javax.swing.event.DocumentListener() {
+			public void insertUpdate(javax.swing.event.DocumentEvent e) {
+				updatePrivacyNote();
+			}
+
+			public void removeUpdate(javax.swing.event.DocumentEvent e) {
+				updatePrivacyNote();
+			}
+
+			public void changedUpdate(javax.swing.event.DocumentEvent e) {
+				updatePrivacyNote();
+			}
+		});
 		c.gridwidth = 1;
 		row(form, c, text("provider"), providerBox);
 		c.gridx = 0;
@@ -417,6 +430,8 @@ public class AssistantPanel extends JPanel {
 		cancel.addActionListener(e -> {
 			if (settings.isComplete()) {
 				showChat();
+			} else if (dock != null) {
+				dock.close(); // the first set-up: there is no chat to go back to (#3353)
 			}
 		});
 		JButton save = new JButton(text("save"));
@@ -564,8 +579,19 @@ public class AssistantPanel extends JPanel {
 		keyLink.setVisible(provider.getKeyPage() != null);
 		keyLink.setText("<html><u>" + escape(text(provider == Provider.OLLAMA ? "installOllama" : "getKey"))
 				+ "</u></html>");
+		updatePrivacyNote();
+	}
+
+	/** Says where the questions go: for a cloud service, the host of the address in the field, as typed (#3353). */
+	private void updatePrivacyNote() {
+		Provider provider = (Provider) providerBox.getSelectedItem();
+		if (provider == null) {
+			return; // nothingChosen() has its own text
+		}
+		String host = host(urlField.getText().trim());
 		privacyNote.setText("<html><body style='width: 270px'>"
-				+ escape(provider.isLocal() ? text("localNote") : text("cloudNote", host(provider.getBaseUrl())))
+				+ escape(provider.isLocal() ? text("localNote")
+						: text("cloudNote", host == null ? text("typedAddress") : host))
 				+ (provider.needsKey() ? "<br>" + escape(text("keyNote",
 						displayPath(new File(settingsFolder, AssistantSettings.FILE_NAME))))
 						: "")
@@ -2270,11 +2296,12 @@ public class AssistantPanel extends JPanel {
 		return s.length() > 40 ? s.substring(0, 40) + "…" : s;
 	}
 
+	/** The host of an address, or null when it has none (yet). */
 	private static String host(String url) {
 		try {
 			return new URI(url).getHost();
-		} catch (Exception e) {
-			return url;
+		} catch (java.net.URISyntaxException e) {
+			return null;
 		}
 	}
 
@@ -2625,6 +2652,11 @@ public class AssistantPanel extends JPanel {
 	/** For tests: the key field of the setup screen. */
 	JPasswordField keyFieldForTest() {
 		return keyField;
+	}
+
+	/** For tests: the address field of the setup screen. */
+	JTextField urlFieldForTest() {
+		return urlField;
 	}
 
 	/** For tests: the setup screen's message, note and Ollama status, one per line. */
