@@ -150,7 +150,9 @@ public class EditorColumnsTest {
 		editor.at(1280);
 		assertEquals("the canvas keeps some room", 320, editor.canvas.getWidth());
 		editor.columns.setPanelWidth(10);
-		assertEquals(180, editor.columns.getPanelWidth());
+		assertEquals("its buttons still fit", 240, editor.columns.getPanelWidth());
+		editor.columns.setListWidth(10);
+		assertEquals(180, editor.columns.getListWidth());
 	}
 
 	@Test

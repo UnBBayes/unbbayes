@@ -61,7 +61,8 @@ public class EditorColumns extends JPanel {
 	private static final int LIST_WIDTH = 252, PANEL_WIDTH = 284;
 	/** How far a list grows by itself to show the names of all its tabs. */
 	private static final int LIST_GROWS_TO = 340;
-	private static final int SMALLEST_SIDE = 180, SMALLEST_CANVAS = 320;
+	/** The least the user can make them; the panel's buttons don't wrap. */
+	private static final int SMALLEST_LIST = 180, SMALLEST_PANEL = 240, SMALLEST_CANVAS = 320;
 	/** How far one press of an arrow moves a line. */
 	private static final int STEP = 16;
 
@@ -216,11 +217,12 @@ public class EditorColumns extends JPanel {
 	}
 
 	private void setWidth(Side side, int width) {
+		int least = side == list ? SMALLEST_LIST : SMALLEST_PANEL;
 		int most = side.folded ? Integer.MAX_VALUE
-				: Math.max(SMALLEST_SIDE, (int) UIScale.unscale((float) getWidth()) - SMALLEST_CANVAS
+				: Math.max(least, (int) UIScale.unscale((float) getWidth()) - SMALLEST_CANVAS
 						- (side == list ? (panel.isOpen() && !panel.folded ? getPanelWidth() : 0)
 								: list.isOpen() && !list.folded ? getListWidth() : 0));
-		int allowed = Math.max(SMALLEST_SIDE, getWidth() == 0 ? width : Math.min(most, width));
+		int allowed = Math.max(least, getWidth() == 0 ? width : Math.min(most, width));
 		if (side.width != allowed) {
 			side.width = allowed;
 			changed();
