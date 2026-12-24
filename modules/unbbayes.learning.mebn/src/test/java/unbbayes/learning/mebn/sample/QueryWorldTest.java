@@ -74,6 +74,9 @@ public class QueryWorldTest {
 		JSONObject result = new JSONObject(run(call, 0));
 		JSONObject answer = result.getJSONArray("answers").getJSONObject(0);
 		assertEquals("doFurtherInvestigation", answer.getString("node"));
+		// each answer says where its marginals come from (#2792): the junction tree's float32 here; float64 when the findings are
+		// too improbable for floats, a case HeadlessMebnTest covers (QueryWorld prints HeadlessMebn's JSON as it is)
+		assertEquals("float32", answer.getString("precision"));
 		double sum = 0;
 		for (int i = 0; i < answer.getJSONArray("marginals").length(); i++) {
 			sum += answer.getJSONArray("marginals").getDouble(i);
@@ -111,6 +114,23 @@ public class QueryWorldTest {
 			assertTrue(a.toString(), k >= 0);
 			assertEquals(a.toString(), 1.0, a.getJSONArray("marginals").getDouble(k), 1e-5);
 		}
+	}
+
+	/** The limits of a query reach the engine: one cell is too few for any clique (#2886). A bad option is a usage error. */
+	@Test
+	public void theLimitsOfAQueryReachTheEngine() throws Exception {
+		File f = tmp.newFile("limits.json");
+		Files.write(f.toPath(), fraudCall().toString().getBytes(StandardCharsets.UTF_8));
+		ByteArrayOutputStream out = new ByteArrayOutputStream();
+		PrintStream quiet = new PrintStream(new ByteArrayOutputStream(), true, "UTF-8");
+		String[] model = {GrounderTest.FRAUD.getPath(), f.getPath()};
+		assertEquals(2, QueryWorld.run(new String[] {model[0], model[1], "--max-cells", "1"}, new PrintStream(out, true, "UTF-8"), quiet));
+		String text = new String(out.toByteArray(), StandardCharsets.UTF_8).trim();
+		assertTrue(text, new JSONObject(text).has("error"));
+		assertEquals(0, QueryWorld.run(new String[] {model[0], model[1], "--max-cells", "1000000", "--timeout-ms", "600000"}, quiet, quiet));
+		assertEquals(1, QueryWorld.run(new String[] {model[0], model[1], "--max-cells"}, quiet, quiet));
+		assertEquals(1, QueryWorld.run(new String[] {model[0], model[1], "--max-cells", "many"}, quiet, quiet));
+		assertEquals(1, QueryWorld.run(new String[] {model[0], model[1], "--kb", "facts.plm"}, quiet, quiet));
 	}
 
 	/** A call without questions is an error in JSON with exit code 2; a wrong command line is exit code 1. */

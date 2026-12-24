@@ -36,12 +36,14 @@ The whole series is tracked in [#804](https://github.com/UnBBayes/unbbayes/issue
 | Note | Status | Issue |
 |---|---|---|
 | [Where inference spends its time, and what a GPU would buy](performance/inference-performance.md) | Reviewed | [#807](https://github.com/UnBBayes/unbbayes/issues/807) |
+| [How large situation-specific networks get, and what makes them slow](performance/ssbn-scale.md) | Draft | [#1218](https://github.com/UnBBayes/unbbayes/issues/1218) |
 
 ## Evaluation notes
 
 | Note | Status | Issue |
 |---|---|---|
 | [Language models recall Asia: memorization in LLM tests on classic BNs](evaluation/llm-memorization.md) | Reviewed | [#1318](https://github.com/UnBBayes/unbbayes/issues/1318) |
+| [Bounded discretization: are interval rows sound, and narrow enough?](evaluation/bounded-discretization.md) | Draft | [#2603](https://github.com/UnBBayes/unbbayes/issues/2603) |
 
 ## Strategy notes
 

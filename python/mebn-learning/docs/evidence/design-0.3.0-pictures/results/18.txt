@@ -1,0 +1,46 @@
+learned Object.ObjectType ['~Report.ReportedObject/Report.ReportedRegion:Region.TerrainType:ANY/1']
+learned Report.GISReport ['Report.ReportedRegion:Region.TerrainType:VALUE']
+learned Report.ImageTypeReport ['Report.ReportedObject:Object.ObjectType:VALUE']
+learned Object_TimeStep.Speed ['Object_TimeStep.Object:Object.ObjectType:VALUE', 'Object_TimeStep.Object/Object.Location:Region.TerrainType:VALUE']
+learned Report_TimeStep.MTI ['Report_TimeStep.Report/Report.ReportedObject:Object.ObjectType:VALUE']
+== months 5-6, learned on 1-4: 5 columns, level 99.0%
+Object.ObjectType rows  120 groups  60 | everything else (0.573, 0.242, 0.8) Better | parents only (0.351, 0.202, 0.469) Better
+      over the one-row method (0.006, -0.013, 0.026)
+      arc Region.TerrainType -> Object.ObjectType: own gain (0.351, 0.202, 0.469) TICK
+Report.GISReport rows  120 groups  60 | everything else (0.569, 0.359, 0.753) Better | parents only (0.569, 0.359, 0.753) Better
+      over the one-row method (0.0, -0.0, 0.0)
+      arc Region.TerrainType -> Report.GISReport: own gain (0.569, 0.359, 0.753) TICK
+Report.ImageTypeReport rows  120 groups  60 | everything else (-0.589, -0.813, -0.341) Worse | parents only (-0.589, -0.813, -0.341) Worse
+      over the one-row method (0.001, 0.0, 0.001)
+      top 12 for NonVehicle: 11 hits, at random 1.9
+      top 12 for Tracked: 1 hits, at random 4.6
+      top 12 for Wheeled: 3 hits, at random 5.5
+      arc Object.ObjectType -> Report.ImageTypeReport: own gain (-0.589, -0.813, -0.341) ?
+Object_TimeStep.Speed rows  240 groups  60 | everything else (0.511, 0.342, 0.647) Better | parents only (0.511, 0.342, 0.647) Better
+      over the one-row method (0.002, -0.001, 0.009)
+      arc Object.ObjectType -> Object_TimeStep.Speed: own gain (0.209, 0.049, 0.371) TICK
+      arc Region.TerrainType -> Object_TimeStep.Speed: own gain (0.082, -0.007, 0.175) ?
+Report_TimeStep.MTI rows  240 groups  60 | everything else (0.17, 0.072, 0.261) Better | parents only (0.17, 0.072, 0.261) Better
+      over the one-row method (0.0, -0.0, 0.0)
+      arc Object.ObjectType -> Report_TimeStep.MTI: own gain (0.17, 0.072, 0.261) TICK
+halves of learning days {'Region.TerrainType->Object.ObjectType': 20, 'Region.TerrainType->Report.GISReport': 20, 'Object.ObjectType->Report.ImageTypeReport': 20, 'Object.ObjectType->Object_TimeStep.Speed': 20, 'Region.TerrainType->Object_TimeStep.Speed': 4, 'Object.ObjectType->Report_TimeStep.MTI': 20}
+== random days, 5 rounds, all months: 5 columns, level 99.0%
+Object.ObjectType rows  360 groups 180 | everything else (0.516, 0.301, 0.692) Better | parents only (0.302, 0.204, 0.389) Better
+      over the one-row method (0.005, -0.007, 0.017)
+      arc Region.TerrainType -> Object.ObjectType: own gain (0.302, 0.204, 0.389) TICK
+Report.GISReport rows  360 groups 180 | everything else (0.588, 0.467, 0.705) Better | parents only (0.588, 0.467, 0.705) Better
+      over the one-row method (0.0, -0.0, 0.001)
+      arc Region.TerrainType -> Report.GISReport: own gain (0.588, 0.467, 0.705) TICK
+Report.ImageTypeReport rows  360 groups 180 | everything else (0.147, 0.061, 0.233) Better | parents only (0.147, 0.061, 0.233) Better
+      over the one-row method (0.001, -0.0, 0.003)
+      top 36 for NonVehicle: 29 hits, at random 5.9
+      top 36 for Tracked: 17 hits, at random 14.6
+      top 36 for Wheeled: 20 hits, at random 15.5
+      arc Object.ObjectType -> Report.ImageTypeReport: own gain (0.147, 0.061, 0.233) TICK
+Object_TimeStep.Speed rows  720 groups 180 | everything else (0.509, 0.397, 0.613) Better | parents only (0.509, 0.397, 0.613) Better
+      over the one-row method (0.004, -0.0, 0.01)
+      arc Object.ObjectType -> Object_TimeStep.Speed: own gain (0.241, 0.124, 0.353) TICK
+      arc Region.TerrainType -> Object_TimeStep.Speed: own gain (0.06, 0.002, 0.116) TICK
+Report_TimeStep.MTI rows  720 groups 180 | everything else (0.174, 0.121, 0.225) Better | parents only (0.174, 0.121, 0.225) Better
+      over the one-row method (0.0, -0.0, 0.0)
+      arc Object.ObjectType -> Report_TimeStep.MTI: own gain (0.174, 0.121, 0.225) TICK

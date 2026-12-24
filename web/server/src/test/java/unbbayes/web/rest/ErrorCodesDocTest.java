@@ -32,8 +32,8 @@ import unbbayes.web.network.NetworkService;
  */
 class ErrorCodesDocTest {
 
-	/** Codes the table already lists for the login ADR (section 7); registered when login ships (#1352). */
-	static final Set<String> LOGIN_CODES = Set.of("unauthenticated", "login_required", "forbidden_role");
+	/** Codes the table already lists for the login ADR (section 7); registered with personal tokens (#1352). */
+	static final Set<String> LOGIN_CODES = Set.of("unauthenticated");
 
 	private static final Pattern ROW = Pattern.compile("^\\| (\\d{3}) \\|(.*)\\|\\s*$");
 	private static final Pattern CODE = Pattern.compile("`([a-z][a-z_]*)`");
@@ -110,5 +110,14 @@ class ErrorCodesDocTest {
 		assertEquals(414, ErrorCodes.status(ErrorCodes.URI_TOO_LONG).value());
 		assertEquals(400, ErrorCodes.status(ErrorCodes.BATCH_TOO_LONG).value());
 		assertEquals(400, ErrorCodes.status(ErrorCodes.NON_CANONICAL_ARGS).value());
+	}
+
+	/** The bounds action's refusals answer 422, like impossible_evidence: a valid question these findings or ranges cannot answer (#2838). */
+	@Test
+	void theBoundsRefusalsAre422() {
+		for (String code : new String[] { ActionException.BOUNDS_REFUSED, ActionException.BOUNDS_FINDING_NOT_HARD,
+				ActionException.BOUNDS_FINDING_STALE }) {
+			assertEquals(422, ErrorCodes.status(code).value(), code);
+		}
 	}
 }

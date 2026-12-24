@@ -20,6 +20,11 @@ import org.springframework.web.socket.TextMessage;
 import org.springframework.web.socket.WebSocketSession;
 import org.springframework.web.socket.handler.TextWebSocketHandler;
 import org.springframework.web.util.UriComponentsBuilder;
+import unbbayes.web.access.Authorizer;
+import unbbayes.web.access.Authorizer.Need;
+import unbbayes.web.auth.Caller;
+import unbbayes.web.auth.CallerFilter;
+import unbbayes.web.auth.ReservedAuthors;
 
 import jakarta.annotation.PreDestroy;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -27,6 +32,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import unbbayes.web.limits.ClientAddress;
 import unbbayes.web.limits.Limits;
 import unbbayes.web.limits.RateLimiter;
+import unbbayes.web.network.LimitExceededException;
 import unbbayes.web.network.NetworkService;
 import unbbayes.web.network.Op;
 import unbbayes.web.network.OpRecord;
@@ -44,7 +50,8 @@ import unbbayes.web.network.OpResult;
  * the ops after {@code since} on connect when {@code since} is above 0, then for every op another client (or REST, or MCP)
  * gets accepted, each once and in version order: the replay and the join run on the network's
  * executor, between two ops.</li>
- * <li>{@code ready}: the replay is done; {@code version} is the latest at that moment.</li>
+ * <li>{@code ready}: the replay is done; {@code version} is the latest at that moment. With {@code renameNeedsToken: true}
+ * this client may rename the network only with its owner token (#2972).</li>
  * <li>{@code accepted}, {@code rejected} or {@code busy}: the answer to this client's own op,
  * {@link OpResult#toJSON()} plus the type. The client's own ops are not echoed as {@code op}.</li>
  * <li>{@code beliefs}: every chance node's posteriors with the {@code version} they were
@@ -52,7 +59,9 @@ import unbbayes.web.network.OpResult;
  * cannot be queried (e.g. it has no nodes yet).</li>
  * <li>{@code error}: a message this handler could not read.</li>
  * </ul>
- * Client to server: {@code {type: "op", clientOpId, baseVersion, action, args}}.
+ * Client to server: {@code {type: "op", clientOpId, baseVersion, action, args}}. An op that renames a network made before
+ * accounts also carries {@code ownerToken}: in the message, never in the URL, where it would be logged (#2972). It is
+ * checked and dropped: it is not part of the op, so the log and the other clients never see it.
  * <p>
  * Each client has its own outbound queue and sending thread ({@link Outbox}), so a client that
  * stops reading never holds up the network's executor. The queue is bounded; a client too slow
@@ -61,8 +70,12 @@ import unbbayes.web.network.OpResult;
 @Component
 public class EditingHandler extends TextWebSocketHandler {
 
-	/** Close code for an unknown network. */
+	/** Close code for an unknown network, with {@code auth.mode=off}; else see {@link #SIGN_IN} and {@link #NO_ACCESS}. */
 	public static final int UNKNOWN_NETWORK = 4404;
+	/** Close code when nobody is signed in and the network is not open to them, or there is none (#1349). */
+	public static final int SIGN_IN = 4401;
+	/** Close code when a signed-in caller may not open this network, or no longer, or there is none (#1349). */
+	public static final int NO_ACCESS = 4403;
 	/** Close code when the network is busy or closing: reconnect in a moment. */
 	public static final int TRY_AGAIN_LATER = 1013;
 	/** Close code for a malformed connection URI. */
@@ -77,6 +90,8 @@ public class EditingHandler extends TextWebSocketHandler {
 	private static final String CLIENT = "client";
 
 	private final NetworkService service;
+	private final Authorizer authorizer;
+	private final SignedInSockets signedIn;
 	private final long debounceMillis;
 	private final int sendTimeLimitMillis;
 	private final int bufferSizeLimit;
@@ -95,18 +110,22 @@ public class EditingHandler extends TextWebSocketHandler {
 
 	/**
 	 * @param service             where ops run
+	 * @param authorizer          who may open and edit a network, asked on connecting and again for every op
+	 * @param signedIn            closes the sockets of whoever signs out
 	 * @param debounceMillis      how long after an edit the beliefs are recomputed; edits in
 	 *                            that window share one computation
 	 * @param sendTimeLimitMillis how long a send to one client may take before it is disconnected
 	 * @param bufferSizeLimit     how many bytes may wait for one client before it is disconnected
 	 */
-	public EditingHandler(NetworkService service,
+	public EditingHandler(NetworkService service, Authorizer authorizer, SignedInSockets signedIn,
 			@Value("${unbbayes.web.beliefs-debounce-ms:100}") long debounceMillis,
 			@Value("${unbbayes.web.ws-send-time-limit-ms:10000}") int sendTimeLimitMillis,
 			@Value("${unbbayes.web.ws-buffer-size-limit:524288}") int bufferSizeLimit, Limits limits) {
 		this.limits = limits;
 		this.edits = new RateLimiter(limits.editsPerSecond(), limits.editBurst());
 		this.service = service;
+		this.authorizer = authorizer;
+		this.signedIn = signedIn;
 		this.debounceMillis = debounceMillis;
 		this.sendTimeLimitMillis = sendTimeLimitMillis;
 		this.bufferSizeLimit = bufferSizeLimit;
@@ -125,11 +144,7 @@ public class EditingHandler extends TextWebSocketHandler {
 			return;
 		}
 		for (Outbox out : room) {
-			try {
-				out.session().close(new CloseStatus(DELETED, "this network was deleted"));
-			} catch (IOException | RuntimeException e) {
-				// already closing: nothing more to tell it
-			}
+			close(out.session(), new CloseStatus(DELETED, "this network was deleted"));
 		}
 	}
 
@@ -154,6 +169,12 @@ public class EditingHandler extends TextWebSocketHandler {
 		}
 		URI uri = session.getUri();
 		String networkId = uri == null ? null : lastSegment(uri.getPath());
+		Caller caller = callerOf(session);
+		if (!authorizer.may(caller, networkId, Need.READ, null)) {
+			// the same answer whether or not there is such a network, so an id is never confirmed
+			session.close(noAccess(caller));
+			return;
+		}
 		if (!service.exists(networkId)) {
 			// a deleted network says so (#1283), so the editor offers Restore instead of "not found"
 			session.close(service.isDeleted(networkId) ? new CloseStatus(DELETED, "this network was deleted")
@@ -170,15 +191,33 @@ public class EditingHandler extends TextWebSocketHandler {
 			return;
 		}
 		String author = query.getFirst(AUTHOR);
+		// with sign-in on the author is the server's to say, and what the client sent is ignored
+		if (!authorizer.enabled() && ReservedAuthors.isReserved(author)) {
+			// only the server may use these names (the REST layer's, an account's, the operator's): see ReservedAuthors
+			session.close(new CloseStatus(BAD_REQUEST, "that author name is reserved"));
+			return;
+		}
 		Outbox out = new Outbox(session, sendTimeLimitMillis, bufferSizeLimit);
 		session.getAttributes().put(OUT, out);
 		session.getAttributes().put(NETWORK, networkId);
-		session.getAttributes().put(AUTHOR, author == null || author.isBlank() ? NetworkService.ANONYMOUS : author);
+		session.getAttributes().put(AUTHOR, authorizer.author(caller,
+				authorizer.enabled() || author == null || author.isBlank() ? NetworkService.ANONYMOUS : author));
 		session.getAttributes().put(PENDING, ConcurrentHashMap.newKeySet());
 
 		long current = service.version(networkId);
 		if (since < 0 || since > current) {
 			session.close(new CloseStatus(BAD_REQUEST, "since must be between 0 and " + current));
+			return;
+		}
+		boolean stillSignedIn;
+		try {
+			stillSignedIn = signedIn.add(session);
+		} catch (RuntimeException e) {
+			session.close(new CloseStatus(TRY_AGAIN_LATER, "cannot check the sign-in"));
+			return;
+		}
+		if (!stillSignedIn) {
+			session.close(new CloseStatus(SIGN_IN, "signed out"));
 			return;
 		}
 		// replay and join on the network's executor, between two ops: no op is missed or sent twice
@@ -201,7 +240,17 @@ public class EditingHandler extends TextWebSocketHandler {
 				ret.add(out);
 				return ret;
 			});
-			send(out, new JSONObject().put("type", "ready").put("networkId", networkId).put("version", version));
+			// Checked after it was added, not before: a socket that closed while this waited for the network was looked for
+			// in the room too early, and nothing would ever take it out
+			if (out.isOver()) {
+				leave(networkId, out);
+				return;
+			}
+			JSONObject ready = new JSONObject().put("type", "ready").put("networkId", networkId).put("version", version);
+			if (!authorizer.may(caller, networkId, Need.MANAGE, null)) {
+				ready.put("renameNeedsToken", true);
+			}
+			send(out, ready);
 		}).get(30, TimeUnit.SECONDS);
 		if (!joined.isAccepted()) {
 			session.close(new CloseStatus(TRY_AGAIN_LATER, joined.code()));
@@ -218,21 +267,26 @@ public class EditingHandler extends TextWebSocketHandler {
 		}
 		Outbox out = (Outbox) session.getAttributes().get(OUT);
 		Object networkId = session.getAttributes().get(NETWORK);
+		signedIn.remove(session);
 		if (out != null) {
 			out.dispose();
 		}
 		if (out != null && networkId != null) {
-			rooms.computeIfPresent((String) networkId, (id, room) -> {
-				room.remove(out);
-				return room.isEmpty() ? null : room;
-			});
+			leave((String) networkId, out);
 		}
+	}
+
+	private void leave(String networkId, Outbox out) {
+		rooms.computeIfPresent(networkId, (id, room) -> {
+			room.remove(out);
+			return room.isEmpty() ? null : room;
+		});
 	}
 
 	@Override
 	protected void handleTextMessage(WebSocketSession session, TextMessage message) {
 		Outbox out = (Outbox) session.getAttributes().get(OUT);
-		if (out == null) {
+		if (out == null || SignedInSockets.ended(session)) {
 			return;
 		}
 		JSONObject json;
@@ -272,6 +326,9 @@ public class EditingHandler extends TextWebSocketHandler {
 		}
 		Op op = new Op(author, clientOpId, json.optLong("baseVersion", 0), json.optString("action", null),
 				json.optJSONObject("args"));
+		if (!authorized(session, networkId, op, json.optString("ownerToken", null), out)) {
+			return;
+		}
 		if (clientOpId != null) {
 			pending.add(clientOpId);
 		}
@@ -285,6 +342,56 @@ public class EditingHandler extends TextWebSocketHandler {
 				send(out, reply);
 			}
 		});
+	}
+
+	/**
+	 * Whether the caller may still run this op: what they may do can change while they are connected (#1349). Someone who
+	 * may no longer read the network is disconnected; someone who only may not do this gets a rejection. With sign-in on,
+	 * nobody may replace a network with a new one, its owner included.
+	 */
+	private boolean authorized(WebSocketSession session, String networkId, Op op, String token, Outbox out) {
+		Caller caller = callerOf(session);
+		try {
+			authorizer.require(caller, networkId,
+					service.isReadOnly(op.action()) ? Need.READ : Authorizer.needOf(op.action(), op.args()), token);
+			String making = authorizer.enabled() ? NetworkService.actionIn(NetworkService.NOT_ON_A_NETWORK, op) : null;
+			if (making != null) {
+				throw new LimitExceededException(NetworkService.NOT_ALLOWED, making + " is not an action on a network",
+						"Create a network with POST /api/v1/networks.");
+			}
+			return true;
+		} catch (LimitExceededException e) {
+			if (NetworkService.UNKNOWN_NETWORK.equals(e.getCode())) {
+				close(session, noAccess(caller));
+				return false;
+			}
+			send(out, new JSONObject().put("type", "rejected").put("status", "rejected").put("clientOpId",
+					op.clientOpId() == null ? JSONObject.NULL : op.clientOpId()).put("error", new JSONObject()
+							.put("code", e.getCode()).put("message", e.getMessage())
+							.put("hint", e.getHint() == null ? JSONObject.NULL : e.getHint())));
+			return false;
+		}
+	}
+
+	private CloseStatus noAccess(Caller caller) {
+		if (!authorizer.enabled()) {
+			// nobody can sign in, so a network made while sign-in was on (#2968) is as good as missing
+			return new CloseStatus(UNKNOWN_NETWORK, "no such network");
+		}
+		return caller.kind() == Caller.Kind.USER ? new CloseStatus(NO_ACCESS, "no access to this network")
+				: new CloseStatus(SIGN_IN, "sign in to open this network");
+	}
+
+	private static void close(WebSocketSession session, CloseStatus status) {
+		try {
+			session.close(status);
+		} catch (IOException | RuntimeException e) {
+			// already closing: nothing more to tell it
+		}
+	}
+
+	private static Caller callerOf(WebSocketSession session) {
+		return Authorizer.callerOf(session.getAttributes().get(CallerFilter.ATTRIBUTE));
 	}
 
 	// ------------------------------------------------------------------------------------

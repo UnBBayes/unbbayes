@@ -599,3 +599,49 @@ def test_the_environment_records_the_interpreter_and_the_lock_hash():
         import hashlib
 
         assert env["uv_lock_sha256"] == hashlib.sha256(lock.read_bytes()).hexdigest()
+
+
+def test_the_report_pairs_the_systems_on_the_worlds_the_learned_model_answered(tmp_path):
+    """The research lead's read of #2791: the learned model answers only where it did not choose MODE, so its worlds
+    are chosen by its own output. A paired table gives every system's means over the worlds the learned model and the
+    others all answered, labelled as a descriptive presentation added after amendment 4; nothing when it answered all."""
+
+    def world(item, learned):
+        systems = {
+            "ONE": {"precision": 0.1 * (item + 1), "lift_recovered": 0.5, "log_loss": 0.5},
+            "reference": {"precision": 1.0, "lift_recovered": 1.0, "log_loss": 0.1},
+        }
+        if learned:
+            systems["learned"] = {"precision": 0.6, "lift_recovered": 0.8, "log_loss": 0.3}
+        dq = {
+            "query": {"target": "t", "state": "s", "origin": "mechanical"},
+            "n_instances": 6,
+            "mode_family": False,
+            "not_answered": {} if learned else {"learned": "not answered (family not exported)"},
+            "log_loss_detail": {},
+            "notes": [],
+            "result": {"no_lift": "", "systems": systems},
+        }
+        return {
+            "world": {"model": "vehicle-identification", "scale": 10, "item": item, "counted": True},
+            "learner": {"setting": "A0", "commit": "c", "interpreter": "3.11", "uv_lock_sha256": "ab"},
+            "repair_effort": {},
+            "decision_quality": [dq],
+        }
+
+    for item, learned in ((0, True), (1, False), (2, False)):
+        d = tmp_path / "worlds" / f"w{item}"
+        d.mkdir(parents=True)
+        (d / "measures.json").write_text(json.dumps(world(item, learned)))
+    text = lback_run.render_report(tmp_path)
+    assert lback_run.PAIRED_LABEL in text
+    # ONE's mean over all 3 worlds is 0.200; paired on the learned model's one world it is 0.100
+    assert "| 3 of 3: 0.200 / 0.500 / 0.500 | 1 of 3: 0.600 / 0.800 / 0.300 |" in text
+    assert (
+        "| t = s | mechanical | 1 of 3 | 0.100 / 0.500 / 0.500 | 0.600 / 0.800 / 0.300 | 1.000 / 1.000 / 0.100 |"
+        in text
+    )
+
+    for item in (1, 2):
+        (tmp_path / "worlds" / f"w{item}" / "measures.json").write_text(json.dumps(world(item, True)))
+    assert lback_run.PAIRED_LABEL not in lback_run.render_report(tmp_path)

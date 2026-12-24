@@ -11,7 +11,7 @@
 #   <try-it>     the folder with the core and plug-in ZIPs and SHA256SUMS.txt
 #   <scratch>    where the installs are made (removed and recreated)
 #   <kit>        where logs and screenshots go (the release's report folder)
-# Rows: core (Asia), prm (classic PRM, BloodType_AUX: George Washington's blood type), learning (Chest_Clinic: learned arcs and probabilities), prm-ru (schema only, see below),
+# Rows: core (Asia), prm (classic PRM, BloodType_AUX: George Washington's blood type), learning (Chest_Clinic: learned arcs and probabilities), prm-ru (BloodType.db: XX's blood type given her mother's, #2384),
 # prowl2-protege (VehicleIdentification: the SSBN's probabilities).
 # The GUI rules apply: window-placement agent (WINDOW_PLACEMENT_JAR), apple.awt.UIElement, printAll, no mouse or
 # keyboard control.
@@ -22,7 +22,7 @@ AGENT="${WINDOW_PLACEMENT_JAR:?set WINDOW_PLACEMENT_JAR to the window-placement 
 GUI="-javaagent:$AGENT -Dapple.awt.UIElement=true"
 CORE="$(ls "$TRY"/unbbayes-*-dist.zip | head -1)"
 FAILED=0
-echo "== $(date -u +%FT%TZ) first use, $(java -version 2>&1 | head -1)"
+echo "== $(date -u +%FT%TZ) first use, $(java -version 2>&1 | grep -vE '^(NOTE: )?Picked up ' | head -1)"
 echo "== checksums"; (cd "$TRY" && shasum -a 256 -c SHA256SUMS.txt) || FAILED=1
 run() { # name, scenario, example (relative to the install), has-known-answers (yes|no), plug-in ZIP patterns...
 	name="$1"; scenario="$2"; example="$3"; known="$4"; shift 4
@@ -49,14 +49,14 @@ run() { # name, scenario, example (relative to the install), has-known-answers (
 		echo "== known answers: $name"
 		python3 "$HERE/known_answers.py" "$HERE/expected.txt" "$name" "$KIT/$name-scenario.log" || FAILED=1
 	else
-		echo "== known answers: $name has none pinned yet (#1850: PRM - RU has no blood-type query in its tutorial)"
+		echo "== known answers: $name has none pinned yet"
 	fi
 	echo "== user home after the runs: $(ls -A "$D/home" | tr '\n' ' ')"
 }
 run core FirstNetworkTutorial "examples/bn/net/asia.net" no
 run learning LearningTutorial "plugins/unbbayes.learning-*/examples/Chest_Clinic.txt" yes 'unbbayes.learning-*-dist.zip'
 run prm PrmTutorial "plugins/unbbayes.prs.prm-*/examples/BloodType_AUX.sql" yes 'unbbayes.prs.prm-*-dist.zip'
-run prm-ru PrmRuTutorial "plugins/unbbayes.prs.prm2-*/examples/bloodType/BloodType.db" no 'unbbayes.prs.prm2-*-dist.zip'
+run prm-ru PrmRuTutorial "plugins/unbbayes.prs.prm2-*/examples/bloodType/BloodType.db" yes 'unbbayes.prs.prm2-*-dist.zip'
 run prowl2-protege Prowl2ProtegeTutorial "plugins/unbbayes.gui.mebn.ontology.protege-*/examples/VehicleIdentification/VehicleIdentification.ubf" yes 'unbbayes.prs.mebn-*-dist.zip' 'unbbayes.gui.mebn.ontology.protege-*-dist.zip'
 echo; echo "== done $(date -u +%FT%TZ): $([ $FAILED = 0 ] && echo PASS || echo FAIL)"
 exit $FAILED

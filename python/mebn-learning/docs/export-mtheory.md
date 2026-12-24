@@ -56,8 +56,8 @@ mvn -q -f modules/pom.xml -pl unbbayes.learning.mebn dependency:build-classpath 
 export MEBN_LEARNING_CLASSPATH="$PWD/modules/unbbayes.learning.mebn/target/classes:$(cat modules/unbbayes.learning.mebn/mebn-cp.txt)"
 ```
 
-Or build the bridge jar the release ships, from the same released assets (the core release v4.50.0: its zip and the MEBN plug-in 1.22.0's zip, checked against
-that release's `SHA256SUMS.txt`), without Maven. In `LEARNER`:
+Or build the bridge jar the release ships, from the same released assets (the core 4.50.0's zip from the release v4.50.0 and the MEBN plug-in 1.23.0's zip from
+the release mebn-v1.23.0, each checked against its release's `SHA256SUMS.txt`), without Maven. In `LEARNER`:
 
 ```bash
 uv run python bridge/build_bridge.py --version 0.2.0 --out /tmp/bridge
@@ -82,6 +82,10 @@ identifier (#2700):
 
 A name that is already valid, such as a generated data set's `A0`, `T0` or `f0`, is kept unchanged.
 
+Only the names change, in their places: the entity types, relations and templates where the theory's schema, families,
+arcs and features give them (#2711). Any other string is kept even when it is spelled like a name, and so is every data
+value: an entity instance named `Region.TerrainType` in a findings file stays `Region.TerrainType`.
+
 - **The export report keeps the learner's names.** Its `names` object maps each name the exporter changed to the
   identifier it wrote. A theory whose names are all valid has no `names`.
 - **Two names that would get the same identifier are refused**, for example `T.a` and `T__a`. The message names both.
@@ -99,6 +103,10 @@ theory infers.
 
 `posteriors.json` has one record per `--node`/`--entity` pair: the node, the entity, `states`, `probabilities`, `built` and
 `warnings`. A query whose network UnBBayes cannot build has `built: false` and the reason; it is not an error.
+Findings that have probability zero under the model are an error: there is no posterior, so `query` names the findings, writes no file and
+exits 1. Findings that are only very improbable, even too improbable for UnBBayes' single-precision tables, are answered in double
+precision, and `warnings` says so (#2712). If that pass can't run, the query fails with exit 1,
+and the error says why and what to do.
 `states` and `probabilities` are in the learner's order, state k first: UnBBayes lists a node's states sorted by name (`A_s10` before `A_s2`), and the exporter and `query` read a state by its name `<node>_s<k>`, never by its position in that list (#2182).
 
 ## Limits (read these first)

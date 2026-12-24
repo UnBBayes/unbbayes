@@ -15,8 +15,8 @@ import unbbayes.prs.bn.TreeVariable;
 
 /**
  * Inference actions (issue #486): {@code compile}, {@code set_evidence},
- * {@code clear_evidence}, {@code query} and {@code evidence_impact} ({@link EvidenceImpact},
- * issue #722). Every number they return comes from the junction
+ * {@code clear_evidence}, {@code query}, {@code evidence_impact} ({@link EvidenceImpact},
+ * issue #722), {@code query_scenarios} and {@code bounds} ({@link Bounds}, issue #2589). Every number they return comes from the junction
  * tree algorithm (principle 1 of the LLM plan). Evidence is not an undoable edit, as in the
  * editor.
  */
@@ -36,6 +36,7 @@ public final class InferenceActions {
 		ret.add(new SetEvidence());
 		ret.add(new ClearEvidence());
 		ret.add(new Query());
+		ret.add(new Bounds());
 		ret.add(new EvidenceImpact());
 		ret.add(new QueryScenarios());
 		return ret;
@@ -142,9 +143,11 @@ public final class InferenceActions {
 			}
 			final Map<String, Finding> findings = parseEvidence(session, json);
 			// propagate once with the new findings, so impossible evidence is refused here
+			final String[] tinyNote = new String[1];
 			Double pEvidence = session.withEvidence(findings, new NetworkSession.Work<Double>() {
 				public Double call() {
-					return NetworkSession.decimal(session.getNetwork().PET());
+					tinyNote[0] = session.tinyEvidenceNote();
+					return session.probabilityOfEvidence();
 				}
 			});
 			for (Map.Entry<String, Finding> entry : findings.entrySet()) {
@@ -154,6 +157,9 @@ public final class InferenceActions {
 					.put("probabilityOfEvidence", pEvidence);
 			// an influence diagram with an undecided decision: say what P(evidence) assumes (#936)
 			String note = session.probabilityOfEvidenceNote(session.getEvidence());
+			if (tinyNote[0] != null) {
+				note = note == null ? tinyNote[0] : note + " " + tinyNote[0];
+			}
 			data.put("notes", note == null ? new JSONArray() : new JSONArray().put(note));
 			return ok("Evidence now: " + describeEvidence(session.getEvidence()) + "."
 					+ (note == null ? "" : " " + note), data, false);
@@ -252,8 +258,12 @@ public final class InferenceActions {
 					}
 					// in an influence diagram this is P(evidence) with the decisions that have a finding
 					// fixed and the others weighted uniformly, like the chance marginals (#935, #936)
+					String tinyNote = session.tinyEvidenceNote();
+					if (tinyNote != null) {
+						notes.add(tinyNote);
+					}
 					return new JSONObject().put("posteriors", posteriors).put("probabilityOfEvidence",
-							NetworkSession.decimal(session.getNetwork().PET()));
+							session.probabilityOfEvidence());
 				}
 			});
 			data.put("evidence", evidenceJSON(used));

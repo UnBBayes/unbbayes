@@ -1,6 +1,6 @@
 # REST API v1: a public, versioned contract
 
-**Status:** In review (ADR) · **Issue:** #1315 · **Updated:** 2026-12-12 (revision 3: two-step rollout, §7 and
+**Status:** Approved by Rommel (2026-12-12, on #1329, with §8 and the gallery-only public list; ADR) · **Issue:** #1315 · **Updated:** 2026-12-12 (revision 3: two-step rollout, §7 and
 Rollout; revision 2 was the Web reviewer's technical pass)
 
 Decision 12 of the growth plan, approved by Rommel: the web server's REST API becomes a public
@@ -76,7 +76,7 @@ logic of its own: it is routing, validation and the contract.
 
 | Method and path | What it does | Notes |
 |---|---|---|
-| `GET /api/v1/networks` | **lists the gallery's models only. Every other network is unlisted: anyone with its link (its id) can open it.** **(Rommel to confirm; ties to decision 15, the data notice)** | paged: `?limit`, `?cursor`. Each entry links to `/gallery/{id}@{version}`. Web 2.0 (logins) may add the caller's own networks: an additive change |
+| `GET /api/v1/networks` | **lists the gallery's models only. Every other network is unlisted: anyone with its link (its id) can open it.** (Approved by Rommel, 2026-12-12.) | paged: `?limit`, `?cursor`. Each entry links to `/gallery/{id}@{version}`. Web 2.0 (logins) may add the caller's own networks: an additive change |
 | `GET /api/v1/gallery/{id}@{version}` | one immutable gallery model (the model document) | the only way to fetch a gallery model; no `?gallery=` flag |
 | `POST /api/v1/networks` | create; body `{"name"?, "from"?: "<gallery id>@<version>"}` | `201`, `Location`, `ownerToken` (#1283); counts towards `create-per-minute` (#1263) |
 | `POST /api/v1/networks/import` | upload `.net`, `.dne`, XMLBIF; optional `example` part | as shipped in 1.0 (#1260/#1284): **`201`**, always a new network of its own: since #1879 an import never reuses another visitor's copy (the **`200`** "reopened" answer of #1260 is gone; the start page reopens the visitor's own copy from the browser); size caps from #1263 |
@@ -187,7 +187,7 @@ logic of its own: it is routing, validation and the contract.
 | 412 | **new in v1:** `stale_version` |
 | 413 | `too_large` |
 | 414 | **new in v1:** `uri_too_long` (§5) |
-| 422 | `impossible_evidence`, `compile_failed`; **new in v1:** `idempotency_key_reused` |
+| 422 | `impossible_evidence`, `compile_failed`; **new in v1:** `idempotency_key_reused`; the refusals of the bounds action (#2589): `bounds_refused`, `bounds_finding_not_hard`, `bounds_finding_stale` |
 | 429 | `rate_limited`, with a `Retry-After` header and `details.retryAfterSeconds` |
 | 500 | `internal`, `load_failed` |
 | 503 | `busy`, `closed`, `not_committed`, with `Retry-After` |
@@ -349,7 +349,7 @@ them.
   `/api/v1`**. No v1 client then ever depended on the old behaviour. The login ADR's rollout orders it
   (its item 7 before this record's v1 release).
 - Networks that exist at the switch become `legacy`. Their ids keep answering 200 for a grace period
-  (proposed 90 days; Rommel to confirm), and the end date is announced.
+  (90 days, §4), and the end date is announced.
 - If v1 ships before login, turning login on later needs `/api/v2`, or a documented exception approved
   by Rommel.
 - **Two-step rollout (option A for the Python client; amended 2026-12-12).** Web 1.1.0 ships `/api/v1`
@@ -487,7 +487,7 @@ signed-in caller.** This section and the login ADR (#1350 §4) state the same po
 - **One resource per action** (`POST /nodes`, `PUT /nodes/{n}/cpt`, …). It reads more like REST, but
   it doubles the surface and drifts from the MCP names.
 - **Listing every network, as today.** Rejected as v1's default: on the public instance it publishes
-  everyone's work. **Rommel to confirm** (decision 15).
+  everyone's work. Rommel approved the gallery-only list (2026-12-12).
 
 ## Risks
 
@@ -499,9 +499,10 @@ signed-in caller.** This section and the login ADR (#1350 §4) state the same po
   per costly action.
 - **Stale numbers:** prevented by putting the engine version in result ETags (§5). Only model
   documents are immutable.
-- **The unversioned list keeps showing every network** until the 1.x client moves to v1. That
-  exposure exists today on the public instance and is decision 15's to close (the data notice). It
-  isn't solved by this ADR.
+- **The unversioned list shows what `unbbayes.web.list-networks` says** (#1332), like v1's. The default, `all`,
+  lists every network, which suits a server on your own computer. A hosted server sets `gallery`, which lists
+  nothing until the curated gallery ships (#1882). With login on, it will be the caller's own and shared
+  networks (#1349).
 
 ## Rollout (issues to file after the reset; sizes as in the growth plan)
 
@@ -523,8 +524,8 @@ and CI servers; the public instance keeps v1 off (§7). Web 1.2.0 adds login, pe
    - the namespaced `Idempotency-Key`;
    - `If-Match` → 412;
    - `?version=` for read-only actions;
-   - `GET /networks` follows the server's `list-networks` setting (#1342) in 1.1.0; whether the public
-     instance's default is the gallery only is decision 15, needed by 1.2.0.
+   - `GET /networks` follows the server's `list-networks` setting (#1342) in 1.1.0; the public
+     instance lists the gallery only, as approved.
 4. **The read path**, size **S–M**, riding the gallery work:
    - `ETag`s with the engine version;
    - 304s;
@@ -542,9 +543,9 @@ and CI servers; the public instance keeps v1 off (§7). Web 1.2.0 adds login, pe
 - which engine version goes in the result `ETag`: the web server's, the core's or both, and where it is
   read from (item 4).
 
-## Open questions
+## Questions settled
 
-- **Rommel:** confirm that `GET /api/v1/networks` lists only the gallery, with every other network
-  unlisted and reachable by link (decision 15).
-- **Gallery work:** gallery models are read-only, so edits go through `POST /networks` with `from`.
-  Confirm that the gallery design agrees.
+- **`GET /api/v1/networks` lists only the gallery**, with every other network unlisted and reachable
+  by link: approved by Rommel (2026-12-12, on #1329).
+- **Gallery models are read-only**, and edits go to a copy: the [login ADR](web-login.md) agrees. A
+  gallery model isn't a network, and "Open a copy" makes a new one, which is `POST /networks` with `from`.

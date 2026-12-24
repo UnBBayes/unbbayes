@@ -35,6 +35,8 @@ export interface StoreOptions {
   reconnectDelay?: (attempt: number) => number;
   /** Milliseconds before an op answered `busy` is sent again. */
   busyRetryMs?: number;
+  /** The network's owner token, if this browser keeps one (#1283): sent only with a rename that needs it (#2972). */
+  ownerToken?: () => string | null;
 }
 
 export interface PendingOp {
@@ -70,6 +72,9 @@ interface Step {
  * network as it really was (table order, default-table marks, positions).
  */
 const SERVER_INVERSE = new Set(['remove_edge', 'set_cpt', 'set_states', 'remove_node']);
+
+/** The action that names the network; the server may ask for the owner token with it. */
+const RENAME = 'rename_network';
 
 /** The ops of a batch, or the op itself. */
 function flatten(op: Op): Op[] {
@@ -107,16 +112,30 @@ interface Waiter {
   resolve: (answer: OpAnswer) => void;
 }
 
-let counter = 0;
-
-function defaultId(): string {
-  return typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `op-${Date.now()}-${++counter}`;
+/**
+ * A new edit's id, 128 random bits: an edit is known by it alone, also among other people's (#2973). Browsers have
+ * randomUUID only on https and localhost, and getRandomValues everywhere.
+ */
+export function defaultId(): string {
+  if ('randomUUID' in crypto) {
+    return crypto.randomUUID();
+  }
+  const bytes = (crypto as Crypto).getRandomValues(new Uint8Array(16));
+  return `op-${Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('')}`;
 }
 
 export class NetworkStore {
   status: StoreStatus = 'connecting';
   /** True once the server closed the connection because the network was deleted (#1261, code 4410). */
   deleted = false;
+
+  /** True if the server lets only the holder of the network's owner token rename it (#2972). */
+  private renameNeedsToken = false;
+
+  /** Whether this browser may rename the network, so the editor offers only what the server accepts. */
+  get canRename(): boolean {
+    return !this.renameNeedsToken || this.options.ownerToken() !== null;
+  }
 
   /** The network this store edits. */
   get networkId(): string {
@@ -156,6 +175,7 @@ export class NetworkStore {
       newId: defaultId,
       reconnectDelay: (attempt) => Math.min(10_000, 500 * 2 ** attempt),
       busyRetryMs: 250,
+      ownerToken: () => null,
       ...options,
     };
   }
@@ -397,7 +417,9 @@ export class NetworkStore {
 
   private sendOp(op: PendingOp): void {
     if (this.status === 'ready' && this.socket) {
-      this.socket.send(JSON.stringify({ type: 'op', ...op }));
+      const token = this.renameNeedsToken && flatten({ action: op.action, args: op.args ?? {} }).some((o) => o.action === RENAME)
+        ? this.options.ownerToken() : null;
+      this.socket.send(JSON.stringify({ type: 'op', ...op, ...(token ? { ownerToken: token } : {}) }));
     }
   }
 
@@ -444,6 +466,7 @@ export class NetworkStore {
       }
       case 'ready':
         this.status = 'ready';
+        this.renameNeedsToken = message.renameNeedsToken === true;
         this.attempts = 0;
         // resend what the server has not answered; it answers a resend with its first result
         this.pending.forEach((op) => this.sendOp(op));
@@ -485,10 +508,12 @@ export class NetworkStore {
     this.dropPending(op);
   }
 
+  /**
+   * An op of this client's that comes back is not pending any more. It is known by its id alone, which is random: with
+   * sign-in on the server logs it under an author of its own choosing (#2973).
+   */
   private dropPending(op: OpMessage): void {
-    if (op.author === this.options.author && this.pending.some((p) => p.clientOpId === op.clientOpId)) {
-      this.pending = this.pending.filter((p) => p.clientOpId !== op.clientOpId);
-    }
+    this.pending = this.pending.filter((p) => p.clientOpId !== op.clientOpId);
   }
 
   /** Applies an accepted op to the confirmed network; resyncs and returns false if it can't. */

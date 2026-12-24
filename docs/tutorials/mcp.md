@@ -242,6 +242,100 @@ The steps, with the screens of each app, are in the
 [user guide](../user-guide/mcp.md#chatgpt-and-claudeai-through-a-tunnel). Use a folder with only the networks you
 want to share, keep `--read-only` on, and stop the tunnel when you are done.
 
+## 9. How sure is the answer? Ranges and bounds
+
+This step needs MCP 1.3.0 or later. Its downloads already include the UnBBayes core that `bounds` needs (4.51.0).
+
+A published number often comes as a range: "the sensitivity is between 0.85 and 0.95". When Claude enters a
+table with `set_cpt`, it can record that range next to the number (`range`, with the `source` and `reference`),
+and `bounds` then answers with the lowest and the highest probability over every choice of numbers inside
+the ranges. The question:
+
+> Use UnBBayes. A disease affects between 0.5% and 2% of people. The test finds between 85% and 95% of
+> cases, and between 3% and 8% of healthy people test positive. Someone tests positive. How likely is it
+> that they have the disease, and how sure is that?
+
+The calls, and the numbers the server returns (the test of this step runs these exact calls):
+
+```text
+[tool] new_network {"name": "DiseaseTest"}
+[tool] add_node {"name": "Disease", "states": ["yes", "no"]}
+[tool] add_node {"name": "Test", "states": ["positive", "negative"]}
+[tool] add_edge {"from": "Disease", "to": "Test"}
+[tool] set_cpt {"node": "Disease", "probabilities": [0.01, 0.99], "source": "literature", "reference": "prevalence study", "range": [0.005, 0.02]}
+[tool] set_cpt {"node": "Test", "source": "literature", "reference": "test accuracy study", "rows": [{"given": {"Disease": "yes"}, "probabilities": [0.9, 0.1], "range": [0.85, 0.95]}, {"given": {"Disease": "no"}, "probabilities": [0.05, 0.95], "range": [0.03, 0.08]}]}
+[tool] set_evidence {"evidence": {"Test": "positive"}}
+[tool] bounds {"node": "Disease"}
+```
+
+`bounds` answers "Disease = yes: between 0.0507 and 0.393 given Test = positive (exact; 2 tables' ranges used)":
+
+| Disease | Lowest | Highest |
+|---|---|---|
+| yes | 0.050686 | 0.392562 |
+| no | 0.607438 | 0.949314 |
+
+With the middle numbers alone, `query` gives 0.1538; the ranges say the true value can be anywhere from about
+5% to 39%. Both ends are Bayes' rule at a corner of the ranges: the lowest at prevalence 0.005, sensitivity
+0.85 and false-positive rate 0.08, the highest at 0.02, 0.95 and 0.03. The answer also says:
+
+- **`method`**: `exact` means every corner of the ranges was tried (here 2 × 2 × 2 = 8, in
+  `vertexCombinations`). Past 4,096 corners the method is `outer`: an interval that surely contains the true
+  one but may be wider. Quote the word with the numbers.
+- **Which tables it used** (`tablesUsed`), which had ranges but cannot change this answer (`tablesNotNeeded`),
+  and which were read as plain numbers (`tablesAsPoints`, with the reason: no range given, or the table
+  changed since the range was recorded).
+- **Only "node is in state S" findings.** A soft or likelihood finding is refused (`bounds_finding_not_hard`),
+  never skipped, because leaving it out would answer another question.
+
+The ranges are saved with the network, in `DiseaseTest.net.provenance.json` next to the `.net` file, so
+`bounds` gives the same answer after `save_network` and `open_network`. The maths and the limits are in the
+[design note](../design/interval-answers.md).
+
+The desktop editor shows the same answer, from UnBBayes 4.51.0. Save the network (`save_network`), open the `.net`
+file in UnBBayes and compile it: under the evidence tree, **Bounds from the tables' ranges** gives the lowest and highest probability of
+each state of the node you choose, with the method, and follows the findings you set by double-clicking a state.
+It reads the ranges from the side file, and it appears only for a network saved with ranges.
+
+![The bounds display under the evidence tree: Disease = yes between 5.07% and 39.26% given Test = positive](../assets/mcp-tutorial/bounds/bounds-panel.png)
+
+!!! success "Checked by a test"
+    `McpTutorialBoundsStepTest` runs the calls above and compares the result with the table, in English and in
+    Portuguese.
+
+## 10. A tidy drawing
+
+A network that Claude builds one node at a time gets its nodes in the order they were added, not in the order of
+cause and effect. `layout_network` arranges the whole drawing in one step, which matters when you open the saved file in
+UnBBayes. The question:
+
+> Use UnBBayes. Build a network for a house alarm, node by node: Mary calls, the alarm, John calls, a burglary, an
+> earthquake. A burglary or an earthquake sets off the alarm, and the alarm makes John and Mary call. Then arrange it.
+
+The calls (this step needs MCP 1.3.0 or later):
+
+```text
+[tool] new_network {"name": "House alarm"}
+[tool] add_node {"name": "MaryCalls", "states": ["yes", "no"]}
+[tool] add_node {"name": "Alarm", "states": ["on", "off"]}
+[tool] add_node {"name": "JohnCalls", "states": ["yes", "no"]}
+[tool] add_node {"name": "Burglary", "states": ["yes", "no"]}
+[tool] add_node {"name": "Earthquake", "states": ["yes", "no"]}
+[tool] add_edge {"from": "Burglary", "to": "Alarm"}
+[tool] add_edge {"from": "Earthquake", "to": "Alarm"}
+[tool] add_edge {"from": "Alarm", "to": "JohnCalls"}
+[tool] add_edge {"from": "Alarm", "to": "MaryCalls"}
+[tool] layout_network {}
+```
+
+`layout_network` answers "Arranged 5 nodes in 3 layers, causes above effects.": Burglary and Earthquake at the top, Alarm
+below them, JohnCalls and MaryCalls at the bottom. Only the positions change, and `undo` puts every node back. A network
+made in one call with `create_network` is already arranged this way.
+
+!!! success "Checked by a test"
+    `McpTutorialLayoutStepTest` runs the calls above, checks the three layers and the undo, in English and in
+    Portuguese.
+
 ## Where to go next
 
 - The [user guide](../user-guide/mcp.md): every group of tools with an example, the settings, the limits and

@@ -423,8 +423,18 @@ class NetworkServiceTest {
 		InMemoryOpLog store = new InMemoryOpLog();
 		OpLog flaky = new OpLog() {
 			@Override
-			public void create(String networkId) {
-				store.create(networkId);
+			public void create(String networkId, Ownership ownership) {
+				store.create(networkId, ownership);
+			}
+
+			@Override
+			public java.util.Optional<Ownership> ownership(String networkId) {
+				return store.ownership(networkId);
+			}
+
+			@Override
+			public List<Entry> listOwned(java.util.UUID user, int limit) {
+				return store.listOwned(user, limit);
 			}
 
 			@Override
@@ -508,6 +518,11 @@ class NetworkServiceTest {
 			@Override
 			public List<Entry> list(int limit) {
 				return store.list(limit);
+			}
+
+			@Override
+			public List<Entry> listLegacy(int limit) {
+				return store.listLegacy(limit);
 			}
 		};
 		NetworkService service = service(flaky, 64);

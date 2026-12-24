@@ -6,6 +6,9 @@ BUG LIST
 Number	Request ID	Summary
 1	2544		The README.txt in the plug-in's zip sent users to the read-only SourceForge page for UnBBayes; it now points to the GitHub releases page and the install page (https://unbbayes.org/unbbayes/get-started/install/).
 2	2775		Opening a PR-OWL 2 file (and a MEDG decision model) waited for the reasoner in whole 0.9-second steps even when it was ready sooner; it now goes on as soon as the reasoner is ready (the longest wait is unchanged).
+3	2620		File > Open of a .ubf no longer asks which reader to use when only one installed reader is for that file: UnBBayes File with PR-OWL 2.0 claims only the files that declare Version=2.0, and PR-OWL 2 RL's reader, which extends it, only those that declare 2.5. With the PR-OWL 2 RL plug-in installed, its example FraudInPublicProcurement.ubf now opens with no question; before, the question listed three readers. The question stays when two installed readers are for the same version (this one and PR-OWL 2's structural reasoner).
+4	2236		Every PR-OWL 2 or MEDG file opened through Protégé added its definitions mappers once more to the list that every later Protégé editor kit gets, so the list grew by one or two entries per file for the whole session. A mapper that resolves the same ontology to the same file now takes the place of the earlier one, and the list stays as it was after the first file. What a file opens to is unchanged.
+5	2617		Queries that name an individual (inverse P value i, P value i, {i}) run 2 to 3 times faster with the Protégé knowledge base, with the same answers: they are answered from the reasoner's property values instead of one HermiT satisfiability test per individual of the ontology (about 1 s per question on the VehicleIdentification example).
 
 
 UNBBAYES PLUGIN - PR-OWL 2 VERSION 1.2.14

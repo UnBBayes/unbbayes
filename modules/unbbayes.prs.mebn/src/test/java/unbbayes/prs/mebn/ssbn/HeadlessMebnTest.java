@@ -250,7 +250,7 @@ public class HeadlessMebnTest {
 				+ "\"provenance\":{\"engineVersion\":\"" + HeadlessMebn.engineVersion() + "\",\"buildId\":\"" + HeadlessMebn.buildId()
 				+ "\",\"modelSha256\":\"" + modelHash + "\",\"knowledgeBaseSha256\":\"" + kbHash + "\",\"findingsSha256\":\"" + noFindings
 				+ "\"},\"answers\":[{\"node\":\"ObjectType\",\"arguments\":[\"Obj1\"],\"ssbnNode\":\"ObjectType__Obj1\","
-				+ "\"states\":[\"NonVehicle\",\"Tracked\",\"Wheeled\"],\"marginals\":[M]}]}", json); // M: the marginals, checked above against OBJ1
+				+ "\"states\":[\"NonVehicle\",\"Tracked\",\"Wheeled\"],\"marginals\":[M],\"precision\":\"float32\"}]}", json); // M: the marginals, checked above against OBJ1
 		assertEquals(64, modelHash.length());
 		assertEquals("float32", r.getPrecision());
 	}
@@ -362,6 +362,81 @@ public class HeadlessMebnTest {
 		expect(ErrorCode.IMPOSSIBLE_EVIDENCE, "ZoneMD(Z0,T0) = High", laxmi, none(), new Question("CloakMode", "ST0"));
 		Answer harm = ask(laxmi, none(), new Question("HarmPotential", "ST0", "T0")).getAnswers().get(0);
 		assertEquals(1.0, harm.getMarginals()[0], 0);
+	}
+
+	/**
+	 * VehicleIdentification with {@code n} more reports on Obj1, each an ImageTypeReport of NonVehicle, or, when {@code mixed},
+	 * of NonVehicle and Wheeled in turn (#2792). With NonVehicle only, the posterior of the other types underflows the junction
+	 * tree's floats; mixed, the probability of the findings itself falls by a large factor for each pair of reports.
+	 */
+	private static Model manyReports(int n, boolean mixed) throws Exception {
+		StringBuilder plm = new StringBuilder(new String(java.nio.file.Files.readAllBytes(new File(VEHICLES, "VehicleIdentification.plm").toPath()), "UTF-8"));
+		for (int i = 3; i < 3 + n; i++) {
+			plm.append("\n(ASSERT (REPORT_LABEL RPT").append(i).append("))")
+					.append("\n(ASSERT (= (REPORTEDOBJECT RPT").append(i).append(") OBJ1))")
+					.append("\n(ASSERT (= (REPORTEDREGION RPT").append(i).append(") RGN1))")
+					.append("\n(ASSERT (= (IMAGETYPEREPORT RPT").append(i).append(") ").append(mixed && i % 2 == 0 ? "WHEELED" : "NONVEHICLE").append("))\n");
+		}
+		File f = File.createTempFile("vehicles-many-reports", ".plm");
+		f.deleteOnExit();
+		java.nio.file.Files.write(f.toPath(), plm.toString().getBytes("UTF-8"));
+		return HeadlessMebn.load(new File(VEHICLES, "VehicleIdentification.ubf"), f);
+	}
+
+	/**
+	 * Evidence too improbable for floats is answered, not returned as zeros (#2792). With 60 NonVehicle reports on Obj1 the
+	 * junction tree's floats give ObjectType(Obj1) = [NaN, 0, 0]; the answer comes from the double-precision pass instead, the
+	 * same numbers as {@link Options#doublePosterior(boolean)} gives. With 800 mixed reports the probability of the findings is
+	 * below the range of doubles too (without the rescaled messages the pass gave NaN, read as impossible evidence), and the
+	 * pass still answers.
+	 */
+	@Test
+	public void evidenceTooImprobableForFloatsIsAnswered() throws Exception {
+		Question q = new Question("ObjectType", "Obj1");
+		Model sixty = manyReports(60, false);
+		Result r = HeadlessMebn.query(sixty, none(), Arrays.asList(q), new Options().doublePosterior(true));
+		Answer a = r.getAnswers().get(0);
+		assertEquals(TYPES, a.getStates());
+		// the answer says it came from the double-precision pass; a question the floats answer says float32
+		assertEquals("float64", a.getPrecision());
+		assertTrue(r.toJson(), r.toJson().contains("\"marginals\":[" + a.getMarginals()[0] + "," + a.getMarginals()[1] + ","
+				+ a.getMarginals()[2] + "],\"precision\":\"float64\""));
+		Result plain = ask(vehicles, none(), q);
+		assertEquals("float32", plain.getAnswers().get(0).getPrecision());
+		assertTrue(plain.toJson(), plain.toJson().contains("],\"precision\":\"float32\"}"));
+		assertArrayEquals(a.getDoubleMarginals(), a.getMarginals(), 0);
+		assertEquals(1.0, a.getMarginals()[0], 1e-12);
+		assertEquals(1.0, a.getMarginals()[1] / 5.36357272459146E-57, 1e-6);
+		assertEquals(1.0, a.getMarginals()[2] / 1.1774252790781458E-40, 1e-6);
+		Answer far = ask(manyReports(800, true), none(), q).getAnswers().get(0);
+		double sum = 0;
+		for (double m : far.getMarginals()) {
+			sum += m;
+		}
+		assertEquals(Arrays.toString(far.getMarginals()), 1.0, sum, 1e-12);
+	}
+
+	/**
+	 * When the double-precision check cannot run, a question with findings fails with EVIDENCE_UNDERFLOW (#2792), also when the
+	 * floats look normal, since they can be wrong without a sign (#2926). The check is made to fail here; in use it fails on a
+	 * clique too large for one array, or lack of memory.
+	 */
+	@Test
+	public void aFailedDoubleCheckIsEvidenceUnderflow() throws Exception {
+		Model sixty = manyReports(60, false);
+		java.util.function.BiFunction<unbbayes.prs.bn.ProbabilisticNetwork, unbbayes.prs.bn.ProbabilisticNode, double[]> pass = HeadlessMebn.exactPass;
+		try {
+			HeadlessMebn.exactPass = (net, node) -> {
+				throw new IllegalStateException("stubbed failure");
+			};
+			expect(ErrorCode.EVIDENCE_UNDERFLOW, "could not run: stubbed failure", sixty, none(), new Question("ObjectType", "Obj1"));
+			expect(ErrorCode.EVIDENCE_UNDERFLOW, "could not run: stubbed failure", vehicles, none(), new Question("ObjectType", "Obj1"));
+			// a question without findings does not need the check
+			Model noFindings = HeadlessMebn.load(new File(VEHICLES, "VehicleIdentification.ubf"));
+			assertEquals("float32", ask(noFindings, none(), new Question("ObjectType", "Obj1")).getAnswers().get(0).getPrecision());
+		} finally {
+			HeadlessMebn.exactPass = pass;
+		}
 	}
 
 	/**

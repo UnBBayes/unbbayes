@@ -237,7 +237,7 @@ public class TheoryExporter {
 		try {
 			names = Identifiers.plan(theory.getJSONObject("schema"));
 			if (!names.isEmpty()) {
-				theory = (JSONObject) Identifiers.rename(theory, names);
+				theory = Identifiers.renameTheory(theory, names); // schema positions only (#2711)
 			}
 		} catch (JSONException e) {
 			throw new IllegalArgumentException("Malformed schema in the theory: " + e.getMessage(), e);
@@ -293,7 +293,7 @@ public class TheoryExporter {
 			report = buildReport(schema, order, families, residents);
 			if (!names.isEmpty()) {
 				// the report speaks the learner's names; "names" says how each one is written in the MTheory
-				report = (JSONObject) Identifiers.rename(report, Identifiers.inverse(names));
+				report = Identifiers.renameReport(report, Identifiers.inverse(names)); // names in their positions only (#2711)
 				report.put("names", new JSONObject(names));
 				for (int i = 0; i < notExported.size(); i++) { // its messages begin with the family's name
 					notExported.set(i, learnersNames(notExported.get(i), names));
@@ -1386,8 +1386,15 @@ public class TheoryExporter {
 	 * folder of the .ubf, and where a folder is reached through a link (/var is /private/var on macOS) it would
 	 * write an absolute path instead, which does not load back.
 	 * Workaround for https://github.com/UnBBayes/unbbayes/issues/1996 (the fix belongs in {@link UbfIO}).
+	 *
+	 * <p>The {@code .repository} file that Protege writes beside them is removed: it holds the absolute path of this computer's copy of the PR-OWL
+	 * file, so the user's home folder, and nothing needs it to open the MTheory (#2712).
 	 */
 	public void save(MultiEntityBayesianNetwork mebn, File ubf) throws IOException {
-		UbfIO.getInstance().saveMebn(ubf.getCanonicalFile(), mebn);
+		File file = ubf.getCanonicalFile();
+		UbfIO.getInstance().saveMebn(file, mebn);
+		String name = file.getName();
+		int dot = name.lastIndexOf('.');
+		java.nio.file.Files.deleteIfExists(new File(file.getParentFile(), (dot > 0 ? name.substring(0, dot) : name) + ".repository").toPath());
 	}
 }

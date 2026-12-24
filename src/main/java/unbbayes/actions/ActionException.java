@@ -60,6 +60,15 @@ public class ActionException extends Exception {
 	public static final String BUSY = "busy";
 	/** No data set has this name; load one with load_data first (#1088). */
 	public static final String UNKNOWN_DATA = "unknown_data";
+	/**
+	 * The interval bounds could not be computed (#2589): the evidence may have probability 0 under some tables
+	 * in the ranges, a range set is empty, or the network has a decision, utility or continuous node.
+	 */
+	public static final String BOUNDS_REFUSED = "bounds_refused";
+	/** The bounds take only findings of the form "the node is in state S"; a soft or likelihood one is refused (#2589). */
+	public static final String BOUNDS_FINDING_NOT_HARD = "bounds_finding_not_hard";
+	/** A finding names a state its node no longer has (#2589). */
+	public static final String BOUNDS_FINDING_STALE = "bounds_finding_stale";
 	/** A bug: something that should not happen. The message has the details. */
 	public static final String INTERNAL = "internal";
 

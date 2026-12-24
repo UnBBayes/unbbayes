@@ -43,6 +43,7 @@ import unbbayes.prs.mebn.ssbn.laskeyalgorithm.LaskeyAlgorithmParameters;
 import unbbayes.prs.mebn.ssbn.laskeyalgorithm.LaskeySSBNGenerator;
 import unbbayes.util.ApplicationPropertyHolder;
 import unbbayes.util.Debug;
+import unbbayes.util.ResourceController;
 
 /**
  * Headless query API for MEBN models in UBF files (PR-OWL 1) with the PowerLoom knowledge base (issue #358, step 1).
@@ -62,20 +63,24 @@ import unbbayes.util.Debug;
  * the same Laskey algorithm and parameters the GUI uses, so the marginals are the GUI's. The model is not
  * changed, so one {@link Model} answers any number of calls, one after the other, with identical numbers.
  * Entity names are used as given in the file. PowerLoom keeps its modules in one process-wide engine, so calls
- * are serialised on a lock: safe to repeat in one JVM, not to run in parallel.</p>
+ * wait for {@link EngineLock}: safe to repeat in one JVM, not to run in parallel.</p>
  *
  * <p>Only the MEBN module is needed: this class does not use Swing or AWT. PR-OWL 2 files are step 2 of #358.</p>
  */
 public final class HeadlessMebn {
 
-	/** PowerLoom is one engine per JVM, so two calls must not interleave. */
-	private static final Object LOCK = new Object();
+	/** Who has the engine during a call: PowerLoom is one engine per JVM, shared with the editors' windows (#2959). */
+	private static final String HOLDER = ResourceController.newInstance()
+			.getBundle(unbbayes.controller.mebn.resources.Resources.class.getName()).getString("engineHolderHeadless");
 
 	/** The junction tree propagates in 32-bit floats; the marginals are those floats. */
 	static final String PRECISION = "float32";
 	/** What builds the SSBN: the same pieces {@link unbbayes.TextModeRunner} uses by default. */
 	/** The label of the optional double-precision posterior, written in the JSON when it was asked for. */
-	static final String DOUBLE_LABEL = "float64 re-summation on the SSBN's junction tree (record only; the answer is the float32 marginals)";
+	static final String DOUBLE_LABEL = "float64 re-summation on the SSBN's junction tree (record only; the answer is each answer's marginals)";
+
+	/** The precision of an answer that the junction tree's floats could not give, answered from the double-precision pass (#2792). */
+	static final String PRECISION_DOUBLE = "float64";
 	static final String ALGORITHM = "Laskey SSBN generator (BuilderStructureImpl), exact junction-tree inference";
 
 	private HeadlessMebn() {
@@ -174,9 +179,10 @@ public final class HeadlessMebn {
 		private final double[] marginals;
 		private final double[] doubleMarginals;
 		private final String doubleError;
+		private final String precision;
 
 		Answer(String node, String[] arguments, String ssbnNode, List<String> states, double[] marginals, double[] doubleMarginals,
-				String doubleError) {
+				String doubleError, String precision) {
 			this.node = node;
 			this.arguments = arguments;
 			this.ssbnNode = ssbnNode;
@@ -184,6 +190,16 @@ public final class HeadlessMebn {
 			this.marginals = marginals;
 			this.doubleMarginals = doubleMarginals;
 			this.doubleError = doubleError;
+			this.precision = precision;
+		}
+
+		/**
+		 * @return the precision of {@link #getMarginals()}: {@code float32}, the junction tree's, for nearly every answer, or
+		 *         {@code float64} when the floats were more than 1e-5 away from the double-precision pass, or gave no posterior,
+		 *         and the answer is that pass's (#2792, #2926)
+		 */
+		public String getPrecision() {
+			return precision;
 		}
 
 		/**
@@ -385,7 +401,8 @@ public final class HeadlessMebn {
 		 * @return the result as JSON: {@code {"precision":..,"algorithm":..,"pruningRan":..,"ssbn":{"nodes":n,"largestClique":c,
 		 *         "largestCliqueCells":..,"totalCells":..},"provenance":{"engineVersion":..,"buildId":..,"modelSha256":..,
 		 *         "knowledgeBaseSha256":..,"findingsSha256":..},"answers":[{"node":..,"arguments":[..],"ssbnNode":..,
-		 *         "states":[..],"marginals":[..]}]}}; marginals are the float32 values written in their shortest decimal form
+		 *         "states":[..],"marginals":[..],"precision":..}]}}; marginals are the float32 values written in their shortest
+		 *         decimal form, unless the answer's own precision is float64 (#2792)
 		 */
 		public String toJson() {
 			StringBuilder sb = new StringBuilder();
@@ -415,7 +432,7 @@ public final class HeadlessMebn {
 				for (int j = 0; j < a.marginals.length; j++) {
 					sb.append(j > 0 ? "," : "").append(a.marginals[j]);
 				}
-				sb.append(']');
+				sb.append("],\"precision\":").append(quote(a.precision));
 				if (doublePosterior) {
 					sb.append(",\"doubleMarginals\":");
 					if (a.doubleMarginals == null) {
@@ -479,9 +496,17 @@ public final class HeadlessMebn {
 		/**
 		 * the findings of a question's SSBN have probability zero under the model: the model rules out the values they give,
 		 * alone or together, so no posterior exists. The message names the question and the SSBN's findings (#2731). Checked
-		 * in double precision, so a probability that is only too small for the junction tree's floats is not reported as zero.
+		 * in double precision, in logarithms, so a probability that is only too small for floats, or for doubles, is not
+		 * reported as zero.
 		 */
-		IMPOSSIBLE_EVIDENCE
+		IMPOSSIBLE_EVIDENCE,
+		/**
+		 * the question has findings, or its marginals sum to zero or are not numbers, and the double-precision check of the junction
+		 * tree's floats could not run (a clique too large for one array, out of memory). Without it the floats can be wrong with no sign
+		 * of it, so there is no answer; whether the findings are only improbable or impossible is not known (#2792, #2926). When the
+		 * check runs, the question is answered, or fails with {@link #IMPOSSIBLE_EVIDENCE}.
+		 */
+		EVIDENCE_UNDERFLOW
 	}
 
 	/** The call could not be answered: {@link #getCode()} says why, the message says which input or limit. */
@@ -589,7 +614,7 @@ public final class HeadlessMebn {
 		try {
 			String modelHash = sha256(Files.readAllBytes(ubfFile.toPath()));
 			String kbHash = knowledgeBaseFile == null ? "none" : sha256(Files.readAllBytes(knowledgeBaseFile.toPath()));
-			synchronized (LOCK) {
+			try (EngineLock.Hold hold = EngineLock.getInstance().acquire(HOLDER)) {
 				return new Model((MultiEntityBayesianNetwork) UbfIO.getInstance().load(ubfFile), knowledgeBaseFile, modelHash, kbHash);
 			}
 		} catch (Exception e) {
@@ -758,7 +783,7 @@ public final class HeadlessMebn {
 			}
 			queries.add(service.createQuery(mebn, q.node, q.arguments));
 		}
-		synchronized (LOCK) {
+		try (EngineLock.Hold hold = EngineLock.getInstance().acquire(HOLDER)) {
 			// The call's entities and findings are put on the model for this call and taken off in the end (finally): the
 			// generator reads evidence from the findings kept on the model's resident nodes (as the GUI's findings are), and
 			// fillKnowledgeBase copies the model's instances to PowerLoom. The extra findings go into PowerLoom after the file's
@@ -953,26 +978,75 @@ public final class HeadlessMebn {
 	}
 
 	/**
-	 * A question whose float marginals are all zero (#2731): the junction tree propagated evidence of probability zero, and
-	 * normalising zeros gives zeros. Fails the call with {@link ErrorCode#IMPOSSIBLE_EVIDENCE}, naming the question and the
-	 * findings of its SSBN, when the double-precision pass confirms that the evidence has probability exactly zero. When that
-	 * pass finds a positive probability, the zeros come from the floats (the evidence is only very improbable, #2792); and when
-	 * the pass cannot run, nothing is known: in both cases the call goes on as before.
+	 * The double-precision pass that checks a question's float marginals; a field so that a test can make it fail.
+	 * For tests only: production code never assigns it (the module runs no tests in parallel in one JVM).
 	 */
-	private static void refuseImpossibleEvidence(SSBN ssbn, ProbabilisticNetwork net, ProbabilisticNode node, Question q)
+	static java.util.function.BiFunction<ProbabilisticNetwork, ProbabilisticNode, double[]> exactPass = (net, node) -> LogPosterior.of(net, node).posterior;
+
+	/**
+	 * How far a float marginal may be from the double-precision pass before the pass gives the answer (#2926). The ordinary rounding of
+	 * the junction tree's floats stays well below it.
+	 */
+	static final double FLOAT_TOLERANCE = 1e-5;
+
+	/** @return whether a node of the propagated network has a finding; the core makes likelihood evidence a finding on a virtual node */
+	private static boolean hasFindings(ProbabilisticNetwork net) {
+		for (Node n : net.getNodes()) {
+			if (n instanceof ProbabilisticNode && ((ProbabilisticNode) n).hasEvidence()) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/** @return whether a marginal is more than {@link #FLOAT_TOLERANCE} from the pass's, or not a number */
+	private static boolean differs(double[] marginals, double[] exact) {
+		for (int i = 0; i < marginals.length; i++) {
+			if (!(Math.abs(marginals[i] - exact[i]) <= FLOAT_TOLERANCE)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * The double-precision posterior of a question whose float marginals need a check: every question of a network with findings
+	 * (#2926), because many findings that contradict each other can push a state out of the range of floats for good, and what is left
+	 * still adds up to 1; and any marginals that sum to zero or are not numbers (#2731, #2792).
+	 * <ul>
+	 * <li>The findings are possible: this is the posterior, and the caller answers with it where the floats differ from it.</li>
+	 * <li>The findings have probability exactly zero: the call fails with {@link ErrorCode#IMPOSSIBLE_EVIDENCE}, naming the question
+	 * and the findings of its SSBN.</li>
+	 * <li>The pass cannot run: the call fails with {@link ErrorCode#EVIDENCE_UNDERFLOW}. The floats are not returned unchecked, even if
+	 * they look normal.</li>
+	 * </ul>
+	 *
+	 * @return the posterior, in the node's state order
+	 */
+	private static double[] exactOrRefuse(SSBN ssbn, ProbabilisticNetwork net, ProbabilisticNode node, Question q)
 			throws HeadlessMebnException {
+		String name = q.node + "(" + String.join(",", q.arguments) + ")";
 		double[] exact;
 		try {
-			exact = DoublePosterior.marginal(net, node);
+			exact = exactPass.apply(net, node);
 		} catch (RuntimeException e) {
-			return;
+			throw underflow(name, String.valueOf(e.getMessage()), e);
 		} catch (OutOfMemoryError e) {
-			return;
+			throw underflow(name, "out of memory", null);
 		}
-		for (double d : exact) {
-			if (d > 0 || Double.isInfinite(d)) {
-				return; // the evidence is possible: the zeros are float underflow, not this case
+		double sum = 0;
+		boolean numbers = exact != null;
+		if (numbers) {
+			for (double d : exact) {
+				numbers &= !Double.isNaN(d) && !Double.isInfinite(d) && d >= 0;
+				sum += d;
 			}
+		}
+		if (numbers && sum > 0) {
+			return exact;
+		}
+		if (exact != null && !numbers && !allNaN(exact)) {
+			throw underflow(name, "the double-precision pass gave " + java.util.Arrays.toString(exact), null);
 		}
 		List<String> findings = new ArrayList<String>();
 		for (SimpleSSBNNode f : ssbn.getFindingList()) {
@@ -981,9 +1055,24 @@ public final class HeadlessMebn {
 			}
 		}
 		throw new HeadlessMebnException(ErrorCode.IMPOSSIBLE_EVIDENCE, "The findings have probability zero under the model, so "
-				+ q.node + "(" + String.join(",", q.arguments) + ") has no posterior: the model rules out "
+				+ name + " has no posterior: the model rules out "
 				+ (findings.isEmpty() ? "the evidence of its SSBN" : (findings.size() == 1 ? "the finding " : "these findings, alone or together: ")
 						+ String.join("; ", findings)));
+	}
+
+	private static boolean allNaN(double[] x) {
+		for (double d : x) {
+			if (!Double.isNaN(d)) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	private static HeadlessMebnException underflow(String question, String why, Throwable cause) {
+		return new HeadlessMebnException(ErrorCode.EVIDENCE_UNDERFLOW, "No safe answer for " + question + ": with findings, the junction "
+				+ "tree's floats can be wrong without a sign, so they are checked in double precision, and that check could not run: "
+				+ why, cause);
 	}
 
 	/** The early cell cap of {@link #newGenerator(boolean, long)}: thrown inside the engine, read back as {@link ErrorCode#CELL_CAP_EXCEEDED}. */
@@ -1043,6 +1132,7 @@ public final class HeadlessMebn {
 			throw new HeadlessMebnException(ErrorCode.CELL_CAP_EXCEEDED, "The largest clique has " + largestCells + " cells ("
 					+ largest + " variables), more than the cap of " + opt.maxCells);
 		}
+		boolean findings = hasFindings(net);
 		List<Answer> answers = new ArrayList<Answer>();
 		for (Question q : questions) {
 			StringBuilder name = new StringBuilder(q.node).append("__");
@@ -1063,21 +1153,24 @@ public final class HeadlessMebn {
 				marginals[i] = Double.parseDouble(Float.toString(node.getMarginalAt(i)));
 				sum += marginals[i];
 			}
-			if (!(sum > 0)) {
-				refuseImpossibleEvidence(ssbn, net, node, q);
+			String precision = PRECISION;
+			double[] exact = findings || !(sum > 0) ? exactOrRefuse(ssbn, net, node, q) : null;
+			if (exact != null && differs(marginals, exact)) {
+				marginals = exact;
+				precision = PRECISION_DOUBLE;
 			}
 			double[] doubleMarginals = null;
 			String doubleError = null;
 			if (opt.doublePosterior) {
 				try {
-					doubleMarginals = DoublePosterior.marginal(net, node);
+					doubleMarginals = LogPosterior.of(net, node).posterior;
 				} catch (RuntimeException e) {
 					doubleError = e.getMessage();
 				} catch (OutOfMemoryError e) {
 					doubleError = "out of memory in the double-precision pass";
 				}
 			}
-			answers.add(new Answer(q.node, q.arguments, node.getName(), states, marginals, doubleMarginals, doubleError));
+			answers.add(new Answer(q.node, q.arguments, node.getName(), states, marginals, doubleMarginals, doubleError, precision));
 		}
 		Result result = new Result(answers, opt.prune, opt.doublePosterior, net.getNodeCount(), largest, largestCells, totalCells, model,
 				findingsHash);

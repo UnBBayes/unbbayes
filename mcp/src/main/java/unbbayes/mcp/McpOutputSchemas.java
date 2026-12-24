@@ -102,6 +102,17 @@ public final class McpOutputSchemas {
 		return ret;
 	}
 
+	/** What follows from the best choices while a decision is open (#627); null when every decision has a finding. */
+	private static JSONObject bestPlan() {
+		JSONObject node = obj("node,status", "node", str(), "status", str(), "states", list(str()),
+				"expectedUtilities", list(num()), "probabilities", list(num()), "best", list(str()), "results",
+				list(obj("given,probability,expectedUtilities,best", "given", map(), "probability", num(),
+						"expectedUtilities", list(num()), "best", list(str()))),
+				"assumes", map(), "assumesBestOf", str(), "decision", str());
+		return obj("firstOpenDecision,nodes", "firstOpenDecision", str(), "nodes", list(node))
+				.put("type", new JSONArray().put("object").put("null"));
+	}
+
 	private static JSONObject posterior() {
 		return obj("node,probabilities", "node", str(), "states", list(str()), "probabilities", list(num()));
 	}
@@ -169,6 +180,11 @@ public final class McpOutputSchemas {
 		put("query", obj("posteriors,evidence", "posteriors", list(posterior()), "evidence", map(),
 				"probabilityOfEvidence", num(), "algorithm", str(), "compiledNow", bool(), "defaultTables", list(str()),
 				"notes", list(str())));
+		put("bounds", obj("node,states,lower,upper,method", "node", str(), "states", list(str()), "lower", list(num()),
+				"upper", list(num()), "method", str(), "vertexCombinations", num(), "rowsDropped", num(), "evidence", map(),
+				"tablesUsed", list(obj("node,rows", "node", str(), "rows", list(any()))),
+				"tablesNotNeeded", list(obj("node,rows", "node", str(), "rows", list(any()))),
+				"tablesAsPoints", list(obj("node,why", "node", str(), "why", str()))));
 		put("d_separated", obj("dSeparated,x,y", "dSeparated", bool(), "x", list(str()), "y", list(str()), "z", list(str()),
 				"dSeparatedFromX", list(str())));
 		put("evidence_impact", obj("target,state,impacts", "target", str(), "state", str(), "prior", num(), "with", num(),
@@ -182,7 +198,7 @@ public final class McpOutputSchemas {
 				list(obj("node,states", "node", str(), "states", list(str()))), "notes", list(str())));
 		put("expected_utilities", obj("decisions", "decisions", list(obj("node,options,expectedUtilities,best", "node", str(),
 				"options", list(str()), "expectedUtilities", list(num()), "best", str(), "fixedByEvidence", bool())),
-				"evidence", map(), "algorithm", str()));
+				"bestPlan", bestPlan(), "evidence", map(), "algorithm", str()));
 		put("evaluate", obj("target,pcc", "target", str(), "states", list(str()), "pcc", num(), "standardError", num(),
 				"sampleSize", num(), "method", str(), "conditions", map(), "confusionMatrix", list(list(num())),
 				"unsampledStates", list(any()), "evidence", list(obj("node,marginalImprovement", "node", str(), "cost", num(),

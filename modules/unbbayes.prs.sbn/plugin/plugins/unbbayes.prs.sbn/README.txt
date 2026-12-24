@@ -1,8 +1,9 @@
 INSTALLING A UNBBAYES' PLUGIN
 ------------------------------
 
-This application is a plugin for UnBBayes 
-(http://sourceforge.net/projects/unbbayes/). 
+This application is a plugin for UnBBayes. Download UnBBayes from
+https://github.com/UnBBayes/unbbayes/releases ; the install steps are at
+https://unbbayes.org/unbbayes/get-started/install/
 By extracting the distributed ZIP file, a folder with
 the following name-pattern will be created:
 
@@ -33,7 +34,7 @@ This plugin depends on:
 
 - unbbayes.learning
 	
-AVALILABILITY
+AVAILABILITY
 ------------------------------
-Check the project page (http://sourceforge.net/projects/unbbayes/)
+Check the releases page (https://github.com/UnBBayes/unbbayes/releases)
 for updates or other plugins.

@@ -834,8 +834,8 @@ public class UbfIO implements MebnIO {
 			throw e;
 		}
 		
-		// Make owl file path relative to ubf file path
-		owlFilePath = file.getParentFile().getCanonicalPath().concat("/" + owlFilePath);
+		// Make owl file path relative to ubf file path (absolute first: a file name with no folder has no parent, #3055)
+		owlFilePath = file.getAbsoluteFile().getParentFile().getCanonicalPath().concat("/" + owlFilePath);
 		
 		
 		Debug.println("Opening .owl file: " + owlFilePath);
@@ -1207,7 +1207,98 @@ public class UbfIO implements MebnIO {
 			e.printStackTrace();
 			return false;
 		}
-		return this.supports(fileExtension, isLoadOnly);
+		if (!this.supports(fileExtension, isLoadOnly)) {
+			return false;
+		}
+		// #2620: several readers claim .ubf (UnBBayes File, PR-OWL 2.0, PR-OWL 2 RL...). For an existing .ubf to open,
+		// claim it only if this reader is the one for the version the file declares, so File > Open does not ask.
+		// A subclass that does not declare its own rule (a PR-OWL 2 or RL reader built before this change, installed
+		// with this MEBN) would inherit "up to 0.04" and refuse its own files, so it keeps claiming every .ubf.
+		if (isLoadOnly && FILE_EXTENSION.equalsIgnoreCase(fileExtension) && file.isFile()
+				&& declaresUbfVersionRule(this.getClass())) {
+			Double declared = readDeclaredUbfVersion(file);
+			if (declared != null) {
+				return this.claimsUbfVersion(declared.doubleValue());
+			}
+		}
+		return true;
+	}
+
+	/**
+	 * Whether this reader opens a .ubf file that declares the given version (#2620). Every UBF reader writes its
+	 * own version in the file's first line ({@code Version=0.04} for this one, {@code 2.0} for PR-OWL 2,
+	 * {@code 2.5} for PR-OWL 2 RL), so the version names the reader that wrote the file. This reader takes the
+	 * UBF versions up to its own ({@value #ubfVersion}); readers of newer formats override this method.
+	 *
+	 * @param declared the version in the file's {@code Version=} line
+	 * @return true if this reader should be offered to open the file
+	 * @see #readDeclaredUbfVersion(File)
+	 */
+	protected boolean claimsUbfVersion(double declared) {
+		return declared <= ubfVersion;
+	}
+
+	/**
+	 * Whether {@link #claimsUbfVersion(double)} applies to readers of this class (#2620): true for UbfIO itself and
+	 * for a subclass that declares (or inherits from a class below UbfIO) its own {@code claimsUbfVersion}. A
+	 * subclass compiled before #2620, such as UbfIO2 of PR-OWL 2 1.2.14 or the text-mode UbfIO2Simple of 1.1.0, has
+	 * none: with UbfIO's rule it would refuse the PR-OWL 2 files it reads, so it keeps claiming every .ubf, as
+	 * before. MEDGUBFIO, which reads the files UbfIO reads, has none either, and keeps that behaviour too.
+	 *
+	 * @param readerClass the reader's runtime class
+	 * @return true if the reader's own version rule decides which .ubf files it claims
+	 */
+	static boolean declaresUbfVersionRule(Class<?> readerClass) {
+		for (Class<?> c = readerClass; c != null && c != UbfIO.class; c = c.getSuperclass()) {
+			try {
+				c.getDeclaredMethod("claimsUbfVersion", double.class);
+				return true;
+			} catch (NoSuchMethodException e) {
+				// not declared here: look at the superclass
+			}
+		}
+		return readerClass == UbfIO.class;
+	}
+
+	/**
+	 * Reads the version a .ubf file declares: the value of its first declaration, {@code Version=<number>},
+	 * skipping blank lines and {@code %} comments (#2620).
+	 *
+	 * @param file the .ubf file
+	 * @return the version, or null if the file cannot be read or does not start with a readable version; callers
+	 *         then fall back to the file extension
+	 */
+	public static Double readDeclaredUbfVersion(File file) {
+		BufferedReader reader = null;
+		try {
+			reader = new BufferedReader(new java.io.InputStreamReader(new java.io.FileInputStream(file),
+					java.nio.charset.StandardCharsets.ISO_8859_1));
+			for (int i = 0; i < 50; i++) {
+				String line = reader.readLine();
+				if (line == null) {
+					return null;
+				}
+				line = line.trim();
+				if (line.length() == 0 || line.startsWith("%")) {
+					continue;
+				}
+				java.util.regex.Matcher m = java.util.regex.Pattern
+						.compile("Version\\s*=\\s*([0-9]+(\\.[0-9]+)?)").matcher(line);
+				return m.lookingAt() ? Double.valueOf(m.group(1)) : null;
+			}
+			return null;
+		} catch (Exception e) {
+			Debug.println(UbfIO.class, "Could not read the version of " + file, e);
+			return null;
+		} finally {
+			if (reader != null) {
+				try {
+					reader.close();
+				} catch (IOException e) {
+					// nothing to do
+				}
+			}
+		}
 	}
 	/**
 	 * @return the name

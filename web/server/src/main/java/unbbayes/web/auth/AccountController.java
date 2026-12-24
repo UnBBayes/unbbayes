@@ -1,0 +1,133 @@
+package unbbayes.web.auth;
+
+import java.time.Instant;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.Optional;
+
+import org.springframework.http.CacheControl;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RestController;
+
+import io.swagger.v3.oas.annotations.Hidden;
+import jakarta.servlet.http.HttpServletRequest;
+import unbbayes.web.rest.ApiError;
+
+/**
+ * The account of the person signed in to this browser (login ADR docs/design/web-login.md §1, screens
+ * docs/design/web-sign-in-ux.md §9). It exists only with sign-in on. These are the editor's own endpoints, not part of
+ * the public REST API; only a session opens them, never a bearer token, and changes need the CSRF token.
+ *
+ * <ul>
+ * <li>{@code GET /api/account}: who is signed in, how, and which providers there are;</li>
+ * <li>{@code PATCH /api/account}: a new display name;</li>
+ * <li>{@code DELETE /api/account/identities/<provider>}: unlink a provider, except the last one, after a recent sign-in;</li>
+ * <li>{@code POST /api/account/sign-out-everywhere}.</li>
+ * </ul>
+ *
+ * Linking a provider is a trip to that provider: {@code POST /account/link/<provider>}, {@link SignInConfig}.
+ */
+@Hidden
+@RestController
+@ConditionalOnSignIn
+class AccountController {
+
+	private final UserStore users;
+	private final AccountSessions sessions;
+	private final SignInProviders providers;
+
+	AccountController(UserStore users, AccountSessions sessions, SignInProviders providers) {
+		this.users = users;
+		this.sessions = sessions;
+		this.providers = providers;
+	}
+
+	/** The body of {@code PATCH /api/account}. */
+	record Rename(String displayName) {
+	}
+
+	/** This browser's sign-in and its account as the database has it; empty if signed out or the account is deleted. */
+	private Optional<SignedInSession> signedIn(HttpServletRequest request) {
+		SignedInSession session = SignedInSession.of(request, Instant.now());
+		return session == null ? Optional.empty()
+				: users.byId(session.userId()).map(u -> new SignedInSession(u.id(), u.displayName(), session.provider(),
+						session.authenticatedAt()));
+	}
+
+	@GetMapping("/api/account")
+	ResponseEntity<Object> account(HttpServletRequest request) {
+		Map<String, Object> body = new LinkedHashMap<>();
+		Optional<SignedInSession> session = signedIn(request);
+		body.put("signedIn", session.isPresent());
+		session.ifPresent(s -> {
+			body.put("displayName", s.displayName());
+			body.put("provider", s.provider());
+			body.put("authenticatedAt", s.authenticatedAt().toString());
+			// without the provider's id for the person, which the page has no use for
+			body.put("identities", users.identities(s.userId()).stream()
+					.map(i -> Map.of("provider", i.provider(), "linkedAt", i.linkedAt().toString())).toList());
+		});
+		body.put("providers", providers.registrations().stream()
+				.map(r -> Map.of("id", r.getRegistrationId(), "name", r.getClientName())).toList());
+		return answer(HttpStatus.OK, body);
+	}
+
+	@PatchMapping("/api/account")
+	ResponseEntity<Object> rename(HttpServletRequest request, @RequestBody Rename body) {
+		Optional<SignedInSession> session = signedIn(request);
+		if (session.isEmpty()) {
+			return signedOut();
+		}
+		Optional<String> name = users.rename(session.get().userId(), body.displayName());
+		if (name.isEmpty()) {
+			return answer(HttpStatus.BAD_REQUEST, new ApiError("invalid_name",
+					"a display name has 1 to " + UserStore.MAX_NAME + " characters", null));
+		}
+		sessions.rename(request, session.get().userId(), name.get());
+		return account(request);
+	}
+
+	@DeleteMapping("/api/account/identities/{provider}")
+	ResponseEntity<Object> unlink(HttpServletRequest request, @PathVariable String provider) {
+		Optional<SignedInSession> session = signedIn(request);
+		if (session.isEmpty()) {
+			return signedOut();
+		}
+		if (!SignedInSession.isRecent(request, Instant.now())) {
+			return answer(HttpStatus.FORBIDDEN, new ApiError("recent_sign_in_required",
+					"this needs a sign-in from the last " + SignedInSession.RECENT.toMinutes() + " minutes", "Sign in again first."));
+		}
+		return switch (users.unlink(session.get().userId(), provider, providers.ids())) {
+			case DONE -> account(request);
+			case NOT_LINKED -> answer(HttpStatus.NOT_FOUND, new ApiError("not_linked", "this account has no such sign-in method", null));
+			case LAST -> answer(HttpStatus.CONFLICT, new ApiError("last_sign_in_method",
+					"this is the account's only working sign-in method", "Link another one first."));
+		};
+	}
+
+	@PostMapping("/api/account/sign-out-everywhere")
+	ResponseEntity<Object> signOutEverywhere(HttpServletRequest request) {
+		// not signedIn(): a deleted account's sessions can be ended too
+		SignedInSession session = SignedInSession.of(request, Instant.now());
+		if (session == null) {
+			return signedOut();
+		}
+		sessions.endAll(request, session.userId());
+		return answer(HttpStatus.NO_CONTENT, null);
+	}
+
+	private static ResponseEntity<Object> signedOut() {
+		return answer(HttpStatus.UNAUTHORIZED, new ApiError("login_required", "nobody is signed in here", "Sign in first."));
+	}
+
+	private static ResponseEntity<Object> answer(HttpStatus status, Object body) {
+		return ResponseEntity.status(status).cacheControl(CacheControl.noStore()).body(body);
+	}
+}
