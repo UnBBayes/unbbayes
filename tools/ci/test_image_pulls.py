@@ -95,7 +95,81 @@ class HubPullsScriptTest(unittest.TestCase):
         self.assertEqual(2, self.check([]).returncode)
 
 
+class BuildxWebScriptTest(unittest.TestCase):
+    """buildx-web.sh with a stand-in `docker` that answers each build with the next text of a list; "" is a success. The
+    errors are what buildx printed on 2026-12-24, shortened."""
+    ECR, GOOGLE, HUB = "public.ecr.aws/docker/library", "mirror.gcr.io/library", "docker.io/library"
+    SOLVE = "ERROR: failed to build: failed to solve: "
+    REFUSED = SOLVE + "public.ecr.aws/x: failed to resolve source metadata for public.ecr.aws/x: failed to copy: httpReadSeeker: 429"
+    LAYER = SOLVE + "failed to compute cache key: failed to copy: httpReadSeeker: failed open: unexpected status 503"
+
+    def build(self, answers, runs=1):
+        """Runs the script `runs` times in one job. Returns (last result, the registry of each build, sleeps, first build)."""
+        with tempfile.TemporaryDirectory() as d:
+            for i, text in enumerate(answers, 1):
+                pathlib.Path(d, "answer%d" % i).write_text(text, encoding="utf-8")
+            for name, text in (("docker", """#!/bin/bash
+echo "docker $*" >> "$D/log"
+answer=$(cat "$D/answer$(grep -c '^docker ' "$D/log")")
+[ -z "$answer" ] || { printf '%s\\n' "$answer" >&2; exit 1; }
+"""), ("sleep", '#!/bin/bash\necho "sleep $1" >> "$D/log"\n')):
+                pathlib.Path(d, name).write_text(text, encoding="utf-8")
+                pathlib.Path(d, name).chmod(0o755)
+            env = {**os.environ, "PATH": d + os.pathsep + os.environ["PATH"], "D": d, "RUNNER_TEMP": d}
+            for _ in range(runs):
+                r = subprocess.run(["bash", "tools/ci/buildx-web.sh", "--platform", "linux/amd64,linux/arm64", "."],
+                                   cwd=WORKFLOWS.parents[1], env=env, capture_output=True, text=True)
+            log = pathlib.Path(d, "log").read_text(encoding="utf-8").splitlines()
+        builds = [ln for ln in log if ln.startswith("docker ")]
+        return r, [re.search(r"BUILD_BASE=(\S+)/maven:", b).group(1) for b in builds], [ln for ln in log if ln.startswith("sleep ")], builds[0]
+
+    def test_it_builds_with_the_pinned_digests_and_passes_the_arguments_on(self):
+        r, registries, _, build = self.build([""])
+        self.assertEqual((0, [self.ECR]), (r.returncode, registries))
+        dockerfile = (WORKFLOWS.parents[1] / "web" / "Dockerfile").read_text(encoding="utf-8")
+        for name in ("BUILD_BASE", "RUNTIME_BASE"):
+            pin = re.search(r"(?m)^ARG (%s=%s)$" % (name, PIN.pattern), dockerfile).group(1)
+            self.assertIn("--build-arg %s " % pin, build)
+        self.assertTrue(build.endswith("--platform linux/amd64,linux/arm64 ."), build)
+
+    def test_a_refusal_moves_on_to_the_next_registry(self):
+        noise = "\nERROR: (*service).Write failed: rpc error: code = Unavailable desc = ingest ref is locked: unavailable"
+        for refusal in (self.REFUSED, self.LAYER, self.REFUSED + noise):
+            r, registries, sleeps, _ = self.build([refusal, ""])
+            self.assertEqual((0, [self.ECR, self.GOOGLE], []), (r.returncode, registries, sleeps))
+
+    def test_the_next_build_of_the_job_starts_with_the_registry_that_worked(self):
+        r, registries, _, _ = self.build([self.REFUSED, "", ""], runs=2)
+        self.assertEqual((0, [self.ECR, self.GOOGLE, self.GOOGLE]), (r.returncode, registries))
+
+    def test_a_failure_of_the_build_itself_stops_at_once(self):
+        for reason in ('process "/bin/sh -c mvn package" did not complete successfully: exit code: 1',
+                       'process "/bin/sh -c echo toomanyrequests: failed to do request" did not complete successfully: exit code: 1',
+                       'failed to compute cache key: failed to calculate checksum of ref a::b: "/nope": not found'):
+            # a registry's name or a 429 earlier in the log doesn't count
+            r, registries, _, _ = self.build(["#9 429 toomanyrequests\n" + self.SOLVE + reason, ""])
+            self.assertEqual((1, [self.ECR]), (r.returncode, registries), reason)
+            self.assertIn("the build itself failed", r.stderr)
+
+    def test_it_gives_up_after_three_rounds(self):
+        r, registries, sleeps, _ = self.build([self.REFUSED] * 9)
+        self.assertEqual((1, [self.ECR, self.GOOGLE, self.HUB] * 3, ["sleep 10", "sleep 20"]), (r.returncode, registries, sleeps))
+        self.assertIn("no registry served", r.stderr)
+
+
 class ImagePullsTest(unittest.TestCase):
+
+    def test_the_server_job_ends_with_the_check_for_docker_hub(self):
+        web = (WORKFLOWS / "web.yml").read_text(encoding="utf-8")
+        self.assertIn('run: tools/ci/hub-pulls.sh "$IMAGE"', web[web.index("run: mvn -B test -f web/server/pom.xml"):web.index("\n  client:\n")])
+
+    def test_the_web_release_builds_its_image_with_a_fallback(self):
+        """Its two-platform build has its own builder, which doesn't see pulled images (#3202)."""
+        release = (WORKFLOWS / "web-release.yml").read_text(encoding="utf-8")
+        self.assertNotIn("docker buildx build", release)
+        self.assertEqual(2, release.count("tools/ci/buildx-web.sh "))
+        self.assertNotIn("up -d --build", release)
+        self.assertIn('--build-arg BUILD_BASE="$build" --build-arg RUNTIME_BASE="$runtime"', release)
 
     def test_steps_that_run_testcontainers_fetch_nothing_from_docker_hub(self):
         """Testcontainers asks Docker Hub for what isn't there, with no fallback (#3202): the tests' image is fetched and
