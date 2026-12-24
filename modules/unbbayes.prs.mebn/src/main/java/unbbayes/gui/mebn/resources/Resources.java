@@ -134,6 +134,7 @@ public class Resources extends GuiResources {
         
         {"filter", "Filter"}, 
 		
+		{"scriptErrors", "Errors in the script: {0}"},
 	};
 	
 }

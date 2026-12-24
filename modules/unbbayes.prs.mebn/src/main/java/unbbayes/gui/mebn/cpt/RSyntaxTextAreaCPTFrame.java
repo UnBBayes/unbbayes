@@ -12,6 +12,7 @@ import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import java.util.Collection;
 import java.util.Date;
+import java.util.List;
 import java.util.Map.Entry;
 import java.util.ResourceBundle;
 
@@ -59,6 +60,7 @@ import unbbayes.controller.mebn.IconController;
 import unbbayes.gui.GUIUtils;
 import unbbayes.prs.mebn.ResidentNode;
 import unbbayes.prs.mebn.compiler.ICompiler;
+import unbbayes.prs.mebn.compiler.lpd.LpdDiagnostic;
 import unbbayes.prs.mebn.exception.MEBNException;
 import unbbayes.util.ResourceController;
 
@@ -377,6 +379,9 @@ public class RSyntaxTextAreaCPTFrame extends CPTFrame implements SearchListener 
 			compiler.parse();
 			getStatusBar().setLabel(resource.getString("CptCompileOK"));
 		} catch (MEBNException e1) {
+			if (showScriptErrors(compiler)) {
+				return;
+			}
 			getStatusBar().setLabel("[" + errorMessage + "] " + e1.getMessage() + " > " + compiler.getIndex() + " <");
 			getTextArea().select(compiler.getIndex() - 1, compiler.getIndex());
 			JOptionPane.showMessageDialog(getMebnController().getCPTEditionFrame(getResidentNode()),
@@ -384,11 +389,25 @@ public class RSyntaxTextAreaCPTFrame extends CPTFrame implements SearchListener 
 		} catch (Exception exc) {
 			// this is an unknown exception...
 			exc.printStackTrace();
+			if (showScriptErrors(compiler)) {
+				return;
+			}
 			JOptionPane.showMessageDialog(getMebnController().getCPTEditionFrame(getResidentNode()), exc.getMessage(),
 					errorMessage, JOptionPane.ERROR_MESSAGE);
 		}
 		// Note: use getResidentNode().setToLimitQuantityOfParentsInstances(true)
 		// to enable/force a chain structure.
+	}
+
+	/** Shows all the errors of a script that the compiler refused. @return false if the checker finds none, so the compiler's own message is needed */
+	private boolean showScriptErrors(ICompiler compiler) {
+		List<LpdDiagnostic> errors = ScriptErrors.find(compiler, getResidentNode(), getTextArea().getText());
+		if (errors.isEmpty()) {
+			return false;
+		}
+		getStatusBar().setLabel(ScriptErrors.title(errors));
+		ScriptErrors.show(getMebnController().getCPTEditionFrame(getResidentNode()), getTextArea(), errors);
+		return true;
 	}
 
 	/**

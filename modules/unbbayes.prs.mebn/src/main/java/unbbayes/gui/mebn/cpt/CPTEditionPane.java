@@ -31,6 +31,7 @@ import unbbayes.prs.mebn.MultiEntityNode;
 import unbbayes.prs.mebn.OrdinaryVariable;
 import unbbayes.prs.mebn.ResidentNode;
 import unbbayes.prs.mebn.compiler.ICompiler;
+import unbbayes.prs.mebn.compiler.lpd.LpdDiagnostic;
 import unbbayes.prs.mebn.entity.Entity;
 import unbbayes.prs.mebn.exception.MEBNException;
 import unbbayes.util.ResourceController;
@@ -636,6 +637,16 @@ public class CPTEditionPane extends JPanel{
 			addListeners(); 
 		}
 		
+		/** Shows all the errors of a script that the compiler refused. @return false if the checker finds none, so the compiler's own message is needed */
+		private boolean showScriptErrors(ICompiler compiler) {
+			List<LpdDiagnostic> errors = ScriptErrors.find(compiler, residentNode, cptTextPane.getTableTxt());
+			if (errors.isEmpty()) {
+				return false;
+			}
+			ScriptErrors.show(mebnController.getCPTEditionFrame(residentNode), cptTextPane, errors);
+			return true;
+		}
+		
 		private void addListeners(){
 			
 			btnSave.addActionListener(new ActionListener(){
@@ -662,12 +673,18 @@ public class CPTEditionPane extends JPanel{
 								resource.getString("CptCompileOK"), resource.getString("sucess"), 
 								JOptionPane.INFORMATION_MESSAGE);
 					} catch (MEBNException e1) {
+						if (showScriptErrors(compiler)) {
+							return;
+						}
 						JOptionPane.showMessageDialog(mebnController.getCPTDialog(residentNode), 
 								e1.getMessage() + " > " + compiler.getIndex() + " <", resource.getString("error"), 
 								JOptionPane.ERROR_MESSAGE);
 					} catch (Exception exc) {
 						// this is an unknown exception...
 						exc.printStackTrace();
+						if (showScriptErrors(compiler)) {
+							return;
+						}
 						JOptionPane.showMessageDialog(mebnController.getCPTDialog(residentNode), 
 								exc.getMessage(), resource.getString("error"), 
 								JOptionPane.ERROR_MESSAGE);

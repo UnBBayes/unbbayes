@@ -1,0 +1,82 @@
+package unbbayes.gui.mebn.cpt;
+
+import java.awt.Component;
+import java.text.MessageFormat;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+
+import javax.swing.JOptionPane;
+import javax.swing.JScrollPane;
+import javax.swing.JTextArea;
+import javax.swing.text.JTextComponent;
+
+import unbbayes.prs.mebn.ResidentNode;
+import unbbayes.prs.mebn.compiler.Compiler;
+import unbbayes.prs.mebn.compiler.ICompiler;
+import unbbayes.prs.mebn.compiler.extension.IUserDefinedFunctionBuilder;
+import unbbayes.prs.mebn.compiler.lpd.LpdChecker;
+import unbbayes.prs.mebn.compiler.lpd.LpdDiagnostic;
+import unbbayes.util.ResourceController;
+
+/** Shows every error of an LPD script at once, for both script editors (#2602). */
+final class ScriptErrors {
+
+	/** the size of the list, in characters */
+	private static final int ROWS = 8;
+	private static final int COLUMNS = 60;
+
+	private ScriptErrors() {
+	}
+
+	/**
+	 * Call it only for a script that the compiler refused: the checker is stricter in two rare cases (see {@link LpdChecker}).
+	 *
+	 * @param compiler the node's compiler; another plug-in's compiler may have another language, so the list is empty for it
+	 * @return the errors that the parser and the checker find; empty when the compiler refused the script for another reason, such as
+	 *         probabilities that do not add up to 1
+	 */
+	static List<LpdDiagnostic> find(ICompiler compiler, ResidentNode node, String script) {
+		if (compiler == null || compiler.getClass() != Compiler.class) {
+			return Collections.emptyList();
+		}
+		List<String> functions = new ArrayList<String>();
+		for (IUserDefinedFunctionBuilder builder : ((Compiler) compiler).getUserFunctionPluginManager().getFunctionBuilders()) {
+			functions.add(builder.getFunctionName());
+		}
+		return LpdChecker.check(script, node, functions);
+	}
+
+	/** Selects the first error in the editor and shows all of them in a dialog. */
+	static void show(Component parent, JTextComponent editor, List<LpdDiagnostic> errors) {
+		select(editor, errors.get(0));
+		JOptionPane.showMessageDialog(parent, new JScrollPane(list(errors)), title(errors), JOptionPane.ERROR_MESSAGE);
+		editor.requestFocusInWindow();
+	}
+
+	/** @return how many errors there are, in the user's language */
+	static String title(List<LpdDiagnostic> errors) {
+		return MessageFormat.format(ResourceController.newInstance().getBundle(unbbayes.gui.mebn.resources.Resources.class.getName())
+				.getString("scriptErrors"), String.valueOf(errors.size()));
+	}
+
+	/** Selects what an error is about; for a script that ends too soon, puts the caret at its end. */
+	static void select(JTextComponent editor, LpdDiagnostic error) {
+		int length = editor.getDocument().getLength();
+		editor.select(Math.min(error.getStart(), length), Math.min(error.getEnd(), length));
+	}
+
+	/** @return the messages, one paragraph each, as text that can be copied */
+	static JTextArea list(List<LpdDiagnostic> errors) {
+		StringBuilder text = new StringBuilder();
+		for (LpdDiagnostic error : errors) {
+			text.append(text.length() == 0 ? "" : "\n\n").append(error.getMessage());
+		}
+		JTextArea area = new JTextArea(text.toString(), ROWS, COLUMNS);
+		area.setEditable(false);
+		area.setLineWrap(true);
+		area.setWrapStyleWord(true);
+		area.setCaretPosition(0);
+		return area;
+	}
+}

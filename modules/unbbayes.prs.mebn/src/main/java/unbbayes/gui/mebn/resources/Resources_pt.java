@@ -138,5 +138,6 @@ public class Resources_pt extends GuiResources_pt {
         
         {"filter", "Filtro"}, 
 		
+		{"scriptErrors", "Erros no script: {0}"},
 	};
 }
