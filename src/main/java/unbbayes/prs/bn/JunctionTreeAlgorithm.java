@@ -421,7 +421,7 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 						for (Clique clique : network.getJunctionTree()
 								.getCliques()) {
 							try {
-								clique.normalize();
+								clique.normalizeTogether();
 								for (Node node : clique
 										.getAssociatedProbabilisticNodes()) {
 									if (node instanceof TreeVariable) {
@@ -704,7 +704,7 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 						for (Clique clique : network.getJunctionTree()
 								.getCliques()) {
 							try {
-								clique.normalize();
+								clique.normalizeTogether();
 								for (Node node : clique
 										.getAssociatedProbabilisticNodes()) {
 									if (node instanceof TreeVariable) {
@@ -1149,7 +1149,7 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 					for (Clique clique : network.getJunctionTree()
 							.getCliques()) {
 						try {
-							clique.normalize();
+							clique.normalizeTogether();
 							for (Node node : clique
 									.getAssociatedProbabilisticNodes()) {
 								if (node instanceof TreeVariable) {

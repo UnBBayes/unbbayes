@@ -3,11 +3,13 @@ package unbbayes.prs.id;
 
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.IdentityHashMap;
 import java.util.Map;
 
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.Clique;
+import unbbayes.prs.bn.IRandomVariable;
 import unbbayes.prs.bn.JunctionTree;
 import unbbayes.prs.bn.PotentialTable;
 import unbbayes.prs.bn.Separator;
@@ -33,14 +35,70 @@ public class JunctionTreeID extends JunctionTree implements java.io.Serializable
 	/** {@link #told} as it was when the network was compiled, as the copies of the tables. */
 	private final Map<Separator, Double> toldWhenCompiled = new IdentityHashMap<Separator, Double>();
 
+	/** True in the pass that leaves the utilities alone; see {@link #propagate}. */
+	private boolean isForProbabilities;
+
 	@Override
 	public void initBeliefs() throws Exception {
 		boolean isRestored = isInitialized();
 		if (!isRestored) {
 			told.clear();
 		}
+		getCliques().forEach(clique -> clique.setProbabilitiesOfOptions(null));
 		super.initBeliefs();
 		(isRestored ? told : toldWhenCompiled).putAll(isRestored ? toldWhenCompiled : told);
+	}
+
+	/**
+	 * While a decision is open, each of its options counts the same before the findings, and after them as much as it makes the
+	 * findings probable. The probability of the findings and the chance nodes need that weight, but the expected utilities don't: an
+	 * option can be so improbable that a float would lose it. So if findings depend on an open decision, there are two passes: one
+	 * for the utilities, where each combination of options has its own scale, and one for the probabilities (#3488).
+	 */
+	@Override
+	protected void propagate(Clique root, boolean isToContinueOnEmptySep) throws Exception {
+		getCliques().forEach(clique -> clique.setProbabilitiesOfOptions(null));
+		if (!isAnOpenDecisionBeforeFindings()) {
+			super.propagate(root, isToContinueOnEmptySep);
+			return;
+		}
+		Map<IRandomVariable, float[]> before = new IdentityHashMap<IRandomVariable, float[]>();
+		for (Clique clique : getCliques()) {
+			before.put(clique, cells(clique));
+		}
+		for (Separator separator : getSeparators()) {
+			before.put(separator, cells(separator));
+		}
+		super.propagate(root, isToContinueOnEmptySep);
+		boolean isLost = isEvidenceTooImprobable();
+		for (Clique clique : getCliques()) {
+			clique.setProbabilitiesOfOptions((PotentialTable) clique.getProbabilityFunction().clone());
+		}
+		before.forEach(this::putBack);
+		isForProbabilities = true;
+		try {
+			super.propagate(root, isToContinueOnEmptySep);
+		} finally {
+			isForProbabilities = false;
+		}
+		if (isLost) {
+			setTotalUnknown();
+		}
+	}
+
+	private static float[] cells(IRandomVariable place) {
+		PotentialTable table = (PotentialTable) place.getProbabilityFunction();
+		return Arrays.copyOf(table.getValues(), table.tableSize());
+	}
+
+	private boolean isAnOpenDecisionBeforeFindings() {
+		return getCliques().stream().flatMap(clique -> clique.getNodesList().stream()).distinct().anyMatch(node -> node instanceof DecisionNode
+				&& !((DecisionNode) node).hasEvidence() && !MissingUtilities.findingsBelow((DecisionNode) node).isEmpty());
+	}
+
+	@Override
+	protected float normalize(Clique clique) throws Exception {
+		return isForProbabilities ? clique.normalizeTogether() : super.normalize(clique);
 	}
 
    /**
@@ -52,6 +110,9 @@ public class JunctionTreeID extends JunctionTree implements java.io.Serializable
     protected void absorb(Clique clique1, Clique clique2) {    	
         Separator separator = getSeparator(clique1, clique2);
         super.absorb(clique1, clique2);
+        if (isForProbabilities) {
+        	return;
+        }
 //        clique1.absorb(clique2, separator.getPotentialTable());
         
         if (separator == null) {

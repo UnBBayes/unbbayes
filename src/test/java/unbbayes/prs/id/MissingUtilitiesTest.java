@@ -79,7 +79,7 @@ public class MissingUtilitiesTest {
 		return MissingUtilities.of(net).get(without).getText(without, Node::getName, locale);
 	}
 
-	/** The order is easy or hard; D2 sees it. A good review is entered. The engine gives D1 78.16 and 70.87, more than any utility. */
+	/** The order is easy or hard; D2 sees it. A good review is entered. The engine gives D1 55.18 and 50.18; the most is 59.34 and 54.34. */
 	@Test
 	public void theFirstDecision() throws Exception {
 		ProbabilisticNode order = add(new ProbabilisticNode(), "Order", 2);
@@ -101,7 +101,7 @@ public class MissingUtilitiesTest {
 		assertArrayEquals(new double[] { 60, 55 }, numbers(d1), 1e-3);
 	}
 
-	/** The order is seen before D1, and the review depends on D1. The engine gives D2 59.34 and 68.27; the most is 60 and 50. */
+	/** The order is seen before D1, and the review depends on D1. The engine gives D2 45.55 and 47.59; the most is 59.34 and 49.89. */
 	@Test
 	public void theSecondDecision() throws Exception {
 		ProbabilisticNode order = add(new ProbabilisticNode(), "Order", 2);
