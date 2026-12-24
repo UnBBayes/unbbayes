@@ -108,6 +108,23 @@ public class CountingChainsTest {
 		assertEquals(11, query(generator, 10, "a").getNetwork().getNodeCount());
 	}
 
+	/** An arm over a variable that no parent has, after one that reads them: the chain gives the posteriors of the full table (#3227). */
+	@Test
+	public void armsOverDifferentVariablesGetAChain() throws Exception {
+		LaskeySSBNGenerator generator = generator();
+		double[] yes = new double[2];
+		for (Mode mode : new Mode[] { Mode.OFF, Mode.ALWAYS }) {
+			generator.setCountingChains(mode);
+			MultiEntityBayesianNetwork model = model(10);
+			model.getDomainResidentNode("OR").setTableFunction(
+					"if any y have ( Parent=Yes ) [ Yes = 1 ] else if any x have ( Parent=Yes ) [ Yes = .5, No = .5 ] else [ Yes = .125, No = .875 ]");
+			SSBN answer = query(generator, model, "a");
+			assertEquals(mode == Mode.OFF, answer.getHelperNodes().isEmpty());
+			yes[mode == Mode.OFF ? 0 : 1] = marginal((ProbabilisticNetwork) answer.getNetwork(), "OR__a", "Yes");
+		}
+		assertEquals(yes[0], yes[1], 1e-6);
+	}
+
 	/** A refused node keeps the message it had, and with chains on it also says why it has no chain. */
 	@Test
 	public void aRefusedNodeSaysWhyItHasNoChain() throws Exception {
@@ -117,7 +134,7 @@ public class CountingChainsTest {
 			generator.setMaxTableCells(2047);
 			generator.setCountingChains(mode);
 			MultiEntityBayesianNetwork model = model(10);
-			model.getDomainResidentNode("OR").setTableFunction("if any y have ( Parent=Yes ) [ Yes = 1 ] else if any x have ( Parent=Yes ) [ Yes = .5 ] else [ No = 1 ]");
+			model.getDomainResidentNode("OR").setTableFunction("if any y have ( Parent=Yes ) [ Yes = 1 - .4 * CARDINALITY(y) ] else [ No = 1 ]");
 			try {
 				query(generator, model, "a");
 				fail("OR__a has 2,048 cells");
@@ -128,7 +145,7 @@ public class CountingChainsTest {
 		}
 		assertFalse(messages[0], messages[0].contains("chain"));
 		assertTrue(messages[1], messages[1].startsWith(messages[0]));
-		assertTrue(messages[1], messages[1].contains("the arms are over different variables: y and x"));
+		assertTrue(messages[1], messages[1].contains("negative"));
 	}
 
 	/** Every text has a translation. */
@@ -215,7 +232,7 @@ public class CountingChainsTest {
 			for (Mode mode : new Mode[] { Mode.OFF, Mode.OVER_BUDGET }) {
 				HeadlessMebn.Model model = HeadlessMebn.load(OR_UBF, null);
 				model.getMebn().getDomainResidentNode("OR").setTableFunction(
-						"if any y have ( Parent=Yes ) [ Yes = 1, No = 0, absurd = 0 ] else if any x have ( Parent=Yes ) [ Yes = .5, No = .5, absurd = 0 ] else [ Yes = 0, No = 1, absurd = 0 ]");
+						"if any y have ( Parent=Yes ) [ Yes = 1 - .4 * CARDINALITY(y), No = .4 * CARDINALITY(y), absurd = 0 ] else [ Yes = 0, No = 1, absurd = 0 ]");
 				System.setProperty(CountingChains.MODE_PROPERTY, mode.name());
 				System.setProperty(SSBNTableBudget.MAX_TABLE_CELLS_PROPERTY, "100");
 				try {
@@ -232,7 +249,7 @@ public class CountingChainsTest {
 			assertTrue(messages[0], messages[0].contains("OR") && messages[0].contains("2048 cells"));
 			assertFalse(messages[0], messages[0].contains("chain"));
 			assertTrue(messages[1], messages[1].startsWith(messages[0]));
-			assertTrue(messages[1], messages[1].contains("the arms are over different variables: y and x"));
+			assertTrue(messages[1], messages[1].contains("negative"));
 		}
 	}
 

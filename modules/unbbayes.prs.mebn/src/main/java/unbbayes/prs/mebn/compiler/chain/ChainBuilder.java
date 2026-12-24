@@ -12,6 +12,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Random;
 import java.util.ResourceBundle;
 import java.util.Set;
 import java.util.TreeMap;
@@ -26,8 +27,8 @@ import unbbayes.prs.mebn.compiler.lpd.LpdTree.Kind;
 import unbbayes.prs.mebn.compiler.lpd.LpdTree.Quantified;
 
 /**
- * Builds a {@link CountingChain} for a script whose arms are {@code any} and {@code all} conditions over one set of variables, and
- * whose rows may count the instances with {@code CARDINALITY} (#2593, part 1). The table of such a node grows exponentially with the
+ * Builds a {@link CountingChain} for a script whose arms are {@code any} and {@code all} conditions, and whose rows may count the
+ * instances with {@code CARDINALITY} (#2593). The arms may be over different sets of variables (#3227). The table of such a node grows exponentially with the
  * number of instances, although the script only needs to know which arm the instances lead to; the chain finds that out one instance
  * at a time, so its tables grow linearly.
  *
@@ -41,6 +42,14 @@ import unbbayes.prs.mebn.compiler.lpd.LpdTree.Quantified;
  * word of such letters by an automaton whose state is the value, so far, of every {@code any} and {@code all} that can still matter.
  * States from which every continuation gives the same distribution are then merged. For arms that are all {@code any} exactly the arm
  * that decides so far is left.</p>
+ *
+ * <p><b>Arms over different variables.</b> There is still one chain. It reads the plans one by one and then the agents, for example, and
+ * an instance changes only the arms that read its parents. Which arm is the first that is true is asked once, at the end, so the order
+ * of the instances does not matter. An arm reads a parent that its condition names if one of the parent's variables is a variable of
+ * the arm, those that the node itself has included, or if the parent has no variables; the compiler's rule is part of {@code isLeafStateAccepted} and
+ * {@code cleanUpByVarSetName}, which work on its own objects. A comparison with a parent that the arm does not read, or that has no
+ * ground node, is never true. If one condition reads parents over different variables, a link would have to read pairs of instances, so
+ * there is no chain.</p>
  *
  * <p><b>Counts.</b> If a row counts the matches of an arm, the state also holds that count, up to the number from which on no row changes
  * any more: 4 for {@code MIN(.10; .025 * CARDINALITY(st))}. The cap is found by working the rows out, not by looking for a
@@ -132,7 +141,8 @@ public final class ChainBuilder {
 		int[] cap;
 		/** the index in {@link ChainBuilder#rows} for the counts from 1 to {@link #size}; the first counted guard changes fastest */
 		int[] distribution;
-		int size;
+		/** for each counted guard, the most matches it can have */
+		int[] size;
 
 		CountedRow(int label, List<LpdTree.Node> path) {
 			this.label = label;
@@ -140,11 +150,33 @@ public final class ChainBuilder {
 		}
 	}
 
-	/** One instance: its parents that the script names, by their names, in the order of the table. */
+	/** One instance: its parents that some arm reads, by their names, in the order of the table. */
 	private static final class Instance {
+		final Map<String, String> entities;
 		final Map<String, Parent> parents = new LinkedHashMap<String, Parent>();
-		/** the conditions that are true, one bit per condition, for each combination of the parents' states; the first parent changes fastest */
+		/** the guards that read it, one bit each */
+		long readBy;
+		/**
+		 * the guards whose conditions are true, one bit per guard, for each combination of the parents' states; the first parent changes
+		 * fastest. A guard that does not read the instance has the bit that leaves its value as it is: 0 for any, 1 for all
+		 */
 		long[] letters;
+
+		Instance(Map<String, String> entities) {
+			this.entities = entities;
+		}
+	}
+
+	/** What an arm reads. */
+	private static final class Reads {
+		/** the parents whose comparisons can be true; the others that the condition names never are */
+		final Set<String> names = new LinkedHashSet<String>();
+		/** the variables that tell the instances apart, those of each of these parents; null if there is no such parent */
+		Set<String> variables;
+		/** the value of a guard that reads no parent: that of its condition when no comparison is true */
+		boolean constant;
+		/** how many instances it reads, at least 1 */
+		int size = 1;
 	}
 
 	private final ChainInput input;
@@ -165,10 +197,16 @@ public final class ChainBuilder {
 	private final Map<LpdTree.Row, CountedRow> countedRows = new LinkedHashMap<LpdTree.Row, CountedRow>();
 	/** for each guard whose matches some row counts, the count from which on no row changes any more */
 	private final Map<Integer, Integer> caps = new TreeMap<Integer, Integer>();
-	private Set<String> varset;
+	/** the variables of all arms and parents: a condition cannot compare with one */
+	private final Set<String> variables = new TreeSet<String>();
+	/** for each guard, what it reads */
+	private final List<Reads> reads = new ArrayList<Reads>();
+	/** only for the tests: puts the instances in another order; null for the usual one */
+	private final Random shuffle;
 
-	private ChainBuilder(ChainInput input) {
+	private ChainBuilder(ChainInput input, Random shuffle) {
 		this.input = input;
+		this.shuffle = shuffle;
 	}
 
 	/**
@@ -192,12 +230,17 @@ public final class ChainBuilder {
 	 * @return the chain, or why there is none; never null
 	 */
 	public static Result build(LpdTree.Script script, ChainInput input, boolean evenIfNotSmaller) {
+		return build(script, input, evenIfNotSmaller, null);
+	}
+
+	/** As {@link #build(LpdTree.Script, ChainInput, boolean)}, with the instances in a random order: that must not change the node's table. */
+	static Result build(LpdTree.Script script, ChainInput input, boolean evenIfNotSmaller, Random shuffle) {
 		BigInteger tableCells = BigInteger.valueOf(input.states.size());
 		for (Parent parent : input.parents) {
 			tableCells = tableCells.multiply(BigInteger.valueOf(parent.states.size()));
 		}
 		try {
-			return new ChainBuilder(input).run(script, tableCells, evenIfNotSmaller);
+			return new ChainBuilder(input, shuffle).run(script, tableCells, evenIfNotSmaller);
 		} catch (NoChain e) {
 			return new Result(null, e.getMessage(), tableCells, null);
 		}
@@ -222,7 +265,7 @@ public final class ChainBuilder {
 		}
 		List<Instance> instances = instances();
 		for (Map.Entry<LpdTree.Row, CountedRow> row : countedRows.entrySet()) {
-			distributions(row.getKey(), row.getValue(), Math.max(1, instances.size()));
+			distributions(row.getKey(), row.getValue());
 		}
 		Automaton automaton = new Automaton(script.body, instances);
 
@@ -271,24 +314,20 @@ public final class ChainBuilder {
 	}
 
 	private static String key(Quantified guard) {
-		return guard.kind + " " + guard.head;
+		return guard.kind + " " + new TreeSet<String>(guard.varset) + " " + guard.head;
 	}
 
 	private void guard(Quantified guard) throws NoChain {
 		if (guard.kind != Kind.ANY && guard.kind != Kind.ALL) {
 			throw new NoChain("NeitherAnyNorAll", guard.kind);
 		}
-		Set<String> variables = new TreeSet<String>();
+		Set<String> own = new HashSet<String>();
 		for (String variable : guard.varset) {
-			if (!variables.add(variable)) { // in the case written: the compiler compares these names exactly
+			if (!own.add(variable)) { // in the case written: the compiler compares these names exactly
 				throw new NoChain("VariableTwice", variable);
 			}
 		}
-		if (varset == null) {
-			varset = variables;
-		} else if (!varset.equals(variables)) {
-			throw new NoChain("DifferentVariables", String.join(".", varset), String.join(".", variables));
-		}
+		variables.addAll(own);
 		if (!guardIndex.containsKey(key(guard))) {
 			guardIndex.put(key(guard), guards.size());
 			guards.add(guard);
@@ -318,10 +357,12 @@ public final class ChainBuilder {
 		scope.put(name, value);
 	}
 
-	/** Works out what a row gives for every count that it uses, from 1 to the number of instances, and where the counts stop to matter. */
-	private void distributions(LpdTree.Row row, CountedRow counted, int instances) throws NoChain {
+	/** Works out what a row gives for every count that it uses, from 1 to the instances of its arm, and where the counts stop to matter. */
+	private void distributions(LpdTree.Row row, CountedRow counted) throws NoChain {
 		int[] counts = new int[guards.size()];
-		Arrays.fill(counts, 1);
+		for (int i = 0; i < counts.length; i++) {
+			counts[i] = guards.get(i).kind == Kind.ALL ? reads.get(i).size : 1; // where an all is true, every instance matches
+		}
 		// once to see which counts it uses, whatever the values
 		Set<Integer> used = new TreeSet<Integer>();
 		List<Quantified> around = new ArrayList<Quantified>();
@@ -336,30 +377,31 @@ public final class ChainBuilder {
 			counted(entry.value, around, used);
 		}
 		counted.counted.addAll(used);
-		counted.size = instances;
+		counted.size = new int[used.size()];
 		int combinations = 1;
-		for (int i = 0; i < used.size(); i++) {
-			if (combinations > MAX_COUNTS / instances) {
+		for (int i = 0; i < counted.size.length; i++) {
+			counted.size[i] = reads.get(counted.counted.get(i)).size;
+			if (combinations > MAX_COUNTS / counted.size[i]) {
 				throw new NoChain("ManyCounts", MAX_COUNTS, row);
 			}
-			combinations *= instances;
+			combinations *= counted.size[i];
 		}
 		// The compiler checks every row once before it looks at the instances, when all counts are still 0, those of an all too. A row
 		// that is not valid then is refused for any number of instances. It is only a check: 0 is not one of the counts below.
-		row(row, counted.path, new int[guards.size()], 0);
+		row(row, counted.path, new int[guards.size()]);
 		counted.distribution = new int[combinations];
 		for (int k = 0; k < combinations; k++) {
 			int rest = k;
-			for (int guard : counted.counted) {
-				counts[guard] = 1 + rest % instances;
-				rest /= instances;
+			for (int i = 0; i < counted.size.length; i++) {
+				counts[counted.counted.get(i)] = 1 + rest % counted.size[i];
+				rest /= counted.size[i];
 			}
-			counted.distribution[k] = index(row(row, counted.path, counts, instances), counted.label);
+			counted.distribution[k] = index(row(row, counted.path, counts), counted.label);
 		}
 		counted.cap = new int[used.size()];
-		for (int i = 0, step = 1; i < counted.cap.length; i++, step *= instances) {
-			int cap = instances;
-			while (cap > 1 && sameBelow(counted.distribution, step, instances, cap)) {
+		for (int i = 0, step = 1; i < counted.cap.length; step *= counted.size[i++]) {
+			int cap = counted.size[i];
+			while (cap > 1 && sameBelow(counted.distribution, step, counted.size[i], cap)) {
 				cap--;
 			}
 			counted.cap[i] = cap;
@@ -419,11 +461,9 @@ public final class ChainBuilder {
 		/** the nearest first */
 		final List<Quantified> around = new ArrayList<Quantified>();
 		final int[] counts;
-		final int instances;
 
-		Scope(int[] counts, int instances) {
+		Scope(int[] counts) {
 			this.counts = counts;
-			this.instances = instances;
 		}
 
 		double count(LpdTree.Cardinality count) {
@@ -431,10 +471,7 @@ public final class ChainBuilder {
 				return input.parents.size(); // CARDINALITY() is the number of parents, named by the script or not
 			}
 			Quantified guard = clause(count, around);
-			if (guard == null) {
-				return 0;
-			}
-			return guard.kind == Kind.ALL ? instances : counts[guardIndex.get(key(guard))]; // where an all is true, every instance matches
+			return guard == null ? 0 : counts[guardIndex.get(key(guard))];
 		}
 	}
 
@@ -442,8 +479,8 @@ public final class ChainBuilder {
 	 * The distribution of a row for these counts, as the compiler fills it: the states that the row does not declare share what is left
 	 * of 1, and the column is normalized. A complete row that adds up to less than {@link #MIN_ROW_SUM} is refused, as there.
 	 */
-	private double[] row(LpdTree.Row row, List<LpdTree.Node> path, int[] counts, int instances) throws NoChain {
-		Scope scope = new Scope(counts, instances);
+	private double[] row(LpdTree.Row row, List<LpdTree.Node> path, int[] counts) throws NoChain {
+		Scope scope = new Scope(counts);
 		for (LpdTree.Node step : path) {
 			if (step instanceof Quantified) {
 				scope.around.add(0, (Quantified) step);
@@ -571,55 +608,140 @@ public final class ChainBuilder {
 
 	// ---------------------------------------------------------------- the instances
 
-	/** Sorts the parents that the script names by instance, and works out the letters of each. */
+	/** Finds out what each guard reads, sorts the parents by instance, and works out the letters of each instance. */
 	private List<Instance> instances() throws NoChain {
-		Set<String> ids = new LinkedHashSet<String>();
-		Set<String> parentNames = new LinkedHashSet<String>();
+		Map<String, List<Parent>> byName = new LinkedHashMap<String, List<Parent>>();
 		for (Parent parent : input.parents) {
-			parentNames.add(parent.name);
-			if (!ids.add(parent.id)) {
-				throw new NoChain("SameParent", parent.id);
+			if (!byName.containsKey(parent.name)) {
+				byName.put(parent.name, new ArrayList<Parent>());
 			}
+			byName.get(parent.name).add(parent);
+			variables.addAll(parent.instance.keySet());
+			variables.addAll(parent.own);
 		}
-		Set<String> named = new LinkedHashSet<String>();
-		for (LpdTree.Condition condition : conditions.values()) {
-			names(condition, parentNames, named);
+		Set<String> read = new HashSet<String>();
+		for (Quantified guard : guards) {
+			Reads one = reads(guard, byName);
+			reads.add(one);
+			read.addAll(one.names);
 		}
 		Set<String> inLowerCase = new HashSet<String>();
 		Map<Map<String, String>, Instance> byInstance = new LinkedHashMap<Map<String, String>, Instance>();
 		for (Parent parent : input.parents) {
-			Map<String, String> instance = new TreeMap<String, String>();
-			for (Map.Entry<String, String> argument : parent.instance.entrySet()) {
-				instance.put(argument.getKey(), argument.getValue());
+			if (!read.contains(parent.name)) {
+				continue; // no arm reads it, so no column depends on it
 			}
-			if (!named.contains(parent.name)) {
-				continue; // the script never reads it, so no column depends on it
-			}
-			if (instance.isEmpty()) {
-				throw new NoChain("NoInstance", parent.name);
-			}
-			if (!instance.keySet().equals(varset)) {
-				throw new NoChain("OtherVariables", parent.name, String.join(".", instance.keySet()), String.join(".", varset));
-			}
+			Map<String, String> instance = new TreeMap<String, String>(parent.instance);
 			if (!byInstance.containsKey(instance)) {
 				if (!inLowerCase.add(lower(instance.toString()))) {
 					throw new NoChain("OnlyCase", instance);
 				}
-				byInstance.put(instance, new Instance());
+				byInstance.put(instance, new Instance(instance));
 			}
 			if (byInstance.get(instance).parents.put(parent.name, parent) != null) {
 				throw new NoChain("TwoParents", parent.name, instance);
 			}
 		}
-		for (Map.Entry<Map<String, String>, Instance> entry : byInstance.entrySet()) {
-			for (String name : named) {
-				if (!entry.getValue().parents.containsKey(name)) {
-					throw new NoChain("MissingParent", entry.getKey(), name);
+		// the instances of one set of variables together: the others do not change what is known of them, so more links are alike
+		Map<Set<String>, List<Instance>> bySet = new LinkedHashMap<Set<String>, List<Instance>>();
+		for (Instance instance : byInstance.values()) {
+			Set<String> set = instance.entities.keySet();
+			if (!bySet.containsKey(set)) {
+				bySet.put(set, new ArrayList<Instance>());
+			}
+			bySet.get(set).add(instance);
+		}
+		for (int i = 0; i < reads.size(); i++) {
+			Reads one = reads.get(i);
+			if (one.variables != null) {
+				one.size = 0;
+				for (Instance instance : bySet.get(one.variables)) {
+					if (reads(one, instance)) {
+						instance.readBy |= 1L << i;
+						one.size++;
+					}
 				}
 			}
-			letters(entry.getValue());
 		}
-		return new ArrayList<Instance>(byInstance.values());
+		List<Instance> instances = new ArrayList<Instance>();
+		for (List<Instance> set : bySet.values()) {
+			for (Instance instance : set) {
+				letters(instance);
+				instances.add(instance);
+			}
+		}
+		if (shuffle != null) {
+			Collections.shuffle(instances, shuffle);
+		}
+		return instances;
+	}
+
+	/** @return whether an instance has the parents that a guard reads; false if it has none, a refusal if it has only some */
+	private static boolean reads(Reads guard, Instance instance) throws NoChain {
+		String missing = null;
+		int found = 0;
+		for (String name : guard.names) {
+			if (instance.parents.containsKey(name)) {
+				found++;
+			} else {
+				missing = name;
+			}
+		}
+		if (found > 0 && missing != null) {
+			throw new NoChain("MissingParent", instance.entities, missing);
+		}
+		return found > 0;
+	}
+
+	/** Finds out which of the parents that a condition names its arm reads; see the class comment. */
+	private Reads reads(Quantified guard, Map<String, List<Parent>> byName) throws NoChain {
+		Set<String> named = new LinkedHashSet<String>();
+		names(guard.head, byName, named);
+		Reads result = new Reads();
+		String first = null;
+		for (String name : named) {
+			if (!byName.containsKey(name)) {
+				continue; // no ground node
+			}
+			Set<String> free = null;
+			Set<String> all = null;
+			for (Parent parent : byName.get(name)) {
+				Set<String> variablesOfOne = new TreeSet<String>(parent.instance.keySet());
+				variablesOfOne.addAll(parent.own);
+				if (free == null) {
+					free = parent.instance.keySet();
+					all = variablesOfOne;
+				} else if (free.isEmpty() != parent.instance.isEmpty()) {
+					throw new NoChain("NoInstance", name);
+				} else if (!free.equals(parent.instance.keySet()) || !all.equals(variablesOfOne)) {
+					throw new NoChain("TwoSets", name, String.join(".", all), String.join(".", variablesOfOne));
+				}
+			}
+			if (!all.isEmpty() && Collections.disjoint(all, guard.varset)) {
+				for (String variable : guard.varset) {
+					if (containsInAnyCase(all, variable)) { // the compiler's two checks of this do not agree on the case
+						throw new NoChain("OtherVariables", name, String.join(".", all), String.join(".", guard.varset));
+					}
+				}
+				continue;
+			}
+			if (first == null) {
+				first = name;
+				result.variables = free;
+			} else if (!result.variables.equals(free)) {
+				throw new NoChain("DifferentVariables", first, variables(result.variables), name, variables(free));
+			}
+			result.names.add(name);
+		}
+		if (first == null && !input.parents.isEmpty()) { // without any parent the compiler takes no arm at all
+			result.constant = holds(guard.head, result.names, Collections.<String, String>emptyMap());
+		}
+		return result;
+	}
+
+	/** @return the variables that tell the instances of a parent apart, for a reason; a dash if there are none */
+	private static String variables(Set<String> variables) {
+		return variables.isEmpty() ? "-" : String.join(".", new TreeSet<String>(variables));
 	}
 
 	private static boolean containsInAnyCase(Set<String> names, String name) {
@@ -632,36 +754,51 @@ public final class ChainBuilder {
 	}
 
 	/** Adds the parents that a condition names, or refuses the condition. */
-	private void names(LpdTree.Condition condition, Set<String> parentNames, Set<String> out) throws NoChain {
+	private void names(LpdTree.Condition condition, Map<String, List<Parent>> byName, Set<String> out) throws NoChain {
 		if (condition instanceof LpdTree.And) {
 			for (LpdTree.Condition operand : ((LpdTree.And) condition).operands) {
-				names(operand, parentNames, out);
+				names(operand, byName, out);
 			}
 		} else if (condition instanceof LpdTree.Or) {
 			for (LpdTree.Condition operand : ((LpdTree.Or) condition).operands) {
-				names(operand, parentNames, out);
+				names(operand, byName, out);
 			}
 		} else if (condition instanceof LpdTree.Not) {
-			names(((LpdTree.Not) condition).operand, parentNames, out);
+			names(((LpdTree.Not) condition).operand, byName, out);
 		} else if (condition instanceof LpdTree.Compare) {
 			LpdTree.Compare compare = (LpdTree.Compare) condition;
 			String left = compare.left.name;
 			if (compare.op != LpdTree.Comparison.EQUAL) {
 				throw new NoChain("NotEqual", compare);
 			}
-			if (!input.parents.isEmpty() && !parentNames.contains(left)) {
+			boolean absent = !byName.containsKey(left);
+			if (absent && !input.parents.isEmpty() && !input.absent.containsKey(left)) {
 				throw new NoChain("NotAParent", compare.left);
 			}
-			if (compare.right.args != null || containsInAnyCase(parentNames, compare.right.name) || containsInAnyCase(varset, compare.right.name)) {
+			String right = compare.right.name;
+			if (compare.right.args != null || containsInAnyCase(byName.keySet(), right) || containsInAnyCase(input.absent.keySet(), right)
+					|| containsInAnyCase(variables, right)) {
 				throw new NoChain("NotAState", compare);
 			}
-			if (compare.left.args != null) {
-				Set<String> arguments = new TreeSet<String>();
-				for (String argument : compare.left.args) {
-					arguments.add(argument);
+			if (absent) {
+				if (compare.left.args != null) {
+					throw new NoChain("OtherArguments", compare.left); // nothing here says which it has
 				}
-				if (!arguments.equals(varset)) {
-					throw new NoChain("OtherArguments", compare.left);
+				if (input.absent.containsKey(left) && !input.absent.get(left).contains(right)) {
+					throw new NoChain("UnknownState", left, right);
+				}
+			} else {
+				for (Parent parent : byName.get(left)) {
+					if (compare.left.args != null) {
+						Set<String> arguments = new HashSet<String>(parent.instance.keySet());
+						arguments.addAll(parent.own);
+						if (!arguments.equals(new HashSet<String>(compare.left.args))) {
+							throw new NoChain("OtherArguments", compare.left);
+						}
+					}
+					if (!parent.states.contains(right)) {
+						throw new NoChain("UnknownState", left, right);
+					}
 				}
 			}
 			out.add(left);
@@ -687,41 +824,41 @@ public final class ChainBuilder {
 				states.put(parent.getKey(), values.get(rest % values.size()));
 				rest /= values.size();
 			}
-			long bit = 1;
-			for (LpdTree.Condition condition : conditions.values()) {
-				if (holds(condition, instance, states)) {
-					instance.letters[column] |= bit;
+			for (int i = 0; i < guards.size(); i++) {
+				boolean bit = (instance.readBy >> i & 1) == 1 ? holds(guards.get(i).head, reads.get(i).names, states) : guards.get(i).kind == Kind.ALL;
+				if (bit) {
+					instance.letters[column] |= 1L << i;
 				}
-				bit <<= 1;
 			}
 		}
 	}
 
-	private static boolean holds(LpdTree.Condition condition, Instance instance, Map<String, String> states) throws NoChain {
-		// every operand is looked at, so that a state that the parent does not have is refused wherever it is
+	/**
+	 * @param read the parents that the arm reads; a comparison with another one is not true
+	 * @param states the state of each parent of the instance
+	 */
+	private static boolean holds(LpdTree.Condition condition, Set<String> read, Map<String, String> states) {
 		if (condition instanceof LpdTree.And) {
-			boolean all = true;
 			for (LpdTree.Condition operand : ((LpdTree.And) condition).operands) {
-				all &= holds(operand, instance, states);
+				if (!holds(operand, read, states)) {
+					return false;
+				}
 			}
-			return all;
+			return true;
 		}
 		if (condition instanceof LpdTree.Or) {
-			boolean any = false;
 			for (LpdTree.Condition operand : ((LpdTree.Or) condition).operands) {
-				any |= holds(operand, instance, states);
+				if (holds(operand, read, states)) {
+					return true;
+				}
 			}
-			return any;
+			return false;
 		}
 		if (condition instanceof LpdTree.Not) {
-			return !holds(((LpdTree.Not) condition).operand, instance, states);
+			return !holds(((LpdTree.Not) condition).operand, read, states);
 		}
-		LpdTree.Compare compare = (LpdTree.Compare) condition; // names() let nothing else through
-		String parent = compare.left.name;
-		if (!instance.parents.get(parent).states.contains(compare.right.name)) {
-			throw new NoChain("UnknownState", compare.left.name, compare.right.name);
-		}
-		return states.get(parent).equals(compare.right.name);
+		LpdTree.Compare compare = (LpdTree.Compare) condition; // names() let nothing else through, and only states that the parent has
+		return read.contains(compare.left.name) && states.get(compare.left.name).equals(compare.right.name);
 	}
 
 	// ---------------------------------------------------------------- the chain
@@ -730,8 +867,6 @@ public final class ChainBuilder {
 	private final class Automaton {
 		private final LpdTree.Body script;
 		private final List<Instance> instances;
-		/** for each guard, the bit of its condition in a letter */
-		private final int[] conditionOf = new int[guards.size()];
 		/** the bits of the guards that are {@code all} */
 		private long allGuards;
 		/** the guards whose matches are counted: those that some row uses, if more than one match makes a difference */
@@ -758,9 +893,7 @@ public final class ChainBuilder {
 		Automaton(LpdTree.Body script, List<Instance> instances) throws NoChain {
 			this.script = script;
 			this.instances = instances;
-			List<String> heads = new ArrayList<String>(conditions.keySet());
 			for (int i = 0; i < guards.size(); i++) {
-				conditionOf[i] = heads.indexOf(guards.get(i).head.toString());
 				if (guards.get(i).kind == Kind.ALL) {
 					allGuards |= 1L << i;
 				}
@@ -796,24 +929,37 @@ public final class ChainBuilder {
 			result.add(bits);
 			for (int i = 0; i < counters.length; i++) {
 				// the count of a guard that is not true, or that cannot matter any more, is 0, so that no states differ by it alone
-				long matches = before.get(i + 1) + (letter >> conditionOf[counters[i]] & 1);
+				long matches = before.get(i + 1) + (letter >> counters[i] & 1);
 				result.add((bits >> counters[i] & 1) == 1 ? Math.min(matches, caps.get(counters[i])) : 0L);
 			}
 			return result;
 		}
 
-		/** A state with these guards true and nothing counted yet. */
-		private List<Long> uncounted(long bits) {
-			List<Long> result = new ArrayList<Long>(Collections.nCopies(counters.length + 1, 0L));
-			result.set(0, bits);
+		/**
+		 * Before the first instance no any is true and no all is false yet, but for the guards that read no instance: they have their value
+		 * already, and one match if it is true.
+		 */
+		private List<Long> start() {
+			long bits = 0;
+			for (int i = 0; i < guards.size(); i++) {
+				if (reads.get(i).variables == null ? reads.get(i).constant : guards.get(i).kind == Kind.ALL) {
+					bits |= 1L << i;
+				}
+			}
+			bits &= relevant(script, bits);
+			List<Long> result = new ArrayList<Long>();
+			result.add(bits);
+			for (int counter : counters) {
+				result.add(bits >> counter & 1);
+			}
 			return result;
 		}
 
 		private long nextGuards(long value, long letter) {
 			long result = 0;
-			for (int i = 0; i < conditionOf.length; i++) {
+			for (int i = 0; i < guards.size(); i++) {
 				boolean before = (value >> i & 1) == 1;
-				boolean now = (letter >> conditionOf[i] & 1) == 1;
+				boolean now = (letter >> i & 1) == 1;
 				if ((allGuards >> i & 1) == 1 ? before && now : before || now) {
 					result |= 1L << i;
 				}
@@ -850,7 +996,7 @@ public final class ChainBuilder {
 		}
 
 		private void explore(Set<Long> letters) throws NoChain {
-			List<Long> start = uncounted(allGuards & relevant(script, allGuards)); // before the first instance no any is true, and no all is false yet
+			List<Long> start = start();
 			values.add(start);
 			stateOf.put(start, 0);
 			for (int i = 0; i < values.size(); i++) {
@@ -898,7 +1044,7 @@ public final class ChainBuilder {
 
 		private int distribution(CountedRow row, List<Long> values) {
 			int index = 0;
-			for (int i = 0, step = 1; i < row.cap.length; i++, step *= row.size) {
+			for (int i = 0, step = 1; i < row.cap.length; step *= row.size[i++]) {
 				int guard = row.counted.get(i);
 				for (int k = 0; k < counters.length; k++) {
 					if (counters[k] == guard) {
@@ -1072,8 +1218,7 @@ public final class ChainBuilder {
 			int size = input.states.size();
 			double[] table = new double[size * last.size()];
 			for (int i = 0; i < last.size(); i++) {
-				List<Long> value = instances.isEmpty() ? uncounted(0) : values.get(member.get(last.get(i))); // with no instances any and all are both false
-				System.arraycopy(rows.get(decide(script, value)), 0, table, i * size, size);
+				System.arraycopy(rows.get(decide(script, values.get(member.get(last.get(i))))), 0, table, i * size, size);
 			}
 			List<String> parents = instances.isEmpty() ? Collections.<String>emptyList()
 					: Collections.singletonList("chain" + instances.size());
@@ -1085,7 +1230,12 @@ public final class ChainBuilder {
 			List<Long> letters = steps.get(i).kinds;
 			List<String> names = new ArrayList<String>();
 			for (long letter : letters) {
-				names.add(conditions.size() == 1 ? letter == 0 ? "no" : "yes" : "true" + trueConditions(letter));
+				String base = nameOf(instances.get(i), letter);
+				String name = base;
+				for (int k = 2; names.contains(name); k++) {
+					name = base + "_" + k; // the same condition can be true in one arm only, if another arm does not read all its parents
+				}
+				names.add(name);
 			}
 			long[] columns = instances.get(i).letters;
 			double[] table = new double[letters.size() * columns.length];
@@ -1095,15 +1245,34 @@ public final class ChainBuilder {
 			return new Node(Role.INSTANCE, "instance" + (i + 1), names, parents, table);
 		}
 
-		/** The numbers of the conditions that a letter makes true, from 1: {@code _1_3}, or {@code _none}. */
-		private String trueConditions(long letter) {
-			StringBuilder out = new StringBuilder();
-			for (int i = 0; i < conditions.size(); i++) {
-				if ((letter >> i & 1) == 1) {
-					out.append('_').append(i + 1);
+		/**
+		 * What a letter says about an instance: {@code yes} or {@code no} if it is read for one condition only, else the numbers of the
+		 * conditions that are true, from 1 in the order of the script: {@code true_1_3}, or {@code true_none}.
+		 */
+		private String nameOf(Instance instance, long letter) {
+			Set<String> read = new LinkedHashSet<String>();
+			Set<String> holds = new HashSet<String>();
+			for (int i = 0; i < guards.size(); i++) {
+				if ((instance.readBy >> i & 1) == 1) {
+					String condition = guards.get(i).head.toString();
+					read.add(condition);
+					if ((letter >> i & 1) == 1) {
+						holds.add(condition);
+					}
 				}
 			}
-			return out.length() == 0 ? "_none" : out.toString();
+			if (read.size() == 1) {
+				return holds.isEmpty() ? "no" : "yes";
+			}
+			StringBuilder out = new StringBuilder("true");
+			int number = 1;
+			for (String condition : conditions.keySet()) {
+				if (holds.contains(condition)) {
+					out.append('_').append(number);
+				}
+				number++;
+			}
+			return holds.isEmpty() ? "true_none" : out.toString();
 		}
 
 		/** Names each state of the chain after the row of the script that it leads to if no instance follows: {@code row1}, …. */

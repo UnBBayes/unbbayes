@@ -121,10 +121,11 @@ public final class CountingChains {
 				List<ChainInput.Parent> inputs = new ArrayList<ChainInput.Parent>();
 				for (int i = 0; i < parents.size(); i++) {
 					ResidentNode resident = parents.get(i).getResidentNode();
-					inputs.add(new ChainInput.Parent(String.valueOf(i), resident.getName(), states(resident), instance(node, parents.get(i))));
+					Naming naming = naming(node, parents.get(i));
+					inputs.add(new ChainInput.Parent(String.valueOf(i), resident.getName(), states(resident), naming.instance, naming.own));
 				}
-				ChainBuilder.Result result = ChainBuilder.build(script.getScript(), new ChainInput(states(node.getResidentNode()), inputs),
-						evenIfNotSmaller);
+				ChainBuilder.Result result = ChainBuilder.build(script.getScript(),
+						new ChainInput(states(node.getResidentNode()), inputs, absent(node.getResidentNode(), inputs)), evenIfNotSmaller);
 				reason = result.getReason();
 				if (result.getChain() != null) {
 					long largest = 0;
@@ -193,12 +194,37 @@ public final class CountingChains {
 		return parents;
 	}
 
+	/** @return the states of the parents that the model gives a node and that are not among its ground parents, by name */
+	private static Map<String, List<String>> absent(ResidentNode node, List<ChainInput.Parent> parents) {
+		Map<String, List<String>> absent = new LinkedHashMap<String, List<String>>();
+		for (Node parent : node.getParents()) {
+			ResidentNode resident = parent instanceof ResidentNode ? (ResidentNode) parent
+					: parent instanceof InputNode && ((InputNode) parent).getResidentNodePointer() != null
+							? ((InputNode) parent).getResidentNodePointer().getResidentNode() : null;
+			if (resident != null) {
+				absent.put(resident.getName(), states(resident));
+			}
+		}
+		for (ChainInput.Parent parent : parents) {
+			absent.remove(parent.name);
+		}
+		return absent;
+	}
+
 	private static List<String> states(ResidentNode resident) {
 		List<String> states = new ArrayList<String>();
 		for (Entity state : resident.getPossibleValueListIncludingEntityInstances()) {
 			states.add(state.getName());
 		}
 		return states;
+	}
+
+	/** How the compiler reads a parent in the child's MFrag. */
+	private static final class Naming {
+		/** the entity of each variable that is not the child's own */
+		final Map<String, String> instance = new LinkedHashMap<String, String>();
+		/** its other variables, which are the child's own too */
+		final Set<String> own = new LinkedHashSet<String>();
 	}
 
 	/**
@@ -208,13 +234,19 @@ public final class CountingChains {
 	 *         variables, or under none
 	 */
 	static Map<String, String> instance(SimpleSSBNNode child, SimpleSSBNNode parent) {
+		Naming naming = naming(child, parent);
+		return naming == null ? null : naming.instance;
+	}
+
+	/** @return as {@link #instance}, with the parent's other variables */
+	private static Naming naming(SimpleSSBNNode child, SimpleSSBNNode parent) {
 		Map<String, String> own = new HashMap<String, String>();
 		for (int i = 0; i < child.getOvArray().length; i++) {
 			own.put(child.getOvArray()[i].getName().toLowerCase(Locale.ROOT), child.getEntityArray()[i].getInstanceName());
 		}
-		Set<Map<String, String>> found = new LinkedHashSet<Map<String, String>>();
+		Naming found = null;
 		for (OrdinaryVariable[] variables : namings(parent, child.getResidentNode().getMFrag())) {
-			Map<String, String> instance = new LinkedHashMap<String, String>();
+			Naming naming = new Naming();
 			boolean possible = true;
 			for (int i = 0; i < variables.length; i++) {
 				String name = variables[i].getName();
@@ -223,17 +255,21 @@ public final class CountingChains {
 				if (ownEntity != null) {
 					// the compiler never reads a parent whose value of one of the child's variables is not the child's
 					possible &= ownEntity.equalsIgnoreCase(entity);
-				} else if (instance.containsKey(name)) {
+					naming.own.add(name);
+				} else if (naming.instance.containsKey(name)) {
 					return null; // Z(x, x): which of the two entities is x?
 				} else {
-					instance.put(name, entity);
+					naming.instance.put(name, entity);
 				}
 			}
 			if (possible) {
-				found.add(instance);
+				if (found != null && !(found.instance.equals(naming.instance) && found.own.equals(naming.own))) {
+					return null;
+				}
+				found = naming;
 			}
 		}
-		return found.size() == 1 ? found.iterator().next() : null;
+		return found;
 	}
 
 	/**

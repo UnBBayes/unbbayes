@@ -40,6 +40,19 @@ final class GroundNode {
 	 *        instance i all have the i-th entity
 	 */
 	GroundNode(ResidentNode resident, int n) throws Exception {
+		this(resident, n, null);
+	}
+
+	/**
+	 * @param resident the node whose script is compiled
+	 * @param entities for each variable that the node does not have, how many entities it has: a parent gets a ground node for every
+	 *        combination of the entities of its variables, so the instances over agt and those over agt and pln have entities in common
+	 */
+	GroundNode(ResidentNode resident, Map<String, Integer> entities) throws Exception {
+		this(resident, 0, entities);
+	}
+
+	private GroundNode(ResidentNode resident, int n, Map<String, Integer> entities) throws Exception {
 		this.resident = resident;
 		ProbabilisticNetwork net = new ProbabilisticNetwork("chain test");
 		child = node(net, resident);
@@ -48,6 +61,7 @@ final class GroundNode {
 			child.addArgument(value(variable, "own_" + variable.getName()));
 		}
 		List<ChainInput.Parent> parents = new ArrayList<ChainInput.Parent>();
+		Map<String, List<String>> absent = new LinkedHashMap<String, List<String>>();
 		for (Node parent : resident.getParents()) {
 			ResidentNode of = parent instanceof InputNode ? ((InputNode) parent).getResidentNodePointer().getResidentNode() : (ResidentNode) parent;
 			List<OrdinaryVariable> variables = new ArrayList<OrdinaryVariable>();
@@ -58,14 +72,32 @@ final class GroundNode {
 			} else {
 				variables.addAll(of.getOrdinaryVariableList());
 			}
-			boolean shared = own.containsAll(variables);
-			for (int i = 1; i <= (shared ? 1 : n); i++) {
+			int instances = own.containsAll(variables) ? 1 : n;
+			if (entities != null) {
+				instances = 1;
+				for (OrdinaryVariable variable : variables) {
+					instances *= own.contains(variable) ? 1 : entities.get(variable.getName());
+				}
+			}
+			if (instances == 0) {
+				absent.put(of.getName(), states(node(net, of)));
+			}
+			for (int i = 1; i <= instances; i++) {
+				int rest = i - 1;
+				Set<String> shared = new LinkedHashSet<String>();
 				SSBNNode ground = node(net, of);
 				Map<String, String> instance = new LinkedHashMap<String, String>();
 				List<OVInstance> arguments = new ArrayList<OVInstance>();
 				for (int a = 0; a < variables.size(); a++) {
 					OrdinaryVariable variable = variables.get(a);
-					String entity = own.contains(variable) ? "own_" + variable.getName() : "e" + i;
+					String entity = "e" + i;
+					if (own.contains(variable)) {
+						entity = "own_" + variable.getName();
+						shared.add(variable.getName());
+					} else if (entities != null) {
+						entity = variable.getName() + rest % entities.get(variable.getName());
+						rest /= entities.get(variable.getName());
+					}
 					arguments.add(value(variable, entity));
 					if (!own.contains(variable)) {
 						instance.put(variable.getName(), entity);
@@ -78,10 +110,13 @@ final class GroundNode {
 				String id = "parent" + (parents.size() + 1);
 				ground.getProbNode().setName(id);
 				child.addParent(ground, false);
-				parents.add(new ChainInput.Parent(id, of.getName(), states(ground), instance));
+				parents.add(new ChainInput.Parent(id, of.getName(), states(ground), instance, shared));
 			}
 		}
-		input = new ChainInput(states(child), parents);
+		for (ChainInput.Parent parent : parents) {
+			absent.remove(parent.name);
+		}
+		input = new ChainInput(states(child), parents, absent);
 	}
 
 	private static SSBNNode node(ProbabilisticNetwork net, ResidentNode resident) {
