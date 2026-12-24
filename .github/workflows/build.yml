@@ -160,6 +160,7 @@ jobs:
       # Each pom has its versions.txt number too (#2874): the frozen check reads what a tag released from its poms.
       # On a release branch or tag, and in a pull request into one, a section may also be the copy the branch got at
       # its cut (#3170): the check then asks GitHub for the merge base with main and fetches that one commit.
+      # Every release-note fragment (release-notes/) can be assembled (#2797).
       - name: Release notes agree with versions.txt
         env:
           GH_TOKEN: ${{ github.token }}
@@ -173,6 +174,8 @@ jobs:
             --target "$TARGET" --repo "$GITHUB_REPOSITORY"
           python3 -m unittest discover tools/release -p 'test_set_versions.py'
           python3 -m unittest discover tools/release -p 'test_notes_check.py'
+          python3 tools/release/fragments.py check
+          python3 -m unittest discover tools/release -p 'test_fragments.py'
 
       # Every module version that this release ships or an earlier one shipped has a RELEASE.txt section (#2319,
       # docs/design/versioning.md section 4). Only on release branches, release tags and pull requests into a

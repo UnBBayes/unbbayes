@@ -1154,10 +1154,6 @@ class FrozenPullRequestTest(unittest.TestCase):
         self.assertIn("plugins-v4.49.0-p1", errors[0])
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class CompareNotesTest(unittest.TestCase):
     """``--compare-notes`` and what ``--check-frozen-pr`` does with a section equal to the cut branch's (#3112).
 
@@ -1296,3 +1292,7 @@ class SbnLearningPinTest(unittest.TestCase):
         self.assertFalse(version.endswith("-SNAPSHOT"), version)
         major_minor = tuple(int(x) for x in version.split(".")[:2])
         self.assertGreaterEqual(major_minor, (1, 17), "SBN needs Learning 1.17.0 or later, with the EM fix (#2719)")
+
+
+if __name__ == "__main__":
+    unittest.main()

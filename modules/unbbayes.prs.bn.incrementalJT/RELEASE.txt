@@ -1,3 +1,13 @@
+UNBBAYES PLUGIN - INCREMENTAL JUNCTION TREE VERSION 1.0.6
+----------------------------
+Request IDs are GitHub issues of https://github.com/UnBBayes/unbbayes. Changes to tests, the build or the docs are not counted.
+Base: 1.0.5, released with v4.49.0.
+
+BUG LIST
+Number	Request ID	Summary
+1	2979		The README and the notes of 1.0.5 said that the plug-in is on Maven Central. It isn't: it comes as a ZIP on the GitHub releases page. The README now says so. The plug-in's code didn't change.
+
+
 UNBBAYES PLUGIN - INCREMENTAL JUNCTION TREE VERSION 1.0.5
 ----------------------------
 Published to Maven Central as org.unbbayes:unbbayes.prs.bn.incrementalJT:1.0.5, built on core 4.49.0 (#2060).
