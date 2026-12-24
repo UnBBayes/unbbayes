@@ -26,9 +26,9 @@ from scipy import sparse
 from scipy.sparse.csgraph import breadth_first_order, connected_components
 
 from .confirm import _best_one_set, _one_columns
-from .core import PRIOR_BDEU1, Path, Schema, Skeleton, Slot, _without_diagonal, candidate_slots, config_index, variants
+from .core import PRIOR_BDEU1, Path, Schema, Skeleton, _without_diagonal, config_index
 from .h5 import _Cached, _predict, _Rows
-from .learn import fitted_table, map_family
+from .learn import candidates, fitted_table, map_family
 from .relational import OWN, Loaded, RawDatabase, _classify, _is_missing, preprocess
 
 ROUNDS = 5
@@ -221,18 +221,11 @@ class Scored:
     learned_from: int  # how many rows the column was learned from
 
 
-def _candidates(data: Loaded, column: str) -> list[Slot]:
-    """What ``learn_theory`` lets a column read: the columns before it in the order, over at most two links."""
-    before = set(data.order[: data.order.index(column)])
-    slots = candidate_slots(data.schema, column, 2, allowed=before)
-    return [s for s in slots if variants(data.schema, s, frozenset(AGGREGATORS))]
-
-
 def learn_column(data: Loaded, g: _Cached, column: str, rows: np.ndarray, max_parents: int = 2):
     """One column learned on ``rows``: its features, its condition and its table."""
     a = data.schema.attr(column)
     y = data.values[column][rows]
-    slots = _candidates(data, column)
+    slots = candidates(data.schema, data.order, column, 2, frozenset(AGGREGATORS))
     if not slots:
         return (), None, fitted_table(y, a.r, [], [], prior=PRIOR_BDEU1)
     values = {**data.values, column: y}
@@ -282,7 +275,7 @@ def _one_row(data: Loaded, seen: _Seen, everything: _Cached, column: str, train,
     """The evaluation's ONE, which reads one linked row at a time, drawn at random. It draws once for each row of the
     table, so with the same seed the two calls below read the same rows, except that learning gets no hidden one."""
     a = data.schema.attr(column)
-    slots = _candidates(data, column)
+    slots = candidates(data.schema, data.order, column, 2, frozenset(AGGREGATORS))
     ytr, yte = data.values[column][train], data.values[column][test]
     if not slots:
         return np.log(fitted_table(ytr, a.r, [], [])[0, yte])
@@ -339,10 +332,27 @@ class Tested:
     rounds: list[Scored]
 
 
-def score_hidden_rows(
-    tables: Tables, seed: int = 0, max_parents: int = 2, on_round: Callable[[int, int], None] | None = None
-) -> dict[str, Tested]:
-    """Every column's rounds, in the learner's order. The groups are chosen before anything is learned."""
+@dataclass
+class Plan:
+    """What will be hidden, worked out before anything is learned. ``rounds``: the columns that are learned and scored in each
+    round, with their ways and known cells, and the groups that it hides."""
+
+    tested: dict[str, Tested]  # every column, in the learner's order; the rounds aren't in it yet
+    rounds: list[tuple[dict[str, tuple[Way, np.ndarray]], np.ndarray]]
+
+    def learnings(self, tables: Tables) -> dict[str, float]:
+        """How many times each column is learned while testing; from a part of the rows counts as that part."""
+        schema, skel = tables.whole.schema, tables.whole.skeleton
+        found = dict.fromkeys(self.tested, 0.0)
+        for columns, hide in self.rounds:
+            hidden = hidden_rows(schema, skel, next(iter(columns.values()))[0].groups, hide)
+            for c in columns:
+                found[c] += float(1 - hidden[schema.attr(c).etype].mean())
+        return found
+
+
+def plan(tables: Tables, seed: int = 0) -> Plan:
+    """Every column's groups, and which of them each round hides."""
     schema, skel = tables.whole.schema, tables.whole.skeleton
     made = groupings(schema, skel)
     of_table = {t: ways(schema, skel, made, t) for t in schema.types}
@@ -355,17 +365,28 @@ def score_hidden_rows(
         found[c] = Tested(way, len(of_table[t]) - 1, float(sizes.max() / sizes.sum()), [])
     # With a single group, there is nothing left to learn from
     testable = [c for c, x in found.items() if len(np.unique(x.way.of[known[c]])) > 1]
-    used = [g for g in made if any(found[c].way.groups is g for c in testable)]
-    of = sum(min(ROUNDS, g.n) for g in used)
-    k = 0
-    for g in used:
-        fold = np.empty(g.n, int)
-        fold[np.random.default_rng(seed).permutation(g.n)] = np.arange(g.n) % ROUNDS
+    rounds = []
+    for g in made:
         columns = {c: (found[c].way, known[c]) for c in testable if found[c].way.groups is g}
-        for r in range(min(ROUNDS, g.n)):
-            k += 1
-            if on_round:
-                on_round(k, of)
-            for c, scored in one_round(tables, columns, fold == r, seed, max_parents).items():
-                found[c].rounds.append(scored)
-    return found
+        if columns:
+            fold = np.empty(g.n, int)
+            fold[np.random.default_rng(seed).permutation(g.n)] = np.arange(g.n) % ROUNDS
+            rounds += [(columns, fold == r) for r in range(min(ROUNDS, g.n))]
+    return Plan(found, rounds)
+
+
+def score_hidden_rows(
+    tables: Tables,
+    seed: int = 0,
+    max_parents: int = 2,
+    on_round: Callable[[int, int], None] | None = None,
+    planned: Plan | None = None,
+) -> dict[str, Tested]:
+    """Every column's rounds, in the learner's order. ``on_round`` gets the number of the round that begins, and of how many."""
+    planned = planned or plan(tables, seed)
+    for k, (columns, hide) in enumerate(planned.rounds, 1):
+        if on_round:
+            on_round(k, len(planned.rounds))
+        for c, scored in one_round(tables, columns, hide, seed, max_parents).items():
+            planned.tested[c].rounds.append(scored)
+    return planned.tested

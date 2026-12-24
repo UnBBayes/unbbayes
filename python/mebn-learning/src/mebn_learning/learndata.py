@@ -1,6 +1,7 @@
 """``learn-data``: a model from a user's own tables, tested on hidden rows, in one command (#3014, docs/learn-data.md).
 
-Steps: **check** the tables and the user's choices, as ``check-data`` does; write the kept rows (**import**); **test**: learn without some
+Steps: **check** the tables and the user's choices, as ``check-data`` does; say how long it will take (**estimate**), and ask
+when that passes a limit; write the kept rows (**import**); **test**: learn without some
 of the rows and predict them (``heldout.py``); **learn** the model that is saved, on all the rows; **export** it for UnBBayes;
 **report**. The window computes no measure of its own: what it shows is in ``report.json``.
 
@@ -11,12 +12,14 @@ rows the model hasn't seen.
 from __future__ import annotations
 
 import json
+import time
+from dataclasses import dataclass
 from pathlib import Path
 from typing import TextIO
 
 import numpy as np
 
-from . import __version__, heldout, mtheory
+from . import __version__, estimate, heldout, mtheory
 from .e2e import (
     InputError,
     JavaRunner,
@@ -45,6 +48,15 @@ class NotReadyError(InputError):
     """The tables have something left to settle: ``check-data`` lists it."""
 
     reason = NOT_READY
+
+
+@dataclass(frozen=True)
+class Limits:
+    """When to ask before learning (docs/estimate.md), and whether the answer was given in advance."""
+
+    minutes: float = estimate.MINUTES
+    memory: float = estimate.MEMORY_SHARE
+    go_ahead: bool = False
 
 
 # --- the report ------------------------------------------------------------------------------------------------------
@@ -257,15 +269,64 @@ def run(
     java: str | None = None,
     runner: JavaRunner | None = None,
     events: TextIO | None = None,
+    limits: Limits = Limits(),
 ) -> int:
     """Learn from ``source`` into the new or empty folder ``out`` and return the exit code: 0 done, 2 for what the user can
-    settle (the tables, a choice, Java), 3 when a file can't be written, 4 when a step fails."""
+    settle (the tables, a choice, Java), 3 when a file can't be written, 4 when a step fails, 5 when it would pass a limit and
+    nobody said to go ahead."""
     progress = Progress(events)
     given = (Path(source), Path(out), choices, seed, max_parents, min_support, classpath, java, runner)
-    return guarded(progress, lambda: _steps(*given, Steps(progress, OUTPUTS)))
+    return guarded(progress, lambda: _steps(*given, limits, events is None, Steps(progress, OUTPUTS)))
 
 
-def _steps(source, out, choices, seed, max_parents, min_support, classpath, java, runner, steps) -> str:
+def _agreed(
+    tables: heldout.Tables, planned: heldout.Plan, max_parents: int, limits: Limits, terminal: bool, steps
+) -> dict:
+    """The step ``estimate``: the time of all the learnings, those of the test and the last one, and the question if that or
+    the memory passes a limit. Raises :class:`estimate.NotAgreedError`."""
+    data = tables.whole
+    times = {c: 1 + n for c, n in planned.learnings(tables).items()}
+    memory = estimate.computer_memory()
+
+    def measure(most: float | None) -> dict:
+        est = estimate.estimate(
+            data.schema,
+            data.order,
+            data.skeleton,
+            data.values,
+            max_parents,
+            aggregators=AGGREGATORS,
+            learnings=times,
+            most_bytes=most,
+        )
+        if est["parents"][str(max_parents)]["seconds"] is not None:
+            # Each round also prepares the tables again, which takes longer than learning when there are many rows
+            t = time.perf_counter()
+            tables.seen_by_learning({x: np.zeros(n, bool) for x, n in data.skeleton.n.items()})
+            est["prepare"] = len(planned.rounds) * (time.perf_counter() - t)
+            for e in est["parents"].values():
+                e["seconds"] += est["prepare"]
+        return est
+
+    with steps.progress.step("estimate") as detail:
+        est = measure(None if limits.go_ahead or memory is None else limits.memory * memory)
+        over = estimate.over(est, memory, limits.minutes, limits.memory)
+        detail.update({k: est[k] for k in ("max_parents", "learnings", "parents")}, over=over)
+    for k, e in est["parents"].items():
+        print(f"With {k} parents: {estimate.words(e)}", flush=True)
+    while over and not limits.go_ahead:
+        if not estimate.asked(est, memory, over, limits.minutes, limits.memory, terminal):
+            raise estimate.NotAgreedError
+        if est["parents"][str(max_parents)]["seconds"] is not None:
+            break
+        est = measure(None)  # the memory is fine: now the time can be measured
+        over = [x for x in estimate.over(est, memory, limits.minutes, limits.memory) if x == estimate.TIME]
+    return est
+
+
+def _steps(
+    source, out, choices, seed, max_parents, min_support, classpath, java, runner, limits, terminal, steps
+) -> str:
     from . import owndata
     from .learn import learn_theory
     from .report import render_report
@@ -295,16 +356,25 @@ def _steps(source, out, choices, seed, max_parents, min_support, classpath, java
             "rows_left_out": sum(t["left_out"] for t in done.report["tables"] if t.get("left_out")),
             "links_not_used": [f"{k['table']}.{'+'.join(k['columns'])}" for k in done.report["links"] if not k["used"]],
         }
-        steps.open(out, {"command": "learn-data", "version": __version__, "settings": settings, "java_side": java_side})
         data = done.loaded
+        tables = heldout.Tables(done.db, done.links, data)
+        planned = heldout.plan(tables, seed)
         detail.update(tables=len(data.schema.types), rows=sum(data.skeleton.n.values()), columns=len(data.order))
+    est = _agreed(tables, planned, max_parents, limits, terminal, steps)
+    seconds = est["parents"][str(max_parents)]["seconds"]
+    # Only now, so that a "no" leaves no folder behind
+    steps.open(out, {"command": "learn-data", "version": __version__, "settings": settings, "java_side": java_side})
     with steps.step("import"):
         owndata.write_check(done, out / "check")
     with steps.step("test") as detail:
-        tables = heldout.Tables(done.db, done.links, data)
-        found = heldout.score_hidden_rows(
-            tables, seed, max_parents, lambda k, of: steps.progress.update(round=k, of=of)
-        )
+        start = time.perf_counter()
+
+        def on_round(k: int, of: int) -> None:
+            """The rounds that are done say how long the others take, and before the first one, the estimate does."""
+            left = (time.perf_counter() - start) / (k - 1) * (of - k + 1) if k > 1 else seconds
+            steps.progress.update(round=k, of=of, seconds_left=round(left, 3))
+
+        found = heldout.score_hidden_rows(tables, seed, max_parents, on_round, planned)
         tested = scores(tables, found)
         _write_json(out / "scores.json", tested)
     learned = out / "learned"

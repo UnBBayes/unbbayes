@@ -13,6 +13,8 @@ them ([#3017](https://github.com/UnBBayes/unbbayes/issues/3017)); any other prog
 {"v": 1, "event": "run", "state": "failed", "step": "check", "exit": 2, "reason": "java-not-found"}
 ```
 
+`mebn-learning learn` has `--progress json` too, with the steps `estimate` and `learn`. It has no run folder, so its events are only shown.
+
 Standard error also has the program's messages for people. A line that isn't a JSON object with `"v": 1` is one of them.
 
 ## The steps
@@ -26,18 +28,20 @@ a `detail`. In a run that was continued, a step that was already finished gives 
 | `copy` | – |
 | `sample` | `ground_nodes`, `sampled_nodes` |
 | `import` | `tables`, `rows`, `columns` |
-| `learn` | `arcs` |
+| `estimate` (in `learn` and `learn-data`) | `max_parents`, `learnings`, `over` (the limits that would be passed: `time`, `memory`) and `parents`: for `2`, `3` and the chosen number, the `sets`, `seconds` and `bytes`. `seconds` is `null` when the memory is over its limit, because nothing is timed then ([estimate.md](estimate.md)) |
+| `learn` | `arcs`. While the command `learn` runs: `column`, `of`, `seconds_left` |
 | `export` | – |
 | `record` | – |
 | `compare` | `recovered` arcs, `of` the original's arcs that can be learned. While it runs: `question`, `of` |
 
-`learn-data` has six steps:
+`learn-data` has seven steps:
 
 | step | `detail` when done |
 |---|---|
 | `check` (your tables, the choices and Java) | `tables`, `rows`, `columns` |
+| `estimate` | as in `learn`; `learnings` has a number for each column: once for the saved model, and the parts of the rows that the rounds learn from |
 | `import` | – |
-| `test` | –. While it runs: `round`, `of` |
+| `test` | –. While it runs: `round`, `of`, `seconds_left` |
 | `learn` | `arcs` |
 | `export` | – |
 | `report` | `better`, the number of columns that are predicted better |
@@ -62,6 +66,7 @@ going. A line cut short by a kill stays, so skip what isn't a JSON object.
 | `not-ready` | `learn-data` only: your tables have something to settle first; the message lists it |
 | `cannot-continue` | the folder's run isn't the same one, a file of it was changed, or it has no `state.json`; nothing in the folder changed |
 | `cannot-write` | a file of the run can't be written, or can't be read back |
+| `over-limit` | learning would pass a limit of time or memory (`over` in the step `estimate`), and nobody said to go ahead. Exit code 5; `--go-ahead` gives the answer in advance |
 | `step-failed` | the step failed; if it is a Java step, its log is in `logs/` |
 | `unexpected-error` | a defect in the program; the exit code is 1 |
 

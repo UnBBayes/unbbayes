@@ -26,11 +26,12 @@ wrote my-run (report.md, report.json, learned/learned.ubf)
 | `--max-parents` | 2 (the default) or 3. 3 can predict better, but makes bigger tables |
 | `--seed` | which rows are hidden in each round (default 0). The same seed gives the same report |
 | `--min-support` | mark table rows learned from fewer cases (default 20) |
+| `--limit-minutes`, `--limit-memory`, `--go-ahead` | when to ask before a long run, and the answer in advance ([how](estimate.md#the-limits)) |
 | `--progress json` | also write the progress to standard error |
 | `--classpath`, `--java` | as for [`export`](export-mtheory.md) |
 
 The exit code is 0 when it's done, 2 for something you can settle, such as a repeated key or a missing Java, 3 when a file can't
-be written and 4 when a step fails. `<run>` must be a new or empty folder.
+be written, 4 when a step fails and 5 when it would take longer or need more memory than the limit and nobody said to go ahead. `<run>` must be a new or empty folder.
 
 ## How it is tested
 

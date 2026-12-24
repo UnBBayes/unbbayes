@@ -33,7 +33,7 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import TextIO
 
-from . import __version__, bridge, mtheory
+from . import __version__, bridge, estimate, mtheory
 from .core import PRIOR_BDEU1
 from .progress import (
     BAD_INPUT,
@@ -41,6 +41,7 @@ from .progress import (
     CANNOT_WRITE,
     JAVA_NOT_FOUND,
     JAVA_SIDE_MISSING,
+    OVER_LIMIT,
     STEP_FAILED,
     UNEXPECTED,
     Cancelled,
@@ -512,6 +513,8 @@ def guarded(progress: Progress, work: Callable[[], str]) -> int:
         code, reason = _say(EXIT_INPUT, e), JAVA_SIDE_MISSING
     except StepError as e:
         code, reason = _say(EXIT_STEP, e), STEP_FAILED
+    except estimate.NotAgreedError:
+        code, reason = estimate.EXIT_ASK, OVER_LIMIT
     except OSError as e:
         code, reason = _say(EXIT_WRITE, f"cannot read or write a file of the run: {e}"), CANNOT_WRITE
     except BaseException:

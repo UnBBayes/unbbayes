@@ -29,6 +29,7 @@ BAD_INPUT = "bad-input"
 CANNOT_WRITE = "cannot-write"
 CANNOT_CONTINUE = "cannot-continue"
 STEP_FAILED = "step-failed"
+OVER_LIMIT = "over-limit"
 UNEXPECTED = "unexpected-error"
 
 

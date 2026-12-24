@@ -49,6 +49,7 @@ public final class CoreMockups {
 			s.put("14-beliefs-menus", CoreLargeMockups::menus);
 			s.put("15-model-menus", CoreLargeMockups::fileMenu);
 			CoreStatesMockups.add(s);
+			s.put("27-bars-or-shape", CoreLargeMockups::nodeMenu);
 			s.forEach((k, v) -> {
 				if (only == null || k.contains(only)) {
 					DesignKit.paint(v.get(), k.contains("small") ? W / 2 : W, k.contains("small") ? H / 2 : H, new File(a[0], k + ".png"));

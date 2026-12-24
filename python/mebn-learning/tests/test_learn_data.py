@@ -10,7 +10,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from mebn_learning import cli, heldout, learndata
+from mebn_learning import cli, estimate, heldout, learndata
 from mebn_learning.core import Grounder, Skeleton, candidate_slots
 from mebn_learning.heldout import BETTER, NO_BETTER, NOT_CLEAR, UNTESTED, WORSE, Gain, Tables
 from mebn_learning.owndata import check_data
@@ -187,7 +187,7 @@ def test_learning_sees_no_hidden_cell(tmp_path):
             t = data.schema.attr(c).etype
             rows = np.flatnonzero(~hidden[t])
             feats, gate, table = heldout.learn_column(data, seen, c, rows)
-            slots = heldout._candidates(data, c)
+            slots = heldout.candidates(data.schema, data.order, c, 2, frozenset(heldout.AGGREGATORS))
             one = heldout._one_columns(np.random.default_rng(0), seen, t, slots, data.values)[0] if slots else []
             out.append((c, data.labels[c], str(feats), str(gate), table.tolist(), [x[rows].tolist() for x in one]))
         return out
@@ -393,7 +393,11 @@ def test_a_whole_run(tmp_path, capsys):
         assert word not in text
     events = [json.loads(x) for x in (out / "events.jsonl").read_text().splitlines()]
     steps = [e["step"] for e in events if e.get("state") == "done" and "step" in e]
-    assert steps == ["check", "import", "test", "learn", "export", "report"]
+    assert steps == ["check", "estimate", "import", "test", "learn", "export", "report"]
+    est = next(e["detail"] for e in events if e.get("step") == "estimate" and e["state"] == "done")
+    assert est["over"] == [] and all(4 < n < 6 for n in est["learnings"].values())  # the last one, and five from 80%
+    rounds = [e["detail"] for e in events if e.get("step") == "test" and "round" in e.get("detail", {})]
+    assert [r["round"] for r in rounds] == [1, 2, 3, 4, 5] and all(r["seconds_left"] > 0 for r in rounds)
     # The folder has a run now, so it isn't written over
     before = {p: p.read_bytes() for p in out.rglob("*") if p.is_file()}
     assert learndata.run(PICTURES / "vehicle-60", out, runner=exported) == 2
@@ -414,6 +418,34 @@ def test_tables_with_something_to_settle_stop_the_run(tmp_path, capsys):
     said = capsys.readouterr().err
     assert code == 2 and "TO SETTLE" in said and '"not-ready"' in said
     assert not out.exists()
+
+
+def test_it_asks_before_a_long_run(tmp_path, capsys):
+    """Nobody is at a terminal here, so it stops, and leaves no folder behind."""
+    source, out = str(PICTURES / "vehicle-60"), tmp_path / "run"
+    limits = learndata.Limits(minutes=1e-9)
+    assert learndata.run(source, out, runner=exported, limits=limits) == estimate.EXIT_ASK
+    said = capsys.readouterr()
+    assert "With 3 parents: " in said.out and "add --go-ahead" in said.err and not out.exists()
+    limits = learndata.Limits(minutes=1e-9, go_ahead=True)
+    assert learndata.run(source, out, runner=exported, limits=limits) == 0
+
+
+def test_the_estimate_counts_the_learnings_of_the_rounds(tmp_path):
+    """Flights are tested on 5 rounds of airports, planes on 5 of their own. More rows are hidden by a second link."""
+    tables = loaded(flights(tmp_path / "flights"))
+    planned = heldout.plan(tables)
+    assert len(planned.rounds) == 10
+    n = planned.learnings(tables)
+    assert n["Airport.Weather"] == n["Plane.Size"] == pytest.approx(4)
+    assert 3 < n["Flight.Late"] == n["Flight.Full"] < 3.5  # 0.8 * 0.8 of the rows, five times
+    data = tables.whole
+    of = [data.schema, data.order, data.skeleton, data.values]
+    est = estimate.estimate(*of, learnings=n)
+    want = sum(n[c["column"]] * c["parents"]["2"]["seconds"] for c in est["columns"])
+    assert est["parents"]["2"]["seconds"] == pytest.approx(want)
+    scored = heldout.score_hidden_rows(tables, planned=planned)
+    assert sum(scored["Flight.Late"].rounds[r].learned_from for r in range(5)) / 240 == pytest.approx(n["Flight.Late"])
 
 
 def test_a_table_where_all_rows_are_linked_is_untested(tmp_path):
