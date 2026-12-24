@@ -4,14 +4,22 @@ Request IDs are GitHub issues of https://github.com/UnBBayes/unbbayes.
 
 FEATURE LIST
 Number	Request ID	Summary
+1	2905		File > Open Example lists the networks that come with UnBBayes and with each plug-in, with a search. While nothing is open, the main window offers a new network, Open and three examples. An example opens as a copy: Save asks where to keep it, and the example itself is never changed.
+2	627		Influence diagrams: the action expected_utilities, which the MCP server also gets in its next release, has a new field, bestPlan. While a decision is open, it says what follows if the best choice is made: the probabilities of later results, and the best choice of a later decision for each result. It names the decisions whose best choice the numbers assume. A tie gives no numbers for what follows.
+3	2908		Closing a network with unsaved changes, and quitting UnBBayes, now ask first. Closing offers Save, Don't save and Cancel; quitting lists every changed network, each with a box to save it. When a file format can't keep a change, the question names what would be lost and offers Save as. The MEBN editor doesn't ask yet (3068).
 
 BUG LIST
 Number	Request ID	Summary
 1	2940		UnBBayes Assistant: if a model service redirects a message to another address, the message is no longer sent there. The assistant names the address, so you can choose it in Settings if you trust it. A redirect within the same server is still followed.
 2	2930		UnBBayes Assistant: when the settings can't be saved, the setup screen says so, instead of "Could not save the conversation"; and while the assistant works, the panel says "Thinking..." instead of "Model thinking".
+3	2905		Save and Save as ask before they replace another file. Cancelling Save as keeps the window's file; the window used to forget it.
+4	2959		For plug-ins: a network canvas (GraphPane) can be used in a window that isn't a NetworkWindow. Adding a node, or going back to the selection tool, failed there with a NullPointerException, because the canvas looked for that window's toolbar. Nothing changes in UnBBayes' own windows.
 
 API CHANGES (source and binary)
 Number	Request ID	Summary
+1	2905		FileHistoryController gains getDocumentsDirectory(). A plug-in can list its examples in an examples.json beside the files (docs/developer/plugins.md). Additions only.
+2	627		New public class unbbayes.prs.id.BestPlan (BestPlan.of(net)). TreeVariable gains getVectorFinding(). Additions only.
+3	2908		UnBBayesModule gains hasUnsavedChanges(), false by default. A plug-in module that overrides it is asked about too on closing and quitting. Addition only.
 
 UNBBAYES VERSION 4.51.1
 -----------------------------
