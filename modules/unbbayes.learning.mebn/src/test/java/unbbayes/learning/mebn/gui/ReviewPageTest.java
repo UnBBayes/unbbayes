@@ -6,6 +6,7 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
 
 import java.awt.Component;
 import java.awt.Container;
@@ -200,7 +201,7 @@ public class ReviewPageTest {
 		String panel = panelOf(say, arc);
 		has(panel, "What it looks at", "Support in your data: 1.00", "Given the column order you chose. It shows dependence, not cause.", "On hidden rows: it helps",
 				"Its own gain is 0.14 (0.08 to 0.20). Found in 20 of 20 random halves of Machine.", "Another column could sometimes take this arc's place.",
-				"Stopped, with a Temperature over 71.6 in", "at least one|29%|71%|313|none|91%|9%|87", "A Machine with no Reading counts as “none”.", "Remove this arc",
+				"Stopped, with a Temperature over 71.6 in", "at least one|29%|71%|313|none|91%|9%|87", "Machine rows with no Reading count as “none”.", "Remove this arc",
 				"Temperature gives the answer away…");
 		assertFalse("one parent: the table is all there", panel.contains("All "));
 	}
@@ -675,6 +676,35 @@ public class ReviewPageTest {
 		assertArrayEquals("nothing half written is left", new String[] { "Fábrica 1.ubf", "F_brica 1.owl" }, sorted(saved.getParentFile().list()));
 		assertEquals("% header\nVersion=0.04\nPrOwl=\"F_brica 1.owl\"\n\nMTheory=learned\n", read(saved));
 		assertEquals("the ontology", read(new File(saved.getParentFile(), "F_brica 1.owl")));
+	}
+
+	/** From the review of #3749: a model whose second file can't be written leaves the old model as it was, not half of each. */
+	@Test
+	public void aModelThatCannotBeSavedLeavesTheOldOne() throws Exception {
+		File dir = tmp.newFolder("old");
+		File owl = new File(dir, "m.owl"), ubf = new File(dir, "m.ubf");
+		write(dir, "m.owl", "old ontology");
+		write(dir, "m.ubf", "old model");
+		try {
+			ModelSaver.put(new File[] { owl, ubf }, new byte[][] { { 1, 2 }, null }); // the second one can't be written
+			fail("it was saved");
+		} catch (NullPointerException e) {
+			// as a full disk would stop it
+		}
+		assertEquals("old ontology", read(owl));
+		assertEquals("old model", read(ubf));
+		assertArrayEquals("nothing half written is left", new String[] { "m.ubf", "m.owl" }, sorted(dir.list()));
+	}
+
+	/** From the review of #3749: an .owl on its own, perhaps another model's, isn't replaced without a question either. */
+	@Test
+	public void bothFilesOfAModelAreAskedAbout() throws Exception {
+		File dir = tmp.newFolder("there"), ubf = new File(dir, "Fábrica.ubf"), owl = new File(dir, "F_brica.owl");
+		assertNull(ModelSaver.replaced(ubf));
+		assertTrue(owl.createNewFile());
+		assertEquals(owl, ModelSaver.replaced(ubf));
+		assertTrue(ubf.createNewFile());
+		assertEquals(ubf, ModelSaver.replaced(ubf));
 	}
 
 	private static String[] sorted(String[] names) {

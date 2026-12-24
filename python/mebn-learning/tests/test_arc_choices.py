@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+import shutil
+from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
@@ -167,6 +169,30 @@ def test_a_path_to_another_column_of_the_same_rows_is_not_an_equal_path(tmp_path
     }
 
 
+def test_every_other_path_is_named_when_there_are_several(tmp_path):
+    folder = tables(tmp_path / "tables")
+    lines = (folder / "Report.csv").read_text().splitlines()
+    at = lines[0].split(",").index("region")
+    # a third way from a report to the same region
+    (folder / "Report.csv").write_text(
+        "\n".join([lines[0] + ",place", *(f"{x},{x.split(',')[at]}" for x in lines[1:])])
+    )
+    spec = json.loads((folder / "database.json").read_text())
+    spec["foreign_keys"].append({"table": "Report", "columns": ["place"], "references": "Region"})
+    (folder / "database.json").write_text(json.dumps(spec))
+    done = owndata.check_data(folder)
+    path = [{"fk": "Report.region", "fwd": True}]
+    family = {"arcs": [{"attr": "Region.Terrain", "path": path, "probability": 0.25}]}
+    family["map"] = {"features": [{"attr": "Region.Terrain", "path": path}]}
+    t = heldout.Tables(done.db, done.links, done.loaded)
+    ((key, said),) = learndata.arc_supports(t, {"families": {"Report.Seen": family}}).items()
+    assert sorted(said["same_rows"]) == [["Report.object", "Object.region"], ["Report.place"]]
+    line = learndata._equal_paths([{"child": key[0], "parent": key[1], "links": list(key[2]), **said}])[-1]
+    assert "the model has it, over Report.region." in line
+    other = line.split("It could also go ")[1].rstrip(".").split("; or ")
+    assert sorted(other) == ["over Report.object and Object.region", "over Report.place"]
+
+
 @pytest.mark.parametrize(
     "arc, said",
     [
@@ -183,6 +209,7 @@ def test_a_path_to_another_column_of_the_same_rows_is_not_an_equal_path(tmp_path
             {"child": "Object.Size", "parent": "Object.Kind", "links": [], "choice": "use"},
             "no other path leads every row to the same rows",
         ),
+        (TERRAIN | {"choice": "remove", "same_rows": ["Object.region"]}, "'same_rows' isn't a list of paths"),
         (TERRAIN | {"choice": "turn"}, "'choice' is one of remove, use"),
         ({"child": "Object.Kind", "choice": "remove"}, "arc 1 needs 'child', 'parent' and 'links'"),
     ],
@@ -199,6 +226,79 @@ def test_two_choices_about_one_arc_are_refused(source, tmp_path):
     ways = (["Report.region"], ["Report.object", "Object.region"])
     choices = choose(tmp_path, arcs=[SIZE | {"links": x, "choice": "use"} for x in ways])
     assert learndata.run(source, tmp_path / "run", runner=exported, choices=choices) == 2
+
+
+WAYS = [["Report.region"], ["Report.object", "Object.region"]]
+
+
+def another_region(source: Path, folder: Path) -> Path:
+    """The same tables, but one report names another region than its object's, so the two ways to a region aren't equal any more."""
+    shutil.copytree(source, folder)
+    lines = (folder / "Report.csv").read_text().splitlines()
+    at, cells = lines[0].split(",").index("region"), lines[1].split(",")
+    cells[at] = "r1" if cells[at] != "r1" else "r2"
+    (folder / "Report.csv").write_text("\n".join([lines[0], ",".join(cells), *lines[2:]]))
+    return folder
+
+
+def test_a_path_that_has_no_equal_one_any_more_stops_no_run(source, tmp_path):
+    """The user chose between equal paths, and then a row changed. The file is the window's, with the paths that were equal."""
+    now = another_region(source, tmp_path / "now")
+    chosen = SIZE | {"links": WAYS[0], "choice": "use", "same_rows": [WAYS[1]]}
+    r, plain = run(now, tmp_path / "run", chosen), run(now, tmp_path / "plain")
+    assert r["families"] == plain["families"]
+    assert (plain["report"]["test_uses"], r["report"]["test_uses"]) == (1, 1), (
+        "a choice that says nothing is no other use"
+    )
+    assert r["report"]["arc_choices"] == [chosen | {"not_used": "one path"}]
+    text = (r["out"] / "report.md").read_text()
+    assert "**No longer a choice:** Region.Terrain → Report.Seen, over Report.region." in text
+    assert "Path chosen" not in text
+    # The rows are corrected, and the run's own file is given back: the choice holds again
+    again = tmp_path / "again"
+    assert learndata.run(source, again, runner=exported, choices=r["out"] / "check/choices.json") == 0
+    assert "**Path chosen:** Region.Terrain → Report.Seen, over Report.region." in (again / "report.md").read_text()
+
+
+def test_two_removed_paths_that_become_equal_are_one_removal(source, tmp_path):
+    each = [SIZE | {"links": x, "choice": "remove", "same_rows": []} for x in WAYS]
+    r, one = run(source, tmp_path / "run", *each), run(source, tmp_path / "one", each[0])
+    assert not any(parent == "Region.Terrain" for parent, _ in arcs_to(r, "Report.Seen"))
+    assert r["families"] == one["families"] and [x["report"]["test_uses"] for x in (r, one)] == [1, 1]
+    text = (r["out"] / "report.md").read_text()
+    assert text.count("**Removed:** Region.Terrain → Report.Seen") == 2
+    twice = choose(tmp_path, arcs=[each[0], each[0]])
+    assert learndata.run(source, tmp_path / "twice", runner=exported, choices=twice) == 2, "that isn't the rows' doing"
+
+
+def test_the_report_says_when_an_equal_path_was_not_removed_too(source, tmp_path):
+    now = another_region(source, tmp_path / "now")
+    r = run(now, tmp_path / "run", SIZE | {"links": WAYS[0], "choice": "remove", "same_rows": [WAYS[1]]})
+    assert ("Region.Terrain", tuple(WAYS[1])) in arcs_to(r, "Report.Seen")
+    text = (r["out"] / "report.md").read_text()
+    assert "the path over Report.object and Object.region led every row to the same rows. Now it doesn't" in text
+
+
+@pytest.mark.parametrize(
+    "choices, stays, beaten",
+    [(("use", "remove"), 0, 1), (("remove", "use"), 1, 0), (("use", "use"), 1, 0)],
+)
+def test_of_two_choices_that_became_one_arc_a_chosen_path_stays(source, choices, stays, beaten):
+    done, gone = owndata.check_data(source), (("Report.other",),)  # what each was equal to when the user decided
+    both = [
+        heldout.ArcChoice("Report.Seen", "Region.Terrain", tuple(x), c, gone)
+        for x, c in zip(WAYS, choices, strict=True)
+    ]
+    t = heldout.Tables(done.db, done.links, done.loaded, both)
+    assert t.arc_choices == [both[stays]]
+    assert t.overtaken == {beaten: {"not_used": "other choice", "other": WAYS[stays]}}
+    said = learndata._changed(SIZE | {"links": WAYS[beaten], "choice": choices[beaten]} | t.overtaken[beaten])
+    assert said.startswith("**Not used:** Region.Terrain → Report.Seen, over ")
+    # When the user could know that they are one arc, the file is wrong
+    for same in (None, (tuple(WAYS[beaten]),)):
+        wrong = [replace(x, same=same) if i == stays else x for i, x in enumerate(both)]
+        with pytest.raises(ValueError, match="is there twice"):
+            heldout.Tables(done.db, done.links, done.loaded, wrong)
 
 
 @pytest.mark.parametrize("choice, left", [("remove", set()), ("use", {("Report.region",)})])

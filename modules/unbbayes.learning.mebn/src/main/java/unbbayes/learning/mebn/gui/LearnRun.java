@@ -43,6 +43,16 @@ final class LearnRun {
 		return GOING.get(dir.getAbsoluteFile());
 	}
 
+	/** @return whether a run learns from these tables now */
+	static boolean learnsFrom(File source) {
+		for (LearnRun run : GOING.values()) {
+			if (run.request instanceof OwnDataRequest && ((OwnDataRequest) run.request).getSource().getAbsoluteFile().equals(source.getAbsoluteFile())) {
+				return true;
+			}
+		}
+		return false;
+	}
+
 	RunModel getModel() {
 		return model;
 	}
