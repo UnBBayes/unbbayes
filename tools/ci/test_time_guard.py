@@ -23,7 +23,7 @@ K = "rest|unbbayes.prs.prm.ru|a.SlowTest"
 
 
 # Classes that take the same time everywhere, so that the guard knows the speed of the runner in these fixtures.
-SHARDS = ("rest", "headless", "compat", "build", "newer-java (25, 27)", "newer-java (25)")
+SHARDS = ("rest", "protege", "headless", "compat", "build", "newer-java (25, 27)", "newer-java (25)")
 
 
 def steady(classes, entry):
@@ -114,6 +114,9 @@ class ClassFlags(unittest.TestCase):
         b = base({k: {"n": 20, "p50": 100.0, "p90": 140.0}}, {"modules shard (optimizer)": {"n": 20, "p50": 180.0, "p90": 219.0}})
         flags = tg.compare(b, cur({k: 181.0}, {"modules shard (optimizer)": 260.0}), T)
         self.assertEqual({("class", k, False), ("job", "modules shard (optimizer)", False)}, set(kinds(flags)))
+        over = [f for f in tg.compare(b, cur({}, {"modules shard (optimizer)": 320.0}), T) if f["kind"] == "job-limit"]
+        self.assertEqual([("job-limit", "modules shard (optimizer)", False)], kinds(over), "the 300 s line too")
+        self.assertIn("speed of the runner", over[0]["why"])
 
     def test_a_job_that_is_slower_as_a_whole_is_named_in_the_table(self):
         c = cur()
