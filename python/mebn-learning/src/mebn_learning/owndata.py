@@ -53,6 +53,7 @@ from pathlib import Path
 import numpy as np
 
 from . import bytime
+from .core import candidate_slots
 from .dataio import write_dataset
 from .importer import GROUPS_FILE, KEYS_FILE, MERGED_FILE, WARNINGS_FILE, render_import_report, skipped_relations
 from .keys import Key, as_numbers, blank, closest_key, key_part, propose_key, propose_links, row_keys
@@ -100,10 +101,10 @@ CHOICES = {
     NO_KEY: (CHOOSE_KEY, LEAVE_TABLE_OUT),
 }
 STATED, PROPOSED, USER = "stated", "proposed", "user"  # where a key or a link comes from
-ONLY_PROPOSED = "it is only proposed; name it in the table's links to use it"
 TO_DECIDE = "to-decide"  # an entry of choices.json for the user to fill in
 CATEGORY, NUMBER, DATE, LEAVE_OUT = TREATMENTS = ("category", "number", "date", "leave-out")  # *Treat as* in Columns
 TABLE_CELLS = 2**20 / 3  # the largest table that the exporter lets UnBBayes build, over the 3 states of a hub's count
+MAX_LINKS = 2  # the learner reads columns up to this many links away (its max_len)
 LARGE_POINTS = 20  # a difference of this many percentage points or more, on any state, is large (#3009)
 MERGED_LISTED = 100  # how many of the values in "other" are named, the most frequent first; all are counted
 FIRST_ROWS, FIRST_CELL = (
@@ -137,6 +138,25 @@ class Source:
 # --------------------------------------------------------------------------------------
 
 
+class Reason(str):
+    """Why, in words, and the same as a code with its values: a window that speaks another language has words of its own."""
+
+    why: dict
+
+    def __new__(cls, text: str, code: str, **values) -> Reason:  # noqa: PYI034 (Self is Python 3.11, and one class is enough)
+        said = super().__new__(cls, text)
+        said.why = {"code": code, **values}
+        return said
+
+
+def _why(reason: str | None) -> dict:
+    """The field ``why`` beside a ``reason`` that has a code; most have none."""
+    return {"why": reason.why} if isinstance(reason, Reason) else {}
+
+
+ONLY_PROPOSED = Reason("it is only proposed; name it in the table's links to use it", "only-proposed")
+
+
 class _Unreadable(Exception):
     def __init__(self, reason: str, line: int | None = None):
         super().__init__(reason)
@@ -150,7 +170,9 @@ def _decode(raw: bytes) -> str:
     except UnicodeDecodeError as e:
         # e.object, not raw: the codec has taken the mark off, and counts from there
         line = e.object[: e.start].count(b"\n") + 1
-        raise _Unreadable("it has a character that isn't UTF-8; save the file as CSV UTF-8", line) from None
+        raise _Unreadable(
+            Reason("it has a character that isn't UTF-8; save the file as CSV UTF-8", "not-utf-8"), line
+        ) from None
 
 
 def _parse_csv(text: str) -> tuple[list[str], dict[str, list]]:
@@ -164,23 +186,27 @@ def _parse_csv(text: str) -> tuple[list[str], dict[str, list]]:
             if header is None and row:
                 header = [c.strip() for c in row]
                 if len(header) == 1 and re.search(r"[;\t]", header[0]):
-                    raise _Unreadable("its cells aren't separated by commas; save it with commas", start)
+                    raise _Unreadable(
+                        Reason("its cells aren't separated by commas; save it with commas", "no-commas"), start
+                    )
                 if "" in header:
-                    raise _Unreadable(f"column {header.index('') + 1} has no name", start)
+                    n = header.index("") + 1
+                    raise _Unreadable(Reason(f"column {n} has no name", "no-name", column=n), start)
                 twice = [c for c, k in Counter(header).items() if k > 1]
                 if twice:
-                    raise _Unreadable(f"two columns are called '{twice[0]}'", start)
+                    raise _Unreadable(Reason(f"two columns are called '{twice[0]}'", "same-name", name=twice[0]), start)
                 data = {c: [] for c in header}
             elif row:
                 if len(row) != len(header):
-                    raise _Unreadable(f"the line has {len(row)} cells and the header has {len(header)}", start)
+                    text = f"the line has {len(row)} cells and the header has {len(header)}"
+                    raise _Unreadable(Reason(text, "cells", cells=len(row), header=len(header)), start)
                 for c, v in zip(header, row, strict=True):
                     data[c].append(v)
             start = reader.line_num + 1
     except csv.Error as e:
         raise _Unreadable(f"it isn't valid CSV: {e}", start) from None
     if header is None:
-        raise _Unreadable("the file is empty")
+        raise _Unreadable(Reason("the file is empty", "empty-file"))
     return header, data
 
 
@@ -231,7 +257,7 @@ def _read_folder(src: Path, reading: Reading | None = None) -> Source:
     out = Source(db.name, db, "none")
 
     def bad(file: str, e: _Unreadable) -> None:
-        out.not_read.append({"file": file, "line": e.line, "reason": e.reason})
+        out.not_read.append({"file": file, "line": e.line, "reason": e.reason, **_why(e.reason)})
 
     spec: dict = {"tables": {Path(f).stem: {} for f in files}}
     file_of = {Path(f).stem: f for f in files}
@@ -624,7 +650,7 @@ class _Checker:
         self.out[name] = np.zeros(t.n, dtype=bool)
         if empty := [i for i, k in enumerate(self.keys[name]) if k is None]:
             self.problem(EMPTY_ROW_KEY, name, key, len(empty))
-            self._leave(name, empty, f"its key {' + '.join(key)} is empty")
+            self._leave(name, empty, Reason(f"its key {' + '.join(key)} is empty", "empty-key", columns=list(key)))
 
     def _users_link(self, table: str, k: dict) -> ForeignKey:
         fk = ForeignKey(table, tuple(k["columns"]), k["references"], tuple(k.get("ref_columns") or ()))
@@ -687,17 +713,18 @@ class _Checker:
             there = f.ref_columns or tuple(self.key.get(f.references, ()))
             link.there = there
             if f.references in self.no_table:
-                link.unused = f"table {f.references} is left out"
+                link.unused = Reason(f"table {f.references} is left out", LEAVE_TABLE_OUT, table=f.references)
             elif f.references not in self.db.tables:
-                link.unused = f"table {f.references} couldn't be read"
+                link.unused = Reason(f"table {f.references} couldn't be read", "table-not-read", table=f.references)
             elif f.table not in self.key or f.references not in self.key:
-                link.unused = "not checked: one of its tables has no key yet"
+                link.unused = Reason("not checked: one of its tables has no key yet", "no-key-yet")
             elif len(f.columns) != len(there):
-                link.unused = f"it has {_columns(len(f.columns))}, and the key {' + '.join(there)} has {len(there)}"
+                text = f"it has {_columns(len(f.columns))}, and the key {' + '.join(there)} has {len(there)}"
+                link.unused = Reason(text, "other-key", columns=len(f.columns), key=list(there))
             elif by == PROPOSED and self.key_by[f.table] != PROPOSED:
                 link.unused = ONLY_PROPOSED
             elif link.name in seen:
-                link.unused = "the same column already has a link"
+                link.unused = Reason("the same column already has a link", "same-column")
             else:
                 seen.add(link.name)
                 self._match(link)
@@ -711,9 +738,8 @@ class _Checker:
         else:
             named, repeats = self._repeats(self.db.tables[f.references], there)
             if repeats:
-                link.unused = (
-                    f"{f.references}.{' + '.join(there)} is the same in {_rows(repeats)}, so it doesn't name one row"
-                )
+                text = f"{f.references}.{' + '.join(there)} is the same in {_rows(repeats)}, so it doesn't name one row"
+                link.unused = Reason(text, "key-repeats", table=f.references, columns=there, rows=repeats)
                 return
         row_of = {k: i for i, k in enumerate(named) if k is not None}
         link.words = tuple({k[i] for k in row_of if _is_missing(k[i])} for i in range(len(there)))
@@ -752,7 +778,7 @@ class _Checker:
                 }
             link.problems.append(self.problem(UNMATCHED_KEY, f.table, f.columns, n, **where, **more))
         if any(p["choice"] == DROP_LINK for p in link.problems):
-            link.unused = "you chose to keep the rows and not use this link"
+            link.unused = Reason("you chose to keep the rows and not use this link", DROP_LINK)
 
     def leave_rows_out(self, links: list[_Link]) -> None:
         """First the rows with a problem of their own, then the rows that point at a left-out row, until none is left."""
@@ -761,16 +787,21 @@ class _Checker:
             for i in np.flatnonzero(k.target < 0).tolist():
                 cells = k.cells(self.db, i)
                 empty = [k.fk.columns[j] for j in k.empty(cells)]
-                named = _words(tuple(map(key_part, cells))) if not empty else ""
-                reason = "is empty" if empty else f"names {named}, which isn't in {k.fk.references}"
-                self._leave(k.fk.table, [i], f"{' + '.join(empty or k.fk.columns)} {reason}")
+                if empty:
+                    reason = Reason(f"{' + '.join(empty)} is empty", "empty", columns=empty)
+                else:
+                    named, to, columns = _words(tuple(map(key_part, cells))), k.fk.references, list(k.fk.columns)
+                    text = f"{' + '.join(columns)} names {named}, which isn't in {to}"
+                    reason = Reason(text, "not-there", columns=columns, value=named, table=to)
+                self._leave(k.fk.table, [i], reason)
         again = True
         while again:
             again = False
             for k in inuse:
                 goes = (k.target >= 0) & ~self.out[k.fk.table]
                 goes[goes] = self.out[k.fk.references][k.target[goes]]
-                reason = f"it belongs to a row of {k.fk.references} that is left out"
+                text = f"it belongs to a row of {k.fk.references} that is left out"
+                reason = Reason(text, "belongs", table=k.fk.references)
                 again |= self._leave(k.fk.table, np.flatnonzero(goes).tolist(), reason, k.fk.references) > 0
 
     # --- the other columns
@@ -995,6 +1026,9 @@ def column_facts(
                     fact["years"] = True
                 for s, limits in zip(fact["states"], group_limits(cuts), strict=False):
                     s |= limits
+            # whatever the order is; in a given one, only those above it
+            near = {x.attr for x in candidate_slots(ld.schema, name, MAX_LINKS)}
+            fact["can_depend_on"] = [a for a in ld.order if a in near]
             if col.merged:
                 fact["other"] = {
                     "different": len(col.merged),
@@ -1028,6 +1062,7 @@ def check_data(source: str | Path, choices: list[dict] | None = None, reading: R
     loaded, columns, db, given = (None, [], None, {}) if ch.blocked else _load(ch, links, dropped)
     left_out = [
         {"table": t, "row": int(i) + 1, "key": " + ".join(ch.keys[t][i] or ()), "reason": ch.why[t][int(i)]}
+        | _why(ch.why[t][int(i)])
         for t, mask in ch.out.items()
         for i in np.flatnonzero(mask)
     ]
@@ -1190,6 +1225,7 @@ def _report(ch: _Checker, links: list[_Link], who: list[dict], loaded: Loaded | 
                 "match": None if k.target is None else int((k.target >= 0).sum()),
                 "used": k.unused is None,
                 "reason": k.unused,
+                **_why(k.unused),
                 **_parts(ch, k),
                 **_related(ch, k, columns),
                 **_given_up(ch, k, links),
@@ -1626,9 +1662,9 @@ def write_check(done: Check, folder: Path, first_rows: bool = False) -> None:
         text += "\n" + render_import_report(ld)
     (folder / REPORT_FILE).write_text(text, encoding="utf-8")
     with open(folder / LEFT_OUT_FILE, "w", newline="", encoding="utf-8") as fh:
-        w = csv.DictWriter(fh, ["table", "row", "key", "reason"])
+        w = csv.DictWriter(fh, ["table", "row", "key", "reason", "why"])
         w.writeheader()
-        w.writerows(done.left_out)
+        w.writerows(x | {"why": json.dumps(x["why"], ensure_ascii=False)} if "why" in x else x for x in done.left_out)
     fill_in = {"columns": [], "choice": CHOOSE_KEY, "key": [], "by": TO_DECIDE}
     to_decide = [p for p in done.report["problems"] if p["choice"] is None and "proposed" not in p]
     choices = {

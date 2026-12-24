@@ -6,6 +6,7 @@ MEBN learning project). Releases are tagged `mebn-learning-v<version>` in this r
 
 ## 0.3.0 (unreleased)
 
+- **`check-data` gives its reasons as codes too, and says what each column can depend on** (#3019, part of #2852). Beside the words, `why` has a code and its values for a file that can't be read, a link that isn't used and a row that is left out, so a window can say it in another language. `can_depend_on` lists the columns that a column could depend on, at most two links away.
 - **A link that is only proposed says what it leaves out** (#3560, part of #2852). `check-data` and the report of `learn-data` name the columns that aren't learned until you decide, say what learning them would mean, and have the lines for `choices.json` that confirm the link or give it up. What is learned is as before. See [docs/own-data.md](docs/own-data.md).
 - **An old Java part is found before anything is learned** (#3546, part of #2852). `learn-data` and `e2e` ask it first what it can do. If it is missing or older than `mebn-learning`, they stop at once and say to run `setup-java`; before, `learn-data` learned everything and failed at the export. `export` and `query` say the same when they need something an old one can't do.
 - **`--continue` goes on after `setup-java`** (#3546). A new Java part no longer makes it another run: `learn-data` keeps all it learned and only does the export again. `e2e` goes on until its data are sampled; after that it refuses, and says why.

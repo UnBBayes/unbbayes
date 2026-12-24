@@ -117,7 +117,9 @@ def test_the_example_can_be_learned_and_its_choices_given_back(spoiled, tmp_path
     with open(run / "left-out.csv", newline="", encoding="utf-8") as fh:
         rows = list(csv.DictReader(fh))
     assert len(rows) == 45
+    why = json.loads(rows[0].pop("why"))
     assert rows[0] == {"table": "Report", "row": "5", "key": "0:p5", "reason": "ReportedRegion is empty"}
+    assert why == {"code": "empty", "columns": ["ReportedRegion"]}
     assert "Who is left out of Report" in (run / "import-report.md").read_text(encoding="utf-8")
     assert main(["learn", str(run / "data")]) == 0
     first = {f.name: f.read_bytes() for f in run.iterdir() if f.is_file()}
@@ -253,7 +255,8 @@ def test_a_row_without_its_own_key_is_left_out_and_counted(tmp_path):
     tables = {"A": ["id,x", "a1,u", ",v", "a3,u"], "B": ["id,a,y", "1,a1,u", "2,a3,v"]}
     c = check_data(folder(tmp_path, tables, [("B", "a", "A")]))
     assert counts(c.report) == {("empty-row-key", "A", "id"): 1}
-    assert c.left_out == [{"table": "A", "row": 2, "key": "", "reason": "its key id is empty"}]
+    why = {"code": "empty-key", "columns": ["id"]}
+    assert c.left_out == [{"table": "A", "row": 2, "key": "", "reason": "its key id is empty", "why": why}]
 
 
 @pytest.mark.parametrize("stated", [[], ["day"]])
@@ -292,6 +295,70 @@ def test_nothing_is_written_to_learn_from_when_every_row_would_go(tmp_path):
     done = check_to_folder(src, tmp_path / "run")
     assert done.report["to_settle"] == ["B: every row would be left out"]
     assert not (tmp_path / "run" / "data").exists()
+
+
+# --- the reasons as codes, for a window in another language (#3019)
+
+
+def test_the_reasons_have_a_code_with_its_values(tmp_path):
+    src = folder(tmp_path, {"A": ["id,x", "a,u", "b,v"], "B": ["id,a,y", "1,,u", "2,z,v", "3,a,u", "4,b,v"], "C": ["id,b,w", "8,2,u", "9,3,v"]},
+                 [("B", "a", "A"), ("C", "b", "B")])  # fmt: skip
+    bad = {
+        "Empty.csv": (b"", {"code": "empty-file"}),
+        "Latin.csv": ("id,x\n1,é\n".encode("latin-1"), {"code": "not-utf-8"}),
+        "Semi.csv": (b"id;x\n1;2\n", {"code": "no-commas"}),
+        "NoName.csv": (b"id,,x\n1,2,3\n", {"code": "no-name", "column": 2}),
+        "Twice.csv": (b"id,x,x\n1,2,3\n", {"code": "same-name", "name": "x"}),
+        "Cells.csv": (b"id,x\n1,2,3\n", {"code": "cells", "cells": 3, "header": 2}),
+    }
+    (files := tmp_path / "files").mkdir()
+    for name, (text, _) in bad.items():
+        (files / name).write_bytes(text)
+    found = check_data(files).report["files_not_read"]
+    assert {f["file"]: f["why"] for f in found} == {n: why for n, (_, why) in bad.items()}
+    c = check_data(src)
+    assert [(x["table"], x["row"], x["why"]) for x in c.left_out] == [
+        ("B", 1, {"code": "empty", "columns": ["a"]}),
+        ("B", 2, {"code": "not-there", "columns": ["a"], "value": "z", "table": "A"}),
+        ("C", 1, {"code": "belongs", "table": "B"}),
+    ]
+    json.dumps(c.report)
+
+
+def test_a_link_that_is_not_used_says_why_as_a_code(tmp_path):
+    tables = {"A": ["n,x", "a,u", "a,v"], "B": ["id,a,y", "1,a,u", "2,a,v", "3,,u"]}
+    src = folder(tmp_path, tables, [("B", "a", "A")], keys={"A": []})
+    (link,) = check_data(src, [pick("no-key", "A", [], "leave-table-out")]).report["links"]
+    assert link["why"] == {"code": "leave-table-out", "table": "A"}
+    (link,) = check_data(src).report["links"]
+    assert link["why"] == {"code": "no-key-yet"}
+    (tmp_path / "two").mkdir()
+    src = folder(tmp_path / "two", {"A": ["id,x", "a,u", "b,v"], "B": tables["B"]}, [("B", "a", "A")])
+    (link,) = check_data(src, [pick("empty-key", "B", ["a"], "drop-link", "A")]).report["links"]
+    assert not link["used"] and link["why"] == {"code": "drop-link"}
+    (link,) = check_data(src).report["links"]
+    assert link["used"] and link["reason"] is None and "why" not in link
+
+
+def test_each_column_says_what_it_can_depend_on(tmp_path):
+    tables = {
+        "A": ["id,x,z", "a,u,p", "b,v,q", "c,u,q"],
+        "B": ["id,a,y", "1,a,u", "2,b,v", "3,a,v"],
+        "C": ["id,b,w", "7,1,u", "8,2,v", "9,3,v"],
+        "D": ["id,c,k", "4,7,u", "5,8,v", "6,9,u"],
+        "Alone": ["id,m", "1,u", "2,v", "3,u"],
+    }
+    c = check_data(folder(tmp_path, tables, [("B", "a", "A"), ("C", "b", "B"), ("D", "c", "C")]))
+    can = {f"{f['table']}.{f['column']}": f["can_depend_on"] for f in c.report["columns"] if f["learn"]}
+    assert can == {  # at most two links away, whatever the order
+        "A.x": ["A.z", "B.y", "C.w"],
+        "A.z": ["A.x", "B.y", "C.w"],
+        "B.y": ["A.x", "A.z", "C.w", "D.k"],
+        "C.w": ["A.x", "A.z", "B.y", "D.k"],
+        "D.k": ["B.y", "C.w"],
+        "Alone.m": [],
+    }
+    assert all("can_depend_on" not in f for f in c.report["columns"] if not f["learn"])
 
 
 # --- who is left out
