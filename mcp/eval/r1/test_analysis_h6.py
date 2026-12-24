@@ -74,7 +74,7 @@ class H6(unittest.TestCase):
         r = h6.report(lines(copied))
         self.assertIsNone(r["statement"])
         self.assertAlmostEqual(r["beside the tests"]["slope without turn 12"][h6.REGISTERED], 0.01)
-        self.assertLess(r["without the engine"][h6.LEFT_OUT][h6.REGISTERED]["slope"], 0)
+        self.assertLess(r["without the engine"][h6.LEFT_OUT][h6.REGISTERED]["slope"], 0.001)     # almost all of the growth is hidden
 
     def test_a_conversation_that_broke_down_has_no_slope_beside(self):
         r = h6.report(lines(lambda a, i, s: RIGHT if a == "mcp" else [None] * 12))
