@@ -158,6 +158,7 @@ jobs:
       # Sections a release tag shipped stay as the tag has them (#1556): only the newest final v*
       # tag is fetched, at depth 1, and known cases are listed in tools/release/frozen-notes-exceptions.txt.
       # Each pom has its versions.txt number too (#2874): the frozen check reads what a tag released from its poms.
+      # Every release-note fragment (release-notes/) can be assembled (#2797).
       - name: Release notes agree with versions.txt
         run: |
           python3 tools/release/set_versions.py tools/release/versions.txt --check-notes
@@ -167,6 +168,8 @@ jobs:
           python3 tools/release/set_versions.py tools/release/versions.txt --check-frozen --tag "$tag"
           python3 -m unittest discover tools/release -p 'test_set_versions.py'
           python3 -m unittest discover tools/release -p 'test_notes_check.py'
+          python3 tools/release/fragments.py check
+          python3 -m unittest discover tools/release -p 'test_fragments.py'
 
       # Every module version that this release ships or an earlier one shipped has a RELEASE.txt section (#2319,
       # docs/design/versioning.md section 4). Only on release branches, release tags and pull requests into a

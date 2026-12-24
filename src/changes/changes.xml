@@ -9,6 +9,15 @@
 	<body>
 	
 		<release version="4.52.0" date="unreleased" description="Changes after 4.51.1. Issues refer to https://github.com/UnBBayes/unbbayes/issues">
+			<action dev="Rommel Carvalho" type="fix" issue="3069">
+				UnBBayes Assistant: when you ask for a network and leave the numbers to it, the assistant checks that the network is finished. If a small model stops early, it is sent back to fill in the missing tables, and the assistant arranges and compiles the network itself if only that is left. If tables are still missing, the answer names them.
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="2271">
+				UnBBayes Assistant: a request to build a network with a larger table no longer ends with a question about the numbers, unless you asked to give or check them.
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3116">
+				Plug-ins Medical Metaphor 1.3.2 and AFIN Metaphor 1.3.2: with either one installed, File &gt; Open asked which module to use for every .net and XMLBIF file. The network now opens in the editor with no question, and the plug-ins' own windows open and save networks as before. (3116)
+			</action>
 			<action dev="Rommel Carvalho" type="fix" issue="3002">
 				Plug-in MLN 1.0.8: the windows that load a model, evidence or query file started in the folder UnBBayes was started from, which is the root of the disk in the macOS desktop app. They now start in the folder that File &gt; Open uses, and File &gt; Open follows them when you pick a file in another folder. (3002)
 			</action>
@@ -42,6 +51,9 @@
 			<action dev="Rommel Carvalho" type="add" issue="2908">
 				Closing a network with unsaved changes and quitting UnBBayes ask first, and name what a file format can't keep. New method UnBBayesModule.hasUnsavedChanges(), false by default. (2908)
 			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="531">
+				Plug-in Junction Tree LPE 2.0.6: with it installed, File &gt; Open asked which of two readers to use for every .net file. It now asks only for a file that has a value tree. (531)
+			</action>
 			<action dev="Rommel Carvalho" type="fix" issue="2959">
 				For plug-ins: a network canvas (GraphPane) can be used in a window that isn't a NetworkWindow; adding a node or going back to the selection tool no longer fails there with a NullPointerException. (2959)
 			</action>
@@ -56,6 +68,9 @@
 			</action>
 			<action dev="Rommel Carvalho" type="fix" issue="520">
 				Plug-in Japanese OOBN resources 1.1.2: four texts of the OOBN module were in English in Japanese, the module's name, a new network's name, and the node's right-click items "Resize to fit text" and "Change color". They now have Japanese texts, and a test checks that every key of each English OOBN bundle has a Japanese and a Portuguese text.
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3117">
+				Plug-in MEDG 0.1.2: with it installed, File &gt; Open of a PR-OWL 2 .ubf with no decision nodes asked which reader to use, with "PR-OWL Decision" preselected, which can't read it. The two Decision readers now claim only files that have decision or utility nodes, so a plain MEBN or PR-OWL 2 .ubf opens with no question. (3117)
 			</action>
 			<action dev="Rommel Carvalho" type="fix" issue="2543">
 				Plug-ins UnBMiner 1.3.1, Medical Metaphor 1.3.1, AFIN Metaphor 1.3.1, PRM 0.2.1, PRM (RU) 0.3.1, MSBN 1.2.1, OOBN 1.4.1, Japanese OOBN resources 1.1.2, NoisyMax 0.2.1, SBN 0.2.1, Likelihood Weighting 1.3.1, Monte Carlo 1.2.1 and Gibbs 1.4.1: the README.txt in each plug-in's zip sent users to the read-only SourceForge page for UnBBayes; it now points to the GitHub releases page and the install page. (2543)
@@ -81,6 +96,9 @@
 			</action>
 			<action dev="Rommel Carvalho" type="update" issue="2745">
 				Plug-in Gibbs Sampling 1.4.1: a block-Gibbs move (the default four chains, and MEBN Gibbs queries) is faster, with the same results for a given seed. A move multiplied every table of the block for each joint state of the block; it now orders the tables so the ones that hold the fastest-changing block member come last, keeps the product of the ones that did not change, and moves the table indexes only for the members that changed. When a product is zero in a table the faster members do not touch, every state left with the same slower members is zero too and is skipped. The tables are multiplied in another order, so a probability could in principle differ in its last bit; on the OR and Starship queries of the tests (nine seeded runs, every node) every marginal is the same to the last digit. On the MEBN Starship query the Gibbs examples test class takes 6.8 s instead of 8.3 s on a Mac. (2745)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="2979">
+				Plug-in Incremental Junction Tree 1.0.6: its README said that the plug-in is on Maven Central. It isn't: it comes as a ZIP on the GitHub releases page, and the README now says so. (2979)
 			</action>
 			<action dev="Rommel Carvalho" type="fix" issue="2926">
 				Plug-in MEBN 1.23.1: headless queries with many strong findings that contradict each other no longer give a confident wrong answer. With findings, every answer is also computed in double precision, in logarithms, and that answer is given when the two differ by more than 1e-5. The MEBN window has no such check yet (2923).
