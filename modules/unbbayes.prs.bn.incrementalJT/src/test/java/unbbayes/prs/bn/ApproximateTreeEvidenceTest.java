@@ -69,6 +69,7 @@ public class ApproximateTreeEvidenceTest {
 			algorithm.setLoopyBPCliqueSizeThreshold(4);
 			algorithm.run();
 			assertTrue("the tree is the approximate one", tree().isLoopy());
+			tree().setMaxLoopyBPIteration(1000); // with core 4.49.0, rounding can keep it from settling for seconds
 		}
 
 		private LoopyJunctionTree tree() {
