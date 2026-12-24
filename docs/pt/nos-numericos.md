@@ -84,7 +84,8 @@ Saber só um intervalo não é o mesmo que observar o valor. Com números inteir
 
 Com fumaça, os 32 passos de costume erram por 0,33 ponto percentual, e 4 passos erram por 0,97. O valor exato foi calculado sem o
 UnBBayes, por integração numérica. **Em outro modelo pode ser muito mais,** sobretudo se poucos passos têm quase toda a
-probabilidade depois do que foi observado. Para ver quanto os passos importam, pergunte de novo com mais deles.
+probabilidade depois do que foi observado. Numa cadeia longa de números, isso acontece facilmente quando as observações ficam longe do
+esperado. Para ver quanto os passos importam, pergunte de novo com mais deles.
 
 **Uma média e uma chance** têm o rótulo da resposta. Um **extremo de *9 de cada 10 casos*** também pode ser aproximado porque quase
 nenhum valor é provável perto dele: então uma diferença mínima o leva para longe, e mais passos não ajudam.

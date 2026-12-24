@@ -299,8 +299,29 @@ copy of `A` (correlation 0.995). The largest of 32 bins then has a probability o
 0.091 for one with mean `A - B`, where 0.031 would be even. The probability of being above 1 was still within 0.0003 of the
 closed form. The same network always gets the same edges, whatever order its nodes and arcs were added in.
 
-**A chain of numeric nodes** (each one normal around the one before) was within 0.0006 of the closed form after 10 steps
-with 32 bins, and within 0.00025 with 64. So 32 stays.
+**A chain of numeric nodes, measured: 32 stays.** Each number is normal around the one before, in chains of 10 and 40 steps, against
+the closed form. The table has the largest error of the probability of being below an edge, for 40 steps:
+
+| Chain | Question | 16 bins | 32 bins | 64 bins |
+|---|---|---|---|---|
+| `normal(X, 1)` | the last number, nothing observed | 0.0069 | 0.0029 | 0.0016 |
+| | the last number, each one with a reading (median of 20 runs) | 0.0236 | 0.0070 | 0.0018 |
+| `normal(0.8 * X, 0.6)` | nothing observed | 0.0014 | 0.0007 | 0.0004 |
+| | with readings | 0.0047 | 0.0013 | 0.0009 |
+| `normal(X, 0.1)`, small steps | nothing observed | 0.0073 | 0.0059 | 0.0035 |
+| | with readings | 0.0416 | 0.0186 | 0.0057 |
+| Largest table | | 256 cells | 1,024 | 4,096 |
+
+- **A single run can be much worse than the median.** In 11 of the 120 runs with readings and 32 bins, the answer had a `wideBin`, and
+  the average was up to 12 standard deviations off. In the other 109, without that warning, it was at most 0.25 standard deviations
+  off, and a probability at most 0.19.
+- **64 bins don't cure that:** 4 of 120 runs still had a wide bin, with the average up to 10 standard deviations off. The bins are placed
+  before the evidence, so readings far from what was expected fall into the outermost one.
+- **What 64 as the default would cost:** a number with three numeric parents would be over the table limit below, and every number over
+  the actions' limit of 50 states. Whoever needs more bins for one node can ask for them.
+
+The program, the runs and how to repeat them are in
+[`numeric-chains/`](https://github.com/UnBBayes/unbbayes/tree/main/docs/research/performance/numeric-chains).
 
 **`bins { … }` has only the edges its author wrote.** An outer bin without an end is written
 `-inf..13` or `41..inf`. Nothing is known inside such a bin, so it can't be split and gets no
