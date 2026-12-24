@@ -166,7 +166,8 @@ public class OrdinaryVariable extends Node{
 	}
 	
 	/**
-	 * Delete the ordinary variable, removing it from the respective MFrag.
+	 * Delete the ordinary variable, removing it from the respective MFrag. A resident node that has it as an argument loses
+	 * that argument, and so does every formula and input node that uses the resident node, in any MFrag (#3323).
 	 */
 	public void delete(){
 		
@@ -175,7 +176,12 @@ public class OrdinaryVariable extends Node{
 	    
 	    for(INode node: isOVariableOfList){
 	    	if(node instanceof IResidentNode){
-	    		((IResidentNode) node).removeArgument(this); 
+	    		IResidentNode resident = (IResidentNode) node;
+	    		int index = resident.getOrdinaryVariableIndex(this); // before it goes
+	    		resident.removeArgument(this);
+	    		for (ResidentNodePointer pointer : resident.getAllResidentNodePointers()) {
+	    			pointer.removeArgument(index);
+	    		}
 	    	}else{
 	    		if(node instanceof InputNode){
 	    			
@@ -185,6 +191,18 @@ public class OrdinaryVariable extends Node{
 	    
 	    for(ResidentNodePointer pointer: this.isArgumentOfList){
 	    	pointer.removeOrdinaryVariable(this);  	
+	    }
+	    
+	    // the owner of a pointer in a nested formula isn't the context node that the window shows
+	    MultiEntityBayesianNetwork model = mFrag.getMultiEntityBayesianNetwork();
+	    if (model != null) {
+	    	for (MFrag any : model.getDomainMFragList()) {
+	    		for (ContextNode context : any.getContextNodeList()) {
+	    			if (context.getFormulaTree() != null) {
+	    				context.updateLabel();
+	    			}
+	    		}
+	    	}
 	    }
 	    
 	}

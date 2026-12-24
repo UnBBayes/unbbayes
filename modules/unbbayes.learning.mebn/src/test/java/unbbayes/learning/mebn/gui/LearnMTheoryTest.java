@@ -208,7 +208,7 @@ public class LearnMTheoryTest {
 				assertFalse(where + ": " + shown, shown.contains("{"));
 				assertEquals(where, text.replace("''", "'").replace("{0}", "FIRST").replace("{1}", "SECOND").replace("{2}", "THIRD"), shown);
 			}
-			assertEquals(texts.getClass().getSimpleName(), 32, formatted);
+			assertEquals(texts.getClass().getSimpleName(), 44, formatted);
 		}
 	}
 

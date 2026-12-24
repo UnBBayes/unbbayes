@@ -109,6 +109,9 @@ class ScriptedTransport implements Transport {
 
 	public Response send(String method, String url, Map<String, String> headers, String body, int timeoutMs)
 			throws IOException {
+		if (url.endsWith("/api/ps")) {
+			return new Response(404, "404 page not found"); // ChatClient then uses the OpenAI-style address (#3154)
+		}
 		urls.add(url);
 		if (url.endsWith("/chat/completions")) {
 			bodies.add(body);

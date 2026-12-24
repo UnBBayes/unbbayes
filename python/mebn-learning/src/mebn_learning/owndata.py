@@ -1133,6 +1133,18 @@ def render_check(r: dict) -> str:
                 f"| {_cell(k['table'])}.{_cell(' + '.join(k['columns']))} | {_cell(to)} | {match} | {_cell(used)} |"
             )
         out.append("")
+    # Nobody expects to lose a column by confirming a link, and there is a way around it (#3313)
+    for k in r["links"]:
+        if len(k["columns"]) > 1 and (k["used"] or k["by"] == PROPOSED):
+            *first, last = map(_cell, k["columns"])
+            out += [
+                (
+                    f"**The columns {', '.join(first)} and {last} are used to find the row in {_cell(k['references'])}, so they aren't learned "
+                    f"themselves.** If one of them matters, add a copy of it to {_cell(k['table'])} under another name, then check the tables "
+                    "again. The copy can be learned, unless it is a date."
+                ),
+                "",
+            ]
     if many := [k for k in r["links"] if k.get("above_limit")]:
         out += ["## Many rows for one parent", ""]
         for k in many:
