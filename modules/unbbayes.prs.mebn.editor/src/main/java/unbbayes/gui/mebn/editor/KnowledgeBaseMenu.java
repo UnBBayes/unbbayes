@@ -215,10 +215,15 @@ class KnowledgeBaseMenu {
 	void save() {
 		work("saveFailed", () -> {
 			KnowledgeBase base = commands.getKnowledgeBase();
+			// no knowledge base gets uncertain evidence (MEBNQueryService), so this is said before it is lost (#3319)
+			int uncertain = evidence.countUncertain();
+			if (uncertain > 0 && !host.confirm(words.count("saveUncertain", uncertain), words.get("saveRest"))) {
+				return;
+			}
 			if (!base.supportsLocalFile(false)) {
 				commands.saveGenerativeMTheory(null); // it keeps the model too, as in the classic editor
 				commands.saveFindings(null);
-				host.say(words.get("savedNow", words.count("observations", evidence.count())));
+				host.say(words.get("savedNow", words.count("observations", evidence.count() - uncertain)));
 				return;
 			}
 			File file = choose.apply(chooser(base, false), false);

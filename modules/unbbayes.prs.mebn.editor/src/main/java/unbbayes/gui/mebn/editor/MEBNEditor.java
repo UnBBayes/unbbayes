@@ -469,6 +469,9 @@ public class MEBNEditor extends JPanel {
 		try {
 			classic.options(words, plugins).setVisible(true);
 			readModel(); // another knowledge base may have been chosen
+			if (tabPanel != null) {
+				tabPanel.refresh(); // uncertain evidence may be allowed now, or no longer
+			}
 		} catch (EngineBusyException e) {
 			status.setText(e.getMessage()); // it says what is using the engine
 		}
@@ -707,6 +710,11 @@ public class MEBNEditor extends JPanel {
 		}
 
 		@Override
+		public boolean allowsUncertain() {
+			return classic.allowsUncertainEvidence();
+		}
+
+		@Override
 		public void open(ResidentNode node) {
 			showTabPanel(node);
 		}
@@ -726,8 +734,8 @@ public class MEBNEditor extends JPanel {
 			String problem = evidence.add(node, arguments, value);
 			if (problem == null) {
 				controller.editedElsewhere();
-				status.setText(words.get("observationAdded", node.getRandomVariableFindingList()
-						.get(node.getRandomVariableFindingList().size() - 1)));
+				status.setText(evidence.say(node.getRandomVariableFindingList()
+						.get(node.getRandomVariableFindingList().size() - 1), "uncertainAdded", "observationAdded"));
 			}
 			return problem;
 		}
@@ -736,7 +744,7 @@ public class MEBNEditor extends JPanel {
 		public void remove(RandomVariableFinding observation) {
 			evidence.remove(observation);
 			controller.editedElsewhere();
-			status.setText(words.get("observationRemoved", observation));
+			status.setText(evidence.say(observation, "uncertainRemoved", "observationRemoved"));
 			SwingUtilities.invokeLater(() -> {
 				if (tabPanel != null) {
 					focus(PartKeys.firstControl(tabPanel)); // the button that was pressed is gone
