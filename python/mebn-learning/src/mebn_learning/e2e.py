@@ -33,7 +33,7 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import TextIO
 
-from . import __version__, bridge, mtheory
+from . import __version__, bridge, estimate, mtheory
 from .core import PRIOR_BDEU1
 from .progress import (
     BAD_INPUT,
@@ -41,6 +41,7 @@ from .progress import (
     CANNOT_WRITE,
     JAVA_NOT_FOUND,
     JAVA_SIDE_MISSING,
+    OVER_LIMIT,
     STEP_FAILED,
     UNEXPECTED,
     Cancelled,
@@ -78,6 +79,8 @@ JavaRunner = Callable[[str, list[str], str, Path], int]
 
 class InputError(ValueError):
     """An input is missing or unreadable, or the output folder is not empty (exit 2)."""
+
+    reason = BAD_INPUT
 
 
 class StepError(RuntimeError):
@@ -465,26 +468,35 @@ def run(
     continues the run that stopped in ``out``; with nothing there it starts from the beginning.
     """
     progress = Progress(events)
+
+    def cycle() -> str:
+        _cycle(
+            Path(mtheory_file),
+            Path(population),
+            seed,
+            Path(out),
+            classpath,
+            java,
+            options,
+            queries_off,
+            max_queries,
+            max_cells,
+            timeout_ms,
+            runner,
+            Steps(progress, OUTPUTS),
+            go_on,
+        )
+        return summary(Path(out))
+
+    return guarded(progress, cycle)
+
+
+def guarded(progress: Progress, work: Callable[[], str]) -> int:
+    """Do ``work`` and print the line it returns. An error becomes a message, an exit code and the last event."""
     code, reason = EXIT_UNEXPECTED, UNEXPECTED
     try:
         with cancellable():
-            _cycle(
-                Path(mtheory_file),
-                Path(population),
-                seed,
-                Path(out),
-                classpath,
-                java,
-                options,
-                queries_off,
-                max_queries,
-                max_cells,
-                timeout_ms,
-                runner,
-                Steps(progress, OUTPUTS),
-                go_on,
-            )
-            line = summary(Path(out))
+            line = work()
     except Cancelled:
         print("mebn-learning: cancelled", file=sys.stderr)
         progress.cancelled()
@@ -492,7 +504,7 @@ def run(
     except _CompareError as e:  # compare has printed its message
         code, reason = e.code, BAD_INPUT if e.code == EXIT_INPUT else CANNOT_WRITE
     except InputError as e:
-        code, reason = _say(EXIT_INPUT, e), BAD_INPUT
+        code, reason = _say(EXIT_INPUT, e), e.reason
     except CannotContinueError as e:
         code, reason = _say(EXIT_INPUT, e), CANNOT_CONTINUE
     except mtheory.JavaNotFoundError as e:
@@ -501,6 +513,8 @@ def run(
         code, reason = _say(EXIT_INPUT, e), JAVA_SIDE_MISSING
     except StepError as e:
         code, reason = _say(EXIT_STEP, e), STEP_FAILED
+    except estimate.NotAgreedError:
+        code, reason = estimate.EXIT_ASK, OVER_LIMIT
     except OSError as e:
         code, reason = _say(EXIT_WRITE, f"cannot read or write a file of the run: {e}"), CANNOT_WRITE
     except BaseException:

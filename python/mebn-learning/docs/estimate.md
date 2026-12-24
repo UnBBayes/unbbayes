@@ -23,6 +23,10 @@ doesn't say how much memory it has, only the time is checked.
 **The memory is checked first.** Timing a few sets needs some of the memory that learning needs. So when the memory is over its limit, nothing is timed,
 and the message says so. At a terminal, after a *yes*, the time is measured, and it asks again if that is over its limit too.
 
+**[`learn-data`](learn-data.md) says it too,** with the same limits. It learns each column up to six times: in the rounds that test it, from about 80% of the
+rows, and once for the saved model. The time counts all of them, and preparing the tables again for each round. The memory is that of one learning and
+90 bytes for each cell of your tables, to prepare them. In six measured tables that took 34 to 85.
+
 ## How it is worked out
 
 - **The sets are counted, exactly.** The learner scores every set of at most 2 or 3 parents, with every aggregator and subclass condition. How many there
