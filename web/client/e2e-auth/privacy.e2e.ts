@@ -3,7 +3,7 @@
 import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 
-import { beforeAccounts, privacyNotice } from '../playwright.auth.config';
+import { beforeAccounts, privacyNotice, termsOfUse } from '../playwright.auth.config';
 
 async function shot(page: Page, name: string) {
   if (process.env.UB_AUTH_SHOTS) {
@@ -227,3 +227,21 @@ test('the browser stores only what the privacy inventory lists, with sign-in off
     expect((await stored(page, context)).cookies).toContain('__Host-ubb_session');
   });
 });
+
+for (const [locale, open, line, name] of [
+  ['en-US', 'Sign in', 'By signing in, you accept the Terms of use', 'Terms of use'],
+  ['pt-BR', 'Entrar', 'Ao entrar, você aceita os Termos de uso', 'Termos de uso'],
+]) {
+  test(`the sign-in dialog and the footer name the terms of use (#3863, ${locale})`, async ({ browser }) => {
+    const context = await browser.newContext({ locale, viewport: { width: 375, height: 812 } });
+    const page = await context.newPage();
+    await page.goto('/');
+    await expect(footer(page).getByRole('link', { name })).toHaveAttribute('href', termsOfUse);
+    await page.getByRole('banner').getByRole('button', { name: open }).click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toContainText(line);
+    await expect(dialog.getByRole('link', { name })).toHaveAttribute('href', termsOfUse);
+    await shot(page, `72-sign-in-terms-${locale}`);
+    await context.close();
+  });
+}
