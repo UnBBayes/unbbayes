@@ -25,6 +25,7 @@ import unbbayes.gui.HierarchicTree;
 import unbbayes.io.exception.LoadException;
 import unbbayes.prs.Edge;
 import unbbayes.prs.Graph;
+import unbbayes.prs.LearnedFromFile;
 import unbbayes.prs.Node;
 import unbbayes.prs.NodeHierarchy;
 import unbbayes.prs.bn.ExplanationPhrase;
@@ -67,6 +68,9 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
 	
 	/** Single array containing "net" */
 	public static final String[] SUPPORTED_EXTENSIONS = {"net"};
+
+	/** The network's attribute that holds the note {@link LearnedFromFile}; other programs and older versions skip it (issue #3408). */
+	static final String LEARNED_FROM_FILE = "UnBBayes_LearnedFromFile";
 
 	public static final String UNBBAYES_COLOR_ATTRIBUTE_NAME = "UNBBAYES_NODE_COLOR";
 	
@@ -869,6 +873,9 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
             Integer.parseInt(st.sval);
             //ProbabilisticNode.setExplanationColor(Integer.parseInt(st.sval));
             //by young end
+        } else if (st.sval.equals(LEARNED_FROM_FILE)) {
+			getNext(st);
+			LearnedFromFile.setText(net, st.sval); // also one that can't be read
         }
 		
 	}
@@ -1362,6 +1369,9 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
 		String tree = saveNodeHierarchy(net.getNodeHierarchy());
 		if (tree != null)
 			stream.println("     tree = \"" + escapeString(tree) + "\";");
+		String learnedFromFile = LearnedFromFile.textOf(net);
+		if (learnedFromFile != null)
+			stream.println("     " + LEARNED_FROM_FILE + " = \"" + escapeString(LearnedFromFile.inAscii(learnedFromFile)) + "\";");
         stream.println("     UnBBayes_Color_Probabilistic_Description = \"" + ProbabilisticNode.getDescriptionColor().getRGB() + "\";");
         stream.println("     UnBBayes_Color_Probabilistic_Explanation = \"" + ProbabilisticNode.getExplanationColor().getRGB() + "\";");
 		
@@ -1872,5 +1882,11 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
 	public java.util.List<File> getFilesWritten(File output, Graph graph) {
 		boolean mine = graph == null || graph instanceof SingleEntityNetwork;
 		return java.util.Collections.singletonList(mine ? withExtension(output) : output);
+	}
+
+	/** The note is an attribute of the network, {@link #LEARNED_FROM_FILE}. */
+	@Override
+	public boolean keepsLearnedFromFile(File file) {
+		return true;
 	}
 }

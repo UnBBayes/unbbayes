@@ -13,6 +13,7 @@ import unbbayes.io.BaseIO;
 import unbbayes.io.CountCompatibleNetIO;
 import unbbayes.io.DneIO;
 import unbbayes.io.FileExtensionIODelegator;
+import unbbayes.io.LearnedFromFileIO;
 import unbbayes.io.LoadWarning;
 import unbbayes.io.NetIO;
 import unbbayes.io.XMLBIFIO;
@@ -178,6 +179,7 @@ public final class NetworkActions {
 				throw new ActionException(ActionException.TOO_LARGE, file.getName() + " has "
 						+ net.getNodeCount() + " nodes; the limit here is " + session.getMaxNodes());
 			}
+			LearnedFromFileIO.loadBeside(file, io, net);
 			session.replaceNetwork(net, file);
 			// where the tables' numbers came from, if it was saved with them (#735)
 			List<String> provenanceWarnings = Provenance.read(session, file);

@@ -727,7 +727,7 @@ public class QualityPageTest {
 		void on(LearningWindow w, File dir) throws Exception;
 	}
 
-	private static final class NoHost implements WindowHost {
+	static final class NoHost implements WindowHost {
 		public File openMTheory() {
 			return null;
 		}

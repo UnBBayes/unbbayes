@@ -34,6 +34,11 @@ public interface NumericDistribution {
 		return Math.exp(logDensity(x));
 	}
 
+	/** @return the largest density of any value, or a larger number; infinity if it isn't known */
+	default double peakDensity() {
+		return Double.POSITIVE_INFINITY;
+	}
+
 	/**
 	 * @param p from 0 to 1
 	 * @return the smallest value whose {@link #cumulative(double)} is at least p. For a truncated distribution whose limits
