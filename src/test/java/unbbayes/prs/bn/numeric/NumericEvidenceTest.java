@@ -764,4 +764,32 @@ public class NumericEvidenceTest {
 		assertEquals(null, utilities(Collections.singletonMap(heat, NumericFinding.value(60)), -1));
 		assertTrue(utilities(Collections.singletonMap(heat, NumericFinding.value(25)), 1) != null);
 	}
+
+	/** A state that another finding rules out doesn't count: the options are compared for the other states only. */
+	@Test
+	public void aRuledOutStateIsNoReasonToRefuse() {
+		ProbabilisticNode test = written("Test", YES_NO, new float[] { 0.5f, 0.5f });
+		on = add(new DecisionNode(), "On", YES_NO, test);
+		broken = written("Broken", YES_NO, new float[] { 0.2f, 0.8f });
+		heat = number("Heat", "case { On = true and Test = true -> normal(60, 2); else -> normal(20, 2) }", 6, on, test);
+		UtilityNode value = add(new UtilityNode(), "Value", Collections.<String>emptyList(), broken, on);
+		set(value.getProbabilityFunction(), -50f, -10f, -20f, -5f);
+		NumericTables.compute(network);
+		for (boolean ruledOut : new boolean[] { false, true }) {
+			NumericEvidence evidence = NumericEvidence.of(network, Collections.singletonMap(heat, NumericFinding.value(20)));
+			JunctionTreeAlgorithm algorithm = new JunctionTreeAlgorithm(evidence.getNetwork());
+			algorithm.run();
+			evidence.enter();
+			if (ruledOut) {
+				((ProbabilisticNode) evidence.copyOf(test)).addLikeliHood(new float[] { 0, 1 });
+			}
+			algorithm.propagate();
+			try {
+				evidence.check(algorithm);
+				assertTrue("Test can be true", ruledOut);
+			} catch (ImpossibleEvidenceException e) {
+				assertTrue(e.getMessage(), e.isTooImprobable() && !ruledOut);
+			}
+		}
+	}
 }
