@@ -1841,11 +1841,12 @@ public class MEBNEditor extends JPanel {
 		status.setText(words.get("askInWindow", question), words.get("showIt"), () -> showWindow(question, answer));
 	}
 
-	private void showWindow(String question, WeakReference<NetworkWindow> answer) {
+	/** @return whether it could, because the user may have closed the window */
+	private boolean showWindow(String question, WeakReference<NetworkWindow> answer) {
 		NetworkWindow window = answer.get();
 		if (window == null || window.isClosed()) {
 			status.setText(words.get("askWindowClosed"));
-			return;
+			return false;
 		}
 		sayAnswered(question, answer); // the word goes when it is used
 		try {
@@ -1856,6 +1857,7 @@ public class MEBNEditor extends JPanel {
 			e.printStackTrace(); // it stays as it is
 		}
 		window.toFront();
+		return true;
 	}
 
 	private void showDetails(String log) {

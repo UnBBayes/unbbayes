@@ -11,6 +11,7 @@ import static org.junit.Assert.fail;
 import java.awt.Component;
 import java.awt.Container;
 import java.awt.GraphicsEnvironment;
+import java.awt.Point;
 import java.awt.Rectangle;
 import java.awt.event.MouseEvent;
 import java.io.File;
@@ -27,8 +28,10 @@ import java.util.prefs.Preferences;
 
 import javax.imageio.ImageIO;
 import javax.swing.AbstractButton;
+import javax.swing.JButton;
 import javax.swing.JComboBox;
 import javax.swing.JDialog;
+import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JTextArea;
 import javax.swing.SwingUtilities;
@@ -273,7 +276,7 @@ public class BeliefsViewTest {
 			assertEquals("DangerToSelf(ST0, T0)", text("beliefsNode"));
 			assertEquals("Answer", beliefs().getPanel().getTitle());
 			assertSame(answer().getAsked(), beliefs().getNodeList().getSelectedNode());
-			assertEquals("Built from 36 observations: 38 nodes, 62 arcs.", status());
+			assertEquals("38 nodes, 62 arcs, and 18 of the 36 observations in the knowledge base.", status());
 			assertNull("no warnings, no line", text("beliefsWarnings"));
 			assertNull(text("beliefsRefused"));
 			assertEquals("18", text("evidenceCount"));
@@ -351,11 +354,11 @@ public class BeliefsViewTest {
 			assertEquals(first, beliefs().textOf(answer().getAsked()));
 			click("HarmPotential(ST3, T0)", "true");
 			click("HarmPotential(ST1, T0)", "true");
-			press("clearAdded");
+			press("nodeValuesAction");
 			assertEquals(first, beliefs().textOf(answer().getAsked()));
 			assertEquals("18", text("evidenceCount"));
 			assertNull(text("beliefsChanged"));
-			assertFalse(part("clearAdded").isVisible());
+			assertTrue(all(editor, "nodeValuesAction").isEmpty());
 			return null;
 		});
 	}
@@ -369,12 +372,62 @@ public class BeliefsViewTest {
 		askAboutDanger();
 		on(() -> {
 			String first = beliefs().textOf(answer().getAsked());
+			Point place = placeOf("HarmPotential(ST2, T0)");
 			click("HarmPotential(ST2, T0)", "false"); // 0.0%
-			assertEquals("HarmPotential(ST2, T0) = false can't be true together with what you observed. It wasn't added.", text("beliefsRefused"));
+			layOut(editor);
+			assertEquals("HarmPotential(ST2, T0) = false can't be true together with the evidence. It wasn't added.", text("beliefsRefused"));
 			assertEquals("18", text("evidenceCount"));
 			assertEquals(first, beliefs().textOf(answer().getAsked()));
+			assertEquals("the line moves no card", place, placeOf("HarmPotential(ST2, T0)"));
 			click("HarmPotential(ST1, T0)", "false");
 			assertNull("the next one that works takes the line away", text("beliefsRefused"));
+			return null;
+		});
+	}
+
+	/** @return where a card is in the window, whatever scrolls or moves around it */
+	private Point placeOf(String name) {
+		Rectangle box = beliefs().getCanvas().boxOf(node(name));
+		double zoom = beliefs().getCanvas().getZoom();
+		return SwingUtilities.convertPoint(beliefs().getCanvas(), (int) (box.x * zoom), (int) (box.y * zoom), editor);
+	}
+
+	/** The words get longer after the row was laid out, and there is room for all of them. */
+	@Test
+	public void theKnowledgeBasesButtonShowsAllItsWords() throws Exception {
+		on(() -> {
+			Header header = new Header(new Words(Locale.ENGLISH));
+			JFrame frame = new JFrame(); // never shown; a row outside a window keeps the widths that it read first
+			try {
+				frame.add(header);
+				frame.addNotify();
+				frame.setSize(1000, 100);
+				frame.validate();
+				header.setObservations(1234);
+				frame.validate();
+				JButton button = (JButton) all(header, "knowledgeBase").get(0);
+				assertEquals("Knowledge base: 1234 observations", button.getText());
+				assertEquals(button.getPreferredSize().width, button.getWidth());
+			} finally {
+				frame.dispose();
+			}
+			return null;
+		});
+	}
+
+	/** <i>Absurd</i> goes away from one card, and still each card is where it was, so that a second click takes the observation back. */
+	@Test
+	public void noCardMovesWhenAStateIsClicked() throws Exception {
+		askAboutDanger();
+		on(() -> {
+			Point parent = placeOf("OperatorSpecies(ST3)"), asked = placeOf("DangerToSelf(ST0, T0)");
+			int states = answer().statesOf(node("OperatorSpecies(ST3)")).size();
+			click("HarmPotential(ST3, T0)", "true");
+			layOut(editor);
+			assertEquals("one state fewer", states - 1, answer().statesOf(node("OperatorSpecies(ST3)")).size());
+			assertEquals(parent, placeOf("OperatorSpecies(ST3)"));
+			assertEquals(asked, placeOf("DangerToSelf(ST0, T0)"));
+			assertEquals("HarmPotential(ST3, T0), true, observed", rows("beliefsParents").get(2));
 			return null;
 		});
 	}
@@ -414,7 +467,7 @@ public class BeliefsViewTest {
 		on(() -> {
 			assertFalse(first == answer());
 			assertEquals("DangerToSelf(ST0, T0)", text("beliefsNode"));
-			assertEquals("Built from 36 observations: 38 nodes, 62 arcs.", status());
+			assertEquals("38 nodes, 62 arcs, and 18 of the 36 observations in the knowledge base.", status());
 			return null;
 		});
 	}
@@ -504,7 +557,11 @@ public class BeliefsViewTest {
 			assertEquals(2, editor.getHeader().views.getSelectedIndex());
 			assertNull(answer());
 			assertEquals("The answer is in the window \"HarmPotential(ST4, T0)\"", text("beliefsElsewhere"));
-			assertTrue(part("beliefsShowIt").isVisible());
+			windows.get(0).dispose();
+			press("beliefsShowIt");
+			assertEquals("The window with the answer was closed.", text("beliefsElsewhere"));
+			press("beliefsShowIt"); // it asks again now
+			assertTrue(editor.isAsking());
 			return null;
 		});
 	}

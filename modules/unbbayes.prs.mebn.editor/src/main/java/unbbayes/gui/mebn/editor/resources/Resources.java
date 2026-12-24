@@ -509,8 +509,6 @@ public class Resources extends ListResourceBundle {
 			{"beliefsWarningsOne", "1 warning while building this network"},
 			{"beliefsWarningsMany", "{0} warnings while building this network"},
 			{"beliefsWarningsTitle", "Warnings"},
-			{"beliefsImpossible", "{0} can't be true together with what you observed. It wasn't added."},
-			{"beliefsImprobable", "{0} is possible, but too unlikely to calculate together with what you observed. It wasn't added."},
 			{"beliefsAnswer", "Answer"},
 			{"beliefsOther", "Node"},
 			{"askAgainOpens", "Ask again\u2026"},
@@ -522,10 +520,6 @@ public class Resources extends ListResourceBundle {
 			{"changedLowered", "What you added lowered {0} from {1} to {2}."},
 			{"changedNothing", "What you added didn't change this node."},
 			{"changedMark", "The mark on each bar shows where it was before."},
-			{"beliefsBuilt", "{0}: {1}, {2}."},
-			{"builtFromZero", "Built without observations"},
-			{"builtFromOne", "Built from 1 observation"},
-			{"builtFromMany", "Built from {0} observations"},
 			{"builtNodesOne", "1 node"},
 			{"builtNodesMany", "{0} nodes"},
 			{"builtArcsOne", "1 arc"},
@@ -541,6 +535,12 @@ public class Resources extends ListResourceBundle {
 			{"savePictureEndings", "Use a name that ends in .png, .jpg, .gif or .bmp."},
 			{"fileSaved", "Saved as {0}."},
 			{"saveFailedFile", "{0} wasn't saved. {1}"},
+			{"beliefsImpossible", "{0} can't be true together with the evidence. It wasn't added."},
+			{"beliefsImprobable", "{0} is possible, but too unlikely to calculate together with the evidence. It wasn't added."},
+			{"beliefsBuilt", "{0}, {1}, and {2} of the {3} observations in the knowledge base."},
+			{"beliefsBuiltOne", "{0}, {1}, and the one observation in the knowledge base."},
+			{"beliefsBuiltNone", "{0}, {1}, and no observation from the knowledge base."},
+			{"beliefsWindowClosed", "The window with the answer was closed."},
 		};
 	}
 }

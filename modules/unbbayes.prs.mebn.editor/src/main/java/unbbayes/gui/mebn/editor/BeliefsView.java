@@ -15,6 +15,7 @@ import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.function.BooleanSupplier;
 import java.util.prefs.Preferences;
 
 import javax.swing.AbstractAction;
@@ -43,6 +44,7 @@ import unbbayes.gui.NodeBars;
 import unbbayes.gui.NodeListPanel;
 import unbbayes.gui.NodeValueList;
 import unbbayes.gui.SidePanel;
+import unbbayes.gui.SvgIcons;
 import unbbayes.gui.ZoomBox;
 import unbbayes.prs.Node;
 import unbbayes.prs.mebn.ResidentNode;
@@ -102,7 +104,6 @@ class BeliefsView extends JPanel {
 	private final JLabel evidenceCount = new JLabel();
 	private final JTextArea evidenceNone;
 	private final NodeValueList evidence = new NodeValueList();
-	private final JButton clear;
 	private final JScrollPane evidenceScroll = new JScrollPane(evidencePart, JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED,
 			JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
 	private final NodeListPanel nodes = new NodeListPanel();
@@ -115,6 +116,8 @@ class BeliefsView extends JPanel {
 	private final JPanel warnings = new JPanel(new BorderLayout());
 	private final JTextArea warningsText = Look.wrapped("");
 	private final JTextArea refused = Look.wrapped("");
+	/** Over the top of the canvas and not above it, so that it moves no card away from the pointer. */
+	private final JPanel refusedLine = new JPanel(new BorderLayout(UIScale.scale(8), 0));
 	private final BeliefCanvas canvas;
 	private final JScrollPane canvasScroll = new JScrollPane();
 	private final ZoomBox zoom;
@@ -131,9 +134,9 @@ class BeliefsView extends JPanel {
 	private final NodeValueList depends = new NodeValueList();
 
 	private final JPanel elsewhere = new JPanel(new GridBagLayout()); // it keeps the message in the middle
-	private final JTextArea elsewhereText = Look.wrapped("");
+	private final JLabel elsewhereText = new JLabel();
 	private final JButton elsewhereShow;
-	private transient Runnable showElsewhere;
+	private transient BooleanSupplier showElsewhere;
 	/** While this class sets <i>Show</i> itself. */
 	private boolean quiet;
 
@@ -154,12 +157,7 @@ class BeliefsView extends JPanel {
 		evidence.setRemover(node -> {
 			answer.takeBack(node);
 			beliefsChanged(null);
-		});
-		clear = Look.link("clearAdded", words.get("clearAdded"));
-		clear.addActionListener(e -> {
-			answer.clearAdded();
-			beliefsChanged(null);
-			focus(getCanvas()); // the button is gone
+			leaveEmptyEvidence();
 		});
 		JPanel head = new JPanel(new BorderLayout());
 		head.setOpaque(false);
@@ -168,10 +166,11 @@ class BeliefsView extends JPanel {
 		head.add(evidenceCount, BorderLayout.EAST);
 		evidencePart.add(head);
 		evidencePart.add(Box.createVerticalStrut(UIScale.scale(8)));
-		addTo(evidencePart, evidenceNone, evidence, clear);
+		addTo(evidencePart, evidenceNone, evidence);
 		evidenceScroll.setBorder(BorderFactory.createEmptyBorder());
 		evidenceScroll.setOpaque(false);
 		evidenceScroll.getViewport().setOpaque(false);
+		nodes.setKindShown(false); // all are of one kind
 		nodes.addChangeListener(e -> choose(nodes.getSelectedNode()));
 		left.setName("beliefsList");
 		left.add(evidenceScroll);
@@ -214,7 +213,10 @@ class BeliefsView extends JPanel {
 		warnings.add(warningsText, BorderLayout.CENTER);
 		warnings.add(beside, BorderLayout.EAST);
 		refused.setName("beliefsRefused");
-		refused.setOpaque(true);
+		refusedLine.add(new JLabel(SvgIcons.tinted(SvgIcons.LUCIDE_DIR + "triangle-alert.svg", 16, () -> CanvasPalette.current().warning())),
+				BorderLayout.WEST);
+		refusedLine.add(refused, BorderLayout.CENTER);
+		refusedLine.setVisible(false);
 		canvas = new BeliefCanvas(beliefs, percent);
 		canvas.setName("beliefsCanvas");
 		canvas.getAccessibleContext().setAccessibleName(words.get("viewBeliefs"));
@@ -234,7 +236,7 @@ class BeliefsView extends JPanel {
 		zoom = new ZoomBox(canvas);
 		JPanel above = new JPanel();
 		above.setLayout(new BoxLayout(above, BoxLayout.Y_AXIS));
-		addTo(above, tools, warnings, refused);
+		addTo(above, tools, warnings);
 		JPanel centre = new JPanel(new BorderLayout());
 		centre.add(above, BorderLayout.NORTH);
 		centre.add(new WithZoom(), BorderLayout.CENTER);
@@ -278,10 +280,19 @@ class BeliefsView extends JPanel {
 
 		elsewhereText.setName("beliefsElsewhere");
 		elsewhereShow = Look.button("beliefsShowIt", words.get("showIt"), null);
-		elsewhereShow.addActionListener(e -> showElsewhere.run());
+		elsewhereShow.addActionListener(e -> {
+			if (showElsewhere == null) {
+				host.askAgain();
+			} else if (!showElsewhere.getAsBoolean()) {
+				showElsewhere = null;
+				sayElsewhere(words.get("beliefsWindowClosed"), words.get("askAgainOpens"));
+			}
+		});
 		JPanel message = column();
 		addTo(message, elsewhereText, space(12), elsewhereShow);
-		elsewhereText.setColumns(36);
+		elsewhereText.setAlignmentX(CENTER_ALIGNMENT);
+		elsewhereShow.setAlignmentX(CENTER_ALIGNMENT);
+		elsewhereText.putClientProperty("html.disable", true); // it has the names of the user's entities
 		elsewhere.add(message);
 
 		add(columns, NETWORK);
@@ -307,6 +318,13 @@ class BeliefsView extends JPanel {
 		}
 	}
 
+	/** The list keeps the focus on a row. Without any row, it would get lost. */
+	private void leaveEmptyEvidence() {
+		if (answer.getAdded().isEmpty() && answer.getKnown().isEmpty()) {
+			focus(canvas);
+		}
+	}
+
 	private void focus(Component part) {
 		if (part != null) {
 			part.requestFocusInWindow();
@@ -324,11 +342,11 @@ class BeliefsView extends JPanel {
 		forget();
 		this.answer = answer;
 		this.observations = observations;
-		refused.setVisible(false);
+		refusedLine.setVisible(false);
 		int found = answer.getWarnings().size();
 		warnings.setVisible(found > 0);
 		warningsText.setText(found == 0 ? "" : words.count("beliefsWarnings", found));
-		nodes.setTexts(answer::nameOf, this::mostLikely);
+		showNodeTexts();
 		nodes.setNodes(answer.getNodes());
 		showNetwork();
 		showEvidence();
@@ -343,13 +361,18 @@ class BeliefsView extends JPanel {
 	/**
 	 * Says that the answer has a window of its own: this view can't show a network with decisions.
 	 *
-	 * @param show brings that window to the front
+	 * @param show brings that window to the front, and says whether it could: the user may have closed it
 	 */
-	void setElsewhere(String window, Runnable show) {
+	void setElsewhere(String window, BooleanSupplier show) {
 		forget();
 		showElsewhere = show;
-		elsewhereText.setText(words.get("askInWindow", window));
+		sayElsewhere(words.get("askInWindow", window), words.get("showIt"));
 		cards.show(this, ELSEWHERE);
+	}
+
+	private void sayElsewhere(String text, String button) {
+		elsewhereText.setText(text);
+		elsewhereShow.setText(button);
 	}
 
 	/** Lets go of the answer, so that it can be freed. */
@@ -359,6 +382,7 @@ class BeliefsView extends JPanel {
 		broughtIn.clear();
 		canvas.setNodes(Collections.<Node>emptyList(), Node::getParentNodes);
 		nodes.setNodes(Collections.<Node>emptyList());
+		nodes.setObserved(node -> false);
 		nodes.setTexts(null, null);
 		bars.setNode(null);
 		evidence.setGroups(Collections.<NodeValueList.Group>emptyList());
@@ -376,8 +400,9 @@ class BeliefsView extends JPanel {
 
 	/** @return what the status line says about the network */
 	String summary() {
-		return words.get("beliefsBuilt", observations == 0 ? words.get("builtFromZero") : words.count("builtFrom", observations),
-				words.count("builtNodes", answer.getNodes().size()), words.count("builtArcs", answer.getArcs()));
+		int used = answer.getKnown().size();
+		String key = used == 0 ? "beliefsBuiltNone" : observations == 1 ? "beliefsBuiltOne" : "beliefsBuilt";
+		return words.get(key, words.count("builtNodes", answer.getNodes().size()), words.count("builtArcs", answer.getArcs()), used, observations);
 	}
 
 	// ---- what shows ----
@@ -471,17 +496,31 @@ class BeliefsView extends JPanel {
 		});
 	}
 
+	private void showNodeTexts() {
+		nodes.setObserved(this::isObserved);
+		nodes.setTexts(answer::nameOf, this::mostLikely);
+	}
+
+	private boolean isObserved(Node node) {
+		return node.getStateAt(answer.mostLikely(node)).equals(answer.observedState(node));
+	}
+
 	/** @return the most likely state and its number; an observed one needs no number, which leaves more room for the name */
 	private String mostLikely(Node node) {
 		int state = answer.mostLikely(node);
-		return node.getStateAt(state).equals(answer.observedState(node)) ? node.getStateAt(state) : node.getStateAt(state) + " " + percent.format(answer.beliefIn(node, state));
+		return isObserved(node) ? node.getStateAt(state) : node.getStateAt(state) + " " + percent.format(answer.beliefIn(node, state));
 	}
 
 	private void showEvidence() {
 		List<Node> added = answer.getAdded(), known = answer.getKnown();
 		List<NodeValueList.Group> groups = new ArrayList<NodeValueList.Group>();
 		if (!added.isEmpty()) {
-			groups.add(new NodeValueList.Group(words.get("addedHere"), added.size(), observationRows(added, true)));
+			groups.add(new NodeValueList.Group(words.get("addedHere"), added.size(), observationRows(added, true),
+					words.get("clearAdded"), () -> {
+						answer.clearAdded();
+						beliefsChanged(null);
+						leaveEmptyEvidence();
+					}));
 		}
 		if (!known.isEmpty()) {
 			groups.add(new NodeValueList.Group(words.get("fromKnowledgeBase"), FIRST_ROWS, observationRows(known, false)));
@@ -489,7 +528,6 @@ class BeliefsView extends JPanel {
 		evidence.setGroups(groups);
 		evidenceCount.setText(String.valueOf(added.size() + known.size()));
 		evidenceNone.setVisible(groups.isEmpty());
-		clear.setVisible(!added.isEmpty());
 		left.revalidate();
 	}
 
@@ -498,7 +536,7 @@ class BeliefsView extends JPanel {
 		for (Node node : observed) {
 			String state = answer.observedState(node);
 			rows.add(new NodeValueList.Row(node, answer.nameOf(node), state == null ? words.get("uncertain") : state,
-					added ? null : words.get("beliefsKnown"), true, added));
+					added ? null : words.get("beliefsKnown"), NodeValueList.Mark.CHECK, added));
 		}
 		return rows;
 	}
@@ -540,7 +578,8 @@ class BeliefsView extends JPanel {
 		openMFrag.setVisible(answer.residentOf(node) != null);
 		List<NodeValueList.Row> rows = new ArrayList<NodeValueList.Row>();
 		for (Node parent : answer.parentsOf(node)) {
-			rows.add(new NodeValueList.Row(parent, answer.nameOf(parent), mostLikely(parent), null, false, false));
+			rows.add(new NodeValueList.Row(parent, answer.nameOf(parent), mostLikely(parent), null,
+					isObserved(parent) ? NodeValueList.Mark.TICK : NodeValueList.Mark.NONE, false));
 		}
 		depends.setGroups(Collections.singletonList(new NodeValueList.Group(null, FIRST_ROWS, rows)));
 		depends.setVisible(!rows.isEmpty());
@@ -607,9 +646,11 @@ class BeliefsView extends JPanel {
 	/** @param problem why an observation wasn't added; null if nothing went wrong */
 	private void beliefsChanged(String problem) {
 		refused.setText(problem);
-		refused.setVisible(problem != null);
+		refused.getAccessibleContext().setAccessibleName(null); // a change of the name is how a screen reader learns of it, also for the same text again
+		refused.getAccessibleContext().setAccessibleName(problem);
+		refusedLine.setVisible(problem != null);
 		canvas.beliefsChanged();
-		nodes.setTexts(answer::nameOf, this::mostLikely);
+		showNodeTexts();
 		showEvidence();
 		showDetails();
 	}
@@ -690,7 +731,7 @@ class BeliefsView extends JPanel {
 		tools.setBackground(palette.nodeFill());
 		tools.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createMatteBorder(0, 0, UIScale.scale(1), 0, palette.divider()),
 				BorderFactory.createEmptyBorder(UIScale.scale(8), beside, UIScale.scale(8), beside)));
-		for (JComponent line : new JComponent[] {warnings, refused}) {
+		for (JComponent line : new JComponent[] {warnings, refusedLine}) {
 			line.setBackground(palette.canvas());
 			line.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createMatteBorder(0, 0, UIScale.scale(1), 0, palette.divider()),
 					BorderFactory.createEmptyBorder(UIScale.scale(6), beside, UIScale.scale(6), beside)));
@@ -797,6 +838,7 @@ class BeliefsView extends JPanel {
 
 		WithZoom() {
 			add(canvasScroll, DEFAULT_LAYER);
+			add(refusedLine, MODAL_LAYER);
 			add(zoom, PALETTE_LAYER);
 		}
 
@@ -809,6 +851,8 @@ class BeliefsView extends JPanel {
 		public void doLayout() {
 			canvasScroll.setBounds(0, 0, getWidth(), getHeight());
 			Dimension size = zoom.getPreferredSize();
+			refused.setSize(Math.max(1, getWidth() - UIScale.scale(48)), Short.MAX_VALUE); // text that wraps knows its height only for a width
+			refusedLine.setBounds(0, 0, getWidth(), refusedLine.getPreferredSize().height);
 			int beside = UIScale.scale(26); // clear of the scroll bars
 			zoom.setBounds(getWidth() - size.width - beside, getHeight() - size.height - beside, size.width, size.height);
 		}

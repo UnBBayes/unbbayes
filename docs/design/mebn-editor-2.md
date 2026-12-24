@@ -417,7 +417,7 @@ on the right.
 
 - **The answer comes first.** The asked node is selected, so the panel on the right shows it: each state in the node's own order, the largest in bold. **Copy** puts it on the clipboard
   as text. Selecting another node shows that one; **Ask again…** opens the question with the same node and entities.
-- **The network opens on the answer and its parents**, *9 of 38 nodes* here. **Show** offers *The answer and its parents*,
+- **The network opens on the answer and its parents**, *9 of 41 nodes* here. **Show** offers *The answer and its parents*,
   *Everything the answer depends on* and *All nodes*. The choice is remembered.
 - **Evidence** is the same list as in Core's *Beliefs*: every observation the network was built with, *18 from the knowledge base* here, with ✓ and its value.
 - **Trying a "what if":** a click on a state observes it, and a second click takes it back, as in Core. What the user adds is listed first, under *Added here*, each with
