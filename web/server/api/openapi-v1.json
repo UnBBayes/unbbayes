@@ -135,6 +135,15 @@
       },
       "Listed": {
         "properties": {
+          "by": {
+            "type": "string"
+          },
+          "byProviders": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "created": {
             "format": "date-time",
             "type": "string"
@@ -372,7 +381,7 @@
     },
     "/api/v1/networks": {
       "get": {
-        "description": "The networks on this server, the most recently changed first: id, name, version (how many edits), when each was created and last changed. With sign-in on, the signed-in caller's own networks, and those of others they joined, which have the caller's role there; without sign-in, what unbbayes.web.list-networks says.",
+        "description": "The networks on this server, the most recently changed first: id, name, version (how many edits), when each was created and last changed. With sign-in on, the signed-in caller's own networks, and those of others they joined, which have the caller's role there and the owner's name; without sign-in, what unbbayes.web.list-networks says.",
         "operationId": "list_2",
         "parameters": [
           {

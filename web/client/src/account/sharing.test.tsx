@@ -282,9 +282,10 @@ describe('the list of networks opened in this browser', () => {
         <Home messages={messagesFor('en')} fetcher={slow} open={() => undefined} openedFromGallery={() => undefined} />
       </AccountProvider>,
     );
-    expect(await screen.findByText('Class example')).toBeTruthy();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'New network' })).toBeTruthy());
     expect(screen.queryByText('Secret')).toBeNull();
     act(() => answer(Response.json(GUEST)));
+    expect(await screen.findByText('Class example')).toBeTruthy();
     await waitFor(() => expect(recentNetworks().map((n) => n.id)).toEqual(['n2']));
     expect(screen.queryByText('Secret')).toBeNull();
   });

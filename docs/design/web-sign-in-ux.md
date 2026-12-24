@@ -301,6 +301,8 @@ browser knows the key, so neither `Clear list…` nor the limit of 30 may remove
 - **What stays for the next person:** networks from before accounts that nobody has claimed, which anyone with the link can open, and private networks that a *guest* opened by link, whose access also stays in the browser. That is what `Clear list…` is for.
 - **A network that no longer opens** leaves the list when it is tried, after its message (§12).
 
+**Which tab is open:** `My networks`, or the one that the address names (`/#home-networks`, `/#home-shared`, `/#home-gallery`). A guest who has no networks yet finds `Gallery` open, so that the examples are the first thing a new visitor sees, as today.
+
 **Empty states:**
 - **My networks, signed in:** `No networks yet.` and `[Browse the gallery]`, under the two cards.
 - **Shared with me:** `Nothing shared with you yet. When someone shares a network, open its link

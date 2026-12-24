@@ -66,9 +66,9 @@ test('a guest keeps a network, meets the limits, and deletes one to make room', 
   await shot(page, '23-guest-networks');
   await dialog.getByRole('link', { name: 'Open my networks' }).click();
   await expect(dialog).toHaveCount(0);
-  await expect(page.getByRole('heading', { name: "This browser's networks" })).toBeInViewport();
+  await expect(page.getByRole('tab', { name: "This browser's networks (3)" })).toBeInViewport();
   await page.getByRole('button', { name: /^Delete.*:/ }).first().click();
-  await page.getByRole('alertdialog').getByRole('button').first().click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click();
   await expect(banner).toContainText('2 of 3 networks used.');
 });
 
@@ -112,7 +112,7 @@ test('a guest signs in from the editor and keeps the network', async ({ page }) 
 
   await page.goto('/');
   await expect(page.getByText('1 network from before you signed in.')).toBeVisible();
-  await expect(page.locator(`a[href="${new URL(network).search}"]`)).toContainText('2 edits');
+  await expect(page.locator('.home-rows li').filter({ has: page.locator(`a[href="${new URL(network).search}"]`) }).getByTitle(/^2 edits · /)).toBeVisible();
   await shot(page, '29-kept-home');
 });
 
