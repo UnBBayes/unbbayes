@@ -52,7 +52,7 @@
 				Plug-in MEBN 1.24.0: MEBN models free what their tables used to find user-defined functions. (3282)
 			</action>
 			<action dev="Rommel Carvalho" type="add" issue="3068">
-				Plug-in MEBN 1.24.0: Closing a MEBN model or quitting asks whether to save its changes, in the classic editor too. Needs core 4.52.0 or later. (3068)
+				Plug-in MEBN 1.24.0: Closing a MEBN model or quitting asks whether to save its changes, in the classic editor. Needs core 4.52.0 or later. (3068)
 			</action>
 			<action dev="Rommel Carvalho" type="fix" issue="3245">
 				Plug-in MEBN 1.24.0: The MEBN editor asks before it deletes a node, a variable or an MFrag that the formula of a context node names. The question lists those context nodes with their MFrags and formulas, and Cancel is the default. Before, nothing was said: the model often could not be saved any more, or a formula was saved without one of its arguments. (3245)
