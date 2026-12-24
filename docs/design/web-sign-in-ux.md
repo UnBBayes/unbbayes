@@ -1,7 +1,7 @@
 # Web sign-in: the screens
 
 **Status:** In review — **Issues:** #1347 (sign-in), #1348 (guests and limits), #1349 (my networks,
-claiming), #1341 (privacy notice), #1352 (tokens page), #3592 (too many editors) — **Updated:** 2026-12-24
+claiming), #1341 (privacy notice), #1352 (tokens page), #3592 (too many editors), #3863 (terms of use) — **Updated:** 2026-12-24
 
 A UX spec by the Org · Product designer. The web login ADR ([web-login.md](web-login.md), #1346) decides
 the mechanics: providers, sessions, guest limits, roles and the privacy rules. This page decides
@@ -65,6 +65,9 @@ name, `View only`, `Share` as an icon and `⋯` with every other command. From 6
  │  provider. No e-mail, no password.         │
  │  Privacy notice ↗                          │
  │                                            │
+ │  By signing in, you accept the             │
+ │  Terms of use ↗.                           │
+ │                                            │
  │  Keep using as a guest                     │
  └────────────────────────────────────────────┘
 ```
@@ -79,6 +82,7 @@ name, `View only`, `Share` as an icon and `⋯` with every other command. From 6
   - A provider that isn't configured isn't shown.
 - **The privacy line** is always visible, never behind a link. `Privacy notice` opens `/privacy`
   in a new tab. Until that page exists (#1341), it opens the privacy section of the user guide.
+- **The line about the terms of use** is below it (§11b).
 - **`Keep using as a guest`** closes the dialog and is a text button.
   - When a limit opened the dialog, it reads `Not now`.
 - **Return:** after the provider, the user lands back on the same page (the same-origin return
@@ -302,7 +306,7 @@ editor where the protocol allows; otherwise the op is rejected and undone. While
   Opened in this browser                                              [Clear list…]
   Class example            opened 3 Dec 2026, by link
  ─────────────────────────────────────────────────────────────────────────────────
-  Privacy · Cookies · Licence · Source · User guide            UnBBayes web 1.2.0
+  Privacy · Cookies · Terms of use · Licence · Source · User guide   UnBBayes web 1.2.0
 ```
 
 | Tab | Guest | Signed in |
@@ -370,6 +374,11 @@ A banner on each network from before accounts, under the top bar. What it says d
  ┌──────────────────────────────────────────────────────────────┐
  │  Share "Asia"                                             ✕  │
  │                                                              │
+ │  Anyone with a link can view or edit the network, as the     │
+ │  link says, without signing in. They can also copy the       │
+ │  network and pass the link on. Copies stay, even after you   │
+ │  revoke the link or delete the network.                      │
+ │                                                              │
  │  Links                                                       │
  │   [ + New link ]  ( Can view ▾ )  ends ( Never ▾ )           │
  │   ┌ Copy this link now. You won't see it again. ───────────┐ │
@@ -383,11 +392,11 @@ A banner on each network from before accounts, under the top bar. What it says d
  │  People                                                      │
  │   Rommel (you)                    Owner                      │
  │   Ana (GitHub) · joined 20 Dec 2026   Can edit ▾    [Remove] │
- │                                                              │
- │  Anyone with a link can view or edit the network, as the     │
- │  link says, without signing in.                              │
  └──────────────────────────────────────────────────────────────┘
 ```
+
+**What a link allows, and copies** ([#3863](https://github.com/UnBBayes/unbbayes/issues/3863)): the paragraph stands above *Links*, so that it is read before a link is made. It is true for both roles:
+someone with `Can view` can export the network and open a copy too. It shows on every server with sharing, also without terms of use (§11b), because it says how sharing works.
 
 **Links**
 
@@ -629,6 +638,20 @@ notice doesn't list it until the implementer has confirmed both from the host's 
 then, the bar's wording ("the cookies it needs to work") covers it, and the notice names no cookie
 it can't describe.
 
+## 11b. Where the terms of use are linked ([#3863](https://github.com/UnBBayes/unbbayes/issues/3863))
+
+The *Terms of use* are a short page of their own, apart from the privacy notice, and Rommel approves the text. The name is the same everywhere, also as the page's title. A short *Terms* could be
+taken for the program's licence, which stands beside it. They are linked from:
+
+- **The site footer,** after `Cookies`, and at the same place in the editor's Help menu (`?`). Guests need it there: they use the site without ever seeing the sign-in dialog.
+- **The sign-in dialog:** a line of its own below the privacy line, in the same muted style, whenever the dialog opens: `By signing in, you accept the Terms of use.` The name is the link.
+  - There is no checkbox: signing in is the action, and the line stands beside its buttons.
+  - It is apart from the privacy line, because people accept the terms, but the privacy notice only informs them.
+
+The link opens a new tab, in the editor's language. **It is there only if the server has terms with approved words.** Without them there is no link, no sentence and no empty space. On a server run by
+someone else, the operator can give the address of their own terms, as with the notice. There is no link in the account menu, at the top of `/account`, in the cookie bar or in the guest banner: the
+footer is on those pages already.
+
 ## 12. Session ends while editing (WebSocket 4401, 4403)
 
 - **4401 for a user whose session ended** (signed out elsewhere, or expired):
@@ -712,7 +735,7 @@ For everything on this page that isn't built yet. What is built has its words in
 | Clear list… · Clear this list? The networks stay. To open one again, you need its link. · Clear | Limpar lista… · Limpar esta lista? As redes continuam existindo. Para abrir uma de novo, você precisa do link dela. · Limpar |
 | No networks yet. · Browse the gallery | Nenhuma rede ainda. · Ver a galeria |
 | Nothing shared with you yet. When someone shares a network, open its link and choose Join. | Nada foi compartilhado com você ainda. Quando alguém compartilhar uma rede, abra o link e escolha Participar. |
-| Privacy · Cookies · Licence · Source | Privacidade · Cookies · Licença · Código-fonte |
+| Privacy · Cookies · Terms of use · Licence · Source | Privacidade · Cookies · Termos de uso · Licença · Código-fonte |
 | **Networks from before accounts (§7)** |  |
 | This network was made before accounts. Anyone with its link can open and edit it until {date}. | Esta rede é de antes das contas. Quem tiver o link pode abri-la e editá-la até {data}. |
 | This network stops being reachable by its link on {date}. Claim it or save a copy to keep it. | O link desta rede deixa de funcionar em {data}. Reivindique-a ou salve uma cópia para não perdê-la. |
@@ -738,7 +761,7 @@ For everything on this page that isn't built yet. What is built has its words in
 | {name} can edit again with an edit link that still works. Revoke it first. | {nome} pode voltar a editar com um link de edição que ainda funciona. Revogue-o antes. |
 | Remove {name}? {name} can't open this network any more. | Remover {nome}? {nome} não vai mais conseguir abrir esta rede. |
 | This network has 200 members, the most it can have. The link still opens it. | Esta rede tem 200 participantes, o máximo possível. O link continua abrindo a rede. |
-| Anyone with a link can view or edit the network, as the link says, without signing in. | Quem tiver um link pode ver ou editar a rede, conforme o link, sem entrar em uma conta. |
+| Anyone with a link can view or edit the network, as the link says, without signing in. They can also copy the network and pass the link on. Copies stay, even after you revoke the link or delete the network. | Quem tiver um link pode ver ou editar a rede, conforme o link, sem entrar em uma conta. Também pode copiar a rede e repassar o link. As cópias continuam existindo, mesmo depois que você revoga o link ou exclui a rede. |
 | Only the owner can share this network. Ask {Owner}. | Só o dono da rede pode compartilhá-la. Fale com {Dono}. |
 | Claim this network first to share it. | Reivindique esta rede antes de compartilhá-la. |
 | Anyone with the address can open this network until {date}. · Copy the address | Quem tiver o endereço pode abrir esta rede até {data}. · Copiar o endereço |
@@ -756,6 +779,8 @@ For everything on this page that isn't built yet. What is built has its words in
 | {m} networks go to the people you chose. | {m} redes passam para as pessoas que você escolheu. |
 | Type your display name to confirm. · The last copies on our server are removed after 7 days. | Digite seu nome de exibição para confirmar. · As últimas cópias no nosso servidor são removidas depois de 7 dias. |
 | Revoke "{name}"? Scripts that use it stop working now. | Revogar "{nome}"? Os scripts que o usam param de funcionar agora. |
+| **Terms of use (§11b)** |  |
+| By signing in, you accept the Terms of use. | Ao entrar, você aceita os Termos de uso. |
 | **Cookies (§11a)** |  |
 | UnBBayes uses only the cookies it needs to work, for example to keep you signed in, to keep the networks you made or opened as a guest, and to protect forms. No ads. Page views are counted without cookies. | O UnBBayes usa só os cookies de que precisa para funcionar, por exemplo para manter sua conta aberta, guardar as redes que você criou ou abriu como visitante e proteger formulários. Sem anúncios. As visitas às páginas são contadas sem cookies. |
 | Learn more | Saiba mais |
@@ -843,6 +868,7 @@ All four are built in [#3434](https://github.com/UnBBayes/unbbayes/issues/3434);
 - At 375 px no strip, toast or cookie bar covers a button, in English and in Portuguese.
 - Screenshots of §1–§10 in light and dark, in the release kit.
 - The privacy link is reachable from each place in §11. A test checks the dialog's link.
+- The terms of use are reachable from each place in §11b, and nothing of them shows on a server without them. A test checks both.
 - The cookie bar shows on a first visit, `OK` hides it, and it stays hidden on reload. The footer's
   `Cookies` link reopens it. A test checks that no request goes to an analytics host.
 - Frontend evidence before going live (Rommel, 2026-12-14): the flows above run in a real browser,
