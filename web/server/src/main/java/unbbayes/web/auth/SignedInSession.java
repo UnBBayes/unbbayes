@@ -42,6 +42,12 @@ record SignedInSession(UUID userId, String displayName, String provider, Instant
 		session.setAttribute(FindByIndexNameSessionRepository.PRINCIPAL_NAME_INDEX_NAME, userId.toString());
 	}
 
+	/** Whether a stored session holds a sign-in that is not past {@link #ABSOLUTE_LIFETIME}. */
+	static boolean holds(org.springframework.session.Session session, Instant now) {
+		return session.getAttribute(USER) != null && session.getAttribute(CREATED_AT) instanceof Long createdAt
+				&& now.isBefore(Instant.ofEpochMilli(createdAt).plus(ABSOLUTE_LIFETIME));
+	}
+
 	/**
 	 * True if this browser signed in at most {@link #RECENT} ago. It counts from when the session was made, not from
 	 * {@link #authenticatedAt}: the provider's own time may be hours old right after a sign-in, and the person would be

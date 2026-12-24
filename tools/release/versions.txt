@@ -14,7 +14,7 @@
 # feature raises the minor instead. The counts in the comments below are those of the released numbers.
 #
 # core: 4.22.18 + features 23-48 + bugs 19-85 (released as 4.48.85)
-unbbayes                                                  4.51.0
+unbbayes                                                  4.52.0
 unbbayes.modules                                          @core
 
 # plug-ins with changes since the SVN import
