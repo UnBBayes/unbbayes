@@ -401,7 +401,13 @@ def _build_parser() -> argparse.ArgumentParser:
     a.add_argument("data", type=Path, help="the data folder that 'learn' read (what 'import' writes)")
     a.add_argument("theory", type=Path, help="the theory.json learned from it")
     a.add_argument("--node", required=True, help="the column to ask about, as Table.Column")
-    a.add_argument("--row", required=True, help="the row: its number in the table, from 0")
+    which = a.add_mutually_exclusive_group(required=True)
+    which.add_argument(
+        "--key",
+        action="append",
+        help="the row, by its own key in your tables; for a key of several columns, give --key once for each, in order",
+    )
+    which.add_argument("--row", help="the row, by its number in the data folder's table, from 0")
     a.add_argument(
         "--observe",
         default=None,
@@ -767,7 +773,7 @@ def main(argv: list[str] | None = None) -> int:
                 args.data,
                 args.theory,
                 args.node,
-                args.row,
+                args.key or args.row,
                 args.out,
                 observe,
                 args.max_rows,

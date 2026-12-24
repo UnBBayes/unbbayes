@@ -291,7 +291,8 @@ public class ChatClient {
 	/**
 	 * The conversation ended. If it was the last one with a local model that UnBBayes made Ollama
 	 * load, Ollama is asked to unload it, which frees the memory of all its conversations (issue
-	 * #3203). Returns at once, and does nothing the second time.
+	 * #3203). Returns at once, and does nothing the second time. Not to be called while {@code complete} runs: its
+	 * next request would count as a new conversation.
 	 */
 	public void end() {
 		if (started != null) {
@@ -550,6 +551,9 @@ public class ChatClient {
 		final StreamReader events = new StreamReader(progress);
 		final Transport.Lines lines = own ? new OllamaApi.Lines(events) : events;
 		Transport.Response response;
+		if (own) {
+			loadedModels.using(OllamaApi.root(settings.getBaseUrl()), asked.model);
+		}
 		try {
 			response = request("POST", own ? OllamaApi.root(settings.getBaseUrl()) + "/api/chat" : url("/chat/completions"),
 					(own ? OllamaApi.request(request, asked.context, asked.think) : request).toString(),

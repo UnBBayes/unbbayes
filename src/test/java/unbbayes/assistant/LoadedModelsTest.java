@@ -107,6 +107,43 @@ public class LoadedModelsTest {
 		assertEquals(0, ollama.unloads);
 	}
 
+	/** Another program's use between two of our requests counts too, though our second answer moves the time again. */
+	@Test
+	public void leavesAModelSomebodyElseUsedBetweenOurRequests() throws Exception {
+		ChatClient client = conversation();
+		ollama.loaded.put("qwen3:8b", OffsetDateTime.now().plusMinutes(6));
+		ask(client);
+		end(client);
+		assertEquals(0, ollama.unloads);
+	}
+
+	/** After a pause Ollama unloaded the model: whoever loads it again owns it. */
+	@Test
+	public void afterAPauseTheModelBelongsToWhoLoadsItAgain() throws Exception {
+		ChatClient client = conversation();
+		ollama.loaded.clear();
+		ask(client);
+		end(client);
+		assertEquals("we loaded it again", 1, ollama.unloads);
+
+		client = conversation();
+		ollama.loaded.put("qwen3:8b", OffsetDateTime.now().plusMinutes(4)); // another program did
+		ask(client);
+		end(client);
+		assertEquals(1, ollama.unloads);
+	}
+
+	/** A second conversation that starts a while after the first one's last answer doesn't look like somebody else. */
+	@Test
+	public void aSecondConversationAfterAPauseIsStillOurs() throws Exception {
+		ChatClient one = conversation();
+		Thread.sleep(3500); // longer than the tolerance
+		ChatClient two = conversation();
+		end(one);
+		end(two);
+		assertEquals(1, ollama.unloads);
+	}
+
 	/** Two conversations at once: the model goes with the last one. */
 	@Test
 	public void waitsForTheLastConversation() throws Exception {

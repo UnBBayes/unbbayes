@@ -35,15 +35,6 @@
 			</action>
 		</release>
 		<release version="4.52.0" date="unreleased" description="Changes after 4.51.1. Issues refer to https://github.com/UnBBayes/unbbayes/issues">
-			<action dev="Rommel Carvalho" type="fix" issue="3353">
-				UnBBayes Assistant: Cancel on the first set-up closes the assistant; before, a docked panel couldn't be closed until a model was set. With the service Other, the note on where your questions go names the address you type; before, it could say "null".
-			</action>
-			<action dev="Rommel Carvalho" type="fix" issue="3352">
-				UnBBayes Assistant: Undo or Clear on an older card no longer changes another network. After a switch of network, Settings &gt; Save and start or a new lesson, the older cards' buttons are off and the cards say why. A proposal that waited is taken away with a line that says so, and the message box works again.
-			</action>
-			<action dev="Rommel Carvalho" type="fix" issue="3203">
-				UnBBayes Assistant: a local model no longer takes more and more memory. Ollama keeps the state of every conversation until it unloads the model; UnBBayes now has it unload a model that it loaded itself when the conversation ends, and when UnBBayes closes. A model that another program uses stays.
-			</action>
 			<action dev="Rommel Carvalho" type="fix" issue="3354">
 				UnBBayes Assistant: starting a lesson again no longer replaces the network you saved from it. A lesson's network opens as a copy without a file, as File &gt; Open Example does, so Save asks where to put it. Files already in .unbbayes/lessons stay as they are.
 			</action>
