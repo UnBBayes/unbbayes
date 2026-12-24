@@ -100,18 +100,10 @@ A config.cfg next to the jar is only read, as defaults: each user's settings are
 (or the folder given with -Dunbbayes.config.dir), so the installation folder can be read-only.
 c) Zip the remain files again (without the '-dist' part).
 
--> NEW WEBSITE**
-6. Make the necessary changes in the web site by changing the files in /src/site/.
-7. Create the website. Go to the projects root folder command line and run**:
-mvn site:site -Dmaven.test.skip=true
-8. Verify that the created website is correct.
-9. Since we do not know how to add direct html code using the apt format, we have to manually change the
-generated video_tutorial.html file. Replace the code for showing the youtube video by copying from the .apt 
-source file and pasting into the corresponding postion in the .html generated file. Also make sure to 
-change the css file to make the left menu box big enough to fit the powered by images. To make this process 
-easier, there are files already changed on src/site/changes folder.
-10. Deploy the new website. Go to the projects root folder command line and run**:
-mvn site:deploy -Dmaven.test.skip=true
+-> WEBSITE
+6. Publishing the release on GitHub updates https://unbbayes.org/unbbayes/ through the "Docs site" workflow. Follow the
+checklist in docs/developer/docs-on-release.md; nothing is deployed with Maven. (Steps 7 to 10 were about the old
+SourceForge site.)
 
 -> AFTER THE RELEASE (merge back and open the next version)
 11. The release is tagged on a release branch (release/<version>) whose version commits are not on main. Right after
@@ -155,9 +147,6 @@ cannot be deleted or replaced. Agents never hold the GPG key or the Portal token
 account steps 1 to 5 from the design.
 
 * For now we are skipping the tests because we have to fix some tests before doing that.
-** To make sure you can deploy the website, please configure your machine to be able to connect 
-to the sourceforge server. Read http://docs.codehaus.org/display/MAVENUSER/MavenAndSourceforge 
-for details.
 
 LOGS AND CONSOLE OUTPUTS
 ---------------------------

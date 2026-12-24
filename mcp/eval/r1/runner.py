@@ -378,6 +378,9 @@ def prices(texts):
     return found
 
 
+OUTPUT_KEPT = 20000             # characters of a program's last output in its transcript
+
+
 class Recorder:
     """A ChatModel that passes every request on and keeps what the transcript needs."""
 
@@ -410,8 +413,13 @@ class Recorder:
         self.costs.add(self.key, self.price, reply.input_tokens, reply.output_tokens)
         return reply
 
-    def transcript(self):
-        return {"messages": [{k: v for k, v in m.items() if k != "raw"} for m in self.messages], "replies": self.replies}
+    def transcript(self, text=""):
+        """`text` is the arm's last text. For a code arm that is what the last program printed, or its error, which no message
+        holds: without it nobody can say later why the answer was wrong."""
+        out = {"messages": [{k: v for k, v in m.items() if k != "raw"} for m in self.messages], "replies": self.replies}
+        if text and (not self.replies or text != self.replies[-1]["text"]):
+            out["output"] = text if len(text) <= OUTPUT_KEPT else text[:OUTPUT_KEPT // 2] + "\n[...]\n" + text[-OUTPUT_KEPT // 2:]
+        return out
 
 
 def finite(value):
@@ -431,7 +439,7 @@ def network_of(task, item):
 
 
 def execute(task, arm, item, model, workdir):
-    """Runs one item and returns the measures of its line."""
+    """Runs one item and returns the measures of its line, and in T1 and T2 `last_text`, which goes to the transcript instead."""
     if task == "T4":
         r = t4.run_conversation(arm, item, model, workdir)
         return {"answers": r.answers, "tool_calls": r.tool_calls, "input_tokens": r.input_tokens,
@@ -442,7 +450,7 @@ def execute(task, arm, item, model, workdir):
                  "build_issues": len(r.build_issues), "build_issue_samples": r.build_issues[:5]}
     else:
         r = arms.ARMS[arm]().run(item, model, workdir)
-        extra = arms.score(r, item)
+        extra = {**arms.score(r, item), "last_text": r.text}
         if r.sandbox:
             extra["sandbox"] = r.sandbox
     return {"answer": r.answer, "failure": r.failure, "tool_calls": r.tool_calls, "repairs": r.repairs,
@@ -534,7 +542,9 @@ class Runner:
                 "temperature": temperature, "settings": model.settings() if model else None,
                 "access_date": datetime.datetime.now(datetime.timezone.utc).date().isoformat()}
         line.pop("arm_facts", None)
+        failed = []
         for attempt in range(1, ATTEMPTS + 1):
+            started = time.time()
             recorder = Recorder(model, self.costs, key, identity.get("price_per_million")) if model else None
             # a fresh folder per attempt: no program or server sees another run's files
             with tempfile.TemporaryDirectory(prefix="r1-run-") as workdir:
@@ -545,11 +555,19 @@ class Runner:
                     error = str(e)[:500]
             if error is None:
                 break
+            got = recorder.replies if recorder else []          # the replies before the failure; the tokens of a lost one aren't known
+            failed.append({"reason": error, "seconds": round(time.time() - started, 3), "replies": len(got),
+                           "input_tokens": sum(r["input_tokens"] for r in got), "output_tokens": sum(r["output_tokens"] for r in got)})
             self.log("%s: harness failure, attempt %d: %s" % (item_id, attempt, error))
             if not model.healthy():
+                with open(os.path.join(self.out, "stopped-attempts.jsonl"), "a", encoding="utf-8") as f:       # this run gets no line now
+                    f.write(json.dumps({"key": key, "failed_attempts": failed}) + "\n")
                 raise Stop("the model's server does not answer (%s): this run was not counted; run again when it is up" % error)
             model.warm()                            # the server may have lost the model: the next run must not pay for it
         line["attempts"] = attempt
+        if failed:              # a run that succeeds after a timeout has only the time of the attempt that worked: this shows the wait
+            line["failed_attempts"] = failed
+        last_text = "" if error is not None else measures.pop("last_text", "")
         if error is not None:
             line["excluded"] = error
             if arm in results.CODE_ARMS:            # validate_line asks for the sandbox on every line of a code arm
@@ -568,7 +586,7 @@ class Runner:
             name = transcript_name(key)
             path = os.path.join(self.out, "transcripts", ("" if self.facts["measured"] else "smoke-") + name)
             with open(path, "w", encoding="utf-8") as f:
-                json.dump(finite({"key": key, **recorder.transcript()}), f)      # ASCII: a reply can hold half of an emoji pair
+                json.dump(finite({"key": key, **recorder.transcript(last_text)}), f)      # ASCII: a reply can hold half of an emoji pair
             line.update(transcript=os.path.basename(path), transcript_sha256=sha256_file(path))
         return finite(line)
 
