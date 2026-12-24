@@ -241,6 +241,8 @@ public abstract class ImportsTab extends OntologyTab {
 				context.edit(() -> {
 					try {
 						ontology.addImport(ontology.getOntology(), address);
+					} catch (ImportRefusedException e) {
+						problem.setText(e.getWords(address));
 					} catch (Exception e) { // also a runtime exception of a parser: the file isn't an ontology
 						e.printStackTrace();
 						problem.setText(Texts.get("importFailed", address, Texts.details(e)));

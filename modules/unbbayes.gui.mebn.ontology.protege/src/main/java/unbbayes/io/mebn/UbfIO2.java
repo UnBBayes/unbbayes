@@ -22,6 +22,7 @@ import org.semanticweb.owlapi.model.IRI;
 import unbbayes.io.LoadWarning;
 import unbbayes.io.exception.LoadException;
 import unbbayes.io.mebn.exceptions.IOMebnException;
+import unbbayes.io.mebn.owlapi.Conditions;
 import unbbayes.io.mebn.owlapi.FormulaCheck;
 import unbbayes.io.mebn.owlapi.KeepOldFile;
 import unbbayes.io.mebn.owlapi.OWLAPICompatiblePROWLIO;
@@ -280,6 +281,7 @@ public class UbfIO2 extends UbfIO {
 
 	    // treating object entity (instances) information (mainly, ordenable entities)
 		this.updateObjectEntities(st, mebn);
+		Conditions.useInstancesOf(mebn);
 		
 		reader.close();
 		
@@ -890,6 +892,8 @@ public class UbfIO2 extends UbfIO {
 		// save .owl
 		try {
 			this.getProwlIO().saveMebn(prowlFile,mebn);
+		} catch(IOMebnException e) {
+			throw e; // it says what the user can repair
 		} catch(Exception e) {
 			e.printStackTrace();
 			throw new IOException(e.getLocalizedMessage() + " : " + this.resource.getString("UnknownPrOWLError"));

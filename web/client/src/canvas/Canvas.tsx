@@ -18,6 +18,7 @@ import {
   type NodeChangeset,
   type OnDelete,
   type OnNodeDrag,
+  type Viewport,
 } from '@xyflow/react';
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 
@@ -45,7 +46,7 @@ import { ShareNote } from '../account/ShareNote';
 import { SharedStrip } from '../account/SharedStrip';
 import { ViewOnlyChip, ViewOnlyNote, onlyExplains } from '../account/ViewOnly';
 import { LegacyBanner, useEndedLegacy } from '../account/LegacyBanner';
-import { DroppedEdits, EndedStrip } from '../account/SessionStrips';
+import { DroppedEdits, EndedStrip, FullStrip } from '../account/SessionStrips';
 import { StatusBar, ToolRail, TopBar } from '../shell/Shell';
 import { Tip } from '../shell/Tip';
 import { ServiceVersions } from '../shell/Versions';
@@ -129,6 +130,14 @@ export function Canvas(props: CanvasProps) {
   );
 }
 
+/**
+ * The free edge that Fit leaves on each side (#3638). With the unit: since React Flow 13 a bare number means pixels, and 0.15
+ * was no margin at all.
+ */
+const FIT_MARGIN = '7%';
+/** How far one can zoom out, and Fit too: 76 cards side by side need 0.03 on a phone. React Flow's own limit is 0.5. */
+const MIN_ZOOM = 0.02;
+
 const LEFT_PANEL_KEY = 'unbbayes.leftPanel';
 
 /** The evidence panel is open unless it was closed (kept per browser). */
@@ -149,7 +158,7 @@ function saveLeftPanel(open: boolean) {
 }
 
 function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps) {
-  const { doc, beliefs, stale, status, deleted, rejection, history, canRename: mayRename, guest, legacy, linkEnds, shared, viewOnly, ended, signInEnded, dropped } = useNetwork(store);
+  const { doc, beliefs, stale, status, deleted, rejection, history, canRename: mayRename, guest, legacy, linkEnds, shared, viewOnly, ended, full, waiting, signInEnded, dropped } = useNetwork(store);
   const { state: signIn, account, metLimit, refused, refresh, notify, openSignIn, shareWanted, wantShare } = useAccount();
   const accountId = account?.signedIn ? account.id : undefined;
   useEffect(() => {
@@ -457,6 +466,35 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
   }, [history.resets, messages]);
 
   const [layingOut, setLayingOut] = useState(false);
+  /** The view that the last fit gave, until then null: somebody who moved the canvas since then keeps their view. */
+  const fitted = useRef<Viewport | null>(null);
+  /** Brings the whole network on screen, in the next frame, when the cards are where they belong. */
+  const fit = useCallback(
+    (duration = 0) => {
+      requestAnimationFrame(() => {
+        void flow.fitView({ padding: FIT_MARGIN, duration }).then(() => {
+          fitted.current = flow.getViewport();
+        });
+      });
+    },
+    [flow],
+  );
+  // The evidence panel takes its place from the canvas, on a phone nearly all of it. It appears with the first document and is
+  // then shown or hidden: a network that was fitted is fitted again, a frame later, when the canvas has its new width.
+  const panelShown = leftPanel && doc !== null;
+  const panelWas = useRef(false);
+  useEffect(() => {
+    if (panelWas.current === panelShown) {
+      return;
+    }
+    panelWas.current = panelShown;
+    const now = flow.getViewport();
+    const last = fitted.current;
+    if (fitView && (last === null || (last.x === now.x && last.y === now.y && last.zoom === now.zoom))) {
+      requestAnimationFrame(() => fit());
+    }
+  }, [panelShown, fitView, fit, flow]);
+
   /** Lays the network out with ELK and sends it as one step (#903), then fits it on screen. */
   const autoLayout = useCallback(async () => {
     if (!doc || layingOut) {
@@ -473,14 +511,14 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
       if (op) {
         send({ action: op.action, args: { ...op.args, name: messages.layoutStep } });
         setSpread(null); // the layout's positions are made for the cards: no scaling on top (#1257)
-        requestAnimationFrame(() => void flow.fitView({ padding: 0.2, duration: 200 }));
+        fit(200);
       }
     } catch (error) {
       setNotice(messages.layoutFailed(error instanceof Error ? error.message : String(error)));
     } finally {
       setLayingOut(false);
     }
-  }, [doc, flow, layingOut, layouter, messages, send, view]);
+  }, [doc, fit, flow, layingOut, layouter, messages, send, view]);
 
   // The spread (#1257): when the first document arrives, and when the view changes (cards grow from
   // compact to beliefs), scale the file's positions about their centre until the cards clear each
@@ -512,9 +550,11 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
     }
     setSpread(next === NO_SPREAD || next.factor === 1 ? null : next);
     if (!first) {
-      requestAnimationFrame(() => void flow.fitView({ padding: 0.15, duration: 200 }));
+      fit(200);
+    } else if (fitView) {
+      fit(); // again: React Flow's own first fit can come before the cards are spread
     }
-  }, [doc, view, status, canEdit, fellBack, autoLayout, flow]);
+  }, [doc, view, status, canEdit, fellBack, autoLayout, fit, fitView]);
 
   const clearEvidence = useCallback(() => {
     if (doc && canEdit) {
@@ -911,7 +951,7 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
     add('export-svg', messages.exportSvg, () => void exportImage('svg'), undefined, doc.nodes.length > 0);
     add('export-png', messages.exportPng, () => void exportImage('png'), undefined, doc.nodes.length > 0);
     add('print', messages.printNetwork, () => void printNetwork(), 'Mod+P', doc.nodes.length > 0);
-    add('fit', messages.fitView, () => void flow.fitView({ padding: 0.15 }));
+    add('fit', messages.fitView, () => fit());
     add('shortcuts', messages.shortcutsTitle, () => setShortcuts(true), '?');
     add('guide', messages.userGuide, () => window.open(messages.userGuideUrl, '_blank', 'noreferrer'));
     for (const n of doc.nodes) {
@@ -935,9 +975,9 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
       node('print-table', messages.printTable, () => printTable(n.name), n.type === 'chance' && !!n.table && n.table.rows.length > 0);
     }
     return list;
-  }, [doc, canEdit, messages, newNetwork, history, leftPanel, view, autoLayout, clearEvidence, undo, openAnalysis, toggleLeftPanel, filterNodes, chooseView, flow, findNode, send, selected.length, arrangeSelection, arrangeLabels, exportImage, printNetwork, printTable, canRename]);
+  }, [doc, canEdit, messages, newNetwork, history, leftPanel, view, autoLayout, clearEvidence, undo, openAnalysis, toggleLeftPanel, filterNodes, chooseView, fit, findNode, send, selected.length, arrangeSelection, arrangeLabels, exportImage, printNetwork, printTable, canRename]);
 
-  const statusText = status === 'ready' ? messages.statusReady : status === 'closed' ? messages.statusClosed : messages.statusConnecting;
+  const statusText = status === 'ready' ? messages.statusReady : status === 'closed' ? messages.statusClosed : full ? messages.account.statusFull : messages.statusConnecting;
 
   const connected = status === 'ready';
   return (
@@ -1128,7 +1168,7 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
           [
             { id: 'zoom-in', icon: 'plus', label: messages.zoomIn, onClick: () => void flow.zoomIn() },
             { id: 'zoom-out', icon: 'minus', label: messages.zoomOut, onClick: () => void flow.zoomOut() },
-            { id: 'fit', icon: 'expand', label: messages.fitView, onClick: () => void flow.fitView({ padding: 0.15 }) },
+            { id: 'fit', icon: 'expand', label: messages.fitView, onClick: () => fit() },
           ],
         ]}
       />
@@ -1136,6 +1176,8 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
         <LegacyBanner messages={messages} networkId={store.networkId} name={doc?.name ?? recentNetworks().find((n) => n.id === store.networkId)?.name ?? null} ends={endedLegacy.end} claimBy={endedLegacy.claimBy} asking={claiming} onAsking={setClaiming} onClaimed={() => undefined} />
       ) : ended ? (
         <EndedStrip messages={messages} ended={ended} kept={store.keptCount} />
+      ) : full ? (
+        <FullStrip messages={messages} full={full} signedIn={account?.signedIn === true} edits={waiting} />
       ) : legacy && !deleted ? (
         <LegacyBanner messages={messages} networkId={store.networkId} name={doc?.name ?? null} ends={linkEnds} asking={claiming} onAsking={setClaiming} onClaimed={() => store.reconnect()} />
       ) : shared && !deleted ? (
@@ -1180,6 +1222,8 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
               zoomOnDoubleClick={false}
               nodesConnectable={canEdit}
               fitView={fitView}
+              fitViewOptions={{ padding: FIT_MARGIN }}
+              minZoom={MIN_ZOOM}
               proOptions={{ hideAttribution: true }}
             >
               <Background variant={BackgroundVariant.Dots} gap={20} size={1.5} />
@@ -1297,14 +1341,14 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
         items={[
           doc ? messages.sizeSummary(doc.nodes.length, doc.edges.length) : null,
           pEvidence,
-          stale && doc ? <span className="editor-updating">{messages.updating}</span> : null,
+          stale && doc && connected ? <span className="editor-updating">{messages.updating}</span> : null,
         ]}
         // the beliefs' notice already says why the network doesn't compile
         note={expected.error ? !beliefsError && messages.noExpectedUtilities(expected.error) : utilitiesText}
         trailing={
           <>
             <ServiceVersions messages={messages} />
-            {!viewOnly && <span className="ub-hint">{messages.canvasHint}</span>}
+            {doc && !viewOnly && <span className="ub-hint">{messages.canvasHint}</span>}
           </>
         }
       />

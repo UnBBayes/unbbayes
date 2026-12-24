@@ -1,6 +1,7 @@
 package unbbayes.prs.bn.numeric;
 
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.Deque;
@@ -112,8 +113,26 @@ public final class AnswerPrecision {
 
 	/** For the expected utilities of a network with decisions, and so for its best choices. */
 	public static AnswerPrecision ofUtilities(Network network, Map<ProbabilisticNode, NumericFinding> findings) {
-		Known known = new Known(findings, null, Collections.<Node>emptySet());
+		return ofUtilities(network, new Known(findings, null, Collections.<Node>emptySet()));
+	}
+
+	/** For the expected utilities, with findings that may be in a copy of the network. */
+	static AnswerPrecision ofUtilities(Network network, Known known) {
 		return check(network, allAbove(network, Collections.<Node>emptySet(), known), known);
+	}
+
+	/**
+	 * For the probability of the evidence itself. It depends on the tables of the nodes with a finding and of those above them, and on
+	 * no utility. The options of an open decision count equally, whatever is known when it is made, so nothing above a decision matters.
+	 */
+	static AnswerPrecision ofEvidence(Network network, Known known) {
+		List<Node> observed = new ArrayList<Node>();
+		for (Node node : network.getNodes()) {
+			if (hasFinding(node, known) || known.findings.containsKey(node)) {
+				observed.add(node);
+			}
+		}
+		return check(network, above(observed, false), known);
 	}
 
 	private static AnswerPrecision check(Network network, Set<Node> tables, Known known) {
@@ -291,16 +310,22 @@ public final class AnswerPrecision {
 
 	/** @return the queries, the utilities, all nodes with a finding, and everything above them: more than can change the answer */
 	private static Set<Node> allAbove(Network network, Collection<Node> queries, Known known) {
-		Set<Node> result = identitySet();
-		Deque<Node> next = new ArrayDeque<Node>(queries);
+		List<Node> from = new ArrayList<Node>(queries);
 		for (Node node : network.getNodes()) {
 			if (node instanceof UtilityNode || hasFinding(node, known) || known.findings.containsKey(node)) {
-				next.add(node);
+				from.add(node);
 			}
 		}
+		return above(from, true);
+	}
+
+	/** @return these nodes and everything above them; what is above a decision only if asked for */
+	private static Set<Node> above(Collection<Node> nodes, boolean isAboveDecisionsToo) {
+		Set<Node> result = identitySet();
+		Deque<Node> next = new ArrayDeque<Node>(nodes);
 		while (!next.isEmpty()) {
 			Node node = next.poll();
-			if (result.add(node)) {
+			if (result.add(node) && (isAboveDecisionsToo || !(node instanceof DecisionNode))) {
 				List<INode> parents = node.getParentNodes();
 				for (INode parent : parents) {
 					next.add((Node) parent);

@@ -6,12 +6,15 @@ import java.net.URI;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 import javax.swing.JDialog;
 
+import org.semanticweb.owlapi.model.AddImport;
 import org.semanticweb.owlapi.model.IRI;
 import org.semanticweb.owlapi.model.OWLDataProperty;
 import org.semanticweb.owlapi.model.OWLImportsDeclaration;
@@ -26,10 +29,12 @@ import unbbayes.gui.mebn.extension.ArgumentMappingDialog;
 import unbbayes.gui.mebn.extension.OWLImportTreePanelBuilder;
 import unbbayes.gui.mebn.ontology.protege.IOWLIconsHolder;
 import unbbayes.gui.mebn.ontology.protege.PropertySelectionDialog;
+import unbbayes.gui.mebn.plugin.ontology.ImportRefusedException;
 import unbbayes.gui.mebn.plugin.ontology.ImportedOntology;
 import unbbayes.gui.mebn.plugin.ontology.ModelOntology;
 import unbbayes.gui.mebn.plugin.ontology.OwlProperty;
 import unbbayes.io.mebn.owlapi.IOWLAPIStorageImplementorDecorator;
+import unbbayes.io.mebn.owlapi.ModelFolderIRIMapper;
 import unbbayes.prs.mebn.Argument;
 import unbbayes.prs.mebn.IRIAwareMultiEntityBayesianNetwork;
 import unbbayes.prs.mebn.MFrag;
@@ -141,7 +146,60 @@ class ProtegeOntology implements ModelOntology {
 
 	@Override
 	public void addImport(ImportedOntology to, URI address) throws Exception {
-		new OWLImportTreePanelBuilder().addOWLImportDeclarationToOntology(((Imported) to).ontology, address);
+		OWLOntology importing = ((Imported) to).ontology;
+		OWLOntologyManager manager = importing.getOWLOntologyManager();
+		Set<OWLOntology> known = new HashSet<OWLOntology>(manager.getOntologies());
+		Set<OWLImportsDeclaration> before = new HashSet<OWLImportsDeclaration>(importing.getImportsDeclarations());
+		boolean kept = false;
+		try {
+			new OWLImportTreePanelBuilder().addOWLImportDeclarationToOntology(importing, address);
+			for (OWLImportsDeclaration one : new ArrayList<OWLImportsDeclaration>(importing.getImportsDeclarations())) {
+				if (!before.contains(one)) {
+					makeSureItIsFoundAgain(importing, one, address);
+				}
+			}
+			kept = true;
+		} finally {
+			if (!kept) {
+				for (OWLOntology one : new ArrayList<OWLOntology>(manager.getOntologies())) {
+					if (!known.contains(one)) {
+						manager.removeOntology(one);
+					}
+				}
+			}
+		}
+	}
+
+	/**
+	 * The file names an import by its address, and not by where it was read from. When the model is opened again, the address is
+	 * looked for in the model's folder and then on the web; if it isn't there, the model doesn't open.
+	 *
+	 * @param readFrom where the ontology was read from
+	 */
+	private static void makeSureItIsFoundAgain(OWLOntology importing, OWLImportsDeclaration added, URI readFrom)
+			throws ImportRefusedException {
+		OWLOntologyManager manager = importing.getOWLOntologyManager();
+		OWLOntology imported = manager.getImportedOntology(added);
+		IRI address = added.getIRI();
+		if (imported != null && imported.getOntologyID().isAnonymous()) {
+			manager.applyChange(new RemoveImport(importing, added));
+			throw new ImportRefusedException(ImportRefusedException.Reason.NO_ADDRESS, null);
+		}
+		if (address.equals(IRI.create(readFrom))) {
+			return;
+		}
+		URI model = manager.getOntologyDocumentIRI(importing).toURI();
+		ModelFolderIRIMapper beside = new ModelFolderIRIMapper(model); // the one that a load uses
+		if (beside.getDocumentIRI(address) != null) {
+			return;
+		}
+		manager.applyChange(new RemoveImport(importing, added));
+		if (!"file".equalsIgnoreCase(readFrom.getScheme())) { // where it is on the web is an address too
+			manager.applyChange(new AddImport(importing, manager.getOWLDataFactory().getOWLImportsDeclaration(IRI.create(readFrom))));
+			return;
+		}
+		throw new ImportRefusedException(ImportRefusedException.Reason.OTHER_FOLDER, 
+				beside.getFolder() == null ? model.toString() : beside.getFolder().getPath());
 	}
 
 	@Override

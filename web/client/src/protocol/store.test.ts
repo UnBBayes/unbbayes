@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { NETWORK_DELETED, NO_ACCESS, NetworkStore, SIGN_IN_NEEDED, defaultId, type SocketLike } from './store';
+import { NETWORK_DELETED, NO_ACCESS, NetworkStore, SERVER_FULL, SIGN_IN_NEEDED, TOO_MANY_HERE, TOO_MANY_OF_YOURS, defaultId, type SocketLike } from './store';
 import { judge } from './kept';
 import { UNSENT_KEPT_MS, forgetExpired, forgetUnsent, keepUnsent, unsentEdits } from './unsent';
 import type { NetworkDoc } from './types';
@@ -533,6 +533,45 @@ describe('when the sign-in or the access ends (#3075)', () => {
     ready({ version: 3 });
     expect(last().ops()).toEqual([]);
     expect(store.pending).toEqual([]);
+  });
+
+  it.each([[TOO_MANY_OF_YOURS, 'person'], [TOO_MANY_HERE, 'address'], [SERVER_FULL, 'server']])('waits for room after a %i and keeps its edits (#3592)', (code, whose) => {
+    const store = page('a', 'ana');
+    state();
+    ready();
+    void store.edit('move_node', { name: 'Rain', x: 1, y: 2 });
+    close(code);
+    // a page that was reloaded can be refused once, until its old connection is gone
+    expect(store.full).toBeNull();
+    vi.advanceTimersByTime(60_000);
+    close(code);
+    expect([store.full, store.status, store.ended]).toEqual([whose, 'connecting', null]);
+    vi.advanceTimersByTime(60_000);
+    expect(sockets).toHaveLength(3);
+    expect([store.full, store.status]).toEqual([whose, 'connecting']);
+    ready();
+    expect([store.full, store.status]).toEqual([null, 'ready']);
+    expect(last().ops().map((o) => o.action)).toEqual(['move_node']);
+    // a connection lost for another reason says nothing about room
+    close(code);
+    vi.advanceTimersByTime(60_000);
+    close(1006);
+    vi.advanceTimersByTime(60_000);
+    close(code);
+    expect(store.full).toBeNull();
+  });
+
+  it.each([[NETWORK_DELETED, null], [NO_ACCESS, 'no-access']])('does not wait for room any more after a %i (#3592)', (code, ended) => {
+    const store = page('a', 'ana');
+    state();
+    ready();
+    for (let i = 0; i < 2; i++) {
+      close(TOO_MANY_HERE);
+      vi.advanceTimersByTime(60_000);
+    }
+    expect(store.full).toBe('address');
+    close(code);
+    expect([store.full, store.status, store.ended]).toEqual([null, 'closed', ended]);
   });
 
   it('stops at once on a 4403', () => {

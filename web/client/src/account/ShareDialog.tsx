@@ -1,5 +1,6 @@
 // The owner's Share dialog (issue #1349, docs/design/web-sign-in-ux.md §8): links that open the network, and the people who joined.
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 
 import type { Messages } from '../i18n';
 import { Icon } from '../shell/Icon';
@@ -128,10 +129,11 @@ export function ShareDialog({ messages, networkId, name, account, onClose, fetch
         setMembers((all) => all.filter((m) => m.id !== question.remove.id));
       }
     });
-    setAsked(null);
+    // drawn at once, so that the focus moves before any key can be pressed (#3713)
+    flushSync(() => setAsked(null));
     if (done) {
       // the row with the button that had the focus is gone
-      requestAnimationFrame(() => ('revoke' in question ? linksHead : peopleHead).current?.focus());
+      ('revoke' in question ? linksHead : peopleHead).current?.focus();
     }
   };
 
@@ -143,8 +145,8 @@ export function ShareDialog({ messages, networkId, name, account, onClose, fetch
       } catch (error) {
         if (error instanceof AccountError && error.code === 'unknown_member') {
           // removed in another tab, or their account is deleted: the network is still the owner's
-          setMembers((all) => all.filter((m) => m.id !== member.id));
-          requestAnimationFrame(() => peopleHead.current?.focus());
+          flushSync(() => setMembers((all) => all.filter((m) => m.id !== member.id)));
+          peopleHead.current?.focus();
           return;
         }
         throw error;

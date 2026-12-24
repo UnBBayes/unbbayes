@@ -47,6 +47,10 @@ final class LearnRun {
 		return model;
 	}
 
+	RunRequest getRequest() {
+		return request;
+	}
+
 	File getDir() {
 		return request.getOutDir().getAbsoluteFile();
 	}

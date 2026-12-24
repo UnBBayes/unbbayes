@@ -114,4 +114,14 @@ public interface BaseIO {
 	public default java.util.List<File> getFilesWritten(File output, Graph graph) {
 		return java.util.Collections.singletonList(output);
 	}
+
+	/**
+	 * Says whether {@link #save(File, Graph)} and {@link #load(File)} keep the note that a network was learned from a file
+	 * ({@link unbbayes.prs.LearnedFromFile}, issue #3408) inside the file. If not, UnBBayes keeps it in a file beside the network.
+	 * @param file the file to save to or to open
+	 * @return the default is false
+	 */
+	public default boolean keepsLearnedFromFile(File file) {
+		return false;
+	}
 }

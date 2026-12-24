@@ -5,6 +5,8 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import java.io.File;
+import java.net.InetAddress;
+import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
@@ -16,6 +18,8 @@ import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
+
+import com.sun.net.httpserver.HttpServer;
 
 import unbbayes.gui.mebn.extension.prowl2.Prowl2Tabs;
 import unbbayes.io.mebn.prowl2.owlapi.OWLAPICompatiblePROWL2IO;
@@ -33,6 +37,7 @@ public class ImportsTabTest {
 
 	private final FakeEditor editor = new FakeEditor();
 	private MultiEntityBayesianNetwork model;
+	private File owl;
 	private File file;
 	private String address;
 	private boolean yes;
@@ -40,12 +45,22 @@ public class ImportsTabTest {
 
 	@Before
 	public void load() throws Exception {
-		File owl = new File(getClass().getResource("/VehicleIdentificationTBox/VehicleIdentificationTBox.owl").toURI());
-		model = (MultiEntityBayesianNetwork) OWLAPICompatiblePROWL2IO.newInstance().load(owl);
-		file = folder.newFile("new.owl");
-		Files.write(file.toPath(), ("<?xml version=\"1.0\"?>\n<rdf:RDF xmlns:rdf=\"http://www.w3.org/1999/02/22-rdf-syntax-ns#\" "
+		File example = new File(getClass().getResource("/VehicleIdentificationTBox/VehicleIdentificationTBox.owl").toURI());
+		owl = new File(folder.newFolder("model"), "Vehicles.owl");
+		Files.copy(example.toPath(), owl.toPath());
+		model = open(owl);
+		file = new File(owl.getParentFile(), "new.owl");
+		Files.write(file.toPath(), content());
+	}
+
+	private static MultiEntityBayesianNetwork open(File owl) throws Exception {
+		return (MultiEntityBayesianNetwork) OWLAPICompatiblePROWL2IO.newInstance().load(owl);
+	}
+
+	private static byte[] content() {
+		return ("<?xml version=\"1.0\"?>\n<rdf:RDF xmlns:rdf=\"http://www.w3.org/1999/02/22-rdf-syntax-ns#\" "
 				+ "xmlns:owl=\"http://www.w3.org/2002/07/owl#\"><owl:Ontology rdf:about=\"" + NEW + "\"/>"
-				+ "<owl:ObjectProperty rdf:about=\"" + NEW + "#hasColor\"/></rdf:RDF>").getBytes(StandardCharsets.UTF_8));
+				+ "<owl:ObjectProperty rdf:about=\"" + NEW + "#hasColor\"/></rdf:RDF>").getBytes(StandardCharsets.UTF_8);
 	}
 
 	private ModelOntology ontology() {
@@ -88,7 +103,7 @@ public class ImportsTabTest {
 		SwingUtilities.invokeAndWait(() -> {
 			ImportsTab.View view = view();
 			List<String> before = rows(view);
-			assertTrue(before.toString(), before.get(0).endsWith("VehicleIdentificationTBox.owl"));
+			assertTrue(before.toString(), before.get(0).endsWith("VehicleIdentificationTBox.owl")); // its own address
 			assertTrue(before.toString(), before.contains("http://www.pr-owl.org/pr-owl2.owl"));
 			assertFalse("nothing is selected", view.remove.isEnabled());
 
@@ -147,6 +162,104 @@ public class ImportsTabTest {
 			view.addFile.doClick(0);
 			assertTrue(view.problem.getText(), view.problem.getText().contains("missing.owl wasn't imported. It couldn't be read as an ontology. Details: "));
 			assertFalse(view.problem.getText().contains("\n"));
+			assertEquals(before, rows(view));
+		});
+	}
+
+	private static boolean knowsColor(MultiEntityBayesianNetwork model) {
+		OntologyTab tab = new Prowl2Tabs.Imports();
+		return OntologyTab.properties(tab.ontologyOf(model)).stream().anyMatch(one -> one.getAddress().equals(NEW + "#hasColor"));
+	}
+
+	private MultiEntityBayesianNetwork savedAndOpened() throws Exception {
+		OWLAPICompatiblePROWL2IO.newInstance().saveMebn(owl, model);
+		return open(owl);
+	}
+
+	@Test
+	public void anImportFromTheModelsFolderIsThereAgain() throws Exception {
+		SwingUtilities.invokeAndWait(() -> {
+			ImportsTab.View view = view();
+			view.addFile.doClick(0);
+			assertEquals("", view.problem.getText());
+		});
+		assertTrue(knowsColor(savedAndOpened()));
+	}
+
+	/** Its address was saved, and not where the file is; then the saved model didn't open any more. */
+	@Test
+	public void anImportFromAnotherFolderIsRefused() throws Exception {
+		File there = file;
+		file = new File(folder.newFolder("elsewhere"), "new.owl");
+		assertTrue(there.renameTo(file));
+		SwingUtilities.invokeAndWait(() -> {
+			ImportsTab.View view = view();
+			List<String> before = rows(view);
+			view.addFile.doClick(0);
+			assertTrue(view.problem.getText(), view.problem.getText().endsWith("wasn't imported. Put the file in the model's folder, "
+					+ owl.getParent() + ", and import it from there. From another folder, the saved model couldn't be opened again."));
+			assertEquals(before, rows(view));
+			assertFalse(knowsColor(model));
+		});
+		assertFalse(knowsColor(savedAndOpened()));
+
+		// as the words say
+		assertTrue(file.renameTo(there));
+		file = there;
+		SwingUtilities.invokeAndWait(() -> {
+			ImportsTab.View view = view();
+			view.addFile.doClick(0);
+			assertEquals("", view.problem.getText());
+		});
+		assertTrue(knowsColor(savedAndOpened()));
+	}
+
+	/** On the web, an ontology needn't be where its own address says. */
+	@Test
+	public void anImportFromTheWebIsThereAgain() throws Exception {
+		assertTrue(file.delete());
+		HttpServer web = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
+		web.createContext("/", exchange -> {
+			exchange.getResponseHeaders().set("Content-Type", "application/rdf+xml");
+			exchange.sendResponseHeaders(200, content().length);
+			exchange.getResponseBody().write(content());
+			exchange.close();
+		});
+		web.start();
+		try {
+			address = "http://localhost:" + web.getAddress().getPort() + "/colors.owl";
+			SwingUtilities.invokeAndWait(() -> {
+				ImportsTab.View view = view();
+				view.addAddress.doClick(0);
+				assertEquals("", view.problem.getText());
+				assertTrue(rows(view).toString(), rows(view).contains(NEW));
+				assertTrue(knowsColor(model));
+			});
+			model = savedAndOpened();
+			assertTrue(knowsColor(model));
+			yes = true;
+			SwingUtilities.invokeAndWait(() -> {
+				ImportsTab.View view = view();
+				view.tree.setSelectionRow(rows(view).indexOf(NEW));
+				view.remove.doClick(0);
+				assertFalse(knowsColor(model));
+			});
+		} finally {
+			web.stop(0);
+		}
+		assertFalse(knowsColor(savedAndOpened()));
+	}
+
+	@Test
+	public void anOntologyWithoutAnAddressIsRefused() throws Exception {
+		Files.write(file.toPath(), new String(content(), StandardCharsets.UTF_8).replace(" rdf:about=\"" + NEW + "\"/>", "/>")
+				.getBytes(StandardCharsets.UTF_8));
+		SwingUtilities.invokeAndWait(() -> {
+			ImportsTab.View view = view();
+			List<String> before = rows(view);
+			view.addFile.doClick(0);
+			assertTrue(view.problem.getText(), view.problem.getText()
+					.endsWith("new.owl wasn't imported. The ontology in it has no address (IRI), so the model can't name it."));
 			assertEquals(before, rows(view));
 		});
 	}

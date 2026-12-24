@@ -3,7 +3,9 @@ package unbbayes.prs.mebn.prowl2;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.Map;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
 import javax.annotation.Nonnull;
@@ -54,7 +56,8 @@ public class IRIAwareMultiEntityBayesianNetwork extends
 
 	private Map<Object, IRI> iriMap = new HashMap<Object, IRI>();
 	
-	private Map<ResidentNode, IRI> defineProbabilityOfMap = new HashMap<ResidentNode, IRI>();
+	/** By the node itself: nodes with the same name are equal, and a renamed node has another hash, so that a HashMap lost its link (#2217). */
+	private Map<ResidentNode, IRI> defineProbabilityOfMap = new IdentityHashMap<ResidentNode, IRI>();
 
 	private Map<Argument, Collection<IRI>> isSubjectOfMap = new HashMap<Argument, Collection<IRI>>();
 	private Map<Argument, Collection<IRI>> isObjectInMap = new HashMap<Argument, Collection<IRI>>();
@@ -81,19 +84,31 @@ public class IRIAwareMultiEntityBayesianNetwork extends
 	 * the window without a question after only one of these was changed (#2217). A MEBN before 1.25.0 doesn't ask for it.
 	 */
 	protected Object getFormatContent() {
+		return formatContent(this);
+	}
+
+	/** Lets a model of another kind, which has just been put in an ontology, tell its links and imports as {@link #getFormatContent()} does. */
+	public static void tellFormatContent(MultiEntityBayesianNetwork mebn) {
+		if (!(mebn instanceof IRIAwareMultiEntityBayesianNetwork)) {
+			// the property's name as text: a MEBN before 1.25.0 doesn't have the constant
+			mebn.addProperty("unbbayes.prs.mebn.MultiEntityBayesianNetwork.formatContent", (Supplier<Object>) () -> formatContent(mebn));
+		}
+	}
+
+	private static Object formatContent(MultiEntityBayesianNetwork mebn) {
 		Map<String, Object> content = new HashMap<String, Object>();
-		for (MFrag mfrag : getDomainMFragList()) {
+		for (MFrag mfrag : mebn.getDomainMFragList()) {
 			for (ResidentNode node : mfrag.getResidentNodeList()) {
-				content.put("property/" + node.getName(), getDefineUncertaintyFromMEBN(this, node));
+				content.put("property/" + node.getName(), getDefineUncertaintyFromMEBN(mebn, node));
 				for (Argument argument : node.getArgumentList()) {
 					String key = "/" + node.getName() + "/" + argument.getArgNumber();
-					content.put("subject" + key, copy(getIsSubjectFromMEBN(this, argument)));
-					content.put("object" + key, copy(getIsObjectFromMEBN(this, argument)));
+					content.put("subject" + key, copy(getIsSubjectFromMEBN(mebn, argument)));
+					content.put("object" + key, copy(getIsObjectFromMEBN(mebn, argument)));
 				}
 			}
 		}
-		if (getStorageImplementor() instanceof IOWLAPIStorageImplementorDecorator) {
-			OWLOntology ontology = ((IOWLAPIStorageImplementorDecorator) getStorageImplementor()).getAdaptee();
+		if (mebn.getStorageImplementor() instanceof IOWLAPIStorageImplementorDecorator) {
+			OWLOntology ontology = ((IOWLAPIStorageImplementorDecorator) mebn.getStorageImplementor()).getAdaptee();
 			if (ontology != null) {
 				content.put("imports", ontology.importsDeclarations().collect(Collectors.toSet()));
 			}
@@ -173,13 +188,17 @@ public class IRIAwareMultiEntityBayesianNetwork extends
 	public static void addDefineUncertaintyToMEBN(@Nonnull MultiEntityBayesianNetwork mebn, ResidentNode key, IRI value) {
 		if (mebn instanceof IRIAwareMultiEntityBayesianNetwork) {
 			if (((IRIAwareMultiEntityBayesianNetwork)mebn).getDefineUncertaintyOfMap() == null) {
-				((IRIAwareMultiEntityBayesianNetwork)mebn).setDefineUncertaintyOfMap(new HashMap<ResidentNode, IRI>());
+				((IRIAwareMultiEntityBayesianNetwork)mebn).setDefineUncertaintyOfMap(new IdentityHashMap<ResidentNode, IRI>());
 			}
 			((IRIAwareMultiEntityBayesianNetwork)mebn).getDefineUncertaintyOfMap().put(key, value);
 		} else {
 			// add to generic properties if not a compatible type
-			mebn.addProperty(IRIAwareMultiEntityBayesianNetwork.class.getName() + "." + key.toString() + "#" + DEFINES_UNCERTAINTY_OF_MAPPING_PROPERTY , value);
-			
+			Map<ResidentNode, IRI> map = defineUncertaintyFromProperties(mebn);
+			if (map == null) {
+				map = new IdentityHashMap<ResidentNode, IRI>(); // by the node itself, as in this class
+				mebn.addProperty(IRIAwareMultiEntityBayesianNetwork.class.getName() + "#" + DEFINES_UNCERTAINTY_OF_MAPPING_PROPERTY, map);
+			}
+			map.put(key, value);
 		}
 	}
 	
@@ -349,9 +368,16 @@ public class IRIAwareMultiEntityBayesianNetwork extends
 			}
 		} 
 
-		// add to generic properties if not a compatible type
-		return (IRI) mebn.getProperty(IRIAwareMultiEntityBayesianNetwork.class.getName() + "." + resident.toString() + "#" + DEFINES_UNCERTAINTY_OF_MAPPING_PROPERTY);
-		
+		// from the generic properties if not a compatible type
+		Map<ResidentNode, IRI> map = defineUncertaintyFromProperties(mebn);
+		return map == null ? null : map.get(resident);
+	}
+
+	/** @return the links of a model that isn't of this class, such as a new one that was saved as PR-OWL 2; null if it has none yet */
+	@SuppressWarnings("unchecked")
+	private static Map<ResidentNode, IRI> defineUncertaintyFromProperties(MultiEntityBayesianNetwork mebn) {
+		return (Map<ResidentNode, IRI>) mebn.getProperty(IRIAwareMultiEntityBayesianNetwork.class.getName() + "#"
+				+ DEFINES_UNCERTAINTY_OF_MAPPING_PROPERTY);
 	}
 	
 	/**
@@ -418,7 +444,8 @@ public class IRIAwareMultiEntityBayesianNetwork extends
 	 * The "definesUncertaintyOf" property (the one that associates  
 	 * a resident node to an OWL property) of the PR-OWL2 definition will be implemented
 	 * by this map.
-	 * @param defineProbabilityOfMap the defineProbabilityOfMap to set
+	 * @param defineProbabilityOfMap the defineProbabilityOfMap to set. It should find a node by the node itself, as an
+	 *        {@link IdentityHashMap} does: the name of a node changes
 	 */
 	public void setDefineUncertaintyOfMap(
 			Map<ResidentNode, IRI> defineProbabilityOfMap) {

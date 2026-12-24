@@ -727,7 +727,7 @@ public class QualityPageTest {
 		void on(LearningWindow w, File dir) throws Exception;
 	}
 
-	static final class NoHost implements WindowHost {
+	static class NoHost implements WindowHost {
 		public File openMTheory() {
 			return null;
 		}
@@ -736,6 +736,9 @@ public class QualityPageTest {
 		}
 
 		public void showCheck(RunFolder folder) {
+		}
+
+		public void openLearned(File ubf) {
 		}
 
 		public void browse(String url) {

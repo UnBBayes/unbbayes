@@ -16,7 +16,7 @@ that the evaluation found, and was measured before and after.
 
 ## Three rules
 
-**1. Every number comes from UnBBayes.** The model never computes a probability. It calls
+**1. Every probability comes from UnBBayes.** The model never computes a probability. It calls
 UnBBayes operations (query, d-separation, evidence impact, expected utilities) and quotes what
 they return. The panel checks each reply: a number that no tool produced is flagged in red.
 The checker allows for rounding and percentages.

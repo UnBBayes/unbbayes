@@ -9,6 +9,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 
 import unbbayes.prs.Network;
 import unbbayes.prs.Node;
@@ -64,6 +65,9 @@ public class MultiEntityBayesianNetwork extends Network {
     private int entityNum = 1; 
 	
     // Bridge pattern: separates this mebn representation and how mebn should be saved
+    /** The property with a {@link Supplier} of what the format of this model's file adds to it: see {@link #getFormatContent()}. */
+    public static final String FORMAT_CONTENT_PROPERTY = MultiEntityBayesianNetwork.class.getName() + ".formatContent";
+
     IBridgeImplementor storageImplementor = null;
     
     private boolean useStorageImplementor = true;
@@ -188,12 +192,14 @@ public class MultiEntityBayesianNetwork extends Network {
 
 	/**
 	 * What the model holds only because of its file format, such as the OWL properties of PR-OWL 2, for
-	 * {@link #hasUnsavedChanges()}. A format with a kind of model of its own overrides this.
+	 * {@link #hasUnsavedChanges()}. A format with a kind of model of its own overrides this. For a model of another kind that is
+	 * saved in the format, such as a new one, the format adds a {@link Supplier} as {@link #FORMAT_CONTENT_PROPERTY}.
 	 *
 	 * @return a value that later changes of the model don't change, and with equals by content; null if there is nothing
 	 */
 	protected Object getFormatContent() {
-		return null;
+		Object content = getProperty(FORMAT_CONTENT_PROPERTY);
+		return content instanceof Supplier ? ((Supplier<?>) content).get() : null;
 	}
 
 	/** @return what the model holds; a model that can't be read counts as changed, so that nothing is lost silently */

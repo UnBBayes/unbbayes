@@ -21,7 +21,7 @@ their own computer:
 | `ghcr.io/unbbayes/unbbayes-web:<version>` | The Docker image from `web/Dockerfile`, on GitHub's container registry |
 | `SHA256SUMS.txt` | Checksums of the files above |
 
-There is no login yet (design D10). Both ways of running it must listen on localhost only:
+Sign-in is off by default ([how to turn it on](web-hosting.md)). So both ways of running it must listen on localhost only:
 - `web/compose.yaml` already publishes `127.0.0.1:8080`.
 - The jar must default to `server.address=127.0.0.1`, and the image must set `0.0.0.0` inside the
   container.

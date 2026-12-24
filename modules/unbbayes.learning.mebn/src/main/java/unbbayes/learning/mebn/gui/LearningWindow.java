@@ -25,10 +25,12 @@ import java.util.WeakHashMap;
 
 import javax.swing.AbstractAction;
 import javax.swing.JButton;
+import javax.swing.JDialog;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.KeyStroke;
 import javax.swing.SwingUtilities;
+import javax.swing.WindowConstants;
 
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -50,6 +52,11 @@ public final class LearningWindow extends JPanel {
 		void put(String text);
 	}
 
+	/** Where a column's whole table is shown. */
+	interface RowsWindow {
+		void show(RowsPanel rows, String title);
+	}
+
 	private final ResourceBundle words;
 	private final WindowHost host;
 	private final StartPage start;
@@ -62,6 +69,29 @@ public final class LearningWindow extends JPanel {
 	/** What the open run's Quality page says, or null when it isn't open or its report can't be read. */
 	private QualityWords quality;
 	private QualityPage.Open qualityOpen = new QualityPage.Open();
+	/** What the open run's Review page says, or null when it isn't open or its model can't be read; and what the user has open there. */
+	private ReviewWords review;
+	private ReviewPage.Open reviewOpen = new ReviewPage.Open();
+	/** Asks where to save the model. */
+	ModelSaver modelSaver = ModelSaver.FILES;
+	/** Shows a column's whole table. */
+	RowsWindow rowsWindow = new RowsWindow() {
+		public void show(RowsPanel rows, String title) {
+			final JDialog dialog = new JDialog(SwingUtilities.getWindowAncestor(LearningWindow.this), title);
+			dialog.setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
+			ActionListener close = new ActionListener() {
+				public void actionPerformed(ActionEvent e) {
+					dialog.dispose();
+				}
+			};
+			rows.close.addActionListener(close);
+			dialog.getRootPane().registerKeyboardAction(close, KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0), WHEN_IN_FOCUSED_WINDOW);
+			dialog.setContentPane(rows);
+			dialog.pack();
+			dialog.setLocationRelativeTo(LearningWindow.this);
+			dialog.setVisible(true);
+		}
+	};
 	/** Asks where to save the report. */
 	QualitySaver saver = QualitySaver.FILES;
 	/** The open run's question, or null before its Ask page was opened; and why it can't be asked, or null. */
@@ -88,6 +118,15 @@ public final class LearningWindow extends JPanel {
 	private DataPage data;
 	/** <i>Edit keys…</i>, while it is open in place of {@link #data}. */
 	private KeysPage keys;
+	private ColumnsPage columns;
+	/** <i>Learning settings…</i> or the question before a long run, while it stands in place of {@link #columns}. */
+	private ColumnsCard card;
+	private TimeCheck time;
+	/** What the last time was asked for. */
+	private TablesCheck.Reading timed;
+	private LearnSettings timedWith;
+	/** Whether the user pressed Learn before the time was known. */
+	private boolean learnWhenTimed;
 	/** What the next step was opened with; other tables or choices close it again. */
 	private TablesCheck.Reading agreed;
 	/** The runs this window follows: one it opens again isn't followed twice. */
@@ -159,10 +198,36 @@ public final class LearningWindow extends JPanel {
 	/** Opens the user's own tables: reads them, and shows what was found. */
 	private void ownTables(File source) {
 		closeTables();
-		File program = locator.locate();
-		final TablesCheck check = new TablesCheck(source, places == null ? TablesCheck.places() : places,
-				fake != null ? fake : program == null ? null : Collections.singletonList(program.getPath()));
+		follow(new TablesCheck(source, places(), program()));
+		open(new RunModel(LearningPaths.OWN_DATA, source.getName()), null, null);
+	}
+
+	private File places() {
+		return places == null ? TablesCheck.places() : places;
+	}
+
+	private List<String> program() {
+		File program = fake != null ? null : locator.locate();
+		return fake != null ? fake : program == null ? null : Collections.singletonList(program.getPath());
+	}
+
+	/** Data or Columns of an earlier run was opened: its tables are read again, with what the user chose then. */
+	private void tablesOfRun() {
+		if (tables == null && run != null && run.getRequest() instanceof OwnDataRequest && ((OwnDataRequest) run.getRequest()).getSource().exists()) {
+			follow(new TablesCheck((OwnDataRequest) run.getRequest(), places(), program()));
+		}
+	}
+
+	/** Reads the tables, and shows what is found. */
+	private void follow(final TablesCheck check) {
 		tables = check;
+		time = new TimeCheck(check.getSource(), program(), new Runnable() {
+			public void run() {
+				if (tables == check) {
+					timeChanged();
+				}
+			}
+		});
 		check.read();
 		check.addListener(new Runnable() {
 			public void run() {
@@ -171,7 +236,6 @@ public final class LearningWindow extends JPanel {
 				}
 			}
 		});
-		open(new RunModel(LearningPaths.OWN_DATA, source.getName()), null, null);
 	}
 
 	/** Where a test keeps the choices; null is the user's own place. */
@@ -180,8 +244,14 @@ public final class LearningWindow extends JPanel {
 	private void closeTables() {
 		if (tables != null) {
 			tables.close();
+			time.close();
 		}
 		tables = null;
+		time = null;
+		timed = null;
+		columns = null;
+		card = null;
+		learnWhenTimed = false;
 		data = null;
 		keys = null;
 		agreed = null;
@@ -200,6 +270,10 @@ public final class LearningWindow extends JPanel {
 		return tables == null ? null : model.getPath().steps().get(0);
 	}
 
+	private Step columnsStep() {
+		return tables == null ? null : model.getPath().steps().get(1);
+	}
+
 	/** The program started to read the user's tables, went on, or ended. */
 	private void tablesChanged() {
 		if (model == null || dataStep() == null) {
@@ -207,14 +281,18 @@ public final class LearningWindow extends JPanel {
 		}
 		TablesCheck.Reading reading = tables.getReading();
 		if (!tables.isBusy()) {
-			if (reading == null || !reading.isReady() || agreed != null && agreed != reading) {
+			if (reading == null || !reading.isReady() || agreed != null && !reading.hasTheRowsOf(agreed)) {
 				agreed = null;
 				model.reopen(dataStep());
 			}
 			model.say(dataStep(), reading == null || reading.list("tables").isEmpty() ? null : say.data().size(reading));
-			if (!stateOpen(step)) {
+			model.say(columnsStep(), reading == null || !reading.isReady() ? null : say.data().format("toLearn", reading.learned().size()));
+			if (!stateOpen(step) || step == columnsStep() && (reading == null || !reading.isReady())) {
 				show(dataStep());
 			}
+		}
+		if (step == columnsStep()) {
+			columnsChanged();
 		}
 		rail.refresh(step);
 		if (step != dataStep()) {
@@ -233,6 +311,162 @@ public final class LearningWindow extends JPanel {
 			refreshFoot();
 		}
 	}
+
+	/** What is learned, or how, is another: the page shows it, and the time is asked for again. */
+	private void columnsChanged() {
+		learnWhenTimed = false;
+		askTime();
+		columns.refresh();
+		rail.refresh(step);
+		refreshFoot();
+	}
+
+	private void askTime() {
+		TablesCheck.Reading reading = tables.getReading();
+		if (!columns.canLearn()) {
+			time.stop();
+			timed = null;
+		} else if (reading != timed || !tables.getSettings().plan().equals(timedWith.plan())) {
+			boolean onlyParents = reading == timed && tables.getSettings().withParents(timedWith.getParents()).plan().equals(timedWith.plan());
+			if (!onlyParents) { // the answer has the time with 2 and with 3 parents
+				time.ask(tables.getChoices(), tables.getSettings());
+			}
+			timed = reading;
+			timedWith = tables.getSettings();
+		}
+	}
+
+	/** The program said how long learning takes, or couldn't. */
+	private void timeChanged() {
+		if (step == null || step != columnsStep()) {
+			return;
+		}
+		if (card != null) {
+			card.refresh();
+		}
+		boolean learn = learnWhenTimed;
+		learnWhenTimed = false;
+		refreshFoot();
+		if (learn) {
+			learnTables();
+		}
+	}
+
+	private ColumnWords columnWords() {
+		return new ColumnWords(say.data(), Locale.getDefault());
+	}
+
+	private JPanel columnsPage() {
+		if (columns == null) {
+			columns = new ColumnsPage(say.data(), columnWords(), tables, time, new ColumnsPage.Actions() {
+				public void openSettings() {
+					openCard(settingsCard(tables.getSettings()));
+				}
+
+				public void use(LearnSettings settings) {
+					tables.setSettings(settings);
+					columnsChanged();
+				}
+			});
+		} else {
+			columns.refresh();
+		}
+		askTime();
+		return card != null ? card : columns;
+	}
+
+	private void openCard(ColumnsCard opened) {
+		card = opened;
+		show(step);
+		card.first().requestFocusInWindow();
+	}
+
+	private void closeCard() {
+		card = null;
+		if (step == columnsStep()) {
+			show(step);
+		}
+	}
+
+	private ColumnsCard settingsCard(LearnSettings settings) {
+		JSONObject date = null;
+		List<JSONObject> dates = tables.getReading().list("dates");
+		for (JSONObject d : dates) {
+			if (settings.getDate() == null ? dates.size() == 1 : TablesCheck.nameOf(d).equals(settings.getDate())) {
+				date = d;
+			}
+		}
+		return new ColumnsCard.Settings(say.data(), columnWords(), settings, date, time, new ColumnsCard.Settings.Actions() {
+			public void use(LearnSettings settings) {
+				tables.setSettings(settings);
+				closeCard();
+			}
+
+			public void cancel() {
+				closeCard();
+			}
+		});
+	}
+
+	/** <b>Learn</b> on the page Columns. A run that takes long or needs much memory asks first; so it waits until that is known. */
+	private void learnTables() {
+		if (time.isBusy()) {
+			learnWhenTimed = true;
+			refreshFoot();
+			return;
+		}
+		final TimeCheck.Estimate estimate = time.getEstimate();
+		int parents = tables.getSettings().getParents();
+		if (estimate == null || !estimate.isTooLong(parents) && !estimate.isTooLarge(parents)) {
+			startTables(estimate != null);
+			return;
+		}
+		openCard(new ColumnsCard.Question(say.data(), columnWords(), estimate, parents, new ColumnsCard.Question.Actions() {
+			public void learn() {
+				startTables(true);
+			}
+
+			public void useTwo() {
+				tables.setSettings(tables.getSettings().withParents(LearnSettings.FEWEST_PARENTS));
+				card = null;
+				timedWith = tables.getSettings();
+				learnTables(); // which asks again when 2 are over a limit too
+			}
+
+			public void back() {
+				closeCard();
+			}
+		}));
+	}
+
+	/** @param timeKnown whether the page said how long it takes, or asked */
+	private void startTables(boolean timeKnown) {
+		card = null;
+		learnWhenTimed = false;
+		time.stop();
+		timed = null;
+		File source = tables.getSource();
+		OwnDataRequest request;
+		try {
+			request = new OwnDataRequest(source, tables.choicesForRun(), tables.getSettings(), timeKnown, OwnDataRequest.newOutDir(source, places()));
+		} catch (IOException e) {
+			show(step);
+			status.setForeground(Ui.palette().warning());
+			status.setText(say.data().format("cannotStart", e.getMessage()));
+			return;
+		}
+		LearnRun started = learnRun(new RunModel(LearningPaths.OWN_DATA, source.getName()), request);
+		started.start();
+		TablesCheck.Reading reading = tables.getReading();
+		started.getModel().say(dataStep(), say.data().size(reading));
+		started.getModel().say(columnsStep(), say.data().format("toLearn", reading.learned().size()));
+		kept = tables;
+		open(started.getModel(), new RunFolder(request.getOutDir()), started);
+		kept = null;
+	}
+
+	/** The tables that the run being opened learns from: they stay open. */
+	private TablesCheck kept;
 
 	private boolean stateOpen(Step s) {
 		return model.stateOf(s).isOpen();
@@ -385,7 +619,7 @@ public final class LearningWindow extends JPanel {
 
 	private void open(final RunModel model, RunFolder folder, LearnRun run) {
 		closeQuestion();
-		if (model.getPath() != LearningPaths.OWN_DATA || folder != null) {
+		if (model.getPath() != LearningPaths.OWN_DATA || folder != null && (kept == null || kept != tables)) {
 			closeTables(); // the open run isn't about them
 		}
 		this.model = model;
@@ -394,6 +628,8 @@ public final class LearningWindow extends JPanel {
 		learning = null;
 		quality = null;
 		qualityOpen = new QualityPage.Open();
+		review = null;
+		reviewOpen = new ReviewPage.Open();
 		boolean focused = Ui.focusedIn(this) != null;
 		build(model.firstToShow());
 		setTitle(MessageFormat.format(words.getString("windowTitleOf"), model.getSource()));
@@ -459,6 +695,10 @@ public final class LearningWindow extends JPanel {
 		if (model != null) {
 			SwingUtilities.updateComponentTreeUI(start); // it isn't in the window now
 			String focused = Ui.focusedIn(this);
+			if (step != columnsStep() || card != null) { // it isn't in the window, so it still has the old colours
+				columns = null;
+				card = null;
+			}
 			build(step);
 			if (focused != null) {
 				Component again = Ui.named(this, focused);
@@ -506,7 +746,14 @@ public final class LearningWindow extends JPanel {
 		if (!model.stateOf(wanted).isOpen()) {
 			return;
 		}
+		if (wanted != step) {
+			card = null;
+			learnWhenTimed = false;
+		}
 		step = wanted;
+		if (isOwn("data") || isOwn("columns")) {
+			tablesOfRun();
+		}
 		rail.refresh(step);
 		boolean focused = page != null && Ui.focusedIn(page) != null;
 		if (page != null) {
@@ -526,9 +773,10 @@ public final class LearningWindow extends JPanel {
 					}
 				}, open);
 		quality = null;
+		review = null;
 		askPage = null;
-		page.add(learning != null ? learning : step == dataStep() ? dataPage() : isQuality() && folder != null ? qualityPage()
-				: isAsk() && folder != null ? askPage() : Ui.pad(stepPage(), 16, 18, 14, 18));
+		page.add(learning != null ? learning : step == dataStep() ? dataPage() : step == columnsStep() ? columnsPage() : isQuality() && folder != null ? qualityPage()
+				: isReview() && folder != null ? reviewPage() : isAsk() && folder != null ? askPage() : Ui.pad(stepPage(), 16, 18, 14, 18));
 		foot = footer();
 		page.add(foot, BorderLayout.SOUTH);
 		add(page);
@@ -596,7 +844,9 @@ public final class LearningWindow extends JPanel {
 		JPanel p = Ui.panel(new BorderLayout(0, 12));
 		p.add(Ui.column(Ui.text(words.getString(step.titleKey()), Font.BOLD, Ui.TITLE, Ui.palette().text()), Ui.gap(3),
 				Ui.text(words.getString(step.lineKey()), Font.PLAIN, Ui.BODY, Ui.palette().mutedText())), BorderLayout.NORTH);
-		JPanel card = Ui.card(false, Ui.body(words.getString("pageLater")));
+		String gone = !isOwn("data") && !isOwn("columns") ? null : run != null && run.getRequest() instanceof OwnDataRequest
+				? say.data().format("sourceGone", ((OwnDataRequest) run.getRequest()).getSource().getPath()) : words.getString("sourceUnknown");
+		JPanel card = Ui.card(gone != null, Ui.wrapped(gone != null ? gone : words.getString("pageLater"), 380, Ui.BODY, Ui.palette().text()));
 		JPanel top = Ui.panel(new BorderLayout());
 		top.add(card, BorderLayout.NORTH);
 		p.add(top);
@@ -624,7 +874,11 @@ public final class LearningWindow extends JPanel {
 	}
 
 	private boolean isQuality() {
-		return step.getId().equals("own.quality");
+		return isOwn("quality");
+	}
+
+	private boolean isOwn(String name) {
+		return step.getId().equals("own." + name);
 	}
 
 	/** The page that says how well the model predicts (#3021), or why its report can't be read. */
@@ -649,6 +903,89 @@ public final class LearningWindow extends JPanel {
 		card.setName(name);
 		p.add(card, BorderLayout.NORTH);
 		return Ui.pad(p, 16, 18, 14, 18);
+	}
+
+	private boolean isReview() {
+		return step.getId().equals("own.review");
+	}
+
+	/** The page that shows what was learned and what supports it (#3022), or why it can't be shown. */
+	private JPanel reviewPage() {
+		String why;
+		try {
+			review = new ReviewWords(words, Locale.getDefault(), new ReviewModel(folder));
+			return new ReviewPage(review, reviewOpen, new ReviewPage.Actions() {
+				public boolean isAgain() {
+					return false; // comes with the page Columns (#3019), which knows how to start a run
+				}
+
+				public boolean canLearn() {
+					return false;
+				}
+
+				public void remove(ReviewModel.Way way) {
+				}
+
+				public void use(ReviewModel.Way way, List<String> links) {
+				}
+
+				public void leaveOut(String column) {
+				}
+
+				public void allRows(ReviewWords say, String column) {
+					String title = say.say("allRows.title", say.name(column), say.number(say.model.tableOf(column).rows.size()));
+					rowsWindow.show(new RowsPanel(say, column, clip), title);
+				}
+			});
+		} catch (IOException e) {
+			why = e.getClass().getSimpleName() + ": " + e.getMessage();
+		} catch (JSONException e) {
+			why = say("unreadable.other") + " " + e.getMessage();
+		}
+		return message(true, PageWords.format(words, Locale.getDefault(), "review.unreadable", why), "reviewUnreadable");
+	}
+
+	/** Under the Review page: what was learned, and what to do with the model. */
+	private JPanel reviewFooter(final Step ask) {
+		status.setText(review.status());
+		JButton save = Ui.button(review.say("save")), edit = Ui.button(review.say("open"));
+		save.setName("save");
+		save.addActionListener(new ActionListener() {
+			public void actionPerformed(ActionEvent e) {
+				saveModel();
+			}
+		});
+		edit.setName("edit");
+		edit.addActionListener(new ActionListener() {
+			public void actionPerformed(ActionEvent e) {
+				host.openLearned(folder.learned());
+			}
+		});
+		main = Ui.primary(review.say("ask"));
+		main.setName("main");
+		main.addActionListener(new ActionListener() {
+			public void actionPerformed(ActionEvent e) {
+				model.finish(step);
+				show(ask);
+			}
+		});
+		return foot(Ui.row(8, status, Ui.push(), save, edit, main));
+	}
+
+	private void saveModel() {
+		File file = modelSaver.ask(this, words, new File(System.getProperty("user.home"), model.getSource().replaceAll("[\\\\/:*?\"<>|]", "-") + ".ubf"));
+		if (file == null) {
+			return;
+		}
+		try {
+			ModelSaver.write(folder.learned(), file);
+			status.setForeground(Ui.palette().mutedText());
+			status.setText(review.say("save.done", file.getPath()));
+		} catch (IOException e) {
+			status.setForeground(Ui.palette().warning());
+			status.setText(review.say("save.failed", file.getPath(), e.toString()));
+		}
+		status.setToolTipText(Ui.escaped(status.getText()));
 	}
 
 	private boolean isAsk() {
@@ -706,6 +1043,9 @@ public final class LearningWindow extends JPanel {
 					why = e.getClass().getSimpleName() + ": " + e.getMessage();
 				} catch (JSONException e) {
 					why = say("unreadable.other") + " " + e.getMessage();
+				} catch (Throwable e) { // too little memory for the tables, for example: the page must not wait for ever
+					e.printStackTrace();
+					why = e.toString();
 				}
 				final AskTables read = tables;
 				final String failed = why == null && read.columns.isEmpty() ? say("headline.noColumns") : why;
@@ -804,8 +1144,18 @@ public final class LearningWindow extends JPanel {
 			}
 			status.setText(data.status());
 		}
+		if (step == columnsStep()) {
+			status.setText(learnWhenTimed ? words.getString("timeWorking") : card instanceof ColumnsCard.Settings ? " " : columns.status());
+			if (card != null) {
+				main = card.getMain();
+				return foot(Ui.row(8, status));
+			}
+		}
 		if (quality != null) {
 			return qualityFooter(steps, at);
+		}
+		if (review != null) {
+			return reviewFooter(steps.get(at + 1));
 		}
 		if (askPage != null) {
 			status = askPage.status;
@@ -839,7 +1189,7 @@ public final class LearningWindow extends JPanel {
 			LearningPath.Phase phase = model.goesOnWith();
 			status.setText(phase == null ? " " : MessageFormat.format(words.getString("stoppedAt"), words.getString(phase.titleKey())));
 			main = Ui.primary(words.getString("runAgain"));
-			main.setEnabled(LearnPage.canRunAgain(model, run));
+			main.setEnabled(LearnPage.canRunAgain(model, run) && !"over-limit".equals(model.getReason())); // nobody has agreed: Columns asks
 			main.addActionListener(new ActionListener() {
 				public void actionPerformed(ActionEvent e) {
 					LearnRun going = LearnRun.going(run.getDir());
@@ -855,6 +1205,14 @@ public final class LearningWindow extends JPanel {
 			main.addActionListener(new ActionListener() {
 				public void actionPerformed(ActionEvent e) {
 					host.showCheck(folder);
+				}
+			});
+		} else if (step == columnsStep() && model.getRun() != StepState.RUNNING) {
+			main = Ui.primary(words.getString("headLearn"));
+			main.setEnabled(columns.canLearn() && !learnWhenTimed);
+			main.addActionListener(new ActionListener() {
+				public void actionPerformed(ActionEvent e) {
+					learnTables();
 				}
 			});
 		} else if (at + 1 < steps.size() && (step != model.getPath().learnStep() || model.stateOf(steps.get(at + 1)).isOpen())) {

@@ -66,6 +66,13 @@ public class SSBNWarning {
 	public final static int UNKNOWN_VARIABLE_IN_TABLE = 0x0005; 
 
 	/**
+	 * What the tables of the network that are written in LPD 2 do without, such as an entity that the model doesn't have (#2594).
+	 * Arguments:
+	 * - String, one or more: a message in the user's language, which names the table
+	 */
+	public final static int TABLE_WARNINGS = 0x0006; 
+
+	/**
 	 * @param mFragInstance the MFrag instance whose context nodes could not be evaluated
 	 * @param e the cause
 	 * @return a {@link #CONTEXT_NODE_FAILURE} warning
@@ -118,6 +125,9 @@ public class SSBNWarning {
 
 		case UNKNOWN_VARIABLE_IN_TABLE:
 			return resource.getString("unknownVariableInTable");
+
+		case TABLE_WARNINGS:
+			return resource.getString("tableWarnings");
 		default: 
 				return ""; 
 		
@@ -165,6 +175,12 @@ public class SSBNWarning {
 			explanation.append(MessageFormat.format(resource.getString("tableOfNode"), table.getName(), table.getMFrag().getName()));
 			for (int i = 1; i < arguments.length; i++) {
 				explanation.append("\n" + ((LpdDiagnostic)arguments[i]).getMessage());
+			}
+			break; 
+
+		case TABLE_WARNINGS:
+			for (Object argument : arguments) {
+				explanation.append(explanation.length() == 0 ? "" : "\n").append(argument);
 			}
 			break; 
 		default: 

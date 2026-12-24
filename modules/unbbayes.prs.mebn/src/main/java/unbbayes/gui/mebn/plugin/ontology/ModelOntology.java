@@ -56,6 +56,7 @@ public interface ModelOntology {
 	 *
 	 * @param to      gets the import
 	 * @param address of a file, or on the web
+	 * @throws ImportRefusedException if the model couldn't be opened again with this import; nothing was changed
 	 * @throws Exception if it can't be read; its message is for the user
 	 */
 	void addImport(ImportedOntology to, URI address) throws Exception;

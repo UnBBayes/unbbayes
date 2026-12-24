@@ -419,7 +419,9 @@ def test_fewer_than_ten_groups_have_no_halves(known, halves, tmp_path):
         "columns": learndata.scores(tables, heldout.score_hidden_rows(tables))["columns"],
     }
     said = learndata.render(
-        learndata.build_report(done, [arc], {}, {"rows_left_out": 0, "links_not_used": []}, {"joined": 0, "of": 0})
+        learndata.build_report(
+            done, [arc | NO_THEORY], {}, {"rows_left_out": 0, "links_not_used": []}, {"joined": 0, "of": 0}
+        )
     )
     (line,) = [x for x in said.splitlines() if x.startswith("| Country.A → Country.B")]
     assert line.endswith("| – |") == (not halves)
@@ -575,7 +577,7 @@ def test_a_parent_that_is_a_copy_of_the_other_gets_no_tick(tmp_path, monkeypatch
     done = learndata.scores(tables, tested)
     arcs = saved_model_arcs(tables)
     assert len(arcs["Object.Kind"]) == 2
-    halves = learndata.count_halves(tables, tested, arcs)
+    halves = [a | NO_THEORY for a in learndata.count_halves(tables, tested, arcs)]
     r = learndata.build_report(done, halves, {}, {"rows_left_out": 0, "links_not_used": []}, {"joined": 0, "of": 0})
     mine = [a for a in r["arcs"] if a["child"] == "Object.Kind"]
     assert next(c["label"] for c in r["columns"] if c["column"] == "Object.Kind") == BETTER
@@ -802,6 +804,9 @@ def test_labels(low, high, groups, arcs, said):
     assert heldout.label(Gain(0.0, low, high, groups), arcs) == said
 
 
+NO_THEORY = {"same_rows": [], "support": 0.9}  # what arc_supports adds from the saved model
+
+
 def report(columns: list[dict], dates=None, parents=None, left_out=0, through=("C",), halves=None) -> dict:
     done = {"level": 99.0, "dates": dates, "columns": []}
     for i, c in enumerate(columns):
@@ -828,6 +833,7 @@ def report(columns: list[dict], dates=None, parents=None, left_out=0, through=("
             "child": c,
             "same_as": ["T.to"],
             "through": through,
+            **NO_THEORY,
             "halves": [{"unit": "group", "of": ["T"], "found": 14, "kept": 0.5}] if halves is None else halves,
         }
         for c, p in (parents or {}).items()

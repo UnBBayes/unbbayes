@@ -323,11 +323,23 @@ public abstract class PropertiesToNodesTab extends OntologyTab {
 		}
 
 		private void choose() {
-			ResidentNode node = selected().node;
+			Row row = selected();
 			String chosen = askProperty();
-			if (chosen != null) {
-				context.edit(() -> ontology.setProperty(node, chosen));
+			if (chosen != null && !chosen.equals(row.property)) {
+				context.edit(() -> {
+					for (Argument argument : row.node.getArgumentList()) {
+						if (row.property != null && (contains(ontology.getSubjectOf(argument), row.property)
+								|| contains(ontology.getObjectOf(argument), row.property))) {
+							ontology.clear(argument); // it said how the argument fits the old property; now that is to be said again
+						}
+					}
+					ontology.setProperty(row.node, chosen);
+				});
 			}
+		}
+
+		private static boolean contains(Collection<String> some, String property) {
+			return some != null && some.contains(property);
 		}
 
 		private void match() {

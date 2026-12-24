@@ -1,0 +1,42 @@
+# The Python tests of the MCP server's evaluation, mcp/eval and mcp/eval/r1 (#3697, part of #2853): the runner, the result
+# lines and the analyses of the R1 study. It runs only when something under mcp/eval/ changes, and needs no Java build.
+# A skipped test of the analyses fails it: mcp/eval/run_tests.py has the skips that are fine. Tests pin this file:
+# tools/ci/test_mcp_eval_workflow.py.
+name: MCP evaluation tests
+
+on:
+  push:
+    branches: [main, 'release/**', '!release/**-commit']
+    paths:
+      - 'mcp/eval/**'
+      - '.github/workflows/mcp-eval-tests.yml'
+  pull_request:
+    paths:
+      - 'mcp/eval/**'
+      - '.github/workflows/mcp-eval-tests.yml'
+  workflow_dispatch:
+
+# Read-only token: this workflow never writes to the repository.
+permissions:
+  contents: read
+
+# One run per branch / PR; a newer push cancels the superseded run. Runs on main and release/* are never cancelled (#1508).
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || (github.ref == 'refs/heads/main' && 'main') || (startsWith(github.ref, 'refs/heads/release/') && github.run_id) || github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  eval-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+      - name: Install numpy and scipy
+        run: python -m pip install --only-binary ":all:" -r mcp/eval/requirements-tests.txt
+      - name: Run the tests
+        run: python mcp/eval/run_tests.py
