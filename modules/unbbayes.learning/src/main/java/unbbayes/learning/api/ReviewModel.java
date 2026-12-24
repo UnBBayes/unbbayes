@@ -84,7 +84,8 @@ public final class ReviewModel {
 
 	/**
 	 * Draws an arc, or brings back one that was removed. If the two are connected already, it does what
-	 * {@link #direct(String, String)} does.
+	 * {@link #direct(String, String)} does. A circle can come from an open arc as it is shown now; the new arc is then
+	 * possible once that one is turned.
 	 *
 	 * @return why it isn't possible, or empty
 	 */

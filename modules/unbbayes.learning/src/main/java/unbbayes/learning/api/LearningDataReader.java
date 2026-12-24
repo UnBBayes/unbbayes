@@ -105,7 +105,7 @@ public final class LearningDataReader {
 
 	/**
 	 * Reads the file, as UTF-8. In a file separated by blanks, {@code %} starts a comment, as in today's data files. In
-	 * other files, lines before the names that start with {@code %} and a blank, or have no separator, are comments.
+	 * other files, a line before the names that starts with {@code %} and doesn't have the separator is a comment.
 	 *
 	 * @throws LearningDataException if the file isn't such a table; it names the line
 	 * @throws IOException           if the file can't be read
@@ -217,16 +217,13 @@ public final class LearningDataReader {
 	}
 
 	/**
-	 * @return whether the line that starts here, before the names, is a comment: a blank follows the {@code %}, or the line
-	 *         doesn't have the separator. In {@code %fat,age} it belongs to a name
+	 * @return whether the line that starts here, before the names, is a comment: it doesn't have the separator. In
+	 *         {@code % body fat,age} the {@code %} belongs to a name
 	 */
 	private static boolean isComment(String text, int start, char by) {
 		for (int i = start + 1; i < text.length() && text.charAt(i) != '\n' && text.charAt(i) != '\r'; i++) {
 			if (text.charAt(i) == by) {
 				return false;
-			}
-			if (i == start + 1 && Character.isWhitespace(text.charAt(i))) {
-				return true;
 			}
 		}
 		return true;

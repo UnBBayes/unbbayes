@@ -100,11 +100,14 @@ public class LearningDataTest {
 
 	@Test
 	public void aCommentBeforeTheNamesIsPassedOver() throws Exception {
-		LearningData data = LearningData.read(file("% a note, with a comma\n%another\nA,B\n1,2\n%3,4\n"));
+		LearningData data = LearningData.read(file("% a note\n%another\nA,B\n1,2\n%3,4\n"));
 		assertEquals(Arrays.asList("A", "B"), data.getNames());
 		assertRow(data, 0, "1", "2");
 		assertRow(data, 1, "%3", "4"); // after the names, it is a value
 		assertEquals(Arrays.asList("%fat", "age"), LearningData.read(file("%fat,age\n1,2\n")).getNames());
+		LearningData spaced = LearningData.read(file("% body fat,age\n1,2\n3,4\n"));
+		assertEquals(Arrays.asList("% body fat", "age"), spaced.getNamesInFile());
+		assertEquals(2, spaced.getRowCount());
 		assertRefused(Kind.WRONG_NUMBER_OF_VALUES, 3, LearningData.from(file("% note\nA,B\n1\n")));
 	}
 
