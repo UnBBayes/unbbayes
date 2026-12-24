@@ -243,7 +243,10 @@ def build_report(done: dict, halves: list[dict], settings: dict, checked: dict, 
 
         to = bool(s["arcs"]) or s["column"] in has_arc
         any_arc = to or bool(s["read_by"]) or s["column"] in is_parent
-        return entry | {"label": label("given_all", any_arc), "label_from_parents": label("parents", to)}
+        entry |= {"label": label("given_all", any_arc), "label_from_parents": label("parents", to)}
+        if entry["label"] == heldout.NO_BETTER:  # every row of a round has the same probability, which ranks nothing
+            entry["picks"] = []
+        return entry
 
     columns = [labelled(s) for s in done["columns"]]
     by_days = done.get("random_days")
@@ -447,14 +450,18 @@ def _says(r: dict) -> dict:
         notes.append("Your tables have no dates, so the hidden rows were picked at random.")
     if better and any(c["label"] not in (BETTER, UNTESTED) for c in columns):
         alone = [c["column"] for c in columns if c["label"] == heldout.NO_BETTER]
-        unsure = [c["column"] for c in columns if c["label"] in (heldout.NOT_CLEAR, WORSE)]
-        notes.append(f"Don't rely on this model to predict {_names([*alone, *unsure])}.")
+        unsure = [c["column"] for c in columns if c["label"] == heldout.NOT_CLEAR]
+        worse = [c["column"] for c in columns if c["label"] == WORSE]
+        notes.append(f"Don't rely on this model to predict {_names([*alone, *unsure, *worse])}.")
         if alone:
             notes[-1] += (
                 f" It found nothing that goes with {_names(alone)}, so there it can only repeat how often each value occurs."
             )
         if unsure:
-            notes[-1] += f" For {_names(unsure)}, the test doesn't show that it does better than that."
+            whose = "the column's" if len(unsure) == 1 else "their"
+            notes[-1] += (
+                f" For {_names(unsure)}, the test doesn't show that it does better than {whose} overall frequencies."
+            )
     if any(c["label"] == WORSE for c in columns):
         worse = ", ".join(c["column"] for c in columns if c["label"] == WORSE)
         notes.append(
@@ -570,7 +577,7 @@ def _pick_table(columns: list[dict]) -> list[str]:
         (
             "For each value, the tested rows that the model ranks highest, a tenth of them, and how many of those have the value. A group of "
             "numbers has the limits of the saved model. Each round of the test cuts the numbers at slightly different points, which makes the "
-            "ranking a little less sharp."
+            "ranking a little less sharp. When many rows are equally likely, they share the places."
         ),
         "",
         "| Column | Value | Ranked highest | Have the value | At random |",

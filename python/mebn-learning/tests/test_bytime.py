@@ -260,7 +260,7 @@ def test_the_numbers_are_those_of_the_picture_with_dates(dated):
     assert (said["unit"], said["test_from"]) == ("month", "2023-05")
     assert said["columns_without"] == ["Region.TerrainType", "Region.Weather"]
     planned = heldout.plan(tables, days=days)
-    found = heldout.score_hidden_rows(tables, planned=planned)
+    found, shared = heldout.score_hidden_rows(tables, planned=planned), []
     for part, tested in ((later, planned.tested), (random, planned.random_days.tested)):
         got = learndata.scores(tables, tested)
         assert got["level"] == 99.0
@@ -271,16 +271,26 @@ def test_the_numbers_are_those_of_the_picture_with_dates(dated):
             assert (c["rows"], c["groups"]) == (w["rows"], w["groups"])
             for k in ("given_all", "parents", "over_one_row"):
                 assert [c[k]["mean"], c[k]["low"], c[k]["high"]] == pytest.approx(w[k], abs=0.00051), (c["column"], k)
-        (image,) = [c for c in got["columns"] if c["column"] == "Report.ImageTypeReport"]
-        picks = {p["value"]: (p["rows"], p["found"]) for p in image["picks"]}
+        # The picture's script took equally likely rows in the order of the file, and the report lets them share the places (#3512)
+        image = "Report.ImageTypeReport"
         top = re.findall(r"top (\d+) for (\w+): (\d+) hits", part)
-        assert picks == {value: (int(n), int(hits)) for n, value, hits in top} and len(picks) == 3
+        assert len(top) == 3 and in_file_order(tables, image, tested[image].rounds) == {v: int(k) for _, v, k in top}
+        shared.append([p["found"] for c in got["columns"] if c["column"] == image for p in c["picks"]])
+    assert shared[0] == [11, 2, 2]
     # How often the halves of the learning days find each arc
     counts = ast.literal_eval(re.search(r"halves of learning days (\{.*\})", text)[1])
     saved = {c: [a for a in x if c != "Region.Weather"] for c, x in saved_model_arcs(tables).items()}
     halves = heldout.count_halves(tables, found, saved, days=days)
     of_days = {f"{a[0]}->{c}": x[0].times for (c, a), x in halves.items() if x[0].by_day}
     assert of_days == {k: counts[k] for k in of_days} and len(of_days) >= 5
+
+
+def in_file_order(tables, column: str, rounds) -> dict[str, int]:
+    """How many of the tenth of the rows ranked highest for each value have it."""
+    y = np.concatenate([tables.whole.values[column][r.rows] for r in rounds])
+    chance = np.concatenate([r.given_all for r in rounds])
+    top = {v: np.argsort(-chance[:, k], kind="stable")[: len(y) // 10] for k, v in enumerate(rounds[0].labels)}
+    return {v: int((y[rows] == tables.whole.labels[column].index(v)).sum()) for v, rows in top.items()}
 
 
 def numbers(part: str) -> dict:
@@ -352,6 +362,20 @@ def test_one_period_is_tested_on_random_rows(tmp_path):
 def test_not_using_the_dates(tmp_path):
     head, notes = says(loaded(orders(tmp_path / "t")), column="none")
     assert head == "Not tested on later rows." and "(Order.day), and you chose not to use them" in notes
+
+
+def test_a_code_that_is_new_in_the_test_period_is_no_loss(tmp_path):
+    """Learning sees one value of the column, so the model says the same as its frequencies: it gains nothing and loses nothing."""
+    machines = [{"id": f"m{i}", "on": day(i // 2), "A": "xy"[i % 2]} for i in range(360)]
+    for i, m in enumerate(machines):
+        m["Code"] = "old" if i < 240 or i % 3 else "new"
+    tables = loaded(write(tmp_path / "t", {"M": machines}, {"M": "id"}, []))
+    days, said = groups_of(tables)
+    planned = heldout.plan(tables, days=days)
+    heldout.score_hidden_rows(tables, planned=planned)
+    (code,) = [c for c in a_report(tables, planned, said)["columns"] if c["column"] == "M.Code"]
+    assert (code["rows"], code["groups"], code["label"]) == (120, 60, "no-better")
+    assert code["given_all"] == code["parents"] == {"mean": 0, "low": 0, "high": 0}
 
 
 def test_no_learned_column_has_a_date(tmp_path):

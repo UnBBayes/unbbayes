@@ -46,6 +46,8 @@ HALVES = 20
 MANY = 2  # a table is halved too when an arc goes through it and this many rows, on average, share one of its rows
 FIRM = 30  # separate groups needed before a gain may be called better or worse
 FEW = 10  # below this many groups there is no range
+SAME_CHANCE = 1e-9  # probabilities that differ by less are equal
+NO_CHANCE = 1e-12  # instead of 0, which has no logarithm; less than SAME_CHANCE
 LEAST_ROWS = 20  # with fewer hidden rows for every column, the model is untested
 RESAMPLES = 20_000
 MOST_UNITS = 1_000  # what is resampled: the groups, or batches of them when there are more
@@ -427,17 +429,20 @@ def one_round(
         if not len(test):
             continue
         if c not in models:
-            nothing, r = np.zeros(len(test)), schema.attr(c).r
-            same = np.full((len(test), r), -math.log(r))
+            # Every method then says how often each value occurs, so none gains anything. With one value, the others have no chance
+            values, r = tables.whole.values[c], schema.attr(c).r
+            seen_rows = np.bincount(values[train], minlength=r)
+            share = np.log(np.maximum(seen_rows / len(train), NO_CHANCE) if len(train) else np.full(r, 1 / r))
+            same = share[values[test]]
             out[c] = Scored(
                 test,
                 way.of[test],
-                nothing,
-                nothing,
-                nothing,
                 same,
-                tables.whole.values[c][test],
-                [],
+                same,
+                same,
+                np.tile(share, (len(test), 1)),
+                values[test],
+                tables.whole.labels[c],
                 [],
                 {},
                 len(train),
@@ -686,8 +691,11 @@ def picks(tables: Tables, column: str, tested: Tested) -> list[Pick]:
     """For each value of the saved model, which also says which rows have it: a group of numbers has the saved limits in all rounds.
     The rounds only rank the rows. A value that wasn't frequent in a round is ranked there by the chance of *other*, and a group of
     numbers by that of the group in the same place, whose limits differ slightly. A round with another number of groups still has a lowest
-    and a highest one, but nothing to rank a group in between by."""
-    whole, rounds = tables.whole, [r for r in tested.rounds if r.labels]
+    and a highest one, but nothing to rank a group in between by.
+
+    A table has few different rows, so many cells get the same probability. Those share the places that are left for them: by their order in
+    the file, which is often sorted, the count could be almost anything."""
+    whole, rounds = tables.whole, tested.rounds
     n = sum(len(r.rows) for r in rounds) // 10
     if not n:
         return []
@@ -706,9 +714,11 @@ def picks(tables: Tables, column: str, tested: Tested) -> list[Pick]:
             else:
                 place = there.index(value) if value in there else there.index("other") if "other" in there else None
             chance.append(r.given_all[:, place] if place is not None else np.full(len(r.rows), -np.inf))
-        hit = np.concatenate(has)
-        top = np.argsort(-np.concatenate(chance), kind="stable")[:n]
-        out.append(Pick(value, n, int(hit[top].sum()) if same_groups else None, round(float(n * hit.mean()), 4)))
+        hit, p = np.concatenate(has), np.exp(np.concatenate(chance))
+        last = np.sort(p)[-n]
+        above, tied = p >= last + SAME_CHANCE, np.abs(p - last) < SAME_CHANCE
+        found = hit[above].sum() + (n - above.sum()) * hit[tied].mean()
+        out.append(Pick(value, n, math.floor(found + 0.5) if same_groups else None, round(float(n * hit.mean()), 4)))
     return out
 
 
