@@ -812,6 +812,7 @@ jobs:
           beside=
           if [ -n "$BESIDE" ]; then
             SHARD_ARGS=
+            echo "Tested side by side: $BESIDE"  # tells tools/ci/ci_baseline.py that the lines of two commands are mixed
             xvfb-run -a -n 200 mvn -B -fae -f modules/pom.xml -pl "$BESIDE" $CORE_ARGS $NIGHTLY_ARGS test &
             beside=$!
           fi

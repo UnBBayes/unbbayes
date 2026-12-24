@@ -54,7 +54,9 @@ SUREFIRE_CLASS = re.compile(r"Tests run: (\d+), Failures: (\d+), Errors: (\d+), 
                             r"Time elapsed: ([0-9.,]+) s(?: <<< [A-Z]+!)? -{1,2} in (\S+)")
 
 
-PARALLEL_BUILD = "Using the MultiThreadedBuilder implementation"
+# what says that the lines of several modules are mixed: Maven's own line for `mvn -T`, or the line of build.yml's step that
+# tests one module beside the others in a second command (#3628). The log also holds the step's script, with "$BESIDE" there
+PARALLEL_BUILD = re.compile(r"Using the MultiThreadedBuilder implementation|Tested side by side: [a-z]")
 # the file of a whole job in the zip of a run's logs: "4_modules shard (rest).txt" (the folders hold the same, step by step)
 ZIP_JOB = re.compile(r"^-?\d+_(.+)\.txt$")
 _INDEX = None
@@ -86,14 +88,14 @@ def parse_surefire(text, index=None):
     """[(module, class, seconds, tests)] for every test class a job log reports, in log order.
 
     The module is the artifactId of the surefire execution the class ran under (`--- surefire:...:test ... @ id ---`);
-    "?" before any such line. In the log of a parallel build (`mvn -T`) that line is no guide, so from the first
-    "Using the MultiThreadedBuilder" on the module comes from `index` (module_index(); the source tree's by default),
+    "?" before any such line. In the log of a parallel build (`mvn -T`, or two commands side by side) that line is no
+    guide, so from the first PARALLEL_BUILD line on the module comes from `index` (module_index(); the source tree's by default),
     "?" for a class it does not know."""
     out = []
     module = "?"
     parallel = False
     for line in text.splitlines():
-        if PARALLEL_BUILD in line:
+        if PARALLEL_BUILD.search(line):
             parallel = True
             if index is None:
                 global _INDEX
@@ -313,7 +315,7 @@ def kept(lines):
     """The lines of a log that parse_surefire reads: a shard's log is several MB. The line that says "this build tests
     several modules at a time" is one of them: without it every class of such a shard lands in the wrong module."""
     return "".join(x.rstrip("\r\n") + "\n" for x in lines
-                   if PARALLEL_BUILD in x or SUREFIRE_MODULE.search(x) or SUREFIRE_CLASS.search(x))
+                   if PARALLEL_BUILD.search(x) or SUREFIRE_MODULE.search(x) or SUREFIRE_CLASS.search(x))
 
 
 def save_logs(run_id, jobs, folder):
