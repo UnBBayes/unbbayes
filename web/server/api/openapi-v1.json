@@ -1513,7 +1513,7 @@
                 }
               }
             },
-            "description": "No network with this id that you can open (code unknown_network)), or it has no such member (code unknown_member"
+            "description": "No network with this id that you can open (code unknown_network), or it has no such member (code unknown_member)"
           }
         },
         "summary": "Remove a member",
@@ -1522,7 +1522,7 @@
         ]
       },
       "patch": {
-        "description": "Takes effect at once, in the editors they have open too. Only the network's owner may. Whoever still has a link for editors open can edit with it until it is revoked.",
+        "description": "Takes effect at once, in the editors they have open too. Only the network's owner may. Whoever still has a link for editors that works can edit with it, and join again as an editor: revoke that link too.",
         "operationId": "change",
         "parameters": [
           {
@@ -1601,7 +1601,7 @@
                 }
               }
             },
-            "description": "No network with this id that you can open (code unknown_network)), or it has no such member (code unknown_member"
+            "description": "No network with this id that you can open (code unknown_network), or it has no such member (code unknown_member)"
           }
         },
         "summary": "Change a member's role",

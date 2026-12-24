@@ -429,7 +429,8 @@ What signing in unlocks is enforced exactly, because it is keyed to the account.
   - Whoever has both a membership and a link may do the most that one of them allows.
   - An open editor whose role changes closes with 1013 and connects again, so that it is told the new one; a removed member's
     closes with 4403.
-  - **Removing a member does not revoke the link they came by.** While it works they can open the network and join again.
+  - **Removing a member, or making them a viewer, does not revoke the link they came by.** While it works they can join
+    again with its role, and revoking it later does not undo that. So the owner revokes the link first.
   - A deleted network keeps its members, and restoring it brings them back.
   - The networks somebody joined are open to their API tokens too, within the token's scopes. No token can join.
 

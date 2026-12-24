@@ -12,8 +12,12 @@ import static unbbayes.web.auth.ShareLinkTest.signedIn;
 import static unbbayes.web.auth.ShareLinkTest.visitor;
 
 import java.net.http.HttpResponse;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.IntStream;
 
@@ -185,6 +189,61 @@ class MembersTest {
 		assertEquals("404 unknown_member", code(bia.script("DELETE", members(hers) + one.substring(one.lastIndexOf('/')), null)));
 		// nor can another site's page make this browser join
 		assertEquals(403, bia.send("POST", members(id), "", "application/json").statusCode());
+	}
+
+	/** An edit holds the network's row, and a join has to wait for it: a revoke in that time must not be missed. */
+	@Test
+	void nobodyBecomesAMemberAfterTheRevokeHasReturned() throws Exception {
+		TestBrowser owner = signedIn("Ana");
+		TestBrowser bia = signedIn("Bia");
+		String id = create(owner);
+		JSONObject link = share(owner, id, "editor", null);
+		redeem(bia, link);
+		try (Connection edit = jdbc.getDataSource().getConnection()) {
+			edit.setAutoCommit(false);
+			try (PreparedStatement hold = edit.prepareStatement("SELECT 1 FROM network WHERE id = ? FOR UPDATE")) {
+				hold.setString(1, id);
+				hold.executeQuery();
+				CompletableFuture<HttpResponse<String>> join = later(() -> bia.script("POST", members(id), null));
+				awaitWaiting(1, join);
+				CompletableFuture<String> atRevoke = later(() -> {
+					assertEquals(204, owner.script("DELETE", "/api/networks/" + id + "/share-links/" + link.getString("id"), null).statusCode());
+					return owner.send("GET", members(id), null).body();
+				});
+				awaitWaiting(2, atRevoke);
+				edit.rollback();
+				HttpResponse<String> joined = join.get(20, TimeUnit.SECONDS);
+				assertEquals(200, joined.statusCode(), joined.body());
+				assertEquals(atRevoke.get(20, TimeUnit.SECONDS), owner.send("GET", members(id), null).body(),
+						"the members the owner saw after the revoke are all there are");
+				assertEquals("Bia", onlyMember(owner, id).getString("displayName"));
+			} finally {
+				edit.rollback();
+			}
+		}
+	}
+
+	private static <T> CompletableFuture<T> later(Callable<T> call) {
+		CompletableFuture<T> ret = new CompletableFuture<>();
+		Thread.ofVirtual().start(() -> {
+			try {
+				ret.complete(call.call());
+			} catch (Throwable e) {
+				ret.completeExceptionally(e);
+			}
+		});
+		return ret;
+	}
+
+	/** Waits until so many statements wait for a lock, or this one is through without. */
+	private void awaitWaiting(int count, CompletableFuture<?> or) throws Exception {
+		for (long end = System.nanoTime() + TimeUnit.SECONDS.toNanos(20); System.nanoTime() < end && !or.isDone(); Thread.sleep(20)) {
+			if (jdbc.queryForObject("SELECT count(*) FROM pg_stat_activity WHERE datname = current_database()"
+					+ " AND wait_event_type = 'Lock'", Integer.class) >= count) {
+				return;
+			}
+		}
+		assertTrue(or.isDone(), "nothing waits, and nothing is through");
 	}
 
 	@Test

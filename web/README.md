@@ -123,7 +123,8 @@ issue #525). Phase 1, the service, is tracked in #715.
     /api/v1/networks/{id}/members`. The network is then theirs to open, with the link's role, also when the link is revoked.
     The owner lists the members with `GET` on that address, and changes a role (`PATCH .../members/{member}`) or removes one
     (`DELETE`). An open editor follows at once: with a new role it connects again (1013), and without access it closes
-    (4403). **Removing somebody does not revoke a link they still have:** they can open it and join again, so revoke that too.
+    (4403). **Neither revokes a link they still have:** with it
+    they can join again, with the link's role, so revoke that first.
     `GET /api/v1/networks` lists the networks one owns and has joined, the latter with a `role`; `?scope=mine` or `shared`
     asks for one of the two.
 

@@ -107,14 +107,15 @@ public class MembersController {
 
 	@PatchMapping(path = "/{member}", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
 	@Operation(summary = "Change a member's role", description = "Takes effect at once, in the editors they have open too. Only "
-			+ "the network's owner may. Whoever still has a link for editors open can edit with it until it is revoked.")
+			+ "the network's owner may. Whoever still has a link for editors that works can edit with it, "
+			+ "and join again as an editor: revoke that link too.")
 	@ApiResponse(responseCode = "200", description = "The member, with the new role")
 	@ApiResponse(responseCode = "401", description = "Nobody is signed in (code login_required)",
 			content = @Content(schema = @Schema(implementation = ApiError.class)))
 	@ApiResponse(responseCode = "403", description = "Not the owner (code forbidden_role)",
 			content = @Content(schema = @Schema(implementation = ApiError.class)))
-	@ApiResponse(responseCode = "404", description = "No network with this id that you can open (code unknown_network)), or it has "
-			+ "no such member (code unknown_member",
+	@ApiResponse(responseCode = "404", description = "No network with this id that you can open (code unknown_network), or it has "
+			+ "no such member (code unknown_member)",
 			content = @Content(schema = @Schema(implementation = ApiError.class)))
 	public ResponseEntity<MemberView> change(@PathVariable String id, @PathVariable String member, @RequestBody MemberRole request,
 			HttpServletRequest http) {
@@ -135,8 +136,8 @@ public class MembersController {
 			content = @Content(schema = @Schema(implementation = ApiError.class)))
 	@ApiResponse(responseCode = "403", description = "Not the owner (code forbidden_role)",
 			content = @Content(schema = @Schema(implementation = ApiError.class)))
-	@ApiResponse(responseCode = "404", description = "No network with this id that you can open (code unknown_network)), or it has "
-			+ "no such member (code unknown_member",
+	@ApiResponse(responseCode = "404", description = "No network with this id that you can open (code unknown_network), or it has "
+			+ "no such member (code unknown_member)",
 			content = @Content(schema = @Schema(implementation = ApiError.class)))
 	public ResponseEntity<Void> remove(@PathVariable String id, @PathVariable String member, HttpServletRequest http) {
 		owner(http, id);
