@@ -31,6 +31,7 @@ public class AssistantResources_pt extends ListResourceBundle {
 			{ "ollamaTypedNote", "Roda no endereço que você digitar: as suas perguntas e os nomes e números da rede são enviados para lá." },
 			{ "ollamaRunning", "O Ollama está rodando com: {0}" },
 			{ "ollamaNoModel", "O Ollama está rodando, mas ainda sem modelo. Num terminal: ollama pull qwen3.5:9b" },
+			{ "ollamaWeakModel", "O Ollama está rodando com: {0}. O assistente precisa de um modelo maior. Num terminal: ollama pull qwen3.5:9b" },
 			{ "ollamaMissing", "O Ollama não está rodando neste computador." },
 			{ "chooseService", "Escolha um serviço" },
 			{ "saveWhileBusy", "O assistente ainda está trabalhando. Clique em Cancelar, espere a resposta ou clique em Parar, e salve depois." },

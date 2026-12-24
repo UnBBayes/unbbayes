@@ -147,6 +147,33 @@ final class OllamaApi {
 		return ret;
 	}
 
+	/** One template action, such as {@code {{- if and $.Tools $last }}}. */
+	private static final java.util.regex.Pattern ACTION = java.util.regex.Pattern.compile("\\{\\{.*?\\}\\}",
+			java.util.regex.Pattern.DOTALL);
+
+	/**
+	 * Whether a model's template shows the tools only while the last message is the user's, as those of Llama 3 do
+	 * (#3470): {@code if and $.Tools $last}, or the same with the count of the messages left written out.
+	 *
+	 * @param show Ollama's answer to {@code /api/show}
+	 */
+	static boolean showsToolsOnlyToTheUser(Transport.Response show) {
+		String template;
+		try {
+			template = show.getStatus() != 200 ? "" : new JSONObject(show.getBody()).optString("template", "");
+		} catch (JSONException e) {
+			return false;
+		}
+		java.util.regex.Matcher action = ACTION.matcher(template);
+		while (action.find()) {
+			String text = action.group();
+			if (text.contains(".Tools") && (text.contains("$last") || text.contains("len (slice"))) {
+				return true;
+			}
+		}
+		return false;
+	}
+
 	/** One message: Ollama wants a tool call's arguments as an object, and a result's tool as {@code tool_name}. */
 	private static JSONObject message(JSONObject message) {
 		JSONObject ret = new JSONObject().put("role", message.getString("role")).put("content",

@@ -79,8 +79,8 @@ model takes](#how-much-memory-a-model-takes) has the numbers. In our
 networks well, at about 10 seconds per task. If you have the memory for it,
 nemotron-3.5-lightning:30b built networks a little better but takes two to three times as long.
 If several models are installed, UnBBayes picks the first of nemotron-3.5-lightning:30b,
-qwen3.5:9b, gpt-oss:20b, gemma4:12b, qwen3:8b and llama3.2. Without a
-model, no service is selected: pick one yourself. UnBBayes never chooses a cloud service for you.
+qwen3.5:9b, gpt-oss:20b, gemma4:12b and qwen3:8b. It never picks llama3.2, which is too small to
+build networks. Without a model, no service is selected: pick one yourself. UnBBayes never chooses a cloud service for you.
 
 The assistant asks Ollama for a context of 32,768 tokens, the amount of text the model can read at once, so there
 is nothing to set. If you set a larger one in Ollama, it keeps yours. Two messages can still come up:
@@ -100,7 +100,6 @@ After one question, on our test Mac, which has 128 GB:
 | gpt-oss:20b | 13 GB |
 | gemma4:12b | 9 GB |
 | qwen3:8b | 9 GB |
-| llama3.2 | 6 GB |
 
 While it loads and reads the first question, nemotron-3.5-lightning:30b took up to 39 GB for a moment.
 

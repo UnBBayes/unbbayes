@@ -137,6 +137,34 @@ public class AssistantPanelTest {
 		return ret;
 	}
 
+	/** With only llama3.2, no service is chosen, and the note says which model to get. It can still be typed (#3470). */
+	@Test
+	public void aModelThatIsTooWeakIsNotChosenForTheUser() throws Exception {
+		model.ollamaModels = Arrays.asList("llama3.2:latest");
+		for (Locale locale : new Locale[] { Locale.ENGLISH, new Locale("pt", "BR") }) {
+			File settings = folder.newFolder();
+			AssistantPanel[] made = new AssistantPanel[1];
+			SwingUtilities.invokeAndWait(() -> made[0] = new AssistantPanel(sessionTarget(), settings, model, locale));
+			AssistantPanel panel = made[0];
+			assertNull(panel.selectedProviderForTest());
+			SwingUtilities.invokeAndWait(() -> {
+				for (int i = 0; i < 2; i++) { // before and after choosing Ollama
+					String shown = panel.setupTextsForTest();
+					assertTrue(shown, shown.contains(locale == Locale.ENGLISH
+							? "Ollama is running with: llama3.2:latest. The assistant needs a larger model. In a terminal: ollama pull qwen3.5:9b"
+							: "O Ollama está rodando com: llama3.2:latest. O assistente precisa de um modelo maior. Num terminal: ollama pull qwen3.5:9b"));
+					panel.selectProviderForTest(Provider.OLLAMA);
+				}
+				panel.saveSetupForTest();
+				assertFalse("no model: not saved", new File(settings, AssistantSettings.FILE_NAME).exists());
+				panel.modelFieldForTest().setText("llama3.2");
+				panel.saveSetupForTest();
+			});
+			settle(panel);
+			assertEquals("llama3.2", AssistantSettings.load(settings).getModel());
+		}
+	}
+
 	@Test
 	public void setupSavesSettingsAndThenChats() throws Exception {
 		File settings = folder.newFolder();
