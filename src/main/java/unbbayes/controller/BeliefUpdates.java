@@ -63,7 +63,8 @@ public class BeliefUpdates {
 		void beliefsChanged();
 
 		/**
-		 * There is no answer for an observation together with the others, so it wasn't added.
+		 * There is no answer for an observation together with the others, so it wasn't added. The one it should replace stays.
+		 * If that one doesn't fit any more either, because of others that were new, it is refused with a call of its own.
 		 * @param why {@link ImpossibleEvidenceException#isTooImprobable()} tells <i>can't be true</i> from <i>too unlikely
 		 *            to calculate</i>
 		 */
@@ -306,91 +307,72 @@ public class BeliefUpdates {
 	}
 
 	/**
-	 * Goes from one set of observations to another. If there is no answer for all of them, it adds the new ones one by one
-	 * and leaves out each that has none together with those before it.
+	 * Goes from one set of observations to another. If there is no answer for all of them, it goes on from those that stay
+	 * and adds the new ones one by one. Each that has no answer together with those before it is left out.
 	 */
 	private Result calculate(IInferenceAlgorithm algorithm, Map<TreeVariable, Observation> before,
 			Map<TreeVariable, Observation> after) {
 		Result result = new Result();
-		List<TreeVariable> changes = new ArrayList<TreeVariable>();
-		for (TreeVariable node : before.keySet()) {
-			if (!after.containsKey(node)) {
-				changes.add(node); // first what is taken back: then there is more room for the others
-			}
-		}
-		for (Map.Entry<TreeVariable, Observation> each : after.entrySet()) {
-			if (!each.getValue().equals(before.get(each.getKey()))) {
-				changes.add(each.getKey());
-			}
-		}
 		try {
-			enter(algorithm, changes, after);
-			ImpossibleEvidenceException why = propagate(algorithm);
-			if (why == null) {
-				result.counted = after;
-			} else {
-				enter(algorithm, changes, before);
-				result.counted = new LinkedHashMap<TreeVariable, Observation>(before);
-				if (changes.size() == 1) {
-					result.refusals.add(new Refusal(changes.get(0), after.get(changes.get(0)), why));
-				} else {
-					addOneByOne(algorithm, changes, after, result);
+			ImpossibleEvidenceException why = propagate(algorithm, after);
+			result.counted = why == null ? after : addOneByOne(algorithm, before, after, result.refusals);
+			if (why != null) { // the last try may have been one that was left out
+				why = propagate(algorithm, result.counted);
+				if (why != null) {
+					throw why; // never take the numbers of an engine that has no answer for beliefs
 				}
-				propagate(algorithm); // the engine still has the numbers of an observation that was left out
 			}
 			result.beliefs = readBeliefs();
 		} catch (Exception | StackOverflowError | OutOfMemoryError e) {
-			result.failure = e;
+			result.failure = e; // the next update enters everything again, whatever the engine holds now
 			result.refusals.clear();
-			try {
-				enter(algorithm, changes, before);
-				propagate(algorithm);
-			} catch (Exception | StackOverflowError | OutOfMemoryError again) {
-				Debug.println(getClass(), "Could not go back to the observations of before", again);
-			}
 		}
 		return result;
 	}
 
-	private static void addOneByOne(IInferenceAlgorithm algorithm, List<TreeVariable> changes,
-			Map<TreeVariable, Observation> after, Result result) {
-		for (TreeVariable node : changes) {
-			Observation old = result.counted.get(node), observation = after.get(node);
-			enter(algorithm, node, observation);
-			if (observation != null) {
-				ImpossibleEvidenceException why = propagate(algorithm);
-				if (why != null) {
-					enter(algorithm, node, old);
-					result.refusals.add(new Refusal(node, observation, why));
-					continue;
-				}
-			}
-			result.counted.remove(node);
-			if (observation != null) {
-				result.counted.put(node, observation);
+	/** @return the observations that have an answer together */
+	private Map<TreeVariable, Observation> addOneByOne(IInferenceAlgorithm algorithm, Map<TreeVariable, Observation> before,
+			Map<TreeVariable, Observation> after, List<Refusal> refusals) {
+		Map<TreeVariable, Observation> kept = new LinkedHashMap<TreeVariable, Observation>(before);
+		kept.entrySet().removeIf(each -> !each.getValue().equals(after.get(each.getKey()))); // taken back or replaced
+		for (Map.Entry<TreeVariable, Observation> each : after.entrySet()) {
+			TreeVariable node = each.getKey();
+			if (!kept.containsKey(node) && !add(algorithm, node, each.getValue(), kept, refusals) && before.containsKey(node)) {
+				add(algorithm, node, before.get(node), kept, refusals); // it no longer replaces the old one
 			}
 		}
+		return kept;
 	}
 
-	private static void enter(IInferenceAlgorithm algorithm, List<TreeVariable> nodes,
-			Map<TreeVariable, Observation> observations) {
-		for (TreeVariable node : nodes) {
-			enter(algorithm, node, observations.get(node));
+	/** Adds an observation to those kept if there is an answer for all together, else to those refused. */
+	private boolean add(IInferenceAlgorithm algorithm, TreeVariable node, Observation observation,
+			Map<TreeVariable, Observation> kept, List<Refusal> refusals) {
+		kept.put(node, observation);
+		ImpossibleEvidenceException why = propagate(algorithm, kept);
+		if (why != null) {
+			kept.remove(node);
+			refusals.add(new Refusal(node, observation, why));
 		}
+		return why == null;
 	}
 
-	private static void enter(IInferenceAlgorithm algorithm, TreeVariable node, Observation observation) {
-		node.resetEvidence();
-		if (algorithm instanceof JunctionTreeAlgorithm) {
-			((JunctionTreeAlgorithm) algorithm).removeVirtualNodes(node); // uncertain evidence lives there (#142)
+	/**
+	 * Takes everything out of the engine, enters the observations and propagates. Entering only what changed is not enough:
+	 * the engine then loses uncertain evidence of other nodes without a message (#3686).
+	 * @return why there is no answer for the observations, or null if there is one
+	 */
+	private ImpossibleEvidenceException propagate(IInferenceAlgorithm algorithm, Map<TreeVariable, Observation> observations) {
+		for (Node node : new ArrayList<Node>(network.getNodesCopy())) { // removing virtual nodes changes that list
+			if (node instanceof TreeVariable) {
+				((TreeVariable) node).resetEvidence();
+			}
+			if (algorithm instanceof JunctionTreeAlgorithm) {
+				((JunctionTreeAlgorithm) algorithm).removeVirtualNodes(node); // uncertain evidence lives there (#142)
+			}
 		}
-		if (observation != null) {
-			observation.enterInto(node);
+		for (Map.Entry<TreeVariable, Observation> each : observations.entrySet()) {
+			each.getValue().enterInto(each.getKey());
 		}
-	}
-
-	/** @return why there is no answer for the findings, or null if there is one */
-	private static ImpossibleEvidenceException propagate(IInferenceAlgorithm algorithm) {
 		algorithm.propagate();
 		try {
 			JunctionTreeAlgorithm.checkEvidence(algorithm);
