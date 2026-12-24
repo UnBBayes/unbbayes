@@ -107,7 +107,7 @@ public class AssistantResources_pt extends ListResourceBundle {
 			{ "thinking", "Pensando..." },
 			{ "you", "Você" },
 			{ "assistant", "Assistente" },
-			{ "welcome", "Trabalho na sua janela, onde você pode acompanhar: monto ou corrijo a sua rede, preencho tabelas e mostro como as evidências mudam as probabilidades, passo a passo. Todos os números vêm do UnBBayes. Cada mudança tem um link Desfazer, e Editar > Desfazer também funciona." },
+			{ "welcome", "Trabalho na sua janela, onde você pode acompanhar: monto ou corrijo a sua rede, preencho tabelas e mostro como as evidências mudam as probabilidades, passo a passo. O UnBBayes calcula as probabilidades. Os números que eu ponho nas tabelas são estimativas minhas, a não ser que você os informe, então confira-os. Cada mudança tem um link Desfazer, e Editar > Desfazer também funciona." },
 			{ "noNetwork", "Abra ou selecione antes uma rede bayesiana ou um diagrama de influência." },
 			{ "openedNew", "Abri uma nova rede, {0}, em outra janela. Sua outra rede não mudou." },
 			{ "switched", "Agora trabalhando em {0}." },
@@ -152,7 +152,7 @@ public class AssistantResources_pt extends ListResourceBundle {
 			{ "modelTooLarge", "o {0} é grande demais para este computador: não há memória livre suficiente para ele com os {1} tokens de contexto de que o assistente precisa. Feche outros programas ou escolha um modelo menor." }, // {0}: model; {1}: tokens (#3154)
 			{ "modelSlowToLoad", "o Ollama levou mais de {1} segundos para carregar o {0}. Tente de novo ou escolha um modelo menor." }, // {0}: model; {1}: seconds (#3154)
 			{ "inputPlaceholder", "Pergunte sobre a sua rede…" },
-			{ "welcomeAskFirst", "Trabalho na sua janela, onde você pode acompanhar: monto ou corrijo a sua rede, preencho tabelas e mostro como as evidências mudam as probabilidades. Todos os números vêm do UnBBayes, e só mudo a sua rede depois que você clicar em Aplicar." },
+			{ "welcomeAskFirst", "Trabalho na sua janela, onde você pode acompanhar: monto ou corrijo a sua rede, preencho tabelas e mostro como as evidências mudam as probabilidades. O UnBBayes calcula as probabilidades. Os números que eu ponho nas tabelas são estimativas minhas, a não ser que você os informe, então confira-os. Só mudo a sua rede depois que você clicar em Aplicar." },
 			{ "examplesName", "Perguntas sugeridas" }, // the starter buttons' group, for screen readers (#1855)
 			{ "example1", "Mostre como as evidências mudam as probabilidades nesta rede." },
 			{ "example2", "Verifique se a minha rede tem problemas e corrija." },
