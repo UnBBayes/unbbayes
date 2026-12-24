@@ -22,6 +22,9 @@ public abstract class Condition {
 	/** Tells how the condition uses each parent. */
 	abstract void eachUse(ParentUses uses);
 
+	/** @return the same condition with the new names of a parent and its states */
+	abstract Condition renamed(Renaming renaming);
+
 	private static String part(Condition part, int needed) {
 		return part.binding() >= needed ? part.toString() : "(" + part + ")";
 	}
@@ -59,6 +62,11 @@ public abstract class Condition {
 
 		@Override
 		void eachUse(ParentUses uses) {
+		}
+
+		@Override
+		Condition renamed(Renaming renaming) {
+			return this;
 		}
 
 		@Override
@@ -107,6 +115,11 @@ public abstract class Condition {
 		}
 
 		@Override
+		Condition renamed(Renaming renaming) {
+			return new Compare(left.renamed(renaming), comparison, right.renamed(renaming));
+		}
+
+		@Override
 		public String toString() {
 			return left + " " + comparison + " " + right;
 		}
@@ -145,6 +158,11 @@ public abstract class Condition {
 		}
 
 		@Override
+		Condition renamed(Renaming renaming) {
+			return new InState(renaming.parent(parent), equal, renaming.state(parent, state));
+		}
+
+		@Override
 		public String toString() {
 			return parent + (equal ? " = " : " != ") + Tokens.state(state);
 		}
@@ -175,6 +193,11 @@ public abstract class Condition {
 		@Override
 		void eachUse(ParentUses uses) {
 			inner.eachUse(uses);
+		}
+
+		@Override
+		Condition renamed(Renaming renaming) {
+			return new Not(inner.renamed(renaming));
 		}
 
 		@Override
@@ -215,6 +238,11 @@ public abstract class Condition {
 		void eachUse(ParentUses uses) {
 			left.eachUse(uses);
 			right.eachUse(uses);
+		}
+
+		@Override
+		Condition renamed(Renaming renaming) {
+			return new Both(left.renamed(renaming), and, right.renamed(renaming));
 		}
 
 		@Override

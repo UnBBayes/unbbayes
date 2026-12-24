@@ -240,6 +240,17 @@ Tables grow with the product of the bin counts, so #2803 needs a table budget in
 `unbbayes.numeric.maxTableCells` changes it. It says nothing about the whole network: the junction tree multiplies tables
 that share parents, so a network can be too large to compile although each of its tables is under the limit.
 
+**Nothing recalculates a table by itself.** Whoever changes a distribution, an arc, a parent's states or a table further up
+calls `NumericEdit`, which brings everything up to date as one step with undo. If something can't be calculated, nothing
+changes. The language names parents, so a renamed parent or state is also renamed in its children's distributions.
+
+**A child's hand-written table holds the bins of its numeric parents.** Automatic edges then stay where they are, also when
+a change further up would now put them elsewhere, or would give a whole number more or fewer of them. A change that needs
+an edge that isn't there, or asks for another number of bins, is refused, and the message names the child.
+
+**A decision or a utility node can't have a numeric parent yet.** The best choice would change at the edge of a bin and not
+where it should. It is refused: a node with states goes between them. A decision *above* a number works.
+
 **A bin's name is its state's name:** `3.5..7` for the real numbers from 3.5 to below 7, `-inf..3.5` for an open tail,
 `4..6` for the whole numbers 4, 5 and 6, and `4` for 4 alone.
 

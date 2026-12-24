@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.function.Consumer;
 
@@ -42,6 +43,18 @@ public abstract class NodeDistribution {
 	}
 
 	abstract void eachParent(Consumer<ParentReference> action);
+
+	/**
+	 * @param parent a parent's present name, in a plain network
+	 * @param newName its new name, or the same one
+	 * @param states the new name of each of its states that gets one; empty for none
+	 * @return the same distribution, written with the new names
+	 */
+	public NodeDistribution renamed(String parent, String newName, Map<String, String> states) {
+		return renamed(new Renaming(parent, newName, states));
+	}
+
+	abstract NodeDistribution renamed(Renaming renaming);
 
 	/** Tells how the distribution uses each parent. A parameter always needs the parent's value. */
 	void eachUse(ParentUses uses) {
@@ -137,6 +150,19 @@ public abstract class NodeDistribution {
 		}
 
 		@Override
+		NodeDistribution renamed(Renaming renaming) {
+			List<Condition> newConditions = new ArrayList<Condition>();
+			List<NodeDistribution> newBodies = new ArrayList<NodeDistribution>();
+			for (Condition condition : conditions) {
+				newConditions.add(condition.renamed(renaming));
+			}
+			for (NodeDistribution body : bodies) {
+				newBodies.add(body.renamed(renaming));
+			}
+			return new Case(newConditions, newBodies);
+		}
+
+		@Override
 		public String toString() {
 			StringBuilder text = new StringBuilder("case { ");
 			for (int i = 0; i < conditions.size(); i++) {
@@ -173,6 +199,11 @@ public abstract class NodeDistribution {
 		}
 
 		@Override
+		NodeDistribution renamed(Renaming renaming) {
+			return new Normal(mean.renamed(renaming), sd.renamed(renaming));
+		}
+
+		@Override
 		public String toString() {
 			return "normal(mean: " + mean + ", sd: " + sd + ")";
 		}
@@ -202,6 +233,11 @@ public abstract class NodeDistribution {
 		@Override
 		boolean isDiscrete() {
 			return false;
+		}
+
+		@Override
+		NodeDistribution renamed(Renaming renaming) {
+			return new Uniform(low.renamed(renaming), high.renamed(renaming));
 		}
 
 		@Override
@@ -246,6 +282,11 @@ public abstract class NodeDistribution {
 		}
 
 		@Override
+		NodeDistribution renamed(Renaming renaming) {
+			return new Truncate(inner.renamed(renaming), low.renamed(renaming), high.renamed(renaming));
+		}
+
+		@Override
 		public String toString() {
 			return "truncate(" + inner + ", " + low + ", " + high + ")";
 		}
@@ -279,6 +320,11 @@ public abstract class NodeDistribution {
 		@Override
 		boolean isDiscrete() {
 			return false;
+		}
+
+		@Override
+		NodeDistribution renamed(Renaming renaming) {
+			return new Bins(edges, renaming.all(probabilities));
 		}
 
 		@Override
@@ -322,6 +368,11 @@ public abstract class NodeDistribution {
 		}
 
 		@Override
+		NodeDistribution renamed(Renaming renaming) {
+			return new Formula(formula.renamed(renaming));
+		}
+
+		@Override
 		public String toString() {
 			return formula.toString();
 		}
@@ -349,6 +400,11 @@ public abstract class NodeDistribution {
 		@Override
 		boolean isDiscrete() {
 			return true;
+		}
+
+		@Override
+		NodeDistribution renamed(Renaming renaming) {
+			return this;
 		}
 
 		@Override
@@ -402,6 +458,11 @@ public abstract class NodeDistribution {
 		@Override
 		boolean isDiscrete() {
 			return true;
+		}
+
+		@Override
+		NodeDistribution renamed(Renaming renaming) {
+			return new Bernoulli(p.renamed(renaming));
 		}
 
 		@Override
@@ -461,6 +522,11 @@ public abstract class NodeDistribution {
 		@Override
 		boolean isDiscrete() {
 			return true;
+		}
+
+		@Override
+		NodeDistribution renamed(Renaming renaming) {
+			return new Categorical(renaming.all(entries), softmax);
 		}
 
 		@Override
