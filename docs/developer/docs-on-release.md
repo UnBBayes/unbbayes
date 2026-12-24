@@ -5,32 +5,29 @@
     docs, the nav, every page no product claims) and one for each product (Learning, plug-ins, MCP, web). After every
     Docs run for a published release, the **Docs site** workflow builds the site from those tags and deploys it, so a
     deploy for one product can no longer roll another back. Then it checks the live site page by page. See
-    [The composed site](#the-composed-site) below; the table that follows still says which runs build and check.
+    [The composed site](#the-composed-site) below.
 
 The docs site (unbbayes.org/unbbayes/) is published **only when a release is published** (#1487; Rommel,
-2026-12-12: "Docs only on release"). **Publishing a core release or a docs release publishes the docs; no other release does.**
+2026-12-12: "Docs only on release"). **Two workflows run then: Docs builds and checks the release's tag, and Docs site
+deploys the composed site** (#3129).
 
-| Event | Builds and checks | Deploys |
+| Event | Docs builds and checks | What goes live |
 |---|---|---|
-| Pull request, push to `main` | yes (strict build, release-page check) | no |
-| Weekly run | yes, plus external links | no |
-| A **core** release (`v*`, pre-releases included) | yes, from the release's tag | **yes, from that tag**, but only if no `docs-v*` tag of its version or a newer one exists (#1859) |
-| A release of any other component (`web-v*`, `mcp-v*`, `python-v*`, …) or of a module that a Core release carries (`learning-v*`, `plugins-v*`, `assistant-v*`; #1506, decision 8) | yes, from the release's tag | no: a release cut from an older commit must not roll the site back (#1859) |
-| A **docs release** (`docs-v<core version>`, published with `--latest=false`, #1032) | yes, from its tag, after a check that the commit is on `main` or a `release/*` branch | **yes**, from that tag |
-| Manual run of the **Docs** workflow with `tag` set | yes, from that tag | **yes**, if the tag has a published release |
-| Manual run without `tag` | yes, plus external links | no |
+| Pull request, push to `main` | yes (strict build, release-page check) | nothing |
+| Weekly run | yes, plus external links | nothing |
+| A published release of any product: core (`v*`), docs (`docs-v*`, #1032) or any other (`web-v*`, `mcp-v*`, `learning-v*`, …) | yes, from the release's tag | the **composed site**, through *Docs site*, whatever the Docs run's result |
+| Manual run of the **Docs** workflow with `tag` set | yes, from that tag | that tag's own tree, if it has a published release; then the composed site replaces it |
+| Manual run without `tag` | yes, plus external links | the composed site again |
 
 What this means in practice:
 
 - **Merge docs with the code, as before** ([Contributing to the docs](../project/contributing-docs.md)). A merged page
-  stays off the live site until the next release of any component is published.
-- **The live site is the docs of the last docs release or core release.** The MCP server's or the web editor's
-  release no longer touches it (#1859): their pages go live with the next core or docs release. Mark pages for work that
-  is not released yet ("Coming in the next release"), or keep them on a branch.
-- **Docs go live through `docs-v*` only, in practice.** A core release's tree predates its own pages when the core is cut in
-  three steps (versioning §8), so publish the docs release right after it. Once `docs-v<version>` exists, a later publication of
-  that core tag, or of an older core tag, no longer deploys: the Docs run for it builds and checks, and its "Decide whether this
-  run deploys" step says why.
+  stays off the live site until the manifest names a release that has it, and a release is published. Mark pages for work
+  that is not released yet ("Coming in the next release"), or keep them on a branch.
+- **A release's pages go live only if the manifest names its tag.** The change comes in a pull request before the release
+  is published; see [The composed site](#the-composed-site).
+- **If Docs site fails, the site stays as it was.** Nothing disappears, but the new pages are missing, and the site doesn't
+  say so. That is why the checklist below asks for the green run.
 - **Roll back with Docs site, not Docs (#2158).** To put a product's pages back, change its line in
   `tools/mkdocs/site-manifest.json` through a pull request, then run **Actions → Docs site → Run workflow**. A manual run
   of **Docs** with `tag` set still deploys that tag's whole tree (start it on the tag itself:
@@ -42,9 +39,10 @@ What this means in practice:
 A core release cut in three steps (versioning §8) is tagged at step 1, before its pages exist, and the tag cannot
 move. Step 3 therefore publishes a second, docs-only release after the core's: tag `docs-v<core version>` on a
 reviewed commit of `release/<core version>` that holds the pages (what's new, the carried releases' docs), then
-`gh release create docs-v<core version> --latest=false --title "Docs for <core version>" --notes "..."`. Publishing it
-deploys the docs from that tag. The Docs workflow refuses a `docs-v*` tag whose commit is not on `main` or a `release/*`
-branch. The tag needs the `docs-v*` pattern in the `github-pages` environment and in the "release tags" ruleset.
+`gh release create docs-v<core version> --latest=false --title "Docs for <core version>" --notes "..."`. Its
+pages go live when `site.tag` in the manifest names it. The Docs run fails for a `docs-v*` tag whose commit is not on `main` or a `release/*`
+branch. The tag needs the `docs-v*` pattern in the "release tags" ruleset, and in the `github-pages` environment for a
+manual deploy of the tag.
 `--latest=false` keeps the core's release as the repository's latest.
 
 **Release kit (#2439):** every non-desktop publish says `--latest=false` (`python3 tools/release/check_latest.py --flags` fails a workflow that doesn't, in the `checks` job). Before and after every publish, run `python3 tools/release/check_latest.py --latest`: it fails, and the kit stays open, unless GitHub's latest release is the newest `v4.*` desktop tag. If it fails, reset it with `gh release edit v<core> --latest`.
@@ -62,10 +60,13 @@ Maven Central. If it can't reach Maven Central, it only warns, so run it again.
 
 Every component's release checklist gets one more check after publishing:
 
-- [ ] The **Docs** run for the release (Actions → Docs, event "release") finished, not cancelled, and its **deploy**
-      job shows **success**: a green build alone is not a deploy. Check it with
-      `gh run list --workflow docs.yml --event release --limit 3` and `gh run view <id>`.
-- [ ] Each new page returns 200 on the live site, signed out (`curl -s -o /dev/null -w '%{http_code}' <url>`).
+- [ ] Wait for the green **Docs site** run (Actions → Docs site). It starts when the release's **Docs** run ends, and that
+      run no longer deploys: a green Docs run alone is not a deploy. Find it with
+      `gh run list --workflow docs-site.yml --limit 20` (the *skipped* ones belong to pushes and pull requests) and read its
+      jobs with `gh run view <id>`. If its **deploy** or **check** job is red, start it again: Actions → Docs site → Run
+      workflow. If only **manifest** is red, the site is up to date with the manifest, but the manifest doesn't name this
+      release yet: change that line in a pull request first.
+- [ ] Then open each new page. It returns 200 on the live site, signed out (`curl -s -o /dev/null -w '%{http_code}' <url>`).
 - [ ] Update the product's line in the site's `src/data/releases.ts` (UnBBayes/unbbayes.github.io) to the new
       tag, in a pull request, and run `node scripts/check-releases.mjs` there: every pin must say `ok`. The download
       page and these docs link each product's own release, never GitHub's "latest release", which is whichever
@@ -79,9 +80,9 @@ Every component's release checklist gets one more check after publishing:
       scheduled run (daily, 13:17 UTC), as the Core 4.50.0 post did (#2665). Set `release: <tag>` in the post's front
       matter when its title does not name the version.
 
-Why "not cancelled" matters: publishing a release also pushes its tag, which starts a second Docs run (event "push") on the
-same ref. Until #1929 both runs shared one concurrency group, and the push run, which never deploys, cancelled the
-release run. The group now includes the event, so the two runs no longer touch each other.
+Publishing a release also pushes its tag, which starts a second Docs run (event "push") on the same ref. Until #1929 both
+runs shared one concurrency group, and the push run cancelled the release run. The group now includes the event, so the two
+runs no longer touch each other.
 
 ## The composed site
 
@@ -140,15 +141,16 @@ python3 tools/mkdocs/compose_site.py --out /tmp/composed
 python3 tools/mkdocs/check_live.py --tree /tmp/composed --wait 0
 ```
 
-The Docs workflow (`docs.yml`) still deploys a `docs-v*` or core tag's own tree as before; the composed deploy starts
-when that run ends and replaces it.
+**Releases from an older branch:** a tag brings its own copy of `docs.yml`. A core or docs release cut before #3129, such as
+a 4.52.1, still puts its own tree online first, without the other products' newer pages. The Docs site run that starts
+when it ends replaces it some minutes later, so nothing has to be picked to that branch.
 
 ## Setup (once, by a maintainer)
 
-GitHub Pages deploys through the `github-pages` environment. Its deployment rules must allow **tags**, not only
-`main`: Settings → Environments → github-pages → Deployment branches and tags → add a tag rule (`*`, or
-`v*`, `web-v*`, `mcp-v*`). Without it the deploy job is rejected.
+GitHub Pages deploys through the `github-pages` environment. Its deployment rules must allow `main`, for Docs site, and
+**tags**, for a manual Docs run on a tag: Settings → Environments → github-pages → Deployment branches and tags → add a tag rule (`*`, or
+`v*`, `web-v*`, `mcp-v*`). Without it that deploy job is rejected.
 
-The rule lives in `.github/workflows/docs.yml`; which releases deploy is decided by `tools/mkdocs/docs_deploy.py`.
+The rule lives in `.github/workflows/docs.yml`; whether a run deploys is decided by `tools/mkdocs/docs_deploy.py`.
 `tools/mkdocs/test_docs_workflow.py` fails if a later edit lets a push to `main` deploy again, and
-`tools/mkdocs/test_docs_deploy.py` pins which release tags deploy (#1859).
+`tools/mkdocs/test_docs_deploy.py` pins that no release deploys from there (#3129).

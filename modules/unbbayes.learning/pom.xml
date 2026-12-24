@@ -175,6 +175,24 @@
  	</properties>
 	
 	<build>
+		<resources>
+			<resource>
+				<directory>src/main/resources</directory>
+			</resource>
+			<!-- The benchmark's bundled bnlearn networks (#1895): the gallery's copies (#1894), with their README -->
+			<resource>
+				<directory>${project.basedir}/../../examples/gallery/bnlearn</directory>
+				<targetPath>unbbayes/learning/bench/bnlearn</targetPath>
+				<includes>
+					<include>sachs.net</include>
+					<include>child.net</include>
+					<include>insurance.net</include>
+					<include>hailfinder.net</include>
+					<include>win95pts.net</include>
+					<include>README.md</include>
+				</includes>
+			</resource>
+		</resources>
 		<plugins>
 			<!-- Pinned so the build does not depend on the Maven version's default (#338) -->
 			<plugin>

@@ -573,8 +573,7 @@ classDiagram
 7. **Leaving out columns while the file is read,** because messages and results list the names of all columns that were loaded.
 8. **The contradictions checked before the search.** The learner does it only when it starts; the same check has to be callable alone.
 9. **The learning actions in the desktop app:** finding them (#3370), keeping the data between calls (#3371), and running in the background with *Stop* (#3372).
-10. **The note *learned from a file* on the whole network.** Nothing in the desktop writes one today: only the action `save_network` writes the sources of the tables, to `<network>.provenance.json`, and those of a table go away when an arc changes. The note needs one place in the network, and every way of saving has to write it. Inside
-    the network's own file is best, because it then survives a copy; where a format can't keep it, it goes beside the file. The Core team decides which formats can. The Learning window sets the same note on what it makes. It carries a random number, and `DataConsent` keeps the agreement under it. A test: a yes for one file is no yes for a second file with the same columns.
+10. **The note *learned from a file* on the whole network** (`LearnedFromFile`, #3408). `.net` and `.xml` keep it inside the file, and every other format beside it, in `<file>.provenance.json`. It stays when an arc, a state or a table changes, and *Paste* brings it along. The Learning window sets the same note on what it makes. It carries a random number, and `DataConsent` keeps the agreement under it. A test: a yes for one file is no yes for a second file with the same columns.
 
 ## Building order
 

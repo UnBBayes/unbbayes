@@ -35,11 +35,12 @@ import unbbayes.prs.bn.ProbabilisticNetwork;
  * Command line (the plug-in's jar and the core on the class path; {@code bench/run.sh} does it all):
  *
  * <pre>
- * LearningBenchmark sample --work DIR [options]   download networks, write train/test CSV files
+ * LearningBenchmark sample --work DIR [options]   load the networks, write train/test CSV files
  * LearningBenchmark run    --work DIR [options]   run the learners, score them and the external
  *                                                 results in DIR/external, write CSV and Markdown
  * options: --networks asia,sachs,child,insurance,alarm  --sizes 100,1000,10000  --seeds 1,2,3
  *          --learners k2-random,k2-true,b,hc-bdeu,tabu-bdeu,tabu-bic,ges-bdeu,ges-bic,mmhc-bdeu,mmhc-bic,cbl-a,cbl-b,boot-tabu-bic,boot-tabu-bic-d75  --timeout 600 (seconds per run)
+ *          --download true (download Asia and Alarm, which are not bundled; off by default)
  *          --cache DIR (downloaded networks; default DIR/networks)
  *          --csv FILE  --markdown FILE (default DIR/results.csv, DIR/results.md)
  * </pre>
@@ -78,6 +79,7 @@ public class LearningBenchmark {
 	private final List<StructureLearner> learners = new ArrayList<StructureLearner>();
 	private File work = new File("bench-work");
 	private File cache;
+	private boolean download;
 	private long timeoutSeconds = 600;
 	private PrintStream log = System.err;
 	private final Map<String, ProbabilisticNetwork> localNetworks = new LinkedHashMap<String, ProbabilisticNetwork>();
@@ -202,6 +204,15 @@ public class LearningBenchmark {
 		return this;
 	}
 
+	/**
+	 * Lets the benchmark download the networks that are not bundled (Asia and Alarm) into the cache folder. Off by
+	 * default: the bundled networks ({@link BenchmarkNetworks#bundled()}) need no network access.
+	 */
+	public LearningBenchmark setDownload(boolean download) {
+		this.download = download;
+		return this;
+	}
+
 	/** Sets the time limit of one learner on one sample, in seconds. */
 	public LearningBenchmark setTimeoutSeconds(long timeoutSeconds) {
 		this.timeoutSeconds = timeoutSeconds;
@@ -251,7 +262,7 @@ public class LearningBenchmark {
 
 	NetworkData load(String name) throws IOException {
 		ProbabilisticNetwork net = localNetworks.containsKey(name) ? localNetworks.get(name)
-				: BenchmarkNetworks.load(name, cache());
+				: download ? BenchmarkNetworks.loadOrDownload(name, cache()) : BenchmarkNetworks.load(name);
 		return new NetworkData(name, DiscreteBayesNet.fromNetwork(net), seeds);
 	}
 
@@ -603,7 +614,7 @@ public class LearningBenchmark {
 		if (args.length == 0 || !(args[0].equals("sample") || args[0].equals("run"))) {
 			err.println("usage: LearningBenchmark sample|run --work DIR [--networks a,b] [--sizes 100,1000] [--seeds 1,2]"
 					+ " [--learners " + String.join(",", defaultLearners().keySet()) + "] [--timeout SECONDS]"
-					+ " [--cache DIR] [--csv FILE] [--markdown FILE] [--preface TEXT]");
+					+ " [--download true] [--cache DIR] [--csv FILE] [--markdown FILE] [--preface TEXT]");
 			System.exit(2);
 		}
 		Map<String, String> options = new LinkedHashMap<String, String>();
@@ -616,6 +627,9 @@ public class LearningBenchmark {
 		LearningBenchmark bench = new LearningBenchmark();
 		File work = new File(options.containsKey("work") ? options.get("work") : "bench-work");
 		bench.setWork(work);
+		if (options.containsKey("download")) {
+			bench.setDownload(Boolean.parseBoolean(options.get("download")));
+		}
 		if (options.containsKey("cache")) {
 			bench.setCache(new File(options.get("cache")));
 		}
