@@ -528,6 +528,11 @@ describe('Canvas', () => {
       expect(row.querySelector('.belief-value')!.textContent).toBe('impossível');
       expect(row.getAttribute('title')).toBe('Drill = no é impossível com estas evidências e por isso não tem utilidade esperada.');
       expect(row.className).not.toContain('best');
+      // no empty track, which would look like 0; and a screen reader hears the reason with the button's name
+      expect(row.querySelector('.belief-track')).toBeNull();
+      const buttons = screen.getAllByLabelText(/Drill = no\. Drill = no é impossível com estas evidências/);
+      expect(buttons).toHaveLength(2);
+      buttons.forEach((button) => expect(button.querySelector('.belief-track')).toBeNull());
       const values = [...document.querySelectorAll('.evidence-value')].map((v) => v.textContent);
       expect(values).toContain('impossível');
       expect(values).toContain('-30');

@@ -133,6 +133,20 @@ public class ImpossibleOptionsTest {
 		assertTrue(byName().isEmpty());
 	}
 
+	/** With exact logarithms, a cell that is 0 for a float only is not impossible; a real 0 is. */
+	@Test
+	public void aCellThatAFloatLost() throws Exception {
+		DecisionNode act = add(new DecisionNode(), "Act", 3);
+		ProbabilisticNode seen = add(new ProbabilisticNode(), "Seen", 2, act);
+		set(seen, .5, .5, 0, 1, 0, 1);
+		seen.addFinding(0);
+		double none = Double.NEGATIVE_INFINITY;
+		Map<Node, double[]> logs = Collections.<Node, double[]>singletonMap(seen,
+				new double[] { Math.log(.5), Math.log(.5), -2000, 0, none, 0 });
+		assertEquals(Collections.singletonMap(act, options(2)), OptionWeights.impossible(net, logs));
+		assertEquals(Collections.singletonMap(act, options(1, 2)), OptionWeights.impossible(net));
+	}
+
 	/** The finding is after a decision that is made, so the open one before it can't rule it out; and a made one has no such options. */
 	@Test
 	public void aDecisionThatIsMade() throws Exception {
@@ -179,6 +193,7 @@ public class ImpossibleOptionsTest {
 	public void randomNetworks() throws Exception {
 		Random random = new Random(3490);
 		int found = 0;
+		int onlyTogether = 0;
 		for (int run = 0; run < 400; run++) {
 			setUp();
 			DecisionNode first = add(new DecisionNode(), "First", 3);
@@ -209,6 +224,7 @@ public class ImpossibleOptionsTest {
 			int seenC = random.nextInt(2);
 			Set<Integer> firstPossible = new TreeSet<Integer>();
 			Set<Integer> secondPossible = new TreeSet<Integer>();
+			boolean[][] together = new boolean[3][2];
 			for (int f = 0; f < 3; f++) {
 				for (int s = 0; s < 2; s++) {
 					for (int i = 0; i < 2; i++) {
@@ -216,6 +232,7 @@ public class ImpossibleOptionsTest {
 							if ((seenB < 0 || seenB == j) && cell(a, i, f) * cell(b, j, i, s) * cell(c, seenC, f, j) > 0) {
 								firstPossible.add(f);
 								secondPossible.add(s);
+								together[f][s] = true;
 							}
 						}
 					}
@@ -240,7 +257,19 @@ public class ImpossibleOptionsTest {
 			}
 			assertEquals("run " + run, expected, byName());
 			found += expected.size();
+			// the same rule for both decisions together: the combination can be impossible though each option is possible
+			OptionWeights weights = OptionWeights.of(net);
+			for (int f = 0; f < 3; f++) {
+				for (int s = 0; s < 2; s++) {
+					Map<DecisionNode, Integer> choices = new LinkedHashMap<DecisionNode, Integer>();
+					choices.put(second, s);
+					choices.put(first, f);
+					assertEquals("run " + run + ", " + f + " and " + s, !together[f][s], weights.isImpossible(choices));
+					onlyTogether += !together[f][s] && firstPossible.contains(f) && secondPossible.contains(s) ? 1 : 0;
+				}
+			}
 		}
+		assertTrue("only " + onlyTogether, onlyTogether > 50);
 		assertTrue("only " + found, found > 100);
 	}
 

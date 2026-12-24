@@ -28,7 +28,8 @@ import unbbayes.prs.id.DecisionNode;
  * How probable the findings are under each option of the decisions that aren't made. In a network with decisions the engine works in
  * float only, and an option reads an expected utility of 0 in two cases that its number doesn't tell apart from a real 0:
  * <ul>
- * <li>the findings are impossible under it: {@link #impossible(Network)} names these options (#3490);</li>
+ * <li>the findings are impossible under it: {@link #impossible(Network)} names these options, and {@link #isImpossible} answers for
+ * a combination of options too (#3490);</li>
  * <li>they are possible, but too improbable to compute with: {@link #areLost}. The total of the network, which the engine checks,
  * can look normal all the same.</li>
  * </ul>
@@ -45,6 +46,11 @@ public final class OptionWeights {
 	private final Map<Node, double[]> logTables;
 	/** the decisions that aren't made, and what will be known when they are */
 	private final Set<Node> open = new LinkedHashSet<Node>();
+	/** for {@link #isRuledOut}: the network of chance nodes, made when it is first needed */
+	private ProbabilisticNetwork chances;
+	private JunctionTreeAlgorithm algorithm;
+	private final Map<Node, Node> twins = new IdentityHashMap<Node, Node>();
+	private final Map<Node, double[]> twinLogs = new IdentityHashMap<Node, double[]>();
 
 	private OptionWeights(Network network, Map<Node, double[]> logTables) {
 		this.network = network;
@@ -72,26 +78,31 @@ public final class OptionWeights {
 	}
 
 	/**
-	 * The options that the findings rule out. This is the one place that decides it: everything that shows expected utilities asks here,
-	 * as an expected utility of 0 says nothing about it.
+	 * The options that the findings rule out. Everything that shows expected utilities asks here, as an expected utility of 0 says
+	 * nothing about it.
 	 * @param network has its findings, propagated or not; it is only read
 	 * @return the indexes of these options, for each decision without evidence that has any. Empty if every option is ruled out, as the
 	 *         findings then can't all be true whatever is decided; and empty for a network with nodes of another kind
 	 */
 	public static Map<DecisionNode, Set<Integer>> impossible(Network network) {
+		return impossible(network, Collections.<Node, double[]>emptyMap());
+	}
+
+	/** As {@link #impossible(Network)}, for a network where some tables have exact logarithms: a cell can be 0 there only for a float. */
+	static Map<DecisionNode, Set<Integer>> impossible(Network network, Map<Node, double[]> logTables) {
 		Map<DecisionNode, Set<Integer>> result = new LinkedHashMap<DecisionNode, Set<Integer>>();
-		for (Node node : network.getNodes()) {
-			if (node instanceof TreeVariable && !(node instanceof ProbabilisticNode) && !(node instanceof DecisionNode)) {
-				return result;
-			}
-		}
-		OptionWeights weights = new OptionWeights(network, Collections.<Node, double[]>emptyMap());
-		if (!weights.isAFindingImpossibleInARow()) {
+		OptionWeights weights = new OptionWeights(network, logTables);
+		if (!weights.canRuleOut()) {
 			return result; // most networks end here, without computing anything
 		}
 		for (Node node : network.getNodes()) {
 			if (node instanceof DecisionNode && !((DecisionNode) node).hasEvidence() && hasFindingAfter(node)) {
-				Set<Integer> options = weights.impossibleOptions(node);
+				Set<Integer> options = new TreeSet<Integer>();
+				for (int option = 0; option < node.getStatesSize(); option++) {
+					if (weights.isRuledOut(Collections.singletonMap((DecisionNode) node, option))) {
+						options.add(option);
+					}
+				}
 				if (options.size() == node.getStatesSize()) {
 					return Collections.emptyMap();
 				}
@@ -101,6 +112,61 @@ public final class OptionWeights {
 			}
 		}
 		return result;
+	}
+
+	/**
+	 * @param network has its findings, propagated or not; it is only read, and must not change while the result is in use
+	 * @return what tells which choices the findings rule out in it, with {@link #isImpossible}
+	 */
+	public static OptionWeights of(Network network) {
+		return new OptionWeights(network, Collections.<Node, double[]>emptyMap());
+	}
+
+	/**
+	 * The one rule that says what the findings rule out: for one option, and for a combination of options of several decisions. Two
+	 * options can each be possible and still be impossible together.
+	 * @param choices an option for some of the decisions without evidence. The other decisions keep all their options, so the answer is
+	 *            true only if the findings are impossible whatever is decided there
+	 * @return true if the findings have probability 0 in the tables under these choices. False if a float only lost a probability that
+	 *         isn't 0, and for a network with nodes of another kind
+	 */
+	public boolean isImpossible(Map<DecisionNode, Integer> choices) {
+		return canRuleOut() && isRuledOut(choices);
+	}
+
+	/** Cheap, and enough for most networks: without a finding that is impossible in some row, everything is possible. */
+	private boolean canRuleOut() {
+		for (Node node : network.getNodes()) {
+			if (node instanceof TreeVariable && !(node instanceof ProbabilisticNode) && !(node instanceof DecisionNode)) {
+				return false;
+			}
+		}
+		return isAFindingImpossibleInARow();
+	}
+
+	/**
+	 * Observes the choices in a network of chance nodes only. The engine has a second pass with logarithms for such a network, so a
+	 * total of 0 is a real one, not one that a float lost.
+	 */
+	private boolean isRuledOut(Map<DecisionNode, Integer> choices) {
+		if (algorithm == null) {
+			chances = chances(twins);
+			logTables.forEach((node, logs) -> twinLogs.put(twins.get(node), logs));
+			algorithm = new JunctionTreeAlgorithm(chances);
+			algorithm.run();
+		}
+		open.clear();
+		open.addAll(choices.keySet());
+		List<Node> nodes = new ArrayList<Node>(open);
+		int[] state = new int[nodes.size()];
+		for (int i = 0; i < state.length; i++) {
+			state[i] = choices.get(nodes.get(i));
+		}
+		algorithm.reset();
+		((JunctionTree) chances.getJunctionTree()).setLogTables(twinLogs);
+		enter(twins, nodes, state);
+		algorithm.propagate();
+		return chances.getJunctionTree().getLogN() == Double.NEGATIVE_INFINITY;
 	}
 
 	/** Without such a row, every finding is possible whatever its parents are. */
@@ -129,30 +195,6 @@ public final class OptionWeights {
 			}
 		}
 		return false;
-	}
-
-	/**
-	 * Observes each option in turn, in a network of chance nodes only. The other open decisions keep all their options there, so an
-	 * option is impossible only if it is so whatever else is decided. The engine has a second pass with logarithms for such a network:
-	 * a total of 0 is a real one, not one that a float lost.
-	 */
-	private Set<Integer> impossibleOptions(Node decision) {
-		open.clear();
-		open.add(decision);
-		Map<Node, Node> twins = new IdentityHashMap<Node, Node>();
-		ProbabilisticNetwork chances = chances(twins);
-		JunctionTreeAlgorithm algorithm = new JunctionTreeAlgorithm(chances);
-		algorithm.run();
-		Set<Integer> options = new TreeSet<Integer>();
-		for (int option = 0; option < decision.getStatesSize(); option++) {
-			algorithm.reset();
-			enter(twins, Collections.singletonList(decision), new int[] { option });
-			algorithm.propagate();
-			if (chances.getJunctionTree().getLogN() == Double.NEGATIVE_INFINITY) {
-				options.add(option);
-			}
-		}
-		return options;
 	}
 
 	private static boolean isFixed(Node node) {

@@ -109,9 +109,12 @@ export function BeliefNode({ data, selected }: NodeProps<BeliefFlowNode>) {
               <>
                 <span className="belief-state">{bar.state}</span>
                 <span className="belief-value">{bar.impossible && evidence ? evidence.messages.impossibleOption : bar.utility !== undefined ? utilityText(bar.utility) : p === null ? '–' : percent(p)}</span>
-                <span className="belief-track">
-                  <span className="belief-fill" style={{ width: p === null ? 0 : `${p * 100}%`, '--p': p ?? 0 } as CSSProperties} />
-                </span>
+                {/* an empty track would look like 0 (#3490) */}
+                {!bar.impossible && (
+                  <span className="belief-track">
+                    <span className="belief-fill" style={{ width: p === null ? 0 : `${p * 100}%`, '--p': p ?? 0 } as CSSProperties} />
+                  </span>
+                )}
               </>
             );
             const label =
@@ -132,7 +135,7 @@ export function BeliefNode({ data, selected }: NodeProps<BeliefFlowNode>) {
                     type="button"
                     className="belief-state-button nodrag"
                     aria-pressed={mark === 'observed'}
-                    aria-label={label ?? undefined}
+                    aria-label={label && bar.impossible ? `${label}. ${evidence.messages.impossibleOptionOf(data.name, bar.state)}` : (label ?? undefined)}
                     title={bar.impossible ? undefined : label ? `${label} ${evidence.messages.ruleOutHint}` : undefined}
                     onClick={(event) => {
                       event.stopPropagation();
