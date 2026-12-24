@@ -340,6 +340,8 @@ the field names below.
       change a connector's authentication afterwards: to change it, remove the connector and add it again. In a
       new chat, the connector is under + → Plugins → Connectors; the answer shows "Used" and the connector's name.
 
+      ![claude.ai's Add custom connector dialog with the API key sign-in detected and the token field empty (the address shown is the example one used for the test)](../assets/mcp-tunnel/claudeai-add-custom-connector.png)
+
     - **ChatGPT:** Plugins → Add → **Add custom MCP server** (seen on a Plus account on 2026-12-15; OpenAI's
       [help page](https://help.openai.com/en/articles/12584461-developer-mode-apps-and-full-mcp-connectors-in-chatgpt-beta)
       documents it for Business, Enterprise and Edu). The form asks for a name and description, then a
@@ -352,13 +354,11 @@ the field names below.
       Do that only for a short test with read-only mode and a folder of example networks, and stop the tunnel
       right after: anyone who learns the address can call the tools while it is up.
 
+      ![ChatGPT's Add custom MCP server form: Server URL, No authentication](../assets/mcp-tunnel/chatgpt-add-custom-mcp-server.png)
+
 4. **Ask a question** such as "A screening test is 90% sensitive and 91% specific, and the condition affects
     1% of people. If someone tests positive, what is the chance they have it?" and look for the UnBBayes tool
     call in the answer.
-
-    ![ChatGPT's Add custom MCP server form: Server URL, No authentication](../assets/mcp-tunnel/chatgpt-add-custom-mcp-server.png)
-
-    ![claude.ai's Add custom connector dialog with the API key sign-in detected and the token field empty (the address shown is the example one used for the test)](../assets/mcp-tunnel/claudeai-add-custom-connector.png)
 
     What you should see: ChatGPT's answer comes with a result card from UnBBayes, and claude.ai's shows
     "Used" and the connector's name. The test question named UnBBayes ("Use the screening.net network in UnBBayes"), so

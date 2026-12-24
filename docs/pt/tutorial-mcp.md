@@ -340,6 +340,8 @@ alguma for diferente, procure os nomes de campo abaixo.
       autenticação de um conector depois: para mudar, remova o conector e adicione de novo. Num chat novo, o
       conector fica em + → Plugins → Connectors; a resposta mostra "Used" e o nome do conector.
 
+      ![O diálogo Add custom connector do claude.ai com o método API key detectado e o campo do token vazio (o endereço mostrado é o de exemplo usado no teste)](../assets/mcp-tunnel/claudeai-add-custom-connector.png)
+
     - **ChatGPT:** Plugins → Add → **Add custom MCP server** (visto numa conta Plus em 15/12/2026; a
       [página de ajuda](https://help.openai.com/en/articles/12584461-developer-mode-apps-and-full-mcp-connectors-in-chatgpt-beta)
       da OpenAI o documenta para Business, Enterprise e Edu). O formulário pede nome e descrição, depois uma
@@ -351,13 +353,11 @@ alguma for diferente, procure os nomes de campo abaixo.
       acrescente `--no-auth` ao comando) e escolha *No authentication*. Faça isso só num teste curto, com o modo somente leitura e uma pasta de redes de exemplo, e
       encerre o túnel logo depois: quem souber o endereço pode chamar as ferramentas enquanto ele estiver no ar.
 
+      ![O formulário Add custom MCP server do ChatGPT: Server URL, No authentication](../assets/mcp-tunnel/chatgpt-add-custom-mcp-server.png)
+
 4. **Faça uma pergunta**, como "Um exame de triagem tem 90% de sensibilidade e 91% de especificidade, e a
     condição atinge 1% das pessoas. Se alguém testa positivo, qual a chance de ter a condição?", e procure a
     chamada à ferramenta do UnBBayes na resposta.
-
-    ![O formulário Add custom MCP server do ChatGPT: Server URL, No authentication](../assets/mcp-tunnel/chatgpt-add-custom-mcp-server.png)
-
-    ![O diálogo Add custom connector do claude.ai com o método API key detectado e o campo do token vazio (o endereço mostrado é o de exemplo usado no teste)](../assets/mcp-tunnel/claudeai-add-custom-connector.png)
 
     O que você deve ver: a resposta do ChatGPT vem com um cartão de resultado do UnBBayes, e a do claude.ai mostra
     "Used" e o nome do conector. A pergunta do teste citava o UnBBayes ("Use the screening.net network in UnBBayes"),
