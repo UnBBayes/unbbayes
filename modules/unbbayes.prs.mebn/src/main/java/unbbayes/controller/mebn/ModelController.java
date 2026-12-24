@@ -27,6 +27,7 @@ import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
 import unbbayes.prs.mebn.OrdinaryVariable;
 import unbbayes.prs.mebn.RandomVariableFinding;
 import unbbayes.prs.mebn.ResidentNode;
+import unbbayes.prs.mebn.compiler.lpd.LpdRename;
 import unbbayes.prs.mebn.entity.CategoricalStateEntity;
 import unbbayes.prs.mebn.entity.Entity;
 import unbbayes.prs.mebn.entity.ObjectEntity;
@@ -589,13 +590,26 @@ public class ModelController {
 	}
 
 	/**
-	 * Renames a resident node. With {@linkplain #isPolymorphismEnabled() polymorphism}, a name another resident node
-	 * has is allowed: the node gets its MFrag's name in front of it, and becomes an alias of the other one.
+	 * Does the same as {@link #renameResidentNodeAndTables}, for callers that have no user to tell about tables that keep the old name.
 	 *
 	 * @throws DuplicatedNameException if something in the model has the name
 	 * @throws ReservedWordException   if the file format or the knowledge base uses the word
 	 */
-	public void renameResidentNode(ResidentNode resident, String name)
+	public void renameResidentNode(ResidentNode resident, String name) throws DuplicatedNameException, ReservedWordException {
+		renameResidentNodeAndTables(resident, name);
+	}
+
+	/**
+	 * Renames a resident node. With {@linkplain #isPolymorphismEnabled() polymorphism}, a name another resident node
+	 * has is allowed: the node gets its MFrag's name in front of it, and becomes an alias of the other one.
+	 * <p>
+	 * The tables, formulas and input nodes that name the node get the new name too (#3253).
+	 *
+	 * @return the tables that changed, and those that keep the old name because it can't be changed there safely: tell the user
+	 * @throws DuplicatedNameException if something in the model has the name
+	 * @throws ReservedWordException   if the file format or the knowledge base uses the word
+	 */
+	public LpdRename renameResidentNodeAndTables(ResidentNode resident, String name)
 			throws DuplicatedNameException, ReservedWordException {
 		ResidentNode existing = isPolymorphismEnabled() ? model.getDomainResidentNode(name) : null;
 		if (existing != null) {
@@ -605,13 +619,33 @@ public class ModelController {
 		} else if (!isPolymorphismEnabled()) {
 			checkName(name);
 		}
+		LpdRename tables = new LpdRename(resident, name); // all of it is known before anything changes
 		model.getNamesUsed().remove(resident.getName());
 		resident.setName(name);
 		model.getNamesUsed().add(name);
+		tables.apply();
+		showNewName(resident);
+		return tables;
+	}
+
+	/** Shows a node's or variable's new name in the formulas and input nodes. */
+	private void showNewName(Node renamed) {
+		for (MFrag mfrag : model.getDomainMFragList()) {
+			for (ContextNode context : mfrag.getContextNodeList()) {
+				if (context.getFormulaTree() != null) {
+					context.getFormulaTree().updateName(renamed);
+					context.updateLabel(); // a variable can be an argument in the formula too
+				}
+			}
+			for (InputNode input : mfrag.getInputNodeList()) {
+				input.updateLabel();
+			}
+		}
 	}
 
 	/**
-	 * Renames an ordinary variable of the current MFrag.
+	 * Does the same as {@link #renameOrdinaryVariableAndTables}, for callers that have no user to tell about tables that keep the old
+	 * name.
 	 *
 	 * @throws DuplicatedNameException if the MFrag has a variable with the name, or both the name and
 	 *                                 <code>MFrag.name</code> are in use in the model
@@ -619,7 +653,20 @@ public class ModelController {
 	 */
 	public void renameOrdinaryVariable(OrdinaryVariable variable, String name)
 			throws DuplicatedNameException, ReservedWordException {
-		if (model.getCurrentMFrag().getOrdinaryVariableByName(name) != null) {
+		renameOrdinaryVariableAndTables(variable, name);
+	}
+
+	/**
+	 * Renames an ordinary variable. The tables, formulas and input nodes of its MFrag that name it get the new name too (#3472).
+	 *
+	 * @return the tables that changed, and those that keep the old name because it can't be changed there safely: tell the user
+	 * @throws DuplicatedNameException if the MFrag has a variable with the name, or both the name and
+	 *                                 <code>MFrag.name</code> are in use in the model
+	 * @throws ReservedWordException   if the file format or the knowledge base uses the word
+	 */
+	public LpdRename renameOrdinaryVariableAndTables(OrdinaryVariable variable, String name)
+			throws DuplicatedNameException, ReservedWordException {
+		if (variable.getMFrag().getOrdinaryVariableByName(name) != null) {
 			throw new DuplicatedNameException(name);
 		}
 		try {
@@ -628,8 +675,12 @@ public class ModelController {
 			// PR-OWL usually supports "MFragName.OVName" as well
 			checkName(variable.getMFrag().getName() + "." + name);
 		}
+		LpdRename tables = new LpdRename(variable, name); // all of it is known before anything changes
 		variable.setName(name);
 		variable.updateLabel();
+		tables.apply();
+		showNewName(variable);
+		return tables;
 	}
 
 	/** Changes the type of an ordinary variable, and its label with it. */

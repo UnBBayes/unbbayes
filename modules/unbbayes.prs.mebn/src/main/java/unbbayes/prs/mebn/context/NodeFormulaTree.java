@@ -71,6 +71,23 @@ public class NodeFormulaTree{
 	}
 	
 	/**
+	 * Shows the name that a resident node or a variable has now, wherever this formula names it (#3253, #3472).
+	 * 
+	 * @return whether it does
+	 */
+	public boolean updateName(Node node) {
+		boolean names = nodeVariable == node || nodeVariable instanceof ResidentNodePointer
+				&& ((ResidentNodePointer) nodeVariable).getResidentNode() == node;
+		if (names) {
+			name = node.getName();
+		}
+		for (NodeFormulaTree child : children) {
+			names |= child.updateName(node);
+		}
+		return names;
+	}
+	
+	/**
 	 * The resident nodes and the ordinary variables that this formula names, the arguments of the resident nodes too, in the
 	 * order of the formula. A model can be saved only while it has them all (#3242).
 	 */
