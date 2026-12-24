@@ -572,7 +572,7 @@ The notice is `/privacy`, and Rommel approves its text. It is linked from:
 **On a server run by someone else** with sign-in on, the operator sets the address of their own notice, because this one names who runs the public copy.
 
 **As built ([#3558](https://github.com/UnBBayes/unbbayes/issues/3558)):** the address is `unbbayes.web.auth.privacy-notice`. The footer, its links in the Help menu and the cookie bar
-show only with sign-in on and that address set. Without it the start page keeps today's note. The public copy sets it when its notice exists (#1341).
+show only with sign-in on and that address set. Without it the start page keeps today's note. The public copy sets it to `/privacy`, the page in the program ([#3830](https://github.com/UnBBayes/unbbayes/issues/3830)). The banner's `Learn more` opens the section on guests only there: another operator's notice opens at its start.
 
 ## 11a. The cookie banner (Rommel, 2026-12-14: keep one; Google Analytics may come later)
 

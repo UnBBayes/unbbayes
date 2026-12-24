@@ -94,6 +94,20 @@ describe('with a privacy notice', () => {
     expect(screen.getAllByTestId('versions')).toHaveLength(1);
   });
 
+  it('/account links it at the top (#3830)', async () => {
+    show(ON, '/account');
+    const link = await within(await screen.findByRole('main')).findByRole('link', { name: /^Privacy notice ?\(opens in a new tab\)/ });
+    expect(link.getAttribute('href')).toBe(NOTICE);
+  });
+
+  it("the server's own page opens in the editor's language (#3830)", async () => {
+    document.documentElement.lang = 'pt';
+    show({ ...ON, privacyNotice: '/privacy' });
+    const site = within(await screen.findByRole('contentinfo'));
+    expect(site.getByRole('link', { name: /Privacy/ }).getAttribute('href')).toBe('/privacy?lang=pt');
+    document.documentElement.lang = '';
+  });
+
   it('the bar replaces the note of the start page, and says that visits are counted only where they are', async () => {
     show({ ...ON, analytics: COUNTER });
     const region = await screen.findByRole('region', { name: 'Cookies' });

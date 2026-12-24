@@ -34,10 +34,15 @@
 #   another one when DATABASE_URL and DATABASE_USER are given:
 #     PROJECT=unbbayes PREVIEW=signin deploy/cloudrun/deploy.sh
 #   Turn it on: a preview like any other, whose promotion turns sign-in on for everybody. GRACE_END is when networks from
-#   before accounts stop opening by their link. PRIVACY_NOTICE is the address of the published privacy notice (#1341); without
+#   before accounts stop opening by their link. PRIVACY_NOTICE=/privacy is the notice in the program (#3830); without
 #   it the site would set cookies and have no cookie bar. Later previews keep sign-in as it is on the live service:
-#     PROJECT=unbbayes PREVIEW=v120 SIGN_IN=on GRACE_END=2027-04-01T00:00:00Z PRIVACY_NOTICE=https://... deploy/cloudrun/deploy.sh
-#   PRIVACY_NOTICE alone works with any PREVIEW: to see the bar on the "signin" one, or when the notice's address changes.
+#     PROJECT=unbbayes PREVIEW=v120 SIGN_IN=on GRACE_END=2027-04-01T00:00:00Z PRIVACY_NOTICE=/privacy \
+#       ACCOUNT_PURGE=delete deploy/cloudrun/deploy.sh
+#   PRIVACY_NOTICE alone works with any PREVIEW: to see the bar on the "signin" one, or to show /privacy before sign-in goes on.
+#   It can also be the whole https address of a notice somewhere else.
+#   ACCOUNT_PURGE=delete removes what is left of a deleted account after 7 days, as the notice promises (#3824). Try it first on
+#   the "signin" preview with another database, with "list", which only counts, and then "delete". There it takes accounts at
+#   once instead of after 7 days, so that there is something to see.
 #
 # Two switches:
 #   LIVE_DATABASE=1  lets a new version start on the live database, which its migrations change at once, before any traffic
@@ -54,10 +59,13 @@ GATE_DROP="${GATE_DROP:-}"
 SIGN_IN="${SIGN_IN:-}"
 GRACE_END="${GRACE_END:-}"
 PRIVACY_NOTICE="${PRIVACY_NOTICE:-}"
+ACCOUNT_PURGE="${ACCOUNT_PURGE:-}"
 LIVE_DATABASE="${LIVE_DATABASE:-}"
 DRY_RUN="${DRY_RUN:-}"
 # The tag of the preview that tries sign-in. The callback addresses at Google and GitHub name it, so it never changes.
 SIGN_IN_TAG=signin
+# The server's own page with the privacy notice (#3830), as the server's setting names it (AuthProperties.OWN_NOTICE).
+OWN_NOTICE=/privacy
 modes=0
 for mode in "$PREVIEW" "$PROMOTE" "$BUILD" "$GATE" "$GATE_DROP"; do
   [ -z "$mode" ] || modes=$((modes + 1))
@@ -96,10 +104,24 @@ if [ -n "$SIGN_IN$GRACE_END" ]; then
     echo "refusing: SIGN_IN=on needs PRIVACY_NOTICE, the address of the published privacy notice. Without it there is no cookie bar." >&2
     exit 1
   fi
+  if [ "$ACCOUNT_PURGE" != delete ]; then
+    echo "refusing: SIGN_IN=on needs ACCOUNT_PURGE=delete. The privacy notice says that the empty record of a deleted account is removed, and by default the server keeps it." >&2
+    exit 1
+  fi
+fi
+if [ -n "$ACCOUNT_PURGE" ]; then
+  if [ -z "$PREVIEW" ] || ! [[ "$ACCOUNT_PURGE" =~ ^(list|delete)$ ]]; then
+    echo "refusing: ACCOUNT_PURGE is \"list\" or \"delete\" and goes with a PREVIEW, not \"$ACCOUNT_PURGE\"." >&2
+    exit 1
+  fi
+  if [ -z "$SIGN_IN" ] && { [ "$PREVIEW" != "$SIGN_IN_TAG" ] || [ -z "${DATABASE_URL:-}" ]; }; then
+    echo "refusing: ACCOUNT_PURGE goes with SIGN_IN=on, or with PREVIEW=$SIGN_IN_TAG on another database. Later previews keep it." >&2
+    exit 1
+  fi
 fi
 if [ -n "$PRIVACY_NOTICE" ]; then
-  if [ -z "$PREVIEW" ] || ! [[ "$PRIVACY_NOTICE" =~ ^https://[^[:space:]\|]+$ ]]; then
-    echo "refusing: PRIVACY_NOTICE is a whole https address and goes with a PREVIEW, not \"$PRIVACY_NOTICE\"." >&2
+  if [ -z "$PREVIEW" ] || { [ "$PRIVACY_NOTICE" != "$OWN_NOTICE" ] && ! [[ "$PRIVACY_NOTICE" =~ ^https://[^[:space:]\|]+$ ]]; }; then
+    echo "refusing: PRIVACY_NOTICE is $OWN_NOTICE or a whole https address, and goes with a PREVIEW, not \"$PRIVACY_NOTICE\"." >&2
     exit 1
   fi
 fi
@@ -278,6 +300,22 @@ info() {
   { curl -fsS --max-time 90 "$1/api/info" || true; } | sed -n "s/.*\"$2\":\"\([^\"]*\)\".*/\1/p"
 }
 
+# read_notice <address>: stops unless a privacy notice opens there. An answer of 200 is not enough: the web server gives its
+# start page for any address it doesn't know. While the notice in the program is a placeholder, it answers 503.
+read_notice() {
+  local page
+  if [ -n "$DRY_RUN" ]; then show curl "$1"; return; fi
+  page="$(curl -fsSL --max-time 90 "$1")" || {
+    echo "refusing: the privacy notice at $1 doesn't open. Publish it first." >&2
+    exit 1
+  }
+  # "privacy" and "privacidade", in the page itself and not only in its address
+  if ! grep -qi 'privac[yi]' <<< "${page//"$1"/}"; then
+    echo "refusing: the page at $1 says nothing about privacy, so it isn't the notice. Publish it first." >&2
+    exit 1
+  fi
+}
+
 # Says which database a new version is about to start on, and asks for the switch when it is the live one.
 check_database() {
   if [ "$1" = other ]; then
@@ -359,12 +397,17 @@ if [ -n "$PROMOTE" ]; then
       echo "refusing: tag \"$PROMOTE\" has sign-in on and no privacy notice, so no cookie bar. Make the preview again, with PRIVACY_NOTICE." >&2
       exit 1
     fi
+    if signs_in "$promoted" && [ "$(setting "$promoted" UNBBAYES_WEB_ACCOUNT_PURGE)" != delete ]; then
+      echo "refusing: tag \"$PROMOTE\" has sign-in on and would keep a record of deleted accounts, against the privacy notice. Make the preview again, with ACCOUNT_PURGE=delete." >&2
+      exit 1
+    fi
     # The second lock (#3696). A server that isn't told has v1 on, so only a plain "false" counts as off.
     if ! signs_in "$promoted" && [ "$(setting "$promoted" UNBBAYES_WEB_API_V1_ENABLED)" != false ]; then
       echo "refusing: tag \"$PROMOTE\" has REST v1 on and sign-in off, so anyone could use the API without an account. Make the preview again." >&2
       exit 1
     fi
   fi
+  if [ "$(setting "${promoted:-}" UNBBAYES_WEB_AUTH_PRIVACY_NOTICE)" = "$OWN_NOTICE" ]; then read_notice "$url$OWN_NOTICE"; fi
   commit="$(info "$url" commit)"
   head="$(git rev-parse HEAD)"
   if [ -z "$DRY_RUN" ] && { [ "${#commit}" -lt 7 ] || [ "${head#"$commit"}" = "$head" ]; }; then
@@ -408,23 +451,10 @@ as_live() { # keeps the live revision's value of each setting, or its absence
   done
 }
 # The privacy notice's address (#1353): the one given, once a notice opens there; otherwise the live revision's, or its absence.
-# An answer of 200 is not enough: the web server gives its start page for any address it doesn't know.
 privacy_notice() {
-  local page
   if [ -z "$PRIVACY_NOTICE" ]; then as_live UNBBAYES_WEB_AUTH_PRIVACY_NOTICE; return; fi
-  if [ -n "$DRY_RUN" ]; then
-    show curl "$PRIVACY_NOTICE"
-  else
-    page="$(curl -fsSL --max-time 30 "$PRIVACY_NOTICE")" || {
-      echo "refusing: the privacy notice at $PRIVACY_NOTICE doesn't open. Publish it first." >&2
-      exit 1
-    }
-    # "privacy" and "privacidade", in the page itself and not only in its address
-    if ! grep -qi 'privac[yi]' <<< "${page//"$PRIVACY_NOTICE"/}"; then
-      echo "refusing: the page at $PRIVACY_NOTICE says nothing about privacy, so it isn't the notice. Publish it first." >&2
-      exit 1
-    fi
-  fi
+  # the program's own page opens only once the preview runs, so it is read then
+  if [ "$PRIVACY_NOTICE" != "$OWN_NOTICE" ]; then read_notice "$PRIVACY_NOTICE"; fi
   set_to UNBBAYES_WEB_AUTH_PRIVACY_NOTICE "$PRIVACY_NOTICE"
 }
 # in_file <name>: a setting's value in service.yaml. Stops when it isn't there, so that a preview can't go without it.
@@ -461,11 +491,18 @@ if [ -n "$PREVIEW" ]; then
       check_database other
       set_to SPRING_DATASOURCE_URL "$DATABASE_URL"
       set_to SPRING_DATASOURCE_USERNAME "$DATABASE_USER"
+      # at once and not after 7 days, so that the clean-up a minute after the start finds the accounts just deleted
+      set_to UNBBAYES_WEB_ACCOUNT_DELETE_RETENTION PT0S
+    elif [ -n "$ACCOUNT_PURGE" ]; then
+      echo "refusing: DATABASE_URL is the live database, where ACCOUNT_PURGE would take people's accounts at once. Give a copy." >&2
+      exit 1
     else
+      removes="$removes${removes:+,}UNBBAYES_WEB_ACCOUNT_DELETE_RETENTION"
       check_live_keeps_networks_private
       check_database live
       as_live SPRING_DATASOURCE_URL SPRING_DATASOURCE_USERNAME
     fi
+    set_to UNBBAYES_WEB_ACCOUNT_PURGE "${ACCOUNT_PURGE:-off}"
     set_to UNBBAYES_WEB_AUTH_MODE on
     set_to UNBBAYES_WEB_AUTH_BASE_URL "$preview_url"
     set_to UNBBAYES_WEB_ALLOW_DELETE with-sign-in
@@ -505,6 +542,9 @@ if [ -n "$PREVIEW" ]; then
       # in the same deploy as sign-in (#3434): a guest with 3 networks is told to delete one
       set_to UNBBAYES_WEB_ALLOW_DELETE with-sign-in
     fi
+    # never what an earlier "signin" preview had: a new revision starts from the latest one
+    as_live UNBBAYES_WEB_ACCOUNT_DELETE_RETENTION
+    if [ -n "$ACCOUNT_PURGE" ]; then set_to UNBBAYES_WEB_ACCOUNT_PURGE "$ACCOUNT_PURGE"; else as_live UNBBAYES_WEB_ACCOUNT_PURGE; fi
     check_database live
     as_live SPRING_DATASOURCE_URL SPRING_DATASOURCE_USERNAME
     # The WebSocket accepts only the listed origins, so the preview needs its own URL there or every editor session on it
@@ -609,6 +649,12 @@ if [ -n "$PREVIEW" ]; then
   cloud run deploy "$SERVICE" --project "$PROJECT" --region "$REGION" --image "$IMAGE" \
     --no-traffic --tag "$PREVIEW" --max-instances 1 --concurrency "$concurrency" \
     --update-env-vars "^|^$updates" ${removes:+--remove-env-vars "$removes"} "${secrets[@]}"
+  if [ "$(setting "$(tr '|' '\n' <<< "$updates")" UNBBAYES_WEB_AUTH_PRIVACY_NOTICE)" = "$OWN_NOTICE" ]; then
+    (read_notice "$preview_url$OWN_NOTICE") || {
+      echo "The preview \"$PREVIEW\" is there already, with 0% traffic. Don't promote it: PROMOTE refuses it too." >&2
+      exit 1
+    }
+  fi
   if [ -n "$DRY_RUN" ]; then exit 0; fi
   echo "preview deployed with 0% traffic: $preview_url"
   echo "deployed at: $(date -u +%Y-%m-%dT%H:%M:%SZ) (the go comes at least 60 minutes later, PLAYBOOK §5)"
