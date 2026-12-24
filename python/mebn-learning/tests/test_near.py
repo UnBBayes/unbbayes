@@ -155,7 +155,7 @@ def _engine(limit: int, calls: list):
         size = sum(len(v) for v in world["entities"].values())
         calls.append(size)
         if size > limit:
-            return {"built": False, "error": "a table too large"}
+            return {"built": False, "code": "TOO_LARGE", "error": "a table too large"}
         p = list(_answer(AIRPORT, FLIGHTS, world, attr, entity))
         return {"built": True, "exact": p, "states": [f"{attr}_s{k}" for k in range(len(p))], "warnings": []}
 
@@ -197,6 +197,21 @@ def test_a_question_that_stays_too_large_names_the_link():
     with pytest.raises(ask.NoAnswer, match=r"Busy of Airportx0 depends on Late in 30 linked rows \(through at\)"):
         ask.ask(near, ("Busy", 0), {k: v for k, v in known.items() if k[0] == "Lost"}, _engine(20, calls))
     assert calls == [61, 32]  # all rows, then those that must stay (a type with none has one row)
+
+
+@pytest.mark.parametrize("fits", [0, 1])
+def test_a_question_not_built_for_another_reason_is_not_asked_with_fewer_rows(fits):
+    """#3239: a smaller question might get an answer, and hide the reason. ``fits``: how many calls are too large first."""
+    near, known = _airport(6)
+    calls = []
+
+    def run(world, attr, entity):
+        calls.append(world)
+        return {"built": False, "error": "a defect", **({"code": "TOO_LARGE"} if len(calls) <= fits else {})}
+
+    with pytest.raises(ask.NoAnswer, match="^no answer: a defect$"):
+        ask.ask(near, ("Busy", 0), {k: v for k, v in known.items() if k[0] == "Lost"}, run)
+    assert len(calls) == fits + 1
 
 
 def test_a_question_that_does_not_fit_with_nothing_to_leave_out_is_asked_once():
@@ -275,6 +290,69 @@ def test_the_answer_file_uses_the_words_of_the_tables_and_only_its_own_theory(tm
     assert cli.main([*question, "Busy"]) == 1
     assert "was not learned from" in capsys.readouterr().err
     assert not out.exists()  # no answer, no file
+
+
+def test_a_row_is_found_by_its_own_key_also_when_rows_were_left_out(tmp_path, monkeypatch, capsys):
+    """#3239: with rows left out, the numbers of the data folder aren't those of the user's file."""
+    src, run, out = tmp_path / "mine", tmp_path / "run", tmp_path / "answer.json"
+    src.mkdir()
+    (src / "Port.csv").write_text("code,terminal,busy\nJFK,1,no\nJFK,2,yes\nLGA,1,no\n")
+    flights = ["3,XXX,1,yes", "7,JFK,2,yes", "1,LGA,1,no", "007,JFK,1,no"]  # the first has no port
+    (src / "Flight.csv").write_text("\n".join(["id,port,terminal,late", *flights]) + "\n")
+    spec = {
+        "tables": {"Port": {"primary_key": ["code", "terminal"]}, "Flight": {"primary_key": ["id"]}},
+        "foreign_keys": [{"table": "Flight", "columns": ["port", "terminal"], "references": "Port"}],
+    }
+    (src / "database.json").write_text(json.dumps(spec))
+    assert cli.main(["check-data", str(src), str(run)]) == 0
+    capsys.readouterr()
+    data, theory = run / "data", tmp_path / "theory.json"
+    late = Feature(Slot((Step("Flight.port+terminal", False),), "Flight.late"), ("ANY", 1))
+    table = [[0.9, 0.1], [0.2, 0.8], [0.5, 0.5]]
+    learned = _theory({"Flight.late": ([], None, [[0.7, 0.3]]), "Port.busy": ([late], None, table)})
+    theory.write_text(json.dumps({**learned, "schema": json.loads((data / "schema.json").read_text())}))
+
+    def engine(*_):
+        states = {"states": ["s0", "s1"], "warnings": []}
+        return lambda world, attr, entity: {"built": True, "exact": [0.25, 0.75], **states}
+
+    monkeypatch.setattr(ask, "engine", engine)
+
+    def asked(node, *which):
+        out.unlink(missing_ok=True)
+        code = cli.main(["ask", str(data), str(theory), "--node", node, *which, "--out", str(out)])
+        said = capsys.readouterr()
+        return (json.loads(out.read_text()), said.out) if code == 0 else said.err
+
+    answer, said = asked("Flight.late", "--key", " 7.0 ")  # as check-data compares keys
+    assert (answer["entity"], answer["row"], answer["key"]) == ("Flightx0", 0, {"id": "7"})
+    assert said.startswith("Flight.late of id 7: no 0.2500, yes 0.7500")
+    assert {(k["node"], k["key"]["code"], k["key"]["terminal"], k["state"]) for k in answer["known"]} == {
+        ("Port.busy", "JFK", "2", "yes")
+    }
+    assert asked("Flight.late", "--row", "0")[0] == answer
+    assert asked("Flight.late", "--key", "007")[0]["row"] == 2
+    answer, said = asked("Port.busy", "--key", "JFK", "--key", "2")
+    assert answer["row"] == 1 and said.startswith("Port.busy of code JFK, terminal 2: ")
+    assert "no row with the key id 3, or the check of the data left it out" in asked("Flight.late", "--key", "3")
+    assert "the key of Port is code, terminal: give --key once for each" in asked("Port.busy", "--key", "JFK")
+    with pytest.raises(SystemExit):  # one or the other
+        asked("Flight.late", "--key", "7", "--row", "0")
+
+    keys = json.loads((data / "keys.json").read_text())
+    keys["Flight"]["keys"] = [["7"], None, ["7"]]
+    (data / "keys.json").write_text(json.dumps(keys))
+    assert "2 rows of Flight have the key id 7: give --row" in asked("Flight.late", "--key", "7")
+    answer, said = asked("Flight.late", "--row", "1")
+    assert answer["key"] is None and said.startswith("Flight.late of Flightx1: ")
+    keys["Flight"]["keys"].pop()
+    (data / "keys.json").write_text(json.dumps(keys))
+    assert "doesn't fit the tables beside it" in asked("Flight.late", "--row", "1")
+    (data / "keys.json").unlink()  # a folder that 0.2.0 wrote
+    assert asked("Flight.late", "--row", "1")[0]["key"] is None
+    assert "Flight's keys aren't in the data folder (check-data writes them): give --row" in asked(
+        "Flight.late", "--key", "7"
+    )
 
 
 # --- compare ------------------------------------------------------------------------------------------------------
@@ -402,7 +480,9 @@ def test_an_answer_of_a_java_side_that_cannot_check_is_refused(tmp_path):
     says(f"echo '{json.dumps({'answers': [answer]})}'")
     error = compare._answer(runner(tmp_path / "learned.ubf", {}))["error"]
     assert error["code"] == "OLD_JAVA_SIDE" and "setup-java" in error["message"]
-    assert error["code"] not in compare.TOO_LARGE  # else the question is asked again with fewer rows
+    assert (
+        error["code"] not in compare.TOO_LARGE
+    )  # else the message would name a link, as if the question were too large
     says(f"echo '{json.dumps({'answers': [{**answer, 'doubleMarginals': [0.25, 0.75]}]})}'")
     assert compare._answer(runner(tmp_path / "learned.ubf", {}))["marginals"] == [0.25, 0.75]
 
