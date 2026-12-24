@@ -192,6 +192,7 @@ contract (§1):
   - the #916 plug-in re-check green on JDK 21 and 25.
 
   The inventory is 5.0's M0 first task. It's filed by the PM as an issue under `core-5.0`.
+  **Done:** [What Java 21 and 25 break](java-21-inventory.md) (#1433).
 
   > **Correction (2026-12-12).** Two facts above were wrong when written. The decisions don't change.
   > - **No SecurityManager calls are left.** On `main` no Java file calls or names `SecurityManager`, so
