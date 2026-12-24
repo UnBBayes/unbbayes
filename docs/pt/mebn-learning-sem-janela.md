@@ -1,8 +1,8 @@
 # Aprender uma MTheory a partir de dados, do começo ao fim, sem janela
 
 <!-- #2583 (E4, metade sem janela). Saídas abaixo: uma execução na main em f9f8b97f (E1 #2715 já entrou) com esta página,
-     núcleo 4.50.0 e plug-in MEBN 1.23.0 no jar da ponte, Java 21.
-     TODO(release): colar a saída do setup-java da instalação publicada. -->
+     núcleo 4.50.0 e plug-in MEBN 1.23.0 no jar da ponte, Java 21. Executada de novo a partir de um clone da tag
+     mebn-learning-v0.2.0 com o jar publicado em 2026-12-23: as mesmas respostas. -->
 
 Este tutorial faz o ciclo inteiro de aprendizagem MEBN a partir de um terminal, num só comando. Ele parte de uma
 MTheory cujas respostas você conhece, sorteia dados a partir dela, aprende uma nova MTheory só com os dados, salva-a
@@ -18,10 +18,18 @@ uma pergunta e respondê-la.
 
 ## O que você precisa
 
-- Um clone do repositório do UnBBayes e o [uv](https://docs.astral.sh/uv/), que instala o pacote e o seu Python no
+- Um clone do repositório do UnBBayes na tag desta versão (o comando está abaixo) e o [uv](https://docs.astral.sh/uv/), que instala o pacote e o seu Python no
   primeiro comando.
 - Java 21 no PATH, para o lado do UnBBayes: a versão com que o UnBBayes é construído e testado ([Instalar](instalar.md#1-instale-o-java)).
 - Acesso à rede uma vez, para buscar o lado do UnBBayes.
+
+Clone a tag da versão, não a `main`: o `setup-java` baixa o jar da versão que está no seu clone, e só as versões
+publicadas têm um. O aviso do Git sobre "detached HEAD" é normal.
+
+```sh
+git clone --depth 1 --branch mebn-learning-v0.2.0 https://github.com/UnBBayes/unbbayes.git
+cd unbbayes
+```
 
 Execute todos os comandos a partir da pasta do aprendiz, `python/mebn-learning/`. Busque o lado do UnBBayes uma vez:
 o comando baixa um jar com o núcleo do UnBBayes e o plug-in MEBN publicados, confere o SHA-256 dele e o guarda no

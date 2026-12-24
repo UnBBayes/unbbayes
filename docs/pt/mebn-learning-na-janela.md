@@ -3,7 +3,7 @@
 <!-- #2583 (E4, metade com janela). Figuras e números: uma execução com o UnBBayes 4.50.0 e o plug-in MEBN 1.22.0
      publicados, este plug-in construído da main em 41479b95 (E3 #2582 já entrou), o mebn-learning instalado com
      uv tool da mesma árvore, Java 21, pintadas com printAll (tools/docs-screenshots/LearnMTheoryTutorial.java, semente 7).
-     TODO(release): executar os comandos de download e instalação abaixo contra a tag e os arquivos da versão. -->
+     Os comandos de instalação e o download do plug-in foram executados contra a versão publicada em 2026-12-23. -->
 
 Este tutorial faz o ciclo de aprendizagem MEBN a partir da janela do UnBBayes. Você escolhe uma MTheory cujas
 respostas conhece. O UnBBayes então sorteia dados a partir dela, aprende uma nova MTheory só com esses dados e abre

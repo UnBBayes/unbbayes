@@ -3,7 +3,7 @@
 <!-- #2583 (E4, GUI half). Pictures and numbers: a run with the released UnBBayes 4.50.0 and MEBN plug-in 1.22.0,
      this plug-in built from main at 41479b95 (E3 #2582 merged), mebn-learning installed with uv tool from the same
      tree, Java 21, painted with printAll (tools/docs-screenshots/LearnMTheoryTutorial.java, seed 7).
-     TODO(release): run the download and install commands below against the release tag and its assets. -->
+     The install commands and the plug-in's download were run against the release on 2026-12-23. -->
 
 This tutorial runs the MEBN learning cycle from the UnBBayes window. You choose an MTheory whose answers you know.
 UnBBayes then draws data from it, learns a new MTheory from that data alone, and opens the two MTheories side by side

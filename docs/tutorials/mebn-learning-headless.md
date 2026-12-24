@@ -1,8 +1,8 @@
 # Learn an MTheory from data, end to end, without a window
 
 <!-- #2583 (E4, headless half). Outputs below: a run on main at f9f8b97f (E1 #2715 merged) with this page,
-     core 4.50.0 and MEBN plug-in 1.23.0 in the bridge jar, Java 21.
-     TODO(release): paste setup-java's output from the release install. -->
+     core 4.50.0 and MEBN plug-in 1.23.0 in the bridge jar, Java 21. Run again from a clone of the tag
+     mebn-learning-v0.2.0 with the published jar on 2026-12-23: the same answers. -->
 
 This tutorial runs the whole MEBN learning cycle from a terminal, in one command. It starts from an MTheory whose
 answers you know, draws data from it, learns a new MTheory from the data alone, saves it as a file the MEBN editor
@@ -17,10 +17,18 @@ question, and answering it.
 
 ## What you need
 
-- A clone of the UnBBayes repository, and [uv](https://docs.astral.sh/uv/), which installs the package and its
+- A clone of the UnBBayes repository at this release's tag (the command is below), and [uv](https://docs.astral.sh/uv/), which installs the package and its
   Python on the first command.
 - Java 21 on the PATH, for the UnBBayes side: the version UnBBayes is built and tested with ([Install](../get-started/install.md#1-install-java)).
 - The network once, to fetch the UnBBayes side.
+
+Clone the release's tag, not `main`: `setup-java` downloads the jar of the version in your clone, and only released
+versions have one. Git's note about a "detached HEAD" is normal.
+
+```sh
+git clone --depth 1 --branch mebn-learning-v0.2.0 https://github.com/UnBBayes/unbbayes.git
+cd unbbayes
+```
 
 Run every command from the learner's folder, `python/mebn-learning/`. Fetch the UnBBayes side once: it downloads one
 jar with the released UnBBayes core and MEBN plug-in, checks its SHA-256 and keeps it in your user cache.
