@@ -899,7 +899,8 @@ How to read it:
 - **Could point either way:** the data and what you know fit the other direction just as well.
 - **Left out:** pairs that some resamples connected, but that have no arc.
 - **`leaveOutBelow(0.8)`** took out *Cance → Fumante* (73%) and *Cance → Dispneia* (51%). A lower value brings them back.
-  An arc that you required, drew or directed always stays. `review.undo()` takes back one step.
+  An arc that you required, drew or directed always stays. Confirming an arc that isn't open changes nothing, so that
+  arc can still go. `review.undo()` takes back one step.
 
 More choices:
 

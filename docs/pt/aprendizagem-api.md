@@ -918,7 +918,8 @@ Como ler:
   a outra direção.
 - **Left out** (ficaram de fora): pares que algumas reamostras ligaram, mas que não têm arco.
 - **`leaveOutBelow(0.8)`** tirou *Cance → Fumante* (73%) e *Cance → Dispneia* (51%). Um valor menor traz os dois de volta.
-  Um arco que você exigiu, desenhou ou direcionou sempre fica. `review.undo()` desfaz um passo.
+  Um arco que você exigiu, desenhou ou direcionou sempre fica. Confirmar um arco que já tem direção certa não muda nada,
+  então ele ainda pode sair. `review.undo()` desfaz um passo.
 
 Outras escolhas:
 

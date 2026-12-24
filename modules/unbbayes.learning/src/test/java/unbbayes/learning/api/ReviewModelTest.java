@@ -359,6 +359,29 @@ public class ReviewModelTest {
 		}
 	}
 
+	/** b -> c stays out because of c -> a, so the shares must not bring it back. */
+	@Test(timeout = 60000)
+	public void theSameSharesAgainChangeNothing() throws Exception {
+		LearningResult result = withShares(run(new StructureConstraints()), "a>b 0.9", "b>c 0.3");
+		ReviewModel review = new ReviewModel(result);
+		review.leaveOutBelow(0.5);
+		review.add("c", "a");
+		review.leaveOutBelow(0);
+		review.useShares(result);
+		assertArcs(review, "c>a", "a>b");
+		review.createNetwork().compile();
+		review.undo();
+		review.redo();
+		assertArcs(review, "c>a", "a>b");
+	}
+
+	@Test
+	public void anArcOfThePersonHasTheShareZeroIfNoResampleHasIt() {
+		ReviewModel review = new ReviewModel(withShares(run(new StructureConstraints())));
+		assertFalse(review.add("a", "b").isPresent());
+		assertEquals(0, review.getArcs().get(0).getStrength().getAsDouble(), 0);
+	}
+
 	@Test
 	public void aShareIsFromZeroToOne() {
 		ReviewModel review = review("a>b");

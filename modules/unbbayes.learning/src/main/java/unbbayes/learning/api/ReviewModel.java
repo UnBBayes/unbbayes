@@ -72,12 +72,14 @@ public final class ReviewModel {
 	private final Deque<State> after = new ArrayDeque<State>();
 	private State now;
 	private List<LeftOutPair> pairs;
+	private boolean hasShares;
 
 	/** @param result what was learned; it doesn't change */
 	public ReviewModel(LearningResult result) {
 		run = result.run();
 		request = result.getRequest();
 		pairs = result.pairs();
+		hasShares = !result.getNoShares().isPresent();
 		facts = request.getKnowledge();
 		Pdag learned = new Pdag(request.getVariables());
 		for (LearnedArc arc : result.getArcs()) {
@@ -105,7 +107,8 @@ public final class ReviewModel {
 
 	/**
 	 * Gives the review the shares of the finished run, when it began with {@link LearningListener#arcsFound}. The changes so
-	 * far stay, and it isn't a step to undo. If the result has no shares either, nothing changes.
+	 * far stay, and it isn't a step to undo. If the review has its shares already, or the
+	 * result has none either, nothing changes.
 	 *
 	 * @param result what {@link LearningRun#learn()} of the same run returned
 	 * @throws IllegalArgumentException if it comes from another run
@@ -114,10 +117,11 @@ public final class ReviewModel {
 		if (result.run() != run) {
 			throw new IllegalArgumentException("The result comes from another run");
 		}
-		if (result.getNoShares().isPresent()) {
+		if (hasShares || result.getNoShares().isPresent()) {
 			return;
 		}
 		pairs = result.pairs();
+		hasShares = true;
 		now = withShares(now);
 		for (Deque<State> states : Arrays.asList(before, after)) {
 			List<State> old = new ArrayList<State>(states);
@@ -128,6 +132,7 @@ public final class ReviewModel {
 		}
 	}
 
+	/** @param state one from before the shares, so {@link #leaveOutBelow} has left nothing out */
 	private State withShares(State state) {
 		List<LearnedArc> arcs = new ArrayList<LearnedArc>();
 		for (LearnedArc arc : state.all) {
@@ -140,7 +145,8 @@ public final class ReviewModel {
 	/**
 	 * Leaves out the learned arcs that fewer of the resamples connected. A lower share brings back those that a higher one
 	 * left out, and 0 all of them; an arc that would close a circle by now stays out. An arc that is required, or that
-	 * the person drew or directed, always stays. Before the shares are there, this waits for {@link #useShares}.
+	 * the person drew or directed, always stays; confirming an arc that isn't open doesn't count. Before the
+	 * shares are there, this waits for {@link #useShares}.
 	 *
 	 * @param share from 0 to 1
 	 */
@@ -296,7 +302,7 @@ public final class ReviewModel {
 
 	private LearnedArc arc(String from, String to, boolean open) {
 		OptionalDouble strength = OptionalDouble.empty();
-		if (!pairs.isEmpty()) {
+		if (hasShares) {
 			strength = OptionalDouble.of(0); // drawn by the person, and no resample has it
 			for (LeftOutPair pair : pairs) {
 				if (pair.getFrom().equals(from) && pair.getTo().equals(to)
