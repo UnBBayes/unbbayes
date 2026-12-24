@@ -158,14 +158,20 @@ jobs:
       # Sections a release tag shipped stay as the tag has them (#1556): only the newest final v*
       # tag is fetched, at depth 1, and known cases are listed in tools/release/frozen-notes-exceptions.txt.
       # Each pom has its versions.txt number too (#2874): the frozen check reads what a tag released from its poms.
+      # On a release branch or tag, and in a pull request into one, a section may also be the copy the branch got at
+      # its cut (#3170): the check then asks GitHub for the merge base with main and fetches that one commit.
       # Every release-note fragment (release-notes/) can be assembled (#2797).
       - name: Release notes agree with versions.txt
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TARGET: ${{ github.event.merge_group.base_ref || github.base_ref || github.ref }}
         run: |
           python3 tools/release/set_versions.py tools/release/versions.txt --check-notes
           python3 tools/release/set_versions.py tools/release/versions.txt --check-poms
           tag=$(git ls-remote --tags --refs origin 'refs/tags/v*' | sed 's#.*refs/tags/##' | grep -E '^v[0-9]+(\.[0-9]+)*$' | sort -V | tail -1)
           git fetch --no-tags --depth=1 origin "+refs/tags/$tag:refs/tags/$tag"
-          python3 tools/release/set_versions.py tools/release/versions.txt --check-frozen --tag "$tag"
+          python3 tools/release/set_versions.py tools/release/versions.txt --check-frozen --tag "$tag" \
+            --target "$TARGET" --repo "$GITHUB_REPOSITORY"
           python3 -m unittest discover tools/release -p 'test_set_versions.py'
           python3 -m unittest discover tools/release -p 'test_notes_check.py'
           python3 tools/release/fragments.py check
