@@ -1530,34 +1530,21 @@ public class OWLAPICompatiblePROWL2IO
 						// this is a special case which needs attention, because we don't want to create
 						// owl classes in original ontologies at this point
 						// create object entity without adding new class to ontology
-						objectEntityMebn = ((OWLAPIObjectEntityContainer) container)
-								.createObjectEntity(objectEntityName, false);
+						// only below its parents: without a parent here, it would be below Thing too (#3598)
+						OWLAPIObjectEntityContainer owlContainer = (OWLAPIObjectEntityContainer) container;
+						boolean backup = owlContainer.isToCreateOWLEntity();
+						owlContainer.setToCreateOWLEntity(false);
 						try {
-							// register uri in advance, so that container can make references to it when
-							// registering subclasses
-							IRIAwareMultiEntityBayesianNetwork.addIRIToMEBN(mebn, objectEntityMebn, subClass.getIRI());
-						} catch (Exception e) {
-							e.printStackTrace();
-						}
-						ObjectEntity referenceToObjectEntity = objectEntityMebn;
-						// add as child (this will reuse existing object entity if name is already used)
-						for (ObjectEntity parentObjectEntity : parentObjectEntities) {
-							objectEntityMebn = container.createObjectEntity(objectEntityName, parentObjectEntity);
-						}
-						if (referenceToObjectEntity != objectEntityMebn) {
-							System.err.println(
-									"Warning: two different instances of object entities were created for same IRI "
-											+ subClass.getIRI());
-							System.err.println("The program can continue, but this is likely a bug. Please, report.");
-							try {
-								// register uri in advance, so that container can make references to it when
-								// registering subclasses
-								IRIAwareMultiEntityBayesianNetwork.addIRIToMEBN(mebn, objectEntityMebn,
-										subClass.getIRI());
-							} catch (Exception e) {
-								e.printStackTrace();
+							if (parentObjectEntities.isEmpty()) {
+								objectEntityMebn = container.createObjectEntity(objectEntityName, null);
 							}
+							for (ObjectEntity parentObjectEntity : parentObjectEntities) {
+								objectEntityMebn = container.createObjectEntity(objectEntityName, parentObjectEntity);
+							}
+						} finally {
+							owlContainer.setToCreateOWLEntity(backup);
 						}
+						IRIAwareMultiEntityBayesianNetwork.addIRIToMEBN(mebn, objectEntityMebn, subClass.getIRI());
 					} else {
 						for (ObjectEntity parentObjectEntity : parentObjectEntities) {
 							objectEntityMebn = container.createObjectEntity(objectEntityName, parentObjectEntity);
@@ -3901,6 +3888,7 @@ public class OWLAPICompatiblePROWL2IO
 		if (!matcher.matches()) {
 			throw new IllegalArgumentException("Invalid name: " + mebn.getName());
 		}
+		FormulaCheck.check(mebn); // before anything is changed (#3256)
 
 		resetCache();
 
@@ -3957,7 +3945,8 @@ public class OWLAPICompatiblePROWL2IO
 		
 		// dispose the reasoner if we are saving a completely new ontology
 		// (because the reasoner is associated with the previous ontology)
-		if (!ontology.equals(getLastOWLOntology())) {
+		// not equals: it compares the addresses only, and a new ontology for the same file has the old one's (#3564)
+		if (ontology != getLastOWLOntology()) {
 			// this will force the reasoner to be re-instantiated in the getter
 			this.setLastOWLReasoner(null);
 		}
@@ -4048,13 +4037,7 @@ public class OWLAPICompatiblePROWL2IO
 		this.checkConditionsKept(mebn, ontology, file);
 
 		// save the ontology itself as owl xml file
-		try {
-			ontology.getOWLOntologyManager().saveOntology(ontology, getOntologyFormatFactory().createFormat(),
-					IRI.create(file));
-		} catch (OWLOntologyStorageException e) {
-			// perform exception translation to match method signature
-			throw new IOMebnException(e);
-		}
+		writeOntology(file, ontology);
 
 		// mark it as the last used ontology
 		this.setLastOWLOntology(ontology);
@@ -7924,6 +7907,18 @@ public class OWLAPICompatiblePROWL2IO
 		}
 	}
 
+	/** Writes the ontology to the file. If this fails, the old file is as it was (#3256). */
+	private void writeOntology(File file, OWLOntology ontology) throws IOException {
+		KeepOldFile.write(file, out -> {
+			try {
+				ontology.getOWLOntologyManager().saveOntology(ontology, getOntologyFormatFactory().createFormat(), out);
+			} catch (OWLOntologyStorageException e) {
+				// perform exception translation to match method signature
+				throw new IOMebnException(e);
+			}
+		});
+	}
+
 	/**
 	 * Saves a classic Bayes net in PR-OWL2-SSBN format.
 	 * 
@@ -8055,13 +8050,7 @@ public class OWLAPICompatiblePROWL2IO
 		saveBN(ontology, net, ssbn);
 
 		// save the ontology itself as owl xml file
-		try {
-			ontology.getOWLOntologyManager().saveOntology(ontology, getOntologyFormatFactory().createFormat(),
-					IRI.create(file));
-		} catch (OWLOntologyStorageException e) {
-			// perform exception translation to match method signature
-			throw new IOMebnException(e);
-		}
+		writeOntology(file, ontology);
 
 		// mark it as the last used ontology
 		this.setLastOWLOntology(ontology);
@@ -9613,6 +9602,7 @@ public class OWLAPICompatiblePROWL2IO
 				resetCache();
 			}
 			this.setLastOWLOntology(loadedOntology);
+			OWLAPIObjectEntityContainer.joinDividedClasses(this.getLastOWLOntology()); // before the reasoner starts (#3598)
 		}
 
 		// specify reasoner if it is not set

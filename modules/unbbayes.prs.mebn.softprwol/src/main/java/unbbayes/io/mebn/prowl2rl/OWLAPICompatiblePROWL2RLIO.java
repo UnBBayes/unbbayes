@@ -468,67 +468,6 @@ public class OWLAPICompatiblePROWL2RLIO extends OWLAPICompatiblePROWL2IO impleme
 		return mapDomainMFrag;
 	}
 	
-	/*
-	 * (non-Javadoc)
-	 * @see unbbayes.io.mebn.owlapi.OWLAPICompatiblePROWLIO#loadObjectEntity(org.semanticweb.owlapi.model.OWLOntology, unbbayes.prs.mebn.MultiEntityBayesianNetwork)
-	 */
-	protected Map<String, Entity> loadObjectEntity(OWLOntology ontology, MultiEntityBayesianNetwork mebn){
-		
-//		PrefixManager prefixManager = this.getDefaultPrefixManager();
-		
-		// this map will be returned by this method
-		Map<String, Entity> mapObjectEntityLabels = new HashMap<String, Entity>();
-		
-		// this is a list that will contain all the object entities (classes that are not in PR-OWL 2 definition)
-		Collection<OWLClassExpression> subClassesOfObjectEntities = this.getNonPROWLClasses(ontology);
-		if (subClassesOfObjectEntities == null) {
-			subClassesOfObjectEntities = new HashSet<OWLClassExpression>();
-		}
-		
-		// Explicitly handle "owl:Thing" as a generic entity
-//		if (!subClassesOfObjectEntities.contains(ontology.getOWLOntologyManager().getOWLDataFactory().getOWLThing())) {
-//			subClassesOfObjectEntities.add(ontology.getOWLOntologyManager().getOWLDataFactory().getOWLThing());
-//		}
-		// owl:Thing is supposedly automatically created by OWLAPIObjectEntityContainer, so we don't need to handle it again. That's why the above code is commented out
-		// however, we may need owl:Thing to be in the mapping to be returned
-		mapObjectEntityLabels.put(mebn.getObjectEntityContainer().getRootObjectEntity().getType().getName(), mebn.getObjectEntityContainer().getRootObjectEntity()); 
-		
-		// iterate on subclasses of object entities
-		for (OWLClassExpression owlClassExpression : subClassesOfObjectEntities){
-			OWLClass subClass = owlClassExpression.asOWLClass(); 
-			if (subClass == null) {
-				// it was a unknown type of class (maybe anonymous)
-				continue;
-			}
-			
-			try{
-				String objectEntityName = this.extractName(ontology, subClass);
-				if (!mebn.getNamesUsed().contains(objectEntityName)) {
-					// create object entity if it is not already used
-					ObjectEntity objectEntityMebn = mebn.getObjectEntityContainer().createObjectEntity(objectEntityName); 	
-					mapObjectEntityLabels.put(objectEntityMebn.getType().getName(), objectEntityMebn); 
-					
-					try {
-						IRIAwareMultiEntityBayesianNetwork.addIRIToMEBN(mebn, objectEntityMebn, subClass.getIRI());
-					} catch (Exception e) {
-						e.printStackTrace();
-					}
-					
-					// set the name as "used", in order for UnBBayes to avoid duplicate names.
-					mebn.getNamesUsed().add(objectEntityName); 
-				} else {
-					System.err.println(objectEntityName + " may be duplicated.");
-				}
-			} catch(Exception e){
-				// perform a exception translation because the method's signature does not allow non-runtime exceptions
-				throw new RuntimeException("ObjectEntity: " + subClass, e);
-			}
-		}	
-		
-		return mapObjectEntityLabels;
-	}
-
-	
 	/**
 	 * This method overwrites the superclass just to add individuals of owl:Thing (nothing else) as an object entity's individual.
 	 * @see unbbayes.io.mebn.owlapi.OWLAPICompatiblePROWLIO#loadObjectEntityIndividuals(org.semanticweb.owlapi.model.OWLOntology, unbbayes.prs.mebn.MultiEntityBayesianNetwork)

@@ -101,10 +101,15 @@ final class Mixture {
 		return low;
 	}
 
-	/** Newton's method, halving the interval whenever a step would leave it. */
+	/**
+	 * Newton's method, but only while each step is at most half as long as the one before; otherwise the interval is halved. So it
+	 * can't jump to and fro between the same values. It needs no limit on the number of tries: each one makes the interval smaller,
+	 * and at the latest it ends where no double is left in it.
+	 */
 	private double realQuantile(double p, double low, double high) {
-		double x = low + (high - low) / 2;
-		for (int i = 0; i < 100 && x > low && x < high; i++) {
+		double x = low / 2 + high / 2;
+		double lastStep = high - low;
+		while (x > low && x < high) {
 			double error = upTo(x) - p;
 			if (Math.abs(error) <= TOLERANCE) {
 				break;
@@ -115,7 +120,11 @@ final class Mixture {
 				low = x;
 			}
 			double next = x - error / density(x);
-			x = next > low && next < high ? next : low + (high - low) / 2; // NaN is in no interval either
+			if (!(next > low && next < high && Math.abs(next - x) <= lastStep / 2)) { // also if it is NaN
+				next = low / 2 + high / 2;
+			}
+			lastStep = Math.abs(next - x);
+			x = next;
 		}
 		return x;
 	}

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """CI time-budget guard: this run's job and test-class times against main's baseline (#2686, part of #1508).
 
-    tools/ci/time_guard.py --baseline baseline.json --run DIR [--labels a,b] [--summary FILE] [--enforce]
+    tools/ci/time_guard.py --baseline baseline.json --run DIR [--newest DIR] [--labels a,b] [--summary FILE] [--enforce]
 
 Rommel's budget (2026-12-23, #1508): a Build stays under 5 minutes of wall time, then 2; a test or build step that adds
 wall time is made fast first or ships optional. This is the check that keeps it so. It reads
@@ -19,14 +19,23 @@ else. The Uber TL decides them: first on #2686, changed in #3666 with the measur
 - a new test class: over 10 s;
 - a job: above main's p90 AND more than 20% AND more than 30 s above main's p50;
 - any job over 300 s: reported; the jobs listed as known debt, and those whose p90 on main is over it too, never fail on
-  this flag;
+  this flag. A job that main's baseline doesn't have fails on it on any runner: a new job starts well below the limit.
+  A shard that runs on the Mac ("... on Mac") and that main doesn't have there yet is not a new job: reported only;
+- a job on a runner of unknown speed (below): over 3 times main's p90 AND over 120 s. No runner explains that much;
 - the run's wall time over 300 s: reported only, until main is under it.
 
 Before a time is compared it is divided by the speed of its runner: the median, over the classes of that job, of this run's
 time by main's p50, never under 1. A job with fewer than 5 such classes has no known speed: its flags for a slower class, a slower
-job and the 300 s line are only reported. On 2026-12-24 that median went from 0.6 to 1.4. The first version of these rules compared
+job and the 300 s line are only reported, except as the two rules above say. On 2026-12-24 that median went from 0.6 to 1.4. The first version of these rules compared
 with p50, in any one job, without the runner's speed: it flagged 57 of 60 pull request Builds. This one flags 4 of the same
 60, and 3 of those had a new slow test (#2686 has the numbers).
+
+The second look (#2686, 2026-12-24): the baseline is made once a night, and a slow test that gets into main afterwards shows in
+every later pull request. It made 7 of 50 merged pull requests look guilty. So with --newest, when a flag may fail, the guard reads
+main's newest merge queue Builds that ended before this Build started: 10 that ran the flagged job. The flag may only fail when
+the time, divided by the runner's speed, is also above the slowest of those by more than 25% and more than 5 s. Otherwise it
+stays in the table with "main already has this". When those Builds can't be read, or fewer than 5 of them ran the job, the flag is
+only reported.
 
 Report-only by default: the exit code is 0 whatever it finds. With --enforce it is 1 when a flag that may fail fired,
 unless the PR carries the label ci-time:accepted (set only by the Uber TL, with the reason on the PR). Flags of the
@@ -38,7 +47,9 @@ import importlib.util
 import json
 import os
 import statistics
+import subprocess
 import sys
+import zipfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -71,6 +82,12 @@ def _is(name, entries):
 
 
 UNKNOWN_SPEED = " (reported only: too few test classes to know the speed of the runner)"
+
+
+NEW_JOB = " (main's baseline doesn't have this job yet: a new job starts below the limit)"
+
+
+NEW_ON_MAC = " (reported only: a shard that moved to the Mac, and main's baseline doesn't have it there yet)"
 
 
 def shown(name):
@@ -126,7 +143,7 @@ def class_flags(cur, base_classes, speed, t):
 def compare(baseline, cur, t):
     """The flags, slowest excess first: [{"kind", "name", "now", "p50", "p90", "why", "fails"}].
 
-    kind: class | new-class | job | job-limit | run. "fails" says whether the flag may fail the check when it enforces.
+    kind: class | new-class | job | job-far-over | job-limit | run. "fails" says whether the flag may fail the check when it enforces.
     Pure: no clock, no network."""
     base_classes = (baseline or {}).get("classes") or {}
     base_jobs = (baseline or {}).get("jobs") or {}
@@ -148,12 +165,19 @@ def compare(baseline, cur, t):
                               "why": f"above main's p90, and more than {round((j['over_p50_ratio'] - 1) * 100)}% and "
                                      f"{j['over_p50_seconds']} s above its p50"
                                      + ("" if shard in speed else UNKNOWN_SPEED)})
+            u = t["job_unknown_speed"]
+            if shard not in speed and now > b["p90"] * u["over_p90_times"] and now > u["over_seconds"]:
+                flags.append({"kind": "job-far-over", "name": name, "now": now, "p50": b["p50"], "p90": b["p90"], "fails": may_fail,
+                              "why": f"more than {u['over_p90_times']} times main's p90 and over {u['over_seconds']} s: "
+                                     "more than a slow runner explains"})
         if now > t["job_limit_seconds"]:
+            moved = bool(base_jobs) and b is None and name.endswith(" on Mac")
+            new = bool(base_jobs) and b is None and not moved         # without any baseline no job is known to be new
             debt = _is(name, t.get("known_debt_jobs", [])) or bool(b and b["p90"] > t["job_limit_seconds"])
-            flags.append({"kind": "job-limit", "name": name, "now": now, "p50": b["p50"] if b else None,
-                          "p90": b["p90"] if b else None, "fails": may_fail and not debt and shard in speed,
+            flags.append({"kind": "job-limit", "name": name, "now": now, "new_job": new, "p50": b["p50"] if b else None,
+                          "p90": b["p90"] if b else None, "fails": may_fail and not debt and not moved and (new or shard in speed),
                           "why": f"over {t['job_limit_seconds']} s" + (" (known debt: reported, never fails here)" if debt else
-                                                                      "" if shard in speed else UNKNOWN_SPEED)})
+                                                                      NEW_ON_MAC if moved else NEW_JOB if new else "" if shard in speed else UNKNOWN_SPEED)})
 
     if cur.get("wall") is not None and cur["wall"] > t["run_wall_seconds"]:
         w = (baseline or {}).get("wall") or {}
@@ -163,6 +187,47 @@ def compare(baseline, cur, t):
                              + ("" if t.get("run_wall_fails") else " (reported only until main is under it)")})
     flags.sort(key=lambda f: -(f["now"] - (f["p50"] or 0)))
     return flags
+
+
+def flagged_shard(flag):
+    """The job a flag is about, by the name that the classes' keys start with."""
+    return flag["name"].split("|", 1)[0] if "|" in flag["name"] else cb.shard_of(flag["name"])
+
+
+def second_look(flags, speed, builds, t):
+    """The flags again: one that may fail stays so only when main's newest Builds don't explain it. `builds`: current() of each,
+    oldest first, or None when they could not be read. Pure, like compare."""
+    n, out = t["main_newest"], []
+    for f in flags:
+        why = None
+        if f["fails"] and builds is None:
+            why = " (reported only: main's newest Builds could not be read)"
+        elif f["fails"]:
+            shard = flagged_shard(f)
+            # no Build of main can have run a job that main doesn't have; for such a one it is enough that there are Builds to look at
+            ran = [b for b in builds if f.get("new_job") or shard in {cb.shard_of(j) for j in b["jobs"]}][-n["builds"]:]
+            if "|" in f["name"]:
+                got = [b["classes"][f["name"]] for b in ran if f["name"] in b["classes"]]
+            else:
+                got = [b["jobs"][j] for b in ran for j in [_base_job(f["name"], b["jobs"])] if j]
+            top, fair = max(got, default=0), f["now"] / speed.get(shard, 1.0)
+            if len(ran) < n["at_least"]:
+                why = f" (reported only: just {len(ran)} of main's newest Builds ran this job)"
+            elif got and not (fair > top * n["over_ratio"] and fair > top + n["over_seconds"]):
+                why = f" (reported only: main already has this, up to {_s(top)} in its newest Builds)"
+        out.append(dict(f, fails=False, why=f["why"] + why) if why else f)
+    return out
+
+
+def read_newest(flags, run_folder, cache, t):
+    """main's newest Builds for second_look, or None when they can't be read: the guard never fails for want of data."""
+    n = t["main_newest"]
+    shards = {flagged_shard(f) for f in flags if f["fails"] and not f.get("new_job")}
+    try:
+        return [current(load_run(d)) for d in cb.newest(run_folder, sorted(shards), cache, n["builds"], n["look_back"])]
+    except (subprocess.SubprocessError, zipfile.BadZipFile, OSError, ValueError, KeyError) as e:
+        print(f"time_guard: main's newest Builds could not be read ({type(e).__name__}: {e})", file=sys.stderr)
+        return None
 
 
 def verdict(flags, labels, t, enforce):
@@ -225,11 +290,14 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--baseline", required=True)
     ap.add_argument("--run", required=True, help="folder with this run's jobs.json and job logs")
+    ap.add_argument("--newest", metavar="DIR", help="the second look: fetch main's newest Builds into this folder when a flag may fail")
     ap.add_argument("--thresholds", default=str(HERE / "time-guard.json"))
     ap.add_argument("--labels", default="", help="the PR's labels, comma-separated")
     ap.add_argument("--summary", help="append the Markdown here too (the job summary file)")
     ap.add_argument("--enforce", action="store_true")
     a = ap.parse_args(argv)
+    if a.enforce and not a.newest:
+        ap.error("--enforce needs --newest: without the second look, a pull request fails for what main already has")
     with open(a.thresholds, encoding="utf-8") as f:
         t = json.load(f)
     baseline = None
@@ -240,6 +308,9 @@ def main(argv=None):
         print(f"time_guard: no usable baseline at {a.baseline} ({e}); nothing is compared", file=sys.stderr)
     cur = current(load_run(a.run))
     flags = compare(baseline, cur, t)
+    if a.newest and any(f["fails"] for f in flags):
+        speed = speeds(cur, (baseline or {}).get("classes") or {}, t.get("min_runs", 10))
+        flags = second_look(flags, speed, read_newest(flags, a.run, a.newest, t), t)
     code, line = verdict(flags, [x.strip() for x in a.labels.split(",") if x.strip()], t, a.enforce)
     text = markdown(baseline, cur, flags, line, t.get("min_runs", 10))
     sys.stdout.write(text)

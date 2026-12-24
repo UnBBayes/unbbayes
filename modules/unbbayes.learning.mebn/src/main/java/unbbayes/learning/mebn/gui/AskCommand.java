@@ -151,6 +151,9 @@ final class AskCommand implements AskProgram {
 			return new Reply(null, String.valueOf(e.getMessage()));
 		} catch (JSONException e) {
 			return new Reply(null, String.valueOf(e.getMessage()));
+		} catch (Throwable e) { // too little memory, for example: the page must not wait for ever
+			e.printStackTrace();
+			return new Reply(null, e.toString());
 		} finally {
 			if (in != null) {
 				for (File f : new File[] { new File(in, "known.json"), out(in), in }) {

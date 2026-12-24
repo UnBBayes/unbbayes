@@ -160,6 +160,31 @@ public class ConditionsKeptOrNotSavedTextModeTest {
 		assertSame(old, files(file.getParentFile()));
 	}
 
+	/**
+	 * PR-OWL 2, then a copy as UnBBayes' own .ubf, then PR-OWL 2 again over the first file. The copy takes the ontology from the
+	 * model, and the new one has the same address: the saver took it for the old one, and the file couldn't be opened.
+	 */
+	@Test
+	public void aCopyAsUbfDoesNotHarmTheNextSave() throws Exception {
+		for (boolean withCondition : new boolean[] {false, true}) {
+			if (withCondition) {
+				model.condition("Implies", implies(model.is(model.own, model.s), model.is(model.own, model.st)));
+			}
+			Map<String, String> before = formulas(model.mebn);
+			File file = new File(temporary.newFolder(), "My.ubf");
+			UbfIO io = io(); // a window keeps one for all its saves
+			io.saveMebn(file, model.mebn);
+			File copy = new File(temporary.newFolder(), "Copy.ubf");
+			UbfIO.getInstance().saveMebn(copy, model.mebn);
+			assertEquals(before, formulas(UbfIO.getInstance().loadMebn(copy)));
+			io.saveMebn(file, model.mebn);
+			MultiEntityBayesianNetwork opened = io().loadMebn(file);
+			assertEquals(before, formulas(opened));
+			assertEquals(2, opened.getMFragByName("Ship_MFrag").getOrdinaryVariableList().size());
+			assertEquals(3, opened.getMFragByName("Ship_MFrag").getResidentNodeList().size());
+		}
+	}
+
 	/** After a save that stopped, the user repairs the condition, and the same model is saved. */
 	@Test
 	public void aRepairedModelIsSaved() throws Exception {

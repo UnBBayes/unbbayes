@@ -60,7 +60,9 @@ Formats of the plug-ins (MEBN/PR-OWL, OOBN, MSBN) are listed at the [end of this
   that UnBBayes can ask you before an online model sees the network. It never has the file's name, its number of rows or a
   value. A format with no place for it, such as `.dne`, `.fg` or one of a plug-in, has it beside the network, in
   `<file>.provenance.json`: keep the two files together. UnBBayes keeps the note since version 4.53.0. Older versions open
-  these files, and lose the note when they save.
+  these files, and lose the note when they save. **The names of the columns stay in the note, also after you delete their
+  nodes.** Before you share a network, open its file, or the one beside it, in a text editor and search for
+  `FromFile`. Unpack a `.net.gz` first.
 
 ## Warnings when a file opens
 

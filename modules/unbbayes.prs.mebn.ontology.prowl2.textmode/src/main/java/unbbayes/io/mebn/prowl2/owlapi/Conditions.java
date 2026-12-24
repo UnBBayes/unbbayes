@@ -327,7 +327,8 @@ public final class Conditions {
 		return text.isEmpty() ? MISSING : text.replaceAll("\\( +", "(").replaceAll(" +\\)", ")");
 	}
 
-	private static String word(String key) {
+	/** @return a text of {@link ReadingWarningsResources} in the user's language */
+	static String word(String key) {
 		return ResourceController.newInstance().getBundle(ReadingWarningsResources.class.getName(), Locale.getDefault(),
 				Conditions.class.getClassLoader()).getString(key);
 	}

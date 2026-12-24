@@ -79,6 +79,25 @@
       ]
     },
     {
+      "name": "mebn",
+      "_comment": "Listed one by one, because docs/tutorials/mebn-*.md would also match the pages of mebn-learning. docs/developer/library.md stays with the site tag: it is a core page with a part on MEBN.",
+      "tag": "mebn-v1.24.0",
+      "tag_prefix": "mebn-v",
+      "pages": [
+        "docs/get-started/mebn-quick-start.md",
+        "docs/tutorials/mebn.md",
+        "docs/tutorials/mebn-api.md",
+        "docs/tutorials/prowl2.md",
+        "docs/tutorials/prowl2-api.md",
+        "docs/wiki/unbbayes-mebn-lpd-script.md",
+        "docs/pt/mebn-inicio-rapido.md",
+        "docs/pt/mebn.md",
+        "docs/pt/mebn-api.md",
+        "docs/pt/prowl2.md",
+        "docs/pt/prowl2-api.md"
+      ]
+    },
+    {
       "name": "mebn-learning",
       "_comment": "The mebn-learning 0.2.0 tutorials, headless and GUI, EN and PT (#2583). Their wording that says to clone the release's tag, and their row in docs/tutorials/index.md, came after the tag: docs-v4.51.0.1 carries them (#3097).",
       "tag": "docs-v4.51.0.1",

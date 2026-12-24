@@ -342,6 +342,11 @@ if [ -n "$PROMOTE" ]; then
         exit 1
       fi
     fi
+    # The second lock (#3696). A server that isn't told has v1 on, so only a plain "false" counts as off.
+    if ! signs_in "$promoted" && [ "$(setting "$promoted" UNBBAYES_WEB_API_V1_ENABLED)" != false ]; then
+      echo "refusing: tag \"$PROMOTE\" has REST v1 on and sign-in off, so anyone could use the API without an account. Make the preview again." >&2
+      exit 1
+    fi
   fi
   commit="$(info "$url" commit)"
   head="$(git rev-parse HEAD)"
@@ -470,13 +475,16 @@ if [ -n "$PREVIEW" ]; then
     origins="$(setting "$live" UNBBAYES_WEB_ALLOWED_ORIGINS | tr ',' '\n' | { grep -vF -- "---${service_url#https://}" || true; } | paste -sd, -)"
     set_to UNBBAYES_WEB_ALLOWED_ORIGINS "${origins:-$HOSTED_ORIGIN},$preview_url"
   fi
+  # REST v1 goes with sign-in (#3696, docs/design/rest-v1.md §7): API tokens work only there, and without accounts anyone could use
+  # it. Always written, never taken over from the live revision, because a server that isn't told has it on.
+  set_to UNBBAYES_WEB_API_V1_ENABLED "$([ -n "$signed_in" ] && echo true || echo false)"
   if [ -n "$signed_in" ]; then
     check_secrets
     secrets=(--update-secrets "$(sed 's/$/:latest/' <<< "$SIGN_IN_SECRETS" | paste -sd, -)")
-    echo "sign-in: ON, at $(tr '|' '\n' <<< "$updates" | sed -n 's/^UNBBAYES_WEB_AUTH_BASE_URL=//p')"
+    echo "sign-in and REST v1: ON, at $(tr '|' '\n' <<< "$updates" | sed -n 's/^UNBBAYES_WEB_AUTH_BASE_URL=//p')"
   else
     secrets=(--remove-secrets "$(sed 's/=.*//' <<< "$SIGN_IN_SECRETS" | paste -sd, -)")
-    echo "sign-in: off, as on the live service"
+    echo "sign-in: off, as on the live service, and REST v1 with it"
   fi
 elif [ "$modes" -eq 0 ]; then
   # Direct mode. The first deploy has no service yet; later it replaces every setting with service.yaml's.
