@@ -70,21 +70,32 @@ def fitted(obs, prior_sd=mixed.PRIOR_SD):
             "passed": holm({"not_worse_than_code": code["p"], "better_than_no_tools": none["p"]})}
 
 
-def report(lines, unanswered=None):
+def report(lines, unanswered=None, blocks=None):
     """H1 for one model: the main result, the same with each check, and what each test shows. `unanswered` is
-    {arm: [T1 item ids]} from reference.json: the questions a correct program cannot answer within the limits. The claim
-    against `no-tools` also needs the networks that fit its prompt; the other checks are reported beside the result. A
-    version that cannot be computed is {"not_computed": the reason} and counts as not shown."""
+    {arm: [T1 item ids]} from reference.json: the questions a correct program of that arm cannot answer within the limits.
+
+    Both tests are also computed without the questions that a correct pgmpy program cannot answer, taken out of every arm, so
+    that the arms stay paired. What another engine, such as ProbLog, cannot answer says nothing about `mcp` or `pgmpy-code`:
+    it is only taken out of that engine's own accuracy (`own_limits`).
+
+    The claim against `no-tools` also needs the networks that fit its prompt; the other checks are reported beside the
+    result. A version that cannot be computed is {"not_computed": the reason} and counts as not shown. All the model's
+    questions must have their lines (analysis_h2.all_in)."""
+    lines, unanswered = mixed.all_in(lines, blocks), unanswered or {}
     asked = {MAIN: (lines, {}), FIT: (results.on_networks_that_fit(lines), {}),
              "excluded runs as wrong": (lines, {"excluded_as_wrong": True}),
              "prior with a standard deviation of 5": (lines, {"prior_sd": mixed.WIDER_PRIOR_SD})}
-    if unanswered:
-        out = {i for items in unanswered.values() for i in items}
-        asked["without questions a correct program cannot answer"] = ([l for l in lines if l["item"] not in out], {})
-    mixed.one_model(lines)
+    out = set(unanswered.get("pgmpy-code", ()))
+    if out:
+        asked["without questions a correct pgmpy program cannot answer"] = ([l for l in lines if l["item"] not in out], {})
     for l in lines:
         mixed.check_line(l)                 # a line that is no result stops the report; it is not a missing check
     versions = {name: mixed.computed(h1, *args) for name, args in asked.items()}
     passed = {name: v.get("passed", dict.fromkeys(TESTS, False)) for name, v in versions.items()}
+    shares = {}
+    for (arm, _), o in mixed.observations(results.without_engine_limits(lines, unanswered)).items():
+        if unanswered.get(arm):
+            shares.setdefault(arm, []).append(o["share"])
     return {"versions": versions, "verdict": {test: mixed.judged({n: p[test] for n, p in passed.items()}) for test in TESTS},
+            "own_limits": {arm: {"n": len(s), "observed": sum(s) / len(s)} for arm, s in shares.items()},
             "h1_holds": all(passed[MAIN].values()) and passed[FIT]["better_than_no_tools"]}

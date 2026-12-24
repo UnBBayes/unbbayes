@@ -335,6 +335,15 @@ class Plan(unittest.TestCase):
             with self.assertRaisesRegex(runner.Stop, "210 questions"):
                 runner.check_block(2, ["T1"], local + [("openai", "gpt-x")], smoke=False)
 
+    def test_the_second_block_waits_for_the_first(self):
+        lines = [{"task": "T1", "arm": "mcp", "model_id": "m:1", "seed": seed, "item": item}
+                 for seed, _, item in runner.schedule(runner.item_ids("T1"), paid=False)]
+        runner.check_first_block(lines, "m:1", ["mcp"])
+        with self.assertRaisesRegex(runner.Stop, "mcp of m:1 still has 1 runs"):
+            runner.check_first_block(lines[1:], "m:1", ["mcp"])
+        with self.assertRaisesRegex(runner.Stop, "no-tools of m:1 still has 294 runs"):
+            runner.check_first_block(lines, "m:1", ["mcp", "no-tools"])
+
     def test_the_hours_decide_the_number_of_questions(self):
         self.assertEqual([runner.questions_allowed(h / 2, h) for h in (150, 151, 300, 301)], [420, 210, 210, None])
         lines = [{"class": c, "seconds": 100} for c in ("easy", "middle", "hard")]

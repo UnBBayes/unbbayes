@@ -1,7 +1,9 @@
 """Tests for H1's analysis (#2853) on made-up results over the real T1 questions. Needs numpy and scipy (pgmpy's).
 Run: (cd mcp/eval/r1 && python3 -m unittest -v test_analysis_h1)"""
 import unittest
+from unittest import mock
 
+import models
 import results
 import test_analysis_h2
 
@@ -60,7 +62,28 @@ class H1(unittest.TestCase):
         self.assertTrue(none_fit["versions"]["main"]["passed"]["not_worse_than_code"])
         self.assertFalse(none_fit["h1_holds"])
         r = analysis_h1.report(lines, {"pgmpy-code": [lines[0]["item"]]})
-        self.assertEqual(r["versions"]["without questions a correct program cannot answer"]["n"]["mcp"], 209)
+        self.assertEqual(r["versions"]["without questions a correct pgmpy program cannot answer"]["n"],
+                         {"no-tools": 209, "mcp": 209, "pgmpy-code": 209})
+
+    def test_what_problog_cannot_answer_says_nothing_about_mcp(self):
+        lines = made_up({"no-tools": 0.4, "mcp": 1.0, "pgmpy-code": 1.0, "problog": 0.3})
+        wide = sorted({l["item"] for l in lines if l["query_width"] >= 5})
+        r = analysis_h1.report(lines, {"problog": wide, "pgmpy-code": []})
+        self.assertEqual(r["verdict"], analysis_h1.report(lines)["verdict"])
+        self.assertEqual(set(r["verdict"].values()), {"shown"})
+        self.assertEqual({(v["n"]["mcp"], v["n"]["pgmpy-code"]) for v in r["versions"].values()}, {(210, 210)})
+        own = [l["correct"] for l in lines if l["arm"] == "problog" and l["item"] not in wide]
+        self.assertEqual(r["own_limits"], {"problog": {"n": len(own), "observed": sum(own) / len(own)}})
+
+    def test_no_report_before_a_models_last_run(self):
+        lines = made_up({"no-tools": 0.4, "mcp": 1.0, "pgmpy-code": 1.0})
+        with self.assertRaisesRegex(results.ResultError, "mcp has no line yet for 1 of its 210"):
+            analysis_h1.report([l for l in lines if (l["arm"], l["item"]) != ("mcp", lines[0]["item"])])
+        with mock.patch.dict(models.T1_BLOCKS_OF, {"made-up:1b": 2}):
+            for report in (analysis_h1.report, test_analysis_h2.analysis_h2.report):
+                with self.assertRaisesRegex(results.ResultError, "210 of its 420"):
+                    report(lines)
+            self.assertTrue(analysis_h1.report(lines, blocks=1)["h1_holds"])        # its second block was dropped
 
 
 if __name__ == "__main__":

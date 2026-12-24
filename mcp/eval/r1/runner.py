@@ -675,6 +675,8 @@ def run(args, log=print):
                 asking = [a for a in wanted[task] if a != "engine"]
                 if not asking:
                     continue
+                if args.block > 1 and not args.smoke:
+                    check_first_block(runner.existing(task), identity["model_id"], asking)
                 limit = args.max_output or models.MAX_OUTPUT_OF.get(task, models.MAX_OUTPUT)
 
                 def make(seed, temperature, cls=cls, name=name, limit=limit):
@@ -695,6 +697,15 @@ def check_block(block, tasks, chosen, smoke):
     for provider, name in chosen:
         if not smoke and models.T1_BLOCKS_OF.get(name, 1) < block:
             raise Stop("%s has 210 questions, not 420: models.T1_BLOCKS_OF says which models have the second block" % name)
+
+
+def check_first_block(lines, model_id, names):
+    """The second block of T1 starts when every run of the first one has its line, in the same arms."""
+    there = {line_key(l) for l in lines}
+    for arm in names:
+        missing = sum(("T1", arm, model_id, seed, item) not in there for seed, _, item in schedule(item_ids("T1"), paid=False))
+        if missing:
+            raise Stop("the first block comes first: %s of %s still has %d runs without a line" % (arm, model_id, missing))
 
 
 def check_comparable(wanted, chosen):
@@ -779,7 +790,7 @@ def timing(args, log=print):
                 with open(path, "a") as f:
                     f.write(json.dumps(line) + "\n")
                 log("%s %s, %s: %.0f s, %d tokens written%s" % (name, arm, line["class"], line["seconds"], line["output_tokens"],
-                                                                 "" if line["finished"] else ", cut off"))
+                                                                 "" if line["finished"] else ", over a limit of the context or the reply"))
             if todo:
                 model.unload()                      # the next model needs the memory
             mine = [l for l in lines if l["model_id"] == name and l["model_digest"] == digest]
