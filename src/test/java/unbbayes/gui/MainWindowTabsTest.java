@@ -16,10 +16,13 @@ import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
 import java.io.File;
 import java.util.Arrays;
+import java.util.ResourceBundle;
 
 import javax.swing.JFrame;
 import javax.swing.JInternalFrame;
 import javax.swing.JLayeredPane;
+import javax.swing.JMenuBar;
+import javax.swing.JMenuItem;
 import javax.swing.JOptionPane;
 import javax.swing.JViewport;
 import javax.swing.LookAndFeel;
@@ -140,6 +143,51 @@ public class MainWindowTabsTest {
 		});
 	}
 
+	private static JMenuItem item(JMenuBar bar, String word) {
+		for (int i = 0; i < bar.getMenuCount(); i++) {
+			for (Component c : bar.getMenu(i).getMenuComponents()) {
+				if (c instanceof JMenuItem && word.equals(((JMenuItem) c).getText())) {
+					return (JMenuItem) c;
+				}
+			}
+		}
+		return null;
+	}
+
+	@Test
+	public void theWindowMenuTilesAndGoesBackToTabs() throws Throwable {
+		open("new");
+		ResourceBundle words = ResourceBundle.getBundle(unbbayes.gui.resources.GuiResources.class.getName());
+		String[] keys = { "windowTileItem", "cascadeItem", "windowTabsItem" };
+		JMenuItem[] items = new JMenuItem[3];
+		EdtTestSupport.runOnEdt(() -> {
+			for (int i = 0; i < 3; i++) {
+				items[i] = item(frame.getJMenuBar(), words.getString(keys[i]));
+			}
+			assertNull(item(frame.getJMenuBar(), words.getString("tileItem")));
+			assertTrue(items[2].isSelected());
+			items[0].doClick();
+		});
+		EdtTestSupport.settle();
+		EdtTestSupport.runOnEdt(() -> {
+			assertTrue(items[0].isSelected());
+			assertFalse(first.getBounds().intersects(second.getBounds()));
+			assertSame(second, frame.getSelectedWindow());
+			items[1].doClick();
+		});
+		EdtTestSupport.settle();
+		EdtTestSupport.runOnEdt(() -> {
+			assertTrue(items[1].isSelected());
+			assertTrue(first.getBounds().intersects(second.getBounds()));
+			items[2].doClick();
+		});
+		EdtTestSupport.settle();
+		EdtTestSupport.runOnEdt(() -> {
+			assertTrue(items[2].isSelected());
+			assertEquals(frame.getDesktop().getSize(), first.getSize());
+		});
+	}
+
 	/** Plug-ins ask this way, for example Data Mining. The tabs used to take the selection back at once. */
 	@Test
 	public void aQuestionInsideTheDesktopKeepsTheSelectionUntilItIsAnswered() throws Throwable {
@@ -168,6 +216,10 @@ public class MainWindowTabsTest {
 		open("classic");
 		EdtTestSupport.runOnEdt(() -> {
 			assertNull(tabsIn(frame.getContentPane()));
+			for (String key : Arrays.asList("cascadeItem", "tileItem", "tileHorizontallyItem")) {
+				assertNotNull(key, item(frame.getJMenuBar(),
+						ResourceBundle.getBundle(unbbayes.gui.resources.GuiResources.class.getName()).getString(key)));
+			}
 			assertTrue(frame.getDesktop().getParent() instanceof JViewport);
 			assertFalse(fromTheTabs(frame.getDesktop().getListeners(ContainerListener.class)));
 			for (NetworkWindow window : Arrays.asList(first, second)) {

@@ -11,17 +11,22 @@ import java.awt.Component;
 import java.awt.Container;
 import java.awt.Rectangle;
 import java.awt.event.KeyEvent;
+import java.awt.event.MouseEvent;
 import java.beans.PropertyVetoException;
+import java.io.File;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.ListResourceBundle;
+import java.util.Map;
 import java.util.ResourceBundle;
 import java.util.Set;
 
 import javax.accessibility.AccessibleRole;
 import javax.swing.JInternalFrame;
+import javax.swing.JLabel;
 import javax.swing.JLayeredPane;
 import javax.swing.JMenuItem;
 import javax.swing.JPopupMenu;
@@ -47,6 +52,7 @@ public class WindowTabsTest {
 	private MDIDesktopPane desktop;
 	private WindowTabs tabs;
 	private boolean showing = true;
+	private final Map<JInternalFrame, File> files = new HashMap<JInternalFrame, File>();
 	private final Set<JInternalFrame> unsaved = new HashSet<JInternalFrame>();
 
 	private interface Step {
@@ -77,7 +83,7 @@ public class WindowTabsTest {
 		step(() -> {
 			UIManager.setLookAndFeel(new FlatLightLaf());
 			desktop = new MDIDesktopPane();
-			tabs = new WindowTabs(desktop, JInternalFrame::getTitle, unsaved::contains, WORDS);
+			tabs = new WindowTabs(desktop, JInternalFrame::getTitle, files::get, unsaved::contains, WORDS);
 			resize(800, 600);
 		});
 	}
@@ -355,7 +361,7 @@ public class WindowTabsTest {
 			tabs = new WindowTabs(desktop, frame -> {
 				asked[0]++;
 				return frame.getTitle();
-			}, unsaved::contains, WORDS);
+			}, files::get, unsaved::contains, WORDS);
 			resize(800, 600);
 		});
 		open("a.net");
@@ -376,10 +382,230 @@ public class WindowTabsTest {
 		assertEquals(name, tab(0).getAccessibleContext().getAccessibleName());
 	}
 
+	private JInternalFrame open(String title, String file) throws Exception {
+		JInternalFrame frame = open(title);
+		files.put(frame, file == null ? null : new File(file));
+		step(() -> frame.setTitle(title + " ")); // the files are read with the next change
+		step(() -> frame.setTitle(title));
+		return frame;
+	}
+
+	private void arrange(WindowTabs.Arrangement arrangement) throws Exception {
+		step(() -> tabs.arrange(arrangement));
+	}
+
+	/** @return the title that stands on the desktop above a tile's frame, or null */
+	private Container tileTitle(JInternalFrame frame) {
+		for (Component c : desktop.getComponents()) {
+			if (!(c instanceof JInternalFrame) && c.getX() == frame.getX() && c.getY() + c.getHeight() == frame.getY()) {
+				return (Container) c;
+			}
+		}
+		return null;
+	}
+
+	/** @return a frame with the title above it */
+	private Rectangle tile(JInternalFrame frame) {
+		assertEquals(tileTitle(frame).getWidth(), frame.getWidth());
+		return frame.getBounds().union(tileTitle(frame).getBounds());
+	}
+
+	private void clickTitle(JInternalFrame frame, int times) {
+		Component title = tileTitle(frame);
+		for (int id : new int[] { MouseEvent.MOUSE_PRESSED, MouseEvent.MOUSE_RELEASED, MouseEvent.MOUSE_CLICKED }) {
+			title.dispatchEvent(new MouseEvent(title, id, 0, MouseEvent.BUTTON1_MASK, 5, 5, times, false, MouseEvent.BUTTON1));
+		}
+	}
+
+	private static Component titleBar(JInternalFrame frame) {
+		return ((BasicInternalFrameUI) frame.getUI()).getNorthPane();
+	}
+
+	@Test
+	public void aTilesTitleHasItsNameAndCrossAndTheFramesContentIsLeftAlone() throws Exception {
+		JInternalFrame a = open("a.net"), b = open("b.net");
+		arrange(WindowTabs.Arrangement.TILE);
+		JLabel name = (JLabel) tileTitle(a).getComponent(0);
+		assertEquals("a.net", name.getText());
+		assertTrue(name.getWidth() > name.getPreferredSize().width && name.getHeight() > 0);
+		assertFalse("bold only for the selected one", name.getFont().isBold());
+		assertTrue(((JLabel) tileTitle(b).getComponent(0)).getFont().isBold());
+		for (WindowTabs.Arrangement each : new WindowTabs.Arrangement[] { WindowTabs.Arrangement.TILE,
+				WindowTabs.Arrangement.CASCADE, WindowTabs.Arrangement.TABS }) {
+			arrange(each);
+			assertEquals("nothing is added to it", 1, a.getContentPane().getComponentCount());
+		}
+		assertEquals("the titles go away", 2, desktop.getComponentCount());
+		arrange(WindowTabs.Arrangement.TILE);
+		PartButton cross = (PartButton) tileTitle(a).getComponent(1);
+		assertEquals("Close a.net", cross.getAccessibleContext().getAccessibleName());
+		step(cross::doClick);
+		assertTrue(a.isClosed());
+		assertEquals("its title goes too", 1, desktop.getComponentCount());
+	}
+
+	@Test
+	public void tilesStandInTheOrderOfTheTabsAndFillTheDesktop() throws Exception {
+		List<JInternalFrame> all = new ArrayList<JInternalFrame>(Arrays.asList(open("a.net"), open("b.net")));
+		step(() -> all.get(0).setSelected(true));
+		arrange(WindowTabs.Arrangement.TILE);
+		int width = desktop.getWidth(), height = desktop.getHeight();
+		assertEquals(new Rectangle(0, 0, width / 2, height), tile(all.get(0)));
+		assertEquals(new Rectangle(width / 2, 0, width - width / 2, height), tile(all.get(1)));
+		assertFalse(all.get(0).isMaximum());
+		assertSame("the shown one stays selected", all.get(0), desktop.getSelectedFrame());
+		all.add(open("c.net"));
+		assertEquals("one that opens gets a tile", new Rectangle(0, 0, width / 3, height), tile(all.get(0)));
+		all.add(open("d.net"));
+		all.add(open("e.net"));
+		int area = 0;
+		for (JInternalFrame one : all) {
+			area += tile(one).width * tile(one).height;
+			for (JInternalFrame other : all) {
+				assertTrue(one == other || !tile(one).intersects(tile(other)));
+			}
+		}
+		assertEquals("no gap", width * height, area);
+		step(() -> all.get(1).setBounds(3, 3, 50, 50));
+		step(() -> all.get(2).setMaximum(true));
+		step(() -> all.get(3).setIcon(true));
+		assertFalse(all.get(2).isMaximum() || all.get(3).isIcon());
+		assertFalse(all.get(1).getBounds().intersects(all.get(0).getBounds()));
+		assertEquals(WindowTabs.Arrangement.TILE, tabs.getArrangement());
+	}
+
+	@Test
+	public void aTilesTitleSelectsItAndADoubleClickGoesBackToTheTabs() throws Exception {
+		JInternalFrame a = open("a.net"), b = open("b.net");
+		arrange(WindowTabs.Arrangement.TILE);
+		step(() -> clickTitle(a, 1));
+		assertSame(a, desktop.getSelectedFrame());
+		assertEquals(WindowTabs.Arrangement.TILE, tabs.getArrangement());
+		step(() -> clickTitle(a, 2));
+		assertEquals(WindowTabs.Arrangement.TABS, tabs.getArrangement());
+		assertSame(a, desktop.getSelectedFrame());
+		assertFills(a);
+		assertFills(b);
+	}
+
+	@Test
+	public void theLastTileFillsTheDesktopAgain() throws Exception {
+		JInternalFrame a = open("a.net"), b = open("b.net");
+		arrange(WindowTabs.Arrangement.TILE);
+		step(() -> assertTrue(tabs.isKey(key(KeyEvent.VK_W, KeyEvent.META_MASK), KeyEvent.META_MASK)));
+		assertTrue(b.isClosed());
+		assertFills(a);
+		assertEquals(WindowTabs.Arrangement.TABS, tabs.getArrangement());
+		arrange(WindowTabs.Arrangement.TILE);
+		assertEquals("one window has nothing beside it", WindowTabs.Arrangement.TABS, tabs.getArrangement());
+	}
+
+	@Test
+	public void aCascadeHasTheThemesTitleBarsAndTheUserMovesItsWindows() throws Exception {
+		JInternalFrame a = open("a.net"), b = open("b.net");
+		arrange(WindowTabs.Arrangement.TILE);
+		arrange(WindowTabs.Arrangement.CASCADE);
+		for (JInternalFrame frame : Arrays.asList(a, b)) {
+			assertNotNull(titleBar(frame));
+			assertFalse(frame.isMaximum());
+			assertTrue("a border to resize it", frame.getInsets().left > 0);
+			assertTrue(new Rectangle(desktop.getSize()).contains(frame.getBounds()));
+		}
+		assertTrue("the one in front is lower", b.getY() > a.getY());
+		step(() -> a.setBounds(40, 50, 300, 200));
+		assertEquals(new Rectangle(40, 50, 300, 200), a.getBounds());
+		step(() -> a.setLocation(5000, 5000));
+		assertTrue("its title bar stays inside", a.getX() < desktop.getWidth() && a.getY() < desktop.getHeight());
+		step(() -> b.setMaximum(true));
+		assertEquals("maximising one is the way back", WindowTabs.Arrangement.TABS, tabs.getArrangement());
+		assertSame(b, desktop.getSelectedFrame());
+		assertFills(a);
+		assertFills(b);
+	}
+
+	@Test
+	public void aMinimizedWindowOfACascadeComesBackWithItsTab() throws Exception {
+		JInternalFrame a = open("a.net");
+		open("b.net");
+		arrange(WindowTabs.Arrangement.CASCADE);
+		step(() -> a.setIcon(true));
+		assertTrue(a.isIcon());
+		assertEquals(Arrays.asList("a.net", "b.net"), tabs.names());
+		step(() -> tab(0).doClick());
+		assertFalse(a.isIcon());
+		assertSame(a, desktop.getSelectedFrame());
+	}
+
+	@Test
+	public void theArrangementStaysWhenTheThemeOrTheSizeChanges() throws Exception {
+		JInternalFrame a = open("a.net"), b = open("b.net");
+		arrange(WindowTabs.Arrangement.TILE);
+		step(() -> {
+			UIManager.setLookAndFeel(new FlatDarkLaf());
+			SwingUtilities.updateComponentTreeUI(tabs);
+			resize(600, 400);
+		});
+		assertEquals(desktop.getWidth(), a.getWidth() + b.getWidth());
+		assertNull(titleBar(b));
+		assertNotNull(tileTitle(b));
+		arrange(WindowTabs.Arrangement.CASCADE);
+		step(() -> {
+			UIManager.setLookAndFeel(new FlatLightLaf());
+			SwingUtilities.updateComponentTreeUI(tabs);
+			resize(500, 300);
+		});
+		assertNotNull(titleBar(b));
+		assertEquals(WindowTabs.Arrangement.CASCADE, tabs.getArrangement());
+		arrange(WindowTabs.Arrangement.TABS);
+		assertFills(a);
+		assertFills(b);
+	}
+
+	@Test
+	public void aDialogInsideTheDesktopIsNoTile() throws Exception {
+		open("a.net");
+		open("b.net");
+		JInternalFrame dialog = new JInternalFrame("Question");
+		step(() -> {
+			desktop.add(dialog);
+			desktop.setLayer(dialog, JLayeredPane.MODAL_LAYER);
+			dialog.setBounds(10, 20, 100, 50);
+		});
+		arrange(WindowTabs.Arrangement.TILE);
+		arrange(WindowTabs.Arrangement.CASCADE);
+		assertEquals(new Rectangle(10, 20, 100, 50), dialog.getBounds());
+	}
+
+	@Test
+	public void theFolderTellsFilesWithTheSameNameApart() throws Exception {
+		open("asia.net", "/home/me/examples/asia.net");
+		open("fire.net", "/home/me/examples/fire.net");
+		assertEquals(Arrays.asList("asia.net", "fire.net"), tabs.names());
+		JInternalFrame second = open("asia.net", "/home/me/Downloads/asia.net");
+		assertEquals(Arrays.asList("asia.net \u2014 examples", "fire.net", "asia.net \u2014 Downloads"), tabs.names());
+		assertEquals("asia.net \u2014 examples", tab(0).getText());
+		step(() -> second.dispose());
+		assertEquals(Arrays.asList("asia.net", "fire.net"), tabs.names());
+	}
+
+	@Test
+	public void foldersWithTheSameNameShowTheOneAboveAndTheSameFileTwiceShowsNone() throws Exception {
+		String dash = "asia.net \u2014 ", slash = File.separator;
+		open("asia.net", "/one/net/asia.net");
+		open("asia.net", "/two/net/asia.net");
+		open("asia.net", null);
+		assertEquals(Arrays.asList(dash + "one" + slash + "net", dash + "two" + slash + "net", "asia.net"), tabs.names());
+		JInternalFrame a = open("b.net", "/one/b.net");
+		open("b.net", "/one/b.net");
+		assertEquals(Arrays.asList("b.net", "b.net"), tabs.names().subList(3, 5));
+		assertFalse(a.isClosed());
+	}
+
 	@Test
 	public void theWordsAreInBothLanguages() {
 		ListResourceBundle portuguese = new unbbayes.gui.resources.GuiResources_pt();
-		for (String key : Arrays.asList("windowTabs", "windowTabNoName", "windowTabUnsaved", "windowTabClose")) {
+		for (String key : Arrays.asList("windowTabs", "windowTabNoName", "windowTabUnsaved", "windowTabClose",
+				"windowTileItem", "windowTabsItem")) {
 			assertFalse(key, WORDS.getString(key).equals(portuguese.getString(key)));
 		}
 	}
