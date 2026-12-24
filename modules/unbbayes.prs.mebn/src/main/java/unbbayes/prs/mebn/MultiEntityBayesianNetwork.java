@@ -76,6 +76,9 @@ public class MultiEntityBayesianNetwork extends Network {
     /** This is lazily instantiated at {@link #getGeneratedSSBNs()} */
 	private Set<SSBN> generatedSSBNs = null;
 
+	/** What the model held when it was opened, created or last saved; null while nobody asked to know its changes. */
+	private transient MTheoryContent savedContent;
+
     /**
 	 * Contructs a new MEBN with empty mFrag's lists.
 	 * @param name The name of the MEBN.
@@ -101,6 +104,51 @@ public class MultiEntityBayesianNetwork extends Network {
 		}
 	}
 	
+	/*------------------------ Unsaved changes ------------------------------*/
+
+	/**
+	 * Takes the model as it is now as the one without unsaved changes, unless that is known already. An editor calls it when it
+	 * opens a model. A second editor of the same model changes nothing here, so changes stay unsaved when a model moves
+	 * from one window to another (#3068).
+	 */
+	public void startTrackingChanges() {
+		if (savedContent == null) {
+			savedContent = contentNow();
+		}
+	}
+
+	/**
+	 * Call after the model was written to a file, if that worked. The file formats do it in
+	 * {@link unbbayes.io.BaseIO#save(java.io.File, unbbayes.prs.Graph)}.
+	 * <p>
+	 * An .owl file doesn't keep where the nodes are drawn, and it still counts as saved: the main window can't say why it would
+	 * ask again.
+	 */
+	public void markSaved() {
+		savedContent = contentNow();
+	}
+
+	/**
+	 * Whether closing would lose something the user changed: it compares what the files keep of the model with how it was when it
+	 * was opened, created or last saved. Findings, the knowledge base and generated networks don't count, because those files
+	 * don't have them.
+	 *
+	 * @return true if there are unsaved changes; false if there are none or nobody called {@link #startTrackingChanges()}
+	 */
+	public boolean hasUnsavedChanges() {
+		return savedContent != null && !contentNow().equals(savedContent);
+	}
+
+	/** @return what the model holds; a model that can't be read counts as changed, so that nothing is lost silently */
+	private MTheoryContent contentNow() {
+		try {
+			return MTheoryContent.of(this);
+		} catch (RuntimeException e) {
+			Debug.println(getClass(), "Could not read the model to tell its changes", e);
+			return MTheoryContent.unknown();
+		}
+	}
+
 	/*------------------------ Names of objects in this MTheory ------------*/
 	public Set<String> getNamesUsed(){
 		return namesUsed; 

@@ -53,7 +53,6 @@ import unbbayes.draw.UShape;
 import unbbayes.gui.mebn.MEBNNetworkWindow;
 import unbbayes.gui.mebn.MTheoryGraphPane;
 import unbbayes.gui.mebn.MTheoryViewPane;
-import unbbayes.gui.mebn.OptionsDialog;
 import unbbayes.gui.mebn.cpt.CPTFrame;
 import unbbayes.gui.mebn.cpt.CPTFrameFactory;
 import unbbayes.gui.mebn.editor.resources.Resources;
@@ -429,6 +428,38 @@ public class MEBNEditorTest {
 		});
 	}
 
+	/** Side bar and canvas: a no deletes nothing, and the question names the formulas that would be left without the node (#3245). */
+	@Test
+	public void deletingANodeThatAFormulaNamesAsksFirst() throws Exception {
+		open(1280);
+		MFrag data = mfrag("StarshipData_MFrag");
+		ResidentNode zone = starTrek.getDomainResidentNode("StarshipZone");
+		List<String> asked = new ArrayList<>();
+		on(() -> {
+			editor.setConfirm(question -> !asked.add(question));
+			choose(zone, "menuDelete");
+			assertEquals(asked.toString(), 1, asked.size());
+			assertTrue(asked.get(0), asked.get(0).contains("StarshipZone") && asked.get(0).contains("Starship_MFrag"));
+			choose(data, "menuDelete");
+			assertEquals("one question for the MFrag, with the formulas in it", 2, asked.size());
+			assertTrue(asked.get(1), asked.get(1).contains("StarshipData_MFrag and all its nodes")
+					&& asked.get(1).contains("StarshipZone"));
+			assertEquals("a line is a label", asked.get(1).split("\n").length,
+					((JComponent) editor.question(asked.get(1), "Delete").getMessage()).getComponentCount());
+			editor.getController().getModelController().getModel().setCurrentMFrag(data);
+			editor.getCanvas().resetGraph();
+			editor.getCanvas().getNodeUShape(zone).setState(unbbayes.draw.UShape.STATE_SELECTED, null);
+			editor.getCanvas().DeleteSelectedShape();
+			assertEquals("the Delete key asks too", 3, asked.size());
+			assertTrue(data.getResidentNodeList().contains(zone));
+			assertNotNull("its shape stays", editor.getCanvas().getNodeUShape(zone));
+			editor.setConfirm(question -> true);
+			editor.getCanvas().DeleteSelectedShape();
+			assertFalse(data.getResidentNodeList().contains(zone));
+			assertNull(editor.getCanvas().getNodeUShape(zone));
+		});
+	}
+
 	@Test
 	public void theModelAnMFragAndAResidentNodeAreRenamedInTheTree() throws Exception {
 		open(1280);
@@ -615,19 +646,20 @@ public class MEBNEditorTest {
 	}
 
 	@Test
-	public void moreOpensTheClassicOptionsForThisModel() throws Exception {
+	public void moreOpensTheOptionsForThisModel() throws Exception {
 		open(1280);
 		on(() -> assertEquals(Arrays.asList("savePicture", "options"), names(editor.moreMenu())));
-		OptionsDialog[] options = new OptionsDialog[1];
+		OptionsWindow[] options = new OptionsWindow[1];
 		on(() -> {
-			options[0] = editor.getClassicViews().options();
+			options[0] = editor.getClassicViews().options(new Words(Locale.ENGLISH), editor.getPlugins());
 			options[0].setFocusableWindowState(false);
 			options[0].setModal(false); // or this step would wait for a person
 			((AbstractButton) find(editor.moreMenu(), "options")).doClick();
 		});
 		on(() -> {
 			assertTrue(options[0].isShowing());
-			assertSame(editor.getController().getModelController(), options[0].getController().getModelController());
+			assertSame("the plug-ins are the same, so it is the same window", options[0],
+					editor.getClassicViews().options(new Words(Locale.ENGLISH), editor.getPlugins()));
 			options[0].dispose();
 			// what is chosen there is the new editor's
 			LaskeySSBNGenerator chosen = new LaskeySSBNGenerator(new LaskeyAlgorithmParameters());

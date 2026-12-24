@@ -374,14 +374,17 @@ public class EvidenceTest {
 					names.add(item.getName());
 				}
 			}
-			assertEquals(Arrays.asList("chooseKnowledgeBase"), names);
+			assertEquals("what was added here can still be cleared", Arrays.asList("clearEvidence", "chooseKnowledgeBase"), names);
+			menu.clear();
+			assertEquals(Arrays.asList("Clear the evidence and entities added here? The triplestore isn't changed. "
+					+ "This can't be undone."), asked);
 			assertEquals("Triplestore: connected\nhttp://localhost/repository",
 					menu.menu().getAccessibleContext().getAccessibleDescription());
 		});
 	}
 
 	/** An editor whose knowledge base is only read. */
-	private static class Host implements KnowledgeBaseMenu.Host, KnowledgeBaseSection {
+	private class Host implements KnowledgeBaseMenu.Host, KnowledgeBaseSection {
 
 		@Override
 		public KnowledgeBaseSection section() {
@@ -423,6 +426,7 @@ public class EvidenceTest {
 
 		@Override
 		public boolean confirm(String question, String action) {
+			asked.add(question);
 			return false;
 		}
 

@@ -24,8 +24,8 @@ public interface KnowledgeBaseSection {
 	List<String> getDetails(KnowledgeBase knowledgeBase);
 
 	/**
-	 * @return whether the menu has what is loaded and the items that load, save and clear evidence; false for a knowledge base that
-	 *         doesn't support them, such as a triplestore, whose own tools do that
+	 * @return whether the menu has what is loaded and the items that load and save evidence; false for a knowledge base that doesn't
+	 *         support them, such as a triplestore, whose own tools do that. The item that clears what was added in the editor stays.
 	 */
 	default boolean canLoadAndSave(KnowledgeBase knowledgeBase) {
 		return true;

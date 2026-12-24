@@ -263,6 +263,17 @@ public class EntityTreeTest {
 		on(() -> assertEquals(Arrays.asList("ST0", "ST1", "ST2", "ST3", "ST4", "ST5", "ST6"), names("Starship")));
 	}
 
+	/** PowerLoom doesn't see capitals: with the types Aa and aa, each had the other's entities too. */
+	@Test
+	public void twoTypesNeedMoreThanOtherCapitals() throws Exception {
+		on(() -> {
+			Entities entities = new Entities(editor.getController().getModelController(), new Words(Locale.ENGLISH));
+			assertEquals(new Words(Locale.ENGLISH).get("nameTaken", "timestep"), entities.rename(type("Starship"), "timestep"));
+			assertNull("the capitals of its own name", entities.rename(type("Starship"), "StarShip"));
+			assertEquals("StarShip", type("StarShip").getName());
+		});
+	}
+
 	@Test
 	public void aTypeAddedUnderAnotherIsShownUnderIt() throws Exception {
 		ObjectEntity ship = type("Starship");

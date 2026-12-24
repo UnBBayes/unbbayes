@@ -81,19 +81,18 @@ class KnowledgeBaseMenu {
 		menu.setName("knowledgeBaseMenu");
 		KnowledgeBase used = commands.getKnowledgeBaseInUse();
 		KnowledgeBaseSection section = host.section();
-		boolean loads = true;
 		if (section != null) {
 			try {
 				addLine(menu, section.getTitle(used), Font.BOLD, false);
 				for (String detail : section.getDetails(used)) {
 					addLine(menu, detail, Font.PLAIN, true);
 				}
-				loads = section.canLoadAndSave(used);
 			} catch (RuntimeException | LinkageError e) {
 				host.failed(e);
 			}
 			menu.addSeparator();
 		}
+		boolean loads = loadsAndSaves();
 		if (loads) {
 			addLine(menu, whatIsLoaded(), Font.BOLD, false);
 			if (!loaded.isEmpty()) {
@@ -102,11 +101,23 @@ class KnowledgeBaseMenu {
 			menu.addSeparator();
 			item(menu, "loadEvidence", hasFiles(used, true) ? "loadEvidence" : "loadEvidenceNoFile", this::load);
 			item(menu, "saveEvidence", hasFiles(used, false) ? "saveEvidence" : "saveEvidenceNoFile", this::save);
-			item(menu, "clearEvidence", "clearEvidence", this::clear).setEnabled(entities.count() + evidence.count() > 0);
-			menu.addSeparator();
 		}
+		// not only with files: what was added in the editor is cleared too
+		item(menu, "clearEvidence", "clearEvidence", this::clear).setEnabled(entities.count() + evidence.count() > 0);
+		menu.addSeparator();
 		item(menu, "chooseKnowledgeBase", "chooseKnowledgeBase", host::showOptions);
 		return menu;
+	}
+
+	/** @return whether evidence is loaded and saved here; false if it stays where it is, as in a triplestore */
+	private boolean loadsAndSaves() {
+		KnowledgeBaseSection section = host.section();
+		try {
+			return section == null || section.canLoadAndSave(commands.getKnowledgeBaseInUse());
+		} catch (RuntimeException | LinkageError e) {
+			host.failed(e);
+			return true;
+		}
 	}
 
 	private static boolean hasFiles(KnowledgeBase used, boolean toLoad) {
@@ -224,7 +235,7 @@ class KnowledgeBaseMenu {
 	}
 
 	void clear() {
-		if (host.confirm(words.get("clearQuestion"), words.get("clear"))) {
+		if (host.confirm(words.get(loadsAndSaves() ? "clearQuestion" : "clearQuestionTriplestore"), words.get("clear"))) {
 			work("clearFailed", () -> {
 				commands.clearFindings();
 				loaded.clear();

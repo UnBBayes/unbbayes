@@ -37,6 +37,11 @@ class BearerRequests extends OncePerRequestFilter {
 				&& (authorization.length() == SCHEME.length() || authorization.charAt(SCHEME.length()) == ' ');
 	}
 
+	/** The token a {@link #isBearer} request presents; empty if there is nothing after the scheme. */
+	static String token(HttpServletRequest request) {
+		return request.getHeader(HttpHeaders.AUTHORIZATION).substring(SCHEME.length()).strip();
+	}
+
 	@Override
 	protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
 			throws ServletException, IOException {

@@ -1,6 +1,7 @@
 package unbbayes.gui.mebn.editor;
 
 import java.net.URL;
+import java.text.Collator;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
@@ -11,6 +12,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Function;
 
 import javax.swing.Icon;
 
@@ -60,6 +62,30 @@ class EditorPlugins {
 			this.icon = icon;
 			this.code = code;
 			this.nodeClass = nodeClass;
+		}
+	}
+
+	/** An algorithm or a knowledge base that a plug-in adds. The classic editor reads the same extensions. */
+	static class Engine<B, P> {
+		/** The plug-in's id and the extension's. */
+		final String id;
+		/** In the user's language, if the plug-in has a translation; null for the name that the builder gives. */
+		final String name;
+		/** The name in the descriptor; the builder gets it, and may give another one. */
+		final String nameInDescriptor;
+		/** One line that says what it does; null for none. */
+		final String line;
+		final B builder;
+		/** Makes the panel with its settings; null for none. */
+		final P settings;
+
+		Engine(String id, String name, String nameInDescriptor, String line, B builder, P settings) {
+			this.id = id;
+			this.name = name;
+			this.nameInDescriptor = nameInDescriptor;
+			this.line = line;
+			this.builder = builder;
+			this.settings = settings;
 		}
 	}
 
@@ -147,6 +173,41 @@ class EditorPlugins {
 			}
 		}
 		return Collections.unmodifiableList(found);
+	}
+
+	/**
+	 * Makes what the plug-ins add to one of the classic points for algorithms and knowledge bases. The name and the line in
+	 * the user's language come from the plug-in's texts ({@link PluginTexts}), so a plug-in can have them and still work with
+	 * an older MEBN plug-in.
+	 *
+	 * @param point    the extension point
+	 * @param builder  the type of its <code>class</code>
+	 * @param settings the type of its <code>optionPanel</code>
+	 * @return new objects each time; one that fails to load is left out
+	 */
+	<B, P> List<Engine<B, P>> engines(String point, Class<B> builder, Class<P> settings) {
+		List<Engine<B, P>> found = new ArrayList<Engine<B, P>>();
+		for (Extension extension : extensionsOf(point)) {
+			try {
+				ClassLoader loader = activate(extension);
+				String plugin = extension.getDeclaringPluginDescriptor().getId();
+				String panel = trimmed(value(extension, "optionPanel"));
+				found.add(new Engine<B, P>(plugin + "." + extension.getId(),
+						PluginTexts.text(loader, plugin, extension.getId(), PluginTexts.NAME, null, locale),
+						value(extension, "name"),
+						trimmed(PluginTexts.text(loader, plugin, extension.getId(), PluginTexts.DESCRIPTION, null, locale)),
+						builder.cast(loader.loadClass(value(extension, "class")).getDeclaredConstructor().newInstance()),
+						panel == null ? null : settings.cast(loader.loadClass(panel).getDeclaredConstructor().newInstance())));
+			} catch (Exception | LinkageError e) {
+				failed(extension, e);
+			}
+		}
+		return found;
+	}
+
+	/** Sorts by name as the user's language does. */
+	<T> void sortByName(List<T> list, Function<T, String> name) {
+		list.sort(Comparator.comparing(name, Collator.getInstance(locale)));
 	}
 
 	/** The extensions of one of MEBN's points, in an order that is the same each time. */

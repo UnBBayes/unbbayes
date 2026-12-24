@@ -10,6 +10,7 @@ import java.awt.geom.Arc2D;
 import java.awt.geom.Ellipse2D;
 import java.awt.geom.Line2D;
 
+import javax.swing.BorderFactory;
 import javax.swing.Icon;
 import javax.swing.JButton;
 import javax.swing.JLabel;
@@ -36,7 +37,7 @@ final class Look {
 		area.setEditable(false);
 		area.setFocusable(false);
 		area.setOpaque(false);
-		area.setBorder(null);
+		area.setBorder(BorderFactory.createEmptyBorder()); // with none, a change of the theme would put its own
 		return area;
 	}
 

@@ -325,10 +325,10 @@ def test_the_report_shows_worlds_answered_not_answered_and_the_infinite_rows_bef
     assert "| 2 of 2: 0.200 / - / 0.500 | 0 of 2: not answered | 1 of 2: 1.000 / 1.000 / 0.100 |" in text
     assert "| t = s | mechanical | 2 / 6 | 0 / 0.500 (finite) | not answered | 0 / 0.100 (finite) |" in text
     assert (
-        "| t = s | mechanical | reference | not answered (evidence of probability 0 in float32): 1 of 2 | 1 | 5 / 0 |"
+        "| t = s | mechanical | reference | not answered (evidence of probability 0 in float32): 1 of 2 | 1 | 0 | 5 / 0 |"
         in text
     )
-    assert "| t = s | mechanical | learned | not answered (family not exported): 2 of 2 | 0 | 0 / 0 |" in text
+    assert "| t = s | mechanical | learned | not answered (family not exported): 2 of 2 | 0 | 0 | 0 / 0 |" in text
     assert "Evaluated at `e4e4`, under amendment 4 of the record." in text
     assert "- fraud-v04, x3: the decision-quality tables of A0 and G-large are identical, world by world." in text
     assert "**Lift** (lift recovered) =" in text and "unstable" in text
@@ -517,6 +517,46 @@ def test_the_not_answered_rule_is_the_same_for_the_reference_and_the_learned_mod
     assert set(row.result.systems) == {"ONE"} and set(row.log_loss_detail) == {"ONE"}
     assert row.infinite_before_amendment_4 == {"reference": 1, "learned": 1}
     assert row.result.no_lift == "the engine cannot compute the reference"
+
+
+def test_the_engines_refusals_are_not_answered_and_float64_answers_are_counted(tmp_path):
+    """Since #2731 and #2792 the engine refuses itself (IMPOSSIBLE_EVIDENCE, EVIDENCE_UNDERFLOW) or answers from its
+    double-precision pass, marked "precision": "float64" (the TL's ruling on #2812). Refusals are not answered, under
+    amendment 4's reasons, with no infinite rows "before" (nothing was read as a probability); float64 answers count."""
+    for code, why in (
+        ("IMPOSSIBLE_EVIDENCE", lback_dq.NOT_ANSWERED_IMPOSSIBLE),
+        ("EVIDENCE_UNDERFLOW", lback_dq.NOT_ANSWERED_ZERO),
+    ):
+        got = lback_dq.read_answers({"error": {"code": code, "message": "x"}}, "a")
+        assert got == lback_dq.Answers(None, why)
+    assert lback_dq.read_answers({"error": {"code": "CELL_CAP_EXCEEDED"}}, "a").not_answered == ""  # a failed call
+    answer = {
+        "answers": [
+            {"states": ["a", "b"], "marginals": [1.0, 0.0], "precision": "float64"},
+            {"states": ["a", "b"], "marginals": [0.4, 0.6], "precision": "float32"},
+            {"states": ["a", "b"], "marginals": [0.5, 0.5]},  # an engine before #2792 writes no precision
+        ]
+    }
+    got = lback_dq.read_answers(answer, "a")
+    assert got.probabilities == [1.0, 0.4, 0.5] and got.float64 == 1 and not got.not_answered
+
+    folder = tmp_path / "w"
+    train = train_run(folder / "train")
+    data = sampled(folder / "test" / "data")
+
+    def engine(model, call):
+        if model.name == "original.ubf":
+            return {"error": {"code": "EVIDENCE_UNDERFLOW", "message": "x"}}
+        states = ["Object_TimeStep__Speed_s0", "Object_TimeStep__Speed_s1"]
+        return {
+            "answers": [{"states": states, "marginals": [0.6, 0.4], "precision": "float64"} for _ in call["queries"]]
+        }
+
+    (row,) = lback_dq.evaluate(train, data, POP, [usefulness.DecisionQuery("Speed", "Fast")], engine, 7)
+    assert row.not_answered == {"reference": lback_dq.NOT_ANSWERED_ZERO}
+    assert row.infinite_before_amendment_4 == {}
+    assert row.float64 == {"learned": 2}
+    assert set(row.result.systems) == {"learned"} and row.result.no_lift == "the engine cannot compute the reference"
 
 
 def test_findings_of_a_family_not_exported_are_left_out_and_counted_apart(tmp_path):

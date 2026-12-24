@@ -86,7 +86,12 @@ jobs:
           (cd "$RUNNER_TEMP/release/mebn-learning-v$VERSION" && sha256sum "$wheel" > "$wheel.sha256")
           export UV_TOOL_DIR="$RUNNER_TEMP/tools" UV_TOOL_BIN_DIR="$RUNNER_TEMP/tools-bin"
           uv tool install "$RUNNER_TEMP/release/mebn-learning-v$VERSION/$wheel"
-          "$UV_TOOL_BIN_DIR/mebn-learning" --help > /dev/null
+          # the plug-in's window asks for this version, and offers the update again and again if it isn't the wheel's (#3252)
+          said=$("$UV_TOOL_BIN_DIR/mebn-learning" --version)
+          if [ "$said" != "mebn-learning $VERSION" ]; then
+            echo "::error::the program of $wheel says '$said': __version__ in mebn_learning/__init__.py and the version in pyproject.toml must be the same"
+            exit 1
+          fi
 
       # the preview plug-in zip of unbbayes.learning.mebn (Tools > Learn MTheory from data..., #2582) from the same released core and MEBN
       # plug-in, without Maven, load-checked by the core's PluginLoadCheck; a release asset next to the jar, never on Maven Central (#2714).

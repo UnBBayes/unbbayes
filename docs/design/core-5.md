@@ -232,6 +232,7 @@ paged tables.
 - While an update runs, the window takes no input. The wait state shows only after 0.2 seconds.
 - **Not this state:** ⌘ and a double-click, as today, or a right-click on the state and *Not this state*. One click with ⌘ does nothing. The *Evidence* list shows *not no*.
 - **Bars:** neutral, with the most likely state in blue. Green, a check mark and a green outline mean observed. Uncertain evidence has a dashed outline and ≈, and its bars stay blue and neutral.
+- **Bars or a shape:** a right-click on a chance node has *Show as a shape*, and *Show with bars* on one shown that way. See [below](#one-node-as-a-shape).
 - **What the evidence changed:** each state's bar, with a line where it was before any evidence.
 - **Edit in Model** goes to the same node in *Model*. The evidence is kept by the names of the node and the state. If an edit removes one, the status line says which observation was dropped.
 
@@ -247,7 +248,25 @@ paged tables.
 ![After: an observation that contradicts the others isn't added](../assets/design/core-5/light/20-contradiction.png#only-light)
 ![After: an observation that contradicts the others isn't added](../assets/design/core-5/dark/20-contradiction.png#only-dark)
 
-**Impossible evidence.** An observation that can't be true together with the others isn't added. Someone who thinks it is
+### One node as a shape
+
+![After: three nodes shown as shapes, and the right-click menu of a node](../assets/design/core-5/light/27-bars-or-shape.png#only-light)
+![After: three nodes shown as shapes, and the right-click menu of a node](../assets/design/core-5/dark/27-bars-or-shape.png#only-dark)
+
+Today's *Belief bar* and *Default Shape* stay, as one entry of a chance node's right-click menu: ***Show as a shape***, or
+***Show with bars*** when it is already a shape. The menu key and ⇧F10 open the same menu.
+
+- **Where:** only in *Beliefs*. *Model* always shows shapes. Today the entry is also there while editing, where the bars have no numbers yet.
+- **Which nodes:** every selected chance node, as today. ⌘A and *Show with bars* bring all of them back.
+- **What a shape shows:** what it shows in *Model*. An observed node keeps the green outline and the check mark, with the state under its name. Uncertain evidence keeps the dashed outline and ≈.
+- **Observing it:** in the list on the left or in the panel. Both still show its bars. A click on the shape selects it.
+- **How long it lasts:** until the file is closed, also after new evidence and after a visit to *Model*. Today every update brings all the bars back.
+- **Saving:** the choice isn't saved with the network, as today. A file opens with all the bars. It doesn't count as an unsaved change, and *Undo* doesn't list it.
+- **Pictures and printing** show the network as the canvas does, shapes included, as today.
+
+### Impossible evidence
+
+An observation that can't be true together with the others isn't added. Someone who thinks it is
 possible has two ways on: take another observation back, or correct the table.
 
 **A 0 on the screen isn't proof.** On 4.50.0, 23 reports that agree are enough for a possible state to show exactly 0. So a
@@ -415,7 +434,7 @@ off while a setting is not valid, and the field says why.
 | Compile | **See beliefs**, or a click on **Beliefs** |
 | Right-click on the canvas: *View Name*, *View Description* | *View › Names on nodes*: *Short names*, *Full names*, for every network |
 | Evaluate | **More › Test its accuracy…**, with today's window |
-| Global Option | **More › Options…** |
+| Global Option | **More › Options…**, with every option of today: the method and its settings under *Calculation*, with *Delete virtual nodes when returning to edit mode*; the paged tables, the grouped headers and the fixed first column under *Tables*; descriptions as names under *Nodes and names*; the log under *Log*. *Restore defaults* is today's *Reset* |
 | Hierarchy | **More › Groups of nodes…**, with today's window |
 | Search (⌘F) | The *Filter nodes* field. ⌘F puts the cursor there |
 | Filter (⌘L) | **More › Show only some nodes…**, with today's filter (5.1: also *Show only its neighbours* on a node) |
@@ -425,7 +444,8 @@ off while a setting is not valid, and the field says why.
 | Table, its function list and *Apply* | The table under the network. The list becomes **Fill** |
 | A plug-in's tabs next to *Table* | The same tabs, on the table's title line |
 | Paged tables | The table scrolls, and *Options › Tables › Use paged CPTs* stays (5.1: *Open large* takes its place, with every case in one list and a filter for each parent) |
-| Right-click on a node or an arc: align, distribute, colour, size, invert | The same menus. Colour and size are also in the panel on the right |
+| Right-click on a node: *Resize to fit text*, colour, align, distribute | The same menu, with *Size to the name* and *Colour…*. Colour and size are also in the panel on the right |
+| Right-click on an arc: three thicknesses, two kinds of dashes, *Invert Edge* | The same menu |
 | *Properties…*: description and explanation | *Notes*, in the panel on the right |
 
 **Beliefs**
@@ -443,11 +463,16 @@ off while a setting is not valid, and the field says why.
 | Reset beliefs (⌘R) | **Clear evidence** (⌘R) |
 | Remove the selected node's evidence (⇧⌘R) | The × in the *Evidence* list, another click on the state, or ⇧⌘R |
 | *Not this state* (⌘ and double-click) | The same, and in the menu of a right-click on the state. The *Evidence* list shows it as *not yes* |
-| Likelihood, soft evidence (right-click a node or a state in the evidence tree) | *Uncertain evidence…*, in the menu of the same right-click and in the panel on the right, opens today's dialog (5.1: a grid for many states) |
+| Likelihood, soft evidence (right-click a node or a state in the evidence tree) | *Uncertain evidence…*, in the menu of the same right-click and in the panel on the right, opens today's dialog, with its conditions on other nodes (5.1: a grid for many states) |
+| Right-click on a node: *Belief bar*, *Default Shape* | *Show with bars* and *Show as a shape*, in the same menu, in *Beliefs*. See [One node as a shape](#one-node-as-a-shape) |
 | *Bounds from the tables' ranges* | A part of the panel on the right, for the networks that have ranges |
 | Return to edit mode | **Model** |
 
-**Nothing is dropped** except *View › Toolbars*, which has no bars left to show or hide.
+**One function is dropped:** *View › Toolbars*, which has no bars left to show or hide.
+
+This table was checked again on 23 December 2026 against the menu items, buttons and tooltips in Core's code. *Belief bar* and
+*Default Shape* had been missed and now have a place. The arc's lines and three options were kept but not named, and now
+they are.
 
 **Every shortcut of today stays, except ⌘P,** which now prints. On Windows and Linux, ⌘ is Ctrl.
 
@@ -529,6 +554,8 @@ possível* without them would say the opposite. *Evidence* is the heading, an *o
 | What do you know about it? | O que você sabe sobre ele? |
 | Uncertain evidence | Evidência incerta |
 | Not this state | Não é este estado |
+| Show as a shape · Show with bars | Mostrar como forma · Mostrar com barras |
+| Size to the name · Colour… · Align · Distribute | Ajustar ao nome · Cor… · Alinhar · Distribuir |
 | best choice · expected value | melhor escolha · valor esperado |
 | if you test · best choice for each result | se testar · melhor escolha por resultado |
 | Decide Seismic test? first | Decida Teste sísmico? primeiro |

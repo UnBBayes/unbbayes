@@ -267,6 +267,19 @@ public class MEBNNetworkWindow extends NetworkWindow {
 		
 		// start loading plugins. This method also adds the main content panel to the tabbed panel
 		this.reloadMEBNEditionTabs();
+
+		net.startTrackingChanges(); // last: from here on the changes are the user's
+	}
+
+	/**
+	 * Tells whether closing this window would lose a change to the model (#3068); the main window then asks. UnBBayes 4.52 and
+	 * later call it, so it has no Override annotation: this module still runs on older ones.
+	 *
+	 * @return whether the model isn't as it was when it was opened, created or last saved
+	 * @see MultiEntityBayesianNetwork#hasUnsavedChanges()
+	 */
+	public boolean hasUnsavedChanges() {
+		return getMultiEntityBayesianNetwork() != null && getMultiEntityBayesianNetwork().hasUnsavedChanges();
 	}
 	
 	/**

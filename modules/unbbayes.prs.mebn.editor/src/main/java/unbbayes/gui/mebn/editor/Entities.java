@@ -311,6 +311,9 @@ class Entities {
 		boolean own = entity != null && entity == element;
 		boolean taken = entity != null && !own || !own && commands.getModel().getNamesUsed().contains(name)
 				|| all().getObjectEntityByName(name) != null || all().getTypeContainer().getType(name + "_label") != null;
+		for (ObjectEntity type : all().getListEntity()) { // PowerLoom would give each the other's entities; its own capitals may change
+			taken |= type != element && type.getName().equalsIgnoreCase(name);
+		}
 		return taken ? words.get("nameTaken", name) : null;
 	}
 
