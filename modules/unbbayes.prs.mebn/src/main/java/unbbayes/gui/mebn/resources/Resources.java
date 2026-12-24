@@ -59,6 +59,14 @@ public class Resources extends GuiResources {
 		{"removingEntityWarning","Removing this node will also remove all its descendants. Continue?"},
 		{"removeRootWarning","Root node cannot be removed!"},
 		
+		// before something is deleted that a context node's formula names (#3245)
+		{"deletedNodeInFormulas", "These context nodes have {0} in their formulas:"},
+		{"formulaOfContextNode", "- {0} in {1}: {2}"},
+		{"moreFormulas", "- and {0} more"},
+		{"deleteAndRepair", "These formulas will be incomplete, and the model may not be saved\nuntil you change or delete them. Delete anyway?"},
+		{"deleteAnyway", "Delete anyway"},
+		{"cancelDeleting", "Cancel"},
+		
 		//Menus MEBN
 		{"menuDelete", "Delete"}, 
 		{"menuAddContext", "Add Context"}, 
