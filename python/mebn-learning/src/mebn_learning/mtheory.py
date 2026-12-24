@@ -8,6 +8,7 @@ bridge jar that ``mebn-learning setup-java`` stored in the user cache (bridge.py
 
 from __future__ import annotations
 
+import json
 import os
 import shutil
 import subprocess
@@ -15,6 +16,7 @@ import sys
 from pathlib import Path
 
 from mebn_learning import bridge
+from mebn_learning.importer import MERGED_FILE
 
 MAIN_CLASS = "unbbayes.learning.mebn.Main"
 CLASSPATH_ENV = "MEBN_LEARNING_CLASSPATH"
@@ -45,6 +47,13 @@ def identifier(name: str) -> str:
 
 class JavaSideError(RuntimeError):
     """Java or the class path is missing, or the Java command failed; the message says what to do."""
+
+
+# a bridge jar older than this package (a --classpath or $MEBN_LEARNING_CLASSPATH that names the last release's, #3015)
+OLD_JAVA_SIDE = (
+    "the Java side is older than this mebn-learning and can't check an answer: run 'mebn-learning setup-java', and leave "
+    "out --classpath and $MEBN_LEARNING_CLASSPATH if they name the old one"
+)
 
 
 class JavaNotFoundError(JavaSideError):
@@ -129,7 +138,19 @@ def run_java(args: list[str], classpath: str | None = None, java: str | None = N
     return done.returncode
 
 
-def export_args(theory: Path, out: Path, name: str | None, report: Path | None, gate_as: str | None) -> list[str]:
+def export_args(
+    theory: Path,
+    out: Path,
+    name: str | None,
+    report: Path | None,
+    gate_as: str | None,
+    data: Path | None = None,
+    mapping: Path | None = None,
+) -> list[str]:
+    """``data`` and ``mapping`` go together (#3013): the states get the names of the values in the data folder, and the
+    mapping file gets the original of each one."""
+    if (data is None) != (mapping is None):
+        raise ValueError("--data and --mapping go together")
     args = ["export", str(theory), str(out)]
     if name:
         args += ["--name", name]
@@ -137,11 +158,37 @@ def export_args(theory: Path, out: Path, name: str | None, report: Path | None, 
         args += ["--report", str(report)]
     if gate_as:
         args += ["--gate-as", gate_as]
+    if data is not None:
+        labels = data / "labels.json"
+        if not labels.is_file():
+            raise ValueError(f"{data} has no labels.json, which says what each state is called: 'import' writes it")
+        args += ["--labels", str(labels), "--mapping", str(mapping)]
     return args
 
 
+def name_merged(data: Path, mapping: Path) -> None:
+    """Adds to the mapping that ``export`` wrote which values are in each "other" state, when the data folder says so
+    (``check-data`` writes ``merged.json``; ``import`` doesn't)."""
+    source = data / MERGED_FILE
+    if not source.is_file():
+        return
+    merged = json.loads(source.read_text(encoding="utf-8"))
+    out = json.loads(mapping.read_text(encoding="utf-8"))
+    for name, other in merged.items():
+        # by its place: the tables can have a value called "other" too
+        if name in out["attributes"]:
+            out["attributes"][name]["states"][other.pop("state")]["merged"] = other
+    mapping.write_text(json.dumps(out, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+
+
 def query_args(
-    model: Path, findings: Path, nodes: list[str], entities: list[str], out: Path, observe: list[str] | None
+    model: Path,
+    findings: Path,
+    nodes: list[str],
+    entities: list[str],
+    out: Path,
+    observe: list[str] | None,
+    mapping: Path | None = None,
 ) -> list[str]:
     if not nodes or len(nodes) != len(entities):
         raise ValueError("give one --entity for every --node (at least one pair)")
@@ -150,4 +197,6 @@ def query_args(
         args += ["--node", node, "--entity", entity]
     if observe:
         args += ["--observe", ",".join(observe)]
+    if mapping is not None:
+        args += ["--mapping", str(mapping)]
     return [*args, "--out", str(out)]

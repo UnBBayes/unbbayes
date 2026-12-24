@@ -36,6 +36,8 @@ import { NodePanel } from '../panel/NodePanel';
 import '../shell/shell.css';
 
 import { Icon } from '../shell/Icon';
+import { useAccount } from '../account/AccountProvider';
+import { GuestBanner } from '../account/GuestBanner';
 import { StatusBar, ToolRail, TopBar } from '../shell/Shell';
 import { Tip } from '../shell/Tip';
 import { ServiceVersions } from '../shell/Versions';
@@ -138,7 +140,8 @@ function saveLeftPanel(open: boolean) {
 }
 
 function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps) {
-  const { doc, beliefs, stale, status, deleted, rejection, history, canRename: mayRename } = useNetwork(store);
+  const { doc, beliefs, stale, status, deleted, rejection, history, canRename: mayRename, guest } = useNetwork(store);
+  const { account, metLimit, refused } = useAccount();
   // with sign-in on, only its maker's browser may rename a network made before accounts (#2972)
   const canRename = status !== 'closed' && mayRename;
   const expected = useExpectedUtilities(store, doc, status !== 'closed');
@@ -151,7 +154,7 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
   // the network's name is edited in place in the top bar (#1262); F2, the palette and a click start it
   const [renaming, setRenaming] = useState(false);
   const [dropping, setDropping] = useState(false);
-  const startDeps = useMemo<StartDeps>(() => ({ ...defaultStartDeps, ...start }), [start]);
+  const startDeps = useMemo<StartDeps>(() => ({ ...defaultStartDeps, refused, ...start }), [start, refused]);
   const newNetwork = useCallback(() => {
     void startNew(messages, startDeps).then((problem) => problem && setNotice(problem));
   }, [messages, startDeps]);
@@ -227,11 +230,20 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
     }
   }, [doc, beliefs, stale, expected.utilities, spread]);
 
+  // the account changes while the page is open, which is no reason to say a refusal again
+  const offerSignIn = useRef(metLimit);
+  offerSignIn.current = metLimit;
   useEffect(() => {
-    if (rejection) {
+    // for a limit that signing in lifts, a dialog says so (#1348)
+    if (rejection && !offerSignIn.current(rejection.error.guestLimit)) {
       setNotice(messages.rejected(rejection.action, rejection.error.message));
     }
   }, [rejection, messages]);
+  // once when the network becomes too large for a guest, not again for every edit after that
+  const beliefsLimit = beliefs?.error?.guestLimit;
+  useEffect(() => {
+    offerSignIn.current(beliefsLimit);
+  }, [beliefsLimit]);
 
   const send = useCallback(
     (op: CanvasOp | null) => {
@@ -620,7 +632,11 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
   // core's "go to the Global Options" advice is one nobody here can follow (#2423). Say what is true instead, as a
   // note rather than an alert: the visitor did nothing wrong.
   const needsDesktop = !!beliefsFailed && !!doc && doc.nodes.some((n) => n.type === 'continuous');
-  const beliefsError = beliefsFailed && !needsDesktop ? messages.beliefsError(beliefsFailed.message) : null;
+  const beliefsError = beliefsFailed && !needsDesktop
+      ? (beliefsFailed.guestLimit && account?.guest
+          ? messages.account.limit[beliefsFailed.guestLimit](account.guest)
+          : messages.beliefsError(beliefsFailed.message))
+      : null;
   const pEvidence =
     !stale && doc && Object.keys(doc.evidence).length > 0 && typeof beliefs?.probabilityOfEvidence === 'number'
       ? // with soft evidence the weights are not probabilities, so the number is a likelihood (#906)
@@ -977,6 +993,7 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
           ],
         ]}
       />
+      {guest && <GuestBanner messages={messages} />}
       <div className="editor-body">
         {leftPanel && doc && (
           <EvidencePanel

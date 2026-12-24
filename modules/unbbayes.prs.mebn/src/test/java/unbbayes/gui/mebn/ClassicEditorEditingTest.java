@@ -12,6 +12,9 @@ import static org.junit.Assert.fail;
 import java.awt.GraphicsEnvironment;
 import java.awt.event.InputEvent;
 import java.awt.event.MouseEvent;
+import java.awt.event.WindowEvent;
+import java.util.ArrayList;
+import java.util.List;
 
 import javax.swing.SwingUtilities;
 
@@ -19,8 +22,11 @@ import org.junit.Assume;
 import org.junit.Before;
 import org.junit.Test;
 
+import unbbayes.controller.mebn.IMEBNMediator;
 import unbbayes.controller.mebn.MEBNController;
 import unbbayes.gui.GraphAction;
+import unbbayes.gui.mebn.cpt.CPTFrame;
+import unbbayes.gui.mebn.cpt.CPTFrameFactory;
 import unbbayes.prs.Edge;
 import unbbayes.prs.Node;
 import unbbayes.prs.mebn.ContextNode;
@@ -110,6 +116,66 @@ public class ClassicEditorEditingTest {
 		});
 	}
 
+	/** Delete, Cut and the tree's menus: a no leaves the node, its shape and its MFrag where they are (#3245). */
+	@Test
+	public void deletingANodeThatAFormulaNamesAsksFirst() throws Exception {
+		MultiEntityBayesianNetwork starTrek = unbbayes.io.mebn.UbfIO.getInstance().loadMebn(
+				new java.io.File("../../examples/mebn/StarTrek/StarTrek.ubf"));
+		SwingUtilities.invokeAndWait(() -> {
+			try {
+				List<String> asked = new ArrayList<String>();
+				boolean[] answer = {false};
+				MEBNNetworkWindow window = new MEBNNetworkWindow(starTrek);
+				MEBNController classic = (MEBNController) window.getController();
+				ResidentNode zone = starTrek.getDomainResidentNode("StarshipZone");
+				MFrag data = zone.getMFrag();
+				classic.setCurrentMFrag(data);
+				MEBNGraphPane pane = new MEBNGraphPane(classic, new javax.swing.JViewport()) {
+					@Override
+					protected boolean confirmDeleting(String question) {
+						asked.add(question);
+						return answer[0];
+					}
+				};
+				pane.resetGraph();
+				pane.getNodeUShape(zone).setState(unbbayes.draw.UShape.STATE_SELECTED, null);
+				pane.DeleteSelectedShape();
+				pane.cutSelection();
+				assertEquals(asked.toString(), 2, asked.size());
+				assertTrue(asked.get(0), asked.get(0).contains("StarshipZone"));
+				assertTrue(data.getResidentNodeList().contains(zone));
+				assertNotNull("its shape stays", pane.getNodeUShape(zone));
+
+				MTheoryTree tree = classic.getMebnEditionPane().getMTheoryTree();
+				tree.confirm = question -> {
+					asked.add(question);
+					return answer[0];
+				};
+				chooseDelete(tree, "popupMFrag", data, 1);
+				chooseDelete(tree, "popupNode", zone, 0);
+				assertEquals(asked.toString(), 4, asked.size());
+				assertTrue(starTrek.getDomainMFragList().contains(data));
+				assertTrue(data.getResidentNodeList().contains(zone));
+
+				answer[0] = true;
+				chooseDelete(tree, "popupNode", zone, 0);
+				assertFalse(data.getResidentNodeList().contains(zone));
+			} catch (Exception e) {
+				throw new AssertionError(e);
+			}
+		});
+	}
+
+	/** Chooses <i>Delete</i> in a context menu of the tree, which can't open without a window on the screen. */
+	private static void chooseDelete(MTheoryTree tree, String menu, Object element, int item) throws Exception {
+		java.lang.reflect.Field selected = MTheoryTree.class.getDeclaredField("objectSelected");
+		selected.setAccessible(true);
+		selected.set(tree, element);
+		java.lang.reflect.Field popup = MTheoryTree.class.getDeclaredField(menu);
+		popup.setAccessible(true);
+		((javax.swing.JMenuItem) ((javax.swing.JPopupMenu) popup.get(tree)).getComponent(item)).doClick(0);
+	}
+
 	@Test
 	public void aCopyKeepsTheStatesAndTheArguments() throws Exception {
 		SwingUtilities.invokeAndWait(() -> {
@@ -127,6 +193,40 @@ public class ClassicEditorEditingTest {
 				assertSame("the argument is in the same MFrag", argument, copy.getOrdinaryVariableList().get(0));
 				assertSame(copy, controller.getSelectedNode());
 			} catch (Exception e) {
+				throw new AssertionError(e);
+			}
+		});
+	}
+
+	/** A node's hash code is its name's: the window was lost by a rename, and then its close button did nothing (#2877). */
+	@Test
+	public void theTablesWindowStaysWithItsNodeThroughARename() throws Exception {
+		SwingUtilities.invokeAndWait(() -> {
+			try {
+				CPTFrame[] made = new CPTFrame[1];
+				controller.setLPDFrameFactory(new CPTFrameFactory() {
+					@Override
+					public CPTFrame buildCPTFrame(IMEBNMediator mediator, ResidentNode node) {
+						return made[0] = new CPTFrame(mediator, node) {
+							private static final long serialVersionUID = 1L;
+
+							@Override
+							protected void initComponents() {
+								setFocusableWindowState(false); // a test never takes the keyboard
+								super.initComponents();
+							}
+						};
+					}
+				});
+				controller.insertDomainMFrag();
+				ResidentNode node = (ResidentNode) insert(GraphAction.CREATE_RESIDENT_NODE, 100, 90);
+				controller.openCPTDialog(node);
+				controller.renameDomainResidentNode(node, "Risk");
+				assertSame(made[0], controller.getCPTEditionFrame(node));
+				made[0].dispatchEvent(new WindowEvent(made[0], WindowEvent.WINDOW_CLOSING));
+				assertFalse(made[0].isDisplayable());
+				assertNull(controller.getCPTEditionFrame(node));
+			} catch (DuplicatedNameException | ReservedWordException e) {
 				throw new AssertionError(e);
 			}
 		});

@@ -25,6 +25,10 @@ is left to decide, ``data/`` (what ``mebn-learning learn`` reads). The user's fi
 
 Keys are compared as text, with spaces around them removed; ``5`` and ``5.0`` are the same key, because a program that
 met an empty cell often writes whole numbers that way. ``007`` and ``7`` are different keys.
+
+When nothing is left to decide, ``check.json`` also says how each column will be treated, and why (``columns``, #3029):
+category, number, date or left out, with the groups of a number and the values that become *other*. It is read off the
+data the learner gets, never worked out a second time.
 """
 
 from __future__ import annotations
@@ -38,15 +42,16 @@ import re
 import sqlite3
 from collections import Counter
 from dataclasses import dataclass, field
+from itertools import pairwise
 from pathlib import Path
 
 import numpy as np
 
 from .dataio import write_dataset
-from .importer import WARNINGS_FILE, render_import_report, skipped_relations
+from .importer import MERGED_FILE, WARNINGS_FILE, render_import_report, skipped_relations
 from .relational import (
     _KINDS,
-    MAIN,
+    OWN,
     ForeignKey,
     Loaded,
     RawDatabase,
@@ -55,6 +60,8 @@ from .relational import (
     _encode_categorical,
     _encode_numeric,
     _is_missing,
+    _label,
+    _table_order,
     _to_float,
     load_sqlite,
     preprocess,
@@ -82,6 +89,7 @@ CHOICES = {
     NO_KEY: (CHOOSE_KEY, LEAVE_TABLE_OUT),
 }
 LARGE_POINTS = 20  # a difference of this many percentage points or more, on any state, is large (#3009)
+MERGED_LISTED = 100  # how many of the values in "other" are named, the most frequent first; all are counted
 EXAMPLES = 5  # how many different unmatched keys, or spellings of an empty key, a problem names
 
 _WHOLE = re.compile(r"^([+-]?\d+)\.0+$")
@@ -628,7 +636,7 @@ class _Checker:
 
         On all the rows, so that the list of problems stays the same whatever is chosen."""
         raw, ids = self.db.tables[t], self.identifiers(t)
-        kinds = {c: _classify(t, c, raw.data[c], raw.kinds.get(c), MAIN)[0] for c in raw.columns if c not in ids}
+        kinds = {c: _classify(t, c, raw.data[c], raw.kinds.get(c), OWN)[0] for c in raw.columns if c not in ids}
         return {c: k for c, k in kinds.items() if k in ("numeric", "categorical")}
 
     def empty_values(self) -> set[tuple[str, str]]:
@@ -659,7 +667,7 @@ class _Checker:
             for c, kind in self.learnable(t).items():
                 cells = self.db.tables[t].data[c]
                 encode = _encode_numeric if kind == "numeric" else _encode_categorical
-                state, labels = encode(cells, ~mask, MAIN)[
+                state, labels = encode(cells, ~mask, OWN)[
                     :2
                 ]  # groups and frequent values as the learner will have them
                 outs = np.bincount(state[mask], minlength=len(labels)).tolist()
@@ -676,8 +684,9 @@ class _Checker:
         return found
 
 
-def _load(ch: _Checker, links: list[_Link], dropped: set[tuple[str, str]]) -> Loaded:
-    """The kept rows and tables in the learner's data model, by the evaluation's own rules for columns."""
+def _load(ch: _Checker, links: list[_Link], dropped: set[tuple[str, str]]) -> tuple[Loaded, list[dict]]:
+    """The kept rows and tables in the learner's data model, by the evaluation's rules for columns (``OWN``); and how each column
+    is treated, in the order to start with."""
     names = [t for t in ch.db.tables if t not in ch.no_table]
     tables, new_row = {}, {}
     for t in names:
@@ -693,7 +702,8 @@ def _load(ch: _Checker, links: list[_Link], dropped: set[tuple[str, str]]) -> Lo
         named.setdefault(k.name, k)
     fks = [k.fk for k in links if named.get(k.name) is k]
     given = {name: k.unused or new_row[k.fk.references][k.target[~ch.out[k.fk.table]]] for name, k in named.items()}
-    ld = preprocess(RawDatabase(ch.db.name, tables, fks), MAIN, links=given)
+    db = RawDatabase(ch.db.name, tables, fks)
+    ld = preprocess(db, OWN, links=given)
     for n in ld.notes:
         if (n["table"], n["column"]) in dropped:
             n["reason"] = "it has empty values, and you chose not to learn it"
@@ -713,7 +723,77 @@ def _load(ch: _Checker, links: list[_Link], dropped: set[tuple[str, str]]) -> Lo
         if gone:
             raise DataCheckError(f"database.json: 'order' doesn't list {', '.join(gone)}")
         ld.order = [a for a in ch.db.order if a in ld.values]
-    return ld
+    else:
+        # The evaluation sorts tables by name when no link decides; the user expects the order of their own file
+        ld.order = [
+            f"{t}.{c}" for t in _table_order(db, by_name=False) for c in tables[t].columns if f"{t}.{c}" in ld.values
+        ]
+    facts = column_facts(ld, db, dropped)
+    for f in facts:
+        # A link to a table that is left out was given to ``preprocess`` as a key, to keep it an identifier
+        if f["reason"] == "key" and f["column"] not in ch.key.get(f["table"], ch.db.tables[f["table"]].primary_key):
+            f["reason"] = "link"
+    return ld, facts
+
+
+_TREAT = {"numeric": "number", "categorical": "category", "date": "date"}
+
+
+def _limit(x: float) -> float | None:
+    """A cut point for JSON, which has no infinity."""
+    return x if math.isfinite(x) else None
+
+
+def column_facts(ld: Loaded, db: RawDatabase, chosen: set[tuple[str, str]] = frozenset()) -> list[dict]:
+    """How each column of ``db`` is treated in ``ld``, and why (#3029): the columns to learn in ``ld.order``, and each of the
+    others where its table and the file put it. ``chosen`` are the columns the user left out.
+
+    Groups, kept values and counts are read off ``ld``. Counts are over all the rows of ``db``, also when ``ld`` was prepared
+    from some of them (``train_rows``)."""
+    by_name = {(c.table, c.column): c for c in ld.columns}
+    template = {f"{t}.{c}": (t, c) for t, c in by_name}
+    in_file = [(t, c) for t in _table_order(db, by_name=False) for c in db.tables[t].columns]
+    to_learn = iter([template[a] for a in ld.order])
+    found = []
+    for at in in_file:
+        t, c = at = next(to_learn) if by_name[at].learned else at
+        col, cells = by_name[at], db.tables[t].data[c]
+        reason = "chosen" if at in chosen else col.reason
+        written = Counter(cells)  # each spelling once: a long column has few
+        empty = sum(k for v, k in written.items() if _is_missing(v))
+        fact = {
+            "table": t,
+            "column": c,
+            "treat": _TREAT.get(col.kind, "leave-out"),
+            "reason": reason,
+            "learn": col.learned,
+            "rows": len(cells),
+            "empty": empty,
+            "different": len({_label(v) for v in written if not _is_missing(v)}),
+        }
+        if col.learned:
+            name = f"{t}.{c}"
+            labels = ld.labels[name]
+            rows = np.bincount(ld.values[name], minlength=len(labels)).tolist()
+            is_a = ["group" if col.kind == "numeric" else "value"] * len(labels)
+            if empty:
+                is_a[-1] = "missing"
+            if col.merged:
+                is_a[ld.rules.keep_values] = "other"
+            fact["states"] = [{"state": s, "is": i, "rows": k} for s, i, k in zip(labels, is_a, rows, strict=True)]
+            if col.kind == "numeric":
+                cuts = [_limit(x) for x in col.cuts]
+                fact["cuts"] = cuts
+                for s, low, high in zip(fact["states"], [None, *cuts], [*cuts, None], strict=False):
+                    s |= {"over": low, "up_to": high}
+            if col.merged:
+                fact["other"] = {
+                    "different": len(col.merged),
+                    "rows": rows[ld.rules.keep_values],
+                    "values": list(col.merged[:MERGED_LISTED]),
+                }
+        found.append(fact)
+    return found
 
 
 def check_data(source: str | Path, choices: list[dict] | None = None) -> Check:
@@ -724,7 +804,7 @@ def check_data(source: str | Path, choices: list[dict] | None = None) -> Check:
     ch.blocked += [f"{f['file']}{': line ' + str(f['line']) if f['line'] else ''}: {f['reason']}" for f in src.not_read]
     if any(f["file"] == "database.json" for f in src.not_read):
         # Its keys can't be trusted, and "no key is stated" about every table would hide the real problem
-        return Check(src, _report(ch, [], [], None), [], [], None)
+        return Check(src, _report(ch, [], [], None, []), [], [], None)
     ch.table_keys()
     links = ch.links()
     ch.leave_rows_out(links)
@@ -734,7 +814,7 @@ def check_data(source: str | Path, choices: list[dict] | None = None) -> Check:
             ch.blocked.append(f"{t}: every row would be left out")
     if ch.db.tables and len(ch.no_table) == len(ch.db.tables):
         ch.blocked.append("every table is left out")
-    loaded = None if ch.blocked else _load(ch, links, dropped)
+    loaded, columns = (None, []) if ch.blocked else _load(ch, links, dropped)
     left_out = [
         {"table": t, "row": int(i) + 1, "key": " + ".join(ch.keys[t][i] or ()), "reason": ch.why[t][int(i)]}
         for t, mask in ch.out.items()
@@ -745,10 +825,10 @@ def check_data(source: str | Path, choices: list[dict] | None = None) -> Check:
         for p in ch.problems
         if p["choice"]
     ]
-    return Check(src, _report(ch, links, ch.who_is_left_out(), loaded), kept, left_out, loaded)
+    return Check(src, _report(ch, links, ch.who_is_left_out(), loaded, columns), kept, left_out, loaded)
 
 
-def _report(ch: _Checker, links: list[_Link], who: list[dict], loaded: Loaded | None) -> dict:
+def _report(ch: _Checker, links: list[_Link], who: list[dict], loaded: Loaded | None, columns: list[dict]) -> dict:
     src = ch.source
     tables = []
     for t, raw in ch.db.tables.items():
@@ -784,6 +864,7 @@ def _report(ch: _Checker, links: list[_Link], who: list[dict], loaded: Loaded | 
             for k in links
         ],
         "who_is_left_out": who,
+        "columns": columns,
     }
 
 
@@ -806,6 +887,53 @@ def problem_text(p: dict) -> str:
     odd = [e["value"] for e in p.get("written_as", []) if e["value"]]
     said = f" Counted as empty: {', '.join(odd)}." if odd else ""
     return f"{where}.{cols} is empty in {p['rows']:,} of {_rows(p['of'])}.{said}"
+
+
+_WHY = {
+    "key": "It names the table's rows.",
+    "link": "It is a link to another table.",
+    "chosen": "It has empty values, and you chose not to learn it.",
+    "one-value": "Only one value.",
+    "all-empty": "Every row is empty.",
+    "one-group": "Nearly all its numbers are the same, so it has only one group.",
+    "identifier": "Looks like an identifier: every row has a different value.",
+    "free-text": "Looks like free text.",
+    "date": "A date isn't learned.",
+    "few-numbers": "Few different numbers, so each is a state.",
+    "declared": "database.json says so.",
+}
+
+
+def _listed(words: list[str]) -> str:
+    return " and ".join([", ".join(words[:-1]), words[-1]] if len(words) > 1 else words)
+
+
+def _number(x: float | None) -> str:
+    """A cut point as a person writes it: 1,500,000 and not 1.5e+06."""
+    if x is None:
+        return "infinity"
+    return f"{int(x):,}" if x.is_integer() and abs(x) < 1e15 else f"{x:g}"
+
+
+def column_text(c: dict) -> str:
+    """Why a column is treated as it is, in words; for a number its groups, and for a category what becomes *other*."""
+    said = [_WHY[c["reason"]]] if c["reason"] in _WHY else []
+    states = c.get("states", [])
+    groups = [s for s in states if s["is"] == "group"]
+    if groups:
+        edges = [_number(x) for x in c["cuts"]]
+        middle = [f"{a} to {b}" for a, b in pairwise(edges)]
+        said.append(f"{len(groups)} groups: {', '.join([f'up to {edges[0]}', *middle, f'over {edges[-1]}'])}.")
+    if other := c.get("other"):
+        k = other["different"]
+        many = f"The {k:,} other values, in {_rows(other['rows'])}, become" if k > 1 else ""
+        one = f"The other value, in {_rows(other['rows'])}, becomes"
+        said.append(f'Keeps {_listed([s["state"] for s in states if s["is"] == "value"])}. {many or one} "other".')
+    elif c["treat"] == "category" and c["reason"] != "few-numbers":
+        said.append(f"{c['different']} different values, and each is a state.")
+    if c["learn"] and c["empty"]:
+        said.append(f'Empty in {_rows(c["empty"])}, which is the state "missing".')
+    return " ".join(said)
 
 
 _DONE = {
@@ -877,6 +1005,17 @@ def render_check(r: dict) -> str:
             else "Much like the rows kept."
         )
         out += ["", f"{said} This is the column where they differ most: {c['points']:.0f} percentage points.", ""]
+    shown = [c for c in r["columns"] if c["reason"] not in ("key", "link")]
+    if shown:
+        out += ["## How each column will be treated", ""]
+        out += ["In the order to start with: a column can only depend on those above it.", ""]
+        out += ["| table | column | treated as | learned | why |", "|---|---|---|---|---|"]
+        out += [
+            f"| {_cell(c['table'])} | {_cell(c['column'])} | {c['treat'].replace('-', ' ')} | "
+            f"{'yes' if c['learn'] else 'no'} | {_cell(column_text(c))} |"
+            for c in shown
+        ]
+        out.append("")
     return "\n".join(out)
 
 
@@ -891,7 +1030,7 @@ def _clear(run: Path) -> None:
     schema = data / "schema.json"
     if schema.is_file():
         types = json.loads(schema.read_text())["types"]
-        for f in [*(f"{t}.csv" for t in types), "labels.json", WARNINGS_FILE, "schema.json"]:
+        for f in [*(f"{t}.csv" for t in types), "labels.json", MERGED_FILE, WARNINGS_FILE, "schema.json"]:
             (data / f).unlink(missing_ok=True)
     for f in (CHOICES_FILE, LEFT_OUT_FILE, REPORT_FILE):
         (run / f).unlink(missing_ok=True)
@@ -918,6 +1057,13 @@ def check_to_folder(source: str | Path, run: str | Path, choices: str | Path | N
         ld, data = done.loaded, folder / DATA_FOLDER
         write_dataset(data, ld.schema, ld.order, ld.skeleton, ld.values)
         (data / "labels.json").write_text(json.dumps(ld.labels, indent=2) + "\n", encoding="utf-8")
+        merged = {
+            f"{c['table']}.{c['column']}": {"state": ld.rules.keep_values, **c["other"]}
+            for c in done.report["columns"]
+            if "other" in c
+        }
+        if merged:
+            (data / MERGED_FILE).write_text(json.dumps(merged, indent=2) + "\n", encoding="utf-8")
         if skipped := skipped_relations(ld):
             (data / WARNINGS_FILE).write_text(json.dumps(skipped, indent=2) + "\n", encoding="utf-8")
         text += "\n" + render_import_report(ld)

@@ -15,7 +15,6 @@ import java.beans.PropertyChangeEvent;
 import java.beans.PropertyChangeListener;
 import java.io.File;
 import java.util.Enumeration;
-import java.util.EventObject;
 import java.util.ResourceBundle;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -52,6 +51,7 @@ import unbbayes.gui.mebn.MTheoryTree.FilteredTreeModel;
 import unbbayes.gui.mebn.auxiliary.ButtonLabel;
 import unbbayes.gui.mebn.auxiliary.FocusListenerTextField;
 import unbbayes.gui.mebn.auxiliary.MebnToolkit;
+import unbbayes.gui.mebn.auxiliary.NameRule;
 import unbbayes.gui.mebn.extension.editor.IMEBNEditionPanelBuilder;
 import unbbayes.gui.mebn.finding.EntityFindingEditionPane;
 import unbbayes.gui.mebn.finding.RandomVariableFindingEdtitionPane;
@@ -197,7 +197,7 @@ public class MEBNEditionPane extends JPanel {
     private boolean isTableEditionPaneShow = false; 
 
     /* Matcher used for verify if a text is a name valid*/
-    private final Pattern wordPattern = Pattern.compile("[a-zA-Z_0-9]*");
+    private final Pattern wordPattern = NameRule.PATTERN;
     private Matcher matcher;
 
     /* Icon Controller */
@@ -1207,6 +1207,13 @@ public class MEBNEditionPane extends JPanel {
   	    private final JToggleButton btnEditMTheory;
   	    
   	    private final SplitToggleButton btnAddPluginNode;
+  		/** A field, because the holder of the plug-ins has only a weak reference to it, so that a closed window can be freed. */
+  		private final UnBBayesPluginContextHolder.OnReloadActionListener reloadMenu =
+  				event -> reloadPluginNodes();
+
+  		private void reloadPluginNodes() {
+  			btnAddPluginNode.setMenu(buildAddPluginSplitButtonMenu());
+  		}
   	  
   	    //by young2
   	    //private final JToggleButton btnSelectObject;
@@ -1226,11 +1233,7 @@ public class MEBNEditionPane extends JPanel {
   	        btnAddPluginNode = new SplitToggleButton("...",SwingConstants.SOUTH);
   	        btnAddPluginNode.setMenu(this.buildAddPluginSplitButtonMenu());
   	        // adding a listener to be called when a "reload plugin" event is dispatched (in order to refresh split button)
-  	        UnBBayesPluginContextHolder.newInstance().addListener(new UnBBayesPluginContextHolder.OnReloadActionListener(){
-				public void onReload(EventObject eventObject) {
-					btnAddPluginNode.setMenu(buildAddPluginSplitButtonMenu());
-				}
-  	        });
+  	        UnBBayesPluginContextHolder.newInstance().addWeakListener(reloadMenu);
   	        
   	        // ajust size of plugin button
   	        this.ajustPluginButtonSize(btnAddPluginNode);
@@ -1540,10 +1543,7 @@ public class MEBNEditionPane extends JPanel {
   	  							txtNameMTheory.setBackground(MebnToolkit.getColorTextFieldError());
   	  							txtNameMTheory.setForeground(Color.WHITE);
   	  							txtNameMTheory.selectAll();
-  	  							JOptionPane.showMessageDialog(netWindow,
-  	  									resource.getString("nameError"),
-  	  									resource.getString("nameException"),
-  	  									JOptionPane.ERROR_MESSAGE);
+  	  							NameRule.showError(netWindow, name, resource);
   	  						}
   	  					}
   	  					catch (javax.swing.text.BadLocationException ble) {
@@ -1632,10 +1632,7 @@ public class MEBNEditionPane extends JPanel {
       							txtNameMFrag.setBackground(MebnToolkit.getColorTextFieldError());
       							txtNameMFrag.setForeground(Color.WHITE);
       							txtNameMFrag.selectAll();
-      							JOptionPane.showMessageDialog(netWindow,
-      									resource.getString("nameError"),
-      									resource.getString("nameException"),
-      									JOptionPane.ERROR_MESSAGE);
+      							NameRule.showError(netWindow, name, resource);
       						}
       					}
       					catch (javax.swing.text.BadLocationException ble) {
@@ -1816,10 +1813,7 @@ public class MEBNEditionPane extends JPanel {
     							txtNameResident.setBackground(MebnToolkit.getColorTextFieldError());
     						    txtNameResident.setForeground(Color.WHITE);
       							txtNameResident.selectAll();
-      							JOptionPane.showMessageDialog(netWindow,
-      									resource.getString("nameError"),
-      									resource.getString("nameException"),
-      									JOptionPane.ERROR_MESSAGE);
+      							NameRule.showError(netWindow, name, resource);
       						}
       					}
       					catch (javax.swing.text.BadLocationException ble) {

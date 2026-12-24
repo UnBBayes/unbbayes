@@ -22,8 +22,9 @@ import unbbayes.util.Debug;
  * Research harness of the study "How large SSBNs get" (#1218), not product code. It measures one point (model, arm,
  * number of parents) per JVM and prints one CSV line. Run it with run.sh, next to this file.
  *
- * Arguments: model (or, procurement, startrek), arm (default, noisymax, chain, chain-restarts), n, and optionally "warm",
- * which first runs the smallest size three times. The chains are written by hand from the models' scripts.
+ * Arguments: model (or, procurement, startrek), arm (default, noisymax, chain, chain-restarts, script), n, and optionally "warm",
+ * which first runs the smallest size three times. The chains of "chain" are written by hand from the models' scripts; those of
+ * "script" are built by the engine itself (#2593, MEBN 1.24.0), for every node that has one, even where the table is smaller.
  */
 public class ScalePoint {
 	static final String TOP = "../../";
@@ -135,6 +136,7 @@ public class ScalePoint {
 		for (int k : new int[] { LaskeyAlgorithmParameters.DO_INITIALIZATION, LaskeyAlgorithmParameters.DO_BUILDER, LaskeyAlgorithmParameters.DO_PRUNE, LaskeyAlgorithmParameters.DO_CPT_GENERATION }) ps.setParameterValue(k, "true");
 		LaskeySSBNGenerator g = arm.equals("noisymax") ? new NoisyMaxSSBNAlgorithm(ps) : new LaskeySSBNGenerator(ps);
 		g.setBuilderStructure(BuilderStructureImpl.newInstance());
+		g.setCountingChains(arm.equals("script") ? CountingChains.Mode.ALWAYS : CountingChains.Mode.OFF);
 		g.setMaxTableCells(0);
 		g.setMaxJunctionTreeCells(0);
 		List<Query> qs = new ArrayList<Query>();

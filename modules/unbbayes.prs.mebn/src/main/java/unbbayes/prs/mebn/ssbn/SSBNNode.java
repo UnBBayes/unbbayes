@@ -83,6 +83,8 @@ public class SSBNNode implements INode {
 	
 	private boolean cptAlreadyGenerated = false; //Indicate if the cpf already was generated
 	
+	private boolean inCountingChain = false; //Indicate if a counting chain gave the table (#2593)
+	
 	private ContextFatherSSBNNode contextFatherSSBNNode= null;
 	
 	private ProbabilisticNetwork probabilisticNetwork = null;
@@ -1071,6 +1073,19 @@ public class SSBNNode implements INode {
 	
 	public void delete(){
 		probabilisticNetwork.removeNode(this.getProbNode()); 
+	}
+
+	/**
+	 * @return whether this node has a counting chain (#2593): its table is already there and has the last helper node of the chain as its
+	 *         only parent, while {@link #getParents()} still gives the parents of the model
+	 */
+	public boolean isInCountingChain() {
+		return inCountingChain;
+	}
+
+	/** @param inCountingChain see {@link #isInCountingChain()} */
+	void setInCountingChain(boolean inCountingChain) {
+		this.inCountingChain = inCountingChain;
 	}
 
 	public ContextFatherSSBNNode getContextFatherSSBNNode() {

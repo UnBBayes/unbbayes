@@ -21,6 +21,7 @@ import javax.swing.JToolBar;
 
 import unbbayes.controller.mebn.MEBNController;
 import unbbayes.gui.mebn.auxiliary.MebnToolkit;
+import unbbayes.gui.mebn.auxiliary.NameRule;
 import unbbayes.prs.mebn.MFrag;
 import unbbayes.prs.mebn.OrdinaryVariable;
 import unbbayes.prs.mebn.entity.Type;
@@ -62,7 +63,7 @@ public class OVariableEditionPane extends JPanel {
   	private static ResourceBundle resource = unbbayes.util.ResourceController.newInstance().getBundle(
   			unbbayes.gui.mebn.resources.Resources.class.getName());
 	
-    private final Pattern wordPattern = Pattern.compile("[a-zA-Z_0-9]*");
+    private final Pattern wordPattern = NameRule.PATTERN;
     private Matcher matcher;	
 	
 	public OVariableEditionPane(MEBNController _controller){
@@ -210,7 +211,7 @@ public class OVariableEditionPane extends JPanel {
   							   treeMFrag.updateTree();
   							}
   						}  else {
-  							JOptionPane.showMessageDialog(null, resource.getString("nameError"), resource.getString("nameException"), JOptionPane.ERROR_MESSAGE);
+  							NameRule.showError(null, name, resource);
   							txtName.selectAll();
   						}
   					}

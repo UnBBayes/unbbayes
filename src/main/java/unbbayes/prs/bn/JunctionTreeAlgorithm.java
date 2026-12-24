@@ -1,6 +1,7 @@
 package unbbayes.prs.bn;
 
 import java.awt.Color;
+import java.util.AbstractList;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
@@ -2611,10 +2612,9 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 				.clone(nodesInClique.get(0).getAdjacents());
 		int numNodes = nodesInClique.size();
 		for (int i = 1; i < numNodes; i++) {
-			List<Node> intersection = SetToolkit.intersection(neighbors,
-					nodesInClique.get(i).getAdjacents());
-//			neighbors.clear();
-			neighbors = intersection;
+			List<Node> adjacents = nodesInClique.get(i).getAdjacents();
+			// neighbors is our own copy; a long list is searched as a set, or this takes most of a wide network's compilation (#2617)
+			neighbors.retainAll(adjacents.size() > 16 ? new HashSet<Node>(adjacents) : adjacents);
 		}
 		neighbors.remove(nodeWithMaxIndex);
 
@@ -2630,6 +2630,40 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 		}
 
 		return neighborIndex;
+	}
+
+	/**
+	 * An ordering of nodes that finds a node's position in a map instead of by walking the list: the strong tree method asks
+	 * for the position of every node of every clique and of their neighbours (#2617). {@link #indexOf(Object)} returns what
+	 * {@link ArrayList#indexOf(Object)} does, the first position. It must not be changed after it is made.
+	 */
+	static final class IndexedOrder extends AbstractList<INode> {
+		private final List<INode> nodes;
+		private final Map<INode, Integer> positions;
+
+		IndexedOrder(List<INode> nodes) {
+			this.nodes = nodes;
+			this.positions = new HashMap<INode, Integer>(nodes.size() * 2);
+			for (int i = 0; i < nodes.size(); i++) {
+				positions.putIfAbsent(nodes.get(i), i);
+			}
+		}
+
+		@Override
+		public INode get(int index) {
+			return nodes.get(index);
+		}
+
+		@Override
+		public int size() {
+			return nodes.size();
+		}
+
+		@Override
+		public int indexOf(Object node) {
+			Integer position = positions.get(node);
+			return position == null ? -1 : position;
+		}
 	}
 
 	/**
@@ -2661,6 +2695,7 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 		for (int i = nodeEliminationOrder.size() - 1; i >= 0; i--) {
 			alpha.add(nodeEliminationOrder.get(i));
 		}
+		alpha = new IndexedOrder(alpha);
 
 		if (net.getNodesCopy().size() > 1) {
 			int sizeCliques = junctionTree.getCliques().size();
@@ -2677,7 +2712,6 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 				auxClique.setIndex(ndx);
 				listaNos.clear();
 			}
-			alpha.clear();
 
 			Comparator<Clique> comparador = new Comparator<Clique>() {
 				public int compare(Clique o1, Clique o2) {
@@ -3263,6 +3297,9 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 	 * It returns without a warning when there is no answer for the findings: every
 	 * probability is then 0 or NaN. If you show or use the numbers, call
 	 * {@link #checkEvidence(IInferenceAlgorithm)} after it (#2923).
+	 * <p>
+	 * A probability of 0 can also mean a possible state whose probability is
+	 * below about 1e-11.
 	 * 
 	 * @see unbbayes.util.extension.bn.inference.IInferenceAlgorithm#propagate()
 	 */
@@ -4564,6 +4601,9 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 		}
 		for (Separator sep : getNet().getJunctionTree().getSeparators()) {
 			sep.getProbabilityFunction().copyData();
+		}
+		if (getNet().getJunctionTree() instanceof JunctionTree) {
+			((JunctionTree) getNet().getJunctionTree()).compiledTablesReplaced();
 		}
 
 		// reset evidences from nodes that were handled already

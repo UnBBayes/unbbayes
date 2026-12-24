@@ -13,6 +13,7 @@ import java.awt.Insets;
 import java.awt.KeyboardFocusManager;
 import java.awt.Rectangle;
 import java.awt.RenderingHints;
+import java.awt.Window;
 import java.awt.event.ActionEvent;
 import java.awt.event.FocusEvent;
 import java.awt.event.FocusListener;
@@ -108,6 +109,7 @@ public class StatusLine extends JPanel {
 		setLayout(new BoxLayout(this, BoxLayout.X_AXIS));
 		warningCount.putClientProperty(FlatClientProperties.BUTTON_TYPE,
 				FlatClientProperties.BUTTON_TYPE_TOOLBAR_BUTTON); // flat, with FlatLaf's hover
+		warningCount.setName("warningCount"); // the same in every language, for tests and picture scenarios
 		warningCount.setFocusPainted(false); // the focus outline is the new design's only: see paintChildren
 		warningCount.putClientProperty(HTML_DISABLE, true);
 		warningCount.setIcon(SvgIcons.load(SvgIcons.LUCIDE_DIR + "triangle-alert.svg", 12));
@@ -243,7 +245,14 @@ public class StatusLine extends JPanel {
 		int x = Math.min(0, getWidth() - warningCount.getX() - size.width);
 		popup.show(warningCount, x, -warningCount.getY() - size.height); // its bottom on the line's top
 		openList = popup;
-		list.getViewport().getView().requestFocusInWindow(); // so the arrow keys scroll it
+		Window window = SwingUtilities.getWindowAncestor(this);
+		// Later, because Swing's menus have just asked for the focus themselves and would take it back.
+		SwingUtilities.invokeLater(() -> {
+			if (popup.isVisible() && window.isFocused()) { // a window without the keyboard doesn't take it from another one
+				// So the arrow keys scroll it. FlatLaf opens the list in a window of its own, out of requestFocusInWindow's reach.
+				list.getViewport().getView().requestFocus();
+			}
+		});
 	}
 
 	/** @return the component with the keyboard's focus, or null; a test, whose windows never take the focus, says which */
@@ -297,6 +306,10 @@ public class StatusLine extends JPanel {
 		JTextArea area = new JTextArea(lines.toString());
 		area.setEditable(false);
 		area.setLineWrap(true);
+		// these keys would move the text's cursor, which isn't seen here; without an action they go on to the scroll pane
+		for (int key : new int[] { KeyEvent.VK_UP, KeyEvent.VK_DOWN, KeyEvent.VK_PAGE_UP, KeyEvent.VK_PAGE_DOWN }) {
+			area.getInputMap().put(KeyStroke.getKeyStroke(key, 0), "none");
+		}
 		area.setWrapStyleWord(true);
 		area.setFont(font());
 		area.setForeground(palette.text());

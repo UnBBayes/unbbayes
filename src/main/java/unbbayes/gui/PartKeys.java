@@ -99,11 +99,15 @@ public final class PartKeys {
 				latest = c;
 			}
 		}
-		return latest != null ? latest : first(part);
+		return latest != null ? latest : firstControl(part);
 	}
 
-	/** Goes through the part in its own order, and takes the first control. */
-	private static Component first(Component c) {
+	/**
+	 * Goes through a part in its own order, and takes the first control. Nothing has to be on the screen.
+	 *
+	 * @return what gets the focus when the part does: this component or one in it; null if there is none
+	 */
+	public static Component firstControl(Component c) {
 		if (!c.isVisible()) {
 			return null;
 		}
@@ -115,7 +119,7 @@ public final class PartKeys {
 		}
 		if (c instanceof Container) {
 			for (Component child : ((Container) c).getComponents()) {
-				Component found = first(child);
+				Component found = firstControl(child);
 				if (found != null) {
 					return found;
 				}
