@@ -807,7 +807,7 @@ def render(r: dict) -> str:
 
 def run(
     source: str | Path,
-    out: str | Path,
+    out: str | Path | None,
     choices: str | Path | None = None,
     seed: int = 0,
     max_parents: int = 2,
@@ -822,9 +822,19 @@ def run(
 ) -> int:
     """Learn from ``source`` into the new or empty folder ``out``, or with ``go_on`` go on with the run that stopped there, and return the exit code: 0 done, 2 for what the user can
     settle (the tables, a choice, Java), 3 when a file can't be written, 4 when a step fails, 5 when it would pass a limit and
-    nobody said to go ahead."""
+    nobody said to go ahead. Without ``out`` it only says how long it would take, and writes nothing."""
     progress = Progress(events)
-    given = (Path(source), Path(out), choices, seed, max_parents, min_support, classpath, java, runner)
+    given = (
+        Path(source),
+        None if out is None else Path(out),
+        choices,
+        seed,
+        max_parents,
+        min_support,
+        classpath,
+        java,
+        runner,
+    )
     steps = Steps(progress, OUTPUTS, java=JAVA_STEPS, alone=JAVA_STEPS)
     return guarded(progress, lambda: _steps(*given, limits, dates, go_on, events is None, steps))
 
@@ -858,10 +868,16 @@ def _choices(done, tables: heldout.Tables, settings: dict, dated: dict | None) -
 
 
 def _agreed(
-    tables: heldout.Tables, planned: heldout.Plan, max_parents: int, limits: Limits, terminal: bool, steps
+    tables: heldout.Tables,
+    planned: heldout.Plan,
+    max_parents: int,
+    limits: Limits,
+    terminal: bool,
+    steps,
+    ask: bool = True,
 ) -> dict:
     """The step ``estimate``: the time of all the learnings that are left, those of the test and the last one, and the question if that
-    or the memory passes a limit. Raises :class:`estimate.NotAgreedError`."""
+    or the memory passes a limit, unless ``ask`` is off. Raises :class:`estimate.NotAgreedError`."""
     data = tables.whole
     test, learn, halve = (not steps.finished(x) for x in ("test", "learn", "halves"))
     if not (test or learn or halve):
@@ -907,11 +923,11 @@ def _agreed(
 
     with steps.progress.step("estimate") as detail:
         est = measure(None if limits.go_ahead or memory is None else limits.memory * memory)
-        over = estimate.over(est, memory, limits.minutes, limits.memory)
-        detail.update({k: est[k] for k in ("max_parents", "learnings", "parents")}, over=over)
+        detail.update(estimate.described(est, memory, limits.minutes, limits.memory))
+        over = detail["over"]
     for k, e in est["parents"].items():
         print(f"With {k} parents: {estimate.words(e)}", flush=True)
-    while over and not limits.go_ahead:
+    while ask and over and not limits.go_ahead:
         if not estimate.asked(est, memory, over, limits.minutes, limits.memory, terminal):
             raise estimate.NotAgreedError
         if est["parents"][str(max_parents)]["seconds"] is not None:
@@ -930,15 +946,16 @@ def _steps(
     with steps.first("check") as detail:
         if max_parents not in (2, 3):
             raise InputError("--max-parents is 2 or 3")
-        if out.exists() and not out.is_dir():
+        if out and out.exists() and not out.is_dir():
             raise InputError(f"{out.name}: this is a file; choose a new or empty folder")
-        go_on = go_on and not is_new(out)
-        if not go_on and not is_new(out):
+        go_on = go_on and out is not None and not is_new(out)
+        if out and not go_on and not is_new(out):
             raise InputError(
                 f"{out.name}: this folder isn't empty; choose a new or empty one, or go on with the run in it (--continue)"
             )
         try:
-            owndata.check_place(source, out)
+            if out:
+                owndata.check_place(source, out)
             done = owndata.check_data(source, owndata.read_choices(choices) if choices else None)
         except ValueError as e:
             raise InputError(e) from None
@@ -966,7 +983,7 @@ def _steps(
             settings["dates"] = {k: dated.get(k) for k in ("column", "unit", "test_from")}
         planned = heldout.plan(tables, seed, days)
         java_side = None
-        if runner is None:  # before it learns: without a Java side that can do it, there is no model to open
+        if runner is None and out:  # before it learns: without a Java side that can do it, there is no model to open
             runner = java_runner(classpath, java)
             java_side = java_side_sha256(classpath)
         detail.update(tables=len(data.schema.types), rows=sum(data.skeleton.n.values()), columns=len(data.order))
@@ -985,7 +1002,9 @@ def _steps(
                 print(
                     f"The Java part has changed since the step {', '.join(steps.again)} finished, so it is done again."
                 )
-    est = _agreed(tables, planned, max_parents, limits, terminal, steps)
+    est = _agreed(tables, planned, max_parents, limits, terminal, steps, ask=out is not None)
+    if out is None:
+        return "Nothing was learned or written."
     seconds = est["parents"][str(max_parents)]["seconds"] if est else 0.0
     if not go_on:  # only now, so that a "no" leaves no folder behind
         steps.open(out, record)

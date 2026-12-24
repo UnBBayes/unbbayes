@@ -240,7 +240,12 @@ def _build_parser() -> argparse.ArgumentParser:
     ld.add_argument(
         "source", type=Path, help="a folder of CSV files, with database.json for the keys, or a SQLite file"
     )
-    ld.add_argument("run", type=Path, help="the run folder: new or empty")
+    ld.add_argument("run", type=Path, nargs="?", help="the run folder: new or empty")
+    ld.add_argument(
+        "--estimate-only",
+        action="store_true",
+        help="say how long the whole run would take with 2 and with 3 parents, and stop; it needs no RUN and no Java, and writes nothing",
+    )
     ld.add_argument(
         "--continue",
         dest="go_on",
@@ -638,8 +643,8 @@ def _learn(args) -> int:
                 memory = estimate.computer_memory()
                 most = None if args.go_ahead or memory is None else args.limit_memory * memory
                 est = estimate.estimate(schema, order, skel, values, **kw, most_bytes=most)
-                over = estimate.over(est, memory, args.limit_minutes, args.limit_memory)
-                detail.update({k: est[k] for k in ("max_parents", "learnings", "parents")}, over=over)
+                detail.update(estimate.described(est, memory, args.limit_minutes, args.limit_memory))
+                over = detail["over"]
             for k, e in est["parents"].items():
                 print(f"With {k} parents: {estimate.words(e)}", flush=True)
             if args.estimate_only:
@@ -932,6 +937,10 @@ def _run_command(args) -> int:
         elif args.command == "learn-data":
             from mebn_learning import learndata
 
+            if args.estimate_only and (args.run or args.go_on):
+                _build_parser().error("--estimate-only writes nothing: leave RUN and --continue out")
+            if not args.estimate_only and not args.run:
+                _build_parser().error("learn-data needs RUN, a new or empty folder")
             return learndata.run(
                 args.source,
                 args.run,

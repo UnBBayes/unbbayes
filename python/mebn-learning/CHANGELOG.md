@@ -6,6 +6,7 @@ MEBN learning project). Releases are tagged `mebn-learning-v<version>` in this r
 
 ## 0.3.0 (unreleased)
 
+- **`learn-data --estimate-only` says how long a run would take, and stops** (#3019, part of #2852). It needs no run folder and no Java, and writes nothing. The step `estimate` of the events, also of `learn`, gained `over_with`, the limits that 2 and 3 parents would each pass, and `computer_memory`.
 - **An old Java part is found before anything is learned** (#3546, part of #2852). `learn-data` and `e2e` ask it first what it can do. If it is missing or older than `mebn-learning`, they stop at once and say to run `setup-java`; before, `learn-data` learned everything and failed at the export. `export` and `query` say the same when they need something an old one can't do.
 - **`--continue` goes on after `setup-java`** (#3546). A new Java part no longer makes it another run: `learn-data` keeps all it learned and only does the export again. `e2e` goes on until its data are sampled; after that it refuses, and says why.
 - **`check-data`'s next command works when several columns have dates** (#3546): it has `--date`, and the columns to choose from are listed.
