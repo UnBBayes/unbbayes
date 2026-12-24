@@ -50,7 +50,8 @@ Everything below describes layout A.
 - **Learn from your own data** takes a folder of CSV files or one SQLite file. **Try example tables** copies a small set
   that ships with the plug-in.
 - **Check the learner** takes an MTheory. If one is open and selected, it is proposed.
-- **Recent** lists the run folders, newest first, for both ways. **Open** goes to Quality or Compare; for a run that failed
+- **Recent** lists the run folders, newest first, for both ways. A check reads *Check: 60 rows of Object, seed 7*, or only *Check* when
+  it stopped before that was known. **Open** goes to Quality or Compare; for a run that failed
   or was cancelled, it goes to Learn. With no runs yet, the table is not shown.
 
 When `mebn-learning` isn't installed, the page says so, and **Install** does it without a terminal. Both cards stay visible, with their
