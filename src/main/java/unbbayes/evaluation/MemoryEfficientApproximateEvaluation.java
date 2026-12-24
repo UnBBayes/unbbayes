@@ -176,6 +176,7 @@ public class MemoryEfficientApproximateEvaluation extends AEvaluation {
 		float[][] CM = estimate.getCM();
 		lastPCCStandardError = estimate.getPCCStandardError();
 		lastUnsampledTargetStates = estimate.getUnsampledStates();
+		lastImpossibleTargetStates = estimate.getImpossibleStates();
 
         long end = System.currentTimeMillis();
         Debug.println("Time elapsed for computing CM: " + (float)(end-init)/1000);

@@ -70,9 +70,14 @@ public class ExactEvaluation extends AEvaluation {
 		int targetStates = targetNode.getStatesSize();
 		// P(T), read once from the compiled network without evidence
 		float[] probT = new float[targetStates];
+		List<Integer> impossible = new ArrayList<Integer>();
 		for (int t = 0; t < targetStates; t++) {
 			probT[t] = targetNode.getMarginalAt(t);
+			if (probT[t] == 0) {
+				impossible.add(t);
+			}
 		}
+		lastImpossibleTargetStates = impossible;
 
 		float [][] postTGivenE = new float[targetStates][evidenceStatesProduct];
 		float [][] postEGivenT = new float[evidenceStatesProduct][targetStates];
@@ -92,8 +97,9 @@ public class ExactEvaluation extends AEvaluation {
 				float probE = propagateEvidence(states, postT);
 				for (int t = 0; t < targetStates; t++) {
 					postTGivenE[t][indexEvidence] = postT[t];
-					// P(E|T) = P(T|E)P(E)/P(T), in the same float operations as before
-					postEGivenT[indexEvidence][t] = postT[t] * probE / probT[t];
+					// P(E|T) = P(T|E)P(E)/P(T), in the same float operations as before. It isn't defined
+					// for a state that can't happen: 0 there gives its column of zeros, not 0/0 (#3803)
+					postEGivenT[indexEvidence][t] = probT[t] == 0 ? 0 : postT[t] * probE / probT[t];
 				}
 				done[indexEvidence] = true;
 			}
