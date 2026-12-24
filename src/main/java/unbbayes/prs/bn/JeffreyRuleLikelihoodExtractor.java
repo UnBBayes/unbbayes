@@ -1,5 +1,6 @@
 package unbbayes.prs.bn;
 
+import java.util.Arrays;
 import java.util.List;
 
 import unbbayes.prs.Graph;
@@ -98,12 +99,10 @@ public class JeffreyRuleLikelihoodExtractor extends AbstractLikelihoodExtractor 
 		}
 		
 		if (isImpossible(expectedProbability, currentProbability, node.getStatesSize())) {
-			// no ratio makes a state possible again: leave only the impossible states, so that the propagation has total 0
-			// and JunctionTreeAlgorithm#checkEvidence says that the findings can't all be true (#3667)
-			for (int i = 0; i < ratio.length; i++) {
-				ratio[i] = expectedProbability[i] > 0f && currentProbability[i] == 0f
-						&& isConditionPossible(currentProbability, i, node.getStatesSize()) ? 1f : 0f;
-			}
+			// No ratio makes a state possible again. With only zeros, the propagation has total 0, and
+			// JunctionTreeAlgorithm#checkEvidence says that the findings can't all be true. The ratio stays in the virtual node
+			// when another finding is taken back, so it must not allow any state: that would be other evidence than the user's (#3667)
+			Arrays.fill(ratio, 0f);
 			return ratio;
 		}
 		

@@ -141,6 +141,30 @@ public class ImpossibleEvidenceTest {
 		}
 	}
 
+	/**
+	 * The other finding is taken back, or changed, and the soft evidence stays. It must not become a likelihood that says
+	 * something else than what the user entered, such as "E is no" for 70/30. It is refused until it is taken back too.
+	 */
+	@Test
+	public void refusedSoftEvidenceStaysRefusedWithoutTheOtherFinding() {
+		for (boolean change : new boolean[] { false, true }) {
+			node("L").addFinding(0);
+			algorithm.propagate();
+			addSoftEvidence(new float[] { .7f, .3f });
+			assertImpossible();
+
+			node("L").resetEvidence();
+			if (change) {
+				node("L").addFinding(1);
+			}
+			assertImpossible();
+
+			node("L").resetEvidence();
+			takeBack("E");
+			assertFirstStates(.055, .0648, .1103, .45);
+		}
+	}
+
 	/** The other way round: the soft evidence is there first. */
 	@Test
 	public void aFindingAfterSoftEvidence() {
