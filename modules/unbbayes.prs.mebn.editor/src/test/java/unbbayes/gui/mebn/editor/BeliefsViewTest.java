@@ -632,15 +632,20 @@ public class BeliefsViewTest {
 
 	/** Opens a model where two reports are about Obj1, and gives each report of the names new probabilities of 20%, 30% and 50%. */
 	private void askAboutReports(String... reports) throws Exception {
+		askWithNumbers("ImageTypeReport", reports);
+	}
+
+	/** The same, about the entities of any node with the states NonVehicle, Tracked and Wheeled. */
+	private void askWithNumbers(String about, String... entities) throws Exception {
 		File vehicles = new File("examples/mebn/VehicleIdentification"), facts = folder.newFile();
 		String text = new String(Files.readAllBytes(new File(vehicles, "VehicleIdentification.plm").toPath()), StandardCharsets.UTF_8);
 		Files.write(facts.toPath(), text.replace("(REPORTEDOBJECT RPT2) OBJ2", "(REPORTEDOBJECT RPT2) OBJ1")
 				.replace("(REPORTEDREGION RPT2) RGN2", "(REPORTEDREGION RPT2) RGN1").getBytes(StandardCharsets.UTF_8));
 		openWindow(new File(vehicles, "VehicleIdentification.ubf"), facts);
 		on(() -> {
-			ResidentNode node = editor.getModel().getDomainResidentNode("ImageTypeReport");
-			for (String report : reports) {
-				ObjectEntityInstance argument = editor.getModel().getObjectEntityContainer().getEntityInstanceByName(report);
+			ResidentNode node = editor.getModel().getDomainResidentNode(about);
+			for (String entity : entities) {
+				ObjectEntityInstance argument = editor.getModel().getObjectEntityContainer().getEntityInstanceByName(entity);
 				node.addRandomVariableFinding(new RandomVariableFinding(node, new ObjectEntityInstance[] {argument},
 						new SoftEvidenceEntity("uncertain", Arrays.asList(0.2f, 0.3f, 0.5f), false), editor.getModel()));
 			}
@@ -716,6 +721,24 @@ public class BeliefsViewTest {
 				}
 			}
 			assertNull("each is on its numbers", text("beliefsMissed"));
+			return null;
+		});
+	}
+
+	/** Only a wheeled vehicle is very fast, so the numbers for the other types couldn't be kept. */
+	@Test
+	public void anObservationThatRulesOutAStateWithANumberIsNotAdded() throws Exception {
+		askWithNumbers("ObjectType", "Obj1");
+		on(() -> {
+			Node type = node("ObjectType(Obj1)"), speed = node("Speed(Obj1, T0)");
+			String first = beliefs().textOf(type);
+			int state = 0;
+			while (!speed.getStateAt(state).equals("VeryFast")) {
+				state++;
+			}
+			beliefs().observe(speed, state);
+			assertEquals("Speed(Obj1, T0) = VeryFast can't be true together with the evidence. It wasn't added.", text("beliefsRefused"));
+			assertEquals(first, beliefs().textOf(type));
 			return null;
 		});
 	}
