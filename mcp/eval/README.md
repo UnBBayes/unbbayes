@@ -151,6 +151,8 @@ than one reply under way (`--jobs`), the total can pass the limit by a little.
   analyses refuse a model until every primary arm has a line for every run of the schedule.
   `r1/analysis_h1.py` and `r1/analysis_h2.py` are the analyses of H1 and H2, one model at a time. `r1/power.py` simulates studies, to show how
   often each test finds an effect that is there; no model runs.
+  `r1/analysis_h3.py` compares the output tokens and the wall time of `mcp` with those of the code arms, and `r1/analysis_h4.py` says
+  whether most errors of `mcp` on T2 are mapping errors. Each takes the lines of one model.
   A paid model needs `--paid-approval`, `--price` and `--max-dollars`; `costs.jsonl` in the results folder has what each reply
   cost, and `run` stops before a request that could pass the amount. The amount is per results folder, so use one folder per approval.
   `plan --price ... --like RESULTS` estimates the dollars first.

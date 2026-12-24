@@ -292,6 +292,23 @@ public class AskPageTest {
 		assertFalse("a row is chosen", say.isLeftOut());
 	}
 
+	/** A reason has the names of the asked column's table, so one from another table would be seen. */
+	@Test
+	public void aRowIsLookedForAmongThoseLeftOutOfItsOwnTable() throws Exception {
+		write("table,row,key,reason\nReading,101,both,\"machine names mqx999, which isn't in Machine\"\nMachine,7,both,kind is empty\nReading,102,only,machine is empty\n");
+		AskModel m = model();
+		AskWords say = words(m, Locale.US);
+		assertEquals("Machine", m.table().name);
+		m.type(0, "both");
+		assertTrue(say.rows(), say.rows().startsWith("This row was left out in Data, because its kind is empty."));
+		m.type(0, "only");
+		assertFalse("only a reading had this key: " + say.rows(), say.isLeftOut());
+		assertFalse(say.rows(), say.rows().contains("machine is empty"));
+		m.setColumn("Reading.Temp");
+		m.type(0, "both");
+		assertTrue(say.rows(), say.rows().startsWith("This row was left out in Data, because its machine is mqx999"));
+	}
+
 	private void write(String leftOut) throws Exception {
 		Files.write(new File(dir, "check/left-out.csv").toPath(), leftOut.getBytes(StandardCharsets.UTF_8));
 	}
@@ -738,6 +755,14 @@ public class AskPageTest {
 		return said[0];
 	}
 
+	/** Whatever goes wrong, the page gets an answer; without one it would say <i>Working it out…</i> for ever. */
+	@Test
+	public void anUnexpectedErrorIsAnAnswerToo() throws Exception {
+		String error = run(new RunFolder(dir), "ask", new Question("Reading.Temp", 7, null, true, false)).error;
+		assertTrue(error, error.startsWith("java.lang.NullPointerException"));
+		assertFalse(AskCommand.isAnyGoing());
+	}
+
 	/** A question that nobody waits for ends with its process, and says nothing. */
 	@Test
 	public void aCancelledQuestionEndsItsProcess() throws Exception {
@@ -1073,6 +1098,21 @@ public class AskPageTest {
 		});
 	}
 
+	/** Not one of the errors that a damaged file is expected to give; the page would read for ever if it weren't caught. */
+	@Test
+	public void anUnexpectedErrorWhileTheTablesAreReadIsShown() throws Exception {
+		Files.write(new File(dir, "learned/theory.json").toPath(), "{\"schema\": {\"attrs\": [1]}, \"families\": {}}".getBytes(StandardCharsets.UTF_8));
+		final LearningWindow w = window();
+		until(w, "askUnreadable");
+		onSwing(new Callable<Void>() {
+			public Void call() {
+				String said = texts((Container) Ui.named(w, "askUnreadable")).toString();
+				assertTrue(said, said.contains("java.lang.ClassCastException"));
+				return null;
+			}
+		});
+	}
+
 	// ---- helpers
 
 	private String copied;
@@ -1115,7 +1155,7 @@ public class AskPageTest {
 	}
 
 	/** The start page reads the runs in the background, and needs the settings, which go with the test. */
-	private static void settle(final LearningWindow w) throws Exception {
+	static void settle(final LearningWindow w) throws Exception {
 		final String reading = ResourceBundle.getBundle(Resources.class.getName(), Locale.ENGLISH).getString("readingRuns");
 		for (int i = 0; reading.equals(onSwing(new Callable<String>() {
 			public String call() {

@@ -33,12 +33,19 @@ final class AskTables {
 		final String name;
 		final List<String> keyColumns;
 		private final List<String[]> keys = new ArrayList<String[]>();
+		/** The keys in lower case, for every letter that the user types. */
+		private final List<String[]> lower = new ArrayList<String[]>();
 
 		private Table(String name, JSONObject json) {
 			this.name = name;
 			keyColumns = Collections.unmodifiableList(strings(json.getJSONArray("columns")));
 			for (Object key : json.getJSONArray("keys")) {
-				keys.add(strings((JSONArray) key).toArray(new String[0]));
+				String[] own = strings((JSONArray) key).toArray(new String[0]), small = new String[own.length];
+				for (int k = 0; k < own.length; k++) {
+					small[k] = own[k].toLowerCase(Locale.ROOT);
+				}
+				keys.add(own);
+				lower.add(small);
 			}
 		}
 
@@ -83,7 +90,7 @@ final class AskTables {
 				int rank = 0;
 				for (int k = 0; k < wanted.length && rank < 3; k++) {
 					if (!wanted[k].isEmpty()) {
-						String mine = keys.get(i)[k].toLowerCase(Locale.ROOT);
+						String mine = lower.get(i)[k];
 						rank = Math.max(rank, mine.equals(wanted[k]) ? 0 : mine.startsWith(wanted[k]) ? 1 : mine.contains(wanted[k]) ? 2 : 3);
 					}
 				}

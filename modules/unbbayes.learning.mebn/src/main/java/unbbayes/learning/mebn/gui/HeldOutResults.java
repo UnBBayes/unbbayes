@@ -136,9 +136,22 @@ final class HeldOutResults {
 		}
 	}
 
-	/** In how many of the random halves an arc of the saved model was found again: the lowest count when several tables were halved. */
+	/** An arc of the saved model, with what supports it. */
 	static final class Arc {
 		final String parent, child;
+		/** The links to follow from the child's row to the parent's; {@code ~} marks one that is followed backwards. */
+		final List<String> links;
+		/** The other paths that lead every row to the same rows. */
+		final List<List<String>> sameRows = new ArrayList<List<String>>();
+		/** Its support in the data, from 0 to 1, or null in a run from before #3022. */
+		final Double support;
+		/** Whether a model of the test had it, and then what it adds to the column's other arcs. */
+		final boolean tested, helps;
+		final Gain ownGain;
+		/** The table with few rows that all its tested rows share, and how many those are, or null. */
+		final String within;
+		final long withinRows;
+		// in how many of the random halves it was found again: the lowest count when several tables were halved
 		/** Null when no table had enough rows to halve. */
 		final Long found;
 		final boolean ofDays;
@@ -149,6 +162,18 @@ final class HeldOutResults {
 		private Arc(JSONObject a) {
 			parent = a.getString("parent");
 			child = a.getString("child");
+			links = strings(a.optJSONArray("links"));
+			JSONArray same = a.optJSONArray("same_rows");
+			for (int i = 0; same != null && i < same.length(); i++) {
+				sameRows.add(strings(same.getJSONArray(i)));
+			}
+			support = number(a, "support");
+			tested = a.optBoolean("tested");
+			helps = a.optBoolean("helps");
+			ownGain = Gain.of(a, "own_gain");
+			JSONObject few = a.optJSONObject("within");
+			within = few == null ? null : few.getString("table");
+			withinRows = few == null ? 0 : few.getLong("rows");
 			JSONObject least = null;
 			for (JSONObject h : objects(a.optJSONArray("halves"))) {
 				least = least == null || h.getLong("found") < least.getLong("found") ? h : least;
@@ -243,6 +268,8 @@ final class HeldOutResults {
 	/** The columns on random days, beside the test on later ones. */
 	final Map<String, Column> randomDays = new LinkedHashMap<String, Column>();
 	final List<Arc> arcs = new ArrayList<Arc>();
+	/** The columns that are predicted better although no arc of theirs has a tick: their arcs say much the same thing, or help only together. */
+	final List<String> sameInformation, onlyTogether;
 	/** How many random halves there were. */
 	final long halves;
 	final long joinedReversed, ofReversed;
@@ -271,6 +298,8 @@ final class HeldOutResults {
 		for (JSONObject a : objects(r.getJSONArray("arcs"))) {
 			arcs.add(new Arc(a));
 		}
+		sameInformation = strings(r.optJSONArray("same_information"));
+		onlyTogether = strings(r.optJSONArray("only_together"));
 		halves = r.getLong("halves");
 		JSONObject reversed = r.optJSONObject("reversed_order");
 		joinedReversed = reversed == null ? 0 : reversed.getLong("joined");

@@ -16,6 +16,9 @@ public class ReadingWarningsResources_pt extends ListResourceBundle {
 			{Conditions.LINE, "\u2022 {0} em {1}: {2}"},
 			{Conditions.MORE, "\u2022 e mais {0}"},
 			{Conditions.NOT_CHECKED, "O modelo não foi salvo, porque o UnBBayes não conseguiu ler de volta as condições do que escreveria: {0}. O arquivo antigo está como estava."},
+			{FormulaCheck.DELETED_NODE, "O modelo não foi salvo, porque uma fórmula cita algo que foi excluído. MFrag: {0}. Nó de contexto: {1}. Excluído: {2}. Mude a fórmula ou exclua o nó de contexto, e salve de novo. Os arquivos salvos antes continuam como estavam."},
+			{KeepOldFile.NOT_REPLACED, "O modelo não foi salvo: {0} está em uso por outro programa ou não pode ser substituído. Feche-o no outro programa e salve de novo. Os arquivos antigos continuam como estavam."},
+			{KeepOldFile.KEPT, "O modelo não foi salvo, e o arquivo antigo {0} não pôde ser recolocado no lugar. Ele está a salvo aqui: {1}. Copie-o de lá."},
 		};
 	}
 }

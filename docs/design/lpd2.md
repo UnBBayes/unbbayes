@@ -246,6 +246,33 @@ The ends of the range become edges there, so the evidence covers whole bins.
 - **In `bins { … }`,** a range that ends inside a bin is refused, and the message names the edges.
 - **If the split makes a table too large,** it is refused with its size.
 
+### Evidence and labels in the actions
+
+The actions, which the assistant, MCP and the web use, take both kinds of evidence:
+
+| Evidence | JSON |
+|---|---|
+| Temperature is 85 | `{"value": 85}` |
+| Temperature is from 80 to 92, both included | `{"range": [80, 92]}`; an open end is `null` |
+
+- **It stays true when the bins move,** because it doesn't name a bin. Evidence with one weight for each bin is removed then, with a
+  note: *it was entered for other bins of Temperature*.
+- **In a network with a number, every answer comes from the copy,** also without evidence on a number. Other networks are calculated
+  as before, and their answers have no new fields.
+- **`precision`** is `exact` or `approximate`: on each probability, on the expected utilities, and on each finding of
+  `evidence_impact`, where both of its numbers must be exact. **`approximateBecause`** names the reason: *Reading uses the value of
+  Temperature*.
+- **A number also has `average` and `nineOfTen`,** whose two ends have a label each. Where nothing is known inside the bins, it has
+  neither. **`wideBin`** is the bin that holds more than half of the belief when evidence uses the number's value.
+- **`probabilityOfEvidence` has its own label,** `probabilityOfEvidencePrecision`, with
+  `probabilityOfEvidenceApproximateBecause` and a note when it is approximate. It is exact if no table of a node with evidence, or of
+  one above it, uses the value of a number that has only bins.
+- **`probabilityOfEvidence` is `null`,** with a note and without a label, when a number that isn't whole was observed at a value.
+- **While a decision is open,** findings that are too improbable to calculate under one of its options are refused in every action.
+  The message says to choose an option.
+
+The descriptions of the actions don't name these forms until an action can make a number: before that, nobody can use them.
+
 ### Choosing the bins
 
 1. Every constant that a child compares the node with becomes an edge.

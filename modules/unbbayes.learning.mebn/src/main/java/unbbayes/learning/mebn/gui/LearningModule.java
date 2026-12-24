@@ -156,6 +156,11 @@ public class LearningModule extends UnBBayesModule implements UnBBayesModuleBuil
 	}
 
 	@Override
+	public void openLearned(File ubf) {
+		new ResultsView(getUnbbayesFrame(), words).openLearned(ubf);
+	}
+
+	@Override
 	public void browse(String url) {
 		try {
 			Desktop.getDesktop().browse(new URI(url));

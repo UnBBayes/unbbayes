@@ -336,6 +336,10 @@ public class LearningWindowTest {
 			calls.add("show " + folder.getDir().getName());
 		}
 
+		public void openLearned(File ubf) {
+			calls.add("open " + ubf.getName());
+		}
+
 		public void browse(String url) {
 			calls.add("browse " + url);
 		}
