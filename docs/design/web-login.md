@@ -130,8 +130,9 @@ providers.
 - **Signing out:** `POST /auth/logout` with the CSRF token ends the session and answers 204.
   `POST /api/account/sign-out-everywhere` ends every session of the account.
 - **The `SignedOut` event** (user id, and the session id or null for all of them) is published inside the
-  server once the sessions are deleted, also when a new sign-in replaces one. #1349 closes the sockets on
-  it. A session that expires publishes nothing.
+  server once the sessions are deleted, also when a new sign-in replaces one. `SignedInSockets` closes the
+  account's sockets on it with 4401 (#1349). A session that expires publishes nothing, so open sockets are checked
+  against their session once an hour.
 - **Who am I:** `GET /api/account` (never cached, only with login on) tells the editor who is signed in
   and which providers there are. `/api/info` says `signIn: true` when login is on.
 - **Account linking** (adding a second provider) is a state change:

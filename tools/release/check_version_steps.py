@@ -14,7 +14,7 @@ count (Monte Carlo 1.1.3 -> 1.2.3), two steps from what core v4.49.0 shipped. ``
   ``learning-v1.15.0`` or ``plugins-v4.49.0-p1``: a release commit gives each module it releases a final version
   (a release on its own, as Learning 1.15.0 after core 4.49.0);
 - its version in a ``pom.xml`` that is final on a cut release branch, ``release/<x.y.z>`` or
-  ``release/<component>-<x.y.z>``, tagged or not (#2849). From the cut on, the branch owns that version, so main can
+  ``release/<component>-<x.y.z>`` or ``release/plugins-<x.y.z>-p<n>``, tagged or not (#2849). From the cut on, the branch owns that version, so main can
   take the next one before the tag. The list of branches is ``set_versions.cut_branches``, the one
   ``--check-frozen-pr`` freezes notes with. A ``-SNAPSHOT`` pom there doesn't count.
 

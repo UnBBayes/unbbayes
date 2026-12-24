@@ -8,6 +8,7 @@ import base from './playwright.config';
 
 const port = Number(process.env.UB_AUTH_PORT ?? 18081);
 const providerPort = port + 1;
+const beforePort = port + 2;
 // localhost, not 127.0.0.1: browsers keep Secure cookies over plain http only for it
 const site = `http://localhost:${port}`;
 const provider = `http://localhost:${providerPort}`;
@@ -15,6 +16,22 @@ const jar = /java -jar (\S+)/.exec((base.webServer as { command: string }).comma
 const oidc = (id: string, name: string) =>
   `"--unbbayes.web.auth.oidc.${id}.name=${name}" --unbbayes.web.auth.oidc.${id}.issuer-uri=${provider} ` +
   `--unbbayes.web.auth.oidc.${id}.client-id=test-client --unbbayes.web.auth.oidc.${id}.client-secret=test-secret`;
+
+/** The service on one port, with the database and whatever `more` sets. */
+const service = (servicePort: number, origin: string, more: string) => ({
+  command:
+    `java -jar ${jar} --server.port=${servicePort} --server.address=localhost --spring.profiles.active=postgres ` +
+    `--spring.datasource.url=${process.env.UB_AUTH_DB ?? 'jdbc:postgresql://127.0.0.1:5432/postgres'} --spring.datasource.username=postgres ` +
+    `--spring.datasource.password=${process.env.UB_AUTH_DB_PASSWORD ?? 'test'} --unbbayes.web.allowed-origins=${origin} ${more}`,
+  url: `${origin}/actuator/health`,
+  timeout: 120_000,
+  reuseExistingServer: false,
+  stdout: 'ignore' as const,
+  stderr: 'pipe' as const,
+});
+
+/** The same database served with sign-in off, as before accounts: a network made here is `legacy` to the other (#2972). */
+export const beforeAccounts = `http://localhost:${beforePort}`;
 
 export default defineConfig({
   testDir: 'e2e-auth',
@@ -31,17 +48,7 @@ export default defineConfig({
       url: `${provider}/.well-known/openid-configuration`,
       reuseExistingServer: false,
     },
-    {
-      command:
-        `java -jar ${jar} --server.port=${port} --server.address=localhost --spring.profiles.active=postgres ` +
-        `--spring.datasource.url=${process.env.UB_AUTH_DB ?? 'jdbc:postgresql://127.0.0.1:5432/postgres'} --spring.datasource.username=postgres ` +
-        `--spring.datasource.password=${process.env.UB_AUTH_DB_PASSWORD ?? 'test'} --unbbayes.web.allowed-origins=${site} ` +
-        `--unbbayes.web.auth.mode=on --unbbayes.web.auth.base-url=${site} ${oidc('uni', 'Test University')} ${oidc('lab', 'Test Lab')}`,
-      url: `${site}/actuator/health`,
-      timeout: 120_000,
-      reuseExistingServer: false,
-      stdout: 'ignore',
-      stderr: 'pipe',
-    },
+    service(port, site, `--unbbayes.web.auth.mode=on --unbbayes.web.auth.base-url=${site} ${oidc('uni', 'Test University')} ${oidc('lab', 'Test Lab')}`),
+    service(beforePort, beforeAccounts, '--unbbayes.web.auth.mode=off'),
   ],
 });

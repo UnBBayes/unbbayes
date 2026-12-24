@@ -1,0 +1,655 @@
+package unbbayes.gui;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+import static org.junit.Assume.assumeFalse;
+
+import java.awt.Component;
+import java.awt.Container;
+import java.awt.GraphicsEnvironment;
+import java.awt.Window;
+import java.awt.event.KeyEvent;
+import java.awt.event.WindowEvent;
+import java.io.File;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.ResourceBundle;
+import java.util.concurrent.Callable;
+import java.util.concurrent.FutureTask;
+import java.util.concurrent.TimeUnit;
+
+import javax.swing.JButton;
+import javax.swing.JCheckBox;
+import javax.swing.JDialog;
+import javax.swing.JFileChooser;
+import javax.swing.JFrame;
+import javax.swing.JOptionPane;
+import javax.swing.JTextArea;
+import javax.swing.KeyStroke;
+import javax.swing.SwingUtilities;
+
+import org.junit.After;
+import org.junit.Before;
+import org.junit.Rule;
+import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
+
+import unbbayes.controller.CompilationThread;
+import unbbayes.controller.MainController;
+import unbbayes.gui.resources.GuiResources;
+import unbbayes.gui.resources.GuiResources_pt;
+import unbbayes.io.NetIO;
+import unbbayes.prs.Node;
+import unbbayes.prs.bn.ProbabilisticNetwork;
+import unbbayes.prs.bn.TreeVariable;
+import unbbayes.util.extension.UnBBayesModule;
+
+/**
+ * Closing a network and quitting ask about unsaved changes (#2908), driven in-process with the real windows and questions.
+ * Needs a display; run it with the window-placement agent, so that the windows stay off the main screen.
+ */
+public class UnsavedChangesTest {
+
+	private static final ResourceBundle TEXT = unbbayes.util.ResourceController.newInstance()
+			.getBundle(GuiResources.class.getName());
+
+	@Rule
+	public TemporaryFolder folder = new TemporaryFolder();
+
+	private UnBBayesFrame frame;
+
+	@Before
+	public void setUp() throws Exception {
+		assumeFalse("needs a display", GraphicsEnvironment.isHeadless());
+		SwingUtilities.invokeAndWait(() -> {
+			frame = new MainController().getScreen();
+			frame.setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE); // closing must not end the test's JVM
+		});
+	}
+
+	@After
+	public void tearDown() throws Exception {
+		SwingUtilities.invokeAndWait(() -> {
+			for (Window window : Window.getWindows()) {
+				if (window instanceof JDialog) {
+					window.dispose(); // ends a modal window that a failed test left open
+				}
+			}
+			if (frame != null) {
+				frame.dispose();
+			}
+		});
+	}
+
+	// ---- helpers
+
+	private static <T> T onEdt(Callable<T> work) throws Exception {
+		FutureTask<T> task = new FutureTask<T>(work);
+		SwingUtilities.invokeLater(task);
+		return task.get(60, TimeUnit.SECONDS);
+	}
+
+	/** Opens a copy of asia.net from the test's folder. */
+	private NetworkWindow open(String name) throws Exception {
+		File file = new File(folder.getRoot(), name);
+		java.nio.file.Files.copy(getClass().getResourceAsStream("/testCases/asia.net"), file.toPath());
+		return onEdt(() -> {
+			NetworkWindow window = new NetworkWindow((ProbabilisticNetwork) new NetIO().load(file));
+			window.setFile(file);
+			frame.addWindow(window);
+			window.setVisible(true);
+			return window;
+		});
+	}
+
+	private static void change(NetworkWindow window) throws Exception {
+		onEdt(() -> {
+			window.getNet().getNodeAt(0).setDescription("changed here");
+			return null;
+		});
+	}
+
+	private static String savedDescription(File file) throws Exception {
+		return ((ProbabilisticNetwork) new NetIO().load(file)).getNodeAt(0).getDescription();
+	}
+
+	private static <T extends Component> List<T> all(Container in, Class<T> type, List<T> found) {
+		for (Component c : in.getComponents()) {
+			if (type.isInstance(c)) {
+				found.add(type.cast(c));
+			}
+			if (c instanceof Container) {
+				all((Container) c, type, found);
+			}
+		}
+		return found;
+	}
+
+	/** Waits for a dialog with this title that holds such a component. */
+	private static JDialog dialog(Class<? extends Component> holding) throws Exception {
+		for (int i = 0; i < 400; i++) {
+			JDialog found = onEdt(() -> {
+				for (Window window : Window.getWindows()) {
+					if (window instanceof JDialog && window.isShowing()
+							&& !all(window, holding, new ArrayList<>()).isEmpty()) {
+						return (JDialog) window;
+					}
+				}
+				return null;
+			});
+			if (found != null) {
+				return found;
+			}
+			Thread.sleep(25);
+		}
+		throw new AssertionError("no dialog with " + holding.getSimpleName());
+	}
+
+	private static JDialog question(String key) throws Exception {
+		JDialog dialog = dialog(JOptionPane.class);
+		assertEquals(TEXT.getString(key), dialog.getTitle());
+		return dialog;
+	}
+
+	private static JDialog quitQuestion() throws Exception {
+		JDialog dialog = dialog(JCheckBox.class);
+		assertTrue(dialog.getClass().getName(), dialog instanceof QuitDialog);
+		return dialog;
+	}
+
+	private static void press(JDialog dialog, String key) throws Exception {
+		SwingUtilities.invokeAndWait(() -> {
+			for (JButton button : all(dialog, JButton.class, new ArrayList<>())) {
+				if (TEXT.getString(key).equals(button.getText())) {
+					button.doClick(0);
+					return;
+				}
+			}
+			throw new AssertionError("no button " + TEXT.getString(key));
+		});
+		for (int i = 0; i < 200 && onEdt(dialog::isShowing); i++) { // one question at a time
+			Thread.sleep(10);
+		}
+	}
+
+	private static void choose(File file) throws Exception {
+		JDialog dialog = dialog(JFileChooser.class);
+		SwingUtilities.invokeAndWait(() -> {
+			JFileChooser chooser = all(dialog, JFileChooser.class, new ArrayList<>()).get(0);
+			if (file == null) {
+				chooser.cancelSelection();
+			} else {
+				chooser.setSelectedFile(file);
+				chooser.approveSelection();
+			}
+		});
+	}
+
+	/** Closes the window as its close button does, without waiting for the question. */
+	private static FutureTask<Boolean> close(NetworkWindow window) {
+		FutureTask<Boolean> closing = new FutureTask<Boolean>(() -> {
+			window.doDefaultCloseAction();
+			return window.isClosed();
+		});
+		SwingUtilities.invokeLater(closing);
+		return closing;
+	}
+
+	private FutureTask<Boolean> quit() {
+		FutureTask<Boolean> quitting = new FutureTask<Boolean>(() -> frame.confirmQuit());
+		SwingUtilities.invokeLater(quitting);
+		return quitting;
+	}
+
+	private static boolean result(FutureTask<Boolean> task) throws Exception {
+		return task.get(30, TimeUnit.SECONDS);
+	}
+
+	/** Saving to this file fails: its folder is gone. */
+	private static File unwritable(File folderOfTest) {
+		return new File(new File(folderOfTest, "gone"), "taken.net");
+	}
+
+	private static List<String> messages(JDialog quit) throws Exception {
+		return onEdt(() -> {
+			List<String> ret = new ArrayList<String>();
+			for (JTextArea area : all(quit, JTextArea.class, new ArrayList<>())) {
+				ret.add(area.getText());
+			}
+			return ret;
+		});
+	}
+
+	// ---- closing one window
+
+	@Test(timeout = 120000)
+	public void anUnchangedNetworkClosesWithoutAQuestion() throws Exception {
+		assertTrue(result(close(open("a.net"))));
+	}
+
+	@Test(timeout = 120000)
+	public void saveWritesTheChangesAndCloses() throws Exception {
+		NetworkWindow window = open("a.net");
+		change(window);
+		FutureTask<Boolean> closing = close(window);
+		JDialog question = question("closeQuestionTitle");
+		assertEquals("Save changes to a.net?",
+				onEdt(() -> all(question, JOptionPane.class, new ArrayList<>()).get(0).getMessage()));
+		press(question, "closeSave");
+		assertTrue(result(closing));
+		assertEquals("changed here", savedDescription(window.getFile()));
+	}
+
+	@Test(timeout = 120000)
+	public void dontSaveClosesAndLeavesTheFile() throws Exception {
+		NetworkWindow window = open("a.net");
+		change(window);
+		FutureTask<Boolean> closing = close(window);
+		press(question("closeQuestionTitle"), "closeDontSave");
+		assertTrue(result(closing));
+		assertFalse("changed here".equals(savedDescription(window.getFile())));
+	}
+
+	@Test(timeout = 120000)
+	public void cancelKeepsTheWindowAndTheChanges() throws Exception {
+		NetworkWindow window = open("a.net");
+		change(window);
+		FutureTask<Boolean> closing = close(window);
+		press(question("closeQuestionTitle"), "closeCancel");
+		assertFalse(result(closing));
+		assertTrue(onEdt(window::hasUnsavedChanges));
+		assertFalse("changed here".equals(savedDescription(window.getFile())));
+	}
+
+	@Test(timeout = 120000)
+	public void aSaveThatFailsKeepsTheWindow() throws Exception {
+		NetworkWindow window = open("a.net");
+		change(window);
+		File taken = unwritable(folder.getRoot());
+		onEdt(() -> {
+			window.setFile(taken);
+			return null;
+		});
+		FutureTask<Boolean> closing = close(window);
+		press(question("closeQuestionTitle"), "closeSave");
+		JDialog error = question("error");
+		SwingUtilities.invokeAndWait(error::dispose);
+		assertFalse(result(closing));
+		assertTrue(onEdt(window::hasUnsavedChanges));
+	}
+
+	/** A new network has no file: Save asks for one, and cancelling that keeps the window. */
+	@Test(timeout = 120000)
+	public void aNewNetworkAsksForItsFile() throws Exception {
+		NetworkWindow window = onEdt(() -> {
+			NetworkWindow created = new NetworkWindow(new ProbabilisticNetwork("New BN"));
+			frame.addWindow(created);
+			created.setVisible(true);
+			return created;
+		});
+		assertFalse("an empty new network has nothing to lose", onEdt(window::hasUnsavedChanges));
+		onEdt(() -> window.getNetworkController().insertProbabilisticNode(100, 100));
+		FutureTask<Boolean> closing = close(window);
+		press(question("closeQuestionTitle"), "closeSave");
+		choose(null);
+		assertFalse(result(closing));
+		assertNull(window.getFile());
+
+		File file = new File(folder.getRoot(), "new.net");
+		closing = close(window);
+		press(question("closeQuestionTitle"), "closeSave");
+		choose(file);
+		assertTrue(result(closing));
+		assertEquals(1, ((ProbabilisticNetwork) new NetIO().load(file)).getNodeCount());
+	}
+
+	/** The NET format has no size for one node: the question says so instead of calling it saved. */
+	@Test(timeout = 120000)
+	public void saysWhatTheFormatCannotKeep() throws Exception {
+		NetworkWindow window = open("a.net");
+		onEdt(() -> {
+			Node node = window.getNet().getNodeAt(0);
+			node.setSize(node.getWidth() + 60, node.getHeight() + 30);
+			return null;
+		});
+		FutureTask<Boolean> closing = close(window);
+		press(question("closeQuestionTitle"), "closeSave");
+		JDialog again = question("closeQuestionTitle");
+		String message = String.valueOf(onEdt(() -> all(again, JOptionPane.class, new ArrayList<>()).get(0).getMessage()));
+		assertTrue(message, message.startsWith("a.net doesn't have all your changes.")
+				&& message.contains("can't keep: the size of nodes"));
+		press(again, "closeSaveAs"); // XML-BIF has the size
+		choose(new File(folder.getRoot(), "a.xml"));
+		assertTrue(result(closing));
+	}
+
+	// ---- what is no change
+
+	/**
+	 * Compiling in the window, evidence and going back to editing: nothing to save. NetworkContentTest compiles every
+	 * example without a window; here are one plain network and those whose tables compiling scales, or that do not compile.
+	 */
+	@Test(timeout = 600000)
+	public void openingCompilingAndEvidenceAreNoChange() throws Exception {
+		List<File> files = NetworkContentTest.examples();
+		files.removeIf(f -> !f.getName().matches("asia\\.net|Football\\.net|car_buyer.*\\.xml|CN\\.xml"));
+		assertTrue(files.toString(), files.size() >= 4);
+		for (File file : files) {
+			NetworkWindow window = onEdt(() -> {
+				NetworkWindow opened = (NetworkWindow) new NetworkWindow(new ProbabilisticNetwork("x")).openFile(file);
+				frame.addWindow(opened);
+				opened.setVisible(true);
+				return opened;
+			});
+			SwingUtilities.invokeAndWait(() -> { });
+			assertFalse(file + " opened", onEdt(window::hasUnsavedChanges));
+			if (!file.getName().equals("CN.xml")) { // continuous nodes do not compile
+				Thread compilation = onEdt(() -> {
+					window.getNetWindowEdition().getBtnCompile().doClick(0);
+					return CompilationThread.t;
+				});
+				compilation.join();
+				assertFalse(file + " compiled", onEdt(window::hasUnsavedChanges));
+				onEdt(() -> {
+					for (Node node : window.getNet().getNodes()) {
+						if (node instanceof TreeVariable) {
+							((TreeVariable) node).addFinding(0);
+							break;
+						}
+					}
+					window.getNetworkController().propagate();
+					return null;
+				});
+				assertFalse(file + " evidence", onEdt(window::hasUnsavedChanges));
+				onEdt(() -> {
+					window.changeToPNEditionPane();
+					return null;
+				});
+				assertFalse(file + " back to editing", onEdt(window::hasUnsavedChanges));
+			}
+			assertTrue(file + " closes", result(close(window)));
+		}
+	}
+
+	/** The end of a compilation accepts what compiling does, not what the user changed meanwhile or before. */
+	@Test(timeout = 120000)
+	public void changesMadeWhileCompilingStayUnsaved() throws Exception {
+		for (boolean works : new boolean[] { true, false }) {
+			NetworkWindow window = open("compiling-" + works + ".net");
+			onEdt(() -> {
+				window.setCompiling(true);
+				window.getNetworkController().insertProbabilisticNode(100, 100);
+				if (works) { // a failed compilation ends without calculating
+					new unbbayes.prs.bn.JunctionTreeAlgorithm((ProbabilisticNetwork) window.getNet()).run();
+				}
+				window.setCompiling(false);
+				return null;
+			});
+			assertTrue("a node added while compiling, works: " + works, onEdt(window::hasUnsavedChanges));
+			FutureTask<Boolean> closing = close(window);
+			press(question("closeQuestionTitle"), "closeDontSave");
+			assertTrue(result(closing));
+		}
+		NetworkWindow window = open("before.net");
+		onEdt(() -> {
+			unbbayes.prs.bn.PotentialTable table = (unbbayes.prs.bn.PotentialTable) ((unbbayes.prs.bn.ProbabilisticNode) window
+					.getNet().getNodeAt(0)).getProbabilityFunction();
+			table.setValue(0, 0.123f); // its column no longer adds up to 1, so compiling scales it
+			window.setCompiling(true);
+			new unbbayes.prs.bn.JunctionTreeAlgorithm((ProbabilisticNetwork) window.getNet()).run();
+			window.setCompiling(false);
+			return null;
+		});
+		assertTrue("changed before compiling", onEdt(window::hasUnsavedChanges));
+	}
+
+	// ---- quitting
+
+	@Test(timeout = 120000)
+	public void quittingWithoutChangesAsksNothing() throws Exception {
+		open("a.net");
+		assertTrue(result(quit()));
+	}
+
+	@Test(timeout = 120000)
+	public void quittingSavesTheCheckedNetworks() throws Exception {
+		NetworkWindow first = open("a.net");
+		NetworkWindow second = open("b.net");
+		open("unchanged.net");
+		change(first);
+		change(second);
+		FutureTask<Boolean> quitting = quit();
+		JDialog question = quitQuestion();
+		List<JCheckBox> checks = onEdt(() -> all(question, JCheckBox.class, new ArrayList<>()));
+		assertEquals("one line for each changed network", 2, checks.size());
+		SwingUtilities.invokeAndWait(() -> {
+			for (JCheckBox check : checks) {
+				assertTrue("already checked", check.isSelected());
+				if (check.getAccessibleContext().getAccessibleName().contains("b.net")) {
+					check.doClick(0);
+				}
+			}
+		});
+		press(question, "quitSaveAndQuit");
+		assertTrue(result(quitting));
+		assertEquals("changed here", savedDescription(first.getFile()));
+		assertFalse("changed here".equals(savedDescription(second.getFile())));
+	}
+
+	@Test(timeout = 120000)
+	public void nothingCheckedQuitsWithoutSaving() throws Exception {
+		NetworkWindow window = open("a.net");
+		change(window);
+		FutureTask<Boolean> quitting = quit();
+		JDialog question = quitQuestion();
+		SwingUtilities.invokeAndWait(() -> all(question, JCheckBox.class, new ArrayList<>()).get(0).doClick(0));
+		press(question, "quitWithoutSaving");
+		assertTrue(result(quitting));
+		assertFalse("changed here".equals(savedDescription(window.getFile())));
+	}
+
+	@Test(timeout = 120000)
+	public void escKeepsWorking() throws Exception {
+		change(open("a.net"));
+		FutureTask<Boolean> quitting = quit();
+		JDialog question = quitQuestion();
+		SwingUtilities.invokeAndWait(() -> question.getRootPane()
+				.getActionForKeyStroke(KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0)).actionPerformed(null));
+		assertFalse(result(quitting));
+	}
+
+	/** One that fails and one whose file window is cancelled bring the question back; the saved one has left the list. */
+	@Test(timeout = 120000)
+	public void whatWasNotSavedBringsTheQuestionBack() throws Exception {
+		NetworkWindow saved = open("a.net");
+		NetworkWindow failing = open("b.net");
+		change(saved);
+		change(failing);
+		File taken = unwritable(folder.getRoot());
+		onEdt(() -> {
+			failing.setFile(taken);
+			return null;
+		});
+		FutureTask<Boolean> quitting = quit();
+		press(quitQuestion(), "quitSaveAndQuit");
+		JDialog again = quitQuestion();
+		List<String> messages = messages(again);
+		assertEquals(messages.toString(), 1, messages.size());
+		assertTrue(messages.get(0), messages.get(0).startsWith("Wasn't saved. ") && messages.get(0).contains("taken.net"));
+		assertEquals("changed here", savedDescription(saved.getFile()));
+
+		onEdt(() -> { // without a file: Save and quit asks for one
+			failing.setFile(null);
+			return null;
+		});
+		press(again, "quitSaveAndQuit");
+		choose(null);
+		JDialog third = quitQuestion();
+		assertEquals("[Wasn't saved.]", messages(third).toString());
+		press(third, "quitKeepWorking");
+		assertFalse(result(quitting));
+	}
+
+	/** What a format can't keep: the line says it and offers another file, and a save that fails there shows its reason. */
+	@Test(timeout = 120000)
+	public void quittingSaysWhatTheFormatCannotKeep() throws Exception {
+		NetworkWindow window = open("a.net");
+		onEdt(() -> {
+			Node node = window.getNet().getNodeAt(0);
+			node.setSize(node.getWidth() + 60, node.getHeight() + 30);
+			return null;
+		});
+		FutureTask<Boolean> quitting = quit();
+		press(quitQuestion(), "quitSaveAndQuit");
+		JDialog lossy = quitQuestion();
+		String sentence = "[Doesn't have all your changes. Its format can't keep: the size of nodes.]";
+		assertEquals(sentence, messages(lossy).toString());
+		assertEquals("Save as...", onEdt(() -> all(lossy, JCheckBox.class, new ArrayList<>()).get(0).getText()));
+		press(lossy, "quitSaveAndQuit");
+		choose(null);
+		JDialog cancelled = quitQuestion();
+		assertEquals("cancelled", sentence, messages(cancelled).toString());
+		press(cancelled, "quitSaveAndQuit");
+		choose(unwritable(folder.getRoot()));
+		JDialog failed = quitQuestion();
+		assertTrue(messages(failed).toString(), messages(failed).get(0).startsWith("Wasn't saved. "));
+		press(failed, "quitKeepWorking");
+		assertFalse(result(quitting));
+	}
+
+	/** The close button of the main window asks too, and "Keep working" keeps it. */
+	@Test(timeout = 120000)
+	public void closingTheMainWindowAsks() throws Exception {
+		change(open("a.net"));
+		SwingUtilities.invokeLater(() -> frame.dispatchEvent(new WindowEvent(frame, WindowEvent.WINDOW_CLOSING)));
+		press(quitQuestion(), "quitKeepWorking");
+		SwingUtilities.invokeAndWait(() -> { });
+		assertTrue(onEdt(frame::isDisplayable));
+		assertEquals("closes as before next time", JFrame.DISPOSE_ON_CLOSE, (int) onEdt(frame::getDefaultCloseOperation));
+	}
+
+	/** Quit in the application menu (Cmd+Q on a Mac) asks the same, and always answers the system. */
+	@Test(timeout = 120000)
+	public void theSystemsQuitAsksToo() throws Exception {
+		List<String> answers = java.util.Collections.synchronizedList(new ArrayList<String>());
+		java.awt.desktop.QuitResponse response = new java.awt.desktop.QuitResponse() {
+			@Override
+			public void performQuit() {
+				answers.add("quit");
+			}
+
+			@Override
+			public void cancelQuit() {
+				answers.add("cancel");
+			}
+		};
+		change(open("a.net"));
+		for (String button : new String[] { "quitKeepWorking", "quitSaveAndQuit" }) {
+			FutureTask<Boolean> asked = new FutureTask<Boolean>(() -> {
+				frame.answerQuitRequest(response);
+				return true;
+			});
+			SwingUtilities.invokeLater(asked);
+			press(quitQuestion(), button);
+			assertTrue(result(asked));
+		}
+		assertEquals("[cancel, quit]", answers.toString());
+	}
+
+	/** A plug-in's window has no unsaved changes by default; one that says it has, or fails to tell, is asked about. */
+	@Test(timeout = 120000)
+	public void aPluginsWindowCanTellItsChanges() throws Exception {
+		assertFalse(onEdt(() -> new PluginWindow(null).superAnswer()));
+		for (Boolean answer : new Boolean[] { true, null }) {
+			PluginWindow window = onEdt(() -> {
+				PluginWindow added = new PluginWindow(answer);
+				frame.addWindow(added);
+				added.setVisible(true);
+				return added;
+			});
+			SwingUtilities.invokeLater(window::doDefaultCloseAction);
+			press(question("closeQuestionTitle"), "closeDontSave");
+			assertTrue(onEdt(window::isClosed));
+		}
+	}
+
+	/** A window with a network of its own kind, as the MEBN editor is, and one added without addWindow: no question. */
+	@Test(timeout = 120000)
+	public void windowsThatExtendTheNetworkWindowAreNotAskedAbout() throws Exception {
+		NetworkWindow own = onEdt(() -> {
+			NetworkWindow window = new NetworkWindow() {
+				private static final long serialVersionUID = 1L;
+			};
+			window.setDefaultCloseOperation(NetworkWindow.DISPOSE_ON_CLOSE);
+			frame.addWindow(window);
+			window.setVisible(true);
+			frame.getDesktop().add(new NetworkWindow(new ProbabilisticNetwork("added")));
+			return window;
+		});
+		assertTrue(result(quit()));
+		assertTrue(result(close(own)));
+	}
+
+	private static class PluginWindow extends UnBBayesModule {
+		private static final long serialVersionUID = 1L;
+		private final Boolean answer;
+
+		PluginWindow(Boolean answer) {
+			super("plug-in");
+			this.answer = answer;
+			setDefaultCloseOperation(DISPOSE_ON_CLOSE);
+		}
+
+		boolean superAnswer() {
+			return super.hasUnsavedChanges();
+		}
+
+		@Override
+		public boolean hasUnsavedChanges() {
+			return answer; // null: a module with a bug
+		}
+
+		@Override
+		public UnBBayesModule openFile(File file) {
+			return null;
+		}
+
+		@Override
+		public String getModuleName() {
+			return "plug-in";
+		}
+
+		@Override
+		public String getName() {
+			return "plug-in";
+		}
+
+		@Override
+		public unbbayes.io.BaseIO getIO() {
+			return null;
+		}
+
+		@Override
+		public unbbayes.prs.Graph getPersistingGraph() {
+			return null;
+		}
+
+		@Override
+		public String getSavingMessage() {
+			return "";
+		}
+	}
+
+	/** Portuguese has every text. */
+	@Test
+	public void portugueseHasTheTexts() {
+		ResourceBundle portuguese = new GuiResources_pt();
+		for (String key : new String[] { "closeQuestionTitle", "closeQuestion", "closeSave", "closeDontSave", "closeCancel",
+				"closeNotKept", "closeSaveAs", "closeAnyway", "quitNotKept", "notKept", "notKeptSize", "notKeptCounts", "notKeptPosition", "notKeptOther", "quitTitle",
+				"quitUnsaved", "quitSaveIt", "quitNotSaved", "quitSaveAndQuit", "quitWithoutSaving", "quitKeepWorking" }) {
+			assertFalse(key, portuguese.getString(key).equals(new GuiResources().getString(key)));
+		}
+	}
+}

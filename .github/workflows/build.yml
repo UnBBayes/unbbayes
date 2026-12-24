@@ -176,7 +176,7 @@ jobs:
         if: startsWith(github.ref, 'refs/heads/release/') || startsWith(github.ref, 'refs/tags/') || startsWith(github.base_ref, 'release/')
         env:
           GH_TOKEN: ${{ github.token }}
-          # a core release branch or tag may carry a plug-in older than the newest published one (#2856)
+          # a release branch or tag isn't asked for a plug-in version published after its cut (#2856, #3065)
           TARGET: ${{ github.base_ref || github.ref }}
         run: |
           python3 tools/release/set_versions.py tools/release/versions.txt --check-shipped-notes \
