@@ -50,12 +50,17 @@ around. The server then sets the cookie `__Host-ubb_guest`, which the page's scr
 SHA-256, on the networks the guest makes. Nobody else can open those networks, not even with their address. The limits are soft: a private window or
 cleared cookies make a new guest, and the limits per address are what holds then.
 
-**How long the cookie lasts.** `unbbayes.web.auth.guest-cookie-lifetime`, 90 days (`P90D`) from the last time the editor
+**Share links.** A network can have 20 links that work at a time; one more answers `400 not_allowed`. One address can open
+100 links in a row and then 5 a second (`429 rate_limited`), so that a whole class can open the same link at once. Whoever
+opens a link without signing in gets the cookie `__Host-ubb_grant`, which lasts as long as the link and at most 90 days;
+opening the link again starts the 90 days again. A guest's limits don't apply on a network somebody shared with them.
+
+**How long the guest cookie lasts.** `unbbayes.web.auth.guest-cookie-lifetime`, 90 days (`P90D`) from the last time the editor
 was used. It must be longer than `guest.kept-for` and `unbbayes.web.delete.retention` together, so that no guest loses the key to a
 network that still exists. The server refuses to start otherwise.
 
 **What needs an account:** more than the limits above, everything under `/api/v1` except what anonymous callers may
-read, and, when they come, sharing and tokens. A script with no cookies gets `401 login_required` when it creates a
+read, sharing a network, and, when they come, tokens. A script with no cookies gets `401 login_required` when it creates a
 network, because it could not come back to it.
 
 ## Networks made before accounts

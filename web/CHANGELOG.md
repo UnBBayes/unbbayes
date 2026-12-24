@@ -23,6 +23,7 @@ CI or docs are not listed.
 - With sign-in on, the editor recognises its own edit when it comes back after a lost connection; it could show that edit twice for a moment (#2973).
 - With sign-in on, `POST /api/v1/networks/{id}/claim` with the owner token in `X-Owner-Token` moves a network made before accounts to the signed-in caller's account. Its link then stops working for everyone else, and editors they have open are closed (#1349).
 - With sign-in on, signing out closes the editors opened under that sign-in, and signing out everywhere closes them in every browser (WebSocket close code 4401). Editors of a session that expires are closed within the hour (#1349).
+- With sign-in on, the owner of a network can make links that open it for anyone who has them, without an account: to view, or to edit as well, with an optional end. Revoking a link closes the editors it opened at once. For now over the API only: `/api/v1/networks/{id}/share-links` and `/api/v1/share-links/redeem` (Flyway migration V7, #1349).
 
 ## 1.1.0 (2026-12-23)
 

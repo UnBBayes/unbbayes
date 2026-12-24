@@ -343,7 +343,7 @@ public class ActionsController {
 			String clientOpId = clientOpId(idempotencyKey);
 			long expected = expectedVersion(ifMatch);
 			long base = networkVersion(id);
-			result = await(networks.submitIfVersion(id, new Op(authorizer.author(caller(http), AUTHOR), clientOpId, base, action, args), expected));
+			result = await(networks.submitIfVersion(id, new Op(authorizer.author(authorizer.on(caller(http), id), AUTHOR), clientOpId, base, action, args), expected));
 		}
 		NetworkView view;
 		try {
