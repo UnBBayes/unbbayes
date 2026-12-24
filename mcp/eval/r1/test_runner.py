@@ -529,6 +529,7 @@ class Command(InFolder):
                                  ({**paid, "price": None}, "--price"), ({**paid, "max_dollars": None}, "--max-dollars"),
                                  *(({**paid, "max_dollars": x}, "above zero") for x in (float("nan"), float("inf"), 0, -1)),
                                  ({**paid, "price": ["openai:gpt-y=1,2"]}, "--price"), ({**paid, "price": ["openai:gpt-x=1"]}, "--price is"),
+                                 ({**paid, "tier": "mid-open"}, "is a closed model"), ({"tier": "small-closed"}, "is an open model"),
                                  ({"tier": None}, "tier"), ({"models": "m"}, "provider"), ({"tasks": "T5"}, "T5"),
                                  ({"arms": "rag"}, "no such arm")):
                 with mock.patch.object(runner, "freeze_sha", lambda: None), self.assertRaisesRegex(runner.Stop, why):
