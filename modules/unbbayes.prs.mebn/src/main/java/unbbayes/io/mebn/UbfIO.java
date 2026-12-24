@@ -8,7 +8,6 @@ import java.io.FileReader;
 import java.io.IOException;
 import java.io.PrintStream;
 import java.io.StreamTokenizer;
-import java.net.URI;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Iterator;
@@ -891,33 +890,36 @@ public class UbfIO implements MebnIO {
 			String name = file.getPath() + "."+SUPPORTED_EXTENSIONS[0];
 			file = new File(name);
 		}
-		
-		// Placeholder for Variable type names
-		String varType = null;
-		
+		// both files are complete before an old one is replaced, and the .ubf comes last (#3242)
+		SafeSave.write(file, written -> writeFiles(written, mebn));
+	}
+
+	/** Writes the .ubf file, and its .owl beside it. */
+	private void writeFiles(File file, MultiEntityBayesianNetwork mebn) throws IOException, IOMebnException {
 		// Create .owl placeholder
 		String noExtensionFileName = file.getPath().substring(0,file.getPath().lastIndexOf(this.FILE_EXTENSION));
 		File prowlFile = new File(noExtensionFileName + PROWL_EXTENSION);
 		
-		// create output stream for .ubf files
-		PrintStream out = new PrintStream(new FileOutputStream(file));
-		
 		// save .owl
 		try {
 			this.prowlIO.saveMebn(prowlFile,mebn);
+		} catch(DeletedNodeInFormulaException e) {
+			throw e; // it says what the user can repair
 		} catch(Exception e) {
 			e.printStackTrace();
 			throw new IOException(e.getLocalizedMessage() + " : " + this.resource.getString("UnknownPrOWLError"));
 		}
 		
-		
-		// Extract relative prowlFile URI
-		//File root = new File("root");
-		//URI relativeURI = root.getCanonicalFile().getParentFile().toURI();
-		URI relativeURI = file.getCanonicalFile().getParentFile().toURI();
-		relativeURI = relativeURI.relativize(prowlFile.toURI());
-		
-		
+		try (PrintStream out = new PrintStream(new FileOutputStream(file))) {
+			writeUbf(out, prowlFile.getName(), mebn);
+			if (out.checkError()) { // a PrintStream doesn't throw, for example when the disk is full
+				throw new IOException(file.getName() + " : " + this.resource.getString("UbfNotWritten"));
+			}
+		}
+	}
+
+	/** Writes what the .ubf file has: the name of its .owl file, which is beside it, and where each node is drawn. */
+	private void writeUbf(PrintStream out, String prowlFileName, MultiEntityBayesianNetwork mebn) {
 		// Save .ubf header
 		out.println(this.getToken("CommentInitiator") + resource.getString("UBFFileHeader"));
 		out.println(this.getToken("VersionDeclarator") 
@@ -925,7 +927,7 @@ public class UbfIO implements MebnIO {
 		out.println(this.getToken("PrOwlFileDeclarator")				  
 				  + this.getToken("AttributionSeparator") 
 				  + this.getToken("Quote")
-				  + relativeURI.getPath()
+				  + prowlFileName
 				  + this.getToken("Quote") );
 		
 		// Save Mtheory declarations
@@ -1118,9 +1120,6 @@ public class UbfIO implements MebnIO {
 				out.println(instances);
 			}
 		}
-		
-		// make sure we dispose the stream, or else we may not be able to delete it later.
-		out.close();
 	}
 
 
