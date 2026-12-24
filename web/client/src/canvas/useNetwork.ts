@@ -2,7 +2,7 @@
 
 import { useCallback, useRef, useSyncExternalStore } from 'react';
 
-import type { AccessEnd, NetworkStore, PendingOp, Rejection, StoreStatus, UndoCounts } from '../protocol/store';
+import type { AccessEnd, NetworkStore, DroppedEdit, Rejection, StoreStatus, UndoCounts } from '../protocol/store';
 import type { BeliefsMessage, NetworkDoc } from '../protocol/types';
 
 export interface NetworkSnapshot {
@@ -25,7 +25,7 @@ export interface NetworkSnapshot {
   /** The network is open again, without the account whose sign-in ended (#3075). */
   signInEnded: boolean;
   /** Edits that could not be made (#3075). */
-  dropped: PendingOp[];
+  dropped: DroppedEdit[];
 }
 
 export function useNetwork(store: NetworkStore): NetworkSnapshot {
