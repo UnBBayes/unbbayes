@@ -4,12 +4,20 @@ import java.io.File;
 import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.nio.file.AtomicMoveNotSupportedException;
+import java.nio.file.FileSystemException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.attribute.PosixFilePermission;
+import java.text.MessageFormat;
+import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+import unbbayes.io.mebn.exceptions.IOMebnException;
+import unbbayes.util.ResourceController;
 
 /**
  * Keeps the user's old file when a save fails (issue #3242). MEBN has a similar class since 1.23.2, but this plug-in also
@@ -28,7 +36,43 @@ public final class KeepOldFile {
 		void run() throws IOException;
 	}
 
+	/** Copies one file to another. */
+	interface Copier {
+		void copy(Path from, Path to) throws IOException;
+	}
+
+	/** The message of a {@link FileNotFoundException}: the path, which can be that of a temporary file, and the reason. */
+	private static final Pattern PATH_AND_REASON = Pattern.compile("(?s).* \\((.+)\\)");
+
 	private KeepOldFile() {
+	}
+
+	/**
+	 * @return the error to show when a file can't be written. It gives the system's reason, such as a full disk, which the libraries
+	 *         put deep inside their own errors (#3767)
+	 */
+	public static IOException notWritten(File file, Exception cause) {
+		String reason = reason(cause);
+		String text = ResourceController.newInstance().getBundle(unbbayes.gui.mebn.ontology.protege.resources.Resources.class.getName(),
+				Locale.getDefault(), KeepOldFile.class.getClassLoader()).getString(reason.isEmpty() ? "FileNotWrittenNoReason" : "FileNotWritten");
+		return new IOMebnException(MessageFormat.format(text, file.getName(), reason), cause);
+	}
+
+	/** @return the system's reason without a path and without a period at the end, or an empty text */
+	private static String reason(Throwable error) {
+		Throwable first = error;
+		while (first.getCause() != null) {
+			first = first.getCause();
+		}
+		String reason = first instanceof FileSystemException ? ((FileSystemException) first).getReason() : first.getMessage();
+		if (reason == null) {
+			return "";
+		}
+		if (first instanceof FileNotFoundException) {
+			Matcher matcher = PATH_AND_REASON.matcher(reason);
+			reason = matcher.matches() ? matcher.group(1) : "";
+		}
+		return reason.trim().replaceFirst("\\.$", "");
 	}
 
 	/**
@@ -54,16 +98,26 @@ public final class KeepOldFile {
 	/**
 	 * Runs a step that writes the file, and more. If the step fails, the old file is put back, or a new one is taken away.
 	 *
-	 * @throws IOException whatever the step throws
+	 * @throws IOException whatever the step throws, or that the old file can't be copied, for example because the disk is full
 	 */
 	public static void restoreIfFails(File file, Step step) throws IOException {
+		restoreIfFails(file, step, (from, to) -> Files.copy(from, to, StandardCopyOption.COPY_ATTRIBUTES));
+	}
+
+	/** The same, with another way to copy the old file, for the tests. */
+	static void restoreIfFails(File file, Step step, Copier copier) throws IOException {
 		Path destination = destination(file);
 		Path old = Files.exists(destination) ? beside(destination) : null;
+		if (old != null) {
+			try {
+				copier.copy(destination, old);
+			} catch (IOException e) {
+				Files.deleteIfExists(old); // it can be a part of the file, which must not replace the whole one
+				throw notWritten(file, e);
+			}
+		}
 		boolean done = false;
 		try {
-			if (old != null) {
-				Files.copy(destination, old, StandardCopyOption.COPY_ATTRIBUTES);
-			}
 			step.run();
 			done = true;
 		} finally {

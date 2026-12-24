@@ -5,8 +5,10 @@ import java.io.FileNotFoundException;
 import java.io.FileOutputStream;
 import java.io.FilterOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.file.AtomicMoveNotSupportedException;
+import java.nio.file.FileSystemException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
@@ -15,6 +17,8 @@ import java.text.MessageFormat;
 import java.util.Arrays;
 import java.util.Set;
 import java.util.UUID;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import unbbayes.io.mebn.exceptions.IOMebnException;
 
@@ -27,8 +31,15 @@ public final class KeepOldFile {
 
 	/** The key of the message that a file can't be replaced. */
 	static final String NOT_REPLACED = "FileNotReplaced";
+	/** The key of the message that a file can't be written, for example because the disk is full. */
+	static final String NOT_WRITTEN = "FileNotWritten";
+	/** The same when the system gives no reason. */
+	static final String NOT_WRITTEN_NO_REASON = "FileNotWrittenNoReason";
 	/** The key of the message that says where an old file is that can't be put back. */
 	static final String KEPT = "OldFileKept";
+
+	/** The message of a {@link FileNotFoundException}: the path, which can be that of a temporary file, and the reason. */
+	private static final Pattern PATH_AND_REASON = Pattern.compile("(?s).* \\((.+)\\)");
 
 	/** Writes the content of a file. */
 	public interface Writer {
@@ -40,7 +51,7 @@ public final class KeepOldFile {
 		void run() throws IOException;
 	}
 
-	/** Moves one file over another. */
+	/** Moves one file over another, or copies it. */
 	interface Mover {
 		void move(Path from, Path to) throws IOException;
 	}
@@ -105,12 +116,21 @@ public final class KeepOldFile {
 		Path destination = destination(target);
 		Path written = beside(destination);
 		try {
-			Remembering out = new Remembering(opener.open(written.toFile()));
+			Remembering out;
+			try {
+				out = new Remembering(opener.open(written.toFile()));
+			} catch (IOException e) {
+				throw notWritten(destination, e);
+			}
 			try (Remembering toClose = out) {
 				writer.write(toClose);
+			} catch (IOException e) {
+				if (out.failure == null) {
+					throw e;
+				}
 			}
 			if (out.failure != null) {
-				throw new IOException(target + " : the file could not be written completely", out.failure);
+				throw notWritten(destination, out.failure);
 			}
 			boolean hadOld = Files.exists(destination);
 			if (hadOld) {
@@ -132,19 +152,19 @@ public final class KeepOldFile {
 	 * @throws IOException whatever the step throws. If the old file can't be put back, the message says where it is
 	 */
 	public static void restoreIfFails(File file, Step step) throws IOException {
-		restoreIfFails(file, step, KeepOldFile::move);
+		restoreIfFails(file, step, (from, to) -> Files.copy(from, to, StandardCopyOption.COPY_ATTRIBUTES), KeepOldFile::move);
 	}
 
-	/** The same, with another way to move the files, for the tests. */
-	static void restoreIfFails(File file, Step step, Mover mover) throws IOException {
+	/** The same, with another way to copy and to move the files, for the tests. */
+	static void restoreIfFails(File file, Step step, Mover copier, Mover mover) throws IOException {
 		Path destination = destination(file);
 		Path old = Files.exists(destination) ? beside(destination) : null;
 		if (old != null) {
 			try {
-				Files.copy(destination, old, StandardCopyOption.COPY_ATTRIBUTES);
+				copier.move(destination, old);
 			} catch (IOException e) { // on Windows, another program can keep a file from being read, too
 				old.toFile().delete();
-				throw notReplaced(destination, e);
+				throw canBeRead(destination) ? notWritten(destination, e) : notReplaced(destination, e);
 			}
 		}
 		try {
@@ -179,6 +199,44 @@ public final class KeepOldFile {
 
 	private static IOException notReplaced(Path file, IOException cause) {
 		return new IOMebnException(MessageFormat.format(Conditions.word(NOT_REPLACED), file.getFileName()), cause);
+	}
+
+	/**
+	 * @return the error to show when a file can't be written. It gives the system's reason, such as a full disk, which the libraries
+	 *         put deep inside their own errors (#3767)
+	 */
+	private static IOException notWritten(Path file, IOException cause) {
+		String reason = reason(cause);
+		return new IOMebnException(MessageFormat.format(Conditions.word(reason.isEmpty() ? NOT_WRITTEN_NO_REASON : NOT_WRITTEN), file.getFileName(), reason), cause);
+	}
+
+	/** @return the system's reason without a path and without a period at the end, or an empty text */
+	private static String reason(Throwable error) {
+		Throwable first = error;
+		while (first.getCause() != null) {
+			first = first.getCause();
+		}
+		String reason = first instanceof FileSystemException ? ((FileSystemException) first).getReason() : first.getMessage();
+		if (reason == null) {
+			return "";
+		}
+		if (first instanceof FileNotFoundException) {
+			Matcher matcher = PATH_AND_REASON.matcher(reason);
+			reason = matcher.matches() ? matcher.group(1) : "";
+		}
+		return reason.trim().replaceFirst("\\.$", "");
+	}
+
+	private static boolean canBeRead(Path file) {
+		try (InputStream in = Files.newInputStream(file)) {
+			byte[] part = new byte[8192];
+			while (in.read(part) >= 0) {
+				// only whether it works
+			}
+			return true;
+		} catch (IOException e) {
+			return false;
+		}
 	}
 
 	/** @return whether both files can be read and have the same bytes */

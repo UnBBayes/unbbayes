@@ -2524,7 +2524,7 @@ public class OWLAPICompatiblePROWL2IO extends OWLAPICompatiblePROWLIO implements
 				complete.getOWLOntologyManager().saveOntology(complete, new OWLXMLOntologyFormat(), IRI.create(written));
 			} catch (OWLOntologyStorageException e) {
 				// perform exception translation to match method signature
-				throw new IOMebnException(e);
+				throw KeepOldFile.notWritten(file, e);
 			}
 		});
 		
