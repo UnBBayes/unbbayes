@@ -27,6 +27,7 @@ from its parents only, which is what the arcs to it say. The evaluation (``h5.py
 from __future__ import annotations
 
 import math
+import time
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field, replace
 
@@ -48,6 +49,7 @@ FIRM = 30  # separate groups needed before a gain may be called better or worse
 FEW = 10  # below this many groups there is no range
 SAME_CHANCE = 1e-9  # probabilities that differ by less are equal
 NO_CHANCE = 1e-12  # instead of 0, which has no logarithm; less than SAME_CHANCE
+FIXED_ROWS = 5000  # learning a column takes as long as reading this many rows, plus its own: 2,400 to 6,500 measured with up to 20,000
 LEAST_ROWS = 20  # with fewer hidden rows for every column, the model is untested
 RESAMPLES = 20_000
 MOST_UNITS = 1_000  # what is resampled: the groups, or batches of them when there are more
@@ -477,6 +479,16 @@ def one_round(
     return out
 
 
+def time_one_row(tables: Tables, column: str) -> float:
+    """The seconds that the one-row method takes for ``column`` in a round, tried on all the rows."""
+    data = tables.whole
+    n = data.skeleton.n[data.schema.attr(column).etype]
+    seen = _Seen(data.schema, data.skeleton, {t: np.zeros(k, bool) for t, k in data.skeleton.n.items()})
+    t = time.perf_counter()
+    _one_row(data, seen, _Cached(data.schema, data.skeleton), column, np.arange(n), np.arange(n // 5), [0, 0, 0])
+    return time.perf_counter() - t
+
+
 def _one_row(data: Loaded, seen: _Seen, everything: _Cached, column: str, train, test, seed: list[int]) -> np.ndarray:
     """The evaluation's ONE, which reads one linked row at a time, drawn at random. It draws once for each row of the
     table, so with the same seed the two calls below read the same rows, except that learning gets no hidden one."""
@@ -524,8 +536,11 @@ def gains(ds: list[np.ndarray], groups: np.ndarray, level: float, seed: int = 0)
     rows = np.bincount(unit).astype(float)
     sums = np.column_stack([*[np.bincount(unit, weights=d) for d in ds], rows])
     rng, means = np.random.default_rng(seed), []
+    first = np.arange(500)[:, None] * units
     for _ in range(RESAMPLES // 500):
-        s = sums[rng.integers(0, units, size=(500, units))].sum(1)
+        # How often each unit is drawn, times its sums: the same as adding up the drawn ones, and several times as fast
+        times = np.bincount((rng.integers(0, units, size=(500, units)) + first).ravel(), minlength=500 * units)
+        s = times.reshape(500, units).astype(float) @ sums
         means.append(s[:, :-1] / s[:, -1:])
     ends = np.percentile(np.concatenate(means), [(100 - level) / 2, 100 - (100 - level) / 2], axis=0)
     return [Gain(float(d.mean()), float(ends[0, k]), float(ends[1, k]), n) for k, d in enumerate(ds)]
@@ -571,7 +586,8 @@ class Plan:
         return self.rounds + (self.random_days.rounds if self.random_days else [])
 
     def learnings(self, tables: Tables) -> dict[str, float]:
-        """How many times each column is learned in the rounds; from a part of the rows counts as that part."""
+        """How many times each column is learned in the rounds. From a part of the rows it takes less time, and counts as the
+        part of the time that it takes."""
         return self._learnings(
             tables,
             [
@@ -596,7 +612,9 @@ class Plan:
         for columns, groups, hide, times in parts:
             hidden = hidden_rows(schema, skel, groups, hide)
             for c in columns:
-                found[c] += times * float(1 - hidden[schema.attr(c).etype].mean())
+                rows = len(hidden[schema.attr(c).etype])
+                shown = rows - hidden[schema.attr(c).etype].sum()
+                found[c] += times * float((FIXED_ROWS + shown) / (FIXED_ROWS + rows))
         return found
 
 

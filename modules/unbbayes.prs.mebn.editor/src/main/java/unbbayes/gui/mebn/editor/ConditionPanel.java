@@ -258,7 +258,7 @@ class ConditionPanel extends JPanel {
 
 	/** Shows the condition as the canvas does, when it has no problem. */
 	private void tidy() {
-		if (check().isCondition() && !field.getText().equals(shown)) {
+		if (check().isCondition() && conditions.draftOf(node) == null && !field.getText().equals(shown)) {
 			show(shown);
 			check();
 		}
@@ -269,15 +269,15 @@ class ConditionPanel extends JPanel {
 			return;
 		}
 		Conditions.Checked checked = check();
-		conditions.keepDraft(node, checked.isCondition() ? null : field.getText());
-		if (checked.isCondition() && !conditions.isSame(node, checked)) {
-			boolean changed = host.edit(null, null, () -> {
+		conditions.keepDraft(node, field.getText()); // until the model has it: editing may be paused, and then it goes in later
+		if (checked.isCondition() && conditions.isSame(node, checked)) {
+			conditions.keepDraft(node, null);
+		} else if (checked.isCondition()) {
+			host.edit(null, null, () -> {
 				conditions.set(node, checked);
+				conditions.keepDraft(node, null);
 				shown = conditions.textOf(node); // before the editor asks this panel to read the model again
 			}, words.get("conditionNow", conditions.textOfChecked(checked)));
-			if (!changed) { // editing is paused; the field can't change while it tells about a change
-				SwingUtilities.invokeLater(() -> show(shown));
-			}
 		}
 		check();
 	}
@@ -321,6 +321,9 @@ class ConditionPanel extends JPanel {
 	}
 
 	private void insert(Object element) {
+		if (!field.isEnabled()) {
+			return; // editing is paused; the list can still be looked at
+		}
 		if (element instanceof ResidentNode) {
 			String call = conditions.callOf((ResidentNode) element, node.getMFrag());
 			int gap = gap(call);

@@ -299,7 +299,9 @@ For [#3388](https://github.com/UnBBayes/unbbayes/issues/3388). **After a load, n
 - a value that isn't one of the node's states;
 - an entity of the wrong type, such as a zone where a ship belongs;
 - a node that the model doesn't have, or the wrong number of arguments. This is what another model's file gives;
-- two values for the same entities inside the file. Neither is used, because the file doesn't say which is right.
+- two values for the same entities inside the file. Neither is used, because the file doesn't say which is right;
+- a value that the knowledge base refuses, because it keeps the word for itself, such as *Unknown* in PowerLoom. If *Use the file's values* was
+  chosen, the value that was here stays. The form that adds an observation refuses such a value too.
 
 **An entity that no line declares** is loaded and added, as today, and it is in the list too: *ST77 was added: no line declares it*. It is often a typing error.
 
@@ -338,10 +340,10 @@ live model and knowledge base. The panel shows the elapsed time; the engine repo
 | During a run | |
 |---|---|
 | **Stays available** | Looking around: selecting, zooming, the side tabs, *Map*, the last *Beliefs*. **Saving a `.ubf` model**, so a long query can't cost anyone their work |
-| **Waits** | Saving a model that is stored in an ontology (PR-OWL 2). It would write into the ontology that the query is reading, so *Save* is disabled until the engine ends |
+| **Waits** | Saving a model that is stored in an ontology (PR-OWL 2). It would write into the ontology that the query is reading, so *Save* is refused with a message until the engine ends. Closing the window and choosing to save then leaves the window open |
 | **Disabled** | The drawing tools, moving nodes, *Arrange*, *Delete*, *Undo*, *Redo*, *Cut*, *Paste*, every field in the inspector, *Ask…*, *Options…*, and everything in the knowledge base menu: *Load*, *Save* and *Clear evidence…*, *Choose another knowledge base…* |
 
-- **Every disabled item says why** in its tooltip: *Available when the answer is ready*. For an ontology, the panel's last line is *You can look around. Saving
+- **Every disabled item says why** in its tooltip: *Available when the question ends*, because after *Stop waiting* no answer comes. A key or a command that has to wait says *You can change the model when the question ends.* in the status line. While the panel is closed, that line keeps **Show**, the way back to the question. For an ontology, the panel's last line is *You can look around. Saving
   and editing resume when the answer is ready.*
 - **Plug-ins pause too.** `EditorContext` has an *editing paused* state that a plug-in's tab listens to.
 - **Cancel** is shown only for an algorithm that says it can be cancelled; the default one will (piece 6b). After a click the panel says *Stopping…*,
@@ -357,9 +359,10 @@ live model and knowledge base. The panel shows the elapsed time; the engine repo
 | Case | What the user sees |
 |---|---|
 | No resident nodes | *This model has no resident nodes yet.* and **Add a resident** |
-| A type has no entities | The type is named, with **Load evidence…**. Typing a name is still possible, except for ordered types. |
+| A type has no entities | The type is named, with **Load evidence…** above *Ask*. Typing a name is still possible, except for ordered types. |
 | The build fails | The reason in words and the MFrag's name; **Show details** has the log. The panel and its choices stay. |
-| No answer within 60 s | The time keeps counting, and a line suggests *More › Options* for another algorithm |
+| A table or the network is too large | The table, its size and the limit, and that fewer entities make it smaller. The engine's own message is in **Show details**. |
+| No answer within 60 s | The time keeps counting, and a line says that the question can be stopped and another algorithm tried in *More › Options* |
 
 ## Conditions and states
 
@@ -785,7 +788,16 @@ The neutral bars on the belief card are **not** here: they change what 4.x shows
 | What do you want to know? · For which entities? | O que você quer saber? · Para quais entidades? |
 | ST9 is not in the knowledge base. The answer uses only the general model. | ST9 não está na base de conhecimento. A resposta usa só o modelo geral. |
 | Building the network… 3 s · Stopping… | Construindo a rede… 3 s · Parando… |
-| Available when the answer is ready | Disponível quando a resposta estiver pronta |
+| Available when the question ends · You can change the model when the question ends. | Disponível quando a pergunta terminar · Você poderá mudar o modelo quando a pergunta terminar. |
+| Uses the {0} observations in the knowledge base. · There are no observations yet: the answer uses only the general model. | Usa as {0} observações da base de conhecimento. · Ainda não há observações: a resposta usa só o modelo geral. |
+| {0} is an entity of {1}, not of {2}. · Choose an entity for {0} · Choose a node first | {0} é uma entidade de {1}, não de {2}. · Escolha uma entidade para {0} · Escolha antes um nó |
+| This model has no resident nodes yet. · This model has no {0} entities yet. · Load evidence, or add them in the Entities tab. | Este modelo ainda não tem nós residentes. · Este modelo ainda não tem entidades de {0}. · Carregue evidências ou adicione as entidades na aba Entidades. |
+| The question was stopped. You can edit again. · This is taking long. You can stop it and try another algorithm in More › Options. | A pergunta foi interrompida. Você já pode editar de novo. · Está demorando. Você pode parar e tentar outro algoritmo em Mais › Opções. |
+| The network could not be built. The problem is in {0}. · Show details · There isn't enough memory for this network. | Não foi possível construir a rede. O problema está em {0}. · Mostrar detalhes · Não há memória suficiente para esta rede. |
+| The evidence leaves no answer. · These observations can't all be true: together they have probability 0 in this model. Remove or change one of them. | As evidências não deixam resposta. · Estas observações não podem ser todas verdadeiras: juntas, elas têm probabilidade 0 neste modelo. Remova ou mude uma delas. |
+| This model is in an ontology, which the question is reading. Save again when the question ends. | Este modelo está em uma ontologia, que a pergunta está lendo. Salve de novo quando a pergunta terminar. |
+| The table of {0} would have {1} numbers, and the limit is {2}. With fewer entities in the knowledge base, it gets smaller. | A tabela de {0} teria {1} números, e o limite é {2}. Com menos entidades na base de conhecimento, ela fica menor. |
+| The table of {0} would have more numbers than the limit, {1}. · The network for this question would need more than {0} numbers, which is the limit. | A tabela de {0} teria mais números que o limite, {1}. · A rede desta pergunta precisaria de mais de {0} números, que é o limite. |
 | You can look around. Saving and editing resume when the answer is ready. | Você pode navegar. Salvar e editar voltam quando a resposta estiver pronta. |
 | {0} can't be deleted while the model uses it, in {1}. | Não dá para excluir {0} enquanto o modelo usa esse nome, em {1}. |
 | Delete {0} and what goes with it: {1}? This can't be undone. | Excluir {0} e o que vai junto: {1}? Não dá para desfazer. |
@@ -808,6 +820,13 @@ The neutral bars on the belief card are **not** here: they change what 4.x shows
 | uncertain (in the list of differences and of observations) | incerta |
 | {0}: not one of its states · {0}: the file has two values for it · {0}: {1} isn't a {2} | {0}: não é um dos estados do nó · {0}: o arquivo tem dois valores para ela · {0}: {1} não é do tipo {2} |
 | {0}: this model has no node {1} · {0}: {1} takes {2} arguments, not {3} | {0}: este modelo não tem o nó {1} · {0}: {1} recebe {2} argumentos, não {3} |
+| What to check in {0} · What to check in the knowledge base | O que conferir em {0} · O que conferir na base de conhecimento |
+| Line · Observation and reason · Copy · Close | Linha · Observação e motivo · Copiar · Fechar |
+| Loading {0}… | Carregando {0}… |
+| The other observation in {0} is loaded either way. | A outra observação de {0} é carregada de qualquer forma. |
+| {0}: {1} takes 1 argument, not {2} | {0}: {1} recebe 1 argumento, não {2} |
+| {0}: the knowledge base can't store the value {1} | {0}: a base de conhecimento não aceita o valor {1} |
+| The knowledge base can't store the value {0}, so nothing was added. | A base de conhecimento não aceita o valor {0}, por isso nada foi adicionado. |
 | {0} was added: no line declares it | {0} foi adicionada: nenhuma linha a declara |
 | {0} couldn't be read: it stops making sense at line {1}. Nothing was loaded. | Não foi possível ler {0}: o texto deixa de fazer sentido na linha {1}. Nada foi carregado. |
 | Translate to LPD 2… · Translate all… · Show the old script | Traduzir para LPD 2… · Traduzir todos… · Mostrar o script antigo |

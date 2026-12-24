@@ -66,7 +66,7 @@ class NodePanel extends PartPanel {
 		}
 		add(0, facts);
 		if (plugin != null) {
-			add(16, plugin);
+			add(16, Pause.stays(plugin)); // it hears of the pause, and knows what it can still show
 		}
 		if (element instanceof Node) {
 			appearance = new Appearance(Collections.singletonList((Node) element), words, host);
@@ -111,6 +111,7 @@ class NodePanel extends PartPanel {
 			appearance.refresh();
 		}
 		description.refresh(EditorController.getDescription(getElement()));
+		host.filled();
 	}
 
 	@Override
@@ -162,7 +163,7 @@ class NodePanel extends PartPanel {
 		addTo(facts, 18, title(words.get("dependsOn"), null));
 		List<INode> parents = node.getParentNodes();
 		for (INode parent : parents) {
-			JButton row = Look.row("parent", new PartIcon(Part.of(parent)), Part.label((Node) parent, words));
+			JButton row = Pause.stays(Look.row("parent", new PartIcon(Part.of(parent)), Part.label((Node) parent, words)));
 			row.addActionListener(e -> host.show((Node) parent));
 			addTo(facts, 2, row);
 		}
@@ -201,7 +202,7 @@ class NodePanel extends PartPanel {
 		}
 		addTo(facts, 4, new Text(home.getName(), Font.PLAIN, 0, false));
 		addTo(facts, 0, note("copiedFrom", words.get("from", home.getMFrag().getName())));
-		JButton go = Look.button("openHome", words.get("openHome", home.getMFrag().getName()), null);
+		JButton go = Pause.stays(Look.button("openHome", words.get("openHome", home.getMFrag().getName()), null));
 		go.addActionListener(e -> host.show(home));
 		addTo(facts, 8, go);
 		ResidentNodePointer pointer = node.getResidentNodePointer();

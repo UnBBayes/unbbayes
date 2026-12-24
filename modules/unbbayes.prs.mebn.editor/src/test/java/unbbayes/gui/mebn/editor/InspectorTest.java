@@ -401,8 +401,12 @@ public class InspectorTest {
 
 	@Test
 	public void nothingChangesWhileEditingIsPaused() throws Exception {
-		on(() -> editor.setEditingPaused(true));
 		click("editArguments");
+		on(() -> {
+			editor.setEditingPaused(true);
+			assertFalse("the page is off", find("moveDown").isEnabled());
+			find("moveDown").setEnabled(true); // the command checks it too
+		});
 		click("moveDown", 0);
 		assertEquals(Arrays.asList("s", "t"), names(danger.getOrdinaryVariableList()));
 		assertNotNull(said());
@@ -517,6 +521,67 @@ public class InspectorTest {
 		select(danger);
 		select(node);
 		on(() -> assertEquals("s = other", field().getText()));
+	}
+
+	/**
+	 * While a question runs, nothing goes into the condition, and what was typed isn't lost: a draft that became right before the
+	 * question is in the field, and the model gets it when the question has its answer.
+	 */
+	@Test
+	public void aDraftWaitsForTheEndOfAQuestion() throws Exception {
+		ContextNode node = notTheSame();
+		on(() -> field().setText("s = other"));
+		select(danger);
+		on(() -> assertNull(editor.getModelTree().getCommands().rename(mfrag.getOrdinaryVariableByName("st"), "other")));
+		on(() -> editor.setEditingPaused(true));
+		for (int time = 0; time < 2; time++) { // it is still there when one comes back
+			select(node);
+			on(() -> { }); // a step later the panel would have changed the model
+			on(() -> {
+				assertEquals("s = other", field().getText());
+				assertEquals("the engine reads the model", "\u00ac (s = other)", condition(node));
+				for (String name : new String[] {"condition", "filterInsert", "insertOperator", "insertVariable"}) {
+					assertFalse(name, find(name).isEnabled());
+				}
+				((RowTree) find("insertNodes")).setSelectionRow(0);
+				((RowTree) find("insertNodes")).inspect(); // Enter
+				assertEquals("s = other", field().getText());
+				field().getActionMap().get("tidy").actionPerformed(null);
+				assertEquals("s = other", field().getText());
+			});
+			select(danger);
+		}
+		select(node);
+		on(() -> editor.setEditingPaused(false));
+		on(() -> { });
+		on(() -> {
+			assertEquals("s = other", condition(node));
+			assertTrue(field().isEnabled());
+			assertTrue(find("insertOperator").isEnabled());
+		});
+	}
+
+	@Test
+	public void noVariableIsAddedDuringAQuestion() throws Exception {
+		on(() -> {
+			editor.setEditingPaused(true);
+			assertFalse(addVariable().isEnabled());
+			assertEquals(new Words(Locale.ENGLISH).get("whenReady"), addVariable().getToolTipText());
+			assertTrue(((RowTree) editor.getVariableTree().getTree()).isPaused());
+		});
+		select(danger); // the tab reads the selection again
+		on(() -> {
+			assertFalse(addVariable().isEnabled());
+			editor.setEditingPaused(false);
+			assertTrue(addVariable().isEnabled());
+			assertNull(addVariable().getToolTipText());
+		});
+	}
+
+	private AbstractButton addVariable() {
+		List<Component> found = new ArrayList<>();
+		addAll(editor.getVariableTree(), "addVariable", found);
+		return (AbstractButton) found.get(0);
 	}
 
 	/** A double click must not put the node in twice. */

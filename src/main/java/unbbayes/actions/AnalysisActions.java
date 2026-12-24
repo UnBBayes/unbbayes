@@ -208,7 +208,10 @@ public final class AnalysisActions {
 						.append(decision.getString("node")).append(": ").append(decision.getString("best")).append('.');
 			}
 			summary.append(impossibleOptions(result));
-			if (bestPlan.length() > 0 && bestPlan.getJSONArray("nodes").length() > 1) {
+			if (bestPlan.length() > 0 && BestPlan.Status.TOO_LARGE.name().toLowerCase(Locale.ROOT)
+					.equals(bestPlan.getJSONArray("nodes").getJSONObject(0).getString("status"))) {
+				summary.append(" The diagram is too large for bestPlan, which has no numbers."); // all its nodes say so
+			} else if (bestPlan.length() > 0 && bestPlan.getJSONArray("nodes").length() > 1) {
 				String first = bestPlan.getString("firstOpenDecision");
 				summary.append(" The numbers in decisions for what comes after ").append(first)
 						.append(" do not use a choice of ").append(first).append("; bestPlan does.");

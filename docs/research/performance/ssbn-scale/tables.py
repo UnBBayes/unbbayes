@@ -1,4 +1,7 @@
-"""Prints the study's two tables and its largest differences between arms from runs.csv: python3 tables.py"""
+"""Prints the study's tables and its largest differences between arms from runs.csv: python3 tables.py
+
+The kind "timed" is the first set of runs, and "later" the second one, with newer code: StarTrek, and the chains that the engine builds.
+Runs of different sets aren't compared or put together."""
 import collections
 import csv
 import pathlib
@@ -7,8 +10,8 @@ import statistics
 
 runs = collections.defaultdict(list)
 for r in csv.DictReader(open(pathlib.Path(__file__).with_name("runs.csv"))):
-    if r["kind"] == "timed":
-        runs[r["model"], r["arm"], int(r["n"])].append(r)
+    if r["kind"] in ("timed", "later"):
+        runs[r["kind"], r["model"], r["arm"], int(r["n"])].append(r)
 
 
 def med(key, col):
@@ -16,15 +19,23 @@ def med(key, col):
 
 
 print("| Model | N | Largest clique (cells) | Time (ms) | Heap (MB) |\n|---|---|---|---|---|")
-for model, sizes in (("or", (8, 16, 20, 24)), ("procurement", (8, 16, 20, 24)), ("startrek", (2, 4, 5, 6, 24))):
+for kind, model, sizes in (("timed", "or", (8, 16, 20, 24)), ("timed", "procurement", (8, 16, 20, 24)),
+                           ("later", "startrek", (2, 4, 5, 6, 24))):
     for n in sizes:
-        cells = [" / ".join(med((model, a, n), c) for a in ("default", "noisymax", "chain"))
+        cells = [" / ".join(med((kind, model, a, n), c) for a in ("default", "noisymax", "chain"))
+                 for c in ("largest_clique", "ms_total", "peak_heap_mb")]
+        print(f"| {model} | {n} | " + " | ".join(cells) + " |")
+
+print("\n| Model | N | Largest clique (cells) | Time (ms) | Heap (MB) |\n|---|---|---|---|---|")
+for model, sizes in (("or", (8, 16, 20, 24, 100)), ("procurement", (8, 16, 20, 24, 100)), ("startrek", (2, 3, 4, 5, 6, 12, 24))):
+    for n in sizes:
+        cells = [" / ".join(med(("later", model, a, n), c) for a in ("default", "script"))
                  for c in ("largest_clique", "ms_total", "peak_heap_mb")]
         print(f"| {model} | {n} | " + " | ".join(cells) + " |")
 
 print("\n| Ships | Nodes | Up to the grounded network (ms) | Chain and junction tree (ms) |\n|---|---|---|---|")
 for n in (2, 6, 12, 24):
-    rs = runs["startrek", "chain", n]
+    rs = runs["later", "startrek", "chain", n]
     ground = statistics.median(int(r["ms_ground"]) for r in rs)
     rest = statistics.median(int(r["ms_total"]) - int(r["ms_ground"]) for r in rs)
     print(f"| {n} | {rs[0]['nodes']} | {ground:.0f} | {rest:.0f} |")
@@ -37,12 +48,21 @@ def posteriors(r):
 
 print()
 worst = collections.Counter()
-for (model, arm, n), rs in runs.items():
-    if arm != "default" and (model, "default", n) in runs:
-        ref = posteriors(runs[model, "default", n][0])
-        for r in rs:
+
+
+def compare(kind, model, arm, reference):
+    """The largest difference between two arms, over the sizes that both have."""
+    for n in {k[3] for k in runs if k[:3] == (kind, model, arm)} & {k[3] for k in runs if k[:3] == (kind, model, reference)}:
+        ref = posteriors(runs[kind, model, reference, n][0])
+        for r in runs[kind, model, arm, n]:
             p = posteriors(r)
             assert p.keys() == ref.keys()
-            worst[model, arm] = max(worst[model, arm], *(abs(p[k] - ref[k]) for k in ref))
-for k, v in sorted(worst.items()):
-    print(*k, f"{v:.1e}")
+            worst[kind, model, arm, reference] = max(worst[kind, model, arm, reference], *(abs(p[k] - ref[k]) for k in ref))
+
+
+for kind, model, arm in sorted({k[:3] for k in runs}):
+    if arm != "default":
+        compare(kind, model, arm, "default")
+compare("later", "startrek", "script", "chain")  # up to 24 ships, where today's table can't be built
+for (kind, model, arm, reference), v in sorted(worst.items()):
+    print(kind, model, arm, "against", reference, f"{v:.1e}")

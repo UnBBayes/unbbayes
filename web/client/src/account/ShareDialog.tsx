@@ -5,6 +5,7 @@ import type { Messages } from '../i18n';
 import { Icon } from '../shell/Icon';
 import { AccountError, type Account } from './account';
 import { useAccount } from './AccountProvider';
+import { Ask } from './Ask';
 import {
   LINK_DAYS,
   changeRole,
@@ -372,24 +373,5 @@ function PersonRow({ member, providers, messages, busy, twin, canComeBack, onRol
         {canComeBack && words.canEditAgain(member.displayName)}
       </span>
     </li>
-  );
-}
-
-function Ask({ text, yes, no, busy, onYes, onNo }: { text: string; yes: string; no: string; busy: boolean; onYes: () => void; onNo: () => void }) {
-  const { frame, onKeyDown } = useDialogKeys('.ask-no', () => !busy && onNo());
-  return (
-    <div className="ub-dialog-backdrop" onMouseDown={(e) => e.target === e.currentTarget && !busy && onNo()}>
-      <div ref={frame} className="ub-dialog share-ask" role="alertdialog" aria-modal="true" aria-label={yes} aria-describedby="share-ask" onKeyDown={onKeyDown}>
-        <p id="share-ask">{text}</p>
-        <div className="keep-actions">
-          <button type="button" className="ub-button ask-no" aria-disabled={busy} onClick={() => !busy && onNo()}>
-            {no}
-          </button>
-          <button type="button" className="ub-button primary" aria-disabled={busy} onClick={() => !busy && onYes()}>
-            {yes}
-          </button>
-        </div>
-      </div>
-    </div>
   );
 }

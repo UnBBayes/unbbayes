@@ -453,12 +453,17 @@ class ModelTree extends JPanel {
 		return item;
 	}
 
+	/** Turns off what edits; the rows can still be looked at. @param why the tooltip; null turns it on */
+	void setPaused(String why) {
+		tree.setPaused(why);
+	}
+
 	/** @return the row whose menu a click opens, for tests */
 	TreePath rowForMenu(int x, int y) {
 		return tree.rowForMenu(x, y);
 	}
 
-	/** @return what a row does, for tests */
+	/** @return what a row does, for the question's panel and for tests */
 	Commands getCommands() {
 		return commands;
 	}

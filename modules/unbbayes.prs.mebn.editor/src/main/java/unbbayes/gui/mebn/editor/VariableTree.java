@@ -109,8 +109,21 @@ class VariableTree extends ModelTree {
 			openRow(mfrag);
 		}
 		shown = mfrag;
-		add.setEnabled(mfrag != null);
-		add.setToolTipText(add.isEnabled() ? null : getWords().get("addVariableWhere"));
+		showButton();
+	}
+
+	private void showButton() {
+		if (!((RowTree) getTree()).isPaused()) { // else it is off, and says why
+			add.setEnabled(shownMFrag() != null);
+			add.setToolTipText(add.isEnabled() ? null : getWords().get("addVariableWhere"));
+		}
+	}
+
+	@Override
+	void setPaused(String why) {
+		super.setPaused(why);
+		Pause.apply(buttons, why);
+		showButton();
 	}
 
 	@Override

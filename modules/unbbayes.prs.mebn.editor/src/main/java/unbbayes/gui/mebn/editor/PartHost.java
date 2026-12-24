@@ -35,4 +35,7 @@ interface PartHost extends Appearance.Commands {
 
 	/** Puts the page's title, or the element's kind for null, at the top of the inspector. */
 	void nameInspector(String title);
+
+	/** A page filled itself, with new controls. They go off while editing is paused, because a question is being answered (#2880). */
+	void filled();
 }

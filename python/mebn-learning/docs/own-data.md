@@ -41,7 +41,24 @@ To choose, copy the run folder's `choices.json`, change the `choice`, remove `"b
 ]}
 ```
 
-A choice for a problem that the tables don't have does nothing, and is listed. A choice marked `"by": "default"` or `"by": "proposed"` is ignored.
+A table without a key that nothing was proposed for has an entry with an empty `key`, marked `"by": "to-decide"`: write the columns in it. A choice for a problem that the tables don't have does nothing, and is listed. A choice marked `"by": "default"` or `"by": "proposed"` is ignored.
+
+### How columns are treated, and their order
+
+`check.json` says how each column will be treated, and why. To change that, add `columns` or `order` to the file, or both:
+
+```json
+{"v": 1, "choices": [],
+ "columns": [{"table": "Object", "column": "Size", "treat": "number"},
+             {"table": "Object", "column": "Note", "treat": "leave-out"}],
+ "order": ["Region.TerrainType", "Object.ObjectType", "Object.Size"]}
+```
+
+- **`treat`** is `category`, `number`, `date` or `leave-out`. A date isn't learned. A column that isn't listed keeps its usual treatment.
+- **`order`** has every column that is learned. A column can only depend on those before it. Columns that aren't learned may be in it too, and are passed over.
+- **What can't be done is said, and nothing is learned:** a number for a column with text, a date for one with something else, or learning a key, a link or a column with only one value.
+
+`order` can also be in `database.json`, and the one with your choices wins.
 
 ## Keys and links
 
@@ -66,6 +83,10 @@ write another key or other links there:
  "links": [{"columns": ["airport", "day", "hour"], "references": "Weather"}]}
 ```
 
+**When no key fits,** `check-data` names the columns that come closest, if at most 5% of the rows are in the way. It says in how many rows they
+are the same or empty, with one example, so that you can repair those rows. A table without a key has no
+proposed links yet. The report says that they can only be proposed once it has one.
+
 - `links` replaces all the links of that table; `[]` means none. Without `links`, stated links stay, and proposed ones are listed but not used.
 - The same choice changes a key or the links of a table that does state them.
 - When tables state their keys but no table states a link, as in many SQLite files, the links are proposed too, listed and not used. The data
@@ -80,6 +101,8 @@ write another key or other links there:
 | `tables[].key`, `key_by` | The key, and where it is from: `stated`, `proposed` or `user` |
 | `tables[].rows`, `different_keys` | The key tells all rows apart when the two are equal |
 | `tables[].columns` | For each column, how many `different` values it has and an `example` |
+| `problems[].closest` | When no key fits: the columns that come closest (`key`), in how many rows they are the same (`repeats`) or empty (`empty`), and one `example` |
+| `problems[].links_later` | True when links from or to this table can only be proposed once it has a key |
 | `links[].by`, `match`, `rows` | Where the link is from, and how many of the table's rows find their row, for example 800 of 800 |
 | `links[].most_rows` | The most rows that point at one row of the other table |
 | `links[].ask_limit`, `ask_limit_column`, `above_limit` | See below. Only when nothing is left to settle |
@@ -128,6 +151,7 @@ the data that `learn` gets, so the saved model has the same groups and states.
 | `rows`, `empty`, `different` | The rows kept, how many of them are empty, and how many different values the others have |
 | `states` | What is learned. `is` says what each one is: a `value`, a `group` of numbers, `other` or `missing`. So a value of yours called *other* isn't mistaken for the rest |
 | `cuts` | A number: its cut points. Each group holds the values over `over` and up to `up_to`; `null` is no limit. There are up to three groups (below) |
+| `years` | `true` when the numbers are years, so that they are shown without a comma (below) |
 | `other` | A category with more than 6 different values: how many became *other*, in how many rows, and which. It names the 100 most frequent of them |
 
 | `reason` | `treat` | When |
@@ -162,6 +186,10 @@ group can end up with no row in it. Such a group is merged into its neighbour, s
 half of the rows have the largest value, 40, there are two groups: *up to 28.67* and *over 28.67*. When most rows have the largest value, there is one cut,
 just below it. Only the rows learned from count: a row kept back for a test gets the group that its value belongs to. *missing* is always a state of its own.
 
+**Years are shown without a comma:** *up to 1999*, and not *up to 1,999*. A column holds years when its name has *year* in it, or the word *ano* or
+*anos*, and all its numbers are whole and from 1000 to 2999. Any other number keeps its comma, such as 1,250 seats. Only the text changes: the groups and
+the saved files are the same.
+
 **The order.** The columns are listed in the order to start with, and the ones with `learn` are in the order that `data/` gives the learner: tables
 that others point at come first, then the order of the tables and columns in your file. A column can only depend on those above it. An `order`
 in `database.json` wins. (`import` puts tables by name where no link decides.)
@@ -171,7 +199,7 @@ in `database.json` wins. (`import` puts tables by name where no link decides.)
 - As text, with the spaces around them removed. `5` and `5.0` are the same key; `007` and `7` are not. When unmatched keys would match as numbers,
   the report says so, for example *388 of them would match if 007 and 7 were the same key* (`as_numbers` in `check.json`). It changes nothing.
 - An empty cell is a blank, NULL, or one of the words `null`, `na`, `n/a`, `nan`, `none` and `?`. A word counts as empty only when no row has it
-  as its key, so a country called `NA` works. `written_as` lists the words that were counted as empty.
+  as its key, so a country called `NA` works. `written_as` lists the words that were counted as empty. An `empty-value` of a column that you leave out under `columns` has `"treat": "leave-out"`, whatever its choice.
 - A key of several columns is compared part by part. If any part is empty, the whole key is empty.
 
 ## Files that can't be read

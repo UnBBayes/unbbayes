@@ -22,7 +22,7 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 
 import { IMPORT_EXTENSIONS, exportUrl, homeUrl, ownerToken, restoreNetwork } from '../api';
-import { noteOpened, recentNetworks } from '../home/recent';
+import { forgetUnopenable, noteOpened, recentNetworks } from '../home/recent';
 import { GalleryDialog } from '../gallery/GalleryDialog';
 import { openedUrl } from '../api';
 import { defaultStartDeps, hasFiles, startFromFile, startNew, type StartDeps } from './startActions';
@@ -272,6 +272,13 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
       noteOpened(openedId, openedName, accountId ?? null, legacy ? 'legacy' : shared && !shared.member ? 'link' : 'own');
     }
   }, [openedId, openedName, status, signIn, account, accountId, legacy, shared, signInEnded]);
+  // one that does not open any more leaves the list (§6); while signed out of it, signing in again may open it
+  const gone = signIn === 'on' && (deleted || ended === 'no-access' || ended === 'unavailable');
+  useEffect(() => {
+    if (gone) {
+      forgetUnopenable(store.networkId);
+    }
+  }, [gone, store]);
 
   useEffect(() => {
     if (doc && spread === undefined) {
