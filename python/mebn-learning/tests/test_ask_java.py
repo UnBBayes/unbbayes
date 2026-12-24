@@ -8,10 +8,15 @@ from pathlib import Path
 
 import numpy as np
 import pytest
+from test_given import learned, with_empty_cells
+from test_learn_data import loaded
 
 from mebn_learning import ask, cli, compare
-from mebn_learning.core import FK, Attr, Feature, Schema, Skeleton, Slot, Step
+from mebn_learning.core import FK, Attr, Feature, Grounder, Schema, Skeleton, Slot, Step
 from mebn_learning.dataio import feature_to_dict, read_dataset, schema_from_dict, schema_to_dict, write_dataset
+from mebn_learning.given import log_given_all
+from mebn_learning.heldout import AGGREGATORS
+from mebn_learning.learn import learn_theory
 from mebn_learning.near import Near, known_values
 from mebn_learning.roundtrip import roundtrip_fixture
 
@@ -188,12 +193,34 @@ def test_the_near_rows_answer_as_all_rows_do(tmp_path):
     assert answer["probabilities"] == pytest.approx(everything["exact"], abs=1e-6)
 
 
+def test_the_score_given_everything_else_is_the_answer_of_unbbayes(tmp_path):
+    """``learn-data`` scores a cell as ``ask`` answers it, also with empty cells above and below the asked column (#3014)."""
+    data = loaded(with_empty_cells(tmp_path / "machines")).whole
+    models = learned(data)
+    limits = {"aggregators": list(AGGREGATORS)}
+    theory = learn_theory(data.schema, data.order, data.skeleton, data.values, **limits)  # as it is saved
+    (tmp_path / "theory.json").write_text(json.dumps(theory))
+    near, known = Near(data.schema, data.skeleton, theory), known_values(data.schema, data.values)
+    run = ask.engine(tmp_path / "theory.json")
+    empty = {c: data.values[c] == data.labels[c].index("missing") for c in data.order if "missing" in data.labels[c]}
+    of = data.skeleton.fk[data.schema.fks[0].name]  # each repair's machine
+    machines = np.flatnonzero(
+        empty["Machine.Maker"] & (np.bincount(of, weights=empty["Repair.Cost"], minlength=60) > 0)
+    )
+    assert len(machines) >= 2
+    for c, rows in (("Machine.Kind", machines[:2]), ("Repair.Cost", np.flatnonzero(empty["Machine.Kind"][of])[:1])):
+        found = np.exp(log_given_all(Grounder(data.schema, data.skeleton), c, rows, models, data.values))
+        for p, i in zip(found, rows):
+            answer = ask.ask(near, (c, int(i)), {k: v for k, v in known.items() if k != (c, i)}, run)
+            assert answer["probabilities"] == pytest.approx(p, abs=1e-6)
+
+
 def test_a_model_learned_with_three_parents_answers_a_question(tmp_path, capsys):
     """``learn-data`` from the user's tables to the exported model and an answer (#3014)."""
     out = tmp_path / "run"
     assert cli.main(["learn-data", str(TABLES / "vehicle-400"), str(out), "--max-parents", "3"]) == 0
     assert (out / "learned/learned.ubf").stat().st_size > 1000
-    assert "It predicts 5 of your 7 columns better" in capsys.readouterr().out
+    assert "It predicts 6 of your 7 columns better" in capsys.readouterr().out
     question = ["--node", "Object.ObjectType", "--row", "194", "--out", str(tmp_path / "answer.json")]
     assert cli.main(["ask", str(out / "check/data"), str(out / "learned/theory.json"), *question]) == 0
     assert sum(json.loads((tmp_path / "answer.json").read_text())["probabilities"]) == pytest.approx(1)
