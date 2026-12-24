@@ -288,6 +288,13 @@ public final class LearningRequest {
 		List<String> circle = knowledge.getRequiredCircle();
 		if (!circle.isEmpty()) {
 			report(problems, Kind.CIRCLE, circle.toArray(new String[0]));
+			return;
+		}
+		circle = knowledge.getCircle();
+		boolean known = circle.size() == 2 && (knowledge.isRequired(circle.get(0), circle.get(1))
+				|| knowledge.isRequired(circle.get(1), circle.get(0))); // reported above as required and forbidden
+		if (!circle.isEmpty() && !known) {
+			report(problems, Kind.CIRCLE_WITH_ORDER, circle.toArray(new String[0]));
 		}
 	}
 
@@ -305,7 +312,8 @@ public final class LearningRequest {
 		for (int first = 0; first < order.size(); first++) {
 			for (int second = first + 1; second < order.size(); second++) {
 				String earlier = order.get(first), later = order.get(second);
-				if (knowledge.isRequired(later, earlier) || isInEarlierTier(later, earlier)) {
+				if (knowledge.isRequired(later, earlier) || knowledge.isBefore(later, earlier)
+						|| isInEarlierTier(later, earlier)) {
 					report(problems, Kind.ORDER_AGAINST_KNOWLEDGE, later, earlier);
 				}
 			}
