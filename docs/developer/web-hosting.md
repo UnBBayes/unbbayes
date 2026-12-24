@@ -189,6 +189,8 @@ workflow made the draft, Rommel published it).
     curl -s 'https://web.unbbayes.org/api/networks?limit=50'                           # [] on rc5 or later; example copies mean rc3 or rc4: upgrade (#1882)
     ```
 
+    The first command also works with sign-in on: it then makes its network as a guest, which the server deletes after 7 days.
+
     - the start page loads and lists the networks this browser opened;
     - a network opened by its link (`/?network=<id>`) still opens, including one made before the deploy;
     - the revision still has every row of the table above (run step 1 again).
