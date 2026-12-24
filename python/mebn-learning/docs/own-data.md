@@ -97,7 +97,7 @@ says how many rows of the other table are over it. See [scaling-related-instance
 | `choices.json` | The choice in force for each problem, and whether you made it (`"by": "user"`) |
 | `left-out.csv` | Each row left out: table, row (from 1, without the header and blank lines), key and reason |
 | `import-report.md` | The same in words, and how each column will be treated |
-| `data/` | The tables to learn from. Only when nothing is left to settle |
+| `data/` | The tables to learn from. Only when nothing is left to settle. `data/keys.json` has the key of each row, for [`ask --key`](ask.md) |
 
 **Who is left out.** Leaving rows out can change what a model learns. For each table, `who_is_left_out` compares the rows left out with
 the rows kept: the share of each value, column by column. The column where they differ most comes first. A difference of 20 percentage
@@ -200,5 +200,5 @@ commas and a header row. Blank lines are skipped. A CSV file that `database.json
 ## Not the evaluation's import
 
 `mebn-learning import` ([loaders.md](loaders.md)) follows the evaluation plan: it drops a relation for one empty key and stops at the first
-unmatched one. It doesn't change. On tables without problems, listed by name, both write the same data, which a test checks.
+unmatched one. It doesn't change. On tables without problems, listed by name, both write the same data, which a test checks; only `check-data` also writes `keys.json`.
 The one exception is a group of numbers that no row is in: `import` keeps it, as the evaluation's rules say.

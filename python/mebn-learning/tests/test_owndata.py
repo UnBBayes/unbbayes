@@ -169,7 +169,7 @@ def test_tables_without_problems_give_the_same_data_as_the_evaluations_import(na
     done = check_to_folder(PICTURES / name, tmp_path / "run")
     assert done.report["problems"] == [] and done.left_out == []
     files = {f.name for f in (tmp_path / "eval").iterdir()} - {"import-report.md"}
-    assert {f.name for f in (tmp_path / "run" / "data").iterdir()} == files
+    assert {f.name for f in (tmp_path / "run" / "data").iterdir()} == files | {owndata.KEYS_FILE}  # not for the learner
     for f in files:
         assert (tmp_path / "run" / "data" / f).read_bytes() == (tmp_path / "eval" / f).read_bytes(), f
 
@@ -517,16 +517,16 @@ def test_the_mapping_of_an_exported_model_names_what_went_to_other(tmp_path):
     assert mapping.read_bytes() == before
 
 
-def test_an_import_into_the_folder_of_a_check_forgets_its_merged_values(tmp_path):
-    """#3013: else the mapping would name values of the earlier tables, or a state that isn't there."""
+def test_an_import_into_the_folder_of_a_check_forgets_its_merged_values_and_keys(tmp_path):
+    """#3013, #3239: else the mapping would name values of the earlier tables, and a row would be found by an earlier key."""
     src = folder(tmp_path, {"T": lines(x=[*"aaabbbcccdddeeefg", "h"])})
     check_to_folder(src, tmp_path / "run")
     data = tmp_path / "run" / "data"
-    assert (data / owndata.MERGED_FILE).exists()
+    assert (data / owndata.MERGED_FILE).exists() and (data / owndata.KEYS_FILE).exists()
     (src / "T.csv").write_text("\n".join(lines(x=["a", "b"] * 4)) + "\n")
     import_database(src, data)
     import_database(src, tmp_path / "new")
-    assert not (data / owndata.MERGED_FILE).exists()
+    assert not (data / owndata.MERGED_FILE).exists() and not (data / owndata.KEYS_FILE).exists()
     assert all((data / f.name).read_bytes() == f.read_bytes() for f in (tmp_path / "new").iterdir())
 
 

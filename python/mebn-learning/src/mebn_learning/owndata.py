@@ -51,7 +51,7 @@ from pathlib import Path
 import numpy as np
 
 from .dataio import write_dataset
-from .importer import MERGED_FILE, WARNINGS_FILE, render_import_report, skipped_relations
+from .importer import KEYS_FILE, MERGED_FILE, WARNINGS_FILE, render_import_report, skipped_relations
 from .keys import Key, as_numbers, blank, key_part, propose_key, propose_links, row_keys
 from .relational import (
     _KINDS,
@@ -776,6 +776,7 @@ def _load(ch: _Checker, links: list[_Link], dropped: set[tuple[str, str]]) -> tu
     given = {name: k.unused or new_row[k.fk.references][k.target[~ch.out[k.fk.table]]] for name, k in named.items()}
     db = RawDatabase(ch.db.name, tables, fks)
     ld = preprocess(db, OWN, links=given)
+    ld.keys = {t: (ch.key[t], [ch.keys[t][i] for i in np.flatnonzero(~ch.out[t])]) for t in names if ch.key.get(t)}
     for n in ld.notes:
         if (n["table"], n["column"]) in dropped:
             n["reason"] = "it has empty values, and you chose not to learn it"
@@ -1186,13 +1187,19 @@ def _clear(run: Path) -> None:
             raise NotOurFolder(
                 f"{run.name}: {DATA_FOLDER}/schema.json is damaged, so its tables can't be replaced; choose another folder"
             ) from None
-        for f in [*(f"{t}.csv" for t in types), "labels.json", MERGED_FILE, WARNINGS_FILE, "schema.json"]:
+        for f in [*(f"{t}.csv" for t in types), "labels.json", KEYS_FILE, MERGED_FILE, WARNINGS_FILE, "schema.json"]:
             (data / f).unlink(missing_ok=True)
     for f in (CHOICES_FILE, LEFT_OUT_FILE, REPORT_FILE):
         (run / f).unlink(missing_ok=True)
     # If this check is stopped here, the folder says so, and can still be used again
     unfinished = {"v": 1, "ready": False, "to_settle": ["the check didn't finish; run it again"]}
     (run / CHECK_FILE).write_text(json.dumps(unfinished) + "\n", encoding="utf-8")
+
+
+def write_keys(folder: Path, ld: Loaded) -> None:
+    """``keys.json``: table -> ``columns``, and ``keys`` with one list of cells per row (``null``: a part is empty)."""
+    keys = {t: {"columns": columns, "keys": rows} for t, (columns, rows) in ld.keys.items()}
+    (folder / KEYS_FILE).write_text(json.dumps(keys, ensure_ascii=False) + "\n", encoding="utf-8")
 
 
 def check_to_folder(source: str | Path, run: str | Path, choices: str | Path | None = None) -> Check:
@@ -1215,6 +1222,7 @@ def check_to_folder(source: str | Path, run: str | Path, choices: str | Path | N
         ld, data = done.loaded, folder / DATA_FOLDER
         write_dataset(data, ld.schema, ld.order, ld.skeleton, ld.values)
         (data / "labels.json").write_text(json.dumps(ld.labels, indent=2) + "\n", encoding="utf-8")
+        write_keys(data, ld)
         merged = {
             f"{c['table']}.{c['column']}": {"state": ld.rules.keep_values, **c["other"]}
             for c in done.report["columns"]
