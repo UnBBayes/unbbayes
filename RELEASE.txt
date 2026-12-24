@@ -5,10 +5,12 @@ Request IDs are GitHub issues of https://github.com/UnBBayes/unbbayes.
 BUG LIST
 Number	Request ID	Summary
 1	2916		The probability of the evidence is right with many findings. It was kept as one float, so on a chain with 240 observed readings it was far too large, and with 100 or more findings that agree on one node it and that node's probabilities were NaN. The status line, query, query_scenarios and set_evidence now also give a probability that is too small for a float; they called such evidence impossible or showed a wrong number. Ordinary results keep every digit.
+2	2923, 3049	A finding stays what you entered when you propagate again. In an influence diagram, likelihood evidence became certain at the second propagation; and after observations that can't all be true, removing one of them gave normal looking, wrong numbers.
 
 API CHANGES (source and binary)
 Number	Request ID	Summary
 1	2916		New method IJunctionTree.getLogN(), the natural logarithm of the probability of the evidence: minus infinity for impossible evidence, NaN when a float cannot tell impossible from too improbable. It is a default method, so existing implementations keep working. getN() is unchanged for ordinary results, and is 0 when the probability is too small for a float.
+2	2923		New method TreeVariable.isNegativeFinding(): true if the evidence says that the node is not in the state getEvidence(). Use it instead of looking for a marginal of 0. Restoring such a finding with addFinding(int) and the old marginals still works through setMarginalProbabilities. TreeVariable also gains getVectorFinding(): the likelihood of each state when the evidence is a likelihood in an influence diagram, null otherwise.
 
 UNBBAYES VERSION 4.51.0
 -----------------------------
