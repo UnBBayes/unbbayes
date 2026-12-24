@@ -9,8 +9,10 @@ import java.awt.event.ComponentEvent;
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JEditorPane;
+import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JTextPane;
+import javax.swing.SwingConstants;
 import javax.swing.UIManager;
 import javax.swing.text.SimpleAttributeSet;
 import javax.swing.text.StyleConstants;
@@ -19,6 +21,7 @@ import com.formdev.flatlaf.ui.FlatLineBorder;
 import com.formdev.flatlaf.util.UIScale;
 
 import unbbayes.draw.CanvasPalette;
+import unbbayes.gui.SvgIcons;
 
 /** What a plug-in says above the canvas (#2217): the first sentence in bold, the rest after it, and <i>Dismiss</i>. */
 class Note extends JPanel {
@@ -41,6 +44,10 @@ class Note extends JPanel {
 		text.setEditable(false);
 		text.setFocusable(false);
 		text.putClientProperty(JEditorPane.HONOR_DISPLAY_PROPERTIES, Boolean.TRUE); // the theme's font and colour
+		JLabel icon = new JLabel(SvgIcons.tinted(SvgIcons.LUCIDE_DIR + "triangle-alert.svg", 16, () -> CanvasPalette.current().warning()));
+		icon.setVerticalAlignment(SwingConstants.TOP);
+		icon.setBorder(BorderFactory.createEmptyBorder(UIScale.scale(7), 0, 0, 0)); // beside the text's first line
+		add(icon, BorderLayout.WEST);
 		add(text, BorderLayout.CENTER);
 		// how high the text is depends on its width, which is only known after the first layout
 		text.addComponentListener(new ComponentAdapter() {
