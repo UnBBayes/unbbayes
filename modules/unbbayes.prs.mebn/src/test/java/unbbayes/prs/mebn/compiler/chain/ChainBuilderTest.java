@@ -1,0 +1,394 @@
+package unbbayes.prs.mebn.compiler.chain;
+
+import static org.junit.Assert.assertArrayEquals;
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
+
+import java.io.File;
+import java.math.BigInteger;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Random;
+
+import org.junit.BeforeClass;
+import org.junit.Test;
+
+import unbbayes.io.mebn.UbfIO;
+import unbbayes.prs.bn.ProbabilisticNetwork;
+import unbbayes.prs.bn.ProbabilisticNode;
+import unbbayes.prs.mebn.ResidentNode;
+import unbbayes.prs.mebn.compiler.chain.ChainInput.Parent;
+import unbbayes.prs.mebn.compiler.chain.CountingChain.Role;
+import unbbayes.prs.mebn.compiler.lpd.LpdParser;
+import unbbayes.prs.mebn.compiler.lpd.LpdTree;
+import unbbayes.prs.mebn.compiler.exception.InvalidProbabilityRangeException;
+
+/** Tests of {@link ChainBuilder} (#2593): what it builds, what it refuses, and the same table as the compiler's. */
+public class ChainBuilderTest {
+
+	/** The conditions of the procurement model's IsProcurementDirectedByIndexes, with two parents per index; its own rows count (part 1b). */
+	private static final String PROCUREMENT = "if any ind have ( IndexType = Other & IndexMinValue = GreaterThan3 ) [ true = .8, false = 1 - true, absurd = 0 ]"
+			+ " else if any ind have ( IndexType = Other & IndexMinValue = Between2and3 ) [ true = .7, false = 1 - true, absurd = 0 ]"
+			+ " else if any ind have ( IndexMinValue = GreaterThan3 ) [ true = .4, false = 1 - true, absurd = 0 ]"
+			+ " else [ true = .01, false = .99, absurd = 0 ]";
+
+	private static ResidentNode procurement;
+
+	@BeforeClass
+	public static void load() throws Exception {
+		procurement = UbfIO.getInstance().loadMebn(new File("../../examples/mebn/CGU/Procurement_Indexes_EvidenceAsParent.ubf"))
+				.getDomainResidentNode("IsProcurementDirectedByIndexes");
+		assertNotNull(procurement);
+	}
+
+	private static LpdTree.Script parse(String script) {
+		LpdParser.Result result = LpdParser.parse(script);
+		assertNotNull(script + " " + result.getErrors(), result.getScript());
+		return result.getScript();
+	}
+
+	private static Parent parent(String name, String instance) {
+		return new Parent(name + "_" + instance, name, Arrays.asList("a", "b", "c"), Collections.singletonMap("x", instance));
+	}
+
+	/** Parents such as Pa(x) and Pb(x) for n instances, of a node with the states yes and no. */
+	private static ChainInput input(int n, String... names) {
+		List<Parent> parents = new ArrayList<Parent>();
+		for (int i = 1; i <= n; i++) {
+			for (String name : names) {
+				parents.add(parent(name, "x" + i));
+			}
+		}
+		return new ChainInput(Arrays.asList("yes", "no"), parents);
+	}
+
+	private static CountingChain chain(String script, ChainInput input) {
+		ChainBuilder.Result result = ChainBuilder.build(parse(script), input, true);
+		assertNotNull(result.getReason(), result.getChain());
+		return result.getChain();
+	}
+
+	private static void refused(String reason, String script, ChainInput input) {
+		ChainBuilder.Result result = ChainBuilder.build(parse(script), input);
+		assertNull(script, result.getChain());
+		assertTrue(result.getReason(), result.getReason().contains(reason));
+	}
+
+	/** Compares a script on the procurement node with the compiler's table for 0 to {@code max} indexes. */
+	private static void sameAsTheCompiler(String script, int max) throws Exception {
+		sameAsTheCompiler(procurement, script, max);
+	}
+
+	private static void sameAsTheCompiler(ResidentNode node, String script, int max) throws Exception {
+		node.setTableFunction(script);
+		for (int n = 0; n <= max; n++) {
+			GroundNode ground = new GroundNode(node, n);
+			CountingChain chain = chain(script, ground.input);
+			assertEquals(n + " instances: " + script, 0, GroundNode.difference(ground.compile(), GroundNode.sumOut(chain, ground.input)), 1e-6);
+		}
+	}
+
+	// ---------------------------------------------------------------- what is built
+
+	@Test
+	public void aChainRemembersTheFirstArmThatIsTrue() {
+		CountingChain chain = chain("if any x have ( Pa = a ) [ yes = 1 ] else if any x have ( Pa = b ) [ yes = .5 ] else [ yes = 0 ]", input(3, "Pa"));
+		assertEquals(4, chain.nodes.size());
+		assertEquals(Arrays.asList("chain2", "Pa_x3"), chain.nodes.get(2).parents);
+		assertEquals("one state per arm and one for the else", 3, chain.nodes.get(2).states.size());
+		CountingChain.Node child = chain.getChild();
+		assertEquals(Role.CHILD, child.role);
+		assertEquals(Arrays.asList("yes", "no"), child.states);
+		assertEquals(Collections.singletonList("chain3"), child.parents);
+		// b first, then a: the first arm of the script decides, not the first instance
+		double[] table = GroundNode.sumOut(chain, input(3, "Pa"));
+		int column = 1 + 3 * 0 + 9 * 2;
+		assertEquals(1, table[column * 2], 0);
+		assertArrayEquals(new double[] { .5, .5 }, Arrays.copyOfRange(table, 2 * (1 + 3 * 2 + 9 * 2), 2 * (1 + 3 * 2 + 9 * 2) + 2), 0);
+	}
+
+	@Test
+	public void manyArmsNeedOneStateEach() {
+		StringBuilder script = new StringBuilder();
+		List<String> states = new ArrayList<String>();
+		for (int i = 0; i < 40; i++) {
+			states.add("s" + i);
+			script.append("if any x have ( Pa = s").append(i).append(" ) [ yes = ").append(i / 100.0).append(" ] else ");
+		}
+		states.add("other");
+		List<Parent> parents = new ArrayList<Parent>();
+		for (int i = 0; i < 3; i++) {
+			parents.add(new Parent("Pa" + i, "Pa", states, Collections.singletonMap("x", "x" + i)));
+		}
+		CountingChain chain = chain(script + "[ yes = .9 ]", new ChainInput(Arrays.asList("yes", "no"), parents));
+		assertEquals(41, chain.nodes.get(2).states.size());
+	}
+
+	@Test
+	public void anInstanceWithSeveralParentsGetsAYesNoNode() {
+		CountingChain chain = chain("if any x have ( Pa = a & Pb = b ) [ yes = 1 ] else [ yes = 0 ]", input(3, "Pa", "Pb"));
+		CountingChain.Node instance = chain.nodes.get(1);
+		assertEquals(Role.INSTANCE, instance.role);
+		assertEquals(Arrays.asList("Pa_x2", "Pb_x2"), instance.parents);
+		assertEquals(2, instance.states.size());
+		assertTrue(instance.states.contains("yes") && instance.states.contains("no"));
+		assertEquals(Arrays.asList("chain1", "instance2"), chain.nodes.get(2).parents);
+	}
+
+	@Test
+	public void anyAndAllAreFalseOverNothing() {
+		for (String kind : new String[] { "any", "all" }) {
+			CountingChain chain = chain("if " + kind + " x have ( Pa = a ) [ yes = 1 ] else [ yes = .25 ]", input(0));
+			assertEquals(1, chain.nodes.size());
+			assertArrayEquals(new double[] { .25, .75 }, chain.getChild().getTable(), 0);
+		}
+	}
+
+	@Test
+	public void theOrderOfTheParentsDoesNotMatter() {
+		String script = "if any x have ( Pa = a & ~ Pb = b ) [ yes = 1 ] else if all x have ( Pb = c ) [ yes = .5 ] else [ yes = 0 ]";
+		ChainInput input = input(2, "Pa", "Pb");
+		List<Parent> shuffled = Arrays.asList(input.parents.get(3), input.parents.get(0), input.parents.get(2), input.parents.get(1));
+		ChainInput other = new ChainInput(input.states, shuffled);
+		double[] table = GroundNode.sumOut(chain(script, input), input);
+		double[] otherTable = GroundNode.sumOut(chain(script, other), other);
+		int[] weight = { 3, 27, 9, 1 }; // of Pa_x1, Pb_x1, Pa_x2, Pb_x2 in the shuffled table
+		for (int column = 0; column < 81; column++) {
+			int moved = 0;
+			for (int i = 0, rest = column; i < 4; i++, rest /= 3) {
+				moved += rest % 3 * weight[i];
+			}
+			assertEquals(table[column * 2], otherTable[moved * 2], 0);
+		}
+	}
+
+	// ---------------------------------------------------------------- the size
+
+	@Test
+	public void theSizesDoNotOverflow() {
+		ChainBuilder.Result result = ChainBuilder.build(parse("if any x have ( Pa = a ) [ yes = 1 ] else [ yes = 0 ]"), input(1000, "Pa"));
+		assertEquals(BigInteger.valueOf(3).pow(1000).multiply(BigInteger.valueOf(2)), result.getTableCells());
+		assertNotNull(result.getChain());
+		BigInteger cells = BigInteger.ZERO;
+		for (CountingChain.Node node : result.getChain().nodes) {
+			cells = cells.add(BigInteger.valueOf(node.getTable().length));
+		}
+		assertEquals("the cells worked out before are those built", cells, result.getChainCells());
+	}
+
+	@Test
+	public void aChainThatIsNotSmallerIsNotBuilt() {
+		refused("not smaller than the table", "if any x have ( Pa = a ) [ yes = 1 ] else [ yes = 0 ]", input(1, "Pa"));
+		assertNotNull(ChainBuilder.build(parse("if any x have ( Pa = a ) [ yes = 1 ] else [ yes = 0 ]"), input(4, "Pa")).getChain());
+	}
+
+	// ---------------------------------------------------------------- what is refused
+
+	@Test
+	public void whatIsNotUnderstoodGetsAReason() {
+		String[][] scripts = { { "no if", "[ yes = 1 ]" }, { "empty", " " },
+				{ "a count", "if any x have ( Pa = a ) [ yes = MIN(1; .1 * CARDINALITY(x)) ] else [ yes = 0 ]" },
+				{ "the function", "if any x have ( Pa = a ) [ yes = UNIFORM() ] else [ yes = 0 ]" },
+				{ "different variables", "if any x have ( Pa = a ) [ yes = 1 ] else if any z have ( Pa = b ) [ yes = 1 ] else [ yes = 0 ]" },
+				{ "over x, not over z", "if any z have ( Pa = a ) [ yes = 1 ] else [ yes = 0 ]" },
+				{ "not a parent", "if any x have ( C = a ) [ yes = 1 ] else [ yes = 0 ]" },
+				{ "not a state", "if any x have ( Pa = d ) [ yes = 1 ] else [ yes = 0 ]" },
+				{ "not a state", "if any x have ( Pa = a | Pa = A1 ) [ yes = 1 ] else [ yes = 0 ]" },
+				{ "not a comparison with a state", "if any x have ( Pa = Pb ) [ yes = 1 ] else [ yes = 0 ]" },
+				{ "not a comparison with a state", "if any x have ( Pa = PB ) [ yes = 1 ] else [ yes = 0 ]" },
+				{ "other arguments", "if any x have ( Pa(t) = a ) [ yes = 1 ] else [ yes = 0 ]" },
+				{ "negative", "if any x have ( Pa = a ) [ yes = .1 - .2 ] else [ yes = 0 ]" },
+				{ "less than 1", "if any x have ( Pa = a ) [ yes = 0, no = 0 ] else [ yes = 0 ]" },
+				{ "less than 1", "if any x have ( Pa = a ) [ yes = .5, no = .4 ] else [ yes = 0 ]" },
+				{ "less than 1", "if any x have ( Pa = a ) [ yes = 1 ] else [ yes = .5, no = .4999 ]" },
+				{ "not a number", "if any x have ( Pa = a ) [ yes = 1 / 0 ] else [ yes = 0 ]" },
+				{ "twice", "if any x have ( Pa = a ) [ yes = .1, yes = .2 ] else [ yes = 0 ]" },
+				{ "not known before", "if any x have ( Pa = a ) [ yes = 1 - no, no = .2 ] else [ yes = 0 ]" } };
+		for (String[] script : scripts) {
+			if (script[1].trim().isEmpty()) {
+				LpdTree.Script empty = LpdParser.parse(script[1]).getScript();
+				assertTrue(empty == null || ChainBuilder.build(empty, input(3, "Pa", "Pb")).getReason().contains(script[0]));
+			} else {
+				refused(script[0], script[1], input(3, "Pa", "Pb"));
+			}
+		}
+	}
+
+	@Test
+	public void parentsThatDoNotFitGetAReason() {
+		String script = "if any x have ( Pa = a & Pb = b ) [ yes = 1 ] else [ yes = 0 ]";
+		List<Parent> parents = new ArrayList<Parent>(input(3, "Pa", "Pb").parents);
+		parents.remove(3);
+		refused("has no parent pb", script, new ChainInput(Arrays.asList("yes", "no"), parents));
+		parents.add(new Parent("Pb", "Pb", Arrays.asList("a", "b"), Collections.<String, String>emptyMap()));
+		refused("belongs to no instance", script, new ChainInput(Arrays.asList("yes", "no"), parents));
+		parents = new ArrayList<Parent>(input(3, "Pa", "Pb").parents);
+		parents.add(new Parent("another", "Pb", Arrays.asList("a", "b"), Collections.singletonMap("x", "x1")));
+		refused("has two parents Pb", script, new ChainInput(Arrays.asList("yes", "no"), parents));
+		Parent taken = new Parent("chain2", "Pa", Arrays.asList("a", "b"), Collections.singletonMap("x", "x1"));
+		refused("the name of a node of the chain", script, new ChainInput(Arrays.asList("yes", "no"), Collections.singletonList(taken)));
+		Parent same = new Parent("same", "Pa", Arrays.asList("a", "b"), Collections.singletonMap("x", "x1"));
+		refused("two parents have the id", script, new ChainInput(Arrays.asList("yes", "no"), Arrays.asList(same, same)));
+		Map<String, String> two = new LinkedHashMap<String, String>();
+		two.put("x", "x1");
+		two.put("y", "y1");
+		refused("over x.y", script, new ChainInput(Arrays.asList("yes", "no"),
+				Arrays.asList(new Parent("Pa", "Pa", Arrays.asList("a", "b"), two), new Parent("Pb", "Pb", Arrays.asList("a", "b"), two))));
+	}
+
+	// ---------------------------------------------------------------- against the compiler
+
+	@Test
+	public void theProcurementConditionsGiveTheCompilersTable() throws Exception {
+		sameAsTheCompiler(PROCUREMENT, 3);
+	}
+
+	@Test
+	public void nestedArmsVariablesAndUndeclaredStates() throws Exception {
+		sameAsTheCompiler("if all ind have ( ~ IndexType = IE ) [ x = .2, if any ind have ( IndexMinValue = GreaterThan3 ) [ true = x * 2 ]"
+				+ " else if all ind have ( IndexType = ILC | IndexType = ILG ) [ false = MAX(x; .1), true = .1 ] else [ absurd = x ] ]"
+				+ " else if any ind have ( IndexType = Other ) [ true = 1 ] else [ true = .3, false = .3 ]", 2);
+	}
+
+	/** The row that is refused above is one that the compiler refuses, and one that is just enough is normalized by both. */
+	@Test
+	public void aCompleteRowMustAddUpToOneAsInTheCompiler() throws Exception {
+		String script = "if any ind have ( IndexType = Other ) [ true = .5, false = .3, absurd = X ] else [ true = 1 ]";
+		procurement.setTableFunction(script.replace("X", ".1"));
+		GroundNode ground = new GroundNode(procurement, 1);
+		try {
+			ground.compile();
+			fail("the compiler takes a row that adds up to .9");
+		} catch (InvalidProbabilityRangeException expected) {
+			refused("less than 1", script.replace("X", ".1"), ground.input);
+		}
+		sameAsTheCompiler(script.replace("X", ".19998"), 1);
+	}
+
+	/** A node that is its own parent over the previous step (tPrev), as the engine builds it. */
+	@Test
+	public void aRecursiveNodeGivesTheCompilersTable() throws Exception {
+		ResidentNode distance = UbfIO.getInstance().loadMebn(new File("../../examples/mebn/StarTrek/StarTrek.ubf")).getDomainResidentNode("DistFromOwn");
+		sameAsTheCompiler(distance, "if any tPrev have ( DistFromOwn = OutOfRange ) [ OutOfRange = .6, TorpedoRange = .4 ]"
+				+ " else if all tPrev have ( DistFromOwn = TorpedoRange ) [ TorpedoRange = 1 ] else [ Phaser1Range = .7 ]", 3);
+	}
+
+	/** Random scripts of any and all, nested, with and, or and not. The seed is fixed. */
+	@Test
+	public void randomScriptsGiveTheCompilersTable() throws Exception {
+		Random random = new Random(2593);
+		for (int i = 0; i < 60; i++) {
+			sameAsTheCompiler(cases(random, 2), 2);
+		}
+	}
+
+	private static String cases(Random random, int depth) {
+		StringBuilder script = new StringBuilder();
+		for (int arm = random.nextInt(3); arm >= 0; arm--) {
+			script.append(random.nextBoolean() ? "if any" : "if all").append(" ind have ( ").append(condition(random, 2)).append(" ) ")
+					.append(body(random, depth)).append(" else ");
+		}
+		return script.append(body(random, depth)).toString();
+	}
+
+	private static String body(Random random, int depth) {
+		if (depth > 1 && random.nextInt(3) == 0) {
+			return "[ " + cases(random, depth - 1) + " ]";
+		}
+		int p = random.nextInt(50);
+		return "[ true = ." + (10 + p) + (random.nextBoolean() ? "" : ", false = ." + (10 + random.nextInt(30))) + " ]";
+	}
+
+	private static String condition(Random random, int depth) {
+		String[] types = { "IE", "ILC", "ILG", "ISG", "Other" };
+		String[] values = { "Between0and1", "Between1and2", "Between2and3", "GreaterThan3" };
+		switch (depth == 0 ? 3 : random.nextInt(5)) {
+		case 0:
+			return "( " + condition(random, depth - 1) + " & " + condition(random, depth - 1) + " )";
+		case 1:
+			return "( " + condition(random, depth - 1) + " | " + condition(random, depth - 1) + " )";
+		case 2:
+			return "~ ( " + condition(random, depth - 1) + " )";
+		default:
+			return random.nextBoolean() ? "IndexType = " + types[random.nextInt(types.length)]
+					: "IndexMinValue = " + values[random.nextInt(values.length)];
+		}
+	}
+
+	// ---------------------------------------------------------------- at sizes where the table cannot be built
+
+	/** An OR of n parents: the chain and the chain written by hand for #1218 give the same answers, before and after a finding. */
+	@Test
+	public void aLargeOrEqualsTheChainWrittenByHand() throws Exception {
+		int n = 100;
+		double prior = .01;
+		List<Parent> parents = new ArrayList<Parent>();
+		for (int i = 1; i <= n; i++) {
+			parents.add(new Parent("P" + i, "Parent", Arrays.asList("No", "Yes"), Collections.singletonMap("o", "e" + i)));
+		}
+		ChainInput input = new ChainInput(Arrays.asList("No", "Yes"), parents);
+		ChainBuilder.Result result = ChainBuilder.build(parse("if any o have ( Parent = Yes ) [ Yes = 1, No = 0 ] else [ Yes = 0, No = 1 ]"), input);
+		assertNotNull(result.getReason(), result.getChain());
+		Map<String, double[]> priors = Collections.singletonMap("Parent", new double[] { 1 - prior, prior });
+		ProbabilisticNetwork built = GroundNode.network(result.getChain(), input, priors);
+
+		List<CountingChain.Node> nodes = new ArrayList<CountingChain.Node>();
+		String previous = "P1";
+		for (int i = 2; i <= n; i++) {
+			String id = i == n ? "child" : "C" + i;
+			nodes.add(new CountingChain.Node(i == n ? Role.CHILD : Role.CHAIN, id, Arrays.asList("No", "Yes"), Arrays.asList(previous, "P" + i),
+					new double[] { 1, 0, 0, 1, 0, 1, 0, 1 }));
+			previous = id;
+		}
+		ProbabilisticNetwork byHand = GroundNode.network(new CountingChain(nodes), input, priors);
+
+		assertEquals(1 - Math.pow(1 - prior, n), marginal(built, "child", "Yes"), 1e-6);
+		assertEquals(marginal(byHand, "child", "Yes"), marginal(built, "child", "Yes"), 1e-6);
+		for (ProbabilisticNetwork net : Arrays.asList(built, byHand)) {
+			ProbabilisticNode child = (ProbabilisticNode) net.getNode("child");
+			child.addFinding(child.getStateIndex("Yes"));
+			net.updateEvidences();
+		}
+		assertEquals(prior / (1 - Math.pow(1 - prior, n)), marginal(built, "P1", "Yes"), 1e-6);
+		assertEquals(marginal(byHand, "P" + n, "Yes"), marginal(built, "P" + n, "Yes"), 1e-6);
+	}
+
+	/** The procurement conditions over 50 indexes against the closed form: an arm decides if some index makes it true and none an earlier one. */
+	@Test
+	public void manyProcurementIndexesGiveTheClosedForm() throws Exception {
+		int n = 50;
+		ChainInput one = new GroundNode(procurement, 1).input;
+		List<Parent> parents = new ArrayList<Parent>();
+		for (int i = 1; i <= n; i++) {
+			for (Parent parent : one.parents) {
+				parents.add(new Parent(parent.name + i, parent.name, parent.states, Collections.singletonMap("ind", "ind" + i)));
+			}
+		}
+		ChainInput input = new ChainInput(one.states, parents);
+		ChainBuilder.Result result = ChainBuilder.build(parse(PROCUREMENT), input);
+		assertNotNull(result.getReason(), result.getChain());
+		Map<String, double[]> priors = new HashMap<String, double[]>();
+		priors.put("IndexType", new double[] { .24, .24, .24, .24, .04 });
+		priors.put("IndexMinValue", new double[] { .5, .3, .18, .02 });
+		// per index: no earlier arm nor this one, for each arm in turn
+		double first = 1 - .04 * .02;
+		double second = first - .04 * .18;
+		double third = second - .96 * .02;
+		double expected = .8 * (1 - Math.pow(first, n)) + .7 * (Math.pow(first, n) - Math.pow(second, n))
+				+ .4 * (Math.pow(second, n) - Math.pow(third, n)) + .01 * Math.pow(third, n);
+		assertEquals(expected, marginal(GroundNode.network(result.getChain(), input, priors), "child", "true"), 1e-6);
+	}
+
+	private static double marginal(ProbabilisticNetwork net, String node, String state) {
+		ProbabilisticNode found = (ProbabilisticNode) net.getNode(node);
+		return found.getMarginalAt(found.getStateIndex(state));
+	}
+}

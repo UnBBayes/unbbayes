@@ -332,10 +332,12 @@ public class BoundsPanel extends JPanel {
 			TreeVariable variable = (TreeVariable) node;
 			if (variable.hasLikelihood()) {
 				ret.put(node.getName(), likelihood(variable.getLikelihood()));
+			} else if (variable.getVectorFinding() != null) {
+				// soft evidence already propagated in an influence diagram
+				ret.put(node.getName(), likelihood(variable.getVectorFinding()));
 			} else if (variable.hasEvidence()) {
 				int state = variable.getEvidence();
-				if (variable.getMarginalAt(state) == 0f) {
-					// "not in this state", entered but not yet propagated: the marginals are 1 elsewhere
+				if (variable.isNegativeFinding()) {
 					float[] weights = new float[node.getStatesSize()];
 					for (int i = 0; i < weights.length; i++) {
 						weights[i] = i == state ? 0f : 1f;

@@ -159,7 +159,11 @@ public class ProbabilisticNode extends TreeVariable implements IRandomVariable, 
 			cloned.copyMarginalCopy(this);
 		}
 		if (this.hasEvidence()) {
-			cloned.addFinding(this.getEvidence());
+			if (this.getVectorFinding() != null) {
+				cloned.addVectorFinding(this.getVectorFinding());
+			} else {
+				cloned.addFinding(this.getEvidence(), this.isNegativeFinding());
+			}
 		}
 		cloned.setInternalIdentificator(this.getInternalIdentificator());
 		// TODO copy likelihood
