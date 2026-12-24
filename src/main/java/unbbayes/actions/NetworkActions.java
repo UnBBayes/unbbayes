@@ -129,7 +129,7 @@ public final class NetworkActions {
 			NetworkNameEdit edit = NetworkNameEdit.between(net, before,
 					StructureActions.RESOURCES.getString("networkNameEdit"), session.refreshHook());
 			if (edit != null) {
-				session.record(edit);
+				session.recordLabel(edit);
 			}
 			return ok("Renamed the network " + (before == null ? "" : before + " ") + "to " + name + ".",
 					new JSONObject().put("name", name), edit != null)

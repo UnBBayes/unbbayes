@@ -65,6 +65,8 @@ public final class Finding {
 	private final List<String> given;
 	/** For CONDITIONAL: the rows, each a combination of the given nodes' states and its weights. */
 	private final List<Row> rows;
+	/** For one weight per bin of a number: the bins they were given for, see {@link #on(Node)}; null otherwise. */
+	private final List<String> bins;
 
 	/** One row of a conditional likelihood. */
 	static final class Row {
@@ -78,15 +80,27 @@ public final class Finding {
 	}
 
 	private Finding(Kind kind, String state, double[] likelihood) {
-		this(kind, state, likelihood, null, null);
+		this(kind, state, likelihood, null, null, null);
 	}
 
-	private Finding(Kind kind, String state, double[] likelihood, List<String> given, List<Row> rows) {
+	private Finding(Kind kind, String state, double[] likelihood, List<String> given, List<Row> rows, List<String> bins) {
+		this.bins = bins;
 		this.kind = kind;
 		this.state = state;
 		this.likelihood = likelihood;
 		this.given = given == null ? null : Collections.unmodifiableList(new ArrayList<String>(given));
 		this.rows = rows == null ? null : Collections.unmodifiableList(new ArrayList<Row>(rows));
+	}
+
+	/**
+	 * Weights are kept by position. A number's bins can move while their number stays the same, and then the weights would
+	 * count for other values (#2803). So such a finding remembers its bins, and {@link #check(Node)} refuses it on others.
+	 * @return this finding as entered on the node now
+	 */
+	Finding on(Node node) {
+		boolean weights = kind == Kind.LIKELIHOOD || kind == Kind.SOFT || kind == Kind.CONDITIONAL;
+		return weights && NumericNodes.isNumber(node) ? new Finding(kind, state, likelihood, given, rows, NetworkSession.states(node))
+				: this;
 	}
 
 	/** The node is in {@code state}. */
@@ -126,7 +140,7 @@ public final class Finding {
 			}
 			renamed.add(new Row(states, row.weights));
 		}
-		return new Finding(Kind.CONDITIONAL, null, null, names, renamed);
+		return new Finding(Kind.CONDITIONAL, null, null, names, renamed, bins);
 	}
 
 	/**
@@ -243,7 +257,7 @@ public final class Finding {
 			}
 			rows.add(new Row(states, values));
 		}
-		return new Finding(Kind.CONDITIONAL, null, null, names, rows);
+		return new Finding(Kind.CONDITIONAL, null, null, names, rows, null);
 	}
 
 	/**
@@ -306,6 +320,10 @@ public final class Finding {
 		if (!(node instanceof TreeVariable) || node instanceof UtilityNode) {
 			throw new ActionException(ActionException.UNSUPPORTED_NODE,
 					node.getName() + " cannot take evidence (it is not a chance or decision node)");
+		}
+		if (bins != null && !bins.equals(NetworkSession.states(node))) {
+			throw new ActionException(ActionException.INVALID_EVIDENCE, "the bins of " + node.getName()
+					+ " have moved since: they were " + bins + " and are " + NetworkSession.states(node));
 		}
 		if (kind == Kind.CONDITIONAL) {
 			if (given.contains(node.getName())) {

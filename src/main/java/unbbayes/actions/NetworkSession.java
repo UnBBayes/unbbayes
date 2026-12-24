@@ -29,6 +29,7 @@ import unbbayes.prs.bn.JunctionTreeAlgorithm;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.ProbabilisticNode;
 import unbbayes.prs.bn.TreeVariable;
+import unbbayes.prs.bn.numeric.NumericPart;
 import unbbayes.prs.id.DecisionNode;
 import unbbayes.prs.id.UtilityNode;
 
@@ -101,6 +102,8 @@ public class NetworkSession {
 	private int learnTimeoutSeconds = DEFAULT_LEARN_TIMEOUT_SECONDS;
 
 	private final LinkedHashMap<String, Finding> evidence = new LinkedHashMap<String, Finding>();
+	/** see {@link #takeNotes()} */
+	private final List<String> notes = new ArrayList<String>();
 	/** Chance nodes whose table is still the default made by add_node or a resize. */
 	private final Set<Node> defaultTables = Collections.newSetFromMap(new IdentityHashMap<Node, Boolean>());
 	/** Where the numbers of each chance node's table came from (#735); kept by node identity. */
@@ -634,13 +637,37 @@ public class NetworkSession {
 	/**
 	 * Records an edit: in the open group if there is one, else in the undo manager. Also
 	 * drops the compiled tree and runs the refresh hook (for a layout-only edit see
-	 * {@link #recordLayout(UndoableEdit)}).
+	 * {@link #recordLayout(UndoableEdit)}). Tables that are calculated from a distribution follow
+	 * the edit, in the same step (#2803).
 	 *
 	 * @param edit the edit; null records nothing (the action changed nothing)
+	 * @throws ActionException if such a table can't follow; the edit is then undone and not recorded
 	 */
-	void record(UndoableEdit edit) {
+	void record(UndoableEdit edit) throws ActionException {
+		record(edit, Collections.<ProbabilisticNode, NumericPart>emptyMap());
+	}
+
+	/** {@link #record(UndoableEdit)}, for an edit that also changes distributions, such as a parent's new name. */
+	void record(UndoableEdit edit, Map<ProbabilisticNode, NumericPart> parts) throws ActionException {
+		invalidate();
+		UndoableEdit step = NumericNodes.follow(this, edit, parts);
+		if (step != edit) {
+			notes.addAll(pruneEvidence()); // a finding on bins that are gone
+		}
+		recordKeepingTree(step);
+	}
+
+	/** Records an edit that no table depends on: a colour, an explanation, a folder, the network's name. */
+	void recordLabel(UndoableEdit edit) {
 		invalidate();
 		recordKeepingTree(edit);
+	}
+
+	/** @return what {@link #record} had to tell since the last call, such as evidence that was removed */
+	List<String> takeNotes() {
+		List<String> taken = new ArrayList<String>(notes);
+		notes.clear();
+		return taken;
 	}
 
 	/**
@@ -1023,7 +1050,8 @@ public class NetworkSession {
 
 	/** Sets the finding on a node, replacing any earlier one; the caller has checked it. */
 	void putEvidence(String node, Finding finding) {
-		evidence.put(node, finding);
+		Node on = network == null ? null : network.getNode(node);
+		evidence.put(node, on == null ? finding : finding.on(on));
 	}
 
 	/** Removes the finding on a node; true if there was one. */
