@@ -27,8 +27,8 @@ from pathlib import Path
 
 REPO = "UnBBayes/unbbayes"
 # The MEBN plug-in bundled in the bridge jar, from its own release mebn-v<version>. 1.23.0 refuses impossible findings and says which finding is
-# missing (#2712). The plug-in zip is compiled against the oldest MEBN it accepts instead: build_plugin_zip.py's MEBN_MINIMUM_VERSION.
-MEBN_PLUGIN_VERSION = "1.23.0"
+# missing (#2712); 1.23.1 checks answers in logarithms (#2926), and `compare` gives no answer without that check (#3015). The plug-in zip is compiled against the oldest MEBN it accepts instead: build_plugin_zip.py's MEBN_MINIMUM_VERSION.
+MEBN_PLUGIN_VERSION = "1.23.1"
 MAIN_CLASS = "unbbayes.learning.mebn.Main"
 FIXED_TIME = (2026, 1, 1, 0, 0, 0)  # reproducible jar
 SIGNATURES = (".SF", ".DSA", ".RSA", ".EC")

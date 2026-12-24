@@ -39,6 +39,12 @@ class ProductBranchTest(unittest.TestCase):
         self.assertTrue(self.keep("release/plugins-4.50.0", "unbbayes.prs.mebn"))
         self.assertFalse(self.keep("release/plugins-4.50.0", "unbbayes"))
 
+    def test_mebn_keeps_the_mebn_plugin_alone_and_mebn_learning_is_checked_in_full(self):
+        self.assertTrue(self.keep("release/mebn-1.23.2", "unbbayes.prs.mebn"))
+        for name in ("unbbayes", "unbbayes.learning.mebn", "unbbayes.gui.mebn.ontology.protege"):
+            self.assertFalse(self.keep("release/mebn-1.23.2", name), name)
+        self.assertIsNone(cvs.branch_scope(["release/mebn-learning-0.3.0"]))
+
     def test_anything_else_is_checked_in_full(self):
         for branch in ("release/4.50.0", "release/4.50.0-commit", "release/475-core-4.37.56", "main", "feature/web-1.1.0", "", None, "release/newthing-1.0.0"):
             self.assertIsNone(cvs.branch_scope([branch]), branch)
@@ -233,6 +239,23 @@ class TagsTest(unittest.TestCase):
         self.assertEqual(1, code, out)
         self.assertIn("a step back", out)
 
+    def test_a_mebn_patch_branch_checks_the_mebn_plugin_and_not_the_core(self):
+        # MEBN 1.23.2 is cut from 1.23.1 (#3242): the core there is older than the newest one
+        self.carry("1.23.0", core="4.49.0")
+        code, out = self.run_main("--branch", "release/mebn-1.23.2")
+        self.assertEqual(1, code, out)
+        self.assertIn("unbbayes.prs.mebn: next 1.23.0", out)
+        self.assertIn("a step back", out)
+        self.assertNotIn("unbbayes: next", out)
+        # MEBN Learning's branch still gets the full check, the core included
+        code, out = self.run_main("--branch", "release/mebn-learning-0.3.0")
+        self.assertEqual(1, code, out)
+        self.assertIn("unbbayes: next 4.49.0", out)
+        # one step up passes on the MEBN branch
+        self.commit({cvs.VERSIONS: "unbbayes 4.49.0\nunbbayes.prs.mebn 1.23.2\n"}, None, "2026-12-16T13:00:00Z")
+        code, out = self.run_main("--branch", "release/mebn-1.23.2")
+        self.assertEqual(0, code, out)
+
     def test_the_same_older_plugin_fails_anywhere_else(self):
         self.carry("1.23.0")
         for args in ((), ("--branch", "main"), ("--branch", "release/mebn-1.23.1"), ("--branch", "release/4.51.0-commit")):
@@ -255,11 +278,9 @@ class TagsTest(unittest.TestCase):
         self.build_history()
         self.commit({cvs.VERSIONS: "unbbayes 4.49.0\nunbbayes.learning 1.16.0\nmontecarlo 1.2.3\n"}, None,
                     "2026-12-14T12:00:00Z")
-        out = io.StringIO()
-        with contextlib.redirect_stdout(out):
-            code = cvs.main()
+        code, out = self.run_main()  # without GitHub's branch: on release/mcp-1.3.0 it narrows the check, and nothing is found (#2935)
         self.assertEqual(code, 1)  # Monte Carlo 1.1.3 -> 1.2.3 is the #2064 skip
-        self.assertIn("::error file=tools/release/versions.txt::montecarlo: next 1.2.3", out.getvalue())
+        self.assertIn("::error file=tools/release/versions.txt::montecarlo: next 1.2.3", out)
 
 
 if __name__ == "__main__":

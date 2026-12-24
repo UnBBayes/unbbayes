@@ -7,12 +7,16 @@ import static org.junit.Assert.assertTrue;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.PrintStream;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import org.junit.Before;
 import org.junit.Test;
@@ -26,6 +30,8 @@ import unbbayes.prs.bn.ProbabilisticNode;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
 import unbbayes.prs.mebn.RandomVariableFinding;
 import unbbayes.prs.mebn.ResidentNode;
+import unbbayes.prs.mebn.compiler.lpd.LpdChecker;
+import unbbayes.prs.mebn.compiler.lpd.LpdDiagnostic;
 import unbbayes.prs.mebn.entity.Entity;
 import unbbayes.prs.mebn.entity.ObjectEntityInstance;
 import unbbayes.prs.mebn.entity.StateLink;
@@ -159,6 +165,27 @@ public class MebnPageTest {
 		starshipClass.addRandomVariableFinding(new RandomVariableFinding(starshipClass,
 				new ObjectEntityInstance[] { st3 }, state(starshipClass, "Freighter"), mtheory));
 		assertColumn(table, table.column(withFreighter), query());
+	}
+
+	/** Step 7: the places of the three mistakes in the first script, and the warning of the second (#2602). */
+	@Test
+	public void mistakesInTheScripts() throws Exception {
+		String text = new String(Files.readAllBytes(TutorialPage.projectFile(pagePath).toPath()), StandardCharsets.UTF_8).replace("\r", "");
+		Matcher script = Pattern.compile("```text\n(.*?)\n```", Pattern.DOTALL).matcher(text.substring(text.indexOf("\n## 7. ")));
+		ResidentNode danger = mtheory.getDomainResidentNode("DangerToSelf");
+
+		assertTrue("the script with mistakes", script.find());
+		List<LpdDiagnostic> errors = LpdChecker.check(script.group(1), danger, Collections.<String>emptyList());
+		assertEquals(errors.toString(), 3, errors.size());
+		for (LpdDiagnostic error : errors) {
+			assertTrue(pagePath + " must give the place of " + error, text.contains("\n| " + error.getLine() + " | " + error.getColumn() + " | `"));
+		}
+
+		assertTrue("the script with a warning", script.find());
+		assertTrue(LpdChecker.check(script.group(1), danger, Collections.<String>emptyList()).isEmpty());
+		List<LpdDiagnostic> warnings = LpdChecker.warnings(script.group(1), danger);
+		assertEquals(warnings.toString(), 1, warnings.size());
+		assertEquals(LpdDiagnostic.Code.UNUSED_VARIABLE, warnings.get(0).getCode());
 	}
 
 	/** Runs DangerToSelf(ST0, T0) with the editor's default SSBN algorithm and returns the SSBN. */

@@ -116,7 +116,32 @@ tests.
    from its source folder (`UnBBayesMainDelegator`) and debug it.
 4. Pick the extension point from the table above, and read its comment in the core's `plugin.xml`.
 
+5. Say which core your plug-in needs, as below.
+
 Known JPF issues are on [Compatibility issue of OpenJDK and JPF](../wiki/compatibility-issue-of-openjdk-and-jpf.md).
+
+## Say which core your plug-in needs
+
+Import the core with a version and `match="compatible"`:
+
+```xml
+<requires>
+    <import plugin-id="unbbayes.util.extension.core" plugin-version="4.49.0" match="compatible"/>
+</requires>
+```
+
+This means version 4.49.0 or any later 4.x. UnBBayes 5.0 may change or remove what your plug-in calls, so it will not load
+a plug-in made for 4.x. It will name the plug-in and say that it needs a newer version.
+
+- **Which version to write:** the core you build and test with, or an older one that you have tested too. Don't write the
+  newest one by habit: people with an older 4.x could then not use your plug-in.
+- **Import the core even if you import another plug-in**, such as MEBN. That import says nothing about the core.
+- **Without a version, with `match="greater-or-equal"`, or without importing the core at all,** UnBBayes 4.x accepts the
+  plug-in on any later core. 5.0 will still refuse it, unless the version you write is a 5.x: no version, or no import of
+  the core, counts as 4.
+
+In this repository, `tools/checks/plugin_imports.py` checks every plug-in that ships. Those that don't follow the rule yet
+are listed in `tools/checks/allowlist.toml`. Each one changes with its next version.
 
 ## Examples for File > Open Example
 
@@ -139,6 +164,27 @@ the plug-in's name. To give them names, add `examples/examples.json` (UTF-8):
 - `file` is relative to `examples/` and must be inside it. For a model made of several files, name their folder.
 - An entry that names no such file is left out. Without a list, or with one that is not valid JSON, every file UnBBayes can
   open shows by its file name.
+
+## File formats: say which files you write
+
+UnBBayes asks before saving replaces a file. It knows the file the user chose, but not the others a format writes. If your
+`BaseIO` adds an extension to the name, or writes a second file beside it, override `getFilesWritten`. The question then
+names every one of them that exists:
+
+```java
+/** X.ubf, and X.owl beside it. */
+@Override
+public List<File> getFilesWritten(File output, Graph graph) {
+    String base = output.getPath().replaceAll("\\.ubf$", "");
+    return Arrays.asList(new File(base + ".ubf"), new File(base + ".owl"));
+}
+```
+
+`graph` is the network or model that would be saved, for a format that names its files after what is in it. The MSBN
+plug-in, for example, saves to a folder, with one file for each section.
+
+The method is optional: by default a format writes the chosen file alone. It is new in core 4.52.0. A plug-in that builds
+against an older core leaves `@Override` out: UnBBayes 4.52.0 still calls the method, and older versions ignore it.
 
 ## Where this is in the code
 

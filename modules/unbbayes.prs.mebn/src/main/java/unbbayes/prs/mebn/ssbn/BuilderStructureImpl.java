@@ -31,6 +31,7 @@ import unbbayes.prs.mebn.kb.KnowledgeBase;
 import unbbayes.prs.mebn.resources.ResourcesSSBNAlgorithmLog;
 import unbbayes.prs.mebn.ssbn.exception.ImplementationRestrictionException;
 import unbbayes.prs.mebn.ssbn.exception.MFragContextFailException;
+import unbbayes.prs.mebn.ssbn.exception.QueryCancelledException;
 import unbbayes.prs.mebn.ssbn.exception.SSBNNodeGeneralException;
 import unbbayes.prs.mebn.ssbn.laskeyalgorithm.LaskeyAlgorithmParameters;
 import unbbayes.util.Debug;
@@ -168,6 +169,7 @@ public class BuilderStructureImpl implements IBuilderStructure{
 			}
 			
 			for(SimpleSSBNNode node: notFinishedNodeList){
+				ssbn.stopIfCancelled();
 		        try {
 		        	Debug.println("Time = " + sdf.format((new Date()).getTime()));
 					evaluateUnfinishedRV(node);
@@ -393,6 +395,7 @@ public class BuilderStructureImpl implements IBuilderStructure{
 	protected void evaluateNodeInMFragInstance(MFragInstance mFragInstance, SimpleSSBNNode node) 
 	       throws ImplementationRestrictionException, SSBNNodeGeneralException{
 		
+		ssbn.stopIfCancelled(); // this method calls itself for each ancestor in the MFrag
 		level4 = new IdentationLevel(level3); 
 		ISSBNLogManager logManager = ssbn.getLogManager();
 		if (logManager != null) {
@@ -550,6 +553,8 @@ public class BuilderStructureImpl implements IBuilderStructure{
 						}
 					}
 					
+				} catch (QueryCancelledException e) {
+					throw e; // a stop, not a failure of this context node
 				} catch (Exception e) {
 					Debug.println(getClass(),
 							"Failed to set the uncertain context node " + context + " as parent of " + node, e);
@@ -827,6 +832,7 @@ public class BuilderStructureImpl implements IBuilderStructure{
 		Iterator<String[]> iterator = possibleCombinationsForOvFaultList.iterator();
 		
 		while (iterator.hasNext()) {	
+			ssbn.stopIfCancelled(); // one parent for each combination of entities
 			// using iterator instead of for(T obj : iterable), because there 
 			//is a place where we need to call iterator.hasNext() inside the loop
 			String[] possibleCombination = iterator.next();

@@ -23,6 +23,7 @@ import unbbayes.controller.mebn.MEBNController;
 import unbbayes.gui.mebn.auxiliary.ButtonLabel;
 import unbbayes.gui.mebn.auxiliary.FocusListenerTextField;
 import unbbayes.gui.mebn.auxiliary.MebnToolkit;
+import unbbayes.gui.mebn.auxiliary.NameRule;
 import unbbayes.prs.mebn.OrdinaryVariable;
 import unbbayes.prs.mebn.entity.Type;
 import unbbayes.prs.mebn.exception.DuplicatedNameException;
@@ -53,7 +54,7 @@ public class ToolBarOrdVariable extends JToolBar{
   	private static ResourceBundle resource = unbbayes.util.ResourceController.newInstance().getBundle(
   			unbbayes.gui.mebn.resources.Resources.class.getName());
 	
-    private final Pattern wordPattern = Pattern.compile("[a-zA-Z_0-9]*");
+    private final Pattern wordPattern = NameRule.PATTERN;
     private Matcher matcher;	
 	
 	public ToolBarOrdVariable(MEBNController _mebnController){
@@ -112,10 +113,7 @@ public class ToolBarOrdVariable extends JToolBar{
   							txtName.setBackground(MebnToolkit.getColorTextFieldError()); 
   							txtName.setForeground(Color.WHITE); 
   							txtName.selectAll();
-  							JOptionPane.showMessageDialog(null, 
-  									resource.getString("nameDuplicated"), 
-  									resource.getString("nameError"), 
-  									JOptionPane.ERROR_MESSAGE);
+  							NameRule.showError(null, name, resource);
   						}
   					}
   					catch (javax.swing.text.BadLocationException ble) {

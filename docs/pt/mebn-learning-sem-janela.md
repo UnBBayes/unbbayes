@@ -59,6 +59,19 @@ Leva cerca de 20 segundos. A maior parte são as perguntas do relatório, cada u
 processo Java próprio. Execute de novo com a mesma semente noutra pasta e todos os arquivos, menos o `cost.json` e a
 `logs/`, saem iguais, byte a byte.
 
+!!! tip "Aparece 3 failed em vez de 1 failed?"
+    Isso acontece num computador com menos de 16 GB de memória. Por padrão, o Java usa um quarto da memória, e o UnBBayes
+    recusa uma pergunta cujas tabelas talvez não caibam nesse espaço. A MTheory aprendida é a mesma; só as perguntas do
+    relatório mudam. Deixe o Java usar 4 GB, apague a pasta `vi-run` e execute o comando de novo na mesma janela do
+    terminal:
+
+    - macOS e Linux: `export JAVA_TOOL_OPTIONS=-Xmx4g`
+    - Windows (PowerShell): `$env:JAVA_TOOL_OPTIONS = "-Xmx4g"`
+
+    O ajuste só vale nessa janela do terminal. O Java pode mostrar uma linha que começa com
+    `Picked up JAVA_TOOL_OPTIONS`; isso é normal. Testamos num computador Linux com 8 GB, onde a execução usou menos de
+    1 GB.
+
 ## 2. O que ele gerou
 
 | passo | o que fez | onde |

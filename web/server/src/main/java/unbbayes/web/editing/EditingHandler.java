@@ -26,6 +26,7 @@ import unbbayes.web.auth.Caller;
 import unbbayes.web.auth.CallerFilter;
 import unbbayes.web.auth.ReservedAuthors;
 
+import jakarta.annotation.PostConstruct;
 import jakarta.annotation.PreDestroy;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -53,7 +54,8 @@ import unbbayes.web.network.OpResult;
  * executor, between two ops.</li>
  * <li>{@code ready}: the replay is done; {@code version} is the latest at that moment. With {@code renameNeedsToken: true}
  * this client may rename the network only with its owner token (#2972). With {@code guest: true} the network is a guest's,
- * with a guest's limits (#1348).</li>
+ * with a guest's limits (#1348). {@code linkEnds}, a time such as {@code 2030-01-31T00:00:00Z}, is when a network made
+ * before accounts stops opening by its link (#1349); it is missing for any other network, and while no end is set.</li>
  * <li>{@code accepted}, {@code rejected} or {@code busy}: the answer to this client's own op,
  * {@link OpResult#toJSON()} plus the type. The client's own ops are not echoed as {@code op}.</li>
  * <li>{@code beliefs}: every chance node's posteriors with the {@code version} they were
@@ -106,6 +108,8 @@ public class EditingHandler extends TextWebSocketHandler {
 	/** Open connections per client (#1263). */
 	private final Map<String, AtomicInteger> connections = new ConcurrentHashMap<>();
 	private final Map<String, Set<Outbox>> rooms = new ConcurrentHashMap<>();
+	/** Whether {@link #closeAfterGrace} has run after the end of the grace period; only the scheduler's thread uses it. */
+	private boolean graceHandled;
 	private final Map<String, AtomicBoolean> beliefsPending = new ConcurrentHashMap<>();
 	private final ScheduledExecutorService scheduler = Executors.newSingleThreadScheduledExecutor(runnable -> {
 		Thread thread = new Thread(runnable, "beliefs-debounce");
@@ -165,6 +169,28 @@ public class EditingHandler extends TextWebSocketHandler {
 		for (Outbox out : rooms.getOrDefault(networkId, Set.of())) {
 			disconnectWithoutAccess(networkId, out);
 		}
+	}
+
+	/** How often to look whether the grace period is over; a test makes it shorter. */
+	@Value("${unbbayes.web.grace-check-ms:60000}")
+	private long graceCheckMillis = 60_000;
+
+	/** Looks every minute, not once at the date: a timer that long is wrong after the computer slept. */
+	@PostConstruct
+	void watchGraceEnd() {
+		scheduler.scheduleWithFixedDelay(this::closeAfterGrace, graceCheckMillis, graceCheckMillis, TimeUnit.MILLISECONDS);
+	}
+
+	/**
+	 * Once the grace period of networks from before accounts is over (#1349), closes the editors their link had opened.
+	 * Until this runs, an op already closes the one that sends it.
+	 */
+	private void closeAfterGrace() {
+		if (graceHandled || !authorizer.isGraceOver()) {
+			return;
+		}
+		graceHandled = true; // whoever connects from now on is refused
+		rooms.keySet().forEach(this::accessChanged);
 	}
 
 	/** @return true if the client was disconnected */
@@ -293,6 +319,7 @@ public class EditingHandler extends TextWebSocketHandler {
 			if (service.ownership(networkId).filter(o -> o.ownerGuest() != null).isPresent()) {
 				ready.put("guest", true);
 			}
+			authorizer.linkEnds(networkId).ifPresent(end -> ready.put("linkEnds", end.toString()));
 			send(out, ready);
 		}).get(30, TimeUnit.SECONDS);
 		// again, now that accessChanged finds this socket: access may have changed since it was checked above

@@ -46,7 +46,7 @@ descreveria números velhos. O arquivo de procedência também lista as tabelas 
 (`defaultTables`), porque o formato `.net` não consegue: ao abrir, esses nós continuam sendo apontados como
 padrão, enquanto os números forem os uniformes do momento em que a rede foi salva (#1522). O editor gráfico
 ainda não grava esse arquivo; ele só lê os intervalos, para o painel de limites sob a árvore de evidências
-(#2589, veja o [passo 9 do tutorial](tutorial-mcp.md#9-quão-certa-é-a-resposta-intervalos-e-limites)).
+(#2589, veja [Veja quão certa é uma resposta](respostas-em-intervalo.md)).
 
 O arquivo de procedência guarda também os números de cada tabela. Se outro programa (o editor, o
 Hugin, um editor de texto) mudou uma linha depois de salvar, `open_network` tira a fonte dessa

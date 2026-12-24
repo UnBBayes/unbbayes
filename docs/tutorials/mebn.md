@@ -39,7 +39,15 @@ MEBN. The last two sections also use the **MEBN Noisy-MAX** plug-in
 MEBN Gibbs needs two more plug-ins, which you install the same way: the Gibbs sampling plug-in
 (`unbbayes.simulation.sampling.GibbsSampling-<version>-dist.zip`) and the one it needs, Monte Carlo sampling
 (`unbbayes.simulation.montecarlo.sampling-<version>-dist.zip`). If one of them is missing, **Grounded Gibbs Sampling**
-is not in the **SSBN Algorithm** list, and UnBBayes prints a warning on the console that names the missing plug-in.
+is not in the **SSBN Algorithm** list, and UnBBayes shows a notice at start-up that names the missing plug-in:
+unzip its ZIP too and start UnBBayes again.
+
+![The notice at start-up: Gibbs sampling cannot be used, because it needs the Monte Carlo sampling plug-in](../assets/tutorials/mebn/light/missing-plugin.png#only-light)
+![The notice at start-up: Gibbs sampling cannot be used, because it needs the Monte Carlo sampling plug-in](../assets/tutorials/mebn/dark/missing-plugin.png#only-dark)
+
+You can also unzip plug-ins into **`~/.unbbayes/plugins`**, a folder of your own in your home folder, which UnBBayes
+creates the first time it starts. Plug-ins there stay when you replace the installation. Put each plug-in in only one
+of the two folders: a second copy is refused.
 
 ### Find the plug-in
 
@@ -127,12 +135,17 @@ UnBBayes builds the SSBN: one node for each random variable of each entity the q
 findings entered (a green tick), and compiles it. The query node, **DangerToSelf__ST0_T0**, is last in the tree
 on the left.
 
-![The SSBN, compiled: nodes such as ZoneNature__Z1, DistFromOwn__ST2_T0, StarshipClass__ST2 with their probabilities; the tree on the left ends with DangerToSelf__ST0_T0, Un 74.58%](../assets/tutorials/mebn/light/06-ssbn.png#only-light)
-![The SSBN, compiled: nodes such as ZoneNature__Z1, DistFromOwn__ST2_T0, StarshipClass__ST2 with their probabilities; the tree on the left ends with DangerToSelf__ST0_T0, Un 74.58%](../assets/tutorials/mebn/dark/06-ssbn.png#only-dark)
+![The SSBN, compiled: nodes such as ZoneNature__Z1, DistFromOwn__ST2_T0, StarshipClass__ST2 with their probabilities; the tree on the left ends with DangerToSelf__ST0_T0, Un 74.43%](../assets/tutorials/mebn/light/06-ssbn.png#only-light)
+![The SSBN, compiled: nodes such as ZoneNature__Z1, DistFromOwn__ST2_T0, StarshipClass__ST2 with their probabilities; the tree on the left ends with DangerToSelf__ST0_T0, Un 74.43%](../assets/tutorials/mebn/dark/06-ssbn.png#only-dark)
 
-The danger is *Un*acceptable with 74.58 % (column **Situation 1** below). The harm potential of each other
+The danger is *Un*acceptable with 74.43 % (column **Situation 1** below). The harm potential of each other
 starship tells why: ST2 is a cloaked warbird at torpedo range (100 %), ST4 is cloaked at phaser range
-(90.81 %), and nothing is known about the class of ST3 (61.21 %). ST1 is a freighter (5 %).
+(90.81 %), and nothing is known about the class of ST3 (48.23 %). ST1 is a freighter (5 %).
+
+!!! note "74.58 % instead of 74.43 %?"
+    You have MEBN 1.23.1 or earlier. The example model of those versions has a typing mistake in the script of
+    `SRDistance`, so a sensor report says nothing about the distance of a ship. MEBN 1.24.0 corrects it
+    ([#3149](https://github.com/UnBBayes/unbbayes/issues/3149)).
 
 ## 4. Add a finding and ask again
 
@@ -151,19 +164,25 @@ Run the same query again, **DangerToSelf** with **ST0** and **T0**.
 
 | Node | State | Situation 1 | With ST3 = Freighter |
 |---|---|---|---|
-| DangerToSelf__ST0_T0 | Un | 74.58 % | **71.08 %** |
-| DangerToSelf__ST0_T0 | Hi | 13.91 % | 15.10 % |
-| DangerToSelf__ST0_T0 | Medium | 7.14 % | 8.00 % |
-| DangerToSelf__ST0_T0 | Low | 4.37 % | 5.83 % |
+| DangerToSelf__ST0_T0 | Un | 74.43 % | **71.08 %** |
+| DangerToSelf__ST0_T0 | Hi | 13.75 % | 15.10 % |
+| DangerToSelf__ST0_T0 | Medium | 7.05 % | 8.00 % |
+| DangerToSelf__ST0_T0 | Low | 4.76 % | 5.83 % |
 | HarmPotential__st1_T0 | true | 5.00 % | 5.00 % |
 | HarmPotential__st2_T0 | true | 100.00 % | 100.00 % |
-| HarmPotential__st3_T0 | true | 61.21 % | **1.00 %** |
+| HarmPotential__st3_T0 | true | 48.23 % | **1.00 %** |
 | HarmPotential__st4_T0 | true | 90.81 % | 90.81 % |
 
 ST3 is now almost harmless, but the danger drops only a little: the cloaked warbird ST2 and the cloaked ST4
 are still there. The SSBN was rebuilt for the new situation; the MTheory did not change. Some node names
 spell an entity in lower case (`st3`) and others in upper case (`ST3`); they are the same starship
 ([#558](https://github.com/UnBBayes/unbbayes/issues/558)).
+
+**If the findings can't all be true**, there is no answer to show. MEBN 1.24.0 and later say so in a message; earlier
+versions show 0 for every state, with no message. Your findings stay. Until you remove or change one of them, the other
+nodes show their probabilities without any findings, and the status line says so. To see it, open `StarTrek_Laxmi.ubf`
+with the situation `KB_Laxmi.plm`, both in the StarTrek examples, and ask **OperatorSpecies** for **ST0**: the situation
+says Romulan, which that model rules out.
 
 ## 5. Another SSBN algorithm: Noisy-MAX
 
@@ -233,18 +252,18 @@ Bayesian network.
    **ST0** and **T0**. After a few seconds the SSBN appears, with no warning, and **DangerToSelf__ST0_T0** is
    close to the exact answer of step 3.
 
-    ![The Starship SSBN with Gibbs sampling: in the list, DangerToSelf__ST0_T0 Hi 13.92%, Low 4.52%, Medium 7.15%, Un 74.4%; no warning](../assets/tutorials/mebn-gibbs/light/03-starship.png#only-light)
-    ![The Starship SSBN with Gibbs sampling: in the list, DangerToSelf__ST0_T0 Hi 13.92%, Low 4.52%, Medium 7.15%, Un 74.4%; no warning](../assets/tutorials/mebn-gibbs/dark/03-starship.png#only-dark)
+    ![The Starship SSBN with Gibbs sampling: in the list, DangerToSelf__ST0_T0 Hi 13.82%, Low 4.65%, Medium 7.07%, Un 74.46%; no warning](../assets/tutorials/mebn-gibbs/light/03-starship.png#only-light)
+    ![The Starship SSBN with Gibbs sampling: in the list, DangerToSelf__ST0_T0 Hi 13.82%, Low 4.65%, Medium 7.07%, Un 74.46%; no warning](../assets/tutorials/mebn-gibbs/dark/03-starship.png#only-dark)
 
 | Query | Node = state | Gibbs | Exact | Gibbs warns |
 |---|---|---|---|---|
 | OR(a) | OR__a = Yes | 87.62 % | 87.50 % | no |
 | OR(a) | Parent__A = Yes | 50.00 % | 50.00 % | no |
-| DangerToSelf(ST0, T0) | DangerToSelf__ST0_T0 = Un | 74.40 % | 74.58 % | no |
+| DangerToSelf(ST0, T0) | DangerToSelf__ST0_T0 = Un | 74.46 % | 74.43 % | no |
 
 *Exact* is the Default Algorithm. Sampling is random, so your numbers will differ a little; a run without a
 warning is within **2 percentage points** of the exact value. Over 20 runs the largest difference was 0.8
-points on `or.ubf` and 0.3 points on the Starship query, which took 2 to 8 seconds. The Default Algorithm is
+points on `or.ubf` and 0.4 points on the Starship query, which took 2 to 8 seconds. The Default Algorithm is
 exact and fast on SSBNs of this size; Gibbs sampling pays off when the SSBN is too large for exact inference.
 If Gibbs does warn (for example, when it hits the 10-second limit before the chains agree), the warning gives
 the largest R-hat and standard error, and the probabilities may be off by more than 2 points.
@@ -256,6 +275,54 @@ over 2,048 bytes a cell, and at least 1,048,576 cells: 4,194,304 on an 8 GB heap
 names the node (or the largest clique), its size, the budget and the heap, instead of running out of memory minutes later.
 Query with fewer entities, add findings that narrow the parents, or raise a budget by starting UnBBayes with
 `-Dunbbayes.mebn.maxTableCells=<cells>` or `-Dunbbayes.mebn.maxJunctionTreeCells=<cells>` (0 turns the check off).
+
+## 7. Find the mistakes in a script
+
+The probability table of a resident node is a script, and **Compile** checks it. MEBN 1.24.0 and later show every
+mistake at once; earlier versions stop at the first one. Return to edit mode, double-click **DangerToSelf(s, t)** in
+the MTheory tree and click **Edit Table**, the grid button of the **Resident Node** panel that opens. In the script
+editor, replace the script with this one and click **Compile**:
+
+```text
+if any st have ( Operatorspecies = Klingon ) [
+  Un = 1 - Hgih,
+  Hi = .2
+] else [
+  Un = "a"
+]
+```
+
+![The script editor with the message "Errors in the script: 3" and the three errors; Operatorspecies is selected in the script](../assets/tutorials/mebn-script/light/01-errors.png#only-light)
+![The script editor with the message "Errors in the script: 3" and the three errors; Operatorspecies is selected in the script](../assets/tutorials/mebn-script/dark/01-errors.png#only-dark)
+
+The first mistake is selected in the script, and the list gives the place of each one:
+
+| Line | Column | Mistake |
+|---|---|---|
+| 1 | 18 | `Operatorspecies` is not a parent of the node; the message suggests `OperatorSpecies`. |
+| 2 | 12 | `Hgih` has no value: it is `Hi` misspelt. |
+| 5 | 8 | `"a"` is text, and a probability is a number. |
+
+A script can also compile and still not say what you meant. Compile this one:
+
+```text
+[
+  Un = .5,
+  Hgih = .5
+]
+```
+
+![The message "The script compiles, with warnings: 1": Hgih is not a state of DangerToSelf, so it is a variable, and nothing uses it](../assets/tutorials/mebn-script/light/02-warning.png#only-light)
+![The message "The script compiles, with warnings: 1": Hgih is not a state of DangerToSelf, so it is a variable, and nothing uses it](../assets/tutorials/mebn-script/dark/02-warning.png#only-dark)
+
+A name that is not a state is a variable, so `Hi` does not get the .5 you wrote for it: the states without a probability
+(`Hi`, `Low` and `Medium`) share it equally. The warning says that nothing uses `Hgih` and lists the states.
+You also get a warning for a name after `any` or `all` that is not a variable of the MFrag, when the condition reads a
+parent with arguments: such a name matches none of them. A parent in the condition also gets a warning when none of its
+variables stands after `any` or `all`. In `any t have (OperatorSpecies = Klingon)`, `OperatorSpecies` needs `st`, and
+without it the comparison is always false.
+
+Click **OK**, then **Exit**. **Compile** does not change the model; only **Save** does.
 
 !!! quote "Cite the MEBN and PR-OWL work"
     For work that uses MEBN or PR-OWL in UnBBayes, cite the 2010 chapter:

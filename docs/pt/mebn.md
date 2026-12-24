@@ -41,7 +41,15 @@ barra de ferramentas ganha um botão para uma nova MEBN. As duas últimas seçõ
 O MEBN Gibbs precisa de mais dois plug-ins, instalados do mesmo jeito: o plug-in de amostragem de Gibbs
 (`unbbayes.simulation.sampling.GibbsSampling-<versão>-dist.zip`) e o que ele usa, a amostragem de Monte Carlo
 (`unbbayes.simulation.montecarlo.sampling-<versão>-dist.zip`). Se faltar um deles, **Grounded Gibbs Sampling**
-não aparece na lista **SSBN Algorithm**, e o UnBBayes escreve um aviso no console com o nome do plug-in que falta.
+não aparece na lista **SSBN Algorithm**, e o UnBBayes mostra na abertura um aviso com o nome do plug-in que falta:
+descompacte o ZIP dele também e abra o UnBBayes de novo. (A frase que cita os plug-ins ainda aparece em inglês.)
+
+![O aviso na abertura: a amostragem de Gibbs não pode ser usada, porque precisa do plug-in de amostragem de Monte Carlo](../assets/tutorials/mebn-pt/light/missing-plugin.png#only-light)
+![O aviso na abertura: a amostragem de Gibbs não pode ser usada, porque precisa do plug-in de amostragem de Monte Carlo](../assets/tutorials/mebn-pt/dark/missing-plugin.png#only-dark)
+
+Você também pode descompactar plug-ins em **`~/.unbbayes/plugins`**, uma pasta só sua, dentro da sua pasta pessoal,
+que o UnBBayes cria na primeira vez que abre. Os plug-ins de lá continuam quando você troca a instalação. Ponha cada
+plug-in em uma só das duas pastas: uma segunda cópia é recusada.
 
 ### Encontre o plug-in
 
@@ -133,13 +141,18 @@ O UnBBayes monta a SSBN: um nó para cada variável aleatória de cada entidade 
 as evidências inseridas (um visto verde), e a compila. O nó da pergunta, **DangerToSelf__ST0_T0**, é o último
 da árvore à esquerda.
 
-![A SSBN compilada: nós como ZoneNature__Z1, DistFromOwn__ST2_T0, StarshipClass__ST2 com suas probabilidades; a árvore à esquerda termina com DangerToSelf__ST0_T0, Un 74,58%](../assets/tutorials/mebn-pt/light/06-ssbn.png#only-light)
-![A SSBN compilada: nós como ZoneNature__Z1, DistFromOwn__ST2_T0, StarshipClass__ST2 com suas probabilidades; a árvore à esquerda termina com DangerToSelf__ST0_T0, Un 74,58%](../assets/tutorials/mebn-pt/dark/06-ssbn.png#only-dark)
+![A SSBN compilada: nós como ZoneNature__Z1, DistFromOwn__ST2_T0, StarshipClass__ST2 com suas probabilidades; a árvore à esquerda termina com DangerToSelf__ST0_T0, Un 74,43%](../assets/tutorials/mebn-pt/light/06-ssbn.png#only-light)
+![A SSBN compilada: nós como ZoneNature__Z1, DistFromOwn__ST2_T0, StarshipClass__ST2 com suas probabilidades; a árvore à esquerda termina com DangerToSelf__ST0_T0, Un 74,43%](../assets/tutorials/mebn-pt/dark/06-ssbn.png#only-dark)
 
-O perigo é *Un*acceptable (inaceitável) com 74,58 % (coluna **Situação 1** abaixo). O potencial de dano de
+O perigo é *Un*acceptable (inaceitável) com 74,43 % (coluna **Situação 1** abaixo). O potencial de dano de
 cada outra nave explica por quê: ST2 é uma nave de guerra camuflada ao alcance de torpedos (100 %), ST4 está
-camuflada ao alcance de phasers (90,81 %), e não se sabe nada sobre a classe de ST3 (61,21 %). ST1 é um
+camuflada ao alcance de phasers (90,81 %), e não se sabe nada sobre a classe de ST3 (48,23 %). ST1 é um
 cargueiro (5 %).
+
+!!! note "74,58 % em vez de 74,43 %?"
+    Você tem o MEBN 1.23.1 ou anterior. O modelo de exemplo dessas versões tem um erro de digitação no script de
+    `SRDistance`, e por isso um relatório de sensor não diz nada sobre a distância de uma nave. O MEBN 1.24.0
+    corrige o erro ([#3149](https://github.com/UnBBayes/unbbayes/issues/3149)).
 
 ## 4. Acrescente uma evidência e pergunte de novo
 
@@ -159,19 +172,25 @@ Faça a mesma pergunta de novo, **DangerToSelf** com **ST0** e **T0**.
 
 | Nó | Estado | Situação 1 | Com ST3 = Freighter |
 |---|---|---|---|
-| DangerToSelf__ST0_T0 | Un | 74,58 % | **71,08 %** |
-| DangerToSelf__ST0_T0 | Hi | 13,91 % | 15,10 % |
-| DangerToSelf__ST0_T0 | Medium | 7,14 % | 8,00 % |
-| DangerToSelf__ST0_T0 | Low | 4,37 % | 5,83 % |
+| DangerToSelf__ST0_T0 | Un | 74,43 % | **71,08 %** |
+| DangerToSelf__ST0_T0 | Hi | 13,75 % | 15,10 % |
+| DangerToSelf__ST0_T0 | Medium | 7,05 % | 8,00 % |
+| DangerToSelf__ST0_T0 | Low | 4,76 % | 5,83 % |
 | HarmPotential__st1_T0 | true | 5,00 % | 5,00 % |
 | HarmPotential__st2_T0 | true | 100,00 % | 100,00 % |
-| HarmPotential__st3_T0 | true | 61,21 % | **1,00 %** |
+| HarmPotential__st3_T0 | true | 48,23 % | **1,00 %** |
 | HarmPotential__st4_T0 | true | 90,81 % | 90,81 % |
 
 ST3 agora quase não oferece perigo, mas o perigo cai pouco: a nave de guerra camuflada ST2 e a ST4 camuflada
 continuam lá. A SSBN foi montada de novo para a nova situação; a MTheory não mudou. Alguns nomes de nós
 escrevem uma entidade em minúsculas (`st3`) e outros em maiúsculas (`ST3`); são a mesma nave
 ([#558](https://github.com/UnBBayes/unbbayes/issues/558)).
+
+**Se as evidências não podem ser todas verdadeiras**, não há resposta para mostrar. O MEBN 1.24.0 e os seguintes avisam
+numa mensagem; as versões anteriores mostram 0 em todos os estados, sem mensagem. As suas evidências ficam. Até você
+remover ou mudar uma delas, os outros nós mostram suas probabilidades sem nenhuma evidência, e a barra de status diz isso.
+Para ver, abra `StarTrek_Laxmi.ubf` com a situação `KB_Laxmi.plm`, os dois nos exemplos StarTrek, e pergunte
+**OperatorSpecies** para **ST0**: a situação diz Romulan, que esse modelo exclui.
 
 ## 5. Outro algoritmo de SSBN: Noisy-MAX
 
@@ -244,18 +263,18 @@ rede bayesiana.
    **DangerToSelf** com **ST0** e **T0**. Depois de alguns segundos a SSBN aparece, sem alerta, e
    **DangerToSelf__ST0_T0** fica perto da resposta exata do passo 3.
 
-    ![A SSBN das naves com amostragem de Gibbs: na lista, DangerToSelf__ST0_T0 Hi 13,92%, Low 4,52%, Medium 7,15%, Un 74,4%; sem alerta](../assets/tutorials/mebn-gibbs-pt/light/03-starship.png#only-light)
-    ![A SSBN das naves com amostragem de Gibbs: na lista, DangerToSelf__ST0_T0 Hi 13,92%, Low 4,52%, Medium 7,15%, Un 74,4%; sem alerta](../assets/tutorials/mebn-gibbs-pt/dark/03-starship.png#only-dark)
+    ![A SSBN das naves com amostragem de Gibbs: na lista, DangerToSelf__ST0_T0 Hi 13,82%, Low 4,65%, Medium 7,07%, Un 74,46%; sem alerta](../assets/tutorials/mebn-gibbs-pt/light/03-starship.png#only-light)
+    ![A SSBN das naves com amostragem de Gibbs: na lista, DangerToSelf__ST0_T0 Hi 13,82%, Low 4,65%, Medium 7,07%, Un 74,46%; sem alerta](../assets/tutorials/mebn-gibbs-pt/dark/03-starship.png#only-dark)
 
 | Consulta | Nó = estado | Gibbs | Exato | Gibbs avisa |
 |---|---|---|---|---|
 | OR(a) | OR__a = Yes | 87,62 % | 87,50 % | não |
 | OR(a) | Parent__A = Yes | 50,00 % | 50,00 % | não |
-| DangerToSelf(ST0, T0) | DangerToSelf__ST0_T0 = Un | 74,40 % | 74,58 % | não |
+| DangerToSelf(ST0, T0) | DangerToSelf__ST0_T0 = Un | 74,46 % | 74,43 % | não |
 
 *Exato* é o Algoritmo Padrão. A amostragem é aleatória, então os seus números vão variar um pouco; uma execução
 sem alerta fica a no máximo **2 pontos percentuais** do valor exato. Em 20 execuções a maior diferença foi 0,8
-ponto em `or.ubf` e 0,3 ponto na pergunta das naves, que levou de 2 a 8 segundos. O Algoritmo Padrão é exato e
+ponto em `or.ubf` e 0,4 ponto na pergunta das naves, que levou de 2 a 8 segundos. O Algoritmo Padrão é exato e
 rápido em SSBNs deste tamanho; a amostragem de Gibbs compensa quando a SSBN é grande demais para a inferência
 exata. Se o Gibbs avisar (por exemplo, quando chega ao limite de 10 segundos antes de as cadeias concordarem),
 o alerta mostra o maior R-hat e o maior erro padrão, e as probabilidades podem errar por mais de 2 pontos.
@@ -269,6 +288,54 @@ na hora com um erro que diz o nó (ou o maior clique), o seu tamanho, o limite e
 depois. Consulte com menos entidades, acrescente evidências que reduzam os pais, ou aumente um limite iniciando o
 UnBBayes com `-Dunbbayes.mebn.maxTableCells=<células>` ou `-Dunbbayes.mebn.maxJunctionTreeCells=<células>` (0
 desliga a verificação).
+
+## 7. Encontre os erros de um script
+
+A tabela de probabilidades de um nó residente é um script, e **Compilar** o verifica. O MEBN 1.24.0 e os seguintes
+mostram todos os erros de uma vez; as versões anteriores param no primeiro. Volte ao modo de edição, clique duas vezes em
+**DangerToSelf(s, t)** na árvore da MTheory e clique em **Editar Tabela** (*Edit Table*), o botão com uma grade no
+painel do nó residente que se abre. No editor de script, troque o script por este e clique em **Compilar** (*Compile*):
+
+```text
+if any st have ( Operatorspecies = Klingon ) [
+  Un = 1 - Hgih,
+  Hi = .2
+] else [
+  Un = "a"
+]
+```
+
+![O editor de script com a mensagem "Erros no script: 3" e os três erros; Operatorspecies está selecionado no script](../assets/tutorials/mebn-script-pt/light/01-errors.png#only-light)
+![O editor de script com a mensagem "Erros no script: 3" e os três erros; Operatorspecies está selecionado no script](../assets/tutorials/mebn-script-pt/dark/01-errors.png#only-dark)
+
+O primeiro erro fica selecionado no script, e a lista diz onde está cada um:
+
+| Linha | Coluna | Erro |
+|---|---|---|
+| 1 | 18 | `Operatorspecies` não é pai do nó; a mensagem sugere `OperatorSpecies`. |
+| 2 | 12 | `Hgih` não tem valor: é `Hi` escrito errado. |
+| 5 | 8 | `"a"` é texto, e uma probabilidade é um número. |
+
+Um script também pode compilar e não dizer o que você queria. Compile este:
+
+```text
+[
+  Un = .5,
+  Hgih = .5
+]
+```
+
+![A mensagem "O script compila, com avisos: 1": Hgih não é um estado de DangerToSelf, então é uma variável, e nada a usa](../assets/tutorials/mebn-script-pt/light/02-warning.png#only-light)
+![A mensagem "O script compila, com avisos: 1": Hgih não é um estado de DangerToSelf, então é uma variável, e nada a usa](../assets/tutorials/mebn-script-pt/dark/02-warning.png#only-dark)
+
+Um nome que não é um estado é uma variável, então `Hi` não recebe o .5 que você escreveu para ele: os estados sem
+probabilidade (`Hi`, `Low` e `Medium`) o dividem em partes iguais. O aviso diz que nada usa `Hgih` e lista os estados.
+Também há um aviso para um nome depois de `any` ou `all` que não é uma variável da MFrag, quando a condição lê um pai com
+argumentos: esse nome não corresponde a nenhum deles. Um pai na condição também recebe um aviso quando nenhuma das suas
+variáveis está depois de `any` ou `all`. Em `any t have (OperatorSpecies = Klingon)`, `OperatorSpecies` precisa de `st`,
+e sem ela a comparação é sempre falsa.
+
+Clique em **OK** e depois em **Fechar** (*Exit*). **Compilar** não muda o modelo; só **Salvar** (*Save*) muda.
 
 ## Problemas conhecidos
 

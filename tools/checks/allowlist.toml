@@ -58,3 +58,64 @@ files = [
 # REVIEW files written before the release-kit rule (Rommel, 2026-12-12).
 files = [
 ]
+
+[security_manager]
+# Files that may name Java's SecurityManager or a setting that installs one (#1437).
+files = [
+  # Watches for host look-ups with a security manager, and skips on Java 24+, where there is none.
+  "src/test/java/unbbayes/util/StartupHostLookupTest.java",
+  # Makes sure that we never give Felix the setting that installs one.
+  "modules/unbbayes.gui.mebn.ontology.protege/src/test/java/unbbayes/prs/mebn/ontology/protege/ProtegeBundleLauncherNewerJavaTest.java",
+]
+
+[plugin_imports]
+# Plug-ins whose plugin.xml doesn't say which core they need yet (#3167). Each one changes its import, and leaves this
+# list, with its next version. Don't add one: a new plug-in follows the rule. Empty before Core 5.0's cut (#1438).
+files = [
+  # Imports the core without a version. JPF accepts any core for these, 5.0 included.
+  "modules/unbbayes.oobn.resources.ja/plugins/unbbayes.oobn.resources.ja/plugin.xml",
+  "modules/unbbayes.prs.mln/plugins/unbbayes.prs.mln/plugin.xml",
+  "plugins/unbbayes.io.DneIO/plugin.xml",
+  "plugins/unbbayes.io.GZIPNetIO/plugin.xml",
+  "plugins/unbbayes.io.LibDAIFactorGraphIO/plugin.xml",
+  "plugins/unbbayes.io.NetIO/plugin.xml",
+  "plugins/unbbayes.io.XMLBIFIO/plugin.xml",
+  # Imports the core with match="greater-or-equal". JPF accepts every later core for these too.
+  "modules/unbbayes.datamining/plugins/unbbayes.datamining/plugin.xml",
+  "modules/unbbayes.learning.incrementalLearning/plugins/unbbayes.learning.incrementalLearning/plugin.xml",
+  "modules/unbbayes.learning.mebn/plugins/unbbayes.learning.mebn/plugin.xml",
+  "modules/unbbayes.learning/plugins/unbbayes.learning/plugin.xml",
+  "modules/unbbayes.learning/plugins/unbbayes.prs.bn.IterativeSecondOrderJunctionTreeAlgorithm/plugin.xml",
+  "modules/unbbayes.metaphor.afin/plugins/unbbayes.metaphor.afin/plugin.xml",
+  "modules/unbbayes.metaphor/plugins/unbbayes.metaphor/plugin.xml",
+  "modules/unbbayes.plugins.examples.helloworld/plugins/unbbayes.plugin.module.stub/plugin.xml",
+  "modules/unbbayes.pomc/pomcPlugin/plugins/unbbayes.umpst/plugin.xml",
+  "modules/unbbayes.prs.mebn.ontology.prowl2.textmode/plugins/unbbayes.prs.mebn.ontology.prowl2.textmode/plugin.xml",
+  "modules/unbbayes.prs.mebn/plugins/unbbayes.prs.mebn/plugin.xml",
+  "modules/unbbayes.prs.msbn/plugins/unbbayes.prs.msbn/plugin.xml",
+  "modules/unbbayes.prs.oobn/plugins/unbbayes.prs.oobn/plugin.xml",
+  "modules/unbbayes.prs.prm.ru/plugins/unbbayes.prs.prm.ru/plugin.xml",
+  "modules/unbbayes.prs.prm/plugins/unbbayes.prs.prm/plugin.xml",
+  "modules/unbbayes.prs.sbn/plugin/plugins/unbbayes.prs.sbn/plugin.xml",
+  "modules/unbbayes.simulation.likelihoodweighting.inference/plugins/unbbayes.simulation.likelihoodweighting.inference/plugin.xml",
+  "modules/unbbayes.simulation.montecarlo.sampling/plugins/unbbayes.simulation.montecarlo.sampling/plugin.xml",
+  "modules/unbbayes.simulation.sampling.GibbsSampling/plugins/unbbayes.simulation.sampling.GibbsSampling/plugin.xml",
+  # Doesn't import the core. These import MEBN or another plug-in, which says nothing about the core.
+  "modules/unbbayes.gui.mebn.ontology.protege/plugins/unbbayes.io.mebn.UbfIO2/plugin.xml",
+  "modules/unbbayes.prs.mebn.softprwol/plugins/unbbayes.io.mebn.UbfIO2RL/plugin.xml",
+  "modules/unbbayes.prs.mebn.softprwol/plugins/unbbayes.prs.mebn.prowl2rl/plugin.xml",
+  "modules/unbbayes.prs.mebn/plugins/unbbayes.io.mebn.UbfIO/plugin.xml",
+  "modules/unbbayes.prs.mebn/plugins/unbbayes.prs.mebn.identity/plugin.xml",
+  "modules/unbbayes.prs.medg/plugins/unbbayes.prs.medg/plugin.xml",
+  # Imports the core without a match. JPF refuses a 5.0 core for these already; only the match="compatible" is missing.
+  "modules/unbbayes.gui.mebn.ontology.protege/plugins/unbbayes.gui.mebn.ontology.protege/plugin.xml",
+  "modules/unbbayes.learning/plugins/unbbayes.io.CountCompatibleNetIO/plugin.xml",
+  "modules/unbbayes.prs.bn.incrementalJT/plugins/unbbayes.prs.bn.incrementalJT/plugin.xml",
+  "modules/unbbayes.prs.bn.inference.extension.JunctionTreeLPEAlgorithm/plugins/unbbayes.gui.option.extension.AutomaticAbsortionJunctionTreeOptionPanel/plugin.xml",
+  "modules/unbbayes.prs.bn.inference.extension.JunctionTreeLPEAlgorithm/plugins/unbbayes.prs.bn.inference.extension.JunctionTreeLPEAlgorithm/plugin.xml",
+  "modules/unbbayes.prs.bn.inference.extension.JunctionTreeLPEAlgorithm/plugins/unbbayes.prs.bn.valueTree/plugin.xml",
+  "modules/unbbayes.prs.bn.inference.extension.JunctionTreeLPEAlgorithm/plugins/unbbayes.prs.markov/plugin.xml",
+  "modules/unbbayes.prs.bn.inference.extension.NoisyMax/plugins/unbbayes.prs.bn.inference.extension.NoisyMax/plugin.xml",
+  "modules/unbbayes.prs.mebn.simulation.sampling.GibbsSampling/plugins/unbbayes.prs.mebn.simulation.sampling.GibbsSampling/plugin.xml",
+  "modules/unbbayes.prs.mebn.ssbn.noisymax/plugins/unbbayes.prs.mebn.ssbn.noisymax/plugin.xml",
+]

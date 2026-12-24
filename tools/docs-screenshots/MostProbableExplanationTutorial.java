@@ -3,7 +3,6 @@ import java.io.File;
 import javax.swing.AbstractButton;
 import javax.swing.JDialog;
 import javax.swing.JTabbedPane;
-import javax.swing.UIManager;
 
 import unbbayes.gui.NetworkWindow;
 import unbbayes.gui.UnBBayesFrame;
@@ -13,8 +12,8 @@ import unbbayes.gui.UnBBayesFrame;
  * issues #419 and #443. Run it with the JunctionTreeLPEAlgorithm plug-in installed (see {@code capture.sh},
  * {@code UNBBAYES_HOME}). Each step is the one the page describes, through the menus and dialogs a reader uses:
  * <ol>
- * <li>{@code 01-io-conflict.png}: File &gt; Open of {@code asia.net} asks which reader to use (the plug-in
- * adds a second one for {@code .net} files);</li>
+ * <li>File &gt; Open of {@code asia.net}, with no picture: since version 2.0.6 of the plug-in, it no longer asks which
+ * reader to use (#531);</li>
  * <li>{@code 02-algorithm.png}: the Global Option button, Inference Algorithm tab, Maximum a Posteriori chosen,
  * with its list of nodes;</li>
  * <li>{@code 03-mpe.png}: compiled, X = yes double-clicked in the evidence tree, then Propagate evidence;</li>
@@ -49,12 +48,9 @@ public final class MostProbableExplanationTutorial {
 		File out = new File(args[0]);
 		UnBBayesFrame frame = Shots.start();
 
-		// 1. File > Open; with the plug-in, two readers handle .net files: keep NET
+		// 1. File > Open: the network opens with no question (#531)
 		Dialogs.clickLater(Dialogs.menuItem(frame, "Open...", "Abrir..."));
 		Dialogs.chooseFile(Dialogs.waitForFileChooser(), new File(args[1]));
-		JDialog conflict = Dialogs.waitForDialog(text("IOConflictTitle"));
-		Dialogs.shootWithDialog(frame, conflict, out, "01-io-conflict.png");
-		Dialogs.click(conflict, UIManager.getString("OptionPane.okButtonText"));
 		NetworkWindow window = waitForNetworkWindow(frame);
 
 		// 2. The Global Option button: choose Maximum a Posteriori
