@@ -14,12 +14,14 @@ Number	Request ID	Summary
 2	2930		UnBBayes Assistant: when the settings can't be saved, the setup screen says so, instead of "Could not save the conversation"; and while the assistant works, the panel says "Thinking..." instead of "Model thinking".
 3	2905		Save and Save as ask before they replace another file. Cancelling Save as keeps the window's file; the window used to forget it.
 4	2959		For plug-ins: a network canvas (GraphPane) can be used in a window that isn't a NetworkWindow. Adding a node, or going back to the selection tool, failed there with a NullPointerException, because the canvas looked for that window's toolbar. Nothing changes in UnBBayes' own windows.
+5	3119		An XMLBIF file (.xml, versions 0.4 to 0.6) with a picture in it opens again. It failed on Java 9 and later, so also in the desktop packages. UnBBayes doesn't show the picture and doesn't write it when you save. A damaged picture is left out, and the rest of the file opens.
 
 API CHANGES (source and binary)
 Number	Request ID	Summary
 1	2905		FileHistoryController gains getDocumentsDirectory(). A plug-in can list its examples in an examples.json beside the files (docs/developer/plugins.md). Additions only.
 2	627		New public class unbbayes.prs.id.BestPlan (BestPlan.of(net)). TreeVariable gains getVectorFinding(). Additions only.
 3	2908		UnBBayesModule gains hasUnsavedChanges(), false by default. A plug-in module that overrides it is asked about too on closing and quitting. Addition only.
+4	3119		New public class unbbayes.io.xmlbif.PictureConverter, which the three XMLBIF readers share. Addition only.
 
 UNBBAYES VERSION 4.51.1
 -----------------------------
