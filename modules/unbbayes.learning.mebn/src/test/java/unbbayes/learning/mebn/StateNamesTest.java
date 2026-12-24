@@ -16,6 +16,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -25,6 +26,20 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 
+import edu.isi.stella.Stella;
+import edu.isi.stella.StringToIntegerHashTable;
+import unbbayes.prs.mebn.MFrag;
+import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
+import unbbayes.prs.mebn.OrdinaryVariable;
+import unbbayes.prs.mebn.RandomVariableFinding;
+import unbbayes.prs.mebn.ResidentNode;
+import unbbayes.prs.mebn.entity.ObjectEntity;
+import unbbayes.prs.mebn.entity.ObjectEntityInstance;
+import unbbayes.prs.mebn.entity.StateLink;
+import unbbayes.prs.mebn.kb.powerloom.PowerLoomKB;
+import unbbayes.prs.mebn.ssbn.LiteralEntityInstance;
+import unbbayes.prs.mebn.ssbn.OVInstance;
+
 /** #3013: the states of an exported MTheory have the names of the values in the data, always legal and unique, and the answers don't change. */
 public class StateNamesTest {
 
@@ -33,7 +48,10 @@ public class StateNamesTest {
 
 	/** Values that a table script would read as something else, or that become the same name: enough for every column of the worlds. */
 	private static final String[] ODD = { "São Paulo", "if", "3", "a = 1 ] else [ b", "sao paulo", "Sao_Paulo", "東京", "\"><x>&amp;", "true", "-2.5",
-			"max", "x\ny", "inactive" };
+			"max", "x\ny", "inactive", "Unknown" };
+
+	/** The two modules that each of MEBN's knowledge bases makes in PowerLoom. */
+	private static final String MEBN_MODULE = "(?i)(GENERATIVE|FINDINGS)_MODULE_\\d+";
 
 	private static List<String> names(Set<String> taken, String... values) throws Exception {
 		JSONObject schema = new JSONObject().put("attrs", new JSONArray().put(new JSONObject().put("name", "T.C").put("r", values.length)));
@@ -96,6 +114,77 @@ public class StateNamesTest {
 			n++;
 		}
 		assertTrue("the file was read", n > 50);
+	}
+
+	/**
+	 * PowerLoom holds the findings, and has names of its own: it refuses {@code Unknown} as a value, and reads {@code Class} back as something
+	 * else. So every name it knows, in all its modules, becomes a state here, is observed and is read back.
+	 */
+	@Test
+	public void everyNamePowerLoomOwnsCanBeObserved() throws Exception {
+		PowerLoomKB.initialize();
+		Set<String> owned = new TreeSet<String>();
+		for (edu.isi.stella.Iterator modules = Stella.allModules(); modules.nextP();) {
+			edu.isi.stella.Module module = (edu.isi.stella.Module) modules.value;
+			if (module.moduleName.matches(MEBN_MODULE)) {
+				continue; // a knowledge base of another test in this run
+			}
+			for (StringToIntegerHashTable names : new StringToIntegerHashTable[] { module.symbolOffsetTable, module.surrogateOffsetTable }) {
+				if (names != null && names.theHashTable != null) {
+					for (Object name : names.theHashTable.keySet()) {
+						String n = String.valueOf(name);
+						if (n.matches("[A-Za-z][A-Za-z0-9_]*") && !n.matches(MEBN_MODULE)) {
+							owned.add(n.substring(0, 1).toUpperCase(Locale.ROOT) + n.substring(1).toLowerCase(Locale.ROOT));
+						}
+					}
+				}
+			}
+		}
+		assertTrue("PowerLoom's names were read: " + owned.size(), owned.size() > 500 && owned.contains("Unknown") && owned.contains("Weight"));
+
+		List<String> states = names(owned.toArray(new String[0]));
+		assertTrue("a word PowerLoom has no trouble with stays", states.contains("Weight"));
+		MultiEntityBayesianNetwork mebn = new MultiEntityBayesianNetwork("M");
+		MFrag mfrag = new MFrag("Node_MFrag", mebn);
+		mebn.addDomainMFrag(mfrag);
+		ObjectEntity type = mebn.getObjectEntityContainer().createObjectEntity("Row");
+		OrdinaryVariable ov = new OrdinaryVariable("o", type.getType(), mfrag);
+		mfrag.addOrdinaryVariable(ov);
+		ResidentNode node = new ResidentNode("Node", mfrag);
+		mfrag.addResidentNode(node);
+		node.addArgument(ov, true);
+		for (String state : states) {
+			node.addPossibleValueLink(mebn.getCategoricalStatesEntityContainer().createCategoricalEntity(state));
+		}
+		List<String> lost = new ArrayList<String>();
+		PowerLoomKB kb = PowerLoomKB.getNewInstanceKB();
+		kb.setMaximumQueryAttemptCount(1); // a refused name stays refused
+		try {
+			kb.createGenerativeKnowledgeBase(mebn);
+			for (int k = 0; k < states.size(); k++) {
+				ObjectEntityInstance row = type.addInstance("Row_" + k);
+				kb.insertEntityInstance(row);
+				StateLink back = null;
+				try {
+					kb.insertRandomVariableFinding(new RandomVariableFinding(node, new ObjectEntityInstance[] { row }, node.getPossibleValueByName(states.get(k)).getState(), mebn));
+					back = kb.searchFinding(node, Collections.singletonList(OVInstance.getInstance(ov, LiteralEntityInstance.getInstance("Row_" + k, type.getType()))));
+				} catch (RuntimeException refused) {
+					// back stays null
+				}
+				if (back == null || !back.getState().getName().equals(states.get(k))) {
+					lost.add(states.get(k));
+				}
+			}
+		} finally {
+			kb.destroy();
+		}
+		assertEquals("states whose finding is refused or not read back", Collections.<String> emptyList(), lost);
+	}
+
+	/** Only a labels file made by hand has an empty value: the import turns it into the learner's own "missing". */
+	@Test
+	public void anEmptyValueGetsAName() throws Exception {
+		assertEquals(Arrays.asList("state_1", "a"), names("", "a"));
 	}
 
 	@Test

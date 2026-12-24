@@ -42,8 +42,9 @@ final class StateNames {
 	static final String OTHER = "other", MISSING = "missing";
 
 	/**
-	 * Names that mean something else, in lower case: the words of a table script, the Boolean states, and the names PR-OWL defines in the file's
-	 * ontology (a test compares them with the PR-OWL file).
+	 * Names that mean something else, in lower case: the words of a table script, the Boolean states, the names PR-OWL defines in the file's
+	 * ontology, and the names of PowerLoom, which holds the findings, that it doesn't take as a value (tests compare them with the PR-OWL file and
+	 * with every name PowerLoom has).
 	 */
 	static final Set<String> RESERVED = Collections.unmodifiableSet(new HashSet<String>(Arrays.asList(
 			// the table script
@@ -59,7 +60,12 @@ final class StateNames {
 			"isgloballyexclusive", "isinnertermof", "isinputinstanceof", "isinputnodein", "ismfragof", "isnodefrom", "isovariablein", "isparentof",
 			"ispossiblevalueof", "isprobassignin", "isprobdistof", "isrepbyskolem", "isresidentnodein", "issubsby", "istypeof", "metaentity", "mfrag",
 			"mtheory", "node", "not", "objectentity", "or", "ovariable", "probassign", "probdist", "representsovar", "resident",
-			"simpleargrelationship", "subsovar", "true", "typelabel")));
+			"simpleargrelationship", "subsovar", "true", "typelabel",
+			// PowerLoom: what MEBN writes its commands with (a state called Assert hides the command from then on), then what isn't taken as a value
+			"assert", "ask", "defconcept", "deffunction", "defrelation", "deny", "presume", "retrieve",
+			"array", "clash", "class", "cons", "demon", "description", "dictionary", "interval", "iterator", "justification", "keyword", "logic", "object", "pli",
+			"sequence", "skolem", "slot", "slotref", "stella", "stream", "surrogate", "svseq", "symbol", "table", "ticktock", "timestamp", "type", "unknown",
+			"vector", "void", "vseq", "wrapper")));
 
 	/** Goes before a word that can't stand alone: {@code value_3}, {@code value_max}. */
 	private static final String PREFIX = "value_";
@@ -206,7 +212,7 @@ final class StateNames {
 		// a value that needs no change goes before one that would only become the same name
 		for (int k = 0; k < r; k++) {
 			String v = values.getString(k);
-			if (names[k] == null && v.equals(capitalI(written(v))) && isFree(v, taken, used, nodes)) {
+			if (names[k] == null && !v.isEmpty() && v.equals(capitalI(written(v))) && isFree(v, taken, used, nodes)) {
 				names[k] = v;
 				used.add(v.toLowerCase(Locale.ROOT));
 			}

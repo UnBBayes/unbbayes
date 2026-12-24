@@ -23,12 +23,14 @@ IMPORTED = Path(__file__).resolve().parents[3] / "modules/unbbayes.learning.mebn
 
 def test_the_exported_file_answers_in_the_words_of_the_data(tmp_path):
     theory = json.loads((IMPORTED / "theory.json").read_text())
-    odd = ["São Paulo", "inactive", "sao paulo", "3", "if", "a = 1 ] else", "other"]
+    odd = ["Unknown", "São Paulo", "inactive", "sao paulo", "3", "if", "a = 1 ] else", "other"]
     labels = {
         a["name"]: [odd[(i + k) % len(odd)] for k in range(a["r"])] for i, a in enumerate(theory["schema"]["attrs"])
     }
     # "inactive" comes second: MEBN 1.23.1, which the bridge jar has, reads a small i there as an "if"
     labels["Region.Weather"] = ["São Paulo", "inactive"]
+    # it is observed below, and PowerLoom, which holds the findings, has a class of that name
+    labels["Region.TerrainType"][:2] = ["Unknown", "Assert"]
     (tmp_path / "labels.json").write_text(json.dumps(labels), encoding="utf-8")
     ubf, mapping, out = tmp_path / "m.ubf", tmp_path / "mapping.json", tmp_path / "answer.json"
     argv = ["export", str(IMPORTED / "theory.json"), str(ubf), "--data", str(tmp_path), "--mapping", str(mapping)]

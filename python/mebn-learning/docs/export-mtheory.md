@@ -116,6 +116,7 @@ upper from lower case. So:
 | `3`, `-2.5` | `value_3`, `minus_2_5` | a name starts with a letter |
 | `(5, 12]` | `above_5_up_to_12` | a group of numbers, in words |
 | `max`, `true`, or a name used elsewhere in the model | `value_max`, `value_true` | the script, the file format or the model uses the word |
+| `Unknown`, `Type`, `Symbol` and some 40 more | `value_Unknown`, `value_Type` | PowerLoom, the part of UnBBayes that holds what is known, has the word for itself |
 | `inactive` | `Inactive` | the released MEBN plug-ins, up to 1.23.1, take a small `i` at the start of an entry for an `if` |
 | `yes` and `YES` in one column | `yes` and `value_YES` | two states never get the same name |
 | `other` or `missing` in your data, beside the state that the learner added | `value_other`, `value_missing` | the learner's own state keeps the plain word |
