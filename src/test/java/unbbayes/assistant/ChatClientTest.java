@@ -586,4 +586,80 @@ public class ChatClientTest {
 		}
 		assertEquals(1, gemini.requests.size());
 	}
+
+	// issue #3154: a server that reads only part of the request
+
+	private static ChatClient client(Provider provider, FakeTransport transport, boolean stream) {
+		ChatClient client = new ChatClient(AssistantSettings.of(provider, provider.needsKey() ? "made-up" : null), transport);
+		client.setStreaming(stream);
+		return client;
+	}
+
+	/** 33,069 characters in all, the size of the first request measured in #3154. */
+	private static java.util.List<JSONObject> request33069() {
+		char[] text = new char[33069];
+		java.util.Arrays.fill(text, 'x');
+		return java.util.Collections.singletonList(new JSONObject().put("role", "user").put("content", new String(text)));
+	}
+
+	private static String answer(int promptTokens) {
+		return "{\"choices\": [{\"message\": {\"role\": \"assistant\", \"content\": \"Hi.\"}}], \"usage\": {\"prompt_tokens\": "
+				+ promptTokens + "}}";
+	}
+
+	/** The numbers measured in #3154: 4,096 tokens of context left 2,050 of 7,363; an 8,192 one would leave 4,098. */
+	@Test
+	public void aCutRequestIsAnError() throws Exception {
+		for (int read : new int[] { 2050, 4098 }) {
+			try {
+				client(Provider.OLLAMA, new FakeTransport().reply(200, answer(read)), false).complete(request33069(), null);
+				fail("the answer to a cut request was taken: " + read);
+			} catch (ChatClient.CutRequestException e) {
+				assertEquals(read, e.getRead());
+				assertEquals(8267, e.getSent());
+				assertTrue(e.getMessage(), e.getMessage().contains("32768"));
+			}
+		}
+	}
+
+	/** Whole requests, with both tokenizers measured in #3154; and answers that don't count tokens. */
+	@Test
+	public void aWholeRequestIsNotTakenForACutOne() throws Exception {
+		for (int read : new int[] { 7363, 8631, 0 }) {
+			assertEquals("Hi.", client(Provider.OLLAMA, new FakeTransport().reply(200, answer(read)), false)
+					.complete(request33069(), null).getText());
+		}
+		assertEquals("Hi.", client(Provider.OLLAMA, new FakeTransport().text("Hi."), false).complete(request33069(), null).getText());
+	}
+
+	/** Only a model on this computer: a hosted one refuses a request that is too long. */
+	@Test
+	public void aHostedModelIsNotChecked() throws Exception {
+		FakeTransport transport = new FakeTransport().reply(200, answer(2050));
+		assertEquals("Hi.", client(Provider.GEMINI, transport, true).complete(request33069(), null).getText());
+		assertFalse(transport.requests.get(0).json().has("stream_options"));
+	}
+
+	/** Streamed, the count comes in a last chunk with no choices, which has to be asked for. */
+	@Test
+	public void aCutRequestIsAnErrorWhenStreamed() throws Exception {
+		FakeTransport transport = new FakeTransport().reply(200, "data: {\"choices\": [{\"delta\": {\"content\": \"Hi.\"}, "
+				+ "\"finish_reason\": \"stop\"}]}\n\ndata: {\"choices\": [], \"usage\": {\"prompt_tokens\": 2050}}\n\ndata: [DONE]\n");
+		try {
+			client(Provider.OLLAMA, transport, true).complete(request33069(), null);
+			fail("the answer to a cut request was taken");
+		} catch (ChatClient.CutRequestException e) {
+			assertEquals(2050, e.getRead());
+		}
+		assertTrue(transport.requests.get(0).json().getJSONObject("stream_options").getBoolean("include_usage"));
+	}
+
+	/** An earlier reply's reasoning isn't counted: the models' templates leave it out. */
+	@Test
+	public void earlierReasoningIsNotCounted() throws Exception {
+		java.util.List<JSONObject> messages = new java.util.ArrayList<JSONObject>(hello());
+		messages.add(new JSONObject().put("role", "assistant").put("content", "Hi.")
+				.put("reasoning", request33069().get(0).getString("content")));
+		assertEquals("Hi.", client(Provider.OLLAMA, new FakeTransport().reply(200, answer(20)), false).complete(messages, null).getText());
+	}
 }

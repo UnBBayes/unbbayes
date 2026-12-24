@@ -138,6 +138,51 @@ public class ChatClient {
 		}
 	}
 
+	/**
+	 * The model's server read only part of the request, because its context is too small (#3154).
+	 * Ollama then drops the start, with the instructions and most tools, and answers as usual: the
+	 * reply is worth nothing, and nothing else would tell the user why.
+	 */
+	public static class CutRequestException extends ChatException {
+		private static final long serialVersionUID = 1L;
+		private final int read;
+		private final int sent;
+
+		CutRequestException(int read, int sent) {
+			super("The model read only " + read + " of about " + sent + " tokens of the request, because its context "
+					+ "length is too small. Set it to " + CONTEXT_NEEDED + " tokens or more in Ollama's settings, "
+					+ "and ask again.", 200, null);
+			this.read = read;
+			this.sent = sent;
+		}
+
+		/** The tokens the model read. */
+		public int getRead() {
+			return read;
+		}
+
+		/** About how many tokens were sent. */
+		public int getSent() {
+			return sent;
+		}
+	}
+
+	/** The context length to ask for (#3154): one build of a small network used up to 22,422 tokens. */
+	public static final int CONTEXT_NEEDED = 32768;
+
+	/**
+	 * Characters per token of the assistant's requests, for {@link CutRequestException#getSent()}:
+	 * 4.5 with qwen3:8b and 3.8 with qwen3.5:9b (33,069 characters, #3154).
+	 */
+	private static final int CHARS_PER_TOKEN = 4;
+
+	/**
+	 * More characters per token than this, and the request was cut (#3154). A whole request has about
+	 * 4. Ollama cuts to half the context, so a cut one has at least twice that: 8 when it just
+	 * missed an 8,192-token context, 16 in a 4,096-token one.
+	 */
+	private static final int CUT_CHARS_PER_TOKEN = 7;
+
 	private final AssistantSettings settings;
 	private final Transport transport;
 	/** Ask for streamed replies; off until {@link #setStreaming}, or after the server refused it. */
@@ -281,6 +326,9 @@ public class ChatClient {
 		}
 		if (stream) {
 			request.put("stream", true);
+			if (settings.getProvider().isLocal()) {
+				request.put("stream_options", new JSONObject().put("include_usage", true)); // see checkWhole
+			}
 		}
 		final StreamReader events = new StreamReader(progress);
 		Transport.Response response = request(request.toString(), stream, events, progress);
@@ -289,6 +337,7 @@ public class ChatClient {
 		}
 		try {
 			JSONObject message;
+			JSONObject usage;
 			String body = response.getBody();
 			if (body == null || (!body.trim().startsWith("{") && EVENT_LINE.matcher(body).find())) {
 				// streamed: the lines went to the reader as they came, or all at once in the body
@@ -311,12 +360,38 @@ public class ChatClient {
 							response.getStatus(), null);
 				}
 				message = events.message();
+				usage = events.usage;
 			} else {
-				message = new JSONObject(body).getJSONArray("choices").getJSONObject(0).getJSONObject("message");
+				JSONObject answer = new JSONObject(body);
+				message = answer.getJSONArray("choices").getJSONObject(0).getJSONObject("message");
+				usage = answer.optJSONObject("usage");
 			}
+			checkWhole(messages, tools, usage);
 			return reply(message);
 		} catch (JSONException e) {
 			throw new ChatException("could not read the reply of " + host() + ": " + e.getMessage(), response.getStatus(), e);
+		}
+	}
+
+	/**
+	 * Throws if a model on this computer read only part of the request (#3154), going by the token
+	 * count in its answer. An answer without one says nothing, and neither does a hosted model:
+	 * those refuse a request that is too long.
+	 */
+	private void checkWhole(List<JSONObject> messages, JSONArray tools, JSONObject usage) throws CutRequestException {
+		int read = usage == null ? 0 : usage.optInt("prompt_tokens", 0);
+		if (!settings.getProvider().isLocal() || read <= 0) {
+			return;
+		}
+		int chars = tools == null ? 0 : tools.toString().length();
+		for (JSONObject message : messages) {
+			// not the reasoning: a model's template leaves out that of earlier replies
+			chars += message.optString("content", "").length();
+			JSONArray calls = message.optJSONArray("tool_calls");
+			chars += calls == null ? 0 : calls.toString().length();
+		}
+		if (chars / read >= CUT_CHARS_PER_TOKEN) {
+			throw new CutRequestException(read, chars / CHARS_PER_TOKEN);
 		}
 	}
 
@@ -440,6 +515,8 @@ public class ChatClient {
 		private final java.util.Map<Integer, Integer> slots = new java.util.HashMap<Integer, Integer>();
 		/** An error the server sent in the stream, or null. */
 		String error;
+		/** The token counts, in the last chunk when asked for; or null. */
+		private JSONObject usage;
 		/** True once the stream sent {@code data: [DONE]}. */
 		private boolean done;
 		/** True once a chunk gave a {@code finish_reason} (Ollama may close without [DONE]). */
@@ -477,6 +554,9 @@ public class ChatClient {
 			} else if (err instanceof String) {
 				error = (String) err;
 				return;
+			}
+			if (chunk.optJSONObject("usage") != null) {
+				usage = chunk.getJSONObject("usage");
 			}
 			JSONArray choices = chunk.optJSONArray("choices");
 			JSONObject choice = choices == null ? null : choices.optJSONObject(0);

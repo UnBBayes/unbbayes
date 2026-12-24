@@ -1360,10 +1360,7 @@ public class AssistantPanel extends JPanel {
 				try {
 					turn = work.call();
 				} catch (ChatClient.ChatException e) {
-					// #2940: the one failure whose cure is a setting, so it is said in the user's language
-					error = e.getCause() instanceof Transport.RedirectException
-							? text("redirected", ((Transport.RedirectException) e.getCause()).getTarget())
-							: e.getMessage();
+					error = failure(e);
 				} catch (RuntimeException | Error e) {
 					// as done() reported it: the panel must not stay busy
 					error = String.valueOf(e);
@@ -1378,6 +1375,18 @@ public class AssistantPanel extends JPanel {
 				return null;
 			}
 		}.execute();
+	}
+
+	/** Why a turn failed. In the user's language if the cure is a setting (#2940, #3154). */
+	private String failure(ChatClient.ChatException e) {
+		if (e.getCause() instanceof Transport.RedirectException) {
+			return text("redirected", ((Transport.RedirectException) e.getCause()).getTarget());
+		}
+		if (e instanceof ChatClient.CutRequestException) {
+			ChatClient.CutRequestException cut = (ChatClient.CutRequestException) e;
+			return text("contextTooSmall", cut.getRead(), cut.getSent(), ChatClient.CONTEXT_NEEDED);
+		}
+		return e.getMessage();
 	}
 
 	/**
