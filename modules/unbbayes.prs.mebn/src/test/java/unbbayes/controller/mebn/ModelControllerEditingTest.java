@@ -7,12 +7,14 @@ import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
+import java.io.File;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.Set;
 
 import org.junit.Test;
 
+import unbbayes.io.mebn.UbfIO;
 import unbbayes.prs.Edge;
 import unbbayes.prs.Node;
 import unbbayes.prs.mebn.ContextNode;
@@ -27,6 +29,7 @@ import unbbayes.prs.mebn.entity.ObjectEntityInstance;
 import unbbayes.prs.mebn.entity.ObjectEntityInstanceOrdereable;
 import unbbayes.prs.mebn.entity.TypeContainer;
 import unbbayes.prs.mebn.entity.exception.EntityInstanceAlreadyExistsException;
+import unbbayes.prs.mebn.entity.exception.TypeAlreadyExistsException;
 import unbbayes.prs.mebn.exception.DuplicatedNameException;
 import unbbayes.prs.mebn.exception.MFragDoesNotExistException;
 import unbbayes.prs.mebn.exception.ReservedWordException;
@@ -201,6 +204,51 @@ public class ModelControllerEditingTest {
 		ObjectEntity duplicate = controller.createObjectEntity(null);
 		assertFalse("it was removed: there is an Order", controller.renameObjectEntity(duplicate, "Order"));
 		assertNull(model.getObjectEntityContainer().getObjectEntityByName(duplicate.getName()));
+	}
+
+	/** Tries the name for the entity: it is refused, and nothing in the model changes. */
+	private static void refused(ModelController commands, ObjectEntity entity, String name) throws Exception {
+		MultiEntityBayesianNetwork model = commands.getModel();
+		String before = entity.getName();
+		Set<String> names = new HashSet<>(model.getNamesUsed());
+		String entities = model.getObjectEntityContainer().getListEntity().toString();
+		try {
+			commands.renameObjectEntity(entity, name);
+			fail(name + " belongs to something else");
+		} catch (TypeAlreadyExistsException expected) {
+			assertEquals(before, entity.getName());
+			assertEquals(before + "_label", entity.getType().getName());
+			assertEquals(names, model.getNamesUsed());
+			assertEquals(entities, model.getObjectEntityContainer().getListEntity().toString());
+			assertSame(entity, model.getObjectEntityContainer().getObjectEntityByName(before));
+		}
+	}
+
+	/** The model held the name twice, and a file saved from it as PR-OWL 2 froze the program (#3596). */
+	@Test
+	public void anEntityDoesNotGetTheNameOfSomethingElse() throws Exception {
+		controller.renameMTheory("Store");
+		controller.renameMFrag(controller.insertMFrag(), "Vehicle");
+		controller.renameResidentNode(controller.insertResidentNode(10, 20), "IsLate");
+		ObjectEntity order = controller.createObjectEntity(null);
+		controller.renameObjectEntity(order, "Order");
+		controller.createEntityInstance(order, "O1");
+		for (String name : new String[] {"Vehicle", "IsLate", "O1", "Store"}) {
+			refused(controller, order, name);
+		}
+		assertTrue(controller.renameObjectEntity(order, "Purchase"));
+	}
+
+	@Test
+	public void norInAModelFromAFile() throws Exception {
+		ModelController opened = new ModelController(UbfIO.getInstance().loadMebn(new File("examples/mebn/StarTrek/StarTrek.ubf")));
+		ObjectEntity ship = opened.getModel().getObjectEntityContainer().getObjectEntityByName("Starship");
+		for (MFrag mfrag : opened.getModel().getDomainMFragList()) {
+			refused(opened, ship, mfrag.getName());
+			for (ResidentNode node : mfrag.getResidentNodeList()) {
+				refused(opened, ship, node.getName());
+			}
+		}
 	}
 
 	@Test
