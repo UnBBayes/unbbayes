@@ -49,6 +49,7 @@ import javax.swing.event.DocumentListener;
 import com.formdev.flatlaf.icons.FlatSearchIcon;
 import com.formdev.flatlaf.util.UIScale;
 
+import unbbayes.draw.NodeStyle;
 import unbbayes.draw.CanvasPalette;
 import unbbayes.prs.Node;
 
@@ -532,7 +533,7 @@ public class NodeListPanel extends JPanel {
 			String second = values != null ? values.apply(node) : String.valueOf(node.getName());
 			shortName.setText(second.equals(wholeName) ? "" : second); // once is enough
 			boolean marked = observed.test(node);
-			shortName.setIcon(marked ? new CutText.Tick(null) : null);
+			shortName.setIcon(marked ? new Tick(null) : null);
 			shortName.setForeground(palette.mutedText());
 			getAccessibleContext().setAccessibleName(
 					(shortName.getText().isEmpty() ? wholeName : wholeName + ", " + second) + (marked ? ", " + observedWord : ""));
@@ -547,7 +548,7 @@ public class NodeListPanel extends JPanel {
 			shortName.setPreferredSize(new Dimension(Math.min(size.width, values == null ? getWidth() / 3 : getWidth() / 2), size.height));
 			super.doLayout();
 			if (names != null) { // the label itself cuts a text at its end
-				name.setText(CutText.inTheMiddle(name.getFontMetrics(name.getFont()), wholeName, roomForName()));
+				name.setText(NodeStyle.fitInTheMiddle(name.getFontMetrics(name.getFont()), wholeName, roomForName()));
 			}
 		}
 

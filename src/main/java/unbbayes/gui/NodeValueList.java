@@ -2,6 +2,8 @@ package unbbayes.gui;
 
 import java.awt.BorderLayout;
 import java.awt.Color;
+import java.awt.Container;
+import java.awt.Component;
 import java.awt.Cursor;
 import java.awt.Dimension;
 import java.awt.Font;
@@ -12,6 +14,7 @@ import java.awt.Rectangle;
 import java.awt.RenderingHints;
 import java.awt.event.FocusEvent;
 import java.awt.event.FocusListener;
+import java.awt.event.FocusAdapter;
 import java.awt.event.MouseEvent;
 import java.text.MessageFormat;
 import java.util.ArrayList;
@@ -115,6 +118,7 @@ public class NodeValueList extends JPanel {
 
 	private final String all, takeBack, observedWord;
 	private List<Group> groups = Collections.emptyList();
+	private transient JButton focused;
 	/** The titles of the groups that show all their rows. */
 	private final Set<String> open = new HashSet<String>();
 	private transient Consumer<Node> chooser = node -> { };
@@ -151,7 +155,80 @@ public class NodeValueList extends JPanel {
 		fill();
 	}
 
+	/**
+	 * Makes the rows again. The buttons are new then, so the focus goes to the one that stands for the button that had it: the same row, or after a
+	 * ✕ the next row that can be taken back.
+	 */
 	private void fill() {
+		JButton before = focused;
+		focused = null; // the old one says that it lost the focus only later
+		int cross = named("takeBack").indexOf(before);
+		makeRows();
+		if (before == null) {
+			return;
+		}
+		List<JButton> crosses = named("takeBack"), rows = named("nodeValue");
+		JButton next = rows.isEmpty() ? null : rows.get(0);
+		if (cross >= 0 && !crosses.isEmpty()) {
+			next = crosses.get(Math.min(cross, crosses.size() - 1));
+		} else if (before instanceof RowButton) {
+			for (JButton row : rows) {
+				if (((RowButton) row).row.node == ((RowButton) before).row.node) {
+					next = row;
+				}
+			}
+		}
+		focus(next);
+	}
+
+	/** @param button null for none */
+	private void focus(JButton button) {
+		focused = button;
+		if (button != null) {
+			button.requestFocusInWindow();
+		}
+	}
+
+	/** @return the button that has the focus or is getting it, or null */
+	JButton getFocused() {
+		return focused;
+	}
+
+	/** @return the buttons of this name, from the top */
+	private List<JButton> named(String name) {
+		List<JButton> found = new ArrayList<JButton>();
+		collect(this, name, found);
+		return found;
+	}
+
+	private static void collect(Container parent, String name, List<JButton> found) {
+		for (Component child : parent.getComponents()) {
+			if (name.equals(child.getName())) {
+				found.add((JButton) child);
+			} else if (child instanceof Container) {
+				collect((Container) child, name, found);
+			}
+		}
+	}
+
+	private <B extends JButton> B followed(B button) {
+		button.addFocusListener(new FocusAdapter() {
+			@Override
+			public void focusGained(FocusEvent e) {
+				focused = button;
+			}
+
+			@Override
+			public void focusLost(FocusEvent e) {
+				if (focused == button && !e.isTemporary()) {
+					focused = null;
+				}
+			}
+		});
+		return button;
+	}
+
+	private void makeRows() {
 		removeAll();
 		for (Group group : groups) {
 			if (group.title != null) {
@@ -163,7 +240,7 @@ public class NodeValueList extends JPanel {
 				if (group.action == null) {
 					addLine(title);
 				} else {
-					JButton link = link(group.action);
+					JButton link = followed(link(group.action));
 					link.setName("nodeValuesAction");
 					link.addActionListener(e -> group.run.run());
 					JPanel head = new Line();
@@ -178,11 +255,16 @@ public class NodeValueList extends JPanel {
 				addRow(row);
 			}
 			if (!whole) {
-				JButton link = link(MessageFormat.format(all, String.valueOf(group.rows.size())));
+				JButton link = followed(link(MessageFormat.format(all, String.valueOf(group.rows.size()))));
 				link.setName("nodeValuesAll");
 				link.addActionListener(e -> {
 					open.add(String.valueOf(group.title));
 					fill();
+					for (JButton row : named("nodeValue")) {
+						if (((RowButton) row).row == group.rows.get(group.first)) {
+							focus(row);
+						}
+					}
 				});
 				addLine(link);
 			}
@@ -222,12 +304,12 @@ public class NodeValueList extends JPanel {
 
 	private void addRow(Row row) {
 		JPanel line = new Line();
-		JButton choose = new RowButton(row);
+		JButton choose = followed(new RowButton(row));
 		choose.setName("nodeValue");
 		choose.addActionListener(e -> chooser.accept(row.node));
 		line.add(choose, BorderLayout.CENTER);
 		if (row.removable) {
-			JButton remove = new JButton(new SidePanel.Cross());
+			JButton remove = followed(new JButton(new SidePanel.Cross()));
 			remove.setName("takeBack");
 			String what = MessageFormat.format(takeBack, row.name);
 			remove.setToolTipText(what);
@@ -256,10 +338,10 @@ public class NodeValueList extends JPanel {
 		private static final int GAP = 8;
 		/** Room at each side, for the outline that shows the focus. */
 		private static final int SIDE = 5;
-		private final transient Icon tick = new CutText.Tick(CanvasPalette.current().mutedText());
+		private final transient Icon tick = new Tick(CanvasPalette.current().mutedText());
 
 		private final transient Row row;
-		private boolean focused;
+		private boolean outlined;
 
 		RowButton(Row row) {
 			this.row = row;
@@ -275,13 +357,13 @@ public class NodeValueList extends JPanel {
 			addFocusListener(new FocusListener() {
 				@Override
 				public void focusGained(FocusEvent e) {
-					focused = true;
+					outlined = true;
 					repaint();
 				}
 
 				@Override
 				public void focusLost(FocusEvent e) {
-					focused = false;
+					outlined = false;
 					repaint();
 				}
 			});
@@ -350,7 +432,7 @@ public class NodeValueList extends JPanel {
 				tick.paintIcon(this, g, getWidth() - UIScale.scale(SIDE) - tick.getIconWidth(), (getHeight() - tick.getIconHeight()) / 2);
 			}
 			g.dispose();
-			if (focused) {
+			if (outlined) {
 				PartRow.paintOutline(g0, new Rectangle(getSize()), -UIScale.scale(1f));
 			}
 		}
@@ -359,7 +441,7 @@ public class NodeValueList extends JPanel {
 			g.setFont(font);
 			g.setColor(color);
 			FontMetrics metrics = g.getFontMetrics();
-			String shown = toTheRight ? NodeStyle.fit(metrics, text, width) : CutText.inTheMiddle(metrics, text, width);
+			String shown = toTheRight ? NodeStyle.fit(metrics, text, width) : NodeStyle.fitInTheMiddle(metrics, text, width);
 			FlatUIUtils.drawString(this, g, shown, toTheRight ? left + width - metrics.stringWidth(shown) : left,
 					(getHeight() - metrics.getHeight()) / 2 + metrics.getAscent());
 		}

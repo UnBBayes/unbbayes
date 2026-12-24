@@ -79,6 +79,8 @@ public class BeliefCanvas extends UCanvas {
 	/** Whether the focus is here and came from the keyboard, or was used by it since. Only then does the selected card show it. */
 	private boolean focusShown;
 	private boolean clicking;
+	/** Whether another window or a menu has the focus only for a while, and what {@link #focusShown} was before. */
+	private boolean away, shownBefore;
 
 	/** @param percent writes the numbers */
 	public BeliefCanvas(NodeBeliefs beliefs, PercentText percent) {
@@ -89,12 +91,24 @@ public class BeliefCanvas extends UCanvas {
 		addFocusListener(new FocusListener() {
 			@Override
 			public void focusGained(FocusEvent e) {
-				focusShown = !clicking;
+				if (away) { // back from another window or a menu: as it was
+					away = false;
+					focusShown = shownBefore;
+				} else {
+					focusShown = !clicking;
+					if (focusShown && selected == null && !nodes.isEmpty()) { // something has to show where the focus is
+						Node first = nodeTowards(0, 1);
+						select(first);
+						showNode(first);
+					}
+				}
 				repaint();
 			}
 
 			@Override
 			public void focusLost(FocusEvent e) {
+				away = e.isTemporary();
+				shownBefore = focusShown;
 				focusShown = false;
 				repaint();
 			}
@@ -327,7 +341,11 @@ public class BeliefCanvas extends UCanvas {
 	public String getToolTipText(MouseEvent e) { // Swing asks with the place on the screen, not on the canvas
 		Point2D point = toModel(e.getPoint());
 		Node node = nodeAt(new Point((int) point.getX(), (int) point.getY()));
-		return node == null ? null : beliefs.getHint(node);
+		if (node == null) {
+			return null;
+		}
+		String hint = beliefs.getHint(node);
+		return !card.isNameCut(node) ? hint : hint == null ? beliefs.getName(node) : beliefs.getName(node) + ". " + hint;
 	}
 
 	/** A tooltip that shows a name as it is. */

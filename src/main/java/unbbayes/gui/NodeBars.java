@@ -16,6 +16,7 @@ import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.util.Collections;
 import java.util.List;
+import java.util.ResourceBundle;
 
 import javax.accessibility.AccessibleContext;
 import javax.accessibility.AccessibleRole;
@@ -61,10 +62,18 @@ public class NodeBars extends JComponent {
 	private transient Node node;
 	private int current;
 	private int pressed = -1;
+	private int hovered = -1;
+	private final String observedWord;
 	private boolean focused;
 
 	/** @param percent writes the numbers */
 	public NodeBars(NodeBeliefs beliefs, PercentText percent) {
+		this(beliefs, percent, unbbayes.util.ResourceController.newInstance().getBundle(unbbayes.gui.resources.GuiResources.class.getName()));
+	}
+
+	/** @param resource the words, from {@code unbbayes.gui.resources.GuiResources} */
+	NodeBars(NodeBeliefs beliefs, PercentText percent, ResourceBundle resource) {
+		observedWord = resource.getString("nodeObserved");
 		this.beliefs = beliefs;
 		this.percent = percent;
 		setToolTipText(""); // registers it for tooltips; the text is decided when one is asked for
@@ -85,7 +94,17 @@ public class NodeBars extends JComponent {
 		onKey(KeyEvent.VK_DOWN, () -> move(1));
 		onKey(KeyEvent.VK_SPACE, () -> click(current));
 		onKey(KeyEvent.VK_ENTER, () -> click(current));
-		addMouseListener(new MouseAdapter() {
+		MouseAdapter mouse = new MouseAdapter() {
+			@Override
+			public void mouseMoved(MouseEvent e) {
+				hover(rowAt(e.getY()));
+			}
+
+			@Override
+			public void mouseExited(MouseEvent e) {
+				hover(-1);
+			}
+
 			@Override
 			public void mousePressed(MouseEvent e) {
 				// a double-click counts as one click
@@ -98,7 +117,16 @@ public class NodeBars extends JComponent {
 					click(pressed);
 				}
 			}
-		});
+		};
+		addMouseListener(mouse);
+		addMouseMotionListener(mouse);
+	}
+
+	private void hover(int row) {
+		if (row != hovered) {
+			hovered = row;
+			repaint();
+		}
 	}
 
 	private void onKey(int key, Runnable run) {
@@ -161,7 +189,8 @@ public class NodeBars extends JComponent {
 	}
 
 	private String textOf(int state) {
-		return node.getStateAt(state) + " " + percent.format(beliefs.getBelief(node, state));
+		return node.getStateAt(state) + " " + percent.format(beliefs.getBelief(node, state))
+				+ (beliefs.isObserved(node, state) ? ", " + observedWord : "");
 	}
 
 	private void click(int row) {
@@ -204,7 +233,8 @@ public class NodeBars extends JComponent {
 		}
 		int state = states().get(row);
 		FontMetrics metrics = getFontMetrics(PartButton.font(Font.BOLD, 13));
-		return metrics.stringWidth(textOf(state)) + UIScale.scale(12 + 2 * SIDE) > getWidth() ? textOf(state) : null;
+		return metrics.stringWidth(node.getStateAt(state) + percent.format(beliefs.getBelief(node, state)))
+				+ UIScale.scale(12 + 2 * SIDE + (beliefs.isObserved(node, state) ? 15 : 0)) > getWidth() ? textOf(state) : null;
 	}
 
 	@Override
@@ -228,6 +258,10 @@ public class NodeBars extends JComponent {
 			Rectangle bounds = rowBounds(row);
 			boolean observed = beliefs.isObserved(node, state);
 			boolean warning = beliefs.isWarning(node, state);
+			if (row == hovered && isLive()) { // as on a card, because a click observes it
+				g.setColor(NodeStyle.withAlpha(palette.accent(), palette.isDarkPalette() ? 40 : 30));
+				g.fillRoundRect(-side, bounds.y, getWidth(), bounds.height, UIScale.scale(12), UIScale.scale(12));
+			}
 			g.setFont(PartButton.font(observed || state == mostLikely ? Font.BOLD : Font.PLAIN, 13));
 			g.setColor(warning ? palette.warning() : palette.text());
 			FontMetrics metrics = g.getFontMetrics();
@@ -235,7 +269,13 @@ public class NodeBars extends JComponent {
 			String number = percent.format(beliefs.getBelief(node, state));
 			int left = wide - metrics.stringWidth(number);
 			FlatUIUtils.drawString(this, g, number, left, base);
-			FlatUIUtils.drawString(this, g, NodeStyle.fit(metrics, node.getStateAt(state), left - UIScale.scale(12)), 0, base);
+			Tick tick = new Tick(palette.observed());
+			int forTick = observed ? UIScale.scale(5) + tick.getIconWidth() : 0;
+			String name = NodeStyle.fitInTheMiddle(metrics, node.getStateAt(state), left - UIScale.scale(12) - forTick);
+			FlatUIUtils.drawString(this, g, name, 0, base);
+			if (observed) { // the most likely state is bold too, so the name alone doesn't say it
+				tick.paintIcon(this, g, metrics.stringWidth(name) + UIScale.scale(5), base - tick.getIconHeight());
+			}
 			int height = UIScale.scale(BAR), top = bounds.y + bounds.height - UIScale.scale(6) - height;
 			BeliefCard.paintBar(g, palette, 0, top, wide, height, beliefs.getBelief(node, state),
 					BeliefCard.barColor(palette, observed, state == mostLikely));

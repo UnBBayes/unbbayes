@@ -84,6 +84,15 @@ public final class BeliefCard {
 		return Math.max(metrics.stringWidth(percent.format(1)), metrics.stringWidth(percent.format(Math.nextDown(1f) - 0.0001)));
 	}
 
+	private static int titleRoom(int cardWidth) {
+		return cardWidth - 1 - 2 * PAD - (int) NodeStyle.BADGE_SIZE - 7 - CHECK - 6;
+	}
+
+	/** @return whether the card can't show the node's whole name, so that a tooltip has to */
+	public boolean isNameCut(Node node) {
+		return metrics(NodeStyle.titleFont()).stringWidth(beliefs.getName(node)) > titleRoom(getSize(node).width);
+	}
+
 	/** @return the state at a point of the card, or -1 for its title and its edges */
 	public int getStateAt(Node node, Rectangle card, int x, int y) {
 		int row = y - card.y - NodeStyle.HEADER_HEIGHT;
@@ -111,8 +120,7 @@ public final class BeliefCard {
 		if (observed) {
 			NodeStyle.paintCheck(g, right - CHECK, middle - CHECK / 2.0, CHECK, palette.observed(), palette.nodeFill());
 		}
-		int titleLeft = left + (int) NodeStyle.BADGE_SIZE + 7;
-		write(g, beliefs.getName(node), NodeStyle.titleFont(), palette.text(), titleLeft, middle, right - CHECK - 6 - titleLeft);
+		write(g, beliefs.getName(node), NodeStyle.titleFont(), palette.text(), left + (int) NodeStyle.BADGE_SIZE + 7, middle, titleRoom(card.width));
 		g.setColor(palette.divider());
 		g.fillRect(card.x + 1, card.y + NodeStyle.HEADER_HEIGHT - 1, card.width - 3, 1);
 
@@ -187,7 +195,7 @@ public final class BeliefCard {
 		g.setFont(font);
 		FontMetrics metrics = g.getFontMetrics();
 		g.setColor(color);
-		g.drawString(NodeStyle.fit(metrics, text, Math.max(0, width)), x,
+		g.drawString(NodeStyle.fitInTheMiddle(metrics, text, Math.max(0, width)), x,
 				(int) Math.round(middle + (metrics.getAscent() - metrics.getDescent()) / 2.0));
 	}
 }

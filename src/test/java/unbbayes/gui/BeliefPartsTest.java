@@ -22,6 +22,7 @@ import java.awt.event.FocusEvent;
 import java.awt.event.FocusListener;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseEvent;
+import java.awt.event.MouseMotionListener;
 import java.awt.geom.PathIterator;
 import java.awt.image.BufferedImage;
 import java.io.File;
@@ -328,6 +329,123 @@ public class BeliefPartsTest {
 		assertEquals("[S=" + net.getNode("S").getStateAt(1) + "]", clicked.toString());
 	}
 
+	/** Eight parents stand in two rows, so the arcs of the upper row go through the gaps of the lower one. */
+	@Test
+	public void arcsInTheSameGapDoNotCross() {
+		List<Node> nodes = new ArrayList<Node>();
+		for (int i = 0; i < 9; i++) {
+			ProbabilisticNode node = new ProbabilisticNode();
+			node.setName("n" + i);
+			nodes.add(node);
+		}
+		List<Node> parents = nodes.subList(0, 8);
+		BeliefLayout layout = new BeliefLayout(nodes, node -> node == nodes.get(8) ? parents : Collections.<Node>emptyList(),
+				node -> new Dimension(150, 90));
+		List<double[]> passes = new ArrayList<double[]>(); // where an arc comes from, where it goes through
+		for (BeliefLayout.Arc arc : layout.arcs) {
+			double[] c = new double[6];
+			double x = 0, before = 0;
+			for (PathIterator i = arc.path.getPathIterator(null); !i.isDone(); i.next()) {
+				int kind = i.currentSegment(c);
+				if (kind == PathIterator.SEG_LINETO) {
+					passes.add(new double[] {before, c[0]});
+				}
+				before = kind == PathIterator.SEG_CUBICTO ? x : before;
+				x = kind == PathIterator.SEG_CUBICTO ? c[4] : c[0];
+			}
+		}
+		assertEquals(4, passes.size());
+		int together = 0;
+		for (double[] one : passes) {
+			for (double[] other : passes) {
+				if (one != other && Math.abs(one[1] - other[1]) < 12) {
+					together++;
+					assertTrue("they keep their order", (one[0] < other[0]) == (one[1] < other[1]));
+				}
+			}
+		}
+		assertTrue("the case has two arcs in a gap", together > 0);
+	}
+
+	@Test
+	public void aLongNameOnACardIsInItsTooltip() {
+		Node node = net.getNode("A");
+		node.setDescription("TheDistanceFromOneStarshipToAnotherOne(ST1, T0)");
+		canvas.setNodes(net.getNodes(), Node::getParentNodes);
+		Rectangle box = canvas.boxOf(node);
+		MouseEvent over = new MouseEvent(canvas, MouseEvent.MOUSE_MOVED, 0, 0, box.x + 20, box.y + 5, 0, false);
+		assertTrue(canvas.getToolTipText(over), canvas.getToolTipText(over).startsWith(node.getDescription()));
+		box = canvas.boxOf(net.getNode("S"));
+		over = new MouseEvent(canvas, MouseEvent.MOUSE_MOVED, 0, 0, box.x + 20, box.y + 5, 0, false);
+		assertEquals(shown.getHint(net.getNode("S")), canvas.getToolTipText(over));
+	}
+
+	@Test
+	public void theFocusFromTheKeyboardAlwaysHasACard() {
+		canvas.setSelectedNode(null);
+		gainFocus(canvas);
+		Node first = canvas.getSelectedNode();
+		assertTrue(first != null);
+		for (Node node : net.getNodes()) {
+			assertTrue("it is in the top row", canvas.boxOf(node).y >= canvas.boxOf(first).y);
+		}
+	}
+
+	@Test
+	public void aRowOfTheBarsSaysThatItIsObservedAndShowsThePointer() {
+		Node node = net.getNode("S");
+		NodeBars bars = bars();
+		bars.setSize(200, bars.getPreferredSize().height);
+		int plain = paint(bars).getRGB(100, 3);
+		assertEquals(node.getStateAt(0) + " 50.0%", bars.getAccessibleContext().getAccessibleDescription());
+		MouseEvent move = new MouseEvent(bars, MouseEvent.MOUSE_MOVED, 0, 0, 100, 10, 0, false);
+		for (MouseMotionListener listener : bars.getMouseMotionListeners()) {
+			listener.mouseMoved(move);
+		}
+		assertTrue("the tint", plain != paint(bars).getRGB(100, 3));
+		shown.observed.put(node, 0);
+		bars.setNode(node);
+		assertEquals(node.getStateAt(0) + " 50.0%, observed", bars.getAccessibleContext().getAccessibleDescription());
+	}
+
+	/** Every change makes new buttons, and the keyboard's focus must not get lost with the old ones. */
+	@Test
+	public void theListKeepsTheFocus() {
+		NodeValueList list = new NodeValueList(words(true));
+		List<String> added = new ArrayList<String>(Arrays.asList("A", "E", "X"));
+		Runnable show = () -> {
+			List<NodeValueList.Row> rows = new ArrayList<NodeValueList.Row>();
+			for (String name : added) {
+				rows.add(row(name, true));
+			}
+			List<NodeValueList.Group> groups = new ArrayList<NodeValueList.Group>();
+			if (!rows.isEmpty()) {
+				groups.add(new NodeValueList.Group("Added here", 5, rows, "Clear", null));
+			}
+			groups.add(new NodeValueList.Group("From the file", 2, Arrays.asList(row("S", false), row("L", false), row("T", false), row("B", false))));
+			list.setGroups(groups);
+		};
+		show.run();
+		assertNull("nothing takes the focus by itself", list.getFocused());
+		list.setRemover(node -> {
+			added.remove(node.getName());
+			show.run();
+		});
+		gainFocus(buttons(list, "takeBack").get(1));
+		buttons(list, "takeBack").get(1).doClick(0);
+		assertEquals("the next one that can be taken back", buttons(list, "takeBack").get(1), list.getFocused());
+		list.getFocused().doClick(0);
+		assertEquals("the last one", buttons(list, "takeBack").get(0), list.getFocused());
+		list.getFocused().doClick(0);
+		assertEquals("the first row", buttons(list, "nodeValue").get(0), list.getFocused());
+
+		gainFocus(buttons(list, "nodeValuesAll").get(0));
+		buttons(list, "nodeValuesAll").get(0).doClick(0);
+		assertEquals("the first new row", buttons(list, "nodeValue").get(2), list.getFocused());
+		show.run();
+		assertEquals("the same row", buttons(list, "nodeValue").get(2), list.getFocused());
+	}
+
 	/** A card outside the canvas, such as in a shape of today's window, needs nothing but the painter (#2989). */
 	@Test
 	public void theCardWorksWithoutTheCanvas() {
@@ -609,13 +727,13 @@ public class BeliefPartsTest {
 	public void aLongNameKeepsWhatIsInItsBrackets() {
 		FontMetrics metrics = new Canvas().getFontMetrics(new Font(Font.SANS_SERIF, Font.PLAIN, 13));
 		String name = "DistFromOwn(ST1, T0)";
-		assertEquals(name, CutText.inTheMiddle(metrics, name, metrics.stringWidth(name)));
+		assertEquals(name, NodeStyle.fitInTheMiddle(metrics, name, metrics.stringWidth(name)));
 		int room = metrics.stringWidth("DistFr\u2026(ST1, T0)");
-		String cut = CutText.inTheMiddle(metrics, name, room);
+		String cut = NodeStyle.fitInTheMiddle(metrics, name, room);
 		assertTrue(cut, cut.startsWith("Dist") && cut.endsWith("\u2026(ST1, T0)"));
 		for (String each : new String[] {name, "A long name without brackets", "f(a, very, long, list, of, arguments)"}) {
 			for (int width = 20; width < 200; width += 10) {
-				assertTrue(each + " in " + width, metrics.stringWidth(CutText.inTheMiddle(metrics, each, width)) <= width);
+				assertTrue(each + " in " + width, metrics.stringWidth(NodeStyle.fitInTheMiddle(metrics, each, width)) <= width);
 			}
 		}
 	}
@@ -653,6 +771,11 @@ public class BeliefPartsTest {
 			put(sheet, "Zoom", new ZoomBox(canvas, words(false)), 660, 125, 200);
 
 			put(sheet, "Bars", bars(), 0, 260, 200);
+			NodeBars hovered = bars();
+			for (MouseMotionListener listener : hovered.getMouseMotionListeners()) {
+				listener.mouseMoved(new MouseEvent(hovered, MouseEvent.MOUSE_MOVED, 0, 0, 10, 50, 0, false));
+			}
+			put(sheet, "Bars under the pointer", hovered, 880, 135, 200);
 			NodeBars focused = bars();
 			gainFocus(focused);
 			put(sheet, "With the keyboard's focus", focused, 220, 260, 200);

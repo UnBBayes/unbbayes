@@ -45,7 +45,7 @@ final class BeliefLayout {
 	private static final int BELOW = 64;
 	private static final int FEWEST_IN_A_ROW = 4;
 	private static final int SWEEPS = 4;
-	/** Arcs that go through the same gap keep this distance. */
+	/** Arcs that go through the same gap keep this distance, or less when they are many. */
 	private static final int APART = 4;
 
 	final Map<Node, Rectangle> boxes = new IdentityHashMap<Node, Rectangle>();
@@ -187,8 +187,33 @@ final class BeliefLayout {
 		return new Dimension(Math.max(widest, 2 * MARGIN), Math.max(top - BELOW + MARGIN, 2 * MARGIN));
 	}
 
+	/** An arc on its way down: how far it has come. */
+	private static final class Route {
+		private final Node parent, child;
+		private final int childRow;
+		private final double tipX;
+		private final Path2D path = new Path2D.Double();
+		private double x, y;
+
+		Route(Node parent, Node child, int childRow, double tipX, Rectangle start) {
+			this.parent = parent;
+			this.child = child;
+			this.childRow = childRow;
+			this.tipX = tipX;
+			x = start.getCenterX();
+			y = start.getMaxY();
+			path.moveTo(x, y);
+		}
+	}
+
 	private void drawArcs() {
-		Map<Integer, Integer> used = new HashMap<Integer, Integer>(); // how many arcs a gap has
+		List<Route> routes = new ArrayList<Route>();
+		Map<Node, Integer> rowOf = new IdentityHashMap<Node, Integer>();
+		for (int row = 0; row < rows.size(); row++) {
+			for (Node node : rows.get(row)) {
+				rowOf.put(node, row);
+			}
+		}
 		for (int to = 0; to < rows.size(); to++) {
 			for (Node child : rows.get(to)) {
 				List<Node> from = new ArrayList<Node>(parents.get(child));
@@ -197,37 +222,51 @@ final class BeliefLayout {
 				double apart = Math.min(16, (box.width - 32.0) / Math.max(1, from.size()));
 				for (int i = 0; i < from.size(); i++) {
 					double tip = box.getCenterX() + (i - (from.size() - 1) / 2.0) * apart;
-					draw(from.get(i), child, tip, to, used);
+					routes.add(new Route(from.get(i), child, to, tip, boxes.get(from.get(i))));
 				}
 			}
 		}
+		for (int row = 1; row < rows.size() - 1; row++) {
+			List<Route> passing = new ArrayList<Route>();
+			for (Route route : routes) {
+				if (rowOf.get(route.parent) < row && row < route.childRow) {
+					passing.add(route);
+				}
+			}
+			pass(rows.get(row), passing);
+		}
+		for (Route route : routes) {
+			double tipY = boxes.get(route.child).y;
+			curve(route.path, route.x, route.y, route.tipX, tipY - 7); // the line ends inside the arrowhead
+			arcs.add(new Arc(route.parent, route.child, route.path, route.tipX, tipY));
+		}
 	}
 
-	private void draw(Node parent, Node child, double tipX, int childRow, Map<Integer, Integer> used) {
-		Rectangle start = boxes.get(parent);
-		int row = 0;
-		while (!rows.get(row).contains(parent)) {
-			row++;
+	/** Leads arcs through the gaps of a row. In a gap, they stand from left to right as they come in, so that they don't cross there. */
+	private void pass(List<Node> row, List<Route> passing) {
+		double top = boxes.get(row.get(0)).y, bottom = top;
+		for (Node node : row) {
+			bottom = Math.max(bottom, boxes.get(node).getMaxY());
 		}
-		double x = start.getCenterX(), y = start.y + start.height, tipY = boxes.get(child).y;
-		Path2D.Double path = new Path2D.Double();
-		path.moveTo(x, y);
-		for (int passed = row + 1; passed < childRow; passed++) {
-			double top = boxes.get(rows.get(passed).get(0)).y, bottom = top;
-			for (Node node : rows.get(passed)) {
-				bottom = Math.max(bottom, boxes.get(node).getMaxY());
+		Map<Integer, List<Route>> gaps = new HashMap<Integer, List<Route>>();
+		for (Route route : passing) {
+			double tipY = boxes.get(route.child).y;
+			double wanted = route.x + (route.tipX - route.x) * (top - route.y) / Math.max(1, tipY - route.y);
+			gaps.computeIfAbsent(nearestGap(row, wanted), gap -> new ArrayList<Route>()).add(route);
+		}
+		for (Map.Entry<Integer, List<Route>> gap : gaps.entrySet()) {
+			List<Route> through = gap.getValue();
+			through.sort(Comparator.<Route>comparingDouble(route -> route.x).thenComparingDouble(route -> route.tipX));
+			double apart = Math.min(APART, (BESIDE - 8.0) / Math.max(1, through.size() - 1));
+			for (int i = 0; i < through.size(); i++) {
+				Route route = through.get(i);
+				double x = gap.getKey() + (i - (through.size() - 1) / 2.0) * apart;
+				curve(route.path, route.x, route.y, x, top);
+				route.path.lineTo(x, bottom);
+				route.x = x;
+				route.y = bottom;
 			}
-			double wanted = x + (tipX - x) * (top - y) / Math.max(1, tipY - y);
-			int gap = nearestGap(rows.get(passed), wanted);
-			int before = used.merge(gap * 1000 + passed, 1, Integer::sum) - 1;
-			double through = gap + APART * ((before + 1) / 2) % (BESIDE / 2 - 2) * (before % 2 == 0 ? 1 : -1);
-			curve(path, x, y, through, top);
-			path.lineTo(through, bottom);
-			x = through;
-			y = bottom;
 		}
-		curve(path, x, y, tipX, tipY - 7); // the line ends inside the arrowhead
-		arcs.add(new Arc(parent, child, path, tipX, tipY));
 	}
 
 	private static void curve(Path2D path, double x, double y, double toX, double toY) {
