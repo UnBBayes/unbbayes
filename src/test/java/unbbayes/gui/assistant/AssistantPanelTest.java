@@ -314,6 +314,29 @@ public class AssistantPanelTest {
 		}
 	}
 
+	/** A model that takes too long to load (#3154) is not called too large: the cause can't be told. */
+	@Test
+	public void aModelSlowToLoadIsSaid() throws Exception {
+		run("new_network", "{'name': 'Flu'}");
+		unbbayes.assistant.Transport slow = (method, url, headers, body, timeoutMs) -> {
+			if (url.endsWith("/api/generate")) {
+				throw new java.net.SocketTimeoutException("Read timed out");
+			}
+			return new unbbayes.assistant.Transport.Response(200, "{\"models\": []}");
+		};
+		for (Locale locale : new Locale[] { Locale.ENGLISH, new Locale("pt", "BR") }) {
+			File settings = folder.newFolder();
+			AssistantSettings.of(Provider.OLLAMA, null).save(settings);
+			AssistantPanel[] made = new AssistantPanel[1];
+			SwingUtilities.invokeAndWait(() -> made[0] = new AssistantPanel(sessionTarget(), settings, slow, locale));
+			SwingUtilities.invokeAndWait(() -> made[0].sendForTest("Hi"));
+			settle(made[0]);
+			String shown = made[0].visibleConversationTextForTest().replaceAll("\\s+", " ");
+			assertTrue(shown, shown.contains(locale == Locale.ENGLISH ? "Ollama took more than 120 seconds to load qwen3:8b."
+					: "o Ollama levou mais de 120 segundos para carregar o qwen3:8b."));
+		}
+	}
+
 	/** Settings that can't be saved say so, not that the conversation can't (#2930). */
 	@Test
 	public void aFailureToSaveTheSettingsNamesTheSettings() throws Exception {

@@ -213,6 +213,26 @@ public class ChatClient {
 		}
 	}
 
+	/**
+	 * Ollama did not finish loading the model within {@link #CHAT_TIMEOUT_MS} (#3154): a large model,
+	 * a slow disk or an Ollama busy with another program, which can't be told apart from here.
+	 */
+	public static class SlowLoadException extends ChatException {
+		private static final long serialVersionUID = 1L;
+		private final String model;
+
+		SlowLoadException(String model) {
+			super("Ollama took more than " + CHAT_TIMEOUT_MS / 1000 + " seconds to load " + model
+					+ ". Try again, or choose a smaller model.", 0, null);
+			this.model = model;
+		}
+
+		/** The model's name. */
+		public String getModel() {
+			return model;
+		}
+	}
+
 	/** The context length to ask for (#3154): one build of a small network used up to 22,422 tokens. */
 	public static final int CONTEXT_NEEDED = 32768;
 
@@ -404,17 +424,14 @@ public class ChatClient {
 		}
 		int context = OllamaApi.loadedContext(ps, model);
 		if (context == 0) {
-			Transport.Response load;
 			try {
-				load = ollama("POST", "/api/generate", new JSONObject().put("model", model).put("stream", false).toString(),
+				ollama("POST", "/api/generate", new JSONObject().put("model", model).put("stream", false).toString(),
 						progress);
 			} catch (ChatException e) {
-				throw isTimeout(e) ? new ModelTooLargeException(model, CONTEXT_NEEDED, 0) : e;
+				throw isTimeout(e) ? new SlowLoadException(model) : e;
 			}
-			if (load.getStatus() >= 400 && OllamaApi.isOutOfMemory(load.getBody())) {
-				throw new ModelTooLargeException(model, CONTEXT_NEEDED, load.getStatus());
-			}
-			// another failure, such as a model that isn't there: the chat request says it
+			// a refusal is not said here: the chat request says that a model isn't there, and one that
+			// doesn't fit with the user's own larger context may still fit with the one it asks for
 			context = Math.max(0, OllamaApi.loadedContext(ollama("GET", "/api/ps", null, progress), model));
 		}
 		if (context < 0) {

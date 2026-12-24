@@ -100,7 +100,8 @@ public class OllamaApiTest {
 	@Test
 	public void saysThatTheModelDoesNotFit() throws Exception {
 		ChatClient client = client(true, null);
-		loaded(0).reply(500, NO_MEMORY); // with Ollama's own choice
+		loaded(0).reply(500, NO_MEMORY); // with Ollama's own choice, which may be the user's larger one ...
+		loaded(0).reply(500, NO_MEMORY); // ... and with the context asked for
 		loaded(4096).reply(500, NO_MEMORY); // with the context asked for
 		loaded(4096).reply(200, "{\"error\": \"failed to allocate compute buffers\"}\n"); // in a stream
 		for (int i = 0; i < 3; i++) {
@@ -138,7 +139,7 @@ public class OllamaApiTest {
 		assertEquals(3, transport.requests.size());
 	}
 
-	/** Out of time, with part of the model outside graphics memory or while loading: too large. Else, just out of time. */
+	/** Out of time, with part of the model outside graphics memory: too large. While loading: slow to load. Else, just out of time. */
 	@Test
 	public void aModelTooSlowForLackOfMemoryIsTooLarge() throws Exception {
 		String ps = "{\"models\": [{\"name\": \"qwen3:8b\", \"context_length\": 32768, \"size\": 100, \"size_vram\": %d}]}";
@@ -156,9 +157,19 @@ public class OllamaApiTest {
 		try {
 			client(true, null).complete(hello(), null);
 			fail("no error");
-		} catch (ChatClient.ModelTooLargeException e) {
-			assertEquals(32768, e.getContext());
+		} catch (ChatClient.SlowLoadException e) {
+			assertEquals("qwen3:8b", e.getModel());
 		}
+	}
+
+	/** The user's own larger context doesn't fit, 32,768 does: the model is used, not called too large. */
+	@Test
+	public void aModelThatFitsWithTheContextItNeedsIsUsed() throws Exception {
+		ChatClient client = client(false, null);
+		loaded(0).reply(500, NO_MEMORY);
+		loaded(0).reply(200, HI);
+		assertEquals("Hi.", client.complete(hello(), null).getText());
+		assertEquals(32768, sent(3).getJSONObject("options").getInt("num_ctx"));
 	}
 
 	/** A model that isn't there is said as before, and isn't taken for a missing address. */
@@ -185,7 +196,8 @@ public class OllamaApiTest {
 		client.complete(hello(), null);
 		client.complete(hello(), null);
 		assertEquals(Arrays.asList("/api/ps", "/api/chat", "/v1/chat/completions", "/v1/chat/completions"), paths());
-		for (String notOllama : new String[] { "{\"error\": \"Unexpected endpoint\"}", "<html>" }) {
+		for (String notOllama : new String[] { "{\"error\": \"Unexpected endpoint\"}", "<html>",
+				"{\"models\": [\"a\"]}" }) {
 			transport.requests.clear();
 			transport.reply(200, notOllama).text("Hi.");
 			client(false, null).complete(hello(), null);

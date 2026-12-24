@@ -55,13 +55,17 @@ final class OllamaApi {
 		if (models == null) {
 			return -1;
 		}
-		for (int i = 0; i < models.length(); i++) {
-			String name = models.getJSONObject(i).optString("name", "");
+		int ret = 0;
+		for (Object each : models) {
+			if (!(each instanceof JSONObject)) {
+				return -1; // another server's list
+			}
+			String name = ((JSONObject) each).optString("name", "");
 			if (name.equals(model) || name.equals(model + ":latest")) {
-				return models.getJSONObject(i).optInt("context_length", 0);
+				ret = ((JSONObject) each).optInt("context_length", 0);
 			}
 		}
-		return 0;
+		return ret;
 	}
 
 	/**

@@ -1390,6 +1390,9 @@ public class AssistantPanel extends JPanel {
 			ChatClient.ModelTooLargeException large = (ChatClient.ModelTooLargeException) e;
 			return text("modelTooLarge", large.getModel(), large.getContext());
 		}
+		if (e instanceof ChatClient.SlowLoadException) {
+			return text("modelSlowToLoad", ((ChatClient.SlowLoadException) e).getModel(), ChatClient.CHAT_TIMEOUT_MS / 1000);
+		}
 		return e.getMessage();
 	}
 
