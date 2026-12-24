@@ -10,6 +10,7 @@ CI or docs are not listed.
 
 - Influence diagrams: an option under which the evidence is impossible says **impossible** instead of an expected utility of 0, and is never marked as the best one (#3490).
 - Influence diagrams: once a decision is made, the options not chosen show a dash instead of an expected utility of 0, and say which option was chosen (#3521).
+- Influence diagrams: a utility that has no connection to the decision is counted. Before, it was left out, and every option could show 0 (#3491).
 - Influence diagrams with several decisions: a utility is no longer left out, and a decision after another open one shows the best expected utility you can still reach with each option. These numbers can change. Options that are equally good are now all in bold (#3531).
 - Saved networks (#1338): the op log and snapshots on PostgreSQL already shipped in 1.0; this adds seeded property tests for replay (a restart from a snapshot equals a full replay, for 25 random histories and four snapshot intervals) and documents the storage format (`docs/developer/web-storage.md`).
 - Operators: the server now has Spring Security and a sign-in switch, `unbbayes.web.auth.mode`, `off` by default, which behaves exactly as before (no cookie, no CSRF check, no new headers). `on` keeps sessions in the database tables of Flyway migration V3 and protects cookie-authenticated state changes with a CSRF token (`__Host-XSRF-TOKEN` cookie, `X-XSRF-TOKEN` header, sent by the editor); it refuses to start without a sign-in provider, the postgres profile or `allowed-origins` (#1351).

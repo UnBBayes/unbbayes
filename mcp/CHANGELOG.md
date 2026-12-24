@@ -21,6 +21,7 @@ on the "Unreleased" heading.
 | Issue | Summary |
 |---|---|
 | 3490 | `expected_utilities` no longer gives 0 to an option under which the evidence is impossible, or names it as the best one. Such an option has `null`, and the decision lists it in `impossible`. |
+| 3491 | `expected_utilities` counts a utility that has no connection to the decision. Before, it was left out, and every option could have 0. |
 | 3531 | `expected_utilities`: in a diagram with several decisions, a utility is no longer left out, and the numbers of a decision after another open one are the best expected utility that can still be reached with each option. These numbers can change. `bestOptions` lists all the options that are equally good; `best` is the first of them. |
 | 736 | A `batch` whose steps come as JSON text, as small models often write them, can no longer save into the read-only examples folder. MCP 1.3.0 has this bug: it checks only steps sent as a list. Such a batch also spaces its new nodes as any other. |
 
