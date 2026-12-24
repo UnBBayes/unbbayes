@@ -135,6 +135,65 @@ These are the numbers of steps 3 to 5 of [the GUI tutorial](influence-diagrams.m
    does in the editor, decides to test, reads the result's probability, enters the result and compares the two
    options of `Drill`.
 
+## The best plan in one call
+
+The program above enters each result itself. `BestPlan.of(net)` does it for you, on a copy: your network and its
+findings do not change, and you do not need to compile it first.
+
+```java title="BestPlanExample.java"
+import java.io.File;
+import java.util.Arrays;
+
+import unbbayes.io.NetIO;
+import unbbayes.prs.bn.ProbabilisticNetwork;
+import unbbayes.prs.id.BestPlan;
+
+/** Prints what follows from the best choice of the first open decision. */
+public class BestPlanExample {
+
+    public static void main(String[] args) throws Exception {
+        ProbabilisticNetwork net = (ProbabilisticNetwork) new NetIO().load(new File(args[0]));
+        for (BestPlan.Entry entry : BestPlan.of(net).getEntries()) {
+            System.out.println(entry.getNode().getName() + ": " + entry.getStatus()
+                    + ", assumes " + entry.getAssumedChoices());
+            if (entry.getStatus() == BestPlan.Status.BEST_FOR_EACH_RESULT) {
+                for (BestPlan.Result result : entry.getResults()) {
+                    System.out.println("  " + result.getGiven() + ": best " + result.getBest());
+                }
+            } else {
+                System.out.println("  " + Arrays.toString(rounded(entry.getValues())) + " " + entry.getBest());
+            }
+        }
+    }
+
+    private static double[] rounded(double[] values) {
+        for (int i = 0; i < values.length; i++) {
+            values[i] = Math.round(values[i] * 100) / 100.0;
+        }
+        return values;
+    }
+}
+```
+
+Run it the same way, with `examples/bn/net/oil-wildcatter.net`:
+
+```text title="Output"
+Test: EXPECTED_UTILITIES, assumes {}
+  [22.5, 20.0] [yes]
+Seismic: PROBABILITIES, assumes {Test=yes}
+  [0.24, 0.35, 0.41] []
+Drill: BEST_FOR_EACH_RESULT, assumes {Test=yes}
+  {Seismic=closed}: best [yes]
+  {Seismic=open}: best [yes]
+  {Seismic=diffuse}: best [no]
+```
+
+- `Seismic` has its probabilities *if she tests*, and `getAssumedChoices()` says so.
+- `Drill` has its best choice for each result of `Seismic`. A result with probability 0 is left out.
+- Only the next decision is filled in. The decisions after it are `DECIDE_FIRST`, and `getDecision()` says which
+  decision to make first.
+- If two choices are equally good, `getBest()` has both, and what follows is a `TIE`, without numbers.
+
 ## Next steps
 
 - [Using UnBBayes as API](../wiki/using-unbbayes-as-api.md): open, edit and save networks from Java.

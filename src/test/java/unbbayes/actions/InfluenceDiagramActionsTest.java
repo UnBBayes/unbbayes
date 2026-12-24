@@ -83,6 +83,63 @@ public class InfluenceDiagramActionsTest extends ActionTestSupport {
 		}
 	}
 
+	/** What comes after an open decision follows the best plan (#627), for every client of the action layer. */
+	@Test
+	public void bestPlanWhileADecisionIsOpen() {
+		buildOilWildcatter();
+		JSONObject data = ok("expected_utilities", null);
+		JSONObject plan = data.getJSONObject("bestPlan");
+		assertEquals("Test", plan.getString("firstOpenDecision"));
+		JSONObject byName = new JSONObject();
+		for (int i = 0; i < plan.getJSONArray("nodes").length(); i++) {
+			JSONObject node = plan.getJSONArray("nodes").getJSONObject(i);
+			byName.put(node.getString("node"), node);
+		}
+		assertEquals("[\"yes\"]", byName.getJSONObject("Test").getJSONArray("best").toString());
+		JSONObject seismic = byName.getJSONObject("Seismic");
+		assertEquals("probabilities", seismic.getString("status"));
+		assertEquals(0.24, seismic.getJSONArray("probabilities").getDouble(0), 1e-5);
+		assertEquals("yes", seismic.getJSONObject("assumes").getString("Test"));
+		JSONObject drill = byName.getJSONObject("Drill");
+		assertEquals("best_for_each_result", drill.getString("status"));
+		JSONObject diffuse = drill.getJSONArray("results").getJSONObject(2);
+		assertEquals("diffuse", diffuse.getJSONObject("given").getString("Seismic"));
+		assertEquals("[\"no\"]", diffuse.getJSONArray("best").toString());
+		assertEquals(-10, diffuse.getJSONArray("expectedUtilities").getDouble(1), 1e-3);
+
+		data = ok("expected_utilities", "{'evidence': {'Test': 'yes', 'Seismic': 'diffuse', 'Drill': 'no'}}");
+		assertTrue("no decision is open", data.isNull("bestPlan"));
+	}
+
+	/** The plan starts from the evidence that the other numbers use (review of #3044). */
+	@Test
+	public void bestPlanWithUncertainEvidence() {
+		buildOilWildcatter();
+		ok("compile", null);
+		String[] evidence = { "{'Oil': {'likelihood': [0.8, 0.5, 0.2]}}", "{'Oil': {'soft': [0.2, 0.3, 0.5]}}" };
+		double[][] test = { { -4.152542, 0 }, { 91, 101 } };
+		for (int i = 0; i < evidence.length; i++) {
+			JSONObject data = ok("expected_utilities", "{'evidence': " + evidence[i] + "}");
+			JSONArray usual = data.getJSONArray("decisions").getJSONObject(0).getJSONArray("expectedUtilities");
+			JSONObject first = data.getJSONObject("bestPlan").getJSONArray("nodes").getJSONObject(0);
+			assertEquals("Test", first.getString("node"));
+			for (int option = 0; option < 2; option++) {
+				assertEquals(evidence[i], test[i][option], usual.getDouble(option), 1e-2);
+				assertEquals(evidence[i], test[i][option],
+						first.getJSONArray("expectedUtilities").getDouble(option), 1e-2);
+			}
+		}
+	}
+
+	/** Conditional likelihood needs virtual nodes, which influence diagrams don't have: refused, with no numbers (the message is #3049's). */
+	@Test
+	public void conditionalEvidenceIsRefused() {
+		buildOilWildcatter();
+		fails(ActionException.IMPOSSIBLE_EVIDENCE, "expected_utilities", "{'evidence': {'Test': 'yes', 'Seismic': {'conditional': ["
+				+ "{'given': {'Oil': 'dry'}, 'weights': [0.8, 0.5, 0.2]}, {'given': {'Oil': 'wet'}, 'weights': [0.1, 0.9, 0.3]},"
+				+ "{'given': {'Oil': 'soaking'}, 'weights': [0.4, 0.4, 0.7]}]}}}");
+	}
+
 	@Test
 	public void addsDecisionAndUtilityNodes() {
 		ok("new_network", "{'name': 'N'}");

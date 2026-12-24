@@ -14,7 +14,7 @@ count (Monte Carlo 1.1.3 -> 1.2.3), two steps from what core v4.49.0 shipped. ``
   ``learning-v1.15.0`` or ``plugins-v4.49.0-p1``: a release commit gives each module it releases a final version
   (a release on its own, as Learning 1.15.0 after core 4.49.0);
 - its version in a ``pom.xml`` that is final on a cut release branch, ``release/<x.y.z>`` or
-  ``release/<component>-<x.y.z>``, tagged or not (#2849). From the cut on, the branch owns that version, so main can
+  ``release/<component>-<x.y.z>`` or ``release/plugins-<x.y.z>-p<n>``, tagged or not (#2849). From the cut on, the branch owns that version, so main can
   take the next one before the tag. The list of branches is ``set_versions.cut_branches``, the one
   ``--check-frozen-pr`` freezes notes with. A ``-SNAPSHOT`` pom there doesn't count.
 
@@ -27,6 +27,20 @@ or ``(x+1).0.0``. A skip (1.1.3 -> 1.2.3) or a step back fails. A component with
 checked. Lines whose version is not ``x.y.z`` (``@core``) are not checked.
 
     python3 tools/release/check_version_steps.py              # from anywhere in a checkout with the tags fetched
+    python3 tools/release/check_version_steps.py --branch release/web-1.1.0   # a product's release branch (also read from GitHub's base/ref env)
+
+**Product release branches.** A branch ``release/<product>-<version>`` (``release/web-1.1.0``) is cut for one product and
+can predate the core release that came after it, so its versions.txt looks like a step back for every component that
+is not the product's own (#2526). On such a branch only the product's own components are checked: ``web``, ``mcp``,
+``python``, ``docs`` and ``rest`` have none in versions.txt (nothing to check), ``learning`` has ``unbbayes.learning*``,
+``plugins`` has every plug-in (everything but core). A branch that is not of that form (``release/4.50.0``, a pull
+request into main) and a product not listed here get the full check. The branch is the pull request's base branch or the pushed one,
+never the pull request's head (a forward merge from the product branch into main gets the full check).
+
+**Core release branches.** On ``release/<x.y.z>``, in a pull request into it and on its tag, every component is checked,
+but a plug-in may also be at an older released number: the branch carries the plug-ins published when it was cut, and
+one may be released again before the core is (#2856). The number must be one that was really released, the core's own
+line gets no exception, and each case is printed.
 
 Needs the release tags and ``release/*`` branches locally; CI fetches them at depth 1 (``checks.yml``, step ``version-steps``). Exits 1 with
 one line per wrong component, 0 otherwise. Only the standard library.
@@ -51,6 +65,47 @@ SEMVER = re.compile(r"^(\d+)\.(\d+)\.(\d+)$")
 CORE_TAG = re.compile(r"^v(\d+\.\d+\.\d+)$")
 #: a final tag of anything: <prefix->v<x.y.z>, optionally -p<n> (the plug-ins team) or .<n> (docs); no rc, alpha, beta
 FINAL_TAG = re.compile(r"^(?:[a-z][a-z0-9-]*-)?v\d+\.\d+\.\d+(?:-p\d+|\.\d+)?$")
+
+
+#: release/<product>-<version>: the product is a lower-case word, then a dash and a version that starts with a digit
+PRODUCT_BRANCH = re.compile(r"^release/([a-z][a-z0-9]*)-\d")
+#: product -> predicate on a versions.txt component name; a product not in this table is checked in full (fail safe)
+PRODUCT_COMPONENTS = {
+    "web": lambda name: False,
+    "mcp": lambda name: False,
+    "python": lambda name: False,
+    "docs": lambda name: False,
+    "rest": lambda name: False,
+    "learning": lambda name: name.startswith("unbbayes.learning"),
+    "plugins": lambda name: name not in ("unbbayes", "unbbayes.modules"),
+}
+
+
+def branch_scope(branches) -> "callable | None":
+    """The predicate that keeps a product's own components, from the first of ``branches`` that is a product release branch; None means check everything."""
+    for b in branches:
+        m = PRODUCT_BRANCH.match(b or "")
+        if m and m[1] in PRODUCT_COMPONENTS:
+            return PRODUCT_COMPONENTS[m[1]]
+    return None
+
+
+def run_branches(argv, env) -> list[str]:
+    """The branches this run may be about, the first that is not empty being the one: ``--branch``, then the pull request's base branch, then the pushed
+    branch or tag. Never the pull request's head branch."""
+    named = [argv[i + 1] for i, a in enumerate(argv) if a == "--branch" and i + 1 < len(argv)]
+    return [b for b in named + [env.get(k, "") for k in ("GITHUB_BASE_REF", "GITHUB_REF_NAME")] if b]
+
+
+def carries_plugins(argv, env) -> bool:
+    """True when this run is about a core release branch or tag, which may carry an older released plug-in (#2856)."""
+    return set_versions.is_core_release(next(iter(run_branches(argv, env)), None))
+
+
+def scope_from(argv, env) -> "callable | None":
+    """The scope of this run: from ``--branch``, then the pull request's base branch, then the pushed branch. Never the pull request's head branch: a forward
+    merge from release/web-1.1.0 into main has that head, and must still get core's full check (Uber TL on #2527)."""
+    return branch_scope(run_branches(argv, env))
 
 
 def parse(version: str) -> tuple[int, int, int] | None:
@@ -102,6 +157,19 @@ def merge_released(*sources: dict[str, str]) -> dict[str, tuple[int, int, int]]:
     return best
 
 
+def carried_versions(current: dict[str, str], released: dict[str, tuple[int, int, int]],
+                     sources: list[dict[str, str]]) -> dict[str, str]:
+    """The plug-ins of ``current`` at an older version than ``released`` that one of ``sources`` did release: what a
+    core release branch may carry (#2856). Never the core itself."""
+    out = {}
+    for name, version in current.items():
+        nxt = parse(version)
+        if (name != set_versions.CORE and nxt is not None and name in released and nxt < released[name]
+                and any(source.get(name) == version for source in sources)):
+            out[name] = version
+    return out
+
+
 # ---- git ---------------------------------------------------------------------------------------------------------
 
 def git(*args: str) -> str:
@@ -151,8 +219,8 @@ def final_pom_versions(ref: str) -> dict[str, str]:
     return out
 
 
-def released_versions() -> tuple[str, dict[str, tuple[int, int, int]]]:
-    """The last core tag and every component's released number (see the module docstring)."""
+def released_sources() -> tuple[str, list[dict[str, str]]]:
+    """The last core tag, and the versions each tag and cut branch released (see the module docstring)."""
     base = last_core_tag()
     if base is None:
         raise SystemExit("check_version_steps: no final core tag v<x.y.z> here; fetch the tags first")
@@ -160,16 +228,31 @@ def released_versions() -> tuple[str, dict[str, tuple[int, int, int]]]:
     sources += [final_pom_versions(t) for t in tags_since(base)]
     # a cut branch owns its version from the cut on, before its tag (#2849)
     sources += [final_pom_versions(ref) for ref, _ in set_versions.cut_branches(ROOT)]
+    return base, sources
+
+
+def released_versions() -> tuple[str, dict[str, tuple[int, int, int]]]:
+    """The last core tag and every component's released number: the highest among ``released_sources``."""
+    base, sources = released_sources()
     return base, merge_released(*sources)
 
 
-def main() -> int:
-    base, released = released_versions()
+def main(argv=None) -> int:
+    import os
+    argv = sys.argv[1:] if argv is None else argv
+    scope = scope_from(argv, os.environ)
+    base, sources = released_sources()
+    released = merge_released(*sources)
     current = read_versions((ROOT / VERSIONS).read_text(encoding="utf-8"))
-    bad = wrong_steps(current, released)
+    if scope is not None:
+        current = {n: v for n, v in current.items() if scope(n)}
+    carried = carried_versions(current, released, sources) if carries_plugins(argv, os.environ) else {}
+    for name, version in carried.items():
+        print(f"note: {name}: this core release carries {version}; {'.'.join(map(str, released[name]))} is newer (#2856)")
+    bad = wrong_steps({n: v for n, v in current.items() if n not in carried}, released)
     for line in bad:
         print(f"::error file={VERSIONS}::{line}")
-    print(f"version-steps: {len(current)} components against {base}, the final tags since and the cut release branches; "
+    print(f"version-steps: {len(current)} components{' of the release branch product' if scope is not None else ''} against {base}, the final tags since and the cut release branches; "
           f"{'all one step or unchanged' if not bad else f'{len(bad)} wrong'}")
     return 1 if bad else 0
 

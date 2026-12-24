@@ -1,0 +1,30 @@
+# The published ZIP of each plug-in in plugins.tsv: one list for the whole repository. The desktop app's release build
+# downloads the supported ones from here (tools/release/desktop/plugins.py, #2964), and the release page check reads it (#2943).
+# After a plug-in is published, change its line; the Core tag that the desktop app is built from comes after that.
+# artifactId	version	release tag	SHA-256 of <artifactId>-<version>-dist.zip on that release
+unbbayes.datamining	1.3.1	plugins-v4.50.0-p3	126c67ca335a1965fd7a59280bb55124a091336e6900dab75186245ae3f521c7
+unbbayes.gui.mebn.ontology.protege	1.2.15	plugins-v4.50.0-p3	46fe526c7d3b29ee68e548f08e1e31fd583e397095ac9f35c424745bd928cc7f
+unbbayes.gui.mebn.prowl2rl	1.0.11	plugins-v4.50.0-p3	568f6422aea0798801e69f405a8df55e9bf716d8f35f63a6cba0d97bb631bf9d
+unbbayes.learning	1.17.0	learning-v1.17.0	1ab5dbc4c7762f0fd2565686de152790f737e6ae063fdbf238b486fc1592c4bb
+unbbayes.learning.incrementalLearning	1.3.1	learning-v1.17.0	8d8f6f3f51b9c6d515e278864f20bdc2de0718b965f3aac816e1cf6c61f1c930
+unbbayes.metaphor	1.3.1	plugins-v4.50.0-p3	8b9c6a39c1dc5f19045b8bb2e01ae1af2376448faafb24c757a63f3c8b227d5c
+unbbayes.metaphor.afin	1.3.1	plugins-v4.50.0-p3	bbcf8b0e618526db8fe23514087a7026b1f020293297734c4313b801ebaa2545
+unbbayes.model.umpst	1.2.2	plugins-v4.50.0-p3	87309f5d2c8f746ecaf57447ee2180f4c68ccabe8ae8926758fb482ddb60dc2f
+unbbayes.oobn.resources.ja	1.1.2	plugins-v4.50.0-p3	0939d88136fad4ff87f09a490bf8ede69a21ebcf4edc87ad321d5d23f902c0d7
+unbbayes.prs.bn.incrementalJT	1.0.5	v4.49.0	b4410eb8f54f45c62f6c83103298bbfc32de37c82c8675f8eb73e212fa8ccca0
+unbbayes.prs.bn.inference.extension.JunctionTreeLPEAlgorithm	2.0.5	plugins-v4.50.0-p3	b19e8f8781226cea8ba0b4c05ed477df4985cb944d8d10888f1ca2307498f314
+unbbayes.prs.bn.inference.extension.NoisyMax	0.2.1	plugins-v4.50.0-p3	b98ae6ad3aee28f99860bb75248b02f7c48779cbf887f7b408911bc39c07dd17
+unbbayes.prs.mebn	1.23.1	mebn-v1.23.1	ccc6e70d7431466f45a0b723d5102969d104f0af6c7b284a6ffc66ee3398e962
+unbbayes.prs.mebn.ontology.prowl2.textmode	1.1.1	plugins-v4.50.0-p3	dfc9a2366698e4878c0e319a4d35b84c9cd5720822fdec517a06f4c0a3274995
+unbbayes.prs.mebn.simulation.sampling.GibbsSampling	0.1.6	plugins-v4.50.0-p3	698766c0bd32cc6c694af14e4d734de22ed55684029f06c7dc5e8d032e6b2abd
+unbbayes.prs.mebn.ssbn.noisymax	0.0.6	plugins-v4.50.0-p3	8a53c02cad98a8705e139dbdea3f83170bbd033dd2eaf59799a7b2ea9377d4d7
+unbbayes.prs.medg	0.1.1	plugins-v4.50.0-p3	528926b74003d700115cdf3012ef01b4aa1cb0fb81fefb759c58af473d1cdcbb
+unbbayes.prs.mln	1.0.7	plugins-v4.49.0-p2	ad6b10e91157d0aea36f5e67b3cfa21ad2ac68e2b08e40bce62e34a179735f57
+unbbayes.prs.msbn	1.2.1	plugins-v4.50.0-p3	604f1400a2d516d992e29b35f54a9acd9ce337bfdeeb8ea4457d11c49af17598
+unbbayes.prs.oobn	1.4.1	plugins-v4.50.0-p3	b0aa2a951bfff9d927561ff767a60637615c6fea62f6c355f5efd232ffe0d830
+unbbayes.prs.prm	0.2.1	plugins-v4.50.0-p3	52f68c5a7aafc26402bab04506690559d399f25b7a758bac545b0832da99031c
+unbbayes.prs.prm2	0.3.1	plugins-v4.50.0-p3	b2c492d24d39af42380a19f7c27c4bd2d276ce063b10bacf3f61c5b41d1ba3dd
+unbbayes.prs.sbn.plugin	0.2.1	plugins-v4.50.0-p3	f86ed51d6fb3aaeadca05f6b2f17ed3200857b59e37655d80cd0c747f7fae949
+unbbayes.simulation.likelihoodweighting.inference	1.3.1	plugins-v4.50.0-p3	5e06a81959909dab26fc5d6206a219a05695e387259132d1c8b88f1f99dde0b3
+unbbayes.simulation.montecarlo.sampling	1.2.1	plugins-v4.50.0-p3	6c27e5904daa69ab381d375a82e44250cb20fce1ce0bfc6481888dbc832b2adf
+unbbayes.simulation.sampling.GibbsSampling	1.4.1	plugins-v4.50.0-p3	e20f5bb6e9c6b07b7a4083d98aaea5a025a84f3bd95780ce387494f91897dff8

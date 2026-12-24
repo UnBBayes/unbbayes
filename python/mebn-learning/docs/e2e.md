@@ -24,11 +24,11 @@ Then open `vi-run/report.md`, or open `vi-run/learned/learned.ubf` in the UnBBay
 
 | step | what | writes |
 |---|---|---|
-| copy | copies the MTheory as `original.ubf`, with its `.owl` (and `.plm` if there is one). Only the line that names the OWL file changes. | `original.*` |
+| copy | copies the MTheory as `original.ubf`, with its `.owl` (and `.plm` if there is one, only for you to load in the GUI: neither the sampler nor the questions read it, #2886). Only the line that names the OWL file changes. | `original.*` |
 | sample | samples one world of tables from `original.ubf` with the seed (`SampleTables`, [sampling.md](sampling.md)) | `data/` |
 | import | reads the tables into the learner's data folder (`mebn-learning import`) | `learned/data/` |
 | learn | learns a theory (`mebn-learning learn`), by default with only the `VALUE` and `ANY` aggregators, whose families export as exact tables | `learned/theory.json`, `learned/report.md` |
-| export | writes the theory as an MTheory the GUI opens (`mebn-learning export`) | `learned/learned.ubf` (+ `.owl`, `.repository`), `learned/export-report.json` |
+| export | writes the theory as an MTheory the GUI opens (`mebn-learning export`) | `learned/learned.ubf` (+ `.owl`), `learned/export-report.json` |
 | record | names the learned parts in the original's names, chooses the questions, records the run | `mapping.json`, `queries.json`, `run.json` |
 | compare | compares the learned MTheory with the original (`mebn-learning compare`, [comparison-report.md](comparison-report.md)) | `report.json`, `report.md` |
 
@@ -37,7 +37,7 @@ The run folder is the one [comparison-report.md](comparison-report.md) describes
 
 ## The same seed gives the same files
 
-Every file in the run folder except `cost.json` and `logs/` is determined by the MTheory, the population, the seed and
+Every file in the run folder except `cost.json`, `events.jsonl` and `logs/` is determined by the MTheory, the population, the seed and
 the options. Nothing else goes into them: no time, date, path, host or memory. A second run with the same inputs writes
 the same bytes, and `report.json` names the sha256 of each input. The times and peak memory of each step are in `cost.json` (the peaks are `null` on Windows, which has no `resource` module). The sampler's
 own record of time and heap moves there from `data/`, because `data/` is hashed into the report.
@@ -54,8 +54,9 @@ own record of time and heap moves there from `data/`, because `data/` is hashed 
 | `--aggregators` | `VALUE,ANY` | the aggregators the learner may use. `MODE` has no exact form in UnBBayes ([aggregators.md](aggregators.md)) |
 | `--no-queries` | off | leave out part (c) of the report, the questions |
 | `--max-queries` | 10 | at most this many questions (each starts two JVMs) |
-| `--max-cells`, `--timeout-ms` | none | limits on each question (`HeadlessMebnCli`) |
+| `--max-cells`, `--timeout-ms` | none | limits on each question |
 | `--classpath`, `--java` | as `export` | the Java side |
+| `--progress json` | `none` | also write the progress events to standard error ([events.md](events.md)); they are always saved in `events.jsonl` |
 
 ## What the files say
 
@@ -81,9 +82,10 @@ own record of time and heap moves there from `data/`, because `data/` is hashed 
 | code | when |
 |---|---|
 | 0 | the report was written, whatever it found; a question that fails is data in the report |
-| 2 | an input is missing or unreadable, the output folder is not empty, or there is no Java side |
-| 3 | the run folder could not be written |
+| 2 | an input is missing or unreadable, the output folder is not empty, there is no Java side, or no Java that starts |
+| 3 | a file of the run could not be written, or read back |
 | 4 | a step failed: the message names the step and its log, with the log's last lines |
+| 130 | the run was cancelled (Ctrl+C); the run folder keeps what was finished |
 
 On success it prints one line to standard output, and errors go to standard error. The arcs counted are the original's; a question failed when either model answered with an error:
 
@@ -100,4 +102,4 @@ wrote vi-run/report.md: 6 arcs compared (0 in both, 0 by another path, 6 missing
   relations to be translated to the learned model as well.
 - **The size of the population.** The sampler grounds the whole MTheory on it, and the questions build an SSBN with all
   of its entities. On Vehicle Identification, a population of 10 regions, 60 objects and 2 time steps samples in about
-  4 s, but each question on the original takes up to 20 s.
+  2 s, and each question takes about 2 s on each model.

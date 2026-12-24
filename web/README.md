@@ -77,8 +77,8 @@ issue #525). Phase 1, the service, is tracked in #715.
     release so far behaves. `on` signs people in with Google, GitHub or any OpenID Connect provider, keeps accounts and
     sessions in the database (postgres profile), and adds CSRF protection for signing in and for state changes that a
     `__Host-ubb_*` cookie authenticates (the editor echoes the `__Host-XSRF-TOKEN` cookie in `X-XSRF-TOKEN`; a request with
-    `Authorization: Bearer` ignores cookies and needs no token). Leave it off on a public server for now: who may open which
-    network comes with #1349. It fails to start unless it has:
+    `Authorization: Bearer` ignores cookies and needs no token). Leave it off on a public server for now: sharing (#1349),
+    and the editor's notice that a sign-in ended (#3075), are still to come. It fails to start unless it has:
     - `unbbayes.web.auth.base-url`, the server's public address, for example `https://web.example.org`;
     - a provider: `unbbayes.web.auth.google.client-id` and `client-secret`, the same under `github`, or
       `unbbayes.web.auth.oidc.<id>.issuer-uri`, `client-id`, `client-secret` and optionally `name`. Register
@@ -87,7 +87,32 @@ issue #525). Phase 1, the service, is tracked in #715.
       `UNBBAYES_WEB_AUTH_OIDC_<ID>_CLIENTSECRET` (no hyphen, no underscore) for the others;
     - a database, and `allowed-origins` unless it listens on this computer only.
     `POST /auth/login/<provider>` starts a sign-in, `POST /auth/logout` ends it, and `GET /api/account` says who is signed
-    in. Behind a proxy that ends TLS, set `unbbayes.web.trust-proxy=true`; do not set `server.forward-headers-strategy`.
+    in. `POST /account/link/<provider>` adds a provider to the account; `PATCH /api/account`,
+    `DELETE /api/account/identities/<provider>` and `POST /api/account/sign-out-everywhere` change it. These are the
+    editor's own calls, not part of the public API. The editor shows its sign-in button, account menu and `/account` page
+    only when `/api/info` says `signIn: true`. Behind a proxy that ends TLS, set `unbbayes.web.trust-proxy=true`; do not set `server.forward-headers-strategy`.
+
+    **Who may open a network** (#1349, `unbbayes.web.access.Authorizer`), with sign-in `on`:
+
+    | | made before accounts (`legacy`) | made by a guest (`guest`) | made by a signed-in person (`private`) |
+    |---|---|---|---|
+    | open, query, export, edit | anyone with its id | the browser that made it, in the editor only | its owner |
+    | rename, delete, restore | whoever sends its `X-Owner-Token` | the same browser, with no token | its owner, with no token |
+
+    Anyone else gets `404 unknown_network`, exactly as for an id that does not exist; a WebSocket is closed with 4401
+    (not signed in) or 4403 (signed in). Signing out closes the editors that sign-in opened, with 4401; a session that
+    expires closes them within the hour. A visitor who creates or
+    imports a network in the editor becomes a guest, with smaller limits and a cookie that opens it again (#1348,
+    `docs/developer/web-limits.md`); under `/api/v1`, and for a script without cookies, both answer `401 login_required`.
+    `GET /api/networks` lists the caller's own networks only. A network made over MCP belongs to nobody: only
+    the operator's token edits it, and its `ownerToken` lets its holder read it. Over the WebSocket, `new_network` and
+    `create_network` are refused (`not_allowed`): they would replace the whole network.
+    `POST /api/v1/networks/{id}/claim` with `X-Owner-Token` makes an older network, or one made over MCP, the signed-in
+    caller's own: its link then stops working for everyone else, and editors they have open are closed.
+
+    Turning sign-in `off` again opens none of these networks (#2968): with nobody signed in, a private one is `404
+    unknown_network` for everyone but the operator's token, and no list shows it, until sign-in is on again. Never go back
+    to a server version from before #2968 instead: it would open them all.
 
     **Actions** (#1465): `POST /api/v1/networks/{id}/actions/{action}` runs any action of the action
     layer (the MCP tools' names and arguments; `GET /api/v1/actions` lists them). Read-only actions take
@@ -130,7 +155,7 @@ issue #525). Phase 1, the service, is tracked in #715.
     | `GET /api/networks/{id}/export?format=net\|net.gz\|xml\|dne` | download it; `X-Network-Version` says which version |
     | `DELETE /api/networks/{id}` (header `X-Owner-Token`) | delete it: `204`; `403 not_owner` without the token that creating or importing it returned (`ownerToken`, shown once), `403 example_copy` for an example's unedited copy, `410` if deleted already, `404` if unknown. Open editors are closed with code 4410. The delete is soft: see restore (#1261, #1283). `unbbayes.web.allow-delete=false` turns deleting off (`403 deletes_disabled`); deletes are rate-limited per client like creations (`429`) |
     | `POST /api/networks/{id}/restore` (header `X-Owner-Token`) | bring a deleted network back as it was, within `unbbayes.web.delete.retention` (default 7 days; then the purge removes it for good): `200`, `403 not_owner`, `409 not_deleted`, `404` once purged. A deleted network's other URLs answer `410 deleted_network` (#1283) |
-  - `ws://host/ws/networks/{id}?since=v&author=a` is the editing protocol
+  - `ws://host/ws/networks/{id}?since=v&author=a` is the editing protocol (with sign-in `on` the server sets the author and ignores `author`)
     (`unbbayes.web.editing.EditingHandler`): send `{type: "op", clientOpId, baseVersion, action,
     args}`, get `accepted` / `rejected` / `busy`. A client joining with `since` 0 first gets the network's
     whole `state`; other clients' accepted ops arrive as `op`, and
@@ -168,6 +193,11 @@ cd web/server && mvn -B -q -DskipTests -Pclient package && cd ../client
 npx playwright install chromium     # once
 npm run e2e
 ```
+
+`npm run e2e-auth` runs the sign-in flows against a small provider on this computer (`e2e-auth/provider.mjs`; Google and
+GitHub are never contacted). It needs an empty PostgreSQL: `playwright.auth.config.ts` says how to start one. Set
+`UB_AUTH_SHOTS` to a folder to get a screenshot of each step.
+A second copy of the service runs on the same database with sign-in off, to make networks from before accounts.
 
 ### MCP for agents (#851)
 

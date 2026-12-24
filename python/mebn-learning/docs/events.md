@@ -1,0 +1,59 @@
+# Progress events
+
+`mebn-learning e2e` tells another program how far it is, one JSON object a line. The MEBN Learning window will read
+them ([#3017](https://github.com/UnBBayes/unbbayes/issues/3017)); any other program can too.
+
+- **While it runs:** with `--progress json`, on standard error. Without it, nothing is shown.
+- **Afterwards:** in `events.jsonl` in the run folder, always. A run that is refused before its folder exists leaves none.
+
+```json
+{"v": 1, "event": "step", "step": "learn", "state": "running"}
+{"v": 1, "event": "step", "step": "learn", "state": "done", "seconds": 0.01, "detail": {"arcs": 6}}
+{"v": 1, "event": "step", "step": "compare", "state": "running", "detail": {"question": 3, "of": 5}}
+{"v": 1, "event": "run", "state": "failed", "step": "check", "exit": 2, "reason": "java-not-found"}
+```
+
+Standard error also has the program's messages for people. A line that isn't a JSON object with `"v": 1` is one of them.
+
+## The steps
+
+Each step gives `running`, then `done` with its `seconds`. A step that can say how far it is gives `running` again, with
+a `detail`. `detail` may gain fields, so ignore the ones you don't know.
+
+| step | `detail` when done |
+|---|---|
+| `check` (the inputs and Java) | – |
+| `copy` | – |
+| `sample` | `ground_nodes`, `sampled_nodes` |
+| `import` | `tables`, `rows`, `columns` |
+| `learn` | `arcs` |
+| `export` | – |
+| `record` | – |
+| `compare` | `recovered` arcs, `of` the original's arcs that can be learned. While it runs: `question`, `of` |
+
+## The last event
+
+| `state` | also has |
+|---|---|
+| `done` | – |
+| `failed` | `step`, `exit` (the exit code) and `reason` |
+| `cancelled` | `step`, the one it stopped in |
+
+| `reason` | when |
+|---|---|
+| `java-not-found` | there is no Java on the `PATH`, `--java` names none, or what is there doesn't start |
+| `java-side-missing` | the bridge jar is missing or damaged: run `mebn-learning setup-java` |
+| `bad-input` | an input is missing or can't be read, or the run folder isn't empty |
+| `cannot-write` | a file of the run can't be written, or can't be read back |
+| `step-failed` | the step failed; if it is a Java step, its log is in `logs/` |
+| `unexpected-error` | a defect in the program; the exit code is 1 |
+
+The events hold no path and no message, because a run folder is made to be shared.
+
+## Cancelling
+
+Ctrl+C, or a request to end the process (`SIGTERM`), stops the run and the Java it started. The exit code is 130, and the
+run folder keeps what was finished.
+
+**A run with no last event was killed.** That is always so on Windows when another program ends it, because Windows has no
+such request.

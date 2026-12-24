@@ -16,7 +16,8 @@
 #      clean, every extension class loads);
 #   2. unbbayes.docs.FirstNetworkPageTest: the numbers of the first tutorial (English and Portuguese pages) from the
 #      app's code;
-#   3. check-launcher.sh: the packaged launcher users double-click, its .cfg and a headless run (#2546).
+#   3. unbbayes.tools.UbfRoundTripCheck: MEBN's standard UBF reader opens and saves one of the app's own examples (#2974);
+#   4. check-launcher.sh: the packaged launcher users double-click, its .cfg and a headless run (#2546).
 # Any failure exits 1.
 set -eu
 
@@ -101,6 +102,14 @@ echo "smoke-test.sh: the first tutorial (FirstNetworkPageTest)"
 "$java" -Djava.awt.headless=true -Dbasedir="$(native "$repo")" -cp "$cp" org.junit.runner.JUnitCore \
 	unbbayes.docs.FirstNetworkPageTest || die "the first tutorial's numbers do not check"
 
-# 3. the packaged launcher, still with no system Java
+# 3. a MEBN file with the standard reader, which comes inside the MEBN plug-in's ZIP as a plug-in of its own
+# MEBN's own example: the PR-OWL 2 plug-ins have files of the same name in a later format, which this reader refuses
+ubf=$(find "$home/plugins"/unbbayes.prs.mebn-[0-9]*/examples -name VehicleIdentification.ubf -type f)
+[ -f "$ubf" ] || die "not exactly one VehicleIdentification.ubf in the MEBN plug-in's examples: $ubf"
+echo "smoke-test.sh: opening and saving a MEBN file (UbfRoundTripCheck)"
+"$java" -Djava.awt.headless=true -Dunbbayes.home="$(native "$home")" -cp "$cp" unbbayes.tools.UbfRoundTripCheck \
+	"$(native "$ubf")" || die "MEBN's standard UBF reader does not work"
+
+# 4. the packaged launcher, still with no system Java
 "$here/check-launcher.sh" "$app_root" "$repo/examples/bn/net/asia.net" || die "the packaged launcher does not work"
 echo "smoke-test.sh: OK"

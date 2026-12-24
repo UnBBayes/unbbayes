@@ -1,5 +1,6 @@
 """Tests of set_versions.py (#475). Run: python3 -m unittest discover tools/release"""
 
+import contextlib
 import io
 import re
 import subprocess
@@ -661,6 +662,62 @@ class ShippedNotesTest(unittest.TestCase):
         self.assertEqual(3, len(sv.assets_since(rows, None)))
         self.assertEqual(3, len(sv.assets_since(rows, "v9.0.0")))  # an unknown baseline keeps everything
 
+    def test_a_release_is_not_asked_for_a_newer_published_version(self):
+        # #2856, #3065: the release carries 0.2.0, and 0.2.1 was published on its own before the release's tag
+        records = sv.shipped_module_versions([("sbn-v0.2.1", "unbbayes.prs.sbn.plugin-0.2.1-dist.zip")])
+        versions, skipped = {"unbbayes.prs.sbn.plugin": "0.2.0"}, []
+        self.assertEqual([], sv.missing_notes_sections(self.root, versions, records, True, skipped))
+        self.assertEqual(1, len(skipped))
+        self.assertIn("unbbayes.prs.sbn.plugin 0.2.1 (shipped in sbn-v0.2.1) needs no section", skipped[0])
+        # not on a release: still asked for
+        self.assertEqual(1, len(sv.missing_notes_sections(self.root, versions, records)))
+
+    def test_a_release_is_still_asked_for_an_older_published_version(self):
+        records = sv.shipped_module_versions([("v4.49.0", "unbbayes.prs.sbn.plugin-0.1.4-dist.zip")])
+        self.assertEqual([("modules/unbbayes.prs.sbn", "unbbayes.prs.sbn.plugin", "0.1.4", "shipped in v4.49.0")],
+                         sv.missing_notes_sections(self.root, {"unbbayes.prs.sbn.plugin": "0.2.0"}, records, True))
+
+    def test_main_reads_the_target_for_shipped_notes(self):
+        # #3065: MEBN 1.23.1, published after release/mebn-learning-0.2.0 was cut, turned that branch red
+        releases = ("release/4.51.0", "refs/heads/release/4.51.0", "refs/tags/v4.51.0",
+                    "release/mebn-learning-0.2.0", "refs/heads/release/mebn-learning-0.2.0", "refs/tags/learning-v1.16.0")
+        newer, older = "sbn-v0.2.1 unbbayes.prs.sbn.plugin-0.2.1-dist.zip\n", "v4.49.0 unbbayes.prs.sbn.plugin-0.1.4-dist.zip\n"
+        for target in releases:
+            code, out, err = self.run_main("0.2.0", newer, target)
+            self.assertEqual((0, ""), (code, err), target)
+            self.assertIn("note: unbbayes.prs.sbn.plugin 0.2.1 (shipped in sbn-v0.2.1) needs no section", out)
+            # an older published version, and the one the branch carries, are still asked for
+            code, _, err = self.run_main("0.2.0", newer + older, target)
+            self.assertEqual(1, code, target)
+            self.assertIn("no section for unbbayes.prs.sbn.plugin 0.1.4", err)
+            self.assertNotIn("0.2.1", err)
+            code, _, err = self.run_main("0.2.2", newer, target)
+            self.assertEqual(1, code, target)
+            self.assertIn("no section for unbbayes.prs.sbn.plugin 0.2.2 (current)", err)
+        for target in ("main", "refs/heads/main", "feature/release", "3065/merge"):
+            code, out, err = self.run_main("0.2.0", newer, target)
+            self.assertEqual((1, ""), (code, out), target)
+            self.assertIn("no section for unbbayes.prs.sbn.plugin 0.2.1", err)
+
+    def run_main(self, version, assets, target):
+        """``(exit code, stdout, stderr)`` of ``--check-shipped-notes --target``, with ``version`` in versions.txt."""
+        versions, records = self.root / "versions.txt", self.root / "assets.txt"
+        versions.write_text(f"unbbayes.prs.sbn.plugin {version}\n")
+        records.write_text(assets)
+        with unittest.mock.patch("sys.stderr", new_callable=io.StringIO) as err, \
+                unittest.mock.patch("sys.stdout", new_callable=io.StringIO) as out:
+            code = sv.main([str(versions), "--root", str(self.root), "--check-shipped-notes",
+                            "--shipped-all", str(records), "--target", target])
+        return code, out.getvalue(), err.getvalue()
+
+    def test_release_names(self):
+        for ref in ("release/web-1.1.0", "refs/heads/release/4.51.0", "release/plugins-4.50.0-p3-commit", "v4.51.0", "refs/tags/v4.51.0-rc1",
+                    "refs/tags/mcp-v1.2.3", "refs/tags/web-v1.1.0", "refs/tags/learning-v1.15.0", "refs/tags/plugins-v4.49.0-p1",
+                    "refs/tags/assistant-v0.1.0", "refs/tags/mebn-learning-v0.2.0"):
+            self.assertTrue(sv.is_release(ref), ref)
+        for ref in (None, "", "main", "refs/heads/main", "release/", "refs/heads/v4.51.0", "fix/release/x", "refs/tags/nightly"):
+            self.assertFalse(sv.is_release(ref), ref)
+
     def test_a_module_with_no_notes_fails(self):
         other = self.root / "modules" / "unbbayes.prs.other"
         other.mkdir()
@@ -817,7 +874,36 @@ class FrozenPullRequestTest(unittest.TestCase):
         self.assertEqual((None, "4.50.0"), sv.branch_release("release/4.50.0"))
         self.assertEqual(("web", "1.1.0"), sv.branch_release("release/web-1.1.0"))
         self.assertEqual(("mebn-learning", "0.2.0"), sv.branch_release("release/mebn-learning-0.2.0"))
-        self.assertIsNone(sv.branch_release("release/next"))
+        self.assertEqual(("plugins", "4.50.0-p3"), sv.branch_release("release/plugins-4.50.0-p3"))
+        for name in ("release/next", "release/plugins-4.50.0-p3-commit", "release/plugins-4.50.0-p3-notes-commit",
+                     "release/web-1.0.0-rc1", "release/4.50.0-commit", "release/4.50.0-p3", "release/plugins-p2-commit"):
+            self.assertIsNone(sv.branch_release(name), name)
+        self.assertFalse(sv.is_core_release("release/plugins-4.50.0-p3"))
+
+    def cut_plugins_branch(self, version):
+        """release/plugins-4.50.0-p3 with the 0.2.0 notes, and ``version`` in sbn's pom there; main has the same notes."""
+        pom = self.notes.parent / "pom.xml"
+        main_pom = pom.read_text()
+        self.git("checkout", "-q", "-b", "release/plugins-4.50.0-p3")
+        pom.write_text(main_pom.replace("0.1.4-SNAPSHOT", version))
+        self.notes.write_text(self.NEW + self.RELEASED)
+        self.commit("the plug-ins release")
+        self.git("checkout", "-q", "main")
+        self.notes.write_text(self.NEW + self.RELEASED)
+        self.commit("0.2.0 on main")
+
+    def test_a_cut_plugins_branch_freezes_the_final_versions_in_its_poms(self):
+        self.cut_plugins_branch("0.2.0")
+        edited = self.NEW.replace("New.", "New, and more.") + self.RELEASED
+        found = self.problems(edited)
+        self.assertEqual(1, len(found), found)
+        self.assertIn("0.2.0 section, already on the cut release branch release/plugins-4.50.0-p3", found[0])
+        self.assertEqual([], self.problems(edited, target="release/plugins-4.50.0-p3"))
+        self.assertEqual([], self.problems(self.NEW.replace("0.2.0", "0.2.1") + self.NEW + self.RELEASED))
+
+    def test_a_plugins_branch_with_snapshot_poms_freezes_nothing_yet(self):
+        self.cut_plugins_branch("0.2.0-SNAPSHOT")
+        self.assertEqual([], self.problems(self.NEW.replace("New.", "New, and more.") + self.RELEASED))
 
     def test_the_branch_a_pr_targets_is_skipped(self):
         self.git("branch", "release/4.50")
@@ -831,6 +917,100 @@ class FrozenPullRequestTest(unittest.TestCase):
         self.assertEqual(1, len(found), found)
         self.assertIn("released in v4.49.0", found[0])
 
+    # ---- a core release branch that carries an older plug-in (#2856)
+
+    def freeze_newer(self, kind):
+        """The base has a 0.2.0 section, frozen on a cut branch or at a published product tag; the core carries 0.1.4."""
+        if kind == "branch":
+            self.cut_branch("release/sbn-0.2.0", self.NEW + self.RELEASED)
+        self.notes.write_text(self.NEW + self.RELEASED)
+        self.commit("0.2.0 on main")
+        if kind == "tag":
+            self.git("tag", "sbn-v0.2.0")
+            self.assets["sbn-v0.2.0"] = ["unbbayes.prs.sbn-0.2.0-dist.zip"]
+
+    def carried_problems(self, notes, carried="0.1.4", target="release/4.51.0"):
+        self.notes.write_text(notes)
+        refs, errors = sv.frozen_refs(self.root, "v4.49.0", skip_branch=target,
+                                      assets=lambda root, tag, repo: self.assets.get(tag))
+        self.assertEqual([], errors)
+        skipped = []
+        versions = {"unbbayes.prs.sbn": carried} if sv.is_core_release(target) else None
+        return sv.frozen_pr_problems(self.root, self.base, refs, None, skipped, versions), skipped
+
+    def test_a_core_release_may_drop_the_section_of_a_newer_plugin(self):
+        for kind in ("branch", "tag"):
+            with self.subTest(kind):
+                self.tearDown()
+                self.setUp()
+                self.freeze_newer(kind)
+                found, skipped = self.carried_problems(self.RELEASED)
+                self.assertEqual([], found)
+                self.assertEqual(1, len(skipped))
+                self.assertIn("no 0.2.0 section", skipped[0])
+
+    def test_the_same_removal_fails_on_main_and_on_a_product_branch(self):
+        self.freeze_newer("tag")
+        for target in ("main", "release/sbn-0.3.0", None):
+            self.assertEqual(1, len(self.carried_problems(self.RELEASED, target=target)[0]), target)
+
+    def test_a_core_release_may_not_edit_a_newer_frozen_section(self):
+        self.freeze_newer("branch")
+        found, skipped = self.carried_problems(self.NEW.replace("New.", "New, reworded.") + self.RELEASED)
+        self.assertEqual((1, []), (len(found), skipped))
+
+    def test_a_core_release_may_not_drop_the_carried_or_an_older_section(self):
+        self.freeze_newer("branch")
+        header = "UNBBAYES PLUGIN - SBN VERSION 0.1.3"
+        older, carried = self.RELEASED[self.RELEASED.index(header):], self.RELEASED[:self.RELEASED.index(header)]
+        for notes, version in ((older, "0.1.4"), (carried, "0.1.3")):
+            found, _ = self.carried_problems(notes)
+            self.assertEqual(1, len(found), found)
+            self.assertIn(f"{version} section, released in v4.49.0", found[0])
+
+    def test_a_core_release_that_carries_the_newer_version_may_not_drop_it(self):
+        self.freeze_newer("branch")
+        self.assertEqual(1, len(self.carried_problems(self.RELEASED, carried="0.2.0")[0]))
+
+    def test_relabelling_a_newer_section_is_not_a_removal(self):
+        self.freeze_newer("branch")
+        self.assertEqual(1, len(self.carried_problems(self.NEW.replace("0.2.0", "0.1.4") + self.RELEASED)[0]))
+
+    def test_a_newer_section_with_only_its_header_changed_is_not_a_removal(self):
+        header, body = self.NEW.split("\n", 1)
+        cases = {"relabelled to a version the file doesn't have": self.NEW.replace("0.2.0", "0.3.0"),
+                 "only the header deleted": body,
+                 "the header and one line deleted": body.replace("FEATURE LIST\n", ""),
+                 "the entries moved into the carried section": self.RELEASED.replace("BUG LIST\n", "BUG LIST\n1\t12\t\tNew.\n", 1)}
+        for kind in ("branch", "tag"):
+            for name, notes in cases.items():
+                with self.subTest(f"{kind}: {name}"):
+                    self.tearDown()
+                    self.setUp()
+                    self.freeze_newer(kind)
+                    found, skipped = self.carried_problems(notes if "moved" in name else notes + self.RELEASED)
+                    self.assertIn("0.2.0 section", "".join(found))
+                    self.assertEqual([], skipped)
+
+    def test_a_removal_together_with_a_new_section_of_the_same_shape_passes(self):
+        self.freeze_newer("branch")
+        new = self.NEW.replace("0.2.0", "0.1.5").replace("12", "13").replace("New.", "Another.")
+        self.assertEqual([], self.carried_problems(new + self.RELEASED)[0])
+
+    def test_deleting_the_file_is_not_a_removal_of_one_section(self):
+        self.freeze_newer("branch")
+        self.notes.unlink()
+        refs, _ = sv.frozen_refs(self.root, "v4.49.0", assets=lambda root, tag, repo: self.assets.get(tag))
+        found = sv.frozen_pr_problems(self.root, self.base, refs, None, [], {"unbbayes.prs.sbn": "0.1.4"})
+        self.assertEqual(3, len(found), found)
+
+    def test_core_release_names(self):
+        for ref in ("release/4.51.0", "refs/heads/release/4.51.0", "v4.51.0", "refs/tags/v4.51.0"):
+            self.assertTrue(sv.is_core_release(ref), ref)
+        for ref in (None, "", "main", "refs/heads/main", "release/mebn-1.23.1", "mebn-v1.23.1", "release/4.51.0-commit",
+                    "refs/tags/v4.51.0-rc1", "docs-v4.51.0.1"):
+            self.assertFalse(sv.is_core_release(ref), ref)
+
     def test_an_unreadable_release_is_an_error_not_a_pass(self):
         self.git("tag", "plugins-v4.49.0-p1")
         refs, errors = sv.frozen_refs(self.root, "v4.49.0", assets=lambda root, tag, repo: self.assets.get(tag))
@@ -840,6 +1020,116 @@ class FrozenPullRequestTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class CompareNotesTest(unittest.TestCase):
+    """``--compare-notes`` and what ``--check-frozen-pr`` does with a section equal to the cut branch's (#3112).
+
+    An origin with ``main`` and ``release/4.51.1``, cut at tag v4.51.0, whose pom still says 4.51.0; and a clone."""
+
+    OLD = "UNBBAYES VERSION 4.51.0\n----\nBUG LIST\n1\t10\t\tAn older fix.\n"
+    DRAFT = "UNBBAYES VERSION 4.51.1\n----\nBUG LIST\n1\t2916\t\tA fix.\n\n"
+    FINAL = DRAFT.rstrip("\n") + "\n2\t2923\t\tAnother fix.\n\n"
+    NEXT = "UNBBAYES VERSION 4.52.0\n----\nFEATURE LIST\n1\t2905\t\tNew.\n\n"
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.origin, self.clone = Path(self.tmp.name) / "origin", Path(self.tmp.name) / "clone"
+        self.origin.mkdir()
+        self.git(self.origin, "init", "-q", "-b", "main")
+        self.write(self.origin, "4.51.0", self.OLD, "released")
+        self.git(self.origin, "tag", "v4.51.0")
+        self.git(self.origin, "checkout", "-q", "-b", "release/4.51.1")
+        self.write(self.origin, "4.51.0", self.FINAL + self.OLD, "notes on the branch")
+        self.git(self.origin, "checkout", "-q", "main")
+        self.write(self.origin, "4.52.0-SNAPSHOT", self.NEXT + self.DRAFT + self.OLD, "notes on main")
+        self.git(self.origin.parent, "clone", "-q", str(self.origin), str(self.clone))
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def git(self, folder, *args):
+        sv.subprocess.run(["git", "-C", str(folder), "-c", "user.name=t", "-c", "user.email=t@example.org", *args],
+                          check=True, capture_output=True)
+
+    def write(self, folder, version, notes, message):
+        (folder / "pom.xml").write_text(f"<project><artifactId>unbbayes</artifactId><version>{version}</version></project>\n")
+        (folder / "RELEASE.txt").write_text(notes)
+        self.git(folder, "add", "-A")
+        self.git(folder, "commit", "-qm", message)
+
+    def compare(self, branch="release/4.51.1"):
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stderr(err):
+            code = sv.compare_notes(self.clone, branch, out=out)
+        return code, out.getvalue() + err.getvalue()
+
+    def pull_request(self, notes):
+        """What --check-frozen-pr says about a change of main's notes to ``notes`` in the clone."""
+        (self.clone / "RELEASE.txt").write_text(notes)
+        refs, errors = sv.frozen_refs(self.clone, "v4.51.0", skip_branch="main", assets=lambda root, tag, repo: None)
+        self.assertEqual([], errors)
+        return sv.frozen_pr_problems(self.clone, "HEAD", refs)
+
+    def test_names_the_line_main_lacks_though_the_branch_pom_has_the_old_version(self):
+        # the first version of the command read only the pom, 4.51.0, and called this equal
+        code, text = self.compare()
+        self.assertEqual(1, code)
+        self.assertIn("RELEASE.txt: the 4.51.1 section differs", text)
+        self.assertIn("+2\t2923\t\tAnother fix.", text)
+        self.assertNotIn("4.52.0", text)
+
+    def test_equal_once_main_has_the_final_section_whatever_the_working_tree_has(self):
+        self.write(self.origin, "4.52.0-SNAPSHOT", self.NEXT + self.FINAL + self.OLD, "the final 4.51.1 section")
+        (self.clone / "RELEASE.txt").write_text("something else\n")
+        code, text = self.compare()
+        self.assertEqual(0, code, text)
+        self.assertIn("equal: main has every section", text)
+
+    def test_a_section_missing_on_main_and_a_changed_older_one_are_named(self):
+        self.write(self.origin, "4.52.0-SNAPSHOT", self.NEXT + self.OLD.replace("older", "edited"), "4.51.1 lost")
+        code, text = self.compare()
+        self.assertEqual(1, code)
+        self.assertIn("the 4.51.1 section is missing on main", text)
+        self.assertIn("the 4.51.0 section differs", text)
+
+    def test_nothing_to_compare_is_an_error_not_equal(self):
+        for branch, why in (("release/4.51.2", "can't fetch"), ("release/next", "not a release branch"), ("main", "not a release branch")):
+            code, text = self.compare(branch)
+            self.assertEqual(1, code, branch)
+            self.assertIn(why, text)
+        self.git(self.origin, "branch", "release/4.51.3", "v4.51.0")
+        code, text = self.compare("release/4.51.3")
+        self.assertEqual(1, code)
+        self.assertIn("no 4.51.3 section", text)
+
+    def test_a_pull_request_may_make_the_section_exactly_the_branchs(self):
+        self.assertEqual([], self.pull_request(self.NEXT + self.FINAL + self.OLD))
+
+    def test_a_pull_request_that_takes_only_part_of_it_or_adds_to_it_fails(self):
+        more = self.FINAL.rstrip("\n") + "\n3\t9\t\tNot on the branch.\n\n"
+        for notes in (more, self.FINAL.replace("Another fix", "Another repair"), self.FINAL.replace("1\t2916\t\tA fix.\n", "")):
+            found = self.pull_request(self.NEXT + notes + self.OLD)
+            self.assertEqual(1, len(found), found)
+            self.assertIn("4.51.1 section, already on the cut release branch release/4.51.1", found[0])
+
+    def test_after_the_tag_the_section_must_still_equal_the_tag(self):
+        self.git(self.origin, "checkout", "-q", "release/4.51.1")
+        self.write(self.origin, "4.51.1", self.FINAL + self.OLD, "release commit")
+        self.git(self.origin, "tag", "v4.51.1")
+        self.git(self.clone, "fetch", "-q", "--tags", "origin")
+        self.assertEqual([], self.pull_request(self.NEXT + self.FINAL + self.OLD))
+        found = self.pull_request(self.NEXT + self.FINAL.replace("Another fix", "Another repair") + self.OLD)
+        self.assertTrue(any("released in v4.51.1" in line for line in found), found)
+
+    def test_a_release_branch_that_was_not_fetched_is_an_error(self):
+        self.assertEqual([], sv.unread_release_branches(self.clone))
+        self.git(self.clone, "update-ref", "-d", "refs/remotes/origin/release/4.51.1")
+        self.assertIn("release/4.51.1 is on origin but wasn't fetched", sv.unread_release_branches(self.clone)[0])
+        self.git(self.clone, "remote", "set-url", "origin", str(self.origin) + "-gone")
+        self.assertIn("can't ask origin", sv.unread_release_branches(self.clone)[0])
+        self.git(self.clone, "remote", "remove", "origin")
+        self.assertEqual([], sv.unread_release_branches(self.clone))
 
 
 class SbnLearningPinTest(unittest.TestCase):

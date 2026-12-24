@@ -64,6 +64,8 @@ import unbbayes.prs.mebn.ResidentNode;
 import unbbayes.prs.mebn.exception.DuplicatedNameException;
 import unbbayes.prs.mebn.exception.MEBNException;
 import unbbayes.prs.mebn.exception.ReservedWordException;
+import unbbayes.prs.mebn.ssbn.EngineBusyException;
+import unbbayes.prs.mebn.ssbn.EngineLock;
 import unbbayes.util.Debug;
 import unbbayes.util.ResourceController;
 import unbbayes.util.extension.dto.INodeClassDataTransferObject;
@@ -925,7 +927,14 @@ public class MEBNEditionPane extends JPanel {
 				public void actionPerformed(ActionEvent ae) {
 	                setCursor(new Cursor(Cursor.WAIT_CURSOR));
 	                if (mebnOptionsDialog == null) {
-	                	mebnOptionsDialog = new OptionsDialog(netWindow.getUnbbayesFrame(), (MEBNController)netWindow.getController());
+	                	// the dialog makes a knowledge base for each choice it offers, which uses the engine (#2959)
+	                	try (EngineLock.Hold hold = mebnController.getModelController().holdForKnowledgeBase()) {
+	                		mebnOptionsDialog = new OptionsDialog(netWindow.getUnbbayesFrame(), (MEBNController)netWindow.getController());
+	                	} catch (EngineBusyException e) {
+	                		setCursor(new Cursor(Cursor.DEFAULT_CURSOR));
+	                		JOptionPane.showMessageDialog(MEBNEditionPane.this, e.getMessage());
+	                		return;
+	                	}
 	                }
 	                mebnOptionsDialog.setVisible(true);
 	                netWindow.getGraphPane().update();
@@ -1021,7 +1030,13 @@ public class MEBNEditionPane extends JPanel {
 	    	btnClearKB.addActionListener(new ActionListener(){
 
 				public void actionPerformed(ActionEvent e) {
-					mebnController.clearFindingsIntoGUI(); 
+					try {
+						mebnController.clearFindingsIntoGUI();
+					} catch (EngineBusyException busy) {
+						// nothing was cleared
+						JOptionPane.showMessageDialog(mebnController.getMebnEditionPane(), busy.getMessage());
+						return;
+					}
 					if (entityFindingEditionPane != null && entityFindingEditionPane.getObjectEntityInstanceListPane() != null) {
 						entityFindingEditionPane.getObjectEntityInstanceListPane().update();
 					}
@@ -1038,7 +1053,14 @@ public class MEBNEditionPane extends JPanel {
 	    	
 	    	btnLoadKB.addActionListener(new ActionListener() {
 	    		public void actionPerformed(ActionEvent ae) {
-	    			doLoadKnowledgeBase(); 
+	    			try {
+	    				doLoadKnowledgeBase();
+	    			} catch (EngineBusyException busy) {
+	    				// the first use of the knowledge base makes it, before a file is chosen
+	    				setCursor(new Cursor(Cursor.DEFAULT_CURSOR));
+	    				JOptionPane.showMessageDialog(mebnController.getMebnEditionPane(), busy.getMessage());
+	    				return;
+	    			}
 	    			if (entityFindingEditionPane != null && entityFindingEditionPane.getObjectEntityInstanceListPane() != null) {
 	    				entityFindingEditionPane.getObjectEntityInstanceListPane().update();
 	    			}

@@ -3,6 +3,7 @@ package unbbayes.prs.mebn.ssbn.laskeyalgorithm;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.ResourceBundle;
+import java.util.function.BooleanSupplier;
 import java.util.stream.Collectors;
 
 import unbbayes.io.log.ISSBNLogManager;
@@ -28,10 +29,11 @@ import unbbayes.prs.mebn.kb.KnowledgeBase;
 import unbbayes.prs.mebn.resources.ResourcesSSBNAlgorithmLog;
 import unbbayes.prs.mebn.ssbn.BuilderLocalDistributionImpl;
 import unbbayes.prs.mebn.ssbn.BuilderStructureImpl;
+import unbbayes.prs.mebn.ssbn.CancellableSSBNGenerator;
 import unbbayes.prs.mebn.ssbn.IBuilderLocalDistribution;
 import unbbayes.prs.mebn.ssbn.IBuilderStructure;
-import unbbayes.prs.mebn.ssbn.ISSBNGenerator;
 import unbbayes.prs.mebn.ssbn.LiteralEntityInstance;
+import unbbayes.prs.mebn.ssbn.MFragContextNodeEvaluationFactoryImpl;
 import unbbayes.prs.mebn.ssbn.OVInstance;
 import unbbayes.prs.mebn.ssbn.Parameters;
 import unbbayes.prs.mebn.ssbn.Query;
@@ -40,6 +42,7 @@ import unbbayes.prs.mebn.ssbn.SSBNNode;
 import unbbayes.prs.mebn.ssbn.SSBNTableBudget;
 import unbbayes.prs.mebn.ssbn.SimpleSSBNNode;
 import unbbayes.prs.mebn.ssbn.SimpleSSBNNodeUtils;
+import unbbayes.prs.mebn.ssbn.cptgeneration.CPTForSSBNNodeGeneratorBuilder;
 import unbbayes.prs.mebn.ssbn.exception.ImplementationRestrictionException;
 import unbbayes.prs.mebn.ssbn.exception.OVInstanceFaultException;
 import unbbayes.prs.mebn.ssbn.exception.SSBNNodeGeneralException;
@@ -63,7 +66,7 @@ import unbbayes.util.PositionAdjustmentUtils;
  * @author Shou Matsumoto
  */
 
-public class LaskeySSBNGenerator implements ISSBNGenerator{
+public class LaskeySSBNGenerator implements CancellableSSBNGenerator {
 	
 	private boolean isLogEnabled = true;
 	
@@ -86,6 +89,9 @@ public class LaskeySSBNGenerator implements ISSBNGenerator{
 	/** Largest estimated number of cells in all cliques of the junction tree; 0 or less for no limit (#2592). */
 	private long maxJunctionTreeCells = SSBNTableBudget.defaultMaxJunctionTreeCells();
 	
+	/** The stop signal of the query that runs now; null when there is none (#2960). */
+	private BooleanSupplier cancelled;
+
 //	private INetworkMediator mediator;
 	
 	public LaskeySSBNGenerator(LaskeyAlgorithmParameters _parameters){
@@ -106,6 +112,41 @@ public class LaskeySSBNGenerator implements ISSBNGenerator{
 	public static final String NO_INITIALIZATION_MESSAGE = "generateSSBN needs the initialization step: "
 			+ LaskeyAlgorithmParameters.DO_INITIALIZATION + " is off, so there is no SSBN to build on.";
 
+	/**
+	 * {@inheritDoc}
+	 * <p>
+	 * Only this class itself with its own steps can: a subclass, or another structure builder, context evaluator, pruner
+	 * or table step, may do long work that never looks at the signal. Compiling the network is Core's code and doesn't look
+	 * at it either (#2913), so a stop asked for during that step takes effect when the step ends.
+	 */
+	@Override
+	public boolean isCancellable() {
+		return getClass() == LaskeySSBNGenerator.class && isExactly(getBuilderStructure(), BuilderStructureImpl.class)
+				&& isExactly(((BuilderStructureImpl) getBuilderStructure()).getContextEvaluationFactory(),
+						MFragContextNodeEvaluationFactoryImpl.class)
+				&& isExactly(getPruneStructure(), PruneStructureImpl.class)
+				&& isExactly(getBuildLocalDistribution(), BuilderLocalDistributionImpl.class)
+				&& isExactly(((BuilderLocalDistributionImpl) getBuildLocalDistribution()).getCptForSSBNNodeGeneratorBuilder(),
+						CPTForSSBNNodeGeneratorBuilder.class);
+	}
+
+	private static boolean isExactly(Object step, Class<?> type) {
+		return step != null && step.getClass() == type;
+	}
+
+	/** {@inheritDoc} */
+	@Override
+	public SSBN generateSSBN(List<Query> queryList, KnowledgeBase knowledgeBase, BooleanSupplier cancelled)
+			throws SSBNNodeGeneralException, ImplementationRestrictionException, MEBNException, OVInstanceFaultException,
+			InvalidParentException {
+		this.cancelled = cancelled;
+		try {
+			return generateSSBN(queryList, knowledgeBase);
+		} finally {
+			this.cancelled = null; // it must not stop the next query
+		}
+	}
+
 	public SSBN generateSSBN(List<Query> queryList, KnowledgeBase knowledgeBase)
 			throws SSBNNodeGeneralException,
 			ImplementationRestrictionException, MEBNException,
@@ -124,12 +165,14 @@ public class LaskeySSBNGenerator implements ISSBNGenerator{
 				throw new MEBNException(e);
 			} 
 			ssbn.setParameters(getParameters()); 
+			ssbn.setCancelled(cancelled);
 		}
 		if (ssbn == null) {
 			// every later step needs the SSBN that initialization creates (#341)
 			throw new IllegalArgumentException(NO_INITIALIZATION_MESSAGE);
 		}
 		
+		ssbn.stopIfCancelled(); // here and after each step, so that a stop during a step without checks counts too
 		long inicializationTime = System.currentTimeMillis(); 
 		long numberNodesAfterInitialization = ssbn.getSimpleSsbnNodeList().size(); 
 		
@@ -164,6 +207,7 @@ public class LaskeySSBNGenerator implements ISSBNGenerator{
 		
 		long numberNodesAfterBuilder = ssbn.getSimpleSsbnNodeList().size(); 
 		
+		ssbn.stopIfCancelled();
 		long buildStructureTime = System.currentTimeMillis(); 
 		
 		//Step 3: 
@@ -190,6 +234,7 @@ public class LaskeySSBNGenerator implements ISSBNGenerator{
 		}
 		
 		long numberNodesAfterPrune = ssbn.getSimpleSsbnNodeList().size(); 
+		ssbn.stopIfCancelled();
 		long pruneTime = System.currentTimeMillis(); 
 		
 		//Step 4: 
@@ -284,6 +329,7 @@ public class LaskeySSBNGenerator implements ISSBNGenerator{
 			}
 		}
 		
+		ssbn.stopIfCancelled();
 		if(Boolean.valueOf(getParameters().getParameterValue(LaskeyAlgorithmParameters.COMPILE_AND_INITIALIZE_SSBN))){
 			try {
 				this.compileAndInitializeSSBN(ssbn);
@@ -294,6 +340,8 @@ public class LaskeySSBNGenerator implements ISSBNGenerator{
 			}
 		}
 		
+		ssbn.stopIfCancelled();
+		ssbn.setCancelled(null); // the answer is ready, and the caller keeps it
 		long compilationTime = System.currentTimeMillis(); 
 		long finalTime = System.currentTimeMillis();
 		

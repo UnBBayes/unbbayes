@@ -1,11 +1,36 @@
+UNBBAYES PLUGIN - MEBN VERSION 1.24.0
+----------------------------
+Request IDs are GitHub issues of https://github.com/UnBBayes/unbbayes. Changes to tests, the build or the docs are not counted.
+Base: 1.23.1 (release/mebn-1.23.1).
+
+FEATURE LIST
+Number	Request ID	Summary
+1	2602		Both LPD script editors show every error of a script at once. After Compile, a list gives each error with its line and column, in English or Portuguese, and the first one is selected in the script; before, the compiler stopped at the first error, and for most wrong names it said only that a condition was invalid. A parent, variable or state that is only in the wrong case gets a "Did you mean", wrong arguments show those of the parent, and a wrong state shows the states there are. When the reason is not in the script's words, such as probabilities that do not add up to 1, the compiler's own message shows as before. A script that compiles can have warnings: a name that is not a state and that nothing uses, which is often a misspelt state, and a name after any or all that is not a variable of the MFrag.
+2	2960		A program can stop a query. ModelController.query(queries, cancelled) and MEBNQueryService.generateSSBN(queries, knowledgeBase, generator, cancelled) ask the given signal between the steps of the default algorithm (Laskey), while it builds the structure of the network, and every 1,024 columns while it fills a table; a stop throws QueryCancelledException, and the same query can be asked again. ModelController.isQueryCancellable() says whether the chosen algorithm can stop: plug-in algorithms such as Noisy-MAX and Gibbs sampling run to their end. Filling the knowledge base and compiling the network have no check, so a stop asked for during one of them takes effect when it ends. No window uses it yet; the new editor will.
+
+BUG LIST
+Number	Request ID	Summary
+1	2997		One reader (UbfIO or PrOwlIO) can open several different MEBN files, one after the other. The second, different file failed with "File contains invalid pr-owl format", because the reader kept the nodes of the first; each load now starts empty, also after a file that failed to load. Only code that reuses a reader was affected: the MEBN window makes a new one for each window.
+2	2959		Two things no longer use the MEBN engine at the same moment in one program. While a query runs, or a knowledge base is loaded, saved, cleared or created, the same actions in another MEBN window show a message that says what is using the engine and change nothing; before, both ran in the one PowerLoom engine and could disturb each other. Headless queries (HeadlessMebn) and MEBN Learning wait for their turn instead, as headless queries already did among themselves. For plug-ins and scripts: the controller's methods for queries, findings and the knowledge base, IMEBNMediator.getKnowledgeBase() included, can throw EngineBusyException (an IllegalStateException).
+3	3055		A model given by its file name alone, with no folder, opens: HeadlessMebnCli --model model.ubf, HeadlessMebn.load(new File("model.ubf"), ...) or UbfIO. It failed with a NullPointerException (LOAD_FAILED), and only ./model.ubf or a full path worked.
+4	2951		In an LPD script, a state or variable that starts with a lowercase "i" is no longer taken for an "if" when it comes after a comma, and an "IF" in capitals after a comma is. So [ possible = .6, impossible = .4 ] compiles, as it already did with the states in the other order.
+5	3047		Saving a model as X.ubf also writes X.owl and X.repository, and saving it as X.owl also writes X.repository. If one of these files is already there, UnBBayes 4.52.0 asks before it replaces it; those beside the chosen file used to be replaced without a question. With an older UnBBayes nothing changes. For plug-ins: getFilesWritten(File, Graph) of UbfIO and PrOwlIO.
+
+NOTES
+- The LPD compiler reads scripts with the new parser (2602). Every script that compiled before gives the same table. A script with several errors may name another one first, because all of the script is read before its names are checked. For a developer: the methods of Compiler that read the script one character at a time (such as scan, match, bExpression and getMemento) are gone; LpdParser gives the script as a tree. An error's getIndex() is now its exact place in the script.
+- The classic editor's controller is split (2959): the new ModelController edits a model and answers queries without a window, and MEBNGraphPane can edit through any MFragCommands. MEBNController and MEBNGraphPane keep their constructors and public methods. Not a counted change.
+
+
 UNBBAYES PLUGIN - MEBN VERSION 1.23.1
 ----------------------------
 Request IDs are GitHub issues of https://github.com/UnBBayes/unbbayes. Changes to tests, the build or the docs are not counted.
 Base: 1.23.0 (release/mebn-1.23.0).
+Needs core 4.37.52 or later, as 1.23.0 does.
 
 BUG LIST
 Number	Request ID	Summary
 1	2620		File > Open of a .ubf no longer asks which reader to use when only one installed reader is for that file. Each .ubf says its format in its first line (Version=0.04 for PR-OWL 1, 2.0 for PR-OWL 2, 2.5 for PR-OWL 2 RL); the UnBBayes File reader now claims only PR-OWL 1 files (up to its own 0.04), and readers of other formats can do the same through UbfIO.claimsUbfVersion. A reader that does not, such as those of PR-OWL 2 1.2.14, PR-OWL 2 TextMode 1.1.0 and PR-OWL 2 RL 1.0.10, keeps claiming every .ubf, so with those plug-ins the question stays as before. With the PR-OWL 2 and PR-OWL 2 RL plug-ins installed, opening a .ubf asked between three readers, with PR-OWL 2 RL preselected even for a PR-OWL 2 file. A .ubf whose version cannot be read is offered to every reader, as before.
+2	2926		Headless queries (HeadlessMebn, HeadlessMebnCli, QueryWorld): many strong findings that contradict each other no longer give a confident wrong answer. With reports that are right 98% of the time, 15 for each of three states were answered 0, 0.5, 0.5 instead of 1/3 each, with no error: a state left the range of floats and later findings could not bring it back. Every question with findings is now also computed in double precision, in logarithms. Where the two differ by more than 1e-5 that is the answer, and its precision (getPrecision(), and in the JSON) is float64; otherwise the numbers are the same as before. If that check cannot run (a clique too large for one array, out of memory) the call fails with EVIDENCE_UNDERFLOW, even when the first answer looks normal. The optional double-precision posterior had the same defect from about 155 findings of each kind and is fixed too. Known limit: the MEBN window shows the core's own probabilities, so there many strong findings can still give a wrong answer, NaN or zeros (2923).
 
 NOTES
 - Faster CPT building (2684): the terms of a table's expressions give their number directly instead of writing it as text and reading it back for every cell; same numbers bit for bit, about 7% less time on the 56 golden examples. Not a counted change.

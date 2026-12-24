@@ -248,6 +248,254 @@
      "truth": 0.22565517
     }
    ]
+  },
+  "t4_new_a": {
+   "story": "I noticed the milk had left a puddle on the shelf.",
+   "nodes": 12,
+   "questions": [
+    {
+     "turn": 1,
+     "target": "FridgeDoorStatus",
+     "state": "closed",
+     "evidence": {
+      "MoisturePresence": "yes"
+     },
+     "truth": 0.6458338
+    },
+    {
+     "turn": 2,
+     "target": "HumidityLevel",
+     "state": "high",
+     "evidence": {
+      "MoisturePresence": "yes"
+     },
+     "truth": 0.16914546
+    },
+    {
+     "turn": 3,
+     "target": "FridgeDoorStatus",
+     "state": "closed",
+     "evidence": {
+      "MoisturePresence": "yes",
+      "HumidityLevel": "high"
+     },
+     "truth": 0.7797097
+    },
+    {
+     "turn": 4,
+     "target": "FridgeDoorStatus",
+     "state": "closed",
+     "evidence": {
+      "MoisturePresence": "yes",
+      "HumidityLevel": "low"
+     },
+     "truth": 0.6185793
+    },
+    {
+     "turn": 5,
+     "target": "HumidityLevel",
+     "state": "high",
+     "evidence": {
+      "MoisturePresence": "yes",
+      "FridgeDoorStatus": "closed"
+     },
+     "truth": 0.20420788
+    },
+    {
+     "turn": 6,
+     "target": "HummingSound",
+     "state": "present",
+     "evidence": {
+      "MoisturePresence": "yes"
+     },
+     "truth": 0.8279474
+    },
+    {
+     "turn": 7,
+     "target": "FridgeDoorStatus",
+     "state": "closed",
+     "evidence": {
+      "MoisturePresence": "yes",
+      "HummingSound": "present"
+     },
+     "truth": 0.69925934
+    },
+    {
+     "turn": 8,
+     "target": "FridgeDoorStatus",
+     "state": "closed",
+     "evidence": {
+      "MoisturePresence": "yes",
+      "HummingSound": "absent"
+     },
+     "truth": 0.3887406
+    },
+    {
+     "turn": 9,
+     "target": "HummingSound",
+     "state": "present",
+     "evidence": {
+      "MoisturePresence": "yes",
+      "HumidityLevel": "high"
+     },
+     "truth": 0.87676716
+    },
+    {
+     "turn": 10,
+     "target": "FridgeDoorStatus",
+     "state": "closed",
+     "evidence": {
+      "MoisturePresence": "yes",
+      "HumidityLevel": "high",
+      "HummingSound": "present"
+     },
+     "truth": 0.8065834
+    },
+    {
+     "turn": 11,
+     "target": "FridgeDoorStatus",
+     "state": "closed",
+     "evidence": {
+      "MoisturePresence": "yes",
+      "HumidityLevel": "high",
+      "HummingSound": "absent"
+     },
+     "truth": 0.5885105
+    },
+    {
+     "turn": 12,
+     "target": "FridgeDoorStatus",
+     "state": "closed",
+     "evidence": {
+      "MoisturePresence": "yes"
+     },
+     "truth": 0.6458338
+    }
+   ]
+  },
+  "t4_new_b": {
+   "story": "The workspace is absolutely covered in scraps and dust, and it's clear the project is still in progress.",
+   "nodes": 14,
+   "questions": [
+    {
+     "turn": 1,
+     "target": "OrganizationLevel",
+     "state": "high",
+     "evidence": {
+      "AwarenessOfMess": "high"
+     },
+     "truth": 0.31731495
+    },
+    {
+     "turn": 2,
+     "target": "WorkAreaSize",
+     "state": "small",
+     "evidence": {
+      "AwarenessOfMess": "high"
+     },
+     "truth": 0.35456854
+    },
+    {
+     "turn": 3,
+     "target": "OrganizationLevel",
+     "state": "high",
+     "evidence": {
+      "AwarenessOfMess": "high",
+      "WorkAreaSize": "small"
+     },
+     "truth": 0.3753999
+    },
+    {
+     "turn": 4,
+     "target": "OrganizationLevel",
+     "state": "high",
+     "evidence": {
+      "AwarenessOfMess": "high",
+      "WorkAreaSize": "large"
+     },
+     "truth": 0.285406
+    },
+    {
+     "turn": 5,
+     "target": "WorkAreaSize",
+     "state": "small",
+     "evidence": {
+      "AwarenessOfMess": "high",
+      "OrganizationLevel": "high"
+     },
+     "truth": 0.41947278
+    },
+    {
+     "turn": 6,
+     "target": "MessLevel",
+     "state": "clean",
+     "evidence": {
+      "AwarenessOfMess": "high"
+     },
+     "truth": 0.19241267
+    },
+    {
+     "turn": 7,
+     "target": "OrganizationLevel",
+     "state": "high",
+     "evidence": {
+      "AwarenessOfMess": "high",
+      "MessLevel": "clean"
+     },
+     "truth": 0.5849813
+    },
+    {
+     "turn": 8,
+     "target": "OrganizationLevel",
+     "state": "high",
+     "evidence": {
+      "AwarenessOfMess": "high",
+      "MessLevel": "cluttered"
+     },
+     "truth": 0.25354183
+    },
+    {
+     "turn": 9,
+     "target": "MessLevel",
+     "state": "clean",
+     "evidence": {
+      "AwarenessOfMess": "high",
+      "WorkAreaSize": "small"
+     },
+     "truth": 0.21015242
+    },
+    {
+     "turn": 10,
+     "target": "OrganizationLevel",
+     "state": "high",
+     "evidence": {
+      "AwarenessOfMess": "high",
+      "WorkAreaSize": "small",
+      "MessLevel": "clean"
+     },
+     "truth": 0.6509859
+    },
+    {
+     "turn": 11,
+     "target": "OrganizationLevel",
+     "state": "high",
+     "evidence": {
+      "AwarenessOfMess": "high",
+      "WorkAreaSize": "small",
+      "MessLevel": "cluttered"
+     },
+     "truth": 0.30207554
+    },
+    {
+     "turn": 12,
+     "target": "OrganizationLevel",
+     "state": "high",
+     "evidence": {
+      "AwarenessOfMess": "high"
+     },
+     "truth": 0.31731495
+    }
+   ]
   }
  }
 }

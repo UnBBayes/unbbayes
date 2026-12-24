@@ -1,0 +1,30 @@
+learned Object.ObjectType ['~Report.ReportedObject/Report.ReportedRegion:Region.TerrainType:ANY/1']
+learned Report.GISReport ['Report.ReportedRegion:Region.TerrainType:VALUE']
+learned Report.ImageTypeReport ['Report.ReportedRegion:Region.TerrainType:VALUE']
+learned Object_TimeStep.Speed ['Object_TimeStep.Object:Object.ObjectType:VALUE']
+learned Report_TimeStep.MTI ['Report_TimeStep.Report/Report.ReportedObject:Object.ObjectType:VALUE']
+== hidden regions, 5 rounds: 7 columns, level 99.3%
+Region.TerrainType rows   10 groups  10 | everything else (1.264, 1.135, 1.35) Not clear | parents only (0.0, 0.0, 0.0) Not clear
+      over the one-row method (0.0, 0.0, 0.0)
+Region.Weather   rows   10 groups  10 | everything else (0.0, 0.0, 0.0) Not clear | parents only (0.0, 0.0, 0.0) Not clear
+      over the one-row method (0.0, 0.0, 0.0)
+Object.ObjectType rows   60 groups  10 | everything else (0.122, -0.488, 0.585) Not clear | parents only (0.456, 0.032, 0.751) Not clear
+      over the one-row method (0.021, -0.03, 0.073)
+      arc Region.TerrainType -> Object.ObjectType: own gain (0.456, 0.032, 0.751) ?
+Report.GISReport rows   60 groups  10 | everything else (0.481, 0.044, 0.839) Not clear | parents only (0.559, 0.224, 0.869) Not clear
+      over the one-row method (0.016, -0.003, 0.039)
+      arc Region.TerrainType -> Report.GISReport: own gain (0.559, 0.224, 0.869) ?
+Report.ImageTypeReport rows   60 groups  10 | everything else (-0.283, -0.699, 0.269) Not clear | parents only (-0.177, -0.652, 0.301) Not clear
+      over the one-row method (-0.154, -0.607, 0.043)
+      top 6 for NonVehicle: 2 hits, at random 1.0
+      top 6 for Tracked: 4 hits, at random 3.2
+      top 6 for Wheeled: 3 hits, at random 1.8
+      arc Region.TerrainType -> Report.ImageTypeReport: own gain (-0.131, -0.582, 0.142) ?
+Object_TimeStep.Speed rows  120 groups  10 | everything else (0.188, -0.108, 0.502) Not clear | parents only (0.188, -0.108, 0.502) Not clear
+      over the one-row method (-0.066, -0.266, 0.032)
+      arc Object.ObjectType -> Object_TimeStep.Speed: own gain (0.179, -0.146, 0.465) ?
+Report_TimeStep.MTI rows  120 groups  10 | everything else (0.025, -0.268, 0.3) Not clear | parents only (0.025, -0.268, 0.3) Not clear
+      over the one-row method (0.005, -0.001, 0.018)
+      arc Object.ObjectType -> Report_TimeStep.MTI: own gain (0.025, -0.268, 0.3) ?
+halves of regions {'Region.TerrainType->Object.ObjectType': 17, 'Region.TerrainType->Report.GISReport': 19, 'Region.TerrainType->Report.ImageTypeReport': 1, 'Object.ObjectType->Object_TimeStep.Speed': 15, 'Object.ObjectType->Report_TimeStep.MTI': 8}
+halves of objects and their reports {'Region.TerrainType->Object.ObjectType': 20, 'Region.TerrainType->Report.GISReport': 19, 'Region.TerrainType->Report.ImageTypeReport': 5, 'Object.ObjectType->Object_TimeStep.Speed': 19, 'Object.ObjectType->Report_TimeStep.MTI': 10}

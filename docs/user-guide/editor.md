@@ -218,6 +218,11 @@ In the evidence tree:
 Then click **Propagate evidence** (or press Ctrl + P). Enter more evidence the same way and propagate
 again.
 
+### Bounds from the tables' ranges
+
+For a network saved with ranges, a box under the evidence tree gives the lowest and the highest probability of each
+state of the chosen node (from version 4.51.0). See [See how sure an answer is](../tutorials/interval-answers.md).
+
 ### Remove evidence
 
 - **Reset beliefs (Ctrl + R)** removes all evidence.
@@ -241,9 +246,21 @@ A page on the evaluation is planned in [issue #151](https://github.com/UnBBayes/
 - **File > Save** (Ctrl+S) writes the network back to the file it was opened from. For a new network,
   or a file in a format the editor cannot write (`.dne`), it asks for a file name first.
 - **File > Save as...** (Ctrl+I) asks for a file name. The filter is **Net (.net), XMLBIF (.xml), NET in
-  GZIP (.net.gz)**: the format follows the extension you type. A message **File saved** confirms it. The
-  window title keeps the old file name ([#159](https://github.com/UnBBayes/unbbayes/issues/159)).
+  GZIP (.net.gz)**: the format follows the extension you type. A message **File saved** confirms it, and the
+  window title shows the new name.
+- **When a file is already there**, UnBBayes asks *Do you want to replace it?* before it writes anything. The question
+  names every file that would be replaced: a MEBN model, for example, is saved as `X.ubf`, `X.owl` and
+  `X.repository`, and an MSBN as one file for each section, in the folder you choose.
 - **File > Recent Files** lists the files opened before.
+- **Closing a network with unsaved changes** asks *Save changes to asia.net?*, with **Save**, **Don't save** and
+  **Cancel**. A change counts by content: what you change and change back is not a change, and neither are compiling
+  and evidence. If the file can't be written, the window stays open.
+- **When a format can't keep a change**, the question comes back after saving and says what is missing. A `.net` file,
+  for example, has no size for a single node; **Save as...** `.xml` keeps it.
+- **Quitting** asks one question that lists every network with changes, each with **Save it** checked. The button says
+  **Save and quit**, or **Quit without saving** when nothing is checked; **Keep working** or Esc goes back. A network
+  that couldn't be saved brings the question back, with the reason. Plug-in windows are listed only if their plug-in
+  tells UnBBayes that they have changes.
 
 What each format keeps and loses is in [File formats](../reference/file-formats.md). A network can also be
 opened from the command line: `java -jar unbbayes-<version>.jar -gui -n FILE` (see

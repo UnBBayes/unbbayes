@@ -44,6 +44,9 @@ public class SecurityConfig {
 	/** The CSRF token's cookie, which the editor echoes in {@code X-XSRF-TOKEN} (web/client/src/csrf.ts). */
 	static final String CSRF_COOKIE = "__Host-XSRF-TOKEN";
 
+	/** The header the editor echoes it in. */
+	static final String CSRF_HEADER = "X-XSRF-TOKEN";
+
 	private static final Set<String> SAFE_METHODS = Set.of("GET", "HEAD", "OPTIONS", "TRACE");
 
 	/**
@@ -81,6 +84,13 @@ public class SecurityConfig {
 				.requireCsrfProtectionMatcher(SecurityConfig::needsCsrf))
 				.headers(h -> h.cacheControl(cc -> cc.disable()).frameOptions(f -> f.deny())
 						.contentTypeOptions(Customizer.withDefaults()))
+				.exceptionHandling(e -> e.accessDeniedHandler((request, response, denied) -> {
+					if (SignInStartFilter.isStart(request)) {
+						SignInStartFilter.refuse(request, response, auth.baseUrl(), SignInOutcome.EXPIRED, 403);
+					} else {
+						response.sendError(403);
+					}
+				}))
 				.sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.IF_REQUIRED));
 		signIn.getObject().customize(http);
 		return http.build();
@@ -94,6 +104,7 @@ public class SecurityConfig {
 	private static CookieCsrfTokenRepository csrfTokens() {
 		CookieCsrfTokenRepository tokens = new CookieCsrfTokenRepository();
 		tokens.setCookieName(CSRF_COOKIE);
+		tokens.setHeaderName(CSRF_HEADER);
 		tokens.setCookieCustomizer(c -> c.httpOnly(false).secure(true).path("/").sameSite("Lax"));
 		return tokens;
 	}

@@ -52,6 +52,9 @@ public final class CanvasPalette {
 			.badges(0xD97706, 0x7C3AED, 0xDB2777).evidence(0x16A34A)
 			.tableHeader(0xF3F4F7, 0x111827)
 			.warning(0xC2410C, 0xFFF1E6)
+			.outline(0x7F8896)
+			.resident(0xB45309, 0xFFF6E5).input(0x5B6779, 0xEEF1F5)
+			.context(0x15803D, 0xEAF7EE).variable(0x0E7490, 0xE6F5F8)
 			.build();
 
 	/**
@@ -71,6 +74,9 @@ public final class CanvasPalette {
 			.badges(0xFBBF24, 0xA78BFA, 0xF472B6).evidence(0x4ADE80)
 			.tableHeader(0x262A33, 0xE7E9EE)
 			.warning(0xFB923C, 0x3A2A20)
+			.outline(0x6B7686)
+			.resident(0xFBBF24, 0x2C2517).input(0x94A3B8, 0x252B35)
+			.context(0x4ADE80, 0x18291F).variable(0x67D3E8, 0x15282D)
 			.build();
 
 	private final boolean dark;
@@ -99,6 +105,15 @@ public final class CanvasPalette {
 	private final Color tableHeaderText;
 	private final Color warning;
 	private final Color warningFill;
+	private final Color outline;
+	private final Color residentLine;
+	private final Color residentFill;
+	private final Color inputLine;
+	private final Color inputFill;
+	private final Color contextLine;
+	private final Color contextFill;
+	private final Color variableLine;
+	private final Color variableFill;
 
 	private CanvasPalette(Builder b) {
 		this.dark = b.dark;
@@ -127,6 +142,15 @@ public final class CanvasPalette {
 		this.tableHeaderText = b.tableHeaderText;
 		this.warning = b.warning;
 		this.warningFill = b.warningFill;
+		this.outline = b.outline;
+		this.residentLine = b.residentLine;
+		this.residentFill = b.residentFill;
+		this.inputLine = b.inputLine;
+		this.inputFill = b.inputFill;
+		this.contextLine = b.contextLine;
+		this.contextFill = b.contextFill;
+		this.variableLine = b.variableLine;
+		this.variableFill = b.variableFill;
 	}
 
 	/**
@@ -297,6 +321,110 @@ public final class CanvasPalette {
 	/** Background of cells that {@link #warning()} marks: a pale tint of it. */
 	public Color warningFill() { return warningFill; }
 
+	/**
+	 * The node kinds of an MFrag (MEBN editor 2.0, #2876), for {@link #line(MFragNode)} and
+	 * {@link #fill(MFragNode)}. Each kind has a shape of its own too, so nothing is told by colour alone.
+	 * <p>
+	 * <b>Not yet public API:</b> nothing in Core 4.x uses it, and it may change until MEBN 2.0 ships.
+	 */
+	public enum MFragNode {
+		/** Resident nodes: amber. */
+		RESIDENT,
+		/** Input nodes: grey. */
+		INPUT,
+		/** Context nodes: green. */
+		CONTEXT,
+		/** Ordinary variables: cyan. */
+		VARIABLE,
+		/** Decision nodes (MEDG): violet, as in an influence diagram. */
+		DECISION,
+		/** Utility nodes (MEDG): pink, as in an influence diagram. */
+		UTILITY
+	}
+
+	/**
+	 * The outline of an MFrag's node: at least 3:1 against {@link #canvas()} and against its own
+	 * {@link #fill(MFragNode)}. Not yet public API (see {@link MFragNode}).
+	 */
+	public Color line(MFragNode kind) {
+		switch (kind) {
+		case RESIDENT:
+			return residentLine;
+		case INPUT:
+			return inputLine;
+		case CONTEXT:
+			return contextLine;
+		case VARIABLE:
+			return variableLine;
+		case DECISION:
+			return decisionBadge;
+		case UTILITY:
+			return utilityBadge;
+		default:
+			throw new IllegalArgumentException("No line colour for " + kind);
+		}
+	}
+
+	/**
+	 * The fill of an MFrag's node: a pale tint of its {@link #line(MFragNode)}, on which {@link #text()} and
+	 * {@link #mutedText()} are at least 4.5:1. Not yet public API (see {@link MFragNode}).
+	 */
+	public Color fill(MFragNode kind) {
+		switch (kind) {
+		case RESIDENT:
+			return residentFill;
+		case INPUT:
+			return inputFill;
+		case CONTEXT:
+			return contextFill;
+		case VARIABLE:
+			return variableFill;
+		case DECISION:
+			return decisionFill;
+		case UTILITY:
+			return utilityFill;
+		default:
+			throw new IllegalArgumentException("No fill colour for " + kind);
+		}
+	}
+
+	/**
+	 * The outline of a card that must be seen to be understood (belief cards, Map cards): at least 3:1
+	 * against {@link #canvas()} and {@link #nodeFill()}. {@link #nodeBorder()} is fainter, for decoration.
+	 * Not yet public API (see {@link MFragNode}).
+	 */
+	public Color outline() { return outline; }
+
+	// The roles of Core 5.0's windows (#2980). They work whether that window is on or off, because the MEBN
+	// editor 2.0 uses them too. They may change until MEBN 2.0 has confirmed that they fit.
+
+	/**
+	 * The outline of a control, such as a field or a check box: the same as {@link #outline()}, at least 3:1
+	 * against {@link #canvas()} and {@link #nodeFill()}.
+	 * <p>
+	 * <b>Not yet public API:</b> it may change until the MEBN editor 2.0 has confirmed that it fits.
+	 */
+	public Color controlOutline() { return outline; }
+
+	/**
+	 * Marks what the user observed, and nothing else: its bar, check mark and outline. At least 3:1 on a card
+	 * and on the canvas, but not on a selected row, where the mark needs a {@link #nodeFill()} disc behind it.
+	 * Not yet public API (see {@link #controlOutline()}).
+	 */
+	public Color observed() { return evidence; }
+
+	/**
+	 * The bar of a node's most likely state. It says nothing about good or bad. Not yet public API (see
+	 * {@link #controlOutline()}).
+	 */
+	public Color mostLikely() { return accent; }
+
+	/**
+	 * The bars of the states that are neither observed nor the most likely. Always draw the number beside a
+	 * bar: a bar has less than 3:1 against its own track. Not yet public API (see {@link #controlOutline()}).
+	 */
+	public Color otherStates() { return outline; }
+
 	/** The colour of the small type badge drawn on a node of the given kind. */
 	public Color badge(NodeStyle.Kind kind) {
 		switch (kind) {
@@ -326,7 +454,9 @@ public final class CanvasPalette {
 		private final boolean dark;
 		private Color canvas, grid, surface, explanationFill, decisionFill, utilityFill, nodeBorder, text, mutedText, arc,
 				accent, selectionFill, shadow, barLow, barHigh, divider, interval, chanceBadge,
-				decisionBadge, utilityBadge, evidence, tableHeader, tableHeaderText, warning, warningFill;
+				decisionBadge, utilityBadge, evidence, tableHeader, tableHeaderText, warning, warningFill, outline,
+				residentLine, residentFill, inputLine, inputFill,
+				contextLine, contextFill, variableLine, variableFill;
 
 		Builder(boolean dark) { this.dark = dark; }
 
@@ -358,6 +488,12 @@ public final class CanvasPalette {
 		Builder evidence(int rgb) { evidence = new Color(rgb); return this; }
 		Builder tableHeader(int bg, int fg) { tableHeader = new Color(bg); tableHeaderText = new Color(fg); return this; }
 		Builder warning(int fg, int fill) { warning = new Color(fg); warningFill = new Color(fill); return this; }
+
+		Builder outline(int rgb) { outline = new Color(rgb); return this; }
+		Builder resident(int line, int fill) { residentLine = new Color(line); residentFill = new Color(fill); return this; }
+		Builder input(int line, int fill) { inputLine = new Color(line); inputFill = new Color(fill); return this; }
+		Builder context(int line, int fill) { contextLine = new Color(line); contextFill = new Color(fill); return this; }
+		Builder variable(int line, int fill) { variableLine = new Color(line); variableFill = new Color(fill); return this; }
 
 		CanvasPalette build() { return new CanvasPalette(this); }
 	}

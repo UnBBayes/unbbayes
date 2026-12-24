@@ -1,0 +1,284 @@
+package unbbayes.web.access;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+
+import org.json.JSONObject;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.mock.env.MockEnvironment;
+
+import unbbayes.web.CoreSetup;
+import unbbayes.web.access.Authorizer.Need;
+import unbbayes.web.auth.AuthProperties;
+import unbbayes.web.auth.Caller;
+import unbbayes.web.auth.Caller.Kind;
+import unbbayes.web.network.InMemoryOpLog;
+import unbbayes.web.network.LimitExceededException;
+import unbbayes.web.network.NetworkService;
+import unbbayes.web.network.Ownership;
+
+/** The access table of the login ADR (docs/design/web-login.md §5, #1349), row by row. */
+class AuthorizerTest {
+
+	private static final String ANA = "11111111-1111-1111-1111-111111111111";
+	private static final Caller OWNER = caller(Kind.USER, ANA);
+	private static final Caller OTHER = caller(Kind.USER, "22222222-2222-2222-2222-222222222222");
+	private static final Caller GUEST = caller(Kind.GUEST, "0123456789abcdef0123456789abcdef");
+	private static final Caller OTHER_GUEST = caller(Kind.GUEST, "ffff456789abcdef0123456789abcdef");
+	private static final Caller NOBODY = Caller.anonymous("192.0.2.1");
+	/** A share link's holder: no rights before share links exist, even with an account's id. */
+	private static final Caller LINK = caller(Kind.LINK, ANA);
+	private static final Caller OPERATOR = caller(Kind.ADMIN, "");
+
+	/** What happens once, just before an owner token is next looked up; null for nothing. */
+	private Runnable beforeToken;
+	private final NetworkService networks = new NetworkService(new InMemoryOpLog() {
+		@Override
+		public Optional<String> ownerHash(String networkId) {
+			Runnable now = beforeToken;
+			beforeToken = null;
+			if (now != null) {
+				now.run();
+			}
+			return super.ownerHash(networkId);
+		}
+	}, new CoreSetup(), 64);
+	private final Authorizer on = authorizer("on");
+
+	private Authorizer authorizer(String mode) {
+		return new Authorizer(new AuthProperties(new MockEnvironment().withProperty("unbbayes.web.auth.mode", mode)), networks);
+	}
+
+	private static Caller caller(Kind kind, String principal) {
+		return new Caller(kind, principal, "", "192.0.2.1", Set.of());
+	}
+
+	@AfterEach
+	void shutDown() {
+		networks.shutdown();
+	}
+
+	/** "ok", or the code of the refusal. */
+	private String ask(Authorizer authorizer, Caller caller, String id, Need need, String token) {
+		try {
+			authorizer.require(caller, id, need, token);
+			assertTrue(authorizer.may(caller, id, need, token));
+			return "ok";
+		} catch (LimitExceededException e) {
+			assertTrue(!authorizer.may(caller, id, need, token));
+			return e.getCode();
+		}
+	}
+
+	private void check(String id, Caller caller, String token, String read, String edit, String manage) {
+		assertEquals(read, ask(on, caller, id, Need.READ, token), "read " + caller.kind());
+		assertEquals(edit, ask(on, caller, id, Need.EDIT, token), "edit " + caller.kind());
+		assertEquals(manage, ask(on, caller, id, Need.MANAGE, token), "manage " + caller.kind());
+	}
+
+	@Test
+	void aPrivateNetworkIsItsAccountsAlone() {
+		String id = networks.create(null, Ownership.ofUser(UUID.fromString(ANA)));
+		String token = networks.issueOwnerToken(id);
+		check(id, OWNER, null, "ok", "ok", "ok");
+		check(id, OPERATOR, null, "ok", "ok", "ok");
+		for (Caller stranger : new Caller[] { OTHER, GUEST, NOBODY, LINK, caller(Kind.GUEST, ANA) }) {
+			// not even with a token from before the network had an owner
+			check(id, stranger, token, "unknown_network", "unknown_network", "unknown_network");
+		}
+	}
+
+	@Test
+	void aGuestsNetworkIsThatGuestsAlone() {
+		String id = networks.create(null, Ownership.ofGuest(GUEST.principalId()));
+		String token = networks.issueOwnerToken(id);
+		check(id, GUEST, null, "ok", "ok", "ok");
+		for (Caller stranger : new Caller[] { OTHER_GUEST, OWNER, NOBODY, LINK, caller(Kind.USER, GUEST.principalId()) }) {
+			check(id, stranger, token, "unknown_network", "unknown_network", "unknown_network");
+		}
+	}
+
+	@Test
+	void aLegacyNetworkIsOpenToAnyoneWithItsIdButOnlyItsMakerManagesIt() {
+		String id = networks.create();
+		String token = networks.issueOwnerToken(id);
+		String elses = networks.issueOwnerToken(networks.create());
+		for (Caller anyone : new Caller[] { OWNER, GUEST, NOBODY, LINK }) {
+			check(id, anyone, null, "ok", "ok", "not_owner");
+			check(id, anyone, elses, "ok", "ok", "not_owner");
+			check(id, anyone, token, "ok", "ok", "ok");
+		}
+	}
+
+	@Test
+	void aNetworkWithNoPrincipalIsReadOnlyByItsTokenHolder() {
+		String id = networks.create(null, Ownership.TOKEN_ONLY);
+		String token = networks.issueOwnerToken(id);
+		check(id, OWNER, null, "unknown_network", "unknown_network", "unknown_network");
+		check(id, NOBODY, "wrong", "unknown_network", "unknown_network", "unknown_network");
+		check(id, NOBODY, token, "ok", "login_required", "login_required");
+		check(id, OWNER, token, "ok", "forbidden_role", "forbidden_role");
+		// a guest or account with an empty id is nobody's owner
+		check(id, caller(Kind.GUEST, ""), null, "unknown_network", "unknown_network", "unknown_network");
+	}
+
+	@Test
+	void aMissingNetworkAndAHiddenOneGetTheSameAnswer() {
+		String hidden = networks.create(null, Ownership.ofUser(UUID.fromString(ANA)));
+		String missing = UUID.randomUUID().toString();
+		LimitExceededException a = assertThrows(LimitExceededException.class, () -> on.require(OTHER, hidden, Need.READ, null));
+		LimitExceededException b = assertThrows(LimitExceededException.class, () -> on.require(OTHER, missing, Need.READ, null));
+		assertEquals(a.getCode(), b.getCode());
+		assertEquals(a.getMessage().replace(hidden, "X"), b.getMessage().replace(missing, "X"));
+		assertEquals(a.getHint(), b.getHint());
+		assertThrows(LimitExceededException.class, () -> on.require(OTHER, null, Need.READ, null));
+		// deleting it does not give it away either
+		networks.deleteAsOwner(hidden, null);
+		assertEquals("unknown_network", ask(on, OTHER, hidden, Need.READ, null));
+		assertEquals("ok", ask(on, OWNER, hidden, Need.READ, null));
+	}
+
+	@Test
+	void theOperatorsTokenManagesAnyNetworkButDoesNotOpenIt() {
+		networks.setAdminToken("operator-secret");
+		String id = networks.create(null, Ownership.ofUser(UUID.fromString(ANA)));
+		check(id, NOBODY, "operator-secret", "unknown_network", "unknown_network", "ok");
+		assertEquals(Authorizer.Proof.TOKEN, on.requireManager(NOBODY, id, "operator-secret"));
+	}
+
+	@Test
+	void anOwnerNeedsNoTokenToDeleteAndNobodyElseGetsThatFar() {
+		String mine = networks.create(null, Ownership.ofUser(UUID.fromString(ANA)));
+		assertEquals(Authorizer.Proof.PRINCIPAL, on.requireManager(OWNER, mine, null));
+		assertThrows(LimitExceededException.class, () -> on.requireManager(OTHER, mine, null));
+		// a legacy network's token is the service's to check, after its rate limit
+		assertEquals(Authorizer.Proof.TOKEN, on.requireManager(OWNER, networks.create(), null));
+	}
+
+	/** "ok", or the code of the refusal. */
+	private String claim(Authorizer authorizer, Caller caller, String id, String token) {
+		try {
+			authorizer.claim(caller, id, token);
+			return "ok";
+		} catch (LimitExceededException e) {
+			return e.getCode();
+		}
+	}
+
+	@Test
+	void onlyASignedInTokenHolderClaimsANetwork() {
+		networks.setAdminToken("operator-secret");
+		for (Ownership from : new Ownership[] { Ownership.LEGACY, Ownership.TOKEN_ONLY }) {
+			boolean legacy = from == Ownership.LEGACY;
+			String id = networks.create(null, from);
+			String token = networks.issueOwnerToken(id);
+			// the link alone does not make it theirs, nor does another network's token or the operator's
+			for (String wrong : new String[] { null, "", "wrong", "operator-secret" }) {
+				assertEquals(legacy ? "not_owner" : "unknown_network", claim(on, OWNER, id, wrong));
+			}
+			assertEquals("login_required", claim(on, NOBODY, id, token));
+			assertEquals("login_required", claim(on, GUEST, id, token));
+			assertEquals(from, networks.ownership(id).orElseThrow());
+
+			assertEquals("ok", claim(on, OWNER, id, token));
+			assertEquals(Ownership.ofUser(UUID.fromString(ANA)), networks.ownership(id).orElseThrow());
+			assertEquals("ok", claim(on, OWNER, id, token), "again does nothing");
+			assertEquals("unknown_network", claim(on, OTHER, id, token), "it is taken, and hidden");
+			check(id, NOBODY, token, "unknown_network", "unknown_network", "unknown_network");
+		}
+	}
+
+	/** The other claim lands after this one read whose the network is, and before it looks at the token, which is gone then. */
+	@Test
+	void ofTwoClaimsAtOnceTheSameAccountsBothSucceedAndAStrangersFails() {
+		for (Ownership from : new Ownership[] { Ownership.LEGACY, Ownership.TOKEN_ONLY }) {
+			for (Caller winner : new Caller[] { OWNER, OTHER }) {
+				String id = networks.create(null, from);
+				String token = networks.issueOwnerToken(id);
+				beforeToken = () -> assertEquals("ok", claim(on, winner, id, token));
+				assertEquals(winner == OWNER ? "ok" : "unknown_network", claim(on, OWNER, id, token), from + " " + winner);
+				assertEquals(Ownership.ofUser(UUID.fromString(winner.principalId())), networks.ownership(id).orElseThrow());
+			}
+		}
+	}
+
+	@Test
+	void someNetworksCannotBeClaimed() {
+		String guests = networks.create(null, Ownership.ofGuest(GUEST.principalId()));
+		assertEquals("unknown_network", claim(on, OWNER, guests, networks.issueOwnerToken(guests)));
+		assertEquals("unknown_network", claim(on, OWNER, UUID.randomUUID().toString(), "x"));
+		String deleted = networks.create();
+		String token = networks.issueOwnerToken(deleted);
+		networks.delete(deleted, null, token);
+		assertEquals("deleted_network", claim(on, OWNER, deleted, token));
+		String plain = networks.create();
+		assertEquals("not_allowed", claim(authorizer("off"), NOBODY, plain, networks.issueOwnerToken(plain)));
+	}
+
+	@Test
+	void whoANewNetworkBelongsToAndWhoItsEditsAreLoggedAs() {
+		assertEquals(Ownership.ofUser(UUID.fromString(ANA)), on.ownershipFor(OWNER));
+		assertEquals(Ownership.ofGuest(GUEST.principalId()), on.ownershipFor(GUEST));
+		assertEquals(Ownership.TOKEN_ONLY, on.ownershipFor(OPERATOR));
+		for (Caller caller : new Caller[] { NOBODY, LINK }) {
+			assertEquals("login_required",
+					assertThrows(LimitExceededException.class, () -> on.ownershipFor(caller)).getCode());
+		}
+		assertEquals("user:" + ANA, on.author(OWNER, "rest"));
+		assertEquals("guest:0123456789abcdef", on.author(GUEST, "rest"));
+		assertEquals("admin", on.author(OPERATOR, "mcp-agent"));
+		assertEquals("rest", on.author(NOBODY, "rest"));
+	}
+
+	@Test
+	void withSignInOffNothingIsAskedAboutALegacyNetwork() {
+		Authorizer off = authorizer("off");
+		for (Need need : Need.values()) {
+			assertEquals("ok", ask(off, NOBODY, networks.create(), need, null));
+			assertEquals("unknown_network", ask(off, NOBODY, "no-such-network", need, null));
+		}
+		assertEquals(Ownership.LEGACY, off.ownershipFor(NOBODY));
+		assertEquals("mcp-agent", off.author(OPERATOR, "mcp-agent"));
+		assertEquals(Authorizer.Proof.TOKEN, off.requireManager(NOBODY, networks.create(), null));
+	}
+
+	/** Turning sign-in off, for example because it has a fault, must not open what was made with it on (#2968). */
+	@Test
+	void withSignInOffAnOwnedNetworkKeepsItsRule() {
+		Authorizer off = authorizer("off");
+		for (Ownership owned : new Ownership[] { Ownership.ofUser(UUID.fromString(ANA)),
+				Ownership.ofGuest(GUEST.principalId()) }) {
+			String id = networks.create(null, owned);
+			String token = networks.issueOwnerToken(id);
+			for (Need need : Need.values()) {
+				assertEquals("unknown_network", ask(off, NOBODY, id, need, null), owned.state() + " " + need);
+				assertEquals("unknown_network", ask(off, NOBODY, id, need, token), owned.state() + " " + need);
+				assertEquals("ok", ask(off, OPERATOR, id, need, null), owned.state() + " " + need);
+			}
+			assertEquals("unknown_network",
+					assertThrows(LimitExceededException.class, () -> off.requireManager(NOBODY, id, token)).getCode());
+		}
+		String agents = networks.create(null, Ownership.TOKEN_ONLY);
+		String token = networks.issueOwnerToken(agents);
+		assertEquals("ok", ask(off, NOBODY, agents, Need.READ, token));
+		// not login_required: there is no way to sign in
+		assertEquals("forbidden_role", ask(off, NOBODY, agents, Need.EDIT, token));
+		assertEquals("unknown_network", ask(off, NOBODY, agents, Need.READ, null));
+	}
+
+	@Test
+	void aRenameIsManagingEvenInsideABatch() {
+		assertEquals(Need.EDIT, Authorizer.needOf("add_node", new JSONObject()));
+		assertEquals(Need.EDIT, Authorizer.needOf(null, null));
+		assertEquals(Need.MANAGE, Authorizer.needOf("rename_network", null));
+		assertEquals(Need.EDIT, Authorizer.needOf("batch", new JSONObject("{'actions':[{'action':'add_node'}, 7]}")));
+		assertEquals(Need.MANAGE,
+				Authorizer.needOf("batch", new JSONObject("{'actions':[{'action':'add_node'},{'action':'rename_network'}]}")));
+	}
+}

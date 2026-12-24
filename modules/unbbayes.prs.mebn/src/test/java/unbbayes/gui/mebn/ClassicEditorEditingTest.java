@@ -1,0 +1,193 @@
+package unbbayes.gui.mebn;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNotSame;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertSame;
+import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
+
+import java.awt.GraphicsEnvironment;
+import java.awt.event.InputEvent;
+import java.awt.event.MouseEvent;
+
+import javax.swing.SwingUtilities;
+
+import org.junit.Assume;
+import org.junit.Before;
+import org.junit.Test;
+
+import unbbayes.controller.mebn.MEBNController;
+import unbbayes.gui.GraphAction;
+import unbbayes.prs.Edge;
+import unbbayes.prs.Node;
+import unbbayes.prs.mebn.ContextNode;
+import unbbayes.prs.mebn.InputNode;
+import unbbayes.prs.mebn.MFrag;
+import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
+import unbbayes.prs.mebn.OrdinaryVariable;
+import unbbayes.prs.mebn.ResidentNode;
+import unbbayes.prs.mebn.entity.ObjectEntity;
+import unbbayes.prs.mebn.exception.DuplicatedNameException;
+import unbbayes.prs.mebn.exception.ReservedWordException;
+
+/**
+ * Building a model in the classic editor, with clicks on the canvas and calls to its controller (#2959). It was
+ * written before the editing commands moved to {@code ModelController}, and passed on that code too: the split must
+ * not change what the classic editor does. The window is never shown.
+ */
+public class ClassicEditorEditingTest {
+
+	private MultiEntityBayesianNetwork mebn;
+	private MEBNController controller;
+	private MEBNGraphPane canvas;
+
+	@Before
+	public void openAnEmptyModel() throws Exception {
+		Assume.assumeFalse("needs a display", GraphicsEnvironment.isHeadless());
+		mebn = new MultiEntityBayesianNetwork("Shop");
+		SwingUtilities.invokeAndWait(() -> {
+			MEBNNetworkWindow window = new MEBNNetworkWindow(mebn);
+			controller = (MEBNController) window.getController();
+			canvas = (MEBNGraphPane) window.getGraphPane();
+		});
+	}
+
+	/** Clicks the canvas with a tool chosen, as a user does to insert something. */
+	private void click(GraphAction tool, int x, int y) {
+		canvas.setAction(tool);
+		canvas.mouseClicked(new MouseEvent(canvas, MouseEvent.MOUSE_CLICKED, 0, InputEvent.BUTTON1_DOWN_MASK, x, y, 1,
+				false, MouseEvent.BUTTON1));
+	}
+
+	/** Clicks with a tool, then checks that the new node is drawn, selected and in the current MFrag. */
+	private Node insert(GraphAction tool, int x, int y) {
+		click(tool, x, y);
+		Node node = controller.getSelectedNode();
+		assertNotNull("a shape for " + node, canvas.getNodeUShape(node));
+		assertTrue(canvas.getSelectedGroup().contains(node));
+		assertEquals(x, node.getPosition().getX(), 0);
+		assertEquals(y, node.getPosition().getY(), 0);
+		assertTrue(mebn.getCurrentMFrag().getNodes().contains(node));
+		assertEquals(node.getDescription(), controller.getMebnEditionPane().getDescriptionText());
+		return node;
+	}
+
+	@Test
+	public void clicksInsertNodesAndDeletingFreesTheirNames() throws Exception {
+		SwingUtilities.invokeAndWait(() -> {
+			click(GraphAction.CREATE_DOMAIN_MFRAG, 10, 10);
+			MFrag mfrag = mebn.getCurrentMFrag();
+			assertTrue(mebn.getNamesUsed().contains(mfrag.getName()));
+
+			Node resident = insert(GraphAction.CREATE_RESIDENT_NODE, 100, 90);
+			assertTrue(resident instanceof ResidentNode);
+			assertSame(resident, controller.getResidentNodeActive());
+			assertEquals("a new node is Boolean", 3, ((ResidentNode) resident).getPossibleValueLinkList().size());
+			Node input = insert(GraphAction.CREATE_INPUT_NODE, 200, 90);
+			assertTrue(input instanceof InputNode);
+			assertSame(input, controller.getInputNodeActive());
+			Node context = insert(GraphAction.CREATE_CONTEXT_NODE, 300, 90);
+			assertTrue(context instanceof ContextNode);
+			assertSame(context, controller.getContextNodeActive());
+			Node variable = insert(GraphAction.CREATE_ORDINARYVARIABLE_NODE, 400, 90);
+			assertTrue(variable instanceof OrdinaryVariable);
+
+			Edge edge = new Edge(input, resident);
+			assertTrue(canvas.insertEdge(edge));
+			assertEquals(1, mfrag.getEdges().size());
+			controller.deleteSelected(edge);
+			assertEquals(0, mfrag.getEdges().size());
+
+			// the name of a deleted node can be used again
+			for (Node node : new Node[] {resident, input, context, variable}) {
+				controller.deleteSelected(node);
+				assertFalse(node.getName(), mfrag.getNodes().contains(node));
+				assertFalse(node.getName(), mebn.getNamesUsed().contains(node.getName()));
+			}
+		});
+	}
+
+	@Test
+	public void aCopyKeepsTheStatesAndTheArguments() throws Exception {
+		SwingUtilities.invokeAndWait(() -> {
+			try {
+				controller.insertDomainMFrag();
+				ResidentNode node = (ResidentNode) insert(GraphAction.CREATE_RESIDENT_NODE, 100, 90);
+				OrdinaryVariable argument = controller.addNewOrdinaryVariableInResident();
+				ResidentNode copy = (ResidentNode) canvas.addClonedNode(node, 30, 40);
+				assertNotSame(node, copy);
+				assertEquals(node.getName() + "_1", copy.getName());
+				assertEquals(130, copy.getPosition().getX(), 0);
+				assertEquals(130, copy.getPosition().getY(), 0);
+				assertEquals(node.getPossibleValueLinkList(), copy.getPossibleValueLinkList());
+				assertEquals(1, copy.getOrdinaryVariableList().size());
+				assertSame("the argument is in the same MFrag", argument, copy.getOrdinaryVariableList().get(0));
+				assertSame(copy, controller.getSelectedNode());
+			} catch (Exception e) {
+				throw new AssertionError(e);
+			}
+		});
+	}
+
+	@Test
+	public void renamingChecksTheNamesInUse() throws Exception {
+		SwingUtilities.invokeAndWait(() -> {
+			try {
+				controller.insertDomainMFrag();
+				MFrag first = mebn.getCurrentMFrag();
+				controller.renameMFrag(first, "Orders");
+				ResidentNode node = (ResidentNode) controller.insertResidentNode(100, 90);
+				controller.renameDomainResidentNode(node, "IsLate");
+				assertEquals("IsLate", node.getName());
+				try {
+					controller.renameDomainResidentNode(node, "Orders");
+					fail("two things can't have one name");
+				} catch (DuplicatedNameException expected) {
+					assertEquals("IsLate", node.getName());
+				}
+				try {
+					controller.renameMTheory("exists");
+					fail("the knowledge base uses this word");
+				} catch (ReservedWordException expected) {
+					assertEquals("Shop", mebn.getName());
+				}
+				controller.renameMTheory("Store");
+				assertTrue(mebn.getNamesUsed().contains("Store"));
+
+				controller.insertDomainMFrag();
+				MFrag second = mebn.getCurrentMFrag();
+				controller.removeDomainMFrag(second);
+				assertSame("the first MFrag is shown instead", first, mebn.getCurrentMFrag());
+				controller.removeDomainMFrag(first);
+				assertNull(mebn.getCurrentMFrag());
+			} catch (Exception e) {
+				throw new AssertionError(e);
+			}
+		});
+	}
+
+	@Test
+	public void newVariablesHaveTheFirstTypeThatIsNotTheRoot() throws Exception {
+		SwingUtilities.invokeAndWait(() -> {
+			try {
+				controller.insertDomainMFrag();
+				ObjectEntity entity = controller.createObjectEntity();
+				controller.renameObjectEntity(entity, "Order");
+				assertEquals("Order", entity.getName());
+				OrdinaryVariable variable = controller.insertOrdinaryVariable(50, 60);
+				assertEquals(entity.getType(), variable.getValueType());
+				controller.renameOrdinaryVariable(variable, "order1");
+				assertEquals("order1", variable.getName());
+				controller.createEntityIntance(entity, "O1");
+				assertNotNull(mebn.getObjectEntityContainer().getEntityInstanceByName("O1"));
+				controller.removeObjectEntity(entity);
+				assertFalse(mebn.getNamesUsed().contains("Order"));
+			} catch (Exception e) {
+				throw new AssertionError(e);
+			}
+		});
+	}
+}

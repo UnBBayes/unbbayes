@@ -48,6 +48,90 @@ public abstract class OpLogContract {
 		assertEquals(List.of(), log().read(id, 0));
 	}
 
+	/** An account a network can belong to; a database needs its row. */
+	protected UUID newUser() {
+		return UUID.randomUUID();
+	}
+
+	@Test
+	void anOwnerIsKeptFromTheStartAndWhileDeleted() {
+		UUID ana = newUser();
+		for (Ownership ownership : List.of(Ownership.LEGACY, Ownership.TOKEN_ONLY, Ownership.ofUser(ana),
+				Ownership.ofGuest("ab12"))) {
+			String id = newId();
+			assertTrue(log().ownership(id).isEmpty());
+			log().create(id, ownership);
+			assertEquals(ownership, log().ownership(id).orElseThrow());
+			log().markDeleted(id, Instant.now());
+			assertEquals(ownership, log().ownership(id).orElseThrow());
+		}
+		String plain = newId();
+		log().create(plain);
+		assertEquals(Ownership.LEGACY, log().ownership(plain).orElseThrow());
+	}
+
+	@Test
+	void aClaimMovesANetworkOnceAndDropsItsOwnerToken() {
+		UUID ana = newUser();
+		UUID bia = newUser();
+		for (Ownership from : List.of(Ownership.LEGACY, Ownership.TOKEN_ONLY, Ownership.ofGuest("ab12"))) {
+			String id = newId();
+			log().create(id, from);
+			log().setOwnerHash(id, "hash");
+			assertFalse(log().claim(id, Ownership.ofGuest("other"), ana), "it is not theirs to give");
+			assertTrue(log().claim(id, from, ana));
+			assertEquals(Ownership.ofUser(ana), log().ownership(id).orElseThrow());
+			assertTrue(log().ownerHash(id).isEmpty());
+			assertFalse(log().claim(id, from, bia), "too late");
+			assertEquals(Ownership.ofUser(ana), log().ownership(id).orElseThrow());
+		}
+		String deleted = newId();
+		log().create(deleted);
+		log().markDeleted(deleted, Instant.now());
+		assertFalse(log().claim(deleted, Ownership.LEGACY, ana));
+		assertFalse(log().claim(newId(), Ownership.LEGACY, ana));
+	}
+
+	@Test
+	void listOwnedHasOnlyThatAccountsLiveNetworksLatestChangeFirst() {
+		UUID ana = newUser();
+		UUID bia = newUser();
+		String first = newId();
+		String second = newId();
+		String deleted = newId();
+		for (String id : List.of(first, second, deleted)) {
+			log().create(id, Ownership.ofUser(ana));
+		}
+		log().create(newId(), Ownership.ofUser(bia));
+		log().create(newId());
+		log().markDeleted(deleted, Instant.now());
+		// well ahead: a network's creation is dated by the database, whose clock may differ from this one's
+		log().append(new OpRecord(first, 1, "a", "c1", 0, "compile", null, null,
+				Instant.now().truncatedTo(ChronoUnit.MICROS).plusSeconds(3600)));
+		assertEquals(List.of(first, second), log().listOwned(ana, 10).stream().map(OpLog.Entry::networkId).toList());
+		assertEquals(1, log().listOwned(ana, 1).size());
+		assertEquals(List.of(), log().listOwned(newUser(), 10));
+	}
+
+	/** What a server with sign-in off may list: nothing that was made with it on (#2968). */
+	@Test
+	void listLegacyLeavesOutEveryOwnedNetwork() {
+		String plain = newId();
+		String deleted = newId();
+		log().create(plain);
+		log().create(deleted);
+		log().markDeleted(deleted, Instant.now());
+		List<String> owned = List.of(newId(), newId(), newId());
+		log().create(owned.get(0), Ownership.ofUser(newUser()));
+		log().create(owned.get(1), Ownership.ofGuest("0123456789abcdef"));
+		log().create(owned.get(2), Ownership.TOKEN_ONLY);
+		List<String> listed = log().listLegacy(Integer.MAX_VALUE).stream().map(OpLog.Entry::networkId).toList();
+		assertTrue(listed.contains(plain));
+		assertTrue(!listed.contains(deleted));
+		assertTrue(listed.stream().noneMatch(owned::contains));
+		assertEquals(1, log().listLegacy(1).size());
+	}
+
 	@Test
 	void creatingANetworkTwiceFails() {
 		String id = newId();
@@ -265,8 +349,8 @@ public abstract class OpLogContract {
 		assertTrue(log().deletedBefore(at.plusSeconds(1)).contains(id));
 		assertFalse(log().deletedBefore(at).contains(id), "deleted at, not before");
 
-		assertTrue(log().restore(id));
-		assertFalse(log().restore(id), "not deleted");
+		assertTrue(log().restore(id, Instant.now()));
+		assertFalse(log().restore(id, Instant.now()), "not deleted");
 		assertTrue(log().exists(id));
 		assertTrue(log().deletedAt(id).isEmpty());
 		assertEquals(1, log().latestVersion(id), "its ops came back");
@@ -275,7 +359,7 @@ public abstract class OpLogContract {
 		assertTrue(log().markDeleted(id, at));
 		assertTrue(log().delete(id), "the purge");
 		assertTrue(log().deletedAt(id).isEmpty());
-		assertFalse(log().restore(id));
+		assertFalse(log().restore(id, Instant.now()));
 		assertFalse(log().markDeleted("no-such-network", at));
 	}
 
@@ -289,7 +373,7 @@ public abstract class OpLogContract {
 		assertTrue(log().markDeleted(id, at));
 		assertFalse(log().purgeDeletedBefore(id, at), "deleted at the cutoff, not before");
 		// restored after the purge listed it (#1286): the purge leaves it alone
-		assertTrue(log().restore(id));
+		assertTrue(log().restore(id, Instant.now()));
 		assertFalse(log().purgeDeletedBefore(id, at.plusSeconds(1)));
 		assertTrue(log().exists(id));
 		assertEquals(1, log().latestVersion(id));
@@ -307,6 +391,99 @@ public abstract class OpLogContract {
 		assertTrue(log().markDeleted(other, at));
 		assertTrue(log().purgeDeletedBefore(other, Instant.MAX));
 		assertTrue(log().deletedAt(other).isEmpty());
+	}
+
+	/** A network of this owner's, last changed then. */
+	private String owned(Ownership owner, Instant changed) {
+		String id = newId();
+		log().create(id, owner);
+		OpRecord op = op(id, 1, "ana", "c1");
+		log().append(new OpRecord(id, 1, op.author(), op.clientOpId(), 0, op.action(), op.args(), op.result(), changed));
+		return id;
+	}
+
+	@Test
+	void anOwnersLiveNetworksAreCountedAndAGuestsAreListed() {
+		Ownership guest = Ownership.ofGuest("guest-" + UUID.randomUUID());
+		Ownership ana = Ownership.ofUser(newUser());
+		Instant now = Instant.now().truncatedTo(ChronoUnit.MICROS);
+		assertEquals(0, log().countOwned(guest));
+		String older = owned(guest, now.minusSeconds(60));
+		String newer = owned(guest, now);
+		String deleted = owned(guest, now);
+		log().markDeleted(deleted, now);
+		owned(ana, now);
+		owned(Ownership.ofGuest("another-" + UUID.randomUUID()), now);
+		assertEquals(2, log().countOwned(guest));
+		assertEquals(1, log().countOwned(ana));
+		assertEquals(List.of(newer, older),
+				log().listOwnedByGuest(guest.ownerGuest(), 10).stream().map(OpLog.Entry::networkId).toList());
+		assertEquals(1, log().listOwnedByGuest(guest.ownerGuest(), 1).size());
+		// nobody's networks are not one owner's
+		assertThrows(IllegalArgumentException.class, () -> log().countOwned(Ownership.TOKEN_ONLY));
+		assertThrows(IllegalArgumentException.class, () -> log().countOwned(Ownership.LEGACY));
+	}
+
+	@Test
+	void onlyAGuestsNetworkExpiresAndOnlyWhenNothingChangedIt() {
+		Instant now = Instant.now().truncatedTo(ChronoUnit.MICROS);
+		Instant cutoff = now.minus(7, ChronoUnit.DAYS);
+		Instant old = cutoff.minusSeconds(1);
+		Ownership guest = Ownership.ofGuest("guest-" + UUID.randomUUID());
+		String unused = owned(guest, old);
+		List<String> kept = new ArrayList<>(List.of(owned(guest, cutoff), owned(Ownership.ofUser(newUser()), old),
+				owned(Ownership.TOKEN_ONLY, old), owned(Ownership.LEGACY, old)));
+		String empty = newId();
+		log().create(empty, guest); // made just now, with no edit yet
+		kept.add(empty);
+
+		List<String> due = log().guestNetworksUnchangedSince(cutoff);
+		assertTrue(due.contains(unused));
+		for (String id : kept) {
+			assertFalse(due.contains(id));
+			assertFalse(log().expireGuestNetwork(id, cutoff, now));
+			assertTrue(log().exists(id));
+		}
+
+		// an edit after it was listed keeps it
+		String edited = owned(guest, old);
+		assertTrue(log().guestNetworksUnchangedSince(cutoff).contains(edited));
+		log().append(op(edited, 2, "ana", "c2"));
+		assertFalse(log().expireGuestNetwork(edited, cutoff, now));
+
+		assertTrue(log().expireGuestNetwork(unused, cutoff, now));
+		assertEquals(now, log().deletedAt(unused).orElseThrow());
+		assertFalse(log().expireGuestNetwork(unused, cutoff, now), "deleted already");
+		// a guest who restores it has it for the whole time again
+		assertTrue(log().restore(unused, now));
+		assertFalse(log().guestNetworksUnchangedSince(cutoff).contains(unused));
+		assertFalse(log().expireGuestNetwork(unused, cutoff, now));
+		assertTrue(log().guestNetworksUnchangedSince(now.plusSeconds(60)).contains(unused), "until that has passed too");
+		assertFalse(log().expireGuestNetwork("no-such-network", cutoff, now));
+	}
+
+	/** Guests (#1348) and claims (#1349) together: an account's network has no end, wherever it came from. */
+	@Test
+	void aGuestsNetworkThatAnAccountClaimedDoesNotExpire() {
+		Instant now = Instant.now().truncatedTo(ChronoUnit.MICROS);
+		Instant cutoff = now.minus(7, ChronoUnit.DAYS);
+		Ownership guest = Ownership.ofGuest("guest-" + UUID.randomUUID());
+		Ownership ana = Ownership.ofUser(newUser());
+		String id = owned(guest, cutoff.minusSeconds(1));
+		// the clean-up has listed it as due when the claim comes in
+		assertTrue(log().guestNetworksUnchangedSince(cutoff).contains(id));
+		assertTrue(log().claim(id, guest, ana.ownerUser()));
+		assertFalse(log().expireGuestNetwork(id, cutoff, now));
+		assertFalse(log().guestNetworksUnchangedSince(cutoff).contains(id));
+		assertTrue(log().exists(id));
+		assertEquals(ana, log().ownership(id).orElseThrow());
+		assertEquals(0, log().countOwned(guest), "it no longer counts for the guest");
+		assertEquals(1, log().countOwned(ana));
+
+		// the other way round: what the clean-up deleted first is not claimed
+		String gone = owned(guest, cutoff.minusSeconds(1));
+		assertTrue(log().expireGuestNetwork(gone, cutoff, now));
+		assertFalse(log().claim(gone, guest, ana.ownerUser()));
 	}
 
 	@Test

@@ -53,6 +53,7 @@ public final class ErrorCodes {
 			NetworkService.NETWORK_LIMIT, NetworkService.RATE_LIMITED, NetworkService.DELETES_DISABLED,
 			NetworkService.DELETED_NETWORK, NetworkService.NOT_OWNER, NetworkService.EXAMPLE_COPY,
 			NetworkService.NOT_DELETED, NetworkService.OP_LIMIT, NetworkService.STORAGE_LIMIT,
+			NetworkService.LOGIN_REQUIRED, NetworkService.FORBIDDEN_ROLE,
 			TIMEOUT, STALE_VERSION, IDEMPOTENCY_KEY_REUSED, URI_TOO_LONG, BATCH_TOO_LONG, NON_CANONICAL_ARGS)));
 
 	private ErrorCodes() {
@@ -92,6 +93,10 @@ public final class ErrorCodes {
 			return HttpStatus.INSUFFICIENT_STORAGE;
 		case NetworkService.RATE_LIMITED:
 			return HttpStatus.TOO_MANY_REQUESTS;
+		case NetworkService.LOGIN_REQUIRED:
+			// no WWW-Authenticate: it is a limit that signing in lifts, not a challenge (login ADR section 4)
+			return HttpStatus.UNAUTHORIZED;
+		case NetworkService.FORBIDDEN_ROLE:
 		case NetworkService.DELETES_DISABLED:
 		case NetworkService.NOT_OWNER:
 		case NetworkService.EXAMPLE_COPY:

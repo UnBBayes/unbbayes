@@ -423,8 +423,23 @@ class NetworkServiceTest {
 		InMemoryOpLog store = new InMemoryOpLog();
 		OpLog flaky = new OpLog() {
 			@Override
-			public void create(String networkId) {
-				store.create(networkId);
+			public void create(String networkId, Ownership ownership) {
+				store.create(networkId, ownership);
+			}
+
+			@Override
+			public java.util.Optional<Ownership> ownership(String networkId) {
+				return store.ownership(networkId);
+			}
+
+			@Override
+			public boolean claim(String networkId, Ownership from, java.util.UUID user) {
+				return store.claim(networkId, from, user);
+			}
+
+			@Override
+			public List<Entry> listOwned(java.util.UUID user, int limit) {
+				return store.listOwned(user, limit);
 			}
 
 			@Override
@@ -481,8 +496,28 @@ class NetworkServiceTest {
 			}
 
 			@Override
-			public boolean restore(String networkId) {
-				return store.restore(networkId);
+			public boolean restore(String networkId, java.time.Instant at) {
+				return store.restore(networkId, at);
+			}
+
+			@Override
+			public List<Entry> listOwnedByGuest(String principal, int limit) {
+				return store.listOwnedByGuest(principal, limit);
+			}
+
+			@Override
+			public long countOwned(Ownership owner) {
+				return store.countOwned(owner);
+			}
+
+			@Override
+			public List<String> guestNetworksUnchangedSince(java.time.Instant cutoff) {
+				return store.guestNetworksUnchangedSince(cutoff);
+			}
+
+			@Override
+			public boolean expireGuestNetwork(String networkId, java.time.Instant cutoff, java.time.Instant at) {
+				return store.expireGuestNetwork(networkId, cutoff, at);
 			}
 
 			@Override
@@ -508,6 +543,11 @@ class NetworkServiceTest {
 			@Override
 			public List<Entry> list(int limit) {
 				return store.list(limit);
+			}
+
+			@Override
+			public List<Entry> listLegacy(int limit) {
+				return store.listLegacy(limit);
 			}
 		};
 		NetworkService service = service(flaky, 64);

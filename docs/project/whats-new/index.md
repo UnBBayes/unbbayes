@@ -3,9 +3,9 @@
 
 Every release has its own page, which is never rewritten when a later release comes out. This page lists them.
 
-## Latest: 4.50.0
+## Latest: 4.51.0
 
-A gallery of bnlearn networks, learning from data in the action layer, faster compiling of large MEBN ground networks, and log4j 1.2 removed. [What's new in 4.50.0](4.50.0.md).
+Interval answers: the lowest and highest probability when a table's numbers are ranges; plug-ins from a folder of your own; and faster large networks. [What's new in 4.51.0](4.51.0.md).
 
 ## Other components
 
@@ -13,6 +13,7 @@ The **MCP server** (use UnBBayes from an AI assistant) is released on its own, w
 
 ## Previous releases
 
+- [4.50.0](4.50.0.md), December 2026: A gallery of bnlearn networks, learning from data in the action layer, faster compiling of large MEBN ground networks, and log4j 1.2 removed.
 - [4.48.85](4.48.85.md), December 2026: A security fix (XMLBIF files and external entities), atomic saving, and junction tree and evidence fixes.
 - [4.38.64](4.38.64.md), 6 December 2026: The first release from GitHub since 4.22.18: a new editor with undo and redo, cancellable inference, and every plug-in rebuilt.
 

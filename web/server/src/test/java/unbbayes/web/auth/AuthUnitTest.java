@@ -17,6 +17,8 @@ import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.session.MapSessionRepository;
 
+import unbbayes.web.limits.AccountLimits;
+
 /** The pieces of the security baseline that need no server (#1351). */
 class AuthUnitTest {
 
@@ -61,6 +63,12 @@ class AuthUnitTest {
 		// a secret store's trailing newline is not part of the secret, and the secret never prints
 		assertEquals("s3cret", auth.providers().get(0).clientSecret());
 		assertFalse(auth.providers().toString().contains("s3cret"));
+		// Google first, then by name, whatever order they were written in
+		assertEquals(java.util.List.of("Google", "Campus", "Lab"), good("unbbayes.web.auth.oidc.a.issuer-uri=https://id.example",
+				"unbbayes.web.auth.oidc.a.client-id=c", "unbbayes.web.auth.oidc.a.client-secret=t",
+				"unbbayes.web.auth.oidc.a.name=Lab", "unbbayes.web.auth.oidc.b.issuer-uri=https://id.example",
+				"unbbayes.web.auth.oidc.b.client-id=c", "unbbayes.web.auth.oidc.b.client-secret=t",
+				"unbbayes.web.auth.oidc.b.name=Campus").providers().stream().map(AuthProperties.Provider::name).toList());
 		assertEquals("https://web.example", auth.baseUrl());
 	}
 
@@ -156,7 +164,8 @@ class AuthUnitTest {
 		request.addHeader("X-Forwarded-For", "6.6.6.6, 203.0.113.9");
 		SignedInSession signedIn = new SignedInSession(UUID.randomUUID(), "Ana", "google", Instant.now());
 		signedIn.store(request.getSession(true), Instant.now());
-		new CallerFilter(true, good()).doFilter(request, new MockHttpServletResponse(), new MockFilterChain());
+		new CallerFilter(true, good(), new GuestCookies(good(), Duration.ofDays(90), AccountLimits.DEFAULTS, Duration.ofDays(7)))
+				.doFilter(request, new MockHttpServletResponse(), new MockFilterChain());
 		Caller caller = (Caller) request.getAttribute(CallerFilter.ATTRIBUTE);
 		assertEquals(Caller.Kind.USER, caller.kind());
 		assertEquals(signedIn.userId().toString(), caller.principalId());
@@ -262,7 +271,8 @@ class AuthUnitTest {
 
 	@Test
 	void reservedAuthorsAreRecognised() {
-		for (String reserved : new String[] { "admin", " Admin ", "rest", "rest:x", "user:1", "GUEST:ab", "link:3" }) {
+		for (String reserved : new String[] { "admin", " Admin ", "rest", "rest:x", "user:1", "GUEST:ab", "link:3", "mcp-agent",
+				"Anonymous" }) {
 			assertTrue(ReservedAuthors.isReserved(reserved), reserved);
 		}
 		for (String free : new String[] { null, "", "ana", "restaurant", "administrator", "users", "userx:1" }) {
@@ -278,5 +288,22 @@ class AuthUnitTest {
 		// behind a trusted proxy the last X-Forwarded-For entry, as the limits already use
 		assertEquals("5.6.7.8", CallerFilter.resolve("10.1.1.1", "1.2.3.4, 5.6.7.8", true).clientKey());
 		assertTrue(direct.scopes().isEmpty());
+	}
+
+	/** A sign-out must be able to find the sockets its session opened; an anonymous socket has no session to name. */
+	@Test
+	void aSignedInSocketKnowsItsSession() {
+		MockHttpServletRequest request = new MockHttpServletRequest("GET", "/ws/networks/x");
+		var attributes = new java.util.HashMap<String, Object>();
+		request.setAttribute(CallerFilter.ATTRIBUTE, Caller.anonymous("a"));
+		new CallerHandshakeInterceptor().beforeHandshake(
+				new org.springframework.http.server.ServletServerHttpRequest(request), null, null, attributes);
+		assertFalse(attributes.containsKey(CallerHandshakeInterceptor.SESSION_ID));
+		String id = request.getSession(true).getId();
+		request.setAttribute(CallerFilter.ATTRIBUTE,
+				new Caller(Caller.Kind.USER, UUID.randomUUID().toString(), "Ana", "a", java.util.Set.of()));
+		new CallerHandshakeInterceptor().beforeHandshake(
+				new org.springframework.http.server.ServletServerHttpRequest(request), null, null, attributes);
+		assertEquals(id, attributes.get(CallerHandshakeInterceptor.SESSION_ID));
 	}
 }

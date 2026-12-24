@@ -10,6 +10,7 @@ import javax.swing.JFileChooser;
 import javax.swing.JOptionPane;
 import javax.swing.SwingUtilities;
 
+import unbbayes.controller.FileHistoryController;
 import unbbayes.gui.LongTaskProgressBar;
 import unbbayes.gui.SimpleFileFilter;
 import unbbayes.io.BaseIO;
@@ -80,14 +81,11 @@ public class MCMainController {
 	 */
 	protected boolean loadNet(){			
 		try{			
-			String[] nets = new String[] { "net", "xml" };
-			JFileChooser chooser = new JFileChooser(".");
-			chooser.setMultiSelectionEnabled(false);				
-			chooser.addChoosableFileFilter(
-				new SimpleFileFilter(nets, resource.getString("netFileFilter")));
+			JFileChooser chooser = createFileChooser();
 			int option = chooser.showOpenDialog(owner);
 			if (option == JFileChooser.APPROVE_OPTION) {
 				if (chooser.getSelectedFile() != null) {
+					rememberFolder(chooser);
 					String fileName = chooser.getSelectedFile().getName();
 					if(fileName.endsWith(".net")){
 						io = new NetIO();						
@@ -105,6 +103,30 @@ public class MCMainController {
 		return false;
 	}
 	
+	/**
+	 * The file window for the network. It starts in the folder that File &gt; Open and Save use, not in the
+	 * folder UnBBayes was started from: the desktop app is started in the root of the disk (#2958).
+	 *
+	 * @return a new file window, not shown yet
+	 */
+	JFileChooser createFileChooser() {
+		String[] nets = new String[] { "net", "xml" };
+		JFileChooser chooser = new JFileChooser(FileHistoryController.getInstance().getCurrentDirectory());
+		chooser.setMultiSelectionEnabled(false);
+		chooser.addChoosableFileFilter(new SimpleFileFilter(nets, resource.getString("netFileFilter")));
+		return chooser;
+	}
+
+	/**
+	 * Makes the folder the user chose a file in the one that the next file window starts in, File &gt; Open's
+	 * included (#2958).
+	 *
+	 * @param chooser the file window the user has just accepted
+	 */
+	void rememberFolder(JFileChooser chooser) {
+		FileHistoryController.getInstance().setCurrentDirectory(chooser.getCurrentDirectory());
+	}
+
 	public void addListeners(){
 		paramPane.addOKListener(okListener);
 	}

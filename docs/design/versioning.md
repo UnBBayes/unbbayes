@@ -147,6 +147,29 @@ contract (§1):
       while it fails, and the TL's pre-tag GO needs it green. It isn't run on `main` or on other pull requests, where
       `versions.txt` may name the next patch, which has no section until its release.
     - A frozen section (above) is never renamed to fix this: the missing version gets a new section of its own.
+  - **A core release may carry an older plug-in** (the Uber TL's ruling, 2026-12-23, #2856). A plug-in can be cut or
+    published again between a core release's cut and its tag: 4.51.0 carries MEBN 1.23.0, and MEBN 1.23.1 was cut
+    before its tag. On a core release branch (`release/x.y.z`), in pull requests into it and on its tag:
+    - a whole `RELEASE.txt` section may be missing when `versions.txt` names an older version of that module
+      (`--check-frozen-pr`, `--check-shipped-notes`);
+    - `versions.txt` may name an older released version of a plug-in, never of the core (`check_version_steps.py`).
+
+    An edit inside a frozen section still fails, and so does dropping the section of the carried version or an older
+    one. Each check prints a line for every case it lets through. On main nothing changes, and on product branches
+    only the next rule applies.
+  - **A release isn't asked for notes published after its cut** (the Uber TL's ruling, 2026-12-23, #3065). On every
+    release branch (`release/**`), in pull requests into it and on every release tag, `--check-shipped-notes` doesn't
+    ask for a published version newer than the one in that branch's `versions.txt`, and prints a line for each one it
+    lets through. The version in `versions.txt` and every older published one still need their section. Where the
+    check is run for main, or without `--target`, every published version needs one. `--check-frozen-pr` keeps the
+    rule above: a product branch never removes another module's section.
+  - **Main takes the final notes before the tag** (the Uber TL's ruling, 2026-12-24, #3112). A pull request into main may
+    change the section of a cut release to exactly the one on its release branch, the whole section; any other edit still
+    fails `--check-frozen-pr`. `--compare-notes release/4.51.1` compares the two on GitHub and names each difference. The
+    captain runs it before the tag: after it, `--check-frozen` stops every merge into main until they are equal.
+  - **A cut plug-ins branch counts as cut** (#3079). `release/plugins-4.50.0-p3` ships many modules, and its name has none of
+    their versions. So both checks read its `pom.xml` files: from the cut on, a module with a final version there
+    (no `-SNAPSHOT`) has its `RELEASE.txt` section of that version frozen, and main may take the module's next version.
 - **The JPF descriptor follows.** The core's plug-in descriptor (`unbbayes.util.extension.core`) takes
   the Maven version from that release on. Today it's set by hand, and plug-ins import versions from
   4.11.4 to 4.22.19.
@@ -173,6 +196,7 @@ contract (§1):
   - the #916 plug-in re-check green on JDK 21 and 25.
 
   The inventory is 5.0's M0 first task. It's filed by the PM as an issue under `core-5.0`.
+  **Done:** [What Java 21 and 25 break](java-21-inventory.md) (#1433).
 
   > **Correction (2026-12-12).** Two facts above were wrong when written. The decisions don't change.
   > - **No SecurityManager calls are left.** On `main` no Java file calls or names `SecurityManager`, so
@@ -277,6 +301,27 @@ rc2: Web rc2 builds core and the MCP module as `-SNAPSHOT` from the same tree (#
   nothing on main pins an old release.
 - **Order.** A project's final release waits for the releases it depends on: Web 1.0.0 final needs a
   released core and MCP module (#1452), and Python 0.1.0 needs a released Web (agent-org#59).
+- **A plug-in's final ZIP links against the released core it targets** (#2335): run
+  `tools/plugin-check/check-released-core.sh` on the final ZIPs, a release-kit step described in
+  [tools/plugin-check](https://github.com/UnBBayes/unbbayes/blob/main/tools/plugin-check/README.md#against-the-released-core-release-kit). Release branches run it
+  in CI too.
+- **The same commit gives the same ZIP** (#3058), for the plug-ins whose POM sets `project.build.outputTimestamp`
+  (MEBN from 1.24.0): every file in the jar and the ZIP gets that one time. The value is a constant, not the release's
+  date, so a release doesn't change it. **Before the tag, compare checksums.** Build the ZIP from a fresh clone of the
+  commit to be tagged, with an empty local repository, the same JDK major version and a umask of 022 or 002 (the ZIP
+  stores file permissions, and 077 gives other ones). In the clone's root folder:
+
+  ```bash
+  REPO="$(mktemp -d)"
+  # the core first: the plug-in's tests need its tests jar, which is not on Maven Central
+  mvn -Dmaven.repo.local="$REPO" -DskipTests clean install
+  cd modules/unbbayes.prs.mebn
+  mvn -Dmaven.repo.local="$REPO" -Prelease -DskipTests clean package assembly:single
+  shasum -a 256 target/*-dist.zip
+  ```
+
+  The checksum must be that of the ZIP that was tested. If it differs, don't tag; compare the two ZIPs file by file, and
+  the jar inside. Always build with `clean`: a file left in `target/classes` goes into the jar.
 - **Carried modules are released first** (Rommel, 2026-12-12: "let's always make sure we release the
   plugin before the core makes it available then"). Every module a Core release carries with its own
   version (Learning, each plug-in, the Assistant) is released on its own before the Core release

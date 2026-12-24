@@ -30,7 +30,10 @@ Usage::
         # a product tag: only the modules whose -dist.zip its GitHub release published are frozen
         # (#2289), the core's included when the tag publishes the core's -dist.zip (#2356)
     tools/release/set_versions.py tools/release/versions.txt --check-frozen-pr [--base HEAD^1] [--target release/4.50]
-        # a PR must not edit a section frozen at any final tag since v4.49.0 or on a cut release/* branch (#2444)
+        # a PR must not edit a section frozen at any final tag since v4.49.0 or on a cut release/* branch (#2444);
+        # a section that becomes exactly the cut branch's passes, so main can take it before the tag (#3112)
+    tools/release/set_versions.py tools/release/versions.txt --compare-notes release/4.51.1
+        # before a release is tagged: does GitHub's main have the notes that the tag will freeze? Names each difference (#3112)
     tools/release/set_versions.py tools/release/versions.txt --check-shipped-notes [--shipped-all FILE]
         # every current and every shipped version has a RELEASE.txt section (#2319)
 
@@ -42,6 +45,7 @@ Files keep their line endings and encoding (many module files are CRLF and Latin
 """
 
 import argparse
+import difflib
 import re
 import subprocess
 import sys
@@ -516,6 +520,62 @@ def assets_since(rows, since):
     return [(t, name) for t, p, name in rows if baseline is None or p >= baseline]
 
 
+# ---------------------------------------------------------------- a core release may carry an older plug-in (#2856)
+
+def is_core_release(ref):
+    """True when ``ref`` is a core release branch (``release/4.51.0``) or a final core tag (``v4.51.0``), with or
+    without ``refs/heads/`` or ``refs/tags/``; False for main, a product's branch or tag, and None (#2856).
+
+    A core release carries each plug-in as last published when it was cut. A plug-in may be released again before the
+    core is, so there, and only there, ``versions.txt`` may name an older version than the newest released one."""
+    name = re.sub(r"^refs/(?:heads|tags)/", "", ref or "")
+    release = branch_release(name)
+    return is_core_tag(name) or (release is not None and release[0] is None)
+
+
+def is_release(ref):
+    """True when ``ref`` is any release branch (``release/...``) or release tag (``v4.51.0``, ``learning-v1.15.0``,
+    ``plugins-v4.49.0-p1``, ``web-v1.0.0-rc1``), with or without ``refs/heads/`` or ``refs/tags/``; False for main, any
+    other branch, and None (#3065).
+
+    Another plug-in may be published between a release branch's cut and its tag, whatever product it releases."""
+    ref = ref or ""
+    if re.match(r"(?:refs/heads/)?release/.", ref):
+        return True
+    return re.fullmatch(r"(?:refs/tags/)?(?:[a-z]+-)*v\d+(?:\.\d+)*(?:-[A-Za-z0-9.]+)?", ref) is not None
+
+
+def not_carried(root, versions, path, version):
+    """True when the notes at ``path`` lack their whole ``version`` section because the tree carries an older release
+    of that module (#2856): every artifact of ``versions`` (versions.txt) with its notes in that file is older than
+    ``version``. False when the file is gone, when the section is there, or when a version has two sections in the file
+    (a frozen section relabelled as another version is an edit, not a removal)."""
+    notes = root / path
+    if not notes.is_file():
+        return False
+    present = [v for v, _ in notes_sections(_read(notes))]
+    if version in present or len(present) != len(set(present)):
+        return False
+    carried = []
+    for pom in _files(root, "pom.xml"):
+        artifact, _ = _project(_read(pom))
+        if re.fullmatch(r"\d+(\.\d+)*", versions.get(artifact) or "") and _notes_for(root, pom.parent) == notes:
+            carried.append(versions[artifact])
+    return bool(carried) and all(_version_key(v) < _version_key(version) for v in carried)
+
+
+def lines_left_of(root, ref, path, version):
+    """The lines of the ``version`` section of ``path`` at ``ref`` that are still in the file now, though its other
+    sections at ``ref`` don't have them (#2856). Any such line means that the section was not removed as a whole: only
+    its header was deleted or renamed, or part of it stays. Rulers and list headings, which every section has, and
+    blank lines are not counted."""
+    sections = notes_sections(_git(root, "show", f"{ref}:{path}") or "")
+    others = {line for v, text in sections if v != version for line in text.split("\n")}
+    now = set(_normalized(_read(root / path)).split("\n"))
+    return [line for v, text in sections if v == version for line in text.split("\n")[1:]
+            if line in now and line not in others and not re.fullmatch(r"\s*|-+|[A-Z][A-Z ()/]*|Number\tRequest.*", line)]
+
+
 def _notes_for(root, folder):
     """The RELEASE.txt of the module in ``folder``: its own, or the nearest one above it inside the module
     (``modules/unbbayes.prs.sbn/RELEASE.txt`` for ``modules/unbbayes.prs.sbn/plugin``), never the core's; or None."""
@@ -528,7 +588,7 @@ def _notes_for(root, folder):
         folder = folder.parent
 
 
-def missing_notes_sections(root, versions, shipped):
+def missing_notes_sections(root, versions, shipped, release=False, skipped=None):
     """``(folder, artifactId, version, why)`` for each module version with no RELEASE.txt section (#2319).
 
     Every version that shipped in a ZIP gets a section, even one that only says it was released with a core
@@ -537,7 +597,11 @@ def missing_notes_sections(root, versions, shipped):
     A module's notes are its folder's RELEASE.txt or the nearest one above it in the module (``_notes_for``); a
     module with a version to check and no notes reports ``"no RELEASE.txt"``. The aggregator
     ``unbbayes.modules`` has no notes and ships no ZIP; it is left out. Shipped artifacts with no pom in the tree
-    any more (a removed module) are left out too."""
+    any more (a removed module) are left out too.
+
+    ``release`` (``is_release``, #2856, #3065): a shipped version newer than the one ``versions`` names is not asked
+    for, because this release carries the older one. Each one let through is appended to ``skipped`` (a list), if given,
+    as a line to print."""
     found = []
     for pom in _files(root, "pom.xml"):
         artifact, _ = _project(_read(pom))
@@ -547,6 +611,11 @@ def missing_notes_sections(root, versions, shipped):
         if artifact in versions:
             wanted[versions[artifact]] = ["current"]
         for version, tags in shipped.get(artifact, {}).items():
+            if release and artifact in versions and _version_key(version) > _version_key(versions[artifact]):
+                if skipped is not None:
+                    skipped.append(f"note: {artifact} {version} (shipped in {', '.join(sorted(set(tags)))}) needs no section: "
+                                   f"this release carries {versions[artifact]} (#2856, #3065)")
+                continue
             wanted.setdefault(version, []).append("shipped in " + ", ".join(sorted(set(tags))))
         wanted = {v: "; ".join(w) for v, w in wanted.items()}
         if not wanted:
@@ -563,7 +632,14 @@ def missing_notes_sections(root, versions, shipped):
     return found
 
 
-def frozen_notes_changes(root, tag, shipped=None, release_of=None):
+def _sections_now(root, path, ref=None):
+    """``notes_sections`` of the notes at ``path``, in the working tree or at the git ``ref``; ``[]`` when they aren't there."""
+    if ref:
+        return notes_sections(_git(root, "show", f"{ref}:{path}") or "")
+    return notes_sections(_read(root / path)) if (root / path).is_file() else []
+
+
+def frozen_notes_changes(root, tag, shipped=None, release_of=None, now_ref=None):
     """Return ``(path, version, problem)`` for each released RELEASE.txt section that changed since
     ``tag`` (#1556). ``problem`` is ``"changed"`` or ``"removed"``.
 
@@ -589,7 +665,11 @@ def frozen_notes_changes(root, tag, shipped=None, release_of=None):
     (``unbbayes``) for ``release/4.50.0``, the module whose artifact name has the product as a word
     (``unbbayes.learning`` for ``release/learning-1.16.0``) otherwise. Other sections on the branch, such as a
     plug-in's next section being written on main, stay free: plug-ins carried by a core release ship first in
-    their own releases, whose tags freeze them.
+    their own releases, whose tags freeze them. A plug-ins release (``("plugins", "4.50.0-p3")``) ships many
+    modules, and its name has none of their versions (#3079): there, each module whose pom has a final version on the branch
+    has the section of that version frozen. A ``-SNAPSHOT`` pom there freezes nothing yet.
+
+    ``now_ref`` compares the notes at that git ref instead of the working tree's (#3112).
     """
     found = []
     listing = _git(root, "ls-tree", "-r", "--name-only", tag)
@@ -609,15 +689,17 @@ def frozen_notes_changes(root, tag, shipped=None, release_of=None):
         sections = notes_sections(_git(root, "show", f"{tag}:{path}") or "")
         if release_of:
             product, wanted = release_of
-            ships = artifact == "unbbayes" if product is None else product in re.split(r"[._-]", artifact or "")
+            if product == "plugins":
+                ships, wanted = artifact != "unbbayes", released  # a SNAPSHOT version matches no section header
+            else:
+                ships = artifact == "unbbayes" if product is None else product in re.split(r"[._-]", artifact or "")
             sections = [(v, t) for v, t in sections if ships and v == wanted]
         elif released:
             number = re.match(r"\d+(?:\.\d+)*", released)
             if not number:
                 continue
             sections = [(v, t) for v, t in sections if _version_key(v) <= _version_key(number.group(0))]
-        now_file = root / path
-        now = dict(notes_sections(_read(now_file))) if now_file.is_file() else {}
+        now = dict(_sections_now(root, path, now_ref))
         for version, text in sections:
             if version not in now:
                 found.append((path, version, "removed"))
@@ -678,12 +760,16 @@ def sections_touched(root, base):
 
 #: a cut release branch: ``release/4.50.0`` (the core) or ``release/web-1.1.0`` (a product and its version)
 _RELEASE_BRANCH = re.compile(r"release/(?:([a-z][a-z0-9-]*?)-)?v?(\d+\.\d+\.\d+)")
+#: a cut plug-ins release, which ships many modules: ``release/plugins-4.50.0-p3`` (tag ``plugins-v4.50.0-p3``)
+_BUNDLE_BRANCH = re.compile(r"release/(plugins)-v?(\d+\.\d+\.\d+-p\d+)")
 
 
 def branch_release(branch):
     """``(product, version)`` of what a ``release/*`` branch ships: ``release/4.50.0`` -> ``(None, "4.50.0")`` (the
-    core), ``release/web-1.1.0`` -> ``("web", "1.1.0")``; None for a name that doesn't say (#2444)."""
-    match = _RELEASE_BRANCH.fullmatch(branch)
+    core), ``release/web-1.1.0`` -> ``("web", "1.1.0")``, ``release/plugins-4.50.0-p3`` -> ``("plugins", "4.50.0-p3")``
+    (the ``p3`` plug-ins release for core 4.50.0; the module versions are in its poms); None for a name that doesn't
+    say (#2444)."""
+    match = _RELEASE_BRANCH.fullmatch(branch) or _BUNDLE_BRANCH.fullmatch(branch)
     return (match.group(1), match.group(2)) if match else None
 
 
@@ -732,29 +818,99 @@ def frozen_refs(root, since, repo="UnBBayes/unbbayes", skip_branch=None, assets=
     return refs, errors
 
 
-def frozen_pr_problems(root, base, refs, exceptions=None, skipped=None):
+def frozen_pr_problems(root, base, refs, exceptions=None, skipped=None, carried=None):
     """Lines to print: each section the working tree changes against ``base`` that is frozen at one of ``refs``
     (``frozen_refs``), by ``frozen_notes_changes``; empty when the pull request only adds sections or edits free ones.
 
     ``exceptions`` is ``(tag, {(path, version): reason})`` from ``read_frozen_exceptions`` (#2321, the Uber TL's ruling):
     a section frozen at that tag is let through only when its exact ``path`` and ``version`` are listed; another
     version of a listed file, or the same pair frozen at any other ref, still fails. Each case let through is
-    appended to ``skipped`` (a list), if given, as a line to print."""
+    appended to ``skipped`` (a list), if given, as a line to print.
+
+    ``carried`` is versions.txt (``read_versions``) when the pull request targets a core release branch, else None
+    (#2856): there a frozen section may be missing as a whole when that file names an older version of the module
+    (``not_carried``) and nothing of the section is left in it (``lines_left_of``). An edit inside a frozen section
+    still fails. These are reported in ``skipped`` too.
+
+    A section that the change makes exactly the cut branch's, all of it, is no problem: ``frozen_notes_changes`` reports
+    only differences. So main can take the final section before the tag (#3112). Once the tag exists it counts as well."""
     touched = sections_touched(root, base)
     exceptions_tag, listed = exceptions or (None, {})
     problems = []
     for ref, kind, shipped in refs:
-        for path, version, _ in frozen_notes_changes(root, ref, None if kind == "branch" else shipped, release_of=shipped if kind == "branch" else None):
+        for path, version, problem in frozen_notes_changes(root, ref, None if kind == "branch" else shipped, release_of=shipped if kind == "branch" else None):
             if (path, version) in touched and kind == "tag" and ref == exceptions_tag and (path, version) in listed:
                 if skipped is not None:
                     skipped.append(f"note: {path}: the {version} section differs from {ref}, a case listed in "
                                    f"{FROZEN_EXCEPTIONS.name}: {listed[(path, version)]}")
                 continue
             if (path, version) in touched:
+                if carried is not None and problem == "removed" and not_carried(root, carried, path, version) \
+                        and not lines_left_of(root, ref, path, version):
+                    if skipped is not None:
+                        skipped.append(f"note: {path}: no {version} section (frozen at {ref}): this core release carries "
+                                       f"an older version of the module (#2856)")
+                    continue
                 where = f"released in {ref}" if kind == "tag" else f"already on the cut release branch {re.sub(r'^refs/(?:remotes/origin|heads)/', '', ref)}"
                 problems.append(f"error: {path}: this change edits the {version} section, {where}; raise the module's "
                                 f"version in versions.txt and put the entries under the new version's section (#2444)")
     return problems
+
+
+def unread_release_branches(root):
+    """Lines to print when the cut ``release/*`` branches can't be trusted to be all here (#3112): origin can't be
+    asked, or it has one that wasn't fetched. A missing branch would freeze nothing, and the check would pass without a
+    word. Empty when ``root`` has no origin (a test repository, a plain copy)."""
+    if _git(root, "remote", "get-url", "origin") is None:
+        return []
+    listing = _git(root, "ls-remote", "--heads", "origin", "refs/heads/release/*")
+    if listing is None:
+        return ["can't ask origin for its release branches (git ls-remote)"]
+    here = set((_git(root, "for-each-ref", "--format=%(refname)", "refs/remotes/origin/release") or "").split())
+    branches = [line.split("refs/heads/", 1)[1] for line in listing.splitlines() if "refs/heads/" in line]
+    return [f"{branch} is on origin but wasn't fetched (git fetch origin '+refs/heads/release/*:refs/remotes/origin/release/*')"
+            for branch in branches if branch_release(branch) and f"refs/remotes/origin/{branch}" not in here]
+
+
+def compare_notes(root, branch, main="main", out=sys.stdout):
+    """Compare the notes that a tag on the release ``branch`` would freeze with those on ``main`` and print each
+    difference; return the exit code (#3112). The captain runs it before the technical go: once the tag exists,
+    ``--check-frozen`` fails on every change into main until the two are equal, as v4.51.0 did.
+
+    Both sides are fetched from origin, so the working tree doesn't matter. A core branch is compared as its ``v*``
+    tag will be: the sections of the core and of every plug-in, up to the versions in the branch's poms, and the core's
+    section of the version in the branch's name, which the pom has only after the release commit. Another product's
+    branch freezes only what it ships (``branch_release``). ``changes.xml`` isn't compared: no check freezes it."""
+    release = branch_release(branch)
+    if release is None:
+        print(f"error: {branch} is not a release branch whose name says what it ships, such as release/4.51.1", file=sys.stderr)
+        return 1
+    refs = {}
+    for name in (branch, main):
+        refs[name] = f"refs/remotes/origin/{name}"
+        if _git(root, "fetch", "--quiet", "--no-tags", "origin", f"+refs/heads/{name}:{refs[name]}") is None:
+            print(f"error: can't fetch {name} from origin; nothing was compared", file=sys.stderr)
+            return 1
+        print(f"{name}: {(_git(root, 'rev-parse', refs[name]) or '').strip()}", file=out)
+    core = release[0] is None
+    if core and release[1] not in dict(_sections_now(root, "RELEASE.txt", refs[branch])):
+        print(f"error: {branch} has no {release[1]} section in RELEASE.txt yet; there is nothing to compare", file=sys.stderr)
+        return 1
+    changes = frozen_notes_changes(root, refs[branch], release_of=release, now_ref=refs[main])
+    if core:
+        changes += [c for c in frozen_notes_changes(root, refs[branch], now_ref=refs[main]) if c not in changes]
+    for path, version, problem in changes:
+        there = dict(_sections_now(root, path, refs[branch]))[version].split("\n")
+        here = dict(_sections_now(root, path, refs[main])).get(version, "").split("\n") if problem == "changed" else []
+        print(f"\n{path}: the {version} section " + ("differs" if problem == "changed" else f"is missing on {main}"), file=out)
+        for line in list(difflib.unified_diff(here, there, main, branch, lineterm="", n=0)):
+            print(line, file=out)
+    if changes:
+        print(f"\n{len(changes)} section(s) differ. Before the tag, make them equal: --check-frozen-pr lets a "
+              f"pull request into main change such a section to exactly the one on {branch} (#3112)", file=out)
+        return 1
+    print(f"equal: {main} has every section that a tag on {branch} would freeze", file=out)
+    return 0
 
 
 def apply(root, versions, check=False, out=sys.stdout):
@@ -851,9 +1007,17 @@ def main(argv=None):
     parser.add_argument("--check-frozen-pr", action="store_true",
                         help="fail if the change since --base edits a RELEASE.txt section frozen at any release tag "
                              "since --since or on any cut release/* branch (#2444); reads release assets with gh")
+    parser.add_argument("--compare-notes", metavar="BRANCH", default=None,
+                        help="compare the RELEASE.txt sections that a tag on this release/* branch would freeze with those on "
+                             "main, both fetched from origin, and name each difference (#3112)")
+    parser.add_argument("--main", default="main",
+                        help="with --compare-notes: another branch to compare instead of main, such as a pull request's")
     parser.add_argument("--base", default="HEAD^1", help="with --check-frozen-pr: the ref the change starts from")
     parser.add_argument("--target", default=None,
-                        help="with --check-frozen-pr: the release/* branch the PR targets (skipped: its own PRs write its notes)")
+                        help="with --check-frozen-pr: the release/* branch the PR targets (skipped: its own PRs write its "
+                             "notes); on a core release (release/x.y.z) a section newer than the version versions.txt carries may "
+                             "be missing (#2856). With --check-shipped-notes: the branch or tag checked; on any release branch "
+                             "or tag, newer published versions than the one versions.txt carries aren't asked for (#3065)")
     parser.add_argument("--check-shipped-notes", action="store_true",
                         help="only check that every versions.txt version and every version a published release "
                              "shipped in a ZIP has a RELEASE.txt section (#2319); reads the releases with gh")
@@ -870,6 +1034,8 @@ def main(argv=None):
     args = parser.parse_args(argv)
 
     root = args.root.resolve()
+    if args.compare_notes:
+        return compare_notes(root, args.compare_notes, args.main)
     if args.check_shipped_notes:
         if args.shipped_all:
             records = [tuple(line.split(None, 1)) for line in args.shipped_all.read_text(encoding="utf-8").splitlines()
@@ -880,15 +1046,21 @@ def main(argv=None):
                 print("error: can't read the published releases (gh api); pass --shipped-all", file=sys.stderr)
                 return 1
         since = None if args.since == "all" else args.since
-        missing = missing_notes_sections(root, read_versions(args.versions), shipped_module_versions(records, since))
+        skipped = []
+        missing = missing_notes_sections(root, read_versions(args.versions), shipped_module_versions(records, since),
+                                         is_release(args.target), skipped)
+        for line in skipped:
+            print(line)
         for folder, artifact, version, why in missing:
             print(f"error: {folder}/RELEASE.txt: no section for {artifact} {version} ({why}); every version that "
                   f"ships gets one, even 'released with UnBBayes <core>, no changes' (#2319, #2318)", file=sys.stderr)
         return 1 if missing else 0
     if args.check_frozen_pr:
         refs, errors = frozen_refs(root, args.since if args.since != "all" else None, args.repo, args.target)
+        errors += unread_release_branches(root)
         skipped = []
-        problems = frozen_pr_problems(root, args.base, refs, read_frozen_exceptions(args.exceptions), skipped)
+        problems = frozen_pr_problems(root, args.base, refs, read_frozen_exceptions(args.exceptions), skipped,
+                                      read_versions(args.versions) if is_core_release(args.target) else None)
         for line in skipped:
             print(line)
         for line in errors:

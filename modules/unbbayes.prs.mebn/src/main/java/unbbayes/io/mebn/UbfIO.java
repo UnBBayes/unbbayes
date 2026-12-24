@@ -834,8 +834,8 @@ public class UbfIO implements MebnIO {
 			throw e;
 		}
 		
-		// Make owl file path relative to ubf file path
-		owlFilePath = file.getParentFile().getCanonicalPath().concat("/" + owlFilePath);
+		// Make owl file path relative to ubf file path (absolute first: a file name with no folder has no parent, #3055)
+		owlFilePath = file.getAbsoluteFile().getParentFile().getCanonicalPath().concat("/" + owlFilePath);
 		
 		
 		Debug.println("Opening .owl file: " + owlFilePath);
@@ -887,17 +887,13 @@ public class UbfIO implements MebnIO {
 	 */
 	public void saveMebn(File file, MultiEntityBayesianNetwork mebn)
 			throws IOException, IOMebnException {
-		if (file.getName().lastIndexOf(".") < 0) {
-			String name = file.getPath() + "."+SUPPORTED_EXTENSIONS[0];
-			file = new File(name);
-		}
+		file = withExtension(file);
 		
 		// Placeholder for Variable type names
 		String varType = null;
 		
 		// Create .owl placeholder
-		String noExtensionFileName = file.getPath().substring(0,file.getPath().lastIndexOf(this.FILE_EXTENSION));
-		File prowlFile = new File(noExtensionFileName + PROWL_EXTENSION);
+		File prowlFile = prowlFileOf(file);
 		
 		// create output stream for .ubf files
 		PrintStream out = new PrintStream(new FileOutputStream(file));
@@ -1356,6 +1352,30 @@ public class UbfIO implements MebnIO {
 	public void setTokens(String[][] tokens) {
 		this.tokens = tokens;
 	}
-	
 
+	/** @return the file that is written: a name without extension gets .ubf */
+	private static File withExtension(File file) {
+		return file.getName().lastIndexOf(".") < 0 ? new File(file.getPath() + "." + SUPPORTED_EXTENSIONS[0]) : file;
+	}
+
+	/** @return the PR-OWL file that is saved beside a .ubf file */
+	private static File prowlFileOf(File file) {
+		return new File(file.getPath().substring(0, file.getPath().lastIndexOf(FILE_EXTENSION)) + PROWL_EXTENSION);
+	}
+
+	/**
+	 * Saving writes X.ubf, and the files of the PR-OWL format beside it: X.owl, which has the model (issue #3047). This overrides a method that
+	 * BaseIO has since core 4.52.0. The module builds against an older core, so there is no Override annotation yet.
+	 */
+	public List<File> getFilesWritten(File output, Graph graph) {
+		File file = withExtension(output);
+		List<File> files = new ArrayList<File>();
+		files.add(file);
+		if (file.getPath().lastIndexOf(FILE_EXTENSION) >= 0) {
+			File prowlFile = prowlFileOf(file);
+			MebnIO io = getProwlIO(); // subclasses save with another one
+			files.addAll(io instanceof PrOwlIO ? ((PrOwlIO) io).getFilesWritten(prowlFile, graph) : Collections.singletonList(prowlFile));
+		}
+		return files;
+	}
 }

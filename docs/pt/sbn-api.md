@@ -25,8 +25,8 @@ e pergunta o que um alarme diz sobre um intruso. Use-o para rodar SBNs nos seus 
 - O download do UnBBayes, da [release no GitHub](https://github.com/UnBBayes/unbbayes/releases), descompactado:
   `unbbayes.jar` e a pasta `lib/`.
 - O plug-in SBN, `unbbayes.prs.sbn.plugin-<version>-dist.zip` da mesma release, e o plug-in de aprendizagem
-  1.15.0, `unbbayes.learning-1.15.0-dist.zip` da release própria dele,
-  [learning-v1.15.0](https://github.com/UnBBayes/unbbayes/releases/tag/learning-v1.15.0), os dois
+  1.17.0 ou mais novo, `unbbayes.learning-1.17.0-dist.zip` da release própria dele,
+  [learning-v1.17.0](https://github.com/UnBBayes/unbbayes/releases/tag/learning-v1.17.0), os dois
   descompactados na pasta `plugins/` ([Instale o plug-in SBN](sbn.md#instale-o-plug-in-sbn)). A pasta
   `examples/` do SBN tem a rede, `intruder.net` (descrita em [A rede](sbn.md#a-rede)).
 

@@ -1,9 +1,13 @@
 // User-visible strings in English and Portuguese (AGENTS.md rule 7). Every UI text goes here.
 
+import { accountMessages, type AccountMessages } from './account/messages';
+
 export type Locale = 'en' | 'pt';
 
 /** Every text the UI shows; each locale must have all of them. */
 export interface Messages {
+  /** The sign-in screens and the account page (#1347). */
+  account: AccountMessages;
   title: string;
   subtitle: string;
   checking: string;
@@ -452,6 +456,7 @@ function formatProbability(p: number, locale: Locale): string {
 
 const messages: Record<Locale, Messages> = {
   en: {
+    account: accountMessages.en,
     title: 'UnBBayes',
     subtitle: 'Bayesian networks in the browser',
     checking: 'Connecting to the service…',
@@ -869,6 +874,7 @@ const messages: Record<Locale, Messages> = {
     layoutFailed: (message: string) => `The layout failed: ${message}`,
   },
   pt: {
+    account: accountMessages.pt,
     title: 'UnBBayes',
     subtitle: 'Redes bayesianas no navegador',
     checking: 'Conectando ao serviço…',

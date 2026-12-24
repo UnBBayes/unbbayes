@@ -118,6 +118,49 @@ tests.
 
 Known JPF issues are on [Compatibility issue of OpenJDK and JPF](../wiki/compatibility-issue-of-openjdk-and-jpf.md).
 
+## Examples for File > Open Example
+
+Put example models in an `examples/` folder at the top of the plug-in's folder. **File > Open Example...** shows them under
+the plug-in's name. To give them names, add `examples/examples.json` (UTF-8):
+
+```json
+{
+  "examples": [
+    {
+      "file": "mebn/StarTrek/StarTrek.ubf",
+      "name": {"en": "Star Trek", "pt": "Star Trek"},
+      "description": {"en": "Which starships are a danger?", "pt": "Quais naves são um perigo?"}
+    }
+  ]
+}
+```
+
+- They show in the order of the list. Files that are not on it, such as data files, stay hidden.
+- `file` is relative to `examples/` and must be inside it. For a model made of several files, name their folder.
+- An entry that names no such file is left out. Without a list, or with one that is not valid JSON, every file UnBBayes can
+  open shows by its file name.
+
+## File formats: say which files you write
+
+UnBBayes asks before saving replaces a file. It knows the file the user chose, but not the others a format writes. If your
+`BaseIO` adds an extension to the name, or writes a second file beside it, override `getFilesWritten`. The question then
+names every one of them that exists:
+
+```java
+/** X.ubf, and X.owl beside it. */
+@Override
+public List<File> getFilesWritten(File output, Graph graph) {
+    String base = output.getPath().replaceAll("\\.ubf$", "");
+    return Arrays.asList(new File(base + ".ubf"), new File(base + ".owl"));
+}
+```
+
+`graph` is the network or model that would be saved, for a format that names its files after what is in it. The MSBN
+plug-in, for example, saves to a folder, with one file for each section.
+
+The method is optional: by default a format writes the chosen file alone. It is new in core 4.52.0. A plug-in that builds
+against an older core leaves `@Override` out: UnBBayes 4.52.0 still calls the method, and older versions ignore it.
+
 ## Where this is in the code
 
 | Part | Class |

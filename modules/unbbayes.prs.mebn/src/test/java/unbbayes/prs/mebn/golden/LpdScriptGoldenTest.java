@@ -20,6 +20,7 @@ import org.junit.runners.Parameterized;
 import org.junit.runners.Parameterized.Parameters;
 
 import unbbayes.prs.mebn.ResidentNode;
+import unbbayes.prs.mebn.compiler.lpd.LpdParser;
 import unbbayes.prs.mebn.ssbn.HeadlessMebn;
 import unbbayes.prs.mebn.ssbn.HeadlessMebn.HeadlessMebnException;
 
@@ -64,6 +65,21 @@ public class LpdScriptGoldenTest {
 	/** The table the compiler fills from the script equals the stored one, or the script is refused with the stored code. */
 	@Test
 	public void theTableIsTheStoredOne() throws Exception {
+		check(script.getString("script"), GoldenCases.regenerate());
+	}
+
+	/** The script that the syntax tree prints gives the same table, so the tree has everything the table depends on, grouped the same way. */
+	@Test
+	public void theSyntaxTreeMeansTheSame() throws Exception {
+		LpdParser.Result parsed = LpdParser.parse(script.getString("script"));
+		if (parsed.getScript() == null) {
+			assertTrue(parsed.getErrors().toString(), script.has("error"));
+			return;
+		}
+		check(parsed.getScript().toString(), false);
+	}
+
+	private void check(String text, boolean regenerate) throws Exception {
 		String id = script.getString("id");
 		HeadlessMebn.Model model = script.has("kb")
 				? HeadlessMebn.load(new File(GoldenCases.REPO, script.getString("model")), new File(GoldenCases.REPO, script.getString("kb")))
@@ -71,7 +87,7 @@ public class LpdScriptGoldenTest {
 		String name = script.getString("node");
 		ResidentNode node = model.getMebn().getDomainResidentNode(name);
 		assertNotNull(id + ": no node " + name, node);
-		node.setTableFunction(script.getString("script"));
+		node.setTableFunction(text);
 		JSONArray a = script.getJSONArray("args");
 		String[] args = new String[a.length()];
 		for (int i = 0; i < args.length; i++) {
@@ -90,7 +106,7 @@ public class LpdScriptGoldenTest {
 		HeadlessMebn.NodeTable table = result.getNodeTables().get(script.optString("table", name + "__" + String.join("_", args)));
 		assertNotNull(id + ": no table for the node in " + result.getNodeTables().keySet(), table);
 		JSONObject actual = GoldenCases.tableEntry(table);
-		if (GoldenCases.regenerate()) {
+		if (regenerate) {
 			store(id, actual);
 			return;
 		}
