@@ -407,14 +407,23 @@ as_live() { # keeps the live revision's value of each setting, or its absence
     if grep -q "^$name=" <<< "$live"; then set_to "$name" "$(setting "$live" "$name")"; else removes="$removes${removes:+,}$name"; fi
   done
 }
-# The privacy notice's address (#1353): the one given, once it opens; otherwise the live revision's, or its absence.
+# The privacy notice's address (#1353): the one given, once a notice opens there; otherwise the live revision's, or its absence.
+# An answer of 200 is not enough: the web server gives its start page for any address it doesn't know.
 privacy_notice() {
+  local page
   if [ -z "$PRIVACY_NOTICE" ]; then as_live UNBBAYES_WEB_AUTH_PRIVACY_NOTICE; return; fi
   if [ -n "$DRY_RUN" ]; then
     show curl "$PRIVACY_NOTICE"
-  elif ! curl -fsSL --max-time 30 -o /dev/null "$PRIVACY_NOTICE"; then
-    echo "refusing: the privacy notice at $PRIVACY_NOTICE doesn't open. Publish it first." >&2
-    exit 1
+  else
+    page="$(curl -fsSL --max-time 30 "$PRIVACY_NOTICE")" || {
+      echo "refusing: the privacy notice at $PRIVACY_NOTICE doesn't open. Publish it first." >&2
+      exit 1
+    }
+    # "privacy" and "privacidade", in the page itself and not only in its address
+    if ! grep -qi 'privac[yi]' <<< "${page//"$PRIVACY_NOTICE"/}"; then
+      echo "refusing: the page at $PRIVACY_NOTICE says nothing about privacy, so it isn't the notice. Publish it first." >&2
+      exit 1
+    fi
   fi
   set_to UNBBAYES_WEB_AUTH_PRIVACY_NOTICE "$PRIVACY_NOTICE"
 }

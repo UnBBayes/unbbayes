@@ -380,7 +380,7 @@ a date less than 90 or more than 100 days away; a date that people were told bef
 previews keep sign-in, and the API with it, as it is on the live service, so they need none of the three. #1353 lists what must be true before this.
 
 `PRIVACY_NOTICE` is the address of our published privacy notice (#1341). Without it the site would set cookies and have no cookie bar, so the script asks for it, and
-stops if the address doesn't open. With `PREVIEW=signin` it is optional: give it to see the bar there. If the notice moves later, give the new address with the next preview.
+stops if the address doesn't open or the page there says nothing about privacy (the web server answers any unknown address with its start page). The notice's text has to be in the page's HTML, readable without JavaScript. With `PREVIEW=signin` it is optional: give it to see the bar there. If the notice moves later, give the new address with the next preview.
 
 ## Turning sign-in on: deleting comes with it
 

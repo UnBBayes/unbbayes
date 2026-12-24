@@ -105,7 +105,9 @@ CURL = r'''#!/usr/bin/env python3
 import json, os, sys
 state = json.load(open(os.environ["STUB_STATE"]))
 if sys.argv[-1].endswith("/privacy/"):
-    sys.exit(0 if state.get("notice", True) else 22)
+    page = state.get("notice", "<h1>Aviso de privacidade</h1>")
+    print(page.replace("ADDRESS", sys.argv[-1]))
+    sys.exit(0 if page else 22)
 if not state["version"]:
     sys.exit(22)
 print(json.dumps({"service": "unbbayes-web-server", "version": state["version"], "coreVersion": "4.53.0",
@@ -285,9 +287,13 @@ class SignInDeployTest(unittest.TestCase):
         for wrong in ("http://site.example/privacy/", "site.example/privacy/", "https://a|X=1", "https://a b"):
             self.refused("a whole https address", PRIVACY_NOTICE=wrong, **on)
         self.refused("goes with a PREVIEW", PRIVACY_NOTICE=NOTICE, PROMOTE="v120")
-        self.state(notice=False)
+        self.state(notice="")
         self.refused("doesn't open. Publish it first", **on)
-        self.state(notice=True)
+        # 200 with the start page, as the web server answers for any address it doesn't know
+        for other in ("<title>UnBBayes</title>", '<title>UnBBayes</title><link rel="canonical" href="ADDRESS">'):
+            self.state(notice=other)
+            self.refused("says nothing about privacy", **on)
+        self.state(notice="<h1>PRIVACY notice</h1>")
         self.turn_on()
         self.assertEqual(NOTICE, self.latest()["env"][name])
         self.works(PREVIEW="v121", LIVE_DATABASE="1")
