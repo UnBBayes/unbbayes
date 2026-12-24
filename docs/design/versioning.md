@@ -132,8 +132,8 @@ contract (§1):
     of `RELEASE.txt` and its pom at the SVN import) is retired, since every plug-in has a base by now.
   - `RELEASE.txt` keeps its FEATURE LIST and BUG LIST, numbered per release instead of as running
     totals.
-  - **Fragments decide the next version** (the Uber TL's ruling, 2026-12-24, #2797). From the first release after Core
-    4.52.0's cut, a pull request adds a file in `release-notes/` and leaves `versions.txt` alone. `tools/release/fragments.py
+  - **Fragments decide the next version** (the Uber TL's ruling, 2026-12-24, #2797). Since Core 4.52.0's
+    cut, a pull request adds a file in `release-notes/` and leaves `versions.txt` alone. `tools/release/fragments.py
     assemble` works out the number at release prep: the last released version, raised by the highest type among the
     component's fragments. A number raised by hand stays if it is higher. A major needs `--allow-major`, and a release
     branch refuses a fragment that asks for more than the version it ships.

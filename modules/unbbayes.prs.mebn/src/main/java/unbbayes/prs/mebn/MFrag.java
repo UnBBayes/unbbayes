@@ -1,6 +1,7 @@
 package unbbayes.prs.mebn;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
@@ -238,6 +239,20 @@ public class MFrag implements Graph{
 	public void removeNode(Node node) {
 		nodeList.remove(node);
 		multiEntityBayesianNetwork.removeNode(node);
+	}
+
+	/**
+	 * Takes a node that couldn't be added completely out of every list here and in the model. It finds the object itself, because
+	 * another node may have the same name. To delete a node that is in use, use its own <code>delete()</code>.
+	 *
+	 * @param node may be in some of the lists, or in none
+	 */
+	public void takeOut(Node node) {
+		for (List<? extends Node> list : Arrays.asList(nodeList, residentNodeList, inputNodeList, contextNodeList,
+				ordinaryVariableList)) {
+			list.removeIf(one -> one == node);
+		}
+		multiEntityBayesianNetwork.takeOut(node);
 	}
 
 	/**
