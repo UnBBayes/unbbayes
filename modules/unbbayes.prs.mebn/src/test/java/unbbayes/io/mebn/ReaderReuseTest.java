@@ -47,6 +47,21 @@ public class ReaderReuseTest extends TestCase {
 		}
 	}
 
+	/** A model given by its file name alone, with no folder, is read from the program's folder (#3055). */
+	public void testUbfFileByItsNameAlone() throws Exception {
+		File bare = new File("ReaderReuseTest-3055.ubf");
+		File bareOwl = new File("ReaderReuseTest-3055.owl");
+		assertNull(bare.getParentFile());
+		try {
+			UbfIO.getInstance().saveMebn(bare, UbfIO.getInstance().loadMebn(new File(STARTREK + ".ubf")));
+			assertEquals(describe(UbfIO.getInstance().loadMebn(bare.getAbsoluteFile())), describe(UbfIO.getInstance().loadMebn(bare)));
+		} finally {
+			bare.delete();
+			bareOwl.delete();
+			new File("ReaderReuseTest-3055.repository").delete(); // written next to the .owl by the PR-OWL 1 saver
+		}
+	}
+
 	/** The PR-OWL reader alone, without the .ubf around it. */
 	public void testOnePrOwlReaderOpensDifferentFiles() throws Exception {
 		PrOwlIO reader = new PrOwlIO();

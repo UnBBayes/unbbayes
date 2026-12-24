@@ -6,6 +6,7 @@ given. The export docs and the 0.2.0 release notes must state it, suggest
 observing the subclass as the workaround, and link the real fix, #2077.
 """
 
+import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -14,8 +15,8 @@ CHANGELOG = (ROOT / "CHANGELOG.md").read_text()
 
 
 def _section_020(text: str) -> str:
-    """The 0.2.0 (unreleased) section of the changelog, up to the 0.1.0 heading."""
-    return text.split("## 0.2.0 (unreleased)", 1)[1].split("## 0.1.0", 1)[0]
+    """The 0.2.0 section of the changelog (its heading says "unreleased" or the release date), up to the 0.1.0 heading."""
+    return re.split(r"^## 0\.2\.0\b.*$", text, maxsplit=1, flags=re.MULTILINE)[1].split("## 0.1.0", 1)[0]
 
 
 def test_export_doc_states_the_unknown_subclass_known_issue():
