@@ -54,6 +54,7 @@ from .dataio import write_dataset
 from .importer import KEYS_FILE, MERGED_FILE, WARNINGS_FILE, render_import_report, skipped_relations
 from .keys import Key, as_numbers, blank, key_part, propose_key, propose_links, row_keys
 from .relational import (
+    _DATE,
     _KINDS,
     OWN,
     ForeignKey,
@@ -94,6 +95,7 @@ CHOICES = {
     NO_KEY: (CHOOSE_KEY, LEAVE_TABLE_OUT),
 }
 STATED, PROPOSED, USER = "stated", "proposed", "user"  # where a key or a link comes from
+CATEGORY, NUMBER, DATE, LEAVE_OUT = TREATMENTS = ("category", "number", "date", "leave-out")  # *Treat as* in Columns
 TABLE_CELLS = 2**20 / 3  # the largest table that the exporter lets UnBBayes build, over the 3 states of a hub's count
 LARGE_POINTS = 20  # a difference of this many percentage points or more, on any state, is large (#3009)
 MERGED_LISTED = 100  # how many of the values in "other" are named, the most frequent first; all are counted
@@ -346,13 +348,24 @@ def _problem_id(p: dict) -> tuple:
     return p["problem"], p["table"], tuple(p.get("columns") or ()), p.get("references")
 
 
-def read_choices(path: str | Path) -> list[dict]:
+class Choices(list):
+    """The user's choices for the problems, and what they decided in *Columns*: how columns are treated, and their order."""
+
+    def __init__(self, problems=(), treat: dict[tuple[str, str], str] | None = None, order: list[str] | None = None):
+        super().__init__(problems)
+        self.treat, self.order = treat or {}, order
+
+
+def read_choices(path: str | Path) -> Choices:
     """Read a choices file: ``{"v": 1, "choices": [{problem, table, columns, references, choice, key}]}``.
 
     A ``choose-key`` can also give the table's ``links``, each with ``columns``, ``references`` and, if they aren't the other
     table's key, ``ref_columns``. ``columns`` names the link or the column, ``references`` the table a link points at, and ``key`` the columns chosen
     with ``choose-key``. A choice that the problem doesn't offer is an error. One marked ``"by": "default"`` or
     ``"by": "proposed"`` is ignored: that is how ``choices.json`` records what nobody chose, so a run folder's own file can be given back.
+
+    Two more, if the user decided them: ``"columns": [{table, column, treat}]``, where ``treat`` is one of :data:`TREATMENTS` and a column
+    that isn't there has its usual one, and ``"order"``, the columns to learn as ``table.column``, a column only after those it can depend on.
     """
     try:
         d = json.loads(Path(path).read_text(encoding="utf-8"))
@@ -362,7 +375,23 @@ def read_choices(path: str | Path) -> list[dict]:
         raise DataCheckError(f"{Path(path).name}: not valid JSON: {e}") from None
     if not isinstance(d, dict) or d.get("v") != 1 or not isinstance(d.get("choices"), list):
         raise DataCheckError(f'{Path(path).name}: expected {{"v": 1, "choices": [...]}}')
-    return check_choices(d["choices"], Path(path).name)
+    where, treat = Path(path).name, {}
+    columns = d.get("columns") or []
+    if not isinstance(columns, list):
+        raise DataCheckError(f"{where}: 'columns' isn't a list")
+    for i, c in enumerate(columns, start=1):
+        if not isinstance(c, dict) or not all(isinstance(c.get(k), str) for k in ("table", "column", "treat")):
+            raise DataCheckError(f"{where}: column {i} needs 'table', 'column' and 'treat'")
+        at = c["table"], c["column"]
+        if c["treat"] not in TREATMENTS:
+            raise DataCheckError(f"{where}: {'.'.join(at)}: 'treat' is one of {', '.join(TREATMENTS)}")
+        if at in treat:
+            raise DataCheckError(f"{where}: {'.'.join(at)} is there twice")
+        treat[at] = c["treat"]
+    order = d.get("order")
+    if order is not None and (not _names(order) or len(set(order)) < len(order)):
+        raise DataCheckError(f"{where}: 'order' isn't a list of different columns")
+    return Choices(check_choices(d["choices"], where), treat, order)
 
 
 def _are_links(v) -> bool:
@@ -436,7 +465,7 @@ class Check:
 
     source: Source
     report: dict
-    choices: list[dict]
+    choices: Choices
     left_out: list[dict]  # {table, row, key, reason}: row counts from 1, without the header
     loaded: Loaded | None
     db: RawDatabase | None = None  # with ``loaded``: the rows and tables that are kept, as they were read
@@ -467,6 +496,7 @@ class _Checker:
     def __init__(self, source: Source, choices: list[dict]):
         self.source, self.db = source, source.db
         self.asked = {_problem_id(c): c for c in choices}
+        self.treat, self.order = getattr(choices, "treat", {}), getattr(choices, "order", None)
         self.used: set[tuple] = set()
         self.problems: list[dict] = []
         self.blocked: list[str] = []  # why the data can't be learned yet
@@ -705,12 +735,39 @@ class _Checker:
                 ids.update(f.columns)
         return ids
 
+    def check_columns(self) -> None:
+        """What the user decided in *Columns* must fit the tables. Once the keys are known, because a key isn't learned."""
+        there = {f"{t}.{c}" for t, raw in self.db.tables.items() for c in raw.columns}
+        for name in self.order or ():
+            if name not in there:
+                raise DataCheckError(f"choices: 'order' names {name}, and there is no such column")
+        for (t, c), treat in self.treat.items():
+            name = f"{t}.{c}"
+            if name not in there:
+                raise DataCheckError(f"choices: there is no column {name}")
+            if t in self.no_table or treat == LEAVE_OUT:
+                continue
+            if c in self.identifiers(t):
+                raise DataCheckError(f"choices: {name} is part of a key or a link, so it can't be learned")
+            cells = [v for v in self.db.tables[t].data[c] if not _is_missing(v)]
+            fits = {NUMBER: lambda v: _to_float(v) is not None, DATE: lambda v: bool(_DATE.match(str(v).strip()))}
+            odd = next((v for v in cells if not fits[treat](v)), None) if treat in fits else None
+            if odd is not None:
+                raise DataCheckError(f"choices: {name} can't be a {treat}: '{str(odd).strip()}' isn't one")
+
     def learnable(self, t: str) -> dict[str, str]:
         """The columns that would be learned, judged on all the rows: column -> ``numeric`` or ``categorical``.
 
         On all the rows, so that the list of problems stays the same whatever is chosen."""
         raw, ids = self.db.tables[t], self.identifiers(t)
-        kinds = {c: _classify(t, c, raw.data[c], raw.kinds.get(c), OWN)[0] for c in raw.columns if c not in ids}
+        # A column that the user leaves out keeps its problem in the list, and one that they learn gets it
+        kinds = {
+            c: _classify(t, c, raw.data[c], raw.kinds.get(c), OWN)[0]
+            if self.treat.get((t, c), LEAVE_OUT) == LEAVE_OUT
+            else _KIND_OF[self.treat[t, c]]
+            for c in raw.columns
+            if c not in ids
+        }
         return {c: k for c, k in kinds.items() if k in ("numeric", "categorical")}
 
     def empty_values(self) -> set[tuple[str, str]]:
@@ -764,13 +821,22 @@ def _load(
     """The kept rows and tables in the learner's data model, by the evaluation's rules for columns (``OWN``); and how each column
     is treated, in the order to start with. Then what :func:`preprocess` got, to learn from fewer rows."""
     names = [t for t in ch.db.tables if t not in ch.no_table]
-    tables, new_row = {}, {}
+    tables, new_row, users = {}, {}, set()
     for t in names:
         raw, keep = ch.db.tables[t], np.flatnonzero(~ch.out[t]).tolist()
         # Every key column is an identifier, also one whose link points at a table that is left out
         ids = [c for c in raw.columns if c in ch.identifiers(t)]
-        kinds = {**raw.kinds, **{c: "drop" for tt, c in dropped if tt == t}}
-        tables[t] = RawTable(t, raw.columns, {c: [v[i] for i in keep] for c, v in raw.data.items()}, ids, kinds)
+        kinds, data = dict(raw.kinds), {c: [v[i] for i in keep] for c, v in raw.data.items()}
+        for (tt, c), treat in ch.treat.items():
+            # The usual treatment isn't a choice: the column keeps its reason, and each round of the test judges it again
+            if tt != t or c in ids or treat == _TREAT.get(_classify(t, c, data[c], kinds.get(c), OWN)[0], LEAVE_OUT):
+                continue
+            if treat != LEAVE_OUT and len({"" if _is_missing(v) else _label(v) for v in data[c]}) < 2:
+                raise DataCheckError(f"choices: {t}.{c} has only one value, so it can only be left out")
+            kinds[c] = _KIND_OF[treat]
+            users.add((t, c))
+        kinds |= {c: "drop" for tt, c in dropped if tt == t}
+        tables[t] = RawTable(t, raw.columns, data, ids, kinds)
         new_row[t] = np.cumsum(~ch.out[t]) - 1
     # One link a column: a used one wins over one that isn't, whatever their order in the file
     named: dict[str, _Link] = {}
@@ -794,18 +860,21 @@ def _load(
                     "reason": k.unused,
                 }
             )
-    if ch.db.order:
+    order = ch.order or ch.db.order
+    if order:
         # A choice can take a column away from the user's list; it can't add one
-        gone = [a for a in ld.order if a not in ch.db.order]
+        gone = [a for a in ld.order if a not in order]
         if gone:
-            raise DataCheckError(f"database.json: 'order' doesn't list {', '.join(gone)}")
-        ld.order = [a for a in ch.db.order if a in ld.values]
+            raise DataCheckError(
+                f"{'choices' if ch.order else 'database.json'}: 'order' doesn't list {', '.join(gone)}"
+            )
+        ld.order = [a for a in order if a in ld.values]
     else:
         # The evaluation sorts tables by name when no link decides; the user expects the order of their own file
         ld.order = [
             f"{t}.{c}" for t in _table_order(db, by_name=False) for c in tables[t].columns if f"{t}.{c}" in ld.values
         ]
-    facts = column_facts(ld, db, dropped)
+    facts = column_facts(ld, db, dropped, users)
     for f in facts:
         # A link to a table that is left out was given to ``preprocess`` as a key, to keep it an identifier
         if f["reason"] == "key" and f["column"] not in ch.key.get(f["table"], ch.db.tables[f["table"]].primary_key):
@@ -823,7 +892,8 @@ def _kinds(labels: list[str], kind: str, empty: bool, merged: bool, rules: Rules
     return found
 
 
-_TREAT = {"numeric": "number", "categorical": "category", "date": "date"}
+_TREAT = {"numeric": NUMBER, "categorical": CATEGORY, "date": DATE}
+_KIND_OF = {**{treat: kind for kind, treat in _TREAT.items()}, LEAVE_OUT: "drop"}
 
 
 def _limit(x: float) -> float | None:
@@ -831,9 +901,12 @@ def _limit(x: float) -> float | None:
     return x if math.isfinite(x) else None
 
 
-def column_facts(ld: Loaded, db: RawDatabase, chosen: set[tuple[str, str]] = frozenset()) -> list[dict]:
+def column_facts(
+    ld: Loaded, db: RawDatabase, chosen: set[tuple[str, str]] = frozenset(), users: set[tuple[str, str]] = frozenset()
+) -> list[dict]:
     """How each column of ``db`` is treated in ``ld``, and why (#3029): the columns to learn in ``ld.order``, and each of the
-    others where its table and the file put it. ``chosen`` are the columns the user left out.
+    others where its table and the file put it. ``chosen`` are the columns the user left out because of their empty values, and ``users``
+    those for which they chose another treatment than the usual one.
 
     Groups, kept values and counts are read off ``ld``. Counts are over all the rows of ``db``, also when ``ld`` was prepared
     from some of them (``train_rows``)."""
@@ -846,12 +919,14 @@ def column_facts(ld: Loaded, db: RawDatabase, chosen: set[tuple[str, str]] = fro
         t, c = at = next(to_learn) if by_name[at].learned else at
         col, cells = by_name[at], db.tables[t].data[c]
         reason = "chosen" if at in chosen else col.reason
+        if at in users and reason == "declared":
+            reason = USER
         written = Counter(cells)  # each spelling once: a long column has few
         empty = sum(k for v, k in written.items() if _is_missing(v))
         fact = {
             "table": t,
             "column": c,
-            "treat": _TREAT.get(col.kind, "leave-out"),
+            "treat": _TREAT.get(col.kind, LEAVE_OUT),
             "reason": reason,
             "learn": col.learned,
             "rows": len(cells),
@@ -883,14 +958,16 @@ def check_data(source: str | Path, choices: list[dict] | None = None) -> Check:
     """List every problem in the user's tables, apply the choices (or the defaults) and, if nothing is left to decide,
     give the tables in the learner's data model. Reads the source and writes nothing."""
     src = read_source(source)
-    ch = _Checker(src, check_choices(choices or []))
+    asked = choices if isinstance(choices, Choices) else Choices(choices or ())
+    ch = _Checker(src, Choices(check_choices(asked), asked.treat, asked.order))
     ch.blocked += [f"{f['file']}{': line ' + str(f['line']) if f['line'] else ''}: {f['reason']}" for f in src.not_read]
     if any(f["file"] == "database.json" for f in src.not_read):
         # Its keys can't be trusted, and "no key is stated" about every table would hide the real problem
-        return Check(src, _report(ch, [], [], None, []), [], [], None)
+        return Check(src, _report(ch, [], [], None, []), Choices((), ch.treat, ch.order), [], None)
     ch.table_keys()
     links = ch.links()
     ch.leave_rows_out(links)
+    ch.check_columns()
     dropped = ch.empty_values()
     for t, mask in ch.out.items():
         if len(mask) and mask.all():
@@ -911,7 +988,7 @@ def check_data(source: str | Path, choices: list[dict] | None = None) -> Check:
             guess = {"choice": CHOOSE_KEY, **p["proposed"], "by": PROPOSED}
             kept.append({"problem": NO_KEY, "table": p["table"], "columns": [], **guess})
     report = _report(ch, links, ch.who_is_left_out(), loaded, columns)
-    return Check(src, report, kept, left_out, loaded, db, given)
+    return Check(src, report, Choices(kept, ch.treat, ch.order), left_out, loaded, db, given)
 
 
 def _seen(column: str, cells: list) -> dict:
@@ -1039,6 +1116,7 @@ _WHY = {
     "date": "A date isn't learned.",
     "few-numbers": "Few different numbers, so each is a state.",
     "declared": "database.json says so.",
+    USER: "You chose it.",
 }
 
 
@@ -1253,7 +1331,12 @@ def write_check(done: Check, folder: Path) -> None:
         w = csv.DictWriter(fh, ["table", "row", "key", "reason"])
         w.writeheader()
         w.writerows(done.left_out)
-    (folder / CHOICES_FILE).write_text(json.dumps({"v": 1, "choices": done.choices}, indent=2) + "\n", encoding="utf-8")
+    choices = {"v": 1, "choices": list(done.choices)}
+    if done.choices.treat:
+        choices["columns"] = [{"table": t, "column": c, "treat": x} for (t, c), x in done.choices.treat.items()]
+    if done.choices.order:
+        choices["order"] = done.choices.order
+    (folder / CHOICES_FILE).write_text(json.dumps(choices, indent=2) + "\n", encoding="utf-8")
     (folder / CHECK_FILE).write_text(json.dumps(done.report, indent=2) + "\n", encoding="utf-8")
 
 

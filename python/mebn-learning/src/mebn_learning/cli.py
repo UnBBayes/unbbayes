@@ -234,7 +234,18 @@ def _build_parser() -> argparse.ArgumentParser:
         "source", type=Path, help="a folder of CSV files, with database.json for the keys, or a SQLite file"
     )
     ld.add_argument("run", type=Path, help="the run folder: new or empty")
-    ld.add_argument("--choices", type=Path, default=None, help="your choices: the choices.json of a check-data run")
+    ld.add_argument(
+        "--continue",
+        dest="go_on",
+        action="store_true",
+        help="go on with the run that failed or was cancelled in RUN: keep its finished steps",
+    )
+    ld.add_argument(
+        "--choices",
+        type=Path,
+        default=None,
+        help="your choices: the choices.json of a check-data run, with how columns are treated and their order",
+    )
     ld.add_argument("--max-parents", type=int, choices=(2, 3), default=2, help="most parents of a column (default 2)")
     ld.add_argument("--seed", type=int, default=0, help="which rows are hidden in each round (default 0)")
     ld.add_argument("--min-support", type=int, default=20, help="mark table rows learned from fewer cases (default 20)")
@@ -862,6 +873,7 @@ def _run_command(args) -> int:
                 args.classpath,
                 args.java,
                 limits=learndata.Limits(args.limit_minutes, args.limit_memory, args.go_ahead),
+                go_on=args.go_on,
                 events=sys.stderr if args.progress == "json" else None,
             )
         elif args.command == "report":

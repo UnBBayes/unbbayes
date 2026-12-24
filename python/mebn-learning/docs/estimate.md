@@ -24,9 +24,17 @@ doesn't say how much memory it has, only the time is checked.
 and the message says so. At a terminal, after a *yes*, the time is measured, and it asks again if that is over its limit too.
 
 **[`learn-data`](learn-data.md) says it too,** with the same limits. It learns each column 27 times or more: in five rounds that test it, from about 80% of the
-rows; on 20 random halves; once for the saved model; and once with the column order reversed. A column that may depend on one with other groups is also learned in the five rounds of those. The time counts all of them, and preparing the tables again each time. It leaves out what isn't known
+rows; on 20 random halves; once for the saved model; and once with the column order reversed. A column that may depend on one with other groups is also learned in the five rounds of those. The time counts all of them, preparing the tables again each time, and the one-row method. Learning from half of the rows takes more than half as long, up to nearly the same when there are few. The time leaves out what isn't known
 before the arcs are: learning a column again without one of them, and halves of the tables that many rows share. The memory is that of one
 learning and 200 bytes for each cell of your tables, to prepare them. In the measured tables that took 56 to 186.
+
+On one Mac (2026-12-24), estimated and real seconds for the steps that test and learn, with made-up tables:
+
+| Columns | Rows | Most parents | Estimated | Real |
+|---:|---:|---:|---:|---:|
+| 40 | 20,000 | 2 | 43 | 45 |
+| 10 | 300,000 | 2 | 71 | 83 |
+| 60 | 2,000 | 3 | 279 | 298 |
 
 ## How it is worked out
 

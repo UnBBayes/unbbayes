@@ -902,6 +902,20 @@ def test_the_top_tenth_and_the_reversed_order_equal_the_pictures():
     assert (sum(joined), len(joined)) == (3, 6)
 
 
+def test_the_ranges_are_those_of_adding_up_the_groups_drawn():
+    """Counting how often each group is drawn is only a faster way to do the same."""
+    rng = np.random.default_rng(4)
+    groups, d = rng.integers(0, 50, 700), rng.normal(size=700)
+    draws = np.random.default_rng(0)
+    rows = [np.flatnonzero(groups == k) for k in range(50)]
+    means = []
+    for _ in range(heldout.RESAMPLES // 500):
+        for units in draws.integers(0, 50, size=(500, 50)):
+            means.append(d[np.concatenate([rows[u] for u in units])].mean())
+    g = heldout.gain(d, groups, 95)
+    assert (g.low, g.high) == pytest.approx(tuple(np.percentile(means, [2.5, 97.5])), abs=1e-12)
+
+
 def test_a_round_that_sees_one_value_neither_gains_nor_loses(tmp_path):
     """One group has all the rows with *yes*, so the round that hides it learns from *no* alone (#3512)."""
     rng = np.random.default_rng(3)
@@ -1056,8 +1070,8 @@ def test_a_whole_run(tmp_path, capsys):
     steps = [e["step"] for e in events if e.get("state") == "done" and "step" in e]
     assert steps == ["check", "estimate", "import", "test", "learn", "export", "halves", "report"]
     est = next(e["detail"] for e in events if e.get("step") == "estimate" and e["state"] == "done")
-    # The last one, five from 80% of the rows and twenty from about half
-    assert est["over"] == [] and all(12 < n < 18 for n in est["learnings"].values())
+    # Two from all the rows, five from 80% of them and twenty from about half, which with so few rows takes nearly as long
+    assert est["over"] == [] and all(26 < n < 27 for n in est["learnings"].values())
     rounds = [e["detail"] for e in events if e.get("step") == "test" and "round" in e.get("detail", {})]
     assert [r["round"] for r in rounds] == [1, 2, 3, 4, 5] and all(r["seconds_left"] > 0 for r in rounds)
     halves = [e["detail"] for e in events if e.get("step") == "halves" and "half" in e.get("detail", {})]
@@ -1107,11 +1121,14 @@ def test_it_asks_before_a_long_run(tmp_path, capsys):
     assert learndata.run(source, out, runner=exported, limits=limits) == 0
 
 
-def test_the_estimate_counts_the_learnings_of_the_rounds(tmp_path):
+def test_the_estimate_counts_the_learnings_of_the_rounds(tmp_path, monkeypatch):
     """Flights are tested on 5 rounds of airports, planes on 5 of their own. More rows are hidden by a second link."""
     tables = loaded(flights(tmp_path / "flights"))
     planned = heldout.plan(tables)
     assert len(planned.rounds) == 10
+    # With few rows, a learning takes about as long from a part of them
+    assert 4.9 < planned.learnings(tables)["Airport.Weather"] < 5 and planned.halves(tables)["Airport.Weather"] > 19.9
+    monkeypatch.setattr(heldout, "FIXED_ROWS", 0)  # below, by the rows alone
     n = planned.learnings(tables)
     # A column is also learned in the rounds of those that it may depend on. The planes come after the airports, and none are hidden there
     assert n["Airport.Weather"] == pytest.approx(4) and n["Plane.Size"] == pytest.approx(4 + 5)
