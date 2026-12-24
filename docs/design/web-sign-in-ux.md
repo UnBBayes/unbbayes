@@ -366,8 +366,9 @@ it can't describe.
   - the canvas is read-only. There are no unsent edits to keep: the browser never had access.
 - **Unsent edits after signing back in.** The editor reloads the network and replays the kept edits
   with their client op ids (idempotent, ADR §2):
-  - if the caller can still edit and the network moved on, ops that still apply go through, and ops
-    whose node or state is gone are dropped;
+  - if the caller can still edit and the network moved on, an op is made only if every node it touches still looks as it
+    did before the op. If somebody changed one of them since, the op is dropped, so that it never replaces their work
+    (#3376). Ops the server already has are neither made nor listed;
   - if the role is now viewer, or the network is gone, every kept edit is dropped.
 
   When any edit is dropped, a toast reads
@@ -380,6 +381,8 @@ it can't describe.
   makes them. Each is deleted 30 days after it was kept, when the web app next starts in that browser, whoever is signed
   in. The node panel is read-only too, and keeps what was typed in it. If the second try opens the network through a
   link that only lets people look, edits still waiting are kept for the account and the editor ends as signed out.
+  Each kept edit is stored with how what it touches looked before and after it, and a row of edits to one node is
+  compared step by step. A page left open without the account takes up none of them.
   When the access ends (4403) or the network is deleted, edits without an answer are listed as well:
   `{n} changes may not have been saved.`
 - **4403** (role removed or link revoked):

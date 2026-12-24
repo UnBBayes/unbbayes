@@ -2,16 +2,22 @@
 // browser until the same account is back. They are kept per account, so that on a shared computer the next person neither
 // sees them nor makes them.
 
+import type { Touched } from './kept';
 import type { PendingOp } from './store';
 
 const PREFIX = 'unbbayes.unsent.';
 /** Edits nobody came back for are forgotten after this long. */
 export const UNSENT_KEPT_MS = 30 * 24 * 3600 * 1000;
 
+/** An edit, and what it touched as it looked before and after it (#3376): without that it is not made any more. */
+export interface UnsentEdit extends PendingOp {
+  touched?: Touched;
+}
+
 /** An edit and when it was kept, so that a later one does not make an older one stay longer. */
 interface Kept {
   at: number;
-  op: PendingOp;
+  op: UnsentEdit;
 }
 
 const keyOf = (account: string, networkId: string) => `${PREFIX}${account}.${networkId}`;
@@ -37,12 +43,12 @@ function write(storage: Storage, key: string, kept: Kept[]): void {
 }
 
 /** The account's kept edits to the network, in the order they were made. */
-export function unsentEdits(account: string, networkId: string, storage: Storage = localStorage, now = Date.now()): PendingOp[] {
+export function unsentEdits(account: string, networkId: string, storage: Storage = localStorage, now = Date.now()): UnsentEdit[] {
   return read(storage, keyOf(account, networkId), now).map((k) => k.op);
 }
 
 /** Keeps edits, after those another tab kept. */
-export function keepUnsent(account: string, networkId: string, ops: PendingOp[], storage: Storage = localStorage, now = Date.now()): void {
+export function keepUnsent(account: string, networkId: string, ops: UnsentEdit[], storage: Storage = localStorage, now = Date.now()): void {
   const key = keyOf(account, networkId);
   try {
     const before = read(storage, key, now);

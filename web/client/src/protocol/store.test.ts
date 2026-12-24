@@ -562,6 +562,29 @@ describe('when the sign-in or the access ends (#3075)', () => {
     expect(store.dropped).toEqual([]);
   });
 
+  it('does not replace what somebody changed since, and lists that edit (#3376)', async () => {
+    await signedOutWithEdits();
+    const store = page('b', 'ana');
+    last().push({ type: 'state', ...garden, version: 7, nodes: garden.nodes.map((n) => (n.name === 'Rain' ? { ...n, x: 77 } : n)) });
+    ready({ version: 7 });
+    expect(last().ops().map((o) => o.clientOpId)).toEqual(['a1']); // the new node; not the move of Rain
+    expect(last().ops()[0]).not.toHaveProperty('touched');
+    expect(store.view()!.nodes.find((n) => n.name === 'Rain')!.x).toBe(77);
+    expect(store.dropped.map((o) => o.clientOpId)).toEqual(['a2']);
+    expect(unsentEdits('ana', 'n1').map((o) => o.clientOpId)).toEqual(['a1']);
+  });
+
+  it('forgets without a word what the network already has (#3376)', async () => {
+    const before = await signedOutWithEdits();
+    const added = before.view()!.nodes.find((n) => n.name === 'B')!;
+    const store = page('b', 'ana');
+    last().push({ type: 'state', ...garden, version: 3, nodes: [...garden.nodes, added] });
+    ready({ version: 3 });
+    expect(last().ops().map((o) => o.clientOpId)).toEqual(['a2']);
+    expect(store.dropped).toEqual([]);
+    expect(unsentEdits('ana', 'n1').map((o) => o.clientOpId)).toEqual(['a2']);
+  });
+
   it('sends them again after another reload in between, until each is answered', async () => {
     await signedOutWithEdits();
     page('b', 'ana');

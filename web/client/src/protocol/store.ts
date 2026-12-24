@@ -10,9 +10,10 @@
 // twice.
 
 import { applyOp } from './reducers';
+import { judge, touchedBy } from './kept';
 import { changedSince, footprint, inverseOf, type Footprint, type Op } from './undo';
 import type { BeliefsMessage, NetworkDoc, OpAnswer, OpError, OpMessage, ServerMessage, TableRow } from './types';
-import { forgetUnsent, keepUnsent, unsentEdits } from './unsent';
+import { forgetUnsent, keepUnsent, unsentEdits, type UnsentEdit } from './unsent';
 
 /** The part of WebSocket the store uses, so tests can give it a fake. */
 export interface SocketLike {
@@ -251,12 +252,27 @@ export class NetworkStore {
   }
 
   /**
-   * Puts the kept edits before this page's own, and returns them. None while the network is open without the account:
+   * Puts the kept edits that may still be made before this page's own, and returns them. One that would replace what
+   * somebody changed since is listed instead (#3376), and one the network already has is forgotten. None while the network is open without the account:
    * another tab may have kept them for it, and what is left here may refuse them (review of #3338).
    */
   private takeUpKept(): PendingOp[] {
-    const again = this.account === null || this.signInEnded ? []
-      : unsentEdits(this.account, this.options.networkId).filter((op) => !this.isPending(op.clientOpId));
+    if (this.account === null || this.signInEnded || !this.confirmed) {
+      return [];
+    }
+    const edits = unsentEdits(this.account, this.options.networkId).filter((op) => !this.isPending(op.clientOpId));
+    const verdicts = judge(this.confirmed, edits);
+    const again: PendingOp[] = [];
+    edits.forEach(({ touched: _touched, ...op }, i) => {
+      if (verdicts[i] === 'make') {
+        again.push(op);
+        return;
+      }
+      this.forgetKept(op.clientOpId);
+      if (verdicts[i] === 'changed') {
+        this.dropped = [...this.dropped, op];
+      }
+    });
     again.forEach((op) => this.kept.add(op.clientOpId));
     this.pending = again.length > 0 ? [...again, ...this.pending] : this.pending;
     return again;
@@ -282,6 +298,16 @@ export class NetworkStore {
     this.pending = [];
   }
 
+  /** The edits without an answer, each with what it touches, to tell later whether somebody changed that (#3376). */
+  private withTouched(): UnsentEdit[] {
+    let doc = this.confirmed;
+    return this.pending.map((op) => {
+      const step = doc && touchedBy(doc, op);
+      doc = step ? step.after : doc;
+      return step ? { ...op, touched: step.touched } : op;
+    });
+  }
+
   private forgetKept(clientOpId: string): void {
     this.kept.delete(clientOpId);
     if (this.account !== null) {
@@ -293,7 +319,7 @@ export class NetworkStore {
   private end(why: AccessEnd): void {
     this.ended = why;
     if (why === 'signed-out' && this.account !== null) {
-      keepUnsent(this.account, this.options.networkId, this.pending);
+      keepUnsent(this.account, this.options.networkId, this.withTouched());
     } else {
       this.dropAll();
     }
