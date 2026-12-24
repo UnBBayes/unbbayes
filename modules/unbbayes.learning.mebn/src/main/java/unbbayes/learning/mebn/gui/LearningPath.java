@@ -12,7 +12,7 @@ import org.json.JSONObject;
  */
 public interface LearningPath {
 
-	/** One of the four steps the page that learns shows (#3020): a few of the program's own, under the resource key {@code phase.<id>}. */
+	/** One of the few steps the page that learns shows (#3020): a few of the program's own, under the resource key {@code phase.<id>}. */
 	final class Phase {
 		private final String id;
 		private final List<String> programSteps;

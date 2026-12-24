@@ -43,8 +43,8 @@ public class UtilityTable extends PotentialTable implements java.io.Serializable
 			sum(index);
         } else {        	
             DecisionNode decision = (DecisionNode) variavel;
-            if (decision.hasEvidence()) {
-                finding(variableList.size()-1, index, new int[variableList.size()], decision.getEvidence());
+            if (decision.isMade()) {
+                finding(variableList.size()-1, index, new int[variableList.size()], decision.getChoice());
             } else {
                 argMax(variableList.size()-1, index, new int[variableList.size()]);
             }

@@ -28,10 +28,14 @@ import unbbayes.controller.IconController;
 import unbbayes.draw.CanvasPalette;
 import unbbayes.draw.NodeStyle;
 import unbbayes.io.NetIO;
+import unbbayes.prs.Edge;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.JunctionTreeAlgorithm;
+import unbbayes.prs.bn.PotentialTable;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.ProbabilisticNode;
+import unbbayes.prs.id.DecisionNode;
+import unbbayes.prs.id.UtilityNode;
 
 /**
  * Tests for {@link EvidenceTreeCellRenderer} and the restyled {@link EvidenceTree} (issue #33):
@@ -180,6 +184,34 @@ public class EvidenceTreeCellRendererTest {
 		for (int i = 0; i < nodeRow.getChildCount(); i++) {
 			assertFalse(EvidenceTreeCellRenderer.describe(f.tree, nodeRow.getChildAt(i), true, fm).observed);
 		}
+	}
+
+	/** With one of two options ruled out, the other one is the choice, so its row is the highlighted one (#3675). */
+	@Test
+	public void theOnlyOptionThatIsLeftIsHighlighted() throws Exception {
+		ProbabilisticNetwork net = new ProbabilisticNetwork("one left");
+		DecisionNode decision = new DecisionNode();
+		decision.setName("D");
+		decision.appendState("a");
+		decision.appendState("b");
+		net.addNode(decision);
+		UtilityNode utility = new UtilityNode();
+		utility.setName("U");
+		PotentialTable table = (PotentialTable) utility.getProbabilityFunction();
+		table.addVariable(utility);
+		net.addNode(utility);
+		net.addEdge(new Edge(decision, utility));
+		table.setValue(0, 10);
+		JunctionTreeAlgorithm algorithm = new JunctionTreeAlgorithm(net);
+		algorithm.run();
+		decision.addFinding(0, true);
+		algorithm.propagate();
+		EvidenceTree tree = new EvidenceTree(net, new NetworkWindow(net));
+		tree.updateTree(false);
+		DefaultMutableTreeNode row = treeNodeOf(tree, decision);
+		FontMetrics fm = tree.getFontMetrics(EvidenceTreeCellRenderer.stateFont());
+		assertFalse(EvidenceTreeCellRenderer.describe(tree, row.getChildAt(0), true, fm).observed);
+		assertTrue(EvidenceTreeCellRenderer.describe(tree, row.getChildAt(1), true, fm).observed);
 	}
 
 	@Test

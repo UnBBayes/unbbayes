@@ -68,7 +68,9 @@ Every component's release checklist gets one more check after publishing:
       release yet: change that line in a pull request first.
 - [ ] Then open each new page. It returns 200 on the live site, signed out (`curl -s -o /dev/null -w '%{http_code}' <url>`).
 - [ ] Update the product's line in the site's `src/data/releases.ts` (UnBBayes/unbbayes.github.io) to the new
-      tag, in a pull request, and run `node scripts/check-releases.mjs` there: every pin must say `ok`. The download
+      tag, in a pull request, and run `node scripts/check-releases.mjs` there: every pin must say `ok`. If the pull
+      request was open before you published the release, its **Download page** check is red, because the release didn't
+      exist yet. Start that check again before you merge: `gh run rerun <id> --repo UnBBayes/unbbayes.github.io`. The download
       page and these docs link each product's own release, never GitHub's "latest release", which is whichever
       product shipped last (#1107).
 - [ ] **Only then** merge any news post that links those pages. On 2026-12-14 the gallery post went live while

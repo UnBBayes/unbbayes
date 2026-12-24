@@ -57,6 +57,7 @@ import unbbayes.web.access.NetworkMembers;
 import unbbayes.web.auth.Caller;
 import unbbayes.web.auth.CallerFilter;
 import unbbayes.web.auth.GuestCookies;
+import unbbayes.web.editing.EditRates;
 import unbbayes.web.network.GuestLimit;
 import unbbayes.web.network.LimitExceededException;
 import unbbayes.web.network.NetworkFiles;
@@ -113,16 +114,40 @@ public class NetworkController {
 	 */
 	private final String engineTag;
 
+	/** How fast each person and each address may work, on a server with sign-in (#3696). */
+	private final EditRates rates;
+	/** What the document says about {@link #checkRate}. */
+	static final String TOO_FAST = "On a server with sign-in: too many calls from this account or address, "
+			+ "its open editors included (code rate_limited); see Retry-After";
+
 	public NetworkController(NetworkService networks, Authorizer authorizer, GuestCookies guests,
 			ObjectProvider<NetworkMembers> members,
 			@Value("${unbbayes.web.rest.timeout-seconds:60}") long timeoutSeconds,
-			ObjectProvider<BuildProperties> build) {
+			ObjectProvider<BuildProperties> build, EditRates rates) {
+		this.rates = rates;
 		this.networks = networks;
 		this.authorizer = authorizer;
 		this.guests = guests;
 		this.members = members.getIfAvailable();
 		this.timeoutSeconds = timeoutSeconds;
 		this.engineTag = engineTag(ActionsController.engineVersion(build.getIfAvailable()));
+	}
+
+	/**
+	 * Takes one call from the caller's rate, the same one that their editors take from (#3696). With sign-in off nothing is
+	 * counted here, as before: v1 has no limits of its own there (docs/design/rest-v1.md §8).
+	 */
+	static void checkRate(EditRates rates, Authorizer authorizer, NetworkService networks, HttpServletRequest http) {
+		if (!authorizer.enabled()) {
+			return;
+		}
+		EditRates.TooFast tooFast = rates.take(Authorizer.callerOf(http.getAttribute(CallerFilter.ATTRIBUTE)),
+				networks.clientOf(http.getRemoteAddr(), http.getHeader("X-Forwarded-For")));
+		if (tooFast != null) {
+			long seconds = (tooFast.waitMillis() + 999) / 1000;
+			throw ApiException.of(NetworkService.RATE_LIMITED, "too many calls from " + tooFast.from() + " (the limit is "
+					+ tooFast.perSecond() + " a second)", "Try again in " + seconds + " s.").retryAfter(seconds);
+		}
 	}
 
 	/** The first 8 hex digits of the engine version's SHA-256. */
@@ -428,9 +453,12 @@ public class NetworkController {
 			content = @Content(schema = @Schema(implementation = ApiError.class)))
 	@ApiResponse(responseCode = "404", description = "No network with this id (code unknown_network)",
 			content = @Content(schema = @Schema(implementation = ApiError.class)))
+	@ApiResponse(responseCode = "429", description = TOO_FAST,
+			content = @Content(schema = @Schema(implementation = ApiError.class)))
 	public NetworkView rename(@PathVariable String id, @RequestBody(required = false) RenameRequest request,
 			HttpServletRequest http) {
 		require(http, id, Need.MANAGE);
+		checkRate(rates, authorizer, networks, http);
 		run(id, null, "rename_network", new JSONObject().put("name", request == null || request.name() == null ? "" : request.name()), author(http));
 		return run(id, null, "describe_network", new JSONObject(), null);
 	}
@@ -445,11 +473,14 @@ public class NetworkController {
 			content = @Content(schema = @Schema(implementation = ApiError.class)))
 	@ApiResponse(responseCode = "422", description = "The evidence is impossible, or the network does not compile",
 			content = @Content(schema = @Schema(implementation = ApiError.class)))
+	@ApiResponse(responseCode = "429", description = TOO_FAST,
+			content = @Content(schema = @Schema(implementation = ApiError.class)))
 	public NetworkView query(@PathVariable String id,
 			@Parameter(description = "An earlier version to query; the current one when omitted")
 			@RequestParam(required = false) Long version,
 			@RequestBody(required = false) QueryRequest request, HttpServletRequest http) {
 		require(http, id, Need.READ);
+		checkRate(rates, authorizer, networks, http);
 		JSONObject args = new JSONObject();
 		if (request != null && request.targets() != null) {
 			args.put("targets", request.targets());

@@ -129,6 +129,9 @@ public class ConditionsKeptOrNotSavedRlTest {
 			ContextNode context = model.condition(condition.getKey(), condition.getValue());
 			String message = failingSave(file);
 			assertTrue(message, message.contains(condition.getKey() + " in Ship_MFrag"));
+			assertTrue(message, message.contains("The old file is as it was."));
+			boolean isCondition = !condition.getKey().equals("OnlyAVariable"); // a variable alone can't be in a .ubf either
+			assertEquals(message, isCondition, message.contains(".ubf"));
 			assertSame(old, files(file.getParentFile()));
 			model.mFrag.removeContextNode(context);
 		}
@@ -139,9 +142,15 @@ public class ConditionsKeptOrNotSavedRlTest {
 		for (String name : lost.keySet()) {
 			assertTrue(all, all.contains(name + " in Ship_MFrag"));
 		}
+		for (ContextNode context : new ArrayList<ContextNode>(model.mFrag.getContextNodeList())) {
+			if (context.getName().equals("OnlyAVariable")) {
+				model.mFrag.removeContextNode(context);
+			}
+		}
 		Locale.setDefault(new Locale("pt", "BR"));
 		String portuguese = failingSave(file);
 		assertTrue(portuguese, portuguese.contains("Exists em Ship_MFrag") && portuguese.contains("n\u00e3o foi salvo"));
+		assertTrue(portuguese, portuguese.contains("O arquivo antigo est\u00e1 como estava.") && portuguese.contains("extens\u00e3o .ubf"));
 		assertSame(old, files(file.getParentFile()));
 	}
 
@@ -174,12 +183,36 @@ public class ConditionsKeptOrNotSavedRlTest {
 		assertEquals(changed, formulas(io().loadMebn(file)));
 	}
 
+	/**
+	 * PR-OWL 2, then a copy as UnBBayes' own .ubf, then PR-OWL 2 again over the first file. The copy takes the ontology from the
+	 * model, and the new one has the same address: the saver took it for the old one, and the file couldn't be opened.
+	 */
+	@Test
+	public void aCopyAsUbfDoesNotHarmTheNextSave() throws Exception {
+		for (boolean withCondition : new boolean[] {false, true}) {
+			if (withCondition) {
+				model.condition("Implies", implies(model.is(model.own, model.s), model.is(model.own, model.st)));
+			}
+			Map<String, String> before = formulas(model.mebn);
+			File file = new File(temporary.newFolder(), "My.ubf");
+			UbfIO io = io(); // a window keeps one for all its saves
+			io.saveMebn(file, model.mebn);
+			model.mebn.setStorageImplementor(null); // what the save as .ubf does to the model; its files aren't in this module
+			io.saveMebn(file, model.mebn);
+			MultiEntityBayesianNetwork opened = io().loadMebn(file);
+			assertEquals(before, formulas(opened));
+			assertEquals(2, opened.getMFragByName("Ship_MFrag").getOrdinaryVariableList().size());
+			assertEquals(3, opened.getMFragByName("Ship_MFrag").getResidentNodeList().size());
+		}
+	}
+
 	/** After a save that stopped, the user repairs the condition, and the same model is saved. */
 	@Test
 	public void aRepairedModelIsSaved() throws Exception {
 		File file = new File(temporary.newFolder(), "My.ubf");
 		ContextNode context = model.condition("Repaired", exists(model.is(model.own, model.st), model.st));
-		failingSave(file);
+		String message = failingSave(file);
+		assertFalse(message, message.contains("old file")); // there is none
 		assertEquals(0, file.getParentFile().list().length);
 		context.setFormulaTree(implies(model.is(model.own, model.s), model.is(model.own, model.st)));
 		io().saveMebn(file, model.mebn);

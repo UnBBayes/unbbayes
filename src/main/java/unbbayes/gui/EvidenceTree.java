@@ -597,8 +597,8 @@ public class EvidenceTree extends JTree {
 		choices = new HashMap<Node, Integer>();
 		if (shown) {
 			for (Node node : net.getNodes()) {
-				if (node instanceof DecisionNode && ((DecisionNode) node).hasEvidence() && !((DecisionNode) node).isNegativeFinding()) {
-					choices.put(node, ((DecisionNode) node).getEvidence());
+				if (node instanceof DecisionNode && ((DecisionNode) node).isMade()) {
+					choices.put(node, ((DecisionNode) node).getChoice());
 				}
 			}
 		}
@@ -653,7 +653,7 @@ public class EvidenceTree extends JTree {
 				: MessageFormat.format(resource.getString("optionImpossibleTooltip"), node.getLabel(), node.getStateAt(state));
 	}
 
-	/** Tells whoever shows something that depends on the findings (the bounds display, #2589). */
+	/** Tells whoever shows something that depends on the findings that the beliefs include (the bounds display, #2589). */
 	private void fireUpdateListeners() {
 		for (Runnable listener : new ArrayList<Runnable>(updateListeners)) {
 			listener.run();
@@ -661,10 +661,10 @@ public class EvidenceTree extends JTree {
 	}
 
 	/**
-	 * Runs {@code listener} on the Swing thread after every {@link #updateTree} (after propagation, after a
-	 * finding is removed and after the beliefs are reset) and when a double-click sets a finding (issue #2589). The tree is the one place every
-	 * change of the findings passes through, so a display that depends on them listens here instead of on each
-	 * button.
+	 * Runs {@code listener} on the Swing thread after every {@link #updateTree}: after a propagation, after a finding is
+	 * removed and after the beliefs are reset (issue #2589). The tree is the one place every change of the beliefs passes
+	 * through, so a display that goes with them listens here instead of on each button. Since 4.53.0, not when a
+	 * double-click sets a finding: the beliefs don't include it until it is propagated (#2867).
 	 *
 	 * @param listener what to run; added once per call
 	 */
@@ -817,8 +817,7 @@ public class EvidenceTree extends JTree {
 				
 				//by young
 				netWindow.getGraphPane().selectNode(node);
-				// the finding is set before it is propagated: a display of the findings follows it now (#2589)
-				fireUpdateListeners();
+				// the update listeners wait for the propagation, like the beliefs (#2867)
 			}
 		}
 	}

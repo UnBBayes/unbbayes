@@ -197,6 +197,93 @@ public class NumericEvidenceActionsTest extends ActionTestSupport {
 		}
 	}
 
+	/**
+	 * @param yes the probability of each evidence together with Hot = yes, which is 0.3 in all
+	 * @return the mean of the confusion matrix's diagonal: over all evidence, P(Hot | evidence) P(evidence | Hot)
+	 */
+	private static double pcc(double[] yes, double[] no) {
+		double sum = 0;
+		for (int i = 0; i < yes.length; i++) {
+			sum += (yes[i] * yes[i] / 0.3 + no[i] * no[i] / 0.7) / (yes[i] + no[i]);
+		}
+		return sum / 2;
+	}
+
+	/** evaluate asks about the target and the evidence together, so one table that loses something is enough. */
+	@Test
+	public void evaluateWithTheExactMethod() {
+		alarm();
+		number("Reading", NumericType.REAL, "normal(Temp, 2)", 6, "Temp");
+		String tables = tables();
+		JSONObject data = ok("evaluate", "{'target': 'Hot', 'evidence': ['Alarm'], 'method': 'exact'}");
+		assertEquals("exact", data.getString("precision"));
+		assertFalse(data.has("approximateBecause"));
+		assertEquals(pcc(new double[] { 0.3 * between(65, 1000, 70), 0.3 * between(-1000, 65, 70) },
+				new double[] { 0.7 * between(65, 1000, 50), 0.7 * between(-1000, 65, 50) }), data.getDouble("pcc"), 1e-5);
+
+		// as evidence, a number says in which bin it is
+		int bins = node("Temp").getStatesSize();
+		double[] hot = new double[bins];
+		double[] cold = new double[bins];
+		for (int i = 0; i < bins; i++) {
+			double low = i == 0 ? -1000 : NumericNodes.part(node("Temp")).getEdges().getEdge(i);
+			double high = i == bins - 1 ? 1000 : NumericNodes.part(node("Temp")).getEdges().getEdge(i + 1);
+			hot[i] = 0.3 * between(low, high, 70);
+			cold[i] = 0.7 * between(low, high, 50);
+		}
+		data = ok("evaluate", "{'target': 'Hot', 'evidence': ['Temp'], 'method': 'exact'}");
+		assertEquals("exact", data.getString("precision"));
+		assertEquals(pcc(hot, cold), data.getDouble("pcc"), 1e-5);
+
+		// Hot alone is exact, and so is Alarm: only Reading isn't
+		for (String asked : new String[] { "'target': 'Hot', 'evidence': ['Alarm', 'Reading']", "'target': 'Reading', 'evidence': ['Alarm']" }) {
+			ActionResult result = actions.run(session, "evaluate", json("{" + asked + ", 'method': 'exact'}"));
+			assertEquals(asked, "approximate", result.getData().getString("precision"));
+			assertEquals("Reading uses the value of Temp", result.getData().getString("approximateBecause"));
+			assertTrue(result.getSummary(), result.getSummary().contains("(approximate)"));
+		}
+		assertEquals(tables, tables());
+	}
+
+	/** The sample has an error of its own: more trials make it smaller, and not the one from the bins. */
+	@Test
+	public void evaluateWithASample() {
+		alarm();
+		number("Reading", NumericType.REAL, "normal(Temp, 2)", 6, "Temp");
+		discrete("High", "case { Reading > 60 -> yes; else -> no }", "Reading");
+		for (String name : new String[] { "Bell", "Lamp" }) {
+			add(name, "High");
+			ok("set_cpt", "{'node': '" + name + "', 'rows': [{'given': {'High': 'yes'}, 'probabilities': [0.9, 0.1]}, "
+					+ "{'given': {'High': 'no'}, 'probabilities': [0.2, 0.8]}]}");
+		}
+		String sample = ", 'sampleSize': 500, 'seed': 1}";
+		JSONObject data = ok("evaluate", "{'target': 'Hot', 'evidence': ['Alarm']" + sample);
+		assertEquals("approximate", data.getString("precision"));
+		assertEquals("the numbers come from a sample; standardError is its error", data.getString("approximateBecause"));
+		data = ok("evaluate", "{'target': 'Bell', 'evidence': ['Lamp']" + sample);
+		assertTrue(data.toString(), data.getString("approximateBecause").startsWith("Reading uses the value of Temp, and the numbers come from a sample"));
+		// once High is known, how it came about says nothing about the two below it
+		data = ok("evaluate", "{'target': 'Bell', 'evidence': ['Lamp'], 'conditions': {'High': 'yes'}" + sample);
+		assertEquals("the numbers come from a sample; standardError is its error", data.getString("approximateBecause"));
+	}
+
+	/** Without a number, evaluate and bounds answer as before. With one, bounds refuses, whatever is asked. */
+	@Test
+	public void boundsRefuseANumber() {
+		ok("new_network", "{'name': 'States'}");
+		add("Hot");
+		ok("set_cpt", "{'node': 'Hot', 'probabilities': [0.3, 0.7]}");
+		discrete("Alarm", "case { Hot = yes -> categorical([0.9, 0.1]); else -> categorical([0.2, 0.8]) }", "Hot");
+		assertEquals(0.41, ok("bounds", "{'node': 'Alarm'}").getJSONArray("lower").getDouble(0), 1e-6);
+		assertFalse(ok("evaluate", "{'target': 'Hot', 'evidence': ['Alarm'], 'method': 'exact'}").has("precision"));
+
+		number("Temp", NumericType.REAL, "normal(50, 10)", 6);
+		for (String asked : new String[] { "Alarm", "Temp" }) {
+			ActionException refused = fails(ActionException.UNSUPPORTED_NODE, "bounds", "{'node': '" + asked + "'}");
+			assertTrue(refused.getMessage(), refused.getMessage().contains("Temp is one"));
+		}
+	}
+
 	/** The ends of 9 of 10 have a label each. */
 	@Test
 	public void nineOfTen() {

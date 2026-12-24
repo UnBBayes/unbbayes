@@ -6,8 +6,6 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
-import java.awt.Component;
-import java.awt.Container;
 import java.awt.geom.Point2D;
 import java.awt.geom.Rectangle2D;
 import java.awt.image.BufferedImage;
@@ -22,10 +20,6 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 import java.util.ResourceBundle;
-import java.util.UUID;
-import java.util.concurrent.Callable;
-import java.util.concurrent.FutureTask;
-import java.util.prefs.Preferences;
 
 import javax.swing.AbstractButton;
 import javax.swing.JComboBox;
@@ -36,209 +30,15 @@ import javax.swing.SwingUtilities;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import org.json.JSONTokener;
-import org.junit.After;
-import org.junit.Before;
-import org.junit.Rule;
 import org.junit.Test;
-import org.junit.rules.TemporaryFolder;
 
-import unbbayes.learning.mebn.gui.resources.Resources;
 import unbbayes.learning.mebn.gui.resources.Resources_pt;
 
 /**
  * The pages <i>Data</i> and <i>Edit keys…</i> (#3019), headless. {@link FakeMebnLearning} plays back what the real {@code check-data} said about small
  * tables; choices that the page shouldn't make have no answer, and fail.
  */
-public class OwnTablesTest {
-
-	@Rule
-	public TemporaryFolder tmp = new TemporaryFolder();
-
-	private final ResourceBundle words = ResourceBundle.getBundle(Resources.class.getName(), Locale.ENGLISH);
-	private Preferences prefs;
-	private LearningWindow w;
-
-	@Before
-	public void setUp() throws Exception {
-		prefs = Preferences.userRoot().node("unbbayes-learning-mebn-test-" + UUID.randomUUID());
-		File bin = tmp.newFolder("bin");
-		File program = new File(bin, System.getProperty("os.name").startsWith("Windows") ? "mebn-learning.exe" : "mebn-learning");
-		assertTrue(program.createNewFile() && program.setExecutable(true));
-		w = window(bin);
-	}
-
-	private LearningWindow window(final File bin) throws Exception {
-		return on(new Callable<LearningWindow>() {
-			public LearningWindow call() {
-				WindowHost host = (WindowHost) java.lang.reflect.Proxy.newProxyInstance(getClass().getClassLoader(), new Class<?>[] { WindowHost.class },
-						(proxy, method, args) -> null);
-				LearningWindow made = new LearningWindow(words, host, new ProgramLocator(prefs, bin.getPath(), System.getProperty("os.name").startsWith("Windows")), new RunFolders(new File(tmp.getRoot(), "runs.jsonl")));
-				made.places = new File(tmp.getRoot(), "places");
-				return made;
-			}
-		});
-	}
-
-	@After
-	public void tearDown() throws Exception {
-		on(() -> {
-			w.close();
-			return null;
-		});
-		until(() -> now() == null); // the program has ended, and the folder can be removed
-		until(() -> !words.getString("readingRuns").equals(((JLabel) Ui.named(((Container) startPage()), "startStatus")).getText()));
-		prefs.removeNode();
-	}
-
-	private Component startPage() throws Exception {
-		java.lang.reflect.Field f = LearningWindow.class.getDeclaredField("start");
-		f.setAccessible(true);
-		return (Component) f.get(w);
-	}
-
-	private static <T> T on(Callable<T> what) throws Exception {
-		FutureTask<T> task = new FutureTask<T>(what);
-		SwingUtilities.invokeAndWait(task);
-		return task.get();
-	}
-
-	private static void until(Callable<Boolean> what) throws Exception {
-		long deadline = System.currentTimeMillis() + 45000;
-		while (!on(what)) {
-			assertTrue("in time", System.currentTimeMillis() < deadline);
-			Thread.sleep(10);
-		}
-	}
-
-	/** Opens tables that the fake program has answers about. */
-	private void open(String name, String mode) throws Exception {
-		File source = new File(tmp.getRoot(), name);
-		if (source.mkdir()) {
-			InputStream recorded = OwnTablesTest.class.getResourceAsStream("check-data.json");
-			for (Object file : new JSONObject(new JSONTokener(recorded)).getJSONObject(name).getJSONArray("files")) {
-				assertTrue(new File(source, (String) file).createNewFile());
-			}
-			recorded.close();
-		}
-		on(() -> {
-			w.fake = LearnMTheoryTest.fake(mode);
-			StartPage start = (StartPage) startPage();
-			start.asker = (over, title, proposed, filter, extensions) -> source;
-			start.chooseTables(w, false);
-			return null;
-		});
-	}
-
-	private void open(String name) throws Exception {
-		open(name, "tables");
-		read();
-	}
-
-	/** Waits until the program has answered, also a question of <i>Edit keys…</i>. */
-	private void read() throws Exception {
-		until(() -> {
-			String status = ((JLabel) Ui.named(w, "status")).getText();
-			return !status.endsWith("\u2026"); // Reading Sale, 2 of 3… and Counting…
-		});
-	}
-
-	private void click(String name) throws Exception {
-		on(() -> {
-			AbstractButton b = (AbstractButton) Ui.named(w, name);
-			assertNotNull(name, b);
-			assertTrue(name, b.isEnabled());
-			b.doClick(0);
-			return null;
-		});
-		read();
-	}
-
-	private boolean canClick(String name) throws Exception {
-		return on(() -> Ui.named(w, name) != null && Ui.named(w, name).isEnabled());
-	}
-
-	private boolean picked(String name) throws Exception {
-		return on(() -> ((AbstractButton) Ui.named(w, name)).isSelected());
-	}
-
-	private void pick(String combo, String value) throws Exception {
-		on(() -> {
-			((JComboBox<?>) Ui.named(w, combo)).setSelectedItem(value);
-			return null;
-		});
-		read();
-	}
-
-	private String text(String name) throws Exception {
-		return on(() -> {
-			Component c = Ui.named(w, name);
-			return c == null ? null : plain(((JLabel) c).getText());
-		});
-	}
-
-	private static String plain(String html) {
-		return html.replace("<br><br>", "\n").replaceAll("<[^>]*>", "").replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&");
-	}
-
-	/** @return every text of the page, one in a line */
-	private String page() throws Exception {
-		return on(() -> texts(w, new StringBuilder()).toString());
-	}
-
-	private static StringBuilder texts(Container c, StringBuilder s) {
-		for (Component child : c.getComponents()) {
-			String text = child instanceof JLabel ? ((JLabel) child).getText() : child instanceof AbstractButton ? ((AbstractButton) child).getText() : null;
-			if (text != null) {
-				s.append(plain(text)).append('\n');
-			}
-			if (child instanceof Container) {
-				texts((Container) child, s);
-			}
-		}
-		return s;
-	}
-
-	private void assertHas(String... texts) throws Exception {
-		String page = page();
-		for (String t : texts) {
-			assertTrue("\"" + t + "\" in:\n" + page, page.contains(t));
-		}
-	}
-
-	private List<String> rows(String table) throws Exception {
-		return on(() -> {
-			JTable t = (JTable) Ui.named(w, table);
-			List<String> rows = new ArrayList<String>();
-			for (int i = 0; i < t.getRowCount(); i++) {
-				StringBuilder row = new StringBuilder();
-				for (int c = 0; c < t.getColumnCount(); c++) {
-					row.append(c == 0 ? "" : " | ").append(t.getValueAt(i, c));
-				}
-				rows.add(row.toString());
-			}
-			return rows;
-		});
-	}
-
-	/** @return the folder where the choices for the open tables are kept */
-	/** @return the folder where the program writes now, or null when no check has one */
-	private File now() {
-		File[] all = place().listFiles((dir, name) -> name.startsWith("now-"));
-		return all == null || all.length == 0 ? null : all[0];
-	}
-
-	private File place() {
-		File[] all = new File(tmp.getRoot(), "places").listFiles();
-		return all == null || all.length == 0 ? new File(tmp.getRoot(), "no place") : all[0];
-	}
-
-	private JSONObject saved() throws Exception {
-		return new JSONObject(new String(Files.readAllBytes(new File(place(), "my-choices.json").toPath()), StandardCharsets.UTF_8));
-	}
-
-	private String step() throws Exception {
-		return on(() -> w.getStep().getId());
-	}
+public class OwnTablesTest extends OwnTablesCase {
 
 	// ---- Data
 
@@ -314,6 +114,52 @@ public class OwnTablesTest {
 		assertTrue(second, second.contains("the link isn't used and Day isn't learned.\nIf it isn't a link, Machine is also in the proposed link to Machine, " + both + " Day is learned"));
 		String pt = diga.about(links.getJSONObject(0), null);
 		assertTrue(pt, pt.contains("Machine também está na ligação proposta para Reading, então só é aprendida se você desistir das duas."));
+	}
+
+	/** A reason with a code has words in both languages: in English the program's own, as it says them. */
+	@Test
+	public void aReasonIsInTheWindowsLanguage() throws Exception {
+		DataWords say = new DataWords(words, Locale.ENGLISH), diga = new DataWords(new Resources_pt(), new Locale("pt"));
+		JSONObject recorded;
+		try (InputStream in = OwnTablesTest.class.getResourceAsStream("check-data.json")) {
+			recorded = new JSONObject(new JSONTokener(in));
+		}
+		int n = 0;
+		for (String name : recorded.keySet()) {
+			for (JSONObject answer : TablesCheck.objects(recorded.getJSONObject(name).getJSONArray("answers"))) {
+				JSONObject check = answer.optJSONObject("check");
+				for (String part : new String[] { "files_not_read", "links" }) {
+					for (JSONObject of : check == null || !check.has(part) ? Collections.<JSONObject>emptyList() : TablesCheck.objects(check.getJSONArray(part))) {
+						if (of.has("why") && !of.isNull("why")) {
+							assertEquals(of.getString("reason"), say.reason(of));
+							assertFalse(of.getString("reason"), of.getString("reason").equals(diga.reason(of)));
+							n++;
+						}
+					}
+				}
+			}
+		}
+		assertTrue("some were recorded", n > 3);
+		String[][] others = { { "empty-file", "", "the file is empty", "o arquivo está vazio" },
+				{ "not-utf-8", "", "it has a character that isn't UTF-8; save the file as CSV UTF-8", "tem um caractere que não é UTF-8; salve o arquivo como CSV UTF-8" },
+				{ "no-commas", "", "its cells aren't separated by commas; save it with commas", "as células não estão separadas por vírgulas; salve com vírgulas" },
+				{ "no-name", "'column': 2", "column 2 has no name", "a coluna 2 não tem nome" }, { "same-name", "'name': 'Kind'", "two columns are called 'Kind'", "duas colunas se chamam 'Kind'" },
+				{ "leave-table-out", "'table': 'Day'", "table Day is left out", "a tabela Day ficou de fora" }, { "table-not-read", "'table': 'Day'", "table Day couldn't be read", "não foi possível ler a tabela Day" },
+				{ "not-csv", "'said': 'unexpected end of data'", "it isn't valid CSV: unexpected end of data", "não é um CSV válido: unexpected end of data" },
+				{ "no-file", "", "the file isn't there", "o arquivo não está lá" },
+				{ "file-name", "", "the table's name can't be used as a file name", "o nome da tabela não pode ser um nome de arquivo" },
+				{ "no-csv", "", "there are no CSV files in this folder", "não há arquivos CSV nesta pasta" }, { "no-tables", "", "there are no tables in this file", "não há tabelas neste arquivo" },
+				{ "no-key-yet", "", "not checked: one of its tables has no key yet", "não verificada: uma das tabelas ainda não tem chave" },
+				{ "other-key", "'columns': 1, 'key': ['Machine', 'Day']", "it has 1 column, and the key Machine + Day has 2", "tem 1 coluna, e a chave Machine + Day tem 2" },
+				{ "same-column", "", "the same column already has a link", "a mesma coluna já tem uma ligação" },
+				{ "key-repeats", "'table': 'Day', 'columns': ['id'], 'rows': 3", "Day.id is the same in 3 rows, so it doesn't name one row", "Day.id é igual em 3 linhas, então não identifica uma linha só" } };
+		for (String[] of : others) {
+			JSONObject one = new JSONObject("{'reason': 'as the program says it', 'why': {'code': '" + of[0] + "'" + (of[1].isEmpty() ? "" : ", " + of[1]) + "}}");
+			assertEquals(of[2], say.reason(one));
+			assertEquals(of[3], diga.reason(one));
+		}
+		assertEquals("without a code, or with a new one, the program's words", "Permission denied", diga.reason(new JSONObject("{'reason': 'Permission denied'}")));
+		assertEquals("later", diga.reason(new JSONObject("{'reason': 'later', 'why': {'code': 'later'}}")));
 	}
 
 	/** The program copies every row used, and what it found holds whole rows, also of columns that the user leaves out later. A run folder is made to be shared, so they never go there. */

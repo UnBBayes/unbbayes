@@ -130,7 +130,7 @@ public final class AnalysisActions {
 					"For an influence diagram (a network with decision and utility nodes): the expected "
 							+ "utility of each option of each decision, given the session's evidence plus "
 							+ "any 'evidence' passed here, and the best option (bestOptions has all that are equally good). A decision can be fixed to one "
-							+ "of its options with a state name; its other options then show 0. An option under "
+							+ "of its options with a state name; its other options then show 0. {\"not\": option} rules one out and leaves the others open. An option under "
 							+ "which the evidence is impossible has null instead of a number, is listed in the "
 							+ "decision's impossible, and is never the best one. A decision can have no numbers yet: "
 							+ "noUtilities then says what to decide or enter first. If the evidence depends on an "
@@ -161,13 +161,6 @@ public final class AnalysisActions {
 			final Map<String, Finding> extra = InferenceActions.parseEvidence(session, args.optObject("evidence"));
 			final Map<String, Finding> used = new LinkedHashMap<String, Finding>(session.getEvidence());
 			used.putAll(extra);
-			for (Map.Entry<String, Finding> entry : used.entrySet()) {
-				if (session.node(entry.getKey()) instanceof DecisionNode
-						&& entry.getValue().getKind() != Finding.Kind.STATE) {
-					throw new ActionException(ActionException.INVALID_EVIDENCE,
-							"a decision (" + entry.getKey() + ") can only be fixed to one of its options");
-				}
-			}
 			final JSONObject bestPlan = new JSONObject();
 			final JSONObject precision = new JSONObject(); // stays empty in a network without a number
 			JSONArray result = session.withEvidence(extra, new NetworkSession.Work<JSONArray>() {
@@ -205,13 +198,13 @@ public final class AnalysisActions {
 							values.put(NetworkSession.decimal(value));
 							utilities[i] = value;
 						}
-						Finding fixed = used.get(decision.getName());
+						boolean fixed = decision.isMade(); // chosen, or the only option that isn't ruled out (#3675)
 						JSONArray best = new JSONArray();
 						List<Node> findings = MissingUtilities.findingsBelow(decision);
 						boolean onlyOne = names.length() > 0 && names.length() == decision.getStatesSize() - 1;
 						JSONObject noBest = null;
-						if (fixed != null) {
-							best.put(fixed.getState());
+						if (fixed) {
+							best.put(decision.getStateAt(decision.getChoice()));
 						} else if (onlyOne) {
 							best.put(decision.getStateAt(IntStream.range(0, utilities.length).filter(i -> !impossible.contains(i)).findFirst().getAsInt()));
 						} else if (missing.containsKey(decision)) {
@@ -229,7 +222,7 @@ public final class AnalysisActions {
 								.put("expectedUtilities", values).put("impossible", names)
 								.put("best", best.length() == 0 ? JSONObject.NULL : best.getString(0)).put("bestOptions", best)
 								.put("noUtilities", describe(missing.get(decision), decision)).put("noBest", noBest == null ? JSONObject.NULL : noBest)
-								.put("fixedByEvidence", fixed != null));
+								.put("fixedByEvidence", fixed));
 					}
 					describe(session, BestPlan.of(answered), bestPlan);
 					return ret;
@@ -345,7 +338,7 @@ public final class AnalysisActions {
 		private static JSONArray numbers(double[] values) {
 			JSONArray ret = new JSONArray();
 			for (double value : values) {
-				ret.put(NetworkSession.decimal((float) value));
+				ret.put(Double.isNaN(value) ? JSONObject.NULL : (Object) NetworkSession.decimal((float) value)); // an option that is ruled out
 			}
 			return ret;
 		}

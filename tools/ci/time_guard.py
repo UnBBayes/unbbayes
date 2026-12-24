@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """CI time-budget guard: this run's job and test-class times against main's baseline (#2686, part of #1508).
 
-    tools/ci/time_guard.py --baseline baseline.json --run DIR [--labels a,b] [--summary FILE] [--enforce]
+    tools/ci/time_guard.py --baseline baseline.json --run DIR [--newest DIR] [--labels a,b] [--summary FILE] [--enforce]
 
 Rommel's budget (2026-12-23, #1508): a Build stays under 5 minutes of wall time, then 2; a test or build step that adds
 wall time is made fast first or ships optional. This is the check that keeps it so. It reads
@@ -30,6 +30,13 @@ job and the 300 s line are only reported, except as the two rules above say. On 
 with p50, in any one job, without the runner's speed: it flagged 57 of 60 pull request Builds. This one flags 4 of the same
 60, and 3 of those had a new slow test (#2686 has the numbers).
 
+The second look (#2686, 2026-12-24): the baseline is made once a night, and a slow test that gets into main afterwards shows in
+every later pull request. It made 7 of 50 merged pull requests look guilty. So with --newest, when a flag may fail, the guard reads
+main's newest merge queue Builds that ended before this Build started: 10 that ran the flagged job. The flag may only fail when
+the time, divided by the runner's speed, is also above the slowest of those by more than 25% and more than 5 s. Otherwise it
+stays in the table with "main already has this". When those Builds can't be read within 2 minutes, or fewer than 5 of them ran the
+job, the flag is only reported.
+
 Report-only by default: the exit code is 0 whatever it finds. With --enforce it is 1 when a flag that may fail fired,
 unless the PR carries the label ci-time:accepted (set only by the Uber TL, with the reason on the PR). Flags of the
 shards in "never_fails" (markov-sbn until #2693) and the run's wall time never fail. A missing or thin baseline (a job
@@ -39,8 +46,11 @@ import argparse
 import importlib.util
 import json
 import os
+import signal
 import statistics
+import subprocess
 import sys
+import zipfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -165,7 +175,7 @@ def compare(baseline, cur, t):
             moved = bool(base_jobs) and b is None and name.endswith(" on Mac")
             new = bool(base_jobs) and b is None and not moved         # without any baseline no job is known to be new
             debt = _is(name, t.get("known_debt_jobs", [])) or bool(b and b["p90"] > t["job_limit_seconds"])
-            flags.append({"kind": "job-limit", "name": name, "now": now, "p50": b["p50"] if b else None,
+            flags.append({"kind": "job-limit", "name": name, "now": now, "new_job": new, "p50": b["p50"] if b else None,
                           "p90": b["p90"] if b else None, "fails": may_fail and not debt and not moved and (new or shard in speed),
                           "why": f"over {t['job_limit_seconds']} s" + (" (known debt: reported, never fails here)" if debt else
                                                                       NEW_ON_MAC if moved else NEW_JOB if new else "" if shard in speed else UNKNOWN_SPEED)})
@@ -178,6 +188,55 @@ def compare(baseline, cur, t):
                              + ("" if t.get("run_wall_fails") else " (reported only until main is under it)")})
     flags.sort(key=lambda f: -(f["now"] - (f["p50"] or 0)))
     return flags
+
+
+def flagged_shard(flag):
+    """The job a flag is about, by the name that the classes' keys start with."""
+    return flag["name"].split("|", 1)[0] if "|" in flag["name"] else cb.shard_of(flag["name"])
+
+
+def second_look(flags, speed, builds, t):
+    """The flags again: one that may fail stays so only when main's newest Builds don't explain it. `builds`: current() of each,
+    oldest first, or None when they could not be read. Pure, like compare."""
+    n, out = t["main_newest"], []
+    for f in flags:
+        why = None
+        if f["fails"] and builds is None:
+            why = " (reported only: main's newest Builds could not be read)"
+        elif f["fails"]:
+            shard = flagged_shard(f)
+            # no Build of main can have run a job that main doesn't have; for such a one it is enough that there are Builds to look at
+            ran = [b for b in builds if f.get("new_job") or shard in {cb.shard_of(j) for j in b["jobs"]}][-n["builds"]:]
+            if "|" in f["name"]:
+                got = [b["classes"][f["name"]] for b in ran if f["name"] in b["classes"]]
+            else:
+                got = [b["jobs"][j] for b in ran for j in [_base_job(f["name"], b["jobs"])] if j]
+            top, fair = max(got, default=0), f["now"] / speed.get(shard, 1.0)
+            if len(ran) < n["at_least"]:
+                why = f" (reported only: just {len(ran)} of main's newest Builds ran this job)"
+            elif got and not (fair > top * n["over_ratio"] and fair > top + n["over_seconds"]):
+                why = f" (reported only: main already has this, up to {_s(top)} in its newest Builds)"
+        out.append(dict(f, fails=False, why=f["why"] + why) if why else f)
+    return out
+
+
+def read_newest(flags, run_folder, cache, t):
+    """main's newest Builds for second_look, or None when they can't be read, or not in time: the guard never fails for want of
+    data. The time limit is an alarm, so it also ends a call that hangs; its own job would be stopped as failed after 5 minutes."""
+    n = t["main_newest"]
+    shards = {flagged_shard(f) for f in flags if f["fails"] and not f.get("new_job")}
+    def late(*_):
+        raise TimeoutError(f"not done after {n['time_limit_seconds']} s")
+    before = signal.signal(signal.SIGALRM, late)
+    signal.setitimer(signal.ITIMER_REAL, n["time_limit_seconds"])
+    try:
+        return [current(load_run(d)) for d in cb.newest(run_folder, sorted(shards), cache, n["builds"], n["look_back"])]
+    except (subprocess.SubprocessError, zipfile.BadZipFile, OSError, ValueError, KeyError) as e:
+        print(f"time_guard: main's newest Builds could not be read ({type(e).__name__}: {e})", file=sys.stderr)
+        return None
+    finally:
+        signal.setitimer(signal.ITIMER_REAL, 0)
+        signal.signal(signal.SIGALRM, before)
 
 
 def verdict(flags, labels, t, enforce):
@@ -240,11 +299,14 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--baseline", required=True)
     ap.add_argument("--run", required=True, help="folder with this run's jobs.json and job logs")
+    ap.add_argument("--newest", metavar="DIR", help="the second look: fetch main's newest Builds into this folder when a flag may fail")
     ap.add_argument("--thresholds", default=str(HERE / "time-guard.json"))
     ap.add_argument("--labels", default="", help="the PR's labels, comma-separated")
     ap.add_argument("--summary", help="append the Markdown here too (the job summary file)")
     ap.add_argument("--enforce", action="store_true")
     a = ap.parse_args(argv)
+    if a.enforce and not a.newest:
+        ap.error("--enforce needs --newest: without the second look, a pull request fails for what main already has")
     with open(a.thresholds, encoding="utf-8") as f:
         t = json.load(f)
     baseline = None
@@ -255,6 +317,9 @@ def main(argv=None):
         print(f"time_guard: no usable baseline at {a.baseline} ({e}); nothing is compared", file=sys.stderr)
     cur = current(load_run(a.run))
     flags = compare(baseline, cur, t)
+    if a.newest and any(f["fails"] for f in flags):
+        speed = speeds(cur, (baseline or {}).get("classes") or {}, t.get("min_runs", 10))
+        flags = second_look(flags, speed, read_newest(flags, a.run, a.newest, t), t)
     code, line = verdict(flags, [x.strip() for x in a.labels.split(",") if x.strip()], t, a.enforce)
     text = markdown(baseline, cur, flags, line, t.get("min_runs", 10))
     sys.stdout.write(text)

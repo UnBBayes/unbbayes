@@ -15,10 +15,13 @@ public class ReadingWarningsResources extends ListResourceBundle {
 			{ReadingWarnings.UBF_INCOMPLETE, "{0} is incomplete: it ends too early. The rest of the model comes from {1}.\nWhere nodes are drawn, their colors, and the order of entities such as time steps may be missing.\nIf you have another copy of {0}, open that one. If you save this model over it, what is missing stays lost."},
 			{ReadingWarnings.ORDER_INCOMPLETE, "These entities of {0} have no place in the order: {1}.\nThe file is damaged, or an earlier version of UnBBayes left them out. They are in the model, after the others.\nPut all of {0} in the right order and save the model. Until then, a question that needs the order can''t be answered."},
 			{ReadingWarnings.NAMES_MORE, "{0} and {1} more"},
-			{Conditions.NOT_SAVED, "The model was not saved, because a PR-OWL 2 file would lose a part of these conditions:{0}\n\nThe old file is as it was. Complete these conditions or write them another way, and save again."},
+			{Conditions.NOT_SAVED, "The model was not saved, because a PR-OWL 2 file would lose a part of these conditions:{0}"},
+			{Conditions.OLD_FILE, "The old file is as it was."},
+			{Conditions.REPAIR, "Complete these conditions or write them another way, and save again."},
+			{Conditions.KEPT_BY_UBF, "To keep them as they are, save the model with the extension .ubf and, if UnBBayes asks, choose \"UnBBayes File\"."},
 			{Conditions.LINE, "\u2022 {0} in {1}: {2}"},
 			{Conditions.MORE, "\u2022 and {0} more"},
-			{Conditions.NOT_CHECKED, "The model was not saved, because UnBBayes could not read its conditions back from what it would write: {0}. The old file is as it was."},
+			{Conditions.NOT_CHECKED, "The model was not saved, because UnBBayes could not read its conditions back from what it would write: {0}."},
 		};
 	}
 }

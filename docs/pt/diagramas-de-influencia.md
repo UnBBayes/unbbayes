@@ -199,6 +199,8 @@ o UnBBayes resolveu o diagrama.
 - **impossível** quer dizer que a opção não pode ser verdadeira junto com as evidências. Este diagrama não tem esse caso.
   Pense num remédio e numa reação que só ele pode causar: vista a reação, *sem remédio* é impossível. Essa opção não tem
   utilidade esperada e por isso não pode ser a melhor.
+  Desde o UnBBayes 4.53.0, você também pode excluir uma opção sem escolher entre as outras: segure Ctrl (⌘ no Mac), dê um
+  duplo clique nela e propague. Se só sobrar uma opção, ela conta como a sua escolha, e as outras mostram **–**.
 - **?** quer dizer que o número ainda não pode ser calculado, porque outra decisão está em aberto e parte das evidências
   depende dela. Este diagrama também não tem esse caso. A linha de status diz o que fazer: tomar essa decisão, adicionar
   evidências no que já se sabe naquele momento, ou remover as evidências que dependem dela.

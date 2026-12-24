@@ -5,7 +5,8 @@ genérico: uma *MTheory* diz como qualquer nave, zona ou relatório de sensor se
 UnBBayes monta uma rede bayesiana para a situação do momento, a *rede bayesiana específica da situação*
 (SSBN), quando você faz uma pergunta. Neste tutorial você abre a MTheory *Starship*, carrega uma situação com
 cinco naves, pergunta quanto perigo a nossa nave corre, depois acrescenta uma evidência e pergunta de novo.
-Leva uns quinze minutos. As seções 5 a 8 vão além: dois outros algoritmos, os erros de um script e mudanças no modelo.
+Leva uns quinze minutos. As seções 5 a 9 vão além: dois outros algoritmos, os erros de um script,
+mudanças no modelo e uma tabela que conta.
 
 *In English: [A first MEBN model and query](../tutorials/mebn.md).
 Sem o editor, em código Java: [Um primeiro modelo MEBN e uma consulta com a API](mebn-api.md).*
@@ -71,8 +72,9 @@ nave depende do potencial de dano de todas as outras, quantas forem.
 - `StarTrek.ubf` e `StarTrek.owl`: a MTheory, em PR-OWL. Mantenha os dois arquivos juntos.
   A partir do MEBN 1.24.0, um arquivo `.ubf` cortado, por exemplo por uma cópia que falhou, abre com uma mensagem que
   diz o que falta ([#3584](https://github.com/UnBBayes/unbbayes/issues/3584)).
-  Dois tipos de corte ainda abrem sem mensagem ([#3615](https://github.com/UnBBayes/unbbayes/issues/3615)): um logo depois do título da última
-  parte, e um entre dois tipos ordenados, que deixa o segundo tipo sem ordem.
+  Arquivos salvos com o MEBN 1.25.0 ou mais novo terminam com a linha `% End of file`, e assim todo corte é percebido
+  ([#3615](https://github.com/UnBBayes/unbbayes/issues/3615)). Em arquivos mais antigos, dois tipos de corte abrem sem mensagem: um logo depois
+  do título da última parte, e um entre dois tipos ordenados, que deixa o segundo tipo sem ordem.
 - `KnowledgeBase_Situation1.plm`: uma situação, na linguagem do PowerLoom: as naves ST0 (a nossa) a ST4, três
   zonas, quatro relatórios de sensor, os instantes T0 a T3 e o que se sabe sobre eles.
 
@@ -435,6 +437,42 @@ UnBBayes pergunta se deve salvar o arquivo dele, com a [mesma pergunta de uma re
 não são mudanças, porque o arquivo do modelo não as guarda. Isso precisa do MEBN 1.24.0 e do UnBBayes 4.52.0 ou posteriores;
 as versões anteriores fecham sem perguntar.
 
+## 9. Conte os pais em uma tabela
+
+A partir do MEBN 1.25.0, uma tabela pode ser escrita em **LPD 2**, uma nova versão da linguagem de scripts. Ela sabe contar: *duas ou
+mais naves podem nos causar dano* é uma condição só.
+
+Abra `StarTrek.ubf` e carregue a situação de novo, como nos passos 1 e 2. Na árvore, clique duas vezes em **DangerToSelf(s, t)** e
+clique em **Editar Tabela**. Troque o script por este:
+
+```lpd
+lpd2
+// Duas ou mais naves que podem nos causar dano são piores do que uma.
+let harmful = count { st : HarmPotential(st, t) };
+case {
+  harmful >= 2 -> { Un: 0.8, Hi: 0.2 };
+  harmful = 1 -> { Un: 0.3, Hi: 0.3, rest };
+  else -> Low
+}
+```
+
+A primeira palavra, `lpd2`, diz qual é a linguagem. `rest` dá o que sobra a `Medium` e `Low`, em partes iguais.
+
+Clique em **Compilar**, depois em **Salvar** e em **Fechar**. Faça de novo a pergunta do passo 3, **DangerToSelf** com **ST0** e
+**T0**:
+
+| Estado de DangerToSelf__ST0_T0 | Com LPD 2 |
+|---|---|
+| Un | 77,74 % |
+| Hi | 20,45 % |
+| Medium | 0,90 % |
+| Low | 0,90 % |
+
+ST2 pode nos causar dano com certeza, e ST4 com 90,81 % (passo 3); por isso, *duas ou mais* é muito provável. A resposta é diferente da
+do passo 3 porque esta tabela diz outra coisa, não por causa da linguagem.
+
+[O guia da LPD 2](lpd2.md) tem o resto: condições, números e o que acontece quando falta um pai ou uma entidade.
+
 ## Problemas conhecidos
 
 - [#666](https://github.com/UnBBayes/unbbayes/issues/666): Opções para MEBN lista os algoritmos de SSBN numa
@@ -453,3 +491,4 @@ as versões anteriores fecham sem perguntar.
 - [Um primeiro modelo MEBN e uma consulta com a API](mebn-api.md): a mesma pergunta em código Java.
 - [Installing the MEBN plug-in](../wiki/installation-instruction-of-unbbayes-mebn-plug-in-and-links-to-tutorials.md)
   (em inglês): links para os tutoriais antigos, sobre como construir uma MTheory.
+- [Tabelas MEBN em LPD 2](lpd2.md): a linguagem do passo 9.
