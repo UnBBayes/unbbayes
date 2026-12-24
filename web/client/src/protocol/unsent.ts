@@ -47,15 +47,17 @@ export function unsentEdits(account: string, networkId: string, storage: Storage
   return read(storage, keyOf(account, networkId), now).map((k) => k.op);
 }
 
-/** Keeps edits, after those another tab kept. */
-export function keepUnsent(account: string, networkId: string, ops: UnsentEdit[], storage: Storage = localStorage, now = Date.now()): void {
+/** Keeps edits, after those another tab kept. False if the browser does not store them. */
+export function keepUnsent(account: string, networkId: string, ops: UnsentEdit[], storage: Storage = localStorage, now = Date.now()): boolean {
   const key = keyOf(account, networkId);
   try {
     const before = read(storage, key, now);
     const more = ops.filter((op) => !before.some((b) => b.op.clientOpId === op.clientOpId));
     write(storage, key, [...before, ...more.map((op) => ({ at: now, op }))]);
+    return true;
   } catch {
     // storage off or full: they stay on this page only
+    return false;
   }
 }
 

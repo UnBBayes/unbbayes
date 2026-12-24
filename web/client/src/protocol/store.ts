@@ -10,7 +10,7 @@
 // twice.
 
 import { applyOp } from './reducers';
-import { judge, touchedBy } from './kept';
+import { judge, touchedBy, type Lost } from './kept';
 import { changedSince, footprint, inverseOf, type Footprint, type Op } from './undo';
 import type { BeliefsMessage, NetworkDoc, OpAnswer, OpError, OpMessage, ServerMessage, TableRow } from './types';
 import { forgetUnsent, keepUnsent, unsentEdits, type UnsentEdit } from './unsent';
@@ -46,6 +46,11 @@ export interface PendingOp {
   action: string;
   args: Record<string, unknown> | null;
   baseVersion: number;
+}
+
+/** An edit that could not be made, and why if the page knows. */
+export interface DroppedEdit extends PendingOp {
+  why?: Lost;
 }
 
 export interface Rejection {
@@ -146,7 +151,9 @@ export class NetworkStore {
   /** True once the network opened again without the account whose sign-in ended (#3075). */
   signInEnded = false;
   /** Edits that could not be made: kept from before signing in again, or unanswered when the access ended (#3075). */
-  dropped: PendingOp[] = [];
+  dropped: DroppedEdit[] = [];
+  /** How many edits wait in this browser for the account whose sign-in ended (#3376). */
+  keptCount = 0;
   /** The account that signed in here, whose edits are kept if the sign-in ends. */
   private account: string | null = null;
   /** The ids of the kept edits sent again and not answered yet. */
@@ -264,13 +271,14 @@ export class NetworkStore {
     const verdicts = judge(this.confirmed, edits);
     const again: PendingOp[] = [];
     edits.forEach(({ touched: _touched, ...op }, i) => {
-      if (verdicts[i] === 'make') {
+      const verdict = verdicts[i];
+      if (verdict === 'make') {
         again.push(op);
         return;
       }
       this.forgetKept(op.clientOpId);
-      if (verdicts[i] === 'changed') {
-        this.dropped = [...this.dropped, op];
+      if (verdict !== 'there') {
+        this.dropped = [...this.dropped, { ...op, why: verdict }];
       }
     });
     again.forEach((op) => this.kept.add(op.clientOpId));
@@ -319,7 +327,7 @@ export class NetworkStore {
   private end(why: AccessEnd): void {
     this.ended = why;
     if (why === 'signed-out' && this.account !== null) {
-      keepUnsent(this.account, this.options.networkId, this.withTouched());
+      this.keptCount = keepUnsent(this.account, this.options.networkId, this.withTouched()) ? this.pending.length : 0;
     } else {
       this.dropAll();
     }

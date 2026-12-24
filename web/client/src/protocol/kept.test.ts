@@ -62,7 +62,7 @@ describe('what happens to the edits kept while signed out (#3376)', () => {
       { action: 'add_node', args: { name: 'B', states: ['x', 'y'] } }, { action: 'add_edge', args: { from: 'B', to: 'Sun' } }, { action: 'remove_edge', args: { from: 'B', to: 'Sun' } }, move('Sun', 7),
     ], [], ['make', 'make', 'make', 'make']],
     ['a move there and back', [move('Rain', 5), { action: 'move_node', args: { name: 'Rain', x: 100, y: 80 } }], [], ['there', 'there']],
-    ['the node is gone', [move('Rain', 5)], [{ action: 'remove_node', args: { name: 'Rain' } }], ['changed']],
+    ['the node is gone', [move('Rain', 5)], [{ action: 'remove_node', args: { name: 'Rain' } }], [{ gone: 'Rain' }]],
     ['somebody added a node of that name', [{ action: 'add_node', args: { name: 'B', states: ['x', 'y'] } }], [{ action: 'add_node', args: { name: 'B', states: ['p', 'q'] } }], ['changed']],
     ['an edit that needs one that is not made', [{ action: 'rename_node', args: { name: 'Rain', new_name: 'R' } }, move('R', 5), move('Sun', 5)], [table('Rain', 0.6)], ['changed', 'changed', 'make']],
     ['somebody renamed the network', [{ action: 'rename_network', args: { name: 'Mine' } }], [{ action: 'rename_network', args: { name: 'Theirs' } }], ['changed']],

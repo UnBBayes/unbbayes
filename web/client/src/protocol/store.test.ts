@@ -570,7 +570,7 @@ describe('when the sign-in or the access ends (#3075)', () => {
     expect(last().ops().map((o) => o.clientOpId)).toEqual(['a1']); // the new node; not the move of Rain
     expect(last().ops()[0]).not.toHaveProperty('touched');
     expect(store.view()!.nodes.find((n) => n.name === 'Rain')!.x).toBe(77);
-    expect(store.dropped.map((o) => o.clientOpId)).toEqual(['a2']);
+    expect(store.dropped.map((o) => [o.clientOpId, o.why])).toEqual([['a2', 'changed']]);
     expect(unsentEdits('ana', 'n1').map((o) => o.clientOpId)).toEqual(['a1']);
   });
 

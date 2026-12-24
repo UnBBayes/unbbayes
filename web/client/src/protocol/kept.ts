@@ -27,8 +27,11 @@ const NODE = 'node:';
 const NAME = 'name';
 const FOLDERS = 'folders';
 
+/** Why a kept edit is not made: somebody changed what it touches since, or deleted that node. */
+export type Lost = 'changed' | { gone: string };
+
 /** What to do with a kept edit: make it, leave it since the network has it already, or list it as not made. */
-export type Verdict = 'make' | 'there' | 'changed';
+export type Verdict = 'make' | 'there' | Lost;
 
 function tableLook(table: NodeTable | null | undefined, isDefault: boolean): Look['table'] {
   if (!table) {
@@ -153,6 +156,12 @@ function alreadyThere(now: NetworkDoc, edits: { touched?: Touched }[]): number {
 export function judge(now: NetworkDoc, edits: (Edit & { touched?: Touched })[]): Verdict[] {
   const had = alreadyThere(now, edits);
   let doc = now;
+  const lost = (touched: Touched): Lost => {
+    // a node that only an edit of the person's own made was not deleted by anybody
+    const [gone] = Object.keys(touched).filter((what) => what.startsWith(NODE) && look(doc, what).is === null
+      && edits.find((e) => e.touched?.[what])!.touched![what][0].is !== null);
+    return gone ? { gone: gone.slice(NODE.length) } : 'changed';
+  };
   return edits.map((edit, i) => {
     if (!edit.touched) {
       return 'changed';
@@ -166,7 +175,7 @@ export function judge(now: NetworkDoc, edits: (Edit & { touched?: Touched })[]):
       return asAfter(looks, is) ? 'there' : asBefore(looks, is) ? 'make' : 'changed';
     });
     if (parts.includes('changed')) {
-      return 'changed';
+      return lost(edit.touched);
     }
     if (!parts.includes('make')) {
       return 'there';

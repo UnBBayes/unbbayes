@@ -4,7 +4,7 @@
 import { useState } from 'react';
 
 import type { Messages } from '../i18n';
-import type { AccessEnd, PendingOp } from '../protocol/store';
+import type { AccessEnd, DroppedEdit } from '../protocol/store';
 import { Icon } from '../shell/Icon';
 import { START_PAGE } from './account';
 import { useAccount } from './AccountProvider';
@@ -19,15 +19,15 @@ function useFromBefore(): boolean {
   return claimable.some((n) => n.id === open);
 }
 
-/** The strip under the top bar: why this network cannot be edited here any more, and the way on. */
-export function EndedStrip({ messages, ended }: { messages: Messages; ended: AccessEnd }) {
+/** The strip under the top bar: why this network cannot be edited here any more, how many edits wait for the account, and the way on. */
+export function EndedStrip({ messages, ended, kept = 0 }: { messages: Messages; ended: AccessEnd; kept?: number }) {
   const { openSignIn, openKeep } = useAccount();
   const words = messages.account;
   const fromBefore = useFromBefore() && ended === 'no-access';
   return (
     <div role="alert" className="guest-banner ended-strip">
       <Icon name="triangle-alert" />
-      <p>{fromBefore ? words.thisFromBefore : words.ended[ended]}</p>
+      <p>{fromBefore ? words.thisFromBefore : ended === 'signed-out' && kept > 0 ? words.signedOutKept(kept) : words.ended[ended]}</p>
       {fromBefore && (
         <button type="button" className="ub-button" onClick={openKeep}>
           {words.keep}
@@ -51,7 +51,7 @@ export function EndedStrip({ messages, ended }: { messages: Messages; ended: Acc
  * Says how many edits could not be made, and lists them on request, until it is closed. With the network `closed` to this
  * browser some were made just now, so it does not say that they are from while the person was signed out.
  */
-export function DroppedEdits({ messages, edits, closed, onClose }: { messages: Messages; edits: PendingOp[]; closed: boolean; onClose: () => void }) {
+export function DroppedEdits({ messages, edits, closed, onClose }: { messages: Messages; edits: DroppedEdit[]; closed: boolean; onClose: () => void }) {
   const [shown, setShown] = useState(false);
   const words = messages.account;
   if (edits.length === 0) {
@@ -70,7 +70,10 @@ export function DroppedEdits({ messages, edits, closed, onClose }: { messages: M
         {shown && (
           <ul>
             {edits.map((op) => (
-              <li key={op.clientOpId}>{describeEdit(op, words.edits)}</li>
+              <li key={op.clientOpId}>
+                {describeEdit(op, words.edits)}
+                {op.why && ` (${op.why === 'changed' ? words.changedSince : words.wasDeleted(op.why.gone)})`}
+              </li>
             ))}
           </ul>
         )}
