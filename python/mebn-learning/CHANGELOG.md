@@ -45,6 +45,7 @@ MEBN learning project). Releases are tagged `mebn-learning-v<version>` in this r
 - **Every answer of `compare` is checked in logarithms** (#3015), and there is none when the check can't run. The bridge jar bundles the MEBN plug-in 1.23.1 for it (it was 1.23.0).
 - **`query` reads `null` as a value that isn't known**, and `--check always` adds the check's numbers (#3015).
 - **Learning takes less time for each set of parents** (#3031, first of five changes). Each parent's column is found by its number instead of a slow search for every set. The learned theory is the same, byte for byte. Memory at the peak: about 20% less on generated tables with 3 parents, and little change on one table with many columns.
+- **Learning with 3 parents is several times faster** (#3031, second of five changes). It counts many sets of parents at once. The bundled example with 3 parents learns in 1.5 seconds instead of 15, and generated tables take a sixth to a seventh of the time. The memory at the peak is about 60% lower there. With hundreds of thousands of rows the gain in time is small, and the memory is higher: about 640 MB instead of 350 for 41 columns with 1,000,000 rows. The parents, gates and tables are the same, but numbers can differ after the ninth decimal place. Where two sets of parents score exactly the same, the first one is now always chosen, and parents with the same probability are always listed in the same order. Before, rounding decided.
 
 ## 0.2.0 (2026-12-24)
 
