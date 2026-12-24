@@ -1222,8 +1222,19 @@ public class UnBBayesFrame extends JFrame {
 		String problem = writeModule(module, file, own);
 		if (problem != null && !file.equals(before)) {
 			module.setFile(before);
+			fileChanged();
 		}
 		return problem;
+	}
+
+	/**
+	 * The tabs read a window's file again (#2982). A title with the same file name sends no event, and a plug-in's
+	 * window may not change its title at all.
+	 */
+	private void fileChanged() {
+		if (windowTabs != null) {
+			windowTabs.syncLater();
+		}
 	}
 
 	/**
@@ -1511,6 +1522,7 @@ public class UnBBayesFrame extends JFrame {
 		} else if (savedWindow != null && file != null && savedWindow.getClientProperty(EXAMPLE_TITLE) != null) {
 			savedWindow.setTitle(file.getName()); // a plug-in's window: no longer "(example)" (#2905)
 		}
+		fileChanged();
 	}
 
 	private void showAboutPane() {

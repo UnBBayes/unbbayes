@@ -408,7 +408,7 @@ class WindowTabs extends JPanel {
 	}
 
 	/** Brings the tabs in line with the frames when the event of now has ended; many changes make one update. */
-	private void syncLater() {
+	void syncLater() {
 		if (!syncWaits) {
 			syncWaits = true;
 			SwingUtilities.invokeLater(this::sync);

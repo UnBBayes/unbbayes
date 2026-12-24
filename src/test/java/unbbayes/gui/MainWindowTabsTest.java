@@ -11,6 +11,7 @@ import java.awt.Component;
 import java.awt.Container;
 import java.awt.Dimension;
 import java.awt.GraphicsEnvironment;
+import java.awt.Window;
 import java.awt.event.ContainerListener;
 import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
@@ -20,6 +21,8 @@ import java.util.ResourceBundle;
 
 import javax.swing.AbstractButton;
 import javax.swing.Icon;
+import javax.swing.JDialog;
+import javax.swing.JFileChooser;
 import javax.swing.JFrame;
 import javax.swing.JInternalFrame;
 import javax.swing.JLayeredPane;
@@ -29,13 +32,16 @@ import javax.swing.JOptionPane;
 import javax.swing.JViewport;
 import javax.swing.LookAndFeel;
 import javax.swing.SwingUtilities;
+import javax.swing.Timer;
 import javax.swing.UIManager;
 import javax.swing.plaf.basic.BasicInternalFrameUI;
 
 import org.junit.After;
 import org.junit.Assume;
 import org.junit.Before;
+import org.junit.Rule;
 import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
 
 import com.formdev.flatlaf.FlatLightLaf;
 
@@ -49,6 +55,9 @@ import unbbayes.controller.IconController;
  * listener on the desktop or its windows, and <i>Tile</i> and <i>Cascade</i> as before.
  */
 public class MainWindowTabsTest {
+
+	@Rule
+	public final TemporaryFolder folder = new TemporaryFolder();
 
 	private String before;
 	private LookAndFeel look;
@@ -195,6 +204,59 @@ public class MainWindowTabsTest {
 		EdtTestSupport.runOnEdt(() -> {
 			assertTrue(items[2].isSelected());
 			assertEquals(frame.getDesktop().getSize(), first.getSize());
+		});
+	}
+
+	/** Save as, from the menu's action on, with this file chosen and each message closed. */
+	private void saveAs(File file) throws Throwable {
+		Timer answers = new Timer(50, e -> {
+			for (Window window : Window.getWindows()) {
+				if (window instanceof JDialog && window.isShowing()) {
+					answer((JDialog) window, file);
+				}
+			}
+		});
+		EdtTestSupport.runOnEdt(() -> {
+			answers.start();
+			try {
+				frame.saveSelectedWindow(true);
+			} finally {
+				answers.stop();
+			}
+		});
+		EdtTestSupport.settle();
+	}
+
+	private static void answer(Container c, File file) {
+		for (Component child : c.getComponents()) {
+			if (child instanceof JFileChooser) {
+				((JFileChooser) child).setSelectedFile(file);
+				((JFileChooser) child).approveSelection();
+			} else if (child instanceof JOptionPane) {
+				((JOptionPane) child).setValue(JOptionPane.OK_OPTION);
+			} else if (child instanceof Container) {
+				answer((Container) child, file);
+			}
+		}
+	}
+
+	/** The title stays the same text, so Swing tells nobody about the new folder. */
+	@Test
+	public void theTabNamesTheNewFolderAfterSaveAsWithTheSameFileName() throws Throwable {
+		open("new");
+		saveAs(new File(folder.newFolder("one"), "asia.net"));
+		EdtTestSupport.runOnEdt(() -> assertEquals(Arrays.asList("asia.net \u2014 testCases", "asia.net \u2014 one"),
+				tabsIn(frame.getContentPane()).names()));
+		File two = new File(folder.newFolder("two"), "asia.net");
+		saveAs(two);
+		assertTrue(two.isFile());
+		EdtTestSupport.runOnEdt(() -> assertEquals(Arrays.asList("asia.net \u2014 testCases", "asia.net \u2014 two"),
+				tabsIn(frame.getContentPane()).names()));
+		saveAs(new File(new File(folder.getRoot(), "missing"), "asia.net"));
+		EdtTestSupport.runOnEdt(() -> {
+			assertEquals("saving failed, so it keeps its file", two, second.getFile());
+			assertEquals(Arrays.asList("asia.net \u2014 testCases", "asia.net \u2014 two"),
+					tabsIn(frame.getContentPane()).names());
 		});
 	}
 
