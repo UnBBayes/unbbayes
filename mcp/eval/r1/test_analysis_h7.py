@@ -67,13 +67,15 @@ class H7(unittest.TestCase):
         self.assertEqual((r["should-use"]["verdict"], r["h7_holds"], r["statement"]), ("shown", False, None))
         self.assertEqual(r["cut_short"][h7.AFTER], {"length": 1, "bad-tool-call": 1})
 
-    def test_gains_that_come_from_replies_cut_short_with_1_0_are_shown(self):
+    def test_gains_that_come_from_replies_cut_short_with_1_0_do_not_count(self):
         made = lines(better(6))
         for l in made:                                              # with 1.0.0 every run of the six gained prompts was cut short
             if l["label"] == "should-use" and l["server_version"] == h7.BEFORE and not l["tool_called"] and l["prompt_id"] < "u15":
                 l["failure"] = "context"
-        r = h7.report(made)["should-use"]
-        self.assertEqual((r["verdict"], r["gained"], r["if_cut_short_with_before_were_calls"]["gained"]), ("shown", 6, 0))
+        r = h7.report(made)
+        self.assertEqual((r["h7_holds"], r["statement"]), (False, None))
+        r = r["should-use"]
+        self.assertEqual((r["verdict"], r["passed"], r["gained"], r["if_cut_short_with_before_were_calls"]["gained"]), ("not shown", True, 6, 0))
 
     def test_both_servers_were_asked_by_the_same_model(self):
         made = lines(better(6), served_model="m-1", access_date="2027-01-05")
@@ -99,6 +101,7 @@ class H7(unittest.TestCase):
         self.assertIsNone(h7.report(lines(better(6)))["known_before_the_freeze"])
         r = h7.report(lines(better(6), model_id="claude-haiku-5-5"))
         self.assertIn("19 of 20", r["known_before_the_freeze"])
+        self.assertIn("CLAUDE.md", r["known_before_the_freeze"])
         self.assertIsNone(h7.report(lines(better(6), model_id="claude-haiku-5-5", client="other"))["known_before_the_freeze"])
 
     def test_the_known_results_are_those_of_the_pilot_files(self):

@@ -53,6 +53,9 @@ and a full context aren't failures of Claude Code: `failure` names them.
 
 ### Measured runs of R1 (T5)
 
+**Before a results file or a transcript is published,** search it for the account's e-mail address: Claude Code shows it to the model, which could
+repeat it.
+
 ```bash
 python3 mcp/eval/tool-selection/run_claude_code.py --measured --out DIR --server /tmp/unbbayes-mcp-1.1.0 \
     --model claude-haiku-5-5 --arm mcp

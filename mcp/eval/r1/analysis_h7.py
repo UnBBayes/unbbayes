@@ -13,6 +13,7 @@ Choices that section 7 leaves open (deviations log):
 - The test is the exact one: of the prompts whose answer changed, how many changed from no to yes. Fewer than five changes can never pass: the
   verdict is "too few changes" then. A client that already calls on 16 or more of the 20 prompts with 1.0 can't gain five: "no room to show it".
   Neither is evidence against H7.
+- The test has to pass twice: as registered, and with every run of 1.0.0 that was cut short as a call. Else such a run could look like a gain.
 - The false-call rate is over runs, as #1496 has it. The limit has to hold twice: as it is, and with every run that was cut short, or whose
   call couldn't be read, as a false call. A broken reply mustn't help H7. Its Wilson interval takes one yes or no per prompt, because three runs of a prompt aren't
   independent; it is reported and not tested.
@@ -40,6 +41,8 @@ FEWEST_CHANGES = 5              # 0.5 ** 5 is below 0.05, 0.5 ** 4 isn't
 SAME = ("freeze_sha", "model_digest", "provider_version", "thinking", "tier", "options")
 # (client, model): of the 20 should-use prompts, those with a call with 1.0 in #1496's pilot runs, known before the freeze
 KNOWN = {("claude-code", "claude-haiku-5-5"): 19, ("claude-code", "claude-sonnet-5-5"): 20}
+KNOWN_SAYS = ("#1496: a call on %d of %d prompts with %s, in runs that could also read the CLAUDE.md of the machine's owner, which names UnBBayes; "
+              "the number may be too high")
 BY_HAND = "claude-desktop"      # one run per prompt, by hand, reported apart (section 5)
 
 
@@ -114,14 +117,15 @@ def report(lines):
     strict = checked(cut_as_calls(lines))
     use, not_use = ([i for i, l in labels.items() if l == label] for label in ("should-use", "should-not-use"))
     test = mcnemar([(called(runs[BEFORE][i], True), called(runs[AFTER][i], False)) for i in use])
-    # what a reply cut short with 1.0.0 may have hidden: it counts as not called there, which can look like a gain
+    # a reply cut short with 1.0.0 counts as not called there, which can look like a gain: the test has to pass without such gains too
     careful = mcnemar([(called(strict[BEFORE][i], True), called(runs[AFTER][i], False)) for i in use])
     false, most_false = rate(runs[AFTER], not_use), rate(strict[AFTER], not_use)
     prompts_called = sum(called(runs[AFTER][i], True) for i in not_use)
     repeats = sorted({r for of in runs.values() for by in of.values() for r in by})
     before = sum(called(runs[BEFORE][i], True) for i in use)
     room = len(use) - before >= FEWEST_CHANGES
-    verdict = ("shown" if test["passed"] else "no room to show it" if not room
+    more = test["passed"] and careful["passed"]
+    verdict = ("shown" if more else "no room to show it" if not room
                else "too few changes" if test["gained"] + test["lost"] < FEWEST_CHANGES else "not shown")
     known = KNOWN.get((lines[0]["client"], lines[0]["model_id"]))
     low = false is not None and most_false <= MOST_FALSE            # most_false is never below false
@@ -129,8 +133,8 @@ def report(lines):
                                if_cut_short_with_before_were_calls=careful),
             "should-not-use": {"false_call_rate": false, "false_call_rate_with_cut_short_as_calls": most_false, "at_most_10_percent": low, "prompts_called": prompts_called,
                                "wilson95": analysis_h4.wilson(prompts_called, len(not_use))},
-            "h7_holds": test["passed"] and low,
-            "statement": STATEMENT if test["passed"] and low else None,
+            "h7_holds": more and low,
+            "statement": STATEMENT if more and low else None,
             "call_rate": {s: rate(runs[s], use) for s in runs}, "false_call_rate_before": rate(runs[BEFORE], not_use),
             "by_repeat": {r: mcnemar([(runs[BEFORE][i][r], runs[AFTER][i][r]) for i in use
                                       if None not in (runs[BEFORE][i].get(r), runs[AFTER][i].get(r))]) for r in repeats},
@@ -138,5 +142,5 @@ def report(lines):
                           for s in runs},
             "served_model": served, "access_dates": of_each_server(lines, "access_date"),
             "excluded_runs": {s: sum(c is None for by in of.values() for c in by.values()) for s, of in runs.items()},
-            "known_before_the_freeze": None if known is None else "#1496: a call on %d of %d prompts with %s" % (known, len(use), BEFORE),
+            "known_before_the_freeze": None if known is None else KNOWN_SAYS % (known, len(use), BEFORE),
             "by_hand": lines[0]["client"] == BY_HAND}
