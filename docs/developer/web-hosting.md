@@ -208,13 +208,14 @@ brought back for 7 days (`unbbayes.web.delete.retention`), and are then removed 
 2. **Find the clean-up's time.** In the database (on Neon, the SQL Editor), run:
 
     ```sql
-    SELECT deleted_at, count(*) FROM network
+    SELECT deleted_at::text, count(*) FROM network
     WHERE state = 'legacy' AND deleted_at IS NOT NULL
     GROUP BY deleted_at ORDER BY deleted_at;
     ```
 
     One clean-up gives all its networks the very same time, the time of its line in the log. It runs once an hour, so there
     may be more than one. Any other row is a network that its owner deleted: leave it.
+    `::text` shows the time whole: an SQL editor may otherwise cut its last digits, and step 3 then changes 0 rows.
 
 3. **Bring them back,** once for each clean-up, with its time copied from step 2:
 
