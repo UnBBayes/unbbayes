@@ -65,6 +65,21 @@ test('an undo that the server closes the connection on is said once, and the nex
   await page.setViewportSize({ width: 375, height: 760 });
   await expect(page.getByLabel('Filter nodes').first()).toBeVisible();
   await expect(notice).toBeInViewport({ ratio: 1 });
+  // it stays behind an open menu, and the end of the panel can be scrolled above it
+  await page.getByRole('banner').getByRole('button', { name: 'More' }).click();
+  const [menu, over] = await page.evaluate(() => ['[role="menu"]', '.ub-notices'].map((s) => {
+    let e = document.querySelector(s) as HTMLElement | null;
+    while (e && getComputedStyle(e).zIndex === 'auto') {
+      e = e.parentElement;
+    }
+    return Number(e && getComputedStyle(e).zIndex);
+  }));
+  expect(over).toBeLessThan(menu);
+  await page.keyboard.press('Escape');
+  await page.getByLabel('Filter nodes').first().scrollIntoViewIfNeeded();
+  const room = await page.locator('.evidence-tree, .evidence-outline').first().evaluate((e) => parseFloat(getComputedStyle(e).paddingBottom));
+  const reach = await page.evaluate(() => document.querySelector('.editor-body')!.getBoundingClientRect().bottom - document.querySelector('.ub-notices')!.getBoundingClientRect().top);
+  expect(room).toBeGreaterThanOrEqual(reach);
   await notice.getByRole('button').click();
   await expect(notice).toHaveCount(0);
   await page.reload();

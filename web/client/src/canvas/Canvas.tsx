@@ -20,7 +20,7 @@ import {
   type OnDelete,
   type OnNodeDrag,
 } from '@xyflow/react';
-import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 
 import { IMPORT_EXTENSIONS, exportUrl, homeUrl, ownerToken, restoreNetwork } from '../api';
 import { forgetUnopenable, noteOpened, recentNetworks } from '../home/recent';
@@ -368,6 +368,22 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
     },
     [doc, messages, send],
   );
+
+  // how high the notices are, so that on a phone the last row of a panel can be scrolled above them (shell.css)
+  const notices = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const root = document.documentElement;
+    const measure = () => root.style.setProperty('--ub-notices', `${notices.current?.offsetHeight ?? 0}px`);
+    measure();
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure);
+    if (notices.current) {
+      observer?.observe(notices.current);
+    }
+    return () => {
+      observer?.disconnect();
+      root.style.removeProperty('--ub-notices');
+    };
+  }, []);
 
   /** The question before a delete or cut that can't be undone, while it is open (#3670). */
   const [losing, setLosing] = useState<{ cut: boolean; answer: (yes: boolean) => void } | null>(null);
@@ -1199,7 +1215,6 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
       ) : (
         guest && <GuestBanner messages={messages} />
       )}
-      <DroppedEdits messages={messages} edits={dropped} closed={!canEdit} onClose={() => store.dismissDropped()} />
       <div className="editor-body">
         {leftPanel && doc && (
           <EvidencePanel
@@ -1260,7 +1275,8 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
               {messages.viewCompact}
             </button>
           </div>
-          <div className="ub-notices">
+          <div className="ub-notices" ref={notices}>
+          <DroppedEdits messages={messages} edits={dropped} closed={!canEdit} onClose={() => store.dismissDropped()} />
           {deleted && (
             <div role="alert" className="ub-notice">
               <Icon name="triangle-alert" />

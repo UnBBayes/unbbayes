@@ -361,13 +361,27 @@
   z-index: 10;
 }
 
+/* above the toast that says who signed in */
+body:has(.ub-toasts .ub-toast) .ub-notices {
+  bottom: 68px;
+}
+
 /* where the panels leave the canvas little room, over the whole window, or nobody could read or close them */
 @media (max-width: 700px) {
   .ub-notices {
     position: fixed;
     bottom: calc(64px + var(--ub-cookie-bar, 0px));
     max-width: calc(100vw - 24px);
-    z-index: 50;
+    z-index: 44; /* above the panels, below the cookie bar (45), the menus (46) and the dialogs */
+  }
+
+  body:has(.ub-toasts .ub-toast) .ub-notices {
+    bottom: calc(96px + var(--ub-cookie-bar, 0px));
+  }
+
+  /* some notices can't be closed: the last row of an open panel can be scrolled above them */
+  .editor-body:has(.ub-notices > *) :is(.evidence-tree, .evidence-outline, .node-panel, .analysis-body) {
+    padding-bottom: calc(var(--ub-notices, 0px) + 48px);
   }
 }
 
