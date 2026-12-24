@@ -284,6 +284,9 @@ What the numbers mean is in [Evaluating a network](evaluation.md).
 
 - **File > Open...** (Ctrl+O) opens a network. The file dialog has the filters **All Supported Network
   Files**, **Netica (.dne), Net (.net), XMLBIF (.xml), NET in GZIP (.net.gz)** and **All Files**.
+- **File > Open Example...** lists the networks that come with UnBBayes and with each installed plug-in, with a search.
+  While no network is open, the main window offers three of them. An example opens as a copy: **Save** asks where to keep
+  it, and the example itself never changes.
 - **File > Save** (Ctrl+S) writes the network back to the file it was opened from. For a new network,
   or a file in a format the editor cannot write (`.dne`), it asks for a file name first.
 - **File > Save as...** (Ctrl+Shift+S) asks for a file name. The filter is **Net (.net), XMLBIF (.xml), NET in
