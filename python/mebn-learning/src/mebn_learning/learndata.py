@@ -459,6 +459,21 @@ def _dates_used(r: dict) -> list[str]:
     return notes
 
 
+def _proposed(links: list[dict]) -> list[str]:
+    """What isn't in the model because the user hasn't decided about a link (#3560). It comes first: a model without these
+    columns can look complete."""
+    if not links:
+        return []
+    said = [f"Not used: {_count(len(links), 'link')} that we only propose ({', '.join(k['link'] for k in links)})."]
+    if left := list(dict.fromkeys(c for k in links for c in k["not_learned"])):
+        said.append(f"Not learned because of {'it' if len(links) == 1 else 'them'}: {', '.join(left)}.")
+    said.append(
+        f"Confirm {'it' if len(links) == 1 else 'them'}, or say that {'it is not a link' if len(links) == 1 else 'they are not links'}: "
+        "*Proposed links* at the end of this report has the lines for `choices.json`."
+    )
+    return [" ".join(said)]
+
+
 def _says(r: dict) -> dict:
     """The sentences of the report. ``headline`` is a count or says that there is none."""
     dates = r["dates"]
@@ -469,7 +484,7 @@ def _says(r: dict) -> dict:
     better = [c for c in columns if c["label"] == BETTER]
     most_rows = max((c["rows"] for c in columns), default=0)
     most_groups = max(columns, key=lambda c: c["groups"], default=None)
-    notes = []
+    notes = _proposed(r["check"].get("links_proposed", ()))
     if not columns:
         found = "This model is untested: your tables have no column to learn"
     elif not most_rows and later:
@@ -505,7 +520,8 @@ def _says(r: dict) -> dict:
         pass  # no row was hidden, at random or otherwise
     elif split in (NOT_USED, NO_COLUMN):
         # Rows of the same days are alike, so a good result on random rows says little about later ones
-        notes = [f"On rows hidden at random: {found[0].lower()}{found[1:]}.", *notes]
+        k = 1 if r["check"].get("links_proposed") else 0
+        notes = [*notes[:k], f"On rows hidden at random: {found[0].lower()}{found[1:]}.", *notes[k:]]
         found = "Not tested on later rows"
         notes.append(
             f"Your tables have dates ({', '.join(dates['others'])}), and you chose not to use them."
@@ -577,7 +593,8 @@ def _says(r: dict) -> dict:
         )
     notes += [_together(r, c, same=True) for c in r["same_information"]]
     notes += [_together(r, c, same=False) for c in r["only_together"]]
-    left_out, unused = r["check"]["rows_left_out"], r["check"]["links_not_used"]
+    proposed = {k["link"] for k in r["check"].get("links_proposed", ())}
+    left_out, unused = r["check"]["rows_left_out"], [k for k in r["check"]["links_not_used"] if k not in proposed]
     if left_out:
         notes.append(
             f"{_count(left_out, 'row')} of your tables {'was' if left_out == 1 else 'were'} left out: check/import-report.md says why."
@@ -799,6 +816,10 @@ def render(r: dict) -> str:
         ]
     if r.get("arc_choices"):
         lines += ["", "## Your changes", "", *(f"- {_changed(a)}" for a in r["arc_choices"])]
+    if waiting := r["check"].get("links_proposed"):
+        from . import owndata
+
+        lines += ["", *owndata.render_proposed([k["says"] for k in waiting], r["check"]["link_choices"])[:-1]]
     return "\n".join(lines) + "\n"
 
 
@@ -970,6 +991,17 @@ def _steps(
             "rows_left_out": sum(t["left_out"] for t in done.report["tables"] if t.get("left_out")),
             "links_not_used": [f"{k['table']}.{'+'.join(k['columns'])}" for k in done.report["links"] if not k["used"]],
         }
+        if waiting := owndata.to_decide(done.report):
+            checked["links_proposed"] = [
+                {
+                    "link": f"{k['table']}.{'+'.join(k['columns'])}",
+                    "references": k["references"],
+                    "not_learned": [f"{k['table']}.{x['column']}" for x in k["if_not_a_link"] if x["learn"]],
+                    "says": owndata.proposed_text(k),
+                }
+                for k in waiting
+            ]
+            checked["link_choices"] = owndata.link_choices(done.report)
         data = done.loaded
         arcs = [heldout.ArcChoice(a["child"], a["parent"], tuple(a["links"]), a["choice"]) for a in done.choices.arcs]
         try:

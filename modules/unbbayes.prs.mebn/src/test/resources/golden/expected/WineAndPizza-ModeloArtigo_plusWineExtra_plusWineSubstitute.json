@@ -57,7 +57,15 @@
   {
    "args": [
     "wine1",
-    "number1"
+    "_1"
+   ],
+   "node": "WineType",
+   "error": "SSBN_FAILED"
+  },
+  {
+   "args": [
+    "wine1",
+    "_2"
    ],
    "node": "WineType",
    "error": "SSBN_FAILED"
