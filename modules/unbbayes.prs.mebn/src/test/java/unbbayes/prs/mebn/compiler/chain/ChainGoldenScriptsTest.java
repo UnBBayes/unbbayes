@@ -96,6 +96,6 @@ public class ChainGoldenScriptsTest {
 			}
 		}
 		System.out.println("TOTAL " + scripts.size() + " scripts, " + chains + " chains, " + compared + " tables; " + reasons);
-		assertTrue("scripts with a chain: " + chains, chains >= 22);
+		assertTrue("scripts with a chain: " + chains, chains >= 28);
 	}
 }

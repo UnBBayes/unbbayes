@@ -34,19 +34,22 @@ import unbbayes.prs.mebn.compiler.exception.InvalidProbabilityRangeException;
 /** Tests of {@link ChainBuilder} (#2593): what it builds, what it refuses, and the same table as the compiler's. */
 public class ChainBuilderTest {
 
-	/** The conditions of the procurement model's IsProcurementDirectedByIndexes, with two parents per index; its own rows count (part 1b). */
+	/** The conditions of the procurement model's IsProcurementDirectedByIndexes, with two parents per index, with rows that do not count. */
 	private static final String PROCUREMENT = "if any ind have ( IndexType = Other & IndexMinValue = GreaterThan3 ) [ true = .8, false = 1 - true, absurd = 0 ]"
 			+ " else if any ind have ( IndexType = Other & IndexMinValue = Between2and3 ) [ true = .7, false = 1 - true, absurd = 0 ]"
 			+ " else if any ind have ( IndexMinValue = GreaterThan3 ) [ true = .4, false = 1 - true, absurd = 0 ]"
 			+ " else [ true = .01, false = .99, absurd = 0 ]";
 
 	private static ResidentNode procurement;
+	/** the script of the procurement node as it is in the model, before the tests change it */
+	private static String procurementCounts;
 
 	@BeforeClass
 	public static void load() throws Exception {
 		procurement = UbfIO.getInstance().loadMebn(new File("../../examples/mebn/CGU/Procurement_Indexes_EvidenceAsParent.ubf"))
 				.getDomainResidentNode("IsProcurementDirectedByIndexes");
 		assertNotNull(procurement);
+		procurementCounts = procurement.getTableFunction();
 	}
 
 	private static LpdTree.Script parse(String script) {
@@ -195,7 +198,7 @@ public class ChainBuilderTest {
 	@Test
 	public void whatIsNotUnderstoodGetsAReason() {
 		String[][] scripts = { { "no if", "[ yes = 1 ]" }, { "empty", " " },
-				{ "a count", "if any x have ( Pa = a ) [ yes = MIN(1; .1 * CARDINALITY(x)) ] else [ yes = 0 ]" },
+				{ "negative", "if any x have ( Pa = a ) [ yes = 1 - .4 * CARDINALITY(x) ] else [ yes = 0 ]" },
 				{ "the function", "if any x have ( Pa = a ) [ yes = UNIFORM() ] else [ yes = 0 ]" },
 				{ "different variables", "if any x have ( Pa = a ) [ yes = 1 ] else if any z have ( Pa = b ) [ yes = 1 ] else [ yes = 0 ]" },
 				{ "over x, not over z", "if any z have ( Pa = a ) [ yes = 1 ] else [ yes = 0 ]" },
@@ -288,6 +291,118 @@ public class ChainBuilderTest {
 		for (int i = 0; i < 60; i++) {
 			sameAsTheCompiler(cases(random, 2), 2);
 		}
+	}
+
+	// ---------------------------------------------------------------- counts
+
+	/** A cap of 4 matches leaves 5 states, none and 1 to 4, however many instances there are. */
+	@Test
+	public void aCountStopsAtItsCap() {
+		CountingChain chain = chain("if any x have ( Pa = a ) [ yes = MIN(.10; .025 * CARDINALITY(x)) ] else [ yes = .5 ]", input(30, "Pa"));
+		CountingChain.Node last = chain.nodes.get(29);
+		assertEquals(5, last.states.size());
+		assertEquals(5 * 5 * 3, last.getTable().length);
+		CountingChain uncapped = chain("if any x have ( Pa = a ) [ yes = .025 * CARDINALITY(x) ] else [ yes = .5 ]", input(30, "Pa"));
+		assertEquals("without a cap every count is kept", 31, uncapped.nodes.get(29).states.size());
+	}
+
+	/** The count of an arm that an earlier arm has overruled is dropped, so the counts of several arms add up and do not multiply. */
+	@Test
+	public void theCountsOfSeveralArmsAddUp() {
+		CountingChain chain = chain("if any x have ( Pa = a ) [ yes = MIN(.4; .1 * CARDINALITY(x)) ]"
+				+ " else if any x have ( Pa = b ) [ yes = MIN(.9; .15 * CARDINALITY(x)) ] else [ yes = 0 ]", input(20, "Pa"));
+		assertEquals(4 + 6 + 1, chain.nodes.get(19).states.size());
+	}
+
+	@Test
+	public void theProcurementModelsOwnScriptGivesTheCompilersTable() throws Exception {
+		assertTrue(procurementCounts, procurementCounts.toLowerCase().contains("cardinality"));
+		sameAsTheCompiler(procurementCounts, 3);
+	}
+
+	@Test
+	public void theStarTrekScriptsWithCountsGiveTheCompilersTable() throws Exception {
+		ResidentNode danger = UbfIO.getInstance().loadMebn(new File("../../examples/mebn/StarTrek/StarTrek.ubf")).getDomainResidentNode("DangerToSelf");
+		String script = danger.getTableFunction();
+		assertTrue(script, script.toLowerCase().contains("cardinality"));
+		sameAsTheCompiler(danger, script, 3);
+	}
+
+	/** Which clause a count refers to: the nearest with those variables, else 0; after all, every instance; without variables, the parents. */
+	@Test
+	public void aCountRefersToTheClauseThatTheCompilerTakes() throws Exception {
+		String[] scripts = {
+				"if all ind have ( ~ IndexType = IE ) [ true = .1 * CARDINALITY(ind) ] else [ true = .5 ]",
+				"if any ind have ( IndexType = IE ) [ if any ind have ( IndexMinValue = GreaterThan3 ) [ true = .1 * CARDINALITY(ind) ]"
+						+ " else [ true = .3 * CARDINALITY(IND) ] ] else [ true = .5 + .1 * CARDINALITY(ind) ]",
+				"if any ind have ( IndexType = IE ) [ true = .2 + CARDINALITY(proc) ] else [ true = .05 * CARDINALITY() ]",
+				"if any ind have ( IndexType = IE ) [ x = .1 * CARDINALITY(ind), if any ind have ( IndexMinValue = GreaterThan3 )"
+						+ " [ true = x + .2 * CARDINALITY(ind) ] else [ true = x ] ] else [ true = 0 ]" };
+		for (String script : scripts) {
+			sameAsTheCompiler(script, 3);
+		}
+	}
+
+	/** Random scripts as above, whose rows count. The seed is fixed. */
+	@Test
+	public void randomScriptsWithCountsGiveTheCompilersTable() throws Exception {
+		Random random = new Random(25931);
+		for (int i = 0; i < 60; i++) {
+			String script = cases(random, 2);
+			StringBuilder counting = new StringBuilder();
+			for (String part : script.split("(?<=true = )")) {
+				counting.append(part);
+				if (part.endsWith("true = ")) {
+					counting.append(new String[] { "", ".05 * CARDINALITY(ind) + ", "MIN(.2; .15 * CARDINALITY(ind)) + ", ".1 * MAX(1; CARDINALITY(ind)) + ",
+							".02 * CARDINALITY() + " }[random.nextInt(5)]);
+				}
+			}
+			sameAsTheCompiler(counting.toString(), i % 6 == 0 ? 3 : 2);
+		}
+	}
+
+	/** A count too large for the row: the compiler fails on that table, and there is no chain; with fewer instances both work. */
+	@Test
+	public void aCountThatMakesARowInvalidIsRefusedAsByTheCompiler() throws Exception {
+		String script = "if any ind have ( IndexType = IE ) [ true = 1 - .4 * CARDINALITY(ind), false = .4 * CARDINALITY(ind), absurd = 0 ] else [ true = 1 ]";
+		sameAsTheCompiler(script, 2);
+		GroundNode ground = new GroundNode(procurement, 3);
+		try {
+			ground.compile();
+			fail("the compiler takes a negative probability");
+		} catch (InvalidProbabilityRangeException expected) {
+			refused("negative", script, ground.input);
+		}
+	}
+
+	/** 200 instances with a cap of 4 against the binomial distribution. */
+	@Test
+	public void manyInstancesWithACapGiveTheBinomialAnswer() throws Exception {
+		int n = 200;
+		double prior = .015;
+		ChainInput input = input(n, "Pa");
+		ChainBuilder.Result result = ChainBuilder.build(parse("if any x have ( Pa = a ) [ yes = MIN(.8; .2 * CARDINALITY(x)) ] else [ yes = .05 ]"), input);
+		assertNotNull(result.getReason(), result.getChain());
+		double expected = 0;
+		double left = 1;
+		double term = Math.pow(1 - prior, n);
+		for (int k = 0; k < 4; k++) {
+			expected += term * (k == 0 ? .05 : .2 * k);
+			left -= term;
+			term *= (n - k) / (k + 1.0) * prior / (1 - prior);
+		}
+		expected += .8 * left;
+		Map<String, double[]> priors = Collections.singletonMap("Pa", new double[] { prior, .5, .5 - prior });
+		assertEquals(expected, marginal(GroundNode.network(result.getChain(), input, priors), "child", "yes"), 1e-6);
+	}
+
+	/** Two counts in one row need every combination of them; beyond the limit the row is refused before any is worked out. */
+	@Test
+	public void tooManyCombinationsOfCountsAreRefused() {
+		String script = "if any x have ( Pa = a ) [ y = .001 * CARDINALITY(x), if any x have ( Pa = b ) [ yes = y + .001 * CARDINALITY(x) ] else [ yes = 0 ] ]"
+				+ " else [ yes = 0 ]";
+		assertNotNull(ChainBuilder.build(parse(script), input(10, "Pa")).getChain());
+		refused("combinations of counts", script, input(100, "Pa"));
 	}
 
 	private static String cases(Random random, int depth) {
