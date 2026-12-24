@@ -25,6 +25,9 @@ later on the PATH for the Java side, and the network once, for step 2.
    uv run mebn-learning setup-java
    ```
 
+   With `--sha256 HEX`, the jar must have that fingerprint instead of the one published beside it, and a jar already in the cache is checked too.
+   `--check` downloads nothing: it says whether the Java side is there, and exits with 1 when it is missing.
+
 3. Make the findings file from the data and the theory, export, then query. The example's first attribute is `A0` and its first entity
    `T0x0`; use the names of your own data:
 
@@ -56,8 +59,8 @@ mvn -q -f modules/pom.xml -pl unbbayes.learning.mebn dependency:build-classpath 
 export MEBN_LEARNING_CLASSPATH="$PWD/modules/unbbayes.learning.mebn/target/classes:$(cat modules/unbbayes.learning.mebn/mebn-cp.txt)"
 ```
 
-Or build the bridge jar the release ships, from the same released assets (the core 4.50.0's zip from the release v4.50.0 and the MEBN plug-in 1.23.0's zip from
-the release mebn-v1.23.0, each checked against its release's `SHA256SUMS.txt`), without Maven. In `LEARNER`:
+Or build the bridge jar the release ships, from the same released assets (the core 4.50.0's zip from the release v4.50.0 and the MEBN plug-in 1.23.1's zip from
+the release mebn-v1.23.1, each checked against its release's `SHA256SUMS.txt`), without Maven. In `LEARNER`:
 
 ```bash
 uv run python bridge/build_bridge.py --version 0.2.0 --out /tmp/bridge
@@ -94,12 +97,66 @@ value: an entity instance named `Region.TerrainType` in a findings file stays `R
 - **Other UnBBayes tools read the MTheory itself**, so they see the written names. `mebn-learning compare` translates
   its questions to them for you (`mebn_learning.mtheory.identifier` is the same rule in Python).
 
+### The states: the words of your data
+
+Without more options, state k of a node is `<node>_s<k>`. With the data folder that the theory was learned from, `export` names the states
+after its values (#3013), so that you recognise your data in the MEBN editor: `Tracked`, not `Object__ObjectType_s1`.
+
+```bash
+uv run mebn-learning export RUN/theory.json RUN/model.ubf --data RUN/data --mapping RUN/mapping.json
+```
+
+An MTheory can't hold every value as it is. A table script reads a state name as ASCII letters, digits and underscores, and doesn't tell
+upper from lower case. So:
+
+| The value | Its name | Why |
+|---|---|---|
+| `Tracked` | `Tracked` | already a name |
+| `São Paulo` | `Sao_Paulo` | accents go; what is not a letter or a digit becomes one underscore |
+| `3`, `-2.5` | `value_3`, `minus_2_5` | a name starts with a letter |
+| `(5, 12]` | `above_5_up_to_12` | a group of numbers, in words |
+| `max`, `true`, or a name used elsewhere in the model | `value_max`, `value_true` | the script, the file format or the model uses the word |
+| `Unknown`, `Type`, `Symbol` and some 40 more | `value_Unknown`, `value_Type` | PowerLoom, the part of UnBBayes that holds what is known, has the word for itself |
+| `inactive` | `Inactive` | the released MEBN plug-ins, up to 1.23.1, take a small `i` at the start of an entry for an `if` |
+| `yes` and `YES` in one column | `yes` and `value_YES` | two states never get the same name |
+| `other` or `missing` in your data, beside the state that the learner added | `value_other`, `value_missing` | the learner's own state keeps the plain word |
+| `東京` | `state_2` | nothing is left of it; the number is its place in the column, from 1 |
+
+Two columns can share a state name. No value gets into a table script in any other way.
+
+- **`mapping.json`** has the way back: for each column, how its node is written, and for each state, in the learner's order, its name in the
+  MTheory (`written`) and the value in your data (`value`).
+
+  ```json
+  {"schema": "mebn-learning-mapping/1", "entity_types": {"Object": "Object"}, "relations": {"Object.Location": "Object__Location"},
+   "attributes": {"Object.ObjectType": {"written": "Object__ObjectType",
+                                        "states": [{"written": "NonVehicle", "value": "NonVehicle"}, {"written": "Tracked", "value": "Tracked"}]}}}
+  ```
+
+  With the data folder of `check-data`, the state *other* also has `merged`: how many of your values became *other*, in how many rows, and
+  the 100 most frequent of them, the most frequent first. A value of yours that is called *other* has none.
+
+  ```json
+  {"written": "other", "value": "other", "merged": {"different": 4, "rows": 31, "values": ["SEA", "SFO", "JFK", "DEN"]}}
+  ```
+
+  A data folder of `import` doesn't say which values these were, so `merged` isn't there.
+
+- **`query MODEL.ubf --mapping mapping.json`** answers with the names and, in `values`, with your own words. A findings file gives a state by
+  its number, and the MTheory alone doesn't say which state that is. So without the mapping, `--observe` is an error on such a file, not a guess.
+- **`ask`** needs none of this: its answers always have your own words.
+- **The answers are the same** as with the numbered states.
+- **`e2e` and the evaluation** keep the numbered states.
+
 ## The findings file
 
 `findings.json` is what `python -m mebn_learning.roundtrip DATA THEORY OUT.json` writes: `entities` (type to names), `relations`
 (foreign key to pairs), `subclasses` (flag per entity) and `states` (the observed state of every attribute and entity). `query` puts in
 the entities, relations and subclass flags, and the states of the attributes named in `--observe`; the others are what the
-theory infers.
+theory infers. A state that is `null` isn't known: that entity gets no finding (#3015).
+
+To ask about one row of your own tables you need no findings file: `mebn-learning ask` writes it, with only the rows that matter.
+See [ask.md](ask.md).
 
 `posteriors.json` has one record per `--node`/`--entity` pair: the node, the entity, `states`, `probabilities`, `built` and
 `warnings`. A query whose network UnBBayes cannot build has `built: false` and the reason; it is not an error.
@@ -107,7 +164,7 @@ Findings that have probability zero under the model are an error: there is no po
 exits 1. Findings that are only very improbable, even too improbable for UnBBayes' single-precision tables, are answered in double
 precision, and `warnings` says so (#2712). If that pass can't run, the query fails with exit 1,
 and the error says why and what to do.
-`states` and `probabilities` are in the learner's order, state k first: UnBBayes lists a node's states sorted by name (`A_s10` before `A_s2`), and the exporter and `query` read a state by its name `<node>_s<k>`, never by its position in that list (#2182).
+`states` and `probabilities` are in the learner's order, state k first: UnBBayes lists a node's states sorted by name (`A_s10` before `A_s2`), and the exporter and `query` read a state by its name, never by its position in that list (#2182).
 
 ## Limits (read these first)
 

@@ -65,6 +65,10 @@ It differs from `e2e` in two places, both from the record:
     family today) are left out of the learned model's call and counted apart, and a query on such a target is "not
     answered (family not exported)". The report gives the worlds each system answered and, per query, the reasons, the
     flags, and the infinite rows the earlier reading gave beside those left.
+    An engine with #2731 and #2792 refuses those calls itself: `IMPOSSIBLE_EVIDENCE` is "not answered (evidence
+    impossible under the model)", and `EVIDENCE_UNDERFLOW` is amendment 4's "evidence of probability 0 in float32". It
+    may also answer from its double-precision pass and mark the answer `"precision": "float64"`; such answers count as
+    answered, and the report gives their number. The counted runs' engine (`086aff1b`) does neither.
     Where the learned model answered only some worlds of a query (it answers only families the exporter wrote,
     and MODE is not exported yet), a paired table gives every system's means over the worlds they all answered,
     labelled a descriptive presentation added after amendment 4: the learned model's worlds are chosen by its own
@@ -104,6 +108,8 @@ them before any counted run.
 - **G-large:** G-large's limits, searched in full; the frozen learner has no greedy search. Its result is at least as good
   by the score; nothing is claimed about accuracy. A family whose candidate set is too large to search in full stops the
   run (no fallback).
-- **Gradient boosting** is not run yet. The research lead chose scikit-learn as an optional extra, which waits for
-  Rommel's approval (#2567). It is tuned as plan 3.2 says: the library defaults plus B1's grid, chosen by log-loss on a
-  validation fold of one fifth. It is computed later on the same stored worlds, and the report says so.
+- **Gradient boosting** is not run yet. Rommel allowed scikit-learn as an optional extra only (#2567), installed with
+  `uv sync --extra boosting` and absent from the default install and the plug-in zip. Amendment 3 of the record (section
+  13) fixes it: scikit-learn 1.9.1's `HistGradientBoostingClassifier`, the library defaults plus B1's grid, chosen by
+  log-loss on a validation fold of one fifth drawn by seed. It is computed later on the same stored worlds, and the
+  report says so.

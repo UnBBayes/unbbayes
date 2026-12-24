@@ -3,6 +3,7 @@ package unbbayes.learning.mebn;
 import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -219,6 +220,48 @@ public class TheoryExporter {
 	 * @throws IllegalArgumentException if the format is not {@link #FORMAT} or the schema is malformed
 	 */
 	public MultiEntityBayesianNetwork export(JSONObject theory, String name) {
+		return export(theory, name, Collections.<String, List<String>> emptyMap());
+	}
+
+	/**
+	 * {@link #export(JSONObject, String)}, with the states named after the values in the user's tables (#3013). The answers are the same.
+	 *
+	 * @param labels template -> the value each of its states stands for, in the learner's order ({@code labels.json})
+	 * @return the MTheory; {@link #getMapping()} has the way back from its names
+	 * @throws IllegalArgumentException also when the labels are not this theory's
+	 */
+	public MultiEntityBayesianNetwork export(JSONObject theory, String name, JSONObject labels) throws JSONException {
+		// the export without the labels has every other name the MTheory will have: nodes, MFrags, variables, helpers
+		MultiEntityBayesianNetwork plain = export(theory, name);
+		java.util.Set<String> taken = new java.util.HashSet<String>(plain.getNamesUsed());
+		taken.add(name);
+		for (MFrag mfrag : plain.getMFragList()) {
+			for (Node n : mfrag.getNodes()) {
+				taken.add(n.getName());
+			}
+		}
+		Map<String, List<String>> names = StateNames.plan(theory.getJSONObject("schema"), labels, taken);
+		Map<String, List<String>> byNode = new HashMap<String, List<String>>();
+		for (Map.Entry<String, List<String>> e : names.entrySet()) {
+			byNode.put(Identifiers.of(e.getKey()), e.getValue());
+		}
+		MultiEntityBayesianNetwork mebn = export(theory, name, byNode);
+		mapping = StateNames.mapping(theory.getJSONObject("schema"), labels, names);
+		return mebn;
+	}
+
+	/** The mapping of the last export with labels ({@link StateNames#FORMAT}), or null. */
+	public JSONObject getMapping() {
+		return mapping;
+	}
+
+	private JSONObject mapping;
+	/** The state names of each attribute's node, in the learner's order; empty for the learner's own {@code <node>_s<k>}. */
+	private Map<String, List<String>> namedStates = Collections.emptyMap();
+
+	private MultiEntityBayesianNetwork export(JSONObject theory, String name, Map<String, List<String>> namedStates) {
+		this.namedStates = namedStates;
+		mapping = null;
 		String format = theory.optString("format", "");
 		if (!FORMAT.equals(format)) {
 			throw new IllegalArgumentException("Unsupported theory format '" + format + "'; expected " + FORMAT);
@@ -414,11 +457,16 @@ public class TheoryExporter {
 	}
 
 	/**
-	 * The states of a resident node in the learner's order: state k is {@code <node name>_s<k>} (#2182). UnBBayes keeps a node's possible-value list sorted by name,
+	 * The states of a resident node in the learner's order. An MTheory whose states are named after the data (#3013) has its order in
+	 * {@link StateNames}. In any other, state k is {@code <node name>_s<k>} (#2182). UnBBayes keeps a node's possible-value list sorted by name,
 	 * not in creation order, so from 11 states up ({@code A_s10} sorts before {@code A_s2}) a position in that list is not a state index. A node whose states do
 	 * not all follow that pattern (a Boolean one, an object-entity one) keeps the list order.
 	 */
 	static List<String> stateNames(ResidentNode node) {
+		List<String> named = StateNames.of(node.getMFrag().getMultiEntityBayesianNetwork(), node.getName());
+		if (named != null) {
+			return named;
+		}
 		List<String> listed = new ArrayList<String>();
 		for (unbbayes.prs.mebn.entity.Entity e : node.getPossibleValueList()) {
 			listed.add(e.getName());
@@ -459,20 +507,7 @@ public class TheoryExporter {
 		MFrag mfrag = addMFrag(mebn, name + "_MFrag");
 		ResidentNode node = addResident(mebn, mfrag, name, entity(mebn, type));
 		node.setTypeOfStates(IResidentNode.CATEGORY_RV_STATES);
-		List<String> stateNames = new ArrayList<String>();
-		for (int k = 0; k < states; k++) {
-			// not name_<number>: PR-OWL names the argument relationships of a node that way (Age_1), and the
-			// individuals of one ontology must have distinct names
-			String state = name + "_s" + k;
-			if (mebn.getNamesUsed().contains(state)) {
-				throw new IllegalArgumentException("Duplicate name in the schema: " + state);
-			}
-			CategoricalStateEntity value = mebn.getCategoricalStatesEntityContainer().createCategoricalEntity(state);
-			mebn.getNamesUsed().add(state);
-			node.addPossibleValueLink(value);
-			value.addNodeToListIsPossibleValueOf(node);
-			stateNames.add(state);
-		}
+		List<String> stateNames = addStates(mebn, node, name, states, namedStates.get(name));
 		if (table.length() != 1) {
 			throw new IllegalArgumentException(name + " has no parents, so its table has one row, not " + table.length());
 		}
@@ -619,7 +654,7 @@ public class TheoryExporter {
 		ObjectEntity childType = entity(mebn, fam.getString("entity_type"));
 		ResidentNode node = addResident(mebn, mfrag, name, childType);
 		node.setTypeOfStates(IResidentNode.CATEGORY_RV_STATES);
-		List<String> stateNames = addStates(mebn, node, name, fam.getInt("states"));
+		List<String> stateNames = addStates(mebn, node, name, fam.getInt("states"), namedStates.get(name));
 		OrdinaryVariable own = node.getOrdinaryVariableList().get(0);
 		// ordinary variables by the path that reaches them (the child's own is the empty path)
 		Map<String, OrdinaryVariable> byPath = new HashMap<String, OrdinaryVariable>();
@@ -841,8 +876,8 @@ public class TheoryExporter {
 	}
 
 	private static String stateName(ResidentNode parent, int k) {
-		// by name, not by position: the possible-value list of a node is sorted by name (A_s10 comes before A_s2), not in creation order
-		return parent.getName() + "_s" + k;
+		// not by the position in the node's possible-value list: that one is sorted by name (A_s10 comes before A_s2), not in creation order
+		return stateNames(parent).get(k);
 	}
 
 	/** The name of the "true" state of a two-state helper node (a categorical state, not a Boolean: it has no absurd state). */
@@ -1090,7 +1125,7 @@ public class TheoryExporter {
 		ResidentNode copy = addResident(mebn, mfrag, name, entity(mebn, ownType));
 		copy.setTypeOfStates(IResidentNode.CATEGORY_RV_STATES);
 		int n = parent.getPossibleValueList().size();
-		List<String> own = addStates(mebn, copy, name, n);
+		List<String> own = addStates(mebn, copy, name, n, namedStates.get(parent.getName()));
 		OrdinaryVariable ov = copy.getOrdinaryVariableList().get(0);
 		Map<String, OrdinaryVariable> byPath = new HashMap<String, OrdinaryVariable>();
 		byPath.put("", ov);
@@ -1230,13 +1265,14 @@ public class TheoryExporter {
 		return LpdScript.table(states, p);
 	}
 
-	private List<String> addStates(MultiEntityBayesianNetwork mebn, ResidentNode node, String name, int states) {
+	/** Gives {@code node} its states: {@code named}, which can be shared with other nodes, or the learner's {@code <name>_s<k>}. */
+	private List<String> addStates(MultiEntityBayesianNetwork mebn, ResidentNode node, String name, int states, List<String> named) {
 		List<String> stateNames = new ArrayList<String>();
 		for (int k = 0; k < states; k++) {
 			// not name_<number>: PR-OWL names the argument relationships of a node that way (Age_1), and the
 			// individuals of one ontology must have distinct names
-			String state = name + "_s" + k;
-			if (mebn.getNamesUsed().contains(state)) {
+			String state = named == null ? name + "_s" + k : named.get(k);
+			if (named == null && mebn.getNamesUsed().contains(state)) {
 				throw new IllegalArgumentException("Duplicate name in the schema: " + state);
 			}
 			CategoricalStateEntity value = mebn.getCategoricalStatesEntityContainer().createCategoricalEntity(state);
@@ -1244,6 +1280,9 @@ public class TheoryExporter {
 			node.addPossibleValueLink(value);
 			value.addNodeToListIsPossibleValueOf(node);
 			stateNames.add(state);
+		}
+		if (named != null) {
+			StateNames.remember(mebn, name, named);
 		}
 		return stateNames;
 	}

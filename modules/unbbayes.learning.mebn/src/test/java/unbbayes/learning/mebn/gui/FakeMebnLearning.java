@@ -8,6 +8,7 @@ import java.lang.management.ManagementFactory;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
+import java.nio.file.StandardOpenOption;
 import java.util.Arrays;
 
 /**
@@ -19,6 +20,9 @@ import java.util.Arrays;
  * <li>{@code fail}: a line on standard error, exit 3.</li>
  * <li>{@code partial}: writes only original.ubf, exit 0.</li>
  * <li>{@code tree}: starts a child JVM ({@code sleep}), prints both process ids, then waits.</li>
+ * <li>{@code events}: as {@code ok}, with the progress events of a check (#3012) on standard error and in events.jsonl.</li>
+ * <li>{@code hang}: starts to learn, as its events say, then waits; ended by a request, it says nothing.</li>
+ * <li>{@code polite}: as {@code hang}, but it writes the last event, cancelled, when it is asked to end.</li>
  * <li>{@code sleep}: prints its process id and waits.</li>
  * </ul>
  */
@@ -55,6 +59,35 @@ public final class FakeMebnLearning {
 			System.exit(3);
 		}
 		out.mkdirs();
+		if ("events".equals(mode) || "hang".equals(mode) || "polite".equals(mode)) {
+			Files.write(new File(out, "run.json").toPath(), "{\"seed\": 7, \"sizes\": {\"Object\": 60, \"Region\": 10, \"Object_Region\": 600}}".getBytes(StandardCharsets.UTF_8));
+			event(out, "{\"v\": 1, \"event\": \"step\", \"step\": \"import\", \"state\": \"running\"}");
+			event(out, "{\"v\": 1, \"event\": \"step\", \"step\": \"import\", \"state\": \"done\", \"seconds\": 0.5, \"detail\": {\"tables\": 6, \"rows\": 2462, \"columns\": 7}}");
+			event(out, "{\"v\": 1, \"event\": \"step\", \"step\": \"learn\", \"state\": \"running\"}");
+		}
+		if ("hang".equals(mode) || "polite".equals(mode)) {
+			final File folder = out;
+			if ("polite".equals(mode)) {
+				Runtime.getRuntime().addShutdownHook(new Thread() {
+					@Override
+					public void run() {
+						try {
+							event(folder, "{\"v\": 1, \"event\": \"run\", \"state\": \"cancelled\", \"step\": \"learn\"}");
+						} catch (IOException e) {
+							e.printStackTrace();
+						}
+					}
+				});
+			}
+			System.out.println("ready");
+			System.out.flush();
+			Thread.sleep(600000L);
+		}
+		if ("events".equals(mode)) {
+			event(out, "{\"v\": 1, \"event\": \"step\", \"step\": \"learn\", \"state\": \"done\", \"seconds\": 2, \"detail\": {\"arcs\": 5}}");
+			event(out, "{\"v\": 1, \"event\": \"step\", \"step\": \"compare\", \"state\": \"done\", \"seconds\": 1, \"detail\": {\"recovered\": 4, \"of\": 6}}");
+			event(out, "{\"v\": 1, \"event\": \"run\", \"state\": \"done\"}");
+		}
 		write(new File(out, "original.ubf"), System.getProperty("fake.original"), "original");
 		if ("partial".equals(mode)) {
 			System.exit(0);
@@ -66,6 +99,12 @@ public final class FakeMebnLearning {
 				"# Comparison report\n\n| arcs | in both |\n|---|---|\n| 3 | 3 |\n");
 		System.out.println("wrote " + out);
 		System.exit(0);
+	}
+
+	private static void event(File out, String line) throws IOException {
+		System.err.println(line);
+		System.err.flush();
+		Files.write(new File(out, "events.jsonl").toPath(), (line + "\n").getBytes(StandardCharsets.UTF_8), StandardOpenOption.CREATE, StandardOpenOption.APPEND);
 	}
 
 	static String java() {

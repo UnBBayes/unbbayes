@@ -96,8 +96,9 @@ issue #525). Phase 1, the service, is tracked in #715.
 
     | | made before accounts (`legacy`) | made by a guest (`guest`) | made by a signed-in person (`private`) |
     |---|---|---|---|
-    | open, query, export, edit | anyone with its id | the browser that made it, in the editor only | its owner |
+    | open, query, export, edit | anyone with its id | the browser that made it, in the editor only | its owner; whoever opened one of its share links (editing: a link for editors) |
     | rename, delete, restore | whoever sends its `X-Owner-Token` | the same browser, with no token | its owner, with no token |
+    | share | nobody: claim it first | nobody | its owner |
 
     Anyone else gets `404 unknown_network`, exactly as for an id that does not exist; a WebSocket is closed with 4401
     (not signed in) or 4403 (signed in). Signing out closes the editors that sign-in opened, with 4401; a session that
@@ -109,6 +110,24 @@ issue #525). Phase 1, the service, is tracked in #715.
     `create_network` are refused (`not_allowed`): they would replace the whole network.
     `POST /api/v1/networks/{id}/claim` with `X-Owner-Token` makes an older network, or one made over MCP, the signed-in
     caller's own: its link then stops working for everyone else, and editors they have open are closed.
+
+    **Share links** (#1349, `unbbayes.web.access.ShareLinks`). The owner makes one with `POST /api/v1/networks/{id}/share-links`
+    and `{"role": "viewer"}` or `"editor"`, with an optional `expiresAt`. The answer has its `token`, once: the server
+    keeps only a hash. The link is `/n/{id}#s={token}`; a browser never sends what follows `#`, so the token is in no log.
+    The page posts it to `POST /api/v1/share-links/redeem`, and the network then opens in that browser with no account.
+    `GET` on the same address lists the links and `DELETE .../share-links/{link}` revokes one, which closes the editors it
+    had opened at once (4403). A link that reaches its `expiresAt` closes them within a minute. The editor has no screen
+    for this yet.
+
+    **API tokens** (#1352, `unbbayes.web.auth.ApiTokens`). A signed-in person makes them at `/account/tokens`, and a script
+    sends one as `Authorization: Bearer ubb_pat_...` to `/api/v1`, and nowhere else. It acts as that person: `read` opens,
+    queries and exports their networks; `write` also creates, changes and deletes them. Sharing and claiming need the
+    browser. A token lasts a year at most and is shown once; the server keeps only a hash. One that does not work
+    gets `401 unauthenticated`, whatever cookies come with it.
+
+    Set `unbbayes.web.auth.legacy-grace-end` when you turn sign-in on: until then `legacy` networks open by their link, and
+    REST answers about them carry `Deprecation` and `Sunset`. Afterwards only the owner token's holder can read and claim one,
+    and unclaimed ones are deleted (#1349, `docs/developer/web-limits.md`, "Networks made before accounts").
 
     Turning sign-in `off` again opens none of these networks (#2968): with nobody signed in, a private one is `404
     unknown_network` for everyone but the operator's token, and no list shows it, until sign-in is on again. Never go back
@@ -255,7 +274,9 @@ SPRING_DATASOURCE_USERNAME=unbbayes SPRING_DATASOURCE_PASSWORD=unbbayes \
 Set `SPRING_DATASOURCE_URL` for another database. A network loads from its latest snapshot and
 the ops after it; `unbbayes.web.snapshot-every` (default 100) sets how often snapshots are taken.
 
-The PostgreSQL tests use Testcontainers, so `mvn test` needs Docker.
+The PostgreSQL tests use Testcontainers, so `mvn test` needs Docker. In CI, the job fetches the image for them from a mirror
+first, and its last step fails if anything else came from Docker Hub. For a new image or tag in the tests, add it to the step
+*Fetch PostgreSQL for the tests* in `web.yml` and `web-release.yml`.
 
 CI builds `web/` in the Web workflow (`.github/workflows/web.yml`), only when a push or PR changes
 `web/`, the core's sources, the root `pom.xml` or the workflow itself. The `client` job there runs `npm ci`, the tests and the build of

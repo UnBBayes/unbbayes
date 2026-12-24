@@ -150,7 +150,7 @@ class EditingRacesTest {
 
 	/** Somebody else claims the network. */
 	private void claimed() {
-		assertTrue(networks.claim(network, Ownership.LEGACY, UUID.randomUUID()));
+		assertTrue(networks.claim(network, Ownership.LEGACY, UUID.randomUUID(), false));
 	}
 
 	@Test

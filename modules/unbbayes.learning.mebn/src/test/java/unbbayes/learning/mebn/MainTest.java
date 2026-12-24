@@ -181,14 +181,59 @@ public class MainTest {
 		}
 		assertTrue(big != null);
 		File posteriors = new File(tmp.getRoot(), "big.json");
-		Run q = run("query", res("world-big", "theory.json"), res("world-big", "roundtrip.json"), "--node", "A2", "--entity", "T0x1",
-				"--observe", "A0,A1", "--out", posteriors.getPath());
+		// the MEBN plug-in's counting chains (#2593) would build it, see theSameQueryBuildsWithTheEnginesCountingChains
+		String before = System.setProperty(COUNTING_CHAINS, "off");
+		Run q;
+		try {
+			q = run("query", res("world-big", "theory.json"), res("world-big", "roundtrip.json"), "--node", "A2", "--entity", "T0x1",
+					"--observe", "A0,A1", "--out", posteriors.getPath());
+		} finally {
+			restore(COUNTING_CHAINS, before);
+		}
 		assertEquals(q.err, 0, q.code);
 		JSONObject got = new JSONObject(new String(Files.readAllBytes(posteriors.toPath()), StandardCharsets.UTF_8)).getJSONArray("queries")
 				.getJSONObject(0);
 		assertEquals(false, got.getBoolean("built"));
 		String error = got.getString("error"); // #2496: names the real cause (heap or 2^31), never the exporter's 2^20 guard
 		assertTrue(error, error.contains("too large") && error.contains("UnBBayes") && !error.contains("2^20"));
+	}
+
+	/** The MEBN plug-in's property that turns its counting chains on and off (#2593). */
+	private static final String COUNTING_CHAINS = "unbbayes.mebn.countingChains";
+
+	private static void restore(String key, String value) {
+		if (value == null) {
+			System.clearProperty(key);
+		} else {
+			System.setProperty(key, value);
+		}
+	}
+
+	/**
+	 * #2593: the MEBN plug-in builds counting chains itself where a table is over its budget, so the query that
+	 * {@link #aQueryTheEngineCannotBuildIsListedNotAnError()} could not build is answered, and as with the exporter's own chain.
+	 */
+	@Test
+	public void theSameQueryBuildsWithTheEnginesCountingChains() throws Exception {
+		org.json.JSONArray engine = probabilitiesOfTheBigQuery("engine.json");
+		org.json.JSONArray exporter = probabilitiesOfTheBigQuery("exporter.json", "--any-as", "chain");
+		assertEquals(exporter.length(), engine.length());
+		for (int i = 0; i < engine.length(); i++) {
+			assertEquals("state " + i, exporter.getDouble(i), engine.getDouble(i), 1e-6);
+		}
+	}
+
+	private org.json.JSONArray probabilitiesOfTheBigQuery(String file, String... more) throws Exception {
+		File posteriors = new File(tmp.getRoot(), file);
+		java.util.List<String> args = new java.util.ArrayList<String>(java.util.Arrays.asList("query", res("world-big", "theory.json"),
+				res("world-big", "roundtrip.json"), "--node", "A2", "--entity", "T0x1", "--observe", "A0,A1", "--out", posteriors.getPath()));
+		args.addAll(java.util.Arrays.asList(more));
+		Run q = run(args.toArray(new String[0]));
+		assertEquals(q.err, 0, q.code);
+		JSONObject got = new JSONObject(new String(Files.readAllBytes(posteriors.toPath()), StandardCharsets.UTF_8)).getJSONArray("queries")
+				.getJSONObject(0);
+		assertTrue(got.toString(), got.getBoolean("built"));
+		return got.getJSONArray("probabilities");
 	}
 
 	@Test
@@ -296,8 +341,9 @@ public class MainTest {
 		for (int k = 0; k < expected.length; k++) { // every state: an answer that lost one can still sum to one
 			assertEquals(readings.length + " findings, state " + k, expected[k], got.getJSONArray("probabilities").getDouble(k), 1e-4);
 		}
-		if (readings.length >= 400 && readings[0] == 0 && readings[1] == 0) { // zeros first: beyond the floats for certain
-			assertTrue("the output says that the pass in double precision answered: " + got, got.getJSONArray("warnings").toString().contains("answered in double precision"));
+		// a core with #2923 finds these answers itself; an older one needs the pass in double precision, and the output says so. No other warning.
+		for (Object warning : got.getJSONArray("warnings")) {
+			assertTrue("only the pass in double precision may be reported: " + got, warning.toString().startsWith("answered in double precision"));
 		}
 	}
 
@@ -336,6 +382,39 @@ public class MainTest {
 		assertTrue("no answer is written", !out.exists());
 	}
 
+	private static JSONObject first(File out) throws Exception {
+		return new JSONObject(new String(Files.readAllBytes(out.toPath()), StandardCharsets.UTF_8)).getJSONArray("queries").getJSONObject(0);
+	}
+
+	/**
+	 * #3015: a state that is null isn't known, so it changes nothing: one sensor that reads 1 and three that don't say answer as the one
+	 * does. {@code --check always} adds the numbers of the pass in logarithms, also when no node has a finding.
+	 */
+	@Test
+	public void anUnknownStateIsNoFindingAndTheCheckAlwaysRuns() throws Exception {
+		String model = new File("src/test/resources/improbable-findings/theory.json").getAbsolutePath();
+		JSONObject findings = new JSONObject(new String(Files.readAllBytes(sensors("Reading", 0, 1, 0, 0).toPath()), StandardCharsets.UTF_8));
+		org.json.JSONArray states = findings.getJSONObject("states").getJSONObject("values").getJSONArray("Reading");
+		double dry = 0.75 * 0.89, wet = 0.25 * 0.01;
+		for (double[] expected : new double[][] { { dry / (dry + wet), wet / (dry + wet) }, { 0.75, 0.25 } }) {
+			for (int i : new int[] { 0, 2, 3 }) {
+				states.put(i, JSONObject.NULL);
+			}
+			File f = tmp.newFile(), out = new File(tmp.getRoot(), "checked.json");
+			Files.write(f.toPath(), findings.toString().getBytes(StandardCharsets.UTF_8));
+			Run plain = ask("Wet", "Reading", f, out);
+			assertEquals(plain.err, 0, plain.code);
+			assertTrue("only on request: the file is as in 0.2.0", !first(out).has("exact"));
+			Run q = run("query", model, f.getPath(), "--node", "Wet", "--entity", "site", "--observe", "Reading", "--check", "always", "--out", out.getPath());
+			assertEquals(q.err, 0, q.code);
+			for (int k = 0; k < 2; k++) {
+				assertEquals(expected[k], first(out).getJSONArray("exact").getDouble(k), 1e-6);
+			}
+			states.put(1, JSONObject.NULL); // and then nothing is known
+		}
+		assertEquals(2, run("query", model, "f.json", "--node", "Wet", "--entity", "site", "--check", "never", "--out", "x.json").code);
+	}
+
 	/** #2712: 100 findings that agree aren't improbable, yet the engine's floats can give NaN for them (Uber TL, #2926). */
 	@Test
 	public void manyFindingsThatAgreeAreAnswered() throws Exception {
@@ -360,6 +439,17 @@ public class MainTest {
 				assertEquals("not listed as a query that was not built, so the command exits 1", null, Main.notBuiltReason(e));
 			}
 		}
+	}
+
+	/** #2712: floats that differ from the pass in logarithms are replaced by its answer, and the output says so; floats that agree stay, silently. */
+	@Test
+	public void theSecondPassReplacesFloatsThatDiffer() {
+		java.util.List<String> warnings = new java.util.ArrayList<String>();
+		double[] right = { 0.25, 0.75 }, floats = { 0.25000001, 0.74999999 };
+		assertTrue(RoundTrip.choose("Wet(site)", floats, right, null, warnings) == floats);
+		assertTrue(warnings.toString(), warnings.isEmpty());
+		assertTrue(RoundTrip.choose("Wet(site)", new double[] { 0, 1 }, right, null, warnings) == right);
+		assertTrue(warnings.toString(), warnings.size() == 1 && warnings.get(0).startsWith("answered in double precision"));
 	}
 
 	/** #2712: the error names the reason, and what the user can do about it (Uber TL's condition on #2915). */

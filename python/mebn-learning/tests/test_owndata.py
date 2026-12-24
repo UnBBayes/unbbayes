@@ -7,14 +7,15 @@ import shutil
 import sqlite3
 from pathlib import Path
 
+import numpy as np
 import pytest
 
-from mebn_learning import owndata
+from mebn_learning import mtheory, owndata
 from mebn_learning.cli import main
 from mebn_learning.dataio import read_dataset
 from mebn_learning.importer import import_database
 from mebn_learning.owndata import DataCheckError, NotOurFolder, check_data, check_to_folder
-from mebn_learning.relational import RULE_SETS
+from mebn_learning.relational import MAIN, OWN, RULE_SETS, _encode_numeric, load_database, preprocess
 
 HERE = Path(__file__).parent
 FIXTURES = HERE / "fixtures"
@@ -350,6 +351,302 @@ def test_the_users_order_survives_a_column_that_is_left_out(tmp_path):
     src = folder(tmp_path, {"T": ["id,x,y,z", "1,a,u,p", "2,,v,q", "3,b,u,p", "4,a,v,q"]}, order=["T.z", "T.x", "T.y"])
     assert check_data(src).loaded.order == ["T.z", "T.x", "T.y"]
     assert check_data(src, [pick("empty-value", "T", ["x"], "leave-column-out")]).loaded.order == ["T.z", "T.y"]
+
+
+# --- how each column will be treated (#3029)
+
+
+def facts(report):
+    return {(c["table"], c["column"]): c for c in report["columns"]}
+
+
+def lines(**columns):
+    """The lines of a CSV with an ``id`` and these columns."""
+    rows = zip(*columns.values(), strict=True)
+    return [",".join(["id", *columns])] + [",".join(map(str, (i, *row))) for i, row in enumerate(rows)]
+
+
+def test_the_example_starts_with_the_columns_of_picture_05():
+    r = check_data(PICTURES / "vehicle-400").report
+    learned = [c for c in r["columns"] if c["learn"]]
+    assert [(c["column"], c["table"], c["treat"], len(c["states"]), c["empty"]) for c in learned] == [
+        ("TerrainType", "Region", "category", 3, 0),
+        ("Weather", "Region", "category", 2, 0),
+        ("ObjectType", "Object", "category", 3, 0),
+        ("GISReport", "Report", "category", 3, 0),
+        ("ImageTypeReport", "Report", "category", 3, 0),
+        ("Speed", "Object_TimeStep", "category", 5, 0),
+        ("MTI", "Report_TimeStep", "category", 4, 0),
+    ]
+    speed = facts(r)["Object_TimeStep", "Speed"]
+    assert speed["rows"] == sum(s["rows"] for s in speed["states"]) == 800
+    assert facts(r)["Report", "id"]["reason"] == "key" and facts(r)["Report", "ReportedRegion"]["reason"] == "link"
+
+
+def test_a_number_has_its_groups_and_cut_points(tmp_path):
+    src = folder(tmp_path, {"T": lines(delay=range(1, 31), y="ab" * 15)})
+    c = check_data(src)
+    f = facts(c.report)["T", "delay"]
+    assert (f["treat"], f["reason"], f["learn"], f["different"]) == ("number", "numbers", True, 30)
+    low, high = f["cuts"]
+    assert [(s["is"], s["over"], s["up_to"], s["rows"]) for s in f["states"]] == [
+        ("group", None, low, 10),
+        ("group", low, high, 10),
+        ("group", high, None, 10),
+    ]
+    assert [s["state"] for s in f["states"]] == c.loaded.labels["T.delay"]
+
+
+HOURS = [*[40] * 10, 10, 15, 18, 20, 22, 25, 28, 30, 34, 36]  # a cap: the last group had no row
+MOSTLY_LARGEST = [*[40] * 14, 10, 15, 18, 20, 22, 25]  # one group had every row
+MIDDLE = [1, 2, 3, *[40] * 8, 45, 50, 55, 60, 65, 70]  # the middle group had none
+
+
+@pytest.mark.parametrize("empty", [0, 3])
+@pytest.mark.parametrize(
+    ("numbers", "groups"),
+    [
+        (HOURS, [(None, 28.6667, 7), (28.6667, None, 13)]),
+        (MOSTLY_LARGEST, [(None, 25, 6), (25, None, 14)]),
+        (MIDDLE, [(None, 40, 11), (40, None, 6)]),
+    ],
+)
+def test_a_group_that_no_row_is_in_is_merged_and_the_model_has_the_same_groups(tmp_path, numbers, groups, empty):
+    cells = [*numbers, *[""] * empty]
+    src, run = folder(tmp_path, {"T": lines(hours=cells, y=["uv"[i % 2] for i in range(len(cells))])}), tmp_path / "run"
+    f = facts(check_to_folder(src, run).report)["T", "hours"]
+    said = [(s["over"], s["up_to"], s["rows"]) for s in f["states"] if s["is"] == "group"]
+    assert [x[2] for x in said] == [g[2] for g in groups]
+    for got, want in zip(said, groups, strict=True):
+        assert got[:2] == tuple(None if x is None else pytest.approx(x, abs=1e-4) for x in want[:2])
+    rows = [s["rows"] for s in f["states"]]
+    assert sum(rows) == len(cells) and 0 not in rows
+    assert [s["rows"] for s in f["states"] if s["is"] == "missing"] == [empty] * bool(empty)
+    assert main(["learn", str(run / "data"), "--out", str(tmp_path / "out")]) == 0
+    learned = json.loads((tmp_path / "out" / "theory.json").read_text())["families"]["T.hours"]["map"]["table"]
+    r = len(rows)
+    assert learned == [pytest.approx([(k + 1 / r) / (len(cells) + 1) for k in rows])]
+
+
+def test_a_group_is_empty_by_the_learning_rows_and_a_hidden_row_still_gets_a_learned_one(tmp_path):
+    """The learning rows are capped at 40. Of the hidden ones, 50 and 60 are over the cap: there was a group for them that
+    no learning row was in."""
+    cells = [*HOURS, 50, 60, 12]
+    db = owndata.read_source(folder(tmp_path, {"T": lines(hours=cells)})).db
+    ld = preprocess(db, OWN, {"T": np.arange(len(cells)) < 20})
+    (f,) = (f for f in owndata.column_facts(ld, db) if f["learn"])
+    assert [s["rows"] for s in f["states"]] == [8, 15]
+    assert ld.values["T.hours"][20:].tolist() == [1, 1, 0]
+    only_hidden = preprocess(db, OWN, {"T": np.arange(len(cells)) >= 20})  # and the other way round
+    assert set(only_hidden.values["T.hours"][20:]) == set(range(len(only_hidden.labels["T.hours"])))
+
+
+def test_no_group_is_ever_empty_and_the_others_keep_their_cut_points():
+    rng = np.random.default_rng(3)
+    merged = 0
+    for _ in range(3000):
+        n = int(rng.integers(2, 40))
+        cells = np.minimum(rng.integers(0, 30, n), rng.integers(1, 30)).tolist()
+        train = rng.random(n) < 0.8
+        if len({c for c, t in zip(cells, train, strict=True) if t}) < 2:
+            continue
+        before, _, old = _encode_numeric(cells, train, MAIN)
+        after, labels, new = _encode_numeric(cells, train, OWN)
+        assert len(labels) == len(new) + 1 >= 2
+        assert np.bincount(after[train], minlength=len(labels)).min() > 0
+        if np.bincount(before[train], minlength=len(old) + 1).min() > 0:
+            assert new == old
+        else:
+            merged += 1
+    assert merged > 100
+
+
+def test_the_evaluations_import_keeps_its_groups(tmp_path):
+    src = folder(tmp_path, {"T": lines(hours=HOURS)})
+    assert len(preprocess(load_database(src), MAIN).labels["T.hours"]) == 3
+
+
+@pytest.mark.parametrize("empty", [0, 2])
+def test_a_category_of_nine_values_keeps_five_and_says_what_goes_to_other(tmp_path, empty):
+    often = {"ATL": 9, "BOS": 8, "LAX": 7, "MCO": 6, "ORD": 5, "SEA": 4, "SFO": 3, "JFK": 2, "DEN": 1}
+    values = [v for v, k in often.items() for _ in range(k)] + [""] * empty
+    c = check_data(folder(tmp_path, {"T": lines(dest=values)}))
+    f = facts(c.report)["T", "dest"]
+    assert (f["treat"], f["reason"], f["different"], f["empty"]) == ("category", "values", 9, empty)
+    assert [s["state"] for s in f["states"] if s["is"] == "value"] == ["ATL", "BOS", "LAX", "MCO", "ORD"]
+    assert f["other"] == {"different": 4, "rows": 10, "values": ["SEA", "SFO", "JFK", "DEN"]}
+    assert [(s["is"], s["rows"]) for s in f["states"][5:]] == [("other", 10), ("missing", 2)][: 2 if empty else 1]
+    said = owndata.column_text(f)
+    assert 'Keeps ATL, BOS, LAX, MCO and ORD. The 4 other values, in 10 rows, become "other".' in said
+
+
+def test_a_value_called_other_or_missing_is_told_apart_from_the_learners_own_state(tmp_path):
+    values = ["other"] * 9 + ["missing"] * 8 + [*"aaabbbccc", "d", "e", ""]
+    f = facts(check_data(folder(tmp_path, {"T": lines(x=values)})).report)["T", "x"]
+    assert [(s["state"], s["is"], s["rows"]) for s in f["states"]] == [
+        ("a", "value", 3),
+        ("b", "value", 3),
+        ("c", "value", 3),
+        ("missing", "value", 8),
+        ("other", "value", 9),
+        ("other", "other", 2),
+        ("missing", "missing", 1),
+    ]
+
+
+def test_every_value_in_other_is_counted_and_the_most_frequent_are_named(tmp_path):
+    values = [f"v{i:03d}" for i in range(150)] + [f"v{i:03d}" for i in range(20)]
+    other = facts(check_data(folder(tmp_path, {"T": lines(x=values)})).report)["T", "x"]["other"]
+    assert (other["different"], other["rows"], len(other["values"])) == (145, 160, owndata.MERGED_LISTED)
+    assert other["values"][:2] == ["v005", "v006"]
+
+
+def test_the_mapping_of_an_exported_model_names_what_went_to_other(tmp_path):
+    """#3013: the learner's own "other" gets the values, not the one that the tables have."""
+    values = ["other"] * 9 + ["missing"] * 8 + [*"aaabbbccc", "d", "d", "e", ""]
+    src = folder(tmp_path, {"T": lines(x=values, y=["yes", "no"] * 15)})
+    data = check_to_folder(src, tmp_path / "run").loaded and tmp_path / "run" / "data"
+    labels = json.loads((data / "labels.json").read_text())
+    mapping = tmp_path / "mapping.json"  # as the Java side writes it
+    states = {t: {"written": t, "states": [{"written": "w", "value": v} for v in vs]} for t, vs in labels.items()}
+    mapping.write_text(json.dumps({"schema": "s", "attributes": states}))
+    mtheory.name_merged(data, mapping)
+    got = json.loads(mapping.read_text(encoding="utf-8"))
+    merged = [[s.pop("merged", None) for s in got["attributes"][t]["states"]] for t in ("T.x", "T.y")]
+    assert merged == [[None] * 5 + [{"different": 2, "rows": 3, "values": ["d", "e"]}, None], [None, None]]
+    assert got == {"schema": "s", "attributes": states}
+
+    (src / "T.csv").write_text("\n".join(lines(x=["a", "b"] * 4)) + "\n")
+    check_to_folder(src, tmp_path / "run")
+    assert not (data / owndata.MERGED_FILE).exists()  # an earlier check's is gone
+    before = mapping.read_bytes()
+    mtheory.name_merged(data, mapping)
+    assert mapping.read_bytes() == before
+
+
+def test_an_import_into_the_folder_of_a_check_forgets_its_merged_values(tmp_path):
+    """#3013: else the mapping would name values of the earlier tables, or a state that isn't there."""
+    src = folder(tmp_path, {"T": lines(x=[*"aaabbbcccdddeeefg", "h"])})
+    check_to_folder(src, tmp_path / "run")
+    data = tmp_path / "run" / "data"
+    assert (data / owndata.MERGED_FILE).exists()
+    (src / "T.csv").write_text("\n".join(lines(x=["a", "b"] * 4)) + "\n")
+    import_database(src, data)
+    import_database(src, tmp_path / "new")
+    assert not (data / owndata.MERGED_FILE).exists()
+    assert all((data / f.name).read_bytes() == f.read_bytes() for f in (tmp_path / "new").iterdir())
+
+
+@pytest.mark.parametrize(("different", "treat", "reason"), [(6, "category", "few-numbers"), (7, "number", "numbers")])
+def test_six_different_whole_numbers_are_a_category_and_seven_a_number(tmp_path, different, treat, reason):
+    f = facts(check_data(folder(tmp_path, {"T": lines(stops=[i % different for i in range(42)])})).report)["T", "stops"]
+    assert (f["treat"], f["reason"], f["learn"]) == (treat, reason, True)
+    assert len(f["states"]) == (6 if treat == "category" else 3)
+
+
+def test_what_starts_unticked_has_its_reason(tmp_path):
+    n = 12
+    columns = {
+        "code": [f"c{i}" for i in range(n)],
+        "note": [f"a long remark that somebody wrote about this, {i % 7}" for i in range(n)],
+        "same": ["x"] * n,
+        "blank": [""] * n,
+        "day": [f"2024-01-{1 + i % 7:02d}" for i in range(n)],
+        "gone": ["u", "v", ""] * 4,
+        "y": ["a", "b"] * 6,
+    }
+    src = folder(tmp_path, {"T": [line.replace("this,", "this") for line in lines(**columns)]})
+    c = check_data(src, [pick("empty-value", "T", ["gone"], "leave-column-out")])
+    assert {k[1]: (f["treat"], f["reason"]) for k, f in facts(c.report).items() if not f["learn"]} == {
+        "id": ("leave-out", "key"),
+        "code": ("leave-out", "identifier"),
+        "note": ("leave-out", "free-text"),
+        "same": ("leave-out", "one-value"),
+        "blank": ("leave-out", "all-empty"),
+        "day": ("date", "date"),
+        "gone": ("leave-out", "chosen"),
+    }
+    assert all("states" not in f for f in c.report["columns"] if not f["learn"])
+    text = owndata.render_check(c.report)
+    assert "| T | code | leave out | no | Looks like an identifier: every row has a different value. |" in text
+
+
+def test_the_columns_are_judged_on_the_rows_that_are_kept(tmp_path):
+    """``v`` is only in the row that goes, so among the kept rows ``x`` has one value."""
+    a = ["id,p,x,y", "1,1,u,a", "2,2,u,b", "3,1,u,a", "4,9,v,b"]
+    src = folder(tmp_path, {"P": ["id,z", "1,a", "2,b", "3,a"], "A": a}, [("A", "p", "P")])
+    f = facts(check_data(src).report)["A", "x"]
+    assert (f["reason"], f["rows"], f["learn"]) == ("one-value", 3, False)
+
+
+def test_the_starting_order_is_referenced_tables_first_and_then_the_file(tmp_path):
+    ab = {"b": "xy" * 4, "a": "xxyy" * 2}
+    child = ["id,z,m,c"] + [f"{i},{i},{i},{'pq'[i % 2]}" for i in range(8)]
+    tables = {"Child": child, "Zoo": lines(**ab), "Mid": lines(**ab)}
+    src = folder(tmp_path, tables, [("Child", "z", "Zoo"), ("Child", "m", "Mid")])
+    c = check_data(src)
+    assert c.loaded.order == ["Zoo.b", "Zoo.a", "Mid.b", "Mid.a", "Child.c"]
+    assert [f"{f['table']}.{f['column']}" for f in c.report["columns"] if f["learn"]] == c.loaded.order
+    # The evaluation's rule stays: by name
+    import_database(src, tmp_path / "eval")
+    assert read_dataset(tmp_path / "eval")[1] == ["Mid.b", "Mid.a", "Zoo.b", "Zoo.a", "Child.c"]
+
+
+def test_the_users_own_order_is_the_order_of_the_columns(tmp_path):
+    order = ["T.z", "T.x"]
+    src = folder(tmp_path, {"T": lines(x="ab" * 4, same="s" * 8, z="aabb" * 2)}, order=order)
+    shown = [f["column"] for f in check_data(src).report["columns"]]
+    assert shown == ["id", "z", "same", "x"]
+
+
+@pytest.mark.parametrize("name", ["uw-cse-like", "financial-like", "hepatitis-like", "mutagenesis-like"])
+def test_the_facts_are_what_the_learner_reads(name, tmp_path):
+    """The states, their number and their rows, against the files that ``learn`` reads."""
+    no_key = [p for p in check_data(FIXTURES / name).report["problems"] if p["problem"] == "no-key"]
+    choices = tmp_path / "choices.json"
+    settled = [pick("no-key", p["table"], p["columns"], "leave-table-out") for p in no_key]
+    choices.write_text(json.dumps({"v": 1, "choices": settled}))
+    check_to_folder(FIXTURES / name, tmp_path / "run", choices)
+    data = tmp_path / "run" / "data"
+    schema, order, _, values = read_dataset(data)
+    labels = json.loads((data / "labels.json").read_text())
+    learned = [c for c in json.loads((tmp_path / "run" / "check.json").read_text())["columns"] if c["learn"]]
+    assert [f"{c['table']}.{c['column']}" for c in learned] == list(order) and learned
+    sizes = {a.name: a.r for a in schema.attrs}
+    for c in learned:
+        t = f"{c['table']}.{c['column']}"
+        assert [s["state"] for s in c["states"]] == labels[t] and len(labels[t]) == sizes[t]
+        assert [s["rows"] for s in c["states"]] == [int((values[t] == i).sum()) for i in range(sizes[t])]
+
+
+def test_with_hidden_rows_the_groups_and_the_kept_values_come_from_the_learning_rows(tmp_path):
+    n = 40
+    names = ["abcde"[i % 5] for i in range(20)] + ["fghij"[i % 5] for i in range(20)]
+    db = owndata.read_source(folder(tmp_path, {"T": lines(size=range(n), name=names)})).db
+    ld = preprocess(db, MAIN, {"T": np.arange(n) < 20})
+    size, name = (f for f in owndata.column_facts(ld, db) if f["learn"])
+    assert size["cuts"][-1] < 20 and size["states"][-1]["rows"] > 20
+    assert [s["state"] for s in name["states"]] == [*"abcde", "other"] and name["other"]["rows"] == 20
+
+
+def test_there_are_no_column_facts_before_everything_is_settled(tmp_path):
+    src = folder(tmp_path, {"T": ["id,x", "1,a", "1,b"]})
+    assert check_data(src).report["columns"] == []
+
+
+def test_a_link_to_a_table_that_is_left_out_is_still_called_a_link(tmp_path):
+    a = ["id,p,x"] + [f"{i},{i % 2},{'uv'[i % 2]}" for i in range(4)]
+    src = folder(tmp_path, {"P": ["id,z", "1,a", "1,b"], "A": a}, [("A", "p", "P")])
+    f = facts(check_data(src, [pick("no-key", "P", [], "leave-table-out")]).report)
+    assert {k: v["reason"] for k, v in f.items()} == {("A", "id"): "key", ("A", "p"): "link", ("A", "x"): "values"}
+
+
+def test_a_large_cut_point_is_written_in_full_and_an_endless_one_is_still_json(tmp_path):
+    src = folder(tmp_path, {"T": lines(pay=[i * 500_000 for i in range(1, 11)], far=[*range(1, 6), *["inf"] * 5])})
+    r = check_data(src).report
+    assert facts(r)["T", "pay"]["treat"] == "number"
+    assert "up to 2,000,000" in owndata.column_text(facts(r)["T", "pay"])
+    json.dumps(r, allow_nan=False)
 
 
 # --- files that can't be read

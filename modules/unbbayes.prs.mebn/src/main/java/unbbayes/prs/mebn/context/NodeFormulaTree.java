@@ -6,6 +6,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
+import unbbayes.prs.Node;
 import unbbayes.prs.mebn.OrdinaryVariable;
 import unbbayes.prs.mebn.ResidentNodePointer;
 
@@ -67,6 +68,29 @@ public class NodeFormulaTree{
 		}
 		
 		return set; 
+	}
+	
+	/**
+	 * The resident nodes and the ordinary variables that this formula names, the arguments of the resident nodes too, in the
+	 * order of the formula. A model can be saved only while it has them all (#3242).
+	 */
+	public List<Node> getNamedNodes() {
+		List<Node> named = new ArrayList<Node>();
+		if (nodeVariable instanceof ResidentNodePointer) {
+			ResidentNodePointer pointer = (ResidentNodePointer) nodeVariable;
+			named.add(pointer.getResidentNode());
+			for (OrdinaryVariable argument : pointer.getOrdinaryVariableArray()) {
+				if (argument != null) {
+					named.add(argument);
+				}
+			}
+		} else if (nodeVariable instanceof OrdinaryVariable && subType == EnumSubType.OVARIABLE) {
+			named.add((OrdinaryVariable) nodeVariable);
+		}
+		for (NodeFormulaTree child : children) {
+			named.addAll(child.getNamedNodes());
+		}
+		return named;
 	}
 	
 	/**

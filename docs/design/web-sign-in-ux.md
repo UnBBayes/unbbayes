@@ -1,7 +1,7 @@
 # Web sign-in: the screens
 
 **Status:** In review — **Issues:** #1347 (sign-in), #1348 (guests and limits), #1349 (my networks,
-claiming), #1341 (privacy notice), #1352 (tokens page) — **Updated:** 2026-12-14
+claiming), #1341 (privacy notice), #1352 (tokens page) — **Updated:** 2026-12-23
 
 A UX spec by the Org · Product designer. The web login ADR ([web-login.md](web-login.md), #1346) decides
 the mechanics: providers, sessions, guest limits, roles and the privacy rules. This page decides
@@ -113,6 +113,8 @@ that names the limit.
 | Share | `Sign in to share this network with links and roles.` |
 | API tokens, MCP, the Assistant | `Sign in to use {feature}.` |
 
+- **The numbers are the server's** (#1348): the words above show the design's, and the editor fills in what
+  `GET /api/account` says, for example 1000 nodes and 5 MB for an account today.
 - **The work is never lost.** The action that failed is undone cleanly: the node isn't added, the
   file isn't imported. The user's network stays as it was.
 - **The 4th network:** the dialog also has a secondary button, `Open my networks`, so the guest can
@@ -244,7 +246,8 @@ Sections, top to bottom:
    - `Link {provider}` for the others (a CSRF `POST`, ADR §1).
    - The line above: `Link a second method. If you lose access to one, the other still signs you
      in; we can't recover accounts any other way.`
-3. **Sessions:** `Sign out everywhere`.
+3. **Sessions:** what signing out ends and what it doesn't (the words are below), then the button
+   `Sign out everywhere`.
 4. **Your data:** `Download my data` (JSON plus each network as `.net`).
 5. **Delete account,** at the bottom, as a danger button. It leads through three steps:
    - export (pre-ticked `Download my data first`);
@@ -252,6 +255,19 @@ Sections, top to bottom:
    - type your display name to confirm.
 
    The final line: `Your account is deleted now and purged in 7 days. This can't be undone.`
+
+**The words of Sessions** (#3335). Signing out ends no linked sign-in method and no API token, so scripts
+don't stop. Someone who presses the button because another person got in must know that, and must read it
+first: the button ends this session too and leaves the page.
+
+| | English | Português |
+|---|---|---|
+| First paragraph | `Sign out this browser and every other one that is signed in to your account.` | `Sair deste navegador e de todos os outros em que sua conta está aberta.` |
+| Second paragraph | `If you think someone else got in, first check the sign-in methods above and unlink any you don't recognise: a linked method still works after signing out.` | `Se você acha que outra pessoa entrou, confira antes as formas de entrar acima e desvincule as que não reconhece: uma forma vinculada continua funcionando depois de sair.` |
+| Right after it, in the same paragraph | `API tokens still work too: check your [API tokens] and revoke any you don't recognise.` | `Os tokens de API também continuam funcionando: confira seus [tokens de API] e revogue os que não reconhece.` |
+
+The words in brackets are a link to `/account/tokens` (§10), in the same tab, without the brackets. The
+sentence always shows, also for an account without tokens.
 
 ## 10. API tokens (`/account/tokens`, #1352)
 
@@ -264,8 +280,12 @@ Sections, top to bottom:
   ```
   Copy your token now. You won't see it again.
   [ ubb_pat_…  ] [Copy]
-  Use it in Python: unbbayes.login() — never paste it into a notebook file.
+  In Python, set it as the environment variable UNBBAYES_TOKEN. Never paste it into a notebook file.
   ```
+
+  In Portuguese, the last line is `No Python, defina-o como a variável de ambiente UNBBAYES_TOKEN. Nunca
+  o cole em um arquivo de notebook.` The Python client reads that variable; it has no
+  `unbbayes.login()` yet (#3335).
 
 - **Empty state:** `No tokens. Create one to use UnBBayes from Python or scripts.`
 

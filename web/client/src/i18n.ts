@@ -1,6 +1,7 @@
 // User-visible strings in English and Portuguese (AGENTS.md rule 7). Every UI text goes here.
 
 import { accountMessages, type AccountMessages } from './account/messages';
+import { tokenMessages, type TokenMessages } from './account/tokenMessages';
 
 export type Locale = 'en' | 'pt';
 
@@ -8,6 +9,8 @@ export type Locale = 'en' | 'pt';
 export interface Messages {
   /** The sign-in screens and the account page (#1347). */
   account: AccountMessages;
+  /** The API tokens page (#1352). */
+  tokens: TokenMessages;
   title: string;
   subtitle: string;
   checking: string;
@@ -345,7 +348,8 @@ export interface Messages {
   newNetwork: string;
   newNetworkName: string;
   openFile: string;
-  openFileHint: string;
+  /** `size` is the largest file the visitor may import, already written out ("5 MB"). */
+  openFileHint: (size: string) => string;
   working: string;
   unsupportedFile: (name: string) => string;
   fileTooLarge: string;
@@ -457,6 +461,7 @@ function formatProbability(p: number, locale: Locale): string {
 const messages: Record<Locale, Messages> = {
   en: {
     account: accountMessages.en,
+    tokens: tokenMessages.en,
     title: 'UnBBayes',
     subtitle: 'Bayesian networks in the browser',
     checking: 'Connecting to the service…',
@@ -792,7 +797,7 @@ const messages: Record<Locale, Messages> = {
     newNetwork: 'New network',
     newNetworkName: 'Untitled',
     openFile: 'Open a file…',
-    openFileHint: 'Opens a .net (Hugin), .dne (Netica) or .xml (XMLBIF) file of up to 5 MB as a new network.',
+    openFileHint: (size) => `Opens a .net (Hugin), .dne (Netica) or .xml (XMLBIF) file of up to ${size} as a new network.`,
     working: 'Working…',
     unsupportedFile: (name: string) => `${name} is not a .net, .net.gz, .dne or .xml file.`,
     fileTooLarge: 'The file is too large: the service takes files of up to 5 MB.',
@@ -875,6 +880,7 @@ const messages: Record<Locale, Messages> = {
   },
   pt: {
     account: accountMessages.pt,
+    tokens: tokenMessages.pt,
     title: 'UnBBayes',
     subtitle: 'Redes bayesianas no navegador',
     checking: 'Conectando ao serviço…',
@@ -1211,7 +1217,7 @@ const messages: Record<Locale, Messages> = {
     // create_network takes the same names as rename_network (#1296), so the default can have a space and an accent
     newNetworkName: 'Sem título',
     openFile: 'Abrir um arquivo…',
-    openFileHint: 'Abre um arquivo .net (Hugin), .dne (Netica) ou .xml (XMLBIF) de até 5 MB como uma nova rede.',
+    openFileHint: (size) => `Abre um arquivo .net (Hugin), .dne (Netica) ou .xml (XMLBIF) de até ${size} como uma nova rede.`,
     working: 'Processando…',
     unsupportedFile: (name: string) => `${name} não é um arquivo .net, .net.gz, .dne ou .xml.`,
     fileTooLarge: 'O arquivo é grande demais: o serviço aceita arquivos de até 5 MB.',

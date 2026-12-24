@@ -12,6 +12,8 @@ export interface StartDeps {
   go: (networkId: string) => void;
   /** Tells the user something that cannot wait for the next page (default: window.alert). */
   warn: (message: string) => void;
+  /** Shows a refusal that has a dialog or toast of its own (#1348); false if it has none. */
+  refused?: (error: unknown) => boolean;
 }
 
 export const defaultStartDeps: StartDeps = {
@@ -20,8 +22,11 @@ export const defaultStartDeps: StartDeps = {
   warn: (message) => window.alert(message),
 };
 
-/** Why a start action failed, in the user's words. */
-function explain(error: unknown, messages: Messages): string {
+/** Why a start action failed, in the user's words; null if that is shown already. */
+function explain(error: unknown, messages: Messages, deps: StartDeps): string | null {
+  if (deps.refused?.(error)) {
+    return null;
+  }
   if (error instanceof ServiceError) {
     return explainServiceError(error, messages);
   }
@@ -31,14 +36,14 @@ function explain(error: unknown, messages: Messages): string {
 /**
  * Starts a new, empty network and goes to it.
  *
- * @returns null on success, else the message to show
+ * @returns the message to show; null on success, or if the refusal is shown already
  */
 export async function startNew(messages: Messages, deps: StartDeps): Promise<string | null> {
   try {
     deps.go((await createNetwork(messages.newNetworkName, deps.fetcher)).id);
     return null;
   } catch (error) {
-    return explain(error, messages);
+    return explain(error, messages, deps);
   }
 }
 
@@ -46,7 +51,7 @@ export async function startNew(messages: Messages, deps: StartDeps): Promise<str
  * Reads a .net, .net.gz, .dne or .xml file into a new network and goes to it. The reader's warnings,
  * if any, are shown first, since the next page would lose them.
  *
- * @returns null on success, else the message to show
+ * @returns the message to show; null on success, or if the refusal is shown already
  */
 export async function startFromFile(file: File, messages: Messages, deps: StartDeps): Promise<string | null> {
   if (!IMPORT_EXTENSIONS.some((ext) => file.name.toLowerCase().endsWith(ext))) {
@@ -61,7 +66,7 @@ export async function startFromFile(file: File, messages: Messages, deps: StartD
     deps.go(network.id);
     return null;
   } catch (error) {
-    return explain(error, messages);
+    return explain(error, messages, deps);
   }
 }
 
