@@ -86,6 +86,9 @@ public class JunctionTree implements java.io.Serializable, IJunctionTree {
 	/** True while the network itself propagates; see {@link #changedOutside}. */
 	private boolean networkPropagates;
 
+	/** True if the tables are the ones that {@link LogPropagation} wrote after the last propagation. */
+	private boolean repeated;
+
 	/** The logarithm of the total of all propagations since the compiled tables were put back. */
 	private double logSinceCompiled;
 
@@ -308,6 +311,7 @@ public class JunctionTree implements java.io.Serializable, IJunctionTree {
 	public void consistency(Clique rootClique, boolean isToContinueOnEmptySep) throws Exception {
 		if (!networkPropagates) {
 			changedOutside = true;
+			repeated = false;
 			for (Clique clique : cliques) {
 				clique.smallestCell = 0;
 			}
@@ -467,6 +471,7 @@ public class JunctionTree implements java.io.Serializable, IJunctionTree {
 	 */
 	boolean finishPropagation(SingleEntityNetwork network, boolean failed) {
 		networkPropagates = false;
+		repeated = false;
 		if (!holdsProbabilities()) {
 			return !failed;
 		}
@@ -497,6 +502,7 @@ public class JunctionTree implements java.io.Serializable, IJunctionTree {
 		}
 		// the tables are floats again: cells may have lost digits in them, so the next propagation can't start there
 		lostDigits = true;
+		repeated = true;
 		logSinceCompiled = all;
 		logForLimit = logForLimitAtCopy + all;
 		// the total is the one of this propagation alone, as in float
@@ -552,6 +558,12 @@ public class JunctionTree implements java.io.Serializable, IJunctionTree {
 			clique.smallestCopiedCell = 0;
 		}
 		logSinceCompiled = 0;
+		if (repeated) {
+			// The second pass wrote these tables: what is lost in them is below 1.2e-38 of the answer with the findings in
+			// them, as after compiling. So only the findings from now on count for the limit.
+			logForLimitAtCopy = 0;
+			return;
+		}
 		// cells that lose digits from now on are compared with the total from now on, but earlier ones with all of it
 		logForLimitAtCopy = lostDigits ? Math.min(0, logForLimit - logOfLargeValues) : Math.min(0, logForLimit);
 	}
@@ -909,6 +921,7 @@ public class JunctionTree implements java.io.Serializable, IJunctionTree {
 			restoreTableData();						
 		}
 		lostDigits = false;
+		repeated = false;
 		changedOutside = false;
 		logSinceCompiled = 0;
 		logForLimit = logForLimitAtCopy;

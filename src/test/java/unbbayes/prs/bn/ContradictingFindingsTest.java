@@ -12,6 +12,7 @@ import java.util.Random;
 import org.junit.Test;
 
 import unbbayes.prs.Edge;
+import unbbayes.prs.INode;
 import unbbayes.prs.Node;
 import unbbayes.prs.id.DecisionNode;
 import unbbayes.prs.id.UtilityNode;
@@ -530,5 +531,40 @@ public class ContradictingFindingsTest {
 		algorithm.propagate();
 		JunctionTreeAlgorithm.checkEvidence(algorithm);
 		assertRoot("fewer findings", few, algorithm);
+	}
+
+	/**
+	 * Findings that are made permanent go into the compiled tables, and the total starts again. The second pass wrote these
+	 * tables, so later findings get an answer, and aren't refused because the permanent ones together were improbable.
+	 */
+	@Test
+	public void findingsAfterPermanentOnesThatContradictEachOther() throws Exception {
+		for (int each : new int[] { 15, 40 }) {
+			double[][] children = new double[3 * each + 2][3];
+			double[] logs = { Math.log(.2f), Math.log(.3f), Math.log(.5f) };
+			for (int i = 0; i < children.length; i++) {
+				for (int s = 0; s < 3; s++) {
+					children[i][s] = s == (i < 3 * each ? i / each : 1) ? .98 : .01;	// the last two are for state 1
+				}
+			}
+			JunctionTreeAlgorithm algorithm = compiledStar(new double[] { .2, .3, .5 }, children);
+			java.util.Map<INode, List<Float>> permanent = new java.util.HashMap<INode, List<Float>>();
+			for (int i = 0; i < 3 * each; i++) {
+				permanent.put(node(algorithm, "R" + i), java.util.Arrays.asList(1f, 0f));
+				for (int s = 0; s < 3; s++) {
+					logs[s] += Math.log((float) children[i][s]);
+				}
+			}
+			algorithm.setAsPermanentEvidence(permanent, false);
+			for (int i = 3 * each; i < children.length; i++) {
+				node(algorithm, "R" + i).addFinding(0);
+				for (int s = 0; s < 3; s++) {
+					logs[s] += Math.log((float) children[i][s]);
+				}
+				algorithm.propagate();
+				JunctionTreeAlgorithm.checkEvidence(algorithm);
+				assertRoot(each + " permanent findings for each state, then finding " + i, logs, algorithm);
+			}
+		}
 	}
 }
