@@ -15,6 +15,7 @@ Number	Request ID	Summary
 3	3055		A model given by its file name alone, with no folder, opens: HeadlessMebnCli --model model.ubf, HeadlessMebn.load(new File("model.ubf"), ...) or UbfIO. It failed with a NullPointerException (LOAD_FAILED), and only ./model.ubf or a full path worked.
 4	2951		In an LPD script, a state or variable that starts with a lowercase "i" is no longer taken for an "if" when it comes after a comma, and an "IF" in capitals after a comma is. So [ possible = .6, impossible = .4 ] compiles, as it already did with the states in the other order.
 5	3047		Saving a model as X.ubf also writes X.owl and X.repository, and saving it as X.owl also writes X.repository. If one of these files is already there, UnBBayes 4.52.0 asks before it replaces it; those beside the chosen file used to be replaced without a question. With an older UnBBayes nothing changes. For plug-ins: getFilesWritten(File, Graph) of UbfIO and PrOwlIO.
+6	2617		Comparing two entities or states whose names aren't numbers is faster, so a query with many findings is too. The order is the same.
 
 NOTES
 - The LPD compiler reads scripts with the new parser (2602). Every script that compiled before gives the same table. A script with several errors may name another one first, because all of the script is read before its names are checked. For a developer: the methods of Compiler that read the script one character at a time (such as scan, match, bExpression and getMemento) are gone; LpdParser gives the script as a tree. An error's getIndex() is now its exact place in the script.
