@@ -21,6 +21,7 @@ import java.util.concurrent.ThreadFactory;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 
+import unbbayes.io.exception.UBIOException;
 import unbbayes.io.mebn.UbfIO;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.Clique;
@@ -35,6 +36,8 @@ import unbbayes.prs.mebn.entity.Entity;
 import unbbayes.prs.mebn.entity.ObjectEntity;
 import unbbayes.prs.mebn.entity.ObjectEntityInstance;
 import unbbayes.prs.mebn.entity.StateLink;
+import unbbayes.prs.mebn.kb.FindingsFile;
+import unbbayes.prs.mebn.kb.FindingsLoad;
 import unbbayes.prs.mebn.kb.KnowledgeBase;
 import unbbayes.prs.mebn.kb.powerloom.PowerLoomKB;
 import unbbayes.prs.mebn.ssbn.exception.SSBNNodeGeneralException;
@@ -317,6 +320,8 @@ public final class HeadlessMebn {
 		private final String findingsSha256;
 		private SortedMap<String, NodeTable> nodeTables = Collections.unmodifiableSortedMap(new TreeMap<String, NodeTable>());
 
+		private List<String> knowledgeBaseProblems = Collections.emptyList();
+
 		Result(List<Answer> answers, boolean pruningRan, boolean doublePosterior, int ssbnNodes, int helperNodes, int largestClique,
 				long largestCliqueCells, long totalCells, Model model, String findingsSha256) {
 			this.answers = Collections.unmodifiableList(answers);
@@ -364,6 +369,14 @@ public final class HeadlessMebn {
 		/** @return whether each answer also carries a double-precision posterior ({@link Options#doublePosterior(boolean)}) */
 		public boolean isDoublePosterior() {
 			return doublePosterior;
+		}
+
+		/**
+		 * @return what the PowerLoom file has that isn't in the answers as the file says it, one line each with the reason; empty if
+		 *         everything was used (#3388)
+		 */
+		public List<String> getKnowledgeBaseProblems() {
+			return knowledgeBaseProblems;
 		}
 
 		/** @return the number of nodes of the SSBN, without the {@link #getHelperNodes() helper nodes} */
@@ -465,7 +478,15 @@ public final class HeadlessMebn {
 				}
 				sb.append('}');
 			}
-			return sb.append("]}").toString();
+			sb.append(']');
+			if (!knowledgeBaseProblems.isEmpty()) {
+				sb.append(",\"knowledgeBaseProblems\":[");
+				for (int i = 0; i < knowledgeBaseProblems.size(); i++) {
+					sb.append(i > 0 ? "," : "").append(quote(knowledgeBaseProblems.get(i)));
+				}
+				sb.append(']');
+			}
+			return sb.append('}').toString();
 		}
 
 		private static String quote(String s) {
@@ -769,6 +790,35 @@ public final class HeadlessMebn {
 		}
 	}
 
+	/**
+	 * Loads the PowerLoom file into the model and the knowledge base.
+	 *
+	 * @param problems gets the lines that couldn't be used, with their reasons (#3388)
+	 * @throws HeadlessMebnException if the file stops making sense, says something else than the model, or can't be read
+	 */
+	private static void loadFile(MultiEntityBayesianNetwork mebn, KnowledgeBase kb, File file, List<String> problems)
+			throws HeadlessMebnException, UBIOException {
+		FindingsLoad load;
+		try {
+			load = FindingsLoad.read(mebn, kb, file);
+		} catch (FindingsFile.UnreadableException e) {
+			throw new HeadlessMebnException(ErrorCode.BAD_INPUT, e.getMessage(), e);
+		}
+		if (!load.getUnread().isEmpty()) {
+			throw new HeadlessMebnException(ErrorCode.SSBN_FAILED, "The findings of these nodes couldn't be read: " + load.getUnread());
+		}
+		if (!load.getDifferences().isEmpty()) {
+			// a call can't be asked which values win, so it doesn't choose in silence
+			throw new HeadlessMebnException(ErrorCode.BAD_INPUT, file.getName() + " has another value than the model: "
+					+ load.getDifferences());
+		}
+		load.apply(null);
+		for (FindingsLoad.Problem problem : load.getProblems()) {
+			problems.add(problem.getLines().isEmpty() ? problem.toString() : "Line "
+					+ problem.getLines().toString().replaceAll("[\\[\\]]", "") + ": " + problem);
+		}
+	}
+
 	/** The call itself, without a time limit. */
 	private static Result run(Model model, Map<String, List<String>> entities, List<Finding> findings, List<Question> questions,
 			Options opt) throws HeadlessMebnException {
@@ -838,16 +888,16 @@ public final class HeadlessMebn {
 					}
 				}
 				checkEveryNodeHasStates(mebn);
-				kb = service.fillKnowledgeBase(mebn, PowerLoomKB.getNewInstanceKB());
-				if (model.knowledgeBaseFile != null) {
-					kb.loadModule(model.knowledgeBaseFile, true);
-					// As the GUI does after loading a findings file (MEBNController.loadFindingsFile): copy the file's findings
-					// onto the resident nodes, which is where the generator reads evidence. Without it a fact of the file such as
-					// StarshipClass(ST1) = Freighter never reaches the SSBN (#2406 review). What it adds is taken off in finally.
+				kb = PowerLoomKB.getNewInstanceKB();
+				List<String> problems = new ArrayList<String>();
+				if (model.knowledgeBaseFile == null) {
+					service.fillKnowledgeBase(mebn, kb);
+				} else {
+					// The file's findings go onto the resident nodes, which is where the generator reads evidence, as the editors do. Without
+					// it a fact of the file such as StarshipClass(ST1) = Freighter never reaches the SSBN (#2406 review). What it adds is
+					// taken off in finally. The knowledge base keeps what was read: the model of a call has no findings of its own.
 					snapshot = new ModelSnapshot(mebn);
-					for (ResidentNode resident : mebn.getDomainResidentNodes()) {
-						kb.fillFindings(resident);
-					}
+					loadFile(mebn, kb, model.knowledgeBaseFile, problems);
 				}
 				// an entity the question names must exist, in the model or in the PowerLoom facts: no silent empty answer
 				for (Question q : questions) {
@@ -863,7 +913,9 @@ public final class HeadlessMebn {
 					kb.insertRandomVariableFinding(f);
 				}
 				SSBN ssbn = service.generateSSBN(queries, kb, newGenerator(opt.prune, opt.maxCells));
-				return answers(ssbn, questions, opt, model, findingsHash);
+				Result result = answers(ssbn, questions, opt, model, findingsHash);
+				result.knowledgeBaseProblems = Collections.unmodifiableList(problems);
+				return result;
 			} catch (HeadlessMebnException e) {
 				throw e;
 			} catch (Exception e) {

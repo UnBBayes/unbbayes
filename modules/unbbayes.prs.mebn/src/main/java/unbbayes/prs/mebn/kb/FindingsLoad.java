@@ -1,0 +1,621 @@
+package unbbayes.prs.mebn.kb;
+
+import java.io.File;
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.IdentityHashMap;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+
+import unbbayes.io.exception.UBIOException;
+import unbbayes.prs.mebn.IResidentNode;
+import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
+import unbbayes.prs.mebn.OrdinaryVariable;
+import unbbayes.prs.mebn.RandomVariableFinding;
+import unbbayes.prs.mebn.ResidentNode;
+import unbbayes.prs.mebn.entity.BooleanStatesEntityContainer;
+import unbbayes.prs.mebn.entity.Entity;
+import unbbayes.prs.mebn.entity.ObjectEntity;
+import unbbayes.prs.mebn.entity.ObjectEntityContainer;
+import unbbayes.prs.mebn.entity.ObjectEntityInstance;
+import unbbayes.prs.mebn.entity.ObjectEntityInstanceOrdereable;
+import unbbayes.prs.mebn.kb.FindingsFile.Statement;
+import unbbayes.prs.mebn.ssbn.MEBNQueryService;
+import unbbayes.util.Debug;
+
+/**
+ * Loads findings in two steps, so that nothing is left out and no value is replaced without a word (#3388).
+ * <ol>
+ * <li>{@link #read(MultiEntityBayesianNetwork, KnowledgeBase, File)} reads them by themselves, without the model's own
+ * findings. The model stays as it was.</li>
+ * <li>{@link #getDifferences()} are the findings that have another value in the model. {@link #apply(Choice)} puts what was read
+ * into the model; with differences, the caller has to say which values win. Without this call nothing is loaded.</li>
+ * </ol>
+ * {@link #getProblems()} says what couldn't be used, and why.
+ * <p>
+ * PowerLoom is one engine for the whole program: the caller holds {@link unbbayes.prs.mebn.ssbn.EngineLock} during the first step.
+ * The model must not change between the two steps.
+ */
+public final class FindingsLoad {
+
+	/** Which value wins where the model has another one. */
+	public enum Choice {
+		/** The model's. */
+		KEEP,
+		/** The one that was read. */
+		REPLACE
+	}
+
+	/** Why a line isn't in the model as the file has it. */
+	public enum Reason {
+		/** The value isn't one of the node's states. No details. */
+		NOT_A_STATE,
+		/** An entity is of another type. Details: the entity, the type it should have. */
+		WRONG_TYPE,
+		/** The model has no such node. Details: the node. */
+		NO_NODE,
+		/** Details: the node, how many arguments it takes, how many the line has. */
+		ARGUMENTS,
+		/** The file has two values for the same entities, so neither is used. No details. */
+		TWO_VALUES,
+		/** The knowledge base refused the line. Details: the value. */
+		REFUSED,
+		/** Not left out: an entity that no line declares was added. Details: the entity. */
+		NOT_DECLARED
+	}
+
+	/** Something in the file that isn't in the model as it stands there. */
+	public static final class Problem {
+
+		private final Reason reason;
+		private final List<Integer> lines;
+		private final String observation;
+		private final List<String> details;
+
+		Problem(Reason reason, List<Integer> lines, String observation, String... details) {
+			this.reason = reason;
+			this.lines = lines;
+			this.observation = observation;
+			this.details = Arrays.asList(details);
+		}
+
+		public Reason getReason() {
+			return reason;
+		}
+
+		/** @return the lines of the file, from 1; empty if the knowledge base has none */
+		public List<Integer> getLines() {
+			return lines;
+		}
+
+		/** @return what the line says, such as "StarshipClass(ST1) = TUGBOAT", without the value if there are two */
+		public String getObservation() {
+			return observation;
+		}
+
+		/** @return the words that belong to the reason; see {@link Reason} */
+		public List<String> getDetails() {
+			return details;
+		}
+
+		/** @return whether the line was left out; false for an entity that was added */
+		public boolean isLeftOut() {
+			return reason != Reason.NOT_DECLARED;
+		}
+
+		/** @return the problem in English, for a program without a window */
+		@Override
+		public String toString() {
+			switch (reason) {
+			case NOT_A_STATE:
+				return observation + ": not one of its states";
+			case WRONG_TYPE:
+				return observation + ": " + details.get(0) + " isn't a " + details.get(1);
+			case NO_NODE:
+				return observation + ": this model has no node " + details.get(0);
+			case ARGUMENTS:
+				return observation + ": " + details.get(0) + " takes " + details.get(1) + ("1".equals(details.get(1)) ? " argument" : " arguments")
+						+ ", not " + details.get(2);
+			case TWO_VALUES:
+				return observation + ": the file has two values for it";
+			case REFUSED:
+				return observation + ": the knowledge base can't store the value " + details.get(0);
+			default:
+				return details.get(0) + " was added: no line declares it";
+			}
+		}
+	}
+
+	/** An observation that has another value in the model. */
+	public static final class Difference {
+
+		private final List<RandomVariableFinding> here;
+		private final RandomVariableFinding read;
+
+		Difference(List<RandomVariableFinding> here, RandomVariableFinding read) {
+			this.here = here;
+			this.read = read;
+		}
+
+		/** @return the model's; it can be uncertain evidence */
+		public RandomVariableFinding getHere() {
+			return here.get(0);
+		}
+
+		/** @return the one that was read */
+		public RandomVariableFinding getRead() {
+			return read;
+		}
+
+		@Override
+		public String toString() {
+			return getHere() + " here, " + read.getState() + " in the file";
+		}
+	}
+
+	/** The findings, the entities and their order in a model, to put them back. */
+	private static final class Content {
+
+		private final MultiEntityBayesianNetwork model;
+		private final Map<ResidentNode, List<RandomVariableFinding>> findings =
+				new IdentityHashMap<ResidentNode, List<RandomVariableFinding>>();
+		private final List<ObjectEntityInstance> instances;
+		private final Map<ObjectEntity, List<ObjectEntityInstance>> byType =
+				new IdentityHashMap<ObjectEntity, List<ObjectEntityInstance>>();
+		private final Map<ObjectEntityInstanceOrdereable, ObjectEntityInstanceOrdereable[]> neighbours =
+				new IdentityHashMap<ObjectEntityInstanceOrdereable, ObjectEntityInstanceOrdereable[]>();
+		private final Set<String> names;
+
+		Content(MultiEntityBayesianNetwork model) {
+			this.model = model;
+			for (ResidentNode node : model.getDomainResidentNodes()) {
+				findings.put(node, new ArrayList<RandomVariableFinding>(node.getRandomVariableFindingList()));
+			}
+			ObjectEntityContainer container = model.getObjectEntityContainer();
+			instances = new ArrayList<ObjectEntityInstance>(container.getListEntityInstances());
+			for (ObjectEntity type : container.getListEntity()) {
+				byType.put(type, new ArrayList<ObjectEntityInstance>(type.getInstanceList()));
+				for (ObjectEntityInstance instance : type.getInstanceList()) {
+					if (instance instanceof ObjectEntityInstanceOrdereable) {
+						ObjectEntityInstanceOrdereable ordered = (ObjectEntityInstanceOrdereable) instance;
+						neighbours.put(ordered, new ObjectEntityInstanceOrdereable[] {ordered.getPrev(), ordered.getProc()});
+					}
+				}
+			}
+			names = new HashSet<String>(model.getNamesUsed());
+		}
+
+		void putBack() {
+			for (Map.Entry<ResidentNode, List<RandomVariableFinding>> one : findings.entrySet()) {
+				one.getKey().getRandomVariableFindingList().clear();
+				one.getKey().getRandomVariableFindingList().addAll(one.getValue());
+			}
+			List<ObjectEntityInstance> known = model.getObjectEntityContainer().getListEntityInstances();
+			known.clear();
+			known.addAll(instances);
+			for (Map.Entry<ObjectEntity, List<ObjectEntityInstance>> one : byType.entrySet()) {
+				one.getKey().getInstanceList().clear();
+				one.getKey().getInstanceList().addAll(one.getValue());
+			}
+			for (Map.Entry<ObjectEntityInstanceOrdereable, ObjectEntityInstanceOrdereable[]> one : neighbours.entrySet()) {
+				one.getKey().setPrev(one.getValue()[0]);
+				one.getKey().setProc(one.getValue()[1]);
+			}
+			model.getNamesUsed().clear();
+			model.getNamesUsed().addAll(names);
+		}
+	}
+
+	private final MultiEntityBayesianNetwork model;
+	private final List<Problem> problems = new ArrayList<Problem>();
+	private final List<ResidentNode> unread = new ArrayList<ResidentNode>();
+	private final List<Difference> differences = new ArrayList<Difference>();
+	private final Set<Statement> leftOut = Collections.newSetFromMap(new IdentityHashMap<Statement, Boolean>());
+	/** The observations that are expected after the load, by their node and entities, and the lines that say so. */
+	private final Map<String, List<Statement>> expected = new LinkedHashMap<String, List<Statement>>();
+	private final List<Statement> declarations = new ArrayList<Statement>();
+	/** The types of each entity, by its name in small letters: the model's, then the file's too. */
+	private final Map<String, Set<ObjectEntity>> types = new LinkedHashMap<String, Set<ObjectEntity>>();
+	private Content before, after;
+
+	private FindingsLoad(MultiEntityBayesianNetwork model) {
+		this.model = model;
+	}
+
+	/**
+	 * Reads findings and compares them with the model, which stays as it was.
+	 *
+	 * @param model the model
+	 * @param base  the knowledge base. It is emptied, and keeps what was read; fill it again from the model before the next use if
+	 *              the model had findings
+	 * @param file  the file, or null for a knowledge base that isn't in a file
+	 * @return what was read; call {@link #apply(Choice)} to load it
+	 * @throws FindingsFile.UnreadableException if the file stops making sense
+	 * @throws UBIOException                    if it can't be read
+	 */
+	public static FindingsLoad read(MultiEntityBayesianNetwork model, KnowledgeBase base, File file) throws UBIOException {
+		FindingsLoad load = new FindingsLoad(model);
+		FindingsFile source = file == null ? null : base.readFindings(file);
+		if (source != null) {
+			load.check(source);
+		}
+		load.before = new Content(model);
+		try {
+			load.read(base, file, source);
+			load.after = new Content(model);
+		} finally {
+			load.before.putBack(); // also when it stopped halfway
+		}
+		return load;
+	}
+
+	private void read(KnowledgeBase base, File file, FindingsFile source) throws UBIOException {
+		List<ResidentNode> nodes = model.getDomainResidentNodes();
+		for (ResidentNode node : nodes) {
+			node.cleanRandomVariableFindingList(); // with them, PowerLoom would drop a line that says something else
+		}
+		new MEBNQueryService().fillKnowledgeBase(model, base);
+		if (source == null) {
+			base.loadModule(file, true);
+		} else {
+			loadRest(base, source);
+		}
+		Set<ObjectEntityInstance> declared = Collections.newSetFromMap(new IdentityHashMap<ObjectEntityInstance, Boolean>());
+		declared.addAll(model.getObjectEntityContainer().getListEntityInstances());
+		for (ResidentNode node : nodes) {
+			try {
+				base.fillFindings(node);
+			} catch (RuntimeException e) {
+				Debug.println(FindingsLoad.class, "Could not read the findings of " + node, e);
+				unread.add(node);
+			}
+		}
+		for (ObjectEntityInstance instance : model.getObjectEntityContainer().getListEntityInstances()) {
+			if (!declared.contains(instance) && !types.containsKey(key(instance.getName()))) {
+				notDeclared(instance.getName(), Collections.<Integer>emptyList());
+			}
+		}
+		checkWhatWasRead(nodes);
+	}
+
+	private void loadRest(KnowledgeBase base, FindingsFile source) throws UBIOException {
+		File rest = null;
+		try {
+			rest = File.createTempFile("unbbayes-findings-", ".tmp");
+			source.write(rest, leftOut);
+			base.loadModule(rest, true);
+		} catch (IOException e) {
+			throw new UBIOException(UBIOException.ED_CREATE_FILE, e);
+		} finally {
+			if (rest != null && !rest.delete()) {
+				rest.deleteOnExit();
+			}
+		}
+	}
+
+	private static String key(String name) {
+		return name.toLowerCase(Locale.ROOT); // the model and PowerLoom don't tell capitals apart
+	}
+
+	private static String key(String node, List<String> arguments) {
+		return key(node + "\n" + String.join("\n", arguments));
+	}
+
+	private static List<String> argumentsOf(RandomVariableFinding finding) {
+		List<String> names = new ArrayList<String>();
+		for (ObjectEntityInstance argument : finding.getArguments()) {
+			names.add(String.valueOf(argument == null ? null : argument.getName()));
+		}
+		return names;
+	}
+
+	private static String key(RandomVariableFinding finding) {
+		return key(finding.getNode().getName(), argumentsOf(finding));
+	}
+
+	// the file against the model
+
+	private void check(FindingsFile source) {
+		Map<String, ObjectEntity> labels = new LinkedHashMap<String, ObjectEntity>();
+		for (ObjectEntity type : model.getObjectEntityContainer().getListEntity()) {
+			labels.put(key(type.getType().getName()), type);
+			for (ObjectEntityInstance instance : type.getInstanceList()) {
+				typesOf(instance.getName()).add(type);
+			}
+		}
+		Map<String, ResidentNode> nodes = new LinkedHashMap<String, ResidentNode>();
+		for (ResidentNode node : model.getDomainResidentNodes()) {
+			nodes.put(key(node.getName()), node);
+		}
+		// the entities first: a line can use one that a later line declares
+		List<Statement> observations = new ArrayList<Statement>();
+		for (Statement statement : source.getStatements()) {
+			if (statement.getName() == null) {
+				continue;
+			}
+			ObjectEntity type = labels.get(key(statement.getName()));
+			if (type == null || nodes.containsKey(key(statement.getName()))) {
+				observations.add(statement);
+			} else if (statement.getArguments().size() == 1 && "true".equals(statement.getValue())) {
+				declare(statement, type);
+			}
+		}
+		Map<String, List<Statement>> usable = new LinkedHashMap<String, List<Statement>>();
+		for (Statement statement : observations) {
+			ResidentNode node = nodes.get(key(statement.getName()));
+			Statement read = node == null ? statement : withNodesWords(statement, node);
+			Problem problem = problemOf(read, node);
+			if (problem != null) {
+				leaveOut(problem, statement);
+			} else {
+				usable.computeIfAbsent(key(read.getName(), read.getArguments()), k -> new ArrayList<Statement>()).add(read);
+				if (read != statement) {
+					originals.put(read, statement);
+				}
+			}
+		}
+		for (Map.Entry<String, List<Statement>> one : usable.entrySet()) {
+			List<Statement> lines = one.getValue();
+			Statement first = lines.get(0);
+			if (lines.stream().anyMatch(line -> !line.getValue().equalsIgnoreCase(first.getValue()))) {
+				List<Integer> numbers = new ArrayList<Integer>();
+				for (Statement line : lines) {
+					numbers.add(line.getLine());
+					leftOut.add(originals.getOrDefault(line, line));
+				}
+				problems.add(new Problem(Reason.TWO_VALUES, numbers, withoutValue(first)));
+			} else {
+				expected.put(one.getKey(), lines);
+				useEntities(first, nodes.get(key(first.getName())));
+			}
+		}
+	}
+
+	/** The file's statement for one that was put in the node's words. */
+	private final Map<Statement, Statement> originals = new IdentityHashMap<Statement, Statement>();
+
+	private Set<ObjectEntity> typesOf(String entity) {
+		return types.computeIfAbsent(key(entity), k -> new LinkedHashSet<ObjectEntity>());
+	}
+
+	private void leaveOut(Problem problem, Statement statement) {
+		problems.add(problem);
+		leftOut.add(statement);
+	}
+
+	private static Problem problem(Reason reason, Statement statement, String... details) {
+		return new Problem(reason, Collections.singletonList(statement.getLine()), statement.toString(), details);
+	}
+
+	private static String withoutValue(Statement statement) {
+		return statement.getName() + "(" + String.join(", ", statement.getArguments()) + ")";
+	}
+
+	private void notDeclared(String entity, List<Integer> lines) {
+		problems.add(new Problem(Reason.NOT_DECLARED, lines, entity, entity));
+	}
+
+	private void declare(Statement statement, ObjectEntity type) {
+		String entity = statement.getArguments().get(0);
+		Set<ObjectEntity> known = typesOf(entity);
+		for (ObjectEntity other : known) {
+			if (!isA(other, type) && !isA(type, other)) {
+				leaveOut(new Problem(Reason.WRONG_TYPE, Collections.singletonList(statement.getLine()), entity, entity, type.getName()),
+						statement);
+				return;
+			}
+		}
+		known.add(type);
+		declarations.add(statement);
+	}
+
+	/** @return whether everything of a type is of another type too: they are the same, or it is below it */
+	private boolean isA(ObjectEntity type, ObjectEntity other) {
+		return model.getObjectEntityContainer().getDescendantsAndSelf(other).contains(type);
+	}
+
+	/** Gives the node its own capitals, and takes the value from the end: (STARSHIPCLASS ST1 FREIGHTER) is a function's value. */
+	private static Statement withNodesWords(Statement statement, ResidentNode node) {
+		List<String> arguments = statement.getArguments();
+		String value = statement.getValue();
+		int wanted = node.getArgumentList().size();
+		if (node.getTypeOfStates() != IResidentNode.BOOLEAN_RV_STATES && "true".equals(value) && arguments.size() == wanted + 1) {
+			value = arguments.get(wanted);
+			arguments = arguments.subList(0, wanted);
+		}
+		return new Statement(statement.getLine(), node.getName(), arguments, value);
+	}
+
+	/** @return why a line can't be used; null if it can */
+	private Problem problemOf(Statement statement, ResidentNode node) {
+		if (node == null) {
+			return problem(Reason.NO_NODE, statement, statement.getName());
+		}
+		List<String> arguments = statement.getArguments();
+		int wanted = node.getArgumentList().size();
+		if (arguments.size() != wanted) {
+			return problem(Reason.ARGUMENTS, statement, node.getName(), String.valueOf(wanted), String.valueOf(arguments.size()));
+		}
+		for (int i = 0; i < wanted; i++) {
+			ObjectEntity type = typeOfArgument(node, i);
+			if (!fits(arguments.get(i), type)) {
+				return problem(Reason.WRONG_TYPE, statement, arguments.get(i), type.getName());
+			}
+		}
+		String value = statement.getValue();
+		ObjectEntity type = typeOfValue(node);
+		if (type != null) {
+			return fits(value, type) ? null : problem(Reason.WRONG_TYPE, statement, value, type.getName());
+		}
+		boolean absurd = new BooleanStatesEntityContainer().getAbsurdStateEntity().getName().equalsIgnoreCase(value);
+		return absurd || node.getPossibleValueByName(value) == null ? problem(Reason.NOT_A_STATE, statement) : null;
+	}
+
+	private ObjectEntity typeOfArgument(ResidentNode node, int index) {
+		OrdinaryVariable variable = node.getOrdinaryVariableByIndex(index);
+		return variable == null ? null : model.getObjectEntityContainer().getObjectEntityByType(variable.getValueType());
+	}
+
+	/** @return the type whose entities are the node's values; null if it has states */
+	private static ObjectEntity typeOfValue(ResidentNode node) {
+		if (node.getTypeOfStates() != IResidentNode.OBJECT_ENTITY || node.getPossibleValueLinkList().isEmpty()) {
+			return null;
+		}
+		Entity state = node.getPossibleValueLinkList().get(0).getState();
+		return state instanceof ObjectEntity ? (ObjectEntity) state : null;
+	}
+
+	/** @return whether an entity is of a type, or nothing says what it is */
+	private boolean fits(String entity, ObjectEntity type) {
+		Set<ObjectEntity> known = types.get(key(entity));
+		return type == null || known == null || known.isEmpty() || known.stream().anyMatch(one -> isA(one, type));
+	}
+
+	/** Remembers the entities of a line that is loaded; one that nothing declares is said, because it is often a typing error. */
+	private void useEntities(Statement statement, ResidentNode node) {
+		for (int i = 0; i < statement.getArguments().size(); i++) {
+			useEntity(statement, statement.getArguments().get(i), typeOfArgument(node, i));
+		}
+		ObjectEntity type = typeOfValue(node);
+		if (type != null) {
+			useEntity(statement, statement.getValue(), type);
+		}
+	}
+
+	private void useEntity(Statement statement, String entity, ObjectEntity type) {
+		if (type != null && typesOf(entity).isEmpty()) {
+			typesOf(entity).add(type);
+			notDeclared(entity, Collections.singletonList(statement.getLine()));
+		}
+	}
+
+	// what the knowledge base made of it, against the file and against the model
+
+	private void checkWhatWasRead(List<ResidentNode> nodes) {
+		Map<String, List<RandomVariableFinding>> read = new LinkedHashMap<String, List<RandomVariableFinding>>();
+		for (ResidentNode node : nodes) {
+			for (RandomVariableFinding finding : node.getRandomVariableFindingList()) {
+				read.computeIfAbsent(key(finding), k -> new ArrayList<RandomVariableFinding>()).add(finding);
+			}
+		}
+		// a rule, or a knowledge base without lines, can still give two values
+		for (List<RandomVariableFinding> same : new ArrayList<List<RandomVariableFinding>>(read.values())) {
+			RandomVariableFinding first = same.get(0);
+			if (same.size() > 1) {
+				first.getNode().getRandomVariableFindingList().removeAll(same);
+				read.remove(key(first));
+				List<Statement> lines = expected.remove(key(first));
+				problems.add(new Problem(Reason.TWO_VALUES,
+						lines == null ? Collections.<Integer>emptyList() : Collections.singletonList(lines.get(0).getLine()),
+						first.getNode().getName() + "(" + String.join(", ", argumentsOf(first)) + ")"));
+			}
+		}
+		for (Map.Entry<String, List<Statement>> one : expected.entrySet()) {
+			Statement line = one.getValue().get(0);
+			boolean lost = !read.containsKey(one.getKey());
+			if (lost && unread.stream().noneMatch(node -> node.getName().equals(line.getName()))) {
+				problems.add(problem(Reason.REFUSED, line, line.getValue()));
+			}
+		}
+		for (Statement line : declarations) {
+			String entity = line.getArguments().get(0);
+			if (model.getObjectEntityContainer().getEntityInstanceByName(entity) == null) {
+				problems.add(new Problem(Reason.REFUSED, Collections.singletonList(line.getLine()), entity, entity));
+			}
+		}
+		problems.sort((a, b) -> Integer.compare(firstLine(a), firstLine(b)));
+		for (List<RandomVariableFinding> own : before.findings.values()) {
+			Map<String, List<RandomVariableFinding>> here = new LinkedHashMap<String, List<RandomVariableFinding>>();
+			for (RandomVariableFinding finding : own) {
+				here.computeIfAbsent(key(finding), k -> new ArrayList<RandomVariableFinding>()).add(finding);
+			}
+			for (Map.Entry<String, List<RandomVariableFinding>> one : here.entrySet()) {
+				List<RandomVariableFinding> found = read.get(one.getKey());
+				if (found != null && one.getValue().stream().anyMatch(finding -> !sameValue(finding, found.get(0)))) {
+					differences.add(new Difference(one.getValue(), found.get(0)));
+				}
+			}
+		}
+		differences.sort((a, b) -> key(a.read).compareTo(key(b.read)));
+	}
+
+	private static int firstLine(Problem problem) {
+		return problem.lines.isEmpty() ? Integer.MAX_VALUE : problem.lines.get(0);
+	}
+
+	/** Uncertain evidence is a state of its own, so it is never the same as a plain value. */
+	private static boolean sameValue(RandomVariableFinding one, RandomVariableFinding other) {
+		return one.getState().getName().equalsIgnoreCase(other.getState().getName())
+				&& one.getState().getClass() == other.getState().getClass();
+	}
+
+	/** @return the observations that have another value in the model, by node; empty if none does */
+	public List<Difference> getDifferences() {
+		return Collections.unmodifiableList(differences);
+	}
+
+	/** @return what isn't in the model as the file has it, by line; empty if everything is */
+	public List<Problem> getProblems() {
+		return Collections.unmodifiableList(problems);
+	}
+
+	/** @return the nodes whose findings couldn't be read at all */
+	public List<ResidentNode> getUnread() {
+		return Collections.unmodifiableList(unread);
+	}
+
+	/** @return how many observations were read and can be used, the {@link #getDifferences()} among them */
+	public int countObservations() {
+		return after.findings.values().stream().mapToInt(Collection::size).sum();
+	}
+
+	/** @return whether the model had findings of its own */
+	public boolean hadFindings() {
+		return before.findings.values().stream().anyMatch(own -> !own.isEmpty());
+	}
+
+	/**
+	 * Puts the entities and the observations that were read into the model.
+	 *
+	 * @param choice which values win; null only if there are no {@link #getDifferences()}
+	 * @throws IllegalArgumentException if there are differences and no choice: it is never made in silence
+	 */
+	public void apply(Choice choice) {
+		if (choice == null && !differences.isEmpty()) {
+			throw new IllegalArgumentException("Say which values win: " + differences);
+		}
+		after.putBack();
+		Set<RandomVariableFinding> lost = Collections.newSetFromMap(new IdentityHashMap<RandomVariableFinding, Boolean>());
+		for (Difference difference : differences) {
+			if (choice == Choice.KEEP) {
+				lost.add(difference.read);
+			} else {
+				lost.addAll(difference.here);
+			}
+		}
+		for (Map.Entry<ResidentNode, List<RandomVariableFinding>> one : before.findings.entrySet()) {
+			List<RandomVariableFinding> all = new ArrayList<RandomVariableFinding>(one.getValue());
+			Set<String> here = new HashSet<String>();
+			for (RandomVariableFinding finding : all) {
+				here.add(key(finding));
+			}
+			all.removeIf(lost::contains);
+			for (RandomVariableFinding finding : after.findings.get(one.getKey())) {
+				boolean replaces = differences.stream().anyMatch(difference -> difference.read == finding);
+				if (!lost.contains(finding) && (replaces || !here.contains(key(finding)))) { // else it is here already
+					all.add(finding);
+				}
+			}
+			one.getKey().getRandomVariableFindingList().clear();
+			one.getKey().getRandomVariableFindingList().addAll(all);
+		}
+	}
+}

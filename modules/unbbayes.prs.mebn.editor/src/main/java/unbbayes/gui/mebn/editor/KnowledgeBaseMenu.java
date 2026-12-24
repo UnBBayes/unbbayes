@@ -5,6 +5,7 @@ import java.awt.Cursor;
 import java.awt.Font;
 import java.io.File;
 import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Set;
 import java.util.function.BiFunction;
 
@@ -20,6 +21,8 @@ import unbbayes.controller.FileHistoryController;
 import unbbayes.controller.mebn.ModelController;
 import unbbayes.gui.SimpleFileFilter;
 import unbbayes.gui.mebn.plugin.KnowledgeBaseSection;
+import unbbayes.prs.mebn.kb.FindingsFile;
+import unbbayes.prs.mebn.kb.FindingsLoad;
 import unbbayes.prs.mebn.kb.KnowledgeBase;
 import unbbayes.prs.mebn.ssbn.EngineBusyException;
 
@@ -48,6 +51,17 @@ class KnowledgeBaseMenu {
 
 		/** Asks before something is lost. @param action the word on the button that does it */
 		boolean confirm(String question, String action);
+
+		/** Shows a line in the status line, with a word that shows what wasn't loaded. @param source the file's name, or null */
+		void say(String text, List<FindingsLoad.Problem> problems, String source);
+
+		/**
+		 * Asks which values win where the model has another one than the file.
+		 *
+		 * @param source the file's name; null if there is no file
+		 * @return null to load nothing
+		 */
+		FindingsLoad.Choice choose(FindingsLoad load, String source);
 
 		/** The model's entities and observations are others now. */
 		void modelChanged();
@@ -195,21 +209,44 @@ class KnowledgeBaseMenu {
 					return;
 				}
 			}
-			boolean allRead;
+			String source = file == null ? null : file.getName();
+			FindingsLoad load;
 			try {
-				allRead = commands.loadFindings(file);
-				if (file != null) {
-					loaded.add(file.getName());
+				load = commands.readFindings(file); // nothing is loaded yet
+			} catch (FindingsFile.UnreadableException e) {
+				host.warn(words.get("loadUnreadable", source, String.valueOf(e.getLine())));
+				return;
+			}
+			FindingsLoad.Choice choice = null;
+			if (!load.getDifferences().isEmpty()) {
+				choice = host.choose(load, source);
+				if (choice == null) {
+					return;
+				}
+			}
+			try {
+				commands.loadFindings(load, choice);
+				if (source != null) {
+					loaded.add(source);
 				}
 			} finally {
-				host.modelChanged(); // also when it stopped halfway: what it read is in the model
+				host.modelChanged(); // also when it stopped halfway: what it loaded is in the model
 			}
-			if (allRead) {
-				host.say(words.get("loadedNow", whatIsLoaded()));
-			} else {
-				host.warn(words.get("loadedInPart"));
-			}
+			sayLoaded(load, source);
 		});
+	}
+
+	private void sayLoaded(FindingsLoad load, String source) {
+		int leftOut = (int) load.getProblems().stream().filter(FindingsLoad.Problem::isLeftOut).count();
+		String text = words.get("loadedNow", whatIsLoaded()) + (leftOut == 0 ? "" : " " + words.count("notLoaded", leftOut));
+		if (load.getProblems().isEmpty()) {
+			host.say(text);
+		} else {
+			host.say(text, load.getProblems(), source);
+		}
+		if (!load.getUnread().isEmpty()) {
+			host.warn(words.get("loadedInPart"));
+		}
 	}
 
 	void save() {
