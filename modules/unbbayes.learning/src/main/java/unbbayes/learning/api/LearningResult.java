@@ -4,6 +4,8 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
+import unbbayes.prs.bn.ProbabilisticNetwork;
+
 /**
  * What a run learned, in the same form for every method. It can't change.
  * <p>
@@ -30,6 +32,16 @@ public final class LearningResult {
 	 */
 	public List<LearnedArc> getArcs() {
 		return arcs;
+	}
+
+	/**
+	 * Makes the network, with tables from every row, also those with gaps. If the data came from a person's file, the
+	 * network has a note that says so ({@link unbbayes.learning.LearnedFromFileNote}).
+	 *
+	 * @return a new network each time, not compiled
+	 */
+	public ProbabilisticNetwork createNetwork() {
+		return LearnedNetwork.of(request, arcs);
 	}
 
 	@Override
