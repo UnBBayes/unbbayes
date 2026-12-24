@@ -23,13 +23,13 @@ def test_the_committed_plugin_xml_names_its_version_and_one_code_library():
     assert library.startswith("unbbayes.learning.mebn-") and library.endswith(".jar")
 
 
-def test_the_committed_pom_and_plugin_xml_name_the_same_release_jar():
-    """#1761: the module's version (set by tools/release/set_versions.py) names the code library, with no -SNAPSHOT."""
+def test_the_committed_pom_and_plugin_xml_name_the_same_jar():
+    """#1761: the module's version (set by tools/release/set_versions.py) names the code library. On main it ends in -SNAPSHOT;
+    a release's build refuses that (``build`` compares the pom with the tag, ``check_release_zip`` looks in the zip)."""
     pom = (PLUGIN_XML.parents[2] / "pom.xml").read_text(encoding="utf-8")
     version = build_plugin_zip.pom_version(pom)
     plugin_version, library = build_plugin_zip.plugin_descriptor(PLUGIN_XML.read_text(encoding="utf-8"))
-    assert "SNAPSHOT" not in version
-    assert plugin_version == version
+    assert version in (plugin_version, f"{plugin_version}-SNAPSHOT")
     assert library == f"unbbayes.learning.mebn-{version}.jar"
 
 
@@ -171,3 +171,19 @@ def test_the_plugin_is_compiled_against_the_oldest_mebn_it_accepts():
     )
     assert minimum is not None and minimum.group(1) == build_plugin_zip.MEBN_MINIMUM_VERSION
     assert build_plugin_zip.build_bridge.MEBN_PLUGIN_VERSION == "1.23.1"
+
+
+def test_a_release_is_not_built_from_a_snapshot_pom(tmp_path, monkeypatch):
+    """The committed pom may say -SNAPSHOT; a build with the release's version stops before it downloads anything."""
+    module = tmp_path / "modules" / build_plugin_zip.PLUGIN_ID
+    plugin_dir = module / "plugins" / build_plugin_zip.PLUGIN_ID
+    plugin_dir.mkdir(parents=True)
+    (plugin_dir / "plugin.xml").write_text(PLUGIN_XML.read_text(encoding="utf-8"), encoding="utf-8")
+    version, _ = build_plugin_zip.plugin_descriptor(PLUGIN_XML.read_text(encoding="utf-8"))
+    (module / "pom.xml").write_text(
+        f"<project><artifactId>{build_plugin_zip.PLUGIN_ID}</artifactId><version>{version}-SNAPSHOT</version></project>",
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(build_plugin_zip, "HERE", tmp_path / "python" / "mebn-learning" / "bridge")
+    with pytest.raises(SystemExit, match="set_versions.py"):
+        build_plugin_zip.build(argparse.Namespace(version=version, core_release="4.50.0", out=str(tmp_path / "out")))

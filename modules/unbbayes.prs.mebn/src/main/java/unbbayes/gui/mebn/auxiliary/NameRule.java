@@ -1,0 +1,45 @@
+package unbbayes.gui.mebn.auxiliary;
+
+import java.awt.Component;
+import java.util.ResourceBundle;
+import java.util.function.BiConsumer;
+import java.util.regex.Pattern;
+
+import javax.swing.JOptionPane;
+
+/**
+ * The names that the classic editor takes for a model, an MFrag, a node, a variable or an entity: letters, digits and _, with
+ * no digit at the start. XML doesn't allow a digit there, so such a name was saved in a file that couldn't be opened again, or
+ * that opened with another name (issue #3243).
+ */
+public final class NameRule {
+
+	/** An empty text matches, so that a field that is being emptied isn't red. The editor doesn't take it as a name. */
+	public static final Pattern PATTERN = Pattern.compile("(?![0-9])[a-zA-Z_0-9]*");
+
+	/** Shows a text beside a component. Tests replace it. */
+	private static BiConsumer<Component, String[]> dialog = (parent, texts) -> JOptionPane.showMessageDialog(parent, texts[0], texts[1],
+			JOptionPane.ERROR_MESSAGE);
+
+	private NameRule() {
+	}
+
+	/**
+	 * Tells the user why a name isn't taken.
+	 *
+	 * @param parent what the dialog belongs to; may be null
+	 * @param name a name that doesn't match {@link #PATTERN}
+	 * @param resource the texts of the MEBN editor
+	 */
+	public static void showError(Component parent, String name, ResourceBundle resource) {
+		boolean digit = !name.isEmpty() && name.charAt(0) >= '0' && name.charAt(0) <= '9';
+		dialog.accept(parent, new String[] { resource.getString(digit ? "nameStartsWithDigit" : "nameError"), resource.getString("nameException") });
+	}
+
+	/** @return the one before */
+	static BiConsumer<Component, String[]> setDialog(BiConsumer<Component, String[]> newDialog) {
+		BiConsumer<Component, String[]> before = dialog;
+		dialog = newDialog;
+		return before;
+	}
+}
