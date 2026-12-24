@@ -77,6 +77,8 @@ class BeliefsView extends JPanel {
 	static Preferences remembered = Preferences.userNodeForPackage(BeliefsView.class).node("beliefs");
 	private static final String SHOW = "show";
 
+	/** Two calculations of the same number can differ by this much. */
+	private static final float ROUNDING = 0.00001f;
 	private static final String NETWORK = "network", ELSEWHERE = "elsewhere";
 
 	/** How many rows of a list show before <i>Show all</i>. */
@@ -217,6 +219,21 @@ class BeliefsView extends JPanel {
 				BorderLayout.WEST);
 		refusedLine.add(refused, BorderLayout.CENTER);
 		refusedLine.setVisible(false);
+		getInputMap(WHEN_ANCESTOR_OF_FOCUSED_COMPONENT).put(KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0), "closeRefused");
+		getActionMap().put("closeRefused", new AbstractAction() {
+			private static final long serialVersionUID = 1L;
+
+			/** Only while the line shows: otherwise Esc is for whoever else wants it. */
+			@Override
+			public boolean isEnabled() {
+				return refusedLine.isVisible();
+			}
+
+			@Override
+			public void actionPerformed(ActionEvent e) {
+				refusedLine.setVisible(false);
+			}
+		});
 		canvas = new BeliefCanvas(beliefs, percent);
 		canvas.setName("beliefsCanvas");
 		canvas.getAccessibleContext().setAccessibleName(words.get("viewBeliefs"));
@@ -536,7 +553,8 @@ class BeliefsView extends JPanel {
 		for (Node node : observed) {
 			String state = answer.observedState(node);
 			rows.add(new NodeValueList.Row(node, answer.nameOf(node), state == null ? words.get("uncertain") : state,
-					added ? null : words.get("beliefsKnown"), NodeValueList.Mark.CHECK, added));
+					added ? null : words.get("beliefsKnown"),
+					state == null ? NodeValueList.Mark.NONE : NodeValueList.Mark.CHECK, added)); // the check means certain
 		}
 		return rows;
 	}
@@ -555,6 +573,9 @@ class BeliefsView extends JPanel {
 	}
 
 	private void select(Node node) {
+		if (node != canvas.getSelectedNode() || node != nodes.getSelectedNode()) { // the canvas or the list has it already
+			refusedLine.setVisible(false); // the user went on to something else
+		}
 		canvas.setSelectedNode(node);
 		nodes.setSelectedNode(node);
 		showDetails();
@@ -601,13 +622,19 @@ class BeliefsView extends JPanel {
 				most = state;
 			}
 		}
-		String before = most < 0 ? null : percent.format(answer.beliefBefore(node, most));
-		String now = most < 0 ? null : percent.format(answer.beliefIn(node, most));
-		if (most < 0 || before.equals(now)) {
+		return most < 0 ? words.get("changedNothing") : whatChanged(node.getStateAt(most), answer.beliefBefore(node, most), answer.beliefIn(node, most));
+	}
+
+	/** @param state the state that changed most; @param before its probability without the user's observations; @param now with them */
+	String whatChanged(String state, float before, float now) {
+		if (Math.abs(now - before) <= ROUNDING) {
 			return words.get("changedNothing");
 		}
-		return words.get(answer.beliefIn(node, most) > answer.beliefBefore(node, most) ? "changedRaised" : "changedLowered",
-				node.getStateAt(most), before, now) + " " + words.get("changedMark");
+		String from = percent.format(before), to = percent.format(now);
+		if (from.equals(to)) {
+			return words.get("changedLittle");
+		}
+		return words.get(now > before ? "changedRaised" : "changedLowered", state, from, to) + " " + words.get("changedMark");
 	}
 
 	/** @return the node and its numbers, as <b>Copy</b> puts them on the clipboard: a tab is a new cell in a spreadsheet */

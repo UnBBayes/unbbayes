@@ -519,6 +519,7 @@ public class Resources_pt extends ListResourceBundle {
 			{"changedRaised", "O que voc\u00ea adicionou aumentou {0} de {1} para {2}."},
 			{"changedLowered", "O que voc\u00ea adicionou reduziu {0} de {1} para {2}."},
 			{"changedNothing", "O que voc\u00ea adicionou n\u00e3o mudou este n\u00f3."},
+			{"changedLittle", "O que voc\u00ea adicionou mudou este n\u00f3 em menos de 0,1%."},
 			{"changedMark", "A marca em cada barra mostra onde ela estava antes."},
 			{"builtNodesOne", "1 n\u00f3"},
 			{"builtNodesMany", "{0} n\u00f3s"},

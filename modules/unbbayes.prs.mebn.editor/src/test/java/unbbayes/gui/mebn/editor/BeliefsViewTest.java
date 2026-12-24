@@ -14,13 +14,16 @@ import java.awt.GraphicsEnvironment;
 import java.awt.Point;
 import java.awt.Rectangle;
 import java.awt.event.MouseEvent;
+import java.awt.image.BufferedImage;
 import java.io.File;
 import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.concurrent.Callable;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
@@ -44,6 +47,7 @@ import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 
 import unbbayes.controller.mebn.ModelController;
+import unbbayes.draw.CanvasPalette;
 import unbbayes.draw.NodeStyle;
 import unbbayes.gui.BeliefCanvas;
 import unbbayes.gui.NetworkWindow;
@@ -52,7 +56,9 @@ import unbbayes.io.mebn.UbfIO;
 import unbbayes.prs.Network;
 import unbbayes.prs.Node;
 import unbbayes.prs.id.UtilityNode;
+import unbbayes.prs.mebn.RandomVariableFinding;
 import unbbayes.prs.mebn.ResidentNode;
+import unbbayes.prs.mebn.entity.Entity;
 import unbbayes.prs.mebn.kb.powerloom.PowerLoomKB;
 import unbbayes.prs.mebn.ssbn.ISSBNGenerator;
 import unbbayes.prs.mebn.ssbn.SSBN;
@@ -379,10 +385,77 @@ public class BeliefsViewTest {
 			assertEquals("18", text("evidenceCount"));
 			assertEquals(first, beliefs().textOf(answer().getAsked()));
 			assertEquals("the line moves no card", place, placeOf("HarmPotential(ST2, T0)"));
+			beliefs().getActionMap().get("closeRefused").actionPerformed(null); // Esc
+			assertNull(text("beliefsRefused"));
+			assertFalse("then Esc is for something else", beliefs().getActionMap().get("closeRefused").isEnabled());
+			click("HarmPotential(ST2, T0)", "false");
+			assertNotNull(text("beliefsRefused"));
+			((AbstractButton) all((Container) part("beliefsParents"), "nodeValue").get(0)).doClick(0);
+			assertNull("the user went on to another node", text("beliefsRefused"));
+			click("HarmPotential(ST2, T0)", "false");
 			click("HarmPotential(ST1, T0)", "false");
 			assertNull("the next one that works takes the line away", text("beliefsRefused"));
 			return null;
 		});
+	}
+
+	@Test
+	public void aChangeTooSmallForTheNumbersIsStillAChange() throws Exception {
+		on(() -> {
+			assertEquals("What you added didn't change this node.", beliefs().whatChanged("Un", 0.744f, 0.744005f));
+			assertEquals("What you added changed this node by less than 0.1%.", beliefs().whatChanged("Un", 0.7441f, 0.7442f));
+			assertEquals("What you added raised Un from 74.4% to 74.5%. The mark on each bar shows where it was before.",
+					beliefs().whatChanged("Un", 0.744f, 0.745f));
+			return null;
+		});
+	}
+
+	/** The green check means that it is certain. */
+	@Test
+	public void uncertainEvidenceHasNoCheck() throws Exception {
+		on(() -> {
+			ResidentNode node = editor.getModel().getDomainResidentNode("StarshipClass");
+			RandomVariableFinding known = node.getRandomVariableFindingList().stream()
+					.filter(one -> one.getArguments()[0].getName().equals("ST2")).findFirst().get();
+			Map<Entity, Double> numbers = new LinkedHashMap<>();
+			for (Entity state : node.getPossibleValueList()) {
+				numbers.put(state, state == known.getState() ? 70d : 10d);
+			}
+			node.removeRandomVariableFinding(known);
+			node.addRandomVariableFinding(new RandomVariableFinding(node, known.getArguments(),
+					new UncertainEvidence("uncertain", node, numbers, true), editor.getModel()));
+			java.lang.reflect.Field field = MEBNEditor.class.getDeclaredField("classic");
+			field.setAccessible(true);
+			((ClassicViews) field.get(editor)).controller().setToIncludeSoftEvidences(true);
+			return null;
+		});
+		askAboutDanger();
+		on(() -> {
+			for (Component all : all((Container) part("evidence"), "nodeValuesAll")) {
+				((AbstractButton) all).doClick(0);
+			}
+			layOut(editor);
+			assertEquals("StarshipClass(ST2), uncertain", rows("evidence").stream().filter(row -> row.contains("uncertain")).findFirst().get());
+			for (Component row : all((Container) part("evidence"), "nodeValue")) {
+				boolean uncertain = row.getAccessibleContext().getAccessibleName().contains("uncertain");
+				assertEquals(row.getAccessibleContext().getAccessibleName(), !uncertain, hasGreen(row));
+			}
+			return null;
+		});
+	}
+
+	private static boolean hasGreen(Component part) {
+		BufferedImage image = new BufferedImage(part.getWidth(), part.getHeight(), BufferedImage.TYPE_INT_RGB);
+		part.printAll(image.getGraphics());
+		int green = CanvasPalette.current().observed().getRGB();
+		for (int x = 0; x < image.getWidth(); x++) {
+			for (int y = 0; y < image.getHeight(); y++) {
+				if (image.getRGB(x, y) == green) {
+					return true;
+				}
+			}
+		}
+		return false;
 	}
 
 	/** @return where a card is in the window, whatever scrolls or moves around it */
