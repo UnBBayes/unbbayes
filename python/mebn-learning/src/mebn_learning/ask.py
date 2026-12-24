@@ -13,7 +13,6 @@ from __future__ import annotations
 
 import json
 import re
-import subprocess
 import tempfile
 from collections.abc import Callable, Mapping
 from pathlib import Path
@@ -23,6 +22,7 @@ from .dataio import read_dataset, schema_from_dict
 from .importer import KEYS_FILE
 from .keys import key_part
 from .near import CannotCut, Near, Node, Question, key_words, known_values
+from .progress import Cancelled, run_program
 
 SCHEMA = "mebn-learning/answer/1"
 TOO_BIG_TO_CHECK = "the network is too big for it"  # RoundTrip.whyUnchecked
@@ -47,7 +47,7 @@ def engine(theory: Path, classpath: str | None = None, java: str | None = None) 
             args = mtheory.query_args(theory, findings, [attr], [entity], out, observe)
             cmd = mtheory.java_command([*args, "--check", "always"], classpath, java)
             mtheory.find_java(java)
-            done = subprocess.run(cmd, capture_output=True, text=True, check=False)
+            done = run_program(cmd, capture_output=True, text=True)
             if done.returncode == 0:
                 return json.loads(out.read_text(encoding="utf-8"))["queries"][0]
         lines = [x for x in done.stderr.splitlines() if x.strip() and not x.startswith("Picked up ")]
@@ -203,7 +203,12 @@ def ask_file(
     labels = Path(data) / "labels.json"  # what each state is called in the tables; 'import' writes it
     if labels.is_file():
         _label(answer, json.loads(labels.read_text(encoding="utf-8")))
-    Path(out).write_text(json.dumps(answer, indent=1) + "\n", encoding="utf-8")
+    try:
+        Path(out).write_text(json.dumps(answer, indent=1) + "\n", encoding="utf-8")
+    except Cancelled:
+        if Path(out).is_file():  # half an answer
+            Path(out).unlink()
+        raise
     return answer
 
 

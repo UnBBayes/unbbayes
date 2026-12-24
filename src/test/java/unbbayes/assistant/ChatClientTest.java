@@ -197,10 +197,10 @@ public class ChatClientTest {
 				.reply(200, "{\"models\": [{\"name\": \"llama3.2:latest\"}, {\"name\": \"qwen2.5:7b\"}]}")
 				.reply(200, "{\"models\": []}").fail("Connection refused").reply(404, "");
 		assertEquals(Arrays.asList("llama3.2:latest", "qwen2.5:7b"),
-				ChatClient.detectOllamaModels(transport, "http://localhost:11434/v1"));
+				ChatClient.detectOllamaModels(transport, "http://localhost:11434/v1").names());
 		assertEquals("http://localhost:11434/api/tags", transport.requests.get(0).url);
 		assertEquals("GET", transport.requests.get(0).method);
-		assertTrue(ChatClient.detectOllamaModels(transport, "http://localhost:11434").isEmpty());
+		assertTrue(ChatClient.detectOllamaModels(transport, "http://localhost:11434").names().isEmpty());
 		assertNull(ChatClient.detectOllamaModels(transport, "http://localhost:11434/v1/"));
 		assertNull(ChatClient.detectOllamaModels(transport, "http://localhost:11434/v1"));
 	}

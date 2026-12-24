@@ -5,7 +5,7 @@ import { App } from '../App';
 import { messagesFor, type Locale } from '../i18n';
 import type { Account, Outcome } from './account';
 import { AccountProvider } from './AccountProvider';
-import { claimFailure, worthKeeping, type Claimable } from './claim';
+import { claimFailure, tickedAtFirst, type Claimable } from './claim';
 import { EndedStrip } from './SessionStrips';
 
 const ANA: Account = { signedIn: true, id: 'ana', displayName: 'Ana', provider: 'google', providers: [{ id: 'google', name: 'Google' }] };
@@ -89,7 +89,7 @@ describe('keeping the networks from before the sign-in (#1348)', () => {
 
   it('is not offered by itself on a later visit, nor with nothing to keep, nor to a guest', async () => {
     home(server([ASIA]).fetcher, null);
-    expect(await screen.findByText('1 network from before you signed in.')).toBeTruthy();
+    expect(await screen.findByText('1 network from before you signed in. Guest networks are deleted 7 days after their last edit.')).toBeTruthy();
     expect(screen.queryByRole('dialog')).toBeNull();
     cleanup();
     const none = server([]);
@@ -114,6 +114,7 @@ describe('keeping the networks from before the sign-in (#1348)', () => {
     // not the one somebody else has, nor the one it only has the link of
     expect(within(dialog).getAllByRole('checkbox')).toHaveLength(1);
     expect(within(dialog).getByText('The old')).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole('checkbox'));
     expect(JSON.parse(calls.find((c) => c.path === '/api/account/claimable')!.init!.body as string)).toEqual({ owned: { old: 'right', taken: 'wrong' } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Keep 1 network' }));
     await screen.findByText("Kept 1 network. It's in My networks.");
@@ -190,6 +191,12 @@ describe('keeping the networks from before the sign-in (#1348)', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
+  it.each([['en', 'Keep'], ['pt', 'Manter']] as const)('has in %s a button without a number, turned off, when nothing is ticked (#3448)', async (locale, name) => {
+    home(server([{ ...BLANK, name: null }]).fetcher, DONE, locale);
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByRole<HTMLButtonElement>('button', { name }).disabled).toBe(true);
+  });
+
   it('has the focus also when nothing is chosen, so Escape closes it', async () => {
     home(server([BLANK]).fetcher);
     const dialog = await screen.findByRole('dialog');
@@ -197,6 +204,67 @@ describe('keeping the networks from before the sign-in (#1348)', () => {
     expect(document.activeElement).toBe(within(dialog).getByRole('button', { name: 'Not now' }));
     fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
     expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  /** This browser also holds the key of a network from before accounts. */
+  const classExample = () => {
+    localStorage.setItem('unbbayes.recent', JSON.stringify([{ id: 'old', name: 'Class example', openedAt: NOW }]));
+    localStorage.setItem('unbbayes.owner.old', 'right');
+  };
+  const about = (dialog: HTMLElement) => document.getElementById(dialog.getAttribute('aria-describedby')!)!.textContent!;
+  const rows = (dialog: HTMLElement) => within(dialog).getAllByRole('listitem').map((li) => [li.textContent, within(li).getByRole<HTMLInputElement>('checkbox').checked]);
+
+  it.each([
+    ['en', 'open by link', '"Open by link" networks become private: their present link stops working for everyone else at once. You can share them again with a new link.', "Guest networks you don't keep are deleted 7 days after their last edit. You can't open them while signed in.", 'Guest networks are deleted 7 days after their last edit.'],
+    ['pt', 'aberta por link', 'As redes "abertas por link" passam a ser privadas: o link atual deixa de funcionar para todos os outros na hora. Você pode compartilhá-las de novo com um link novo.', 'As redes de visitante que você não mantiver são excluídas 7 dias depois da última edição. Você não consegue abri-las com a conta aberta.', 'As redes de visitante são excluídas 7 dias depois da última edição.'],
+  ] as const)('does not tick a network from before accounts, and says in %s what keeping it does (#3448)', async (locale, mark, linksStop, notKept, expire) => {
+    const words = messagesFor(locale).account;
+    classExample();
+    home(server([ASIA]).fetcher, DONE, locale);
+    let dialog = await screen.findByRole('dialog');
+    expect(rows(dialog)).toEqual([[expect.stringContaining('Asia'), true], [`Class example${mark}`, false]]);
+    expect(about(dialog)).toContain(linksStop);
+    expect(about(dialog)).toContain(notKept);
+    fireEvent.click(within(dialog).getByRole('button', { name: words.notNow }));
+    expect(screen.getByRole('complementary', { name: words.keepLabel }).textContent).toContain(`${words.fromBefore(2)} ${expire}`);
+    cleanup();
+    // only guest networks: nothing about links
+    localStorage.clear();
+    home(server([ASIA]).fetcher, DONE, locale);
+    dialog = await screen.findByRole('dialog');
+    expect(about(dialog)).not.toContain(linksStop);
+    expect(about(dialog)).toContain(notKept);
+    cleanup();
+    // only one from before accounts: nothing about 7 days, in the dialog and on the strip
+    classExample();
+    home(server([]).fetcher, DONE, locale);
+    dialog = await screen.findByRole('dialog');
+    expect(about(dialog)).toContain(linksStop);
+    expect(about(dialog)).not.toContain(notKept);
+    fireEvent.click(within(dialog).getByRole('button', { name: words.notNow }));
+    expect(screen.getByRole('complementary', { name: words.keepLabel }).textContent).not.toContain(expire);
+  });
+
+  it.each([
+    ['en', "Only your account can open the networks you keep. On a shared computer, untick any that aren't yours."],
+    ['pt', 'Só a sua conta poderá abrir as redes que você mantiver. Em um computador compartilhado, desmarque as que não são suas.'],
+  ] as const)('always says in %s that only the account opens them afterwards, last before the buttons (#3448)', async (locale, text) => {
+    home(server([ASIA]).fetcher, DONE, locale);
+    const dialog = await screen.findByRole('dialog');
+    expect(about(dialog).endsWith(text)).toBe(true);
+    expect(document.getElementById(dialog.getAttribute('aria-describedby')!)!.nextElementSibling!.className).toBe('keep-actions');
+  });
+
+  it.each([
+    ['sprinkler', ['Sprinkleropen now', 'Asianow', 'Class exampleopen by link'], true],
+    ['old', ['Class exampleopen by link · open now', 'Asianow', 'Sprinklernow'], false],
+  ])('puts the network that is open first, as open now (%s) (#3448)', async (open, texts, ticked) => {
+    history.replaceState(null, '', `/?network=${open}`);
+    classExample();
+    home(server([ASIA, { ...ASIA, id: 'sprinkler', name: 'Sprinkler' }]).fetcher);
+    const shown = rows(await screen.findByRole('dialog'));
+    expect(shown.map(([text]) => text)).toEqual(texts);
+    expect(shown[0][1]).toBe(ticked);
   });
 
   it('reads in Portuguese', async () => {
@@ -208,12 +276,12 @@ describe('keeping the networks from before the sign-in (#1348)', () => {
   });
 
   it('knows what is worth keeping, and what a failure means', () => {
-    const network = (name: string | null, version: number | null): Claimable => ({ id: 'n', name, version, lastChange: null });
-    expect(worthKeeping(network('Untitled', 2), ['Untitled'])).toBe(false);
-    expect(worthKeeping(network(null, 1), ['Untitled'])).toBe(false);
-    expect(worthKeeping(network('Untitled', 3), ['Untitled'])).toBe(true);
-    expect(worthKeeping(network('Asia', 1), ['Untitled'])).toBe(true);
-    expect(worthKeeping(network(null, null), ['Untitled'])).toBe(true); // from before accounts: not known
+    const network = (name: string | null, version: number | null, openByLink = false): Claimable => ({ id: 'n', name, version, lastChange: null, openByLink });
+    expect(tickedAtFirst(network('Untitled', 2), ['Untitled'])).toBe(false);
+    expect(tickedAtFirst(network(null, 1), ['Untitled'])).toBe(false);
+    expect(tickedAtFirst(network('Untitled', 3), ['Untitled'])).toBe(true);
+    expect(tickedAtFirst(network('Asia', 1), ['Untitled'])).toBe(true);
+    expect(tickedAtFirst(network('Asia', null, true), ['Untitled'])).toBe(false);
     expect(claimFailure(new Error('offline'))).toBe('failed');
   });
 });

@@ -3,7 +3,7 @@
 Steps: **check** the tables and the user's choices, as ``check-data`` does; say how long it will take (**estimate**), and ask
 when that passes a limit; write the kept rows (**import**); **test**: learn without some
 of the rows and predict them (``heldout.py``); **learn** the model that is saved, on all the rows; **export** it for UnBBayes;
-**report**. The window computes no measure of its own: what it shows is in ``report.json``.
+**halves**: learn again on random halves, to see which of its arcs come back; **report**. The window computes no measure of its own: what it shows is in ``report.json``.
 
 There is no original model to compare with. So the report never speaks of a right structure, only of what helps to predict
 rows the model hasn't seen.
@@ -35,12 +35,15 @@ from .steps import Steps
 
 FORMAT = "mebn-learning/own-data-report/1"
 NOT_READY = "not-ready"
-CELL_BYTES = 90  # memory for preparing the tables, for each cell: 34 to 85 measured, more with more columns
+SAID_KEPT = 0.4  # a half is said to keep few rows below this part of them: about 0.5 with one link to the halved table, 0.25 with two
+SAME = 0.5  # arcs say the same thing when their own gains add up to less than this part of the column's gain (#3458)
+CELL_BYTES = 150  # memory for preparing the tables again and again, for each cell: 56 to 134 measured
 OUTPUTS = {
     "import": ["check"],
     "test": ["scores.json"],
     "learn": ["learned/theory.json", "learned/report.md"],
     "export": ["learned/learned.*", "learned/export-report.json", "learned/mapping.json"],
+    "halves": ["halves.json"],
     "report": ["report.json", "report.md"],
 }
 
@@ -77,11 +80,12 @@ def scores(tables: heldout.Tables, found: dict[str, heldout.Tested]) -> dict:
             "group_of": x.way.groups.tables,
             "path": list(x.way.path),
             "other_paths": x.other_ways,
-            "passed_over": [{"table": t, "rows": n} for t, n in x.passed_over.items()],
+            "passed_over": [{"table": t, "rows": p.rows, "groups": p.groups} for t, p in x.passed_over.items()],
             "largest_group": round(x.largest, 4),
             "learned_from": [r.learned_from for r in x.rounds],
             "rows": 0,
             "groups": 0,
+            "arcs": [],
         }
         if x.rounds:
             who = np.concatenate([r.groups for r in x.rounds])
@@ -89,10 +93,16 @@ def scores(tables: heldout.Tables, found: dict[str, heldout.Tested]) -> dict:
                 "parents": np.concatenate([r.parents - r.frequencies for r in x.rounds]),
                 "over_one_row": np.concatenate([r.parents - r.one_row for r in x.rounds]),
             }
-            found_gains = heldout.gains(list(gains.values()), who, level)
+            # A round that didn't have the arc gained nothing from it
+            arcs = sorted({arc for r in x.rounds for arc in r.arcs})
+            own = [np.concatenate([r.arcs.get(arc, np.zeros(len(r.rows))) for r in x.rounds]) for arc in arcs]
+            found_gains = heldout.gains([*gains.values(), *own], who, level)
             entry |= {"rows": len(who), "groups": len(np.unique(who))}
             entry |= {name: _gain(g) for name, g in zip(gains, found_gains)}
-        entry["read"] = sorted([a, list(links)] for a, links in {arc for r in x.rounds for arc in r.arcs})
+            entry["arcs"] = [
+                {"parent": p, "links": list(links), "own_gain": _gain(g)}
+                for (p, links), g in zip(arcs, found_gains[len(gains) :])
+            ]
         columns.append(entry)
     dates = [f"{t}.{c}" for t, found_dates in tables.whole.dates.items() for c in found_dates]
     return {"level": level, "date_columns": dates, "columns": columns}
@@ -102,36 +112,82 @@ def _count(n: int, what: str) -> str:
     return f"{n:,} {what}" + ("" if n == 1 else "s")
 
 
-def build_report(done: dict, theory: dict, settings: dict, checked: dict) -> dict:
-    """``report.json``: the scores, a label for each column, the arcs of the saved model, and what may be said about it all."""
-    parents = {  # the same parent over another link is another arc
-        c: sorted({(f["attr"], tuple(step["fk"] for step in f["path"])) for f in x["map"]["features"]})
+def saved_arcs(theory: dict) -> dict[str, list[heldout.Arc]]:
+    """The arcs of the saved model, by column. The same parent over another link is another arc."""
+    return {
+        c: sorted(
+            {
+                (f["attr"], tuple(("" if step["fwd"] else "~") + step["fk"] for step in f["path"]))
+                for f in x["map"]["features"]
+            }
+        )
         for c, x in theory["families"].items()
     }
-    columns = []
-    for s in done["columns"]:
-        entry = {k: v for k, v in s.items() if k != "read"}
-        if s["rows"]:
-            p = s["parents"]
-            g = Gain(p["mean"], p["low"], p["high"], s["groups"])
-            entry["label"] = heldout.label(g, bool(s["read"] or parents[s["column"]]))
-        else:
-            entry["label"] = UNTESTED
-        columns.append(entry)
-    read = {s["column"]: s["read"] for s in done["columns"]}
-    # What was seen of a lookup table is all that the test had of it
-    few = {(s["column"], x["table"]): x for s in done["columns"] for x in s["passed_over"]}
-    arcs = [
+
+
+def count_halves(tables: heldout.Tables, found: dict[str, heldout.Tested], arcs: dict, **more) -> list[dict]:
+    """Every arc of the saved model with its counts, the tables that it goes ``through``, its parent's last, and ``same_as``: the
+    links it is known by in ``scores``, which are other ones when two paths lead to the same rows."""
+    schema = tables.whole.schema
+
+    def through(links: tuple[str, ...]) -> list[str]:
+        return [schema.fk(x[1:]).src if x.startswith("~") else schema.fk(x).dst for x in links]
+
+    known = {
+        c: {a: (a[0], tables.first_links(tables.whole.schema.attr(c).etype)[a[1]]) for a in x} for c, x in arcs.items()
+    }
+    counts = heldout.count_halves(tables, found, {c: list(dict.fromkeys(x.values())) for c, x in known.items()}, **more)
+    return [
         {
             "parent": p,
             "links": list(links),
             "child": c,
-            "tested": [p, list(links)] in read[c],
-            "within": few.get((c, p.split(".", 1)[0])),
+            "same_as": list(first[1]),
+            "through": through(links),
+            "halves": [
+                {"of": f.tables, "found": f.times, "kept": round(f.kept, 4)} for f in counts.get((c, first), [])
+            ],
         }
-        for c, found in parents.items()
-        for p, links in found
+        for c, x in known.items()
+        for (p, links), first in x.items()
     ]
+
+
+def build_report(done: dict, halves: list[dict], settings: dict, checked: dict) -> dict:
+    """``report.json``: the scores, a label for each column, the arcs of the saved model with what supports each one, and what
+    may be said about it all."""
+    columns, arcs = [], []
+    has_arc = {a["child"] for a in halves}
+    for s in done["columns"]:
+        entry = {k: v for k, v in s.items() if k != "arcs"}
+        if s["rows"]:
+            p = s["parents"]
+            g = Gain(p["mean"], p["low"], p["high"], s["groups"])
+            entry["label"] = heldout.label(g, bool(s["arcs"]) or s["column"] in has_arc)
+        else:
+            entry["label"] = UNTESTED
+        columns.append(entry)
+    tested = {(s["column"], a["parent"], tuple(a["links"])): a["own_gain"] for s in done["columns"] for a in s["arcs"]}
+    groups = {s["column"]: s["groups"] for s in done["columns"]}
+    # What was seen of a lookup table is all that the test had of it
+    few = {s["column"]: s["passed_over"] for s in done["columns"]}
+    for a in halves:
+        own = tested.get((a["child"], a["parent"], tuple(a["same_as"])))
+        arcs.append(
+            {
+                **{k: a[k] for k in ("parent", "links", "child")},
+                "tested": own is not None,
+                "within": min(
+                    (x for x in few[a["child"]] if x["table"] in a["through"]), key=lambda x: x["rows"], default=None
+                ),
+                "own_gain": own,
+                "helps": own is not None
+                and heldout.helps(Gain(own["mean"], own["low"], own["high"], groups[a["child"]])),
+                "found": min((h["found"] for h in a["halves"]), default=None),
+                "halves": a["halves"],
+            }
+        )
+    same, together = _no_arc_alone(columns, arcs)
     report = {
         "format": FORMAT,
         "version": __version__,
@@ -140,10 +196,40 @@ def build_report(done: dict, theory: dict, settings: dict, checked: dict) -> dic
         "score": "from-parents",
         "level": round(done["level"], 4),
         "columns": columns,
+        "halves": heldout.HALVES,
         "arcs": arcs,
+        "same_information": same,
+        "only_together": together,
         "date_columns": done["date_columns"],
     }
     return report | {"says": _says(report)}
+
+
+def _no_arc_alone(columns: list[dict], arcs: list[dict]) -> tuple[list[str], list[str]]:
+    """The columns that are predicted better by arcs of which none is seen to help beyond the others. First those whose arcs say the
+    same thing: without one of them, the others do its work, so the own gains add up to less than :data:`SAME` of the column's gain.
+    Then the rest: the gains of two weak causes add up to about the whole, but each is too small for this much data."""
+    same, together = [], []
+    for c in columns:
+        own = [a for a in arcs if a["child"] == c["column"]]
+        if c["label"] == BETTER and len(own) > 1 and all(a["tested"] and not a["helps"] for a in own):
+            alike = sum(a["own_gain"]["mean"] for a in own) < SAME * c["parents"]["mean"]
+            (same if alike else together).append(c["column"])
+    return same, together
+
+
+def _together(r: dict, column: str, same: bool) -> str:
+    """The sentence about a column of :func:`_no_arc_alone`, in the words of the design page."""
+    parents = [a["parent"] for a in r["arcs"] if a["child"] == column]
+    *others, last = dict.fromkeys(parents)
+    if others:
+        arcs = f"The arcs from {', '.join(others)} and {last}"
+    else:  # one column, over different links
+        arcs = f"The {'two' if len(parents) == 2 else len(parents)} arcs from {last}"
+    if not same:
+        return f"{arcs} to {column} help together, but it isn't clear how much each one adds."
+    enough = "either one" if len(parents) == 2 else "fewer of them"
+    return f"{arcs} to {column} say much the same thing: together they help, and {enough} may be enough."
 
 
 def _says(r: dict) -> dict:
@@ -193,22 +279,33 @@ def _says(r: dict) -> dict:
     if any(c["label"] == WORSE for c in columns):
         worse = ", ".join(c["column"] for c in columns if c["label"] == WORSE)
         notes.append(f"On these rows, the model did worse than the overall frequencies, from the parents: {worse}.")
-    lookups: dict[str, int] = {}
+    lookups: dict[str, dict] = {}  # of several columns, the largest numbers
     for x in (x for c in columns if c["rows"] for x in c["passed_over"]):
-        lookups[x["table"]] = max(x["rows"], lookups.get(x["table"], 0))
-    for t, n in lookups.items():
+        before = lookups.get(x["table"], x)
+        groups = None if x["groups"] is None else max(x["groups"], before["groups"])
+        lookups[x["table"]] = {"rows": max(x["rows"], before["rows"]), "groups": groups}
+    for t, x in lookups.items():
+        n, of = x["rows"], x["groups"]
         new = dict.fromkeys(
             g for c in columns if c["rows"] for x in c["passed_over"] if x["table"] == t for g in c["group_of"]
         )
+        if of is None:
+            why = f"The tested rows lead to only {_count(n, 'row')} of {t}, too few to test on others. So the"
+        elif of == 1:
+            why = f"All rows of {t} that are used are linked to each other, so none can be hidden. The"
+        else:
+            why = f"The rows of {t} that are used make only {of} separate groups, too few to test on others. The"
         notes.append(
-            f"The tested rows lead to only {_count(n, 'row')} of {t}, too few to test on others. So the test is on new rows of {' and '.join(new)} within the same "
-            f"{_count(n, 'row')} of {t}. This says nothing about other rows of {t}."
+            f"{why} test is on new rows of {' and '.join(new)} within the same {_count(n, 'row')} of {t}. This says nothing about other rows "
+            f"of {t}."
         )
     if any(c["other_paths"] and c["rows"] for c in columns):
         notes.append(
             "Rows in different groups can still point to the same row of another table, so the ranges can be somewhat too "
             "narrow."
         )
+    notes += [_together(r, c, same=True) for c in r["same_information"]]
+    notes += [_together(r, c, same=False) for c in r["only_together"]]
     left_out, unused = r["check"]["rows_left_out"], r["check"]["links_not_used"]
     if left_out:
         notes.append(
@@ -241,11 +338,40 @@ def _by(c: dict) -> str:
     return " and ".join(c["group_of"]) + (f" ({' → '.join(c['path'])})" if c["other_paths"] and c["path"] else "")
 
 
-def _how_tested(arc: dict) -> str:
-    if not arc["tested"]:
-        return ": **not tested**, no tested model had it"
-    few = arc["within"]
-    return f": tested only within the same {_count(few['rows'], 'row')} of {few['table']}" if few else ""
+def _over(links: list[str]) -> str:
+    said = [x if not x.startswith("~") else f"{x[1:]} backwards" for x in links]
+    return f", over {' and '.join(said)}" if said else ""
+
+
+def _arc_table(arcs: list[dict], level: str, halves: int) -> list[str]:
+    lines = [f"| Arc | Does it help? | Own gain ({level}% range) | Found again in |", "|---|---|---|---|"]
+    for a in arcs:
+        helps = "✓ Helps" if a["helps"] else "? Not clear" if a["tested"] else "**Not tested**, no tested model had it"
+        if a["tested"] and a["within"]:
+            helps += f", tested only within the same {_count(a['within']['rows'], 'row')} of {a['within']['table']}"
+        again = "–"
+        if a["halves"]:
+            least = min(a["halves"], key=lambda h: h["found"])
+            again = f"{least['found']} of {halves} random halves of {' and '.join(least['of'])}"
+            if least["kept"] < SAID_KEPT:
+                again += f", each with about {least['kept']:.0%} of the rows"
+        lines.append(
+            f"| {a['parent']} → {a['child']}{_over(a['links'])} | {helps} | {_range(a['own_gain'])} | {again} |"
+        )
+    return [
+        *lines,
+        "",
+        (
+            "**✓ Helps** means that the arc helps beyond the column's other arcs: the column was learned again from those only, and both were "
+            f"scored on the same hidden rows. It needs at least {FIRM} separate groups and a range wholly above zero. **?** means that it isn't clear "
+            "that the arc adds anything. Another column could sometimes take an arc's place."
+        ),
+        "",
+        (
+            f"**Found again:** the learner ran on {halves} random halves of the groups. When an arc goes through a table where many rows share one row, "
+            "it also ran on halves of that table, and the lowest count is shown."
+        ),
+    ]
 
 
 def render(r: dict) -> str:
@@ -281,12 +407,7 @@ def render(r: dict) -> str:
         "## The arcs of the saved model",
         "",
     ]
-    lines += [
-        f"- {a['parent']} → {a['child']}"
-        + (f", over {' and '.join(a['links'])}" if a["links"] else "")
-        + _how_tested(a)
-        for a in r["arcs"]
-    ] or ["None."]
+    lines += _arc_table(r["arcs"], level, r["halves"]) if r["arcs"] else ["None."]
     return "\n".join(lines) + "\n"
 
 
@@ -320,7 +441,8 @@ def _agreed(
     """The step ``estimate``: the time of all the learnings, those of the test and the last one, and the question if that or
     the memory passes a limit. Raises :class:`estimate.NotAgreedError`."""
     data = tables.whole
-    times = {c: 1 + n for c, n in planned.learnings(tables).items()}
+    halves = planned.halves(tables)
+    times = {c: 1 + n + halves[c] for c, n in planned.learnings(tables).items()}
     memory = estimate.computer_memory()
     prepared = CELL_BYTES * sum(
         len(t.columns) * len(next(iter(t.data.values()), ())) for t in tables.db.tables.values()
@@ -343,7 +465,8 @@ def _agreed(
             # Each round also prepares the tables again, which takes longer than learning when there are many rows
             t = time.perf_counter()
             tables.seen_by_learning({x: np.zeros(n, bool) for x, n in data.skeleton.n.items()})
-            est["prepare"] = len(planned.rounds) * (time.perf_counter() - t)
+            groups = len({id(heldout._groups(columns)) for columns, _ in planned.rounds})
+            est["prepare"] = (len(planned.rounds) + groups * heldout.HALVES / 2) * (time.perf_counter() - t)
             for e in est["parents"].values():
                 e["seconds"] += est["prepare"]
         return est
@@ -407,16 +530,21 @@ def _steps(
     with steps.step("import"):
         owndata.write_check(done, out / "check")
     with steps.step("test") as detail:
-        start = time.perf_counter()
+        in_test, in_halves = (sum(x.values()) for x in (planned.learnings(tables), planned.halves(tables)))
+        after = (in_halves + len(data.order)) / max(in_test, 1e-9)  # the work after the rounds, in tests
+        start, spent = time.perf_counter(), 0.0
 
         def on_round(k: int, of: int) -> None:
-            """The rounds that are done say how long the others take, and before the first one, the estimate does."""
-            left = (time.perf_counter() - start) / (k - 1) * (of - k + 1) if k > 1 else seconds
+            """The rounds that are done say how long the rest of the run takes, and before the first one, the estimate does."""
+            nonlocal spent
+            spent = time.perf_counter() - start
+            left = spent / (k - 1) * (of - k + 1 + of * after) if k > 1 else seconds
             steps.progress.update(round=k, of=of, seconds_left=round(left, 3))
 
         found = heldout.score_hidden_rows(tables, seed, max_parents, on_round, planned)
         tested = scores(tables, found)
         _write_json(out / "scores.json", tested)
+        spent = time.perf_counter() - start
     learned = out / "learned"
     with steps.step("learn") as detail:
         learned.mkdir()
@@ -443,8 +571,19 @@ def _steps(
             learned / "mapping.json",
         )
         _java_step(runner, "export", args, mtheory.MAIN_CLASS, out)
+    with steps.step("halves"):
+        start = time.perf_counter()
+
+        def on_half(k: int, of: int, learned: int, to_learn: int) -> None:
+            """As in the rounds, by the columns learned. The arcs are known by now, so halves of shared tables count from the first one."""
+            each = (time.perf_counter() - start) / learned if learned else spent / max(in_test, 1.0) / 2
+            left = each * (to_learn - learned)
+            steps.progress.update(half=k, of=of, seconds_left=round(left, 3))
+
+        again = count_halves(tables, found, saved_arcs(theory), seed=seed, max_parents=max_parents, on_half=on_half)
+        _write_json(out / "halves.json", again)
     with steps.step("report") as detail:
-        report = build_report(tested, theory, settings, checked)
+        report = build_report(tested, again, settings, checked)
         _write_json(out / "report.json", report)
         (out / "report.md").write_text(render(report), encoding="utf-8")
         detail["better"] = sum(c["label"] == BETTER for c in report["columns"])

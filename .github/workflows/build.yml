@@ -409,10 +409,13 @@ jobs:
     timeout-minutes: 30
     permissions:
       contents: read
+      actions: read  # the newest coverage map, for the test selection report (#2820)
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+          # HEAD^1 is a pull request's base; only the test selection report below reads it
+          fetch-depth: 2
 
       - uses: ./.github/actions/maven-setup
         with:
@@ -440,6 +443,28 @@ jobs:
           path: target/surefire-reports
           if-no-files-found: ignore
           retention-days: 14
+
+      # Report only (#2820, test selection stage 1): which test classes this change would select, from the nightly coverage map. Every test above and in
+      # the other jobs still ran. It is in this job because every pull request runs it and it is short, so the report delays no other job.
+      - name: Report which tests this change would select
+        if: always() && github.event_name == 'pull_request'
+        continue-on-error: true
+        timeout-minutes: 2
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 tools/ci/select_tests.py fetch --repo "$GITHUB_REPOSITORY" -o target/coverage-map.json || echo "::warning::could not fetch the coverage map"
+          python3 tools/ci/select_tests.py report --map target/coverage-map.json --base HEAD^1 --summary "$GITHUB_STEP_SUMMARY" -o target/selection.json
+
+      - name: Keep the test selection report
+        if: always() && github.event_name == 'pull_request'
+        continue-on-error: true
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-selection-a${{ github.run_attempt }}
+          path: target/selection.json
+          if-no-files-found: ignore
+          retention-days: 30
 
       - name: Save the Maven cache (main only)
         if: always()

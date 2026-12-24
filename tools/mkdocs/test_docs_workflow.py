@@ -122,6 +122,14 @@ class DocsOnReleaseTest(unittest.TestCase):
         # no bundled-module prefix catches docs-v, so its release deploys
         self.assertFalse(any("docs-v".startswith(p) for p in BUNDLED))
 
+    def test_the_release_page_check_only_reads_and_holds_nothing_up(self):
+        """#2943: it runs for a published release, with the read-only default permissions, and no job waits for it."""
+        job = self.jobs["release-page"]
+        self.assertEqual(job["if"], "github.event_name == 'release'")
+        self.assertNotIn("permissions", job)
+        for name, other in self.jobs.items():
+            self.assertNotIn("release-page", other.get("needs", []), name)
+
     # Workflows that run on every tag push (`tags: ['**']`), and so on a docs-v* tag too. They only build and
     # test: none publishes, and none reads `release`. A new one must be added here on purpose.
     EVERY_TAG = {"maven-central-dry-run.yml", "mcp-packages.yml", "mcp-tests.yml", "web.yml", "docs.yml", "python-quick.yml"}

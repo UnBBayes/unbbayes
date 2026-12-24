@@ -25,7 +25,9 @@ const service = (servicePort: number, origin: string, more: string) => ({
   command:
     `java -jar ${jar} --server.port=${servicePort} --server.address=localhost --spring.profiles.active=postgres ` +
     `--spring.datasource.url=${process.env.UB_AUTH_DB ?? 'jdbc:postgresql://127.0.0.1:5432/postgres'} --spring.datasource.username=postgres ` +
-    `--spring.datasource.password=${process.env.UB_AUTH_DB_PASSWORD ?? 'test'} --unbbayes.web.allowed-origins=${origin} ${more}`,
+    `--spring.datasource.password=${process.env.UB_AUTH_DB_PASSWORD ?? 'test'} --unbbayes.web.allowed-origins=${origin} ` +
+    // all tests come from one address, and make more networks in a minute than a person may, above all with --repeat-each
+    `--unbbayes.web.limits.create-per-minute=1000 ${more}`,
   url: `${origin}/actuator/health`,
   timeout: 120_000,
   reuseExistingServer: false,

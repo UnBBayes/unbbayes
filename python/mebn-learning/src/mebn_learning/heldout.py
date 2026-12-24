@@ -12,32 +12,41 @@ no row that is learned from reads one. The test fills in one value given the oth
 A *gain* is the drop in log-loss against the column's own frequencies among the learning rows. Its range resamples whole groups and is
 wider with more columns, so that seven columns don't bring seven chances of a false alarm.
 
+**Each arc has two more numbers.** Its *own gain*: in each round the column is learned again from its other arcs only, and both
+are scored on the same hidden rows. A second parent that says what the first one says gains nothing. And in how many of 20
+random halves of the groups the learner finds the arc again (:func:`count_halves`); two of the five rounds share 75% of their
+rows, so they would overstate that.
+
 Today a column is predicted from its parents only. The evaluation (``h5.py``) isn't changed; this uses its pieces.
 """
 
 from __future__ import annotations
 
 import math
-from collections.abc import Callable
-from dataclasses import dataclass, replace
+from collections.abc import Callable, Iterator
+from dataclasses import dataclass, field, replace
 
 import numpy as np
 from scipy import sparse
 from scipy.sparse.csgraph import breadth_first_order, connected_components
 
 from .confirm import _best_one_set, _one_columns
-from .core import PRIOR_BDEU1, Path, Schema, Skeleton, _without_diagonal, config_index
+from .core import PRIOR_BDEU1, Path, Schema, Skeleton, Slot, _without_diagonal, candidate_slots, config_index
 from .h5 import _Cached, _predict, _Rows
 from .learn import candidates, fitted_table, map_family
 from .relational import OWN, Loaded, RawDatabase, _classify, _is_missing, preprocess
 
 ROUNDS = 5
+HALVES = 20
+MANY = 2  # a table is halved too when an arc goes through it and this many rows, on average, share one of its rows
 FIRM = 30  # separate groups needed before a gain may be called better or worse
 FEW = 10  # below this many groups there is no range
 LEAST_ROWS = 20  # with fewer hidden rows for every column, the model is untested
 RESAMPLES = 20_000
 MOST_UNITS = 1_000  # what is resampled: the groups, or batches of them when there are more
 AGGREGATORS = ("VALUE", "ANY")  # what UnBBayes can hold exactly
+
+Arc = tuple[str, tuple[str, ...]]  # the parent and the links to it, with ~ before one that is followed backwards
 
 BETTER, WORSE, NOT_CLEAR, NO_BETTER, UNTESTED = "better", "worse", "not-clear", "no-better", "untested"
 
@@ -102,6 +111,18 @@ def _linked_rows(fks: list, start: dict[str, int], skel: Skeleton) -> tuple[np.n
     return np.concatenate([np.zeros(0, int), *a]), np.concatenate([np.zeros(0, int), *b])
 
 
+def _reached(first: np.ndarray, a: np.ndarray, b: np.ndarray, n: int) -> np.ndarray:
+    """Which of ``n`` rows are in ``first`` or can be reached from there by the steps from ``a`` to ``b``."""
+    # From one more node, n, to the first rows
+    ends = (np.concatenate([np.full(len(first), n), a]), np.concatenate([first, b]))
+    order = breadth_first_order(
+        sparse.csr_matrix((np.ones(len(ends[0])), ends), shape=(n + 1, n + 1)), n, return_predecessors=False
+    )
+    found = np.zeros(n + 1, bool)
+    found[order] = True
+    return found
+
+
 def ways(
     schema: Schema, skel: Skeleton, made: list[Groups], table: str, without: frozenset[str] = frozenset()
 ) -> list[Way]:
@@ -132,10 +153,20 @@ def choose(candidates: list[Way], known: np.ndarray) -> Way:
     return (min(firm, key=lambda x: x[1]) if firm else max(counted, key=lambda x: x[1]))[0]
 
 
+@dataclass
+class Passed:
+    """A lookup table that didn't make a column's groups: how many of its rows the known cells lead to, which is 3 of a list of
+    200 countries when the data uses 3. In a circle, also how many separate groups those make."""
+
+    rows: int
+    groups: int | None = None
+
+
 class Choices:
     """The groups that each column can be tested on. A **lookup table**, one that gives fewer than :data:`FEW` groups, is passed over
     as if it weren't there: three countries must not decide the groups of 40 airports and their flights. What it points at or what
-    points at it takes its place, down to the column's own table. A circle is never passed over: its rows are linked."""
+    points at it takes its place, down to the column's own table. Forty categories in one tree are a lookup table too, with a single
+    group, but only for the columns of other tables: that its rows are linked is a reason not to test its own."""
 
     def __init__(self, schema: Schema, skel: Skeleton):
         self.schema, self.skel = schema, skel
@@ -154,22 +185,33 @@ class Choices:
         place = {t: i for i, t in enumerate(self.schema.types)}
         return sorted(self._same.values(), key=lambda g: place[g.tables[0]])
 
-    def of(self, table: str, known: np.ndarray) -> tuple[list[Way], dict[str, int]]:
-        """The ways of a column of ``table``, and the lookup tables that were passed over for it, each with the number of its rows that
-        the known cells lead to: 3 of a list of 200 countries, when the data uses 3."""
-        passed_over: dict[str, int] = {}
+    def of(self, table: str, known: np.ndarray) -> tuple[list[Way], dict[str, Passed]]:
+        """The ways of a column of ``table``, and the lookup tables that were passed over for it."""
+        passed_over: dict[str, Passed] = {}
         while True:
             without = frozenset(passed_over)
             found = ways(self.schema, self.skel, self.made(without), table, without)
-            most: dict[str, int] = {}  # by two links to the same table, the one that gives more groups counts
+            most: dict[
+                tuple[str, ...], tuple[int, bool]
+            ] = {}  # of two links to the same table, the one with more groups counts
             for w in found:
-                if not w.groups.circle and table not in w.groups.tables:
-                    (t,) = w.groups.tables
-                    most[t] = max(most.get(t, 0), len(np.unique(w.of[known])))
-            small = {t: n for t, n in most.items() if n < FEW}
+                if table not in w.groups.tables:
+                    k = tuple(w.groups.tables)
+                    most[k] = (max(most.get(k, (0,))[0], len(np.unique(w.of[known]))), w.groups.circle)
+            small: dict[str, Passed] = {}
+            for tables, (n, circle) in most.items():
+                if n < FEW:
+                    small |= {t: Passed(self._used(table, known, t), n) if circle else Passed(n) for t in tables}
             if not small:
                 return found, {t: passed_over[t] for t in self.schema.types if t in passed_over}
             passed_over |= small
+
+    def _used(self, table: str, known: np.ndarray, to: str) -> int:
+        """How many rows of ``to`` the known cells lead to, by any number of links: a category and those above it."""
+        start, n = _places(list(self.schema.types), self.skel)
+        a, b = _linked_rows(self.schema.fks, start, self.skel)
+        first = start[table] + np.flatnonzero(known)
+        return int(_reached(first, a, b, n)[start[to] : start[to] + self.skel.n[to]].sum())
 
 
 def hidden_rows(schema: Schema, skel: Skeleton, groups: Groups, hide: np.ndarray) -> dict[str, np.ndarray]:
@@ -178,13 +220,7 @@ def hidden_rows(schema: Schema, skel: Skeleton, groups: Groups, hide: np.ndarray
     start, n = _places(list(schema.types), skel)
     a, b = _linked_rows(schema.fks, start, skel)
     first = np.concatenate([start[t] + np.flatnonzero(hide[groups.of[t]]) for t in groups.tables])
-    # From one more node, n, to the first hidden rows, and from each row to those that point at it
-    ends = (np.concatenate([np.full(len(first), n), b]), np.concatenate([first, a]))
-    reached = breadth_first_order(
-        sparse.csr_matrix((np.ones(len(ends[0])), ends), shape=(n + 1, n + 1)), n, return_predecessors=False
-    )
-    hidden = np.zeros(n + 1, bool)
-    hidden[reached] = True
+    hidden = _reached(first, b, a, n)  # from each row to those that point at it
     return {t: hidden[start[t] : start[t] + skel.n[t]] for t in schema.types}
 
 
@@ -223,6 +259,11 @@ class _Seen(_Cached):
         return super()._up_down_counts(start, path, end, onehot)
 
 
+def links_of(path) -> tuple[str, ...]:
+    """The links of a path by name. On a table that points at itself, the direction tells a manager from those they manage."""
+    return tuple(("" if step.fwd else "~") + step.fk for step in path)
+
+
 @dataclass
 class Tables:
     """A user's tables after ``check-data``: the rows that are kept, each link's target rows, the columns' order and how
@@ -231,6 +272,41 @@ class Tables:
     db: RawDatabase
     links: dict[str, np.ndarray | str]
     whole: Loaded  # as the saved model learns them
+    _first: dict[str, dict[tuple[str, ...], tuple[str, ...]]] = field(default_factory=dict)
+
+    def first_links(self, table: str) -> dict[tuple[str, ...], tuple[str, ...]]:
+        """For each path of links from ``table``, the first path that leads every row to the same rows. When every report names
+        the region its object is in, both ways to the region are one arc: which of the two the learner takes is a coin toss."""
+        if table not in self._first:
+            schema, skel = self.whole.schema, self.whole.skeleton
+            g, seen, found = _Cached(schema, skel), {}, {}
+            column = next(a.name for a in schema.attrs if a.etype == table)
+            for slot in candidate_slots(schema, column, 2, allowed={a.name for a in schema.attrs}):
+                links, end = links_of(slot.path), schema.attr(slot.attr).etype
+                if links in found:
+                    continue
+                found[links] = links
+                if [step.fwd for step in slot.path] == [True, False]:  # all rows that share a row: far too many to list
+                    continue
+                m = g.path_matrix(table, slot.path)
+                for other, before in seen.setdefault(end, []):
+                    if m.nnz == before.nnz and (m != before).nnz == 0:
+                        found[links] = other
+                        break
+                else:
+                    seen[end].append((links, m))
+            self._first[table] = found
+        return self._first[table]
+
+    def arcs_of(self, column: str, feats) -> list[Arc]:
+        """The arcs of a learned column, each with the first of the paths that are the same."""
+        first = self.first_links(self.whole.schema.attr(column).etype)
+        return sorted({(f.slot.attr, first[links_of(f.slot.path)]) for f in feats})
+
+    def slots_of(self, column: str, arcs: set[Arc]) -> Callable[[Slot], bool]:
+        """Whether a candidate parent is one of ``arcs``."""
+        first = self.first_links(self.whole.schema.attr(column).etype)
+        return lambda x: (x.attr, first[links_of(x.path)]) in arcs
 
     def seen_by_learning(self, hidden: dict[str, np.ndarray]) -> Loaded:
         """The learner's data model when the groups of numbers, the frequent values and the columns that are kept come from the
@@ -261,15 +337,24 @@ class Scored:
     frequencies: np.ndarray
     parents: np.ndarray
     one_row: np.ndarray
-    arcs: list[tuple[str, tuple[str, ...]]]  # the columns that this round's model reads, each with its links
+    arcs: dict[Arc, np.ndarray]  # those of this round's model, each with its own gain on every row
     learned_from: int  # how many rows the column was learned from
 
 
-def learn_column(data: Loaded, g: _Cached, column: str, rows: np.ndarray, max_parents: int = 2):
-    """One column learned on ``rows``: its features, its condition and its table."""
+def learn_column(
+    data: Loaded,
+    g: _Cached,
+    column: str,
+    rows: np.ndarray,
+    max_parents: int = 2,
+    among: Callable[[Slot], bool] | None = None,
+):
+    """One column learned on ``rows``: its features, its condition and its table. ``among`` says which parents it may have."""
     a = data.schema.attr(column)
     y = data.values[column][rows]
     slots = candidates(data.schema, data.order, column, 2, frozenset(AGGREGATORS))
+    if among is not None:
+        slots = [x for x in slots if among(x)]
     if not slots:
         return (), None, fitted_table(y, a.r, [], [], prior=PRIOR_BDEU1)
     values = {**data.values, column: y}
@@ -285,7 +370,7 @@ def one_round(
     """Learns ``columns`` without the hidden groups and scores the known cells of those. The ways of all columns lead to the
     same groups. A row that is hidden only by another path is neither learned from nor scored: its turn is in another round."""
     schema, skel = tables.whole.schema, tables.whole.skeleton
-    hidden = hidden_rows(schema, skel, next(iter(columns.values()))[0].groups, hide)
+    hidden = hidden_rows(schema, skel, _groups(columns), hide)
     data = tables.seen_by_learning(hidden)
     seen, everything = _Seen(data.schema, skel, hidden), _Cached(data.schema, skel)
     out = {}
@@ -296,12 +381,21 @@ def one_round(
             continue
         if c not in data.values or not len(train):  # one value among the learning rows: there is nothing to learn
             nothing = np.zeros(len(test))
-            out[c] = Scored(test, way.of[test], nothing, nothing, nothing, [], len(train))
+            out[c] = Scored(test, way.of[test], nothing, nothing, nothing, {}, len(train))
             continue
         a, y = data.schema.attr(c), data.values[c]
         base = np.log(fitted_table(y[train], a.r, [], [])[0, y[test]])
-        feats, gate, table = learn_column(data, seen, c, train, max_parents)
-        parents = _predict(_Rows(everything, t, test), t, feats, gate, table, data.values, y[test]) if feats else base
+
+        def predicted(model, t=t, test=test, data=data, base=base, y=y) -> np.ndarray:
+            feats, gate, table = model
+            return _predict(_Rows(everything, t, test), t, feats, gate, table, data.values, y[test]) if feats else base
+
+        model = learn_column(data, seen, c, train, max_parents)
+        parents, arcs = predicted(model), tables.arcs_of(c, model[0])
+        own = {
+            x: parents - predicted(learn_column(data, seen, c, train, max_parents, tables.slots_of(c, {*arcs} - {x})))
+            for x in arcs
+        }
         one = _one_row(data, seen, everything, c, train, test, [seed, 0, tables.whole.order.index(c)])
         out[c] = Scored(
             test,
@@ -309,7 +403,7 @@ def one_round(
             base,
             parents,
             one,
-            sorted({(f.slot.attr, tuple(step.fk for step in f.slot.path)) for f in feats}),
+            own,
             len(train),
         )
     return out
@@ -369,6 +463,11 @@ def gains(ds: list[np.ndarray], groups: np.ndarray, level: float, seed: int = 0)
     return [Gain(float(d.mean()), float(ends[0, k]), float(ends[1, k]), n) for k, d in enumerate(ds)]
 
 
+def helps(own: Gain | None) -> bool:
+    """Whether an arc adds something that the column's other arcs don't."""
+    return own is not None and own.groups >= FIRM and own.low > 0
+
+
 def label(g: Gain, arcs: bool) -> str:
     """What may be said about a column. ``arcs``: whether any model, tested or saved, reads another column for it."""
     if not arcs:
@@ -384,9 +483,10 @@ class Tested:
 
     way: Way
     other_ways: int  # paths to other groups, which its rows may share across rounds
+    known_groups: int  # those with a known value of the column
     largest: float  # the share of the tested rows in the largest group
     rounds: list[Scored]
-    passed_over: dict[str, int]  # the lookup tables, with how many of their rows are used: all rows share these few
+    passed_over: dict[str, Passed]  # the lookup tables: hidden rows and the others share their few rows
 
 
 @dataclass
@@ -398,14 +498,29 @@ class Plan:
     rounds: list[tuple[dict[str, tuple[Way, np.ndarray]], np.ndarray]]
 
     def learnings(self, tables: Tables) -> dict[str, float]:
-        """How many times each column is learned while testing; from a part of the rows counts as that part."""
+        """How many times each column is learned in the rounds; from a part of the rows counts as that part."""
+        return self._learnings(tables, [(list(columns), _groups(columns), hide, 1) for columns, hide in self.rounds])
+
+    def halves(self, tables: Tables) -> dict[str, float]:
+        """The same for the random halves of each column's groups. Halves of another table that an arc goes through come on top,
+        and nobody knows the arcs yet."""
+        firsts = {id(_groups(columns)): columns for columns, _ in self.rounds}.values()
+        parts = [(list(x), _groups(x), ~next(random_halves(_groups(x).n, 0)), HALVES) for x in firsts]
+        return self._learnings(tables, parts)
+
+    def _learnings(self, tables: Tables, parts: list[tuple[list[str], Groups, np.ndarray, int]]) -> dict[str, float]:
         schema, skel = tables.whole.schema, tables.whole.skeleton
         found = dict.fromkeys(self.tested, 0.0)
-        for columns, hide in self.rounds:
-            hidden = hidden_rows(schema, skel, next(iter(columns.values()))[0].groups, hide)
+        for columns, groups, hide, times in parts:
+            hidden = hidden_rows(schema, skel, groups, hide)
             for c in columns:
-                found[c] += float(1 - hidden[schema.attr(c).etype].mean())
+                found[c] += times * float(1 - hidden[schema.attr(c).etype].mean())
         return found
+
+
+def _groups(columns: dict[str, tuple[Way, np.ndarray]]) -> Groups:
+    """Those of a round: the ways of all its columns lead to the same ones."""
+    return next(iter(columns.values()))[0].groups
 
 
 def plan(tables: Tables, seed: int = 0) -> Plan:
@@ -419,9 +534,11 @@ def plan(tables: Tables, seed: int = 0) -> Plan:
         possible, passed_over = choices.of(t, known[c])
         way = choose(possible, known[c])
         sizes = np.bincount(way.of[known[c]])
-        found[c] = Tested(way, len(possible) - 1, float(sizes.max() / sizes.sum()), [], passed_over)
+        found[c] = Tested(
+            way, len(possible) - 1, int((sizes > 0).sum()), float(sizes.max() / sizes.sum()), [], passed_over
+        )
     # With a single group, there is nothing left to learn from
-    testable = [c for c, x in found.items() if len(np.unique(x.way.of[known[c]])) > 1]
+    testable = [c for c, x in found.items() if x.known_groups > 1]
     rounds = []
     for g in choices.all():
         columns = {c: (found[c].way, known[c]) for c in testable if found[c].way.groups is g}
@@ -447,3 +564,97 @@ def score_hidden_rows(
         for c, scored in one_round(tables, columns, hide, seed, max_parents).items():
             planned.tested[c].rounds.append(scored)
     return planned.tested
+
+
+# --- random halves ---------------------------------------------------------------------------------------------------
+
+
+@dataclass
+class Found:
+    """In how many of the random halves of one table's rows, or of a circle's groups, an arc was found."""
+
+    tables: list[str]
+    times: int
+    kept: float  # the share of the column's rows that a half learns from, on average
+
+
+def random_halves(n: int, seed: int) -> Iterator[np.ndarray]:
+    """Which of ``n`` groups are in each of the :data:`HALVES`. No group is drawn twice for a half, as a bootstrap would do:
+    a copied row looks like more evidence than there is."""
+    rng = np.random.default_rng(7 + seed)
+    for _ in range(HALVES):
+        half = np.zeros(n, bool)
+        half[rng.permutation(n)[: n // 2]] = True
+        yield half
+
+
+def shared_tables(
+    schema: Schema, skel: Skeleton, made: list[Groups], own: Groups, column: str, arc: Arc
+) -> list[Groups]:
+    """The tables that ``arc`` goes through where many rows share one row, other than the column's ``own`` groups. Sixty flights
+    of one plane say the same thing about the plane sixty times, and halves of the airports don't show that."""
+    t = schema.attr(column).etype
+    rows, home, found = np.arange(skel.n[t]), {x: g for g in made for x in g.tables}, {}
+    for link in arc[1]:
+        f = schema.fk(link.removeprefix("~"))
+        if link.startswith("~"):
+            t, rows = f.src, np.arange(skel.n[f.src])
+            continue
+        t, rows = f.dst, skel.fk[f.name][rows]
+        if t not in own.tables and len(rows) >= MANY * len(np.unique(rows)):
+            groups = home.get(t) or Groups([t], skel.n[t], {t: np.arange(skel.n[t])})
+            # A lookup table, as in Choices: half of three countries is one, and of a list of 200 only those in use count
+            if len(np.unique(groups.of[t][rows])) < FEW:
+                continue
+            found[tuple(groups.tables)] = groups
+    return list(found.values())
+
+
+def count_halves(
+    tables: Tables,
+    tested: dict[str, Tested],
+    arcs: dict[str, list[Arc]],
+    seed: int = 0,
+    max_parents: int = 2,
+    on_half: Callable[[int, int, int, int], None] | None = None,
+) -> dict[tuple[str, Arc], list[Found]]:
+    """In how many random halves each of ``arcs``, by column, is learned again: halves of the column's own groups first, then of
+    each table in :func:`shared_tables`. The lowest count is the one to show. An arc has no entry when there is nothing to halve, and
+    neither when its column has known values in fewer than :data:`FEW` groups: half of eight countries is four rows. ``on_half`` gets
+    the number of the half, how many there are, and how many columns were learned before it, of how many."""
+    schema, skel = tables.whole.schema, tables.whole.skeleton
+    made = groupings(schema, skel)
+    jobs: dict[tuple[str, ...], tuple[Groups, dict[str, list[Arc]]]] = {}
+    for c, found in arcs.items():
+        way = tested[c].way
+        if tested[c].known_groups < FEW:
+            continue
+        for arc in found:
+            for g in [way.groups, *shared_tables(schema, skel, made, way.groups, c, arc)]:
+                jobs.setdefault(tuple(g.tables), (g, {}))[1].setdefault(c, []).append(arc)
+    out: dict[tuple[str, Arc], list[Found]] = {}
+    done = learned = 0
+    to_learn = HALVES * sum(len(columns) for _, columns in jobs.values())
+    for groups, columns in jobs.values():
+        times = {(c, arc): 0 for c in columns for arc in columns[c]}
+        kept = dict.fromkeys(columns, 0.0)
+        for half in random_halves(groups.n, seed):
+            done += 1
+            if on_half:
+                on_half(done, HALVES * len(jobs), learned, to_learn)
+            learned += len(columns)
+            hidden = hidden_rows(schema, skel, groups, ~half)
+            data = tables.seen_by_learning(hidden)
+            seen = _Seen(data.schema, skel, hidden)
+            for c in columns:
+                rows = np.flatnonzero(~hidden[schema.attr(c).etype])
+                kept[c] += len(rows) / skel.n[schema.attr(c).etype] / HALVES
+                if c in data.values and len(rows):
+                    for arc in tables.arcs_of(c, learn_column(data, seen, c, rows, max_parents)[0]):
+                        if (c, arc) in times:
+                            times[c, arc] += 1
+        for (c, arc), k in times.items():
+            entry = Found(groups.tables, k, kept[c])
+            place = out.setdefault((c, arc), [])
+            place.insert(0 if groups.tables == tested[c].way.groups.tables else len(place), entry)
+    return out

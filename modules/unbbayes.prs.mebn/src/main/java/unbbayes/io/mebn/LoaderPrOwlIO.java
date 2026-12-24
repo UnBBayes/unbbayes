@@ -3,12 +3,18 @@ package unbbayes.io.mebn;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
 import java.util.ResourceBundle;
+import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import unbbayes.gui.InternalErrorDialog;
 import unbbayes.io.mebn.exceptions.IOMebnException;
@@ -242,7 +248,69 @@ public class LoaderPrOwlIO extends PROWLModelUser implements
 			throw new IOMebnException(te.getMessage());
 		}
 
+		restoreNamesThatStartWithDigit(file);
+
 		return mebn;
+	}
+
+	/** An rdf:ID or rdf:about whose name starts with a digit, with or without a _ before it. */
+	private static final Pattern DIGIT_NAME = Pattern.compile("rdf:(?:ID=\"|about=\"[^\"#]*#)(_?[0-9]\\w*)\"");
+
+	/**
+	 * Gives the model and its entities the names that they have in the file. XML allows no digit at the start of a name, so
+	 * the library that reads the file puts a _ before one: 1abc is read as _1abc. Older versions of the editor took such
+	 * names (#3243). With the other name, the .ubf file's order of an entity's instances was lost (#3246).
+	 *
+	 * @param file the file that was just loaded
+	 */
+	private void restoreNamesThatStartWithDigit(File file) throws IOException {
+		List<ObjectEntity> entities = new ArrayList<ObjectEntity>();
+		for (ObjectEntity entity : mebn.getObjectEntityContainer().getListEntity()) {
+			if (hasDigitAfterUnderscore(entity.getName())) {
+				entities.add(entity);
+			}
+		}
+		if (entities.isEmpty() && !hasDigitAfterUnderscore(mebn.getName())) {
+			return; // almost every file
+		}
+		Set<String> namesInFile = new HashSet<String>();
+		// the names are ASCII, which every encoding of an .owl file here shares with this one
+		Matcher matcher = DIGIT_NAME.matcher(new String(Files.readAllBytes(file.toPath()), StandardCharsets.ISO_8859_1));
+		while (matcher.find()) {
+			namesInFile.add(matcher.group(1));
+		}
+		if (wasRenamed(mebn.getName(), namesInFile)) {
+			String name = mebn.getName().substring(1);
+			mebn.getNamesUsed().remove(mebn.getName());
+			mebn.setName(name);
+			mebn.getNamesUsed().add(name);
+		}
+		for (ObjectEntity entity : entities) {
+			if (wasRenamed(entity.getName(), namesInFile)) {
+				String name = entity.getName().substring(1);
+				try {
+					mebn.getNamesUsed().remove(entity.getName());
+					mebn.getNamesUsed().add(name);
+					mebn.getObjectEntityContainer().renameEntity(entity, name);
+					for (MFrag mfrag : mebn.getMFragList()) {
+						for (OrdinaryVariable variable : mfrag.getOrdinaryVariableList()) {
+							variable.updateLabel(); // it shows the type's name
+						}
+					}
+				} catch (TypeAlreadyExistsException e) {
+					Debug.println(getClass(), "The entity stays " + entity.getName() + ": there is a type for " + name, e);
+				}
+			}
+		}
+	}
+
+	private static boolean hasDigitAfterUnderscore(String name) {
+		return name != null && name.length() > 1 && name.charAt(0) == '_' && name.charAt(1) >= '0' && name.charAt(1) <= '9';
+	}
+
+	/** A name with its own _ in the file, such as _1abc, is the one that the user gave. */
+	private static boolean wasRenamed(String name, Set<String> namesInFile) {
+		return hasDigitAfterUnderscore(name) && namesInFile.contains(name.substring(1)) && !namesInFile.contains(name);
 	}
 
 	/**

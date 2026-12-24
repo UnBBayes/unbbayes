@@ -34,16 +34,17 @@ a `detail`. In a run that was continued, a step that was already finished gives 
 | `record` | – |
 | `compare` | `recovered` arcs, `of` the original's arcs that can be learned. While it runs: `question`, `of` |
 
-`learn-data` has seven steps:
+`learn-data` has eight steps:
 
 | step | `detail` when done |
 |---|---|
 | `check` (your tables, the choices and Java) | `tables`, `rows`, `columns` |
-| `estimate` | as in `learn`; `learnings` has a number for each column: once for the saved model, and the parts of the rows that the rounds learn from |
+| `estimate` | as in `learn`; `learnings` has a number for each column: once for the saved model, and the parts of the rows that the rounds and the random halves learn from |
 | `import` | – |
-| `test` | –. While it runs: `round`, `of`, `seconds_left` |
+| `test` | –. While it runs: `round`, `of`, `seconds_left`, which counts the steps after it too |
 | `learn` | `arcs` |
 | `export` | – |
+| `halves` | –. While it runs: `half`, `of` (20, and 20 more for each shared table), `seconds_left` |
 | `report` | `better`, the number of columns that are predicted better |
 
 ## The last event
