@@ -137,13 +137,14 @@ class ReleaseChecksTest(unittest.TestCase):
         self.git("checkout", "-q", "FETCH_HEAD", cwd=folder)
         return folder
 
-    def run_checks(self, folder, *args, script=None):
-        """``(exit code, output)`` of release_checks.py in ``folder``, with none of the variables of the CI run around it."""
+    def run_checks(self, folder, *args, script=None, ci="true"):
+        """``(exit code, output)`` of release_checks.py in ``folder``, with none of the variables of the CI run around it.
+        ``ci``: GITHUB_ACTIONS, empty for a run by hand."""
         data = self.tmp / "releases.json"
         data.write_text(json.dumps(self.releases))
         env = {k: v for k, v in os.environ.items() if not k.startswith("GITHUB_")}
         env.update(GH_DATA=str(data), GH_ORIGIN=str(self.origin), PATH=f"{self.tmp / 'bin'}{os.pathsep}{env['PATH']}",
-                   GITHUB_STEP_SUMMARY=str(self.tmp / "summary.md"))
+                   GITHUB_ACTIONS=ci, GITHUB_STEP_SUMMARY=str(self.tmp / "summary.md"))
         done = subprocess.run([sys.executable, str(script or folder / "tools/release/release_checks.py"), *args], cwd=str(folder),
                               env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
         return done.returncode, done.stdout
@@ -262,14 +263,25 @@ class ReleaseChecksTest(unittest.TestCase):
             self.assertIn("::error title=Release checks::git fetch", out)
             self.assertNotIn("---", out)       # no check ran, the old copies included
 
-    def test_a_full_clone_stays_full(self):
+    def test_a_run_by_hand_cuts_no_history(self):
+        # neither in a full clone nor in one where someone fetched a commit with --depth 1, which makes git call it shallow
         self.cut("release/mcp-1.3.0")
+        self.git("tag", "mcp-v1.3.0")
         self.core_4_51()
+        self.git("checkout", "-q", "--orphan", "other")
+        self.commit("other")
+        self.commit("other, again")
         folder = self.tmp / "clone"
         self.git("clone", "-q", "--branch", "release/mcp-1.3.0", self.origin.as_uri(), str(folder))
-        self.assert_passes(self.run_checks(folder, "tree", "--target", "release/mcp-1.3.0"),
-                           self.run_checks(folder, "pull-request", "--target", "release/mcp-1.3.0"))
-        self.assertEqual("false", self.git("rev-parse", "--is-shallow-repository", cwd=folder))
+        refs = ("origin/main", "origin/release/mcp-1.3.0", "mcp-v1.3.0", "v4.51.0")
+        before = [self.git("rev-list", "--count", ref, cwd=folder) for ref in refs]
+        for shallow in ("false", "true"):
+            self.assertEqual(shallow, self.git("rev-parse", "--is-shallow-repository", cwd=folder))
+            for command in ("tree", "pull-request"):
+                self.assert_passes(self.run_checks(folder, command, "--target", "release/mcp-1.3.0", ci=""))
+            self.assertEqual(before, [self.git("rev-list", "--count", ref, cwd=folder) for ref in refs])
+            self.git("update-ref", "-d", "refs/remotes/origin/other", cwd=folder)
+            self.git("fetch", "-q", "--depth=1", "origin", self.git("rev-parse", "other~1"), cwd=folder)
 
     # ---- the pin
 

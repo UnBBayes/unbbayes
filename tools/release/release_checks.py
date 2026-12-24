@@ -63,10 +63,10 @@ def git(root, *args):
 
 
 def fetch(root, *refspecs):
-    """Fetch from origin: one commit deep in a shallow checkout such as CI's. A full clone stays full: ``--depth`` would cut
-    its history."""
-    shallow = git(root, "rev-parse", "--is-shallow-repository").strip() == "true"
-    git(root, "fetch", "--quiet", "--no-tags", *(["--depth=1"] if shallow else []), "origin", *refspecs)
+    """Fetch from origin, one commit deep in CI. Never with ``--depth`` anywhere else, not even in a clone that is shallow
+    already: it would cut the history of every ref it fetches, for every worktree of that clone."""
+    depth = ["--depth=1"] if os.environ.get("GITHUB_ACTIONS") == "true" else []
+    git(root, "fetch", "--quiet", "--no-tags", *depth, "origin", *refspecs)
 
 
 # ---------------------------------------------------------------- main's copy
