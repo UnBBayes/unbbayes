@@ -51,7 +51,7 @@ from .dataio import write_dataset
 from .importer import WARNINGS_FILE, render_import_report, skipped_relations
 from .relational import (
     _KINDS,
-    MAIN,
+    OWN,
     ForeignKey,
     Loaded,
     RawDatabase,
@@ -636,7 +636,7 @@ class _Checker:
 
         On all the rows, so that the list of problems stays the same whatever is chosen."""
         raw, ids = self.db.tables[t], self.identifiers(t)
-        kinds = {c: _classify(t, c, raw.data[c], raw.kinds.get(c), MAIN)[0] for c in raw.columns if c not in ids}
+        kinds = {c: _classify(t, c, raw.data[c], raw.kinds.get(c), OWN)[0] for c in raw.columns if c not in ids}
         return {c: k for c, k in kinds.items() if k in ("numeric", "categorical")}
 
     def empty_values(self) -> set[tuple[str, str]]:
@@ -667,7 +667,7 @@ class _Checker:
             for c, kind in self.learnable(t).items():
                 cells = self.db.tables[t].data[c]
                 encode = _encode_numeric if kind == "numeric" else _encode_categorical
-                state, labels = encode(cells, ~mask, MAIN)[
+                state, labels = encode(cells, ~mask, OWN)[
                     :2
                 ]  # groups and frequent values as the learner will have them
                 outs = np.bincount(state[mask], minlength=len(labels)).tolist()
@@ -685,7 +685,7 @@ class _Checker:
 
 
 def _load(ch: _Checker, links: list[_Link], dropped: set[tuple[str, str]]) -> tuple[Loaded, list[dict]]:
-    """The kept rows and tables in the learner's data model, by the evaluation's own rules for columns; and how each column
+    """The kept rows and tables in the learner's data model, by the evaluation's rules for columns (``OWN``); and how each column
     is treated, in the order to start with."""
     names = [t for t in ch.db.tables if t not in ch.no_table]
     tables, new_row = {}, {}
@@ -703,7 +703,7 @@ def _load(ch: _Checker, links: list[_Link], dropped: set[tuple[str, str]]) -> tu
     fks = [k.fk for k in links if named.get(k.name) is k]
     given = {name: k.unused or new_row[k.fk.references][k.target[~ch.out[k.fk.table]]] for name, k in named.items()}
     db = RawDatabase(ch.db.name, tables, fks)
-    ld = preprocess(db, MAIN, links=given)
+    ld = preprocess(db, OWN, links=given)
     for n in ld.notes:
         if (n["table"], n["column"]) in dropped:
             n["reason"] = "it has empty values, and you chose not to learn it"
