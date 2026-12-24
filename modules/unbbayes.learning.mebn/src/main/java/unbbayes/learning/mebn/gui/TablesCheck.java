@@ -1,0 +1,479 @@
+package unbbayes.learning.mebn.gui;
+
+import java.io.File;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.FileVisitResult;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.SimpleFileVisitor;
+import java.nio.file.StandardCopyOption;
+import java.nio.file.attribute.BasicFileAttributes;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ThreadFactory;
+
+import javax.swing.SwingUtilities;
+
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
+
+/**
+ * The user's tables, as {@code mebn-learning check-data} sees them with the user's choices (#3019). It runs the program and reads its
+ * {@code check.json}; it works nothing out itself. The choices are kept in a folder of UnBBayes' own, never in the user's, so that they are there when
+ * the same tables are opened again. Swing thread only; the program runs on a thread of its own, one at a time.
+ */
+final class TablesCheck {
+
+	/** What the program found with some choices. */
+	static final class Reading {
+		private final JSONObject check;
+		private final JSONObject choices;
+		private final File dir;
+
+		Reading(JSONObject check, JSONObject choices, File dir) {
+			this.check = check;
+			this.choices = choices;
+			this.dir = dir;
+		}
+
+		/** @return check.json (python/mebn-learning/docs/own-data.md) */
+		JSONObject getCheck() {
+			return check;
+		}
+
+		/** @return whether the tables can be learned from as they are */
+		boolean isReady() {
+			return check.optBoolean("ready");
+		}
+
+		File leftOut() {
+			return new File(dir, "left-out.csv");
+		}
+
+		List<JSONObject> list(String name) {
+			return objects(check.optJSONArray(name));
+		}
+
+		/** @return a table of check.json, or null */
+		JSONObject table(String name) {
+			for (JSONObject t : list("tables")) {
+				if (t.getString("table").equals(name)) {
+					return t;
+				}
+			}
+			return null;
+		}
+
+		List<JSONObject> linksOf(String table) {
+			List<JSONObject> links = new ArrayList<JSONObject>();
+			for (JSONObject k : list("links")) {
+				if (k.getString("table").equals(table)) {
+					links.add(k);
+				}
+			}
+			return links;
+		}
+
+		/** @return the problem that a table has with its key, or null */
+		JSONObject keyProblem(String table) {
+			for (JSONObject p : list("problems")) {
+				if (NO_KEY.equals(p.getString("problem")) && p.getString("table").equals(table)) {
+					return p;
+				}
+			}
+			return null;
+		}
+
+		/** @return the tables that have no key yet, or one that is only proposed; none while a file can't be read, because that comes first */
+		List<String> withoutKey() {
+			List<String> names = new ArrayList<String>();
+			for (JSONObject t : list("files_not_read").isEmpty() ? list("tables") : Collections.<JSONObject>emptyList()) {
+				if (t.optBoolean("used") && (t.isNull("key") || PROPOSED.equals(t.optString("key_by")))) {
+					names.add(t.getString("table"));
+				}
+			}
+			return names;
+		}
+	}
+
+	/** Gets what the program found. */
+	interface Answer {
+		/** @param reading null when the program couldn't say; {@link TablesCheck#getFailure} has why */
+		void got(Reading reading);
+	}
+
+	static final String NO_KEY = "no-key", EMPTY_KEY = "empty-key", UNMATCHED_KEY = "unmatched-key", EMPTY_VALUE = "empty-value", EMPTY_ROW_KEY = "empty-row-key";
+	static final String CHOOSE_KEY = "choose-key", LEAVE_TABLE_OUT = "leave-table-out", DROP_LINK = "drop-link";
+	static final String PROPOSED = "proposed";
+
+	private final File source;
+	private final File home;
+	private final List<String> program;
+	private final List<Runnable> listeners = new ArrayList<Runnable>();
+	private final ExecutorService worker = Executors.newSingleThreadExecutor(new ThreadFactory() {
+		public Thread newThread(Runnable r) {
+			Thread t = new Thread(r, "mebn-learning check-data");
+			t.setDaemon(true);
+			return t;
+		}
+	});
+	/** The choices in force: {@code {"v": 1, "choices": [...]}}. */
+	private JSONObject mine;
+	private Reading reading;
+	private String failure;
+	private PipelineProcess going;
+	private int turn;
+	private boolean busy;
+	private boolean closed;
+	/** The table being read, its number and of how many, or null. */
+	private JSONObject progress;
+
+	/**
+	 * @param source a folder of CSV files, or an SQLite file
+	 * @param places where UnBBayes keeps what it knows about each source
+	 * @param program how to start mebn-learning, or null when it isn't there
+	 */
+	TablesCheck(File source, File places, List<String> program) {
+		this.source = source.getAbsoluteFile();
+		this.program = program;
+		String name = this.source.getName().replaceAll("[^\\p{L}\\p{N}._-]", "_");
+		home = new File(places, (name.length() > 40 ? name.substring(0, 40) : name) + "-" + Integer.toHexString(this.source.getPath().hashCode()));
+		mine = saved();
+	}
+
+	/** @return where the checks of this user are kept */
+	static File places() {
+		return new File(new File(System.getProperty("user.home"), ".unbbayes"), "mebn-learning-checks");
+	}
+
+	File getSource() {
+		return source;
+	}
+
+	/** @return the file with the choices, for {@code --choices} */
+	File choicesFile() {
+		return new File(home, "my-choices.json");
+	}
+
+	/** @return what was found last with the choices in force, or null */
+	Reading getReading() {
+		return reading;
+	}
+
+	/** @return whether the program is reading the tables for the choices in force */
+	boolean isBusy() {
+		return busy;
+	}
+
+	/** @return the {@code table} that is being read, its {@code number} and {@code of} how many, or null */
+	JSONObject getProgress() {
+		return progress;
+	}
+
+	/** @return what the program said when it couldn't check the tables; empty when it said nothing, null when all is well */
+	String getFailure() {
+		return failure;
+	}
+
+	boolean hasChoices() {
+		return mine.getJSONArray("choices").length() > 0;
+	}
+
+	void addListener(Runnable listener) {
+		listeners.add(listener);
+	}
+
+	/** Reads the tables again, with the same choices. */
+	void read() {
+		readWith(mine);
+	}
+
+	/** Forgets every choice, and reads the tables again. */
+	void startAnew() {
+		readWith(none());
+	}
+
+	/** @return the choice made for a problem, or null for the usual one */
+	JSONObject chosen(JSONObject problem) {
+		for (JSONObject c : objects(mine.getJSONArray("choices"))) {
+			if (id(c).equals(id(problem))) {
+				return c;
+			}
+		}
+		return null;
+	}
+
+	/** Makes a choice for these problems, and reads the tables again with it. The usual choice, the first one that a problem offers, isn't written down. */
+	void choose(List<JSONObject> problems, String choice) {
+		JSONObject next = mine;
+		for (JSONObject p : problems) {
+			boolean usual = !NO_KEY.equals(p.getString("problem")) && choice.equals(p.getJSONArray("choices").getString(0));
+			next = with(next, p, usual ? null : choice, null, null);
+		}
+		readWith(next);
+	}
+
+	/** @return the choices in force and this key, with these links, for a table */
+	JSONObject withKey(String table, List<String> key, List<JSONObject> links) {
+		return with(mine, keyOf(table), CHOOSE_KEY, key, links);
+	}
+
+	void leaveOut(String table) {
+		readWith(with(mine, keyOf(table), LEAVE_TABLE_OUT, null, null));
+	}
+
+	private static JSONObject keyOf(String table) {
+		return new JSONObject().put("problem", NO_KEY).put("table", table);
+	}
+
+	private static JSONObject with(JSONObject choices, JSONObject problem, String choice, List<String> key, List<JSONObject> links) {
+		JSONObject next = new JSONObject(choices.toString());
+		JSONArray all = new JSONArray();
+		for (JSONObject c : objects(choices.getJSONArray("choices"))) {
+			if (!id(c).equals(id(problem))) {
+				all.put(c);
+			}
+		}
+		if (choice != null) {
+			JSONObject c = new JSONObject().put("problem", problem.getString("problem")).put("table", problem.getString("table"))
+					.put("columns", new JSONArray(strings(problem.optJSONArray("columns")))).put("choice", choice);
+			if (problem.has("references")) {
+				c.put("references", problem.getString("references"));
+			}
+			if (key != null) {
+				c.put("key", new JSONArray(key));
+				c.put("links", new JSONArray(links));
+			}
+			all.put(c);
+		}
+		return next.put("choices", all);
+	}
+
+	private static String id(JSONObject p) {
+		return p.getString("problem") + '\n' + p.getString("table") + '\n' + strings(p.optJSONArray("columns")) + '\n' + p.optString("references");
+	}
+
+	/** Reads the tables with other choices, which are then those in force. */
+	void readWith(final JSONObject choices) {
+		busy = true;
+		run(choices, new Answer() {
+			public void got(Reading found) {
+				busy = false;
+				mine = choices; // also when the program refuses them: the page says so, and offers to start anew
+				use(found);
+			}
+		}, true);
+		changed();
+	}
+
+	/** Checks the tables with other choices, and changes nothing. A newer question replaces an older one, which then gets no answer. */
+	void tryOut(JSONObject choices, Answer answer) {
+		run(choices, answer, false);
+	}
+
+	/** Stops a trial: its answer isn't wanted any more. */
+	void stopTrying() {
+		if (!busy) {
+			turn++;
+			if (going != null) {
+				going.cancel();
+				going = null;
+			}
+		}
+	}
+
+	/** Takes what was tried as the choices in force, or, with null, says that there is nothing to show. */
+	void use(Reading found) {
+		reading = found;
+		if (found != null) {
+			mine = found.choices; // those that were tried
+			failure = null;
+		}
+		try {
+			save();
+		} catch (IOException e) {
+			failure = String.valueOf(e.getMessage());
+			reading = null;
+		}
+		changed();
+	}
+
+	private void run(final JSONObject choices, final Answer answer, final boolean shown) {
+		final int now = ++turn;
+		if (going != null) {
+			going.cancel();
+		}
+		progress = null;
+		final File dir = new File(home, reading != null && reading.dir.getName().equals("a") ? "b" : "a"), file = new File(home, "asked.json");
+		final PipelineProcess process = program == null ? null : new PipelineProcess(argv(dir, file), null);
+		going = process;
+		worker.execute(new Runnable() {
+			public void run() {
+				String why = "";
+				Reading found = null;
+				try {
+					if (process != null && !process.isCancelled()) {
+						remove(dir);
+						write(file, choices);
+						why = ask(process, now, shown);
+						if (why == null) {
+							found = new Reading(json(new File(dir, "check.json")), choices, dir);
+						}
+					}
+				} catch (IOException e) {
+					why = String.valueOf(e.getMessage());
+				} catch (JSONException e) {
+					why = String.valueOf(e.getMessage());
+				}
+				final Reading result = found;
+				final String said = why;
+				SwingUtilities.invokeLater(new Runnable() {
+					public void run() {
+						if (now == turn && !closed) {
+							going = null;
+							progress = null;
+							failure = result == null ? said : null;
+							answer.got(result);
+						}
+					}
+				});
+			}
+		});
+	}
+
+	private List<String> argv(File dir, File choices) {
+		List<String> argv = new ArrayList<String>(program);
+		Collections.addAll(argv, "check-data", source.getPath(), dir.getPath(), "--choices", choices.getPath(), "--progress", "json");
+		return argv;
+	}
+
+	/** @return null when the tables were checked, also when something is left to settle; else what the program said */
+	private String ask(PipelineProcess process, final int now, final boolean shown) throws IOException {
+		final StringBuilder errors = new StringBuilder();
+		final boolean[] done = { false };
+		process.run(new PipelineProcess.LineSink() {
+			public void line(String line) {
+				final ProgressEvent e = ProgressEvent.parse(line);
+				if (e == null) {
+					if (line.startsWith("mebn-learning: error: ")) {
+						errors.append(errors.length() == 0 ? "" : "\n").append(line.substring("mebn-learning: error: ".length()));
+					}
+				} else if (e.isRun()) {
+					done[0] = ProgressEvent.DONE.equals(e.getState());
+				} else if (shown && e.getDetail().has("table")) {
+					SwingUtilities.invokeLater(new Runnable() {
+						public void run() {
+							if (now == turn && !closed) {
+								progress = e.getDetail();
+								changed();
+							}
+						}
+					});
+				}
+			}
+		});
+		return done[0] ? null : errors.toString();
+	}
+
+	/** Stops the program, and removes the copy of the data that it made. The choices stay. */
+	void close() {
+		closed = true;
+		if (going != null) {
+			going.cancel();
+		}
+		worker.execute(new Runnable() {
+			public void run() {
+				try {
+					remove(new File(home, "a"));
+					remove(new File(home, "b"));
+					Files.deleteIfExists(new File(home, "asked.json").toPath());
+				} catch (IOException e) {
+					e.printStackTrace(); // the next check of these tables tries again
+				}
+			}
+		});
+		worker.shutdown();
+	}
+
+	private void changed() {
+		for (Runnable listener : new ArrayList<Runnable>(listeners)) {
+			listener.run();
+		}
+	}
+
+	// ---- files
+
+	private static JSONObject none() {
+		return new JSONObject().put("v", 1).put("choices", new JSONArray());
+	}
+
+	private JSONObject saved() {
+		try {
+			JSONObject saved = choicesFile().isFile() ? json(choicesFile()) : none();
+			return saved.optJSONArray("choices") == null ? none() : saved;
+		} catch (IOException e) {
+			return none();
+		} catch (JSONException e) {
+			return none(); // damaged
+		}
+	}
+
+	private void save() throws IOException {
+		write(choicesFile(), mine);
+	}
+
+	private static void write(File file, JSONObject json) throws IOException {
+		Files.createDirectories(file.getParentFile().toPath());
+		File next = new File(file.getPath() + ".new");
+		Files.write(next.toPath(), json.toString(2).getBytes(StandardCharsets.UTF_8));
+		Files.move(next.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING);
+	}
+
+	private static JSONObject json(File file) throws IOException {
+		return new JSONObject(new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8));
+	}
+
+	/** Removes a folder of this class' own. A link in it is removed, and what it leads to is left alone. */
+	private static void remove(File dir) throws IOException {
+		if (!Files.exists(dir.toPath(), java.nio.file.LinkOption.NOFOLLOW_LINKS)) {
+			return;
+		}
+		Files.walkFileTree(dir.toPath(), new SimpleFileVisitor<Path>() {
+			@Override
+			public FileVisitResult visitFile(Path file, BasicFileAttributes attrs) throws IOException {
+				Files.delete(file);
+				return FileVisitResult.CONTINUE;
+			}
+
+			@Override
+			public FileVisitResult postVisitDirectory(Path d, IOException e) throws IOException {
+				if (e != null) {
+					throw e;
+				}
+				Files.delete(d);
+				return FileVisitResult.CONTINUE;
+			}
+		});
+	}
+
+	static List<JSONObject> objects(JSONArray array) {
+		List<JSONObject> all = new ArrayList<JSONObject>();
+		for (int i = 0; array != null && i < array.length(); i++) {
+			all.add(array.getJSONObject(i));
+		}
+		return all;
+	}
+
+	static List<String> strings(JSONArray array) {
+		List<String> all = new ArrayList<String>();
+		for (int i = 0; array != null && i < array.length(); i++) {
+			all.add(array.getString(i));
+		}
+		return all;
+	}
+}
