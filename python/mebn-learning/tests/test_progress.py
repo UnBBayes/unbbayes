@@ -35,6 +35,13 @@ def _saved(out: Path) -> list[dict]:
     return [json.loads(line) for line in (out / "events.jsonl").read_text().splitlines()]
 
 
+# a Java that has a version, and a Java side that knows the options this package needs (#3546)
+ANSWERS = (
+    '[ "$1" = -version ] && exit 0\nfor a; do :; done\n'
+    f'[ "$a" = --help ] && echo "{" ".join(mtheory.NEW_OPTIONS)}" && exit 0\n'
+)
+
+
 def _script(path: Path, body: str) -> Path:
     path.write_text("#!/bin/sh\n" + body)
     path.chmod(0o755)
@@ -229,7 +236,7 @@ def test_export_says_there_is_no_java_there(tmp_path, capsys):
 @pytest.mark.parametrize("sig", [signal.SIGTERM, signal.SIGINT])
 def test_a_cancelled_run_ends_with_cancelled_keeps_what_is_finished_and_stops_java(tmp_path, sig):
     pid_file = tmp_path / "pid"
-    java = _script(tmp_path / "java", f'[ "$1" = -version ] && exit 0\necho $$ > "{pid_file}"\nexec sleep 60\n')
+    java = _script(tmp_path / "java", f'{ANSWERS}echo $$ > "{pid_file}"\nexec sleep 60\n')
     out = tmp_path / "run"
     argv = ["e2e", "--mtheory", str(VI), "--population", str(POPULATION), "--seed", str(SEED), "--out", str(out)]
     argv += ["--classpath", "x.jar", "--java", str(java), "--progress", "json"]
@@ -261,9 +268,14 @@ def _check(java: str, tmp_path):
     mtheory.check_java(java)
 
 
+def _check_side(java: str, tmp_path):
+    mtheory.check_java_side("x.jar", java)
+
+
 def _step(java: str, tmp_path):
     with pytest.MonkeyPatch.context() as m:
         m.setattr(mtheory, "check_java", lambda java: None)
+        m.setattr(mtheory, "check_java_side", lambda classpath, java: None)
         run = e2e.java_runner("x.jar", java)
     run("sample", [], mtheory.MAIN_CLASS, tmp_path / "logs" / "sample.log")
 
@@ -276,7 +288,7 @@ def _question(java: str, tmp_path):
 
 @posix_only
 @pytest.mark.parametrize("sig", [signal.SIGTERM, signal.SIGINT])
-@pytest.mark.parametrize("start", [_check, _step, _question])
+@pytest.mark.parametrize("start", [_check, _check_side, _step, _question])
 def test_a_cancel_while_java_is_being_started_stops_it_too(tmp_path, monkeypatch, start, sig):
     """#3416: the signal comes when Java runs already and ``Popen`` hasn't returned, so nobody holds the process yet."""
     started = []
@@ -332,7 +344,7 @@ def _compare(tmp_path):
 def test_a_command_that_is_asked_to_stop_stops_its_java(tmp_path, command, sig):
     """#3463: also the commands with no progress. Java used to go on after a SIGTERM."""
     pid_file, out = tmp_path / "pid", tmp_path / "answer.json"
-    java = _script(tmp_path / "java", f'[ "$1" = -version ] && exit 0\necho $$ > "{pid_file}"\nexec sleep 60\n')
+    java = _script(tmp_path / "java", f'{ANSWERS}echo $$ > "{pid_file}"\nexec sleep 60\n')
     argv = [*command(tmp_path), "--classpath", "x.jar", "--java", str(java)]
     argv += ["--out", str(out)] if command in (_ask, _query) else []
     p = subprocess.Popen(

@@ -178,7 +178,7 @@ class InsertToolBar extends WordToolBar {
 			if (tool instanceof WordTool && tool != select) {
 				WordTool button = (WordTool) tool;
 				button.setEnabled(!paused);
-				button.setToolTipText(paused ? words.get("editingPaused") : (String) button.getClientProperty(HINT));
+				button.setToolTipText(paused ? words.get("whenReady") : (String) button.getClientProperty(HINT));
 			}
 		}
 	}

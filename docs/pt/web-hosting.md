@@ -22,7 +22,7 @@ Em resumo:
    serviço à parte, `unbbayes-web-gate`, com um banco vazio que some junto com ele. Os testes que criam redes rodam nele, e não no banco
    dos visitantes. Depois, apague-o: `PROJECT=unbbayes GATE_DROP=1 deploy/cloudrun/deploy.sh`. A conta de serviço dele é criada uma
    vez e não recebe nenhum papel; veja os comandos em [The gate copy](../developer/web-hosting.md#the-gate-copy) (em inglês).
-7. **Versões seguintes, primeiro sem tráfego** (#1874): `PROJECT=unbbayes PREVIEW=v110 deploy/cloudrun/deploy.sh`
+7. **Versões seguintes, primeiro sem tráfego** (#1874): `PROJECT=unbbayes PREVIEW=v110 LIVE_DATABASE=1 deploy/cloudrun/deploy.sh`
    cria uma revisão com **0% do tráfego** na tag `v110` do Cloud Run, com as configurações da revisão atual (banco
    incluído, sem digitar nada dele), e mostra a URL da tag. Ele também põe essa URL em
    `UNBBAYES_WEB_ALLOWED_ORIGINS`; sem isso, o WebSocket do editor recebe 403 na prévia. Rode nela o portão de
@@ -30,6 +30,16 @@ Em resumo:
    depois, com o "vai", `PROJECT=unbbayes PROMOTE=v110 deploy/cloudrun/deploy.sh` manda 100% do tráfego para a tag e
    mostra a linha para voltar à revisão anterior. O build usa BuildKit (`DOCKER_BUILDKIT=1`), porque o
    `FROM --platform=$BUILDPLATFORM` do `web/Dockerfile` não funciona no builder clássico.
+   **`LIVE_DATABASE=1` deixa a nova versão iniciar no banco de produção,** e as migrações dela o alteram na hora, antes de
+   qualquer tráfego. Use só quando três coisas valem (#3303): a versão que está no ar foi testada no novo esquema, o Rommel criou
+   um ponto de restauração, e o "vai" dele menciona a alteração do banco. Sem isso, o script diz qual banco usaria e para.
+8. **Para ver antes os comandos,** acrescente `DRY_RUN=1`: o script mostra todos os comandos `gcloud`, sem executar nenhum e sem
+   precisar de login. A saída não contém endereço do banco, senha nem segredo.
+9. **Login** (#3557): o Rommel cria um aplicativo no Google e outro no GitHub e guarda quatro segredos no Secret Manager; o script
+   só usa os nomes deles. `PREVIEW=signin` cria uma prévia para testar o login, que nunca recebe tráfego. No banco de produção, só
+   depois que a Web 1.2.0 estiver no ar. `PREVIEW=v120 SIGN_IN=on GRACE_END=2027-04-01T00:00:00Z` prepara o login para todos, que
+   começa com o `PROMOTE`; `GRACE_END` é a data em que as redes de antes das contas deixam de abrir pelo link, 90 dias depois.
+   Os segredos, os endereços de retorno e os comandos estão em [Sign-in](../developer/web-hosting.md#sign-in) (em inglês).
 
 Configuração: lista de redes só com a galeria (`UNBBAYES_WEB_LIST_NETWORKS=gallery`, desde a Web 1.0.0-rc3: veja o [aviso de segurança](seguranca-lista-redes-web.md)), exclusão de redes desligada (`UNBBAYES_WEB_ALLOW_DELETE=with-sign-in`: ela só é ligada junto com o login; antes da Web 1.2.0, `false`), no máximo 1 instância, mínimo 0 (escala a zero), tempo limite de 3600 s para os
 WebSockets, 1 GiB de memória. O plano gratuito do Neon tem 0,5 GB: reduza

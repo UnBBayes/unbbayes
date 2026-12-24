@@ -283,6 +283,20 @@ class _Seen(_Cached):
         return super()._up_down_counts(start, path, end, onehot)
 
 
+REMOVE, USE = "remove", "use"  # what the user can decide about an arc
+
+
+@dataclass(frozen=True)
+class ArcChoice:
+    """What the user decided about an arc after seeing the model: ``remove`` it, or of several paths that lead every row to the same rows,
+    ``use`` this one."""
+
+    child: str
+    parent: str
+    links: tuple[str, ...]
+    choice: str
+
+
 def links_of(path) -> tuple[str, ...]:
     """The links of a path by name. On a table that points at itself, the direction tells a manager from those they manage."""
     return tuple(("" if step.fwd else "~") + step.fk for step in path)
@@ -296,7 +310,54 @@ class Tables:
     db: RawDatabase
     links: dict[str, np.ndarray | str]
     whole: Loaded  # as the saved model learns them
+    arc_choices: list[ArcChoice] = field(default_factory=list)
     _first: dict[str, dict[tuple[str, ...], tuple[str, ...]]] = field(default_factory=dict)
+
+    def __post_init__(self):
+        """The choices must be about arcs that the learner could find."""
+        data, seen = self.whole, set()
+        for x in self.arc_choices:
+            name = f"the arc from {x.parent} to {x.child}"
+            if x.child not in data.order or x.parent not in data.order:
+                raise ValueError(f"choices: {name}: {x.parent if x.child in data.order else x.child} isn't learned")
+            slots = candidates(data.schema, data.order, x.child, 2, frozenset(AGGREGATORS))
+            over = [links_of(s.path) for s in slots if s.attr == x.parent]
+            if x.links not in over:
+                there = (
+                    "; ".join(" and ".join(o) for o in over)
+                    or "none, because a column can only depend on those before it"
+                )
+                raise ValueError(
+                    f"choices: {name}: there is no path over {' and '.join(x.links) or 'no link'}. There is: {there}"
+                )
+            first = self.first_links(data.schema.attr(x.child).etype)
+            if (arc := (x.child, x.parent, first[x.links])) in seen:
+                raise ValueError(f"choices: {name} is there twice")
+            seen.add(arc)
+            if x.choice == USE and sum(first[o] == first[x.links] for o in over) < 2:
+                raise ValueError(
+                    f"choices: {name}: no other path leads every row to the same rows, so there is nothing to choose"
+                )
+
+    def among(self, column: str) -> Callable[[Slot], bool] | None:
+        """Which candidate parents the user's choices leave to ``column``, or None when they say nothing about it. Without an arc, its equal
+        paths go too: another path to the same rows would only bring it back."""
+        mine = [x for x in self.arc_choices if x.child == column]
+        if not mine:
+            return None
+        first = self.first_links(self.whole.schema.attr(column).etype)
+
+        def stays(s: Slot) -> bool:
+            links = links_of(s.path)
+            same = [x for x in mine if (x.parent, first[x.links]) == (s.attr, first[links])]
+            return all(x.choice == USE and x.links == links for x in same)
+
+        return stays
+
+    def slots(self, data: Loaded, column: str) -> list[Slot]:
+        """The candidate parents of ``column``, without those that the user left out."""
+        found, among = candidates(data.schema, data.order, column, 2, frozenset(AGGREGATORS)), self.among(column)
+        return found if among is None else [s for s in found if among(s)]
 
     def known(self, column: str) -> np.ndarray:
         """Which rows have a value of ``column``."""
@@ -306,12 +367,7 @@ class Tables:
     def depending(self, columns) -> list[str]:
         """The other columns that may have one of ``columns`` as a parent."""
         data = self.whole
-        return [
-            d
-            for d in data.order
-            if d not in columns
-            and any(s.attr in columns for s in candidates(data.schema, data.order, d, 2, frozenset(AGGREGATORS)))
-        ]
+        return [d for d in data.order if d not in columns and any(s.attr in columns for s in self.slots(data, d))]
 
     def first_links(self, table: str) -> dict[tuple[str, ...], tuple[str, ...]]:
         """For each path of links from ``table``, the first path that leads every row to the same rows. When every report names
@@ -343,9 +399,9 @@ class Tables:
         return sorted({(f.slot.attr, first[links_of(f.slot.path)]) for f in feats})
 
     def slots_of(self, column: str, arcs: set[Arc]) -> Callable[[Slot], bool]:
-        """Whether a candidate parent is one of ``arcs``."""
-        first = self.first_links(self.whole.schema.attr(column).etype)
-        return lambda x: (x.attr, first[links_of(x.path)]) in arcs
+        """Whether a candidate parent is one of ``arcs``, and the user didn't leave it out."""
+        first, among = self.first_links(self.whole.schema.attr(column).etype), self.among(column)
+        return lambda x: (x.attr, first[links_of(x.path)]) in arcs and (among is None or among(x))
 
     def seen_by_learning(self, hidden: dict[str, np.ndarray]) -> Loaded:
         """The learner's data model when the groups of numbers, the frequent values and the columns that are kept come from the
@@ -419,7 +475,7 @@ def one_round(
     seen, everything = _Seen(data.schema, skel, hidden), _Cached(data.schema, skel)
     shown = {t: np.flatnonzero(~x) for t, x in hidden.items()}
     models = {
-        c: learn_column(data, seen, c, shown[schema.attr(c).etype], max_parents)
+        c: learn_column(data, seen, c, shown[schema.attr(c).etype], max_parents, tables.among(c))
         for c in [*columns, *tables.depending(columns)]
         if c in data.values
         and len(shown[schema.attr(c).etype])  # with one value among the learning rows, nothing to learn
@@ -462,7 +518,7 @@ def one_round(
             x: parents - predicted(learn_column(data, seen, c, train, max_parents, tables.slots_of(c, {*arcs} - {x})))
             for x in arcs
         }
-        one = _one_row(data, seen, everything, c, train, test, [seed, 0, tables.whole.order.index(c)])
+        one = _one_row(tables, data, seen, everything, c, train, test, [seed, 0, tables.whole.order.index(c)])
         out[c] = Scored(
             test,
             way.of[test],
@@ -485,15 +541,19 @@ def time_one_row(tables: Tables, column: str) -> float:
     n = data.skeleton.n[data.schema.attr(column).etype]
     seen = _Seen(data.schema, data.skeleton, {t: np.zeros(k, bool) for t, k in data.skeleton.n.items()})
     t = time.perf_counter()
-    _one_row(data, seen, _Cached(data.schema, data.skeleton), column, np.arange(n), np.arange(n // 5), [0, 0, 0])
+    _one_row(
+        tables, data, seen, _Cached(data.schema, data.skeleton), column, np.arange(n), np.arange(n // 5), [0, 0, 0]
+    )
     return time.perf_counter() - t
 
 
-def _one_row(data: Loaded, seen: _Seen, everything: _Cached, column: str, train, test, seed: list[int]) -> np.ndarray:
+def _one_row(
+    tables: Tables, data: Loaded, seen: _Seen, everything: _Cached, column: str, train, test, seed: list[int]
+) -> np.ndarray:
     """The evaluation's ONE, which reads one linked row at a time, drawn at random. It draws once for each row of the
     table, so with the same seed the two calls below read the same rows, except that learning gets no hidden one."""
     a = data.schema.attr(column)
-    slots = candidates(data.schema, data.order, column, 2, frozenset(AGGREGATORS))
+    slots = tables.slots(data, column)
     ytr, yte = data.values[column][train], data.values[column][test]
     if not slots:
         return np.log(fitted_table(ytr, a.r, [], [])[0, yte])
@@ -747,7 +807,7 @@ def reversed_pairs(tables: Tables, max_parents: int = 2) -> set[frozenset[str]]:
     g, found = _Cached(data.schema, data.skeleton), set()
     for c in data.order:
         rows = np.arange(data.skeleton.n[data.schema.attr(c).etype])
-        found |= {frozenset({c, f.slot.attr}) for f in learn_column(data, g, c, rows, max_parents)[0]}
+        found |= {frozenset({c, f.slot.attr}) for f in learn_column(data, g, c, rows, max_parents, tables.among(c))[0]}
     return found
 
 
@@ -853,7 +913,7 @@ def count_halves(
                 rows = np.flatnonzero(~hidden[t])
                 kept[c] += len(rows) / max(1, int((~never[t]).sum())) / HALVES
                 if c in data.values and len(rows):
-                    for arc in tables.arcs_of(c, learn_column(data, seen, c, rows, max_parents)[0]):
+                    for arc in tables.arcs_of(c, learn_column(data, seen, c, rows, max_parents, tables.among(c))[0]):
                         if (c, arc) in times:
                             times[c, arc] += 1
         for (c, arc), k in times.items():

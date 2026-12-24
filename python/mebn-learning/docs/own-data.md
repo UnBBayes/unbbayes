@@ -58,6 +58,7 @@ A table without a key that nothing was proposed for has an entry with an empty `
 
 - **`treat`** is `category`, `number`, `date` or `leave-out`. A date isn't learned. A column that isn't listed keeps its usual treatment.
 - **`order`** has every column that is learned. A column can only depend on those before it. Columns that aren't learned may be in it too, and are passed over.
+- **`arcs`** is for the learned model: [leaving out an arc, or choosing a path](learn-data.md#leaving-out-an-arc-or-choosing-a-path). `check-data` only passes it on.
 - **What can't be done is said, and nothing is learned:** a number for a column with text, a date for one with something else, or learning a key, a link or a column with only one value.
 
 `order` can also be in `database.json`, and the one with your choices wins.

@@ -759,9 +759,15 @@ def _check_tables(args, progress: Progress) -> int:
     if r["ready"]:
         waiting = sum(k["by"] == owndata.PROPOSED for k in r["links"])
         first = f"to use the proposed link{'s' * (waiting > 1)}, name {'them' if waiting > 1 else 'it'} in the choices and check again. Then: "
+        dates = [f"{d['table']}.{d['column']}" for d in r["dates"]]
+        which = " --date COLUMN" if len(dates) > 1 else ""
         print(
-            f"Next: {first * bool(waiting)}mebn-learning learn-data {shlex.quote(str(args.source))} NEW_FOLDER{choices}"
+            f"Next: {first * bool(waiting)}mebn-learning learn-data {shlex.quote(str(args.source))} NEW_FOLDER{choices}{which}"
         )
+        if which:
+            print(
+                f"COLUMN is the column of dates that orders the rows: {', '.join(dates)}. Or none, to test on random rows"
+            )
     elif not r["files_not_read"]:
         mine = shlex.quote(str(args.run / owndata.CHOICES_FILE))
         accept = any("proposed" in p for p in r["problems"])
