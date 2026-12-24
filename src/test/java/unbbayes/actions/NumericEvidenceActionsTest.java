@@ -309,6 +309,10 @@ public class NumericEvidenceActionsTest extends ActionTestSupport {
 			query = ok("query", "{'evidence': {'Hot': {'soft': [0.6, 0.4]}, 'Temp': " + temp + "}}");
 			assertArrayEquals(temp, new double[] { 0.6, 0.4 }, posterior(query, "Hot"), 1e-6);
 		}
+		// two nodes with targets, and a number: both end there (#3494)
+		query = ok("query", "{'evidence': {'Hot': {'soft': [0.6, 0.4]}, 'Alarm': {'soft': [0.5, 0.5]}, 'Temp': {'range': [61, 72.5]}}}");
+		assertArrayEquals(new double[] { 0.6, 0.4 }, posterior(query, "Hot"), 1e-5);
+		assertArrayEquals(new double[] { 0.5, 0.5 }, posterior(query, "Alarm"), 1e-5);
 		// Alarm depends on Temp, which has a range: its share is taken after the range
 		query = ok("query", "{'evidence': {'Alarm': {'soft': [0.5, 0.5]}, 'Temp': {'range': [61, 72.5]}}}");
 		double above = share(0.3 * between(65, 72.5, 70), 0.7 * between(65, 72.5, 50));
