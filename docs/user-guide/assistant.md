@@ -140,6 +140,13 @@ thing to click; and one question, whether to change any numbers, add a node, or 
 tables step by step. The network records them as the assistant's estimates (source *llm*);
 change any of them in the table editor or by asking.
 
+A small model sometimes stops before every table is filled in. The assistant then sends it back to
+finish, up to five times, and arranges and compiles the network itself if only that is left. If the
+network still isn't ready, the answer ends with the nodes that need a table: ask for those, or fill
+them in yourself. This applies when you leave the numbers to it. If your request mentions numbers or
+tables, for example "I'll give you the numbers" or "don't invent any", or asks to be taught, its
+questions come to you.
+
 ![The assistant docked on the right, after building a wet-grass network: the window is compiled and shows the bars, and the answer lists the estimates it filled in](../assets/user-guide/assistant-build-light.png#only-light)
 ![The assistant docked on the right, after building a wet-grass network: the window is compiled and shows the bars, and the answer lists the estimates it filled in](../assets/user-guide/assistant-build-dark.png#only-dark)
 

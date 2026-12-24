@@ -128,6 +128,18 @@ public class ContradictingFindingsTest {
 		}
 	}
 
+	/**
+	 * As {@link #check}, to 1e-6, for an answer that either precision may give: the double-precision check has it on every core, and
+	 * a core that keeps the state itself (#2923) leaves it to the floats.
+	 */
+	private static void checkEitherPrecision(double[] prior, int[] counts, Order order) throws Exception {
+		Answer a = ask(prior, counts, order);
+		String what = Arrays.toString(counts) + " reports, " + order + ", " + a.getPrecision() + ": " + Arrays.toString(a.getMarginals());
+		assertEquals(what, Arrays.asList(STATES), a.getStates());
+		assertArrayEquals(what, closedForm(prior, counts), a.getMarginals(), 1e-6);
+		assertTrue(what, Arrays.asList("float32", "float64").contains(a.getPrecision()));
+	}
+
 	/** Three states that the findings leave equally likely, and two (the third is ruled out by its prior) that they leave at 3 and 97 %. */
 	private static void checkBoth(int n, Order order, String precision) throws Exception {
 		check(new double[] { 1 / 3.0, 1 / 3.0, 1 / 3.0 }, new int[] { n, n, n }, order, precision);
@@ -145,7 +157,7 @@ public class ContradictingFindingsTest {
 	/** The floats lose a state and still add up to 1: [0, 0.5, 0.5] at 15 of each kind, in blocks. */
 	@Test
 	public void aStateTheFloatsLoseIsNotLost() throws Exception {
-		check(new double[] { 1 / 3.0, 1 / 3.0, 1 / 3.0 }, new int[] { 15, 15, 15 }, Order.BLOCKS, "float64");
+		checkEitherPrecision(new double[] { 1 / 3.0, 1 / 3.0, 1 / 3.0 }, new int[] { 15, 15, 15 }, Order.BLOCKS);
 		for (int n : new int[] { 15, 35, 50 }) {
 			for (Order order : Order.values()) {
 				checkBoth(n, order, null); // in some orders the floats are right, and either answer will do
@@ -156,7 +168,7 @@ public class ContradictingFindingsTest {
 	/** Past about 155 of each kind the ratio between two states leaves the range of doubles too. {@link LogPosteriorTest} has more cases. */
 	@Test
 	public void aStateRescaledDoublesWouldLoseIsNotLost() throws Exception {
-		check(new double[] { 1 / 3.0, 1 / 3.0, 1 / 3.0 }, new int[] { 400, 400, 400 }, Order.BLOCKS, "float64");
+		checkEitherPrecision(new double[] { 1 / 3.0, 1 / 3.0, 1 / 3.0 }, new int[] { 400, 400, 400 }, Order.BLOCKS);
 	}
 
 	/** Findings that all agree are not improbable, but the other states leave the range of floats: 100 give NaN there (#2926). */

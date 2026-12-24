@@ -197,7 +197,18 @@ public class ChatClient {
 			// same request is sampled again, so it usually comes back well-formed. Once only: if it
 			// fails again, the turn ends with that error, as before.
 			malformedRetries++;
-			return completeOnce(messages, tools, progress);
+			try {
+				return completeOnce(messages, tools, progress);
+			} catch (CancelledException again) {
+				throw again;
+			} catch (ChatException again) {
+				if (!isMalformedToolCall(again)) {
+					throw again;
+				}
+				// #3069: say what happened before the parser's own words
+				throw new ChatException("The model wrote a step that Ollama could not read, twice. Send your message "
+						+ "again, or try a larger model. (" + again.getMessage() + ")", again.getStatus(), again);
+			}
 		}
 	}
 

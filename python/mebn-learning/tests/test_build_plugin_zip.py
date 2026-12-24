@@ -142,4 +142,4 @@ def test_the_plugin_is_compiled_against_the_oldest_mebn_it_accepts():
         PLUGIN_XML.read_text(encoding="utf-8"),
     )
     assert minimum is not None and minimum.group(1) == build_plugin_zip.MEBN_MINIMUM_VERSION
-    assert build_plugin_zip.build_bridge.MEBN_PLUGIN_VERSION == "1.23.0"
+    assert build_plugin_zip.build_bridge.MEBN_PLUGIN_VERSION == "1.23.1"
