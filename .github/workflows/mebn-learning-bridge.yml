@@ -7,7 +7,7 @@
 # mebn-v1.23.0, each checked against its SHA256SUMS.txt), so it holds no unreleased code.
 #
 # A pushed tag mebn-learning-v<version> builds the jar, runs the first-use flow against it (learn, setup-java from the
-# built file, export, query, and no WARN/ERROR line) and then adds the two files to the release of that tag (a draft is
+# built file, export, query, and no WARN/ERROR line) and then adds the files to the release of that tag (a draft is
 # created if there is none; nothing is public until Rommel publishes it). A pull request that touches the bridge, the module or this
 # file runs the same build and checks and uploads nothing, through mebn-learning-bridge-check.yml (a separate file: this one pushes on tags only).
 # The build itself is mebn-learning-bridge-build.yml (read-only, reusable); this file adds the publish job, the only one that can write. Run by hand (workflow_dispatch) it is a dry
@@ -49,7 +49,7 @@ jobs:
           name: mebn-learning-bridge-${{ needs.build.outputs.version }}
           path: assets
 
-      - name: Add the jar, the preview plug-in zip and their checksums to the release
+      - name: Add the jar, the program's wheel, the preview plug-in zip and their checksums to the release
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
@@ -62,5 +62,5 @@ jobs:
             gh release upload "$TAG" assets/* --repo "$REPO" --clobber
           else
             gh release create "$TAG" assets/* --repo "$REPO" --draft --latest=false --title "mebn-learning ${TAG#mebn-learning-v}" \
-              --notes "Draft: the notes come with the release. Holds the Java bridge jar (#2100) and the PREVIEW plug-in zip $(basename "$zip") (#2582, #2714), each with its sha256. Plug-in: $notes"
+              --notes "Draft: the notes come with the release. Holds the Java bridge jar (#2100), the program's wheel, which the plug-in's Install takes (#3017), and the PREVIEW plug-in zip $(basename "$zip") (#2582, #2714), each with its sha256. Plug-in: $notes"
           fi

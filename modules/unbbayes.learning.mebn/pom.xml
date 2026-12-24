@@ -83,6 +83,10 @@
 
 	<build>
 		<resources>
+			<!-- the example tables of the MEBN Learning window (#3017) -->
+			<resource>
+				<directory>src/main/resources</directory>
+			</resource>
 			<!-- PrOWLModelUser loads the PR-OWL definitions as the class-loader resource pr-owl/pr-owl1-base.owl, or
 			     else from the working directory; the MEBN module keeps the file outside its resources. Putting it on
 			     this module's class path lets the exporter (and the java -cp entry point) save without a working

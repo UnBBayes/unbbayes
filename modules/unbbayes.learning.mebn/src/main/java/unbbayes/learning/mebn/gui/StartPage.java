@@ -20,6 +20,8 @@ import java.awt.geom.Line2D;
 import java.awt.geom.Rectangle2D;
 import java.awt.geom.RoundRectangle2D;
 import java.io.File;
+import java.io.IOException;
+import java.text.MessageFormat;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -78,7 +80,10 @@ final class StartPage extends JPanel {
 	private final WindowHost host;
 	private final ProgramLocator locator;
 	private final RunFolders folders;
+	private final ProgramInstaller installer;
 	private final Choices choices;
+	/** Where the example tables are copied to. */
+	File examples = ExampleTables.place();
 	Asker asker = new Asker() {
 		public File ask(Component over, String title, File proposed, String filter, String... extensions) {
 			JFileChooser chooser = new JFileChooser();
@@ -99,6 +104,10 @@ final class StartPage extends JPanel {
 	private final JLabel status = Ui.caption(" ");
 	private List<Row> rows = Collections.emptyList();
 	private String refused = null;
+	/** What the install is doing, or null when none runs. */
+	private String installing = null;
+	/** Why the last install didn't work, or null. */
+	private ProgramInstaller.Failure failed = null;
 	/** What the status line says when the runs have been read. */
 	private String said = " ";
 	/** What the page shows now, to leave it alone when nothing changed. */
@@ -114,13 +123,14 @@ final class StartPage extends JPanel {
 		String when;
 	}
 
-	StartPage(ResourceBundle words, Locale locale, WindowHost host, ProgramLocator locator, RunFolders folders, Choices choices) {
+	StartPage(ResourceBundle words, Locale locale, WindowHost host, ProgramLocator locator, RunFolders folders, ProgramInstaller installer, Choices choices) {
 		super(new BorderLayout());
 		this.words = words;
 		this.say = new RunWords(words, locale);
 		this.host = host;
 		this.locator = locator;
 		this.folders = folders;
+		this.installer = installer;
 		this.choices = choices;
 		setBackground(Ui.palette().canvas());
 		JScrollPane scroll = new JScrollPane(content);
@@ -198,17 +208,26 @@ final class StartPage extends JPanel {
 	}
 
 	private String signature() {
-		StringBuilder s = new StringBuilder().append(locator.locate() == null).append(refused);
+		StringBuilder s = new StringBuilder().append(isMissing()).append(refused).append(installing != null)
+				.append(failed == null ? "" : failed.isWrongFile() + failed.getMessage());
+		if (isMissing() && installer.getFile() != null) {
+			s.append(installer.findUv() == null);
+		}
 		for (Row row : rows) {
 			s.append('\n').append(row.run.getDir()).append('|').append(row.from).append('|').append(row.result).append('|').append(row.when);
 		}
 		return s.toString();
 	}
 
+	/** While it is being installed the program may already be found, but it isn't ready. */
+	private boolean isMissing() {
+		return installing != null || locator.locate() == null;
+	}
+
 	private void build() {
 		shown = signature();
 		String focused = Ui.focusedIn(content);
-		boolean missing = locator.locate() == null;
+		boolean missing = isMissing();
 		content.removeAll();
 		JLabel title = Ui.text(words.getString("startTitle"), Font.BOLD, Ui.HEADLINE, Ui.palette().text());
 		content.add(missing ? Ui.column(title, Ui.gap(12), wide(missingCard())) : title, BorderLayout.NORTH);
@@ -263,11 +282,21 @@ final class StartPage extends JPanel {
 				own(asker.ask(StartPage.this, words.getString("chooseSqlite"), null, words.getString("sqliteFilter"), "db", "sqlite", "sqlite3"));
 			}
 		});
+		JButton example = Ui.link(words.getString("tryExample"));
+		act(example, "tryExample", new Runnable() {
+			public void run() {
+				try {
+					own(ExampleTables.copyTo(examples));
+				} catch (IOException e) {
+					status.setText(MessageFormat.format(words.getString("exampleFailed"), e.getMessage()));
+				}
+			}
+		});
 		folder.setEnabled(!missing);
 		sqlite.setEnabled(!missing);
 		return Ui.card(false, Ui.text(words.getString("ownTitle"), Font.BOLD, 20f, Ui.palette().text()), Ui.gap(6),
 				Ui.wrapped(words.getString("ownText"), 470, Ui.BODY, Ui.palette().text()), Ui.gap(10), new TablesToModel(), Ui.gap(14),
-				missing ? Ui.row(8, folder, sqlite, Ui.caption(words.getString("afterInstall"))) : Ui.row(8, folder, sqlite), Ui.gap(9),
+				missing ? Ui.row(8, folder, sqlite, Ui.caption(words.getString("afterInstall"))) : Ui.row(8, folder, sqlite, example), Ui.gap(9),
 				Ui.wrapped(words.getString("ownNote"), 480, Ui.SMALL, Ui.palette().mutedText()));
 	}
 
@@ -299,7 +328,9 @@ final class StartPage extends JPanel {
 	private JPanel missingCard() {
 		JButton have = Ui.button(words.getString("haveProgram")), copy = Ui.button(words.getString("copy")), again = Ui.button(words.getString("checkAgain"));
 		JButton how = Ui.link(words.getString("howToInstall"));
-		final String line = words.getString("installLine");
+		final ProgramFile file = installer.getFile();
+		String known = words.getString("installLine");
+		final String line = file == null ? known : known.replaceFirst("@mebn-learning-v[^#]+#", "@mebn-learning-v" + file.getVersion() + "#");
 		JTextField command = new JTextField(line);
 		command.setEditable(false);
 		command.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 11));
@@ -349,14 +380,114 @@ final class StartPage extends JPanel {
 		});
 		List<JComponent> parts = new ArrayList<JComponent>();
 		Collections.addAll(parts, Ui.text(words.getString("missingTitle"), Font.BOLD, Ui.SECTION, Ui.palette().text()), Ui.gap(3),
-				Ui.wrapped(words.getString("missingText"), 820, Ui.BODY, Ui.palette().text()), Ui.gap(8));
+				Ui.wrapped(words.getString(file == null ? "missingText" : "missingInstallText"), 820, Ui.BODY, Ui.palette().text()), Ui.gap(8));
 		if (refused != null) {
 			JLabel why = Ui.wrapped(refused, 820, Ui.BODY, Ui.palette().warning());
 			why.setName("refused");
 			Collections.addAll(parts, why, Ui.gap(8));
 		}
-		Collections.addAll(parts, Ui.row(8, have, how), Ui.gap(9), Ui.row(8, Ui.caption(words.getString("inTerminal")), command, copy, again));
+		have.setEnabled(installing == null);
+		again.setEnabled(installing == null);
+		Collections.addAll(parts, file == null ? Ui.row(8, have, how) : installRow(file, have, how, parts), Ui.gap(9), Ui.row(8, Ui.caption(words.getString("inTerminal")), command, copy, again));
 		return Ui.card(true, parts.toArray(new JComponent[0]));
+	}
+
+	/** The buttons with <i>Install</i> before them, and what there is to say about it on {@code above}. */
+	private JPanel installRow(final ProgramFile file, JButton have, JButton how, List<JComponent> above) {
+		JButton install = Ui.primary(words.getString(failed == null ? "install" : "tryAgain"));
+		act(install, "install", new Runnable() {
+			public void run() {
+				install(file);
+			}
+		});
+		if (installing != null) {
+			install.setEnabled(false);
+			JLabel progress = Ui.body(installing);
+			progress.setName("installProgress");
+			return Ui.row(8, install, progress);
+		}
+		if (failed != null) {
+			JLabel why = Ui.wrapped(failed.isWrongFile() ? words.getString("installWrongFile")
+					: MessageFormat.format(words.getString("installFailed"), failed.getMessage()), 820, Ui.BODY, Ui.palette().warning());
+			why.setName("installFailed");
+			Collections.addAll(above, why, Ui.gap(8));
+		}
+		if (installer.findUv() == null) {
+			install.setEnabled(false);
+			JButton get = Ui.button(words.getString("getUv"));
+			act(get, "getUv", new Runnable() {
+				public void run() {
+					host.browse(words.getString("uvUrl"));
+				}
+			});
+			JLabel needs = Ui.body(words.getString("needsUv"));
+			needs.setName("needsUv");
+			Collections.addAll(above, needs, Ui.gap(8));
+			return Ui.row(8, install, get, have, how);
+		}
+		if (failed == null) {
+			return Ui.row(8, install, have, how);
+		}
+		JButton details = Ui.button(words.getString("copyDetails"));
+		final String text = failed.getDetails();
+		act(details, "copyDetails", new Runnable() {
+			public void run() {
+				Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new StringSelection(text), null);
+				status.setText(words.getString("copied"));
+			}
+		});
+		return Ui.row(8, install, details, have, how);
+	}
+
+	private void install(final ProgramFile file) {
+		refused = null;
+		failed = null;
+		installing = MessageFormat.format(words.getString("downloading"), file.getVersion());
+		build();
+		new SwingWorker<File, String>() {
+			@Override
+			protected File doInBackground() throws ProgramInstaller.Failure {
+				return installer.install(new ProgramInstaller.Progress() {
+					public void downloading(int percent) {
+						String text = MessageFormat.format(words.getString("downloading"), file.getVersion());
+						publish(percent < 0 ? text : text + " " + percent + "%");
+					}
+
+					public void installing() {
+						publish(MessageFormat.format(words.getString("installing"), file.getVersion()));
+					}
+				});
+			}
+
+			@Override
+			protected void process(List<String> texts) {
+				if (installing != null) {
+					installing = texts.get(texts.size() - 1);
+					Component label = Ui.named(content, "installProgress");
+					if (label != null) {
+						((JLabel) label).setText(installing);
+					}
+				}
+			}
+
+			@Override
+			protected void done() {
+				installing = null;
+				try {
+					locator.setSetting(get().getPath()); // its folder may not be on this program's PATH
+				} catch (InterruptedException e) {
+					Thread.currentThread().interrupt();
+				} catch (ExecutionException e) {
+					Throwable cause = e.getCause();
+					failed = cause instanceof ProgramInstaller.Failure ? (ProgramInstaller.Failure) cause
+							: new ProgramInstaller.Failure(false, String.valueOf(cause), String.valueOf(cause));
+				}
+				refresh();
+				if (failed == null) {
+					said = words.getString("installed");
+				}
+			}
+		}.execute();
 	}
 
 	private static void act(JButton b, String name, final Runnable what) {

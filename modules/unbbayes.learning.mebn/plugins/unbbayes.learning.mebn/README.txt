@@ -9,6 +9,8 @@ where you can query them as usual, and the comparison report opens below.
 
 It also adds Tools > "MEBN Learning...", a window that lists your recent runs.
 Its pages for learning from your own data are not built yet.
+If the mebn-learning program is missing, the window's Install button gets it
+from the UnBBayes release on GitHub and checks it. That needs uv.
 
 Needs:
 - UnBBayes 4.50.0 or later, with the MEBN plug-in 1.22.0 or later

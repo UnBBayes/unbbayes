@@ -1,4 +1,4 @@
-# Builds the Java bridge jar and the preview plug-in zip (#2714) from the RELEASED core and plug-in and runs the first-use check on the jar (#2100). Read-only: it is called by
+# Builds the Java bridge jar, the mebn-learning program's wheel (#3017) and the preview plug-in zip (#2714) from the RELEASED core and plug-in and runs the first-use check on the jar (#2100). Read-only: it is called by
 # mebn-learning-bridge.yml (tag: build, then publish) and mebn-learning-bridge-check.yml (pull request: build only, nothing uploaded).
 name: mebn-learning bridge jar build
 
@@ -6,7 +6,7 @@ on:
   workflow_call:
     inputs:
       upload:
-        description: keep the jar, the plug-in zip and their checksums as a workflow artifact (for the publish job)
+        description: keep the jar, the wheel, the plug-in zip and their checksums as a workflow artifact (for the publish job)
         type: boolean
         default: false
     outputs:
@@ -74,6 +74,20 @@ jobs:
           mkdir -p "$RUNNER_TEMP/release/mebn-learning-v$VERSION"
           uv run python bridge/build_bridge.py --version "$VERSION" --core-release "$CORE_RELEASE" --out "$RUNNER_TEMP/release/mebn-learning-v$VERSION"
 
+      # the program itself, which the plug-in's Install takes from the release (#3017). Before the plug-in, which carries this file's address
+      # and SHA-256. Then it is installed as Install does it, into folders of its own, and must start.
+      - name: Build the program's wheel
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          uv build --wheel --out-dir "$RUNNER_TEMP/wheel"
+          wheel="mebn_learning-$VERSION-py3-none-any.whl"
+          cp "$RUNNER_TEMP/wheel/$wheel" "$RUNNER_TEMP/release/mebn-learning-v$VERSION/"
+          (cd "$RUNNER_TEMP/release/mebn-learning-v$VERSION" && sha256sum "$wheel" > "$wheel.sha256")
+          export UV_TOOL_DIR="$RUNNER_TEMP/tools" UV_TOOL_BIN_DIR="$RUNNER_TEMP/tools-bin"
+          uv tool install "$RUNNER_TEMP/release/mebn-learning-v$VERSION/$wheel"
+          "$UV_TOOL_BIN_DIR/mebn-learning" --help > /dev/null
+
       # the preview plug-in zip of unbbayes.learning.mebn (Tools > Learn MTheory from data..., #2582) from the same released core and MEBN
       # plug-in, without Maven, load-checked by the core's PluginLoadCheck; a release asset next to the jar, never on Maven Central (#2714).
       # On a tag, plugin.xml must give the release's version; on a pull request it builds whatever plugin.xml says.
@@ -84,7 +98,8 @@ jobs:
         run: |
           version_arg=()
           [ "$REF_TYPE" = tag ] && version_arg=(--version "$VERSION")
-          uv run python bridge/build_plugin_zip.py "${version_arg[@]}" --core-release "$CORE_RELEASE" --out "$RUNNER_TEMP/release/mebn-learning-v$VERSION"
+          uv run python bridge/build_plugin_zip.py "${version_arg[@]}" --core-release "$CORE_RELEASE" --out "$RUNNER_TEMP/release/mebn-learning-v$VERSION" \
+            --program "$RUNNER_TEMP/release/mebn-learning-v$VERSION/mebn_learning-$VERSION-py3-none-any.whl"
 
       # the first-use flow, from the built file: no Maven, an empty cache, nothing unprompted on the screen
       - name: First use against the built jar
@@ -129,10 +144,11 @@ jobs:
           # the zip's version is plugin.xml's (equal to $VERSION on a tag, checked by build_plugin_zip.py); on a pull request they may differ
           zips=(unbbayes.learning.mebn-*-dist.zip)
           [ "${#zips[@]}" -eq 1 ] && [ -f "${zips[0]}" ] || { echo "::error::expected one plug-in zip, found: ${zips[*]}"; exit 1; }
-          printf '%s\n' "mebn-learning-bridge-$VERSION.jar" "mebn-learning-bridge-$VERSION.jar.sha256" "${zips[0]}" "${zips[0]}.sha256" \
+          printf '%s\n' "mebn-learning-bridge-$VERSION.jar" "mebn-learning-bridge-$VERSION.jar.sha256" \
+            "mebn_learning-$VERSION-py3-none-any.whl" "mebn_learning-$VERSION-py3-none-any.whl.sha256" "${zips[0]}" "${zips[0]}.sha256" \
             | sort > "$RUNNER_TEMP/want.txt"
           ls -A | sort > "$RUNNER_TEMP/assets.txt"
-          diff "$RUNNER_TEMP/want.txt" "$RUNNER_TEMP/assets.txt" || { echo "::error::the release folder holds more or less than the four assets"; exit 1; }
+          diff "$RUNNER_TEMP/want.txt" "$RUNNER_TEMP/assets.txt" || { echo "::error::the release folder holds more or less than the six assets"; exit 1; }
 
       - uses: actions/upload-artifact@v7
         if: inputs.upload
