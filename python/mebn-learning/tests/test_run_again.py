@@ -264,8 +264,39 @@ def test_a_continued_run_is_one_use(whole, tmp_path, settings_folder):
     assert len([p for p in settings_folder.rglob("*") if p.is_file()]) == 1
 
 
-def test_a_period_is_a_test_of_its_own():
-    assert [uses.count("data", 1), uses.count("data", 2), uses.count("data", 3, "June")] == [1, 2, 1]
+def test_every_test_of_the_same_tables_is_one_more_use(tmp_path):
+    """The test is always the last periods, so with the same tables, any two of these share rows (the Research lead's table, #3544)."""
+    source = orders(tmp_path / "tables")
+    asked = [
+        learndata.Dates(period="month"),  # May and June
+        learndata.Dates(period="month", test=3),
+        learndata.Dates(period="month", test=1),
+        learndata.Dates(period="week"),
+        learndata.Dates(period="day"),
+        learndata.Dates("none"),  # random rows
+    ]
+    for n, dates in enumerate(asked, start=1):
+        assert run(source, tmp_path / f"run{n}", dates=dates) == 0
+        assert json.loads((tmp_path / f"run{n}" / "report.json").read_text())["test_uses"] == n
+
+
+def test_only_the_names_of_choices_count(settings_folder):
+    assert uses.count("data", 1) == 1
+    (settings_folder / uses.USES_FOLDER / "data" / ".DS_Store").touch()
+    assert [uses.count("data", 1), uses.count("data", 2), uses.count("other", 2)] == [1, 2, 1]
+
+
+def test_the_same_rows_in_another_order_are_the_same_data(tmp_path):
+    def of(rows: list[dict]) -> str:
+        shutil.rmtree(tmp_path / "t", ignore_errors=True)
+        return uses.of_data(owndata.read_source(write(tmp_path / "t", {"T": rows}, {"T": "id"}, [])).db)
+
+    rows = [{"id": i, "A": "xy"[i % 2], "B": "uvw"[i % 3]} for i in range(12)]
+    assert of(rows) == of(rows[::-1]) == of([{k: r[k] for k in ("B", "id", "A")} for r in rows])
+    # Another cell, a row twice, and the same cells of each column in other rows are other data
+    others = [[rows[0] | {"A": "z"}, *rows[1:]], [*rows, rows[0]]]
+    others.append([r | {"B": x["B"]} for r, x in zip(rows, rows[1:] + rows[:1], strict=True)])
+    assert len({of(rows), *map(of, others)}) == 4
 
 
 def test_a_run_goes_on_when_the_uses_cant_be_counted(tmp_path, monkeypatch):
@@ -500,7 +531,7 @@ def test_a_run_with_dates_goes_on_with_the_same_dates_only(tmp_path, monkeypatch
     assert halves[0].by_day  # of the days to learn from, not of the test period
 
 
-def test_the_test_period_and_the_dates_count_as_uses(tmp_path):
+def test_the_same_dates_written_out_are_no_other_use(tmp_path):
     source, uses_of = orders(tmp_path / "tables", days=120), []
 
     def tested(dates, **more):
@@ -516,7 +547,7 @@ def test_the_test_period_and_the_dates_count_as_uses(tmp_path):
     )
     tested(learndata.Dates(test=2))  # another period
     tested(learndata.Dates("none"))  # rows at random
-    assert uses_of == [1, 1, 2, 1, 1]
+    assert uses_of == [1, 1, 2, 3, 4]
 
 
 def test_another_column_of_dates_is_another_use_of_the_same_period(tmp_path):

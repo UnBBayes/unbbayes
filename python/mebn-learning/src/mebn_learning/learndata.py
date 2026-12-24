@@ -760,18 +760,11 @@ def run(
     return guarded(progress, lambda: _steps(*given, limits, dates, go_on, events is None, Steps(progress, OUTPUTS)))
 
 
-def test_period(dated: dict | None) -> str | None:
-    """The periods that the test hides, such as ``2013-09 to 2013-12``, or None when it hides rows at random."""
-    if not dated or dated["split"] != LATER:
-        return None
-    return f"{dated['test_from']} to {dated['periods'][-1]['period']}"
-
-
 def _read_json(path: Path) -> dict | list:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
-def _choices(done, settings: dict, period: str | None) -> dict:
+def _choices(done, settings: dict, dated: dict | None) -> dict:
     """What the user can change that changes the scores: when any of it is another, a test is another use of its rows (uses.py). As it was
     applied, so that a choice that is written down and the same one by default are one."""
     r = done.report
@@ -781,7 +774,7 @@ def _choices(done, settings: dict, period: str | None) -> dict:
         "problems": [[p["problem"], p["table"], p["columns"], p.get("references"), p["choice"]] for p in r["problems"]],
         "columns": [[c["table"], c["column"], c["treat"]] for c in r["columns"] if c["learn"]],
         # Without a later period, rows are hidden at random, whatever the column
-        "dates": settings["dates"] if period else None,
+        "dates": settings["dates"] if dated and dated["split"] == LATER else None,
         **{k: settings[k] for k in ("seed", "max_parents")},
     }
 
@@ -931,10 +924,9 @@ def _steps(
             if planned.random_days:
                 tested["random_days"] = scores(tables, planned.random_days.tested)
             _write_json(out / "scores.json", tested)
-            period = test_period(dated)
             # Counted as soon as there is a score to see. When nothing could be tested, no row was used
             used = (
-                uses.count(uses.of_data(done.source.db), _choices(done, settings, period), period)
+                uses.count(uses.of_data(done.source.db), _choices(done, settings, dated))
                 if any(c["rows"] for c in tested["columns"])
                 else 0
             )

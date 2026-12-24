@@ -148,10 +148,10 @@ of the arcs still join the same two columns. The direction may change, which is 
 A score is independent only the first time. If you see it, change something and test again, your choices begin to fit the test rows. So `learn-data` counts with how many different
 choices the same rows were tested, and from the second on, the report says: *These rows were used for 2 tests on this computer, each with different choices. The score is no longer independent.* It also says what that means, and what would help.
 
-- **What counts as another use:** another key or link, another choice for a problem, a column treated in another way or left out, another order of the columns, another `--seed` or another `--max-parents`. With a test on later rows, also another column of dates or another unit.
-- **Each test period has its own count,** and so has a test on random rows. A later month that nobody has tested on is new, but one that is part of two periods isn't noticed.
-- **What doesn't:** the same run again, a run that is continued, and `--min-support`, which changes no score.
-- **The same rows** means the same tables, columns and cells. If you change a cell, or take a column out of the file instead of leaving it out in your choices, the count starts at 1 again.
+- **What counts as another use:** another key or link, another choice for a problem, a column treated in another way or left out, another order of the columns, another `--seed` or another `--max-parents`. With dates, also another column of dates, another test period, or random rows
+  instead of later ones: the test is always the last periods, so any two tests share rows.
+- **What doesn't:** the same run again, a run that is continued, another order of the rows in the file, and `--min-support`, which changes no score.
+- **The same rows** means the same tables, columns and cells. If you change a cell, or take a column out of the file instead of leaving it out in your choices, the count starts at 1 again. If you only corrected a few cells, the score isn't independent either.
 - **It only knows the uses on this computer.** The count is kept in UnBBayes' settings folder, `~/.unbbayes/mebn-learning-test-uses`, or in the folder that `UNBBAYES_CONFIG_DIR` names. The files there are
   empty, and their names are fingerprints, so they say nothing about your data. When the folder can't be written, the run goes on and the report says that this use wasn't counted.
 
