@@ -41,7 +41,8 @@ class GuestRetentionTest {
 	private GuestRetention retention(String graceEnd) {
 		return new GuestRetention(networks, new AuthProperties(new MockEnvironment()
 				.withProperty("unbbayes.web.auth.mode", "on").withProperty("unbbayes.web.auth.legacy-grace-end", graceEnd)),
-				org.mockito.Mockito.mock(unbbayes.web.access.ShareLinks.class), org.mockito.Mockito.mock(ApiTokens.class));
+				org.mockito.Mockito.mock(unbbayes.web.access.ShareLinks.class), org.mockito.Mockito.mock(ApiTokens.class),
+				org.mockito.Mockito.mock(AccountDeletion.class));
 	}
 
 	private void cleanUp(String graceEnd) {

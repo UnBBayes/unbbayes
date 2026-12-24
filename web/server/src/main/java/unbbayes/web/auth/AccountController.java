@@ -5,6 +5,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.CacheControl;
@@ -35,6 +36,8 @@ import unbbayes.web.rest.ApiError;
  * <li>{@code GET /api/account}: who is signed in, how, and which providers there are; for a visitor, a guest's limits;</li>
  * <li>{@code PATCH /api/account}: a new display name;</li>
  * <li>{@code DELETE /api/account/identities/<provider>}: unlink a provider, except the last one, after a recent sign-in;</li>
+ * <li>{@code GET /api/account/deletion}: what deleting the account would delete (#3824);</li>
+ * <li>{@code DELETE /api/account}: delete it, after a recent sign-in; this cannot be undone;</li>
  * <li>{@code POST /api/account/claimable}: the networks this browser made before, which the account can claim (#1348);</li>
  * <li>{@code POST /api/account/sign-out-everywhere}.</li>
  * </ul>
@@ -54,11 +57,13 @@ class AccountController {
 	private final AccountLimits limits;
 	private final DataSize largestImport;
 	private final Authorizer authorizer;
+	private final AccountDeletion deletion;
 
 	AccountController(UserStore users, AccountSessions sessions, SignInProviders providers, GuestCookies guests,
-			NetworkService networks, AccountLimits limits, Authorizer authorizer,
+			NetworkService networks, AccountLimits limits, Authorizer authorizer, AccountDeletion deletion,
 			@Value("${spring.servlet.multipart.max-file-size:1MB}") DataSize largestImport) {
 		this.authorizer = authorizer;
+		this.deletion = deletion;
 		this.guests = guests;
 		this.networks = networks;
 		this.limits = limits;
@@ -142,8 +147,7 @@ class AccountController {
 			return signedOut();
 		}
 		if (!SignedInSession.isRecent(request, Instant.now())) {
-			return answer(HttpStatus.FORBIDDEN, new ApiError("recent_sign_in_required",
-					"this needs a sign-in from the last " + SignedInSession.RECENT.toMinutes() + " minutes", "Sign in again first."));
+			return notRecent();
 		}
 		return switch (users.unlink(session.get().userId(), provider, providers.ids())) {
 			case DONE -> account(request);
@@ -151,6 +155,39 @@ class AccountController {
 			case LAST -> answer(HttpStatus.CONFLICT, new ApiError("last_sign_in_method",
 					"this is the account's only working sign-in method", "Link another one first."));
 		};
+	}
+
+	/** What the page says before the person confirms: {@link AccountDeletion.Preview}. */
+	@GetMapping("/api/account/deletion")
+	ResponseEntity<Object> deletion(HttpServletRequest request) {
+		Optional<SignedInSession> session = signedIn(request);
+		return session.isEmpty() ? signedOut() : answer(HttpStatus.OK, deletion.preview(session.get().userId()));
+	}
+
+	/**
+	 * Deletes the account. It does not ask whether this server lets networks be deleted ({@code unbbayes.web.allow-delete}):
+	 * that protects networks from people they don't belong to, and this account is the caller's own.
+	 */
+	@DeleteMapping("/api/account")
+	ResponseEntity<Object> delete(HttpServletRequest request) {
+		Optional<SignedInSession> session = signedIn(request);
+		if (session.isEmpty()) {
+			return signedOut();
+		}
+		if (!SignedInSession.isRecent(request, Instant.now())) {
+			return notRecent();
+		}
+		UUID user = session.get().userId();
+		if (!deletion.delete(user, Instant.now())) {
+			return signedOut(); // another tab was faster
+		}
+		sessions.accountDeleted(request, user);
+		return answer(HttpStatus.NO_CONTENT, null);
+	}
+
+	private static ResponseEntity<Object> notRecent() {
+		return answer(HttpStatus.FORBIDDEN, new ApiError("recent_sign_in_required",
+				"this needs a sign-in from the last " + SignedInSession.RECENT.toMinutes() + " minutes", "Sign in again first."));
 	}
 
 	/** Owner tokens asked about at once: more than the editor remembers networks for. */

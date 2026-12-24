@@ -109,6 +109,9 @@ The **PCC** is the average of the diagonal, `(CM[1][1] + ... + CM[n][n]) / n`, w
 target states. Each true state counts the same, however rare it is; in the example,
 (72.08% + 77.16%) / 2 = 74.62%.
 
+From UnBBayes 4.53.0, a target state that can't happen under the conditions (its probability is 0) doesn't count: its
+row and column are zeros, and the PCC is the average over the other states. MPCC, MI and IPCC use the same average.
+
 The dialog computes one matrix for the whole evidence set, one for each evidence node alone (IPCC) and one
 for each set without one node (MPCC): 2k + 1 matrices for k evidence nodes, all from the same sample.
 
@@ -125,7 +128,7 @@ The **Error:** field is the estimated **standard error** of the PCC, from the sp
 posteriors. The exact PCC is within two standard errors of the dialog's PCC about 95% of the time. For the
 example, 100,000 samples give an error of about 8E-4 (0.08 percentage point); 1,000 samples, about ten times
 more. Raise the sample size until the error is small next to the differences you care about. If a target
-state is never sampled, its column of the confusion matrix is zeros, the error is `NaN`, and the dialog says
+state that can happen is never sampled, its column of the confusion matrix is zeros, the error is `NaN`, and the dialog says
 **Never sampled: ...**: raise the sample size.
 
 ### Conditions

@@ -3937,6 +3937,7 @@ public class OWLAPICompatiblePROWL2IO
 			// replace the manager of object entity to an instance which also manages OWL
 			// entities.
 			mebn.setObjectEntityContainer(new OWLAPIObjectEntityContainer(mebn));
+			IRIAwareMultiEntityBayesianNetwork.tellFormatContent(mebn); // it may not be of that class
 
 			// make sure we initialize the same mapper we would have if we were loading new
 			// file

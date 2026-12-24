@@ -105,6 +105,9 @@ a rede não escolhe seu estado mais provável.
 A **PCC** é a média da diagonal, `(CM[1][1] + ... + CM[n][n]) / n`, em que n é o número de estados do alvo. Cada
 estado verdadeiro conta o mesmo, por mais raro que seja; no exemplo, (72,08% + 77,16%) / 2 = 74,62%.
 
+Desde o UnBBayes 4.53.0, um estado do alvo que não pode acontecer sob as condições (sua probabilidade é 0) não conta:
+sua linha e sua coluna são zeros, e a PCC é a média dos outros estados. PCCM, MM e PCCI usam a mesma média.
+
 A janela calcula uma matriz para o conjunto de evidências inteiro, uma para cada nó de evidência sozinho (PCCI) e
 uma para cada conjunto sem um dos nós (PCCM): 2k + 1 matrizes para k nós de evidência, todas da mesma amostra.
 
@@ -120,7 +123,7 @@ para outra, e a estimativa não tem o viés de reusar a amostra.
 O campo **Erro:** é o **erro padrão** estimado da PCC, calculado a partir da dispersão das probabilidades sorteadas.
 A PCC exata fica a menos de dois erros padrão da PCC da janela em cerca de 95% das vezes. No exemplo, 100.000
 amostras dão um erro de cerca de 8E-4 (0,08 ponto percentual); 1.000 amostras, cerca de dez vezes mais. Aumente a
-amostra até o erro ficar pequeno perto das diferenças que importam para você. Se um estado do alvo nunca for
+amostra até o erro ficar pequeno perto das diferenças que importam para você. Se um estado do alvo que pode acontecer nunca for
 sorteado, sua coluna na matriz de confusão fica zerada, o erro é `NaN` e a janela mostra **Nunca amostrados: ...**:
 aumente o tamanho da amostra.
 
