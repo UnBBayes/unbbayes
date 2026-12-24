@@ -167,13 +167,35 @@ def _learned(folder, tables):
 def test_the_question_of_the_designs_picture(vehicles, tmp_path, capsys, observe, want):
     data, theory = vehicles
     out = tmp_path / "answer.json"
-    question = ["--node", "Object.ObjectType", "--row", "194", "--observe", observe, "--out", str(out)]
+    question = ["--node", "Object.ObjectType", "--row", "194", "--observe", observe, "--before", "--out", str(out)]
     assert cli.main(["ask", str(data), str(theory), *question]) == 0
     answer = json.loads(out.read_text())
     assert answer["probabilities"] == pytest.approx(want, abs=5e-5)
+    assert answer["before"]["probabilities"] == pytest.approx([0.0978, 0.4788, 0.4234], abs=5e-5)
+    assert answer["before"]["calculation"] == "exact"
     assert answer["calculation"] == "exact" and answer["rows"]["left_out"] == 0
     assert answer["warnings"] == answer["context_failures"] == []
     assert "calculated exactly from the learned model" in capsys.readouterr().out
+
+
+def test_a_what_if_is_answered_as_if_the_tables_said_so(vehicles, tmp_path):
+    """The same question on UnBBayes, once with the other value in ``--known`` and once in the tables themselves."""
+    data, theory = vehicles
+    out, known, other = tmp_path / "answer.json", tmp_path / "known.json", tmp_path / "data"
+    known.write_text(json.dumps([{"node": "Report.ImageTypeReport", "row": 194, "state_number": 2}]))
+    question = ["--node", "Object.ObjectType", "--row", "194", "--out", str(out)]
+    assert cli.main(["ask", str(data), str(theory), *question, "--known", str(known)]) == 0
+    answer = json.loads(out.read_text())
+    schema, order, skel, values = read_dataset(data)
+    assert values["Report.ImageTypeReport"][194] == 1
+    values["Report.ImageTypeReport"][194] = 2
+    write_dataset(other, schema, order, skel, values)
+    assert cli.main(["ask", str(other), str(theory), *question]) == 0
+    assert answer["probabilities"] == pytest.approx(json.loads(out.read_text())["probabilities"], abs=1e-9)
+    changed = [k for k in answer["known"] if k.get("changed")]
+    assert [(k["node"], k["state"], k["in_tables"]["state"]) for k in changed] == [
+        ("Report.ImageTypeReport", "Wheeled", "Tracked")
+    ]
 
 
 def test_the_near_rows_answer_as_all_rows_do(tmp_path):

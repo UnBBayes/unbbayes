@@ -77,7 +77,7 @@ The answer to the question with `--key` above. `import` gives the same one with 
 - **The words and the number of a state.** `state` is what the tables call it, and `state_number` its place among the states of its column, from 0. Two states can have the same
   words, for example a value called *other* beside the state for rare values, so `--known` takes the number.
 - **The cell itself.** A number is only known by its group, and a rare value only as *other*. For such a column, `cell` has what your table says (`null`: it's empty). Only `check-data` and
-  `learn-data` write the file for it, `cells.json`.
+  `learn-data` write the file for it, `cells.json`. It has the exact numbers of the columns that are learned, so think of it before you share a run folder.
 - `in_tables` is what your tables have for the value you ask about. The model isn't told.
 - `other` has, for each column here with rare values in one state, how many `different` values there are and their names, the most frequent first (at most 100). `state_number` says which state it is.
 - `cases` says how many rows of your tables the numbers behind the answer were learned from: see [The cases behind an answer](#the-cases-behind-an-answer).
