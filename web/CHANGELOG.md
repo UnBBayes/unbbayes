@@ -8,6 +8,7 @@ CI or docs are not listed.
 
 ## Unreleased
 
+- On a phone, or in a narrow window, the editor no longer scrolls sideways. The top bar keeps the network's name and `Share`, and its new `⋯` menu has every other command with its word, in English and Portuguese (#3645).
 - Influence diagrams: an option under which the evidence is impossible says **impossible** instead of an expected utility of 0, and is never marked as the best one (#3490).
 - Influence diagrams: once a decision is made, the options not chosen show a dash instead of an expected utility of 0, and say which option was chosen (#3521).
 - Saved networks (#1338): the op log and snapshots on PostgreSQL already shipped in 1.0; this adds seeded property tests for replay (a restart from a snapshot equals a full replay, for 25 random histories and four snapshot intervals) and documents the storage format (`docs/developer/web-storage.md`).

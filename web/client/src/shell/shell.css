@@ -101,6 +101,94 @@
   background: var(--ub-node-border);
 }
 
+/* what can't get narrower without losing its meaning; the network's name takes what is left */
+.ub-topbar > .ub-tip-wrap,
+.ub-topbar > .ub-icon-button,
+.ub-topbar .ub-logo {
+  flex: none;
+}
+
+/* the editor's whole bar in a window of up to 1280 px: icons say it where they can, and the buttons keep their names */
+@media (max-width: 1280px) {
+  .ub-topbar:has(.palette-open) .ub-brand-name,
+  .ub-topbar .share-open > span,
+  .ub-topbar:has(.palette-open) .account-name {
+    display: none;
+  }
+
+  .ub-topbar:has(.palette-open) .ub-brand {
+    flex: none;
+  }
+}
+
+/* the bar of a narrow window (#3645): the mark, the network's name, Share and "⋯", with room for a finger */
+.ub-topbar.short .ub-brand-name {
+  display: none;
+}
+
+.ub-topbar.short .ub-brand {
+  flex: none;
+}
+
+.ub-topbar.short .ub-title {
+  min-width: 0;
+}
+
+.ub-topbar.short .ub-title-button,
+.ub-topbar.short .ub-title-input {
+  max-width: 100%;
+}
+
+.ub-topbar.short .share-open,
+.ub-topbar.short .more-open {
+  justify-content: center;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+}
+
+.more-menu {
+  min-width: 220px;
+  max-width: calc(100vw - 16px);
+  max-height: var(--radix-dropdown-menu-content-available-height);
+  box-sizing: border-box;
+  overflow-y: auto;
+}
+
+.more-menu .ub-menu-item {
+  height: auto;
+  min-height: 40px;
+}
+
+.more-menu .ub-menu-item.inside {
+  padding-left: 26px;
+}
+
+.more-menu .ub-menu-item.off {
+  color: var(--ub-muted);
+}
+
+.ub-menu-fold {
+  justify-content: space-between;
+}
+
+.ub-menu-fold .ub-caret {
+  flex: none;
+  margin-right: 4px;
+}
+
+.ub-menu-fold[aria-expanded='true'] .ub-caret {
+  margin-top: 3px;
+  transform: rotate(-135deg);
+}
+
+.ub-menu-note {
+  padding: 4px 10px 4px 26px;
+  color: var(--ub-muted);
+  font-size: 12px;
+}
+
 /* tool rail */
 .ub-rail {
   grid-area: rail;
@@ -166,9 +254,24 @@
   color: var(--ub-muted);
   font-size: 12px;
   white-space: nowrap;
+  overflow: hidden;
+}
+
+/* on a phone (#3645) what counts stays whole, the versions give way, and the hint about dragging has no room */
+.ub-versions {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@media (max-width: 600px) {
+  .ub-statusbar .ub-hint {
+    display: none;
+  }
 }
 
 .ub-connection {
+  flex: none;
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -186,6 +289,7 @@
 }
 
 .ub-hint {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
 }

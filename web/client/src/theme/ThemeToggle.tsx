@@ -17,12 +17,17 @@ const SUN = (
   </>
 );
 
-export function ThemeToggle({ messages }: { messages: Messages }) {
+/** The theme now, and the command that changes it: its label says what it changes to. */
+export function useThemeSwitch(messages: Messages) {
   const [theme, setTheme] = useState<Theme>(() => currentTheme());
-  const label = theme === 'dark' ? messages.switchToLight : messages.switchToDark;
+  return { theme, label: theme === 'dark' ? messages.switchToLight : messages.switchToDark, change: () => setTheme(toggleTheme()) };
+}
+
+export function ThemeToggle({ messages }: { messages: Messages }) {
+  const { theme, label, change } = useThemeSwitch(messages);
   return (
     <Tip label={label}>
-      <button type="button" className="ub-icon-button" aria-label={label} onClick={() => setTheme(toggleTheme())}>
+      <button type="button" className="ub-icon-button" aria-label={label} onClick={change}>
         <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           {theme === 'dark' ? SUN : MOON}
         </svg>

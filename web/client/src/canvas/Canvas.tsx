@@ -986,6 +986,31 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
               ]
             : undefined
         }
+        commands={[
+          [{ items: [{ label: messages.paletteOpen, onSelect: () => setPalette(true), disabled: !doc, opensDialog: true }] }],
+          [
+            {
+              items: [
+                { label: messages.undo, onSelect: () => undo(false), disabled: !canEdit || !history.undoReady, explain },
+                { label: messages.redo, onSelect: () => undo(true), disabled: !canEdit || !history.redoReady, explain },
+                { label: messages.clearEvidence, onSelect: () => clearAll && send(clearAll), disabled: !clearAll || !canEdit, explain },
+                ...(explain ? [{ label: messages.arrangeMenu, explain }] : []),
+              ],
+            },
+            ...(explain
+              ? []
+              : [
+                  {
+                    label: messages.arrangeMenu,
+                    items: [...ALIGNMENTS, ...DISTRIBUTIONS].map((a) => ({
+                      label: arrangeLabels[a],
+                      onSelect: () => arrangeSelection(a),
+                      disabled: !canEdit || selected.length < minimumFor(a),
+                    })),
+                  },
+                ]),
+          ],
+        ]}
         actions={
           <>
             <Tip label={messages.paletteLabel} shortcut="Mod+K">

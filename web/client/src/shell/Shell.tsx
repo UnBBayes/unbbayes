@@ -4,12 +4,14 @@
 import * as Menu from '@radix-ui/react-dropdown-menu';
 import { useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react';
 
-import { AccountControl } from '../account/AccountControl';
+import { AccountControl, useAccountMenu } from '../account/AccountControl';
 import { onlyExplains, type Explain } from '../account/ViewOnly';
 import type { Messages } from '../i18n';
-import { ThemeToggle } from '../theme/ThemeToggle';
+import { ThemeToggle, useThemeSwitch } from '../theme/ThemeToggle';
+import { useAfterClose } from './afterClose';
 import { BrandMark } from './BrandMark';
 import { Icon } from './Icon';
+import { MoreMenu, useNarrow, type BarGroup } from './MoreMenu';
 import { Tip } from './Tip';
 
 export interface TopBarProps {
@@ -20,6 +22,11 @@ export interface TopBarProps {
   badge?: ReactNode;
   /** Buttons for the network shown, before the export menu. */
   actions?: ReactNode;
+  /**
+   * The same commands as `actions`, as lists for the "⋯" menu. With them, a narrow window gets the short bar (#3645); a
+   * page without any has room for its few buttons.
+   */
+  commands?: BarGroup[][];
   /** Export links; no menu while there is nothing to export. */
   exports?: ({ label: string; href: string } | { label: string; onSelect: () => void })[];
   exportHint?: string;
@@ -122,35 +129,23 @@ function TitleEdit({ messages, title, renaming, onRenaming, onRename }: {
   );
 }
 
-/**
- * For a menu item that opens a dialog. A closing menu gives the focus back to its button, which would take it from a
- * dialog that is already open. So the dialog opens after that, and then finds the button to give the focus back to.
- */
-function useAfterClose() {
-  const button = useRef<HTMLButtonElement>(null);
-  const next = useRef<(() => void) | null>(null);
-  return {
-    button,
-    later: (run: () => void) => () => {
-      next.current = run;
-    },
-    onCloseAutoFocus: (event: Event) => {
-      const run = next.current;
-      next.current = null;
-      if (run) {
-        event.preventDefault();
-        button.current?.focus();
-        run();
-      }
-    },
-  };
-}
-
-export function TopBar({ messages, title, badge, actions, exports, exportHint, onShare, onShortcuts, homeHref, fileItems, onRename, renaming = false, onRenaming }: TopBarProps) {
+export function TopBar({ messages, title, badge, actions, commands, exports, exportHint, onShare, onShortcuts, homeHref, fileItems, onRename, renaming = false, onRenaming }: TopBarProps) {
   const file = useAfterClose();
   const help = useAfterClose();
+  const theme = useThemeSwitch(messages);
+  const accountMenu = useAccountMenu(messages);
+  const short = useNarrow() && commands !== undefined;
+  const guide = { label: messages.userGuide, href: messages.userGuideUrl, newTab: true };
+  const share = onShare && (
+    <Tip label={messages.account.share}>
+      <button type="button" className="ub-button share-open" aria-label={messages.account.share} onClick={(event) => onShare(event.currentTarget)}>
+        <Icon name="bn-share" />
+        <span>{messages.account.share}</span>
+      </button>
+    </Tip>
+  );
   return (
-    <header className="ub-topbar">
+    <header className={`ub-topbar${short ? ' short' : ''}`}>
       {homeHref ? (
         <Tip label={messages.backToStart}>
           <a className="ub-brand" href={homeHref} aria-label={messages.backToStart}>
@@ -168,93 +163,111 @@ export function TopBar({ messages, title, badge, actions, exports, exportHint, o
       )}
       {badge}
       <div className="ub-spacer" />
-      {actions}
-      {fileItems && fileItems.length > 0 && (
-        <Menu.Root>
-          <Menu.Trigger ref={file.button} className="ub-button">
-            <Icon name="folder-open" />
-            {messages.fileMenu}
-            <span className="ub-caret" aria-hidden="true" />
-          </Menu.Trigger>
-          <Menu.Portal>
-            <Menu.Content className="ub-menu" align="end" sideOffset={4} onCloseAutoFocus={file.onCloseAutoFocus}>
-              {fileItems.map((item) => (
-                <Menu.Item key={item.label} className="ub-menu-item" onSelect={item.opensDialog ? file.later(item.onSelect) : item.onSelect}>
-                  {item.label}
-                </Menu.Item>
-              ))}
-            </Menu.Content>
-          </Menu.Portal>
-        </Menu.Root>
-      )}
-      {exports && exports.length > 0 && (
-        <Menu.Root>
-          {wrapTip(
-            exportHint,
-            <Menu.Trigger className="ub-button">
-              <Icon name="save" />
-              {messages.exportMenu}
-              <span className="ub-caret" aria-hidden="true" />
-            </Menu.Trigger>,
+      {short ? (
+        <>
+          {share}
+          <MoreMenu
+            messages={messages}
+            sections={[
+              ...commands,
+              [
+                ...(fileItems?.length ? [{ label: messages.fileMenu, items: fileItems }] : []),
+                ...(exports?.length ? [{ label: messages.exportMenu, items: exports.map((e) => ('href' in e ? { ...e, download: true } : e)) }] : []),
+              ],
+              [
+                { items: [{ label: theme.label, onSelect: theme.change }] },
+                onShortcuts
+                  ? { label: messages.helpMenu, items: [guide, { label: messages.shortcutsTitle, onSelect: onShortcuts, opensDialog: true }] }
+                  : { items: [guide] },
+              ],
+              accountMenu ? [accountMenu] : [],
+            ]}
+          />
+        </>
+      ) : (
+        <>
+          {actions}
+          {fileItems && fileItems.length > 0 && (
+            <Menu.Root>
+              <Menu.Trigger ref={file.button} className="ub-button">
+                <Icon name="folder-open" />
+                {messages.fileMenu}
+                <span className="ub-caret" aria-hidden="true" />
+              </Menu.Trigger>
+              <Menu.Portal>
+                <Menu.Content className="ub-menu" align="end" sideOffset={4} onCloseAutoFocus={file.onCloseAutoFocus}>
+                  {fileItems.map((item) => (
+                    <Menu.Item key={item.label} className="ub-menu-item" onSelect={item.opensDialog ? file.later(item.onSelect) : item.onSelect}>
+                      {item.label}
+                    </Menu.Item>
+                  ))}
+                </Menu.Content>
+              </Menu.Portal>
+            </Menu.Root>
           )}
-          <Menu.Portal>
-            <Menu.Content className="ub-menu" align="end" sideOffset={4}>
-              {exports.map((e) =>
-                'href' in e ? (
-                  <Menu.Item key={e.label} className="ub-menu-item" asChild>
-                    <a href={e.href} download>
-                      {e.label}
+          {exports && exports.length > 0 && (
+            <Menu.Root>
+              {wrapTip(
+                exportHint,
+                <Menu.Trigger className="ub-button">
+                  <Icon name="save" />
+                  {messages.exportMenu}
+                  <span className="ub-caret" aria-hidden="true" />
+                </Menu.Trigger>,
+              )}
+              <Menu.Portal>
+                <Menu.Content className="ub-menu" align="end" sideOffset={4}>
+                  {exports.map((e) =>
+                    'href' in e ? (
+                      <Menu.Item key={e.label} className="ub-menu-item" asChild>
+                        <a href={e.href} download>
+                          {e.label}
+                        </a>
+                      </Menu.Item>
+                    ) : (
+                      <Menu.Item key={e.label} className="ub-menu-item" onSelect={e.onSelect}>
+                        {e.label}
+                      </Menu.Item>
+                    ),
+                  )}
+                </Menu.Content>
+              </Menu.Portal>
+            </Menu.Root>
+          )}
+          <span className="ub-separator" aria-hidden="true" />
+          <ThemeToggle messages={messages} />
+          {onShortcuts ? (
+            <Menu.Root>
+              <Tip label={messages.helpMenu}>
+                <Menu.Trigger ref={help.button} className="ub-icon-button" aria-label={messages.helpMenu}>
+                  <Icon name="circle-question-mark" />
+                </Menu.Trigger>
+              </Tip>
+              <Menu.Portal>
+                <Menu.Content className="ub-menu" align="end" sideOffset={4} onCloseAutoFocus={help.onCloseAutoFocus}>
+                  <Menu.Item className="ub-menu-item" asChild>
+                    <a href={messages.userGuideUrl} target="_blank" rel="noreferrer">
+                      {messages.userGuide}
                     </a>
                   </Menu.Item>
-                ) : (
-                  <Menu.Item key={e.label} className="ub-menu-item" onSelect={e.onSelect}>
-                    {e.label}
+                  <Menu.Item className="ub-menu-item" onSelect={help.later(onShortcuts)}>
+                    {messages.shortcutsTitle}
+                    <kbd>?</kbd>
                   </Menu.Item>
-                ),
-              )}
-            </Menu.Content>
-          </Menu.Portal>
-        </Menu.Root>
+                </Menu.Content>
+              </Menu.Portal>
+            </Menu.Root>
+          ) : (
+            <Tip label={messages.userGuide}>
+              <a className="ub-icon-button" href={messages.userGuideUrl} target="_blank" rel="noreferrer" aria-label={messages.userGuide}>
+                <Icon name="circle-question-mark" />
+              </a>
+            </Tip>
+          )}
+          {share}
+          <AccountControl messages={messages} />
+        </>
       )}
-      <span className="ub-separator" aria-hidden="true" />
-      <ThemeToggle messages={messages} />
-      {onShortcuts ? (
-        <Menu.Root>
-          <Tip label={messages.helpMenu}>
-            <Menu.Trigger ref={help.button} className="ub-icon-button" aria-label={messages.helpMenu}>
-              <Icon name="circle-question-mark" />
-            </Menu.Trigger>
-          </Tip>
-          <Menu.Portal>
-            <Menu.Content className="ub-menu" align="end" sideOffset={4} onCloseAutoFocus={help.onCloseAutoFocus}>
-              <Menu.Item className="ub-menu-item" asChild>
-                <a href={messages.userGuideUrl} target="_blank" rel="noreferrer">
-                  {messages.userGuide}
-                </a>
-              </Menu.Item>
-              <Menu.Item className="ub-menu-item" onSelect={help.later(onShortcuts)}>
-                {messages.shortcutsTitle}
-                <kbd>?</kbd>
-              </Menu.Item>
-            </Menu.Content>
-          </Menu.Portal>
-        </Menu.Root>
-      ) : (
-        <Tip label={messages.userGuide}>
-          <a className="ub-icon-button" href={messages.userGuideUrl} target="_blank" rel="noreferrer" aria-label={messages.userGuide}>
-            <Icon name="circle-question-mark" />
-          </a>
-        </Tip>
-      )}
-      {onShare && (
-        <Tip label={messages.account.share}>
-          <button type="button" className="ub-button share-open" aria-label={messages.account.share} onClick={(event) => onShare(event.currentTarget)}>
-            <Icon name="bn-share" />
-            <span>{messages.account.share}</span>
-          </button>
-        </Tip>
-      )}
-      <AccountControl messages={messages} />
     </header>
   );
 }

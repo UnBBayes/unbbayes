@@ -231,6 +231,8 @@ export interface Messages {
   shortcutRuleOut: string;
   close: string;
   helpMenu: string;
+  /** The button for the commands that a narrow window has no room for (#3645). */
+  moreMenu: string;
   cmdGoTo: string;
   cmdEditTable: string;
   cmdClearNode: string;
@@ -669,6 +671,7 @@ const messages: Record<Locale, Messages> = {
     shortcutRuleOut: 'Rule a state out',
     close: 'Close',
     helpMenu: 'Help',
+    moreMenu: 'More',
     cmdGoTo: 'Go to node',
     cmdEditTable: 'Edit node and table',
     cmdClearNode: 'Clear its evidence',
@@ -1092,6 +1095,7 @@ const messages: Record<Locale, Messages> = {
     shortcutRuleOut: 'Descartar um estado',
     close: 'Fechar',
     helpMenu: 'Ajuda',
+    moreMenu: 'Mais',
     cmdGoTo: 'Ir para o nó',
     cmdEditTable: 'Editar o nó e a tabela',
     cmdClearNode: 'Limpar a evidência dele',
