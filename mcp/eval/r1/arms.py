@@ -44,6 +44,40 @@ SECONDARY = ("stdlib-code", "mcp-min", "mcp-no-describe", "pgmpy-code-no-repair"
 
 # ---------------------------------------------------------------- items, models, results
 
+def structure_text(spec, tables=False):
+    """A network for a T1 or T2 prompt: one line per variable with its states and parents. With `tables`, each
+    variable's rows follow, with only the parents' states and the probabilities (ROWS says how to read them)."""
+    lines = []
+    for n in spec["nodes"]:
+        described = n.get("description") and n["description"] != n["name"]
+        lines.append("- %s%s: states %s%s" % (n["name"], " (%s)" % n["description"] if described else "",
+                                              ", ".join(n["states"]),
+                                              "; parents " + ", ".join(n["parents"]) if n["parents"] else ""))
+        for row in n["cpt"] if tables else ():
+            given = " ".join(row["given"][p] for p in n["parents"])
+            lines.append("  %s%s" % (given + ": " if given else "", " ".join("%g" % x for x in row["p"])))
+    return "\n".join(lines)
+
+
+ROWS = ("Under each variable is its conditional probability table, one row per line: the states of its parents, in the "
+        "order the parents are listed, then a colon, then the probability of each of its own states, in the order "
+        "listed. A variable without parents has one row, with no colon.")
+
+
+def problog_text(spec):
+    """The network as a ProbLog program: one annotated disjunction per table row, with the atoms name(state) in lower
+    case. The harness writes it, so that the arm measures inference and not the copying of numbers."""
+    def atom(name, state):
+        return "%s(%s)" % (name.lower(), state.lower())
+    lines = []
+    for n in spec["nodes"]:
+        for row in n["cpt"]:
+            head = "; ".join("%r::%s" % (p, atom(n["name"], s)) for s, p in zip(n["states"], row["p"]))
+            body = ", ".join(atom(p, row["given"][p]) for p in n["parents"])
+            lines.append(head + (" :- " + body if body else "") + ".")
+    return "\n".join(lines) + "\n"
+
+
 @dataclass
 class Item:
     """One question on one network.
@@ -189,9 +223,9 @@ class NoTools(Arm):
     name = "no-tools"
 
     def execute(self, item, model, workdir, result):
-        prompt = ("Here is a Bayesian network (every conditional probability table is given):\n\n%s\n\n"
+        prompt = ("Here is a Bayesian network. %s\n\n%s\n\n"
                   "Compute the exact posterior %s. Work it out yourself; do not write code. %s"
-                  % (run_eval.net_text(item.spec), item.question(), ANSWER_FORMAT))
+                  % (ROWS, structure_text(item.spec, tables=True), item.question(), ANSWER_FORMAT))
         result.transcript.append({"role": "user", "text": prompt})
         reply = self.ask(model, [{"role": "user", "content": prompt}], result)
         result.text = reply.text
@@ -264,11 +298,11 @@ class PgmpyCode(CodeArm):
         return self.python
 
     def prompt(self, item):
-        return ("Here is a Bayesian network (every conditional probability table is given):\n\n%s\n\n"
-                "The same network is in the file network.bif in the working directory. Python 3 with pgmpy is "
-                "installed. Write a complete Python program that computes the exact posterior %s and prints only "
+        return ("Here are the variables of a Bayesian network, with their states and parents:\n\n%s\n\n"
+                "The whole network, with every conditional probability table, is in the file network.bif in the "
+                "working directory. Python 3 with pgmpy is installed. Write a complete Python program that computes the exact posterior %s and prints only "
                 "the JSON object {\"p\": {\"<state>\": <probability>, ...}}. Reply with the program in one "
-                "```python block." % (run_eval.net_text(item.spec), item.question()))
+                "```python block." % (structure_text(item.spec), item.question()))
 
 
 class PgmpyCodeNoRepair(PgmpyCode):
@@ -282,16 +316,25 @@ class StdlibCode(CodeArm):
     """Python with the standard library only (the pilot's `code` arm), for continuity with the pilot."""
     name = "stdlib-code"
 
+    def prepare(self, item, workdir):
+        with open(os.path.join(workdir, "network.json"), "w") as f:
+            json.dump({"nodes": [{k: n[k] for k in ("name", "states", "parents", "cpt")} for n in item.spec["nodes"]]}, f)
+        return sys.executable
+
     def prompt(self, item):
-        return ("Here is a Bayesian network (every conditional probability table is given):\n\n%s\n\n"
-                "Write a complete Python 3 program, standard library only, that computes the exact posterior %s "
+        return ("Here are the variables of a Bayesian network, with their states and parents:\n\n%s\n\n"
+                "The whole network, with every conditional probability table, is in the file network.json in the "
+                "working directory: {\"nodes\": [{\"name\": \"<variable>\", \"states\": [\"<state>\", ...], "
+                "\"parents\": [\"<variable>\", ...], \"cpt\": [{\"given\": {\"<parent>\": \"<state>\", ...}, "
+                "\"p\": [<one probability per state, in the order of states>]}, ...]}, ...]}. \"cpt\" has one row for "
+                "every combination of the parents' states. Write a complete Python 3 program, standard library only, that computes the exact posterior %s "
                 "and prints only the JSON object {\"p\": {\"<state>\": <probability>, ...}}. "
-                "Reply with the program in one ```python block." % (run_eval.net_text(item.spec), item.question()))
+                "Reply with the program in one ```python block." % (structure_text(item.spec), item.question()))
 
 
 class ProbLog(Arm):
-    """The model writes a ProbLog program; the harness runs it in the same sandbox, with a time limit (one repair round
-    after an error)."""
+    """The harness writes the network as a ProbLog program, network.pl; the model writes the program that loads it, with
+    the evidence and the queries. It runs in the same sandbox, with a time limit (one repair round after an error)."""
     name = "problog"
 
     def __init__(self, repair_rounds=1, python=None):
@@ -300,15 +343,18 @@ class ProbLog(Arm):
 
     def prompt(self, item):
         names = ", ".join(item.states)
-        return ("Here is a Bayesian network (every conditional probability table is given):\n\n%s\n\n"
-                "Write a ProbLog program that encodes it and answers %s. Declare the evidence with "
-                "evidence(<atom>, true) and ask for the target with one query(<atom>) for each of its states "
-                "(%s), where an atom is the lower-case name of the variable followed by the state in "
-                "parentheses, e.g. alarm(yes). Reply with the program in one ```prolog block."
-                % (run_eval.net_text(item.spec), item.question(), names))
+        return ("Here are the variables of a Bayesian network, with their states and parents:\n\n%s\n\n"
+                "The whole network is a ProbLog program in the file network.pl in the working directory. An atom there "
+                "is the lower-case name of the variable followed by the lower-case state in parentheses, e.g. "
+                "alarm(yes). Write a ProbLog program that answers %s. Load the network with "
+                ":- consult('network.pl'). Declare the evidence with evidence(<atom>, true) and ask for the target with "
+                "one query(<atom>) for each of its states (%s). Reply with the program in one ```prolog block."
+                % (structure_text(item.spec), item.question(), names))
 
     def execute(self, item, model, workdir, result):
         result.sandbox = sandbox.state(self.python, sandbox.problog_bin(self.python))
+        with open(os.path.join(workdir, "network.pl"), "w") as f:
+            f.write(problog_text(item.spec))
         prompt = self.prompt(item)
         messages = [{"role": "user", "content": prompt}]
         result.transcript.append({"role": "user", "text": prompt})

@@ -19,10 +19,11 @@ The design, as preregistered, and what this file adds:
   target), evidential (descendants) and intercausal (at least one finding is a common child of the target and
   another node). The type stream cycles over the 42 x 5 = 210 queries, so each type gets exactly 70.
 
-One choice the preregistration leaves open (logged in the deviations log, see PR): with arcs oriented along the
-k-tree's construction order, a node can have w parents, and its CPT has about 2.5^w rows: millions for w = 15.
-The arc-deletion step therefore also caps the number of parents per node (MAX_PARENTS); the achieved
-treewidth is measured and reported, and is lower than the target for the widest cells.
+Two choices the preregistration leaves open (deviations log): with arcs oriented along the k-tree's construction
+order, a node can have w parents, and its CPT has about 2.5^w rows: millions for w = 15. The random arc deletion is
+therefore a cap of 3 parents per node (MAX_PARENTS), and nothing more is deleted. The text of a network then stays
+about equally long whatever its treewidth, and fits a prompt (#2853: with 8 parents it reached 8.8 million characters).
+The achieved treewidth is measured and reported, and is lower than the target for the widest cells.
 """
 import argparse
 import itertools
@@ -43,10 +44,10 @@ NETWORKS_PER_CELL = 2
 QUERIES_PER_NETWORK = 5
 QUERY_TYPES = ("causal", "evidential", "intercausal")
 STATES = (2, 3)                 # 2-3 states per node
-MAX_PARENTS = 8                 # CPT cap (see the module docstring)
-DELETE_FRACTION = 0.15          # share of the remaining arcs deleted at random, after the cap
+MAX_PARENTS = 3                 # CPT cap (see the module docstring)
+DELETE_FRACTION = 0             # share of the remaining arcs deleted at random, after the cap: the cap is the deletion
 MAX_FINDINGS = 5
-PROB_DECIMALS = 6
+PROB_DECIMALS = 3               # and no probability is 0 (dirichlet_row)
 CROSSCHECK_TOLERANCE = 1e-4     # UnBBayes keeps CPTs and potentials as 32-bit floats (see crosscheck)
 
 
