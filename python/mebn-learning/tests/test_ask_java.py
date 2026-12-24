@@ -3,6 +3,7 @@ as the closed form does. Skips without ``$MEBN_LEARNING_CLASSPATH``, so it runs 
 
 import json
 import os
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import numpy as np
@@ -22,6 +23,8 @@ ROOT = Path(__file__).resolve().parents[3]
 SITES = ROOT / "modules/unbbayes.learning.mebn/src/test/resources/improbable-findings/theory.json"
 TABLES = Path(__file__).resolve().parents[1] / "docs/evidence/design-0.3.0-pictures"
 
+SENSORS = [("Wet", "Reading"), ("Soil", "Probe")]  # a node of two states, and one of three
+
 
 def _values(order: str) -> list[int]:
     return [0] * 400 + [1] * 400 if order == "blocks" else [0, 1] * 400
@@ -35,30 +38,44 @@ def _closed_form(theory: dict, node: str, sensor: str, readings: list[int]) -> n
     return p / p.sum()
 
 
-@pytest.mark.parametrize("order", ["blocks", "alternating"])
-@pytest.mark.parametrize(("node", "sensor"), [("Wet", "Reading"), ("Soil", "Probe")])  # two states, and three
-def test_400_findings_for_each_of_two_states_give_the_closed_form_on_both_paths(tmp_path, node, sensor, order):
+CASES = [(node, sensor, order) for node, sensor in SENSORS for order in ("blocks", "alternating")]
+
+
+@pytest.fixture(scope="module")
+def answers(tmp_path_factory):
+    """Each case on each path, four at a time: a JVM takes about 3 s for 800 findings."""
+    model = tmp_path_factory.mktemp("sites") / "learned.ubf"
+    assert cli.main(["export", str(SITES), str(model)]) == 0
+    folders = {case: tmp_path_factory.mktemp("run") for case in CASES}
+    with ThreadPoolExecutor(4) as pool:
+        asked = {case: pool.submit(_ask, *case) for case in CASES}
+        compared = {case: pool.submit(_compare, folders[case], model, *case) for case in CASES}
+        return {c: (asked[c].result(), compared[c].result()) for c in CASES}
+
+
+def _world(sensor: str, order: str):
     theory = json.loads(SITES.read_text())
-    schema, _ = schema_from_dict(theory["schema"])
     readings = _values(order)
-    want = _closed_form(theory, node, sensor, readings)
     n = len(readings)
     skel = Skeleton({"Site": 1, "Sensor": n}, {"at": np.zeros(n, dtype=int)})
+    return theory, schema_from_dict(theory["schema"])[0], skel, readings
+
+
+def _ask(node: str, sensor: str, order: str) -> dict:
+    theory, schema, skel, readings = _world(sensor, order)
     known = {(sensor, i): s for i, s in enumerate(readings)}
+    return ask.ask(Near(schema, skel, theory), (node, 0), known, ask.engine(SITES))
 
-    got = ask.ask(Near(schema, skel, theory), (node, 0), known, ask.engine(SITES))
-    assert got["calculation"] == "exact" and len(got["known"]) == n
-    assert got["probabilities"] == pytest.approx(want, abs=1e-6)
 
-    # compare's learned side: a run folder with the same findings, in the original's names
-    (tmp_path / "learned").mkdir()
-    assert cli.main(["export", str(SITES), str(tmp_path / "learned" / "learned.ubf")]) == 0
+def _compare(folder: Path, model: Path, node: str, sensor: str, order: str) -> dict:
+    """compare's learned side: a run folder with the same findings, in the original's names."""
+    theory, schema, skel, readings = _world(sensor, order)
     values = {a.name: np.zeros(skel.n[a.etype], dtype=int) for a in schema.attrs}
-    write_dataset(tmp_path / "learned" / "data", schema, theory["schema"]["order"], skel, values)
+    write_dataset(folder / "learned" / "data", schema, theory["schema"]["order"], skel, values)
     names = {a.name: {str(k): f"{a.name}_s{k}" for k in range(a.r)} for a in schema.attrs}
-    sensors = [f"n{i}" for i in range(n)]
+    sensors = [f"n{i}" for i in range(len(readings))]
     run = compare.Run(
-        folder=tmp_path,
+        folder=folder,
         run={},
         mapping={
             "attributes": {
@@ -67,25 +84,33 @@ def test_400_findings_for_each_of_two_states_give_the_closed_form_on_both_paths(
             "entities": {"site": ["Site", 0], **{e: ["Sensor", i] for i, e in enumerate(sensors)}},
         },
         learned=theory,
-        queries=[
-            {
-                "id": "q001",
-                "entities": {"Site": ["site"], "Sensor": sensors},
-                "findings": [
-                    {"node": sensor, "arguments": [e], "state": f"{sensor}_s{s}"}
-                    for e, s in zip(sensors, readings, strict=True)
-                ],
-                "question": {"node": node, "arguments": ["site"]},
-            }
-        ],
+        queries=[],
         original_theory=None,
         conditionals=[],
         links=[{"node": "at", "arguments": [e], "state": "site"} for e in sensors],
     )
+    question = {
+        "id": "q001",
+        "entities": {"Site": ["site"], "Sensor": sensors},
+        "findings": [
+            {"node": sensor, "arguments": [e], "state": f"{sensor}_s{s}"}
+            for e, s in zip(sensors, readings, strict=True)
+        ],
+        "question": {"node": node, "arguments": ["site"]},
+    }
     # QueryWorld answers for the original in the same way, so one of the two JVMs is enough here
-    row = compare._Linked(run).ask(run.queries[0], compare.headless_runner(), tmp_path / "learned" / "learned.ubf")
-    assert "error" not in row, row
-    assert row["marginals"] == pytest.approx(want, abs=1e-6)
+    return compare._Linked(run).ask(question, compare.headless_runner(), model)
+
+
+@pytest.mark.parametrize("case", CASES, ids="-".join)
+def test_400_findings_for_each_of_two_states_give_the_closed_form_on_both_paths(answers, case):
+    node, sensor, order = case
+    want = _closed_form(json.loads(SITES.read_text()), node, sensor, _values(order))
+    asked, compared = answers[case]
+    assert asked["calculation"] == "exact" and len(asked["known"]) == 800
+    assert asked["probabilities"] == pytest.approx(want, abs=1e-6)
+    assert "error" not in compared, compared
+    assert compared["marginals"] == pytest.approx(want, abs=1e-6)
 
 
 @pytest.fixture(scope="module")
