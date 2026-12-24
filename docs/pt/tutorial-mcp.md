@@ -338,6 +338,62 @@ seu lugar. Uma rede feita numa chamada só, com `create_network`, já sai arruma
 !!! success "Conferido por um teste"
     `McpTutorialLayoutStepTest` roda as chamadas acima e confere as três camadas e o `undo`, em inglês e em português.
 
+## 11. Aprenda com dados
+
+Este passo precisa do MCP 1.4.0 ou mais novo, com o UnBBayes Learning, que já vem nos arquivos para baixar. Até aqui você deu
+cada número. Com uma tabela de casos passados, o UnBBayes aprende os números, e os arcos também. Baixe
+[trains.csv](../assets/mcp-tutorial/learning/trains.csv) para a sua pasta de redes: 1.000 manhãs inventadas, uma por linha,
+que dizem se nevou (`Snow`), se o trem atrasou (`TrainLate`) e se uma reunião foi perdida (`MeetingMissed`). A pergunta:
+
+> Use o UnBBayes. Aprenda uma rede com o trains.csv. A neve vem primeiro, depois o trem, depois a reunião. Perdi uma
+> reunião: qual a chance de ter nevado?
+
+As chamadas:
+
+```text
+[tool] new_network {"name": "Trains"}
+[tool] load_data {"path": "trains.csv", "name": "trains"}
+[tool] learn_network {"data": "trains", "order": ["Snow", "TrainLate", "MeetingMissed"], "name": "Trains"}
+[tool] query {"targets": ["Snow"], "evidence": {"MeetingMissed": "yes"}}
+```
+
+`learn_network` acha dois arcos, Snow → TrainLate → MeetingMissed, e `query` responde "P(Snow | MeetingMissed = yes) = no
+0.484688, yes 0.515312" (o servidor escreve em inglês). Nevou em 20% das manhãs, então uma reunião perdida torna a neve bem
+mais provável: 52%.
+
+- **A ordem quem dá é você.** Os dados mostram que duas coisas andam juntas, não qual causa a outra. `order` diz o que vem
+  primeiro, e assim nenhum arco volta no tempo. Sem ela, confira a direção de cada arco.
+- **Leva no máximo 120 segundos** (`--learn-timeout-seconds`). Se o tempo da busca acabar, você recebe a melhor rede achada
+  até ali, e a resposta avisa (`stopped_early`).
+- **Os dados ficam no seu computador, mas o assistente vê as respostas.** Elas listam o nome e os valores de cada coluna, não
+  as linhas. A primeira linha do arquivo precisa ter os nomes das colunas.
+
+### Fique com a sua rede e aprenda só os números
+
+`fit_cpts` mantém os arcos e aprende as tabelas. O `prior_weight` diz quantos casos valem os seus números atuais. Teste com um
+número errado: 50% de chance de neve, quando os dados dizem 20%.
+
+```text
+[tool] set_cpt {"node": "Snow", "probabilities": [0.5, 0.5], "source": "user"}
+[tool] fit_cpts {"data": "trains", "prior_weight": 100}
+[tool] get_cpt {"node": "Snow"}
+[tool] undo {}
+[tool] fit_cpts {"data": "trains", "prior_weight": 10000}
+[tool] get_cpt {"node": "Snow"}
+```
+
+| `prior_weight` | P(Snow = yes) depois do `fit_cpts` |
+|---|---|
+| 0 (o padrão): os dados decidem | 0,2006 |
+| 100: o seu número vale 100 manhãs | 0,2273 |
+| 10.000: o seu número vale 10.000 manhãs | 0,4727 |
+
+Ou seja, um peso alto num número errado piora o resultado: com 10.000, mil manhãs quase não o mudam. Deixe em 0, a menos que
+você confie nos números que tem; nesse caso, escolha o peso por quantos casos eles representam.
+
+!!! success "Conferido por um teste"
+    `LearningIT` roda as chamadas acima com o plug-in Learning publicado e compara os números, em inglês e em português.
+
 ## Para onde ir depois
 
 - O [guia do usuário](guia-mcp.md): cada grupo de ferramentas com um exemplo, as configurações, os limites e o

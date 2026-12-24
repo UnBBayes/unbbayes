@@ -1,0 +1,6 @@
+# The published UnBBayes Learning plug-in that the MCP server is tested with (issue #736) and that every
+# download carries (issue #1008), read by fetch-learning.sh.
+# To move to a new release, change both fields: the SHA-256 is the zip's line in the release's SHA256SUMS.txt.
+#
+# version  sha256
+1.17.0     1ab5dbc4c7762f0fd2565686de152790f737e6ae063fdbf238b486fc1592c4bb

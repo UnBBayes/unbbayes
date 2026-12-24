@@ -1,0 +1,83 @@
+// What the editor says when the server ended its connection for good, and which kept edits could not be made again (issue
+// #3075, docs/design/web-sign-in-ux.md §12).
+
+import { useState } from 'react';
+
+import type { Messages } from '../i18n';
+import type { AccessEnd, DroppedEdit } from '../protocol/store';
+import { Icon } from '../shell/Icon';
+import { START_PAGE } from './account';
+import { useAccount } from './AccountProvider';
+import { describeEdit } from './messages';
+
+const MY_NETWORKS = `${START_PAGE}#home-networks`;
+
+/** Whether this page's network is one the account can keep from before the sign-in (#1348). */
+function useFromBefore(): boolean {
+  const { claimable } = useAccount();
+  const open = new URLSearchParams(location.search).get('network');
+  return claimable.some((n) => n.id === open);
+}
+
+/** The strip under the top bar: why this network cannot be edited here any more, how many edits wait for the account, and the way on. */
+export function EndedStrip({ messages, ended, kept = 0 }: { messages: Messages; ended: AccessEnd; kept?: number }) {
+  const { openSignIn, openKeep } = useAccount();
+  const words = messages.account;
+  const fromBefore = useFromBefore() && ended === 'no-access';
+  return (
+    <div role="alert" className="guest-banner ended-strip">
+      <Icon name="triangle-alert" />
+      <p>{fromBefore ? words.thisFromBefore : ended === 'signed-out' && kept > 0 ? words.signedOutKept(kept) : words.ended[ended]}</p>
+      {fromBefore && (
+        <button type="button" className="ub-button" onClick={openKeep}>
+          {words.keep}
+        </button>
+      )}
+      {ended !== 'no-access' && (
+        <button type="button" className="ub-button" onClick={() => openSignIn()}>
+          {words.signIn}
+        </button>
+      )}
+      {ended !== 'signed-out' && (
+        <a className="ub-button" href={MY_NETWORKS}>
+          {ended === 'no-access' ? words.goToMyNetworks : words.openMyNetworks}
+        </a>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Says how many edits could not be made, and lists them on request, until it is closed. With the network `closed` to this
+ * browser some were made just now, so it does not say that they are from while the person was signed out.
+ */
+export function DroppedEdits({ messages, edits, closed, onClose }: { messages: Messages; edits: DroppedEdit[]; closed: boolean; onClose: () => void }) {
+  const [shown, setShown] = useState(false);
+  const words = messages.account;
+  if (edits.length === 0) {
+    return null;
+  }
+  return (
+    <div className="ub-toasts">
+      <div role="alert" className="ub-toast problem dropped-edits">
+        <span>{closed ? words.lostEdits(edits.length) : words.droppedEdits(edits.length)}</span>
+        <button type="button" className="ub-button" aria-expanded={shown} onClick={() => setShown(!shown)}>
+          {shown ? words.hide : words.show}
+        </button>
+        <button type="button" className="ub-icon-button" aria-label={words.close} onClick={onClose}>
+          <span aria-hidden="true">✕</span>
+        </button>
+        {shown && (
+          <ul>
+            {edits.map((op) => (
+              <li key={op.clientOpId}>
+                {describeEdit(op, words.edits)}
+                {op.why && ` (${op.why === 'changed' ? words.changedSince : words.wasDeleted(op.why.gone)})`}
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </div>
+  );
+}

@@ -157,9 +157,83 @@ public class ClassicEditorEditingTest {
 				assertTrue(starTrek.getDomainMFragList().contains(data));
 				assertTrue(data.getResidentNodeList().contains(zone));
 
+				// a variable that is an argument: the formulas of other MFrags lose it (#3323)
+				OrdinaryVariable ship = zone.getOrdinaryVariableList().get(0);
+				pane.getNodeUShape(ship).setState(unbbayes.draw.UShape.STATE_SELECTED, null);
+				pane.DeleteSelectedShape();
+				chooseDelete(tree, "popupNode", ship, 0);
+				assertEquals(asked.toString(), 6, asked.size());
+				assertTrue(asked.get(5), asked.get(5).contains("StarshipExistence_MFrag: ( StarshipZone(st) = z )"));
+				assertEquals(1, zone.getOrdinaryVariableList().size());
+
 				answer[0] = true;
+				chooseDelete(tree, "popupNode", ship, 0);
+				assertTrue(zone.getOrdinaryVariableList().isEmpty());
+				assertTrue(starTrek.getMFragByName("StarshipExistence_MFrag").getContextNodeList().stream()
+						.anyMatch(context -> context.getLabel().equals("( StarshipZone() = z )")));
 				chooseDelete(tree, "popupNode", zone, 0);
 				assertFalse(data.getResidentNodeList().contains(zone));
+			} catch (Exception e) {
+				throw new AssertionError(e);
+			}
+		});
+	}
+
+	/** The panel's button asks when formulas use the node, and works on the panel's node, also with nothing selected (#3406). */
+	@Test
+	public void takingAnArgumentOffInThePanelAsksFirst() throws Exception {
+		for (boolean second : new boolean[] {false, true}) {
+			MultiEntityBayesianNetwork starTrek = unbbayes.io.mebn.UbfIO.getInstance().loadMebn(
+					new java.io.File("../../examples/mebn/StarTrek/StarTrek.ubf"));
+			SwingUtilities.invokeAndWait(() -> {
+				List<String> asked = new ArrayList<String>();
+				boolean[] answer = {false};
+				java.util.function.Predicate<String> confirm = question -> {
+					asked.add(question);
+					return answer[0];
+				};
+				MEBNController classic = (MEBNController) new MEBNNetworkWindow(starTrek).getController();
+				ResidentNode zone = starTrek.getDomainResidentNode("StarshipZone");
+				classic.setCurrentMFrag(zone.getMFrag());
+				classic.selectNode(zone); // as a double click in the tree does: nothing is selected on the canvas
+				assertNull(classic.getScreen().getGraphPane().getSelected());
+				OrdinaryVariable ship = zone.getOrdinaryVariableList().get(0);
+				ArgumentEditionPane first = classic.getMebnEditionPane().getEditArgumentsTab();
+				ArgumentEditionPane2 other = new ArgumentEditionPane2(classic, zone);
+				first.confirm = confirm;
+				other.confirm = confirm;
+				(second ? other.treeResident : first.treeResident).setOVariableSelected(ship);
+				javax.swing.JButton remove = second ? other.btnDel : first.btnDel;
+				remove.doClick(0);
+				assertEquals(asked.toString(), 1, asked.size());
+				assertTrue(asked.get(0), asked.get(0).contains("StarshipExistence_MFrag: ( StarshipZone(st) = z )"));
+				assertEquals("a no leaves it", 1, zone.getOrdinaryVariableList().size());
+
+				answer[0] = true;
+				remove.doClick(0);
+				assertTrue(zone.getOrdinaryVariableList().isEmpty());
+				assertTrue(starTrek.getMFragByName("StarshipExistence_MFrag").getContextNodeList().stream()
+						.anyMatch(context -> context.getLabel().equals("( StarshipZone() = z )")));
+				assertTrue("the variable stays", zone.getMFrag().getOrdinaryVariableList().contains(ship));
+			});
+		}
+	}
+
+	/** Without a formula or input node that uses the node, there is nothing to ask. */
+	@Test
+	public void anArgumentThatNothingUsesGoesWithoutAQuestion() throws Exception {
+		SwingUtilities.invokeAndWait(() -> {
+			try {
+				controller.insertDomainMFrag();
+				ResidentNode node = (ResidentNode) insert(GraphAction.CREATE_RESIDENT_NODE, 100, 90);
+				OrdinaryVariable argument = controller.addNewOrdinaryVariableInResident();
+				ArgumentEditionPane panel = controller.getMebnEditionPane().getEditArgumentsTab();
+				panel.confirm = question -> {
+					throw new AssertionError(question);
+				};
+				panel.treeResident.setOVariableSelected(argument);
+				panel.btnDel.doClick(0);
+				assertTrue(node.getOrdinaryVariableList().isEmpty());
 			} catch (Exception e) {
 				throw new AssertionError(e);
 			}

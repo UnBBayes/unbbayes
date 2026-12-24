@@ -128,7 +128,7 @@ final class StepRail extends JPanel {
 		/** The number, or what happened: a tick, a cross, a bar for a run the user stopped, a part of a ring while it runs. */
 		private void mark(Graphics2D g, CanvasPalette p, StepState state, boolean open) {
 			Shape ring = new Ellipse2D.Double(18, 17, 24, 24);
-			boolean bad = state == StepState.FAILED, tick = state == StepState.DONE && !open;
+			boolean bad = state == StepState.FAILED, tick = state == StepState.DONE;
 			Color line = bad ? p.warning() : state.isOpen() && state != StepState.CANCELLED ? p.accent() : p.mutedText();
 			g.setColor(tick ? p.accent() : p.nodeFill());
 			g.fill(ring);

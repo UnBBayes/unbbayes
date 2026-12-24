@@ -327,10 +327,23 @@ public class InMemoryOpLog implements OpLog {
 		return list(limit, owner -> user.equals(owner.ownerUser()));
 	}
 
+	/** None: members are kept in PostgreSQL only. */
+	@Override
+	public List<Entry> listJoined(java.util.UUID user, int limit) {
+		return List.of();
+	}
+
 	@Override
 	public List<Entry> listOwnedByGuest(String principal, int limit) {
 		java.util.Objects.requireNonNull(principal, "principal");
 		return list(limit, owner -> principal.equals(owner.ownerGuest()));
+	}
+
+	@Override
+	public List<Entry> listDeleted(Ownership owner, Instant since, int limit) {
+		requireOwner(owner);
+		return list(limit, log -> log.deletedAt != null && !log.deletedAt.isBefore(since) && log.ownership.equals(owner),
+				Comparator.comparing(Entry::deletedAt));
 	}
 
 	@Override
@@ -348,18 +361,26 @@ public class InMemoryOpLog implements OpLog {
 
 	/** @param listed which networks to list, by who they belong to */
 	private List<Entry> list(int limit, java.util.function.Predicate<Ownership> listed) {
+		return list(limit, log -> log.deletedAt == null && listed.test(log.ownership), Comparator.comparing(Entry::lastChange));
+	}
+
+	/**
+	 * @param listed which networks to list
+	 * @param age    their order, the last one first
+	 */
+	private List<Entry> list(int limit, java.util.function.Predicate<NetworkLog> listed, Comparator<Entry> age) {
 		List<Entry> entries = new ArrayList<>();
 		networks.forEach((id, log) -> {
-			if (log.deletedAt != null || !listed.test(log.ownership)) {
-				return; // soft-deleted (#1283), or not asked for: not listed
-			}
 			synchronized (log) {
+				if (!listed.test(log)) {
+					return;
+				}
 				OpRecord latest = log.ops.isEmpty() ? null : log.ops.get(log.ops.size() - 1);
 				entries.add(new Entry(id, log.created, log.ops.size(), latest == null ? log.created : latest.time(),
-						named(log.ops)));
+						named(log.ops), log.deletedAt));
 			}
 		});
-		entries.sort(Comparator.comparing(Entry::lastChange).reversed().thenComparing(Entry::networkId));
+		entries.sort(age.reversed().thenComparing(Entry::networkId));
 		return new ArrayList<>(entries.subList(0, Math.min(Math.max(limit, 0), entries.size())));
 	}
 }

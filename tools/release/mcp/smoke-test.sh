@@ -3,6 +3,9 @@
 # launcher, speaks MCP over stdin/stdout, and checks the answers to initialize, tools/list,
 # open_network (asia.net) and query (P(T = yes | A = yes) = 0.05 to 6 places, as in McpServerIT). Then it builds the
 # MCP tutorial's step 9 (a disease and its test, with ranges) and checks bounds: 0.050686 to 0.392562 (#2935).
+# Last, it learns from 20 rows with the Learning plug-in that every download carries (#1008): learn_network must find the
+# arc Cause -> Effect, and the tables must have the rows' own numbers: with one case added per state, 8 of the 10 rows
+# with Cause = yes give P(Effect = yes | Cause = yes) = 9/12, and 1 of the 10 with Cause = no gives 2/12.
 #
 #   tools/release/mcp/smoke-test.sh <unpacked folder> [--no-system-java]
 #
@@ -50,6 +53,12 @@ cat > "$WORK/in" <<'EOF'
 {"jsonrpc":"2.0","id":10,"method":"tools/call","params":{"name":"set_cpt","arguments":{"node":"Test","source":"literature","reference":"test accuracy study","rows":[{"given":{"Disease":"yes"},"probabilities":[0.9,0.1],"range":[0.85,0.95]},{"given":{"Disease":"no"},"probabilities":[0.05,0.95],"range":[0.03,0.08]}]}}}
 {"jsonrpc":"2.0","id":11,"method":"tools/call","params":{"name":"set_evidence","arguments":{"evidence":{"Test":"positive"}}}}
 {"jsonrpc":"2.0","id":12,"method":"tools/call","params":{"name":"bounds","arguments":{"node":"Disease"}}}
+{"jsonrpc":"2.0","id":13,"method":"tools/call","params":{"name":"new_network","arguments":{"name":"Learned"}}}
+{"jsonrpc":"2.0","id":14,"method":"tools/call","params":{"name":"load_data","arguments":{"columns":["Cause","Effect"],"rows":[["yes","yes"],["yes","yes"],["yes","yes"],["yes","yes"],["yes","yes"],["yes","yes"],["yes","yes"],["yes","yes"],["yes","no"],["yes","no"],["no","no"],["no","no"],["no","no"],["no","no"],["no","no"],["no","no"],["no","no"],["no","no"],["no","no"],["no","yes"]]}}}
+{"jsonrpc":"2.0","id":15,"method":"tools/call","params":{"name":"learn_network","arguments":{"order":["Cause","Effect"]}}}
+{"jsonrpc":"2.0","id":16,"method":"tools/call","params":{"name":"query","arguments":{"evidence":{"Cause":"yes"},"targets":["Effect"]}}}
+{"jsonrpc":"2.0","id":17,"method":"tools/call","params":{"name":"fit_cpts","arguments":{}}}
+{"jsonrpc":"2.0","id":18,"method":"tools/call","params":{"name":"get_cpt","arguments":{"node":"Effect"}}}
 EOF
 
 if [ "${2:-}" = "--no-system-java" ]; then
@@ -79,7 +88,7 @@ tr -d '\r' < "$WORK/out" > "$WORK/out.lf" && mv "$WORK/out.lf" "$WORK/out"
 ! grep -v '^log4j:WARN' "$WORK/err" | grep -q '\[WARNING\]' || fail "the core printed a warning on start"
 
 # one answer per request (stdout is only the protocol)
-[ "$(grep -c '"jsonrpc"' "$WORK/out")" -eq 12 ] || fail "expected 12 JSON-RPC answers"
+[ "$(grep -c '"jsonrpc"' "$WORK/out")" -eq 18 ] || fail "expected 18 JSON-RPC answers"
 grep '"id":1' "$WORK/out" | grep -q '"serverInfo"' || fail "initialize: no serverInfo"
 grep '"id":2' "$WORK/out" | grep -q '"name":"open_network"' || fail "tools/list: no open_network"
 grep '"id":2' "$WORK/out" | grep -q '"name":"query"' || fail "tools/list: no query"
@@ -92,6 +101,16 @@ done
 grep '"id":12' "$WORK/out" | grep -q '"isError":false' || fail "bounds failed"
 grep '"id":12' "$WORK/out" | grep -Eq '"lower":\[0\.05068[0-9]*,' || fail "bounds: the lowest P(Disease = yes) is not 0.050686"
 grep '"id":12' "$WORK/out" | grep -Eq '"upper":\[0\.39256[0-9]*,' || fail "bounds: the highest P(Disease = yes) is not 0.392562"
+[ -f "$DIR/lib/unbbayes.learning.jar" ] || fail "no lib/unbbayes.learning.jar: the package lacks the Learning plug-in"
+for tool in load_data learn_network fit_cpts; do
+	grep '"id":2,' "$WORK/out" | grep -q "\"name\":\"$tool\"" || fail "tools/list: no $tool, so the server did not find the Learning plug-in"
+done
+for id in 13 14 15 16 17 18; do
+	grep "\"id\":$id," "$WORK/out" | grep -q '"isError":false' || fail "learning from data failed at request $id"
+done
+grep '"id":15,' "$WORK/out" | grep -q '"arcs":\[\["Cause","Effect"\]\]' || fail "learn_network: the arc is not Cause -> Effect"
+grep '"id":16,' "$WORK/out" | grep -Eq '"probabilities":\[0\.75(0{4}[0-9]*)?,' || fail "learn_network: P(Effect = yes | Cause = yes) is not 0.75"
+grep '"id":18,' "$WORK/out" | grep -Eq '"probabilities":\[0\.1666[67][0-9]*,' || fail "fit_cpts: P(Effect = yes | Cause = no) is not 0.1667"
 if [ "${2:-}" = "--no-system-java" ]; then
 	grep 'java.home = ' "$WORK/err" | tr -d '\r' | grep -Eq 'runtime$' ||
 		fail "the server did not run on the bundle's runtime ($(grep 'java.home = ' "$WORK/err"))"
@@ -104,4 +123,4 @@ if [ "${launcher%.cmd}" = "$launcher" ]; then
 	grep -q 'JAVA_TOOL_OPTIONS' "$WORK/err2" || fail "the launcher did not name JAVA_TOOL_OPTIONS for a broken agent ($(head -c 300 "$WORK/err2"))"
 	grep -q 'no Java 17' "$WORK/err2" && fail "a broken agent was reported as 'no Java 17'"
 fi
-echo "smoke-test: OK ($launcher: initialize, tools/list ($(grep '"id":2' "$WORK/out" | grep -o '"inputSchema"' | wc -l | tr -d ' ') tools), open_network, query, bounds)"
+echo "smoke-test: OK ($launcher: initialize, tools/list ($(grep '"id":2' "$WORK/out" | grep -o '"inputSchema"' | wc -l | tr -d ' ') tools), open_network, query, bounds, learning from data)"

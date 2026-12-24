@@ -98,6 +98,10 @@ plugins-v4.49.0-p1 (#2163), and nothing failed.
 **When it runs:** after every Docs run for a published release, whatever its result (a cancelled release run still gets
 its deploy), and by hand (Actions → Docs site → Run workflow). Never on a push or a pull request.
 
+These deploys run one at a time, and the ones that arrive meanwhile wait their turn. In the Actions list you also see
+*Docs site* runs after the Docs runs of pushes and pull requests: they skip every job, and they can't cancel a waiting
+deploy (#3129).
+
 **What a release does:** before publishing, change its product's `tag` line in `tools/mkdocs/site-manifest.json`
 through a pull request to `main` (a core or docs release changes `site.tag`). If the pages were written after the
 product's tag was cut, name the docs release that carries them (the web pages name `docs-v4.49.0.3`). A product page

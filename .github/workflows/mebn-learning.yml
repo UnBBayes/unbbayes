@@ -4,6 +4,10 @@
 name: mebn-learning
 
 on:
+  # Every night the whole suite runs on main, on Linux and macOS, slow tests included (#2680). A failure opens or
+  # updates the issue "mebn-learning: nightly failed" (job `nightly-report`).
+  schedule:
+    - cron: '41 2 * * *'
   push:
     branches: [main, 'release/**', '!release/**-commit']
     paths:
@@ -21,12 +25,13 @@ on:
       - '.github/workflows/mebn-learning.yml'
   workflow_dispatch:
 
-# Read-only token: this workflow never writes to the repository.
+# Read-only token. Only `nightly-report` may write, and only issues.
 permissions:
   contents: read
 
+# The nightly run has its own group, so it never replaces or waits behind a push to main (as in build.yml).
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || (github.ref == 'refs/heads/main' && 'main') || (startsWith(github.ref, 'refs/heads/release/') && github.run_id) || github.ref }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || (github.event_name == 'schedule' && 'nightly') || (github.ref == 'refs/heads/main' && 'main') || (startsWith(github.ref, 'refs/heads/release/') && github.run_id) || github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 defaults:
@@ -64,13 +69,15 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # No macOS on a pull request, and macos-15-intel elsewhere (#2070, see python.yml).
-        os: ${{ fromJSON(github.event_name == 'pull_request' && '["ubuntu-latest"]' || '["ubuntu-latest","macos-15-intel"]') }}
+        # Linux only on a pull request and on a push to main. macOS takes 9 to 17 minutes a job and could never fail the
+        # run, so it runs at night, where a failure is reported, and on release branches and by hand (#2680).
+        # macos-15-intel: see python.yml (#2070).
+        os: ${{ fromJSON((github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main')) && '["ubuntu-latest"]' || '["ubuntu-latest","macos-15-intel"]') }}
         python: ['3.11', '3.13']
     runs-on: ${{ matrix.os }}
-    continue-on-error: ${{ startsWith(matrix.os, 'macos') }}
-    # 25 for now (#2617): on macos-15-intel the suite needs about 17 minutes, so at 15 both Mac jobs were cancelled on
-    # every push with no result. Back to 15 once the suite is faster.
+    # At night a macOS failure counts, or `nightly-report` would never see it.
+    continue-on-error: ${{ startsWith(matrix.os, 'macos') && github.event_name != 'schedule' }}
+    # 25 for macos-15-intel, where the suite takes 9 to 17 minutes: at 15 its jobs were cancelled with no result (#2617).
     timeout-minutes: 25
     steps:
       # The whole commit graph, with file contents fetched only when something reads them (a few megabytes more
@@ -97,5 +104,41 @@ jobs:
       # last 4% of the tests took 226 of 677 s); with worksteal the four workers end within seconds of each other (#2680).
       # --extra parquet: pyarrow, the optional extra of the RelBench loader (#2425). The Uber TL's ruling: the parquet
       # tests must really run here, not be skipped, so the job installs the extra.
+      # A pull request and a push to main leave out tests marked `slow`; the night, a release branch and a run by hand
+      # include them (#2680). No test has the mark yet, and giving it to an existing test is a decision for Rommel.
       - name: Test
-        run: uv run --python "${{ matrix.python }}" --managed-python --extra parquet pytest -n auto --dist worksteal --timeout 300
+        env:
+          TESTS: ${{ (github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main')) && 'not slow' || '' }}
+        run: uv run --python "${{ matrix.python }}" --managed-python --extra parquet pytest -n auto --dist worksteal --timeout 300 -m "$TESTS"
+
+  # The nightly run's failure notice, as in build.yml (#1613): one issue, opened on the first red night and commented on
+  # every later one. The only job here with a write permission (issues).
+  nightly-report:
+    # A job that never got a runner ends as cancelled, and counts too. !cancelled() is false only when the whole run was
+    # cancelled by hand.
+    if: ${{ !cancelled() && github.event_name == 'schedule' && (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')) }}
+    needs: [lint, test]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    defaults:
+      run:
+        working-directory: .
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - name: Open or update the issue
+        run: |
+          title='mebn-learning: nightly failed'
+          body="The nightly MEBN Learning tests on main failed: $RUN_URL (jobs: ${{ join(needs.*.result, ', ') }}). The Uber TL names an owner here in the first pass of the day, from the MEBN Learning team. The owner answers here the same day with the cause, and the fix or its pull request."
+          number=$(gh issue list --state open --search "\"$title\" in:title" --json number,title \
+            --jq "[.[] | select(.title == \"$title\")][0].number // empty")
+          if [ -n "$number" ]; then
+            gh issue comment "$number" --body "$body"
+          else
+            gh issue create --title "$title" --label "project:mebn-learning" --body "$body"
+          fi

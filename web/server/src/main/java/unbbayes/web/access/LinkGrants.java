@@ -27,14 +27,30 @@ public interface LinkGrants {
 	}
 
 	/**
-	 * One holder's use of one link.
+	 * How somebody has a network that is not theirs: one holder's use of one link, or a {@link Members membership}.
 	 *
-	 * @param id   the grant's id, which its edits are logged under
-	 * @param role what the link allows
-	 * @param ends when it ends by itself
-	 * @param by   the display name of the network's owner
+	 * @param id     the grant's id, which its edits are logged under; a member's edits are logged under their account
+	 * @param role   what it allows
+	 * @param ends   when it ends by itself; null for a member, who stays until the owner removes them
+	 * @param by     the network's owner; for a caller with an account only, see {@link Owner}
+	 * @param member whether it is a membership
 	 */
-	record Grant(String id, Role role, Instant ends, String by) {
+	record Grant(String id, Role role, Instant ends, Owner by, boolean member) {
+
+		/** A link's grant. */
+		Grant(String id, Role role, Instant ends, Owner by) {
+			this(id, role, ends, by, false);
+		}
+	}
+
+	/**
+	 * Whose network it is. Names can be chosen freely, so the providers they sign in with belong to it. Never send it to
+	 * somebody without an account (docs/design/web-sign-in-ux.md §8, #3434).
+	 *
+	 * @param displayName the name they chose
+	 * @param providers   the ids of all the providers they sign in with
+	 */
+	record Owner(String displayName, java.util.List<String> providers) {
 	}
 
 	/**

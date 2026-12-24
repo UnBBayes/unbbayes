@@ -413,9 +413,7 @@
    "id": "VehicleIdentification",
    "model": "examples/mebn/VehicleIdentification/VehicleIdentification.ubf",
    "kb": "examples/mebn/VehicleIdentification/VehicleIdentification.plm",
-   "issues": [
-    "#2419"
-   ]
+   "issues": []
   },
   {
    "id": "WineAndPizza-ModeloArtigo",
@@ -541,17 +539,13 @@
    "id": "module-VehicleIdentification",
    "model": "modules/unbbayes.prs.mebn/examples/mebn/VehicleIdentification/VehicleIdentification.ubf",
    "kb": "modules/unbbayes.prs.mebn/examples/mebn/VehicleIdentification/VehicleIdentification.plm",
-   "issues": [
-    "#2419"
-   ]
+   "issues": []
   },
   {
    "id": "module-VehicleIdentification_extended",
    "model": "modules/unbbayes.prs.mebn/examples/mebn/VehicleIdentification/VehicleIdentification_extended.ubf",
    "kb": "modules/unbbayes.prs.mebn/examples/mebn/VehicleIdentification/VehicleIdentification_extended.plm",
-   "issues": [
-    "#2419"
-   ]
+   "issues": []
   }
  ],
  "excluded": [

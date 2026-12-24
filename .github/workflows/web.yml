@@ -22,12 +22,30 @@ on:
       - '!testdata/**'
       - '!modules/**'
       - '!plugins/**'
+      - 'docs/design/rest-v1.md'
+      - 'testdata/parity/**'
+      - '!release-notes/**'
+      - '!RELEASE.txt'
+      - '!mkdocs.yml'
+      - '!src/changes/**'
+      - '!tools/checks/**'
+      - '!tools/design-mockups/**'
+      - '!tools/docs/**'
+      - '!tools/docs-screenshots/**'
+      - '!tools/gallery/**'
+      - '!tools/mkdocs/**'
+      - '!tools/plugin-check/**'
+      - '!tools/release/*'
+      - '!tools/ci/test_*.py'
+      - '!.github/workflows/**'
+      - '.github/workflows/web.yml'
   # A PR always starts this workflow, with no paths filter (#1733): a required check must report on every
   # PR, and a path-filtered workflow never reports on the PRs it skips. The `changes` job applies the push
   # list above to the PR's files instead (tools/ci/web_gate.py), so a PR still skips the heavy jobs only
   # when every changed file is on the "cannot affect it" list (#1566): a pattern with ! removes files from
   # the match, so anything not listed there still runs them. Web needs the core (src/, lib/, pom.xml,
-  # .github/ ...), mcp/ (it embeds the server) and examples/bn/. Tests pin the list:
+  # .github/actions/ ...), mcp/ (it embeds the server), examples/bn/, examples/gallery/, and what its server
+  # tests read: deploy/cloudrun/service.yaml, docs/design/rest-v1.md and testdata/parity/ (#3341). Tests pin the list:
   # tools/ci/test_workflow_paths.py.
   pull_request:
     # opened/synchronize as by default, plus the draft switches: a draft runs only the light job(s), and

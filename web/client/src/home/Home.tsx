@@ -22,12 +22,15 @@ import {
 } from '../api';
 import { useAccount } from '../account/AccountProvider';
 import { GuestBanner } from '../account/GuestBanner';
+import { KeepStrip } from '../account/KeepDialog';
 import { fileSize } from '../account/messages';
 import type { Messages } from '../i18n';
 import { VersionLabel } from '../shell/Versions';
 import { Icon } from '../shell/Icon';
 import { TopBar } from '../shell/Shell';
 import { BrandMark } from '../shell/BrandMark';
+import type { GalleryModel } from '../gallery/gallery';
+import { GalleryDialog } from '../gallery/GalleryDialog';
 import { EXAMPLES, type Example } from './examples';
 import { forgetNetwork, recentNetworks, rememberNetwork } from './recent';
 import './home.css';
@@ -46,9 +49,14 @@ export interface HomeProps {
   messages: Messages;
   fetcher: typeof fetch;
   open: (networkId: string) => void;
+  /** Set when the page came from a gallery link (#1800); its model is null if we have none by that name. */
+  link?: { model: GalleryModel | null } | null;
+  openedFromGallery: (networkId: string, model: GalleryModel | null) => void;
 }
 
-export function Home({ messages, fetcher, open }: HomeProps) {
+export function Home({ messages, fetcher, open, link = null, openedFromGallery }: HomeProps) {
+  const [gallery, setGallery] = useState(link !== null);
+  const [fromLink, setFromLink] = useState(link);
   const [work, setWork] = useState<Work>({ kind: 'idle' });
   const { account, refused } = useAccount();
   const [dropping, setDropping] = useState(false);
@@ -158,9 +166,23 @@ export function Home({ messages, fetcher, open }: HomeProps) {
       }}
       onDrop={onDrop}
     >
+      {gallery && (
+        <GalleryDialog
+          messages={messages}
+          fetcher={fetcher}
+          model={fromLink?.model}
+          unknown={fromLink !== null && fromLink.model === null}
+          onOpened={openedFromGallery}
+          onClose={() => {
+            setGallery(false);
+            setFromLink(null); // the button opens the list, not the link's model again
+          }}
+        />
+      )}
       <TopBar messages={messages} title={messages.title} />
       <main className="home">
         <GuestBanner messages={messages} count />
+        <KeepStrip messages={messages} />
         <div className="home-hero">
           <BrandMark className="home-logo" size={112} label="UnBBayes" />
           <div>
@@ -207,6 +229,17 @@ export function Home({ messages, fetcher, open }: HomeProps) {
                 }
               }}
             />
+          </div>
+          <div className="home-card">
+            <span className="home-card-icon" aria-hidden="true">
+              <Icon name="search" size={18} />
+            </span>
+            <div>
+              <button type="button" className="home-card-action" onClick={() => setGallery(true)} disabled={busy}>
+                {messages.gallery.open}
+              </button>
+              <p>{messages.gallery.openHint}</p>
+            </div>
           </div>
           <div className="home-card home-drop" aria-hidden="true">
             <span className="home-card-icon">
@@ -319,7 +352,7 @@ function withMine(listed: ListedNetwork[]): ListedNetwork[] {
 
 /** The networks on the server, the latest change first, each a link to its editor. */
 function Networks({ messages, fetcher }: { messages: Messages; fetcher: typeof fetch }) {
-  const { state, account, refused, refresh } = useAccount();
+  const { state, account, refused, refresh, keptTimes } = useAccount();
   const signInOn = state === 'on';
   const [listing, setListing] = useState<Listing>({ kind: 'loading' });
   /** The row whose Delete waits for confirmation, and a failed delete's row. */
@@ -391,7 +424,7 @@ function Networks({ messages, fetcher }: { messages: Messages; fetcher: typeof f
     return () => {
       current = false;
     };
-  }, [fetcher]);
+  }, [fetcher, keptTimes]);
 
   return (
     <section aria-labelledby="home-networks">

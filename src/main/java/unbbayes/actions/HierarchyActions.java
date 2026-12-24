@@ -231,7 +231,7 @@ final class HierarchyActions {
 			net.updateNodeHierarchy();
 			UndoableEdit edit = HierarchyEdit.between(net, captured, name, session.refreshHook());
 			if (edit != null) {
-				session.record(edit);
+				session.recordLabel(edit);
 			}
 			JSONArray now = view(net);
 			int folders = count(now);

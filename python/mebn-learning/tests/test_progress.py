@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import io
 import json
 import os
@@ -251,6 +252,51 @@ def test_a_cancelled_run_ends_with_cancelled_keeps_what_is_finished_and_stops_ja
     assert (out / "original.ubf").is_file()
     with pytest.raises(ProcessLookupError):
         os.kill(int(pid_file.read_text()), 0)
+
+
+def _check(java: str, tmp_path):
+    mtheory.check_java(java)
+
+
+def _step(java: str, tmp_path):
+    with pytest.MonkeyPatch.context() as m:
+        m.setattr(mtheory, "check_java", lambda java: None)
+        run = e2e.java_runner("x.jar", java)
+    run("sample", [], mtheory.MAIN_CLASS, tmp_path / "logs" / "sample.log")
+
+
+def _question(java: str, tmp_path):
+    from mebn_learning import compare
+
+    compare.headless_runner("x.jar", java)(tmp_path / "model.ubf", {})
+
+
+@posix_only
+@pytest.mark.parametrize("sig", [signal.SIGTERM, signal.SIGINT])
+@pytest.mark.parametrize("start", [_check, _step, _question])
+def test_a_cancel_while_java_is_being_started_stops_it_too(tmp_path, monkeypatch, start, sig):
+    """#3416: the signal comes when Java runs already and ``Popen`` hasn't returned, so nobody holds the process yet."""
+    started = []
+
+    class Popen(subprocess.Popen):
+        def __init__(self, *args, **kwargs):
+            super().__init__(*args, **kwargs)
+            started.append(self.pid)
+            os.kill(os.getpid(), sig)
+            time.sleep(0.05)
+
+    java = str(_script(tmp_path / "java", "exec sleep 60\n"))
+    monkeypatch.setattr(subprocess, "Popen", Popen)
+    try:
+        with pytest.raises(progress.Cancelled), progress.cancellable():
+            start(java, tmp_path)
+        assert len(started) == 1
+        with pytest.raises(ProcessLookupError):
+            os.kill(started[0], 0)
+    finally:
+        for pid in started:
+            with contextlib.suppress(ProcessLookupError):
+                os.kill(pid, signal.SIGKILL)
 
 
 def test_the_signal_handlers_are_put_back():

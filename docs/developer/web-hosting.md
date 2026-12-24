@@ -59,7 +59,15 @@ and compare the result with the table. Both start on `127.0.0.1` only; see [the 
         --role=roles/secretmanager.secretAccessor
     ```
 
-5. **Sign in the GitHub CLI** (`gh auth login`): the deploy script asks GitHub whether the tag's release is published.
+5. **Create the gate copy's service account** (#2247). It gets no role, now or later: that is what keeps the
+   [gate copy](#the-gate-copy) from reading the live database's password.
+
+    ```bash
+    gcloud iam service-accounts create unbbayes-web-gate --project PROJECT \
+        --display-name="Gate copy of the web version: no roles"
+    ```
+
+6. **Sign in the GitHub CLI** (`gh auth login`): the deploy script asks GitHub whether the tag's release is published.
 
 The public copy already exists (project `unbbayes`, region `us-east4`, service `unbbayes-web`, images in
 `us-east4-docker.pkg.dev/unbbayes/unbbayes/unbbayes-web`), so for a release you skip to the next section.
@@ -80,7 +88,7 @@ The public copy already exists (project `unbbayes`, region `us-east4`, service `
 | `UNBBAYES_WEB_EXPOSURE_ACK` | unset | the image and `compose.yaml` set it to `container`, which turns the "no sign-in" start-up warning into an info line because the port is published on `127.0.0.1` only. A public host sets it to empty (`UNBBAYES_WEB_EXPOSURE_ACK=`), so the warning stays (#2181) |
 | `UNBBAYES_WEB_TRUST_PROXY` | `true` | the per-client limits use `X-Forwarded-For` from Cloud Run's proxy |
 | `UNBBAYES_WEB_ALLOWED_ORIGINS` | `https://web.unbbayes.org` | the page's own origin may open the editing WebSocket. Behind Cloud Run the server sees http while the browser's origin is https, so without this every handshake is refused (403) and the editor stays on "Connecting…" (#1866) |
-| `UNBBAYES_WEB_ALLOW_DELETE` | `false` | with no sign-in, anyone could delete every network; the start page hides Delete (#1261) |
+| `UNBBAYES_WEB_ALLOW_DELETE` | `with-sign-in` | off while sign-in is off: anyone could delete every network, and the start page hides Delete (#1261). On together with `UNBBAYES_WEB_AUTH_MODE=on`, when everyone can delete only their own (#3434). From Web 1.2.0: an older image doesn't start with this value, so `false` stays there |
 | `UNBBAYES_WEB_LIST_NETWORKS` | `gallery` | with no sign-in a network is as private as its id: the list shows no visitor's network: `gallery` lists curated gallery models, and none exist yet, so it lists nothing and a browser's own networks come from its local storage (#1332 from Web 1.0.0-rc3; #1882 stopped listing unedited example copies) |
 | `UNBBAYES_WEB_API_V1_ENABLED` | `false` | REST API v1 stays off on a public server until Web 1.2.0 brings login (ADR #1315, #1463); self-hosted and CI servers serve it |
 | `UNBBAYES_WEB_ANALYTICS_GOATCOUNTER` | `https://unbbayes-web.goatcounter.com/count` | counts visits on this copy only (GoatCounter: it uses no cookies, a fixed page name, never a network's id; #1398, from Web 1.0.0-rc3; see [Visit counting](../../web/README.md#visit-counting-off-by-default)). Leave it out to turn counting off. The hosted copy is not cookie-free: Cloud Run's session affinity sets one technical cookie, `GAESA`, for 30 days |
@@ -99,14 +107,17 @@ Replace `web-v1.0.0-rc3` with the release's tag. The release must be published f
 workflow made the draft, Rommel published it).
 
 1. **Look first.** Check the running revision has every setting of the table above, in particular
-   `UNBBAYES_WEB_ALLOW_DELETE=false`, `UNBBAYES_WEB_ALLOW_REMOTE=true`, `UNBBAYES_WEB_TRUST_PROXY=true`. Don't paste
+   `UNBBAYES_WEB_ALLOW_DELETE=with-sign-in` (`false` before Web 1.2.0), `UNBBAYES_WEB_ALLOW_REMOTE=true`, `UNBBAYES_WEB_TRUST_PROXY=true`. Don't paste
    the output anywhere: it holds the database URL.
 
     ```bash
     gcloud run services describe unbbayes-web --region us-east4 --project unbbayes --format export
     ```
 
-2. **Deploy from the tag, with no traffic first** (#1874). From a **clean checkout** of the release tag (the script
+2. **Run the gate's flows on a gate copy, then drop it:** [the gate copy](#the-gate-copy), below. It comes before the
+   preview, because the preview starts on the live database and runs the release's new migrations there (#3303).
+
+3. **Deploy from the tag, with no traffic first** (#1874). From a **clean checkout** of the release tag (the script
    refuses if `git status` shows modified or untracked files, because Cloud Build uploads the working tree):
 
     ```bash
@@ -115,7 +126,7 @@ workflow made the draft, Rommel published it).
     ```
 
     The script checks that HEAD is a published release's tag and prints `deploying release <tag>`. Then:
-    - It builds the image from `web/Dockerfile` with Cloud Build, with BuildKit on. The Dockerfile's
+    - It uses the image the gate copy ran, or builds it if there is none, from `web/Dockerfile` with Cloud Build, with BuildKit on. The Dockerfile's
       `FROM --platform=$BUILDPLATFORM` needs BuildKit; the classic builder fails at step 1 with
       "failed to parse platform". The image is tagged with the short commit SHA, in Artifact Registry. The
       `ghcr.io/unbbayes/unbbayes-web` image that `web-release.yml` pushes is for people running it themselves,
@@ -125,8 +136,8 @@ workflow made the draft, Rommel published it).
       included, so no database values are typed. It adds the tag URL to `UNBBAYES_WEB_ALLOWED_ORIGINS`; without
       that, the editor's WebSocket on the preview gets 403 (#1866).
 
-    Run the web release gate (PLAYBOOK §5) on that URL. The preview shares the production database, so it gets
-    only flows that create nothing. At least 60 minutes after the preview, and after the go, move traffic:
+    The preview shares the production database, so it gets only the gate's flows that create nothing (PLAYBOOK §5).
+    The others ran on the gate copy; the script warns if that still exists. At least 60 minutes after the preview, and after the go, move traffic:
 
     ```bash
     PROJECT=unbbayes PROMOTE=v110 deploy/cloudrun/deploy.sh
@@ -148,7 +159,7 @@ workflow made the draft, Rommel published it).
     Nothing is deployed if a check fails. Tests: `python3 -m unittest tools/ci/test_deploy_cloudrun.py` (stub
     `gcloud` and `gh`; nothing reaches the cloud).
 
-3. **Verify** against <https://web.unbbayes.org>:
+4. **Verify** against <https://web.unbbayes.org>:
 
     ```bash
     SMOKE_ALLOW_REMOTE=1 tools/release/web/smoke-test.sh https://web.unbbayes.org   # health, import Asia, a posterior
@@ -160,7 +171,43 @@ workflow made the draft, Rommel published it).
     - a network opened by its link (`/?network=<id>`) still opens, including one made before the deploy;
     - the revision still has every row of the table above (run step 1 again).
 
-4. **Record it** on the release's tracking issue: the revision name, the image tag and the results.
+5. **Record it** on the release's tracking issue: the revision name, the image tag and the results.
+
+## The gate copy
+
+A release's gate creates networks, and the live copy never deletes any (#2154). So the gate runs on a throwaway copy
+(#2247): a Cloud Run service of its own, `unbbayes-web-gate`, with the release's image and an empty PostgreSQL in the
+same instance. Deleting the service deletes the database. Starting it creates a public server, so it needs Rommel's go,
+like a deploy. The settings are in `deploy/cloudrun/service-gate.yaml`: the live copy's, with visit counting left out.
+
+From the clean checkout of the release tag:
+
+1. **Build the image and start the copy.** The second command prints the copy's address and the command that drops it.
+
+    ```bash
+    PROJECT=unbbayes BUILD=1 deploy/cloudrun/deploy.sh
+    PROJECT=unbbayes GATE=1 deploy/cloudrun/deploy.sh
+    ```
+
+2. **Run the gate on it:** the browser flows (Actions, *Web preview browsers*, with the copy's address as `url` and
+   `https://web.unbbayes.org` as `store_url`) and `webevidence --wide`. With `store_url`, the flows create their networks on the
+   copy, and each browser's `store-count-<browser>.json` has the **live** server's number of networks before and after. The run
+   fails if it grew. A visitor who makes a network in those minutes makes it grow too: run it again then.
+3. **Drop it,** also when the gate failed:
+
+    ```bash
+    PROJECT=unbbayes GATE_DROP=1 deploy/cloudrun/deploy.sh
+    ```
+
+- **It can't reach the live database.** The script refuses to start it when `DATABASE_URL` or `DATABASE_USER` is set, or
+  when its service account is missing. Its own database listens inside the instance only, with a new password each time.
+- **Run the gate in one go.** Cloud Run may stop an instance about 15 minutes after the last visit, and the copy then
+  starts again with an empty database. It is not for a soak test with pauses.
+- **What it doesn't test:** Neon itself, and the migrations on the live data.
+- **Cost:** nothing expected, inside the free tier; about $0.19 for a busy hour if that were used up (list prices of
+  December 2026). When idle it scales to zero.
+- **Memory:** in a local run of the browser flows the server used at most 314 MiB of its 1 GiB and the database 92 MiB
+  of its 512 MiB.
 
 ## Roll back
 
@@ -180,6 +227,13 @@ fault, turn it off instead: deploy the same revision with `UNBBAYES_WEB_AUTH_MOD
 keep working by their links, private networks answer "not found", and they are their owners' again when sign-in is back
 on. So a revision with #2968 must have run in production with sign-in off before sign-in is first turned on: it is the one
 to go back to.
+
+## Turning sign-in on: deleting comes with it
+
+A release deploy keeps the running service's settings, so a service from before Web 1.2.0 still has
+`UNBBAYES_WEB_ALLOW_DELETE=false`. When you set `UNBBAYES_WEB_AUTH_MODE=on`, set `UNBBAYES_WEB_ALLOW_DELETE=with-sign-in`
+in the same deploy (#3434): a guest with 3 networks is told to delete one. Afterwards `/api/info` must say
+`"deleteAllowed":true`. If sign-in is turned off again, deleting goes off by itself.
 
 ## Turning sign-in on: check the end date
 

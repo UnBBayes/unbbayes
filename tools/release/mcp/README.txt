@@ -3,7 +3,7 @@ UnBBayes MCP server
 
 This folder is the UnBBayes MCP server: it lets an AI assistant that speaks the Model Context
 Protocol (Claude Desktop, Claude Code, IDEs, agents) open, build, query and save Bayesian
-networks with UnBBayes on your computer. It makes no network calls and reads and writes files
+networks with UnBBayes on your computer, and learn them from your data. It makes no network calls and reads and writes files
 only inside the folders you give it with --root.
 
 Java
@@ -48,6 +48,8 @@ Contents
 --------
 unbbayes-mcp, unbbayes-mcp.cmd   launchers (macOS/Linux, Windows)
 unbbayes-mcp.jar, lib/           the server and its libraries
+lib/unbbayes.learning.jar        UnBBayes Learning @LEARNING_VERSION@, for load_data, learn_network and fit_cpts;
+                                 without this file the server starts without these three tools
 runtime/                         only in the zips that carry their own Java
 LICENSE.txt                      UnBBayes is under the GNU LGPL v3; runtime/legal has Java's notices
 

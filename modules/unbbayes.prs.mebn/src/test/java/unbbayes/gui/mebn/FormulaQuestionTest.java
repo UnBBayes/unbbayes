@@ -14,6 +14,7 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeMap;
 
 import org.junit.Before;
 import org.junit.Rule;
@@ -23,6 +24,7 @@ import org.junit.rules.TemporaryFolder;
 import unbbayes.controller.mebn.ModelController;
 import unbbayes.io.mebn.UbfIO;
 import unbbayes.prs.mebn.ContextNode;
+import unbbayes.prs.mebn.InputNode;
 import unbbayes.prs.mebn.MFrag;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
 import unbbayes.prs.mebn.OrdinaryVariable;
@@ -36,6 +38,8 @@ public class FormulaQuestionTest {
 
 	private static final File STARTREK = new File("../../examples/mebn/StarTrek/StarTrek.ubf");
 	private static final String LICITACAO = "../../examples/mebn/CGU/Licitacao.ubf";
+	private static final String LAHORE = "../../examples/mebn/LahoreBombing/LahoreBombing33.ubf";
+	private static final String FRAUD = "../../examples/mebn/CGU/FraudInPublicProcurement-v02.ubf";
 
 	@Rule
 	public TemporaryFolder folder = new TemporaryFolder();
@@ -115,6 +119,149 @@ public class FormulaQuestionTest {
 		assertTrue("the formula has lost its argument", gap);
 	}
 
+	/** What the window shows: each formula and each input node, by MFrag and name. */
+	private static Map<String, String> texts(MultiEntityBayesianNetwork shown) {
+		Map<String, String> texts = new TreeMap<String, String>();
+		for (MFrag mfrag : shown.getDomainMFragList()) {
+			for (ContextNode context : mfrag.getContextNodeList()) {
+				texts.put(mfrag.getName() + "." + context.getName(), context.getLabel());
+				assertEquals(context.getFormulaTree().getFormulaViewText(), context.getLabel());
+			}
+			for (InputNode input : mfrag.getInputNodeList()) {
+				texts.put(mfrag.getName() + "." + input.getName(), input.getLabel());
+			}
+		}
+		return texts;
+	}
+
+	private void theFileHasWhatTheWindowShows() throws Exception {
+		File file = new File(folder.newFolder(), "My.ubf");
+		UbfIO.getInstance().save(file, model);
+		assertEquals(texts(model), texts(UbfIO.getInstance().loadMebn(file)));
+	}
+
+	/** The formulas of other MFrags don't name the variable, but they lose an argument with it (#3323). */
+	@Test
+	public void itIsAskedForAnArgumentThatOtherMFragsLose() throws Exception {
+		model = UbfIO.getInstance().loadMebn(new File(LAHORE));
+		OrdinaryVariable plan = variable("IsTarget", "pln");
+		String question = FormulaQuestion.about(Collections.singleton(plan));
+		assertTrue(question, question.contains("pln is an argument of "));
+		assertTrue(question, question.contains(" in PlanExecutionMFrag: ") && question.contains("IsTarget(vn,pln)"));
+		assertTrue(texts(model).toString(), texts(model).toString().contains("IsTarget(vn,pln)"));
+		new ModelController(model).delete(plan);
+		String after = texts(model).toString();
+		assertTrue(after, after.contains("IsTarget(vn)") && !after.contains("IsTarget(vn,pln)"));
+		theFileHasWhatTheWindowShows();
+	}
+
+	/** The first of two arguments goes: the second one has to stay, not the first. Input nodes are cut in the same way. */
+	@Test
+	public void theArgumentThatGoesIsTheRightOne() throws Exception {
+		model = UbfIO.getInstance().loadMebn(new File(FRAUD));
+		OrdinaryVariable person = variable("IsFrontFor", "person");
+		String question = FormulaQuestion.about(Collections.singleton(person));
+		assertTrue(question, question.contains(" in CompetitionCompromised_MFrag: IsFrontFor(person1,enterprise1)"));
+		new ModelController(model).delete(person);
+		assertTrue(texts(model).toString(), texts(model).containsValue("IsFrontFor(enterprise1)"));
+		theFileHasWhatTheWindowShows();
+
+		OrdinaryVariable enterprise = variable("IsParticipantIn", "enterprise");
+		question = FormulaQuestion.about(Collections.singleton(enterprise));
+		assertTrue(question, question.contains("The model can still be saved"));
+		assertFalse(question, question.contains("may not be saved"));
+		new ModelController(model).delete(enterprise);
+		assertEquals("IsParticipantIn(procurement)", model.getMFragByName("DoFurtherInvestigation_MFrag").getContextNodeList()
+				.stream().map(ContextNode::getLabel).filter(text -> text.startsWith("IsParticipantIn")).findFirst().get());
+		theFileHasWhatTheWindowShows();
+	}
+
+	/** The panel's button takes the argument off one node; the variable stays in its MFrag (#3406). */
+	@Test
+	public void anArgumentTakenOffANodeGoesFromEveryFormula() throws Exception {
+		model = UbfIO.getInstance().loadMebn(new File(FRAUD));
+		ResidentNode front = model.getDomainResidentNode("IsFrontFor");
+		OrdinaryVariable person = variable("IsFrontFor", "person");
+		String question = FormulaQuestion.aboutArgument(front, person);
+		assertTrue(question, question.startsWith("person is an argument of IsFrontFor.\n"));
+		assertTrue(question, question.contains(" in CompetitionCompromised_MFrag: IsFrontFor(person1,enterprise1)"));
+		assertTrue(question, question.contains("The model can still be saved"));
+		front.removeArgument(person);
+		assertTrue(texts(model).toString(), texts(model).containsValue("IsFrontFor(enterprise1)"));
+		assertTrue(front.getMFrag().getOrdinaryVariableList().contains(person));
+		theFileHasWhatTheWindowShows();
+
+		ResidentNode participant = model.getDomainResidentNode("IsParticipantIn");
+		participant.removeArgument(variable("IsParticipantIn", "enterprise"));
+		assertTrue(texts(model).toString(), texts(model).containsValue("IsParticipantIn(procurement)"));
+		assertFalse(texts(model).toString(), texts(model).toString().contains("IsParticipantIn(enterprise"));
+		theFileHasWhatTheWindowShows();
+	}
+
+	/** Input nodes lost all their arguments, and only the file showed the formula's empty place (#3406). */
+	@Test
+	public void aNewArgumentLeavesTheOthersInEveryFormula() throws Exception {
+		model = UbfIO.getInstance().loadMebn(new File(FRAUD));
+		for (String name : Arrays.asList("IsFrontFor", "IsParticipantIn")) {
+			ResidentNode node = model.getDomainResidentNode(name);
+			OrdinaryVariable extra = new OrdinaryVariable("extra" + name, node.getOrdinaryVariableList().get(0).getValueType(),
+					node.getMFrag());
+			node.getMFrag().addOrdinaryVariable(extra);
+			node.addArgument(extra, true);
+		}
+		String after = texts(model).toString();
+		assertTrue(after, after.contains("IsFrontFor(person1,enterprise1, )"));
+		assertTrue(after, after.contains("IsParticipantIn(enterprise1,procurement,)"));
+		theFileHasWhatTheWindowShows();
+
+		// taking it off again gives the model of before
+		Map<String, String> whole = texts(UbfIO.getInstance().loadMebn(new File(FRAUD)));
+		for (String name : Arrays.asList("IsFrontFor", "IsParticipantIn")) {
+			model.getDomainResidentNode(name).removeArgument(variable(name, "extra" + name));
+		}
+		assertEquals(whole, texts(model));
+		theFileHasWhatTheWindowShows();
+	}
+
+	/**
+	 * For each variable of the example: without a question, no formula changes, and no input node that doesn't have the variable
+	 * itself. One that has it gets a gap there, which isn't asked.
+	 */
+	@Test
+	public void withoutAQuestionNothingElseChanges() throws Exception {
+		int asked = 0;
+		int variables = 0;
+		for (int i = 0; i < model.getDomainMFragList().size(); i++) {
+			for (int j = 0; j < model.getDomainMFragList().get(i).getOrdinaryVariableList().size(); j++) {
+				MultiEntityBayesianNetwork whole = model;
+				open();
+				OrdinaryVariable variable = model.getDomainMFragList().get(i).getOrdinaryVariableList().get(j);
+				boolean question = FormulaQuestion.about(Collections.singleton(variable)) != null;
+				new ModelController(model).delete(variable);
+				Map<String, String> before = texts(whole);
+				Map<String, String> after = texts(model);
+				for (InputNode input : whole.getDomainMFragList().get(i).getInputNodeList()) {
+					if (input.getOrdinaryVariableList().contains(variable)) {
+						before.remove(input.getMFrag().getName() + "." + input.getName());
+						after.remove(input.getMFrag().getName() + "." + input.getName());
+					}
+				}
+				assertTrue(variable.toString(), question || before.equals(after));
+				asked += question ? 1 : 0;
+				variables++;
+				model = whole;
+			}
+		}
+		assertTrue(asked + " of " + variables, asked > 0 && asked < variables);
+		for (MFrag mfrag : model.getDomainMFragList()) {
+			assertNull(FormulaQuestion.about(mfrag.getInputNodeList()));
+		}
+	}
+
+	private OrdinaryVariable variable(String resident, String name) {
+		return model.getDomainResidentNode(resident).getOrdinaryVariableByName(name);
+	}
+
 	@Test
 	public void bothLanguagesHaveTheTexts() {
 		List<Map<String, String>> languages = new ArrayList<Map<String, String>>();
@@ -127,6 +274,7 @@ public class FormulaQuestionTest {
 			languages.add(texts);
 		}
 		for (String key : Arrays.asList("deletedNodeInFormulas", "formulaOfContextNode", "moreFormulas", "deleteAndRepair",
+				"deletedArgument", "deleteAndShorten",
 				"deleteAnyway", "cancelDeleting")) {
 			for (Map<String, String> texts : languages) {
 				assertNotNull(key, texts.get(key));

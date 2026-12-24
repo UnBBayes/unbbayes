@@ -1,6 +1,6 @@
 // The service's REST API (web/server): /api/info, and creating, importing and exporting networks
 // (unbbayes.web.rest.NetworkController, #750; used by slice 7 of #764, issue #800).
-import type { GuestLimit } from './account/account';
+import { START_PAGE, type GuestLimit } from './account/account';
 import { recentNetworks, rememberNetwork } from './home/recent';
 
 /** What GET /api/info answers. */
@@ -18,6 +18,8 @@ export interface ServiceInfo {
   deleteRetentionDays?: number;
   /** True if people can sign in here (#1347); absent with sign-in off and from older servers. */
   signIn?: boolean;
+  /** When networks from before accounts stop opening by their link, and until when they can surely be claimed (#1349). */
+  legacyLinks?: { end: string; claimBy: string };
   /** Where to count a visit (#1398): set only by the hosted public copy; absent means count nothing. */
   analytics?: string;
 }
@@ -189,6 +191,18 @@ export async function deleteNetwork(networkId: string, fetcher: typeof fetch = f
   }
 }
 
+/** Gives a network this browser made another name; the service trims it and takes 1 to 100 characters. */
+export async function renameNetwork(networkId: string, name: string, fetcher: typeof fetch = fetch): Promise<void> {
+  const response = await fetcher(`/api/networks/${encodeURIComponent(networkId)}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json', ...ownerHeaders(networkId) },
+    body: JSON.stringify({ name }),
+  });
+  if (!response.ok) {
+    throw await failure(response);
+  }
+}
+
 /** Brings back a network this browser deleted, while the server still keeps it (#1283). */
 export async function restoreNetwork(networkId: string, fetcher: typeof fetch = fetch): Promise<void> {
   const response = await fetcher(`/api/networks/${encodeURIComponent(networkId)}/restore`, {
@@ -260,17 +274,47 @@ export function importWarnings(network: NetworkView): string[] {
   return Array.isArray(warnings) ? warnings.filter((w): w is string => typeof w === 'string') : [];
 }
 
+/**
+ * Makes a network of one's own with the content of another as the server has it now. An export has no evidence, so the
+ * copy has none (docs/design/web-sign-in-ux.md §7). It goes through .net, which also keeps the order of a node's parents,
+ * or through .xml for a network that .net can't hold: one with continuous nodes.
+ */
+export async function copyNetwork(networkId: string, name: string, fetcher: typeof fetch = fetch): Promise<NetworkView> {
+  const file = async (format: ExportFormat) => {
+    const response = await fetcher(exportUrl(networkId, format));
+    if (!response.ok) {
+      throw await failure(response);
+    }
+    return new File([await response.blob()], `copy.${format}`);
+  };
+  const content = await file('net').catch((error: unknown) => {
+    if (error instanceof ServiceError && error.code === 'io_error') {
+      return file('xml');
+    }
+    throw error;
+  });
+  const copy = await importNetwork(content, fetcher);
+  // a file's name can't hold every network name; without its name the copy still opens
+  await renameNetwork(copy.id, name, fetcher).catch(() => undefined);
+  return copy;
+}
+
 /** The URL that downloads a network's current version in a format. */
 export function exportUrl(networkId: string, format: ExportFormat): string {
   return `/api/networks/${encodeURIComponent(networkId)}/export?format=${format}`;
 }
 
-/** The editor's URL for a network. */
 /** The start page: this page without its ?network= parameter (#1256). */
 export function homeUrl(): string {
   return location.pathname;
 }
 
+/** The editor's page for a network just opened from the gallery: `opened` makes it show the model's credit (#1800). */
+export function openedUrl(networkId: string, model: string | null): string {
+  return `${START_PAGE}${editorUrl(networkId)}${model ? `&opened=${encodeURIComponent(model)}` : ''}`;
+}
+
+/** The editor's URL for a network. */
 export function editorUrl(networkId: string): string {
   return `?network=${encodeURIComponent(networkId)}`;
 }

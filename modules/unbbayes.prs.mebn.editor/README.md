@@ -11,6 +11,12 @@ The new editor for MEBN models, built piece by piece (#2206). The design is in
 | `MEBNEditorWindow` | The window in UnBBayes' main window; opens a file |
 | `MEBNEditor` | The editor: header, side bar, canvas, inspector and status line |
 | `ModelTree`, `RenameField` | The side bar's *Model* tab: its filter, the rows' menu, and renaming in a row |
+| `RowTree` | What the side bar's trees share: the rows, their menu and their keys |
+| `EntityTree`, `EntityPanel` | The side bar's *Entities* tab, and what the inspector shows about an entity type or an entity |
+| `Entities` | What the *Entities* tab reads and changes in the model, without a window |
+| `EvidenceTree`, `EvidencePanel` | The side bar's *Evidence* tab, and what the inspector shows about a node's observations (MEBN calls them findings) |
+| `Evidence` | What the *Evidence* tab reads and changes in the model, without a window |
+| `KnowledgeBaseMenu` | The *Knowledge base* button's menu: loads, saves and clears evidence |
 | `ClassicViews` | The classic MTheory view and table windows, on the same model, until the new ones are built |
 | `OptionsWindow` | The MEBN options: `ChoicePage` is a tab with a list to choose from, `OptionChoice` one line of it, `DefaultAlgorithmSettings` the default algorithm's settings |
 | `OptionStack` | Parts under each other whose texts wrap |
@@ -32,6 +38,9 @@ The new editor for MEBN models, built piece by piece (#2206). The design is in
 | `EditorTool`, a tool above the canvas | `EditorTool` | `name`, and if you like `icon` and `description` |
 | `EditorInspectorPanel`, a panel for a type of node | `InspectorPanel` | `nodeClass` |
 | `EditorKnowledgeBaseSection`, the words of the *Knowledge base* button and its menu | `KnowledgeBaseSection` | none |
+
+The classic editor's knowledge base tool bar (`toolbar` of the extension point `KnowledgeBase`) isn't shown here: a plug-in that has one adds a
+`KnowledgeBaseSection`. A section whose `canLoadAndSave` is false also hides *Load* and *Save*; *Clear evidence* stays, for what was added in the editor.
 
 Each one gets an `EditorContext`, except the knowledge base section, which gets the knowledge base. The context has the model, the
 selection, the commands, and the *editing paused* state; it also takes a `CanvasDropHandler` for what is dropped on the canvas. Change

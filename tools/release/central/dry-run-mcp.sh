@@ -20,6 +20,8 @@ here="$root/tools/release/central"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 mvnmcp=(mvn -B -f mcp/pom.xml -P release)
+# the core the server names, read before step 3 replaces it
+pinned=$("$here/pom-version.sh" mcp/pom.xml unbbayes.version)
 
 # 1. Throwaway signing key, only in this run's temporary keyring.
 export GNUPGHOME="$work/gnupg"
@@ -81,7 +83,13 @@ echo "released-dependencies check passes with core $CORE_VERSION"
 
 # 4. The bundle, built as the real publication builds it, but not uploaded.
 version=$("$here/pom-version.sh" mcp/pom.xml)
-"${mvnmcp[@]}" -DskipTests -DskipUpload=true deploy
+# A server that needs a newer core than this one skips the bundle, with a warning (mcp-core-gate.sh).
+if ! "${mvnmcp[@]}" -DskipTests -DskipUpload=true deploy 2>&1 | tee "$work/deploy.log"; then
+  gate=0
+  "$here/mcp-core-gate.sh" "$work/deploy.log" "$pinned" "$CORE_VERSION" || gate=$?
+  [ "$gate" = 3 ] && exit 0
+  exit 1
+fi
 
 # 5. Every file Central requires, and every signature valid, under the artifact's own name.
 bundle=mcp/target/central-publishing/central-bundle.zip

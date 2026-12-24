@@ -5,9 +5,10 @@
 value of the learner A0 against the one-row baseline `ONE`, per database, with `FLAT`, the cell prior and the second
 preprocessing rule set as secondaries.
 
-**No H5 database has been run.** The harness refuses rel-f1, rel-stack, rel-salt and rel-arxiv unless it is given a run
+**H5 has been run once, on 23 December 2026, on rel-f1, rel-stack and rel-salt, and is inconclusive** (entry 55 of the
+[freeze record](evaluation-plan-freeze.md); evidence in `docs/evidence/h5-confirmatory-e47644fc1/`). The harness refuses rel-f1, rel-stack, rel-salt and rel-arxiv unless it is given a run
 freeze file (`--run-freeze`), and a frozen run must use exactly the frozen databases and options (see "The run freeze
-file" below). rel-arxiv is not an H5 database since plan 1.8 and is refused in every case. The freeze (#2427) does not exist yet. Until then the harness runs on generated databases and on
+file" below). rel-arxiv is not an H5 database since plan 1.8 and is refused in every case. Without a freeze file, the harness runs on generated databases and on
 databases you supply under other names.
 
 ## Running
@@ -24,6 +25,13 @@ uv run --extra parquet mebn-learning h5 --relbench FOLDER DECLARATION ROOT [TIME
 options are `--seed` (the split, `ONE`'s random instances and the bootstrap, default 0; refused with `--run-freeze`), `--folds` (5), `--resamples` (10,000),
 `--no-second-rule-set` and `--out` (writes `h5.md` and `h5.json`; without it the report is printed). From Python,
 `h5.run([(raw_database, root, time_column), ...], out)` does the same.
+
+## Reading the verdict
+
+"Supported" means that A0 is no worse than `ONE` by more than 0.01 nats. A tie counts: where no column depends on another,
+both models use each column's own frequencies, tie, and the verdict is "supported". So it does not show that the model
+predicts well. The report says this under the verdict, with the number of families that have no learned parent in each
+database.
 
 ## What it computes
 

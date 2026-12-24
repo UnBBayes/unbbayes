@@ -159,7 +159,8 @@ class NetworkAccessTest {
 					continue;
 				}
 				for (RequestMethod method : mapping.getMethodsCondition().getMethods()) {
-					String path = pattern.replace("{action}", "describe_network").replace("{link}", UUID.randomUUID().toString()) + (method == RequestMethod.GET
+					String path = pattern.replace("{action}", "describe_network").replace("{link}", UUID.randomUUID().toString())
+							.replace("{member}", UUID.randomUUID().toString()) + (method == RequestMethod.GET
 							&& pattern.contains("{action}") ? "?args=%7B%7D" : "");
 					String body = method == RequestMethod.GET || method == RequestMethod.DELETE ? null : "{}";
 					for (Browser caller : callers) {
@@ -542,9 +543,17 @@ class NetworkAccessTest {
 			TestSocket signedIn = owner.open(id);
 			TestSocket mine = owner.open(own);
 			for (TestSocket socket : List.of(theirs, signedIn)) {
-				assertEquals(end.toString(), socket.next("ready").getString("linkEnds"), "the editor shows this date");
+				JSONObject ready = socket.next("ready");
+				assertTrue(ready.getBoolean("legacy"));
+				assertEquals(end.toString(), ready.getString("linkEnds"), "the editor shows this date");
 			}
-			assertFalse(mine.next("ready").has("linkEnds"));
+			JSONObject ready = mine.next("ready");
+			assertFalse(ready.has("legacy"));
+			assertFalse(ready.has("linkEnds"));
+			// and for a network that opens no more, to whoever still has its owner token: 7 days as for a guest's (kept-for)
+			JSONObject dates = new JSONObject(anyone.json("GET", "/api/info", null).body()).getJSONObject("legacyLinks");
+			assertEquals(end.toString(), dates.getString("end"));
+			assertEquals(end.plus(Duration.ofDays(7)).toString(), dates.getString("claimBy"));
 
 			grace.getBean(Authorizer.class).setClock(() -> end);
 			// nobody edits, so only the server's own regular check can close them

@@ -33,8 +33,17 @@
 			<action dev="Rommel Carvalho" type="fix" issue="2997">
 				Plug-in MEBN 1.24.0: one reader (UbfIO or PrOwlIO) can open several different MEBN files. The PR-OWL loader kept the nodes of the file before, so the next, different file failed as "invalid pr-owl format"; each load now starts empty, also after a file that failed. The MEBN window was not affected, because it makes a new reader for each window. (2997)
 			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3311, 2419">
+				Plug-in MEBN 1.23.3: loading a knowledge base file keeps the order of time steps and other ordered entities. It could reverse it, and questions over time steps then got wrong answers with no message, so answers can change after a load. A model saved after such a load has the wrong order in its file: put it right in the panel of entity instances and save. (3311, 2419)
+			</action>
 		</release>
 		<release version="4.52.0" date="unreleased" description="Changes after 4.51.1. Issues refer to https://github.com/UnBBayes/unbbayes/issues">
+			<action dev="Rommel Carvalho" type="fix" issue="3354">
+				UnBBayes Assistant: starting a lesson again no longer replaces the network you saved from it. A lesson's network opens as a copy without a file, as File &gt; Open Example does, so Save asks where to put it. Files already in .unbbayes/lessons stay as they are.
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3154">
+				UnBBayes Assistant: it asks Ollama for the context it needs, 32,768 tokens. On a computer with less than 24 GiB of graphics memory, Ollama read only 4,096 tokens and dropped the rest without saying so, so a build could stop after one node. A request that is still cut, or a model that doesn't fit in memory, now stops with a message that says what to do. Tried on a Mac with 128 GB; not on Windows or Linux, nor on a computer where the model does not fit in memory.
+			</action>
 			<action dev="Rommel Carvalho" type="fix" issue="3242">
 				Plug-in MEBN 1.23.2: a save that fails leaves every old file as it was. Before, a MEBN model that couldn't be written left the user's old .ubf empty, for example after deleting a node that a context node's formula names. The .ubf, .owl and .repository files are now complete before any old one is replaced, and the message names the MFrag and the context node to repair, or the file that another program has open. If an old file cannot be put back after a failed replacement, it is kept in a folder that the message names. New files are made beside the old ones first, so a folder where files may be changed but not added is now refused. (3242)
 			</action>
@@ -161,8 +170,14 @@
 			<action dev="Rommel Carvalho" type="fix" issue="2923">
 				A finding stays what you entered when you propagate again: in an influence diagram, likelihood evidence became certain at the second propagation (3049), and after observations that can't all be true, removing one of them gave normal looking, wrong numbers.
 			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="2923">
+				When findings can't all be true, UnBBayes says so instead of showing 0 for every probability. The window keeps the findings and shows the other nodes without them. The few findings that it can't compute get a message of their own. New API: JunctionTreeAlgorithm.checkEvidence and ImpossibleEvidenceException. (2923)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="2923">
+				Findings that contradict each other, or that are very improbable together, get the right answer. When a float lost digits that can matter, the propagation is repeated in double precision with logarithms. All other answers keep every digit. (2923)
+			</action>
 		</release>
-		<release version="4.51.0" date="unreleased" description="Changes after 4.50.0. Issues refer to https://github.com/UnBBayes/unbbayes/issues">
+		<release version="4.51.0" date="2026-12-23" description="Changes after 4.50.0. Issues refer to https://github.com/UnBBayes/unbbayes/issues">
 			<action dev="Rommel Carvalho" type="fix" issue="2905">
 				Open and Save no longer start at the root of the disk. When UnBBayes is started from there, they start in the Documents folder, or in the home folder if there is none. Otherwise they still start in the folder UnBBayes was started from. The last folder used in the session still wins.
 			</action>

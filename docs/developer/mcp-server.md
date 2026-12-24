@@ -413,6 +413,26 @@ it, the network used last). See the action layer page for the arguments, and the
 [server's README](https://github.com/UnBBayes/unbbayes/blob/main/mcp/README.md) for the options,
 limits and protocol details.
 
+## Learning from data
+
+`load_data`, `learn_network` and `fit_cpts` need the UnBBayes Learning plug-in. The server offers them when its jar is on the
+class path. Without it they aren't in the tool list, and the server's instructions tell the assistant why.
+
+**The downloads include it from 1.4.0:** every zip and the Claude Desktop extension have it as `lib/unbbayes.learning.jar`,
+and there is nothing to set up. A server you built from the source doesn't have it. Add it to the build's `lib` folder (this
+downloads the published plug-in and checks its SHA-256), then start the server as usual:
+
+```sh
+tools/release/mcp/add-learning.sh mcp/target/lib
+```
+
+By hand, take `unbbayes.learning-1.17.0-dist.zip` from the
+[Learning release](https://github.com/UnBBayes/unbbayes/releases/tag/learning-v1.17.0) and save its
+`unbbayes.learning-1.17.0.jar` as `unbbayes.learning.jar` in the `lib` folder next to `unbbayes-mcp.jar`. The name matters:
+`unbbayes-mcp.jar` looks for that file. To run without the learning tools, delete it.
+
+[Step 11 of the tutorial](../tutorials/mcp.md#11-learn-from-data) has an example.
+
 ## Troubleshooting
 
 - **The client says the server failed to start.** Run the same command (the launcher, or
@@ -430,7 +450,8 @@ limits and protocol details.
 - **`403` over HTTP.** The request came from a web page on another site (its `Origin` header).
   Add that origin with `--allow-origin` if you trust it.
 - **`timeout`.** The network is too big for the time limit (`--timeout-seconds`, 30 by default),
-  which applies to every tool call.
+  which applies to every tool call. `learn_network` and `fit_cpts` (offered when learning is installed) have
+  their own limit, `--learn-timeout-seconds` (120 by default); past it the network stays open and unchanged.
 - **`busy`.** An earlier call timed out and its inference is still running in the background; the
   server refuses every call until it ends, because two inferences at once could corrupt each
   other. Retry later, or restart the server.
@@ -447,7 +468,7 @@ tools/release/mcp/smoke-test.sh target/mcp-release/unbbayes-mcp-<version>-macos-
 ```
 
 The zips land in `target/mcp-release/`. `jlink` copies only the Java modules the server needs:
-those `jdeps` finds in the jar and `lib/` (`java.base`, `java.desktop`, `java.management`,
+those `jdeps` finds in the jar, in `lib/` and in the Learning plug-in (`java.base`, `java.desktop`, `java.management`,
 `java.naming`, `java.prefs`, `java.rmi`, `java.sql`, `jdk.xml.dom`), plus `jdk.localedata` for
 English and Portuguese formats. The runtime is about 50 MB. To build for another system, give that
 system's JDK as a third argument, of exactly the same release as the JDK that runs `jlink`.
@@ -461,13 +482,29 @@ tools/release/mcp/package.sh jlink windows-x64 "$jdk"
 
 `smoke-test.sh` unpacks nothing: give it an unzipped folder. It starts the launcher, sends
 `initialize`, `tools/list`, `open_network` (asia.net) and `query` over stdin, then the tutorial's step 9 up to
-`bounds`, and checks the answers; `--no-system-java` hides the system's Java and checks that the server ran on the bundled
+`bounds`, then `load_data`, `learn_network` and `fit_cpts` on 20 rows, and checks the answers; `--no-system-java` hides the system's Java and checks that the server ran on the bundled
 `runtime/`. The **MCP packages** workflow (`.github/workflows/mcp-packages.yml`) builds every zip
 on Linux and runs the smoke test on Linux, Windows and macOS, on every change to the server;
 on `main` and when started by hand (`workflow_dispatch`) it also keeps the zips as workflow
 artifacts, together with the Claude Desktop extension (`unbbayes-mcp-1.0.0.mcpb`; the release also carries `unbbayes-probability-skill.zip`, the skill that sends Claude to UnBBayes on a probability question, #1778; built by
-`extension/build.sh` and checked by unpacking it and starting its launcher; #1021). Releases attach
-them by hand, from the Mac.
+`extension/build.sh` and checked by unpacking it and starting its launcher; #1021). On a tag `mcp-v*` the workflow attaches
+every file to a draft release.
+
+**UnBBayes Learning in the downloads (#1008).** `package.sh` and `extension/build.sh` both call `add-learning.sh`, which
+puts the published plug-in into `lib/` as `unbbayes.learning.jar`. Its version, URL and SHA-256 are in
+`tools/release/mcp/learning.txt`; the build stops if the file has another SHA-256. The manifest of `unbbayes-mcp.jar` names
+`lib/unbbayes.learning.jar` in its `Class-Path`, so the launchers need no change, and Java skips the file where it is missing.
+
+**Release checklist** (besides the [checks every release makes](docs-on-release.md#release-checklist-line)):
+
+- [ ] `tools/release/mcp/learning.txt` names a **published** Learning release, the newest one that works with the core in
+      `mcp/pom.xml`. After changing it, run `mvn -f mcp/pom.xml verify -Dunbbayes.learning.jar=<its jar>`.
+- [ ] `smoke-test.sh` passed on the zip that needs Java, on the four with Java inside and on the unpacked `.mcpb`. Its last
+      line says "learning from data" for each. The Apple-silicon zip isn't started on a pull request, and the workflow
+      doesn't fail when a macOS check does, so read those jobs on the release branch.
+- [ ] `lib/unbbayes.learning.jar` is in all six files on the draft release.
+- [ ] The "Learning from data" section above is on the live site **before** the release is published: the server's
+      instructions link to it.
 
 ## Registry listings
 

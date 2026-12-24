@@ -33,12 +33,15 @@ import java.util.function.Consumer;
 import java.util.function.LongSupplier;
 import java.util.function.Supplier;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.convert.ConversionException;
+import org.springframework.core.convert.support.DefaultConversionService;
 import org.springframework.stereotype.Service;
 
 import jakarta.annotation.PreDestroy;
@@ -46,6 +49,7 @@ import unbbayes.actions.Action;
 import unbbayes.actions.ActionException;
 import unbbayes.actions.ActionRegistry;
 import unbbayes.web.WebActions;
+import unbbayes.web.auth.AuthMode;
 import unbbayes.actions.ActionResult;
 import unbbayes.actions.FileAccess;
 import unbbayes.actions.NetworkSession;
@@ -189,6 +193,9 @@ public class NetworkService {
 	/** SHA-256 of the operator's admin token (#1283); null when there is none. */
 	private volatile String adminHash;
 	private final SecureRandom random = new SecureRandom();
+	/** The value of {@code unbbayes.web.allow-delete} that turns deleting on together with sign-in (#3434). */
+	static final String WITH_SIGN_IN = "with-sign-in";
+
 	/** Whether networks may be deleted at all (#1261); a public server with no sign-in turns it off. */
 	private volatile boolean allowDelete = true;
 
@@ -706,8 +713,26 @@ public class NetworkService {
 	 * @param version    its latest version: how many edits it has had
 	 * @param created    when it was created
 	 * @param lastChange when it last changed
+	 * @param role       what the caller may do there, viewer or editor, if it is somebody else's and they joined it (#1349);
+	 *                   else null, and left out
+	 * @param deletedAt  when it was deleted, for one that can still be restored (#3434); else null, and left out
+	 * @param restorableUntil until when it can be restored; null and left out together with {@code deletedAt}
 	 */
-	public record Listed(String id, String name, long version, Instant created, Instant lastChange) {
+	public record Listed(String id, String name, long version, Instant created, Instant lastChange,
+			@JsonInclude(JsonInclude.Include.NON_NULL) String role,
+			@JsonInclude(JsonInclude.Include.NON_NULL) Instant deletedAt,
+			@JsonInclude(JsonInclude.Include.NON_NULL) Instant restorableUntil) {
+	}
+
+	/** This network with the caller's role there. */
+	public static Listed withRole(Listed network, String role) {
+		return new Listed(network.id(), network.name(), network.version(), network.created(), network.lastChange(), role,
+				network.deletedAt(), network.restorableUntil());
+	}
+
+	private Listed listed(OpLog.Entry e) {
+		return new Listed(e.networkId(), nameOf(e.named()), e.version(), e.created(), e.lastChange(), null, e.deletedAt(),
+				e.deletedAt() == null ? null : e.deletedAt().plus(retention));
 	}
 
 	/**
@@ -739,7 +764,7 @@ public class NetworkService {
 			return listed;
 		}
 		for (OpLog.Entry e : entries.apply(limit)) {
-			listed.add(new Listed(e.networkId(), nameOf(e.named()), e.version(), e.created(), e.lastChange()));
+			listed.add(listed(e));
 			if (listed.size() >= limit) {
 				break;
 			}
@@ -805,13 +830,27 @@ public class NetworkService {
 	 */
 	public List<Listed> listOwned(UUID user, int limit) {
 		return oplog.listOwned(user, limit).stream()
-				.map(e -> new Listed(e.networkId(), nameOf(e.named()), e.version(), e.created(), e.lastChange())).toList();
+				.map(this::listed).toList();
+	}
+
+	/** As {@link #listOwned(UUID, int)}, for the networks of others the account is a member of (#1349), without its role. */
+	public List<Listed> listJoined(UUID user, int limit) {
+		return oplog.listJoined(user, limit).stream().map(this::listed).toList();
 	}
 
 	/** As {@link #listOwned(UUID, int)}, for a guest (#1348). */
 	public List<Listed> listOwnedByGuest(String principal, int limit) {
 		return oplog.listOwnedByGuest(principal, limit).stream()
-				.map(e -> new Listed(e.networkId(), nameOf(e.named()), e.version(), e.created(), e.lastChange())).toList();
+				.map(this::listed).toList();
+	}
+
+	/**
+	 * The networks of this account or guest that were deleted and can still be restored (#3434), the most recently deleted
+	 * first. One past its time is left out, even if the purge has not come to it yet.
+	 */
+	public List<Listed> listDeleted(Ownership owner, int limit) {
+		return oplog.listDeleted(owner, Instant.ofEpochMilli(clock.getAsLong()).minus(retention), limit).stream()
+				.map(this::listed).toList();
 	}
 
 	/** How many live networks this guest has (#1348). */
@@ -1275,8 +1314,27 @@ public class NetworkService {
 		sweeper.submit(() -> { }).get(60, TimeUnit.SECONDS);
 	}
 
-	/** Turns deleting networks on or off ({@code unbbayes.web.allow-delete}, default on; #1261). */
-	@Value("${unbbayes.web.allow-delete:true}")
+	/**
+	 * Reads {@code unbbayes.web.allow-delete}: {@code true} (the default), {@code false}, or {@value #WITH_SIGN_IN}, which a
+	 * public server uses: without accounts nobody may delete there, with them everyone may delete their own (#3434).
+	 */
+	@Autowired
+	void setAllowDelete(@Value("${unbbayes.web.allow-delete:true}") String allow,
+			@Value("${unbbayes.web.auth.mode:off}") String authMode) {
+		String value = allow.strip();
+		if (WITH_SIGN_IN.equalsIgnoreCase(value)) {
+			setAllowDelete(AuthMode.parse(authMode) == AuthMode.ON);
+			return;
+		}
+		try {
+			setAllowDelete(Boolean.TRUE.equals(DefaultConversionService.getSharedInstance().convert(value, Boolean.class)));
+		} catch (ConversionException e) {
+			throw new IllegalArgumentException("unbbayes.web.allow-delete must be true, false or " + WITH_SIGN_IN + ", not \""
+					+ allow + "\"", e);
+		}
+	}
+
+	/** Turns deleting networks on or off (#1261). */
 	public void setAllowDelete(boolean allowDelete) {
 		this.allowDelete = allowDelete;
 	}

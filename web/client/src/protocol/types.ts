@@ -154,7 +154,7 @@ export interface BeliefsMessage {
 
 export type ServerMessage =
   | ({ type: 'state' } & NetworkDoc)
-  | { type: 'ready'; networkId: string; version: number; /** Only the owner token's holder may rename (#2972). */ renameNeedsToken?: boolean; /** A guest's network, with a guest's limits (#1348). */ guest?: boolean }
+  | { type: 'ready'; networkId: string; version: number; /** Only the owner token's holder may rename (#2972). */ renameNeedsToken?: boolean; /** A guest's network, with a guest's limits (#1348). */ guest?: boolean; /** Made before accounts, so everyone with its link can open it (#1349). */ legacy?: boolean; /** When that stops, if the operator set a date. */ linkEnds?: string; /** The share link that opened it, and what it lets this browser do (#1349). */ shared?: { role: string } }
   | OpMessage
   | OpAnswer
   | BeliefsMessage

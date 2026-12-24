@@ -403,6 +403,27 @@ public abstract class OpLogContract {
 	}
 
 	@Test
+	void anOwnersDeletedNetworksAreListedTheLastDeletedFirst() {
+		Instant now = Instant.now().truncatedTo(ChronoUnit.MICROS);
+		Instant weekAgo = now.minus(7, ChronoUnit.DAYS);
+		for (Ownership owner : List.of(Ownership.ofUser(newUser()), Ownership.ofGuest("guest-" + UUID.randomUUID()))) {
+			owned(owner, now);
+			String last = owned(owner, now.minusSeconds(60));
+			String first = owned(owner, now);
+			String gone = owned(owner, now);
+			log().markDeleted(last, now);
+			log().markDeleted(first, weekAgo);
+			log().markDeleted(gone, weekAgo.minusSeconds(1));
+			List<OpLog.Entry> listed = log().listDeleted(owner, weekAgo, 10);
+			assertEquals(List.of(last, first), listed.stream().map(OpLog.Entry::networkId).toList());
+			assertEquals(List.of(now, weekAgo), listed.stream().map(OpLog.Entry::deletedAt).toList());
+			assertEquals(1, log().listDeleted(owner, weekAgo, 1).size());
+		}
+		assertEquals(List.of(), log().listDeleted(Ownership.ofUser(newUser()), weekAgo, 10));
+		assertThrows(IllegalArgumentException.class, () -> log().listDeleted(Ownership.LEGACY, weekAgo, 10), "strangers' networks");
+	}
+
+	@Test
 	void anOwnersLiveNetworksAreCountedAndAGuestsAreListed() {
 		Ownership guest = Ownership.ofGuest("guest-" + UUID.randomUUID());
 		Ownership ana = Ownership.ofUser(newUser());

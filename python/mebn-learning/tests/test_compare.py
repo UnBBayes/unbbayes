@@ -12,6 +12,7 @@ import copy
 import json
 import os
 import shutil
+import subprocess
 from pathlib import Path
 
 import numpy as np
@@ -376,7 +377,7 @@ def test_the_engine_is_asked_on_the_sampled_world_only(tmp_path, monkeypatch):
         stdout, stderr, returncode = '{"answers": []}', "", 0
 
     monkeypatch.setattr(mtheory, "java_command", java_command)
-    monkeypatch.setattr(compare.subprocess, "run", lambda *a, **k: Done())
+    monkeypatch.setattr(subprocess, "run", lambda *a, **k: Done())
     model = tmp_path / "original.ubf"
     model.write_text("")
     model.with_suffix(".plm").write_text("(ASSERT (= (TERRAINTYPE RGN1) VERYROUGH))")

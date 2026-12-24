@@ -96,10 +96,14 @@ sequenceDiagram
   op returns its original result instead of being applied twice.
 - **Renaming with sign-in on.** `ready` may say `renameNeedsToken: true`: the network was made before accounts, and a
   rename op must then carry `ownerToken` (#2972).
-- **The end of a link.** For a network made before accounts, `ready` has `linkEnds`: when it stops opening by its link, if
-  the operator set a date (#1349).
-- **By a share link.** For someone who opened the network with a share link, `ready` has `shared: {role, by}`: `viewer` or
-  `editor`, and the owner's display name. A viewer's edits are rejected with `forbidden_role` (#1349).
+- **The end of a link.** For a network made before accounts, `ready` has `legacy: true` while its link opens it, and
+  `linkEnds`: when that stops, if the operator set a date. `/api/info` gives the same date to an editor whose network opens
+  no more: `legacyLinks: {end, claimBy}`, where unclaimed networks are deleted from `claimBy` on (#1349).
+- **Shared with me.** For someone who has the network by a share link or as a member, `ready` has `shared: {role,
+  member, by, byProviders}`: `viewer` or `editor`, whether they joined it, and the owner's display name with the providers
+  they sign in with, because anyone can choose any name. Somebody without an account gets neither of the last two: a link may
+  be passed on to anyone (#3434). A viewer's edits are rejected with
+  `forbidden_role`. When the role changes, the socket closes with 1013 and the next `ready` has the new one (#1349).
 - **Conflicts** are ordinary validation failures. For example, an edit to a node someone
   else just deleted fails with a hint.
 - **Kept out of the log.** Dragging is sent as presence, and a single `move_node` op is

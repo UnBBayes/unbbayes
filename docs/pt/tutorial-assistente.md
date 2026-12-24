@@ -32,7 +32,8 @@ esse tutorial.
     ollama pull qwen3.5:9b
     ```
 
-    São uns 7 GB, e ele roda num Mac de 16 GB. O UnBBayes escolhe o Ollama sozinho quando ele
+    São uns 7 GB para baixar, e ele ocupa cerca de 8 GB de memória depois de uma pergunta; o
+    [guia do assistente](assistente.md) mostra os outros modelos. O UnBBayes escolhe o Ollama sozinho quando ele
     está rodando com um modelo. Sem ele, escolha um serviço hospedado e use a sua própria chave:
     [Usar um modelo hospedado](assistente-modelo-hospedado.md) mostra como, e o que é enviado. Com o **Google Gemini**,
     leia antes os dois avisos na tela.

@@ -344,22 +344,38 @@ public class PostgresOpLog implements OpLog {
 
 	@Override
 	public List<Entry> list(int limit) {
-		return list(limit, "");
+		return listLive(limit, "");
 	}
 
 	@Override
 	public List<Entry> listLegacy(int limit) {
-		return list(limit, "AND n.state = 'legacy' ");
+		return listLive(limit, "AND n.state = 'legacy' ");
 	}
 
 	@Override
 	public List<Entry> listOwned(UUID user, int limit) {
-		return list(limit, "AND n.owner_user_id = ? ", Objects.requireNonNull(user, "user"));
+		return listLive(limit, "AND n.owner_user_id = ? ", Objects.requireNonNull(user, "user"));
+	}
+
+	@Override
+	public List<Entry> listJoined(UUID user, int limit) {
+		return listLive(limit, "AND n.id IN (SELECT m.network_id FROM network_members m WHERE m.user_id = ?) ",
+				Objects.requireNonNull(user, "user"));
 	}
 
 	@Override
 	public List<Entry> listOwnedByGuest(String principal, int limit) {
-		return list(limit, "AND n.owner_guest = ? ", Objects.requireNonNull(principal, "principal"));
+		return listLive(limit, "AND n.owner_guest = ? ", Objects.requireNonNull(principal, "principal"));
+	}
+
+	@Override
+	public List<Entry> listDeleted(Ownership owner, Instant since, int limit) {
+		if (owner.needsToken()) {
+			throw new IllegalArgumentException("nobody owns these networks"); // they would be strangers'
+		}
+		boolean user = owner.ownerUser() != null;
+		return list(limit, "n.deleted_at >= ? AND " + (user ? "n.owner_user_id" : "n.owner_guest") + " = ? ", "n.deleted_at",
+				timestamp(since), user ? owner.ownerUser() : owner.ownerGuest());
 	}
 
 	@Override
@@ -384,14 +400,23 @@ public class PostgresOpLog implements OpLog {
 	 * @param condition more SQL for the WHERE clause, a constant of this class; may be empty
 	 * @param values    the condition's parameters
 	 */
-	private List<Entry> list(int limit, String condition, Object... values) {
+	private List<Entry> listLive(int limit, String condition, Object... values) {
+		return list(limit, "n.deleted_at IS NULL " + condition, "coalesce(l.created_at, n.created_at)", values);
+	}
+
+	/**
+	 * @param condition SQL for the WHERE clause, made of constants of this class
+	 * @param age       SQL for the time to sort by, the latest first; a constant of this class
+	 * @param values    the condition's parameters
+	 */
+	private List<Entry> list(int limit, String condition, String age, Object... values) {
 		List<Object> args = new ArrayList<>(List.of(RENAME));
 		args.addAll(List.of(values));
 		args.add(Math.max(limit, 0));
 		try {
 			// one round trip: each network with its latest op's version and time, and the op that named
 			// it: its latest rename (#1262), else its first op
-			return jdbc.query("SELECT n.id, n.created_at, l.version, l.created_at AS last_change, "
+			return jdbc.query("SELECT n.id, n.created_at, n.deleted_at, l.version, l.created_at AS last_change, "
 					+ "f.version AS named_version, f.author, f.client_op_id, f.base_version, f.action, f.args, f.result, "
 					+ "f.created_at AS named_at "
 					+ "FROM network n "
@@ -399,8 +424,7 @@ public class PostgresOpLog implements OpLog {
 					+ "ORDER BY version DESC LIMIT 1) l ON true "
 					+ "LEFT JOIN LATERAL (SELECT * FROM op WHERE op.network_id = n.id AND (op.version = 1 OR op.action = ?) "
 					+ "ORDER BY version DESC LIMIT 1) f ON true "
-					+ "WHERE n.deleted_at IS NULL " + condition
-					+ "ORDER BY coalesce(l.created_at, n.created_at) DESC, n.id LIMIT ?", (rs, row) -> {
+					+ "WHERE " + condition + "ORDER BY " + age + " DESC, n.id LIMIT ?", (rs, row) -> {
 						String id = rs.getString("id");
 						Instant created = instant(rs, "created_at");
 						Instant last = instant(rs, "last_change");
@@ -409,7 +433,8 @@ public class PostgresOpLog implements OpLog {
 								: new OpRecord(id, rs.getLong("named_version"), rs.getString("author"),
 										rs.getString("client_op_id"), rs.getLong("base_version"), rs.getString("action"),
 										rs.getString("args"), rs.getString("result"), instant(rs, "named_at"));
-						return new Entry(id, created, version, last == null ? created : last, named);
+						return new Entry(id, created, version, last == null ? created : last, named,
+								instant(rs, "deleted_at"));
 					}, args.toArray());
 		} catch (DataAccessException e) {
 			throw new OpLogException("cannot list networks: " + e.getMessage(), e);

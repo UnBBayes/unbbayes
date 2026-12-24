@@ -1,10 +1,12 @@
 package unbbayes.web.access;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -60,6 +62,37 @@ class AuthorizerTest {
 		return new Caller(kind, principal, "", "192.0.2.1", Set.of());
 	}
 
+	/** A member has the network without a link; with both, the most of the two counts, and the membership if they are equal. */
+	@Test
+	void aMemberMayDoWhatTheirRoleSaysAndALinkCanOnlyAddToIt() {
+		var auth = new AuthProperties(new MockEnvironment().withProperty("unbbayes.web.auth.mode", "on"));
+		String own = networks.create(null, Ownership.ofUser(UUID.fromString(ANA)));
+		String guests = networks.create(null, Ownership.ofGuest(GUEST.principalId()));
+		Caller linked = new Caller(OTHER.kind(), OTHER.principalId(), "", OTHER.clientKey(), Set.of(), Set.of("holder"));
+		Caller script = new Caller(OTHER.kind(), OTHER.principalId(), "", OTHER.clientKey(), Set.of(Caller.READ));
+		for (LinkGrants.Role member : LinkGrants.Role.values()) {
+			for (LinkGrants.Role link : LinkGrants.Role.values()) {
+				Authorizer shared = new Authorizer(auth, networks,
+						(network, holders) -> Optional.of(new LinkGrants.Grant("g1", link, Instant.MAX, new LinkGrants.Owner("Ana", List.of("google")))),
+						(network, user) -> user.toString().equals(OTHER.principalId())
+								? Optional.of(new LinkGrants.Grant("", member, null, new LinkGrants.Owner("Ana", List.of("google")), true)) : Optional.empty());
+				boolean edits = member == LinkGrants.Role.EDITOR;
+				assertEquals("ok", ask(shared, OTHER, own, Need.READ, null));
+				assertEquals(edits ? "ok" : "forbidden_role", ask(shared, OTHER, own, Need.EDIT, null));
+				assertEquals("forbidden_role", ask(shared, OTHER, own, Need.MANAGE, null));
+				assertEquals("ok", ask(shared, script, own, Need.READ, null), "their token too");
+				assertEquals("forbidden_role", ask(shared, script, own, Need.EDIT, null), "but no more than its scope");
+				assertEquals("unknown_network", ask(shared, OTHER, guests, Need.READ, null), "a guest's network has no members");
+
+				LinkGrants.Grant both = shared.sharedWith(linked, own).orElseThrow();
+				assertEquals(edits || link == LinkGrants.Role.EDITOR ? LinkGrants.Role.EDITOR : LinkGrants.Role.VIEWER, both.role());
+				assertEquals(edits || link == LinkGrants.Role.VIEWER, both.member());
+				assertTrue(shared.sharedWith(OWNER, own).isEmpty());
+				assertEquals("unknown_network", ask(shared, NOBODY, own, Need.READ, null));
+			}
+		}
+	}
+
 	/** Each role a share link can give, to an account, a guest and a visitor alike, on private networks only. */
 	@Test
 	void aShareLinkAddsToWhatItsHolderMayDo() {
@@ -68,7 +101,7 @@ class AuthorizerTest {
 		String guests = networks.create(null, Ownership.ofGuest(GUEST.principalId()));
 		for (LinkGrants.Role role : LinkGrants.Role.values()) {
 			Authorizer shared = new Authorizer(auth, networks, (network, holders) -> holders.contains("holder")
-					? Optional.of(new LinkGrants.Grant("g1", role, Instant.MAX, "Ana")) : Optional.empty());
+					? Optional.of(new LinkGrants.Grant("g1", role, Instant.MAX, new LinkGrants.Owner("Ana", List.of("google")))) : Optional.empty(), (network, user) -> Optional.empty());
 			for (Caller who : new Caller[] { OTHER, GUEST, NOBODY }) {
 				Caller holder = new Caller(who.kind(), who.principalId(), "", who.clientKey(), Set.of(), Set.of("holder"));
 				assertEquals("ok", ask(shared, holder, own, Need.READ, null));
@@ -289,9 +322,15 @@ class AuthorizerTest {
 		assertEquals(Optional.empty(), before.linkEnds(own));
 		assertEquals(Optional.empty(), before.linkEnds("no-such-network"));
 		assertEquals(Optional.empty(), on.linkEnds(id), "no date is set");
+		assertTrue(before.opensAsLegacy(id));
+		assertTrue(on.opensAsLegacy(id), "without a date too");
+		assertFalse(before.opensAsLegacy(own));
+		assertFalse(before.opensAsLegacy("no-such-network"));
+		assertFalse(at("off", GRACE_END.minusMillis(1)).opensAsLegacy(id), "without accounts every network is like that");
 
 		Authorizer after = at("on", GRACE_END);
 		assertEquals(Optional.empty(), after.linkEnds(id));
+		assertFalse(after.opensAsLegacy(id));
 		for (Need need : Need.values()) {
 			for (Caller anyone : new Caller[] { NOBODY, OWNER, GUEST, LINK }) {
 				assertEquals("unknown_network", ask(after, anyone, id, need, null), need + " " + anyone.kind());
@@ -353,6 +392,61 @@ class AuthorizerTest {
 		assertEquals("deleted_network", claim(on, OWNER, deleted, token));
 		String plain = networks.create();
 		assertEquals("not_allowed", claim(authorizer("off"), NOBODY, plain, networks.issueOwnerToken(plain)));
+	}
+
+	/** A guest who signs in takes along what their browser made (#1348), and nobody else's. */
+	@Test
+	void theSameBrowsersGuestNetworksCanBeClaimedWithoutAToken() {
+		String id = networks.create(null, Ownership.ofGuest(GUEST.principalId()));
+		for (String other : new String[] { null, "", "another-guest" }) {
+			assertEquals("unknown_network", claimAsGuest(OWNER, id, other));
+		}
+		assertEquals("unknown_network", claimAsGuest(NOBODY, id, GUEST.principalId()), "the cookie alone is not an account");
+		assertEquals("login_required", claimAsGuest(GUEST, id, GUEST.principalId()));
+		assertEquals("ok", claimAsGuest(OWNER, id, GUEST.principalId()));
+		assertEquals(Ownership.ofUser(UUID.fromString(ANA)), networks.ownership(id).orElseThrow());
+		assertEquals("ok", claimAsGuest(OWNER, id, GUEST.principalId()), "again does nothing");
+		assertEquals("unknown_network", claimAsGuest(OTHER, id, GUEST.principalId()), "it is taken, and hidden");
+
+		// the cookie opens nothing but the guest's own networks
+		String others = networks.create(null, Ownership.ofUser(UUID.randomUUID()));
+		assertEquals("unknown_network", claimAsGuest(OWNER, others, GUEST.principalId()));
+		String legacy = networks.create();
+		assertEquals("not_owner", claimAsGuest(OWNER, legacy, GUEST.principalId()));
+		String deleted = networks.create(null, Ownership.ofGuest(GUEST.principalId()));
+		networks.delete(deleted);
+		assertEquals("deleted_network", claimAsGuest(OWNER, deleted, GUEST.principalId()));
+	}
+
+	private String claimAsGuest(Caller caller, String id, String guest) {
+		try {
+			on.claim(caller, id, null, guest);
+			return "ok";
+		} catch (LimitExceededException e) {
+			return e.getCode();
+		}
+	}
+
+	@Test
+	void claimableIsWhatClaimingWithTheTokenWouldGive() {
+		Authorizer before = at("on", GRACE_END.minusMillis(1));
+		Authorizer after = at("on", GRACE_END);
+		for (Ownership from : new Ownership[] { Ownership.LEGACY, Ownership.TOKEN_ONLY }) {
+			String id = networks.create(null, from);
+			String token = networks.issueOwnerToken(id);
+			assertTrue(before.claimable(OWNER, id, token));
+			assertFalse(before.claimable(OWNER, id, "wrong"));
+			assertFalse(before.claimable(OWNER, id, null));
+			assertFalse(before.claimable(GUEST, id, token));
+			networks.delete(id);
+			assertFalse(before.claimable(OWNER, id, token), "deleted");
+			assertEquals(from == Ownership.LEGACY, after.claimable(OWNER, id, token), "a claim brings back what the clean-up deleted");
+		}
+		String mine = networks.create();
+		String token = networks.issueOwnerToken(mine);
+		assertEquals("ok", claim(on, OWNER, mine, token));
+		assertFalse(on.claimable(OWNER, mine, token), "theirs already");
+		assertFalse(on.claimable(OWNER, "no-such-network", token));
 	}
 
 	@Test

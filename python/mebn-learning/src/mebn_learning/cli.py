@@ -223,6 +223,30 @@ def _build_parser() -> argparse.ArgumentParser:
         "--choices", type=Path, default=None, help="your choices, in the form of the run folder's choices.json"
     )
 
+    ld = sub.add_parser(
+        "learn-data",
+        help="learn a model from your own tables, test it on hidden rows, and export it for UnBBayes",
+        description="Checks your tables as 'check-data' does, tests on hidden rows how well each column is predicted, learns the model "
+        "on all the rows and exports it. RUN gets report.md, report.json, learned/learned.ubf and check/. See docs/learn-data.md. "
+        "Exit 0: done. 2: something you can settle, such as an empty key or a missing Java. 3: RUN can't be written. 4: a step failed. 5: it would pass a limit of time or memory, and nobody said to go ahead.",
+    )
+    ld.add_argument(
+        "source", type=Path, help="a folder of CSV files, with database.json for the keys, or a SQLite file"
+    )
+    ld.add_argument("run", type=Path, help="the run folder: new or empty")
+    ld.add_argument("--choices", type=Path, default=None, help="your choices: the choices.json of a check-data run")
+    ld.add_argument("--max-parents", type=int, choices=(2, 3), default=2, help="most parents of a column (default 2)")
+    ld.add_argument("--seed", type=int, default=0, help="which rows are hidden in each round (default 0)")
+    ld.add_argument("--min-support", type=int, default=20, help="mark table rows learned from fewer cases (default 20)")
+    ld.add_argument(
+        "--progress",
+        choices=["text", "json"],
+        default="text",
+        help="json: also write the progress events to standard error, one JSON object a line (docs/events.md)",
+    )
+    _limit_options(ld)
+    _java_options(ld)
+
     y = sub.add_parser(
         "dry-load",
         help="load a RelBench database (parquet) against its declaration and report tables, kinds and order; no learning",
@@ -302,21 +326,7 @@ def _build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="say how long learning with 2 and with 3 parents will take, and stop (docs/estimate.md)",
     )
-    l.add_argument(
-        "--go-ahead", action="store_true", help="learn also when it will pass a limit of time or memory; don't ask"
-    )
-    l.add_argument(
-        "--limit-minutes",
-        type=_positive,
-        default=estimate.MINUTES,
-        help="ask first when learning will take longer than this (default 10)",
-    )
-    l.add_argument(
-        "--limit-memory",
-        type=_positive,
-        default=estimate.MEMORY_SHARE,
-        help="ask first when learning will need more than this share of the computer's memory (default 0.5)",
-    )
+    _limit_options(l)
     l.add_argument(
         "--progress",
         choices=["none", "json"],
@@ -401,7 +411,13 @@ def _build_parser() -> argparse.ArgumentParser:
     a.add_argument("data", type=Path, help="the data folder that 'learn' read (what 'import' writes)")
     a.add_argument("theory", type=Path, help="the theory.json learned from it")
     a.add_argument("--node", required=True, help="the column to ask about, as Table.Column")
-    a.add_argument("--row", required=True, help="the row: its number in the table, from 0")
+    which = a.add_mutually_exclusive_group(required=True)
+    which.add_argument(
+        "--key",
+        action="append",
+        help="the row, by its own key in your tables; for a key of several columns, give --key once for each, in order",
+    )
+    which.add_argument("--row", help="the row, by its number in the data folder's table, from 0")
     a.add_argument(
         "--observe",
         default=None,
@@ -487,6 +503,24 @@ def _build_parser() -> argparse.ArgumentParser:
     return p
 
 
+def _limit_options(p: argparse.ArgumentParser) -> None:
+    p.add_argument(
+        "--go-ahead", action="store_true", help="learn also when it will pass a limit of time or memory; don't ask"
+    )
+    p.add_argument(
+        "--limit-minutes",
+        type=_positive,
+        default=estimate.MINUTES,
+        help="ask first when learning will take longer than this (default 10)",
+    )
+    p.add_argument(
+        "--limit-memory",
+        type=_positive,
+        default=estimate.MEMORY_SHARE,
+        help="ask first when learning will need more than this share of the computer's memory (default 0.5)",
+    )
+
+
 def _java_options(p: argparse.ArgumentParser) -> None:
     p.add_argument(
         "--classpath",
@@ -544,8 +578,7 @@ def _dry_load(args: argparse.Namespace) -> int:
     return 0
 
 
-EXIT_ASK = 5  # learning would pass a limit, and nobody has said to go ahead
-EXIT_CANCELLED = 130
+EXIT_ASK, EXIT_CANCELLED = estimate.EXIT_ASK, 130
 
 
 def _positive(text: str) -> float:
@@ -577,7 +610,9 @@ def _learn(args) -> int:
                 progress.done()
                 return 0
             while over and not args.go_ahead:
-                if not _asked(args, est, memory, over):
+                if not estimate.asked(
+                    est, memory, over, args.limit_minutes, args.limit_memory, at_terminal=args.progress == "none"
+                ):
                     progress.failed(EXIT_ASK, OVER_LIMIT)
                     return EXIT_ASK
                 if est["parents"][str(args.max_parents)]["seconds"] is not None:
@@ -631,27 +666,6 @@ def _learn(args) -> int:
     except Exception:
         progress.failed(1, reason)
         raise
-
-
-def _asked(args, est: dict, memory: int | None, over: list[str]) -> bool:
-    """Say which limit learning will pass and ask, when there is somebody at a terminal to answer; otherwise say how to go on."""
-    e = est["parents"][str(args.max_parents)]
-    said = []
-    if estimate.TIME in over:
-        said.append(f"takes {estimate.time_text(e['seconds'])}; the limit is {args.limit_minutes:g} minutes")
-    if estimate.MEMORY in over:
-        limit = estimate.memory_text(args.limit_memory * memory)
-        said.append(f"needs {estimate.memory_text(e['bytes'])} of memory; the limit is {limit}")
-    unknown = " How long it takes wasn't measured, because that needs memory too." if e["seconds"] is None else ""
-    print(f"Learning with {args.max_parents} parents {', and '.join(said)}.{unknown}", file=sys.stderr)
-    if args.progress == "none" and sys.stdin.isatty() and sys.stderr.isatty():
-        print("Go ahead? [y/N] ", end="", file=sys.stderr, flush=True)
-        if sys.stdin.readline().strip().lower() in ("y", "yes"):
-            return True
-        print("Nothing was learned.", file=sys.stderr)
-    else:
-        print("Nothing was learned. To learn anyway, add --go-ahead.", file=sys.stderr)
-    return False
 
 
 def _check_data(args) -> int:
@@ -767,7 +781,7 @@ def main(argv: list[str] | None = None) -> int:
                 args.data,
                 args.theory,
                 args.node,
-                args.row,
+                args.key or args.row,
                 args.out,
                 observe,
                 args.max_rows,
@@ -819,6 +833,21 @@ def main(argv: list[str] | None = None) -> int:
                 max_cells=args.max_cells,
                 timeout_ms=args.timeout_ms,
                 go_on=args.go_on,
+            )
+        elif args.command == "learn-data":
+            from mebn_learning import learndata
+
+            return learndata.run(
+                args.source,
+                args.run,
+                args.choices,
+                args.seed,
+                args.max_parents,
+                args.min_support,
+                args.classpath,
+                args.java,
+                limits=learndata.Limits(args.limit_minutes, args.limit_memory, args.go_ahead),
+                events=sys.stderr if args.progress == "json" else None,
             )
         elif args.command == "report":
             theory = json.loads(args.theory.read_text())

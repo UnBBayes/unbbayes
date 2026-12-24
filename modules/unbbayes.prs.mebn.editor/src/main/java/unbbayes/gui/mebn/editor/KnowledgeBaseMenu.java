@@ -1,0 +1,278 @@
+package unbbayes.gui.mebn.editor;
+
+import java.awt.Component;
+import java.awt.Cursor;
+import java.awt.Font;
+import java.io.File;
+import java.util.LinkedHashSet;
+import java.util.Set;
+import java.util.function.BiFunction;
+
+import javax.swing.BorderFactory;
+import javax.swing.JFileChooser;
+import javax.swing.JLabel;
+import javax.swing.JMenuItem;
+import javax.swing.JPopupMenu;
+
+import com.formdev.flatlaf.util.UIScale;
+
+import unbbayes.controller.FileHistoryController;
+import unbbayes.controller.mebn.ModelController;
+import unbbayes.gui.SimpleFileFilter;
+import unbbayes.gui.mebn.plugin.KnowledgeBaseSection;
+import unbbayes.prs.mebn.kb.KnowledgeBase;
+import unbbayes.prs.mebn.ssbn.EngineBusyException;
+
+/**
+ * The menu of the header's <i>Knowledge base</i> button (#2879): what is loaded and from which file, and loading, saving and
+ * clearing evidence. A knowledge base that keeps its evidence elsewhere loads and saves without a file, and a plug-in's
+ * {@link KnowledgeBaseSection} says what else shows. Opening the menu makes no knowledge base: before the first use there is
+ * none, and then it is PowerLoom, which has files.
+ */
+class KnowledgeBaseMenu {
+
+	/** What the menu needs from the editor. */
+	interface Host {
+
+		/** @return the plug-in's section for the knowledge base in use, or null */
+		KnowledgeBaseSection section();
+
+		/** A plug-in's section failed. */
+		void failed(Throwable error);
+
+		/** Shows a line in the status line. */
+		void say(String text);
+
+		/** Shows what went wrong, until the user closes it. */
+		void warn(String text);
+
+		/** Asks before something is lost. @param action the word on the button that does it */
+		boolean confirm(String question, String action);
+
+		/** The model's entities and observations are others now. */
+		void modelChanged();
+
+		void showOptions();
+	}
+
+	private final Words words;
+	private final ModelController commands;
+	private final Entities entities;
+	private final Evidence evidence;
+	private final Component window;
+	private final Host host;
+	/** The names of the files that were loaded, since the evidence was cleared last. */
+	private final Set<String> loaded = new LinkedHashSet<String>();
+	/** Asks for a file, to load or not; null for none. Tests answer here. */
+	private BiFunction<JFileChooser, Boolean, File> choose = this::ask;
+
+	KnowledgeBaseMenu(Words words, ModelController commands, Entities entities, Evidence evidence, Component window, Host host) {
+		this.words = words;
+		this.commands = commands;
+		this.entities = entities;
+		this.evidence = evidence;
+		this.window = window;
+		this.host = host;
+	}
+
+	/** @return the menu, for what is loaded now */
+	JPopupMenu menu() {
+		JPopupMenu menu = new JPopupMenu();
+		menu.setName("knowledgeBaseMenu");
+		KnowledgeBase used = commands.getKnowledgeBaseInUse();
+		KnowledgeBaseSection section = host.section();
+		if (section != null) {
+			try {
+				addLine(menu, section.getTitle(used), Font.BOLD, false);
+				for (String detail : section.getDetails(used)) {
+					addLine(menu, detail, Font.PLAIN, true);
+				}
+			} catch (RuntimeException | LinkageError e) {
+				host.failed(e);
+			}
+			menu.addSeparator();
+		}
+		boolean loads = loadsAndSaves();
+		if (loads) {
+			addLine(menu, whatIsLoaded(), Font.BOLD, false);
+			if (!loaded.isEmpty()) {
+				addLine(menu, words.get("loadedFrom", String.join(", ", loaded)), Font.PLAIN, true);
+			}
+			menu.addSeparator();
+			item(menu, "loadEvidence", hasFiles(used, true) ? "loadEvidence" : "loadEvidenceNoFile", this::load);
+			item(menu, "saveEvidence", hasFiles(used, false) ? "saveEvidence" : "saveEvidenceNoFile", this::save);
+		}
+		// not only with files: what was added in the editor is cleared too
+		item(menu, "clearEvidence", "clearEvidence", this::clear).setEnabled(entities.count() + evidence.count() > 0);
+		menu.addSeparator();
+		item(menu, "chooseKnowledgeBase", "chooseKnowledgeBase", host::showOptions);
+		return menu;
+	}
+
+	/** @return whether evidence is loaded and saved here; false if it stays where it is, as in a triplestore */
+	boolean loadsAndSaves() {
+		KnowledgeBaseSection section = host.section();
+		try {
+			return section == null || section.canLoadAndSave(commands.getKnowledgeBaseInUse());
+		} catch (RuntimeException | LinkageError e) {
+			host.failed(e);
+			return true;
+		}
+	}
+
+	private static boolean hasFiles(KnowledgeBase used, boolean toLoad) {
+		return used == null || used.supportsLocalFile(toLoad);
+	}
+
+	/** @return "16 entities, 36 observations" */
+	private String whatIsLoaded() {
+		int found = entities.count(), observed = evidence.count();
+		return (found == 0 ? words.get("entitiesZero") : words.count("entities", found)) + ", "
+				+ (observed == 0 ? words.get("observationsZero") : words.count("observations", observed));
+	}
+
+	private static JMenuItem item(JPopupMenu menu, String name, String text, Runnable action, Words words) {
+		JMenuItem item = new JMenuItem(words.get(text));
+		item.setName(name);
+		item.addActionListener(e -> action.run());
+		menu.add(item);
+		return item;
+	}
+
+	private JMenuItem item(JPopupMenu menu, String name, String text, Runnable action) {
+		return item(menu, name, text, action, words);
+	}
+
+	/** Adds a line that is only read, not a command. A screen reader says the lines when the menu opens: they are its description. */
+	private static void addLine(JPopupMenu menu, String text, int style, boolean muted) {
+		JLabel line = Look.plain(text);
+		Look.theme(line, style, muted ? -1 : 0, muted);
+		line.setBorder(BorderFactory.createEmptyBorder(UIScale.scale(3), UIScale.scale(12), UIScale.scale(3), UIScale.scale(12)));
+		menu.add(line);
+		String before = menu.getAccessibleContext().getAccessibleDescription();
+		menu.getAccessibleContext().setAccessibleDescription(before == null ? text : before + "\n" + text);
+	}
+
+	/** Something that uses the knowledge base. */
+	private interface Work {
+		void run() throws Exception;
+	}
+
+	/**
+	 * Does something with the knowledge base while the pointer says to wait. When the engine is busy nothing is done, and the
+	 * status line says what uses it.
+	 *
+	 * @param problem the key of what a warning says when it fails, before the reason
+	 */
+	private void work(String problem, Work work) {
+		Cursor before = window.isCursorSet() ? window.getCursor() : null;
+		window.setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
+		try {
+			work.run();
+		} catch (EngineBusyException e) {
+			host.say(e.getMessage());
+		} catch (Exception e) {
+			e.printStackTrace();
+			host.warn(words.get(problem, reason(e)));
+		} finally {
+			window.setCursor(before);
+		}
+	}
+
+	/** @return the first line of what an error says: PowerLoom's message can be a whole stack trace */
+	private static String reason(Exception e) {
+		String message = e.getMessage() == null ? "" : e.getMessage().trim();
+		return message.isEmpty() ? e.getClass().getSimpleName() : message.split("\\R", 2)[0];
+	}
+
+	void load() {
+		work("loadFailed", () -> {
+			KnowledgeBase base = commands.getKnowledgeBase();
+			File file = null;
+			if (base.supportsLocalFile(true)) {
+				file = choose.apply(chooser(base, true), true);
+				if (file == null) {
+					return;
+				}
+			}
+			boolean allRead;
+			try {
+				allRead = commands.loadFindings(file);
+				if (file != null) {
+					loaded.add(file.getName());
+				}
+			} finally {
+				host.modelChanged(); // also when it stopped halfway: what it read is in the model
+			}
+			if (allRead) {
+				host.say(words.get("loadedNow", whatIsLoaded()));
+			} else {
+				host.warn(words.get("loadedInPart"));
+			}
+		});
+	}
+
+	void save() {
+		work("saveFailed", () -> {
+			KnowledgeBase base = commands.getKnowledgeBase();
+			if (!base.supportsLocalFile(false)) {
+				commands.saveGenerativeMTheory(null); // it keeps the model too, as in the classic editor
+				commands.saveFindings(null);
+				host.say(words.get("savedNow", words.count("observations", evidence.count())));
+				return;
+			}
+			File file = choose.apply(chooser(base, false), false);
+			if (file == null) {
+				return;
+			}
+			file = withEnding(file, base.getSupportedLocalFileExtension(false));
+			if (file.exists() && !host.confirm(words.get("replaceFile", file.getName()), words.get("replace"))) {
+				return;
+			}
+			commands.saveFindings(file);
+			host.say(words.get("savedTo", file.getName()));
+		});
+	}
+
+	void clear() {
+		if (host.confirm(words.get(loadsAndSaves() ? "clearQuestion" : "clearQuestionTriplestore"), words.get("clear"))) {
+			work("clearFailed", () -> {
+				commands.clearFindings();
+				loaded.clear();
+				host.modelChanged();
+				host.say(words.get("clearedNow"));
+			});
+		}
+	}
+
+	/** @return the file, with the knowledge base's first ending if its name has none */
+	private static File withEnding(File file, String[] endings) {
+		if (file.getName().indexOf('.') >= 0 || endings == null || endings.length == 0) {
+			return file;
+		}
+		String ending = endings[0].startsWith(".") ? endings[0] : "." + endings[0];
+		return new File(file.getParentFile(), file.getName() + ending);
+	}
+
+	private JFileChooser chooser(KnowledgeBase base, boolean toLoad) {
+		JFileChooser chooser = new JFileChooser(FileHistoryController.getInstance().getCurrentDirectory());
+		chooser.setName(toLoad ? "loadEvidenceFile" : "saveEvidenceFile");
+		chooser.setDialogTitle(words.get(toLoad ? "loadEvidence" : "saveEvidence").replace("\u2026", ""));
+		String[] endings = base.getSupportedLocalFileExtension(toLoad);
+		if (endings != null && endings.length > 0) {
+			String description = base.getSupportedLocalFileDescription(toLoad);
+			chooser.setFileFilter(new SimpleFileFilter(endings, description == null ? String.join(", ", endings) : description));
+		}
+		return chooser;
+	}
+
+	private File ask(JFileChooser chooser, boolean toLoad) {
+		int answer = toLoad ? chooser.showOpenDialog(window) : chooser.showSaveDialog(window);
+		return answer == JFileChooser.APPROVE_OPTION ? chooser.getSelectedFile() : null;
+	}
+
+	/** Answers instead of the file dialog, for tests. */
+	void setChoose(BiFunction<JFileChooser, Boolean, File> choose) {
+		this.choose = choose;
+	}
+}

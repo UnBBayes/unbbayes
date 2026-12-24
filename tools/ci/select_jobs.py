@@ -6,13 +6,20 @@ This script only *decides*; it changes no CI behaviour. Phase 3b wires its answe
 Rules (the Uber TL's review bar on #1508):
 
 1. Fail safe. Anything not classified below runs everything, and so does any build file
-   (any ``pom.xml``, ``.github/**``, ``tools/**``, ``mvnw``, ``.sdkmanrc``, ``.mvn/**``), any file of
-   the core (``src/**``) and any failure to read the diff.
+   (any ``pom.xml``, ``.github/**`` and ``tools/**`` but for rule 2, ``mvnw``, ``.sdkmanrc``, ``.mvn/**``), any file of
+   the core (``src/**``) and any failure to read the diff, which also prints a warning on the run's page:
+   unseen, it made 23 of 28 merge-queue Builds of one evening run everything (#3341).
 2. Docs-only means only ``docs/**`` and ``*.md`` outside a ``src`` folder. Docs-only changes still run
    ``build`` (the core's ``unbbayes.docs`` tests read the pages), ``headless`` and ``plugins`` (the
    modules' ``*PageTest`` check the tutorial pages). A change under ``docs/`` also runs ``launchers``,
    which compares the launcher's output with ``docs/get-started/first-network.md``; the rest of the
-   heavy jobs are skipped.
+   heavy jobs are skipped. A few module tests that are not page tests read a page too (``DOCS_READERS``); a
+   change to such a page also runs that module's shard.
+   Some files outside ``docs/`` count as docs, because only the jobs that always run and the Checks and Docs
+   workflows use them (``AS_DOCS``, #3341): the site's settings and tools, the release scripts except
+   ``versions.txt``, the core's release notes, the programs that draw screenshots and mock-ups, the deploy files,
+   the tests of the CI scripts, every workflow but ``build.yml``, and the core's page tests, but not their
+   helpers, which the modules' tests use.
 3. ``mcp/**``, ``web/**`` and ``python/**`` have their own workflows; alone they need no Java job
    beyond the cheap ones that always run.
 4. A module's tests are skipped only if neither it nor anything it depends on changed. The dependency
@@ -35,8 +42,13 @@ tests ``modules/unbbayes.learning``, so it runs only when that module or somethi
 Usage::
 
     select_jobs.py [--root DIR] [--event push|pull_request|...] [--ref REF]
-                   [--base REF --head REF | --before SHA | --files-from FILE|- | FILE ...]
+                   [--base REF [--expect-base SHA] --head REF | --before SHA | --files-from FILE|- | FILE ...]
                    [--format json|text] [--github-output FILE]
+
+``--base`` and ``--before`` compare two trees (``git diff A B``), so neither needs the history between them: a
+shallow clone has none, and the three-dot form failed there (#3341). For the changes of a branch that is behind
+main, give their common ancestor as the base. ``--expect-base`` names the commit that ``--base`` must be; if it
+is another one, everything runs.
 """
 
 import argparse
@@ -57,6 +69,27 @@ LEARNING = "modules/unbbayes.learning"
 OWN_WORKFLOW_DIRS = ("mcp", "web", "python")
 BUILD_FILES = {"mvnw", "mvnw.cmd", ".sdkmanrc"}
 BUILD_DIRS = (".github", "tools", ".mvn")
+#: Files outside docs/ that no module, plug-in check or launcher step uses, so they need what a docs change needs
+#: (#3341). test_select_jobs.py checks that this stays true.
+AS_DOCS = ("mkdocs.yml", "tools/mkdocs/*", "tools/checks/*", "tools/release/*", "release-notes/*",
+           "RELEASE.txt", "src/changes/*", "tools/docs/*", "tools/docs-screenshots/*", "tools/design-mockups/*",
+           "tools/gallery/*", "deploy/*", "tools/ci/test_*.py", ".github/workflows/*", ".github/ISSUE_TEMPLATE/*",
+           ".github/pull_request_template.md", ".github/lychee.toml",
+           "src/test/java/unbbayes/docs/*PageTest.java", "src/test/java/unbbayes/docs/*PagesTest.java")
+#: Exceptions to AS_DOCS: the build reads the versions from the first, and the second is the build.
+NOT_AS_DOCS = ("tools/release/versions.txt", ".github/workflows/build.yml")
+#: Module tests outside the ``*PageTest`` classes (the ``plugins`` job runs those) that read files under docs/, and
+#: the files they read (#3341). test_select_jobs.py fails when a new one is missing here.
+DOCS_READERS = {
+    "modules/unbbayes.learning/src/test/java/unbbayes/learning/bench/DefaultLearnerShdTest.java":
+        ("docs/developer/learning-benchmark-results.csv",),
+    "modules/unbbayes.learning.mebn/src/test/java/unbbayes/learning/mebn/gui/LearnMTheoryTest.java":
+        ("docs/tutorials/mebn-learning-gui.md", "docs/pt/mebn-learning-na-janela.md"),
+    "modules/unbbayes.prs.mebn/src/test/java/unbbayes/prs/mebn/compiler/lpd/Lpd2ParserTest.java":
+        ("docs/design/lpd2.md",),
+    "modules/unbbayes.prs.prm.ru/src/test/java/unbbayes/prm/controller/prm/BloodTypeQueryTest.java":
+        ("docs/tutorials/prm.md", "docs/pt/prm.md"),
+}
 #: Folders that hold pinned copies of old artifacts; their POMs are not projects of the build.
 SKIP_PROJECT_PARTS = {"mvn_lib", "target", "node_modules"}
 
@@ -149,6 +182,8 @@ def classify(path, projects):
     """Classify one changed path: ``('full', why)``, ``('docs', None)``, ``('own', None)`` or ``('project', folder)``."""
     parts = path.split("/")
     name = parts[-1]
+    if path not in NOT_AS_DOCS and any(fnmatch.fnmatchcase(path, p) for p in AS_DOCS):
+        return "docs", "docs tooling"
     if name == "pom.xml" or name in BUILD_FILES or parts[0] in BUILD_DIRS:
         return "full", "build file " + path
     if parts[0] == "docs":
@@ -204,7 +239,9 @@ def select(root, projects, files, event, ref, ranged=False):
         elif kind == "docs" and detail == "docs":
             docs_pages = True
     affected = affected_closure(projects, changed)
-    modules = sorted(f for f in affected if f.startswith("modules/"))
+    # the module whose test reads a changed page: only its own tests can break, not those of the modules that need it
+    readers = {owner(projects, test) for test, pages in DOCS_READERS.items() if set(pages) & set(files)} - {None}
+    modules = sorted(f for f in affected | readers if f.startswith("modules/"))
     plugins = sorted(f for f in affected if f.startswith("plugins/"))
     code = bool(changed)
     jobs = {job: True for job in ALWAYS}
@@ -232,20 +269,20 @@ def select(root, projects, files, event, ref, ranged=False):
     return {"full": False, "reason": "changed: " + what, "jobs": jobs, "modules": modules, "plugins": plugins}
 
 
-def changed_files(root, base, head):
-    out = subprocess.run(["git", "-C", str(root), "diff", "--name-only", "%s...%s" % (base, head)],
-                         capture_output=True, text=True)
-    if out.returncode != 0:
-        return None
-    return [line for line in out.stdout.splitlines() if line]
+def changed_files(root, base, head, expected=None):
+    """The files that differ between two commits, or None if that can't be read.
 
-
-def pushed_files(root, before, head):
-    """The files changed by a push, ``before..head`` (two trees, so no history is needed); None if unreadable."""
-    if not before or set(before) <= {"0"}:
+    Two trees, so no history is needed. A moved file counts under both names: its old module lost it. With
+    ``expected``, ``base`` must be that commit.
+    """
+    if not base or set(base) <= {"0"}:
         return None  # the first push of a branch: GitHub sends all zeros
-    out = subprocess.run(["git", "-C", str(root), "diff", "--name-only", before, head],
-                         capture_output=True, text=True)
+    git = ["git", "-C", str(root)]
+    if expected is not None:
+        found = subprocess.run(git + ["rev-parse", "--verify", "--quiet", base + "^{commit}"], capture_output=True, text=True)
+        if found.returncode != 0 or found.stdout.strip() != expected:
+            return None
+    out = subprocess.run(git + ["diff", "--name-only", "--no-renames", base, head], capture_output=True, text=True)
     if out.returncode != 0:
         return None
     return [line for line in out.stdout.splitlines() if line]
@@ -257,6 +294,7 @@ def main(argv=None):
     ap.add_argument("--event", default="pull_request")
     ap.add_argument("--ref", default="refs/heads/feature")
     ap.add_argument("--base")
+    ap.add_argument("--expect-base", help="the commit --base must be, or everything runs (merge queue, #3341)")
     ap.add_argument("--head", default="HEAD")
     ap.add_argument("--before", help="push to main: the commit main was at before the push (#1613)")
     ap.add_argument("--files-from")
@@ -270,13 +308,17 @@ def main(argv=None):
         text = sys.stdin.read() if args.files_from == "-" else Path(args.files_from).read_text()
         files = [line.strip() for line in text.splitlines() if line.strip()]
     elif args.before:
-        files = pushed_files(root, args.before, args.head)  # None (fail safe: everything) when git fails
+        files = changed_files(root, args.before, args.head)  # None (fail safe: everything) when git fails
     elif args.base:
-        files = changed_files(root, args.base, args.head)  # None (fail safe: everything) when git fails
+        files = changed_files(root, args.base, args.head, args.expect_base)  # None: the same
     else:
         files = args.files
     result = select(root, projects, files, args.event, args.ref, ranged=bool(args.before)) if files is not None else \
         full_run("could not read the diff", projects)
+    if files is None:
+        # on stderr: the workflow copies stdout to the summary, where the command would show as text
+        print("::warning title=Job selection::Could not read what this change changed, so every job runs. "
+              "If this repeats, tools/ci/select_jobs.py needs a repair (#3341).", file=sys.stderr)
     if args.format == "json":
         print(json.dumps(result, indent=2))
     else:

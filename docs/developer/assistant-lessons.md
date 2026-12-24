@@ -11,8 +11,8 @@ user is on and that the **Check** button, not the model, moves the lesson on.
 - `src/main/resources/unbbayes/assistant/lessons/index.json`: the lessons, in order.
 - `<id>.json`: one lesson. Ids are lower case letters, digits and hyphens.
 - Network files a lesson starts from (for example `asia.net`) sit in the same folder. The
-  window copies one to `~/.unbbayes/lessons/` and opens it, so the learner can save their
-  own copy.
+  window opens one as a copy without a file, as **File > Open Example** does, so Save asks the
+  learner where to put it, and starting the lesson again never touches what they saved.
 
 Code: `unbbayes.assistant.Lesson` (the file), `unbbayes.assistant.LessonRun` (the step the
 user is on, and the checks), and the lesson bar in `unbbayes.gui.assistant.AssistantPanel`.

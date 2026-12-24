@@ -1,0 +1,196 @@
+// The words of "From the gallery or a URL" (#1800; the spec is the product designer's comment on the issue).
+import type { GalleryModel } from './gallery';
+
+export interface GalleryMessages {
+  /** For credit(): the word between the last two authors. */
+  and: string;
+  open: string;
+  openHint: string;
+  close: string;
+  cancel: string;
+  back: string;
+  tryAgain: string;
+  opensInNewTab: string;
+  search: string;
+  noMatch: string;
+  models: string;
+  nodes: (n: number) => string;
+  source: string;
+  sourceOf: (title: string) => string;
+  chip: Record<GalleryModel['licence'], string>;
+  or: string;
+  url: string;
+  urlWarning: string;
+  urlOpen: string;
+  notHttps: string;
+  notAFormat: (formats: string) => string;
+  modelTitle: (title: string) => string;
+  modelBy: string;
+  licence: string;
+  licenceText: Record<GalleryModel['licence'], string>;
+  fromSource: string;
+  bnlearn: string;
+  ownExample: string;
+  comesWithUs: string;
+  opensOurCopy: string;
+  cite: string;
+  openModel: string;
+  opening: string;
+  downloading: (host: string) => string;
+  reading: (file: string) => string;
+  checked: string;
+  converting: string;
+  mismatch: string;
+  pickedMismatch: (title: string) => string;
+  anotherFile: string;
+  oursNotLoaded: string;
+  oursDamaged: string;
+  openAnyway: string;
+  down: (status: string) => string;
+  offline: string;
+  broken: string;
+  blocked: string;
+  blockedUrl: string;
+  tooLarge: (size: string) => string;
+  cannotCheck: string;
+  unreadable: (reason: string, formats: string) => string;
+  viewSource: string;
+  report: string;
+  sourcePage: string;
+  download: string;
+  openFile: string;
+  unknownModel: string;
+  opened: (title: string, credit: string) => string;
+}
+
+const en: GalleryMessages = {
+  and: 'and',
+  open: 'From the gallery or a URL…',
+  openHint: 'Classic models, or a file on the web',
+  close: 'Close',
+  cancel: 'Cancel',
+  back: 'Back to the list',
+  tryAgain: 'Try again',
+  opensInNewTab: 'opens in a new tab',
+  search: 'Search models…',
+  noMatch: 'No model has that name.',
+  models: 'Gallery models',
+  nodes: (n) => `${n} nodes`,
+  source: 'Source',
+  sourceOf: (title) => `Source of ${title}`,
+  chip: { own: 'LGPL', permitted: 'permitted', 'not-stated': 'not stated' },
+  or: 'or',
+  url: 'URL',
+  urlWarning: "A file from any address opens without a check: UnBBayes can't confirm it's what you expect.",
+  urlOpen: 'Open',
+  notHttps: 'Type an address that starts with https://.',
+  notAFormat: (formats) => `The address must end in a file that UnBBayes reads: ${formats}.`,
+  modelTitle: (title) => `Open "${title}"`,
+  modelBy: 'Model by',
+  licence: 'Licence',
+  licenceText: {
+    own: "UnBBayes's own file, LGPL",
+    permitted: 'Redistribution permitted by the author (M. Scutari, 2026)',
+    'not-stated': 'Not stated by the source: for your own use; cite the paper.',
+  },
+  fromSource: "Your browser downloads the file from the source and checks it's the expected file before opening it.",
+  bnlearn: 'bnlearn repository',
+  ownExample: "UnBBayes's own example",
+  comesWithUs: 'This model comes with UnBBayes.',
+  opensOurCopy: "This opens UnBBayes's own copy of the model, not the file at the source.",
+  cite: 'Cite the model if you use it in your work.',
+  openModel: 'Open model',
+  opening: 'Opening…',
+  downloading: (host) => `Downloading from ${host}…`,
+  reading: (file) => `Reading ${file}…`,
+  checked: "✓ Checked: it's the expected file",
+  converting: 'Converting…',
+  mismatch: "This file isn't the one we expected: the source may have changed it. UnBBayes didn't open it.",
+  pickedMismatch: (title) => `This isn't the file we expected for ${title}. You can still open it, but UnBBayes can't confirm what it is.`,
+  anotherFile: 'Choose another file…',
+  oursNotLoaded: "UnBBayes couldn't load its copy of this model. Check your connection and try again.",
+  oursDamaged: "UnBBayes's copy of this model is damaged, so it wasn't opened.",
+  openAnyway: 'Open it anyway',
+  down: (status) => `The source didn't answer (${status}). Try again later, or download the file from its page.`,
+  offline: "You're offline. Connect and try again.",
+  broken: 'The connection was lost before the whole file arrived. Try again.',
+  blocked: "Your browser couldn't get the file: the source may not allow it, or may not be answering. Download the file from its page, then open it here. UnBBayes checks that it's the expected one.",
+  blockedUrl: "Your browser couldn't get the file: the source may not allow it, or may not be answering. Download the file from its page, then open it here.",
+  tooLarge: (size) => `The file is larger than ${size}, the most you can open here.`,
+  cannotCheck: "This page isn't on https, so the browser can't check the file. UnBBayes didn't open it.",
+  unreadable: (reason, formats) => `UnBBayes couldn't read this file: ${reason} It reads ${formats}.`,
+  viewSource: 'View source',
+  report: 'Report it',
+  sourcePage: 'Source page',
+  download: 'Download the file',
+  openFile: 'Open a file…',
+  unknownModel: "That link names a model that isn't in this gallery. Choose one here.",
+  opened: (title, credit) => `Opened ${title}. Credit: ${credit}.`,
+};
+
+const pt: GalleryMessages = {
+  and: 'e',
+  open: 'Da galeria ou de uma URL…',
+  openHint: 'Modelos clássicos, ou um arquivo na web',
+  close: 'Fechar',
+  cancel: 'Cancelar',
+  back: 'Voltar à lista',
+  tryAgain: 'Tentar de novo',
+  opensInNewTab: 'abre em uma nova aba',
+  search: 'Buscar modelos…',
+  noMatch: 'Nenhum modelo tem esse nome.',
+  models: 'Modelos da galeria',
+  nodes: (n) => `${n} nós`,
+  source: 'Fonte',
+  sourceOf: (title) => `Fonte de ${title}`,
+  chip: { own: 'LGPL', permitted: 'permitida', 'not-stated': 'não informada' },
+  or: 'ou',
+  url: 'URL',
+  urlWarning: 'Um arquivo de qualquer endereço abre sem conferência: o UnBBayes não pode confirmar que é o esperado.',
+  urlOpen: 'Abrir',
+  notHttps: 'Digite um endereço que comece com https://.',
+  notAFormat: (formats) => `O endereço deve terminar em um arquivo que o UnBBayes lê: ${formats}.`,
+  modelTitle: (title) => `Abrir "${title}"`,
+  modelBy: 'Modelo de',
+  licence: 'Licença',
+  licenceText: {
+    own: 'Arquivo do próprio UnBBayes, LGPL',
+    permitted: 'Redistribuição permitida pelo autor (M. Scutari, 2026)',
+    'not-stated': 'Não informada pela fonte: para uso próprio; cite o artigo.',
+  },
+  fromSource: 'O seu navegador baixa o arquivo da fonte e confere se é o arquivo esperado antes de abri-lo.',
+  bnlearn: 'Repositório bnlearn',
+  ownExample: 'Exemplo do próprio UnBBayes',
+  comesWithUs: 'Este modelo vem com o UnBBayes.',
+  opensOurCopy: 'Isto abre a cópia do próprio UnBBayes, não o arquivo da fonte.',
+  cite: 'Cite o modelo se usá-lo no seu trabalho.',
+  openModel: 'Abrir modelo',
+  opening: 'Abrindo…',
+  downloading: (host) => `Baixando de ${host}…`,
+  reading: (file) => `Lendo ${file}…`,
+  checked: '✓ Conferido: é o arquivo esperado',
+  converting: 'Convertendo…',
+  mismatch: 'Este não é o arquivo que esperávamos: a fonte pode tê-lo alterado. O UnBBayes não o abriu.',
+  pickedMismatch: (title) => `Este não é o arquivo que esperávamos para ${title}. Você ainda pode abri-lo, mas o UnBBayes não pode confirmar o que ele é.`,
+  anotherFile: 'Escolher outro arquivo…',
+  oursNotLoaded: 'O UnBBayes não conseguiu carregar a própria cópia deste modelo. Verifique a conexão e tente de novo.',
+  oursDamaged: 'A cópia do UnBBayes deste modelo está danificada e não foi aberta.',
+  openAnyway: 'Abrir mesmo assim',
+  down: (status) => `A fonte não respondeu (${status}). Tente mais tarde ou baixe o arquivo pela página dela.`,
+  offline: 'Você está sem conexão. Conecte-se e tente de novo.',
+  broken: 'A conexão caiu antes de o arquivo chegar inteiro. Tente de novo.',
+  blocked: 'Seu navegador não conseguiu baixar o arquivo: a fonte pode não permitir ou pode não estar respondendo. Baixe o arquivo pela página da fonte e abra-o aqui. O UnBBayes confere se é o arquivo esperado.',
+  blockedUrl: 'Seu navegador não conseguiu baixar o arquivo: a fonte pode não permitir ou pode não estar respondendo. Baixe o arquivo pela página da fonte e abra-o aqui.',
+  tooLarge: (size) => `O arquivo tem mais de ${size}, o máximo que você pode abrir aqui.`,
+  cannotCheck: 'Esta página não está em https, então o navegador não pode conferir o arquivo. O UnBBayes não o abriu.',
+  unreadable: (reason, formats) => `O UnBBayes não conseguiu ler este arquivo: ${reason} Ele lê ${formats}.`,
+  viewSource: 'Ver a fonte',
+  report: 'Relatar o problema',
+  sourcePage: 'Página da fonte',
+  download: 'Baixar o arquivo',
+  openFile: 'Abrir um arquivo…',
+  unknownModel: 'Esse link indica um modelo que não está nesta galeria. Escolha um aqui.',
+  opened: (title, credit) => `${title} foi aberto. Crédito: ${credit}.`,
+};
+
+export const galleryMessages = { en, pt };

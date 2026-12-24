@@ -1,5 +1,19 @@
 // The words of the sign-in screens (docs/design/web-sign-in-ux.md), in the editor's two languages.
 import type { GuestAllowance, GuestLimit, OutcomeKind } from './account';
+import type { AccessEnd } from '../protocol/store';
+
+/** An edit's plain words, by its action (#3075). */
+type EditNames = Record<string, (args: Record<string, unknown>) => string>;
+
+/** The edit as a plain line, such as "Set Rain's table". A batch reads as its steps, each once. */
+export function describeEdit(op: { action: string; args: Record<string, unknown> | null }, names: EditNames): string {
+  const args = op.args ?? {};
+  if (op.action === 'batch' && Array.isArray(args.actions)) {
+    const steps = (args.actions as { action: string; args: Record<string, unknown> | null }[]).map((step) => describeEdit(step, names));
+    return [...new Set(steps)].join('; ');
+  }
+  return names[op.action]?.(args) ?? op.action;
+}
 
 /** An outcome that is not a success, so the page has to explain it. */
 export type Problem = Exclude<OutcomeKind, 'done' | 'linked'>;
@@ -51,6 +65,8 @@ export interface AccountMessages {
   sessionsTitle: string;
   sessionsLead: string;
   sessionsCheck: string;
+  /** After sessionsCheck: signing out ends no API token (#3335). `link` goes to the tokens page. */
+  sessionsTokens: { before: string; link: string; after: string };
   signOutEverywhere: string;
   signedOutElsewhere: string;
   failed: string;
@@ -61,6 +77,41 @@ export interface AccountMessages {
   /** The limit a guest met and what signing in changes, with this server's own numbers. */
   limit: Record<GuestLimit, (guest: GuestAllowance) => string>;
   openMyNetworks: string;
+  /** Why the editor stopped (#3075). */
+  ended: Record<AccessEnd, string>;
+  goToMyNetworks: string;
+  /** Keeping what the browser made before the sign-in (#1348). */
+  keepTitle: string;
+  keepLead: string;
+  keepThem: (n: number) => string;
+  kept: (n: number) => string;
+  keptSome: (kept: number, of: number, names: string[], why: 'gone' | 'failed') => string;
+  keepLabel: string;
+  fromBefore: (n: number) => string;
+  thisFromBefore: string;
+  keep: string;
+  /** A network from before accounts (#1349); the dates are written out already. */
+  legacyLabel: string;
+  legacyOpen: (until: string | null) => string;
+  legacyEndsSoon: (on: string) => string;
+  /** `claimBy` is null once that day has passed: it may still be there to claim, but no date is sure. */
+  legacyEnded: (on: string, claimBy: string | null) => string;
+  signInToClaim: string;
+  claim: string;
+  signInToCopy: string;
+  saveCopy: string;
+  claimAsk: (name: string) => string;
+  cancel: string;
+  claimedNow: (name: string) => string;
+  copyMade: string;
+  droppedEdits: (n: number) => string;
+  lostEdits: (n: number) => string;
+  signedOutKept: (n: number) => string;
+  changedSince: string;
+  wasDeleted: (node: string) => string;
+  show: string;
+  hide: string;
+  edits: EditNames;
   tooFast: (seconds: number) => string;
   guestNetworksHeading: string;
 }
@@ -115,6 +166,7 @@ const en: AccountMessages = {
   sessionsTitle: 'Sessions',
   sessionsLead: 'Sign out this browser and every other one that is signed in to your account.',
   sessionsCheck: "If you think someone else got in, first check the sign-in methods above and unlink any you don't recognise: a linked method still works after signing out.",
+  sessionsTokens: { before: 'API tokens still work too: check your ', link: 'API tokens', after: " and revoke any you don't recognise." },
   signOutEverywhere: 'Sign out everywhere',
   signedOutElsewhere: "You've been signed out. Sign in again to go on.",
   failed: "That didn't work. Try again in a minute.",
@@ -132,6 +184,60 @@ const en: AccountMessages = {
     import: (g) => `Guests can import files up to ${fileSize(g.limits.importBytes)}. Sign in to import up to ${fileSize(g.signedInLimits.importBytes)}.`,
   },
   openMyNetworks: 'Open my networks',
+  ended: {
+    'signed-out': "You've been signed out. Sign in again to keep editing.",
+    unavailable: "This network isn't available to this browser. Sign in, or open your networks.",
+    'no-access': 'You no longer have access to this network.',
+  },
+  goToMyNetworks: 'Go to My networks',
+  keepTitle: 'Keep the networks you made here?',
+  keepLead: 'They move to your account, open wherever you sign in, and no longer expire.',
+  keepThem: (n) => (n === 1 ? 'Keep 1 network' : `Keep ${n} networks`),
+  kept: (n) => (n === 1 ? "Kept 1 network. It's in My networks." : `Kept ${n} networks. They're in My networks.`),
+  keptSome: (kept, of, names, why) =>
+    `Kept ${kept} of ${of}. ${names.map((n) => `"${n}"`).join(', ')} couldn't be moved: ${why === 'gone' ? 'deleted, or kept by someone else.' : 'the server had a problem. Try again.'}`,
+  keepLabel: 'Networks from before you signed in',
+  fromBefore: (n) => (n === 1 ? '1 network from before you signed in.' : `${n} networks from before you signed in.`),
+  thisFromBefore: 'This network is from before you signed in. Keep it to open it with your account.',
+  keep: 'Keep…',
+  legacyLabel: 'Made before accounts',
+  legacyOpen: (until) => `This network was made before accounts. Anyone with its link can open and edit it${until ? ` until ${until}` : ''}.`,
+  legacyEndsSoon: (on) => `This network stops being reachable by its link on ${on}. Claim it or save a copy to keep it.`,
+  legacyEnded: (on, claimBy) => `This network's link stopped working on ${on}.${claimBy ? ` Claim it by ${claimBy} to keep it.` : ''}`,
+  signInToClaim: 'Sign in to claim it',
+  claim: 'Claim it',
+  signInToCopy: 'Sign in to save a copy',
+  saveCopy: 'Save a copy to my account',
+  claimAsk: (name) =>
+    `Claim "${name}"? It becomes private, and its present link stops working for everyone else now. You can share it again with a new link.`,
+  cancel: 'Cancel',
+  claimedNow: (name) => `"${name}" is yours now. Only you can open it.`,
+  copyMade: "This is your copy, without the evidence. The original hasn't changed.",
+  droppedEdits: (n) =>
+    n === 1 ? "1 change made while you were signed out couldn't be applied." : `${n} changes made while you were signed out couldn't be applied.`,
+  signedOutKept: (n) =>
+    `You've been signed out. ${n === 1 ? '1 change is' : `${n} changes are`} kept in this browser for 30 days. Sign in with the same account to save ${n === 1 ? 'it' : 'them'}.`,
+  changedSince: 'someone changed it since',
+  wasDeleted: (node) => `${node} was deleted`,
+  lostEdits: (n) => (n === 1 ? '1 change may not have been saved.' : `${n} changes may not have been saved.`),
+  show: 'Show',
+  hide: 'Hide',
+  edits: {
+    add_node: (a) => `Add ${a.name}`,
+    remove_node: (a) => `Delete ${a.name}`,
+    rename_node: (a) => `Rename ${a.name} to ${a.new_name}`,
+    add_edge: (a) => `Add the arc from ${a.from} to ${a.to}`,
+    remove_edge: (a) => `Delete the arc from ${a.from} to ${a.to}`,
+    set_states: (a) => `Set ${a.name}'s states`,
+    set_cpt: (a) => `Set ${a.node}'s table`,
+    move_node: (a) => `Move ${a.name}`,
+    set_explanation: (a) => `Set ${a.name}'s explanation`,
+    set_hierarchy: () => 'Change the folders',
+    rename_network: (a) => `Rename the network to ${a.name}`,
+    set_node_color: (a) => `Set ${a.name}'s color`,
+    set_evidence: () => 'Set evidence',
+    clear_evidence: () => 'Clear evidence',
+  },
   tooFast: (seconds) => `You're going a bit fast. Try again in ${seconds} s.`,
   guestNetworksHeading: "This browser's networks",
 };
@@ -186,6 +292,7 @@ const pt: AccountMessages = {
   sessionsTitle: 'Sessões',
   sessionsLead: 'Sair deste navegador e de todos os outros em que sua conta está aberta.',
   sessionsCheck: 'Se você acha que outra pessoa entrou, confira antes as formas de entrar acima e desvincule as que não reconhece: uma forma vinculada continua funcionando depois de sair.',
+  sessionsTokens: { before: 'Os tokens de API também continuam funcionando: confira seus ', link: 'tokens de API', after: ' e revogue os que não reconhece.' },
   signOutEverywhere: 'Sair de todos os lugares',
   signedOutElsewhere: 'Sua sessão terminou. Entre de novo para continuar.',
   failed: 'Não funcionou. Tente de novo em um minuto.',
@@ -203,6 +310,62 @@ const pt: AccountMessages = {
     import: (g) => `Visitantes podem importar arquivos de até ${fileSize(g.limits.importBytes)}. Entre para importar até ${fileSize(g.signedInLimits.importBytes)}.`,
   },
   openMyNetworks: 'Abrir minhas redes',
+  ended: {
+    'signed-out': 'Sua sessão terminou. Entre de novo para continuar editando.',
+    unavailable: 'Esta rede não está disponível neste navegador. Entre ou abra suas redes.',
+    'no-access': 'Você não tem mais acesso a esta rede.',
+  },
+  goToMyNetworks: 'Ir para Minhas redes',
+  keepTitle: 'Manter as redes que você criou aqui?',
+  keepLead: 'Elas passam para sua conta, abrem onde você entrar e não expiram mais.',
+  keepThem: (n) => (n === 1 ? 'Manter 1 rede' : `Manter ${n} redes`),
+  kept: (n) => (n === 1 ? '1 rede mantida. Ela está em Minhas redes.' : `${n} redes mantidas. Elas estão em Minhas redes.`),
+  keptSome: (kept, of, names, why) =>
+    `${kept} de ${of} ${of === 1 ? 'mantida' : 'mantidas'}. Não foi possível mover ${names.map((n) => `"${n}"`).join(', ')}: ${why === 'gone' ? 'excluída ou mantida por outra pessoa.' : 'houve um problema no servidor. Tente de novo.'}`,
+  keepLabel: 'Redes de antes de você entrar',
+  fromBefore: (n) => (n === 1 ? '1 rede de antes de você entrar.' : `${n} redes de antes de você entrar.`),
+  thisFromBefore: 'Esta rede é de antes de você entrar. Mantenha-a para abri-la com sua conta.',
+  keep: 'Manter…',
+  legacyLabel: 'De antes das contas',
+  legacyOpen: (until) => `Esta rede é de antes das contas. Quem tiver o link pode abri-la e editá-la${until ? ` até ${until}` : ''}.`,
+  legacyEndsSoon: (on) => `O link desta rede deixa de funcionar em ${on}. Reivindique-a ou salve uma cópia para não perdê-la.`,
+  legacyEnded: (on, claimBy) => `O link desta rede deixou de funcionar em ${on}.${claimBy ? ` Reivindique-a até ${claimBy} para não perdê-la.` : ''}`,
+  signInToClaim: 'Entrar para reivindicá-la',
+  claim: 'Reivindicar',
+  signInToCopy: 'Entrar para salvar uma cópia',
+  saveCopy: 'Salvar uma cópia na minha conta',
+  claimAsk: (name) =>
+    `Reivindicar "${name}"? Ela passa a ser privada, e o link atual deixa de funcionar agora para todos os outros. Você pode compartilhá-la de novo com um link novo.`,
+  cancel: 'Cancelar',
+  claimedNow: (name) => `"${name}" agora é sua. Só você pode abri-la.`,
+  copyMade: 'Esta é a sua cópia, sem as evidências. A original não mudou.',
+  droppedEdits: (n) =>
+    n === 1 ? '1 alteração feita enquanto você estava desconectado não pôde ser aplicada.' : `${n} alterações feitas enquanto você estava desconectado não puderam ser aplicadas.`,
+  signedOutKept: (n) =>
+    n === 1
+      ? 'Sua sessão terminou. 1 alteração fica guardada neste navegador por 30 dias. Entre com a mesma conta para salvá-la.'
+      : `Sua sessão terminou. ${n} alterações ficam guardadas neste navegador por 30 dias. Entre com a mesma conta para salvá-las.`,
+  changedSince: 'alguém a mudou depois',
+  wasDeleted: (node) => `${node} foi excluído`,
+  lostEdits: (n) => (n === 1 ? '1 alteração pode não ter sido salva.' : `${n} alterações podem não ter sido salvas.`),
+  show: 'Mostrar',
+  hide: 'Ocultar',
+  edits: {
+    add_node: (a) => `Criar ${a.name}`,
+    remove_node: (a) => `Remover ${a.name}`,
+    rename_node: (a) => `Renomear ${a.name} para ${a.new_name}`,
+    add_edge: (a) => `Criar o arco de ${a.from} para ${a.to}`,
+    remove_edge: (a) => `Remover o arco de ${a.from} para ${a.to}`,
+    set_states: (a) => `Definir os estados de ${a.name}`,
+    set_cpt: (a) => `Definir a tabela de ${a.node}`,
+    move_node: (a) => `Mover ${a.name}`,
+    set_explanation: (a) => `Definir a explicação de ${a.name}`,
+    set_hierarchy: () => 'Alterar as pastas',
+    rename_network: (a) => `Renomear a rede para ${a.name}`,
+    set_node_color: (a) => `Definir a cor de ${a.name}`,
+    set_evidence: () => 'Informar evidências',
+    clear_evidence: () => 'Limpar evidências',
+  },
   tooFast: (seconds) => `Você está indo rápido demais. Tente de novo em ${seconds} s.`,
   guestNetworksHeading: 'As redes deste navegador',
 };

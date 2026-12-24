@@ -3,6 +3,7 @@ package unbbayes.learning;
 import java.awt.GraphicsEnvironment;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
@@ -58,6 +59,18 @@ public class ProbabilisticController extends LearningToolkit{
      */
     public ProbabilisticController(ArrayList<Node> variables,int[][] matrix,
                        int[] vector,long caseNumber, MainController controller, boolean compacted){
+    	this(variables, matrix, vector, caseNumber, controller, compacted, namesInFileOrder(variables));
+    }
+
+    /**
+     * As {@link #ProbabilisticController(ArrayList, int[][], int[], long, MainController, boolean)}, with the names
+     * of the columns as the file writes them, for the network's note {@link LearnedFromFileNote} (#3409): a variable
+     * read from a CSV file can have another name, {@code My_column} for {@code My column}.
+     *
+     * @param columns the columns that the variables were read from, in the file's order
+     */
+    ProbabilisticController(ArrayList<Node> variables, int[][] matrix, int[] vector, long caseNumber,
+    		MainController controller, boolean compacted, List<String> columns) {
         this.compacted = compacted;
         this.dataBase = matrix;
         this.vector = vector;
@@ -124,7 +137,19 @@ for2:       for (int j = 0; j < parentsLength; j++) {
         
         this.normalizeCPTs(net); // normalize the CPT of all nodes in the network
         
+        LearnedFromFileNote.write(net, columns); // last, when all arcs and tables are there (#3409)
         controller.showProbabilisticNetwork(net);
+    }
+
+    /** @return the variables' names in the order of their columns; the algorithm window can change the list's order */
+    static List<String> namesInFileOrder(List<Node> variables) {
+    	List<Node> inFileOrder = new ArrayList<Node>(variables);
+    	Collections.sort(inFileOrder, Comparator.comparingInt((Node node) -> ((LearningNode) node).getPos()));
+    	List<String> names = new ArrayList<String>();
+    	for (Node node : inFileOrder) {
+    		names.add(node.getName());
+    	}
+    	return names;
     }
 
     /**

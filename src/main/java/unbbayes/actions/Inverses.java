@@ -86,7 +86,8 @@ final class Inverses {
 	 */
 	private static boolean addTables(List<JSONObject> calls, List<Node> owners) {
 		for (Node owner : owners) {
-			if (StructureActions.hasTable(owner)) {
+			// a table that is calculated from a distribution follows by itself
+			if (StructureActions.hasTable(owner) && NumericNodes.part(owner) == null) {
 				JSONObject args = tableArgs(owner);
 				if (args == null) {
 					return false;
@@ -165,6 +166,9 @@ final class Inverses {
 	 * @return the {@code batch} arguments, or null if there is no exact inverse
 	 */
 	static JSONObject forRemoveNode(Node node) {
+		if (NumericNodes.part(node) != null) {
+			return null; // no action sets a distribution yet
+		}
 		List<JSONObject> calls = new ArrayList<JSONObject>();
 		JSONObject add = new JSONObject().put("name", node.getName())
 				.put("x", node.getPosition().getX()).put("y", node.getPosition().getY());

@@ -10,19 +10,27 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.ResourceBundle;
 import java.util.Set;
+import java.util.function.Predicate;
 
 import javax.swing.JOptionPane;
 
+import unbbayes.controller.mebn.MEBNController;
 import unbbayes.prs.Node;
 import unbbayes.prs.mebn.ContextNode;
 import unbbayes.prs.mebn.IMultiEntityNode;
+import unbbayes.prs.mebn.InputNode;
 import unbbayes.prs.mebn.MFrag;
 import unbbayes.prs.mebn.OrdinaryVariable;
+import unbbayes.prs.mebn.ResidentNode;
 import unbbayes.util.ResourceController;
 
 /**
  * The question before something is deleted that the formula of a context node names (#3245). Without a resident node, the model
  * can't be saved any more. Without a variable, the same can happen, or the formula is saved with a gap in its arguments.
+ * <p>
+ * A resident node loses the argument whose variable is deleted, and then every formula and input node that uses the node loses
+ * it too, also in other MFrags (#3323). The model can be saved, but it says something else, so this is asked as well. The same
+ * goes for an argument that is taken off the node in its panel (#3406).
  */
 public final class FormulaQuestion {
 
@@ -33,7 +41,8 @@ public final class FormulaQuestion {
 
 	/**
 	 * @param deleted nodes and MFrags of one model that are about to be deleted together. Anything else in it is ignored
-	 * @return the question, which has several lines; null when no formula that stays names one of them, so there is nothing to ask
+	 * @return the question, which has several lines; null when no formula that stays names one of them, and no formula or input
+	 *         node that stays loses an argument, so there is nothing to ask
 	 */
 	public static String about(Collection<?> deleted) {
 		Set<Object> gone = Collections.newSetFromMap(new IdentityHashMap<Object, Boolean>()); // nodes with one name are equal
@@ -44,6 +53,7 @@ public final class FormulaQuestion {
 				gone.addAll(any.getResidentNodeList());
 				gone.addAll(any.getOrdinaryVariableList());
 				gone.addAll(any.getContextNodeList());
+				gone.addAll(any.getInputNodeList());
 			} else if (element instanceof IMultiEntityNode || element instanceof OrdinaryVariable) {
 				any = element instanceof OrdinaryVariable ? ((OrdinaryVariable) element).getMFrag()
 						: ((IMultiEntityNode) element).getMFrag();
@@ -53,41 +63,108 @@ public final class FormulaQuestion {
 		if (any == null) {
 			return null;
 		}
+		List<MFrag> mfrags = any.getMultiEntityBayesianNetwork().getDomainMFragList();
+		Set<String> variables = new LinkedHashSet<String>();
+		Set<Object> shorter = Collections.newSetFromMap(new IdentityHashMap<Object, Boolean>()); // residents that lose an argument
+		Set<String> shorterNames = new LinkedHashSet<String>();
+		for (MFrag mfrag : mfrags) {
+			for (ResidentNode resident : mfrag.getResidentNodeList()) {
+				for (OrdinaryVariable argument : resident.getOrdinaryVariableList()) {
+					if (gone.contains(argument) && !gone.contains(resident)) {
+						variables.add(argument.getName());
+						shorter.add(resident);
+						shorterNames.add(resident.getName());
+					}
+				}
+			}
+		}
+		return question(mfrags, gone, variables, shorter, shorterNames);
+	}
+
+	/**
+	 * The variable itself stays (#3406).
+	 *
+	 * @return the question before one argument is taken off a resident node; null when no formula or input node uses the node
+	 */
+	public static String aboutArgument(ResidentNode resident, OrdinaryVariable argument) {
+		Set<Object> shorter = Collections.newSetFromMap(new IdentityHashMap<Object, Boolean>());
+		shorter.add(resident);
+		return question(resident.getMFrag().getMultiEntityBayesianNetwork().getDomainMFragList(), Collections.emptySet(),
+				Collections.singleton(argument.getName()), shorter, Collections.singleton(resident.getName()));
+	}
+
+	/** Takes the argument off the node, unless something else uses the node and the user says no. */
+	static void removeArgument(MEBNController controller, ResidentNode resident, OrdinaryVariable argument,
+			Predicate<String> confirm) {
+		String question = aboutArgument(resident, argument);
+		if (question == null || confirm.test(question)) {
+			controller.removeOrdinaryVariableInResident(resident, argument);
+		}
+	}
+
+	/** @param shorter the resident nodes that stay and lose one of the variables */
+	private static String question(List<MFrag> mfrags, Set<Object> gone, Set<String> variables, Set<Object> shorter,
+			Set<String> shorterNames) {
 		ResourceBundle words = ResourceController.newInstance().getBundle(
 				unbbayes.gui.mebn.resources.Resources.class.getName());
 		Set<String> named = new LinkedHashSet<String>();
 		List<String> lines = new ArrayList<String>();
-		for (MFrag mfrag : any.getMultiEntityBayesianNetwork().getDomainMFragList()) {
+		List<String> cut = new ArrayList<String>();
+		for (MFrag mfrag : mfrags) {
 			for (ContextNode context : mfrag.getContextNodeList()) {
 				if (gone.contains(context) || context.getFormulaTree() == null) {
 					continue;
 				}
 				boolean names = false;
+				boolean loses = false;
 				for (Node node : context.getFormulaTree().getNamedNodes()) {
 					if (gone.contains(node)) {
 						named.add(node.getName());
 						names = true;
 					}
+					loses |= shorter.contains(node);
 				}
-				if (names) {
-					lines.add(shorten(MessageFormat.format(words.getString("formulaOfContextNode"), context.getName(),
-							mfrag.getName(), context.getFormulaTree().getFormulaViewText())));
+				if (names || loses) {
+					(names ? lines : cut).add(line(words, context, mfrag, context.getFormulaTree().getFormulaViewText()));
+				}
+			}
+			for (InputNode input : mfrag.getInputNodeList()) {
+				if (!gone.contains(input) && shorter.contains(input.getInputInstanceOf())) {
+					cut.add(line(words, input, mfrag, input.getLabel()));
 				}
 			}
 		}
-		if (lines.isEmpty()) {
+		if (lines.isEmpty() && cut.isEmpty()) {
 			return null;
 		}
-		StringBuilder question = new StringBuilder(shorten(
-				MessageFormat.format(words.getString("deletedNodeInFormulas"), String.join(", ", named))));
+		StringBuilder question = new StringBuilder();
+		if (!cut.isEmpty()) {
+			append(question, words, MessageFormat.format(words.getString("deletedArgument"), String.join(", ", variables),
+					String.join(", ", shorterNames)), cut);
+		}
+		if (lines.isEmpty()) {
+			return question.append(words.getString("deleteAndShorten")).toString();
+		}
+		append(question, words, MessageFormat.format(words.getString("deletedNodeInFormulas"), String.join(", ", named)), lines);
+		return question.append(words.getString("deleteAndRepair")).toString();
+	}
+
+	private static String line(ResourceBundle words, Node node, MFrag mfrag, String text) {
+		return shorten(MessageFormat.format(words.getString("formulaOfContextNode"), node.getName(), mfrag.getName(), text));
+	}
+
+	/** Adds a title and its list, each line with its end. */
+	private static void append(StringBuilder question, ResourceBundle words, String title, List<String> lines) {
+		for (String line : title.split("\n")) {
+			question.append(shorten(line)).append('\n');
+		}
 		int shown = lines.size() > LONGEST_LIST ? LONGEST_LIST - 1 : lines.size();
 		for (String line : lines.subList(0, shown)) {
-			question.append('\n').append(line);
+			question.append(line).append('\n');
 		}
 		if (shown < lines.size()) {
-			question.append('\n').append(MessageFormat.format(words.getString("moreFormulas"), lines.size() - shown));
+			question.append(MessageFormat.format(words.getString("moreFormulas"), lines.size() - shown)).append('\n');
 		}
-		return question.append('\n').append(words.getString("deleteAndRepair")).toString();
 	}
 
 	/** A dialog doesn't wrap its lines. */

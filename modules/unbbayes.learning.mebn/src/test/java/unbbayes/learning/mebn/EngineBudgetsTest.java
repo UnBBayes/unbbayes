@@ -99,6 +99,7 @@ public class EngineBudgetsTest {
 		} catch (Exception e) {
 			assertEquals(e.toString(), Main.SSBN_TABLE_TOO_LARGE, e.getClass().getName());
 			assertTrue(Main.notBuiltReason(e), Main.notBuiltReason(e).contains("cell budget"));
+			assertEquals("TOO_LARGE", Main.notBuiltCode(e));
 		}
 	}
 }

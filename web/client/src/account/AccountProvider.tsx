@@ -1,11 +1,14 @@
 // Who is signed in, for the whole page (issue #1347, docs/design/web-sign-in-ux.md). With sign-in off the server's
 // /api/info has no `signIn`, nothing else is asked for and nothing here shows.
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
-import { ServiceError, fetchInfo } from '../api';
+import { ServiceError, editorUrl, fetchInfo, type ServiceInfo } from '../api';
 import type { Messages } from '../i18n';
+import { forgetExpired } from '../protocol/unsent';
 import { AccountError, fetchAccount, type Account, type GuestLimit, type Outcome } from './account';
+import { fetchClaimable, type Claimable } from './claim';
+import { KeepDialog } from './KeepDialog';
 import { SignInDialog, type DialogReason } from './SignInDialog';
 import './account.css';
 
@@ -33,6 +36,18 @@ export interface AccountContextValue {
   metLimit: (limit: GuestLimit | null | undefined) => boolean;
   /** As metLimit for a refused call, or counts down the wait after going too fast. False if it is neither. */
   refused: (error: unknown) => boolean;
+  /** What this browser made before the sign-in and the account can still keep (#1348). */
+  claimable: Claimable[];
+  /** Offers to keep them. */
+  openKeep: () => void;
+  /** This network moved to the account by its own banner (#1349). It is not offered any more. */
+  claimed: (id: string) => void;
+  /** Leaves this text for the page that is loaded next, and loads it: the network's, or this page again. */
+  goWith: (text: string, networkId?: string) => void;
+  /** The dates for networks from before accounts, if the operator set them. */
+  legacyLinks: ServiceInfo['legacyLinks'] | null;
+  /** Goes up each time networks moved to the account, so a list of them can be read again. */
+  keptTimes: number;
 }
 
 const nothing: AccountContextValue = {
@@ -44,7 +59,26 @@ const nothing: AccountContextValue = {
   explain: () => undefined,
   metLimit: () => false,
   refused: () => false,
+  claimable: [],
+  openKeep: () => undefined,
+  claimed: () => undefined,
+  goWith: () => undefined,
+  legacyLinks: null,
+  keptTimes: 0,
 };
+
+/** What the page before this one left to say. */
+const LEFT_NOTICE = 'unbbayes.notice';
+
+function takeLeftNotice(): string | null {
+  try {
+    const text = sessionStorage.getItem(LEFT_NOTICE);
+    sessionStorage.removeItem(LEFT_NOTICE);
+    return text;
+  } catch {
+    return null;
+  }
+}
 
 const AccountContext = createContext<AccountContextValue>(nothing);
 
@@ -60,15 +94,33 @@ export interface AccountProviderProps {
   fetcher?: typeof fetch;
   /** What this page came back with from a provider (readOutcome), read once when the page starts. */
   outcome?: Outcome | null;
+  /** Loads the page again, for the open network that just became the account's; tests replace it. */
+  reload?: () => void;
+  /** Loads another network's page; tests replace it. */
+  go?: (networkId: string) => void;
   children: ReactNode;
 }
 
-export function AccountProvider({ messages, fetcher = fetch, outcome = null, children }: AccountProviderProps) {
+export function AccountProvider({
+  messages,
+  fetcher = fetch,
+  outcome = null,
+  reload = () => location.reload(),
+  go = (id) => location.assign(editorUrl(id)),
+  children,
+}: AccountProviderProps) {
   const words = messages.account;
   const [state, setState] = useState<SignInState>('unknown');
   const [account, setAccount] = useState<Account | null>(null);
   const [dialog, setDialog] = useState<DialogReason | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
+  const [claimable, setClaimable] = useState<Claimable[]>([]);
+  /** The networks the dialog that offers to keep them is open for. */
+  const [keeping, setKeeping] = useState<Claimable[] | null>(null);
+  const [keptTimes, setKeptTimes] = useState(0);
+  const [legacyLinks, setLegacyLinks] = useState<ServiceInfo['legacyLinks'] | null>(null);
+  /** The network this page has open was kept: it opens once the dialog is closed. */
+  const openKept = useRef(false);
 
   const refresh = useCallback(async () => {
     try {
@@ -80,17 +132,17 @@ export function AccountProvider({ messages, fetcher = fetch, outcome = null, chi
     }
   }, [fetcher]);
 
+  useEffect(() => forgetExpired(), []);
+
   useEffect(() => {
     let current = true;
     void (async () => {
-      const on = await fetchInfo(fetcher).then(
-        (info) => info.signIn === true,
-        () => false,
-      );
+      const info = await fetchInfo(fetcher).catch(() => null);
       if (!current) {
         return;
       }
-      if (!on) {
+      setLegacyLinks(info?.legacyLinks ?? null);
+      if (info?.signIn !== true) {
         setState('off');
         return;
       }
@@ -99,6 +151,22 @@ export function AccountProvider({ messages, fetcher = fetch, outcome = null, chi
         return;
       }
       setState('on');
+      const left = takeLeftNotice();
+      if (left) {
+        setNotice({ text: left });
+      }
+      if (now?.signedIn) {
+        // not worth a message if it fails: the next page asks again
+        void fetchClaimable(fetcher).then(
+          (networks) => {
+            if (current) {
+              setClaimable(networks);
+              setKeeping(outcome?.kind === 'done' && networks.length > 0 ? networks : null);
+            }
+          },
+          () => undefined,
+        );
+      }
       if (!outcome) {
         return;
       }
@@ -168,6 +236,27 @@ export function AccountProvider({ messages, fetcher = fetch, outcome = null, chi
       notify: setNotice,
       metLimit,
       refused,
+      // after a sign-out in this page they are a guest's again
+      claimable: account?.signedIn ? claimable : [],
+      openKeep: () => setKeeping(claimable),
+      claimed: (id) => {
+        setClaimable((networks) => networks.filter((n) => n.id !== id));
+        setKeptTimes((n) => n + 1);
+      },
+      goWith: (text, networkId) => {
+        try {
+          sessionStorage.setItem(LEFT_NOTICE, text);
+        } catch {
+          // storage off: the network opens without the message
+        }
+        if (networkId) {
+          go(networkId);
+        } else {
+          reload();
+        }
+      },
+      legacyLinks,
+      keptTimes,
       explain: (error) => {
         if (error instanceof AccountError && error.code === 'recent_sign_in_required') {
           setDialog({ kind: 'again' });
@@ -179,14 +268,54 @@ export function AccountProvider({ messages, fetcher = fetch, outcome = null, chi
         }
       },
     }),
-    [state, account, refresh, words, metLimit, refused],
+    // go and reload are new functions on every render
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [state, account, refresh, words, metLimit, refused, claimable, keptTimes, legacyLinks],
   );
+
+  const closeKeep = () => {
+    setKeeping(null);
+    // the editor was refused it, as the network was a guest's; now it opens
+    if (openKept.current) {
+      openKept.current = false;
+      reload();
+    }
+  };
+
+  const kept = (ids: string[], all: boolean) => {
+    const left = (networks: Claimable[]) => networks.filter((n) => !ids.includes(n.id));
+    setClaimable(left);
+    setKeeping((shown) => shown && left(shown));
+    if (ids.length > 0) {
+      setKeptTimes((n) => n + 1);
+      openKept.current ||= ids.includes(new URLSearchParams(location.search).get('network') ?? '');
+      if (all) {
+        setNotice({ text: words.kept(ids.length) });
+      }
+    }
+    if (all) {
+      closeKeep();
+    }
+  };
 
   return (
     <AccountContext.Provider value={value}>
       {children}
       {state === 'on' && dialog && (
         <SignInDialog messages={messages} account={account} reason={dialog} refresh={refresh} onClose={() => setDialog(null)} />
+      )}
+      {state === 'on' && keeping && account?.signedIn && !dialog && (
+        <KeepDialog
+          messages={messages}
+          networks={keeping}
+          fetcher={fetcher}
+          onKept={kept}
+          onSignedOut={(error) => {
+            setKeeping(null);
+            value.explain(error);
+          }}
+          onClose={closeKeep}
+        />
       )}
       {/* the region is there before its text, so a screen reader reads the text when it comes */}
       {state === 'on' && (

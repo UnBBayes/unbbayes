@@ -352,9 +352,10 @@ public class EditorPluginsTest {
 			assertTrue("above the button", inspector.indexOf(panel) < inspector.size() - 1);
 		});
 		on(() -> {
-			assertFalse("no knowledge base yet, and showing the button makes none", find("knowledgeBase").isEnabled());
-			assertNull(((AbstractButton) find("knowledgeBase")).getIcon());
-			assertNull(editor.getController().getModelController().getKnowledgeBaseInUse());
+			assertEquals("Knowledge base: empty", ((AbstractButton) find("knowledgeBase")).getText());
+			editor.knowledgeBaseMenu();
+			assertNull("showing the button and its menu makes no knowledge base",
+					editor.getController().getModelController().getKnowledgeBaseInUse());
 			editor.getController().getModelController().getKnowledgeBase();
 			JPopupMenu menu = editor.knowledgeBaseMenu();
 			AbstractButton button = (AbstractButton) find("knowledgeBase");
@@ -365,7 +366,8 @@ public class EditorPluginsTest {
 			JLabel detail = (JLabel) menu.getComponent(1);
 			assertEquals("at localhost", detail.getText());
 			assertTrue("it is there to be read", detail.isEnabled());
-			assertEquals("<html>Test: connected\nat localhost", menu.getAccessibleContext().getAccessibleDescription());
+			assertEquals("the plug-in's lines come first", "<html>Test: connected\nat localhost\n16 entities, no observations",
+					menu.getAccessibleContext().getAccessibleDescription());
 		});
 	}
 
@@ -636,6 +638,8 @@ public class EditorPluginsTest {
 		on(() -> {
 			click(ID + ".side");
 			for (double zoom : new double[] {1, 2, 0.5}) {
+				editor.getController().insertDomainMFrag(); // an empty one, where no node is in the way
+				editor.getCanvas().resetGraph();
 				editor.getCanvas().setZoom(zoom);
 				String name = "at" + (int) (zoom * 100);
 				assertTrue(editor.drop(new StringSelection(name), new Point(200, 100)));

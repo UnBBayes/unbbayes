@@ -336,6 +336,62 @@ made in one call with `create_network` is already arranged this way.
     `McpTutorialLayoutStepTest` runs the calls above, checks the three layers and the undo, in English and in
     Portuguese.
 
+## 11. Learn from data
+
+This step needs MCP 1.4.0 or later, with UnBBayes Learning, which its downloads include. So far you gave every number. With
+a table of past cases, UnBBayes can learn them, and the arcs too. Download
+[trains.csv](../assets/mcp-tutorial/learning/trains.csv) into your networks folder: 1,000 made-up mornings, one per line,
+each saying if it snowed, if the train was late and if a meeting was missed. The question:
+
+> Use UnBBayes. Learn a network from trains.csv. Snow comes first, then the train, then the meeting. I missed a meeting:
+> how likely is it that it snowed?
+
+The calls:
+
+```text
+[tool] new_network {"name": "Trains"}
+[tool] load_data {"path": "trains.csv", "name": "trains"}
+[tool] learn_network {"data": "trains", "order": ["Snow", "TrainLate", "MeetingMissed"], "name": "Trains"}
+[tool] query {"targets": ["Snow"], "evidence": {"MeetingMissed": "yes"}}
+```
+
+`learn_network` finds two arcs, Snow → TrainLate → MeetingMissed, and `query` answers "P(Snow | MeetingMissed = yes) = no
+0.484688, yes 0.515312". It snowed on 20% of the mornings, so a missed meeting makes snow much more likely: 52%.
+
+- **You give the order.** Data shows that two things go together, not which one causes the other. `order` says what comes
+  first, so no arc goes back in time. Without it, check the direction of every arc.
+- **It takes at most 120 seconds** (`--learn-timeout-seconds`). If the search runs out of time, you get the best network it
+  had found, and the answer says so (`stopped_early`).
+- **The data stays on your computer, but the assistant sees the answers.** They list each column's name and values, not the
+  rows. The first line of the file must name the columns.
+
+### Keep your own network, and learn only its numbers
+
+`fit_cpts` keeps the arcs and learns the tables. Its `prior_weight` says how many cases your current numbers are worth. Try
+it with a wrong number: a 50% chance of snow, when the data says 20%.
+
+```text
+[tool] set_cpt {"node": "Snow", "probabilities": [0.5, 0.5], "source": "user"}
+[tool] fit_cpts {"data": "trains", "prior_weight": 100}
+[tool] get_cpt {"node": "Snow"}
+[tool] undo {}
+[tool] fit_cpts {"data": "trains", "prior_weight": 10000}
+[tool] get_cpt {"node": "Snow"}
+```
+
+| `prior_weight` | P(Snow = yes) after `fit_cpts` |
+|---|---|
+| 0 (the default): the data decides | 0.2006 |
+| 100: your number counts as 100 mornings | 0.2273 |
+| 10,000: your number counts as 10,000 mornings | 0.4727 |
+
+So a high weight on a wrong number makes the result worse: with 10,000, a thousand mornings barely move it. Leave it at 0
+unless you trust the numbers you have, and then choose it by how many cases they rest on.
+
+!!! success "Checked by a test"
+    `LearningIT` runs the calls above with the published Learning plug-in and compares the numbers, in English and in
+    Portuguese.
+
 ## Where to go next
 
 - The [user guide](../user-guide/mcp.md): every group of tools with an example, the settings, the limits and

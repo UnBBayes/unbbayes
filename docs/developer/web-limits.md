@@ -2,7 +2,7 @@
 
 Without sign-in (the default), run it on your own computer, or on a private network you trust; the jar and the
 compose file listen on `127.0.0.1` only. The exception is the public copy (**Try it online** in the
-[user guide](../user-guide/web-editor.md)), which runs with `allow-remote`, deleting turned off and
+[user guide](../user-guide/web-editor.md)), which runs with `allow-remote`, deleting turned off until it has sign-in and
 these limits. Anyone who can reach a server can read, change and delete every network, so the server also protects itself from
 one client using it up: every limit below is a property, with the default shown, and `0` or less is
 refused at start. Set them in `application.properties`, as `--unbbayes.web.limits.<name>=<value>`, or
@@ -38,6 +38,7 @@ as a guest, within smaller limits. Each one is a property too, checked by the se
 | `guest.edits-per-second` / `guest.edit-burst` | 5 / 20 | `busy` with `rate_limited` and `retryAfterMs`, as for everybody |
 | `guest.kept-for` | `P7D` (7 days) | a guest's network is deleted this long after its last edit or restore (checked once an hour). It can be restored until the purge, `unbbayes.web.delete.retention` later |
 | `user.networks` | 200 | an account that has this many: `507 network_limit` |
+| `sign-ins-per-minute` | 10 | sign-ins started per address, so people behind one address share it: back to the page with "Too many sign-ins", or `429` with `Retry-After` for a script |
 
 `guestLimit` is in `details` over REST, and in `error` over the WebSocket. An account otherwise has the server's own limits:
 `unbbayes.web.max-nodes`, `compile-cells` and the upload size.
@@ -56,6 +57,9 @@ opens a link without signing in gets the cookie `__Host-ubb_grant`, which lasts 
 opening the link again starts the 90 days again. One link can be open in 1000 browsers; the next one gets `400 not_allowed`,
 and needs a new link. A guest's limits don't apply on a network somebody shared with them.
 
+**Members.** A network can have 200 members, the accounts that opened a share link and joined; one more answers `400
+not_allowed`, and the link still opens the network for them.
+
 **API tokens.** An account can have 20 that work at a time (`409 too_many_tokens`), each for a year at most. What a script does with one
 counts towards the account's own rates and its 200 networks, together with its browsers.
 
@@ -72,9 +76,10 @@ network, because it could not come back to it.
 Networks that exist when a server turns sign-in on belong to no account (#1349). Anyone with the link can still open and
 edit them for a grace period of 90 days, and nobody loses one during it.
 
-**If you made one:** sign in and claim it, with the browser that made it or with its owner token
-(`POST /api/v1/networks/{id}/claim`, the token in `X-Owner-Token`). It is then yours alone, and its link stops working for
-others. If you only have the link, export the network and import the file into your account before the end date.
+**If you made one:** open it in the browser that made it, sign in and choose `Claim it` in the banner above the canvas. Over
+the API, claim it with its owner token (`POST /api/v1/networks/{id}/claim`, the token in `X-Owner-Token`). It is then yours
+alone, and its link stops working for others. If you only have the link, sign in and choose `Save a copy to my account`
+before the end date. The copy has no evidence.
 
 **When it ends.** Over REST, every answer about such a network says so, except to the claim call itself: `Sunset` has the moment its link stops working,
 and `Deprecation` when the grace period began. After it:

@@ -11,10 +11,11 @@ from __future__ import annotations
 
 import json
 import signal
+import subprocess
 import sys
 import threading
 import time
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
 from pathlib import Path
 from typing import TextIO
@@ -115,16 +116,67 @@ def cancellable() -> Iterator[None]:
     if threading.current_thread() is not threading.main_thread():
         yield
         return
-    signals = (signal.SIGINT, signal.SIGTERM)
-
-    def stop(signum, frame):
-        for s in signals:
-            signal.signal(s, signal.SIG_IGN)
-        raise Cancelled
-
-    before = {s: signal.signal(s, stop) for s in signals}
+    global _cancel
+    outer, _cancel = _cancel, _Cancel()
+    before = {s: signal.signal(s, _cancel.asked) for s in _SIGNALS}
     try:
         yield
     finally:
         for s, handler in before.items():
             signal.signal(s, handler if handler is not None else signal.SIG_DFL)
+        _cancel = outer
+
+
+_SIGNALS = (signal.SIGINT, signal.SIGTERM)
+
+
+class _Cancel:
+    """What a :func:`cancellable` block does with a signal: stop at once, or note it while :meth:`later` is on."""
+
+    def __init__(self):
+        self._later = self._noted = False
+
+    def asked(self, signum=None, frame=None) -> None:
+        if self._later:
+            self._noted = True
+            return
+        for s in _SIGNALS:
+            signal.signal(s, signal.SIG_IGN)
+        raise Cancelled
+
+    @contextmanager
+    def later(self) -> Iterator[None]:
+        """A signal inside raises :class:`Cancelled` at the end, not in the middle."""
+        self._later = True
+        try:
+            yield
+        finally:
+            self._later = False
+            if self._noted:
+                self._noted = False
+                self.asked()
+
+
+_cancel: _Cancel | None = None  # of the block that the main thread is in
+
+
+def run_program(cmd: Sequence[str], timeout: float | None = None, **kwargs) -> subprocess.CompletedProcess:
+    """``subprocess.run(cmd, check=False)`` that a cancel can't leave running (#3416). ``subprocess.run`` stops the program
+    only once ``Popen`` has returned: a signal just before that raises :class:`Cancelled` while the program runs already and
+    nobody holds it. Every program started inside :func:`cancellable` is started with this. Elsewhere it is ``subprocess.run``."""
+    cancel = _cancel
+    if cancel is None or threading.current_thread() is not threading.main_thread():
+        return subprocess.run(cmd, timeout=timeout, check=False, **kwargs)
+    if kwargs.pop("capture_output", False):
+        kwargs |= {"stdout": subprocess.PIPE, "stderr": subprocess.PIPE}
+    process = None
+    try:
+        with cancel.later():
+            process = subprocess.Popen(cmd, **kwargs)
+        out, err = process.communicate(timeout=timeout)
+    except BaseException:
+        if process is not None:
+            with cancel.later(), process:  # which closes its pipes and waits for its end
+                process.kill()
+        raise
+    return subprocess.CompletedProcess(cmd, process.returncode, out, err)

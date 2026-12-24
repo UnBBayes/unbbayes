@@ -96,7 +96,7 @@ issue #525). Phase 1, the service, is tracked in #715.
 
     | | made before accounts (`legacy`) | made by a guest (`guest`) | made by a signed-in person (`private`) |
     |---|---|---|---|
-    | open, query, export, edit | anyone with its id | the browser that made it, in the editor only | its owner; whoever opened one of its share links (editing: a link for editors) |
+    | open, query, export, edit | anyone with its id | the browser that made it, in the editor only | its owner; its members, and whoever opened one of its share links (editing: editors, and a link for editors) |
     | rename, delete, restore | whoever sends its `X-Owner-Token` | the same browser, with no token | its owner, with no token |
     | share | nobody: claim it first | nobody | its owner |
 
@@ -118,6 +118,16 @@ issue #525). Phase 1, the service, is tracked in #715.
     `GET` on the same address lists the links and `DELETE .../share-links/{link}` revokes one, which closes the editors it
     had opened at once (4403). A link that reaches its `expiresAt` closes them within a minute. The editor has no screen
     for this yet.
+
+    **Members** (#1349, `unbbayes.web.access.NetworkMembers`). Someone who opened a link while signed in can join with `POST
+    /api/v1/networks/{id}/members`. The network is then theirs to open, with the link's role, also when the link is revoked.
+    The owner lists the members with `GET` on that address, and changes a role (`PATCH .../members/{member}`) or removes one
+    (`DELETE`). An open editor follows at once: with a new role it connects again (1013), and without access it closes
+    (4403). **Neither revokes a link they still have:** with it
+    they can join again, with the link's role, so revoke that first.
+    `GET /api/v1/networks` lists the networks one owns and has joined, the latter with a `role`; `?scope=mine` or `shared`
+    asks for one of the two. With `?deleted=true` one's own deleted networks that can still be restored come after them, each
+    with `deletedAt` and `restorableUntil`; a guest gets theirs too, on `/api/networks` (#3434).
 
     **API tokens** (#1352, `unbbayes.web.auth.ApiTokens`). A signed-in person makes them at `/account/tokens`, and a script
     sends one as `Authorization: Bearer ubb_pat_...` to `/api/v1`, and nowhere else. It acts as that person: `read` opens,
@@ -172,7 +182,7 @@ issue #525). Phase 1, the service, is tracked in #715.
     | `GET /api/networks/{id}[?version=v]` | read it (as `describe_network`), now or at version `v` |
     | `POST /api/networks/{id}/query[?version=v]` `{"targets": [...], "evidence": {...}}` | posteriors |
     | `GET /api/networks/{id}/export?format=net\|net.gz\|xml\|dne` | download it; `X-Network-Version` says which version |
-    | `DELETE /api/networks/{id}` (header `X-Owner-Token`) | delete it: `204`; `403 not_owner` without the token that creating or importing it returned (`ownerToken`, shown once), `403 example_copy` for an example's unedited copy, `410` if deleted already, `404` if unknown. Open editors are closed with code 4410. The delete is soft: see restore (#1261, #1283). `unbbayes.web.allow-delete=false` turns deleting off (`403 deletes_disabled`); deletes are rate-limited per client like creations (`429`) |
+    | `DELETE /api/networks/{id}` (header `X-Owner-Token`) | delete it: `204`; `403 not_owner` without the token that creating or importing it returned (`ownerToken`, shown once), `403 example_copy` for an example's unedited copy, `410` if deleted already, `404` if unknown. Open editors are closed with code 4410. The delete is soft: see restore (#1261, #1283). `unbbayes.web.allow-delete=false` turns deleting off (`403 deletes_disabled`), and `with-sign-in` turns it on only together with sign-in, for a public server (#3434); deletes are rate-limited per client like creations (`429`) |
     | `POST /api/networks/{id}/restore` (header `X-Owner-Token`) | bring a deleted network back as it was, within `unbbayes.web.delete.retention` (default 7 days; then the purge removes it for good): `200`, `403 not_owner`, `409 not_deleted`, `404` once purged. A deleted network's other URLs answer `410 deleted_network` (#1283) |
   - `ws://host/ws/networks/{id}?since=v&author=a` is the editing protocol (with sign-in `on` the server sets the author and ignores `author`)
     (`unbbayes.web.editing.EditingHandler`): send `{type: "op", clientOpId, baseVersion, action,

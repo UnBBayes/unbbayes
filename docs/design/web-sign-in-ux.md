@@ -1,7 +1,7 @@
 # Web sign-in: the screens
 
 **Status:** In review — **Issues:** #1347 (sign-in), #1348 (guests and limits), #1349 (my networks,
-claiming), #1341 (privacy notice), #1352 (tokens page) — **Updated:** 2026-12-23
+claiming), #1341 (privacy notice), #1352 (tokens page) — **Updated:** 2026-12-24
 
 A UX spec by the Org · Product designer. The web login ADR ([web-login.md](web-login.md), #1346) decides
 the mechanics: providers, sessions, guest limits, roles and the privacy rules. This page decides
@@ -20,25 +20,31 @@ differ on behaviour, the ADR wins, and this page gets fixed.
   provider id; no e-mail, no password.
 
 **Self-hosted with `auth.mode=off`:** none of this UI renders. No button, no banner, no account
-menu. Today's editor exactly.
+menu, no cookie bar and no new footer. Today's editor and start page exactly, with today's note about what the site counts and stores.
 
 ## 1. Where sign-in lives: the top bar
 
 ```
  Guest
- ┌──────────────────────────────────────────────────────────────────────────────────┐
- │ ◈ UnBBayes  Asia ▾  · saved   [⌘K Search]   ↶ ↷   ◐  ?  ⇪ Export  ⤴ Share  [ Sign in ] │
- └──────────────────────────────────────────────────────────────────────────────────┘
+ ┌────────────────────────────────────────────────────────────────────────────────────────────────┐
+ │ ◈ UnBBayes  File ▾  Asia · saved  ↶ ↷  [⌘K Search]  Arrange ▾  Clear evidence  Export ▾  ◐ ?   │
+ │                                                                       ⤴ Share   [ Sign in ]    │
+ └────────────────────────────────────────────────────────────────────────────────────────────────┘
  Signed in
- │ …                                     ◐  ?  ⇪ Export  ⤴ Share  ( RC  Rommel ▾ )   │
+ │ …                                                                     ⤴ Share   ( RC  Rommel ▾ ) │
 ```
 
+**The bar keeps everything it has today; only `Share` and `Sign in` (or the account chip) are new,** at its right end. It is one line; the drawing
+breaks it to fit the page. In a narrow window `Share` is its icon, with the word as its name, and `Sign in` keeps its word.
+
+- **The network's name** stays the field it is: a click or F2 renames it. For someone who may not rename it (a member, a link's
+  holder, a network from before accounts without its key) it is plain text.
 - **Guest:** a `Sign in` button at the far right. It's a secondary button (outline, accent text),
   not the primary: the primary action on this page is the user's work.
 - **Signed in:** an account chip with an initials circle (no avatar is stored, ADR §7) and the
   display name, truncated at 16 characters. A click opens the account menu (§6).
 - **Share for a guest:** the button is there but opens the "Sign in to share" sheet (§4), so the
-  feature is discoverable.
+  feature is discoverable. For someone who isn't the owner, see §8.
 - **Keyboard:** the chip and the button are in the top bar's tab order. `Esc` closes the menu.
 
 ## 2. The sign-in dialog
@@ -75,12 +81,20 @@ menu. Today's editor exactly.
   - When a limit opened the dialog, it reads `Not now`.
 - **Return:** after the provider, the user lands back on the same page (the same-origin return
   path, ADR §1), with a toast: `Signed in as {name}.`
+  - **From a gallery model** (`/open?gallery=<id>`), the way back is the same address, on the licence step ([#3375](https://github.com/UnBBayes/unbbayes/issues/3375)). Until that is
+    built, the text before the click says `You'll come back to the start page. Open the model again there.`
 - **States:**
   - **Waiting:** after a click, the clicked button shows a spinner and both are disabled.
   - **Provider error or cancel:** back on the page, with an inline error in the reopened dialog:
     `Sign-in with {Provider} didn't finish. Try again, or use another provider.`
   - **Server error:** `We couldn't sign you in right now. Your work here is safe; try again in a
     minute.`
+  - **Too many sign-ins, or the page was open too long:** `Too many sign-ins were started from here. Wait a minute, then try again.` ·
+    `This page had been open for too long. Try again now.`
+  - **Signing in again** is asked before linking or unlinking a method (§9): `To change how you sign in, first sign in again. This keeps
+    someone else from changing it if you left a browser open.`
+  - **The server can't be reached:** the dialog stays, with `We couldn't reach the server. Check your connection and try again.` The same line
+    is used for every action on this page that needs the server (keep, claim, share, join, delete); nothing is changed until it answers.
 
 ## 3. Guests: the banner
 
@@ -91,13 +105,49 @@ menu. Today's editor exactly.
  └──────────────────────────────────────────────────────────────────────────────┘
 ```
 
-- **Where:** the home page, always. The editor, on a guest-owned network, as a 32 px strip under
-  the top bar.
+- **Where:** the home page, always. The editor, on a guest-owned network, as a strip under
+  the top bar. The strip is at least 32 px high and grows with its text. There it has shorter words:
+  `Guest: this network is deleted 7 days after your last edit. [Sign in to keep it] ✕`.
 - **Dismissing:** `✕` dismisses it for the browser session (session storage). It comes back on the
   next visit.
 - **Colours:** the info style, a muted surface with the accent icon. It isn't the warning colour:
   nothing is wrong.
 - **Count:** when the guest has networks, the home page adds `{n} of 3 networks used.`
+- **After the 7 days** the network stays in the guest's list for 7 more, as `Deleted on {date} · [Restore]`. Then it is gone.
+
+### One strip at a time
+
+Several strips can apply to one network. Only the first of these shows, because the editor has room for one:
+
+1. This network is from before you signed in (§5). It comes first because the server refuses such a network too, and *Keep it to open it* is the way out.
+2. The access has ended (§12).
+3. This network was made before accounts (§7).
+4. Somebody shared it with you (§8).
+5. The guest strip (above).
+
+The **cookie bar** (§11a) is at the bottom of the window. Toasts and the editor's status line stand above it, and dialogs lie over it. On a phone, 375 px wide:
+
+```
+ ┌───────────────────────────────┐
+ │ ◈  Asia · saved          ⤴  ⋯ │
+ ├───────────────────────────────┤
+ │ ⓘ Guest: this network is      │
+ │   deleted 7 days after your   │
+ │   last edit.                  │
+ │   [Sign in to keep it]      ✕ │
+ ├───────────────────────────────┤
+ │          (the canvas)         │
+ │  ┌─────────────────────────┐  │
+ │  │ Link copied.            │  │
+ │  └─────────────────────────┘  │
+ ├───────────────────────────────┤
+ │ UnBBayes uses only the cookies│
+ │ it needs to work…             │
+ │ [Privacy notice]       [ OK ] │
+ └───────────────────────────────┘
+```
+
+On a phone the dialogs of §2, §5 and §8 are full sheets that scroll, with their buttons at the end. In §8 `Revoke` and `Remove` stand under their row.
 
 ## 4. When a guest hits a limit (`401 login_required`)
 
@@ -107,49 +157,83 @@ that names the limit.
 | Trigger | First line of the dialog |
 |---|---|
 | A 4th network | `Guests can keep 3 networks at a time. Sign in for up to 200, or delete one first.` |
-| A 51st node | `Guest networks can have up to 50 nodes. Sign in to build up to 500.` |
+| A 51st node | `Guest networks can have up to 50 nodes. Sign in to build up to 1000.` |
 | A compile over 10⁶ cells | `This network is too large for a guest to compile (its tables would have over a million cells). Sign in to compile networks up to ten times larger.` |
-| An import over 256 KB | `Guests can import files up to 256 KB. Sign in to import up to 1 MB.` |
+| An import over 256 KB | `Guests can import files up to 256 KB. Sign in to import up to 5 MB.` |
 | Share | `Sign in to share this network with links and roles.` |
 | API tokens, MCP, the Assistant | `Sign in to use {feature}.` |
 
-- **The numbers are the server's** (#1348): the words above show the design's, and the editor fills in what
-  `GET /api/account` says, for example 1000 nodes and 5 MB for an account today.
+- **The numbers are the server's** (#1348): the words above show today's, and the editor fills in what
+  `GET /api/account` says.
 - **The work is never lost.** The action that failed is undone cleanly: the node isn't added, the
   file isn't imported. The user's network stays as it was.
 - **The 4th network:** the dialog also has a secondary button, `Open my networks`, so the guest can
   delete one.
 
+**When signing in doesn't help,** the sentence stands where the action failed, without the sign-in dialog:
+
+| Trigger | Words |
+|---|---|
+| No room left for guests' networks | `There is no room for more guest networks right now. Sign in, or try again later.` (this one has `[Sign in]`) |
+| The server is full, signed in | `This server has no room for more networks right now. Try again later.` |
+| A 201st network | `You have 200 networks, the most an account can have. Delete one first.` |
+| Too many nodes, signed in | `A network can have up to 1000 nodes here. UnBBayes for the desktop has no such limit.` |
+| Too large to compile, signed in | `This network is too large to calculate here: its tables would have over {n} cells. UnBBayes for the desktop may manage it.` |
+| A file over 5 MB | `Files can have up to 5 MB here.` |
+
+A deleted network that can still be restored doesn't count. Nobody is told to delete networks that they can't delete.
+
 **Rates (`429 rate_limited`):** a toast, not a dialog, for guests and users alike:
 `You're going a bit fast. Try again in {n} s.` The toast counts down. Edits are queued by the
-editor where the protocol allows; otherwise the op is rejected and undone.
+editor where the protocol allows; otherwise the op is rejected and undone. While edits wait for longer than 2 seconds ([#3339](https://github.com/UnBBayes/unbbayes/issues/3339)), *saved* in the top bar reads
+`Saving…`. No toast: nothing is asked of the user.
 
 ## 5. Right after the first sign-in: keep your networks (#1349)
 
 ```
- ┌────────────────────────────────────────────────┐
- │  Keep the networks you made here?              │
- │                                                │
- │  ☑ Asia                 edited 2 h ago         │
- │  ☑ Sprinkler            edited yesterday       │
- │  ☐ Untitled 3           edited 6 days ago      │
- │                                                │
- │  They move to your account and no longer       │
- │  expire after 7 days.                          │
- │                                                │
- │            [ Not now ]  [ Keep 2 networks ]    │
- └────────────────────────────────────────────────┘
+ ┌──────────────────────────────────────────────────────────┐
+ │  Keep the networks you made here?                        │
+ │                                                          │
+ │  ☑ Asia                 open now                         │
+ │  ☑ Sprinkler            edited yesterday                 │
+ │  ☐ Untitled 3           edited 6 days ago                │
+ │  ☐ Class example        open by link · edited 2 Dec 2026 │
+ │                                                          │
+ │  They move to your account, open wherever you sign in,   │
+ │  and no longer expire.                                   │
+ │                                                          │
+ │  "Open by link" networks become private: their present   │
+ │  link stops working for everyone else at once. You can   │
+ │  share them again with a new link.                       │
+ │                                                          │
+ │  Guest networks you don't keep are deleted 7 days after  │
+ │  their last edit. You can't open them while signed in.   │
+ │                                                          │
+ │  Only keep networks that are yours. Someone else may     │
+ │  have used this browser.                                 │
+ │                                                          │
+ │                    [ Not now ]  [ Keep 2 networks ]      │
+ └──────────────────────────────────────────────────────────┘
 ```
 
 - **Shown once** after a sign-in when the browser holds guest networks or owner tokens (ADR §3,
   "Claiming").
-  - Every row is checked by default, except unnamed networks with fewer than 2 nodes.
+  - Every guest network is checked by default, except unnamed networks with fewer than 2 nodes. The one that was open when the user signed in comes first, as `open now`.
+  - **A network from before accounts** (§7) is marked `open by link` and is **not** checked, because keeping it closes the link that a class or a colleague may be using. The
+    sentence about links shows only when there is such a row, and the one about 7 days only when there is a guest network.
   - The primary button counts the checked rows.
-- **`Not now`:** the networks stay as guest networks. The home page shows a strip:
-  `{n} networks from before you signed in. Keep them →`.
+- **`Not now`:** the networks stay as guest networks. The home page shows a strip until none is left:
+  `{n} networks from before you signed in. [Keep…]`. When there is a guest network among them, it adds `Guest networks are deleted 7 days after their last edit.` In the editor, such a network shows
+  `This network is from before you signed in. Keep it to open it with your account.` with `[Keep…]`. If that fails, the strip stays, with the reason and `[Try again]`.
+- **Signing in from `Share`:** after `Keep`, the Share dialog of the open network opens.
 - **Result:**
   - a toast, `Kept 2 networks. They're in My networks.`;
   - on a partial failure: `Kept 1 of 2. "Sprinkler" couldn't be moved: {reason}. Try again`.
+- **As built** (#1348): after a partial failure the dialog stays open with only the networks that didn't move. "Fewer than
+  2 nodes" is taken from the number of edits. Someone who signed in from inside a guest network's editor and chose
+  `Not now` reads there "This network is from before you signed in. Keep it to open it with your account." instead of §12's
+  "You no longer have access to this network."; once kept, it opens. Of the networks from before accounts, those this
+  browser still lists are offered (its last 30); for older ones there is the banner (§7).
 
 ## 6. The account menu and the home page
 
@@ -170,80 +254,184 @@ editor where the protocol allows; otherwise the op is rejected and undone.
  └───────────────────────────┘
 ```
 
-**The home page** gets three tabs, by caller:
+**The home page** keeps its two cards and the area for a dropped file above the tabs, for everybody and on every tab. What goes wrong with a file is said there too, as today.
+
+```
+ [ + New network ]   [ Open a file… ▾ ]      or drop a file anywhere on this page
+ ─────────────────────────────────────────────────────────────────────────────────
+  My networks (3)    Shared with me (1)    Gallery              [ Search my networks ]
+
+  Asia                     edited 2 h ago                        [Share]  [Delete]
+  Sprinkler                edited yesterday                      [Share]  [Delete]
+  Lab model                made before accounts                    [Claim it]
+  Untitled 3               deleted 2 h ago, gone on 31 Dec 2026           [Restore]
+
+  Opened in this browser                                              [Clear list…]
+  Class example            opened 3 Dec 2026, by link
+ ─────────────────────────────────────────────────────────────────────────────────
+  Privacy · Cookies · Licence · Source · User guide            UnBBayes web 1.2.0
+```
 
 | Tab | Guest | Signed in |
 |---|---|---|
-| `My networks` | `This browser's networks` (up to 3), with the guest banner | owned networks, newest edit first, with search |
-| `Shared with me` | hidden | networks where the user is a member, with its role as a chip (`Viewer`, `Editor`) |
+| `My networks` | `This browser's networks`: up to 3 guest networks, with the guest banner, and the person's own from before accounts | owned networks, newest edit first, and those from before accounts that can still be claimed. The search covers all of them, not only the rows shown; `Show more` adds 50 |
+| `Shared with me` | hidden | networks where the user is a member, with the role as a chip (`Can view`, `Can edit`) and the owner's name. No `Delete` |
 | `Gallery` | the gallery, or the examples until web-1.3.0 | same |
 
+- **Delete** asks first: `Delete "Asia"? You can restore it for 7 days.` For a shared network it adds `The people you shared it with can't open it any more.` The row then shows `Restore` until the date. The
+  public copy has deleting turned off today, because without sign-in anybody could delete anything. It has to be on when sign-in goes live ([#1353](https://github.com/UnBBayes/unbbayes/issues/1353)): §4 tells guests to delete a network.
+- **Loading:** three grey rows. **Failed:** `We couldn't load your networks.` with `[Try again]`; the cards above keep working.
+- **Leaving a shared network** isn't in 1.2.0, because the server has no such call. `Shared with me` has room for it at the end of the row.
+
+**The person's own networks from before accounts** are those whose key this browser holds. They stand under *My networks*, for guests too, marked `made before accounts`, with `[Claim it]`, or `[Sign in to claim it]` for a guest (§7). They don't count towards the 3. Only this
+browser knows the key, so neither `Clear list…` nor the limit of 30 may remove them: without the entry, `Keep` no longer offers them, and they are deleted after the end date.
+
+**Opened in this browser** (under *My networks*, for guests and for signed-in people). It keeps today's list: the last 30 networks opened by a link that are neither the person's own, from before accounts or not, nor in *Shared with me*, newest first.
+
+- **It is kept in this browser only,** and hidden when it is empty. A line says so in the tooltip of its heading: `Only this browser knows this list.`
+- **`Clear list…`** asks `Clear this list? The networks stay. To open one again, you need its link.` with `[Clear]` and `[Cancel]`.
+- **On a shared computer:** a private network that was opened while signed in belongs to that sign-in. It is taken off the list, with its name, when the sign-in ends: with `Sign out`, with
+  `Sign out everywhere`, when the sign-in runs out, and when another account signs in. The page does this before it draws the list, so the next person never sees the name. Nothing is lost: signing out ends the access that the link gave, so the link has to be opened again anyway.
+- **The person's own networks and those in *Shared with me*** come from the server while they are signed in. Today's list in the browser stores the name of every network that is opened, so these must not be
+  written to it while signed in, or must go by the same rule.
+- **A network that the person keeps, claims or joins** leaves the browser's list at once. Its entry was written earlier, as a guest or before accounts, so without this its name would be there after signing out.
+- **What stays for the next person:** networks from before accounts that nobody has claimed, which anyone with the link can open, and private networks that a *guest* opened by link, whose access also stays in the browser. That is what `Clear list…` is for.
+- **A network that no longer opens** leaves the list when it is tried, after its message (§12).
+
 **Empty states:**
-- **My networks, signed in:** `No networks yet.` with `[New network]`, `[Open a file]` and
-  `[Browse the gallery]`.
+- **My networks, signed in:** `No networks yet.` and `[Browse the gallery]`, under the two cards.
 - **Shared with me:** `Nothing shared with you yet. When someone shares a network, open its link
   and choose Join.`
 
 ## 7. Networks made before accounts (`legacy`, 90-day grace)
 
-A banner on each legacy network, under the top bar:
+A banner on each network from before accounts, under the top bar. What it says depends on who looks:
 
-```
- ⓘ This network was made before accounts. Anyone with its link can open and edit it until
-   {date}. [Sign in to claim it]   (signed in: [Claim it] · [Save a copy to my account])
-```
+| Who | Words |
+|---|---|
+| Has its key in this browser, as a guest | `This network was made before accounts. Anyone with its link can open and edit it until {date}. [Sign in to claim it]` |
+| Has its key, signed in | The same, with `[Claim it]` |
+| Has only the link, as a guest | The same, with `[Sign in to save a copy]` |
+| Has only the link, signed in | The same, with `[Save a copy to my account]` |
+| The server has set no end date | Without *until {date}* |
+| After the end date, with its key | `This network's link stopped working on {date}. Claim it by {date} to keep it.` with `[Claim it]` or `[Sign in to claim it]` |
+| After the claim-by date, with its key | Only `This network's link stopped working on {date}.`, with the same button: until it is removed for good a claim can still work, but no date is sure |
+| After the end date, without its key | The network doesn't open (§12) |
 
 - **The info style** until the last 14 days. Then it uses the warning colour (`#C2410C` /
   `#FB923C`) and reads
   `This network stops being reachable by its link on {date}. Claim it or save a copy to keep it.`
-- **Claim:** shown only to a caller who can claim (the owner-token holder, ADR §5). Everyone else
-  sees `Save a copy to my account`.
+- **`Claim it` asks first:** `Claim "Asia"? It becomes private, and its present link stops working for everyone else now. You can share it again with a new link.` with
+  `[Claim it]` and `[Cancel]`. Afterwards a toast: `"Asia" is yours now. Only you can open it.` with `[Share]`.
+- **`Save a copy to my account`** makes a new private network, opens it, and says `This is your copy, without the evidence. The original hasn't changed.`
+- **A network made over the API or in another browser** is claimed over the API with its key. The guide says how; there is no screen for it.
 - **Dates:** absolute, in the user's locale (`14 March 2027`), never "in 90 days".
 
-## 8. Sharing (signed-in owners)
+## 8. Sharing
+
+**The owner's dialog:**
 
 ```
- ┌───────────────────────────────────────────────────┐
- │  Share "Asia"                                  ✕  │
- │                                                   │
- │  Links                                            │
- │   Can view   web.unbbayes.org/n/…  [Copy] [Revoke]  │
- │   [ + New link   ( Can view ▾ ) ]                 │
- │                                                   │
- │  People                                           │
- │   Rommel (you)                 Owner              │
- │   Ana                          Editor ▾  [Remove] │
- │                                                   │
- │  Anyone with a link can open the network without  │
- │  signing in. Revoking a link closes it for them   │
- │  at once. People who chose Join stay members.     │
- └───────────────────────────────────────────────────┘
+ ┌──────────────────────────────────────────────────────────────┐
+ │  Share "Asia"                                             ✕  │
+ │                                                              │
+ │  Links                                                       │
+ │   [ + New link ]  ( Can view ▾ )  ends ( Never ▾ )           │
+ │   ┌ Copy this link now. You won't see it again. ───────────┐ │
+ │   │ [ https://web.unbbayes.org/n/…              ]   [Copy] │ │
+ │   └────────────────────────────────────────────────────────┘ │
+ │   Can view · made 24 Dec 2026, 14:05 · no end date  [Revoke] │
+ │   Can edit · made 20 Dec 2026, 09:12 · until 20 Jan 2027     │
+ │                                                     [Revoke] │
+ │   Lost a link? Revoke it and make a new one.                 │
+ │                                                              │
+ │  People                                                      │
+ │   Rommel (you)                    Owner                      │
+ │   Ana (GitHub) · joined 20 Dec 2026   Can edit ▾    [Remove] │
+ │                                                              │
+ │  Anyone with a link can view or edit the network, as the     │
+ │  link says, without signing in.                              │
+ └──────────────────────────────────────────────────────────────┘
 ```
 
-- **Copy:** the full link goes to the clipboard, with a toast: `Link copied. Anyone with it can
-  {view/edit}.`
-- **Opening someone else's link, signed in:** a strip, `{Owner} shared this network with you as
-  {role}. [Join] to find it in Shared with me.` Membership happens only by that click (ADR §5).
-- **Revoke and Remove:** each asks first with a confirm popover.
-  `Revoke this link? Everyone using it loses access now.`
-- **Opening a link, not signed in** (the link-grant cookie, ADR §5): the network opens without a
-  sign-in step. A strip says `{Owner} shared this network. You can {view/edit} it without signing in.
-  [Sign in] to keep it in Shared with me.` The strip has no `✕`, because it explains the access.
-  Guest limits don't apply to the shared network: it is the owner's.
-- **Roles don't expire in 1.2.0.** A member keeps their role until the owner removes them, and a link
-  works until it is revoked or its optional expiry passes. Role expiry is open in the ADR and not in
-  this release.
-- **Viewers:** the editor is read-only. The tool rail is disabled, with the tooltip
-  `You can view this network. Ask the owner for edit access.`
+**Links**
+
+- **A link is shown once,** because the server keeps only a fingerprint of it ([#1349](https://github.com/UnBBayes/unbbayes/issues/1349)). The new link stands above the list, with the focus on **Copy**, until the
+  dialog closes or another link is made. Older rows have no **Copy**. They have the time, because two links may be made on one day.
+- **Ends:** `Never`, `7 days`, `30 days`, `90 days` or `Pick a date…`. The row says `no end date` or `until {date}`, with the year. A link that has ended leaves the list.
+- **`Lost a link?`** shows only when there is an older link.
+- **Copy:** a toast, `Link copied. Anyone with it can {view/edit} the network.` If the browser refuses: `The browser didn't allow copying. Select the link and copy it yourself.`
+- **The most a network can have:** `This network has 20 links, the most it can have. Revoke one first.`
+- **Revoke** asks first: `Revoke this link? It stops working now, for everyone who opened it. People who joined stay under People: remove them there.`
+
+**People**
+
+- **A name can be changed by its owner,** so the sign-in provider stands beside it, and for two alike `Another person here has the same name.` A long name is cut, with the whole of it as its tooltip and its name for screen readers.
+- **The role** is `Can view` or `Can edit`, the same words as on a link. Changing it counts at once.
+- **Remove,** when a link of this network still works: `Remove Ana? Ana can come back with a link that still works. To keep Ana out, revoke the links Ana may have first.` with `[Remove]` and `[Cancel]`.
+  When none works: `Remove Ana? Ana can't open this network any more.` When someone is changed to `Can view` and an edit link still works, a line stands under the row: `Ana can edit again with an edit link that still works. Revoke it first.`
+- **Somebody who was removed and opens a link that works** can join again, and is listed with the new date. The login ADR has no list of blocked people, so revoking the links is the only way to keep somebody out, and the words say so.
+- **The most a network can have** is 200 people. The person who joins reads `This network has 200 members, the most it can have. The link still opens it.`
+
+**Who can't share**
+
+| Who | What `Share` does |
+|---|---|
+| A guest, on their own network | The sign-in dialog (§4) |
+| A member or a link's holder | The button is there, and opens one line: `Only the owner can share this network. Ask {Owner}.` The name is left out when the person isn't signed in |
+| The holder of the key of a network from before accounts | `Claim this network first to share it.` with `[Claim it]` or `[Sign in to claim it]` |
+| Anyone else on such a network | `Anyone with the address can open this network until {date}.` with `[Copy the address]`. Without *until {date}* when the server has set no end date |
+
+**Opening a link that works**
+
+- **Signed in:** a strip, `{Owner} ({Provider}) shared this network. You can {view/edit} it. [Join] to find it in Shared with me. {Owner} will see your name and that you sign in with {Provider}.` Someone who signs in with several providers reads all of them, `with Google and GitHub`, because the owner's list has them all. Membership happens only by
+  that click (ADR §5). Then a toast: `Added to Shared with me.` The strip doesn't show to the owner or to a member.
+- **Not signed in** (the link-grant cookie, ADR §5): the network opens without a sign-in step. `Someone shared this network with you. You can {view/edit} it without signing in. [Sign in] to add it to your account.` After signing in, the strip with `[Join]`
+  shows. Nobody is told the owner's name without signing in.
+- These strips have no `✕`, because they explain the access. Guest limits don't apply to a shared network: it is the owner's.
+- **How long it lasts:** a browser keeps the access for 90 days; opening the link again renews it. A member keeps the role until the owner removes them. Roles with an end date are open in the ADR and not in this release.
+
+**Opening a link that doesn't work:** a page of its own, without a canvas.
+
+```
+                     This link doesn't work
+
+   It may have been revoked, or its end date has passed. Ask the
+   person who sent it for a new one.
+
+                    [ Go to the start page ]
+```
+
+- The words are the same for a wrong, a revoked and an ended link, because the server doesn't say which. There is no `Sign in` here: it wouldn't help.
+- **Too many people at once** (the server allows 1,000 browsers for one link): `Too many people have this link open. Try again later, or ask for a new link.` with `[Try again]`.
+
+**What someone with `Can view` can do**
+
+| Works | Doesn't work |
+|---|---|
+| See the network, its beliefs with the owner's evidence, tables and descriptions | Change anything, evidence included, because evidence is part of the network that everybody sees |
+| Search, zoom, *Beliefs* or *Compact*, the panels | Rename, add, move, arrange, paste, delete, undo |
+| Analyses that change nothing, export and print | Share |
+
+- **A chip `View only`** stands beside the network's name, in the tab order. Its text, also for screen readers: `You can view this network, not change it. To try evidence, open a copy.` with **`[Open a copy]`**. The tools stay
+  visible with `aria-disabled` and the same reason, so the keyboard and a phone can reach it.
+- **A click on a state** of a belief bar is the first thing a student tries. It opens the chip's text beside the node instead of doing nothing.
+- **`Open a copy`** makes a network of the person's own, a guest network for a guest, and opens it: `This is your copy, without the evidence. The original hasn't changed.` An export leaves the evidence out, so the copy's numbers can differ from those on the screen before. The limits of §4 apply. It needs no new server call: it is today's export and import in one step.
+- **Later:** letting viewers set evidence that only they see would need its own work on the server. It isn't in 1.2.0.
+
+**When the role changes** while the network is open: a toast, `You can now edit this network.` or `You can now only view this network.` Edits that were not yet accepted are listed as in §12.
 
 ## 9. Account and sign-in page (`/account`)
+
+**Signed out, or when the sign-in ends here:** `Sign in to see your account.` or `You've been signed out. Sign in again to go on.`, with `[Sign in]`. The same on `/account/tokens`.
 
 Sections, top to bottom:
 
 1. **Name:** the display name, editable, 1–40 characters, with `Save`.
 2. **Sign-in methods:** each linked provider, with `Unlink`.
    - The last one can't be unlinked, and its button is disabled with a reason.
-   - `Link {provider}` for the others (a CSRF `POST`, ADR §1).
+   - `Link {provider}` for the others (a CSRF `POST`, ADR §1). Its outcomes: `You can now sign in with {Provider} too.` · `Linking {Provider} didn't finish. Nothing changed; you can try again.` ·
+     `That {Provider} account already opens another UnBBayes account, so it wasn't linked.` · `Another {Provider} account is already linked. Unlink it first to use this one.`
    - The line above: `Link a second method. If you lose access to one, the other still signs you
      in; we can't recover accounts any other way.`
 3. **Sessions:** what signing out ends and what it doesn't (the words are below), then the button
@@ -251,10 +439,14 @@ Sections, top to bottom:
 4. **Your data:** `Download my data` (JSON plus each network as `.net`).
 5. **Delete account,** at the bottom, as a danger button. It leads through three steps:
    - export (pre-ticked `Download my data first`);
-   - transfer ownership of each shared network (a picker per network, or `Delete it`);
-   - type your display name to confirm.
+   - each shared network: a picker with the people who can edit it, or `Delete it`. If nobody can edit it: `Nobody can take this over: only someone who can edit it can.` with `[Delete it]`, and the way out,
+     `Give someone "Can edit" in Share first`;
+   - type your display name to confirm. Upper and lower case and spaces around it don't matter.
 
-   The final line: `Your account is deleted now and purged in 7 days. This can't be undone.`
+   Above the last field: `This deletes your account and {n} networks. Share links and API tokens stop working now, and people you shared with can't open them any more. This can't be undone.`
+   With networks that go to somebody else: `{m} networks go to the people you chose.`
+
+   Below it: `The last copies on our server are removed after 7 days.` The privacy notice says how long the database's own backups last.
 
 **The words of Sessions** (#3335). Signing out ends no linked sign-in method and no API token, so scripts
 don't stop. Someone who presses the button because another person got in must know that, and must read it
@@ -287,6 +479,8 @@ sentence always shows, also for an account without tokens.
   o cole em um arquivo de notebook.` The Python client reads that variable; it has no
   `unbbayes.login()` yet (#3335).
 
+- **Revoke** asks first: `Revoke "Laptop"? Scripts that use it stop working now.` It is built without a question today.
+- **Built with these words too:** at most 20 tokens that work, `Choose what the token can do.`, an ended token in the list as `Expired {date}: it no longer works`, and `The browser didn't allow copying. Select the token and copy it yourself.`
 - **Empty state:** `No tokens. Create one to use UnBBayes from Python or scripts.`
 
 ## 11. Where the privacy notice is linked (#1341)
@@ -295,10 +489,15 @@ The notice is `/privacy`, and Rommel approves its text. It is linked from:
 
 - **The sign-in dialog:** the always-visible line (§2). This is the main place, the moment before
   any data is stored.
-- **The site footer,** on every page: `Privacy`, next to the licence and source links.
+- **The site footer,** on every page except the editor: `Privacy` and `Cookies`, next to the licence and source links and the version. The editor has no room for a footer; there the
+  same links are in its Help menu (`?`), and the version stays in the status line. Choosing the language ([#2056](https://github.com/UnBBayes/unbbayes/issues/2056)) gets its place in both.
 - **The account menu** (§6), and the top of `/account`.
-- **The guest banner's** "kept for 7 days" sentence: a `Learn more` link to the notice's section on
-  guests.
+- **The guest banner on the home page:** a `Learn more` link to the notice's section on
+  guests, after its text. The short strip in the editor has none.
+
+**What the notice says about a person:** the name, the provider's ID, and when the account was made and last used. The line in the sign-in dialog stays short.
+
+**On a server run by someone else** with sign-in on, the operator sets the address of their own notice, because this one names who runs the public copy.
 
 ## 11a. The cookie banner (Rommel, 2026-12-14: keep one; Google Analytics may come later)
 
@@ -312,10 +511,16 @@ it.
 ```
  ┌──────────────────────────────────────────────────────────────────────────────┐
  │ UnBBayes uses only the cookies it needs to work: to keep you signed in, keep │
- │ guest networks, and protect forms. No ads, no tracking.                      │
+ │ guest networks, and protect forms. No ads. Page views are counted without    │
+ │ cookies.                                                                     │
  │                                             [Privacy notice]   [ OK ]        │
  └──────────────────────────────────────────────────────────────────────────────┘
 ```
+
+The start page's present note goes away. What it says is in the bar, and in the notice: GoatCounter's count, the host's cookie, and what this browser keeps. *Page views are counted…* is left out on a server that doesn't count them.
+
+- **`OK`** closes the bar. It has no other way to close, and asks for nothing.
+- **For keyboards and screen readers:** a region named `Cookies`, first in the tab order. It doesn't take the focus by itself and never covers the element that has it: the page scrolls above it. After `OK` the focus goes to the top of the page.
 
 **When optional analytics are added** (a future release), the same bar becomes a consent choice:
 
@@ -327,8 +532,8 @@ it.
  └──────────────────────────────────────────────────────────────────────────────┘
 ```
 
-- **Equal weight.** `Reject optional` and `Accept all` are the same size and style. Closing the bar
-  without a choice means rejected.
+- **Equal weight.** `Reject optional` and `Accept all` are the same size and style. Until one of
+  them is chosen, everything optional counts as rejected.
 - **Nothing optional loads before consent.** The analytics script isn't requested until the user
   accepts. Rejecting sets no analytics cookie.
 - **`Cookie settings`:** a dialog with one switch per category. `Necessary` is always on and
@@ -352,7 +557,8 @@ it can't describe.
 ## 12. Session ends while editing (WebSocket 4401, 4403)
 
 - **4401 for a user whose session ended** (signed out elsewhere, or expired):
-  - a blocking strip, `You've been signed out. Sign in again to keep editing.`, with `[Sign in]`;
+  - a blocking strip, `You've been signed out. Sign in again to keep editing.`, with `[Sign in]`. With edits that weren't sent:
+    `You've been signed out. {n} changes are kept in this browser for 30 days. Sign in with the same account to save them.`;
   - the canvas becomes read-only, and unsent edits are kept locally.
 - **4401 for a guest without access** (the guest cookie was cleared, or it's another guest's
   network, ADR §2):
@@ -361,16 +567,153 @@ it can't describe.
   - the canvas is read-only. There are no unsent edits to keep: the browser never had access.
 - **Unsent edits after signing back in.** The editor reloads the network and replays the kept edits
   with their client op ids (idempotent, ADR §2):
-  - if the caller can still edit and the network moved on, ops that still apply go through, and ops
-    whose node or state is gone are dropped;
+  - **an edit is made only if what it touches still looks as it did before the edit** ([#3376](https://github.com/UnBBayes/unbbayes/issues/3376)). If somebody changed it since, the edit isn't made. Edits whose node or
+    state is gone aren't made either. Several kept edits to one node still go through, each compared with the one before.
+    An edit the server already has is neither made again nor listed;
   - if the role is now viewer, or the network is gone, every kept edit is dropped.
 
   When any edit is dropped, a toast reads
   `{n} changes made while you were signed out couldn't be applied.`, with `[Show]`, which lists them
-  as plain lines ("Set Rain's table"). The list is cleared when the user closes it.
+  as plain lines, with the reason: `Set Rain's table (someone changed it since)` · `Set Rain's table (Rain was deleted)`. The list is cleared when the user closes it.
+- **Kept edits aren't made through a link:** while the network is open without the account, they wait.
+- **As built** (#3075): the first 4401 is followed by one more try, because a network anyone with the link
+  may edit opens again without the account; a second 4401 in a row is final. Someone who
+  was not signed in reads the guest's strip, also when a network open to anyone was claimed. Kept edits are stored per
+  account (`GET /api/account` gives its `id`), so the next person on a shared computer neither sees nor
+  makes them. Each is deleted 30 days after it was kept, when the web app next starts in that browser, whoever is signed
+  in. The node panel is read-only too, and keeps what was typed in it. If the second try opens the network through a
+  link that only lets people look, edits still waiting are kept for the account and the editor ends as signed out.
+  Each kept edit is stored with how what it touches looked before and after it, and a row of edits to one node is
+  compared step by step. A page left open without the account takes up none of them.
+  When the access ends (4403) or the network is deleted, edits without an answer are listed as well:
+  `{n} changes may not have been saved.`
 - **4403** (role removed or link revoked):
   - the strip reads `You no longer have access to this network.`, with `[Go to My networks]`;
   - the canvas is read-only.
+- **An address the person never had access to,** or that doesn't exist: a page without a canvas, `You don't have access to this network, or it doesn't exist.` with `[Go to My networks]`, and for a guest `[Sign in]`.
+- **The network was deleted,** while it is open or before: `This network was deleted.` Its owner gets `[Restore]` for 7 days; everybody else gets `[Go to My networks]`, also when the owner deleted the account.
+
+## 13. The words in Portuguese
+
+For everything on this page that isn't built yet. What is built has its words in `messages.ts` and `tokenMessages.ts` (`web/client/src/account/`), which this page follows. Counts use plural forms (*1 rede, 2 redes*).
+
+| English | Português |
+|---|---|
+| **Top bar and limits (§1, §4)** |  |
+| Share | Compartilhar |
+| Sign in to share this network with links and roles. | Entre para compartilhar esta rede com links e papéis. |
+| Sign in to use {feature}. | Entre para usar {recurso}. |
+| Saving… | Salvando… |
+| There is no room for more guest networks right now. Sign in, or try again later. | Não há espaço para mais redes de visitantes agora. Entre ou tente de novo mais tarde. |
+| This server has no room for more networks right now. Try again later. | Este servidor não tem espaço para mais redes agora. Tente de novo mais tarde. |
+| You have 200 networks, the most an account can have. Delete one first. | Você tem 200 redes, o máximo de uma conta. Exclua uma antes. |
+| A network can have up to 1000 nodes here. UnBBayes for the desktop has no such limit. | Aqui uma rede pode ter até 1000 nós. O UnBBayes para desktop não tem esse limite. |
+| This network is too large to calculate here: its tables would have over {n} cells. UnBBayes for the desktop may manage it. | Esta rede é grande demais para calcular aqui: suas tabelas teriam mais de {n} células. O UnBBayes para desktop talvez consiga. |
+| Files can have up to 5 MB here. | Aqui os arquivos podem ter até 5 MB. |
+| We couldn't reach the server. Check your connection and try again. | Não foi possível falar com o servidor. Verifique sua conexão e tente de novo. |
+| You'll come back to the start page. Open the model again there. | Você vai voltar à página inicial. Abra o modelo de novo por lá. |
+| **Guests and keeping networks (§3, §5)** |  |
+| Guest: this network is deleted 7 days after your last edit. · Sign in to keep it | Visitante: esta rede é excluída 7 dias depois da sua última edição. · Entrar para mantê-la |
+| Deleted on {date} · Restore | Excluída em {data} · Restaurar |
+| open now · edited {when} · open by link | aberta agora · editada {quando} · aberta por link |
+| "Open by link" networks become private: their present link stops working for everyone else at once. You can share them again with a new link. | As redes "abertas por link" passam a ser privadas: o link atual deixa de funcionar para todos os outros na hora. Você pode compartilhá-las de novo com um link novo. |
+| Guest networks you don't keep are deleted 7 days after their last edit. You can't open them while signed in. | As redes de visitante que você não mantiver são excluídas 7 dias depois da última edição. Você não consegue abri-las com a conta aberta. |
+| Only keep networks that are yours. Someone else may have used this browser. | Mantenha só as redes que são suas. Outra pessoa pode ter usado este navegador. |
+| Guest networks are deleted 7 days after their last edit. (after *{n} networks from before you signed in.*) | As redes de visitante são excluídas 7 dias depois da última edição. |
+| **Home page (§6)** |  |
+| My networks · Shared with me · Gallery | Minhas redes · Compartilhadas comigo · Galeria |
+| made before accounts | de antes das contas |
+| Search my networks · Show more | Buscar nas minhas redes · Mostrar mais |
+| Delete "{name}"? You can restore it for 7 days. · The people you shared it with can't open it any more. | Excluir "{nome}"? Você pode restaurá-la por 7 dias. · As pessoas com quem você a compartilhou não conseguem mais abri-la. |
+| deleted {when}, gone on {date} | excluída {quando}, some em {data} |
+| We couldn't load your networks. | Não foi possível carregar suas redes. |
+| Opened in this browser · opened {date}, by link · Only this browser knows this list. | Abertas neste navegador · aberta em {data}, por link · Só este navegador conhece esta lista. |
+| Clear list… · Clear this list? The networks stay. To open one again, you need its link. · Clear | Limpar lista… · Limpar esta lista? As redes continuam existindo. Para abrir uma de novo, você precisa do link dela. · Limpar |
+| No networks yet. · Browse the gallery | Nenhuma rede ainda. · Ver a galeria |
+| Nothing shared with you yet. When someone shares a network, open its link and choose Join. | Nada foi compartilhado com você ainda. Quando alguém compartilhar uma rede, abra o link e escolha Participar. |
+| Privacy · Cookies · Licence · Source | Privacidade · Cookies · Licença · Código-fonte |
+| **Networks from before accounts (§7)** |  |
+| This network was made before accounts. Anyone with its link can open and edit it until {date}. | Esta rede é de antes das contas. Quem tiver o link pode abri-la e editá-la até {data}. |
+| This network stops being reachable by its link on {date}. Claim it or save a copy to keep it. | O link desta rede deixa de funcionar em {data}. Reivindique-a ou salve uma cópia para não perdê-la. |
+| Sign in to claim it · Claim it · Sign in to save a copy · Save a copy to my account | Entrar para reivindicá-la · Reivindicar · Entrar para salvar uma cópia · Salvar uma cópia na minha conta |
+| This network's link stopped working on {date}. Claim it by {date} to keep it. | O link desta rede deixou de funcionar em {data}. Reivindique-a até {data} para não perdê-la. |
+| Claim "{name}"? It becomes private, and its present link stops working for everyone else now. You can share it again with a new link. | Reivindicar "{nome}"? Ela passa a ser privada, e o link atual deixa de funcionar agora para todos os outros. Você pode compartilhá-la de novo com um link novo. |
+| "{name}" is yours now. Only you can open it. | "{nome}" agora é sua. Só você pode abri-la. |
+| This is your copy, without the evidence. The original hasn't changed. | Esta é a sua cópia, sem as evidências. A original não mudou. |
+| **Sharing (§8)** |  |
+| Share "{name}" · Links · People | Compartilhar "{nome}" · Links · Pessoas |
+| New link · Can view · Can edit | Novo link · Pode ver · Pode editar |
+| ends: Never · 7 days · 30 days · 90 days · Pick a date… | termina: Nunca · 7 dias · 30 dias · 90 dias · Escolher uma data… |
+| Copy this link now. You won't see it again. | Copie este link agora. Você não o verá de novo. |
+| made {date}, {time} · no end date · until {date} | criado em {data}, {hora} · sem data de fim · até {data} |
+| Lost a link? Revoke it and make a new one. | Perdeu um link? Revogue-o e crie outro. |
+| Link copied. Anyone with it can view/edit the network. | Link copiado. Quem o tiver pode ver/editar a rede. |
+| The browser didn't allow copying. Select the link and copy it yourself. | O navegador não permitiu copiar. Selecione o link e copie você mesmo. |
+| This network has 20 links, the most it can have. Revoke one first. | Esta rede tem 20 links, o máximo possível. Revogue um antes. |
+| Revoke this link? It stops working now, for everyone who opened it. People who joined stay under People: remove them there. | Revogar este link? Ele deixa de funcionar agora, para todos que o abriram. Quem escolheu Participar continua em Pessoas: remova por lá. |
+| Owner · joined {date} · Remove | Dono da rede · participa desde {data} · Remover |
+| Another person here has the same name. | Outra pessoa aqui tem o mesmo nome. |
+| Remove {name}? {name} can come back with a link that still works. To keep {name} out, revoke the links {name} may have first. | Remover {nome}? {nome} pode voltar com um link que ainda funciona. Para impedir isso, revogue antes os links que {nome} possa ter. |
+| {name} can edit again with an edit link that still works. Revoke it first. | {nome} pode voltar a editar com um link de edição que ainda funciona. Revogue-o antes. |
+| Remove {name}? {name} can't open this network any more. | Remover {nome}? {nome} não vai mais conseguir abrir esta rede. |
+| This network has 200 members, the most it can have. The link still opens it. | Esta rede tem 200 participantes, o máximo possível. O link continua abrindo a rede. |
+| Anyone with a link can view or edit the network, as the link says, without signing in. | Quem tiver um link pode ver ou editar a rede, conforme o link, sem entrar em uma conta. |
+| Only the owner can share this network. Ask {Owner}. | Só o dono da rede pode compartilhá-la. Fale com {Dono}. |
+| Claim this network first to share it. | Reivindique esta rede antes de compartilhá-la. |
+| Anyone with the address can open this network until {date}. · Copy the address | Quem tiver o endereço pode abrir esta rede até {data}. · Copiar o endereço |
+| {Owner} ({Provider}) shared this network. You can view/edit it. · Join · to find it in Shared with me. {Owner} will see your name and that you sign in with {Provider}. | {Dono} ({Provedor}) compartilhou esta rede. Você pode vê-la/editá-la. · Participar · para encontrá-la em Compartilhadas comigo. {Dono} vai ver seu nome e que você entra com {Provedor}. |
+| Added to Shared with me. | Adicionada a Compartilhadas comigo. |
+| Someone shared this network with you. You can view/edit it without signing in. · Sign in · to add it to your account. | Alguém compartilhou esta rede com você. Você pode vê-la/editá-la sem entrar em uma conta. · Entrar · para adicioná-la à sua conta. |
+| This link doesn't work · It may have been revoked, or its end date has passed. Ask the person who sent it for a new one. · Go to the start page | Este link não funciona · Ele pode ter sido revogado, ou a data de fim já passou. Peça um novo a quem o enviou. · Ir para a página inicial |
+| Too many people have this link open. Try again later, or ask for a new link. | Há pessoas demais com este link aberto. Tente de novo mais tarde ou peça um link novo. |
+| View only · You can view this network, not change it. To try evidence, open a copy. · Open a copy | Só leitura · Você pode ver esta rede, mas não mudá-la. Para testar evidências, abra uma cópia. · Abrir uma cópia |
+| You can now edit this network. · You can now only view this network. | Agora você pode editar esta rede. · Agora você só pode ver esta rede. |
+| **Account and tokens (§9, §10)** |  |
+| Your data · Download my data · Delete account | Seus dados · Baixar meus dados · Excluir conta |
+| Download my data first | Baixar meus dados antes |
+| Nobody can take this over: only someone who can edit it can. · Give someone "Can edit" in Share first · Delete it | Ninguém pode assumir esta rede: só alguém que possa editá-la. · Antes, dê "Pode editar" a alguém em Compartilhar · Excluir |
+| This deletes your account and {n} networks. Share links and API tokens stop working now, and people you shared with can't open them any more. This can't be undone. | Isto exclui sua conta e {n} redes. Os links de compartilhamento e os tokens de API deixam de funcionar agora, e as pessoas com quem você compartilhou não conseguem mais abri-las. Não dá para desfazer. |
+| {m} networks go to the people you chose. | {m} redes passam para as pessoas que você escolheu. |
+| Type your display name to confirm. · The last copies on our server are removed after 7 days. | Digite seu nome de exibição para confirmar. · As últimas cópias no nosso servidor são removidas depois de 7 dias. |
+| Revoke "{name}"? Scripts that use it stop working now. | Revogar "{nome}"? Os scripts que o usam param de funcionar agora. |
+| **Cookies (§11a)** |  |
+| UnBBayes uses only the cookies it needs to work: to keep you signed in, keep guest networks, and protect forms. No ads. Page views are counted without cookies. | O UnBBayes usa só os cookies de que precisa para funcionar: para manter sua conta aberta, guardar redes de visitantes e proteger formulários. Sem anúncios. As visitas às páginas são contadas sem cookies. |
+| Learn more | Saiba mais |
+| **When a session or the access ends (§12)** |  |
+| You've been signed out. {n} changes are kept in this browser for 30 days. Sign in with the same account to save them. | Sua sessão terminou. {n} alterações ficam guardadas neste navegador por 30 dias. Entre com a mesma conta para salvá-las. |
+| (someone changed it since) · ({node} was deleted) | (alguém a mudou depois) · ({nó} foi excluído) |
+| You don't have access to this network, or it doesn't exist. | Você não tem acesso a esta rede, ou ela não existe. |
+| This network was deleted. · Restore | Esta rede foi excluída. · Restaurar |
+
+## 14. Where the planned functions go
+
+The [design review](https://github.com/UnBBayes/unbbayes/issues/1353#issuecomment-8027415123) of 24 December 2026 compared this page with 82 functions of today and of the plan. Those that aren't in web 1.2.0:
+
+| Function | Release | Place |
+|---|---|---|
+| Open a gallery model read-only, then a copy ([#1339](https://github.com/UnBBayes/unbbayes/issues/1339), [#1303](https://github.com/UnBBayes/unbbayes/issues/1303)) | web-1.3.0 | Tab *Gallery*. The chip `View only` and `Open a copy` of §8 are the same there |
+| Publish to the gallery and take back ([#1363](https://github.com/UnBBayes/unbbayes/issues/1363), [#1364](https://github.com/UnBBayes/unbbayes/issues/1364)) | web-1.3.0 | An entry in `File`, only for maintainers, with a form of its own and a fresh sign-in (§2) |
+| Roles of maintainers, and the log ([#1361](https://github.com/UnBBayes/unbbayes/issues/1361), [#1362](https://github.com/UnBBayes/unbbayes/issues/1362)) | web-1.3.0 | A page for the operator; not on these screens |
+| A fixed link for every example ([#1492](https://github.com/UnBBayes/unbbayes/issues/1492)) | None yet | `/open?gallery=<id>`, as for Asia |
+| Edits refused because they were made on an old version ([#634](https://github.com/UnBBayes/unbbayes/issues/634), [#1246](https://github.com/UnBBayes/unbbayes/issues/1246)) | web-1.4.0 | The list of §12, with the reason `(someone changed it since)` |
+| The Assistant in the browser ([#1076](https://github.com/UnBBayes/unbbayes/issues/1076)) | Later | Its panel in the editor; guests get the dialog of §4 |
+| Choose the language ([#2056](https://github.com/UnBBayes/unbbayes/issues/2056)) | None yet | The footer, and Help in the editor (§11) |
+| Leave a shared network | None yet | At the end of its row in *Shared with me*. The server needs a call for it |
+| Evidence that only a viewer sees | None yet | On the belief bars, in place of the text of §8. New work on the server |
+| Roles that end by themselves | None yet | Under *People*, the same choice as *ends* on a link |
+
+**Needs work outside these screens, before sign-in goes live** ([#1353](https://github.com/UnBBayes/unbbayes/issues/1353))
+
+All four are built in [#3434](https://github.com/UnBBayes/unbbayes/issues/3434); *today* below is before it. The deleted networks come with
+`GET /api/networks?deleted=true`, the owner's providers as `shared.byProviders` in `ready`, and deleting follows sign-in with
+`UNBBAYES_WEB_ALLOW_DELETE=with-sign-in`.
+
+| What | Why |
+|---|---|
+| Deleting is on in the public copy | §4 tells guests to delete a network; `UNBBAYES_WEB_ALLOW_DELETE` is `false` today |
+| The lists of networks include deleted ones, with the date | The rows with `Restore` (§3, §6). Today the lists leave them out, so `Restore` is there only until the page is loaded again. Until this is built, that is what the page does, without the date |
+| The owner's name isn't sent to someone without an account | §8. Today everyone who opens a link gets it |
+| The owner's providers are sent to someone who is signed in | §8, the strip with `[Join]`. Today nobody gets them |
 
 ## Light and dark
 
@@ -385,7 +728,8 @@ it can't describe.
 - The dialogs are real modal dialogs: focus is trapped, `Esc` closes them, and focus returns to the
   opener.
 - Provider buttons have text, not just logos.
-- Banners are `role="status"`. The 4401 and 4403 strips are `role="alert"`.
+- A strip that is there from the start is a labelled region (`aside`), as built. One that appears later is `role="status"`. The 4401 and 4403 strips are `role="alert"`.
+- Roles, `View only` and `open by link` are words, never only a colour or an icon.
 - The countdown toast is announced once, not every second.
 - The text on banners, chips and the warning colour has 4.5:1 contrast or more in both themes.
 
@@ -398,6 +742,9 @@ it can't describe.
 3. **No display-name step at first sign-in:** the name is prefilled from the provider, editable on
    `/account` (§9): "ok to go with proposals".
 
+4. **Networks opened by somebody else's link stay on the start page** (§6), with a way to clear the list. The Chief of Staff's call on 24 December 2026, from Rommel's rule that a new design keeps today's functions
+   ([#1353](https://github.com/UnBBayes/unbbayes/issues/1353#issuecomment-8027422440)). Rommel can change it before web 1.2.0 is published.
+
 ## Done when
 
 - Playwright runs cover:
@@ -405,7 +752,14 @@ it can't describe.
   - signs in with a test provider, keeps 2 networks (§5), and finds them in My networks;
   - shares a link; the link opens for an anonymous browser; the owner revokes it, and the open
     socket gets the 4403 strip.
+  - a network from before accounts is unticked in §5, and claiming it asks first;
+  - a revoked link shows the page of §8, and someone with `Can view` finds the way to a copy;
+  - someone opens a private network by link while signed in and signs out: its name is no longer on the start page, for a guest or for another account;
+  - a guest signs in, keeps a network and signs out: its name is no longer on the start page. The same after claiming and after joining;
+  - `Clear list…` and 30 newer entries leave a network from before accounts whose key the browser holds;
+  - a member who was removed is told so, and the owner was told about the links that still work.
 - `auth.mode=off` renders no sign-in UI. A test checks the top bar.
+- At 375 px no strip, toast or cookie bar covers a button, in English and in Portuguese.
 - Screenshots of §1–§10 in light and dark, in the release kit.
 - The privacy link is reachable from each place in §11. A test checks the dialog's link.
 - The cookie bar shows on a first visit, `OK` hides it, and it stays hidden on reload. The footer's

@@ -39,6 +39,9 @@ unbbayes.prs.bn.inference.extension.edge.AbstractEdgeStrengthAlgorithm -> java.a
 unbbayes.prs.bn.inference.extension.edge.AbstractEdgeStrengthAlgorithm -> unbbayes.controller.INetworkMediator
 unbbayes.prs.bn.inference.extension.edge.AbstractEdgeStrengthAlgorithm -> unbbayes.gui.GraphPane
 unbbayes.prs.bn.inference.extension.edge.AbstractEdgeStrengthAlgorithm -> unbbayes.gui.NetworkWindow
+unbbayes.prs.bn.numeric.NumericEdit -> javax.swing.undo.AbstractUndoableEdit
+unbbayes.prs.bn.numeric.NumericEdit -> javax.swing.undo.CannotRedoException
+unbbayes.prs.bn.numeric.NumericEdit -> javax.swing.undo.CannotUndoException
 unbbayes.prs.hybridbn.ContinuousNode -> java.awt.Color
 unbbayes.prs.hybridbn.GaussianMixture -> unbbayes.controller.INetworkMediator
 unbbayes.prs.id.DecisionNode -> java.awt.Color

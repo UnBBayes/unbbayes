@@ -30,6 +30,8 @@ export interface GuestAllowance {
 /** GET /api/account. A visitor who is not signed in gets `signedIn: false`, the providers and a guest's limits. */
 export interface Account {
   signedIn: boolean;
+  /** Tells one account from another, and nothing else (#3075). */
+  id?: string;
   displayName?: string;
   /** The provider this browser signed in with. */
   provider?: string;
@@ -52,10 +54,16 @@ export class AccountError extends Error {
 }
 
 /** One call of the editor's own account API; a refusal is an {@link AccountError}. */
-export async function call(fetcher: typeof fetch, method: string, path: string, body?: unknown): Promise<Response> {
+export async function call(
+  fetcher: typeof fetch,
+  method: string,
+  path: string,
+  body?: unknown,
+  headers: Record<string, string> = {},
+): Promise<Response> {
   const response = await fetcher(path, {
     method,
-    headers: { Accept: 'application/json', ...(body === undefined ? {} : { 'Content-Type': 'application/json' }) },
+    headers: { ...headers, Accept: 'application/json', ...(body === undefined ? {} : { 'Content-Type': 'application/json' }) },
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   });
   if (!response.ok) {

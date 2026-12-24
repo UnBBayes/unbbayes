@@ -28,6 +28,9 @@ import unbbayes.gui.UnBBayesFrame;
  * takes the states of <i>Install</i>, and the last one really installs both files, taken from the disk as if they were the release. First set
  * UV_TOOL_DIR, UV_TOOL_BIN_DIR and MEBN_LEARNING_CACHE to folders of your own, and MEBN_LEARNING_BRIDGE_URL_BASE to the file: address of the
  * folder that has JAR as {@code mebn-learning-v<version>/<name>}.
+ *
+ * With AGAIN, the number of a stopped check in the list, it goes on with that run, for which PROGRAM must be the real one. With OWN, a script that
+ * plays a run from the user's own data, it takes the page that learns for that way (#3020).
  */
 public class MebnLearningWindow {
 
@@ -80,14 +83,126 @@ public class MebnLearningWindow {
 					table.getActionMap().get("openRun").actionPerformed(null);
 				});
 				Shots.settle();
+				if (named(window, "detailsToggle") != null && i == 0) {
+					Shots.onEdt(() -> ((AbstractButton) named(window, "detailsToggle")).doClick(0));
+					Shots.settle();
+				}
 				shoot(window, out, "run-" + (i + 1));
 				Shots.onEdt(() -> ((AbstractButton) named(window, "startPage")).doClick(0));
 				ready(window);
+			}
+			if (System.getenv("AGAIN") != null) {
+				again(window, out, Integer.parseInt(System.getenv("AGAIN")));
+			}
+			if (System.getenv("OWN") != null) {
+				own(window, out, new File(System.getenv("OWN")));
 			}
 		} finally {
 			restore.run();
 		}
 		Shots.quit();
+	}
+
+	/** The page that learns (#3020), with the real program: goes on with a stopped check of the list, stops it, and goes on to its result. */
+	private static void again(JInternalFrame window, File out, int row) throws Exception {
+		Shots.onEdt(() -> {
+			JTable table = (JTable) named(window, "recent");
+			table.setRowSelectionInterval(row - 1, row - 1);
+			table.getActionMap().get("openRun").actionPerformed(null);
+		});
+		Shots.settle();
+		press(window, "main");
+		until(window, "cancel", true);
+		Thread.sleep(1500);
+		shoot(window, out, "again-running");
+		press(window, "cancel");
+		shoot(window, out, "again-stopping");
+		until(window, "why", true);
+		shoot(window, out, "again-cancelled");
+		press(window, "main");
+		until(window, "cancel", true);
+		until(window, "cancel", false);
+		if (named(window, "why") != null) {
+			shoot(window, out, "again-problem");
+			throw new IllegalStateException("the run didn't finish: " + ((JLabel) named(window, "why")).getText());
+		}
+		shoot(window, out, "again-result");
+		press(window, "step.check.learn");
+		shoot(window, out, "again-done");
+		press(window, "startPage");
+		ready(window);
+		shoot(window, out, "again-recent");
+	}
+
+	/** The same page for the user's own data. Its command comes with #3014, so a script plays it: PROGRAM java stops for lack of Java, PROGRAM wait waits. */
+	private static void own(JInternalFrame window, File out, File program) throws Exception {
+		Component content = window.getContentPane();
+		ClassLoader plugin = content.getClass().getClassLoader();
+		Class<?> request = plugin.loadClass("unbbayes.learning.mebn.gui.RunRequest"), path = plugin.loadClass("unbbayes.learning.mebn.gui.LearningPath");
+		java.lang.reflect.Field fake = content.getClass().getDeclaredField("fake");
+		fake.setAccessible(true);
+		for (String mode : new String[] { "java", "wait" }) {
+			File dir = java.nio.file.Files.createTempDirectory("own-run").toFile();
+			Object asked = java.lang.reflect.Proxy.newProxyInstance(plugin, new Class<?>[] { request }, (proxy, method, a) -> {
+				switch (method.getName()) {
+				case "getOutDir":
+					return dir;
+				case "argv":
+					java.util.List<Object> argv = new java.util.ArrayList<>((java.util.List<?>) a[0]);
+					argv.addAll(java.util.Arrays.asList("learn-data", "--out", dir.getPath()));
+					return argv;
+				case "missing":
+					return new java.util.ArrayList<File>();
+				default:
+					return method.getReturnType().getConstructor().newInstance();
+				}
+			});
+			fake.set(content, java.util.Arrays.asList(program.getPath(), mode));
+			Object own = plugin.loadClass("unbbayes.learning.mebn.gui.LearningPaths").getField("OWN_DATA").get(null);
+			Shots.onEdt(() -> {
+				try {
+					content.getClass().getMethod("learn", path, request, String.class).invoke(content, own, asked, "vehicle-tables");
+				} catch (ReflectiveOperationException e) {
+					throw new IllegalStateException(e);
+				}
+			});
+			boolean stops = "java".equals(mode);
+			until(window, stops ? "why" : "cancel", true);
+			Thread.sleep(1000);
+			shoot(window, out, stops ? "07-learn-failed" : "06-learn");
+			press(window, "detailsToggle");
+			shoot(window, out, stops ? "07-learn-failed-details" : "06-learn-details");
+			if (!stops) {
+				press(window, "cancel");
+				until(window, "why", true);
+				shoot(window, out, "learn-cancelled");
+			}
+		}
+	}
+
+	private static void press(JInternalFrame window, String name) throws Exception {
+		Shots.onEdt(() -> {
+			AbstractButton b = (AbstractButton) named(window, name);
+			if (!b.isEnabled()) {
+				throw new IllegalStateException(name + " is off");
+			}
+			b.doClick(0);
+		});
+		Shots.settle();
+	}
+
+	/** Waits until a control is there, or gone. */
+	private static void until(JInternalFrame window, String name, boolean there) throws Exception {
+		for (int i = 0; i < 6000; i++) {
+			boolean[] found = new boolean[1];
+			Shots.onEdt(() -> found[0] = named(window, name) != null);
+			if (found[0] == there) {
+				Shots.settle();
+				return;
+			}
+			Thread.sleep(50);
+		}
+		throw new IllegalStateException(name + (there ? " didn't come" : " is still there"));
 	}
 
 	/** Each state of the card, through its own buttons. Only where the file comes from, and where uv is, are put in. */
