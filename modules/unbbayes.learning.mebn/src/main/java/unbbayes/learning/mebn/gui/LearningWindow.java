@@ -122,9 +122,6 @@ public final class LearningWindow extends JPanel {
 	/** <i>Learning settings…</i> or the question before a long run, while it stands in place of {@link #columns}. */
 	private ColumnsCard card;
 	private TimeCheck time;
-	/** What the last time was asked for. */
-	private TablesCheck.Reading timed;
-	private LearnSettings timedWith;
 	/** Whether the user pressed Learn before the time was known. */
 	private boolean learnWhenTimed;
 	/** What the next step was opened with; other tables or choices close it again. */
@@ -248,7 +245,6 @@ public final class LearningWindow extends JPanel {
 		}
 		tables = null;
 		time = null;
-		timed = null;
 		columns = null;
 		card = null;
 		learnWhenTimed = false;
@@ -322,17 +318,10 @@ public final class LearningWindow extends JPanel {
 	}
 
 	private void askTime() {
-		TablesCheck.Reading reading = tables.getReading();
-		if (!columns.canLearn()) {
+		if (columns.canLearn()) {
+			time.askFor(tables.getReading(), tables.getChoices(), tables.getSettings());
+		} else {
 			time.stop();
-			timed = null;
-		} else if (reading != timed || !tables.getSettings().plan().equals(timedWith.plan())) {
-			boolean onlyParents = reading == timed && tables.getSettings().withParents(timedWith.getParents()).plan().equals(timedWith.plan());
-			if (!onlyParents) { // the answer has the time with 2 and with 3 parents
-				time.ask(tables.getChoices(), tables.getSettings());
-			}
-			timed = reading;
-			timedWith = tables.getSettings();
 		}
 	}
 
@@ -341,8 +330,13 @@ public final class LearningWindow extends JPanel {
 		if (step == null || step != columnsStep()) {
 			return;
 		}
+		askTime(); // the number of parents may have changed meanwhile
 		if (card != null) {
 			card.refresh();
+		}
+		if (time.isBusy()) {
+			refreshFoot();
+			return;
 		}
 		boolean learn = learnWhenTimed;
 		learnWhenTimed = false;
@@ -410,17 +404,18 @@ public final class LearningWindow extends JPanel {
 
 	/** <b>Learn</b> on the page Columns. A run that takes long or needs much memory asks first; so it waits until that is known. */
 	private void learnTables() {
-		if (time.isBusy()) {
+		TimeCheck.Before before = time.before(tables.getReading(), tables.getChoices(), tables.getSettings());
+		if (before == TimeCheck.Before.WAIT) {
 			learnWhenTimed = true;
 			refreshFoot();
 			return;
 		}
-		final TimeCheck.Estimate estimate = time.getEstimate();
-		int parents = tables.getSettings().getParents();
-		if (estimate == null || !estimate.isTooLong(parents) && !estimate.isTooLarge(parents)) {
-			startTables(estimate != null);
+		if (before != TimeCheck.Before.ASK) {
+			startTables(before == TimeCheck.Before.NOTHING);
 			return;
 		}
+		final TimeCheck.Estimate estimate = time.getEstimate();
+		int parents = tables.getSettings().getParents();
 		openCard(new ColumnsCard.Question(say.data(), columnWords(), estimate, parents, new ColumnsCard.Question.Actions() {
 			public void learn() {
 				startTables(true);
@@ -428,8 +423,7 @@ public final class LearningWindow extends JPanel {
 
 			public void useTwo() {
 				tables.setSettings(tables.getSettings().withParents(LearnSettings.FEWEST_PARENTS));
-				card = null;
-				timedWith = tables.getSettings();
+				closeCard(); // the page says it when the time must be worked out first
 				learnTables(); // which asks again when 2 are over a limit too
 			}
 
@@ -439,12 +433,11 @@ public final class LearningWindow extends JPanel {
 		}));
 	}
 
-	/** @param timeKnown whether the page said how long it takes, or asked */
+	/** @param timeKnown whether the page said how long it takes, or the user agreed to the question */
 	private void startTables(boolean timeKnown) {
 		card = null;
 		learnWhenTimed = false;
 		time.stop();
-		timed = null;
 		File source = tables.getSource();
 		OwnDataRequest request;
 		try {
