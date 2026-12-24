@@ -214,6 +214,14 @@ class ClaudeCode(unittest.TestCase):
         self.assertEqual(cmd[cmd.index("--setting-sources") + 1], "")
         self.assertEqual(run.call_args.kwargs["env"], {"CLAUDE_CODE_OAUTH_TOKEN": "made-up", "HOME": "/h", "DISABLE_AUTOUPDATER": "1"})
 
+    def test_a_run_with_a_skill_reads_the_settings_of_its_own_folder_only(self):
+        """Without "project", Claude Code leaves out the run's own .claude/skills too, and says nothing."""
+        said = types.SimpleNamespace(stdout=stream(INIT, DONE), stderr="", returncode=0)
+        with mock.patch.object(claude.subprocess, "run", return_value=said) as run:
+            claude.run_one("Hi", "mcp", "m", "{}", ".", skill="made-up")
+        cmd = run.call_args.args[0]
+        self.assertEqual(cmd[cmd.index("--setting-sources") + 1], "project")
+
     def test_the_server_has_to_be_connected_only_where_there_is_one(self):
         said = types.SimpleNamespace(stdout=stream({**INIT, "mcp_servers": []}, DONE), stderr="", returncode=0)
         with mock.patch.object(claude.subprocess, "run", return_value=said):

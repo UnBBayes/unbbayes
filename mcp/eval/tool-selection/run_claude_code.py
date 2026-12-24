@@ -83,7 +83,9 @@ def run_one(prompt, arm, model, mcp_json, cwd, defer=False, skill=None):
     # does it (the model sees the server's instructions and tool names, and has to ask for a tool before using it)
     cmd = ["claude", "-p", prompt, "--output-format", "stream-json", "--verbose", "--no-session-persistence",
            "--tools", ",".join(t for t, on in (("ToolSearch", defer), ("Skill", skill)) if on), "--max-turns", "12", "--permission-mode", "bypassPermissions", "--model", model,
-           "--setting-sources", ""]     # no CLAUDE.md, hook or plug-in of the person whose machine this is: the model would read them
+           # no CLAUDE.md, hook or plug-in of the person whose machine this is: the model would read them. "project" is the run's own
+           # folder, where --skill puts the skill
+           "--setting-sources", "project" if skill else ""]
     env = dict(clean(os.environ), DISABLE_AUTOUPDATER="1", **({"ENABLE_TOOL_SEARCH": defer} if defer else {}))     # one version for all runs
     if EXTRA:
         # what a user can add in Claude Desktop (Settings > Profile preferences, or a Project's instructions)
