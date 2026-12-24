@@ -733,11 +733,11 @@ public class MEBNEditor extends JPanel {
 		@Override
 		public void say(String text, List<FindingsLoad.Problem> problems, String source) {
 			status.setText(text, words.get("show"), () -> {
+				say(text, problems, source); // the word goes when it is used, and the list can be wanted again
 				LoadDialog list = LoadDialog.problems(window(), words, problems,
-						source == null ? words.get("loadEvidenceNoFile") : source, LoadDialog::copy);
+						source == null ? words.get("toCheckInBase") : words.get("toCheckIn", source), LoadDialog::copy);
 				showDialog.accept(list);
 				list.dispose();
-				say(text, problems, source); // the word goes when it is used, and the list can be wanted again
 			});
 		}
 

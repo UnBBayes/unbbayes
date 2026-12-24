@@ -763,6 +763,11 @@ The neutral bars on the belief card are **not** here: they change what 4.x shows
 | uncertain (in the list of differences and of observations) | incerta |
 | {0}: not one of its states · {0}: the file has two values for it · {0}: {1} isn't a {2} | {0}: não é um dos estados do nó · {0}: o arquivo tem dois valores para ela · {0}: {1} não é do tipo {2} |
 | {0}: this model has no node {1} · {0}: {1} takes {2} arguments, not {3} | {0}: este modelo não tem o nó {1} · {0}: {1} recebe {2} argumentos, não {3} |
+| What to check in {0} · What to check in the knowledge base | O que conferir em {0} · O que conferir na base de conhecimento |
+| Line · Observation and reason · Copy · Close | Linha · Observação e motivo · Copiar · Fechar |
+| Loading {0}… | Carregando {0}… |
+| The other observation in {0} is loaded either way. | A outra observação de {0} é carregada de qualquer forma. |
+| {0}: {1} takes 1 argument, not {2} | {0}: {1} recebe 1 argumento, não {2} |
 | {0}: the knowledge base can't store the value {1} | {0}: a base de conhecimento não aceita o valor {1} |
 | The knowledge base can't store the value {0}, so nothing was added. | A base de conhecimento não aceita o valor {0}, por isso nada foi adicionado. |
 | {0} was added: no line declares it | {0} foi adicionada: nenhuma linha a declara |

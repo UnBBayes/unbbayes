@@ -11,6 +11,7 @@ import static org.junit.Assert.assertTrue;
 import java.awt.Component;
 import java.awt.Container;
 import java.awt.GraphicsEnvironment;
+import java.awt.KeyboardFocusManager;
 import java.io.File;
 import java.lang.reflect.Proxy;
 import java.nio.charset.StandardCharsets;
@@ -328,7 +329,15 @@ public class EvidenceTest {
 			assertTrue(rows.get(2), rows.get(2).endsWith("IsOwnStarship takes 1 argument, not 2"));
 			assertTrue(rows.get(3), rows.get(3).endsWith("| ST77 was added: no line declares it"));
 			assertTrue("the list can be opened again", show.isVisible());
-			assertEquals("other.plm", shown.get(0).getTitle());
+			assertEquals("What to check in other.plm", shown.get(0).getTitle());
+			JTable table = (JTable) all(shown.get(0).getContentPane(), "problems").get(0);
+			for (int row = 0; row < table.getRowCount(); row++) {
+				JComponent reason = (JComponent) table.prepareRenderer(table.getCellRenderer(row, 1), row, 1);
+				assertTrue("not cut: " + rows.get(row), reason.getPreferredSize().width <= table.getColumnModel().getColumn(1).getPreferredWidth());
+			}
+			assertEquals("Tab leaves the table", KeyboardFocusManager.getCurrentKeyboardFocusManager()
+					.getDefaultFocusTraversalKeys(KeyboardFocusManager.FORWARD_TRAVERSAL_KEYS),
+					table.getFocusTraversalKeys(KeyboardFocusManager.FORWARD_TRAVERSAL_KEYS));
 		});
 	}
 

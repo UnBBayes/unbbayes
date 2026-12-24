@@ -5,6 +5,7 @@ import java.awt.Component;
 import java.awt.Container;
 import java.awt.Dimension;
 import java.awt.Font;
+import java.awt.KeyboardFocusManager;
 import java.awt.Toolkit;
 import java.awt.Window;
 import java.awt.datatransfer.StringSelection;
@@ -31,6 +32,8 @@ import javax.swing.KeyStroke;
 import javax.swing.SwingConstants;
 import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.DefaultTableModel;
+import javax.swing.table.TableCellRenderer;
+import javax.swing.table.TableColumn;
 
 import com.formdev.flatlaf.util.UIScale;
 
@@ -49,8 +52,10 @@ final class LoadDialog extends JDialog {
 
 	private static final long serialVersionUID = 1L;
 
-	/** The width of the texts and the table, and the most rows that show without scrolling. */
-	private static final int WIDTH = 580, ROWS = 8;
+	/** The least width of the texts and the table, and the most rows that show without scrolling. */
+	private static final int WIDTH = 500, ROWS = 8;
+	/** The space around the content, and beside the text of a cell. */
+	private static final int EDGE = 18, CELL_EDGE = 12;
 
 	private Choice choice;
 
@@ -99,7 +104,10 @@ final class LoadDialog extends JDialog {
 		return dialog;
 	}
 
-	/** @param copy gets the list as text, a line for each row, when <i>Copy</i> is pressed */
+	/**
+	 * @param title what the list is about
+	 * @param copy  gets the list as text, a line for each row, when <i>Copy</i> is pressed
+	 */
 	static LoadDialog problems(Window owner, Words words, List<Problem> problems, String title, Consumer<String> copy) {
 		LoadDialog dialog = new LoadDialog(owner, title, "loadProblems");
 		boolean lines = problems.stream().anyMatch(problem -> !problem.getLines().isEmpty());
@@ -109,11 +117,8 @@ final class LoadDialog extends JDialog {
 			String text = text(words, problem);
 			rows.add(lines ? new String[] {line, text} : new String[] {text});
 		}
-		JTable table = lines ? table("problems", rows, null, words.get("fileLine"), words.get("observation"))
-				: table("problems", rows, null, words.get("observation"));
-		if (lines) {
-			table.getColumnModel().getColumn(0).setMaxWidth(UIScale.scale(90));
-		}
+		JTable table = lines ? table("problems", rows, null, words.get("fileLine"), words.get("observationAndReason"))
+				: table("problems", rows, null, words.get("observationAndReason"));
 		table.getAccessibleContext().setAccessibleName(title);
 		JButton copyAll = Look.button("copy", words.get("copy"), null);
 		copyAll.addActionListener(e -> copy.accept(
@@ -168,7 +173,8 @@ final class LoadDialog extends JDialog {
 	private void fill(String title, String text, JTable table, String warning, JButton first, JButton... others) {
 		JPanel content = new JPanel();
 		content.setLayout(new BoxLayout(content, BoxLayout.Y_AXIS));
-		int edge = UIScale.scale(18);
+		int edge = UIScale.scale(EDGE);
+		int width = fit(table, getOwner());
 		content.setBorder(BorderFactory.createEmptyBorder(edge, edge, edge, edge));
 		JLabel heading = Look.plain(title);
 		Look.theme(heading, Font.BOLD, 1, false);
@@ -176,17 +182,15 @@ final class LoadDialog extends JDialog {
 		content.add(heading);
 		content.add(Box.createVerticalStrut(UIScale.scale(8)));
 		if (text != null) {
-			content.add(wrapped(text));
+			content.add(wrapped(text, width));
 			content.add(Box.createVerticalStrut(UIScale.scale(12)));
 		}
 		JScrollPane scroll = new JScrollPane(table);
 		scroll.setAlignmentX(LEFT_ALIGNMENT);
-		int height = table.getTableHeader().getPreferredSize().height + table.getRowHeight() * Math.min(ROWS, table.getRowCount());
-		scroll.setPreferredSize(new Dimension(UIScale.scale(WIDTH), height + UIScale.scale(10)));
 		content.add(scroll);
 		if (warning != null) {
 			content.add(Box.createVerticalStrut(UIScale.scale(12)));
-			content.add(wrapped(warning));
+			content.add(wrapped(warning, width));
 		}
 		content.add(Box.createVerticalStrut(UIScale.scale(18)));
 		JPanel buttons = new JPanel();
@@ -208,12 +212,36 @@ final class LoadDialog extends JDialog {
 		setLocationRelativeTo(getOwner());
 	}
 
-	private static JTextArea wrapped(String text) {
+	/**
+	 * Makes the columns as wide as their longest text, up to the width of the window: a reason that is cut says little.
+	 *
+	 * @return the table's width
+	 */
+	private static int fit(JTable table, Window window) {
+		int width = 0;
+		for (int column = 0; column < table.getColumnCount(); column++) {
+			TableColumn one = table.getColumnModel().getColumn(column);
+			int longest = table.getTableHeader().getDefaultRenderer()
+					.getTableCellRendererComponent(table, one.getHeaderValue(), false, false, -1, column).getPreferredSize().width;
+			for (int row = 0; row < table.getRowCount(); row++) {
+				longest = Math.max(longest, table.prepareRenderer(table.getCellRenderer(row, column), row, column).getPreferredSize().width);
+			}
+			one.setPreferredWidth(longest + 1); // with the line between the columns
+			width += longest + 1;
+		}
+		width += UIScale.scale(16); // a scroll bar, if there are many rows
+		int most = window == null ? Integer.MAX_VALUE : window.getWidth() - 2 * UIScale.scale(EDGE) - UIScale.scale(8);
+		width = Math.max(UIScale.scale(WIDTH), Math.min(width, most));
+		table.setPreferredScrollableViewportSize(new Dimension(width, table.getRowHeight() * Math.min(ROWS, table.getRowCount())));
+		return width;
+	}
+
+	private static JTextArea wrapped(String text, int width) {
 		JTextArea area = Look.wrapped(text);
 		Look.theme(area, Font.PLAIN, 0, true);
 		area.setAlignmentX(LEFT_ALIGNMENT);
-		area.setSize(UIScale.scale(WIDTH), Short.MAX_VALUE); // now it knows how many lines it needs
-		area.setPreferredSize(new Dimension(UIScale.scale(WIDTH), area.getPreferredSize().height));
+		area.setSize(width, Short.MAX_VALUE); // now it knows how many lines it needs
+		area.setPreferredSize(new Dimension(width, area.getPreferredSize().height));
 		return area;
 	}
 
@@ -233,7 +261,17 @@ final class LoadDialog extends JDialog {
 		table.setShowHorizontalLines(true);
 		table.setGridColor(CanvasPalette.current().divider());
 		table.getTableHeader().setReorderingAllowed(false);
-		((DefaultTableCellRenderer) table.getTableHeader().getDefaultRenderer()).setHorizontalAlignment(SwingConstants.LEADING);
+		// Tab goes on to the buttons, not from cell to cell; the arrow keys move in the table
+		table.setFocusTraversalKeys(KeyboardFocusManager.FORWARD_TRAVERSAL_KEYS, null);
+		table.setFocusTraversalKeys(KeyboardFocusManager.BACKWARD_TRAVERSAL_KEYS, null);
+		TableCellRenderer header = table.getTableHeader().getDefaultRenderer();
+		table.getTableHeader().setDefaultRenderer((in, value, selected, focus, row, column) -> {
+			JLabel label = (JLabel) header.getTableCellRendererComponent(in, value, selected, focus, row, column);
+			label.setHorizontalAlignment(SwingConstants.LEADING);
+			label.setFont(label.getFont().deriveFont(Font.BOLD));
+			label.setBorder(BorderFactory.createEmptyBorder(UIScale.scale(5), UIScale.scale(CELL_EDGE), UIScale.scale(5), UIScale.scale(4)));
+			return label;
+		});
 		table.setDefaultRenderer(Object.class, new DefaultTableCellRenderer() {
 
 			private static final long serialVersionUID = 1L;
@@ -245,6 +283,7 @@ final class LoadDialog extends JDialog {
 			@Override
 			public Component getTableCellRendererComponent(JTable in, Object value, boolean selected, boolean focus, int row, int column) {
 				super.getTableCellRendererComponent(in, value, selected, false, row, column);
+				setBorder(BorderFactory.createEmptyBorder(0, UIScale.scale(CELL_EDGE), 0, UIScale.scale(4)));
 				String tip = tips == null ? null : tips.get(row)[column];
 				boolean cut = getPreferredSize().width > in.getColumnModel().getColumn(column).getWidth();
 				setToolTipText(tip != null ? tip : cut ? String.valueOf(value) : null);
