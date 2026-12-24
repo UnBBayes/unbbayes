@@ -41,6 +41,9 @@ public final class NumericPart {
 		if (type == null || distribution == null) {
 			throw new NumericModelException("A numeric node needs a type and a distribution.");
 		}
+		if (distribution.isDiscrete()) {
+			throw new NumericModelException(distribution + " is for a node with states, not for a number.");
+		}
 		if (wantedBins < 1) {
 			throw new NumericModelException("A numeric node needs at least 1 bin, not " + wantedBins + ".");
 		}
@@ -53,6 +56,9 @@ public final class NumericPart {
 		if (distribution == null) {
 			throw new NumericModelException("The node needs a distribution.");
 		}
+		if (!distribution.isDiscrete()) {
+			throw new NumericModelException(distribution + " is for a numeric node, not for one with states.");
+		}
 		return new NumericPart(distribution, null, Collections.<Double>emptyList(), 0, null);
 	}
 
@@ -61,6 +67,12 @@ public final class NumericPart {
 		if (!isNumeric() || !type.equals(chosen.getType())) {
 			throw new NumericModelException("Bins of type " + chosen.getType() + " don't fit "
 					+ (isNumeric() ? "a node of type " + type : "a node with states") + ".");
+		}
+		for (double edge : userEdges) {
+			if (!chosen.isEdge(edge)) {
+				throw new NumericModelException("The bins must keep the edge " + Numbers.text(edge) + ", which the user asked for."
+						+ " Their edges are " + chosen + ".");
+			}
 		}
 		return new NumericPart(distribution, type, userEdges, wantedBins, chosen);
 	}

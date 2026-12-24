@@ -24,6 +24,12 @@ def python_with(module):
 @unittest.skipUnless(sandbox.available(), "needs sandbox-exec (macOS)")
 class Sandbox(unittest.TestCase):
 
+    @classmethod
+    def setUpClass(cls):
+        reason = sandbox.why_unusable(sys.executable)      # Xcode's python3 is a launcher, which the sandbox refuses
+        if reason:
+            raise unittest.SkipTest(reason)
+
     def setUp(self):
         self.work = tempfile.mkdtemp(prefix="sbx-")
         self.addCleanup(shutil.rmtree, self.work, True)
@@ -226,6 +232,16 @@ class Sandbox(unittest.TestCase):
 
 
 class Policy(unittest.TestCase):
+
+    @unittest.skipUnless(sandbox.available(), "needs sandbox-exec (macOS)")
+    def test_an_interpreter_that_starts_another_program_is_named(self):
+        with tempfile.TemporaryDirectory() as d:
+            launcher = os.path.join(d, "python3")
+            with open(launcher, "w") as f:
+                f.write('#!/bin/sh\nexec "%s" "$@"\n' % sys.executable)
+            os.chmod(launcher, 0o755)
+            with mock.patch.object(sandbox, "python_paths", lambda python: []):
+                self.assertIn("launcher", sandbox.why_unusable(launcher))
 
     def test_without_a_sandbox_the_harness_refuses_model_written_code(self):
         with mock.patch.dict(os.environ, {"R1_SANDBOX": "required"}), mock.patch.object(sandbox, "available", lambda: False):
