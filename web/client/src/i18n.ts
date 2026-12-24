@@ -2,6 +2,7 @@
 
 import { accountMessages, type AccountMessages } from './account/messages';
 import { tokenMessages, type TokenMessages } from './account/tokenMessages';
+import { privacyMessages, type PrivacyMessages } from './privacy/messages';
 import { galleryMessages, type GalleryMessages } from './gallery/messages';
 
 export type Locale = 'en' | 'pt';
@@ -12,6 +13,8 @@ export interface Messages {
   account: AccountMessages;
   /** The API tokens page (#1352). */
   tokens: TokenMessages;
+  /** The site footer and the cookie bar (#3558). */
+  privacy: PrivacyMessages;
   /** From the gallery or a URL (#1800). */
   gallery: GalleryMessages;
   title: string;
@@ -470,6 +473,7 @@ const messages: Record<Locale, Messages> = {
   en: {
     account: accountMessages.en,
     tokens: tokenMessages.en,
+    privacy: privacyMessages.en,
     gallery: galleryMessages.en,
     title: 'UnBBayes',
     subtitle: 'Bayesian networks in the browser',
@@ -893,6 +897,7 @@ const messages: Record<Locale, Messages> = {
   pt: {
     account: accountMessages.pt,
     tokens: tokenMessages.pt,
+    privacy: privacyMessages.pt,
     gallery: galleryMessages.pt,
     title: 'UnBBayes',
     subtitle: 'Redes bayesianas no navegador',

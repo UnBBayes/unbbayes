@@ -139,6 +139,10 @@ issue #525). Phase 1, the service, is tracked in #715.
     REST answers about them carry `Deprecation` and `Sunset`. Afterwards only the owner token's holder can read and claim one,
     and unclaimed ones are deleted (#1349, `docs/developer/web-limits.md`, "Networks made before accounts").
 
+    Set `unbbayes.web.auth.privacy-notice` to the whole address of your own privacy notice. The sign-in dialog and the account menu then
+    link it, and the site has its footer and a bar about cookies (#3558). Without it they show neither, and the dialog links the
+    user guide's section on privacy. The bar says which cookies UnBBayes uses. If your hosting or proxy adds others, say so in your notice.
+
     Turning sign-in `off` again opens none of these networks (#2968): with nobody signed in, a private one is `404
     unknown_network` for everyone but the operator's token, and no list shows it, until sign-in is on again. Never go back
     to a server version from before #2968 instead: it would open them all.

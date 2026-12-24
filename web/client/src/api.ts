@@ -18,6 +18,8 @@ export interface ServiceInfo {
   deleteRetentionDays?: number;
   /** True if people can sign in here (#1347); absent with sign-in off and from older servers. */
   signIn?: boolean;
+  /** The address of this server's privacy notice (#3558); absent with sign-in off, or if the operator has set none. */
+  privacyNotice?: string;
   /** When networks from before accounts stop opening by their link, and until when they can surely be claimed (#1349). */
   legacyLinks?: { end: string; claimBy: string };
   /** Where to count a visit (#1398): set only by the hosted public copy; absent means count nothing. */

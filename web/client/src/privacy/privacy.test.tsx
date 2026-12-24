@@ -1,0 +1,185 @@
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { readFileSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { AccountProvider } from '../account/AccountProvider';
+import { App } from '../App';
+import { messagesFor, type Locale } from '../i18n';
+import { TopBar } from '../shell/Shell';
+import { PrivacyProvider } from './PrivacyProvider';
+
+const NOTICE = 'https://uni.example/privacy';
+const COUNTER = 'https://count.example/count';
+
+/** A server whose /api/info says this, besides what every server says. */
+function server(info: Record<string, unknown>) {
+  return (async (path: string) => {
+    if (path === '/api/info') {
+      return Response.json({ service: 'unbbayes-web-server', actions: ['query'], staticBuffersOff: true, version: '1.2.0', coreVersion: '4.50', ...info });
+    }
+    if (path === '/api/account') {
+      return Response.json({ signedIn: false, providers: [{ id: 'google', name: 'Google' }] });
+    }
+    return Response.json([]);
+  }) as typeof fetch;
+}
+
+function show(info: Record<string, unknown>, path = '/', locale: Locale = 'en') {
+  const messages = messagesFor(locale);
+  const fetcher = server(info);
+  return render(
+    <AccountProvider messages={messages} fetcher={fetcher}>
+      <PrivacyProvider messages={messages}>
+        <App messages={messages} fetcher={fetcher} path={path} />
+      </PrivacyProvider>
+    </AccountProvider>,
+  );
+}
+
+const bar = () => screen.queryByRole('region', { name: 'Cookies' });
+const footer = () => screen.queryByRole('contentinfo');
+
+beforeEach(() => localStorage.clear());
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
+
+describe('without a privacy notice', () => {
+  it.each([
+    ['sign-in off', {}],
+    // the server never says this; if it did, a site without accounts still shows nothing new
+    ['sign-in off and an address', { privacyNotice: NOTICE }],
+    ['sign-in on and no address', { signIn: true }],
+  ])('%s: no footer, no bar, and the note of before', async (_, info) => {
+    show({ ...info, analytics: COUNTER });
+    expect((await screen.findByRole('link', { name: 'What it counts and stores' })).getAttribute('href')).toBe(messagesFor('en').privacyUrl);
+    await waitFor(() => expect(screen.getByTestId('versions').closest('.home-status')).toBeTruthy());
+    expect(bar()).toBeNull();
+    expect(footer()).toBeNull();
+    expect(document.querySelector('.page-top')).toBeNull();
+    expect(document.body.innerHTML).not.toContain(NOTICE);
+  });
+
+  it('the Help menu has only the guide and the shortcuts', async () => {
+    const messages = messagesFor('en');
+    render(
+      <AccountProvider messages={messages} fetcher={server({ signIn: true })}>
+        <PrivacyProvider messages={messages}>
+          <TopBar messages={messages} title="Asia" onShortcuts={() => undefined} />
+        </PrivacyProvider>
+      </AccountProvider>,
+    );
+    await screen.findByRole('button', { name: 'Sign in' });
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Help' }), { key: 'Enter' });
+    expect((await screen.findAllByRole('menuitem')).length).toBe(2);
+  });
+});
+
+describe('with a privacy notice', () => {
+  const ON = { signIn: true, privacyNotice: NOTICE };
+
+  it.each(['/', '/account', '/account/tokens', '/n/abc'])('%s has the footer, with the links as designed', async (path) => {
+    show(ON, path);
+    const site = within(await screen.findByRole('contentinfo', { name: 'About this site' }));
+    expect(site.getAllByRole('link').map((a) => [a.firstChild!.textContent, a.getAttribute('href')])).toEqual([
+      ['Privacy', NOTICE],
+      ['Licence', 'https://github.com/UnBBayes/unbbayes/blob/main/LICENSE.txt'],
+      ['Source', 'https://github.com/UnBBayes/unbbayes'],
+      ['User guide', messagesFor('en').userGuideUrl],
+    ]);
+    expect((await site.findByTestId('versions')).textContent).toContain('1.2.0');
+    expect(screen.getAllByTestId('versions')).toHaveLength(1);
+  });
+
+  it('the bar replaces the note of the start page, and says that visits are counted only where they are', async () => {
+    show({ ...ON, analytics: COUNTER });
+    const region = await screen.findByRole('region', { name: 'Cookies' });
+    expect(region.textContent).toContain('No ads. Page views are counted without cookies.');
+    expect(within(region).getByRole('link', { name: /Privacy notice/ }).getAttribute('href')).toBe(NOTICE);
+    expect(screen.queryByText(messagesFor('en').privacyNote, { exact: false })).toBeNull();
+    cleanup();
+    show(ON);
+    expect((await screen.findByRole('region', { name: 'Cookies' })).textContent).not.toContain('Page views');
+  });
+
+  it('comes first in the tab order, takes no focus, and goes with OK until somebody asks for it', async () => {
+    show(ON);
+    const region = await screen.findByRole('region', { name: 'Cookies' });
+    expect(document.activeElement).toBe(document.body);
+    expect(document.querySelector('a[href], button, input')!.closest('section')).toBe(region);
+    expect(within(region).getAllByRole('button')).toHaveLength(1);
+    fireEvent.click(within(region).getByRole('button', { name: 'OK' }));
+    expect(bar()).toBeNull();
+    const top = document.activeElement!;
+    expect(top.className).toBe('page-top');
+    expect(top.compareDocumentPosition(document.querySelector('header')!)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+
+    cleanup();
+    show(ON);
+    fireEvent.click(within(await screen.findByRole('contentinfo')).getByRole('button', { name: 'Cookies' }));
+    expect(document.activeElement).toBe(bar());
+  });
+
+  it('comes back when the choices have changed', async () => {
+    localStorage.setItem('unbbayes.cookie-bar', '0');
+    show(ON);
+    expect(await screen.findByRole('region', { name: 'Cookies' })).toBeTruthy();
+  });
+
+  it('closes also where the browser keeps nothing', async () => {
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('storage off');
+    });
+    show(ON);
+    fireEvent.click(await screen.findByRole('button', { name: 'OK' }));
+    expect(bar()).toBeNull();
+  });
+
+  it('is in Portuguese too', async () => {
+    show(ON, '/', 'pt');
+    const site = await screen.findByRole('contentinfo', { name: 'Sobre este site' });
+    expect(site.textContent).toMatch(/Privacidade.*Cookies.*Licença.*Código-fonte/);
+    expect(bar()!.textContent).toContain('Sem anúncios.');
+  });
+
+  it('is what the sign-in dialog links', async () => {
+    show(ON);
+    fireEvent.click(await screen.findByRole('button', { name: 'Sign in' }));
+    expect(within(screen.getByRole('dialog')).getByRole('link', { name: /Privacy notice/ }).getAttribute('href')).toBe(NOTICE);
+  });
+
+  it('the Help menu of the editor has the same links, and its Cookies shows the bar', async () => {
+    localStorage.setItem('unbbayes.cookie-bar', '1');
+    const messages = messagesFor('en');
+    render(
+      <AccountProvider messages={messages} fetcher={server(ON)}>
+        <PrivacyProvider messages={messages}>
+          <TopBar messages={messages} title="Asia" onShortcuts={() => undefined} />
+        </PrivacyProvider>
+      </AccountProvider>,
+    );
+    await screen.findByRole('button', { name: 'Sign in' });
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Help' }), { key: 'Enter' });
+    expect((await screen.findAllByRole('menuitem')).slice(2).map((i) => [i.textContent, i.getAttribute('href')])).toEqual([
+      ['Privacy', NOTICE],
+      ['Cookies', null],
+      ['Licence', 'https://github.com/UnBBayes/unbbayes/blob/main/LICENSE.txt'],
+      ['Source', 'https://github.com/UnBBayes/unbbayes'],
+    ]);
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Cookies' }));
+    await waitFor(() => expect(document.activeElement).toBe(bar()));
+  });
+});
+
+// The bar speaks for what the site stores, so what it stores has to be on the list (#1341). The browser test
+// e2e-auth/privacy.e2e.ts compares the list with a real browser; this one finds a key that no browser test comes across.
+it('every key that the editor stores is in the privacy inventory', () => {
+  const inventory = readFileSync('../../docs/privacy-inventory-web.yaml', 'utf8');
+  const listed = [...inventory.matchAll(/^ {2}- key: "?([^"\n]+?)"?$/gm)].map((m) => m[1]!);
+  const files = (readdirSync('src', { recursive: true }) as string[]).filter((f) => /\.tsx?$/.test(f) && !f.includes('.test.'));
+  const used = new Set(files.flatMap((f) => [...readFileSync(join('src', f), 'utf8').matchAll(/['"`](unbbayes\.[\w.-]+)/g)].map((m) => m[1]!)));
+  expect(used.size).toBeGreaterThan(10);
+  expect([...used].filter((key) => !listed.includes(key.endsWith('.') ? `${key}*` : key))).toEqual([]);
+});

@@ -1,0 +1,96 @@
+/* The site footer and the cookie bar (docs/design/web-sign-in-ux.md §11, §11a), in the editor's tokens. */
+
+/* While the bar is open, --ub-cookie-bar is its height. The page ends above it, and what gets the focus scrolls above it. */
+html {
+  scroll-padding-bottom: var(--ub-cookie-bar, 0px);
+}
+
+body {
+  padding-bottom: var(--ub-cookie-bar, 0px);
+}
+
+.page-top {
+  position: absolute;
+  top: 0;
+  outline: none;
+}
+
+/* above a note beside a button (40), below dialogs (50) and toasts (60) */
+.cookie-bar {
+  position: fixed;
+  inset: auto 0 0;
+  z-index: 45;
+  box-sizing: border-box;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px 24px;
+  max-height: 50vh;
+  overflow: auto;
+  padding: 10px 16px;
+  border-top: 1px solid var(--ub-node-border);
+  background: var(--ub-surface);
+  color: var(--ub-text);
+  box-shadow: 0 -4px 16px rgba(16, 24, 40, 0.12);
+}
+
+.cookie-bar:focus-visible {
+  outline-offset: -2px;
+}
+
+.cookie-bar p {
+  flex: 0 1 760px;
+  margin: 0;
+}
+
+.cookie-bar > div {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 16px;
+}
+
+/* at the end of the window on a short page, and after the text on a long one */
+.site-footer {
+  position: sticky;
+  top: 100vh;
+  box-sizing: border-box;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 6px 24px;
+  width: min(1000px, 100% - 3rem);
+  margin: 0 auto;
+  padding: 14px 0;
+  border-top: 1px solid var(--ub-divider);
+  color: var(--ub-muted);
+  font-size: 12px;
+}
+
+.site-footer ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.site-footer a,
+.site-footer-cookies {
+  color: var(--ub-muted);
+}
+
+.site-footer a:hover,
+.site-footer-cookies:hover {
+  color: var(--ub-text);
+}
+
+.site-footer-cookies {
+  padding: 0;
+  border: 0;
+  background: none;
+  text-decoration: underline;
+  cursor: pointer;
+}

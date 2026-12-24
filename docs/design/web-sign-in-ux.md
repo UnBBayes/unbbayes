@@ -504,6 +504,9 @@ The notice is `/privacy`, and Rommel approves its text. It is linked from:
 
 **On a server run by someone else** with sign-in on, the operator sets the address of their own notice, because this one names who runs the public copy.
 
+**As built ([#3558](https://github.com/UnBBayes/unbbayes/issues/3558)):** the address is `unbbayes.web.auth.privacy-notice`. The footer, its links in the Help menu and the cookie bar
+show only with sign-in on and that address set. Without it the start page keeps today's note. The public copy sets it when its notice exists (#1341).
+
 ## 11a. The cookie banner (Rommel, 2026-12-14: keep one; Google Analytics may come later)
 
 It is shown on the first visit, on every page, and comes back only when the choices change (a new
@@ -524,7 +527,7 @@ it.
 
 The start page's present note goes away. What it says is in the bar, and in the notice: GoatCounter's count, the host's cookie, and what this browser keeps. *Page views are counted…* is left out on a server that doesn't count them.
 
-- **`OK`** closes the bar. It has no other way to close, and asks for nothing.
+- **`OK`** closes the bar. It has no other way to close, and asks for nothing. This browser remembers it in its own storage (`unbbayes.cookie-bar`), not in a cookie.
 - **For keyboards and screen readers:** a region named `Cookies`, first in the tab order. It doesn't take the focus by itself and never covers the element that has it: the page scrolls above it. After `OK` the focus goes to the top of the page.
 
 **When optional analytics are added** (a future release), the same bar becomes a consent choice:
