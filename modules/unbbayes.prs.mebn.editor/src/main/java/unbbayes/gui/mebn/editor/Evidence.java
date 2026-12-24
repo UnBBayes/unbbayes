@@ -7,6 +7,9 @@ import java.util.List;
 import java.util.stream.Collectors;
 
 import unbbayes.controller.mebn.ModelController;
+import unbbayes.prs.bn.ILikelihoodExtractor;
+import unbbayes.prs.bn.JeffreyRuleLikelihoodExtractor;
+import unbbayes.prs.bn.LikelihoodExtractor;
 import unbbayes.prs.mebn.IResidentNode;
 import unbbayes.prs.mebn.MFrag;
 import unbbayes.prs.mebn.OrdinaryVariable;
@@ -78,15 +81,17 @@ class Evidence {
 		return isUncertain(observation) ? words.get("uncertain") : observation.getState().toString();
 	}
 
-	/** @return an observation in one line, such as "StarshipClass(ST3)=Cruiser" or "StarshipClass(ST3): uncertain" */
-	String textOf(RandomVariableFinding observation) {
-		if (!isUncertain(observation)) {
-			return observation.toString();
-		}
-		return observation.getNode().getName() + "(" + about(observation) + "): " + words.get("uncertain");
+	/**
+	 * @param uncertain the key of the sentence for an uncertain observation
+	 * @param plain     the key of the one for a plain observation
+	 * @return the sentence with the observation in it, such as "Added StarshipClass(ST3)=Cruiser."
+	 */
+	String say(RandomVariableFinding observation, String uncertain, String plain) {
+		return isUncertain(observation) ? words.get(uncertain, observation.getNode().getName() + "(" + about(observation) + ")")
+				: words.get(plain, observation);
 	}
 
-	/** @return the numbers of an uncertain observation, such as "Cruiser 20%, Frigate 80%" */
+	/** @return the numbers of an uncertain observation and what they say, such as "How probable each state is now: Cruiser 20%, Frigate 80%" */
 	String numbersOf(RandomVariableFinding observation) {
 		List<String> numbers = new ArrayList<String>();
 		if (observation.getState() instanceof UncertainEvidence) {
@@ -100,7 +105,15 @@ class Evidence {
 				numbers.add(states.get(i).getName() + " " + typed.get(i));
 			}
 		}
-		return String.join(", ", numbers);
+		String all = String.join(", ", numbers), says = kindOf((SoftEvidenceEntity) observation.getState());
+		return says == null ? all : says + ": " + all;
+	}
+
+	/** @return which of the form's two choices the numbers belong to; null for a way of a plug-in that the form doesn't have */
+	private String kindOf(SoftEvidenceEntity evidence) {
+		ILikelihoodExtractor way = evidence.getLikelihoodExtractor();
+		return way instanceof JeffreyRuleLikelihoodExtractor ? words.get("uncertainProbability")
+				: way instanceof LikelihoodExtractor ? words.get("uncertainLikelihood") : null;
 	}
 
 	/** @return a node's observations, by their entities */

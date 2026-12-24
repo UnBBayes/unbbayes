@@ -65,7 +65,6 @@ class UncertainForm extends JPanel {
 		group.add(likelihood);
 		group.add(probability);
 		likelihood.setSelected(true);
-		ratio.setText(words.get("uncertainRatio"));
 		ratio.setName("uncertainRatio");
 		sum.setName("uncertainSum");
 		line(ratio, likelihood);
@@ -204,14 +203,28 @@ class UncertainForm extends JPanel {
 		return total;
 	}
 
+	private boolean isFilled() {
+		return fields.values().stream().allMatch(field -> number(field) != null);
+	}
+
 	private boolean isWhole() {
 		return Math.abs(total() - 100) <= ROUNDING;
 	}
 
+	/** @return why the numbers can't be used yet, in words; null if they can */
+	private String missing() {
+		if (!isFilled()) {
+			return words.get("uncertainMissing");
+		}
+		if (likelihood.isSelected()) {
+			return total() > 0 ? null : words.get("uncertainAllZero");
+		}
+		return isWhole() ? null : words.get("uncertainSum", words.percent(total()));
+	}
+
 	/** @return whether the numbers can be used: each field has one, not all are 0, and probabilities add up to 100% */
 	boolean isReady() {
-		return !fields.isEmpty() && fields.values().stream().allMatch(field -> number(field) != null)
-				&& (likelihood.isSelected() ? total() > 0 : isWhole());
+		return !fields.isEmpty() && missing() == null;
 	}
 
 	/** @return the observation's value, with the numbers as they are now */
@@ -224,9 +237,12 @@ class UncertainForm extends JPanel {
 	}
 
 	private void check() {
-		sum.setText(words.get("uncertainSum", words.percent(total())));
-		sum.setVisible(probability.isSelected() && !isWhole());
-		probability.getAccessibleContext().setAccessibleDescription(sum.isVisible() ? sum.getText() : null);
+		String missing = missing();
+		ratio.setText(likelihood.isSelected() && missing != null ? missing : words.get("uncertainRatio"));
+		likelihood.getAccessibleContext().setAccessibleDescription(ratio.getText());
+		sum.setText(missing);
+		sum.setVisible(probability.isSelected() && missing != null);
+		probability.getAccessibleContext().setAccessibleDescription(sum.isVisible() ? missing : null);
 		revalidate();
 		changed.run();
 	}
@@ -235,7 +251,6 @@ class UncertainForm extends JPanel {
 		Look.theme(question, Font.PLAIN, 0, false);
 		Look.theme(likelihoodText, Font.PLAIN, 0, false);
 		Look.theme(ratio, Font.PLAIN, -1, true);
-		likelihood.getAccessibleContext().setAccessibleDescription(ratio.getText());
 		Look.theme(probabilityText, Font.PLAIN, 0, false);
 		Look.theme(sum, Font.PLAIN, -1, true);
 		showRows(); // the names have the theme's colours

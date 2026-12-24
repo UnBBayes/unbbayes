@@ -407,21 +407,32 @@ public class EvidenceTest {
 			allowUncertain(true);
 			values().setSelectedIndex(5);
 			Component add = part("addObservation");
+			assertEquals("Each state needs a number, 0 or more.", text("uncertainRatio"));
 			type("40", "30", "20", "10", "");
 			assertFalse("a field is empty", add.isEnabled());
 			for (String wrong : new String[] { "-1", "x", "NaN", "1e3" }) {
 				type("40", "30", "20", "10", wrong);
 				assertFalse(wrong, add.isEnabled());
+				assertEquals(wrong, "Each state needs a number, 0 or more.", text("uncertainRatio"));
 			}
 			type("0", "0", "0", "0", "0");
 			assertFalse("all are 0", add.isEnabled());
+			assertEquals("At least one number must be above 0.", text("uncertainRatio"));
+			assertEquals(text("uncertainRatio"), part("uncertainLikelihood").getAccessibleContext().getAccessibleDescription());
 			type("90", "80", "20", "10", "0");
 			assertTrue("likelihoods needn't add up to 100", add.isEnabled());
+			assertEquals("Only the ratio between the numbers matters.", text("uncertainRatio"));
 			assertFalse(part("uncertainSum").isVisible());
 			press(part("uncertainProbability"));
 			assertFalse(add.isEnabled());
 			assertTrue(part("uncertainSum").isVisible());
 			assertEquals("Add up to 100% to continue. Now: 200%.", text("uncertainSum"));
+			type("60", "40", "", "", "");
+			assertFalse("the sum is 100%, but fields are empty", add.isEnabled());
+			assertTrue(part("uncertainSum").isVisible());
+			assertEquals("Each state needs a number, 0 or more.", text("uncertainSum"));
+			assertEquals(text("uncertainSum"), part("uncertainProbability").getAccessibleContext().getAccessibleDescription());
+			assertEquals("the other choice has its own line", "Only the ratio between the numbers matters.", text("uncertainRatio"));
 			type("33.3", "33,3", "33.4", "0", "0");
 			assertTrue("a comma is a decimal sign too", add.isEnabled());
 			assertFalse(part("uncertainSum").isVisible());
@@ -442,13 +453,15 @@ public class EvidenceTest {
 			press(part("addObservation"));
 		});
 		on(() -> {
-			assertEquals("Added StarshipClass(ST3): uncertain.", editor.getStatus().getText());
+			assertEquals("Added uncertain evidence: StarshipClass(ST3).", editor.getStatus().getText());
 			allowUncertain(false); // it stays
 			Container row = (Container) part("observation");
 			assertEquals("ST3:", ((JLabel) row.getComponent(0)).getText());
 			JLabel value = (JLabel) row.getComponent(1);
 			assertEquals("uncertain", value.getText());
-			assertEquals("Cruiser 12.5%, Explorer 50%, Freighter 0%, Frigate 0%, WarBird 0%", value.getToolTipText());
+			assertEquals("How often you would see this sign in each state: "
+					+ "Cruiser 12.5%, Explorer 50%, Freighter 0%, Frigate 0%, WarBird 0%", value.getToolTipText());
+			assertEquals(value.getToolTipText(), part("removeObservation").getAccessibleContext().getAccessibleDescription());
 			assertEquals("Remove ST3: uncertain", part("removeObservation").getAccessibleContext().getAccessibleName());
 			press(part("addObservation"));
 			assertEquals("ST3 already has uncertain evidence. Remove it first.", text("evidenceProblem"));
@@ -456,16 +469,16 @@ public class EvidenceTest {
 			node.getRandomVariableFindingList().clear();
 			node.addRandomVariableFinding(new RandomVariableFinding(node, new ObjectEntityInstance[] {
 					(ObjectEntityInstance) ((JComboBox<?>) part("argument")).getItemAt(3) },
-					new SoftEvidenceEntity("x", Arrays.asList(0f, 2f), true), model));
+					new SoftEvidenceEntity("x", Arrays.asList(0f, 2f), false), model));
 			((TabPanel) part("evidencePanel")).refresh();
 			value = (JLabel) ((Container) part("observation")).getComponent(1);
 			assertEquals("uncertain", value.getText());
-			assertEquals("Absurd 0.0, Cruiser 2.0", value.getToolTipText());
+			assertEquals("How probable each state is now: Absurd 0.0, Cruiser 2.0", value.getToolTipText());
 			press(part("removeObservation"));
 		});
 		on(() -> {
 			assertTrue(node.getRandomVariableFindingList().isEmpty());
-			assertEquals("Removed StarshipClass(ST3): uncertain.", editor.getStatus().getText());
+			assertEquals("Removed uncertain evidence: StarshipClass(ST3).", editor.getStatus().getText());
 		});
 	}
 

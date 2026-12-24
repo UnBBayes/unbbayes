@@ -314,6 +314,9 @@ class EvidencePanel extends TabPanel {
 			JButton remove = Look.link("removeObservation", words.get("remove"));
 			remove.getAccessibleContext().setAccessibleName(
 					words.get("removeSpoken", about.isEmpty() ? value : about + (numbers ? ": " : " = ") + value));
+			if (numbers) { // a tooltip only helps with a mouse
+				remove.getAccessibleContext().setAccessibleDescription(state.getToolTipText());
+			}
 			remove.addActionListener(e -> commands.remove(observation));
 			if (!about.isEmpty()) {
 				add(entities, BorderLayout.WEST);

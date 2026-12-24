@@ -679,8 +679,8 @@ public class MEBNEditor extends JPanel {
 			String problem = evidence.add(node, arguments, value);
 			if (problem == null) {
 				controller.editedElsewhere();
-				status.setText(words.get("observationAdded", evidence.textOf(node.getRandomVariableFindingList()
-						.get(node.getRandomVariableFindingList().size() - 1))));
+				status.setText(evidence.say(node.getRandomVariableFindingList()
+						.get(node.getRandomVariableFindingList().size() - 1), "uncertainAdded", "observationAdded"));
 			}
 			return problem;
 		}
@@ -689,7 +689,7 @@ public class MEBNEditor extends JPanel {
 		public void remove(RandomVariableFinding observation) {
 			evidence.remove(observation);
 			controller.editedElsewhere();
-			status.setText(words.get("observationRemoved", evidence.textOf(observation)));
+			status.setText(evidence.say(observation, "uncertainRemoved", "observationRemoved"));
 			SwingUtilities.invokeLater(() -> {
 				if (tabPanel != null) {
 					focus(PartKeys.firstControl(tabPanel)); // the button that was pressed is gone
