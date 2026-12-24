@@ -1,5 +1,19 @@
 // The words of the sign-in screens (docs/design/web-sign-in-ux.md), in the editor's two languages.
 import type { GuestAllowance, GuestLimit, OutcomeKind } from './account';
+import type { AccessEnd } from '../protocol/store';
+
+/** An edit's plain words, by its action (#3075). */
+type EditNames = Record<string, (args: Record<string, unknown>) => string>;
+
+/** The edit as a plain line, such as "Set Rain's table". A batch reads as its steps, each once. */
+export function describeEdit(op: { action: string; args: Record<string, unknown> | null }, names: EditNames): string {
+  const args = op.args ?? {};
+  if (op.action === 'batch' && Array.isArray(args.actions)) {
+    const steps = (args.actions as { action: string; args: Record<string, unknown> | null }[]).map((step) => describeEdit(step, names));
+    return [...new Set(steps)].join('; ');
+  }
+  return names[op.action]?.(args) ?? op.action;
+}
 
 /** An outcome that is not a success, so the page has to explain it. */
 export type Problem = Exclude<OutcomeKind, 'done' | 'linked'>;
@@ -51,6 +65,8 @@ export interface AccountMessages {
   sessionsTitle: string;
   sessionsLead: string;
   sessionsCheck: string;
+  /** After sessionsCheck: signing out ends no API token (#3335). `link` goes to the tokens page. */
+  sessionsTokens: { before: string; link: string; after: string };
   signOutEverywhere: string;
   signedOutElsewhere: string;
   failed: string;
@@ -61,6 +77,14 @@ export interface AccountMessages {
   /** The limit a guest met and what signing in changes, with this server's own numbers. */
   limit: Record<GuestLimit, (guest: GuestAllowance) => string>;
   openMyNetworks: string;
+  /** Why the editor stopped (#3075). */
+  ended: Record<AccessEnd, string>;
+  goToMyNetworks: string;
+  droppedEdits: (n: number) => string;
+  lostEdits: (n: number) => string;
+  show: string;
+  hide: string;
+  edits: EditNames;
   tooFast: (seconds: number) => string;
   guestNetworksHeading: string;
 }
@@ -115,6 +139,7 @@ const en: AccountMessages = {
   sessionsTitle: 'Sessions',
   sessionsLead: 'Sign out this browser and every other one that is signed in to your account.',
   sessionsCheck: "If you think someone else got in, first check the sign-in methods above and unlink any you don't recognise: a linked method still works after signing out.",
+  sessionsTokens: { before: 'API tokens still work too: check your ', link: 'API tokens', after: " and revoke any you don't recognise." },
   signOutEverywhere: 'Sign out everywhere',
   signedOutElsewhere: "You've been signed out. Sign in again to go on.",
   failed: "That didn't work. Try again in a minute.",
@@ -132,6 +157,33 @@ const en: AccountMessages = {
     import: (g) => `Guests can import files up to ${fileSize(g.limits.importBytes)}. Sign in to import up to ${fileSize(g.signedInLimits.importBytes)}.`,
   },
   openMyNetworks: 'Open my networks',
+  ended: {
+    'signed-out': "You've been signed out. Sign in again to keep editing.",
+    unavailable: "This network isn't available to this browser. Sign in, or open your networks.",
+    'no-access': 'You no longer have access to this network.',
+  },
+  goToMyNetworks: 'Go to My networks',
+  droppedEdits: (n) =>
+    n === 1 ? "1 change made while you were signed out couldn't be applied." : `${n} changes made while you were signed out couldn't be applied.`,
+  lostEdits: (n) => (n === 1 ? '1 change may not have been saved.' : `${n} changes may not have been saved.`),
+  show: 'Show',
+  hide: 'Hide',
+  edits: {
+    add_node: (a) => `Add ${a.name}`,
+    remove_node: (a) => `Delete ${a.name}`,
+    rename_node: (a) => `Rename ${a.name} to ${a.new_name}`,
+    add_edge: (a) => `Add the arc from ${a.from} to ${a.to}`,
+    remove_edge: (a) => `Delete the arc from ${a.from} to ${a.to}`,
+    set_states: (a) => `Set ${a.name}'s states`,
+    set_cpt: (a) => `Set ${a.node}'s table`,
+    move_node: (a) => `Move ${a.name}`,
+    set_explanation: (a) => `Set ${a.name}'s explanation`,
+    set_hierarchy: () => 'Change the folders',
+    rename_network: (a) => `Rename the network to ${a.name}`,
+    set_node_color: (a) => `Set ${a.name}'s color`,
+    set_evidence: () => 'Set evidence',
+    clear_evidence: () => 'Clear evidence',
+  },
   tooFast: (seconds) => `You're going a bit fast. Try again in ${seconds} s.`,
   guestNetworksHeading: "This browser's networks",
 };
@@ -186,6 +238,7 @@ const pt: AccountMessages = {
   sessionsTitle: 'Sessões',
   sessionsLead: 'Sair deste navegador e de todos os outros em que sua conta está aberta.',
   sessionsCheck: 'Se você acha que outra pessoa entrou, confira antes as formas de entrar acima e desvincule as que não reconhece: uma forma vinculada continua funcionando depois de sair.',
+  sessionsTokens: { before: 'Os tokens de API também continuam funcionando: confira seus ', link: 'tokens de API', after: ' e revogue os que não reconhece.' },
   signOutEverywhere: 'Sair de todos os lugares',
   signedOutElsewhere: 'Sua sessão terminou. Entre de novo para continuar.',
   failed: 'Não funcionou. Tente de novo em um minuto.',
@@ -203,6 +256,33 @@ const pt: AccountMessages = {
     import: (g) => `Visitantes podem importar arquivos de até ${fileSize(g.limits.importBytes)}. Entre para importar até ${fileSize(g.signedInLimits.importBytes)}.`,
   },
   openMyNetworks: 'Abrir minhas redes',
+  ended: {
+    'signed-out': 'Sua sessão terminou. Entre de novo para continuar editando.',
+    unavailable: 'Esta rede não está disponível neste navegador. Entre ou abra suas redes.',
+    'no-access': 'Você não tem mais acesso a esta rede.',
+  },
+  goToMyNetworks: 'Ir para Minhas redes',
+  droppedEdits: (n) =>
+    n === 1 ? '1 alteração feita enquanto você estava desconectado não pôde ser aplicada.' : `${n} alterações feitas enquanto você estava desconectado não puderam ser aplicadas.`,
+  lostEdits: (n) => (n === 1 ? '1 alteração pode não ter sido salva.' : `${n} alterações podem não ter sido salvas.`),
+  show: 'Mostrar',
+  hide: 'Ocultar',
+  edits: {
+    add_node: (a) => `Criar ${a.name}`,
+    remove_node: (a) => `Remover ${a.name}`,
+    rename_node: (a) => `Renomear ${a.name} para ${a.new_name}`,
+    add_edge: (a) => `Criar o arco de ${a.from} para ${a.to}`,
+    remove_edge: (a) => `Remover o arco de ${a.from} para ${a.to}`,
+    set_states: (a) => `Definir os estados de ${a.name}`,
+    set_cpt: (a) => `Definir a tabela de ${a.node}`,
+    move_node: (a) => `Mover ${a.name}`,
+    set_explanation: (a) => `Definir a explicação de ${a.name}`,
+    set_hierarchy: () => 'Alterar as pastas',
+    rename_network: (a) => `Renomear a rede para ${a.name}`,
+    set_node_color: (a) => `Definir a cor de ${a.name}`,
+    set_evidence: () => 'Informar evidências',
+    clear_evidence: () => 'Limpar evidências',
+  },
   tooFast: (seconds) => `Você está indo rápido demais. Tente de novo em ${seconds} s.`,
   guestNetworksHeading: 'As redes deste navegador',
 };

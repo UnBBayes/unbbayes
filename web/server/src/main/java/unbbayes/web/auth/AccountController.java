@@ -81,6 +81,8 @@ class AccountController {
 		Optional<SignedInSession> session = signedIn(request);
 		body.put("signedIn", session.isPresent());
 		session.ifPresent(s -> {
+			// so the editor can keep unsent edits for this account and no other (#3075)
+			body.put("id", s.userId().toString());
 			body.put("displayName", s.displayName());
 			body.put("provider", s.provider());
 			body.put("authenticatedAt", s.authenticatedAt().toString());

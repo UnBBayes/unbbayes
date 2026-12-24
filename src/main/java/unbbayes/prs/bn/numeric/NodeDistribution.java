@@ -43,6 +43,19 @@ public abstract class NodeDistribution {
 
 	abstract void eachParent(Consumer<ParentReference> action);
 
+	/** Tells how the distribution uses each parent. A parameter always needs the parent's value. */
+	void eachUse(ParentUses uses) {
+		eachParent(uses::value);
+	}
+
+	/** Tells each part that isn't a <code>case</code>, in the order of the text. */
+	void eachBody(Consumer<NodeDistribution> action) {
+		action.accept(this);
+	}
+
+	/** @return whether it is for a node with states; if not, it is for a number */
+	abstract boolean isDiscrete();
+
 	@Override
 	public final boolean equals(Object other) {
 		return other instanceof NodeDistribution && toString().equals(other.toString());
@@ -102,6 +115,28 @@ public abstract class NodeDistribution {
 		}
 
 		@Override
+		void eachUse(ParentUses uses) {
+			for (Condition condition : conditions) {
+				condition.eachUse(uses);
+			}
+			for (NodeDistribution body : bodies) {
+				body.eachUse(uses);
+			}
+		}
+
+		@Override
+		void eachBody(Consumer<NodeDistribution> action) {
+			for (NodeDistribution body : bodies) {
+				body.eachBody(action);
+			}
+		}
+
+		@Override
+		boolean isDiscrete() {
+			return bodies.get(0).isDiscrete(); // the parser reads every arm for the same kind of node
+		}
+
+		@Override
 		public String toString() {
 			StringBuilder text = new StringBuilder("case { ");
 			for (int i = 0; i < conditions.size(); i++) {
@@ -133,6 +168,11 @@ public abstract class NodeDistribution {
 		}
 
 		@Override
+		boolean isDiscrete() {
+			return false;
+		}
+
+		@Override
 		public String toString() {
 			return "normal(mean: " + mean + ", sd: " + sd + ")";
 		}
@@ -157,6 +197,11 @@ public abstract class NodeDistribution {
 		void eachParent(Consumer<ParentReference> action) {
 			low.eachParent(action);
 			high.eachParent(action);
+		}
+
+		@Override
+		boolean isDiscrete() {
+			return false;
 		}
 
 		@Override
@@ -196,6 +241,11 @@ public abstract class NodeDistribution {
 		}
 
 		@Override
+		boolean isDiscrete() {
+			return false;
+		}
+
+		@Override
 		public String toString() {
 			return "truncate(" + inner + ", " + low + ", " + high + ")";
 		}
@@ -227,6 +277,11 @@ public abstract class NodeDistribution {
 		}
 
 		@Override
+		boolean isDiscrete() {
+			return false;
+		}
+
+		@Override
 		public String toString() {
 			StringBuilder text = new StringBuilder("bins { ");
 			for (int i = 0; i < probabilities.size(); i++) {
@@ -245,16 +300,25 @@ public abstract class NodeDistribution {
 			this.formula = formula;
 		}
 
-		@Override
-		public NumericDistribution numeric(NumericType type, ParentValues parents) {
-			throw new NumericModelException("The value " + formula + " is fixed by the parents, so it has no density. Write the"
+		NumericModelException refusal() {
+			return new NumericModelException("The value " + formula + " is fixed by the parents, so it has no density. Write the"
 					+ " formula in the child that uses it, or give the node a small standard deviation: normal(mean: " + formula
 					+ ", sd: 0.01).", formula.getPosition());
 		}
 
 		@Override
+		public NumericDistribution numeric(NumericType type, ParentValues parents) {
+			throw refusal();
+		}
+
+		@Override
 		void eachParent(Consumer<ParentReference> action) {
 			formula.eachParent(action);
+		}
+
+		@Override
+		boolean isDiscrete() {
+			return false;
 		}
 
 		@Override
@@ -280,6 +344,11 @@ public abstract class NodeDistribution {
 
 		@Override
 		void eachParent(Consumer<ParentReference> action) {
+		}
+
+		@Override
+		boolean isDiscrete() {
+			return true;
 		}
 
 		@Override
@@ -328,6 +397,11 @@ public abstract class NodeDistribution {
 		@Override
 		void eachParent(Consumer<ParentReference> action) {
 			p.eachParent(action);
+		}
+
+		@Override
+		boolean isDiscrete() {
+			return true;
 		}
 
 		@Override
@@ -382,6 +456,11 @@ public abstract class NodeDistribution {
 			for (Expression entry : entries) {
 				entry.eachParent(action);
 			}
+		}
+
+		@Override
+		boolean isDiscrete() {
+			return true;
 		}
 
 		@Override

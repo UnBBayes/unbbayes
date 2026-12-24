@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import itertools
 import math
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 
 import numpy as np
@@ -509,11 +510,45 @@ def score_family(
     aggregators: frozenset[str] | None = None,
     prior: str = PRIOR_BDEU1,
 ) -> FamilyScores:
+    """Score every parent set of ``child`` with at most ``max_parents`` parents, without a gate and with each gate."""
+    feats = [variants(schema, s, aggregators) for s in slots]
+    n_gates = 1 + sum(x is not None for x in gates or [])
+
+    def every():
+        for gi in range(n_gates):
+            for k in range(max_parents + 1):
+                if k == 0 and gi > 0:
+                    continue  # a gate with no parents is the same model as no gate
+                for combo in itertools.combinations(range(len(slots)), k):
+                    for choice in itertools.product(*[feats[i] for i in combo]):
+                        yield gi, combo, choice
+
+    return score_sets(schema, g, values, child, slots, every(), alpha, gates, aggregators, prior)
+
+
+def score_sets(
+    schema: Schema,
+    g: Grounder,
+    values: dict[str, np.ndarray],
+    child: str,
+    slots: list[Slot],
+    which: Iterable[tuple[int, tuple[int, ...], tuple[Feature, ...]]],
+    alpha: float = 1.0,
+    gates: list[Gate | None] | None = None,
+    aggregators: frozenset[str] | None = None,
+    prior: str = PRIOR_BDEU1,
+    cache: dict | None = None,
+) -> FamilyScores:
+    """Score the parent sets ``which``, each a gate's number (0 = no gate), its slots' numbers and their features.
+
+    :func:`score_family` gives every set. ``estimate.py`` gives a few, to time what learning will do, with a ``cache`` of
+    columns so that they are not timed again."""
     a = schema.attr(child)
     y = values[child]
     gate_list = [None] + [x for x in (gates or []) if x is not None]  # index 0 = no gate
     feats = [variants(schema, s, aggregators) for s in slots]
-    cache = {}
+    cache = {} if cache is None else cache
+    masks: dict[int, np.ndarray | None] = {0: None}
 
     def col(f: Feature):
         if f not in cache:
@@ -521,21 +556,17 @@ def score_family(
         return cache[f]
 
     sets, set_gates, logml, member, gate_id = [], [], [], [], []
-    for gi, gate in enumerate(gate_list):
-        mask = None if gate is None else g.gate_mask(gate, a.etype)
-        for k in range(max_parents + 1):
-            if k == 0 and gate is not None:
-                continue  # a gate with no parents is the same model as no gate
-            for combo in itertools.combinations(range(len(slots)), k):
-                for choice in itertools.product(*[feats[i] for i in combo]):
-                    cols, cards = zip(*[col(f) for f in choice]) if choice else ((), ())
-                    sets.append(tuple(zip(combo, choice)))
-                    set_gates.append(gate)
-                    gate_id.append(gi)
-                    logml.append(log_ml(y, a.r, list(cols), list(cards), alpha, mask, prior))
-                    m = np.zeros(len(slots), dtype=bool)
-                    m[list(combo)] = True
-                    member.append(m)
+    for gi, combo, choice in which:
+        if gi not in masks:
+            masks[gi] = g.gate_mask(gate_list[gi], a.etype)
+        cols, cards = zip(*[col(f) for f in choice]) if choice else ((), ())
+        sets.append(tuple(zip(combo, choice)))
+        set_gates.append(gate_list[gi])
+        gate_id.append(gi)
+        logml.append(log_ml(y, a.r, list(cols), list(cards), alpha, masks[gi], prior))
+        m = np.zeros(len(slots), dtype=bool)
+        m[list(combo)] = True
+        member.append(m)
     return FamilyScores(
         child,
         slots,

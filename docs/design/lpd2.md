@@ -226,6 +226,13 @@ formula or a link, because that needs a mean inside each bin.
 Tables grow with the product of the bin counts, so #2803 needs a table budget in Core. (The existing one,
 `SSBNTableBudget`, belongs to MEBN.) A table over budget is refused with its size. The bin count is never reduced silently.
 
+**The limit is 2^22 cells (4,194,304) for one table,** about 16 MB. The system property
+`unbbayes.numeric.maxTableCells` changes it. It says nothing about the whole network: the junction tree multiplies tables
+that share parents, so a network can be too large to compile although each of its tables is under the limit.
+
+**A bin's name is its state's name:** `3.5..7` for the real numbers from 3.5 to below 7, `-inf..3.5` for an open tail,
+`4..6` for the whole numbers 4, 5 and 6, and `4` for 4 alone.
+
 ### The answer
 
 One shape for discrete, numeric and interval answers (#1335):
