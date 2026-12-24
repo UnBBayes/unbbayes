@@ -64,10 +64,10 @@ public class MultiEntityBayesianNetwork extends Network {
 	private int contextNodeNum = 1; 
     private int entityNum = 1; 
 	
-    // Bridge pattern: separates this mebn representation and how mebn should be saved
     /** The property with a {@link Supplier} of what the format of this model's file adds to it: see {@link #getFormatContent()}. */
     public static final String FORMAT_CONTENT_PROPERTY = MultiEntityBayesianNetwork.class.getName() + ".formatContent";
 
+    // Bridge pattern: separates this mebn representation and how mebn should be saved
     IBridgeImplementor storageImplementor = null;
     
     private boolean useStorageImplementor = true;

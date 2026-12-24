@@ -11,6 +11,7 @@ import java.awt.Component;
 import java.awt.Container;
 import java.awt.GraphicsEnvironment;
 import java.io.File;
+import java.io.IOException;
 import java.net.URI;
 import java.nio.file.Files;
 import java.util.ArrayList;
@@ -30,14 +31,24 @@ import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 import org.semanticweb.owlapi.model.IRI;
 
+import unbbayes.controller.mebn.ModelController;
 import unbbayes.gui.mebn.extension.OWLImportTreePanelBuilder;
 import unbbayes.io.BaseIO;
 import unbbayes.io.FileExtensionIODelegator.MoreThanOneCompatibleIOException;
 import unbbayes.io.mebn.UbfIO;
 import unbbayes.io.mebn.prowl2.owlapi.IOWLAPIStorageImplementorDecorator;
+import unbbayes.prs.mebn.builtInRV.BuiltInRVEqualTo;
+import unbbayes.prs.mebn.ContextNode;
+import unbbayes.prs.mebn.IResidentNode;
 import unbbayes.prs.mebn.MFrag;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
+import unbbayes.prs.mebn.OrdinaryVariable;
 import unbbayes.prs.mebn.ResidentNode;
+import unbbayes.prs.mebn.ResidentNodePointer;
+import unbbayes.prs.mebn.context.EnumSubType;
+import unbbayes.prs.mebn.context.EnumType;
+import unbbayes.prs.mebn.context.NodeFormulaTree;
+import unbbayes.prs.mebn.entity.ObjectEntity;
 import unbbayes.prs.mebn.prowl2.IRIAwareMultiEntityBayesianNetwork;
 import unbbayes.util.extension.manager.UnBBayesPluginContextHolder;
 
@@ -198,6 +209,68 @@ public class ModelFormatsTest {
 			long first = saved.length();
 			assertTrue(first > 0);
 			window.getIO().save(saved, window.getPersistingGraph()); // doesn't ask again
+		});
+	}
+
+	/** Saves a model in the format that the user chooses when the window asks. @return whether it asked */
+	private static boolean save(MEBNEditorWindow window, File file, boolean mebnsOwn) throws Exception {
+		try {
+			window.getIO().save(file, window.getPersistingGraph());
+			return false;
+		} catch (MoreThanOneCompatibleIOException e) {
+			e.getIOs().stream().filter(one -> one.getName().equals("UnBBayes File") == mebnsOwn).findFirst().get()
+					.save(file, window.getPersistingGraph());
+			return true;
+		}
+	}
+
+	/** PR-OWL 2 can't keep every condition. Its message says to save as a "UnBBayes File", so the next save has to offer that. */
+	@Test
+	public void aRefusedSaveLetsTheUserChooseAnotherFormat() throws Exception {
+		File first = folder.newFile("first.ubf"), other = new File(folder.getRoot(), "other.ubf");
+		on(() -> {
+			MEBNEditorWindow window = empty();
+			windows.add(window);
+			MultiEntityBayesianNetwork model = model(window);
+			ModelController edits = new ModelController(model);
+			MFrag mfrag = new MFrag("Ship_MFrag", model);
+			model.addDomainMFrag(mfrag);
+			ObjectEntity ship = model.getObjectEntityContainer().createObjectEntity("Starship");
+			OrdinaryVariable s = new OrdinaryVariable("s", ship.getType(), mfrag);
+			mfrag.addOrdinaryVariable(s);
+			ResidentNode own = new ResidentNode("IsOwnStarship", mfrag);
+			mfrag.addResidentNode(own);
+			own.addArgument(s, true);
+			edits.addBooleanAsPossibleValue(own);
+			own.setTypeOfStates(IResidentNode.BOOLEAN_RV_STATES);
+			assertTrue("a new model asks", save(window, first, false));
+			assertFalse("and then keeps its format", save(window, first, false));
+
+			ResidentNodePointer pointer = new ResidentNodePointer(own, null);
+			pointer.addOrdinaryVariable(s, 0);
+			BuiltInRVEqualTo equalTo = new BuiltInRVEqualTo();
+			NodeFormulaTree isTrue = new NodeFormulaTree(equalTo.getName(), EnumType.SIMPLE_OPERATOR, EnumSubType.EQUALTO, equalTo);
+			isTrue.setMnemonic(equalTo.getMnemonic());
+			isTrue.addChild(new NodeFormulaTree("IsOwnStarship", EnumType.OPERAND, EnumSubType.NODE, pointer));
+			isTrue.addChild(new NodeFormulaTree("true", EnumType.OPERAND, EnumSubType.ENTITY, own.getPossibleValueByName("true").getState()));
+			ContextNode condition = new ContextNode("CX1", mfrag);
+			mfrag.addContextNode(condition);
+			condition.setFormulaTree(isTrue);
+			String written = condition.getFormula();
+			try {
+				window.getIO().save(first, model);
+				fail("PR-OWL 2 can't keep the condition");
+			} catch (IOException e) {
+				assertFalse(e instanceof MoreThanOneCompatibleIOException);
+				assertTrue(e.getMessage(), e.getMessage().contains("CX1"));
+			}
+			assertTrue("still unsaved", window.hasUnsavedChanges());
+			assertTrue("asks again", save(window, other, true));
+			assertFalse(window.hasUnsavedChanges());
+			assertFalse("the new choice stays", save(window, other, true));
+			MultiEntityBayesianNetwork opened = UbfIO.getInstance().loadMebn(other);
+			assertNotNull(opened.getObjectEntityContainer().getObjectEntityByName("Starship"));
+			assertEquals(written, opened.getMFragByName("Ship_MFrag").getContextNodeList().get(0).getFormula());
 		});
 	}
 

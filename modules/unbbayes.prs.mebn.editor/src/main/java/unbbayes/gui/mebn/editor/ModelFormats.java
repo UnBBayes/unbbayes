@@ -36,7 +36,7 @@ class ModelFormats extends PluginAwareFileExtensionIODelegator {
 
 	private Saving saving;
 
-	/** The format that the model was opened in or saved in last, or null. */
+	/** The format that the model was opened in or saved in last; null if there is none, or if the last save failed. */
 	private Format own;
 
 	/** @param holder has the plug-ins */
@@ -98,6 +98,8 @@ class ModelFormats extends PluginAwareFileExtensionIODelegator {
 
 		@Override
 		public void save(File output, Graph net) throws IOException {
+			// If it fails, the next save asks for the format: the message may say that another format keeps the model as it is
+			own = null;
 			saving.save(() -> format.save(output, net));
 			own = this;
 		}
