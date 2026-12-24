@@ -40,8 +40,13 @@ class GuestRetention {
 	void start() {
 		if (graceEnd == null) {
 			LOG.warn("Networks from before accounts open by their link with no end: set unbbayes.web.auth.legacy-grace-end");
-		} else {
+		} else if (Instant.now().isBefore(graceEnd)) {
 			LOG.info("Networks from before accounts open by their link until {}", graceEnd);
+		} else {
+			// a wrong year looks just like this, and it is the one setting that can delete people's networks
+			LOG.warn("Networks from before accounts no longer open by their link: unbbayes.web.auth.legacy-grace-end, {}, has "
+					+ "passed. Those that nobody claims are deleted from {} on. If the date is wrong, correct it and restart",
+					graceEnd, networks.legacyNetworksDeletedFrom(graceEnd));
 		}
 		clock.scheduleWithFixedDelay(this::run, 1, 60, TimeUnit.MINUTES);
 	}
