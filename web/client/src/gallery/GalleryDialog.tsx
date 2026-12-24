@@ -401,7 +401,7 @@ function Failed({ messages, target, failure, maxBytes, onRetry, onFile, onAnyway
   const { model } = target;
   const ours = !!model && origin(model).ours;
   // our own copy is a file of this page: whatever stops it from loading, the user can only try again
-  const retry = failure.kind === 'down' || (ours && failure.kind === 'blocked');
+  const retry = failure.kind === 'down' || failure.kind === 'offline' || (ours && failure.kind === 'blocked');
   const text = (): string => {
     if (ours && failure.kind === 'mismatch') {
       return words.oursDamaged;
@@ -415,7 +415,9 @@ function Failed({ messages, target, failure, maxBytes, onRetry, onFile, onAnyway
       case 'picked-mismatch':
         return words.pickedMismatch(model?.title ?? '');
       case 'down':
-        return words.down(failure.status === null ? words.noAnswer : String(failure.status));
+        return words.down(String(failure.status));
+      case 'offline':
+        return words.offline;
       case 'blocked':
         return model ? words.blocked : words.blockedUrl;
       case 'too-large':

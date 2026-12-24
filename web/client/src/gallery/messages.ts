@@ -47,7 +47,7 @@ export interface GalleryMessages {
   oursDamaged: string;
   openAnyway: string;
   down: (status: string) => string;
-  noAnswer: string;
+  offline: string;
   blocked: string;
   blockedUrl: string;
   tooLarge: (size: string) => string;
@@ -111,9 +111,9 @@ const en: GalleryMessages = {
   oursDamaged: "UnBBayes's copy of this model is damaged, so it wasn't opened.",
   openAnyway: 'Open it anyway',
   down: (status) => `The source didn't answer (${status}). Try again later, or download the file from its page.`,
-  noAnswer: 'no connection',
-  blocked: "The source doesn't allow opening its files from another site. Download the file from its page, then open it here. UnBBayes checks that it's the expected one.",
-  blockedUrl: "The source doesn't allow opening its files from another site. Download it from its page, then open the file here.",
+  offline: "You're offline. Connect and try again.",
+  blocked: "Your browser couldn't get the file: the source may not allow it, or may not be answering. Download the file from its page, then open it here. UnBBayes checks that it's the expected one.",
+  blockedUrl: "Your browser couldn't get the file: the source may not allow it, or may not be answering. Download the file from its page, then open it here.",
   tooLarge: (size) => `The file is larger than ${size}, the most you can open here.`,
   cannotCheck: "This page isn't on https, so the browser can't check the file. UnBBayes didn't open it.",
   unreadable: (reason, formats) => `UnBBayes couldn't read this file: ${reason} It reads ${formats}.`,
@@ -171,18 +171,18 @@ const pt: GalleryMessages = {
   mismatch: 'Este não é o arquivo que esperávamos: a fonte pode tê-lo alterado. O UnBBayes não o abriu.',
   pickedMismatch: (title) => `Este não é o arquivo que esperávamos para ${title}. Você ainda pode abri-lo, mas o UnBBayes não pode confirmar o que ele é.`,
   anotherFile: 'Escolher outro arquivo…',
-  oursNotLoaded: 'O UnBBayes não conseguiu carregar a cópia dele deste modelo. Verifique a conexão e tente de novo.',
+  oursNotLoaded: 'O UnBBayes não conseguiu carregar a própria cópia deste modelo. Verifique a conexão e tente de novo.',
   oursDamaged: 'A cópia do UnBBayes deste modelo está danificada e não foi aberta.',
   openAnyway: 'Abrir mesmo assim',
   down: (status) => `A fonte não respondeu (${status}). Tente mais tarde ou baixe o arquivo pela página dela.`,
-  noAnswer: 'sem conexão',
-  blocked: 'A fonte não permite abrir os arquivos dela a partir de outro site. Baixe o arquivo pela página da fonte e abra-o aqui. O UnBBayes confere se é o arquivo esperado.',
-  blockedUrl: 'A fonte não permite abrir os arquivos dela a partir de outro site. Baixe pela página da fonte e abra o arquivo aqui.',
+  offline: 'Você está sem conexão. Conecte-se e tente de novo.',
+  blocked: 'Seu navegador não conseguiu baixar o arquivo: a fonte pode não permitir ou pode não estar respondendo. Baixe o arquivo pela página da fonte e abra-o aqui. O UnBBayes confere se é o arquivo esperado.',
+  blockedUrl: 'Seu navegador não conseguiu baixar o arquivo: a fonte pode não permitir ou pode não estar respondendo. Baixe o arquivo pela página da fonte e abra-o aqui.',
   tooLarge: (size) => `O arquivo tem mais de ${size}, o máximo que você pode abrir aqui.`,
   cannotCheck: 'Esta página não está em https, então o navegador não pode conferir o arquivo. O UnBBayes não o abriu.',
   unreadable: (reason, formats) => `O UnBBayes não conseguiu ler este arquivo: ${reason} Ele lê ${formats}.`,
   viewSource: 'Ver a fonte',
-  report: 'Relatar',
+  report: 'Relatar o problema',
   sourcePage: 'Página da fonte',
   download: 'Baixar o arquivo',
   openFile: 'Abrir um arquivo…',
