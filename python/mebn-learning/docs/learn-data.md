@@ -23,6 +23,8 @@ wrote my-run (report.md, report.json, learned/learned.ubf)
 | Option | What it is |
 |---|---|
 | `--choices` | your choices for the problems in your tables: `choices.json` of a `check-data` run, changed ([how](own-data.md#problems-and-choices)). Without it, the usual choices are used |
+| `--date` | the column of dates that orders the rows, such as `Flight.day`, to [test on later rows](#when-your-tables-have-dates). Needed only when there are several. `none` tests on random rows |
+| `--period`, `--test-periods` | test on whole months, weeks or days (`month`, `week`, `day`), and how many of them, the last ones, are the test |
 | `--max-parents` | 2 (the default) or 3. 3 can predict better, but makes bigger tables |
 | `--seed` | which rows are hidden in each round (default 0). The same seed gives the same report |
 | `--min-support` | mark table rows learned from fewer cases (default 20) |
@@ -59,6 +61,30 @@ cost most. Each column is predicted **from its parents** only, so evidence about
 The range resamples whole groups, and is wider with more columns, so that many columns don't bring many chances of a false alarm.
 More than 1,000 groups are first put together at random into 1,000 batches, which are resampled in their place.
 The report also has the gain over the **one-row method**, a simpler one that looks at one linked row at a time.
+
+## When your tables have dates
+
+The question is then whether the model predicts *what comes next*. It learns from the earlier months and is tested once on the later ones, and the report's
+headline is about those: *On later months, it predicts 4 of 5 columns better than their overall frequencies.*
+
+- **Which date.** A column of dates in any table, written as `2024-01-31`, with or without a time. With several, name one with `--date`: only you know which one orders the
+  rows. `check.json` lists them all, with the split that each would give.
+- **A row without a date takes the date of the row it points to,** directly or through others: an item is from the day of its order. If it points to several, the latest counts.
+- **The periods** are whole months, if the first two thirds of them hold at least half of the rows. If not, they are weeks, and then days. The last third is the test. `--period` and
+  `--test-periods` change this. It is decided by the dates alone.
+- **Learning sees nothing of the test period.** The groups of numbers, the frequent values and the columns that are kept come from the earlier rows, and no link is followed to
+  a later row: a flight doesn't read later flights of the same plane. The 20 random halves are halves of the days to learn from.
+- **To test one value, the model may read the other rows of the same months,** because the question is to fill in this value, given the others.
+- **Ranges resample whole days,** and *Better* and *Worse* need at least 30 days in the test. Rows of one day are alike.
+- **Random days come second.** The report also hides random days of all the months, in five rounds. They have similar days around them that the model has already seen, so they can look
+  better than real use. A column that is better on random days and worse on later ones has probably changed.
+- **A table with no date that leads to none,** such as the planes, isn't tested on later rows. Its rows are used in every period: *We assume these values were known from the start.*
+  The report names its columns. If the table has another column of dates, it says that this may be wrong.
+- **An empty date, or one that can't be read,** could be from any period. Such a row, and those that point to it, is neither learned from nor scored in the test, and the report counts them. The
+  saved model still learns from it.
+- **With all the rows from one period,** later data can't be tested. The hidden rows are then picked at random, and the report says so.
+
+Look at the test once, when your choices are made. If you change something because of what it says and test again, the score is no longer independent.
 
 ## What supports each arc
 
@@ -112,8 +138,6 @@ many groups there are, the share of the tested rows in the largest one, and how 
 
 ## What to know
 
-- **Your tables have dates?** The hidden rows are still picked at random in this version, so the report says *Not tested on later rows* first. A
-  model that predicts random days well may do worse on next month's.
 - **Rows in different groups can share a row of another table.** Two flights that land at different airports may have had the same plane. The ranges can
   then be somewhat too narrow, and the report says so.
 - **Empty cells aren't scored.** While learning, they are the state *missing*.
@@ -129,16 +153,16 @@ many groups there are, the share of the tested rows in the largest one, and how 
 {"format": "mebn-learning/own-data-report/1", "seed": 0, "max_parents": 2,
  "check": {"rows_left_out": 0, "links_not_used": []},
  "score": "from-parents", "level": 99.2857,
- "columns": [{"column": "Object.ObjectType", "label": "better", "rows": 400, "groups": 60,
+ "columns": [{"column": "Object.ObjectType", "unit": "group", "label": "better", "rows": 400, "groups": 60,
               "group_of": ["Region"], "path": ["Object.Location"], "other_paths": 0, "largest_group": 0.0325, "passed_over": [],
               "learned_from": [322, 317, 320, 313, 328],
               "parents": {"mean": 0.332076, "low": 0.241233, "high": 0.421676},
               "over_one_row": {"mean": 0.002714, "low": -0.006516, "high": 0.012367}}],
  "arcs": [{"parent": "Region.TerrainType", "links": ["Report.ReportedRegion"], "child": "Report.GISReport", "tested": true, "within": null,
            "own_gain": {"mean": 0.624499, "low": 0.485237, "high": 0.753098}, "helps": true,
-           "found": 20, "halves": [{"of": ["Region"], "found": 20, "kept": 0.5018}]}],
+           "found": 20, "halves": [{"unit": "group", "of": ["Region"], "found": 20, "kept": 0.5018}]}],
  "halves": 20, "same_information": [], "only_together": [],
- "date_columns": [],
+ "dates": null, "random_days": null,
  "says": {"headline": "It predicts 5 of your 7 columns better …", "notes": ["…"]}}
 ```
 
@@ -147,6 +171,18 @@ percent. `score` says what the gain is measured on. `parents` and `over_one_row`
 `passed_over` lists the lookup tables that didn't make the groups, such as `{"table": "Country", "rows": 3, "groups": null}`, and an arc from one of them or through one has it as `within`: the one with the fewest rows, if there are several.
 `rows` counts the rows that the column's known values lead to, so it is 3 also when the table lists 200 countries.
 `groups` is `null`, or for a table that points at itself, how many separate groups those rows make.
+
+`dates` is `null` when the tables have none. Otherwise its `split` is `later`, `one-period`, `no-column` (no learned column has a date) or `not-used` (`--date none`). With `later`:
+
+```json
+{"split": "later", "column": "Object.Seen", "others": [], "unit": "month", "test_from": "2023-05",
+ "periods": [{"period": "2023-01", "rows": 62, "days": 31, "use": "learn"}, "…", {"period": "2023-06", "rows": 58, "days": 29, "use": "test"}],
+ "not_read": {}, "tables_without": ["Region", "TimeStep"], "columns_without": ["Region.TerrainType", "Region.Weather"]}
+```
+
+`others` are the columns of dates that weren't used, and `not_read` counts the rows by table whose date is empty or can't be read. In `columns` and in an arc's `halves`, `unit` is then `day`
+instead of `group`, `groups` counts days, and `group_of` and `of` are empty. The columns of `columns_without` are `untested`. `random_days` has each column's label and gains on random days. A week has the
+date of its Monday as its name.
 
 For each arc, `links` are the ones to follow from the child's row to the parent's; `~` marks a link followed backwards, from a row to those that point to
 it. `own_gain` is `null` when no tested model had the arc, `helps` is the ✓, and `found` is the lowest count in `halves`, or `null` when there was nothing to

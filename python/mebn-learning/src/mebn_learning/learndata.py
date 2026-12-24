@@ -19,7 +19,7 @@ from typing import TextIO
 
 import numpy as np
 
-from . import __version__, estimate, heldout, mtheory
+from . import __version__, bytime, estimate, heldout, mtheory
 from .e2e import (
     InputError,
     JavaRunner,
@@ -34,7 +34,8 @@ from .progress import Progress
 from .steps import Steps
 
 FORMAT = "mebn-learning/own-data-report/1"
-NOT_READY = "not-ready"
+NOT_READY, DATE_TO_PICK = "not-ready", "date-to-pick"
+LATER, ONE_PERIOD, NO_COLUMN, NOT_USED = "later", "one-period", "no-column", "not-used"  # what came of the dates
 SAID_KEPT = 0.4  # a half is said to keep few rows below this part of them: about 0.5 with one link to the halved table, 0.25 with two
 SAME = 0.5  # arcs say the same thing when their own gains add up to less than this part of the column's gain (#3458)
 CELL_BYTES = 150  # memory for preparing the tables again and again, for each cell: 56 to 134 measured
@@ -54,6 +55,22 @@ class NotReadyError(InputError):
     reason = NOT_READY
 
 
+class DateToPickError(InputError):
+    """Several columns have dates, and only the user knows which one orders the rows."""
+
+    reason = DATE_TO_PICK
+
+
+@dataclass(frozen=True)
+class Dates:
+    """What the user says about the test on later rows: the column of dates (``none`` for no such test), whole months, weeks or days, and
+    how many of them, the last ones, are the test."""
+
+    column: str | None = None
+    period: str | None = None
+    test: int | None = None
+
+
 @dataclass(frozen=True)
 class Limits:
     """When to ask before learning (docs/estimate.md), and whether the answer was given in advance."""
@@ -70,14 +87,60 @@ def _gain(g: Gain) -> dict:
     return {k: None if x is None else round(x, 6) for k, x in (("mean", g.mean), ("low", g.low), ("high", g.high))}
 
 
+def by_time(tables: heldout.Tables, asked: Dates = Dates()) -> tuple[heldout.Groups | None, dict | None]:
+    """The days as groups, when later rows can be tested, and what the report says about the dates: ``None`` when there are none."""
+    columns = {c.name: c for c in bytime.date_columns(tables.db)}
+    names = ", ".join(columns)
+    if asked.column == bytime.NONE or not columns:
+        if asked.period or asked.test or asked.column not in (None, bytime.NONE):
+            raise InputError(
+                "--period and --test-periods need a column of dates"
+                if columns
+                else "your tables have no column of dates, written as 2024-01-31"
+            )
+        return None, {"split": NOT_USED, "column": None, "others": list(columns)} if columns else None
+    if asked.column is None and len(columns) > 1:
+        raise DateToPickError(
+            f"your tables have {len(columns)} columns of dates: {names}. Say which one orders the rows with --date, or --date none to "
+            "test on random rows"
+        )
+    if asked.column is not None and asked.column not in columns:
+        raise InputError(f"--date {asked.column}: this isn't a column of dates; these are: {names}")
+    column = columns[asked.column or names]
+    said = {"split": ONE_PERIOD, "column": column.name, "others": [c for c in columns if c != column.name]}
+    best = bytime.proposed(column.days)
+    unit = asked.period or (best.unit if best else "day")
+    try:
+        split = bytime.split(column.days, unit, asked.test)
+    except ValueError as e:
+        raise InputError(f"--test-periods {asked.test}: {e}") from None
+    if split is None:
+        return None, said | {"unit": unit if (column.days > 0).any() else None}
+    schema, skel = tables.whole.schema, tables.whole.skeleton
+    days = bytime.day_groups(schema, skel, column, split.first)
+    said |= split.described()
+    if not any(a.etype in days.tables for a in schema.attrs):
+        return None, said | {"split": NO_COLUMN}
+    not_read = {t: int((of == heldout.NOT_READ).sum()) for t, of in days.of.items()}
+    undated = [t for t in schema.types if t not in days.tables]
+    return days, said | {
+        "split": LATER,
+        "not_read": {t: n for t, n in not_read.items() if n},
+        "tables_without": undated,
+        "columns_without": [c for c in tables.whole.order if schema.attr(c).etype in undated],
+    }
+
+
 def scores(tables: heldout.Tables, found: dict[str, heldout.Tested]) -> dict:
     """The gains of every column on its hidden rows, without what depends on the saved model."""
-    level = 100 - 5 / max(1, len(found))
+    dated = sum(x.way.groups.by_day for x in found.values())  # with dates, the other columns aren't tested
+    level = 100 - 5 / max(1, dated or len(found))
     columns = []
     for c, x in found.items():
         entry = {
             "column": c,
-            "group_of": x.way.groups.tables,
+            "unit": "day" if x.way.groups.by_day else "group",
+            "group_of": [] if x.way.groups.by_day else x.way.groups.tables,
             "path": list(x.way.path),
             "other_paths": x.other_ways,
             "passed_over": [{"table": t, "rows": p.rows, "groups": p.groups} for t, p in x.passed_over.items()],
@@ -104,8 +167,7 @@ def scores(tables: heldout.Tables, found: dict[str, heldout.Tested]) -> dict:
                 for (p, links), g in zip(arcs, found_gains[len(gains) :])
             ]
         columns.append(entry)
-    dates = [f"{t}.{c}" for t, found_dates in tables.whole.dates.items() for c in found_dates]
-    return {"level": level, "date_columns": dates, "columns": columns}
+    return {"level": level, "columns": columns}
 
 
 def _count(n: int, what: str) -> str:
@@ -145,7 +207,13 @@ def count_halves(tables: heldout.Tables, found: dict[str, heldout.Tested], arcs:
             "same_as": list(first[1]),
             "through": through(links),
             "halves": [
-                {"of": f.tables, "found": f.times, "kept": round(f.kept, 4)} for f in counts.get((c, first), [])
+                {
+                    "unit": "day" if f.by_day else "group",
+                    "of": [] if f.by_day else f.tables,
+                    "found": f.times,
+                    "kept": round(f.kept, 4),
+                }
+                for f in counts.get((c, first), [])
             ],
         }
         for c, x in known.items()
@@ -156,17 +224,18 @@ def count_halves(tables: heldout.Tables, found: dict[str, heldout.Tested], arcs:
 def build_report(done: dict, halves: list[dict], settings: dict, checked: dict) -> dict:
     """``report.json``: the scores, a label for each column, the arcs of the saved model with what supports each one, and what
     may be said about it all."""
-    columns, arcs = [], []
-    has_arc = {a["child"] for a in halves}
-    for s in done["columns"]:
+    has_arc, arcs = {a["child"] for a in halves}, []
+
+    def labelled(s: dict) -> dict:
         entry = {k: v for k, v in s.items() if k != "arcs"}
-        if s["rows"]:
-            p = s["parents"]
-            g = Gain(p["mean"], p["low"], p["high"], s["groups"])
-            entry["label"] = heldout.label(g, bool(s["arcs"]) or s["column"] in has_arc)
-        else:
-            entry["label"] = UNTESTED
-        columns.append(entry)
+        if not s["rows"]:
+            return entry | {"label": UNTESTED}
+        p = s["parents"]
+        g = Gain(p["mean"], p["low"], p["high"], s["groups"])
+        return entry | {"label": heldout.label(g, bool(s["arcs"]) or s["column"] in has_arc)}
+
+    columns = [labelled(s) for s in done["columns"]]
+    by_days = done.get("random_days")
     tested = {(s["column"], a["parent"], tuple(a["links"])): a["own_gain"] for s in done["columns"] for a in s["arcs"]}
     groups = {s["column"]: s["groups"] for s in done["columns"]}
     # What was seen of a lookup table is all that the test had of it
@@ -200,7 +269,12 @@ def build_report(done: dict, halves: list[dict], settings: dict, checked: dict) 
         "arcs": arcs,
         "same_information": same,
         "only_together": together,
-        "date_columns": done["date_columns"],
+        "dates": done.get("dates"),
+        "random_days": by_days
+        and [
+            {k: x[k] for k in ("column", "label", "rows", "groups", "parents", "over_one_row") if k in x}
+            for x in map(labelled, by_days["columns"])
+        ],
     }
     return report | {"says": _says(report)}
 
@@ -232,28 +306,84 @@ def _together(r: dict, column: str, same: bool) -> str:
     return f"{arcs} to {column} say much the same thing: together they help, and {enough} may be enough."
 
 
+def _dates_used(r: dict) -> list[str]:
+    """What the test on later rows did: the periods, the random days beside it, and what it couldn't test."""
+    d, columns = r["dates"], {c["column"]: c for c in r["columns"]}
+    unit, periods = d["unit"], d["periods"]
+    learn, test = ([p for p in periods if p["use"] == use] for use in ("learn", "test"))
+
+    def named(part: list[dict]) -> str:
+        first, last = part[0]["period"], part[-1]["period"]
+        rows, days = sum(p["rows"] for p in part), sum(p["days"] for p in part)
+        of = f"{first} to {last}" if len(part) > 2 else " and ".join(p["period"] for p in part)
+        return f"{_count(len(part), unit)} ({of}: {_count(rows, 'row')} on {_count(days, 'day')})"
+
+    notes = [f"By {d['column']}, learned on the first {named(learn)} and tested on the last {named(test)}."]
+    random = [c for c in r["random_days"] if c["rows"]]
+    if random:
+        better = [c["column"] for c in random if c["label"] == BETTER]
+        notes.append(
+            f"On random days, it predicts {len(better)} of {_count(len(random), 'column')} better. Trust the later {unit}s: random days have "
+            "similar days around them that the model has already seen, so they can look better than real use."
+        )
+        changed = [c for c in better if columns[c]["label"] == WORSE]
+        if changed:
+            notes.append(
+                f"Better on random days and worse on the later {unit}s: {', '.join(changed)}. Find out what changed after "
+                f"{learn[-1]['period']} before you use {'it' if len(changed) == 1 else 'them'}."
+            )
+    if d["columns_without"]:
+        tables = dict.fromkeys(c.split(".", 1)[0] for c in d["columns_without"])
+        have = "has" if len(tables) == 1 else "have"
+        notes.append(
+            f"Not tested on later {unit}s: {', '.join(d['columns_without'])}. {' and '.join(tables)} {have} no date in this test. We assume these "
+            "values were known from the start."
+        )
+        own = [x for x in d["others"] if x.split(".", 1)[0] in tables]
+        if own:
+            notes.append(
+                f"That may be wrong for {', '.join(own)}: these dates weren't used, because one column orders the rows."
+            )
+    if d["not_read"]:
+        rows = " and ".join(f"{_count(n, 'row')} of {t}" for t, n in d["not_read"].items())
+        notes.append(
+            f"The date of {rows} is empty, or can't be read. They could be from any {unit}, so the test neither learned from them nor "
+            "scored them."
+        )
+    notes.append(f"To test one value, the model may read the other rows of the same {unit}s.")
+    return notes
+
+
 def _says(r: dict) -> dict:
     """The sentences of the report. ``headline`` is a count or says that there is none."""
-    columns, dates = r["columns"], r["date_columns"]
+    dates = r["dates"]
+    split = dates and dates["split"]
+    later = f"later {dates['unit']}s" if split == LATER else None
+    # With dates, the headline is about the columns that can be tested on later rows
+    columns = [c for c in r["columns"] if not later or c["unit"] == "day"]
     better = [c for c in columns if c["label"] == BETTER]
     most_rows = max((c["rows"] for c in columns), default=0)
     most_groups = max(columns, key=lambda c: c["groups"], default=None)
     notes = []
     if not columns:
         found = "This model is untested: your tables have no column to learn"
+    elif not most_rows and later:
+        found = f"This model is untested on {later}: no row of theirs has a known value"
     elif not most_rows:
         found = "This model is untested: all the rows are linked to each other, so none can be hidden"
     elif most_rows < LEAST_ROWS:
-        found = f"This model is untested: there are only {_count(most_rows, 'row')} to test it on, and it takes {LEAST_ROWS}"
+        found = f"This model is untested{f' on {later}' if later else ''}: there are only {_count(most_rows, 'row')} to test it on, and it takes {LEAST_ROWS}"
     elif most_groups["groups"] < FIRM:
-        found = "There isn't enough data to say how well it predicts"
+        found = f"There isn't enough data to say how well it predicts{f' {later}' if later else ''}"
         of = " and ".join(most_groups["group_of"])
         notes.append(
-            f"Too few separate groups for a firm answer. A group is a row of {of} with every row that points to it. You "
+            f"Too few separate days for a firm answer. The test has {_count(most_groups['groups'], 'day')}, and it takes {FIRM}."
+            if later
+            else f"Too few separate groups for a firm answer. A group is a row of {of} with every row that points to it. You "
             f"have {most_groups['groups']}, and it takes {FIRM}."
         )
     elif better:
-        of = f"{len(better)} of your {len(columns)} columns" if len(columns) > 1 else "your column"
+        of = f"{len(better)} of {'' if later else 'your '}{len(columns)} columns" if len(columns) > 1 else "your column"
         found = f"It predicts {of} better than {'their' if len(columns) > 1 else 'its'} overall frequencies, from {'their' if len(columns) > 1 else 'its'} parents"
     else:
         found = "It doesn't predict any column better than its overall frequencies"
@@ -262,13 +392,27 @@ def _says(r: dict) -> dict:
             if r["arcs"] or any(c["label"] != heldout.NO_BETTER for c in columns)
             else "It found no column that helps predict another."
         )
-    if not most_rows:
+    if later:
+        if most_groups["groups"] >= FIRM and most_rows >= LEAST_ROWS:
+            found = f"On {later}, {found[0].lower()}{found[1:]}"
+        notes += _dates_used(r)
+    elif not most_rows:
         pass  # no row was hidden, at random or otherwise
-    elif dates:
+    elif split in (NOT_USED, NO_COLUMN):
         # Rows of the same days are alike, so a good result on random rows says little about later ones
         notes = [f"On rows hidden at random: {found[0].lower()}{found[1:]}.", *notes]
         found = "Not tested on later rows"
-        notes.append(f"Your tables have dates ({', '.join(dates)}), and this version can only hide rows at random.")
+        notes.append(
+            f"Your tables have dates ({', '.join(dates['others'])}), and you chose not to use them."
+            if split == NOT_USED
+            else f"No column that is learned has a date: {dates['column']} is in a table that has none of them, and none of their rows points to it."
+        )
+    elif split == ONE_PERIOD:
+        notes.append(
+            f"All your rows are from one {dates['unit']}, so later data couldn't be tested. The hidden rows were picked at random."
+            if dates["unit"]
+            else f"No date in {dates['column']} can be read, so later data couldn't be tested. The hidden rows were picked at random."
+        )
     else:
         notes.append("Your tables have no dates, so the hidden rows were picked at random.")
     if better and any(c["label"] not in (BETTER, UNTESTED) for c in columns):
@@ -278,7 +422,9 @@ def _says(r: dict) -> dict:
         )
     if any(c["label"] == WORSE for c in columns):
         worse = ", ".join(c["column"] for c in columns if c["label"] == WORSE)
-        notes.append(f"On these rows, the model did worse than the overall frequencies, from the parents: {worse}.")
+        notes.append(
+            f"On these {later.split()[1] if later else 'rows'}, the model did worse than the overall frequencies, from the parents: {worse}."
+        )
     lookups: dict[str, dict] = {}  # of several columns, the largest numbers
     for x in (x for c in columns if c["rows"] for x in c["passed_over"]):
         before = lookups.get(x["table"], x)
@@ -333,6 +479,11 @@ def _range(g: dict | None) -> str:
     return said if g["low"] is None else f"{said} ({g['low']:.2f} to {g['high']:.2f})"
 
 
+def _mean(c: dict | None) -> str:
+    """The gain of a column on random days, which has no range in the report: the later rows are the ones to look at."""
+    return "–" if c is None or not c["rows"] else "none" if c["label"] == "no-better" else f"{c['parents']['mean']:.2f}"
+
+
 def _by(c: dict) -> str:
     """The table whose rows make the groups, and the links that lead there when there is more than one way."""
     return " and ".join(c["group_of"]) + (f" ({' → '.join(c['path'])})" if c["other_paths"] and c["path"] else "")
@@ -343,7 +494,7 @@ def _over(links: list[str]) -> str:
     return f", over {' and '.join(said)}" if said else ""
 
 
-def _arc_table(arcs: list[dict], level: str, halves: int) -> list[str]:
+def _arc_table(arcs: list[dict], level: str, halves: int, unit: str) -> list[str]:
     lines = [f"| Arc | Does it help? | Own gain ({level}% range) | Found again in |", "|---|---|---|---|"]
     for a in arcs:
         helps = "✓ Helps" if a["helps"] else "? Not clear" if a["tested"] else "**Not tested**, no tested model had it"
@@ -352,7 +503,8 @@ def _arc_table(arcs: list[dict], level: str, halves: int) -> list[str]:
         again = "–"
         if a["halves"]:
             least = min(a["halves"], key=lambda h: h["found"])
-            again = f"{least['found']} of {halves} random halves of {' and '.join(least['of'])}"
+            of = "the days to learn from" if least["unit"] == "day" else " and ".join(least["of"])
+            again = f"{least['found']} of {halves} random halves of {of}"
             if least["kept"] < SAID_KEPT:
                 again += f", each with about {least['kept']:.0%} of the rows"
         lines.append(
@@ -363,12 +515,12 @@ def _arc_table(arcs: list[dict], level: str, halves: int) -> list[str]:
         "",
         (
             "**✓ Helps** means that the arc helps beyond the column's other arcs: the column was learned again from those only, and both were "
-            f"scored on the same hidden rows. It needs at least {FIRM} separate groups and a range wholly above zero. **?** means that it isn't clear "
+            f"scored on the same hidden rows. It needs at least {FIRM} separate {unit}s and a range wholly above zero. **?** means that it isn't clear "
             "that the arc adds anything. Another column could sometimes take an arc's place."
         ),
         "",
         (
-            f"**Found again:** the learner ran on {halves} random halves of the groups. When an arc goes through a table where many rows share one row, "
+            f"**Found again:** the learner ran on {halves} random halves of the {'days to learn from' if unit == 'day' else 'groups'}. When an arc goes through a table where many rows share one row, "
             "it also ran on halves of that table, and the lowest count is shown."
         ),
     ]
@@ -379,6 +531,8 @@ def render(r: dict) -> str:
     level = f"{r['level']:.1f}".removesuffix(".0")
     lines = [f"# {r['says']['headline'].removesuffix('.')}", ""]
     lines += [x for note in r["says"]["notes"] for x in (note, "")]
+    random = {c["column"]: c for c in r["random_days"] or ()}
+    unit = "day" if random else "group"
     lines += [
         "## Each column, from its parents",
         "",
@@ -387,27 +541,31 @@ def render(r: dict) -> str:
             "the column's overall frequencies: confident mistakes cost most, and more is better."
         ),
         "",
-        f"| Column | From its parents | Gain ({level}% range) | Over the one-row method | Tested on |",
-        "|---|---|---|---|---|",
+        f"| Column | {('Later ' + r['dates']['unit'] + 's') if random else 'From its parents'} | Gain ({level}% range) | Over the one-row method | Tested on |"
+        + (" Gain on random days |" if random else ""),
+        "|---|---|---|---|---|" + ("---|" if random else ""),
     ]
     for c in r["columns"]:
         none = c["label"] in ("no-better", UNTESTED)
-        tested = f"{_count(c['rows'], 'row')}, {_count(c['groups'], 'group')} by {_by(c)}"
+        tested = f"{_count(c['rows'], 'row')}, {_count(c['groups'], c['unit'])}" + (
+            f" by {_by(c)}" if c["group_of"] else ""
+        )
         lines.append(
             f"| {c['column']} | {LABELS[c['label']]} | {'none' if none else _range(c.get('parents'))} | "
             f"{'none' if none else _range(c.get('over_one_row'))} | {tested if c['rows'] else 'no rows'} |"
+            + (f" {_mean(random.get(c['column']))} |" if random else "")
         )
     lines += [
         "",
         (
-            f"*Better* and *Worse* need at least {FIRM} separate groups and a range wholly on one side of zero. Below {FEW} groups there is no "
-            "range. The range resamples whole groups, and is wider with more columns. The one-row method looks at one linked row at a time."
+            f"*Better* and *Worse* need at least {FIRM} separate {unit}s and a range wholly on one side of zero. Below {FEW} {unit}s there is no "
+            f"range. The range resamples whole {unit}s, and is wider with more columns. The one-row method looks at one linked row at a time."
         ),
         "",
         "## The arcs of the saved model",
         "",
     ]
-    lines += _arc_table(r["arcs"], level, r["halves"]) if r["arcs"] else ["None."]
+    lines += _arc_table(r["arcs"], level, r["halves"], unit) if r["arcs"] else ["None."]
     return "\n".join(lines) + "\n"
 
 
@@ -426,13 +584,14 @@ def run(
     runner: JavaRunner | None = None,
     events: TextIO | None = None,
     limits: Limits = Limits(),
+    dates: Dates = Dates(),
 ) -> int:
     """Learn from ``source`` into the new or empty folder ``out`` and return the exit code: 0 done, 2 for what the user can
     settle (the tables, a choice, Java), 3 when a file can't be written, 4 when a step fails, 5 when it would pass a limit and
     nobody said to go ahead."""
     progress = Progress(events)
     given = (Path(source), Path(out), choices, seed, max_parents, min_support, classpath, java, runner)
-    return guarded(progress, lambda: _steps(*given, limits, events is None, Steps(progress, OUTPUTS)))
+    return guarded(progress, lambda: _steps(*given, limits, dates, events is None, Steps(progress, OUTPUTS)))
 
 
 def _agreed(
@@ -465,8 +624,9 @@ def _agreed(
             # Each round also prepares the tables again, which takes longer than learning when there are many rows
             t = time.perf_counter()
             tables.seen_by_learning({x: np.zeros(n, bool) for x, n in data.skeleton.n.items()})
-            groups = len({id(heldout._groups(columns)) for columns, _ in planned.rounds})
-            est["prepare"] = (len(planned.rounds) + groups * heldout.HALVES / 2) * (time.perf_counter() - t)
+            rounds = planned.all_rounds()
+            groups = len({id(x.way.groups) for x in planned.tested.values()})
+            est["prepare"] = (len(rounds) + groups * heldout.HALVES / 2) * (time.perf_counter() - t)
             for e in est["parents"].values():
                 e["seconds"] += est["prepare"]
         return est
@@ -488,7 +648,7 @@ def _agreed(
 
 
 def _steps(
-    source, out, choices, seed, max_parents, min_support, classpath, java, runner, limits, terminal, steps
+    source, out, choices, seed, max_parents, min_support, classpath, java, runner, limits, dates, terminal, steps
 ) -> str:
     from . import owndata
     from .learn import learn_theory
@@ -521,7 +681,10 @@ def _steps(
         }
         data = done.loaded
         tables = heldout.Tables(done.db, done.links, data)
-        planned = heldout.plan(tables, seed)
+        days, dated = by_time(tables, dates)
+        if dated and dated["column"]:
+            settings["dates"] = {k: dated.get(k) for k in ("column", "unit", "test_from")}
+        planned = heldout.plan(tables, seed, days)
         detail.update(tables=len(data.schema.types), rows=sum(data.skeleton.n.values()), columns=len(data.order))
     est = _agreed(tables, planned, max_parents, limits, terminal, steps)
     seconds = est["parents"][str(max_parents)]["seconds"]
@@ -542,7 +705,9 @@ def _steps(
             steps.progress.update(round=k, of=of, seconds_left=round(left, 3))
 
         found = heldout.score_hidden_rows(tables, seed, max_parents, on_round, planned)
-        tested = scores(tables, found)
+        tested = scores(tables, found) | {"dates": dated}
+        if planned.random_days:
+            tested["random_days"] = scores(tables, planned.random_days.tested)
         _write_json(out / "scores.json", tested)
         spent = time.perf_counter() - start
     learned = out / "learned"
@@ -580,7 +745,9 @@ def _steps(
             left = each * (to_learn - learned)
             steps.progress.update(half=k, of=of, seconds_left=round(left, 3))
 
-        again = count_halves(tables, found, saved_arcs(theory), seed=seed, max_parents=max_parents, on_half=on_half)
+        again = count_halves(
+            tables, found, saved_arcs(theory), seed=seed, max_parents=max_parents, on_half=on_half, days=days
+        )
         _write_json(out / "halves.json", again)
     with steps.step("report") as detail:
         report = build_report(tested, again, settings, checked)

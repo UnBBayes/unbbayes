@@ -382,7 +382,6 @@ def test_fewer_than_ten_groups_have_no_halves(known, halves, tmp_path):
     assert [h["of"] for h in arc["halves"]] == halves
     done = {
         "level": 99.0,
-        "date_columns": [],
         "columns": learndata.scores(tables, heldout.score_hidden_rows(tables))["columns"],
     }
     said = learndata.render(learndata.build_report(done, [arc], {}, {"rows_left_out": 0, "links_not_used": []}))
@@ -686,7 +685,9 @@ def test_the_report_says_when_a_half_keeps_few_rows(tmp_path):
     ],
 )
 def test_the_lowest_count_is_shown_with_its_own_share(airports, planes, said):
-    halves = [{"of": [t], "found": n, "kept": k} for t, (n, k) in (("Airport", airports), ("Plane", planes))]
+    halves = [
+        {"unit": "group", "of": [t], "found": n, "kept": k} for t, (n, k) in (("Airport", airports), ("Plane", planes))
+    ]
     assert said in learndata.render(report([{}], parents={"T.c0": "C.size"}, halves=halves))
 
 
@@ -759,12 +760,13 @@ def test_labels(low, high, groups, arcs, said):
     assert heldout.label(Gain(0.0, low, high, groups), arcs) == said
 
 
-def report(columns: list[dict], dates=(), parents=None, left_out=0, through=("C",), halves=None) -> dict:
-    done = {"level": 99.0, "date_columns": list(dates), "columns": []}
+def report(columns: list[dict], dates=None, parents=None, left_out=0, through=("C",), halves=None) -> dict:
+    done = {"level": 99.0, "dates": dates, "columns": []}
     for i, c in enumerate(columns):
         gains = {"mean": 0.2, "low": c.get("low", 0.1), "high": c.get("high", 0.3)}
         base = {
             "column": f"T.c{i}",
+            "unit": "group",
             "group_of": ["T"],
             "path": [],
             "other_paths": 0,
@@ -781,7 +783,7 @@ def report(columns: list[dict], dates=(), parents=None, left_out=0, through=("C"
             "child": c,
             "same_as": ["T.to"],
             "through": through,
-            "halves": [{"of": ["T"], "found": 14, "kept": 0.5}] if halves is None else halves,
+            "halves": [{"unit": "group", "of": ["T"], "found": 14, "kept": 0.5}] if halves is None else halves,
         }
         for c, p in (parents or {}).items()
     ]
@@ -809,7 +811,7 @@ def test_headlines():
     assert says({"groups": 12})[0] == "There isn't enough data to say how well it predicts."
     assert "You have 12, and it takes 30" in says({"groups": 12})[1]
     assert says({"rows": 12, "groups": 12})[0].startswith("This model is untested: there are only 12 rows")
-    head, notes = says({}, none, dates=["T.day"])
+    head, notes = says({}, none, dates={"split": "not-used", "column": None, "others": ["T.day"]})
     assert head == "Not tested on later rows."
     assert notes.startswith("On rows hidden at random: it predicts 1 of your 2 columns better")
     assert (
