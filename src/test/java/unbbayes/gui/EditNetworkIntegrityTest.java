@@ -453,12 +453,12 @@ public class EditNetworkIntegrityTest {
 		net.addEdge(direct);
 		Snapshot before = snapshot(net);
 		List<String> messages = new ArrayList<String>();
-		window.getGraphPane().setArcRefusalHandler(messages::add);
+		window.getGraphPane().setArcRefusalHandler((title, message) -> messages.add(title + ": " + message));
 		window.getGraphPane().turnArc(direct);
 		assertSameNetwork("refused", before, snapshot(net));
 		assertTrue("a refused turn leaves no step", !window.getGraphPane().canUndo());
 		assertEquals(1, messages.size());
-		assertTrue(messages.get(0), messages.get(0).startsWith("The arc from Smoker to Dyspnoea can't be inverted:"));
+		assertTrue(messages.get(0), messages.get(0).startsWith("Arc not inverted: The arc from Smoker to Dyspnoea can't be inverted:"));
 	}
 
 	/** The table of a compiled network must stay the one that was compiled. */
@@ -479,7 +479,7 @@ public class EditNetworkIntegrityTest {
 		Snapshot before = snapshot(net);
 		int lines = lines();
 		List<String> messages = new ArrayList<String>();
-		window.getGraphPane().setArcRefusalHandler(messages::add);
+		window.getGraphPane().setArcRefusalHandler((title, message) -> messages.add(title + ": " + message));
 		draw("Dyspnoea", "Smoker");
 		draw("Smoker", "LungCancer");
 		draw("LungCancer", "Smoker");
@@ -487,8 +487,9 @@ public class EditNetworkIntegrityTest {
 		assertSameNetwork("refused", before, snapshot(net));
 		assertEquals(lines, lines());
 		assertTrue("no step", !window.getGraphPane().canUndo());
-		assertEquals(Arrays.asList("An arc from Dyspnoea to Smoker would make a cycle: Smoker already leads to Dyspnoea.",
-				"There is already an arc between Smoker and LungCancer.", "There is already an arc between LungCancer and Smoker."),
+		assertEquals(Arrays.asList("Arc not added: An arc from Dyspnoea to Smoker would make a cycle: Smoker already leads to Dyspnoea.",
+				"Arc not added: There is already an arc from Smoker to LungCancer.",
+				"Arc not added: There is already an arc from Smoker to LungCancer. To turn it around, right-click it and choose Invert Edge."),
 				messages);
 
 		draw("Smoker", "Dyspnoea");

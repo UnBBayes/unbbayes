@@ -59,9 +59,11 @@ import javax.swing.table.AbstractTableModel;
 import javax.swing.table.DefaultTableModel;
 import javax.swing.table.TableModel;
 import javax.swing.table.TableRowSorter;
+import javax.swing.undo.UndoableEdit;
 
 import org.apache.commons.math3.util.MultidimensionalCounter.Iterator;
 
+import unbbayes.actions.NumericNodes;
 import unbbayes.controller.IconController;
 import unbbayes.controller.NetworkController;
 import unbbayes.draw.IEdgeHolderShape;
@@ -96,6 +98,9 @@ import unbbayes.prs.undo.NodeEdit;
 import unbbayes.prs.undo.NodeGroupEdit;
 import unbbayes.prs.bn.SingleEntityNetwork;
 import unbbayes.prs.bn.cpt.IProbabilityFunctionAdapter;
+import unbbayes.prs.bn.numeric.NumericModelException;
+import unbbayes.prs.bn.numeric.NumericPart;
+import unbbayes.prs.bn.numeric.ParentReference;
 import unbbayes.prs.extension.IPluginNode;
 import unbbayes.prs.hybridbn.ContinuousNode;
 import unbbayes.prs.id.DecisionNode;
@@ -1876,7 +1881,8 @@ public class GraphPane extends UCanvas {
 	 * such parent, its table is averaged over that parent's states, weighted by its marginal
 	 * when one is known, and the user is told (see {@link #setPasteWarningHandler}).</li>
 	 * </ul>
-	 * Node types that cannot be copied yet are skipped, with a warning.
+	 * Node types that cannot be copied yet are skipped, with a warning. So is a node whose table is calculated from a distribution
+	 * that uses a parent the copy can't be linked to (issue #3483); a child of such a node follows the same rules.
 	 */
 	@SuppressWarnings("unchecked")
 	public void pasteFromClipboard() {
@@ -1898,8 +1904,12 @@ public class GraphPane extends UCanvas {
 		}
 		try {
 			List<Node> pasted = new ArrayList<Node>();
-			List<String> warnings = pasteSupport.pasteAndDrawNodes(snapshot, pasted);
-			recordPaste(pasted);
+			Map<ProbabilisticNode, NumericPart> numericParts = new IdentityHashMap<ProbabilisticNode, NumericPart>();
+			List<String> warnings = pasteSupport.pasteAndDrawNodes(snapshot, pasted, numericParts);
+			String problem = recordPaste(pasted, numericParts);
+			if (problem != null) {
+				warnings = Collections.singletonList(problem); // nothing was pasted
+			}
 			if (!warnings.isEmpty() && pasteWarningHandler != null) {
 				pasteWarningHandler.accept(warnings);
 			}
@@ -2042,15 +2052,32 @@ public class GraphPane extends UCanvas {
 		undoManager.addEdit(new NodeGroupEdit(snapshot, (Network) graph, true, editName, afterUndoOrRedo));
 	}
 
-	/** Records that {@code pasted} were just added by a paste. */
-	private void recordPaste(List<Node> pasted) {
+	/**
+	 * Records that {@code pasted} were just added by a paste, and calculates the tables that come from a distribution, all as one step.
+	 * @param numericParts what the tables of some of them are calculated from
+	 * @return null, or why the nodes were taken out again
+	 */
+	private String recordPaste(List<Node> pasted, Map<ProbabilisticNode, NumericPart> numericParts) {
 		Graph graph = controller == null ? null : controller.getGraph();
 		if (graph instanceof Network && !pasted.isEmpty()) {
 			NodeGroupSnapshot snapshot = NodeGroupSnapshot.capture((Network) graph, pasted,
 					Collections.<Edge> emptyList());
-			undoManager.addEdit(new NodeGroupEdit(snapshot, (Network) graph, false,
-					resource.getString("pasteItem"), afterUndoOrRedo));
+			UndoableEdit edit = new NodeGroupEdit(snapshot, (Network) graph, false, resource.getString("pasteItem"), afterUndoOrRedo);
+			List<Node> all = new ArrayList<Node>(((Network) graph).getNodes()); // a refused paste takes its nodes out again
+			try {
+				undoManager.addEdit(NumericNodes.follow((Network) graph, edit, numericParts, afterUndoOrRedo));
+			} catch (NumericModelException e) {
+				Debug.println(GraphPane.class, "The pasted nodes were taken out again", e);
+				String name = pasted.get(0).getName();
+				for (Node node : all) { // the engine's message begins with the node's name
+					if (e.getMessage() != null && e.getMessage().startsWith(node.getName() + ":")) {
+						name = node.getName();
+					}
+				}
+				return java.text.MessageFormat.format(resource.getString("tableNotCalculated"), name);
+			}
 		}
+		return null;
 	}
 
 	/** Where every node was when the current drag started; null when no drag is under way. */
@@ -2157,16 +2184,28 @@ public class GraphPane extends UCanvas {
 			return true; // released on the node where it began: the user changed their mind, or only clicked
 		}
 		ArcTurnEdit.Refusal refusal = ArcTurnEdit.refusalOfNew((Network) graph, parent, child);
-		if (refusal == null) {
+		String message = refusal == null ? numberRefusedBy(parent, child) : "drawArcCycle";
+		if (message == null) {
 			return false;
 		}
-		tellArcRefused(refusal == ArcTurnEdit.Refusal.CYCLE ? "drawArcCycle" : "drawArcExists", drawn);
+		if (refusal == ArcTurnEdit.Refusal.ARC_EXISTS) {
+			message = parent.getChildren().contains(child) ? "drawArcExists" : "drawArcOtherWay";
+		}
+		tellArcRefused("drawArcRefusedTitle", message, drawn);
 		return true;
 	}
 
-	private void tellArcRefused(String messageKey, Edge edge) {
+	/** @return the message for a decision or a utility node that would depend on a number, or null if the arc is allowed */
+	private static String numberRefusedBy(Node parent, Node child) {
+		if (!NumericNodes.isNumber(parent)) {
+			return null;
+		}
+		return child instanceof DecisionNode ? "arcNumberToDecision" : child instanceof UtilityNode ? "arcNumberToUtility" : null;
+	}
+
+	private void tellArcRefused(String titleKey, String messageKey, Edge edge) {
 		if (arcRefusalHandler != null) {
-			arcRefusalHandler.accept(java.text.MessageFormat.format(resource.getString(messageKey),
+			arcRefusalHandler.accept(resource.getString(titleKey), java.text.MessageFormat.format(resource.getString(messageKey),
 					edge.getOriginNode().getName(), edge.getDestinationNode().getName()));
 		}
 	}
@@ -2192,17 +2231,18 @@ public class GraphPane extends UCanvas {
 			return;
 		}
 		ArcTurnEdit.Refusal refusal = ArcTurnEdit.refusal((Network) graph, edge);
+		String message = refusal == null ? numberRefusedBy(edge.getDestinationNode(), edge.getOriginNode()) : messageKey(refusal);
 		ArcTurnEdit edit = null;
-		if (refusal == null) {
+		if (message == null) {
 			try {
 				edit = ArcTurnEdit.turn((Network) graph, edge, resource.getString("invertArcEdit"), afterUndoOrRedo);
 			} catch (IllegalArgumentException e) {
 				Debug.println(GraphPane.class, "A node refused its new parent", e); // a rule of a plug-in's node
-				refusal = ArcTurnEdit.Refusal.PARENT_NOT_ALLOWED;
+				message = messageKey(ArcTurnEdit.Refusal.PARENT_NOT_ALLOWED);
 			}
 		}
-		if (refusal != null) {
-			tellArcRefused(messageKey(refusal), edge);
+		if (message != null) {
+			tellArcRefused("invertArcRefusedTitle", message, edge);
 			return;
 		}
 		undoManager.addEdit(edit);
@@ -2221,23 +2261,23 @@ public class GraphPane extends UCanvas {
 	}
 
 	/** Shows why an arc wasn't turned or added, by default in a dialog. */
-	private java.util.function.Consumer<String> arcRefusalHandler = new java.util.function.Consumer<String>() {
-		public void accept(final String message) {
+	private java.util.function.BiConsumer<String, String> arcRefusalHandler = new java.util.function.BiConsumer<String, String>() {
+		public void accept(final String title, final String message) {
 			if (GraphicsEnvironment.isHeadless()) {
 				return;
 			}
 			// later, so the menu of the arc closes before the dialog appears
 			SwingUtilities.invokeLater(new Runnable() {
 				public void run() {
-					JOptionPane.showMessageDialog(GraphPane.this, message, resource.getString("arcRefusedTitle"),
+					JOptionPane.showMessageDialog(GraphPane.this, message, title,
 							JOptionPane.INFORMATION_MESSAGE);
 				}
 			});
 		}
 	};
 
-	/** Replaces what happens when {@link #turnArc} or a drawn arc is refused; null ignores it. */
-	public void setArcRefusalHandler(java.util.function.Consumer<String> handler) {
+	/** Replaces what happens when {@link #turnArc} or a drawn arc is refused; it gets the title and the message. Null ignores it. */
+	public void setArcRefusalHandler(java.util.function.BiConsumer<String, String> handler) {
 		this.arcRefusalHandler = handler;
 	}
 
@@ -2472,6 +2512,9 @@ public class GraphPane extends UCanvas {
 				&& nowNanos - lastKeyboardCommandNanos < DUPLICATE_WINDOW_NANOS;
 	}
 
+	/** A paste names no more nodes than this that it left out; then it says how many more there are. */
+	private static final int MOST_NODES_LEFT_OUT_BY_NAME = 8;
+
 	/** Holds the paste logic, which lives in {@link CopyPasteKeyManager} for historical reasons. */
 	private final CopyPasteKeyManager pasteSupport = new CopyPasteKeyManager();
 
@@ -2538,9 +2581,13 @@ public class GraphPane extends UCanvas {
 		 * @param pasted receives the new nodes, in paste order
 		 * @return messages for the user (unlinked parents, skipped nodes); never null
 		 */
-		private List<String> pasteAndDrawNodes(SelectionSnapshot snapshot, List<Node> pasted) {
+		private List<String> pasteAndDrawNodes(SelectionSnapshot snapshot, List<Node> pasted,
+				Map<ProbabilisticNode, NumericPart> numericParts) {
 			List<String> warnings = new ArrayList<String>();
-			List<SelectionSnapshot.Entry> entries = snapshot.getEntries();
+			List<SelectionSnapshot.Entry> entries = withoutUnlinkedNumericNodes(snapshot.getEntries(), warnings);
+			if (entries.isEmpty()) {
+				return warnings;
+			}
 
 			// Place the copies relative to the mouse: the first node's centre goes there.
 			Node firstNode = entries.get(0).getNode();
@@ -2576,6 +2623,7 @@ public class GraphPane extends UCanvas {
 					continue;
 				}
 				List<Integer> missingParents = new ArrayList<Integer>();
+				List<Node> linkedParents = new ArrayList<Node>();
 				List<Node> parents = entry.getParents();
 				for (int i = 0; i < parents.size(); i++) {
 					Node originalParent = parents.get(i);
@@ -2590,6 +2638,10 @@ public class GraphPane extends UCanvas {
 					} else {
 						addPastedArc(parent, clone);
 					}
+					linkedParents.add(parent);
+				}
+				if (entry.getNumericPart() != null && clone instanceof ProbabilisticNode) {
+					numericParts.put((ProbabilisticNode) clone, NumericNodes.pasted(entry, clone, linkedParents));
 				}
 				// 3. The table, averaged over parents that could not be linked.
 				copyTable(entry, clone, missingParents);
@@ -2597,6 +2649,54 @@ public class GraphPane extends UCanvas {
 
 			onSelectionChanged();
 			return warnings;
+		}
+
+		/**
+		 * Leaves out the nodes whose distribution uses a parent that the copy can't be linked to, because it is neither pasted nor in
+		 * this network. That can leave out their children too, so it goes on until nothing changes.
+		 * @param warnings gets a line for each node left out, and after eight of them how many more there are
+		 */
+		private List<SelectionSnapshot.Entry> withoutUnlinkedNumericNodes(List<SelectionSnapshot.Entry> entries, List<String> warnings) {
+			List<Node> networkNodes = controller.getGraph().getNodes();
+			List<SelectionSnapshot.Entry> kept = new ArrayList<SelectionSnapshot.Entry>(entries);
+			Map<Node, String> leftOut = new IdentityHashMap<Node, String>();
+			for (int before = -1; before != kept.size();) {
+				before = kept.size();
+				List<Node> pastedOriginals = new ArrayList<Node>();
+				for (SelectionSnapshot.Entry entry : kept) {
+					pastedOriginals.add(entry.getNode());
+				}
+				for (java.util.Iterator<SelectionSnapshot.Entry> it = kept.iterator(); it.hasNext();) {
+					SelectionSnapshot.Entry entry = it.next();
+					if (entry.getNumericPart() == null) {
+						continue;
+					}
+					List<String> missing = new ArrayList<String>();
+					for (ParentReference used : entry.getNumericPart().getDistribution().getParents()) {
+						int i = entry.getParentNames().indexOf(used.getName());
+						Node parent = i < 0 ? null : entry.getParents().get(i);
+						if (parent == null || !containsSameObject(pastedOriginals, parent) && !containsSameObject(networkNodes, parent)) {
+							missing.add(used.getName());
+						}
+					}
+					if (!missing.isEmpty()) {
+						it.remove();
+						leftOut.put(entry.getNode(), java.text.MessageFormat.format(
+								resource.getString(missing.size() == 1 ? "pasteNumericParent" : "pasteNumericParents"),
+								entry.getNode().getName(), String.join(", ", missing)));
+					}
+				}
+			}
+			int lines = 0;
+			for (SelectionSnapshot.Entry entry : entries) { // in the order of the selection
+				if (leftOut.containsKey(entry.getNode()) && lines++ < MOST_NODES_LEFT_OUT_BY_NAME) {
+					warnings.add(leftOut.get(entry.getNode()));
+				}
+			}
+			if (lines > MOST_NODES_LEFT_OUT_BY_NAME) {
+				warnings.add(java.text.MessageFormat.format(resource.getString("pasteMore"), lines - MOST_NODES_LEFT_OUT_BY_NAME));
+			}
+			return kept;
 		}
 
 		/**
