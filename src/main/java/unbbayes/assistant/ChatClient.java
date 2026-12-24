@@ -428,6 +428,18 @@ public class ChatClient {
 		return plan;
 	}
 
+	/**
+	 * After a model no longer loads with the larger context it had before, such as the user's own
+	 * setting: plans one more try with {@link #CONTEXT_NEEDED}, and never with less.
+	 */
+	private boolean canAskForLess(ChatException error, Plan asked) {
+		if (!(error instanceof ModelTooLargeException) || asked.context <= CONTEXT_NEEDED) {
+			return false;
+		}
+		plan = new Plan(asked.model, CONTEXT_NEEDED, asked.think);
+		return true;
+	}
+
 	private static boolean isTimeout(ChatException e) {
 		return e.getCause() instanceof java.net.SocketTimeoutException;
 	}
@@ -499,6 +511,9 @@ public class ChatClient {
 		}
 		if (response.getStatus() >= 400) {
 			ChatException clearer = ollamaError(response.getBody(), response.getStatus(), asked);
+			if (canAskForLess(clearer, asked)) {
+				return send(messages, tools, progress, stream);
+			}
 			if (clearer != null) {
 				plan = null; // the user may change the setting, or free memory: look again next time
 				throw clearer;
@@ -522,6 +537,9 @@ public class ChatClient {
 				}
 				if (events.error != null) {
 					ChatException clearer = ollamaError(events.error, response.getStatus(), asked);
+					if (canAskForLess(clearer, asked)) {
+						return send(messages, tools, progress, stream);
+					}
 					if (clearer != null) {
 						plan = null;
 						throw clearer;

@@ -116,6 +116,28 @@ public class OllamaApiTest {
 		assertEquals("Hi.", client.complete(hello(), null).getText());
 	}
 
+	/** A larger context that no longer fits: once with 32,768, which stays; if that fails too, it is said. */
+	@Test
+	public void triesOnceWithTheContextItNeeds() throws Exception {
+		ChatClient client = client(true, null);
+		loaded(131072).reply(500, NO_MEMORY).reply(200, HI).reply(200, HI);
+		assertEquals("Hi.", client.complete(hello(), null).getText());
+		client.complete(hello(), null);
+		assertEquals(131072, sent(1).getJSONObject("options").getInt("num_ctx"));
+		assertEquals(32768, sent(2).getJSONObject("options").getInt("num_ctx"));
+		assertEquals(32768, sent(3).getJSONObject("options").getInt("num_ctx"));
+
+		transport.requests.clear();
+		loaded(131072).reply(200, NO_MEMORY + "\n").reply(500, NO_MEMORY); // the first one inside a stream
+		try {
+			client(true, null).complete(hello(), null);
+			fail("no error");
+		} catch (ChatClient.ModelTooLargeException e) {
+			assertEquals(32768, e.getContext());
+		}
+		assertEquals(3, transport.requests.size());
+	}
+
 	/** Out of time, with part of the model outside graphics memory or while loading: too large. Else, just out of time. */
 	@Test
 	public void aModelTooSlowForLackOfMemoryIsTooLarge() throws Exception {
