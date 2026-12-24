@@ -121,6 +121,7 @@ class MapView extends JPanel {
 
 		Stage() {
 			super(null);
+			setOpaque(false); // beside the zoom's round corners is the colour of what is behind this
 			add(zoom);
 			add(allHidden);
 			add(scroll);
