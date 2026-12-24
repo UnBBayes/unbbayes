@@ -1,5 +1,6 @@
 package unbbayes.io;
 
+import java.io.BufferedOutputStream;
 import java.io.BufferedReader;
 import java.io.File;
 import java.io.FileNotFoundException;
@@ -392,7 +393,7 @@ public class CSVMultiEvidenceIO implements IEvidenceIO {
 	public static void appendEvidenceDataByColumn(File inputLeft, File inputRight, File output, char delimiter) throws IOException {
 
 		// printer of output file
-		PrintStream out = new PrintStream(new FileOutputStream(output));
+		PrintStream out = new PrintStream(new BufferedOutputStream(new FileOutputStream(output)));
 		
 		if (inputRight == null) {
 			inputRight = inputLeft;
@@ -504,7 +505,7 @@ public class CSVMultiEvidenceIO implements IEvidenceIO {
 	public static void mergeEvidenceDataByColumn(File primaryInput, File inputToOverwrite, File output, char delimiter) throws IOException {
 		
 		// printer of output file
-		PrintStream out = new PrintStream(new FileOutputStream(output));
+		PrintStream out = new PrintStream(new BufferedOutputStream(new FileOutputStream(output)));
 		
 		if (primaryInput == null) {
 			primaryInput = inputToOverwrite;

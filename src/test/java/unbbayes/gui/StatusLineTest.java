@@ -107,13 +107,13 @@ public class StatusLineTest {
 
 		assertEquals(LOADED, line.getText());
 		assertEquals("12 px at the side", 12, line.getTextLabel().getX());
-		assertEquals("5 px above", 5, line.getTextLabel().getY());
+		assertEquals("the 1 px line and 5 px above", 6, line.getTextLabel().getY());
 		Component value = line.getComponent(line.getComponentCount() - 1);
 		assertEquals("100%", ((JLabel) value).getText());
 		assertEquals("12 px at the other side", 900 - 12, value.getX() + value.getWidth());
 		assertEquals("12 px text", 12, line.getTextLabel().getFont().getSize());
-		assertEquals("5 px above and 6 below the text",
-				line.getTextLabel().getPreferredSize().height + 11, line.getPreferredSize().height);
+		assertEquals("the 1 px line, 5 px above and 6 below the text",
+				line.getTextLabel().getPreferredSize().height + 12, line.getPreferredSize().height);
 	}
 
 	@Test
@@ -196,6 +196,43 @@ public class StatusLineTest {
 		line.setText(LOADED);
 		assertEquals(Collections.<Object>singletonList(LOADED), heard);
 		assertEquals(LOADED, line.getTextLabel().getAccessibleContext().getAccessibleName());
+
+		heard.clear();
+		line.setText(LOADED); // the user did the same thing again
+		assertEquals("told again", LOADED, heard.get(heard.size() - 1));
+		assertEquals(LOADED, line.getTextLabel().getAccessibleContext().getAccessibleName());
+	}
+
+	@Test
+	public void aDividerSeparatesTheLineFromWhatIsAbove() throws Exception {
+		for (LookAndFeel theme : new LookAndFeel[] { new FlatLightLaf(), new FlatDarkLaf() }) {
+			UIManager.setLookAndFeel(theme);
+			StatusLine line = line(Locale.ENGLISH);
+			layOut(line, 300, line.getPreferredSize().height);
+			int[] pixels = pixels(line);
+			assertEquals(CanvasPalette.current().divider().getRGB(), pixels[0]);
+			assertEquals(CanvasPalette.current().divider().getRGB(), pixels[299]);
+			assertEquals("1 px", CanvasPalette.current().nodeFill().getRGB(), pixels[300]);
+		}
+	}
+
+	/** In a very narrow line the value is left out, and it comes back; it never runs out of the line. */
+	@Test
+	public void aValueWithoutRoomIsLeftOut() {
+		StatusLine line = line(Locale.ENGLISH);
+		line.setText(LOADED);
+		line.setValue("100%");
+		line.setWarnings(WARNINGS);
+		int height = line.getPreferredSize().height;
+		for (int width = 100; width <= 400; width++) {
+			layOut(line, width, height);
+			JLabel value = line.getValueLabel();
+			assertTrue("at " + width, value.getWidth() == 0 || value.getX() + value.getWidth() <= width - 12);
+		}
+		layOut(line, 100, height);
+		assertEquals(0, line.getValueLabel().getWidth());
+		layOut(line, 400, height);
+		assertEquals(line.getValueLabel().getPreferredSize().width, line.getValueLabel().getWidth());
 	}
 
 	/** The only focus outline is the line's own: FlatLaf's blue one could be mistaken for a selection. */
@@ -226,6 +263,8 @@ public class StatusLineTest {
 		StatusLine line = line(Locale.ENGLISH);
 		int height = line.getPreferredSize().height;
 		line.setText(html);
+		line.setValue(html);
+		assertNull(line.getValueLabel().getClientProperty(BasicHTML.propertyKey));
 		assertEquals(height, line.getPreferredSize().height);
 		assertNull(line.getTextLabel().getClientProperty(BasicHTML.propertyKey));
 		JToolTip tip = line.getTextLabel().createToolTip();
@@ -277,6 +316,105 @@ public class StatusLineTest {
 			} finally {
 				window.dispose();
 			}
+		});
+	}
+
+	/** A status line that says which component has the focus, because a test's window never takes the real one. */
+	private static final class FocusProbe extends StatusLine {
+		private static final long serialVersionUID = 1L;
+		private Component focused;
+		private int givenBack;
+
+		FocusProbe() {
+			super(ResourceBundle.getBundle(unbbayes.gui.resources.GuiResources.class.getName(), Locale.ENGLISH));
+		}
+
+		@Override
+		Component focusOwner() {
+			return focused;
+		}
+
+		@Override
+		void focusWarningCount() {
+			givenBack++;
+		}
+	}
+
+	private JFrame window;
+	private FocusProbe probe;
+
+	/** Shows a line with warnings, without taking the user's focus. */
+	private void showProbe() throws Exception {
+		Assume.assumeFalse("needs a display", GraphicsEnvironment.isHeadless());
+		SwingUtilities.invokeAndWait(() -> {
+			window = new JFrame();
+			window.setFocusableWindowState(false);
+			probe = new FocusProbe();
+			probe.setWarnings(WARNINGS);
+			window.add(probe, java.awt.BorderLayout.SOUTH);
+			window.setSize(600, 400);
+			window.setVisible(true);
+		});
+	}
+
+	@After
+	public void closeTheWindow() throws Exception {
+		if (window != null) {
+			SwingUtilities.invokeAndWait(window::dispose);
+		}
+	}
+
+	/** A click as the mouse makes it: Swing sees the press before the button does, and closes an open list then. */
+	private void clickTheCount(long when) throws Exception {
+		SwingUtilities.invokeAndWait(() -> {
+			java.awt.Point at = SwingUtilities.convertPoint(probe.getWarningCount(), 5, 5, window);
+			for (int id : new int[] { MouseEvent.MOUSE_PRESSED, MouseEvent.MOUSE_RELEASED, MouseEvent.MOUSE_CLICKED }) {
+				java.awt.Toolkit.getDefaultToolkit().getSystemEventQueue().postEvent(new MouseEvent(window, id, when,
+						id == MouseEvent.MOUSE_PRESSED ? java.awt.event.InputEvent.BUTTON1_DOWN_MASK : 0, at.x, at.y, 1,
+						false, MouseEvent.BUTTON1));
+			}
+		});
+		for (int i = 0; i < 3; i++) { // the posted events, and what they post
+			SwingUtilities.invokeAndWait(() -> { });
+		}
+	}
+
+	private boolean listIsOpen() throws Exception {
+		boolean[] open = new boolean[1];
+		SwingUtilities.invokeAndWait(() -> open[0] = probe.getOpenList() != null && probe.getOpenList().isVisible());
+		return open[0];
+	}
+
+	@Test
+	public void aSecondClickOnTheCountClosesTheList() throws Exception {
+		showProbe();
+		clickTheCount(1000);
+		assertTrue("the first click opens it", listIsOpen());
+		clickTheCount(2000);
+		assertFalse("the second click closes it, and doesn't open it again", listIsOpen());
+		clickTheCount(3000);
+		assertTrue("the third click opens it", listIsOpen());
+	}
+
+	@Test
+	public void escClosesTheListAndGivesTheFocusBack() throws Exception {
+		showProbe();
+		SwingUtilities.invokeAndWait(() -> {
+			probe.showWarnings();
+			JPopupMenu open = probe.getOpenList();
+			JScrollPane list = (JScrollPane) open.getComponent(0);
+			probe.focused = list.getViewport().getView();
+			Object esc = list.getInputMap(JComponent.WHEN_ANCESTOR_OF_FOCUSED_COMPONENT)
+					.get(javax.swing.KeyStroke.getKeyStroke("ESCAPE"));
+			list.getActionMap().get(esc).actionPerformed(null);
+			assertFalse(open.isVisible());
+			assertEquals("the count has the focus again", 1, probe.givenBack);
+
+			// the user is somewhere else already: the focus stays there
+			probe.showWarnings();
+			probe.focused = window.getRootPane();
+			probe.getOpenList().setVisible(false);
+			assertEquals(1, probe.givenBack);
 		});
 	}
 

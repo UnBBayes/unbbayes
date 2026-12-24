@@ -1,6 +1,9 @@
 package unbbayes.learning.mebn.gui;
 
 import java.io.File;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -34,6 +37,28 @@ public final class RunFolder {
 	/** @return the comparison report, rendered from report.json */
 	public File reportMarkdown() {
 		return new File(dir, "report.md");
+	}
+
+	/** @return the run's progress events, one a line (#3012); mebn-learning 0.2.0 wrote none */
+	public File events() {
+		return new File(dir, "events.jsonl");
+	}
+
+	/** @return the events of {@link #events()}, in order; other lines are left out */
+	public List<ProgressEvent> readEvents() throws IOException {
+		List<ProgressEvent> all = new ArrayList<ProgressEvent>();
+		for (String line : new String(Files.readAllBytes(events().toPath()), StandardCharsets.UTF_8).split("\n")) {
+			ProgressEvent event = ProgressEvent.parse(line);
+			if (event != null) {
+				all.add(event);
+			}
+		}
+		return all;
+	}
+
+	/** @return what the run was: its inputs, seed and sizes; written late, so a run that failed may have none */
+	public File record() {
+		return new File(dir, "run.json");
 	}
 
 	/** @return the files of {@link #original()}, {@link #learned()} and {@link #reportMarkdown()} that are missing */

@@ -31,7 +31,7 @@ and call that Java 21 or 25 breaks, or that a later Java will, with the issue th
 | Library or call | Where it's used | What we saw, and the risk | Migration | Issue |
 |---|---|---|---|---|
 | Felix 2.0.4: reflection into `java.security` and `java.net` | PR-OWL 2 plug-in | works only because we open both packages, [see below](#what-we-open-in-the-jdk) | goes when Felix goes | #1436 |
-| JPF 1.5 (our `1.5.0-unbbayes.1`) | core, the plug-in loader | every plug-in loads. `StandardPluginClassLoader` calls `AccessController.doPrivileged`, marked for removal; that class is our own changed copy in `src/main/java/org/java/plugin/standard`, so the call can go without replacing JPF | confirm the loader, drop the call | #1434 |
+| JPF 1.5 (our `1.5.0-unbbayes.1`) | core, the plug-in loader | every plug-in loads, and JPF needs no `--add-opens`. Its `StandardPluginLifecycleHandler` still calls `AccessController.doPrivileged`, which is marked for removal and works on both; our copy of `StandardPluginClassLoader` no longer does | none needed: our own loader replaces JPF in 5.0 | #1434, #2395 |
 | Felix 2.0.4: SecurityManager, `Policy`, `AccessController` | PR-OWL 2 plug-in | `setSecurityManager` fails on both, but Felix calls it only when `org.osgi.framework.security` is set, and we don't set it | a check that keeps it off | #1437 |
 | OWL API 3.1, Protégé 4.1, HermiT; Caffeine 2.6.1, Guava 22 and jsonld-java with `sun.misc.Unsafe` | PR-OWL 2 modules | tests pass; JDK 25 warns about Caffeine | see [mebn-java-21-25.md](mebn-java-21-25.md) | #1436 |
 | Protégé 3.2 (`JApplet`, `sun.rmi.server.LoaderHandler`), Jena 2.4 | PR-OWL 1 (MEBN) | tests pass; we don't use Protégé's server or applet | replace the PR-OWL 1 stack | #345 |

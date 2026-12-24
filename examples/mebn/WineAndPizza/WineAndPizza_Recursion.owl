@@ -954,6 +954,10 @@ if any p have ( PizzaBase = DeepPanBase ) [
    Light = 0.1,
    Full = 0.5,
    Medium = 0.4
+]else [
+   Medium = 0.3,
+   Full = 0.4,
+   Light = 0.3
 ]
 </hasDeclaration>
       </DeclarativeDist>

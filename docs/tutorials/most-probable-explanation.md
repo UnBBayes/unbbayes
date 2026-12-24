@@ -35,13 +35,8 @@ network window (step 2).
 
 ## 1. Open the example
 
-1. Choose **File > Open...** and open `examples/bn/net/asia.net` from your UnBBayes folder
-   ([`examples/bn/net/asia.net`](../../examples/bn/net/asia.net) in the source code).
-2. With this plug-in installed, UnBBayes has two readers for `.net` files and asks which one to use
-   ([#531](https://github.com/UnBBayes/unbbayes/issues/531)). Keep **NET** and click **OK**.
-
-![The question "More than one I/O component can handle this file extension", with NET chosen](../assets/tutorials/most-probable-explanation/light/01-io-conflict.png#only-light)
-![The question "More than one I/O component can handle this file extension", with NET chosen](../assets/tutorials/most-probable-explanation/dark/01-io-conflict.png#only-dark)
+Choose **File > Open...** and open `examples/bn/net/asia.net` from your UnBBayes folder
+([`examples/bn/net/asia.net`](../../examples/bn/net/asia.net) in the source code).
 
 The *Asia* network opens in edit mode. Its nodes are described in
 [Your first Bayesian network](../get-started/first-network.md#the-story): `A` visit to Asia, `S`
@@ -141,8 +136,10 @@ can still happen. It is very unlikely indeed:
 
 ## Known issues
 
-- [#531](https://github.com/UnBBayes/unbbayes/issues/531): with the plug-in installed, opening a `.net` file
-  asks which of two readers to use; keep **NET**.
+- [#3183](https://github.com/UnBBayes/unbbayes/issues/3183): with the plug-in installed, saving a `.net` file asks which of two
+  formats to write; keep **NET**, unless the network has value trees.
+- [#531](https://github.com/UnBBayes/unbbayes/issues/531): up to version 2.0.5 of the plug-in, opening a `.net` file asks a
+  similar question; keep **NET**.
 - [#532](https://github.com/UnBBayes/unbbayes/issues/532): the **Global Option** dialog cuts long algorithm
   names, and lists the algorithms in a different order each time.
 - [#537](https://github.com/UnBBayes/unbbayes/issues/537): *Junction Tree Least PE* also prints the LPE, with

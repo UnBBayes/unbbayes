@@ -1,0 +1,29 @@
+# The name of each plug-in in src/changes/changes.xml ("Plug-in MEBN 1.24.0: ..."), used by tools/release/fragments.py.
+# artifactId<TAB>name
+unbbayes.datamining	UnBMiner
+unbbayes.gui.mebn.ontology.protege	PR-OWL 2
+unbbayes.gui.mebn.prowl2rl	PR-OWL 2 RL
+unbbayes.learning	Learning
+unbbayes.learning.incrementalLearning	Incremental Learning
+unbbayes.learning.mebn	MEBN Learning
+unbbayes.metaphor	Medical Metaphor
+unbbayes.metaphor.afin	AFIN Metaphor
+unbbayes.model.umpst	UMP-ST
+unbbayes.oobn.resources.ja	Japanese OOBN resources
+unbbayes.prs.bn.incrementalJT	Incremental Junction Tree
+unbbayes.prs.bn.inference.extension.JunctionTreeLPEAlgorithm	Junction Tree LPE
+unbbayes.prs.bn.inference.extension.NoisyMax	Noisy MAX
+unbbayes.prs.mebn	MEBN
+unbbayes.prs.mebn.ontology.prowl2.textmode	PR-OWL 2 TextMode
+unbbayes.prs.mebn.simulation.sampling.GibbsSampling	MEBN Gibbs Sampling
+unbbayes.prs.mebn.ssbn.noisymax	MEBN Noisy MAX
+unbbayes.prs.medg	MEDG
+unbbayes.prs.mln	MLN
+unbbayes.prs.msbn	MSBN
+unbbayes.prs.oobn	OOBN
+unbbayes.prs.prm	PRM
+unbbayes.prs.prm2	PRM (RU)
+unbbayes.prs.sbn.plugin	SBN
+unbbayes.simulation.likelihoodweighting.inference	Likelihood Weighting
+unbbayes.simulation.montecarlo.sampling	Monte Carlo
+unbbayes.simulation.sampling.GibbsSampling	Gibbs Sampling

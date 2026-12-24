@@ -13,7 +13,8 @@ what was merged with what the notes said. This check does, before the tag:
    ``<to>`` (a row of the release-notes table, ``<number>\\t<ids>\\t...``), in this release's section
    or an earlier one. An earlier section counts because a commit after the tag may follow up a fix
    that already shipped, and because a fixes-only release cut from its own branch (Learning 1.14.12)
-   leaves its fixes' main-line commits inside the range.
+   leaves its fixes' main-line commits inside the range. A release-note fragment of the component that
+   isn't assembled yet (``release-notes/<component>/``, #2797) lists its issues too.
 5. A fix named in another component's RELEASE.txt instead (a commit that touched two modules) is
    printed for information and does not fail the check.
 
@@ -76,6 +77,37 @@ def show(ref, path, cwd=None):
         return run(["git", "show", "%s:%s" % (ref, path)], cwd=cwd)
     except subprocess.CalledProcessError:
         return ""
+
+
+# A pending release-note fragment: release-notes/<component>/<issue>.<type>[.<word>].md, and its "also: 3049" line (#2797).
+_FRAGMENT = re.compile(r"release-notes/([^/]+)/(\d+)\.(?:feature|fix|breaking)(?:\.[^/]+)?\.md")
+_ALSO = re.compile(r"^also:(.*)$", re.MULTILINE)
+
+
+def fragment_ids(to, cwd=None):
+    """Return ``{component: {issue number, ...}}`` of the release-note fragments at ``to``."""
+    ids = {}
+    for path in run(["git", "ls-tree", "-r", "--name-only", to, "--", "release-notes"], cwd=cwd).splitlines():
+        match = _FRAGMENT.fullmatch(path)
+        if match:
+            also = " ".join(_ALSO.findall(show(to, path, cwd)))
+            ids.setdefault(match.group(1), set()).update([int(match.group(2))] + [int(n) for n in re.findall(r"\d+", also)])
+    return ids
+
+
+def component_of(to, notes, cwd=None):
+    """Return the artifactIds of the poms at ``to`` in the folder of ``notes``, and in the ones just below it (the SBN plug-in's
+    notes are in its parent's folder): the components whose fragments belong to ``notes``."""
+    folder = notes.rpartition("/")[0]
+    if not folder:
+        return {"unbbayes"}
+    paths = run(["git", "ls-tree", "-r", "--name-only", to, "--", folder], cwd=cwd).splitlines()
+    poms = [p for p in paths if p.rpartition("/")[2] == "pom.xml" and p.count("/") <= folder.count("/") + 2]
+    found = set()
+    for pom in poms:
+        text = re.sub(r"<(parent|dependencies|build|dependencyManagement)>.*?</\1>", "", show(to, pom, cwd), flags=re.S)
+        found.update(re.findall(r"<artifactId>\s*([^<\s]+)", text)[:1])
+    return found
 
 
 def other_notes(to, notes, cwd=None):
@@ -208,9 +240,16 @@ def main(argv=None):
     listed = notes_ids(show(args.to, args.notes))
     if not listed:
         raise SystemExit("%s has no release-notes rows at %s: check --notes and --to" % (args.notes, args.to))
+    pending = fragment_ids(args.to)
+    own = component_of(args.to, args.notes)
+    listed = listed.union(*(ids for name, ids in pending.items() if name in own))
     lookup = github_lookup(refs, args.repo) if refs else {}
     unlisted = missing_fixes(refs, lookup, listed, args.label, ignore)
     elsewhere = other_notes(args.to, args.notes)
+    for name, ids in pending.items():
+        if name not in own:
+            for number in ids:
+                elsewhere.setdefault(number, []).append("release-notes/" + name)
     missing = [fix for fix in unlisted if fix["number"] not in elsewhere]
 
     print("Notes check: %s..%s, %s, commits under %s" % (args.since, args.to, args.notes, ", ".join(paths)))

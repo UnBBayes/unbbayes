@@ -1,0 +1,114 @@
+package unbbayes.util.extension.manager;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
+
+import java.io.File;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.util.List;
+
+import org.java.plugin.PluginLifecycleException;
+import org.java.plugin.PluginManager;
+import org.junit.Rule;
+import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
+
+/**
+ * How JPF decides whether a plug-in fits the installed core (issue #1434). {@code docs/design/versioning.md} section 6
+ * relies on {@code match="compatible"}: a 5.0 core refuses a plug-in made for 4.x when it loads, with a clear message.
+ */
+public class PluginVersionMatchTest {
+
+	private static final String CORE = "unbbayes.util.extension.core";
+
+	@Rule
+	public TemporaryFolder tmp = new TemporaryFolder();
+
+	/** The same major version, and at least the one named. */
+	@Test
+	public void compatibleNeedsTheSameMajorAndAtLeastThatVersion() throws Exception {
+		String rule = "plugin-version=\"4.49.0\" match=\"compatible\"";
+		assertRefused("4.48.9", rule);
+		assertAccepted("4.49.0", rule);
+		assertAccepted("4.49.1", rule);
+		assertAccepted("4.52.0", rule);
+		assertRefused("5.0.0", rule);
+		assertRefused("5.49.0", rule);
+	}
+
+	/** A plug-in made for 5.0 is refused by a 4.x core too. */
+	@Test
+	public void compatibleRefusesAnOlderMajor() throws Exception {
+		assertRefused("4.52.0", "plugin-version=\"5.0.0\" match=\"compatible\"");
+	}
+
+	/** Without a match rule, JPF uses "compatible". */
+	@Test
+	public void aVersionWithoutARuleIsCompatible() throws Exception {
+		assertAccepted("4.52.0", "plugin-version=\"4.22.19\"");
+		assertRefused("5.0.0", "plugin-version=\"4.22.19\"");
+	}
+
+	/** These two let a plug-in made for 4.x into a 5.0 core, so they can't stand in for "compatible". */
+	@Test
+	public void greaterOrEqualAndNoVersionAcceptTheNextMajor() throws Exception {
+		assertAccepted("5.0.0", "plugin-version=\"4.38.64\" match=\"greater-or-equal\"");
+		assertAccepted("5.0.0", "");
+	}
+
+	/** The message a person sees names both versions and says which one to change. */
+	@Test
+	public void theRefusalSaysThatThePluginIsForAnotherVersion() throws Exception {
+		List<String> problems = load("5.0.0", "plugin-version=\"4.49.0\" match=\"compatible\"").findPluginProblems();
+		assertEquals(problems.toString(), 1, problems.size());
+		assertTrue(problems.get(0), problems.get(0).contains("it was made for UnBBayes 4.49.0, and this is UnBBayes 5.0.0")
+				&& problems.get(0).endsWith("Install a version of the plug-in made for this UnBBayes."));
+	}
+
+	private void assertAccepted(String core, String rule) throws Exception {
+		UnBBayesPluginContextHolder holder = load(core, rule);
+		assertEquals("core " + core + ", " + rule, 0, holder.findPluginProblems().size());
+		PluginManager manager = holder.getPluginManager();
+		manager.activatePlugin("test.user");
+		assertTrue(manager.isPluginActivated(manager.getRegistry().getPluginDescriptor("test.user")));
+	}
+
+	/** Refused when it loads: JPF does not start the plug-in, and the problem is reported. */
+	private void assertRefused(String core, String rule) throws Exception {
+		UnBBayesPluginContextHolder holder = load(core, rule);
+		assertEquals("core " + core + ", " + rule, 1, holder.findPluginProblems().size());
+		PluginManager manager = holder.getPluginManager();
+		try {
+			manager.activatePlugin("test.user");
+			fail("core " + core + " started a plug-in with " + rule);
+		} catch (PluginLifecycleException e) {
+			assertNotNull(e.getMessage());
+		}
+		assertFalse(manager.isPluginActivated(manager.getRegistry().getPluginDescriptor("test.user")));
+	}
+
+	/** Loads a core of the given version and a plug-in that asks for it with the given attributes. */
+	private UnBBayesPluginContextHolder load(String core, String rule) throws IOException {
+		File plugins = tmp.newFolder();
+		write(plugins, CORE, core, "");
+		write(plugins, "test.user", "1.0.0", "<requires><import plugin-id=\"" + CORE + "\" " + rule + "/></requires>");
+		UnBBayesPluginContextHolder holder = new UnBBayesPluginContextHolder();
+		holder.setPluginsDirectoryName(plugins.getAbsolutePath());
+		holder.publishPlugins();
+		return holder;
+	}
+
+	private static void write(File plugins, String id, String version, String body) throws IOException {
+		File dir = new File(plugins, id);
+		assertTrue(dir.mkdirs());
+		String xml = "<?xml version=\"1.0\" ?>\n"
+				+ "<!DOCTYPE plugin PUBLIC \"-//JPF//Java Plug-in Manifest 1.0\" \"http://jpf.sourceforge.net/plugin_1_0.dtd\">\n"
+				+ "<plugin id=\"" + id + "\" version=\"" + version + "\">" + body + "</plugin>\n";
+		Files.write(new File(dir, "plugin.xml").toPath(), xml.getBytes(StandardCharsets.UTF_8));
+	}
+}
