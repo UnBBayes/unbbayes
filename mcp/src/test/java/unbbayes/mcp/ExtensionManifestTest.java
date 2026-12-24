@@ -155,6 +155,12 @@ public class ExtensionManifestTest {
 		assertEquals(false, readOnly.getBoolean("default"));
 		assertEquals("${user_config.read_only}", manifest.getJSONObject("server").getJSONObject("mcp_config")
 				.getJSONObject("env").getString("UNBBAYES_MCP_READ_ONLY"));
+		// no log of tool calls unless the user names a file (#1981)
+		JSONObject callLog = config.getJSONObject("call_log");
+		assertEquals("string", callLog.getString("type"));
+		assertEquals("", callLog.getString("default"));
+		assertEquals("${user_config.call_log}", manifest.getJSONObject("server").getJSONObject("mcp_config")
+				.getJSONObject("env").getString(ServerConfig.CALL_LOG_ENV));
 	}
 
 	/**
