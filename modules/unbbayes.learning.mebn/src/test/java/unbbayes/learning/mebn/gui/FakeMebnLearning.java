@@ -114,6 +114,9 @@ public final class FakeMebnLearning {
 		out.mkdirs();
 		write(new File(out, "state.json"), null, "{\"record\": {\"versions\": {\"mebn_learning\": \"0.3.0\"}}}");
 		if (goOn) {
+			if ("check".equals(names[0])) { // the program opens the file after its first step has begun
+				event(out, "{\"v\": 1, \"event\": \"step\", \"step\": \"check\", \"state\": \"running\"}");
+			}
 			event(out, "{\"v\": 1, \"event\": \"run\", \"state\": \"continued\"}");
 		}
 		boolean before = true;
@@ -125,7 +128,9 @@ public final class FakeMebnLearning {
 				event(out, step + "\"kept\", \"detail\": " + detail + "}");
 				continue;
 			}
-			event(out, step + "\"running\"}");
+			if (!goOn || !"check".equals(name)) {
+				event(out, step + "\"running\"}");
+			}
 			if (!goOn && !before) {
 				if ("test".equals(name)) {
 					event(out, step + "\"running\", \"detail\": {\"round\": 3, \"of\": 5, \"seconds_left\": 350}}");

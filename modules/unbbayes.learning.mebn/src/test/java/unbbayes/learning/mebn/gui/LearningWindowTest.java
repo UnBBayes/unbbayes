@@ -1467,6 +1467,72 @@ public class LearningWindowTest {
 		click(w, "chooseJava");
 	}
 
+	/** A run that was stopped while it looked at what it can keep is the same when it is opened later, also after the second time (review of #3369). */
+	@Test
+	public void aRunStoppedWhileItLooksBackIsReopenedAsItWas() {
+		String step = "{\"v\": 1, \"event\": \"step\", \"step\": \"%s\", \"state\": \"%s\", \"seconds\": 2}", run = "{\"v\": 1, \"event\": \"run\", \"state\": \"%s\", \"step\": \"%s\"}";
+		List<ProgressEvent> events = new ArrayList<ProgressEvent>();
+		for (String s : new String[] { "check", "copy", "sample", "import" }) {
+			events.add(ProgressEvent.parse(String.format(step, s, "running")));
+			events.add(ProgressEvent.parse(String.format(step, s, "done")));
+		}
+		events.add(ProgressEvent.parse(String.format(step, "learn", "running")));
+		events.add(ProgressEvent.parse(String.format(run, "cancelled", "learn")));
+		for (int stops = 0; stops < 3; stops++) {
+			RunModel m = new RunModel(CHECK, "x");
+			m.replay(events);
+			assertEquals("stopped again " + stops + " times", "DCLL", phases(m));
+			assertEquals("learn", m.getStoppedIn());
+			assertEquals("learn", m.goesOnWith().getId());
+			assertEquals(8, m.secondsOf(CHECK.phases().get(0)), 1e-9);
+			events.add(ProgressEvent.parse(String.format(step, "check", "running")));
+			events.add(ProgressEvent.parse(String.format(run, "continued", "")));
+			if (stops == 1) {
+				events.add(ProgressEvent.parse(String.format(step, "check", "done")));
+			}
+			events.add(ProgressEvent.parse(String.format(run, "cancelled", "check")));
+		}
+		events = new ArrayList<ProgressEvent>(events.subList(0, events.size() - 1)); // killed, not stopped
+		RunModel killed = new RunModel(CHECK, "x");
+		killed.replay(events);
+		assertEquals("DFLL", phases(killed));
+		events.add(ProgressEvent.parse(String.format(step, "check", "running")));
+		events.add(ProgressEvent.parse(String.format(run, "continued", "")));
+		events.add(ProgressEvent.parse(String.format(step, "check", "done")));
+		for (String s : new String[] { "copy", "sample", "import" }) {
+			events.add(ProgressEvent.parse("{\"v\": 1, \"event\": \"step\", \"step\": \"" + s + "\", \"state\": \"kept\"}"));
+		}
+		for (String s : new String[] { "learn", "export", "record", "compare" }) {
+			events.add(ProgressEvent.parse(String.format(step, s, "running")));
+			events.add(ProgressEvent.parse(String.format(step, s, "done")));
+		}
+		events.add(ProgressEvent.parse(String.format(run, "done", "")));
+		RunModel done = new RunModel(CHECK, "x");
+		done.replay(events);
+		assertEquals("DDDD", phases(done));
+		assertEquals("a kept step still has its time", 8, done.secondsOf(CHECK.phases().get(0)), 1e-9);
+	}
+
+	/** Two windows show the same stopped run: when one runs it again, the other one follows that instead of doing nothing. */
+	@Test
+	public void theSameRunInTwoWindowsIsFollowedByBoth() throws Exception {
+		RunFolders folders = list();
+		final RunRequest request = asked(new File(tmp.getRoot(), "mine"));
+		final LearningWindow first = learn(LearningPaths.OWN_DATA, request, "own-learn-step-failed", new FakeHost(), folders);
+		untilRun(first, StepState.FAILED);
+		final LearningWindow second = learn(LearningPaths.OWN_DATA, request, "own-learn-step-failed", new FakeHost(), folders);
+		untilRun(second, StepState.FAILED);
+		onSwing(new Callable<Void>() {
+			public Void call() {
+				click(first, "main");
+				click(second, "main");
+				assertTrue(first.getModel() == second.getModel());
+				return null;
+			}
+		});
+		untilRun(second, StepState.DONE);
+	}
+
 	/** A check opened from the list has its command again, also after UnBBayes was closed. */
 	@Test
 	public void aRunOfTheListCanBeRunAgain() throws Exception {

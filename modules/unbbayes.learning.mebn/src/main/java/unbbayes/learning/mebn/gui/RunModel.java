@@ -98,15 +98,20 @@ public final class RunModel implements ProgressListener {
 		int learn = path.steps().indexOf(path.learnStep());
 		finished.clear();
 		finished.addAll(path.steps().subList(0, learn));
+		lines.clear();
+		lookBack();
+		changed();
+	}
+
+	/** A new start, or the next one in the same folder: what is there now is what the program may keep. */
+	private void lookBack() {
 		before = new LinkedHashMap<String, ProgramStep>(program);
 		stoppedBefore = stoppedIn;
 		lookingBack = !before.isEmpty();
 		program.clear();
-		lines.clear();
 		run = StepState.RUNNING;
 		stoppedIn = null;
 		reason = null;
-		changed();
 	}
 
 	/** @return where a step of the window is */
@@ -247,23 +252,41 @@ public final class RunModel implements ProgressListener {
 	}
 
 	/**
-	 * Fills the model from the events a run left in its folder. How it ended is the last line's to say: a run that doesn't end with that was
-	 * killed, so it failed. An end before other events is that of the run this one went on from (#3153).
+	 * Fills the model from the events a run left in its folder. The file has every start of a run that went on (#3153), so it goes through them as
+	 * the window does when it follows them. A start that doesn't end with an end was killed, so it failed.
 	 */
 	void replay(List<ProgressEvent> events) {
 		starting();
-		ProgressEvent last = events.isEmpty() || !events.get(events.size() - 1).isEnd() ? null : events.get(events.size() - 1);
-		for (ProgressEvent e : events) {
-			if (e.isRun() && ProgressEvent.CONTINUED.equals(e.getState())) {
-				before = new LinkedHashMap<String, ProgramStep>(program);
-				program.clear(); // the steps that were kept say so themselves
+		for (int i = 0; i < events.size(); i++) {
+			ProgressEvent e = events.get(i), next = i + 1 < events.size() ? events.get(i + 1) : null;
+			if (isContinued(next) && isFirstStepRunning(e)) { // the program opens the file after its first step has begun, so these two are the wrong way round
+				events = new ArrayList<ProgressEvent>(events);
+				Collections.swap(events, i, i + 1);
+				e = next;
+			}
+			if (isContinued(e)) {
+				if (run == StepState.RUNNING) {
+					ended(StepState.FAILED, null, null);
+				}
+				lookBack();
+			} else if (e.isEnd()) {
+				ended(ProgressEvent.DONE.equals(e.getState()) ? StepState.DONE : ProgressEvent.CANCELLED.equals(e.getState()) ? StepState.CANCELLED : StepState.FAILED,
+						e.getStep(), e.getReason());
 			} else if (!e.isRun()) {
 				step(e.getStep(), e.getState(), e.getSeconds(), e.getDetail());
 			}
 		}
-		String state = last == null ? "" : last.getState();
-		ended(ProgressEvent.DONE.equals(state) ? StepState.DONE : ProgressEvent.CANCELLED.equals(state) ? StepState.CANCELLED : StepState.FAILED,
-				last == null ? null : last.getStep(), last == null ? null : last.getReason());
+		if (events.isEmpty() || !events.get(events.size() - 1).isEnd()) {
+			ended(StepState.FAILED, null, null);
+		}
+	}
+
+	private static boolean isContinued(ProgressEvent e) {
+		return e != null && e.isRun() && ProgressEvent.CONTINUED.equals(e.getState());
+	}
+
+	private boolean isFirstStepRunning(ProgressEvent e) {
+		return !e.isRun() && path.programSteps().get(0).equals(e.getStep()) && !ProgressEvent.DONE.equals(e.getState()) && !ProgressEvent.KEPT.equals(e.getState());
 	}
 
 	private void ended(StepState state, String step, String why) {

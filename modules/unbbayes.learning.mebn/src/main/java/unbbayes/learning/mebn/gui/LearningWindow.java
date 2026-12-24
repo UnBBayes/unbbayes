@@ -224,7 +224,7 @@ public final class LearningWindow extends JPanel {
 			seen = now;
 			learning.refresh();
 			rail.refresh(step);
-			if (now == before && now == StepState.RUNNING && !run.isStopping()) {
+			if (now == before && now == StepState.RUNNING && (run == null || !run.isStopping())) {
 				status.setText(doing());
 			} else {
 				boolean focused = Ui.focusedIn(foot) != null;
@@ -414,7 +414,12 @@ public final class LearningWindow extends JPanel {
 			main.setEnabled(LearnPage.canRunAgain(model, run));
 			main.addActionListener(new ActionListener() {
 				public void actionPerformed(ActionEvent e) {
-					run.again();
+					LearnRun going = LearnRun.going(run.getDir());
+					if (going == null) {
+						run.again();
+					} else { // another window runs it already: follow that
+						open(going.getModel(), folder, going);
+					}
 				}
 			});
 		} else if (step == model.getPath().resultStep() && model.getPath() == LearningPaths.CHECK && folder != null) {
