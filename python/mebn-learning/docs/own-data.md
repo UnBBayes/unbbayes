@@ -66,6 +66,10 @@ write another key or other links there:
  "links": [{"columns": ["airport", "day", "hour"], "references": "Weather"}]}
 ```
 
+**When no key fits,** `check-data` names the columns that come closest, if at most 5% of the rows are in the way. It says in how many rows they
+are the same or empty, with one example, so that you can repair those rows. A table without a key has no
+proposed links yet: they follow once it has a key, and the report says so.
+
 - `links` replaces all the links of that table; `[]` means none. Without `links`, stated links stay, and proposed ones are listed but not used.
 - The same choice changes a key or the links of a table that does state them.
 - When tables state their keys but no table states a link, as in many SQLite files, the links are proposed too, listed and not used. The data
@@ -168,6 +172,8 @@ in `database.json` wins. (`import` puts tables by name where no link decides.)
 
 ## How keys are compared
 
+- **A `no-key` problem:** `closest` has the columns that come closest (`key`), in how many rows they are the same (`repeats`) or empty (`empty`), and an
+  `example`. `links_later` says that links are proposed once the table has a key.
 - As text, with the spaces around them removed. `5` and `5.0` are the same key; `007` and `7` are not. When unmatched keys would match as numbers,
   the report says so, for example *388 of them would match if 007 and 7 were the same key* (`as_numbers` in `check.json`). It changes nothing.
 - An empty cell is a blank, NULL, or one of the words `null`, `na`, `n/a`, `nan`, `none` and `?`. A word counts as empty only when no row has it

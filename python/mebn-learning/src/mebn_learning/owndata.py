@@ -53,7 +53,7 @@ import numpy as np
 from . import bytime
 from .dataio import write_dataset
 from .importer import KEYS_FILE, MERGED_FILE, WARNINGS_FILE, render_import_report, skipped_relations
-from .keys import Key, as_numbers, blank, key_part, propose_key, propose_links, row_keys
+from .keys import Key, as_numbers, blank, closest_key, key_part, propose_key, propose_links, row_keys
 from .relational import (
     _KINDS,
     OWN,
@@ -476,6 +476,7 @@ class _Checker:
         self.fks: list[tuple[ForeignKey, str]] = []  # the links to check, and where each comes from
         self.changed: list[dict] = []  # the user's keys for tables that had no problem with theirs
         self.keys: dict[str, list[Key | None]] = {}
+        self.later: set[tuple[str, str]] = set()  # the columns of links that are proposed once their table has a key
         self.no_table: set[str] = set()  # tables the user leaves out
         self.out: dict[str, np.ndarray] = {}  # table -> mask of the rows left out
         self.why: dict[str, dict[int, str]] = {t: {} for t in self.db.tables}
@@ -524,6 +525,8 @@ class _Checker:
                         to_confirm[name] = p
                         self._settle(name, proposed, PROPOSED)
                         reason += f" ({' + '.join(proposed)} is proposed)"
+                    elif close := closest_key(t, self.db.tables):
+                        p["closest"] = close
                     self.blocked.append(f"{name}: {reason}; choose its key columns or leave the table out")
                     continue
             elif asked:
@@ -576,16 +579,26 @@ class _Checker:
         stated: dict[str, list[ForeignKey]] = {}
         for f in self.db.foreign_keys:
             stated.setdefault(f.table, []).append(f)
+        proposes = {
+            n for n, t in self.db.tables.items() if not (n in users or stated.get(n) or (t.primary_key and stated))
+        }
+        waiting = {n for n, t in self.db.tables.items() if n not in self.key and n not in self.no_table and t.n}
+        for p in self.problems:
+            if p["problem"] == NO_KEY and p["table"] in waiting:
+                others = self.db.tables.keys() - self.no_table - {p["table"]}
+                p["links_later"] = bool(others) and (p["table"] in proposes or bool(others & proposes))
         for name, t in self.db.tables.items():
             if name in users:
                 self.fks += [(f, USER) for f in users[name]]
-            elif stated.get(name) or (t.primary_key and stated):
+            elif name not in proposes:
                 self.fks += [(f, STATED) for f in stated.get(name, [])]
             elif name in self.key:  # confirmed without links: they are still listed, and not used
                 proposed = propose_links(t, self.db.tables, self.key)
                 self.fks += [(f, PROPOSED) for f in proposed]
                 if name in to_confirm:
                     to_confirm[name]["proposed"]["links"] = [_link_json(f) for f in proposed]
+            elif name in waiting:
+                self.later |= {(name, c) for f in propose_links(t, self.db.tables, self.key) for c in f.columns}
         self.fks += [(f, STATED) for t, fs in stated.items() if t not in self.db.tables for f in fs]
 
     def _leave(self, table: str, rows, reason: str, through: str | None = None) -> int:
@@ -701,10 +714,10 @@ class _Checker:
 
     def identifiers(self, t: str) -> set[str]:
         ids = set(self.key.get(t, self.db.tables[t].primary_key))
-        for f in self.db.foreign_keys:
+        for f in [*self.db.foreign_keys, *(f for f, _ in self.fks)]:  # also a proposed link, or the user's own
             if f.table == t:
                 ids.update(f.columns)
-        return ids
+        return ids | {c for table, c in self.later if table == t}
 
     def learnable(self, t: str) -> dict[str, str]:
         """The columns that would be learned, judged on all the rows: column -> ``numeric`` or ``categorical``.
@@ -1008,6 +1021,16 @@ def _report(ch: _Checker, links: list[_Link], who: list[dict], loaded: Loaded | 
 # --------------------------------------------------------------------------------------
 
 
+def _closest_text(c: dict, rows: int) -> str:
+    """How close the columns that almost name each row come, with an example of what is in the way."""
+    said = []
+    if c["repeats"]:
+        said.append(f"the same in {c['repeats']:,} (such as {_words(c['example'])})")
+    if c["empty"]:
+        said.append(f"empty in {c['empty']:,}")
+    return f" {_words(c['key'])} comes closest: of {_rows(rows)}, it is {' and '.join(said)}."
+
+
 def problem_text(p: dict) -> str:
     """One problem as a sentence, with its table, its column and its count."""
     where, cols = p["table"], " + ".join(p["columns"])
@@ -1018,6 +1041,10 @@ def problem_text(p: dict) -> str:
             if guess["links"]:
                 links = [f"{' + '.join(k['columns'])} to {k['references']}" for k in guess["links"]]
                 said += f" Proposed links: {_listed(links)}."
+        if close := p.get("closest"):
+            said += _closest_text(close, p["of"])
+        if p.get("links_later"):
+            said += " Links between it and other tables are proposed once it has a key."
         return said
     if p["problem"] == UNMATCHED_KEY:
         named = ", ".join(e["value"] for e in p["examples"]) + (", ..." if p["different"] > len(p["examples"]) else "")

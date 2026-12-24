@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import math
 import re
+from collections import Counter
 from collections.abc import Callable
 from itertools import combinations
 
@@ -25,6 +26,7 @@ _ENDINGS = {"id", "key", "code", "no", "nr", "num", "number"}  # airport_code na
 _LARGEST = 5  # a proposed key has at most this many columns,
 _TRIED = 8  # out of at most this many
 _FIRST = 5000  # a key that repeats in the first rows needn't be tried on all
+_CLOSE = 0.05  # columns are close to a key when at most this share of the rows is in the way
 
 
 # --- reading a key
@@ -143,25 +145,58 @@ class _Numbered:
         return len(np.unique(key)) == n
 
 
+def _candidates(t: RawTable, tables: dict[str, RawTable]) -> tuple[list[str], list[str]]:
+    """The columns that could name a row of ``t`` alone, the likeliest first, and those that could do it together."""
+    others = [o for o in tables.values() if o.name != t.name]
+    own = sorted((c for c in t.columns if _generic(c) or _names(c, t.name)), key=lambda c: not _generic(c))
+    shared = [c for c in t.columns if any(_same(c, x) for o in others for x in o.columns)]
+    first = [c for c in t.columns[:1] if not any(isinstance(v, float) or "." in str(v) for v in t.data[c][:_FIRST])]
+    parts = [c for c in t.columns if c in shared or any(_names(c, o.name) for o in others)][:_TRIED]
+    return list(dict.fromkeys([*own, *shared, *first])), parts
+
+
 def propose_key(t: RawTable, tables: dict[str, RawTable]) -> list[str] | None:
     """The columns that seem to name a row of ``t``: its own id; a column that another table has too; its first column; or
     the fewest columns together, out of those that name or share something with another table. None if none tells the rows apart.
     """
     if not t.n:
         return None
-    others = [o for o in tables.values() if o.name != t.name]
-    own = sorted((c for c in t.columns if _generic(c) or _names(c, t.name)), key=lambda c: not _generic(c))
-    shared = [c for c in t.columns if any(_same(c, x) for o in others for x in o.columns)]
-    first = [c for c in t.columns[:1] if not any(isinstance(v, float) or "." in str(v) for v in t.data[c][:_FIRST])]
+    alone, parts = _candidates(t, tables)
     numbered = _Numbered(t)
-    for c in dict.fromkeys([*own, *shared, *first]):
+    for c in alone:
         if numbered.tells_apart((c,)):
             return [c]
-    parts = [c for c in t.columns if c in shared or any(_names(c, o.name) for o in others)][:_TRIED]
     for size in range(2, min(_LARGEST, len(parts)) + 1):
         for some in combinations(parts, size):
             if numbered.tells_apart(some):
                 return list(some)
+    return None
+
+
+def in_the_way(keys: list[Key | None]) -> tuple[int, int]:
+    """How many rows share their key with another row, and in how many it is empty."""
+    counts = Counter(k for k in keys if k is not None)
+    return sum(k for k in counts.values() if k > 1), len(keys) - counts.total()
+
+
+def closest_key(t: RawTable, tables: dict[str, RawTable]) -> dict | None:
+    """For a table that :func:`propose_key` finds no key for, the columns that come closest: the fewest that leave at most 5% of the
+    rows without a key of their own, with those rows counted and one key that repeats. None when nothing comes that close."""
+    alone, parts = _candidates(t, tables)
+    several = [list(combinations(parts, size)) for size in range(2, min(_LARGEST, len(parts)) + 1)]
+    for some in [[(c,) for c in alone], *several]:
+        best = None
+        for columns in some:
+            if t.n > _FIRST and sum(in_the_way(row_keys(t, columns, _FIRST))) > _CLOSE * _FIRST:
+                continue  # judged on the first rows, as a hint need not be the best one
+            keys = row_keys(t, columns)
+            repeats, empty = in_the_way(keys)
+            if repeats + empty <= (_CLOSE * t.n if best is None else best["repeats"] + best["empty"] - 1):
+                twice = next((k for k, n in Counter(keys).items() if n > 1 and k is not None), None)
+                example = list(twice) if twice else None
+                best = {"key": list(columns), "repeats": repeats, "empty": empty, "example": example}
+        if best:
+            return best
     return None
 
 
