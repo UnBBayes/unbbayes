@@ -109,6 +109,20 @@ class AuthUnitTest {
 	}
 
 	@Test
+	void theEndOfTheGracePeriodIsATimeOrNothing() {
+		String name = "unbbayes.web.auth.legacy-grace-end=";
+		assertEquals(java.util.Optional.empty(), good().legacyGraceEnd());
+		for (String same : new String[] { "2030-01-31T00:00:00Z", " 2030-01-30T21:00:00-03:00\n" }) {
+			good(name + same).validate();
+			assertEquals(java.time.Instant.parse("2030-01-31T00:00:00Z"), good(name + same).legacyGraceEnd().orElseThrow());
+		}
+		for (String bad : new String[] { "2030-01-31", "2030-01-31T00:00:00", "P90D", "soon" }) {
+			assertThrows(IllegalStateException.class, () -> good(name + bad).validate(), bad);
+		}
+		assertEquals(java.util.Optional.empty(), settings("unbbayes.web.auth.mode=off", name + "soon").legacyGraceEnd());
+	}
+
+	@Test
 	void theReturnPathIsAPageOfThisServer() {
 		String id = "0f8fad5b-d9cb-469f-a165-70867728950e";
 		assertEquals("https://w/?network=" + id + "&signin=done&provider=github",

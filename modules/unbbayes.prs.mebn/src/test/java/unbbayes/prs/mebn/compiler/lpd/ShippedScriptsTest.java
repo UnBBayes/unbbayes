@@ -26,9 +26,6 @@ import unbbayes.prs.mebn.ResidentNode;
  *
  * <p>The models are those of the golden tests' list, which {@code MebnExampleListTest} keeps complete. The ones that list excludes need
  * another module's plug-in to load.</p>
- *
- * <p>The checker misses one kind of fault (#3181): an "any" that shares no variable with one of the parents its condition names. Of the
- * shipped scripts, only {@code ZoneMD} has it, in {@code StarTrek_Laxmi} and both copies of {@code StarTrek_Simple_TwoSTs} ("any t").</p>
  */
 public class ShippedScriptsTest {
 
@@ -53,6 +50,10 @@ public class ShippedScriptsTest {
 		WARNED.put("modules/unbbayes.prs.mebn/examples/mebn/StarTrek/StarTrek.ubf SRDistance", starship);
 		WARNED.put("modules/unbbayes.prs.mebn/examples/mebn/StarTrek/StarTrek_Simple_TwoSTs.ubf SRDistance", starship);
 		WARNED.put("modules/unbbayes.prs.mebn/examples/mebn/StarTrek/StarTrek_Simple_TwoSTs.ubf SRClass", starship);
+		String zone = "\"any t\" doesn't match a parent (#3181); corrected with the Starship models (#3149)";
+		WARNED.put("examples/mebn/StarTrek/StarTrek_Laxmi.ubf ZoneMD", zone);
+		WARNED.put("examples/mebn/StarTrek/StarTrek_Simple_TwoSTs.ubf ZoneMD", zone);
+		WARNED.put("modules/unbbayes.prs.mebn/examples/mebn/StarTrek/StarTrek_Simple_TwoSTs.ubf ZoneMD", zone);
 	}
 
 	@Test
