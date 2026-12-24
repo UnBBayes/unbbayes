@@ -169,6 +169,7 @@ public class NetworkService {
 	private final FileAccess noFiles;
 	private final List<Consumer<OpRecord>> listeners = new CopyOnWriteArrayList<>();
 	private final List<Consumer<String>> deleteListeners = new CopyOnWriteArrayList<>();
+	private final List<Consumer<String>> accessListeners = new CopyOnWriteArrayList<>();
 	private final ConcurrentHashMap<String, OpenNetwork> open = new ConcurrentHashMap<>();
 	private volatile boolean shutDown;
 	private final Limits limits;
@@ -733,6 +734,25 @@ public class NetworkService {
 	/** The accepted ops after {@code version}, in order; empty for an unknown network. */
 	public List<OpRecord> opsAfter(String networkId, long version) {
 		return oplog.read(networkId, version);
+	}
+
+	/**
+	 * Gives a network to an account (#1349), if it still belongs to {@code from}; its owner token stops working. Whether
+	 * the account may have it is for the caller to check.
+	 *
+	 * @return false if it was given away, deleted or purged in the meantime
+	 */
+	public boolean claim(String networkId, Ownership from, UUID user) {
+		boolean claimed = oplog.claim(networkId, from, user);
+		if (claimed) {
+			accessListeners.forEach(listener -> listener.accept(networkId));
+		}
+		return claimed;
+	}
+
+	/** Called with a network's id after who may open it changed, so that open editors can be checked again (#1349). */
+	public void addAccessListener(Consumer<String> listener) {
+		accessListeners.add(listener);
 	}
 
 	/** True for an action this service runs that changes nothing. */
