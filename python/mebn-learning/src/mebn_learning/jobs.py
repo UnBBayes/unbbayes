@@ -85,7 +85,8 @@ class Pool:
             for _ in range(self.jobs):
                 here, there = context.Pipe()
                 process = context.Process(target=_serve, args=(there,), daemon=True)
-                process.start()
+                with self._ended(BrokenPipeError):  # newer Pythons see at once that nobody reads what they send
+                    process.start()
                 self._processes[here] = process
                 there.close()  # on Windows the program has this end once more, until the process takes it over
         for pipe, process in self._processes.items():
@@ -100,11 +101,11 @@ class Pool:
                 _send_shared(pipe, rest, [x.raw() for x in arrays])
 
     @contextmanager
-    def _ended(self) -> Iterator[None]:
+    def _ended(self, errors=(EOFError, OSError)) -> Iterator[None]:
         """What it means when the pipe has no other end any more."""
         try:
             yield
-        except (EOFError, OSError) as e:
+        except errors as e:
             raise ProcessEndedError(
                 f"one of the {self.jobs} processes was ended from outside, perhaps because the memory ran out; "
                 "--jobs 1 needs the least"
