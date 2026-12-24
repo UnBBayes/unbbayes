@@ -1,14 +1,18 @@
 package unbbayes.prs.mebn.ssbn;
 
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.PrintStream;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
@@ -26,7 +30,10 @@ import unbbayes.io.mebn.UbfIO;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.PotentialTable;
 import unbbayes.prs.bn.ProbabilisticNode;
+import unbbayes.prs.mebn.MFrag;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
+import unbbayes.prs.mebn.ResidentNode;
+import unbbayes.prs.mebn.compiler.Compiler;
 import unbbayes.prs.mebn.entity.ObjectEntity;
 import unbbayes.prs.mebn.exception.MEBNException;
 import unbbayes.prs.mebn.kb.KnowledgeBase;
@@ -119,6 +126,17 @@ public class CancelQueryTest {
 		return answer;
 	}
 
+	/** The compilers keep the tables of earlier queries; without them, each query fills its own. */
+	private static void forgetTables(MultiEntityBayesianNetwork mebn) {
+		for (MFrag mFrag : mebn.getMFragList()) {
+			for (ResidentNode node : mFrag.getResidentNodeList()) {
+				if (node.getCompiler() instanceof Compiler) {
+					((Compiler) node.getCompiler()).clearCache();
+				}
+			}
+		}
+	}
+
 	/**
 	 * Stops a query at each of its checks in turn. Each time the stop is reported as one, and asking again, with the same
 	 * model, knowledge base and algorithm, gives the answer of a fresh run.
@@ -135,6 +153,7 @@ public class CancelQueryTest {
 		Map<String, String> fresh = answer(service.generateSSBN(query(mebn, node, arguments), kb, generator));
 
 		StopAt never = new StopAt(0);
+		forgetTables(mebn);
 		SSBN complete = service.generateSSBN(query(mebn, node, arguments), kb, generator, never);
 		assertEquals("a signal that never says stop changes nothing", fresh, answer(complete));
 		assertNull("the answer doesn't keep the signal", complete.getCancelled());
@@ -142,6 +161,7 @@ public class CancelQueryTest {
 		Set<String> stoppedIn = new TreeSet<String>();
 		for (int check = 1; check <= never.asked; check++) {
 			StopAt signal = new StopAt(check);
+			forgetTables(mebn);
 			try {
 				service.generateSSBN(query(mebn, node, arguments), kb, generator, signal);
 				fail("check " + check + " of " + never.asked + " didn't stop the query");
@@ -174,6 +194,59 @@ public class CancelQueryTest {
 	public void aStopAnywhereWithAnUndecidedContextLeavesNothingBehind() throws Exception {
 		Set<String> stoppedIn = stopEverywhere(load("duplicateMultiplexor2.ubf"), false, "Main", "E1");
 		assertTrue(stoppedIn.toString(), stoppedIn.contains("MFragContextNodeAvaliator2.evaluateMFragContextNodes"));
+	}
+
+	/** A table of 2,048 columns is checked twice while it is filled; the second time, half of it is there. */
+	@Test
+	public void aStopInTheMiddleOfATableLeavesNothingBehind() throws Exception {
+		assertTrue(stopEverywhere(orWithEntities(11), false, "OR", "a").contains("Compiler.getCPT"));
+	}
+
+	@Test
+	public void aHalfFilledTableIsNotKeptAndTheParentsMFragsArePutBack() throws Exception {
+		MultiEntityBayesianNetwork mebn = orWithEntities(11);
+		MEBNQueryService service = new MEBNQueryService();
+		LaskeySSBNGenerator generator = new LaskeySSBNGenerator((LaskeyAlgorithmParameters) generator().getParameters()) {
+			@Override
+			protected void cleanUpSSBN(SSBN ssbn) {
+				// keep what a table is built from
+			}
+		};
+		SSBN ssbn = service.executeQuery(mebn, PowerLoomKB.getNewInstanceKB(), generator, query(mebn, "OR", "a"));
+		SSBNNode node = null;
+		for (SSBNNode candidate : ssbn.getSsbnNodeList()) {
+			node = candidate.getParents().size() == 11 ? candidate : node;
+		}
+		Compiler compiler = (Compiler) node.getCompiler();
+		// parents that look at another MFrag than the child's, as nodes that several MFrags read do
+		MFrag other = new MFrag("Other", mebn);
+		for (SSBNNode parent : node.getParents()) {
+			parent.addArgumentsForMFrag(other, new ArrayList<OVInstance>()); // none there, so they can be told apart
+			parent.turnArgumentsForMFrag(other);
+		}
+		PotentialTable table = node.getProbNode().getProbabilityFunction();
+		float[] expected = table.getValues().clone();
+		compiler.clearCache();
+		Arrays.fill(table.getValues(), -1f);
+
+		compiler.setCancelled(new StopAt(2));
+		try {
+			compiler.generateLPD(node);
+			fail("it didn't stop");
+		} catch (QueryCancelledException e) {
+			// expected
+		}
+		assertEquals("the first half was filled", expected[0], table.getValue(0), 0f);
+		assertEquals("the second half was not", -1f, table.getValue(table.tableSize() - 1), 0f);
+		assertTrue("nothing is cached", compiler.getNameToParentProbValuesCache().isEmpty());
+		for (SSBNNode parent : node.getParents()) {
+			assertSame(other, parent.getCurrentlySelectedMFragByTurnArguments());
+			assertTrue("the arguments of the other MFrag", parent.getArguments().isEmpty());
+		}
+
+		compiler.setCancelled(null);
+		compiler.generateLPD(node);
+		assertArrayEquals(expected, table.getValues(), 0f);
 	}
 
 	/** The controller changes the structure builder for polymorphism; that one stops too. */

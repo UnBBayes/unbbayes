@@ -19,6 +19,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.ResourceBundle;
 import java.util.TreeMap;
+import java.util.function.BooleanSupplier;
 import java.util.regex.Pattern;
 
 import unbbayes.io.mebn.SaverPrOwlIO;
@@ -60,6 +61,7 @@ import unbbayes.prs.mebn.entity.StateLink;
 import unbbayes.prs.mebn.exception.MEBNException;
 import unbbayes.prs.mebn.ssbn.OVInstance;
 import unbbayes.prs.mebn.ssbn.SSBNNode;
+import unbbayes.prs.mebn.ssbn.exception.QueryCancelledException;
 import unbbayes.util.ApplicationPropertyHolder;
 import unbbayes.util.Debug;
 
@@ -597,6 +599,12 @@ public class Compiler implements ICompiler {
 		return parent.getResident().isToLimitQuantityOfParentsInstances() && parent.getResident() == getSSBNNode().getResident();
 	}
 
+	/** How many columns of a table are filled before the stop signal is asked again. */
+	private static final int COLUMNS_BETWEEN_CHECKS = 1024;
+
+	/** Says whether to stop filling a table; null for never. */
+	private BooleanSupplier cancelled;
+
 	/**
 	 * This method actually regenerates a CPT.
 	 * This method will not parse. Use parse() before this.
@@ -782,6 +790,11 @@ public class Compiler implements ICompiler {
 			}
 			
 			for( int i = 0; i < this.cpt.tableSize(); i += this.ssbnnode.getProbNode().getStatesSize()) {
+				if (cancelled != null && (i / this.ssbnnode.getProbNode().getStatesSize()) % COLUMNS_BETWEEN_CHECKS == 0
+						&& cancelled.getAsBoolean()) {
+					rollbackMFrags(parentToPreviousMFragMap);
+					throw new QueryCancelledException(); // so generateLPD doesn't cache the half-filled table
+				}
 				//	clears and initializes map
 				residentNameToCurrentValueMap = new HashMap<>();
 				// fill map with SSBN nodes (i.e. parent nodes)
@@ -910,7 +923,15 @@ public class Compiler implements ICompiler {
 			e.printStackTrace();
 		}
 		
-		// rollback MFrag settings
+		rollbackMFrags(parentToPreviousMFragMap);
+		
+		// Note: caching was migrated to generateLPD
+		
+		return this.cpt;
+	}
+
+	/** Puts back the parents' MFrags that {@link #getCPT()} changed. */
+	private void rollbackMFrags(Map<SSBNNode, MFrag> parentToPreviousMFragMap) {
 		for (Entry<SSBNNode, MFrag> entry : parentToPreviousMFragMap.entrySet()) {
 			try {
 				entry.getKey().turnArgumentsForMFrag(entry.getValue());
@@ -918,10 +939,17 @@ public class Compiler implements ICompiler {
 				Debug.println(this.getClass(), "Failed to rollback arguments of MFrag. Parent/MFrag = " + entry, e);
 			}
 		}
-		
-		// Note: caching was migrated to generateLPD
-		
-		return this.cpt;
+	}
+
+	/**
+	 * Lets the caller stop {@link #generateLPD(SSBNNode)} while it fills a table (#2960); it then throws a
+	 * {@link QueryCancelledException} and caches nothing. A resident node keeps its compiler, so whoever sets a signal
+	 * must take it away when the table is done, or it would stop a later query too.
+	 *
+	 * @param cancelled says whether to stop, asked every {@value #COLUMNS_BETWEEN_CHECKS} columns; null for never
+	 */
+	public void setCancelled(BooleanSupplier cancelled) {
+		this.cancelled = cancelled;
 	}
 	
 	public void clear() {
