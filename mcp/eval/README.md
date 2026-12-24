@@ -101,7 +101,7 @@ parallel; Ollama runs one model at a time.
   `generate` writes the 42 networks (`.net` and BIF) and the 210 queries with UnBBayes's answers, `crosscheck`
   compares every answer with pgmpy (`r1/requirements-r1.txt`). `r1/t1-manifest.json` is the sweep's record:
   achieved treewidth per network, and each query with its answer. Generated networks go to `work/`.
-  A node has at most 3 parents, so that every network fits a prompt.
+  A node has at most 3 parents, so that every network fits a prompt, and each query is the one of 1,000 that needs the widest inference.
   `r1/arms.py` is the arms (#2562): one `run(item, model, workdir)` interface for each arm of the
   preregistration, a `ChatModel` interface (`StubModel` for the tests) and the scoring of one answer. `no-tools` has the tables in
   the prompt; the code arms have the variables and arcs there, and the tables in a file (`network.bif`, `network.pl`, `network.json`).
@@ -127,6 +127,8 @@ parallel; Ollama runs one model at a time.
   as `context`, where Ollama by default would drop the oldest messages without an error. The two paid adapters refuse to call out without a link to the
   approval of the budget. Each local model has one context size for every arm, and a time limit that `runner.py timing` measured.
   `r1/t3_run.py` is T3's two arms, `no-tools` and `knowledge` (the model writes a JSON spec that UnBBayes builds).
+  `r1/reference.py` runs one correct program per code arm on every T1 query, without a model; `reference.json` (not made yet) will have the
+  queries an engine can't answer within the limits.
   `r1/runner.py` runs T1 to T4 and writes one line per run: `prepare` builds the networks and checks them against the
   manifests, `plan` counts the runs, `run` runs what has no line yet. A measured run needs the frozen harness: the
   deviations log names the commit as "Harness freeze: `<sha>`", and `run` stops if `r1/`, `run_eval.py` or
