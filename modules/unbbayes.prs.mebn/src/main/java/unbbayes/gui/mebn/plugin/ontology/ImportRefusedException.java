@@ -20,7 +20,7 @@ public class ImportRefusedException extends Exception {
 	private final Reason reason;
 	private final String folder;
 
-	/** @param folder the model's, for {@link Reason#OTHER_FOLDER} */
+	/** @param folder the model's, for {@link Reason#OTHER_FOLDER}; null if the model isn't in a file yet */
 	public ImportRefusedException(Reason reason, String folder) {
 		super(reason + (folder == null ? "" : ": " + folder));
 		this.reason = reason;
@@ -29,6 +29,9 @@ public class ImportRefusedException extends Exception {
 
 	/** @return why, in the user's language, with what was to be imported */
 	String getWords(Object imported) {
-		return reason == Reason.NO_ADDRESS ? Texts.get("importWithoutAddress", imported) : Texts.get("importElsewhere", imported, folder);
+		if (reason == Reason.NO_ADDRESS) {
+			return Texts.get("importWithoutAddress", imported);
+		}
+		return folder == null ? Texts.get("importNotSavedYet", imported) : Texts.get("importElsewhere", imported, folder);
 	}
 }
