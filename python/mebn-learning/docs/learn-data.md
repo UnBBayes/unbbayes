@@ -18,22 +18,33 @@ wrote my-run (report.md, report.json, learned/learned.ubf)
 | `report.md`, `report.json` | how well the model predicts rows it hasn't seen, and its arcs |
 | `learned/learned.ubf` | the model, to open in UnBBayes. `learned/theory.json` is the one that [`ask`](ask.md) reads |
 | `check/` | what [`check-data`](own-data.md) writes: the problems, how each column is treated, and the rows left out |
-| `scores.json`, `halves.json`, `reversed.json`, `events.jsonl`, `state.json`, `logs/` | the scores without labels, how often each arc was found again, how many are left with the column order reversed, the [progress](events.md) and the export's log |
+| `scores.json`, `uses.json`, `halves.json`, `reversed.json`, `events.jsonl`, `state.json`, `logs/` | the scores without labels, [how often the test rows were used](#how-often-the-test-rows-were-used), how often each arc was found again, how many are left with the column order reversed, the [progress](events.md), what is [finished](#going-on-after-a-stop) and the export's log |
 
 | Option | What it is |
 |---|---|
-| `--choices` | your choices for the problems in your tables: `choices.json` of a `check-data` run, changed ([how](own-data.md#problems-and-choices)). Without it, the usual choices are used |
+| `--choices` | your choices for the problems in your tables: `choices.json` of a `check-data` run, changed ([how](own-data.md#problems-and-choices)). It can also say [how columns are treated and their order](own-data.md#how-columns-are-treated-and-their-order). Without it, the usual choices are used |
+| `--continue` | go on with the run that stopped in `<run>` ([below](#going-on-after-a-stop)) |
 | `--date` | the column of dates that orders the rows, such as `Flight.day`, to [test on later rows](#when-your-tables-have-dates). Needed only when there are several. `none` tests on random rows |
 | `--period`, `--test-periods` | test on whole months, weeks or days (`month`, `week`, `day`), and how many of them, the last ones, are the test |
 | `--max-parents` | 2 (the default) or 3. 3 can predict better, but makes bigger tables |
-| `--seed` | which rows are hidden in each round (default 0). The same seed gives the same report |
+| `--seed` | which rows are hidden in each round (default 0). The same seed gives the same report, except for the count of uses |
 | `--min-support` | mark table rows learned from fewer cases (default 20) |
 | `--limit-minutes`, `--limit-memory`, `--go-ahead` | when to ask before a long run, and the answer in advance ([how](estimate.md#the-limits)) |
 | `--progress json` | also write the progress to standard error |
 | `--classpath`, `--java` | as for [`export`](export-mtheory.md) |
 
 The exit code is 0 when it's done, 2 for something you can settle, such as a repeated key or a missing Java, 3 when a file can't
-be written, 4 when a step fails and 5 when it would take longer or need more memory than the limit and nobody said to go ahead. `<run>` must be a new or empty folder.
+be written, 4 when a step fails and 5 when it would take longer or need more memory than the limit and nobody said to go ahead. `<run>` must be a new or empty folder, or with `--continue` that of a run that stopped.
+
+## Going on after a stop
+
+A run that failed, was cancelled or was killed can go on in its folder: give the same command again with `--continue`. It keeps the finished steps and starts at the
+first one that isn't finished, so after a failed export nothing is learned again. The results are the same as without the stop.
+
+- **It has to be the same run:** the same tables, choices, options, versions and Java part. Otherwise it stops with exit code 2 and says what differs, and nothing in the
+  folder changes. Another `--java` is allowed, because that can be the fix.
+- **The estimate is for what is left,** and the limits are checked again for that.
+- The rest is as for [`e2e`](e2e.md#going-on-after-a-stop).
 
 ## How it is tested
 
@@ -83,6 +94,7 @@ headline is about those: *On later months, it predicts 4 of 5 columns better tha
 - **A row without a date takes the date of the row it points to,** directly or through others: an item is from the day of its order. If it points to several, the latest counts.
 - **The periods** are whole months, if the first two thirds of them hold at least half of the rows. If not, they are weeks, and then days. The last third is the test. `--period` and
   `--test-periods` change this. It is decided by the dates alone.
+- **A column that you treat as a category or leave out** in your [choices](own-data.md#how-columns-are-treated-and-their-order) isn't a column of dates, so it can't order the rows.
 - **Learning sees nothing of the test period.** The groups of numbers, the frequent values and the columns that are kept come from the earlier rows, and no link is followed to
   a later row: a flight doesn't read later flights of the same plane. The 20 random halves are halves of the days to learn from.
 - **One thing is known in advance: which values a column can have.** A code that first appears in the test period is a possible value from the start, for the model and for the
@@ -131,6 +143,18 @@ halves of Region*. No group is drawn twice. The five rounds would overstate this
 **What if the columns were in another order?** An arc always goes from an earlier column to a later one. The model is learned once more with the order reversed, and the report says how many
 of the arcs still join the same two columns. The direction may change, which is no reason to doubt an arc.
 
+## How often the test rows were used
+
+A score is independent only the first time. If you see it, change something and test again, your choices begin to fit the test rows. So `learn-data` counts with how many different
+choices the same rows were tested, and from the second on, the report says: *These rows were used for 2 tests on this computer, each with different choices. The score is no longer independent.* It also says what that means, and what would help.
+
+- **What counts as another use:** another key or link, another choice for a problem, a column treated in another way or left out, another order of the columns, another `--seed` or another `--max-parents`. With dates, also another column of dates, another test period, or random rows
+  instead of later ones: the test is always the last periods, so any two tests share rows.
+- **What doesn't:** the same run again, a run that is continued, another order of the rows in the file, and `--min-support`, which changes no score.
+- **The same rows** means the same tables, columns and cells. If you change a cell, or take a column out of the file instead of leaving it out in your choices, the count starts at 1 again. If you only corrected a few cells, the score isn't independent either.
+- **It only knows the uses on this computer.** The count is kept in UnBBayes' settings folder, `~/.unbbayes/mebn-learning-test-uses`, or in the folder that `UNBBAYES_CONFIG_DIR` names. The files there are
+  empty, and their names are fingerprints, so they say nothing about your data. When the folder can't be written, the run goes on and the report says that this use wasn't counted.
+
 ## Which rows are a group
 
 A group is a row of a table that points to no other table, with the rows that point to it, directly or through others.
@@ -172,7 +196,7 @@ many groups there are, the share of the tested rows in the largest one, and how 
 ```json
 {"format": "mebn-learning/own-data-report/1", "seed": 0, "max_parents": 2,
  "check": {"rows_left_out": 0, "links_not_used": []},
- "score": "given-all-known", "level": 99.2857,
+ "score": "given-all-known", "test_uses": 1, "level": 99.2857,
  "columns": [{"column": "Object.ObjectType", "unit": "group", "label": "better", "label_from_parents": "better", "rows": 400, "groups": 60,
               "group_of": ["Region"], "path": ["Object.Location"], "other_paths": 0, "largest_group": 0.0325, "passed_over": [],
               "learned_from": [322, 317, 320, 313, 328],
@@ -192,6 +216,7 @@ many groups there are, the share of the tested rows in the largest one, and how 
 percent. `score` says which gain `label` is about: `given_all`, given everything else that is known. `parents` is the gain from the parents only, with `label_from_parents`, and `over_one_row` compares that
 with the one-row method. The three gains are missing when no row was tested. `picks` has, for each value, the top 10% of the rows, how many of those have it (`found`, or `null` for a group of numbers that the rounds don't have), and how many a random 10% would have.
 `reversed_order` says how many `of` the arcs still join the same two columns with the order reversed.
+`test_uses` is how often the test rows were used, `0` when nothing could be tested, or `null` when this use couldn't be counted.
 `passed_over` lists the lookup tables that didn't make the groups, such as `{"table": "Country", "rows": 3, "groups": null}`, and an arc from one of them or through one has it as `within`: the one with the fewest rows, if there are several.
 `rows` counts the rows that the column's known values lead to, so it is 3 also when the table lists 200 countries.
 `groups` is `null`, or for a table that points at itself, how many separate groups those rows make.
