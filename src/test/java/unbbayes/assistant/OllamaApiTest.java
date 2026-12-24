@@ -162,6 +162,20 @@ public class OllamaApiTest {
 		}
 	}
 
+	/** The second load, with the context asked for, can be the slow one: the model isn't loaded when time is up. */
+	@Test
+	public void aSlowSecondLoadIsSaid() throws Exception {
+		ChatClient client = client(true, null);
+		loaded(4096).timeout();
+		loaded(0);
+		try {
+			client.complete(hello(), null);
+			fail("no error");
+		} catch (ChatClient.SlowLoadException e) {
+			assertEquals("qwen3:8b", e.getModel());
+		}
+	}
+
 	/** The user's own larger context doesn't fit, 32,768 does: the model is used, not called too large. */
 	@Test
 	public void aModelThatFitsWithTheContextItNeedsIsUsed() throws Exception {

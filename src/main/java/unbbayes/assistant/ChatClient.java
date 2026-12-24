@@ -461,15 +461,24 @@ public class ChatClient {
 		return e.getCause() instanceof java.net.SocketTimeoutException;
 	}
 
-	/** True if the model Ollama has loaded is partly outside graphics memory; false if it doesn't say. */
-	private boolean isPartlyOutsideGraphicsMemory(Progress progress) throws CancelledException {
+	/**
+	 * Why Ollama gave no answer in time, as far as it says: the model is partly outside graphics
+	 * memory, or it was still loading with the context asked for. Else the time limit as it came.
+	 */
+	private ChatException timeout(ChatException error, Plan asked, Progress progress) throws CancelledException {
+		Transport.Response ps;
 		try {
-			return OllamaApi.isPartlyOutsideGraphicsMemory(ollama("GET", "/api/ps", null, progress), settings.getModel());
+			ps = ollama("GET", "/api/ps", null, progress);
 		} catch (CancelledException e) {
 			throw e;
 		} catch (ChatException e) {
-			return false;
+			return error;
 		}
+		if (OllamaApi.isPartlyOutsideGraphicsMemory(ps, asked.model)) {
+			plan = null; // the user may free memory: look again next time
+			return new ModelTooLargeException(asked.model, asked.context, 0);
+		}
+		return OllamaApi.loadedContext(ps, asked.model) == 0 ? new SlowLoadException(asked.model) : error;
 	}
 
 	/** A request to Ollama that isn't a chat. */
@@ -516,11 +525,7 @@ public class ChatClient {
 					(own ? OllamaApi.request(request, asked.context, asked.think) : request).toString(),
 					stream ? lines : null, progress);
 		} catch (ChatException e) {
-			if (own && isTimeout(e) && isPartlyOutsideGraphicsMemory(progress)) {
-				plan = null;
-				throw new ModelTooLargeException(settings.getModel(), asked.context, 0);
-			}
-			throw e;
+			throw own && isTimeout(e) ? timeout(e, asked, progress) : e;
 		}
 		if (own && OllamaApi.isNoSuchAddress(response)) {
 			plan = new Plan(settings.getModel(), 0, null); // an Ollama from before /api/chat
