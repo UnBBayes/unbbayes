@@ -390,6 +390,10 @@
   color: var(--ub-text-muted, var(--ub-text));
 }
 
+.ub-notice > svg {
+  flex-shrink: 0;
+}
+
 .ub-notice span {
   color: var(--ub-text);
 }
