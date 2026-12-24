@@ -88,6 +88,45 @@ public class NameRuleTest {
 		}
 	}
 
+	/** An entity can't have the name of an MFrag: the pane says so, and the entity keeps its name (#3596). */
+	@Test
+	public void theEntityPaneRefusesTheNameOfAnMFrag() throws Exception {
+		Assume.assumeFalse(GraphicsEnvironment.isHeadless());
+		List<String> shown = new ArrayList<String>();
+		BiConsumer<Component, String[]> before = NameRule.setDialog((parent, texts) -> shown.add(texts[0]));
+		try {
+			SwingUtilities.invokeAndWait(() -> {
+				try {
+					MultiEntityBayesianNetwork mebn = new MultiEntityBayesianNetwork("Shop");
+					MEBNController controller = (MEBNController) new MEBNNetworkWindow(mebn).getController();
+					controller.insertDomainMFrag();
+					controller.renameMFrag(mebn.getCurrentMFrag(), "Vehicle");
+					ObjectEntity entity = controller.createObjectEntity();
+					String name = entity.getName();
+					EntityEditionPane pane = new EntityEditionPane(controller);
+					pane.getJTreeEntities().expandRow(0);
+					pane.getJTreeEntities().setSelectionRow(1);
+					for (JTextField field : fields(pane, new ArrayList<JTextField>())) {
+						if (field.getKeyListeners().length > 0) {
+							assertEquals(name, field.getText());
+							field.setText("Vehicle");
+							for (KeyListener listener : field.getKeyListeners()) {
+								listener.keyPressed(new KeyEvent(field, KeyEvent.KEY_PRESSED, 0, 0, KeyEvent.VK_ENTER, '\n'));
+							}
+						}
+					}
+					assertEquals(shown.toString(), 1, shown.size());
+					assertEquals(name, entity.getName());
+					assertEquals(1, mebn.getObjectEntityContainer().getListEntity().stream().filter(one -> one == entity).count());
+				} catch (Exception e) {
+					throw new AssertionError(e);
+				}
+			});
+		} finally {
+			NameRule.setDialog(before);
+		}
+	}
+
 	private void typeEverywhere(List<String> shown) throws Exception {
 		MultiEntityBayesianNetwork mebn = new MultiEntityBayesianNetwork("Shop");
 		MEBNController controller = (MEBNController) new MEBNNetworkWindow(mebn).getController();

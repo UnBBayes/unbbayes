@@ -79,12 +79,12 @@ public class CoreStatesMockups {
 			arcs(g, sel);
 			for (CoreMockups.N n : nodes) {
 				Rectangle2D r = box(n);
-				card(g, n, r, n.id().equals(sel));
+				card(g, n.id().equals(unsure) ? shorter(g, n, r.getWidth() - 86) : n, r, n.id().equals(sel));
 				if (n.id().equals(unsure)) {
 					g.setColor(DesignKit.p.evidence());
 					g.setStroke(new BasicStroke(2f, BasicStroke.CAP_BUTT, BasicStroke.JOIN_ROUND, 10, new float[] { 6, 4 }, 0));
 					g.draw(new RoundRectangle2D.Double(r.getX(), r.getY(), r.getWidth(), r.getHeight(), 16, 16));
-					unsure(g, r.getMaxX() - 16, r.getY() + 16);
+					unsure(g, r.getMaxX() - 12, r.getY() + 20);
 				}
 				if (n.id().equals(focus)) {
 					g.setColor(DesignKit.p.text());
@@ -96,24 +96,31 @@ public class CoreStatesMockups {
 		}
 	}
 
-	/** Uncertain evidence has a ring with ≈, never the full check mark. */
-	static void unsure(Graphics2D g, double x, double y) {
-		g.setColor(DesignKit.panel());
-		g.fill(new java.awt.geom.Ellipse2D.Double(x - 6.5, y - 6.5, 13, 13));
-		g.setColor(DesignKit.p.evidence());
-		g.setStroke(new BasicStroke(1.6f));
-		g.draw(new java.awt.geom.Ellipse2D.Double(x - 6, y - 6, 12, 12));
-		for (int i = -1; i < 2; i += 2) {
-			java.awt.geom.Path2D w = new java.awt.geom.Path2D.Double();
-			w.moveTo(x - 3, y + i * 1.7 + .6);
-			w.curveTo(x - 1.4, y + i * 1.7 - 1.6, x + 1.2, y + i * 1.7 + 1.8, x + 3, y + i * 1.7 - .5);
-			g.setStroke(new BasicStroke(1.2f));
-			g.draw(w);
+	/** The node with its name cut in the middle, when the name is wider than w. */
+	static CoreMockups.N shorter(Graphics2D g, CoreMockups.N n, double w) {
+		String s = n.label();
+		java.awt.FontMetrics f = g.getFontMetrics(DesignKit.font(Font.BOLD, 12.5f));
+		for (int k = s.length() - 1; f.stringWidth(s) > w && k > 2; k--) {
+			s = n.label().substring(0, (k + 1) / 2).strip() + "…" + n.label().substring(n.label().length() - k / 2).strip();
 		}
+		return new CoreMockups.N(n.id(), s, s, n.x(), n.y(), n.prior(), n.now(), n.seen());
 	}
 
+	/** Uncertain evidence says so in a word, never with the check mark. The sign for "close, not exact" isn't used here. */
+	static void unsure(Graphics2D g, double right, double base) {
+		String s = t("uncertain", "incerta");
+		g.setColor(DesignKit.p.mutedText());
+		g.setFont(DesignKit.font(Font.PLAIN, 11f));
+		g.drawString(s, (float) (right - g.getFontMetrics().getStringBounds(s, g).getWidth()), (float) base);
+	}
+
+	/** An empty ring with a dashed outline, as on the card. */
 	static Icon unsureIcon() {
-		return DesignKit.icon(18, 14, g -> unsure(g, 9, 7));
+		return DesignKit.icon(18, 14, g -> {
+			g.setColor(DesignKit.p.evidence());
+			g.setStroke(new BasicStroke(1.6f, BasicStroke.CAP_BUTT, BasicStroke.JOIN_ROUND, 10, new float[] { 3.1f, 1.6f }, 0));
+			g.draw(new java.awt.geom.Ellipse2D.Double(3, 1, 12, 12));
+		});
 	}
 
 	static JComponent side(List<CoreMockups.N> nodes, String sel, String... notes) {
@@ -280,7 +287,7 @@ public class CoreStatesMockups {
 				DesignKit.wrapped("<b>" + m.states(id).get(b) + "</b>: " + DesignKit.percent(now[b]) + " → " + DesignKit.percent(after[b]), 186, 12.5f, DesignKit.p.text()), DesignKit.gap(4),
 				DesignKit.wrapped("<b>" + m.states(id).get(a) + "</b>: " + DesignKit.percent(now[a]) + " → " + DesignKit.percent(after[a]), 186, 12.5f, DesignKit.p.text()), DesignKit.gap(14),
 				DesignKit.wrapped(t("Other nodes change when you apply.", "Os outros nós mudam quando você aplicar."), 186, 11.5f, DesignKit.p.mutedText()), DesignKit.gap(20), DesignKit.strong(t("In the evidence list", "Na lista de evidências")), DesignKit.gap(4),
-				DesignKit.item(-8, CoreMockups.seenIcon(), t("observed: certain", "observado: certo"), null, false), DesignKit.item(-8, unsureIcon(), t("uncertain", "incerto"), null, false));
+				DesignKit.item(-8, CoreMockups.seenIcon(), t("observed: certain", "observada: certa"), null, false), DesignKit.item(-8, unsureIcon(), t("uncertain", "incerta"), null, false));
 		return CoreLargeMockups.app("Pathfinder.net", CoreMockups.document(1, null, CoreLargeMockups.beliefList(m, id, 16, null), x, right), t("Nothing changes until you apply.", "Nada muda até você aplicar."), "100%");
 	}
 
