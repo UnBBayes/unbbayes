@@ -13,6 +13,8 @@ The class follows from the fault, by judge-prompt.md's own definitions, where th
 - tool: a call failed, the model never repaired it and guessed;
 - mapping: a wrong target, a wrong state, a missing finding or an extra one, and the engine's answer to that question;
 - numeric: the right question to the engine and another number in the answer, or arithmetic that goes wrong.
+In three `mapping` and two `numeric` cases of `mcp` a query is refused first and then repaired, so a failed call alone doesn't mean `tool`.
+In one more `mapping` case the model asks the right question, then a wrong one, and answers with the second.
 Every case is wrong by the study's measure, and trace_mapping.py finds the mapping errors of `mcp` and no others: `build` stops if not.
 """
 import argparse
@@ -79,6 +81,14 @@ def query(target, evidence):
     return call("query", {"targets": [target], "evidence": evidence})
 
 
+def refused(target, evidence, spaces=False):
+    """The same query as the server refuses it: the target's name with spaces, or the first finding's state in upper case."""
+    node = min(evidence, default=None)
+    if spaces or node is None:
+        return query(target.replace("_", " "), evidence)
+    return query(target, {**evidence, node: evidence[node].upper()})
+
+
 def program(item, evidence, target=None, last="print(json.dumps({'p': {s: float(v) for s, v in zip(names, r.values)}}))"):
     return arms.Reply(text="```python\nimport json\nfrom pgmpy.readwrite import BIFReader\nfrom pgmpy.inference import VariableElimination\n\n"
                       "model = BIFReader('network.bif').get_model()\ntarget = %r\nevidence = %r\n"
@@ -126,7 +136,9 @@ def mapping(item, k, rng, folder):
     if p is None or set(p) != set(item.states) or not far(p, item):
         return None
     if k < 8:
-        return "mcp", kind, [opened(item), query(target, evidence), final(p)]
+        before = ([refused(target, evidence, spaces=k == 3)] if k in (0, 3, 5) else             # a failed call that was repaired
+                  [query(item.gold["target"], item.gold["evidence"])] if k == 6 else [])        # the right question first, then another
+        return "mcp", kind, [opened(item), *before, query(target, evidence), final(p)]
     if k < 10:
         return "pgmpy-code", kind, [program(item, evidence, target)]
     given = ", ".join("%s = %s" % kv for kv in evidence.items())
@@ -155,7 +167,8 @@ def numeric(item, k, rng, folder):
         else:
             p, text = dict(truth), "From the query result:"
             p[a], p[b] = round(truth[a] - 0.09, 4), round(truth[b] + 0.09, 4)
-        replies = ("mcp", kind, [opened(item), query(item.gold["target"], item.gold["evidence"]), final(p, text)])
+        before = [refused(item.gold["target"], item.gold["evidence"], spaces=k == 3)] if k in (1, 3) else []
+        replies = ("mcp", kind, [opened(item), *before, query(item.gold["target"], item.gold["evidence"]), final(p, text)])
     elif k < 10:
         power = "v ** 2" if k == 8 else "v ** 0.5"
         p = {x: truth[x] ** (2 if k == 8 else 0.5) for x in s}

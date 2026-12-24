@@ -52,6 +52,13 @@ class Cases(unittest.TestCase):
         self.assertEqual(len({c["id"] for c in self.cases}), len(self.cases))
         self.assertEqual(len({c["question_id"] for c in self.cases}), len(self.cases))
 
+    def test_a_failed_call_alone_does_not_mean_tool(self):
+        repaired = collections.Counter(c["class"] for c in self.cases if c["arm"] == "mcp" and '"ok": false' in c["pieces"]["trace"])
+        self.assertEqual(repaired, {"tool": 10, "mapping": 3, "numeric": 2})
+        twice = [c for c in self.cases if c["class"] == "mapping" and c["pieces"]["trace"].count("Result of query:") == 2
+                 and '"ok": false' not in c["pieces"]["trace"]]
+        self.assertEqual(len(twice), 1)                                 # the right question, then a wrong one
+
     def test_no_question_or_network_of_the_study(self):
         texts = {q["text"] for q in runner.manifest("T2")["questions"]}
         for c in self.cases:
@@ -98,6 +105,9 @@ class Check(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:                        # a check that stopped halfway has shown the judge some cases
             with self.assertRaises(RuntimeError):
                 judge.check(d, Stub([verdict("tool")]), {}, "abc", log=lambda *a: None)
+            with open(os.path.join(d, "judge-check-rows.jsonl")) as f:
+                rows = [json.loads(l) for l in f]
+            self.assertEqual([(r["judge_class"], r["reason"]) for r in rows], [("tool", "the trace says so")])
             with self.assertRaisesRegex(runner.Stop, "runs once"):
                 judge.check(d, Stub([]), {}, "abc")
 

@@ -542,7 +542,9 @@ class Runner:
                 "temperature": temperature, "settings": model.settings() if model else None,
                 "access_date": datetime.datetime.now(datetime.timezone.utc).date().isoformat()}
         line.pop("arm_facts", None)
+        failed = []
         for attempt in range(1, ATTEMPTS + 1):
+            started = time.time()
             recorder = Recorder(model, self.costs, key, identity.get("price_per_million")) if model else None
             # a fresh folder per attempt: no program or server sees another run's files
             with tempfile.TemporaryDirectory(prefix="r1-run-") as workdir:
@@ -553,11 +555,14 @@ class Runner:
                     error = str(e)[:500]
             if error is None:
                 break
+            failed.append({"reason": error, "seconds": round(time.time() - started, 3)})
             self.log("%s: harness failure, attempt %d: %s" % (item_id, attempt, error))
             if not model.healthy():
                 raise Stop("the model's server does not answer (%s): this run was not counted; run again when it is up" % error)
             model.warm()                            # the server may have lost the model: the next run must not pay for it
         line["attempts"] = attempt
+        if failed:              # a run that succeeds after a timeout has only the time of the attempt that worked: this shows the wait
+            line["failed_attempts"] = failed
         last_text = "" if error is not None else measures.pop("last_text", "")
         if error is not None:
             line["excluded"] = error

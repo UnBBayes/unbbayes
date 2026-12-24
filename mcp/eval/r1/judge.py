@@ -9,7 +9,7 @@ maker. The prompt is judge-prompt.md, whose hash results.py records.
 
 - `check` asks it about the cases of judge-cases.json, wrong answers whose class is known because judge_cases.py put the fault in. It
   qualifies with at least SHARE of all cases right, and of each class in EACH. The cases, the prompt and this rule are committed before,
-  and `check` runs once: it refuses a second run, and cases or a rule that differ from the commit. If the judge fails, the Research
+  and `check` runs once, with each label written to judge-check-rows.jsonl as it comes: it refuses a second run, and cases or a rule that differ from the commit. If the judge fails, the Research
   lead decides; the prompt isn't changed to fit.
 - `label` needs a passed check of the same model digest. It writes copies of the wrong lines with judge_class and judge_reason; the
   results stay as they are. A line that has its copy is skipped, so a stopped run goes on.
@@ -113,10 +113,12 @@ def check(out, model, identity, commit, log=print):
     os.makedirs(out, exist_ok=True)
     with open(path + ".started", "w") as f:
         f.write(commit + "\n")
-    rows = []
+    rows = []                           # each one is on disk before the next request: a stopped check shows what the judge said
     for case in cases:
         label, reason, tokens = ask(model, case["pieces"])
         rows.append({"id": case["id"], "class": case["class"], "judge_class": label, "reason": reason, "output_tokens": tokens})
+        with open(os.path.join(out, "judge-check-rows.jsonl"), "a") as f:
+            f.write(json.dumps(rows[-1]) + "\n")
         log("%s: %s, the judge says %s" % (case["id"], case["class"], label))
     result = {**identity, "settings": model.settings(), "commit": commit, "judge_prompt_sha256": results.JUDGE_PROMPT_SHA256,
               **verdict(rows), "rows": rows}
