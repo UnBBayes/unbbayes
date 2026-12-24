@@ -94,7 +94,8 @@ own record of time and heap moves there from `data/`, because `data/` is hashed 
   - `entities` gives each entity of the population, by name, with its learned type and row.
 - **`queries.json`.** One question per sampled resident that has one argument and that the learner modelled, in name
   order. The question is about the first entity the sampler drew that resident for. It has no findings, so each model
-  answers with the marginal it implies. The question's entities are the whole population.
+  answers with the marginal it implies. The question's entities are the whole population. `links` holds the population's
+  relations, and `compare` gives them to both models with every question ([#3015](https://github.com/UnBBayes/unbbayes/issues/3015)).
 - **`run.json`.** The schema `mebn-learning/e2e-run/1`, the seed, one world, the MTheory and the population by file
   name and sha256, the sampler's record (`data/sample.json`), the number of entities of each learned type, the
   learner's options, and the package version.
@@ -120,8 +121,9 @@ wrote vi-run/report.md: 6 arcs compared (0 in both, 0 by another path, 6 missing
 - **One world per run.** `mapping.json` keys entities by name, and a name is unique only within one world.
 - **Part (b) skips residents with more than one argument.** It covers only residents with one argument, and counts the
   ground nodes it skipped under `skipped_multi_argument`.
-- **Questions with no findings.** The questions carry no findings yet. A question with findings needs the given
-  relations to be translated to the learned model as well.
-- **The size of the population.** The sampler grounds the whole MTheory on it, and the questions build an SSBN with all
-  of its entities. On Vehicle Identification, a population of 10 regions, 60 objects and 2 time steps samples in about
-  2 s, and each question takes about 2 s on each model.
+- **Questions with no findings.** The questions carry the links and no findings yet.
+- **The size of the population.** The sampler grounds the whole MTheory on it. On Vehicle Identification, a population of
+  60 regions, 400 objects, 400 reports and 2 time steps takes 41 s in all on a Mac, with 4 GB for Java: 8 s to sample, and
+  for each of the five questions about 5 s on the original and 1.5 s on the learned model. A question on a row that very
+  many rows link to can still be too large; its row in the report then names that link
+  ([ask.md](ask.md#when-a-question-is-too-large)).

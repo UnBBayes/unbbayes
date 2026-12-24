@@ -1,6 +1,7 @@
 package unbbayes.prs.mebn.compiler.chain;
 
 import java.math.BigInteger;
+import java.text.MessageFormat;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -11,6 +12,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.ResourceBundle;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
@@ -29,7 +31,7 @@ import unbbayes.prs.mebn.compiler.lpd.LpdTree.Quantified;
  * number of instances, although the script only needs to know which arm the instances lead to; the chain finds that out one instance
  * at a time, so its tables grow linearly.
  *
- * <p>Nothing calls this class yet: part 2 connects it to the compiler. It is stateless and safe to use from several threads.</p>
+ * <p>{@code CountingChains} calls it for the nodes of an SSBN. It is stateless and safe to use from several threads.</p>
  *
  * <p><b>Same meaning as the compiler, or no chain.</b> The first arm that is true decides, and {@code any} and {@code all} are both false
  * when there are no instances. For a script or a set of parents that this class does not fully understand, {@link Result#getChain()} is
@@ -56,6 +58,10 @@ public final class ChainBuilder {
 	private static final int MAX_CONDITIONS = 60;
 	private static final int MAX_INSTANCE_COLUMNS = 1 << 16;
 	private static final int MAX_STATES = 1 << 10;
+	/** the reasons, in the user's language */
+	private static final ResourceBundle RESOURCE = unbbayes.util.ResourceController.newInstance()
+			.getBundle(unbbayes.prs.mebn.compiler.resources.Resources.class.getName());
+
 	/** the most states times different letters: every state is compared under every letter, so this bounds the time and the memory */
 	private static final int MAX_WORK = 1 << 18;
 	/** the most combinations of counts for which one row is worked out */
@@ -81,7 +87,7 @@ public final class ChainBuilder {
 			return chain;
 		}
 
-		/** @return why there is no chain, or null if there is one */
+		/** @return why there is no chain, in the user's language, or null if there is one */
 		public String getReason() {
 			return reason;
 		}
@@ -101,9 +107,18 @@ public final class ChainBuilder {
 	private static final class NoChain extends Exception {
 		private static final long serialVersionUID = 1L;
 
-		NoChain(String reason) {
-			super(reason, null, false, false);
+		NoChain(String key, Object... arguments) {
+			super(reason(key, arguments), null, false, false);
 		}
+	}
+
+	/** @return a reason in the user's language: the text of {@code NoChain.<key>} with its arguments */
+	private static String reason(String key, Object... arguments) {
+		String[] texts = new String[arguments.length];
+		for (int i = 0; i < texts.length; i++) {
+			texts[i] = String.valueOf(arguments[i]); // so that no number gets a thousands separator
+		}
+		return MessageFormat.format(RESOURCE.getString("NoChain." + key), (Object[]) texts);
 	}
 
 	/** A row of the script with what surrounds it, and the distributions it gives for the counts of the arms around it. */
@@ -167,8 +182,16 @@ public final class ChainBuilder {
 		return build(script, input, false);
 	}
 
-	/** As {@link #build(LpdTree.Script, ChainInput)}; the tests also want the chains that are not smaller than the table. */
-	static Result build(LpdTree.Script script, ChainInput input, boolean evenIfNotSmaller) {
+	/**
+	 * As {@link #build(LpdTree.Script, ChainInput)}, for comparing chains with full tables: also gives a chain that is not smaller than
+	 * the table.
+	 *
+	 * @param script the script, as {@code LpdParser} reads it
+	 * @param input the node's states and parents
+	 * @param evenIfNotSmaller whether a chain that is not smaller than the table is wanted too
+	 * @return the chain, or why there is none; never null
+	 */
+	public static Result build(LpdTree.Script script, ChainInput input, boolean evenIfNotSmaller) {
 		BigInteger tableCells = BigInteger.valueOf(input.states.size());
 		for (Parent parent : input.parents) {
 			tableCells = tableCells.multiply(BigInteger.valueOf(parent.states.size()));
@@ -182,20 +205,20 @@ public final class ChainBuilder {
 
 	private Result run(LpdTree.Script script, BigInteger tableCells, boolean evenIfNotSmaller) throws NoChain {
 		if (script.body == null) {
-			throw new NoChain("the script is empty");
+			throw new NoChain("Empty");
 		}
 		Set<String> ids = new HashSet<String>();
 		for (Parent parent : input.parents) {
 			if (CHAIN_NODE.matcher(parent.id).matches()) {
-				throw new NoChain("the parent id " + parent.id + " is the name of a node of the chain");
+				throw new NoChain("ParentIdOfChain", parent.id);
 			}
 			if (!ids.add(parent.id)) {
-				throw new NoChain("two parents have the id " + parent.id);
+				throw new NoChain("SameId", parent.id);
 			}
 		}
 		read(script.body, Collections.<LpdTree.Node>emptyList());
 		if (guards.isEmpty()) {
-			throw new NoChain("the script has no if");
+			throw new NoChain("NoIf");
 		}
 		List<Instance> instances = instances();
 		for (Map.Entry<LpdTree.Row, CountedRow> row : countedRows.entrySet()) {
@@ -205,11 +228,10 @@ public final class ChainBuilder {
 
 		BigInteger chainCells = automaton.cells();
 		if (!evenIfNotSmaller && chainCells.compareTo(tableCells) >= 0) {
-			return new Result(null, "the chain is not smaller than the table: " + chainCells + " cells against " + tableCells, tableCells,
-					chainCells);
+			return new Result(null, reason("NotSmaller", chainCells, tableCells), tableCells, chainCells);
 		}
 		if (chainCells.compareTo(MAX_CHAIN_CELLS) > 0) {
-			return new Result(null, "the chain itself is too large: " + chainCells + " cells", tableCells, chainCells);
+			return new Result(null, reason("ChainCells", chainCells), tableCells, chainCells);
 		}
 		return new Result(automaton.chain(), null, tableCells, chainCells);
 	}
@@ -225,7 +247,7 @@ public final class ChainBuilder {
 			List<LpdTree.Node> inside = new ArrayList<LpdTree.Node>(path);
 			for (LpdTree.Entry entry : let.entries) {
 				if (state(entry.name) >= 0) {
-					throw new NoChain("the state " + entry.name + " gets a value before an if");
+					throw new NoChain("StateBeforeIf", entry.name);
 				}
 				inside.add(entry);
 			}
@@ -240,7 +262,7 @@ public final class ChainBuilder {
 			}
 			read(cases.otherwise, path); // so a count in an else is that of an arm around the whole if
 		} else {
-			throw new NoChain("unknown form: " + body);
+			throw new NoChain("UnknownForm", body);
 		}
 	}
 
@@ -254,25 +276,25 @@ public final class ChainBuilder {
 
 	private void guard(Quantified guard) throws NoChain {
 		if (guard.kind != Kind.ANY && guard.kind != Kind.ALL) {
-			throw new NoChain("neither any nor all: " + guard.kind);
+			throw new NoChain("NeitherAnyNorAll", guard.kind);
 		}
 		Set<String> variables = new TreeSet<String>();
 		for (String variable : guard.varset) {
 			if (!variables.add(variable)) { // in the case written: the compiler compares these names exactly
-				throw new NoChain("the variable " + variable + " is written twice in one arm");
+				throw new NoChain("VariableTwice", variable);
 			}
 		}
 		if (varset == null) {
 			varset = variables;
 		} else if (!varset.equals(variables)) {
-			throw new NoChain("the arms are over different variables: " + String.join(".", varset) + " and " + String.join(".", variables));
+			throw new NoChain("DifferentVariables", String.join(".", varset), String.join(".", variables));
 		}
 		if (!guardIndex.containsKey(key(guard))) {
 			guardIndex.put(key(guard), guards.size());
 			guards.add(guard);
 			conditions.put(guard.head.toString(), guard.head);
 			if (guards.size() > MAX_CONDITIONS) {
-				throw new NoChain("more than " + MAX_CONDITIONS + " different conditions");
+				throw new NoChain("ManyConditions", MAX_CONDITIONS);
 			}
 		}
 	}
@@ -290,7 +312,7 @@ public final class ChainBuilder {
 	private static void define(Map<String, Double> scope, String name, double value) throws NoChain {
 		for (String other : scope.keySet()) {
 			if (other.equalsIgnoreCase(name)) {
-				throw new NoChain(name + " gets a value twice");
+				throw new NoChain("ValueTwice", name);
 			}
 		}
 		scope.put(name, value);
@@ -318,7 +340,7 @@ public final class ChainBuilder {
 		int combinations = 1;
 		for (int i = 0; i < used.size(); i++) {
 			if (combinations > MAX_COUNTS / instances) {
-				throw new NoChain("a row with more than " + MAX_COUNTS + " combinations of counts: " + row);
+				throw new NoChain("ManyCounts", MAX_COUNTS, row);
 			}
 			combinations *= instances;
 		}
@@ -440,7 +462,7 @@ public final class ChainBuilder {
 			int state = state(entry.name);
 			if (state >= 0) {
 				if (value < 0) {
-					throw new NoChain("a negative probability: " + entry);
+					throw new NoChain("Negative", entry);
 				}
 				column[state] = value;
 				sum += value;
@@ -458,7 +480,7 @@ public final class ChainBuilder {
 		}
 		// only a row that declares every state can add up to less than 1. As a float, because the compiler adds floats
 		if ((float) total < MIN_ROW_SUM) {
-			throw new NoChain("a row whose probabilities add up to less than 1, which the compiler refuses: " + row);
+			throw new NoChain("RowUnderOne", row);
 		}
 		for (int i = 0; i < column.length; i++) {
 			column[i] /= total;
@@ -492,7 +514,7 @@ public final class ChainBuilder {
 	private double value(LpdTree.Expression expression, Scope scope) throws NoChain {
 		double value = compute(expression, scope);
 		if (Double.isNaN(value) || Double.isInfinite(value)) {
-			throw new NoChain("not a number: " + expression);
+			throw new NoChain("NotANumber", expression);
 		}
 		return value;
 	}
@@ -504,7 +526,7 @@ public final class ChainBuilder {
 		if (expression instanceof LpdTree.NameValue) {
 			String name = ((LpdTree.NameValue) expression).name;
 			if (!scope.values.containsKey(name)) {
-				throw new NoChain("a value that is not known before it is used: " + name);
+				throw new NoChain("UnknownValue", name);
 			}
 			return scope.values.get(name);
 		}
@@ -525,7 +547,7 @@ public final class ChainBuilder {
 			case '/':
 				return left / right;
 			default:
-				throw new NoChain("unknown operator: " + expression);
+				throw new NoChain("UnknownOperator", expression);
 			}
 		}
 		if (expression instanceof LpdTree.Call) {
@@ -539,12 +561,12 @@ public final class ChainBuilder {
 				}
 				return result;
 			}
-			throw new NoChain("the function " + call.name);
+			throw new NoChain("Function", call.name);
 		}
 		if (expression instanceof LpdTree.Cardinality) {
 			return scope.count((LpdTree.Cardinality) expression);
 		}
-		throw new NoChain("unknown expression: " + expression);
+		throw new NoChain("UnknownExpression", expression);
 	}
 
 	// ---------------------------------------------------------------- the instances
@@ -556,7 +578,7 @@ public final class ChainBuilder {
 		for (Parent parent : input.parents) {
 			parentNames.add(parent.name);
 			if (!ids.add(parent.id)) {
-				throw new NoChain("two parents are called " + parent.id);
+				throw new NoChain("SameParent", parent.id);
 			}
 		}
 		Set<String> named = new LinkedHashSet<String>();
@@ -574,26 +596,25 @@ public final class ChainBuilder {
 				continue; // the script never reads it, so no column depends on it
 			}
 			if (instance.isEmpty()) {
-				throw new NoChain("the parent " + parent.name + " belongs to no instance");
+				throw new NoChain("NoInstance", parent.name);
 			}
 			if (!instance.keySet().equals(varset)) {
-				throw new NoChain("the parent " + parent.name + " is over " + String.join(".", instance.keySet()) + ", not over "
-						+ String.join(".", varset));
+				throw new NoChain("OtherVariables", parent.name, String.join(".", instance.keySet()), String.join(".", varset));
 			}
 			if (!byInstance.containsKey(instance)) {
 				if (!inLowerCase.add(lower(instance.toString()))) {
-					throw new NoChain("two instances differ only in case, and the compiler takes them for one: " + instance);
+					throw new NoChain("OnlyCase", instance);
 				}
 				byInstance.put(instance, new Instance());
 			}
 			if (byInstance.get(instance).parents.put(parent.name, parent) != null) {
-				throw new NoChain("one instance has two parents " + parent.name + ": " + instance);
+				throw new NoChain("TwoParents", parent.name, instance);
 			}
 		}
 		for (Map.Entry<Map<String, String>, Instance> entry : byInstance.entrySet()) {
 			for (String name : named) {
 				if (!entry.getValue().parents.containsKey(name)) {
-					throw new NoChain("the instance " + entry.getKey() + " has no parent " + name);
+					throw new NoChain("MissingParent", entry.getKey(), name);
 				}
 			}
 			letters(entry.getValue());
@@ -626,13 +647,13 @@ public final class ChainBuilder {
 			LpdTree.Compare compare = (LpdTree.Compare) condition;
 			String left = compare.left.name;
 			if (compare.op != LpdTree.Comparison.EQUAL) {
-				throw new NoChain("neither = nor a state: " + compare);
+				throw new NoChain("NotEqual", compare);
 			}
 			if (!input.parents.isEmpty() && !parentNames.contains(left)) {
-				throw new NoChain("not a parent of the node: " + compare.left);
+				throw new NoChain("NotAParent", compare.left);
 			}
 			if (compare.right.args != null || containsInAnyCase(parentNames, compare.right.name) || containsInAnyCase(varset, compare.right.name)) {
-				throw new NoChain("not a comparison with a state: " + compare);
+				throw new NoChain("NotAState", compare);
 			}
 			if (compare.left.args != null) {
 				Set<String> arguments = new TreeSet<String>();
@@ -640,12 +661,12 @@ public final class ChainBuilder {
 					arguments.add(argument);
 				}
 				if (!arguments.equals(varset)) {
-					throw new NoChain("a parent with other arguments than the arm's variables: " + compare.left);
+					throw new NoChain("OtherArguments", compare.left);
 				}
 			}
 			out.add(left);
 		} else {
-			throw new NoChain("unknown condition: " + condition);
+			throw new NoChain("UnknownCondition", condition);
 		}
 	}
 
@@ -655,7 +676,7 @@ public final class ChainBuilder {
 			columns = columns.multiply(BigInteger.valueOf(parent.states.size()));
 		}
 		if (columns.compareTo(BigInteger.valueOf(MAX_INSTANCE_COLUMNS)) > 0) {
-			throw new NoChain("the parents of one instance have " + columns + " combinations of states");
+			throw new NoChain("ManyStates", columns);
 		}
 		instance.letters = new long[columns.intValue()];
 		Map<String, String> states = new HashMap<String, String>();
@@ -698,7 +719,7 @@ public final class ChainBuilder {
 		LpdTree.Compare compare = (LpdTree.Compare) condition; // names() let nothing else through
 		String parent = compare.left.name;
 		if (!instance.parents.get(parent).states.contains(compare.right.name)) {
-			throw new NoChain("not a state of " + compare.left.name + ": " + compare.right.name);
+			throw new NoChain("UnknownState", compare.left.name, compare.right.name);
 		}
 		return states.get(parent).equals(compare.right.name);
 	}
@@ -834,7 +855,7 @@ public final class ChainBuilder {
 			stateOf.put(start, 0);
 			for (int i = 0; i < values.size(); i++) {
 				if ((long) values.size() * letters.size() > MAX_WORK) {
-					throw new NoChain("too much work: " + letters.size() + " different instances and at least " + values.size() + " states");
+					throw new NoChain("TooMuchWork", letters.size(), values.size());
 				}
 				int[] row = new int[letters.size()];
 				int column = 0;
@@ -844,7 +865,7 @@ public final class ChainBuilder {
 						stateOf.put(next, values.size());
 						values.add(next);
 						if (values.size() > MAX_STATES) {
-							throw new NoChain("the arms have more than " + MAX_STATES + " combinations of values and counts");
+							throw new NoChain("ManyCombinations", MAX_STATES);
 						}
 					}
 					row[column++] = stateOf.get(next);
@@ -947,7 +968,7 @@ public final class ChainBuilder {
 				possible.add(step.after);
 				cells = cells.add(cellsOf(i));
 				if (cells.compareTo(MAX_CHAIN_CELLS) > 0) {
-					throw new NoChain("the chain itself is too large: more than " + MAX_CHAIN_CELLS + " cells after " + (i + 1) + " instances");
+					throw new NoChain("TooLarge", MAX_CHAIN_CELLS, i + 1);
 				}
 			}
 		}

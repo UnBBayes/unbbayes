@@ -86,6 +86,12 @@ public class SSBN {
 	/** Says whether the query that builds this SSBN should stop; null for never (#2960). */
 	private BooleanSupplier cancelled;
 
+	/** The nodes with a chain, from the choice of the chains to the network; null for none (#2593). */
+	private CountingChains countingChains;
+
+	/** The nodes that the chains added to the network (#2593). */
+	private java.util.Set<unbbayes.prs.Node> helperNodes = java.util.Collections.emptySet();
+
 	
 	
 	/**
@@ -109,6 +115,31 @@ public class SSBN {
 	
 	
 	
+	/** @param countingChains the nodes that get a chain of small tables instead of their full table (#2593); null for none */
+	public void setCountingChains(CountingChains countingChains) {
+		this.countingChains = countingChains;
+	}
+
+	/** @return the nodes that get a chain of small tables instead of their full table (#2593), or null for none */
+	public CountingChains getCountingChains() {
+		return countingChains;
+	}
+
+	/**
+	 * The nodes of the network that are not nodes of the model: a node whose table would be too large reads its parents through them
+	 * (#2593). Whoever lists the nodes of the SSBN from its network can leave them out or say what they are.
+	 *
+	 * @return the helper nodes of the counting chains, by identity; empty for an SSBN without chains
+	 */
+	public java.util.Set<unbbayes.prs.Node> getHelperNodes() {
+		return helperNodes;
+	}
+
+	/** @param helperNodes see {@link #getHelperNodes()} */
+	public void setHelperNodes(java.util.Set<unbbayes.prs.Node> helperNodes) {
+		this.helperNodes = helperNodes;
+	}
+
 	/** @param cancelled says whether the query that builds this SSBN should stop; null for never (#2960) */
 	public void setCancelled(BooleanSupplier cancelled) {
 		this.cancelled = cancelled;

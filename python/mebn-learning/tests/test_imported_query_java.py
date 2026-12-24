@@ -112,3 +112,11 @@ def test_a_link_with_a_key_of_several_columns_is_exported_and_queried(tmp_path):
         assert cli.main([*ask, "--observe", "Weather.rain", "--out", str(out)]) == 0
         got = json.loads(out.read_text())["queries"][0]
         assert got["built"] is True and got["probabilities"] == pytest.approx(learned["table"][row], abs=1e-6)
+    # ``ask`` takes the row's link from the tables themselves
+    for row in (0, 1, 2, 3):
+        out = tmp_path / f"row-{row}.json"
+        argv = ["ask", str(run / "data"), str(theory), "--node", "Flight.late", "--row", str(row), "--out", str(out)]
+        assert cli.main(argv) == 0
+        answer = json.loads(out.read_text())
+        state = json.loads((run / "data" / "labels.json").read_text())["Weather.rain"].index(rain[trips[row][1]])
+        assert answer["probabilities"] == pytest.approx(learned["table"][state], abs=1e-6)

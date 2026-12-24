@@ -433,8 +433,8 @@ class NetworkServiceTest {
 			}
 
 			@Override
-			public boolean claim(String networkId, Ownership from, java.util.UUID user) {
-				return store.claim(networkId, from, user);
+			public boolean claim(String networkId, Ownership from, java.util.UUID user, boolean evenDeleted) {
+				return store.claim(networkId, from, user, evenDeleted);
 			}
 
 			@Override
@@ -511,13 +511,13 @@ class NetworkServiceTest {
 			}
 
 			@Override
-			public List<String> guestNetworksUnchangedSince(java.time.Instant cutoff) {
-				return store.guestNetworksUnchangedSince(cutoff);
+			public List<String> unchangedSince(Ownership.State state, java.time.Instant cutoff) {
+				return store.unchangedSince(state, cutoff);
 			}
 
 			@Override
-			public boolean expireGuestNetwork(String networkId, java.time.Instant cutoff, java.time.Instant at) {
-				return store.expireGuestNetwork(networkId, cutoff, at);
+			public boolean expire(String networkId, Ownership.State state, java.time.Instant cutoff, java.time.Instant at) {
+				return store.expire(networkId, state, cutoff, at);
 			}
 
 			@Override

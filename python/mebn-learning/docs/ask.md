@@ -1,0 +1,88 @@
+# Ask about one row of your tables (`ask`)
+
+`mebn-learning ask` answers a question such as *what type is object 194?* with a theory learned from your tables. UnBBayes
+calculates the answer. New in 0.3.0 ([#3015](https://github.com/UnBBayes/unbbayes/issues/3015)).
+
+```bash
+uv run mebn-learning import docs/evidence/design-0.3.0-pictures/vehicle-400 tables
+uv run mebn-learning learn tables --out learned --aggregators VALUE,ANY
+uv run mebn-learning setup-java
+uv run mebn-learning ask tables learned/theory.json --node Object.ObjectType --row 194 \
+  --observe Region.TerrainType,Region.Weather,Report.GISReport,Report.ImageTypeReport --out answer.json
+```
+
+It prints one line, and `answer.json` has the details:
+
+```
+Object.ObjectType of Objectx194: NonVehicle 0.0087, Tracked 0.9728, Wheeled 0.0185 (calculated exactly from the learned model)
+```
+
+| option | what it is |
+|---|---|
+| `--node` | the column to ask about, as `Table.Column` |
+| `--row` | the row: its number in the table, from 0 |
+| `--observe` | the columns whose values are known, with commas between them; `""` for none. Without it, every column is known |
+| `--max-rows` | use at most this many rows |
+| `--out` | the answer file |
+| `--classpath`, `--java` | as for [`query`](export-mtheory.md) |
+
+The value you ask about is never given to the model, also when its column is in `--observe`.
+
+## The answer file
+
+```json
+{"schema": "mebn-learning/answer/1",
+ "node": "Object.ObjectType", "entity": "Objectx194",
+ "states": ["NonVehicle", "Tracked", "Wheeled"],
+ "probabilities": [0.0087, 0.9728, 0.0185],
+ "calculation": "exact",
+ "rows": {"used": 3, "left_out": 0},
+ "known": [{"node": "Region.TerrainType", "entity": "Regionx0", "state": "VeryRough"},
+           {"node": "Report.ImageTypeReport", "entity": "Reportx194", "state": "Tracked"}],
+ "warnings": [], "context_failures": []}
+```
+
+- `calculation` is `exact` or `approximate`. It is `approximate` exactly when `rows.left_out` isn't 0.
+- `known` lists the known values that the answer uses. The others can't change it.
+- *Exact* is about the calculation. How good the learned theory is, is another question.
+
+## Which rows
+
+A question carries every link of its rows, and only the rows that can change the answer:
+
+- the rows that the learned links join to the asked row, directly or through other rows;
+- up to the known values that stop their influence. When the type of an object is known, for example, its other reports say nothing
+  more about one of its reports.
+
+The answer is the same as with all rows. A row that only stands between two others, or that a used row points to, is given with its
+links and without values, because UnBBayes needs it to follow a link. It isn't counted in `rows`.
+
+## When a question is too large
+
+UnBBayes builds a table over all the rows that one row depends on. *Is any flight of this airport late?* over 20 flights has more cells
+than 4 GB of memory for Java allows. `ask` then leaves rows out, the farthest first, and only rows that nothing depends on. The same
+happens with `--max-rows`. Such an answer is `approximate`, and the number of linked rows it leaves out is beside it. Don't use it to
+measure how good a theory is.
+
+A row that another row depends on is never left out: without the one late flight, the answer would be that of an airport where no
+flight is late. When the question is still too large, there is **no answer**. The error names the link:
+
+```
+mebn-learning: error: no answer: the question is too large. Airport.Busy of Airportx0 depends on Flight.Late in 20 linked rows (through Flight.airport). UnBBayes said: …
+```
+
+More memory for Java helps a little (`JAVA_TOOL_OPTIONS=-Xmx8g`): each doubling allows one more row with two states.
+
+## Every answer is checked
+
+UnBBayes' tables hold single-precision numbers. Many findings that pull opposite ways can leave them with a wrong answer that looks
+normal. So the numbers in the answer file come from a second calculation in logarithms on the same network. When that can't run, there
+is an error with the reason and no answer.
+
+## Limits
+
+- A theory learned with the *most frequent value* of linked rows (`MODE`) is refused, because UnBBayes can't compute that exactly
+  ([export-mtheory.md](export-mtheory.md)). Learn with `--aggregators VALUE,ANY`.
+- `theory.json` must have been learned from the same tables, links and columns; another one is refused.
+- The states have the names in the data folder's `labels.json`, which `import` writes. Without that file, a state is its number.
+- It answers one question per call, in about a second.
