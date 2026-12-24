@@ -94,6 +94,7 @@ import unbbayes.prs.mebn.entity.ontology.owlapi.OWLAPIObjectEntityContainer;
 import unbbayes.prs.mebn.exception.OVDontIsOfTypeExpected;
 import unbbayes.prs.mebn.ontology.IOWLClassExpressionParserFacade;
 import unbbayes.prs.mebn.ontology.protege.OWLClassExpressionParserFacade;
+import unbbayes.prs.mebn.kb.extension.ontology.protege.CheapInstanceRetrieval;
 import unbbayes.util.Debug;
 
 /**
@@ -758,12 +759,10 @@ public class OWLAPICompatiblePROWLIO extends PrOwlIO implements IOWLAPIOntologyU
 		// try using reasoner first
 		try {
 			if (this.getLastOWLReasoner() != null) {
-				NodeSet<OWLNamedIndividual> individuals = this.getLastOWLReasoner().getInstances(owlClassExpression, false);	// obtain indirect individuals as well
-				if (individuals != null) {
-					ret.addAll(individuals.getFlattened());
-					// comment the following return if you want this method to be safer (returns individuals even when the reasoner detects unsolvable individuals)
-					return ret;
-				}
+				// obtain indirect individuals as well, if possible without a reasoning task for each individual (#3628)
+				ret.addAll(CheapInstanceRetrieval.allInstances(owlClassExpression, this.getLastOWLReasoner()));
+				// comment the following return if you want this method to be safer (returns individuals even when the reasoner detects unsolvable individuals)
+				return ret;
 			}
 		} catch (Exception e) {
 			e.printStackTrace();

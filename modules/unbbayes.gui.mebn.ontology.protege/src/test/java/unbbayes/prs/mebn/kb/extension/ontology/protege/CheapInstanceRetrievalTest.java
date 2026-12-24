@@ -89,6 +89,22 @@ public class CheapInstanceRetrievalTest {
 		assertNull(CheapInstanceRetrieval.instances(kb.parseExpression("Location some Thing"), null));
 	}
 
+	/** What the reader of .owl files asks for each random variable that a node names. */
+	@Test
+	public void theReadersQuestionIsTheReasonersAnswer() {
+		assertSameAsReasoner("DomainResidentNode that hasMExpression some (typeOfMExpression value RV_Location)");
+	}
+
+	/** One of these questions takes the reasoner seconds; {@link JointInstanceCheck} answers it with one test (#3628). */
+	@Test
+	public void oneTestForAllIndividualsIsTheReasonersAnswer() {
+		OWLClassExpression expression = kb.parseExpression("inverse MTI some ( MTI_hasReport value Rpt1 and MTI_hasTimeStep value T0 )");
+		Set<OWLNamedIndividual> joint = JointInstanceCheck.instances(expression, reasoner);
+		assertEquals(1, joint.size());
+		assertEquals(byReasoner(expression), joint);
+		assertEquals("Obj1 and Obj2 have a place", 2, JointInstanceCheck.instances(kb.parseExpression("Location some Thing"), reasoner).size());
+	}
+
 	/** The knowledge base's own entry point gives the same individuals as the reasoner. */
 	@Test
 	public void theKnowledgeBaseAnswersLikeTheReasoner() {

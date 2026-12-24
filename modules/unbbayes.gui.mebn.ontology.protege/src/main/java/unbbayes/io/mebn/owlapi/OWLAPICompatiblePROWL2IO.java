@@ -89,6 +89,7 @@ import unbbayes.prs.mebn.entity.exception.TypeException;
 import unbbayes.prs.mebn.entity.ontology.owlapi.OWLAPIObjectEntityContainer;
 import unbbayes.prs.mebn.exception.ArgumentNodeAlreadySetException;
 import unbbayes.prs.mebn.exception.ArgumentOVariableAlreadySetException;
+import unbbayes.prs.mebn.kb.extension.ontology.protege.CheapInstanceRetrieval;
 import unbbayes.util.Debug;
 
 /**
@@ -835,7 +836,7 @@ public class OWLAPICompatiblePROWL2IO extends OWLAPICompatiblePROWLIO implements
 					&& (mTheoryObject != null ) ) {
 				try {
 					//query: DomainMFrag and inverse hasMFrag value <NAME OF THE MTHEORY>
-					ret.addAll(this.getLastOWLReasoner().getInstances(this.parseExpression(IPROWL2ModelUser.DOMAINMFRAG + " and inverse " + this.getHasMFragObjectProperty() + " value " + this.extractName(mTheoryObject)), false).getFlattened());
+					ret.addAll(CheapInstanceRetrieval.allInstances(this.parseExpression(IPROWL2ModelUser.DOMAINMFRAG + " and inverse " + this.getHasMFragObjectProperty() + " value " + this.extractName(mTheoryObject)), this.getLastOWLReasoner()));
 				} catch (Exception e) {
 					// The query can't always be parsed: in a PR-OWL 2 Decision (MEDG) file the parser does not
 					// know DomainMFrag (#681). Read the MTheory's hasMFrag links instead, as without a reasoner.
