@@ -63,13 +63,32 @@ class EditorPlugins {
 		}
 	}
 
+	/** What the user can know a plug-in by that works only in the classic editor. */
+	static class ClassicOnly {
+
+		private final String id;
+		private final String caption;
+		/** The names of its tabs and types of nodes, each once. */
+		final Set<String> adds = new LinkedHashSet<String>();
+
+		ClassicOnly(String id, String caption) {
+			this.id = id;
+			this.caption = caption;
+		}
+
+		/** @return its caption, or its id if nothing has a name; null if only what it adds has names */
+		String getName() {
+			return caption != null || !adds.isEmpty() ? caption : id;
+		}
+	}
+
 	final List<Added<EditorPanel>> tabs;
 	final List<Added<EditorPanel>> sideBarTabs;
 	final List<Added<EditorTool>> tools;
 	final List<Added<InspectorPanel>> inspectorPanels;
 	final List<Added<KnowledgeBaseSection>> knowledgeBaseSections;
-	/** Plug-ins that add to the classic editor and not to this one: the id, and the names the user knows it by. */
-	final Map<String, List<String>> classicOnly;
+	/** Plug-ins that add to the classic editor and not to this one, by their id. */
+	final Map<String, ClassicOnly> classicOnly;
 
 	private final PluginManager manager;
 	private final Locale locale;
@@ -177,42 +196,41 @@ class EditorPlugins {
 	 * The plug-ins that have a tab or a type of node that this editor can't show. One that adds anything to this editor is
 	 * taken to have moved all its tabs; its types of node say it one by one.
 	 */
-	private Map<String, List<String>> findClassicOnly() {
-		Map<String, Set<String>> names = new LinkedHashMap<String, Set<String>>();
+	private Map<String, ClassicOnly> findClassicOnly() {
+		Map<String, ClassicOnly> found = new LinkedHashMap<String, ClassicOnly>();
 		for (String point : new String[] {"MEBNEditorPanel", "MEBNToolPanel"}) {
 			for (Extension extension : extensionsOf(point)) {
 				if (!ported.contains(extension.getDeclaringPluginDescriptor().getId())) {
-					addClassicOnly(names, extension);
+					addClassicOnly(found, extension);
 				}
 			}
 		}
 		for (Extension extension : extensionsOf("MEBNPluginNode")) {
 			try {
 				if (!isForThisEditor(activate(extension).loadClass(value(extension, "class")))) {
-					addClassicOnly(names, extension);
+					addClassicOnly(found, extension);
 				}
 			} catch (Exception | LinkageError e) {
 				failed(extension, e);
 			}
 		}
-		Map<String, List<String>> found = new LinkedHashMap<String, List<String>>();
-		for (Map.Entry<String, Set<String>> one : names.entrySet()) {
-			found.put(one.getKey(), new ArrayList<String>(one.getValue()));
-		}
 		return found;
 	}
 
-	/** The plug-in's own name if its descriptor has one (<code>&lt;doc caption="..."></code>), or else the names of what it adds. */
-	private void addClassicOnly(Map<String, Set<String>> names, Extension extension) {
+	/** The plug-in's caption is its own name in the descriptor: <code>&lt;doc caption="..."></code>. Most have none. */
+	private static void addClassicOnly(Map<String, ClassicOnly> found, Extension extension) {
 		PluginDescriptor plugin = extension.getDeclaringPluginDescriptor();
-		Set<String> known = names.computeIfAbsent(plugin.getId(), id -> new LinkedHashSet<String>());
-		String caption = plugin.getDocumentation() == null ? null : plugin.getDocumentation().getCaption();
-		String name = value(extension, "name");
-		if (caption != null && !caption.trim().isEmpty()) {
-			known.add(caption.trim());
-		} else {
-			known.add(name == null || name.trim().isEmpty() ? plugin.getId() : name.trim());
+		String caption = plugin.getDocumentation() == null ? null : trimmed(plugin.getDocumentation().getCaption());
+		String name = trimmed(value(extension, "name"));
+		ClassicOnly one = found.computeIfAbsent(plugin.getId(), id -> new ClassicOnly(id, caption));
+		if (name != null) {
+			one.adds.add(name);
 		}
+	}
+
+	/** @return the text without the spaces around it, or null if nothing is left */
+	private static String trimmed(String text) {
+		return text == null || text.trim().isEmpty() ? null : text.trim();
 	}
 
 	/** @param declared what the descriptor names: the node's class, or a builder that makes the nodes */

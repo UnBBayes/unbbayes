@@ -4,6 +4,7 @@ import java.awt.BorderLayout;
 import java.awt.CardLayout;
 import java.awt.Component;
 import java.awt.Cursor;
+import java.awt.Font;
 import java.awt.Point;
 import java.awt.Rectangle;
 import java.awt.event.ActionEvent;
@@ -26,6 +27,7 @@ import javax.swing.JButton;
 import javax.swing.JDialog;
 import javax.swing.JMenuItem;
 import javax.swing.JOptionPane;
+import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JPopupMenu;
 import javax.swing.JScrollPane;
@@ -729,7 +731,7 @@ public class MEBNEditor extends JPanel {
 
 	private void showNotices() {
 		notices.removeAll();
-		for (Map.Entry<String, List<String>> plugin : plugins.classicOnly.entrySet()) {
+		for (Map.Entry<String, EditorPlugins.ClassicOnly> plugin : plugins.classicOnly.entrySet()) {
 			if (!ClassicOnlyNotice.isDismissed(plugin.getKey())) {
 				ClassicOnlyNotice[] line = new ClassicOnlyNotice[1];
 				line[0] = new ClassicOnlyNotice(words, plugin.getKey(), plugin.getValue(),
@@ -780,9 +782,9 @@ public class MEBNEditor extends JPanel {
 		if (section != null) {
 			try {
 				KnowledgeBase used = controller.getModelController().getKnowledgeBaseInUse();
-				addLine(menu, section.getTitle(used));
+				addLine(menu, section.getTitle(used), Font.BOLD, false);
 				for (String detail : section.getDetails(used)) {
-					addLine(menu, detail);
+					addLine(menu, detail, Font.PLAIN, true);
 				}
 			} catch (RuntimeException | LinkageError e) {
 				context.failed(e);
@@ -791,12 +793,14 @@ public class MEBNEditor extends JPanel {
 		return menu;
 	}
 
-	private static void addLine(JPopupMenu menu, String text) {
-		JMenuItem line = new JMenuItem();
-		line.putClientProperty("html.disable", Boolean.TRUE);
-		line.setText(text);
-		line.setEnabled(false);
+	/** Adds a line that is only read, not a command. A screen reader says the lines when the menu opens: they are its description. */
+	private static void addLine(JPopupMenu menu, String text, int style, boolean muted) {
+		JLabel line = Look.plain(text);
+		Look.theme(line, style, muted ? -1 : 0, muted);
+		line.setBorder(BorderFactory.createEmptyBorder(UIScale.scale(3), UIScale.scale(12), UIScale.scale(3), UIScale.scale(12)));
 		menu.add(line);
+		String before = menu.getAccessibleContext().getAccessibleDescription();
+		menu.getAccessibleContext().setAccessibleDescription(before == null ? text : before + "\n" + text);
 	}
 
 	/** Pauses or resumes editing by the plug-ins. The rest of the editor pauses with the query panel (#2880). */

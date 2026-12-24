@@ -30,7 +30,6 @@ import java.util.prefs.Preferences;
 import javax.swing.AbstractButton;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
-import javax.swing.JMenuItem;
 import javax.swing.JPopupMenu;
 import javax.swing.SwingUtilities;
 
@@ -348,6 +347,7 @@ public class EditorPluginsTest {
 		});
 		on(() -> {
 			assertFalse("no knowledge base yet, and showing the button makes none", find("knowledgeBase").isEnabled());
+			assertNull(((AbstractButton) find("knowledgeBase")).getIcon());
 			assertNull(editor.getController().getModelController().getKnowledgeBaseInUse());
 			editor.getController().getModelController().getKnowledgeBase();
 			JPopupMenu menu = editor.knowledgeBaseMenu();
@@ -355,8 +355,11 @@ public class EditorPluginsTest {
 			assertTrue(button.isEnabled());
 			assertEquals("<html>Test: connected", button.getText());
 			assertNull("a plug-in's words aren't HTML", button.getClientProperty("html"));
-			assertEquals("at localhost", ((JMenuItem) menu.getComponent(1)).getText());
-			assertFalse(menu.getComponent(0).isEnabled());
+			assertNotNull("a click opens a menu", button.getIcon());
+			JLabel detail = (JLabel) menu.getComponent(1);
+			assertEquals("at localhost", detail.getText());
+			assertTrue("it is there to be read", detail.isEnabled());
+			assertEquals("<html>Test: connected\nat localhost", menu.getAccessibleContext().getAccessibleDescription());
 		});
 	}
 
@@ -555,6 +558,7 @@ public class EditorPluginsTest {
 		plugin("test.moved", oldTab + extension("EditorTab", "new", code(Tab.class), "name", "New tab"));
 		plugin("test.node", extension("MEBNPluginNode", "node", code(OldNode.class), "name", "Old node", "shapeClass", "no.matter",
 				"panelBuilder", "no.matter"));
+		plugin("test.nameless", extension("MEBNEditorPanel", "old", "no.matter", "name", " "));
 		int[] opened = new int[1];
 		open(() -> opened[0]++);
 		on(() -> {
@@ -563,17 +567,18 @@ public class EditorPluginsTest {
 				lines.add(((javax.swing.JTextArea) ((Container) line).getComponent(0)).getText());
 			}
 			Collections.sort(lines);
-			assertEquals(Arrays.asList("Old node works only in the classic editor.",
+			assertEquals(Arrays.asList("A plug-in works only in the classic editor. It adds: Old node.",
+					"A plug-in works only in the classic editor. It adds: Old tab, Old tool.",
 					"Old plug-in works only in the classic editor.",
-					"Old tab, Old tool work only in the classic editor."), lines);
+					"test.nameless works only in the classic editor."), lines);
 			((AbstractButton) all(editor, "openClassic").get(0)).doClick(0);
 			assertEquals(1, opened[0]);
 			((AbstractButton) all(editor, "dismiss").get(0)).doClick(0);
-			assertEquals(2, all(editor, "classicOnly").size());
+			assertEquals(3, all(editor, "classicOnly").size());
 		});
 		open(null); // another window
 		on(() -> {
-			assertEquals("dismissed for good", 2, all(editor, "classicOnly").size());
+			assertEquals("dismissed for good", 3, all(editor, "classicOnly").size());
 			assertTrue("nothing can open the classic editor here", all(editor, "openClassic").isEmpty());
 		});
 	}

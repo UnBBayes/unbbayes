@@ -57,12 +57,14 @@ class Header extends JPanel {
 		knowledgeBase.setText(title);
 		knowledgeBase.getAccessibleContext().setAccessibleName(title);
 		knowledgeBase.setToolTipText(null);
+		Look.opensMenu(knowledgeBase);
 		knowledgeBase.setEnabled(true);
 	}
 
 	/** Says how many observations the model has. */
 	void setObservations(int observations) {
 		knowledgeBase.setEnabled(false); // until its menu is there (#2879)
+		knowledgeBase.setIcon(null);
 		knowledgeBase.setToolTipText(words.get("knowledgeBaseLater"));
 		knowledgeBase.setText(observations == 0 ? words.get("knowledgeBaseEmpty")
 				: words.count("knowledgeBase", observations));

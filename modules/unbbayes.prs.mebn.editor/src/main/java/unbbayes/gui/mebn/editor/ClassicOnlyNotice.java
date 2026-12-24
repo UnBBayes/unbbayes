@@ -3,7 +3,6 @@ package unbbayes.gui.mebn.editor;
 import java.awt.BorderLayout;
 import java.awt.FlowLayout;
 import java.awt.Font;
-import java.util.List;
 import java.util.prefs.Preferences;
 
 import javax.swing.BorderFactory;
@@ -32,14 +31,15 @@ class ClassicOnlyNotice extends JPanel {
 	final JButton dismiss;
 
 	/**
-	 * @param names       what the user knows the plug-in by: its name, or those of what it adds
+	 * @param plugin      what the user knows the plug-in by
 	 * @param openClassic opens the model in the classic editor; null if nothing can
 	 * @param gone        takes this line out of the editor
 	 */
-	ClassicOnlyNotice(Words words, String id, List<String> names, Runnable openClassic, Runnable gone) {
+	ClassicOnlyNotice(Words words, String id, EditorPlugins.ClassicOnly plugin, Runnable openClassic, Runnable gone) {
 		super(new BorderLayout());
 		setName("classicOnly");
-		text = Look.wrapped(words.get(names.size() == 1 ? "classicOnlyOne" : "classicOnlyMany", String.join(", ", names)));
+		text = Look.wrapped(plugin.getName() != null ? words.get("classicOnly", plugin.getName())
+				: words.get("classicOnlyUnnamed", String.join(", ", plugin.adds)));
 		open = Look.button("openClassic", words.get("openClassic"), null);
 		dismiss = Look.button("dismiss", words.get("dismiss"), null);
 		JPanel buttons = new JPanel(new FlowLayout(FlowLayout.TRAILING, UIScale.scale(8), 0));
