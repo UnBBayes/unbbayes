@@ -31,7 +31,7 @@ UnBBayes numbers each component `major.features.bugs`, counted since its first r
 
 ## API changes
 
-- `BaseIO` gains `getFilesWritten(File, Graph)`, a default method (#3047); `UnBBayesModule` gains `hasUnsavedChanges()` (#2908); `FileHistoryController` gains `getDocumentsDirectory()` (#2905); `TreeVariable` gains `getVectorFinding()` (#627).
+- `BaseIO` gains `getFilesWritten(File, Graph)`, a default method (#3047); `UnBBayesModule` gains `hasUnsavedChanges()` (#2908); `FileHistoryController` gains `getDocumentsDirectory()` (#2905).
 - New public classes `unbbayes.prs.id.BestPlan` (#627) and `unbbayes.io.xmlbif.PictureConverter` (#3119). Everything is an addition.
 
 ## Plug-ins in this release
@@ -70,6 +70,8 @@ TO CONFIRM ON THE FINAL BUILD: The 26 plug-in ZIPs below were installed together
 ## Known limits
 
 - **Not on Maven Central yet.** `org.unbbayes:unbbayes:4.52.0` is held to **2027-01-01 (UTC)** by Central's monthly cap on new artifact versions. Until then, use the download.
+- After findings were made permanent (`JunctionTreeAlgorithm.setAsPermanentEvidence`) in a network with extreme tables, more later findings are refused as too improbable than before. None of the answers given was wrong (#2923).
+- The MEBN window still shows 0 for every state, with no message, when the findings can't all be true (#3185).
 - The MEBN editor does not ask about unsaved changes yet (#3068). Save a MEBN model before you close it.
 - **Bounds** take only findings of the form "the node is in state S". They follow a double-clicked finding at once, while the beliefs wait for Propagate evidence (#2867).
 - **Open dialogs.** With the sampling plug-ins installed (Gibbs Sampling, Logic Sampling, Likelihood Weighting Sampling), opening a network asks which module should handle it. Pick **Probabilistic Network** to open it in the editor with exact inference (junction tree), as the tutorials do ([#2620](https://github.com/UnBBayes/unbbayes/issues/2620)).
