@@ -2257,6 +2257,11 @@ public class MEBNEditor extends JPanel {
 		this.warn = warn;
 	}
 
+	/** Shows a warning when what runs now, such as saving a file, is done. */
+	void warnLater(String text) {
+		SwingUtilities.invokeLater(() -> warn.accept(text));
+	}
+
 	/** Turns everything off that would change the model, here and in the plug-ins, or turns it on again (#2880). */
 	void setEditingPaused(boolean paused) {
 		context.setEditingPaused(paused);

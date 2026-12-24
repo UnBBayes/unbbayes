@@ -341,7 +341,7 @@ def test_the_answer_file_uses_the_words_of_the_tables_and_only_its_own_theory(tm
     answer = json.loads(out.read_text())
     assert answer["states"] == ["No", "Yes"] and answer["probabilities"] == pytest.approx([0.2, 0.8])
     assert [k["state"] for k in answer["known"]] == ["On time", "On time", "Late"]
-    assert "Busy of Airportx0: No 0.2000, Yes 0.8000 (calculated exactly" in capsys.readouterr().out
+    assert "Busy of Airportx0: No: 0.2000, Yes: 0.8000 (calculated exactly" in capsys.readouterr().out
 
     out.unlink()
     assert cli.main([*question, "Buzy"]) == 1
@@ -389,7 +389,7 @@ def test_a_row_is_found_by_its_own_key_also_when_rows_were_left_out(tmp_path, mo
 
     answer, said = asked("Flight.late", "--key", " 7.0 ")  # as check-data compares keys
     assert (answer["entity"], answer["row"], answer["key"]) == ("Flightx0", 0, {"id": "7"})
-    assert said.startswith("Flight.late of id 7: no 0.2500, yes 0.7500")
+    assert said.startswith("Flight.late of id 7: no: 0.2500, yes: 0.7500")
     assert {(k["node"], k["key"]["code"], k["key"]["terminal"], k["state"]) for k in answer["known"]} == {
         ("Port.busy", "JFK", "2", "yes")
     }
@@ -416,6 +416,38 @@ def test_a_row_is_found_by_its_own_key_also_when_rows_were_left_out(tmp_path, mo
     assert "Flight's keys aren't in the data folder (check-data writes them): give --row" in asked(
         "Flight.late", "--key", "7"
     )
+
+
+def test_a_group_of_numbers_is_named_in_words_with_its_exact_limits():
+    answer = {
+        "node": "T.Size",
+        "states": ["s0", "s1", "s2", "s3"],
+        "probabilities": [0.1, 0.2, 0.3, 0.4],
+        "key": {"id": "1"},
+        "rows": {"left_out": 0},
+        "known": [{"node": "T.Year", "state": 1}, {"node": "T.Size", "state": 3}, {"node": "T.Kind", "state": 0}],
+    }
+    labels = {
+        "T.Size": ["(-inf, 711.123]", "(711.123, 1076]", "(1076, +inf]", "missing"],
+        "T.Year": ["(-inf, 1999]", "(1999, +inf]"],
+        "T.Kind": ["(1, 2]"],  # a category can be called that
+    }
+    ask._label(
+        answer, labels, {"T.Size": {"cuts": [711.12345678, 1076.0]}, "T.Year": {"cuts": [1999.0], "years": True}}
+    )
+    assert answer["states"] == ["up to 711.123", "711.123 to 1,076", "over 1,076", "missing"]
+    assert answer["limits"] == [
+        {"over": None, "up_to": 711.12345678},
+        {"over": 711.12345678, "up_to": 1076.0},
+        {"over": 1076.0, "up_to": None},
+        None,
+    ]
+    assert answer["known"] == [
+        {"node": "T.Year", "state": "over 1999", "limits": {"over": 1999.0, "up_to": None}},
+        {"node": "T.Size", "state": "missing"},
+        {"node": "T.Kind", "state": "(1, 2]"},
+    ]
+    assert "711.123 to 1,076: 0.2000, over 1,076: 0.3000" in ask.line(answer)
 
 
 # --- compare ------------------------------------------------------------------------------------------------------

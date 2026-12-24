@@ -101,6 +101,7 @@ public class Resources extends ListResourceBundle {
 			{"entitiesMany", "{0} entities"},
 			{"ordered", "Ordered (such as time steps)"},
 			{"orderedFixed", "To change this, delete its entities first."},
+			{"noOrder", "These have no order yet. Move one up or down to set the order you see."},
 			{"orderList", "Entities, in their order"},
 			{"entitiesNoneHere", "None yet."},
 			{"usedBy", "Used by"},

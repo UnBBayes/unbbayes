@@ -4,7 +4,6 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.Comparator;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.function.Predicate;
@@ -95,24 +94,14 @@ class Entities {
 		return types;
 	}
 
-	/** @return a type's own entities: by name, or in the order of an ordered type */
+	/** @return a type's own entities: by name, or in the order of an ordered type; those without a place in it come last */
 	List<ObjectEntityInstance> entitiesOf(ObjectEntity type) {
+		if (type.isOrdereable()) {
+			return new ArrayList<ObjectEntityInstance>(ObjectEntityInstanceOrdereable.inOrder(type));
+		}
 		List<ObjectEntityInstance> named = new ArrayList<ObjectEntityInstance>(type.getInstanceList());
 		named.sort(Comparator.comparing(ObjectEntityInstance::getName, BY_NAME));
-		if (!type.isOrdereable()) {
-			return named;
-		}
-		List<ObjectEntityInstanceOrdereable> linked = new ArrayList<ObjectEntityInstanceOrdereable>();
-		for (ObjectEntityInstance entity : named) {
-			if (entity instanceof ObjectEntityInstanceOrdereable) {
-				linked.add((ObjectEntityInstanceOrdereable) entity);
-			}
-		}
-		// one that the links don't reach, as in a file with two first ones, comes last instead of being hidden
-		Set<ObjectEntityInstance> ordered = new LinkedHashSet<ObjectEntityInstance>(
-				ObjectEntityInstanceOrdereable.ordererList(linked));
-		ordered.addAll(named);
-		return new ArrayList<ObjectEntityInstance>(ordered);
+		return named;
 	}
 
 	/** @return the entities of a type and then those of the types below it, for a question about any of them */
