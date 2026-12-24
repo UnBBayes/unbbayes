@@ -1090,11 +1090,17 @@ def _parts(ch: _Checker, k: _Link) -> dict:
     return {"parts": parts}
 
 
-def _given_up(ch: _Checker, k: _Link) -> dict:
+def _waits(k: _Link) -> bool:
+    """Whether the user still has to confirm a proposed link or give it up."""
+    return k.by == PROPOSED and k.unused in (None, ONLY_PROPOSED)
+
+
+def _given_up(ch: _Checker, k: _Link, links: list[_Link]) -> dict:
     """For a link that is only proposed, how each of its columns would be treated if the user said that it isn't a link: by the
-    usual rules, on the rows kept (#3560). Without the columns that this doesn't free: those of the key, and those the user left out."""
+    usual rules, on the rows kept (#3560). Without the columns that this doesn't free: those of the key, and those the user left out.
+    A column that is in other waiting links too names them: it is only free when all of them are given up."""
     t, raw = k.fk.table, ch.db.tables[k.fk.table]
-    if k.by != PROPOSED or k.unused not in (None, ONLY_PROPOSED):
+    if not _waits(k):
         return {}
     found, kept = [], np.flatnonzero(~ch.out[t]).tolist()
     for c in k.fk.columns:
@@ -1102,14 +1108,15 @@ def _given_up(ch: _Checker, k: _Link) -> dict:
             continue
         cells = [raw.data[c][i] for i in kept]
         kind, _, reason = _classify(t, c, cells, raw.kinds.get(c), OWN)
-        if kind == "numeric" and not _encode_numeric(cells, np.ones(len(cells), dtype=bool), OWN)[2]:
-            kind, reason = "drop", "one-group"
         different = len({_label(v) for v in cells if not _is_missing(v)})
         treat = _TREAT.get(kind, LEAVE_OUT)
         learn = treat in (NUMBER, CATEGORY)
         found.append({"column": c, "treat": treat, "reason": reason, "learn": learn, "different": different})
         if treat == CATEGORY and different > OWN.max_plain:
             found[-1]["other"] = different - OWN.keep_values  # as many values share the state "other"
+        also = [o.fk for o in links if o is not k and o.fk.table == t and c in o.fk.columns and _waits(o)]
+        if also:
+            found[-1]["also_in"] = [{"columns": list(f.columns), "references": f.references} for f in also]
     return {"if_not_a_link": found}
 
 
@@ -1183,7 +1190,7 @@ def _report(ch: _Checker, links: list[_Link], who: list[dict], loaded: Loaded | 
                 "reason": k.unused,
                 **_parts(ch, k),
                 **_related(ch, k, columns),
-                **_given_up(ch, k),
+                **_given_up(ch, k, links),
             }
             for k in links
         ],
@@ -1243,6 +1250,11 @@ def _as_column(x: dict) -> str:
     """What learning a column of a proposed link would mean, once the link is given up."""
     if not x["learn"]:
         return f"{x['column']} still isn't learned. {_WHY[x['reason']]}"
+    if also := x.get("also_in"):
+        to = _listed(list(dict.fromkeys(k["references"] for k in also)))
+        links, all_of = ("link", "both") if len(also) == 1 else ("links", "all of them")
+        alone = _as_column({k: v for k, v in x.items() if k != "also_in"})
+        return f"{x['column']} is also in the proposed {links} to {to}, so it is learned only if you give up {all_of}. Then {alone}"
     if x["treat"] == NUMBER:
         return f"{x['column']} is learned as a number, in groups."
     if others := x.get("other"):
@@ -1259,8 +1271,11 @@ def proposed_text(k: dict) -> str:
         said.append(
             f"Until you decide, the link isn't used and {_listed(learned)} {'is' if len(learned) == 1 else 'are'}n't learned."
         )
-        what = "an ordinary column" if len(learned) == 1 else "ordinary columns"
-        said.append(f"Confirm the link, or say that it isn't one to learn {_listed(learned)} as {what}.")
+        freed = [x["column"] for x in free if x["learn"] and "also_in" not in x]
+        what = "an ordinary column" if len(freed) == 1 else "ordinary columns"
+        said.append(
+            f"Confirm the link, or say that it isn't one{f' to learn {_listed(freed)} as {what}' if freed else ''}."
+        )
     else:
         said.append("Until you decide, the link isn't used. Confirm it, or say that it isn't one.")
     if free:
