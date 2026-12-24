@@ -62,6 +62,8 @@ It never leaves a row out, so there `--row 0` is the first row of your file.
 The answer to the question with `--key` above. `import` gives the same one with every `key` as `null`.
 
 - `key` is the row's own key, column by column, and `null` when the data folder doesn't have it. `entity` is the row's name in UnBBayes, and `row` its number.
+- **A group of numbers** is named in words, such as `711 to 1,076`. When the node has numbers, `limits` has the exact limits of each of its `states`, more than `over` and not more than
+  `up_to`: `{"over": 711.0, "up_to": 1076.0}`. An open side is `null`, and so is the entry of `missing`. A known value has its own `limits`.
 - `calculation` is `exact` or `approximate`. It is `approximate` exactly when `rows.left_out` isn't 0.
 - `known` lists the known values that the answer rests on. The others can't change it.
 - `rows.used` counts the rows that UnBBayes gets. It can be smaller than the number of rows in `known`: see below.
@@ -118,4 +120,5 @@ is an error with the reason and no answer.
   ([export-mtheory.md](export-mtheory.md)). Learn with `--aggregators VALUE,ANY`.
 - `theory.json` must have been learned from the same tables, links and columns; another one is refused.
 - The states have the names in the data folder's `labels.json`, which `import` writes. Without that file, a state is its number.
+  Groups of numbers are in words when `check-data` or `learn-data` wrote the folder. `import` doesn't write `groups.json`, so its folders give the names in `labels.json`, such as `(711, 1076]`.
 - It answers one question per call, in about a second.

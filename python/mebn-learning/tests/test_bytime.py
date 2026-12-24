@@ -480,7 +480,11 @@ def test_dates_that_were_not_picked_are_named(tmp_path):
     with pytest.raises(learndata.DateToPickError, match="Order.day, Visit.at"):
         learndata.by_time(tables)
     _, notes = says(tables, column="Order.day")
-    assert "That may be wrong for Visit.at: these dates weren't used" in notes
+    assert "Visit has dates too, in Visit.at, but a test can use only one column of dates." in notes
+    assert (
+        "the scores can look better" in notes and "Will you know the values of Visit when you use the model?" in notes
+    )
+    assert "Order the rows by Visit.at only if" in notes and "`--date Visit.at`" in notes
 
 
 def test_the_options(tmp_path, capsys):

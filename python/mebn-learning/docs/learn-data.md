@@ -76,13 +76,13 @@ cost most. There are two scores, for two questions:
 | *Better*, *Worse* | at least 30 groups, and the range is wholly on one side of zero |
 | *Not clear* | anything else. With 10 to 29 groups there is a range, and below 10 there is none |
 | *No better* | the model found no arc to or from the column, so it predicts the overall frequencies |
-| *Untested* | all the rows with a known value are in one group. The whole model is untested when no column has 20 such rows |
+| *Not tested* | all the rows with a known value are in one group. The whole model is untested when no column has 20 such rows |
 
 The range resamples whole groups, and is wider with more columns, so that many columns don't bring many chances of a false alarm.
 More than 1,000 groups are first put together at random into 1,000 batches, which are resampled in their place.
 
 **Would it help you pick?** For each value of a column, the report ranks the tested rows by how likely the model says the value is, and counts how many of the top 10% have it. Next to
-it is how many a random 10% would have. For numbers, the value is a group of the saved model, such as *over 71.6*, and its limits decide which rows have it. The rounds cut the numbers
+it is how many a random 10% would have. For numbers, the value is a group of the saved model, such as *over 71.6*, and its limits decide which rows have it. A number that is exactly a limit belongs to the lower group. The rounds cut the numbers
 themselves, at slightly different points, so the ranking is a little less sharp. When a round has another number of groups, a group in the middle has no count.
 When many rows are equally likely, they share the places in the top 10%. A column that is *No better* has no counts, because its model ranks nothing.
 
@@ -92,7 +92,9 @@ The question is then whether the model predicts *what comes next*. It learns fro
 headline is about those: *On later months, it predicts 4 of 5 columns better than their overall frequencies.*
 
 - **Which date.** A column of dates in any table, written as `2024-01-31`, with or without a time. With several, name one with `--date`: only you know which one orders the
-  rows. `check.json` lists them all, with the split that each would give.
+  rows. `check.json` lists them all, with the split that each would give. Name the one that says when the things that you want to predict happened. If you want to predict flights
+  and their planes have the date of their registration, `--date planes.registered` would order the *flights* by the age of their plane: the test would no longer be on later
+  flights, and nothing would say so.
 - **A row without a date takes the date of the row it points to,** directly or through others: an item is from the day of its order. If it points to several, the latest counts.
 - **The periods** are whole months, if the first two thirds of them hold at least half of the rows. If not, they are weeks, and then days. The last third is the test. `--period` and
   `--test-periods` change this. It is decided by the dates alone.
@@ -107,7 +109,8 @@ headline is about those: *On later months, it predicts 4 of 5 columns better tha
 - **Random days come second.** The report also hides random days of all the months, in five rounds. They have similar days around them that the model has already seen, so they can look
   better than real use. A column that is better on random days and worse on later ones has probably changed.
 - **A table with no date that leads to none,** such as the planes, isn't tested on later rows. Its rows are used in every period: *We assume these values were known from the start.*
-  The report names its columns. If the table has another column of dates, it says that this may be wrong.
+  The report names its columns. If the table has another column of dates, it says what may be wrong: the model may have learned from later rows of it. The more important
+  question is whether you will know its values when you use the model. If not, leave its columns out.
 - **An empty date, or one that can't be read,** could be from any period. Such a row, and those that point to it, is neither learned from nor scored in the test, and the report counts them. The
   saved model still learns from it.
 - **An early row that points to a later one,** or to one without a readable date, isn't learned from either. If each flight points to the one before, a single empty date early on
@@ -239,6 +242,8 @@ many groups there are, the share of the tested rows in the largest one, and how 
 `label` is `better`, `worse`, `not-clear`, `no-better` or `untested`. `low` and `high` are `null` below 10 groups. `level` is the range's, in
 percent. `score` says which gain `label` is about: `given_all`, given everything else that is known. `parents` is the gain from the parents only, with `label_from_parents`, and `over_one_row` compares that
 with the one-row method. The three gains are missing when no row was tested. `picks` has, for each value, the top 10% of the rows, how many of those have it (`found`, or `null` for a group of numbers that the rounds don't have), and how many a random 10% would have.
+For numbers, a pick also has its `group`: the exact limits, more than `over` and not more than `up_to` (`null` where it is open), and `years` when they are shown without a comma. `value` is what the saved model calls it.
+`columns` and `arcs` are in the order of your columns. `report.md` shows them with the largest gain first, and those that weren't tested at the end.
 `reversed_order` says how many `of` the arcs still join the same two columns with the order reversed.
 `test_uses` is how often the test rows were used, `0` when nothing could be tested, or `null` when this use couldn't be counted.
 `passed_over` lists the lookup tables that didn't make the groups, such as `{"table": "Country", "rows": 3, "groups": null}`, and an arc from one of them or through one has it as `within`: the one with the fewest rows, if there are several.

@@ -11,7 +11,7 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from mebn_learning import cli, estimate, heldout, learndata
+from mebn_learning import cli, estimate, heldout, learndata, owndata
 from mebn_learning.core import Feature, Grounder, Skeleton, candidate_slots
 from mebn_learning.heldout import BETTER, NO_BETTER, NOT_CLEAR, UNTESTED, WORSE, Gain, Passed, Tables
 from mebn_learning.owndata import check_data
@@ -817,6 +817,8 @@ def report(columns: list[dict], dates=None, parents=None, left_out=0, through=("
         base |= {"learned_from": [80] * 5, "rows": 100, "groups": 100, "parents": gains, "over_one_row": gains}
         base |= {"given_all": c.get("given", gains), "read_by": [], "picks": []}
         base["arcs"] = [{"parent": p, "links": x, "own_gain": gains} for p, x in c.get("read", [["T.c9", []]])]
+        if c.get("rows") == 0:  # it has no scores then
+            base = {k: v for k, v in base.items() if k not in ("given_all", "parents", "over_one_row")}
         done["columns"].append(base | {k: v for k, v in c.items() if k not in ("low", "high", "read", "given")})
     halves = [
         {
@@ -1003,13 +1005,119 @@ def test_the_top_tenth_when_the_rounds_have_other_values_and_cut_points():
     assert middle.found == 1
 
 
+def rows_of(text: str, heading: str) -> list[str]:
+    """The first cells of the table under a heading of the report."""
+    table = [x for x in text.split(f"## {heading}")[1].split("\n## ")[0].splitlines() if x.startswith("| ")]
+    return [x.split(" | ")[0].removeprefix("| ") for x in table[1:]]
+
+
+def test_what_was_tested_comes_first_with_the_largest_gain_on_top():
+    """The order and the words that the designer gave in #3575."""
+
+    def gain(x: float) -> dict:
+        return {"mean": x, "low": x - 0.01, "high": x + 0.01}
+
+    untested = {"rows": 0, "groups": 0, "read": []}
+    pick = [{"value": "a", "rows": 10, "found": 5, "at_random": 1.0}]
+    columns = [
+        untested,
+        {"given": gain(-0.3)},
+        {"given": gain(0.1), "picks": pick},
+        {"given": gain(0.0), "read": []},  # no arc: No better
+        {"given": gain(0.4), "picks": pick, "read": [["T.c1", ["T.to"]]]},
+        untested,
+        {"given": gain(0.1), "read": [["T.c2", ["T.to"]]]},  # as good as T.c2, which comes before it
+    ]
+    parents = {"T.c0": "T.c1", "T.c1": "T.c2", "T.c4": "T.c1", "T.c6": "T.c2"}
+    r = report(columns, parents=parents)
+    assert [c["label"] for c in r["columns"]] == [UNTESTED, WORSE, BETTER, NO_BETTER, BETTER, UNTESTED, BETTER]
+    text = learndata.render(r)
+    order = ["T.c4", "T.c2", "T.c6", "T.c3", "T.c1", "T.c0", "T.c5"]
+    assert rows_of(text, "Each column, given everything") == order == rows_of(text, "Each column, from its parents")
+    assert rows_of(text, "Would it help you pick?") == ["T.c4", "T.c2"]
+    assert "The largest gain comes first. 2 columns weren't tested, and are at the end.\n\n| Column" in text
+    assert "| T.c0 | Not tested | – | no rows |" in text and "| T.c0 | Not tested | – | – |" in text
+    assert "2 arcs weren't tested, and are at the end.\n\n| Arc" in text
+    assert "| T.c1 → T.c0, over T.to | **Not tested**, because T.c0 wasn't | – |" in text
+    assert "| T.c2 → T.c1, over T.to | **Not tested**: only the saved model has it | – |" in text
+    children = [x.split(" → ")[1].split(",")[0] for x in rows_of(text, "The arcs of the saved model")]
+    assert children == ["T.c4", "T.c6", "T.c0", "T.c1"]  # the tested ones first
+    assert [c["column"] for c in r["columns"]] == [f"T.c{i}" for i in range(7)]  # report.json keeps the user's order
+    # One of them, and none
+    assert "1 column wasn't tested, and is at the end." in learndata.render(report([untested, {}]))
+    assert "at the end" not in learndata.render(report([{}, {}])) + learndata.render(report([untested, untested]))
+
+
+def test_arcs_that_help_come_first_then_the_unclear_ones_by_their_own_gain():
+    def arc(name: str, gain: float | None, helps: bool = False) -> dict:
+        own = None if gain is None else {"mean": gain}
+        return {"parent": name, "tested": gain is not None, "helps": helps, "own_gain": own}
+
+    arcs = [
+        arc("n1", None),
+        arc("u1", 0.1),
+        arc("h1", 0.2, True),
+        arc("n2", None),
+        arc("u2", 0.5),
+        arc("h2", 0.3, True),
+    ]
+    assert [a["parent"] for a in learndata.arcs_in_order(arcs)] == ["h2", "h1", "u2", "u1", "n1", "n2"]
+
+
+def test_a_zero_has_no_minus():
+    tiny = {"mean": -0.001, "low": -0.004, "high": 0.004}
+    assert learndata._range(tiny) == "0.00 (0.00 to 0.00)" and learndata._two(-0.006) == "-0.01"
+    random = {"rows": 9, "label": NOT_CLEAR, "given_all": tiny}
+    assert learndata._mean(random) == "0.00"
+
+
+def test_groups_of_numbers_are_in_words_in_the_report_and_exact_in_its_json(tmp_path):
+    rng = np.random.default_rng(0)
+    rows = [
+        {"id": i, "Kind": "xy"[i % 2], "Size": round(float(rng.normal(1000 * (i % 2), 300)), 2), "Year": 1980 + i % 40}
+        for i in range(300)
+    ]
+    source = write(tmp_path / "t", {"T": rows}, {"T": "id"}, [])
+    assert learndata.run(source, tmp_path / "run", runner=exported) == 0
+    text = (tmp_path / "run/report.md").read_text()
+    columns = {c["column"]: c for c in json.loads((tmp_path / "run/report.json").read_text())["columns"]}
+    low, middle, top = columns["T.Size"]["picks"]
+    cuts = json.loads((tmp_path / "run/check/data/groups.json").read_text())
+    a, b = cuts["T.Size"]["cuts"]
+    assert [p["group"] for p in (low, middle, top)] == [
+        {"over": None, "up_to": a},
+        {"over": a, "up_to": b},
+        {"over": b, "up_to": None},
+    ]
+    assert low["value"].startswith("(-inf, ")  # as the saved model calls it
+    names = owndata.group_names([a, b])
+    assert names[0].startswith("up to ") and all(f"| T.Size | {x} | " in text for x in names) and "inf" not in text
+    assert text.count("A number that is exactly a limit belongs to the lower group.") == 1
+    # Other tables in the same folder leave none of these limits behind, by either command
+    data = tmp_path / "check/data"
+    few = write(tmp_path / "few", {"T": [{"id": i, "Kind": "xy"[i % 2]} for i in range(40)]}, {"T": "id"}, [])
+    for command in ("check-data", "import"):
+        owndata.check_to_folder(source, tmp_path / "check")
+        assert (data / "groups.json").is_file()
+        assert cli.main([command, str(few), str(data.parent if command == "check-data" else data)]) == 0
+        assert not (data / "groups.json").exists()
+    assert cuts["T.Year"]["years"] is True and "group" not in columns["T.Kind"]["picks"][0]
+    # Years have no comma, as in check-data (#3561)
+    year = [
+        {"value": "v", "rows": 1, "found": 1, "at_random": 1.0, "group": g | {"years": True}}
+        for g in owndata.group_limits([1999.0, 2004.0])
+    ]
+    said = "\n".join(learndata._pick_table([{"column": "T.Year", "picks": year}]))
+    assert "| up to 1999 |" in said and "| 1999 to 2004 |" in said and "| over 2004 |" in said
+
+
 def test_an_arc_that_no_tested_model_had_is_marked():
     r = report(
         [{"read": [["T.c1", ["T.to"]]]}, {"read": [["T.c2", ["T.other"]]]}], parents={"T.c0": "T.c1", "T.c1": "T.c2"}
     )
     assert [a["tested"] for a in r["arcs"]] == [True, False]
     assert [a["helps"] for a in r["arcs"]] == [True, False] and r["arcs"][1]["own_gain"] is None
-    assert "| T.c2 → T.c1, over T.to | **Not tested**, no tested model had it | – |" in learndata.render(r)
+    assert "| T.c2 → T.c1, over T.to | **Not tested**: only the saved model has it | – |" in learndata.render(r)
     # No tested model read anything, but the saved one does: the label isn't "no better", which means no arc at all
     r = report([{"read": [], "low": 0.0}, {}], parents={"T.c0": "T.c1"})
     assert r["columns"][0]["label"] == NOT_CLEAR
@@ -1161,4 +1269,4 @@ def test_a_table_where_all_rows_are_linked_is_untested(tmp_path):
         "This model is untested: all the rows are linked to each other, so none can be hidden."
     )
     assert "at random" not in " ".join(r["says"]["notes"])  # none was hidden
-    assert "Untested" in (out / "report.md").read_text()
+    assert "| T.A | Not tested | – | no rows |" in (out / "report.md").read_text()
