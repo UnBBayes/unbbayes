@@ -4,6 +4,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
+import java.io.File;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
@@ -18,6 +19,8 @@ import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 
+import unbbayes.io.mebn.UbfIO;
+import unbbayes.prs.Edge;
 import unbbayes.prs.mebn.InputNode;
 import unbbayes.prs.mebn.MFrag;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
@@ -151,6 +154,63 @@ public class LpdCheckerTest {
 		String script = "if any st have ( HarmPotential = true ) [ Un = MIN(CARDINALITY(st); z) ] else [ Un = 1 ]";
 		assertTrue(LpdParserTest.compiles(danger(), script));
 		assertEquals(Code.UNDECLARED_VALUE, LpdChecker.check(script, danger(), NO_PLUGINS).get(0).getCode());
+	}
+
+	private static void warnings(String script, String... messages) throws Exception {
+		assertTrue("the compiler accepts\n" + script, LpdParserTest.compiles(danger(), script));
+		List<String> actual = new ArrayList<String>();
+		for (LpdDiagnostic d : LpdChecker.warnings(script, danger())) {
+			actual.add(d.getMessage());
+		}
+		assertEquals(script, Arrays.asList(messages), actual);
+	}
+
+	/** A misspelt state is a variable for the compiler, and the state gets another probability than the author wrote. */
+	@Test
+	public void aVariableThatNothingUsesIsAWarning() throws Exception {
+		String unused = " is not a state of 'DangerToSelf', so it is a variable, and nothing uses it. The states are: Hi, Low, Medium, Un.";
+		warnings("[ Un = .5, Hgih = .5 ]", "Line 1, column 12: 'Hgih'" + unused);
+		warnings("[ x = .5, Un = x, hi = 1 - x ]");
+		warnings("[ x = .5, y = x, Un = 1 ]", "Line 1, column 11: 'y'" + unused);
+		String nested = "if any st have ( HarmPotential = true ) [ Un = ";
+		warnings("[ x = .5, " + nested + "1 ] else [ Un = x ] ]");
+		warnings("[ x = .5, " + nested + "1 ] else [ x = 1, Un = x ] ]", "Line 1, column 3: 'x'" + unused);
+	}
+
+	@Test
+	public void anUnknownNameAfterAnyOrAllIsAWarning() throws Exception {
+		String unknown = " is not a variable of the MFrag, so it matches no parent that has arguments. The variables are: ";
+		String script = "if any st.zz have ( HarmPotential = true ) [ Un = 1 ] else if all z,zz have ( HarmPotential = true ) [ Un = 1 ] else [ Un = 1 ]";
+		List<LpdDiagnostic> found = LpdChecker.warnings(script, danger());
+		assertEquals("one for each name: " + found, 2, found.size());
+		assertTrue(found.get(0).getMessage(), found.get(0).getMessage().startsWith("Line 1, column 11: 'zz'" + unknown));
+		assertTrue(found.get(1).getMessage(), found.get(1).getMessage().startsWith("Line 1, column 67: 'z'" + unknown));
+		warnings(when("HarmPotential = true"));
+	}
+
+	/** A parent without arguments matches any name, so a made-up name is right there: an MFrag without variables has no other. */
+	@Test
+	public void anyNameMatchesAParentWithoutArguments() throws Exception {
+		ResidentNode node = UbfIO.getInstance().loadMebn(new File("../../examples/mebn/StarTrek/StarTrek.ubf")).getDomainResidentNode("DangerToSelf");
+		MFrag mfrag = node.getMFrag();
+		ResidentNode alert = new ResidentNode("Alert", mfrag);
+		alert.addPossibleValueLink(mfrag.getMultiEntityBayesianNetwork().getBooleanStatesEntityContainer().getTrueStateEntity());
+		alert.addPossibleValueLink(mfrag.getMultiEntityBayesianNetwork().getBooleanStatesEntityContainer().getFalseStateEntity());
+		(mfrag).addResidentNode(alert);
+		mfrag.addEdge(new Edge(alert, node));
+
+		String[] right = { "Alert = false", "~ ( Alert = false | Alert = true )" };
+		for (String condition : right) {
+			String script = "if any x have ( " + condition + " ) [ Un = 1 ] else [ Un = 1 ]";
+			assertTrue(script, LpdParserTest.compiles(node, script));
+			assertEquals(script, Collections.emptyList(), LpdChecker.warnings(script, node));
+		}
+		String[] wrong = { "HarmPotential = true", "Alert = false & ~ ( HarmPotential = true )" };
+		for (String condition : wrong) {
+			String script = "if any x have ( " + condition + " ) [ Un = 1 ] else [ Un = 1 ]";
+			assertTrue(script, LpdParserTest.compiles(node, script));
+			assertEquals(script, 1, LpdChecker.warnings(script, node).size());
+		}
 	}
 
 	/** In Turkish, the lowercase of "I" is not "i", so a state written in another case must not depend on the computer's language. */

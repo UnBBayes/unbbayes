@@ -278,6 +278,52 @@ depois. Consulte com menos entidades, acrescente evidências que reduzam os pais
 UnBBayes com `-Dunbbayes.mebn.maxTableCells=<células>` ou `-Dunbbayes.mebn.maxJunctionTreeCells=<células>` (0
 desliga a verificação).
 
+## 7. Encontre os erros de um script
+
+A tabela de probabilidades de um nó residente é um script, e **Compilar** o verifica. O MEBN 1.24.0 e os seguintes
+mostram todos os erros de uma vez; as versões anteriores param no primeiro. Volte ao modo de edição, clique duas vezes em
+**DangerToSelf(s, t)** na árvore da MTheory e clique em **Editar Tabela** (*Edit Table*), o botão com uma grade no
+painel do nó residente que se abre. No editor de script, troque o script por este e clique em **Compilar** (*Compile*):
+
+```text
+if any st have ( Operatorspecies = Klingon ) [
+  Un = 1 - Hgih,
+  Hi = .2
+] else [
+  Un = "a"
+]
+```
+
+![O editor de script com a mensagem "Erros no script: 3" e os três erros; Operatorspecies está selecionado no script](../assets/tutorials/mebn-script-pt/light/01-errors.png#only-light)
+![O editor de script com a mensagem "Erros no script: 3" e os três erros; Operatorspecies está selecionado no script](../assets/tutorials/mebn-script-pt/dark/01-errors.png#only-dark)
+
+O primeiro erro fica selecionado no script, e a lista diz onde está cada um:
+
+| Linha | Coluna | Erro |
+|---|---|---|
+| 1 | 18 | `Operatorspecies` não é pai do nó; a mensagem sugere `OperatorSpecies`. |
+| 2 | 12 | `Hgih` não tem valor: é `Hi` escrito errado. |
+| 5 | 8 | `"a"` é texto, e uma probabilidade é um número. |
+
+Um script também pode compilar e não dizer o que você queria. Compile este:
+
+```text
+[
+  Un = .5,
+  Hgih = .5
+]
+```
+
+![A mensagem "O script compila, com avisos: 1": Hgih não é um estado de DangerToSelf, então é uma variável, e nada a usa](../assets/tutorials/mebn-script-pt/light/02-warning.png#only-light)
+![A mensagem "O script compila, com avisos: 1": Hgih não é um estado de DangerToSelf, então é uma variável, e nada a usa](../assets/tutorials/mebn-script-pt/dark/02-warning.png#only-dark)
+
+Um nome que não é um estado é uma variável, então `Hi` não recebe o .5 que você escreveu para ele: os estados sem
+probabilidade (`Hi`, `Low` e `Medium`) o dividem em partes iguais. O aviso diz que nada usa `Hgih` e lista os estados.
+Também há um aviso para um nome depois de `any` ou `all` que não é uma variável da MFrag, quando a condição lê um pai com
+argumentos: esse nome não corresponde a nenhum deles.
+
+Clique em **OK** e depois em **Fechar** (*Exit*). **Compilar** não muda o modelo; só **Salvar** (*Save*) muda.
+
 ## Problemas conhecidos
 
 - [#666](https://github.com/UnBBayes/unbbayes/issues/666): Opções para MEBN lista os algoritmos de SSBN numa
