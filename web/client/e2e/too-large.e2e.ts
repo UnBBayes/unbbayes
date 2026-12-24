@@ -3,6 +3,14 @@
 import { expect, test, type Page } from '@playwright/test';
 import { openFile, waitForEditor } from './helpers';
 
+/** Waits until the server has this many nodes. The page shows an edit before the server has it, and a reload loses it then. */
+async function saved(page: Page, count: number) {
+  const id = new URL(page.url()).searchParams.get('network')!;
+  await expect
+    .poll(async () => (await (await page.request.get(`/api/networks/${encodeURIComponent(id)}/export?format=net`)).text()).match(/^\s*node /gm)?.length ?? 0, { timeout: 30_000 })
+    .toBe(count);
+}
+
 const nodes = (page: Page, count: number) => expect(page.getByRole('contentinfo')).toContainText(`${count} node${count === 1 ? '' : 's'} `, { timeout: 30_000 });
 
 test('deleting all of Pathfinder asks first, and the edits after it are saved', async ({ page }) => {
@@ -23,6 +31,7 @@ test('deleting all of Pathfinder asks first, and the edits after it are saved', 
   await expect(page.getByRole('button', { name: 'Undo', exact: true })).toBeDisabled();
   await page.locator('.react-flow__pane').dblclick({ position: { x: 300, y: 300 } });
   await nodes(page, 1);
+  await saved(page, 1);
   await page.reload();
   await waitForEditor(page);
   await nodes(page, 1);
@@ -82,6 +91,7 @@ test('an undo that the server closes the connection on is said once, and the nex
   expect(room).toBeGreaterThanOrEqual(reach);
   await notice.getByRole('button').click();
   await expect(notice).toHaveCount(0);
+  await saved(page, 1);
   await page.reload();
   await waitForEditor(page);
   await nodes(page, 1);
