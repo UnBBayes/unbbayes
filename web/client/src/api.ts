@@ -1,6 +1,6 @@
 // The service's REST API (web/server): /api/info, and creating, importing and exporting networks
 // (unbbayes.web.rest.NetworkController, #750; used by slice 7 of #764, issue #800).
-import type { GuestLimit } from './account/account';
+import { START_PAGE, type GuestLimit } from './account/account';
 import { recentNetworks, rememberNetwork } from './home/recent';
 
 /** What GET /api/info answers. */
@@ -269,6 +269,11 @@ export function exportUrl(networkId: string, format: ExportFormat): string {
 /** The start page: this page without its ?network= parameter (#1256). */
 export function homeUrl(): string {
   return location.pathname;
+}
+
+/** The editor's page for a network just opened from the gallery: `opened` makes it show the model's credit (#1800). */
+export function openedUrl(networkId: string, model: string | null): string {
+  return `${START_PAGE}${editorUrl(networkId)}${model ? `&opened=${encodeURIComponent(model)}` : ''}`;
 }
 
 export function editorUrl(networkId: string): string {

@@ -77,6 +77,13 @@ files: []
 hosts:
   - host: unbbayes-web.goatcounter.com
     purpose: visit counting, hosted copy only; one image request per page load, fixed path, never a network id, name or content
+  # Only when a visitor opens a file from there (#1800). Their browser asks for it itself, without cookies or a referrer; as with
+  # any download, that site sees the visitor's address (IP). Our server takes no part.
+  - host: www.bnlearn.com
+    purpose: the file of a gallery model that we only link to, after the visitor chooses Open model
+    conditional: true
+  # A visitor may also type any address under "From the gallery or a URL", and their browser then asks that site in the same
+  # way. That is not listed as a host: a "*" here would make the check accept every host.
 subjects:
   - GoatCounter
   - visit counting

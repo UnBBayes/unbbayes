@@ -23,6 +23,8 @@ import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } fr
 
 import { IMPORT_EXTENSIONS, exportUrl, homeUrl, ownerToken, restoreNetwork } from '../api';
 import { rememberNetwork } from '../home/recent';
+import { GalleryDialog } from '../gallery/GalleryDialog';
+import { openedUrl } from '../api';
 import { defaultStartDeps, hasFiles, startFromFile, startNew, type StartDeps } from './startActions';
 import { layoutNetwork, type Layouter } from '../layout/runLayout';
 import type { Messages } from '../i18n';
@@ -154,6 +156,7 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
   // the network's name is edited in place in the top bar (#1262); F2, the palette and a click start it
   const [renaming, setRenaming] = useState(false);
   const [dropping, setDropping] = useState(false);
+  const [gallery, setGallery] = useState(false);
   const startDeps = useMemo<StartDeps>(() => ({ ...defaultStartDeps, refused, ...start }), [start, refused]);
   const newNetwork = useCallback(() => {
     void startNew(messages, startDeps).then((problem) => problem && setNotice(problem));
@@ -780,6 +783,7 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
     add('rename-network', messages.renameNetwork, () => setRenaming(true), 'F2', canRename);
     add('new-network', messages.newNetwork, newNetwork);
     add('open-file', messages.openFile, () => filePicker.current?.click());
+    add('open-gallery', messages.gallery.open, () => setGallery(true));
     add('layout', messages.autoLayout, () => void autoLayout(), 'L', editing && doc.nodes.length > 0);
     for (const a of [...ALIGNMENTS, ...DISTRIBUTIONS]) {
       add(`arrange-${a}`, arrangeLabels[a], () => arrangeSelection(a), undefined, editing && selected.length >= minimumFor(a));
@@ -866,6 +870,14 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
           }
         }}
       />
+      {gallery && (
+        <GalleryDialog
+          messages={messages}
+          fetcher={startDeps.fetcher}
+          onClose={() => setGallery(false)}
+          onOpened={(id, model) => location.assign(openedUrl(id, model?.id ?? null))}
+        />
+      )}
       <TopBar
         messages={messages}
         homeHref={homeUrl()}
@@ -875,6 +887,7 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
         fileItems={[
           { label: messages.newNetwork, onSelect: newNetwork },
           { label: messages.openFile, onSelect: () => filePicker.current?.click() },
+          { label: messages.gallery.open, onSelect: () => setGallery(true) },
         ]}
         onShortcuts={() => setShortcuts(true)}
         title={doc?.name ?? messages.title}

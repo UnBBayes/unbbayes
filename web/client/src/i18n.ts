@@ -1,6 +1,7 @@
 // User-visible strings in English and Portuguese (AGENTS.md rule 7). Every UI text goes here.
 
 import { accountMessages, type AccountMessages } from './account/messages';
+import { galleryMessages, type GalleryMessages } from './gallery/messages';
 
 export type Locale = 'en' | 'pt';
 
@@ -8,6 +9,8 @@ export type Locale = 'en' | 'pt';
 export interface Messages {
   /** The sign-in screens and the account page (#1347). */
   account: AccountMessages;
+  /** From the gallery or a URL (#1800). */
+  gallery: GalleryMessages;
   title: string;
   subtitle: string;
   checking: string;
@@ -458,6 +461,7 @@ function formatProbability(p: number, locale: Locale): string {
 const messages: Record<Locale, Messages> = {
   en: {
     account: accountMessages.en,
+    gallery: galleryMessages.en,
     title: 'UnBBayes',
     subtitle: 'Bayesian networks in the browser',
     checking: 'Connecting to the service…',
@@ -876,6 +880,7 @@ const messages: Record<Locale, Messages> = {
   },
   pt: {
     account: accountMessages.pt,
+    gallery: galleryMessages.pt,
     title: 'UnBBayes',
     subtitle: 'Redes bayesianas no navegador',
     checking: 'Conectando ao serviço…',
