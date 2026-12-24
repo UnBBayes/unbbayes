@@ -1,5 +1,6 @@
 package unbbayes.io.mebn.owlapi;
 
+import java.io.File;
 import java.text.MessageFormat;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -25,6 +26,7 @@ import unbbayes.prs.mebn.entity.Entity;
 import unbbayes.prs.mebn.entity.ObjectEntity;
 import unbbayes.prs.mebn.entity.ObjectEntityInstance;
 import unbbayes.prs.mebn.entity.StateLink;
+import unbbayes.prs.mebn.extension.IMEBNPluginNode;
 import unbbayes.util.ResourceController;
 
 /**
@@ -37,6 +39,9 @@ public final class Conditions {
 
 	static final String NOT_SAVED = "ConditionsNotSaved";
 	static final String NOT_CHECKED = "ConditionsNotChecked";
+	static final String OLD_FILE = "OldFileAsItWas";
+	static final String REPAIR = "RepairConditions";
+	static final String KEPT_BY_UBF = "ConditionsKeptByUbf";
 	static final String LINE = "ConditionLine";
 	static final String MORE = "MoreConditions";
 
@@ -55,9 +60,10 @@ public final class Conditions {
 	 *
 	 * @param model   the model to save
 	 * @param written the model read from that ontology
+	 * @param file    where the model would go; the message speaks of the old file only if there is one
 	 * @throws IOMebnException if any condition isn't the same; it names the context node and the MFrag of each
 	 */
-	static void checkKept(MultiEntityBayesianNetwork model, MultiEntityBayesianNetwork written) throws IOMebnException {
+	static void checkKept(MultiEntityBayesianNetwork model, MultiEntityBayesianNetwork written, File file) throws IOMebnException {
 		Map<String, String> contents = new HashMap<String, String>();
 		for (MFrag mFrag : written.getDomainMFragList()) {
 			for (ContextNode context : mFrag.getContextNodeList()) {
@@ -83,17 +89,51 @@ public final class Conditions {
 			if (lost.size() > LONGEST_LIST) {
 				lines.append('\n').append(MessageFormat.format(word(MORE), lost.size() - LONGEST_LIST));
 			}
-			throw new IOMebnException(MessageFormat.format(word(NOT_SAVED), lines));
+			throw new IOMebnException(MessageFormat.format(word(NOT_SAVED), lines) + "\n\n" + oldFile(file) + word(REPAIR)
+					+ (isKeptByUbf(model) ? " " + word(KEPT_BY_UBF) : ""));
 		}
 	}
 
 	/** @return what to say when the ontology made for a save can't be read again */
-	static IOMebnException notChecked(RuntimeException e) {
+	static IOMebnException notChecked(RuntimeException e, File file) {
 		Throwable cause = e;
 		while (cause.getCause() != null) {
 			cause = cause.getCause();
 		}
-		return new IOMebnException(MessageFormat.format(word(NOT_CHECKED), cause), e);
+		return new IOMebnException((MessageFormat.format(word(NOT_CHECKED), cause) + " " + oldFile(file)).trim(), e);
+	}
+
+	/** @return that the old file is as it was, and a space; nothing if there is no old file */
+	private static String oldFile(File file) {
+		return file != null && file.exists() ? word(OLD_FILE) + " " : "";
+	}
+
+	/**
+	 * @return whether UnBBayes' own .ubf format keeps the conditions of this model. MEBN 1.24.0 and newer write them all; an older
+	 *         one loses them too. That format doesn't know the nodes of other plug-ins, such as the decisions of MEDG: a model
+	 *         with them would lose more than a condition
+	 */
+	private static boolean isKeptByUbf(MultiEntityBayesianNetwork model) {
+		try {
+			NodeFormulaTree.class.getMethod("isComplete"); // it came with that change (#3545)
+		} catch (NoSuchMethodException e) {
+			return false;
+		}
+		for (MFrag mFrag : model.getDomainMFragList()) {
+			for (ResidentNode node : mFrag.getResidentNodeList()) {
+				if (node instanceof IMEBNPluginNode) {
+					return false;
+				}
+			}
+			for (ContextNode context : mFrag.getContextNodeList()) {
+				NodeFormulaTree formula = context.getFormulaTree();
+				Object value = formula == null ? null : formula.getNodeVariable();
+				if (value != null && formula.getTypeNode() == EnumType.OPERAND && !(value instanceof ResidentNodePointer)) {
+					return false; // only a variable or a state isn't a condition, and that format refuses it too
+				}
+			}
+		}
+		return true;
 	}
 
 	/** @return whether any context node has a condition, or a part of one */
