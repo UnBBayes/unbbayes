@@ -307,6 +307,7 @@ public class GuiResources_pt extends ListResourceBundle {
         {"exampleNoneText","Esta cópia do UnBBayes veio sem a pasta de exemplos. A galeria tem modelos para baixar."},
         {"replaceFileTitle","Substituir arquivo?"},
         {"replaceFileMessage","{0} já existe. Deseja substituir?"},
+        {"replaceFilesMessage","Estes arquivos já existem:\n{0}\nDeseja substituí-los?"},
         {"replaceFileYes","Substituir"},
         {"replaceFileNo","Cancelar"},
         {"closeQuestionTitle","Salvar as mudanças?"},
@@ -761,6 +762,12 @@ public class GuiResources_pt extends ListResourceBundle {
 		// the status line of the new editors (#2876)
 		{"statusLineWarnings", "{0,choice,1#1 aviso|1<{0} avisos}"},
 		{"statusLineWarningsToolTip", "Mostrar os avisos"},
+
+		// the tabs of the new windows (#2981)
+		{"textTabsMore", "Mais abas"},
+		{"sidePanelClose", "Fechar"},
+		{"columnsListWidth", "Largura da lista"},
+		{"columnsPanelWidth", "Largura do painel"},
 
 		// o painel de limites sob a árvore de evidências (#2589): respostas em intervalo a partir dos intervalos das tabelas
 		{"boundsTitle", "Limites pelos intervalos das tabelas"},

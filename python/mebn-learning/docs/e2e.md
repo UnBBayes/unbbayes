@@ -37,7 +37,7 @@ The run folder is the one [comparison-report.md](comparison-report.md) describes
 
 ## The same seed gives the same files
 
-Every file in the run folder except `cost.json` and `logs/` is determined by the MTheory, the population, the seed and
+Every file in the run folder except `cost.json`, `events.jsonl` and `logs/` is determined by the MTheory, the population, the seed and
 the options. Nothing else goes into them: no time, date, path, host or memory. A second run with the same inputs writes
 the same bytes, and `report.json` names the sha256 of each input. The times and peak memory of each step are in `cost.json` (the peaks are `null` on Windows, which has no `resource` module). The sampler's
 own record of time and heap moves there from `data/`, because `data/` is hashed into the report.
@@ -56,6 +56,7 @@ own record of time and heap moves there from `data/`, because `data/` is hashed 
 | `--max-queries` | 10 | at most this many questions (each starts two JVMs) |
 | `--max-cells`, `--timeout-ms` | none | limits on each question |
 | `--classpath`, `--java` | as `export` | the Java side |
+| `--progress json` | `none` | also write the progress events to standard error ([events.md](events.md)); they are always saved in `events.jsonl` |
 
 ## What the files say
 
@@ -81,9 +82,10 @@ own record of time and heap moves there from `data/`, because `data/` is hashed 
 | code | when |
 |---|---|
 | 0 | the report was written, whatever it found; a question that fails is data in the report |
-| 2 | an input is missing or unreadable, the output folder is not empty, or there is no Java side |
-| 3 | the run folder could not be written |
+| 2 | an input is missing or unreadable, the output folder is not empty, there is no Java side, or no Java that starts |
+| 3 | a file of the run could not be written, or read back |
 | 4 | a step failed: the message names the step and its log, with the log's last lines |
+| 130 | the run was cancelled (Ctrl+C); the run folder keeps what was finished |
 
 On success it prints one line to standard output, and errors go to standard error. The arcs counted are the original's; a question failed when either model answered with an error:
 

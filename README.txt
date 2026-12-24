@@ -58,6 +58,10 @@ python3 tools/release/set_versions.py tools/release/versions.txt --check-poms
 section, even one that only says it was released with this core version (#2319, docs/design/versioning.md
 section 4). The Build workflow checks it on release/** branches and tags; to run it by hand:
 python3 tools/release/set_versions.py tools/release/versions.txt --check-shipped-notes
+2e. Before the tag, main must have the release branch's final RELEASE.txt sections: once the tag exists, --check-frozen
+fails on every change into main until they are equal (#3112). Compare the two, as they are on GitHub, and put any
+difference on main in a pull request (CI lets one through that makes the section exactly the branch's):
+python3 tools/release/set_versions.py tools/release/versions.txt --compare-notes release/<version>
 3. Change the unbbayes.properties file to the correct version
 3b. A final release depends only on released versions: no -SNAPSHOT in the poms, the plug-in versions or
 the jars it bundles (docs/design/versioning.md section 8). Build it with the release profile, which runs

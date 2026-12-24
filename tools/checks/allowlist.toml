@@ -58,3 +58,14 @@ files = [
 # REVIEW files written before the release-kit rule (Rommel, 2026-12-12).
 files = [
 ]
+
+[security_manager]
+# Files that may name Java's SecurityManager or a setting that installs one (#1437).
+files = [
+  # JPF's class loader, patched: doPrivileged only runs the code it is given on Java 24+. Goes with #1434.
+  "src/main/java/org/java/plugin/standard/StandardPluginClassLoader.java",
+  # Watches for host look-ups with a security manager, and skips on Java 24+, where there is none.
+  "src/test/java/unbbayes/util/StartupHostLookupTest.java",
+  # Makes sure that we never give Felix the setting that installs one.
+  "modules/unbbayes.gui.mebn.ontology.protege/src/test/java/unbbayes/prs/mebn/ontology/protege/ProtegeBundleLauncherNewerJavaTest.java",
+]

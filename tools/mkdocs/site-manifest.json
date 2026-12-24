@@ -27,7 +27,7 @@
     },
     {
       "name": "plugins",
-      "tag": "plugins-v4.49.0-p2",
+      "tag": "plugins-v4.50.0-p3",
       "tag_prefix": "plugins-v",
       "pages": [
         "docs/tutorials/prm*.md",
@@ -37,13 +37,13 @@
         "docs/tutorials/umpst*.md",
         "docs/tutorials/data-mining*.md",
         "docs/tutorials/medg*.md",
-        "docs/pt/prm.md",
-        "docs/pt/mln.md",
-        "docs/pt/sbn.md",
-        "docs/pt/metafora.md",
-        "docs/pt/umpst.md",
-        "docs/pt/mineracao-de-dados.md",
-        "docs/pt/medg.md",
+        "docs/pt/prm*.md",
+        "docs/pt/mln*.md",
+        "docs/pt/sbn*.md",
+        "docs/pt/metafora*.md",
+        "docs/pt/umpst*.md",
+        "docs/pt/mineracao-de-dados*.md",
+        "docs/pt/medg*.md",
         "docs/pt/primeiro-plugin.md"
       ]
     },

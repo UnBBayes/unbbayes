@@ -44,6 +44,13 @@ preprocessing; see [docs/loaders.md](docs/loaders.md). Nothing is downloaded:
 uv run mebn-learning import tests/fixtures/uw-cse-like /tmp/uw-data
 ```
 
+**For your own tables, start with `check-data`.** It lists every empty or unmatched key, empty value and unreadable file at once, applies your
+choices and never changes your files; see [docs/own-data.md](docs/own-data.md):
+
+```bash
+uv run mebn-learning check-data my-tables /tmp/run
+```
+
 ```bash
 uv run mebn-learning datasets
 ```
@@ -64,7 +71,7 @@ attribute) and queries asked of both models on the sampled population only, thro
 
 `mebn-learning e2e --mtheory X.ubf --population P.json --seed S --out DIR` (0.2.0) runs the whole cycle in one command, with no window: it
 samples tables from an MTheory, then imports, learns, exports a UBF the GUI opens, and writes the comparison report. The same seed gives the same
-files. See [docs/e2e.md](docs/e2e.md).
+files. See [docs/e2e.md](docs/e2e.md), and [docs/events.md](docs/events.md) for a program that follows the run.
 
 ## What `learn` writes
 
