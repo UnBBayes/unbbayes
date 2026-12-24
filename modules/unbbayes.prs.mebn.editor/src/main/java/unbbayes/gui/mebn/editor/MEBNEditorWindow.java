@@ -12,6 +12,7 @@ import unbbayes.gui.NetworkWindow;
 import unbbayes.gui.GraphPane;
 import unbbayes.gui.EditableCanvasWindow;
 import unbbayes.gui.UnBBayesFrame;
+import unbbayes.gui.mebn.IncompleteConditionsMessage;
 import unbbayes.gui.mebn.MEBNNetworkWindow;
 import unbbayes.io.BaseIO;
 import unbbayes.io.mebn.UbfIO;
@@ -190,6 +191,7 @@ public class MEBNEditorWindow extends UnBBayesModule implements EditableCanvasWi
 		window.setFile(file);
 		window.editor.sayOpened(file.getName());
 		dispose();
+		IncompleteConditionsMessage.showFor(window, (MultiEntityBayesianNetwork) graph);
 		return window;
 	}
 

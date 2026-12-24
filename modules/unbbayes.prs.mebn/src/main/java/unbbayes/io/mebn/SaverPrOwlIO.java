@@ -9,6 +9,7 @@ import java.util.HashSet;
 import java.text.MessageFormat;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.ResourceBundle;
 
 import javax.swing.tree.DefaultMutableTreeNode;
@@ -69,6 +70,8 @@ public class SaverPrOwlIO extends PROWLModelUser{
 	private HashMap<Entity, OWLIndividual> mapCategoricalStates = new HashMap<Entity, OWLIndividual>();
 	private HashMap<ObjectEntity, OWLNamedClass> mapObjectEntityClasses = new HashMap<ObjectEntity, OWLNamedClass>(); 
 	private HashMap<BooleanStateEntity, OWLIndividual> mapBooleanStatesEntity = new HashMap<BooleanStateEntity, OWLIndividual>(); 
+	/** The entities' instances that were written, by name. */
+	private final Map<String, OWLIndividual> mapEntityInstances = new HashMap<String, OWLIndividual>();
 	
 	private HashMap<MFrag, OWLIndividual> mapMFrag = new HashMap<MFrag, OWLIndividual>(); 
 	private HashMap<OrdinaryVariable, OWLIndividual> mapOrdinaryVariable = new HashMap<OrdinaryVariable, OWLIndividual>();
@@ -140,6 +143,9 @@ public class SaverPrOwlIO extends PROWLModelUser{
 		Debug.println("-> MTheory load sucess ");
 		saveDomainResidentNodes(); 
 		Debug.println("-> Domain Resident Nodes load sucess ");		
+		
+		saveEntityIndividuals(); // before the context nodes, whose formulas can name them
+		Debug.println("-> Entity Individuals load sucess ");		
 		try {
 			saveContextNode(); 
 		} finally {
@@ -148,8 +154,6 @@ public class SaverPrOwlIO extends PROWLModelUser{
 		Debug.println("-> Context Node load sucess ");		
 		saveGenerativeInputNode(); 
 		Debug.println("-> Generative Input Node load sucess ");		
-		saveEntityIndividuals();
-		Debug.println("-> Entity Individuals load sucess ");		
 		
 		/* saving */
 		
@@ -166,9 +170,10 @@ public class SaverPrOwlIO extends PROWLModelUser{
 	
 	/**
 	 * A formula can name a node or a variable that was deleted, and PR-OWL has no way to write that. The user gets the context
-	 * node to repair (#3242); before, the message was "null value".
+	 * node to repair (#3242); before, the message was "null value". The same goes for a part that PR-OWL can't write (#3545);
+	 * before, it was left out, and the condition said something else when the model was opened again.
 	 */
-	private void checkFormulas() throws DeletedNodeInFormulaException {
+	private void checkFormulas() throws ConditionNotSavedException {
 		Set<Object> inModel = new HashSet<Object>();
 		for (MFrag mFrag : mebn.getDomainMFragList()) {
 			inModel.addAll(mFrag.getResidentNodeList());
@@ -178,21 +183,88 @@ public class SaverPrOwlIO extends PROWLModelUser{
 			for (ContextNode contextNode : mFrag.getContextNodeList()) {
 				String deleted = findDeleted(contextNode.getFormulaTree(), inModel);
 				if (deleted != null) {
-					throw new DeletedNodeInFormulaException(MessageFormat.format(resource.getString("DeletedNodeInFormula"),
+					throw new ConditionNotSavedException(MessageFormat.format(resource.getString("DeletedNodeInFormula"),
 							mFrag.getName(), contextNode.getName(), deleted));
+				}
+				NodeFormulaTree unknown = contextNode.getFormulaTree() == null ? null : findUnknown(contextNode.getFormulaTree(), true);
+				if (unknown != null) {
+					throw new ConditionNotSavedException(MessageFormat.format(resource.getString("ConditionNotWritten"),
+							mFrag.getName(), contextNode.getName(), unknown.getName()));
 				}
 			}
 		}
 	}
 
 	/** @return the name of a resident node or ordinary variable of the formula that isn't in the model, or null */
-	private static String findDeleted(NodeFormulaTree formula, Set<Object> inModel) {
+	private String findDeleted(NodeFormulaTree formula, Set<Object> inModel) {
 		if (formula == null) {
 			return null;
 		}
 		for (Node node : formula.getNamedNodes()) {
 			if (!inModel.contains(node)) {
 				return node.getName();
+			}
+		}
+		return findDeletedEntity(formula);
+	}
+
+	/** @return the name of a state or an entity's instance of the formula that isn't in the model, or null */
+	private String findDeletedEntity(NodeFormulaTree formula) {
+		Entity entity = formula.getEntity();
+		if (entity instanceof ObjectEntityInstance && !isInstanceInModel(entity.getName())
+				|| entity instanceof CategoricalStateEntity
+						&& !mebn.getCategoricalStatesEntityContainer().getListEntity().contains(entity)) {
+			return entity.getName();
+		}
+		for (NodeFormulaTree child : formula.getChildren()) {
+			String deleted = findDeletedEntity(child);
+			if (deleted != null) {
+				return deleted;
+			}
+		}
+		return null;
+	}
+
+	/** Goes by the entities' lists, which are what is written. */
+	private boolean isInstanceInModel(String name) {
+		for (ObjectEntity entity : mebn.getObjectEntityContainer().getListEntity()) {
+			for (ObjectEntityInstance instance : entity.getInstanceList()) {
+				if (instance.getName().equals(name)) {
+					return true;
+				}
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * @param whole whether this is the whole condition: PR-OWL writes that as a node or an operator, never as a variable or a state
+	 * @return the first part of the formula that the file can't have; null when there is none. A place that is still empty is no
+	 *         such part: it comes back empty
+	 */
+	private static NodeFormulaTree findUnknown(NodeFormulaTree part, boolean whole) {
+		boolean known;
+		switch (part.getTypeNode()) {
+		case SIMPLE_OPERATOR:
+		case QUANTIFIER_OPERATOR:
+			known = part.getNodeVariable() instanceof BuiltInRV;
+			break;
+		case OPERAND:
+			Entity entity = part.getEntity();
+			known = part.getNodeVariable() == null || part.getNodeVariable() instanceof ResidentNodePointer
+					|| !whole && (part.getVariable() != null || entity instanceof BooleanStateEntity
+							|| entity instanceof CategoricalStateEntity || entity instanceof ObjectEntityInstance);
+			break;
+		default:
+			known = true;
+		}
+		if (!known) {
+			return part;
+		}
+		for (NodeFormulaTree child : part.getChildren()) {
+			NodeFormulaTree unknown = findUnknown(child, false);
+			if (unknown != null) {
+				return unknown;
 			}
 		}
 		return null;
@@ -1072,83 +1144,11 @@ public class SaverPrOwlIO extends PROWLModelUser{
     			OWLIndividual builtInIndividual = mapBuiltInOwlIndividual.get(((BuiltInRV)(formulaNode.getNodeVariable())).getName()); 
     			contextNodeIndividual.setPropertyValue(isContextInstanceOf, builtInIndividual); 	
     			
-    			//Step 2: Arguments
-    			List<NodeFormulaTree> childrenList = formulaNode.getChildren(); 
-    			
-    			/* 
-    			 * Number of the argument in the list of arguments. 
-    			 * In the Pr-Owl the first argument have the number 1. 
-    			 */
+    			//Step 2: Arguments. In the Pr-Owl the first argument have the number 1.
     			int argNumber = 0; 
-    			
-    			for(NodeFormulaTree child: childrenList){
-    				
-    				/*
-    				 * One argument of a context node can be of the types: 
-    				 * - Ordinary Variable
-    				 * - Node (Domain Resident Node)
-    				 * - Entity
-    				 * - Exemplar
-    				 */
+    			for(NodeFormulaTree child: argumentsOf(formulaNode)){
     				argNumber++; 					
-    				if(child.getTypeNode() == EnumType.OPERAND){
-    					
-    					switch(child.getSubTypeNode()){
-    					
-    					case NOTHING:
-    						saveEmptySimpleArgRelationship(contextNodeIndividual, contextNode.getName(), argNumber );
-    						break; 
-    						
-    					case OVARIABLE: 
-    						saveSimpleArgRelationship((OrdinaryVariable)(child.getNodeVariable()), contextNodeIndividual, contextNode.getName(), argNumber ); 
-    						break; 
-    						
-    					case NODE: 
-    						if(child.getNodeVariable() instanceof ResidentNodePointer){
-    							saveResidentNodeArgRelationship((ResidentNodePointer)child.getNodeVariable(), contextNodeIndividual, contextNode, argNumber );
-    						}
-    						else{
-    							//TODO other cases? 
-    						}
-    						break; 
-    						
-    					case ENTITY:
-    						if(child.getNodeVariable() instanceof CategoricalStateEntity){
-    							saveCategoricalStateArgRelationship((CategoricalStateEntity)child.getNodeVariable(), contextNodeIndividual, contextNode.getName(), argNumber); 
-    						}
-    						else{
-    							if(child.getNodeVariable() instanceof BooleanStateEntity){
-        							saveBooleanArgRelationship((BooleanStateEntity)child.getNodeVariable(), contextNodeIndividual, contextNode.getName(), argNumber); 
-        						}
-    							else{
-    								//TODO algum outro caso possivel? 
-    							}
-    						}
-    						break; 
-    						
-    					default: 
-    						saveEmptySimpleArgRelationship(contextNodeIndividual, contextNode.getName(), argNumber );
-    					break; 
-    					
-    					}
-    					
-    				}
-    				else{
-    					if(child.getTypeNode() == EnumType.SIMPLE_OPERATOR) {
-    						saveBuiltInArgRelationship(contextNodeIndividual, contextNode, argNumber, child );
-    						
-    					}
-    					else{
-    						if(child.getTypeNode() == EnumType.QUANTIFIER_OPERATOR){
-    							saveBuiltInArgRelationship(contextNodeIndividual, contextNode, argNumber, child );
-    						}
-    						else{
-    							//TODO avaliar outros casos... 
-    							saveEmptySimpleArgRelationship(contextNodeIndividual, contextNode.getName(), argNumber );
-    						}
-    					}
-    				}
-    				
+    				saveOperand(child, contextNodeIndividual, contextNode, argNumber);
     			}
     			
     		}
@@ -1185,6 +1185,65 @@ public class SaverPrOwlIO extends PROWLModelUser{
     	}
     }
     
+    /**
+     * The arguments of an operator, in the order in which the file has them. The variables that a quantifier binds come first, one
+     * argument for each, and its formula is the last one (#3545): &#8704;(s, st) F has the arguments s, st and F. A quantifier
+     * without variables gets one empty argument for them, as in the files of earlier versions.
+     */
+    private static List<NodeFormulaTree> argumentsOf(NodeFormulaTree operator) {
+    	if (operator.getTypeNode() != EnumType.QUANTIFIER_OPERATOR) {
+    		return operator.getChildren();
+    	}
+    	List<NodeFormulaTree> arguments = new ArrayList<NodeFormulaTree>();
+    	NodeFormulaTree empty = new NodeFormulaTree("", EnumType.OPERAND, EnumSubType.NOTHING, null);
+    	NodeFormulaTree formula = empty;
+    	for (NodeFormulaTree child : operator.getChildren()) {
+    		if (child.getTypeNode() == EnumType.VARIABLE_SEQUENCE) {
+    			arguments.addAll(child.getChildren());
+    		} else {
+    			formula = child;
+    		}
+    	}
+    	if (arguments.isEmpty()) {
+    		arguments.add(empty);
+    	}
+    	arguments.add(formula);
+    	return arguments;
+    }
+
+    /** Saves one argument of an operator: a formula, a node, a variable, a state or an entity's instance; or a place still empty. */
+    private void saveOperand(NodeFormulaTree operand, OWLIndividual individual, ContextNode contextNode, int argNumber) {
+    	if (operand.getTypeNode() == EnumType.SIMPLE_OPERATOR || operand.getTypeNode() == EnumType.QUANTIFIER_OPERATOR) {
+    		saveBuiltInArgRelationship(individual, contextNode, argNumber, operand);
+    	} else if (operand.getVariable() != null) {
+    		saveSimpleArgRelationship(operand.getVariable(), individual, contextNode.getName(), argNumber);
+    	} else if (operand.getNodeVariable() instanceof ResidentNodePointer) {
+    		saveResidentNodeArgRelationship((ResidentNodePointer) operand.getNodeVariable(), individual, contextNode, argNumber);
+    	} else if (operand.getEntity() instanceof CategoricalStateEntity && operand.getEntity().getName().equals("absurd")) {
+    		// saveCategoricalStates leaves this one to the boolean states
+    		saveBooleanArgRelationship(mebn.getBooleanStatesEntityContainer().getAbsurdStateEntity(), individual, contextNode.getName(), argNumber);
+    	} else if (operand.getEntity() instanceof CategoricalStateEntity) {
+    		saveCategoricalStateArgRelationship((CategoricalStateEntity) operand.getEntity(), individual, contextNode.getName(), argNumber);
+    	} else if (operand.getEntity() instanceof BooleanStateEntity) {
+    		saveBooleanArgRelationship((BooleanStateEntity) operand.getEntity(), individual, contextNode.getName(), argNumber);
+    	} else if (operand.getEntity() instanceof ObjectEntityInstance) {
+    		saveEntityInstanceArgRelationship((ObjectEntityInstance) operand.getEntity(), individual, contextNode.getName(), argNumber);
+    	} else {
+    		saveEmptySimpleArgRelationship(individual, contextNode.getName(), argNumber); // checkFormulas let only empty ones pass
+    	}
+    }
+
+    /**
+     * Saves an entity's instance, such as the ST0 of s = ST0, as an argument of a context node (#3545). The individual is the one
+     * that {@link #saveEntityIndividuals()} wrote.
+     */
+    protected void saveEntityInstanceArgRelationship(ObjectEntityInstance argument, OWLIndividual individual, String name, int argNumber) {
+    	OWLIndividual argumentIndividual = owlModel.getOWLNamedClass(ARGUMENT_RELATIONSHIP)
+    			.createOWLIndividual(name + NUMBER_SEPARATOR + argNumber);
+    	individual.addPropertyValue(owlModel.getOWLObjectProperty("hasArgument"), argumentIndividual);
+    	argumentIndividual.addPropertyValue(owlModel.getOWLObjectProperty("hasArgTerm"), mapEntityInstances.get(argument.getName()));
+    	argumentIndividual.setPropertyValue(owlModel.getOWLDatatypeProperty("hasArgNumber"), argNumber);
+    }
 	
 	/**
 	 * Save the possible values of a node. 
@@ -1234,6 +1293,7 @@ public class SaverPrOwlIO extends PROWLModelUser{
 				 // create OWL individuals for each object entity instance found for that entity
 				 for ( ObjectEntityInstance entityInstance : entity.getInstanceList()) {
 					individual = currentOWLEntity.createOWLIndividual(entityInstance.getName()); 
+					mapEntityInstances.put(entityInstance.getName(), individual);
 					// fill required properties (hasType and hasUID)
 					individual.addPropertyValue( owlModel.getOWLObjectProperty("hasType"),
 												 this.mapMetaEntity.get(entityInstance.getType().getName()));
