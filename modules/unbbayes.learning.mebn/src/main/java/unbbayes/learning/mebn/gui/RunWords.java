@@ -22,6 +22,11 @@ final class RunWords {
 		this.locale = locale;
 	}
 
+	/** @return the same words and numbers, for the user's own tables */
+	DataWords data() {
+		return new DataWords(words, locale);
+	}
+
 	/** @return for example <i>Check: 60 rows of Object, seed 7</i> */
 	String learnedFrom(RunFolders.Run run, RunModel model) {
 		if (run.getPath() == LearningPaths.CHECK) {

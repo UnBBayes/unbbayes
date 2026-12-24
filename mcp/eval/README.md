@@ -146,6 +146,10 @@ parallel; Ollama runs one model at a time.
 - `demo_medical.py`: the scripted medical base-rate demo (#741): published inputs through the MCP
   tools, checked against Bayes' rule and the published answers; `results/demo-medical-scripted.md`
   is its report. Page: `docs/developer/mcp-demo-medical.md` (and `docs/pt/demo-medico.md`).
+- `demo_expert_data.py`: the worked example of an expert's network plus a small CSV (#1010), through `load_data`,
+  `learn_network` and `fit_cpts`, on made-up deliveries whose right answers are known. The MCP tests workflow runs it: it fails
+  if a call or a number on `docs/tutorials/mcp-expert-data.md` or its Portuguese version is not what the tools return.
+  `test_demo_expert_data.py` tests its parts without a server.
 - `report.py`: tables for `results/summary.md`.
 - `results/`: the raw runs (`compute.jsonl`, `build.jsonl`, `converse.jsonl`) and the summary.
   Knowledge and messy runs keep the model's arcs, and messy runs also keep the SQL queries and

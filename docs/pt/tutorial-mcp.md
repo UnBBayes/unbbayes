@@ -527,6 +527,8 @@ você confie nos números que tem; nesse caso, escolha o peso por quantos casos 
 
 - O [guia do usuário](guia-mcp.md): cada grupo de ferramentas com um exemplo, as configurações, os limites e o
   que fazer quando algo dá errado.
+- [Junte o que um especialista sabe com poucos dados](tutorial-mcp-especialista-dados.md): os seus arcos, com números seus e
+  dos dados, e quantos dados bastam.
 - A [demonstração médica](demo-medico.md): a mesma ideia com números publicados e um script que os confere.
 - A [página de instalação](servidor-mcp.md): o modo HTTP para ChatGPT e claude.ai, outros clientes e como os
   downloads são feitos.

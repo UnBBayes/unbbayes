@@ -68,6 +68,11 @@ public class NodeEdit extends AbstractUndoableEdit {
 			return node;
 		}
 
+		/** The node's name. */
+		public String getName() {
+			return name;
+		}
+
 		/** The node's state names, in order. */
 		public List<String> getStates() {
 			return Collections.unmodifiableList(states);

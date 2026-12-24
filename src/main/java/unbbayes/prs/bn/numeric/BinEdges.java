@@ -150,6 +150,11 @@ public final class BinEdges {
 		return found;
 	}
 
+	/** @return whether the bins are the same, whatever their edges are there for */
+	public boolean hasSameBins(BinEdges other) {
+		return other != null && type.equals(other.type) && Arrays.equals(edges, other.edges);
+	}
+
 	/** @return whether a bin starts or ends at this number */
 	public boolean isEdge(double value) {
 		return Arrays.binarySearch(edges, value + 0.0) >= 0;
@@ -190,8 +195,7 @@ public final class BinEdges {
 
 	@Override
 	public boolean equals(Object other) {
-		return other instanceof BinEdges && type.equals(((BinEdges) other).type) && Arrays.equals(edges, ((BinEdges) other).edges)
-				&& Arrays.equals(origins, ((BinEdges) other).origins);
+		return other instanceof BinEdges && hasSameBins((BinEdges) other) && Arrays.equals(origins, ((BinEdges) other).origins);
 	}
 
 	@Override
