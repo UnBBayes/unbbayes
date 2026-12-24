@@ -356,6 +356,12 @@ def _build_parser() -> argparse.ArgumentParser:
     x.add_argument("--population", type=Path, required=True, help="the population file (docs/sampling.md)")
     x.add_argument("--seed", type=int, required=True, help="the sampler's seed; the run is determined by it")
     x.add_argument("--out", type=Path, required=True, help="the run folder to write (must not exist or be empty)")
+    x.add_argument(
+        "--continue",
+        dest="go_on",
+        action="store_true",
+        help="go on with the run that failed or was cancelled in --out: keep its finished steps",
+    )
     x.add_argument("--max-parents", type=int, default=2)
     x.add_argument("--no-gates", action="store_true", help="do not search gating contexts")
     x.add_argument(
@@ -563,6 +569,7 @@ def main(argv: list[str] | None = None) -> int:
                 events=sys.stderr if args.progress == "json" else None,
                 max_cells=args.max_cells,
                 timeout_ms=args.timeout_ms,
+                go_on=args.go_on,
             )
         elif args.command == "report":
             theory = json.loads(args.theory.read_text())
