@@ -207,6 +207,9 @@ public class GibbsSamplingSSBNGeneratorTest extends TestCase {
 			}
 		}
 	}
-	
-	
+
+	/** It extends the default algorithm, but sampling never looks at the stop signal (#2960). */
+	public void testDoesNotClaimThatAQueryCanBeStopped() {
+		assertFalse(new GibbsSamplingSSBNGenerator().isCancellable());
+	}
 }

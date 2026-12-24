@@ -68,6 +68,24 @@ class ManifestRulesTest(unittest.TestCase):
         prefixes = [p["tag_prefix"] for p in manifest["products"]]
         self.assertEqual(len(prefixes), len(set(prefixes)))
 
+    def test_an_api_page_comes_from_the_same_release_as_its_tutorial(self):
+        """docs/pt/medg-api.md came from the core's tag, and docs/pt/medg.md from the plug-ins' (#2755)."""
+        manifest = json.loads((HERE / "site-manifest.json").read_text())
+
+        def products(page):
+            return [p["name"] for p in manifest["products"] if compose_site.matches(page, p["pages"])]
+
+        docs = HERE.parents[1] / "docs"
+        pairs = 0
+        for api in sorted(docs.glob("tutorials/*-api.md")) + sorted(docs.glob("pt/*-api.md")):
+            tutorial = api.with_name(api.name.replace("-api.md", ".md"))
+            if tutorial.exists():
+                pairs += 1
+                with self.subTest(page=api.name):
+                    self.assertEqual(products(tutorial.relative_to(docs.parent).as_posix()),
+                                     products(api.relative_to(docs.parent).as_posix()))
+        self.assertGreater(pairs, 20)
+
 
 SITE_YML = ("site_name: t\n"
             "markdown_extensions:\n"

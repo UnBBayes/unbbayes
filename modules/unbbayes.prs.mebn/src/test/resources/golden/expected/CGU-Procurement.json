@@ -5,12 +5,32 @@
   {
    "args": ["Licitacao1"],
    "node": "IrregularidadeLicitacao",
-   "error": "SSBN_FAILED"
+   "marginals": [
+    0.999,
+    0.001,
+    0
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "false",
+    "true",
+    "absurd"
+   ]
   },
   {
    "args": ["Licitacao2"],
    "node": "IrregularidadeLicitacao",
-   "error": "SSBN_FAILED"
+   "marginals": [
+    0.999,
+    0.001,
+    0
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "false",
+    "true",
+    "absurd"
+   ]
   },
   {
    "args": [
@@ -18,7 +38,17 @@
     "Objeto1"
    ],
    "node": "BasicProjectDerivedFromObject",
-   "error": "SSBN_FAILED"
+   "marginals": [
+    0.99,
+    0.01,
+    0
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "false",
+    "true",
+    "absurd"
+   ]
   },
   {
    "args": [
@@ -26,7 +56,17 @@
     "Objeto2"
    ],
    "node": "BasicProjectDerivedFromObject",
-   "error": "SSBN_FAILED"
+   "marginals": [
+    0.99,
+    0.01,
+    0
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "false",
+    "true",
+    "absurd"
+   ]
   },
   {
    "args": [
@@ -34,7 +74,17 @@
     "Empresa1"
    ],
    "node": "EnterpriseBusinessRelationship",
-   "error": "SSBN_FAILED"
+   "marginals": [
+    0.99,
+    0.01,
+    0
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "false",
+    "true",
+    "absurd"
+   ]
   },
   {
    "args": [
@@ -42,7 +92,17 @@
     "Empresa2"
    ],
    "node": "EnterpriseBusinessRelationship",
-   "error": "SSBN_FAILED"
+   "marginals": [
+    0.99,
+    0.01,
+    0
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "false",
+    "true",
+    "absurd"
+   ]
   },
   {
    "args": ["Licitacao1"],
@@ -362,7 +422,17 @@
     "Socio1"
    ],
    "node": "IsOwnerFront",
-   "error": "SSBN_FAILED"
+   "marginals": [
+    0.999,
+    0.001,
+    0
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "false",
+    "true",
+    "absurd"
+   ]
   },
   {
    "args": [
@@ -370,7 +440,17 @@
     "Socio1"
    ],
    "node": "IsOwnerFront",
-   "error": "SSBN_FAILED"
+   "marginals": [
+    0.999,
+    0.001,
+    0
+   ],
+   "ssbnNodes": 1,
+   "states": [
+    "false",
+    "true",
+    "absurd"
+   ]
   }
  ],
  "model": "examples/mebn/CGU/Procurement.ubf",

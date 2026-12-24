@@ -1,6 +1,6 @@
 # Learning dialog flow
 
-**Status:** In review — **Issue:** #1082 (with #491, #492, #1083, #1084, #889, #391) —
+**Status:** Windows replaced by [Learning 2.0](learning-2.md); decisions D2, D4 and D6 still hold — **Issue:** #1082 (with #491, #492, #1083, #1084, #889, #391) —
 **Updated:** 2026-12-16 (update with new data, #2207; look, from the UX audit #1811)
 
 ## Problem

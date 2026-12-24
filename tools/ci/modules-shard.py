@@ -10,6 +10,7 @@
     tools/ci/modules-shard.py --needed LIST    the shards that have an affected module, as a JSON array (#1562)
     tools/ci/modules-shard.py --route SHARDS MAC_ON MAC_SHARDS [hosted|mac]   the hosted or the Mac shards as a JSON array (#1533, see route())
     tools/ci/modules-shard.py <shard> --only LIST   the shard's affected modules only
+    tools/ci/modules-shard.py <shard> --tested LIST the same without INSTALL_ONLY, for the shard's test command
 
 LIST is the `module_list` output of select_jobs.py: a JSON array of folders such as
 "modules/unbbayes.prs.sbn/cli". A list that is missing, empty or not valid JSON means "everything" (fail safe),
@@ -76,6 +77,12 @@ ARGS = {
     'rest': ['-T', '2'],
 }
 
+# Modules without tests that only put jars into the local Maven repository. The step before the tests installs them, so
+# the test command leaves them out. protege-libs runs `install:install-file`, an aggregator goal: Maven gives such a goal
+# the whole build to itself, so under `-T 2` it waited until unbbayes.prs.mebn was tested, and one of the two threads did
+# nothing for 57 to 115 s of a 170 to 302 s test step (5 runs, 2026-12-24, #2617).
+INSTALL_ONLY = ['unbbayes.gui.mebn.ontology.protege/protege-libs']
+
 
 def test_filter(shard):
     """The shard's surefire `-Dtest` value: its own classes, `!` the others' for the catch-all, '' if unsplit."""
@@ -123,6 +130,11 @@ def affected_modules(modules, module_list):
     # fail safe: a list that names no module of modules/pom.xml (a rename, say) would make every shard test
     # nothing (`mvn -pl ''` fails), so it means every module too
     return chosen or list(modules)
+
+
+def tested_modules(chosen):
+    """``chosen`` without the INSTALL_ONLY modules; ``chosen`` itself if nothing else is in it (`mvn -pl ''` fails)."""
+    return [m for m in chosen if m not in INSTALL_ONLY] or list(chosen)
 
 
 def needed_shards(modules, module_list):
@@ -201,10 +213,11 @@ def main(argv):
         routed = route(argv[2], argv[3].strip().lower() in ('1', 'true', 'on', 'yes'), argv[4] if len(argv) > 4 else None)
         print(json.dumps(routed[argv[5]] if len(argv) > 5 and argv[5] in routed else routed))
         return
-    if len(argv) == 4 and argv[2] == '--only':
+    if len(argv) == 4 and argv[2] in ('--only', '--tested'):
         modules = all_modules()
         keep = set(affected_modules(modules, argv[3]))
-        print(','.join(m for m in shard_modules(argv[1], modules) if m in keep))
+        chosen = [m for m in shard_modules(argv[1], modules) if m in keep]
+        print(','.join(tested_modules(chosen) if argv[2] == '--tested' else chosen))
         return
     if len(argv) != 2:
         raise SystemExit(__doc__)

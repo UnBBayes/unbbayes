@@ -422,6 +422,27 @@ public class ProbabilisticNodeWrapper extends ProbabilisticNode {
 	}
 
 	/* (non-Javadoc)
+	 * @see unbbayes.prs.bn.TreeVariable#isNegativeFinding()
+	 */
+	public boolean isNegativeFinding() {
+		return ((TreeVariable)getWrappedNode()).isNegativeFinding();
+	}
+
+	/* (non-Javadoc)
+	 * @see unbbayes.prs.bn.TreeVariable#getVectorFinding()
+	 */
+	public float[] getVectorFinding() {
+		return ((TreeVariable)getWrappedNode()).getVectorFinding();
+	}
+
+	/* (non-Javadoc)
+	 * @see unbbayes.prs.bn.TreeVariable#addVectorFinding(float[])
+	 */
+	void addVectorFinding(float[] vector) {
+		((TreeVariable)getWrappedNode()).addVectorFinding(vector);
+	}
+
+	/* (non-Javadoc)
 	 * @see unbbayes.prs.bn.TreeVariable#addLikeliHood(float[])
 	 */
 	public void addLikeliHood(float[] likelihood) {

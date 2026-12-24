@@ -150,6 +150,9 @@
 		     SNAPSHOT, leaves the pin alone, and its sibling check does not read it as a stale version (#1643). -->
 		<unbbayes.core.release>4.49.0</unbbayes.core.release>
 		<project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+		<!-- The time of every entry of the jar and of the plug-in ZIP, so that the same commit always gives the same ZIP
+		     (#3058). It is not the release's date and never needs to change. -->
+		<project.build.outputTimestamp>2026-01-01T00:00:00Z</project.build.outputTimestamp>
  	</properties>
 	<build>
 		<plugins>
@@ -165,8 +168,15 @@
 			</plugin>
 			<plugin>
 				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-jar-plugin</artifactId>
+				<!-- 3.2.0 or later, for project.build.outputTimestamp; named, so that Maven's own version does not matter (#3058) -->
+				<version>3.5.1</version>
+			</plugin>
+			<plugin>
+				<groupId>org.apache.maven.plugins</groupId>
 				<artifactId>maven-assembly-plugin</artifactId>
-				<version>2.5.5</version>
+				<!-- 3.2.0 or later: older ones ignore project.build.outputTimestamp (#3058) -->
+				<version>3.7.1</version>
 				<configuration>
 					<descriptors>
 						<descriptor>dist.xml</descriptor>

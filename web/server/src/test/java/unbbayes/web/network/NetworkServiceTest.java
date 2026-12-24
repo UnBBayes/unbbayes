@@ -433,6 +433,11 @@ class NetworkServiceTest {
 			}
 
 			@Override
+			public boolean claim(String networkId, Ownership from, java.util.UUID user, boolean evenDeleted) {
+				return store.claim(networkId, from, user, evenDeleted);
+			}
+
+			@Override
 			public List<Entry> listOwned(java.util.UUID user, int limit) {
 				return store.listOwned(user, limit);
 			}
@@ -491,8 +496,28 @@ class NetworkServiceTest {
 			}
 
 			@Override
-			public boolean restore(String networkId) {
-				return store.restore(networkId);
+			public boolean restore(String networkId, java.time.Instant at) {
+				return store.restore(networkId, at);
+			}
+
+			@Override
+			public List<Entry> listOwnedByGuest(String principal, int limit) {
+				return store.listOwnedByGuest(principal, limit);
+			}
+
+			@Override
+			public long countOwned(Ownership owner) {
+				return store.countOwned(owner);
+			}
+
+			@Override
+			public List<String> unchangedSince(Ownership.State state, java.time.Instant cutoff) {
+				return store.unchangedSince(state, cutoff);
+			}
+
+			@Override
+			public boolean expire(String networkId, Ownership.State state, java.time.Instant cutoff, java.time.Instant at) {
+				return store.expire(networkId, state, cutoff, at);
 			}
 
 			@Override

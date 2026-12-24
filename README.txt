@@ -43,6 +43,16 @@ CREATING A RELEASE
    release candidate) to write them everywhere. See "Names and versions" in CONTRIBUTING.md.
 2. Define the features implemented and bugs fixed in the RELEASE.txt file and in src/changes/changes.xml 
 and the candidates features and bugs for the next version in README.txt. 
+2a. Pull requests leave their entries as files in release-notes/ (#2797; from the first release after Core 4.52.0's
+cut). In the release prep pull request on main, put those of the components you release into the three files, before the
+branch is cut:
+python3 tools/release/fragments.py assemble <component> ... (first with --dry-run to read them)
+Then cut the release branch from the merge commit of that pull request: a change merged later would be in the code without
+an entry. If main moved on and you want the newer code, assemble again.
+A fix picked to a release branch brings its fragment along. In the same pull request into that branch, run
+"assemble <component> --branch release/<version>": the build there fails while a fragment is left. Then, on main and
+before the tag, run "fragments.py sync --from release/<version> <component>", so that main has the same notes and doesn't
+list the fix again. Running either of them twice changes nothing.
 2b. Check that no fix is missing (#1101): python3 tools/release/notes_check.py --since <last tag> --to <release commit>
 (for a plug-in, add --notes <module>/RELEASE.txt). It lists the closed "bug" issues that the commits since the
 last tag name and that have no line in the RELEASE.txt. Add a BUG LIST line for each, or re-run with
@@ -51,6 +61,8 @@ release issue. 4.48.85 shipped with 12 fixes missing from its notes (#1000) for 
 2c. A released section never changes: a fix merged after a release goes under the next version's section,
 not under the header of a version already tagged. CI checks it against the newest v* tag (#1556):
 python3 tools/release/set_versions.py tools/release/versions.txt --check-frozen
+On a release branch or tag, add --target <branch or tag>: a section may then be the copy the branch got at its cut
+from main, when a Core release was tagged after the cut (#3170).
 That check reads each plug-in's released number from its pom at the tag, so the poms must say what versions.txt
 says, -SNAPSHOT or -rc1 aside. CI checks this on every change (#2874):
 python3 tools/release/set_versions.py tools/release/versions.txt --check-poms
@@ -58,6 +70,12 @@ python3 tools/release/set_versions.py tools/release/versions.txt --check-poms
 section, even one that only says it was released with this core version (#2319, docs/design/versioning.md
 section 4). The Build workflow checks it on release/** branches and tags; to run it by hand:
 python3 tools/release/set_versions.py tools/release/versions.txt --check-shipped-notes
+2e. Before the tag, main must have the release branch's final RELEASE.txt sections: once the tag exists, --check-frozen
+fails on every change into main until they are equal (#3112). Compare the two, as they are on GitHub, and put any
+difference on main in a pull request (CI lets one through that makes the section exactly the branch's):
+python3 tools/release/set_versions.py tools/release/versions.txt --compare-notes release/<version>
+If that release is tagged already, first see which side has the text of the module's own tag: main may be the right one
+(MEBN 1.23.1 on main and on release/plugins-4.50.0-p3). Never change a released section to match a branch.
 3. Change the unbbayes.properties file to the correct version
 3b. A final release depends only on released versions: no -SNAPSHOT in the poms, the plug-in versions or
 the jars it bundles (docs/design/versioning.md section 8). Build it with the release profile, which runs

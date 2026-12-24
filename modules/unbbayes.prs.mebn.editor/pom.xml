@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  The MEBN 2.0 editor (#2206), built piece by piece (#2877 is the window). It ships with MEBN 2.0 and in no ZIP of MEBN 1.x:
+  it makes no plug-in ZIP (assembly.skipAssembly below), and tools/plugin-check/check-plugins.sh fails if another module's
+  ZIP holds it.
+  Build and test:  mvn -B test -f modules/pom.xml -pl unbbayes.prs.mebn.editor -am
+-->
+<project>
+	<modelVersion>4.0.0</modelVersion>
+	<groupId>org.unbbayes</groupId>
+	<artifactId>unbbayes.prs.mebn.editor</artifactId>
+	<name>MEBN 2.0 editor (not released yet)</name>
+	<version>2.0.0-SNAPSHOT</version>
+	<description>The new editor of MEBN models, part of UnBBayes. Not released yet: it ships with MEBN 2.0.</description>
+	<url>https://unbbayes.org/unbbayes/</url>
+	<inceptionYear>2026</inceptionYear>
+	<licenses>
+		<license>
+			<name>GNU Lesser General Public License, Version 3, 29 June 2007</name>
+			<url>https://www.gnu.org/licenses/lgpl-3.0.html</url>
+		</license>
+	</licenses>
+	<developers>
+		<developer>
+			<id>unbbayes</id>
+			<name>The UnBBayes developers</name>
+			<url>https://github.com/UnBBayes/unbbayes/graphs/contributors</url>
+		</developer>
+	</developers>
+	<scm>
+		<connection>scm:git:https://github.com/UnBBayes/unbbayes.git</connection>
+		<developerConnection>scm:git:git@github.com:UnBBayes/unbbayes.git</developerConnection>
+		<url>https://github.com/UnBBayes/unbbayes/tree/main/modules/unbbayes.prs.mebn.editor</url>
+	</scm>
+
+	<properties>
+		<project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+		<!-- nothing to deploy before MEBN 2.0 -->
+		<maven.deploy.skip>true</maven.deploy.skip>
+		<!-- and no plug-in ZIP: check-plugins.sh runs the assembly plug-in in every module -->
+		<assembly.skipAssembly>true</assembly.skipAssembly>
+	</properties>
+
+	<dependencies>
+		<dependency>
+			<groupId>org.unbbayes</groupId>
+			<artifactId>unbbayes.prs.mebn</artifactId>
+			<version>1.24.0-SNAPSHOT</version>
+			<scope>provided</scope>
+		</dependency>
+		<!-- the reactor's core: the shared controls (EditorColumns, TextTabs, ...) are newer than the released core MEBN is built on -->
+		<dependency>
+			<groupId>org.unbbayes</groupId>
+			<artifactId>unbbayes</artifactId>
+			<version>4.52.0-SNAPSHOT</version>
+			<scope>provided</scope>
+		</dependency>
+		<dependency>
+			<groupId>junit</groupId>
+			<artifactId>junit</artifactId>
+			<version>4.12</version>
+			<scope>test</scope>
+		</dependency>
+	</dependencies>
+
+	<build>
+		<plugins>
+			<plugin>
+				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-compiler-plugin</artifactId>
+				<version>3.8.0</version>
+				<configuration>
+					<source>1.8</source>
+					<target>1.8</target>
+					<encoding>UTF-8</encoding>
+				</configuration>
+			</plugin>
+			<plugin>
+				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-surefire-plugin</artifactId>
+				<version>3.5.4</version>
+				<configuration>
+					<!-- the examples and pr-owl1-base.owl are files of the MEBN module -->
+					<workingDirectory>${project.basedir}/../unbbayes.prs.mebn</workingDirectory>
+					<systemPropertyVariables>
+						<protege.dir>${project.build.directory}</protege.dir>
+						<unbbayes.user.plugins>${project.build.directory}/test-user-plugins</unbbayes.user.plugins>
+					</systemPropertyVariables>
+				</configuration>
+			</plugin>
+		</plugins>
+	</build>
+</project>

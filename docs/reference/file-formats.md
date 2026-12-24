@@ -98,6 +98,9 @@ version in `unbbayes.io.xmlbif.version4`, `version5` and `version6`.
 - **Reading**: `XMLBIFIO` tries version 0.6, then 0.5, then 0.4. All three load: `asia.xml` and
   `WetGrass.xml` (0.4, root element `<mstns:BIF VERSION="0">`), `asia_XMLBIF5.xml` and `CN.xml` (0.5),
   `WetGrass_XMLBIF6.xml` and `car_buyer_XMLBIF6.xml` (0.6).
+- **Pictures**: a file may carry pictures (`mmedia`, or `MMIDIA` in 0.4). UnBBayes doesn't show them and doesn't
+  write them when you save, so a file saved again has none. A damaged picture is left out, and the rest of the
+  file opens ([#3119](https://github.com/UnBBayes/unbbayes/issues/3119)).
 - **Writing**: always version 0.6 (`<XMLBIF version="0.6">`). Saving in 0.4 or 0.5 is not possible
   ([#71](https://github.com/UnBBayes/unbbayes/issues/71) for 0.4).
 

@@ -1,5 +1,7 @@
 package unbbayes.web.limits;
 
+import java.time.Duration;
+
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -30,6 +32,38 @@ public class LimitsConfig {
 				opsPerNetwork, storageBytes, bodyBytes, compileCells, openNetworks, idleMinutes, trustProxy);
 		check(limits);
 		return limits;
+	}
+
+	/** The limits per guest and per account (#1348), which only a server with sign-in on applies. */
+	@Bean
+	public AccountLimits accountLimits(
+			@Value("${unbbayes.web.limits.guest.networks:3}") int networks,
+			@Value("${unbbayes.web.limits.guest.nodes:50}") int nodes,
+			@Value("${unbbayes.web.limits.guest.compile-cells:1000000}") long compileCells,
+			@Value("${unbbayes.web.limits.guest.import-bytes:262144}") int importBytes,
+			@Value("${unbbayes.web.limits.guest.create-per-minute:3}") int createPerMinute,
+			@Value("${unbbayes.web.limits.guest.edits-per-second:5}") int editsPerSecond,
+			@Value("${unbbayes.web.limits.guest.edit-burst:20}") int editBurst,
+			@Value("${unbbayes.web.limits.guest.kept-for:P7D}") Duration keptFor,
+			@Value("${unbbayes.web.limits.user.networks:200}") int userNetworks) {
+		AccountLimits limits = new AccountLimits(new AccountLimits.Guest(networks, nodes, compileCells, importBytes,
+				createPerMinute, editsPerSecond, editBurst, keptFor), userNetworks);
+		check(limits);
+		return limits;
+	}
+
+	/** Refuses a limit below 1, naming it. */
+	static void check(AccountLimits l) {
+		AccountLimits.Guest guest = l.guest();
+		require("guest.networks", guest.networks());
+		require("guest.nodes", guest.nodes());
+		require("guest.compile-cells", guest.compileCells());
+		require("guest.import-bytes", guest.importBytes());
+		require("guest.create-per-minute", guest.createPerMinute());
+		require("guest.edits-per-second", guest.editsPerSecond());
+		require("guest.edit-burst", guest.editBurst());
+		require("guest.kept-for (in days)", guest.keptFor().toDays());
+		require("user.networks", l.userNetworks());
 	}
 
 	/** Refuses a limit below 1, naming it. */

@@ -34,7 +34,7 @@ class AuthModeOnTest {
 	}
 
 	private HttpRequest.Builder post(String cookie, String csrfHeader, String authorization) {
-		HttpRequest.Builder request = HttpRequest.newBuilder(URI.create(base + "/api/networks"))
+		HttpRequest.Builder request = HttpRequest.newBuilder(URI.create(base + "/api/v1/networks"))
 				.header("Content-Type", "application/json").POST(HttpRequest.BodyPublishers.ofString("{\"name\":\"N\"}"));
 		if (cookie != null) {
 			request.header("Cookie", cookie);
@@ -68,7 +68,8 @@ class AuthModeOnTest {
 
 	@Test
 	void aStateChangeWithACookieNeedsTheCsrfToken() throws Exception {
-		// 401 below: past the CSRF check, and then refused because nobody is signed in (#1349)
+		// 401 below: past the CSRF check, and then refused because nobody is signed in (#1349); in the editor's own API the
+		// matching token would make this a guest (GuestTest)
 		// no cookie of ours: nothing for another site's page to ride on
 		assertEquals(401, send(post(null, null, null)).statusCode());
 		// a session cookie and no token: refused

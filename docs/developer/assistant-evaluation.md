@@ -125,7 +125,12 @@ passes (for example `18-20 / 24`) and lists the tasks that did not pass every ru
 On Ollama, a model sometimes writes a tool call the server can't parse, and Ollama refuses the request
 with an error such as "XML syntax error ... closed by </parameter>". The assistant sends that request again
 once (#1458). The report counts these retries ("Requests sent again after a malformed tool call") and notes
-them on each task. A second refusal in a row still fails the task.
+them on each task. A second refusal in a row fails the task, except in a build that leaves the numbers to the
+assistant (`hands-build-10` and `11`): there the model is told to go on (#3069).
+
+In those builds the code decides when the network is done (#3069, `BuildProgress`). The tools column says how
+often the model was sent back for an unfinished build, and whether the assistant arranged and showed the
+network itself.
 The report lists every task with its result, time and tools called, and quotes the answers of failed
 tasks so you can check the grading.
 
@@ -216,7 +221,7 @@ First run (2026-12-14, qwen3.5:9b on Ollama, one run each):
 ### Gemini, hosted (#1057, 2026-12-22)
 
 The first hosted run: **gemini-3.5-flash-lite** on Google's free tier, the provider the setup screen
-offers when Ollama is not running. All 98 tasks, both arms (`-Dunbbayes.eval.arm=both`), one run, with
+offered then when Ollama was not running (it no longer picks one, #2906). All 98 tasks, both arms (`-Dunbbayes.eval.arm=both`), one run, with
 a 20 s pause after every task. Run on main at **`bb6ce370c`** from 06:34 to 07:59 UTC, before this
 issue's changes to the harness. The counts below apply this issue's "not graded" rule by hand to that
 run's report.

@@ -3,6 +3,9 @@ package unbbayes.datamining.discretize.sample;
 import java.util.Map.Entry;
 
 import org.apache.commons.math3.distribution.TriangularDistribution;
+import org.apache.commons.math3.random.RandomGenerator;
+import org.apache.commons.math3.random.SynchronizedRandomGenerator;
+import org.apache.commons.math3.random.Well19937c;
 
 import unbbayes.datamining.datamanipulation.InstanceSet;
 
@@ -16,6 +19,9 @@ public class TriangularDistributionSampler extends UniformDistributionSampler {
 
 
 	private float modeRatio = 1f;
+
+	/** One generator for all samples: setting one up costs far more than drawing from it (#2617). */
+	private final RandomGenerator random = new SynchronizedRandomGenerator(new Well19937c());
 
 	/**
 	 * Default constructor kept protected for easy extension
@@ -55,6 +61,7 @@ public class TriangularDistributionSampler extends UniformDistributionSampler {
   					+ ", mode = " + mode);
   			
   			TriangularDistribution distribution = new TriangularDistribution (
+  					random,
   					lowerUpperBin.getKey(), 	// lower bound
   					lowerUpperBin.getValue(), 	// upper bound
   					lowerUpperBin.getValue() 	// mode
