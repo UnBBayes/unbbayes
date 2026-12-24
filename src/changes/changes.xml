@@ -164,8 +164,14 @@
 			<action dev="Rommel Carvalho" type="fix" issue="2923">
 				A finding stays what you entered when you propagate again: in an influence diagram, likelihood evidence became certain at the second propagation (3049), and after observations that can't all be true, removing one of them gave normal looking, wrong numbers.
 			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="2923">
+				When findings can't all be true, UnBBayes says so instead of showing 0 for every probability. The window keeps the findings and shows the other nodes without them. The few findings that it can't compute get a message of their own. New API: JunctionTreeAlgorithm.checkEvidence and ImpossibleEvidenceException. (2923)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="2923">
+				Findings that contradict each other, or that are very improbable together, get the right answer. When a float lost digits that can matter, the propagation is repeated in double precision with logarithms. All other answers keep every digit. (2923)
+			</action>
 		</release>
-		<release version="4.51.0" date="unreleased" description="Changes after 4.50.0. Issues refer to https://github.com/UnBBayes/unbbayes/issues">
+		<release version="4.51.0" date="2026-12-23" description="Changes after 4.50.0. Issues refer to https://github.com/UnBBayes/unbbayes/issues">
 			<action dev="Rommel Carvalho" type="fix" issue="2905">
 				Open and Save no longer start at the root of the disk. When UnBBayes is started from there, they start in the Documents folder, or in the home folder if there is none. Otherwise they still start in the folder UnBBayes was started from. The last folder used in the session still wins.
 			</action>
