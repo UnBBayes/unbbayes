@@ -73,8 +73,8 @@ the X-ray, and the path it acts along, X <- E <- L, which it selects in your win
 2. For a quick start, ask: *Build me a network for why the grass is wet: rain or the sprinkler.*
 
     The assistant adds the nodes and the arrows, puts causes above their effects, fills in every
-    table with its own estimates, and compiles, so you see the bars. Its answer lists the numbers it
-    filled in. They are estimates, not data: change any of them by asking, for example *Rain is more
+    table with its own estimates, and compiles, so you see the bars. Its answer usually lists the
+    numbers it filled in. They are estimates, not data: change any of them by asking, for example *Rain is more
     like 30%*.
 
 3. Look at the table of the wet grass before you use the network. Click **Return to edit mode**, then

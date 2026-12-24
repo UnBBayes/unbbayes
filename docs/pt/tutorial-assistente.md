@@ -69,8 +69,8 @@ o caminho por onde age, X <- E <- L, que ele seleciona na sua janela.
    chuva ou o irrigador.*
 
     O assistente acrescenta os nós e as setas, põe as causas acima dos efeitos, preenche cada tabela
-    com as próprias estimativas e compila, e você vê as barras. A resposta lista os números que ele
-    preencheu. São estimativas, não dados: mude qualquer uma pedindo, por exemplo *Chuva está mais para
+    com as próprias estimativas e compila, e você vê as barras. A resposta costuma listar os
+    números que ele preencheu. São estimativas, não dados: mude qualquer uma pedindo, por exemplo *Chuva está mais para
     30%*.
 
 3. Olhe a tabela da grama molhada antes de usar a rede. Clique em **Retornar ao modo de edição** e depois no
