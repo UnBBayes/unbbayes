@@ -63,6 +63,9 @@ uv run pytest
 ```
 
 `export` and `query` (0.2.0) run a learned theory in UnBBayes through Java (`mebn-learning setup-java` fetches the Java side once, no Maven): see [docs/export-mtheory.md](docs/export-mtheory.md) (and read its limits first).
+`mebn-learning learn-data` (0.3.0) learns from your own tables in one command: it checks them, tests on hidden rows how well each column is
+predicted, learns the model and exports it for UnBBayes. See [docs/learn-data.md](docs/learn-data.md).
+
 `mebn-learning ask` (0.3.0) asks about one row of your own tables, with its links and the rows that can change the answer filled in: see
 [docs/ask.md](docs/ask.md).
 

@@ -96,7 +96,7 @@ many groups there are, the share of the tested rows in the largest one, and how 
               "learned_from": [322, 317, 320, 313, 328],
               "parents": {"mean": 0.332076, "low": 0.241233, "high": 0.421676},
               "over_one_row": {"mean": 0.002714, "low": -0.006516, "high": 0.012367}}],
- "arcs": [{"parent": "Region.TerrainType", "links": ["Object.Location"], "child": "Object.ObjectType", "tested": true}],
+ "arcs": [{"parent": "Region.TerrainType", "links": ["Report.ReportedRegion"], "child": "Report.GISReport", "tested": true}],
  "date_columns": [],
  "says": {"headline": "It predicts 5 of your 7 columns better …", "notes": ["…"]}}
 ```

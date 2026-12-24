@@ -289,10 +289,12 @@ def report(columns: list[dict], dates=(), parents=None, left_out=0) -> dict:
         gains = {"mean": 0.2, "low": c.get("low", 0.1), "high": c.get("high", 0.3)}
         base = {"column": f"T.c{i}", "group_of": ["T"], "path": [], "other_paths": 0, "largest_group": 0.1}
         base |= {"learned_from": [80] * 5, "rows": 100, "groups": 100, "parents": gains, "over_one_row": gains}
-        done["columns"].append(base | {"read": ["T.c9"]} | {k: v for k, v in c.items() if k not in ("low", "high")})
+        done["columns"].append(
+            base | {"read": [["T.c9", []]]} | {k: v for k, v in c.items() if k not in ("low", "high")}
+        )
     theory = {"families": {c["column"]: {"map": {"features": []}} for c in done["columns"]}}
     for child, parent in (parents or {}).items():
-        theory["families"][child]["map"]["features"] = [{"attr": parent}]
+        theory["families"][child]["map"]["features"] = [{"attr": parent, "path": [{"fk": "T.to", "fwd": True}]}]
     return learndata.build_report(
         done, theory, {"seed": 0, "max_parents": 2}, {"rows_left_out": left_out, "links_not_used": []}
     )
@@ -328,12 +330,14 @@ def test_headlines():
 
 
 def test_an_arc_that_no_tested_model_had_is_marked():
-    r = report([{"read": ["T.c1"]}, {"read": []}], parents={"T.c0": "T.c1", "T.c1": "T.c2"})
+    r = report(
+        [{"read": [["T.c1", ["T.to"]]]}, {"read": [["T.c2", ["T.other"]]]}], parents={"T.c0": "T.c1", "T.c1": "T.c2"}
+    )
     assert [a["tested"] for a in r["arcs"]] == [True, False]
-    assert "T.c2 → T.c1: **not tested**" in learndata.render(r)
-    assert (
-        r["columns"][1]["label"] == BETTER
-    )  # the saved model reads a column, so it isn't "no better" by having no arc
+    assert "T.c2 → T.c1, over T.to: **not tested**" in learndata.render(r)
+    # No tested model read anything, but the saved one does: the label isn't "no better", which means no arc at all
+    r = report([{"read": [], "low": 0.0}, {}], parents={"T.c0": "T.c1"})
+    assert r["columns"][0]["label"] == NOT_CLEAR
 
 
 def test_random_tables_are_seldom_called_better(tmp_path):
