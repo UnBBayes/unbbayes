@@ -71,6 +71,8 @@ python3 tools/release/set_versions.py tools/release/versions.txt --check-shipped
 fails on every change into main until they are equal (#3112). Compare the two, as they are on GitHub, and put any
 difference on main in a pull request (CI lets one through that makes the section exactly the branch's):
 python3 tools/release/set_versions.py tools/release/versions.txt --compare-notes release/<version>
+If that release is tagged already, first see which side has the text of the module's own tag: main may be the right one
+(MEBN 1.23.1 on main and on release/plugins-4.50.0-p3). Never change a released section to match a branch.
 3. Change the unbbayes.properties file to the correct version
 3b. A final release depends only on released versions: no -SNAPSHOT in the poms, the plug-in versions or
 the jars it bundles (docs/design/versioning.md section 8). Build it with the release profile, which runs

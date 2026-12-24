@@ -174,7 +174,8 @@ contract (§1):
   - **Main takes the final notes before the tag** (the Uber TL's ruling, 2026-12-24, #3112). A pull request into main may
     change the section of a cut release to exactly the one on its release branch, the whole section; any other edit still
     fails `--check-frozen-pr`. `--compare-notes release/4.51.1` compares the two on GitHub and names each difference. The
-    captain runs it before the tag: after it, `--check-frozen` stops every merge into main until they are equal.
+    captain runs it before the tag: after it, `--check-frozen` stops every merge into main until they are equal. For a
+    release that is tagged already, main may be the right side: compare with the module's own tag first.
   - **A cut plug-ins branch counts as cut** (#3079). `release/plugins-4.50.0-p3` ships many modules, and its name has none of
     their versions. So both checks read its `pom.xml` files: from the cut on, a module with a final version there
     (no `-SNAPSHOT`) has its `RELEASE.txt` section of that version frozen, and main may take the module's next version.
