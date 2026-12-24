@@ -8,6 +8,7 @@ import unbbayes.gui.mebn.cpt.ScriptErrors;
 import unbbayes.prs.mebn.ResidentNode;
 import unbbayes.prs.mebn.compiler.Compiler;
 import unbbayes.prs.mebn.compiler.ICompiler;
+import unbbayes.prs.mebn.compiler.lpd.Lpd2Parser;
 import unbbayes.prs.mebn.compiler.lpd.LpdDiagnostic;
 import unbbayes.prs.mebn.compiler.lpd.LpdParser;
 import unbbayes.prs.mebn.exception.MEBNException;
@@ -111,8 +112,12 @@ final class TableCheck {
 			errors = Collections.singletonList(new Finding(line, at, at,
 					problem == null || problem.trim().isEmpty() ? words.get("tableRefused") : problem, null));
 		}
-		// the checker looks at names only in a script that the parser can read
-		return new TableCheck(errors, true, false, compiler.getClass() == Compiler.class && LpdParser.parse(script).getScript() == null);
+		return new TableCheck(errors, true, false, compiler.getClass() == Compiler.class && !canBeRead(script));
+	}
+
+	/** @return whether the parser of the script's language can read it. The checkers look at names only then */
+	private static boolean canBeRead(String script) {
+		return Lpd2Parser.isLpd2(script) ? Lpd2Parser.parse(script).getScript() != null : LpdParser.parse(script).getScript() != null;
 	}
 
 	private static List<Finding> findings(List<LpdDiagnostic> found) {

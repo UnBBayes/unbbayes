@@ -626,6 +626,22 @@ public class TableTest {
 		});
 	}
 
+	/** The new language has a parser of its own (#2594). */
+	@Test
+	public void theNewLanguageIsReadByItsOwnParser() throws Exception {
+		ResidentNode danger = node("DangerToSelf");
+		String good = "lpd2 case { any { st : HarmPotential(st, t) } -> Un; else -> Low }";
+		assertFalse(TableCheck.of(danger, good, words).isRefused());
+		TableCheck wrongName = TableCheck.of(danger, good.replace("HarmPotential", "HarmPotentail"), words);
+		assertTrue(wrongName.isRefused());
+		assertFalse("the names are what is wrong", wrongName.isUnread());
+		TableCheck open = TableCheck.of(danger, good.replace("}", ""), words);
+		assertTrue(open.isRefused());
+		assertTrue(open.isUnread());
+		danger.setTableFunction(good);
+		assertFalse(TableCheck.isRefused(danger, words));
+	}
+
 	@Test
 	public void theTitleGoesBackToTheNode() throws Exception {
 		open("DangerToSelf");
