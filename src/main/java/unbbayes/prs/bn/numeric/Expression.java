@@ -42,6 +42,21 @@ public abstract class Expression {
 
 	abstract double compute(ParentValues parents);
 
+	/**
+	 * For a formula that is a probability.
+	 * @return the natural logarithm of {@link #evaluate(ParentValues)}. It is also right if the value is too small for a double,
+	 *         as far as the formula consists of links, <code>exp</code>, <code>sqrt</code>, <code>min</code>, <code>max</code>, sums, products and quotients
+	 */
+	final double log(ParentValues parents) {
+		double value = evaluate(parents);
+		return value >= 0 && value < Double.MIN_NORMAL ? logOfSmall(parents, value) : Math.log(value);
+	}
+
+	/** The logarithm of a value that a double can't hold with all its digits. */
+	double logOfSmall(ParentValues parents, double value) {
+		return Math.log(value);
+	}
+
 	abstract int binding();
 
 	/** Tells each parent in the formula, as often as it is named. */
@@ -205,6 +220,19 @@ public abstract class Expression {
 		}
 
 		@Override
+		double logOfSmall(ParentValues parents, double value) {
+			if (operator == '-' || left.evaluate(parents) < 0 || right.evaluate(parents) < 0) {
+				return Math.log(value);
+			}
+			double a = left.log(parents);
+			double b = right.log(parents);
+			if (operator != '+') {
+				return operator == '*' ? a + b : a - b;
+			}
+			return logOfSum(a, b);
+		}
+
+		@Override
 		int binding() {
 			return operator == '+' || operator == '-' ? SUM : PRODUCT;
 		}
@@ -286,6 +314,30 @@ public abstract class Expression {
 		}
 
 		@Override
+		double logOfSmall(ParentValues parents, double value) {
+			Expression argument = arguments.get(0);
+			switch (function) {
+			case exp:
+			case logistic: // exp(x) / (1 + exp(x)), and exp(x) is nothing beside 1 here
+				return argument.evaluate(parents);
+			case probit:
+				return StandardNormal.logUpperTail(-argument.evaluate(parents));
+			case sqrt:
+				return argument.log(parents) / 2;
+			case min:
+			case max:
+				for (Expression each : arguments) {
+					if (each.evaluate(parents) < 0) {
+						return Math.log(value);
+					}
+				}
+				return function.apply(logs(arguments, parents));
+			default:
+				return Math.log(value);
+			}
+		}
+
+		@Override
 		int binding() {
 			return ATOM;
 		}
@@ -314,6 +366,21 @@ public abstract class Expression {
 			values[i] = expressions.get(i).evaluate(parents);
 		}
 		return values;
+	}
+
+	/** @return the logarithm of the sum of two numbers whose logarithms are given */
+	static double logOfSum(double a, double b) {
+		double larger = Math.max(a, b);
+		return larger == Double.NEGATIVE_INFINITY ? larger : larger + Math.log1p(Math.exp(Math.min(a, b) - larger));
+	}
+
+	/** @return the logarithm of each value, see {@link #log(ParentValues)} */
+	static double[] logs(List<Expression> expressions, ParentValues parents) {
+		double[] logs = new double[expressions.size()];
+		for (int i = 0; i < logs.length; i++) {
+			logs[i] = expressions.get(i).log(parents);
+		}
+		return logs;
 	}
 
 	/** @return the texts of these formulas with commas between them */

@@ -101,6 +101,16 @@ abstract class RowTree extends JTree {
 	/** @return what is at the right edge of the element's row, or null */
 	abstract String count(Object element);
 
+	/** @return a second line below the element's name, muted; null for none. All rows are as high then, see {@link #hasSecondLine}. */
+	String below(Object element) {
+		return null;
+	}
+
+	/** @return whether the rows have room for {@link #below} */
+	boolean hasSecondLine() {
+		return false;
+	}
+
 	/** @return what a screen reader says */
 	abstract String spoken(Object element);
 
@@ -163,7 +173,7 @@ abstract class RowTree extends JTree {
 	void applyTheme(CanvasPalette palette) {
 		setBackground(palette.nodeFill());
 		setBorder(BorderFactory.createEmptyBorder(0, UIScale.scale(12), 0, 0));
-		setRowHeight(UIScale.scale(25));
+		setRowHeight(UIScale.scale(hasSecondLine() ? 40 : 25));
 		Map<String, Object> style = new LinkedHashMap<String, Object>();
 		style.put("wideSelection", true);
 		style.put("selectionBackground", palette.selectionFill());
@@ -173,6 +183,18 @@ abstract class RowTree extends JTree {
 		style.put("icon.expandedColor", palette.mutedText());
 		style.put("icon.collapsedColor", palette.mutedText());
 		putClientProperty("FlatLaf.style", style);
+	}
+
+	/** The tree is as wide as the side bar: a name that is longer is cut at its end, and its tooltip has all of it. */
+	@Override
+	public boolean getScrollableTracksViewportWidth() {
+		return true;
+	}
+
+	/** Showing a row moves the tree only up or down: a long name would push the left edge, where all names begin, out of sight. */
+	@Override
+	public void scrollRectToVisible(Rectangle place) {
+		super.scrollRectToVisible(new Rectangle(getVisibleRect().x, place.y, 1, place.height));
 	}
 
 	/** What typing the first letters finds. */
@@ -190,8 +212,10 @@ abstract class RowTree extends JTree {
 		}
 		// only a name that is cut needs one
 		Rectangle row = getPathBounds(path);
+		String second = below(elementOf(path));
 		return row != null && row.x + row.width > getVisibleRect().x + getVisibleRect().width
-				? convertValueToText(path.getLastPathComponent(), false, false, false, 0, false) : null;
+				? convertValueToText(path.getLastPathComponent(), false, false, false, 0, false) + (second == null ? "" : " \u00b7 " + second)
+				: null;
 	}
 
 	/** A name is text, also when it begins with &lt;html>, as in {@link Row}. */
@@ -234,6 +258,8 @@ abstract class RowTree extends JTree {
 
 		private final JLabel name = new JLabel();
 		private final JLabel count = new JLabel();
+		/** Below the name; it has no text in most trees. */
+		private final JLabel second = new JLabel();
 		/** Of a row with a count: up to the right edge. */
 		private int width;
 		/** The selected row is bold, and the tree asks for a row's width only once, before it is. */
@@ -245,6 +271,10 @@ abstract class RowTree extends JTree {
 			name.putClientProperty("html.disable", Boolean.TRUE); // a name is text, also when it begins with <html>
 			add(name, BorderLayout.CENTER);
 			add(count, BorderLayout.EAST);
+			if (hasSecondLine()) {
+				second.putClientProperty("html.disable", Boolean.TRUE);
+				add(second, BorderLayout.SOUTH);
+			}
 		}
 
 		@Override
@@ -266,10 +296,25 @@ abstract class RowTree extends JTree {
 			count.setFont(tree.getFont().deriveFont(tree.getFont().getSize2D() - UIScale.scale(1f)));
 			count.setForeground(palette.mutedText());
 			count.setBorder(BorderFactory.createEmptyBorder(0, UIScale.scale(10), 0, UIScale.scale(12)));
+			if (hasSecondLine()) {
+				second.setText(element == null ? null : below(element));
+				second.setFont(count.getFont());
+				second.setForeground(palette.mutedText());
+				int icon = name.getIcon() == null ? 0 : name.getIcon().getIconWidth() + name.getIconTextGap();
+				second.setBorder(BorderFactory.createEmptyBorder(0, icon, UIScale.scale(4), 0)); // it begins where the name does
+				name.setBorder(BorderFactory.createEmptyBorder(UIScale.scale(4), 0, 0, 0));
+			}
 			width = number == null || tree.getParent() == null ? 0
 					: tree.getParent().getWidth() - tree.getInsets().left - indent(node.getLevel()) - UIScale.scale(2);
 			getAccessibleContext().setAccessibleName(element == null ? "" : spoken(element));
 			return this;
+		}
+
+		/** The tree gives a row all the width it asks for. It ends at the tree's edge, so that the label cuts the name and says so. */
+		@Override
+		public void setBounds(int x, int y, int width, int height) {
+			int edge = RowTree.this.getWidth();
+			super.setBounds(x, y, edge == 0 ? width : Math.max(0, Math.min(width, edge - x)), height);
 		}
 
 		/** A row with a count is as wide as the tree, so that the count is at the right edge. */

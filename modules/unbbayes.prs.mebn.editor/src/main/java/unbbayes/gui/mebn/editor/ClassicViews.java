@@ -11,7 +11,6 @@ import java.util.function.Supplier;
 import javax.swing.JComponent;
 import javax.swing.JFrame;
 import javax.swing.JTree;
-import javax.swing.text.BadLocationException;
 import javax.swing.text.JTextComponent;
 
 import unbbayes.controller.mebn.MEBNController;
@@ -19,6 +18,8 @@ import unbbayes.controller.mebn.ModelController;
 import unbbayes.gui.GraphPane;
 import unbbayes.gui.mebn.MEBNNetworkWindow;
 import unbbayes.gui.mebn.MTheoryViewPane;
+import unbbayes.gui.mebn.cpt.OpenTables;
+import unbbayes.prs.Node;
 import unbbayes.prs.mebn.MFrag;
 import unbbayes.prs.mebn.ResidentNode;
 import unbbayes.prs.mebn.ssbn.EngineLock;
@@ -61,6 +62,16 @@ class ClassicViews {
 		return (MEBNController) window().getController();
 	}
 
+	/** @return whether the options allow uncertain evidence (#3319). It is off until the options were opened */
+	boolean allowsUncertainEvidence() {
+		return window != null && controller().isToIncludeSoftEvidences();
+	}
+
+	/** @return whether the options allow aliases of resident nodes for other types */
+	boolean allowsAliases() {
+		return window != null && controller().isPolymorphismEnabled();
+	}
+
 	/** @return the MTheory view of the model as it is now, taken out of its window */
 	JComponent mtheory() {
 		window().changeToMTheoryPane();
@@ -91,7 +102,12 @@ class ClassicViews {
 		}
 	}
 
-	/** Puts a node's new name in the title of its table's window, if it is open. What was typed there stays. */
+	/** @return what a node's new name changes in the open table windows, or null if there is none; made before the node gets the name */
+	OpenTables tablesWith(Node node, String newName) {
+		return window == null ? null : controller().openTables(node, newName);
+	}
+
+	/** Puts a node's new name in the title of its table's window, if it is open. */
 	void renameTable(ResidentNode node) {
 		JFrame table = window == null ? null : controller().getCPTEditionFrame(node);
 		if (table != null) {
@@ -130,10 +146,10 @@ class ClassicViews {
 	Map<ResidentNode, String> typedInTables() {
 		Map<ResidentNode, String> typed = new IdentityHashMap<ResidentNode, String>(); // equal nodes only have the same name
 		for (Map.Entry<ResidentNode, JFrame> table : openTables().entrySet()) {
-			JTextComponent text = textIn(table.getValue().getContentPane());
+			JTextComponent text = OpenTables.textIn(table.getValue().getContentPane());
 			String inModel = table.getKey().getTableFunction();
-			if (text != null && !sameText(textOf(text), inModel == null ? "" : inModel)) {
-				typed.put(table.getKey(), textOf(text));
+			if (text != null && !sameText(OpenTables.textOf(text), inModel == null ? "" : inModel)) {
+				typed.put(table.getKey(), OpenTables.textOf(text));
 			}
 		}
 		return typed;
@@ -157,29 +173,6 @@ class ClassicViews {
 			}
 		}
 		return open;
-	}
-
-	/** The text the user types in; the classic editor has two kinds of table window, and a plug-in can bring its own. */
-	private static JTextComponent textIn(Container parent) {
-		for (Component child : parent.getComponents()) {
-			if (child instanceof JTextComponent && ((JTextComponent) child).isEditable()) {
-				return (JTextComponent) child;
-			}
-			JTextComponent inside = child instanceof Container ? textIn((Container) child) : null;
-			if (inside != null) {
-				return inside;
-			}
-		}
-		return null;
-	}
-
-	/** From the document: a styled text's own method writes the line ends of the operating system. */
-	private static String textOf(JTextComponent text) {
-		try {
-			return text.getDocument().getText(0, text.getDocument().getLength());
-		} catch (BadLocationException e) {
-			throw new IllegalStateException(e); // the whole document is always there
-		}
 	}
 
 	private static boolean sameText(String one, String other) {

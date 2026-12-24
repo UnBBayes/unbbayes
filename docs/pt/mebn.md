@@ -141,8 +141,8 @@ O UnBBayes monta a SSBN: um nó para cada variável aleatória de cada entidade 
 as evidências inseridas (um visto verde), e a compila. O nó da pergunta, **DangerToSelf__ST0_T0**, é o último
 da árvore à esquerda.
 
-![A SSBN compilada: nós como ZoneNature__Z1, DistFromOwn__ST2_T0, StarshipClass__ST2 com suas probabilidades; a árvore à esquerda termina com DangerToSelf__ST0_T0, Un 74,43%](../assets/tutorials/mebn-pt/light/06-ssbn.png#only-light)
-![A SSBN compilada: nós como ZoneNature__Z1, DistFromOwn__ST2_T0, StarshipClass__ST2 com suas probabilidades; a árvore à esquerda termina com DangerToSelf__ST0_T0, Un 74,43%](../assets/tutorials/mebn-pt/dark/06-ssbn.png#only-dark)
+![A SSBN compilada: nós como ZoneNature__Z1, ZoneFShips__z1, StarshipClass__ST2 com suas probabilidades; a árvore à esquerda termina com DangerToSelf__ST0_T0, Un 74,43%](../assets/tutorials/mebn-pt/light/06-ssbn.png#only-light)
+![A SSBN compilada: nós como ZoneNature__Z1, ZoneFShips__z1, StarshipClass__ST2 com suas probabilidades; a árvore à esquerda termina com DangerToSelf__ST0_T0, Un 74,43%](../assets/tutorials/mebn-pt/dark/06-ssbn.png#only-dark)
 
 O perigo é *Un*acceptable (inaceitável) com 74,43 % (coluna **Situação 1** abaixo). O potencial de dano de
 cada outra nave explica por quê: ST2 é uma nave de guerra camuflada ao alcance de torpedos (100 %), ST4 está
@@ -263,8 +263,8 @@ rede bayesiana.
    **DangerToSelf** com **ST0** e **T0**. Depois de alguns segundos a SSBN aparece, sem alerta, e
    **DangerToSelf__ST0_T0** fica perto da resposta exata do passo 3.
 
-    ![A SSBN das naves com amostragem de Gibbs: na lista, DangerToSelf__ST0_T0 Hi 13,82%, Low 4,65%, Medium 7,07%, Un 74,46%; sem alerta](../assets/tutorials/mebn-gibbs-pt/light/03-starship.png#only-light)
-    ![A SSBN das naves com amostragem de Gibbs: na lista, DangerToSelf__ST0_T0 Hi 13,82%, Low 4,65%, Medium 7,07%, Un 74,46%; sem alerta](../assets/tutorials/mebn-gibbs-pt/dark/03-starship.png#only-dark)
+    ![A SSBN das naves com amostragem de Gibbs: na lista, DangerToSelf__ST0_T0 Hi 13,73%, Low 4,63%, Medium 7,02%, Un 74,62%; sem alerta](../assets/tutorials/mebn-gibbs-pt/light/03-starship.png#only-light)
+    ![A SSBN das naves com amostragem de Gibbs: na lista, DangerToSelf__ST0_T0 Hi 13,73%, Low 4,63%, Medium 7,02%, Un 74,62%; sem alerta](../assets/tutorials/mebn-gibbs-pt/dark/03-starship.png#only-dark)
 
 | Consulta | Nó = estado | Gibbs | Exato | Gibbs avisa |
 |---|---|---|---|---|
@@ -345,6 +345,10 @@ Também há um aviso para um nome depois de `any` ou `all` que não é uma vari�
 argumentos: esse nome não corresponde a nenhum deles. Um pai na condição também recebe um aviso quando nenhuma das suas
 variáveis está depois de `any` ou `all`. Em `any t have (OperatorSpecies = Klingon)`, `OperatorSpecies` precisa de `st`,
 e sem ela a comparação é sempre falsa.
+
+A partir do MEBN 1.24.0, uma consulta também avisa sobre um nome assim, quando a resposta usa a tabela. As versões anteriores
+deixavam o nome antigo nas tabelas quando você renomeava uma variável; por isso, um arquivo salvo com uma delas pode ter esse
+nome. Corrija o nome na tabela e pergunte de novo.
 
 Clique em **OK** e depois em **Fechar** (*Exit*). **Compilar** não muda o modelo; só **Salvar** (*Save*) muda.
 

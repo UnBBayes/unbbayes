@@ -22,6 +22,7 @@ import java.util.Locale;
 import java.util.concurrent.Callable;
 
 import javax.swing.AbstractButton;
+import javax.swing.DefaultCellEditor;
 import javax.swing.JButton;
 import javax.swing.JComponent;
 import javax.swing.JDesktopPane;
@@ -30,6 +31,8 @@ import javax.swing.JLabel;
 import javax.swing.KeyStroke;
 import javax.swing.LayoutFocusTraversalPolicy;
 import javax.swing.LookAndFeel;
+import javax.swing.JTextField;
+import javax.swing.JTree;
 import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
 import javax.swing.plaf.basic.BasicHTML;
@@ -46,6 +49,7 @@ import com.formdev.flatlaf.FlatLightLaf;
 import unbbayes.controller.mebn.IMEBNMediator;
 import unbbayes.gui.mebn.cpt.CPTFrame;
 import unbbayes.gui.mebn.cpt.CPTFrameFactory;
+import unbbayes.gui.mebn.cpt.OpenTables;
 import unbbayes.io.mebn.UbfIO;
 import unbbayes.prs.mebn.MFrag;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
@@ -209,7 +213,7 @@ public class EditorWindowTest {
 		});
 		on(() -> {
 			assertTrue("it stays open and follows the selection", editor.getColumns().isPanelOpen());
-			assertEquals("DangerToSelf", ((JTextComponent) find(editor, "inspectorName")).getText().replaceAll("\\(.*", ""));
+			assertEquals("DangerToSelf", ((JTextComponent) find(editor, "nodeName")).getText());
 			button("details").doClick();
 			assertFalse(editor.getColumns().isPanelOpen());
 			assertFalse(button("details").isSelected());
@@ -303,7 +307,7 @@ public class EditorWindowTest {
 			assertFalse(editor.getColumns().isPanelOpen());
 			press(editor.getCanvas(), KeyEvent.VK_ENTER);
 			assertTrue(editor.getColumns().isPanelOpen());
-			assertSame("the first thing to use in it", button("editTable"), editor.getFocusAskedFor());
+			assertSame("the first thing to use in it", find(editor, "nodeName"), editor.getFocusAskedFor());
 			editor.getColumns().setPanelOpen(false);
 			press(editor.getModelTree().getTree(), KeyEvent.VK_ENTER);
 			assertTrue("from the tree too", editor.getColumns().isPanelOpen());
@@ -409,6 +413,45 @@ public class EditorWindowTest {
 		});
 		assertFalse("they close with the editor", table.isDisplayable() || other.isDisplayable());
 		assertEquals("closing leaves the question to the main window", 3, asked.size());
+	}
+
+	/** An open table gets the new name between what the user typed; one that can't be read is told, and keeps its text (#3253). */
+	@Test
+	public void renamingANodeReachesTheOpenTables() throws Exception {
+		ResidentNode species = resident("OperatorSpecies"), cloak = resident("CloakMode"), danger = resident("DangerToSelf");
+		CPTFrame opened = openTable(resident("StarshipClass")), typing = openTable(cloak), broken = openTable(danger);
+		List<String> told = new ArrayList<>();
+		String[] before = new String[2];
+		on(() -> {
+			editor.setWarn(told::add);
+			textIn(typing.getContentPane()).getDocument().insertString(0, " \n ", null);
+			textIn(broken.getContentPane()).getDocument().insertString(0, "OperatorSpecies ", null);
+			before[0] = textOf(typing);
+			before[1] = textOf(broken);
+			JTree tree = editor.getModelTree().getTree();
+			editor.getModelTree().rename(species);
+			((JTextField) ((DefaultCellEditor) tree.getCellEditor()).getComponent()).setText("Kind");
+			assertTrue(tree.stopEditing());
+			return null;
+		});
+		on(() -> {
+			assertEquals("Kind", species.getName());
+			assertEquals("Renamed OperatorSpecies to Kind. 3 tables use it and have the new name too.", editor.getStatus().getText());
+			assertEquals(before[0].replace("OperatorSpecies", "Kind"), textOf(typing));
+			assertEquals(before[1], textOf(broken));
+			assertTrue("the model's own text can be read", danger.getTableFunction().contains("Kind"));
+			assertEquals(told.toString(), 1, told.size());
+			assertTrue(told.get(0), told.get(0).contains("- DangerToSelf in " + danger.getMFrag().getName()));
+			assertFalse(told.get(0), told.get(0).contains("CloakMode"));
+			assertTrue(textOf(opened).contains("Kind"));
+			assertFalse("a table that was only opened has nothing to save",
+					editor.getClassicViews().typedInTables().containsKey(resident("StarshipClass")));
+			return null;
+		});
+	}
+
+	private static String textOf(CPTFrame table) {
+		return OpenTables.textOf(textIn(table.getContentPane()));
 	}
 
 	/** Opening a table is no change, whatever its text looks like. */

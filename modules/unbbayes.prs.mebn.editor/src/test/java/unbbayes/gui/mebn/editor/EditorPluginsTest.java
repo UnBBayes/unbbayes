@@ -347,9 +347,8 @@ public class EditorPluginsTest {
 		on(() -> {
 			Component panel = find("pluginPanel");
 			assertEquals("plug-in: DangerToSelf", ((JLabel) panel).getText());
-			List<Component> inspector = Arrays.asList(panel.getParent().getComponents());
-			assertTrue("under the name", inspector.indexOf(find("inspectorName")) < inspector.indexOf(panel));
-			assertTrue("above the button", inspector.indexOf(panel) < inspector.size() - 1);
+			assertEquals("among what the editor says about the node", "nodePanel", panel.getParent().getName());
+			assertEquals("DangerToSelf", ((javax.swing.text.JTextComponent) find("nodeName")).getText());
 		});
 		on(() -> {
 			assertEquals("Knowledge base: empty", ((AbstractButton) find("knowledgeBase")).getText());
@@ -440,7 +439,7 @@ public class EditorPluginsTest {
 		on(() -> {
 			assertSame(panel[0], find("pluginPanel"));
 			assertEquals(Collections.singletonList("model"), events);
-			assertTrue(((javax.swing.text.JTextComponent) find("inspectorName")).getText().startsWith("Danger("));
+			assertTrue(((javax.swing.text.JTextComponent) find("nodeName")).getText().equals("Danger"));
 			given.selectNode(resident("HarmPotential"));
 		});
 		on(() -> assertNotSame(panel[0], find("pluginPanel")));
@@ -494,7 +493,7 @@ public class EditorPluginsTest {
 					edit.run();
 					fail("it was edited");
 				} catch (IllegalStateException e) {
-					assertEquals("Editing is paused until the answer is ready.", e.getMessage());
+					assertEquals("Working out the answer. You can change the model when it is done.", e.getMessage());
 				}
 			}
 			assertNull(resident("Late"));
@@ -556,7 +555,7 @@ public class EditorPluginsTest {
 		on(() -> {
 			assertNull(editor.getTopTabs());
 			assertEquals(4, editor.getSideBar().getTabCount());
-			assertTrue(all(editor, "tools").isEmpty());
+			assertEquals("the editor's own tools", 1, all(editor, "tools").size());
 			assertTrue("MEBN's own Identity node works here", all(editor, "classicOnly").isEmpty());
 		});
 	}

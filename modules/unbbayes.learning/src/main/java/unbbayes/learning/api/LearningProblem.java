@@ -7,7 +7,8 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * Something about a request that a person should know before the run. A window writes its own sentence from the parts;
+ * Something that a person should know about a request before the run, or about a change in a
+ * {@link ReviewModel}. A window writes its own sentence from the parts;
  * {@link #toString()} is English, for programs.
  * <p>
  * <b>Preview: may change until Learning 2.0.</b>
@@ -16,8 +17,10 @@ public final class LearningProblem {
 
 	/** What it is about. */
 	public enum Kind {
-		/** There are no rows. */
+		/** There are no rows, or the count of every row is 0. */
 		NO_ROWS(true, "There are no rows to learn from"),
+		/** The counts of the rows add up to more than {@link Integer#MAX_VALUE}, about 2.1 billion cases. */
+		TOO_MANY_CASES(true, "The rows stand for more cases than can be counted, " + Integer.MAX_VALUE),
 		/** No variable was chosen. */
 		NO_VARIABLES(true, "There are no variables to learn"),
 		/** A variable has no value in any row. */
@@ -40,12 +43,21 @@ public final class LearningProblem {
 		REQUIRED_AND_FORBIDDEN(true, "This arc is required but also forbidden, directly or by the order"),
 		/** The required arcs make a circle through these variables. */
 		CIRCLE(true, "The required arcs make a circle"),
+		/**
+		 * What must point to what, and what comes before what, make a circle through these variables. The required arcs alone
+		 * don't. See {@link unbbayes.learning.StructureConstraints#comesBefore}.
+		 */
+		CIRCLE_WITH_ORDER(true, "What must point to what and what comes before what make a circle"),
 		/** K2 needs an order, and nobody set one. The order of the columns is used. */
 		ORDER_NOT_SET(false, "The order of the variables was not set, so the order of the columns is used"),
 		/** The order for K2 leaves out these variables. */
 		ORDER_INCOMPLETE(true, "The order leaves out these variables"),
 		/** The order for K2 puts the second variable before the first, but the facts need the first one earlier. */
-		ORDER_AGAINST_KNOWLEDGE(true, "The order goes against what is already known: the first must come before the second");
+		ORDER_AGAINST_KNOWLEDGE(true, "The order goes against what is already known: the first must come before the second"),
+		/** A change in the review, for example this arc, goes against a fact. The fact has to go first. */
+		CHANGE_AGAINST_KNOWLEDGE(false, "This change goes against what is already known"),
+		/** A change in the review would close a circle through these variables. */
+		CHANGE_CLOSES_CIRCLE(false, "This change would close a circle");
 
 		private final boolean stopsRun;
 		private final String english;

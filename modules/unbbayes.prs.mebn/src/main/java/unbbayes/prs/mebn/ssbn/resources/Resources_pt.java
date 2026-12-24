@@ -61,6 +61,8 @@ public class Resources_pt extends ListResourceBundle {
 		{"contextInputNodeProblem", "Avaliação dos nós de contexto falhou porque não foram encontrados todas as entidades que preenchem as variáveis ordinárias"}, 
 		{"OVProblemResidentChild", "Falta instância de entidade para avaliar o nó residente filho"}, 
 		{"contextNodeFailure", "Os nós de contexto de uma instância de MFrag não puderam ser avaliados; ela usa a distribuição padrão."}, 
+		{"unknownVariableInTable", "Uma tabela de probabilidade usa uma variável que a MFrag dela não tem, talvez porque a variável foi renomeada.\nA resposta pode não considerar todas as evidências. Corrija o nome na tabela e pergunte de novo."},
+		{"tableOfNode", "Tabela de {0} em {1}"},
 		
 		//MFragContextFailException
 		{"EmptyTree", "Novos valores para as variáveis ordinárias do nó de contexto são inconsistentes com os anteriores. Arvore de avaliação vazia."},

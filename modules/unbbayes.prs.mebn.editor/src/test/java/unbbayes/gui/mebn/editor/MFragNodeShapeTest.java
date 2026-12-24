@@ -15,18 +15,25 @@ import java.awt.GraphicsEnvironment;
 import java.awt.Point;
 import java.awt.Rectangle;
 import java.awt.Shape;
+import java.awt.event.KeyEvent;
 import java.awt.event.MouseEvent;
 import java.awt.image.BufferedImage;
 import java.io.File;
 import java.io.IOException;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
+import java.util.Deque;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 
 import javax.swing.JButton;
 import javax.swing.JMenuItem;
 import javax.swing.JTree;
+import javax.swing.KeyStroke;
 import javax.swing.SwingUtilities;
 
 import org.junit.Assume;
@@ -542,7 +549,7 @@ public class MFragNodeShapeTest {
 		return null;
 	}
 
-	/** Nothing in it changes a colour: the new editor would not show it. */
+	/** And the colour, which only the canvas shows. */
 	@Test
 	public void theMenuOfANodeHasWhatTheTreesMenuHas() throws Exception {
 		Node node = mfrag("DangerToSelf_MFrag").getResidentNodeList().get(0);
@@ -555,7 +562,7 @@ public class MFragNodeShapeTest {
 					items.add(item.getName());
 				}
 			}
-			assertEquals(Arrays.asList("menuRename", "menuDelete", null, null), items); // Core's two have no names
+			assertEquals(Arrays.asList("menuRename", "menuColour", "menuDelete", null, null), items); // Core's two have no names
 		});
 	}
 
@@ -594,5 +601,43 @@ public class MFragNodeShapeTest {
 			String said = shape(node).getAccessibleContext().getAccessibleName();
 			assertTrue(said, said.startsWith("Resident node DangerToSelf(s, t), "));
 		});
+	}
+
+	/** The keyboard's user must reach every node, in the MFrags of a real model. */
+	@Test
+	public void theArrowKeysReachEveryNode() throws Exception {
+		model.startTrackingChanges();
+		for (MFrag mfrag : model.getDomainMFragList()) {
+			if (mfrag.getNodes().isEmpty()) {
+				continue;
+			}
+			show(mfrag);
+			on(() -> {
+				arrow(KeyEvent.VK_DOWN); // from nothing to the first node
+				Set<Node> reached = Collections.newSetFromMap(new IdentityHashMap<>());
+				Deque<Node> open = new ArrayDeque<>(editor.getController().getSelectedNodes());
+				assertEquals(1, open.size());
+				while (!open.isEmpty()) {
+					Node node = open.remove();
+					if (reached.add(node)) {
+						for (int key : new int[] {KeyEvent.VK_LEFT, KeyEvent.VK_RIGHT, KeyEvent.VK_UP, KeyEvent.VK_DOWN}) {
+							editor.getCanvas().setShapeStateAll(UShape.STATE_NONE, null);
+							editor.getController().unselectAll();
+							editor.getController().selectNode(node);
+							arrow(key);
+							assertEquals(1, editor.getController().getSelectedNodes().size());
+							open.add(editor.getController().getSelectedNode());
+						}
+					}
+				}
+				assertEquals(mfrag.getName(), mfrag.getNodes().size(), reached.size());
+			});
+		}
+		assertFalse("looking changes nothing", model.hasUnsavedChanges());
+	}
+
+	private void arrow(int key) {
+		Object action = editor.getCanvas().getInputMap().get(KeyStroke.getKeyStroke(key, 0));
+		editor.getCanvas().getActionMap().get(action).actionPerformed(null);
 	}
 }

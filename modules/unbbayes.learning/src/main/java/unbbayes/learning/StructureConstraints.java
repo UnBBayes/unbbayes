@@ -1,6 +1,7 @@
 package unbbayes.learning;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
@@ -53,6 +54,9 @@ public class StructureConstraints {
 	/** Arcs that must not be in the result: child name to its forbidden parent names. */
 	private final Map<String, Set<String>> forbidden = new HashMap<String, Set<String>>();
 
+	/** What comes before what: a variable to those that come before it. Each pair is also in {@link #forbidden}. */
+	private final Map<String, Set<String>> before = new HashMap<String, Set<String>>();
+
 	/** Tier of each variable in the order; a lower tier comes first. */
 	private final Map<String, Integer> tier = new HashMap<String, Integer>();
 
@@ -88,6 +92,25 @@ public class StructureConstraints {
 	 */
 	public StructureConstraints forbidEither(String a, String b) {
 		return forbid(a, b).forbid(b, a);
+	}
+
+	/**
+	 * Says that a variable comes before another one, for example in time. It forbids the arc {@code later -> first}, as
+	 * {@link #forbid} does. The arc {@code first -> later} stays possible, and nothing is said about other variables.
+	 * Unlike a forbidden arc, it counts in {@link #getCircle()} (issue #3132).
+	 *
+	 * @return this object, to chain calls.
+	 */
+	public StructureConstraints comesBefore(String first, String later) {
+		forbid(later, first);
+		add(before, first, later);
+		return this;
+	}
+
+	/** @return whether {@link #comesBefore} was called with these two variables (issue #3132). */
+	public boolean isBefore(String first, String later) {
+		Set<String> earlier = before.get(later);
+		return earlier != null && earlier.contains(first);
 	}
 
 	/**
@@ -183,6 +206,9 @@ public class StructureConstraints {
 		for (Map.Entry<String, Set<String>> arcs : forbidden.entrySet()) {
 			copy.forbidden.put(arcs.getKey(), new LinkedHashSet<String>(arcs.getValue()));
 		}
+		for (Map.Entry<String, Set<String>> pairs : before.entrySet()) {
+			copy.before.put(pairs.getKey(), new LinkedHashSet<String>(pairs.getValue()));
+		}
 		copy.tier.putAll(tier);
 		copy.tiers.addAll(tiers);
 		return copy;
@@ -193,8 +219,30 @@ public class StructureConstraints {
 	 *         first; empty if they make none (issue #3130).
 	 */
 	public List<String> getRequiredCircle() {
-		List<String> circle = requiredCycle();
+		List<String> circle = cycle(required);
 		Collections.reverse(circle); // the walk goes from a child to its parents
+		return circle;
+	}
+
+	/**
+	 * Looks for a circle of required arcs and of pairs from {@link #comesBefore}. If a must point to b, b to c, and c comes
+	 * before a, no network breaks a single one of the three, but they can't all be true. Forbidden arcs and
+	 * the order have no part in it.
+	 *
+	 * @return the variables of a circle, each one before the next and the last before the first; empty if there is none
+	 *         (issue #3132).
+	 */
+	public List<String> getCircle() {
+		Map<String, Set<String>> earlier = new HashMap<String, Set<String>>();
+		for (Map<String, Set<String>> pairs : Arrays.asList(required, before)) {
+			for (Map.Entry<String, Set<String>> pair : pairs.entrySet()) {
+				for (String first : pair.getValue()) {
+					add(earlier, first, pair.getKey());
+				}
+			}
+		}
+		List<String> circle = cycle(earlier);
+		Collections.reverse(circle);
 		return circle;
 	}
 
@@ -325,7 +373,7 @@ public class StructureConstraints {
 
 	/** @return a cycle of required arcs as text, or null if there is none. */
 	private String findRequiredCycle() {
-		List<String> path = requiredCycle();
+		List<String> path = cycle(required);
 		if (path.isEmpty()) {
 			return null;
 		}
@@ -336,20 +384,20 @@ public class StructureConstraints {
 		return cycle.append(path.get(0)).toString();
 	}
 
-	/** @return a cycle of required arcs, each variable before its parent; empty if there is none. */
-	private List<String> requiredCycle() {
+	/** @return a cycle of these arcs, each variable before its parent; empty if there is none. */
+	private static List<String> cycle(Map<String, Set<String>> parents) {
 		Map<String, Integer> state = new HashMap<String, Integer>(); // 1 on the path, 2 done
-		for (String start : required.keySet()) {
+		for (String start : parents.keySet()) {
 			List<String> path = new ArrayList<String>();
-			if (visit(start, state, path)) {
+			if (visit(start, parents, state, path)) {
 				return path;
 			}
 		}
 		return new ArrayList<String>();
 	}
 
-	/** Depth-first walk up the required parents; true when it meets a variable on the path. */
-	private boolean visit(String name, Map<String, Integer> state, List<String> path) {
+	/** Depth-first walk up the parents; true when it meets a variable on the path. */
+	private static boolean visit(String name, Map<String, Set<String>> parents, Map<String, Integer> state, List<String> path) {
 		Integer mark = state.get(name);
 		if (mark != null) {
 			if (mark == 1) {
@@ -361,8 +409,9 @@ public class StructureConstraints {
 		}
 		state.put(name, 1);
 		path.add(name);
-		for (String parent : getRequiredParents(name)) {
-			if (visit(parent, state, path)) {
+		Set<String> ofThis = parents.get(name);
+		for (String parent : ofThis == null ? Collections.<String>emptySet() : ofThis) {
+			if (visit(parent, parents, state, path)) {
 				return true;
 			}
 		}

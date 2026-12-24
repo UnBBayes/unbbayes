@@ -306,8 +306,9 @@ from, or the word *verdict*. Without an original, none of them can be known.
   zero, and at least 30 days or groups. A useless second parent of a well-predicted column gets a **?**.
 - **An arc is compared only with the column's other arcs.** The learner isn't asked to find a replacement for it, so **Help** on this page adds: *Another
   column could sometimes take this arc's place.*
-- **When two arcs carry the same information,** each can look useless alone. If the column is *Better* and none of its arcs gets a ✓, the panel says *These arcs say the
-  same thing: together they help, and either one may be enough.*
+- **When no arc of a *Better* column gets a ✓,** and it has two or more, the panel of each of them has one more sentence. If the arcs' own gains add up to less than half of
+  the column's gain from its parents: *The arcs from A and B to C say much the same thing: together they help, and either one may be enough.* Otherwise: *The arcs from
+  A and B to C help together, but it isn't clear how much each one adds.*
 - **Selecting an arc** shows both facts in words, how many of the 20 random halves found it, the table behind it with its number of cases, and any equal paths.
 - **An arc over many rows** and **an arc into a column with several parents** have their own panel, [below](#an-arc-over-many-rows).
 - **Two paths that fit equally well.** When two paths give the same value in every row, the learner splits the support
@@ -573,6 +574,9 @@ bundles. The terms to keep the same everywhere (evidence, arc, ask and beliefs a
 | Hidden rows, rows it has not seen | Linhas escondidas, linhas que ele não viu | Held-out set, test fold |
 | Helps, beyond the column's other arcs · Not clear that it adds anything | Ajuda, além dos outros arcos da coluna · Não está claro se acrescenta algo | Significant, redundant |
 | Another column could sometimes take this arc's place | Às vezes, outra coluna poderia ocupar o lugar deste arco | Redundant, replaceable |
+| The arcs from A and B to C say much the same thing: together they help, and either one may be enough. | Os arcos de A e B para C dizem quase a mesma coisa: juntos eles ajudam, e um só pode bastar. | Redundant, collinear |
+| The arcs from A, B and C to D say much the same thing: together they help, and fewer of them may be enough. | Os arcos de A, B e C para D dizem quase a mesma coisa: juntos eles ajudam, e menos arcos podem bastar. | Redundant, collinear |
+| The arcs from A and B to C help together, but it isn't clear how much each one adds. | Os arcos de A e B para C ajudam juntos, mas não está claro quanto cada um acrescenta. | Weak, not significant |
 | Most parents: 3 can predict better, but makes bigger tables | Máximo de pais: 3 pode prever melhor, mas cria tabelas maiores | Max fan-in, complexity |
 | Takes at least 4 minutes · less than a minute · Working out the time… · Time not known · About 6 minutes left | Leva pelo menos 4 minutos · menos de um minuto · Calculando o tempo… · Tempo desconhecido · Faltam cerca de 6 minutos | ETA, estimated |
 | This will take at least 1 hour 20 minutes · Learn with 3 · Use 2 parents · Learn anyway · Learning fewer columns takes less time. | Isto vai levar pelo menos 1 hora e 20 minutos · Aprender com 3 · Usar 2 pais · Aprender mesmo assim · Aprender menos colunas leva menos tempo. | Limit exceeded, budget |
@@ -594,6 +598,8 @@ bundles. The terms to keep the same everywhere (evidence, arc, ask and beliefs a
 | The arcs it found didn't help on hidden rows | Os arcos que ele achou não ajudaram nas linhas escondidas | Spurious arcs |
 | Better · Not clear · Worse · No better | Melhor · Incerto · Pior · Não é melhor | Supported, significant |
 | Don't rely on this model to predict … | Não confie neste modelo para prever … | Low quality |
+| For Speed, the test doesn't show that it does better than the column's overall frequencies. | Para Speed, o teste não mostra que ele se sai melhor do que as frequências gerais da coluna. | Not significant |
+| For Speed and Delay, the test doesn't show that it does better than their overall frequencies. | Para Speed e Delay, o teste não mostra que ele se sai melhor do que as frequências gerais delas. | Not significant |
 | mebn-learning can be updated · Update to 0.3.0 · Go on with 0.2.0 | O mebn-learning pode ser atualizado · Atualizar para o 0.3.0 · Continuar com o 0.2.0 | Upgrade, outdated |
 | The columns … are used to find the row in Weather, so they aren't learned themselves. | As colunas … servem para encontrar a linha em Weather, por isso elas não são aprendidas. | Foreign key |
 | Ask, question | Perguntar, pergunta | Query, run |

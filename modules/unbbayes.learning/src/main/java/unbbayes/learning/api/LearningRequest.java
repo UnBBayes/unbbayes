@@ -220,9 +220,12 @@ public final class LearningRequest {
 		if (variables.isEmpty()) {
 			report(problems, Kind.NO_VARIABLES);
 		}
-		if (data.getRowCount() == 0) {
+		if (data.getCaseCount() == 0) { // no rows, or every count is 0
 			report(problems, Kind.NO_ROWS);
 			return;
+		}
+		if (data.getCaseCount() > Integer.MAX_VALUE) {
+			report(problems, Kind.TOO_MANY_CASES);
 		}
 		for (String variable : variables) {
 			int states = data.getStates(variable).size();
@@ -241,7 +244,8 @@ public final class LearningRequest {
 	private void checkMethod(List<LearningProblem> problems) {
 		for (LearningSetting setting : LearningSetting.values()) {
 			boolean used = method.getSettings().contains(setting)
-					&& (setting != EQUIVALENT_ROWS || getScore() == LearningScore.BDEU);
+					&& (setting != EQUIVALENT_ROWS || getScore() == LearningScore.BDEU)
+					&& (setting != CHANGES_AT_RESTART || getRestarts() > 0);
 			if (isSet(setting) && !used) {
 				problems.add(new LearningProblem(Kind.SETTING_NOT_USED, Collections.<String>emptyList(), setting));
 			}
@@ -284,6 +288,13 @@ public final class LearningRequest {
 		List<String> circle = knowledge.getRequiredCircle();
 		if (!circle.isEmpty()) {
 			report(problems, Kind.CIRCLE, circle.toArray(new String[0]));
+			return;
+		}
+		circle = knowledge.getCircle();
+		boolean known = circle.size() == 2 && (knowledge.isRequired(circle.get(0), circle.get(1))
+				|| knowledge.isRequired(circle.get(1), circle.get(0))); // reported above as required and forbidden
+		if (!circle.isEmpty() && !known) {
+			report(problems, Kind.CIRCLE_WITH_ORDER, circle.toArray(new String[0]));
 		}
 	}
 
@@ -301,7 +312,8 @@ public final class LearningRequest {
 		for (int first = 0; first < order.size(); first++) {
 			for (int second = first + 1; second < order.size(); second++) {
 				String earlier = order.get(first), later = order.get(second);
-				if (knowledge.isRequired(later, earlier) || isInEarlierTier(later, earlier)) {
+				if (knowledge.isRequired(later, earlier) || knowledge.isBefore(later, earlier)
+						|| isInEarlierTier(later, earlier)) {
 					report(problems, Kind.ORDER_AGAINST_KNOWLEDGE, later, earlier);
 				}
 			}
@@ -340,6 +352,16 @@ public final class LearningRequest {
 			}
 		}
 		return order;
+	}
+
+	/** @return whether a learned variable has a missing value */
+	boolean hasGaps() {
+		for (String variable : variables) {
+			if (data.getMissingCount(variable) > 0) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	/** The request's own facts, without a copy, for the run. */
@@ -474,7 +496,7 @@ public final class LearningRequest {
 
 		/** @see LearningSetting#STEPS_WITHOUT_GAIN */
 		public Builder stepsWithoutGain(int number) {
-			return setWhole(STEPS_WITHOUT_GAIN, number, 0);
+			return setWhole(STEPS_WITHOUT_GAIN, number, 1);
 		}
 
 		/** @see LearningSetting#RESTARTS */

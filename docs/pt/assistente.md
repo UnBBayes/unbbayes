@@ -104,12 +104,16 @@ Na primeira vez, escolha o serviço:
 
 - o **Ollama** neste computador, gratuito, e a rede não sai do computador (para instalar o
   modelo padrão: `ollama pull qwen3.5:9b`, uns 7 GB para baixar). A tabela abaixo mostra quanta memória cada
-  modelo ocupa;
+  modelo ocupa. Com o endereço de outro computador, a rede e as perguntas vão para lá;
 - o **Google Gemini**, com a sua própria chave, do nível gratuito ou paga; no Espaço Econômico Europeu, na Suíça e no
   Reino Unido, uma chave paga;
 - outro serviço, com uma chave paga.
 
-O UnBBayes seleciona o Ollama quando ele está rodando com um modelo. Sem ele, nenhum serviço vem selecionado: o UnBBayes
+O Ollama também pode usar um modelo em outro computador ou um dos modelos dele na nuvem. Nesse caso, a sua rede e as
+suas perguntas vão para lá, e a tela de configuração diz para onde.
+
+O UnBBayes seleciona o Ollama quando ele está rodando com um modelo. Ele nunca escolhe o llama3.2, que é pequeno
+demais para montar redes. Sem um modelo, nenhum serviço vem selecionado: o UnBBayes
 nunca escolhe por você um serviço na nuvem.
 
 O assistente pede ao Ollama um contexto de 32.768 tokens, a quantidade de texto que o modelo consegue ler de uma vez,
@@ -129,7 +133,6 @@ então não há nada a configurar. Se você configurou um maior no Ollama, ele m
 | gpt-oss:20b | 13 GB |
 | gemma4:12b | 9 GB |
 | qwen3:8b | 9 GB |
-| llama3.2 | 6 GB |
 
 Enquanto carrega e lê a primeira pergunta, o nemotron-3.5-lightning:30b chegou a ocupar 39 GB por um momento.
 

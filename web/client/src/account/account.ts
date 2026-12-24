@@ -123,8 +123,11 @@ export function readOutcome(url: string): { outcome: Outcome | null; url: string
   return { outcome: kind && { kind, provider }, url: at.toString() };
 }
 
-/** This page as the server's return path: the path and the open network, the only parameter the server takes back. */
+/**
+ * This page as the server's return path: the path and the open network, the only parameter the server takes back. From a share
+ * link that did not open it is the start page, since the way back would not have the link's token.
+ */
 export function returnTo(at: { pathname: string; search: string } = location): string {
   const network = new URLSearchParams(at.search).get('network');
-  return at.pathname + (network ? `?network=${encodeURIComponent(network)}` : '');
+  return (at.pathname.startsWith('/n/') ? START_PAGE : at.pathname) + (network ? `?network=${encodeURIComponent(network)}` : '');
 }

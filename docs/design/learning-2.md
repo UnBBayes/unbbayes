@@ -111,7 +111,7 @@ The same facts can be drawn on the picture. The methods obey them, whatever the 
 | *A can't point to B* | never has that arc; the other direction is still possible |
 | *A comes before B* | never has an arc from B to A. An arc from A to B is possible, not required. Nothing is said about other variables, or about a path from B to A through them |
 
-*Comes before* is stored for each pair, with `StructureConstraints.forbid(B, A)`. Its list of tiers isn't used: *A before B* and *C before D* would then also rule out an arc from D to A, which nobody said.
+*Comes before* is stored for each pair, with `StructureConstraints.comesBefore(A, B)`, which forbids the arc from B to A. Its list of tiers isn't used: *A before B* and *C before D* would then also rule out an arc from D to A, which nobody said.
 
 Lines that can't all hold are marked before the run: *These three lines form a circle: Asia, Tuberculose, TbOrca.*
 

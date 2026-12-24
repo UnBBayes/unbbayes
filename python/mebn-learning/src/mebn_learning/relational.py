@@ -65,12 +65,14 @@ class Rules:
     keep_values: int  # most frequent values kept when a categorical column has too many
     max_plain: int  # a categorical column with at most this many values keeps all of them
     merge_empty: bool = False  # a bin that no training row is in becomes part of a neighbour (#3250)
+    dates_from: float = 1.0  # a column is one of dates when at least this part of its values look like one (#3011)
 
 
 MAIN = Rules("main", 3, 5, 6)
 SENSITIVITY = Rules("sensitivity", 2, 3, 4)
 RULE_SETS = {r.name: r for r in (MAIN, SENSITIVITY)}
-OWN = Rules("own", 3, 5, 6, merge_empty=True)  # a user's own tables: MAIN without empty bins. No part of the evaluation
+# A user's own tables: MAIN without empty bins, and a few typing errors don't turn dates into text. No part of the evaluation
+OWN = Rules("own", 3, 5, 6, merge_empty=True, dates_from=0.9)
 
 
 @dataclass
@@ -607,6 +609,11 @@ def _to_float(v) -> float | None:
         return None
 
 
+def mostly_dates(texts: list[str], least: float) -> bool:
+    """Whether at least the part ``least`` of ``texts`` look like a date."""
+    return sum(1 for s in texts if _DATE.match(s)) >= least * len(texts)
+
+
 def _classify(table: str, col: str, cells: list, declared: str | None, rules: Rules) -> tuple[str, str, str]:
     """The kind of a non-key column, the reason in words and the reason as a code, applying the plan's drop rules."""
     present = [v for v in cells if not _is_missing(v)]
@@ -625,7 +632,7 @@ def _classify(table: str, col: str, cells: list, declared: str | None, rules: Ru
             return "categorical", "numeric with few distinct values: one state each", "few-numbers"
         return "numeric", "numeric", "numbers"
     strs = [str(v) for v in present]
-    if all(_DATE.match(s.strip()) for s in strs):
+    if mostly_dates([s.strip() for s in strs], rules.dates_from):
         return "date", "dates are dropped (kept only to order a split)", "date"
     if strs and sum(len(s) for s in strs) / len(strs) >= 40:
         return "text", "free text (mean length 40 or more)", "free-text"

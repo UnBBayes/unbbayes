@@ -1,13 +1,15 @@
 // The networks this browser made before somebody signed in, which their account can take over (issue #1348,
 // docs/design/web-login.md §3 "Claiming", docs/design/web-sign-in-ux.md §5).
 import { ownerToken } from '../api';
-import { recentNetworks } from '../home/recent';
+import { forgetNetwork, recentNetworks } from '../home/recent';
 import { AccountError, call } from './account';
 
 export interface Claimable {
   id: string;
   name: string | null;
-  /** When it was last edited; null for one from before accounts, which only its owner token tells apart. */
+  /** From before accounts: this browser has its owner token, and until it is claimed anybody with its link opens it. */
+  openByLink: boolean;
+  /** When it was last edited; null for one from before accounts, of which the server says only that it can be claimed. */
   lastChange: string | null;
   /** How many edits it has; null if not known. */
   version: number | null;
@@ -22,8 +24,8 @@ export async function fetchClaimable(fetcher: typeof fetch): Promise<Claimable[]
     owned: string[];
   };
   return [
-    ...offer.guest.map(({ id, name, version, lastChange }) => ({ id, name, version, lastChange })),
-    ...mine.filter((n) => offer.owned.includes(n.id)).map((n) => ({ id: n.id, name: n.name, version: null, lastChange: null })),
+    ...offer.guest.map(({ id, name, version, lastChange }) => ({ id, name, version, lastChange, openByLink: false })),
+    ...mine.filter((n) => offer.owned.includes(n.id)).map((n) => ({ id: n.id, name: n.name, version: null, lastChange: null, openByLink: true })),
   ];
 }
 
@@ -31,6 +33,7 @@ export async function fetchClaimable(fetcher: typeof fetch): Promise<Claimable[]
 export async function claimNetwork(id: string, fetcher: typeof fetch): Promise<void> {
   const token = ownerToken(id);
   await call(fetcher, 'POST', `/api/networks/${encodeURIComponent(id)}/claim`, undefined, token ? { 'X-Owner-Token': token } : {});
+  forgetNetwork(id); // the account's list has it from now on, and its name must not stay here after signing out
   try {
     localStorage.removeItem('unbbayes.owner.' + id); // it opens nothing any more
   } catch {
@@ -46,7 +49,10 @@ export function claimFailure(error: unknown): 'gone' | 'signed-out' | 'failed' {
   return 'failed';
 }
 
-/** Whether there is anything in it to keep: an unnamed network with fewer than two edits after it was made has not (§5). */
-export function worthKeeping(network: Claimable, untitled: string[]): boolean {
-  return network.version === null || network.version > 2 || !(network.name === null || untitled.includes(network.name));
+/**
+ * Whether its box is ticked when the dialog opens (§5). Not that of a network from before accounts: keeping it closes a link
+ * that others may be using. Nor that of an unnamed network with fewer than two edits after it was made: there is nothing in it.
+ */
+export function tickedAtFirst(network: Claimable, untitled: string[]): boolean {
+  return !network.openByLink && ((network.version ?? 0) > 2 || !(network.name === null || untitled.includes(network.name)));
 }

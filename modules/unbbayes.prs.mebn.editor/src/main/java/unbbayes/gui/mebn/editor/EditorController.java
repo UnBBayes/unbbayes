@@ -22,6 +22,7 @@ import unbbayes.prs.mebn.MFrag;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
 import unbbayes.prs.mebn.OrdinaryVariable;
 import unbbayes.prs.mebn.ResidentNode;
+import unbbayes.prs.mebn.compiler.lpd.LpdRename;
 import unbbayes.prs.mebn.exception.ArgumentNodeAlreadySetException;
 import unbbayes.prs.mebn.exception.CycleFoundException;
 import unbbayes.prs.mebn.exception.DuplicatedNameException;
@@ -119,22 +120,49 @@ class EditorController extends NetworkController implements MFragCommands {
 		return was;
 	}
 
+	/** @return what the user wrote about the model, an MFrag or a node; a new node's description is its name, which says nothing */
+	static String getDescription(Object element) {
+		String text = element instanceof MFrag ? ((MFrag) element).getDescription()
+				: element instanceof Node ? ((Node) element).getDescription()
+						: ((MultiEntityBayesianNetwork) element).getDescription();
+		return text == null || text.equals(RenameField.nameOf(element)) ? "" : text;
+	}
+
+	static void setDescription(Object element, String text) {
+		if (element instanceof MFrag) {
+			((MFrag) element).setDescription(text);
+		} else if (element instanceof Node) {
+			((Node) element).setDescription(text);
+		} else {
+			((MultiEntityBayesianNetwork) element).setDescription(text);
+		}
+	}
+
 	/**
-	 * Gives the model, an MFrag or a resident node another name.
+	 * Gives the model, an MFrag, a resident node or a variable another name.
 	 *
+	 * @return the tables that a resident node's or variable's new name changes, and those it can't; null for the model or an MFrag
 	 * @throws DuplicatedNameException if something in the model has the name
 	 * @throws ReservedWordException   if the file format or the knowledge base uses the word
 	 */
-	void rename(Object element, String name) throws DuplicatedNameException, ReservedWordException {
+	LpdRename rename(Object element, String name) throws DuplicatedNameException, ReservedWordException {
+		LpdRename tables = null;
+		boolean described = !(element instanceof Node) || !((Node) element).getName().equals(((Node) element).getDescription());
 		if (element instanceof MFrag) {
 			commands.renameMFrag((MFrag) element, name);
 		} else if (element instanceof ResidentNode) {
-			commands.renameResidentNode((ResidentNode) element, name);
+			tables = commands.renameResidentNodeAndTables((ResidentNode) element, name);
+		} else if (element instanceof OrdinaryVariable) {
+			tables = commands.renameOrdinaryVariableAndTables((OrdinaryVariable) element, name);
 		} else {
 			commands.renameMTheory(name);
 		}
+		if (!described) { // still only its name, not a text about it
+			((Node) element).setDescription(((Node) element).getName());
+		}
 		renamed = true;
 		edited();
+		return tables;
 	}
 
 	/** Removes an MFrag with its nodes. If it was the current one, another takes its place. */

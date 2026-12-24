@@ -23,6 +23,7 @@ import unbbayes.prs.mebn.entity.ObjectEntity;
 import unbbayes.prs.mebn.entity.ObjectEntityContainer;
 import unbbayes.prs.mebn.entity.ObjectEntityInstance;
 import unbbayes.prs.mebn.entity.ObjectEntityInstanceOrdereable;
+import unbbayes.prs.mebn.entity.Type;
 import unbbayes.prs.mebn.entity.StateLink;
 import unbbayes.prs.mebn.entity.exception.EntityInstanceAlreadyExistsException;
 import unbbayes.prs.mebn.entity.exception.ObjectEntityHasInstancesException;
@@ -208,6 +209,20 @@ class Entities {
 		return wanted.stream().anyMatch(other -> other == one);
 	}
 
+	/** @return whether a type is another one, or below it */
+	boolean isWithin(Type type, Type other) {
+		ObjectEntity above = all().getObjectEntityByType(other);
+		return type == other || above != null
+				&& within(above).stream().anyMatch(one -> one instanceof ObjectEntity && one.getType() == type);
+	}
+
+	/** @return whether a formula names one of some entities or states */
+	static boolean names(NodeFormulaTree formula, Collection<? extends Entity> states) {
+		Set<Entity> wanted = Collections.newSetFromMap(new java.util.IdentityHashMap<Entity, Boolean>());
+		wanted.addAll(states);
+		return names(formula, wanted);
+	}
+
 	private static boolean names(NodeFormulaTree formula, Set<Entity> wanted) {
 		return formula != null && (has(wanted, formula.getNodeVariable())
 				|| formula.getChildren() != null && formula.getChildren().stream().anyMatch(child -> names(child, wanted)));
@@ -225,7 +240,11 @@ class Entities {
 
 	private static Predicate<RandomVariableFinding> about(Set<Entity> entities) {
 		return finding -> {
-			boolean about = has(entities, finding.getState());
+			Entity state = finding.getState();
+			boolean about = has(entities, state);
+			if (state instanceof UncertainEvidence) {
+				about = entities.stream().anyMatch(((UncertainEvidence) state)::names);
+			}
 			for (ObjectEntityInstance argument : finding.getArguments()) {
 				about |= has(entities, argument);
 			}

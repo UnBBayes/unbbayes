@@ -81,7 +81,7 @@ public class LearningRequestTest {
 		List<Consumer<LearningRequest.Builder>> wrong = Arrays.asList(b -> b.resamples(-1), b -> b.significance(0),
 				b -> b.significance(Double.NaN), b -> b.shareToKeep(1), b -> b.leastGain(-1), b -> b.mostParents(-1),
 				b -> b.mostParents("a", -1), b -> b.mostParents("nobody", 1), b -> b.equivalentRows(0),
-				b -> b.changesAtRestart(0), b -> b.method(null), b -> b.score(null), b -> b.order(Arrays.asList("a", "a")),
+				b -> b.changesAtRestart(0), b -> b.stepsWithoutGain(0), b -> b.method(null), b -> b.score(null), b -> b.order(Arrays.asList("a", "a")),
 				b -> b.variables(Collections.singleton("nobody")));
 		for (int i = 0; i < wrong.size(); i++) {
 			LearningRequest.Builder builder = LearningRequest.of(ABC);
@@ -108,6 +108,9 @@ public class LearningRequestTest {
 		assertProblems(LearningRequest.of(ABC).significance(0.01).equivalentRows(10).mostParents("a", 2),
 				"SETTING_NOT_USED[]EQUIVALENT_ROWS", "SETTING_NOT_USED[]SIGNIFICANCE");
 		assertProblems(LearningRequest.of(ABC).score(LearningScore.BDEU).equivalentRows(10));
+		LearningRequest.Builder climbing = LearningRequest.of(ABC).method(LearningMethod.HILL_CLIMBING).changesAtRestart(2);
+		assertProblems(climbing, "SETTING_NOT_USED[]CHANGES_AT_RESTART");
+		assertProblems(climbing.restarts(1));
 		assertProblems(LearningRequest.of(ABC).method(LearningMethod.PC_STABLE).mostParents("a", 2),
 				"SETTING_NOT_USED[]MOST_PARENTS");
 		StructureConstraints fact = new StructureConstraints().forbid("a", "b");
@@ -134,6 +137,25 @@ public class LearningRequestTest {
 				"REQUIRED_AND_FORBIDDEN[a, b]!");
 		assertProblems(LearningRequest.of(ABC).variables(Arrays.asList("a", "b"))
 				.knowledge(new StructureConstraints().forbid("c", "b")), "UNKNOWN_VARIABLE[c]!");
+	}
+
+	@Test
+	public void factsThatMakeACircleTogether() {
+		assertProblems(LearningRequest.of(ABC)
+				.knowledge(new StructureConstraints().require("a", "b").require("b", "c").comesBefore("c", "a")),
+				"CIRCLE_WITH_ORDER[b, c, a]!");
+		assertProblems(LearningRequest.of(ABC)
+				.knowledge(new StructureConstraints().comesBefore("a", "b").comesBefore("b", "a")), "CIRCLE_WITH_ORDER[b, a]!");
+		// an arc that can't be there says nothing about a longer way
+		assertProblems(LearningRequest.of(ABC)
+				.knowledge(new StructureConstraints().require("a", "b").require("b", "c").forbid("a", "c")));
+		assertProblems(LearningRequest.of(ABC)
+				.knowledge(new StructureConstraints().comesBefore("a", "b").comesBefore("b", "c").comesBefore("a", "c")));
+		// two lines about the same pair are named once
+		assertProblems(LearningRequest.of(ABC)
+				.knowledge(new StructureConstraints().require("a", "b").comesBefore("b", "a")), "REQUIRED_AND_FORBIDDEN[a, b]!");
+		assertProblems(LearningRequest.of(ABC).method(LearningMethod.K2).order(Arrays.asList("c", "b", "a"))
+				.knowledge(new StructureConstraints().comesBefore("a", "c")), "ORDER_AGAINST_KNOWLEDGE[a, c]!");
 	}
 
 	@Test

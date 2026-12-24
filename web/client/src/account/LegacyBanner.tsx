@@ -2,17 +2,17 @@
 // docs/design/web-sign-in-ux.md §7). What it offers depends on whether this browser holds the network's key.
 import { useState } from 'react';
 
-import { ServiceError, copyNetwork, explainServiceError, ownerToken } from '../api';
+import { ownerToken } from '../api';
 import type { Messages } from '../i18n';
 import { Icon } from '../shell/Icon';
 import { useAccount } from './AccountProvider';
 import { claimFailure, claimNetwork } from './claim';
 import { useDialogKeys } from './useDialogKeys';
+import { longDay as day } from './sharing';
+import { useOpenCopy } from './useOpenCopy';
 
 /** From how long before its link ends the banner warns. */
 const SOON_MS = 14 * 24 * 60 * 60 * 1000;
-
-const day = (at: string) => new Date(at).toLocaleDateString(document.documentElement.lang || undefined, { dateStyle: 'long' });
 
 /**
  * The dates to show for a network that did not open, if that is because its link's time is over and this browser can still
@@ -32,15 +32,17 @@ export interface LegacyBannerProps {
   ends: string | null;
   /** Set once the link has ended: until when it can be claimed. */
   claimBy?: string;
+  /** Whether it asks to claim it; `Share` asks too (§8). */
+  asking: boolean;
+  onAsking: (asking: boolean) => void;
   /** The open network is the account's now, so the editor connects again. */
   onClaimed: () => void;
   fetcher?: typeof fetch;
 }
 
-export function LegacyBanner({ messages, networkId, name, ends, claimBy, onClaimed, fetcher = fetch }: LegacyBannerProps) {
-  const { state, account, openSignIn, notify, refused, claimed, goWith } = useAccount();
-  const [asking, setAsking] = useState(false);
-  const [copying, setCopying] = useState(false);
+export function LegacyBanner({ messages, networkId, name, ends, claimBy, asking, onAsking, onClaimed, fetcher = fetch }: LegacyBannerProps) {
+  const { state, account, openSignIn, notify, claimed, goWith } = useAccount();
+  const { copying, openCopy } = useOpenCopy(messages, networkId, name, fetcher);
   const words = messages.account;
   if (state !== 'on') {
     return null;
@@ -50,23 +52,11 @@ export function LegacyBanner({ messages, networkId, name, ends, claimBy, onClaim
   const over = ends !== null && claimBy !== undefined;
   const soon = ends !== null && Date.parse(ends) - Date.now() < SOON_MS;
 
-  const copy = async () => {
-    setCopying(true);
-    try {
-      goWith(words.copyMade, (await copyNetwork(networkId, title, fetcher)).id);
-    } catch (error) {
-      setCopying(false);
-      if (!refused(error)) {
-        notify({ text: error instanceof ServiceError ? explainServiceError(error, messages) : messages.unreachable, problem: true });
-      }
-    }
-  };
-
   const action = !account?.signedIn
     ? { label: mine ? words.signInToClaim : words.signInToCopy, run: () => openSignIn() }
     : mine
-      ? { label: words.claim, run: () => setAsking(true) }
-      : { label: words.saveCopy, run: () => !copying && void copy() };
+      ? { label: words.claim, run: () => onAsking(true) }
+      : { label: words.saveCopy, run: () => void openCopy() };
   return (
     <>
       <aside className={`guest-banner${soon ? ' ended-strip' : ''}`} aria-label={words.legacyLabel}>
@@ -82,15 +72,15 @@ export function LegacyBanner({ messages, networkId, name, ends, claimBy, onClaim
           networkId={networkId}
           name={title}
           fetcher={fetcher}
-          onClose={() => setAsking(false)}
+          onClose={() => onAsking(false)}
           onClaimed={() => {
-            setAsking(false);
+            onAsking(false);
             claimed(networkId);
             if (over) {
-              goWith(words.claimedNow(title));
+              goWith({ text: words.claimedNow(title), share: true });
             } else {
               onClaimed();
-              notify({ text: words.claimedNow(title) });
+              notify({ text: words.claimedNow(title), share: true });
             }
           }}
         />

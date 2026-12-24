@@ -32,7 +32,7 @@ public enum LearningSetting {
 	STEPS_WITHOUT_GAIN,
 	/** How often hill climbing starts again from a changed network; 0 by default. */
 	RESTARTS,
-	/** How many arcs each new start changes; 1 by default. */
+	/** How many arcs each new start changes; 1 by default. Used only with {@link #RESTARTS}. */
 	CHANGES_AT_RESTART,
 	/** How many resamples of the rows to learn from; 200 by default, 50 for the averaged methods. */
 	RESAMPLES,

@@ -1,5 +1,7 @@
 import { AccountPage } from './account/AccountPage';
 import { useAccount } from './account/AccountProvider';
+import { SharedLinkPage } from './account/SharedLinkPage';
+import { linkedNetwork } from './account/sharing';
 import { TOKENS_PAGE } from './account/tokens';
 import { TokensPage } from './account/TokensPage';
 import { editorUrl, openedUrl } from './api';
@@ -15,7 +17,7 @@ export interface AppProps {
   /** The network to edit (the page's ?network= parameter); without one the page shows the service's status. */
   networkId?: string | null;
   author?: string;
-  /** The page's path; `/account` (#1347) and `/account/tokens` (#1352) are the account's pages, where people can sign in. */
+  /** The page's path; `/account` (#1347) and `/account/tokens` (#1352) are the account's pages, where people can sign in; `/n/<id>` is a share link (#1349). */
   path?: string;
   /** Opens the editor for a network; by default it goes to ?network=<id>. */
   open?: (networkId: string) => void;
@@ -44,6 +46,10 @@ export function App({ messages, fetcher = fetch, networkId, author = 'web', path
   }
   if (path === TOKENS_PAGE && state !== 'off') {
     return <TokensPage messages={messages} fetcher={fetcher} />;
+  }
+  const linked = linkedNetwork(path);
+  if (linked !== null) {
+    return <SharedLinkPage messages={messages} networkId={linked} fetcher={fetcher} />;
   }
   if (networkId) {
     return (

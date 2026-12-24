@@ -1,10 +1,12 @@
 package unbbayes.learning.api;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.OptionalDouble;
 
 import unbbayes.learning.AlgorithmController;
 import unbbayes.learning.BootstrapStructureRunner;
@@ -12,7 +14,13 @@ import unbbayes.learning.CancelFlag;
 import unbbayes.learning.ClassOrientation;
 import unbbayes.learning.LearningBudget;
 import unbbayes.learning.StructureConstraints;
-import unbbayes.learning.constraint.PCStable;
+import unbbayes.learning.bench.Dag;
+import unbbayes.learning.bench.Dataset;
+import unbbayes.learning.bench.LearningTask;
+import unbbayes.learning.bench.StructureLearner;
+import unbbayes.learning.bootstrap.ArcStrengths;
+import unbbayes.learning.bootstrap.BootstrapArcStrength;
+import unbbayes.learning.constraint.KnownDirections;
 import unbbayes.learning.constraint.Pdag;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.LearningNode;
@@ -22,29 +30,25 @@ final class StructureSearch {
 
 	private final LearningRequest request;
 	private final CancelFlag cancel;
-	private final LearningBudget budget;
+	private final CancelFlag stop;
 	/** The variables in the order in which the learner gets them; each one's position is its column in the matrix. */
-	private final List<Node> nodes = new ArrayList<Node>();
+	private final List<String> names;
 	private final int[][] matrix;
 	private final int[] counts;
 
-	StructureSearch(LearningRequest request, CancelFlag cancel, LearningBudget budget) {
+	/**
+	 * @param cancel ends any search
+	 * @param stop   ends the search of a resample
+	 */
+	StructureSearch(LearningRequest request, CancelFlag cancel, CancelFlag stop) {
 		this.request = request;
 		this.cancel = cancel;
-		this.budget = budget;
+		this.stop = stop;
 		LearningData data = request.getData();
-		List<String> names = request.getMethod() == LearningMethod.K2 ? request.orderToUse() : request.getVariables();
+		names = request.getMethod() == LearningMethod.K2 ? request.orderToUse() : request.getVariables();
 		matrix = new int[data.getRowCount()][names.size()];
 		counts = new int[matrix.length];
 		for (int c = 0; c < names.size(); c++) {
-			LearningNode node = new LearningNode(names.get(c), c);
-			node.setParticipa(true);
-			node.removeStates();
-			for (String state : data.getStates(names.get(c))) {
-				node.appendState(state);
-			}
-			node.setNumMaxParents(request.getMostParents(names.get(c)));
-			nodes.add(node);
 			int column = data.indexOf(names.get(c));
 			for (int r = 0; r < matrix.length; r++) {
 				matrix[r][c] = data.state(r, column);
@@ -55,25 +59,95 @@ final class StructureSearch {
 		}
 	}
 
+	private List<Node> variables() {
+		List<Node> nodes = new ArrayList<Node>();
+		for (String name : names) {
+			LearningNode node = new LearningNode(name, nodes.size());
+			node.setParticipa(true);
+			node.removeStates();
+			for (String state : request.getData().getStates(name)) {
+				node.appendState(state);
+			}
+			node.setNumMaxParents(request.getMostParents(name));
+			nodes.add(node);
+		}
+		return nodes;
+	}
+
+	/** Finds the arcs in all the rows. */
 	List<LearnedArc> findArcs() {
+		return arcs(search(matrix, counts, request.getData().hasCounts(), cancel));
+	}
+
+	private List<Node> search(int[][] rows, int[] repeats, boolean compacted, CancelFlag flag) {
 		LearningMethod method = request.getMethod();
 		String[] pamp = { method.paradigm(), method.algorithm(), metric(), parameter() };
-		boolean compacted = request.getData().hasCounts();
-		if (method.isAveraged()) {
-			BootstrapStructureRunner runner = new BootstrapStructureRunner(request.getResamples(),
-					request.getShareToKeep(), request.getSeed());
-			BootstrapStructureRunner.applyTo(runner.learn(BootstrapStructureRunner.baseLearner(pamp, nodes),
-					BootstrapStructureRunner.dataset(nodes, matrix, counts, matrix.length, compacted), cancel, null), nodes);
-		} else {
-			StructureConstraints facts = request.knowledge();
-			if (method == LearningMethod.K2) {
-				// the variables are already in an order that fits the tiers, and K2 would change it for them
-				facts = facts.copy().setOrder(Collections.<String>emptyList());
-			}
-			new AlgorithmController(nodes, matrix, counts, matrix.length, pamp, compacted, facts, budget);
-			ClassOrientation.orientMutualParents(nodes);
+		StructureConstraints facts = request.knowledge();
+		if (method == LearningMethod.K2) {
+			// the variables are already in an order that fits the tiers, and K2 would change it for them
+			facts = facts.copy().setOrder(Collections.<String>emptyList());
 		}
-		return arcs();
+		List<Node> nodes = variables();
+		new AlgorithmController(nodes, rows, repeats, rows.length, pamp, compacted, facts,
+				LearningBudget.unlimited().withCancelFlag(flag));
+		ClassOrientation.orientMutualParents(nodes);
+		return nodes;
+	}
+
+	/** Learns from each resample as {@link #findArcs()} does from all the rows, and counts the connections. */
+	ArcStrengths resample(BootstrapArcStrength.Progress progress) {
+		return new BootstrapArcStrength(new ResampleSearch(),
+				BootstrapStructureRunner.countedDataset(variables(), matrix, counts, matrix.length,
+						request.getData().hasCounts()))
+				.setReplicates(request.getResamples()).setSeed(request.getSeed()).setKnowledge(request.knowledge())
+				.setCpdag(request.getMethod().isAveraged() || !choosesDirections())
+				.setCancelFlag(cancel).setStopFlag(stop).setProgress(progress).run();
+	}
+
+	/** The arcs of an averaged method. */
+	List<LearnedArc> average(ArcStrengths strengths) {
+		List<Node> nodes = variables();
+		BootstrapStructureRunner.applyTo(strengths.averagedNetwork(request.getShareToKeep(), request.knowledge()), nodes);
+		return arcs(nodes);
+	}
+
+	private final class ResampleSearch implements StructureLearner {
+		private boolean first = true;
+
+		@Override
+		public String getName() {
+			return request.getMethod().toString();
+		}
+
+		@Override
+		public Dag learn(LearningTask task) {
+			// an averaged method has no arcs without its first resample
+			CancelFlag flag = first && request.getMethod().isAveraged() ? cancel : stop;
+			first = false;
+			LearningBudget budget = LearningBudget.unlimited().withCancelFlag(flag);
+			budget.checkCancelled();
+			Dataset sample = task.getData();
+			boolean counted = sample.getCounts() != null;
+			int[] repeats = counted ? sample.getCounts() : new int[sample.size()];
+			if (!counted) {
+				Arrays.fill(repeats, 1);
+			}
+			List<Node> nodes = search(sample.getRows(), repeats, counted, flag);
+			budget.checkCancelled(); // PC-stable and B don't look at it while they work
+			Dag learned = new Dag(sample.getNames());
+			for (Node node : nodes) {
+				for (Node parent : node.getParents()) {
+					learned.addArc(parent.getName(), node.getName());
+				}
+			}
+			return learned;
+		}
+	}
+
+	/** Whether the order or the score chooses each direction, and not the data. */
+	private boolean choosesDirections() {
+		return request.getMethod() == LearningMethod.K2
+				|| request.getMethod() != LearningMethod.PC_STABLE && !request.getScore().ratesBothDirectionsEqually();
 	}
 
 	private String metric() {
@@ -113,12 +187,10 @@ final class StructureSearch {
 		}
 	}
 
-	private List<LearnedArc> arcs() {
+	private List<LearnedArc> arcs(List<Node> nodes) {
 		StructureConstraints facts = request.knowledge();
 		Pdag learned = ClassOrientation.graphOf(nodes);
-		boolean directionsChosen = request.getMethod() == LearningMethod.K2
-				|| request.getMethod() != LearningMethod.PC_STABLE && !request.getScore().ratesBothDirectionsEqually();
-		Pdag sure = directionsChosen ? learned : sureDirections(learned, facts);
+		Pdag sure = choosesDirections() ? learned : KnownDirections.of(learned, facts);
 		Map<String, Node> byName = new HashMap<String, Node>();
 		for (Node node : nodes) {
 			byName.put(node.getName(), node);
@@ -130,7 +202,8 @@ final class StructureSearch {
 				if (!facts.isAllowed(from, to)) {
 					throw new IllegalStateException("The search gave the arc " + from + " -> " + to + ", which is forbidden");
 				}
-				arcs.add(new LearnedArc(from, to, sure.isUndirected(from, to), facts.isRequired(from, to)));
+				arcs.add(new LearnedArc(from, to, sure.isUndirected(from, to), facts.isRequired(from, to),
+						OptionalDouble.empty()));
 			}
 		}
 		for (String[] arc : facts.getRequiredArcs()) {
@@ -139,57 +212,5 @@ final class StructureSearch {
 			}
 		}
 		return arcs;
-	}
-
-	/**
-	 * The directions that the data and the facts fix (Meek 1995): the network's equivalence class, then the facts, then all
-	 * four of Meek's rules. {@link PCStable#applyMeekRules} has the first three. The fourth is needed only with facts.
-	 *
-	 * @param network a network that obeys the facts
-	 * @return the same connections; those that could point either way are undirected
-	 */
-	static Pdag sureDirections(Pdag network, StructureConstraints facts) {
-		Pdag sure = network.toCpdag();
-		if (facts.isEmpty()) {
-			return sure;
-		}
-		List<String> names = sure.getNames();
-		for (String from : names) {
-			for (String to : names) {
-				if (!from.equals(to) && sure.isUndirected(from, to)
-						&& (facts.isRequired(from, to) || !facts.isAllowed(to, from))) {
-					sure.addDirected(from, to);
-				}
-			}
-		}
-		do {
-			PCStable.applyMeekRules(sure);
-		} while (applyFourthRule(sure));
-		return sure;
-	}
-
-	/** a - b becomes a -> b if there are c and d with a - c -> d -> b, a joined to d, and b not joined to c. */
-	private static boolean applyFourthRule(Pdag graph) {
-		int n = graph.size();
-		for (int a = 0; a < n; a++) {
-			for (int b = 0; b < n; b++) {
-				if (a == b || !graph.isUndirected(a, b)) {
-					continue;
-				}
-				for (int c = 0; c < n; c++) {
-					if (c == a || c == b || !graph.isUndirected(a, c) || graph.isAdjacent(b, c)) {
-						continue;
-					}
-					for (int d = 0; d < n; d++) {
-						if (d != a && d != b && d != c && graph.isAdjacent(a, d) && graph.isDirected(c, d)
-								&& graph.isDirected(d, b)) {
-							graph.addDirected(a, b);
-							return true;
-						}
-					}
-				}
-			}
-		}
-		return false;
 	}
 }

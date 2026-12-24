@@ -70,7 +70,8 @@ uv run mebn-learning export theory.json out.ubf --classpath /tmp/bridge/mebn-lea
 The release workflow (`.github/workflows/mebn-learning-bridge.yml`) does this at the tag, runs the first-use flow on the result and attaches the jar and its
 `.sha256` to the GitHub release.
 
-The exit codes are 0 (done), 1 (failed, the message is on stderr) and 2 (a mistake in the command line). `--help` of either
+The exit codes are 0 (done), 1 (failed, the message is on stderr), 2 (a mistake in the command line) and 130 (stopped with Ctrl+C or SIGTERM,
+which stops the Java they started too; a file that Java was writing can be incomplete). `--help` of either
 command lists its options.
 
 ## How names are written
@@ -220,3 +221,5 @@ and the error says why and what to do.
   answer, not the learner's (on the `same-parent` case: a different posterior). `query` warns about each relation of an entity that has no finding.
   Give every relation finding, as `roundtrip` does. The closed-world reading (a "none" finding the engine understands) is the open part of #2118.
 * The subclass share written for each gate comes from `theory.json` (`subclass_shares`); without it the exporter assumes 0.5 and says so.
+* **A variable that depends on the step before** isn't exported. Which ways of writing one UnBBayes answers correctly was tested by hand: see
+  [step-before.md](step-before.md).

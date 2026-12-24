@@ -41,7 +41,7 @@ and for each small change of them (one parent more, one parent less). Each updat
 1. compares the new cases with the stored counts, node by node. If a node's counts look the same (a
    Kolmogorov-Smirnov-like test), its parents stay;
 2. otherwise picks, among the stored changes of that node's parents, the one with the best score, as long as
-   it makes no cycle;
+   it makes no cycle. The score is MDL, on the stored and the new cases together;
 3. learns the probability tables of the new structure from the new cases, and stores the counts of the new
    cases as the next frontier set.
 

@@ -365,6 +365,7 @@ describe('Home', () => {
   });
 
   it('opens a new copy when this browser\'s copy has been edited, or this browser has none (#1879)', async () => {
+    localStorage.clear(); // the test above left its own copy
     localStorage.setItem('unbbayes.recent', JSON.stringify([{ id: 'old', name: null, openedAt: '2026-12-15T10:00:00.000Z' }]));
     localStorage.setItem('unbbayes.example.old', 'asia');
     const { calls, fetcher } = service((): Response => Response.json({ id: 'fresh', version: 1, data: { warnings: [] } }, { status: 201 }));

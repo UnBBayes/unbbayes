@@ -67,6 +67,11 @@ jobs:
       - name: Install uv
         run: python -m pip install "uv==$UV_VERSION"
 
+      # The test that reads the module's pom.xml and plugin.xml (#3270). mebn-learning.yml doesn't start when only those change, as the cut
+      # of a release and the snapshot after it do (#3237). First, since it takes seconds.
+      - name: Test of the plug-in's version files
+        run: uv run pytest -q tests/test_build_plugin_zip.py
+
       - name: Build the bridge jar
         env:
           VERSION: ${{ steps.version.outputs.version }}
