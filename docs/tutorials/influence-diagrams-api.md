@@ -128,7 +128,10 @@ These are the numbers of steps 3 to 5 of [the GUI tutorial](influence-diagrams.m
    `ProbabilisticNode`s, both `TreeVariable`s: `getMarginalAt(i)` is a probability for a chance node and the
    expected utility of option `i` for a decision node. An option under which the findings are impossible reads 0
    there, which is no expected utility: `OptionWeights.impossible(net)` names these options, so leave them out before you
-   look for the best one.
+   look for the best one. While another decision is open, a number can also be wrong if some of the evidence depends on
+   that decision. `MissingUtilities.of(net)` names the decisions whose numbers you must not use, each with the reason
+   (`getText`). If `MissingUtilities.findingsBelow(decision)` isn't empty, the numbers of that decision answer a what-if,
+   and no option is the best.
 2. **Decide.** A decision is entered like evidence: `addFinding(i)` on the decision node, then `propagate()`.
    The same holds for an observation such as the test result. Enter them in the order they happen, and read
    each decision once the decisions and observations before it are in: before that, the number of an

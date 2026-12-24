@@ -377,6 +377,10 @@ Funnel; ChatGPT also offers its own secure tunnel), and give the app the tunnel'
 | `--no-auth` | off | no token; only allowed when the host is a loopback address. Never combine it with a tunnel: a tunnel forwards to `127.0.0.1`, so anyone with its address could use the server |
 | `--allow-origin ORIGIN` | loopback origins only | a browser origin to accept (repeatable); others get 403 |
 
+`--call-log FILE` (or `UNBBAYES_MCP_CALL_LOG`) and `--call-log-args` work in HTTP mode too. They are in the
+[user guide](../user-guide/mcp.md#settings), with what a line has. `CallLog` writes the lines, and only `McpMain` turns it on: a
+server that embeds `McpServer`, such as the web server, keeps no log.
+
 How it is built, and the decisions behind it, are in the [design](mcp-server-design.md).
 
 ## Where the numbers come from

@@ -68,6 +68,7 @@ import {
   moveOps,
   toFlowEdges,
   toFlowNodes,
+  utilitiesNote,
   wouldCycle,
   type BeliefFlowNode,
   type CanvasOp,
@@ -210,6 +211,7 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
   known.current ||= status === 'ready';
   const canAskToShare = signIn === 'on' && !!account && !!doc && known.current && status !== 'closed';
   const expected = useExpectedUtilities(store, doc, status !== 'closed');
+  const utilitiesText = doc && expected.utilities ? utilitiesNote(doc, expected.utilities, messages) : null;
   const flow = useReactFlow();
   const [nodes, setNodes] = useState<BeliefFlowNode[]>([]);
   const [edges, setEdges] = useState<FlowEdge[]>([]);
@@ -727,6 +729,35 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
         : messages.probabilityOfEvidence(beliefs.probabilityOfEvidence)
       : null;
 
+  const undoAndRedo = (
+    <>
+      <Tip label={messages.undo} shortcut="Mod+Z">
+        <button
+          type="button"
+          className="ub-icon-button"
+          aria-label={messages.undo}
+          disabled={!blocked && (!canEdit || !history.undoReady)}
+          onClick={() => undo(false)}
+          {...blocked}
+        >
+          <Icon name="undo-2" />
+        </button>
+      </Tip>
+      <Tip label={messages.redo} shortcut="Mod+Shift+Z">
+        <button
+          type="button"
+          className="ub-icon-button ub-flip"
+          aria-label={messages.redo}
+          disabled={!blocked && (!canEdit || !history.redoReady)}
+          onClick={() => undo(true)}
+          {...blocked}
+        >
+          <Icon name="undo-2" />
+        </button>
+      </Tip>
+    </>
+  );
+
   // copy, cut and paste of the selected nodes with the arcs between them (#909), through the
   // system clipboard; not while typing in a field or a dialog, which keep their own
   const selectedNames = useMemo(() => nodes.filter((n) => n.selected).map((n) => n.id), [nodes]);
@@ -986,6 +1017,32 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
               ]
             : undefined
         }
+        commands={[
+          [{ items: [{ label: messages.paletteOpen, onSelect: () => setPalette(true), disabled: !doc, opensDialog: true, shortcut: 'Mod+K' }] }],
+          [
+            {
+              items: [
+                { label: messages.undo, onSelect: () => undo(false), disabled: !canEdit || !history.undoReady, explain, inBar: true },
+                { label: messages.redo, onSelect: () => undo(true), disabled: !canEdit || !history.redoReady, explain, inBar: true },
+                { label: messages.clearEvidence, onSelect: () => clearAll && send(clearAll), disabled: !clearAll || !canEdit, explain },
+                ...(explain ? [{ label: messages.arrangeMenu, explain }] : []),
+              ],
+            },
+            ...(explain
+              ? []
+              : [
+                  {
+                    label: messages.arrangeMenu,
+                    items: [...ALIGNMENTS, ...DISTRIBUTIONS].map((a) => ({
+                      label: arrangeLabels[a],
+                      onSelect: () => arrangeSelection(a),
+                      disabled: !canEdit || selected.length < minimumFor(a),
+                    })),
+                  },
+                ]),
+          ],
+        ]}
+        quick={undoAndRedo}
         actions={
           <>
             <Tip label={messages.paletteLabel} shortcut="Mod+K">
@@ -995,30 +1052,7 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
                 <kbd>{keys('Mod+K')}</kbd>
               </button>
             </Tip>
-            <Tip label={messages.undo} shortcut="Mod+Z">
-              <button
-                type="button"
-                className="ub-icon-button"
-                aria-label={messages.undo}
-                disabled={!blocked && (!canEdit || !history.undoReady)}
-                onClick={() => undo(false)}
-                {...blocked}
-              >
-                <Icon name="undo-2" />
-              </button>
-            </Tip>
-            <Tip label={messages.redo} shortcut="Mod+Shift+Z">
-              <button
-                type="button"
-                className="ub-icon-button ub-flip"
-                aria-label={messages.redo}
-                disabled={!blocked && (!canEdit || !history.redoReady)}
-                onClick={() => undo(true)}
-                {...blocked}
-              >
-                <Icon name="undo-2" />
-              </button>
-            </Tip>
+            {undoAndRedo}
             {blocked ? (
               <button type="button" className="ub-button" {...blocked}>
                 <Icon name="align-start-vertical" />
@@ -1263,10 +1297,10 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
         items={[
           doc ? messages.sizeSummary(doc.nodes.length, doc.edges.length) : null,
           pEvidence,
-          // the beliefs' notice already says why the network doesn't compile
-          expected.error && !beliefsError ? <span className="editor-eu-problem">{messages.noExpectedUtilities(expected.error)}</span> : null,
           stale && doc ? <span className="editor-updating">{messages.updating}</span> : null,
         ]}
+        // the beliefs' notice already says why the network doesn't compile
+        note={expected.error ? !beliefsError && messages.noExpectedUtilities(expected.error) : utilitiesText}
         trailing={
           <>
             <ServiceVersions messages={messages} />

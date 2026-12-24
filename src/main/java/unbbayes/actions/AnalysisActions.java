@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.IntStream;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -18,6 +19,7 @@ import unbbayes.prs.bn.numeric.OptionWeights;
 import unbbayes.prs.id.BestOptions;
 import unbbayes.prs.id.BestPlan;
 import unbbayes.prs.id.DecisionNode;
+import unbbayes.prs.id.MissingUtilities;
 import unbbayes.util.dseparation.impl.MSeparationUtility;
 
 /**
@@ -129,7 +131,10 @@ public final class AnalysisActions {
 							+ "any 'evidence' passed here, and the best option (bestOptions has all that are equally good). A decision can be fixed to one "
 							+ "of its options with a state name; its other options then show 0. An option under "
 							+ "which the evidence is impossible has null instead of a number, is listed in the "
-							+ "decision's impossible, and is never the best one. While a decision "
+							+ "decision's impossible, and is never the best one. A decision can have no numbers yet: "
+							+ "noUtilities then says what to decide or enter first. If the evidence depends on an "
+							+ "open decision, no option is the best (best is null, noBest says why): its numbers "
+							+ "answer a what-if and are no advice. While a decision "
 							+ "is open, read what comes after it in bestPlan: the best choice of the next decision "
 							+ "for each result, the probabilities if those choices are made, or that a decision "
 							+ "comes first.",
@@ -167,6 +172,7 @@ public final class AnalysisActions {
 				public JSONArray call() throws ActionException {
 					JSONArray ret = new JSONArray();
 					Map<DecisionNode, Set<Integer>> ruledOut = OptionWeights.impossible(session.getNetwork());
+					Map<DecisionNode, MissingUtilities> missing = MissingUtilities.of(session.getNetwork());
 					BestOptions bestOptions = new BestOptions(session.getNetwork());
 					for (DecisionNode decision : decisions) {
 						Set<Integer> impossible = ruledOut.getOrDefault(decision, Collections.<Integer>emptySet());
@@ -180,6 +186,11 @@ public final class AnalysisActions {
 								names.put(decision.getStateAt(i));
 								continue;
 							}
+							if (missing.containsKey(decision)) {
+								utilities[i] = Double.NaN;
+								values.put(JSONObject.NULL); // the number that the engine has can be wrong (#3528)
+								continue;
+							}
 							float value = decision.getMarginalAt(i);
 							if (Float.isNaN(value) || Float.isInfinite(value)) {
 								throw NetworkSession.impossible(null);
@@ -189,8 +200,18 @@ public final class AnalysisActions {
 						}
 						Finding fixed = used.get(decision.getName());
 						JSONArray best = new JSONArray();
+						List<Node> findings = MissingUtilities.findingsBelow(decision);
+						boolean onlyOne = names.length() > 0 && names.length() == decision.getStatesSize() - 1;
+						JSONObject noBest = null;
 						if (fixed != null) {
 							best.put(fixed.getState());
+						} else if (onlyOne) {
+							best.put(decision.getStateAt(IntStream.range(0, utilities.length).filter(i -> !impossible.contains(i)).findFirst().getAsInt()));
+						} else if (missing.containsKey(decision)) {
+							// noUtilities says why there is no best option
+						} else if (!findings.isEmpty()) {
+							noBest = new JSONObject().put("reason", MissingUtilities.getNoBestText(decision, findings, Node::getName, Locale.ROOT))
+									.put("evidence", namesOf(findings));
 						} else {
 							for (int option : bestOptions.of(utilities)) {
 								best.put(decision.getStateAt(option));
@@ -199,7 +220,8 @@ public final class AnalysisActions {
 						ret.put(new JSONObject().put("node", decision.getName())
 								.put("options", new JSONArray(NetworkSession.states(decision)))
 								.put("expectedUtilities", values).put("impossible", names)
-								.put("best", best.getString(0)).put("bestOptions", best)
+								.put("best", best.length() == 0 ? JSONObject.NULL : best.getString(0)).put("bestOptions", best)
+								.put("noUtilities", describe(missing.get(decision), decision)).put("noBest", noBest == null ? JSONObject.NULL : noBest)
 								.put("fixedByEvidence", fixed != null));
 					}
 					describe(BestPlan.of(session.getNetwork()), bestPlan);
@@ -212,6 +234,13 @@ public final class AnalysisActions {
 				boolean onlyOne = decision.getJSONArray("impossible").length() == decision.getJSONArray("options").length() - 1
 						&& decision.getJSONArray("impossible").length() > 0;
 				JSONArray best = decision.getJSONArray("bestOptions");
+				if (!decision.isNull("noUtilities") || !decision.isNull("noBest")) {
+					summary.append(i == 0 ? "" : " ")
+							.append(decision.getJSONObject(decision.isNull("noUtilities") ? "noBest" : "noUtilities").getString("reason"));
+					if (!onlyOne) {
+						continue;
+					}
+				}
 				summary.append(i == 0 ? "" : " ")
 						.append(onlyOne ? "Only option left for " : best.length() > 1 ? "Equally good best options for " : "Best option for ")
 						.append(decision.getString("node")).append(": ");
@@ -234,6 +263,20 @@ public final class AnalysisActions {
 					.put("bestPlan", bestPlan.length() == 0 ? JSONObject.NULL : bestPlan)
 					.put("evidence", InferenceActions.evidenceJSON(used)).put("algorithm", InferenceActions.ALGORITHM);
 			return ok(summary.toString(), data, false);
+		}
+
+		/** @return why a decision has no expected utilities yet, and what the user can do about it; null if it has them */
+		private static Object describe(MissingUtilities reason, DecisionNode decision) {
+			return reason == null ? JSONObject.NULL
+					: new JSONObject().put("reason", reason.getText(decision, Node::getName, Locale.ROOT))
+							.put("decide", reason.getDecision().getName()).put("enter", namesOf(reason.getUnknown()))
+							.put("remove", namesOf(reason.getFindings()));
+		}
+
+		private static JSONArray namesOf(List<Node> nodes) {
+			JSONArray names = new JSONArray();
+			nodes.forEach(node -> names.put(node.getName()));
+			return names;
 		}
 
 		/** @return a sentence with the options that the evidence rules out, or nothing if there are none */

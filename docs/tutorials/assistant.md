@@ -9,11 +9,12 @@ describes every part of the panel.
 *Em português: [Construir e aprender com o assistente](../pt/tutorial-assistente.md).*
 
 !!! warning "Preview"
-    The assistant is new: it is in development, alpha and beta builds. It needs a language
-    model, and the model's words can be wrong. Every number comes from UnBBayes, and the panel
-    flags in red any number in a reply that no UnBBayes tool produced. The screenshots use
-    scripted model replies; their numbers come from real UnBBayes queries. The lessons in
-    step 6 are checked by a test, `LessonTest`, which replays each one.
+    The assistant is new: it is in development, alpha and beta builds. It needs a language model,
+    and the model's words can be wrong. UnBBayes calculates the probabilities, from the numbers in
+    the network's tables. In a table that the assistant fills in, they are its own estimates. The
+    panel flags in red any number in a reply that no UnBBayes tool produced. The screenshots use
+    scripted model replies; their numbers come from real UnBBayes queries. The lessons in step 6
+    are checked by a test, `LessonTest`, which replays each one.
 
 Before you start, [install and run UnBBayes](../get-started/install.md). Knowing
 [Your first Bayesian network](../get-started/first-network.md) helps but isn't needed: lesson 1
@@ -72,10 +73,19 @@ the X-ray, and the path it acts along, X <- E <- L, which it selects in your win
    one, the assistant opens it in a new window and leaves the open one as it was.
 2. For a quick start, ask: *Build me a network for why the grass is wet: rain or the sprinkler.*
 
-The assistant adds the nodes and the arrows, puts causes above their effects, fills in every
-table with its own estimates, and compiles, so you see the bars. Its answer lists every number it
-filled in. They are estimates, not data: change any of them by asking, for example *Rain is more
-like 30%*.
+    The assistant adds the nodes and the arrows, puts causes above their effects, fills in every
+    table with its own estimates, and compiles, so you see the bars. The numbers are always its own
+    estimates, not data, even when it doesn't say so. Read them in the network, not in the answer.
+    Change any of them in its table, or ask, for example *Rain is more like 30%*, and look at the tables
+    again.
+
+3. Look at the table of the wet grass before you use the network. Click **Return to edit mode**, then
+   the wet grass's node: its table is above the network. With rain **and** the sprinkler, the grass has to
+   be at least as likely to be wet as with only one of them.
+
+    Models sometimes get this wrong, small ones above all. If yours did, type
+    the right numbers in the table yourself. Asked to change one row, the assistant sometimes changes
+    other tables too.
 
 A small local model sometimes stops before the network is finished. If yours does, build a small one by
 hand with the lesson **Build it yourself** (step 6), or try a larger model.
