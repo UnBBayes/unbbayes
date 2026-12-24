@@ -34,10 +34,11 @@
 #   another one when DATABASE_URL and DATABASE_USER are given:
 #     PROJECT=unbbayes PREVIEW=signin deploy/cloudrun/deploy.sh
 #   Turn it on: a preview like any other, whose promotion turns sign-in on for everybody. GRACE_END is when networks from
-#   before accounts stop opening by their link. PRIVACY_NOTICE is the address of the published privacy notice (#1341); without
+#   before accounts stop opening by their link. PRIVACY_NOTICE=/privacy is the notice in the program (#3830); without
 #   it the site would set cookies and have no cookie bar. Later previews keep sign-in as it is on the live service:
-#     PROJECT=unbbayes PREVIEW=v120 SIGN_IN=on GRACE_END=2027-04-01T00:00:00Z PRIVACY_NOTICE=https://... deploy/cloudrun/deploy.sh
-#   PRIVACY_NOTICE alone works with any PREVIEW: to see the bar on the "signin" one, or when the notice's address changes.
+#     PROJECT=unbbayes PREVIEW=v120 SIGN_IN=on GRACE_END=2027-04-01T00:00:00Z PRIVACY_NOTICE=/privacy deploy/cloudrun/deploy.sh
+#   PRIVACY_NOTICE alone works with any PREVIEW: to see the bar on the "signin" one, or to show /privacy before sign-in goes on.
+#   It can also be the whole https address of a notice somewhere else.
 #
 # Two switches:
 #   LIVE_DATABASE=1  lets a new version start on the live database, which its migrations change at once, before any traffic
@@ -58,6 +59,8 @@ LIVE_DATABASE="${LIVE_DATABASE:-}"
 DRY_RUN="${DRY_RUN:-}"
 # The tag of the preview that tries sign-in. The callback addresses at Google and GitHub name it, so it never changes.
 SIGN_IN_TAG=signin
+# The server's own page with the privacy notice (#3830), as the server's setting names it (AuthProperties.OWN_NOTICE).
+OWN_NOTICE=/privacy
 modes=0
 for mode in "$PREVIEW" "$PROMOTE" "$BUILD" "$GATE" "$GATE_DROP"; do
   [ -z "$mode" ] || modes=$((modes + 1))
@@ -98,8 +101,8 @@ if [ -n "$SIGN_IN$GRACE_END" ]; then
   fi
 fi
 if [ -n "$PRIVACY_NOTICE" ]; then
-  if [ -z "$PREVIEW" ] || ! [[ "$PRIVACY_NOTICE" =~ ^https://[^[:space:]\|]+$ ]]; then
-    echo "refusing: PRIVACY_NOTICE is a whole https address and goes with a PREVIEW, not \"$PRIVACY_NOTICE\"." >&2
+  if [ -z "$PREVIEW" ] || { [ "$PRIVACY_NOTICE" != "$OWN_NOTICE" ] && ! [[ "$PRIVACY_NOTICE" =~ ^https://[^[:space:]\|]+$ ]]; }; then
+    echo "refusing: PRIVACY_NOTICE is $OWN_NOTICE or a whole https address, and goes with a PREVIEW, not \"$PRIVACY_NOTICE\"." >&2
     exit 1
   fi
 fi
@@ -278,6 +281,22 @@ info() {
   { curl -fsS --max-time 90 "$1/api/info" || true; } | sed -n "s/.*\"$2\":\"\([^\"]*\)\".*/\1/p"
 }
 
+# read_notice <address>: stops unless a privacy notice opens there. An answer of 200 is not enough: the web server gives its
+# start page for any address it doesn't know. While the notice in the program is a placeholder, it answers 503.
+read_notice() {
+  local page
+  if [ -n "$DRY_RUN" ]; then show curl "$1"; return; fi
+  page="$(curl -fsSL --max-time 90 "$1")" || {
+    echo "refusing: the privacy notice at $1 doesn't open. Publish it first." >&2
+    exit 1
+  }
+  # "privacy" and "privacidade", in the page itself and not only in its address
+  if ! grep -qi 'privac[yi]' <<< "${page//"$1"/}"; then
+    echo "refusing: the page at $1 says nothing about privacy, so it isn't the notice. Publish it first." >&2
+    exit 1
+  fi
+}
+
 # Says which database a new version is about to start on, and asks for the switch when it is the live one.
 check_database() {
   if [ "$1" = other ]; then
@@ -365,6 +384,7 @@ if [ -n "$PROMOTE" ]; then
       exit 1
     fi
   fi
+  if [ "$(setting "${promoted:-}" UNBBAYES_WEB_AUTH_PRIVACY_NOTICE)" = "$OWN_NOTICE" ]; then read_notice "$url$OWN_NOTICE"; fi
   commit="$(info "$url" commit)"
   head="$(git rev-parse HEAD)"
   if [ -z "$DRY_RUN" ] && { [ "${#commit}" -lt 7 ] || [ "${head#"$commit"}" = "$head" ]; }; then
@@ -408,23 +428,10 @@ as_live() { # keeps the live revision's value of each setting, or its absence
   done
 }
 # The privacy notice's address (#1353): the one given, once a notice opens there; otherwise the live revision's, or its absence.
-# An answer of 200 is not enough: the web server gives its start page for any address it doesn't know.
 privacy_notice() {
-  local page
   if [ -z "$PRIVACY_NOTICE" ]; then as_live UNBBAYES_WEB_AUTH_PRIVACY_NOTICE; return; fi
-  if [ -n "$DRY_RUN" ]; then
-    show curl "$PRIVACY_NOTICE"
-  else
-    page="$(curl -fsSL --max-time 30 "$PRIVACY_NOTICE")" || {
-      echo "refusing: the privacy notice at $PRIVACY_NOTICE doesn't open. Publish it first." >&2
-      exit 1
-    }
-    # "privacy" and "privacidade", in the page itself and not only in its address
-    if ! grep -qi 'privac[yi]' <<< "${page//"$PRIVACY_NOTICE"/}"; then
-      echo "refusing: the page at $PRIVACY_NOTICE says nothing about privacy, so it isn't the notice. Publish it first." >&2
-      exit 1
-    fi
-  fi
+  # the program's own page opens only once the preview runs, so it is read then
+  if [ "$PRIVACY_NOTICE" != "$OWN_NOTICE" ]; then read_notice "$PRIVACY_NOTICE"; fi
   set_to UNBBAYES_WEB_AUTH_PRIVACY_NOTICE "$PRIVACY_NOTICE"
 }
 # in_file <name>: a setting's value in service.yaml. Stops when it isn't there, so that a preview can't go without it.
@@ -609,6 +616,9 @@ if [ -n "$PREVIEW" ]; then
   cloud run deploy "$SERVICE" --project "$PROJECT" --region "$REGION" --image "$IMAGE" \
     --no-traffic --tag "$PREVIEW" --max-instances 1 --concurrency "$concurrency" \
     --update-env-vars "^|^$updates" ${removes:+--remove-env-vars "$removes"} "${secrets[@]}"
+  if [ "$(setting "$(tr '|' '\n' <<< "$updates")" UNBBAYES_WEB_AUTH_PRIVACY_NOTICE)" = "$OWN_NOTICE" ]; then
+    read_notice "$preview_url$OWN_NOTICE"
+  fi
   if [ -n "$DRY_RUN" ]; then exit 0; fi
   echo "preview deployed with 0% traffic: $preview_url"
   echo "deployed at: $(date -u +%Y-%m-%dT%H:%M:%SZ) (the go comes at least 60 minutes later, PLAYBOOK §5)"

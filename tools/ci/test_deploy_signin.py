@@ -104,7 +104,9 @@ json.dump(state, open(path, "w"))
 CURL = r'''#!/usr/bin/env python3
 import json, os, sys
 state = json.load(open(os.environ["STUB_STATE"]))
-if sys.argv[-1].endswith("/privacy/"):
+with open(os.environ["STUB_LOG"] + ".curl", "a") as log:
+    log.write(sys.argv[-1] + "\n")
+if "/privacy" in sys.argv[-1]:
     page = state.get("notice", "<h1>Aviso de privacidade</h1>")
     print(page.replace("ADDRESS", sys.argv[-1]))
     sys.exit(0 if page else 22)
@@ -285,7 +287,7 @@ class SignInDeployTest(unittest.TestCase):
         on = {"PREVIEW": "v120", "SIGN_IN": "on", "GRACE_END": in_days(91), "LIVE_DATABASE": "1"}
         self.refused("needs PRIVACY_NOTICE", PRIVACY_NOTICE="", **on)
         for wrong in ("http://site.example/privacy/", "site.example/privacy/", "https://a|X=1", "https://a b"):
-            self.refused("a whole https address", PRIVACY_NOTICE=wrong, **on)
+            self.refused("or a whole https address", PRIVACY_NOTICE=wrong, **on)
         self.refused("goes with a PREVIEW", PRIVACY_NOTICE=NOTICE, PROMOTE="v120")
         self.state(notice="")
         self.refused("doesn't open. Publish it first", **on)
@@ -301,6 +303,31 @@ class SignInDeployTest(unittest.TestCase):
         moved = "https://site.example/new/privacy/"
         self.works(PREVIEW="v122", PRIVACY_NOTICE=moved, LIVE_DATABASE="1")
         self.assertEqual(moved, self.latest()["env"][name])
+
+    def test_the_notice_in_the_program_is_read_on_the_preview_itself(self):
+        """/privacy (#3830) opens only once the preview runs; a placeholder answers 503 and is never promoted."""
+        name, asked = "UNBBAYES_WEB_AUTH_PRIVACY_NOTICE", self.tmp / "calls.log.curl"
+        on = dict(PREVIEW="v120", SIGN_IN="on", GRACE_END=in_days(91), LIVE_DATABASE="1", PRIVACY_NOTICE="/privacy")
+        self.works(**on)
+        self.assertEqual("/privacy", self.latest()["env"][name])
+        self.assertIn("https://v120---%s/privacy\n" % HOST, asked.read_text())
+        self.assertNotIn(PUBLIC + "/privacy", asked.read_text(), "the live version has no such page yet")
+        self.works(PROMOTE="v120")
+        self.works(PREVIEW="v121", LIVE_DATABASE="1")
+        self.assertEqual("/privacy", self.latest()["env"][name], "the next release keeps it")
+        for page, why in (("", "doesn't open"), ("<title>UnBBayes</title>", "says nothing about privacy")):
+            self.state(notice=page)
+            self.refused(why, PROMOTE="v121")
+            for more in ({"PRIVACY_NOTICE": "/privacy"}, {}):  # given again, or kept from the live revision
+                result, _ = self.deploy(PREVIEW="v122", LIVE_DATABASE="1", **more)
+                self.assertEqual(1, result.returncode, result.stdout)
+                self.assertIn(why, result.stderr)
+                self.assertNotIn("then:", result.stdout, "no command that promotes it")
+
+    def test_the_notice_in_the_program_works_before_sign_in_goes_on(self):
+        self.works(PREVIEW="v120", PRIVACY_NOTICE="/privacy", LIVE_DATABASE="1")
+        self.assertEqual("/privacy", self.latest()["env"]["UNBBAYES_WEB_AUTH_PRIVACY_NOTICE"])
+        self.assertNotEqual("on", self.latest()["env"].get("UNBBAYES_WEB_AUTH_MODE"))
 
     def test_the_sign_in_preview_can_show_the_cookie_bar_and_leaves_no_notice_behind(self):
         name = "UNBBAYES_WEB_AUTH_PRIVACY_NOTICE"

@@ -371,7 +371,7 @@ PROJECT=unbbayes PREVIEW=signin LIVE_DATABASE=1 deploy/cloudrun/deploy.sh
 **and so does the REST API,** `/api/v1`, for scripts with an API token:
 
 ```bash
-PROJECT=unbbayes PREVIEW=v120 SIGN_IN=on GRACE_END=2027-04-01T00:00:00Z PRIVACY_NOTICE=https://ADDRESS LIVE_DATABASE=1 deploy/cloudrun/deploy.sh
+PROJECT=unbbayes PREVIEW=v120 SIGN_IN=on GRACE_END=2027-04-01T00:00:00Z PRIVACY_NOTICE=/privacy LIVE_DATABASE=1 deploy/cloudrun/deploy.sh
 PROJECT=unbbayes PROMOTE=v120 deploy/cloudrun/deploy.sh
 ```
 
@@ -379,8 +379,16 @@ PROJECT=unbbayes PROMOTE=v120 deploy/cloudrun/deploy.sh
 a date less than 90 or more than 100 days away; a date that people were told before may stay until it has come. It also sets `UNBBAYES_WEB_ALLOW_DELETE=with-sign-in` and one instance. Later
 previews keep sign-in, and the API with it, as it is on the live service, so they need none of the three. #1353 lists what must be true before this.
 
-`PRIVACY_NOTICE` is the address of our published privacy notice (#1341). Without it the site would set cookies and have no cookie bar, so the script asks for it, and
-stops if the address doesn't open or the page there says nothing about privacy (the web server answers any unknown address with its start page). The notice's text has to be in the page's HTML, readable without JavaScript. With `PREVIEW=signin` it is optional: give it to see the bar there. If the notice moves later, give the new address with the next preview.
+`PRIVACY_NOTICE=/privacy` is the privacy notice in the program (#3830). Without a notice the site would set cookies and have no cookie bar, so the script asks for it.
+With `PREVIEW=signin` it is optional: give it to see the bar there. With any other preview it works before sign-in goes on, so that `https://web.unbbayes.org/privacy` opens
+already then; Google asks for that link.
+
+- **The words** are in `web/server/src/main/resources/privacy/`: `en.html`, `pt.html`, and the day from which they apply in `notice.properties`. Whoever changes the words
+  changes the day. Rommel approves both, in a pull request with `gate:rommel`.
+- **While that day is empty, the words are a placeholder.** The page then answers 503, and a server with sign-in on doesn't start, so the deploy fails and visitors notice nothing.
+- **The script reads the page** on the preview's own address, and again before the promotion. It stops if the page doesn't open or says nothing about privacy, because the web server
+  answers any unknown address with its start page. So the start page's HTML must not say *privacy*, and the notice's text has to be readable without JavaScript.
+- **A notice somewhere else** works too: give its whole `https` address, which the script reads before it builds anything.
 
 ## Turning sign-in on: deleting comes with it
 
@@ -502,7 +510,7 @@ where `uni` is an id of your choice. As environment variables: `UNBBAYES_WEB_AUT
   and time such as `2030-01-31T00:00:00Z`, and tell people that they can claim theirs until then. Those that nobody claimed are deleted 7 days after that date.
   So [check the year](#turning-sign-in-on-check-the-end-date): with a date more than 7 days in the past, the server deletes them one minute after it starts, except
   those edited or restored in the last 7 days.
-- **Your privacy notice.** Set `UNBBAYES_WEB_AUTH_PRIVACY_NOTICE` to its whole address. The sign-in dialog and the account menu then link
+- **Your privacy notice.** Set `UNBBAYES_WEB_AUTH_PRIVACY_NOTICE` to its whole address, and not to `/privacy`: that page names who runs web.unbbayes.org. The sign-in dialog and the account menu then link
   to it, and the site gets a footer and a bar about cookies. Without it their link opens the Privacy section of our user guide, which is about our public copy, not yours.
 - **Behind a proxy** that ends TLS, set `UNBBAYES_WEB_TRUST_PROXY=true`.
 - **The limits** of guests and accounts are settings too: [Safety limits](web-limits.md#guests-and-accounts-with-sign-in-on).

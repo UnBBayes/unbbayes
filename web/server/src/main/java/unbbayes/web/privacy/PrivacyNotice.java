@@ -75,7 +75,7 @@ public final class PrivacyNotice {
 			:root[data-theme=dark] { color-scheme: dark; --back: #1e2129; --text: #e7e9ee; --muted: #a3abb8; --link: #60a5fa; --line: #343a46; }
 			body { margin: 0; background: var(--back); color: var(--text); font: 16px/1.6 'Inter Variable', Inter, system-ui, -apple-system, 'Segoe UI', sans-serif; overflow-wrap: break-word; }
 			header, main { max-width: 720px; margin: 0 auto; padding: 1rem 1.25rem; }
-			header { display: flex; justify-content: space-between; gap: 1rem; border-bottom: 1px solid var(--line); }
+			header { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; border-bottom: 1px solid var(--line); }
 			a { color: var(--link); }
 			header a { padding: 0.25rem 0; }
 			h1 { margin: 1rem 0 0.25rem; font-size: 1.75rem; line-height: 1.25; }

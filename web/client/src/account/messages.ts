@@ -92,6 +92,8 @@ export interface AccountMessages {
   failed: string;
   guestBannerLabel: string;
   guestBanner: (days: number) => string;
+  /** Links the privacy notice's section on guests. */
+  guestLearnMore: string;
   networksUsed: (used: number, most: number) => string;
   signInToKeep: string;
   /** The limit a guest met and what signing in changes, with this server's own numbers. */
@@ -285,6 +287,7 @@ const en: AccountMessages = {
   guestBanner: (days) =>
     `You're using UnBBayes as a guest. Networks you make here are kept for ${days} ${days === 1 ? 'day' : 'days'} after your last edit, in this browser only.`,
   networksUsed: (used, most) => `${used} of ${most} networks used.`,
+  guestLearnMore: 'Learn more',
   signInToKeep: 'Sign in to keep them',
   limit: {
     networks: (g) =>
@@ -514,6 +517,7 @@ const pt: AccountMessages = {
   guestBanner: (days) =>
     `Você está usando o UnBBayes como visitante. As redes que você cria aqui ficam guardadas por ${days} ${days === 1 ? 'dia' : 'dias'} depois da última edição, só neste navegador.`,
   networksUsed: (used, most) => `${used} de ${most} redes usadas.`,
+  guestLearnMore: 'Saiba mais',
   signInToKeep: 'Entrar para mantê-las',
   limit: {
     networks: (g) =>

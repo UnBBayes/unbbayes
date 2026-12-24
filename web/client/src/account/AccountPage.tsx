@@ -21,12 +21,20 @@ export interface AccountPageProps {
 }
 
 export function AccountPage({ messages, fetcher = fetch, leave = (url) => location.assign(url) }: AccountPageProps) {
-  const { account, openSignIn, state } = useAccount();
+  const { account, openSignIn, state, privacyNotice } = useAccount();
   const words = messages.account;
   return (
     <div className="account-page">
       <TopBar messages={messages} title={words.accountPage} homeHref={START_PAGE} />
       <main className="account">
+        {privacyNotice && (
+          <p className="account-privacy">
+            <a href={privacyNotice} target="_blank" rel="noreferrer">
+              {words.privacyNotice}
+              <span className="ub-visually-hidden"> ({words.opensInNewTab})</span>
+            </a>
+          </p>
+        )}
         {state === 'on' &&
           (account?.signedIn ? (
             <>
