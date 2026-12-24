@@ -163,6 +163,21 @@ public class LearningModule extends UnBBayesModule implements UnBBayesModuleBuil
 		}
 	}
 
+	@Override
+	public void openFolder(File dir) {
+		try {
+			Desktop.getDesktop().open(dir);
+			return;
+		} catch (IOException e) {
+			// told below
+		} catch (IllegalArgumentException e) {
+			// it is gone
+		} catch (UnsupportedOperationException e) {
+			// there is no file manager to ask
+		}
+		JOptionPane.showInputDialog(this, words.getString("folderAddress"), getTitle(), JOptionPane.INFORMATION_MESSAGE, null, null, dir.getPath());
+	}
+
 	/** Without a browser to open, the user can still copy the address. */
 	private void tellAddress(String url) {
 		JOptionPane.showInputDialog(this, words.getString("openAddress"), getTitle(), JOptionPane.INFORMATION_MESSAGE, null, null, url);

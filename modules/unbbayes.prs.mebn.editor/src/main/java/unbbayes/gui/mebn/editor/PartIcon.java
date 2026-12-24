@@ -14,7 +14,7 @@ import com.formdev.flatlaf.util.UIScale;
 
 import unbbayes.draw.CanvasPalette;
 
-/** The small shape of an MFrag or of a kind of node. It reads the palette when it paints, so it follows the theme. */
+/** The small shape of an MFrag, an entity type, an entity or a kind of node. It reads the palette when it paints, so it follows the theme. */
 class PartIcon implements Icon {
 
 	private static final int WIDTH = 18, HEIGHT = 14;
@@ -39,14 +39,14 @@ class PartIcon implements Icon {
 		g.setColor(NodeLook.line(part, palette));
 		g.setStroke(new BasicStroke(1.5f));
 		g.draw(shape);
-		if (part == Part.MFRAG) {
+		if (part == Part.MFRAG || part == Part.ENTITY_TYPE) {
 			g.draw(new Line2D.Double(1, 5.5, 17, 5.5)); // its title bar
 		}
 		g.dispose();
 	}
 
 	private Shape shape() {
-		return part == Part.VARIABLE ? NodeLook.outline(part, 1, 3, 16, 8) : NodeLook.outline(part, 1, 1, 16, 12);
+		return part == Part.VARIABLE || part == Part.ENTITY ? NodeLook.outline(part, 1, 3, 16, 8) : NodeLook.outline(part, 1, 1, 16, 12);
 	}
 
 	@Override

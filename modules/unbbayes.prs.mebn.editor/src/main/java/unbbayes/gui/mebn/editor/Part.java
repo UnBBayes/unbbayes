@@ -9,6 +9,8 @@ import unbbayes.prs.mebn.MFrag;
 import unbbayes.prs.mebn.OrdinaryVariable;
 import unbbayes.prs.mebn.ResidentNode;
 import unbbayes.prs.mebn.ResidentNodePointer;
+import unbbayes.prs.mebn.entity.ObjectEntity;
+import unbbayes.prs.mebn.entity.ObjectEntityInstance;
 
 /** What a part of a model is, and what the editor calls it. */
 enum Part {
@@ -18,6 +20,8 @@ enum Part {
 	INPUT("kindInput", MFragNode.INPUT),
 	CONTEXT("kindContext", MFragNode.CONTEXT),
 	VARIABLE("kindVariable", MFragNode.VARIABLE),
+	ENTITY_TYPE("kindEntityType", null),
+	ENTITY("kindEntity", null),
 	/** A node type that a plug-in brings, or MEBN's own <i>Identity</i>. */
 	OTHER("kindOther", null);
 
@@ -31,7 +35,7 @@ enum Part {
 		this.colours = colours;
 	}
 
-	/** @param element a model, an MFrag or a node */
+	/** @param element a model, an MFrag, a node, an entity type or an entity */
 	static Part of(Object element) {
 		if (element instanceof MFrag) {
 			return MFRAG;
@@ -47,6 +51,12 @@ enum Part {
 		}
 		if (element instanceof ResidentNode) {
 			return RESIDENT;
+		}
+		if (element instanceof ObjectEntity) {
+			return ENTITY_TYPE;
+		}
+		if (element instanceof ObjectEntityInstance) {
+			return ENTITY;
 		}
 		return element instanceof INode ? OTHER : MODEL;
 	}

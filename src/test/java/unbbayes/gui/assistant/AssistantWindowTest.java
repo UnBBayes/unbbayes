@@ -194,49 +194,81 @@ public class AssistantWindowTest {
 		});
 	}
 
-	/**
-	 * A lesson's network is copied out of the lessons folder into ~/.unbbayes/lessons (#914);
-	 * names that are not plain file names, and files that aren't there, give null.
-	 */
+	/** Names that are not plain file names, and files that aren't there, give no lesson network. */
 	@Test
-	public void lessonNetworksAreCopiedToTheUsersFolder() throws Exception {
-		String home = System.getProperty("user.home");
-		java.io.File fake = java.nio.file.Files.createTempDirectory("home").toFile();
-		System.setProperty("user.home", fake.getPath());
-		try {
-			java.io.File file = AssistantWindow.lessonFile("asia.net");
-			assertNotNull(file);
-			assertEquals(new java.io.File(fake, ".unbbayes/lessons/asia.net"), file);
-			assertTrue(new String(java.nio.file.Files.readAllBytes(file.toPath()), "UTF-8").contains("node"));
-			assertNull(AssistantWindow.lessonFile("../index.json"));
-			assertNull(AssistantWindow.lessonFile("missing.net"));
-		} finally {
-			System.setProperty("user.home", home);
-		}
+	public void lessonNetworksComeFromTheLessonsFolderOnly() throws Exception {
+		java.nio.file.Path folder = java.nio.file.Files.createTempDirectory("lesson");
+		java.io.File file = AssistantWindow.lessonFile("asia.net", folder);
+		assertEquals(folder.resolve("asia.net").toFile(), file);
+		assertTrue(new String(java.nio.file.Files.readAllBytes(file.toPath()), "UTF-8").contains("node"));
+		assertNull(AssistantWindow.lessonFile("../index.json", folder));
+		assertNull(AssistantWindow.lessonFile("missing.net", folder));
 	}
 
-	/** Starting a lesson that begins with asia opens asia in a new, selected window (#914). */
+	/** Starts the lesson that begins with asia and returns its window. */
+	private NetworkWindow startLesson() throws Throwable {
+		final NetworkWindow[] window = new NetworkWindow[1];
+		EdtTestSupport.runOnEdt(new EdtTestSupport.EdtTask() {
+			public void run() {
+				AssistantWindow.open(frame);
+				AssistantWindow.current().getPanel().clickLinkForTest(AssistantPanel.LINK + "lesson/first-network");
+			}
+		});
+		EdtTestSupport.settle();
+		EdtTestSupport.runOnEdt(new EdtTestSupport.EdtTask() {
+			public void run() {
+				JInternalFrame selected = frame.getDesktop().getSelectedFrame();
+				assertTrue(String.valueOf(selected), selected instanceof NetworkWindow);
+				window[0] = (NetworkWindow) selected;
+			}
+		});
+		return window[0];
+	}
+
+	/** Starting a lesson that begins with asia opens asia in a new, selected window (#914), as an example is opened. */
 	@Test
 	public void aLessonOpensItsNetworkInTheMainWindow() throws Throwable {
+		java.util.List<String> recent = new java.util.ArrayList<String>(unbbayes.controller.ConfigurationsController
+				.getInstance().getConfigurations().getPreviewOpenFiles());
+		NetworkWindow window = startLesson();
+		assertNotNull(window.getNet().getNode("X"));
+		assertNotNull(AssistantWindow.current().getPanel().getLessonForTest());
+		assertTrue(window.getTitle(), window.getTitle().startsWith("asia ("));
+		assertEquals("a lesson's network is not a recent file", recent, unbbayes.controller.ConfigurationsController
+				.getInstance().getConfigurations().getPreviewOpenFiles());
+	}
+
+	/**
+	 * What the user saved from a lesson stays when the lesson starts again, and so does a file that an earlier version
+	 * put in ~/.unbbayes/lessons (#3354).
+	 */
+	@Test
+	public void startingALessonAgainKeepsTheSavedNetwork() throws Throwable {
 		final String home = System.getProperty("user.home");
-		System.setProperty("user.home", java.nio.file.Files.createTempDirectory("home").toString());
+		java.nio.file.Path fake = java.nio.file.Files.createTempDirectory("home");
+		java.nio.file.Path old = java.nio.file.Files.createDirectories(fake.resolve(".unbbayes/lessons"))
+				.resolve("asia.net");
+		java.nio.file.Files.write(old, "from an earlier version".getBytes("UTF-8"));
+		System.setProperty("user.home", fake.toString());
 		try {
+			final NetworkWindow first = startLesson();
+			assertNull("no file, so Save asks where to put it", first.getFile());
+			final java.io.File mine = fake.resolve("asia.net").toFile();
 			EdtTestSupport.runOnEdt(new EdtTestSupport.EdtTask() {
-				public void run() {
-					AssistantWindow.open(frame);
-					AssistantWindow.current().getPanel()
-							.clickLinkForTest(AssistantPanel.LINK + "lesson/first-network");
+				public void run() throws Exception {
+					first.getNet().getNode("X").setDescription("changed by the user");
+					frame.getController().saveNet(mine, first);
+					first.setFile(mine);
 				}
 			});
-			EdtTestSupport.settle();
-			EdtTestSupport.runOnEdt(new EdtTestSupport.EdtTask() {
-				public void run() {
-					JInternalFrame selected = frame.getDesktop().getSelectedFrame();
-					assertTrue(String.valueOf(selected), selected instanceof NetworkWindow);
-					assertNotNull(((NetworkWindow) selected).getNet().getNode("X"));
-					assertNotNull(AssistantWindow.current().getPanel().getLessonForTest());
-				}
-			});
+			byte[] saved = java.nio.file.Files.readAllBytes(mine.toPath());
+
+			NetworkWindow second = startLesson();
+			assertTrue("a new window", first != second);
+			assertNull(second.getFile());
+			org.junit.Assert.assertArrayEquals(saved, java.nio.file.Files.readAllBytes(mine.toPath()));
+			assertEquals("from an earlier version", new String(java.nio.file.Files.readAllBytes(old), "UTF-8"));
+			assertEquals("nothing new in the lessons folder", 1, old.getParent().toFile().list().length);
 		} finally {
 			System.setProperty("user.home", home);
 		}

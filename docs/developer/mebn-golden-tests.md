@@ -81,7 +81,7 @@ A case looks like this:
 ```
 
 `issues` lists known bugs whose effect the expected numbers carry, such as
-[#2419](https://github.com/UnBBayes/unbbayes/issues/2419) (time reversed in the SSBN). When such a bug is fixed, the
+[#2419](https://github.com/UnBBayes/unbbayes/issues/2419) (time reversed in the SSBN, fixed since). When such a bug is fixed, the
 expected file changes on purpose: regenerate it in the fix's pull request.
 
 ## Where the expected numbers come from

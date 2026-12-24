@@ -10,7 +10,8 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
-import java.util.concurrent.atomic.AtomicInteger;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 import javax.swing.SwingUtilities;
 
@@ -95,18 +96,36 @@ public class PipelineRun {
 	/** Makes the program report its progress. mebn-learning 0.2.0 doesn't know it. */
 	private static final List<String> PROGRESS = Collections.unmodifiableList(Arrays.asList("--progress", "json"));
 
-	/** How many of UnBBayes' runs are going on, in the window and in the dialog. */
-	private static final AtomicInteger GOING = new AtomicInteger();
+	private static final List<String> GO_ON = Collections.singletonList("--continue");
+
+	/** UnBBayes' runs that are going on, in the window and in the dialog. */
+	private static final Map<PipelineRun, Boolean> GOING = new ConcurrentHashMap<PipelineRun, Boolean>();
+
+	/** How long UnBBayes waits for its runs when it ends: a little more than a run gets to end by itself. */
+	private static final long LEAVE_MILLIS = (PipelineProcess.GRACE_SECONDS + 1) * 1000L;
+
+	static {
+		// a run left behind would go on unseen, and Run again would then write in the same folder
+		Runtime.getRuntime().addShutdownHook(new Thread("mebn-learning end") {
+			@Override
+			public void run() {
+				stopAll(LEAVE_MILLIS);
+			}
+		});
+	}
 
 	private final File outDir;
 	private final PipelineProcess process;
+	private final RunRequest request;
+	/** It is over only when its folder says how it ended, too. */
+	private volatile boolean followed;
 
 	/**
 	 * @param request what to run
 	 * @param program how to start mebn-learning (its executable, or a test's longer prefix)
 	 */
-	public PipelineRun(E2eRequest request, List<String> program) {
-		this(request, request.argv(program), Collections.<String>emptyList());
+	public PipelineRun(RunRequest request, List<String> program) {
+		this(request, request.argv(program), null, Collections.<String>emptyList());
 	}
 
 	/**
@@ -123,18 +142,41 @@ public class PipelineRun {
 		return Collections.emptyList();
 	}
 
-	private PipelineRun(E2eRequest request, List<String> argv, List<String> more) {
+	private PipelineRun(RunRequest request, List<String> argv, File java, List<String> more) {
+		this.request = request;
 		outDir = request.getOutDir().getAbsoluteFile();
 		List<String> all = new ArrayList<String>(argv);
-		all.addAll(ownJava(new File(System.getProperty("java.home"))));
+		all.addAll(java != null ? Arrays.asList("--java", java.getPath()) : ownJava(new File(System.getProperty("java.home"))));
 		all.addAll(more);
 		// runs in the run folder's parent, which run() creates first
 		process = new PipelineProcess(all, outDir.getParentFile());
 	}
 
 	/** @return a run that reports its progress, for {@link #start} */
-	public static PipelineRun withProgress(E2eRequest request, List<String> program) {
-		return new PipelineRun(request, request.argv(program), PROGRESS);
+	public static PipelineRun withProgress(RunRequest request, List<String> program) {
+		return withProgress(request, program, null, false);
+	}
+
+	/**
+	 * @param java the Java the program starts, or null for the one this program runs on
+	 * @param goOn whether to go on in the request's folder after a stop
+	 * @return a run that reports its progress, for {@link #start}
+	 */
+	static PipelineRun withProgress(RunRequest request, List<String> program, File java, boolean goOn) {
+		List<String> more = new ArrayList<String>(PROGRESS);
+		if (goOn) {
+			more.addAll(GO_ON);
+		}
+		return new PipelineRun(request, request.argv(program), java, more);
+	}
+
+	/** @return a command as the user would type it, for people to read */
+	static String commandLine(List<String> argv) {
+		StringBuilder b = new StringBuilder();
+		for (String a : argv) {
+			b.append(b.length() == 0 ? "" : " ").append(a.contains(" ") ? "\"" + a + "\"" : a);
+		}
+		return b.toString();
 	}
 
 	/** @return the argument list this run starts, for the log */
@@ -148,10 +190,16 @@ public class PipelineRun {
 	 * @param listener called on the Swing thread only, for each event, each other line and the end
 	 */
 	public void start(final ProgressListener listener) {
+		followed = true;
+		GOING.put(this, true);
 		Thread t = new Thread("mebn-learning run") {
 			@Override
 			public void run() {
-				follow(listener);
+				try {
+					follow(listener);
+				} finally {
+					GOING.remove(PipelineRun.this);
+				}
 			}
 		};
 		t.setDaemon(true); // closing UnBBayes doesn't wait for it
@@ -183,11 +231,12 @@ public class PipelineRun {
 		});
 		ProgressEvent end = last[0];
 		Status status = how.getStatus();
-		if (status == Status.CANCELLED && end != null && ProgressEvent.DONE.equals(end.getState()) && how.getFolder().missing().isEmpty()) {
+		if (status == Status.CANCELLED && end != null && ProgressEvent.DONE.equals(end.getState()) && request.missing().isEmpty()) {
 			status = Status.DONE; // it had finished before it was asked to stop
 		} else if (status == Status.CANCELLED && (end == null || !ProgressEvent.CANCELLED.equals(end.getState()))) {
 			end = recordCancelled(last[1] == null ? null : last[1].getStep());
 		}
+		GOING.remove(this);
 		final Outcome outcome = new Outcome(status, how.getExitCode(), how.getFolder(), how.getMissing(), how.getError(), end);
 		SwingUtilities.invokeLater(new Runnable() {
 			public void run() {
@@ -238,13 +287,15 @@ public class PipelineRun {
 			parent.mkdirs();
 		}
 		int code;
-		GOING.incrementAndGet();
+		GOING.put(this, true);
 		try {
 			code = process.run(sink);
 		} catch (IOException e) {
 			return new Outcome(Status.START_FAILED, 0, folder, Collections.<File>emptyList(), e.getMessage());
 		} finally {
-			GOING.decrementAndGet();
+			if (!followed) {
+				GOING.remove(this);
+			}
 		}
 		if (code == PipelineProcess.CANCELLED || process.isCancelled()) {
 			return new Outcome(Status.CANCELLED, code, folder, Collections.<File>emptyList(), null);
@@ -252,13 +303,38 @@ public class PipelineRun {
 		if (code != 0) {
 			return new Outcome(Status.FAILED, code, folder, Collections.<File>emptyList(), null);
 		}
-		List<File> missing = folder.missing();
+		List<File> missing = request.missing();
 		return new Outcome(missing.isEmpty() ? Status.DONE : Status.MISSING, 0, folder, missing, null);
 	}
 
 	/** @return whether a run is going on: the program it uses can't be replaced now (#3252) */
 	static boolean isAnyGoing() {
-		return GOING.get() > 0;
+		return !GOING.isEmpty();
+	}
+
+	/** @return whether a run is going on in this folder */
+	static boolean isGoing(File dir) {
+		for (PipelineRun run : GOING.keySet()) {
+			if (run.outDir.equals(dir.getAbsoluteFile())) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/** Stops every run, and waits until their folders say so, but not longer than this. */
+	static void stopAll(long millis) {
+		long deadline = System.currentTimeMillis() + millis;
+		for (PipelineRun run : GOING.keySet()) {
+			run.cancel();
+		}
+		try {
+			while (isAnyGoing() && System.currentTimeMillis() < deadline) {
+				Thread.sleep(20);
+			}
+		} catch (InterruptedException e) {
+			Thread.currentThread().interrupt();
+		}
 	}
 
 	/** Ends the program and its children; {@link #run} then returns {@link Status#CANCELLED}. */
