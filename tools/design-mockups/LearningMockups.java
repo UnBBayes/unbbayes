@@ -244,7 +244,7 @@ public final class LearningMockups {
 		JComponent table = DesignKit.column(source("contact-lenses_missing.txt", t("24 rows · 5 columns", "24 linhas · 5 colunas")), g(12), grid(150, new String[] { "age", "spectacle", "astigmatism", "tear", "contact" }, r, t("missing", "faltando")), g(8), DesignKit.caption(t("The first 12 of 24 rows", "As primeiras 12 de 24 linhas")));
 		JComponent by = MebnLearningMockups.table(new int[] { 150 }, 26, -1, new String[] { t("Column", "Coluna"), t("Missing", "Faltando") }, new Object[] { "age", GAPS[0] }, new Object[] { "spectacle", GAPS[1] }, new Object[] { "astigmatism", GAPS[2] }, new Object[] { "tear", GAPS[3] }, new Object[] { "contact", GAPS[4] });
 		JComponent side = DesignKit.column(MebnLearningMockups.card(DesignKit.section(t("Missing values", "Valores faltando")), g(8), by, g(12), DesignKit.caption(t("Values that mean “missing”", "Valores que significam “faltando”")), g(3), DesignKit.field("?", ""), g(12),
-				PlugInKit.say(t("<b>Every row is still used.</b> A row with a gap counts by what its other values say.", "<b>Todas as linhas são usadas.</b> Uma linha com falhas conta pelo que os outros valores dizem."), 235), g(8), PlugInKit.quiet(t("How sure each arc is can't be shown: that check needs complete rows.", "Não dá para mostrar a certeza de cada arco: essa verificação precisa de linhas completas."), 235)));
+				PlugInKit.say(t("<b>The recommended method still uses every row.</b> A row with a gap counts by what its other values say.", "<b>O método recomendado ainda usa todas as linhas.</b> Uma linha com falhas conta pelo que os outros valores dizem."), 235), g(8), PlugInKit.quiet(t("How sure each arc is can't be shown: that check needs complete rows.", "Não dá para mostrar a certeza de cada arco: essa verificação precisa de linhas completas."), 235)));
 		return page(t("Your data", "Seus dados"), t("Some values are missing. Check that they really are.", "Alguns valores estão faltando. Confira se estão mesmo."), MebnLearningMockups.beside(PlugInKit.north(table), PlugInKit.north(side), 280));
 	}
 
@@ -382,7 +382,7 @@ public final class LearningMockups {
 		String you = t("you", "você");
 		List<PlugInKit.Arc> arcs = List.of(arc("Cance", "TbOrca", "100%", false, false), arc("Tuberculose", "TbOrca", ">99%", false, false), arc("TbOrca", "XRay", ">99%", false, false), arc("Bronquite", "Dispneia", "100%", false, false), arc("Cance", "Dispneia", "51%", false, mode == 0),
 				c ? arc("Cance", "Fumante", "73% · " + you, false, true) : arc("Cance", "Fumante", "73%", true, false), c ? arc("Bronquite", "Fumante", "100% · " + you, false, true) : arc("Fumante", "Bronquite", "100%", true, mode == 1));
-		JComponent legend = DesignKit.row(18, DesignKit.caption(t("73%: found in 73% of 200 resamples", "73%: encontrado em 73% de 200 reamostras")), PlugInKit.arcKey(PlugInKit.Look.DASHED, t("the data can't tell the direction; click to turn it", "os dados não dizem a direção; clique para inverter")), DesignKit.push());
+		JComponent legend = DesignKit.row(18, DesignKit.caption(t("73%: connected in 73% of 200 resamples", "73%: ligados em 73% de 200 reamostras")), PlugInKit.arcKey(PlugInKit.Look.DASHED, t("the data can't tell the direction; click to turn it", "os dados não dizem a direção; clique para inverter")), DesignKit.push());
 		JComponent above = c ? null : DesignKit.row(6, DesignKit.tool(DesignKit.arrowIcon(), t("Select", "Seleção"), true), DesignKit.tool(DesignKit.edgeIcon(), t("Arc", "Arco"), false), DesignKit.push(), DesignKit.caption(t("Leave out arcs below", "Deixar de fora arcos abaixo de")), DesignKit.fixed(DesignKit.combo("50%"), 84));
 		JComponent board = PlugInKit.board(new PlugInKit.Graph(nodes(false), arcs), above, legend);
 		if (c) {
@@ -395,11 +395,11 @@ public final class LearningMockups {
 	}
 
 	static JComponent unsure() {
-		JComponent rows = MebnLearningMockups.table(new int[] { 168 }, 28, 0, new String[] { t("Arc", "Arco"), t("Resamples", "Reamostras") }, new Object[] { "Cance → Dispneia", "51%" }, new Object[] { "TbOrca → Dispneia", "48%" });
+		JComponent rows = MebnLearningMockups.table(new int[] { 168 }, 28, 0, new String[] { t("Connected", "Ligados"), t("Resamples", "Reamostras") }, new Object[] { t("Cance and Dispneia", "Cance e Dispneia"), "51%" }, new Object[] { t("TbOrca and Dispneia", "TbOrca e Dispneia"), "48%" });
 		return MebnLearningMockups.card(DesignKit.section("Cance → Dispneia"), g(10), DesignKit.strong(t("Two arcs compete here", "Dois arcos competem aqui")), g(6), rows, g(10),
 				PlugInKit.say(t("<b>TbOrca</b> and <b>Cance</b> differ in only 6 of the 1,000 rows. The data can hardly tell which one goes with <b>Dispneia</b>.", "<b>TbOrca</b> e <b>Cance</b> só diferem em 6 das 1.000 linhas. Os dados mal distinguem qual anda junto com <b>Dispneia</b>."), 256), g(14),
 				DesignKit.row(0, DesignKit.button(t("Use TbOrca → Dispneia", "Usar TbOrca → Dispneia")), DesignKit.push()), g(6), DesignKit.row(0, DesignKit.button(t("Remove this arc", "Remover este arco")), DesignKit.push()), g(16),
-				DesignKit.strong(t("Left out", "Ficaram de fora")), g(6), fact("TbOrca → Fumante", "15%"), g(4), fact("XRay → Fumante", "13%"), g(4), fact("Dispneia → Asia", "9%"));
+				DesignKit.strong(t("Left out", "Ficaram de fora")), g(6), fact(t("TbOrca and Fumante", "TbOrca e Fumante"), "15%"), g(4), fact(t("XRay and Fumante", "XRay e Fumante"), "13%"), g(4), fact(t("Dispneia and Asia", "Dispneia e Asia"), "9%"));
 	}
 
 	static JComponent direction() {
@@ -429,7 +429,7 @@ public final class LearningMockups {
 		a.add(arc("Cance", "Fumante", t("only here", "só aqui"), false, true));
 		JPanel x = DesignKit.panel(new BorderLayout(0, 12));
 		x.add(MebnLearningMockups.grid(2, 14, half("A", t("GES, BIC · 7 arcs", "GES, BIC · 7 arcos"), a), half("B", t("MMHC, BIC · 5 arcs", "MMHC, BIC · 5 arcos"), both)));
-		x.add(MebnLearningMockups.table(new int[] { 300, 250, 250 }, 30, -1, new String[] { t("Where they differ", "Onde diferem"), t("A: found in", "A: encontrado em"), t("B: found in", "B: encontrado em"), "" },
+		x.add(MebnLearningMockups.table(new int[] { 300, 250, 250 }, 30, -1, new String[] { t("Where they differ", "Onde diferem"), t("A: connected in", "A: ligados em"), t("B: connected in", "B: ligados em"), "" },
 				new Object[] { t("Cance and Fumante", "Cance e Fumante"), t("73% of resamples", "73% das reamostras"), t("38% of resamples", "38% das reamostras"), "" }, new Object[] { t("Cance and Dispneia", "Cance e Dispneia"), t("51% of resamples", "51% das reamostras"), t("14% of resamples", "14% das reamostras"), "" }), BorderLayout.SOUTH);
 		return page(t("5 arcs in both, 2 only in A", "5 arcos nas duas, 2 só em A"), t("Each network is what its method found in all the rows. The resamples say how sure each arc is.", "Cada rede é o que o método encontrou em todas as linhas. As reamostras dizem a certeza de cada arco."), x);
 	}
