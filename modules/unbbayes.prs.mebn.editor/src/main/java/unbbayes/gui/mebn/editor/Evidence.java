@@ -91,7 +91,7 @@ class Evidence {
 				: words.get(plain, observation);
 	}
 
-	/** @return the numbers of an uncertain observation and what they say, such as "How probable each state is now: Cruiser 20%, Frigate 80%" */
+	/** @return the numbers of an uncertain observation and what they say, such as "How probable each state should be in the answer: Cruiser 20%, Frigate 80%" */
 	String numbersOf(RandomVariableFinding observation) {
 		List<String> numbers = new ArrayList<String>();
 		if (observation.getState() instanceof UncertainEvidence) {

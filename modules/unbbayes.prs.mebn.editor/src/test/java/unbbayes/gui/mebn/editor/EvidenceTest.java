@@ -473,7 +473,7 @@ public class EvidenceTest {
 			((TabPanel) part("evidencePanel")).refresh();
 			value = (JLabel) ((Container) part("observation")).getComponent(1);
 			assertEquals("uncertain", value.getText());
-			assertEquals("How probable each state is now: Absurd 0.0, Cruiser 2.0", value.getToolTipText());
+			assertEquals("How probable each state should be in the answer: Absurd 0.0, Cruiser 2.0", value.getToolTipText());
 			press(part("removeObservation"));
 		});
 		on(() -> {
