@@ -116,7 +116,8 @@ final class StepRail extends JPanel {
 			g.drawString(words.getString(step.titleKey()), 52, 26);
 			g.setFont(Ui.font(Font.PLAIN, 11f));
 			g.setColor(p.mutedText());
-			g.drawString(words.getString(step.lineKey()), 52, 42);
+			String line = run.saidOf(step);
+			g.drawString(line == null ? words.getString(step.lineKey()) : line, 52, 42);
 			if (isFocusOwner()) {
 				g.setColor(p.accent());
 				g.setStroke(Ui.line(2f));
