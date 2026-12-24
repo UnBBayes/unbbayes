@@ -27,6 +27,7 @@ import os
 import signal
 import subprocess
 import sys
+import tempfile
 
 SANDBOX_EXEC = "/usr/bin/sandbox-exec"
 
@@ -94,6 +95,25 @@ def command(argv, workdir, python, exec_subpaths=()):
     with open(path, "w") as f:
         f.write(profile(workdir, python, exec_subpaths))
     return [SANDBOX_EXEC, "-f", path] + list(argv)
+
+
+_usable = {}
+
+
+def why_unusable(python):
+    """None when `python` can run a program inside the sandbox, else the reason.
+
+    Xcode's /usr/bin/python3 is a launcher: it starts a second program, the real interpreter, which the profile
+    refuses. Every program of a code arm would then fail, and look like the model's mistake (#2853)."""
+    if python not in _usable:
+        with tempfile.TemporaryDirectory(prefix="sbx-probe-") as work:
+            argv = command([python, "-I", "-c", "print('ready')"], work, python)
+            done = subprocess.run(argv, capture_output=True, text=True, cwd=work, timeout=60,
+                                  env={"PATH": "/usr/bin:/bin", "HOME": work, "TMPDIR": work})
+        _usable[python] = None if done.stdout.strip() == "ready" else (
+            "%s does not run inside the sandbox: it is probably a launcher (Xcode's python3, a pyenv or uv shim) that "
+            "starts another program; name the real interpreter (%s)" % (python, done.stderr.strip()[-200:]))
+    return _usable[python]
 
 
 def state(python=None, exec_subpaths=()):

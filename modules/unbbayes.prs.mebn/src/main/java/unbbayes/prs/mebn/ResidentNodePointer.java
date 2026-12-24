@@ -30,7 +30,7 @@ public class ResidentNodePointer {
 	private OrdinaryVariable ordinaryVariableList[];
 	private Type typesOfOrdinaryVariableList[];
 
-	private final int numberArguments;
+	private int numberArguments;
 
 	private Node node;
 
@@ -181,6 +181,39 @@ public class ResidentNodePointer {
 			}
 		}
 
+	}
+
+	/**
+	 * Takes out one position, because the resident node has lost its argument there. The arguments after it move up, so each
+	 * one still stands where the resident node expects it. An input node gets its new label; a formula's context node doesn't,
+	 * because the pointer may only know a part of the formula.
+	 *
+	 * @param index from 0; a position that this pointer doesn't have is ignored
+	 */
+	void removeArgument(int index) {
+		if (index < 0 || index >= numberArguments) {
+			return;
+		}
+		OrdinaryVariable removed = ordinaryVariableList[index];
+		typesOfOrdinaryVariableList[index].removeUserObject(this);
+		numberArguments--;
+		OrdinaryVariable[] variables = new OrdinaryVariable[numberArguments];
+		Type[] types = new Type[numberArguments];
+		boolean stillUsed = false;
+		for (int i = 0; i < numberArguments; i++) {
+			int old = i < index ? i : i + 1;
+			variables[i] = ordinaryVariableList[old];
+			types[i] = typesOfOrdinaryVariableList[old];
+			stillUsed |= variables[i] == removed;
+		}
+		ordinaryVariableList = variables;
+		typesOfOrdinaryVariableList = types;
+		if (removed != null && !stillUsed) {
+			removed.removeIsArgumentOfList(this);
+		}
+		if (node instanceof InputNode) {
+			((InputNode) node).updateLabel();
+		}
 	}
 
 	public ResidentNode getResidentNode() {

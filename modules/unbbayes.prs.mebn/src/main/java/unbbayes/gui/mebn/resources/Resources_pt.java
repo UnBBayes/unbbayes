@@ -67,6 +67,8 @@ public class Resources_pt extends GuiResources_pt {
 		{"formulaOfContextNode", "- {0} em {1}: {2}"},
 		{"moreFormulas", "- e mais {0}"},
 		{"deleteAndRepair", "Estas f\u00f3rmulas ficar\u00e3o incompletas, e talvez n\u00e3o seja poss\u00edvel salvar o modelo\nat\u00e9 que voc\u00ea as altere ou exclua. Excluir mesmo assim?"},
+		{"deletedArgument", "{0} \u00e9 argumento de {1}.\nEstes n\u00f3s o usam e tamb\u00e9m v\u00e3o perder esse argumento:"},
+		{"deleteAndShorten", "Ainda ser\u00e1 poss\u00edvel salvar o modelo, mas o significado destes n\u00f3s vai mudar.\nExcluir mesmo assim?"},
 		{"deleteAnyway", "Excluir mesmo assim"},
 		{"cancelDeleting", "Cancelar"},
 		

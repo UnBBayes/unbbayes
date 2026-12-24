@@ -76,6 +76,8 @@ DOWNLOAD_CHECKED = "2026-12-15"
 #: The HUJI Bayesian network repository (Gal Elidan), where most of bnlearn's parameters come from.
 HUJI_BASE = "https://www.cs.huji.ac.il/w~galel/Repository/"
 
+#: ``sha256`` pins the source's .net.gz. A model that we only link to has ``sha256_unpacked`` too, the .net inside it:
+#: some browsers unpack a .gz while downloading it, and the web editor checks the file that the user picks (#1800).
 MODELS = {
     "asia": {
         "title": "Asia (chest clinic)",
@@ -134,6 +136,7 @@ MODELS = {
     "water": {
         "title": "Water (wastewater treatment)",
         "sha256": "a301f1f8b0b775da656adfcb35a4f57eef6f72185118f26942c0c8111b93a478",
+        "sha256_unpacked": "db44bffe650676a2231c04f213ce05251e43c614bfdd67094d45ab9f1cc59192",
         "citation": "F. V. Jensen, U. Kjaerulff, K. G. Olesen, J. Pedersen. Et forprojekt til et "
         "ekspertsystem for drift af spildevandsrensning. Technical report, Judex Datasystemer, "
         "Aalborg, 1989.",
@@ -144,6 +147,7 @@ MODELS = {
     "mildew": {
         "title": "Mildew (MIDAS)",
         "sha256": "740e0286f09da3b9e450d0bdce07202fb4281560e80c1d683f960ca555ef6b24",
+        "sha256_unpacked": "fdafa1739216b71651cc7328f603f9b0494631bf35cc26f943f120ee92333610",
         "citation": "A. L. Jensen, F. V. Jensen. MIDAS: an influence diagram for management of "
         "mildew in winter wheat. UAI 1996.",
         "doi": None,
@@ -182,10 +186,18 @@ MODELS = {
         "where HUJI has values, 31 without HUJI's leak factor). Shipped with M. Scutari's permission to "
         "bundle bnlearn's files (#1894), because structure-learning work uses this copy; HUJI's original "
         "states no licence (#1976)",
+        # the same in one line for the web editor's dialog (#1800)
+        "differs": {
+            "en": "The source's version differs from the original in 269 of 574 table rows. In 238 of them, "
+            "every state has the same probability.",
+            "pt": "A versão da fonte difere do original em 269 das 574 linhas das tabelas. Em 238 delas, todos "
+            "os estados têm a mesma probabilidade.",
+        },
     },
     "andes": {
         "title": "ANDES (physics tutoring student model)",
         "sha256": "4533d3a9a7a699bf7993b17e43c186f08b8071cba5287164134953fbdff227e6",
+        "sha256_unpacked": "7283a907800c413a99dd76059984023e984545925670b191ede91e5717d870d9",
         "citation": "C. Conati, A. S. Gertner, K. VanLehn, M. J. Druzdzel. On-line student modeling "
         "for coached problem solving using Bayesian networks. User Modeling (UM97), Springer, 1997.",
         "doi": "10.1007/978-3-7091-2670-7_24",
@@ -195,6 +207,7 @@ MODELS = {
     "hepar2": {
         "title": "HEPAR II",
         "sha256": "2344681cccaf6f0de2ee5ca6627c890c2012cf83f71dbe41d98acd262e339641",
+        "sha256_unpacked": "bb9daaeee8bb5867f088ae9b24b8907da5b7832ebf038f2a06a6106509d26ebd",
         "citation": "A. Onisko. Probabilistic Causal Models in Medicine: Application to Diagnosis "
         "of Liver Disorders. PhD thesis, Polish Academy of Sciences, 2003.",
         "doi": None,

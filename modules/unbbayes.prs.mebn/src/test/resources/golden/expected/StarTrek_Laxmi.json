@@ -83,17 +83,7 @@
   {
    "args": ["ST0"],
    "node": "CloakMode",
-   "marginals": [
-    0,
-    0,
-    1
-   ],
-   "ssbnNodes": 6,
-   "states": [
-    "false",
-    "true",
-    "absurd"
-   ]
+   "error": "IMPOSSIBLE_EVIDENCE"
   },
   {
    "args": ["ST1"],
@@ -103,7 +93,7 @@
     0,
     1
    ],
-   "ssbnNodes": 6,
+   "ssbnNodes": 4,
    "states": [
     "false",
     "true",

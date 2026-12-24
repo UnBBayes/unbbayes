@@ -8,6 +8,7 @@ import json
 import os
 import re
 import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -199,6 +200,16 @@ class CodeArms(ArmTest):
         self.assertEqual(len(model.requests), 1)
         self.assertEqual(result.failure, "exec")
 
+    def test_a_program_from_a_reply_that_was_cut_short_is_not_run(self):
+        for arm, text in (("stdlib-code", STDLIB_PROGRAM), ("problog", PROBLOG_PROGRAM)):
+            model = arms.StubModel([arms.Reply(text=text, stop="length")])
+            result = arms.ARMS[arm]().run(self.item, model, self.work())
+            self.assertEqual((result.failure, result.answer, result.repairs), ("length", None, 0))
+
+    def test_a_program_with_half_an_emoji_is_run(self):
+        out, _, rc = arms.run_code("print('\ud83d' != '')", sys.executable, self.work())
+        self.assertEqual((out.strip(), rc), ("True", 0))
+
     def test_a_reply_without_code_is_an_exec_failure(self):
         result = arms.ARMS["stdlib-code"](repair_rounds=0).run(self.item, arms.StubModel(["no code here"]), self.work())
         self.assertEqual(result.failure, "exec")
@@ -313,6 +324,23 @@ class McpArms(ArmTest):
         clients = []
         result = self.run_arm("mcp", [self.call("compile"), arms.Reply(text="It failed.")], clients)
         self.assertEqual(result.failure, "tool")
+
+    def test_a_server_that_ends_or_hangs_is_gone(self):
+        for script, limit in (("import sys; sys.stdin.readline()", 30), ("import time; time.sleep(60)", 0.3)):
+            client = arms.McpClient.__new__(arms.McpClient)
+            client.next_id, client.timeout = 1, limit
+            client.proc = subprocess.Popen([sys.executable, "-c", script], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+            with self.assertRaises(arms.ServerGone):
+                client.call("query", {})
+            client.close()
+            client.proc.stdout.close()
+
+    def test_a_server_that_is_gone_is_not_the_models_failure(self):
+        class Dying(FakeClient):
+            def call(self, name, arguments):
+                raise arms.ServerGone("ended")
+        with self.assertRaises(arms.ServerGone):
+            arms.ARMS["mcp"](client_factory=Dying).run(self.item, arms.StubModel([self.call("query")]), self.work())
 
     def test_the_loop_stops_at_the_round_limit(self):
         clients = []

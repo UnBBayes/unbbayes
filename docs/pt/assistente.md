@@ -134,9 +134,9 @@ produtos dele, e pessoas podem ler esse conteúdo; então não o use com uma red
 
 **Lições**, no alto do painel, lista lições curtas feitas a partir dos tutoriais: **Sua
 primeira rede**, **Monte você mesmo**, **Tabelas grandes com noisy-OR** e **Conheça o
-assistente**. Clique numa para começar. A lição abre a rede de que precisa (uma cópia do
-exemplo fica em `~/.unbbayes/lessons`, ou uma rede nova) e mostra o primeiro passo. A barra da
-lição, acima da caixa de mensagem, mostra onde você está:
+assistente**. Clique numa para começar. A lição abre a rede de que precisa (uma cópia de um
+exemplo, ou uma rede nova) e mostra o primeiro passo. A cópia ainda não tem arquivo: **Arquivo >
+Salvar** pergunta onde guardá-la. A barra da lição, acima da caixa de mensagem, mostra onde você está:
 
 - **Verificar** olha a sua rede e a janela. Se o passo estiver feito, aparece o próximo; se não,
   diz o que falta, por exemplo "A rede ainda não foi compilada." Passos que só pedem para olhar

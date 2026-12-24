@@ -75,6 +75,9 @@ import unbbayes.prs.Node;
 import unbbayes.prs.mebn.MFrag;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
 import unbbayes.prs.mebn.ResidentNode;
+import unbbayes.prs.mebn.entity.Entity;
+import unbbayes.prs.mebn.entity.ObjectEntity;
+import unbbayes.prs.mebn.entity.ObjectEntityInstance;
 import unbbayes.prs.mebn.extension.IMEBNPluginNode;
 import unbbayes.prs.mebn.exception.DuplicatedNameException;
 import unbbayes.prs.mebn.exception.MFragDoesNotExistException;
@@ -119,6 +122,10 @@ public class MEBNEditor extends JPanel {
 	private final Header header;
 	private final TextTabs sideBar;
 	private final ModelTree tree;
+	private final transient Entities entities;
+	private final EntityTree entityTree;
+	/** What the inspector shows about an entity type or an entity; null when it is about the canvas's selection. */
+	private EntityPanel entityPanel;
 	private final TitleLine title = new TitleLine();
 	private final Canvas canvas;
 	private final JScrollPane canvasScroll;
@@ -157,7 +164,7 @@ public class MEBNEditor extends JPanel {
 	/** The node whose panel comes from a plug-in, and that panel; null when the inspector shows something else. */
 	private transient Node pluginNode;
 	private InspectorContent pluginContent;
-	private InspectorContent shownContent;
+	private JComponent shownContent;
 	/** What the canvas and the inspector show, to see what changed. */
 	private MFrag shownMFrag;
 	private Object shownSelection;
@@ -203,10 +210,12 @@ public class MEBNEditor extends JPanel {
 		controller.beforeDeleting(classic::closeTable);
 
 		tree = new ModelTree(words, new TreeCommands());
+		entities = new Entities(controller.getModelController(), words);
+		entityTree = new EntityTree(words, entities, new EntityCommands());
 		sideBar = new TextTabs(words.get("sideBar"));
 		addTab("tabModel", tree);
 		addTab("tabVariables", new Later(words.get("variablesLater")));
-		addTab("tabEntities", new Later(words.get("entitiesLater")));
+		addTab("tabEntities", entityTree);
 		addTab("tabEvidence", new Later(words.get("evidenceLater")));
 
 		JViewport viewport = new JViewport();
@@ -244,6 +253,7 @@ public class MEBNEditor extends JPanel {
 		header.list.addActionListener(e -> openList(header.list.isSelected()));
 		header.details.addActionListener(e -> openInspector(header.details.isSelected()));
 		columns.addChangeListener(e -> showColumnButtons());
+		sideBar.addChangeListener(e -> followTab());
 		backToSelectWithEsc();
 		inspectWithEnter();
 		PartKeys.install(this, header, sideBar, toolPlace, canvasScroll, inspector);
@@ -556,6 +566,170 @@ public class MEBNEditor extends JPanel {
 		}
 	}
 
+	// ---- the entities ----
+
+	/** The inspector follows the side bar: on the <i>Entities</i> tab it is about the entity that is selected there. */
+	private void followTab() {
+		if (sideBar.getComponentAt(sideBar.getSelectedIndex()) == entityTree) {
+			if (entityTree.getSelected() != null) {
+				showEntity(entityTree.getSelected());
+			}
+		} else if (entityPanel != null) {
+			entityPanel = null; // the tab keeps its selection
+			inspect(shownSelection);
+		}
+	}
+
+	/** Shows an entity type or an entity in the inspector. One that is gone gives its place to the canvas's selection. */
+	private void showEntity(Entity element) {
+		if (!entities.has(element)) {
+			leaveEntity();
+			inspect(shownSelection);
+			return;
+		}
+		if (entityPanel != null && entityPanel.getElement() == element) {
+			entityPanel.refresh();
+			return;
+		}
+		pluginNode = null;
+		pluginContent = null;
+		entityPanel = new EntityPanel(element, words, entities, new EntityCommands());
+		shownContent = entityPanel;
+		inspector.setTitle(new PartIcon(Part.of(element)), words.get(Part.of(element).key));
+		inspector.setContent(entityPanel);
+		if (!columns.isPanelFolded()) {
+			columns.setPanelOpen(true);
+		}
+		showColumnButtons();
+	}
+
+	private void leaveEntity() {
+		if (entityPanel != null) {
+			entityPanel = null;
+			entityTree.select(null);
+		}
+	}
+
+	/** What the <i>Entities</i> tab and its inspector ask for. */
+	private class EntityCommands implements EntityPanel.Commands {
+
+		@Override
+		public void open(Entity element) {
+			showEntity(element);
+		}
+
+		@Override
+		public void show(Entity element) {
+			entityTree.select(element);
+			showEntity(element);
+			focus(PartKeys.firstControl(entityPanel)); // the button that was pressed is gone
+		}
+
+		@Override
+		public void show(Node node) {
+			canvas.quietly(() -> MEBNEditor.this.open(node));
+			leaveEntity();
+			MEBNEditor.this.inspect(controller.getSelection()); // also when the node was selected already
+		}
+
+		@Override
+		public void inspect() {
+			openInspector(true);
+		}
+
+		/** The new type has a name nobody asked for, so its row opens for the right one, after the editor has read the model. */
+		@Override
+		public void addType(ObjectEntity parent) {
+			ObjectEntity type = entities.addType(parent);
+			controller.editedElsewhere();
+			status.setText(words.get("entityTypeAdded", type.getName()));
+			SwingUtilities.invokeLater(() -> {
+				if (entities.has(type)) {
+					entityTree.select(type);
+					showEntity(type);
+					entityTree.rename(type);
+				}
+			});
+		}
+
+		@Override
+		public void addEntity(ObjectEntity type) {
+			if (entityPanel == null || entityPanel.getElement() != type) {
+				entityTree.select(type);
+				showEntity(type);
+			}
+			openInspector(true); // also in a narrow window
+			entityPanel.askForEntity();
+			focusAskedFor = entityPanel.getNewEntity().getField();
+		}
+
+		@Override
+		public String createEntity(ObjectEntity type, String name) {
+			String problem = entities.addEntity(type, name);
+			if (problem == null) {
+				controller.editedElsewhere();
+				status.setText(words.get("entityAdded", name, type.getName()));
+			}
+			return problem;
+		}
+
+		@Override
+		public void setOrdered(ObjectEntity type, boolean ordered) {
+			entities.setOrdered(type, ordered);
+			controller.editedElsewhere();
+			status.setText(words.get(ordered ? "orderedOn" : "orderedOff", type.getName()));
+		}
+
+		@Override
+		public void move(ObjectEntityInstance entity, boolean up) {
+			entities.move(entity, up);
+			controller.editedElsewhere();
+			List<ObjectEntityInstance> all = entities.entitiesOf(entity.getInstanceOf());
+			status.setText(words.get("entityMoved", entity.getName(), all.indexOf(entity) + 1, all.size()));
+		}
+
+		/** What the model uses can't go: a variable without a type would leave a model that can't be asked. */
+		@Override
+		public void delete(Entity element) {
+			int users = entities.usersOf(element, true).size();
+			if (users > 0) {
+				status.setText(words.get("entityUsed", element.getName(), words.count("nodes", users)));
+				return;
+			}
+			List<String> lost = new ArrayList<String>();
+			if (element instanceof ObjectEntity) {
+				MEBNEditor.this.add(lost, "types", entities.countWithin((ObjectEntity) element, true));
+				MEBNEditor.this.add(lost, "entities", entities.countWithin((ObjectEntity) element, false));
+			}
+			MEBNEditor.this.add(lost, "observations", entities.observationsOf(element));
+			if (!lost.isEmpty() && !confirm.test(words.get("deleteEntity", element.getName(), String.join(", ", lost)))) {
+				return;
+			}
+			entities.delete(element);
+			controller.editedElsewhere();
+			status.setText(words.get("deleted", element.getName()));
+		}
+
+		@Override
+		public String rename(Entity element, String name) {
+			if (!entities.has(element)) {
+				return null; // it was deleted while its name was being typed
+			}
+			String before = element.getName();
+			String problem = entities.rename(element, name);
+			if (problem == null) {
+				controller.editedElsewhere();
+				status.setText(words.get("renamed", before, name));
+			}
+			return problem;
+		}
+
+		@Override
+		public void say(String text) {
+			status.setText(text == null ? words.get("ready") : text);
+		}
+	}
+
 	private MFrag mfragOf(Node node) {
 		for (MFrag mfrag : getModel().getDomainMFragList()) {
 			for (Node one : mfrag.getNodes()) {
@@ -597,6 +771,7 @@ public class MEBNEditor extends JPanel {
 
 	private void readModel() {
 		tree.setModel(getModel());
+		entityTree.readModel();
 		header.setObservations(observations());
 		KnowledgeBaseSection section = knowledgeBaseSection();
 		if (section != null) {
@@ -635,9 +810,14 @@ public class MEBNEditor extends JPanel {
 		List<Node> nodes = controller.getSelectedNodes();
 		Object selection = nodes.size() > 1 ? new ArrayList<Node>(nodes) : controller.getSelection();
 		tree.select(nodes.size() > 1 ? mfrag : selection);
-		inspect(selection);
 		boolean another = !same(selection, shownSelection) || mfrag != shownMFrag;
 		boolean first = shownSelection == null;
+		if (another || entityPanel == null) {
+			leaveEntity();
+			inspect(selection);
+		} else {
+			showEntity(entityPanel.getElement()); // the model may have changed
+		}
 		shownSelection = selection;
 		shownMFrag = mfrag;
 		// a closed inspector is back on the next selection, but it never covers the canvas by itself
@@ -758,7 +938,9 @@ public class MEBNEditor extends JPanel {
 			tellNodes(context); // their listeners were forgotten with the others
 			pluginNode = null; // its panel is the old plug-in's
 			readModel();
-			inspect(shownSelection);
+			if (entityPanel == null) {
+				inspect(shownSelection);
+			}
 		}
 		revalidate();
 		repaint();
@@ -1183,6 +1365,10 @@ public class MEBNEditor extends JPanel {
 		return canvas;
 	}
 
+	EntityTree getEntityTree() {
+		return entityTree;
+	}
+
 	ModelTree getModelTree() {
 		return tree;
 	}
@@ -1511,6 +1697,10 @@ public class MEBNEditor extends JPanel {
 		public void requestFocus() {
 			if (!quiet) {
 				focusRequests++;
+				if (entityPanel != null) { // the user went back to the canvas, maybe to the node that was selected all along
+					leaveEntity();
+					inspect(shownSelection);
+				}
 				super.requestFocus();
 			}
 		}
