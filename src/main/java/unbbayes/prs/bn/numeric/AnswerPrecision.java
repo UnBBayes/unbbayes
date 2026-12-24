@@ -5,6 +5,7 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.Deque;
 import java.util.IdentityHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -90,18 +91,45 @@ public final class AnswerPrecision {
 		for (Node node : network.getNodes()) {
 			NumericPart part = part(node);
 			if (part != null && tables.contains(node)) {
-				Node parent = approximateParent(node, part, findings);
-				if (parent != null) {
-					return new AnswerPrecision(node, parent);
+				Set<Node> parents = approximateParents(node, part, findings);
+				if (!parents.isEmpty()) {
+					return new AnswerPrecision(node, parents.iterator().next());
 				}
 			}
 		}
 		return EXACT;
 	}
 
-	/** @return a parent whose value the node's distribution needs, and that has only bins; null if there is none */
-	private static Node approximateParent(Node node, NumericPart part, Map<ProbabilisticNode, NumericFinding> findings) {
-		Node[] found = new Node[1];
+	/**
+	 * @param copies the nodes that have the other findings, by the nodes of the network
+	 * @return whether a child uses the value of this number, which has only bins, and there is evidence on that child or below it
+	 */
+	static boolean isValueUsedByEvidence(Node number, Map<? extends Node, NumericFinding> findings, Map<Node, Node> copies) {
+		Deque<Node> next = new ArrayDeque<Node>();
+		for (INode child : number.getChildNodes()) {
+			NumericPart part = part((Node) child);
+			if (part != null && approximateParents((Node) child, part, findings).contains(number)) {
+				next.add((Node) child);
+			}
+		}
+		Set<Node> seen = identitySet();
+		while (!next.isEmpty()) {
+			Node node = next.poll();
+			if (findings.containsKey(node) || hasFinding(copies.get(node))) {
+				return true;
+			}
+			if (seen.add(node)) {
+				for (INode child : node.getChildNodes()) {
+					next.add((Node) child);
+				}
+			}
+		}
+		return false;
+	}
+
+	/** @return the parents whose value the node's distribution needs, and that have only bins, in the order of their use */
+	private static Set<Node> approximateParents(Node node, NumericPart part, Map<? extends Node, NumericFinding> findings) {
+		Set<Node> found = new LinkedHashSet<Node>();
 		part.getDistribution().eachUse(new ParentUses() {
 			private Node node(ParentReference reference) {
 				for (INode parent : node.getParentNodes()) {
@@ -140,8 +168,8 @@ public final class AnswerPrecision {
 			@Override
 			public void value(ParentReference reference) {
 				Node parent = node(reference);
-				if (found[0] == null && observed(reference) == null && !hasSingleValues(parent)) {
-					found[0] = parent;
+				if (observed(reference) == null && !hasSingleValues(parent)) {
+					found.add(parent);
 				}
 			}
 
@@ -150,7 +178,7 @@ public final class AnswerPrecision {
 				// a state is what it is
 			}
 		});
-		return found[0];
+		return found;
 	}
 
 	private static NumericPart part(Node node) {
@@ -183,7 +211,7 @@ public final class AnswerPrecision {
 	 * @return whether the findings say exactly what the node is. That a number is in some bin doesn't: a child that uses its value
 	 *         still says something about where in the bin it is, and so about the node's parents
 	 */
-	private static boolean isFixed(Node node, Map<ProbabilisticNode, NumericFinding> findings) {
+	private static boolean isFixed(Node node, Map<? extends Node, NumericFinding> findings) {
 		NumericFinding finding = findings.get(node);
 		if (finding != null) {
 			return finding.isValue();

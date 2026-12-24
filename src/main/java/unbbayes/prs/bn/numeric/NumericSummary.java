@@ -1,0 +1,247 @@
+package unbbayes.prs.bn.numeric;
+
+import java.util.Arrays;
+
+/**
+ * What is believed about a number, also inside its bins: how probable a value below any limit is, the average, and where most
+ * values are. Made by {@link NumericEvidence#summary}. Immutable.
+ * <p>
+ * The engine gives the probability of each bin only. A bin can't be taken as flat inside: the outer ones are wide, and nearly all
+ * of their values are at one end. But each row of the node's table was filled from a distribution, and a child sees only which bin
+ * a value is in. So inside a bin, a row keeps the shape of its distribution whatever was observed, and
+ * <pre>
+ * below(v) = the beliefs of the bins before v
+ *          + the sum, over the rows r, of p(r, k) * P_r(e_k &lt;= X &lt; v) / P_r(e_k &lt;= X &lt; e_k+1)
+ * </pre>
+ * where k is the bin that holds v, from edge e_k to e_k+1, and p(r, k) is the belief in row r and bin k together.
+ * <p>
+ * Nothing is known inside a bin of <code>bins { ... }</code>: see {@link #isKnownInside()}.
+ * <p>
+ * The time of a call grows with the rows of the table. A curve of 240 values takes about 50 ms with 1,000 rows, which is two
+ * numeric parents of 32 bins each, and 7 s with the 131,072 rows of the largest table. {@link #between} takes about a third of
+ * that. So from some 2,000 rows on, neither belongs in the window's thread.
+ */
+public final class NumericSummary {
+
+	/** from here on, a quotient of two probabilities loses digits, and their logarithms are used */
+	private static final double LEAST_SAFE = 1e-290;
+
+	/** the observed value, or null */
+	private final Double value;
+	private final double[] edges;
+	private final boolean whole;
+	/** for each bin, the rows that are possible together with it */
+	private final NumericDistribution[][] rows;
+	/** for each bin, the belief in each of these rows together with the bin; all of them add up to 1 */
+	private final double[][] beliefs;
+	/** the belief in a value below each edge */
+	private final double[] below;
+	private final boolean knownInside;
+	private final double[] wideStep;
+
+	/** @param value the observed value */
+	NumericSummary(double value) {
+		this.value = value;
+		this.edges = null;
+		this.whole = false;
+		this.rows = null;
+		this.beliefs = null;
+		this.below = null;
+		this.knownInside = true;
+		this.wideStep = null;
+	}
+
+	/**
+	 * @param rows the distribution of each row
+	 * @param joint the belief in each row and bin together, not normalized: for row r and bin k at r * (number of bins) + k
+	 * @param mayBeWide whether evidence below the node uses its value and not only its bins
+	 */
+	NumericSummary(BinEdges bins, NumericDistribution[] rows, double[] joint, boolean mayBeWide) {
+		int count = bins.getBinCount();
+		this.value = null;
+		this.whole = bins.getType().isWhole();
+		this.edges = new double[count + 1];
+		for (int k = 0; k <= count; k++) {
+			edges[k] = bins.getEdge(k);
+		}
+		this.rows = new NumericDistribution[count][];
+		this.beliefs = new double[count][];
+		this.below = new double[count + 1];
+		double total = Arrays.stream(joint).sum();
+		boolean known = true;
+		for (int k = 0; k < count; k++) {
+			int size = 0;
+			for (int r = 0; r < rows.length; r++) {
+				size += joint[r * count + k] > 0 ? 1 : 0;
+			}
+			this.rows[k] = new NumericDistribution[size];
+			this.beliefs[k] = new double[size];
+			double sum = 0;
+			int i = 0;
+			for (int r = 0; r < rows.length; r++) {
+				double each = joint[r * count + k] / total;
+				if (each > 0) {
+					this.rows[k][i] = rows[r];
+					this.beliefs[k][i++] = each;
+					sum += each;
+					known &= !(rows[r] instanceof BinsDistribution);
+				}
+			}
+			below[k + 1] = below[k] + sum;
+		}
+		this.knownInside = known;
+		double[] wide = null;
+		for (int k = 0; k < count && mayBeWide; k++) {
+			if (below[k + 1] - below[k] > 0.5 && !(whole && edges[k + 1] - edges[k] == 1)) {
+				wide = new double[] { edges[k], edges[k + 1] };
+			}
+		}
+		this.wideStep = wide;
+	}
+
+	/**
+	 * @return false if a possible row was written as <code>bins { ... }</code>, which gives only the probability of each bin. Then
+	 *         {@link #below} and {@link #chanceFrom} answer only at the edges, and there is no average
+	 */
+	public boolean isKnownInside() {
+		return knownInside;
+	}
+
+	/** @return the probability of a value less than this one, which isn't included itself; NaN if it isn't known */
+	public double below(double limit) {
+		return value != null ? value < limit ? 1 : 0 : side(limit, true);
+	}
+
+	/** @return the probability of this value or a larger one; NaN if it isn't known. A small one keeps its digits */
+	public double chanceFrom(double limit) {
+		return value != null ? value >= limit ? 1 : 0 : side(limit, false);
+	}
+
+	private double side(double limit, boolean isBelow) {
+		if (Double.isNaN(limit)) {
+			return limit;
+		}
+		double at = whole ? Math.ceil(limit) : limit; // less than 3.5 is less than 4
+		int last = edges.length - 1;
+		if (at <= edges[0]) {
+			return isBelow ? 0 : 1;
+		}
+		if (at >= edges[last]) {
+			return isBelow ? 1 : 0;
+		}
+		int k = Arrays.binarySearch(edges, at);
+		if (k < 0) {
+			k = -k - 2;
+		}
+		double sum = 0;
+		if (isBelow) {
+			sum = below[k];
+		} else {
+			for (int i = last - 1; i > k; i--) { // the small ones first
+				sum += Arrays.stream(beliefs[i]).sum();
+			}
+		}
+		if (at == edges[k]) {
+			return isBelow ? sum : Math.min(1, sum + Arrays.stream(beliefs[k]).sum());
+		}
+		for (int i = 0; i < rows[k].length; i++) {
+			if (rows[k][i] instanceof BinsDistribution) {
+				return Double.NaN;
+			}
+			sum += beliefs[k][i] * share(rows[k][i], isBelow ? edges[k] : at, isBelow ? at : edges[k + 1], k);
+		}
+		return Math.min(1, sum);
+	}
+
+	/** @return how much of a row's probability in a bin is from low up to high, not included */
+	private double share(NumericDistribution row, double low, double high, int bin) {
+		double all = row.probability(edges[bin], edges[bin + 1]);
+		return all > LEAST_SAFE ? row.probability(low, high) / all
+				: Math.exp(row.logProbability(low, high) - row.logProbability(edges[bin], edges[bin + 1]));
+	}
+
+	/** @return the average, or NaN if it isn't known: see {@link #isKnownInside()} */
+	public double average() {
+		if (value != null) {
+			return value;
+		}
+		if (!knownInside) {
+			return Double.NaN;
+		}
+		double sum = 0;
+		for (int k = 0; k < rows.length; k++) {
+			for (int i = 0; i < rows[k].length; i++) {
+				double high = whole ? edges[k + 1] - 1 : edges[k + 1];
+				sum += beliefs[k][i] * (edges[k] == high ? high : rows[k][i].meanBetween(edges[k], high));
+			}
+		}
+		return sum;
+	}
+
+	/**
+	 * @param share for example 0.9, for where 9 of 10 cases are
+	 * @return the two ends; the same probability is left out on each side. NaN twice if they aren't known: see
+	 *         {@link #isKnownInside()}. For whole numbers, the smallest ones with at least that much probability up to them
+	 */
+	public double[] between(double share) {
+		Families.checkProbability(share);
+		if (value != null) {
+			return new double[] { value, value };
+		}
+		if (!knownInside) {
+			return new double[] { Double.NaN, Double.NaN };
+		}
+		return new double[] { quantile((1 - share) / 2), quantile((1 + share) / 2) };
+	}
+
+	private double quantile(double p) {
+		int first = 0;
+		while (rows[first].length == 0) {
+			first++;
+		}
+		int k = rows.length - 1;
+		while (k > first && (rows[k].length == 0 || below[k] >= p)) {
+			k--;
+		}
+		// for whole numbers, the smallest n with below(n + 1) >= p; low + 1 and high are such an n + 1
+		double low = edges[k];
+		double high = edges[k + 1];
+		// a bin without an end: go twice as far each time
+		for (double step = 1; Double.isInfinite(low); step *= 2) {
+			double next = (Double.isInfinite(high) ? 0 : high) - step;
+			if (Double.isInfinite(next) || below(next) < p) {
+				low = Math.max(next, -Double.MAX_VALUE);
+			}
+		}
+		for (double step = 1; Double.isInfinite(high); step *= 2) {
+			double next = low + step;
+			if (Double.isInfinite(next) || below(next) >= p) {
+				high = Math.min(next, Double.MAX_VALUE);
+			}
+		}
+		// the limit of 100 is for an answer next to 0, which would never be close enough
+		for (int i = 0; i < 100 && (whole ? high - low > 1 : high - low > 1e-9 * Math.max(Math.abs(low), Math.abs(high))); i++) {
+			double middle = whole ? Math.floor(low + (high - low) / 2) : low + (high - low) / 2;
+			if (middle <= low || middle >= high) {
+				break;
+			}
+			if (below(middle) >= p) {
+				high = middle;
+			} else {
+				low = middle;
+			}
+		}
+		return whole ? high - 1 : low + (high - low) / 2;
+	}
+
+	/**
+	 * A child's formula sees only the average of each bin. If evidence below a number falls in a wide bin, the answers can be far
+	 * off, and more bins there make them closer.
+	 * @return the ends of the bin that holds more than half of the belief, while a child with evidence on it or below it uses this
+	 *         number's value; for whole numbers, the second end isn't in the bin. Null if there is no such bin. A comparison with
+	 *         a constant doesn't use the value, because the constant is an edge
+	 */
+	public double[] getWideStep() {
+		return wideStep == null ? null : wideStep.clone();
+	}
+}

@@ -170,6 +170,18 @@ public final class NumericTables {
 		return result;
 	}
 
+	/** @return the distribution of each row of a number's table, in the order of the table: the ones that filled it */
+	NumericDistribution[] rowsOf(Node node) {
+		Plan plan = plans.get(node);
+		int states = size(node);
+		Row row = new Row(node);
+		NumericDistribution[] result = new NumericDistribution[row.cellCount() / states];
+		do {
+			result[row.start() / states] = distribution(plan, row);
+		} while (row.next());
+		return result;
+	}
+
 	/** @return the edges of a number in the calculation; for an observed value, the present ones */
 	BinEdges edgesOf(Node node) {
 		return plans.get(node).edges;
