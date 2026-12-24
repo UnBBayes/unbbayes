@@ -159,13 +159,25 @@ public class EditingHandler extends TextWebSocketHandler {
 		}
 	}
 
-	private void disconnectWithoutAccess(String networkId, Outbox out) {
+	/** @return true if the client was disconnected */
+	private boolean disconnectWithoutAccess(String networkId, Outbox out) {
 		Caller caller = callerOf(out.session());
-		if (!authorizer.may(caller, networkId, Need.READ, null)) {
-			leave(networkId, out);
-			// a close waits for a browser that stopped reading, and nobody else should
-			Thread.ofVirtual().name("close-no-access").start(() -> close(out.session(), noAccess(caller)));
+		CloseStatus why;
+		try {
+			if (authorizer.may(caller, networkId, Need.READ, null)) {
+				return false;
+			}
+			why = noAccess(caller);
+		} catch (RuntimeException e) {
+			// not known: nobody looks again, so it may not stay. The client reconnects, and is checked then. The others
+			// in the room must be checked all the same
+			why = new CloseStatus(TRY_AGAIN_LATER, "cannot check the access");
 		}
+		CloseStatus status = why;
+		leave(networkId, out);
+		// a close waits for a browser that stopped reading, and nobody else should
+		Thread.ofVirtual().name("close-no-access").start(() -> close(out.session(), status));
+		return true;
 	}
 
 	@PreDestroy
@@ -273,7 +285,9 @@ public class EditingHandler extends TextWebSocketHandler {
 			send(out, ready);
 		}).get(30, TimeUnit.SECONDS);
 		// again, now that accessChanged finds this socket: access may have changed since it was checked above
-		disconnectWithoutAccess(networkId, out);
+		if (disconnectWithoutAccess(networkId, out)) {
+			return;
+		}
 		if (!joined.isAccepted()) {
 			session.close(new CloseStatus(TRY_AGAIN_LATER, joined.code()));
 			return;

@@ -181,6 +181,23 @@ public class Authorizer {
 	 *                                {@link NetworkService#NOT_ALLOWED} on a server without accounts
 	 */
 	public void claim(Caller caller, String networkId, String token) {
+		try {
+			claimOnce(caller, networkId, token);
+		} catch (LimitExceededException e) {
+			// Another claim may have come in between, and it also ended the token. If it was the caller's own (a double
+			// click, a retry) the network is theirs, as asked; if somebody else's, it is hidden from them now
+			boolean user = enabled && caller.kind() == Caller.Kind.USER;
+			if (user && networks.ownership(networkId).filter(now -> owns(caller, now)).isPresent()) {
+				return;
+			}
+			if (user && NetworkService.NOT_OWNER.equals(e.getCode()) && !may(caller, networkId, Need.READ, null)) {
+				throw unknown(networkId);
+			}
+			throw e;
+		}
+	}
+
+	private void claimOnce(Caller caller, String networkId, String token) {
 		require(caller, networkId, Need.READ, token);
 		if (!enabled) {
 			throw new LimitExceededException(NetworkService.NOT_ALLOWED, "this server has no accounts to claim a network for", null);
@@ -202,9 +219,8 @@ public class Authorizer {
 					"Restore it first.");
 		}
 		// what the ownership was when it was checked: private to somebody else never gets here, since READ refused it
-		if (!networks.claim(networkId, ownership, UUID.fromString(caller.principalId()))
-				&& !may(caller, networkId, Need.MANAGE, null)) {
-			throw unknown(networkId); // someone else was faster, and it is theirs now
+		if (!networks.claim(networkId, ownership, UUID.fromString(caller.principalId()))) {
+			throw unknown(networkId); // another claim was faster
 		}
 	}
 

@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
@@ -35,7 +36,19 @@ class AuthorizerTest {
 	private static final Caller LINK = caller(Kind.LINK, ANA);
 	private static final Caller OPERATOR = caller(Kind.ADMIN, "");
 
-	private final NetworkService networks = new NetworkService(new InMemoryOpLog(), new CoreSetup(), 64);
+	/** What happens once, just before an owner token is next looked up; null for nothing. */
+	private Runnable beforeToken;
+	private final NetworkService networks = new NetworkService(new InMemoryOpLog() {
+		@Override
+		public Optional<String> ownerHash(String networkId) {
+			Runnable now = beforeToken;
+			beforeToken = null;
+			if (now != null) {
+				now.run();
+			}
+			return super.ownerHash(networkId);
+		}
+	}, new CoreSetup(), 64);
 	private final Authorizer on = authorizer("on");
 
 	private Authorizer authorizer(String mode) {
@@ -178,6 +191,20 @@ class AuthorizerTest {
 			assertEquals("ok", claim(on, OWNER, id, token), "again does nothing");
 			assertEquals("unknown_network", claim(on, OTHER, id, token), "it is taken, and hidden");
 			check(id, NOBODY, token, "unknown_network", "unknown_network", "unknown_network");
+		}
+	}
+
+	/** The other claim lands after this one read whose the network is, and before it looks at the token, which is gone then. */
+	@Test
+	void ofTwoClaimsAtOnceTheSameAccountsBothSucceedAndAStrangersFails() {
+		for (Ownership from : new Ownership[] { Ownership.LEGACY, Ownership.TOKEN_ONLY }) {
+			for (Caller winner : new Caller[] { OWNER, OTHER }) {
+				String id = networks.create(null, from);
+				String token = networks.issueOwnerToken(id);
+				beforeToken = () -> assertEquals("ok", claim(on, winner, id, token));
+				assertEquals(winner == OWNER ? "ok" : "unknown_network", claim(on, OWNER, id, token), from + " " + winner);
+				assertEquals(Ownership.ofUser(UUID.fromString(winner.principalId())), networks.ownership(id).orElseThrow());
+			}
 		}
 	}
 
