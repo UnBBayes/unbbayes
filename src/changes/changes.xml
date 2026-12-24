@@ -88,6 +88,9 @@
 			<action dev="Rommel Carvalho" type="update" issue="2745">
 				Plug-in Gibbs Sampling 1.4.1: a block-Gibbs move (the default four chains, and MEBN Gibbs queries) is faster, with the same results for a given seed. A move multiplied every table of the block for each joint state of the block; it now orders the tables so the ones that hold the fastest-changing block member come last, keeps the product of the ones that did not change, and moves the table indexes only for the members that changed. When a product is zero in a table the faster members do not touch, every state left with the same slower members is zero too and is skipped. The tables are multiplied in another order, so a probability could in principle differ in its last bit; on the OR and Starship queries of the tests (nine seeded runs, every node) every marginal is the same to the last digit. On the MEBN Starship query the Gibbs examples test class takes 6.8 s instead of 8.3 s on a Mac. (2745)
 			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="2979">
+				Plug-in Incremental Junction Tree 1.0.6: its README said that the plug-in is on Maven Central. It isn't: it comes as a ZIP on the GitHub releases page, and the README now says so. (2979)
+			</action>
 			<action dev="Rommel Carvalho" type="fix" issue="2926">
 				Plug-in MEBN 1.23.1: headless queries with many strong findings that contradict each other no longer give a confident wrong answer. With findings, every answer is also computed in double precision, in logarithms, and that answer is given when the two differ by more than 1e-5. The MEBN window has no such check yet (2923).
 			</action>
