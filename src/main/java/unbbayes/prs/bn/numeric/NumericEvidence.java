@@ -37,6 +37,7 @@ public final class NumericEvidence {
 
 	private final Map<Node, NumericFinding> findings;
 	private final Map<Node, Node> copies = new IdentityHashMap<Node, Node>();
+	private final ProbabilisticNetwork network;
 	private final ProbabilisticNetwork copy;
 	private final NumericTables tables;
 
@@ -45,6 +46,7 @@ public final class NumericEvidence {
 		for (Map.Entry<ProbabilisticNode, NumericFinding> each : findings.entrySet()) {
 			check(network, each.getKey(), each.getValue());
 		}
+		this.network = network;
 		this.copy = copy(network);
 		Map<Node, NumericFinding> onCopy = new IdentityHashMap<Node, NumericFinding>();
 		findings.forEach((node, finding) -> onCopy.put(copies.get(node), finding));
@@ -229,7 +231,20 @@ public final class NumericEvidence {
 			return new NumericSummary(finding.getLow());
 		}
 		return new NumericSummary(tables.edgesOf(twin), tables.rowsOf(twin), jointBeliefs(twin),
-				AnswerPrecision.isValueUsedByEvidence(node, findings, copies));
+				AnswerPrecision.isValueUsedByEvidence(node, known()), precision(node));
+	}
+
+	/**
+	 * Call it when all findings are entered.
+	 * @param query a node of the network that this was made from
+	 * @return whether its probabilities, and what {@link #summary} says, are exact
+	 */
+	public AnswerPrecision precision(Node query) {
+		return AnswerPrecision.of(network, query, known());
+	}
+
+	private AnswerPrecision.Known known() {
+		return new AnswerPrecision.Known(findings, copies);
 	}
 
 	/** @return the belief in each cell of the node's table: the state of the node and of all its parents together */
