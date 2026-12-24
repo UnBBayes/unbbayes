@@ -356,6 +356,25 @@ public class JunctionTree implements java.io.Serializable, IJunctionTree {
 		}
 	}
 
+	/**
+	 * True if the tables of this tree are probabilities, so that a total of 0 says something about the findings. The trees
+	 * of plug-ins that change the propagation don't count: those of the LPE plug-in keep only the largest products, and
+	 * MarkovEngine keeps amounts of money in them, where 0 is an ordinary value (#2923).
+	 */
+	private boolean holdsProbabilities() {
+		return getClass() == JunctionTree.class || this instanceof unbbayes.prs.id.JunctionTreeID;
+	}
+
+	/** After a propagation: true if the findings can't all be true, because they have probability 0 (#2923). */
+	boolean isEvidenceImpossible() {
+		return holdsProbabilities() && totalMantissa == 0 && !totalUnknown;
+	}
+
+	/** After a propagation: true if a table became all zeros or infinite only because floats end there (#2923). */
+	boolean isEvidenceTooImprobable() {
+		return holdsProbabilities() && (totalUnknown || Double.isNaN(totalMantissa));
+	}
+
 	/** Starts the total of a propagation at 1. */
 	private void resetTotal() {
 		totalMantissa = 1;

@@ -31,6 +31,7 @@ import unbbayes.gui.GraphPane;
 import unbbayes.gui.NetworkWindow;
 import unbbayes.io.NetIO;
 import unbbayes.controller.SENController;
+import unbbayes.prs.bn.JunctionTreeAlgorithm;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.TreeVariable;
 
@@ -415,6 +416,7 @@ public class EditorWorkspace implements Workspace {
 		}
 		try {
 			sen.getInferenceAlgorithm().propagate();
+			JunctionTreeAlgorithm.checkEvidence(sen.getInferenceAlgorithm().getNetwork());
 		} catch (Exception e) {
 			sen.getInferenceAlgorithm().reset(); // leave the window at the priors, not half-propagated
 			window.getEvidenceTree().updateTree(true);

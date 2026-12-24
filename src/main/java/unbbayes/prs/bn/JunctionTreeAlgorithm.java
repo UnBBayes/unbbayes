@@ -3257,7 +3257,11 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 
 	/**
 	 * Just delegates to {@link #propagate(Clique, boolean)} passing null and
-	 * true as its argument
+	 * true as its argument.
+	 * <p>
+	 * It returns without a warning when there is no answer for the findings: every
+	 * probability is then 0 or NaN. If you show or use the numbers, call
+	 * {@link #checkEvidence(Graph)} after it (#2923).
 	 * 
 	 * @see unbbayes.util.extension.bn.inference.IInferenceAlgorithm#propagate()
 	 */
@@ -3315,6 +3319,45 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 				.getInferenceAlgorithmListeners()) {
 			listener.onAfterPropagate(this);
 		}
+	}
+
+	/**
+	 * To call after {@link #propagate()}, by a program that can tell its user: throws if there is no answer for the
+	 * findings, because they can't all be true or are too improbable to compute with. The tables then hold only zeros or
+	 * NaN, so this first puts back the probabilities that the nodes had before the propagation. The findings stay (#2923).
+	 * <p>
+	 * {@link #propagate()} itself doesn't throw: MEBN's headless queries, for one, answer such findings on their own.
+	 * 
+	 * @param network : the network that was propagated. Nothing happens if it has no junction tree, or one that a plug-in
+	 *            uses for other numbers than probabilities.
+	 * @throws ImpossibleEvidenceException if there is no answer for these findings
+	 */
+	public static void checkEvidence(Graph network) {
+		if (!(network instanceof SingleEntityNetwork)
+				|| !(((SingleEntityNetwork) network).getJunctionTree() instanceof JunctionTree)) {
+			return;
+		}
+		JunctionTree tree = (JunctionTree) ((SingleEntityNetwork) network).getJunctionTree();
+		boolean tooImprobable = tree.isEvidenceTooImprobable();
+		if (!tooImprobable && !tree.isEvidenceImpossible()) {
+			return;
+		}
+		for (Node node : ((SingleEntityNetwork) network).getNodesCopy()) {
+			if (!(node instanceof TreeVariable)) {
+				continue; // utility nodes have no probabilities
+			}
+			TreeVariable variable = (TreeVariable) node;
+			variable.restoreMarginal();
+			if (variable.getVectorFinding() != null) {
+				variable.addVectorFinding(variable.getVectorFinding());
+			} else if (variable.hasEvidence()) {
+				variable.addFinding(variable.getEvidence(), variable.isNegativeFinding());
+			}
+		}
+		throw new ImpossibleEvidenceException(
+				unbbayes.util.ResourceController.newInstance().getBundle(unbbayes.prs.bn.resources.BnResources.class.getName())
+						.getString(tooImprobable ? "tooImprobableEvidence" : "impossibleEvidence"),
+				tooImprobable);
 	}
 
 	/**
