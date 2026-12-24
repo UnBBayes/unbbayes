@@ -1,6 +1,6 @@
 # LPD 2: one language for MEBN distributions, model files and numeric nodes
 
-**Status:** Design agreed on #2869 (D1 to D8; Core has confirmed Part A). Built so far: Part B's parser and formatter (#3162) and checker (#3163), which nothing calls yet · **Issue:** #2597 — **Updated:** 2026-12-24
+**Status:** Design agreed on #2869 (D1 to D8; Core has confirmed Part A). Built so far: Part B's parser and formatter (#3162), checker (#3163) and compiler (#2594), without `noisy_or`, `noisy_max`, `bins`, named distributions, and `sum`, `mean`, `min`, `max` and `mode` over a set. [The guide](../user-guide/lpd2.md) says how to use it · **Issue:** #2597 — **Updated:** 2026-12-24
 
 An **LPD** (local probability distribution) is the script that says how a MEBN node depends on its parents. This
 note defines its next version, **LPD 2**. The same language covers the text format for whole models (#1213) and the
@@ -9,7 +9,7 @@ numeric variables that Core is about to gain.
 - **Part A, the numeric node.** Core 4.52.0 (#2803) and 4.53.0 (#2804) wait on it.
 - **Part B, the language.** The syntax tree (#2602), counting (#2594) and counting chains (#2593) build on it.
 
-It is a design. No code comes with it.
+It is a design. The status line says which parts have code.
 
 ## Problem
 

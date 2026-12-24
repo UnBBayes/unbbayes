@@ -1,0 +1,132 @@
+# LPD 2: write a MEBN table that counts and compares
+
+The probability table of a resident node is a script, called an **LPD** (local probability distribution). From MEBN 1.25.0 you can
+write it in **LPD 2**, a new version of the language. It can count parents, compare counts, and say exactly which parent it means.
+
+*Em português: [LPD 2: escreva uma tabela MEBN que conta e compara](../pt/lpd2.md).*
+
+<!-- tutorial-test: unbbayes.docs.Lpd2PageTest -->
+
+**Your old scripts don't change.** A script is in LPD 2 only if its first word is `lpd2`. All others keep their meaning, and one model
+can have both.
+
+To try it, follow [step 9 of the MEBN tutorial](../tutorials/mebn.md#9-count-the-parents-in-a-table). The examples here are for the
+same node, **DangerToSelf(s, t)**: how much danger our starship *s* is in at time *t*. Its states are `Un` (unacceptable), `Hi`,
+`Medium` and `Low`. Its parents are **HarmPotential(st, t)** and **OperatorSpecies(st)** of every other starship *st*.
+
+## A first script
+
+```lpd
+lpd2
+// Two or more starships that can harm us are worse than one.
+let harmful = count { st : HarmPotential(st, t) };
+case {
+  harmful >= 2 -> { Un: 0.8, Hi: 0.2 };
+  harmful = 1 -> { Un: 0.3, Hi: 0.3, rest };
+  else -> Low
+}
+```
+
+- **`let`** gives a name to a number, and ends with `;`.
+- **`count { st : … }`** is the number of starships for which the condition is true.
+- **`case`** tries its conditions from top to bottom and uses the first one that is true. `else` is required.
+- **`{ Un: 0.8, … }`** gives the probabilities. A state that you leave out gets 0.
+- **`rest`** gives what is left to the other states, in equal shares. Here `Medium` and `Low` get 0.2 each.
+- **`Low`** alone means that `Low` has probability 1.
+- **`//`** starts a comment.
+
+## Conditions
+
+| You write | It is true when |
+|---|---|
+| `any { st : C }` | C is true for at least one starship |
+| `all { st : C }` | C is true for every starship |
+| `any { st where D : C }` | C is true for at least one of the starships for which D is true |
+| `count { st : C } >= 2` | C is true for two starships or more |
+| `any { st }` | some starship has a parent in the network |
+| `not C`, `C and D`, `C or D` | as you read them; use parentheses when you mix `and` and `or` |
+
+A condition compares with `=`, `!=`, `<`, `<=`, `>` or `>=`. A parent has its arguments, as in `OperatorSpecies(st) = Klingon`.
+For a parent that is true or false, its name is enough: `HarmPotential(st, t)`.
+
+Both conditions here are about the same starship, because they are in the same set:
+
+```lpd
+lpd2
+case {
+  any { st : OperatorSpecies(st) = Klingon and HarmPotential(st, t) } -> { Un: 0.6, Hi: 0.4 };
+  any { st } and all { st : OperatorSpecies(st) = Friend } -> Low;
+  else -> { rest }
+}
+```
+
+**`all` is also true when there is nothing to check.** Without `any { st }`, the second line would also be true with no starship at
+all. When this happens, a message says so with the answer.
+
+## Numbers
+
+Use `+`, `-`, `*`, `/`, parentheses and these functions: `min`, `max`, `abs`, `exp`, `log`, `sqrt`, `logistic` and `probit`.
+`parent_count` is the number of parents that the node has in the network.
+
+```lpd
+lpd2
+let n = count { st : OperatorSpecies(st) = Cardassian and HarmPotential(st, t) };
+let un = 0.9 + min(0.1, 0.025 * n);
+case {
+  n >= 1 -> { Un: un, Hi: (1 - un) * 0.8, Medium: (1 - un) * 0.2 };
+  else -> { Un: 0.1, rest }
+}
+```
+
+**The numbers must add up to 1.** If they don't, there is an error with the line and the sum. Write `normalize` before the row when
+you want UnBBayes to divide them by their sum:
+
+```lpd
+lpd2
+normalize { Un: 1, Hi: 2, Medium: 3, Low: 4 }
+```
+
+## When something isn't there
+
+UnBBayes builds a network for each question, so a parent or an entity can be missing in one question and there in the next.
+
+| What is missing | What happens |
+|---|---|
+| A parent that a set names, for one starship | The set leaves that starship out, and a message names it |
+| A parent that a condition outside a set names, such as `Alert(s)` | The condition isn't true, also with `not` or `or`, and there is a message |
+| A parent that a number needs | The question stops with an error, unless a condition on that parent comes before |
+| An entity in a condition, as in `Location(s) = L1` | Nothing is ever equal to it, and there is a message |
+| An entity that a row gives a probability to | The question stops with an error |
+
+The editor warns about an unknown entity when you click **Compile**, and suggests a similar name. You can write the script first and
+load the knowledge base later.
+
+## From the old language
+
+| Old | LPD 2 |
+|---|---|
+| `if any st have ( OperatorSpecies = Klingon )` | `any { st : OperatorSpecies(st) = Klingon }` in a `case` |
+| `~`, `&`, `\|` | `not`, `and`, `or` |
+| `[ Un = .9, Hi = .1 ]` | `{ Un: 0.9, Hi: 0.1 }` |
+| `CARDINALITY(st)` | `count { … }` with the condition written in it |
+| States that you leave out share what is left | They get 0, unless you write `rest` |
+| Numbers that don't add up to 1 are corrected without a message | An error, unless you write `normalize` |
+| `if all` with nothing to check is false | `all` is true, and there is a message |
+
+Use both languages side by side and compare the answers before you replace a table.
+
+## What isn't possible yet
+
+- `noisy_or` and `noisy_max`, for causes that act on their own.
+- `sum`, `mean`, `min`, `max` and `mode` over a set. `min(a, b)` and `max(a, b)` work.
+- Named distributions such as `bernoulli`, and `bins`.
+- A table in LPD 2 for a node with the option that limits its number of parents, or for a utility node.
+- Smaller tables for many parents: a [counting chain](../tutorials/mebn.md#6-another-ssbn-algorithm-gibbs-sampling) needs a script in the old language.
+
+**Compile** says which part isn't possible yet and where it is.
+
+## Next steps
+
+- [A first MEBN model and query](../tutorials/mebn.md): the tutorial, with a table in LPD 2 in step 9.
+- [The design of LPD 2](../design/lpd2.md#part-b-the-language): the whole grammar and the reasons behind it.
+- [LPD script](../wiki/unbbayes-mebn-lpd-script.md): the old language.
