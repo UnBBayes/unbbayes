@@ -247,7 +247,7 @@ public class SaveFileChooserTest {
 				}
 			};
 			assertEquals(Arrays.asList(plain, net), UnBBayesFrame.replacedFiles(window(silent), plain));
-			// a format for folders that doesn't say what it writes, as the MSBN plug-in up to 1.2.0
+			// a format for folders that doesn't say what it writes, as the MSBN plug-in up to 1.2.1
 			BaseIO folders = new NetIO() {
 				@Override
 				public boolean supports(File file, boolean isLoadOnly) {

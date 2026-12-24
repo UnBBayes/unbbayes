@@ -1865,7 +1865,7 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
 
 	/**
 	 * The file, with .net added to a name without extension. A subclass without an extension of its own saves to a folder, as
-	 * the MSBN plug-in does, and never writes that file; its versions up to 1.2.0 don't override this method.
+	 * the MSBN plug-in does, and never writes that file; its versions up to 1.2.1 don't override this method.
 	 */
 	@Override
 	public java.util.List<File> getFilesWritten(File output, Graph graph) {
