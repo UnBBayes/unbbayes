@@ -39,11 +39,11 @@ class ArgumentsPage extends PartPanel {
 		add(0, back(back));
 		add(12, note("argumentsLine", words.get("argumentsLine")));
 		add(8, arguments);
-		add(4, more);
+		add(12, more); // the field has 2 px of its own around it
 		addTo(aliasPart, 18, title(words.get("aliases"), null));
 		addTo(aliasPart, 2, note("aliasesLine", words.get("aliasesLine")));
 		addTo(aliasPart, 6, aliases);
-		addTo(aliasPart, 4, moreAliases);
+		addTo(aliasPart, 6, moreAliases); // after the 6 px of the last alias
 		add(0, aliasPart);
 		refresh();
 	}

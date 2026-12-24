@@ -418,7 +418,7 @@ public class NodeClipboardTest {
 			editor.getCanvas().resetGraph();
 			paste();
 			assertTrue(said(), said().startsWith("Pasted: DangerToSelf_"));
-			assertTrue(said(), said().endsWith(" Without the parents that aren\u2019t in this MFrag: HarmPotential(st, t), OperatorSpecies(st)."));
+			assertTrue(said(), said().endsWith(" Arcs are missing, because these parents aren\u2019t in this MFrag: HarmPotential(st, t), OperatorSpecies(st)."));
 		});
 	}
 

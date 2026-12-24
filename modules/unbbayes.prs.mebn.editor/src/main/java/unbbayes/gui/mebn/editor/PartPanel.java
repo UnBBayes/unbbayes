@@ -190,7 +190,7 @@ abstract class PartPanel extends JPanel {
 			super(new BorderLayout(UIScale.scale(6), UIScale.scale(2)));
 			this.open = open;
 			setOpaque(false);
-			setBorder(BorderFactory.createEmptyBorder(UIScale.scale(3), UIScale.scale(9), UIScale.scale(3), UIScale.scale(9)));
+			setBorder(BorderFactory.createEmptyBorder(UIScale.scale(3), UIScale.scale(9), UIScale.scale(open ? 8 : 3), UIScale.scale(9)));
 		}
 
 		@Override

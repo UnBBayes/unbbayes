@@ -11,6 +11,7 @@ import java.awt.Color;
 import java.awt.Component;
 import java.awt.Container;
 import java.awt.GraphicsEnvironment;
+import java.awt.Rectangle;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -20,7 +21,8 @@ import java.util.stream.Collectors;
 
 import javax.swing.AbstractButton;
 import javax.swing.JComboBox;
-import javax.swing.JList;
+import javax.swing.JTree;
+import javax.swing.JViewport;
 import javax.swing.SwingUtilities;
 import javax.swing.text.JTextComponent;
 
@@ -246,7 +248,7 @@ public class InspectorTest {
 		answer = false;
 		String first = danger.getPossibleValueLinkList().get(0).getState().getName();
 		click("removeState", 0);
-		assertTrue(asked.toString(), asked.get(0).contains("The table of DangerToSelf, in DangerToSelf_MFrag, uses it."));
+		assertTrue(asked.toString(), asked.get(0).contains("Used in the table of DangerToSelf, in DangerToSelf_MFrag."));
 		assertTrue(danger.existsPossibleValueByName(first));
 		answer = true;
 		click("removeState", 0);
@@ -262,7 +264,10 @@ public class InspectorTest {
 		assertEquals(1, asked.size());
 		answer = true;
 		click("valuesENTITIES");
-		on(() -> assertTrue("a type has to be chosen first", find("valuesType").isVisible()));
+		on(() -> {
+			assertTrue("a type has to be chosen first", find("valuesType").isVisible());
+			assertNotNull("the states below are still the old ones", find("valuesTypeLine"));
+		});
 		assertSame(NodeEdits.Values.LIST, NodeEdits.valuesOf(danger));
 		choose("valuesType", "Zone");
 		assertSame(NodeEdits.Values.ENTITIES, NodeEdits.valuesOf(danger));
@@ -278,9 +283,10 @@ public class InspectorTest {
 		click("chooseCopied");
 		on(() -> {
 			((JTextComponent) find("filterResidents")).setText("starshipcl");
-			JList<?> list = (JList<?>) find("residents");
-			assertEquals(1, list.getModel().getSize());
-			assertEquals("the only one is selected", 0, list.getSelectedIndex());
+			JTree list = (JTree) find("residents");
+			assertEquals(1, list.getRowCount());
+			assertEquals("the only one is selected", 0, list.getMinSelectionRow());
+			assertTrue(find("useResident").isEnabled());
 		});
 		click("useResident");
 		assertSame(model.getDomainResidentNode("StarshipClass"), input.getInputInstanceOf());
@@ -289,6 +295,37 @@ public class InspectorTest {
 		assertEquals("s", input.getResidentNodePointer().getArgument(0).getName());
 		click("openHome");
 		assertSame(model.getDomainResidentNode("StarshipClass").getMFrag(), model.getCurrentMFrag());
+	}
+
+	/** The list opens at the node that is copied, says each node's MFrag, and says so when nothing matches. */
+	@Test
+	public void theListOfNodesToCopy() throws Exception {
+		InputNode input = mfrag.getInputNodeList().get(0);
+		select(input);
+		click("chooseCopied");
+		on(() -> {
+			RowTree list = (RowTree) find("residents");
+			assertSame(input.getInputInstanceOf(), list.selected());
+			assertFalse("it is copied already", find("useResident").isEnabled());
+			assertEquals(((ResidentNode) input.getInputInstanceOf()).getMFrag().getName(), list.below(list.selected()));
+			// the last row, so that the list has to scroll
+			list.setSelectionRow(list.getRowCount() - 1);
+			((JTextComponent) find("filterResidents")).setText(" "); // it fills the list again
+			JViewport view = (JViewport) list.getParent();
+			view.getParent().setSize(260, view.getParent().getPreferredSize().height); // no window lays it out here
+			view.getParent().doLayout();
+			view.doLayout();
+			int top = view.getViewPosition().y;
+			Rectangle row = list.getRowBounds(list.getMinSelectionRow());
+			assertTrue("it scrolled", top > 0);
+			assertEquals("the first row is whole", 0, top % list.getRowHeight());
+			assertTrue("the selected row is whole", row.y >= top && row.y + row.height <= top + view.getHeight());
+			((JTextComponent) find("filterResidents")).setText("zzz");
+			assertTrue(find("filterNothing").isVisible());
+			assertFalse(find("useResident").isEnabled());
+			((JTextComponent) find("filterResidents")).setText("");
+			assertTrue(find("residents").getParent().getParent().isVisible());
+		});
 	}
 
 	@Test

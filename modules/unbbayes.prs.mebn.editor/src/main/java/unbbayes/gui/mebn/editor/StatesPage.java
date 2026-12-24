@@ -90,7 +90,7 @@ class StatesPage extends PartPanel {
 		right.add(add, BorderLayout.NORTH);
 		newState.add(field, BorderLayout.CENTER);
 		newState.add(right, BorderLayout.EAST);
-		add(8, newState);
+		add(12, newState); // the field has 2 px of its own around it
 		refresh();
 	}
 
@@ -117,6 +117,9 @@ class StatesPage extends PartPanel {
 		others.setVisible(others.isVisible() && !offered.isEmpty());
 		newState.setVisible(own);
 		list.removeAll();
+		if (choosingType) { // the states below aren't the entities of a type
+			addTo(list, 0, note("valuesTypeLine", words.get("valuesTypeLine")));
+		}
 		for (StateLink state : node.getPossibleValueLinkList()) {
 			addTo(list, list.getComponentCount() == 0 ? 0 : 5, state(state, own));
 		}

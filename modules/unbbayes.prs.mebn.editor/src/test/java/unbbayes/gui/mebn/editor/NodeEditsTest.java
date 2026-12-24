@@ -99,9 +99,9 @@ public class NodeEditsTest {
 	public void observationsGoWithAnotherNumberOfArguments() {
 		observe("Hi");
 		OrdinaryVariable st = variable(danger, "st"), s = variable(danger, "s");
-		assertEquals("Add the argument st to DangerToSelf? Its observations have no entity for it.\n1 observation goes with it.",
+		assertEquals("Add the argument st to DangerToSelf? Its observations have no entity for it.\n1 observation will be deleted too.",
 				edits.questionBeforeAdding(danger, st));
-		assertTrue(edits.questionBeforeRemoving(danger, s).contains("\n1 observation goes with it."));
+		assertTrue(edits.questionBeforeRemoving(danger, s).contains("\n1 observation will be deleted too."));
 		edits.addArgument(danger, st);
 		assertTrue(danger.getRandomVariableFindingList().isEmpty());
 	}
@@ -132,8 +132,8 @@ public class NodeEditsTest {
 		observe("Low");
 		String question = edits.questionBeforeRemoving(danger, state(danger, "Hi"));
 		assertTrue(question, question.startsWith("Remove the state Hi from DangerToSelf?\n"
-				+ "The table of DangerToSelf, in DangerToSelf_MFrag, uses it."));
-		assertTrue(question, question.endsWith("\n1 observation goes with it."));
+				+ "Used in the table of DangerToSelf, in DangerToSelf_MFrag."));
+		assertTrue(question, question.endsWith("\n1 observation will be deleted too."));
 
 		edits.removeState(danger, state(danger, "Hi"));
 		assertFalse(states(danger).contains("Hi"));
@@ -177,7 +177,7 @@ public class NodeEditsTest {
 		observe("Hi");
 		assertSame(Values.LIST, NodeEdits.valuesOf(danger));
 		String question = edits.questionBeforeChanging(danger);
-		assertTrue(question, question.startsWith("Give DangerToSelf other values?") && question.contains("1 observation goes"));
+		assertTrue(question, question.startsWith("Give DangerToSelf other values?") && question.contains("1 observation will be deleted too"));
 		edits.setValues(danger, Values.TRUE_FALSE, null);
 		assertSame(Values.TRUE_FALSE, NodeEdits.valuesOf(danger));
 		assertTrue(states(danger).containsAll(Arrays.asList("true", "false")));
@@ -235,7 +235,7 @@ public class NodeEditsTest {
 		assertNull(edits.questionBeforeChanging(s));
 		observe("Hi");
 		assertEquals("Change the type of s? The observations of DangerToSelf name entities of the type it has now.\n"
-				+ "1 observation goes with it.", edits.questionBeforeChanging(s));
+				+ "1 observation will be deleted too.", edits.questionBeforeChanging(s));
 		edits.setType(s, zone);
 		assertSame(zone.getType(), s.getValueType());
 		assertTrue(danger.getRandomVariableFindingList().isEmpty());
