@@ -182,6 +182,11 @@ final class TablesCheck {
 
 	static final String CATEGORY = "category", NUMBER = "number", DATE = "date", LEAVE_OUT = "leave-out", LEAVE_COLUMN_OUT = "leave-column-out";
 
+	/** What the user can do with an arc of the model (python/mebn-learning/docs/learn-data.md). */
+	static final String REMOVE = "remove", USE = "use";
+	/** Why a choice about an arc has nothing to hold on to now: a column isn't learned, the parent comes after the child, a link is gone, or only one path is left. */
+	static final String NOT_LEARNED = "column", BELOW = "order", NO_LINK = "link", ONE_PATH = "path";
+
 	private final File source;
 	private final File home;
 	private final List<String> program;
@@ -294,7 +299,7 @@ final class TablesCheck {
 	}
 
 	boolean hasChoices() {
-		return mine.getJSONArray("choices").length() > 0 || mine.has("columns") || mine.has("order");
+		return mine.getJSONArray("choices").length() > 0 || mine.has("columns") || mine.has("order") || !arcs().isEmpty();
 	}
 
 	/**
@@ -331,8 +336,163 @@ final class TablesCheck {
 	/** @return a copy of the choices for one run, which stays as it is: the run can only go on with the same ones */
 	File choicesForRun() throws IOException {
 		File copy = new File(home, "run-" + UUID.randomUUID().toString().substring(0, 8) + ".json");
-		write(copy, mine);
+		write(copy, toLearn());
 		return copy;
+	}
+
+	/** @return whether a run learned with these choices and settings, so that nothing was changed since */
+	boolean isAsIn(OwnDataRequest run) {
+		JSONObject then = saved(run.getChoices()), now = toLearn();
+		for (String part : new String[] { "choices", "columns", "order", "arcs" }) {
+			JSONArray a = then.optJSONArray(part), b = now.optJSONArray(part);
+			if (!(a == null ? new JSONArray() : a).similar(b == null ? new JSONArray() : b)) {
+				return false;
+			}
+		}
+		return settings.equals(run.getSettings());
+	}
+
+	// ---- the arcs, which the user changes on the page Review
+
+	/** @return the choices about arcs, also those that {@link #hinders} keeps from the next run */
+	List<JSONObject> arcs() {
+		return objects(mine.optJSONArray("arcs"));
+	}
+
+	/**
+	 * @param links the path that the choice is about, as in the run's report.json
+	 * @param same the other paths that lead every row to the same rows
+	 * @param choice {@link #REMOVE} or {@link #USE}
+	 * @return a choice about an arc. The program looks only at its first four fields; the other paths are for {@link #hinders}
+	 */
+	static JSONObject arc(String child, String parent, List<String> links, List<List<String>> same, String choice) {
+		JSONArray paths = new JSONArray();
+		for (List<String> path : same) {
+			paths.put(new JSONArray(path));
+		}
+		return new JSONObject().put("child", child).put("parent", parent).put("links", new JSONArray(links)).put("choice", choice).put("same_rows", paths);
+	}
+
+	/**
+	 * The program refuses a choice about an arc that it can't find, and then nothing is learned. So such a choice waits here until what it needs is back.
+	 *
+	 * @return why a choice about an arc can't be used with what is chosen now, or null when it can
+	 */
+	String hinders(JSONObject arc) {
+		List<String> learned = new ArrayList<String>();
+		for (JSONObject c : reading.learned()) {
+			learned.add(nameOf(c));
+		}
+		int child = learned.indexOf(arc.getString("child")), parent = learned.indexOf(arc.getString("parent"));
+		if (child < 0 || parent < 0) {
+			return NOT_LEARNED;
+		}
+		if (parent > child) {
+			return BELOW;
+		}
+		if (missingLink(strings(arc.getJSONArray("links"))) != null) {
+			return NO_LINK;
+		}
+		JSONArray same = arc.optJSONArray("same_rows");
+		if (USE.equals(arc.getString("choice")) && same != null) { // a file that another program wrote may not say which they are
+			for (int i = 0; i < same.length(); i++) {
+				if (missingLink(strings(same.getJSONArray(i))) == null) {
+					return null;
+				}
+			}
+			return ONE_PATH;
+		}
+		return null;
+	}
+
+	/** @return the first link of a path that the tables don't have now, as {@code Table.Column}, or null */
+	String missingLink(List<String> path) {
+		Set<String> used = new LinkedHashSet<String>();
+		for (JSONObject k : reading.list("links")) {
+			if (k.optBoolean("used")) {
+				used.add(k.getString("table") + "." + DataWords.join(strings(k.getJSONArray("columns")), "+"));
+			}
+		}
+		for (String link : path) {
+			String name = link.startsWith("~") ? link.substring(1) : link;
+			if (!used.contains(name)) {
+				return name;
+			}
+		}
+		return null;
+	}
+
+	/** @return the choices in force and this one about an arc, in place of any earlier one about it or a path to the same rows */
+	JSONObject withArc(JSONObject arc) {
+		return withArcs(without(arcs(), arc), arc);
+	}
+
+	private static List<JSONObject> without(List<JSONObject> arcs, JSONObject arc) {
+		Set<List<String>> paths = new LinkedHashSet<List<String>>();
+		paths.add(strings(arc.getJSONArray("links")));
+		for (int i = 0; arc.optJSONArray("same_rows") != null && i < arc.getJSONArray("same_rows").length(); i++) {
+			paths.add(strings(arc.getJSONArray("same_rows").getJSONArray(i)));
+		}
+		List<JSONObject> others = new ArrayList<JSONObject>();
+		for (JSONObject a : arcs) {
+			if (!a.getString("child").equals(arc.getString("child")) || !a.getString("parent").equals(arc.getString("parent")) || !paths.contains(strings(a.getJSONArray("links")))) {
+				others.add(a);
+			}
+		}
+		return others;
+	}
+
+	private JSONObject withArcs(List<JSONObject> arcs, JSONObject more) {
+		JSONObject next = new JSONObject((wanted == null ? mine : wanted).toString());
+		JSONArray all = new JSONArray(arcs);
+		if (more != null) {
+			all.put(more);
+		}
+		return next.put("arcs", all);
+	}
+
+	/** Takes a choice about an arc. The program isn't asked, because it looks at the arcs only when it learns. */
+	void choose(JSONObject arc) {
+		take(withArc(arc));
+	}
+
+	/** Forgets a choice about an arc. */
+	void forget(JSONObject arc) {
+		take(withArcs(without(arcs(), arc), null));
+	}
+
+	private void take(JSONObject choices) {
+		if (wanted != null) {
+			change(choices, new Refused() {
+				public void because(String why) {
+					// what the program is looking at is refused, and that is said where it was asked
+				}
+			});
+			return;
+		}
+		lent = null;
+		use(new Reading(reading.check, choices, reading.dir, reading.rows));
+	}
+
+	/** @return the choices for the program: those in force, without what {@link #hinders} has a reason against */
+	JSONObject toLearn() {
+		return toLearn(mine);
+	}
+
+	/** @return these choices, without what {@link #hinders} has a reason against now */
+	JSONObject toLearn(JSONObject choices) {
+		JSONArray arcs = new JSONArray();
+		for (JSONObject a : objects(choices.optJSONArray("arcs"))) {
+			if (hinders(a) == null) {
+				arcs.put(a);
+			}
+		}
+		return arcs.length() == objects(choices.optJSONArray("arcs")).size() ? choices : new JSONObject(choices.toString()).put("arcs", arcs);
+	}
+
+	/** @return the choices in force, with a column left out */
+	JSONObject withoutColumn(JSONObject column) {
+		return with(mine, nameOf(column), new JSONObject().put("table", column.getString("table")).put("column", column.getString("column")).put("treat", LEAVE_OUT));
 	}
 
 	// ---- the columns

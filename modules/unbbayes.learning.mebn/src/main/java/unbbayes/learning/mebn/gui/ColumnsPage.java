@@ -77,7 +77,7 @@ final class ColumnsPage extends JPanel {
 	/** The column that the program refused to treat as asked, and why. */
 	private String refusedColumn, refusal;
 	private Table table;
-	private JPanel dates, side, limits;
+	private JPanel arcs, dates, side, limits;
 	/** Several columns have dates, so choosing one comes before the list. */
 	private boolean datesFirst;
 
@@ -182,10 +182,11 @@ final class ColumnsPage extends JPanel {
 			list.setBorder(BorderFactory.createLineBorder(p.nodeBorder()));
 			dates = Ui.panel(new BorderLayout());
 			limits = Ui.panel(new BorderLayout());
+			arcs = Ui.panel(new BorderLayout());
 			JPanel left = Ui.panel(new BorderLayout());
 			// with a date to choose, nothing starts before it: that comes first
 			datesFirst = severalDates();
-			left.add(datesFirst ? Ui.column(dates, Ui.gap(12), Ui.note(order), Ui.gap(12), list, Ui.gap(12), limits) : Ui.column(Ui.note(order), Ui.gap(12), list, dates, Ui.gap(12), limits), BorderLayout.NORTH);
+			left.add(datesFirst ? Ui.column(dates, Ui.gap(12), Ui.note(order), Ui.gap(12), list, arcs, Ui.gap(12), limits) : Ui.column(Ui.note(order), Ui.gap(12), list, arcs, dates, Ui.gap(12), limits), BorderLayout.NORTH);
 			side = new JPanel(new BorderLayout()) {
 				private static final long serialVersionUID = 1L;
 
@@ -536,6 +537,7 @@ final class ColumnsPage extends JPanel {
 	// ---- under the list
 
 	private void about() {
+		changedArcs();
 		String focused = Ui.focusedIn(dates);
 		dates.removeAll();
 		final List<JSONObject> all = tables.getReading().list("dates");
@@ -583,6 +585,45 @@ final class ColumnsPage extends JPanel {
 		dates.revalidate();
 		limits.revalidate();
 		refocus(dates, focused);
+	}
+
+	/** What the user changed on the page Review for the next run, each with a way back. */
+	private void changedArcs() {
+		String focused = Ui.focusedIn(arcs);
+		arcs.removeAll();
+		if (!tables.arcs().isEmpty()) {
+			List<JComponent> parts = new ArrayList<JComponent>();
+			parts.add(Ui.text(say.get("arcsTitle"), Font.BOLD, Ui.SECTION, Ui.palette().text()));
+			int i = 0;
+			for (final JSONObject arc : tables.arcs()) {
+				String text = words.arc(arc, rows), waits = words.hindered(arc, tables);
+				JLabel line = Ui.flowing(Ui.escape(text), Font.PLAIN, Ui.BODY, waits == null ? Ui.palette().text() : Ui.palette().mutedText());
+				line.setName("arc" + i);
+				JButton undo = act(Ui.link(say.get("arcUndo")), "undoArc" + i++, new Runnable() {
+					public void run() {
+						tables.forget(arc);
+					}
+				});
+				undo.setEnabled(!tables.isBusy());
+				undo.getAccessibleContext().setAccessibleName(say.get("arcUndo") + ": " + text);
+				JPanel right = Ui.panel(new BorderLayout()), row = Ui.panel(new BorderLayout(10, 0));
+				right.add(undo, BorderLayout.NORTH);
+				row.add(line);
+				row.add(right, BorderLayout.EAST);
+				parts.add(Ui.gap(6));
+				parts.add(row);
+				if (waits != null) {
+					JLabel why = Ui.flowing(Ui.escape(say.format("arcWaits", waits)), Font.PLAIN, Ui.SMALL, Ui.palette().warning());
+					why.setName("arcWaits" + (i - 1));
+					parts.add(Ui.gap(2));
+					parts.add(why);
+				}
+			}
+			arcs.add(Ui.gap(12), BorderLayout.NORTH);
+			arcs.add(Ui.card(false, parts.toArray(new JComponent[0])));
+		}
+		arcs.revalidate();
+		refocus(arcs, focused);
 	}
 
 	private JPanel limit(String... keys) {

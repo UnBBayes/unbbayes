@@ -308,7 +308,7 @@ final class ReviewPage extends JPanel {
 			JButton away = Ui.link(say.say("givesAway", say.name(arc.parent)));
 			away.setName("givesAway");
 			away.setBorder(BorderFactory.createEmptyBorder(3, 0, 3, 4)); // in line with the text above it
-			away.setEnabled(actions.canLearn());
+			canLearn(away);
 			final String parent = arc.parent;
 			away.addActionListener(new ActionListener() {
 				public void actionPerformed(ActionEvent e) {
@@ -362,7 +362,7 @@ final class ReviewPage extends JPanel {
 		}
 		JButton remove = Ui.button(say.say(several ? "remove.path" : "remove"));
 		remove.setName("remove");
-		remove.setEnabled(actions.canLearn());
+		canLearn(remove);
 		remove.addActionListener(new ActionListener() {
 			public void actionPerformed(ActionEvent e) {
 				actions.remove(w);
@@ -370,6 +370,12 @@ final class ReviewPage extends JPanel {
 		});
 		parts.add(Ui.gap(12));
 		parts.add(Ui.row(8, remove, Ui.push()));
+	}
+
+	/** While a run on the same tables goes on, a button that would start another one is off, and says why. */
+	private void canLearn(JButton b) {
+		b.setEnabled(actions.canLearn());
+		b.setToolTipText(actions.canLearn() ? null : say.say("again.running"));
 	}
 
 	private void equalPaths(final Way w, List<JComponent> parts) {
