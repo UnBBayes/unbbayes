@@ -55,7 +55,7 @@ public final class ContextCondition {
 	/** false after an odd number of ¬ */
 	private final boolean positive;
 
-	/** the two sides of the comparison, or null for a yes-or-no node */
+	/** the two sides of the comparison; for a yes-or-no node, the node and null */
 	private final Object left;
 	private final Object right;
 
@@ -72,14 +72,26 @@ public final class ContextCondition {
 	 * @throws ConditionNotAnsweredException if the knowledge base has no way to ask it, or to ask a part of it
 	 */
 	public static ContextCondition of(ContextNode context) {
-		NodeFormulaTree tree = context.getFormulaTree();
+		ContextCondition condition = of(context, context.getFormulaTree());
+		if (condition == null) {
+			throw new ConditionNotAnsweredException(Reason.NOT_SUPPORTED, context, null, null);
+		}
+		return condition;
+	}
+
+	/**
+	 * @param context a context node
+	 * @param tree    its condition, or a part of it
+	 * @return the condition, or null if it is of another kind than those above
+	 */
+	public static ContextCondition of(ContextNode context, NodeFormulaTree tree) {
 		boolean positive = true;
 		while (tree != null && tree.getNodeVariable() instanceof BuiltInRVNot && children(tree).size() == 1) {
 			positive = !positive;
 			tree = children(tree).get(0);
 		}
 		if (tree != null && isNode(tree, true)) {
-			return new ContextCondition(context, positive, null, null);
+			return new ContextCondition(context, positive, tree.getNodeVariable(), null);
 		}
 		if (tree != null && tree.getNodeVariable() instanceof BuiltInRVEqualTo && children(tree).size() == 2) {
 			NodeFormulaTree left = children(tree).get(0);
@@ -88,7 +100,7 @@ public final class ContextCondition {
 				return new ContextCondition(context, positive, left.getNodeVariable(), right.getNodeVariable());
 			}
 		}
-		throw new ConditionNotAnsweredException(Reason.NOT_SUPPORTED, context, null, null);
+		return null;
 	}
 
 	private static List<NodeFormulaTree> children(NodeFormulaTree tree) {
@@ -120,7 +132,22 @@ public final class ContextCondition {
 
 	/** @return whether {@link #holds} and {@link #search} can answer it; a yes-or-no node is left to the knowledge base */
 	public boolean isComparison() {
-		return left != null;
+		return right != null;
+	}
+
+	/** @return false if the condition has an odd number of <code>&not;</code> in front */
+	public boolean isPositive() {
+		return positive;
+	}
+
+	/** @return the left side of the comparison, or the yes-or-no node */
+	public Object getLeft() {
+		return left;
+	}
+
+	/** @return the right side of the comparison, or null for a yes-or-no node */
+	public Object getRight() {
+		return right;
 	}
 
 	/**
