@@ -342,10 +342,8 @@ def _build_parser() -> argparse.ArgumentParser:
         "(docs/comparison-report.md)",
     )
     c.add_argument("run_dir", type=Path, help="the run folder of the headless pipeline")
-    c.add_argument(
-        "--max-cells", type=int, default=None, help="cap on the largest clique of each query (HeadlessMebnCli)"
-    )
-    c.add_argument("--timeout-ms", type=int, default=None, help="time limit of each query (HeadlessMebnCli)")
+    c.add_argument("--max-cells", type=int, default=None, help="cap on the largest clique of each query")
+    c.add_argument("--timeout-ms", type=int, default=None, help="time limit of each query")
     c.add_argument("--no-queries", action="store_true", help="leave out part (c), the queries (no Java needed)")
     _java_options(c)
 

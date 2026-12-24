@@ -20,8 +20,8 @@ permissions:
 env:
   UV_VERSION: '0.13.12'
   UV_LOCKED: '1'
-  # The released core the jar is built on (also the MEBN plug-in zip's release). v4.50.0 ships MEBN 1.22.0, the first with
-  # HeadlessMebnCli, which `mebn-learning compare` runs for its queries (#2581); the plug-ins' unbbayes.core.release pin is still 4.49.0.
+  # The released core the jar is built on. The jar's MEBN plug-in comes from its own release (MEBN_PLUGIN_VERSION in build_bridge.py, #2712);
+  # the plug-in zip is compiled against the MEBN of this core release, 1.22.0 (MEBN_MINIMUM_VERSION in build_plugin_zip.py); the plug-ins' unbbayes.core.release pin is still 4.49.0.
   CORE_RELEASE: '4.50.0'
 
 jobs:
@@ -118,7 +118,7 @@ jobs:
           cp "$RUNNER_TEMP/release/mebn-learning-v$VERSION/mebn-learning-bridge-$VERSION.jar" "$RUNNER_TEMP/java-tests/"
           export MEBN_LEARNING_CLASSPATH="$RUNNER_TEMP/java-tests/mebn-learning-bridge-$VERSION.jar"
           test -f "$MEBN_LEARNING_CLASSPATH"
-          uv run pytest -q -rs tests/test_h9_forms_java.py tests/test_mtheory_cli.py tests/test_compare.py tests/test_imported_query_java.py tests/test_e2e_java.py
+          uv run pytest -q -rs tests/test_h9_forms_java.py tests/test_mtheory_cli.py tests/test_compare.py tests/test_imported_query_java.py tests/test_e2e_java.py tests/test_query_findings_java.py
 
       # the release folder holds the assets and nothing else: a stray file or folder would be uploaded to the release
       - name: Check the release folder holds only the assets
