@@ -119,7 +119,9 @@ rede, 1000 por padrão).
   clique nele, ou tecle F2, para renomear a rede (Enter mantém o novo nome, Esc cancela); **Buscar**
   (⌘K / Ctrl+K), **Desfazer** e **Refazer**, **Limpar evidências**, **Arquivo** (Nova rede, Abrir um
   arquivo…), **Exportar**, o tema claro ou escuro, e a ajuda. Passe o mouse sobre um botão, ou chegue a
-  ele com Tab, para ver o que ele faz e o seu atalho.
+  ele com Tab, para ver o que ele faz e o seu atalho. Em uma janela estreita, a barra mantém o nome
+  da rede, **Desfazer** e **Refazer**, e o botão com três pontos (**Mais**) traz os outros comandos. No celular,
+  **Desfazer** e **Refazer** também ficam ali.
 - **Barra de ferramentas** (à esquerda): selecionar (V), nó de chance (N), nó de decisão (D), nó
   de utilidade (U); mostrar o painel de evidências, o painel de análise e a lista de nós; zoom e ajustar
   a rede à tela.

@@ -8,6 +8,7 @@ CI or docs are not listed.
 
 ## Unreleased
 
+- On a phone, or in a narrow window, the editor no longer scrolls sideways. The top bar keeps the network's name and `Share`, and its new `⋯` menu has every other command with its word, in English and Portuguese (#3645).
 - Influence diagrams: an option under which the evidence is impossible says **impossible** instead of an expected utility of 0, and is never marked as the best one (#3490).
 - Influence diagrams: once a decision is made, the options not chosen show a dash instead of an expected utility of 0, and say which option was chosen (#3521).
 - Influence diagrams with several decisions: a utility is no longer left out, and a decision after another open one shows the best expected utility you can still reach with each option. These numbers can change. Options that are equally good are now all in bold (#3531).
