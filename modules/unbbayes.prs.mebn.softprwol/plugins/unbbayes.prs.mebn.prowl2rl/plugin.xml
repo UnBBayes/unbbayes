@@ -152,5 +152,10 @@
         <parameter id="optionPanel" value="unbbayes.gui.mebn.extension.kb.triplestore.TriplestoreOptionPanelBuilder"/>
         <parameter id="toolbar" value="unbbayes.gui.mebn.extension.kb.triplestore.TriplestoreToolBarBuilder"/>
     </extension>
+
+    <!-- What the MEBN 2.0 editor says about a triplestore; the classic editor has the toolbar above. -->
+    <extension plugin-id="unbbayes.prs.mebn" point-id="EditorKnowledgeBaseSection" id="TriplestoreSection">
+        <parameter id="class" value="unbbayes.gui.mebn.extension.kb.triplestore.TriplestoreSection"/>
+    </extension>
   
 </plugin>
