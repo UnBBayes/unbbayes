@@ -128,8 +128,31 @@ class H2(unittest.TestCase):
         for l in lines:
             if l["arm"] == "no-tools" and l["network"] in wide:
                 l.update(correct=False, failure="context")
+        r = analysis_h2.report(lines)
+        self.assertIn("no hard question", r["versions"]["networks that fit no-tools"]["not_computed"])
+        self.assertIn("networks that fit no-tools", r["verdict"]["no_tools_falls"])
+        self.assertFalse(r["h2_holds"])
+        self.assertTrue(r["versions"]["main"]["no_tools_falls"])
+
+    def test_a_prompt_refused_without_a_token_count(self):
+        # the server refuses one network's prompts as too long and counts no tokens
+        lines = made_up(lambda arm, q: 1.0 if arm == "mcp" else expit(3 - 2 * math.log(q["width"])))
+        for l in lines:
+            if l["arm"] == "no-tools" and l["network"] == "t1_n100_w15_b":
+                l.update(correct=False, failure="context", input_tokens=0)
+        r = analysis_h2.report(lines)
+        check = r["versions"]["findings and prompt length added"]
+        self.assertEqual((check["questions_without_length"], check["n"]), (5, 410))
+        self.assertEqual(r["versions"]["main"]["questions_without_length"], 0)
+        self.assertTrue(r["h2_holds"])
+        for l in lines:
+            l["input_tokens"] = 0
+        self.assertIn("not_computed", analysis_h2.report(lines)["versions"]["findings and prompt length added"])
+
+    def test_a_smoke_line_stops_the_report(self):
+        lines = made_up(lambda arm, q: 0.5)
         with self.assertRaises(results.ResultError):
-            analysis_h2.report(lines)
+            analysis_h2.report([dict(lines[0], measured=False)] + lines[1:])
 
     def test_a_ceiling_is_for_frontier_models(self):
         perfect = made_up(lambda arm, q: 1.0, tier="frontier")

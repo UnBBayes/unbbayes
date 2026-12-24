@@ -129,16 +129,24 @@ def _interval(value, gradient, model, level=1 - 2 * ALPHA):
 
 # ---------------------------------------------------------------- from result lines
 
+def one_model(lines):
+    if len({l["model_id"] for l in lines}) > 1:
+        raise results.PoolingError("the analysis is fitted for one model at a time")
+
+
+def check_line(line):
+    results.validate_line(line)
+    if line.get("measured") is False:
+        raise results.ResultError("a smoke line is not a result")
+
+
 def observations(lines, excluded_as_wrong=False):
     """One observation per arm and T1 question of one model: {(arm, item): {"share": right runs / runs, "line": a line}}.
     Of an open model only the run at temperature 0 (seed 1) counts: the others measure spread (section 4)."""
-    if len({l["model_id"] for l in lines}) > 1:
-        raise results.PoolingError("H2 is fitted for one model at a time")
+    one_model(lines)
     runs = {}
     for l in lines:
-        results.validate_line(l)
-        if l.get("measured") is False:
-            raise results.ResultError("a smoke line is not a result")
+        check_line(l)
         if l["task"] != "T1" or (l["tier"] != "frontier" and l["seed"] != 1):
             continue
         if l.get("excluded") and not excluded_as_wrong:
@@ -150,14 +158,14 @@ def observations(lines, excluded_as_wrong=False):
 
 def _covariates(obs):
     """{item: [findings, log prompt length]}: the check that ties H2 to neither. The length is that of the no-tools prompt,
-    which holds the whole network, in the model's own tokens; it stands for the network's size in every arm."""
+    which holds the whole network, in the model's own tokens; it stands for the network's size in every arm. A question has
+    no length when its no-tools run was excluded, or when the server refused the prompt as too long without counting it."""
     out = {}
     for (arm, item), o in obs.items():
         if arm == "no-tools":
             tokens = o["line"].get("input_tokens")
-            if not tokens:
-                raise results.ResultError("no input_tokens on the no-tools line of %s" % item)
-            out[item] = [o["line"]["findings"], math.log(tokens)]
+            if tokens:
+                out[item] = [o["line"]["findings"], math.log(tokens)]
     return out
 
 
@@ -166,15 +174,21 @@ def h2(lines, adjusted=False, excluded_as_wrong=False, prior_sd=PRIOR_SD):
     with its one-sided p for "falls"; for `mcp` the predicted difference, its 90% CI and whether it is within MARGIN; and for
     H2c how many points less `mcp` loses than `no-tools`. `accuracy` has the predicted levels of both arms: a model that is
     already bad on easy questions has little left to lose, and the report says so next to H2c."""
-    obs = observations(lines, excluded_as_wrong)
+    return fitted(observations(lines, excluded_as_wrong), adjusted, prior_sd)
+
+
+def fitted(obs, adjusted=False, prior_sd=PRIOR_SD):
+    """h2() from the observations; power.py calls it with made-up ones."""
     arms = sorted({arm for arm, _ in obs}, key=lambda a: (a != "no-tools", a))
     missing = {"no-tools", "mcp"} - set(arms)
     if missing:
         raise results.ResultError("H2 needs the arms no-tools and mcp; missing: %s" % ", ".join(sorted(missing)))
     keys = sorted(obs)
     cover = _covariates(obs) if adjusted else {}
-    if adjusted:
-        keys = [k for k in keys if k[1] in cover]       # a question whose no-tools run was excluded has no length
+    without_length = {item for _, item in keys if adjusted and item not in cover}
+    keys = [k for k in keys if k[1] not in without_length]      # left out of this check, in every arm, and counted
+    if not keys:
+        raise results.ResultError("no question has the length of its no-tools prompt")
     line = [obs[k]["line"] for k in keys]
     log_width = np.log([l["query_width"] for l in line])
     centre = log_width.mean()
@@ -207,7 +221,7 @@ def h2(lines, adjusted=False, excluded_as_wrong=False, prior_sd=PRIOR_SD):
     other_drop, other_gradient = _hard_minus_easy(rows["no-tools"], model)
     d, low, high = _interval(drop, gradient, model)
     c, c_low, c_high = _interval(drop - other_drop, gradient - other_gradient, model)
-    return {"n": len(keys), "slopes": slopes, "network_sd": float(model.sd[0]), "query_sd": float(model.sd[1]),
+    return {"n": len(keys), "questions_without_length": len(without_length), "slopes": slopes, "network_sd": float(model.sd[0]), "query_sd": float(model.sd[1]),
             "accuracy": {arm: {want: _mean_accuracy(rows[arm][want], model)[0] for want in rows[arm]} for arm in rows},
             "no_tools_falls": slopes["no-tools"]["p_falls"] < ALPHA,
             "mcp_difference": d, "mcp_ci90": (low, high), "mcp_equivalent": low > -MARGIN and high < MARGIN,
@@ -234,23 +248,41 @@ def ceiling(cells):
     return bool(levels) and min(levels) >= CEILING
 
 
+def computed(analysis, lines, options):
+    """The analysis of these lines, or {"not_computed": the reason}."""
+    try:
+        return analysis(lines, **options)
+    except results.ResultError as e:
+        return {"not_computed": str(e)}
+
+
+def judged(passed):
+    """What a test shows, from {version: whether it is passed there}."""
+    failed = [name for name, ok in passed.items() if not ok]
+    return ("shown" if not failed else "not shown" if MAIN in failed
+            else "shown in the main result, not shown with: " + ", ".join(failed))
+
+
 def report(lines):
     """Everything the preregistration asks of H2 for one model: the main result, the same with each check and with the wider
     prior, and what each of the three tests shows. A test passed in the main result but not in a check names the check.
+    A version that cannot be computed, for example because the networks that fit have no hard question, is
+    {"not_computed": the reason}; it counts as not shown, and the other results stay.
     `h2_holds` needs the two registered parts, in the main result and on the networks that fit (section 7 and its log claim
     H2 only then), and no ceiling for a frontier model. The other checks are reported beside it, and so is H2c."""
-    versions = {MAIN: h2(lines), FIT: h2(results.on_networks_that_fit(lines)),
-                "findings and prompt length added": h2(lines, adjusted=True),
-                "networks of 50 and 100 nodes": h2([l for l in lines if l.get("nodes", 0) >= 50]),
-                "excluded runs as wrong": h2(lines, excluded_as_wrong=True),
-                "prior with a standard deviation of 5": h2(lines, prior_sd=WIDER_PRIOR_SD)}
-    verdict = {}
-    for test in ("no_tools_falls", "mcp_equivalent", "h2c"):
-        failed = [name for name, v in versions.items() if not v[test]]
-        verdict[test] = ("shown" if not failed else "not shown" if MAIN in failed
-                         else "shown in the main result, not shown with: " + ", ".join(failed))
+    asked = {MAIN: (lines, {}), FIT: (results.on_networks_that_fit(lines), {}),
+             "findings and prompt length added": (lines, {"adjusted": True}),
+             "networks of 50 and 100 nodes": ([l for l in lines if l.get("nodes", 0) >= 50], {}),
+             "excluded runs as wrong": (lines, {"excluded_as_wrong": True}),
+             "prior with a standard deviation of 5": (lines, {"prior_sd": WIDER_PRIOR_SD})}
+    for l in lines:
+        check_line(l)                       # a line that is no result stops the report; it is not a missing check
+    one_model(lines)
+    versions = {name: computed(h2, *args) for name, args in asked.items()}
+    verdict = {test: judged({name: v.get(test, False) for name, v in versions.items()})
+               for test in ("no_tools_falls", "mcp_equivalent", "h2c")}
     cells = by_treewidth(lines)
     at_ceiling = lines[0]["tier"] == "frontier" and ceiling(cells)
     return {"versions": versions, "verdict": verdict, "by_treewidth": cells, "ceiling": at_ceiling,
-            "h2_holds": not at_ceiling and all(versions[v][test] for v in (MAIN, FIT)
+            "h2_holds": not at_ceiling and all(versions[v].get(test, False) for v in (MAIN, FIT)
                                                for test in ("no_tools_falls", "mcp_equivalent"))}
