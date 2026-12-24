@@ -282,7 +282,7 @@ cliente que o esgote. Os limites (com o padrão) são propriedades `unbbayes.web
 | `create-per-minute` | 10 | por conta, e por endereço para quem não tem conta: `429` com `Retry-After` |
 | `address.create-burst` | 60 | quantas redes as pessoas sem conta atrás de um endereço podem criar ou importar em seguida, para uma turma entrar de uma vez; depois vale `create-per-minute` (desde a Web 1.2.0) |
 | `edits-per-second` / `edit-burst` | 20 / 50 | por pessoa, no WebSocket: resposta `busy` com `retryAfterMs`; o editor envia a edição de novo sozinho |
-| `address.edits-per-second` / `address.edit-burst` | 50 / 150 | a mesma resposta, para todas as pessoas sem conta atrás de um endereço, juntas (desde a Web 1.2.0) |
+| `address.edits-per-second` / `address.edit-burst` | 100 / 300 | a mesma resposta, para todas as pessoas sem conta atrás de um endereço, juntas (desde a Web 1.2.0) |
 | `connections-per-client` | 10 | editores abertos por pessoa: a conexão é fechada (4429) com o motivo |
 | `connections-per-address` | 60 | editores abertos de todas as pessoas atrás de um endereço, juntas, com ou sem conta: fechada com 4430 (desde a Web 1.2.0) |
 | `ops-per-network` | 20 000 | a edição é recusada (`op_limit`): exporte e importe como nova rede |
