@@ -297,7 +297,7 @@ class Money(InFolder):
     def test_the_plan_estimates_the_dollars_from_another_models_tokens(self):
         self.cells([ANSWER] * 3, PLAN)
         said = []
-        args = argparse.Namespace(tasks="T1", models="openai:gpt-x", arms="no-tools", price=["openai:gpt-x=1000,50000"], like=self.out)
+        args = argparse.Namespace(tasks="T1", models="openai:gpt-x", arms="no-tools", price=["openai:gpt-x=1000,50000"], like=self.out, block=1)
         runner.plan(args, said.append)
         self.assertIn("about $69.30", said[0])                                   # 630 runs of 11 cents
         self.assertIn("openai:gpt-x: about $69.30", said[-1])
@@ -318,6 +318,34 @@ class Plan(unittest.TestCase):
         self.assertEqual(len(runner.schedule(ids, paid=True)), 630)
         self.assertEqual([len(runner.item_ids(t)) for t in ("T2", "T3", "T4")], [100, 24, 4])
 
+    def test_the_second_block_is_run_like_the_first(self):
+        first, second = runner.item_ids("T1"), runner.item_ids("T1", 2)
+        self.assertEqual((len(second), len(set(first) & set(second))), (210, 0))
+        self.assertEqual(len(runner.schedule(second, paid=False)), 294)
+
+    def test_the_second_block_is_for_the_models_whose_hours_allow_it(self):
+        local = [("ollama", "m:1")]
+        runner.check_block(1, ["T1", "T2"], local, smoke=False)
+        with self.assertRaisesRegex(runner.Stop, "only T1"):
+            runner.check_block(2, ["T1", "T2"], local, smoke=False)
+        with self.assertRaisesRegex(runner.Stop, "210 questions, not 420"):
+            runner.check_block(2, ["T1"], local, smoke=False)
+        with mock.patch.dict(models.T1_BLOCKS_OF, {"m:1": 2}):
+            runner.check_block(2, ["T1"], local, smoke=False)
+            with self.assertRaisesRegex(runner.Stop, "210 questions"):
+                runner.check_block(2, ["T1"], local + [("openai", "gpt-x")], smoke=False)
+
+    def test_the_hours_decide_the_number_of_questions(self):
+        self.assertEqual([runner.questions_allowed(h / 2, h) for h in (150, 151, 300, 301)], [420, 210, 210, None])
+        lines = [{"class": c, "seconds": 100} for c in ("easy", "middle", "hard")]
+        self.assertAlmostEqual(runner.t1_hours(lines, 1), 294 * 100 / 3600)
+        self.assertAlmostEqual(runner.t1_hours(lines * 4, 2), 4 * 588 * 100 / 3600)
+
+    def test_the_log_of_a_measured_run_does_not_say_how_it_went(self):
+        line = {"task": "T1", "seconds": 12.3, "correct": False, "max_abs_error": 0.5, "failure": "parse"}
+        self.assertEqual(runner.blind(line), "done in 12 s")
+        self.assertEqual(runner.blind({**line, "excluded": "no answer"}), "excluded (no answer)")
+
     def test_the_arms_of_each_task(self):
         self.assertEqual(runner.arms_for("T1", None), list(arms.PRIMARY))
         self.assertEqual(runner.arms_for("T1", {"mcp-min", "mcp", "knowledge"}), ["mcp", "mcp-min"])
@@ -325,12 +353,12 @@ class Plan(unittest.TestCase):
         self.assertEqual(runner.arms_for("T4", {"mcp", "problog"}), ["mcp"])
 
     def test_every_question_says_how_hard_it_is(self):
-        for task, count in (("T1", 210), ("T2", 100)):
+        for task, count in (("T1", 420), ("T2", 100)):
             facts = runner.query_facts(task)
-            self.assertEqual(sorted(facts), sorted(runner.item_ids(task)))
+            self.assertEqual(sorted(facts), sorted(runner.item_ids(task) + (runner.item_ids(task, 2) if task == "T1" else [])))
             self.assertEqual(len(facts), count)
             for f in facts.values():
-                self.assertEqual(sorted(f), ["findings", "nodes", "query_width", "treewidth"])
+                self.assertEqual(sorted(f), (["block"] if task == "T1" else []) + ["findings", "nodes", "query_width", "treewidth"])
 
     def test_regenerated_tasks_are_compared_with_the_committed_ones(self):
         m = runner.manifest("T4")
@@ -411,13 +439,13 @@ class Command(InFolder):
     def args(self, **changes):
         given = {"tasks": "T1", "models": "ollama:m:1", "arms": "no-tools", "nets": self.out, "out": self.out, "smoke": True,
                  "limit": 2, "tier": "small-local", "num_ctx": None, "max_output": None, "paid_approval": None,
-                 "price": None, "max_dollars": None}
+                 "price": None, "max_dollars": None, "block": 1}
         return argparse.Namespace(**{**given, **changes})
 
     def run_it(self, **changes):
         server_facts = {k: v for k, v in FACTS.items() if k.startswith("server_")}
         with mock.patch.object(runner, "check_prepared"), mock.patch.object(runner, "server_facts", lambda: server_facts), \
-                mock.patch.object(runner, "load_items", lambda task, nets: items(3)):
+                mock.patch.object(runner, "load_items", lambda task, nets, block: items(3)):
             return runner.run(self.args(**changes), log=lambda *a: None)
 
     def test_a_smoke_run_against_a_fake_ollama(self):
@@ -456,15 +484,31 @@ class Command(InFolder):
             self.run_it(tasks="T1,T3")
         self.assertEqual(made, [("T1", 12000), ("T3", 24000)])
 
-    def test_the_time_limit_is_twice_the_longest_prompt_and_a_full_reply(self):
+    def test_timing_saves_times_and_no_answers(self):
         seconds = 10 ** 9
-        server = FakeServer({"/api/chat": [(200, ollama_reply(ANSWER)), (200, ollama_reply(
-            ANSWER, eval_count=100, prompt_eval_duration=100 * seconds, eval_duration=5 * seconds))]})
+        server = FakeServer({"/api/tags": [(200, {"models": [{"name": "m:1", "digest": "abc"}]})] * 2,
+                             "/api/version": [(200, {"version": "0.40.25"})] * 2, "/api/show": [(200, {"capabilities": []})] * 2,
+                             "/api/generate": [(200, {})],
+                             "/api/chat": [(200, ollama_reply(ANSWER))] + [(200, ollama_reply(
+                                 ANSWER, eval_count=100, prompt_eval_duration=100 * seconds, eval_duration=5 * seconds))] * 3})
         self.addCleanup(server.close)
-        args = argparse.Namespace(nets=self.out, models="ollama:m:1")
-        with mock.patch.object(runner, "check_prepared"), mock.patch.object(runner, "load_items", lambda *a: items(2)), \
-                mock.patch.object(models, "OLLAMA_URL", server.url):
-            self.assertEqual(runner.timing(args, log=lambda *a: None), {"m:1": 2640})      # 2 * (100 + 24000 / 20), whole minutes
+        asked = items(3)
+        for item, name in zip(asked, ("easy", "middle", "hard")):
+            item.facts = {"class": name, "query_width": 4, "nodes": 20}
+        args, said = argparse.Namespace(out=self.out, models="ollama:m:1"), []
+        with mock.patch.object(runner, "timing_items", lambda *a, **k: asked), mock.patch.object(models, "OLLAMA_URL", server.url), \
+                mock.patch.dict(runner.ARMS_OF, {"T1": ("no-tools", "engine")}):
+            found = runner.timing(args, said.append)["m:1"]
+            self.assertEqual(found["timeout"], 2640)                    # 2 * (100 + 24000 / 20), whole minutes
+            self.assertEqual(found["questions"], 420)
+            self.assertEqual(runner.timing(args, said.append)["m:1"], found)            # nothing is asked again
+        with open(os.path.join(self.out, "timing.jsonl")) as f:
+            lines = [json.loads(line) for line in f]
+        self.assertEqual(len(lines), 3)
+        for line in lines:
+            self.assertTrue(line["finished"])
+            self.assertFalse({"answer", "correct", "max_abs_error", "failure", "text"} & set(line))
+        self.assertNotIn("correct", " ".join(said))
 
     def test_what_cannot_run_is_refused_before_any_call(self):
         paid = {"models": "openai:gpt-x", "tier": "frontier", "price": ["openai:gpt-x=1,2"], "max_dollars": 5,

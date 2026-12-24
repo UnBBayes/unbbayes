@@ -22,7 +22,7 @@ import results
 MARGIN = 0.03
 ALPHA = 0.05
 ARMS = ("no-tools", "mcp", "pgmpy-code", "problog")         # the reference first; secondary arms are exploratory
-MAIN, FIT = "main", "networks that fit no-tools"
+MAIN, FIT = mixed.MAIN, mixed.FIT
 TESTS = ("not_worse_than_code", "better_than_no_tools")
 
 
@@ -47,7 +47,11 @@ def compare(model, first, second, margin=0.0):
 
 def h1(lines, excluded_as_wrong=False, prior_sd=mixed.PRIOR_SD):
     """H1 for one model: the accuracy of each arm, the two comparisons, and which are passed after Holm's correction."""
-    obs = {k: o for k, o in mixed.observations(lines, excluded_as_wrong).items() if k[0] in ARMS}
+    return fitted({k: o for k, o in mixed.observations(lines, excluded_as_wrong).items() if k[0] in ARMS}, prior_sd)
+
+
+def fitted(obs, prior_sd=mixed.PRIOR_SD):
+    """h1() from the observations; power.py calls it with made-up ones."""
     arms = [a for a in ARMS if any(k[0] == a for k in obs)]
     missing = set(ARMS[:3]) - set(arms)
     if missing:
@@ -69,17 +73,18 @@ def h1(lines, excluded_as_wrong=False, prior_sd=mixed.PRIOR_SD):
 def report(lines, unanswered=None):
     """H1 for one model: the main result, the same with each check, and what each test shows. `unanswered` is
     {arm: [T1 item ids]} from reference.json: the questions a correct program cannot answer within the limits. The claim
-    against `no-tools` also needs the networks that fit its prompt; the other checks are reported beside the result."""
-    versions = {MAIN: h1(lines), FIT: h1(results.on_networks_that_fit(lines)),
-                "excluded runs as wrong": h1(lines, excluded_as_wrong=True),
-                "prior with a standard deviation of 5": h1(lines, prior_sd=mixed.WIDER_PRIOR_SD)}
+    against `no-tools` also needs the networks that fit its prompt; the other checks are reported beside the result. A
+    version that cannot be computed is {"not_computed": the reason} and counts as not shown."""
+    asked = {MAIN: (lines, {}), FIT: (results.on_networks_that_fit(lines), {}),
+             "excluded runs as wrong": (lines, {"excluded_as_wrong": True}),
+             "prior with a standard deviation of 5": (lines, {"prior_sd": mixed.WIDER_PRIOR_SD})}
     if unanswered:
         out = {i for items in unanswered.values() for i in items}
-        versions["without questions a correct program cannot answer"] = h1([l for l in lines if l["item"] not in out])
-    verdict = {}
-    for test in TESTS:
-        failed = [name for name, v in versions.items() if not v["passed"][test]]
-        verdict[test] = ("shown" if not failed else "not shown" if MAIN in failed
-                         else "shown in the main result, not shown with: " + ", ".join(failed))
-    return {"versions": versions, "verdict": verdict,
-            "h1_holds": all(versions[MAIN]["passed"].values()) and versions[FIT]["passed"]["better_than_no_tools"]}
+        asked["without questions a correct program cannot answer"] = ([l for l in lines if l["item"] not in out], {})
+    mixed.one_model(lines)
+    for l in lines:
+        mixed.check_line(l)                 # a line that is no result stops the report; it is not a missing check
+    versions = {name: mixed.computed(h1, *args) for name, args in asked.items()}
+    passed = {name: v.get("passed", dict.fromkeys(TESTS, False)) for name, v in versions.items()}
+    return {"versions": versions, "verdict": {test: mixed.judged({n: p[test] for n, p in passed.items()}) for test in TESTS},
+            "h1_holds": all(passed[MAIN].values()) and passed[FIT]["better_than_no_tools"]}

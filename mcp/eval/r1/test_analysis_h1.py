@@ -54,6 +54,11 @@ class H1(unittest.TestCase):
         lines = made_up({"no-tools": 0.4, "mcp": 1.0, "pgmpy-code": 0.9})
         with self.assertRaises(results.ResultError):
             analysis_h1.h1([l for l in lines if l["arm"] != "pgmpy-code"])
+        out = [dict(l, correct=False, failure="context") if l["arm"] == "no-tools" else l for l in lines]
+        none_fit = analysis_h1.report(out)                                  # no network fits: the rest is still reported
+        self.assertIn("missing", none_fit["versions"]["networks that fit no-tools"]["not_computed"])
+        self.assertTrue(none_fit["versions"]["main"]["passed"]["not_worse_than_code"])
+        self.assertFalse(none_fit["h1_holds"])
         r = analysis_h1.report(lines, {"pgmpy-code": [lines[0]["item"]]})
         self.assertEqual(r["versions"]["without questions a correct program cannot answer"]["n"]["mcp"], 209)
 
