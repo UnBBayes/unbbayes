@@ -143,12 +143,11 @@ The rule looks at each table and what it reads, because that is where the error 
 - **A parent observed at a point loses nothing.** The table is evaluated at that value.
 - **Any other use of a numeric parent is approximate, even when the child is observed.** An observed logistic child is
   the main case of experiment 2B.
-- **Evidence on part of a bin is approximate.**
+- **A range that ends inside a bin loses nothing.** It splits the bin, for that calculation only.
 
 The Research lead wrote this rule and checked it against direct integration on 400 random small networks. A numeric
-parent read by a threshold agreed within 1e-9, both with point evidence and with a threshold child. The two approximate
-cases can be far off: up to 0.28 with evidence on part of a bin
-([the ruling](https://github.com/UnBBayes/unbbayes/pull/2869)), and 0.30 in the worst bin for an observed probit child in
+parent read by a threshold agreed within 1e-9, both with point evidence and with a threshold child. An approximate
+case can be far off: 0.30 in the worst bin for an observed probit child in
 experiment 2B, with 8 equal-width bins and two tails
 ([`results.json`](https://github.com/UnBBayes/unbbayes/blob/main/docs/research/evaluation/bounded-discretization/results.json),
 `rep_estimate_worst_err`).
@@ -168,9 +167,9 @@ note chooses, it was off by up to 0.042 with 64 bins and 0.021 with 128, for evi
 | `Real` with a density | As above. `P(e)` is a density, so it is not shown as a probability |
 | `Int` | Uses the probability of the value, so `P(e)` stays a probability |
 | A value fixed by the parents (`X = 2 * W`) | Doesn't arise in #2803, which refuses such a node. Later: refused, because there is no density. Families also require a standard deviation above 0 |
-| `bins { … }` | Refused in the first release: nothing is known about the density inside a bin |
+| `bins { … }` | The value counts as its bin; a value on an edge belongs to the bin that starts there. A child's condition such as `X <= 30` still uses the value itself. Refused if another case of the same distribution gives the value a density |
 | Outside the range, or density 0 for every parent configuration | An error for impossible evidence, never a row of zeros |
-| Total weight too small to trust | Computed again in double precision. If that isn't enough, an error, "too extreme to compute", never a row of zeros. See below |
+| Total weight too small to trust | Computed again with logarithms in double precision. If that isn't possible, an error, never a row of zeros. See below |
 
 **Densities are scaled before they reach the tables.** A density can be very large or extremely small, and the tables are
 `float`. Unscaled, it could vanish and return [0, 0] with no error, as in #2792. So each row of densities is computed in
@@ -184,23 +183,38 @@ some terms are lost while others survive. On 4.50.0, a total weight of 1e-44 gav
 was still right ([measured on #2803](https://github.com/UnBBayes/unbbayes/issues/2803#issuecomment-8008186314)). So the
 engine tracks the **total weight** left after scaling:
 
-- **Only queries with point evidence are checked.** Ordinary discrete networks keep their answers.
-- **Below 1e-30, the `float` answer is never shown.**
 - **The total covers the whole query.** It is the product of every factor that the engine divides out on the way, not the
-  last one. Checking each step alone isn't enough: in a small `float` calculation, every step stayed above 1e-30 and the
-  answer was still the wrong state.
-- **Below 1e-30, the answer is computed again in double precision** before anything is refused. The total also shrinks with
-  every ordinary reading: 240 unremarkable readings along a chain took it to about 5e-40, and the `float` answer was still
-  right. In double precision the limit is 1e-280. The answer is refused below that, or when the network is too large for
-  the double-precision engine, as "too extreme to compute". That is a different message from impossible evidence, where a
-  density really is 0. Zeros are never shown.
-- **The total is kept in double precision or as a logarithm.** Kept in `float`, it can come out far too large on a long
-  chain (#2916).
+  last one, and it is kept as a logarithm (#2916).
+- **Below 1e-20, the propagation is repeated with logarithms in double precision** if a number was too small for a
+  `float`, as for any contradicting findings (#2923). The repeated pass takes the logarithms of the densities, of the
+  bins and of the children's probabilities, not the numbers in the tables. They are logarithms from the start, because beyond
+  38 standard deviations the probability of a bin is 0 in double precision too. So there is no lower limit: two readings that
+  make each other improbable by a factor of e^-12500 still give the right answer.
+- **A formula counts as it is calculated.** `1 - logistic(x)` is 0 from about `x = 37` on, in every table. Write
+  `logistic(-x)`, which keeps its digits.
+- **No answer, with a message:** in a network with decisions, or without enough memory for the second pass, such findings are
+  "too improbable to compute with". That is a different message from impossible evidence, where a density really is 0.
+  Zeros are never shown.
+- **An open decision needs more than the total.** A value can be ordinary under one option and very improbable under another. The
+  second option's numbers are then lost, and its expected utility would read 0. So the findings are checked under each option,
+  together with what is known when the decision is made. Below 1e-20 under any of them, there is the message. A decision that is
+  made isn't refused because of the other options, and an option under which the findings are impossible doesn't count.
 
 **The stored tables are never touched.** The scaled densities, and the children's rows at `x0`, belong to the query.
 Clearing the evidence gives the original tables back, and a file saved while evidence is set holds the original tables.
 
 **Means, standard deviations and percentiles** carry their own label. It is **approximate** in the first release.
+
+### Range evidence
+
+Evidence that `X` is from 80 to 92, both included, is calculated on a copy of the network (`NumericEvidence`), like a value.
+The ends of the range become edges there, so the evidence covers whole bins.
+
+- **The network itself doesn't change,** and neither does a file saved while the evidence is set. The other edges stay where
+  they are, and the answer adds the parts of a split bin up again.
+- **A child's hand-written table** says the same for every value in a bin, so both parts use the same column.
+- **In `bins { … }`,** a range that ends inside a bin is refused, and the message names the edges.
+- **If the split makes a table too large,** it is refused with its size.
 
 ### Choosing the bins
 
@@ -307,7 +321,7 @@ confuses it with the old one.
     - an observed logistic child: labelled **approximate**;
     - a numeric parent read by a threshold: labelled **exact**;
     - a logistic child that can't affect the answer: labelled **exact**;
-    - evidence covering part of a bin: labelled **approximate**;
+    - a range that ends inside a bin, above a threshold: labelled **exact**;
     - point evidence far in a tail: an answer, not zeros;
     - two observed nodes with the same parent that disagree strongly: the right answer;
     - two that disagree strongly and have different parents: the right answer or "too extreme to compute", never zeros;

@@ -62,6 +62,13 @@ final class NormalDistribution implements NumericDistribution {
 	}
 
 	@Override
+	public double logProbability(double from, double to) {
+		double probability = probability(from, to);
+		return probability > LEAST_MASS ? Math.log(probability)
+				: StandardNormal.logBetween(Math.max(zLow, (from - mean) / sd), Math.min(zHigh, (to - mean) / sd)) - Math.log(mass);
+	}
+
+	@Override
 	public double logDensity(double x) {
 		return x < low || x > high ? Double.NEGATIVE_INFINITY
 				: StandardNormal.logDensity((x - mean) / sd) - Math.log(sd) - Math.log(mass);
