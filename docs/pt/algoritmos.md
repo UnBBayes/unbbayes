@@ -84,7 +84,7 @@ O [`JunctionTreeAlgorithm`](../../src/main/java/unbbayes/prs/bn/JunctionTreeAlgo
 árvore de junção (moralização, triangulação, cliques e separadores) e propaga nela as evidências. Os resultados são
 exatos. É o algoritmo por trás de **Compilar rede bayesiana** e **Propagar as evidências** no editor e do modo texto.
 Ele trata redes bayesianas e diagramas de influência (nós de decisão e de utilidade) e os tipos de evidência que o
-editor oferece: certa, negativa e por verossimilhança (ou *soft*).
+editor oferece: certa, negativa, de verossimilhança e suave (*soft*).
 
 Os números de [Sua primeira rede bayesiana](primeira-rede.md) foram calculados com ele. Para ver os cliques e os
 separadores, use **Show Junction Tree structure (beta)** no editor ou `-json` no modo texto (veja

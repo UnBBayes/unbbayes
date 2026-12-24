@@ -94,7 +94,7 @@ starts in *edit mode*. From top to bottom it has:
 
 1. Click **Insert probabilistic variable**, then click the canvas where the node should go.
 2. The new node is named `C` followed by a number (`C1`, `C2`, ...), its description is the same text, and
-   it has two states, `false` and `true`. Its table starts as `false` = 1, `true` = 0.
+  it has two states, `false` and `true`. Its table starts as `false` = 1, `true` = 0.
 
 To rename a node, select it, type the new name in **Name:** and press **Enter**. The description works
 the same way in **Description:**. A node name is its identifier in files and on the command line; the
@@ -194,7 +194,8 @@ Click **Compile Bayesian Network**. UnBBayes builds a junction tree, and the win
 mode*:
 
 - on the left, the *evidence tree*: every node by its name, with the probability of each state in percent
-  (`yes 11.03%`) and a bar. All nodes start expanded. The numbers always use a decimal point, in any language;
+  (`yes 11.03%`) and a bar. All nodes start expanded. The numbers use a decimal point in English and a comma in
+  Portuguese;
 - on the right, the network, each node drawn as a box with its states, their probabilities and bars;
 - the status bar shows how long the compilation took.
 
@@ -235,7 +236,8 @@ In the evidence tree:
 - **Ctrl + double-click a state** to enter *negative evidence*: that state becomes impossible (0%).
 - **Right-click a node or a state** to enter *likelihood evidence*. A dialog titled with the node's
   description and name, for example **Has bronchitis (B)**, asks for a value for each state. With
-  **Conditions:** you can make the likelihood depend on other nodes of the same clique. **Confirm** applies
+  **Conditions:** you can make the likelihood depend on other nodes of the same clique of the junction tree.
+  **Confirm** applies
   it. The **Use soft evidence instead of likelihood evidence** option in [Global options](#global-options)
   turns these values into soft evidence.
 - **Click a node's name** to select the node in the drawing.

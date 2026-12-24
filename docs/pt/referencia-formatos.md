@@ -52,7 +52,8 @@ Os formatos dos plug-ins (MEBN/PR-OWL, OOBN, MSBN) estão no [fim desta página]
 | Cores dos nós | sim | sim | não |
 | O tamanho de um só nó | não | sim | não |
 
-- **Os nós contínuos** nunca somem em silêncio: a gravação para com uma mensagem que diz o nome do nó e, no `.net`,
+- **Os nós contínuos** nunca somem em silêncio: a gravação é interrompida, com uma mensagem que diz o nome do nó e, no
+  `.net`,
   manda usar o XMLBIF.
 - **A ordem dos pais de um nó** pode mudar quando você troca de formato, por exemplo de `[B, E]` para `[E, B]` quando a
   `asia.net` é salva como `.xml`. As probabilidades não mudam.
@@ -164,7 +165,8 @@ O `-i ARQUIVO` do modo texto lê evidências com o [`EvidenceIO`](../../src/main
 
 - O nome de um estado pode ter espaços: o estado é o resto da linha depois dos dois-pontos, e `C5: no defect` informa o
   estado `no defect`. As aspas em volta do nome são aceitas e retiradas (`C5: "no defect"`).
-- Um nó desconhecido, um estado desconhecido, um número fora dos estados do nó ou um nó sem estado é um erro, que diz o
+- Um nó desconhecido, um estado desconhecido, um número fora dos estados do nó ou uma linha que não diz o estado do nó
+  é um erro, que diz o
   arquivo e a linha (`evidence.txt, line 3: node C5 has no state "maybe" (its states: no defect, defect).`). Antes da
   versão 4.50.0, um nó desconhecido era ignorado sem aviso.
 
@@ -176,8 +178,8 @@ esta página.
 | Formato | Extensão | Plug-in e classes |
 |---|---|---|
 | MEBN com PR-OWL | `.ubf` (arquivo do UnBBayes) com uma ontologia `.owl` | plug-in MEBN: `unbbayes.io.mebn.UbfIO`, `PrOwlIO`; PR-OWL 2: `UbfIO2` |
-| BN orientada a objetos | `.oobn` | plug-in OOBN: `unbbayes.io.oobn.impl.DefaultOOBNIO` |
-| BN multisseccionada | uma pasta de arquivos `.net` | plug-in MSBN: `unbbayes.io.msbn.impl.DefaultMSBNIO` |
+| Rede bayesiana orientada a objetos (OOBN) | `.oobn` | plug-in OOBN: `unbbayes.io.oobn.impl.DefaultOOBNIO` |
+| Rede bayesiana multisseccionada (MSBN) | uma pasta de arquivos `.net` | plug-in MSBN: `unbbayes.io.msbn.impl.DefaultMSBNIO` |
 
 Há exemplos em [`examples/mebn/`](../../examples/mebn/Asia/asia3.ubf), `examples/oobn/` e `examples/msbn/`. Para
 instalar um plug-in, veja [Plug-ins](plugins.md).

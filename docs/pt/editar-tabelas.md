@@ -20,8 +20,8 @@ para um pai que ainda está na rede (`copyingANodeKeepsItsLinkToAParentThatIsSti
 ## Os quatro casos
 
 - **Excluir ou recortar um nó: os arcos dele somem, e os filhos que ficam ganham uma tabela com médias.**
-  Cada filho perde esse pai. A tabela dele é reescrita, não mantida: cada coluna da tabela nova é a média
-  simples das colunas antigas sobre os estados do pai removido, e continua somando 1. Excluir *Smoker* deixa
+  Cada filho perde esse pai. A tabela dele é reescrita, não mantida: cada coluna da tabela nova é a média simples das
+  colunas antigas, uma para cada estado do pai removido, e continua somando 1. Excluir *Smoker* deixa
   *Bronchitis* com uma coluna só, `0,3; 0,467; 0,233`, a média das três colunas antigas; os outros nós mantêm
   pais e tabelas (`deletingAParentLeavesItsChildrenWithAveragedTables`,
   `cuttingNodesRemovesThemAndRewritesTheTableOfTheNodeLeftBehind`). Excluir um nó do meio encolhe a tabela do

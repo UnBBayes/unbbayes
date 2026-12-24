@@ -40,15 +40,15 @@ Várias redes podem ficar abertas ao mesmo tempo.
 [Abrir um modelo da galeria](abrir-da-galeria.md). O UnBBayes se lembra da grade, do tema e da ordem da árvore de
 evidências: veja [Onde o UnBBayes guarda suas configurações](configuracao.md).
 
-O programa também tem os menus **Ferramentas** e **Amostragem**, que ficam escondidos porque nada no núcleo os
-preenche. Os plug-ins podem acrescentar itens a eles e a **Novo...**.
+O programa também tem os menus **Ferramentas** e **Amostragem**, que não aparecem porque o programa, sem plug-ins, não
+tem itens para eles. Os plug-ins podem acrescentar itens a eles e a **Novo...**.
 
 ### Barra de ferramentas principal
 
 Da esquerda para a direita: **Nova rede**, **Abrir rede**, **Salvar rede**; **Tema claro**, **Tema escuro**, **Usar
 tema local** (o tema do sistema); **Organizar as janelas em cascata**, **Organizar as janelas de cima para baixo**,
 **Organizar as janelas lado a lado**; **Abrir o guia do usuário do UnBBayes (site)**. A barra tem ainda os botões
-**Ferramentas** e **Plugins**, escondidos enquanto nenhum plug-in os preenche.
+**Ferramentas** e **Plugins**, escondidos enquanto nenhum plug-in acrescenta itens a eles.
 
 ## A janela da rede no modo de edição
 
@@ -60,12 +60,12 @@ de edição*. De cima para baixo, ela tem:
 2. **Nome:**, os botões **+** e **−**, e **Descrição:** do nó selecionado.
 3. A aba **Tabela**, com a tabela de probabilidades do nó selecionado.
 4. A área de desenho, com barras de rolagem.
-5. Uma barra de estado (**Pronto**), com o nível de zoom na ponta direita.
+5. Uma barra de status (**Pronto**), com o nível de zoom na ponta direita.
 
-### Andar pela área de desenho
+### Navegar pela área de desenho
 
 - **Zoom**: Ctrl e a roda do mouse, ou o menu **Exibir**. No trackpad de um Mac, o gesto de pinça também funciona.
-  Clique no nível de zoom, na barra de estado, para voltar a 100%.
+  Clique no nível de zoom, na barra de status, para voltar a 100%.
 - **Ver a rede inteira**: **Exibir > Ajustar à Janela**.
 - **Rolar**: a roda do mouse; com Shift, ela rola para os lados.
 - **Arrastar o desenho**: use o botão do meio, ou segure a barra de espaço e arraste com o botão esquerdo.
@@ -77,7 +77,7 @@ de edição*. De cima para baixo, ela tem:
 | **Imprimir o grafo**, **Visualizar a impressão do grafo**, **Salvar o grafo como imagem** | Imprimem ou exportam o desenho. |
 | **Imprimir tabela**, **Visualizar impressão da tabela**, **Salvar a tabela como imagem** | Imprimem ou exportam a tabela do nó selecionado. |
 | **Resetar** | Volta ao ponteiro de seleção. |
-| **Inserir variável de probabilidade** | Clique na área de desenho para criar um nó de probabilidade. |
+| **Inserir variável de probabilidade** | Clique na área de desenho para criar um nó de chance (de probabilidade). |
 | **Inserir variável de decisão**, **Inserir variável de utilidade** | Criam os nós de um diagrama de influência. |
 | **Inserir um nó de um tipo fornecido por um plug-in** | Só aparece quando um plug-in traz tipos de nó. |
 | **Inserir Arco** | Arraste do pai até o filho para criar um arco. |
@@ -97,7 +97,7 @@ de edição*. De cima para baixo, ela tem:
 
 1. Clique em **Inserir variável de probabilidade** e depois no lugar da área de desenho em que o nó deve ficar.
 2. O nó novo se chama `C` mais um número (`C1`, `C2`, ...), a descrição dele é o mesmo texto, e ele tem dois estados,
-   `false` e `true`. A tabela começa com `false` = 1 e `true` = 0.
+  `false` e `true`. A tabela começa com `false` = 1 e `true` = 0.
 
 Para mudar o nome de um nó, selecione-o, digite o nome novo em **Nome:** e tecle **Enter**. A **Descrição:** muda do
 mesmo jeito. O nome identifica o nó nos arquivos e na linha de comando; a descrição é um texto livre.
@@ -133,7 +133,7 @@ Para mudar um valor, dê um duplo clique na célula, digite o número e tecle **
 A lista à esquerda da tabela aplica uma função à tabela inteira quando você clica em **Aplicar**:
 
 - **Criar distribuição uniforme**: todos os estados ficam com a mesma probabilidade.
-- **Normalizar tabela**: cada coluna é dividida pela sua soma, para somar 1 (0.5 e 0.1 viram 0.8333 e 0.1667).
+- **Normalizar tabela**: cada coluna é dividida pela sua soma, para somar 1 (0,5 e 0,1 viram 0,8333 e 0,1667).
 - **Completar células de valor zero usando distribuição uniforme**.
 
 ### Copiar, colar e desfazer
@@ -156,9 +156,9 @@ devolve a rede como estava, com todas as tabelas.
 Clique em **Compilar rede bayesiana**. O UnBBayes monta uma árvore de junção, e a janela passa para o *modo compilado*:
 
 - à esquerda, a *árvore de evidências*: todos os nós, pelo nome, com a probabilidade de cada estado em porcentagem
-  (`yes 11.03%`) e uma barra. Os números usam sempre o ponto decimal, em qualquer idioma;
+  (`yes 11,03%`) e uma barra. Os números usam a vírgula decimal em português e o ponto em inglês;
 - à direita, a rede, com cada nó desenhado como uma caixa com os estados, as probabilidades e as barras;
-- a barra de estado mostra quanto tempo a compilação levou.
+- a barra de status mostra quanto tempo a compilação levou.
 
 ### Barra do modo compilado
 
@@ -193,21 +193,24 @@ dela.
 
 Na árvore de evidências:
 
-- **Dê um duplo clique em um estado** para informar uma *evidência certa*: esse estado passa a ser certo (100%), e o nó
+- **Dê um duplo clique em um estado** para informar uma *evidência certa*: esse estado passa a ter probabilidade 100%,
+  e o nó
   ganha uma moldura verde e uma marca no desenho. Os outros nós só mudam quando você propaga.
 - **Ctrl e duplo clique em um estado** para informar uma *evidência negativa*: esse estado passa a ser impossível (0%).
-- **Clique com o botão direito em um nó ou estado** para informar uma *evidência por verossimilhança*. Uma janela com a
+- **Clique com o botão direito em um nó ou estado** para informar uma *evidência de verossimilhança*. Uma janela com a
   descrição e o nome do nó pede um valor para cada estado. Em **Condições:** você pode fazer a verossimilhança depender
-  de outros nós do mesmo clique. **Confirmar** a aplica. Com a opção **Use soft evidence instead of likelihood
-  evidence** das [Opções Globais](#opções-globais), esses valores viram evidência *soft*.
+  de outros nós do mesmo clique da árvore de junção (um grupo de nós ligados entre si). **Confirmar** a aplica. Com a
+  opção **Use soft evidence instead of likelihood
+  evidence** das [Opções Globais](#opções-globais), esses valores viram evidência suave (*soft*).
 - **Clique no nome de um nó** para selecioná-lo no desenho.
 
 Depois clique em **Propagar as evidências** (ou tecle Ctrl + P). Para informar mais evidências, repita e propague de
 novo.
 
-### Limites a partir das faixas das tabelas
+### Limites a partir dos intervalos das tabelas
 
-Se a rede foi salva com faixas, uma caixa abaixo da árvore de evidências mostra a menor e a maior probabilidade de cada
+Se a rede foi salva com intervalos, uma caixa abaixo da árvore de evidências mostra a menor e a maior probabilidade de
+cada
 estado do nó escolhido (a partir da versão 4.51.0). Veja
 [Veja quão certa é uma resposta](respostas-em-intervalo.md).
 
@@ -219,7 +222,8 @@ estado do nó escolhido (a partir da versão 4.51.0). Veja
 
 ## Avaliar uma rede
 
-**Avaliar rede probabilística** mede o quanto alguns nós de evidência classificam bem um nó alvo. Os passos e os números
+**Avaliar rede probabilística** mede com que frequência os nós de evidência classificam corretamente um nó alvo. Os
+passos e os números
 estão em [Avaliar uma rede](avaliacao.md).
 
 ## Abrir e salvar
@@ -237,8 +241,9 @@ estão em [Avaliar uma rede](avaliacao.md).
   **Cancelar**. O que vale é o conteúdo: mudar algo e voltar atrás não conta, nem compilar ou informar evidências.
 - **Quando um formato não guarda uma mudança**, a pergunta volta depois de salvar e diz o que falta. Um arquivo `.net`,
   por exemplo, não guarda o tamanho de um só nó; **Salvar como...** com `.xml` guarda.
-- **Sair** faz uma só pergunta, com a lista das redes que têm mudanças. O botão diz **Salvar e sair**, ou **Sair sem
-  salvar** se nada estiver marcado; **Continuar trabalhando** volta.
+- **Sair** faz uma só pergunta, com a lista das redes que têm mudanças, cada uma com a opção **Salvar** marcada. O
+  botão diz **Salvar e sair**, ou **Sair sem
+  salvar** se nenhuma estiver marcada; **Continuar trabalhando** volta.
 
 O que cada formato guarda e perde está em [Formatos de arquivo](referencia-formatos.md). Também dá para abrir
 uma rede pela linha de comando: `java -jar unbbayes.jar -gui -n ARQUIVO` (veja as
