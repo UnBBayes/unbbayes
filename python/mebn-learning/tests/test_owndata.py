@@ -390,6 +390,37 @@ def test_a_number_has_its_groups_and_cut_points(tmp_path):
     assert [s["state"] for s in f["states"]] == c.loaded.labels["T.delay"]
 
 
+YEARS = range(1990, 2020)
+
+
+@pytest.mark.parametrize(
+    ("column", "values", "says"),
+    [
+        ("year", YEARS, "up to 1999.67, 1999.67 to 2009.33, over 2009.33"),
+        ("ModelYear", range(1950, 1981), "up to 1960, 1960 to 1970, over 1970"),
+        ("ano_nascimento", range(1950, 1981), "up to 1960, 1960 to 1970, over 1970"),
+        ("AnoNascimento", range(1950, 1981), "up to 1960, 1960 to 1970, over 1970"),
+        (
+            "year",
+            [*range(1950, 1980), "NA"],
+            "up to 1959.67, 1959.67 to 1969.33, over 1969.33",
+        ),  # an empty cell says nothing
+        ("seats", range(1950, 1981), "up to 1,960, 1,960 to 1,970, over 1,970"),  # a quantity in the same range
+        ("plano", range(1950, 1981), "up to 1,960, 1,960 to 1,970, over 1,970"),  # ends in ano, and isn't a year
+        ("cost_per_year", range(1000, 4100, 100), "up to 2,000, 2,000 to 3,000, over 3,000"),  # too large for years
+        ("year", [*range(1950, 1980), 1980.5], "up to 1,960, 1,960 to 1,970, over 1,970"),  # not whole
+    ],
+)
+def test_years_have_no_comma_and_quantities_keep_theirs(tmp_path, column, values, says):
+    n = len(values)
+    c = check_data(folder(tmp_path, {"T": lines(**{column: values, "y": ("ab" * n)[:n]})}))
+    f = facts(c.report)["T", column]
+    assert f"3 groups: {says}." in owndata.column_text(f)
+    assert f.get("years", False) == ("," not in says.replace(", ", " "))
+    low, high = (f"{x:g}" for x in f["cuts"])  # what is saved is the same for both, and has no comma
+    assert c.loaded.labels[f"T.{column}"][:3] == [f"(-inf, {low}]", f"({low}, {high}]", f"({high}, +inf]"]
+
+
 HOURS = [*[40] * 10, 10, 15, 18, 20, 22, 25, 28, 30, 34, 36]  # a cap: the last group had no row
 MOSTLY_LARGEST = [*[40] * 14, 10, 15, 18, 20, 22, 25]  # one group had every row
 MIDDLE = [1, 2, 3, *[40] * 8, 45, 50, 55, 60, 65, 70]  # the middle group had none

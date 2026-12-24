@@ -715,23 +715,28 @@ public class NetworkService {
 	 * @param lastChange when it last changed
 	 * @param role       what the caller may do there, viewer or editor, if it is somebody else's and they joined it (#1349);
 	 *                   else null, and left out
+	 * @param by         the display name of that network's owner; null and left out together with {@code role}
+	 * @param byProviders the ids of the providers that the owner signs in with, because anybody can choose any name; null
+	 *                   and left out together with {@code role}
 	 * @param deletedAt  when it was deleted, for one that can still be restored (#3434); else null, and left out
 	 * @param restorableUntil until when it can be restored; null and left out together with {@code deletedAt}
 	 */
 	public record Listed(String id, String name, long version, Instant created, Instant lastChange,
 			@JsonInclude(JsonInclude.Include.NON_NULL) String role,
+			@JsonInclude(JsonInclude.Include.NON_NULL) String by,
+			@JsonInclude(JsonInclude.Include.NON_NULL) List<String> byProviders,
 			@JsonInclude(JsonInclude.Include.NON_NULL) Instant deletedAt,
 			@JsonInclude(JsonInclude.Include.NON_NULL) Instant restorableUntil) {
 	}
 
-	/** This network with the caller's role there. */
-	public static Listed withRole(Listed network, String role) {
-		return new Listed(network.id(), network.name(), network.version(), network.created(), network.lastChange(), role,
+	/** This network, which the caller joined, with their role there and who owns it. */
+	public static Listed joined(Listed network, String role, String by, List<String> byProviders) {
+		return new Listed(network.id(), network.name(), network.version(), network.created(), network.lastChange(), role, by, byProviders,
 				network.deletedAt(), network.restorableUntil());
 	}
 
 	private Listed listed(OpLog.Entry e) {
-		return new Listed(e.networkId(), nameOf(e.named()), e.version(), e.created(), e.lastChange(), null, e.deletedAt(),
+		return new Listed(e.networkId(), nameOf(e.named()), e.version(), e.created(), e.lastChange(), null, null, null, e.deletedAt(),
 				e.deletedAt() == null ? null : e.deletedAt().plus(retention));
 	}
 

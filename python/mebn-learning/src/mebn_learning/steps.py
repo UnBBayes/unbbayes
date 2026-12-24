@@ -87,6 +87,10 @@ class Steps:
             self._save()
         self.progress.save_in(folder, continued=self.continued)
 
+    def finished(self, name: str) -> bool:
+        """Whether :meth:`kept` will say yes, to know beforehand how much is left."""
+        return name in self._kept
+
     def kept(self, name: str) -> bool:
         """Whether the step was finished before the run was continued; if so, its event says so and it must not run."""
         if name not in self._kept:

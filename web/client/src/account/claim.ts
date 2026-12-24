@@ -15,14 +15,19 @@ export interface Claimable {
   version: number | null;
 }
 
+/** The most owner tokens the server takes in one question. This browser may keep more (home/recent.ts). */
+const MOST_KEYS = 100;
+
 /** What the signed-in account can claim: what this browser made as a guest, then what it holds an owner token for. */
 export async function fetchClaimable(fetcher: typeof fetch): Promise<Claimable[]> {
   const mine = recentNetworks().filter((n) => ownerToken(n.id));
-  const owned = Object.fromEntries(mine.map((n) => [n.id, ownerToken(n.id)]));
-  const offer = (await (await call(fetcher, 'POST', '/api/account/claimable', { owned })).json()) as {
-    guest: { id: string; name: string | null; version: number; lastChange: string }[];
-    owned: string[];
-  };
+  type Offer = { guest: { id: string; name: string | null; version: number; lastChange: string }[]; owned: string[] };
+  const ask = async (some: typeof mine) =>
+    (await (await call(fetcher, 'POST', '/api/account/claimable', { owned: Object.fromEntries(some.map((n) => [n.id, ownerToken(n.id)])) })).json()) as Offer;
+  const offer = await ask(mine.slice(0, MOST_KEYS));
+  for (let i = MOST_KEYS; i < mine.length; i += MOST_KEYS) {
+    offer.owned.push(...(await ask(mine.slice(i, i + MOST_KEYS))).owned);
+  }
   return [
     ...offer.guest.map(({ id, name, version, lastChange }) => ({ id, name, version, lastChange, openByLink: false })),
     ...mine.filter((n) => offer.owned.includes(n.id)).map((n) => ({ id: n.id, name: n.name, version: null, lastChange: null, openByLink: true })),

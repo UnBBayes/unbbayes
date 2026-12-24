@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 
-import { forgetNetwork, forgetOtherAccounts, noteOpened, recentNetworks, rememberNetwork } from './recent';
+import { clearOpened, forgetNetwork, forgetOtherAccounts, forgetUnopenable, noteOpened, recentNetworks, rememberNetwork } from './recent';
 
 describe('recent networks (#1332)', () => {
   beforeEach(() => localStorage.clear());
@@ -22,6 +22,21 @@ describe('recent networks (#1332)', () => {
     const list = recentNetworks();
     expect(list).toHaveLength(30);
     expect(list[0].id).toBe('n39');
+  });
+
+  it('never drops one from before accounts whose key is here (#1349)', () => {
+    localStorage.setItem('unbbayes.owner.old', 'key');
+    rememberNetwork('old', 'Lab model');
+    for (let i = 0; i < 40; i++) {
+      rememberNetwork(`n${i}`, null);
+    }
+    expect(recentNetworks()).toHaveLength(31);
+    clearOpened();
+    forgetUnopenable('old');
+    expect(recentNetworks().map((n) => n.id)).toEqual(['old']);
+    rememberNetwork('n1', null);
+    forgetUnopenable('n1');
+    expect(recentNetworks().map((n) => n.id)).toEqual(['old']);
   });
 
   it('forgets one, and survives bad stored data', () => {

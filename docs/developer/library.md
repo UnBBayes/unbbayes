@@ -104,6 +104,11 @@ model already has under another type is a `BAD_ARGUMENTS` error that names both 
 Where entities may come from: a finding's entities must be instances of the model (the UBF file) or the call's own
 entities; a question's entities may also come from the PowerLoom file (`.plm`). An entity known only to the `.plm` is an
 `UNKNOWN_ENTITY` error in a finding.
+From MEBN 1.24.0 the result names the lines of the PowerLoom file that weren't used as they stand, each with its number and the
+reason: `Result.getKnowledgeBaseProblems()`, and `knowledgeBaseProblems` in the JSON (only if there are any). Examples are a value that isn't
+one of the node's states, an entity of the wrong type, or two values for the same entities, of which neither is used. Look at this
+list before you trust an answer. A file that stops making sense, for example because a bracket is missing, is a `BAD_INPUT` error
+that names the line. A file with another value than a finding on the model itself (`Model.getMebn()`) is a `BAD_INPUT` error too (#3388).
 Entity names stay as in the file. Calls are safe to repeat in one JVM (hundreds of queries give identical
 numbers) but run one at a time: PowerLoom is one engine per process. In 1.22.0, a query whose SSBN cannot be built can make later
 calls in the same program fail; the next MEBN release fixes this (#1771). The tests

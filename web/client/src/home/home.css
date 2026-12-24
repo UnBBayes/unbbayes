@@ -292,3 +292,166 @@
     grid-template-columns: 1fr 1fr;
   }
 }
+
+/* the lists with sign-in on (AccountNetworks.tsx) */
+.home-lists {
+  margin-top: 2rem;
+  scroll-margin-top: 1rem;
+}
+
+.home-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin-bottom: 12px;
+  border-bottom: 1px solid var(--ub-divider);
+}
+
+.home-tabs [role='tablist'] {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.home-tabs [role='tab'] {
+  padding: 8px 12px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: transparent;
+  color: var(--ub-muted);
+  font: inherit;
+  cursor: pointer;
+}
+
+.home-tabs [role='tab'][aria-selected='true'] {
+  border-bottom-color: var(--ub-accent);
+  color: inherit;
+  font-weight: 600;
+}
+
+.home-tabs input {
+  flex: 0 1 260px;
+  min-width: 0;
+  margin-bottom: 6px;
+  padding: 5px 10px;
+  border: 1px solid var(--ub-divider);
+  border-radius: 8px;
+  background: var(--ub-surface);
+  color: inherit;
+  font: inherit;
+}
+
+/* the tab says it to the eye; a screen reader finds the list by its heading, and the focus can come here */
+.home-list-heading:not(:focus) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.home-list-heading:focus {
+  margin: 0 0 8px;
+  font-size: 1rem;
+}
+
+.home-note:empty {
+  margin: 0;
+}
+
+.home-rows {
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--ub-divider);
+  border-radius: 10px;
+  background: var(--ub-surface);
+}
+
+.home-rows li {
+  display: flex;
+  align-items: center;
+  gap: 4px 12px;
+  min-height: 34px;
+  padding: 6px 12px 6px 18px;
+}
+
+.home-rows li + li {
+  border-top: 1px solid var(--ub-divider);
+}
+
+.home-row-name {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+
+.home-row-name a {
+  color: inherit;
+}
+
+.home-row-detail {
+  flex: 0 1 auto;
+  color: var(--ub-muted);
+}
+
+.home-row-actions {
+  display: flex;
+  flex: none;
+  gap: 8px;
+}
+
+.home-role {
+  flex: none;
+  padding: 2px 8px;
+  border: 1px solid var(--ub-divider);
+  border-radius: 999px;
+  font-size: 0.85em;
+}
+
+.home-opened > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 20px 0 8px;
+}
+
+.home-opened h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.home-waiting span {
+  display: block;
+  height: 34px;
+  margin-bottom: 8px;
+  border-radius: 8px;
+  background: var(--ub-hover);
+}
+
+/* on a phone a row's words and buttons stand under its name */
+@media (max-width: 600px) {
+  .home-rows li {
+    flex-wrap: wrap;
+    padding: 10px 14px;
+  }
+
+  .home-row-name {
+    flex-basis: 100%;
+  }
+
+  .home-row-detail {
+    flex: 1 1 auto;
+  }
+
+  .home-tabs input {
+    flex: 1 1 100%;
+  }
+}

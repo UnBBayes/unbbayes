@@ -21,6 +21,8 @@ export type Problem = Exclude<OutcomeKind, 'done' | 'linked'>;
 /** A file size as people write it: 256 KB, 5 MB. */
 export const fileSize = (bytes: number) => (bytes < 1024 * 1024 ? `${Math.floor(bytes / 1024)} KB` : `${Math.floor(bytes / (1024 * 1024))} MB`);
 
+const dayOf = (at: Date, locale: string) => at.toLocaleDateString(locale, { dateStyle: 'medium' });
+const timeOf = (at: Date, locale: string) => at.toLocaleTimeString(locale, { timeStyle: 'short' });
 /** How many times larger an account's networks may be; at least 1. */
 const times = (g: GuestAllowance) => Math.max(1, Math.floor(g.signedInLimits.compileCells / g.limits.compileCells));
 
@@ -116,6 +118,67 @@ export interface AccountMessages {
   sharedWithYou: (edits: boolean) => { before: string; after: string };
   join: string;
   joined: string;
+  /** Sharing one's own network. The dates are given as they are, and written in the page's language. */
+  share: string;
+  shareSignIn: string;
+  shareTitle: (name: string) => string;
+  shareAbout: string;
+  links: string;
+  people: string;
+  newLink: string;
+  linkAllows: string;
+  roles: Record<'viewer' | 'editor', string>;
+  ends: string;
+  never: string;
+  days: (n: number) => string;
+  pickDate: string;
+  copyNow: string;
+  copy: string;
+  linkCopied: (edits: boolean) => string;
+  copyRefused: string;
+  madeOn: (at: Date) => string;
+  noEnd: string;
+  until: (at: Date) => string;
+  lostLink: string;
+  linksFull: string;
+  revoke: string;
+  revokeAsk: string;
+  you: (name: string) => string;
+  owner: string;
+  joinedOn: (at: Date) => string;
+  sameName: string;
+  remove: string;
+  /** `links` says whether a link of the network still works. */
+  removeAsk: (name: string, links: boolean) => string;
+  canEditAgain: (name: string) => string;
+  onlyOwnerShares: (owner: string | null) => string;
+  claimToShare: string;
+  addressOpens: (until: string | null) => string;
+  copyAddress: string;
+  /** The start page's lists. The dates are given as they are, and `when` as words such as "2 hours ago". */
+  networksLabel: string;
+  myNetworks: string;
+  sharedWithMe: string;
+  galleryTab: string;
+  beforeAccounts: string;
+  searchNetworks: string;
+  noneFound: string;
+  showMore: string;
+  edited: (when: string) => string;
+  /** `shared`: somebody joined it, or a link of it works. */
+  deleteAsk: (name: string, days: number, shared: boolean) => string;
+  deletedRow: (when: string, gone: Date) => string;
+  deletedOn: (at: Date) => string;
+  networksFailed: string;
+  openedHere: string;
+  openedOn: (at: Date) => string;
+  onlyThisBrowser: string;
+  clearList: string;
+  clearAsk: string;
+  clear: string;
+  noNetworks: string;
+  browseGallery: string;
+  nothingShared: string;
   /** For somebody who may only view the network. */
   viewOnly: string;
   viewOnlyWhy: string;
@@ -254,6 +317,73 @@ const en: AccountMessages = {
   }),
   join: 'Join',
   joined: 'Added to Shared with me.',
+  share: 'Share',
+  shareSignIn: 'Sign in to share this network with links and roles.',
+  shareTitle: (name) => `Share "${name}"`,
+  shareAbout: 'Anyone with a link can view or edit the network, as the link says, without signing in.',
+  links: 'Links',
+  people: 'People',
+  newLink: 'New link',
+  linkAllows: 'What the link allows',
+  roles: { viewer: 'Can view', editor: 'Can edit' },
+  ends: 'ends',
+  never: 'Never',
+  days: (n) => `${n} days`,
+  pickDate: 'Pick a date…',
+  copyNow: "Copy this link now. You won't see it again.",
+  copy: 'Copy',
+  linkCopied: (edits) => `Link copied. Anyone with it can ${edits ? 'edit' : 'view'} the network.`,
+  copyRefused: "The browser didn't allow copying. Select the link and copy it yourself.",
+  madeOn: (at) => `made ${dayOf(at, 'en')}, ${timeOf(at, 'en')}`,
+  noEnd: 'no end date',
+  until: (at) => `until ${dayOf(at, 'en')}`,
+  lostLink: 'Lost a link? Revoke it and make a new one.',
+  linksFull: 'This network has 20 links, the most it can have. Revoke one first.',
+  revoke: 'Revoke',
+  revokeAsk: 'Revoke this link? It stops working now, for everyone who opened it. People who joined stay under People: remove them there.',
+  you: (name) => `${name} (you)`,
+  owner: 'Owner',
+  joinedOn: (at) => `joined ${dayOf(at, 'en')}`,
+  sameName: 'Another person here has the same name.',
+  remove: 'Remove',
+  removeAsk: (name, links) =>
+    links
+      ? `Remove ${name}? ${name} can come back with a link that still works. To keep ${name} out, revoke the links ${name} may have first.`
+      : `Remove ${name}? ${name} can't open this network any more.`,
+  canEditAgain: (name) => `${name} can edit again with an edit link that still works. Revoke it first.`,
+  onlyOwnerShares: (owner) => `Only the owner can share this network.${owner ? ` Ask ${owner}.` : ''}`,
+  claimToShare: 'Claim this network first to share it.',
+  addressOpens: (until) => `Anyone with the address can open this network${until ? ` until ${until}` : ''}.`,
+  copyAddress: 'Copy the address',
+  networksLabel: 'Networks',
+  myNetworks: 'My networks',
+  sharedWithMe: 'Shared with me',
+  galleryTab: 'Gallery',
+  beforeAccounts: 'made before accounts',
+  searchNetworks: 'Search my networks',
+  noneFound: 'No network has that in its name.',
+  showMore: 'Show more',
+  edited: (when) => `edited ${when}`,
+  deleteAsk: (name, days, shared) =>
+    [
+      `Delete "${name}"?`,
+      days > 0 ? `You can restore it for ${days} ${days === 1 ? 'day' : 'days'}.` : "It can't be undone.",
+      shared && "The people you shared it with can't open it any more.",
+    ]
+      .filter(Boolean)
+      .join(' '),
+  deletedRow: (when, gone) => `deleted ${when}, gone on ${dayOf(gone, 'en')}`,
+  deletedOn: (at) => `Deleted on ${dayOf(at, 'en')}`,
+  networksFailed: "We couldn't load your networks.",
+  openedHere: 'Opened in this browser',
+  openedOn: (at) => `opened ${dayOf(at, 'en')}, by link`,
+  onlyThisBrowser: 'Only this browser knows this list.',
+  clearList: 'Clear list…',
+  clearAsk: 'Clear this list? The networks stay. To open one again, you need its link.',
+  clear: 'Clear',
+  noNetworks: 'No networks yet.',
+  browseGallery: 'Browse the gallery',
+  nothingShared: 'Nothing shared with you yet. When someone shares a network, open its link and choose Join.',
   viewOnly: 'View only',
   viewOnlyWhy: 'You can view this network, not change it. To try evidence, open a copy.',
   openCopy: 'Open a copy',
@@ -409,6 +539,73 @@ const pt: AccountMessages = {
   }),
   join: 'Participar',
   joined: 'Adicionada a Compartilhadas comigo.',
+  share: 'Compartilhar',
+  shareSignIn: 'Entre para compartilhar esta rede com links e papéis.',
+  shareTitle: (name) => `Compartilhar "${name}"`,
+  shareAbout: 'Quem tiver um link pode ver ou editar a rede, conforme o link, sem entrar em uma conta.',
+  links: 'Links',
+  people: 'Pessoas',
+  newLink: 'Novo link',
+  linkAllows: 'O que o link permite',
+  roles: { viewer: 'Pode ver', editor: 'Pode editar' },
+  ends: 'termina',
+  never: 'Nunca',
+  days: (n) => `${n} dias`,
+  pickDate: 'Escolher uma data…',
+  copyNow: 'Copie este link agora. Você não o verá de novo.',
+  copy: 'Copiar',
+  linkCopied: (edits) => `Link copiado. Quem o tiver pode ${edits ? 'editar' : 'ver'} a rede.`,
+  copyRefused: 'O navegador não permitiu copiar. Selecione o link e copie você mesmo.',
+  madeOn: (at) => `criado em ${dayOf(at, 'pt-BR')}, ${timeOf(at, 'pt-BR')}`,
+  noEnd: 'sem data de fim',
+  until: (at) => `até ${dayOf(at, 'pt-BR')}`,
+  lostLink: 'Perdeu um link? Revogue-o e crie outro.',
+  linksFull: 'Esta rede tem 20 links, o máximo possível. Revogue um antes.',
+  revoke: 'Revogar',
+  revokeAsk: 'Revogar este link? Ele deixa de funcionar agora, para todos que o abriram. Quem escolheu Participar continua em Pessoas: remova por lá.',
+  you: (name) => `${name} (você)`,
+  owner: 'Dono da rede',
+  joinedOn: (at) => `participa desde ${dayOf(at, 'pt-BR')}`,
+  sameName: 'Outra pessoa aqui tem o mesmo nome.',
+  remove: 'Remover',
+  removeAsk: (name, links) =>
+    links
+      ? `Remover ${name}? ${name} pode voltar com um link que ainda funciona. Para impedir isso, revogue antes os links que ${name} possa ter.`
+      : `Remover ${name}? ${name} não vai mais conseguir abrir esta rede.`,
+  canEditAgain: (name) => `${name} pode voltar a editar com um link de edição que ainda funciona. Revogue-o antes.`,
+  onlyOwnerShares: (owner) => `Só o dono da rede pode compartilhá-la.${owner ? ` Fale com ${owner}.` : ''}`,
+  claimToShare: 'Reivindique esta rede antes de compartilhá-la.',
+  addressOpens: (until) => `Quem tiver o endereço pode abrir esta rede${until ? ` até ${until}` : ''}.`,
+  copyAddress: 'Copiar o endereço',
+  networksLabel: 'Redes',
+  myNetworks: 'Minhas redes',
+  sharedWithMe: 'Compartilhadas comigo',
+  galleryTab: 'Galeria',
+  beforeAccounts: 'de antes das contas',
+  searchNetworks: 'Buscar nas minhas redes',
+  noneFound: 'Nenhuma rede tem isso no nome.',
+  showMore: 'Mostrar mais',
+  edited: (when) => `editada ${when}`,
+  deleteAsk: (name, days, shared) =>
+    [
+      `Excluir "${name}"?`,
+      days > 0 ? `Você pode restaurá-la por ${days} ${days === 1 ? 'dia' : 'dias'}.` : 'Não é possível desfazer.',
+      shared && 'As pessoas com quem você a compartilhou não conseguem mais abri-la.',
+    ]
+      .filter(Boolean)
+      .join(' '),
+  deletedRow: (when, gone) => `excluída ${when}, some em ${dayOf(gone, 'pt-BR')}`,
+  deletedOn: (at) => `Excluída em ${dayOf(at, 'pt-BR')}`,
+  networksFailed: 'Não foi possível carregar suas redes.',
+  openedHere: 'Abertas neste navegador',
+  openedOn: (at) => `aberta em ${dayOf(at, 'pt-BR')}, por link`,
+  onlyThisBrowser: 'Só este navegador conhece esta lista.',
+  clearList: 'Limpar lista…',
+  clearAsk: 'Limpar esta lista? As redes continuam existindo. Para abrir uma de novo, você precisa do link dela.',
+  clear: 'Limpar',
+  noNetworks: 'Nenhuma rede ainda.',
+  browseGallery: 'Ver a galeria',
+  nothingShared: 'Nada foi compartilhado com você ainda. Quando alguém compartilhar uma rede, abra o link e escolha Participar.',
   viewOnly: 'Só leitura',
   viewOnlyWhy: 'Você pode ver esta rede, mas não mudá-la. Para testar evidências, abra uma cópia.',
   openCopy: 'Abrir uma cópia',

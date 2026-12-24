@@ -129,6 +129,29 @@ public interface KnowledgeBase {
 	public void loadModule(File file, boolean findingModule) throws UBIOException;
 
 	/**
+	 * Reads what a file of findings says, without loading it (#3388): loading can drop a line without a word.
+	 *
+	 * @param file the file
+	 * @return its statements; null if this knowledge base has no lines to read, such as an ontology
+	 * @throws FindingsFile.UnreadableException if the file stops making sense
+	 * @throws UBIOException                    if it can't be read
+	 * @see FindingsLoad
+	 */
+	public default FindingsFile readFindings(File file) throws UBIOException {
+		return null;
+	}
+
+	/**
+	 * Whether this knowledge base can't store a value, because it keeps the word for itself (#3388).
+	 *
+	 * @param value the name of a state or an entity
+	 * @return true if a finding with it would be refused; false if it is stored, or if nobody knows
+	 */
+	public default boolean refuses(String value) {
+		return false;
+	}
+
+	/**
 	 * Evaluate a simple formula. A simple formula is a formula that doesn't have 
 	 * variables not instanciated and the result is a boolean value (true/false). <p>
 	 * 
