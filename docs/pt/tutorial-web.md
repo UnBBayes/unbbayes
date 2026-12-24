@@ -167,6 +167,9 @@ Com esse link, as pessoas veem a rede, mas não a mudam. Para testar evidências
 ideia, abra **Compartilhar** de novo e clique em **Revogar** ao lado do link. O resto está no guia:
 [Visitantes e contas](editor-web.md#visitantes-e-contas).
 
+**Era só um teste?** Clique no seu nome, no alto, e em **Conta e formas de entrar**. **Excluir conta**, no fim da página, exclui a conta e todas
+as suas redes, e isso [não pode ser desfeito](editor-web.md#exclua-a-sua-conta).
+
 ## E depois
 
 - O [guia do usuário](editor-web.md) cobre o resto: evidência suave, o inspetor, diagramas de

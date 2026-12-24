@@ -1,0 +1,134 @@
+// Deleting the account in a real browser (issue #3824, docs/design/web-sign-in-ux.md §9): the dialog, the tabs that were open,
+// and what is left. Carla is only in this file, so that no other test loses its account.
+import { expect, test, type Page } from '@playwright/test';
+
+async function shot(page: Page, name: string) {
+  if (process.env.UB_AUTH_SHOTS) {
+    await page.screenshot({ path: `${process.env.UB_AUTH_SHOTS}/${name}.png` });
+  }
+}
+
+async function signIn(page: Page, person: string) {
+  await page.goto('/');
+  await page.getByRole('banner').getByRole('button', { name: 'Sign in' }).click();
+  await page.getByRole('button', { name: 'Continue with Test University' }).click();
+  await page.getByRole('link', { name: `Continue as ${person}` }).click();
+  await expect(page.getByRole('button', { name: `Account: ${person}` })).toBeVisible();
+}
+
+/** A call of the page's own, so that it has the page's cookies and CSRF token. */
+async function call<T>(page: Page, method: string, path: string, body?: unknown): Promise<T> {
+  return page.evaluate(
+    async ([m, p, b]) => {
+      const response = await fetch(p!, { method: m!, headers: { 'Content-Type': 'application/json' }, ...(b ? { body: b } : {}) });
+      if (!response.ok) {
+        throw new Error(`${m} ${p} answered ${response.status}: ${await response.text()}`);
+      }
+      return response.status === 204 ? null : response.json();
+    },
+    [method, path, body === undefined ? null : JSON.stringify(body)],
+  ) as Promise<T>;
+}
+
+const create = async (page: Page, name: string) => (await call<{ id: string }>(page, 'POST', '/api/networks', { name })).id;
+const share = async (page: Page, id: string, role: string) =>
+  `/n/${id}#s=${(await call<{ token: string }>(page, 'POST', `/api/networks/${id}/share-links`, { role })).token}`;
+
+test('a person deletes the account: its networks close, its unsent edits go, and nothing of it comes back', async ({ page, context, browser }) => {
+  const ana = await (await browser.newContext()).newPage();
+  await signIn(ana, 'Ana Souza');
+  const others = await create(ana, "Ana's network");
+  const invitation = await share(ana, others, 'editor');
+
+  await signIn(page, 'Carla Dias');
+  await page.goto('/account');
+  await page.getByRole('button', { name: 'Delete account' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Delete account' });
+  await expect(dialog).toContainText('This deletes your account. Share links');
+  await expect(dialog.getByRole('textbox')).toBeFocused();
+  await shot(page, '60-delete-no-network');
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+
+  const names = ['Chest clinic', 'Fire alarm', 'Sprinkler', 'Car start', 'Student', 'Weather'];
+  const own: string[] = [];
+  for (const name of names) {
+    own.push(await create(page, name));
+    await share(page, own[own.length - 1]!, 'viewer');
+  }
+  await call(page, 'DELETE', `/api/networks/${await create(page, 'Old one')}`);
+
+  // a tab with one of Carla's networks, and one with Ana's, where she joined and whose last edit the server never hears
+  const mine = await context.newPage();
+  await mine.goto(`/?network=${own[0]}`);
+  await expect(mine.getByRole('contentinfo')).toContainText('0 nodes');
+  const joined = await context.newPage();
+  let cut = false;
+  await joined.routeWebSocket(/\/ws\/networks\//, (ws) => {
+    const server = ws.connectToServer();
+    ws.onMessage((message) => {
+      if (!cut) {
+        server.send(message);
+      }
+    });
+  });
+  await joined.goto(invitation);
+  await joined.getByRole('button', { name: 'Join' }).click();
+  await expect(joined.getByRole('contentinfo')).toContainText('0 nodes');
+  await expect(joined.getByRole('button', { name: 'Join' })).toHaveCount(0);
+  cut = true;
+  await joined.locator('.react-flow__pane').dblclick({ position: { x: 300, y: 250 } });
+  await expect(joined.locator('.react-flow__node')).toHaveCount(1);
+
+  await page.getByRole('button', { name: 'Delete account' }).click();
+  await expect(dialog).toContainText('This deletes your account and 6 networks.');
+  await expect(dialog).toContainText("Networks you deleted before can't be restored any more.");
+  await expect(dialog).toContainText('and 1 more. If someone still needs one');
+  const confirm = dialog.getByRole('button', { name: 'Delete account' });
+  await dialog.getByRole('textbox').fill('Carla');
+  await page.keyboard.press('Enter');
+  await expect(confirm).toHaveAttribute('aria-disabled', 'true');
+  await shot(page, '61-delete-shared');
+  await dialog.getByRole('textbox').fill('carla dias');
+  await expect(confirm).toHaveAttribute('aria-disabled', 'false');
+  await page.keyboard.press('Enter');
+
+  await expect(page.getByText('Your account was deleted.')).toBeVisible();
+  expect(new URL(page.url()).pathname).toBe('/');
+  await expect(page.getByRole('banner').getByRole('button', { name: 'Sign in' })).toBeVisible();
+  await shot(page, '62-deleted');
+
+  await expect(mine.getByRole('alert').filter({ hasText: 'This network was deleted.' })).toBeVisible();
+  await expect(mine.getByRole('button', { name: 'Restore' })).toHaveCount(0);
+  const strip = joined.getByRole('alert').filter({ hasText: "Your account was deleted, so you can't edit this network any more. 1 change wasn't saved." });
+  await expect(strip).toBeVisible();
+  await expect(strip.getByRole('button')).toHaveText(['Sign in']);
+  await expect(joined.locator('.dropped-edits')).toHaveCount(0);
+  await expect(joined.locator('.react-flow__node')).toHaveCount(0);
+  await shot(joined, '63-strip');
+  expect(await joined.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('unbbayes.unsent.')))).toEqual([]);
+
+  // the same person at the provider is somebody new here
+  await signIn(page, 'Carla Dias');
+  expect(await call<unknown[]>(page, 'GET', '/api/networks?limit=50')).toEqual([]);
+  // the network of somebody else is still there
+  expect(await call<{ id: string }>(ana, 'GET', `/api/networks/${others}`)).toMatchObject({ id: others });
+  await ana.context().close();
+});
+
+test('the dialog in Portuguese, in the dark and on a phone', async ({ browser }) => {
+  const context = await browser.newContext({ colorScheme: 'dark', locale: 'pt-BR', viewport: { width: 375, height: 700 } });
+  const page = await context.newPage();
+  await page.goto('/account');
+  await page.getByRole('main').getByRole('button', { name: 'Entrar' }).click();
+  await page.getByRole('button', { name: 'Continuar com Test University' }).click();
+  await page.getByRole('link', { name: 'Continue as Carla Dias' }).click();
+  await page.getByRole('button', { name: 'Excluir conta' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Excluir conta' });
+  await expect(dialog).toContainText('Para confirmar, digite seu nome de exibição: Carla Dias');
+  const box = (await dialog.boundingBox())!;
+  expect(box.x).toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width).toBeLessThanOrEqual(375);
+  await shot(page, '64-delete-dark-pt-phone');
+  await context.close();
+});
