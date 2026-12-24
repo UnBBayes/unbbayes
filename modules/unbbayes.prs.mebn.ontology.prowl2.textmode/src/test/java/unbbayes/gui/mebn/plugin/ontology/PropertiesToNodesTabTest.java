@@ -138,6 +138,20 @@ public class PropertiesToNodesTabTest {
 		assertEquals(a + ": hasReport, " + b + " is the subject", new Row(ontology(), node).argumentWords());
 	}
 
+	/** Its facts are never read, as those of a node just dropped, which has no arguments yet. */
+	@Test
+	public void aPropertyWithoutArgumentsIsAWarning() {
+		ResidentNode node = withArguments(2);
+		new ArrayList<Argument>(node.getArgumentList()).forEach(node::removeArgument);
+		assertTrue(node.getArgumentList().isEmpty());
+		IRIAwareMultiEntityBayesianNetwork.addDefineUncertaintyToMEBN(model, node, OTHER);
+		Row row = new Row(ontology(), node);
+		assertTrue(row.isWarning());
+		assertEquals("No arguments yet", row.argumentWords());
+		IRIAwareMultiEntityBayesianNetwork.addDefineUncertaintyToMEBN(model, node, null);
+		assertFalse(new Row(ontology(), node).isWarning());
+	}
+
 	@Test
 	public void everyResidentNodeHasARowAndTheWarningsAreCounted() throws Exception {
 		SwingUtilities.invokeAndWait(() -> {
