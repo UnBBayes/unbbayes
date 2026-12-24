@@ -3,7 +3,6 @@
 import csv
 import importlib.util
 import json
-import os
 import re
 from pathlib import Path
 
@@ -471,15 +470,3 @@ def test_a_table_where_all_rows_are_linked_is_untested(tmp_path):
     assert [c["label"] for c in r["columns"]] == [UNTESTED]
     assert r["says"]["headline"].startswith("This model is untested")
     assert "Untested" in (out / "report.md").read_text()
-
-
-@pytest.mark.skipif(
-    not os.environ.get("MEBN_LEARNING_CLASSPATH"), reason="needs the Java side ($MEBN_LEARNING_CLASSPATH)"
-)
-def test_a_model_learned_with_three_parents_answers_a_question(tmp_path, capsys):
-    out = tmp_path / "run"
-    assert cli.main(["learn-data", str(PICTURES / "vehicle-400"), str(out), "--max-parents", "3"]) == 0
-    assert "It predicts 5 of your 7 columns better" in capsys.readouterr().out
-    question = ["--node", "Object.ObjectType", "--row", "194", "--out", str(tmp_path / "answer.json")]
-    assert cli.main(["ask", str(out / "check/data"), str(out / "learned/theory.json"), *question]) == 0
-    assert sum(json.loads((tmp_path / "answer.json").read_text())["probabilities"]) == pytest.approx(1)

@@ -161,3 +161,14 @@ def test_the_near_rows_answer_as_all_rows_do(tmp_path):
             world["states"]["values"][a.name] = [None] * skel.n[a.etype]
     everything = run(world, "Object.ObjectType", "Objectx30")
     assert answer["probabilities"] == pytest.approx(everything["exact"], abs=1e-6)
+
+
+def test_a_model_learned_with_three_parents_answers_a_question(tmp_path, capsys):
+    """``learn-data`` from the user's tables to the exported model and an answer (#3014)."""
+    out = tmp_path / "run"
+    assert cli.main(["learn-data", str(TABLES / "vehicle-400"), str(out), "--max-parents", "3"]) == 0
+    assert (out / "learned/learned.ubf").stat().st_size > 1000
+    assert "It predicts 5 of your 7 columns better" in capsys.readouterr().out
+    question = ["--node", "Object.ObjectType", "--row", "194", "--out", str(tmp_path / "answer.json")]
+    assert cli.main(["ask", str(out / "check/data"), str(out / "learned/theory.json"), *question]) == 0
+    assert sum(json.loads((tmp_path / "answer.json").read_text())["probabilities"]) == pytest.approx(1)
