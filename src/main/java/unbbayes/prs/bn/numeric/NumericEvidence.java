@@ -1,6 +1,7 @@
 package unbbayes.prs.bn.numeric;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.List;
@@ -261,6 +262,14 @@ public final class NumericEvidence {
 	 */
 	public AnswerPrecision precision(Node query) {
 		return AnswerPrecision.of(network, query, known());
+	}
+
+	/**
+	 * As {@link #precision(Node)}, for the probabilities of several nodes together, and so for what follows from them, such as how
+	 * often some of the nodes tell the state of another.
+	 */
+	public AnswerPrecision precision(Collection<? extends Node> queries) {
+		return AnswerPrecision.of(network, queries, known());
 	}
 
 	/** As {@link #precision(Node)}, for the expected utilities and the best choices of a network with decisions. */

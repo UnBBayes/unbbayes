@@ -61,6 +61,13 @@
 			<version>4.12</version>
 			<scope>test</scope>
 		</dependency>
+		<!-- PR-OWL 2's tabs in this editor (#2217). The test is here and not there: PR-OWL 2 is released before this module is -->
+		<dependency>
+			<groupId>org.unbbayes</groupId>
+			<artifactId>unbbayes.prs.mebn.ontology.prowl2.textmode</artifactId>
+			<version>1.1.1-SNAPSHOT</version>
+			<scope>test</scope>
+		</dependency>
 	</dependencies>
 
 	<build>

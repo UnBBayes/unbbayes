@@ -8,6 +8,7 @@ import io
 import json
 import os
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -59,7 +60,8 @@ class Thresholds(unittest.TestCase):
         self.assertEqual(10, T["new_class_seconds"])
         self.assertEqual({"over_p50_ratio": 1.2, "over_p50_seconds": 30}, T["job"])
         self.assertEqual({"over_p90_times": 3, "over_seconds": 120}, T["job_unknown_speed"])
-        self.assertEqual({"builds": 10, "at_least": 5, "look_back": 60, "over_ratio": 1.25, "over_seconds": 5}, T["main_newest"])
+        self.assertEqual({"builds": 10, "at_least": 5, "look_back": 60, "over_ratio": 1.25, "over_seconds": 5, "time_limit_seconds": 120},
+                         T["main_newest"])
         self.assertEqual((300, 300, False), (T["job_limit_seconds"], T["run_wall_seconds"], T["run_wall_fails"]))
         self.assertEqual(["modules shard (rest)", "newer-java", "plugins"], T["known_debt_jobs"])
         self.assertEqual((["markov-sbn"], "ci-time:accepted"), (T["never_fails"], T["accepted_label"]))
@@ -403,6 +405,22 @@ class CommandLine(unittest.TestCase):
             self.assertEqual(0, code)
             self.assertIn("could not be read", out)
             self.assertIn(type(error).__name__, err)
+
+    def test_a_call_that_hangs_ends_at_the_time_limit(self):
+        t = {**T, "main_newest": {**T["main_newest"], "time_limit_seconds": 0.2}}
+        flag = {"kind": "class", "name": K, "now": 80.0, "fails": True, "why": "x"}
+        real, alarm = tg.cb.newest, tg.signal.getsignal(tg.signal.SIGALRM)
+        tg.cb.newest = lambda *a: tg.subprocess.run(["sleep", "30"], check=True)
+        err, start = io.StringIO(), time.monotonic()
+        try:
+            with contextlib.redirect_stderr(err):
+                self.assertIsNone(tg.read_newest([flag], "run", "cache", t))
+        finally:
+            tg.cb.newest = real
+        self.assertLess(time.monotonic() - start, 20)
+        self.assertIn("TimeoutError: not done after 0.2 s", err.getvalue())
+        self.assertEqual((0.0, 0.0), tg.signal.getitimer(tg.signal.ITIMER_REAL), "no alarm is left behind")
+        self.assertEqual(alarm, tg.signal.getsignal(tg.signal.SIGALRM))
 
     def test_enforcing_without_the_second_look_is_refused(self):
         with self.assertRaises(SystemExit), contextlib.redirect_stderr(io.StringIO()):
