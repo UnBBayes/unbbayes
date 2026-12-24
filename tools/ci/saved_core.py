@@ -20,9 +20,11 @@ import sys
 import zipfile
 from pathlib import Path
 
-# What the core's build reads: its sources, its pom.xml, the jars of the pom's own repository, Maven's settings in the project, and how CI builds,
-# saves and restores it. testdata/ is only read by the core's tests, which don't run here.
-INPUTS = ['src', 'pom.xml', 'lib', '.mvn', '.github/actions/core', 'tools/ci/saved_core.py']
+# What the core's build reads: its sources, how git writes them to the disk (.gitattributes), its pom.xml, the jars of the pom's own repository,
+# Maven's settings in the project and in CI, and how CI builds, saves and restores it. testdata/ is only read by the core's tests, which don't
+# run here.
+INPUTS = ['src', '.gitattributes', 'pom.xml', 'lib', '.mvn', '.github/actions/maven-setup', 'tools/ci/mvn', 'tools/ci/settings.xml',
+          'tools/ci/repo-filters', 'tools/ci/drop-own-jars.sh', '.github/actions/core', 'tools/ci/saved_core.py']
 LIST = 'core.json'
 
 
@@ -147,6 +149,9 @@ def main(argv):
     else:
         different = compare(a.folder, a.m2, a.key)
         print('The saved core and the one built now: ' + ('the same files' if not different else 'DIFFERENT\n  ' + '\n  '.join(different[:50])))
+        if different:
+            print('Something that the build reads is missing in the key: add it to INPUTS in tools/ci/saved_core.py, which also gives a new key.\n'
+                  'Until then, this stops the shards from using the saved core: gh cache delete ' + a.key)
         return 1 if different else 0
     return 0
 

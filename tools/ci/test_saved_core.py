@@ -70,8 +70,9 @@ class SavedCoreTest(unittest.TestCase):
 
     def test_the_key_changes_with_everything_the_build_reads(self):
         keys = [sc.key()]
-        for name in ('src/main/A.java', 'src/test/ATest.java', 'pom.xml', 'lib/repository/x.jar', '.mvn/jvm.config', '.github/actions/core/action.yml',
-                     'tools/ci/saved_core.py'):
+        for name in ('src/main/A.java', 'src/test/ATest.java', '.gitattributes', 'pom.xml', 'lib/repository/x.jar', '.mvn/jvm.config',
+                     '.github/actions/maven-setup/action.yml', 'tools/ci/mvn', 'tools/ci/settings.xml', 'tools/ci/repo-filters/a.txt',
+                     'tools/ci/drop-own-jars.sh', '.github/actions/core/action.yml', 'tools/ci/saved_core.py'):
             self.write(name, 'another line')
             self.commit()
             keys.append(sc.key())
@@ -140,6 +141,15 @@ class WorkflowTest(unittest.TestCase):
 
     def job(self, name):
         return re.split(r'\n  [\w-]+:\n', self.build.split('\n  %s:\n' % name)[1])[0]
+
+    def test_everything_in_the_key_is_there(self):
+        """A file that moves would drop out of the key without a word. We have no .mvn/, but it would count."""
+        self.assertEqual(['.mvn'], [x for x in sc.INPUTS if not (ROOT / x).exists()])
+        self.assertEqual([], [x for x in re.findall(r'tools/ci/[\w.-]+', (ROOT / '.github/actions/maven-setup/action.yml').read_text(encoding='utf-8'))
+                              if (ROOT / x).exists() and x not in sc.INPUTS])
+
+    def test_the_log_says_which_core_also_without_a_key(self):
+        self.assertIn('[ -n "$SAID" ] || echo "Core: built from source, ', self.action)
 
     def test_there_is_no_fallback_to_a_similar_key(self):
         for text in (self.action, self.job('save-core')):

@@ -17,7 +17,9 @@ runs:
       if: inputs.reuse == 'true'
       continue-on-error: true
       shell: bash
-      run: echo "key=$(python3 tools/ci/saved_core.py key)" >> "$GITHUB_OUTPUT"
+      run: |
+        key=$(python3 tools/ci/saved_core.py key)
+        echo "key=$key" >> "$GITHUB_OUTPUT"
 
     # No restore-keys, ever: a core of a similar key is another core.
     - name: Main's core with this key
@@ -38,4 +40,8 @@ runs:
     - name: Build the core from source
       if: steps.use.outputs.used != 'true'
       shell: bash
-      run: mvn -B -DskipTests install
+      env:
+        SAID: ${{ steps.use.outputs.used }}
+      run: |
+        [ -n "$SAID" ] || echo "Core: built from source, ${{ inputs.reuse == 'true' && 'because its key could not be made or used' || 'as always in this run' }}"
+        mvn -B -DskipTests install
