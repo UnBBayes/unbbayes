@@ -69,8 +69,9 @@ freighter or a warbird, and may be at torpedo or phaser range. Its *harm potenti
 - `StarTrek.ubf` and `StarTrek.owl`: the MTheory, in PR-OWL. Keep the two files together.
   From MEBN 1.24.0, a `.ubf` file that was cut off, for example by a broken copy, opens with a message that says
   what is missing ([#3584](https://github.com/UnBBayes/unbbayes/issues/3584)).
-  Two kinds of cut still open without a message ([#3615](https://github.com/UnBBayes/unbbayes/issues/3615)): one right after the heading of the
-  last part, and one between two ordered types, which leaves the second type without an order.
+  Files saved with MEBN 1.25.0 or later end with the line `% End of file`, so every cut is noticed
+  ([#3615](https://github.com/UnBBayes/unbbayes/issues/3615)). In older files, two kinds of cut open without a message: one right after the
+  heading of the last part, and one between two ordered types, which leaves the second type without an order.
 - `KnowledgeBase_Situation1.plm`: a situation, in PowerLoom's language: the starships ST0 (ours) to ST4, three
   zones, four sensor reports, time steps T0 to T3, and what is known about them.
 
