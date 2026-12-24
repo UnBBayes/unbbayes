@@ -344,6 +344,30 @@ public class ModelFormatsTest {
 		assertEquals(2, UbfIO.readDeclaredUbfVersion(saved), 0);
 	}
 
+	/** The model's plug-in is gone after a reload. Saving in the format that is left would lose what only PR-OWL 2 keeps, without a word. */
+	@Test
+	public void theModelKeepsItsFormatWhenItsPlugInIsGone() throws Exception {
+		MEBNEditorWindow window = open(VEHICLES);
+		File saved = folder.newFile("gone.ubf");
+		on(() -> window.getIO().save(saved, model(window)));
+		plugins = folder.newFolder("fewer");
+		copy(new File("../../plugins/unbbayes.core/plugin.xml"), "core");
+		copy(new File("../unbbayes.prs.mebn/plugins/unbbayes.prs.mebn/plugin.xml"), "mebn");
+		copy(new File(MODULE, "plugins/unbbayes.io.mebn.UbfIO/plugin.xml"), "ubf");
+		publish();
+		on(() -> {
+			ModelFormats formats = (ModelFormats) window.getIO();
+			formats.setUnbbayesPluginContextHolder(holder);
+			for (int time = 0; time < 2; time++) {
+				formats.reloadPlugins();
+				assertEquals("the format that is left, and the model's own", 2, formats.getDelegators().size());
+				formats.save(saved, model(window));
+				assertEquals(2, UbfIO.readDeclaredUbfVersion(saved), 0);
+			}
+			assertTrue("and a new model has the other one", ((ModelFormats) empty().getIO()).getDelegators().size() == 1);
+		});
+	}
+
 	/** Before, closing the window after one of these lost it without a question. */
 	@Test
 	public void aLinkAndAnImportAreUnsavedChanges() throws Exception {
