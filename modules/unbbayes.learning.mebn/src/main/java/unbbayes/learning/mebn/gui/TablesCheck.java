@@ -479,11 +479,17 @@ final class TablesCheck {
 		return toLearn(mine);
 	}
 
-	/** @return these choices, without what {@link #hinders} has a reason against now */
+	/** @return these choices, without what {@link #hinders} has a reason against now, and without the arcs of a column that they leave out */
 	JSONObject toLearn(JSONObject choices) {
+		Set<String> leftOut = new LinkedHashSet<String>();
+		for (JSONObject c : objects(choices.optJSONArray("columns"))) {
+			if (LEAVE_OUT.equals(c.optString("treat"))) {
+				leftOut.add(nameOf(c));
+			}
+		}
 		JSONArray arcs = new JSONArray();
 		for (JSONObject a : objects(choices.optJSONArray("arcs"))) {
-			if (hinders(a) == null) {
+			if (hinders(a) == null && !leftOut.contains(a.getString("child")) && !leftOut.contains(a.getString("parent"))) {
 				arcs.put(a);
 			}
 		}

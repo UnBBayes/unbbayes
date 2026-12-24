@@ -171,6 +171,10 @@ parent can take its place.
 - **`use`:** when several paths lead every row to the same rows, the data can't tell which one is right, and the learner splits their support. The report lists these paths under *More than one path fits equally well*. This picks the one that the saved model has. What the arc says stays the same.
 - **The other columns are learned as before.** Their score given everything else can change a little, because a column's children say something about it too.
 - **It counts as another use of the test rows** ([below](#how-often-the-test-rows-were-used)). The report lists your changes, and `report.json` has them as `arc_choices`.
+- **New or corrected rows can overtake a choice,** because the rows decide which paths are equal. Give each arc its `same_rows` from `report.json` too, as the window does.
+  Then the run goes on, and the report says what happened to your choice (`not_used` or `no_longer_same` in `arc_choices`):
+  a path that you chose has no equal one any more, so there is nothing to choose; or two of your choices are now about one arc, and the path that you chose
+  last stays. Without `same_rows`, such a `use` is refused, because it may be a mistake in the file. Two removed paths that become equal are simply one removal.
 - **An arc that the learner could never find is refused,** such as one from a later column. To add an arc or to edit a table, open the model in the MEBN editor.
 
 ## How often the test rows were used

@@ -291,12 +291,17 @@ REMOVE, USE = "remove", "use"  # what the user can decide about an arc
 @dataclass(frozen=True)
 class ArcChoice:
     """What the user decided about an arc after seeing the model: ``remove`` it, or of several paths that lead every row to the same rows,
-    ``use`` this one."""
+    ``use`` this one. ``same``: the paths that led to the same rows when the user decided, or None when the file doesn't say it."""
 
     child: str
     parent: str
     links: tuple[str, ...]
     choice: str
+    same: tuple[tuple[str, ...], ...] | None = None
+
+    def knew(self, other: ArcChoice) -> bool:
+        """Whether the user could know that the two are about one arc. If the file doesn't say it, they could."""
+        return self.same is None or other.links in self.same
 
 
 def links_of(path) -> tuple[str, ...]:
@@ -312,7 +317,9 @@ class Tables:
     db: RawDatabase
     links: dict[str, np.ndarray | str]
     whole: Loaded  # as the saved model learns them
-    arc_choices: list[ArcChoice] = field(default_factory=list)
+    arc_choices: list[ArcChoice] = field(default_factory=list)  # afterwards only those in force
+    # What new or corrected rows did to a choice, by its place in the list that was given: for the report
+    overtaken: dict[int, dict] = field(default_factory=dict, init=False)
     _first: dict[str, dict[tuple[str, ...], tuple[str, ...]]] = field(default_factory=dict)
 
     @cached_property
@@ -327,9 +334,10 @@ class Tables:
         return data, _Cached(data.schema, data.skeleton)
 
     def __post_init__(self):
-        """The choices must be about arcs that the learner could find."""
-        data, seen = self.whole, set()
-        for x in self.arc_choices:
+        """The choices must be about arcs that the learner could find. Which paths lead to the same rows depends on the rows, so a choice
+        that was right may have nothing to say when they change. It is then left out and the report says so; the run goes on."""
+        data, kept, beaten = self.whole, {}, {}
+        for i, x in enumerate(self.arc_choices):
             name = f"the arc from {x.parent} to {x.child}"
             if x.child not in data.order or x.parent not in data.order:
                 raise ValueError(f"choices: {name}: {x.parent if x.child in data.order else x.child} isn't learned")
@@ -344,13 +352,33 @@ class Tables:
                     f"choices: {name}: there is no path over {' and '.join(x.links) or 'no link'}. There is: {there}"
                 )
             first = self.first_links(data.schema.attr(x.child).etype)
-            if (arc := (x.child, x.parent, first[x.links])) in seen:
-                raise ValueError(f"choices: {name} is there twice")
-            seen.add(arc)
             if x.choice == USE and sum(first[o] == first[x.links] for o in over) < 2:
-                raise ValueError(
-                    f"choices: {name}: no other path leads every row to the same rows, so there is nothing to choose"
-                )
+                if not x.same:
+                    raise ValueError(
+                        f"choices: {name}: no other path leads every row to the same rows, so there is nothing to choose"
+                    )
+                self.overtaken[i] = {"not_used": "one path"}
+                continue
+            if x.choice == REMOVE:
+                apart = [o for o in x.same or () if o in over and first[o] != first[x.links]]
+                if apart:
+                    self.overtaken[i] = {"no_longer_same": [list(o) for o in apart]}
+            arc = x.child, x.parent, first[x.links]
+            if arc not in kept:
+                kept[arc] = i, x
+                continue
+            j, y = kept[arc]
+            if x.links == y.links or USE in (x.choice, y.choice) and (x.knew(y) or y.knew(x)):
+                raise ValueError(f"choices: {name} is there twice")
+            if x.choice == USE:  # the later of two, or the path that stays when the one that is now equal was removed
+                kept[arc] = i, x
+                beaten[j] = arc
+            elif y.choice == USE:
+                beaten[i] = arc
+            # Two removals that are now about one arc are one
+        for i, arc in beaten.items():
+            self.overtaken[i] = {"not_used": "other choice", "other": list(kept[arc][1].links)}
+        self.arc_choices = [x for _, x in kept.values()]
 
     def among(self, column: str) -> Callable[[Slot], bool] | None:
         """Which candidate parents the user's choices leave to ``column``, or None when they say nothing about it. Without an arc, its equal

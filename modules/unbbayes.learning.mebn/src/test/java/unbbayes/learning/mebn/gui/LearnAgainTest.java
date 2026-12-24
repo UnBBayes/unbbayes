@@ -290,6 +290,41 @@ public class LearnAgainTest extends OwnTablesCase {
 		assertEquals("[remove Plane.Maker to Flight.Delay over [Flight.Plane]]", arcs(saved()));
 	}
 
+	/** The question about a column asks for the time without the arcs of that column, as the run does. */
+	@Test
+	public void theArcsOfAColumnThatIsLeftOutAreNotSent() throws Exception {
+		review("tables");
+		toColumns();
+		on(() -> {
+			TablesCheck t = tables();
+			t.choose(TablesCheck.arc("Flight.Delay", "Plane.Maker", Arrays.asList("Flight.Plane"), new ArrayList<List<String>>(), TablesCheck.REMOVE));
+			for (String name : new String[] { "Plane.Maker", "Flight.Delay" }) {
+				String[] at = name.split("\\.");
+				assertEquals(name, "[]", arcs(t.toLearn(t.withoutColumn(new JSONObject().put("table", at[0]).put("column", at[1])))));
+			}
+			assertEquals("another column", 1, t.toLearn(t.withoutColumn(new JSONObject().put("table", "Plane").put("column", "Size"))).getJSONArray("arcs").length());
+			return null;
+		});
+	}
+
+	/** Back is pressed while the program still looks at the tables without the column. */
+	@Test
+	public void goingBackWhileTheProgramLooksChangesNothing() throws Exception {
+		review("tables");
+		click("givesAway");
+		timed();
+		on(() -> {
+			((javax.swing.AbstractButton) Ui.named(w, "main")).doClick(0);
+			assertTrue("the program is looking", tables().isTrying());
+			((javax.swing.AbstractButton) Ui.named(w, "backToReview")).doClick(0);
+			assertFalse("nobody waits for its answer", tables().isTrying());
+			return null;
+		});
+		toColumns();
+		assertEquals("5 columns to learn, from 2 tables. Takes at least 4 minutes.", text("status"));
+		assertFalse("nothing has started", new File(tmp.getRoot(), "columns-learned").exists());
+	}
+
 	@Test
 	public void aLinkOrTheOtherPathCanBeGone() throws Exception {
 		review("tables");
