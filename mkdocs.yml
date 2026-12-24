@@ -351,6 +351,7 @@ nav:
       - MEBN Learning 0.3.0: design/mebn-learning-0.3.md
       - Learning 2.0: design/learning-2.md
       - "Learning 2.0: the API": design/learning-2-api.md
+      - The Assistant in the window: design/assistant.md
       - What Java 21 and 25 break: design/java-21-inventory.md
       - MEBN on Java 21 and 25: design/mebn-java-21-25.md
       - Interval answers: design/interval-answers.md

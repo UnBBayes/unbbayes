@@ -1,6 +1,6 @@
 // The service's REST API (web/server): /api/info, and creating, importing and exporting networks
 // (unbbayes.web.rest.NetworkController, #750; used by slice 7 of #764, issue #800).
-import type { GuestLimit } from './account/account';
+import { START_PAGE, type GuestLimit } from './account/account';
 import { recentNetworks, rememberNetwork } from './home/recent';
 
 /** What GET /api/info answers. */
@@ -189,6 +189,18 @@ export async function deleteNetwork(networkId: string, fetcher: typeof fetch = f
   }
 }
 
+/** Gives a network this browser made another name; the service trims it and takes 1 to 100 characters. */
+export async function renameNetwork(networkId: string, name: string, fetcher: typeof fetch = fetch): Promise<void> {
+  const response = await fetcher(`/api/networks/${encodeURIComponent(networkId)}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json', ...ownerHeaders(networkId) },
+    body: JSON.stringify({ name }),
+  });
+  if (!response.ok) {
+    throw await failure(response);
+  }
+}
+
 /** Brings back a network this browser deleted, while the server still keeps it (#1283). */
 export async function restoreNetwork(networkId: string, fetcher: typeof fetch = fetch): Promise<void> {
   const response = await fetcher(`/api/networks/${encodeURIComponent(networkId)}/restore`, {
@@ -269,6 +281,11 @@ export function exportUrl(networkId: string, format: ExportFormat): string {
 /** The start page: this page without its ?network= parameter (#1256). */
 export function homeUrl(): string {
   return location.pathname;
+}
+
+/** The editor's page for a network just opened from the gallery: `opened` makes it show the model's credit (#1800). */
+export function openedUrl(networkId: string, model: string | null): string {
+  return `${START_PAGE}${editorUrl(networkId)}${model ? `&opened=${encodeURIComponent(model)}` : ''}`;
 }
 
 export function editorUrl(networkId: string): string {

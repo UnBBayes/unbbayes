@@ -2,6 +2,7 @@
 
 import { accountMessages, type AccountMessages } from './account/messages';
 import { tokenMessages, type TokenMessages } from './account/tokenMessages';
+import { galleryMessages, type GalleryMessages } from './gallery/messages';
 
 export type Locale = 'en' | 'pt';
 
@@ -11,6 +12,8 @@ export interface Messages {
   account: AccountMessages;
   /** The API tokens page (#1352). */
   tokens: TokenMessages;
+  /** From the gallery or a URL (#1800). */
+  gallery: GalleryMessages;
   title: string;
   subtitle: string;
   checking: string;
@@ -462,6 +465,7 @@ const messages: Record<Locale, Messages> = {
   en: {
     account: accountMessages.en,
     tokens: tokenMessages.en,
+    gallery: galleryMessages.en,
     title: 'UnBBayes',
     subtitle: 'Bayesian networks in the browser',
     checking: 'Connecting to the service…',
@@ -881,6 +885,7 @@ const messages: Record<Locale, Messages> = {
   pt: {
     account: accountMessages.pt,
     tokens: tokenMessages.pt,
+    gallery: galleryMessages.pt,
     title: 'UnBBayes',
     subtitle: 'Redes bayesianas no navegador',
     checking: 'Conectando ao serviço…',
