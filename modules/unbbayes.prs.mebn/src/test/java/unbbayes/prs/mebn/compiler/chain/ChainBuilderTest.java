@@ -193,6 +193,23 @@ public class ChainBuilderTest {
 		assertNotNull(ChainBuilder.build(parse("if any x have ( Pa = a ) [ yes = 1 ] else [ yes = 0 ]"), input(4, "Pa")).getChain());
 	}
 
+	/**
+	 * Ten arms of all over ten parents per instance: 1,024 letters and 1,024 states, each within its own limit. Together they are too much
+	 * work, and that is found while the states are looked for, not after it.
+	 */
+	@Test(timeout = 20000)
+	public void tooManyLettersTimesStatesAreRefusedEarly() {
+		StringBuilder script = new StringBuilder();
+		List<Parent> parents = new ArrayList<Parent>();
+		for (int i = 0; i < 10; i++) {
+			script.append("if all x have ( P").append(i).append(" = a ) [ yes = .").append(10 + i).append(" ] else ");
+			for (String instance : new String[] { "x1", "x2", "x3" }) {
+				parents.add(new Parent("P" + i + "_" + instance, "P" + i, Arrays.asList("a", "b"), Collections.singletonMap("x", instance)));
+			}
+		}
+		refused("too much work", script + "[ yes = .9 ]", new ChainInput(Arrays.asList("yes", "no"), parents));
+	}
+
 	// ---------------------------------------------------------------- what is refused
 
 	@Test

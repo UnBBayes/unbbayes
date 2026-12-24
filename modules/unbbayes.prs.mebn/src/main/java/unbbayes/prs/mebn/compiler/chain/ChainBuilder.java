@@ -51,6 +51,8 @@ public final class ChainBuilder {
 	private static final int MAX_CONDITIONS = 60;
 	private static final int MAX_INSTANCE_COLUMNS = 1 << 16;
 	private static final int MAX_STATES = 1 << 10;
+	/** the most states times different letters: every state is compared under every letter, so this bounds the time and the memory */
+	private static final int MAX_WORK = 1 << 18;
 	/** the most combinations of counts for which one row is worked out */
 	private static final int MAX_COUNTS = 1 << 12;
 	private static final BigInteger MAX_CHAIN_CELLS = BigInteger.valueOf(1 << 24);
@@ -698,6 +700,8 @@ public final class ChainBuilder {
 		 */
 		private final List<List<Long>> values = new ArrayList<List<Long>>();
 		private final Map<List<Long>, Integer> stateOf = new HashMap<List<Long>, Integer>();
+		/** for each state before merging, the state after each letter, in the order of the letters */
+		private final List<int[]> after = new ArrayList<int[]>();
 		/** the merged state of each state */
 		private int[] block;
 		/** for each merged state, one of its states */
@@ -734,7 +738,7 @@ public final class ChainBuilder {
 				}
 			}
 			explore(letters);
-			merge(letters);
+			merge();
 			walk();
 		}
 
@@ -803,6 +807,11 @@ public final class ChainBuilder {
 			values.add(start);
 			stateOf.put(start, 0);
 			for (int i = 0; i < values.size(); i++) {
+				if ((long) values.size() * letters.size() > MAX_WORK) {
+					throw new NoChain("too much work: " + letters.size() + " different instances and at least " + values.size() + " states");
+				}
+				int[] row = new int[letters.size()];
+				int column = 0;
 				for (long letter : letters) {
 					List<Long> next = next(values.get(i), letter);
 					if (!stateOf.containsKey(next)) {
@@ -812,7 +821,9 @@ public final class ChainBuilder {
 							throw new NoChain("the arms have more than " + MAX_STATES + " combinations of values and counts");
 						}
 					}
+					row[column++] = stateOf.get(next);
 				}
+				after.add(row);
 			}
 		}
 
@@ -852,7 +863,7 @@ public final class ChainBuilder {
 		}
 
 		/** Merges the states that no continuation tells apart (Moore's algorithm). */
-		private void merge(Set<Long> letters) {
+		private void merge() {
 			block = new int[values.size()];
 			for (int i = 0; i < block.length; i++) {
 				block[i] = decide(script, values.get(i));
@@ -864,8 +875,8 @@ public final class ChainBuilder {
 				for (int i = 0; i < block.length; i++) {
 					List<Integer> signature = new ArrayList<Integer>();
 					signature.add(block[i]);
-					for (long letter : letters) {
-						signature.add(block[stateOf.get(next(values.get(i), letter))]);
+					for (int next : after.get(i)) {
+						signature.add(block[next]);
 					}
 					if (!signatures.containsKey(signature)) {
 						signatures.put(signature, signatures.size());
