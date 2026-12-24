@@ -1,0 +1,265 @@
+package unbbayes.gui;
+
+import java.awt.Cursor;
+import java.awt.Dimension;
+import java.awt.Font;
+import java.awt.FontMetrics;
+import java.awt.Graphics;
+import java.awt.Graphics2D;
+import java.awt.Rectangle;
+import java.awt.RenderingHints;
+import java.awt.event.ActionEvent;
+import java.awt.event.FocusEvent;
+import java.awt.event.FocusListener;
+import java.awt.event.KeyEvent;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
+import java.util.Collections;
+import java.util.List;
+
+import javax.accessibility.AccessibleContext;
+import javax.accessibility.AccessibleRole;
+import javax.swing.AbstractAction;
+import javax.swing.JComponent;
+import javax.swing.JToolTip;
+import javax.swing.KeyStroke;
+import javax.swing.SwingUtilities;
+
+import com.formdev.flatlaf.ui.FlatUIUtils;
+import com.formdev.flatlaf.util.UIScale;
+
+import unbbayes.draw.BeliefCard;
+import unbbayes.draw.CanvasPalette;
+import unbbayes.draw.NodeBeliefs;
+import unbbayes.draw.NodeStyle;
+import unbbayes.prs.Node;
+import unbbayes.util.PercentText;
+
+/**
+ * The states of one node, for the panel beside a {@link BeliefCanvas}: each with its number and its bar, the largest in
+ * bold (MEBN editor 2.0, #2881; Core 5.0, #3001). A mark on a bar shows where it was before, if there is something to compare with.
+ * <p>
+ * A click on a state tells the observer, as on a card. <b>Keyboard:</b> the up and down arrows go from state to state,
+ * and Space or Enter does what a click does.
+ * <p>
+ * Use it on the interface thread, like every Swing component.
+ * <p>
+ * <b>Not yet public API:</b> nothing in Core 4.x uses it, and it may change until MEBN 2.0 ships.
+ */
+public class NodeBars extends JComponent {
+
+	private static final long serialVersionUID = 1L;
+
+	private static final int ROW = 35;
+	private static final int BAR = 7;
+
+	private final transient NodeBeliefs beliefs;
+	private final transient PercentText percent;
+	private transient BeliefCanvas.Observer observer;
+	private transient Node node;
+	private int current;
+	private int pressed = -1;
+	private boolean focused;
+
+	/** @param percent writes the numbers */
+	public NodeBars(NodeBeliefs beliefs, PercentText percent) {
+		this.beliefs = beliefs;
+		this.percent = percent;
+		setToolTipText(""); // registers it for tooltips; the text is decided when one is asked for
+		addFocusListener(new FocusListener() {
+			@Override
+			public void focusGained(FocusEvent e) {
+				focused = true;
+				repaint();
+			}
+
+			@Override
+			public void focusLost(FocusEvent e) {
+				focused = false;
+				repaint();
+			}
+		});
+		onKey(KeyEvent.VK_UP, () -> move(-1));
+		onKey(KeyEvent.VK_DOWN, () -> move(1));
+		onKey(KeyEvent.VK_SPACE, () -> click(current));
+		onKey(KeyEvent.VK_ENTER, () -> click(current));
+		addMouseListener(new MouseAdapter() {
+			@Override
+			public void mousePressed(MouseEvent e) {
+				// a double-click counts as one click
+				pressed = SwingUtilities.isLeftMouseButton(e) && e.getClickCount() == 1 ? rowAt(e.getY()) : -1;
+			}
+
+			@Override
+			public void mouseReleased(MouseEvent e) {
+				if (pressed >= 0 && contains(e.getPoint()) && rowAt(e.getY()) == pressed) {
+					click(pressed);
+				}
+			}
+		});
+	}
+
+	private void onKey(int key, Runnable run) {
+		getInputMap().put(KeyStroke.getKeyStroke(key, 0), "bars" + key);
+		getActionMap().put("bars" + key, new AbstractAction() {
+			private static final long serialVersionUID = 1L;
+
+			@Override
+			public void actionPerformed(ActionEvent e) {
+				run.run();
+			}
+		});
+	}
+
+	/** Shows a node, or its new numbers. @param node null for none */
+	public void setNode(Node node) {
+		if (node != this.node) {
+			current = 0;
+		}
+		this.node = node;
+		current = Math.max(0, Math.min(current, states().size() - 1));
+		look();
+		revalidate();
+		repaint();
+	}
+
+	/** @param observer is told that a state was clicked; null if the numbers can only be read */
+	public void setObserver(BeliefCanvas.Observer observer) {
+		this.observer = observer;
+		look();
+	}
+
+	private void look() {
+		setFocusable(isLive());
+		setCursor(isLive() ? Cursor.getPredefinedCursor(Cursor.HAND_CURSOR) : null);
+		describe();
+	}
+
+	private boolean isLive() {
+		return node != null && observer != null && beliefs.isObservable(node);
+	}
+
+	private List<Integer> states() {
+		return node == null ? Collections.<Integer>emptyList() : beliefs.getStates(node);
+	}
+
+	private void move(int step) {
+		current = Math.max(0, Math.min(current + step, states().size() - 1));
+		scrollRectToVisible(rowBounds(current));
+		describe();
+		repaint();
+	}
+
+	/** A screen reader hears the state that has the focus. */
+	private void describe() {
+		List<Integer> states = states();
+		getAccessibleContext().setAccessibleName(node == null ? null : beliefs.getName(node));
+		getAccessibleContext().setAccessibleDescription(
+				current < states.size() ? textOf(states.get(current)) : null);
+	}
+
+	private String textOf(int state) {
+		return node.getStateAt(state) + " " + percent.format(beliefs.getBelief(node, state));
+	}
+
+	private void click(int row) {
+		if (isLive() && row >= 0 && row < states().size()) {
+			current = row;
+			observer.stateClicked(node, states().get(row));
+		}
+	}
+
+	private int rowAt(int y) {
+		int row = y / UIScale.scale(ROW);
+		return row < states().size() ? row : -1;
+	}
+
+	private Rectangle rowBounds(int row) {
+		return new Rectangle(0, row * UIScale.scale(ROW), getWidth(), UIScale.scale(ROW));
+	}
+
+	@Override
+	public Dimension getPreferredSize() {
+		return new Dimension(UIScale.scale(160), states().size() * UIScale.scale(ROW));
+	}
+
+	@Override
+	public Dimension getMinimumSize() {
+		return new Dimension(0, getPreferredSize().height);
+	}
+
+	@Override
+	public Dimension getMaximumSize() {
+		return new Dimension(Integer.MAX_VALUE, getPreferredSize().height);
+	}
+
+	/** @return the state and its number, when the name doesn't fit */
+	@Override
+	public String getToolTipText(MouseEvent e) {
+		int row = rowAt(e.getY());
+		if (row < 0) {
+			return null;
+		}
+		int state = states().get(row);
+		FontMetrics metrics = getFontMetrics(PartButton.font(Font.BOLD, 13));
+		return metrics.stringWidth(textOf(state)) + UIScale.scale(12) > getWidth() ? textOf(state) : null;
+	}
+
+	@Override
+	public JToolTip createToolTip() {
+		JToolTip tip = super.createToolTip();
+		tip.putClientProperty("html.disable", true);
+		return tip;
+	}
+
+	@Override
+	protected void paintComponent(Graphics g0) {
+		Graphics2D g = (Graphics2D) g0.create();
+		g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+		CanvasPalette palette = CanvasPalette.current();
+		List<Integer> states = states();
+		int mostLikely = node == null ? -1 : beliefs.getMostLikely(node);
+		for (int row = 0; row < states.size(); row++) {
+			int state = states.get(row);
+			Rectangle bounds = rowBounds(row);
+			boolean observed = beliefs.isObserved(node, state);
+			boolean warning = beliefs.isWarning(node, state);
+			g.setFont(PartButton.font(observed || state == mostLikely ? Font.BOLD : Font.PLAIN, 13));
+			g.setColor(warning ? palette.warning() : palette.text());
+			FontMetrics metrics = g.getFontMetrics();
+			int base = bounds.y + UIScale.scale(3) + metrics.getAscent();
+			String number = percent.format(beliefs.getBelief(node, state));
+			int left = getWidth() - metrics.stringWidth(number);
+			FlatUIUtils.drawString(this, g, number, left, base);
+			FlatUIUtils.drawString(this, g, NodeStyle.fit(metrics, node.getStateAt(state), left - UIScale.scale(12)), 0, base);
+			int height = UIScale.scale(BAR), top = bounds.y + bounds.height - UIScale.scale(6) - height;
+			BeliefCard.paintBar(g, palette, 0, top, getWidth(), height, beliefs.getBelief(node, state),
+					BeliefCard.barColor(palette, observed, state == mostLikely));
+			double before = beliefs.getBeliefBefore(node, state);
+			if (!Double.isNaN(before)) {
+				g.setColor(palette.text());
+				int thick = UIScale.scale(2);
+				g.fillRect((int) Math.round(before * (getWidth() - thick)), top - UIScale.scale(3), thick, height + UIScale.scale(6));
+			}
+		}
+		g.dispose();
+		if (focused && current < states.size()) {
+			PartRow.paintOutline(g0, rowBounds(current), -UIScale.scale(1f));
+		}
+	}
+
+	@Override
+	public AccessibleContext getAccessibleContext() {
+		if (accessibleContext == null) {
+			accessibleContext = new AccessibleJComponent() {
+				private static final long serialVersionUID = 1L;
+
+				@Override
+				public AccessibleRole getAccessibleRole() {
+					return AccessibleRole.LIST;
+				}
+			};
+		}
+		return accessibleContext;
+	}
+}

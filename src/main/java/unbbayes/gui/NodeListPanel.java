@@ -22,6 +22,7 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Locale;
 import java.util.ResourceBundle;
+import java.util.function.Function;
 
 import javax.accessibility.AccessibleContext;
 import javax.swing.AbstractAction;
@@ -52,7 +53,8 @@ import unbbayes.prs.Node;
 
 /**
  * The list of a network's nodes, at the left of the canvas, with a field that filters it (Core 5.0, #2981). A row shows
- * the node's kind, its name and its short name.
+ * the node's kind, its name and its short name. {@link #setTexts} puts other texts there, such as a node's most likely
+ * state (#2881).
  * <p>
  * It shows the nodes it is given, in the order it is given them, and changes nothing in the network. The window calls
  * {@link #setNodes} again when nodes come, go or change their names, and {@link #setSelectedNode} when the selection
@@ -87,6 +89,8 @@ public class NodeListPanel extends JPanel {
 	private final String empty;
 	private List<Node> nodes = new ArrayList<Node>();
 	private Node selected;
+	/** What a row shows instead of the node's own name and short name; null for those. */
+	private transient Function<Node, String> names, values;
 	/** While this class changes the rows or the selection itself, which is no choice of the user. */
 	private boolean changing;
 
@@ -211,6 +215,18 @@ public class NodeListPanel extends JPanel {
 		showNodes();
 	}
 
+	/**
+	 * Shows other texts than the node's own names. Call it again when they change.
+	 *
+	 * @param names  the name of a node, which the filter searches too; null for the node's own
+	 * @param values what stands at the right of the name, such as <i>yes 70.2%</i>; null for the short name
+	 */
+	public void setTexts(Function<Node, String> names, Function<Node, String> values) {
+		this.names = names;
+		this.values = values;
+		showNodes();
+	}
+
 	/** @return the node that is selected, also while the filter hides it; null if there is none */
 	public Node getSelectedNode() {
 		return selected;
@@ -322,8 +338,11 @@ public class NodeListPanel extends JPanel {
 		return Normalizer.normalize(text, Normalizer.Form.NFD).replaceAll("\\p{M}", "").toLowerCase(Locale.ROOT);
 	}
 
-	/** @return the node's name from the file, or its short name when it has none */
-	private static String nameOf(Node node) {
+	/** @return the name to show: the node's name from the file, or its short name when it has none, unless the window has another */
+	private String nameOf(Node node) {
+		if (names != null) {
+			return names.apply(node);
+		}
 		String name = node.getDescription();
 		return name == null || name.trim().isEmpty() ? String.valueOf(node.getName()) : name;
 	}
@@ -453,7 +472,7 @@ public class NodeListPanel extends JPanel {
 	}
 
 	/** One row: the kind, the name, and the short name at the right. */
-	private static class Row extends JPanel implements ListCellRenderer<Node> {
+	private class Row extends JPanel implements ListCellRenderer<Node> {
 
 		private static final long serialVersionUID = 1L;
 
@@ -491,7 +510,7 @@ public class NodeListPanel extends JPanel {
 			name.setIcon(NodeShape.of(node));
 			name.setFont(isSelected ? bold : plain);
 			name.setForeground(palette.text());
-			String second = String.valueOf(node.getName());
+			String second = values != null ? values.apply(node) : String.valueOf(node.getName());
 			shortName.setText(second.equals(name.getText()) ? "" : second); // once is enough
 			shortName.setForeground(palette.mutedText());
 			getAccessibleContext().setAccessibleName(
@@ -499,12 +518,12 @@ public class NodeListPanel extends JPanel {
 			return this;
 		}
 
-		/** A long short name gives way too: the name keeps at least half of the row. */
+		/** A long text at the right gives way too: the name keeps at least half of the row. */
 		@Override
 		public void doLayout() {
 			shortName.setPreferredSize(null);
 			Dimension size = shortName.getPreferredSize();
-			shortName.setPreferredSize(new Dimension(Math.min(size.width, getWidth() / 3), size.height));
+			shortName.setPreferredSize(new Dimension(Math.min(size.width, values == null ? getWidth() / 3 : getWidth() / 2), size.height));
 			super.doLayout();
 		}
 
