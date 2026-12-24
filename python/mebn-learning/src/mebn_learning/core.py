@@ -513,12 +513,11 @@ def score_family(
     y = values[child]
     gate_list = [None] + [x for x in (gates or []) if x is not None]  # index 0 = no gate
     feats = [variants(schema, s, aggregators) for s in slots]
-    cache = {}
-
-    def col(f: Feature):
-        if f not in cache:
-            cache[f] = g.column(a.etype, f, values)
-        return cache[f]
+    # What a set needs of each candidate parent: (its entry in ``sets``, its column, its number of states), found by the
+    # slot's number. Looking the column up by its Feature hashed a nested object for every parent of every set (#3031).
+    options = (
+        [[((i, f), *g.column(a.etype, f, values)) for f in fs] for i, fs in enumerate(feats)] if max_parents else []
+    )
 
     sets, set_gates, logml, member, gate_id = [], [], [], [], []
     for gi, gate in enumerate(gate_list):
@@ -527,9 +526,9 @@ def score_family(
             if k == 0 and gate is not None:
                 continue  # a gate with no parents is the same model as no gate
             for combo in itertools.combinations(range(len(slots)), k):
-                for choice in itertools.product(*[feats[i] for i in combo]):
-                    cols, cards = zip(*[col(f) for f in choice]) if choice else ((), ())
-                    sets.append(tuple(zip(combo, choice)))
+                for choice in itertools.product(*[options[i] for i in combo]):
+                    entries, cols, cards = zip(*choice) if choice else ((), (), ())
+                    sets.append(entries)
                     set_gates.append(gate)
                     gate_id.append(gi)
                     logml.append(log_ml(y, a.r, list(cols), list(cards), alpha, mask, prior))
