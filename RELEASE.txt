@@ -21,6 +21,7 @@ Number	Request ID	Summary
 9	2271		UnBBayes Assistant: a request to build a network with a larger table no longer ends with a question about the numbers, unless you asked to give or check them.
 10	3154		UnBBayes Assistant: it asks Ollama for the context it needs, 32,768 tokens. On a computer with less than 24 GiB of graphics memory, Ollama read only 4,096 tokens and dropped the rest without saying so, so a build could stop after one node. A request that is still cut, or a model that doesn't fit in memory, now stops with a message that says what to do. Tried on a Mac with 128 GB; not on Windows or Linux, nor on a computer where the model does not fit in memory.
 11	3354		UnBBayes Assistant: starting a lesson again no longer replaces the network you saved from it. A lesson's network opens as a copy without a file, as File > Open Example does, so Save asks where to put it. Files already in .unbbayes/lessons stay as they are.
+12	3203		UnBBayes Assistant: a local model no longer takes more and more memory. Ollama keeps the state of every conversation until it unloads the model; UnBBayes now has it unload a model that it loaded itself when the conversation ends, and when UnBBayes closes. A model that UnBBayes sees another program use stays. Settings can't be saved while the assistant is working.
 
 API CHANGES (source and binary)
 Number	Request ID	Summary

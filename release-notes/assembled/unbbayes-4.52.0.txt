@@ -1,0 +1,8 @@
+==== release-notes/unbbayes/3203.fix.md
+UnBBayes Assistant: a local model no longer takes more and more memory. Ollama keeps the state of every conversation
+until it unloads the model; UnBBayes now has it unload a model that it loaded itself when the conversation ends, and
+when UnBBayes closes. A model that UnBBayes sees another program use stays. Settings can't be saved while the assistant
+is working.
+
+changes.xml: UnBBayes Assistant: a local model no longer takes more and more memory; Ollama unloads it when the
+conversation ends and when UnBBayes closes.

@@ -60,12 +60,17 @@ final class OllamaApi {
 			if (!(each instanceof JSONObject)) {
 				return -1; // another server's list
 			}
-			String name = ((JSONObject) each).optString("name", "");
-			if (name.equals(model) || name.equals(model + ":latest")) {
+			if (isNamed((JSONObject) each, model)) {
 				ret = ((JSONObject) each).optInt("context_length", 0);
 			}
 		}
 		return ret;
+	}
+
+	/** True if an entry of {@code /api/ps} is the model, whose name Ollama gives with its tag. */
+	static boolean isNamed(JSONObject loaded, String model) {
+		String name = loaded.optString("name", "");
+		return name.equals(model) || name.equals(model + ":latest");
 	}
 
 	/**
@@ -78,8 +83,7 @@ final class OllamaApi {
 		}
 		for (Object each : new JSONObject(response.getBody()).getJSONArray("models")) {
 			JSONObject loaded = (JSONObject) each;
-			String name = loaded.optString("name", "");
-			if (name.equals(model) || name.equals(model + ":latest")) {
+			if (isNamed(loaded, model)) {
 				return loaded.has("size_vram") && loaded.getLong("size_vram") < loaded.optLong("size", 0);
 			}
 		}
