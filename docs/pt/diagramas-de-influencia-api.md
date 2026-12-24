@@ -130,7 +130,10 @@ perfurar numa estrutura fechada (*closed*) ou aberta (*open*), e não numa difus
    `ProbabilisticNode`s, ambos `TreeVariable`s: `getMarginalAt(i)` é uma probabilidade num nó de chance e a
    utilidade esperada da opção `i` num nó de decisão. Uma opção com a qual as evidências são impossíveis dá 0 ali, o
    que não é uma utilidade esperada: `OptionWeights.impossible(net)` diz quais são, então deixe-as de fora antes de
-   procurar a melhor.
+   procurar a melhor. Enquanto outra decisão está em aberto, um número também pode estar errado se parte das evidências
+   depende dela. `MissingUtilities.of(net)` diz quais são as decisões cujos números você não deve usar, cada uma com o
+   motivo (`getText`). Se `MissingUtilities.findingsBelow(decisao)` não estiver vazia, os números dessa decisão respondem
+   a um "e se", e nenhuma opção é a melhor.
 2. **Decidir.** Uma decisão é entrada como uma evidência: `addFinding(i)` no nó de decisão, depois
    `propagate()`. O mesmo vale para uma observação, como o resultado do teste. Entre-as na ordem em que
    acontecem, e leia cada decisão depois de entrar as decisões e observações antes dela: antes disso, o número de

@@ -35,7 +35,9 @@ menu, no cookie bar and no new footer. Today's editor and start page exactly, wi
 ```
 
 **The bar keeps everything it has today; only `Share` and `Sign in` (or the account chip) are new,** at its right end. It is one line; the drawing
-breaks it to fit the page. In a narrow window `Share` is its icon, with the word as its name, and `Sign in` keeps its word.
+breaks it to fit the page. Up to 1100 px, the editor's bar has the mark, the network's
+name, `View only`, `Share` as an icon and `⋯` with every other command. From 600 px on, *Undo* and *Redo* stay in it too. From 1101 to
+1280 px the whole bar is there, with `Share` and the account as icons.
 
 - **The network's name** stays the field it is: a click or F2 renames it. For someone who may not rename it (a member, a link's
   holder, a network from before accounts without its key) it is plain text.

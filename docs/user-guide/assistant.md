@@ -1,11 +1,12 @@
 # The UnBBayes Assistant
 
 !!! warning "Preview"
-    The assistant is new: it is in development builds and alpha releases, not in final
-    releases yet (issues #488, #489 and #918). It needs a language
-    model, either on your computer or from a cloud service, and its answers can be wrong.
-    UnBBayes computes every number. If the assistant states a number that no UnBBayes tool
-    produced, the panel flags it in red.
+    The assistant is new: it is in development builds and alpha releases, not in final releases
+    yet (issues #488, #489 and #918). It needs a language model, either on your computer or
+    from a cloud service, and its answers can be wrong. UnBBayes calculates the probabilities,
+    from the numbers in the network's tables. In a table that the assistant fills in, they are
+    its own estimates. If the assistant states a number that no UnBBayes tool produced, the
+    panel flags it in red.
 
 The assistant is a hands-on helper that sits beside the editor and works in your window. It
 builds or fixes your network, fills in tables, and shows how evidence changes the
@@ -172,11 +173,18 @@ problem in plain words, then fixes them in your window one at a time, each with 
 
 Ask for a network, for example "Build me a network for why the grass is wet: rain or the
 sprinkler." The assistant adds the nodes and the arrows, fills in every table with its own
-estimates, and shows the result in the window, compiled, with the bars. Then it tells you what it
-did: a list headed **What I filled in**, with each table in words; a **Try it** line with one
-thing to click; and one question, whether to change any numbers, add a node, or go through the
-tables step by step. The network records them as the assistant's estimates (source *llm*);
-change any of them in the table editor or by asking.
+estimates, and shows the result in the window, compiled, with the bars. Then it tells you what
+it did, usually with a list headed **What I filled in**, with each table in words; a **Try it**
+line with one thing to click; and one question, whether to change any numbers, add a node, or
+go through the tables step by step. The network records them as the assistant's estimates
+(source *llm*); change any of them in the table editor or by asking.
+
+**Look at each table before you use the network.** The numbers are always the assistant's own
+estimates, even when it doesn't say so. Read them in the network, not in the answer. A model
+can fill in numbers that make no sense, and the network still compiles. Click **Return to edit
+mode**, then the node. In the wet-grass network, the grass has to be at least as likely to be
+wet with rain and the sprinkler as with only one of them. If it isn't, type the right numbers
+in the table yourself. Asked to change one row, the assistant sometimes changes other tables too.
 
 A small model sometimes stops before every table is filled in. The assistant then sends it back to
 finish, up to five times, and arranges and compiles the network itself if only that is left. If the

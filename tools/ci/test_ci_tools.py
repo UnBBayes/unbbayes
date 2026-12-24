@@ -129,6 +129,16 @@ class ShardTest(unittest.TestCase):
         self.assertIn("needs.select.outputs.hosted != '[]' && needs.route.outputs.hosted != '[]'\n", job('modules-shard'))
         self.assertIn("(needs.select.outputs.mac || needs.route.outputs.mac || '[]') != '[]'\n", job('modules-shard-mac'))
 
+    def test_a_slow_mirror_does_not_hold_the_optimizer_shard(self):
+        """#3627: the first try to install R gives up after a minute; only the second one can fail the job."""
+        yml = (HERE.parents[1] / '.github' / 'workflows' / 'build.yml').read_text(encoding='utf-8')
+        first, second = (yml.split('- name: %s\n' % name)[1].split('\n\n')[0] for name in ('Install R', 'Install R, second try'))
+        self.assertIn('        continue-on-error: true\n        timeout-minutes: 1\n', first)
+        self.assertNotIn('continue-on-error', second)
+        self.assertIn("if: matrix.shard == 'optimizer' && steps.r.outcome != 'success'\n        timeout-minutes: 6\n", second)
+        install = [x.strip() for x in first.splitlines() if 'apt-get install' in x]
+        self.assertEqual(install, [x.strip() for x in second.splitlines() if 'apt-get install' in x])   # the same packages
+
     def test_learning_mebn_is_one_shard_with_every_test(self):
         """#2679: the H9 bar is back in `learning-mebn` (it had two shards of half the theories, #2533): the whole
         module, no test filter and no -Dh9.slice, in one shard and nowhere else."""

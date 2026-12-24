@@ -9,6 +9,7 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.Callable;
@@ -38,6 +39,7 @@ import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.TreeVariable;
 import unbbayes.prs.bn.numeric.OptionWeights;
 import unbbayes.prs.id.DecisionNode;
+import unbbayes.prs.id.MissingUtilities;
 
 /**
  * The assistant's tools on the network open in an editor window (issue #489).
@@ -446,7 +448,9 @@ public class EditorWorkspace implements Workspace {
 			summary.append(summary.length() == 0 ? "" : ", ").append(finding.getKey().getName()).append(" = ").append(state);
 		}
 		JSONArray posteriors = new JSONArray();
+		StringBuilder notes = new StringBuilder();
 		Map<DecisionNode, Set<Integer>> impossible = OptionWeights.impossible(net);
+		Map<DecisionNode, MissingUtilities> missing = MissingUtilities.of(net);
 		JSONArray targets = args.optJSONArray("targets");
 		List<Node> nodes = new ArrayList<Node>();
 		if (targets != null && targets.length() > 0) {
@@ -463,13 +467,22 @@ public class EditorWorkspace implements Workspace {
 			JSONArray p = new JSONArray();
 			Set<Integer> without = impossible.getOrDefault(node, Collections.<Integer>emptySet());
 			for (int i = 0; i < node.getStatesSize(); i++) {
-				p.put(without.contains(i) ? JSONObject.NULL : (Object) ((TreeVariable) node).getMarginalAt(i)); // no number (#3490)
+				boolean noNumber = without.contains(i) || missing.containsKey(node); // #3490, #3528
+				p.put(noNumber ? JSONObject.NULL : (Object) ((TreeVariable) node).getMarginalAt(i));
 			}
 			posteriors.put(new JSONObject().put("node", node.getName())
 					.put("states", new JSONArray(NetworkSession.states(node))).put("probabilities", p));
+			if (node instanceof DecisionNode) {
+				List<Node> below = MissingUtilities.findingsBelow((DecisionNode) node);
+				if (missing.containsKey(node)) {
+					notes.append(' ').append(missing.get(node).getText((DecisionNode) node, Node::getName, Locale.ROOT));
+				} else if (!below.isEmpty() && without.size() < node.getStatesSize() - 1) {
+					notes.append(' ').append(MissingUtilities.getNoBestText((DecisionNode) node, below, Node::getName, Locale.ROOT));
+				}
+			}
 		}
 		return ActionResult.ok(SHOW,
-				(summary.length() == 0 ? "No evidence" : "Evidence " + summary) + " shown in the window, propagated.",
+				(summary.length() == 0 ? "No evidence" : "Evidence " + summary) + " shown in the window, propagated." + notes,
 				new JSONObject().put("evidence", shown).put("cleared", new JSONArray(cleared))
 						.put("posteriors", posteriors).put("compiledNow", compiledNow),
 				false);

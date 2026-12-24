@@ -244,7 +244,7 @@ public class SENController {
 
 	/**
 	 * Call it after a propagation or a reset, before the evidence tree is updated. The tree and the status line then say which
-	 * options have no expected utility, because the findings are impossible under them (#3490).
+	 * options have no expected utility, because the findings are impossible under them (#3490) or another decision comes first (#3528).
 	 *
 	 * @param shown true if the numbers of the network include its findings; false after a reset or if there is no answer
 	 */

@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AccountProvider } from '../account/AccountProvider';
 import { App } from '../App';
 import { messagesFor, type Locale } from '../i18n';
+import { NARROW } from '../shell/MoreMenu';
 import { TopBar } from '../shell/Shell';
 import { PrivacyProvider } from './PrivacyProvider';
 
@@ -130,6 +131,31 @@ describe('with a privacy notice', () => {
     fireEvent.click(cookies);
     fireEvent.click(screen.getByRole('button', { name: 'OK' }));
     expect(document.activeElement).toBe(cookies);
+  });
+
+  it.each([[false, 'Help'], [true, 'More']])("the editor's Help has the site's links, with a short bar (%s) or the whole one", async (short, menu) => {
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: short && query === NARROW, addEventListener: () => {}, removeEventListener: () => {} }));
+    const messages = messagesFor('en');
+    render(
+      <AccountProvider messages={messages} fetcher={server(ON)}>
+        <PrivacyProvider messages={messages}>
+          <TopBar messages={messages} title="Asia" commands={[]} onShortcuts={() => {}} />
+        </PrivacyProvider>
+      </AccountProvider>,
+    );
+    await screen.findByRole('region', { name: 'Cookies' });
+    fireEvent.keyDown(screen.getByRole('button', { name: menu }), { key: 'Enter' });
+    if (short) {
+      fireEvent.click(screen.getByRole('menuitem', { name: 'Help' }));
+    }
+    const links = screen.getAllByRole('menuitem').filter((i) => /^(Privacy|Cookies|Licence|Source)$/.test(i.textContent!));
+    expect(links.map((i) => [i.textContent, i.getAttribute('href')])).toEqual([
+      ['Privacy', NOTICE],
+      ['Cookies', null],
+      ['Licence', 'https://github.com/UnBBayes/unbbayes/blob/main/LICENSE.txt'],
+      ['Source', 'https://github.com/UnBBayes/unbbayes'],
+    ]);
+    vi.unstubAllGlobals();
   });
 
   it('comes back when the choices have changed', async () => {
