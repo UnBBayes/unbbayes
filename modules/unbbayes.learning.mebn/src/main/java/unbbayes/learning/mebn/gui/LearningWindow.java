@@ -12,18 +12,17 @@ import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
 import java.io.File;
 import java.text.MessageFormat;
+import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 import java.util.ResourceBundle;
+import java.util.Set;
+import java.util.WeakHashMap;
 
 import javax.swing.AbstractAction;
-import javax.swing.BorderFactory;
 import javax.swing.JButton;
-import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
-import javax.swing.JScrollPane;
-import javax.swing.JTextArea;
 import javax.swing.KeyStroke;
 import javax.swing.SwingUtilities;
 
@@ -45,6 +44,18 @@ public final class LearningWindow extends JPanel {
 	private final RunWords say;
 	private RunModel model;
 	private RunFolder folder;
+	/** What starts, stops and starts the open run again, or null when it can't be. */
+	private LearnRun run;
+	private LearnPage learning;
+	private JPanel foot;
+	private JLabel status;
+	/** How the open run was when the window last looked. */
+	private StepState seen;
+	/** The runs this window follows: one it opens again isn't followed twice. */
+	private final Set<RunModel> followed = Collections.newSetFromMap(new WeakHashMap<RunModel, Boolean>());
+	private final RunFolders folders;
+	private final ProgramLocator locator;
+	private final ProgramInstaller installer;
 	private Step step;
 	private StepRail rail;
 	private JPanel page;
@@ -66,6 +77,9 @@ public final class LearningWindow extends JPanel {
 		super(new BorderLayout());
 		this.words = words;
 		this.host = host;
+		this.folders = folders;
+		this.locator = locator;
+		this.installer = installer;
 		this.say = new RunWords(words, Locale.getDefault());
 		setBackground(Ui.palette().canvas());
 		start = new StartPage(words, Locale.getDefault(), host, locator, folders, installer, new StartPage.Choices() {
@@ -77,8 +91,9 @@ public final class LearningWindow extends JPanel {
 				LearningWindow.this.host.checkLearner(mtheory);
 			}
 
-			public void open(RunFolders.Run run, RunModel model) {
-				LearningWindow.this.open(model, new RunFolder(run.getDir()));
+			public void open(RunFolders.Run run, RunModel model, LearnRun live) {
+				RunRequest request = run.getRequest();
+				LearningWindow.this.open(model, new RunFolder(run.getDir()), live != null || request == null ? live : learnRun(model, request));
 			}
 		});
 		int shortcut = GraphicsEnvironment.isHeadless() ? InputEvent.CTRL_MASK : Toolkit.getDefaultToolkit().getMenuShortcutKeyMask();
@@ -117,6 +132,8 @@ public final class LearningWindow extends JPanel {
 	public void showStart() {
 		model = null;
 		folder = null;
+		run = null;
+		learning = null;
 		step = null;
 		rail = null;
 		main = null;
@@ -144,22 +161,91 @@ public final class LearningWindow extends JPanel {
 	 * @param model the run
 	 * @param folder its folder, or null for one that hasn't started
 	 */
-	public void open(final RunModel model, RunFolder folder) {
+	public void open(RunModel model, RunFolder folder) {
+		open(model, folder, null);
+	}
+
+	/**
+	 * Starts a run and opens the page that follows it.
+	 *
+	 * @param source the name of what is learned from
+	 */
+	public void learn(LearningPath path, RunRequest request, String source) {
+		LearnRun started = learnRun(new RunModel(path, source), request);
+		started.start();
+		open(started.getModel(), new RunFolder(request.getOutDir()), started);
+	}
+
+	private LearnRun learnRun(RunModel model, RunRequest request) {
+		LearnRun made = new LearnRun(model, request, folders, locator, installer);
+		made.fake = fake;
+		return made;
+	}
+
+	/** A test's fake program; null runs the located one. */
+	List<String> fake;
+
+	private void open(final RunModel model, RunFolder folder, LearnRun run) {
 		this.model = model;
 		this.folder = folder;
+		this.run = run;
+		learning = null;
 		boolean focused = Ui.focusedIn(this) != null;
 		build(model.firstToShow());
 		setTitle(MessageFormat.format(words.getString("windowTitleOf"), model.getSource()));
 		if (focused) {
 			focusPage();
 		}
-		model.addListener(new Runnable() {
-			public void run() {
-				if (LearningWindow.this.model == model) { // else the user went on to another run
-					show(step);
+		if (followed.add(model)) {
+			model.addListener(new Runnable() {
+				public void run() {
+					if (LearningWindow.this.model == model) { // else the user went on to another run
+						follow();
+					} else if (LearningWindow.this.model == null && model.getRun() != StepState.RUNNING) {
+						start.refresh(); // Recent says how it ended
+					}
+				}
+			});
+		}
+	}
+
+	/** The open run went on. A page that shows it is put up to date in place; when the last step ends, the result opens. */
+	private void follow() {
+		StepState before = seen, now = model.getRun();
+		if (learning == null || step != model.getPath().learnStep()) {
+			if (now != before) {
+				show(step);
+			} else {
+				rail.refresh(step);
+			}
+		} else if (before == StepState.RUNNING && now == StepState.DONE) {
+			show(model.getPath().resultStep());
+		} else {
+			seen = now;
+			learning.refresh();
+			rail.refresh(step);
+			if (now == before && now == StepState.RUNNING && !run.isStopping()) {
+				status.setText(doing());
+			} else {
+				boolean focused = Ui.focusedIn(foot) != null;
+				page.remove(foot);
+				foot = footer();
+				page.add(foot, BorderLayout.SOUTH);
+				shown();
+				if (focused) {
+					focusPage();
 				}
 			}
-		});
+		}
+	}
+
+	/** @return what the status line says about a run that is going */
+	private String doing() {
+		if (run != null && run.isStopping()) {
+			return words.getString("stopping");
+		}
+		LearningPath.Phase phase = model.goesOnWith();
+		return phase == null ? " " : words.getString(phase.doingKey());
 	}
 
 	/** The theme changed: what is open is built again in its colours. The start page does its own. */
@@ -227,8 +313,21 @@ public final class LearningWindow extends JPanel {
 			remove(page);
 		}
 		page = Ui.panel(new BorderLayout());
-		page.add(Ui.pad(stepPage(), 16, 18, 14, 18));
-		page.add(footer(), BorderLayout.SOUTH);
+		seen = model.getRun();
+		boolean open = learning != null && learning.isDetailsOpen(); // also in a page built again for a new theme
+		learning = step != model.getPath().learnStep() || seen == StepState.AVAILABLE ? null : new LearnPage(words, say, model, run, folder == null ? null : folder.getDir(),
+				new LearnPage.Actions() {
+					public void openFolder() {
+						host.openFolder(folder.getDir());
+					}
+
+					public void startPage() {
+						showStart();
+					}
+				}, open);
+		page.add(learning != null ? learning : Ui.pad(stepPage(), 16, 18, 14, 18));
+		foot = footer();
+		page.add(foot, BorderLayout.SOUTH);
 		add(page);
 		shown();
 		if (focused) {
@@ -267,61 +366,37 @@ public final class LearningWindow extends JPanel {
 		repaint();
 	}
 
-	/** The page of a step. The steps' real pages come with #3019 to #3024; until then this one says where the run is. */
+	/** The page of a step that isn't built yet; they come with #3019 to #3024. {@link LearnPage} is the one that learns. */
 	private JPanel stepPage() {
-		boolean learn = step == model.getPath().learnStep();
-		boolean ended = learn && model.stateOf(step) != StepState.AVAILABLE;
 		JPanel p = Ui.panel(new BorderLayout(0, 12));
 		p.add(Ui.column(Ui.text(words.getString(step.titleKey()), Font.BOLD, Ui.TITLE, Ui.palette().text()), Ui.gap(3),
-				Ui.text(ended ? say.result(model) : words.getString(step.lineKey()), Font.PLAIN, Ui.BODY, Ui.palette().mutedText())), BorderLayout.NORTH);
-		if (ended) {
-			p.add(details());
-		} else {
-			JPanel card = Ui.card(false, Ui.body(words.getString("pageLater")));
-			JPanel top = Ui.panel(new BorderLayout());
-			top.add(card, BorderLayout.NORTH);
-			p.add(top);
-		}
+				Ui.text(words.getString(step.lineKey()), Font.PLAIN, Ui.BODY, Ui.palette().mutedText())), BorderLayout.NORTH);
+		JPanel card = Ui.card(false, Ui.body(words.getString("pageLater")));
+		JPanel top = Ui.panel(new BorderLayout());
+		top.add(card, BorderLayout.NORTH);
+		p.add(top);
 		return p;
-	}
-
-	/** What the program did, as text. */
-	private JComponent details() {
-		StringBuilder text = new StringBuilder();
-		for (String name : model.getPath().programSteps()) {
-			RunModel.ProgramStep s = model.programStep(name);
-			text.append(words.getString("program." + name)).append(": ").append(words.getString("programState." + s.getState().name().toLowerCase(Locale.ROOT)));
-			if (s.getSeconds() >= 0) {
-				text.append(String.format(Locale.getDefault(), ", %.2f s", s.getSeconds()));
-			}
-			text.append('\n');
-		}
-		List<String> lines = model.getLines();
-		if (!lines.isEmpty()) {
-			text.append('\n');
-			for (String line : lines) {
-				text.append(line).append('\n');
-			}
-		}
-		JTextArea area = new JTextArea(text.toString());
-		area.setName("details");
-		area.setEditable(false);
-		area.setFont(Ui.font(Font.PLAIN, Ui.BODY));
-		area.setBackground(Ui.palette().nodeFill());
-		area.setForeground(Ui.palette().text());
-		area.setBorder(BorderFactory.createEmptyBorder(10, 12, 10, 12));
-		area.setCaretPosition(0);
-		area.getAccessibleContext().setAccessibleName(words.getString("details"));
-		JScrollPane scroll = new JScrollPane(area);
-		scroll.setBorder(BorderFactory.createLineBorder(Ui.palette().nodeBorder()));
-		return scroll;
 	}
 
 	private JPanel footer() {
 		final List<Step> steps = model.getPath().steps();
 		final int at = steps.indexOf(step);
-		JLabel status = Ui.text(" ", Font.PLAIN, 12.5f, Ui.palette().mutedText());
+		status = Ui.text(" ", Font.PLAIN, 12.5f, Ui.palette().mutedText());
 		main = null;
+		status.setName("status");
+		if (step == model.getPath().learnStep() && model.getRun() == StepState.RUNNING) {
+			status.setText(doing());
+			JButton cancel = Ui.button(words.getString("stopRun"));
+			cancel.setName("cancel"); // not the main button: Ctrl+Enter must not stop a run
+			cancel.setEnabled(run != null && !run.isStopping());
+			cancel.addActionListener(new ActionListener() {
+				public void actionPerformed(ActionEvent e) {
+					run.cancel();
+				}
+			});
+			return foot(Ui.row(8, status, Ui.push(), cancel));
+		}
+		boolean stopped = step == model.getPath().learnStep() && (model.getRun() == StepState.FAILED || model.getRun() == StepState.CANCELLED);
 		JButton back = null;
 		if (at > 0 && model.stateOf(steps.get(at - 1)).isOpen()) {
 			back = Ui.button(MessageFormat.format(words.getString("backTo"), words.getString(steps.get(at - 1).titleKey())));
@@ -332,7 +407,17 @@ public final class LearningWindow extends JPanel {
 				}
 			});
 		}
-		if (step == model.getPath().resultStep() && model.getPath() == LearningPaths.CHECK && folder != null) {
+		if (stopped) {
+			LearningPath.Phase phase = model.goesOnWith();
+			status.setText(phase == null ? " " : MessageFormat.format(words.getString("stoppedAt"), words.getString(phase.titleKey())));
+			main = Ui.primary(words.getString("runAgain"));
+			main.setEnabled(LearnPage.canRunAgain(model, run));
+			main.addActionListener(new ActionListener() {
+				public void actionPerformed(ActionEvent e) {
+					run.again();
+				}
+			});
+		} else if (step == model.getPath().resultStep() && model.getPath() == LearningPaths.CHECK && folder != null) {
 			main = Ui.primary(words.getString("showCheck"));
 			main.addActionListener(new ActionListener() {
 				public void actionPerformed(ActionEvent e) {
@@ -355,6 +440,10 @@ public final class LearningWindow extends JPanel {
 		if (main != null) {
 			main.setName("main");
 		}
+		return foot(row);
+	}
+
+	private static JPanel foot(JPanel row) {
 		JPanel foot = Ui.filled(new BorderLayout(), Ui.palette().nodeFill());
 		foot.add(row);
 		foot.setMinimumSize(new Dimension(10, 44));

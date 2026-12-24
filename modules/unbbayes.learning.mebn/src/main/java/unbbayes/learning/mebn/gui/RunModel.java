@@ -43,6 +43,9 @@ public final class RunModel implements ProgressListener {
 		}
 	}
 
+	/** Reasons of the window's own, beside those of events.md. */
+	static final String OTHER_VERSION = "other-version", CANNOT_START = "cannot-start", FILES_MISSING = "files-missing";
+
 	private static final ProgramStep NOT_RUN = new ProgramStep(StepState.LOCKED, -1, new JSONObject());
 
 	private final LearningPath path;
@@ -55,6 +58,9 @@ public final class RunModel implements ProgressListener {
 	private StepState run = StepState.AVAILABLE;
 	private String stoppedIn;
 	private String reason;
+	/** What was there before the program was started again: a refusal changes nothing, and a step that is kept took that time. */
+	private Map<String, ProgramStep> before = new LinkedHashMap<String, ProgramStep>();
+	private String stoppedBefore;
 
 	/**
 	 * @param path the way to learn
@@ -90,6 +96,8 @@ public final class RunModel implements ProgressListener {
 		int learn = path.steps().indexOf(path.learnStep());
 		finished.clear();
 		finished.addAll(path.steps().subList(0, learn));
+		before = new LinkedHashMap<String, ProgramStep>(program);
+		stoppedBefore = stoppedIn;
 		program.clear();
 		lines.clear();
 		run = StepState.RUNNING;
@@ -129,6 +137,57 @@ public final class RunModel implements ProgressListener {
 		return step == null ? NOT_RUN : step;
 	}
 
+	/** @return where one of the four steps the user sees is; {@link StepState#LOCKED} when the program didn't reach it */
+	StepState stateOf(LearningPath.Phase phase) {
+		List<LearningPath.Phase> phases = path.phases();
+		int at = phases.indexOf(phase), last = -1;
+		for (int i = 0; i < phases.size(); i++) {
+			for (String s : phases.get(i).getProgramSteps()) {
+				if (program.containsKey(s) || s.equals(stoppedIn)) {
+					last = i;
+				}
+			}
+		}
+		if (run == StepState.DONE || at < last) {
+			return StepState.DONE;
+		}
+		if (at > last) { // the first one begins with the program itself
+			return at == 0 && run != StepState.AVAILABLE ? run : StepState.LOCKED;
+		}
+		if (stoppedIn != null && phase.getProgramSteps().contains(stoppedIn)) {
+			return run;
+		}
+		List<String> steps = phase.getProgramSteps();
+		return programStep(steps.get(steps.size() - 1)).state == StepState.DONE ? StepState.DONE : run;
+	}
+
+	/** @return how long the program's steps in it took together, or -1 when none says */
+	double secondsOf(LearningPath.Phase phase) {
+		double sum = -1;
+		for (String s : phase.getProgramSteps()) {
+			double seconds = programStep(s).seconds;
+			if (seconds >= 0) {
+				sum = Math.max(sum, 0) + seconds;
+			}
+		}
+		return sum;
+	}
+
+	/** @return the first of the four steps that isn't done, where the program goes on, or null */
+	LearningPath.Phase goesOnWith() {
+		for (LearningPath.Phase phase : path.phases()) {
+			if (stateOf(phase) != StepState.DONE) {
+				return phase;
+			}
+		}
+		return null;
+	}
+
+	/** @return how the run is: AVAILABLE before it starts */
+	StepState getRun() {
+		return run;
+	}
+
 	/** @return the step the program stopped in, or null */
 	public String getStoppedIn() {
 		return stoppedIn;
@@ -147,7 +206,8 @@ public final class RunModel implements ProgressListener {
 	@Override
 	public void step(String name, String state, double seconds, JSONObject detail) {
 		boolean done = ProgressEvent.DONE.equals(state) || ProgressEvent.KEPT.equals(state);
-		program.put(name, new ProgramStep(done ? StepState.DONE : StepState.RUNNING, seconds, detail));
+		double took = ProgressEvent.KEPT.equals(state) && seconds < 0 && before.containsKey(name) ? before.get(name).seconds : seconds;
+		program.put(name, new ProgramStep(done ? StepState.DONE : StepState.RUNNING, took, detail));
 		changed();
 	}
 
@@ -161,7 +221,22 @@ public final class RunModel implements ProgressListener {
 	public void finished(PipelineRun.Outcome outcome) {
 		StepState state = outcome.getStatus() == PipelineRun.Status.DONE ? StepState.DONE
 				: outcome.getStatus() == PipelineRun.Status.CANCELLED ? StepState.CANCELLED : StepState.FAILED;
-		ended(state, outcome.getStoppedIn(), outcome.getReason());
+		if (outcome.getError() != null) {
+			lines.add(outcome.getError());
+		}
+		String why = outcome.getReason();
+		ended(state, outcome.getStoppedIn(), why != null ? why : outcome.getStatus() == PipelineRun.Status.START_FAILED ? CANNOT_START
+				: outcome.getStatus() == PipelineRun.Status.MISSING ? FILES_MISSING : null);
+	}
+
+	/** The program wasn't started. */
+	void refused(String why) {
+		ended(StepState.FAILED, null, why);
+	}
+
+	/** The user stopped the program, and it hasn't ended yet. */
+	void stopping() {
+		changed();
 	}
 
 	/**
@@ -172,7 +247,10 @@ public final class RunModel implements ProgressListener {
 		starting();
 		ProgressEvent last = events.isEmpty() || !events.get(events.size() - 1).isEnd() ? null : events.get(events.size() - 1);
 		for (ProgressEvent e : events) {
-			if (!e.isRun()) {
+			if (e.isRun() && ProgressEvent.CONTINUED.equals(e.getState())) {
+				before = new LinkedHashMap<String, ProgramStep>(program);
+				program.clear(); // the steps that were kept say so themselves
+			} else if (!e.isRun()) {
 				step(e.getStep(), e.getState(), e.getSeconds(), e.getDetail());
 			}
 		}
@@ -185,6 +263,20 @@ public final class RunModel implements ProgressListener {
 		run = state;
 		reason = why;
 		stoppedIn = state == StepState.DONE ? null : step;
+		if (state != StepState.DONE && !before.isEmpty() && Collections.singleton(path.programSteps().get(0)).containsAll(program.keySet())) {
+			// a run that goes on looks at its files first; when it ends there, the folder is as it was
+			program.clear();
+			for (Map.Entry<String, ProgramStep> e : before.entrySet()) {
+				ProgramStep s = e.getValue();
+				program.put(e.getKey(), s.state == StepState.DONE ? s : new ProgramStep(state, s.seconds, s.detail));
+			}
+			stoppedIn = stoppedBefore;
+			for (Map.Entry<String, ProgramStep> e : program.entrySet()) {
+				if (stoppedIn == null && e.getValue().state != StepState.DONE) {
+					stoppedIn = e.getKey();
+				}
+			}
+		}
 		for (Map.Entry<String, ProgramStep> e : program.entrySet()) {
 			if (e.getValue().state == StepState.RUNNING) { // no step still runs; the last one that did is where it stopped
 				if (stoppedIn == null) {

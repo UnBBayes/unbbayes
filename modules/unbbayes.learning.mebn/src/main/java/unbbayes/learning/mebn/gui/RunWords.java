@@ -66,11 +66,81 @@ final class RunWords {
 					: learned.optInt("arcs") == 1 ? words.getString("resultOneArc") : format("resultArcs", number(learned.optInt("arcs")));
 		case CANCELLED:
 			return words.getString("resultCancelled");
+		case RUNNING:
+			return words.getString("resultRunning");
 		default:
 			String step = model.getStoppedIn() == null ? null : optional("program." + model.getStoppedIn());
 			String why = model.getReason() == null ? null : optional("reason." + model.getReason());
 			return step == null ? words.getString("resultUnfinished") : why == null ? format("resultStopped", step) : format("resultFailed", step, why);
 		}
+	}
+
+	/** @return the line under one of the four steps: what it is doing, its result, or what went wrong */
+	String about(RunModel model, LearningPath.Phase phase) {
+		StepState state = model.stateOf(phase);
+		if (state == StepState.LOCKED) {
+			return words.getString(model.getRun() == StepState.RUNNING ? "phaseWaiting" : "phaseNotRun");
+		}
+		if (state == StepState.CANCELLED) {
+			return words.getString("resultCancelled");
+		}
+		if (state == StepState.FAILED) {
+			String why = model.getReason() == null ? null : optional("reason." + model.getReason());
+			return why == null ? words.getString("phaseFailed") : why;
+		}
+		String result = null;
+		for (String s : phase.getProgramSteps()) { // the last one that has something to say
+			RunModel.ProgramStep step = model.programStep(s);
+			String now = step.getState() == StepState.RUNNING ? progress(s, step.getDetail()) : result(s, step.getDetail());
+			result = now == null ? result : now;
+		}
+		return result != null ? result : words.getString(state == StepState.RUNNING ? "phaseRunning" : "phaseDone");
+	}
+
+	private String result(String step, JSONObject detail) {
+		if ("import".equals(step) && detail.has("tables") && detail.has("rows") && detail.has("columns")) {
+			return format("phaseTables", number(detail.optInt("tables")), number(detail.optInt("rows")), number(detail.optInt("columns")));
+		}
+		if ("learn".equals(step) && detail.has("arcs")) {
+			int arcs = detail.optInt("arcs");
+			return arcs == 0 ? words.getString("phaseNoArcs") : arcs == 1 ? words.getString("phaseOneArc") : format("phaseArcs", number(arcs));
+		}
+		if ("compare".equals(step) && detail.has("recovered") && detail.has("of")) {
+			return format("resultRecovered", number(detail.optInt("recovered")), number(detail.optInt("of")));
+		}
+		return "export".equals(step) ? "learned.ubf" : null;
+	}
+
+	/** How far a running step is, and how long it still takes, as far as it says. */
+	private String progress(String step, JSONObject detail) {
+		String of = !detail.has("of") ? null : number(detail.optInt("of")), at = null;
+		if (of != null && detail.has("round")) {
+			at = format(detail.optInt("of") == 5 ? "phaseRoundOfFive" : "phaseRound", number(detail.optInt("round")), of);
+		} else if (of != null && detail.has("question")) {
+			at = format("phaseQuestion", number(detail.optInt("question")), of);
+		} else if (of != null && detail.has("column")) {
+			at = format("phaseColumn", number(detail.optInt("column")), of);
+		}
+		if (!detail.has("seconds_left")) {
+			return at;
+		}
+		String left = left(detail.optDouble("seconds_left"));
+		return at == null ? left : at + ". " + left;
+	}
+
+	private String left(double seconds) {
+		long minutes = (long) Math.ceil(seconds / 60);
+		return seconds < 60 ? words.getString("leftUnderAMinute") : minutes < 120 ? format("leftMinutes", number(minutes)) : format("leftHours", number(Math.round(seconds / 3600)));
+	}
+
+	/** @return for example <i>0.01 s</i> or <i>3 min 12 s</i>; empty when it isn't known */
+	String took(double seconds) {
+		if (seconds < 0) {
+			return "";
+		}
+		long whole = Math.round(seconds);
+		return seconds < 1 ? String.format(locale, "%.2f s", seconds) : seconds < 10 ? String.format(locale, "%.1f s", seconds)
+				: whole < 60 ? whole + " s" : whole < 3600 ? whole / 60 + " min " + whole % 60 + " s" : whole / 3600 + " h " + whole % 3600 / 60 + " min";
 	}
 
 	/** @return for example <i>Today, 11:52</i> */
