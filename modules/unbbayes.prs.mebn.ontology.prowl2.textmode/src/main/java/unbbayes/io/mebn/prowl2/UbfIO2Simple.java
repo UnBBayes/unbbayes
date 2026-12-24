@@ -58,6 +58,12 @@ public class UbfIO2Simple extends UbfIO {
 	/** What the last .ubf file didn't say, because it is damaged. */
 	private ReadingWarnings ubfWarnings = new ReadingWarnings();
 
+	/** The last line of a complete file, a comment. MEBN's UbfIO writes and looks for the same one. */
+	private static final String END_LINE = " End of file";
+
+	/** A comment near the start of a file that has {@link #END_LINE}; files of earlier versions have neither (#3817). */
+	private static final String HAS_END_LINE = " This file is complete only if it has the line: %" + END_LINE;
+
 	/** The heading of the last part, in English and in Portuguese without the accents. */
 	private static final List<String> LAST_PART_HEADINGS = Arrays.asList("Object Entity Instances", "Instncias de Entidades Objetos");
 
@@ -680,20 +686,24 @@ public class UbfIO2Simple extends UbfIO {
 	 * line in it that breaks off before the instances, the file was cut (#3502).
 	 */
 	private boolean endsTooEarly(File file) throws IOException {
+		boolean hasEndLine = false;
 		boolean lastPart = false;
 		String lastLine = "";
 		String comment = this.getToken("CommentInitiator");
 		// the heading has accents in Portuguese, in the encoding of the computer that saved the file
 		for (String line : new String(Files.readAllBytes(file.toPath()), StandardCharsets.ISO_8859_1).split("[\r\n]+")) {
 			line = line.trim();
-			if (line.startsWith(comment)) {
+			if (line.equals(comment + END_LINE)) {
+				return false;
+			} else if (line.startsWith(comment)) {
+				hasEndLine |= line.equals(comment + HAS_END_LINE);
 				lastPart |= LAST_PART_HEADINGS.contains(line.substring(comment.length()).trim().replaceAll("[^ -~]", ""));
 			} else if (!line.isEmpty()) {
 				lastPart |= line.startsWith(this.getToken("ObjectEntityDeclarator") + this.getToken("AttributionSeparator"));
 				lastLine = lastPart ? line : "";
 			}
 		}
-		return !lastPart || !(lastLine.isEmpty() || lastLine.startsWith(this.getToken("EntityInstancesDeclarator")));
+		return hasEndLine || !lastPart || !(lastLine.isEmpty() || lastLine.startsWith(this.getToken("EntityInstancesDeclarator")));
 	}
 
 	
@@ -890,6 +900,7 @@ public class UbfIO2Simple extends UbfIO {
 	private void writeUbf(PrintStream out, String prowlFileName, MultiEntityBayesianNetwork mebn) {
 		// Save .ubf header
 		out.println(this.getToken("CommentInitiator") + resource.getString("UBFFileHeader"));
+		out.println(this.getToken("CommentInitiator") + HAS_END_LINE);
 		out.println(this.getToken("VersionDeclarator") 
 				  + this.getToken("AttributionSeparator") + this.ubfVersion);
 		out.println(this.getToken("PrOwlFileDeclarator")				  
@@ -1088,6 +1099,8 @@ public class UbfIO2Simple extends UbfIO {
 				out.println(instances);
 			}
 		}
+		out.println();
+		out.println(this.getToken("CommentInitiator") + END_LINE);
 	}
 
 	/**
