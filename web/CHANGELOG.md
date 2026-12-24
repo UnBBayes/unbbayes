@@ -19,6 +19,7 @@ CI or docs are not listed.
 - Fewer networks are rebuilt from their whole edit history when they are loaded. A network with two or more parents on a node, with several findings, or with a node at the very edge of the canvas was hardly ever stored as a snapshot. Such networks now get their snapshots as they are edited; nothing was lost (#2953).
 - With sign-in on, the browser that made a network before accounts can still rename it in the editor, and undo that. Other people with the link can edit it, and are not offered a rename the server would refuse (#2972).
 - With sign-in on, the editor recognises its own edit when it comes back after a lost connection; it could show that edit twice for a moment (#2973).
+- With sign-in on, `POST /api/v1/networks/{id}/claim` with the owner token in `X-Owner-Token` moves a network made before accounts to the signed-in caller's account. Its link then stops working for everyone else, and editors they have open are closed (#1349).
 - With sign-in on, signing out closes the editors opened under that sign-in, and signing out everywhere closes them in every browser (WebSocket close code 4401). Editors of a session that expires are closed within the hour (#1349).
 
 ## 1.1.0 (2026-12-23)
