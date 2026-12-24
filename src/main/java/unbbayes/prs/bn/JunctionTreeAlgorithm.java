@@ -3,6 +3,7 @@ package unbbayes.prs.bn;
 import java.awt.Color;
 import java.util.AbstractList;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.Comparator;
@@ -507,10 +508,13 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 						.getNetwork();
 				if (algorithm instanceof JunctionTreeAlgorithm) {
 					// new probabilities on several nodes: all of them end on their numbers (#3494)
-					((JunctionTreeAlgorithm) algorithm).fitNewProbabilities();
+					boolean isAlways = ((JunctionTreeAlgorithm) algorithm).fitNewProbabilities();
 					// a new likelihood on a node replaces the one entered before (#921)
-					((JunctionTreeAlgorithm) algorithm)
-							.retractOldLikelihoodEvidence();
+					if (isAlways) {
+						((JunctionTreeAlgorithm) algorithm).retractOldLikelihoodEvidence(true);
+					} else {
+						((JunctionTreeAlgorithm) algorithm).retractOldLikelihoodEvidence();
+					}
 				}
 				/*
 				 * Iterate in a new list, because net.getNodes may suffer
@@ -3436,8 +3440,28 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 	/** New probabilities that were propagated, as they were given. The virtual nodes only have vectors (#3494). */
 	private final Map<TreeVariable, float[]> newProbabilities = new LinkedHashMap<TreeVariable, float[]>();
 
+	/** The same for new probabilities that depend on other nodes: a table, as it was given. */
+	private final Map<TreeVariable, NumbersWithCondition> numbersWithCondition = new HashMap<TreeVariable, NumbersWithCondition>();
+
+	/** New probabilities of a node for each state of other nodes. */
+	private static final class NumbersWithCondition {
+		private final float[] numbers;
+		private final List<INode> conditions;
+
+		private NumbersWithCondition(float[] numbers, List<INode> conditions) {
+			this.numbers = numbers.clone(); // the extractor changes the node's own array
+			this.conditions = new ArrayList<INode>(conditions);
+		}
+	}
+
 	/** See {@link #getSoftEvidenceFit()}. */
 	private SoftEvidenceFit softEvidenceFit;
+
+	/**
+	 * True while {@link #getJointProbability(Map)} adds findings to a copy of the network, to multiply conditional probabilities of
+	 * the answer that is shown. The vectors in the copy must then stay as they are: that answer is not to be fitted again.
+	 */
+	private boolean isConditioning;
 
 	/** See {@link #setFitCanceled(BooleanSupplier)}. */
 	private BooleanSupplier fitCanceled;
@@ -3464,16 +3488,25 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 	/**
 	 * With {@link JeffreyRuleLikelihoodExtractor}, before a propagation: finds the vectors that put every node with new
 	 * probabilities on its numbers, those propagated earlier included. They then wait in the nodes, as if all of them had just
-	 * been entered. So the order in which evidence was entered doesn't change the answer (#3494).
+	 * been entered. So the order in which evidence was entered doesn't change the answer (#3494), and an answer never keeps
+	 * something of a finding that was taken back (#3804).
+	 * <p>
+	 * New probabilities that depend on other nodes work for one node at a time. {@link #retractOldLikelihoodEvidence(boolean)}
+	 * then works out their vector.
 	 *
+	 * @return true if a node with such probabilities waits for its vector
 	 * @throws NewProbabilitiesException if there is no answer. The findings stay, and the nodes show their probabilities
 	 *             without any findings, as after {@link #checkEvidence(IInferenceAlgorithm)}
 	 */
-	private void fitNewProbabilities() {
+	private boolean fitNewProbabilities() {
+		if (isConditioning) {
+			return false;
+		}
 		softEvidenceFit = null;
 		if (!(getLikelihoodExtractor() instanceof JeffreyRuleLikelihoodExtractor) || getNet().getJunctionTree() == null) {
 			newProbabilities.clear();
-			return;
+			numbersWithCondition.clear();
+			return false;
 		}
 		Map<TreeVariable, double[]> given = new LinkedHashMap<TreeVariable, double[]>();
 		List<TreeVariable> dependent = new ArrayList<TreeVariable>();
@@ -3536,8 +3569,21 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 			showWithoutFindings();
 			throw NewProbabilitiesException.dependsOnOther(last.getName(), names, others);
 		}
+		numbersWithCondition.keySet().retainAll(dependent);
+		if (!dependent.isEmpty()) {
+			TreeVariable node = dependent.get(0);
+			if (node.hasLikelihood()) {
+				numbersWithCondition.put(node, new NumbersWithCondition(node.getLikelihood(), node.getLikelihoodParents()));
+				return true;
+			}
+			NumbersWithCondition before = numbersWithCondition.get(node);
+			if (before != null) {
+				node.addLikeliHood(before.numbers.clone(), before.conditions);
+			}
+			return before != null;
+		}
 		if (given.isEmpty()) {
-			return;
+			return false;
 		}
 		SoftEvidenceFit fit;
 		try {
@@ -3561,6 +3607,7 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 			newProbabilities.put(node, numbers.clone());
 		}
 		softEvidenceFit = fit;
+		return false; // the vectors are there, and nothing old is left in the network
 	}
 
 	private void showWithoutFindings() {
@@ -3943,6 +3990,14 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 	 * is relative to a posterior which does not contain the evidence being replaced.
 	 */
 	protected void retractOldLikelihoodEvidence() {
+		retractOldLikelihoodEvidence(false);
+	}
+
+	/**
+	 * @param isAlways true to propagate the other findings also if nothing is replaced: new probabilities with a condition are
+	 *                 worked out from them, and some may not be propagated yet (#3804)
+	 */
+	private void retractOldLikelihoodEvidence(boolean isAlways) {
 		if (getNet() == null) {
 			return;
 		}
@@ -3956,7 +4011,7 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 		for (TreeVariable node : pending) {
 			removed += removeVirtualNodes(node);
 		}
-		if (removed <= 0) {
+		if (removed <= 0 && !isAlways) {
 			return;
 		}
 		// stash the new likelihoods, because the reset retracts them
@@ -4006,6 +4061,12 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 		}
 		for (TreeVariable node : pending) {
 			node.addLikeliHood(likelihoods.get(node), likelihoodParents.get(node));
+			if (isAlways && ((JunctionTree) getNet().getJunctionTree()).isEvidenceImpossible()) {
+				// the other findings have no answer: these numbers then change nothing about that
+				float[] same = new float[likelihoods.get(node).length];
+				Arrays.fill(same, 1f / same.length);
+				node.setFittedVector(same);
+			}
 		}
 	}
 
@@ -4288,6 +4349,7 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 
 		// the value to return
 		double ret = 1; // 1 is the identity value in multiplication
+		isConditioning = true; // see there (#3494)
 		try {
 			// calculate P(C=c)*P(B=b|C=c)*P(A|B=b,C=c) in the cloned network
 			for (ProbabilisticNode origNode : nodesAndStatesToConsider
@@ -4348,6 +4410,8 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 		} catch (Throwable t) {
 			this.setNet(originalNetwork);
 			throw new RuntimeException(t.getMessage(), t);
+		} finally {
+			isConditioning = false;
 		}
 
 		// revert to original network
