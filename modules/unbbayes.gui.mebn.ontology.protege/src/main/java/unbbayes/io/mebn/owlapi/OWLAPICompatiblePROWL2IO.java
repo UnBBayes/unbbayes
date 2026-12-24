@@ -2525,7 +2525,7 @@ public class OWLAPICompatiblePROWL2IO extends OWLAPICompatiblePROWLIO implements
 		this.saveDomainResidentNodes(mebn,ontology); 
 		this.saveContextNodes(mebn,ontology); 
 		this.saveGenerativeInputNodes(mebn,ontology); 
-		this.checkConditionsKept(mebn, ontology);
+		this.checkConditionsKept(mebn, ontology, file);
 		
 		// save the ontology itself as owl xml file
 		final OWLOntology complete = ontology;
@@ -2559,9 +2559,10 @@ public class OWLAPICompatiblePROWL2IO extends OWLAPICompatiblePROWLIO implements
 	 * Stops a save that would lose a part of a condition (#3564): reads the ontology that is about to be written, and compares.
 	 * No file was touched yet.
 	 *
+	 * @param file the file to write
 	 * @throws IOMebnException if a condition isn't the same; it names the context nodes and their MFrags
 	 */
-	protected void checkConditionsKept(MultiEntityBayesianNetwork mebn, OWLOntology ontology) throws IOMebnException {
+	protected void checkConditionsKept(MultiEntityBayesianNetwork mebn, OWLOntology ontology, File file) throws IOMebnException {
 		if (!Conditions.isAny(mebn)) {
 			return;
 		}
@@ -2583,7 +2584,7 @@ public class OWLAPICompatiblePROWL2IO extends OWLAPICompatiblePROWLIO implements
 			}
 			reader.loadMEBNFromOntology(written, ontology, null);
 		} catch (RuntimeException e) {
-			throw Conditions.notChecked(e);
+			throw Conditions.notChecked(e, file);
 		} finally {
 			for (OWLOntology other : new HashSet<OWLOntology>(manager.getOntologies())) {
 				if (!loaded.contains(other)) {
@@ -2591,7 +2592,7 @@ public class OWLAPICompatiblePROWL2IO extends OWLAPICompatiblePROWLIO implements
 				}
 			}
 		}
-		Conditions.checkKept(mebn, written);
+		Conditions.checkKept(mebn, written, file);
 	}
 
 	/** @return the address of the PR-OWL 2 definitions that the files of this class import */

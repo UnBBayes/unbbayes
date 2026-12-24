@@ -132,6 +132,12 @@ public class ConditionsKeptOrNotSavedTextModeTest {
 			ContextNode context = model.condition(condition.getKey(), condition.getValue());
 			String message = failingSave(file);
 			assertTrue(message, message.contains(condition.getKey() + " in Ship_MFrag"));
+			assertTrue(message, message.contains("The old file is as it was."));
+			boolean isCondition = !condition.getKey().equals("OnlyAVariable"); // a variable alone can't be in a .ubf either
+			assertEquals(message, isCondition, message.contains(".ubf"));
+			if (isCondition) {
+				assertUbfKeepsTheConditions();
+			}
 			assertSame(old, files(file.getParentFile()));
 			model.mFrag.removeContextNode(context);
 		}
@@ -142,9 +148,15 @@ public class ConditionsKeptOrNotSavedTextModeTest {
 		for (String name : lost.keySet()) {
 			assertTrue(all, all.contains(name + " in Ship_MFrag"));
 		}
+		for (ContextNode context : new ArrayList<ContextNode>(model.mFrag.getContextNodeList())) {
+			if (context.getName().equals("OnlyAVariable")) {
+				model.mFrag.removeContextNode(context);
+			}
+		}
 		Locale.setDefault(new Locale("pt", "BR"));
 		String portuguese = failingSave(file);
 		assertTrue(portuguese, portuguese.contains("Exists em Ship_MFrag") && portuguese.contains("n\u00e3o foi salvo"));
+		assertTrue(portuguese, portuguese.contains("O arquivo antigo est\u00e1 como estava.") && portuguese.contains("extens\u00e3o .ubf"));
 		assertSame(old, files(file.getParentFile()));
 	}
 
@@ -153,7 +165,8 @@ public class ConditionsKeptOrNotSavedTextModeTest {
 	public void aRepairedModelIsSaved() throws Exception {
 		File file = new File(temporary.newFolder(), "My.ubf");
 		ContextNode context = model.condition("Repaired", exists(model.is(model.own, model.st), model.st));
-		failingSave(file);
+		String message = failingSave(file);
+		assertFalse(message, message.contains("old file")); // there is none
 		assertEquals(0, file.getParentFile().list().length);
 		context.setFormulaTree(implies(model.is(model.own, model.s), model.is(model.own, model.st)));
 		io().saveMebn(file, model.mebn);
@@ -204,6 +217,13 @@ public class ConditionsKeptOrNotSavedTextModeTest {
 		Object inCondition = opened.getDomainMFragList().get(0).getContextNodeList().get(0).getFormulaTree().getChildren().get(1)
 				.getNodeVariable();
 		org.junit.Assert.assertSame(opened.getObjectEntityContainer().getEntityInstanceByName("T3"), inCondition);
+	}
+
+	/** What the message advises is true: UnBBayes' own format has the same conditions after it is opened again. */
+	private void assertUbfKeepsTheConditions() throws Exception {
+		File ubf = new File(temporary.newFolder(), "Own.ubf");
+		UbfIO.getInstance().saveMebn(ubf, model.mebn);
+		assertEquals(formulas(model.mebn), formulas(UbfIO.getInstance().loadMebn(ubf)));
 	}
 
 	private String failingSave(File file) throws Exception {

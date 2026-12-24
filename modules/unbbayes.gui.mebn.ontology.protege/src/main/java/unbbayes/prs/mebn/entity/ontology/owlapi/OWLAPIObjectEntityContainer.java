@@ -151,6 +151,7 @@ public class OWLAPIObjectEntityContainer extends ObjectEntityContainer {
 		this.getListEntityInstances().addAll(failedToInclude);
 		
 		this.setEntityNum(oldContainer.getEntityNum());
+		this.refreshTreeModel(); // MEBN's own .ubf format is written from the tree; without it, that save failed (#3564)
 		
 	}
 	

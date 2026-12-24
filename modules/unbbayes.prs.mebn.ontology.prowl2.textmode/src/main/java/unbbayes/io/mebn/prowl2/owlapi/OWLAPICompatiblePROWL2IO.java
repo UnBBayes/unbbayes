@@ -4045,7 +4045,7 @@ public class OWLAPICompatiblePROWL2IO
 		this.saveDomainResidentNodes(mebn, ontology);
 		this.saveContextNodes(mebn, ontology);
 		this.saveGenerativeInputNodes(mebn, ontology);
-		this.checkConditionsKept(mebn, ontology);
+		this.checkConditionsKept(mebn, ontology, file);
 
 		// save the ontology itself as owl xml file
 		try {
@@ -4094,9 +4094,10 @@ public class OWLAPICompatiblePROWL2IO
 	 * Stops a save that would lose a part of a condition (#3564): reads the ontology that is about to be written, and compares.
 	 * No file was touched yet.
 	 *
+	 * @param file the file to write
 	 * @throws IOMebnException if a condition isn't the same; it names the context nodes and their MFrags
 	 */
-	protected void checkConditionsKept(MultiEntityBayesianNetwork mebn, OWLOntology ontology) throws IOMebnException {
+	protected void checkConditionsKept(MultiEntityBayesianNetwork mebn, OWLOntology ontology, File file) throws IOMebnException {
 		if (!Conditions.isAny(mebn)) {
 			return;
 		}
@@ -4108,11 +4109,11 @@ public class OWLAPICompatiblePROWL2IO
 		try {
 			reader.loadMEBNFromOntology(written, ontology, reasoner);
 		} catch (RuntimeException e) {
-			throw Conditions.notChecked(e);
+			throw Conditions.notChecked(e, file);
 		} finally {
 			reasoner.dispose();
 		}
-		Conditions.checkKept(mebn, written);
+		Conditions.checkKept(mebn, written, file);
 	}
 
 	/** @return a new reader of the files that this class writes */
