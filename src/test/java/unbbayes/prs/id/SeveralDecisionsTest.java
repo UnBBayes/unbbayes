@@ -138,6 +138,11 @@ public class SeveralDecisionsTest {
 	 * <code>i + scores</code>. The links between a decision's neighbours put all the scores into one clique.
 	 */
 	private DecisionNode[] scores(int scores) throws Exception {
+		return scores(scores, 1);
+	}
+
+	/** @param seen the number of scores that the first decision sees */
+	private DecisionNode[] scores(int scores, int seen) throws Exception {
 		ProbabilisticNode[] score = new ProbabilisticNode[scores];
 		for (int i = 0; i < scores; i++) {
 			score[i] = add(new ProbabilisticNode(), "S" + i, 4);
@@ -148,6 +153,9 @@ public class SeveralDecisionsTest {
 			Node own = score[i % scores];
 			row[i] = i == 0 ? add(new DecisionNode(), "D0", 2, own) : add(new DecisionNode(), "D" + i, 2, row[i - 1], own);
 			set(add(new UtilityNode(), "U" + i, 0, row[i], own), 1, 2, 3, 4, 5, 6, 7, 8);
+		}
+		for (int i = 1; i < seen; i++) {
+			net.addEdge(new Edge(score[i], row[0]));
 		}
 		return row;
 	}
@@ -192,6 +200,30 @@ public class SeveralDecisionsTest {
 		algorithm.setNetwork(net);
 		algorithm.run();
 		assertFalse(algorithm.isDecisionLinksLeftOut());
+	}
+
+	/**
+	 * {@link BestPlan} has a limit of its own, for the cells times the results: 262,144 cells with 16 results are just inside. With 64
+	 * results it says at once that the diagram is too large, and entering one of the scores brings the numbers.
+	 */
+	@Test(timeout = 60000)
+	public void manyResultsInALargeDiagram() throws Exception {
+		DecisionNode first = scores(8, 3)[0];
+		for (BestPlan.Entry entry : BestPlan.of(net).getEntries()) {
+			assertEquals(BestPlan.Status.TOO_LARGE, entry.getStatus());
+		}
+		new JunctionTreeAlgorithm(net).run(); // the window still has its numbers
+		assertArrayEquals(new double[] { 79, 80 }, numbers(first), 1e-3);
+		((ProbabilisticNode) net.getNode("S2")).addFinding(0);
+		BestPlan.Entry entry = BestPlan.of(net).getEntry(first);
+		assertEquals(BestPlan.Status.BEST_FOR_EACH_RESULT, entry.getStatus());
+		assertEquals(16, entry.getResults().size());
+
+		// the first decision has 4 results, and the second one 64
+		setUp();
+		DecisionNode second = scores(8)[1];
+		net.addEdge(new Edge(net.getNode("S2"), second));
+		assertEquals(BestPlan.Status.TOO_LARGE, BestPlan.of(net).getEntry(second).getStatus());
 	}
 
 	/** The utility alone has 524,288 cells. Leaving the links out makes nothing smaller, so they stay, with the right numbers. */
