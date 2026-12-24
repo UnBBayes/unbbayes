@@ -18,7 +18,7 @@ wrote my-run (report.md, report.json, learned/learned.ubf)
 | `report.md`, `report.json` | how well the model predicts rows it hasn't seen, and its arcs |
 | `learned/learned.ubf` | the model, to open in UnBBayes. `learned/theory.json` is the one that [`ask`](ask.md) reads |
 | `check/` | what [`check-data`](own-data.md) writes: the problems, how each column is treated, and the rows left out |
-| `scores.json`, `events.jsonl`, `state.json`, `logs/` | the scores without labels, the [progress](events.md) and the export's log |
+| `scores.json`, `halves.json`, `events.jsonl`, `state.json`, `logs/` | the scores without labels, how often each arc was found again, the [progress](events.md) and the export's log |
 
 | Option | What it is |
 |---|---|
@@ -60,6 +60,27 @@ The range resamples whole groups, and is wider with more columns, so that many c
 More than 1,000 groups are first put together at random into 1,000 batches, which are resampled in their place.
 The report also has the gain over the **one-row method**, a simpler one that looks at one linked row at a time.
 
+## What supports each arc
+
+The report has two more numbers for each arc of the saved model.
+
+**Its own gain: does this arc help, beyond the column's other arcs?** In each round the column is learned again from its other arcs only, and
+both are scored on the same hidden rows. **✓ Helps** needs at least 30 groups and a range wholly above zero. Anything else is **? Not clear**.
+
+- The learner isn't asked to find a replacement for the arc. Another column could sometimes take its place.
+- **Two arcs that carry the same information** both get a **?**, because either one is enough. When the column is *Better* and none of its arcs gets a ✓, the
+  report says that they say the same thing.
+- A round whose model didn't have the arc counts as a gain of zero.
+
+**Would the learner find it again?** It runs on **20 random halves** of the groups, and the report counts in how many it found the arc: *14 of 20 random
+halves of Region*. No group is drawn twice. The five rounds would overstate this, because any two of them share 75% of their rows.
+
+- **A table that many rows share is halved too.** Sixty flights of one plane say the same thing about that plane sixty times. So for an arc that goes
+  through the planes, the learner also runs on halves of the planes, and the lowest count is shown. "Many" is two or more rows for each one, on average.
+  Tables of which fewer than 10 rows are used aren't halved: half of 3 countries is one country, and nothing can be learned from that.
+- **Two paths that lead every row to the same rows are one arc.** When each report names the region its object is in, an object's region can be reached by its own link or by
+  its report's. The learner may take either one.
+
 ## Which rows are a group
 
 A group is a row of a table that points to no other table, with the rows that point to it, directly or through others.
@@ -74,8 +95,10 @@ A group is a row of a table that points to no other table, with the rows that po
 - **Two links to the same table are two ways to group.** A flight can be grouped by the airport it leaves from or by the one where it lands.
   On a tie, the first in the order of your links is taken. The report names the link.
 - **Tables that point at each other or at themselves** can also make the groups: employees who are linked through their managers are one
-  group. Only those links count for this, so two teams at the same airport stay apart. Such tables are never passed over: with one director above
-  everybody, there is a single group, and the columns may be untested.
+  group. Only those links count for this, so two teams at the same airport stay apart. With one director above everybody there is a
+  single group, so none of their rows can be hidden, and their own columns may be untested.
+- **For the columns of other tables, such a table can be a lookup table too.** Forty categories in one tree are a single group. The products in them are
+  still tested, on new products within the same 40 categories, and the report says so.
 - **A row that points to a hidden row by another link** is hidden from learning too. It is scored in the round of its own group, so every row
   is scored once.
 
@@ -91,6 +114,8 @@ many groups there are, the share of the tested rows in the largest one, and how 
 - **Empty cells aren't scored.** While learning, they are the state *missing*.
 - **The list of a category's values comes from all your rows,** and nothing else does. A value that only hidden rows have would otherwise have
   probability zero. The overall frequencies use the same list.
+- **The halves take longer than the rest.** They are 20 more learnings, each from about half of the rows, and 20 more for each shared table. The [estimate](estimate.md) counts those
+  of the groups only, because the shared tables aren't known before the arcs are.
 - **An arc isn't a cause.** It says that one column helps to predict another in your data.
 
 ## `report.json`
@@ -104,12 +129,20 @@ many groups there are, the share of the tested rows in the largest one, and how 
               "learned_from": [322, 317, 320, 313, 328],
               "parents": {"mean": 0.332076, "low": 0.241233, "high": 0.421676},
               "over_one_row": {"mean": 0.002714, "low": -0.006516, "high": 0.012367}}],
- "arcs": [{"parent": "Region.TerrainType", "links": ["Report.ReportedRegion"], "child": "Report.GISReport", "tested": true, "within": null}],
+ "arcs": [{"parent": "Region.TerrainType", "links": ["Report.ReportedRegion"], "child": "Report.GISReport", "tested": true, "within": null,
+           "own_gain": {"mean": 0.624499, "low": 0.485237, "high": 0.753098}, "helps": true,
+           "found": 20, "halves": [{"of": ["Region"], "found": 20}]}],
+ "halves": 20, "same_information": [],
  "date_columns": [],
  "says": {"headline": "It predicts 5 of your 7 columns better …", "notes": ["…"]}}
 ```
 
 `label` is `better`, `worse`, `not-clear`, `no-better` or `untested`. `low` and `high` are `null` below 10 groups. `level` is the range's, in
 percent. `score` says what the gain is measured on. `parents` and `over_one_row` are missing when no row was tested.
-`passed_over` lists the lookup tables that didn't make the groups, such as `{"table": "Country", "rows": 3}`, and an arc from one of them has it as `within`.
+`passed_over` lists the lookup tables that didn't make the groups, such as `{"table": "Country", "rows": 3, "groups": null}`, and an arc from one of them has it as `within`.
 `rows` counts the rows that the column's known values lead to, so it is 3 also when the table lists 200 countries.
+`groups` is `null`, or for a table that points at itself, how many separate groups those rows make.
+
+For each arc, `links` are the ones to follow from the child's row to the parent's; `~` marks a link followed backwards, from a row to those that point to
+it. `own_gain` is `null` when no tested model had the arc, `helps` is the ✓, and `found` is the lowest count in `halves`, or `null` when there was nothing to
+halve. `same_information` lists the columns whose arcs say the same thing.
