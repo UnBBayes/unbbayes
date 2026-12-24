@@ -550,8 +550,10 @@ public class MEBNEditor extends JPanel {
 
 	private void sayMap() {
 		int residents = getModel().getDomainMFragList().stream().mapToInt(mfrag -> mfrag.getResidentNodeList().size()).sum();
+		int hidden = map.hiddenCount();
 		say(controller.getCurrentMFrag() == null ? words.get("ready")
-				: words.get("mapStatus", mfragCount(), words.count("mapResidents", residents)));
+				: words.get("mapStatus", hidden == 0 ? mfragCount() : mfragCount() + " (" + words.count("mapHidden", hidden) + ")",
+						words.count("mapResidents", residents)));
 	}
 
 	/** Not while a question is being answered: then the status line says how far it is. */
@@ -563,6 +565,13 @@ public class MEBNEditor extends JPanel {
 
 	/** What the map asks for. */
 	private class MapCommands implements MapView.Commands {
+
+		@Override
+		public void hiddenChanged() {
+			if (isMap()) {
+				sayMap();
+			}
+		}
 
 		@Override
 		public void select(MFrag mfrag) {

@@ -47,6 +47,9 @@ class MapView extends JPanel {
 		/** Goes to an MFrag in the <i>Model</i> view. */
 		void open(MFrag mfrag);
 
+		/** The user hid MFrags or shows them again. */
+		void hiddenChanged();
+
 		/** Saves the whole map as a picture. */
 		void savePicture();
 	}
@@ -195,10 +198,15 @@ class MapView extends JPanel {
 		return !hidden.contains(mfrag);
 	}
 
+	int hiddenCount() {
+		return hidden.size();
+	}
+
 	/** Takes an MFrag off the map or puts it back; the model stays as it is. */
 	void setShown(MFrag mfrag, boolean shown) {
 		if (shown ? hidden.remove(mfrag) : hidden.add(mfrag)) {
 			read(mfrags);
+			commands.hiddenChanged();
 		}
 	}
 
@@ -236,6 +244,7 @@ class MapView extends JPanel {
 		item(menu, "mapShowAll", () -> {
 			hidden.clear();
 			read(mfrags);
+			commands.hiddenChanged();
 		}).setEnabled(!hidden.isEmpty());
 	}
 
@@ -247,7 +256,7 @@ class MapView extends JPanel {
 		return item;
 	}
 
-	/** @return what paints the whole map at 100%, without the dots behind it, as large as the picture is */
+	/** @return what paints the whole map at 100%, without the dots behind it and the selection, as large as the picture is */
 	JComponent picture() {
 		Rectangle all = canvas.getContentBounds();
 		int margin = UIScale.scale(24);
@@ -264,7 +273,7 @@ class MapView extends JPanel {
 				g2.setClip(all.x - margin, all.y - margin, getWidth(), getHeight());
 				canvas.setGridSuppressed(true);
 				try {
-					canvas.runAtActualSize(() -> canvas.paintAtActualSize(g2));
+					canvas.paintUnmarked(g2);
 				} finally {
 					canvas.setGridSuppressed(false);
 					g2.dispose();

@@ -307,13 +307,16 @@ public class MapTest {
 			assertNull(canvas().boundsOf(zone));
 			assertTrue("its arrows are gone too", canvas().arrows().stream().noneMatch(arrow -> arrow.contains("Zone_MFrag")));
 			assertTrue("the model still has it", model.getDomainMFragList().contains(zone));
+			assertEquals("8 MFrags (1 hidden), 17 resident nodes. Double-click an MFrag to open it.", editor.getStatus().getText());
 			in(editor.getModelTree().menuOf(zone), "mapShowOne").doClick();
 			assertNotNull(canvas().boundsOf(zone));
+			assertEquals("8 MFrags, 17 resident nodes. Double-click an MFrag to open it.", editor.getStatus().getText());
 			for (MFrag mfrag : model.getDomainMFragList()) {
 				in(editor.getModelTree().menuOf(mfrag), "mapHide").doClick();
 			}
 			assertTrue(find(editor, "mapAllHidden").isVisible());
 			assertFalse(editor.getMap().hasPicture());
+			assertTrue(editor.getStatus().getText(), editor.getStatus().getText().startsWith("8 MFrags (8 hidden), "));
 			in(editor.getMap().showMenu(), "mapShowAll").doClick();
 			assertFalse(find(editor, "mapAllHidden").isVisible());
 			assertNotNull(canvas().boundsOf(zone));
@@ -410,6 +413,49 @@ public class MapTest {
 		});
 	}
 
+	/** A screen reader gets the sentences of the tooltips, as far as the selected card has these arrows now. */
+	@Test
+	public void theSelectedCardSaysItsArrows() throws Exception {
+		open(Locale.ENGLISH);
+		on(() -> editor.getModelTree().getCommands().open(mfrag("Zone_MFrag")));
+		on(() -> {
+			String said = canvas().getAccessibleContext().getAccessibleDescription();
+			for (String part : Arrays.asList("Zone_MFrag. ", "ZoneMD(z, t)", "Uses its own nodes from an earlier step: ",
+					"Nodes of Starship_MFrag that are inputs of Zone_MFrag: ", "Nodes of Zone_MFrag that are inputs of Starship_MFrag: ",
+					"Nodes of Zone_MFrag that are inputs of StarshipExistence_MFrag: ")) {
+				assertTrue(said, said.contains(part));
+			}
+			assertFalse(said, said.contains("conditions") || said.contains("SensorReport_MFrag"));
+			toggle("mapLinks");
+			said = canvas().getAccessibleContext().getAccessibleDescription();
+			assertTrue(said, said.contains("Nodes of StarshipData_MFrag in the conditions of Zone_MFrag: "));
+		});
+	}
+
+	/** The arrows at the selected card, in both directions, have its colour; the others don't. */
+	@Test
+	public void theArrowsOfTheSelectedCardAreMarked() throws Exception {
+		open(Locale.ENGLISH);
+		on(() -> editor.getModelTree().getCommands().open(mfrag("Zone_MFrag")));
+		on(() -> {
+			Dimension size = canvas().getPreferredSize();
+			canvas().setSize(size);
+			BufferedImage image = new BufferedImage(size.width, size.height, BufferedImage.TYPE_INT_RGB);
+			canvas().paint(image.getGraphics());
+			int accent = unbbayes.draw.CanvasPalette.current().accent().getRGB();
+			for (int i = 0; i < canvas().arrows().size(); i++) {
+				Rectangle line = canvas().paths().get(i).getBounds();
+				boolean found = false;
+				for (int x = line.x + 8; x < line.x + line.width - 8; x++) { // away from the cards, whose outline has the colour too
+					for (int y = line.y; y <= line.y + line.height; y++) {
+						found |= image.getRGB(x, y) == accent && canvas().paths().get(i).intersects(x - 2, y - 2, 4, 4);
+					}
+				}
+				assertEquals(canvas().arrows().get(i), canvas().arrows().get(i).contains("Zone_MFrag"), found);
+			}
+		});
+	}
+
 	private static Point2D beginOf(Path2D path) {
 		double[] at = new double[6];
 		path.getPathIterator(null).currentSegment(at);
@@ -438,11 +484,20 @@ public class MapTest {
 		on(() -> {
 			canvas().setZoom(0.5);
 			JComponent picture = editor.getMap().picture();
+			BufferedImage marked = new BufferedImage(picture.getWidth(), picture.getHeight(), BufferedImage.TYPE_INT_ARGB);
+			assertNotNull(canvas().getSelected());
+			picture.paint(marked.getGraphics());
+			canvas().select(null);
 			Rectangle all = canvas().getContentBounds();
 			assertTrue(picture.getWidth() > all.width && picture.getHeight() > all.height);
 			BufferedImage image = new BufferedImage(picture.getWidth(), picture.getHeight(), BufferedImage.TYPE_INT_ARGB);
 			picture.paint(image.getGraphics());
 			int background = image.getRGB(1, 1);
+			for (int y = 0; y < image.getHeight(); y++) {
+				for (int x = 0; x < image.getWidth(); x++) {
+					assertEquals("the selection isn't in the picture", image.getRGB(x, y), marked.getRGB(x, y));
+				}
+			}
 			for (MFrag mfrag : model.getDomainMFragList()) {
 				Rectangle card = canvas().boundsOf(mfrag);
 				int margin = (picture.getWidth() - all.width) / 2;

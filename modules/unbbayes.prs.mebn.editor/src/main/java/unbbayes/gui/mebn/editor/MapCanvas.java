@@ -138,21 +138,41 @@ class MapCanvas extends UCanvas {
 			}
 		}
 		layOut();
+		describe();
 	}
 
 	/** Marks an MFrag's card. @param mfrag null for none */
 	void select(MFrag mfrag) {
 		selected = mfrag;
 		Card card = cardOf(mfrag);
-		getAccessibleContext().setAccessibleDescription(card == null ? null : spoken(card));
+		describe();
 		if (card != null) {
 			scrollRectToVisible(card.bounds);
 		}
 		repaint();
 	}
 
-	private String spoken(Card card) {
-		return card.mfrag.getName() + ". " + card.rows.stream().map(node -> Part.label(node, words)).collect(Collectors.joining(", "));
+	/** Says for a screen reader what the marked card has, and what its loop mark and the arrows at it mean, as their tooltips do. */
+	private void describe() {
+		Card card = cardOf(selected);
+		if (card == null) {
+			getAccessibleContext().setAccessibleDescription(null);
+			return;
+		}
+		List<String> said = new ArrayList<String>();
+		said.add(card.mfrag.getName());
+		if (!card.rows.isEmpty()) {
+			said.add(names(card.rows));
+		}
+		if (loopOf(card) != null) {
+			said.add(loopHint(card));
+		}
+		lines.stream().filter(line -> isAt(line, selected)).forEach(line -> said.add(hint(line)));
+		getAccessibleContext().setAccessibleDescription(String.join(". ", said));
+	}
+
+	private static boolean isAt(Line line, MFrag mfrag) {
+		return line.arrow.from == mfrag || line.arrow.to == mfrag;
 	}
 
 	private Card cardOf(MFrag mfrag) {
@@ -365,19 +385,38 @@ class MapCanvas extends UCanvas {
 		super.paintComponent(g);
 		Graphics2D g2 = (Graphics2D) g.create();
 		CanvasPalette palette = CanvasPalette.current();
-		Color arrow = palette.outline();
 		for (Line line : lines) {
-			g2.setColor(arrow);
-			g2.setStroke(line.arrow.condition
-					? new BasicStroke(1.5f, BasicStroke.CAP_BUTT, BasicStroke.JOIN_ROUND, 1, new float[] {6, 4}, 0) : new BasicStroke(1.5f));
-			g2.draw(line.path);
-			g2.fill(NodeStyle.arrowHead(line.before.getX(), line.before.getY(), line.end.getX(), line.end.getY(), 1.5f));
+			paint(line, g2, palette.outline());
+		}
+		for (Line line : lines) { // over the others, so that one can follow them
+			if (isAt(line, selected)) {
+				paint(line, g2, palette.accent());
+			}
 		}
 		g2.setFont(font(Font.PLAIN, 0));
 		g2.setColor(palette.mutedText());
 		captions.forEach((at, text) -> g2.drawString(text, at.x, at.y));
 		cards.forEach(card -> paint(card, (Graphics2D) g2.create(), palette));
 		g2.dispose();
+	}
+
+	/** Paints the map at 100% without the mark of the selected card, for a picture. */
+	void paintUnmarked(Graphics2D g) {
+		MFrag marked = selected;
+		selected = null;
+		try {
+			runAtActualSize(() -> paintAtActualSize(g));
+		} finally {
+			selected = marked;
+		}
+	}
+
+	private static void paint(Line line, Graphics2D g, Color color) {
+		g.setColor(color);
+		g.setStroke(line.arrow.condition
+				? new BasicStroke(1.5f, BasicStroke.CAP_BUTT, BasicStroke.JOIN_ROUND, 1, new float[] {6, 4}, 0) : new BasicStroke(1.5f));
+		g.draw(line.path);
+		g.fill(NodeStyle.arrowHead(line.before.getX(), line.before.getY(), line.end.getX(), line.end.getY(), 1.5f));
 	}
 
 	private void paint(Card card, Graphics2D g, CanvasPalette palette) {
@@ -565,15 +604,23 @@ class MapCanvas extends UCanvas {
 		Card card = cardAt(at);
 		if (card != null) {
 			Shape loop = loopOf(card);
-			return loop != null && loop.contains(at) ? words.get("mapLoopHint", names(map.loopOf(card.mfrag))) : null;
+			return loop != null && loop.contains(at) ? loopHint(card) : null;
 		}
 		for (Line line : lines) {
 			if (new BasicStroke(UIScale.scale(2 * NEAR)).createStrokedShape(line.path).contains(at)) {
-				return words.get(line.arrow.condition ? "mapLinkHint" : "mapArrowHint", line.arrow.from.getName(), line.arrow.to.getName(),
-						names(line.arrow.nodes));
+				return hint(line);
 			}
 		}
 		return null;
+	}
+
+	private String loopHint(Card card) {
+		return words.get("mapLoopHint", names(map.loopOf(card.mfrag)));
+	}
+
+	private String hint(Line line) {
+		return words.get(line.arrow.condition ? "mapLinkHint" : "mapArrowHint", line.arrow.from.getName(), line.arrow.to.getName(),
+				names(line.arrow.nodes));
 	}
 
 	private String names(List<? extends Node> nodes) {

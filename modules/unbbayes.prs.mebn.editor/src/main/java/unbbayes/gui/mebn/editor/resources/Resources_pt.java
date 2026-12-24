@@ -326,6 +326,8 @@ public class Resources_pt extends ListResourceBundle {
 			{"mapZoomInHint", "Aumentar o zoom"},
 			{"mapZoomOutHint", "Diminuir o zoom"},
 			{"mapStatus", "{0}, {1}. Clique duas vezes em uma MFrag para abri-la."},
+			{"mapHiddenOne", "1 oculta"},
+			{"mapHiddenMany", "{0} ocultas"},
 			{"mapResidentsOne", "1 n\u00f3 residente"},
 			{"mapResidentsMany", "{0} n\u00f3s residentes"},
 			{"options", "Op\u00e7\u00f5es\u2026"},
