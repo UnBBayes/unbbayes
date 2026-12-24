@@ -187,7 +187,7 @@
 		<dependency>
 			<groupId>org.unbbayes</groupId>
 			<artifactId>unbbayes</artifactId>
-			<version>4.51.0-SNAPSHOT</version>
+			<version>4.52.0-SNAPSHOT</version>
 		</dependency>
 
 		<!-- This is for dynamic JT compilation algorithm -->
@@ -209,7 +209,7 @@
 		<dependency>
 			<groupId>org.unbbayes</groupId>
 			<artifactId>unbbayes</artifactId>
-			<version>4.51.0-SNAPSHOT</version>
+			<version>4.52.0-SNAPSHOT</version>
 			<type>test-jar</type>
 			<scope>test</scope>
 		</dependency>

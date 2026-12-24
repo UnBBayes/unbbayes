@@ -154,7 +154,7 @@
 		<!-- The core the module is built and tested on, as in unbbayes.learning: the reactor's SNAPSHOT, so main builds
 		     before the released core is on Central (4.50.0's upload is held to 2027-01-01 UTC, #1038). The "release"
 		     profile sets it to unbbayes.core.release, so a release is built on the released core only. -->
-		<unbbayes.core.version>4.51.0-SNAPSHOT</unbbayes.core.version>
+		<unbbayes.core.version>4.52.0-SNAPSHOT</unbbayes.core.version>
 	</properties>
 
 	<build>
@@ -208,7 +208,7 @@
 			<dependency>
 				<groupId>org.unbbayes</groupId>
 				<artifactId>unbbayes</artifactId>
-				<version>4.51.0-SNAPSHOT</version>
+				<version>4.52.0-SNAPSHOT</version>
 				<type>test-jar</type>
 				<scope>test</scope>
 			</dependency>
