@@ -2,11 +2,11 @@ package unbbayes.prs.id;
 
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
@@ -16,7 +16,9 @@ import org.junit.Before;
 import org.junit.Test;
 
 import unbbayes.prs.Edge;
+import unbbayes.prs.INode;
 import unbbayes.prs.Node;
+import unbbayes.prs.bn.Clique;
 import unbbayes.prs.bn.IRandomVariable;
 import unbbayes.prs.bn.JunctionTreeAlgorithm;
 import unbbayes.prs.bn.PotentialTable;
@@ -26,7 +28,7 @@ import unbbayes.prs.bn.TreeVariable;
 
 /**
  * Influence diagrams with several decisions, where each utility depends on only some of them (#3531). No evidence comes after a
- * decision here.
+ * decision that is still open.
  */
 public class SeveralDecisionsTest {
 
@@ -89,10 +91,106 @@ public class SeveralDecisionsTest {
 		assertArrayEquals(new double[] { 40, 50 }, numbers(d1), 1e-4);
 		assertArrayEquals(new double[] { 50, 40 }, numbers(d2), 1e-4);
 
+		// BestPlan, before each decision
+		assertPlan(d0, 50, 50, "s0", "s1");
 		d0.addFinding(0);
-		BestPlan.Entry entry = BestPlan.of(net).getEntry(d1);
-		assertArrayEquals(new double[] { 40, 50 }, entry.getValues(), 1e-4);
-		assertEquals(Collections.singletonList("s1"), entry.getBest());
+		assertPlan(d1, 40, 50, "s1");
+		d1.addFinding(1);
+		assertPlan(d2, 50, -40, "s0");
+	}
+
+	private void assertPlan(DecisionNode decision, double first, double second, String... best) {
+		BestPlan.Entry entry = BestPlan.of(net).getEntry(decision);
+		assertArrayEquals(new double[] { first, second }, entry.getValues(), 1e-4);
+		assertEquals(Arrays.asList(best), entry.getBest());
+	}
+
+	// ---- the size of the junction tree ----
+
+	/**
+	 * Decisions in a row, each with its own utility. The decision i sees the score i, which matters again for the decision
+	 * <code>i + scores</code>. The links between a decision's neighbours put all the scores into one clique.
+	 */
+	private DecisionNode[] scores(int scores) throws Exception {
+		ProbabilisticNode[] score = new ProbabilisticNode[scores];
+		for (int i = 0; i < scores; i++) {
+			score[i] = add(new ProbabilisticNode(), "S" + i, 4);
+			set(score[i], .25, .25, .25, .25);
+		}
+		DecisionNode[] row = new DecisionNode[2 * scores];
+		for (int i = 0; i < row.length; i++) {
+			Node own = score[i % scores];
+			row[i] = i == 0 ? add(new DecisionNode(), "D0", 2, own) : add(new DecisionNode(), "D" + i, 2, row[i - 1], own);
+			set(add(new UtilityNode(), "U" + i, 0, row[i], own), 1, 2, 3, 4, 5, 6, 7, 8);
+		}
+		return row;
+	}
+
+	/** With the links, the largest clique would have more than four million cells. */
+	@Test(timeout = 20000)
+	public void tooLargeWithTheLinks() throws Exception {
+		scores(11);
+		JunctionTreeAlgorithm algorithm = new JunctionTreeAlgorithm(net);
+		algorithm.run();
+		assertTrue(algorithm.isDecisionLinksLeftOut());
+		assertTrue(algorithm.getLastTriangulationReport().getChosenLargestCliqueCells() < 1000);
+		List<BestPlan.Entry> entries = BestPlan.of(net).getEntries();
+		assertEquals(33, entries.size());
+		for (BestPlan.Entry entry : entries) {
+			assertEquals(BestPlan.Status.DECIDE_FIRST, entry.getStatus());
+			assertEquals("D0", entry.getDecision());
+		}
+	}
+
+	/** The same diagram with fewer decisions keeps the links, and the first decision has every utility. */
+	@Test
+	public void smallEnoughWithTheLinks() throws Exception {
+		DecisionNode first = scores(3)[0];
+		JunctionTreeAlgorithm algorithm = new JunctionTreeAlgorithm(net);
+		algorithm.run();
+		assertFalse(algorithm.isDecisionLinksLeftOut());
+		// the second option is never worse: 2, 4, 6 or 8 for each decision; the first option costs 1 once
+		assertArrayEquals(new double[] { 29, 30 }, numbers(first), 1e-3);
+	}
+
+	/** Without decisions, the elimination order and the cliques are those from before #3531. */
+	@Test
+	public void nothingChangesWithoutDecisions() throws Exception {
+		Random random = new Random(7);
+		Node[] nodes = new Node[14];
+		for (int i = 0; i < nodes.length; i++) {
+			List<Node> parents = new ArrayList<Node>();
+			for (int k = Math.max(0, i - 5); k < i; k++) {
+				if (random.nextInt(3) == 0) {
+					parents.add(nodes[k]);
+				}
+			}
+			nodes[i] = add(new ProbabilisticNode(), "N" + i, 2 + random.nextInt(2), parents.toArray(new Node[0]));
+			PotentialTable table = table(nodes[i]);
+			for (int c = 0; c < table.tableSize(); c++) {
+				table.setValue(c, 1f / nodes[i].getStatesSize());
+			}
+		}
+		final StringBuilder order = new StringBuilder();
+		JunctionTreeAlgorithm algorithm = new JunctionTreeAlgorithm(net) {
+			@Override
+			public List<INode> triangulate(ProbabilisticNetwork network) {
+				List<INode> nodes = super.triangulate(network);
+				order.append(nodes);
+				return nodes;
+			}
+		};
+		algorithm.run();
+		StringBuilder cliques = new StringBuilder();
+		for (Clique clique : net.getJunctionTree().getCliques()) {
+			cliques.append(clique.getNodesList());
+		}
+		assertEquals("[ (N13),  (N12),  (N10),  (N9),  (N0),  (N1),  (N11),  (N2),  (N8),  (N7),  (N6),  (N5),  (N4),  (N3"
+				+ ")] [ (N3),  (N4),  (N5),  (N6),  (N7)][ (N3),  (N4),  (N6),  (N7),  (N8)][ (N2),  (N3),  (N4),  (N5)"
+				+ ",  (N6)][ (N11),  (N6),  (N7),  (N8)][ (N1),  (N2),  (N3),  (N4),  (N5)][ (N0),  (N1),  (N2),  (N4)]"
+				+ "[ (N11),  (N12),  (N7),  (N8),  (N9)][ (N10),  (N7),  (N9)][ (N10),  (N13)]",
+				order + " " + cliques);
+		assertFalse(algorithm.isDecisionLinksLeftOut());
 	}
 
 	// ---- random networks, against the full tables ----
@@ -110,13 +208,19 @@ public class SeveralDecisionsTest {
 		for (int run = 0; run < 1500; run++) {
 			Random random = new Random(run);
 			setUp();
-			build(random, 2 + run % 2);
+			build(random, run % 10 == 0 ? 4 : 2 + run % 2);
 			new JunctionTreeAlgorithm(net).run();
 			Map<Node, Integer> entered = new IdentityHashMap<Node, Integer>();
 			int made = random.nextInt(decisions.length);
 			for (int i = 0; i < made; i++) {
 				entered.put(decisions[i], random.nextInt(2));
 				decisions[i].addFinding(entered.get(decisions[i]));
+			}
+			for (int k = 0; k < 2; k++) { // evidence that can come after a decision already made
+				if (seenBefore[k] <= made && random.nextInt(3) == 0) {
+					entered.put(chance[k + 1], 0);
+					chance[k + 1].addFinding(0);
+				}
 			}
 			for (BestPlan.Entry entry : BestPlan.of(net).getEntries()) {
 				int index = Arrays.asList(decisions).indexOf(entry.getNode());

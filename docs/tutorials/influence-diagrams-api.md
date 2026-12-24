@@ -191,7 +191,8 @@ Drill: BEST_FOR_EACH_RESULT, assumes {Test=yes}
 - `Seismic` has its probabilities *if she tests*, and `getAssumedChoices()` says so.
 - `Drill` has its best choice for each result of `Seismic`. A result with probability 0 is left out.
 - Only the next decision is filled in. The decisions after it are `DECIDE_FIRST`, and `getDecision()` says which
-  decision to make first.
+  decision to make first. In a very large diagram every node can be `DECIDE_FIRST`: then there are no numbers from
+  `BestPlan`.
 - If two choices are equally good, `getBest()` has both, and what follows is a `TIE`, without numbers.
 
 ## Next steps
