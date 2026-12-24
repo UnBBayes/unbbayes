@@ -11,6 +11,7 @@ try:
     import analysis_h2 as mixed
     import analysis_h3
     import analysis_h4
+    import simulate_h4
 except ImportError:
     analysis_h3 = None
 
@@ -216,6 +217,13 @@ class H4(unittest.TestCase):
         r = self.one(["mapping"] * 30, lambda c: next(once, "mapping"))
         v = analysis_h4.verdicts({"a": r, "b": self.one(["mapping"] * 30)})
         self.assertEqual((v["judge"]["agreed"], v["judge"]["kappa"], v["models"]["a"]), (19, 0.0, "shown"))
+
+    def test_the_simulated_rule_stops_a_judge_that_says_mapping_too_often(self):
+        interval, shown = simulate_h4.shares(200, 40, 0.5, 0.95, 0.5)
+        self.assertGreater(interval, 0.6)
+        self.assertLess(shown, 0.12)
+        interval, shown = simulate_h4.shares(200, 20, 0.9, 0.95, 0.05)
+        self.assertGreater(shown, 0.85)
 
     def test_what_the_human_reads(self):
         few, many = errors(["mapping"] * 6), errors([("mapping",) * 3] * 70, "openai")
