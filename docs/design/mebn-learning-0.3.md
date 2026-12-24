@@ -102,7 +102,7 @@ shows its links and first rows.
   folder, never into the user's.
 - **A key can have several columns.** **Edit keys…** opens the page below.
 - **A relation with too many rows for one parent** gets a note: *The learner may still find an arc across that link. Ask may not be able to use it for a row with more than about 12 linked rows whose values aren't known.*
-  Linked rows with a known value don't count, once [#3230](https://github.com/UnBBayes/unbbayes/issues/3230) is in. If 0.3.0 ships without it, the last sentence is *Above about 12 rows, Ask may not be able to answer questions that use it.* The learner doesn't look at the number of rows, so such an arc is learned, scored and shown in Review like any other. The limit is in the table that UnBBayes builds, and it depends
+  Most linked rows with a known value don't count, once [#3230](https://github.com/UnBBayes/unbbayes/issues/3230) is in. If 0.3.0 ships without it, the last sentence is *Above about 12 rows, Ask may not be able to answer questions that use it.* The learner doesn't look at the number of rows, so such an arc is learned, scored and shown in Review like any other. The limit is in the table that UnBBayes builds, and it depends
   on the states of the column at the far end: about 18 rows with two states, and about 12 with three. The note gives the limit for the tables at hand. The way to lift it later is `export --any-as chain`,
   which writes an `ANY` over many rows without the big table ([measured up to 500 rows](https://github.com/UnBBayes/unbbayes/blob/main/python/mebn-learning/docs/scaling-related-instances.md), with one feature).
 
@@ -330,9 +330,10 @@ A machine has many readings. So an arc from a reading's column to the machine's 
 ![Review: Stopped depends on whether at least one Reading has a Temperature over 71.6](../assets/design/mebn-learning-0.3/dark/22-many-rows.png#only-dark)
 
 - **The arc has the sign ≥1** beside its support, and the legend explains it.
-- **The panel says it in a sentence,** always in this form: *Whether **at least one** Reading linked to this Machine has a Temperature **over 71.6**.* The names are the user's own tables and columns. When the link goes through another table, the sentence adds *through Order*.
+- **The panel says it in a sentence,** in this form: *Whether **at least one** Reading linked to this Machine has a Temperature **over 71.6**.* The names are the user's own tables and columns. When the link goes through another table, the sentence adds *through Order*. When a row depends on the other rows of its own table, the row itself doesn't count, and the sentence says so: *Whether **at least one other** Reading of the same Machine has…*
 - **The table has two rows,** *at least one* and *none*. A line says that a machine with no readings counts as *none*.
-- **Two values of the same column** can both be in the model, such as *up to 62.33* and *over 71.6*. There is still one arc in the picture. The panel has one sentence, support and mark for each, and **Remove** is beside each. The arc shows the lower support, and **?** if either of them has it.
+- **The same column through two links** can be in the model twice, such as an object's own region and the region it was reported in. There is still one arc in the picture. The panel has one sentence, support and mark for each link, and **Remove** is beside each. The arc shows the lower support, and **?** if either of them has it. Through one link the learner takes at most one value of a column.
+- **As the parent chosen in a list,** where a node has two parents, it reads *When a Temperature over 71.6 is in: at least one* or *none*.
 - **The list form** reads *Temperature to Stopped, whether at least one Reading is over 71.6, support 1.00, helps on hidden rows*.
 - **Room for 0.4.0:** the same sentence takes *how many* and *most*. The signs are **#** and **most**, and the table's rows are *0, 1, 2 or more* or the values.
 
@@ -365,7 +366,7 @@ A machine has many readings. So an arc from a reading's column to the machine's 
   When one field is filled, the others list only the values that go with it. The numbers of rows in the tables are never shown.
     - **No such row:** *No row of Reading has Machine m3 and Day d9.*
     - **Left out in Data:** *This row was left out in Data, because its Machine is empty. So the model can't answer about it.* with **Back to Data**.
-- **Linked rows with a known value** never make a question too large, once [#3230](https://github.com/UnBBayes/unbbayes/issues/3230) is in.
+- **Most linked rows with a known value don't count,** once [#3230](https://github.com/UnBBayes/unbbayes/issues/3230) is in. A known row stays in the question when its value is the one the arc asks about, or when something else in the answer needs it. In the picture, without *Type* the answer needs all four readings of *m3*, because their temperatures now say something about the type. So a machine with many readings can still be too large.
 - When the tables already hold the value being asked for, the page says so and leaves it out.
 - **Before any of them** shows what the evidence changed.
 - **How far to trust it** stays beside every answer: the column's label and gain from Quality, whether the row was used for learning (then the answer *isn't a
@@ -449,11 +450,12 @@ Checked by the Learning team's reviewer on 24 December 2026, who didn't draw thi
 
 | Release | Function | Where it goes |
 |---|---|---|
-| **0.3.0** | More than 19 known rows on one link (#3230) | No control. The note in *Data* counts only rows whose values aren't known |
+| **0.3.0** | More than 19 known rows on one link (#3230) | No control. The note in *Data* counts only rows whose values aren't known. A known row still counts when something else in the answer needs it |
 | **0.4.0** | Learn a column that is part of a link (#3315, Rommel: "Add it") | *Columns* lists it with its usual treatment and the words *Also finds the row in Weather*. It starts unticked. If both linked tables have it, ticking the second one says *The same values as Weather.hour, so learn only one.* and unticks the first. Then the note of #3313 becomes *Tick them in Columns if they matter*, and no copy is needed |
 | **0.4.0** | Counts, and the most common value | The sentence, sign and table of [an arc over many rows](#an-arc-over-many-rows). The note in *Data* on too many rows goes away where it no longer holds |
-| **0.5.0** | Numeric columns ([#3398](https://github.com/UnBBayes/unbbayes/issues/3398)) | *Columns*: the groups become the steps of a numeric node, with their ends open to change. *Review* and *Ask*: the curve, the average, typed evidence and *≈* of [numeric nodes](https://github.com/UnBBayes/unbbayes/pull/3386) |
-| **0.6.0** | Inside the MEBN 2.0 editor | The six steps open as a tab of that window. Support, ✓ and ? and cases stand on its canvas and in its details, read from the run. *Check the learner* draws its differences there and puts one question to both models |
+| **0.5.0** | Numeric columns ([#3398](https://github.com/UnBBayes/unbbayes/issues/3398), [#3400](https://github.com/UnBBayes/unbbayes/issues/3400)) | *Columns* says that the column becomes a number and shows the learner's groups, which stay as they are, with the first and the last one open. A column with *missing* as a value of its own stays a category. *Review*: the same groups with their limits, and no average, because the outer ones have no end. *Ask* takes a typed number, and says *87 is more than any value in the data (31 to 84)* when it lies beyond the data, and still answers. A short addition to this page comes first |
+| **0.5.0** | The new usual prior, CELL1 ([#3399](https://github.com/UnBBayes/unbbayes/issues/3399), decided in #2002) | *Learn*, in **Learning settings…**: **Prior**, with *CELL1 (usual)* and *The one before 0.5.0*. *Recent* and the report name the prior of a run. Repeating a run made with an older version says that the usual prior has changed and how to get the old one |
+| **0.6.0** | Inside the MEBN 2.0 editor ([#3402](https://github.com/UnBBayes/unbbayes/issues/3402) to [#3405](https://github.com/UnBBayes/unbbayes/issues/3405)) | The six steps open as a tab of that window, and can start from the model that is open there. Support, ✓ and ? and cases stand on its canvas and in its details, read from the run. The result opens as a new model. *Check the learner* draws its differences on the canvas, with a list beside it; one difference at a time can be taken over into the open model, with *Undo*. One question goes to both models, with the answers side by side. It gets a page of its own first (#3402) |
 | **0.7.0** | An ontology as input; PR-OWL 2 as output; proposed axioms | *Start* and *Data* take an ontology file, with a list of what was entailed and what contradicts it. **Save as…** gets the format. Proposed axioms are a list in *Review*; each one needs the user's own **Add** |
 | **0.8.0** | Statements as a prior, with learned trust | *Review* shows two numbers, never one: *Support in your data: 0.62* and *With your statements: 0.91*. An arc that only statements hold gets a mark of its own. *Quality* says how far the statements were trusted |
 | **0.9.0** | Statements from a person or a language model; questions in order of value | A step *What you know* between *Columns* and *Learn*. The questions come one at a time there. Before names or descriptions go to an online model, the card of the [Assistant](https://github.com/UnBBayes/unbbayes/pull/3381) shows them and asks |
@@ -463,7 +465,6 @@ Checked by the Learning team's reviewer on 24 December 2026, who didn't draw thi
 | None yet | A row whose subclass isn't known (#2077) | *Check the learner*, Ask: *The type of this row isn't known, so the usual probabilities were used.* It can be said before #2077 is built |
 | None yet | An empty key that means something (#2810) | A third choice in the table of problems: *No row there, and that means something* |
 | None yet | A narrower window (#3317) | Every page works from 1000 px wide without a horizontal scroll bar. Below 1100 px the steps on the left show only their numbers, with their names in tooltips |
-| None yet | The default prior changes (#2002) | *Recent* names the version that made a run, because learning again can give other numbers |
 
 ## What the pipeline must do
 
@@ -580,6 +581,7 @@ bundles. The terms to keep the same everywhere (evidence, arc, ask and beliefs a
 | Calculated exactly from the learned model | Calculada exatamente a partir do modelo aprendido | Exact answer |
 | Leaves out 12 linked rows, because the question got too large. The answer can differ. | Deixa de fora 12 linhas ligadas, porque a pergunta ficou grande demais. A resposta pode ser outra. | Approximate, pruned, truncated |
 | Whether at least one Reading linked to this Machine has a Temperature over 71.6 · at least one · none | Se ao menos uma linha de Reading ligada a esta Machine tem Temperature acima de 71,6 · ao menos uma · nenhuma | ANY, exists |
+| Whether at least one other Reading of the same Machine has a Temperature over 71.6 · When a Temperature over 71.6 is in: at least one | Se ao menos uma outra linha de Reading da mesma Machine tem Temperature acima de 71,6 · Quando Temperature acima de 71,6 está em: ao menos uma | ANY, exists |
 | up to 62.33 · 62.33 to 71.6 · over 71.6 | até 62,33 · 62,33 a 71,6 · acima de 71,6 | Bin, interval |
 | No row of Reading has Machine m3 and Day d9 · This row was left out in Data | Nenhuma linha de Reading tem Machine m3 e Day d9 · Esta linha foi deixada de fora em Dados | Key error, not found |
 | Support and cases stay with this run | O apoio e os casos ficam nesta execução | Metadata |
