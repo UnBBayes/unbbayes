@@ -111,6 +111,14 @@ public final class NewProbabilities {
 		return format.format(Math.round(given[state] * 1e6) / 1e6); // 0.2f is 0.200000003
 	}
 
+	/** @return the probability of a state in the answer, as a percentage: "13.0%" */
+	public String inAnswerText(int state, Locale locale) {
+		NumberFormat format = NumberFormat.getPercentInstance(locale);
+		format.setMinimumFractionDigits(1);
+		format.setMaximumFractionDigits(1);
+		return format.format(getInAnswer(state));
+	}
+
 	/** @return how many states there are */
 	public int getStatesSize() {
 		return given.length;

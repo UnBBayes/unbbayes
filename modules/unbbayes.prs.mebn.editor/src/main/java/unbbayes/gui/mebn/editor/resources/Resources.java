@@ -355,7 +355,7 @@ public class Resources extends ListResourceBundle {
 			{"settingUncertainLine", "When the evidence doesn't say whether a condition holds, its probability is used. Only for a condition that is a single true-or-false node."},
 			{"settingSanity", "Check the model before building the network"},
 			{"optionSoftEvidence", "Allow uncertain evidence"},
-			{"optionSoftEvidenceLine", "A probability or a likelihood for each state. Still being tested: answers can be wrong when there is other evidence too."},
+			{"optionSoftEvidenceLine", "A probability or a likelihood for each state."},
 			{"optionTableEditor", "Use the script editor with colours"},
 			{"optionTableEditorLine", "For probability tables. Tables that are open keep the editor they have. Still being tested."},
 			{"optionAliases", "Allow aliases of resident nodes for other types"},

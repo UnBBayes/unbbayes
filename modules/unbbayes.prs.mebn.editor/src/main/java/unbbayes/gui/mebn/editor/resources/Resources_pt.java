@@ -355,7 +355,7 @@ public class Resources_pt extends ListResourceBundle {
 			{"settingUncertainLine", "Quando as evid\u00eancias n\u00e3o dizem se uma condi\u00e7\u00e3o vale, a probabilidade dela \u00e9 usada. S\u00f3 para uma condi\u00e7\u00e3o que \u00e9 um \u00fanico n\u00f3 de verdadeiro ou falso."},
 			{"settingSanity", "Verificar o modelo antes de construir a rede"},
 			{"optionSoftEvidence", "Permitir evid\u00eancias incertas"},
-			{"optionSoftEvidenceLine", "Uma probabilidade ou verossimilhan\u00e7a para cada estado. Ainda em teste: as respostas podem estar erradas quando h\u00e1 outras evid\u00eancias tamb\u00e9m."},
+			{"optionSoftEvidenceLine", "Uma probabilidade ou verossimilhan\u00e7a para cada estado."},
 			{"optionTableEditor", "Usar o editor de scripts com cores"},
 			{"optionTableEditorLine", "Para as tabelas de probabilidade. As tabelas abertas continuam com o editor que t\u00eam. Ainda em teste."},
 			{"optionAliases", "Permitir aliases de n\u00f3s residentes para outros tipos"},
