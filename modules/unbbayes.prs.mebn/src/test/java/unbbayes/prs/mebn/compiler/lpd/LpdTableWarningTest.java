@@ -52,10 +52,10 @@ public class LpdTableWarningTest {
 	public void aFewHundredNodesShareTheirMessages() {
 		String nodes = "Danger(ST0), Danger(ST1), Danger(ST2), Danger(ST3), Danger(ST4) and 495 more";
 		assertEquals(Arrays.asList(MISSING,
-				"Table of 'Danger', line 2: 'Alert(s)' is not in the network for " + nodes + ", so the whole condition doesn't hold for them.",
+				"Table of 'Danger', line 2: 'Alert(s)' is not in the network for " + nodes + ", so the whole condition doesn't hold for those nodes.",
 				"Table of 'Danger', line 3: 'all { st : B(st) }' is true for " + nodes + ", because there is nothing to check.",
-				"Table of 'Danger', line 4: for " + nodes + ", 'any { st : A(st) and B(st) }' leaves out entities for which 'B(st)' is not in the network."
-						+ " For example, Danger(ST0) leaves out X0 and Y0."),
+				"Table of 'Danger', line 4: 'any { st : A(st) and B(st) }' leaves out entities, because 'B(st)' is not in the network for them."
+						+ " This happens in " + nodes + ". For example, Danger(ST0) leaves out X0 and Y0."),
 				LpdTableWarning.texts(ofNodes(500)));
 	}
 
