@@ -27,7 +27,11 @@ import unbbayes.learning.bootstrap.BootstrapArcStrength;
  * <pre>
  * BootstrapCalibration --cache DIR [--networks asia,sachs,...] [--sizes 100,1000,10000] [--seeds 1,2,3]
  *                      [--learner tabu-bic] [--replicates 50] [--markdown FILE]
+ *                      [--download true]
  * </pre>
+ *
+ * Sachs, Child and Insurance are bundled. Asia and Alarm need {@code --download true}: they are downloaded into the
+ * --cache folder, unless {@code bench/run.sh} put them there before.
  */
 public class BootstrapCalibration {
 
@@ -90,7 +94,8 @@ public class BootstrapCalibration {
 		}
 		int replicates = Integer.parseInt(options.getOrDefault("replicates", "50"));
 		LearningBenchmark bench = new LearningBenchmark().setSeeds(seeds)
-				.setCache(new File(options.getOrDefault("cache", "bench-work/networks")));
+				.setCache(new File(options.getOrDefault("cache", "bench-work/networks")))
+				.setDownload(Boolean.parseBoolean(options.get("download")));
 		long[][] pairs = new long[sizes.size()][BANDS.length];
 		long[][] connected = new long[sizes.size()][BANDS.length];
 		for (String name : networks) {

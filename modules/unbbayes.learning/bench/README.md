@@ -9,7 +9,7 @@ modules/unbbayes.learning/bench/run.sh            # everything; writes docs/deve
 ```
 
 `run.sh` needs the core installed in the local Maven repository (`mvn -q -DskipTests install` at
-the repository root), Java 21 and network access on the first run (to download the networks).
+the repository root), Java 21 and network access on the first run, to download Asia and Alarm (the other networks are bundled).
 Options are passed to the Java runner, for example a quick run:
 
 ```sh
@@ -22,7 +22,7 @@ BENCH_OUT=/tmp/bench modules/unbbayes.learning/bench/run.sh --networks asia,sach
 | `baselines_pgmpy.py` | pgmpy hill climbing (BIC) and PC-stable on the sampled files; needs `requirements.txt` |
 | `baselines_bnlearn.R` | R bnlearn `hc` (BIC) and `pc.stable`, run only if `Rscript` and bnlearn are installed |
 | `setup-python.sh` | creates `bench/.venv` with the pinned pgmpy |
-| `work/` (ignored) | downloaded networks, sampled CSV files, the baselines' results, `run.log` |
+| `work/` (ignored) | downloaded networks (Asia, Alarm), sampled CSV files, the baselines' results, `run.log` |
 
 Nothing here goes into the plug-in's jar except the Java classes in
 `src/main/java/unbbayes/learning/bench`, which the scripts call.
@@ -35,7 +35,8 @@ register it in `LearningBenchmark.defaultLearners()` with a command-line key, or
 ```java
 List<LearningBenchmark.Result> rows = new LearningBenchmark()
         .setWork(new File("modules/unbbayes.learning/bench/work"))
-        .setNetworks(Arrays.asList("asia", "alarm"))
+        .setNetworks(Arrays.asList("sachs", "alarm"))
+        .setDownload(true) // Alarm isn't bundled
         .addLearner(myLearner)
         .run();
 LearningBenchmark.writeCsv(rows, new File("results.csv"));
@@ -47,7 +48,18 @@ A learner outside Java writes one text file per run under `work/external/<tool>/
 ## Networks
 
 Asia, Sachs, Child, Insurance and Alarm from the [bnlearn Bayesian network
-repository](https://www.bnlearn.com/bnrepository/), in Hugin `.net` format. They are not committed:
-the repository's pages are CC BY-SA and each network comes from its own publication, so the files
-are downloaded at run time into `work/networks/` and checked against the SHA-256 digests in
-`BenchmarkNetworks`.
+repository](https://www.bnlearn.com/bnrepository/) (Marco Scutari), in Hugin `.net` format.
+
+- **Bundled (#1895):** Sachs, Child and Insurance, and also Hailfinder and Win95pts, are the copies
+  the gallery ships in [`examples/gallery/bnlearn/`](../../../examples/gallery/bnlearn/) (#1894),
+  built into the plug-in's jar. Prof. Marco Scutari, bnlearn's author, permitted their
+  redistribution (permission from M. Scutari by email, 14 Dec 2026). They load with no network
+  access, checked against the SHA-256 digests in `BenchmarkNetworks` (the same as the gallery's
+  `gallery.yaml`). Insurance, Hailfinder and Win95pts have their parameters from the
+  [HUJI repository](https://www.cs.huji.ac.il/w~galel/Repository/) (Gal Elidan), Child from
+  Spiegelhalter and Cowell (1992), and Sachs from bnlearn's re-learning on the data of Sachs et al.
+  (2005), *Science* 308:523-529. Citations per file: the gallery folder's README.
+- **Downloaded:** Asia and Alarm are not bundled (the repository's own copies are not bnlearn's).
+  `run.sh` downloads them (`--download true`) into `work/networks/`, checked against their
+  `.net.gz` digests. From Java, `LearningBenchmark.setDownload(true)` does the same; without it,
+  only the bundled networks load.
