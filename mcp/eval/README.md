@@ -160,6 +160,8 @@ than one reply under way (`--jobs`), the total can pass the limit by a little.
 - `run_tests.py`: runs every Python test of this folder and of `r1/`, as CI does on each change here (#3697). It fails when a test
   is skipped for a reason other than a tool that CI lacks (Java, pgmpy, ProbLog, the macOS sandbox). Without numpy and scipy
   (`requirements-tests.txt`) it fails, because the tests of the analyses would be skipped.
+  **For reviewers:** the check "MCP evaluation tests" isn't a required one, so name its result in the verdict on any change here. A change
+  to `r1/sandbox.py` also needs a run of the tests on a Mac, because Linux has no `sandbox-exec` and skips those tests.
 - `run_eval.py`: the harness (tasks, prompts, model back ends, a small MCP client, scoring).
 - `EvalKit.java`: ground truth through UnBBayes: exact posteriors, forward sampling, K2 learning
   (the Learning plug-in), CPT fitting with a Dirichlet prior, SHD.

@@ -199,6 +199,18 @@ class JobFlags(unittest.TestCase):
         thin = tg.compare(base(jobs={name: {"n": 3, "p50": 200.0, "p90": 210.0}}), cur(jobs={name: 700.0}), T)
         self.assertEqual([("job-limit", name, False)], kinds(thin), "main has it, in too few runs to say more")
 
+    def test_a_shard_that_moved_to_the_mac_is_not_a_new_job(self):
+        name = "modules shard (rest) on Mac"
+        shards = {f"modules shard ({x})": {"n": 20, "p50": 200.0, "p90": 230.0} for x in ("rest", "protege")}
+        flags = tg.compare(base(jobs=shards), cur(jobs={name: 430.0}), T)
+        self.assertEqual([("job-limit", name, False)], kinds(flags))
+        self.assertIn("moved to the Mac", flags[0]["why"])
+        # once main has 10 runs of it there, the ordinary rules apply
+        shards[name] = {"n": 10, "p50": 100.0, "p90": 110.0}
+        there = [f"rest (Mac)|m|a.T{i}" for i in range(5)]
+        b = base({k: {"n": 10, "p50": 2.0, "p90": 2.2} for k in there}, shards)
+        self.assertIn(("job", name, True), kinds(tg.compare(b, cur({k: 2.0 for k in there}, {name: 190.0}), T)))
+
     def test_known_debt_gets_no_reprieve_from_the_job_flag(self):
         # the TL's ruling: rest is excused from the 300 s line, not from getting slower than main
         b = base(jobs={"modules shard (rest)": {"n": 20, "p50": 400.0, "p90": 450.0}})
