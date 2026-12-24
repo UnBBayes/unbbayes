@@ -503,6 +503,30 @@ public abstract class OpLogContract {
 		assertFalse(log().claim(purged, Ownership.LEGACY, ana, true));
 	}
 
+	/** Guests (#1348) and claims (#1349) together: an account's network has no end, wherever it came from. */
+	@Test
+	void aGuestsNetworkThatAnAccountClaimedDoesNotExpire() {
+		Instant now = Instant.now().truncatedTo(ChronoUnit.MICROS);
+		Instant cutoff = now.minus(7, ChronoUnit.DAYS);
+		Ownership guest = Ownership.ofGuest("guest-" + UUID.randomUUID());
+		Ownership ana = Ownership.ofUser(newUser());
+		String id = owned(guest, cutoff.minusSeconds(1));
+		// the clean-up has listed it as due when the claim comes in
+		assertTrue(log().guestNetworksUnchangedSince(cutoff).contains(id));
+		assertTrue(log().claim(id, guest, ana.ownerUser()));
+		assertFalse(log().expireGuestNetwork(id, cutoff, now));
+		assertFalse(log().guestNetworksUnchangedSince(cutoff).contains(id));
+		assertTrue(log().exists(id));
+		assertEquals(ana, log().ownership(id).orElseThrow());
+		assertEquals(0, log().countOwned(guest), "it no longer counts for the guest");
+		assertEquals(1, log().countOwned(ana));
+
+		// the other way round: what the clean-up deleted first is not claimed
+		String gone = owned(guest, cutoff.minusSeconds(1));
+		assertTrue(log().expireGuestNetwork(gone, cutoff, now));
+		assertFalse(log().claim(gone, guest, ana.ownerUser()));
+	}
+
 	@Test
 	void keepsTheOwnerTokensHash() {
 		String id = newId();
