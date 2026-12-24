@@ -15,6 +15,28 @@ New to it? Start with the tutorial [Your first network in the browser](../tutori
     recent networks and which ones you own in this browser's local storage.
     Copies you run yourself send nothing.
 
+## What's new in 1.2.0
+
+- **Sign in, and your networks are yours** (#1347, #1349). On a server with sign-in, a network belongs to the account that made it, and nobody
+  else can open it until you share it. You sign in with Google, GitHub or what else the server offers. UnBBayes gets no password and keeps no
+  e-mail address. [Step 11 of the tutorial](../tutorials/web.md#11-sign-in-and-share-your-network) shows the way in, and
+  [Guests and accounts](#guests-and-accounts) has the rest.
+- **Try it without an account** (#1348). A guest has up to 3 networks, each kept for 7 days after the last edit, and can keep them by signing in.
+- **Share a network** (#1349) with a link to view or to edit, with or without an end date. People who sign in can join. You see who they are, change what
+  they may do, or remove them. Whoever may only view can open a copy of their own to try evidence.
+- **My networks, Shared with me and Gallery** (#1349) are tabs of the start page. A deleted network can be restored for 7 days.
+- **API tokens** (#1352) let a script or the Python client work with your networks, to read or also to write.
+- **Your edits survive a lost sign-in** (#3075, #3376): they stay in the browser for 30 days and are made when you sign in again, but
+  never over something that somebody else changed since.
+- **On a phone** (#3645) the editor no longer scrolls sideways, and the **⋯** menu has the commands that don't fit in the top bar.
+- **More people behind one internet connection** (#3592): limits count each person, and an editor that finds no room says so and connects by itself later.
+- **Open a gallery model or a file on the web** (#1800): **From the gallery or a URL…**, on the start page and in the **File** menu. Each model shows its licence
+  and its source first.
+- **Influence diagrams:** an option that the evidence rules out says **impossible** (#3490), a decision already made says which option was chosen
+  (#3521), and with several decisions each one shows the best expected utility you can still reach (#3531).
+- **For operators:** sign-in is off until you [turn it on](../developer/web-hosting.md#sign-in-on-your-own-server), and with it off
+  the server works as before. The update adds tables to the database, so make a backup first.
+
 ## What's new in 1.1.0
 
 - **A REST API for scripts** (#1315, #1463 to #1467). `/api/v1` is the public, versioned contract that scripts and the
@@ -371,6 +393,7 @@ What the public copy at <https://web.unbbayes.org> counts and stores (the start 
 
 - **Continuous nodes are read-only:** a network with continuous nodes opens and shows each node's distribution, but
   the web editor cannot change those nodes or compute beliefs for such a network yet; use the desktop program.
+- **Deleting your account** isn't in the editor yet. You can delete your networks, end your links and revoke your tokens yourself.
 - **REST API v1 on the public copy:** only while sign-in is on there, with an [API token](#api-tokens). On a server without sign-in
   every REST caller is the same anonymous author, `rest`.
 - **Not in the web editor yet:** learning from data and the plug-ins (MEBN, OOBN, MSBN, PRM and others)

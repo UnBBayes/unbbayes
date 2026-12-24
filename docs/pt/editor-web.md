@@ -14,6 +14,28 @@ Começando? Veja o tutorial [Sua primeira rede no navegador](tutorial-web.md).
     rede. A hospedagem define um cookie técnico, `GAESA` (afinidade de sessão), por 30 dias, e o editor guarda
     as suas redes recentes e quais são suas no armazenamento local deste navegador. As cópias que você roda por conta própria não enviam nada.
 
+## Novidades da 1.2.0
+
+- **Entre na sua conta, e as suas redes são suas** (#1347, #1349). Em um servidor com login, a rede pertence à conta que a criou, e ninguém
+  mais a abre até você compartilhá-la. Você entra com Google, GitHub ou o que mais o servidor oferecer. O UnBBayes não recebe nenhuma senha e não
+  guarda o seu e-mail. O [passo 11 do tutorial](tutorial-web.md#11-entre-na-sua-conta-e-compartilhe-a-rede) mostra como entrar, e
+  [Visitantes e contas](#visitantes-e-contas) tem o resto.
+- **Experimente sem conta** (#1348). Um visitante tem até 3 redes, cada uma guardada por 7 dias depois da última edição, e pode mantê-las entrando em uma conta.
+- **Compartilhe uma rede** (#1349) com um link para ver ou para editar, com ou sem data de fim. Quem entra em uma conta pode participar. Você vê quem são,
+  muda o que cada pessoa pode fazer ou a remove. Quem só pode ver abre uma cópia própria para testar evidências.
+- **Minhas redes, Compartilhadas comigo e Galeria** (#1349) são abas da página inicial. Uma rede excluída pode ser restaurada por 7 dias.
+- **Tokens de API** (#1352) deixam um script ou o cliente Python trabalhar com as suas redes, só para ler ou também para escrever.
+- **As suas edições sobrevivem ao fim da sessão** (#3075, #3376): ficam no navegador por 30 dias e são feitas quando você entra de novo, mas
+  nunca por cima do que outra pessoa mudou nesse meio-tempo.
+- **No celular** (#3645), o editor não rola mais para o lado, e o menu **⋯** tem os comandos que não cabem na barra superior.
+- **Mais pessoas na mesma conexão de internet** (#3592): os limites contam cada pessoa, e um editor que não encontra lugar avisa e se conecta sozinho depois.
+- **Abra um modelo da galeria ou um arquivo da web** (#1800): **Da galeria ou de uma URL…**, na página inicial e no menu **Arquivo**. Cada modelo mostra antes a
+  licença e a fonte.
+- **Diagramas de influência:** uma opção que a evidência exclui aparece como **impossível** (#3490), uma decisão já tomada diz qual opção foi escolhida
+  (#3521) e, com várias decisões, cada uma mostra a melhor utilidade esperada que você ainda pode alcançar (#3531).
+- **Para quem opera servidores:** o login fica desligado até você [ligá-lo](web-hosting.md#login-no-seu-próprio-servidor) e, com ele desligado,
+  o servidor funciona como antes. A atualização cria tabelas no banco de dados, então faça uma cópia de segurança antes.
+
 ## Novidades da 1.1.0
 
 - **Uma API REST para scripts** (#1315, #1463 a #1467). `/api/v1` é o contrato público e versionado sobre o qual
@@ -374,6 +396,7 @@ O que a cópia pública em <https://web.unbbayes.org> conta e guarda (a página 
 
 - **Nós contínuos são só para leitura:** uma rede com nós contínuos abre e mostra a distribuição de cada nó, mas o
   editor web ainda não altera esses nós nem calcula crenças para essa rede; use o programa de desktop.
+- **Excluir a sua conta** ainda não é possível no editor. Você mesmo pode excluir as suas redes, encerrar os links e revogar os tokens.
 - **API REST v1 na cópia pública:** só enquanto o login estiver ligado lá, com um [token de API](#tokens-de-api). Em um servidor sem
   login, todo chamador REST é o mesmo autor anônimo, `rest`.
 - **Ainda não está no editor web:** aprendizagem a partir de dados e os plug-ins (MEBN, OOBN, MSBN, PRM e
