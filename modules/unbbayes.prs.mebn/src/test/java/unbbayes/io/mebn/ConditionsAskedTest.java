@@ -310,8 +310,8 @@ public class ConditionsAskedTest {
 	}
 
 	/**
-	 * 300 random searches for one ship or two, against {@link #value}, of the kinds that couldn't be searched before. As one question,
-	 * PowerLoom finds other ships for some of them.
+	 * 500 random searches for one ship or two, against {@link #value}. As one question, PowerLoom finds other ships for some of them
+	 * (#3595).
 	 */
 	@Test
 	public void randomSearches() throws Exception {
@@ -319,10 +319,10 @@ public class ConditionsAskedTest {
 		fill();
 		Random random = new Random(3595);
 		int some = 0;
-		for (int i = 0; i < 300;) {
+		for (int i = 0; i < 500;) {
 			NodeFormulaTree formula = random(random, 3);
 			List<OrdinaryVariable> searched = new ArrayList<OrdinaryVariable>(formula.getVariableList());
-			if (searched.isEmpty() || !hasNewKind(formula)) {
+			if (searched.isEmpty()) {
 				continue;
 			}
 			i++;
@@ -355,24 +355,27 @@ public class ConditionsAskedTest {
 		assertTrue(some + " find something", some > 100);
 	}
 
-	/** Whether the condition has a state, an entity or a quantifier. */
-	private static boolean hasNewKind(NodeFormulaTree formula) {
-		EnumSubType kind = formula.getSubTypeNode();
-		boolean is = kind == EnumSubType.ENTITY || kind == EnumSubType.FORALL || kind == EnumSubType.EXISTS;
-		for (NodeFormulaTree part : formula.getChildren()) {
-			is |= hasNewKind(part);
-		}
-		return is;
-	}
-
-	/** Two true-or-false nodes in "=" couldn't be searched before either, and what could be is still one question. */
+	/** With one of two ships given: facts, and what PowerLoom refuses as one question. */
 	@Test
-	public void whichSearchesTryTheShips() throws Exception {
+	public void searchesWithAGivenShip() throws Exception {
 		fill();
 		assertEquals(ships("ST0"), found(equal(own(model.s), own(model.st)), is(model.st, "ST0")));
 		assertEquals(ships("ST1"), found(equal(not(own(model.s)), own(model.st)), is(model.st, "ST0")));
 		assertEquals(ships("ST0"), found(own(model.s)));
 		assertEquals(ships("ST1"), found(equal(variable(model.s), variable(model.st)), is(model.st, "ST1")));
+	}
+
+	/** With "s = s" among the facts, PowerLoom finds every st here, and not only the one that is s. */
+	@Test
+	public void aVariableComparedWithItself() throws Exception {
+		fill();
+		ContextNode context = model.condition("C", and(own(model.s), and(equal(variable(model.s), variable(model.s)),
+				equal(variable(model.s), variable(model.st)))));
+		List<String[]> found = kb.evaluateSearchContextNodeFormula(context, new ArrayList<OVInstance>()).getValuesResultList();
+		assertEquals(1, found.size());
+		assertEquals("[st0, st0]", Arrays.toString(found.get(0)));
+		// this one stopped with an internal error
+		assertEquals(ships("ST1"), found(not(and(own(model.s), equal(variable(model.s), variable(model.s))))));
 	}
 
 	private NodeFormulaTree random(Random random, int depth) throws Exception {
