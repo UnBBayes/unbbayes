@@ -160,7 +160,7 @@ class EarlierVersionsTest {
 				continue;
 			}
 			// a page that comes back asks for what it missed, and gets the whole network instead; nothing if it missed nothing
-			for (long since : new long[] { 1, BEFORE, now }) {
+			for (long since : new long[] { 1, BEFORE, now + 5, now }) {
 				TestSocket socket = open(who, SERVER.base, id + "?since=" + since);
 				List<JSONObject> got = greeting(socket);
 				assertEquals(since == now ? List.of("ready") : List.of("state", "ready"), types(got), "since " + since);
