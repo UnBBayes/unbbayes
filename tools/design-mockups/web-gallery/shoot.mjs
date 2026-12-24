@@ -90,6 +90,13 @@ async function modelPage(p, w, { strips, panel, key = 'asia', status, title, cop
     (top.querySelector('.view-only-chip') ?? top.querySelector('.ub-title')).after(infoButton);
     const share = top.querySelector('.share-open');
     if (share && !copy) share.innerHTML = `${link}<span>${w.copyLink}</span>`;
+    if (!copy) ed.querySelectorAll('.ub-rail button')[5].setAttribute('aria-disabled', 'true'); // the analyses, until #3607
+    if (innerWidth < 500) { // the bar of a phone: Find, Copy link and a menu with the rest
+      const find = [...top.querySelectorAll('button')].find((b) => b.querySelector('kbd') || /Find|Buscar/.test(b.textContent)), small = (b) => h(`<button type="button" class="ub-icon-button">${b.querySelector('svg').outerHTML}</button>`);
+      const kept = [small(find), small(share), h('<button type="button" class="ub-icon-button phone-more">⋯</button>')];
+      [...top.children].forEach((e) => { if (!e.matches('.ub-brand, .ub-logo, .view-only-chip') && !e.querySelector('.ub-logo')) e.style.display = 'none'; });
+      top.append(h('<span class="ub-spacer"></span>'), ...kept);
+    }
     if (panel) ed.querySelector('.editor-body').append(h(panel));
     if (status) ed.querySelector('.ub-connection').outerHTML = `<span>${status}</span>`;
   }, { strips, panel, w, link: I.link, info: I.info, status, title, copy });

@@ -25,12 +25,13 @@ Sign-in, guests and *My networks* are in [Web sign-in screens](web-sign-in-ux.md
 | Word | Meaning |
 |---|---|
 | Model | A network in the gallery. Nobody can change it. A new version gets a new number |
-| Copy | An ordinary network, made from one version of a model. It belongs to a guest or to an account |
+| Copy | An ordinary network, made from one version of a model. It belongs to a guest or to an account. A copy of somebody's shared copy isn't meant here (section 5) |
 | Untouched copy | A copy that nobody has changed, shared or deleted. A new name or evidence counts as a change |
 | Changed copy | Any other copy |
 | Starting evidence | The observations that are part of a model, such as *Test = positive* |
 
-**"Your copy"** is always the *changed* copy that was edited last. Only if there is none is it the untouched one. So an empty copy never hides somebody's work.
+**"Your copy"** is always the *changed* copy that was edited last. Only if there is none is it the untouched one. If the changed copy is of an older version, both are offered (section 2). So an
+untouched copy never hides somebody's work.
 
 ## 1. The page of a model
 
@@ -43,12 +44,19 @@ It is the editor that people already know, in the form for someone who may only 
 - **One strip under the top bar** says what you can do here and has the button for the copy (section 2). It has no ✕, because it is the way to a copy.
 - **What can't be used here is visible but off,** and says why when you point at it or reach it with the keyboard: *You can look at this model, not change it. To try evidence, open a copy.*
 - **Status line:** `Gallery model, version 1` in place of `Connected`. The page doesn't keep a connection open.
-- **The first view shows the whole model,** with a margin, also on a phone and with 76 nodes.
+- **The first view shows the whole model,** with a margin, also on a phone and with 76 nodes. This needs [#3638](https://github.com/UnBBayes/unbbayes/issues/3638).
 
-**What works without a copy:** search, zoom, *Beliefs* and *Compact*, tables, descriptions, the details of a node, export and print. The beliefs include the
-starting evidence. A model with decisions also shows its expected utilities.
+**What works without a copy:**
 
-**What doesn't, yet:** your own evidence and the analyses ([#3607](https://github.com/UnBBayes/unbbayes/issues/3607)). Until then, *Show the analysis panel* is off, with the same reason.
+- search, zoom, *Beliefs* and *Compact*, tables, descriptions and the details of a node;
+- the *Evidence* and *Nodes* panels with their filter, order and folders, and the probability of the evidence;
+- export, print, and *Save evidence* if the model has starting evidence;
+- copying selected nodes with ⌘C, to paste them into a network of one's own, as in any network that one may only look at;
+- `New network`, `Open a file…` and *From the gallery or a URL…* in `File`.
+
+The beliefs include the starting evidence. A model with decisions also shows its expected utilities.
+
+**What doesn't, yet:** your own evidence and the analyses ([#3607](https://github.com/UnBBayes/unbbayes/issues/3607)). This is the one difference from a shared network that you may only look at, where the analyses work. Until then, *Show the analysis panel* is off, with the same reason.
 
 ### A click on a state
 
@@ -88,10 +96,12 @@ Esc, with a click elsewhere, or when the network is moved. It doesn't enter the 
 | Guest, and this browser has a changed copy | Neither: `Open that copy` and `Make a new copy` weigh the same. On a school computer it can be another student's | |
 | Guest, and this browser has an untouched copy | `Open that copy`, not as the main one | |
 | A copy of an older version only | `Open a copy` | `Open your copy of version 1`, or `Open that copy` for a guest |
+| An untouched copy of this version, and a changed one of an older version | As in the rows for an untouched copy | `Open your copy of version 1`, or `Open the copy of version 1` for a guest |
 | Guest, and the model has more nodes than a guest's network may have | `Sign in` | |
 | Sign-in is off on this server | `Open a copy`. If this browser made a copy of this same version that is still untouched, it opens that one | |
 
-- **`Open a copy` acts at once** if the person has no changed copy. With a changed one, every such button ends in `…` and asks first (section 3).
+- **The buttons of the strip act at once,** also `Make another copy` and `Make a new copy`: the sentence beside them says which copy there is.
+- **Two other buttons have no such sentence:** `Open a copy` on a card and in the note beside a state. They act at once too, unless the person has a changed copy of this version. Then they read `Open a copy…` and ask first (section 3).
 - **A newer version is out:** the strip adds *Version 2 is out; this link stays on version 1.* and a link to it. The model on the page doesn't change.
 - **Without sign-in on the server,** the sentence about guests isn't there.
 - **Until the page knows whether there is a copy,** the model is shown and the button waits. If that question fails, the page offers `Open a copy`: the server hands back an untouched copy instead of making a second one.
@@ -145,7 +155,9 @@ The copy is an ordinary network: everything works, `Share` is back, and a guest 
   It doesn't come when an existing copy is opened.
 - **`About` stays in the top bar,** and the panel is closed at first. The picture shows it open. It begins with *This network is a copy of Medical test (base rate), version 1. It may have been changed since.* and a link to
   the model. If the model is no longer in the gallery, the sentence stays and the link goes.
-- **Whoever can open the copy sees the same credit,** also when it is shared. If they make a copy of it (`Open a copy` of a shared network), the credit goes with that one too. Today that copy is made by export and import, which would lose it.
+- **Whoever can open the copy sees the same credit,** also when it is shared.
+- **A copy of somebody's shared copy** (`Open a copy` in a shared network) has the credit too, but it is never *your copy* of the model: it has somebody else's changes. So the model's page and the cards don't mention it, and `Open a copy` there never opens it.
+  The evidence is left out, with today's message: *This is your copy, without the evidence. The original hasn't changed.* This needs a call on the server, [#3644](https://github.com/UnBBayes/unbbayes/issues/3644). Until it is built, such a copy has no credit.
 - **In *My networks*** its row says `from the gallery, version 1 · edited 2 h ago`.
 - **It starts with the model's name in the person's language.** They can rename it.
 
@@ -163,17 +175,25 @@ nothing else.
 - **A copy you have** is mentioned on the card: `You have a copy`, or `This browser has a copy`.
 - **Too large for a guest:** `Sign in to copy`. The name still opens the page, where everybody can look.
 - **Search** looks at name, author, topic and the id in the address, and ignores accents and capitals. The number of models found is read out by a screen reader.
-- **Four more models** (Water, Mildew, ANDES, HEPAR II) have no licence that lets us copy them, so they open from their source. They stay in *From the gallery or a URL…*, with any other address. The line under the cards leads there.
+- **Four more models** (Water, Mildew, ANDES, HEPAR II) have no licence that lets us copy them, so they open from their source. The line under the cards opens them, and any other address, with *From the gallery or a URL…*. It also stays when a search finds nothing.
+- ***From the gallery or a URL…*,** on the start page and in the editor's `File` menu, lists all fourteen models, so its search finds each of them. One of our ten opens its page, where the credit and the copy are. One of the four goes on as today: licence, download, check.
+  So there is one way to a copy of our models, and none without a credit.
 - **Without sign-in on the server** the same cards stand under the heading *Gallery*, in place of *Examples*.
 
 | State | What people see |
 |---|---|
 | Loading | Grey cards |
 | It failed | *We couldn't load the gallery.* `Try again`. The rest of the start page works |
-| Nothing found | *No model found for "text".* |
+| Nothing found | *No model found for "text".* The line *Four more models…* stays below it, because the search might be for one of them |
 | This server doesn't list its models | *This server doesn't list its models. A link to one still opens it.* |
 
-**An old link** of the form `/open?gallery=asia` leads to the model's page.
+**An old link** of the form `/open?gallery=<id>` keeps working:
+
+| The id | Where it leads |
+|---|---|
+| One of our ten | The model's page |
+| `water`, `mildew`, `andes`, `hepar2` | The dialog *From the gallery or a URL…*, at this model, as today |
+| Any other | The dialog, with *That link names a model that isn't in this gallery. Choose one here.*, as today |
 
 ## 7. When a link doesn't lead to a model
 
@@ -197,7 +217,9 @@ If only the beliefs can't be loaded, the network is shown without them and the s
 
 - **The model's name is the first line of the strip,** because the top bar has no room for it. The strip grows with its text, and its buttons stand below.
 - **The *Evidence* panel starts closed,** so the network is what people see first.
-- **`About`** is its icon, with the word as its name for a screen reader.
+- **The top bar** has the program's mark, `View only`, `About` as an icon, the search, `Copy link…` as an icon, and `⋯`. That menu has everything else, with words: `File`, `Export`, the theme, Help and `Sign in`, or the account. The commands that are off here aren't in it.
+  Today the bar is twice as wide as a phone, and the page scrolls sideways ([#3645](https://github.com/UnBBayes/unbbayes/issues/3645)).
+- **Icons without a word** have it as their name for a screen reader.
 
 ![The question on a phone, a full sheet, in Portuguese](../assets/design/web-gallery/light/11-phone-question.png#only-light)
 ![The question on a phone, a full sheet, in Portuguese](../assets/design/web-gallery/dark/11-phone-question.png#only-dark)
@@ -225,6 +247,8 @@ If only the beliefs can't be loaded, the network is shown without them and the s
 | Open that copy · Make a new copy | Abrir essa cópia · Criar uma cópia nova |
 | You have a copy of version 1. This is version 2. · Open your copy of version 1 | Você tem uma cópia da versão 1. Esta é a versão 2. · Abrir sua cópia da versão 1 |
 | This browser has a copy of version 1, last changed {date}, {time}. This is version 2. | Este navegador tem uma cópia da versão 1, alterada pela última vez em {data}, {hora}. Esta é a versão 2. |
+| You also have a changed copy of version 1. (after *You have a copy of this model, with no changes yet.*) | Você também tem uma cópia alterada da versão 1. |
+| It also has a changed copy of version 1. · Open the copy of version 1 (after *This browser has a copy that nobody has changed yet.*) | Ele também tem uma cópia alterada da versão 1. · Abrir a cópia da versão 1 |
 | This model has {n} nodes, and a guest's network can have up to {max}. To open a copy, sign in. | Este modelo tem {n} nós, e a rede de um visitante pode ter até {max}. Para abrir uma cópia, entre na sua conta. |
 | Version 2 is out; this link stays on version 1. · See version 2 | A versão 2 já saiu; este link continua na versão 1. · Ver a versão 2 |
 | **The question** | |
@@ -283,7 +307,7 @@ If only the beliefs can't be loaded, the network is shown without them and the s
 | hailfinder | 56 | Hailfinder · severe weather | Hailfinder · tempo severo |
 | win95pts | 76 | Win95pts · printer troubleshooting | Win95pts · problemas de impressora |
 
-The ids in the first column are examples, except `asia`: the server's pull request decides them, and then they never change. Names of nodes and states stay as they are in the file.
+Nine of the ids are those that links and the start page use today, and they stay. `test` is only an example: the server's pull request decides the id of the base-rate model, and then it never changes. Names of nodes and states stay as they are in the file.
 
 ## 10. Where every function goes
 
@@ -291,12 +315,18 @@ The ids in the first column are examples, except `asia`: the server's pull reque
 |---|---|---|
 | Open an example with one click | Start page | The card's `Open a copy` (section 6) |
 | Open one's own untouched copy again instead of a new one | In the browser | Sections 2 and 6, by model and version |
-| *From the gallery or a URL…*, with the 4 models we only link to, any address, or a download | Start page | Stays (section 6) |
+| *From the gallery or a URL…*, with the 4 models we only link to, any address, or a download | Start page, and `File` in the editor | Stays in both; our ten models open their page (section 6) |
 | Search the models | In that dialog | Section 6 |
-| `/open?gallery=<id>`, and the links on the examples page ([#3351](https://github.com/UnBBayes/unbbayes/issues/3351)) | An address | Lead to the model's page |
+| `/open?gallery=<id>`, and the links on the examples page ([#3351](https://github.com/UnBBayes/unbbayes/issues/3351)) | An address | Our ten lead to the model's page, the four to the dialog (section 6) |
+| `New network` and `Open a file…` | `File` in the editor | Stay there, also on a model's page (section 1) |
 | Source, licence, citation, and how our file differs | In that dialog, before opening | *About this model*, before and after (sections 1 and 5) |
-| Look without changing: *View only* | A shared network | The same form (section 1) |
+| Look without changing: *View only* | A shared network | The same form, but without the analyses until [#3607](https://github.com/UnBBayes/unbbayes/issues/3607) (section 1) |
+| Analyses while looking | A shared network | In a copy. On the model's page later, [#3607](https://github.com/UnBBayes/unbbayes/issues/3607) |
 | Search, zoom, *Beliefs*, *Compact*, tables, descriptions, node details, export, print | The editor | Work without a copy (section 1) |
+| *Evidence* and *Nodes* panels: filter, order, folders, probability of the evidence, *Save evidence* | The editor | Work without a copy (section 1) |
+| Copy selected nodes and paste them into another network | The editor | Copying works on the model's page, pasting in a network of one's own |
+| Copy a shared network | [Sign-in screens](web-sign-in-ux.md), §8 | Keeps the credit once [#3644](https://github.com/UnBBayes/unbbayes/issues/3644) is built (section 5) |
+| The commands of the top bar on a phone | The page scrolls sideways | `⋯` (section 8, [#3645](https://github.com/UnBBayes/unbbayes/issues/3645)) |
 | Expected utilities | The editor | Shown with the starting evidence (section 1) |
 | Undo, arrange, add nodes, clear evidence, load evidence | The editor | In a copy. On the model's page they are off, with the reason |
 | Limits and dates of a guest's networks | [Sign-in screens](web-sign-in-ux.md) | Count for copies too (sections 2 and 5) |
@@ -313,8 +343,8 @@ The ids in the first column are examples, except `asia`: the server's pull reque
 | Counting visits ([#1398](https://github.com/UnBBayes/unbbayes/issues/1398)) | Planned | One name for all models, `gallery`. Never the model or a network |
 | Choosing the language ([#2056](https://github.com/UnBBayes/unbbayes/issues/2056)) | Planned | The names above follow it |
 
-**Needs work in the editor too:** *Fit the network on screen* counts the belief cards smaller than they are, so the outer nodes touch the edge of the canvas, and on a phone they are cut off. The first view of section 1 depends on it. It is worth
-fixing for every network.
+**Needs work in the editor too:** *Fit the network on screen* counts the belief cards smaller than they are, so the outer nodes touch the edge of the canvas, and on a phone they are cut off. The first view of section 1 depends on it, and it is worth
+fixing for every network: [#3638](https://github.com/UnBBayes/unbbayes/issues/3638).
 
 ## 11. Light and dark, and accessibility
 
@@ -332,9 +362,10 @@ fixing for every network.
 - **Two browsers** open `/g/<id>@1?copy=1` of the base-rate example. Both start with *Test = positive* and 7.8%. They change different things, and the model and the other copy stay as they were.
 - **Opening a link twice** makes no copy. A new visitor who clicks `Open a copy` twice gets one.
 - **Every row** of the table in section 2, and every state of sections 6 and 7, has a test in a real browser, for a guest, signed in, and with sign-in off.
-- **A changed copy is never hidden** by a newer untouched one. With sign-in off, the page of `asia@2` never opens a copy of version 1.
+- **A changed copy is never hidden** by a newer untouched one. This holds across versions too. With sign-in off, the page of `asia@2` never opens a copy of version 1.
 - **A card with a changed copy** goes to the question and makes nothing before the answer.
-- **The credit** is there in a copy, in a shared copy, and in a copy of a shared copy.
+- **The credit** is there in a copy and in a shared copy; with [#3644](https://github.com/UnBBayes/unbbayes/issues/3644) also in a copy of a shared copy. `Open a copy` on the model's page never opens such a copy.
+- **An old link** and the dialog lead to the model's page for each of our models, and to the download for each of the other four.
 - **No page or answer** shows a publisher, a copy's owner, the number of copies or a network's id to somebody else.
 - **At 375 px** nothing is covered or cut off, in English and Portuguese, and the whole model is in view.
 - **Pictures** of each screen in light and dark, English and Portuguese, match these, and the design review says ok.
