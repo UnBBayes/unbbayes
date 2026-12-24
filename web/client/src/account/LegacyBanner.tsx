@@ -71,7 +71,7 @@ export function LegacyBanner({ messages, networkId, name, ends, claimBy, onClaim
     <>
       <aside className={`guest-banner${soon ? ' ended-strip' : ''}`} aria-label={words.legacyLabel}>
         <Icon name={soon ? 'triangle-alert' : 'info'} />
-        <p>{over ? words.legacyEnded(day(ends), day(claimBy)) : soon ? words.legacyEndsSoon(day(ends)) : words.legacyOpen(ends && day(ends))}</p>
+        <p>{over ? words.legacyEnded(day(ends), Date.parse(claimBy) > Date.now() ? day(claimBy) : null) : soon ? words.legacyEndsSoon(day(ends)) : words.legacyOpen(ends && day(ends))}</p>
         <button type="button" className="ub-button" aria-disabled={copying} onClick={action.run}>
           {action.label}
         </button>

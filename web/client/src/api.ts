@@ -276,14 +276,24 @@ export function importWarnings(network: NetworkView): string[] {
 
 /**
  * Makes a network of one's own with the content of another as the server has it now. An export has no evidence, so the
- * copy has none (docs/design/web-sign-in-ux.md §7).
+ * copy has none (docs/design/web-sign-in-ux.md §7). It goes through .net, which also keeps the order of a node's parents,
+ * or through .xml for a network that .net can't hold: one with continuous nodes.
  */
 export async function copyNetwork(networkId: string, name: string, fetcher: typeof fetch = fetch): Promise<NetworkView> {
-  const response = await fetcher(exportUrl(networkId, 'net'));
-  if (!response.ok) {
-    throw await failure(response);
-  }
-  const copy = await importNetwork(new File([await response.blob()], 'copy.net'), fetcher);
+  const file = async (format: ExportFormat) => {
+    const response = await fetcher(exportUrl(networkId, format));
+    if (!response.ok) {
+      throw await failure(response);
+    }
+    return new File([await response.blob()], `copy.${format}`);
+  };
+  const content = await file('net').catch((error: unknown) => {
+    if (error instanceof ServiceError && error.code === 'io_error') {
+      return file('xml');
+    }
+    throw error;
+  });
+  const copy = await importNetwork(content, fetcher);
   // a file's name can't hold every network name; without its name the copy still opens
   await renameNetwork(copy.id, name, fetcher).catch(() => undefined);
   return copy;

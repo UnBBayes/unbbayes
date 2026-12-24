@@ -13,7 +13,7 @@ const inDays = (days: number) => new Date(Date.now() + days * 86_400_000).toISOS
 const long = (at: string, lang = 'en') => new Date(at).toLocaleDateString(lang, { dateStyle: 'long' });
 
 /** A server with networks from before accounts. `answer` answers a claim, `imported` the import that makes a copy. */
-function server(account: Account, { answer = () => Response.json({ id: 'n1', version: 1 }), imported = () => Response.json({ id: 'copy', version: 1 }, { status: 201 }), legacyLinks = undefined as object | undefined } = {}) {
+function server(account: Account, { answer = () => Response.json({ id: 'n1', version: 1 }), imported = () => Response.json({ id: 'copy', version: 1 }, { status: 201 }), legacyLinks = undefined as object | undefined, exported = () => new Response('net { }') } = {}) {
   const calls: { path: string; init?: RequestInit }[] = [];
   const fetcher = (async (path: string, init?: RequestInit) => {
     calls.push({ path, init });
@@ -27,7 +27,9 @@ function server(account: Account, { answer = () => Response.json({ id: 'n1', ver
       case '/api/networks/n1/claim':
         return answer();
       case '/api/networks/n1/export?format=net':
-        return new Response('net { }');
+        return exported();
+      case '/api/networks/n1/export?format=xml':
+        return new Response('<BIF/>');
       case '/api/networks/import':
         return imported();
       default:
@@ -160,6 +162,22 @@ describe('the banner on a network from before accounts (#1349)', () => {
     expect(screen.queryByText(/This is your copy/)).toBeNull(); // once
   });
 
+  it('copies a network that .net cannot hold through .xml', async () => {
+    const { fetcher, sent } = server(ANA, { exported: () => Response.json({ code: 'io_error', message: 'continuous node C0' }, { status: 400 }) });
+    const { go } = show(fetcher);
+    fireEvent.click(await screen.findByRole('button', { name: 'Save a copy to my account' }));
+    await waitFor(() => expect(go).toHaveBeenCalledWith('copy'));
+    expect(((sent('/api/networks/import')!.body as FormData).get('file') as File).name).toBe('copy.xml');
+  });
+
+  it('does not try the other format when the network itself is refused', async () => {
+    const { calls, fetcher } = server(ANA, { exported: () => Response.json({ code: 'unknown_network', message: 'no network n1' }, { status: 404 }) });
+    show(fetcher);
+    fireEvent.click(await screen.findByRole('button', { name: 'Save a copy to my account' }));
+    expect(await screen.findByText(/no network n1/)).toBeTruthy();
+    expect(calls.some((c) => c.path.includes('format=xml'))).toBe(false);
+  });
+
   it('says why a copy could not be made, and lets one try again', async () => {
     const full = () => Response.json({ code: 'network_limit', message: 'you already have 200 networks', hint: 'Delete one first.' }, { status: 507 });
     const { calls, fetcher } = server(ANA, { imported: full });
@@ -184,8 +202,15 @@ describe('the banner on a network from before accounts (#1349)', () => {
     show(server(ANA, { legacyLinks: { end: inDays(1), claimBy: inDays(8) } }).fetcher, { open: false });
     await waitFor(() => expect(screen.getByText('closed')).toBeTruthy()); // it is closed for another reason
     cleanup();
-    const { reload } = show(fetcher, { open: false });
+    show(fetcher, { open: false });
     expect((await banner()).textContent).toContain(`stopped working on ${long(legacyLinks.end)}. Claim it by ${long(legacyLinks.claimBy)} to keep it.`);
+    cleanup();
+    // later no date is sure, but until the purge a claim can still work
+    show(server(ANA, { legacyLinks: { end: inDays(-9), claimBy: inDays(-2) } }).fetcher, { open: false });
+    expect((await banner()).textContent).toBe(`This network's link stopped working on ${long(inDays(-9))}.Claim it`);
+    cleanup();
+    const { reload } = show(fetcher, { open: false });
+    await banner();
     fireEvent.click(screen.getByRole('button', { name: 'Claim it' }));
     fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Claim it' }));
     await waitFor(() => expect(reload).toHaveBeenCalledOnce());

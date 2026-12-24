@@ -94,7 +94,8 @@ export interface AccountMessages {
   legacyLabel: string;
   legacyOpen: (until: string | null) => string;
   legacyEndsSoon: (on: string) => string;
-  legacyEnded: (on: string, claimBy: string) => string;
+  /** `claimBy` is null once that day has passed: it may still be there to claim, but no date is sure. */
+  legacyEnded: (on: string, claimBy: string | null) => string;
   signInToClaim: string;
   claim: string;
   signInToCopy: string;
@@ -199,7 +200,7 @@ const en: AccountMessages = {
   legacyLabel: 'Made before accounts',
   legacyOpen: (until) => `This network was made before accounts. Anyone with its link can open and edit it${until ? ` until ${until}` : ''}.`,
   legacyEndsSoon: (on) => `This network stops being reachable by its link on ${on}. Claim it or save a copy to keep it.`,
-  legacyEnded: (on, claimBy) => `This network's link stopped working on ${on}. Claim it by ${claimBy} to keep it.`,
+  legacyEnded: (on, claimBy) => `This network's link stopped working on ${on}.${claimBy ? ` Claim it by ${claimBy} to keep it.` : ''}`,
   signInToClaim: 'Sign in to claim it',
   claim: 'Claim it',
   signInToCopy: 'Sign in to save a copy',
@@ -321,7 +322,7 @@ const pt: AccountMessages = {
   legacyLabel: 'De antes das contas',
   legacyOpen: (until) => `Esta rede é de antes das contas. Quem tiver o link pode abri-la e editá-la${until ? ` até ${until}` : ''}.`,
   legacyEndsSoon: (on) => `O link desta rede deixa de funcionar em ${on}. Reivindique-a ou salve uma cópia para não perdê-la.`,
-  legacyEnded: (on, claimBy) => `O link desta rede deixou de funcionar em ${on}. Reivindique-a até ${claimBy} para não perdê-la.`,
+  legacyEnded: (on, claimBy) => `O link desta rede deixou de funcionar em ${on}.${claimBy ? ` Reivindique-a até ${claimBy} para não perdê-la.` : ''}`,
   signInToClaim: 'Entrar para reivindicá-la',
   claim: 'Reivindicar',
   signInToCopy: 'Entrar para salvar uma cópia',

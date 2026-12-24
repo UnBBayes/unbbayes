@@ -1,4 +1,6 @@
 // Networks made before accounts, on a server with sign-in on (issues #1349, #2972), in real browsers.
+import { readFileSync } from 'node:fs';
+
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 
 import { beforeAccounts } from '../playwright.auth.config';
@@ -100,6 +102,20 @@ test('its maker claims a network from before accounts, and its link closes for e
   await expect(name(page, 'Orchard')).toBeVisible();
   await expect(banner).toHaveCount(0);
   await other.close();
+});
+
+test('a network with continuous nodes, which .net cannot hold, is copied too', async ({ page, request }) => {
+  const file = { name: 'CN.xml', mimeType: 'application/xml', buffer: readFileSync(new URL('../../../examples/bn/xml-bif/CN.xml', import.meta.url)) };
+  const imported = await request.post(`${beforeAccounts}/api/networks/import`, { multipart: { file } });
+  expect(imported.ok()).toBe(true);
+  const { id } = (await imported.json()) as { id: string };
+  await page.goto(`/?network=${id}`);
+  await expect(page.locator('.react-flow__node')).toHaveCount(4);
+  await signIn(page, 'Sign in to save a copy', 'Ana Souza');
+  await page.getByRole('button', { name: 'Save a copy to my account' }).click();
+  await expect(page.getByText("This is your copy, without the evidence. The original hasn't changed.")).toBeVisible();
+  expect(page.url()).not.toContain(id);
+  await expect(page.locator('.react-flow__node')).toHaveCount(4);
 });
 
 test('somebody with only the link saves a copy, in Portuguese, in the dark and on a phone', async ({ browser, request }) => {
