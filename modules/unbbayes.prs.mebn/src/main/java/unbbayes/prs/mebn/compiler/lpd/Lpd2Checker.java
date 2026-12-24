@@ -7,11 +7,13 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 
 import unbbayes.prs.mebn.ResidentNode;
 import unbbayes.prs.mebn.compiler.lpd.Lpd2Model.Parent;
@@ -75,6 +77,22 @@ public final class Lpd2Checker {
 		private final Script script;
 		private final List<LpdDiagnostic> errors;
 		private final List<LpdDiagnostic> warnings;
+		/** the names that are a value of what they are compared with, and not a let or a variable */
+		final Set<Node> literals = Collections.newSetFromMap(new IdentityHashMap<Node, Boolean>());
+		/** for each parent as written, the ways in which the model writes the parents that it can be */
+		final Map<Node, List<Parent>> parents = new IdentityHashMap<Node, List<Parent>>();
+		/** the entities that the model doesn't have now, in the order of the check */
+		final List<Missing> missing = new ArrayList<Missing>();
+		/** the parts of the language that no version compiles yet, by where they are */
+		final Map<Node, String> notBuilt = new LinkedHashMap<Node, String>();
+		/** where the script names a variable: in a set, as an argument or as a value */
+		final Map<Integer, String> variablePlaces = new TreeMap<Integer, String>();
+		/** where the script names a parent */
+		final Map<Integer, String> parentPlaces = new TreeMap<Integer, String>();
+		/** the names of the definitions */
+		final Set<String> lets = new LinkedHashSet<String>();
+		/** the values that the script names, each with the parent it is compared with: "" for the node itself, null if that isn't clear */
+		private final List<String[]> namedValues = new ArrayList<String[]>();
 
 		Result(Script script, List<LpdDiagnostic> errors, List<LpdDiagnostic> warnings) {
 			this.script = script;
@@ -85,6 +103,25 @@ public final class Lpd2Checker {
 		/** @return the tree, or null if there are errors */
 		public Script getScript() {
 			return errors.isEmpty() ? script : null;
+		}
+
+		/** @return the tree, also if the checker has errors; null if the script doesn't parse */
+		Script getTree() {
+			return script;
+		}
+
+		/**
+		 * @param parent the name of a parent, without its MFrag's prefix; null for the node that has the script
+		 * @param value  a state or an entity
+		 * @return whether the script gives the node this value, or compares the parent with it; also true if the script doesn't parse,
+		 *         because then nobody can say
+		 */
+		public boolean names(String parent, String value) {
+			boolean found = script == null;
+			for (String[] each : namedValues) {
+				found |= each[1].equals(value) && (each[0] == null ? parent != null : each[0].equals(parent == null ? "" : parent));
+			}
+			return found;
 		}
 
 		/** @return the parser's errors or, if the script parses, the checker's; in the order of the text */
@@ -106,6 +143,23 @@ public final class Lpd2Checker {
 				}
 			});
 			return Collections.unmodifiableList(out);
+		}
+	}
+
+	/** An entity that the script names and the model doesn't have now. */
+	static final class Missing {
+		/** the name in a comparison, the entry of a row, or the branch that is the entity itself */
+		final Node at;
+		final String entity;
+		final String type;
+		/** the other side of the comparison; null if the script gives the entity a probability */
+		final Expression comparedWith;
+
+		Missing(Node at, String entity, String type, Expression comparedWith) {
+			this.at = at;
+			this.entity = entity;
+			this.type = type;
+			this.comparedWith = comparedWith;
 		}
 	}
 
@@ -157,7 +211,7 @@ public final class Lpd2Checker {
 	/** how many names a message lists at most */
 	private static final int LISTED = 10;
 	/** how far from 1 the numbers of a row may add up */
-	private static final double TOLERANCE = 1e-6 + 1e-12;
+	static final double TOLERANCE = 1e-6 + 1e-12;
 	private static final List<String> FUNCTIONS = Arrays.asList("min", "max", "abs", "exp", "log", "sqrt", "logistic", "probit");
 	/** the named distributions, with their arguments */
 	private static final Map<String, List<String>> FAMILIES = new HashMap<String, List<String>>();
@@ -175,6 +229,14 @@ public final class Lpd2Checker {
 	private final List<LpdDiagnostic> errors = new ArrayList<LpdDiagnostic>();
 	private final List<LpdDiagnostic> warnings = new ArrayList<LpdDiagnostic>();
 	private final Set<Let> unused = new LinkedHashSet<Let>();
+	private final Set<Node> literals = Collections.newSetFromMap(new IdentityHashMap<Node, Boolean>());
+	private final Map<Node, List<Parent>> parentsOf = new IdentityHashMap<Node, List<Parent>>();
+	private final List<Missing> missing = new ArrayList<Missing>();
+	private final Map<Node, String> notBuilt = new LinkedHashMap<Node, String>();
+	private final Map<Integer, String> variablePlaces = new HashMap<Integer, String>();
+	private final Map<Integer, String> parentPlaces = new HashMap<Integer, String>();
+	private final Set<String> lets = new LinkedHashSet<String>();
+	private final List<String[]> namedValues = new ArrayList<String[]>();
 	/** whether the place is in a cause of a noisy distribution, where "for" declares variables */
 	private boolean inCause;
 
@@ -216,7 +278,16 @@ public final class Lpd2Checker {
 		for (Let let : checker.unused) {
 			checker.warn(Code.UNUSED_VARIABLE, let, "UnusedLet", let.name);
 		}
-		return new Result(parsed.getScript(), checker.errors, checker.warnings);
+		Result result = new Result(parsed.getScript(), checker.errors, checker.warnings);
+		result.literals.addAll(checker.literals);
+		result.parents.putAll(checker.parentsOf);
+		result.missing.addAll(checker.missing);
+		result.notBuilt.putAll(checker.notBuilt);
+		result.variablePlaces.putAll(checker.variablePlaces);
+		result.parentPlaces.putAll(checker.parentPlaces);
+		result.lets.addAll(checker.lets);
+		result.namedValues.addAll(checker.namedValues);
+		return result;
 	}
 
 	// ---- messages
@@ -246,6 +317,33 @@ public final class Lpd2Checker {
 		error(code, at.start, endOfName(at), pattern, similar == null ? null : Lpd2Formatter.value(similar), name, model.name, hint);
 	}
 
+	/**
+	 * Reports a name that is not an entity of a type. The entity may come later, with the knowledge base, so it is a warning; a name that
+	 * is something else in the model is an error.
+	 *
+	 * @param at           where to report it, which starts with the name
+	 * @param comparedWith the other side of the comparison; null if the script gives the entity a probability
+	 * @return whether it is only missing
+	 */
+	private boolean missing(Node at, String name, ValueType type, Expression comparedWith) {
+		String other = model.whatIs(name);
+		if (other != null) {
+			error(Code.UNKNOWN_STATE, at.start, endOfName(at), "NotAnEntityOf", null, name, type.entity, other);
+			return false;
+		}
+		String similar = null;
+		for (String each : type.values) {
+			similar = similar == null && each.equalsIgnoreCase(name) ? each : similar;
+		}
+		String hint = similar == null ? "" : MessageFormat.format(LpdDiagnostic.text("DidYouMean"), similar);
+		String[] args = { name, type.entity, hint, comparedWith == null ? "" : text(comparedWith) };
+		warnings.add(LpdDiagnostic.at(source, Code.MISSING_ENTITY, at.start, endOfName(at),
+				comparedWith == null ? "MissingEntityInRow" : "MissingEntityInCondition", args)
+				.withFix(similar == null ? null : Lpd2Formatter.value(similar)));
+		missing.add(new Missing(at, name, type.entity, comparedWith));
+		return true;
+	}
+
 	private String text(Node node) {
 		return source.substring(node.start, node.end);
 	}
@@ -262,7 +360,7 @@ public final class Lpd2Checker {
 		return end;
 	}
 
-	private static String listed(Collection<String> names) {
+	static String listed(Collection<String> names) {
 		List<String> all = new ArrayList<String>(names);
 		return all.size() <= LISTED ? String.join(", ", all) : String.join(", ", all.subList(0, LISTED)) + ", …";
 	}
@@ -289,6 +387,7 @@ public final class Lpd2Checker {
 				error(Code.DUPLICATE_NAME, let, "DuplicateLet", let.name);
 			}
 			scope.items.put(let.name, item);
+			lets.add(let.name);
 			unused.add(let);
 		}
 		distribution(block.distribution, scope);
@@ -341,7 +440,10 @@ public final class Lpd2Checker {
 	private void value(Expression e, Scope scope) {
 		if (!model.type.isNumber() && e instanceof NameValue) {
 			String name = ((NameValue) e).name;
-			if (!model.type.values.contains(name)) {
+			namedValues.add(new String[] { "", name });
+			if (model.type.entity != null && !model.type.values.contains(name)) {
+				missing(e, name, model.type, null);
+			} else if (!model.type.values.contains(name)) {
 				unknown(Code.UNKNOWN_STATE, e, name, "UnknownStateOf", model.type.values, valuesAre(model.type));
 			}
 			return;
@@ -355,6 +457,7 @@ public final class Lpd2Checker {
 				notADistribution(e);
 			}
 			family(family, scope);
+			notBuilt.put(family, family.name);
 			return;
 		}
 		int before = errors.size();
@@ -448,7 +551,10 @@ public final class Lpd2Checker {
 				rest = true;
 				continue;
 			}
-			if (!model.type.values.contains(name)) {
+			namedValues.add(new String[] { "", name });
+			if (model.type.entity != null && !model.type.values.contains(name)) {
+				missing(entry, name, model.type, null);
+			} else if (!model.type.values.contains(name)) {
 				unknown(Code.UNKNOWN_STATE, entry, name, "UnknownStateOf", model.type.values, valuesAre(model.type));
 			}
 			number(entry.value, scope);
@@ -467,6 +573,7 @@ public final class Lpd2Checker {
 	}
 
 	private void noisy(Noisy noisy, Scope scope) {
+		notBuilt.put(noisy, noisy.max ? "noisy_max" : "noisy_or");
 		if (!noisy.max && !model.type.isBoolean()) {
 			error(Code.NOT_A_DISTRIBUTION, noisy, "NoisyOrNeedsBoolean", model.name);
 		}
@@ -497,6 +604,7 @@ public final class Lpd2Checker {
 	}
 
 	private void bins(Bins bins, Scope scope) {
+		notBuilt.put(bins, "bins");
 		List<Expression> values = new ArrayList<Expression>();
 		Double end = null;
 		for (Bin bin : bins.bins) {
@@ -559,7 +667,7 @@ public final class Lpd2Checker {
 	}
 
 	/** @return a number for a message, without the digits that only rounding gives */
-	private static String number(double d) {
+	static String number(double d) {
 		String text = String.valueOf((float) d);
 		return text.endsWith(".0") ? text.substring(0, text.length() - 2) : text;
 	}
@@ -615,6 +723,7 @@ public final class Lpd2Checker {
 			if (item == null) {
 				unresolved(e, name, scope, true);
 			}
+			variable(e, name, item);
 			return item == null ? null : item.type;
 		}
 		if (e instanceof Application) {
@@ -634,6 +743,18 @@ public final class Lpd2Checker {
 			}
 		}
 		return ValueType.NUMBER;
+	}
+
+	/** Notes where a name is, if it is a variable. */
+	private void variable(Node at, String name, Item item) {
+		if (item != null && item.let == null) {
+			variablePlaces.put(placeOf(at), name);
+		}
+	}
+
+	/** @return where the name that the node starts with is in the text, without its back-quote */
+	private int placeOf(Node at) {
+		return source.charAt(at.start) == '`' ? at.start + 1 : at.start;
 	}
 
 	private Item use(String name, Scope scope) {
@@ -716,6 +837,7 @@ public final class Lpd2Checker {
 			}
 			return ValueType.NUMBER;
 		}
+		notBuilt.put(a, a.kind.word());
 		if (a.set.head == null) {
 			error(Code.NOT_A_NUMBER, a, "AggregateNeedsValue", a.kind.word());
 			return a.kind == Aggregate.MODE ? null : ValueType.NUMBER;
@@ -751,6 +873,7 @@ public final class Lpd2Checker {
 	private ValueType parent(Application a, Scope scope) {
 		List<Parent> parents = parents(a.name);
 		List<Item> written = new ArrayList<Item>();
+		parentPlaces.put(placeOf(a), a.name);
 		boolean known = true;
 		boolean names = true;
 		for (Argument arg : a.args) {
@@ -759,6 +882,7 @@ public final class Lpd2Checker {
 		for (int i = 0; names && i < a.args.size(); i++) {
 			String name = ((NameValue) a.args.get(i).value).name;
 			Item item = use(name, scope);
+			variable(a.args.get(i), name, item);
 			if (item == null || item.let != null) {
 				known = false;
 				wrongInstance(a.args.get(i), name, item, parents, scope);
@@ -768,13 +892,31 @@ public final class Lpd2Checker {
 		if (names && !known) {
 			return parents.get(0).type;
 		}
+		List<Parent> fitting = new ArrayList<Parent>();
+		List<Parent> same = new ArrayList<Parent>(); // written as the model writes it
 		for (Parent parent : parents) {
 			if (names && fits(a, written, parent.arguments)) {
-				return parent.type;
+				fitting.add(parent);
+				if (parent.arguments.equals(namesOf(a))) {
+					same.add(parent);
+				}
 			}
+		}
+		if (!fitting.isEmpty()) {
+			parentsOf.put(a, same.isEmpty() ? fitting : same);
+			return (same.isEmpty() ? fitting : same).get(0).type;
 		}
 		error(Code.WRONG_ARGUMENTS, a.start, a.end, "WrongParentArguments", null, text(a), forms(parents));
 		return parents.get(0).type;
+	}
+
+	/** @return the arguments of a parent, which are names */
+	static List<String> namesOf(Application a) {
+		List<String> names = new ArrayList<String>();
+		for (Argument arg : a.args) {
+			names.add(((NameValue) arg.value).name);
+		}
+		return names;
 	}
 
 	/**
@@ -830,6 +972,7 @@ public final class Lpd2Checker {
 	private void variables(List<Variable> variables, Scope inside) {
 		for (Variable variable : variables) {
 			ValueType type = model.variables.get(variable.name);
+			variablePlaces.put(placeOf(variable), variable.name);
 			if (variable.type != null) {
 				type = model.entityTypes.get(variable.type);
 				if (type == null) {
@@ -901,21 +1044,25 @@ public final class Lpd2Checker {
 		// a name compared with a parent is a state of that parent, whatever else has the same name
 		if (leftBare && !isValue(right, c.left)) {
 			Item item = use(((NameValue) c.left).name, scope);
+			variable(c.left, ((NameValue) c.left).name, item);
 			left = item == null ? null : item.type;
 			if (item != null && left == null) {
 				return;
 			}
 		} else if (leftBare) {
 			left = right;
+			literal(c.left, c.right);
 		}
 		if (rightBare && !isValue(leftBare ? null : left, c.right)) {
 			Item item = use(((NameValue) c.right).name, scope);
+			variable(c.right, ((NameValue) c.right).name, item);
 			right = item == null ? null : item.type;
 			if (item != null && right == null) {
 				return;
 			}
 		} else if (rightBare) {
 			right = left;
+			literal(c.right, c.left);
 		}
 		if (left == null && right == null) {
 			unresolved(c.left, ((NameValue) c.left).name, scope, false);
@@ -936,6 +1083,12 @@ public final class Lpd2Checker {
 		}
 	}
 
+	/** Notes a name that is a value of the other side. */
+	private void literal(Expression name, Expression otherSide) {
+		literals.add(name);
+		namedValues.add(new String[] { otherSide instanceof Application ? ((Application) otherSide).name : null, ((NameValue) name).name });
+	}
+
 	private static boolean isValue(ValueType type, Expression name) {
 		return type != null && type.values.contains(((NameValue) name).name);
 	}
@@ -943,10 +1096,16 @@ public final class Lpd2Checker {
 	/** Reads a name that is not a let or a variable as a value of the other side. @return the other side's type, or null after an error */
 	private ValueType literal(NameValue name, ValueType other, Expression otherSide, Scope scope) {
 		if (other.values.contains(name.name)) {
+			literal(name, otherSide);
 			return other;
 		}
 		if (other.isNumber() || !parents(name.name).isEmpty() || model.variables.containsKey(name.name)) {
 			unresolved(name, name.name, scope, true);
+		} else if (other.entity != null) {
+			if (missing(name, name.name, other, otherSide)) {
+				literal(name, otherSide);
+				return other;
+			}
 		} else {
 			String similar = null;
 			for (String value : other.values) {

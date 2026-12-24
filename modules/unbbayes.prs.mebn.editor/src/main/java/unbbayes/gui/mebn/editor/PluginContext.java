@@ -1,5 +1,6 @@
 package unbbayes.gui.mebn.editor;
 
+import java.awt.Point;
 import java.awt.datatransfer.DataFlavor;
 import java.awt.datatransfer.Transferable;
 import java.util.ArrayList;
@@ -40,6 +41,11 @@ final class PluginContext implements EditorContext {
 		void openTable(ResidentNode node);
 
 		void say(String text);
+
+		/** @return the middle of what the canvas shows, as a place in the model */
+		Point middle();
+
+		void note(String lead, String text);
 	}
 
 	private final EditorController controller;
@@ -113,6 +119,12 @@ final class PluginContext implements EditorContext {
 		host.changed(node);
 	}
 
+	@Override
+	public void addNode(Node node) throws MEBNException {
+		Point middle = host.middle();
+		addNode(node, middle.x, middle.y);
+	}
+
 	/** Tells a node which editor it is in, if it wants to know. */
 	static void setContext(Node node, EditorContext context) {
 		if (node instanceof EditorContextAware) {
@@ -144,6 +156,11 @@ final class PluginContext implements EditorContext {
 	@Override
 	public void say(String text) {
 		host.say(text);
+	}
+
+	@Override
+	public void showNote(String lead, String text) {
+		host.note(lead, text);
 	}
 
 	@Override

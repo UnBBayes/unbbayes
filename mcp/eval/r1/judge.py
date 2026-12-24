@@ -11,7 +11,7 @@ maker. The prompt is judge-prompt.md, whose hash results.py records.
   qualifies with at least SHARE of all cases right, and of each class in EACH. The cases, the prompt and this rule are committed before,
   and `check` runs once, with each label written to judge-check-rows.jsonl as it comes: it refuses a second run, and cases or a rule that differ from the commit. If the judge fails, the Research
   lead decides; the prompt isn't changed to fit.
-- `label` needs a passed check of the same model digest. It writes copies of the wrong lines with judge_class and judge_reason; the
+- `label` needs a passed check with the same model digest, prompt and settings. It writes copies of the wrong lines with judge_class and judge_reason; the
   results stay as they are. A line that has its copy is skipped, so a stopped run goes on.
 - One request per answer. A verdict that can't be read is recorded as such and gives no label: in the check it counts as wrong, and
   H4 counts it as not mapping (analysis_h4.NO_VERDICT).
@@ -130,6 +130,16 @@ def check(out, model, identity, commit, log=print):
 
 # ---------------------------------------------------------------- the labels
 
+def must_have_passed(passed, identity, settings):
+    """The judge that labels is the one that passed: the same model, prompt and settings. `passed` is its judge-check.json."""
+    if not passed["qualifies"]:
+        raise runner.Stop("this judge has not passed the check")
+    now = {"model_digest": identity["model_digest"], "judge_prompt_sha256": results.JUDGE_PROMPT_SHA256, "settings": settings}
+    changed = [k for k, v in now.items() if passed.get(k) != v]
+    if changed:
+        raise runner.Stop("the check was passed with another %s" % ", ".join(changed))
+
+
 def label(folder, items, model, identity, tasks=("T1", "T2"), log=print):
     """Labels the wrong lines of `folder`. `items` is {task: {item id: arms.Item}}. Returns how many were labelled now."""
     count = 0
@@ -179,8 +189,7 @@ def main():
         return 0 if check(args.out, model, identity, check_committed())["qualifies"] else 1
     with open(args.check) as f:
         passed = json.load(f)
-    if not passed["qualifies"] or passed["model_digest"] != identity["model_digest"]:
-        raise runner.Stop("this judge has not passed the check")
+    must_have_passed(passed, identity, model.settings())
     with runner.only_one(args.results):
         items = {t: {i.id: i for b in ((1, 2) if t == "T1" else (1,)) for i in runner.load_items(t, args.nets, b)} for t in ("T1", "T2")}
         label(args.results, items, model, identity)

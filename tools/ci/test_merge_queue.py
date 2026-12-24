@@ -130,7 +130,8 @@ class MainPushTest(unittest.TestCase):
         """A job that does not read compat's `build` output would still run on a push the queue already built."""
         heads = self.heads()
         self.assertEqual(set(self.LINUX) | set(self.MAC) | {"launchers", "select", "compat",
-                          "nightly-report", "coverage-map", "modules-own-core"}, set(heads))
+                          "nightly-report", "coverage-map", "modules-own-core", "save-core"}, set(heads))
+        self.assertNotIn("compat", heads["save-core"])   # also on such a push: it saves the new core for the shards (#3627)
         for name in ("nightly-report", "coverage-map", "modules-own-core"):    # only on the schedule
             self.assertIn("github.event_name == 'schedule'", heads[name], name)
         for name in self.LINUX:
