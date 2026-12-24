@@ -197,7 +197,7 @@ public final class BestPlan {
 		BestPlan plan = new BestPlan();
 		boolean open = false;
 		for (Node node : net.getNodes()) {
-			open |= node instanceof DecisionNode && !((DecisionNode) node).hasEvidence();
+			open |= node instanceof DecisionNode && !((DecisionNode) node).isMade();
 		}
 		if (open) {
 			new Solver(net, maxResults, plan).solve();
@@ -268,7 +268,7 @@ public final class BestPlan {
 			}
 			List<DecisionNode> open = new ArrayList<DecisionNode>();
 			for (DecisionNode decision : decisions) {
-				if (!decision.hasEvidence()) {
+				if (!decision.isMade()) {
 					open.add(decision);
 				}
 			}
@@ -433,7 +433,7 @@ public final class BestPlan {
 			while (!queue.isEmpty()) {
 				for (INode child : queue.remove(queue.size() - 1).getChildNodes()) {
 					Node node = (Node) child;
-					boolean made = node instanceof DecisionNode && ((DecisionNode) node).hasEvidence();
+					boolean made = node instanceof DecisionNode && ((DecisionNode) node).isMade();
 					if (!made && ret.add(node)) {
 						queue.add(node);
 					}
@@ -457,6 +457,9 @@ public final class BestPlan {
 
 		/** True for a decision that was made and a chance node with a state; false for "not this state" and a likelihood. */
 		private static boolean isObserved(Node node) {
+			if (node instanceof DecisionNode) {
+				return ((DecisionNode) node).isMade();
+			}
 			return node instanceof TreeVariable && ((TreeVariable) node).hasEvidence() && !((TreeVariable) node).isNegativeFinding()
 					&& ((TreeVariable) node).getVectorFinding() == null;
 		}
@@ -578,6 +581,9 @@ public final class BestPlan {
 				if (Double.isNaN(ret[i]) || Double.isInfinite(ret[i])) {
 					throw new IllegalStateException("The findings contradict each other");
 				}
+				if (node instanceof DecisionNode && !((DecisionNode) node).isOpen(i)) {
+					ret[i] = Double.NaN; // ruled out, so its 0 is no expected utility and it is never the best (#3675)
+				}
 			}
 			return ret;
 		}
@@ -597,7 +603,7 @@ public final class BestPlan {
 			double[] ret = results.get(0).utilities;
 			for (Result result : results) {
 				for (int i = 0; i < ret.length; i++) {
-					if (!bestOptions.areEqual(result.utilities[i], ret[i])) {
+					if (!Double.isNaN(ret[i]) && !bestOptions.areEqual(result.utilities[i], ret[i])) {
 						return null;
 					}
 				}

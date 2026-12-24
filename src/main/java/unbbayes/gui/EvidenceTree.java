@@ -597,8 +597,8 @@ public class EvidenceTree extends JTree {
 		choices = new HashMap<Node, Integer>();
 		if (shown) {
 			for (Node node : net.getNodes()) {
-				if (node instanceof DecisionNode && ((DecisionNode) node).hasEvidence() && !((DecisionNode) node).isNegativeFinding()) {
-					choices.put(node, ((DecisionNode) node).getEvidence());
+				if (node instanceof DecisionNode && ((DecisionNode) node).isMade()) {
+					choices.put(node, ((DecisionNode) node).getChoice());
 				}
 			}
 		}

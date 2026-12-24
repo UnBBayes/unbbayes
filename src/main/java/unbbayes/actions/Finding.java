@@ -14,6 +14,7 @@ import org.json.JSONObject;
 
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.TreeVariable;
+import unbbayes.prs.id.DecisionNode;
 import unbbayes.prs.id.UtilityNode;
 
 /**
@@ -324,6 +325,11 @@ public final class Finding {
 		if (bins != null && !bins.equals(NetworkSession.states(node))) {
 			throw new ActionException(ActionException.INVALID_EVIDENCE, "the bins of " + node.getName()
 					+ " have moved since: they were " + bins + " and are " + NetworkSession.states(node));
+		}
+		if (node instanceof DecisionNode && kind != Kind.STATE && kind != Kind.NOT_STATE) {
+			throw new ActionException(ActionException.INVALID_EVIDENCE,
+					"the decision " + node.getName() + " can't have a likelihood or soft evidence",
+					"Choose one of its options, or rule one out with {\"not\": option}: " + NetworkSession.states(node) + ".");
 		}
 		if (kind == Kind.CONDITIONAL) {
 			if (given.contains(node.getName())) {

@@ -22,6 +22,7 @@ import unbbayes.draw.CanvasPalette;
 import unbbayes.draw.NodeStyle;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.TreeVariable;
+import unbbayes.prs.id.DecisionNode;
 
 /**
  * Draws the rows of the {@link EvidenceTree} (the list of nodes and their marginals left of
@@ -200,8 +201,8 @@ public class EvidenceTreeCellRenderer extends DefaultTreeCellRenderer {
 			int index = parent.getIndex(treeNode);
 			// as on the cards: the state of a hard finding; a negative finding ("not this
 			// state") shows 0 there and is not highlighted
-			r.observed = variable.hasEvidence() && !variable.hasLikelihood() && index == variable.getEvidence()
-					&& !(r.probability == 0);
+			r.observed = node instanceof DecisionNode ? index == ((DecisionNode) node).getChoice()
+					: variable.hasEvidence() && !variable.hasLikelihood() && index == variable.getEvidence() && !(r.probability == 0);
 			if (evidenceTree != null && index < node.getStatesSize() && r.value.equals(evidenceTree.withoutNumber(node, index))) {
 				r.noNumber = evidenceTree.noNumberTooltip(node, index);
 			}

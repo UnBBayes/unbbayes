@@ -180,11 +180,10 @@ public class Clique implements IRandomVariable, java.io.Serializable, Cloneable 
 			for (int i = 0; i < sum.tableSize(); i++) {
 				mean += sum.getValue(i);
 			}
-		} else if (((DecisionNode) nodes.get(0)).hasEvidence()) {
-			mean = sum.getValue(((DecisionNode) nodes.get(0)).getEvidence());
 		} else {
+			DecisionNode decision = (DecisionNode) nodes.get(0);
 			for (int i = 0; i < sum.tableSize(); i++) {
-				mean += sum.getValue(i) / sum.tableSize();
+				mean += decision.isOpen(i) ? sum.getValue(i) / decision.countOpenOptions() : 0;
 			}
 		}
 		for (int i = potentialTable.tableSize() - 1; mean != 0 && i >= 0; i--) {
@@ -230,15 +229,11 @@ public class Clique implements IRandomVariable, java.io.Serializable, Cloneable 
 
 		DecisionNode node = (DecisionNode) decisoes.get(control);
 
-		if (node.hasEvidence()) {
-			coord[index[control]] = node.getEvidence();
-			normalizeID(control + 1, decisoes, fixo, index, coord, acc);
-			return;
-		}
-
 		for (int i = 0; i < node.getStatesSize(); i++) {
-			coord[index[control]] = i;
-			normalizeID(control + 1, decisoes, fixo, index, coord, acc);
+			if (node.isOpen(i)) {
+				coord[index[control]] = i;
+				normalizeID(control + 1, decisoes, fixo, index, coord, acc);
+			}
 		}
 	}
 

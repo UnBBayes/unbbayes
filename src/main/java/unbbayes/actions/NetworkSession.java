@@ -1529,8 +1529,12 @@ public class NetworkSession {
 	public String probabilityOfEvidenceNote(Map<String, Finding> findings) {
 		List<String> undecided = new ArrayList<String>();
 		for (Node node : network.getNodes()) {
-			if (node instanceof DecisionNode && !findings.containsKey(node.getName())) {
-				undecided.add(node.getName());
+			if (node instanceof DecisionNode) {
+				Finding finding = findings.get(node.getName());
+				boolean leavesOne = finding != null && (finding.getKind() != Finding.Kind.NOT_STATE || node.getStatesSize() <= 2);
+				if (!leavesOne) {
+					undecided.add(node.getName());
+				}
 			}
 		}
 		if (undecided.isEmpty()) {

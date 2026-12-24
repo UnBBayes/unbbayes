@@ -93,7 +93,7 @@ public class JunctionTreeID extends JunctionTree implements java.io.Serializable
 
 	private boolean isAnOpenDecisionBeforeFindings() {
 		return getCliques().stream().flatMap(clique -> clique.getNodesList().stream()).distinct().anyMatch(node -> node instanceof DecisionNode
-				&& !((DecisionNode) node).hasEvidence() && !MissingUtilities.findingsBelow((DecisionNode) node).isEmpty());
+				&& !((DecisionNode) node).isMade() && !MissingUtilities.findingsBelow((DecisionNode) node).isEmpty());
 	}
 
 	@Override
