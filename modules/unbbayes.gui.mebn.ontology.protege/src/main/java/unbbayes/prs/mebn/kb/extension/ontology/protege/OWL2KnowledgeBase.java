@@ -1707,13 +1707,8 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 	 */
 	protected Collection<OWLIndividual> getOWLIndividuals(String expression, OWLReasoner reasoner, OWLOntology rootOntology) {
 		OWLClassExpression parsed = this.parseExpression(expression);
-		// the shapes that name an individual are answered by cheap lookups, without a reasoning task per
-		// individual (#2617); the others, and any doubt, go to the reasoner as before
-		Collection<OWLIndividual> cheap = (Collection)CheapInstanceRetrieval.instances(parsed, reasoner);
-		if (cheap != null) {
-			return cheap;
-		}
-		return (Collection)reasoner.getInstances(parsed, false).getFlattened();
+		// most questions are answered without a reasoning task per individual (#2617, #3628)
+		return (Collection)CheapInstanceRetrieval.allInstances(parsed, reasoner);
 	}
 
 	/**
