@@ -3,6 +3,7 @@ package unbbayes.prs.bn.numeric;
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
@@ -290,15 +291,23 @@ public class NumericSummaryTest {
 		assertTrue(Arrays.toString(wide), wide != null && wide[1] == Double.POSITIVE_INFINITY);
 	}
 
-	/** A bin of one whole number can't be made smaller. */
+	/** A bin of one whole number can't be made smaller. The other bin has nine, so the child does use the value. */
 	@Test
 	public void aSingleWholeNumberIsNeverWide() {
-		ProbabilisticNode die = number("Die", NumericType.whole(1, 6), "uniform(1, 6)", Collections.<Double>emptyList(), 6);
-		ProbabilisticNode loud = child("Loud", "bernoulli(logistic(20 * Die - 110))", die);
+		ProbabilisticNode count = number("Count", NumericType.whole(0, 9), "uniform(0, 9)", Arrays.asList(9.0), 2);
+		ProbabilisticNode loud = child("Loud", "bernoulli(logistic(20 * Count - 170))", count);
 		NumericTables.compute(network);
-		NumericSummary summary = summary(die, NOTHING, loud, 0);
-		assertTrue(summary.chanceFrom(6) > 0.99);
+		NumericSummary summary = summary(count, NOTHING, loud, 0);
+		assertTrue(summary.chanceFrom(9) > 0.99);
 		assertNull(summary.getWideStep());
+		assertNotNull("the bin of nine numbers", summary(count, NOTHING, loud, 1).getWideStep());
+	}
+
+	@Test
+	public void allCasesAreTheRange() {
+		ProbabilisticNode x = number("X", NumericType.real(0, 10), "uniform(2, 8)", Collections.<Double>emptyList(), 4);
+		NumericTables.compute(network);
+		assertArrayEquals(new double[] { 0, 10 }, values(summary(x, NOTHING).between(1)), 0);
 	}
 
 	/** The Research lead's example: 95 in 100 cases are in one group, and 9 of 10 cases end just where hardly any value is. */

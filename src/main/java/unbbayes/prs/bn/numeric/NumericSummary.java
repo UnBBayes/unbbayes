@@ -188,7 +188,7 @@ public final class NumericSummary {
 	}
 
 	/**
-	 * @param share for example 0.9, for where 9 of 10 cases are
+	 * @param share for example 0.9, for where 9 of 10 cases are; with 1, the ends are those of the first and last bin that is possible
 	 * @return the lower and the upper end; the same probability is left out on each side. For whole numbers, the smallest ones with
 	 *         at least that much probability up to them. Null if nothing is known inside a bin: see {@link #isKnownInside()}
 	 */
