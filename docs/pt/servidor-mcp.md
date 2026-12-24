@@ -315,6 +315,20 @@ endereço do túnel terminado em `/mcp` e o token. Antes disso:
 | `--no-auth` | desligado | sem token; só permitido com um endereço de loopback. Nunca use com um túnel: o túnel encaminha para `127.0.0.1`, e qualquer pessoa com o endereço dele poderia usar o servidor |
 | `--allow-origin ORIGEM` | só origens de loopback | uma origem de navegador a aceitar (repetível); as outras recebem 403 |
 
+## Aprender com dados
+
+`load_data`, `learn_network` e `fit_cpts` precisam do plug-in UnBBayes Learning. O servidor as oferece quando o jar dele está no
+class path. Sem ele, elas não aparecem na lista de ferramentas, e as instruções do servidor dizem o motivo ao assistente. Os
+arquivos da 1.4.0 já trazem o jar. Para acrescentá-lo você mesmo, pegue `unbbayes.learning-1.17.0-dist.zip` na
+[página da versão](https://github.com/UnBBayes/unbbayes/releases/tag/learning-v1.17.0), ponha o
+`unbbayes.learning-1.17.0.jar` dele ao lado do `unbbayes-mcp.jar` e inicie o servidor assim (no Windows, `;` no lugar de `:`):
+
+```sh
+java -Djava.awt.headless=true -cp unbbayes-mcp.jar:unbbayes.learning-1.17.0.jar unbbayes.mcp.McpMain --root /path/to/networks
+```
+
+O [passo 11 do tutorial](tutorial-mcp.md#11-aprenda-com-dados) tem um exemplo.
+
 ## Se não funcionar
 
 - **O aplicativo diz que o servidor não iniciou.** Rode o mesmo comando (o lançador com

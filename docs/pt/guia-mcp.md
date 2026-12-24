@@ -103,6 +103,19 @@ Exemplo: *"Por que um raio X positivo pesa tanto para o câncer de pulmão?"* `e
 `{"target": "L", "state": "yes", "evidence": {"X": "yes", "S": "yes"}}`: "P(L = yes | S = yes, X = yes) = 0.645991
 (prior 0.055). Biggest mover: X = yes (without it 0.1, difference 0.545991), via X <- E <- L."
 
+## Aprender com dados
+
+A partir do MCP 1.4.0, com o UnBBayes Learning instalado ao lado do servidor ([tutorial, passo 11](tutorial-mcp.md#11-aprenda-com-dados)).
+
+| Ferramenta | O que faz |
+|---|---|
+| `load_data` | guarda um conjunto de dados com a rede aberta, de linhas na chamada ou de um arquivo na pasta de redes (um `.csv` com os nomes das colunas na primeira linha, ou o formato de texto de aprendizado do UnBBayes) |
+| `learn_network` | aprende os arcos e as tabelas com os dados e abre o resultado no lugar da rede atual; `order`, `required_arcs` e `forbidden_arcs` dizem o que você já sabe |
+| `fit_cpts` | mantém os arcos e aprende só as tabelas, também quando faltam valores; um `undo` desfaz |
+
+O `prior_weight` do `fit_cpts` diz quantos casos valem as tabelas atuais. O padrão é 0: os dados decidem. Um peso alto num
+modelo errado piora os números, então só o aumente para tabelas em que você confia.
+
 ## Raciocinar sobre a estrutura e sobre decisões
 
 | Ferramenta | O que faz |

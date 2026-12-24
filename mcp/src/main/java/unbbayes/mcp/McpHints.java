@@ -45,6 +45,11 @@ public final class McpHints {
 		put("suggest_cpt", "Use to check proposed probabilities before writing them, or to offer numbers to the user first.");
 		put("set_cpt_noisy_or", "Use for a yes/no effect with several independent causes: one number per cause plus a leak.");
 		put("set_cpt_from_counts", "Use when the numbers come from data counts, such as a SQL GROUP BY.");
+		// learn from data; served only with the Learning plug-in (#736)
+		put("load_data", "Use when the user has data (a CSV file, or rows) to learn a network or its probabilities from.");
+		put("learn_network", "Use when the user has data but no network: finds which variables depend on which, and the probabilities.");
+		put("fit_cpts", "Use to learn the numbers of the network you have from data. A high prior_weight on a wrong model makes the"
+				+ " numbers worse: leave it at 0 unless the user trusts the current tables.");
 		// ask
 		put("compile", "Use after building or changing a network, before querying (query also does it when needed).");
 		put("set_evidence", "Use when the user reports a finding: a positive test, a symptom, an observation.");

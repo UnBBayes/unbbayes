@@ -270,6 +270,14 @@ public class LearningLimitsTest {
 		assertTrue(tools.awaitAbandoned(TimeUnit.SECONDS.toMillis(WAIT_SECONDS)));
 	}
 
+	/** With a learner the instructions say how to use it, except with --read-only, which hides its tools. */
+	@Test
+	public void testInstructionsSayWhetherTheServerCanLearn() throws Exception {
+		assertEquals(McpServer.INSTRUCTIONS + McpTools.LEARNING_INSTALLED, tools(config()).instructions());
+		assertEquals(McpServer.INSTRUCTIONS, tools(config("--read-only")).instructions());
+		assertEquals(McpServer.INSTRUCTIONS + McpTools.LEARNING_MISSING, new McpTools(config()).instructions());
+	}
+
 	// ------------------------------------------------------------------------------------
 	// the size of the data
 
