@@ -142,8 +142,8 @@ parallel; Ollama runs one model at a time.
   analyses refuse a model until every primary arm has a line for every run of the schedule.
   `r1/analysis_h1.py` and `r1/analysis_h2.py` are the analyses of H1 and H2, one model at a time. `r1/power.py` simulates studies, to show how
   often each test finds an effect that is there; no model runs.
-  `r1/analysis_h5.py` counts, for one model, which of T3's four published networks it recalls exactly, original against renamed twin.
-  It has no test: four networks are too few.
+  `r1/analysis_h5.py` names, for one model, which of T3's four published networks it recalls exactly, as originals and as twins with
+  other names. It is no test, because four networks are too few, and what it may say was fixed before any run.
   A paid model needs `--paid-approval`, `--price` and `--max-dollars`; `costs.jsonl` in the results folder has what each reply
   cost, and `run` stops before a request that could pass the amount. The amount is per results folder, so use one folder per approval.
   `plan --price ... --like RESULTS` estimates the dollars first.
