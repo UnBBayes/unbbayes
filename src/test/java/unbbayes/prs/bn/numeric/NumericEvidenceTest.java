@@ -130,7 +130,7 @@ public class NumericEvidenceTest {
 		algorithm.run();
 		evidence.enter();
 		algorithm.propagate();
-		JunctionTreeAlgorithm.checkEvidence(algorithm);
+		evidence.check(algorithm);
 		return new Asked(evidence, algorithm);
 	}
 
@@ -159,7 +159,7 @@ public class NumericEvidenceTest {
 			}
 		}
 		algorithm.propagate();
-		JunctionTreeAlgorithm.checkEvidence(algorithm);
+		evidence.check(algorithm);
 		return new Asked(evidence, algorithm);
 	}
 
@@ -653,5 +653,115 @@ public class NumericEvidenceTest {
 		assertEquals(-50 * expected, ((DecisionNode) evidence.copyOf(heater)).getMarginalAt(0), 1e-4);
 		assertEquals(before, content());
 		assertArrayEquals(new double[] { 1 }, new double[] { Arrays.stream(evidence.beliefs(heat)).sum() }, 0);
+	}
+
+	private DecisionNode on;
+	private ProbabilisticNode broken;
+
+	/** What the options of the decision are worth, or null if that is too improbable to compute. */
+	private double[] utilities(Map<ProbabilisticNode, NumericFinding> findings, int decided) {
+		NumericEvidence evidence = NumericEvidence.of(network, findings);
+		JunctionTreeAlgorithm algorithm = new JunctionTreeAlgorithm(evidence.getNetwork());
+		algorithm.run();
+		evidence.enter();
+		DecisionNode decision = (DecisionNode) evidence.copyOf(on);
+		if (decided >= 0) {
+			decision.addFinding(decided);
+		}
+		algorithm.propagate();
+		try {
+			evidence.check(algorithm);
+		} catch (ImpossibleEvidenceException e) {
+			assertTrue(e.getMessage(), e.isTooImprobable());
+			return null;
+		}
+		return new double[] { decision.getMarginalAt(0), decision.getMarginalAt(1) };
+	}
+
+	private void heater() {
+		on = add(new DecisionNode(), "On", YES_NO);
+		broken = written("Broken", YES_NO, new float[] { 0.2f, 0.8f });
+		heat = number("Heat", "case { On = true and Broken = false -> normal(60, 2); else -> normal(20, 2) }", 6, on, broken);
+		UtilityNode value = add(new UtilityNode(), "Value", Collections.<String>emptyList(), broken);
+		set(value.getProbabilityFunction(), -50f, -10f);
+	}
+
+	/**
+	 * An observed value can be possible under one option only, for a float. The other option's utility would read 0, and look like
+	 * the best one. There is a message then, but not if the decision is made (#3467).
+	 */
+	@Test
+	public void anOptionOfAnOpenDecisionThatIsLost() {
+		heater();
+		NumericTables.compute(network);
+		for (double value : new double[] { 15, 20, 30, 35, 38 }) {
+			double[] utilities = utilities(Collections.singletonMap(heat, NumericFinding.value(value)), -1);
+			double sick = posterior(0.2, density(value, 20, 2), density(value, 60, 2));
+			if (utilities != null) {
+				assertEquals("on at " + value, -50 * sick - 10 * (1 - sick), utilities[0], 1e-4);
+				assertEquals("off at " + value, -18, utilities[1], 1e-4);
+			}
+			assertEquals("an answer at " + value, value < 40, utilities != null);
+		}
+		for (double value : new double[] { 48, 50, 55, 60, 100 }) {
+			Map<ProbabilisticNode, NumericFinding> findings = Collections.singletonMap(heat, NumericFinding.value(value));
+			assertEquals("at " + value, null, utilities(findings, -1));
+			assertEquals("switched on, at " + value, -10, utilities(findings, 0)[0], 1e-4);
+		}
+		assertEquals(null, utilities(Collections.singletonMap(heat, NumericFinding.range(58, 61)), -1));
+	}
+
+	/** Two readings that disagree if it is switched on, whether it is broken or not. */
+	@Test
+	public void readingsThatDisagreeUnderOneOption() {
+		on = add(new DecisionNode(), "On", YES_NO);
+		broken = written("Broken", YES_NO, new float[] { 0.5f, 0.5f });
+		UtilityNode value = add(new UtilityNode(), "Value", Collections.<String>emptyList(), broken, on);
+		set(value.getProbabilityFunction(), 90f, 0f, 90f, 0f);
+		ProbabilisticNode a = number("A", "normal(0, 1)", 4, on, broken);
+		ProbabilisticNode b = number("B", "normal(0, 1)", 4, on, broken);
+		for (double far : new double[] { 3, 8, 14, 20, 100 }) {
+			a.setNumericPart(real("case { On = true and Broken = false -> normal(" + far + ", 1); else -> normal(0, 1) }", NONE, 4, on, broken));
+			b.setNumericPart(real("case { On = true and Broken = true -> normal(" + far + ", 1); else -> normal(0, 1) }", NONE, 4, on, broken));
+			NumericTables.compute(network);
+			Map<ProbabilisticNode, NumericFinding> findings = new LinkedHashMap<ProbabilisticNode, NumericFinding>();
+			findings.put(a, NumericFinding.value(0));
+			findings.put(b, NumericFinding.value(0));
+			double[] utilities = utilities(findings, -1);
+			assertEquals("an answer at " + far, far < 9, utilities != null);
+			if (utilities != null) {
+				assertArrayEquals("at " + far, new double[] { 45, 45 }, utilities, 1e-4);
+			}
+		}
+	}
+
+	/** An option under which the value can't be is not a lost one. */
+	@Test
+	public void anImpossibleOptionIsNoReasonToRefuse() {
+		on = add(new DecisionNode(), "On", YES_NO);
+		broken = written("Broken", YES_NO, new float[] { 0.2f, 0.8f });
+		heat = number("Heat", "case { On = true -> uniform(50, 70); Broken = true -> uniform(0, 30); else -> uniform(10, 30) }", 6, on,
+				broken);
+		UtilityNode value = add(new UtilityNode(), "Value", Collections.<String>emptyList(), broken);
+		set(value.getProbabilityFunction(), -50f, -10f);
+		NumericTables.compute(network);
+		double[] utilities = utilities(Collections.singletonMap(heat, NumericFinding.value(15)), -1);
+		double sick = posterior(0.2, 1 / 30.0, 1 / 20.0);
+		assertEquals(-50 * sick - 10 * (1 - sick), utilities[1], 1e-4);
+	}
+
+	/** What will be known when the decision is made counts too: an option can be lost for one outcome of it only. */
+	@Test
+	public void anOptionThatIsLostForOneOutcome() {
+		ProbabilisticNode test = written("Test", YES_NO, new float[] { 0.5f, 0.5f });
+		on = add(new DecisionNode(), "On", YES_NO, test);
+		broken = written("Broken", YES_NO, new float[] { 0.2f, 0.8f });
+		heat = number("Heat", "case { On = true and Test = true -> normal(60, 2); else -> normal(20, 2) }", 6, on, test);
+		UtilityNode value = add(new UtilityNode(), "Value", Collections.<String>emptyList(), broken, on);
+		set(value.getProbabilityFunction(), -50f, -10f, -20f, -5f);
+		NumericTables.compute(network);
+		assertEquals(null, utilities(Collections.singletonMap(heat, NumericFinding.value(20)), -1));
+		assertEquals(null, utilities(Collections.singletonMap(heat, NumericFinding.value(60)), -1));
+		assertTrue(utilities(Collections.singletonMap(heat, NumericFinding.value(25)), 1) != null);
 	}
 }

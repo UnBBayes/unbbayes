@@ -195,6 +195,10 @@ engine tracks the **total weight** left after scaling:
 - **No answer, with a message:** in a network with decisions, or without enough memory for the second pass, such findings are
   "too improbable to compute with". That is a different message from impossible evidence, where a density really is 0.
   Zeros are never shown.
+- **An open decision needs more than the total.** A value can be ordinary under one option and very improbable under another. The
+  second option's numbers are then lost, and its expected utility would read 0. So the findings are checked under each option,
+  together with what is known when the decision is made. Below 1e-20 under any of them, there is the message. A decision that is
+  made isn't refused because of the other options, and an option under which the findings are impossible doesn't count.
 
 **The stored tables are never touched.** The scaled densities, and the children's rows at `x0`, belong to the query.
 Clearing the evidence gives the original tables back, and a file saved while evidence is set holds the original tables.

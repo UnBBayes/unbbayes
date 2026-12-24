@@ -28,7 +28,7 @@ import unbbayes.prs.id.UtilityNode;
  * </ul>
  * To use it: make it, compile {@link #getNetwork()}, call {@link #enter()}, enter other findings on the nodes of
  * {@link #copyOf(Node)}, propagate, call
- * {@link JunctionTreeAlgorithm#checkEvidence}, and read {@link #beliefs(Node)}.
+ * {@link #check(JunctionTreeAlgorithm)}, and read {@link #beliefs(Node)}.
  */
 public final class NumericEvidence {
 
@@ -170,6 +170,19 @@ public final class NumericEvidence {
 				variable.addLikeliHood(inside);
 			}
 		});
+	}
+
+	/**
+	 * Call it after the propagation, and before reading an answer.
+	 * @throws ImpossibleEvidenceException if there is no answer: the findings can't all be true, or they are too improbable. With an
+	 *             open decision, it is enough that they are so under one of its options: its expected utility would read 0
+	 */
+	public void check(JunctionTreeAlgorithm algorithm) {
+		JunctionTreeAlgorithm.checkEvidence(algorithm);
+		if (OptionWeights.areLost(copy, tables.getLogTables())) {
+			throw new ImpossibleEvidenceException("These findings are too improbable to compute expected utilities with, at least under one"
+					+ " option of a decision. Make the decision first, or remove a finding.", true);
+		}
 	}
 
 	/**
