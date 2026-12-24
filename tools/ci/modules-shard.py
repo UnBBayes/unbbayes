@@ -13,6 +13,8 @@
     tools/ci/modules-shard.py <shard> --tested LIST the same without INSTALL_ONLY, for the shard's test command
     tools/ci/modules-shard.py <shard> --whole LIST  in a shard with a `-Dtest` value, the modules it must not apply to: they
                                                     need a second test command, or none of their tests would run
+    tools/ci/modules-shard.py <shard> --beside LIST the module that gets a test command of its own beside --tested, or
+                                                    nothing (BESIDE)
 
 LIST is the `module_list` output of select_jobs.py: a JSON array of folders such as
 "modules/unbbayes.prs.sbn/cli". A list that is missing, empty or not valid JSON means "everything" (fail safe),
@@ -111,6 +113,15 @@ ARGS = {
 INSTALL_ONLY = ['unbbayes.gui.mebn.ontology.protege/protege-libs']
 
 
+# A module that most others of its shard need. In one Maven command they start only after its tests, although they need only its
+# jar, which the step before the tests installs: the new MEBN editor waited 134 to 223 s for unbbayes.prs.mebn's tests (14 runs,
+# 2026-12-24, #3628). So it gets a Maven command of its own, and the other modules run beside it in a second one. Each of the two
+# tests one module at a time, so no more tests run at once than with `-T 2`, which the workflow leaves out then.
+BESIDE = {
+    'rest': 'unbbayes.prs.mebn',
+}
+
+
 def test_filter(shard):
     """The shard's surefire `-Dtest` value: its own classes, `!` the others' for the catch-all, '' if unsplit."""
     for parts in SPLIT.values():
@@ -165,13 +176,21 @@ def whole_modules(shard, chosen):
     return [m for m in chosen if m not in SPLIT] if test_filter(shard) else []
 
 
+def beside_modules(shard, chosen):
+    """The shard's BESIDE module as a list, if ``chosen`` has it and another module to test beside it; else empty."""
+    first = BESIDE.get(shard)
+    others = [m for m in chosen if m != first and m not in INSTALL_ONLY]
+    return [first] if first in chosen and others else []
+
+
 def tested_modules(chosen, shard=None):
     """``chosen`` without the INSTALL_ONLY modules; ``chosen`` itself if nothing else is in it (`mvn -pl ''` fails).
 
-    With ``shard``, also without its whole_modules(); then it can be empty, and the workflow skips that command.
+    With ``shard``, also without its whole_modules() and its beside_modules(); then it can be empty, and the workflow skips
+    that command.
     """
-    whole = whole_modules(shard, chosen) if shard else []
-    chosen = [m for m in chosen if m not in whole]
+    others = whole_modules(shard, chosen) + beside_modules(shard, chosen) if shard else []
+    chosen = [m for m in chosen if m not in others]
     return [m for m in chosen if m not in INSTALL_ONLY] or list(chosen)
 
 
@@ -224,6 +243,9 @@ def shard_modules(shard, modules):
 def check(modules, root=None):
     """Every module in exactly one shard, or split by test class (no coverage lost, none tested twice)."""
     check_split(modules, root)
+    for shard, module in BESIDE.items():
+        if module not in shard_modules(shard, modules):
+            raise SystemExit('shard %s does not hold %s, its module of BESIDE' % (shard, module))
     seen = []
     for shard in SHARDS:
         # a split module counts once, in its catch-all shard
@@ -251,12 +273,13 @@ def main(argv):
         routed = route(argv[2], argv[3].strip().lower() in ('1', 'true', 'on', 'yes'), argv[4] if len(argv) > 4 else None)
         print(json.dumps(routed[argv[5]] if len(argv) > 5 and argv[5] in routed else routed))
         return
-    if len(argv) == 4 and argv[2] in ('--only', '--tested', '--whole'):
+    if len(argv) == 4 and argv[2] in ('--only', '--tested', '--whole', '--beside'):
         modules = all_modules()
         keep = set(affected_modules(modules, argv[3]))
         chosen = [m for m in shard_modules(argv[1], modules) if m in keep]
         print(','.join({'--only': lambda: chosen, '--tested': lambda: tested_modules(chosen, argv[1]),
-                        '--whole': lambda: whole_modules(argv[1], chosen)}[argv[2]]()))
+                        '--whole': lambda: whole_modules(argv[1], chosen),
+                        '--beside': lambda: beside_modules(argv[1], chosen)}[argv[2]]()))
         return
     if len(argv) != 2:
         raise SystemExit(__doc__)

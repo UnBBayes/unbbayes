@@ -164,7 +164,8 @@ class ShardTest(unittest.TestCase):
         for name in shard.SHARDS:
             chosen = shard.shard_modules(name, modules)
             tested, whole = shard.tested_modules(chosen, name), shard.whole_modules(name, chosen)
-            self.assertEqual(sorted(m for m in chosen if m not in shard.INSTALL_ONLY), sorted(tested + whole), name)
+            beside = shard.beside_modules(name, chosen)
+            self.assertEqual(sorted(m for m in chosen if m not in shard.INSTALL_ONLY), sorted(tested + whole + beside), name)
             if shard.test_filter(name):
                 self.assertEqual([], [m for m in tested if m not in shard.SPLIT], name)
             else:
@@ -193,6 +194,38 @@ class ShardTest(unittest.TestCase):
                     env = dict(os.environ, PATH=d + os.pathsep + os.environ['PATH'], LOG=str(log), TESTED=tested, WHOLE=whole, FAILS=fails)
                     done = subprocess.run(['bash', '-e', '-c', body], env=env, stderr=subprocess.DEVNULL)
                     self.assertEqual((rc, ran), (done.returncode, log.read_text()), (tested, whole, fails))
+
+    def test_mebn_is_tested_beside_the_modules_that_need_its_jar(self):
+        """#3628: in one Maven command the new editor's tests waited for all of MEBN's."""
+        import os, subprocess
+        mebn, editor = 'unbbayes.prs.mebn', 'unbbayes.prs.mebn.editor'
+        rest = shard.shard_modules('rest', shard.all_modules())
+        self.assertEqual([mebn], shard.beside_modules('rest', rest))
+        self.assertNotIn(mebn, shard.tested_modules(rest, 'rest'))
+        # alone, either is the only command's module: nothing to run beside it
+        for one in (mebn, editor):
+            self.assertEqual(([], [one]), (shard.beside_modules('rest', [one]), shard.tested_modules([one], 'rest')))
+        self.assertEqual([], shard.beside_modules('protege', [mebn, editor]))
+        # the hosted shard's step: both commands run, without -T 2, and a failure of either fails the job
+        yml = (HERE.parents[1] / '.github' / 'workflows' / 'build.yml').read_text(encoding='utf-8')
+        self.assertIn("beside=$(python3 tools/ci/modules-shard.py '${{ matrix.shard }}' --beside \"$MODULE_LIST\")", yml)
+        step = next(s for s in yml.split('\n      - name: ') if s.startswith("Test the shard's modules\n") and 'BESIDE' in s)
+        body = step.split('\n        run: |\n', 1)[1].split('\n\n', 1)[0].replace('${{ steps.pick.outputs.tested }}', 'T')
+        # the module beside is the slower one: the step has to wait for it
+        mvn = ('case "$*" in *"-T 2"*) printf 2 >> "$LOG";; esac; while [ "$1" != -pl ]; do shift; done; [ "$2" = B ] && sleep 0.3; '
+               'printf %s "$2" >> "$LOG"; [ "$2" != "$FAILS" ]')
+        for beside, fails, rc, ran in (('B', '', 0, 'TB'), ('B', 'B', 1, 'TB'), ('B', 'T', 1, 'TB'), ('', '', 0, '2T')):
+            with tempfile.TemporaryDirectory() as d:
+                for tool, text in (('mvn', mvn), ('xvfb-run', 'while [ "$1" != mvn ]; do shift; done; exec "$@"')):
+                    f = Path(d) / tool
+                    f.write_text('#!/bin/sh\n' + text + '\n')
+                    f.chmod(0o755)
+                log = Path(d) / 'log'
+                log.write_text('')
+                env = dict(os.environ, PATH=d + os.pathsep + os.environ['PATH'], LOG=str(log), TESTED='T', WHOLE='', BESIDE=beside,
+                           SHARD_ARGS='-T 2', FAILS=fails)
+                done = subprocess.run(['bash', '-e', '-c', body], env=env, stderr=subprocess.DEVNULL)
+                self.assertEqual((rc, ran), (done.returncode, log.read_text()), (beside, fails))
 
     def test_the_shards_that_may_run_on_the_mac_need_no_display(self):
         """The Mac has none, and a test that asks for one is skipped there without a word (#2617)."""
@@ -225,8 +258,9 @@ class ShardTest(unittest.TestCase):
 
         def out(*args):
             return subprocess.check_output([sys.executable, str(HERE / 'modules-shard.py'), *args], text=True).strip()
-        self.assertEqual([m for m in out('rest', '--only', '').split(',') if m not in shard.INSTALL_ONLY],
+        self.assertEqual([m for m in out('rest', '--only', '').split(',') if m not in shard.INSTALL_ONLY + ['unbbayes.prs.mebn']],
                          out('rest', '--tested', '').split(','))
+        self.assertEqual('unbbayes.prs.mebn', out('rest', '--beside', ''))
         self.assertEqual(out('markov-sbn', '--only', ''), out('markov-sbn', '--tested', ''))
 
     def test_the_shard_list_as_json_is_every_shard(self):

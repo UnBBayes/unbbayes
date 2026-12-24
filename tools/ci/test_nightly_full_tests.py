@@ -28,7 +28,8 @@ class NightlyFullTestsTest(unittest.TestCase):
         for step in steps:
             self.assertIn(NIGHTLY, step)
             commands = [line for line in step.split("\n") if "mvn -B -fae" in line]
-            self.assertEqual(2, len(commands), "with the shard's -Dtest, and without it")
+            # the hosted step has a third: the module that is tested beside the others (#3628)
+            self.assertEqual(3 if "$BESIDE" in step else 2, len(commands), "with the shard's -Dtest, and without it")
             for run in commands:
                 self.assertIn("$NIGHTLY_ARGS test", run, "the flag must reach Maven, before the goal")
 

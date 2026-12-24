@@ -744,6 +744,7 @@ jobs:
           # the same without the modules that only install jars, which would hold up the other test thread (INSTALL_ONLY)
           echo "tested=$(python3 tools/ci/modules-shard.py '${{ matrix.shard }}' --tested "$MODULE_LIST")" >> "$GITHUB_OUTPUT"
           echo "whole=$(python3 tools/ci/modules-shard.py '${{ matrix.shard }}' --whole "$MODULE_LIST")" >> "$GITHUB_OUTPUT"
+          echo "beside=$(python3 tools/ci/modules-shard.py '${{ matrix.shard }}' --beside "$MODULE_LIST")" >> "$GITHUB_OUTPUT"
           echo "tests=$(python3 tools/ci/modules-shard.py --test '${{ matrix.shard }}')" >> "$GITHUB_OUTPUT"
           echo "args=$(python3 tools/ci/modules-shard.py --args '${{ matrix.shard }}')" >> "$GITHUB_OUTPUT"
           echo "core=$(python3 tools/ci/shard_core.py args "$CORE")" >> "$GITHUB_OUTPUT"
@@ -797,6 +798,7 @@ jobs:
           CORE_ARGS: ${{ steps.pick.outputs.core }}
           TESTED: ${{ steps.pick.outputs.tested }}
           WHOLE: ${{ steps.pick.outputs.whole }}
+          BESIDE: ${{ steps.pick.outputs.beside }}
           # the nightly slow profile: tests behind -Dunbbayes.test.full=true run only at night (#2786: TwoPassSamplerTest's
           # draw-by-draw comparison; pinned by tools/ci/test_nightly_full_tests.py)
           NIGHTLY_ARGS: ${{ github.event_name == 'schedule' && '-Dunbbayes.test.full=true' || '' }}
@@ -805,12 +807,21 @@ jobs:
           # two commands, because -Dtest holds for every module of a command: first the shard's modules, with -Dtest if the
           # shard has one, then the modules it must not apply to (#2617). Both run; a failure of either fails the job
           rc=0
+          # the module that the others would wait for is tested beside them (BESIDE in modules-shard.py, #3628), on a display of
+          # its own. Each of the two commands then tests one module at a time, so -T 2 goes. The module's jar is already installed
+          beside=
+          if [ -n "$BESIDE" ]; then
+            SHARD_ARGS=
+            xvfb-run -a -n 200 mvn -B -fae -f modules/pom.xml -pl "$BESIDE" $CORE_ARGS $NIGHTLY_ARGS test &
+            beside=$!
+          fi
           if [ -n "$TESTED" ]; then
             xvfb-run -a mvn -B -fae -f modules/pom.xml -pl '${{ steps.pick.outputs.tested }}' ${SHARD_TESTS:+"-Dtest=$SHARD_TESTS"} $CORE_ARGS $SHARD_ARGS $NIGHTLY_ARGS test || rc=1
           fi
           if [ -n "$WHOLE" ]; then
             xvfb-run -a mvn -B -fae -f modules/pom.xml -pl '${{ steps.pick.outputs.whole }}' $CORE_ARGS $SHARD_ARGS $NIGHTLY_ARGS test || rc=1
           fi
+          if [ -n "$beside" ]; then wait "$beside" || rc=1; fi
           if [ -z "$TESTED$WHOLE" ]; then echo "no module to test" >&2; rc=1; fi
           exit $rc
 
