@@ -26,7 +26,7 @@ public final class PrivacyNotice {
 	/** The page's languages, the same two as the editor's. */
 	public enum Language {
 		EN("en", "Privacy notice", "Applies from ", "d MMMM uuuu", Locale.UK),
-		PT("pt", "Aviso de privacidade", "Vale desde ", "d 'de' MMMM 'de' uuuu", Locale.forLanguageTag("pt-BR"));
+		PT("pt", "Aviso de privacidade", "Vale a partir de ", "d 'de' MMMM 'de' uuuu", Locale.forLanguageTag("pt-BR"));
 
 		private final String code;
 		private final String title;
@@ -42,6 +42,12 @@ public final class PrivacyNotice {
 
 		public String code() {
 			return code;
+		}
+
+		/** A day in words. In Portuguese the first of a month is written 1º. */
+		private String format(LocalDate day) {
+			String words = dates.format(day);
+			return this == PT && day.getDayOfMonth() == 1 ? words.replaceFirst("^1 ", "1º ") : words;
 		}
 
 		/**
@@ -122,7 +128,7 @@ public final class PrivacyNotice {
 		String link = "<a href=\"?lang=" + other.code + "\" lang=\"" + other.code + "\" hreflang=\"" + other.code + "\">"
 				+ (other == Language.PT ? "Português" : "English") + "</a>";
 		String since = appliesFrom.map(day -> "<p class=\"applies\">" + language.appliesFrom + "<time datetime=\"" + day + "\">"
-				+ language.dates.format(day) + "</time>.</p>\n").orElse("");
+				+ language.format(day) + "</time>.</p>\n").orElse("");
 		return PAGE.formatted(language.code, language.title, link, since, text.strip());
 	}
 

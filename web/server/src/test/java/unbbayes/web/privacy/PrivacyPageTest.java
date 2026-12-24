@@ -65,7 +65,7 @@ class PrivacyPageTest {
 	void aPublishedNoticeAnswers200AndSaysSinceWhenItApplies() {
 		ResponseEntity<String> page = new PrivacyPage(auth("on"), PUBLISHED).page(null, "pt-BR");
 		assertEquals(200, page.getStatusCode().value());
-		assertTrue(page.getBody().contains("Vale desde <time datetime=\"2030-03-01\">1 de março de 2030</time>."), page.getBody());
+		assertTrue(page.getBody().contains("Vale a partir de <time datetime=\"2030-03-01\">1º de março de 2030</time>."), page.getBody());
 		String english = PUBLISHED.page(Language.EN);
 		assertTrue(english.contains("Applies from <time datetime=\"2030-03-01\">1 March 2030</time>."), english);
 		assertTrue(english.contains("100% test."), english);

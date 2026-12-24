@@ -367,17 +367,17 @@ PROJECT=unbbayes PREVIEW=signin LIVE_DATABASE=1 deploy/cloudrun/deploy.sh
   `DATABASE_URL='jdbc:postgresql://HOST/DATABASE?sslmode=require' DATABASE_USER=USER`. The server uses the same password secret,
   `unbbayes-db-password`, so that database must accept the same password.
 
-**Turn it on for everybody.** Like any other preview, with three more settings. Sign-in goes on for visitors with the promotion,
+**Turn it on for everybody.** Like any other preview, with four more settings. Sign-in goes on for visitors with the promotion,
 **and so does the REST API,** `/api/v1`, for scripts with an API token:
 
 ```bash
-PROJECT=unbbayes PREVIEW=v120 SIGN_IN=on GRACE_END=2027-04-01T00:00:00Z PRIVACY_NOTICE=/privacy LIVE_DATABASE=1 deploy/cloudrun/deploy.sh
+PROJECT=unbbayes PREVIEW=v120 SIGN_IN=on GRACE_END=2027-04-01T00:00:00Z PRIVACY_NOTICE=/privacy ACCOUNT_PURGE=delete LIVE_DATABASE=1 deploy/cloudrun/deploy.sh
 PROJECT=unbbayes PROMOTE=v120 deploy/cloudrun/deploy.sh
 ```
 
 `GRACE_END` is when networks from before accounts stop opening by their link, 90 days after sign-in goes on. The script refuses
 a date less than 90 or more than 100 days away; a date that people were told before may stay until it has come. It also sets `UNBBAYES_WEB_ALLOW_DELETE=with-sign-in` and one instance. Later
-previews keep sign-in, and the API with it, as it is on the live service, so they need none of the three. #1353 lists what must be true before this.
+previews keep sign-in, and the API with it, as it is on the live service, so they need none of the four. #1353 lists what must be true before this.
 
 `PRIVACY_NOTICE=/privacy` is the privacy notice in the program (#3830). Without a notice the site would set cookies and have no cookie bar, so the script asks for it.
 With `PREVIEW=signin` it is optional: give it to see the bar there. With any other preview it works before sign-in goes on, so that `https://web.unbbayes.org/privacy` opens
@@ -389,6 +389,15 @@ already then; Google asks for that link.
 - **The script reads the page** on the preview's own address, and again before the promotion. It stops if the page doesn't open or says nothing about privacy, because the web server
   answers any unknown address with its start page. So the start page's HTML must not say *privacy*, and the notice's text has to be readable without JavaScript.
 - **A notice somewhere else** works too: give its whole `https` address, which the script reads before it builds anything.
+
+`ACCOUNT_PURGE=delete` removes what is left of a deleted account, a random ID and times, 7 days after the account was deleted (#3824). The notice says so, and by default
+the server keeps that record. So the script asks for it with `SIGN_IN=on`, and `PROMOTE` refuses sign-in without it. **Try it first on a copy of the database:**
+
+1. Start the preview with `PREVIEW=signin DATABASE_URL=… DATABASE_USER=… ACCOUNT_PURGE=list`. On this preview a deleted account is due at once and not after 7 days.
+2. Sign in there with a test account that has no networks, delete the account, and start the same preview again. A minute after a visit, its log says
+   `1 deleted accounts would be removed`. An account that had networks comes later, once they are gone.
+3. Start it once more with `ACCOUNT_PURGE=delete`. A minute after a visit, `SELECT count(*) FROM users WHERE deleted_at IS NOT NULL` in the Neon console, **on the copy,**
+   counts one less. The script refuses all this on the live database.
 
 ## Turning sign-in on: deleting comes with it
 
