@@ -10,6 +10,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
 
@@ -167,7 +168,7 @@ class NetworkServiceSafetyLimitsTest {
 		String c = network(service);
 		now.addAndGet(1000);
 		// creating c went over the cap and asked for a background sweep, which unloads a (the oldest);
-		// let it finish, so the edit below does not race it (that race answers "closed, send it again")
+		// let it finish, so that it is a that was unloaded and not one used later
 		service.awaitSweeps();
 		assertFalse(service.isOpen(a), "a was the least recently used when c opened");
 		OpResult again = edit(service, a, "add_node", "{'name': 'A', 'states': ['y', 'n']}"); // a reloads, fresh again
@@ -181,6 +182,57 @@ class NetworkServiceSafetyLimitsTest {
 		// b is reloaded from its log on its next use
 		assertTrue(edit(service, b, "add_node", "{'name': 'B', 'states': ['y', 'n']}").isAccepted());
 		assertEquals(2, service.version(b));
+	}
+
+	/** Holds the network's executor until {@code go}, and starts closing it on another thread. */
+	private static CompletableFuture<Void> closing(NetworkService service, String id, CountDownLatch go, Runnable close) throws Exception {
+		service.runOnExecutor(id, () -> {
+			try {
+				go.await(20, TimeUnit.SECONDS);
+			} catch (InterruptedException e) {
+				Thread.currentThread().interrupt();
+			}
+		});
+		CompletableFuture<Void> closed = CompletableFuture.runAsync(close);
+		for (int i = 0; i < 2000 && !service.isClosing(id); i++) {
+			Thread.sleep(5);
+		}
+		assertTrue(service.isClosing(id));
+		return closed;
+	}
+
+	@Test
+	void editsThatMeetTheUnloadingOfTheirNetworkGoToTheReopenedOneInOrder() throws Exception {
+		NetworkService service = service(Limits.DEFAULTS);
+		String id = network(service);
+		CountDownLatch go = new CountDownLatch(1);
+		CompletableFuture<Void> closed = closing(service, id, go, () -> service.close(id));
+		CompletableFuture<List<OpResult>> edits = CompletableFuture.supplyAsync(() -> { // one client, one after the other
+			CompletableFuture<OpResult> add = service.submit(id, new Op("ana", "c1", 0, "add_node", new JSONObject("{'name': 'A', 'states': ['y', 'n']}")));
+			CompletableFuture<OpResult> move = service.submit(id, new Op("ana", "c2", 0, "move_node", new JSONObject("{'name': 'A', 'x': 5, 'y': 6}")));
+			return List.of(add.join(), move.join());
+		});
+		Thread.sleep(100);
+		assertFalse(edits.isDone(), "they wait for the network to close");
+		go.countDown();
+		closed.get(20, TimeUnit.SECONDS);
+		for (OpResult edit : edits.get(20, TimeUnit.SECONDS)) {
+			assertTrue(edit.isAccepted(), edit.toString());
+		}
+		assertEquals(3, service.version(id));
+	}
+
+	@Test
+	void anEditThatMeetsTheServersOwnEndIsRefused() throws Exception {
+		NetworkService service = service(Limits.DEFAULTS);
+		String id = network(service);
+		CountDownLatch go = new CountDownLatch(1);
+		CompletableFuture<Void> closed = closing(service, id, go, service::shutdown);
+		OpResult refused = edit(service, id, "add_node", "{'name': 'A', 'states': ['y', 'n']}");
+		assertEquals(NetworkService.CLOSED, refused.code());
+		go.countDown();
+		closed.get(20, TimeUnit.SECONDS);
+		assertFalse(service.isOpen(id));
 	}
 
 	@Test
