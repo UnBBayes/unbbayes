@@ -1,0 +1,114 @@
+{
+ "schema": "mebn-learning/answer/1",
+ "node": "Reading.Temp",
+ "entity": "Readingx7",
+ "row": 7,
+ "key": {
+  "id": "rqx7"
+ },
+ "states": [
+  "up to 64.4554",
+  "64.4554 to 74.4433",
+  "over 74.4433"
+ ],
+ "probabilities": [
+  9.794575547965775e-05,
+  0.7455614183803623,
+  0.254340635864158
+ ],
+ "calculation": "exact",
+ "rows": {
+  "used": 2,
+  "left_out": 0
+ },
+ "known": [
+  {
+   "node": "Machine.Kind",
+   "entity": "Machinex43",
+   "row": 43,
+   "key": {
+    "id": "mqx43"
+   },
+   "state": "Drill",
+   "state_number": 0
+  },
+  {
+   "node": "Reading.Stopped",
+   "entity": "Readingx7",
+   "row": 7,
+   "key": {
+    "id": "rqx7"
+   },
+   "state": "yes",
+   "state_number": 1
+  }
+ ],
+ "warnings": [],
+ "context_failures": [],
+ "limits": [
+  {
+   "over": null,
+   "up_to": 64.45538333333333
+  },
+  {
+   "over": 64.45538333333333,
+   "up_to": 74.44327666666666
+  },
+  {
+   "over": 74.44327666666666,
+   "up_to": null
+  }
+ ],
+ "in_tables": {
+  "state": "64.4554 to 74.4433",
+  "state_number": 1,
+  "limits": {
+   "over": 64.45538333333333,
+   "up_to": 74.44327666666666
+  },
+  "cell": "72.87328"
+ },
+ "other": {},
+ "cases": [
+  {
+   "node": "Reading.Temp",
+   "values": 1,
+   "when": [
+    {
+     "node": "Machine.Kind",
+     "link": "Reading.machine",
+     "is": "is",
+     "state": "Drill"
+    }
+   ],
+   "cases": 131,
+   "low": false
+  },
+  {
+   "node": "Reading.Stopped",
+   "values": 1,
+   "when": [
+    {
+     "node": "Reading.Temp",
+     "link": "same entity",
+     "is": "is",
+     "state": "64.4554 to 74.4433"
+    }
+   ],
+   "cases": 132,
+   "low": false
+  }
+ ],
+ "before": {
+  "probabilities": [
+   0.3194554182442929,
+   0.33484692127640237,
+   0.34569766047930467
+  ],
+  "calculation": "exact",
+  "rows": {
+   "used": 2,
+   "left_out": 0
+  }
+ }
+}

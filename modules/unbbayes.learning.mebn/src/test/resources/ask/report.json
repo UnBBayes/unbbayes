@@ -1,0 +1,311 @@
+{
+ "format": "mebn-learning/own-data-report/1",
+ "version": "0.2.0",
+ "seed": 0,
+ "max_parents": 2,
+ "min_support": 20,
+ "aggregators": [
+  "VALUE",
+  "ANY"
+ ],
+ "check": {
+  "rows_left_out": 2,
+  "links_not_used": []
+ },
+ "score": "given-all-known",
+ "test_uses": 1,
+ "level": 98.75,
+ "columns": [
+  {
+   "column": "Machine.Kind",
+   "unit": "group",
+   "group_of": [
+    "Machine"
+   ],
+   "path": [],
+   "other_paths": 0,
+   "passed_over": [],
+   "largest_group": 0.0222,
+   "learned_from": [
+    36,
+    36,
+    36,
+    36,
+    36
+   ],
+   "rows": 45,
+   "groups": 45,
+   "picks": [
+    {
+     "value": "Drill",
+     "rows": 4,
+     "found": 4,
+     "at_random": 1.3333
+    },
+    {
+     "value": "Press",
+     "rows": 4,
+     "found": 4,
+     "at_random": 1.3333
+    },
+    {
+     "value": "Saw",
+     "rows": 4,
+     "found": 4,
+     "at_random": 1.3333
+    }
+   ],
+   "given_all": {
+    "mean": 1.128556,
+    "low": 1.044337,
+    "high": 1.176987
+   },
+   "parents": {
+    "mean": 0.0,
+    "low": 0.0,
+    "high": 0.0
+   },
+   "over_one_row": {
+    "mean": 0.0,
+    "low": 0.0,
+    "high": 0.0
+   },
+   "label": "better",
+   "label_from_parents": "no-better"
+  },
+  {
+   "column": "Reading.Temp",
+   "unit": "group",
+   "group_of": [
+    "Machine"
+   ],
+   "path": [
+    "Reading.machine"
+   ],
+   "other_paths": 0,
+   "passed_over": [],
+   "largest_group": 0.0402,
+   "learned_from": [
+    321,
+    326,
+    333,
+    303,
+    309
+   ],
+   "rows": 398,
+   "groups": 44,
+   "picks": [
+    {
+     "value": "(-inf, 64.4554]",
+     "rows": 39,
+     "found": 38,
+     "at_random": 13.0327,
+     "group": {
+      "over": null,
+      "up_to": 64.45538333333333
+     }
+    },
+    {
+     "value": "(64.4554, 74.4433]",
+     "rows": 39,
+     "found": 38,
+     "at_random": 12.9347,
+     "group": {
+      "over": 64.45538333333333,
+      "up_to": 74.44327666666666
+     }
+    },
+    {
+     "value": "(74.4433, +inf]",
+     "rows": 39,
+     "found": 37,
+     "at_random": 13.0327,
+     "group": {
+      "over": 74.44327666666666,
+      "up_to": null
+     }
+    }
+   ],
+   "given_all": {
+    "mean": 0.956188,
+    "low": 0.869473,
+    "high": 1.030068
+   },
+   "parents": {
+    "mean": 0.928842,
+    "low": 0.832431,
+    "high": 1.010532
+   },
+   "over_one_row": {
+    "mean": -0.000405,
+    "low": -0.000518,
+    "high": -0.000273
+   },
+   "label": "better",
+   "label_from_parents": "better"
+  },
+  {
+   "column": "Reading.Part",
+   "unit": "group",
+   "group_of": [
+    "Machine"
+   ],
+   "path": [
+    "Reading.machine"
+   ],
+   "other_paths": 0,
+   "passed_over": [],
+   "largest_group": 0.0402,
+   "learned_from": [
+    321,
+    326,
+    333,
+    303,
+    309
+   ],
+   "rows": 398,
+   "groups": 44,
+   "picks": [],
+   "given_all": {
+    "mean": -0.0,
+    "low": -0.0,
+    "high": -0.0
+   },
+   "parents": {
+    "mean": 0.0,
+    "low": 0.0,
+    "high": 0.0
+   },
+   "over_one_row": {
+    "mean": 0.0,
+    "low": 0.0,
+    "high": 0.0
+   },
+   "label": "no-better",
+   "label_from_parents": "no-better"
+  },
+  {
+   "column": "Reading.Stopped",
+   "unit": "group",
+   "group_of": [
+    "Machine"
+   ],
+   "path": [
+    "Reading.machine"
+   ],
+   "other_paths": 0,
+   "passed_over": [],
+   "largest_group": 0.0402,
+   "learned_from": [
+    321,
+    326,
+    333,
+    303,
+    309
+   ],
+   "rows": 398,
+   "groups": 44,
+   "picks": [
+    {
+     "value": "no",
+     "rows": 39,
+     "found": 39,
+     "at_random": 22.7337
+    },
+    {
+     "value": "yes",
+     "rows": 39,
+     "found": 38,
+     "at_random": 16.2663
+    }
+   ],
+   "given_all": {
+    "mean": 0.517792,
+    "low": 0.372467,
+    "high": 0.660845
+   },
+   "parents": {
+    "mean": 0.517792,
+    "low": 0.372467,
+    "high": 0.660845
+   },
+   "over_one_row": {
+    "mean": 0.000461,
+    "low": -0.00034,
+    "high": 0.002692
+   },
+   "label": "better",
+   "label_from_parents": "better"
+  }
+ ],
+ "halves": 20,
+ "arcs": [
+  {
+   "parent": "Machine.Kind",
+   "links": [
+    "Reading.machine"
+   ],
+   "child": "Reading.Temp",
+   "tested": true,
+   "within": null,
+   "own_gain": {
+    "mean": 0.928842,
+    "low": 0.832431,
+    "high": 1.010532
+   },
+   "helps": true,
+   "found": 20,
+   "halves": [
+    {
+     "unit": "group",
+     "of": [
+      "Machine"
+     ],
+     "found": 20,
+     "kept": 0.4874
+    }
+   ]
+  },
+  {
+   "parent": "Reading.Temp",
+   "links": [],
+   "child": "Reading.Stopped",
+   "tested": true,
+   "within": null,
+   "own_gain": {
+    "mean": 0.321379,
+    "low": 0.155104,
+    "high": 0.495419
+   },
+   "helps": true,
+   "found": 15,
+   "halves": [
+    {
+     "unit": "group",
+     "of": [
+      "Machine"
+     ],
+     "found": 15,
+     "kept": 0.4874
+    }
+   ]
+  }
+ ],
+ "reversed_order": {
+  "joined": 2,
+  "of": 2
+ },
+ "same_information": [],
+ "only_together": [],
+ "dates": null,
+ "random_days": null,
+ "says": {
+  "headline": "It predicts 3 of your 4 columns better than their overall frequencies.",
+  "notes": [
+   "Your tables have no dates, so the hidden rows were picked at random.",
+   "Don't rely on this model to predict Reading.Part. It found nothing that goes with Reading.Part, so there it can only repeat how often each value occurs.",
+   "2 rows of your tables were left out: check/import-report.md says why.",
+   "The saved model was learned again on all the rows, with the same choices. The scores come from before that."
+  ]
+ }
+}

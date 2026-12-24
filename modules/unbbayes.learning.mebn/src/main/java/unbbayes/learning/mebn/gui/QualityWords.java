@@ -1,20 +1,13 @@
 package unbbayes.learning.mebn.gui;
 
-import java.math.BigDecimal;
-import java.math.MathContext;
-import java.math.RoundingMode;
 import java.text.DateFormat;
 import java.text.DateFormatSymbols;
-import java.text.MessageFormat;
-import java.text.NumberFormat;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Calendar;
-import java.util.Collection;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.GregorianCalendar;
-import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -39,13 +32,7 @@ import unbbayes.learning.mebn.gui.HeldOutResults.ProposedLink;
  * <p>
  * Text can have parts in bold, between {@link #BOLD} and {@link #PLAIN}: {@link #html}, {@link #markdown} and {@link #plain} turn it into what is shown.
  */
-final class QualityWords {
-
-	/** Marks in a text. Control characters, so that no name in the user's tables can be taken for one. */
-	static final char BOLD = '\u0002', PLAIN = '\u0003';
-
-	/** How many untested columns, or links that wait, are named before <i>and 9 more</i>. */
-	static final int NAMED = 6;
+final class QualityWords extends PageWords {
 
 	/**
 	 * How far from the one-row method is still about the same, for the whole range of every column. It is this window's own: report.md
@@ -69,10 +56,6 @@ final class QualityWords {
 	}
 
 	final HeldOutResults results;
-	private final ResourceBundle words;
-	private final Locale locale;
-	/** The columns whose names are in more than one table: these are shown with the table. */
-	private final Set<String> ambiguous = new HashSet<String>();
 	private final List<Column> about;
 	private final List<Column> better;
 	/** The largest numbers of rows and of days or groups that a column was tested on. */
@@ -80,24 +63,18 @@ final class QualityWords {
 	private final Column mostGroups;
 
 	QualityWords(ResourceBundle words, Locale locale, HeldOutResults results) {
-		this.words = words;
-		this.locale = locale;
+		super(words, locale, "quality.");
 		this.results = results;
-		Set<String> seen = new HashSet<String>();
+		List<String> shown = new ArrayList<String>();
 		for (Column c : results.columns) {
-			if (!seen.add(alone(c.name))) {
-				ambiguous.add(alone(c.name));
-			}
+			shown.add(c.name);
 		}
 		Set<String> notLearned = new LinkedHashSet<String>(); // two links can leave out the same column
 		for (ProposedLink k : results.linksProposed) {
 			notLearned.addAll(k.notLearned);
 		}
-		for (String c : notLearned) {
-			if (!seen.add(alone(c))) {
-				ambiguous.add(alone(c));
-			}
-		}
+		shown.addAll(notLearned);
+		tellApart(shown);
 		about = results.headlineColumns();
 		better = with(about, Label.BETTER);
 		long rows = 0;
@@ -534,45 +511,12 @@ final class QualityWords {
 		if (limits.isEmpty()) {
 			return Collections.singletonList(say("anyNumber"));
 		}
-		List<String> edges = edges(limits, years);
+		List<String> groupNames = groupNames(limits, years);
 		List<String> said = new ArrayList<String>();
 		for (int i = 0; i < c.picks.size(); i++) {
-			said.add(!c.picks.get(i).group ? names.get(i) : i == 0 ? say("upTo", edges.get(0)) : i == edges.size() ? say("over", edges.get(i - 1))
-					: say("between", edges.get(i - 1), edges.get(i)));
+			said.add(c.picks.get(i).group ? groupNames.get(i) : names.get(i));
 		}
 		return said;
-	}
-
-	/** The limits with six digits, or as many as it takes to tell two of them apart (owndata.py's {@code group_names}). */
-	private List<String> edges(List<Double> limits, boolean years) {
-		List<String> edges = new ArrayList<String>();
-		for (int digits = 6; digits < 18; digits++) {
-			edges.clear();
-			for (Double x : limits) {
-				edges.add(x == null ? say("infinity") : limit(x, years, digits));
-			}
-			if (new HashSet<String>(edges).size() == edges.size()) {
-				break;
-			}
-		}
-		return edges;
-	}
-
-	private String limit(double x, boolean year, int digits) {
-		BigDecimal exact = new BigDecimal(x);
-		boolean whole = x == Math.rint(x);
-		if (x != 0 && (Math.abs(x) < 1e-6 || Math.abs(x) >= 1e15)) {
-			return exact.round(new MathContext(digits, RoundingMode.HALF_EVEN)).stripTrailingZeros().toString().replace('.', separator());
-		}
-		int room = Math.max(digits, exact.precision() - exact.scale());
-		NumberFormat f = NumberFormat.getNumberInstance(locale);
-		f.setGroupingUsed(!year);
-		f.setMaximumFractionDigits(30);
-		return f.format(whole ? exact : exact.round(new MathContext(room, RoundingMode.HALF_EVEN)));
-	}
-
-	private char separator() {
-		return new java.text.DecimalFormatSymbols(locale).getDecimalSeparator();
 	}
 
 	/** @return the answer for one value of a column */
@@ -711,34 +655,12 @@ final class QualityWords {
 
 	// ---- names and numbers
 
-	/** @return the column's name as the page shows it: with its table only when another table has a column of that name */
-	String name(String column) {
-		return ambiguous.contains(alone(column)) ? column : alone(column);
-	}
-
-	private static String alone(String column) {
-		return column.substring(column.indexOf('.') + 1);
-	}
-
 	private String columnNames(List<Column> columns) {
 		List<String> names = new ArrayList<String>();
 		for (Column c : columns) {
 			names.add(name(c.name));
 		}
 		return names(names);
-	}
-
-	/** @return for example <i>A, B and C</i> */
-	private String names(Collection<String> names) {
-		List<String> all = new ArrayList<String>(names);
-		int last = all.size() - 1;
-		return last < 1 ? String.join("", all) : say("and", String.join(", ", all.subList(0, last)), all.get(last));
-	}
-
-	/** @return the names, or the first {@link #NAMED} and how many more there are */
-	private String some(Collection<String> names, boolean all) {
-		List<String> first = new ArrayList<String>(names);
-		return all || first.size() <= NAMED ? names(first) : say("andMore", String.join(", ", first.subList(0, NAMED)), number(first.size() - NAMED));
 	}
 
 	/** @return for example <i>January to April 2024</i> */
@@ -775,29 +697,8 @@ final class QualityWords {
 		return say(key + "." + results.dates.unit);
 	}
 
-	private String count(String key, long n) {
-		return n == 1 ? say(key + ".one") : say(key, number(n));
-	}
-
-	private static String one(String key, int n) {
-		return n == 1 ? key + ".one" : key;
-	}
-
-	private String number(long n) {
-		return NumberFormat.getIntegerInstance(locale).format(n);
-	}
-
 	private String two(double x) {
 		return decimal(x, 2, false);
-	}
-
-	/** Rounded as Python rounds, from the exact value, so that the page has the numbers of report.md. No minus before a zero; else a real minus sign. */
-	private String decimal(double x, int digits, boolean strip) {
-		BigDecimal rounded = new BigDecimal(x).setScale(digits, RoundingMode.HALF_EVEN);
-		NumberFormat f = NumberFormat.getNumberInstance(locale);
-		f.setMinimumFractionDigits(strip ? 0 : digits);
-		f.setMaximumFractionDigits(digits);
-		return (rounded.signum() < 0 ? "−" : "") + f.format(rounded.abs());
 	}
 
 	/** Names start as they are; only the sentences of this class are put inside another. */
@@ -805,35 +706,7 @@ final class QualityWords {
 		return sentence.substring(0, 1).toLowerCase(Locale.ROOT) + sentence.substring(1);
 	}
 
-	private static String join(String... sentences) {
-		StringBuilder all = new StringBuilder();
-		for (String s : sentences) {
-			all.append(all.length() == 0 || s.isEmpty() ? "" : " ").append(s);
-		}
-		return all.toString();
-	}
-
-	String say(String key, Object... values) {
-		return say(words, locale, key, values);
-	}
-
 	static String say(ResourceBundle words, Locale locale, String key, Object... values) {
-		String pattern = words.getString("quality." + key).replace("<b>", String.valueOf(BOLD)).replace("</b>", String.valueOf(PLAIN));
-		return new MessageFormat(pattern, locale).format(values);
-	}
-
-	// ---- the text with its bold parts
-
-	static String html(String text) {
-		return MarkdownHtml.escape(text).replace(String.valueOf(BOLD), "<b>").replace(String.valueOf(PLAIN), "</b>");
-	}
-
-	static String plain(String text) {
-		return text.replace(String.valueOf(BOLD), "").replace(String.valueOf(PLAIN), "");
-	}
-
-	/** Every sign that Markdown could take for its own gets a backslash. */
-	static String markdown(String text) {
-		return text.replaceAll("([\\\\`*_\\[\\]<>|#~&])", "\\\\$1").replaceAll("[\\r\\n]+", " ").replace(String.valueOf(BOLD), "**").replace(String.valueOf(PLAIN), "**");
+		return format(words, locale, "quality." + key, values);
 	}
 }
