@@ -76,7 +76,7 @@ cost most. There are two scores, for two questions:
 | *Better*, *Worse* | at least 30 groups, and the range is wholly on one side of zero |
 | *Not clear* | anything else. With 10 to 29 groups there is a range, and below 10 there is none |
 | *No better* | the model found no arc to or from the column, so it predicts the overall frequencies |
-| *Not tested* | all the rows with a known value are in one group. The whole model is untested when no column has 20 such rows |
+| *Not tested* | all the rows with a known value are in one group, or, with dates, its table has no date in the test. The whole model is untested when no column has 20 such rows |
 
 The range resamples whole groups, and is wider with more columns, so that many columns don't bring many chances of a false alarm.
 More than 1,000 groups are first put together at random into 1,000 batches, which are resampled in their place.

@@ -245,8 +245,7 @@ def _label(answer: dict, labels: Mapping[str, list], groups: Mapping[str, dict])
 
 def line(answer: Mapping) -> str:
     """The answer in one line, with what may not be left unsaid."""
-    mark = ":" if "limits" in answer else ""  # "711 to 1,076 0.3634" would be hard to read
-    ps = ", ".join(f"{s}{mark} {p:.4f}" for s, p in zip(answer["states"], answer["probabilities"], strict=True))
+    ps = ", ".join(f"{s}: {p:.4f}" for s, p in zip(answer["states"], answer["probabilities"], strict=True))
     n = answer["rows"]["left_out"]
     how = (
         f"approximate: leaves out {n} linked row{'s' if n > 1 else ''}"

@@ -14,7 +14,7 @@ uv run mebn-learning ask tables learned/theory.json --node Object.ObjectType --r
 It prints one line, and `answer.json` has the details:
 
 ```
-Object.ObjectType of Objectx194: NonVehicle 0.0087, Tracked 0.9728, Wheeled 0.0185 (calculated exactly from the learned model)
+Object.ObjectType of Objectx194: NonVehicle: 0.0087, Tracked: 0.9728, Wheeled: 0.0185 (calculated exactly from the learned model)
 ```
 
 | option | what it is |
@@ -39,7 +39,7 @@ uv run mebn-learning ask run/data learned/theory.json --node Object.ObjectType -
 ```
 
 ```
-Object.ObjectType of id 0:o195: NonVehicle 0.0087, Tracked 0.9728, Wheeled 0.0185 (calculated exactly from the learned model)
+Object.ObjectType of id 0:o195: NonVehicle: 0.0087, Tracked: 0.9728, Wheeled: 0.0185 (calculated exactly from the learned model)
 ```
 
 Keys are compared [as `check-data` compares them](own-data.md#how-keys-are-compared). `import` doesn't write them, so `--key` doesn't work on its folders.
