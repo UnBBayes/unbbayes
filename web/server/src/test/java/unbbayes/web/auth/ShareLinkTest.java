@@ -290,7 +290,8 @@ class ShareLinkTest {
 		assertEquals("401 login_required", code(guest.script("POST", "/api/networks/" + create(guest) + "/share-links", viewer)));
 
 		for (String bad : List.of("{}", "{\"role\":\"owner\"}", "{\"role\":\"viewer\",\"expiresAt\":\"tomorrow\"}",
-				"{\"role\":\"viewer\",\"expiresAt\":\"2020-01-01T00:00:00Z\"}")) {
+				"{\"role\":\"viewer\",\"expiresAt\":\"2020-01-01T00:00:00Z\"}",
+				"{\"role\":\"viewer\",\"expiresAt\":\"+294277-01-01T00:00:00Z\"}")) { // later than the database can store
 			assertEquals("400 invalid_arguments", code(owner.script("POST", at, bad)), bad);
 		}
 		for (String token : List.of("null", "\"\"", "\"short\"", "\"" + Secrets.random() + "\"")) {

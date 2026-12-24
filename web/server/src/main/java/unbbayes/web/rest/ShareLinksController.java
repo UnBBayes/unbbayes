@@ -57,6 +57,9 @@ public class ShareLinksController {
 	private static final int REDEEM_BURST = 100;
 	private static final int REDEEM_PER_SECOND = 5;
 
+	/** The latest end a link can have: every one up to here can be stored. */
+	private static final Instant LATEST_END = Instant.parse("9999-12-31T23:59:59Z");
+
 	/** What a new link should be. */
 	@Schema(description = "A new link")
 	public record NewLink(
@@ -141,13 +144,13 @@ public class ShareLinksController {
 		}
 		try {
 			Instant ends = Instant.parse(expiresAt);
-			if (ends.isAfter(Instant.now())) {
+			if (ends.isAfter(Instant.now()) && !ends.isAfter(LATEST_END)) {
 				return ends;
 			}
 		} catch (DateTimeParseException e) {
 			// said below
 		}
-		throw ApiException.of(ActionException.INVALID_ARGUMENTS, "expiresAt must be a time in the future",
+		throw ApiException.of(ActionException.INVALID_ARGUMENTS, "expiresAt must be a time in the future, before the year 10000",
 				"Send one such as 2030-01-31T00:00:00Z, or leave it out.");
 	}
 

@@ -10,6 +10,12 @@ cookies:
     lifetime: about 30 days (observed expiry on 2026-12-16 was 2027-01-15)
     purpose: keeps a visitor's requests on the same server instance
     conditional: false
+  # Only on a server with sign-in on (unbbayes.web.auth.mode=on), which the hosted copy is not yet (#1353).
+  - name: __Host-ubb_grant
+    set_by: the UnBBayes web server, when somebody who is not signed in opens a share link (#1349)
+    lifetime: until the last link opened in this browser ends, and 90 days at most
+    purpose: keeps the networks open that share links opened in this browser; the server keeps only its hash
+    conditional: true
 storage:
   - key: unbbayes.recent
     kind: local
