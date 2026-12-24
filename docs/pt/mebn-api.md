@@ -5,8 +5,9 @@ MTheory *Starship*, carrega a mesma situação, pergunta quanto perigo a nossa n
 acrescenta a evidência de que ST3 é um cargueiro (*Freighter*) e pergunta de novo. Use-o para consultar
 MTheories a partir dos seus próprios programas, por exemplo para muitas situações de uma vez. Mais dois
 programas usam os algoritmos de SSBN dos plug-ins [Noisy-MAX](#outro-algoritmo-de-ssbn-noisy-max) e
-de [amostragem de Gibbs](#outro-algoritmo-de-ssbn-amostragem-de-gibbs), e o último faz o mesmo tipo de pergunta
-em poucas linhas com [`HeadlessMebn`](#consultas-sem-janela-em-poucas-linhas) (plug-in MEBN 1.22.0 e posterior).
+de [amostragem de Gibbs](#outro-algoritmo-de-ssbn-amostragem-de-gibbs), outro faz o mesmo tipo de pergunta
+em poucas linhas com [`HeadlessMebn`](#consultas-sem-janela-em-poucas-linhas) (plug-in MEBN 1.22.0 e posterior), e o
+último [para uma consulta que demora demais](#parar-uma-consulta-que-demora-demais) (1.24.0 e posterior).
 
 *In English: [A first MEBN query with the API](../tutorials/mebn-api.md).*
 
@@ -625,6 +626,122 @@ With ImageTypeReport(Rpt1) = Wheeled: an SSBN of 8 nodes, float32:
 - **O que ainda não lê.** Arquivos PR-OWL 2 (passo 2 da
   [#358](https://github.com/UnBBayes/unbbayes/issues/358)). Alguns exemplos distribuídos ainda não respondem a
   nenhuma consulta sem janela ([#2480](https://github.com/UnBBayes/unbbayes/issues/2480)).
+
+## Parar uma consulta que demora demais
+
+A partir da versão 1.24.0, um programa pode parar uma consulta enquanto ela roda, por exemplo depois de um limite de
+tempo ou quando o usuário aperta um botão. Este programa faz duas vezes a pergunta do primeiro programa: com um limite
+de 1 milissegundo, tão curto que a consulta sempre para, e com um limite de 10 minutos, que ela nunca alcança.
+
+<!-- api-tutorial: plugin=unbbayes.prs.mebn main=StopQuery args=modules/unbbayes.prs.mebn/examples/mebn/StarTrek/StarTrek.ubf modules/unbbayes.prs.mebn/examples/mebn/StarTrek/KnowledgeBase_Situation1.plm -->
+<!-- run-api-tutorials.sh runs this program on the installed MEBN ZIP (#3172). -->
+
+Você precisa só do plug-in MEBN, versão 1.24.0 ou posterior. Salve o programa como `StopQuery.java`.
+
+```java title="StopQuery.java"
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.PrintStream;
+import java.util.Collections;
+import java.util.List;
+import java.util.Locale;
+import java.util.concurrent.Callable;
+import java.util.function.BooleanSupplier;
+
+import unbbayes.controller.mebn.ModelController;
+import unbbayes.io.mebn.UbfIO;
+import unbbayes.prs.bn.ProbabilisticNode;
+import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
+import unbbayes.prs.mebn.ssbn.MEBNQueryService;
+import unbbayes.prs.mebn.ssbn.Query;
+import unbbayes.prs.mebn.ssbn.SSBN;
+import unbbayes.prs.mebn.ssbn.exception.QueryCancelledException;
+import unbbayes.util.Debug;
+
+/** Asks how dangerous the situation is for our own starship, and gives up when the answer takes too long. */
+public class StopQuery {
+
+    public static void main(String[] args) throws Exception {
+        Debug.setDebug(false);
+        // 1. The MTheory and the situation, in a controller that needs no window
+        MultiEntityBayesianNetwork mtheory =
+                (MultiEntityBayesianNetwork) UbfIO.getInstance().load(new File(args[0]));
+        ModelController controller = new ModelController(mtheory);
+        quietly(() -> controller.loadFindings(new File(args[1])));
+        System.out.println("The algorithm can be stopped: " + controller.isQueryCancellable());
+
+        // 2. The same question with two time limits
+        ask(controller, 1);
+        ask(controller, 600_000);
+    }
+
+    /** Asks DangerToSelf(ST0, T0) and stops the query once the time is up. */
+    private static void ask(ModelController controller, long milliseconds) throws Exception {
+        List<Query> queries = Collections.singletonList(
+                new MEBNQueryService().createQuery(controller.getModel(), "DangerToSelf", "ST0", "T0"));
+        long start = System.nanoTime();
+        BooleanSupplier timeIsUp = () -> System.nanoTime() - start > milliseconds * 1_000_000;
+        System.out.println("With a limit of " + milliseconds + " ms:");
+        try {
+            SSBN ssbn = quietly(() -> controller.query(queries, timeIsUp));
+            ProbabilisticNode danger = (ProbabilisticNode) ssbn.getNetwork().getNode("DangerToSelf__ST0_T0");
+            for (int s = 0; s < danger.getStatesSize(); s++) {
+                System.out.println(String.format(Locale.ROOT, "  %-6s %6.2f %%",
+                        danger.getStateAt(s), 100 * danger.getMarginalAt(s)));
+            }
+        } catch (QueryCancelledException e) {
+            System.out.println("  stopped, no answer");
+        }
+    }
+
+    /** Loading and the SSBN algorithm print a trace on standard output, so that is muted meanwhile. */
+    private static <T> T quietly(Callable<T> work) throws Exception {
+        PrintStream out = System.out;
+        System.setOut(new PrintStream(new ByteArrayOutputStream()));
+        try {
+            return work.call();
+        } finally {
+            System.setOut(out);
+        }
+    }
+}
+```
+
+Compile e execute como [o primeiro programa](#compile-e-execute), com o nome dele:
+
+```sh
+M=plugins/unbbayes.prs.mebn-<version>
+javac -cp "unbbayes.jar:lib/*:$M/*:$M/lib/*" StopQuery.java
+java -cp ".:unbbayes.jar:lib/*:$M/*:$M/lib/*" StopQuery \
+    $M/examples/mebn/StarTrek/StarTrek.ubf $M/examples/mebn/StarTrek/KnowledgeBase_Situation1.plm
+```
+
+```text title="Output"
+The algorithm can be stopped: true
+With a limit of 1 ms:
+  stopped, no answer
+With a limit of 600000 ms:
+  Hi      13.91 %
+  Low      4.37 %
+  Medium   7.14 %
+  Un      74.58 %
+```
+
+A segunda resposta é a do primeiro programa: uma consulta parada não deixa nada para trás, e o mesmo modelo pode ser
+consultado de novo.
+
+- **O sinal.** `ModelController.query` recebe as perguntas e um `BooleanSupplier`. O algoritmo o chama muitas vezes
+  enquanto trabalha e para com uma `QueryCancelledException` na primeira vez que ele devolve `true`. Por isso ele
+  precisa ser rápido. Qualquer condição serve: aqui é o tempo; numa janela, um campo `volatile` que um botão
+  **Cancelar** muda.
+- **Quais algoritmos podem parar.** `isQueryCancellable()` diz se o escolhido pode. O Algoritmo Padrão (*Default
+  Algorithm*) pode. O Noisy-MAX e a amostragem de Gibbs ainda não: eles ignoram o sinal e rodam até o fim.
+- **Quando para.** Enquanto a SSBN e as suas tabelas são montadas, quase na hora. Dois passos não olham o sinal:
+  preencher a base de conhecimento, antes da SSBN, e compilar a rede, depois dela
+  ([#2913](https://github.com/UnBBayes/unbbayes/issues/2913)). Se o tempo acaba durante um deles, a consulta para quando
+  esse passo termina. Compilar uma SSBN grande pode levar vários segundos.
+- **`HeadlessMebn` é diferente.** O limite de tempo dele (`timeoutMillis`) devolve o controle ao seu programa, mas a
+  consulta continua em segundo plano até terminar.
 
 ## Próximos passos
 
