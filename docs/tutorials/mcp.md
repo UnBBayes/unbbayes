@@ -396,6 +396,8 @@ unless you trust the numbers you have, and then choose it by how many cases they
 
 - The [user guide](../user-guide/mcp.md): every group of tools with an example, the settings, the limits and
   what to do when something goes wrong.
+- [Combine what an expert knows with a small table of data](mcp-expert-data.md): your arcs, with numbers from you and from
+  the data, and how much data is enough.
 - The [medical base-rate demo](../developer/mcp-demo-medical.md): the same idea with published numbers and a
   script that checks them.
 - The [install page](../developer/mcp-server.md): HTTP mode for ChatGPT and claude.ai, other clients, and
