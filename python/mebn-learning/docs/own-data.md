@@ -151,6 +151,7 @@ the data that `learn` gets, so the saved model has the same groups and states.
 | `rows`, `empty`, `different` | The rows kept, how many of them are empty, and how many different values the others have |
 | `states` | What is learned. `is` says what each one is: a `value`, a `group` of numbers, `other` or `missing`. So a value of yours called *other* isn't mistaken for the rest |
 | `cuts` | A number: its cut points. Each group holds the values over `over` and up to `up_to`; `null` is no limit. There are up to three groups (below) |
+| `years` | `true` when the numbers are years, so that they are shown without a comma (below) |
 | `other` | A category with more than 6 different values: how many became *other*, in how many rows, and which. It names the 100 most frequent of them |
 
 | `reason` | `treat` | When |
@@ -184,6 +185,10 @@ A unit is missing from `by` when all the rows are from one period of it, and `pr
 group can end up with no row in it. Such a group is merged into its neighbour, so that the model has no state that was never seen. For example, when
 half of the rows have the largest value, 40, there are two groups: *up to 28.67* and *over 28.67*. When most rows have the largest value, there is one cut,
 just below it. Only the rows learned from count: a row kept back for a test gets the group that its value belongs to. *missing* is always a state of its own.
+
+**Years are shown without a comma:** *up to 1999*, and not *up to 1,999*. A column holds years when its name has *year* in it, or the word *ano* or
+*anos*, and all its numbers are whole and from 1000 to 2999. Any other number keeps its comma, such as 1,250 seats. Only the text changes: the groups and
+the saved files are the same.
 
 **The order.** The columns are listed in the order to start with, and the ones with `learn` are in the order that `data/` gives the learner: tables
 that others point at come first, then the order of the tables and columns in your file. A column can only depend on those above it. An `order`

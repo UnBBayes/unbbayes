@@ -70,6 +70,7 @@ from .relational import (
     _label,
     _table_order,
     _to_float,
+    are_years,
     load_sqlite,
     preprocess,
     sha256_file,
@@ -959,6 +960,8 @@ def column_facts(
             if col.kind == "numeric":
                 cuts = [_limit(x) for x in col.cuts]
                 fact["cuts"] = cuts
+                if are_years(c, written):
+                    fact["years"] = True
                 for s, low, high in zip(fact["states"], [None, *cuts], [*cuts, None], strict=False):
                     s |= {"over": low, "up_to": high}
             if col.merged:
@@ -1157,10 +1160,12 @@ def _listed(words: list[str]) -> str:
     return " and ".join([", ".join(words[:-1]), words[-1]] if len(words) > 1 else words)
 
 
-def _number(x: float | None) -> str:
-    """A cut point as a person writes it: 1,500,000 and not 1.5e+06."""
+def _number(x: float | None, year: bool = False) -> str:
+    """A cut point as a person writes it: 1,500,000 and not 1.5e+06, but the year 1999."""
     if x is None:
         return "infinity"
+    if year:
+        return f"{x:g}"
     return f"{int(x):,}" if x.is_integer() and abs(x) < 1e15 else f"{x:g}"
 
 
@@ -1170,7 +1175,7 @@ def column_text(c: dict) -> str:
     states = c.get("states", [])
     groups = [s for s in states if s["is"] == "group"]
     if groups:
-        edges = [_number(x) for x in c["cuts"]]
+        edges = [_number(x, c.get("years", False)) for x in c["cuts"]]
         middle = [f"{a} to {b}" for a, b in pairwise(edges)]
         said.append(f"{len(groups)} groups: {', '.join([f'up to {edges[0]}', *middle, f'over {edges[-1]}'])}.")
     if other := c.get("other"):
