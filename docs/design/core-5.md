@@ -146,10 +146,10 @@ is one step, so one undo brings all of it back.
 |---|---|
 | **Tabs** | One for each open file. A dot before the name means unsaved changes. ⌘W closes, ⌃Tab goes to the next. When they no longer fit, a menu at the end lists the rest |
 | **Model · Beliefs** | *Beliefs*, or **See beliefs**, compiles first when it has to. The button's tooltip says *Compile the network and show its beliefs*. If the network can't be compiled, the view stays on *Model* and says why above the canvas |
-| **Node list**, left | 252 px, can be resized or hidden. ⌘F puts the cursor in the filter. Choosing a node brings it into view |
+| **Node list**, left | 252 px, can be resized or hidden. It grows by itself up to 340 px when its tabs need it, and can't be made narrower than 180 px. ⌘F puts the cursor in the filter. Choosing a node brings it into view |
 | **Tools** | *Select* is active again after one node is drawn; a double-click on a tool keeps it on. A plug-in's nodes come after *Utility* |
 | **Canvas** | The full name, with the states below it. A file opens at a size that fits the window, never above 100% |
-| **Node panel**, right | 284 px, can be resized or closed. With nothing selected: the network's name, its size and its notes |
+| **Node panel**, right | 284 px, can be resized or closed. It can't be made narrower than 240 px. With nothing selected: the network's name, its size and its notes |
 
 **Names.** A node shows its label from the file, or its short name when it has none. A long name goes to a second line,
 then ends in "…", with the whole name as tooltip. **Opening a file never moves or saves a node's size:** a node whose
@@ -340,6 +340,7 @@ the others. Five or fewer keep the order of the file. The panel has all of them,
 - One question for everything that is open, never one dialog after another. A network with changes has *Save it*, already checked.
 - **The list has only what Core itself knows:** files with changes, and a network that is compiling or updating.
 - **Closing one tab** asks the same about that tab: **Save**, **Don't save**, **Cancel** ([#2908](https://github.com/UnBBayes/unbbayes/issues/2908)).
+- **When the file's format can't keep everything,** the question says what is missing (*Its format can't keep: …*) and offers **Save as…** and **Close anyway** ([#3067](https://github.com/UnBBayes/unbbayes/pull/3067)). The list for quitting then says *Doesn't have all your changes.*
 - The button says what it does: **Save and quit**, or **Quit without saving** when nothing is checked. Esc means *Keep working*.
 - **While a network compiles or updates,** its tab can't close, as today while it compiles, and UnBBayes can't quit. The list says *Is still calculating. You can quit when it's done.*, and the button is off until then. When the work ends, the line goes away and the button comes on by itself.
 - **When a file can't be saved,** or the user cancels the file window of a network that has no file yet, UnBBayes doesn't quit. The question comes back, and that network's line says *Wasn't saved.*, with the reason if there is one. What was already saved stays saved and leaves the list.
@@ -542,6 +543,11 @@ possível* without them would say the opposite. *Evidence* is the heading, an *o
 | Has changes that aren't saved. · Save it | Tem mudanças que não foram salvas. · Salvar |
 | Is still calculating. You can quit when it's done. | Ainda está calculando. Você pode sair quando terminar. |
 | Wasn't saved. | Não foi salva. |
+| Save changes? · Save changes to {0}? | Salvar as mudanças? · Salvar as mudanças em {0}? |
+| Save · Don't save · Cancel | Salvar · Não salvar · Cancelar |
+| {0} doesn't have all your changes. · Doesn't have all your changes. | {0} não tem todas as suas mudanças. · Não tem todas as suas mudanças. |
+| Its format can't keep: {0}. | O formato do arquivo não guarda: {0}. |
+| Save as… · Close anyway | Salvar como… · Fechar mesmo assim |
 | Undo in Model: … · Undo in Beliefs: … | Desfazer no Modelo: … · Desfazer em Crenças: … |
 
 ![The Beliefs view in Portuguese](../assets/design/core-5/light-pt/04-beliefs.png)
