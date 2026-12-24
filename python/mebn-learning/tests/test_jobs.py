@@ -13,7 +13,7 @@ from dataclasses import replace
 import numpy as np
 import pytest
 from test_estimate import data, linked
-from test_learn_data import flights, loaded
+from test_learn_data import exported, flights, loaded
 
 from mebn_learning import core, estimate, heldout, learndata
 from mebn_learning.cli import main
@@ -68,9 +68,9 @@ def test_the_theory_is_the_same_byte_for_byte_with_several_jobs(dataset, jobs):
     assert sorted(seen) == sorted(args[1]) and not multiprocessing.active_children()
 
 
-def _all_of(tables, jobs):
+def _all_of(tables, jobs, kind=Pool):
     data = tables.whole
-    with Pool(jobs, tables) as pool:
+    with kind(jobs, tables) as pool:
         tested = heldout.score_hidden_rows(tables, pool=pool)
         theory = learn_theory(data.schema, data.order, data.skeleton, data.values, among=tables.among, pool=pool)
         halves = learndata.count_halves(tables, tested, learndata.saved_arcs(theory), pool=pool)
@@ -89,8 +89,56 @@ def test_learn_data_finds_the_same_with_several_jobs(tmp_path):
     assert two == _all_of(fewer, 3) and two[1] != one[1]
 
 
+@pytest.mark.parametrize("jobs", [None, 2])
+def test_learn_data_takes_the_jobs_it_is_told(tmp_path, monkeypatch, jobs):
+    """Without a number, this short work gets one."""
+    given, share = [], Pool.share
+    monkeypatch.setattr(Pool, "share", lambda self, n, shared: (given.append(n), share(self, n, shared))[1])
+    out = tmp_path / "run"
+    limits = learndata.Limits(jobs=jobs)
+    assert learndata.run(flights(tmp_path / "flights"), out, runner=exported, limits=limits) == 0
+    assert given[-1] == (jobs or 1)
+
+
+def test_rounds_and_halves_that_finish_out_of_order_go_to_the_right_place(tmp_path):
+    tables = loaded(flights(tmp_path / "flights"))
+    assert _all_of(tables, 1) == _all_of(tables, 1, Shuffled)
+
+
 def _wait(shared, seconds):
     time.sleep(seconds)
+
+
+def _back(shared, item):
+    shared["whole"][:1] += 1  # its own copy, which it may change
+    return shared
+
+
+def test_every_process_gets_what_is_shared_as_it_is():
+    whole = np.arange(24).reshape(4, 6)
+    shared = {
+        "whole": whole,
+        "part": whole[:, ::2],
+        "turned": whole.T,
+        "none": np.zeros((0, 3)),
+        "text": np.array(["a", None]),
+    }
+    with Pool(2, shared) as pool:
+        for _, got in pool.run(_back, [0, 1]):
+            assert (got.pop("whole")[1:] == whole[1:]).all()
+            for name, x in got.items():
+                assert np.array_equal(x, shared[name]) and x.dtype == shared[name].dtype
+    assert whole[0, 0] == 0
+
+
+def _fail(shared, item):
+    raise KeyError(item)
+
+
+def test_an_error_in_the_work_is_raised_here_with_where_it_was():
+    with pytest.raises(KeyError, match="7") as e, Pool(2) as pool:
+        list(pool.run(_fail, [7]))
+    assert "in _fail" in e.value.__notes__[0] and not multiprocessing.active_children()
 
 
 def _end(shared, item):
@@ -111,26 +159,50 @@ def test_a_process_that_is_ended_from_outside_is_an_error_with_advice():
     assert not multiprocessing.active_children()
 
 
-KILLED = """
+def _script(tmp_path, text, *, wait=60, **kw):
+    """What a program printed that ran by itself, as the only one that writes temporary files in ``tmp_path / "temp"``."""
+    (tmp_path / "temp").mkdir()
+    (tmp_path / "script.py").write_text(text)
+    path = os.pathsep.join([os.path.dirname(__file__), *filter(None, sys.path)])
+    env = {**os.environ, "PYTHONPATH": path, "TMPDIR": str(tmp_path / "temp")}
+    return subprocess.run(
+        [sys.executable, tmp_path / "script.py"],
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=wait,
+        check=False,
+        **kw,
+    )
+
+
+posix = pytest.mark.skipif(sys.platform == "win32", reason="starts and stops processes as macOS and Linux do")
+
+# More than fits a pipe that nobody reads
+START = """
 import multiprocessing, os, signal, sys
-from mebn_learning.jobs import Pool
+from multiprocessing import resource_tracker, util
+from mebn_learning.jobs import Pool, ProcessEndedError
+from mebn_learning.progress import Cancelled, cancellable
 from test_jobs import _wait
+SHARED = bytes(10_000_000)
+"""
+
+KILLED = (
+    START
+    + """
 if __name__ == "__main__":
-    with Pool(2) as pool:
+    with Pool(2, SHARED) as pool:
         for _ in pool.run(_wait, [0, 60, 60]):
             print(*[p.pid for p in multiprocessing.active_children()], flush=True)
             os.kill(os.getpid(), signal.SIGKILL)
 """
+)
 
 
-@pytest.mark.skipif(sys.platform == "win32", reason="looks for the processes with a signal")
+@posix
 def test_when_the_program_is_killed_its_processes_end_too(tmp_path):
-    (tmp_path / "killed.py").write_text(KILLED)
-    env = {**os.environ, "PYTHONPATH": os.pathsep.join([os.path.dirname(__file__), *filter(None, sys.path)])}
-    out = subprocess.run(
-        [sys.executable, tmp_path / "killed.py"], env=env, stdout=subprocess.PIPE, text=True, check=False
-    ).stdout
-    left = {int(x) for x in out.split()}
+    left = {int(x) for x in _script(tmp_path, KILLED).stdout.split()}
     assert len(left) == 2
     until = time.monotonic() + 30
     while left and time.monotonic() < until:
@@ -141,6 +213,106 @@ def test_when_the_program_is_killed_its_processes_end_too(tmp_path):
             except ProcessLookupError:
                 left.discard(pid)
     assert not left
+    assert not list((tmp_path / "temp").iterdir())  # the user's data
+
+
+ENDS_EARLY = (
+    START
+    + """
+if __name__ == "__main__":
+    resource_tracker.ensure_running()
+    multiprocessing.set_executable("/usr/bin/false")  # every process ends before it has read anything
+    try:
+        with Pool(2, SHARED) as pool:
+            list(pool.run(_wait, [0, 0, 0]))
+    except ProcessEndedError as e:
+        print(e)
+"""
+)
+
+
+@posix
+def test_a_process_that_ends_while_it_starts_is_the_same_error(tmp_path):
+    done = _script(tmp_path, ENDS_EARLY)
+    assert "--jobs 1" in done.stdout and not done.returncode and not done.stderr
+    assert not list((tmp_path / "temp").iterdir())
+
+
+def _half_a_result(shared, item):
+    from multiprocessing.connection import Connection
+
+    def send(self, data, write=os.write):
+        write(self._handle, bytes(data)[: len(data) // 2])
+        os._exit(1)
+
+    Connection._send = send
+    return bytes(10_000)
+
+
+HALF = (
+    START
+    + """
+from test_jobs import _half_a_result
+if __name__ == "__main__":
+    try:
+        with Pool(2, SHARED) as pool:
+            list(pool.run(_half_a_result, [0]))
+    except ProcessEndedError as e:
+        print(e)
+"""
+)
+
+
+@posix
+def test_a_process_that_ends_in_the_middle_of_its_result_is_the_same_error(tmp_path):
+    done = _script(tmp_path, HALF)
+    assert "--jobs 1" in done.stdout and not done.returncode and not done.stderr
+
+
+STOPPED = (
+    START
+    + """
+if __name__ == "__main__":
+    start = util.spawnv_passfds
+    def started(path, args, fds):
+        pid = start(path, args, fds)
+        if any("multiprocessing-fork" in os.fsdecode(x) for x in args):  # not the helper that clears up after them
+            os.killpg(0, signal.SIGINT)
+        return pid
+    util.spawnv_passfds = started
+    try:
+        with cancellable(), Pool(2, SHARED) as pool:
+            list(pool.run(_wait, [60, 60, 60]))
+    except Cancelled:
+        print("cancelled", len(multiprocessing.active_children()))
+"""
+)
+
+
+@posix
+def test_ctrl_c_while_the_processes_start_stops_the_program_without_a_word_from_them(tmp_path):
+    """A terminal sends Ctrl+C to all of them."""
+    done = _script(tmp_path, STOPPED, start_new_session=True)
+    assert (done.stdout, done.stderr, done.returncode) == ("cancelled 0\n", "", 0)
+    assert not list((tmp_path / "temp").iterdir())
+
+
+def test_a_process_that_ends_before_the_next_work_is_the_same_error():
+    with pytest.raises(ProcessEndedError, match="--jobs 1"), Pool(2) as pool:
+        with pytest.raises(ProcessEndedError):
+            list(pool.run(_end, [0]))
+        list(pool.run(_wait, [0]))
+
+
+def _threads(shared, item):
+    return [os.environ.get(x) for x in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS")]
+
+
+def test_each_process_has_one_thread_for_matrix_products():
+    before = dict(os.environ)
+    with Pool(2) as pool:
+        assert [x for _, x in pool.run(_threads, [0, 1])] == [["1"] * 3] * 2
+    assert dict(os.environ) == before
 
 
 THREADS = """
