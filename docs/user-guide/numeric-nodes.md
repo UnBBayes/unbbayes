@@ -64,11 +64,14 @@ The network and its tables don't change: a value or a range counts for one quest
 Each answer has one of two labels.
 
 - **Exact:** the answer is the model's own, apart from the rounding of the computer.
-- **Approximate:** the answer is close, but the steps have changed it a little. More steps usually bring it closer, though not always.
+- **Approximate:** the steps can have changed the answer. Often it's only a little, but the label doesn't say how much. More steps
+  usually bring it closer, though not always.
 
 **What makes an answer approximate** is a child that uses the value of a number, when that value wasn't observed and the child can
 affect the answer. Within a step, UnBBayes then calculates with one value for the whole step. A child that only compares the number
-with a limit loses nothing.
+with a fixed limit, such as 80, loses nothing. Comparing two numbers with each other can make the answer approximate.
+
+Knowing only a range isn't the same as observing the value. With whole numbers, nothing is lost if each step is a single number.
 
 | Is the oven faulty, if… | Label | 4 steps | 32 steps | 128 steps | Exact value |
 |---|---|---|---|---|---|
@@ -77,8 +80,8 @@ with a limit loses nothing.
 | there is smoke | approximate | 83.07 % | 81.77 % | 82.13 % | 82.10 % |
 
 With smoke, the usual 32 steps are 0.33 percentage points off, and 4 steps are 0.97 off. The exact value was calculated without
-UnBBayes, by numerical integration. **The label doesn't say how far off an answer is,** and in another model it can be much more,
-above all if only a few steps hold nearly all of the probability. To see how much the steps matter, ask again with more of them.
+UnBBayes, by numerical integration. **In another model it can be much more,** above all if only a few steps
+hold nearly all of the probability after what was observed. To see how much the steps matter, ask again with more of them.
 
 **An average and a chance** have the label of the answer. One **end of *9 of 10 cases*** can also be approximate because hardly any
 value is probable near it: then a tiny difference moves it far, and more steps don't help.

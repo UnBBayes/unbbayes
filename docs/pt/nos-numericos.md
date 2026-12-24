@@ -67,12 +67,14 @@ A rede e as suas tabelas não mudam: um valor ou um intervalo vale para uma perg
 Cada resposta tem um de dois rótulos.
 
 - **Exata** (*exact*): a resposta é a do próprio modelo, fora o arredondamento do computador.
-- **Aproximada** (*approximate*): a resposta está próxima, mas os passos a mudaram um pouco. Mais passos em geral a deixam mais
-  próxima, mas nem sempre.
+- **Aproximada** (*approximate*): os passos podem ter mudado a resposta. Muitas vezes é pouco, mas o rótulo não diz quanto. Mais
+  passos em geral a deixam mais próxima, mas nem sempre.
 
 **O que torna uma resposta aproximada** é um filho que usa o valor de um número, quando esse valor não foi observado e o filho pode
 afetar a resposta. Dentro de um passo, o UnBBayes calcula então com um só valor para o passo inteiro. Um filho que só compara o
-número com um limite não perde nada.
+número com um limite fixo, como 80, não perde nada. Comparar dois números entre si pode tornar a resposta aproximada.
+
+Saber só um intervalo não é o mesmo que observar o valor. Com números inteiros, nada se perde se cada passo é um só número.
 
 | O forno está com defeito, se… | Rótulo | 4 passos | 32 passos | 128 passos | Valor exato |
 |---|---|---|---|---|---|
@@ -81,8 +83,8 @@ número com um limite não perde nada.
 | há fumaça | aproximada | 83,07 % | 81,77 % | 82,13 % | 82,10 % |
 
 Com fumaça, os 32 passos de costume erram por 0,33 ponto percentual, e 4 passos erram por 0,97. O valor exato foi calculado sem o
-UnBBayes, por integração numérica. **O rótulo não diz quanto uma resposta erra,** e em outro modelo pode ser muito mais, sobretudo se
-poucos passos têm quase toda a probabilidade. Para ver quanto os passos importam, pergunte de novo com mais deles.
+UnBBayes, por integração numérica. **Em outro modelo pode ser muito mais,** sobretudo se poucos passos têm quase toda a
+probabilidade depois do que foi observado. Para ver quanto os passos importam, pergunte de novo com mais deles.
 
 **Uma média e uma chance** têm o rótulo da resposta. Um **extremo de *9 de cada 10 casos*** também pode ser aproximado porque quase
 nenhum valor é provável perto dele: então uma diferença mínima o leva para longe, e mais passos não ajudam.
