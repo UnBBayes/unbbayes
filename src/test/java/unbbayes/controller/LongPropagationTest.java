@@ -324,6 +324,9 @@ public class LongPropagationTest {
 		BufferedImage image = new BufferedImage(2 * component.getWidth(), 2 * component.getHeight(), BufferedImage.TYPE_INT_RGB);
 		java.awt.Graphics2D g = image.createGraphics();
 		g.scale(2, 2);
+		// a status line has no background of its own
+		g.setColor(javax.swing.UIManager.getColor("Panel.background"));
+		g.fillRect(0, 0, component.getWidth(), component.getHeight());
 		component.printAll(g);
 		g.dispose();
 		try {
