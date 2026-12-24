@@ -129,7 +129,7 @@ public class NumericEvidenceTest {
 		algorithm.run();
 		evidence.enter();
 		algorithm.propagate();
-		evidence.check(algorithm);
+		JunctionTreeAlgorithm.checkEvidence(algorithm);
 		return new Asked(evidence, algorithm);
 	}
 
@@ -236,29 +236,36 @@ public class NumericEvidenceTest {
 	}
 
 	/**
-	 * Two causes that are always the same, each with a reading, and the readings disagree. Scaling can't help, as their parents
-	 * differ. The answer is right down to a total weight of 1e-30. Below that there is none, also where a float still has one.
+	 * Two causes that are always the same, each with a reading, and the readings disagree. Each reading makes the other
+	 * cause improbable by the same factor, down to e^-12500, which no double can hold. Together they say nothing.
 	 */
 	@Test
 	public void readingsUnderDifferentParentsThatDisagree() {
 		faulty = written("Faulty", YES_NO, new float[] { 0.1f, 0.9f });
 		ProbabilisticNode copy = written("Copy", YES_NO, new float[] { 1, 0, 0, 1 }, faulty);
-		double near = Math.sqrt(2 * 60);
-		ProbabilisticNode a = number("A", "case { Faulty = true -> normal(0, 1); else -> normal(" + near + ", 1) }", 4, faulty);
-		ProbabilisticNode b = number("B", "case { Copy = true -> normal(0, 1); else -> normal(" + near + ", 1) }", 4, copy);
-		NumericTables.compute(network);
-		assertEquals("e^-60 is about 1e-26", 0.1, ask(a, NumericFinding.value(0), b, NumericFinding.value(near)).belief(faulty), 1e-6);
-		for (double far : new double[] { Math.sqrt(2 * 72), Math.sqrt(2 * 98), 100 }) { // about 1e-31, 1e-42 and 1e-2171
+		ProbabilisticNode a = number("A", "normal(0, 1)", 4, faulty);
+		ProbabilisticNode b = number("B", "normal(0, 1)", 4, copy);
+		for (double far : new double[] { 5, 9, 11, 12, 13.5, 14, 15, 30, 50, 158 }) {
 			a.setNumericPart(real("case { Faulty = true -> normal(0, 1); else -> normal(" + far + ", 1) }", NONE, 4, faulty));
 			b.setNumericPart(real("case { Copy = true -> normal(0, 1); else -> normal(" + far + ", 1) }", NONE, 4, copy));
 			NumericTables.compute(network);
-			try {
-				ask(a, NumericFinding.value(0), b, NumericFinding.value(far));
-				fail("too extreme at " + far);
-			} catch (ImpossibleEvidenceException e) {
-				assertTrue(e.getMessage(), e.isTooImprobable());
-			}
+			Asked asked = ask(a, NumericFinding.value(0), b, NumericFinding.value(far));
+			assertEquals("at " + far, 0.1, asked.belief(faulty), 1e-6);
+			assertEquals("at " + far, -far * far / 2, asked.evidence.getNetwork().getJunctionTree().getLogN(), 1e-3);
 		}
+	}
+
+	/** A range so far out that a float has 0 for it, and one of its two rows even in double. */
+	@Test
+	public void aRangeFarOutInATail() {
+		motor(4);
+		assertEquals(1, ask(heat, NumericFinding.range(300, 301)).belief(faulty), 1e-6);
+		ProbabilisticNode same = number("Same", "case { Faulty = true -> normal(0, 1); else -> normal(0.01, 1) }", 4, faulty);
+		NumericTables.compute(network);
+		double ratio = between(20, 21, 0, 1) / between(20, 21, 0.01, 1);
+		assertEquals(posterior(0.1, ratio, 1), ask(same, NumericFinding.range(20, 21)).belief(faulty), 1e-6);
+		assertEquals(posterior(0.1, ratio, 1),
+				ask(same, NumericFinding.range(20, Double.POSITIVE_INFINITY)).belief(faulty), 1e-4);
 	}
 
 	/** The probability of the evidence, with the factor that the densities were divided by. */

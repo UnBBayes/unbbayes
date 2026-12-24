@@ -77,6 +77,9 @@ public class JunctionTree implements java.io.Serializable, IJunctionTree {
 	/** The same, but already in the compiled tables. */
 	private boolean compiledLostDigits;
 
+	/** See {@link #setLogTables(Map)}; null if no table has them. */
+	private Map<Node, double[]> logTables;
+
 	/** True if the compiled tables were replaced by ones that have findings in them, so the nodes' tables don't give them. */
 	private boolean compiledWithFindings;
 
@@ -459,6 +462,17 @@ public class JunctionTree implements java.io.Serializable, IJunctionTree {
 	}
 
 	/**
+	 * Gives the exact logarithms of tables with numbers that are too small for a float, such as the density of a value far
+	 * out in a tail (#2803). They are used when a propagation is repeated with logarithms: its total is then right however
+	 * small it is. Call it after the network is compiled and before the propagation. The node's own table needs the same
+	 * numbers as far as a float has them, and a number above 0 where the logarithm says that the state is possible.
+	 * @param logTables : for each such node, the natural logarithm of each cell of its table. They aren't copied.
+	 */
+	public void setLogTables(Map<Node, double[]> logTables) {
+		this.logTables = logTables == null || logTables.isEmpty() ? null : logTables;
+	}
+
+	/**
 	 * To call by the network after its propagation. If cells lost digits, and the total is so small that they can matter,
 	 * this repeats the propagation with logarithms in double ({@link LogPropagation}), from the compiled tables. So the
 	 * tables, the marginals and the total are right also when many findings contradict each other (#2923).
@@ -479,7 +493,8 @@ public class JunctionTree implements java.io.Serializable, IJunctionTree {
 		double log = failed || totalUnknown ? Double.NaN : Math.log(totalMantissa) + totalExponent * Math.log(2);
 		logSinceCompiled += log;
 		logForLimit += log - scaledDown * Math.log(2);
-		if (!(lostDigits || compiledLostDigits || totalUnknown || failed)) {
+		boolean fromNodes = compiledLostDigits || logTables != null;
+		if (!(lostDigits || fromNodes || totalUnknown || failed)) {
 			return !failed;
 		}
 		logOfLargeValues = logOfLargeValues(network);
@@ -488,9 +503,9 @@ public class JunctionTree implements java.io.Serializable, IJunctionTree {
 		}
 		double all = Double.NaN;
 		if (getClass() == JunctionTree.class && !network.isID() && !changedOutside
-				&& !(compiledLostDigits && compiledWithFindings)) {
+				&& !(fromNodes && compiledWithFindings)) {
 			try {
-				all = LogPropagation.run(network, this, compiledLostDigits);
+				all = LogPropagation.run(network, this, fromNodes, logTables);
 			} catch (OutOfMemoryError e) {
 				Debug.println(getClass(), "Not enough memory to repeat the propagation in double", new Exception(e));
 			}

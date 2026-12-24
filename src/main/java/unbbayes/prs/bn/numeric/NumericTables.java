@@ -68,6 +68,8 @@ public final class NumericTables {
 		int[] presentBin;
 		/** only for an observed value: the logarithm of its density in each row, in the order of {@link Row} */
 		double[] logDensities;
+		/** the logarithm of each cell, only on a copy for evidence and if a float can't hold all cells; see {@link #getLogTables()} */
+		double[] logCells;
 
 		boolean hasValue() {
 			return finding != null && finding.isValue();
@@ -154,6 +156,17 @@ public final class NumericTables {
 	/** @return the logarithm of all that the densities were divided by */
 	double getLogScale() {
 		return logScale;
+	}
+
+	/** @return the logarithm of each cell, for the nodes whose tables have numbers that a float can't hold */
+	Map<Node, double[]> getLogTables() {
+		Map<Node, double[]> result = new IdentityHashMap<Node, double[]>();
+		for (Plan plan : order) {
+			if (plan.logCells != null) {
+				result.put(plan.node, plan.logCells);
+			}
+		}
+		return result;
 	}
 
 	/** @return the edges of a number in the calculation; for an observed value, the present ones */
@@ -707,7 +720,7 @@ public final class NumericTables {
 				}
 			}
 			for (int i = 0; i < probabilities.length; i++) {
-				plan.cells[row.start() + i] = (float) probabilities[i];
+				setCell(plan, row.start() + i, probabilities[i]);
 			}
 		} while (row.next());
 	}
@@ -754,6 +767,29 @@ public final class NumericTables {
 		return result;
 	}
 
+	/** Sets a cell. For evidence it also keeps the logarithm, from the first cell on that is too small for a float. */
+	private void setCell(Plan plan, int at, double probability) {
+		if (findings == null) {
+			plan.cells[at] = (float) probability;
+			return;
+		}
+		plan.cells[at] = cell(probability, probability > 0);
+		if (plan.logCells == null && probability > 0 && probability < Float.MIN_NORMAL) {
+			plan.logCells = new double[plan.cells.length];
+			for (int i = 0; i < plan.cells.length; i++) {
+				plan.logCells[i] = Math.log(plan.cells[i]); // cells that come later are set again
+			}
+		}
+		if (plan.logCells != null) {
+			plan.logCells[at] = Math.log(probability);
+		}
+	}
+
+	/** @return the number as a float, but never 0 if it is possible: the engine then knows that it can happen */
+	private static float cell(double probability, boolean possible) {
+		return possible ? Math.max(Float.MIN_VALUE, (float) probability) : 0;
+	}
+
 	private static boolean isImpossible(double[] logDensities) {
 		return Arrays.stream(logDensities).allMatch(each -> each == Double.NEGATIVE_INFINITY);
 	}
@@ -789,15 +825,15 @@ public final class NumericTables {
 			double most = Arrays.stream(plan.logDensities).max().getAsDouble();
 			logScale += most;
 			int count = 0;
+			plan.logCells = new double[plan.cells.length];
 			Row row = new Row(plan.node);
 			do {
-				double log = plan.logDensities[count++];
-				float cell = (float) Math.exp(log - most);
-				if (cell == 0 && log > Double.NEGATIVE_INFINITY) {
-					cell = Float.MIN_VALUE; // possible, so not 0. It is far too small to change an answer that is shown
-				}
+				double log = plan.logDensities[count++] - most;
+				float cell = cell(Math.exp(log), log > Double.NEGATIVE_INFINITY);
 				plan.cells[row.start()] = cell;
 				plan.cells[row.start() + 1] = 1 - cell;
+				plan.logCells[row.start()] = log;
+				plan.logCells[row.start() + 1] = Math.log(1 - cell);
 			} while (row.next());
 		}
 	}

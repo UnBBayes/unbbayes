@@ -8,6 +8,7 @@ import unbbayes.prs.INode;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.IRandomVariable;
 import unbbayes.prs.bn.ImpossibleEvidenceException;
+import unbbayes.prs.bn.JunctionTree;
 import unbbayes.prs.bn.JunctionTreeAlgorithm;
 import unbbayes.prs.bn.PotentialTable;
 import unbbayes.prs.bn.ProbabilisticNetwork;
@@ -26,12 +27,10 @@ import unbbayes.prs.id.UtilityNode;
  * <li><b>A range</b> that ends inside a bin splits the bin. The answer adds the parts up again.</li>
  * </ul>
  * To use it: make it, compile {@link #getNetwork()}, call {@link #enter()}, enter other findings on the nodes of
- * {@link #copyOf(Node)}, propagate, call {@link #check(JunctionTreeAlgorithm)}, and read {@link #beliefs(Node)}.
+ * {@link #copyOf(Node)}, propagate, call
+ * {@link JunctionTreeAlgorithm#checkEvidence}, and read {@link #beliefs(Node)}.
  */
 public final class NumericEvidence {
-
-	/** ln(1e-30): with less left of the total weight, some of the tables' floats may be lost, and an answer can look normal and be wrong */
-	private static final double LEAST_LOG_WEIGHT = -30 * Math.log(10);
 
 	private final Map<Node, NumericFinding> findings;
 	private final Map<Node, Node> copies = new IdentityHashMap<Node, Node>();
@@ -148,6 +147,9 @@ public final class NumericEvidence {
 
 	/** Enters the values and ranges in {@link #getNetwork()}, which must be compiled and have no findings on these nodes yet. */
 	public void enter() {
+		if (copy.getJunctionTree() instanceof JunctionTree) {
+			((JunctionTree) copy.getJunctionTree()).setLogTables(tables.getLogTables());
+		}
 		findings.forEach((node, finding) -> {
 			TreeVariable variable = (TreeVariable) copies.get(node);
 			if (finding.isValue()) {
@@ -166,19 +168,6 @@ public final class NumericEvidence {
 				variable.addLikeliHood(inside);
 			}
 		});
-	}
-
-	/**
-	 * Call it after propagation, before reading an answer.
-	 * @throws ImpossibleEvidenceException if there is no answer: the findings can't all be true, or they are too improbable
-	 *             together. With an observed value, that is so below a total weight of 1e-30, where a float may already be wrong
-	 */
-	public void check(JunctionTreeAlgorithm algorithm) {
-		JunctionTreeAlgorithm.checkEvidence(algorithm);
-		boolean hasValue = findings.values().stream().anyMatch(NumericFinding::isValue);
-		if (hasValue && copy.getJunctionTree().getLogN() < LEAST_LOG_WEIGHT) {
-			throw new ImpossibleEvidenceException("These findings are too extreme together to compute an answer.", true);
-		}
 	}
 
 	/**

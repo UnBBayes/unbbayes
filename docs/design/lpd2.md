@@ -169,7 +169,7 @@ note chooses, it was off by up to 0.042 with 64 bins and 0.021 with 128, for evi
 | A value fixed by the parents (`X = 2 * W`) | Doesn't arise in #2803, which refuses such a node. Later: refused, because there is no density. Families also require a standard deviation above 0 |
 | `bins { … }` | The value counts as its bin; a value on an edge belongs to the bin that starts there. A child's condition such as `X <= 30` still uses the value itself. Refused if another case of the same distribution gives the value a density |
 | Outside the range, or density 0 for every parent configuration | An error for impossible evidence, never a row of zeros |
-| Total weight too small to trust | Computed again in double precision. If that isn't enough, an error, "too extreme to compute", never a row of zeros. See below |
+| Total weight too small to trust | Computed again with logarithms in double precision. If that isn't possible, an error, never a row of zeros. See below |
 
 **Densities are scaled before they reach the tables.** A density can be very large or extremely small, and the tables are
 `float`. Unscaled, it could vanish and return [0, 0] with no error, as in #2792. So each row of densities is computed in
@@ -183,18 +183,15 @@ some terms are lost while others survive. On 4.50.0, a total weight of 1e-44 gav
 was still right ([measured on #2803](https://github.com/UnBBayes/unbbayes/issues/2803#issuecomment-8008186314)). So the
 engine tracks the **total weight** left after scaling:
 
-- **Only queries with point evidence are checked.** Ordinary discrete networks keep their answers.
-- **Below 1e-30, the `float` answer is never shown.**
 - **The total covers the whole query.** It is the product of every factor that the engine divides out on the way, not the
-  last one. Checking each step alone isn't enough: in a small `float` calculation, every step stayed above 1e-30 and the
-  answer was still the wrong state.
-- **Below 1e-30, the answer is computed again in double precision** before anything is refused. The total also shrinks with
-  every ordinary reading: 240 unremarkable readings along a chain took it to about 5e-40, and the `float` answer was still
-  right. In double precision the limit is 1e-280. The answer is refused below that, or when the network is too large for
-  the double-precision engine, as "too extreme to compute". That is a different message from impossible evidence, where a
-  density really is 0. Zeros are never shown.
-- **The total is kept in double precision or as a logarithm.** Kept in `float`, it can come out far too large on a long
-  chain (#2916).
+  last one, and it is kept as a logarithm (#2916).
+- **Below 1e-20, the propagation is repeated with logarithms in double precision** if a number was too small for a
+  `float`, as for any contradicting findings (#2923). The repeated pass takes the logarithms of the densities themselves, and
+  of bins that are too small for a `float`, not the numbers in the tables. So it has no lower limit. Two readings that make each other
+  improbable by a factor of e^-12500 still give the right answer.
+- **No answer, with a message:** in a network with decisions, or without enough memory for the second pass, such findings are
+  "too improbable to compute with". That is a different message from impossible evidence, where a density really is 0.
+  Zeros are never shown.
 
 **The stored tables are never touched.** The scaled densities, and the children's rows at `x0`, belong to the query.
 Clearing the evidence gives the original tables back, and a file saved while evidence is set holds the original tables.
