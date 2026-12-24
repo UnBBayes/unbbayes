@@ -379,6 +379,7 @@ final class QualityPage extends JPanel {
 				if (!open.all && say.notNamed() > 0 && card.title.equals(untestedTitle())) {
 					JButton more = Ui.link(say.say("more", String.valueOf(say.notNamed())));
 					more.setName("moreUntested");
+					more.setBorder(BorderFactory.createEmptyBorder(3, 0, 3, 4)); // in line with the names above it
 					more.addActionListener(new ActionListener() {
 						public void actionPerformed(ActionEvent e) {
 							open.all = true;
@@ -400,11 +401,17 @@ final class QualityPage extends JPanel {
 		cards.revalidate();
 		cards.repaint();
 		if (focused) {
-			Component table = Ui.named(this, "qualityTable");
-			if (table != null) {
-				table.requestFocusInWindow();
+			Component next = afterTheList();
+			if (next != null) {
+				next.requestFocusInWindow();
 			}
 		}
+	}
+
+	/** @return what gets the keyboard when the link to the whole list is gone: the next control, or the table when there is none */
+	Component afterTheList() {
+		Component pick = Ui.named(this, "pickColumn");
+		return pick != null ? pick : Ui.named(this, "qualityTable");
 	}
 
 	private String untestedTitle() {

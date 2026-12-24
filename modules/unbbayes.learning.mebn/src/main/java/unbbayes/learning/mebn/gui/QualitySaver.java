@@ -6,6 +6,7 @@ import java.util.Locale;
 import java.util.ResourceBundle;
 
 import javax.swing.JFileChooser;
+import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.filechooser.FileNameExtensionFilter;
 
@@ -30,14 +31,27 @@ interface QualitySaver {
 			chooser.setSelectedFile(proposed);
 			while (chooser.showSaveDialog(over) == JFileChooser.APPROVE_OPTION) {
 				File file = named(chooser.getSelectedFile(), chooser.getFileFilter() == md);
-				if (!file.exists() || JOptionPane.showConfirmDialog(over, QualityWords.say(words, locale, "export.replace", file.getName()),
-						QualityWords.say(words, locale, "export"), JOptionPane.OK_CANCEL_OPTION) == JOptionPane.OK_OPTION) {
+				if (!file.exists()) {
+					return file;
+				}
+				JOptionPane question = replace(words, locale, file.getName());
+				question.createDialog(over, QualityWords.say(words, locale, "export")).setVisible(true);
+				if (question.getOptions()[0].equals(question.getValue())) {
 					return file;
 				}
 			}
 			return null;
 		}
 	};
+
+	/** @return the question before a file is replaced: <i>Replace</i> or <i>Cancel</i>, which has the focus */
+	static JOptionPane replace(ResourceBundle words, Locale locale, String name) {
+		String cancel = words.getString("cancel");
+		JLabel question = new JLabel();
+		question.putClientProperty("html.disable", Boolean.TRUE); // the name is the user's
+		question.setText(QualityWords.say(words, locale, "export.replace", name));
+		return new JOptionPane(question, JOptionPane.QUESTION_MESSAGE, JOptionPane.DEFAULT_OPTION, null, new Object[] { QualityWords.say(words, locale, "export.replaceIt"), cancel }, cancel);
+	}
 
 	/** @return the file with the extension of the chosen kind, which wins over the one in the name */
 	static File named(File file, boolean markdown) {

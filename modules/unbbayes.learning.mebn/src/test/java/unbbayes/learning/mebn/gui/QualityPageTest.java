@@ -29,6 +29,7 @@ import java.util.prefs.Preferences;
 import javax.swing.AbstractButton;
 import javax.swing.JComboBox;
 import javax.swing.JLabel;
+import javax.swing.JOptionPane;
 import javax.swing.JTable;
 import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
@@ -233,7 +234,7 @@ public class QualityPageTest {
 		assertFalse(say.isNothingBetter());
 		assertEquals("Not clear. A simpler method, which looks at one linked row at a time, does about as well. No difference is large enough to tell.",
 				card(say, "Is it better than a simple rule?"));
-		assertEquals("Too few to tell. The one row it ranked highest had OffRoad. Picking one at random finds about 0.3.", QualityWords.plain(say.pick(tested(say, "Region.TerrainType"), 0)));
+		assertEquals("Too few rows to tell. The one row it ranked highest had OffRoad. Picking one at random finds about 0.3.", QualityWords.plain(say.pick(tested(say, "Region.TerrainType"), 0)));
 		for (Object c : report.getJSONArray("columns")) {
 			((JSONObject) c).put("groups", 7);
 			if (((JSONObject) c).optJSONObject("given_all") != null) {
@@ -545,6 +546,22 @@ public class QualityPageTest {
 		assertFalse(QualityExport.isMarkdown(new File("a.html")));
 	}
 
+	/** A file is only replaced on <i>Replace</i>; Enter alone cancels. */
+	@Test
+	public void replacingAFileIsNotTheDefault() throws Exception {
+		onSwing(new Callable<Void>() {
+			public Void call() {
+				JOptionPane question = QualitySaver.replace(bundle(Locale.US), Locale.US, "<b>a.md");
+				assertEquals(Arrays.<Object>asList("Replace", "Cancel"), Arrays.asList(question.getOptions()));
+				assertEquals("Cancel", question.getInitialValue());
+				assertEquals("<b>a.md exists already. Replace it?", ((JLabel) question.getMessage()).getText());
+				assertNull("a name isn't HTML", ((JLabel) question.getMessage()).getClientProperty("html"));
+				assertEquals(Arrays.<Object>asList("Substituir", "Cancelar"), Arrays.asList(QualitySaver.replace(bundle(PT), PT, "a").getOptions()));
+				return null;
+			}
+		});
+	}
+
 	// ---- the page in its window
 
 	private static <T> T onSwing(Callable<T> what) throws Exception {
@@ -684,6 +701,8 @@ public class QualityPageTest {
 				assertEquals("another column starts at its first value", "B6", ((JComboBox<?>) Ui.named(w, "pickValue")).getSelectedItem());
 				((JComboBox<?>) Ui.named(w, "pickColumn")).setSelectedItem("distance");
 				((JComboBox<?>) Ui.named(w, "pickValue")).setSelectedIndex(2);
+				assertEquals("in line with the names", 0, ((AbstractButton) Ui.named(w, "moreUntested")).getInsets().left);
+				assertEquals("the keyboard goes on to the next control", "pickColumn", ((QualityPage) Ui.named(w, "qualityPage")).afterTheList().getName());
 				click(w, "moreUntested");
 				assertNull("the whole list is open", Ui.named(w, "moreUntested"));
 				assertTrue(texts((Container) Ui.named(w, "qualityCards")).toString().contains("pressure and visib"));
