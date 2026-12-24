@@ -7,13 +7,16 @@ A pull request that adds a feature or fixes a bug adds one small file here. It d
 
 ## The file
 
-`changes/<component>/<issue>.<type>.md`
+`release-notes/<component>/<issue>.<type>.md`
 
 - `<component>`: its name in `tools/release/versions.txt`; the core is `unbbayes`.
 - `<issue>`: the GitHub issue's number.
 - `<type>`: `feature`, `fix`, `breaking`, `api` (a row under API CHANGES) or `note` (a line above the lists, such as
   "Needs core 4.50.0 or later.").
 - A second file for the same issue and type adds a word: `2905.fix.save-as.md`.
+
+**One file is one change in one pull request.** Don't add to a fragment that another pull request wrote, even for the
+same issue: parts of an issue can ship in different releases.
 
 The text is what a user of the program should read, in English. Don't write the entry's number or the next version:
 the release step works them out.
