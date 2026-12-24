@@ -19,6 +19,7 @@ ROOT = Path(__file__).resolve().parents[2]
 CLOUDRUN = ROOT / "deploy" / "cloudrun"
 HOST = "unbbayes-web-abc123-uk.a.run.app"
 PUBLIC = "https://web.unbbayes.org"
+NOTICE = "https://site.example/privacy/"
 LIVE_DB = "jdbc:postgresql://ep-live-1.neon.example/unbbayes?sslmode=require"
 OTHER_DB = "jdbc:postgresql://ep-branch-2.neon.example/unbbayes?sslmode=require"
 SECRETS = {
@@ -103,6 +104,10 @@ json.dump(state, open(path, "w"))
 CURL = r'''#!/usr/bin/env python3
 import json, os, sys
 state = json.load(open(os.environ["STUB_STATE"]))
+if sys.argv[-1].endswith("/privacy/"):
+    page = state.get("notice", "<h1>Aviso de privacidade</h1>")
+    print(page.replace("ADDRESS", sys.argv[-1]))
+    sys.exit(0 if page else 22)
 if not state["version"]:
     sys.exit(22)
 print(json.dumps({"service": "unbbayes-web-server", "version": state["version"], "coreVersion": "4.53.0",
@@ -161,6 +166,8 @@ class SignInDeployTest(unittest.TestCase):
         self.log.write_text("")
         full = {"PATH": "%s:%s" % (self.tmp / "bin", os.environ["PATH"]), "HOME": str(self.tmp), "PROJECT": "proj",
                 "STUB_LOG": str(self.log), "STUB_STATE": str(self.state_file)}
+        if env.get("SIGN_IN") == "on" and "PREVIEW" in env:
+            full["PRIVACY_NOTICE"] = NOTICE  # what turning it on always needs; a test can give another one
         full.update(env)
         result = subprocess.run([shell, "deploy/cloudrun/deploy.sh"], cwd=self.repo, env=full, capture_output=True, text=True)
         return result, [json.loads(line) for line in self.log.read_text().splitlines()]
@@ -272,6 +279,42 @@ class SignInDeployTest(unittest.TestCase):
         self.assertEqual("with-sign-in", new["env"]["UNBBAYES_WEB_ALLOW_DELETE"])
         self.assertEqual("1", new["max"])
         self.assertEqual("r1", self.state()["live"], "on for everybody only with the promotion")
+
+    def test_the_privacy_notice_is_set_in_the_deploy_that_turns_it_on(self):
+        name = "UNBBAYES_WEB_AUTH_PRIVACY_NOTICE"
+        on = {"PREVIEW": "v120", "SIGN_IN": "on", "GRACE_END": in_days(91), "LIVE_DATABASE": "1"}
+        self.refused("needs PRIVACY_NOTICE", PRIVACY_NOTICE="", **on)
+        for wrong in ("http://site.example/privacy/", "site.example/privacy/", "https://a|X=1", "https://a b"):
+            self.refused("a whole https address", PRIVACY_NOTICE=wrong, **on)
+        self.refused("goes with a PREVIEW", PRIVACY_NOTICE=NOTICE, PROMOTE="v120")
+        self.state(notice="")
+        self.refused("doesn't open. Publish it first", **on)
+        # 200 with the start page, as the web server answers for any address it doesn't know
+        for other in ("<title>UnBBayes</title>", '<title>UnBBayes</title><link rel="canonical" href="ADDRESS">'):
+            self.state(notice=other)
+            self.refused("says nothing about privacy", **on)
+        self.state(notice="<h1>PRIVACY notice</h1>")
+        self.turn_on()
+        self.assertEqual(NOTICE, self.latest()["env"][name])
+        self.works(PREVIEW="v121", LIVE_DATABASE="1")
+        self.assertEqual(NOTICE, self.latest()["env"][name], "the next release keeps it")
+        moved = "https://site.example/new/privacy/"
+        self.works(PREVIEW="v122", PRIVACY_NOTICE=moved, LIVE_DATABASE="1")
+        self.assertEqual(moved, self.latest()["env"][name])
+
+    def test_the_sign_in_preview_can_show_the_cookie_bar_and_leaves_no_notice_behind(self):
+        name = "UNBBAYES_WEB_AUTH_PRIVACY_NOTICE"
+        self.works(PREVIEW="signin", PRIVACY_NOTICE=NOTICE, LIVE_DATABASE="1")
+        self.assertEqual(NOTICE, self.latest()["env"][name])
+        self.works(PREVIEW="signin", LIVE_DATABASE="1")
+        self.assertNotIn(name, self.latest()["env"])
+
+    def test_sign_in_without_a_privacy_notice_is_not_promoted(self):
+        self.works(PREVIEW="v120", SIGN_IN="on", GRACE_END=in_days(91), LIVE_DATABASE="1")
+        state = self.state()
+        del state["revisions"][-1]["env"]["UNBBAYES_WEB_AUTH_PRIVACY_NOTICE"]
+        self.write(state)
+        self.refused("no privacy notice", PROMOTE="v120")
 
     def test_the_rest_api_goes_on_and_off_together_with_sign_in(self):
         """API tokens work only on /api/v1, and without accounts it must not be open to everybody (#3696)."""
