@@ -628,11 +628,12 @@ With ImageTypeReport(Rpt1) = Wheeled: an SSBN of 8 nodes, float32:
   `BAD_ARGUMENTS`. Antes do MEBN 1.24.0, os passos de uma chamada não tinham ordem, e uma pergunta sobre um passo
   posterior recebia a resposta do primeiro ([#3550](https://github.com/UnBBayes/unbbayes/issues/3550)).
 - **Passos sem ordem.** Os passos que o seu programa acrescenta com `ObjectEntity.addInstance` não têm ordem até
-  você chamar `ObjectEntityInstanceOrdereable.link` com todos os passos do tipo, o primeiro no começo. Um passo que
-  um arquivo de fatos usa sem declarar, como em `(ASSERT (TIMESTEP_LABEL T4))`, também não tem lugar na ordem. A
-  partir do MEBN 1.24.0, uma pergunta que precisa do passo anterior para, e a mensagem diz quais são os passos. Numa
-  chamada a `query`, o código é `SSBN_FAILED`. As outras perguntas são respondidas. Um arquivo PR-OWL (`.owl`) não
-  guarda a ordem; abra o arquivo `.ubf` que fica ao lado dele.
+  você chamar `ObjectEntityInstanceOrdereable.link` com todos os passos do tipo, o primeiro no começo. Um passo
+  que um arquivo de fatos usa, mas nunca declara, também não tem lugar na ordem; declare cada passo com uma
+  linha como `(ASSERT (TIMESTEP_LABEL T4))`, o primeiro no começo. A partir do MEBN 1.24.0, uma pergunta que
+  precisa do passo anterior para, e a mensagem diz quais são os passos. Numa chamada a `query`, o código é
+  `SSBN_FAILED`. As outras perguntas são respondidas. Um arquivo PR-OWL (`.owl`) não guarda a ordem; abra o
+  arquivo `.ubf` que fica ao lado dele.
 - **Mais no resultado.** `result.toJson()` dá a resposta inteira em JSON, com o tamanho da SSBN e hashes SHA-256
   do modelo, da situação e das evidências. `new HeadlessMebn.Options()` desliga a poda, limita as células do maior
   clique (`maxCells`, a proteção a definir em modelos grandes), define um limite de tempo ou acrescenta uma
