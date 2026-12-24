@@ -144,6 +144,20 @@ def test_a_checkout_that_changes_during_the_run_isnt_clean(repo):
     assert "clean: no, after the run, the working tree has changes" in _facts(repo, clean=False)
 
 
+def test_a_commit_during_the_run_isnt_clean(repo):
+    git = ["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@example.org", "-c", "commit.gpgsign=false"]
+    code = f"import subprocess; subprocess.run({[*git, 'commit', '-q', '--allow-empty', '-m', 'y']!r}, check=True)"
+    assert _run(repo, code) == clean_run.NOT_CLEAN
+    assert "clean: no, the checkout moved to " in _facts(repo, clean=False)
+
+
+def test_the_error_stream_is_shown_as_it_is(repo, capfdbinary):
+    """Also what isn't text; the facts have it as an escape, not left out."""
+    assert _run(repo, "import sys; sys.stderr.buffer.write(b'odd \\xff\\n'); sys.exit(4)") == 4
+    assert capfdbinary.readouterr().err.startswith(b"odd \xff\n")
+    assert "  | odd \\xff\n" in _facts(repo, clean=False)
+
+
 def test_what_isnt_ready_isnt_started(repo, capfd):
     started = repo.parent / "started"
     code = f"open({str(started)!r}, 'w').close()"
@@ -172,6 +186,22 @@ def test_what_isnt_ready_isnt_started(repo, capfd):
     started.unlink()
     assert _run(repo, code) == clean_run.REFUSED, "the facts of a run are never replaced"
     assert not started.exists()
+
+
+def test_the_facts_have_no_local_folder(repo):
+    code = f"import sys; print({str(Path.home() / 'x')!r}, file=sys.stderr)"
+    assert (
+        _run(repo, repo / "divides.py", args=("--out", "/some/where else", "--in=/a b", "--n=3")) == clean_run.NOT_CLEAN
+    )
+    text = _facts(repo, clean=False)
+    assert (
+        "command: <path> <checkout>/divides.py --out <path> --in=<path> --n=3\n".replace("--in=<path>", "'--in=<path>'")
+        in text
+    )
+    (repo.parent / "out/run-facts.not-clean.txt").unlink()
+    assert _run(repo, code) == clean_run.NOT_CLEAN
+    text = _facts(repo, clean=False)
+    assert "  | ~/x\n" in text or "  | ~\\x\n" in text
 
 
 def test_a_program_that_isnt_there(repo, capfd):

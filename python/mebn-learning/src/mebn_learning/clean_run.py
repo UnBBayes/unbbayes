@@ -75,6 +75,19 @@ def without_local_paths(text: str, checkout: str) -> str:
     return text
 
 
+def _shown(command: list[str], checkout: str) -> str:
+    """The command line for the facts, with ``<path>`` for a folder outside the checkout."""
+
+    def one(word: str) -> str:
+        option, is_, value = word.partition("=")
+        if is_ and option.startswith("--"):
+            return f"{option}={one(value)}"
+        word = without_local_paths(word, checkout)
+        return "<path>" if os.path.isabs(word) or word.startswith("~") else word
+
+    return " ".join(w if w.startswith("<") else shlex.quote(w) for w in map(one, command))
+
+
 def _run(command: list[str]) -> tuple[int, str]:
     """Runs the command; its error stream is shown as it comes, and returned in full with the exit code."""
     env = dict(os.environ)
@@ -148,7 +161,7 @@ def main(argv: list[str] | None = None, repo: str | Path | None = None) -> int:
     used = [allowed[line] for line in dict.fromkeys(lines) if line in allowed]
     facts = [
         "clean: " + ("no, " + "; ".join(problems) if problems else "yes"),
-        "command: " + without_local_paths(shlex.join(command), top),
+        "command: " + _shown(command, top),
         f"exit code: {code}",
         f"commit: {commit}",
         f"platform: {platform.platform()} (the reference platform: {'yes' if is_reference_platform() else 'no'})",
