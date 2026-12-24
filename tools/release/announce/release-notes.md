@@ -71,6 +71,10 @@ TO CONFIRM ON THE FINAL BUILD: The 26 plug-in ZIPs below were installed together
 
 - **Not on Maven Central yet.** `org.unbbayes:unbbayes:4.52.0` is held to **2027-01-01 (UTC)** by Central's monthly cap on new artifact versions. Until then, use the download.
 - After findings were made permanent (`JunctionTreeAlgorithm.setAsPermanentEvidence`) in a network with extreme tables, more later findings are refused as too improbable than before. None of the answers given was wrong (#2923).
+- **New probabilities on several nodes.** With new probabilities on several nodes that depend on each other, a node can end far from the numbers you typed (#3494).
+- **Decisions that aren't made yet.** When evidence rules out an option of such a decision, the probabilities of the other nodes may not add up to 100%. With negative utilities, the expected utilities and the best option can be wrong too (#3488, #3490).
+- **Very improbable evidence.** An influence diagram may give no answer for findings that are very improbable together. A message says so (#2923).
+- The LPE and MarkovEngine plug-ins show no message when the findings can't all be true (#2923).
 - The MEBN window still shows 0 for every state, with no message, when the findings can't all be true (#3185).
 - The MEBN editor does not ask about unsaved changes yet (#3068). Save a MEBN model before you close it.
 - **Bounds** take only findings of the form "the node is in state S". They follow a double-clicked finding at once, while the beliefs wait for Propagate evidence (#2867).

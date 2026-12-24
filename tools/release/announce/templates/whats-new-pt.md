@@ -59,6 +59,16 @@ antes de descartar mudanças ou substituir um arquivo.
   artefatos, até 1º de janeiro de 2027 (UTC). Até lá, use o arquivo para baixar.
 - **O editor MEBN ainda não pergunta sobre mudanças não salvas**
   ([#3068](https://github.com/UnBBayes/unbbayes/issues/3068)). Salve o modelo MEBN antes de fechar.
+- **Probabilidades-alvo em vários nós.** Com probabilidades-alvo em vários nós que dependem uns dos outros, um nó
+  pode terminar longe dos números que você digitou ([#3494](https://github.com/UnBBayes/unbbayes/issues/3494)).
+- **Decisões ainda não tomadas.** Quando uma evidência descarta uma opção de uma delas, as probabilidades dos
+  outros nós podem não somar 100%. Com utilidades negativas, as utilidades esperadas e a melhor opção também podem
+  estar erradas ([#3488](https://github.com/UnBBayes/unbbayes/issues/3488),
+  [#3490](https://github.com/UnBBayes/unbbayes/issues/3490)).
+- **Evidências muito improváveis.** Um diagrama de influência pode não dar resposta quando as evidências são muito
+  improváveis em conjunto. Uma mensagem avisa ([#2923](https://github.com/UnBBayes/unbbayes/issues/2923)).
+- Os plug-ins LPE e MarkovEngine não mostram mensagem quando as evidências não podem ser todas verdadeiras
+  ([#2923](https://github.com/UnBBayes/unbbayes/issues/2923)).
 - **Os limites aceitam só evidências da forma "o nó está no estado S".** Qualquer outra é recusada pelo nome.
 - **Os limites mudam assim que você dá um duplo clique num estado; as crenças esperam a propagação da evidência**
   (#2867). Propague antes de comparar.
