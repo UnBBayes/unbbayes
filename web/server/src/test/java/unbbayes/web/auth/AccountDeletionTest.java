@@ -208,7 +208,9 @@ class AccountDeletionTest {
 
 	@Test
 	void nobodyOpensOrRestoresItsNetworksAfterwards() throws Exception {
-		TestBrowser ana = signIn(person("Ana"));
+		Person person = person("Ana");
+		TestBrowser ana = signIn(person);
+		UUID user = userOf(person);
 		String live = create(ana);
 		String deletedBefore = create(ana);
 		List<String> keys = List.of(networks.issueOwnerToken(live), networks.issueOwnerToken(deletedBefore));
@@ -247,6 +249,7 @@ class AccountDeletionTest {
 			}
 			assertTrue(networks.isDeleted(ids.get(i)));
 		}
+		assertCleared(user); // with the owner keys
 	}
 
 	@Test
@@ -358,6 +361,7 @@ class AccountDeletionTest {
 						+ column.get("c") + "\") > 0", Long.class, wanted), column + " holds " + wanted);
 			}
 		}
+		assertCleared(user); // with the membership
 	}
 
 	/** Another one than the server's, with these settings; it uses the same database, made for the tests. */
