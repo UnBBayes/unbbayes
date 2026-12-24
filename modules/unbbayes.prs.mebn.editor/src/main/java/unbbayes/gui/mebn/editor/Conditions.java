@@ -129,8 +129,9 @@ final class Conditions {
 			return text.equals(sign);
 		}
 
+		/** Not "&hellip;" either: a formula shows it where a part is missing (#3545), so it is read like an empty place. */
 		boolean isName() {
-			return operator == null && !text.isEmpty() && !is("(") && !is(")") && !is(",");
+			return operator == null && !text.isEmpty() && !is("(") && !is(")") && !is(",") && !is("\u2026");
 		}
 	}
 
