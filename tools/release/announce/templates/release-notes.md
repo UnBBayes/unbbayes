@@ -18,7 +18,15 @@ When digits are lost and the findings are very improbable, UnBBayes repeats the 
 3. Run `unbbayes.sh` (macOS, Linux) or `unbbayes.bat` (Windows), or `java -jar unbbayes.jar` in the unzipped folder.
 4. If you have plug-ins, copy their folders from the old `plugins/` folder, and keep the folders that are already in the new one. Plug-ins in `~/.unbbayes/plugins` are found without copying.
 
-**If you use MEBN, update the plug-in to [1.23.2](https://github.com/UnBBayes/unbbayes/releases/tag/mebn-v1.23.2).**
+### Plug-ins
+
+Plug-ins are separate ZIPs. To add one, unzip it into the `plugins/` folder and restart UnBBayes. The newest ones that work with this version are here:
+
+- **MEBN:** [1.23.2](https://github.com/UnBBayes/unbbayes/releases/tag/mebn-v1.23.2). If you have an older one, please update.
+- **Learning, Incremental Learning, Incremental Junction Tree and MLN:** the [4.51.0 release page](https://github.com/UnBBayes/unbbayes/releases/tag/v4.51.0). Its table also says which plug-ins need another one.
+- **All others:** [plugins-v4.50.0-p3](https://github.com/UnBBayes/unbbayes/releases/tag/plugins-v4.50.0-p3).
+
+### Check the download
 
 Check a download against `SHA256SUMS.txt`: `shasum -a 256 -c SHA256SUMS.txt` on macOS and Linux. Step-by-step instructions: [Install and run](https://unbbayes.org/unbbayes/get-started/install/).
 
@@ -37,6 +45,6 @@ These are additions; existing programs keep working.
 - Many findings that are very improbable together may have no answer in an influence diagram. A message says that they are too improbable to compute (#2923).
 - After findings were made permanent (`setAsPermanentEvidence`) in a network with extreme tables, more later findings get that message than before: 76 of 300 in a trial, 19 before. None of the answers given was wrong; 4 were before (#2923).
 - The LPE plug-in and MarkovEngine show no message for findings that can't all be true (#2923). MarkovEngine keeps amounts of money in the same tables, where 0 is an ordinary value.
-- The other known limits of [4.51.0](https://github.com/UnBBayes/unbbayes/releases/tag/v4.51.0) still apply.
+- {{core}} fixes the four problems with evidence that [4.51.0](https://github.com/UnBBayes/unbbayes/releases/tag/v4.51.0) lists. Its other known limits still apply.
 
 Please report problems as [GitHub issues](https://github.com/UnBBayes/unbbayes/issues).
