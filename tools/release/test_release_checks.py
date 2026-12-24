@@ -293,15 +293,22 @@ class ReleaseChecksTest(unittest.TestCase):
         self.assertIn(f"::warning file={PIN}::{line}\n", out)
         self.assertIn(line, (self.tmp / "summary.md").read_text())
 
-    def test_a_pin_must_be_on_main_and_have_a_reason(self):
+    def test_a_pin_must_be_on_main(self):
         self.cut("release/mcp-1.3.0")
-        off_main = self.git("rev-parse", "release/mcp-1.3.0")
-        for text, words in ((f"{off_main}\nmy own checks\n", "isn't a commit of main"), ("0" * 40 + "\nno such commit\n", "can't ask GitHub"),
-                            (f"{off_main}\n", "expected two lines"), ("main\nthe newest\n", "expected two lines"), ("", "expected two lines")):
-            code, out = self.pinned(text)
-            self.assertEqual(1, code, text)
+        for commit, words in ((self.git("rev-parse", "release/mcp-1.3.0"), "isn't a commit of main"), ("0" * 40, "can't ask GitHub")):
+            code, out = self.pinned(f"{commit}\nmy own checks\n")
+            self.assertEqual(1, code)
             self.assertIn(words, out)
-            self.assertNotIn("---", out)
+            self.assertNotIn("---", out)       # no check ran
+
+    def test_a_pin_has_a_commit_and_a_reason(self):
+        self.assertIsNone(rc.read_pin(self.origin))
+        self.write(PIN, "a" * 40 + "\n\n  the reason \n")
+        self.assertEqual(("a" * 40, "the reason"), rc.read_pin(self.origin))
+        for text in ("", "a" * 40 + "\n", "main\nthe newest\n", "a" * 9 + "\ntoo short\n", "a" * 40 + "\none\ntwo\n"):
+            self.write(PIN, text)
+            with self.assertRaisesRegex(rc.Stop, "expected two lines"):
+                rc.read_pin(self.origin)
 
     def test_a_pin_is_refused_outside_a_release(self):
         self.core_4_51()
