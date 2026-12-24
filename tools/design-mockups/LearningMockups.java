@@ -362,7 +362,7 @@ public final class LearningMockups {
 
 	// ---- review ----
 
-	static final double[][] AT = { { .13, .1 }, { .13, .37 }, { .62, .1 }, { .43, .37 }, { .28, .64 }, { .28, .9 }, { .85, .37 }, { .62, .9 } };
+	static final double[][] AT = { { .13, .1 }, { .13, .37 }, { .62, .1 }, { .48, .37 }, { .28, .64 }, { .28, .9 }, { .85, .37 }, { .62, .9 } };
 
 	static List<PlugInKit.Node> nodes(boolean lift) {
 		List<PlugInKit.Node> n = new ArrayList<>();
