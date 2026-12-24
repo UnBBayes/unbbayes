@@ -174,6 +174,30 @@ public class StructureConstraints {
 		return arcs(forbidden);
 	}
 
+	/** @return a copy; a change to one of the two doesn't change the other (issue #3130). */
+	public StructureConstraints copy() {
+		StructureConstraints copy = new StructureConstraints();
+		for (Map.Entry<String, Set<String>> arcs : required.entrySet()) {
+			copy.required.put(arcs.getKey(), new LinkedHashSet<String>(arcs.getValue()));
+		}
+		for (Map.Entry<String, Set<String>> arcs : forbidden.entrySet()) {
+			copy.forbidden.put(arcs.getKey(), new LinkedHashSet<String>(arcs.getValue()));
+		}
+		copy.tier.putAll(tier);
+		copy.tiers.addAll(tiers);
+		return copy;
+	}
+
+	/**
+	 * @return the variables of a circle that the required arcs make, each one pointing to the next and the last to the
+	 *         first; empty if they make none (issue #3130).
+	 */
+	public List<String> getRequiredCircle() {
+		List<String> circle = requiredCycle();
+		Collections.reverse(circle); // the walk goes from a child to its parents
+		return circle;
+	}
+
 	/** @return whether there are no constraints at all. */
 	public boolean isEmpty() {
 		return required.isEmpty() && forbidden.isEmpty() && tiers.isEmpty();
@@ -301,18 +325,27 @@ public class StructureConstraints {
 
 	/** @return a cycle of required arcs as text, or null if there is none. */
 	private String findRequiredCycle() {
+		List<String> path = requiredCycle();
+		if (path.isEmpty()) {
+			return null;
+		}
+		StringBuilder cycle = new StringBuilder();
+		for (String name : path) {
+			cycle.append(name).append(" <- ");
+		}
+		return cycle.append(path.get(0)).toString();
+	}
+
+	/** @return a cycle of required arcs, each variable before its parent; empty if there is none. */
+	private List<String> requiredCycle() {
 		Map<String, Integer> state = new HashMap<String, Integer>(); // 1 on the path, 2 done
 		for (String start : required.keySet()) {
 			List<String> path = new ArrayList<String>();
 			if (visit(start, state, path)) {
-				StringBuilder cycle = new StringBuilder();
-				for (String name : path) {
-					cycle.append(name).append(" <- ");
-				}
-				return cycle.append(path.get(0)).toString();
+				return path;
 			}
 		}
-		return null;
+		return new ArrayList<String>();
 	}
 
 	/** Depth-first walk up the required parents; true when it meets a variable on the path. */
