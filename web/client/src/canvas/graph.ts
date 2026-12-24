@@ -17,6 +17,8 @@ export interface Bar {
   best?: boolean;
   /** True for a decision's option under which the evidence is impossible: it has no expected utility (#3490). */
   impossible?: boolean;
+  /** The option chosen instead, when the decision is already made: nothing was computed for this one (#3521). */
+  chosen?: string;
 }
 
 /** One decision's expected utilities, as expected_utilities returns them (#908). */
@@ -25,6 +27,8 @@ export interface DecisionUtilities {
   /** null for an option under which the evidence is impossible (#3490) */
   expectedUtilities: (number | null)[];
   best: string;
+  /** True when the evidence has the decision already made, for `best` (#3521) */
+  fixedByEvidence?: boolean;
 }
 
 /** What a node on the canvas shows. */
@@ -105,11 +109,16 @@ export function decisionBars(options: string[], eu: DecisionUtilities | undefine
     return options.map((state) => ({ state, probability: null }));
   }
   const values = eu.expectedUtilities;
-  const known = values.filter((v): v is number => v !== null);
+  // once the decision is made, the engine has a 0 for the other options that is no expected utility
+  const notChosen = (i: number) => eu.fixedByEvidence === true && options[i] !== eu.best;
+  const known = values.filter((v, i): v is number => v !== null && !notChosen(i));
   const low = Math.min(...known);
   const high = Math.max(...known);
   return options.map((state, i) => {
     const utility = values[i];
+    if (notChosen(i)) {
+      return { state, probability: null, chosen: eu.best };
+    }
     return utility === null
       ? { state, probability: null, impossible: true }
       : { state, utility, probability: high === low ? 1 : (utility - low) / (high - low), best: state === eu.best };
@@ -123,9 +132,9 @@ export function utilitiesOf(data: unknown): Map<string, DecisionUtilities> | nul
     return null;
   }
   const ret = new Map<string, DecisionUtilities>();
-  for (const d of decisions as { node?: unknown; options?: unknown; expectedUtilities?: unknown; best?: unknown }[]) {
+  for (const d of decisions as { node?: unknown; options?: unknown; expectedUtilities?: unknown; best?: unknown; fixedByEvidence?: unknown }[]) {
     if (typeof d?.node === 'string' && Array.isArray(d.options) && Array.isArray(d.expectedUtilities) && typeof d.best === 'string') {
-      ret.set(d.node, { options: d.options as string[], expectedUtilities: d.expectedUtilities as (number | null)[], best: d.best });
+      ret.set(d.node, { options: d.options as string[], expectedUtilities: d.expectedUtilities as (number | null)[], best: d.best, ...(d.fixedByEvidence === true ? { fixedByEvidence: true } : {}) });
     }
   }
   return ret;
