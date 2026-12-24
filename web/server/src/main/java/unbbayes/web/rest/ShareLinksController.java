@@ -195,6 +195,10 @@ public class ShareLinksController {
 		if (links == null) {
 			throw ApiException.of(NetworkService.NOT_ALLOWED, "this server has no share links", null);
 		}
+		call(() -> {
+			Authorizer.requireNoToken(caller(http), "open a share link");
+			return null;
+		});
 		long wait = redeems.tryAcquire(networks.clientOf(http.getRemoteAddr(), http.getHeader("X-Forwarded-For")));
 		if (wait > 0) {
 			throw ApiException.of(NetworkService.RATE_LIMITED, "too many links opened from this address", "Try again in a moment.")

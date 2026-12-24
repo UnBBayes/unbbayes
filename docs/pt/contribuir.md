@@ -75,8 +75,8 @@ Os testes de um plug-in ficam na pasta dele, em `modules/`; o comando está em
 4. **Envie o seu branch e abra o pull request.** Cite a issue nele (`Fixes #123`) e diga o que mudou, por quê e como você
    testou.
 
-As verificações começam com o pull request. A verificação `PR labels` pede duas etiquetas. Se você não puder pôr etiquetas,
-deixe-a em vermelho: um mantenedor as acrescenta. Todo pull request é revisado antes de ser aceito.
+Se você não é membro do projeto, a maioria das verificações espera até um mantenedor liberá-las. A verificação `PR labels` é
+executada logo e pede duas etiquetas. Se você não puder pôr etiquetas, deixe-a em vermelho, e um mantenedor as acrescenta. Todo pull request é revisado antes de ser aceito.
 
 ## 5. Refaça as figuras da documentação
 
