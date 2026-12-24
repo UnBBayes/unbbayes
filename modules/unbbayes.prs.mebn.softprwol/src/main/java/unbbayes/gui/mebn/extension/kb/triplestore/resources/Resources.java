@@ -35,7 +35,7 @@ public class Resources extends unbbayes.gui.mebn.resources.Resources {
 		{"Error" , "Error"},
 		
 		{"ConnectionError" , "Error trying connect to triplestore."},
-		{"ConnectionSuccessfull" , "Connection sucessfull."},
+		{"ConnectionSuccessfull" , "Connected."},
 		// #2879: the Knowledge base button of the MEBN 2.0 editor
 		{"TriplestoreConnected" , "Triplestore: connected"},
 		{"TriplestoreNotConnected" , "Triplestore: not connected"},
