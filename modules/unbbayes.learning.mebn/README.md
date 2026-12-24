@@ -122,6 +122,18 @@ The page (#3021) shows a finished `learn-data` run, from the `report.json` in it
 `QualityPageTest` holds the page against the program's own `report.md` for five whole runs in `src/test/resources/quality`: the headline, and each column's
 label, gain, range and rows. When the report's format or words change, make them again with `mebn-learning learn-data` and copy `report.json` and `report.md`.
 
+### The *Ask* page of Tools > MEBN Learning...
+
+It asks `mebn-learning ask` about one column of one row of the user's tables (#3023; [the command](../../python/mebn-learning/docs/ask.md)).
+
+- `AskTables` reads the run's files: which columns were learned, the keys of the rows, and why a row was left out.
+- `AskModel` is the question: the row, the user's changes and the answer. After each change it lists what is known again, and it runs one command at a time.
+- `AskCommand` runs the program in the background. The question and its answer are in a temporary folder that is deleted at once, because they have values of the user's tables.
+- `AskWords` makes every sentence, on the page and in the copied text. `PageWords` has what it shares with `QualityWords`. `AskPage` only shows them.
+
+The program gives its reasons for no answer as text, and `AskWords` puts those it knows in the user's words. `AskPageTest` holds those patterns against the program's sources, so a
+change there fails here.
+
 Build the zip:
 
 ```sh
@@ -138,15 +150,3 @@ ending the process tree. No window is opened. The pictures of each step come fro
 `tools/docs-screenshots/LearnMTheoryTutorial.java` (in-process, printAll), with the plug-ins in `UNBBAYES_HOME`:
 `docs/assets/tutorials/mebn-learning-gui/{light,dark}/` (EN) and `mebn-learning-gui-pt/` (PT), made on a released UnBBayes
 4.50.0 with the MEBN plug-in 1.22.0 and a real `mebn-learning e2e` run on Vehicle Identification, seed 1.
-
-### The *Ask* page of Tools > MEBN Learning...
-
-It asks `mebn-learning ask` about one column of one row of the user's tables (#3023; [the command](../../python/mebn-learning/docs/ask.md)).
-
-- `AskTables` reads the run's files: which columns were learned, the keys of the rows, and why a row was left out.
-- `AskModel` is the question: the row, the user's changes and the answer. After each change it lists what is known again, and it runs one command at a time.
-- `AskCommand` runs the program in the background. The question and its answer are in a temporary folder that is deleted at once, because they have values of the user's tables.
-- `AskWords` makes every sentence, on the page and in the copied text. `PageWords` has what it shares with `QualityWords`. `AskPage` only shows them.
-
-The program gives its reasons for no answer as text, and `AskWords` recognises three of them. `AskPageTest` holds those patterns against the program's sources, so a
-change there fails here.
