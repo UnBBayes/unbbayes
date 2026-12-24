@@ -284,6 +284,21 @@ public class SoftEvidenceFitTest {
 		assertBelief(1, c);
 	}
 
+	/** B is yes whenever A is. 30% and 30.2% fit, but only slowly: that must not be given up early. */
+	@Test
+	public void numbersThatFitSlowly() throws Exception {
+		a = node("A", 2, new float[] { .5f, .5f });
+		b = node("B", 2, new float[] { 1, 0, .5f, .5f }, a);
+		compile();
+		give(a, .3, .7);
+		give(b, .302, .698);
+		propagate();
+		assertTrue("rounds: " + algorithm.getSoftEvidenceFit().getRounds(), algorithm.getSoftEvidenceFit().getRounds() > SoftEvidenceFit.WINDOW);
+		assertTrue(algorithm.getSoftEvidenceFit().isExact());
+		assertBelief(.3, a);
+		assertBelief(.302, b);
+	}
+
 	/** B is yes whenever A is, so B can't be below A. Exactly at that limit, the rounds only come close. */
 	@Test
 	public void numbersThatOnlyJustFit() throws Exception {
