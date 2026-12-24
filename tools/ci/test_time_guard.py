@@ -22,15 +22,28 @@ with open(HERE / 'time-guard.json', encoding='utf-8') as f:
 K = "rest|unbbayes.prs.prm.ru|a.SlowTest"
 
 
+# Classes that take the same time everywhere, so that the guard knows the speed of the runner in these fixtures.
+SHARDS = ("rest", "headless", "compat", "build", "newer-java (25, 27)", "newer-java (25)")
+
+
+def steady(classes, entry):
+    out = dict(classes)
+    for s in SHARDS:
+        if sum(k.startswith(s + "|") for k in classes) < 5:
+            out.update({f"{s}|m|steady.S{i}": entry for i in range(5)})
+    return out
+
+
 def base(classes=None, jobs=None, wall=(280, 295)):
     return {"runs": 20, "wall": {"p50": wall[0], "p90": wall[1]},
-            "classes": classes if classes is not None else {K: {"n": 20, "p50": 40.0, "p90": 48.0}},
+            "classes": steady(classes if classes is not None else {K: {"n": 20, "p50": 40.0, "p90": 48.0}},
+                              {"n": 20, "p50": 2.0, "p90": 2.2}),
             "jobs": jobs if jobs is not None else {"modules shard (rest)": {"n": 20, "p50": 200.0, "p90": 230.0},
                                                    "headless": {"n": 20, "p50": 100.0, "p90": 110.0}}}
 
 
 def cur(classes=None, jobs=None, wall=250):
-    return {"wall": wall, "classes": classes or {}, "jobs": jobs or {}}
+    return {"wall": wall, "classes": steady(classes or {}, 2.0), "jobs": jobs or {}}
 
 
 def kinds(flags):
@@ -38,7 +51,7 @@ def kinds(flags):
 
 
 class Thresholds(unittest.TestCase):
-    """The file is the Uber TL's ruling on #2686; a change to it is a change to the rule."""
+    """The Uber TL decides these values (#2686, changed in #3666); a change to it is a change to the rule."""
 
     def test_the_ruled_values(self):
         self.assertEqual({"over_p90_ratio": 1.25, "over_p90_seconds": 5}, T["class"])
@@ -95,6 +108,18 @@ class ClassFlags(unittest.TestCase):
         self.assertEqual([], tg.compare(b, cur(slow_runner, {"modules shard (rest)": 290.0}), T))
         flags = tg.compare(b, cur(dict(slow_runner, **{names[0]: 60.0})), T)
         self.assertEqual([("class", names[0], True)], kinds(flags), "a class slower than its runner explains still shows")
+
+    def test_without_a_known_speed_a_flag_is_only_reported(self):
+        k = "optimizer|m|a.OneBigTest"                        # the only class of its job: is it slow, or its runner?
+        b = base({k: {"n": 20, "p50": 100.0, "p90": 140.0}}, {"modules shard (optimizer)": {"n": 20, "p50": 180.0, "p90": 219.0}})
+        flags = tg.compare(b, cur({k: 181.0}, {"modules shard (optimizer)": 260.0}), T)
+        self.assertEqual({("class", k, False), ("job", "modules shard (optimizer)", False)}, set(kinds(flags)))
+
+    def test_a_job_that_is_slower_as_a_whole_is_named_in_the_table(self):
+        c = cur()
+        c["classes"] = {k: v * (1.4 if k.startswith("rest|") else 1) for k, v in c["classes"].items()}
+        self.assertEqual([], tg.compare(base({}), c, T))
+        self.assertIn("rest **1.4**, ", tg.markdown(base({}), c, [], "x"))
 
     def test_a_fast_runner_makes_no_time_look_slow(self):
         names = [f"rest|m|a.T{i}" for i in range(6)]
@@ -215,6 +240,9 @@ class CommandLine(unittest.TestCase):
                 json.dump({"jobs": jobs}, f)
             with open(os.path.join(run, "7.log"), "w", encoding="utf-8") as f:
                 f.write(SUREFIRE.format(secs))
+                f.write("\n[INFO] --- surefire:3.2.5:test (default-test) @ m ---\n")
+                f.writelines("[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.0 s -- in "
+                             f"steady.S{i}\n" for i in range(5))
             b = os.path.join(d, "baseline.json")
             if baseline:
                 with open(b, "w", encoding="utf-8") as f:
@@ -233,6 +261,7 @@ class CommandLine(unittest.TestCase):
         self.assertIn("| class | `rest · unbbayes.prs.prm.ru · a.SlowTest` | 61 s | 40 s | 48 s |", out)
         self.assertIn("wall time **210 s**", out)                    # 07:00:00 queued to 07:03:30 done
         self.assertIn("report-only now", out)
+        self.assertIn("rest **1.0**", out)
 
     def test_enforce_exits_one_and_the_label_zero(self):
         self.assertEqual(1, self.run_cli(61, extra=["--enforce"])[0])

@@ -62,7 +62,7 @@ jobs:
           # the newest baseline that a run on main of this repository made: a pull request could upload one of the same name
           id=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=ci-time-baseline&per_page=20" --jq '[.artifacts[]
             | select((.expired | not) and .workflow_run.head_branch == "main"
-              and .workflow_run.head_repository_id == .workflow_run.repository_id)] | .[0].id // empty')
+              and .workflow_run.head_repository_id == .workflow_run.repository_id)] | max_by(.created_at).id // empty')
           if [ -n "$id" ]; then
             gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > baseline.zip
             unzip -q -o baseline.zip baseline.json
