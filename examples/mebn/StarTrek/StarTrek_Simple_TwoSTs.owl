@@ -2228,25 +2228,25 @@ else
                                             <isProbDistOf rdf:resource="#SRDistance"/>
                                             <hasDeclaration rdf:datatype=
                                             "http://www.w3.org/2001/XMLSchema#string"
-                                            >if any sr2 have ( ItExists = false | ItExists = absurd )
+                                            >if any st have ( ItExists = false | ItExists = absurd )
   [ OutOfRange = 0 , TorpedoRange = 0 , Phaser2Range = 0 , 
     Phaser1Range = 0 , PulseCanonRange = 0 , Nothing = 1 ] 
-else if any sr2 have ( CloakMode = true ) 
+else if any st have ( CloakMode = true ) 
   [ OutOfRange = .0001 , TorpedoRange = .0001 , Phaser2Range = .0001 , 
     Phaser1Range = .0001 , PulseCanonRange = .0001 , Nothing = .9995 ]
-else if any sr2 have ( DistFromOwn = OutOfRange ) 
+else if any st have ( DistFromOwn = OutOfRange ) 
   [ OutOfRange = .99 , TorpedoRange = .004 , Phaser2Range = .003 , 
     Phaser1Range = .002 , PulseCanonRange = .001 , Nothing = 0 ]
-else if any sr2 have ( DistFromOwn = TorpedoRange ) 
+else if any st have ( DistFromOwn = TorpedoRange ) 
   [ OutOfRange = .0035 , TorpedoRange = .99 , Phaser2Range = .0035 , 
     Phaser1Range = .002 , PulseCanonRange = .001 , Nothing = 0 ]
-else if any sr2 have ( DistFromOwn = Phaser2Range ) 
+else if any st have ( DistFromOwn = Phaser2Range ) 
   [ OutOfRange = .0015 , TorpedoRange = .0035 , Phaser2Range = .99 , 
     Phaser1Range = .0035 , PulseCanonRange = .0015 , Nothing = 0 ]
-else if any sr2 have ( DistFromOwn = Phaser1Range ) 
+else if any st have ( DistFromOwn = Phaser1Range ) 
   [ OutOfRange = .001 , TorpedoRange = .002 , Phaser2Range = .0035 , 
     Phaser1Range = .99 , PulseCanonRange = .0035 , Nothing = 0 ]
-else if any sr2 have ( DistFromOwn = PulseCanonRange ) 
+else if any st have ( DistFromOwn = PulseCanonRange ) 
   [ OutOfRange = .001 , TorpedoRange = .002 , Phaser2Range = .003 , 
     Phaser1Range = .004 , PulseCanonRange = .99 , Nothing = 0 ]
 else 
@@ -2294,25 +2294,25 @@ else
                                   <DeclarativeDist rdf:ID="SRClass_Table">
                                     <hasDeclaration rdf:datatype=
                                     "http://www.w3.org/2001/XMLSchema#string"
-                                    >if any sr2 have ( ItExists = false | ItExists = absurd ) 
+                                    >if any st have ( ItExists = false | ItExists = absurd ) 
   [ WarBird = 0 , Cruiser = 0 , 
     Explorer = 0 , Frigate = 0 , Freighter = 0 , Nothing = 1 ] 
-else if any sr2 have ( CloakMode = true ) 
+else if any st have ( CloakMode = true ) 
   [ WarBird = .0001 , Cruiser = .0001 , 
     Explorer = .0001 , Frigate = .0001 , Freighter = .0001 , Nothing = .9995 ] 
-else if any sr2 have ( StarshipClass = WarBird ) 
+else if any st have ( StarshipClass = WarBird ) 
   [ WarBird = .95 , Cruiser = .025 , 
     Explorer = .015 , Frigate = .007 , Freighter = .003 , Nothing = .0 ] 
-else if any sr2 have ( StarshipClass = Explorer ) 
+else if any st have ( StarshipClass = Explorer ) 
   [ WarBird = .01 , Cruiser = .015 , 
     Explorer = .95 , Frigate = .015 , Freighter = .01, Nothing = .0 ] 
-else if any sr2 have ( StarshipClass = Freighter ) 
+else if any st have ( StarshipClass = Freighter ) 
   [ WarBird = .01 , Cruiser = .01 , 
     Explorer = .02 , Frigate = .01 , Freighter = .95 , Nothing = .0 ] 
-else if any sr2 have ( StarshipClass = Cruiser ) 
+else if any st have ( StarshipClass = Cruiser ) 
   [ WarBird = .02 , Cruiser = .95 , 
     Explorer = .015 , Frigate = .01 , Freighter = .005 , Nothing = 0 ] 
-else if any sr2 have ( StarshipClass = Frigate ) 
+else if any st have ( StarshipClass = Frigate ) 
   [ WarBird = .008 , Cruiser = .012 , 
     Explorer = .02 , Frigate = .95 , Freighter = .01 , Nothing = .0 ] 
 else 

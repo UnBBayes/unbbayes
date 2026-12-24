@@ -135,12 +135,17 @@ UnBBayes builds the SSBN: one node for each random variable of each entity the q
 findings entered (a green tick), and compiles it. The query node, **DangerToSelf__ST0_T0**, is last in the tree
 on the left.
 
-![The SSBN, compiled: nodes such as ZoneNature__Z1, DistFromOwn__ST2_T0, StarshipClass__ST2 with their probabilities; the tree on the left ends with DangerToSelf__ST0_T0, Un 74.58%](../assets/tutorials/mebn/light/06-ssbn.png#only-light)
-![The SSBN, compiled: nodes such as ZoneNature__Z1, DistFromOwn__ST2_T0, StarshipClass__ST2 with their probabilities; the tree on the left ends with DangerToSelf__ST0_T0, Un 74.58%](../assets/tutorials/mebn/dark/06-ssbn.png#only-dark)
+![The SSBN, compiled: nodes such as ZoneNature__Z1, DistFromOwn__ST2_T0, StarshipClass__ST2 with their probabilities; the tree on the left ends with DangerToSelf__ST0_T0, Un 74.43%](../assets/tutorials/mebn/light/06-ssbn.png#only-light)
+![The SSBN, compiled: nodes such as ZoneNature__Z1, DistFromOwn__ST2_T0, StarshipClass__ST2 with their probabilities; the tree on the left ends with DangerToSelf__ST0_T0, Un 74.43%](../assets/tutorials/mebn/dark/06-ssbn.png#only-dark)
 
-The danger is *Un*acceptable with 74.58 % (column **Situation 1** below). The harm potential of each other
+The danger is *Un*acceptable with 74.43 % (column **Situation 1** below). The harm potential of each other
 starship tells why: ST2 is a cloaked warbird at torpedo range (100 %), ST4 is cloaked at phaser range
-(90.81 %), and nothing is known about the class of ST3 (61.21 %). ST1 is a freighter (5 %).
+(90.81 %), and nothing is known about the class of ST3 (48.23 %). ST1 is a freighter (5 %).
+
+!!! note "74.58 % instead of 74.43 %?"
+    You have MEBN 1.23.1 or earlier. The example model of those versions has a typing mistake in the script of
+    `SRDistance`, so a sensor report says nothing about the distance of a ship. MEBN 1.24.0 corrects it
+    ([#3149](https://github.com/UnBBayes/unbbayes/issues/3149)).
 
 ## 4. Add a finding and ask again
 
@@ -159,13 +164,13 @@ Run the same query again, **DangerToSelf** with **ST0** and **T0**.
 
 | Node | State | Situation 1 | With ST3 = Freighter |
 |---|---|---|---|
-| DangerToSelf__ST0_T0 | Un | 74.58 % | **71.08 %** |
-| DangerToSelf__ST0_T0 | Hi | 13.91 % | 15.10 % |
-| DangerToSelf__ST0_T0 | Medium | 7.14 % | 8.00 % |
-| DangerToSelf__ST0_T0 | Low | 4.37 % | 5.83 % |
+| DangerToSelf__ST0_T0 | Un | 74.43 % | **71.08 %** |
+| DangerToSelf__ST0_T0 | Hi | 13.75 % | 15.10 % |
+| DangerToSelf__ST0_T0 | Medium | 7.05 % | 8.00 % |
+| DangerToSelf__ST0_T0 | Low | 4.76 % | 5.83 % |
 | HarmPotential__st1_T0 | true | 5.00 % | 5.00 % |
 | HarmPotential__st2_T0 | true | 100.00 % | 100.00 % |
-| HarmPotential__st3_T0 | true | 61.21 % | **1.00 %** |
+| HarmPotential__st3_T0 | true | 48.23 % | **1.00 %** |
 | HarmPotential__st4_T0 | true | 90.81 % | 90.81 % |
 
 ST3 is now almost harmless, but the danger drops only a little: the cloaked warbird ST2 and the cloaked ST4
@@ -241,18 +246,18 @@ Bayesian network.
    **ST0** and **T0**. After a few seconds the SSBN appears, with no warning, and **DangerToSelf__ST0_T0** is
    close to the exact answer of step 3.
 
-    ![The Starship SSBN with Gibbs sampling: in the list, DangerToSelf__ST0_T0 Hi 13.92%, Low 4.52%, Medium 7.15%, Un 74.4%; no warning](../assets/tutorials/mebn-gibbs/light/03-starship.png#only-light)
-    ![The Starship SSBN with Gibbs sampling: in the list, DangerToSelf__ST0_T0 Hi 13.92%, Low 4.52%, Medium 7.15%, Un 74.4%; no warning](../assets/tutorials/mebn-gibbs/dark/03-starship.png#only-dark)
+    ![The Starship SSBN with Gibbs sampling: in the list, DangerToSelf__ST0_T0 Hi 13.82%, Low 4.65%, Medium 7.07%, Un 74.46%; no warning](../assets/tutorials/mebn-gibbs/light/03-starship.png#only-light)
+    ![The Starship SSBN with Gibbs sampling: in the list, DangerToSelf__ST0_T0 Hi 13.82%, Low 4.65%, Medium 7.07%, Un 74.46%; no warning](../assets/tutorials/mebn-gibbs/dark/03-starship.png#only-dark)
 
 | Query | Node = state | Gibbs | Exact | Gibbs warns |
 |---|---|---|---|---|
 | OR(a) | OR__a = Yes | 87.62 % | 87.50 % | no |
 | OR(a) | Parent__A = Yes | 50.00 % | 50.00 % | no |
-| DangerToSelf(ST0, T0) | DangerToSelf__ST0_T0 = Un | 74.40 % | 74.58 % | no |
+| DangerToSelf(ST0, T0) | DangerToSelf__ST0_T0 = Un | 74.46 % | 74.43 % | no |
 
 *Exact* is the Default Algorithm. Sampling is random, so your numbers will differ a little; a run without a
 warning is within **2 percentage points** of the exact value. Over 20 runs the largest difference was 0.8
-points on `or.ubf` and 0.3 points on the Starship query, which took 2 to 8 seconds. The Default Algorithm is
+points on `or.ubf` and 0.4 points on the Starship query, which took 2 to 8 seconds. The Default Algorithm is
 exact and fast on SSBNs of this size; Gibbs sampling pays off when the SSBN is too large for exact inference.
 If Gibbs does warn (for example, when it hits the 10-second limit before the chains agree), the warning gives
 the largest R-hat and standard error, and the probabilities may be off by more than 2 points.

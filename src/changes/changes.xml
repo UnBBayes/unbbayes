@@ -21,6 +21,9 @@
 			<action dev="Rommel Carvalho" type="fix" issue="2951">
 				Plug-in MEBN 1.24.0: in an LPD script, a state or variable that starts with a lowercase "i" is no longer taken for an "if" after a comma, and an "IF" in capitals after a comma is. (2951)
 			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3149">
+				Plug-in MEBN 1.24.0: the Starship examples use what a sensor report says about a ship's distance; a typing mistake in their scripts had left it out. The tutorial's answer, DangerToSelf(ST0, T0) = Un, is now 74.43 % instead of 74.58 %. (3149)
+			</action>
 			<action dev="Rommel Carvalho" type="fix" issue="3055">
 				Plug-ins MEBN 1.24.0 and PR-OWL 2 1.2.16: a model given by its file name alone, with no folder, opens (HeadlessMebnCli --model model.ubf). UbfIO and UbfIO2 failed with a NullPointerException, and only ./model.ubf or a full path worked. (3055)
 			</action>

@@ -27,8 +27,8 @@ import unbbayes.prs.mebn.ResidentNode;
  * <p>The models are those of the golden tests' list, which {@code MebnExampleListTest} keeps complete. The ones that list excludes need
  * another module's plug-in to load.</p>
  *
- * <p>The checker misses one kind of fault (#3181): an "any" that shares no variable with one of the parents its condition names. Of the
- * shipped scripts, only {@code ZoneMD} has it, in {@code StarTrek_Laxmi} and both copies of {@code StarTrek_Simple_TwoSTs} ("any t").</p>
+ * <p>The checker misses one kind of fault (#3181): an "any" that shares no variable with one of the parents its condition names. No
+ * shipped script has it any more.</p>
  */
 public class ShippedScriptsTest {
 
@@ -38,21 +38,12 @@ public class ShippedScriptsTest {
 	private static final Map<String, String> WARNED = new TreeMap<String, String>();
 
 	static {
-		String starship = "\"any sr2\" matches no parent; the Starship models are corrected in a pull request of their own (#3149)";
 		REFUSED.put("examples/mebn/WineAndPizza/WineAndPizza.ubf WineSugar",
 				"the author's placeholder \"formula\" stands for three probabilities");
 		REFUSED.put("examples/mebn/WineAndPizza/WineAndPizza_Recursion.ubf WineType",
 				"no final else, and no other model says which probabilities it needs");
 		REFUSED.put("examples/mebn/WineAndPizza/WineAndPizza_Recursion.ubf OriginCountry",
 				"no final else, and no other model says which probabilities it needs");
-		WARNED.put("examples/mebn/StarTrek/StarTrek.ubf SRDistance", starship);
-		WARNED.put("examples/mebn/StarTrek/StarTrek_Laxmi.ubf SRDistance", starship);
-		WARNED.put("examples/mebn/StarTrek/StarTrek_Laxmi.ubf SRClass", starship);
-		WARNED.put("examples/mebn/StarTrek/StarTrek_Simple_TwoSTs.ubf SRDistance", starship);
-		WARNED.put("examples/mebn/StarTrek/StarTrek_Simple_TwoSTs.ubf SRClass", starship);
-		WARNED.put("modules/unbbayes.prs.mebn/examples/mebn/StarTrek/StarTrek.ubf SRDistance", starship);
-		WARNED.put("modules/unbbayes.prs.mebn/examples/mebn/StarTrek/StarTrek_Simple_TwoSTs.ubf SRDistance", starship);
-		WARNED.put("modules/unbbayes.prs.mebn/examples/mebn/StarTrek/StarTrek_Simple_TwoSTs.ubf SRClass", starship);
 	}
 
 	@Test

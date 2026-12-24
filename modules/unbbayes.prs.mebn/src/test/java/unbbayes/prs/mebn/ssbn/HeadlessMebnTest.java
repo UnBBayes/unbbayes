@@ -145,7 +145,7 @@ public class HeadlessMebnTest {
 
 	private static final List<String> SPECIES = Arrays.asList("Absurd", "Cardassian", "Friend", "Klingon", "Romulan", "Unknown");
 	// engine regression values, not derived by hand (class comment); Absurd = 0 is derived
-	private static final double[] SPECIES_ST1 = { 0.0, 0.23572774, 0.20308861, 0.15834156, 0.14870408, 0.25413808 };
+	private static final double[] SPECIES_ST1 = { 0.0, 0.23573002, 0.20309088, 0.15834253, 0.1487053, 0.2541313 };
 
 	/**
 	 * StarTrek, situation 1: StarshipClass(ST1) = Freighter is a fact of the file, and the StarshipClass table gives Freighter
