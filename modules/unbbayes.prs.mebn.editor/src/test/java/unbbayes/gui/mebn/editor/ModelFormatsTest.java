@@ -5,16 +5,21 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
 
+import java.awt.Component;
+import java.awt.Container;
 import java.awt.GraphicsEnvironment;
 import java.io.File;
 import java.net.URI;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 
+import javax.swing.AbstractButton;
 import javax.swing.SwingUtilities;
 
 import org.junit.After;
@@ -193,6 +198,53 @@ public class ModelFormatsTest {
 			assertTrue(first > 0);
 			window.getIO().save(saved, window.getPersistingGraph()); // doesn't ask again
 		});
+	}
+
+	private static List<String> tabs(Container in) {
+		List<String> names = new ArrayList<String>();
+		for (Component one : in.getComponents()) {
+			if (one instanceof AbstractButton && one.getName() != null && one.getName().startsWith(PROWL2)) {
+				names.add(one.getName());
+			}
+			if (one instanceof Container) {
+				names.addAll(tabs((Container) one));
+			}
+		}
+		return names;
+	}
+
+	/** Saving puts it in an ontology, and PR-OWL 2's tabs are for models in one. */
+	@Test
+	public void aNewModelSavedAsPrOwl2HasItsTabs() throws Exception {
+		File saved = folder.newFile("becomes.ubf");
+		on(() -> {
+			MEBNEditorWindow window = empty();
+			windows.add(window);
+			assertEquals(Collections.emptyList(), tabs(window));
+			try {
+				window.getIO().save(saved, window.getPersistingGraph());
+				fail("two formats fit");
+			} catch (MoreThanOneCompatibleIOException e) {
+				e.getIOs().stream().filter(one -> !one.getName().equals("UnBBayes File")).findFirst().get()
+						.save(saved, window.getPersistingGraph());
+			}
+			assertEquals(3, tabs(window).size());
+			assertFalse(window.hasUnsavedChanges());
+			List<Component> before = components(window);
+			window.getIO().save(saved, window.getPersistingGraph());
+			assertEquals("the tabs aren't made again without a reason", before, components(window));
+		});
+	}
+
+	private static List<Component> components(Container in) {
+		List<Component> all = new ArrayList<Component>();
+		for (Component one : in.getComponents()) {
+			all.add(one);
+			if (one instanceof Container) {
+				all.addAll(components((Container) one));
+			}
+		}
+		return all;
 	}
 
 	@Test

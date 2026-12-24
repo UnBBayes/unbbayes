@@ -94,6 +94,7 @@ public class MEBNEditorWindow extends UnBBayesModule implements EditableCanvasWi
 				undo.run();
 			}
 		}
+		editor.modelSaved();
 	}
 
 	/**
