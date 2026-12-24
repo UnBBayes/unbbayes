@@ -301,8 +301,8 @@ tabela mostra isso coluna por coluna:
 | Column | Later months | Gain (99% range) | Tested on | Gain on random days |
 |---|---|---|---|---|
 | flights.carrier | Better | 1.12 (1.07 to 1.16) | 1,906 rows, 121 days | 1.15 |
-| flights.dest | Better | 0.40 (0.35 to 0.46) | 1,906 rows, 121 days | 0.42 |
 | flights.distance | Better | 0.41 (0.38 to 0.45) | 1,906 rows, 121 days | 0.42 |
+| flights.dest | Better | 0.40 (0.35 to 0.46) | 1,906 rows, 121 days | 0.42 |
 | flights.hour | Better | 0.06 (0.03 to 0.09) | 1,906 rows, 121 days | 0.07 |
 | flights.late | Not clear | 0.00 (-0.01 to 0.02) | 1,883 rows, 121 days | 0.03 |
 
@@ -340,7 +340,7 @@ O relatório lista os **arcos** do modelo: qual coluna ajuda a prever qual. Quat
 | planes.model → flights.carrier, over flights.tailnum | ✓ Helps | 0.31 (0.27 to 0.34) | 20 of 20 random halves of the days to learn from |
 | planes.seats → flights.dest, over flights.tailnum | ✓ Helps | 0.08 (0.06 to 0.11) | 16 of 20 random halves of planes |
 | flights.hour → flights.late | ? Not clear | 0.01 (-0.01 to 0.02) | 19 of 20 random halves of the days to learn from |
-| weather.precip → flights.late, over flights.origin+time_hour | **Not tested**, no tested model had it | – | 7 of 20 random halves of the days to learn from |
+| weather.precip → flights.late, over flights.origin+time_hour | **Not tested**: only the saved model has it | – | 7 of 20 random halves of the days to learn from |
 
 - **✓ Helps** (ajuda): sem este arco, os voos dos meses posteriores são previstos pior. O modelo de um avião diz muito sobre a companhia.
 - **? Not clear** (não está claro): o teste não consegue dizer. Aqui é o arco da hora para `late`.
@@ -407,7 +407,7 @@ uv run mebn-learning ask flights-model/check/data flights-model/learned/theory.j
 ```
 
 ```text title="Answer"
-flights.late of id 33401: no 0.6462, yes 0.3348, missing 0.0189 (calculated exactly from the learned model)
+flights.late of id 33401: no: 0.6462, yes: 0.3348, missing: 0.0189 (calculated exactly from the learned model)
 ```
 
 O modelo dá a ele 33% de chance de atrasar. O voo 287351 deveria sair do JFK às 18h de um dia de agosto, e chovia:
@@ -417,7 +417,7 @@ uv run mebn-learning ask flights-model/check/data flights-model/learned/theory.j
 ```
 
 ```text title="Answer"
-flights.late of id 287351: no 0.2736, yes 0.6577, missing 0.0688 (calculated exactly from the learned model)
+flights.late of id 287351: no: 0.2736, yes: 0.6577, missing: 0.0688 (calculated exactly from the learned model)
 ```
 
 Agora são 66%. O modelo nunca vê o valor que você pergunta. O `answer.json` lista os valores em que a resposta se apoia: aqui, só a hora e a
@@ -435,6 +435,7 @@ Os dois voos, na verdade, atrasaram: 170 e 119 minutos. Uma chance de 33% não q
 1. **Deixe de fora o que você não saberia a tempo.** Nós testamos: com o atraso da partida nas tabelas,
    122 dos 188 voos atrasaram, não 56. Esse modelo é inútil, porque precisa saber com quanto atraso o avião partiu.
    Pergunte o mesmo sobre o clima: usamos o que foi medido na hora da partida. Na véspera, você só teria uma previsão.
+   O relatório também pergunta isso.
 2. **Veja quem ficou de fora.** O nosso não sabe quase nada sobre a Envoy.
 3. **Leia o teste antes do modelo,** e procure a coluna que importa para você, não o título.
 4. **Um resultado fraco é um resultado.** Colunas melhores, como o aeroporto ou o atraso do voo anterior do avião, podem fazer mais do que outra

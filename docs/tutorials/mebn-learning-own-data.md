@@ -294,8 +294,8 @@ The table shows it column by column:
 | Column | Later months | Gain (99% range) | Tested on | Gain on random days |
 |---|---|---|---|---|
 | flights.carrier | Better | 1.12 (1.07 to 1.16) | 1,906 rows, 121 days | 1.15 |
-| flights.dest | Better | 0.40 (0.35 to 0.46) | 1,906 rows, 121 days | 0.42 |
 | flights.distance | Better | 0.41 (0.38 to 0.45) | 1,906 rows, 121 days | 0.42 |
+| flights.dest | Better | 0.40 (0.35 to 0.46) | 1,906 rows, 121 days | 0.42 |
 | flights.hour | Better | 0.06 (0.03 to 0.09) | 1,906 rows, 121 days | 0.07 |
 | flights.late | Not clear | 0.00 (-0.01 to 0.02) | 1,883 rows, 121 days | 0.03 |
 
@@ -333,7 +333,7 @@ The report lists the model's **arcs**: which column helps to predict which. Four
 | planes.model → flights.carrier, over flights.tailnum | ✓ Helps | 0.31 (0.27 to 0.34) | 20 of 20 random halves of the days to learn from |
 | planes.seats → flights.dest, over flights.tailnum | ✓ Helps | 0.08 (0.06 to 0.11) | 16 of 20 random halves of planes |
 | flights.hour → flights.late | ? Not clear | 0.01 (-0.01 to 0.02) | 19 of 20 random halves of the days to learn from |
-| weather.precip → flights.late, over flights.origin+time_hour | **Not tested**, no tested model had it | – | 7 of 20 random halves of the days to learn from |
+| weather.precip → flights.late, over flights.origin+time_hour | **Not tested**: only the saved model has it | – | 7 of 20 random halves of the days to learn from |
 
 - **✓ Helps:** without this arc, the flights of the later months are predicted worse. A plane's model says a lot about its airline.
 - **? Not clear:** the test can't tell. Here that's the arc from the hour to `late`.
@@ -398,7 +398,7 @@ uv run mebn-learning ask flights-model/check/data flights-model/learned/theory.j
 ```
 
 ```text title="Answer"
-flights.late of id 33401: no 0.6462, yes 0.3348, missing 0.0189 (calculated exactly from the learned model)
+flights.late of id 33401: no: 0.6462, yes: 0.3348, missing: 0.0189 (calculated exactly from the learned model)
 ```
 
 The model gives it a 33% chance of being late. Flight 287351 was due to leave JFK at 18:00 on a day in August, and it rained:
@@ -408,7 +408,7 @@ uv run mebn-learning ask flights-model/check/data flights-model/learned/theory.j
 ```
 
 ```text title="Answer"
-flights.late of id 287351: no 0.2736, yes 0.6577, missing 0.0688 (calculated exactly from the learned model)
+flights.late of id 287351: no: 0.2736, yes: 0.6577, missing: 0.0688 (calculated exactly from the learned model)
 ```
 
 Now it is 66%. The model never sees the value that you ask about. `answer.json` lists the values that the answer rests on: here only the hour and
@@ -426,6 +426,7 @@ arithmetic, not about the model. Remember what the report said: don't rely on th
 1. **Leave out what you wouldn't know in time.** We tried it: with the departure delay left in, 122
    of the 188 flights were late, not 56. That model is useless, because it needs to know how late the plane left.
    Ask the same about the weather: we used what was measured at the hour of departure. The day before, you would only have a forecast.
+   The report asks this too.
 2. **Look at who is left out.** Ours knows almost nothing about Envoy.
 3. **Read the test before the model,** and look for the column that you care about, not at the title.
 4. **A weak result is a result.** Better columns, such as the airport or the delay of the plane's flight before, may do more than another try with
