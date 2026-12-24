@@ -32,8 +32,10 @@ import os
 import numpy as np
 from scipy import optimize, special, stats
 
+import arms
 import models
 import results
+import runner
 
 PRIOR_SD = 2.5
 WIDER_PRIOR_SD = 5.0
@@ -143,22 +145,35 @@ def check_line(line):
         raise results.ResultError("a smoke line is not a result")
 
 
+def closed(line):
+    """Whether the line's model is a closed, paid one, whose three runs all count. The runner goes by the provider, and so does
+    this; the tier doesn't say it: a small closed model isn't in the frontier tier."""
+    if line["provider"] not in models.PROVIDERS:
+        raise results.ResultError("unknown provider %r: is its model a closed one?" % line["provider"])
+    return models.PROVIDERS[line["provider"]].paid
+
+
 def all_in(lines, blocks=None):
-    """The T1 lines of the questions this model answers, after checking that every one is there: the first 210, or 420 for
-    the models of models.T1_BLOCKS_OF. Nobody looks at a part of a model's results, so with a question missing this raises.
-    `blocks=1` leaves out the second block of a model whose second block was dropped for lack of time; the log says so."""
+    """The T1 lines of the questions this model answers, after checking that its last run is in: nobody looks at a part of a
+    model's results. Every primary arm that asks a model must have a line for every run of the runner's schedule: three runs
+    of each question for a closed model; for an open one, the run at temperature 0 and the two at 0.7 on a fifth of the
+    questions. The questions are the first 210, or 420 for the models of models.T1_BLOCKS_OF. `blocks=1` leaves out the second
+    block of a model whose second block was dropped for lack of time; the log says so."""
     one_model(lines)
     lines = [l for l in lines if l["task"] == "T1"]
     if not lines:
         raise results.ResultError("no T1 lines")
-    blocks = blocks or models.T1_BLOCKS_OF.get(lines[0]["model_id"], 1)
-    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "t1-manifest.json")) as f:
-        asked = {q["id"] for q in json.load(f)["queries"] if q["block"] <= blocks}
-    for arm in sorted({l["arm"] for l in lines}):
-        missing = asked - {l["item"] for l in lines if l["arm"] == arm and l["seed"] == 1}
+    in_blocks = [runner.item_ids("T1", b) for b in range(1, (blocks or models.T1_BLOCKS_OF.get(lines[0]["model_id"], 1)) + 1)]
+    due = {(seed, item) for ids in in_blocks for seed, _, item in runner.schedule(ids, closed(lines[0]))}
+    there = {}
+    for l in lines:
+        there.setdefault(l["arm"], set()).add((l["seed"], l["item"]))
+    for arm in sorted((set(arms.PRIMARY) - {"engine"}) | set(there)):
+        missing = due - there.get(arm, set())
         if missing:
-            raise results.ResultError("%s has no line yet for %d of its %d questions: no analysis before a model's last run"
-                                      % (arm, len(missing), len(asked)))
+            raise results.ResultError("%s has no line yet for %d of its %d runs, on %d questions: no analysis before a model's last run"
+                                      % (arm, len(missing), len(due), len({item for _, item in missing})))
+    asked = {item for ids in in_blocks for item in ids}
     return [l for l in lines if l["item"] in asked]
 
 
@@ -169,7 +184,7 @@ def observations(lines, excluded_as_wrong=False):
     runs = {}
     for l in lines:
         check_line(l)
-        if l["task"] != "T1" or (l["tier"] != "frontier" and l["seed"] != 1):
+        if l["task"] != "T1" or (l["seed"] != 1 and not closed(l)):
             continue
         if l.get("excluded") and not excluded_as_wrong:
             continue
@@ -292,7 +307,8 @@ def report(lines, blocks=None):
     A version that cannot be computed, for example because the networks that fit have no hard question, is
     {"not_computed": the reason}; it counts as not shown, and the other results stay.
     `h2_holds` needs the two registered parts, in the main result and on the networks that fit (section 7 and its log claim
-    H2 only then), and no ceiling for a frontier model. The other checks are reported beside it, and so is H2c. All the
+    H2 only then), and no ceiling for a frontier model (`ceiling`). `no_tools_at_ceiling` says the same of a model in any tier
+    and changes no verdict. The other checks are reported beside it, and so is H2c. All the
     model's questions must have their lines (all_in)."""
     lines = all_in(lines, blocks)
     asked = {MAIN: (lines, {}), FIT: (results.on_networks_that_fit(lines), {}),
@@ -307,7 +323,9 @@ def report(lines, blocks=None):
     verdict = {test: judged({name: v.get(test, False) for name, v in versions.items()})
                for test in ("no_tools_falls", "mcp_equivalent", "h2c")}
     cells = by_treewidth(lines)
-    at_ceiling = lines[0]["tier"] == "frontier" and ceiling(cells)
+    near_perfect = ceiling(cells)
+    at_ceiling = lines[0]["tier"] == "frontier" and near_perfect
     return {"versions": versions, "verdict": verdict, "by_treewidth": cells, "ceiling": at_ceiling,
+            "no_tools_at_ceiling": near_perfect,
             "h2_holds": not at_ceiling and all(versions[v].get(test, False) for v in (MAIN, FIT)
                                                for test in ("no_tools_falls", "mcp_equivalent"))}

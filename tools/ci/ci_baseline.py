@@ -3,11 +3,11 @@
 
     tools/ci/ci_baseline.py collect [--runs 20] [--cache DIR]   fetch the last N green Builds of main that ran the Linux tests
     tools/ci/ci_baseline.py report  [--cache DIR] [--runs 20] [--top 30] [--csv FILE]   Markdown tables of the N newest cached runs
+    tools/ci/ci_baseline.py fetch RUN_ID --cache DIR            one run, whatever its branch, for time_guard.py; exit 3 when it ran no test job
 
-`collect` asks GitHub through `gh api`: one call per 100 runs listed, one per run for its jobs, and one per job that runs
-tests for its log, about 15 per run (roughly 320 calls for 20 runs). Everything goes into the cache folder (default
-.ci-baseline, git-ignored), and a run or log already there is never fetched again, so a second `collect` only reads what
-is new. Every org session shares one GitHub token: run `ghgate.py check --need 350` (agent-org) before a first collect.
+`collect` asks GitHub through `gh api`: one call per 100 runs listed, one per run for its jobs, and one for all logs of the
+run as a zip file (roughly 45 calls for 20 runs). Everything goes into the cache folder (default .ci-baseline,
+git-ignored), and a run or log already there is never fetched again, so a second `collect` only reads what is new.
 
 Which runs count: green Builds of main from a push, the nightly schedule, or the merge queue (`merge_group`, whose
 branch is gh-readonly-queue/main/...), and of those only the runs in which a Linux modules shard ran. With the merge queue
@@ -29,12 +29,14 @@ class run in two jobs (the core's tests run in build, headless and newer-java) i
 """
 import argparse
 import csv
+import io
 import json
 import math
 import os
 import re
 import subprocess
 import sys
+import zipfile
 from collections import defaultdict
 from pathlib import Path
 
@@ -53,6 +55,8 @@ SUREFIRE_CLASS = re.compile(r"Tests run: (\d+), Failures: (\d+), Errors: (\d+), 
 
 
 PARALLEL_BUILD = "Using the MultiThreadedBuilder implementation"
+# the file of a whole job in the zip of a run's logs: "4_modules shard (rest).txt" (the folders hold the same, step by step)
+ZIP_JOB = re.compile(r"^-?\d+_(.+)\.txt$")
 _INDEX = None
 
 
@@ -299,6 +303,57 @@ def gh_text(path):
                           text=True, errors="replace").stdout
 
 
+def gh_file(path, target):
+    """Saves the answer to a call that returns a file (GitHub redirects to it)."""
+    with open(target, "wb") as f:
+        subprocess.run(["gh", "api", path], check=True, stdout=f)
+
+
+def kept(lines):
+    """The lines of a log that parse_surefire reads: a shard's log is several MB. The line that says "this build tests
+    several modules at a time" is one of them: without it every class of such a shard lands in the wrong module."""
+    return "".join(x.rstrip("\r\n") + "\n" for x in lines
+                   if PARALLEL_BUILD in x or SUREFIRE_MODULE.search(x) or SUREFIRE_CLASS.search(x))
+
+
+def save_logs(run_id, jobs, folder):
+    """Writes <job id>.log for every test job of the run that ran and has none yet. Returns the number of calls: one for all
+    logs together, and one more for a job the zip doesn't hold under its name."""
+    want = {job["id"]: job["name"] for job in jobs if job_times(job) is not None and TEST_JOBS.match(job["name"])
+            and not os.path.exists(os.path.join(folder, f"{job['id']}.log"))}
+    if not want:
+        return 0
+    path, texts = os.path.join(folder, "logs.zip"), {}
+    gh_file(f"repos/{REPO}/actions/runs/{run_id}/logs", path)
+    with zipfile.ZipFile(path) as z:
+        for entry in z.namelist():
+            m = ZIP_JOB.match(entry)
+            if m and m.group(1) in want.values():
+                with z.open(entry) as f:
+                    texts[m.group(1)] = kept(io.TextIOWrapper(f, encoding="utf-8", errors="replace"))
+    os.remove(path)
+    calls = 1
+    for job_id, name in want.items():
+        if name not in texts:
+            texts[name] = kept(gh_text(f"repos/{REPO}/actions/jobs/{job_id}/logs").splitlines())
+            calls += 1
+        with open(os.path.join(folder, f"{job_id}.log"), "w", encoding="utf-8") as f:
+            f.write(texts[name])
+    return calls
+
+
+def fetch(run_id, folder):
+    """One run's jobs and logs in the cache's layout, for time_guard.py. False when none of its test jobs ran."""
+    jobs, _ = all_jobs(run_id)
+    os.makedirs(folder, exist_ok=True)
+    with open(os.path.join(folder, "jobs.json"), "w", encoding="utf-8") as f:
+        json.dump({"run": {"id": run_id}, "jobs": jobs}, f)
+    if not any(job_times(j) is not None and TEST_JOBS.match(j["name"]) for j in jobs):
+        return False
+    save_logs(run_id, jobs, folder)
+    return True
+
+
 def counts(run):
     """Whether a listed run (an API workflow run dict) is a green Build of main from an event that counts."""
     want = EVENTS.get(run.get("event"))
@@ -326,13 +381,15 @@ def all_jobs(run_id):
 def collect(cache, runs, max_pages=10):
     """Caches the newest `runs` green Builds of main that ran the Linux tests (see the module docstring)."""
     os.makedirs(cache, exist_ok=True)
-    calls = kept = 0
+    calls = done = 0
+    seen = set()                          # a run that starts meanwhile moves the list, and the last of a page comes again
     for page in range(1, max_pages + 1):
         listing = gh_json(f"repos/{REPO}/actions/workflows/{WORKFLOW}/runs?status=success&per_page=100&page={page}")
         calls += 1
         for run in listing["workflow_runs"]:
-            if not counts(run):
+            if run["id"] in seen or not counts(run):
                 continue
+            seen.add(run["id"])
             folder = os.path.join(cache, str(run["id"]))
             jobs_file = os.path.join(folder, "jobs.json")
             if not os.path.exists(jobs_file):
@@ -346,24 +403,15 @@ def collect(cache, runs, max_pages=10):
                 jobs = json.load(f)["jobs"]
             if not ran_linux_tests(jobs):
                 continue                  # a skip run: its job list stays cached so it is not fetched again
-            for job in jobs:
-                log_file = os.path.join(folder, f"{job['id']}.log")
-                if job_times(job) is None or not TEST_JOBS.match(job["name"]) or os.path.exists(log_file):
-                    continue
-                text = gh_text(f"repos/{REPO}/actions/jobs/{job['id']}/logs")
-                calls += 1
-                # keep only the lines report() reads: a shard's log is several MB
-                keep = [line for line in text.splitlines() if SUREFIRE_MODULE.search(line) or SUREFIRE_CLASS.search(line)]
-                with open(log_file, "w", encoding="utf-8") as f:
-                    f.write("\n".join(keep) + "\n")
-            kept += 1
-            if kept >= runs:
-                print(f"collect: {kept} run(s), {calls} gh call(s); cache {cache}", file=sys.stderr)
-                return kept
+            calls += save_logs(run["id"], jobs, folder)
+            done += 1
+            if done >= runs:
+                print(f"collect: {done} run(s), {calls} gh call(s); cache {cache}", file=sys.stderr)
+                return done
         if len(listing["workflow_runs"]) < 100:
             break
-    print(f"collect: only {kept} of {runs} run(s) found, {calls} gh call(s); cache {cache}", file=sys.stderr)
-    return kept
+    print(f"collect: only {done} of {runs} run(s) found, {calls} gh call(s); cache {cache}", file=sys.stderr)
+    return done
 
 
 def load(cache, newest=None):
@@ -403,7 +451,12 @@ def main(argv=None):
     r.add_argument("--top", type=int, default=30)
     r.add_argument("--csv")
     r.add_argument("--json", help="also write the baseline the time-budget guard reads (time_guard.py, #2686)")
+    o = sub.add_parser("fetch")
+    o.add_argument("run_id", type=int)
+    o.add_argument("--cache", required=True, help="folder for this run's jobs.json and logs")
     a = ap.parse_args(argv)
+    if a.cmd == "fetch":
+        return 0 if fetch(a.run_id, a.cache) else 3
     if a.cmd == "collect":
         collect(a.cache, a.runs)
         return 0

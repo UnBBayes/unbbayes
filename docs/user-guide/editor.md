@@ -258,6 +258,16 @@ Some options show no number:
 - **impossible**: this option can't be true together with the evidence, so it has no expected utility. The status line
   says so too.
 - **–**: you chose another option of this decision.
+- **?**: the number can't be calculated yet, because some of the evidence depends on another decision that is still open.
+  The tooltip and the status line say what to do.
+
+If some of the evidence depends on a decision that is still open, make that decision first. Until then, its numbers answer
+a what-if and don't say which option to choose. Each number counts only the cases that end with this evidence. An option can
+look good because its bad cases are left out.
+
+While a decision is open, the probabilities are those you'd have if the option had been picked at random, each one equally
+likely, and you hadn't been told which. This goes for the other nodes and for the probability of the evidence. To see the
+probabilities for one option, choose it.
 
 ### Bounds from the tables' ranges
 
@@ -284,6 +294,9 @@ What the numbers mean is in [Evaluating a network](evaluation.md).
 
 - **File > Open...** (Ctrl+O) opens a network. The file dialog has the filters **All Supported Network
   Files**, **Netica (.dne), Net (.net), XMLBIF (.xml), NET in GZIP (.net.gz)** and **All Files**.
+- **File > Open Example...** lists the networks that come with UnBBayes and with each installed plug-in, with a search.
+  While no network is open, the main window offers three of them. An example opens as a copy: **Save** asks where to keep
+  it, and the example itself never changes.
 - **File > Save** (Ctrl+S) writes the network back to the file it was opened from. For a new network,
   or a file in a format the editor cannot write (`.dne`), it asks for a file name first.
 - **File > Save as...** (Ctrl+Shift+S) asks for a file name. The filter is **Net (.net), XMLBIF (.xml), NET in

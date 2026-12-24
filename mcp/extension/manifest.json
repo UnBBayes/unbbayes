@@ -24,7 +24,8 @@
       "command": "${__dirname}/server/unbbayes-mcp",
       "args": ["--create-roots", "--root", "${user_config.networks_folder}", "--examples", "${__dirname}/server/examples"],
       "env": {
-        "UNBBAYES_MCP_READ_ONLY": "${user_config.read_only}"
+        "UNBBAYES_MCP_READ_ONLY": "${user_config.read_only}",
+        "UNBBAYES_MCP_CALL_LOG": "${user_config.call_log}"
       },
       "platform_overrides": {
         "win32": {
@@ -95,6 +96,13 @@
       "description": "Offer only the tools that change no network and write no file (open, describe, query).",
       "required": false,
       "default": false
+    },
+    "call_log": {
+      "type": "string",
+      "title": "Call log file",
+      "description": "Leave it empty for no log. With a file name, such as ~/Documents/unbbayes-calls.jsonl, UnBBayes adds a line for each tool call: the time, the tool, whether it worked, how long it took and the arguments' names. Never their values or the answers.",
+      "required": false,
+      "default": ""
     }
   }
 }

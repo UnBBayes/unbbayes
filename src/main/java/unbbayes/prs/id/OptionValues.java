@@ -21,8 +21,18 @@ import unbbayes.prs.bn.PotentialTable;
  * So its number is the value at the root when it is settled on this option: <b>the best expected utility you can still reach if you
  * settle on this option now, whatever you learn before, and choose the best option everywhere else.</b> Only the messages from its clique
  * up to the root change with the option. They are calculated on copies: the tree and the findings stay as they are.
+ * <p>
+ * The clique of a decision has to be the one <b>nearest to the root</b> that holds it, as {@code JunctionTreeAlgorithm.associateCliques}
+ * chooses it, and never a smaller one further out. From there even the first open decision would be wrong: a later one can be further
+ * up, and its best option would be chosen too early on the way back.
  */
 final class OptionValues {
+
+	/**
+	 * The extra passes to the root may take about a second. It is counted in table cells and not in time, so that a file shows the same
+	 * on every computer: a cell took 25 to 60 ns on a busy Mac in 2026. Above it no later decision has numbers (#3528).
+	 */
+	private static final long MOST_CELLS = 1L << 24;
 
 	/** What a clique tells its parent about the nodes that both have: their probabilities, and the expected utility under each. */
 	private static final class Message {
@@ -51,9 +61,12 @@ final class OptionValues {
 	/**
 	 * @param decision has its clique
 	 * @return a number for each option; 0 for an option that the findings rule out, and for one that isn't chosen in a decision that is
-	 *         made
+	 *         made, and if they {@link #areTooMany}
 	 */
 	static float[] of(DecisionNode decision) {
+		if (areTooMany(decision)) {
+			return new float[decision.getStatesSize()];
+		}
 		return isReadAtTheRoot(decision) ? atTheRoot(decision, pathToRoot(decision)) : inItsClique(decision);
 	}
 
@@ -73,9 +86,44 @@ final class OptionValues {
 		return false;
 	}
 
+	/**
+	 * @return whether this decision has no numbers, because calculating those of all later decisions would take too long; false before
+	 *         the network is compiled
+	 */
+	static boolean areTooMany(DecisionNode decision) {
+		if (decision.getAssociatedClique() == null || !isReadAtTheRoot(decision)) {
+			return false;
+		}
+		List<Clique> path = pathToRoot(decision);
+		Set<Node> decisions = new HashSet<Node>();
+		collectDecisions(path.get(path.size() - 1), decisions);
+		long cells = 0;
+		for (Node node : decisions) {
+			DecisionNode other = (DecisionNode) node;
+			if (isReadAtTheRoot(other)) {
+				for (Clique clique : pathToRoot(other)) {
+					// one pass for each option, and one for what was told before
+					cells += (long) clique.getProbabilitiesOfOptions().tableSize() * (other.getStatesSize() + 1);
+				}
+			}
+		}
+		return cells > MOST_CELLS;
+	}
+
+	private static void collectDecisions(Clique clique, Set<Node> found) {
+		for (Node node : clique.getNodesList()) {
+			if (node instanceof DecisionNode) {
+				found.add(node);
+			}
+		}
+		for (int i = 0; i < clique.getChildrenSize(); i++) {
+			collectDecisions(clique.getChildAt(i), found);
+		}
+	}
+
 	private static float[] inItsClique(DecisionNode decision) {
 		Clique clique = (Clique) decision.getAssociatedClique();
-		PotentialTable probabilities = clique.getProbabilityFunction();
+		PotentialTable probabilities = clique.getProbabilitiesOfOptions();
 		List<INode> others = new ArrayList<INode>();
 		for (int i = 0; i < probabilities.variableCount(); i++) {
 			if (probabilities.getVariableAt(i) != decision) {
@@ -114,18 +162,18 @@ final class OptionValues {
 		List<Message> told = new ArrayList<Message>();
 		for (int i = 0; i < path.size() - 1; i++) {
 			Clique clique = path.get(i);
-			told.add(new Message(clique, clique.getProbabilityFunction(), clique.getUtilityTable(), notIn(path.get(i + 1), clique)));
+			told.add(new Message(clique, clique.getProbabilitiesOfOptions(), clique.getUtilityTable(), notIn(path.get(i + 1), clique)));
 		}
 		float[] values = new float[decision.getStatesSize()];
 		for (int option = 0; option < values.length; option++) {
-			PotentialTable probabilities = (PotentialTable) path.get(0).getProbabilityFunction().clone();
+			PotentialTable probabilities = (PotentialTable) path.get(0).getProbabilitiesOfOptions().clone();
 			settle(probabilities, decision, option);
 			PotentialTable utilities = path.get(0).getUtilityTable();
 			for (int i = 0; i < told.size(); i++) {
 				Clique parent = path.get(i + 1);
 				Message now = new Message(path.get(i), probabilities, utilities, notIn(parent, path.get(i)));
 				Message before = told.get(i);
-				probabilities = (PotentialTable) parent.getProbabilityFunction().clone();
+				probabilities = (PotentialTable) parent.getProbabilitiesOfOptions().clone();
 				utilities = (PotentialTable) parent.getUtilityTable().clone();
 				if (now.probabilities == null) {
 					for (int k = 0; k < utilities.tableSize(); k++) {
@@ -166,8 +214,8 @@ final class OptionValues {
 
 	/** @return the expected utility of a clique, with the best options of its open decisions; 0 if its findings are impossible */
 	static double expectedUtility(Clique clique) {
-		return expectedUtility(product(clique.getUtilityTable(), clique.getProbabilityFunction()), clique.getNodesList(),
-				clique.getProbabilityFunction());
+		return expectedUtility(product(clique.getUtilityTable(), clique.getProbabilitiesOfOptions()), clique.getNodesList(),
+				clique.getProbabilitiesOfOptions());
 	}
 
 	private static double expectedUtility(UtilityTable products, List<Node> nodes, PotentialTable probabilities) {

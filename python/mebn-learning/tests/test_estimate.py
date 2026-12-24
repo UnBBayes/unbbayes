@@ -357,7 +357,7 @@ def test_the_events_give_both_numbers_before_learning_and_the_time_left_during_i
     said = ev[1]["detail"]
     assert (said["max_parents"], said["learnings"], said["over"]) == (2, 1, [])
     assert said["parents"]["3"]["sets"] > said["parents"]["2"]["sets"] > 0
-    assert set(said["parents"]["2"]) == {"sets", "seconds", "bytes"}
+    assert set(said["parents"]["2"]) == {"sets", "seconds", "bytes", "jobs"}
     during = [e["detail"] for e in ev[3:8]]
     assert [(d["column"], d["of"]) for d in during] == [(i, 5) for i in range(1, 6)]
     assert during[-1]["seconds_left"] == 0

@@ -20,7 +20,7 @@ abaixo. Cada uma termina com uma verificação que você enxerga.
 ### A. O zip com Java dentro (qualquer assistente que fale MCP)
 
 1. Abra a [página de versões](https://github.com/UnBBayes/unbbayes/releases) e baixe o zip do seu sistema:
-   `unbbayes-mcp-1.0.0-macos-aarch64.zip` (Mac com Apple silicon), `-macos-x64.zip` (Mac Intel),
+   `unbbayes-mcp-<versão>-macos-aarch64.zip` (Mac com Apple silicon), `-macos-x64.zip` (Mac Intel),
    `-linux-x64.zip` ou `-windows-x64.zip`. Eles trazem o próprio Java.
 2. Descompacte numa pasta que vai ficar, por exemplo `~/Applications/unbbayes-mcp`.
 3. No Mac, se o sistema se recusar a rodá-lo porque veio da internet, execute uma vez:
@@ -41,7 +41,7 @@ abaixo. Cada uma termina com uma verificação que você enxerga.
 
 1. Instale o **Java 17 ou posterior** (o [Temurin](https://adoptium.net) é uma boa escolha). A extensão não
    traz Java.
-2. Baixe `unbbayes-mcp-1.0.0.mcpb` na página de versões e abra o arquivo (duplo clique). O Claude Desktop
+2. Baixe `unbbayes-mcp-<versão>.mcpb` na página de versões e abra o arquivo (duplo clique). O Claude Desktop
    mostra uma janela de instalação com o nome, o ícone e a versão do UnBBayes; confirme.
 3. Não há pasta para escolher. A extensão usa **`~/Documents/UnBBayes`** e a cria na primeira vez que
    inicia, de modo que o assistente enxerga só essa pasta, e não o resto de Documentos. Para mudar, abra
@@ -104,6 +104,42 @@ No Claude Desktop a mesma conversa é assim. "Used UnBBayes" é a linha a procur
 vieram do servidor. Clique nela para ver as chamadas.
 
 ![Claude Desktop respondendo à pergunta das duas mamografias com o UnBBayes: 7,76% após um teste positivo, 41,2% após dois](../assets/mcp-tutorial/claude-desktop/mammogram-with-unbbayes.png)
+
+### Um segundo resultado, e um do qual você não tem certeza
+
+Para este tipo de pergunta há um caminho mais curto do que montar uma rede: `bayes_update` (a partir do MCP 1.1.0) recebe a taxa
+base e uma entrada para cada resultado de exame. Continue na mesma conversa:
+
+> Uma segunda mamografia também deu positivo. Qual a chance de câncer agora? Depois, suponha que a segunda imagem é difícil de
+> ler, e que temos só 70% de certeza de que ela é positiva. Use o UnBBayes.
+
+As chamadas para as duas partes:
+
+```text
+[tool] bayes_update {"prior": 0.01, "hypothesis": "Cancer", "results": [{"name": "Mammogram", "sensitivity": 0.8, "false_positive_rate": 0.096, "result": "positive"}, {"name": "Second", "sensitivity": 0.8, "false_positive_rate": 0.096, "result": "positive"}]}
+[tool] set_evidence {"evidence": {"Second": {"soft": [0.7, 0.3]}}}
+[tool] query {"targets": ["Cancer"]}
+```
+
+`bayes_update` responde com a chance depois de cada resultado:
+
+| O que sabemos | Chance de câncer |
+|---|---:|
+| A taxa base | 1% |
+| A primeira mamografia deu positivo | 7,764% |
+| A segunda também deu positivo | 41,23% |
+| Temos 70% de certeza de que a segunda deu positivo | 29,41% |
+
+A última linha vem de `set_evidence` e `query`. `soft` dá a probabilidade com que um achado deve ficar, aqui 70% positivo e 30%
+negativo (regra de Jeffrey). Na rede que `bayes_update` monta, um resultado positivo é o estado `yes`.
+
+- **Dê você mesmo todos os números:** a taxa base e, de cada exame, a sensibilidade e a taxa de falsos positivos. Se faltar
+  algum, o assistente deve perguntar.
+- **A resposta diz o que supõe:** os dois exames são independentes, dado que ela tem câncer ou não.
+
+!!! success "Conferido por um teste"
+    O `McpTutorialBayesUpdateStepTest` executa as chamadas acima e compara os resultados com a tabela, em inglês e em
+    português.
 
 ## 3. Abra uma rede existente
 
@@ -206,25 +242,62 @@ No editor desktop a mesma rede mostra os nós de decisão e de utilidade. Inform
 ![oil-wildcatter.net no UnBBayes com Test = yes e Seismic = diffuse](../assets/mcp-tutorial-pt/oil/light/03-evidence.png#only-light)
 ![oil-wildcatter.net no UnBBayes com Test = yes e Seismic = diffuse](../assets/mcp-tutorial-pt/oil/dark/03-evidence.png#only-dark)
 
-Uma observação: a probabilidade da evidência supõe que as decisões ainda não tomadas são escolhidas ao acaso,
-com a mesma chance (issue #936), e a resposta avisa isso.
+Uma observação: enquanto uma decisão está em aberto, todas as probabilidades são as que você teria se a opção tivesse
+sido sorteada, todas com a mesma chance, e você não soubesse qual saiu. A resposta avisa isso.
 
 ## 7. Garanta que o Claude use o UnBBayes
 
 O Claude decide quando chamar uma ferramenta. Numa pergunta que ele acha que sabe responder, ele pode
 responder de cabeça e **não** chamar nada, e então os números não são do UnBBayes. (Num teste da extensão no
 Claude Desktop, o Claude respondeu a pergunta da mamografia com a própria conta e sem chamadas; ao pedir "with
-UnBBayes", ele usou o servidor.) Duas formas de tornar isso confiável:
+UnBBayes", ele usou o servidor.) Três formas de tornar isso confiável:
 
+- **Instale a skill** (abaixo). É a melhor forma no Claude Desktop.
 - **Peça:** termine a pergunta com "use o UnBBayes".
 - **Diga uma vez, para todas as conversas:** acrescente esta linha às suas preferências do Claude, ou às
   instruções de um projeto:
 
     > Para perguntas de probabilidade, use as ferramentas do UnBBayes.
 
-Confira sempre: a resposta deve mostrar "Used UnBBayes" no Claude Desktop, ou linhas `[tool]` no Claude Code. A
-versão 1.1 vai facilitar a escolha do servidor pelo modelo (uma ferramenta em forma de pergunta, descrições mais
-claras e um teste de seleção de ferramentas; issues #1494, #1495 e #1496).
+Confira sempre: a resposta deve mostrar "Used UnBBayes" no Claude Desktop, ou linhas `[tool]` no Claude Code.
+A partir do MCP 1.4.0, o servidor também pode manter um [registro de chamadas](guia-mcp.md#configurações). No Claude Desktop,
+abra Settings → Extensions → UnBBayes e escreva `~/Documents/unbbayes-calls.jsonl` em *Call log file*. Faça a sua pergunta e
+abra esse arquivo: ele tem uma linha para cada ferramenta que o Claude chamou. Um arquivo vazio quer dizer que os números não
+são do UnBBayes.
+
+### Instale a skill
+
+Uma skill é um pequeno conjunto de instruções que o Claude carrega quando uma pergunta combina com ela. A `unbbayes-probability`
+leva ao UnBBayes as perguntas sobre taxas base, exames, riscos e decisões, mesmo quando você não o cita.
+
+1. Baixe `unbbayes-probability-skill.zip` na [página de versões](https://github.com/UnBBayes/unbbayes/releases). Ele fica ao lado
+   da extensão.
+2. No Claude Desktop, abra Configurações → Recursos → Skills → **Enviar skill** e escolha o zip.
+3. Comece uma conversa nova e faça a pergunta do passo 2 sem as palavras "Use o UnBBayes". A resposta deve mostrar "Used UnBBayes".
+
+No nosso teste do UnBBayes 1.1 com a skill, o Claude Desktop chamou o UnBBayes nas 8 perguntas que precisavam de uma
+probabilidade e em nenhuma das 4 que não precisavam. Os resultados estão no
+[guia do usuário](guia-mcp.md#o-assistente-usa-o-unbbayes-sozinho).
+
+### Comece por um pedido pronto
+
+O servidor também oferece três prompts: pedidos já escritos, em que você só preenche as lacunas. Eles mandam o assistente tirar
+todos os números do UnBBayes e perguntar a você os que faltarem. O texto deles é em inglês; você pode preencher em português.
+
+| Prompt | O que você dá | O que você recebe |
+|---|---|---|
+| `build_network` | uma descrição da situação | as variáveis e os arcos para corrigir primeiro, depois a rede e a resposta |
+| `explain_belief` | uma rede e um nó | qual achado mudou a probabilidade do nó, e quanto |
+| `compare_decisions` | uma rede com uma decisão e, se houver, evidências | as escolhas, da melhor para a pior, com e sem as evidências |
+
+- **Claude Desktop:** eles ficam no menu **+** da conversa, em UnBBayes.
+- **Claude Code:** digite `/mcp__unbbayes__` e escolha um. Para a rede do [passo 6](#6-uma-decisão-o-petroleiro):
+
+    ```text
+    /mcp__unbbayes__compare_decisions oil-wildcatter.net
+    ```
+
+    A resposta deve ordenar as escolhas pelas utilidades esperadas do passo 6: 22,5 com o teste sísmico e 20,0 sem ele.
 
 ## 8. A partir do ChatGPT e do claude.ai
 
@@ -237,9 +310,69 @@ positivo. Alguém deu positivo. Qual a chance de ter a doença?", deu 9,1743% no
 ![O ChatGPT respondendo 9,1743% da ferramenta do UnBBayes](../assets/mcp-tunnel/chatgpt-answer.png)
 ![O claude.ai respondendo cerca de 9,2% com a linha da ferramenta do conector](../assets/mcp-tunnel/claudeai-answer.png)
 
-Os passos, com as telas de cada aplicativo, estão no
-[guia do usuário](guia-mcp.md#chatgpt-e-claudeai-por-um-túnel). Use uma pasta só com as redes que quer
-compartilhar, mantenha `--read-only` ligado e encerre o túnel ao terminar.
+Os dois foram testados ao vivo em 15/12/2026, com o UnBBayes MCP 1.1.0. As telas dos aplicativos mudam com frequência: se
+alguma for diferente, procure os nomes de campo abaixo.
+
+1. **Faça uma pasta só com as redes que quer compartilhar** e um token longo e aleatório:
+
+    ```sh
+    export UNBBAYES_MCP_TOKEN="$(openssl rand -hex 24)"
+    mkdir -p ~/Documents/UnBBayes-compartilhado
+    ~/Applications/unbbayes-mcp/unbbayes-mcp \
+      --root ~/Documents/UnBBayes-compartilhado --read-only --http 8765
+    ```
+
+    Este é o lançador do zip do [passo 1](#1-instale). Deixe `--read-only` ligado, a menos que o assistente precise montar ou salvar redes.
+
+2. **Inicie um túnel** para a porta 8765, em outro terminal. Qualquer um serve:
+
+    ```sh
+    cloudflared tunnel --url http://127.0.0.1:8765     # Cloudflare: mostra https://<aleatório>.trycloudflare.com
+    ngrok http 8765                                    # ngrok: mostra https://<aleatório>.ngrok-free.app
+    ```
+
+    O endereço do seu servidor é a URL mostrada seguida de `/mcp`. Se o `cloudflared` responder `status 429`, os
+    túneis rápidos gratuitos estão limitados por ora: espere, ou use uma conta gratuita da Cloudflare e um túnel
+    nomeado (`cloudflared tunnel login`, `cloudflared tunnel create NOME`, depois
+    `cloudflared tunnel run --url http://127.0.0.1:8765 NOME`, com um nome DNS no seu domínio).
+
+3. **Adicione no aplicativo**, com o endereço do passo 2 e o token do passo 1:
+
+    - **claude.ai:** Settings → Connectors → Add custom connector (você mesmo faz isso no aplicativo). Cole o
+      endereço. O claude.ai detecta sozinho o método de entrada **API key**: cole só o token no campo *API key*
+      (*Send as* já vem como `Authorization: Bearer`; nenhum cabeçalho extra). O Claude não deixa mudar a
+      autenticação de um conector depois: para mudar, remova o conector e adicione de novo. Num chat novo, o
+      conector fica em + → Plugins → Connectors; a resposta mostra "Used" e o nome do conector.
+
+      ![O diálogo Add custom connector do claude.ai com o método API key detectado e o campo do token vazio (o endereço mostrado é o de exemplo usado no teste)](../assets/mcp-tunnel/claudeai-add-custom-connector.png)
+
+    - **ChatGPT:** Plugins → Add → **Add custom MCP server** (visto numa conta Plus em 15/12/2026; a
+      [página de ajuda](https://help.openai.com/en/articles/12584461-developer-mode-apps-and-full-mcp-connectors-in-chatgpt-beta)
+      da OpenAI o documenta para Business, Enterprise e Edu). O formulário pede nome e descrição, depois uma
+      **Connection**: *Server URL* (cole o endereço do passo 2) ou *Tunnel* (o túnel da própria OpenAI, que
+      exige um ID de túnel e uma chave de API da OpenAI Platform e o programa `tunnel-client` da OpenAI, então dá
+      mais trabalho que a rota da Cloudflare). Depois **Authentication**: *OAuth*, *No authentication* ou *OAuth
+      or no authentication*. Não há campo para token fixo nem cabeçalho, e o modo HTTP do UnBBayes ainda não faz
+      OAuth, então, para o ChatGPT, inicie o servidor sem o token (deixe de fora a linha do `export` e
+      acrescente `--no-auth` ao comando) e escolha *No authentication*. Faça isso só num teste curto, com o modo somente leitura e uma pasta de redes de exemplo, e
+      encerre o túnel logo depois: quem souber o endereço pode chamar as ferramentas enquanto ele estiver no ar.
+
+      ![O formulário Add custom MCP server do ChatGPT: Server URL, No authentication](../assets/mcp-tunnel/chatgpt-add-custom-mcp-server.png)
+
+4. **Faça uma pergunta**, como "Um exame de triagem tem 90% de sensibilidade e 91% de especificidade, e a
+    condição atinge 1% das pessoas. Se alguém testa positivo, qual a chance de ter a condição?", e procure a
+    chamada à ferramenta do UnBBayes na resposta.
+
+    O que você deve ver: a resposta do ChatGPT vem com um cartão de resultado do UnBBayes, e a do claude.ai mostra
+    "Used" e o nome do conector. A pergunta do teste citava o UnBBayes ("Use the screening.net network in UnBBayes"),
+    então ela mostra que a conexão funciona e que os números vêm do UnBBayes; se um aplicativo escolhe o UnBBayes
+    sozinho é outra pergunta, medida na [avaliação de seleção de ferramentas](https://github.com/UnBBayes/unbbayes/issues/1496).
+
+5. **Ao terminar,** aperte Ctrl-C nos dois terminais. O túnel e o token deixam de funcionar.
+
+Quem tiver o endereço e o token abre todas as redes da pasta, então compartilhe só o que quiser. Se o
+aplicativo disser que não conecta, veja "`401` ou `403` por HTTP" em
+[Problemas e soluções](guia-mcp.md#problemas-e-soluções), no guia do usuário.
 
 ## 9. Quão certa é a resposta? Intervalos e limites
 

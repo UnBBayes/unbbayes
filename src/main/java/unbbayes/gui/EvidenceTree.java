@@ -37,6 +37,7 @@ import unbbayes.prs.bn.SingleEntityNetwork;
 import unbbayes.prs.bn.TreeVariable;
 import unbbayes.prs.bn.numeric.OptionWeights;
 import unbbayes.prs.id.DecisionNode;
+import unbbayes.prs.id.MissingUtilities;
 import unbbayes.util.ArrayMap;
 import unbbayes.util.Debug;
 import unbbayes.util.ResourceController;
@@ -87,6 +88,12 @@ public class EvidenceTree extends JTree {
 
 	/** The options that the findings behind the numbers rule out (#3490); see {@link #setFindingsShown}. */
 	private transient Map<DecisionNode, Set<Integer>> impossibleOptions = Collections.emptyMap();
+
+	/** What a row shows when the decision has no expected utilities yet (#3528). */
+	static final String NOT_KNOWN = "?";
+
+	/** The decisions without expected utilities, each with the reason, in the order in which they are made */
+	private transient Map<DecisionNode, MissingUtilities> missingUtilities = Collections.emptyMap();
 	/** The choice of each decision that was made when the numbers were calculated; see {@link #setFindingsShown}. */
 	private transient Map<Node, Integer> choices = Collections.emptyMap();
 
@@ -586,6 +593,7 @@ public class EvidenceTree extends JTree {
 	 */
 	public void setFindingsShown(boolean shown) {
 		impossibleOptions = shown ? OptionWeights.impossible(net) : Collections.<DecisionNode, Set<Integer>>emptyMap();
+		missingUtilities = shown ? MissingUtilities.of(net) : Collections.<DecisionNode, MissingUtilities>emptyMap();
 		choices = new HashMap<Node, Integer>();
 		if (shown) {
 			for (Node node : net.getNodes()) {
@@ -596,8 +604,14 @@ public class EvidenceTree extends JTree {
 		}
 	}
 
-	/** @return a sentence about the options that the findings rule out, for the status line; null if there are none (#3490) */
+	/**
+	 * @return a sentence for the status line about options without an expected utility: what to do if a decision has none yet (#3528),
+	 *         otherwise which options the findings rule out (#3490); null if there are no such options
+	 */
 	public String getImpossibleOptionsText() {
+		if (!missingUtilities.isEmpty()) {
+			return missingText(missingUtilities.keySet().iterator().next());
+		}
 		int count = 0;
 		String text = null;
 		for (Map.Entry<DecisionNode, Set<Integer>> entry : impossibleOptions.entrySet()) {
@@ -619,11 +633,21 @@ public class EvidenceTree extends JTree {
 		if (impossibleOptions.containsKey(node) && impossibleOptions.get(node).contains(state)) {
 			return resource.getString("optionImpossible");
 		}
-		return choices.containsKey(node) && choices.get(node) != state ? NOT_CHOSEN : null;
+		if (choices.containsKey(node) && choices.get(node) != state) {
+			return NOT_CHOSEN;
+		}
+		return missingUtilities.containsKey(node) ? NOT_KNOWN : null;
+	}
+
+	private String missingText(DecisionNode decision) {
+		return missingUtilities.get(decision).getText(decision, Node::getLabel, ResourceController.newInstance().getDefaultLocale());
 	}
 
 	/** @return why a row shows {@link #withoutNumber} */
 	String noNumberTooltip(Node node, int state) {
+		if (NOT_KNOWN.equals(withoutNumber(node, state))) {
+			return missingText((DecisionNode) node);
+		}
 		return choices.containsKey(node)
 				? MessageFormat.format(resource.getString("optionNotChosenTooltip"), node.getLabel(), node.getStateAt(choices.get(node)))
 				: MessageFormat.format(resource.getString("optionImpossibleTooltip"), node.getLabel(), node.getStateAt(state));

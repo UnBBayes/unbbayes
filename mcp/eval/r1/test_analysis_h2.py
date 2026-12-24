@@ -5,6 +5,7 @@ import math
 import os
 import random
 import unittest
+from unittest import mock
 
 import results
 
@@ -21,8 +22,10 @@ def expit(x):
     return 1 / (1 + math.exp(-x))
 
 
-def made_up(chance, seed=1, runs=1, tier="mid-open"):
-    """T1 lines of the first 210 questions, with right answers drawn by `chance(arm, query)`."""
+def made_up(chance, seed=1, runs=1, tier="mid-open", provider=None):
+    """T1 lines of the first 210 questions, with right answers drawn by `chance(arm, query)`. The provider is a closed model's
+    in the frontier tier, and Ollama in the others, unless given."""
+    provider = provider or ("anthropic" if tier == "frontier" else "ollama")
     rng = random.Random(seed)
     with open(os.path.join(HERE, "t1-manifest.json")) as f:
         manifest = json.load(f)
@@ -34,12 +37,28 @@ def made_up(chance, seed=1, runs=1, tier="mid-open"):
         net = networks[q["network"]]
         for arm in ("no-tools", "mcp"):
             for run in range(1, runs + 1):
-                lines.append({"model_id": "made-up:1b", "provider": "ollama", "access_date": "2026-12-24", "client": "r1-harness",
+                lines.append({"model_id": "made-up:1b", "provider": provider, "access_date": "2026-12-24", "client": "r1-harness",
                               "client_version": "1", "server_version": "mcp-v1.3.0", "task": "T1", "arm": arm, "seed": run,
                               "tier": tier, "freeze_sha": "a" * 40, "item": q["id"], "network": q["network"],
                               "query_width": q["width"], "findings": q["findings"], "treewidth": net["treewidth"],
                               "nodes": net["n"], "input_tokens": 200 * net["n"], "correct": rng.random() < chance(arm, q)})
     return lines
+
+
+def filled(lines):
+    """The lines, and one for every other run that a report asks for: an arm's other runs are like its first one, and an arm
+    with no line answers like `mcp`."""
+    import arms
+    import runner
+    there = {(l["arm"], l["seed"], l["item"]): l for l in lines}
+    out = list(lines)
+    for arm in sorted(set(arms.PRIMARY) - {"engine"}):
+        code = {"sandbox": "sandbox-exec/" + "0" * 64} if arm in results.CODE_ARMS else {}
+        for seed, _, item in runner.schedule(runner.item_ids("T1"), analysis_h2.closed(lines[0])):
+            if (arm, seed, item) not in there:
+                like = there.get((arm, 1, item)) or there["mcp", 1, item]
+                out.append(dict(like, arm=arm, seed=seed, **code))
+    return out
 
 
 @unittest.skipIf(analysis_h2 is None, "needs numpy and scipy")
@@ -113,8 +132,8 @@ class H2(unittest.TestCase):
 
     def test_h2c_never_stands_in_for_the_equivalence_test(self):
         # mcp drops too, but less than no-tools: H2c is shown, H2 does not hold
-        r = analysis_h2.report(made_up(lambda arm, q: (0.97 if q["width"] < 8 else 0.85) if arm == "mcp"
-                                       else (0.8 if q["width"] < 8 else 0.1)))
+        r = analysis_h2.report(filled(made_up(lambda arm, q: (0.97 if q["width"] < 8 else 0.85) if arm == "mcp"
+                                              else (0.8 if q["width"] < 8 else 0.1))))
         self.assertEqual(r["verdict"]["h2c"], "shown")
         self.assertEqual(r["verdict"]["mcp_equivalent"], "not shown")
         self.assertFalse(r["h2_holds"])
@@ -122,7 +141,7 @@ class H2(unittest.TestCase):
 
     def test_h2_holds_by_the_main_result_and_the_networks_that_fit(self):
         lines = made_up(lambda arm, q: 1.0 if arm == "mcp" else expit(3 - 2 * math.log(q["width"])))
-        r = analysis_h2.report(lines)
+        r = analysis_h2.report(filled(lines))
         self.assertTrue(r["h2_holds"])
         self.assertFalse(r["ceiling"])
         # every network with a hard question did not fit: the claim cannot be made on the rest
@@ -130,7 +149,7 @@ class H2(unittest.TestCase):
         for l in lines:
             if l["arm"] == "no-tools" and l["network"] in wide:
                 l.update(correct=False, failure="context")
-        r = analysis_h2.report(lines)
+        r = analysis_h2.report(filled(lines))
         self.assertIn("no hard question", r["versions"]["networks that fit no-tools"]["not_computed"])
         self.assertIn("networks that fit no-tools", r["verdict"]["no_tools_falls"])
         self.assertFalse(r["h2_holds"])
@@ -142,35 +161,46 @@ class H2(unittest.TestCase):
         for l in lines:
             if l["arm"] == "no-tools" and l["network"] == "t1_n100_w15_b":
                 l.update(correct=False, failure="context", input_tokens=0)
-        r = analysis_h2.report(lines)
+        r = analysis_h2.report(filled(lines))
         check = r["versions"]["findings and prompt length added"]
-        self.assertEqual((check["questions_without_length"], check["n"]), (5, 410))
+        self.assertEqual((check["questions_without_length"], check["n"]), (5, 4 * 205))
         self.assertEqual(r["versions"]["main"]["questions_without_length"], 0)
         self.assertTrue(r["h2_holds"])
         for l in lines:
             l["input_tokens"] = 0
-        self.assertIn("not_computed", analysis_h2.report(lines)["versions"]["findings and prompt length added"])
+        self.assertIn("not_computed", analysis_h2.report(filled(lines))["versions"]["findings and prompt length added"])
 
     def test_a_smoke_line_stops_the_report(self):
         lines = made_up(lambda arm, q: 0.5)
         with self.assertRaises(results.ResultError):
-            analysis_h2.report([dict(lines[0], measured=False)] + lines[1:])
+            analysis_h2.report(filled([dict(lines[0], measured=False)] + lines[1:]))
 
     def test_a_ceiling_is_for_frontier_models(self):
         perfect = made_up(lambda arm, q: 1.0, tier="frontier")
-        r = analysis_h2.report(perfect)
+        r = analysis_h2.report(filled(perfect))
         self.assertTrue(r["ceiling"])
         self.assertFalse(r["h2_holds"])
-        self.assertFalse(analysis_h2.report([dict(l, tier="mid-open") for l in perfect])["ceiling"])
+        for tier in ("mid-open", "small-closed"):
+            r = analysis_h2.report(filled([dict(l, tier=tier) for l in perfect]))
+            self.assertEqual((r["ceiling"], r["no_tools_at_ceiling"]), (False, True))       # said, and changes no verdict
+
+    def test_a_ceiling_changes_no_verdict_of_a_small_closed_model(self):
+        # both parts of H2 pass although no-tools is never below 95%: only a frontier model fails by the ceiling
+        falls = made_up(lambda arm, q: 1.0, tier="small-closed", provider="anthropic")
+        for tier, holds in (("small-closed", True), ("frontier", False)):
+            passed = {"no_tools_falls": True, "mcp_equivalent": True, "h2c": True}
+            with mock.patch.object(analysis_h2, "h2", return_value=passed):
+                r = analysis_h2.report(filled([dict(l, tier=tier) for l in falls]))
+            self.assertEqual((r["h2_holds"], r["no_tools_at_ceiling"]), (holds, True))
 
     def test_a_drop_that_the_findings_explain_is_reported_so(self):
         # accuracy goes by the findings alone; the wide questions have more of them
         lines = made_up(lambda arm, q: 1.0 if arm == "mcp" else expit(4 - 1.6 * q["findings"]), seed=3)
-        r = analysis_h2.report(lines)
+        r = analysis_h2.report(filled(lines))
         self.assertTrue(r["versions"]["main"]["no_tools_falls"])
         self.assertFalse(r["versions"]["findings and prompt length added"]["no_tools_falls"])
         self.assertIn("findings and prompt length added", r["verdict"]["no_tools_falls"])
-        self.assertEqual(sum(n for n, _ in r["by_treewidth"].values()), 420)
+        self.assertEqual(sum(n for n, _ in r["by_treewidth"].values()), 4 * 210)
 
 
 if __name__ == "__main__":

@@ -421,7 +421,7 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 						for (Clique clique : network.getJunctionTree()
 								.getCliques()) {
 							try {
-								clique.normalize();
+								clique.normalizeTogether();
 								for (Node node : clique
 										.getAssociatedProbabilisticNodes()) {
 									if (node instanceof TreeVariable) {
@@ -704,7 +704,7 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 						for (Clique clique : network.getJunctionTree()
 								.getCliques()) {
 							try {
-								clique.normalize();
+								clique.normalizeTogether();
 								for (Node node : clique
 										.getAssociatedProbabilisticNodes()) {
 									if (node instanceof TreeVariable) {
@@ -1149,7 +1149,7 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 					for (Clique clique : network.getJunctionTree()
 							.getCliques()) {
 						try {
-							clique.normalize();
+							clique.normalizeTogether();
 							for (Node node : clique
 									.getAssociatedProbabilisticNodes()) {
 								if (node instanceof TreeVariable) {
@@ -2421,7 +2421,9 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 							// note: decision nodes should only be associated
 							// with cliques, not separators
 							((DecisionNode) node).setAssociatedClique(clique);
-							break; // no need to be in the smallest clique
+							// the first one is nearest to the root, and it has to be: a smaller one
+							// further out gives wrong expected utilities (see OptionValues, #3531)
+							break;
 						}
 						smallestTableSize = clique.getProbabilityFunction()
 								.tableSize();

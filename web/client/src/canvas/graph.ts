@@ -3,6 +3,7 @@
 
 import { MarkerType, type Edge as FlowEdge, type Node as FlowNode } from '@xyflow/react';
 
+import type { Messages } from '../i18n';
 import type { BeliefsMessage, Edge, Finding, NetworkDoc } from '../protocol/types';
 import { toView, type Spread } from './spread';
 
@@ -19,18 +20,35 @@ export interface Bar {
   impossible?: boolean;
   /** The option chosen instead, when the decision is already made: nothing was computed for this one (#3521). */
   chosen?: string;
+  /** Why the decision has no expected utilities yet (#3528). */
+  missing?: MissingUtilities;
+  /** The evidence that depends on the decision: the utility answers a what-if, and a bar would say which option to choose (#3528). */
+  whatIf?: string[];
+}
+
+/** What to do about a decision without expected utilities: decide, or add or remove evidence. No evidence is named if the network is too large. */
+export interface MissingUtilities {
+  decide: string;
+  enter: string[];
+  remove: string[];
 }
 
 /** One decision's expected utilities, as expected_utilities returns them (#908). */
 export interface DecisionUtilities {
   options: string[];
-  /** null for an option under which the evidence is impossible (#3490) */
+  /** null for an option under which the evidence is impossible (#3490), and for each one while {@link noUtilities} is set */
   expectedUtilities: (number | null)[];
-  best: string;
+  /** null if no option is the best, for the reason in {@link noUtilities} or {@link noBest} */
+  best: string | null;
   /** `best` and the options that are equally good (#3531) */
   bestOptions?: string[];
   /** True when the evidence has the decision already made, for `best` (#3521) */
   fixedByEvidence?: boolean;
+  /** The options that the evidence rules out (#3490) */
+  impossible?: string[];
+  noUtilities?: MissingUtilities;
+  /** The evidence that depends on this decision: its numbers answer a what-if, and no option is the best (#3528) */
+  noBest?: string[];
 }
 
 /** What a node on the canvas shows. */
@@ -119,11 +137,14 @@ export function decisionBars(options: string[], eu: DecisionUtilities | undefine
   return options.map((state, i) => {
     const utility = values[i];
     if (notChosen(i)) {
-      return { state, probability: null, chosen: eu.best };
+      return { state, probability: null, chosen: eu.best! };
+    }
+    if (eu.noUtilities && !eu.impossible?.includes(state)) {
+      return { state, probability: null, missing: eu.noUtilities };
     }
     return utility === null
       ? { state, probability: null, impossible: true }
-      : { state, utility, probability: high === low ? 1 : (utility - low) / (high - low), best: eu.bestOptions ? eu.bestOptions.includes(state) : state === eu.best };
+      : { state, utility, probability: high === low ? 1 : (utility - low) / (high - low), best: eu.bestOptions ? eu.bestOptions.includes(state) : state === eu.best, ...(eu.noBest ? { whatIf: eu.noBest } : {}) };
   });
 }
 
@@ -134,12 +155,28 @@ export function utilitiesOf(data: unknown): Map<string, DecisionUtilities> | nul
     return null;
   }
   const ret = new Map<string, DecisionUtilities>();
-  for (const d of decisions as { node?: unknown; options?: unknown; expectedUtilities?: unknown; best?: unknown; bestOptions?: unknown; fixedByEvidence?: unknown }[]) {
-    if (typeof d?.node === 'string' && Array.isArray(d.options) && Array.isArray(d.expectedUtilities) && typeof d.best === 'string') {
-      ret.set(d.node, { options: d.options as string[], expectedUtilities: d.expectedUtilities as (number | null)[], best: d.best, ...(Array.isArray(d.bestOptions) ? { bestOptions: d.bestOptions as string[] } : {}), ...(d.fixedByEvidence === true ? { fixedByEvidence: true } : {}) });
+  for (const d of decisions as { node?: unknown; options?: unknown; expectedUtilities?: unknown; best?: unknown; bestOptions?: unknown; fixedByEvidence?: unknown; impossible?: unknown; noUtilities?: unknown; noBest?: unknown }[]) {
+    if (typeof d?.node === 'string' && Array.isArray(d.options) && Array.isArray(d.expectedUtilities) && (typeof d.best === 'string' || d.best === null)) {
+      const missing = d.noUtilities as MissingUtilities | null | undefined;
+      const whatIf = (d.noBest as { evidence?: string[] } | null | undefined)?.evidence;
+      ret.set(d.node, { options: d.options as string[], expectedUtilities: d.expectedUtilities as (number | null)[], best: d.best, ...(Array.isArray(d.bestOptions) ? { bestOptions: d.bestOptions as string[] } : {}), ...(d.fixedByEvidence === true ? { fixedByEvidence: true } : {}), ...(Array.isArray(d.impossible) ? { impossible: d.impossible as string[] } : {}), ...(missing ? { noUtilities: { decide: missing.decide, enter: missing.enter, remove: missing.remove } } : {}), ...(whatIf ? { noBest: whatIf } : {}) });
     }
   }
   return ret;
+}
+
+/** What the status bar says about expected utilities that are missing, or that are no advice; the earlier decision's if there are several (#3528). */
+export function utilitiesNote(doc: NetworkDoc, utilities: ReadonlyMap<string, DecisionUtilities>, messages: Pick<Messages, 'missingUtilities' | 'noBestOption'>): string | null {
+  const earliest = (has: (eu: DecisionUtilities) => unknown) => {
+    const found = [...utilities].filter(([, eu]) => has(eu));
+    return found.find(([name]) => !found.some(([other]) => other !== name && wouldCycle(doc, name, other)));
+  };
+  const missing = earliest((eu) => eu.noUtilities);
+  if (missing) {
+    return messages.missingUtilities(missing[0], missing[1].noUtilities!);
+  }
+  const whatIf = earliest((eu) => eu.noBest);
+  return whatIf ? messages.noBestOption(whatIf[0], whatIf[1].noBest!) : null;
 }
 
 /** A utility as a card shows it: up to two decimals, no trailing zeros. */

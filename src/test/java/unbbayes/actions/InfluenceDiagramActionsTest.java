@@ -349,10 +349,15 @@ public class InfluenceDiagramActionsTest extends ActionTestSupport {
 		drug = expectedUtilities().getJSONObject("Drug");
 		assertEquals("[-30,null,-30]", drug.getJSONArray("expectedUtilities").toString());
 		assertEquals("[\"no\"]", drug.getJSONArray("impossible").toString());
-		assertEquals("yes", drug.getString("best"));
+		String whatIf = "No best option for Drug: the evidence on Reaction depends on this decision. The numbers answer a what-if."
+				+ " They don't say which option to choose.";
+		assertTrue(drug.isNull("best"));
+		assertEquals(0, drug.getJSONArray("bestOptions").length());
+		assertTrue(drug.isNull("noUtilities"));
+		assertEquals(whatIf, drug.getJSONObject("noBest").getString("reason"));
+		assertEquals("[\"Reaction\"]", drug.getJSONObject("noBest").getJSONArray("evidence").toString());
 		ActionResult result = actions.run(session, "expected_utilities", null);
-		assertTrue(result.getSummary(), result.getSummary().startsWith(
-				"Equally good best options for Drug: yes, half. Impossible with this evidence, so without an expected utility: Drug = no."));
+		assertTrue(result.getSummary(), result.getSummary().startsWith(whatIf + " Impossible with this evidence, so without an expected utility: Drug = no."));
 
 		ok("remove_edge", "{'from': 'Drug', 'to': 'Reaction'}");
 		ok("add_edge", "{'from': 'Drug', 'to': 'Reaction'}");
@@ -361,5 +366,137 @@ public class InfluenceDiagramActionsTest extends ActionTestSupport {
 		result = actions.run(session, "expected_utilities", null);
 		assertTrue(result.getSummary(), result.getSummary().startsWith("Only option left for Drug: half. "
 				+ "Impossible with this evidence, so without an expected utility: Drug = yes, Drug = no."));
+	}
+
+	/** A utility that has no connection to the only decision counts for every option. Core 4.52.0 left it out, and gave 0 and 0 (#3491). */
+	@Test
+	public void aUtilityWithNoConnectionToTheDecision() {
+		ok("new_network", "{'name': 'Drug'}");
+		ok("add_node", "{'name': 'Drug', 'type': 'decision', 'states': ['give', 'wait']}");
+		ok("add_node", "{'name': 'Sick', 'states': ['yes', 'no']}");
+		ok("add_node", "{'name': 'Cost', 'type': 'utility'}");
+		ok("add_edge", "{'from': 'Sick', 'to': 'Cost'}");
+		ok("set_cpt", "{'node': 'Sick', 'probabilities': [0.5, 0.5]}");
+		ok("set_cpt", "{'node': 'Cost', 'rows': [{'given': {'Sick': 'yes'}, 'probabilities': [-50]},"
+				+ "{'given': {'Sick': 'no'}, 'probabilities': [-10]}]}");
+		assertDrug(null, -30, -30);
+
+		// a second utility depends on the decision: both count
+		ok("add_node", "{'name': 'Price', 'type': 'utility'}");
+		ok("add_edge", "{'from': 'Drug', 'to': 'Price'}");
+		ok("set_cpt", "{'node': 'Price', 'probabilities': [-5, 0]}");
+		assertDrug(null, -35, -30);
+		assertDrug("{'evidence': {'Sick': 'yes'}}", -55, -50);
+	}
+
+	private void assertDrug(String arguments, double give, double wait) {
+		JSONArray values = ok("expected_utilities", arguments).getJSONArray("decisions").getJSONObject(0).getJSONArray("expectedUtilities");
+		assertEquals(give, values.getDouble(0), 1e-4);
+		assertEquals(wait, values.getDouble(1), 1e-4);
+	}
+
+	/** The order is easy or hard, and Second sees it. With a good review but no order, the engine gives First 78.16 of at most 60 (#3528). */
+	@Test
+	public void noUtilitiesBeforeAnotherDecision() {
+		ok("new_network", "{'name': 'Orders'}");
+		ok("add_node", "{'name': 'Order', 'states': ['easy', 'hard']}");
+		ok("add_node", "{'name': 'First', 'type': 'decision', 'states': ['a', 'b']}");
+		ok("add_node", "{'name': 'Second', 'type': 'decision', 'states': ['ship', 'check']}");
+		ok("add_node", "{'name': 'Review', 'states': ['good', 'bad']}");
+		ok("add_node", "{'name': 'U', 'type': 'utility'}");
+		ok("add_node", "{'name': 'V', 'type': 'utility'}");
+		for (String arc : new String[] { "First Second", "Order Second", "Order Review", "Second Review", "Order U", "Second U", "First V" }) {
+			ok("add_edge", "{'from': '" + arc.split(" ")[0] + "', 'to': '" + arc.split(" ")[1] + "'}");
+		}
+		ok("set_cpt", "{'node': 'Order', 'probabilities': [0.5, 0.5]}");
+		JSONArray reviews = new JSONArray();
+		JSONArray utilities = new JSONArray();
+		String[] rows = { "easy ship 0.9 60", "hard ship 0.01 0", "easy check 0.9 50", "hard check 0.8 40" };
+		for (String row : rows) {
+			String[] cells = row.split(" ");
+			JSONObject given = new JSONObject().put("Order", cells[0]).put("Second", cells[1]);
+			double good = Double.parseDouble(cells[2]);
+			reviews.put(new JSONObject().put("given", given).put("probabilities", new JSONArray().put(good).put(1 - good)));
+			utilities.put(new JSONObject().put("given", given).put("probabilities", new JSONArray().put(Double.parseDouble(cells[3]))));
+		}
+		ok("set_cpt", new JSONObject().put("node", "Review").put("rows", reviews).toString());
+		ok("set_cpt", new JSONObject().put("node", "U").put("rows", utilities).toString());
+		ok("set_cpt", "{'node': 'V', 'rows': [{'given': {'First': 'a'}, 'probabilities': [0]}, {'given': {'First': 'b'}, 'probabilities': [-5]}]}");
+		assertEquals("a", expectedUtilities().getJSONObject("First").getString("best"));
+
+		ok("set_evidence", "{'evidence': {'Review': 'good'}}");
+		String first = "No expected utilities for First yet. Decide Second, add evidence on Order, or remove the evidence on Review.";
+		JSONObject without = expectedUtilities().getJSONObject("First");
+		assertEquals("[null,null]", without.getJSONArray("expectedUtilities").toString());
+		assertEquals(0, without.getJSONArray("impossible").length());
+		assertTrue(without.isNull("best"));
+		JSONObject why = without.getJSONObject("noUtilities");
+		assertEquals(first, why.getString("reason"));
+		assertEquals("Second [\"Order\"] [\"Review\"]", why.getString("decide") + " " + why.getJSONArray("enter") + " " + why.getJSONArray("remove"));
+		assertTrue(expectedUtilities().getJSONObject("Second").isNull("noUtilities"));
+		String summary = actions.run(session, "expected_utilities", null).getSummary();
+		assertTrue(summary, summary.startsWith(first + " No best option for Second: the evidence on Review depends on this decision."));
+
+		// a decision that is made keeps its choice, and it has no number either
+		ok("set_evidence", "{'evidence': {'Review': 'good', 'First': 'a'}}");
+		without = expectedUtilities().getJSONObject("First");
+		assertEquals("[null,null]", without.getJSONArray("expectedUtilities").toString());
+		assertEquals("a", without.getString("best"));
+
+		ok("clear_evidence", "{'nodes': ['First']}");
+		ok("set_evidence", "{'evidence': {'Order': 'easy'}}");
+		assertEquals("[60,55]", expectedUtilities().getJSONObject("First").getJSONArray("expectedUtilities").toString());
+	}
+
+	/** A decision that doesn't see the order, and a review that depends on both: its numbers with a good review are no advice (#3528). */
+	@Test
+	public void noBestOptionWhileTheEvidenceDependsOnTheDecision() {
+		ok("new_network", "{'name': 'Order'}");
+		ok("add_node", "{'name': 'Order', 'states': ['easy', 'hard']}");
+		ok("add_node", "{'name': 'D', 'type': 'decision', 'states': ['ship', 'check']}");
+		ok("add_node", "{'name': 'Review', 'states': ['good', 'bad']}");
+		ok("add_node", "{'name': 'U', 'type': 'utility'}");
+		for (String arc : new String[] { "Order Review", "D Review", "Order U", "D U" }) {
+			ok("add_edge", "{'from': '" + arc.split(" ")[0] + "', 'to': '" + arc.split(" ")[1] + "'}");
+		}
+		ok("set_cpt", "{'node': 'Order', 'probabilities': [0.5, 0.5]}");
+		ok("set_cpt", "{'node': 'Review', 'rows': [{'given': {'Order': 'easy', 'D': 'ship'}, 'probabilities': [0.9, 0.1]},"
+				+ "{'given': {'Order': 'hard', 'D': 'ship'}, 'probabilities': [0.01, 0.99]},"
+				+ "{'given': {'Order': 'easy', 'D': 'check'}, 'probabilities': [0.9, 0.1]},"
+				+ "{'given': {'Order': 'hard', 'D': 'check'}, 'probabilities': [0.8, 0.2]}]}");
+		ok("set_cpt", "{'node': 'U', 'rows': [{'given': {'Order': 'easy', 'D': 'ship'}, 'probabilities': [60]},"
+				+ "{'given': {'Order': 'hard', 'D': 'ship'}, 'probabilities': [0]},"
+				+ "{'given': {'Order': 'easy', 'D': 'check'}, 'probabilities': [50]},"
+				+ "{'given': {'Order': 'hard', 'D': 'check'}, 'probabilities': [40]}]}");
+		JSONObject decision = expectedUtilities().getJSONObject("D");
+		assertEquals("[30,45]", decision.getJSONArray("expectedUtilities").toString());
+		assertEquals("check", decision.getString("best"));
+		assertTrue(decision.isNull("noBest"));
+
+		ok("set_evidence", "{'evidence': {'Review': 'good'}}");
+		decision = expectedUtilities().getJSONObject("D");
+		assertEquals(27 / .455, decision.getJSONArray("expectedUtilities").getDouble(0), 1e-3); // 59.3
+		assertEquals(38.5 / .85, decision.getJSONArray("expectedUtilities").getDouble(1), 1e-3); // 45.3
+		assertTrue(decision.isNull("best"));
+		assertEquals("[\"Review\"]", decision.getJSONObject("noBest").getJSONArray("evidence").toString());
+
+		ok("set_evidence", "{'evidence': {'D': 'ship'}}");
+		decision = expectedUtilities().getJSONObject("D");
+		assertEquals("ship", decision.getString("best"));
+		assertTrue("a decision that is made", decision.isNull("noBest"));
+	}
+
+	/** The oil wildcatter keeps its best options, unless a result of the test is entered before the test is decided (#3528). */
+	@Test
+	public void theOilWildcatterKeepsItsBestOptions() {
+		ok("open_network", "{'path': '" + new File("examples/bn/net/oil-wildcatter.net").getAbsolutePath() + "'}");
+		assertEquals("yes", expectedUtilities().getJSONObject("Test").getString("best"));
+		assertEquals("yes", expectedUtilities().getJSONObject("Drill").getString("best"));
+		ok("set_evidence", "{'evidence': {'Seismic': 'closed'}}");
+		assertTrue(expectedUtilities().getJSONObject("Test").isNull("best"));
+		assertTrue(expectedUtilities().getJSONObject("Test").isNull("noUtilities"));
+		assertEquals("yes", expectedUtilities().getJSONObject("Drill").getString("best"));
+		ok("set_evidence", "{'evidence': {'Test': 'yes', 'Seismic': 'diffuse'}}");
+		assertEquals("no", expectedUtilities().getJSONObject("Drill").getString("best"));
 	}
 }

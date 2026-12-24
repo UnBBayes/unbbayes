@@ -137,7 +137,8 @@ parallel; Ollama runs one model at a time.
   All arms answer an item one after the other, in an order drawn with a fixed seed. Before a model's first measured run,
   `timing` times three questions outside the study in each arm. It saves no answers. Put the time limit it prints in `models.TIMEOUT_OF`
   before the freeze, and the model in `models.T1_BLOCKS_OF` if its hours allow 420 questions: `run --block 2` then runs the second 210.
-  **Nobody opens a result before a model's last block is in.** The log of a measured run says only that a run is done.
+  **Nobody opens a result before a model's last block is in.** The log of a measured run says only that a run is done, and the
+  analyses refuse a model until every primary arm has a line for every run of the schedule.
   `r1/analysis_h1.py` and `r1/analysis_h2.py` are the analyses of H1 and H2, one model at a time. `r1/power.py` simulates studies, to show how
   often each test finds an effect that is there; no model runs.
   A paid model needs `--paid-approval`, `--price` and `--max-dollars`; `costs.jsonl` in the results folder has what each reply
