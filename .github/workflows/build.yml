@@ -87,6 +87,9 @@ jobs:
       shards: ${{ steps.shards.outputs.shards || steps.every.outputs.shards }}
       # the core the module shards test on (#2684): `own` or `pinned`; empty, as when this job does not run, is pinned
       core: ${{ steps.core.outputs.core }}
+      # which of those shards run on GitHub's runners and which on the maintainer's Mac; see `route`
+      hosted: ${{ steps.route.outputs.hosted }}
+      mac: ${{ steps.route.outputs.mac }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -134,6 +137,23 @@ jobs:
           shards=$(python3 tools/ci/modules-shard.py --needed "$MODULE_LIST") || shards=
           echo "shards=$shards" >> "$GITHUB_OUTPUT"
           echo "Module shards to run: ${shards:-all (fail safe)}" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      # Which shards run on GitHub's runners and which on the Mac: the same as the job `route`, which explains it. A step here
+      # because that job, 15 s long, waited for a runner of its own in every Build (54 s in the median, #3627). Fail safe: if
+      # this fails, both outputs stay empty, so every shard runs on GitHub's runners.
+      - name: Route the shards
+        id: route
+        if: always()
+        env:
+          SHARDS: ${{ steps.shards.outputs.shards || steps.every.outputs.shards }}
+          MAC_ON: ${{ vars.MAC_RUNNER == 'on' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
+          MAC_SHARDS: ${{ vars.MAC_SHARDS }}
+        run: |
+          hosted=$(python3 tools/ci/modules-shard.py --route "$SHARDS" "$MAC_ON" "$MAC_SHARDS" hosted) || hosted=
+          mac=$(python3 tools/ci/modules-shard.py --route "$SHARDS" "$MAC_ON" "$MAC_SHARDS" mac) || mac=
+          echo "hosted=$hosted" >> "$GITHUB_OUTPUT"
+          echo "mac=$mac" >> "$GITHUB_OUTPUT"
+          echo "Shards: hosted $hosted, Mac $mac (Mac on: $MAC_ON)" | tee -a "$GITHUB_STEP_SUMMARY"
 
       # Most modules are pinned to a released core. Their tests run on it when a pull request changes modules/, and on
       # the branch's own core for other pull requests and in the merge queue (#2684; the rules are in shard_core.py).
@@ -598,12 +618,12 @@ jobs:
   # service, no R and no display) go to the Mac; `off`, or anything else, sends every shard to GitHub's runners again: that one flip is the way back
   # when the Mac sleeps or is busy. A pull request from a fork never uses the Mac. The rule is route() in tools/ci/modules-shard.py. If this job
   # fails, both matrices fall back to the hosted shards.
+  # Only where `select` does not run (a push, the nightly run). On a pull request and in the merge queue `select` answers this in a step (#3627).
   route:
-    needs: [select, compat]
+    needs: [compat]
     if: >-
       !cancelled() &&
-      (github.event_name != 'pull_request' || github.event.pull_request.draft == false) &&
-      needs.select.outputs.modules != 'false' &&
+      github.event_name != 'pull_request' && github.event_name != 'merge_group' &&
       needs.compat.outputs.release_reuse == ''
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -618,7 +638,7 @@ jobs:
       - name: Route the shards
         id: route
         env:
-          SHARDS: ${{ needs.select.outputs.shards }}
+          SHARDS: ''  # `select` did not run, so every shard
           MAC_ON: ${{ vars.MAC_RUNNER == 'on' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
           MAC_SHARDS: ${{ vars.MAC_SHARDS }}
         run: |
@@ -648,13 +668,13 @@ jobs:
       needs.select.outputs.modules != 'false' &&
       needs.compat.outputs.build != 'skip' &&
       needs.compat.outputs.release_reuse == '' &&
-      needs.route.outputs.hosted != '[]'
+      needs.select.outputs.hosted != '[]' && needs.route.outputs.hosted != '[]'
     strategy:
       fail-fast: false
       matrix:
-        # the shards that hold an affected module (select) and stay on GitHub's runners (route); every shard when select narrowed nothing or did
-        # not run (a push), or when route did not answer. The list after || is every shard of tools/ci/modules-shard.py; a test keeps them equal.
-        shard: ${{ fromJSON(needs.route.outputs.hosted || needs.select.outputs.shards || '["protege", "protege-query", "optimizer", "markov-sbn", "sbn-cli", "learning-mebn", "rest"]') }}
+        # the shards that hold an affected module and stay on GitHub's runners, from `select` or, where it does not run (a push), from `route`; every
+        # shard when neither answered. The list after the last || is every shard of tools/ci/modules-shard.py; a test keeps them equal.
+        shard: ${{ fromJSON(needs.select.outputs.hosted || needs.route.outputs.hosted || needs.select.outputs.shards || '["protege", "protege-query", "optimizer", "markov-sbn", "sbn-cli", "learning-mebn", "rest"]') }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
@@ -867,11 +887,11 @@ jobs:
       (github.event_name != 'pull_request' || github.event.pull_request.draft == false) &&
       needs.select.outputs.modules != 'false' &&
       needs.compat.outputs.release_reuse == '' &&
-      needs.route.outputs.mac != '' && needs.route.outputs.mac != '[]'
+      (needs.select.outputs.mac || needs.route.outputs.mac || '[]') != '[]'
     strategy:
       fail-fast: false
       matrix:
-        shard: ${{ fromJSON(needs.route.outputs.mac) }}
+        shard: ${{ fromJSON(needs.select.outputs.mac || needs.route.outputs.mac) }}
     runs-on: [self-hosted, macOS, unbbayes-mac]
     timeout-minutes: 60
     env:
