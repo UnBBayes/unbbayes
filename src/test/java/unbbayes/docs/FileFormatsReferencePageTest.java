@@ -27,6 +27,7 @@ import unbbayes.io.LoadWarning;
 import unbbayes.io.NetIO;
 import unbbayes.io.XMLBIFIO;
 import unbbayes.prs.Edge;
+import unbbayes.prs.LearnedFromFile;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.PotentialTable;
 import unbbayes.prs.bn.ProbabilisticNetwork;
@@ -121,6 +122,17 @@ public class FileFormatsReferencePageTest {
 			boolean same(ProbabilisticNetwork a, ProbabilisticNetwork b) {
 				assertEquals("the page's 101 x 60", 101, (int) a.getNode("Sprinkler").getWidth());
 				return everyNode(a, b, (n, m) -> Math.abs(n.getWidth() - m.getWidth()) < 1);
+			}
+		},
+		LEARNED_FROM_A_FILE(BN + "net/asia.net") {
+			@Override
+			void change(ProbabilisticNetwork network) {
+				LearnedFromFile.add(network, Arrays.asList("Asia", "Smoking"));
+			}
+
+			@Override
+			boolean same(ProbabilisticNetwork a, ProbabilisticNetwork b) {
+				return LearnedFromFile.textOf(a).equals(LearnedFromFile.textOf(b));
 			}
 		};
 
