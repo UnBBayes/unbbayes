@@ -131,9 +131,9 @@ decision of the diagram has numbers that are final after Compile (`Test`: 22.5 a
   the story: `Test`, then `Seismic`, then `Drill`. After that, every number is right (steps 4 and 5).
 - **Do not read the other nodes right after Compile** to choose a plan, and do not copy those numbers into a
   report.
-- The editor does not mark these nodes as "not decided yet" today. Whether it should show the numbers of the
-  best plan instead, or hide them, is still open ([#627](https://github.com/UnBBayes/unbbayes/issues/627)); this
-  page will change when it is decided.
+- The editor does not mark these nodes as "not decided yet". From UnBBayes 4.52.0 a program can get the numbers of the
+  best plan: see [The best plan in one call](influence-diagrams-api.md#the-best-plan-in-one-call). Showing them in the
+  editor is planned ([#2993](https://github.com/UnBBayes/unbbayes/issues/2993)).
 
 ## 4. Decide to test
 

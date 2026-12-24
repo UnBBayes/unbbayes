@@ -138,9 +138,9 @@ primeira decisão do diagrama tem números finais logo depois de compilar (`Test
   `Test`, depois `Seismic`, depois `Drill`. Assim, todos os números estão certos (passos 4 e 5).
 - **Não leia os outros nós logo depois de compilar** para escolher um plano, e não copie esses números para um
   relatório.
-- Hoje o editor não marca esses nós como "ainda não decidido". Se ele deve mostrar os números do melhor plano ou
-  escondê-los ainda está em aberto ([#627](https://github.com/UnBBayes/unbbayes/issues/627)); esta página muda
-  quando isso for decidido.
+- O editor não marca esses nós como "ainda não decidido". A partir do UnBBayes 4.52.0, um programa pode obter os números do
+  melhor plano: veja [O melhor plano numa chamada só](diagramas-de-influencia-api.md#o-melhor-plano-numa-chamada-só).
+  Mostrá-los no editor está planejado ([#2993](https://github.com/UnBBayes/unbbayes/issues/2993)).
 
 ## 4. Decida testar
 
