@@ -46,9 +46,7 @@ class GuestRetentionTest {
 	}
 
 	private void cleanUp(String graceEnd) {
-		GuestRetention retention = retention(graceEnd);
-		retention.run();
-		retention.stop();
+		retention(graceEnd).cleanUp();
 	}
 
 	@Test
@@ -69,9 +67,7 @@ class GuestRetentionTest {
 	/** The line a server with this end date logs when it starts. */
 	private String startLine(String graceEnd, CapturedOutput output) {
 		int before = output.getAll().length();
-		GuestRetention retention = retention(graceEnd);
-		retention.start(); // its first clean-up comes a minute later
-		retention.stop();
+		retention(graceEnd).start(); // the clean-up comes later, with the other hourly jobs
 		return output.getAll().substring(before);
 	}
 

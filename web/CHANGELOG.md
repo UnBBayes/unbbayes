@@ -57,6 +57,7 @@ can't use them.
 | 2953 | Networks with two or more parents on a node, with several findings, or with a node at the edge of the canvas are now stored as snapshots, so they load without replaying their whole history. Nothing was lost before. |
 | 3638 | `Fit the network on screen`, and opening a network, show every card with a free edge around them, also for large networks and on a phone once the Evidence panel is closed. Cards used to touch the edge or were cut off. Showing or hiding the Evidence panel fits the network again, unless you have moved it. |
 | 3670 | A change that is too large to send no longer keeps the editor from saving the ones after it. The page says that it wasn't made and goes on. Before you delete or cut so much that it can't be undone, the page asks first. |
+| 3875 | **For operators:** an open editor that nobody uses no longer keeps the database awake, so a hosted database that sleeps when idle can sleep. The server asked it every minute; now all clean-ups run together, a minute after the start and then every hour. A deleted network is therefore removed for good up to an hour after its 7 days. |
 | 3737 | An edit that arrives just as a busy server unloads its network waits a moment and goes to the reopened network. Before, it was refused, and the person had to make it again. |
 | 3075 | The Evidence panel no longer cuts off the percentages of a network that is read-only. |
 | 3592 | An editor whose computer went away, such as a laptop that was shut, gives back its place after about a minute. |

@@ -288,16 +288,16 @@ Nobody has tried a restore on the live project yet.
 
 ### What a new version does by itself
 
-With sign-in off, 1.2.0 has one timed job that changes stored data: every minute it removes for good the networks that were deleted more than 7 days ago
-(`unbbayes.web.delete.retention`). 1.1.0 runs the same job with the same code, so a preview removes nothing that the live version would have kept.
+With sign-in off, 1.2.0 has one timed job that changes stored data: a minute after each start, and then every hour, it removes for good the networks that were deleted more than 7 days ago
+(`unbbayes.web.delete.retention`). 1.1.0 runs the same job with the same code, every minute, so a preview removes nothing that the live version would have kept.
 
 | Job in 1.2.0 | How often | With sign-in off |
 |---|---|---|
-| Remove networks deleted more than 7 days ago | every minute | runs, as in 1.1.0 |
+| Remove networks deleted more than 7 days ago | a minute after the start, then every hour | runs; in 1.1.0 every minute |
 | Take networks that nobody uses out of memory | every minute | runs, as in 1.1.0; the database keeps them |
 | Close editors whose share link or old link has ended | every minute | runs, but finds none; it changes no data |
-| Delete guests' networks and unclaimed old ones, and ended links and tokens | every hour | doesn't exist |
-| Delete ended sessions, and close their editors | every hour | doesn't exist |
+| Delete guests' networks and unclaimed old ones, and ended links and tokens | together with the first one | doesn't exist |
+| Delete ended sessions, and close their editors | together with the first one | doesn't exist |
 
 **With sign-in on the fourth one deletes networks:** [check the end date](#turning-sign-in-on-check-the-end-date).
 
@@ -466,6 +466,23 @@ For a single network, `POST /api/networks/{id}/restore` with `unbbayes.web.admin
   larger than that, so `service.yaml` lowers it to 400 MB with `UNBBAYES_WEB_LIMITS_STORAGE_BYTES`. Beyond the plan,
   Neon stops accepting writes or asks you to upgrade.
 - **Artifact Registry / Cloud Build:** small free allowances; delete old images now and then.
+
+### What keeps the database awake
+
+Neon counts the hours in which the database is awake, and lets it sleep after 5 minutes without a query. An open editor keeps the server running,
+also in a background tab that nobody uses. From Web 1.2.0 it doesn't keep the database awake (#3875). These things wake it:
+
+- **somebody uses the site:** opens a network, edits, signs in, or calls the API;
+- **the clean-ups,** a minute after the server starts and then every hour, all together. While somebody has an editor open, that is about 5 minutes awake in
+  each hour;
+- **an editor that connects again:** Cloud Run ends each connection after 60 minutes, and the editor opens a new one at once.
+
+The health checks of `service.yaml` don't ask the database. `/actuator/health` without `/liveness` or `/readiness` does, so don't let a monitor call it
+every few minutes. A connection that nobody uses is closed after 2 minutes (`spring.datasource.hikari.*` in `application-postgres.properties`): don't
+set a keep-alive or a minimum of idle connections, because both ask the database again and again.
+
+**What people notice:** the first thing that needs the database after a sleep waits until it is awake again, and then works. In an open editor the
+page shows the edit at once and the server stores it a moment later; nothing is lost.
 
 Verify these numbers on Google's and Neon's pricing pages before relying on them: they change.
 
