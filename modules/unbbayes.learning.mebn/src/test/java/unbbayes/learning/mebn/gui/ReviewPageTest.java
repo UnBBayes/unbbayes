@@ -211,6 +211,8 @@ public class ReviewPageTest {
 		ReviewModel.Joined arc = arc(say, "Region.TerrainType", "Object.ObjectType");
 		assertEquals("Whether <b>at least one</b> Region linked to this Object through Report has <b>Road</b> as its TerrainType.", PageWords.html(say.looksAt(arc.ways.get(0))));
 		assertEquals("ObjectType, with Road as the TerrainType in", say.tableTitle(arc.ways.get(0)));
+		assertEquals("by the Report rows that name this row in ReportedObject, then ReportedRegion", say.path(Arrays.asList("~Report.ReportedObject", "Report.ReportedRegion")));
+		assertEquals("ObjectType, com TerrainType Road em", words("vehicle-400", new Locale("pt", "BR")).tableTitle(arc.ways.get(0)));
 	}
 
 	@Test
@@ -220,7 +222,7 @@ public class ReviewPageTest {
 		assertEquals("0.97 ?", say.sign(arc));
 		has(panelOf(say, arc), "By Report, then ReportedObject", "Support in your data: 0.97", "Not clear that it helps on hidden rows",
 				"Its own gain is 0.02 (−0.27 to 0.30). That is from only 10 separate groups. High support alone isn't enough. Found in 8 of 20 random halves of Region.",
-				"⚠ 1 of 3 rows have under 20 cases. Treat them with caution.", "10 ⚠");
+				"⚠ 1 of 3 rows has under 20 cases. Treat it with caution.", "10 ⚠");
 		assertEquals("5 arcs learned. There are too few separate groups to tell which of them help.", say.status());
 	}
 
@@ -237,6 +239,7 @@ public class ReviewPageTest {
 		ReviewWords say = words(dir, Locale.US);
 		ReviewModel.Joined arc = arc(say, "Reading.Temperature", "Alarm.Kind");
 		assertEquals("1.00 ?", say.sign(arc));
+		assertEquals("✓ helps, beyond the column's other arcs     ? not clear that it adds anything, or not tested", say.legend().get(0));
 		has(panelOf(say, arc), "Not tested on hidden rows", "No model of the test had this arc: only the model of all rows does. Found in 20 of 20 random halves");
 		assertFalse(panelOf(say, arc).contains("Another column could"));
 	}
@@ -476,6 +479,30 @@ public class ReviewPageTest {
 				return null;
 			}
 		});
+	}
+
+	@Test
+	public void aModelWithManyArcsOpensOnTheListToo() throws Exception {
+		final ReviewWords say = words("factory", Locale.US);
+		while (say.model.arcs.size() < ReviewPage.PICTURE_ARCS) {
+			say.model.arcs.add(say.model.arcs.get(0));
+		}
+		onSwing(new Callable<Void>() {
+			public Void call() {
+				assertNotNull(Ui.named(page(say, new ReviewPage.Open()), "reviewPicture"));
+				say.model.arcs.add(say.model.arcs.get(0));
+				assertNotNull(Ui.named(page(say, new ReviewPage.Open()), "reviewList"));
+				return null;
+			}
+		});
+	}
+
+	/** Only the longest heads of a table are cut, and the cut ones leave no room unused. */
+	@Test
+	public void theShortHeadsOfATableKeepTheirWidth() {
+		assertEquals("all fit", Integer.MAX_VALUE, ReviewPage.mostFor(new int[] { 50, 90, 60 }, 200));
+		assertEquals(80, ReviewPage.mostFor(new int[] { 50, 120, 60, 90 }, 270)); // 50 + 80 + 60 + 80
+		assertEquals("never narrower than a percentage", 43, ReviewPage.mostFor(new int[] { 90, 90 }, 60));
 	}
 
 	@Test

@@ -44,8 +44,8 @@ final class ReviewPage extends JPanel {
 
 	private static final long serialVersionUID = 1L;
 
-	/** Above this many columns the page opens on the list. */
-	static final int PICTURE = 30;
+	/** Above this many columns, or this many arcs, the page opens on the list. */
+	static final int PICTURE = 30, PICTURE_ARCS = 24;
 	/** With more values than this, a column's table needs more room than the panel has. */
 	private static final int HEADS = 4;
 	static final int PANEL = 360;
@@ -123,7 +123,7 @@ final class ReviewPage extends JPanel {
 	}
 
 	private boolean isList() {
-		return open.list == null ? model.columns.size() > PICTURE : open.list;
+		return open.list == null ? model.columns.size() > PICTURE || model.arcs.size() > PICTURE_ARCS : open.list;
 	}
 
 	// ---- the arcs
@@ -493,7 +493,7 @@ final class ReviewPage extends JPanel {
 		}
 	}
 
-	/** The lines of the table for the values of the other parents that are chosen. A long head is cut to fit; with too many values, the table scrolls, and its cases come first. */
+	/** The lines of the table for the values of the other parents that are chosen. Only the longest heads are cut to fit; with too many values, the table scrolls, and its cases come first. */
 	private void lines(Way w, Table table, int[] chosen, JPanel into) {
 		into.removeAll();
 		List<String> heads = say.heads(w.facts.child), values = say.values(w);
@@ -506,19 +506,25 @@ final class ReviewPage extends JPanel {
 		for (String v : values) {
 			widths[0] = Math.max(widths[0], Math.min(100, getFontMetrics(Ui.font(Font.PLAIN, Ui.BODY)).stringWidth(v) + 9));
 		}
-		widths[cases] = 56;
+		List<Row> shown = table.rowsOf(w.place, chosen);
+		widths[cases] = Ui.text(say.say("cases"), Font.BOLD, Ui.SMALL, Ui.palette().text()).getPreferredSize().width + 9;
+		for (Row r : shown) {
+			widths[cases] = Math.max(widths[cases], Ui.text(say.cases(r), Font.PLAIN, Ui.BODY, Ui.palette().text()).getPreferredSize().width + 9);
+		}
 		room -= widths[0] + widths[cases];
+		int[] whole = new int[heads.size()];
 		for (int i = 0; i < heads.size(); i++) {
 			JLabel h = Ui.text(heads.get(i), Font.BOLD, Ui.SMALL, Ui.palette().text());
-			String whole = say.value(w.facts.child, i);
-			h.getAccessibleContext().setAccessibleName(whole);
-			widths[first + i] = Math.max(43, wide ? Math.min(90, h.getPreferredSize().width + 10) : Math.min(room / (heads.size() - i), h.getPreferredSize().width + 10));
-			room -= widths[first + i];
+			h.getAccessibleContext().setAccessibleName(say.value(w.facts.child, i));
+			whole[i] = Math.max(43, h.getPreferredSize().width + 9);
 			head[first + i] = h;
+		}
+		int most = wide ? 90 : mostFor(whole, room);
+		for (int i = 0; i < whole.length; i++) {
+			widths[first + i] = Math.min(whole[i], most);
 		}
 		head[cases] = say.say("cases");
 		List<Object[]> rows = new ArrayList<Object[]>();
-		List<Row> shown = table.rowsOf(w.place, chosen);
 		if (w.atLeastOne) {
 			java.util.Collections.reverse(shown); // at least one, then none
 		}
@@ -540,13 +546,27 @@ final class ReviewPage extends JPanel {
 
 			@Override
 			public Dimension getPreferredSize() {
-				return new Dimension(100, grid.getPreferredSize().height + (grid.getPreferredSize().width > ROOM + 10 ? getHorizontalScrollBar().getPreferredSize().height : 0));
+				return new Dimension(100, grid.getPreferredSize().height + (grid.getPreferredSize().width > ROOM + 12 ? getHorizontalScrollBar().getPreferredSize().height : 0));
 			}
 		};
 		scroll.setBorder(BorderFactory.createEmptyBorder());
 		into.add(scroll);
 		into.revalidate();
 		into.repaint();
+	}
+
+	/** @return the width that the longest of these are cut to, so that all of them fit: the short ones keep their whole width */
+	static int mostFor(int[] whole, int room) {
+		int[] sorted = whole.clone();
+		Arrays.sort(sorted);
+		for (int i = 0; i < sorted.length; i++) {
+			int each = Math.max(43, room / (sorted.length - i));
+			if (sorted[i] > each) {
+				return each;
+			}
+			room -= sorted[i];
+		}
+		return Integer.MAX_VALUE;
 	}
 
 	// ---- text

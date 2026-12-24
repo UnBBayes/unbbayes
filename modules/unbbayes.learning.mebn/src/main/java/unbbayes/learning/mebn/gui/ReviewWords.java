@@ -46,7 +46,12 @@ final class ReviewWords extends PageWords {
 	}
 
 	List<String> legend() {
-		List<String> lines = new ArrayList<String>(Arrays.asList(say("legend")));
+		List<String> lines = new ArrayList<String>();
+		boolean untested = false;
+		for (Joined a : model.arcs) {
+			untested |= !a.isTested();
+		}
+		lines.add(say(untested ? "legend.untested" : "legend"));
 		for (Joined a : model.arcs) {
 			if (a.atLeastOne()) {
 				lines.add(say("legend.many"));
@@ -284,7 +289,7 @@ final class ReviewWords extends PageWords {
 
 	/** @return how many lines of the whole table have few cases, or null */
 	String few(Table table) {
-		return table.low == 0 ? null : say(one("few", table.rows.size()), number(table.low), number(table.rows.size()), number(model.minSupport));
+		return table.low == 0 ? null : say(table.rows.size() == 1 ? "few.only" : one("few", table.low), number(table.low), number(table.rows.size()), number(model.minSupport));
 	}
 
 	String cases(Row r) {
