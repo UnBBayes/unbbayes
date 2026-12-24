@@ -29,6 +29,7 @@ import unbbayes.web.auth.ReservedAuthors;
 import jakarta.annotation.PreDestroy;
 import java.util.concurrent.atomic.AtomicInteger;
 
+import unbbayes.web.limits.AccountLimits;
 import unbbayes.web.limits.ClientAddress;
 import unbbayes.web.limits.Limits;
 import unbbayes.web.limits.RateLimiter;
@@ -51,7 +52,8 @@ import unbbayes.web.network.OpResult;
  * gets accepted, each once and in version order: the replay and the join run on the network's
  * executor, between two ops.</li>
  * <li>{@code ready}: the replay is done; {@code version} is the latest at that moment. With {@code renameNeedsToken: true}
- * this client may rename the network only with its owner token (#2972).</li>
+ * this client may rename the network only with its owner token (#2972). With {@code guest: true} the network is a guest's,
+ * with a guest's limits (#1348).</li>
  * <li>{@code accepted}, {@code rejected} or {@code busy}: the answer to this client's own op,
  * {@link OpResult#toJSON()} plus the type. The client's own ops are not echoed as {@code op}.</li>
  * <li>{@code beliefs}: every chance node's posteriors with the {@code version} they were
@@ -97,6 +99,9 @@ public class EditingHandler extends TextWebSocketHandler {
 	private final Limits limits;
 	/** Edits per client (#1263): a token bucket per address. */
 	private final RateLimiter edits;
+	/** Edits per guest (#1348), besides those of their address: a new cookie is a new guest. */
+	private final RateLimiter guestEdits;
+	private final AccountLimits accounts;
 	/** Open connections per client (#1263). */
 	private final Map<String, AtomicInteger> connections = new ConcurrentHashMap<>();
 	private final Map<String, Set<Outbox>> rooms = new ConcurrentHashMap<>();
@@ -118,7 +123,10 @@ public class EditingHandler extends TextWebSocketHandler {
 	public EditingHandler(NetworkService service, Authorizer authorizer,
 			@Value("${unbbayes.web.beliefs-debounce-ms:100}") long debounceMillis,
 			@Value("${unbbayes.web.ws-send-time-limit-ms:10000}") int sendTimeLimitMillis,
-			@Value("${unbbayes.web.ws-buffer-size-limit:524288}") int bufferSizeLimit, Limits limits) {
+			@Value("${unbbayes.web.ws-buffer-size-limit:524288}") int bufferSizeLimit, Limits limits,
+			AccountLimits accounts) {
+		this.accounts = accounts;
+		this.guestEdits = new RateLimiter(accounts.guest().editsPerSecond(), accounts.guest().editBurst());
 		this.limits = limits;
 		this.edits = new RateLimiter(limits.editsPerSecond(), limits.editBurst());
 		this.service = service;
@@ -230,6 +238,9 @@ public class EditingHandler extends TextWebSocketHandler {
 			if (!authorizer.may(caller, networkId, Need.MANAGE, null)) {
 				ready.put("renameNeedsToken", true);
 			}
+			if (service.ownership(networkId).filter(o -> o.ownerGuest() != null).isPresent()) {
+				ready.put("guest", true);
+			}
 			send(out, ready);
 		}).get(30, TimeUnit.SECONDS);
 		if (!joined.isAccepted()) {
@@ -277,15 +288,21 @@ public class EditingHandler extends TextWebSocketHandler {
 		}
 		String networkId = (String) session.getAttributes().get(NETWORK);
 		String author = (String) session.getAttributes().get(AUTHOR);
-		// at most so many edits per second per client (#1263): answer busy, with when to retry
-		long wait = edits.tryAcquire((String) session.getAttributes().get(CLIENT));
+		// at most so many edits per second (#1263): answer busy, with when to retry. An account has a rate of its own,
+		// wherever it is; a guest has one, and shares their address's (#1348)
+		Caller caller = callerOf(session);
+		boolean user = caller.kind() == Caller.Kind.USER;
+		long guestWait = caller.kind() == Caller.Kind.GUEST ? guestEdits.tryAcquire(caller.principalId()) : 0;
+		long wait = guestWait > 0 ? guestWait
+				: edits.tryAcquire(user ? "user:" + caller.principalId() : (String) session.getAttributes().get(CLIENT));
 		if (wait > 0) {
+			String from = user ? "this account" : guestWait > 0 ? "this browser" : "this address";
+			int perSecond = guestWait > 0 ? accounts.guest().editsPerSecond() : limits.editsPerSecond();
 			String id = json.optString("clientOpId", null);
 			send(out, new JSONObject().put("type", "busy").put("status", "busy").put("clientOpId",
 					id == null ? JSONObject.NULL : id).put("retryAfterMs", wait).put("error", new JSONObject()
 							.put("code", NetworkService.RATE_LIMITED)
-							.put("message", "too many edits from this address (the limit is " + limits.editsPerSecond()
-									+ " a second)")
+							.put("message", "too many edits from " + from + " (the limit is " + perSecond + " a second)")
 							.put("hint", "Send the op again in " + wait + " ms.")));
 			return;
 		}
@@ -422,8 +439,7 @@ public class EditingHandler extends TextWebSocketHandler {
 				message.put("evidence", data.opt("evidence"));
 				message.put("defaultTables", data.opt("defaultTables"));
 			} else {
-				message.put("error", new JSONObject().put("code", result.code()).put("message", result.message())
-						.put("hint", result.hint() == null ? JSONObject.NULL : result.hint()));
+				message.put("error", result.error());
 			}
 			if (only != null) {
 				send(only, message);

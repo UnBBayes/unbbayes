@@ -204,10 +204,15 @@ record Caller(Kind kind, String principalId, String displayName, String clientKe
     sessions itself.
   - Last-access writes happen at most once a minute. Ended sessions are cleaned up once an hour, not
     Spring Session's once a minute, so that a database that sleeps when idle can sleep.
-- **The guest cookie** (login on only): `__Host-ubb_guest`, **set by the server** on the first
-  request that needs it, `HttpOnly`, `Secure`, `SameSite=Lax`, with a 256-bit random value. The server
-  stores only its SHA-256 as the guest principal. Owner tokens it issues are recorded against that
-  principal, so the browser never needs script-readable tokens.
+- **The guest cookie** (login on only): `__Host-ubb_guest`, **set by the server** with the first
+  network the visitor creates or imports in the editor, `HttpOnly`, `Secure`, `SameSite=Lax`, with a 256-bit random
+  value. The server stores only its SHA-256 as the guest principal, on the networks it owns, so the browser never
+  needs script-readable tokens. As built in #1348:
+  - it lasts 90 days from its last use in the editor (`unbbayes.web.auth.guest-cookie-lifetime`), and the server refuses to
+    start if that isn't longer than guest retention plus the soft delete, so it never orphans a live network;
+  - only a request that echoes the CSRF cookie gets one, so a script without cookies still gets `401 login_required`
+    and not a network it could never open again;
+  - `/api/v1` ignores it: the public API has no guests (§4).
 - **CSRF:** `CookieCsrfTokenRepository` (a `__Host-XSRF-TOKEN` cookie echoed in `X-XSRF-TOKEN`; the prefix
   stops another site under the same domain from planting one) on signing in and on every
   cookie-authenticated state change, whichever cookie authenticates it: session, guest or link grant. **If a request carries `Authorization: Bearer`, the bearer token
@@ -251,9 +256,10 @@ record Caller(Kind kind, String principalId, String displayName, String clientKe
 users        (id uuid pk, display_name text, created_at, last_seen_at, deleted_at null,
               gallery_maintainer bool default false)        -- granted by Rommel only (§5a)
 identities   (provider text, subject text, user_id uuid fk, created_at, primary key (provider, subject))
-guests       (id_hash bytea pk, created_at, last_seen_at)                 -- guest principals
 network      + owner_user_id uuid null, + owner_guest text null,      -- V5; the hash in hex, like owner_hash (V2)
              + state text check (state in ('legacy','guest','private'))
+             + restored_at timestamptz null                           -- V6; restarts a guest network's retention
+                                                                      -- no guests table: the hash on the network is enough (#1348)
 network_members (network_id, user_id, role check (role in ('viewer','editor')), added_by, added_at,
                  primary key (network_id, user_id))
 share_links  (id uuid pk, network_id, token_hash bytea unique, role check (role in ('viewer','editor')),
@@ -321,9 +327,9 @@ What signing in unlocks is enforced exactly, because it is keyed to the account.
 |---|---|---|
 | Gallery | browse and open read-only; "Open a copy" to edit | same |
 | Networks at a time | **3** per guest principal | **200** per user |
-| Network size | **50 nodes**, compile cap **10⁶ cells** | 500 nodes, compile cap 10⁷ cells (today's) |
+| Network size | **50 nodes**, compile cap **10⁶ cells** | the server's `max-nodes` (1000), compile cap 10⁷ cells (today's) |
 | Kept for | **7 days after the last edit**, then soft-deleted; purged 7 days later | until deleted |
-| Import | up to **256 KB** | up to 1 MB (today's `body-bytes`) |
+| Import | up to **256 KB** | up to 5 MB (today's upload limit) |
 | Export, print | yes | yes |
 | Sharing (links, members) | **no** | yes |
 | Access | the guest principal (cookie) only | owner, members, link holders |
@@ -335,10 +341,14 @@ What signing in unlocks is enforced exactly, because it is keyed to the account.
 
 **Errors**
 - **`401 login_required`** for limits that signing in lifts: the count, size, import size, sharing and
-  the API. It names what signing in unlocks, and it carries **no `WWW-Authenticate` header**: it's a
+  the API. For the first three and the compile cap, the error also has `guestLimit` (`networks`, `nodes`, `compile` or `import`; in `details` over
+  REST), so the editor can say which it was (#1348). It names what signing in unlocks, and it carries **no `WWW-Authenticate` header**: it's a
   limit, not a challenge.
 - **`429 rate_limited`** with `Retry-After` for rates, the creation rate included, for guests and
   users alike.
+- **Rates are per account** for a signed-in caller, wherever they are. A guest has their own rates and also shares
+  their address's, since a new cookie is a new guest (#1348).
+- **Retention** covers networks that have a guest principal. Orphaned legacy ones (§3) are left to #1341.
 - Every value is a setting (`unbbayes.web.limits.guest.*`), used only when `auth.mode=on`.
 - **Anonymous API callers** (no cookie, no token: curl, notebooks, the Python quick-start) are a fourth
   `Caller` kind next to guest, user and token. They may only read and run gallery models, rate-limited
@@ -451,7 +461,8 @@ leave room for it.
 
 - **Stored per user:** provider and subject (pseudonymous ids), a display name, and created and
   last-seen times. **No e-mail, avatar or provider token.**
-- **Stored per guest:** the hash of the guest cookie, and created and last-seen times.
+- **Stored per guest:** the hash of the guest cookie, on each of their networks. Nothing else, and nothing once those are
+  purged (#1348).
 - Request logs keep the client address for 30 days for abuse limits, the same as today.
 - **Who sees what:**
   - display names are shown to collaborators on networks you edit, and to the owner of a network
@@ -611,8 +622,7 @@ leave room for it.
 ## Left for the implementation issues
 
 Small details from the Web reviewer's second pass, settled in the issues rather than here:
-- **#1348:** the lifetime and renewal of `__Host-ubb_guest`. It's renewed on use and outlives guest
-  retention, so it never orphans a live network.
+- ~~**#1348:** the lifetime and renewal of `__Host-ubb_guest`~~: settled, see §2.
 - **#1349:** `__Host-ubb_grant` expires with its share link, or at revocation, whichever comes first.
 - **#1347:** keep the provider sign-in time (`authenticated_at`) in the session, so §5a's step-up can
   check it.

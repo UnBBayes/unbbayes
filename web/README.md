@@ -94,14 +94,16 @@ issue #525). Phase 1, the service, is tracked in #715.
 
     **Who may open a network** (#1349, `unbbayes.web.access.Authorizer`), with sign-in `on`:
 
-    | | made before accounts (`legacy`) | made by a signed-in person (`private`) |
-    |---|---|---|
-    | open, query, export, edit | anyone with its id | its owner |
-    | rename, delete, restore | whoever sends its `X-Owner-Token` | its owner, with no token |
+    | | made before accounts (`legacy`) | made by a guest (`guest`) | made by a signed-in person (`private`) |
+    |---|---|---|---|
+    | open, query, export, edit | anyone with its id | the browser that made it, in the editor only | its owner |
+    | rename, delete, restore | whoever sends its `X-Owner-Token` | the same browser, with no token | its owner, with no token |
 
     Anyone else gets `404 unknown_network`, exactly as for an id that does not exist; a WebSocket is closed with 4401
-    (not signed in) or 4403 (signed in). Creating and importing answer `401 login_required` to a caller who is not signed
-    in, and `GET /api/networks` lists the caller's own networks only. A network made over MCP belongs to nobody: only
+    (not signed in) or 4403 (signed in). A visitor who creates or
+    imports a network in the editor becomes a guest, with smaller limits and a cookie that opens it again (#1348,
+    `docs/developer/web-limits.md`); under `/api/v1`, and for a script without cookies, both answer `401 login_required`.
+    `GET /api/networks` lists the caller's own networks only. A network made over MCP belongs to nobody: only
     the operator's token edits it, and its `ownerToken` lets its holder read it. Over the WebSocket, `new_network` and
     `create_network` are refused (`not_allowed`): they would replace the whole network.
 

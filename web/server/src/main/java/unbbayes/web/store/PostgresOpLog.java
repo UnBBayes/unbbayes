@@ -166,11 +166,41 @@ public class PostgresOpLog implements OpLog {
 		}
 	}
 
+	/** A live network of a guest's with no edit and no restore since the time given twice (#1348). */
+	private static final String GUESTS_UNCHANGED = "n.deleted_at IS NULL AND n.owner_guest IS NOT NULL "
+			+ "AND coalesce((SELECT o.created_at FROM op o WHERE o.network_id = n.id ORDER BY o.version DESC LIMIT 1), n.created_at) < ? "
+			+ "AND (n.restored_at IS NULL OR n.restored_at < ?)";
+
 	@Override
-	public boolean restore(String networkId) {
+	public List<String> guestNetworksUnchangedSince(Instant cutoff) {
+		OffsetDateTime time = timestamp(cutoff);
 		try {
-			return jdbc.update("UPDATE network SET deleted_at = NULL WHERE id = ? AND deleted_at IS NOT NULL",
-					networkId) > 0;
+			return jdbc.queryForList("SELECT n.id FROM network n WHERE " + GUESTS_UNCHANGED, String.class, time, time);
+		} catch (DataAccessException e) {
+			throw new OpLogException("cannot list guests' networks: " + e.getMessage(), e);
+		}
+	}
+
+	@Override
+	public boolean expireGuestNetwork(String networkId, Instant cutoff, Instant at) {
+		OffsetDateTime time = timestamp(cutoff);
+		try {
+			return Boolean.TRUE.equals(tx.execute(status -> {
+				// append takes this lock too: an edit under way is committed before the next statement looks for one
+				jdbc.queryForList("SELECT id FROM network WHERE id = ? FOR UPDATE", String.class, networkId);
+				return jdbc.update("UPDATE network n SET deleted_at = ? WHERE n.id = ? AND " + GUESTS_UNCHANGED,
+						timestamp(at), networkId, time, time) > 0;
+			}));
+		} catch (DataAccessException | TransactionException e) {
+			throw new OpLogException("cannot delete network " + networkId + ": " + e.getMessage(), e);
+		}
+	}
+
+	@Override
+	public boolean restore(String networkId, Instant at) {
+		try {
+			return jdbc.update("UPDATE network SET deleted_at = NULL, restored_at = ? WHERE id = ? AND deleted_at IS NOT NULL",
+					timestamp(at), networkId) > 0;
 		} catch (DataAccessException e) {
 			throw new OpLogException("cannot restore network " + networkId + ": " + e.getMessage(), e);
 		}
@@ -304,6 +334,29 @@ public class PostgresOpLog implements OpLog {
 	@Override
 	public List<Entry> listOwned(UUID user, int limit) {
 		return list(limit, "AND n.owner_user_id = ? ", Objects.requireNonNull(user, "user"));
+	}
+
+	@Override
+	public List<Entry> listOwnedByGuest(String principal, int limit) {
+		return list(limit, "AND n.owner_guest = ? ", Objects.requireNonNull(principal, "principal"));
+	}
+
+	@Override
+	public long countOwned(Ownership owner) {
+		if (owner.needsToken()) {
+			// counting those networks would count strangers'
+			throw new IllegalArgumentException("nobody owns these networks");
+		}
+		try {
+			Long n = owner.ownerUser() != null
+					? jdbc.queryForObject("SELECT count(*) FROM network WHERE deleted_at IS NULL AND owner_user_id = ?",
+							Long.class, owner.ownerUser())
+					: jdbc.queryForObject("SELECT count(*) FROM network WHERE deleted_at IS NULL AND owner_guest = ?",
+							Long.class, owner.ownerGuest());
+			return n == null ? 0 : n;
+		} catch (DataAccessException e) {
+			throw new OpLogException("cannot count an owner's networks", e);
+		}
 	}
 
 	/**
