@@ -32,6 +32,7 @@ import org.junit.Test;
 
 import unbbayes.io.mebn.UbfIO;
 import unbbayes.prs.Node;
+import unbbayes.prs.mebn.MFrag;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
 import unbbayes.prs.mebn.entity.Entity;
 import unbbayes.prs.mebn.entity.ObjectEntity;
@@ -272,6 +273,20 @@ public class EntityTreeTest {
 			assertEquals(new Words(Locale.ENGLISH).get("nameTaken", "timestep"), entities.rename(type("Starship"), "timestep"));
 			assertNull("the capitals of its own name", entities.rename(type("Starship"), "StarShip"));
 			assertEquals("StarShip", type("StarShip").getName());
+		});
+	}
+
+	/** The names of MFrags and nodes are taken too (#3596). */
+	@Test
+	public void aTypeDoesNotGetTheNameOfAnMFragOrANode() throws Exception {
+		on(() -> {
+			Words words = new Words(Locale.ENGLISH);
+			Entities entities = new Entities(editor.getController().getModelController(), words);
+			MFrag mfrag = model.getDomainMFragList().get(0);
+			for (String name : new String[] { mfrag.getName(), mfrag.getResidentNodeList().get(0).getName() }) {
+				assertEquals(words.get("nameTaken", name), entities.rename(type("Starship"), name));
+				assertEquals("Starship", type("Starship").getName());
+			}
 		});
 	}
 

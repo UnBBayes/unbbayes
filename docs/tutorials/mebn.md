@@ -66,6 +66,8 @@ freighter or a warbird, and may be at torpedo or phaser range. Its *harm potenti
 *danger to self* of our starship depends on the harm potential of all the others, however many there are.
 
 - `StarTrek.ubf` and `StarTrek.owl`: the MTheory, in PR-OWL. Keep the two files together.
+  From MEBN 1.24.0, a `.ubf` file that was cut off, for example by a broken copy, opens with a message that says
+  what is missing ([#3584](https://github.com/UnBBayes/unbbayes/issues/3584)).
 - `KnowledgeBase_Situation1.plm`: a situation, in PowerLoom's language: the starships ST0 (ours) to ST4, three
   zones, four sensor reports, time steps T0 to T3, and what is known about them.
 
