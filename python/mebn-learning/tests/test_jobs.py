@@ -188,6 +188,16 @@ from test_jobs import _wait
 SHARED = bytes(10_000_000)
 """
 
+
+def test_learn_data_says_it_when_a_process_is_ended_from_outside(tmp_path, monkeypatch, capsys):
+    """Code 4 and one line, not a traceback."""
+    monkeypatch.setattr(heldout, "_round", _end)
+    run = [flights(tmp_path / "flights"), tmp_path / "run"]
+    assert learndata.run(*run, runner=exported, limits=learndata.Limits(jobs=2)) == 4
+    said = capsys.readouterr().err
+    assert "--jobs 1" in said and "Traceback" not in said and not multiprocessing.active_children()
+
+
 KILLED = (
     START
     + """
