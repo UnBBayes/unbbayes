@@ -3,6 +3,7 @@ package unbbayes.prs.id;
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import java.util.ArrayList;
@@ -12,9 +13,15 @@ import java.util.List;
 import java.util.Map;
 import java.util.Random;
 
+import javax.swing.undo.UndoManager;
+
+import org.json.JSONArray;
 import org.junit.Before;
 import org.junit.Test;
 
+import unbbayes.actions.ActionRegistry;
+import unbbayes.actions.ActionResult;
+import unbbayes.actions.NetworkSession;
 import unbbayes.prs.Edge;
 import unbbayes.prs.INode;
 import unbbayes.prs.Node;
@@ -156,9 +163,26 @@ public class SeveralDecisionsTest {
 		List<BestPlan.Entry> entries = BestPlan.of(net).getEntries();
 		assertEquals(33, entries.size());
 		for (BestPlan.Entry entry : entries) {
-			assertEquals(BestPlan.Status.DECIDE_FIRST, entry.getStatus());
-			assertEquals("D0", entry.getDecision());
+			assertEquals(BestPlan.Status.TOO_LARGE, entry.getStatus());
+			assertNull(entry.getDecision());
+			assertEquals(0, entry.getValues().length);
 		}
+	}
+
+	/** The action passes the status on, and its text doesn't send the reader to numbers that aren't there. */
+	@Test(timeout = 20000)
+	public void theActionSaysThatTheDiagramIsTooLarge() throws Exception {
+		scores(11);
+		NetworkSession session = new NetworkSession(net, new UndoManager(), null);
+		ActionResult result = ActionRegistry.standard().run(session, "expected_utilities", null);
+		assertTrue(result.toString(), result.isOk());
+		JSONArray nodes = result.getData().getJSONObject("bestPlan").getJSONArray("nodes");
+		assertEquals(33, nodes.length());
+		for (int i = 0; i < nodes.length(); i++) {
+			assertEquals("too_large", nodes.getJSONObject(i).getString("status"));
+			assertFalse(nodes.getJSONObject(i).has("decision"));
+		}
+		assertTrue(result.getSummary(), result.getSummary().endsWith("The diagram is too large for bestPlan, which has no numbers."));
 	}
 
 	/** The same diagram with fewer decisions keeps the links, and the first decision has every utility. */
@@ -227,7 +251,7 @@ public class SeveralDecisionsTest {
 		for (int run = 0; run < 1500; run++) {
 			Random random = new Random(run);
 			setUp();
-			build(random, run % 10 == 0 ? 4 : 2 + run % 2);
+			build(random, run % 10 == 0 ? 4 : 2 + run % 2, run % 4 > 1);
 			new JunctionTreeAlgorithm(net).run();
 			Map<Node, Integer> entered = new IdentityHashMap<Node, Integer>();
 			int made = random.nextInt(decisions.length);
@@ -240,6 +264,9 @@ public class SeveralDecisionsTest {
 					entered.put(chance[k + 1], 0);
 					chance[k + 1].addFinding(0);
 				}
+			}
+			if (total(entered)[0] == 0) {
+				continue; // with the zeros, the evidence can be impossible
 			}
 			for (BestPlan.Entry entry : BestPlan.of(net).getEntries()) {
 				int index = Arrays.asList(decisions).indexOf(entry.getNode());
@@ -260,7 +287,8 @@ public class SeveralDecisionsTest {
 		assertTrue("only " + checked, checked > 2000);
 	}
 
-	private void build(Random random, int count) throws Exception {
+	/** @param zeros whether some rows of the tables have a certain state */
+	private void build(Random random, int count, boolean zeros) throws Exception {
 		ProbabilisticNode a = add(new ProbabilisticNode(), "A", 2);
 		ProbabilisticNode x = add(new ProbabilisticNode(), "X", 2, a);
 		ProbabilisticNode y = add(new ProbabilisticNode(), "Y", 2, a);
@@ -286,7 +314,7 @@ public class SeveralDecisionsTest {
 				add(new UtilityNode(), "W", 0, decisions[0], decisions[1 + random.nextInt(count - 1)]) };
 		for (Node node : chance) {
 			for (int i = 0; i < table(node).tableSize(); i += 2) {
-				double p = .1 + .8 * random.nextDouble();
+				double p = zeros && random.nextInt(3) == 0 ? random.nextInt(2) : .1 + .8 * random.nextDouble();
 				table(node).setValue(i, (float) p);
 				table(node).setValue(i + 1, (float) (1 - p));
 			}
@@ -319,7 +347,8 @@ public class SeveralDecisionsTest {
 		double sum = 0;
 		for (int i = 0; i < 2; i++) {
 			Map<Node, Integer> more = with(states, unknown, i);
-			sum += total(more)[0] / total(states)[0] * average(more, decision, option);
+			double probability = total(more)[0];
+			sum += probability == 0 ? 0 : probability / total(states)[0] * average(more, decision, option);
 		}
 		return sum;
 	}
