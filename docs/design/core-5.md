@@ -281,7 +281,7 @@ The zoom of *Fit* with each of them, on a canvas of 900 × 600:
 - **The cards don't jump while someone works.** The places are worked out when the network compiles, and again only after an edit of nodes, arcs, names, states or positions in *Model*. Evidence, the filter, *Show as a shape* and the size of the window change nothing: every node counts as a card with all the rows it can have, also one that is hidden or shown as a shape, and the canvas always counts as 900 × 600.
 - **Arcs in rows go around the cards,** through the gaps between them, as in the MEBN editor's *Beliefs*. This is in 5.0, and it has nothing to do with the curved arcs of [D5](#how-it-is-built). With straight arcs, all 43 arcs of Cardio7Final4 would pass behind a card. When many arcs pass through one gap, it gets wider, so that they stay 4 px apart. Moved apart, arcs are straight.
 - **Moving a card** works as today: drag it, or use *Align* and *Distribute*. It changes only this view. Today it also moves the node in the file; in 5.0, *Model* is the place for that, because in rows a card's place says nothing about the node's.
-    - **Waits for Rommel's answer:** may a move in *Beliefs* stop changing the file? The Uber TL and this page recommend yes. Nobody builds the moving of cards before he has answered. If he says no, this part of the page is designed again first.
+    - **Decided:** [Rommel decided it](https://github.com/UnBBayes/unbbayes/issues/2989#issuecomment-8037969546) on 2026-12-24: *Only the view*. The release notes of 5.0 name the change.
     - **The user is told when it happens.** The first time cards are moved in an open network, by dragging, *Align* or *Distribute*, the status line says *This move is only for Beliefs. To move nodes in the network, use Model.* A screen reader reads it too. It goes away like the line about an impossible observation: with the next observation, when another node is selected, or with Esc. It comes once for each network, until that is closed.
     - The arcs of a card that was moved in rows are straight.
     - It lasts until the file is closed or the places are worked out again. *Undo* doesn't list it. After a move, **More › Put the cards back** takes all moves back.
@@ -521,7 +521,7 @@ off while a setting is not valid, and the field says why.
 | A plug-in's tabs next to *Table* | The same tabs, on the table's title line |
 | Paged tables | The table scrolls, and *Options › Tables › Use paged CPTs* stays (5.1: *Open large* takes its place, with every case in one list and a filter for each parent) |
 | Right-click on a node: *Resize to fit text*, colour, align, distribute | The same menu, with *Size to the name* and *Colour…*. Colour and size are also in the panel on the right |
-| Move, align or distribute nodes while the network is compiled | The same, for this view only (waits for Rommel's answer). In *Model* it changes the network. See [Where the cards stand](#where-the-cards-stand) |
+| Move, align or distribute nodes while the network is compiled | The same, for this view only. In *Model* it changes the network. See [Where the cards stand](#where-the-cards-stand) |
 | Right-click on an arc: three thicknesses, two kinds of dashes, *Invert Edge* | The same menu, with *Invert arc* |
 | *Properties…*: description and explanation | *Notes*, in the panel on the right |
 
@@ -547,7 +547,7 @@ off while a setting is not valid, and the field says why.
 | Return to edit mode | **Model** |
 
 **One function is dropped:** *View › Toolbars*, which has no bars left to show or hide. **One changes:** moving a node while the network is
-compiled no longer moves it in the file. This change **waits for Rommel's answer**; see [Where the cards stand](#where-the-cards-stand).
+compiled no longer moves it in the file. [Rommel decided it](https://github.com/UnBBayes/unbbayes/issues/2989#issuecomment-8037969546) on 2026-12-24, and the status line says it at the first move; see [Where the cards stand](#where-the-cards-stand).
 
 This table was checked again on 23 December 2026 against the menu items, buttons and tooltips in Core's code. *Belief bar* and
 *Default Shape* had been missed and now have a place. The arc's lines and three options were kept but not named, and now
@@ -651,7 +651,7 @@ The Uber TL reviewed these on [the pull request](https://github.com/UnBBayes/unb
 - **D14. *Beliefs* has its own places for the cards.** On today's `GraphPane`, `UShape.componentMoved` writes the place of every shape into its node, so showing the cards moved apart would change the network and its file. The places of *Beliefs* are kept beside the network, never in its nodes. Test: open a file, show *Beliefs*, move a card, go back and save; every position is the same as before.
 - **D15. What [#2989](https://github.com/UnBBayes/unbbayes/issues/2989) adds to the shared parts of [#3606](https://github.com/UnBBayes/unbbayes/pull/3606).** Rows and their arcs are there.
     - The factor, and the choice between it and rows. Test: the last column of the table in [Where the cards stand](#where-the-cards-stand), with fixed card sizes given to the rule, because the real ones depend on the computer's fonts.
-    - A gap that gets wider with its arcs, the free space for the zoom buttons, and moving a card, once Rommel has answered.
+    - A gap that gets wider with its arcs, the free space for the zoom buttons, and moving a card.
     - Uncertain evidence: the dashed outline, and the word *uncertain* in the title line. Every card keeps room for the word from the start, as #3606 does for the check mark. The word stands in the check mark's place, not beside it, because a node never needs both. So evidence never makes a card wider, and two cards can't come to touch.
     - Five states at most, and the line *72 more*.
 
