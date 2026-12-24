@@ -31,6 +31,7 @@ import unbbayes.learning.mebn.gui.HeldOutResults.Label;
 import unbbayes.learning.mebn.gui.HeldOutResults.NewValues;
 import unbbayes.learning.mebn.gui.HeldOutResults.Period;
 import unbbayes.learning.mebn.gui.HeldOutResults.Pick;
+import unbbayes.learning.mebn.gui.HeldOutResults.ProposedLink;
 
 /**
  * Says what the held-out report says, in the user's language (#3021). {@link QualityPage} and {@link QualityExport} both show these sentences, so they
@@ -46,10 +47,13 @@ final class QualityWords {
 	/** How many untested columns are named before <i>and 9 more</i>. */
 	static final int NAMED = 6;
 
-	/** No column differs by more than this from the one-row method: about the same. */
+	/**
+	 * How far from the one-row method is still about the same, for the whole range of every column. It is this window's own: report.md
+	 * compares nothing with a limit.
+	 */
 	private static final double SAME = 0.01;
 	/** A half is said to keep few rows below this part of them, as in report.md. */
-	private static final double SAID_KEPT = 0.4;
+	static final double SAID_KEPT = 0.4;
 	/** How many arcs that were found less often are named. */
 	private static final int LEAST = 3;
 
@@ -237,7 +241,31 @@ final class QualityWords {
 						: say("spoken", name, label, two(c.given.mean), two(c.given.low), two(c.given.high));
 	}
 
-	/** @return what the user should know before anything else, or null; see {@link #isWarning} */
+	/** @return the links that wait for the user's decision, or null. It comes first: without their columns, a model can look complete */
+	Card waiting() {
+		List<ProposedLink> links = results.linksProposed;
+		if (links.isEmpty()) {
+			return null;
+		}
+		Set<String> columns = new LinkedHashSet<String>(), alone = new HashSet<String>();
+		List<String> named = new ArrayList<String>();
+		for (ProposedLink k : links) {
+			columns.addAll(k.notLearned);
+			named.add(say("proposed.link", k.link, k.references));
+		}
+		for (String c : columns) {
+			alone.add(alone(c));
+		}
+		List<String> names = new ArrayList<String>();
+		for (String c : columns) {
+			names.add(alone.size() == columns.size() ? name(c) : c);
+		}
+		String left = names.isEmpty() ? "" : say(one("proposed.columns", names.size()), names(names));
+		String why = links.size() == 1 ? say("proposed.why.one", links.get(0).link, links.get(0).references) : say("proposed.why", String.join(", ", named));
+		return new Card(links.size() == 1 ? say("proposed.title.one") : say("proposed.title", number(links.size())), Collections.singletonList(join(left, why)));
+	}
+
+	/** @return what else the user should know before the cards, or null; see {@link #isWarning} */
 	Card message() {
 		List<String> text = new ArrayList<String>();
 		List<Column> worse = with(about, Label.WORSE);
@@ -367,10 +395,10 @@ final class QualityWords {
 			compared++;
 			if (c.groups < HeldOutResults.FIRM || g.low == null) {
 				unclear++;
-			} else if (Math.abs(g.mean) > SAME) {
-				if (g.low > 0) {
+			} else if (g.low < -SAME || g.high > SAME) { // a small mean says little when the range is wide
+				if (g.mean > SAME && g.low > 0) {
 					above.add(c);
-				} else if (g.high < 0) {
+				} else if (g.mean < -SAME && g.high < 0) {
 					below.add(c);
 				} else {
 					unclear++;
@@ -419,7 +447,7 @@ final class QualityWords {
 			text.add(count("again.noCount", uncounted));
 		}
 		if (results.ofReversed > 0) {
-			text.add(say("reversed", number(results.joinedReversed), number(results.ofReversed)));
+			text.add(say(one("reversed", (int) results.joinedReversed), number(results.joinedReversed), number(results.ofReversed)));
 		}
 		return card("again.title", text.toArray(new String[0]));
 	}

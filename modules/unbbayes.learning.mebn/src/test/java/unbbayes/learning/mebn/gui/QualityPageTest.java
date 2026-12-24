@@ -5,6 +5,7 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assume.assumeTrue;
 
 import java.awt.Color;
 import java.awt.Component;
@@ -77,6 +78,9 @@ public class QualityPageTest {
 	}
 
 	// ---- reports
+
+	private static final String RULE = "Is it better than a simple rule?";
+	private static final String UNCLEAR = "Not clear. The comparison is with a simpler method, which looks at one linked row at a time. No difference is large enough to tell which is better.";
 
 	private static String resource(String name) throws IOException {
 		InputStream in = QualityPageTest.class.getResourceAsStream("/quality/" + name);
@@ -219,11 +223,98 @@ public class QualityPageTest {
 		assertFalse(say.isUsedAgain());
 		assertEquals("GISReport, better, gain 0.62, from 0.49 to 0.75", say.spoken(tested(say, "Report.GISReport")));
 		assertEquals("Weather, no better", say.spoken(tested(say, "Region.Weather")));
-		assertEquals("About the same. A simpler method, which looks at one linked row at a time, predicts just as well from the same parents: no column differs by more than 0.01.",
-				card(say, "Is it better than a simple rule?"));
+		assertEquals("the range of ObjectType goes up to 0.0124", UNCLEAR, card(say, RULE));
 		assertEquals("random halves of the regions, not test rounds", "5 of the 6 arcs were found in all 20 random halves of Region. TerrainType → Speed was found in 14.\n"
 				+ "With the column order reversed, 3 of the 6 still join the same two columns.", card(say, "Would it learn this again?"));
+		JSONObject one = report("many-regions");
+		one.getJSONObject("reversed_order").put("joined", 1);
+		assertTrue(card(words(one), "Would it learn this again?").endsWith("With the column order reversed, 1 of the 6 still joins the same two columns."));
 		assertEquals("Of the 6 rows it ranked highest, 6 had OffRoad. Picking 6 at random finds about 1.8.", QualityWords.plain(say.pick(tested(say, "Region.TerrainType"), 0)));
+	}
+
+	/** <i>About the same</i> needs the whole range of every compared column within 0.01; a small mean alone shows nothing. */
+	@Test
+	public void theSimpleRuleIsAsGoodOnlyWhenNoRangeLeavesTheLimit() throws Exception {
+		String same = "About the same. A simpler method, which looks at one linked row at a time, predicts just as well from the same parents: no column differs by more than 0.01.";
+		String than = "It is compared with a simpler method, which looks at one linked row at a time, from the same parents.", others = " For the other columns, no difference is large enough to tell.";
+		assertEquals(same, rule(0.002, -0.01, 0.01));
+		assertEquals("a difference that is there, but small", same, rule(0.005, 0.002, 0.009));
+		assertEquals("a small mean with a wide range", UNCLEAR, rule(0.005, -0.3, 0.31));
+		assertEquals("just over the limit", UNCLEAR, rule(0.002, -0.004, 0.0101));
+		assertEquals("just under it", UNCLEAR, rule(-0.002, -0.0101, 0.004));
+		assertEquals("no zero in the range, but a mean within the limit", UNCLEAR, rule(0.009, 0.001, 0.02));
+		assertEquals("a large mean that can be zero", UNCLEAR, rule(0.2, -0.01, 0.4));
+		assertEquals("Better for ObjectType. " + than + others, rule(0.2, 0.1, 0.3));
+		assertEquals("Worse for ObjectType. " + than + others, rule(-0.2, -0.3, -0.1));
+
+		JSONObject few = compared(0.2, 0.1, 0.3);
+		column(few, "Object.ObjectType").put("groups", 29);
+		assertEquals("too few groups for a firm answer", UNCLEAR, card(words(few), RULE));
+		column(few, "Object.ObjectType").put("groups", 30);
+		assertTrue(card(words(few), RULE).startsWith("Better for ObjectType."));
+		JSONObject alone = compared(0.2, 0.1, 0.3);
+		column(alone, "Object.ObjectType").put("label_from_parents", "no-better");
+		assertEquals("its parents didn't help, so it isn't compared", same, card(words(alone), RULE));
+	}
+
+	/** @return the text about the simple rule when ObjectType has this difference, and the others are well within the limit */
+	private static String rule(double mean, double low, double high) throws IOException {
+		return card(words(compared(mean, low, high)), RULE);
+	}
+
+	private static JSONObject compared(double mean, double low, double high) throws IOException {
+		JSONObject report = report("many-regions");
+		column(report, "Object.ObjectType").put("over_one_row", new JSONObject().put("mean", mean).put("low", low).put("high", high));
+		return report;
+	}
+
+	/** Without the columns of a link that waits for the user, a model can look complete: the page and the export say it first (#3560). */
+	@Test
+	public void aLinkThatWaitsForTheUserComesFirst() throws Exception {
+		assertNull(words(report("many-regions")).waiting());
+		JSONObject report = report("many-regions");
+		JSONObject check = report.getJSONObject("check").put("links_not_used", new JSONArray().put("Object.Location").put("Report.Day"));
+		JSONArray links = new JSONArray().put(json("{'link': 'Object.Location', 'references': 'Region', 'not_learned': ['Object.Location'], 'says': '…'}"));
+		check.put("links_proposed", links);
+		QualityWords say = words(report);
+		assertEquals("A link waits for your decision", say.waiting().title);
+		assertEquals("Location isn't learned yet. We only propose the link from Object.Location to Region, so the model doesn't use it. In Data, confirm the link or say that it isn't one, and learn again.",
+				plain(say.waiting()));
+		String notes = plain(say.notes());
+		assertTrue("it is said once\n" + notes, notes.contains("Links that weren't used: Report.Day."));
+		String export = QualityExport.markdown(say, "x");
+		assertTrue(export, export.indexOf("A link waits for your decision") > 0 && export.indexOf("A link waits for your decision") < export.indexOf("| Column |"));
+		assertTrue("also when nothing could be tested", QualityExport.markdown(words(new JSONObject(report.toString()).put("columns", new JSONArray()).put("arcs", new JSONArray())), "x")
+				.contains("A link waits for your decision"));
+
+		links.put(json("{'link': 'Report.origin+hour', 'references': 'Weather', 'not_learned': ['Report.origin', 'Object.Location'], 'says': '…'}"));
+		say = words(report);
+		assertEquals("2 links wait for your decision", say.waiting().title);
+		assertEquals("Not learned yet: Location and origin. We only propose these links, so the model doesn't use them: Object.Location to Region, Report.origin+hour to Weather. "
+				+ "In Data, confirm each one or say that it isn't a link, and learn again.", plain(say.waiting()));
+		links.getJSONObject(1).put("not_learned", new JSONArray().put("Report.Location"));
+		assertTrue(plain(words(report).waiting()).startsWith("Not learned yet: Object.Location and Report.Location."));
+		links.remove(1);
+		links.getJSONObject(0).put("not_learned", new JSONArray());
+		assertTrue("a column of the key", plain(words(report).waiting()).startsWith("We only propose the link from Object.Location to Region"));
+	}
+
+	/** The limits are copies of the program's: this keeps them together. Only where its sources are beside this module. */
+	@Test
+	public void theLimitsAreTheProgramsOwn() throws Exception {
+		File program = new File("../../python/mebn-learning/src/mebn_learning");
+		assumeTrue(program.isDirectory());
+		assertEquals(HeldOutResults.FIRM, limit(program, "heldout.py", "FIRM"), 0);
+		assertEquals(HeldOutResults.FEW, limit(program, "heldout.py", "FEW"), 0);
+		assertEquals(HeldOutResults.LEAST_ROWS, limit(program, "heldout.py", "LEAST_ROWS"), 0);
+		assertEquals(QualityWords.SAID_KEPT, limit(program, "learndata.py", "SAID_KEPT"), 0);
+	}
+
+	private static double limit(File program, String file, String name) throws IOException {
+		String text = new String(Files.readAllBytes(new File(program, file).toPath()), StandardCharsets.UTF_8);
+		java.util.regex.Matcher m = java.util.regex.Pattern.compile("(?m)^" + name + " = ([0-9.]+)").matcher(text);
+		assertTrue(name + " in " + file, m.find());
+		return Double.parseDouble(m.group(1));
 	}
 
 	@Test
@@ -232,9 +323,12 @@ public class QualityPageTest {
 		QualityWords say = words(report);
 		assertEquals("Too few separate rows of Region for a firm answer. You have 10, and it takes 30. The ranges are here to show how much is still open.", plain(say.message()));
 		assertFalse(say.isNothingBetter());
-		assertEquals("Not clear. A simpler method, which looks at one linked row at a time, does about as well. No difference is large enough to tell.",
-				card(say, "Is it better than a simple rule?"));
+		assertEquals(UNCLEAR, card(say, RULE));
 		assertEquals("Too few rows to tell. The one row it ranked highest had OffRoad. Picking one at random finds about 0.3.", QualityWords.plain(say.pick(tested(say, "Region.TerrainType"), 0)));
+		JSONObject missed = report("few-regions");
+		column(missed, "Region.TerrainType").getJSONArray("picks").getJSONObject(0).put("found", 0);
+		QualityWords without = words(missed);
+		assertEquals("Too few rows to tell. The one row it ranked highest didn't have OffRoad. Picking one at random finds about 0.3.", QualityWords.plain(without.pick(tested(without, "Region.TerrainType"), 0)));
 		for (Object c : report.getJSONArray("columns")) {
 			((JSONObject) c).put("groups", 7);
 			if (((JSONObject) c).optJSONObject("given_all") != null) {
@@ -795,6 +889,24 @@ public class QualityPageTest {
 				assertNotNull(Ui.named(w, "review"));
 				click(w, "main");
 				assertEquals("own.columns", w.getStep().getId());
+			}
+		});
+	}
+
+	@Test
+	public void theLinkThatWaitsIsAboveTheTable() throws Exception {
+		JSONObject report = report("by-month");
+		report.getJSONObject("check").put("links_proposed", new JSONArray().put(json("{'link': 'Object.Location', 'references': 'Region', 'not_learned': []}")));
+		open(report.toString(), new Check() {
+			public void on(LearningWindow w, File dir) {
+				List<String> texts = texts((Container) Ui.named(w, "qualityPage"));
+				int waits = -1, learned = -1;
+				for (int i = 0; i < texts.size(); i++) {
+					waits = texts.get(i).contains("A link waits for your decision") ? i : waits;
+					learned = texts.get(i).contains("January to April 2024") && learned < 0 ? i : learned;
+				}
+				assertTrue(texts.toString(), waits >= 0 && waits < learned);
+				assertNotNull(Ui.named(w, "qualityWaiting"));
 			}
 		});
 	}

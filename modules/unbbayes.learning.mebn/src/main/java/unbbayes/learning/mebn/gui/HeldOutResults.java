@@ -38,6 +38,20 @@ final class HeldOutResults {
 		}
 	}
 
+	/** A link that the program only proposes. */
+	static final class ProposedLink {
+		/** For example <i>Object.Location</i>, or <i>Flight.origin+hour</i>, and the table that it names a row of. */
+		final String link, references;
+		/** The columns that aren't learned until the user decides, as <i>Table.Column</i>; those of a key aren't among them. */
+		final List<String> notLearned;
+
+		ProposedLink(JSONObject k) {
+			link = k.getString("link");
+			references = k.getString("references");
+			notLearned = strings(k.getJSONArray("not_learned"));
+		}
+	}
+
 	/** A gain with its range, which is missing below {@link #FEW} days or groups. */
 	static final class Gain {
 		final double mean;
@@ -235,7 +249,10 @@ final class HeldOutResults {
 	/** Whether the user left out an arc after seeing a result. */
 	final boolean arcRemoved;
 	final long rowsLeftOut;
+	/** The links that weren't used, but for {@link #linksProposed}. */
 	final List<String> linksNotUsed;
+	/** The links that wait for the user's decision: without it, their columns aren't in the model. */
+	final List<ProposedLink> linksProposed = new ArrayList<ProposedLink>();
 
 	HeldOutResults(JSONObject r) {
 		if (!FORMAT.equals(r.optString("format"))) {
@@ -265,7 +282,12 @@ final class HeldOutResults {
 		arcRemoved = removed;
 		JSONObject check = r.optJSONObject("check");
 		rowsLeftOut = check == null ? 0 : check.optLong("rows_left_out");
-		linksNotUsed = strings(check == null ? null : check.optJSONArray("links_not_used"));
+		List<String> notUsed = new ArrayList<String>(strings(check == null ? null : check.optJSONArray("links_not_used")));
+		for (JSONObject k : objects(check == null ? null : check.optJSONArray("links_proposed"))) {
+			linksProposed.add(new ProposedLink(k));
+			notUsed.remove(k.getString("link"));
+		}
+		linksNotUsed = Collections.unmodifiableList(notUsed);
 	}
 
 	/**

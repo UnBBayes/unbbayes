@@ -70,6 +70,12 @@ final class QualityPage extends JPanel {
 		JLabel headline = Ui.flowing(QualityWords.html(say.headline()), Font.BOLD, Ui.TITLE, p.text());
 		headline.setName("qualityHeadline");
 		List<JComponent> parts = new ArrayList<JComponent>(Arrays.asList(headline, Ui.gap(3), Ui.flowing(QualityWords.html(say.line()), Font.PLAIN, Ui.BODY, p.mutedText()), Ui.gap(12)));
+		if (say.waiting() != null) {
+			JPanel card = Ui.card(true, texts(say.waiting()));
+			card.setName("qualityWaiting");
+			parts.add(card);
+			parts.add(Ui.gap(12));
+		}
 		if (!say.strip().isEmpty()) {
 			parts.add(strip(say.strip()));
 			parts.add(Ui.gap(12));
