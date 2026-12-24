@@ -3,6 +3,7 @@ package unbbayes.actions;
 import java.io.File;
 import java.math.BigDecimal;
 import java.math.MathContext;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
@@ -16,6 +17,8 @@ import java.util.ResourceBundle;
 import java.util.Set;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CancellationException;
+import java.util.function.BooleanSupplier;
+import java.util.function.LongSupplier;
 
 import javax.swing.undo.CompoundEdit;
 import javax.swing.undo.UndoManager;
@@ -88,6 +91,12 @@ public class NetworkSession {
 	public static final long DEFAULT_MAX_DATA_FILE_BYTES = 64L * 1024 * 1024;
 	/** How long learn_network and fit_cpts may run unless {@link #setLearnTimeoutSeconds} says otherwise. */
 	public static final int DEFAULT_LEARN_TIMEOUT_SECONDS = 120;
+	/**
+	 * How long a call may run while it fits soft evidence on several nodes, unless {@link #setSoftEvidenceLimit} says otherwise
+	 * (#3886). It is below the time that the servers wait for an answer, 30 s in the local MCP server and 60 s in the web server:
+	 * they can't stop a calculation themselves.
+	 */
+	public static final Duration DEFAULT_SOFT_EVIDENCE_LIMIT = Duration.ofSeconds(20);
 
 	private ProbabilisticNetwork network;
 	private File file;
@@ -109,6 +118,12 @@ public class NetworkSession {
 	private long maxDataCells = DEFAULT_MAX_DATA_CELLS;
 	private long maxDataFileBytes = DEFAULT_MAX_DATA_FILE_BYTES;
 	private int learnTimeoutSeconds = DEFAULT_LEARN_TIMEOUT_SECONDS;
+	/** See {@link #setSoftEvidenceLimit(Duration)}; zero for no limit. */
+	private Duration softEvidenceLimit = DEFAULT_SOFT_EVIDENCE_LIMIT;
+	/** The time in nanoseconds, from any origin; a test has its own. */
+	private LongSupplier clock = System::nanoTime;
+	/** When the outermost call that runs now began, by {@link #clock}. */
+	private long callStart;
 
 	private final LinkedHashMap<String, Finding> evidence = new LinkedHashMap<String, Finding>();
 	/** see {@link #takeNotes()} */
@@ -303,6 +318,25 @@ public class NetworkSession {
 	/** Sets the learning time limit in seconds; at least 1. */
 	public void setLearnTimeoutSeconds(int seconds) {
 		this.learnTimeoutSeconds = Math.max(1, seconds);
+	}
+
+	/**
+	 * Sets how long an action may run while soft evidence on several nodes is fitted. After that, the fit stops before its next
+	 * propagation, and the action fails with {@link ActionException#TIMEOUT} and changes nothing. The time counts from the start
+	 * of the action, so a batch, or an action that answers several questions, has it once (#3886).
+	 *
+	 * @param limit zero for no limit, for example when actions that were accepted before run again to rebuild a network
+	 */
+	public void setSoftEvidenceLimit(Duration limit) {
+		if (limit.isNegative()) {
+			throw new IllegalArgumentException("The limit can't be negative: " + limit);
+		}
+		this.softEvidenceLimit = limit;
+	}
+
+	/** For tests: the clock that {@link #setSoftEvidenceLimit} goes by, in nanoseconds. */
+	void setClock(LongSupplier clock) {
+		this.clock = clock;
 	}
 
 	/**
@@ -868,6 +902,9 @@ public class NetworkSession {
 	 * actions as a call inside its own.
 	 */
 	void beginCall() {
+		if (calls.isEmpty()) {
+			callStart = clock.getAsLong();
+		}
 		calls.push(new Call(new Bookkeeping(defaultTables, evidence), network));
 	}
 
@@ -1648,14 +1685,18 @@ public class NetworkSession {
 			if (!evidenceIsPossible()) {
 				throw impossible(null);
 			}
+			// the time of the whole call counts, not only this fit's; without a call (a test), it starts here
+			long start = calls.isEmpty() ? clock.getAsLong() : callStart;
+			BooleanSupplier isOverTime = () -> !softEvidenceLimit.isZero() && clock.getAsLong() - start >= softEvidenceLimit.toNanos();
 			try {
-				softFit = SoftEvidenceFit.of(answered(), targets, () -> Thread.currentThread().isInterrupted());
+				softFit = SoftEvidenceFit.of(answered(), targets, () -> Thread.currentThread().isInterrupted() || isOverTime.getAsBoolean());
 			} catch (NewProbabilitiesException e) {
 				ResourceBundle words = new BnResources(); // the actions speak English
 				throw new ActionException(ActionException.IMPOSSIBLE_EVIDENCE, e.what(words), e.whatToDo(words), e);
 			} catch (CancellationException e) {
-				throw new ActionException(ActionException.TIMEOUT, "the calculation was stopped before every node with soft evidence"
-						+ " was on its numbers", "Give soft evidence to fewer nodes.", e);
+				throw new ActionException(ActionException.TIMEOUT, "the calculation was stopped"
+						+ (isOverTime.getAsBoolean() ? " after " + softEvidenceLimit.toMillis() / 1000.0 + " s," : "")
+						+ " before every node with soft evidence was on its numbers", "Give soft evidence to fewer nodes.", e);
 			}
 			if (softFit == null) {
 				throw impossible(null);

@@ -274,6 +274,7 @@ Nodes that a result is about are ringed on the canvas.
   each state the probability it should end up with, given the other evidence.
   With several such nodes, each one ends on your numbers, and the rest of the network changes as little as possible.
   Other evidence is used first.
+  In a large network this can take too long: after 20 seconds the server stops, says so and keeps your evidence as it was.
 - **Analysis tabs.** *Junction tree* compiles the network and shows its cliques and the compilation log (click a
   clique to ring its nodes). *Scenarios* loads a CSV of cases, runs each row on its own and lets you download the
   probabilities as CSV. *Evaluation* is the desktop's Evaluate network: how well observing some nodes

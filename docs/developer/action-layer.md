@@ -231,7 +231,9 @@ likelihood evidence", #967). The other findings go in first. With several soft f
 ends up on its target, within 0.00001, and the rest of the network changes as little as possible
 (#3494). `probabilityOfEvidence` is that of the other findings. If no probabilities fit all targets,
 the error is `impossible_evidence` and names them. If they only just fit, the answer is at most 0.001
-away from them, and the summary says so.
+away from them, and the summary says so. An action that is still fitting after 20 s stops with `timeout` and changes nothing
+(#3886); `session.setSoftEvidenceLimit` sets another time, and `Duration.ZERO` means no limit. The time counts from the start of the
+action, so all actions of a `batch`, or all scenarios of `query_scenarios`, share it.
 A finding can also be a conditional likelihood (#966): `{"conditional": [{"given": {"Disease": "yes"},
 "weights": [0.9, 0.1]}, {"given": {"Disease": "no"}, "weights": [0.3, 0.7]}]}`, one row per
 combination of the given nodes' states. As in the desktop's dialog, it becomes a virtual node whose
