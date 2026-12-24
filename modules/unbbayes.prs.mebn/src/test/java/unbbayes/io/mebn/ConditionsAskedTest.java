@@ -249,6 +249,30 @@ public class ConditionsAskedTest {
 		assertEquals(ships(), found(exists(own(model.s), p)));
 	}
 
+	/** A Warship is a Starship too, so a variable for a Starship goes over it as well, and one for a Warship over nothing else. */
+	@Test
+	public void aTypeBelowAnother() throws Exception {
+		ObjectEntity warship = model.mebn.getObjectEntityContainer().createObjectEntity("Warship", model.ship);
+		new ModelController(model.mebn).createEntityInstance(warship, "WS0");
+		OrdinaryVariable w = new OrdinaryVariable("w", warship.getType(), model.mFrag);
+		model.mFrag.addOrdinaryVariable(w);
+		fact(model.own, "WS0", "true");
+		fact(model.species, "WS0", "Klingon");
+		fill();
+		// WS0 is the only own ship with Klingons, so these two would have the other answer without it
+		assertAnswer(true, exists(and(own(model.st), species(model.st, "Klingon")), model.st));
+		assertAnswer(false, forAll(implies(own(model.st), species(model.st, "Absurd_Reading")), model.st));
+		assertAnswer(true, forAll(own(w), w));
+		assertAnswer(false, exists(species(w, "Absurd_Reading"), w));
+
+		assertEquals("facts", ships("ST0", "WS0"), found(own(model.s)));
+		assertEquals("a state", ships("ST1", "WS0"), found(species(model.s, "Klingon")));
+		assertEquals("more than facts", ships("ST0", "ST1", "WS0"), found(or(own(model.s), not(own(model.s)))));
+		assertEquals("facts", ships("WS0"), found(own(w)));
+		assertEquals("a state", ships("WS0"), found(species(w, "Klingon")));
+		assertEquals("more than facts", ships(), found(not(own(w))));
+	}
+
 	@Test
 	public void searches() throws Exception {
 		addST2();
