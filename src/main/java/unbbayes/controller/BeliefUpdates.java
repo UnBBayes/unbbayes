@@ -20,6 +20,7 @@ import unbbayes.prs.bn.ImpossibleEvidenceException;
 import unbbayes.prs.bn.JunctionTreeAlgorithm;
 import unbbayes.prs.bn.SingleEntityNetwork;
 import unbbayes.prs.bn.TreeVariable;
+import unbbayes.prs.bn.numeric.DistributionRefusedException;
 import unbbayes.util.Debug;
 import unbbayes.util.extension.bn.inference.IInferenceAlgorithm;
 
@@ -314,6 +315,7 @@ public class BeliefUpdates {
 			Map<TreeVariable, Observation> after) {
 		Result result = new Result();
 		try {
+			DistributionRefusedException.check(network, algorithm);
 			ImpossibleEvidenceException why = propagate(algorithm, after);
 			result.counted = why == null ? after : addOneByOne(algorithm, before, after, result.refusals);
 			if (why != null) { // the last try may have been one that was left out
