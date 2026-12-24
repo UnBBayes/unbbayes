@@ -63,7 +63,7 @@ public class Resources extends GuiResources {
 		{"deletedNodeInFormulas", "These context nodes have {0} in their formulas:"},
 		{"formulaOfContextNode", "- {0} in {1}: {2}"},
 		{"moreFormulas", "- and {0} more"},
-		{"deleteAndRepair", "The model can't be saved until you change or delete them.\nDelete anyway?"},
+		{"deleteAndRepair", "These formulas will be incomplete, and the model may not be saved\nuntil you change or delete them. Delete anyway?"},
 		{"deleteAnyway", "Delete anyway"},
 		{"cancelDeleting", "Cancel"},
 		

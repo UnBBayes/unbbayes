@@ -21,8 +21,8 @@ import unbbayes.prs.mebn.OrdinaryVariable;
 import unbbayes.util.ResourceController;
 
 /**
- * The question before something is deleted that the formula of a context node names (#3245). Without it, the user learns only
- * when saving that the model can't be saved any more.
+ * The question before something is deleted that the formula of a context node names (#3245). Without a resident node, the model
+ * can't be saved any more. Without a variable, the same can happen, or the formula is saved with a gap in its arguments.
  */
 public final class FormulaQuestion {
 

@@ -28,10 +28,14 @@ import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
 import unbbayes.prs.mebn.OrdinaryVariable;
 import unbbayes.prs.mebn.ResidentNode;
 
-/** The question before a node is deleted that a formula names (#3245). It is asked exactly when the model couldn't be saved. */
+/**
+ * The question before a node is deleted that a formula names (#3245). For an MFrag it is asked exactly when the model couldn't
+ * be saved; for a variable also when the save works and writes a formula with a gap.
+ */
 public class FormulaQuestionTest {
 
 	private static final File STARTREK = new File("../../examples/mebn/StarTrek/StarTrek.ubf");
+	private static final String LICITACAO = "../../examples/mebn/CGU/Licitacao.ubf";
 
 	@Rule
 	public TemporaryFolder folder = new TemporaryFolder();
@@ -77,9 +81,9 @@ public class FormulaQuestionTest {
 		assertNull(FormulaQuestion.about(Collections.emptyList()));
 	}
 
-	/** Each MFrag of the example, deleted from a fresh copy, and a variable. */
+	/** Each MFrag of the example, deleted from a fresh copy. */
 	@Test
-	public void itIsAskedExactlyWhenTheModelCouldNotBeSaved() throws Exception {
+	public void forAnMFragItIsAskedExactlyWhenTheModelCouldNotBeSaved() throws Exception {
 		int asked = 0;
 		int mfrags = model.getDomainMFragList().size();
 		for (int i = 0; i < mfrags; i++) {
@@ -91,13 +95,24 @@ public class FormulaQuestionTest {
 			asked += question == null ? 0 : 1;
 		}
 		assertTrue(asked + " of " + mfrags, asked > 0 && asked < mfrags);
+	}
 
-		open();
-		OrdinaryVariable variable = null;
-		for (OrdinaryVariable one : model.getMFragByName("Starship_MFrag").getOrdinaryVariableList()) {
-			variable = FormulaQuestion.about(Collections.singleton(one)) == null ? variable : one;
+	/** The save doesn't stop the user then, so the question is the only warning, and it can't say that the save will fail. */
+	@Test
+	public void itIsAskedForAVariableThoughTheModelCanBeSaved() throws Exception {
+		model = UbfIO.getInstance().loadMebn(new File(LICITACAO));
+		MFrag mfrag = model.getMFragByName("SocioLaranjaMF");
+		OrdinaryVariable company = mfrag.getOrdinaryVariableByName("emp");
+		String question = FormulaQuestion.about(Collections.singleton(company));
+		assertTrue(question, question.contains("Socio(emp) = soc"));
+		assertTrue(question, question.contains("may not be saved"));
+		new ModelController(model).delete(company);
+		assertTrue(canBeSaved());
+		boolean gap = false;
+		for (ContextNode context : mfrag.getContextNodeList()) {
+			gap |= context.getFormulaTree().getFormulaViewText().contains("Socio()");
 		}
-		assertNotNull("a formula of the MFrag has one of its variables", variable);
+		assertTrue("the formula has lost its argument", gap);
 	}
 
 	@Test
