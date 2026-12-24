@@ -1,80 +1,54 @@
 # What's new in {{core}}
 
-UnBBayes {{core}} (December 2026) follows 4.50.0 (23 December 2026). Download it from the
+UnBBayes {{core}} (December 2026) follows [4.51.0](4.51.0.md). It fixes wrong probabilities, and nothing else changes.
+**If you enter many findings, or findings that contradict each other, please update.** Download it from the
 [{{core}} release page](https://github.com/UnBBayes/unbbayes/releases/tag/v{{core}}) and follow
 [Install and run](../../get-started/install.md). Earlier releases have their own pages, listed in
 [What's new](index.md).
 
-![A compiled network in the {{core}} desktop application: under the evidence tree, the bounds of Disease = yes, 5.07% to 39.26%, given Test = positive](../../assets/whats-new/{{core}}/after/light/bounds.png#only-light)
-![A compiled network in the {{core}} desktop application: under the evidence tree, the bounds of Disease = yes, 5.07% to 39.26%, given Test = positive](../../assets/whats-new/{{core}}/after/dark/bounds.png#only-dark)
+![The {{core}} window after two findings that can't both be true: a message says that together they have probability 0 in this network](../../assets/whats-new/{{core}}/after/light/message.png#only-light)
+![The {{core}} window after two findings that can't both be true: a message says that together they have probability 0 in this network](../../assets/whats-new/{{core}}/after/dark/message.png#only-dark)
 
 *Em português: [Novidades da versão {{core}}](../../pt/novidades/{{core}}.md).*
 
 ## What changed
 
-{{core}} answers the question "how sure is this number?". When the numbers of a table are known only as ranges,
-UnBBayes gives the lowest and the highest probability they allow, not one number that looks exact.
-
-### New
-
-- **Interval answers** (#2587, #2588, #2589). A published number often comes as a range, such as "sensitivity between
-  0.85 and 0.95". Open a network saved with ranges and compile it: under the evidence tree, **Bounds from the tables'
-  ranges** gives the lowest and highest probability of each state given your findings. It says whether the interval is
-  exact or a wider one that surely contains the exact one. The new `bounds` action gives the same answer to Java
-  programs, and AI assistants get it with version 1.3.0 of the MCP server, the next one. Follow
-  [See how sure an answer is](../../tutorials/interval-answers.md).
-- **A plug-ins folder of your own** (#1782). UnBBayes also loads plug-ins from `~/.unbbayes/plugins`, so they stay
-  when you replace the installation. See
-  [Install the MEBN plug-in](../../tutorials/mebn.md#install-the-mebn-plug-in).
-- **A notice for plug-ins that cannot be used** (#2377, #2866). One notice at start-up names each of them, the reason
-  (for example, a plug-in it needs is missing or too old) and what to do, with the install page's address. It appears
-  once per session and replaces the older error window.
-- **A time limit for `learn_network`** (#1090). `time_limit_seconds` limits the whole call; a learner that supports it
-  keeps the best network found so far. It needs the Learning plug-in {{plugin:unbbayes.learning}}. See
-  [Learning from the API](../../tutorials/learning-api.md).
-
 ### Fixed
 
-- **Large networks compile and propagate faster**, with the same results (#2684, #2692, #2693).
-- **Open and Save no longer start at the root of the disk** (#2905). When UnBBayes is started from there, they
-  start in your Documents folder; otherwise in the folder it was started from.
-- **Start-up no longer looks up the name of the computer** (#2903), which UnBBayes does not use. On Linux, Java itself
-  still looks it up once.
-- **Belief cards no longer overlap** in networks built through the action layer without positions (#1843). The
-  MCP server has this since its version 1.2.3.
-- Loading and saving more than 1,000 rows of data ends as soon as the work does (#2694).
-- The main window's toolbar buttons have names for screen readers (#2385).
+- **Findings that contradict each other get the right answer** (#2923). On a node with three states, 15 observations for
+  each state were enough to give a wrong answer with no error: 0%, 50% and 50%, where the right answer is a third each.
+  100 observations that agree showed NaN.
+- **Findings that can't all be true get a message** (#2923). Before, every probability showed as 0. If you then removed
+  one of the findings, the numbers looked normal but were wrong. Now your findings stay, and the other nodes show their
+  probabilities without them until you change something.
+- **The probability of the evidence is right with many findings** (#2916). It could be far too large.
+- **A likelihood in an influence diagram stays a likelihood** when you propagate again (#3049). It became certain at the
+  second propagation. Only programs that use UnBBayes as a library can enter one; the window refuses it.
+
+When digits are lost and the findings are very improbable, UnBBayes repeats the calculation in double precision. All other
+answers keep every digit and take as long as before.
 
 ### For developers
 
-- New public types in `unbbayes.prs.bn`: `PosteriorBounds`, `RowRanges`, `BoundsResult` and `BoundsRefusedException`
-  (#2587). The maths and the limits are in the [design note](../../design/interval-answers.md).
-- `DataLearner.Request` gains a constructor with a search limit (#1090), and `UnBBayesPluginContextHolder` gains the
-  user plug-ins folder (#1782). `UnBBayesFrame.showPluginDependencyError()`
-  is deprecated, because the new notice replaces it (#2866). Every other change is an addition.
+- `IJunctionTree.getLogN()` gives the natural logarithm of the probability of the evidence (#2916).
+- `JunctionTreeAlgorithm.checkEvidence(...)`, called after `propagate()`, throws the new `ImpossibleEvidenceException`
+  when there is no answer for the findings (#2923). `propagate()` itself still returns without a warning.
+- `TreeVariable` gains `isNegativeFinding()` and `getVectorFinding()` (#2923). Everything is an addition.
 
 ## Known limits
 
 - **{{core}} is not on Maven Central yet.** The upload waits for Central's monthly cap on new artifact versions,
   until 2027-01-01 (UTC). Until then, use the download.
-- **Four problems with evidence, also in 4.50.0.** The next four items; fixes are planned for 4.51.1.
-- **Observations that can't all be true** show every probability as 0, with no message (#2923). If you then remove one
-  of them, the numbers look normal but are wrong. **Reset beliefs** and enter the evidence again to get the right ones.
-- **Many strong observations can give a wrong answer with no error** when they contradict each other (#2923). In a test
-  on one node with three states, 15 observations for each state were enough. Very many observations that agree can show
-  NaN instead of an answer; 100 were enough in the same test.
-- **The probability of the evidence can be far too large** when many nodes are observed (#2916).
-- **Likelihood evidence in an influence diagram becomes certain** when you propagate a second
-  time, with no message. Before each new propagation, use **Reset beliefs** and enter all the evidence again (#3049).
-- **Bounds take only findings of the form "the node is in state S".** Any other finding is refused by name.
-- **Bounds follow a double-clicked finding at once; the beliefs wait for Propagate evidence** (#2867). Propagate
-  before you compare them.
-- With the sampling plug-ins installed (Gibbs Sampling, Logic Sampling, Likelihood Weighting Sampling), opening a
-  network asks which module should handle it. Pick **Probabilistic Network** to open it in the editor with exact
-  inference (junction tree), as the tutorials do ([#2620](https://github.com/UnBBayes/unbbayes/issues/2620)).
-- With the PR-OWL 2 RL plug-in installed, opening a `.ubf` file asks for the file format. Pick **UnBBayes File with
-  PR-OWL 2.0** for PR-OWL 2 models ([#2620](https://github.com/UnBBayes/unbbayes/issues/2620)).
-- The Assistant is alpha.
+- **The MEBN window still shows 0 for every state**, with no message, when the findings can't all be true (#3185).
+- **MEBN 1.23.1 without a window can show a probability below about 1e-45 as 0** with this version (#3190). Update the
+  plug-in to [1.23.2](https://github.com/UnBBayes/unbbayes/releases/tag/mebn-v1.23.2), which gives the number.
+- **In an influence diagram, many findings that are very improbable together may have no answer** (#2923). A message says
+  that they are too improbable to compute.
+- **After permanent findings, that message is more frequent than before** in a network with extreme tables (#2923).
+  This affects programs that call `setAsPermanentEvidence`. In a trial, 76 of 300 later findings got the message, and 19
+  before. None of the answers given was wrong; 4 were before.
+- **The LPE plug-in and MarkovEngine show no message** for findings that can't all be true (#2923).
+- The limits of [4.51.0](4.51.0.md#known-limits) that aren't about evidence still apply.
 
 ## Version numbers
 
@@ -86,8 +60,8 @@ plug-in has its own number and `RELEASE.txt` in its module. "Names and versions"
 ## Requirements
 
 - **Java 21.** UnBBayes is built and tested with Java 21.
-- The download is `unbbayes-{{core}}.zip`; the program inside is `unbbayes.jar`. Plug-ins are separate ZIPs
-  on the same release page.
+- The download is `unbbayes-{{core}}.zip`; the program inside is `unbbayes.jar`. Plug-ins are separate ZIPs;
+  the release page says where they are.
 
 ## Reporting problems
 
