@@ -12,6 +12,8 @@ uv run mebn-learning learn /tmp/run/data                # when it says nothing i
 `<source>` is a folder of CSV files, with the keys in `database.json` ([format](loaders.md#sources)), or a SQLite file.
 `<run>` is a new or empty folder, or the folder of an earlier check, which is replaced.
 
+`--progress json` also writes which table is being read to standard error, for another program ([events](events.md)).
+
 | Exit code | Meaning |
 |---|---|
 | 0 | Ready to learn |
@@ -56,6 +58,7 @@ A table without a key that nothing was proposed for has an entry with an empty `
 
 - **`treat`** is `category`, `number`, `date` or `leave-out`. A date isn't learned. A column that isn't listed keeps its usual treatment.
 - **`order`** has every column that is learned. A column can only depend on those before it. Columns that aren't learned may be in it too, and are passed over.
+- **`arcs`** is for the learned model: [leaving out an arc, or choosing a path](learn-data.md#leaving-out-an-arc-or-choosing-a-path). `check-data` only passes it on.
 - **What can't be done is said, and nothing is learned:** a number for a column with text, a date for one with something else, or learning a key, a link or a column with only one value.
 
 `order` can also be in `database.json`, and the one with your choices wins.
@@ -101,9 +104,12 @@ proposed links yet. The report says that they can only be proposed once it has o
 | `tables[].key`, `key_by` | The key, and where it is from: `stated`, `proposed` or `user` |
 | `tables[].rows`, `different_keys` | The key tells all rows apart when the two are equal |
 | `tables[].columns` | For each column, how many `different` values it has and an `example` |
+| `tables[].first` | The first 5 rows, with a cell for each column: `null` when it is empty, and cut after 60 characters. These are whole rows, also with the columns that you leave out or that aren't learned. Only `check-data` writes them: the copy that `learn-data` keeps in its run folder doesn't have them |
+| `tables[].tried` | Only when a key was stated or chosen and doesn't tell all rows apart: that `key`, and how many `different_keys` it has |
 | `problems[].closest` | When no key fits: the columns that come closest (`key`), in how many rows they are the same (`repeats`) or empty (`empty`), and one `example` |
 | `problems[].links_later` | True when links from or to this table can only be proposed once it has a key |
 | `links[].by`, `match`, `rows` | Where the link is from, and how many of the table's rows find their row, for example 800 of 800 |
+| `links[].parts` | For each column of the link and its `ref_column`, how many `different` values it has, and how many of them are `found` in the other table. Not there when the link couldn't be checked |
 | `links[].most_rows` | The most rows that point at one row of the other table |
 | `links[].ask_limit`, `ask_limit_column`, `above_limit` | See below. Only when nothing is left to settle |
 

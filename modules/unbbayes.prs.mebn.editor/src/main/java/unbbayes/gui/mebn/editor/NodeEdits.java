@@ -57,19 +57,29 @@ final class NodeEdits {
 	private final ModelController commands;
 	private final Entities entities;
 	private final Words words;
+	private final Conditions conditions;
 
 	NodeEdits(ModelController commands, Entities entities, Words words) {
 		this.commands = commands;
 		this.entities = entities;
 		this.words = words;
+		conditions = new Conditions(commands, entities, words);
+	}
+
+	/** @return what reads and writes the conditions of context nodes */
+	Conditions getConditions() {
+		return conditions;
 	}
 
 	// ---- the arguments of a resident node ----
 
-	/** @return the variables of the node's MFrag that aren't its arguments, by name */
+	/**
+	 * @return the variables of the node's MFrag that can become its arguments, by name. The model takes no variable that equals an
+	 *         argument, and in old files an argument can be another MFrag's variable with the same name and type
+	 */
 	List<OrdinaryVariable> variablesLeft(ResidentNode node) {
 		List<OrdinaryVariable> left = new ArrayList<OrdinaryVariable>(node.getMFrag().getOrdinaryVariableList());
-		left.removeIf(variable -> hasArgument(node, variable));
+		left.removeAll(node.getOrdinaryVariableList());
 		left.sort((one, other) -> Entities.BY_NAME.compare(one.getName(), other.getName()));
 		return left;
 	}
@@ -105,9 +115,9 @@ final class NodeEdits {
 		return withObservations(words.get("argumentAddQuestion", argument.getName(), node.getName()), null, observationsOf(node));
 	}
 
-	/** @throws IllegalArgumentException if the node has the argument */
+	/** @throws IllegalArgumentException if the node has the argument, or one that equals it */
 	void addArgument(ResidentNode node, OrdinaryVariable argument) {
-		if (hasArgument(node, argument)) {
+		if (node.getOrdinaryVariableList().contains(argument)) {
 			throw new IllegalArgumentException(argument + " is an argument of " + node);
 		}
 		try {

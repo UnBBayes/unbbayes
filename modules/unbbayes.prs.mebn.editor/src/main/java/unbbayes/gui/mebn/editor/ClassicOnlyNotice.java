@@ -41,7 +41,7 @@ class ClassicOnlyNotice extends JPanel {
 		text = Look.wrapped(plugin.getName() != null ? words.get("classicOnly", plugin.getName())
 				: words.get("classicOnlyUnnamed", String.join(", ", plugin.adds)));
 		open = Look.button("openClassic", words.get("openClassic"), null);
-		dismiss = Look.button("dismiss", words.get("dismiss"), null);
+		dismiss = Pause.stays(Look.button("dismiss", words.get("dismiss"), null));
 		JPanel buttons = new JPanel(new FlowLayout(FlowLayout.TRAILING, UIScale.scale(8), 0));
 		buttons.setOpaque(false);
 		if (openClassic != null) {

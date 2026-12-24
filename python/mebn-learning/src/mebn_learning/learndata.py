@@ -53,6 +53,7 @@ OUTPUTS = {
     "halves": ["halves.json", "reversed.json"],
     "report": ["report.json", "report.md"],
 }
+JAVA_STEPS = ("export",)  # no other step reads what it writes, so it can be done again alone
 
 
 class NotReadyError(InputError):
@@ -607,6 +608,14 @@ def _over(links: list[str]) -> str:
     return f", over {' and '.join(said)}" if said else ""
 
 
+def _changed(a: dict) -> str:
+    """One of the user's changes to the model, in words."""
+    arc = f"{a['parent']} → {a['child']}{_over(a['links'])}"
+    if a["choice"] == heldout.REMOVE:
+        return f"**Removed:** {arc}. {a['child']} was learned and tested again without it."
+    return f"**Path chosen:** {arc}. Another path leads every row to the same rows, so the data can't tell which one is right."
+
+
 def _arc_table(arcs: list[dict], level: str, halves: int, unit: str) -> list[str]:
     lines = [f"| Arc | Does it help? | Own gain ({level}% range) | Found again in |", "|---|---|---|---|"]
     for a in arcs:
@@ -731,6 +740,8 @@ def render(r: dict) -> str:
             "",
             f"With the column order reversed, {x['joined']} of the {x['of']} still join the same two columns.",
         ]
+    if r.get("arc_choices"):
+        lines += ["", "## Your changes", "", *(f"- {_changed(a)}" for a in r["arc_choices"])]
     return "\n".join(lines) + "\n"
 
 
@@ -757,22 +768,32 @@ def run(
     nobody said to go ahead."""
     progress = Progress(events)
     given = (Path(source), Path(out), choices, seed, max_parents, min_support, classpath, java, runner)
-    return guarded(progress, lambda: _steps(*given, limits, dates, go_on, events is None, Steps(progress, OUTPUTS)))
+    steps = Steps(progress, OUTPUTS, java=JAVA_STEPS, alone=JAVA_STEPS)
+    return guarded(progress, lambda: _steps(*given, limits, dates, go_on, events is None, steps))
 
 
 def _read_json(path: Path) -> dict | list:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
-def _choices(done, settings: dict, dated: dict | None) -> dict:
+def _choices(done, tables: heldout.Tables, settings: dict, dated: dict | None) -> dict:
     """What the user can change that changes the scores: when any of it is another, a test is another use of its rows (uses.py). As it was
     applied, so that a choice that is written down and the same one by default are one."""
     r = done.report
+
+    def arc(a: dict) -> dict:
+        """Removing an arc removes its equal paths too, so whichever of them was named is one choice."""
+        if a["choice"] != heldout.REMOVE:
+            return a
+        first = tables.first_links(tables.whole.schema.attr(a["child"]).etype)
+        return a | {"links": list(first[tuple(a["links"])])}
+
     return {
         "keys": {t["table"]: t["key"] for t in r["tables"] if t["used"]},
         "links": [[k["table"], k["columns"], k["references"], k["ref_columns"], k["used"]] for k in r["links"]],
         "problems": [[p["problem"], p["table"], p["columns"], p.get("references"), p["choice"]] for p in r["problems"]],
         "columns": [[c["table"], c["column"], c["treat"]] for c in r["columns"] if c["learn"]],
+        "arcs": sorted(json.dumps(arc(a), sort_keys=True) for a in settings.get("arc_choices", [])),
         # Without a later period, rows are hidden at random, whatever the column
         "dates": settings["dates"] if dated and dated["split"] == LATER else None,
         **{k: settings[k] for k in ("seed", "max_parents")},
@@ -870,10 +891,6 @@ def _steps(
             raise NotReadyError(
                 f"the tables aren't ready to learn from. Run 'check-data', and give your choices with --choices\n{left}"
             )
-        java_side = None
-        if runner is None:  # before any work: without Java there is no model to open
-            runner = java_runner(classpath, java)
-            java_side = java_side_sha256(classpath)
         settings = {"seed": seed, "max_parents": max_parents, "min_support": min_support, "aggregators": AGGREGATORS}
         settings = json.loads(json.dumps(settings))
         checked = {
@@ -881,11 +898,21 @@ def _steps(
             "links_not_used": [f"{k['table']}.{'+'.join(k['columns'])}" for k in done.report["links"] if not k["used"]],
         }
         data = done.loaded
-        tables = heldout.Tables(done.db, done.links, data)
+        arcs = [heldout.ArcChoice(a["child"], a["parent"], tuple(a["links"]), a["choice"]) for a in done.choices.arcs]
+        try:
+            tables = heldout.Tables(done.db, done.links, data, arcs)
+        except ValueError as e:
+            raise InputError(e) from None
+        if arcs:
+            settings["arc_choices"] = done.choices.arcs
         days, dated = by_time(tables, dates)
         if dated and dated["column"]:
             settings["dates"] = {k: dated.get(k) for k in ("column", "unit", "test_from")}
         planned = heldout.plan(tables, seed, days)
+        java_side = None
+        if runner is None:  # before it learns: without a Java side that can do it, there is no model to open
+            runner = java_runner(classpath, java)
+            java_side = java_side_sha256(classpath)
         detail.update(tables=len(data.schema.types), rows=sum(data.skeleton.n.values()), columns=len(data.order))
         # What has to be the same for a run to go on. ``--java`` isn't in it: another Java is what mends a run that found no good one
         record = {
@@ -898,6 +925,10 @@ def _steps(
         }
         if go_on:
             steps.open(out, record, go_on)
+            if steps.again:
+                print(
+                    f"The Java part has changed since the step {', '.join(steps.again)} finished, so it is done again."
+                )
     est = _agreed(tables, planned, max_parents, limits, terminal, steps)
     seconds = est["parents"][str(max_parents)]["seconds"] if est else 0.0
     if not go_on:  # only now, so that a "no" leaves no folder behind
@@ -926,7 +957,7 @@ def _steps(
             _write_json(out / "scores.json", tested)
             # Counted as soon as there is a score to see. When nothing could be tested, no row was used
             used = (
-                uses.count(uses.of_data(done.source.db), _choices(done, settings, dated))
+                uses.count(uses.of_data(done.source.db), _choices(done, tables, settings, dated))
                 if any(c["rows"] for c in tested["columns"])
                 else 0
             )
@@ -944,6 +975,7 @@ def _steps(
                 max_parents=max_parents,
                 min_support=min_support,
                 aggregators=list(AGGREGATORS),
+                among=tables.among,
             )
             (learned / "theory.json").write_text(json.dumps(theory, indent=2) + "\n", encoding="utf-8")
             (learned / "report.md").write_text(render_report(theory), encoding="utf-8")

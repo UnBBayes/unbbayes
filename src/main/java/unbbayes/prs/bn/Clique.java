@@ -28,6 +28,9 @@ public class Clique implements IRandomVariable, java.io.Serializable, Cloneable 
 	/** {@link #smallestCell} of the stored copy of the table. */
 	transient float smallestCopiedCell;
 
+	/** See {@link #hasUnevenOptions()}. */
+	private transient boolean unevenOptions;
+
 	/** Serialization runtime version number */
 	private static final long serialVersionUID = 0;
 
@@ -230,6 +233,21 @@ public class Clique implements IRandomVariable, java.io.Serializable, Cloneable 
 			coord[control] = i;
 			div(control + 1, fixo, coord, soma);
 		}
+	}
+
+	/**
+	 * In an influence diagram, findings can be impossible under some combination of options. The probabilities of this clique's
+	 * options then have different scales, wherever that combination is in the junction tree, and an expected utility is the product in
+	 * the table divided by the option's own probability (#3520).
+	 * @return true if that is so after the last propagation
+	 */
+	public boolean hasUnevenOptions() {
+		return unevenOptions;
+	}
+
+	/** To call by the junction tree. @see #hasUnevenOptions() */
+	public void setUnevenOptions(boolean unevenOptions) {
+		this.unevenOptions = unevenOptions;
 	}
 
 	/**

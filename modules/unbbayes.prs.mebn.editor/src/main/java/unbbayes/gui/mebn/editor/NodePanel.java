@@ -12,12 +12,12 @@ import java.util.List;
 import javax.swing.JButton;
 import javax.swing.JComponent;
 import javax.swing.JPanel;
-import javax.swing.JTextArea;
 
 import com.formdev.flatlaf.util.UIScale;
 
 import unbbayes.prs.INode;
 import unbbayes.prs.Node;
+import unbbayes.prs.mebn.ContextNode;
 import unbbayes.prs.mebn.InputNode;
 import unbbayes.prs.mebn.OrdinaryVariable;
 import unbbayes.prs.mebn.ResidentNode;
@@ -35,6 +35,8 @@ class NodePanel extends PartPanel {
 	private final transient PartPages pages;
 	private final Part part;
 	private final NameField name;
+	/** Of a context node, else null. It stays when the facts are made again, because one types in it. */
+	private final ConditionPanel condition;
 	private final JPanel facts = column();
 	private final Appearance appearance;
 	private final Description description;
@@ -57,9 +59,14 @@ class NodePanel extends PartPanel {
 		} else {
 			name = null;
 		}
+		condition = part == Part.CONTEXT
+				? new ConditionPanel((ContextNode) element, words, edits, edits.getConditions(), host) : null;
+		if (condition != null) {
+			add(0, condition);
+		}
 		add(0, facts);
 		if (plugin != null) {
-			add(16, plugin);
+			add(16, Pause.stays(plugin)); // it hears of the pause, and knows what it can still show
 		}
 		if (element instanceof Node) {
 			appearance = new Appearance(Collections.singletonList((Node) element), words, host);
@@ -93,12 +100,7 @@ class NodePanel extends PartPanel {
 			showInput((InputNode) getElement());
 			break;
 		case CONTEXT:
-			addTo(facts, 0, title(words.get("condition"), null));
-			JTextArea condition = Look.wrapped(Part.label((Node) getElement(), words));
-			condition.setName("condition");
-			Look.theme(condition, Font.PLAIN, 0, false);
-			addTo(facts, 4, condition);
-			addTo(facts, 8, note("inspectorLater", words.get("inspectorLater")));
+			condition.refresh();
 			break;
 		case VARIABLE:
 			showVariable((OrdinaryVariable) getElement());
@@ -109,6 +111,7 @@ class NodePanel extends PartPanel {
 			appearance.refresh();
 		}
 		description.refresh(EditorController.getDescription(getElement()));
+		host.filled();
 	}
 
 	@Override
@@ -160,7 +163,7 @@ class NodePanel extends PartPanel {
 		addTo(facts, 18, title(words.get("dependsOn"), null));
 		List<INode> parents = node.getParentNodes();
 		for (INode parent : parents) {
-			JButton row = Look.row("parent", new PartIcon(Part.of(parent)), Part.label((Node) parent, words));
+			JButton row = Pause.stays(Look.row("parent", new PartIcon(Part.of(parent)), Part.label((Node) parent, words)));
 			row.addActionListener(e -> host.show((Node) parent));
 			addTo(facts, 2, row);
 		}
@@ -199,7 +202,7 @@ class NodePanel extends PartPanel {
 		}
 		addTo(facts, 4, new Text(home.getName(), Font.PLAIN, 0, false));
 		addTo(facts, 0, note("copiedFrom", words.get("from", home.getMFrag().getName())));
-		JButton go = Look.button("openHome", words.get("openHome", home.getMFrag().getName()), null);
+		JButton go = Pause.stays(Look.button("openHome", words.get("openHome", home.getMFrag().getName()), null));
 		go.addActionListener(e -> host.show(home));
 		addTo(facts, 8, go);
 		ResidentNodePointer pointer = node.getResidentNodePointer();

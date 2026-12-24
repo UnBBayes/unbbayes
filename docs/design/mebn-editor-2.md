@@ -340,10 +340,10 @@ live model and knowledge base. The panel shows the elapsed time; the engine repo
 | During a run | |
 |---|---|
 | **Stays available** | Looking around: selecting, zooming, the side tabs, *Map*, the last *Beliefs*. **Saving a `.ubf` model**, so a long query can't cost anyone their work |
-| **Waits** | Saving a model that is stored in an ontology (PR-OWL 2). It would write into the ontology that the query is reading, so *Save* is disabled until the engine ends |
+| **Waits** | Saving a model that is stored in an ontology (PR-OWL 2). It would write into the ontology that the query is reading, so *Save* is refused with a message until the engine ends. Closing the window and choosing to save then leaves the window open |
 | **Disabled** | The drawing tools, moving nodes, *Arrange*, *Delete*, *Undo*, *Redo*, *Cut*, *Paste*, every field in the inspector, *Ask…*, *Options…*, and everything in the knowledge base menu: *Load*, *Save* and *Clear evidence…*, *Choose another knowledge base…* |
 
-- **Every disabled item says why** in its tooltip: *Available when the answer is ready*. For an ontology, the panel's last line is *You can look around. Saving
+- **Every disabled item says why** in its tooltip: *Available when the question ends*, because after *Stop waiting* no answer comes. A key or a command that has to wait says *You can change the model when the question ends.* in the status line. While the panel is closed, that line keeps **Show**, the way back to the question. For an ontology, the panel's last line is *You can look around. Saving
   and editing resume when the answer is ready.*
 - **Plug-ins pause too.** `EditorContext` has an *editing paused* state that a plug-in's tab listens to.
 - **Cancel** is shown only for an algorithm that says it can be cancelled; the default one will (piece 6b). After a click the panel says *Stopping…*,
@@ -359,9 +359,10 @@ live model and knowledge base. The panel shows the elapsed time; the engine repo
 | Case | What the user sees |
 |---|---|
 | No resident nodes | *This model has no resident nodes yet.* and **Add a resident** |
-| A type has no entities | The type is named, with **Load evidence…**. Typing a name is still possible, except for ordered types. |
+| A type has no entities | The type is named, with **Load evidence…** above *Ask*. Typing a name is still possible, except for ordered types. |
 | The build fails | The reason in words and the MFrag's name; **Show details** has the log. The panel and its choices stay. |
-| No answer within 60 s | The time keeps counting, and a line suggests *More › Options* for another algorithm |
+| A table or the network is too large | The table, its size and the limit, and that fewer entities make it smaller. The engine's own message is in **Show details**. |
+| No answer within 60 s | The time keeps counting, and a line says that the question can be stopped and another algorithm tried in *More › Options* |
 
 ## Conditions and states
 
@@ -370,6 +371,13 @@ live model and knowledge base. The panel shows the elapsed time; the engine repo
 
 **A context node** shows its condition in the inspector, with the operators, variables, nodes and entities that can be inserted. It
 is checked like the table script. Skolem terms aren't offered: today's editor has a button for them, but it is always disabled.
+
+The model gets a condition as soon as it has no problem. Until then it keeps the one before, and a line says so; the wrong part is
+underlined. The states of the last node before the cursor are offered too, and
+a click compares the node with one. The operators can also be typed as
+`! & | -> <->`, or as `not and or implies iff forall exists`. A condition that stops fitting, because a node it names got another
+argument, has a red **!** in the side bar, and so has its MFrag while it is closed. What was typed for a node and has a problem
+is there again when the node is selected again, as long as the editor is open.
 
 ![After: the states of a resident node being edited](../assets/design/mebn-editor-2/light/15-states.png#only-light)
 ![After: the states of a resident node being edited](../assets/design/mebn-editor-2/dark/15-states.png#only-dark)
@@ -505,7 +513,7 @@ plug-in, in a line under the header: *PR-OWL 2 works only in the classic editor.
 | States: list, Boolean, entity type, existing states, *Globally exclusive* | **States › Edit…** |
 | **Input node:** which node it copies, its arguments | Inspector: *Copies* (a searchable list) and *Arguments* |
 | **Context node:** formula, operators, variables, nodes, entities | Inspector: *Condition*. The Skolem button, always disabled today, is dropped |
-| **Variables tab:** name, type, add, remove | **Variables** tab and inspector |
+| **Variables tab:** name, type, add, remove | **Variables** tab (the MFrags with their variables and types; the filter finds both; *Add variable* opens the new row for its name) and inspector |
 | **Resident node's arguments:** add, remove, reorder | **Arguments › Edit…**, with *Move up* and *Move down* |
 | **Entity type:** name, ordered, add, remove, add a type under another | **Entities** tab and inspector |
 | **Entities:** add, remove, reorder those of an ordered type | Inspector of the type |
@@ -740,6 +748,18 @@ The neutral bars on the belief card are **not** here: they change what 4.x shows
 | Choose a variable · This MFrag has no variable of the type {0}. Add one first. | Escolha uma variável · Esta MFrag não tem variável do tipo {0}. Adicione uma antes. |
 | Type · Change the type of {0}? The observations of {1} name entities of the type it has now. · The type of {0} is {1} now. | Tipo · Mudar o tipo de {0}? As observações de {1} usam entidades do tipo atual. · O tipo de {0} agora é {1}. |
 | Arcs are missing, because these parents aren’t in this MFrag: {0}. | Faltam arcos, porque estes pais não estão nesta MFrag: {0}. |
+| No problems · The condition is {0} now. · The model keeps {0} until this is right. | Sem problemas · A condição agora é {0}. · O modelo mantém {0} até isto estar certo. |
+| Write a condition, or put it together from the parts below. · A condition can’t begin like this. · Something is missing after {0}. | Escreva uma condição ou monte uma com as partes abaixo. · Uma condição não pode começar assim. · Falta algo depois de {0}. |
+| This parenthesis closes nothing. · A closing parenthesis is missing here. · An operator is missing before {0}. | Este parêntese não fecha nada. · Falta fechar um parêntese aqui. · Falta um operador antes de {0}. |
+| Write the variables after {0}, such as {0}(s). · This MFrag has no variable {0}. · This model has no resident node {0}. · {0} isn’t a variable of this MFrag, a node or an entity. | Escreva as variáveis depois de {0}, como {0}(s). · Esta MFrag não tem a variável {0}. · Este modelo não tem o nó residente {0}. · {0} não é uma variável desta MFrag, um nó nem uma entidade. |
+| The arguments are missing: {0}. · Argument {0} of {1} is missing: a variable of the type {2}. · Too many arguments: {0} takes {1}. · Argument {0} of {1} has the type {2}, but {3} has the type {4}. | Faltam os argumentos: {0}. · Falta o argumento {0} de {1}: uma variável do tipo {2}. · Argumentos demais: {0} recebe {1}. · O argumento {0} de {1} é do tipo {2}, mas {3} é do tipo {4}. |
+| Compare only two things with =. Join two comparisons with ∧. · Two conditions can’t be compared with =. Use ↔. · These two are never equal: their types are {0} and {1}. · {1} has no state {0}. | Compare só duas coisas com =. Junte duas comparações com ∧. · Duas condições não podem ser comparadas com =. Use ↔. · Estes dois nunca são iguais: os tipos são {0} e {1}. · {1} não tem o estado {0}. |
+| {0} isn’t true or false. Compare it with one of its values, using =. · {0} alone isn’t a condition. Compare it with something, using =. | {0} não é verdadeiro ou falso. Compare com um dos valores do nó, usando =. · {0} sozinho não é uma condição. Compare com algo, usando =. |
+| Insert an operator · Insert a variable · Insert a state of {0} · Insert a node or an entity | Inserir um operador · Inserir uma variável · Inserir um estado de {0} · Inserir um nó ou uma entidade |
+| Equal · Not · And · Or · Implies · If and only if · For all · There exists | Igual · Não · E · Ou · Implica · Se e somente se · Para todo · Existe |
+| Filter nodes and entities · No nodes or entities match "{0}". · Insert · This MFrag has no variables yet. | Filtrar nós e entidades · Nenhum nó ou entidade corresponde a "{0}". · Inserir · Esta MFrag ainda não tem variáveis. |
+| (tooltip) A condition in this MFrag has a problem. | Uma condição desta MFrag tem um problema. |
+| Filter variables and types · Add variable · Select an MFrag first. · Add a variable | Filtrar variáveis e tipos · Adicionar variável · Selecione antes uma MFrag. · Adicionar uma variável |
 | Nodes arranged. · Undo | Nós organizados. · Desfazer |
 | The nodes were already arranged. | Os nós já estavam organizados. |
 | Some nodes were too close, so they were moved apart. The file changes only if you save. | Alguns nós estavam perto demais e foram afastados. O arquivo só muda se você salvar. |
@@ -768,7 +788,16 @@ The neutral bars on the belief card are **not** here: they change what 4.x shows
 | What do you want to know? · For which entities? | O que você quer saber? · Para quais entidades? |
 | ST9 is not in the knowledge base. The answer uses only the general model. | ST9 não está na base de conhecimento. A resposta usa só o modelo geral. |
 | Building the network… 3 s · Stopping… | Construindo a rede… 3 s · Parando… |
-| Available when the answer is ready | Disponível quando a resposta estiver pronta |
+| Available when the question ends · You can change the model when the question ends. | Disponível quando a pergunta terminar · Você poderá mudar o modelo quando a pergunta terminar. |
+| Uses the {0} observations in the knowledge base. · There are no observations yet: the answer uses only the general model. | Usa as {0} observações da base de conhecimento. · Ainda não há observações: a resposta usa só o modelo geral. |
+| {0} is an entity of {1}, not of {2}. · Choose an entity for {0} · Choose a node first | {0} é uma entidade de {1}, não de {2}. · Escolha uma entidade para {0} · Escolha antes um nó |
+| This model has no resident nodes yet. · This model has no {0} entities yet. · Load evidence, or add them in the Entities tab. | Este modelo ainda não tem nós residentes. · Este modelo ainda não tem entidades de {0}. · Carregue evidências ou adicione as entidades na aba Entidades. |
+| The question was stopped. You can edit again. · This is taking long. You can stop it and try another algorithm in More › Options. | A pergunta foi interrompida. Você já pode editar de novo. · Está demorando. Você pode parar e tentar outro algoritmo em Mais › Opções. |
+| The network could not be built. The problem is in {0}. · Show details · There isn't enough memory for this network. | Não foi possível construir a rede. O problema está em {0}. · Mostrar detalhes · Não há memória suficiente para esta rede. |
+| The evidence leaves no answer. · These observations can't all be true: together they have probability 0 in this model. Remove or change one of them. | As evidências não deixam resposta. · Estas observações não podem ser todas verdadeiras: juntas, elas têm probabilidade 0 neste modelo. Remova ou mude uma delas. |
+| This model is in an ontology, which the question is reading. Save again when the question ends. | Este modelo está em uma ontologia, que a pergunta está lendo. Salve de novo quando a pergunta terminar. |
+| The table of {0} would have {1} numbers, and the limit is {2}. With fewer entities in the knowledge base, it gets smaller. | A tabela de {0} teria {1} números, e o limite é {2}. Com menos entidades na base de conhecimento, ela fica menor. |
+| The table of {0} would have more numbers than the limit, {1}. · The network for this question would need more than {0} numbers, which is the limit. | A tabela de {0} teria mais números que o limite, {1}. · A rede desta pergunta precisaria de mais de {0} números, que é o limite. |
 | You can look around. Saving and editing resume when the answer is ready. | Você pode navegar. Salvar e editar voltam quando a resposta estiver pronta. |
 | {0} can't be deleted while the model uses it, in {1}. | Não dá para excluir {0} enquanto o modelo usa esse nome, em {1}. |
 | Delete {0} and what goes with it: {1}? This can't be undone. | Excluir {0} e o que vai junto: {1}? Não dá para desfazer. |

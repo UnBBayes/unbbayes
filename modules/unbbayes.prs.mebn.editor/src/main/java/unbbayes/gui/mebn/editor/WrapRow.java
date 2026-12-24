@@ -16,8 +16,17 @@ class WrapRow extends JPanel {
 
 	private static final int GAP = 6;
 
+	/** Between the parts of a line; the lines are always as far apart. */
+	private final int gap;
+
 	WrapRow() {
+		this(GAP);
+	}
+
+	/** @param gap the space between the parts of a line, at 100% */
+	WrapRow(int gap) {
 		super(null);
+		this.gap = gap;
 		setOpaque(false);
 		addComponentListener(new ComponentAdapter() {
 			private int width;
@@ -34,18 +43,18 @@ class WrapRow extends JPanel {
 
 	/** Puts the parts in their places, if asked, and returns the height they need. */
 	private int wrap(int width, boolean place) {
-		int gap = UIScale.scale(GAP), x = 0, y = 0, line = 0;
+		int beside = UIScale.scale(gap), below = UIScale.scale(GAP), x = 0, y = 0, line = 0;
 		for (Component part : getComponents()) {
 			Dimension size = part.getPreferredSize();
 			if (x > 0 && x + size.width > width) {
 				x = 0;
-				y += line + gap;
+				y += line + below;
 				line = 0;
 			}
 			if (place) {
 				part.setBounds(x, y, Math.min(size.width, Math.max(1, width)), size.height);
 			}
-			x += size.width + gap;
+			x += size.width + beside;
 			line = Math.max(line, size.height);
 		}
 		return y + line;

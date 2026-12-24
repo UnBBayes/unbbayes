@@ -62,6 +62,7 @@ from .relational import (
     Loaded,
     RawDatabase,
     RawTable,
+    Reading,
     Rules,
     _classify,
     _encode_categorical,
@@ -102,6 +103,10 @@ CATEGORY, NUMBER, DATE, LEAVE_OUT = TREATMENTS = ("category", "number", "date", 
 TABLE_CELLS = 2**20 / 3  # the largest table that the exporter lets UnBBayes build, over the 3 states of a hub's count
 LARGE_POINTS = 20  # a difference of this many percentage points or more, on any state, is large (#3009)
 MERGED_LISTED = 100  # how many of the values in "other" are named, the most frequent first; all are counted
+FIRST_ROWS, FIRST_CELL = (
+    5,
+    60,
+)  # what check.json shows of a table: its first rows, each cell cut to this many characters
 EXAMPLES = 5  # how many different unmatched keys, or spellings of an empty key, a problem names
 
 
@@ -216,7 +221,7 @@ def _names(v) -> bool:
     return isinstance(v, list) and all(isinstance(x, str) for x in v)
 
 
-def _read_folder(src: Path) -> Source:
+def _read_folder(src: Path, reading: Reading | None = None) -> Source:
     spec_path = src / "database.json"
     files = sorted(p.name for p in src.iterdir() if p.is_file() and p.suffix.lower() == ".csv")
     db = RawDatabase(src.resolve().name, {}, [])
@@ -238,7 +243,9 @@ def _read_folder(src: Path) -> Source:
             bad("database.json", _Unreadable(e.strerror or "it can't be opened"))
     elif not files:
         bad(db.name, _Unreadable("there are no CSV files in this folder"))
-    for t, tspec in spec["tables"].items():
+    for number, (t, tspec) in enumerate(spec["tables"].items(), start=1):
+        if reading:
+            reading(t, number, len(spec["tables"]))
         file = file_of.get(t, f"{t}.csv")
         try:
             if why := _name_problem(t):
@@ -285,14 +292,14 @@ def _read_folder(src: Path) -> Source:
     return out
 
 
-def _read_sqlite(path: Path) -> Source:
+def _read_sqlite(path: Path, reading: Reading | None = None) -> Source:
     out = Source(path.stem, RawDatabase(path.stem, {}, []), "sqlite")
 
     def bad(reason: str) -> None:
         out.not_read.append({"file": path.name, "line": None, "reason": reason})
 
     try:
-        db = load_sqlite(path)
+        db = load_sqlite(path, reading)
         db.inputs[path.name] = sha256_file(path)
     except (sqlite3.Error, OSError) as e:
         bad(f"it can't be read as a SQLite database: {e}")
@@ -327,13 +334,14 @@ def _read_sqlite(path: Path) -> Source:
     return out
 
 
-def read_source(source: str | Path) -> Source:
-    """Read a folder of CSV files (with ``database.json`` or without) or a SQLite file; failures are listed, not raised."""
+def read_source(source: str | Path, reading: Reading | None = None) -> Source:
+    """Read a folder of CSV files (with ``database.json`` or without) or a SQLite file; failures are listed, not raised.
+    ``reading`` hears of each table before it is read."""
     p = Path(source)
     if p.is_dir():
-        return _read_folder(p)
+        return _read_folder(p, reading)
     if p.is_file() and p.suffix.lower() in (".sqlite", ".sqlite3", ".db"):
-        return _read_sqlite(p)
+        return _read_sqlite(p, reading)
     reason = (
         "expected a folder of CSV files or a SQLite file (.sqlite, .sqlite3, .db)" if p.exists() else "it isn't there"
     )
@@ -354,9 +362,15 @@ def _problem_id(p: dict) -> tuple:
 class Choices(list):
     """The user's choices for the problems, and what they decided in *Columns*: how columns are treated, and their order."""
 
-    def __init__(self, problems=(), treat: dict[tuple[str, str], str] | None = None, order: list[str] | None = None):
+    def __init__(
+        self, problems=(), treat: dict[tuple[str, str], str] | None = None, order: list[str] | None = None, arcs=()
+    ):
         super().__init__(problems)
         self.treat, self.order = treat or {}, order
+        self.arcs: list[dict] = list(arcs)  # about the learned model, so check-data only passes them on
+
+
+ARC_CHOICES = ("remove", "use")  # heldout.ArcChoice
 
 
 def read_choices(path: str | Path) -> Choices:
@@ -369,6 +383,7 @@ def read_choices(path: str | Path) -> Choices:
 
     Two more, if the user decided them: ``"columns": [{table, column, treat}]``, where ``treat`` is one of :data:`TREATMENTS` and a column
     that isn't there has its usual one, and ``"order"``, the columns to learn as ``table.column``, a column only after those it can depend on.
+    And ``"arcs": [{child, parent, links, choice}]``, for ``learn-data``: ``remove`` an arc, or ``use`` one of several equal paths.
     """
     try:
         d = json.loads(Path(path).read_text(encoding="utf-8"))
@@ -394,7 +409,20 @@ def read_choices(path: str | Path) -> Choices:
     order = d.get("order")
     if order is not None and (not _names(order) or len(set(order)) < len(order)):
         raise DataCheckError(f"{where}: 'order' isn't a list of different columns")
-    return Choices(check_choices(d["choices"], where), treat, order)
+    arcs = d.get("arcs") or []
+    if not isinstance(arcs, list):
+        raise DataCheckError(f"{where}: 'arcs' isn't a list")
+    for i, a in enumerate(arcs, start=1):
+        if (
+            not isinstance(a, dict)
+            or not all(isinstance(a.get(k), str) for k in ("child", "parent"))
+            or not _names(a.get("links"))
+        ):
+            raise DataCheckError(f"{where}: arc {i} needs 'child', 'parent' and 'links', as in the run's report.json")
+        if a.get("choice") not in ARC_CHOICES:
+            raise DataCheckError(f"{where}: arc {i}: 'choice' is one of {', '.join(ARC_CHOICES)}")
+    arcs = [{k: a[k] for k in ("child", "parent", "links", "choice")} for a in arcs]
+    return Choices(check_choices(d["choices"], where), treat, order, arcs)
 
 
 def _are_links(v) -> bool:
@@ -974,16 +1002,16 @@ def column_facts(
     return found
 
 
-def check_data(source: str | Path, choices: list[dict] | None = None) -> Check:
+def check_data(source: str | Path, choices: list[dict] | None = None, reading: Reading | None = None) -> Check:
     """List every problem in the user's tables, apply the choices (or the defaults) and, if nothing is left to decide,
     give the tables in the learner's data model. Reads the source and writes nothing."""
-    src = read_source(source)
+    src = read_source(source, reading)
     asked = choices if isinstance(choices, Choices) else Choices(choices or ())
-    ch = _Checker(src, Choices(check_choices(asked), asked.treat, asked.order))
+    ch = _Checker(src, Choices(check_choices(asked), asked.treat, asked.order, asked.arcs))
     ch.blocked += [f"{f['file']}{': line ' + str(f['line']) if f['line'] else ''}: {f['reason']}" for f in src.not_read]
     if any(f["file"] == "database.json" for f in src.not_read):
         # Its keys can't be trusted, and "no key is stated" about every table would hide the real problem
-        return Check(src, _report(ch, [], [], None, []), Choices((), ch.treat, ch.order), [], None)
+        return Check(src, _report(ch, [], [], None, []), Choices((), ch.treat, ch.order, asked.arcs), [], None)
     ch.table_keys()
     links = ch.links()
     ch.leave_rows_out(links)
@@ -1009,7 +1037,7 @@ def check_data(source: str | Path, choices: list[dict] | None = None) -> Check:
             kept.append({"problem": NO_KEY, "table": p["table"], "columns": [], **guess})
     report = _report(ch, links, ch.who_is_left_out(), loaded, columns)
     report["dates"] = [bytime.facts(c) for c in bytime.date_columns(db)] if db else []
-    return Check(src, report, Choices(kept, ch.treat, ch.order), left_out, loaded, db, given)
+    return Check(src, report, Choices(kept, ch.treat, ch.order, asked.arcs), left_out, loaded, db, given)
 
 
 def _seen(column: str, cells: list) -> dict:
@@ -1020,6 +1048,45 @@ def _seen(column: str, cells: list) -> dict:
         "different": len(values),
         "example": next((key_part(v) for v in cells if not blank(v)), None),
     }
+
+
+def _first(raw: RawTable) -> list[list[str | None]]:
+    """The first rows as they were read, a cell for each column; an empty cell is None, and a long one is cut."""
+
+    def shown(v) -> str | None:
+        if blank(v):
+            return None
+        s = str(v)
+        return s if len(s) <= FIRST_CELL else s[: FIRST_CELL - 1] + "\N{HORIZONTAL ELLIPSIS}"
+
+    return [[shown(raw.data[c][i]) for c in raw.columns] for i in range(min(raw.n, FIRST_ROWS))]
+
+
+def _tried(ch: _Checker, t: str) -> dict:
+    """The key that doesn't tell the rows of a table apart, the user's or the stated one, with how many different ones there are."""
+    asked = ch.asked.get((NO_KEY, t, (), None), {})
+    key = list(asked.get("key") or ch.db.tables[t].primary_key)
+    if t in ch.key or t in ch.no_table or not key or any(c not in ch.db.tables[t].data for c in key):
+        return {}
+    different = {k for k in row_keys(ch.db.tables[t], key) if k is not None}
+    return {"tried": {"key": key, "different_keys": len(different)}}
+
+
+def _parts(ch: _Checker, k: _Link) -> dict:
+    """For each column of a link, how many different values it has and how many of those the other table has in its column."""
+    if k.target is None:
+        return {}
+
+    def values(table: str, c: str) -> set[str]:
+        return {key_part(v) for v in set(ch.db.tables[table].data[c]) if not blank(v)}
+
+    parts = []
+    for c, r in zip(k.fk.columns, k.there, strict=True):
+        there = values(k.fk.references, r)
+        # NA is an empty cell, unless the other table has it: it can be a country
+        here = {v for v in values(k.fk.table, c) if v in there or not _is_missing(v)}
+        parts.append({"column": c, "ref_column": r, "different": len(here), "found": len(here & there)})
+    return {"parts": parts}
 
 
 def ask_limit(states: int) -> int:
@@ -1059,6 +1126,7 @@ def _report(ch: _Checker, links: list[_Link], who: list[dict], loaded: Loaded | 
             "different_keys": len(named),
         }
         row |= {"used": t not in ch.no_table, "columns": [_seen(c, raw.data[c]) for c in raw.columns]}
+        row |= {"first": _first(raw), **_tried(ch, t)}
         if t in ch.no_table:
             row |= {"kept": 0, "left_out": raw.n, "belong_to": {}}
         else:
@@ -1089,6 +1157,7 @@ def _report(ch: _Checker, links: list[_Link], who: list[dict], loaded: Loaded | 
                 "match": None if k.target is None else int((k.target >= 0).sum()),
                 "used": k.unused is None,
                 "reason": k.unused,
+                **_parts(ch, k),
                 **_related(ch, k, columns),
             }
             for k in links
@@ -1388,8 +1457,11 @@ def check_place(source: str | Path, run: str | Path) -> None:
         raise NotOurFolder(f"{folder.name}: your data is inside this run folder; choose another run folder")
 
 
-def write_check(done: Check, folder: Path) -> None:
-    """The files of a check. An earlier check's files in ``folder`` are replaced."""
+def write_check(done: Check, folder: Path, first_rows: bool = False) -> None:
+    """The files of a check. An earlier check's files in ``folder`` are replaced.
+
+    ``first_rows`` keeps the first rows of each table in ``check.json``. They have every column, also one that the user
+    left out, so they never go into a folder that is made to be shared, as ``learn-data``'s is."""
     folder.mkdir(parents=True, exist_ok=True)
     _clear(folder)
     text = render_check(done.report)
@@ -1423,11 +1495,18 @@ def write_check(done: Check, folder: Path) -> None:
         choices["columns"] = [{"table": t, "column": c, "treat": x} for (t, c), x in done.choices.treat.items()]
     if done.choices.order:
         choices["order"] = done.choices.order
+    if done.choices.arcs:
+        choices["arcs"] = done.choices.arcs
     (folder / CHOICES_FILE).write_text(json.dumps(choices, indent=2) + "\n", encoding="utf-8")
-    (folder / CHECK_FILE).write_text(json.dumps(done.report, indent=2) + "\n", encoding="utf-8")
+    report = done.report
+    if not first_rows:
+        report = report | {"tables": [{k: v for k, v in t.items() if k != "first"} for t in report["tables"]]}
+    (folder / CHECK_FILE).write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
 
 
-def check_to_folder(source: str | Path, run: str | Path, choices: str | Path | None = None) -> Check:
+def check_to_folder(
+    source: str | Path, run: str | Path, choices: str | Path | None = None, reading: Reading | None = None
+) -> Check:
     """:func:`check_data`, with the choices of a file, written to the run folder ``run``.
 
     ``run`` is new, empty, or the folder of an earlier check, which is replaced. The choices are read first, so
@@ -1436,6 +1515,6 @@ def check_to_folder(source: str | Path, run: str | Path, choices: str | Path | N
     check_place(src, folder)
     if folder.exists() and (not folder.is_dir() or (any(folder.iterdir()) and not (folder / CHECK_FILE).is_file())):
         raise NotOurFolder(f"{folder.name}: this isn't an empty folder or an earlier check")
-    done = check_data(source, read_choices(choices) if choices else None)
-    write_check(done, folder)
+    done = check_data(source, read_choices(choices) if choices else None, reading)
+    write_check(done, folder, first_rows=True)
     return done
