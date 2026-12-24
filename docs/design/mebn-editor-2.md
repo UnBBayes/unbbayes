@@ -128,8 +128,8 @@ nodes of this MFrag in rows, each centred:
 | When an MFrag is shown | What happens |
 |---|---|
 | Every node has room | Nothing moves, whatever the order of its rows |
-| Some nodes are too close | Only those move, right or down, by as little as it takes. Left stays left of right, and above stays above |
-| Two or more nodes have exactly the same place, so nobody has placed them | The whole MFrag is arranged, as with *Arrange* |
+| Some nodes are too close, or have the same place | Only those move, right or down, by as little as it takes, and any node that is then in the way. Left stays left of right, and above stays above |
+| More than half of the nodes have exactly the same place as another one, as in `ProcurementRedFlags.ubf` | Nobody has placed them, so the whole MFrag is arranged, as with *Arrange* |
 
 - When nodes moved, the status line says so, the first time each MFrag is shown.
 - **The model doesn't count as changed**, so closing it asks nothing. *Save* writes the places as you see them; an MFrag you
@@ -617,6 +617,7 @@ Counts use plural forms (*1 observation, 2 observations*; *1 observação, 2 obs
 - A test shows that no knowledge base call runs on the interface thread during a run.
 - Every screen here has a light and a dark capture, painted with `printAll`, that matches it, and `01` and `05` also in Portuguese.
 - No node covers another in any MFrag of the example models, and opening one and closing it leaves the file as it was.
+- With twelve placed nodes and two of them on one spot, the other ten don't move, unless one is in the way.
 - A node with a colour of its own shows it in light and dark, also from a file saved by the classic editor, and the first colour takes it back.
 - Each interface pull request has the designer's `Design: ok`.
 
@@ -633,7 +634,7 @@ Counts use plural forms (*1 observation, 2 observations*; *1 observação, 2 obs
 | D7 | Editing pauses during a query | A copy of the model and knowledge base, which plug-in storage and external knowledge bases rule out |
 | D8 | New extension points; the classic editor stays for 2.x | An adapter that would have to be today's window |
 | D9 | Nodes that are too close move apart when the MFrag is shown, and the file changes only on *Save* | Leaving them, which hides names; or writing new places to the file just by opening it |
-| D10 | *Arrange* is a button you press; only an MFrag that nobody has placed is arranged by itself | Arranging every model, which would undo the places its author chose |
+| D10 | *Arrange* is a button you press; only an MFrag where more than half of the nodes share a place is arranged by itself | Arranging every model, which would undo the places its author chose |
 | D11 | A node's own colour changes its fill, not its line | Colouring the whole node, which would hide its kind |
 
 ## About the pictures
