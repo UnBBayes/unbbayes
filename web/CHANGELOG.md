@@ -26,6 +26,7 @@ CI or docs are not listed.
 - With sign-in on, signing out closes the editors opened under that sign-in, and signing out everywhere closes them in every browser (WebSocket close code 4401). Editors of a session that expires are closed within the hour (#1349).
 - With sign-in on, the owner of a network can make links that open it for anyone who has them, without an account: to view, or to edit as well, with an optional end. Revoking a link closes the editors it opened at once. For now over the API only: `/api/v1/networks/{id}/share-links` and `/api/v1/share-links/redeem` (Flyway migration V7, #1349).
 - With sign-in on, a signed-in person can make personal access tokens for the REST API, on the new page `API tokens` (`/account/tokens`) in English and Portuguese. A script sends one as `Authorization: Bearer ubb_pat_...` to `/api/v1` and works on that person's networks: `read` to open, query and export them, `write` to create, change and delete them too. A token lasts 30 days, 90 days or a year, is shown once and can be revoked at any time; the server keeps only its hash (Flyway migration V8, #1352).
+- With sign-in on, the account page says, before `Sign out everywhere`, that API tokens still work after it, with a link to them, in English and Portuguese (#3335).
 
 ## 1.1.0 (2026-12-23)
 
