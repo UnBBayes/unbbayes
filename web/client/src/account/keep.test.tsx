@@ -156,6 +156,40 @@ describe('keeping the networks from before the sign-in (#1348)', () => {
     await waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
   });
 
+  it.each(['Keep 1 network', 'Not now'])('opens it also when another one failed first, once the dialog is closed (%s)', async (then) => {
+    history.replaceState(null, '', '/?network=asia');
+    let broken = true;
+    const { fetcher } = server([ASIA, { ...ASIA, id: 'sprinkler', name: 'Sprinkler' }], (id) =>
+      id === 'sprinkler' && broken ? Response.json({ code: 'storage_error', message: 'no' }, { status: 503 }) : Response.json({ id, version: 1 }));
+    const reload = home(fetcher);
+    fireEvent.click(await screen.findByRole('button', { name: 'Keep 2 networks' }));
+    await screen.findByText(/^Kept 1 of 2/);
+    expect(reload).not.toHaveBeenCalled(); // the message would be gone
+    broken = false;
+    fireEvent.click(screen.getByRole('button', { name: then }));
+    await waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('stays open, with the focus, while it moves them', async () => {
+    let answer: (response: Response) => void = () => undefined;
+    const { claims, fetcher } = server([ASIA], () => new Promise<Response>((resolve) => (answer = resolve)) as unknown as Response);
+    home(fetcher);
+    const go = await screen.findByRole<HTMLButtonElement>('button', { name: 'Keep 1 network' });
+    fireEvent.click(go);
+    await waitFor(() => expect(claims()).toEqual(['asia']));
+    expect(go.disabled).toBe(false); // a browser takes the focus from a disabled button
+    expect(go.getAttribute('aria-disabled')).toBe('true');
+    fireEvent.click(go);
+    fireEvent.keyDown(go, { key: 'Escape' });
+    expect(claims()).toEqual(['asia']);
+    expect(screen.getByRole('dialog')).toBeTruthy();
+    answer(Response.json({ code: 'storage_error', message: 'no' }, { status: 503 }));
+    await screen.findByText(/^Kept 0 of 1/);
+    fireEvent.keyDown(go, { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
   it('reads in Portuguese', async () => {
     home(server([ASIA]).fetcher, DONE, 'pt');
     const dialog = await screen.findByRole('dialog', { name: 'Manter as redes que você criou aqui?' });

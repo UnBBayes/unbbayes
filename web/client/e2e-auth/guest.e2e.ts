@@ -88,8 +88,19 @@ test('a guest signs in from the editor and keeps the network', async ({ page }) 
   await dialog.getByRole('button', { name: 'Not now' }).click();
   await expect(page.getByText('This network is from before you signed in.')).toBeVisible();
   await shot(page, '28-keep-strip');
+  // with the keyboard, and the server failing once: the focus stays in the dialog
+  await page.route('**/claim', (route) => route.fulfill({ status: 503, json: { code: 'storage_error', message: 'no' } }), { times: 1 });
   await page.getByRole('button', { name: 'Keep…' }).click();
-  await dialog.getByRole('button', { name: 'Keep 1 network' }).click();
+  const go = dialog.getByRole('button', { name: 'Keep 1 network' });
+  await expect(go).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(dialog.getByRole('alert')).toContainText('Kept 0 of 1.');
+  await expect(go).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Keep…' }).click();
+  await go.click();
   await expect(nodes(page)).toHaveCount(2); // it opens, without another click
   expect(page.url()).toBe(network);
   await add(page, 5, 5);
