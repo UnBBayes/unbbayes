@@ -189,7 +189,7 @@ public class LearnMTheoryTest {
 
 	/**
 	 * #2712: MessageFormat takes a single apostrophe for a quote and then shows {0} as it is. So each text with a placeholder must show its values,
-	 * and a text without one, which is not formatted, must not have a doubled apostrophe.
+	 * and a text without one, which is not formatted, must not have a doubled apostrophe. The Quality page formats all of its texts (#3021).
 	 */
 	@Test
 	public void everyTextWithAPlaceholderShowsItsValues() {
@@ -199,14 +199,16 @@ public class LearnMTheoryTest {
 			for (String key : Collections.list(texts.getKeys())) {
 				String text = texts.getString(key);
 				String where = texts.getClass().getSimpleName() + " " + key;
-				if (!text.contains("{0}")) {
+				boolean quality = key.startsWith("quality.");
+				if (!quality && !text.contains("{0}")) {
 					assertFalse(where, text.contains("''"));
 					continue;
 				}
-				formatted++;
-				String shown = java.text.MessageFormat.format(text, "FIRST", "SECOND", "THIRD");
+				formatted += quality ? 0 : 1;
+				String shown = java.text.MessageFormat.format(text, "FIRST", "SECOND", "THIRD", "FOURTH", "FIFTH");
 				assertFalse(where + ": " + shown, shown.contains("{"));
-				assertEquals(where, text.replace("''", "'").replace("{0}", "FIRST").replace("{1}", "SECOND").replace("{2}", "THIRD"), shown);
+				assertEquals(where, text.replace("''", "'").replace("{0}", "FIRST").replace("{1}", "SECOND").replace("{2}", "THIRD")
+						.replace("{3}", "FOURTH").replace("{4}", "FIFTH"), shown);
 			}
 			assertEquals(texts.getClass().getSimpleName(), 44, formatted);
 		}
