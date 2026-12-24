@@ -265,6 +265,22 @@ public class OwnTablesTest {
 		assertFalse("nothing was chosen", saved().getJSONArray("choices").length() > 0);
 	}
 
+	/** What the program found holds whole rows, also of columns that the user leaves out later. A run folder is made to be shared, so they never go there. */
+	@Test
+	public void theFirstRowsStayInTheUsersOwnFolderAndGoWithThePage() throws Exception {
+		assertEquals(new File(System.getProperty("user.home"), ".unbbayes/mebn-learning-checks"), TablesCheck.places());
+		open("plain");
+		File found = new File(place(), "a/check.json");
+		assertTrue(new String(Files.readAllBytes(found.toPath()), StandardCharsets.UTF_8).contains("\"first\""));
+		assertEquals("nothing is written beside the tables", 3, new File(tmp.getRoot(), "plain").list().length);
+		on(() -> {
+			w.close();
+			return null;
+		});
+		until(() -> !new File(place(), "asked.json").exists() && !found.exists());
+		assertEquals("only the choices are kept", Arrays.asList("my-choices.json"), Arrays.asList(place().list()));
+	}
+
 	@Test
 	public void eachProblemHasItsChoicesAndShowsWhoIsLeftOut() throws Exception {
 		open("gaps");
