@@ -232,8 +232,8 @@ normal(60, 5) and 5 % normal(130, 5), the upper end of *9 of 10* is 96. With a m
 in the second group, it is 71.6 and firm.
 
 The Research lead wrote this rule ([#2803](https://github.com/UnBBayes/unbbayes/issues/2803#issuecomment-8031826808)). In 12,000
-random networks, each calculated with 3 and with 40 bins, the summaries that are *exact* agreed within 0.0000002, measured as a
-share of the scale.
+random networks, each calculated with 3 and with 40 bins, the *exact* chances agreed within 0.0000002, the averages
+within 0.000004 and the firm ends within 0.00004, on numbers from about −10 to 60.
 
 ### Range evidence
 
