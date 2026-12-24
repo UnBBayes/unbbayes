@@ -377,7 +377,8 @@ HTML or Markdown.
 
 ## What the pipeline must do
 
-A new command does the own-data run (#2852; called `learn-data` in the pictures). It reuses the learner's functions and
+A new command does the own-data run (#2852; called `learn-data` in the pictures). `check-data` comes before it: it lists the problems of the
+*Data* page and applies the choices (#3009). The own-data run reuses the learner's functions and
 leaves `h5.py` and its published results alone. It takes `--max-parents` (2 or 3), as `learn` does today. Changes 3, 5 and 6 come from running the tool for these pictures.
 
 | # | Change | Why |
