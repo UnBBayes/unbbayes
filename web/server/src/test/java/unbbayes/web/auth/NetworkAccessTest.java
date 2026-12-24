@@ -538,9 +538,10 @@ class NetworkAccessTest {
 			TestSocket theirs = anyone.open(id);
 			TestSocket signedIn = owner.open(id);
 			TestSocket mine = owner.open(own);
-			for (TestSocket socket : List.of(theirs, signedIn, mine)) {
-				socket.next("ready");
+			for (TestSocket socket : List.of(theirs, signedIn)) {
+				assertEquals(end.toString(), socket.next("ready").getString("linkEnds"), "the editor shows this date");
 			}
+			assertFalse(mine.next("ready").has("linkEnds"));
 
 			grace.getBean(Authorizer.class).setClock(() -> end);
 			// nobody edits, so only the server's own regular check can close them
