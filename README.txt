@@ -51,6 +51,8 @@ release issue. 4.48.85 shipped with 12 fixes missing from its notes (#1000) for 
 2c. A released section never changes: a fix merged after a release goes under the next version's section,
 not under the header of a version already tagged. CI checks it against the newest v* tag (#1556):
 python3 tools/release/set_versions.py tools/release/versions.txt --check-frozen
+On a release branch or tag, add --target <branch or tag>: a section may then be the copy the branch got at its cut
+from main, when a Core release was tagged after the cut (#3170).
 That check reads each plug-in's released number from its pom at the tag, so the poms must say what versions.txt
 says, -SNAPSHOT or -rc1 aside. CI checks this on every change (#2874):
 python3 tools/release/set_versions.py tools/release/versions.txt --check-poms
@@ -58,6 +60,10 @@ python3 tools/release/set_versions.py tools/release/versions.txt --check-poms
 section, even one that only says it was released with this core version (#2319, docs/design/versioning.md
 section 4). The Build workflow checks it on release/** branches and tags; to run it by hand:
 python3 tools/release/set_versions.py tools/release/versions.txt --check-shipped-notes
+2e. Before the tag, main must have the release branch's final RELEASE.txt sections: once the tag exists, --check-frozen
+fails on every change into main until they are equal (#3112). Compare the two, as they are on GitHub, and put any
+difference on main in a pull request (CI lets one through that makes the section exactly the branch's):
+python3 tools/release/set_versions.py tools/release/versions.txt --compare-notes release/<version>
 3. Change the unbbayes.properties file to the correct version
 3b. A final release depends only on released versions: no -SNAPSHOT in the poms, the plug-in versions or
 the jars it bundles (docs/design/versioning.md section 8). Build it with the release profile, which runs

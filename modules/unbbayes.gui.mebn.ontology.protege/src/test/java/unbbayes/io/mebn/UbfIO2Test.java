@@ -34,6 +34,23 @@ public class UbfIO2Test extends TestCase {
 		super.tearDown();
 	}
 
+	/** A model given by its file name alone, with no folder, is read from the program's folder (#3055). */
+	public final void testLoadByFileNameAlone() throws Exception {
+		File bare = new File("UbfIO2Test-3055.ubf");
+		assertNull(bare.getParentFile());
+		MultiEntityBayesianNetwork mebn = new MultiEntityBayesianNetwork("ByNameAlone");
+		mebn.getObjectEntityContainer().createObjectEntity("MyEntity");
+		try {
+			UbfIO2.getInstance().save(bare, mebn);
+			mebn = UbfIO2.getInstance().loadMebn(bare);
+			assertNotNull(mebn.getObjectEntityContainer().getObjectEntityByName("MyEntity"));
+		} finally {
+			bare.delete();
+			new File("UbfIO2Test-3055.owl").delete();
+			new File("catalog-v001.xml").delete(); // written next to the .owl when it is saved or opened
+		}
+	}
+
 	/**
 	 * This will check if creating {@link ObjectEntity} and {@link ObjectEntityInstance}
 	 * from a newly created {@link MultiEntityBayesianNetwork}, saving it as PR-OWL 2, and then loading

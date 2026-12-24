@@ -147,6 +147,36 @@ contract (§1):
       while it fails, and the TL's pre-tag GO needs it green. It isn't run on `main` or on other pull requests, where
       `versions.txt` may name the next patch, which has no section until its release.
     - A frozen section (above) is never renamed to fix this: the missing version gets a new section of its own.
+  - **A core release may carry an older plug-in** (the Uber TL's ruling, 2026-12-23, #2856). A plug-in can be cut or
+    published again between a core release's cut and its tag: 4.51.0 carries MEBN 1.23.0, and MEBN 1.23.1 was cut
+    before its tag. On a core release branch (`release/x.y.z`), in pull requests into it and on its tag:
+    - a whole `RELEASE.txt` section may be missing when `versions.txt` names an older version of that module
+      (`--check-frozen-pr`, `--check-shipped-notes`);
+    - `versions.txt` may name an older released version of a plug-in, never of the core (`check_version_steps.py`).
+
+    An edit inside a frozen section still fails, and so does dropping the section of the carried version or an older
+    one. Each check prints a line for every case it lets through. On main nothing changes, and on product branches
+    only the next rule applies.
+  - **A release isn't asked for notes published after its cut** (the Uber TL's ruling, 2026-12-23, #3065). On every
+    release branch (`release/**`), in pull requests into it and on every release tag, `--check-shipped-notes` doesn't
+    ask for a published version newer than the one in that branch's `versions.txt`, and prints a line for each one it
+    lets through. The version in `versions.txt` and every older published one still need their section. Where the
+    check is run for main, or without `--target`, every published version needs one. `--check-frozen-pr` keeps the
+    rule above: a product branch never removes another module's section.
+  - **Main takes the final notes before the tag** (the Uber TL's ruling, 2026-12-24, #3112). A pull request into main may
+    change the section of a cut release to exactly the one on its release branch, the whole section; any other edit still
+    fails `--check-frozen-pr`. `--compare-notes release/4.51.1` compares the two on GitHub and names each difference. The
+    captain runs it before the tag: after it, `--check-frozen` stops every merge into main until they are equal. For a
+    release that is tagged already, main may be the right side: compare with the module's own tag first.
+  - **A release branch may keep the notes it was cut with** (the Uber TL's ruling, 2026-12-24, #3170).
+    `plugins-v4.50.0-p3` was cut before Core 4.51.0 and tagged after it, so its 4.51.0 section was older than the released
+    one. On a release branch or tag, and in pull requests into a release branch, `--check-frozen` lets a section differ
+    from the newest Core tag if it is exactly the copy the branch got at its cut, the merge base with main, or is missing
+    in both. It prints a line for each one. Any other difference still fails, and if the cut can't be found, every
+    difference does. On main nothing changes.
+  - **A cut plug-ins branch counts as cut** (#3079). `release/plugins-4.50.0-p3` ships many modules, and its name has none of
+    their versions. So both checks read its `pom.xml` files: from the cut on, a module with a final version there
+    (no `-SNAPSHOT`) has its `RELEASE.txt` section of that version frozen, and main may take the module's next version.
 - **The JPF descriptor follows.** The core's plug-in descriptor (`unbbayes.util.extension.core`) takes
   the Maven version from that release on. Today it's set by hand, and plug-ins import versions from
   4.11.4 to 4.22.19.

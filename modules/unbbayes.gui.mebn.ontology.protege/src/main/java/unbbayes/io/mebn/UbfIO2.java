@@ -8,7 +8,6 @@ import java.io.FileReader;
 import java.io.IOException;
 import java.io.PrintStream;
 import java.io.StreamTokenizer;
-import java.net.URI;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -22,6 +21,8 @@ import org.semanticweb.owlapi.model.IRI;
 
 import unbbayes.io.exception.LoadException;
 import unbbayes.io.mebn.exceptions.IOMebnException;
+import unbbayes.io.mebn.owlapi.FormulaCheck;
+import unbbayes.io.mebn.owlapi.KeepOldFile;
 import unbbayes.io.mebn.owlapi.OWLAPICompatiblePROWLIO;
 import unbbayes.io.mebn.protege.Protege41CompatiblePROWL2IO;
 import unbbayes.prs.Graph;
@@ -211,8 +212,8 @@ public class UbfIO2 extends UbfIO {
 			throw e;
 		}
 		
-		// Make owl file path relative to ubf file path
-		owlFilePath = file.getParentFile().getCanonicalPath().concat("/" + owlFilePath);
+		// Make owl file path relative to ubf file path (absolute first: a file name with no folder has no parent, #3055)
+		owlFilePath = file.getAbsoluteFile().getParentFile().getCanonicalPath().concat("/" + owlFilePath);
 		
 		
 		Debug.println("Opening .owl file: " + owlFilePath);
@@ -842,17 +843,29 @@ public class UbfIO2 extends UbfIO {
 			String name = file.getPath() + "."+SUPPORTED_EXTENSIONS[0];
 			file = new File(name);
 		}
-		
-		// Placeholder for Variable type names
-		String varType = null;
+		FormulaCheck.check(mebn); // it says what the user can repair
 		
 		// Create .owl placeholder
 		String noExtensionFileName = file.getPath().substring(0,file.getPath().lastIndexOf(this.getUBFFileExtension()));
 		File prowlFile = new File(noExtensionFileName + this.getProwlFileExtension());
 		
-		// create output stream for .ubf files
-		PrintStream out = new PrintStream(new FileOutputStream(file));
-		
+		// if any of this fails, both old files are as they were, and the .ubf comes last (#3242)
+		final File ubfFile = file;
+		KeepOldFile.restoreIfFails(prowlFile, () -> {
+			saveProwl(prowlFile, mebn);
+			KeepOldFile.write(ubfFile, written -> {
+				try (PrintStream out = new PrintStream(new FileOutputStream(written))) {
+					writeUbf(out, prowlFile.getName(), mebn);
+					if (out.checkError()) { // a PrintStream doesn't throw, for example when the disk is full
+						throw new IOException(ubfFile + " : the file could not be written completely");
+					}
+				}
+			});
+		});
+	}
+
+	/** Writes the .owl file. */
+	private void saveProwl(File prowlFile, MultiEntityBayesianNetwork mebn) throws IOException {
 		// save .owl
 		try {
 			this.getProwlIO().saveMebn(prowlFile,mebn);
@@ -860,15 +873,10 @@ public class UbfIO2 extends UbfIO {
 			e.printStackTrace();
 			throw new IOException(e.getLocalizedMessage() + " : " + this.resource.getString("UnknownPrOWLError"));
 		}
-		
-		
-		// Extract relative prowlFile URI
-		//File root = new File("root");
-		//URI relativeURI = root.getCanonicalFile().getParentFile().toURI();
-		URI relativeURI = file.getCanonicalFile().getParentFile().toURI();
-		relativeURI = relativeURI.relativize(prowlFile.getCanonicalFile().toURI());
-		
-		
+	}
+
+	/** Writes what the .ubf file has: the name of its .owl file, which is beside it, and where each node is drawn. */
+	private void writeUbf(PrintStream out, String prowlFileName, MultiEntityBayesianNetwork mebn) {
 		// Save .ubf header
 		out.println(this.getToken("CommentInitiator") + resource.getString("UBFFileHeader"));
 		out.println(this.getToken("VersionDeclarator") 
@@ -876,7 +884,7 @@ public class UbfIO2 extends UbfIO {
 		out.println(this.getToken("PrOwlFileDeclarator")				  
 				  + this.getToken("AttributionSeparator") 
 				  + this.getToken("Quote")
-				  + relativeURI.getPath()
+				  + prowlFileName
 				  + this.getToken("Quote") );
 		
 		// Save Mtheory declarations
@@ -1069,9 +1077,6 @@ public class UbfIO2 extends UbfIO {
 				out.println(instances);
 			}
 		}
-		
-		// make sure we dispose the stream, or else we may not be able to delete it later.
-		out.close();
 	}
 
 	/**
