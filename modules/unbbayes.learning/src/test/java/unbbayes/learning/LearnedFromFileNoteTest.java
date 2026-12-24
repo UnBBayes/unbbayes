@@ -11,17 +11,23 @@ import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.UUID;
 
 import org.json.JSONObject;
+import org.junit.Assume;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 
+import unbbayes.io.BaseIO;
+import unbbayes.io.NetIO;
+import unbbayes.io.XMLBIFIO;
 import unbbayes.learning.io.CsvDataSet;
 import unbbayes.learning.virtualevidence.CSVLikelihoodEvidenceParameterLearning;
 import unbbayes.prs.Edge;
+import unbbayes.prs.Graph;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.ProbabilisticNode;
@@ -89,6 +95,75 @@ public class LearnedFromFileNoteTest {
 			LearnedFromFileNote.write(net, Collections.singletonList("B"));
 			assertEquals(old, net.getProperty(LearnedFromFileNote.PROPERTY));
 		}
+	}
+
+	/**
+	 * Core reads the note with a class of its own (#3408), and both must agree on which notes can be read. If only Core
+	 * could read one, a second file would add no columns and no new id here, and a yes for the first file would cover it.
+	 */
+	@Test
+	public void coreAndLearningReadTheSameNotes() throws Exception {
+		assumeCoreKeepsTheNote();
+		String[] texts = { "{\"version\": 1, \"columns\": [\"A\", \"n\u00e3o\"], \"id\": \"x\"}",
+				"{\"id\": \"x\", \"new\": true, \"columns\": [\"A\", \"A\"], \"version\": 1}",
+				"{\"version\": 1.0, \"columns\": [\"A\"], \"id\": \"x\"}", "{\"version\": 1.5, \"columns\": [\"A\"], \"id\": \"x\"}",
+				"{\"version\": 2, \"columns\": [\"A\"], \"id\": \"x\"}", "{\"version\": \"1\", \"columns\": [\"A\"], \"id\": \"x\"}",
+				"{\"columns\": [\"A\"], \"id\": \"x\"}", "{\"version\": 1, \"id\": \"x\"}", "{\"version\": 1, \"columns\": [\"A\"]}",
+				"{\"version\": 1, \"columns\": [], \"id\": \"x\"}", "{\"version\": 1, \"columns\": [\"A\", null], \"id\": \"x\"}",
+				"{\"version\": 1, \"columns\": [\"A\"], \"id\": \"\"}", "{\"version\": 1, \"columns\": [\"A\"], \"id\": 7}",
+				"{\"version\": 1, \"columns\": [\"A\"], \"id\": \"x\"} more", "not JSON", "" };
+		int readable = 0;
+		for (String text : texts) {
+			ProbabilisticNetwork net = new ProbabilisticNetwork("net");
+			net.addProperty(LearnedFromFileNote.PROPERTY, text);
+			List<Object> expected = new ArrayList<Object>((List<?>) core(net, "getColumns"));
+			Object coreReadsIt = core(net, "isReadable");
+			LearnedFromFileNote.write(net, Collections.singletonList("B"));
+			boolean read = !text.equals(net.getProperty(LearnedFromFileNote.PROPERTY));
+			assertEquals(text, coreReadsIt, read);
+			if (read) {
+				expected.add("B");
+				assertEquals(text, new ArrayList<Object>(new LinkedHashSet<Object>(expected)), core(net, "getColumns"));
+				readable++;
+			}
+		}
+		assertEquals(3, readable);
+	}
+
+	/** A name with a comma, quotes, a backslash, a letter outside ASCII and what ends a comment in XML. */
+	@Test
+	public void theNoteIsThereAfterSavingAndOpening() throws Exception {
+		assumeCoreKeepsTheNote();
+		ProbabilisticNetwork net = new ProbabilisticNetwork("net");
+		net.addNode(node("Kind", "a", "b"));
+		((ProbabilisticNode) net.getNode("Kind")).getProbabilityFunction().setValue(0, 0.5f);
+		((ProbabilisticNode) net.getNode("Kind")).getProbabilityFunction().setValue(1, 0.5f);
+		List<String> columns = Arrays.asList("Idade, anos", "Diz \"n\u00e3o\"", "a\\b", "c --> d", "% e");
+		LearnedFromFileNote.write(net, columns);
+		assertSavedAndOpened(net, columns, folder.getRoot());
+	}
+
+	/** On the core that a release is built with, the class isn't there yet (pom.xml); everywhere else it must be. */
+	static void assumeCoreKeepsTheNote() {
+		Assume.assumeFalse("the released core doesn't save the note",
+				"false".equals(System.getProperty("unbbayes.core.expectLearnedFromFile")));
+	}
+
+	/** Saves the network in Core's two main formats and opens it: Core reads the same columns and the same id. */
+	static void assertSavedAndOpened(ProbabilisticNetwork net, List<String> columns, File folder) throws Exception {
+		for (Object[] format : new Object[][] { { "learned.net", new NetIO() }, { "learned.xml", new XMLBIFIO() } }) {
+			File file = new File(folder, (String) format[0]);
+			((BaseIO) format[1]).save(file, net);
+			ProbabilisticNetwork opened = (ProbabilisticNetwork) ((BaseIO) format[1]).load(file);
+			assertEquals(file.getName(), columns, core(opened, "getColumns"));
+			assertEquals(file.getName(), note(net).getString("id"), core(opened, "getId"));
+		}
+	}
+
+	/** Asks unbbayes.prs.LearnedFromFile by name, so that this compiles with the released core. */
+	private static Object core(ProbabilisticNetwork net, String question) throws Exception {
+		Class<?> type = Class.forName("unbbayes.prs.LearnedFromFile");
+		return type.getMethod(question).invoke(type.getMethod("of", Graph.class).invoke(null, net));
 	}
 
 	@Test
