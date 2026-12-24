@@ -25,8 +25,9 @@ for round in 1 2 3; do
       echo "Base images from $prefix"
       exit 0
     fi
-    # buildx's last ERROR line says what stopped it; a failed RUN names its command there, which may hold any text
-    reason=$(grep '^ERROR: ' "$log" | tail -n 1 || true)
+    # "failed to solve" says what stopped it: other ERROR lines come from writing the cache, also in a build that succeeds. A
+    # failed RUN names its command there, which may hold any text
+    reason=$(grep '^ERROR: .*failed to solve: ' "$log" | tail -n 1 || true)
     if grep -q 'failed to solve: process "' <<< "$reason" \
         || ! grep -qE 'failed to (resolve source metadata|do request|authorize|copy: )|toomanyrequests' <<< "$reason"; then
       echo "::error::the build itself failed, not a registry: no other registry is tried" >&2

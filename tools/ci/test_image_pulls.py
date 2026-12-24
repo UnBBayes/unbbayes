@@ -133,7 +133,8 @@ answer=$(cat "$D/answer$(grep -c '^docker ' "$D/log")")
         self.assertTrue(build.endswith("--platform linux/amd64,linux/arm64 ."), build)
 
     def test_a_refusal_moves_on_to_the_next_registry(self):
-        for refusal in (self.REFUSED, self.LAYER):
+        noise = "\nERROR: (*service).Write failed: rpc error: code = Unavailable desc = ingest ref is locked: unavailable"
+        for refusal in (self.REFUSED, self.LAYER, self.REFUSED + noise):
             r, registries, sleeps, _ = self.build([refusal, ""])
             self.assertEqual((0, [self.ECR, self.GOOGLE], []), (r.returncode, registries, sleeps))
 
