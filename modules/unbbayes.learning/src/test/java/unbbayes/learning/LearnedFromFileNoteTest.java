@@ -3,6 +3,8 @@ package unbbayes.learning;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
 
 import java.io.ByteArrayInputStream;
 import java.io.File;
@@ -26,6 +28,7 @@ import unbbayes.io.NetIO;
 import unbbayes.io.XMLBIFIO;
 import unbbayes.learning.io.CsvDataSet;
 import unbbayes.learning.virtualevidence.CSVLikelihoodEvidenceParameterLearning;
+import unbbayes.learning.virtualevidence.CSVLikelihoodEvidenceTesting;
 import unbbayes.prs.Edge;
 import unbbayes.prs.Graph;
 import unbbayes.prs.Node;
@@ -200,6 +203,63 @@ public class LearnedFromFileNoteTest {
 	/** Virtual Evidence Learning fills the tables of a network that the user has. */
 	@Test
 	public void fillingTheTablesWritesTheNote() throws Exception {
+		ProbabilisticNetwork net = kindWithTwoClues();
+		// the reader ignores the case of the header, and sorts its names
+		String data = "kind,Clue,Alarm\na,0.9,0.2\nb,0.1,0.7\n";
+		CSVLikelihoodEvidenceParameterLearning
+				.getInstance(net, new ByteArrayInputStream(data.getBytes(StandardCharsets.UTF_8))).run();
+		assertEquals(Arrays.<Object>asList("kind", "Clue", "Alarm"), columns(net));
+		assertEquals(3, net.getNodeCount());
+	}
+
+	/** The rows before the one that fails are in the tables already, so the network needs the note. */
+	@Test
+	public void aRunThatStopsHalfwayWritesTheNote() throws Exception {
+		ProbabilisticNetwork net = kindWithTwoClues();
+		stops(net, "Kind,Clue,Alarm\nzzz,0.9,0.2\na,0.1,0.7\n");
+		assertEquals("no table changed yet", 0.5f, ((ProbabilisticNode) net.getNode("Clue")).getProbabilityFunction().getValue(0), 0);
+		assertNull(net.getProperty(LearnedFromFileNote.PROPERTY));
+
+		stops(net, "Kind,Clue,Alarm\na,0.1,0.2\nzzz,0.9,0.7\n");
+		assertTrue(((ProbabilisticNode) net.getNode("Clue")).getProbabilityFunction().getValue(0) > 0.6f);
+		assertEquals(Arrays.<Object>asList("Kind", "Clue", "Alarm"), columns(net));
+	}
+
+	private static void stops(ProbabilisticNetwork net, String data) {
+		try {
+			CSVLikelihoodEvidenceParameterLearning
+					.getInstance(net, new ByteArrayInputStream(data.getBytes(StandardCharsets.UTF_8))).run();
+			fail("zzz is no state");
+		} catch (IllegalArgumentException e) {
+			assertTrue(e.getMessage(), e.getMessage().contains("zzz"));
+		}
+	}
+
+	/** It uses the code that learns, but learns nothing: the network has the note it had, or none. */
+	@Test
+	public void testingANetworkWritesNoNote() throws Exception {
+		for (String before : new String[] { null, "{\"version\":1,\"columns\":[\"Kind\"],\"id\":\"x\"}" }) {
+			ProbabilisticNetwork net = kindWithTwoClues();
+			if (before != null) {
+				net.addProperty(LearnedFromFileNote.PROPERTY, before);
+			}
+			int[] saved = new int[1];
+			CSVLikelihoodEvidenceTesting testing = new CSVLikelihoodEvidenceTesting() {
+				@Override
+				public void saveEvidence(File file, Graph graph) {
+					saved[0]++; // the class itself can't write its result file
+				}
+			};
+			testing.setNet(net);
+			testing.setData(new ByteArrayInputStream("Kind,Clue,Alarm\na,0.9,0.2\nb,0.1,0.7\n".getBytes(StandardCharsets.UTF_8)));
+			testing.run();
+			assertEquals(2, saved[0]);
+			assertEquals(before, net.getProperty(LearnedFromFileNote.PROPERTY));
+		}
+	}
+
+	/** Every table is 0.5 everywhere. */
+	private static ProbabilisticNetwork kindWithTwoClues() throws Exception {
 		ProbabilisticNetwork net = new ProbabilisticNetwork("net");
 		ProbabilisticNode kind = node("Kind", "a", "b"), clue = node("Clue", "false", "true"),
 				other = node("Alarm", "false", "true");
@@ -213,12 +273,7 @@ public class LearnedFromFileNoteTest {
 				node.getProbabilityFunction().setValue(i, 0.5f);
 			}
 		}
-		// the reader ignores the case of the header, and sorts its names
-		String data = "kind,Clue,Alarm\na,0.9,0.2\nb,0.1,0.7\n";
-		CSVLikelihoodEvidenceParameterLearning
-				.getInstance(net, new ByteArrayInputStream(data.getBytes(StandardCharsets.UTF_8))).run();
-		assertEquals(Arrays.<Object>asList("kind", "Clue", "Alarm"), columns(net));
-		assertEquals(3, net.getNodeCount());
+		return net;
 	}
 
 	private static ProbabilisticNode node(String name, String... states) {
