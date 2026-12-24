@@ -159,7 +159,8 @@ To ask about one row of your own tables you need no findings file: `mebn-learnin
 See [ask.md](ask.md).
 
 `posteriors.json` has one record per `--node`/`--entity` pair: the node, the entity, `states`, `probabilities`, `built` and
-`warnings`. A query whose network UnBBayes cannot build has `built: false` and the reason; it is not an error.
+`warnings`. A query whose network UnBBayes cannot build has `built: false`, the reason, and a `code`:
+`TOO_LARGE` when the network doesn't fit, else `NOT_BUILT`. It is not an error.
 Findings that have probability zero under the model are an error: there is no posterior, so `query` names the findings, writes no file and
 exits 1. Findings that are only very improbable, even too improbable for UnBBayes' single-precision tables, are answered in double
 precision, and `warnings` says so (#2712). If that pass can't run, the query fails with exit 1,
