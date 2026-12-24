@@ -45,11 +45,11 @@ functions. It is freed with the model now.
 changes.xml: MEBN models free what their tables used to find user-defined functions.
 ==== release-notes/unbbayes.prs.mebn/3068.feature.md
 Closing a MEBN model, or quitting UnBBayes, asks whether to save it when it has changes that aren't saved: its MFrags, nodes,
-tables and entities, and where the nodes are drawn. The classic editor asks too. Evidence, queries and generated networks
+tables and entities, and where the nodes are drawn. The classic editor asks. Evidence, queries and generated networks
 don't count, because they aren't in the model's file. Needs core 4.52.0 or later; older versions close without asking, as
 before.
 
-changes.xml: Closing a MEBN model or quitting asks whether to save its changes, in the classic editor too. Needs core 4.52.0
+changes.xml: Closing a MEBN model or quitting asks whether to save its changes, in the classic editor. Needs core 4.52.0
 or later.
 ==== release-notes/unbbayes.prs.mebn/3245.fix.md
 The MEBN editor asks before it deletes a node, a variable or an MFrag that the formula of a context node names. The

@@ -45,7 +45,7 @@
 		<dependency>
 			<groupId>org.unbbayes</groupId>
 			<artifactId>unbbayes.prs.mebn</artifactId>
-			<version>1.24.0-SNAPSHOT</version>
+			<version>1.24.0</version>
 			<scope>provided</scope>
 		</dependency>
 		<!-- the reactor's core: the shared controls (EditorColumns, TextTabs, ...) are newer than the released core MEBN is built on -->
