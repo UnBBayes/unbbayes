@@ -121,6 +121,21 @@ em linhas extras.
 Se o UnBBayes não conseguir ler uma distribuição, por exemplo a de uma versão mais nova, o arquivo abre assim mesmo. O nó fica com os
 estados e a tabela do arquivo, e um aviso diz isso. Se você salvar o arquivo depois disso, a distribuição se perde.
 
+## Quais algoritmos calculam um número
+
+**Só *Árvore de Junção* calcula.** É o que o UnBBayes usa quando você não escolheu outro. Os outros tomariam os passos de um número por
+estados comuns, e por isso recusam qualquer rede com uma tabela que vem de uma distribuição. Isso inclui os algoritmos dos plug-ins, como
+*Máximo a Posteriori*, *Ponderação pela verossimilhança* e *Gibbs*. Nada muda na sua rede, e a mensagem diz o algoritmo e um nó:
+
+> "Máximo a Posteriori" não consegue calcular esta rede, porque a tabela de Temperatura vem de uma distribuição. Só "Árvore de Junção"
+> consegue fazer isso.
+>
+> Abra Opções Globais (a engrenagem na barra de ferramentas), escolha "Árvore de Junção" em Algoritmo de Inferência e clique em
+> Confirmar. Depois compile a rede de novo.
+
+Um programa que chama ele mesmo o `run()` de um algoritmo não recebe essa mensagem. Ele pode perguntar antes com
+`DistributionRefusedException.check(network, algorithm)`.
+
 ## O que não é possível
 
 O UnBBayes recusa estes casos com uma mensagem, em inglês, e não muda nada:
