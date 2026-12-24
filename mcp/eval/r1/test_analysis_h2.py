@@ -98,6 +98,46 @@ class H2(unittest.TestCase):
         with self.assertRaises(results.ResultError):
             analysis_h2.h2([l for l in lines if l["arm"] == "mcp"])
 
+    def test_h2c_shows_a_smaller_loss_and_not_an_equal_one(self):
+        def falls(q, easy, hard):
+            return easy if q["width"] <= 4 else hard if q["width"] >= 8 else (easy + hard) / 2
+        apart = analysis_h2.h2(made_up(lambda arm, q: 0.95 if arm == "mcp" else falls(q, 0.7, 0.2)))
+        self.assertTrue(apart["h2c"])
+        self.assertGreater(apart["h2c_difference"], 0.3)
+        self.assertGreater(apart["accuracy"]["no-tools"]["easy"], apart["accuracy"]["no-tools"]["hard"])
+        same = analysis_h2.h2(made_up(lambda arm, q: falls(q, 0.8, 0.5)))
+        self.assertFalse(same["h2c"])
+        self.assertLess(same["h2c_ci90"][0], same["h2c_difference"])
+
+    def test_h2c_never_stands_in_for_the_equivalence_test(self):
+        # mcp drops too, but less than no-tools: H2c is shown, H2 does not hold
+        r = analysis_h2.report(made_up(lambda arm, q: (0.97 if q["width"] < 8 else 0.85) if arm == "mcp"
+                                       else (0.8 if q["width"] < 8 else 0.1)))
+        self.assertEqual(r["verdict"]["h2c"], "shown")
+        self.assertEqual(r["verdict"]["mcp_equivalent"], "not shown")
+        self.assertFalse(r["h2_holds"])
+        self.assertIn("prior with a standard deviation of 5", r["versions"])
+
+    def test_h2_holds_by_the_main_result_and_the_networks_that_fit(self):
+        lines = made_up(lambda arm, q: 1.0 if arm == "mcp" else expit(3 - 2 * math.log(q["width"])))
+        r = analysis_h2.report(lines)
+        self.assertTrue(r["h2_holds"])
+        self.assertFalse(r["ceiling"])
+        # every network with a hard question did not fit: the claim cannot be made on the rest
+        wide = {l["network"] for l in lines if l["query_width"] >= 8}
+        for l in lines:
+            if l["arm"] == "no-tools" and l["network"] in wide:
+                l.update(correct=False, failure="context")
+        with self.assertRaises(results.ResultError):
+            analysis_h2.report(lines)
+
+    def test_a_ceiling_is_for_frontier_models(self):
+        perfect = made_up(lambda arm, q: 1.0, tier="frontier")
+        r = analysis_h2.report(perfect)
+        self.assertTrue(r["ceiling"])
+        self.assertFalse(r["h2_holds"])
+        self.assertFalse(analysis_h2.report([dict(l, tier="mid-open") for l in perfect])["ceiling"])
+
     def test_a_drop_that_the_findings_explain_is_reported_so(self):
         # accuracy goes by the findings alone; the wide questions have more of them
         lines = made_up(lambda arm, q: 1.0 if arm == "mcp" else expit(4 - 1.6 * q["findings"]), seed=3)

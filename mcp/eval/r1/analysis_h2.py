@@ -8,12 +8,18 @@ One logistic mixed model per model under test (tiers are never pooled), on the T
 - `no-tools`: its slope is negative (one-sided Wald test).
 - `mcp`: accuracy on the hard questions (width 8 or more) minus accuracy on the easy ones (4 or less), as the model
   predicts it for those questions; its 90% CI must lie inside +-5 points (the same as two one-sided tests).
+- H2c, added on 2026-12-24 before any model run: `mcp` loses less accuracy, in points, from easy to hard questions than
+  `no-tools` does (one-sided, from the same fit). It never stands in for the equivalence test: H2 holds only if the two
+  tests above are passed. It can be slightly too lenient, up to about 8% instead of 5%.
+
+A test that is not passed is reported as "not shown", with its difference and interval: never as "no difference" or "a drop".
 
 Two choices make this usable when an arm gets (almost) everything right, where plain maximum likelihood has no finite
 slope and an interval of width zero:
 - a weak normal prior on the coefficients (PRIOR_SD on the log-odds scale; the intercept has INTERCEPT_SD);
 - a question asked several times counts as ONE observation, the share of its runs that were right. Repeats of the same
   question are no new questions, and counting them as such would narrow the interval for nothing.
+The Research lead confirmed both on #2853; the report repeats the result with the wider prior WIDER_PRIOR_SD.
 
 The model is fitted by the Laplace approximation, as lme4's glmer does; the intervals hold the two random-effect
 variances at their estimates, as lme4's do. Needs numpy and scipy, which pgmpy (requirements-r1.txt) brings along.
@@ -27,6 +33,7 @@ from scipy import optimize, special, stats
 import results
 
 PRIOR_SD = 2.5
+WIDER_PRIOR_SD = 5.0
 INTERCEPT_SD = 10.0
 MARGIN = 0.05
 ALPHA = 0.05
@@ -107,13 +114,17 @@ def _mean_accuracy(rows, model):
     return float(np.mean(mu @ _WEIGHTS)), ((mu * (1 - mu)) @ _WEIGHTS) @ rows / len(rows)
 
 
-def difference(hard_rows, easy_rows, model, level=1 - 2 * ALPHA):
-    """(hard minus easy accuracy, low, high), with a delta-method interval."""
-    hard, gh = _mean_accuracy(hard_rows, model)
-    easy, ge = _mean_accuracy(easy_rows, model)
-    g = gh - ge
-    half = stats.norm.ppf(0.5 + level / 2) * math.sqrt(float(g @ model.cov @ g))
-    return hard - easy, hard - easy - half, hard - easy + half
+def _hard_minus_easy(rows, model):
+    """(hard minus easy accuracy, its gradient in beta); `rows` is {"hard": design rows, "easy": design rows}."""
+    hard, gh = _mean_accuracy(rows["hard"], model)
+    easy, ge = _mean_accuracy(rows["easy"], model)
+    return hard - easy, gh - ge
+
+
+def _interval(value, gradient, model, level=1 - 2 * ALPHA):
+    """(value, low, high), by the delta method. The 90% interval belongs to one-sided tests at 5%."""
+    half = stats.norm.ppf(0.5 + level / 2) * math.sqrt(float(gradient @ model.cov @ gradient))
+    return value, value - half, value + half
 
 
 # ---------------------------------------------------------------- from result lines
@@ -150,9 +161,11 @@ def _covariates(obs):
     return out
 
 
-def h2(lines, adjusted=False, excluded_as_wrong=False):
+def h2(lines, adjusted=False, excluded_as_wrong=False, prior_sd=PRIOR_SD):
     """H2 for one model. `adjusted` adds the number of findings and the length of the prompt. Returns the slope of every arm
-    with its one-sided p for "falls", and for `mcp` the predicted difference, its 90% CI and whether it is within MARGIN."""
+    with its one-sided p for "falls"; for `mcp` the predicted difference, its 90% CI and whether it is within MARGIN; and for
+    H2c how many points less `mcp` loses than `no-tools`. `accuracy` has the predicted levels of both arms: a model that is
+    already bad on easy questions has little left to lose, and the report says so next to H2c."""
     obs = observations(lines, excluded_as_wrong)
     arms = sorted({arm for arm, _ in obs}, key=lambda a: (a != "no-tools", a))
     missing = {"no-tools", "mcp"} - set(arms)
@@ -173,7 +186,7 @@ def h2(lines, adjusted=False, excluded_as_wrong=False):
         spread = extra.std(axis=0)
         X = np.column_stack([X, (extra - extra.mean(axis=0)) / np.where(spread > 0, spread, 1.0)])
         names += ["findings", "log prompt length"]
-    model = fit([obs[k]["share"] for k in keys], X, [[l["network"] for l in line], [k[1] for k in keys]], names)
+    model = fit([obs[k]["share"] for k in keys], X, [[l["network"] for l in line], [k[1] for k in keys]], names, prior_sd)
 
     slopes = {}
     for a in arms:
@@ -181,18 +194,25 @@ def h2(lines, adjusted=False, excluded_as_wrong=False):
         se = math.sqrt(model.cov[i, i])
         slopes[a] = {"slope": float(model.beta[i]), "se": se, "p_falls": float(stats.norm.cdf(model.beta[i] / se))}
     level = [results.width_level(l) for l in line]
-    rows = {}
-    for want in ("hard", "easy"):
-        rows[want] = X[[k[0] == "mcp" and v == want for k, v in zip(keys, level)]].copy()
-        if not len(rows[want]):
-            raise results.ResultError("no %s question for mcp" % want)
-        if adjusted:
-            rows[want][:, -2:] = 0.0                    # at the average findings and length, so only the width differs
-    d, low, high = difference(rows["hard"], rows["easy"], model)
+    rows = {"mcp": {}, "no-tools": {}}
+    for arm in rows:
+        for want in ("hard", "easy"):
+            design = X[[k[0] == arm and v == want for k, v in zip(keys, level)]].copy()
+            if not len(design):
+                raise results.ResultError("no %s question for %s" % (want, arm))
+            if adjusted:
+                design[:, -2:] = 0.0                # at the average findings and length, so only the width differs
+            rows[arm][want] = design
+    drop, gradient = _hard_minus_easy(rows["mcp"], model)
+    other_drop, other_gradient = _hard_minus_easy(rows["no-tools"], model)
+    d, low, high = _interval(drop, gradient, model)
+    c, c_low, c_high = _interval(drop - other_drop, gradient - other_gradient, model)
     return {"n": len(keys), "slopes": slopes, "network_sd": float(model.sd[0]), "query_sd": float(model.sd[1]),
+            "accuracy": {arm: {want: _mean_accuracy(rows[arm][want], model)[0] for want in rows[arm]} for arm in rows},
             "no_tools_falls": slopes["no-tools"]["p_falls"] < ALPHA,
             "mcp_difference": d, "mcp_ci90": (low, high), "mcp_equivalent": low > -MARGIN and high < MARGIN,
-            "mcp_questions": {want: len(rows[want]) for want in rows}}
+            "h2c_difference": c, "h2c_ci90": (c_low, c_high), "h2c": c_low > 0,
+            "mcp_questions": {want: len(rows["mcp"][want]) for want in rows["mcp"]}}
 
 
 def by_treewidth(lines):
@@ -203,16 +223,34 @@ def by_treewidth(lines):
     return {k: [len(v), sum(v) / len(v)] for k, v in sorted(cells.items())}
 
 
+MAIN, FIT = "main", "networks that fit no-tools"
+CEILING = 0.95
+
+
+def ceiling(cells):
+    """Whether `no-tools` is right at least 95% of the time at every treewidth: then H2 fails for a frontier model, and the
+    paper reports a ceiling (section 2). `cells` comes from by_treewidth."""
+    levels = [share for (arm, _), (_, share) in cells.items() if arm == "no-tools"]
+    return bool(levels) and min(levels) >= CEILING
+
+
 def report(lines):
-    """Everything the preregistration asks of H2 for one model: the main result, the same with each check, and whether each
-    half of H2 holds everywhere. A half that holds in the main result only is reported as such."""
-    versions = {"main": h2(lines), "findings and prompt length added": h2(lines, adjusted=True),
+    """Everything the preregistration asks of H2 for one model: the main result, the same with each check and with the wider
+    prior, and what each of the three tests shows. A test passed in the main result but not in a check names the check.
+    `h2_holds` needs the two registered parts, in the main result and on the networks that fit (section 7 and its log claim
+    H2 only then), and no ceiling for a frontier model. The other checks are reported beside it, and so is H2c."""
+    versions = {MAIN: h2(lines), FIT: h2(results.on_networks_that_fit(lines)),
+                "findings and prompt length added": h2(lines, adjusted=True),
                 "networks of 50 and 100 nodes": h2([l for l in lines if l.get("nodes", 0) >= 50]),
-                "networks that fit no-tools": h2(results.on_networks_that_fit(lines)),
-                "excluded runs as wrong": h2(lines, excluded_as_wrong=True)}
+                "excluded runs as wrong": h2(lines, excluded_as_wrong=True),
+                "prior with a standard deviation of 5": h2(lines, prior_sd=WIDER_PRIOR_SD)}
     verdict = {}
-    for half in ("no_tools_falls", "mcp_equivalent"):
-        holds = [name for name, v in versions.items() if v[half]]
-        verdict[half] = ("not shown" if "main" not in holds else "holds" if len(holds) == len(versions)
-                         else "holds only without: " + ", ".join(n for n in versions if n not in holds))
-    return {"versions": versions, "verdict": verdict, "by_treewidth": by_treewidth(lines)}
+    for test in ("no_tools_falls", "mcp_equivalent", "h2c"):
+        failed = [name for name, v in versions.items() if not v[test]]
+        verdict[test] = ("shown" if not failed else "not shown" if MAIN in failed
+                         else "shown in the main result, not shown with: " + ", ".join(failed))
+    cells = by_treewidth(lines)
+    at_ceiling = lines[0]["tier"] == "frontier" and ceiling(cells)
+    return {"versions": versions, "verdict": verdict, "by_treewidth": cells, "ceiling": at_ceiling,
+            "h2_holds": not at_ceiling and all(versions[v][test] for v in (MAIN, FIT)
+                                               for test in ("no_tools_falls", "mcp_equivalent"))}
