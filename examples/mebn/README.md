@@ -33,12 +33,21 @@ With a situation file, these models used to fail with PowerLoom's "Can't evaluat
 become a PowerLoom concept, and a node with none gives an empty set. The headless API now reports the nodes before
 PowerLoom is reached (#2480).
 
-### Models with a fault in a table
+### Models with a script that does not compile
 
-- `CGU/versao 2/Licitacao05.ubf`: one row of the `SocioLaranja` table reads `true = 0.20, false = 0.30`, which sums to
-  0.5, so the questions on `SocioLaranja` fail with "The probability distribution is invalid (the sum must be 1)". The
-  other questions answer once a query gives it a person. The model has no person (`Pessoa`) of its own, so without one
-  every question fails ("no possible states"); its golden case pins that error.
+A question on one of these nodes, or on a node that needs it, fails. We don't know which probabilities the authors meant, so the scripts
+stay as they are. A test compiles every script of the models that the golden tests load, and names these exceptions
+(`ShippedScriptsTest`, [#3149](https://github.com/UnBBayes/unbbayes/issues/3149)).
+
+| Model | Node | What is wrong |
+|---|---|---|
+| `WineAndPizza/WineAndPizza.ubf` | `WineSugar` | the placeholder `formula` stands for three probabilities |
+| `WineAndPizza/WineAndPizza_Recursion.ubf` | `WineType`, `OriginCountry` | the `if` has no final `else` |
+
+### A model with no person
+
+- `CGU/versao 2/Licitacao05.ubf` has no person (`Pessoa`) of its own, so every question fails ("no possible states") until a query gives
+  it one. Its golden case pins that error.
 
 ### Situation files the engine cannot answer yet
 

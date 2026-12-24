@@ -110,6 +110,10 @@ issue #525). Phase 1, the service, is tracked in #715.
     `POST /api/v1/networks/{id}/claim` with `X-Owner-Token` makes an older network, or one made over MCP, the signed-in
     caller's own: its link then stops working for everyone else, and editors they have open are closed.
 
+    Set `unbbayes.web.auth.legacy-grace-end` when you turn sign-in on: until then `legacy` networks open by their link, and
+    REST answers about them carry `Deprecation` and `Sunset`. Afterwards only the owner token's holder can read and claim one,
+    and unclaimed ones are deleted (#1349, `docs/developer/web-limits.md`, "Networks made before accounts").
+
     Turning sign-in `off` again opens none of these networks (#2968): with nobody signed in, a private one is `404
     unknown_network` for everyone but the operator's token, and no list shows it, until sign-in is on again. Never go back
     to a server version from before #2968 instead: it would open them all.
@@ -255,7 +259,9 @@ SPRING_DATASOURCE_USERNAME=unbbayes SPRING_DATASOURCE_PASSWORD=unbbayes \
 Set `SPRING_DATASOURCE_URL` for another database. A network loads from its latest snapshot and
 the ops after it; `unbbayes.web.snapshot-every` (default 100) sets how often snapshots are taken.
 
-The PostgreSQL tests use Testcontainers, so `mvn test` needs Docker.
+The PostgreSQL tests use Testcontainers, so `mvn test` needs Docker. In CI, the job fetches the image for them from a mirror
+first, and its last step fails if anything else came from Docker Hub. For a new image or tag in the tests, add it to the step
+*Fetch PostgreSQL for the tests* in `web.yml` and `web-release.yml`.
 
 CI builds `web/` in the Web workflow (`.github/workflows/web.yml`), only when a push or PR changes
 `web/`, the core's sources, the root `pom.xml` or the workflow itself. The `client` job there runs `npm ci`, the tests and the build of

@@ -80,6 +80,8 @@ jobs:
           python3 tools/checks/xml_wellformed.py || status=1
           # nothing uses Java's SecurityManager, which Java 24 removed (#1437)
           python3 tools/checks/security_manager.py || status=1
+          # every plug-in that ships says which core it needs, so Core 5.0 can refuse the 4.x ones (#3167)
+          python3 tools/checks/plugin_imports.py || status=1
           python3 -m unittest discover tools/checks || status=1
           python3 -m unittest discover -s tools/ci -p 'test_*.py' || status=1
           # the gallery's unit tests: catalogue, download records and pages (#1798); no network, no Java
@@ -147,6 +149,8 @@ jobs:
           git fetch --quiet --no-tags --depth=1 origin '+refs/heads/release/*:refs/remotes/origin/release/*' || true
           python3 tools/release/set_versions.py tools/release/versions.txt --check-frozen-pr --base HEAD^1 \
             --target "$TARGET" --repo "$GITHUB_REPOSITORY"
+          # the issues that the pull request's new release-note fragments name exist (#2797); GitHub out of reach only warns
+          python3 tools/release/fragments.py check --base HEAD^1 --repo "$GITHUB_REPOSITORY"
 
       # The Python package's lint, inside this required check (#2839). python.yml does not start in the merge queue and
       # none of its jobs is required, so a pull request with a failed `lint` merged (#2821) and main's Python run was

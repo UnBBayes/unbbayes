@@ -23,6 +23,7 @@ import javax.swing.JToolBar;
 import unbbayes.controller.IconController;
 import unbbayes.controller.mebn.MEBNController;
 import unbbayes.gui.mebn.auxiliary.MebnToolkit;
+import unbbayes.gui.mebn.auxiliary.NameRule;
 import unbbayes.prs.mebn.IResidentNode;
 import unbbayes.prs.mebn.MFrag;
 import unbbayes.prs.mebn.OrdinaryVariable;
@@ -86,7 +87,7 @@ public class ArgumentEditionPane2 extends JPanel{
   	private static ResourceBundle resource = unbbayes.util.ResourceController.newInstance().getBundle(
   			unbbayes.gui.mebn.resources.Resources.class.getName());
     
-    private final Pattern wordPattern = Pattern.compile("[a-zA-Z_0-9]*");
+    private final Pattern wordPattern = NameRule.PATTERN;
     private Matcher matcher;
     
 	/**
@@ -273,10 +274,7 @@ public class ArgumentEditionPane2 extends JPanel{
   	  									JOptionPane.ERROR_MESSAGE);
 							}
   						}  else {
-  							JOptionPane.showMessageDialog(null, 
-  									resource.getString("nameError"), 
-  									resource.getString("nameException"), 
-  									JOptionPane.ERROR_MESSAGE);
+  							NameRule.showError(null, name, resource);
   							
   							txtName.selectAll();
   						}

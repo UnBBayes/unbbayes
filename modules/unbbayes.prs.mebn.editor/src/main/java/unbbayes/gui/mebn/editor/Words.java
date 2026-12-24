@@ -1,0 +1,47 @@
+package unbbayes.gui.mebn.editor;
+
+import java.text.MessageFormat;
+import java.util.Locale;
+import java.util.ResourceBundle;
+
+import unbbayes.util.ResourceController;
+
+/** The editor's words in one language. Numbers are written as they are, without separators. */
+class Words {
+
+	private final ResourceBundle bundle;
+
+	/** The program's language. */
+	Words() {
+		this(ResourceController.newInstance().getDefaultLocale());
+	}
+
+	/** @param locale a language; tests and pictures choose their own */
+	Words(Locale locale) {
+		this(ResourceController.newInstance().getBundle(unbbayes.gui.mebn.editor.resources.Resources.class.getName(),
+				locale, Words.class.getClassLoader()));
+	}
+
+	private Words(ResourceBundle bundle) {
+		this.bundle = bundle;
+	}
+
+	String get(String key) {
+		return bundle.getString(key);
+	}
+
+	/** @return the words with {0}, {1}... filled in */
+	String get(String key, Object... values) {
+		Object[] shown = new Object[values.length];
+		for (int i = 0; i < values.length; i++) {
+			shown[i] = String.valueOf(values[i]);
+		}
+		// an apostrophe is a quote to MessageFormat
+		return new MessageFormat(get(key).replace("'", "''")).format(shown);
+	}
+
+	/** @return "1 MFrag" or "8 MFrags", from the keys <code>key + "One"</code> and <code>key + "Many"</code> */
+	String count(String key, int n) {
+		return n == 1 ? get(key + "One") : get(key + "Many", n);
+	}
+}

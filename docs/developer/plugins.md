@@ -116,7 +116,32 @@ tests.
    from its source folder (`UnBBayesMainDelegator`) and debug it.
 4. Pick the extension point from the table above, and read its comment in the core's `plugin.xml`.
 
+5. Say which core your plug-in needs, as below.
+
 Known JPF issues are on [Compatibility issue of OpenJDK and JPF](../wiki/compatibility-issue-of-openjdk-and-jpf.md).
+
+## Say which core your plug-in needs
+
+Import the core with a version and `match="compatible"`:
+
+```xml
+<requires>
+    <import plugin-id="unbbayes.util.extension.core" plugin-version="4.49.0" match="compatible"/>
+</requires>
+```
+
+This means version 4.49.0 or any later 4.x. UnBBayes 5.0 may change or remove what your plug-in calls, so it will not load
+a plug-in made for 4.x. It will name the plug-in and say that it needs a newer version.
+
+- **Which version to write:** the core you build and test with, or an older one that you have tested too. Don't write the
+  newest one by habit: people with an older 4.x could then not use your plug-in.
+- **Import the core even if you import another plug-in**, such as MEBN. That import says nothing about the core.
+- **Without a version, with `match="greater-or-equal"`, or without importing the core at all,** UnBBayes 4.x accepts the
+  plug-in on any later core. 5.0 will still refuse it, unless the version you write is a 5.x: no version, or no import of
+  the core, counts as 4.
+
+In this repository, `tools/checks/plugin_imports.py` checks every plug-in that ships. Those that don't follow the rule yet
+are listed in `tools/checks/allowlist.toml`. Each one changes with its next version.
 
 ## Examples for File > Open Example
 

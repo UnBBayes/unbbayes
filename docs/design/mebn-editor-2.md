@@ -48,7 +48,7 @@ main window around the editor (Core 5.0).
 | **Side bar**, left | Four text tabs: **Model, Variables, Entities, Evidence**, each with a filter and a list | 252 px, resizable; it grows to fit its tab names. Counts are plain muted text. |
 | **Tool bar**, above the canvas | **Select**, then **MFrag, Resident, Input, Context, Variable, Arc**, then **More nodes** with the plug-ins' types (MEBN itself brings one, *Identity*), then **Delete** | Each tool shows the shape it draws, and a word. The active tool has the accent outline and bold text. |
 | **Canvas** | One MFrag: its path, name and a one-line summary; the nodes; a legend; zoom and **Fit** | The legend hides when the canvas is less than 400 px high. |
-| **Inspector**, right | Everything about the selected element, with its **name at the top** | 284 px, resizable, closed with ✕, back on the next selection or with *View › Inspector*. |
+| **Inspector**, right | Everything about the selected element, with its **name at the top** | 284 px, resizable, closed with ✕, back on the next selection or with *View › Inspector*. Narrow windows differ, see below. |
 | **Status line** | The result of the last action | Success never opens a dialog. |
 
 **Inside UnBBayes.** The main menu and UnBBayes' own tool bar stay above this window. This page changes neither. *File ›
@@ -60,8 +60,15 @@ title bar of its own:
 ![After: the editor as a tab of the Core 5.0 window, with one observation added in Beliefs](../assets/design/mebn-editor-2/dark/17-in-the-app.png#only-dark)
 
 **Narrow windows.** When the tools no longer fit, their words go first and the shapes stay, with the word as tooltip and
-accessible name. *Delete* is the first to lose its word, as in the Portuguese window below, then the others together. This is measured, not a fixed width, because Portuguese words are longer. Below 1000 px the inspector
-opens over the canvas instead of beside it.
+accessible name. *Delete* is the first to lose its word, as in the Portuguese window below, then the others together. This is measured, not a fixed width, because Portuguese words are longer. Two parts then
+move behind a button, as in [Core 5.0](core-5.md):
+
+| Width | What changes |
+|---|---|
+| Below 1000 px | The inspector is closed. **Details**, right of the view switch, opens it over the canvas. A selection doesn't open it, because it would cover the canvas; while it is open, it follows the selection. |
+| Below 800 px | **List**, left of the view switch, does the same for the side bar. |
+
+**Enter** on a selected node also opens the inspector, with the focus in it. **Esc** closes what is over the canvas, and the focus goes back to where it was.
 
 ![The same window in Portuguese](../assets/design/mebn-editor-2/light-pt/01-model.png#only-light)
 ![The same window in Portuguese](../assets/design/mebn-editor-2/dark-pt/01-model.png#only-dark)
@@ -457,7 +464,7 @@ Piece 2 adds these to Core as new classes that nothing in 4.x uses, marked as no
 | **Text tabs** | Selected (bold, 3 px accent underline), other (muted), hover, focus ring; tabs that don't fit go to **⋯** | 8 px sides, 9 px above and below; 6 px sides when space is short |
 | **Tool with a shape and a word** | Active (accent line, selection fill, bold), idle, hover, focus ring, disabled (42% opacity), shape only | 7 px sides, 5 px above and below; 6 px from shape to word; 8 px corners |
 | **Inspector column** | Open, closed, over the canvas in narrow windows | 284 px, resizable; 14 px sides; title row with ✕ |
-| **Status line** | Text, text with a value on the right, warning count that opens a list | 12 px text; 5 px above, 6 below, 12 at the sides |
+| **Status line** | Text, text with a value on the right, warning count that opens a list | 12 px text; 5 px above, 6 below, 12 at the sides; a 1 px line in `divider()` above it |
 
 The neutral bars on the belief card are **not** here: they change what 4.x shows, so they belong to Core 5.0's design.
 
@@ -472,6 +479,8 @@ The neutral bars on the belief card are **not** here: they change what 4.x shows
 | Load evidence… · Save evidence… · Clear evidence… | Carregar evidências… · Salvar evidências… · Limpar evidências… |
 | Clear all evidence and entities? This can't be undone. | Limpar todas as evidências e entidades? Não dá para desfazer. |
 | Ask… · Ask a question · Ask · Cancel · Stop waiting · Ask again | Perguntar… · Fazer uma pergunta · Perguntar · Cancelar · Parar de esperar · Perguntar de novo |
+| Details · List | Detalhes · Lista |
+| No nodes or MFrags match "zzz" | Nenhum nó ou MFrag corresponde a "zzz" |
 | Added here · Clear what I added | Adicionadas aqui · Limpar o que adicionei |
 | 3 warnings while building this network · Show | 3 avisos ao construir esta rede · Mostrar |
 | You can look around and save. Editing resumes when the answer is ready. | Você pode navegar e salvar. A edição volta quando a resposta estiver pronta. |

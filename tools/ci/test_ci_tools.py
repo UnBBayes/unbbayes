@@ -51,7 +51,8 @@ class ShardTest(unittest.TestCase):
         self.assertEqual('!ProtegeGuiQueryPathTest', shard.test_filter('protege'))
         self.assertEqual('', shard.test_filter('rest'))
         module = 'unbbayes.gui.mebn.ontology.protege'
-        self.assertEqual([module], shard.shard_modules('protege-query', shard.all_modules()))
+        self.assertEqual([module], shard.shard_modules('protege', shard.all_modules()))
+        self.assertIn(module, shard.shard_modules('protege-query', shard.all_modules()))
         self.assertNotIn(module, shard.shard_modules('rest', shard.all_modules()))
 
     def test_a_split_shard_naming_a_missing_test_class_is_refused(self):
@@ -83,7 +84,7 @@ class ShardTest(unittest.TestCase):
         """#1575: MarkovEngine and unbbayes.prs.sbn/cli ran one after the other in one shard (the critical path)."""
         modules = shard.all_modules()
         self.assertEqual(['MarkovEngine'], shard.shard_modules('markov-sbn', modules))
-        self.assertEqual(['unbbayes.prs.sbn/cli'], shard.shard_modules('sbn-cli', modules))
+        self.assertIn('unbbayes.prs.sbn/cli', shard.shard_modules('sbn-cli', modules))
         self.assertNotIn('unbbayes.prs.sbn/cli', shard.shard_modules('rest', modules))
         self.assertNotIn('MarkovEngine', shard.shard_modules('rest', modules))
         self.assertEqual('', shard.test_filter('markov-sbn') + shard.test_filter('sbn-cli'))
@@ -122,7 +123,79 @@ class ShardTest(unittest.TestCase):
         yml = (HERE.parents[1] / '.github' / 'workflows' / 'build.yml').read_text(encoding='utf-8')
         self.assertEqual(2, yml.count('modules-shard.py --args'))                 # the hosted and the Mac pick step
         # the nightly slow profile's flag follows the shard's args (#2786; pinned in test_nightly_full_tests.py)
-        self.assertEqual(2, yml.count('$SHARD_ARGS $NIGHTLY_ARGS test'))
+        # two commands in each of the two jobs: with the shard's -Dtest, and without it (#2617)
+        self.assertEqual(4, yml.count('$SHARD_ARGS $NIGHTLY_ARGS test'))
+
+    def test_a_dtest_value_never_reaches_a_module_that_is_not_split(self):
+        """#2617: -Dtest holds for every module of a Maven command, so a whole module beside a split one would test nothing."""
+        modules = shard.all_modules()
+        for name in shard.SHARDS:
+            chosen = shard.shard_modules(name, modules)
+            tested, whole = shard.tested_modules(chosen, name), shard.whole_modules(name, chosen)
+            self.assertEqual(sorted(m for m in chosen if m not in shard.INSTALL_ONLY), sorted(tested + whole), name)
+            if shard.test_filter(name):
+                self.assertEqual([], [m for m in tested if m not in shard.SPLIT], name)
+            else:
+                self.assertEqual([], whole, name)
+        medg = ['unbbayes.prs.medg']
+        self.assertEqual(([], medg), (shard.tested_modules(medg, 'protege-query'), shard.whole_modules('protege-query', medg)))
+
+    def test_both_test_commands_run_and_either_can_fail_the_shard(self):
+        import os, subprocess
+        yml = (HERE.parents[1] / '.github' / 'workflows' / 'build.yml').read_text(encoding='utf-8')
+        steps = [s for s in yml.split('\n      - name: ') if s.startswith("Test the shard's modules\n")]
+        self.assertEqual(2, len(steps))
+        for step in steps:
+            body = step.split('\n        run: |\n', 1)[1].split('\n\n', 1)[0]
+            body = body.replace('${{ steps.pick.outputs.tested }}', 'T').replace('${{ steps.pick.outputs.whole }}', 'W')
+            for tested, whole, fails, rc, ran in (('T', 'W', '', 0, 'TW'), ('T', 'W', 'T', 1, 'TW'), ('T', 'W', 'W', 1, 'TW'),
+                                                  ('T', '', '', 0, 'T'), ('', 'W', '', 0, 'W'), ('', 'W', 'W', 1, 'W'), ('', '', '', 1, '')):
+                with tempfile.TemporaryDirectory() as d:
+                    for tool, text in (('mvn', 'while [ "$1" != -pl ]; do shift; done; printf %s "$2" >> "$LOG"; [ "$2" != "$FAILS" ]'),
+                                       ('xvfb-run', 'shift; exec "$@"')):
+                        f = Path(d) / tool
+                        f.write_text('#!/bin/sh\n' + text + '\n')
+                        f.chmod(0o755)
+                    log = Path(d) / 'log'
+                    log.write_text('')
+                    env = dict(os.environ, PATH=d + os.pathsep + os.environ['PATH'], LOG=str(log), TESTED=tested, WHOLE=whole, FAILS=fails)
+                    done = subprocess.run(['bash', '-e', '-c', body], env=env, stderr=subprocess.DEVNULL)
+                    self.assertEqual((rc, ran), (done.returncode, log.read_text()), (tested, whole, fails))
+
+    def test_the_shards_that_may_run_on_the_mac_need_no_display(self):
+        """The Mac has none, and a test that asks for one is skipped there without a word (#2617)."""
+        for name in shard.DEFAULT_MAC_SHARDS:
+            for m in shard.shard_modules(name, shard.all_modules()):
+                for f in (HERE.parents[1] / 'modules' / m / 'src' / 'test').rglob('*.java'):
+                    self.assertNotRegex(f.read_text(encoding='utf-8', errors='replace'), r'isHeadless|HeadlessException', str(f))
+
+    def test_the_test_command_leaves_out_only_modules_that_just_install_jars(self):
+        # install-file is an aggregator goal: under `-T 2` it waits for the running module and holds up a thread (#2617)
+        poms = {m: HERE.parents[1] / 'modules' / m / 'pom.xml' for m in shard.all_modules()}
+        installers = [m for m, pom in poms.items() if '<goal>install-file</goal>' in pom.read_text(encoding='utf-8')]
+        self.assertEqual(installers, shard.INSTALL_ONLY)
+        for m in shard.INSTALL_ONLY:
+            self.assertFalse((poms[m].parent / 'src').exists(), m + ' has sources, so it may have tests')
+        rest = shard.shard_modules('rest', shard.all_modules())
+        self.assertEqual([m for m in rest if m not in shard.INSTALL_ONLY], shard.tested_modules(rest))
+        # a change of that module alone still gives Maven a module
+        self.assertEqual(shard.INSTALL_ONLY, shard.tested_modules(shard.INSTALL_ONLY))
+
+    def test_the_hosted_shard_installs_every_module_and_tests_the_tested_ones(self):
+        yml = (HERE.parents[1] / '.github' / 'workflows' / 'build.yml').read_text(encoding='utf-8')
+        self.assertIn("modules-shard.py '${{ matrix.shard }}' --tested", yml)
+        self.assertEqual(1, yml.count("xvfb-run -a mvn -B -fae -f modules/pom.xml -pl '${{ steps.pick.outputs.tested }}'"))
+        self.assertLess(yml.index("-pl '${{ steps.pick.outputs.modules }}' -am install"), yml.index('steps.pick.outputs.tested'))
+
+    def test_the_tested_list_on_the_command_line(self):
+        import subprocess
+        import sys
+
+        def out(*args):
+            return subprocess.check_output([sys.executable, str(HERE / 'modules-shard.py'), *args], text=True).strip()
+        self.assertEqual([m for m in out('rest', '--only', '').split(',') if m not in shard.INSTALL_ONLY],
+                         out('rest', '--tested', '').split(','))
+        self.assertEqual(out('markov-sbn', '--only', ''), out('markov-sbn', '--tested', ''))
 
     def test_the_shard_list_as_json_is_every_shard(self):
         import json, subprocess, sys
@@ -177,7 +250,7 @@ class RouteTest(unittest.TestCase):
 
 class AffectedShardsTest(unittest.TestCase):
     """#1562: a shard runs only the modules the change affects, and fails safe to all of them."""
-    MODULES = ['unbbayes.gui.mebn.ontology.protege', 'OptimizerUtils', 'MarkovEngine', 'unbbayes.prs.sbn/cli', 'unbbayes.learning.mebn', 'a', 'b']
+    MODULES = list(dict.fromkeys(m for modules in shard.SLOW.values() for m in modules)) + ['a', 'b']
 
     def needed(self, listed):
         return shard.needed_shards(self.MODULES, listed)
