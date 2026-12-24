@@ -62,9 +62,11 @@ it discards changes or replaces a file.
 - **New probabilities on several nodes.** With new probabilities on several nodes that depend on each other, a node
   can end far from the numbers you typed ([#3494](https://github.com/UnBBayes/unbbayes/issues/3494)).
 - **Decisions that aren't made yet.** When evidence rules out an option of such a decision, the probabilities of
-  the other nodes may not add up to 100%. With negative utilities, the expected utilities and the best option can
-  be wrong too ([#3488](https://github.com/UnBBayes/unbbayes/issues/3488),
+  the other nodes may not add up to 100% ([#3488](https://github.com/UnBBayes/unbbayes/issues/3488),
   [#3490](https://github.com/UnBBayes/unbbayes/issues/3490)).
+- In an influence diagram, evidence that rules out an option of a decision can give wrong expected utilities and a
+  wrong best option ([#3490](https://github.com/UnBBayes/unbbayes/issues/3490),
+  [#3520](https://github.com/UnBBayes/unbbayes/issues/3520)).
 - TO CONFIRM: the limit on diagrams with several decisions; its text comes on #3531.
 - **Very improbable evidence.** An influence diagram may give no answer for findings that are very improbable
   together. A message says so ([#2923](https://github.com/UnBBayes/unbbayes/issues/2923)).
