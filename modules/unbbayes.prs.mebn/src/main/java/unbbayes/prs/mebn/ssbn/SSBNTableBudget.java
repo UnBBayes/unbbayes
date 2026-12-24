@@ -135,11 +135,16 @@ public final class SSBNTableBudget {
 						String.valueOf(parents), cells == Long.MAX_VALUE ? "> " + Long.MAX_VALUE : String.valueOf(cells),
 						String.valueOf(budget), MAX_TABLE_CELLS_PROPERTY, heapMegabytes());
 				if (chains != null && chains.getReason(node) != null) {
-					message += java.text.MessageFormat.format(RESOURCE.getString("NoCountingChain"), chains.getReason(node));
+					message += noChain(chains.getReason(node));
 				}
 				throw new SSBNTableTooLargeException(message, name(node), parents, cells, budget);
 			}
 		}
+	}
+
+	/** @return the sentence that says why a refused node has no chain (#2593), after a space */
+	static String noChain(String reason) {
+		return java.text.MessageFormat.format(RESOURCE.getString("NoCountingChain"), reason);
 	}
 
 	/** @return the cells of a node's full table, with its context parents; {@link Long#MAX_VALUE} when they don't fit in a long */

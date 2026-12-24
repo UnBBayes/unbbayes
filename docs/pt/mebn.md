@@ -280,14 +280,25 @@ exata. Se o Gibbs avisar (por exemplo, quando chega ao limite de 10 segundos ant
 o alerta mostra o maior R-hat e o maior erro padrão, e as probabilidades podem errar por mais de 2 pontos.
 
 **Quando a SSBN é grande demais.** A tabela de um nó tem uma célula para cada combinação dos seus estados e dos
-estados dos seus pais, então ela dobra a cada pai de dois estados: com 30 entidades, `OR__a` leria 30 nós `Parent`
-e precisaria de 2^31 células. Antes de montar qualquer tabela, a consulta compara a tabela de cada nó com um limite
-que acompanha o heap (seu tamanho dividido por 2.048 bytes por célula, e no mínimo 1.048.576 células: 4.194.304 num heap
-de 8 GB), e a árvore de junção estimada com 100.000.000 de células. Acima de um deles, a consulta para
-na hora com um erro que diz o nó (ou o maior clique), o seu tamanho, o limite e o heap, em vez de esgotar a memória minutos
-depois. Consulte com menos entidades, acrescente evidências que reduzam os pais, ou aumente um limite iniciando o
+estados dos seus pais, então ela dobra a cada pai de dois estados: com 30 entidades, `OR__a` lê 30 nós `Parent`, e uma
+única tabela para ele precisaria de 2^31 células. Antes de montar qualquer tabela, a consulta compara a tabela de cada nó
+com um limite que acompanha o heap (seu tamanho dividido por 2.048 bytes por célula, e no mínimo 1.048.576 células:
+4.194.304 num heap de 8 GB).
+
+O MEBN 1.24.0 e os seguintes podem dar a um nó acima desse limite uma **cadeia** de tabelas pequenas no lugar da grande, com
+a mesma resposta. A cadeia é possível quando todas as condições do script são sobre as mesmas variáveis, como em
+`if any y have (...) [...] else if any y have (...) [...]`. Um script com uma condição sobre `y` e outra sobre `x` ainda não
+pode ter uma.
+
+Na rede, o nó passa a ter nós auxiliares, como `OR__a__chain1`, um depois do outro. Cada um lê os pais de uma entidade e
+passa adiante o que o script precisa saber até ali. **As setas dos pais vão para os nós auxiliares, e não para `OR__a`, e
+isso está certo.** A descrição de um nó auxiliar diz a que nó ele pertence. Uma rede salva também os tem.
+
+Se o nó não pode ter uma cadeia, a consulta para na hora com um erro que diz o nó, o seu tamanho, o limite e o heap, e por
+que não há cadeia. Ela também para se a árvore de junção estimada passa de 100.000.000 de células, e diz o maior clique.
+Consulte com menos entidades, acrescente evidências que reduzam os pais, ou aumente um limite iniciando o
 UnBBayes com `-Dunbbayes.mebn.maxTableCells=<células>` ou `-Dunbbayes.mebn.maxJunctionTreeCells=<células>` (0
-desliga a verificação).
+desliga a verificação). `-Dunbbayes.mebn.countingChains=off` desliga as cadeias.
 
 ## 7. Encontre os erros de um script
 
