@@ -47,6 +47,13 @@ public abstract class Expression {
 	/** Tells each parent in the formula, as often as it is named. */
 	abstract void eachParent(Consumer<ParentReference> action);
 
+	/** @return whether no parent is in the formula */
+	final boolean isConstant() {
+		boolean[] constant = { true };
+		eachParent(parent -> constant[0] = false);
+		return constant[0];
+	}
+
 	/** @return the text of a part, in parentheses if it binds less tightly than its place needs */
 	private static String part(Expression part, int needed) {
 		return part.binding() >= needed ? part.toString() : "(" + part + ")";

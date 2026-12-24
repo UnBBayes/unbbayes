@@ -123,6 +123,36 @@ public class MEBNGraphPane extends GraphPane {
 		this.getGraphViewport().setSize(800, 600);
 	}
 	
+	/** The Delete key, the toolbar and the Edit menu. If the user says no, nothing is deleted. */
+	@Override
+	public void DeleteSelectedShape() {
+		if (mayDeleteSelection()) {
+			super.DeleteSelectedShape();
+		}
+	}
+
+	@Override
+	public void cutSelection() {
+		if (mayDeleteSelection()) {
+			super.cutSelection();
+		}
+	}
+
+	private boolean mayDeleteSelection() {
+		String question = FormulaQuestion.about(getSelectedGroup());
+		return question == null || confirmDeleting(question);
+	}
+
+	/**
+	 * Asks before nodes are deleted that a context node's formula names (#3245).
+	 *
+	 * @param question names the context nodes, in several lines
+	 * @return true to delete
+	 */
+	protected boolean confirmDeleting(String question) {
+		return FormulaQuestion.ask(this, question);
+	}
+
 	/**
 	 * This method is responsible to treat mouse button events
 	 * 

@@ -40,7 +40,7 @@ on:
     types: [opened, reopened, synchronize, ready_for_review, converted_to_draft]
   # The merge queue (#1508): GitHub builds main + the queued pull requests and runs the required checks on that
   # tree before it merges. A required workflow must start on this event, or its check never reports in the queue.
-  # An entry is selected like a pull request (job `select`), from its diff with the tip of main, and runs no macOS
+  # An entry is selected like a pull request (job `select`), from its own change (#3341), and runs no macOS
   # job, as on a pull request.
   merge_group:
 
@@ -69,9 +69,10 @@ jobs:
     # Only for a pull request. A push (main, release/*, tags) always runs everything, so the shards and the
     # heavy jobs must not wait, queue and all, for a job whose answer is fixed (#1610). The jobs below read
     # its outputs with `!= 'false'` and `||` fallbacks, so a skipped `select` means "run everything".
-    # Also for a merge-queue entry (#1508), selected like a pull request from the entry's diff with the tip of its
-    # base branch: that diff holds every pull request ahead of it in the queue as well as its own, so what two
-    # pull requests break together is in the selection.
+    # Also for a merge-queue entry (#1508), selected like a pull request from its own change: its diff with the
+    # entry directly ahead of it, or with the base branch if it is the first (#3341). The tests still run on the tree
+    # with everything ahead of it. If two pull requests break a test together, the later one changes something that
+    # test depends on, so its selection holds the test. The nightly run tests everything.
     if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -103,15 +104,15 @@ jobs:
         env:
           EVENT: ${{ github.event_name }}
           REF: ${{ github.ref }}
-          QUEUE_BASE_REF: ${{ github.event.merge_group.base_ref }}
+          QUEUE_BASE_SHA: ${{ github.event.merge_group.base_sha }}
         run: |
           base=()
           if [ "$EVENT" = pull_request ]; then base=(--base HEAD^1 --head HEAD); fi
           if [ "$EVENT" = merge_group ]; then
-            # the entry against the tip of the branch it merges into (refs/heads/main), not against the entry ahead
-            # of it. If the fetch fails the step fails, the outputs stay empty and everything runs.
-            git fetch --no-tags --depth=1 origin "+$QUEUE_BASE_REF:refs/remotes/origin/queue-base"
-            base=(--base refs/remotes/origin/queue-base --head HEAD)
+            # HEAD^1 is the entry directly ahead; if it isn't the commit GitHub names, everything runs, with a warning.
+            # To compare with main's tip again, all pull requests ahead included, replace the line below with
+            #   git fetch --no-tags --depth=1 origin main && base=(--base FETCH_HEAD --head HEAD)
+            base=(--base HEAD^1 --expect-base "$QUEUE_BASE_SHA" --head HEAD)
             EVENT=pull_request
           fi
           {

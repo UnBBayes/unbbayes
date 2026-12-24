@@ -72,3 +72,51 @@ def test_headless_mebn_cli_answers_on_the_written_names(exported):
     answer = result["answers"][0]
     assert answer["states"] == ["Region__Weather_s0", "Region__Weather_s1"]
     assert answer["marginals"] == pytest.approx(q["expected"], abs=1e-6)  # the engine's float32
+
+
+def test_a_link_with_a_key_of_several_columns_is_exported_and_queried(tmp_path):
+    """#3010: a flight finds its weather by airport, day and hour. The whole path: check-data, learn, export, query."""
+    src, run = tmp_path / "flights", tmp_path / "run"
+    src.mkdir()
+    at = [(a, d, h) for a in ("JFK", "LGA", "EWR", "BOS") for d in range(1, 6) for h in (6, 7)]
+    rain = {k: "yn"[(i * 7) % 5 % 2] for i, k in enumerate(at)}
+    weather = [f"{a},{d},{h},{rain[a, d, h]}" for a, d, h in at]
+    trips = [(i, at[i * 11 % 40]) for i in range(240)]
+    late = [("no" if i % 9 == 0 else "yes") if rain[k] == "y" else ("yes" if i % 9 == 0 else "no") for i, k in trips]
+    flight = [f"{i},{a},{d},{h},{x}" for (i, (a, d, h)), x in zip(trips, late, strict=True)]
+    (src / "Weather.csv").write_text("\n".join(["airport,day,hour,rain", *weather]) + "\n")
+    (src / "Flight.csv").write_text("\n".join(["id,airport,day,hour,late", *flight]) + "\n")
+    parts = ["airport", "day", "hour"]
+    spec = {
+        "tables": {"Weather": {"primary_key": parts}, "Flight": {"primary_key": ["id"]}},
+        "foreign_keys": [{"table": "Flight", "columns": parts, "references": "Weather"}],
+    }
+    (src / "database.json").write_text(json.dumps(spec))
+    assert cli.main(["check-data", str(src), str(run)]) == 0
+    assert cli.main(["learn", str(run / "data"), "--aggregators", "VALUE,ANY"]) == 0
+    theory = run / "data" / "learned" / "theory.json"
+    learned = json.loads(theory.read_text())["families"]["Flight.late"]["map"]
+    assert [f["path"] for f in learned["features"]] == [[{"fk": "Flight.airport+day+hour", "fwd": True}]]
+    ubf = tmp_path / "flights.ubf"
+    assert cli.main(["export", str(theory), str(ubf)]) == 0
+    findings = {
+        "entities": {"Weather": ["w0", "w1"], "Flight": ["f0", "f1"]},
+        "relations": {"Flight.airport+day+hour": [["f0", "w0"], ["f1", "w1"]]},
+        "subclasses": {},
+        "states": {"order": ["Weather.rain"], "values": {"Weather.rain": [0, 1]}},
+    }
+    (tmp_path / "findings.json").write_text(json.dumps(findings))
+    for flight_name, row in (("f0", 0), ("f1", 1)):
+        out = tmp_path / f"{flight_name}.json"
+        ask = ["query", str(ubf), str(tmp_path / "findings.json"), "--node", "Flight.late", "--entity", flight_name]
+        assert cli.main([*ask, "--observe", "Weather.rain", "--out", str(out)]) == 0
+        got = json.loads(out.read_text())["queries"][0]
+        assert got["built"] is True and got["probabilities"] == pytest.approx(learned["table"][row], abs=1e-6)
+    # ``ask`` takes the row's link from the tables themselves
+    for row in (0, 1, 2, 3):
+        out = tmp_path / f"row-{row}.json"
+        argv = ["ask", str(run / "data"), str(theory), "--node", "Flight.late", "--row", str(row), "--out", str(out)]
+        assert cli.main(argv) == 0
+        answer = json.loads(out.read_text())
+        state = json.loads((run / "data" / "labels.json").read_text())["Weather.rain"].index(rain[trips[row][1]])
+        assert answer["probabilities"] == pytest.approx(learned["table"][state], abs=1e-6)

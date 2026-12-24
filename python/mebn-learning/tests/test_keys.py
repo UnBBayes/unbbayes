@@ -1,0 +1,484 @@
+"""Keys of several columns, proposed keys and links, and the user's own (#3010)."""
+
+import json
+import sqlite3
+from pathlib import Path
+
+import numpy as np
+import pytest
+from test_owndata import HOURS, by_table, counts, facts, folder, pick
+
+from mebn_learning import keys, owndata
+from mebn_learning.cli import main
+from mebn_learning.dataio import read_dataset
+from mebn_learning.owndata import CHOICES, DataCheckError, NotOurFolder, check_data, check_to_folder
+from mebn_learning.relational import ForeignKey, RawTable
+
+PICTURES = Path(__file__).parent.parent / "docs" / "evidence" / "design-0.3.0-pictures"
+
+WEATHER = ["airport,day,hour,rain", "JFK,1,6,yes", "JFK,1,7,no", "LGA,1,6,no", "LGA,2,6,yes"]
+FLIGHT = [
+    "id,airport,day,hour,late",
+    "1,JFK,1,6,yes",
+    "2,JFK,1.0,7,no",
+    "3,LGA,2,6,yes",
+    "4,LGA,1,6,no",
+    "5,JFK,1,6,yes",
+]
+PARTS = ["airport", "day", "hour"]
+
+
+def link(table, columns, references, **more):
+    return {"table": table, "columns": columns, "references": references, **more}
+
+
+def flights(tmp_path, flight=FLIGHT, weather=WEATHER, **more):
+    links = [link("Flight", PARTS, "Weather", **more)]
+    return folder(tmp_path, {"Weather": weather, "Flight": flight}, keys={"Weather": PARTS}, foreign_keys=links)
+
+
+def sqlite(tmp_path, flight=FLIGHT, weather=WEATHER, target=""):
+    db = tmp_path / "mine.sqlite"
+    con = sqlite3.connect(db)
+    con.execute(
+        "CREATE TABLE Weather (airport TEXT, day INTEGER, hour INTEGER, rain TEXT, PRIMARY KEY (airport, day, hour))"
+    )
+    con.execute(
+        "CREATE TABLE Flight (id INTEGER PRIMARY KEY, airport TEXT, day INTEGER, hour INTEGER, late TEXT, "
+        f"FOREIGN KEY (airport, day, hour) REFERENCES Weather{target})"
+    )
+    for t, lines in (("Weather", weather), ("Flight", flight)):
+        for line in lines[1:]:
+            cells = [c or None for c in line.split(",")]
+            con.execute(f"INSERT INTO {t} VALUES ({','.join('?' * len(cells))})", cells)
+    con.commit()
+    con.close()
+    return db
+
+
+# --- links with a key of several columns
+
+
+@pytest.mark.parametrize("made", [flights, sqlite])
+def test_a_link_with_a_key_of_several_columns_is_matched(tmp_path, made):
+    c = check_data(made(tmp_path))
+    assert c.report["ready"] and c.report["problems"] == []
+    (k,) = c.report["links"]
+    assert (k["used"], k["by"], k["match"], k["rows"], k["ref_columns"]) == (True, "stated", 5, 5, PARTS)
+    assert c.loaded.skeleton.fk["Flight.airport+day+hour"].tolist() == [0, 1, 3, 2, 0]
+    assert c.loaded.order == ["Weather.rain", "Flight.late"]  # no part of a key is learned
+
+
+@pytest.mark.parametrize("made", [flights, sqlite])
+def test_a_key_with_one_empty_part_is_empty_and_one_with_a_wrong_part_is_unmatched(tmp_path, made):
+    src = made(tmp_path, flight=[*FLIGHT, "6,JFK,,6,no", "7,JFK,3,6,no", "8,na,1,6,no"])
+    c = check_data(src)
+    assert counts(c.report) == {("empty-key", "Flight", *PARTS): 2, ("unmatched-key", "Flight", *PARTS): 1}
+    (unmatched,) = (p for p in c.report["problems"] if p["problem"] == "unmatched-key")
+    assert unmatched["examples"] == [{"value": "JFK + 3 + 6", "rows": 1}]
+    assert by_table(c.report)["Flight"] == (5, 3)
+    assert [x["reason"] for x in c.left_out] == [
+        "day is empty",
+        "airport + day + hour names JFK + 3 + 6, which isn't in Weather",
+        "airport is empty",
+    ]
+    keep = [pick(p, "Flight", PARTS, "drop-link", "Weather") for p in ("empty-key", "unmatched-key")]
+    kept = check_data(src, keep)
+    assert by_table(kept.report)["Flight"] == (8, 0) and kept.loaded.schema.fks == []
+
+
+def test_a_country_called_na_is_a_part_like_any_other(tmp_path):
+    place = ["country,no,z", "NA,1,a", "NA,2,b", "BR,1,a"]
+    visit = ["id,country,no,y", "1,NA,1,u", "2,NA,99,v", "3,NA,NA,u", "4,BR,1,v", "5,null,1,v"]
+    links = [link("Visit", ["country", "no"], "Place")]
+    keys_of = {"Place": ["country", "no"], "Visit": ["id"]}
+    c = check_data(folder(tmp_path, {"Place": place, "Visit": visit}, keys=keys_of, foreign_keys=links))
+    assert [(x["row"], x["reason"]) for x in c.left_out] == [
+        (2, "country + no names NA + 99, which isn't in Place"),
+        (3, "no is empty"),
+        (5, "country is empty"),
+    ]
+    (empty,) = (p for p in c.report["problems"] if p["problem"] == "empty-key")
+    assert {(w["value"], w["rows"]) for w in empty["written_as"]} == {("NA", 1), ("null", 1)}
+
+
+def test_a_link_of_several_columns_and_a_group_that_no_row_is_in(tmp_path):
+    """The last group of ``hours`` has no row (#3250). Two rows are left out for their link, one of them over the cap."""
+    where = [w.rsplit(",", 1)[0] for w in WEATHER[1:]]
+    flight = ["id,airport,day,hour,hours", *(f"{i},{where[i % 4]},{h}" for i, h in enumerate(HOURS))]
+    src, run = flights(tmp_path, flight=[*flight, "98,JFK,9,9,60", "99,LGA,,6,12"]), tmp_path / "run"
+    c = check_to_folder(src, run)
+    assert counts(c.report) == {("empty-key", "Flight", *PARTS): 1, ("unmatched-key", "Flight", *PARTS): 1}
+    (k,) = c.report["links"]
+    assert (k["used"], k["match"], by_table(c.report)["Flight"]) == (True, 20, (20, 2))
+    assert [(s["is"], s["rows"]) for s in facts(c.report)["Flight", "hours"]["states"]] == [("group", 7), ("group", 13)]
+    (gone,) = (t for t in c.report["who_is_left_out"] if t["table"] == "Flight")
+    (hours,) = (x for x in gone["columns"] if x["column"] == "hours")
+    assert [s["state"] for s in hours["states"]] == c.loaded.labels["Flight.hours"]
+    assert [(s["left_out"], s["kept"]) for s in hours["states"]] == [(50, 35), (50, 65)]
+    assert main(["learn", str(run / "data"), "--out", str(tmp_path / "out")]) == 0
+    learned = json.loads((tmp_path / "out" / "theory.json").read_text())["families"]["Flight.hours"]
+    assert [len(row) for row in learned["map"]["table"]] == [2] * len(learned["map"]["table"])
+    assert [a["attr"] for a in learned["arcs"]] == ["Weather.rain"]
+
+
+def test_the_parts_go_by_the_order_of_the_named_columns(tmp_path):
+    flight = [",".join(np.array(line.split(","))[[0, 3, 1, 2, 4]]) for line in FLIGHT]
+    links = [link("Flight", ["hour", "airport", "day"], "Weather", ref_columns=["hour", "airport", "day"])]
+    src = folder(tmp_path, {"Weather": WEATHER, "Flight": flight}, keys={"Weather": PARTS}, foreign_keys=links)
+    assert check_data(src).loaded.skeleton.fk["Flight.hour+airport+day"].tolist() == [0, 1, 3, 2, 0]
+
+
+def test_a_link_with_too_few_columns_is_not_used_and_says_why(tmp_path):
+    links = [link("Flight", ["airport", "day"], "Weather")]
+    src = folder(tmp_path, {"Weather": WEATHER, "Flight": FLIGHT}, keys={"Weather": PARTS}, foreign_keys=links)
+    (k,) = check_data(src).report["links"]
+    assert (k["used"], k["reason"]) == (False, "it has 2 columns, and the key airport + day + hour has 3")
+
+
+def test_parts_that_would_match_as_numbers_are_said(tmp_path):
+    (p,) = check_data(flights(tmp_path, flight=[*FLIGHT, "6,JFK,01,07,no"])).report["problems"]
+    assert p["as_numbers"] == {"rows": 1, "value": "JFK + 01 + 07", "key": "JFK + 1 + 7"}
+
+
+def test_it_can_be_learned_and_the_arc_goes_through_the_link(tmp_path):
+    rng = np.random.default_rng(2)
+    weather = ["airport,day,hour,rain"] + [
+        f"A{a},{d},{h},{'yn'[rng.integers(2)]}" for a in range(5) for d in range(5) for h in range(2)
+    ]
+    flight = ["id,airport,day,hour,late"]
+    for i in range(400):
+        *at, rain = weather[1 + rng.integers(50)].split(",")
+        flight.append(f"{i},{','.join(at)},{rain if rng.random() < 0.9 else 'yn'[rng.integers(2)]}")
+    src = flights(tmp_path, flight=flight, weather=weather)
+    assert main(["check-data", str(src), str(tmp_path / "run")]) == 0
+    data = tmp_path / "run" / "data"
+    assert main(["learn", str(data), "--aggregators", "VALUE,ANY"]) == 0
+    (feature,) = json.loads((data / "learned" / "theory.json").read_text())["families"]["Flight.late"]["map"][
+        "features"
+    ]
+    assert feature["attr"] == "Weather.rain" and feature["path"] == [{"fk": "Flight.airport+day+hour", "fwd": True}]
+
+
+# --- proposed keys and links
+
+
+def bare(tmp_path, tables):
+    src = folder(tmp_path, tables)
+    (src / "database.json").unlink()
+    return src
+
+
+def proposals(report):
+    return {p["table"]: p.get("proposed") for p in report["problems"] if p["problem"] == "no-key"}
+
+
+def as_link(k):
+    return (*k["columns"], "->", k["references"], *k["ref_columns"])
+
+
+def test_the_tables_of_the_design_page_get_their_keys_back(tmp_path):
+    """Picture 17: Object and TimeStep together name a row, and each is a link."""
+    tables = {
+        "Object": ["id,Type", "o1,Car", "o2,Van", "o3,Car"],
+        "TimeStep": ["id", "T0", "T1"],
+        "Object_TimeStep": ["Object,TimeStep,Speed"]
+        + [f"o{o},T{t},{'fs'[(o + t) % 2]}" for o in (1, 2, 3) for t in (0, 1)],
+    }
+    src = bare(tmp_path, tables)
+    c = check_data(src)
+    guess = proposals(c.report)
+    assert {t: g["key"] for t, g in guess.items()} == {
+        "Object": ["id"],
+        "TimeStep": ["id"],
+        "Object_TimeStep": ["Object", "TimeStep"],
+    }
+    assert [as_link(k) for k in guess["Object_TimeStep"]["links"]] == [
+        ("Object", "->", "Object", "id"),
+        ("TimeStep", "->", "TimeStep", "id"),
+    ]
+    assert not c.report["ready"] and c.loaded is None  # a proposal is never learned from
+    assert "Object_TimeStep: no key is stated (Object + TimeStep is proposed)" in c.report["to_settle"][1]
+    (t,) = (t for t in c.report["tables"] if t["table"] == "Object_TimeStep")
+    assert (t["key_by"], t["rows"], t["different_keys"]) == ("proposed", 6, 6)
+    assert t["columns"][0] == {"column": "Object", "different": 3, "example": "o1"}
+    assert [(k["by"], k["match"], k["rows"]) for k in c.report["links"]] == [("proposed", 6, 6)] * 2
+    text = owndata.render_check(c.report)
+    assert "Proposed key: Object + TimeStep. Proposed links: Object to Object and TimeStep to TimeStep." in text
+    assert "| Object_TimeStep.Object | Object.id | 6 of 6 | once you confirm it |" in text
+
+
+def test_weather_is_found_by_the_columns_it_shares(tmp_path):
+    guess = proposals(check_data(bare(tmp_path, {"Weather": WEATHER, "Flight": FLIGHT})).report)
+    assert guess["Weather"] == {"key": PARTS, "links": []}
+    assert guess["Flight"]["key"] == ["id"]
+    assert [as_link(k) for k in guess["Flight"]["links"]] == [(*PARTS, "->", "Weather", *PARTS)]
+
+
+def test_problems_behind_a_proposal_are_listed_at_once(tmp_path):
+    tables = {"Region": ["id,z", "1,a", "2,b"], "Report": ["id,region_id,y", "1,1,u", "2,,v", "3,9,u", "4,2,v"]}
+    r = check_data(bare(tmp_path, tables)).report
+    assert {p["problem"] for p in r["problems"]} == {"no-key", "empty-key", "unmatched-key"}
+
+
+def test_the_proposals_are_confirmed_by_giving_choices_json_back(tmp_path):
+    src, run = bare(tmp_path, {"Weather": WEATHER, "Flight": FLIGHT}), tmp_path / "run"
+    assert main(["check-data", str(src), str(run)]) == 2 and not (run / "data").exists()
+    assert (
+        main(["check-data", str(src), str(run), "--choices", str(run / "choices.json")]) == 2
+    )  # nobody confirmed them
+    saved = json.loads((run / "choices.json").read_text())
+    assert [c["by"] for c in saved["choices"]] == ["proposed"] * 2
+    for c in saved["choices"]:
+        del c["by"]
+    (tmp_path / "mine.json").write_text(json.dumps(saved))
+    assert main(["check-data", str(src), str(run), "--choices", str(tmp_path / "mine.json")]) == 0
+    schema, *_ = read_dataset(run / "data")
+    assert [f.name for f in schema.fks] == ["Flight.airport+day+hour"]
+    # and the run's own file now says that the user chose
+    assert main(["check-data", str(src), str(run), "--choices", str(run / "choices.json")]) == 0
+
+
+def test_a_key_confirmed_without_links_still_lists_what_was_proposed(tmp_path):
+    src = bare(tmp_path, {"Weather": WEATHER, "Flight": FLIGHT})
+    chosen = [
+        pick("no-key", "Weather", [], "choose-key", key=PARTS),
+        pick("no-key", "Flight", [], "choose-key", key=["id"]),
+    ]
+    c = check_data(src, chosen)
+    (k,) = c.report["links"]
+    assert c.report["ready"] and (k["by"], k["used"]) == ("proposed", False) and "only proposed" in k["reason"]
+
+
+REPORTS = {"Region": ["id,z", "1,a", "2,b"], "Report": ["id,region_id,y", "1,1,u", "2,2,v", "3,1,v"]}
+
+
+def test_a_source_that_states_no_link_at_all_says_which_it_seems_to_have(tmp_path, capsys):
+    """Many SQLite files have primary keys and no foreign keys. Their tables would be learned without any connection."""
+    db = tmp_path / "mine.sqlite"
+    con = sqlite3.connect(db)
+    con.execute("CREATE TABLE Region (id INTEGER PRIMARY KEY, z TEXT)")
+    con.execute("CREATE TABLE Report (id INTEGER PRIMARY KEY, region_id INTEGER, y TEXT)")
+    con.executemany("INSERT INTO Region VALUES (?, ?)", [(1, "a"), (2, "b")])
+    con.executemany("INSERT INTO Report VALUES (?, ?, ?)", [(1, 1, "u"), (2, 2, "v"), (3, 1, "v")])
+    con.commit()
+    con.close()
+    assert main(["check-data", str(db), str(tmp_path / "run")]) == 0  # still ready
+    assert "WARN not used: the proposed link Report.region_id to Region." in capsys.readouterr().err
+    c = check_data(db)
+    (k,) = c.report["links"]
+    assert (k["by"], k["used"], k["references"]) == ("proposed", False, "Region") and "only proposed" in k["reason"]
+    assert c.report["problems"] == [] and c.loaded.schema.fks == []
+    named = [{"columns": ["region_id"], "references": "Region"}]
+    used = check_data(db, [pick("no-key", "Report", [], "choose-key", key=["id"], links=named)])
+    assert [(k["by"], k["used"], k["match"]) for k in used.report["links"]] == [("user", True, 3)]
+
+
+def test_a_source_that_states_some_links_is_not_second_guessed(tmp_path):
+    tables = {**REPORTS, "Note": ["id,report_id,w", "1,1,p", "2,3,q"]}
+    r = check_data(folder(tmp_path, tables, [("Note", "report_id", "Report")])).report
+    assert r["ready"] and [(k["table"], k["by"]) for k in r["links"]] == [("Note", "stated")] and proposals(r) == {}
+
+
+def raw(name, /, **columns):
+    return RawTable(name, list(columns), {c: list(v) for c, v in columns.items()})
+
+
+@pytest.mark.parametrize(
+    ("column", "table", "says"),
+    [
+        ("airport", "Airports", True),
+        ("airport_code", "airport", True),
+        ("homeTeamID", "Teams", True),
+        ("ReportedObject", "Object", True),
+        ("city_id", "Cities", True),
+        ("OBJECT", "object", True),
+        ("subject", "Object", False),
+        ("airport", "Port", False),
+        ("id", "Object", False),
+        ("class", "Clas", False),
+    ],
+)
+def test_when_a_columns_name_says_a_table(column, table, says):
+    assert bool(keys._names(column, table)) is says
+
+
+def test_no_key_is_proposed_when_none_tells_the_rows_apart():
+    t = raw("T", a="xxyy", b="uuvv")
+    assert keys.propose_key(t, {"T": t}) is None
+    empty = raw("E", id="")
+    assert keys.propose_key(empty, {"E": empty}) is None
+
+
+def test_a_key_is_looked_for_in_all_rows_and_each_column_is_converted_once(monkeypatch):
+    n = 6000  # the last row repeats the first: only a look at all rows shows it
+    cols = {f"p{i}_id": [(r // 20**i) % 20 for r in range(n - 1)] + [0] for i in range(4)}
+    tables = {"T": raw("T", **cols), **{f"P{i}": raw(f"P{i}", id=range(20)) for i in range(4)}}
+    calls = []
+    real = keys.key_part
+    monkeypatch.setattr(keys, "key_part", lambda v: calls.append(1) or real(v))
+    assert keys.propose_key(tables["T"], tables) is None
+    assert len(calls) < 4 * n + 11 * 4 * keys._FIRST  # once for each column, and the first rows for each key tried
+    tables["T"].data["p3_id"][-1] = 5
+    assert keys.propose_key(tables["T"], tables) == ["p0_id", "p1_id", "p2_id", "p3_id"]
+
+
+def test_a_measurement_in_the_first_column_is_not_a_key():
+    t = raw("T", price=["1.5", "2.25", "3.75"], x="aba")
+    assert keys.propose_key(t, {"T": t}) is None
+
+
+def test_a_column_with_the_right_name_and_other_values_is_not_a_link():
+    a, b = raw("Region", id="123", z="aba"), raw("Report", id="123", region="xyz")
+    assert keys.propose_links(b, {"Region": a, "Report": b}, {"Region": ["id"], "Report": ["id"]}) == []
+
+
+def test_a_column_whose_values_are_all_keys_of_one_table_is_a_link():
+    region, thing = raw("Region", id=["r1", "r2", "r3"], z="aba"), raw("Object", id="123", Location=["r1", "r2", "r1"])
+    tables, key = {"Region": region, "Object": thing}, {"Region": ["id"], "Object": ["id"]}
+    assert keys.propose_links(thing, tables, key) == [ForeignKey("Object", ("Location",), "Region", ("id",))]
+    thing.data["Location"][2] = "r9"  # one value that is no key: nothing but the name could say it
+    assert keys.propose_links(thing, tables, key) == []
+
+
+def test_values_that_fit_two_tables_or_are_numbers_propose_nothing():
+    a, b, c = raw("A", id=["p", "q"]), raw("B", id=["p", "q"]), raw("C", id="123", x=["p", "q", "p"], n="121")
+    tables, key = {"A": a, "B": b, "C": c, "D": raw("D", id="12")}, {"A": ["id"], "B": ["id"], "C": ["id"], "D": ["id"]}
+    assert keys.propose_links(c, tables, key) == []
+
+
+def test_the_example_gets_its_own_keys_and_links_back(tmp_path):
+    """vehicle-400 without its database.json: Object.Location is found by its values, the other links by their names."""
+    src = tmp_path / "bare"
+    src.mkdir()
+    for f in (PICTURES / "vehicle-400").glob("*.csv"):
+        (src / f.name).write_bytes(f.read_bytes())
+    stated = json.loads((PICTURES / "vehicle-400" / "database.json").read_text())
+    guess = proposals(check_data(src).report)
+    assert {t: g["key"] for t, g in guess.items()} == {t: v["primary_key"] for t, v in stated["tables"].items()}
+    found = {(t, *k["columns"], k["references"]) for t, g in guess.items() for k in g["links"]}
+    assert found == {(k["table"], *k["columns"], k["references"]) for k in stated["foreign_keys"]}
+
+
+def test_two_tables_with_one_key_get_one_link():
+    a, b = raw("Airline", carrier="UDA", name="xyx"), raw("Fleet", carrier="UDA", size="121")
+    tables, key = {"Airline": a, "Fleet": b}, {"Airline": ["carrier"], "Fleet": ["carrier"]}
+    assert keys.propose_links(a, tables, key) == []
+    assert [f.references for f in keys.propose_links(b, tables, key)] == ["Airline"]
+
+
+# --- the user's own key and links
+
+
+def test_a_stated_key_can_be_changed_and_its_links_too(tmp_path):
+    tables = {"A": ["id,code,x", "1,p,u", "2,q,v", "3,r,u"], "B": ["id,a,y", "1,p,u", "2,q,v", "3,p,u"]}
+    src = folder(tmp_path, tables)
+    mine = [
+        pick("no-key", "A", [], "choose-key", key=["code"]),
+        pick("no-key", "B", [], "choose-key", key=["id"], links=[{"columns": ["a"], "references": "A"}]),
+    ]
+    c = check_data(src, mine)
+    assert c.report["ready"] and c.report["problems"] == [] and c.report["choices_not_used"] == []
+    assert {t["table"]: (t["key"], t["key_by"]) for t in c.report["tables"]} == {
+        "A": (["code"], "user"),
+        "B": (["id"], "user"),
+    }
+    assert [(k["by"], k["used"], k["match"]) for k in c.report["links"]] == [("user", True, 3)]
+    again = check_data(src, owndata.check_choices(c.choices))
+    assert again.report == c.report and again.choices == c.choices
+
+
+def test_a_changed_key_that_repeats_has_to_be_settled(tmp_path):
+    src = folder(tmp_path, {"A": ["id,x", "1,u", "2,v", "3,u"]})
+    c = check_data(src, [pick("no-key", "A", [], "choose-key", key=["x"])])
+    assert not c.report["ready"] and c.report["to_settle"] == ["A: the key x is the same in 2 rows"]
+    (p,) = c.report["problems"]
+    assert (p["by"], p["repeats"], p["choices"]) == ("user", 2, list(CHOICES["no-key"]))
+
+
+@pytest.mark.parametrize(
+    ("links", "says"),
+    [
+        ([{"columns": ["a"], "references": "C"}], "names no table 'C'"),
+        ([{"columns": ["b"], "references": "A"}], "no column 'b'"),
+        ([{"columns": ["a"], "references": "A", "ref_columns": ["z"]}], "no column 'z'"),
+    ],
+)
+def test_a_link_to_nowhere_is_an_error(tmp_path, links, says):
+    src = folder(tmp_path, {"A": ["id,x", "1,u", "2,v"], "B": ["id,a", "1,1", "2,2"]})
+    with pytest.raises(DataCheckError, match=says):
+        check_data(src, [pick("no-key", "B", [], "choose-key", key=["id"], links=links)])
+
+
+@pytest.mark.parametrize(
+    "links", ["a", [{"references": "A"}], [{"columns": [], "references": "A"}], [{"columns": ["a"]}]]
+)
+def test_links_that_are_not_links_are_an_error(links):
+    with pytest.raises(DataCheckError, match="'links' needs"):
+        owndata.check_choices([pick("no-key", "B", [], "choose-key", key=["id"], links=links)])
+
+
+# --- how many rows Ask can take
+
+
+def test_the_limit_is_the_design_pages():
+    assert [owndata.ask_limit(r) for r in (2, 3, 4, 6)] == [18, 12, 9, 7]
+
+
+def test_a_parent_with_many_rows_is_said_with_the_limit_for_these_tables(tmp_path):
+    rows = [f"{i},{1 if i < 13 else 2},{'abc'[i % 3]},{'uv'[i % 2]}" for i in range(20)]
+    src = folder(tmp_path, {"P": ["id,z", "1,a", "2,b", "3,a"], "C": ["id,p,x,y", *rows]}, [("C", "p", "P")])
+    (k,) = check_data(src).report["links"]
+    assert (k["most_rows"], k["ask_limit"], k["ask_limit_column"], k["above_limit"]) == (13, 12, "x", 1)
+    text = owndata.render_check(check_data(src).report)
+    assert "one row of P has 13 rows of C" in text and "Above about 12" in text
+
+
+def test_a_learned_column_with_one_state_sets_no_limit(tmp_path):
+    """``database.json`` can declare a column with one value as a category."""
+    tables = {"P": ["id,z", "1,a", "2,b", "3,a"], "C": ["id,p,x", "1,1,u", "2,1,u", "3,2,u"]}
+    src = folder(tmp_path, tables, [("C", "p", "P")])
+    spec = json.loads((src / "database.json").read_text())
+    spec["tables"]["C"]["columns"] = {"x": "categorical"}
+    (src / "database.json").write_text(json.dumps(spec))
+    (k,) = check_data(src).report["links"]
+    assert k["most_rows"] == 2 and "ask_limit" not in k
+
+
+def test_picture_03_has_one_region_with_thirteen_reports():
+    r = check_data(PICTURES / "vehicle-400").report
+    (k,) = (k for k in r["links"] if k["columns"] == ["ReportedRegion"])
+    assert (k["most_rows"], k["ask_limit"], k["above_limit"]) == (13, 12, 1)
+
+
+# --- left from the review of #3150
+
+
+def test_a_choices_file_that_is_not_there_is_a_wrong_choice(tmp_path, capsys):
+    src = folder(tmp_path, {"A": ["id,x", "1,u", "2,v"]})
+    assert main(["check-data", str(src), str(tmp_path / "run"), "--choices", str(tmp_path / "no.json")]) == 2
+    assert "no.json: the choices can't be read" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("text", ["{", "[]", "{}"])
+def test_a_damaged_earlier_run_is_named_and_left_alone(tmp_path, text):
+    src, run = folder(tmp_path, {"A": ["id,x", "1,u", "2,v", "3,u"]}), tmp_path / "run"
+    check_to_folder(src, run)
+    (run / "data" / "schema.json").write_text(text)
+    before = {f: f.read_bytes() for f in run.rglob("*") if f.is_file()}
+    with pytest.raises(NotOurFolder, match=r"data/schema.json is damaged"):
+        check_to_folder(src, run)
+    assert {f: f.read_bytes() for f in run.rglob("*") if f.is_file()} == before
+
+
+def test_who_is_left_out_tells_a_value_called_missing_from_an_empty_one(tmp_path):
+    values = ["missing", "", "a", "a", "missing", ""]
+    b = ["id,a,y"] + [f"{i},{1 if i < 4 else ''},{v}" for i, v in enumerate(values)]
+    src = folder(tmp_path, {"A": ["id,x", "1,u", "2,v"], "B": b}, [("B", "a", "A")])
+    (who,) = check_data(src).report["who_is_left_out"]
+    (y,) = who["columns"]
+    assert [(s["state"], s["is"]) for s in y["states"]] == [
+        ("a", "value"),
+        ("missing", "value"),
+        ("missing", "missing"),
+    ]

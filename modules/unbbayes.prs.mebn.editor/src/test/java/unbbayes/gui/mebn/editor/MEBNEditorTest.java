@@ -428,6 +428,38 @@ public class MEBNEditorTest {
 		});
 	}
 
+	/** Side bar and canvas: a no deletes nothing, and the question names the formulas that would be left without the node (#3245). */
+	@Test
+	public void deletingANodeThatAFormulaNamesAsksFirst() throws Exception {
+		open(1280);
+		MFrag data = mfrag("StarshipData_MFrag");
+		ResidentNode zone = starTrek.getDomainResidentNode("StarshipZone");
+		List<String> asked = new ArrayList<>();
+		on(() -> {
+			editor.setConfirm(question -> !asked.add(question));
+			choose(zone, "menuDelete");
+			assertEquals(asked.toString(), 1, asked.size());
+			assertTrue(asked.get(0), asked.get(0).contains("StarshipZone") && asked.get(0).contains("Starship_MFrag"));
+			choose(data, "menuDelete");
+			assertEquals("one question for the MFrag, with the formulas in it", 2, asked.size());
+			assertTrue(asked.get(1), asked.get(1).contains("StarshipData_MFrag and all its nodes")
+					&& asked.get(1).contains("StarshipZone"));
+			assertEquals("a line is a label", asked.get(1).split("\n").length,
+					((JComponent) editor.deleteQuestion(asked.get(1)).getMessage()).getComponentCount());
+			editor.getController().getModelController().getModel().setCurrentMFrag(data);
+			editor.getCanvas().resetGraph();
+			editor.getCanvas().getNodeUShape(zone).setState(unbbayes.draw.UShape.STATE_SELECTED, null);
+			editor.getCanvas().DeleteSelectedShape();
+			assertEquals("the Delete key asks too", 3, asked.size());
+			assertTrue(data.getResidentNodeList().contains(zone));
+			assertNotNull("its shape stays", editor.getCanvas().getNodeUShape(zone));
+			editor.setConfirm(question -> true);
+			editor.getCanvas().DeleteSelectedShape();
+			assertFalse(data.getResidentNodeList().contains(zone));
+			assertNull(editor.getCanvas().getNodeUShape(zone));
+		});
+	}
+
 	@Test
 	public void theModelAnMFragAndAResidentNodeAreRenamedInTheTree() throws Exception {
 		open(1280);
@@ -744,7 +776,8 @@ public class MEBNEditorTest {
 			assertEquals(8, window.getEditor().getModel().getDomainMFragList().size());
 			assertTrue(window.getTitle(), window.getTitle().endsWith("StarTrek.ubf"));
 			assertSame(window.getEditor().getModel(), window.getPersistingGraph());
-			assertTrue(window.getEditor().getStatus().getText().contains("StarTrek.ubf"));
+			// the first MFrag's nodes were too close, which the user has to know; the title has the file's name
+			assertEquals(new Words().get("nodesMovedApart"), window.getEditor().getStatus().getText());
 			window.dispose();
 		});
 	}

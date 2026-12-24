@@ -62,6 +62,8 @@ public class MebnEditor2Mockups extends JComponent {
 			s.put("16-condition", () -> editor(star(), 0, modelTab("not"), canvas(dangerToSelf("not")), conditionInspector(), kbLoaded()));
 			s.put("12-prowl2", MebnEditor2Mockups::prowl2);
 			s.put("13-medg", MebnEditor2Mockups::medg);
+			s.put("18-arranged", MebnEditor2Mockups::arranged);
+			s.put("19-colour", MebnEditor2Mockups::coloured);
 			s.forEach((k, v) -> {
 				if (only == null || k.contains(only)) {
 					DesignKit.paint(v.get(), W, H, new File(a[0], k + ".png"));
@@ -268,6 +270,10 @@ public class MebnEditor2Mockups extends JComponent {
 	}
 
 	static JComponent residentInspector() {
+		return residentInspector(appearance());
+	}
+
+	static JComponent residentInspector(JComponent appearance) {
 		return inspector(R, t("Resident node", "Nó residente"), DesignKit.caption(t("Name", "Nome")), DesignKit.gap(3), DesignKit.field("DangerToSelf", ""), DesignKit.gap(16),
 				head(t("Arguments", "Argumentos"), t("Edit…", "Editar…")), DesignKit.gap(6), pair("s", "Starship"), DesignKit.gap(3), pair("t", "TimeStep"), DesignKit.gap(16),
 				head(t("States", "Estados"), t("Edit…", "Editar…")), DesignKit.gap(6),
@@ -275,7 +281,46 @@ public class MebnEditor2Mockups extends JComponent {
 				head(t("Depends on", "Depende de"), null), DesignKit.gap(4), DesignKit.item(-8, DesignKit.glyph(I), "HarmPotential(st, t)", null, false),
 				DesignKit.item(-8, DesignKit.glyph(I), "OperatorSpecies(st)", null, false), DesignKit.gap(12), head(t("Probability table", "Tabela de probabilidades"), null), DesignKit.gap(4),
 				DesignKit.text(t("A script with 8 cases", "Um script com 8 casos"), Font.PLAIN, DesignKit.BODY, DesignKit.p.mutedText()), DesignKit.gap(8), DesignKit.row(8, DesignKit.button(t("Edit table", "Editar tabela")), DesignKit.push()), DesignKit.gap(16),
+				appearance, DesignKit.gap(16),
 				head(t("Description", "Descrição"), null), DesignKit.gap(6), DesignKit.field("", t("What does this node mean?", "O que este nó significa?")));
+	}
+
+	static JComponent appearance() {
+		return head(t("Appearance", "Aparência"), t("Colour…", "Cor…"));
+	}
+
+	/** The colours to choose from, as in Core. The first one is the colour of the node's kind. */
+	static JComponent swatches(int on) {
+		Color[] c = { R.fill(), new Color(0xDCEBFF), new Color(0xDDF5E3), new Color(0xFDE2E1), new Color(0xEDE4FF), new Color(0xE5E9EF) };
+		return new JLabel(DesignKit.icon(200, 30, g -> {
+			for (int i = 0; i < c.length; i++) {
+				Shape s = new RoundRectangle2D.Double(3 + i * 33, 3, 24, 24, 8, 8);
+				g.setColor(c[i]);
+				g.fill(s);
+				g.setColor(i == on ? DesignKit.p.accent() : i == 0 ? R.line() : DesignKit.outline());
+				g.setStroke(new BasicStroke(i == on ? 2.4f : 1.2f));
+				g.draw(s);
+			}
+		}));
+	}
+
+	/** Three nodes with a colour of their own, and the part of the inspector where it's chosen. */
+	static JComponent coloured() {
+		JComponent open = DesignKit.column(head(t("Appearance", "Aparência"), t("Done", "Pronto")), DesignKit.gap(8), DesignKit.row(0, swatches(1), DesignKit.push()), DesignKit.gap(4),
+				DesignKit.row(0, DesignKit.caption(t("The first is the colour of its kind", "A primeira é a cor do tipo")), DesignKit.push()), DesignKit.gap(6),
+				DesignKit.row(0, DesignKit.link(t("Another colour…", "Outra cor…")), DesignKit.push()));
+		JComponent canvas = canvas(dangerToSelf("DangerToSelf"));
+		Map<String, Color> mine = Map.of("DangerToSelf", new Color(0xDCEBFF), "os", new Color(0x1E3A8A), "own", new Color(0xFDE2E1));
+		JPanel x = new JPanel(new BorderLayout()) {
+			@Override
+			protected void paintChildren(Graphics g) {
+				own = mine;
+				super.paintChildren(g);
+				own = Map.of();
+			}
+		};
+		x.add(canvas);
+		return editor(star(), 0, modelTab(), x, residentInspector(open), kbLoaded());
 	}
 
 	/** The states of a resident node: what kind of values it takes, and each state's options. */
@@ -316,7 +361,7 @@ public class MebnEditor2Mockups extends JComponent {
 				DesignKit.text(t("✓ No problems", "✓ Sem problemas"), Font.PLAIN, 12.5f, DesignKit.Kind.CONTEXT.line()), DesignKit.gap(14), DesignKit.caption(t("Insert an operator", "Inserir um operador")), DesignKit.gap(4), ops,
 				DesignKit.gap(14), DesignKit.caption(t("Insert a variable", "Inserir uma variável")), DesignKit.gap(4), DesignKit.row(4, DesignKit.chip("s"), DesignKit.chip("st"), DesignKit.chip("t"), DesignKit.push()), DesignKit.gap(14),
 				DesignKit.caption(t("Insert a node or an entity", "Inserir um nó ou uma entidade")), DesignKit.gap(4), DesignKit.search(t("Filter", "Filtrar")), DesignKit.gap(4), DesignKit.item(-8, DesignKit.glyph(R), "CloakMode(st)", null, false),
-				DesignKit.item(-8, DesignKit.glyph(R), "DangerToOthers(s, t)", null, false), DesignKit.item(-8, DesignKit.glyph(R), "DangerToSelf(s, t)", null, false), DesignKit.item(-8, DesignKit.glyph(E), "ST0", null, false));
+				DesignKit.item(-8, DesignKit.glyph(R), "DangerToOthers(s, t)", null, false), DesignKit.item(-8, DesignKit.glyph(R), "DangerToSelf(s, t)", null, false), DesignKit.item(-8, DesignKit.glyph(E), "ST0", null, false), DesignKit.gap(16), appearance());
 	}
 
 	static JComponent entityInspector() {
@@ -427,8 +472,10 @@ public class MebnEditor2Mockups extends JComponent {
 				g.setFont(DesignKit.font(Font.PLAIN, 12f));
 				g.setColor(DesignKit.p.mutedText());
 				g.drawString(f.summary, 20, 70);
+				arrange(g, getWidth() - 20, 30);
 				Map<String, N> by = new HashMap<>();
 				f.nodes.forEach(n -> by.put(n.id, n));
+				apart(f);
 				g.setStroke(new BasicStroke(1.6f));
 				for (String[] e : f.edges) {
 					Rectangle2D a = by.get(e[0]).box(), b = by.get(e[1]).box();
@@ -447,6 +494,9 @@ public class MebnEditor2Mockups extends JComponent {
 		};
 	}
 
+	/** Nodes with a colour of their own, by id. The text on it is the one that reads best: Core's {@code CanvasPalette.textOn}. */
+	static Map<String, Color> own = Map.of();
+
 	static void node(Graphics2D g, N n, boolean sel) {
 		Rectangle2D b = n.box();
 		Shape s = DesignKit.shape(n.kind, b.getX(), b.getY(), b.getWidth(), b.getHeight());
@@ -455,18 +505,19 @@ public class MebnEditor2Mockups extends JComponent {
 			g.setStroke(new BasicStroke(9f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
 			g.draw(s);
 		}
-		g.setColor(n.kind.fill());
+		Color fill = own.getOrDefault(n.id, n.kind.fill());
+		g.setColor(fill);
 		g.fill(s);
 		g.setColor(sel ? DesignKit.p.accent() : n.kind.line());
 		g.setStroke(n.kind == I && !sel ? new BasicStroke(1.5f, BasicStroke.CAP_BUTT, BasicStroke.JOIN_ROUND, 10, new float[] { 5, 3 }, 0) : new BasicStroke(sel ? 2.2f : 1.5f));
 		g.draw(s);
 		double y = b.getCenterY() + (n.sub == null ? 4.5 : -2) + (n.kind == C ? 3 : 0);
-		g.setColor(DesignKit.p.text());
+		g.setColor(DesignKit.p.textOn(fill));
 		g.setFont(DesignKit.font(n.kind == R || n.kind == DesignKit.Kind.DECISION || n.kind == DesignKit.Kind.UTILITY ? Font.BOLD : Font.PLAIN, 13f));
 		g.drawString(n.name, (float) (b.getCenterX() - g.getFontMetrics().stringWidth(n.name) / 2.0), (float) y);
 		if (n.sub != null) {
 			g.setFont(DesignKit.font(Font.PLAIN, 11.5f));
-			g.setColor(DesignKit.p.mutedText());
+			g.setColor(own.containsKey(n.id) ? DesignKit.p.textOn(fill) : DesignKit.p.mutedText());
 			g.drawString(n.sub, (float) (b.getCenterX() - g.getFontMetrics().stringWidth(n.sub) / 2.0), (float) y + 16);
 		}
 	}
@@ -480,6 +531,35 @@ public class MebnEditor2Mockups extends JComponent {
 			g.setColor(DesignKit.p.mutedText());
 			g.drawString((String) e[1], x + 24, y);
 			x += 32 + g.getFontMetrics().stringWidth((String) e[1]);
+		}
+	}
+
+	/** The button that puts the nodes in rows. It's in the MFrag's title line, so it never covers a node. */
+	static void arrange(Graphics2D g, int right, int top) {
+		String name = t("Arrange", "Organizar");
+		Font font = DesignKit.font(Font.PLAIN, 13f);
+		int w = DesignKit.width(font, name) + 24;
+		RoundRectangle2D r = new RoundRectangle2D.Double(right - w, top, w, 28, 14, 14);
+		g.setColor(DesignKit.panel());
+		g.fill(r);
+		g.setColor(DesignKit.outline());
+		g.setStroke(new BasicStroke(1f));
+		g.draw(r);
+		g.setColor(DesignKit.p.text());
+		g.setFont(font);
+		g.drawString(name, right - w + 12, top + 19);
+	}
+
+	/** No picture may show a node over another: at least 16 px are free between any two. */
+	static void apart(Frag f) {
+		for (N a : f.nodes) {
+			Rectangle2D near = a.box();
+			near.setFrame(near.getX() - 16, near.getY() - 16, near.getWidth() + 32, near.getHeight() + 32);
+			for (N b : f.nodes) {
+				if (a != b && near.intersects(b.box())) {
+					System.err.println("error: " + f.name + ": " + a.name + " is too close to " + b.name);
+				}
+			}
 		}
 	}
 
@@ -809,6 +889,29 @@ public class MebnEditor2Mockups extends JComponent {
 		return over(base, dlg, (W - 520) / 2, (H - 500) / 2, 520, 500, true);
 	}
 
+	/** An MFrag after Arrange nodes: a row for each kind, and the residents below their parents. The status line offers the way back. */
+	static JComponent arranged() {
+		List<JComponent> c = new ArrayList<>(List.of(DesignKit.search(t("Filter nodes and MFrags", "Filtrar nós e MFrags")), DesignKit.gap(8), DesignKit.item(0, null, "Starship_MTheory", "8 MFrags", false)));
+		for (String f : new String[] { "DangerToOthers_MFrag", "DangerToSelf_MFrag", "StarshipExistence_MFrag", "SRData_MFrag", "StarshipData_MFrag", "Zone_MFrag" }) {
+			c.add(fold(f, false, false));
+		}
+		c.add(fold("Starship_MFrag", true, true));
+		String[][] in = { { "r", "OperatorSpecies(st)" }, { "r", "HarmPotential(st, t)" }, { "r", "CloakMode(st)" }, { "r", "StarshipClass(st)" }, { "r", "DistFromOwn(st, t)" }, { "i", "ZoneFShips(z)" }, { "i", "DistFromOwn(st, tPrev)" }, { "i", "ZoneEShips(z)" }, { "c", "ItExists(st)" }, { "c", "¬ IsOwnStarship(st)" }, { "c", "StarshipZone(st) = z" } };
+		for (String[] n : in) {
+			c.add(DesignKit.item(28, DesignKit.glyph(n[0].equals("r") ? R : n[0].equals("i") ? I : C), n[1], null, false));
+		}
+		c.add(fold("SensorReport_MFrag", false, false));
+		String zone = t("from Zone_MFrag", "de Zone_MFrag");
+		int a = 130, b = 196, d = 274, e = 366, f = 458, h = 550;
+		List<N> n = List.of(new N("z", V, "isA(z, Zone)", null, 190, a), new N("st", V, "isA(st, Starship)", null, 350, a), new N("t", V, "isA(t, TimeStep)", null, 524, a), new N("tp", V, "isA(tPrev, TimeStep)", null, 714, a),
+				new N("ex", C, "ItExists(st)", null, 260, b), new N("own", C, "¬ IsOwnStarship(st)", null, 440, b), new N("sz", C, "StarshipZone(st) = z", null, 640, b),
+				new N("dp", I, "DistFromOwn(st, tPrev)", t("from Starship_MFrag", "de Starship_MFrag"), 250, d), new N("fs", I, "ZoneFShips(z)", zone, 496, d), new N("es", I, "ZoneEShips(z)", zone, 672, d),
+				new N("do", R, "DistFromOwn(st, t)", t("Absurd · OutOfRange + 4 more", "Absurd · OutOfRange e mais 4"), 250, e), new N("os", R, "OperatorSpecies(st)", t("Absurd · Cardassian · Friend + 3 more", "Absurd · Cardassian · Friend e mais 3"), 584, e), new N("sc", R, "StarshipClass(st)", t("Absurd · Cruiser · Explorer + 3 more", "Absurd · Cruiser · Explorer e mais 3"), 450, f),
+				new N("hp", R, "HarmPotential(st, t)", "true · false · absurd", 300, h), new N("cm", R, "CloakMode(st)", "true · false · absurd", 584, h));
+		return editor(star(), 0, side(0, DesignKit.all(c)), canvas(new Frag("Starship_MTheory", "Starship_MFrag", t("5 residents · 3 inputs · 3 context nodes · 4 variables", "5 residentes · 3 entradas · 3 nós de contexto · 4 variáveis"), n,
+				new String[][] { { "dp", "do" }, { "fs", "os" }, { "es", "os" }, { "os", "sc" }, { "os", "cm" }, { "sc", "hp" }, { "sc", "cm" }, { "do", "hp" } }, null)), null, t("Nodes arranged.  Undo", "Nós organizados.  Desfazer"));
+	}
+
 	/** The knowledge base menu, open: what is loaded, and everything that loads, saves or clears it. */
 	static JComponent kbMenu() {
 		JComponent base = editor(star(), 0, findingsTab(), canvas(dangerToSelf(null)), findingInspector(), kbLoaded());
@@ -907,7 +1010,7 @@ public class MebnEditor2Mockups extends JComponent {
 	static JComponent medg() {
 		Doc d = new Doc("MEBN — fisher.ubf", t("Knowledge base: empty", "Base: vazia"), null, new DesignKit.Kind[] { DesignKit.Kind.DECISION, DesignKit.Kind.UTILITY });
 		Frag f = new Frag("MEBN", "FisherMFrag", t("2 residents · 1 decision · 1 utility · 2 inputs · 2 context nodes · 3 variables", "2 residentes · 1 decisão · 1 utilidade · 2 entradas · 2 nós de contexto · 3 variáveis"),
-				List.of(new N("a", V, "isA(tPrev, TimeStep)", null, 150, 112), new N("b", V, "isA(t, TimeStep)", null, 350, 112), new N("c", V, "isA(sea, Sea)", null, 520, 130), new N("d", C, "tPrev = Previous(t)", null, 235, 178),
+				List.of(new N("a", V, "isA(tPrev, TimeStep)", null, 150, 112), new N("b", V, "isA(t, TimeStep)", null, 350, 112), new N("c", V, "isA(sea, Sea)", null, 520, 112), new N("d", C, "tPrev = Previous(t)", null, 235, 178),
 						new N("e", C, "¬ IsFirstTimeStep(t)", null, 455, 178), new N("f", I, "ActualFishVolume(sea, tPrev)", t("from this MFrag, one step earlier", "desta MFrag, um passo antes"), 180, 262), new N("g", I, "AllowableCatchVolume(sea, tPrev)", t("from this MFrag, one step earlier", "desta MFrag, um passo antes"), 500, 262),
 						new N("h", R, "ActualFishVolume(sea, t)", null, 180, 358), new N("i", R, "ObservedFishVolume(sea, t)", null, 500, 358), new N("j", DesignKit.Kind.DECISION, "AllowableCatchVolume(sea, t)", null, 180, 470),
 						new N("k", DesignKit.Kind.UTILITY, "UtilitySea(sea, t)", null, 500, 470)),
