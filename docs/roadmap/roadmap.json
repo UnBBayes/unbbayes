@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-21",
+  "updated": "2026-12-24",
   "generated_from": "portfolio.yaml",
   "projects": [
     {
@@ -45,68 +45,36 @@
   ],
   "releases": [
     {
-      "id": "web-1.1.0",
-      "project": "web",
-      "name": "Web 1.1.0 · Noisy-OR and REST v1",
-      "column": "Now",
-      "tracking": 1211
-    },
-    {
-      "id": "core-robust-edges",
+      "id": "core-evidence-patch",
       "project": "core",
-      "name": "Core 4.50.0 · Robust files and decisions",
-      "column": "Now",
-      "tracking": 1038
+      "name": "Core 4.51.1 · Right numbers from contradicting evidence",
+      "column": "Now"
     },
     {
-      "id": "plugins-p2",
-      "project": "plugins",
-      "name": "Plug-ins p2 · Translations and dark theme",
+      "id": "learning-1.18.0",
+      "project": "learning",
+      "name": "Learning 1.18.0 · The new learning API, as a preview",
+      "column": "Now"
+    },
+    {
+      "id": "mebn-learning-0.3.0",
+      "project": "mebn-learning",
+      "name": "MEBN Learning 0.3.0 · Learn from your own data",
+      "column": "Now"
+    },
+    {
+      "id": "ci-10x",
+      "project": "core",
+      "name": "CI 10x · Build time",
       "column": "Now",
-      "latest_by": "February 2027"
+      "tracking": 1508
     },
     {
       "id": "assistant-beta1",
       "project": "assistant",
-      "name": "Assistant 4.4x-beta1 · Measured every week, beyond one local model",
+      "name": "Assistant beta 1 · Measured every week, beyond one local model",
       "column": "Now",
-      "milestone": "assistant-beta1",
-      "latest_by": "January 2027"
-    },
-    {
-      "id": "mebn-1.21.0",
-      "project": "mebn",
-      "name": "MEBN 1.21.0 · Safety net and headless queries",
-      "column": "Now",
-      "tracking": 1773,
-      "latest_by": "March 2027"
-    },
-    {
-      "id": "python-0.1.0",
-      "project": "python",
-      "name": "Python 0.1.0 · REST client",
-      "column": "Now",
-      "tracking": 1992
-    },
-    {
-      "id": "mebn-learning-0.2.0",
-      "project": "mebn-learning",
-      "name": "MEBN Learning 0.2.0 · A learned theory runs in UnBBayes",
-      "column": "Now",
-      "tracking": 1761
-    },
-    {
-      "id": "learning-1.16.0",
-      "project": "learning",
-      "name": "Learning 1.16.0 · Learning as actions",
-      "column": "Now"
-    },
-    {
-      "id": "docs-2026.12",
-      "project": "docs-infra",
-      "name": "Docs 2026.12 · Release text and per-product downloads",
-      "column": "Now",
-      "tracking": 2276
+      "milestone": "assistant-beta1"
     },
     {
       "id": "docs-gallery-2",
@@ -116,109 +84,337 @@
       "tracking": 1803
     },
     {
-      "id": "mcp-1.2.2",
-      "project": "mcp",
-      "name": "MCP 1.2.2 · Desktop fixes (output schema, gallery files)",
+      "id": "desktop-zero-install",
+      "project": "docs-infra",
+      "name": "Zero-install desktop app · Unzip and run, no Java to install",
       "column": "Now",
-      "latest_by": "December 2026"
+      "tracking": 1789
     },
     {
-      "id": "plugins-p3",
+      "id": "docs-2027.01",
+      "project": "docs-infra",
+      "name": "Docs 2027.01 · The rest of the docs pages",
+      "column": "Now"
+    },
+    {
+      "id": "mebn-1.23.3",
+      "project": "mebn",
+      "name": "MEBN 1.23.3 · Right answers over time steps",
+      "column": "Now"
+    },
+    {
+      "id": "mebn-1.24.0",
+      "project": "mebn",
+      "name": "MEBN 1.24.0 · Table scale and counting",
+      "column": "Now"
+    },
+    {
+      "id": "mebn-2.0.0",
+      "project": "mebn",
+      "name": "MEBN 2.0 · The new MEBN editor",
+      "column": "Now"
+    },
+    {
+      "id": "plugins-p4",
       "project": "plugins",
-      "name": "Plug-ins p3 · Sampling plug-ins' texts and Central",
-      "column": "Later"
+      "name": "Plug-ins p4 · Files open without needless questions",
+      "column": "Now"
     },
     {
-      "id": "core-new-queries",
-      "project": "core",
-      "name": "Core 4.51.0 · Query actions",
-      "column": "Next",
-      "latest_by": "May 2027"
+      "id": "mcp-1.4.0",
+      "project": "mcp",
+      "name": "MCP 1.4.0 · Learning tools",
+      "column": "Now"
     },
     {
       "id": "web-1.2.0",
       "project": "web",
       "name": "Web 1.2.0 · Sign-in",
-      "column": "Next",
-      "tracking": 1246,
-      "latest_by": "February 2027"
+      "column": "Now",
+      "tracking": 1246
+    },
+    {
+      "id": "plugins-p5",
+      "project": "plugins",
+      "name": "Plug-ins p5 · PR-OWL 2 keeps your models",
+      "column": "Next"
+    },
+    {
+      "id": "mebn-1.25.0",
+      "project": "mebn",
+      "name": "MEBN 1.25.0 · The new table language",
+      "column": "Next"
+    },
+    {
+      "id": "mebn-1.26.0",
+      "project": "mebn",
+      "name": "MEBN 1.26.0 · Numeric nodes",
+      "column": "Later"
+    },
+    {
+      "id": "mebn-1.27.0",
+      "project": "mebn",
+      "name": "MEBN 1.27.0 · One PR-OWL reader, and models as text",
+      "column": "Later"
+    },
+    {
+      "id": "core-open-example",
+      "project": "core",
+      "name": "Core 4.52.0 · Open Example, for the desktop app",
+      "column": "Next"
+    },
+    {
+      "id": "core-bounded-bins",
+      "project": "core",
+      "name": "Core 4.53.0 · Numeric nodes",
+      "column": "Later"
+    },
+    {
+      "id": "core-5.0",
+      "project": "core",
+      "name": "Core 5.0 · New design and Java 21",
+      "column": "Later"
+    },
+    {
+      "id": "plugins-core-5",
+      "project": "plugins",
+      "name": "Plug-ins for Core 5.0 · Every plug-in, made for 5.0",
+      "column": "Later"
+    },
+    {
+      "id": "core-5.1",
+      "project": "core",
+      "name": "Core 5.1 · Shared parts for Learning 2.0",
+      "column": "Later"
+    },
+    {
+      "id": "core-new-queries",
+      "project": "core",
+      "name": "Core 5.2 · Query actions",
+      "column": "Later"
     },
     {
       "id": "web-1.3.0",
       "project": "web",
       "name": "Web 1.3.0 · Model gallery",
-      "column": "Later",
-      "latest_by": "March 2027"
+      "column": "Next"
+    },
+    {
+      "id": "assistant-beta2",
+      "project": "assistant",
+      "name": "Assistant beta 2 · Learn from your data",
+      "column": "Next"
     },
     {
       "id": "python-0.2.0",
       "project": "python",
       "name": "Python 0.2.0 · Wheels and notebooks",
-      "column": "Later",
-      "latest_by": "April 2027"
+      "column": "Next"
     },
     {
       "id": "learning-2.0.0",
       "project": "learning",
-      "name": "Learning 2.0.0 · Guided learning wizard",
-      "column": "Later",
+      "name": "Learning 2.0.0 · Learning as a page with steps",
+      "column": "Next",
       "tracking": 1160
     },
     {
-      "id": "mcp-1.3.0",
-      "project": "mcp",
-      "name": "MCP 1.3.0 · Learning tools",
-      "column": "Later",
-      "latest_by": "June 2027"
+      "id": "docs-4.51.0.1",
+      "project": "docs-infra",
+      "name": "Docs 4.51.0.1 · Which code to clone for the MEBN Learning tutorials",
+      "column": "Next"
     },
     {
-      "id": "desktop-zero-install",
+      "id": "plugin-manager",
       "project": "docs-infra",
-      "name": "Zero-install desktop app · Unzip and run, no Java to install",
-      "column": "Next",
-      "tracking": 1789
+      "name": "Desktop 2 · Plug-in manager",
+      "column": "Later"
+    },
+    {
+      "id": "desktop-editions",
+      "project": "docs-infra",
+      "name": "Desktop 3 · Editions",
+      "column": "Later"
     },
     {
       "id": "launch-2027",
       "project": "docs-infra",
       "name": "Launch 2027 · Public launch",
-      "column": "Later",
-      "latest_by": "April 2027"
-    },
-    {
-      "id": "mebn-learning-0.3.0",
-      "project": "mebn-learning",
-      "name": "MEBN Learning 0.3.0 · Elicited prior with learned trust",
-      "column": "Next"
+      "column": "Later"
     },
     {
       "id": "mebn-learning-0.4.0",
       "project": "mebn-learning",
-      "name": "MEBN Learning 0.4.0 · Ontology in, PR-OWL 2 out",
-      "column": "Later"
+      "name": "MEBN Learning 0.4.0 · Counts and MODE that scale",
+      "column": "Next"
     },
     {
       "id": "mebn-learning-0.5.0",
       "project": "mebn-learning",
-      "name": "MEBN Learning 0.5.0 · Learn from data in the MEBN editor",
+      "name": "MEBN Learning 0.5.0 · Numeric columns",
       "column": "Later"
     },
     {
       "id": "mebn-learning-0.6.0",
       "project": "mebn-learning",
-      "name": "MEBN Learning 0.6.0 · Statements, review and questions",
+      "name": "MEBN Learning 0.6.0 · Inside the MEBN 2.0 editor",
       "column": "Later"
     },
     {
       "id": "mebn-learning-0.7.0",
       "project": "mebn-learning",
-      "name": "MEBN Learning 0.7.0 · Agents and the web",
+      "name": "MEBN Learning 0.7.0 · Ontology in, PR-OWL 2 out",
       "column": "Later"
+    },
+    {
+      "id": "mebn-learning-0.8.0",
+      "project": "mebn-learning",
+      "name": "MEBN Learning 0.8.0 · Elicited prior with learned trust",
+      "column": "Later"
+    },
+    {
+      "id": "mebn-learning-0.9.0",
+      "project": "mebn-learning",
+      "name": "MEBN Learning 0.9.0 · Statements, review and questions",
+      "column": "Later"
+    },
+    {
+      "id": "mebn-learning-0.10.0",
+      "project": "mebn-learning",
+      "name": "MEBN Learning 0.10.0 · Agents and the web",
+      "column": "Later"
+    },
+    {
+      "id": "mcp-1.3.0",
+      "project": "mcp",
+      "name": "MCP 1.3.0 · Interval answers",
+      "column": "Shipped",
+      "tracking": 2935,
+      "shipped": "December 2026"
+    },
+    {
+      "id": "mebn-1.23.2",
+      "project": "mebn",
+      "name": "MEBN 1.23.2 · A failed save keeps your files",
+      "column": "Shipped",
+      "shipped": "December 2026"
+    },
+    {
+      "id": "plugins-p3",
+      "project": "plugins",
+      "name": "Plug-ins p3 · Sampling plug-ins' texts and Central",
+      "column": "Shipped",
+      "shipped": "December 2026"
+    },
+    {
+      "id": "mebn-learning-0.2.0",
+      "project": "mebn-learning",
+      "name": "MEBN Learning 0.2.0 · A learned theory runs in UnBBayes",
+      "column": "Shipped",
+      "tracking": 1761,
+      "shipped": "December 2026"
+    },
+    {
+      "id": "core-intervals",
+      "project": "core",
+      "name": "Core 4.51.0 · Interval answers",
+      "column": "Shipped",
+      "tracking": 2856,
+      "shipped": "December 2026"
+    },
+    {
+      "id": "mebn-1.23.1",
+      "project": "mebn",
+      "name": "MEBN 1.23.1 · Right answers from contradicting findings",
+      "column": "Shipped",
+      "shipped": "December 2026"
+    },
+    {
+      "id": "learning-1.17.0",
+      "project": "learning",
+      "name": "Learning 1.17.0 · Public API for MEBN Learning",
+      "column": "Shipped",
+      "shipped": "December 2026"
+    },
+    {
+      "id": "mebn-1.23.0",
+      "project": "mebn",
+      "name": "MEBN 1.23.0 · Golden tests and table-language fixes",
+      "column": "Shipped",
+      "shipped": "December 2026"
+    },
+    {
+      "id": "python-0.1.0",
+      "project": "python",
+      "name": "Python 0.1.0 · REST client",
+      "column": "Shipped",
+      "tracking": 1992,
+      "shipped": "December 2026"
+    },
+    {
+      "id": "docs-2026.12",
+      "project": "docs-infra",
+      "name": "Docs 2026.12 · Release text and per-product downloads",
+      "column": "Shipped",
+      "tracking": 2276,
+      "shipped": "December 2026"
+    },
+    {
+      "id": "mebn-1.22.0",
+      "project": "mebn",
+      "name": "MEBN 1.22.0 · Safety net and headless queries",
+      "column": "Shipped",
+      "tracking": 1773,
+      "shipped": "December 2026"
+    },
+    {
+      "id": "core-robust-edges",
+      "project": "core",
+      "name": "Core 4.50.0 · Robust files and decisions",
+      "column": "Shipped",
+      "tracking": 1038,
+      "shipped": "December 2026"
+    },
+    {
+      "id": "web-1.1.0",
+      "project": "web",
+      "name": "Web 1.1.0 · Noisy-OR and REST v1",
+      "column": "Shipped",
+      "tracking": 1211,
+      "shipped": "December 2026"
+    },
+    {
+      "id": "mcp-1.2.3",
+      "project": "mcp",
+      "name": "MCP 1.2.3 · bayes_update layout fix",
+      "column": "Shipped",
+      "shipped": "December 2026"
+    },
+    {
+      "id": "plugins-p2",
+      "project": "plugins",
+      "name": "Plug-ins p2 · Translations and dark theme",
+      "column": "Shipped",
+      "shipped": "December 2026"
     },
     {
       "id": "infra-2026.12a",
       "project": "docs-infra",
       "name": "Infra 2026.12a · Correct release numbers, MCP CI",
+      "column": "Shipped",
+      "shipped": "December 2026"
+    },
+    {
+      "id": "mcp-1.2.2",
+      "project": "mcp",
+      "name": "MCP 1.2.2 · Desktop fixes (output schema, gallery files)",
+      "column": "Shipped",
+      "shipped": "December 2026"
+    },
+    {
+      "id": "docs-web-1.0.0",
+      "project": "docs-infra",
+      "name": "Docs for Web 1.0.0 · Web 1.0.0 pages on the site",
       "column": "Shipped",
       "shipped": "December 2026"
     },
