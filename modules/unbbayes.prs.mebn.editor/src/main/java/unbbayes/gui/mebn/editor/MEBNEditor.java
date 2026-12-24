@@ -244,6 +244,7 @@ public class MEBNEditor extends JPanel {
 		columns.addChangeListener(e -> showColumnButtons());
 		backToSelectWithEsc();
 		inspectWithEnter();
+		moveWithArrows();
 		PartKeys.install(this, header, sideBar, toolPlace, canvasScroll, inspector);
 		status.setText(words.get("ready"));
 		showPlugins();
@@ -362,6 +363,28 @@ public class MEBNEditor extends JPanel {
 				openInspector(true);
 			}
 		});
+	}
+
+	/** The arrow keys go from node to node, so that the canvas works without a mouse. */
+	private void moveWithArrows() {
+		int[] keys = {KeyEvent.VK_LEFT, KeyEvent.VK_RIGHT, KeyEvent.VK_UP, KeyEvent.VK_DOWN};
+		int[][] ways = {{-1, 0}, {1, 0}, {0, -1}, {0, 1}};
+		for (int i = 0; i < keys.length; i++) {
+			int[] way = ways[i];
+			canvas.getInputMap().put(KeyStroke.getKeyStroke(keys[i], 0), "node" + i);
+			canvas.getActionMap().put("node" + i, new AbstractAction() {
+
+				private static final long serialVersionUID = 1L;
+
+				@Override
+				public void actionPerformed(ActionEvent e) {
+					Node next = canvas.nodeTowards(way[0], way[1]);
+					if (next != null) {
+						selectOnCanvas(next);
+					}
+				}
+			});
+		}
 	}
 
 	private void showView() {
@@ -1612,6 +1635,39 @@ public class MEBNEditor extends JPanel {
 			}
 			addArc(from.getNode(), to.getNode());
 			return null; // the canvas was drawn again, with the arc
+		}
+
+		/**
+		 * @return the nearest node on that side of the one that is selected; the first one, from the top, when none or several are;
+		 *         null when there is none on that side
+		 */
+		Node nodeTowards(int right, int down) {
+			UShape from = MEBNEditor.this.controller.getSelectedNodes().size() == 1
+					? getNodeUShape(MEBNEditor.this.controller.getSelectedNode()) : null;
+			Node nearest = null;
+			double least = Double.MAX_VALUE;
+			for (Component component : getComponents()) {
+				if (!(component instanceof INodeHolderShape) || component == from) {
+					continue;
+				}
+				double x = component.getBounds().getCenterX(), y = component.getBounds().getCenterY(), far;
+				if (from == null) {
+					far = y * 10000 + x; // the top row first, and its left end
+				} else {
+					x -= from.getBounds().getCenterX();
+					y -= from.getBounds().getCenterY();
+					double ahead = x * right + y * down, aside = Math.abs(x * down) + Math.abs(y * right);
+					if (ahead <= 0) {
+						continue;
+					}
+					far = ahead + 2 * aside; // one that is straight ahead comes before a closer one that is off to a side
+				}
+				if (far < least) {
+					least = far;
+					nearest = ((UShape) component).getNode();
+				}
+			}
+			return nearest;
 		}
 
 		/** Deletes the selected nodes and arcs: the <i>Delete</i> key and the tool come here. */
