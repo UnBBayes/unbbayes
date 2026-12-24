@@ -9,6 +9,9 @@
 	<body>
 	
 		<release version="4.52.0" date="unreleased" description="Changes after 4.51.1. Issues refer to https://github.com/UnBBayes/unbbayes/issues">
+			<action dev="Rommel Carvalho" type="fix" issue="3002">
+				Plug-in MLN 1.0.8: the windows that load a model, evidence or query file started in the folder UnBBayes was started from, which is the root of the disk in the macOS desktop app. They now start in the folder that File &gt; Open uses, and File &gt; Open follows them when you pick a file in another folder. (3002)
+			</action>
 			<action dev="Rommel Carvalho" type="add" issue="2960">
 				Plug-in MEBN 1.24.0: a program can stop a query of the default algorithm. ModelController.query and MEBNQueryService.generateSSBN take a signal that is asked between the steps, while the structure is built and while a table is filled; a stop throws QueryCancelledException, and the same query can be asked again. ModelController.isQueryCancellable says whether the chosen algorithm can stop. No window uses it yet. (2960)
 			</action>
@@ -102,6 +105,9 @@
 			</action>
 			<action dev="Rommel Carvalho" type="fix" issue="2778">
 				Plug-in MEDG 0.1.1: a query no longer saves its network (XMLBIF) and its log under examples/MEBN/SSBN of the working folder unless asked. To save again: unbbayes.prs.mebn.ssbn.util.SSBNDebugInformationUtil.save=true in application.properties or as a system property. (2778)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3119">
+				An XMLBIF file (.xml, versions 0.4 to 0.6) with a picture in it opens again; it failed on Java 9 and later. UnBBayes doesn't show the picture and doesn't write it when you save. A damaged picture is left out, and the rest of the file opens. (3119)
 			</action>
 		</release>
 		<release version="4.51.1" date="unreleased" description="Fixes after 4.51.0. Issues refer to https://github.com/UnBBayes/unbbayes/issues">
