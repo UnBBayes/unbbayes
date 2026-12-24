@@ -313,6 +313,30 @@ public class NumericTablesTest {
 				refused());
 	}
 
+	/** The last written bin has the largest number too, so its last edge is one above it. */
+	@Test
+	public void writtenBinsOfWholeNumbers() {
+		ProbabilisticNode x = number("X", NumericType.whole(0, 20), "bins { 0..4: 0.25, 4..10: 0.75 }", NONE, 32);
+		ProbabilisticNode y = child("Y", "case { X <= 3 -> true; else -> false }", x);
+		ProbabilisticNode z = child("Z", "case { X <= 10 -> true; else -> false }", x);
+		NumericTables.compute(network);
+		assertEquals(Arrays.asList("0..3", "4..10", "11..20"), states(x));
+		assertArrayEquals(new float[] { 0.25f, 0.75f, 0 }, table(x), 0);
+		compile();
+		assertEquals(0.25, y.getMarginalAt(0), 1e-7);
+		assertEquals(1, z.getMarginalAt(0), 1e-7);
+	}
+
+	/** One arm knows only its bins, the other one knows everything: the bins are those of the first, and no edge is added. */
+	@Test
+	public void writtenBinsBesideAnotherDistribution() {
+		ProbabilisticNode d = discrete("D", 0.5f, 0.5f);
+		ProbabilisticNode x = number("X", NumericType.real(0, 200),
+				"case { D = true -> bins { 0..90: 0.25, 90..200: 0.75 }; else -> uniform(0, 200) }", NONE, 32, d);
+		NumericTables.compute(network);
+		assertArrayEquals(new float[] { 0.25f, 0.75f, 0.45f, 0.55f }, table(x), 1e-7f);
+	}
+
 	/** @return the message, after checking that no node changed */
 	private String refused() {
 		List<List<String>> states = new ArrayList<List<String>>();
