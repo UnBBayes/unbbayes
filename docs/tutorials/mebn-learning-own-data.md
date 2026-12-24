@@ -1,14 +1,15 @@
 # Learn an MTheory from your own data, without a window
 
 <!-- #3540. python/mebn-learning/tests/test_tutorial_own_data.py runs the commands of this page and of the Portuguese one, and
-     compares every output, table row and count with the run. First half: the data and the columns. -->
+     compares every output and table row with the run. Not in the test: the 122 under "What to take with you", from a run
+     without the choice for flights.dep_delay. -->
 
 !!! note "Coming in MEBN Learning 0.3.0"
-    This page describes a version that isn't released yet. It covers the first two of six steps, *Data* and *Columns*. The
-    others, from learning to asking a question, will be added here. The numbers may still change before the release.
+    This page describes a version that isn't released yet. The numbers may still
+    change before the release.
 
 You have tables that point at each other, such as flights, the planes that flew them and the weather when they left. This
-tutorial prepares such tables for learning an **MTheory**: a probabilistic model of all of them together, which UnBBayes can open
+tutorial learns an **MTheory** from such tables: a probabilistic model of all of them together, which UnBBayes can open
 and answer questions with. You don't need a model to start from, and you don't need to know MEBN.
 
 *Em português: [Aprender uma MTheory dos seus dados, sem janela](../pt/mebn-learning-seus-dados.md).*
@@ -17,7 +18,7 @@ The question we'll work towards: **will a flight arrive 15 minutes late or more?
 
 ## What you need
 
-- [Git](https://git-scm.com/) and [uv](https://docs.astral.sh/uv/), a free installer for Python programs. This half needs no Java.
+- [Git](https://git-scm.com/) and [uv](https://docs.astral.sh/uv/), a free installer for Python programs. From step 5 on, also Java 8 or later.
 - UnBBayes' repository, which has the program and the example's tables:
 
 ```text
@@ -249,15 +250,144 @@ learned from, as in real use. The report says how the year would be split:
 The model will learn from January to August, and then be tested on September to December. Both lines describe the same column of
 dates, once for each table that has it. For our question, the flight's own date counts: `flights.time_hour`.
 
-## What comes next
+## 5. Learn the model
 
-You now have tables that are ready to learn from, and you know what the model won't be able to tell you. The next steps of this
-tutorial come with MEBN Learning 0.3.0:
+From here on you need Java 8 or later, because UnBBayes writes the model and calculates the answers. This command fetches
+UnBBayes' part once, about 35 MB:
 
-- learn the model, with `learn-data`;
-- read how well it predicts the later months, also if the answer is *not well*;
-- look at what it found, leave out what makes no sense, and open it in UnBBayes;
-- ask it about one flight.
+```sh
+uv run mebn-learning setup-java
+```
 
-All the problems and choices are in
-[Check your own tables before learning](https://github.com/UnBBayes/unbbayes/blob/main/python/mebn-learning/docs/own-data.md).
+Now learn. The command is the one that the last check printed, with `--date` added: two of our columns are dates, and only you know which
+one says what came first.
+
+```sh
+uv run mebn-learning learn-data examples/flights flights-model --choices examples/flights-choices.json --date flights.time_hour
+```
+
+```text title="Last lines"
+On later months, it predicts 4 of 5 columns better than their overall frequencies.
+wrote flights-model (report.md, report.json, learned/learned.ubf)
+```
+
+It takes well under a minute on a recent laptop. The program did two different things:
+
+1. **It tested.** It learned from January to August only, and predicted the flights of September to December.
+2. **It learned again from the whole year,** and saved that model in `flights-model/learned/learned.ubf`. The test's scores are the
+   best guess of how well it will do.
+
+## 6. Read how good it is
+
+Open `flights-model/report.md`. Read it **before** you look at the model: a model can look sensible and still predict badly. Its title says:
+
+> On later months, it predicts 4 of 5 columns better than their overall frequencies
+
+That sounds good. But our question is about one column, `late`, and a few lines further down is the sentence that matters:
+
+> Don't rely on this model to predict flights.late. For flights.late, the test doesn't show that it does better than the column's overall frequencies.
+
+The table shows it column by column:
+
+<!-- from report.md -->
+
+| Column | Later months | Gain (99% range) | Tested on | Gain on random days |
+|---|---|---|---|---|
+| flights.carrier | Better | 1.12 (1.07 to 1.16) | 1,906 rows, 121 days | 1.15 |
+| flights.dest | Better | 0.40 (0.35 to 0.46) | 1,906 rows, 121 days | 0.42 |
+| flights.distance | Better | 0.41 (0.38 to 0.45) | 1,906 rows, 121 days | 0.42 |
+| flights.hour | Better | 0.06 (0.03 to 0.09) | 1,906 rows, 121 days | 0.07 |
+| flights.late | Not clear | 0.00 (-0.01 to 0.02) | 1,883 rows, 121 days | 0.03 |
+
+- **The gain** says how much better the model predicts the column than somebody who only knows how often each value occurs. Zero is no better.
+- **The range** in brackets says how sure that is. For `late` it goes from below zero to above it, so the model may help a little or not at
+  all. That's why it says *Not clear*.
+- **Better isn't the same as useful.** The model is good at the airline (`carrier`), because it knows the plane's maker and model. But you
+  always know a flight's airline, so nobody needs that prediction.
+
+Another table shows what that means if you wanted to pick out the late flights:
+
+<!-- from report.md -->
+
+| Column | Value | Ranked highest | Have the value | At random |
+|---|---|---|---|---|
+| flights.late | yes | 188 | 56 | about 41.5 |
+
+Of the 188 flights that the model thinks most likely to be late, 56 were. If you had picked 188 flights at random, about 42 would have been. The
+other 132 weren't late.
+
+**So the answer to our question is: not from these columns.** That is a real result, and a common one. Without the test on later months you
+wouldn't know it.
+
+You may want to change something now and try again. You can, but **a test is only fair the first time.** If you keep changing until the score looks
+good, you have fitted the model to the test. The report counts how often the same rows were used, and tells you.
+
+## 7. Look at what it found
+
+The report lists the model's **arcs**: which column helps to predict which. Four of them:
+
+<!-- from report.md -->
+
+| Arc | Does it help? | Own gain (99% range) | Found again in |
+|---|---|---|---|
+| planes.model → flights.carrier, over flights.tailnum | ✓ Helps | 0.31 (0.27 to 0.34) | 20 of 20 random halves of the days to learn from |
+| planes.seats → flights.dest, over flights.tailnum | ✓ Helps | 0.08 (0.06 to 0.11) | 16 of 20 random halves of planes |
+| flights.hour → flights.late | ? Not clear | 0.01 (-0.01 to 0.02) | 19 of 20 random halves of the days to learn from |
+| weather.precip → flights.late, over flights.origin+time_hour | **Not tested**, no tested model had it | – | 7 of 20 random halves of the days to learn from |
+
+- **✓ Helps:** without this arc, the flights of the later months are predicted worse. A plane's model says a lot about its airline.
+- **? Not clear:** the test can't tell. Here that's the arc from the hour to `late`.
+- **Not tested:** only the model of the whole year has the arc. The one that was tested, from January to August, didn't have it.
+- **Found again in** says in how many of 20 random halves of the data the same arc came up. An arc that is found in 7 of 20 could be chance.
+
+The two arcs into `late` do make sense: later in the day, and in the rain, more flights are late. An arc says that one column helps to predict another, and
+never that it is the cause.
+
+You can open `learned.ubf` in UnBBayes, with the MEBN plug-in. Keep `learned.owl` beside it, because the two files belong together.
+
+## 8. Ask about one flight
+
+`ask` answers a question about one row of your tables. You name the column and the row's key. Flight 33401 was due to leave JFK at
+18:20 on a day in October, and no rain was recorded at that hour:
+
+```sh
+uv run mebn-learning ask flights-model/check/data flights-model/learned/theory.json --node flights.late --key 33401 --out answer.json
+```
+
+```text title="Answer"
+flights.late of id 33401: no 0.6462, yes 0.3348, missing 0.0189 (calculated exactly from the learned model)
+```
+
+The model gives it a 33% chance of being late. Flight 287351 was due to leave JFK at 18:00 on a day in August, and it rained:
+
+```sh
+uv run mebn-learning ask flights-model/check/data flights-model/learned/theory.json --node flights.late --key 287351 --out answer.json
+```
+
+```text title="Answer"
+flights.late of id 287351: no 0.2736, yes 0.6577, missing 0.0688 (calculated exactly from the learned model)
+```
+
+Now it is 66%. The model never sees the value that you ask about. `answer.json` lists the values that the answer rests on: here only the hour and
+the rain.
+
+Both flights were in fact late, by 170 and 119 minutes. A 33% chance doesn't mean *on time*: it means one in three. And *calculated exactly* is about the
+arithmetic, not about the model. Remember what the report said: don't rely on this model for `late`.
+
+??? info "The warning about Ask in import-report.md"
+    The report of step 4 says that Ask may not be able to answer questions that use `carrier`, because one plane has 13 flights.
+    That can happen when the airlines of many flights of the same plane are unknown. Our question doesn't use the airline.
+
+## What to take with you
+
+1. **Leave out what you wouldn't know in time.** We tried it: with the departure delay left in, 122
+   of the 188 flights were late, not 56. That model is useless, because it needs to know how late the plane left.
+2. **Look at who is left out.** Ours knows almost nothing about Envoy.
+3. **Read the test before the model,** and look for the column that you care about, not at the title.
+4. **A weak result is a result.** Better columns, such as the airport or the delay of the plane's flight before, may do more than another try with
+   the same ones.
+
+More about each step:
+[your tables](https://github.com/UnBBayes/unbbayes/blob/main/python/mebn-learning/docs/own-data.md),
+[learning and the report](https://github.com/UnBBayes/unbbayes/blob/main/python/mebn-learning/docs/learn-data.md) and
+[asking](https://github.com/UnBBayes/unbbayes/blob/main/python/mebn-learning/docs/ask.md).

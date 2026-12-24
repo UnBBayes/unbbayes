@@ -11,7 +11,9 @@ import shutil
 from pathlib import Path
 
 import pytest
+from test_learn_data import exported
 
+from mebn_learning import learndata
 from mebn_learning.cli import main
 
 PACKAGE = Path(__file__).parents[1]
@@ -27,6 +29,12 @@ def blocks(page: str, language: str, title: str = "") -> list[str]:
     return [body for name, rest, body in BLOCK.findall(page) if name == language and title in rest]
 
 
+def commands(name: str) -> list[str]:
+    every = blocks(PAGES["en"].read_text(encoding="utf-8"), "sh")
+    assert all(c.startswith(RUN) for c in every)
+    return [c for c in every if c.removeprefix(RUN).split()[0] == name]
+
+
 @pytest.fixture(params=PAGES)
 def page(request) -> str:
     return PAGES[request.param].read_text(encoding="utf-8")
@@ -40,8 +48,7 @@ def reader(tmp_path_factory):
     shutil.copytree(PACKAGE / "examples" / "flights", folder / "examples" / "flights")
     shutil.copy(PACKAGE / "examples" / "flights-choices.json", folder / "examples")
     with contextlib.chdir(folder):
-        for command in blocks(PAGES["en"].read_text(encoding="utf-8"), "sh"):
-            assert command.startswith(RUN), command
+        for command in commands("check-data"):
             printed = io.StringIO()
             with contextlib.redirect_stdout(printed), contextlib.redirect_stderr(printed):
                 code = main(command.removeprefix(RUN).split())
@@ -141,3 +148,39 @@ def test_what_becomes_of_a_proposed_link(reader):
     assert (len(links), len(flights["links"])) == (2, 1)
     decided = learned("decided", choices)
     assert decided["tailnum"] and not decided["origin"]
+
+
+@pytest.fixture(scope="module")
+def learned(reader, tmp_path_factory):
+    """The page's ``learn-data``, with the usual stand-in for the Java side: the folder, and what it printed."""
+    folder = reader[0]
+    (command,) = commands("learn-data")
+    printed = io.StringIO()
+    with pytest.MonkeyPatch.context() as patch, contextlib.chdir(folder):
+        patch.setenv("UNBBAYES_CONFIG_DIR", str(tmp_path_factory.mktemp("settings")))
+        patch.setattr(learndata, "java_runner", lambda *a: exported)
+        with contextlib.redirect_stdout(printed), contextlib.redirect_stderr(printed):
+            assert main(command.removeprefix(RUN).split()) == 0
+    return folder / "flights-model", printed.getvalue()
+
+
+def test_the_learning_ends_as_shown(page, learned):
+    (shown,) = blocks(page, "text", "Last lines")
+    assert learned[1].endswith(shown)
+
+
+def test_what_is_quoted_from_the_learning_report_is_in_it(page, learned):
+    report = (learned[0] / "report.md").read_text(encoding="utf-8").splitlines()
+    quoted = [part.partition("\n\n")[0].splitlines() for part in page.split("<!-- from report.md -->\n\n")[1:]]
+    assert len(quoted) == 3 and [line for part in quoted for line in part if line not in report] == []
+    said = re.findall(r"^> (.+)$", page, re.MULTILINE)
+    assert len(said) == 2 and [line for line in said if line not in report and f"# {line}" not in report] == []
+
+
+def test_the_late_flights_in_the_text(page, learned):
+    """56 of the 188 flights ranked highest were late, 132 weren't, and about 42 would be by chance."""
+    columns = json.loads((learned[0] / "report.json").read_text(encoding="utf-8"))["columns"]
+    late = next(c for c in columns if c["column"] == "flights.late")
+    yes = next(p for p in late["picks"] if p["value"] == "yes")
+    assert (yes["rows"], yes["found"], round(yes["at_random"])) == (188, 56, 42)
+    assert all(re.search(rf"\b{n}\b", page) for n in (188, 56, 42, 188 - 56))
