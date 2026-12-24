@@ -429,7 +429,15 @@ public class PrOwlIO extends PROWLModelUser implements MebnIO {
 	public void setSaver(SaverPrOwlIO saver) {
 		this.saver = saver;
 	}
-	
-	
-	
+
+	/**
+	 * Saving writes X.owl, and Protege adds X.repository, its list of places to look for imported ontologies (issue
+	 * #3047). This overrides a method that BaseIO has since core 4.52.0. The module builds against an older core, so there
+	 * is no Override annotation yet.
+	 */
+	public java.util.List<File> getFilesWritten(File output) {
+		int dot = output.getName().lastIndexOf('.');
+		String base = dot < 0 ? output.getName() : output.getName().substring(0, dot);
+		return java.util.Arrays.asList(output, new File(output.getParentFile(), base + ".repository"));
+	}
 }

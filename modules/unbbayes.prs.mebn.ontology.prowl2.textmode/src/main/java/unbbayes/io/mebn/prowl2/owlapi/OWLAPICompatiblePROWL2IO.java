@@ -10848,4 +10848,8 @@ public class OWLAPICompatiblePROWL2IO
 		this.isForceDeterministicArgumentOrder = force;
 	}
 
+	/** The OWL API writes the chosen file alone, without the .repository file of the PR-OWL 1 format (issue #3047). */
+	public java.util.List<File> getFilesWritten(File output) {
+		return java.util.Collections.singletonList(output);
+	}
 }
