@@ -106,6 +106,10 @@ import json, os, sys
 state = json.load(open(os.environ["STUB_STATE"]))
 with open(os.environ["STUB_LOG"] + ".curl", "a") as log:
     log.write(sys.argv[-1] + "\n")
+if sys.argv[-1].endswith("/terms"):
+    page = state.get("terms", "<h1>Termos de uso</h1>")
+    print(page.replace("ADDRESS", sys.argv[-1]))
+    sys.exit(0 if page else 22)
 if "/privacy" in sys.argv[-1]:
     page = state.get("notice", "<h1>Aviso de privacidade</h1>")
     print(page.replace("ADDRESS", sys.argv[-1]))
@@ -294,7 +298,7 @@ class SignInDeployTest(unittest.TestCase):
         # 200 with the start page, as the web server answers for any address it doesn't know
         for other in ("<title>UnBBayes</title>", '<title>UnBBayes</title><link rel="canonical" href="ADDRESS">'):
             self.state(notice=other)
-            self.refused("says nothing about privacy", **on)
+            self.refused("isn't the privacy notice", **on)
         self.state(notice="<h1>PRIVACY notice</h1>")
         self.turn_on()
         self.assertEqual(NOTICE, self.latest()["env"][name])
@@ -315,7 +319,7 @@ class SignInDeployTest(unittest.TestCase):
         self.works(PROMOTE="v120")
         self.works(PREVIEW="v121", LIVE_DATABASE="1")
         self.assertEqual("/privacy", self.latest()["env"][name], "the next release keeps it")
-        for page, why in (("", "doesn't open"), ("<title>UnBBayes</title>", "says nothing about privacy")):
+        for page, why in (("", "doesn't open"), ("<title>UnBBayes</title>", "isn't the privacy notice")):
             self.state(notice=page)
             self.refused(why, PROMOTE="v121")
             for more in ({"PRIVACY_NOTICE": "/privacy"}, {}):  # given again, or kept from the live revision
@@ -324,6 +328,28 @@ class SignInDeployTest(unittest.TestCase):
                 self.assertIn(why, result.stderr)
                 self.assertIn("with 0% traffic. Don't promote it", result.stderr)
                 self.assertNotIn("then:", result.stdout, "no command that promotes it")
+
+    def test_the_terms_of_use_come_with_the_notice_in_the_program(self):
+        """/terms (#3863): both pages are the public copy's, and neither goes live as a placeholder."""
+        name, on = "UNBBAYES_WEB_AUTH_TERMS_OF_USE", dict(SIGN_IN="on", GRACE_END=in_days(91), LIVE_DATABASE="1")
+        self.works(PREVIEW="other", **on)
+        self.assertNotIn(name, self.latest()["env"], "another notice brings no terms of ours")
+        self.works(PREVIEW="v120", PRIVACY_NOTICE="/privacy", **on)
+        self.assertEqual("/terms", self.latest()["env"][name])
+        self.assertIn("https://v120---%s/terms\n" % HOST, (self.tmp / "calls.log.curl").read_text())
+        for page in ("", "<title>UnBBayes</title>"):
+            self.state(terms=page)
+            self.refused("terms of use", PROMOTE="v120")
+        self.state(terms="<h1>Terms of use</h1>")
+        state = self.state()
+        del state["revisions"][-1]["env"][name]
+        self.write(state)
+        self.refused("not its terms of use", PROMOTE="v120")
+        state["revisions"][-1]["env"][name] = "/terms"
+        self.write(state)
+        self.works(PROMOTE="v120")
+        self.works(PREVIEW="v121", LIVE_DATABASE="1")
+        self.assertEqual("/terms", self.latest()["env"][name], "the next release keeps them")
 
     def test_the_notice_in_the_program_works_before_sign_in_goes_on(self):
         self.works(PREVIEW="v120", PRIVACY_NOTICE="/privacy", LIVE_DATABASE="1")

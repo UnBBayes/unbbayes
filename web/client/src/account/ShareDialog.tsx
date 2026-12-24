@@ -176,6 +176,7 @@ export function ShareDialog({ messages, networkId, name, account, onClose, fetch
               <span aria-hidden="true">✕</span>
             </button>
           </div>
+          <p id="share-about">{words.shareAbout}</p>
           {/* there before its text, so that a screen reader reads the text when it comes */}
           <div role="alert">{problem && <p className="sign-in-problem">{problem}</p>}</div>
           {unread && (
@@ -224,7 +225,6 @@ export function ShareDialog({ messages, networkId, name, account, onClose, fetch
               ))}
             </ul>
           </section>
-          <p id="share-about">{words.shareAbout}</p>
         </div>
       </div>
       {asked && (

@@ -118,7 +118,7 @@ test('in the editor the bar is below the status line, and Help has the links', a
   await expect.poll(async () => (await page.locator('.editor').boundingBox())!.height).toBe(800);
 
   await page.getByRole('button', { name: 'Help' }).click();
-  await expect(page.getByRole('menuitem')).toHaveText(['User guide', /Keyboard shortcuts/, 'Privacy', 'Cookies', 'Licence', 'Source']);
+  await expect(page.getByRole('menuitem')).toHaveText(['User guide', /Keyboard shortcuts/, 'Privacy', 'Cookies', 'Terms of use', 'Licence', 'Source']);
   await expect(page.getByRole('menuitem', { name: 'Privacy' })).toHaveAttribute('href', privacyNotice);
   await shot(page, '74-help');
   await page.getByRole('menuitem', { name: 'Cookies' }).click();

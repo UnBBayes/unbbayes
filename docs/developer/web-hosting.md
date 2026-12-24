@@ -389,6 +389,8 @@ already then; Google asks for that link.
 - **The script reads the page** on the preview's own address, and again before the promotion. It stops if the page doesn't open or says nothing about privacy, because the web server
   answers any unknown address with its start page. So the start page's HTML must not say *privacy*, and the notice's text has to be readable without JavaScript.
 - **A notice somewhere else** works too: give its whole `https` address, which the script reads before it builds anything.
+- **The terms of use come with it** (#3863): `PRIVACY_NOTICE=/privacy` also turns on `/terms`, whose words are in `web/server/src/main/resources/terms/`. The same rules hold:
+  an empty day is a placeholder, and the script reads the page for its title.
 
 `ACCOUNT_PURGE=delete` removes what is left of a deleted account, a random ID and times, 7 days after the account was deleted (#3824). The notice says so, and by default
 the server keeps that record. So the script asks for it with `SIGN_IN=on`, and `PROMOTE` refuses sign-in without it. **Try it first on a copy of the database:**
@@ -521,6 +523,8 @@ where `uni` is an id of your choice. As environment variables: `UNBBAYES_WEB_AUT
   those edited or restored in the last 7 days.
 - **Your privacy notice.** Set `UNBBAYES_WEB_AUTH_PRIVACY_NOTICE` to its whole address, and not to `/privacy`: that page names who runs web.unbbayes.org. The sign-in dialog and the account menu then link
   to it, and the site gets a footer and a bar about cookies. Without it their link opens the Privacy section of our user guide, which is about our public copy, not yours.
+- **Your terms of use,** if you have any. Set `UNBBAYES_WEB_AUTH_TERMS_OF_USE` to their whole address, and not to `/terms`, which is for web.unbbayes.org only. The sign-in dialog
+  then says that people accept them, and the footer and the Help menu link them. The footer needs the notice above.
 - **Behind a proxy** that ends TLS, set `UNBBAYES_WEB_TRUST_PROXY=true`.
 - **The limits** of guests and accounts are settings too: [Safety limits](web-limits.md#guests-and-accounts-with-sign-in-on).
 
