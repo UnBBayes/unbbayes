@@ -137,6 +137,7 @@
   grid-template-columns: minmax(0, 1fr) 70px 46px;
   align-items: center;
   gap: 8px;
+  box-sizing: border-box; /* a read-only row is a div, which would add its padding to the width (#3075) */
   width: 100%;
   padding: 2px 4px 2px 22px;
   border: none;

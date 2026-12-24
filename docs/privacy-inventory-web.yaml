@@ -69,6 +69,10 @@ storage:
   - key: unbbayes.author
     kind: session
     purpose: this tab's author name in the edit log, kept for the tab's life
+  - key: "unbbayes.unsent.*"
+    kind: local
+    purpose: edits not sent when the sign-in ended, per account and network, until they are made or for 30 days (#3075)
+    conditional: true
   - key: unbbayes.guest-banner
     kind: session
     purpose: the guest's banner was closed (#1348)
