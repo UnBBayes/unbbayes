@@ -206,6 +206,8 @@ engine tracks the **total weight** left after scaling:
   second option's numbers are then lost, and its expected utility would read 0. So the findings are checked under each option,
   together with what is known when the decision is made. Below 1e-20 under any of them, there is the message. A decision that is
   made isn't refused because of the other options, and an option under which the findings are impossible doesn't count.
+  Neither does something known before the decision that is itself below 1e-20 without the findings, unless the option as a whole
+  is below 1e-20: it adds nothing that counts to an expected utility.
 
 **The stored tables are never touched.** The scaled densities, and the children's rows at `x0`, belong to the query.
 Clearing the evidence gives the original tables back, and a file saved while evidence is set holds the original tables.
