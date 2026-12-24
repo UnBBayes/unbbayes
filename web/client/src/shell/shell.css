@@ -137,7 +137,7 @@
   cursor: pointer;
 }
 
-.ub-tool:hover:not(:disabled) {
+.ub-tool:hover:not(:disabled, [aria-disabled='true']) {
   background: var(--ub-hover);
   color: var(--ub-text);
 }
@@ -147,7 +147,8 @@
   color: var(--ub-accent);
 }
 
-.ub-tool:disabled {
+.ub-tool:disabled,
+.ub-tool[aria-disabled='true'] {
   opacity: 0.4;
   cursor: default;
 }

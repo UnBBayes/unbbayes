@@ -43,6 +43,11 @@ public final class LearningProblem {
 		REQUIRED_AND_FORBIDDEN(true, "This arc is required but also forbidden, directly or by the order"),
 		/** The required arcs make a circle through these variables. */
 		CIRCLE(true, "The required arcs make a circle"),
+		/**
+		 * What must point to what, and what comes before what, make a circle through these variables. The required arcs alone
+		 * don't. See {@link unbbayes.learning.StructureConstraints#comesBefore}.
+		 */
+		CIRCLE_WITH_ORDER(true, "What must point to what and what comes before what make a circle"),
 		/** K2 needs an order, and nobody set one. The order of the columns is used. */
 		ORDER_NOT_SET(false, "The order of the variables was not set, so the order of the columns is used"),
 		/** The order for K2 leaves out these variables. */

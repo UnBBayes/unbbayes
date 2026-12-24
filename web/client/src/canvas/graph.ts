@@ -15,12 +15,15 @@ export interface Bar {
   utility?: number;
   /** True for the decision's best option. */
   best?: boolean;
+  /** True for a decision's option under which the evidence is impossible: it has no expected utility (#3490). */
+  impossible?: boolean;
 }
 
 /** One decision's expected utilities, as expected_utilities returns them (#908). */
 export interface DecisionUtilities {
   options: string[];
-  expectedUtilities: number[];
+  /** null for an option under which the evidence is impossible (#3490) */
+  expectedUtilities: (number | null)[];
   best: string;
 }
 
@@ -102,14 +105,15 @@ export function decisionBars(options: string[], eu: DecisionUtilities | undefine
     return options.map((state) => ({ state, probability: null }));
   }
   const values = eu.expectedUtilities;
-  const low = Math.min(...values);
-  const high = Math.max(...values);
-  return options.map((state, i) => ({
-    state,
-    utility: values[i],
-    probability: high === low ? 1 : (values[i] - low) / (high - low),
-    best: state === eu.best,
-  }));
+  const known = values.filter((v): v is number => v !== null);
+  const low = Math.min(...known);
+  const high = Math.max(...known);
+  return options.map((state, i) => {
+    const utility = values[i];
+    return utility === null
+      ? { state, probability: null, impossible: true }
+      : { state, utility, probability: high === low ? 1 : (utility - low) / (high - low), best: state === eu.best };
+  });
 }
 
 /** The expected_utilities result as decisions by name; null if it isn't one. */
@@ -121,7 +125,7 @@ export function utilitiesOf(data: unknown): Map<string, DecisionUtilities> | nul
   const ret = new Map<string, DecisionUtilities>();
   for (const d of decisions as { node?: unknown; options?: unknown; expectedUtilities?: unknown; best?: unknown }[]) {
     if (typeof d?.node === 'string' && Array.isArray(d.options) && Array.isArray(d.expectedUtilities) && typeof d.best === 'string') {
-      ret.set(d.node, { options: d.options as string[], expectedUtilities: d.expectedUtilities as number[], best: d.best });
+      ret.set(d.node, { options: d.options as string[], expectedUtilities: d.expectedUtilities as (number | null)[], best: d.best });
     }
   }
   return ret;

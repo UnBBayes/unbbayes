@@ -1,12 +1,15 @@
 
 package unbbayes.prs.mebn.ssbn;
 
+import java.text.MessageFormat;
 import java.util.List;
 import java.util.ResourceBundle;
 
 import unbbayes.prs.mebn.IResidentNode;
 import unbbayes.prs.mebn.InputNode;
 import unbbayes.prs.mebn.OrdinaryVariable;
+import unbbayes.prs.mebn.ResidentNode;
+import unbbayes.prs.mebn.compiler.lpd.LpdDiagnostic;
 
 /**
  * A warning is a situation that don't stop the evaluation of the SSBN algorithm. 
@@ -53,6 +56,14 @@ public class SSBNWarning {
 	 * - MFragInstance
 	 */
 	public final static int CONTEXT_NODE_FAILURE = 0x0004; 
+
+	/**
+	 * A node's table names a variable that its MFrag doesn't have, so the condition is about no parent and the evidence of those
+	 * parents counts for nothing (#3472). Arguments:
+	 * - ResidentNode, the node that has the table
+	 * - LpdDiagnostic, one or more: where the table names it
+	 */
+	public final static int UNKNOWN_VARIABLE_IN_TABLE = 0x0005; 
 
 	/**
 	 * @param mFragInstance the MFrag instance whose context nodes could not be evaluated
@@ -104,6 +115,9 @@ public class SSBNWarning {
 			
 		case CONTEXT_NODE_FAILURE:
 			return resource.getString("contextNodeFailure");
+
+		case UNKNOWN_VARIABLE_IN_TABLE:
+			return resource.getString("unknownVariableInTable");
 		default: 
 				return ""; 
 		
@@ -143,6 +157,14 @@ public class SSBNWarning {
 			}
 			if (exception != null) {
 				explanation.append("Cause: " + exception.getMessage());
+			}
+			break; 
+
+		case UNKNOWN_VARIABLE_IN_TABLE:
+			ResidentNode table = (ResidentNode)arguments[0];
+			explanation.append(MessageFormat.format(resource.getString("tableOfNode"), table.getName(), table.getMFrag().getName()));
+			for (int i = 1; i < arguments.length; i++) {
+				explanation.append("\n" + ((LpdDiagnostic)arguments[i]).getMessage());
 			}
 			break; 
 		default: 

@@ -319,4 +319,47 @@ public class InfluenceDiagramActionsTest extends ActionTestSupport {
 		assertEquals(5, rows.getJSONObject(0).getJSONArray("probabilities").getDouble(0), 1e-4);
 		assertEquals(7, rows.getJSONObject(1).getJSONArray("probabilities").getDouble(0), 1e-4);
 	}
+
+	/** An option under which the evidence is impossible has no expected utility and is never the best one (#3490). */
+	@Test
+	public void optionsThatTheEvidenceRulesOut() {
+		ok("new_network", "{'name': 'Drug'}");
+		ok("add_node", "{'name': 'Drug', 'type': 'decision', 'states': ['yes', 'no', 'half']}");
+		ok("add_node", "{'name': 'Sick', 'states': ['yes', 'no']}");
+		ok("add_node", "{'name': 'Reaction', 'states': ['seen', 'none']}");
+		ok("add_node", "{'name': 'Cost', 'type': 'utility'}");
+		ok("add_edge", "{'from': 'Drug', 'to': 'Reaction'}");
+		ok("add_edge", "{'from': 'Drug', 'to': 'Cost'}");
+		ok("add_edge", "{'from': 'Sick', 'to': 'Cost'}");
+		ok("set_cpt", "{'node': 'Sick', 'probabilities': [0.5, 0.5]}");
+		ok("set_cpt", "{'node': 'Reaction', 'rows': [{'given': {'Drug': 'yes'}, 'probabilities': [0.5, 0.5]},"
+				+ "{'given': {'Drug': 'no'}, 'probabilities': [0, 1]}, {'given': {'Drug': 'half'}, 'probabilities': [0.2, 0.8]}]}");
+		JSONArray rows = new JSONArray();
+		for (String drug : new String[] { "yes", "no", "half" }) {
+			rows.put(new JSONObject("{'given': {'Drug': '" + drug + "', 'Sick': 'yes'}, 'probabilities': [-50]}"));
+			rows.put(new JSONObject("{'given': {'Drug': '" + drug + "', 'Sick': 'no'}, 'probabilities': [-10]}"));
+		}
+		ok("set_cpt", new JSONObject().put("node", "Cost").put("rows", rows).toString());
+
+		JSONObject drug = expectedUtilities().getJSONObject("Drug");
+		assertEquals("[-30,-30,-30]", drug.getJSONArray("expectedUtilities").toString());
+		assertEquals(0, drug.getJSONArray("impossible").length());
+
+		ok("set_evidence", "{'evidence': {'Reaction': 'seen'}}");
+		drug = expectedUtilities().getJSONObject("Drug");
+		assertEquals("[-30,null,-30]", drug.getJSONArray("expectedUtilities").toString());
+		assertEquals("[\"no\"]", drug.getJSONArray("impossible").toString());
+		assertEquals("yes", drug.getString("best"));
+		ActionResult result = actions.run(session, "expected_utilities", null);
+		assertTrue(result.getSummary(), result.getSummary().startsWith(
+				"Best option for Drug: yes. Impossible with this evidence, so without an expected utility: Drug = no."));
+
+		ok("remove_edge", "{'from': 'Drug', 'to': 'Reaction'}");
+		ok("add_edge", "{'from': 'Drug', 'to': 'Reaction'}");
+		ok("set_cpt", "{'node': 'Reaction', 'rows': [{'given': {'Drug': 'yes'}, 'probabilities': [0, 1]},"
+				+ "{'given': {'Drug': 'no'}, 'probabilities': [0, 1]}, {'given': {'Drug': 'half'}, 'probabilities': [0.2, 0.8]}]}");
+		result = actions.run(session, "expected_utilities", null);
+		assertTrue(result.getSummary(), result.getSummary().startsWith("Only option left for Drug: half. "
+				+ "Impossible with this evidence, so without an expected utility: Drug = yes, Drug = no."));
+	}
 }

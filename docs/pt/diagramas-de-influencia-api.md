@@ -128,7 +128,9 @@ perfurar numa estrutura fechada (*closed*) ou aberta (*open*), e não numa difus
    `ProbabilisticNetwork`. `JunctionTreeAlgorithm.run()` o compila; num diagrama de influência, ele também
    resolve as decisões, da última para a primeira. Os nós de decisão são `DecisionNode`s e os nós de chance
    `ProbabilisticNode`s, ambos `TreeVariable`s: `getMarginalAt(i)` é uma probabilidade num nó de chance e a
-   utilidade esperada da opção `i` num nó de decisão.
+   utilidade esperada da opção `i` num nó de decisão. Uma opção com a qual as evidências são impossíveis dá 0 ali, o
+   que não é uma utilidade esperada: `OptionWeights.impossible(net)` diz quais são, então deixe-as de fora antes de
+   procurar a melhor.
 2. **Decidir.** Uma decisão é entrada como uma evidência: `addFinding(i)` no nó de decisão, depois
    `propagate()`. O mesmo vale para uma observação, como o resultado do teste. Entre-as na ordem em que
    acontecem, e leia cada decisão depois de entrar as decisões e observações antes dela: antes disso, os números
@@ -193,8 +195,8 @@ Drill: BEST_FOR_EACH_RESULT, assumes {Test=yes}
 - `Seismic` tem as probabilidades *se ela testar*, e `getAssumedChoices()` diz isso.
 - `Drill` tem a melhor escolha para cada resultado de `Seismic`. Um resultado com probabilidade 0 fica de fora.
 - Só a próxima decisão é preenchida. As decisões depois dela ficam como `DECIDE_FIRST`, e `getDecision()` diz qual
-  decisão tomar primeiro. Num diagrama muito grande, todos os nós podem ficar como `DECIDE_FIRST`: nesse caso,
-  `BestPlan` não dá números.
+  decisão tomar primeiro. Num diagrama muito grande, todos os nós podem ficar como `TOO_LARGE`: nesse caso,
+  `BestPlan` não dá números, e `getDecision()` devolve null.
 - Se duas escolhas são igualmente boas, `getBest()` traz as duas, e o que vem depois é um `TIE`, sem números.
 
 ## Próximos passos

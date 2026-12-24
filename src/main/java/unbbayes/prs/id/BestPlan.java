@@ -42,8 +42,8 @@ import unbbayes.prs.exception.InvalidParentException;
  * possible result.</li>
  * <li>Findings on a node after an open decision leave no plan to follow, so every node is
  * {@link Status#DECIDE_FIRST}. The same goes for a network with a node that is not a chance, decision or utility node
- * with states, and for one that is too large to calculate exactly
- * ({@link JunctionTreeAlgorithm#isDecisionLinksLeftOut()}, #3531).</li>
+ * with states.</li>
+ * <li>In a network that is too large to calculate exactly, every node is {@link Status#TOO_LARGE}.</li>
  * </ul>
  * The calculation uses the junction tree on a copy: the network and its findings are only read. A network without an open
  * decision has no entries, and its usual results are the ones to show.
@@ -66,7 +66,13 @@ public final class BestPlan {
 		/** No numbers: a decision before this node has equally good choices; {@link Entry#getDecision()} says which one. */
 		TIE,
 		/** No numbers until {@link Entry#getDecision()} is decided. */
-		DECIDE_FIRST
+		DECIDE_FIRST,
+		/**
+		 * No numbers: the diagram is too large to calculate the plan exactly
+		 * ({@link JunctionTreeAlgorithm#isDecisionLinksLeftOut()}, #3531). Every node has this status then, and
+		 * {@link Entry#getDecision()} is null, because making a decision usually doesn't help.
+		 */
+		TOO_LARGE
 	}
 
 	/** One result of what is known when a decision is made, and the best choice then. */
@@ -246,10 +252,16 @@ public final class BestPlan {
 			DecisionNode first = open.get(0);
 			plan.firstOpenDecision = first.getName();
 			Set<Node> after = after(first);
-			if (!isSupported() || hasFinding(after) || !copyAndCompile()) {
+			boolean findingAfter = false; // under such a finding an option can be impossible, and its number a 0 that means nothing (#3490)
+			for (DecisionNode decision : open) {
+				findingAfter |= hasFinding(after(decision));
+			}
+			boolean decideFirst = !isSupported() || findingAfter;
+			if (decideFirst || !copyAndCompile()) {
 				for (Node node : net.getNodes()) {
 					if (!isObserved(node)) {
-						putWithout(node, Status.DECIDE_FIRST, first);
+						// in a diagram that is too large, a decision that is made brings no numbers (#3531)
+						putWithout(node, decideFirst ? Status.DECIDE_FIRST : Status.TOO_LARGE, decideFirst ? first : null);
 					}
 				}
 				return;
@@ -615,7 +627,7 @@ public final class BestPlan {
 		private void putWithout(Node node, Status status, DecisionNode decision) {
 			if (!(node instanceof UtilityNode)) {
 				Entry entry = new Entry(node, status);
-				entry.decision = decision.getName();
+				entry.decision = decision == null ? null : decision.getName();
 				plan.entries.put(node, entry);
 			}
 		}
