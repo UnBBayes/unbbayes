@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import json
 import time
+from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TextIO
@@ -31,12 +32,14 @@ from .e2e import (
 )
 from .heldout import AGGREGATORS, BETTER, FEW, FIRM, LEAST_ROWS, UNTESTED, WORSE, Gain
 from .progress import Progress
+from .relational import _is_missing, _label
 from .steps import Steps
 
 FORMAT = "mebn-learning/own-data-report/1"
 NOT_READY, DATE_TO_PICK = "not-ready", "date-to-pick"
 LATER, ONE_PERIOD, NO_COLUMN, NOT_USED = "later", "one-period", "no-column", "not-used"  # what came of the dates
 NOT_THERE = "Not available for this group: the test rounds cut the numbers into different groups"
+NEW_NAMED = 3  # so many of a column's new values are named
 SAID_KEPT = 0.4  # a half is said to keep few rows below this part of them: about 0.5 with one link to the halved table, 0.25 with two
 SAME = 0.5  # arcs say the same thing when their own gains add up to less than this part of the column's gain (#3458)
 CELL_BYTES = 200  # memory for preparing the tables again and again, for each cell: 56 to 186 measured
@@ -124,12 +127,46 @@ def by_time(tables: heldout.Tables, asked: Dates = Dates()) -> tuple[heldout.Gro
         return None, said | {"split": NO_COLUMN}
     not_read = {t: int((of == heldout.NOT_READ).sum()) for t, of in days.of.items()}
     undated = [t for t in schema.types if t not in days.tables]
+    later = days.not_learned()
+    hidden = heldout.hidden_rows(schema, skel, days, later)
+    early = {t: (of >= heldout.DATED) & ~later[of] for t, of in days.of.items()}
+    learned = days.of[column.table][early[column.table] & ~hidden[column.table]]
+    links_later = {t: int((early[t] & hidden[t]).sum()) for t in early}
     return days, said | {
         "split": LATER,
+        "learned": {"rows": len(learned), "days": len(np.unique(learned))},
+        "links_later": {t: n for t, n in links_later.items() if n},
+        "new_values": new_values(tables, days),
         "not_read": {t: n for t, n in not_read.items() if n},
         "tables_without": undated,
         "columns_without": [c for c in tables.whole.order if schema.attr(c).etype in undated],
     }
+
+
+def new_values(tables: heldout.Tables, days: heldout.Groups) -> list[dict]:
+    """The values of each column that no earlier row has. They are possible values from the start, but no model can predict them."""
+    later, found = days.not_learned(), []
+    for c in tables.whole.columns:
+        if c.kind != "categorical" or f"{c.table}.{c.column}" not in tables.whole.labels or c.table not in days.tables:
+            continue
+        of, before, new = days.of[c.table], set(), Counter()
+        cells = [None if _is_missing(v) else _label(v) for v in tables.db.tables[c.table].data[c.column]]
+        for value, day, hidden in zip(cells, of.tolist(), later[of].tolist(), strict=True):
+            if value is not None and not hidden:
+                before.add(value)
+            elif value is not None and day >= heldout.DATED:
+                new[value] += 1
+        rows = sorted(((v, n) for v, n in new.items() if v not in before), key=lambda x: (-x[1], x[0]))
+        if rows:
+            found.append(
+                {
+                    "column": f"{c.table}.{c.column}",
+                    "values": len(rows),
+                    "rows": sum(n for _, n in rows),
+                    "examples": [v for v, _ in rows[:NEW_NAMED]],
+                }
+            )
+    return found
 
 
 def scores(tables: heldout.Tables, found: dict[str, heldout.Tested]) -> dict:
@@ -345,13 +382,15 @@ def _dates_used(r: dict) -> list[str]:
     unit, periods = d["unit"], d["periods"]
     learn, test = ([p for p in periods if p["use"] == use] for use in ("learn", "test"))
 
-    def named(part: list[dict]) -> str:
+    def named(part: list[dict], of_them: dict | None = None) -> str:
         first, last = part[0]["period"], part[-1]["period"]
-        rows, days = sum(p["rows"] for p in part), sum(p["days"] for p in part)
+        rows, days = (of_them or {k: sum(p[k] for p in part) for k in ("rows", "days")}).values()
         of = f"{first} to {last}" if len(part) > 2 else " and ".join(p["period"] for p in part)
         return f"{_count(len(part), unit)} ({of}: {_count(rows, 'row')} on {_count(days, 'day')})"
 
-    notes = [f"By {d['column']}, learned on the first {named(learn)} and tested on the last {named(test)}."]
+    notes = [
+        f"By {d['column']}, learned on the first {named(learn, d['learned'])} and tested on the last {named(test)}."
+    ]
     random = [c for c in r["random_days"] if c["rows"]]
     if random:
         better = [c["column"] for c in random if c["label"] == BETTER]
@@ -365,6 +404,14 @@ def _dates_used(r: dict) -> list[str]:
                 f"Better on random days and worse on the later {unit}s: {', '.join(changed)}. Find out what changed after "
                 f"{learn[-1]['period']} before you use {'it' if len(changed) == 1 else 'them'}."
             )
+    if d["new_values"]:
+        new = []
+        for x in d["new_values"]:
+            more = x["values"] - len(x["examples"])
+            new.append(
+                f"{_names([*x['examples'], *([f'{more:,} more'] if more else [])])} of {x['column']} ({_count(x['rows'], 'row')})"
+            )
+        notes.append(f"New in the later {unit}s: {'; '.join(new)}. The model had never seen them.")
     if d["columns_without"]:
         tables = dict.fromkeys(c.split(".", 1)[0] for c in d["columns_without"])
         have = "has" if len(tables) == 1 else "have"
@@ -382,6 +429,12 @@ def _dates_used(r: dict) -> list[str]:
         notes.append(
             f"The date of {rows} is empty, or can't be read. They could be from any {unit}, so the test neither learned from them nor "
             "scored them."
+        )
+    if d["links_later"]:
+        rows = " and ".join(f"{_count(n, 'row')} of {t}" for t, n in d["links_later"].items())
+        notes.append(
+            f"The test didn't learn from {rows}: the date is early enough, but the row points, directly or through others, to one from "
+            f"the later {unit}s, or to one whose date is empty or can't be read."
         )
     notes.append(f"To test one value, the model may read the other rows of the same {unit}s.")
     return notes

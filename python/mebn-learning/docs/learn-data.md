@@ -43,7 +43,8 @@ model predicts rows it hasn't seen.
 1. **Your rows are put in groups that belong together,** such as a region with its objects and their reports. Rows of the same
    region are alike, so hiding single rows would make every column look too good.
 2. **In each of five rounds, a fifth of the groups is hidden.** Everything is learned from the other rows, including the groups of
-   numbers, the frequent values and which columns are kept. Learning reads no hidden cell, through any link.
+   numbers, the frequent values and which columns are kept. Learning reads no hidden cell, through any link. Only the list of a category's
+   values is known in advance: a value that only hidden rows have is a possible one from the start.
 3. **The hidden rows are predicted,** and compared with the column's overall frequencies in the rows that were learned from.
 4. **The model that is saved is learned again from all the rows,** with the same choices. It isn't one of the five that were
    tested. An arc that none of them had is marked *not tested*.
@@ -84,6 +85,8 @@ headline is about those: *On later months, it predicts 4 of 5 columns better tha
   `--test-periods` change this. It is decided by the dates alone.
 - **Learning sees nothing of the test period.** The groups of numbers, the frequent values and the columns that are kept come from the earlier rows, and no link is followed to
   a later row: a flight doesn't read later flights of the same plane. The 20 random halves are halves of the days to learn from.
+- **One thing is known in advance: which values a column can have.** A code that first appears in the test period is a possible value from the start, for the model and for the
+  overall frequencies alike. Learning doesn't see how often or where it appears. The report names such codes, with their number of rows, because no model can predict them.
 - **To test one value, the model may read the other rows of the same months,** because the question is to fill in this value, given the others.
 - **Ranges resample whole days,** and *Better* and *Worse* need at least 30 days in the test. Rows of one day are alike. The test is one period, so the range
   doesn't say how much other months would differ.
@@ -93,6 +96,8 @@ headline is about those: *On later months, it predicts 4 of 5 columns better tha
   The report names its columns. If the table has another column of dates, it says that this may be wrong.
 - **An empty date, or one that can't be read,** could be from any period. Such a row, and those that point to it, is neither learned from nor scored in the test, and the report counts them. The
   saved model still learns from it.
+- **An early row that points to a later one,** or to one without a readable date, isn't learned from either. If each flight points to the one before, a single empty date early on
+  hides all the flights after it. The report counts these rows, and the number of rows that the test learned from is without them.
 - **With all the rows from one period,** later data can't be tested. The hidden rows are then picked at random, and the report says so.
 
 Look at the test once, when your choices are made. If you change something because of what it says and test again, the score is no longer independent.
@@ -196,10 +201,13 @@ with the one-row method. The three gains are missing when no row was tested. `pi
 ```json
 {"split": "later", "column": "Object.Seen", "others": [], "unit": "month", "test_from": "2023-05",
  "periods": [{"period": "2023-01", "rows": 62, "days": 31, "use": "learn"}, "…", {"period": "2023-06", "rows": 58, "days": 29, "use": "test"}],
- "not_read": {}, "tables_without": ["Region", "TimeStep"], "columns_without": ["Region.TerrainType", "Region.Weather"]}
+ "learned": {"rows": 240, "days": 120}, "not_read": {}, "links_later": {}, "new_values": [],
+ "tables_without": ["Region", "TimeStep"], "columns_without": ["Region.TerrainType", "Region.Weather"]}
 ```
 
-`others` are the columns of dates that weren't used, and `not_read` counts the rows by table whose date is empty or can't be read. In `columns` and in an arc's `halves`, `unit` is then `day`
+`others` are the columns of dates that weren't used, and `not_read` counts the rows by table whose date is empty or can't be read. `learned` counts what the test learned from, in the table of the date. `links_later` counts, by table, the
+other rows with an early date: they lead to a row that is hidden. `new_values` has, for each column with values that no earlier row has, how many `values` those are, how many
+`rows` have them, and the three most frequent ones as `examples`. In `columns` and in an arc's `halves`, `unit` is then `day`
 instead of `group`, `groups` counts days, and `group_of` and `of` are empty. The columns of `columns_without` are `untested`. `random_days` has each column's label and gains on random days. A week has the
 date of its Monday as its name.
 

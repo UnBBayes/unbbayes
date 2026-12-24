@@ -174,6 +174,76 @@ def test_an_empty_date_is_not_taken_from_a_row_of_the_same_table(tmp_path):
         assert hide[NOT_READ] and not columns["Flight.Late"][1][first]
 
 
+@pytest.mark.parametrize(
+    ("empty", "before", "learned"),
+    [((), lambda i: max(i - 1, 0), 240), ((5,), lambda i: max(i - 1, 0), 5), ((), lambda i: 300 if i == 7 else i, 239)],
+    ids=["nothing", "an empty date early in the chain", "an early row that points to a later one"],
+)
+def test_the_report_counts_the_rows_that_were_learned_from(tmp_path, empty, before, learned):
+    """A row that leads to a hidden one is hidden too, and in a chain that can be most of them."""
+    flights = [
+        {"id": f"f{i}", "before": f"f{before(i)}", "day": "" if i in empty else day(i // 2), "Late": "yn"[i % 3 == 0]}
+        for i in range(360)
+    ]
+    source = write(tmp_path / "t", {"Flight": flights}, {"Flight": "id"}, [("Flight", "before", "Flight")])
+    tables = loaded(source)
+    days, said = groups_of(tables)
+    left_out = 240 - len(empty) - learned
+    assert said["learned"]["rows"] == learned and said["links_later"] == ({"Flight": left_out} if left_out else {})
+    planned = heldout.plan(tables, days=days)
+    heldout.score_hidden_rows(tables, planned=planned)
+    assert [x.learned_from for x in planned.tested["Flight.Late"].rounds] == [learned]
+    notes = " ".join(learndata._dates_used(a_report(tables, planned, said)))
+    assert f"2023-01 to 2023-04: {learned} rows on {said['learned']['days']} days)" in notes
+    assert (f"didn't learn from {left_out} row" in notes) == bool(left_out)
+
+
+def test_codes_that_are_new_in_the_later_months_are_known_and_named(tmp_path):
+    """Which values a column can have is known in advance, for the model and the overall frequencies alike, and nothing else of the
+    later rows is."""
+    learned = {}
+    for name, codes in (
+        ("one", ["p"] * 40 + ["q"] * 30 + ["r"] * 20 + ["s"] * 10 + ["a"] * 20),
+        ("other", list("srqp") * 30),
+    ):
+        rows = [
+            {"id": f"m{i}", "on": day(i // 2), "A": "xy"[i % 2], "Code": "abc"[i % 3] if i < 240 else codes[i - 240]}
+            for i in range(360)
+        ]
+        tables = loaded(write(tmp_path / name, {"M": rows}, {"M": "id"}, []))
+        days, said = groups_of(tables)
+        planned = heldout.plan(tables, days=days)
+        heldout.score_hidden_rows(tables, planned=planned)
+        (r,) = planned.tested["M.Code"].rounds
+        assert (
+            len(r.labels) == r.given_all.shape[1]
+            and np.isfinite(r.given_all).all()
+            and np.isfinite(r.frequencies).all()
+        )
+        learned[name] = (r.labels, r.given_all[0], said["new_values"], a_report(tables, planned, said))
+    assert (
+        learned["one"][0] == learned["other"][0]
+    )  # seven values, so the frequent ones are chosen, by the earlier rows alone
+    assert learned["one"][1] == pytest.approx(learned["other"][1])
+    assert learned["one"][2] == [{"column": "M.Code", "values": 4, "rows": 100, "examples": ["p", "q", "r"]}]
+    assert (
+        "New in the later months: p, q, r and 1 more of M.Code (100 rows). The model had never seen them."
+        in learned["one"][3]["says"]["notes"]
+    )
+
+
+def test_a_new_code_is_a_state_of_the_learned_column(tmp_path):
+    rows = [{"id": f"m{i}", "on": day(i // 2), "Code": "abn"[2 if i >= 330 else i % 2]} for i in range(360)]
+    tables = loaded(write(tmp_path / "t", {"M": rows}, {"M": "id"}, []))
+    days, said = groups_of(tables)
+    planned = heldout.plan(tables, days=days)
+    heldout.score_hidden_rows(tables, planned=planned)
+    (r,) = planned.tested["M.Code"].rounds
+    assert r.labels == ["a", "b", "n"]
+    assert np.exp(r.given_all[0]).sum() == pytest.approx(1) and np.exp(r.given_all[0])[2] < 0.01
+    assert said["new_values"] == [{"column": "M.Code", "values": 1, "rows": 30, "examples": ["n"]}]
+
+
 def a_report(tables, planned, said) -> dict:
     done = learndata.scores(tables, planned.tested) | {"dates": said}
     done["random_days"] = learndata.scores(tables, planned.random_days.tested)
@@ -277,6 +347,7 @@ def test_the_numbers_are_those_of_the_picture_with_dates(dated):
     tables = loaded(dated)
     days, said = groups_of(tables)
     assert (said["unit"], said["test_from"]) == ("month", "2023-05")
+    assert said["learned"] == {"rows": 240, "days": 120} and said["links_later"] == {}
     assert said["columns_without"] == ["Region.TerrainType", "Region.Weather"]
     planned = heldout.plan(tables, days=days)
     found, shared = heldout.score_hidden_rows(tables, planned=planned), []
