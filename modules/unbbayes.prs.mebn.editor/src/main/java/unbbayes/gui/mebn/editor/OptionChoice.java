@@ -37,8 +37,8 @@ final class OptionChoice<T> {
 	private final Runnable commit;
 	private final Runnable discard;
 
-	private OptionChoice(String id, String name, String line, String settingsTitle, Supplier<T> engine, Supplier<JComponent> panel, Runnable commit,
-			Runnable discard) {
+	private OptionChoice(String id, String name, String line, String settingsTitle, Supplier<T> engine, Supplier<JComponent> panel,
+			Runnable commit, Runnable discard) {
 		this.id = id;
 		this.name = name;
 		this.line = line;

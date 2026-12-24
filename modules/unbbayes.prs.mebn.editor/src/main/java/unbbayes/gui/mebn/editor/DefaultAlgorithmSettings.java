@@ -6,6 +6,7 @@ import java.awt.Font;
 import javax.swing.JCheckBox;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
+import javax.swing.JTextArea;
 import javax.swing.JTextField;
 
 import com.formdev.flatlaf.util.UIScale;
@@ -21,6 +22,7 @@ class DefaultAlgorithmSettings extends OptionStack {
 	private static final long serialVersionUID = 1L;
 
 	private final JLabel limitLabel;
+	private final JTextArea uncertainLine;
 
 	DefaultAlgorithmSettings(LaskeyAlgorithmOptionPanelBuilder classic, Words words) {
 		limitLabel = new JLabel(words.get("settingLimit"));
@@ -39,6 +41,10 @@ class DefaultAlgorithmSettings extends OptionStack {
 		box(classic.getBarrenNodePrunerCheckBox(), "settingBarren", words, 4, 23);
 		box(classic.getDseparatedNodePrunerCheckBox(), "settingSeparated", words, 4, 23);
 		box(classic.getSimpleContextUncertaintyCheckBox(), "settingUncertain", words, 8, 0);
+		uncertainLine = Look.wrapped(words.get("settingUncertainLine"));
+		uncertainLine.setName("settingUncertainLine");
+		classic.getSimpleContextUncertaintyCheckBox().getAccessibleContext().setAccessibleDescription(uncertainLine.getText());
+		add(uncertainLine, 1, 23);
 		box(classic.getSanityCheckBox(), "settingSanity", words, 8, 0);
 		applyTheme();
 	}
@@ -53,12 +59,13 @@ class DefaultAlgorithmSettings extends OptionStack {
 	@Override
 	public void updateUI() {
 		super.updateUI();
-		if (limitLabel != null) { // null while JPanel's constructor calls this
+		if (uncertainLine != null) { // null while JPanel's constructor calls this
 			applyTheme();
 		}
 	}
 
 	private void applyTheme() {
 		Look.theme(limitLabel, Font.PLAIN, 0, false);
+		Look.theme(uncertainLine, Font.PLAIN, -0.5f, true);
 	}
 }

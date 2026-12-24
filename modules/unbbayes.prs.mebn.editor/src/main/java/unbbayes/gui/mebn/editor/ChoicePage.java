@@ -59,7 +59,6 @@ class ChoicePage<T> extends OptionStack {
 						button.doClick(0);
 					}
 				});
-				button.getAccessibleContext().setAccessibleDescription(choice.line);
 				lines.add(line);
 				add(line, 1, 23);
 			}
@@ -133,25 +132,43 @@ class ChoicePage<T> extends OptionStack {
 	}
 
 	/**
-	 * Uses what is written in every panel, also of the ones that aren't chosen, as the classic dialog does.
+	 * Uses what is written in the panel of the chosen one.
 	 *
-	 * @return whether the chosen one took its settings. Another one that doesn't keeps those it had
+	 * @return whether it took its settings
 	 */
-	boolean commit() {
-		boolean taken = true;
+	boolean commitSelected() {
+		return commit(selected);
+	}
+
+	/** Uses what is written in the other panels too, as the classic dialog does. One that refuses keeps what it had. */
+	void commitOthers() {
 		for (OptionChoice<T> choice : buttons.keySet()) {
-			try {
-				choice.commit();
-			} catch (RuntimeException | LinkageError e) {
-				e.printStackTrace();
-				if (choice == selected) {
-					taken = false;
-				} else {
-					discard(choice);
-				}
+			if (choice != selected && !commit(choice)) {
+				discard(choice);
 			}
 		}
-		return taken;
+	}
+
+	private static boolean commit(OptionChoice<?> choice) {
+		try {
+			choice.commit();
+			return true;
+		} catch (RuntimeException | LinkageError e) {
+			e.printStackTrace();
+			return false;
+		}
+	}
+
+	/** Gives the chosen one the focus. A screen reader then reads its name and this problem. */
+	void focusSelected(String problem) {
+		describe(problem);
+		buttons.get(selected).requestFocusInWindow();
+	}
+
+	/** What a screen reader says after a name: its line, and for the chosen one the problem first, if there is one. */
+	void describe(String problem) {
+		buttons.forEach((choice, button) -> button.getAccessibleContext().setAccessibleDescription(
+				problem == null || choice != selected ? choice.line : choice.line == null ? problem : problem + " " + choice.line));
 	}
 
 	/** Puts back every setting that was changed and not used. */

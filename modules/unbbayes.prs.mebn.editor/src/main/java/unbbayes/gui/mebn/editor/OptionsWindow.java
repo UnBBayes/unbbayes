@@ -88,7 +88,7 @@ class OptionsWindow extends JDialog {
 		content.add(buttons(), BorderLayout.SOUTH);
 		setContentPane(content);
 		setSize(UIScale.scale(new Dimension(WIDTH, HEIGHT)));
-		setMinimumSize(UIScale.scale(new Dimension(380, 300)));
+		setMinimumSize(UIScale.scale(new Dimension(460, 300)));
 		setLocationRelativeTo(owner);
 
 		setDefaultCloseOperation(DO_NOTHING_ON_CLOSE);
@@ -171,23 +171,14 @@ class OptionsWindow extends JDialog {
 
 	/** Uses what is chosen and closes the window, or says why it can't and stays open. */
 	private void ok() {
-		if (!algorithms.commit()) {
-			refused(1, algorithms.getSelected().name);
-			return;
-		}
 		try {
-			if (!useKnowledgeBase()) {
-				refused(0, bases.getSelected().name);
+			if (!useChoices()) {
 				return;
 			}
 		} catch (EngineBusyException e) {
 			tabs.setSelectedIndex(0);
 			say(e.getMessage()); // it says what is using the engine
-			return;
-		} catch (RuntimeException | LinkageError e) {
-			e.printStackTrace();
-			tabs.setSelectedIndex(0);
-			say(words.get("baseFailed", bases.getSelected().name));
+			bases.focusSelected(e.getMessage());
 			return;
 		}
 		controller.setSSBNGenerator(algorithms.getSelected().getEngine());
@@ -201,37 +192,56 @@ class OptionsWindow extends JDialog {
 	}
 
 	/**
+	 * Uses the knowledge base and the settings. What can be refused comes first, and the settings of the ones that aren't
+	 * chosen last, so after a refusal <b>Cancel</b> can still put them back. The default algorithm refuses nothing, so its
+	 * settings are never used in vain. A plug-in can't take back settings that it has accepted: a knowledge base with
+	 * settings keeps them if the algorithm then refuses its own.
+	 * <p>
 	 * The engine is held for the whole change: when it is busy, nothing changes (#2959). It isn't needed when the same
 	 * knowledge base stays and none has settings, so the algorithm can be changed while another model is answering.
 	 *
-	 * @return whether the knowledge base took its settings
+	 * @return false if something was refused; the window then says what
 	 */
-	private boolean useKnowledgeBase() {
-		KnowledgeBase now = controller.getModelController().getKnowledgeBaseInUse();
-		if (!bases.hasSettings() && bases.getSelected().getEngine() == now) {
-			return true;
-		}
-		try (EngineLock.Hold hold = controller.getModelController().holdForKnowledgeBase()) {
-			if (!bases.commit()) {
-				return false;
+	private boolean useChoices() {
+		ModelController model = controller.getModelController();
+		KnowledgeBase now = model.getKnowledgeBaseInUse();
+		boolean same = !bases.hasSettings() && bases.getSelected().getEngine() == now;
+		try (EngineLock.Hold hold = same ? null : model.holdForKnowledgeBase()) {
+			if (!bases.commitSelected()) {
+				return refused(0, bases, "settingsRefused");
 			}
-			KnowledgeBase chosen = bases.getSelected().getEngine();
-			try {
-				controller.setKnowledgeBase(chosen);
-			} catch (RuntimeException | LinkageError e) {
-				controller.getModelController().setKnowledgeBase(now); // the new one couldn't be filled
-				throw e;
+			if (!same) {
+				try {
+					controller.setKnowledgeBase(bases.getSelected().getEngine());
+				} catch (RuntimeException | LinkageError e) {
+					e.printStackTrace();
+					model.setKnowledgeBase(now); // the new one couldn't be filled
+					return refused(0, bases, "baseFailed");
+				}
 			}
+			if (!algorithms.commitSelected()) {
+				model.setKnowledgeBase(now);
+				return refused(1, algorithms, "settingsRefused");
+			}
+			bases.commitOthers();
+			algorithms.commitOthers();
 			return true;
 		}
 	}
 
-	private void refused(int tab, String name) {
+	/** Says what was refused, on its tab. The chosen one gets the focus, so a screen reader reads the reason too. */
+	private boolean refused(int tab, ChoicePage<?> page, String key) {
+		String text = words.get(key, page.getSelected().name);
 		tabs.setSelectedIndex(tab);
-		say(words.get("settingsRefused", name));
+		say(text);
+		page.focusSelected(text);
+		return false;
 	}
 
+	/** Shows a text above the buttons; null for none. */
 	private void say(String text) {
+		bases.describe(null);
+		algorithms.describe(null);
 		problem.setText(text);
 		problem.setVisible(text != null);
 		if (text != null) {

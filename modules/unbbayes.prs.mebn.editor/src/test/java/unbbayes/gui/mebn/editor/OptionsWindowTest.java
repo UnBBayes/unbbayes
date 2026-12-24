@@ -340,7 +340,7 @@ public class OptionsWindowTest {
 			assertEquals("the default one, then by name; one that fails is left out",
 					Arrays.asList("Default algorithm", "A sampler", "Bayes-Ball algorithm"), names(1));
 			assertTrue(isOn("defaultAlgorithm"));
-			assertEquals("The same, but leaves out nodes that can't change the answer.", text(BAYES_BALL + ".line"));
+			assertEquals("Also exact. Finds the nodes that matter while it builds the network, not after.", text(BAYES_BALL + ".line"));
 			assertNull("a plug-in without a line shows only its name", find(ID + ".sampler.line"));
 			assertEquals(Arrays.asList("PowerLoom", "Test base"), names(0));
 		});
@@ -482,7 +482,10 @@ public class OptionsWindowTest {
 			options.getTabs().setSelectedIndex(2);
 			click("optionAliases");
 			click("ok");
-			assertEquals("A sampler didn't take its settings, so nothing has changed. Check them and press OK again.", text("problem"));
+			String problem = "A sampler: these settings can't be used, so nothing has changed. Correct them and press OK again.";
+			assertEquals(problem, text("problem"));
+			assertEquals("a screen reader reads it with the focused choice", problem,
+					find(ID + ".sampler").getAccessibleContext().getAccessibleDescription());
 			assertEquals("the tab with the settings", 1, options.getTabs().getSelectedIndex());
 			assertSame(before, used().getSSBNGenerator());
 			assertFalse(used().isPolymorphismEnabled());
@@ -494,11 +497,80 @@ public class OptionsWindowTest {
 		});
 	}
 
+	private boolean uncertainIsUsed(ISSBNGenerator algorithm) {
+		return Boolean.parseBoolean(((LaskeySSBNGenerator) algorithm).getParameters()
+				.getParameterValue(LaskeyAlgorithmParameters.ENABLE_SIMPLE_CONTEXT_NODE_UNCERTAINTY));
+	}
+
+	/** Changes a setting of the default algorithm, which is in use, and chooses other things that OK then refuses. */
+	private void refusedThenCancelled(Step choose, String problem) throws Exception {
+		ISSBNGenerator before = used().getSSBNGenerator();
+		KnowledgeBase base = used().getKnowledgeBaseInUse();
+		boolean uncertain = uncertainIsUsed(before);
+		click("settingUncertain");
+		assertTrue(uncertain != isOn("settingUncertain"));
+		choose.run();
+		click("ok");
+		assertTrue(text("problem"), text("problem").contains(problem));
+		assertEquals("a refused OK doesn't use it", uncertain, uncertainIsUsed(before));
+		click("cancel");
+		assertSame(before, used().getSSBNGenerator());
+		assertSame(base, used().getKnowledgeBaseInUse());
+		options.showInUse();
+		assertNull(text("problem"));
+		assertEquals("Cancel puts it back", uncertain, isOnAfterChoosingDefault());
+		assertEquals(uncertain, uncertainIsUsed(before));
+	}
+
+	@Test
+	public void cancelAfterRefusedSettingsPutsEverythingBack() throws Exception {
+		plugins();
+		open(Locale.ENGLISH);
+		on(() -> refusedThenCancelled(() -> {
+			click(ID + ".base"); // it is taken before the algorithm refuses
+			click(ID + ".sampler");
+			((JTextField) find("samples")).setText("many");
+		}, "A sampler"));
+	}
+
+	@Test
+	public void cancelAfterAKnowledgeBaseFailedPutsEverythingBack() throws Exception {
+		plugins();
+		open(Locale.ENGLISH);
+		on(() -> {
+			Base.fails = true;
+			refusedThenCancelled(() -> click(ID + ".base"), "Test base");
+		});
+	}
+
+	@Test
+	public void cancelAfterABusyEnginePutsEverythingBack() throws Exception {
+		plugins();
+		open(Locale.ENGLISH);
+		whileTheEngineIsBusy(() -> refusedThenCancelled(() -> click(ID + ".base"), "another model"));
+	}
+
 	/** Another window's question has the engine: the knowledge base can't change, so nothing does. */
 	@Test
 	public void whileTheEngineIsBusyTheKnowledgeBaseStays() throws Exception {
 		plugins();
 		open(Locale.ENGLISH);
+		whileTheEngineIsBusy(() -> {
+			KnowledgeBase before = used().getKnowledgeBaseInUse();
+			click(BAYES_BALL);
+			click(ID + ".base");
+			click("ok");
+			assertTrue(text("problem"), text("problem").contains("another model"));
+			assertSame(before, used().getKnowledgeBaseInUse());
+			assertEquals(LaskeySSBNGenerator.class, used().getSSBNGenerator().getClass());
+			click("defaultKnowledgeBase");
+			click("ok"); // the algorithm alone doesn't need the engine
+			assertEquals(BayesBallSSBNGenerator.class, used().getSSBNGenerator().getClass());
+		});
+	}
+
+	/** Runs a step on the interface thread while another thread has the engine. */
+	private void whileTheEngineIsBusy(Step step) throws Exception {
 		CountDownLatch taken = new CountDownLatch(1), done = new CountDownLatch(1);
 		Thread other = new Thread(() -> {
 			try (EngineLock.Hold hold = EngineLock.getInstance().acquire("another model")) {
@@ -511,18 +583,7 @@ public class OptionsWindowTest {
 		other.start();
 		taken.await();
 		try {
-			on(() -> {
-				KnowledgeBase before = used().getKnowledgeBaseInUse();
-				click(BAYES_BALL);
-				click(ID + ".base");
-				click("ok");
-				assertTrue(text("problem"), text("problem").contains("another model"));
-				assertSame(before, used().getKnowledgeBaseInUse());
-				assertEquals(LaskeySSBNGenerator.class, used().getSSBNGenerator().getClass());
-				click("defaultKnowledgeBase");
-				click("ok"); // the algorithm alone doesn't need the engine
-				assertEquals(BayesBallSSBNGenerator.class, used().getSSBNGenerator().getClass());
-			});
+			on(step);
 		} finally {
 			done.countDown();
 			other.join();
@@ -586,7 +647,7 @@ public class OptionsWindowTest {
 		on(() -> {
 			assertEquals("Op\u00e7\u00f5es de MEBN", options.getTitle());
 			assertEquals(Arrays.asList("Algoritmo padr\u00e3o", "Algoritmo Bayes-Ball"), names(1));
-			assertEquals("O mesmo, mas deixa de fora n\u00f3s que n\u00e3o mudam a resposta.", text(BAYES_BALL + ".line"));
+			assertEquals("Tamb\u00e9m exato. Encontra os n\u00f3s que importam enquanto constr\u00f3i a rede, n\u00e3o depois.", text(BAYES_BALL + ".line"));
 		});
 	}
 
@@ -604,7 +665,7 @@ public class OptionsWindowTest {
 		on(() -> {
 			options.validate();
 			wide[0] = find("defaultAlgorithm.line").getHeight();
-			options.setSize(380, 540);
+			options.setSize(460, 540);
 			options.validate();
 		});
 		on(() -> {

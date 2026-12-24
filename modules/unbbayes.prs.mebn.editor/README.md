@@ -44,7 +44,7 @@ bundle (`<plugin id>/PluginResources.properties` and `_pt`; see `unbbayes.util.e
 
 ```properties
 <extension id>.name=Bayes-Ball algorithm
-<extension id>.description=The same, but leaves out nodes that can't change the answer.
+<extension id>.description=Also exact. Finds the nodes that matter while it builds the network, not after.
 ```
 
 There is no parameter for it in `plugin.xml`, because an older MEBN would then refuse the extension.
