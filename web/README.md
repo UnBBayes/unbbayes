@@ -152,7 +152,7 @@ issue #525). Phase 1, the service, is tracked in #715.
 
     **Actions** (#1465): `POST /api/v1/networks/{id}/actions/{action}` runs any action of the action
     layer (the MCP tools' names and arguments; `GET /api/v1/actions` lists them). Read-only actions take
-    `?version=N`. Edits are logged as author `rest`, with the `Idempotency-Key` header (a UUID) as their
+    `?version=N`; with sign-in on, an earlier version is only for people who may edit the network, else `403 forbidden_role` (#3885). Edits are logged as author `rest`, with the `Idempotency-Key` header (a UUID) as their
     clientOpId, so a retry returns the first result; `If-Match: "N"` refuses an edit with 412
     `stale_version` once the network has moved past version N, and the answer's `ETag` is the new
     version in the same `"<version>.<engine tag>"` form a read sends (`If-Match` takes either form). `batch` runs at most 200 calls (`batch_too_long`), never a batch inside a batch, and the
@@ -186,7 +186,7 @@ issue #525). Phase 1, the service, is tracked in #715.
     | `POST /api/networks` `{"name": "..."}` | create an empty network |
     | `PATCH /api/networks/{id}` `{"name": "..."}` | rename it (`rename_network`, an edit: versioned, undoable, seen by open editors); 1 to 100 characters (#1262) |
     | `POST /api/networks/import` (multipart `file`, optional `example`) | import a `.net`, `.net.gz`, `.dne` or `.xml` file; with `example` (a start-page example's id) the new network is marked as that example's copy; it is always a new network, answered 201 (#1260, #1879) |
-    | `GET /api/networks/{id}[?version=v]` | read it (as `describe_network`), now or at version `v` |
+    | `GET /api/networks/{id}[?version=v]` | read it (as `describe_network`), now or at version `v`; an earlier one only for people who may edit it (#3885) |
     | `POST /api/networks/{id}/query[?version=v]` `{"targets": [...], "evidence": {...}}` | posteriors |
     | `GET /api/networks/{id}/export?format=net\|net.gz\|xml\|dne` | download it; `X-Network-Version` says which version |
     | `DELETE /api/networks/{id}` (header `X-Owner-Token`) | delete it: `204`; `403 not_owner` without the token that creating or importing it returned (`ownerToken`, shown once), `403 example_copy` for an example's unedited copy, `410` if deleted already, `404` if unknown. Open editors are closed with code 4410. The delete is soft: see restore (#1261, #1283). `unbbayes.web.allow-delete=false` turns deleting off (`403 deletes_disabled`), and `with-sign-in` turns it on only together with sign-in, for a public server (#3434); deletes are rate-limited per client like creations (`429`) |
@@ -194,7 +194,7 @@ issue #525). Phase 1, the service, is tracked in #715.
   - `ws://host/ws/networks/{id}?since=v&author=a` is the editing protocol (with sign-in `on` the server sets the author and ignores `author`)
     (`unbbayes.web.editing.EditingHandler`): send `{type: "op", clientOpId, baseVersion, action,
     args}`, get `accepted` / `rejected` / `busy`. A client joining with `since` 0 first gets the network's
-    whole `state`; other clients' accepted ops arrive as `op`, and
+    whole `state`, and so does one that may only view, whatever its `since` (#3885); other clients' accepted ops arrive as `op`, and
     beliefs as `beliefs` with the version they were computed for. Browsers may connect from the
     server's own origin unless `unbbayes.web.allowed-origins` lists others.
 
