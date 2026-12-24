@@ -99,6 +99,9 @@
 			<action dev="Rommel Carvalho" type="fix" issue="2916">
 				The probability of the evidence is right with many findings: it was far too large on long chains, and NaN with 100 or more findings that agree on one node, as were that node's probabilities. New method IJunctionTree.getLogN() gives its natural logarithm, however small it is.
 			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="2923">
+				A finding stays what you entered when you propagate again: in an influence diagram, likelihood evidence became certain at the second propagation (3049), and after observations that can't all be true, removing one of them gave normal looking, wrong numbers.
+			</action>
 		</release>
 		<release version="4.51.0" date="unreleased" description="Changes after 4.50.0. Issues refer to https://github.com/UnBBayes/unbbayes/issues">
 			<action dev="Rommel Carvalho" type="fix" issue="2905">
