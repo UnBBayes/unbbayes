@@ -40,6 +40,8 @@ test('signed out in another tab: the strip, and the unsent edits after signing i
   cut = true;
   await pane.dblclick({ position: { x: 60, y: 60 } });
   await expect(nodes(page)).toHaveCount(2);
+  await nodes(page).first().getByText('Node1').click(); // its title: a click on a state enters evidence
+  await expect(page.locator('.node-panel :is(input, textarea, select, button)').first()).toBeEnabled();
 
   const other = await context.newPage();
   await other.goto('/');
@@ -50,19 +52,21 @@ test('signed out in another tab: the strip, and the unsent edits after signing i
   const strip = page.getByRole('alert').filter({ hasText: "You've been signed out. Sign in again to keep editing." });
   await expect(strip).toBeVisible();
   await expect(chip(page)).toHaveCount(0);
+  await expect(page.locator('.node-panel')).toBeVisible();
+  await expect(page.locator('.node-panel :is(input, textarea, select, button):enabled')).toHaveCount(0);
+  await shot(page, '30-signed-out');
   await pane.dblclick({ position: { x: 60, y: 400 } }); // read-only
   await expect(nodes(page)).toHaveCount(2);
   // the read-only rows of the Evidence panel fit in it, percentages included
   const outside = await page.locator('.evidence-row').evaluateAll((rows) =>
     rows.filter((row) => row.firstElementChild!.getBoundingClientRect().right > row.getBoundingClientRect().right + 0.5).length);
   expect(outside).toBe(0);
-  await shot(page, '30-signed-out');
 
   // an edit to a node that somebody deleted meanwhile
   await page.evaluate(() => {
     const key = Object.keys(localStorage).find((k) => k.startsWith('unbbayes.unsent.'))!;
     const kept = JSON.parse(localStorage.getItem(key)!);
-    kept.ops.push({ clientOpId: 'gone-1', action: 'move_node', args: { name: 'Rain', x: 1, y: 2 }, baseVersion: 1 });
+    kept.push({ at: Date.now(), op: { clientOpId: 'gone-1', action: 'move_node', args: { name: 'Rain', x: 1, y: 2 }, baseVersion: 1 } });
     localStorage.setItem(key, JSON.stringify(kept));
   });
   cut = false;

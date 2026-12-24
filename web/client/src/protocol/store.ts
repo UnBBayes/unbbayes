@@ -142,7 +142,9 @@ export class NetworkStore {
 
   /** Set, with the status `closed`, once this browser may not edit the network any more (#3075). */
   ended: AccessEnd | null = null;
-  /** The edits kept from before signing in again that could not be made, for the UI to list (#3075). */
+  /** True once the network opened again without the account whose sign-in ended (#3075). */
+  signInEnded = false;
+  /** Edits that could not be made: kept from before signing in again, or unanswered when the access ended (#3075). */
   dropped: PendingOp[] = [];
   /** The account that signed in here, whose edits are kept if the sign-in ends. */
   private account: string | null = null;
@@ -248,22 +250,36 @@ export class NetworkStore {
     this.notify();
   }
 
-  /** Puts the kept edits before this page's own, and returns them. */
+  /**
+   * Puts the kept edits before this page's own, and returns them. None while the network is open without the account:
+   * another tab may have kept them for it, and what is left here may refuse them (review of #3338).
+   */
   private takeUpKept(): PendingOp[] {
-    const again = this.account === null ? []
+    const again = this.account === null || this.signInEnded ? []
       : unsentEdits(this.account, this.options.networkId).filter((op) => !this.isPending(op.clientOpId));
     again.forEach((op) => this.kept.add(op.clientOpId));
     this.pending = again.length > 0 ? [...again, ...this.pending] : this.pending;
     return again;
   }
 
-  /** None of the kept edits can be made any more: the network is gone, or closed to this account. */
+  /**
+   * None of the kept edits can be made any more: the network is gone, or closed to this account. If only a page without
+   * the account was refused, they stay: the account may still have access.
+   */
   private dropKept(): void {
-    if (this.account !== null) {
+    if (this.account !== null && (!this.signInEnded || this.deleted)) {
       const lost = unsentEdits(this.account, this.options.networkId);
       this.dropped = [...this.dropped, ...lost];
       lost.forEach((op) => this.forgetKept(op.clientOpId));
     }
+  }
+
+  /** No edit can be made any more, neither a kept one nor this page's own: lists them, and stops showing them as made. */
+  private dropAll(): void {
+    const own = this.pending.filter((op) => !this.kept.has(op.clientOpId));
+    this.dropKept();
+    this.dropped = [...this.dropped, ...own];
+    this.pending = [];
   }
 
   private forgetKept(clientOpId: string): void {
@@ -276,10 +292,10 @@ export class NetworkStore {
   /** Stops for good, since connecting again would be refused again. */
   private end(why: AccessEnd): void {
     this.ended = why;
-    if (why === 'signed-out' && this.account !== null && this.pending.length > 0) {
+    if (why === 'signed-out' && this.account !== null) {
       keepUnsent(this.account, this.options.networkId, this.pending);
-    } else if (why === 'no-access') {
-      this.dropKept();
+    } else {
+      this.dropAll();
     }
     this.close();
   }
@@ -468,7 +484,7 @@ export class NetworkStore {
       if (event?.code === NETWORK_DELETED) {
         // deleted elsewhere: reconnecting would only find no network
         this.deleted = true;
-        this.dropKept();
+        this.dropAll();
         this.close();
         return;
       }
@@ -575,6 +591,14 @@ export class NetworkStore {
         this.renameNeedsToken = message.renameNeedsToken === true;
         this.guest = message.guest === true;
         this.attempts = 0;
+        if (this.refusedOnce && this.account !== null) {
+          this.signInEnded = true;
+          if (message.shared?.role === 'viewer' && this.pending.length > 0) {
+            // what is left is a link to look at it, which would refuse the edits: they wait for the account
+            this.end('signed-out');
+            break;
+          }
+        }
         this.refusedOnce = false;
         this.takeUpKept();
         // resend what the server has not answered; it answers a resend with its first result

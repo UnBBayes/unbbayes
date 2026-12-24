@@ -5,6 +5,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 
 import { ServiceError, fetchInfo } from '../api';
 import type { Messages } from '../i18n';
+import { forgetExpired } from '../protocol/unsent';
 import { AccountError, fetchAccount, type Account, type GuestLimit, type Outcome } from './account';
 import { fetchClaimable, type Claimable } from './claim';
 import { KeepDialog } from './KeepDialog';
@@ -96,6 +97,8 @@ export function AccountProvider({ messages, fetcher = fetch, outcome = null, rel
       return null;
     }
   }, [fetcher]);
+
+  useEffect(() => forgetExpired(), []);
 
   useEffect(() => {
     let current = true;

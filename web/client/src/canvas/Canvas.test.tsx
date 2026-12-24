@@ -105,6 +105,39 @@ describe('Canvas', () => {
     }
   });
 
+  it.each([
+    ['en', '1 change may not have been saved.'],
+    ['pt', '1 alteração pode não ter sido salva.'],
+  ] as const)('says in %s that an edit without an answer may be lost when the access ends (#3075)', (locale, text) => {
+    const messages = messagesFor(locale);
+    render(<Canvas store={store} messages={messages} fitView={false} />);
+    act(join);
+    act(() => void store.edit('move_node', { name: 'Rain', x: 1, y: 2 }));
+    act(() => socket.onclose?.({ code: 4403 }));
+    expect(screen.getByText(text).closest('[role="alert"]')).toBeTruthy();
+  });
+
+  it('asks again who is signed in when the network opens again without the account (#3075)', async () => {
+    let asked = 0;
+    const fetcher = ((path: string) => {
+      asked += path === '/api/account' ? 1 : 0;
+      return Promise.resolve(Response.json(path === '/api/info' ? { service: 's', actions: [], signIn: true } : { signedIn: false, providers: [] }));
+    }) as typeof fetch;
+    render(
+      <AccountProvider messages={messagesFor('en')} fetcher={fetcher}>
+        <Canvas store={store} messages={messagesFor('en')} fitView={false} />
+      </AccountProvider>,
+    );
+    await screen.findByRole('button', { name: 'Sign in' });
+    act(() => store.signedInAs('ana'));
+    act(join);
+    const before = asked;
+    act(() => socket.onclose?.({ code: 4401 }));
+    expect(asked).toBe(before);
+    await act(async () => join());
+    expect(asked).toBe(before + 1);
+  });
+
   it('offers a guest to sign in for a limit, once, and keeps the network as it was (#1348)', async () => {
     const guest = {
       networksUsed: 1,

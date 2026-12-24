@@ -10,6 +10,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import javax.swing.SwingUtilities;
 
@@ -93,6 +94,9 @@ public class PipelineRun {
 
 	/** Makes the program report its progress. mebn-learning 0.2.0 doesn't know it. */
 	private static final List<String> PROGRESS = Collections.unmodifiableList(Arrays.asList("--progress", "json"));
+
+	/** How many of UnBBayes' runs are going on, in the window and in the dialog. */
+	private static final AtomicInteger GOING = new AtomicInteger();
 
 	private final File outDir;
 	private final PipelineProcess process;
@@ -234,10 +238,13 @@ public class PipelineRun {
 			parent.mkdirs();
 		}
 		int code;
+		GOING.incrementAndGet();
 		try {
 			code = process.run(sink);
 		} catch (IOException e) {
 			return new Outcome(Status.START_FAILED, 0, folder, Collections.<File>emptyList(), e.getMessage());
+		} finally {
+			GOING.decrementAndGet();
 		}
 		if (code == PipelineProcess.CANCELLED || process.isCancelled()) {
 			return new Outcome(Status.CANCELLED, code, folder, Collections.<File>emptyList(), null);
@@ -247,6 +254,11 @@ public class PipelineRun {
 		}
 		List<File> missing = folder.missing();
 		return new Outcome(missing.isEmpty() ? Status.DONE : Status.MISSING, 0, folder, missing, null);
+	}
+
+	/** @return whether a run is going on: the program it uses can't be replaced now (#3252) */
+	static boolean isAnyGoing() {
+		return GOING.get() > 0;
 	}
 
 	/** Ends the program and its children; {@link #run} then returns {@link Status#CANCELLED}. */

@@ -15,6 +15,8 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * Installs the {@code mebn-learning} program without a terminal (#3017): downloads its {@link ProgramFile}, compares its SHA-256 with the
@@ -40,6 +42,10 @@ class ProgramInstaller {
 		DOWNLOAD,
 		/** the download isn't the published file */
 		WRONG_FILE,
+		/** a file couldn't be written; {@link Failure#getPlace} is the folder */
+		SAVE,
+		/** the program is there already, and uv didn't install it (pipx did, for example); {@link Failure#getPlace} is its folder */
+		EXISTS,
 		/** anything else; the last line of the output says what */
 		OTHER
 	}
@@ -50,9 +56,15 @@ class ProgramInstaller {
 		private final Reason reason;
 		private final boolean javaPart;
 		private final String details;
+		private final File place;
 
 		Failure(Reason reason, boolean javaPart, String lastLine, String details) {
+			this(reason, javaPart, lastLine, details, null);
+		}
+
+		Failure(Reason reason, boolean javaPart, String lastLine, String details, File place) {
 			super(lastLine);
+			this.place = place;
 			this.reason = reason;
 			this.javaPart = javaPart;
 			this.details = details;
@@ -67,6 +79,11 @@ class ProgramInstaller {
 			return javaPart;
 		}
 
+		/** @return the folder it is about, or null */
+		File getPlace() {
+			return place;
+		}
+
 		/** @return what was done, and everything uv said */
 		String getDetails() {
 			return details;
@@ -74,9 +91,13 @@ class ProgramInstaller {
 	}
 
 	/** The exit codes of {@code setup-java --sha256} (bridge.py). */
-	private static final int EXIT_WRONG_FILE = 3, EXIT_DOWNLOAD = 4;
+	private static final int EXIT_WRONG_FILE = 3, EXIT_DOWNLOAD = 4, EXIT_SAVE = 5;
 	/** A program that doesn't answer by then isn't asked any longer. */
 	private static final int ANSWER_MILLIS = 20000;
+	/** The same, shorter in a test. */
+	int answerMillis = ANSWER_MILLIS;
+	/** Where the program is downloaded to. */
+	File temp = new File(System.getProperty("java.io.tmpdir"));
 	private static final int MILLIS = 30000;
 	/** Far more than the program needs: a wrong answer must not fill the disk. */
 	private static final long MOST_BYTES = 50L << 20;
@@ -86,6 +107,12 @@ class ProgramInstaller {
 	private final boolean windows;
 	/** The program whose Java part was there when it was last asked, with the time of its file. */
 	private String complete;
+	/** What {@code --version} prints for a release. A development copy may print something else, and is left alone. */
+	private static final Pattern VERSION = Pattern.compile("(?m)^mebn-learning ([0-9]+\\.[0-9]+\\.[0-9]+)\\s*$");
+	/** The program that last told its version, with the time of its file, and what it said. */
+	private String told, toldVersion;
+	/** Where uv puts programs, once it has been asked. */
+	private File uvPlace;
 
 	/** The program this plug-in was built with, and this user's uv. */
 	ProgramInstaller() {
@@ -158,7 +185,7 @@ class ProgramInstaller {
 		}
 		Result r;
 		try {
-			r = run(null, new StringBuilder(), ANSWER_MILLIS, program.getPath(), "setup-java", "--check");
+			r = run(null, new StringBuilder(), answerMillis, program.getPath(), "setup-java", "--check");
 		} catch (IOException e) {
 			return false; // a run will say what is wrong with it
 		}
@@ -167,6 +194,59 @@ class ProgramInstaller {
 		}
 		complete = asked;
 		return false;
+	}
+
+	/**
+	 * Asks a program for its version (#3252). Blocks until it answers, or for {@link #answerMillis}.
+	 *
+	 * @return its version when it is older than this plug-in's, or null: the same, a newer one, or no answer that can be read
+	 */
+	synchronized String olderVersion(File program) {
+		if (file == null || program == null) {
+			return null;
+		}
+		String asked = program.getPath() + '|' + program.lastModified();
+		if (!asked.equals(told)) {
+			StringBuilder said = new StringBuilder();
+			Result r;
+			try {
+				r = run(null, said, answerMillis, program.getPath(), "--version");
+			} catch (IOException e) {
+				return null; // a run will say what is wrong with it
+			}
+			Matcher m = VERSION.matcher(said);
+			told = asked; // also without an answer: the page asks each time its window is activated, and can't wait for it each time
+			toldVersion = r.code == 0 && m.find() ? m.group(1) : null;
+		}
+		return toldVersion != null && isOlder(toldVersion, file.getVersion()) ? toldVersion : null;
+	}
+
+	/** @return whether the first version comes before the second. Only the three numbers count: 0.3.0rc1 isn't older than 0.3.0 */
+	static boolean isOlder(String version, String than) {
+		String[] a = version.split("[^0-9]+"), b = than.split("[^0-9]+");
+		for (int i = 0; i < 3; i++) {
+			int c = new java.math.BigInteger(a[i]).compareTo(new java.math.BigInteger(b[i]));
+			if (c != 0) {
+				return c < 0;
+			}
+		}
+		return false;
+	}
+
+	/** @return the folder uv installs programs in, or null when it can't be asked. Blocks until it answers */
+	synchronized File whereUvInstalls() {
+		File uv = findUv();
+		if (uvPlace == null && uv != null) {
+			try {
+				Result r = run(null, new StringBuilder(), answerMillis, uv.getPath(), "tool", "dir", "--bin");
+				if (r.code == 0 && new File(r.last).isAbsolute()) {
+					uvPlace = new File(r.last);
+				}
+			} catch (IOException e) {
+				return null;
+			}
+		}
+		return uvPlace;
 	}
 
 	/**
@@ -179,6 +259,13 @@ class ProgramInstaller {
 		StringBuilder details = new StringBuilder("mebn-learning ").append(file.getVersion()).append('\n');
 		try {
 			Result r = run(null, details, 0, program.getPath(), "setup-java", "--version", file.getVersion(), "--sha256", file.getJavaSha256());
+			if (r.code == EXIT_SAVE) {
+				// it says where its Java part would be
+				String where = run(null, new StringBuilder(), answerMillis, program.getPath(), "setup-java", "--check").last;
+				if (where.startsWith("missing: ")) {
+					throw new Failure(Reason.SAVE, true, r.why(), details.toString(), new File(where.substring("missing: ".length())).getParentFile());
+				}
+			}
 			if (r.code != 0) {
 				throw new Failure(r.code == EXIT_WRONG_FILE ? Reason.WRONG_FILE : r.code == EXIT_DOWNLOAD ? Reason.DOWNLOAD : Reason.OTHER, true, r.why(),
 						details.toString());
@@ -203,7 +290,11 @@ class ProgramInstaller {
 		File dir = null;
 		Reason reason = Reason.OTHER;
 		try {
-			dir = Files.createTempDirectory("mebn-learning-").toFile(); // only this user can write in it
+			try {
+				dir = Files.createTempDirectory(temp.toPath(), "mebn-learning-").toFile(); // only this user can write in it
+			} catch (IOException e) {
+				throw new SaveException(e);
+			}
 			File wheel = new File(dir, file.getName());
 			reason = Reason.DOWNLOAD;
 			String digest = download(wheel, progress);
@@ -217,12 +308,21 @@ class ProgramInstaller {
 				throw new IOException("uv is no longer there");
 			}
 			progress.installing();
-			uv(dir, details, uv.getPath(), "tool", "install", wheel.getPath());
+			Result installed = run(dir, details, 0, uv.getPath(), "tool", "install", wheel.getPath());
+			if (installed.code != 0) {
+				if (details.indexOf(EXISTS) >= 0) {
+					throw new Failure(Reason.EXISTS, false, installed.why(), details.toString(), new File(uv(dir, details, uv.getPath(), "tool", "dir", "--bin")));
+				}
+				throw new IOException(installed.why());
+			}
 			File program = new File(uv(dir, details, uv.getPath(), "tool", "dir", "--bin"), windows ? ProgramLocator.PROGRAM + ".exe" : ProgramLocator.PROGRAM);
 			if (!program.isFile() || !program.canExecute()) {
 				throw new IOException(program + " is missing");
 			}
 			return program;
+		} catch (SaveException e) {
+			String why = message((IOException) e.getCause());
+			throw new Failure(Reason.SAVE, false, why, details.append(why).append('\n').toString(), temp);
 		} catch (IOException e) {
 			throw new Failure(reason, false, message(e), details.append(message(e)).append('\n').toString());
 		} finally {
@@ -230,6 +330,34 @@ class ProgramInstaller {
 				new File(dir, file.getName()).delete();
 				dir.delete();
 			}
+		}
+	}
+
+	/** What uv says when it finds a program it didn't install where it wants to put this one; it leaves that one as it is. */
+	private static final String EXISTS = "Executable already exists";
+
+	/** The file couldn't be written, which isn't a failed download (#3252). */
+	private static final class SaveException extends IOException {
+		private static final long serialVersionUID = 1L;
+
+		SaveException(IOException cause) {
+			super(cause);
+		}
+	}
+
+	private static OutputStream open(File to) throws SaveException {
+		try {
+			return new FileOutputStream(to);
+		} catch (IOException e) {
+			throw new SaveException(e);
+		}
+	}
+
+	private static void write(OutputStream out, byte[] part, int n) throws SaveException {
+		try {
+			out.write(part, 0, n);
+		} catch (IOException e) {
+			throw new SaveException(e);
 		}
 	}
 
@@ -251,7 +379,7 @@ class ProgramInstaller {
 		long size = c.getContentLengthLong(), arrived = 0;
 		InputStream in = c.getInputStream();
 		try {
-			OutputStream out = new FileOutputStream(to);
+			OutputStream out = open(to);
 			try {
 				byte[] part = new byte[1 << 16];
 				for (int n; (n = in.read(part)) >= 0;) {
@@ -260,7 +388,7 @@ class ProgramInstaller {
 						throw new IOException(file.getUrl() + ": too large");
 					}
 					sha256.update(part, 0, n);
-					out.write(part, 0, n);
+					write(out, part, n);
 					progress.downloading(size > 0 ? (int) Math.min(100, 100 * arrived / size) : -1);
 				}
 			} finally {

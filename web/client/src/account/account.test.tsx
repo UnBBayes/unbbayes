@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { App } from '../App';
 import { messagesFor, type Locale } from '../i18n';
+import { UNSENT_KEPT_MS, keepUnsent } from '../protocol/unsent';
 import { TopBar } from '../shell/Shell';
 import { readOutcome, returnTo, waysIn, type Account, type Outcome } from './account';
 import { AccountControl, initials, shortName } from './AccountControl';
@@ -341,6 +342,16 @@ describe('the account page', () => {
       'Continue with GitHub',
     ]);
     expect(within(dialog).getByRole('button', { name: 'Not now' })).toBeTruthy();
+  });
+
+  it('deletes unsent edits that are too old when the page starts, with nobody signed in (#3075)', () => {
+    const op = { clientOpId: 'a1', action: 'move_node', args: {}, baseVersion: 1 };
+    keepUnsent('ana', 'n1', [op], localStorage, Date.now() - UNSENT_KEPT_MS);
+    keepUnsent('ana', 'n2', [op]);
+    const fetcher = (() => Promise.resolve(Response.json({ service: 's', actions: [] }))) as typeof fetch;
+    render(<AccountProvider messages={messagesFor('en')} fetcher={fetcher}><p>page</p></AccountProvider>);
+    expect(Object.keys(localStorage).filter((k) => k.startsWith('unbbayes.unsent.'))).toEqual(['unbbayes.unsent.ana.n2']);
+    localStorage.clear();
   });
 
   it('says when the session has ended elsewhere', async () => {

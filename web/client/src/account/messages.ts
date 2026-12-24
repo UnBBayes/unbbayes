@@ -89,6 +89,7 @@ export interface AccountMessages {
   thisFromBefore: string;
   keep: string;
   droppedEdits: (n: number) => string;
+  lostEdits: (n: number) => string;
   show: string;
   hide: string;
   edits: EditNames;
@@ -181,6 +182,7 @@ const en: AccountMessages = {
   keep: 'Keep…',
   droppedEdits: (n) =>
     n === 1 ? "1 change made while you were signed out couldn't be applied." : `${n} changes made while you were signed out couldn't be applied.`,
+  lostEdits: (n) => (n === 1 ? '1 change may not have been saved.' : `${n} changes may not have been saved.`),
   show: 'Show',
   hide: 'Hide',
   edits: {
@@ -288,6 +290,7 @@ const pt: AccountMessages = {
   keep: 'Manter…',
   droppedEdits: (n) =>
     n === 1 ? '1 alteração feita enquanto você estava desconectado não pôde ser aplicada.' : `${n} alterações feitas enquanto você estava desconectado não puderam ser aplicadas.`,
+  lostEdits: (n) => (n === 1 ? '1 alteração pode não ter sido salva.' : `${n} alterações podem não ter sido salvas.`),
   show: 'Mostrar',
   hide: 'Ocultar',
   edits: {

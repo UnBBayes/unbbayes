@@ -50,6 +50,9 @@ import unbbayes.web.network.Ownership;
  * <p><b>Share links</b> ({@link ShareLinks}): what a link opened comes on top of who the caller is, so an account or a guest
  * can use one too. It is looked up for each question, and only when nothing else lets the caller in. Members (ADR §5)
  * will add a row to {@link #allowed} in the same way.
+ *
+ * <p><b>Access tokens</b> (ADR §6, #1352) take away: a script with one is its account, and may do what both the table and the
+ * token's scopes allow. Sharing and claiming are in no scope, so they need the person's own browser.
  */
 @Component
 public class Authorizer {
@@ -163,6 +166,7 @@ public class Authorizer {
 			return;
 		}
 		if (allowed(caller, networkId, ownership, need, token)) {
+			requireScope(caller, need == Need.READ ? Caller.READ : Caller.WRITE);
 			if (need == Need.READ) {
 				checkNotCleanedUp(caller, networkId);
 			}
@@ -190,10 +194,31 @@ public class Authorizer {
 		throw new LimitExceededException(NetworkService.FORBIDDEN_ROLE, "you can read this network but not do that with it", hint);
 	}
 
+	/** Refuses a token without this scope. */
+	private static void requireScope(Caller caller, String scope) {
+		if (!caller.covers(scope)) {
+			throw new LimitExceededException(NetworkService.FORBIDDEN_ROLE,
+					"this access token lacks the scope " + scope + " (insufficient_scope)", "Use one that has it.");
+		}
+	}
+
+	/**
+	 * Refuses every token, for what no scope covers.
+	 *
+	 * @throws LimitExceededException with {@link NetworkService#FORBIDDEN_ROLE}
+	 */
+	public static void requireNoToken(Caller caller, String what) {
+		if (caller.isToken()) {
+			throw new LimitExceededException(NetworkService.FORBIDDEN_ROLE,
+					"no access token can " + what + " (insufficient_scope)", "Do it in the web editor.");
+		}
+	}
+
 	/** Whether the caller may do this; false too for a network that does not exist. */
 	public boolean may(Caller caller, String networkId, Need need, String token) {
 		return ownership(networkId)
-				.map(ownership -> unasked(ownership) || allowed(caller, networkId, ownership, need, token)).orElse(false);
+				.map(ownership -> unasked(ownership) || caller.covers(need == Need.READ ? Caller.READ : Caller.WRITE)
+						&& allowed(caller, networkId, ownership, need, token)).orElse(false);
 	}
 
 	/** Whether this class leaves the network to the service's own checks: a legacy one, with sign-in off. */
@@ -212,11 +237,13 @@ public class Authorizer {
 			return Proof.TOKEN;
 		}
 		if (owns(caller, ownership)) {
+			requireScope(caller, Caller.WRITE);
 			return Proof.PRINCIPAL;
 		}
 		if (ownership.state() != Ownership.State.LEGACY) {
 			require(caller, networkId, Need.MANAGE, token);
 		}
+		requireScope(caller, Caller.WRITE);
 		return Proof.TOKEN;
 	}
 
@@ -271,6 +298,7 @@ public class Authorizer {
 		if (!enabled) {
 			throw new LimitExceededException(NetworkService.NOT_ALLOWED, "this server has no accounts to share a network from", null);
 		}
+		requireNoToken(caller, "share a network");
 		if (caller.kind() != Caller.Kind.USER) {
 			throw new LimitExceededException(NetworkService.LOGIN_REQUIRED, "sharing a network needs an account", "Sign in first.");
 		}
@@ -305,6 +333,7 @@ public class Authorizer {
 		if (!enabled) {
 			return Ownership.LEGACY;
 		}
+		requireScope(caller, Caller.WRITE);
 		return switch (caller.kind()) {
 			case USER -> Ownership.ofUser(UUID.fromString(caller.principalId()));
 			case GUEST -> Ownership.ofGuest(caller.principalId());
@@ -371,6 +400,7 @@ public class Authorizer {
 		if (!enabled) {
 			throw new LimitExceededException(NetworkService.NOT_ALLOWED, "this server has no accounts to claim a network for", null);
 		}
+		requireNoToken(caller, "claim a network");
 		if (caller.kind() != Caller.Kind.USER) {
 			throw new LimitExceededException(NetworkService.LOGIN_REQUIRED, "claiming a network needs an account", "Sign in first.");
 		}

@@ -53,7 +53,7 @@ export class AccountError extends Error {
   }
 }
 
-/** Calls the service; anything but a success is an AccountError. */
+/** One call of the editor's own account API; a refusal is an {@link AccountError}. */
 export async function call(
   fetcher: typeof fetch,
   method: string,

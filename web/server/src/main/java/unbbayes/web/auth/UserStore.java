@@ -160,12 +160,15 @@ class UserStore {
 	 * @return the name as stored, or empty if there is nothing to show in {@code name}, or it is over {@link #MAX_NAME}
 	 */
 	Optional<String> rename(UUID userId, String name) {
+		Optional<String> clean = checkedName(name);
+		clean.ifPresent(c -> jdbc.update("UPDATE users SET display_name = ? WHERE id = ? AND deleted_at IS NULL", c, userId));
+		return clean;
+	}
+
+	/** A name somebody typed, made {@link #safe}; empty if there is nothing to show in it, or it is over {@link #MAX_NAME}. */
+	static Optional<String> checkedName(String name) {
 		String clean = name == null ? "" : safe(name);
-		if (clean.isEmpty() || clean.codePointCount(0, clean.length()) > MAX_NAME) {
-			return Optional.empty();
-		}
-		jdbc.update("UPDATE users SET display_name = ? WHERE id = ? AND deleted_at IS NULL", clean, userId);
-		return Optional.of(clean);
+		return clean.isEmpty() || clean.codePointCount(0, clean.length()) > MAX_NAME ? Optional.empty() : Optional.of(clean);
 	}
 
 	/** An account by id; empty if there is none or it is deleted. */
