@@ -371,7 +371,7 @@ public class UnsavedChangesTest {
 	@Test(timeout = 600000)
 	public void openingCompilingAndEvidenceAreNoChange() throws Exception {
 		List<File> files = NetworkContentTest.examples();
-		files.removeIf(f -> !f.getName().matches("asia\\.net|Football\\.net|car_buyer.*\\.xml|CN\\.xml"));
+		files.removeIf(f -> !f.getName().matches("asia\\.net|Football\\.net|car_buyer.*|CN\\.xml"));
 		assertTrue(files.toString(), files.size() >= 4);
 		for (File file : files) {
 			NetworkWindow window = onEdt(() -> {

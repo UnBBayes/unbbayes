@@ -14,12 +14,14 @@ Number	Request ID	Summary
 2	2930		UnBBayes Assistant: when the settings can't be saved, the setup screen says so, instead of "Could not save the conversation"; and while the assistant works, the panel says "Thinking..." instead of "Model thinking".
 3	2905		Save and Save as ask before they replace another file. Cancelling Save as keeps the window's file; the window used to forget it.
 4	2959		For plug-ins: a network canvas (GraphPane) can be used in a window that isn't a NetworkWindow. Adding a node, or going back to the selection tool, failed there with a NullPointerException, because the canvas looked for that window's toolbar. Nothing changes in UnBBayes' own windows.
+5	3047		Saving asks about every file it would replace. A MEBN model saved as X.ubf also writes X.owl and X.repository, and those were replaced without a question (this needs plug-in MEBN 1.24.0); so was a file without an extension, such as asia, when .net.gz was picked as the format.
 
 API CHANGES (source and binary)
 Number	Request ID	Summary
 1	2905		FileHistoryController gains getDocumentsDirectory(). A plug-in can list its examples in an examples.json beside the files (docs/developer/plugins.md). Additions only.
 2	627		New public class unbbayes.prs.id.BestPlan (BestPlan.of(net)). TreeVariable gains getVectorFinding(). Additions only.
 3	2908		UnBBayesModule gains hasUnsavedChanges(), false by default. A plug-in module that overrides it is asked about too on closing and quitting. Addition only.
+4	3047		BaseIO gains getFilesWritten(File), a default method: a format that writes more than the chosen file, or adds an extension to its name, says so by overriding it. Existing plug-ins need no change.
 
 UNBBAYES VERSION 4.51.1
 -----------------------------
