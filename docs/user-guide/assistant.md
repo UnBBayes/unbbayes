@@ -219,9 +219,9 @@ was stopped, so it doesn't pick the work back up unless you ask.
 - **Big tables with noisy-OR**: fill an 8-row table from four numbers.
 - **Meet the assistant**: what the assistant does in your window.
 
-Click one to start. The lesson opens the network it needs (a copy of an example is saved in
-`~/.unbbayes/lessons`, or a new network) and posts its first step. The lesson bar, above the
-message box, shows where you are:
+Click one to start. The lesson opens the network it needs (a copy of an example, or a new
+network) and posts its first step. The copy has no file yet: **File > Save** asks where to put
+it. The lesson bar, above the message box, shows where you are:
 
 - **Check** looks at your network and window. If the step is done, the next one appears; if
   not, it says what is still missing, for example "The network isn't compiled yet."
