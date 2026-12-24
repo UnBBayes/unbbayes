@@ -268,6 +268,75 @@ public class AssistantPanelTest {
 		}
 	}
 
+	/** Ollama read only part of the request: the panel says so and what to set, in the user's language (#3154). */
+	@Test
+	public void aCutRequestIsSaidWithWhatToSet() throws Exception {
+		run("new_network", "{'name': 'Flu'}");
+		// the model calls a tool in the cut reply: it must not run
+		unbbayes.assistant.Transport cut = (method, url, headers, body, timeoutMs) -> new unbbayes.assistant.Transport.Response(200,
+				"{\"choices\": [{\"message\": {\"role\": \"assistant\", \"content\": \"\", \"tool_calls\": [{\"id\": \"1\", \"type\": "
+						+ "\"function\", \"function\": {\"name\": \"add_node\", \"arguments\": \"{\\\"name\\\": \\\"X\\\", \\\"states\\\": "
+						+ "[\\\"a\\\", \\\"b\\\"]}\"}}]}}], \"usage\": {\"prompt_tokens\": 2050}}");
+		for (Locale locale : new Locale[] { Locale.ENGLISH, new Locale("pt", "BR") }) {
+			File settings = folder.newFolder();
+			AssistantSettings.of(Provider.OLLAMA, null).save(settings);
+			AssistantPanel[] made = new AssistantPanel[1];
+			SwingUtilities.invokeAndWait(() -> made[0] = new AssistantPanel(sessionTarget(), settings, cut, locale));
+			SwingUtilities.invokeAndWait(() -> made[0].sendForTest("Hi"));
+			settle(made[0]);
+			String shown = made[0].visibleConversationTextForTest().replaceAll("\\s+", " ");
+			assertTrue(shown, shown.contains(locale == Locale.ENGLISH ? "Ollama read only part of the request (2,050 of about "
+					: "o Ollama leu só parte do pedido (2.050 de cerca de "));
+			assertTrue(shown, shown.contains(locale == Locale.ENGLISH
+					? "In Ollama's settings, set the context length to 32,768 tokens or more" : "em 32.768 tokens ou mais"));
+		}
+		assertEquals("the call in the cut reply did not run", 0, session.getNetwork().getNodeCount());
+	}
+
+	/** A model that doesn't fit in memory with the context asked for (#3154) says what to do, not Ollama's buffers. */
+	@Test
+	public void aModelTooLargeForTheMemoryIsSaid() throws Exception {
+		run("new_network", "{'name': 'Flu'}");
+		unbbayes.assistant.Transport full = (method, url, headers, body, timeoutMs) -> url.endsWith("/api/chat")
+				? new unbbayes.assistant.Transport.Response(500, "{\"error\": \"ggml: failed to allocate buffer\"}")
+				: new unbbayes.assistant.Transport.Response(200, "{\"models\": []}");
+		for (Locale locale : new Locale[] { Locale.ENGLISH, new Locale("pt", "BR") }) {
+			File settings = folder.newFolder();
+			AssistantSettings.of(Provider.OLLAMA, null).save(settings);
+			AssistantPanel[] made = new AssistantPanel[1];
+			SwingUtilities.invokeAndWait(() -> made[0] = new AssistantPanel(sessionTarget(), settings, full, locale));
+			SwingUtilities.invokeAndWait(() -> made[0].sendForTest("Hi"));
+			settle(made[0]);
+			String shown = made[0].visibleConversationTextForTest().replaceAll("\\s+", " ");
+			assertTrue(shown, shown.contains(locale == Locale.ENGLISH ? "qwen3:8b is too large for this computer: there isn't enough free memory for it with the 32,768 tokens"
+					: "o qwen3:8b é grande demais para este computador: não há memória livre suficiente para ele com os 32.768 tokens"));
+			assertFalse(shown, shown.contains("buffer"));
+		}
+	}
+
+	/** A model that takes too long to load (#3154) is not called too large: the cause can't be told. */
+	@Test
+	public void aModelSlowToLoadIsSaid() throws Exception {
+		run("new_network", "{'name': 'Flu'}");
+		unbbayes.assistant.Transport slow = (method, url, headers, body, timeoutMs) -> {
+			if (url.endsWith("/api/generate")) {
+				throw new java.net.SocketTimeoutException("Read timed out");
+			}
+			return new unbbayes.assistant.Transport.Response(200, "{\"models\": []}");
+		};
+		for (Locale locale : new Locale[] { Locale.ENGLISH, new Locale("pt", "BR") }) {
+			File settings = folder.newFolder();
+			AssistantSettings.of(Provider.OLLAMA, null).save(settings);
+			AssistantPanel[] made = new AssistantPanel[1];
+			SwingUtilities.invokeAndWait(() -> made[0] = new AssistantPanel(sessionTarget(), settings, slow, locale));
+			SwingUtilities.invokeAndWait(() -> made[0].sendForTest("Hi"));
+			settle(made[0]);
+			String shown = made[0].visibleConversationTextForTest().replaceAll("\\s+", " ");
+			assertTrue(shown, shown.contains(locale == Locale.ENGLISH ? "Ollama took more than 120 seconds to load qwen3:8b."
+					: "o Ollama levou mais de 120 segundos para carregar o qwen3:8b."));
+		}
+	}
+
 	/** Settings that can't be saved say so, not that the conversation can't (#2930). */
 	@Test
 	public void aFailureToSaveTheSettingsNamesTheSettings() throws Exception {
