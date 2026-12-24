@@ -88,7 +88,7 @@ public class Resources_pt extends ListResourceBundle {
 			{"uncertain", "incerta"},
 			{"uncertainQuestion", "O que os seus n\u00fameros dizem?"},
 			{"uncertainLikelihood", "Com que frequ\u00eancia voc\u00ea veria este sinal em cada estado"},
-			{"uncertainProbability", "A probabilidade de cada estado agora"},
+			{"uncertainProbability", "A probabilidade que cada estado deve ter na resposta"},
 			{"uncertainRatio", "S\u00f3 a raz\u00e3o entre os n\u00fameros importa."},
 			{"uncertainSum", "A soma precisa ser 100% para continuar. Agora: {0}."},
 			{"uncertainMissing", "Cada estado precisa de um n\u00famero, 0 ou maior."},

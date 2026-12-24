@@ -26,7 +26,8 @@ class UncertainEvidence extends SoftEvidenceEntity {
 	/**
 	 * @param name       what the classic editor shows for it
 	 * @param percents   a number for each value, not negative, and at least one above 0
-	 * @param likelihood true if a number says how often the sign would be seen in that state; false if it says how probable the state is now
+	 * @param likelihood true if a number says how often the sign would be seen in that state; false if it says how probable the state should be
+	 *                   in the answer
 	 */
 	UncertainEvidence(String name, ResidentNode node, Map<Entity, Double> percents, boolean likelihood) {
 		super(name, null, likelihood);

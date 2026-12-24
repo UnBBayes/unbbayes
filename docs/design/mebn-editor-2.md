@@ -259,7 +259,7 @@ views go in the same place.
 - **Two values for the same entities contradict each other,** so the second is refused. The form says which value is there, and to remove it first.
 - **Uncertain evidence** ([#3319](https://github.com/UnBBayes/unbbayes/issues/3319)): with *Allow uncertain evidence* on in Options, the
   list **Value** ends with *Uncertain evidence…*. It asks what the numbers say, how often the sign would be seen in each state or how probable each
-  state is now, and has one field for each state. In the list, the observation reads *ST3: uncertain*. While *Add* is off, a line under the choice says why. The sign ≈ isn't used here: it marks an answer that is close and not exact. Without the option, nothing changes.
+  state should be in the answer, and has one field for each state. In the list, the observation reads *ST3: uncertain*. While *Add* is off, a line under the choice says why. The sign ≈ isn't used here: it marks an answer that is close and not exact. Without the option, nothing changes.
 
 ![After: the knowledge base menu](../assets/design/mebn-editor-2/light/14-knowledge-base.png#only-light)
 ![After: the knowledge base menu](../assets/design/mebn-editor-2/dark/14-knowledge-base.png#only-dark)
@@ -749,7 +749,7 @@ The neutral bars on the belief card are **not** here: they change what 4.x shows
 | Uncertain evidence… · What do your numbers say? | Evidência incerta… · O que os seus números dizem? |
 | Each state needs a number, 0 or more. · At least one number must be above 0. | Cada estado precisa de um número, 0 ou maior. · Pelo menos um número precisa ser maior que 0. |
 | Added uncertain evidence: StarshipClass(ST3). · Removed uncertain evidence: StarshipClass(ST3). | Evidência incerta adicionada: StarshipClass(ST3). · Evidência incerta removida: StarshipClass(ST3). |
-| How often you would see this sign in each state · How probable each state is now | Com que frequência você veria este sinal em cada estado · A probabilidade de cada estado agora |
+| How often you would see this sign in each state · How probable each state should be in the answer | Com que frequência você veria este sinal em cada estado · A probabilidade que cada estado deve ter na resposta |
 | A plug-in works only in the classic editor. It adds: {0}. | Um plug-in só funciona no editor clássico. Ele acrescenta: {0}. |
 | Apply the changes? · The table of {0} has changes that aren't in the model yet. · Apply · Discard · Cancel | Aplicar as mudanças? · A tabela de {0} tem mudanças que ainda não estão no modelo. · Aplicar · Descartar · Cancelar |
 | Add a type under this one · Move up · Move down | Adicionar um tipo sob este · Mover para cima · Mover para baixo |

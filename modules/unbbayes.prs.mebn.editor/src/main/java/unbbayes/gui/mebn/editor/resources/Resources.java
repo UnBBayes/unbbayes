@@ -88,7 +88,7 @@ public class Resources extends ListResourceBundle {
 			{"uncertain", "uncertain"},
 			{"uncertainQuestion", "What do your numbers say?"},
 			{"uncertainLikelihood", "How often you would see this sign in each state"},
-			{"uncertainProbability", "How probable each state is now"},
+			{"uncertainProbability", "How probable each state should be in the answer"},
 			{"uncertainRatio", "Only the ratio between the numbers matters."},
 			{"uncertainSum", "Add up to 100% to continue. Now: {0}."},
 			{"uncertainMissing", "Each state needs a number, 0 or more."},
