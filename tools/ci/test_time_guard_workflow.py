@@ -27,6 +27,9 @@ class TimeGuardWorkflow(unittest.TestCase):
     def test_it_takes_the_newest_baseline(self):
         self.assertIn("max_by(.created_at)", TEXT)            # GitHub's list is not in order of creation
 
+    def test_it_looks_at_main_s_newest_builds_too(self):
+        self.assertIn("--newest newest", TEXT)
+
     def test_it_only_reports(self):
         self.assertNotIn("--enforce", TEXT)
 

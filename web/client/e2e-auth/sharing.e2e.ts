@@ -224,7 +224,21 @@ test('the owner shares a network with a link, changes a role, and keeps somebody
   await dialog.getByRole('button', { name: 'Remove' }).click();
   const ask = page.getByRole('alertdialog');
   await expect(ask).toContainText("Remove Bruno Lima? Bruno Lima can't open this network any more.");
+  // where the focus is as soon as the question is gone: a key pressed then must not go to the page behind (#3713)
+  const focused = page.evaluate(
+    () =>
+      new Promise<string | null>((resolve) => {
+        new MutationObserver((_, observer) => {
+          if (!document.querySelector('[role=alertdialog]')) {
+            observer.disconnect();
+            resolve(document.activeElement!.textContent);
+          }
+        }).observe(document.body, { childList: true, subtree: true });
+      }),
+  );
   await ask.getByRole('button', { name: 'Remove' }).click();
+  expect(await focused).toBe('People');
+  await expect(dialog.getByRole('heading', { name: 'People' })).toBeFocused();
   await expect(dialog).not.toContainText('Bruno Lima');
   await expect(bruno.getByText('You no longer have access to this network.')).toBeVisible();
   // Tab goes round inside the dialog

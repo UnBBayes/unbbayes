@@ -1879,6 +1879,19 @@ public class SSBNNode implements INode {
 		return customLPDScript;
 	}
 
+	/** what the user should know about how the table was filled (#2594) */
+	private List<String> tableWarnings = java.util.Collections.emptyList();
+
+	/** @return what the user should know about how the table was filled, in the user's language; only for a script in LPD 2 */
+	public List<String> getTableWarnings() {
+		return tableWarnings;
+	}
+
+	/** @param warnings what the user should know about how the table was filled */
+	public void setTableWarnings(List<String> warnings) {
+		this.tableWarnings = warnings;
+	}
+
 	/**
 	 * @param customLPDScript : if not null, then this script will be used to
 	 *                        compile the conditional probability function of this

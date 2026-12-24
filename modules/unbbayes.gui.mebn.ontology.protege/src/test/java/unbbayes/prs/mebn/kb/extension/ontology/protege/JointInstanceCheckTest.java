@@ -19,6 +19,7 @@ import org.semanticweb.owlapi.model.OWLAxiom;
 import org.semanticweb.owlapi.model.OWLClass;
 import org.semanticweb.owlapi.model.OWLClassExpression;
 import org.semanticweb.owlapi.model.OWLDataFactory;
+import org.semanticweb.owlapi.model.OWLDataProperty;
 import org.semanticweb.owlapi.model.OWLNamedIndividual;
 import org.semanticweb.owlapi.model.OWLObjectProperty;
 import org.semanticweb.owlapi.model.OWLObjectPropertyExpression;
@@ -117,6 +118,33 @@ public class JointInstanceCheckTest {
 				f.getOWLClassAssertionAxiom(f.getOWLObjectComplementOf(has(p)), b)));
 	}
 
+	/** Only the candidates matter: b has to be an instance too, for a reason that this class doesn't find, but nobody asks about b. */
+	@Test
+	public void aQuestionAboutSomeIndividualsHasAnAnswerWithoutTheOthers() {
+		OWLNamedIndividual a = individual("a"), b = individual("b"), c = individual("c");
+		OWLObjectProperty p = property("p");
+		add(f.getOWLObjectPropertyAssertionAxiom(p, a, c), f.getOWLClassAssertionAxiom(has(p), b));
+		Reasoner reasoner = new Reasoner(ontology);
+		assertNull(JointInstanceCheck.instances(has(p), reasoner));
+		assertEquals(Collections.singleton(a), JointInstanceCheck.among(new HashSet<OWLNamedIndividual>(java.util.Arrays.asList(a, c)), has(p), reasoner));
+		assertNull("b is asked for", JointInstanceCheck.among(new HashSet<OWLNamedIndividual>(java.util.Arrays.asList(a, b)), has(p), reasoner));
+		assertEquals(Collections.emptySet(), JointInstanceCheck.among(new HashSet<OWLNamedIndividual>(), has(p), reasoner));
+	}
+
+	/**
+	 * HermiT 1.3.1's own list misses an individual if the ontology says that whatever isn't an A is a B, although the value is stated and
+	 * its own test confirms the individual. If a newer HermiT finds it, the first check can go.
+	 */
+	@Test
+	public void anIndividualThatHermiTsListMissesIsFound() {
+		OWLNamedIndividual a = individual("a");
+		OWLObjectProperty p = property("p");
+		add(f.getOWLSubClassOfAxiom(f.getOWLObjectComplementOf(type("A")), type("B")), f.getOWLObjectPropertyAssertionAxiom(p, a, individual("b")));
+		assertEquals("HermiT's list", Collections.emptySet(), new Reasoner(ontology).getInstances(has(p), false).getFlattened());
+		assertTrue(new Reasoner(ontology).isEntailed(f.getOWLClassAssertionAxiom(has(p), a)));
+		assertEquals(Collections.singleton(a), JointInstanceCheck.instances(has(p), new Reasoner(ontology)));
+	}
+
 	/** HermiT lists c among the values of b, although c may also be a: it looks at one of the two possibilities. */
 	@Test
 	public void aValueThatIsOnlyPossibleIsNotPartOfAnAnswer() {
@@ -182,6 +210,18 @@ public class JointInstanceCheckTest {
 				if (joint != null) {
 					assertEquals(expression + " in " + ontology.getAxioms(), byReasoner(expression, reasoner), joint);
 				}
+				Set<OWLNamedIndividual> candidates = new HashSet<OWLNamedIndividual>();
+				for (OWLNamedIndividual individual : ontology.getIndividualsInSignature()) {
+					if (random.nextInt(3) > 0) {
+						candidates.add(individual);
+					}
+				}
+				Set<OWLNamedIndividual> among = JointInstanceCheck.among(candidates, expression, reasoner);
+				if (among != null) {
+					Set<OWLNamedIndividual> tested = byReasoner(expression, reasoner);
+					tested.retainAll(candidates);
+					assertEquals(expression + " among " + candidates + " in " + ontology.getAxioms(), tested, among);
+				}
 			}
 		}
 		return count;
@@ -192,23 +232,29 @@ public class JointInstanceCheckTest {
 		return random.nextInt(3) == 0 ? f.getOWLObjectInverseOf(p) : p;
 	}
 
-	/** What {@link JointInstanceCheck} answers: <i>some</i>, <i>value</i> and <i>and</i>. */
+	/** What {@link JointInstanceCheck} answers: <i>some</i>, <i>value</i> (of an object or a data property) and <i>and</i>. */
 	private OWLClassExpression question(Random random, int depth) {
-		switch (random.nextInt(depth == 0 ? 2 : 4)) {
+		switch (random.nextInt(depth == 0 ? 3 : 5)) {
 		case 0:
 			return has(anyProperty(random));
 		case 1:
 			return f.getOWLObjectHasValue(anyProperty(random), individual("i" + random.nextInt(4)));
 		case 2:
+			return f.getOWLDataHasValue(anyData(random), f.getOWLLiteral(random.nextBoolean()));
+		case 3:
 			return f.getOWLObjectIntersectionOf(question(random, depth - 1), question(random, depth - 1));
 		default:
 			return f.getOWLObjectSomeValuesFrom(anyProperty(random), question(random, depth - 1));
 		}
 	}
 
+	private OWLDataProperty anyData(Random random) {
+		return f.getOWLDataProperty(IRI.create(NAME + "d" + random.nextInt(2)));
+	}
+
 	private OWLClassExpression anyType(Random random) {
 		OWLClass named = type("C" + random.nextInt(3));
-		switch (random.nextInt(8)) {
+		switch (random.nextInt(9)) {
 		case 0:
 			return f.getOWLObjectSomeValuesFrom(anyProperty(random), named);
 		case 1:
@@ -221,6 +267,8 @@ public class JointInstanceCheckTest {
 			return f.getOWLObjectMaxCardinality(1, anyProperty(random));
 		case 5:
 			return f.getOWLObjectOneOf(individual("i" + random.nextInt(4)), individual("i" + random.nextInt(4)));
+		case 6:
+			return f.getOWLDataHasValue(anyData(random), f.getOWLLiteral(random.nextBoolean()));
 		default:
 			return named;
 		}
@@ -228,7 +276,7 @@ public class JointInstanceCheckTest {
 
 	private OWLAxiom axiom(Random random) {
 		OWLNamedIndividual one = individual("i" + random.nextInt(4)), other = individual("i" + random.nextInt(4));
-		switch (random.nextInt(12)) {
+		switch (random.nextInt(15)) {
 		case 0:
 			return f.getOWLSubClassOfAxiom(anyType(random), anyType(random));
 		case 1:
@@ -244,6 +292,11 @@ public class JointInstanceCheckTest {
 		case 6:
 		case 7:
 			return f.getOWLClassAssertionAxiom(anyType(random), one);
+		case 8:
+			return f.getOWLSubDataPropertyOfAxiom(anyData(random), anyData(random));
+		case 9:
+		case 10:
+			return f.getOWLDataPropertyAssertionAxiom(anyData(random), one, random.nextBoolean());
 		default:
 			return f.getOWLObjectPropertyAssertionAxiom(anyProperty(random), one, other);
 		}

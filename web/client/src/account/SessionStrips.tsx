@@ -4,7 +4,7 @@
 import { useState } from 'react';
 
 import type { Messages } from '../i18n';
-import type { AccessEnd, DroppedEdit } from '../protocol/store';
+import type { AccessEnd, DroppedEdit, Full } from '../protocol/store';
 import { Icon } from '../shell/Icon';
 import { START_PAGE } from './account';
 import { useAccount } from './AccountProvider';
@@ -43,6 +43,23 @@ export function EndedStrip({ messages, ended, kept = 0 }: { messages: Messages; 
           {ended === 'no-access' ? words.goToMyNetworks : words.openMyNetworks}
         </a>
       )}
+    </div>
+  );
+}
+
+/**
+ * Says that there is no room for this editor yet, whose limit that is and what helps; it goes by itself (#3592). An account
+ * is counted on all its devices. With `edits` waiting in this page it asks to keep the page open.
+ */
+export function FullStrip({ messages, full, signedIn, edits }: { messages: Messages; full: Full; signedIn: boolean; edits: boolean }) {
+  const words = messages.account;
+  return (
+    <div role="status" className="guest-banner">
+      <Icon name="info" />
+      <p>
+        {full === 'person' && signedIn ? words.fullAccount : words.full[full]}
+        {edits && ` ${words.fullEdits}`}
+      </p>
     </div>
   );
 }

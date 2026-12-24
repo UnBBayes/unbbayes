@@ -9,6 +9,7 @@ example modules/unbbayes.learning/target's) exist; it is skipped otherwise.
 """
 import glob
 import hashlib
+import json
 import os
 import shutil
 import subprocess
@@ -17,6 +18,7 @@ import unittest
 import zipfile
 from unittest import mock
 
+import report
 import run_eval
 
 
@@ -93,6 +95,83 @@ class WithoutJava(unittest.TestCase):
             with mock.patch.object(run_eval, "NETS", nets), mock.patch.object(run_eval, "BNLEARN_SHA256", pinned), \
                     mock.patch.object(run_eval.urllib.request, "urlopen", side_effect=AssertionError("downloaded")):
                 self.assertEqual(os.path.join(nets, "true-child.net"), run_eval.fetch_bnlearn("child"))
+
+class HybridReportTest(unittest.TestCase):
+
+    def test_errors_and_counts(self):
+        data = {"key": "data|asia", "model": None, "net": "asia", "runs": [
+            {"arm": arm, "n": n, "mean_error": e} for n in report.SIZES
+            for arm, e in (("data-k2-random-order", 0.3), ("data-k2-random-order", 0.1), ("data-hill-climbing-bic", 0.15),
+                           ("true-structure-fit", 0.005))]}
+        reply = lambda rep, own, hybrid: {"key": "k", "model": "m", "net": "asia", "rep": rep, "runs": [
+            {"arm": "knowledge", "mean_error": own, "models": ["m-1"], "cost_usd": 0.5}] + (
+            [] if own is None else [{"arm": "hybrid-fit", "n": n, "mean_error": hybrid} for n in report.SIZES])}
+        rows = [data, reply(1, 0.2, 0.01), reply(2, 0.4, 0.02), reply(3, None, None)]
+        cell = report.hybrid_errors(rows)["m"]["asia"]
+        self.assertEqual((3, 1), (cell["runs"], cell["failed"]))
+        self.assertAlmostEqual(0.3, cell["own"])
+        self.assertAlmostEqual(0.015, cell["hybrid", 100])
+        self.assertAlmostEqual(0.15, cell["data", 100])                 # K2's mean is 0.2; hill climbing is better
+        self.assertEqual((1, 0, 0), report.against([cell], ("hybrid", 100), ("data", 100)))
+        self.assertEqual((0, 1, 0), report.against([cell], ("hybrid", 100), ("ceiling", 100)))
+        text = "\n".join(report.hybrid_tables(rows, []))
+        self.assertIn("## m (`m-1`)", text)
+        self.assertIn("3 replies, 1 without a usable network, $1.50", text)
+        self.assertIn("| asia | 2 | 0.300 | 0.015 | 0.150 | 0.005 |", text)
+
+
+class PlanOnlyTest(unittest.TestCase):
+    """--plan-only (#1009): no API key, a limit, and nothing recorded for a call that failed. No model is called."""
+
+    def test_the_login(self):
+        with mock.patch.dict(os.environ, {"ANTHROPIC_API_KEY": "x", "CLAUDE_CODE_USE_BEDROCK": "1", "HOME": "/h"}):
+            plan = run_eval.PlanOnly(6)
+        self.assertEqual("/h", plan.env["HOME"])
+        self.assertFalse([k for k in plan.env if k.startswith(("ANTHROPIC", "CLAUDE"))])
+        for status, good in (({"loggedIn": True, "authMethod": "claude.ai"}, True), ({"loggedIn": False}, False),
+                             ({"loggedIn": True, "authMethod": "claude.ai", "apiKeySource": "helper"}, False),
+                             ({"loggedIn": True, "authMethod": "api_key"}, False)):
+            with mock.patch.object(subprocess, "run", return_value=mock.Mock(stdout=json.dumps(status))):
+                if good:
+                    plan.check_login()
+                else:
+                    self.assertRaises(run_eval.Stop, plan.check_login)
+
+    def test_the_limit(self):
+        plan = run_eval.PlanOnly(1.0, spent=0.4)
+        reply = {"type": "result", "result": "{}", "total_cost_usd": 0.7}
+        self.assertAlmostEqual(0.6, plan.left())
+        plan.count([reply])
+        self.assertRaisesRegex(run_eval.Stop, "limit of .1.00", plan.left)
+
+    def test_extra_usage_and_errors_stop_every_later_call(self):
+        reply = {"type": "result", "result": "{}", "total_cost_usd": 0.1}
+        for events in ([{"type": "rate_limit_event", "rate_limit_info": {"isUsingOverage": True}}, reply],
+                       [dict(reply, is_error=True)], []):
+            plan = run_eval.PlanOnly(6)
+            self.assertRaises(run_eval.Stop, plan.count, events)
+            self.assertRaises(run_eval.Stop, plan.left)
+
+    def test_a_reply_is_kept_and_used_again(self):
+        with tempfile.TemporaryDirectory() as folder, \
+                mock.patch.object(run_eval, "REPLIES", os.path.join(folder, "r.jsonl")), \
+                mock.patch.object(run_eval, "build_prompt", return_value="p"), \
+                mock.patch.object(run_eval, "run_model", return_value={"text": "{\"nodes\": []}", "models": ["m-1"]}) as called:
+            for _ in range(2):
+                r = run_eval.knowledge_reply("claude:m-1", "asia", {}, 2)
+                self.assertEqual(("claude:m-1|asia|r2", "{\"nodes\": []}", ["m-1"]), (r["key"], r["text"], r["models"]))
+            self.assertEqual(1, called.call_count)
+
+    def test_a_failed_reply_is_kept_but_asked_again(self):
+        with tempfile.TemporaryDirectory() as folder, \
+                mock.patch.object(run_eval, "REPLIES", os.path.join(folder, "r.jsonl")), \
+                mock.patch.object(run_eval, "build_prompt", return_value="p"), \
+                mock.patch.object(run_eval, "run_model", side_effect=[{"error": "timeout"}, {"text": "{}"}]) as called:
+            replies = [run_eval.knowledge_reply("claude:m-1", "asia", {}, 1) for _ in range(3)]
+            self.assertEqual(["timeout", None, None], [r["error"] for r in replies])
+            self.assertEqual(2, called.call_count)
+            with open(run_eval.REPLIES) as f:
+                self.assertEqual(2, len(f.readlines()))
 
 
 class FakeMcp:

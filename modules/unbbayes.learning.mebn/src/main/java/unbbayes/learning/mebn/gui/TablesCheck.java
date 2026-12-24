@@ -7,9 +7,11 @@ import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ThreadFactory;
@@ -33,11 +35,19 @@ final class TablesCheck {
 		private final JSONObject check;
 		private final JSONObject choices;
 		private final File dir;
+		/** The same in every reading that differs from another one only in what the user chose on the page Columns. */
+		private final Object rows;
 
-		Reading(JSONObject check, JSONObject choices, File dir) {
+		Reading(JSONObject check, JSONObject choices, File dir, Object rows) {
 			this.check = check;
 			this.choices = choices;
 			this.dir = dir;
+			this.rows = rows;
+		}
+
+		/** @return whether only the choices of the page Columns are other ones */
+		boolean hasTheRowsOf(Reading other) {
+			return other != null && rows == other.rows;
 		}
 
 		/** @return check.json (python/mebn-learning/docs/own-data.md) */
@@ -88,6 +98,41 @@ final class TablesCheck {
 			return open;
 		}
 
+		/** @return the columns that aren't a key or part of a link, in the user's order: also those that aren't learned */
+		List<JSONObject> columns() {
+			final List<String> order = strings(choices.optJSONArray("order"));
+			List<JSONObject> all = new ArrayList<JSONObject>();
+			for (JSONObject c : list("columns")) {
+				if (!"key".equals(c.optString("reason")) && !"link".equals(c.optString("reason"))) {
+					all.add(c);
+				}
+			}
+			if (!order.isEmpty()) { // the program keeps the order of those it learns, and puts the others where the file has them
+				Collections.sort(all, new Comparator<JSONObject>() {
+					public int compare(JSONObject a, JSONObject b) {
+						return Integer.compare(at(a), at(b));
+					}
+
+					private int at(JSONObject c) {
+						int at = order.indexOf(nameOf(c));
+						return at < 0 ? order.size() : at;
+					}
+				});
+			}
+			return all;
+		}
+
+		/** @return those of {@link #columns()} that are learned */
+		List<JSONObject> learned() {
+			List<JSONObject> learned = new ArrayList<JSONObject>();
+			for (JSONObject c : columns()) {
+				if (c.optBoolean("learn")) {
+					learned.add(c);
+				}
+			}
+			return learned;
+		}
+
 		/** @return whether these are the choices it was found with */
 		boolean isOf(JSONObject asked) {
 			return choices.similar(asked);
@@ -135,6 +180,8 @@ final class TablesCheck {
 	static final String CHOOSE_KEY = "choose-key", LEAVE_TABLE_OUT = "leave-table-out", DROP_LINK = "drop-link";
 	static final String PROPOSED = "proposed";
 
+	static final String CATEGORY = "category", NUMBER = "number", DATE = "date", LEAVE_OUT = "leave-out", LEAVE_COLUMN_OUT = "leave-column-out";
+
 	private final File source;
 	private final File home;
 	private final List<String> program;
@@ -175,8 +222,13 @@ final class TablesCheck {
 	private CheckPlace place;
 	/** The choices in force: {@code {"v": 1, "choices": [...]}}. */
 	private JSONObject mine;
+	/** The choices of an earlier run, as they came: only looking at them doesn't replace the user's last ones. */
+	private JSONObject lent;
+	private LearnSettings settings;
 	private Reading reading;
 	private String failure;
+	/** The choices with a change to the columns that the program is looking at, or null. */
+	private JSONObject wanted;
 	private volatile PipelineProcess going;
 	private volatile int turn;
 	private boolean busy;
@@ -195,7 +247,16 @@ final class TablesCheck {
 		this.places = places;
 		String name = this.source.getName().replaceAll("[^\\p{L}\\p{N}._-]", "_");
 		home = new File(places, (name.length() > 40 ? name.substring(0, 40) : name) + "-" + Integer.toHexString(this.source.getPath().hashCode()));
-		mine = saved();
+		mine = saved(choicesFile());
+		settings = LearnSettings.fromJson(savedSettings());
+	}
+
+	/** The tables of an earlier run, with the choices and settings that it had. */
+	TablesCheck(OwnDataRequest run, File places, List<String> program) {
+		this(run.getSource(), places, program);
+		lent = saved(run.getChoices());
+		mine = lent;
+		settings = run.getSettings();
 	}
 
 	/** @return where the checks of this user are kept */
@@ -233,7 +294,170 @@ final class TablesCheck {
 	}
 
 	boolean hasChoices() {
-		return mine.getJSONArray("choices").length() > 0;
+		return mine.getJSONArray("choices").length() > 0 || mine.has("columns") || mine.has("order");
+	}
+
+	/**
+	 * @return the settings, without what the tables don't have now: the column of dates, or as many periods. The user's own stay as they are until
+	 *         they are set again, so they come back with the dates
+	 */
+	LearnSettings getSettings() {
+		if (reading == null || LearnSettings.RANDOM_ROWS.equals(settings.getDate())) {
+			return settings;
+		}
+		for (JSONObject d : reading.list("dates")) {
+			if (nameOf(d).equals(settings.getDate())) {
+				JSONObject by = settings.getPeriod() == null || d.optJSONObject("by") == null ? null : d.getJSONObject("by").optJSONObject(settings.getPeriod());
+				return by != null && settings.getTestPeriods() < by.optInt("periods") ? settings : settings.withPeriods(null, 0);
+			}
+		}
+		return settings.withDate(null).withPeriods(null, 0);
+	}
+
+	void setSettings(LearnSettings settings) {
+		this.settings = settings;
+		lent = null;
+		try {
+			save();
+		} catch (IOException e) {
+			e.printStackTrace(); // they still hold for this window
+		}
+	}
+
+	JSONObject getChoices() {
+		return mine;
+	}
+
+	/** @return a copy of the choices for one run, which stays as it is: the run can only go on with the same ones */
+	File choicesForRun() throws IOException {
+		File copy = new File(home, "run-" + UUID.randomUUID().toString().substring(0, 8) + ".json");
+		write(copy, mine);
+		return copy;
+	}
+
+	// ---- the columns
+
+	/** @return the column's name for the program */
+	static String nameOf(JSONObject column) {
+		return column.getString("table") + "." + column.getString("column");
+	}
+
+	/** @return how the user wants a column treated, also while the program looks at it; null for the usual way */
+	String wanted(JSONObject column) {
+		for (JSONObject c : objects((wanted == null ? mine : wanted).optJSONArray("columns"))) {
+			if (nameOf(c).equals(nameOf(column))) {
+				return c.getString("treat");
+			}
+		}
+		return null;
+	}
+
+	/** @return whether the program is looking at a change to the columns */
+	boolean isTrying() {
+		return wanted != null;
+	}
+
+	/** @return whether a column is learned, or will be when the program agrees to what it is looking at */
+	boolean learns(JSONObject column) {
+		String treat = isTrying() ? wanted(column) : null;
+		return hoped.contains(nameOf(column)) || (treat == null ? column.optBoolean("learn") : !LEAVE_OUT.equals(treat) && !DATE.equals(treat));
+	}
+
+	/**
+	 * Treats a column in another way, when the program says that it can be.
+	 *
+	 * @param treat {@link #CATEGORY}, {@link #NUMBER}, {@link #DATE} or {@link #LEAVE_OUT}
+	 * @param refused called when it can't be, with what the program said; nothing has changed then
+	 */
+	void treat(JSONObject column, String treat, Refused refused) {
+		JSONObject next = with(wanted == null ? mine : wanted, nameOf(column), new JSONObject().put("table", column.getString("table")).put("column", column.getString("column")).put("treat", treat));
+		hoped.remove(nameOf(column));
+		change(next, refused);
+	}
+
+	/** Learns a column that isn't: as usual, or as a category when it usually isn't learned. */
+	void learn(JSONObject column, Refused refused) {
+		JSONObject next = with(wanted == null ? mine : wanted, nameOf(column), null);
+		JSONArray choices = new JSONArray();
+		for (JSONObject c : objects(next.getJSONArray("choices"))) { // the choice for its empty cells may have left it out
+			if (!(LEAVE_COLUMN_OUT.equals(c.optString("choice")) && c.getString("table").equals(column.getString("table")) && strings(c.optJSONArray("columns")).contains(column.getString("column")))) {
+				choices.put(c);
+			}
+		}
+		hoped.add(nameOf(column));
+		change(next.put("choices", choices), refused);
+	}
+
+	/** @return a copy of the choices with this one for a column, or, with null, with none for it */
+	private static JSONObject with(JSONObject choices, String column, JSONObject choice) {
+		JSONArray all = new JSONArray();
+		for (JSONObject c : objects(choices.optJSONArray("columns"))) {
+			if (!nameOf(c).equals(column)) {
+				all.put(c);
+			}
+		}
+		return new JSONObject(choices.toString()).put("columns", choice == null ? all : all.put(choice));
+	}
+
+	/** Gets why the program refused a change. */
+	interface Refused {
+		void because(String why);
+	}
+
+	/** The columns that the user wants to learn, while the program is asked whether it learns them as they are. */
+	private final Set<String> hoped = new LinkedHashSet<String>();
+
+	private void change(final JSONObject next, final Refused refused) {
+		lent = null;
+		final Object rows = reading.rows;
+		tryOut(next, new Answer() {
+			public void got(Reading found) {
+				wanted = null;
+				if (found == null) {
+					String why = failure;
+					failure = null;
+					hoped.clear();
+					refused.because(why);
+					changed();
+					return;
+				}
+				JSONObject more = next;
+				for (JSONObject c : found.columns()) {
+					if (hoped.contains(nameOf(c)) && !c.optBoolean("learn")) {
+						more = with(more, nameOf(c), new JSONObject().put("table", c.getString("table")).put("column", c.getString("column")).put("treat", CATEGORY));
+					}
+				}
+				hoped.clear();
+				if (more != next) {
+					change(more, refused);
+				} else {
+					use(new Reading(found.check, found.choices, found.dir, rows));
+				}
+			}
+		});
+		wanted = next;
+		changed();
+	}
+
+	/**
+	 * Puts the columns in this order. The program isn't asked: it only learns from it.
+	 *
+	 * @param names the names of {@link Reading#columns()}, in the new order
+	 */
+	void order(List<String> names, Refused refused) {
+		LinkedHashSet<String> all = new LinkedHashSet<String>(names);
+		for (JSONObject t : reading.list("tables")) { // every other column too: one that is learned later, such as that of a link given up, must be in the list
+			for (JSONObject c : objects(t.optJSONArray("columns"))) {
+				all.add(t.getString("table") + "." + c.getString("column"));
+			}
+		}
+		JSONArray order = new JSONArray(all);
+		if (wanted != null) {
+			change(new JSONObject(wanted.toString()).put("order", order), refused);
+			return;
+		}
+		lent = null;
+		use(new Reading(reading.check, new JSONObject(mine.toString()).put("order", order), reading.dir, reading.rows));
 	}
 
 	void addListener(Runnable listener) {
@@ -284,7 +508,7 @@ final class TablesCheck {
 	}
 
 	private static JSONObject with(JSONObject choices, JSONObject problem, String choice, List<String> key, List<JSONObject> links) {
-		JSONObject next = new JSONObject(choices.toString());
+		JSONObject next = withoutKeys(new JSONObject(choices.toString()), problem.getString("table"), key, links);
 		JSONArray all = new JSONArray();
 		for (JSONObject c : objects(choices.getJSONArray("choices"))) {
 			if (!id(c).equals(id(problem))) {
@@ -308,6 +532,25 @@ final class TablesCheck {
 		return next.put("choices", all);
 	}
 
+	/** A column that becomes a key or part of a link isn't learned any more, and the program refuses a choice that says so. */
+	private static JSONObject withoutKeys(JSONObject choices, String table, List<String> key, List<JSONObject> links) {
+		if (key == null || !choices.has("columns")) {
+			return choices;
+		}
+		Set<String> taken = new LinkedHashSet<String>(key);
+		for (JSONObject link : links == null ? Collections.<JSONObject>emptyList() : links) {
+			taken.addAll(strings(link.getJSONArray("columns")));
+		}
+		JSONArray left = new JSONArray();
+		for (JSONObject c : objects(choices.getJSONArray("columns"))) {
+			boolean may = !c.getString("table").equals(table) || LEAVE_OUT.equals(c.getString("treat"));
+			if (may || links != null && !taken.contains(c.getString("column"))) { // null: the program proposes links, which can take any column
+				left.put(c);
+			}
+		}
+		return choices.put("columns", left);
+	}
+
 	private static String id(JSONObject p) {
 		return p.getString("problem") + '\n' + p.getString("table") + '\n' + strings(p.optJSONArray("columns")) + '\n' + p.optString("references");
 	}
@@ -315,6 +558,10 @@ final class TablesCheck {
 	/** Reads the tables with other choices, which are then those in force. */
 	void readWith(final JSONObject choices) {
 		busy = true;
+		hoped.clear();
+		if (choices != mine) {
+			lent = null;
+		}
 		run(choices, new Answer() {
 			public void got(Reading found) {
 				busy = false;
@@ -342,6 +589,9 @@ final class TablesCheck {
 	void use(Reading found) {
 		reading = found;
 		if (found != null) {
+			if (found.choices != mine) {
+				lent = null;
+			}
 			mine = found.choices; // those that were tried
 			failure = null;
 		}
@@ -356,6 +606,7 @@ final class TablesCheck {
 
 	private void run(final JSONObject choices, final Answer answer, final boolean shown) {
 		final int now = ++turn;
+		wanted = null;
 		stopProgram();
 		progress = null;
 		final String name = reading != null && reading.dir.getName().equals("a") ? "b" : "a";
@@ -382,7 +633,7 @@ final class TablesCheck {
 						going = null;
 						CheckPlace.remove(new File(dir, "data")); // the copy of the rows; the page needs only what the program says about them
 						if (why == null) {
-							found = new Reading(json(new File(dir, "check.json")), choices, dir);
+							found = new Reading(json(new File(dir, "check.json")), choices, dir, new Object());
 						}
 					}
 				} catch (IOException e) {
@@ -478,9 +729,9 @@ final class TablesCheck {
 		return new JSONObject().put("v", 1).put("choices", new JSONArray());
 	}
 
-	private JSONObject saved() {
+	private static JSONObject saved(File file) {
 		try {
-			JSONObject saved = choicesFile().isFile() ? json(choicesFile()) : none();
+			JSONObject saved = file.isFile() ? json(file) : none();
 			return saved.optJSONArray("choices") == null ? none() : saved;
 		} catch (IOException e) {
 			return none();
@@ -489,8 +740,29 @@ final class TablesCheck {
 		}
 	}
 
+	private File settingsFile() {
+		return new File(home, "my-settings.json");
+	}
+
+	private JSONObject savedSettings() {
+		try {
+			return settingsFile().isFile() ? json(settingsFile()) : null;
+		} catch (IOException e) {
+			return null;
+		} catch (JSONException e) {
+			return null; // damaged
+		}
+	}
+
 	private void save() throws IOException {
-		write(choicesFile(), mine);
+		if (lent == null) {
+			write(choicesFile(), mine);
+			if (!settings.equals(LearnSettings.USUAL)) {
+				write(settingsFile(), settings.toJson());
+			} else {
+				Files.deleteIfExists(settingsFile().toPath());
+			}
+		}
 	}
 
 	private static void write(File file, JSONObject json) throws IOException {

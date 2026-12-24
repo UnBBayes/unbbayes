@@ -69,6 +69,28 @@ test('a cancelled sign-in comes back with the reason and signs nobody in', async
   await expect(page.getByRole('banner').getByRole('button', { name: 'Sign in' })).toBeVisible();
 });
 
+test('Escape closes the dialog from the moment it is there, and after a click on its text', async ({ page }) => {
+  // the first key a person can press: as soon as the dialog is in the page, before the browser paints it (#3444)
+  await page.addInitScript(() => {
+    new MutationObserver((_, observer) => {
+      if (document.querySelector('[role=dialog]')) {
+        observer.disconnect();
+        document.documentElement.dataset.early = 'pressed';
+        document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+      }
+    }).observe(document, { childList: true, subtree: true });
+  });
+  // back from a cancelled sign-in, the page opens the dialog by itself
+  await page.goto('/?signin=failed&provider=uni');
+  await expect(page.locator('html')).toHaveAttribute('data-early', 'pressed');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+
+  await page.getByRole('banner').getByRole('button', { name: 'Sign in' }).click();
+  await page.getByRole('dialog').getByRole('heading').click();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+});
+
 test('a form whose token is gone comes back to the page, not to a bare error', async ({ page, context }) => {
   await page.goto('/account');
   await page.getByRole('main').getByRole('button', { name: 'Sign in' }).click();

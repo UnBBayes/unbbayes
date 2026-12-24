@@ -1,6 +1,7 @@
 package unbbayes.prs.mebn.kb.powerloom;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -40,8 +41,9 @@ import unbbayes.prs.mebn.ssbn.OVInstance;
  * <li><b>A true-or-false node with arguments</b> is a relation in PowerLoom, not a function, so it can't stand in "=":
  * {@code IsOwnStarship(s) = true} is the node itself, and {@code = false} its negation.
  * </ul>
- * A search tries the entities one by one ({@link #search}) for the kinds of conditions that couldn't be searched before #3548. The
- * others are still one question to PowerLoom, written by {@link #write}, which misses entities for some of them (#3595).
+ * A search ({@link #search}) works the same way. PowerLoom finds the entities for facts, also for several that are joined by
+ * &#8743;, and misses some for anything else (#3595). So it gets only those facts of a condition, and {@link #answer} checks the rest
+ * for each of the entities that it finds.
  */
 class PowerLoomFormula {
 
@@ -82,26 +84,136 @@ class PowerLoomFormula {
 		return answer(formula, values(instances));
 	}
 
+	/** Finds entities for facts. */
+	interface FactSearch {
+
+		/**
+		 * @param variables the variables to find entities for
+		 * @param facts what has to be true, in PowerLoom's language: a fact, or several joined by AND
+		 * @return the combinations of entities, as symbols and in the order of the variables
+		 */
+		List<String[]> find(List<OrdinaryVariable> variables, String facts);
+	}
+
 	/**
-	 * Searches for entities by trying them all, for a formula that {@link #isSearchedByTrying}.
+	 * Searches for the entities that fulfil a formula. The facts that have to be true in any case, those that are the formula itself or
+	 * are joined to the rest of it by &#8743;, give the candidates. A variable that is in none of them goes over all its entities. The
+	 * rest of the formula is checked part by part, each as soon as its variables have an entity.
 	 *
 	 * @param searched the variables to find entities for
 	 * @return the combinations of entities, as symbols and in the order of the variables, for which the formula is true
 	 * @throws IllegalStateException when there are more than {@link #MOST_COMBINATIONS} to go through
 	 */
-	List<String[]> search(NodeFormulaTree formula, List<OrdinaryVariable> searched, List<OVInstance> instances) {
-		List<String[]> found = new ArrayList<String[]>();
-		each(searched, 0, values(instances), values -> {
-			if (Boolean.TRUE.equals(answer(formula, values))) {
-				String[] line = new String[searched.size()];
-				for (int i = 0; i < line.length; i++) {
-					line[i] = value(searched.get(i), values);
-				}
-				found.add(line);
+	List<String[]> search(NodeFormulaTree formula, List<OrdinaryVariable> searched, List<OVInstance> instances, FactSearch factSearch) {
+		List<NodeFormulaTree> facts = new ArrayList<NodeFormulaTree>();
+		List<NodeFormulaTree> checks = new ArrayList<NodeFormulaTree>();
+		for (NodeFormulaTree part : parts(formula, new ArrayList<NodeFormulaTree>())) {
+			(isFact(part) && !Collections.disjoint(part.getVariableList(), searched) ? facts : checks).add(part);
+		}
+		// first the variables that the facts find entities for
+		List<OrdinaryVariable> order = new ArrayList<OrdinaryVariable>();
+		for (OrdinaryVariable variable : searched) {
+			if (facts.stream().anyMatch(fact -> fact.getVariableList().contains(variable))) {
+				order.add(variable);
 			}
-			return true;
-		});
-		return found;
+		}
+		int found = order.size();
+		searched.stream().filter(variable -> !order.contains(variable)).forEach(order::add);
+
+		List<String[]> lines = new ArrayList<String[]>();
+		Values known = values(instances);
+		if (!isTrue(checks, order, 0, known)) {
+			return lines; // it doesn't depend on the entities
+		}
+		if (facts.isEmpty()) {
+			search(checks, order, 0, known, searched, lines);
+			return lines;
+		}
+		StringBuilder question = new StringBuilder();
+		for (NodeFormulaTree fact : facts) {
+			question.append(' ').append(write(fact, known));
+		}
+		String all = facts.size() == 1 ? question.substring(1) : "(AND" + question + ")";
+		for (String[] candidate : factSearch.find(order.subList(0, found), all)) {
+			Values values = known;
+			boolean fulfilled = true;
+			for (int i = 0; i < found && fulfilled; i++) {
+				values = new Values(order.get(i), candidate[i], values);
+				fulfilled = isTrue(checks, order, i + 1, values);
+			}
+			if (fulfilled) {
+				search(checks, order, found, values, searched, lines);
+			}
+		}
+		return lines;
+	}
+
+	/** Goes on with the variables from {@code next} on; the ones before have an entity that fulfils what could be checked. */
+	private void search(List<NodeFormulaTree> checks, List<OrdinaryVariable> order, int next, Values values,
+			List<OrdinaryVariable> searched, List<String[]> lines) {
+		if (next == order.size()) {
+			String[] line = new String[searched.size()];
+			for (int i = 0; i < line.length; i++) {
+				line[i] = value(searched.get(i), values);
+			}
+			lines.add(line);
+			return;
+		}
+		for (String entity : entities.apply(order.get(next))) {
+			count();
+			Values one = new Values(order.get(next), entity, values);
+			if (isTrue(checks, order, next + 1, one)) {
+				search(checks, order, next + 1, one, searched, lines);
+			}
+		}
+	}
+
+	/** Whether the parts are true that can be checked once the first {@code next} variables have an entity, and not before. */
+	private boolean isTrue(List<NodeFormulaTree> checks, List<OrdinaryVariable> order, int next, Values values) {
+		for (NodeFormulaTree check : checks) {
+			boolean now = Collections.disjoint(check.getVariableList(), order.subList(next, order.size()))
+					&& (next == 0 || check.getVariableList().contains(order.get(next - 1)));
+			if (now && !Boolean.TRUE.equals(answer(check, values))) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	/** Takes a formula apart at each &#8743; that isn't inside another operator. */
+	private static List<NodeFormulaTree> parts(NodeFormulaTree formula, List<NodeFormulaTree> parts) {
+		if (formula.getSubTypeNode() == EnumSubType.AND) {
+			for (NodeFormulaTree child : formula.getChildren()) {
+				parts(child, parts);
+			}
+		} else {
+			parts.add(formula);
+		}
+		return parts;
+	}
+
+	/**
+	 * Whether PowerLoom finds all the entities for this: a true-or-false node, or "=" between nodes with other values and variables.
+	 * It misses some when "=" has a state or an entity (#3548), fails with a true-or-false node on both sides, and finds too many when
+	 * something is compared with itself, as in {@code IsOwnStarship(s)} &#8743; {@code s = s} &#8743; {@code s = st}.
+	 */
+	private static boolean isFact(NodeFormulaTree part) {
+		if (part.getTypeNode() == EnumType.OPERAND) {
+			return part.getSubTypeNode() == EnumSubType.NODE;
+		}
+		if (part.getSubTypeNode() != EnumSubType.EQUALTO) {
+			return false;
+		}
+		NodeFormulaTree left = part.getChildren().get(0);
+		NodeFormulaTree right = part.getChildren().get(1);
+		return left.getTypeNode() == EnumType.OPERAND && left.getSubTypeNode() != EnumSubType.ENTITY
+				&& right.getTypeNode() == EnumType.OPERAND && right.getSubTypeNode() != EnumSubType.ENTITY
+				&& !(isTrueOrFalse(left) && isTrueOrFalse(right)) && !operand(left, null).equals(operand(right, null));
+	}
+
+	/** @return whether the formula is only facts, joined by &#8743;, so that PowerLoom finds all the entities for it */
+	static boolean isOnlyFacts(NodeFormulaTree formula) {
+		return parts(formula, new ArrayList<NodeFormulaTree>()).stream().allMatch(PowerLoomFormula::isFact);
 	}
 
 	/**
@@ -112,24 +224,6 @@ class PowerLoomFormula {
 	 */
 	static String write(NodeFormulaTree formula, List<OVInstance> instances) {
 		return write(formula, values(instances));
-	}
-
-	/**
-	 * Whether a search has to try the entities, because PowerLoom misses some when it gets the whole formula: one with &#8704; or
-	 * &#8707;, or that compares with a state or an entity, or compares two parts that are true or false.
-	 */
-	static boolean isSearchedByTrying(NodeFormulaTree formula) {
-		List<NodeFormulaTree> children = formula.getChildren();
-		if (formula.getTypeNode() == EnumType.QUANTIFIER_OPERATOR || formula.getSubTypeNode() == EnumSubType.ENTITY
-				|| formula.getSubTypeNode() == EnumSubType.EQUALTO && isTrueOrFalse(children.get(0)) && isTrueOrFalse(children.get(1))) {
-			return true;
-		}
-		for (NodeFormulaTree child : children) {
-			if (isSearchedByTrying(child)) {
-				return true;
-			}
-		}
-		return false;
 	}
 
 	private static Values values(List<OVInstance> instances) {
@@ -227,9 +321,7 @@ class PowerLoomFormula {
 	 */
 	private boolean each(List<OrdinaryVariable> variables, int next, Values values, Predicate<Values> visitor) {
 		if (next == variables.size()) {
-			if (++combinations > most) {
-				throw new IllegalStateException("This condition needs more than " + most + " combinations of entities");
-			}
+			count();
 			return visitor.test(values);
 		}
 		for (String entity : entities.apply(variables.get(next))) {
@@ -239,6 +331,12 @@ class PowerLoomFormula {
 			}
 		}
 		return true;
+	}
+
+	private void count() {
+		if (++combinations > most) {
+			throw new IllegalStateException("This condition needs more than " + most + " combinations of entities");
+		}
 	}
 
 	private static String write(NodeFormulaTree formula, Values values) {

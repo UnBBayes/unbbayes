@@ -435,26 +435,82 @@ class ClaudeConversation:
             os.unlink(self.tmp.name)
 
 
+class Stop(RuntimeError):
+    """No further model call: the money limit, a refused login, or a reply that isn't one. Nothing is recorded for the run."""
+
+
+class PlanOnly:
+    """Claude runs on the login of the user's Claude plan alone, up to an amount in Claude Code's own count (#1009). An API key
+    in the environment would be charged per token, so Claude starts without any setting of this kind, and only after
+    `claude auth status` names the plan's login. A run that the plan bills as extra usage stops everything."""
+
+    def __init__(self, max_dollars, spent=0.0):
+        self.max_dollars, self.spent, self.reason, self.lock = max_dollars, spent, None, threading.Lock()
+        self.env = {k: v for k, v in os.environ.items() if not re.match(r"ANTHROPIC|CLAUDE|AWS_|GOOGLE_|AZURE", k)}
+
+    def check_login(self):
+        out = subprocess.run(["claude", "auth", "status"], capture_output=True, text=True, env=self.env)
+        try:
+            status = json.loads(out.stdout)
+        except ValueError:
+            status = {}
+        if not status.get("loggedIn") or status.get("authMethod") != "claude.ai" or status.get("apiKeySource"):
+            raise Stop("Claude Code isn't signed in with a Claude plan, or it would use an API key")
+
+    def stop(self, reason):
+        with self.lock:
+            self.reason = self.reason or reason
+        raise Stop(self.reason)
+
+    def left(self):
+        """The dollars left for the next reply; raises when there are none, or after a stop."""
+        if self.reason:
+            raise Stop(self.reason)
+        if self.spent >= self.max_dollars:
+            self.stop("the limit of $%.2f is reached: $%.2f" % (self.max_dollars, self.spent))
+        return self.max_dollars - self.spent
+
+    def count(self, events):
+        """Adds one reply's cost, and stops on extra usage or on a reply that is an error."""
+        result = next((e for e in reversed(events) if e.get("type") == "result"), {})
+        with self.lock:
+            self.spent += result.get("total_cost_usd") or 0
+        for e in events:
+            limits = e.get("rate_limit_info") or {}
+            if limits.get("isUsingOverage") or limits.get("overageInUse"):
+                self.stop("the plan's limit is used up, and this reply was billed as extra usage")
+        if not result or result.get("is_error") or not result.get("result"):
+            self.stop("Claude Code gave no reply: %s" % str(result.get("result") or result.get("subtype") or "no result")[:300])
+
+
+PLAN = None             # a PlanOnly for `--plan-only`; None starts Claude with this process's own settings
+
+
 def run_claude(model, prompt, mcp_root=None, sql_db=None):
     """One task with Claude through headless Claude Code; with mcp_root, the UnBBayes MCP server;
     with sql_db, the read-only SQL server over that SQLite file (sqlmcp.py)."""
     start = time.time()
     cmd, tmp = claude_command(model, mcp_root, sql_db)
     cmd.insert(2, prompt)
+    if PLAN:
+        cmd += ["--max-budget-usd", "%.4f" % PLAN.left()]
     try:
-        out = subprocess.run(cmd, capture_output=True, text=True, timeout=1800, cwd=WORK)
+        out = subprocess.run(cmd, capture_output=True, text=True, timeout=1800, cwd=WORK, env=PLAN.env if PLAN else None)
     finally:
         if tmp:
             os.unlink(tmp.name)
-    data, trace = None, []
+    data, trace, events = None, [], []
     for line in out.stdout.splitlines():
         try:
             event = json.loads(line)
         except ValueError:
             continue
+        events.append(event)
         tool_uses(event, trace)
         if event.get("type") == "result":
             data = event
+    if PLAN:
+        PLAN.count(events)
     if data is None:
         return {"text": "", "error": (out.stdout + out.stderr)[-1000:], "seconds": time.time() - start,
                 "trace": trace}
@@ -463,6 +519,7 @@ def run_claude(model, prompt, mcp_root=None, sql_db=None):
             "input_tokens": u.get("input_tokens", 0) + u.get("cache_creation_input_tokens", 0)
             + u.get("cache_read_input_tokens", 0),
             "output_tokens": u.get("output_tokens", 0), "cost_usd": data.get("total_cost_usd"),
+            "models": sorted({m for m in ((e.get("message") or {}).get("model") for e in events if e.get("type") == "assistant") if m}),
             "turns": data.get("num_turns"), "tool_calls": max(0, (data.get("num_turns") or 1) - 1)}
 
 
@@ -1137,15 +1194,39 @@ def spec_arcs(nodes):
     return sorted("%s->%s" % (p, n["name"]) for n in nodes for p in n["parents"])
 
 
+REPLIES = None          # `build --out` keeps the knowledge arm's replies in this file
+
+
+def knowledge_reply(model, name, task, rep):
+    """The model's reply with its network. With REPLIES, the whole reply is kept before anything is done with it, and a reply
+    that is already there is used again: a change in the fitting, or a run that broke off, needs no new model call. A reply that
+    failed stays in the file and is asked again."""
+    if REPLIES is None:
+        return run_model(model, build_prompt(task, "knowledge"))
+    key = rep_key(model + "|" + name, rep)
+    if os.path.exists(REPLIES):
+        with open(REPLIES) as f:
+            for kept in map(json.loads, f):
+                if kept["key"] == key and not kept.get("error"):
+                    return kept
+    r = run_model(model, build_prompt(task, "knowledge"))
+    kept = {"key": key, "date": time.strftime("%Y-%m-%d", time.gmtime()),
+            **{k: r.get(k) for k in ("models", "input_tokens", "output_tokens", "seconds", "cost_usd", "error", "text")}}
+    append(REPLIES, kept)
+    return kept
+
+
 def run_build_llm(model, name, task, rep=1):
     """The LLM arms of one network: knowledge -> UnBBayes, then the hybrids."""
     out = []
     tag = file_tag(model, rep)
 
     # knowledge: the model writes the network; UnBBayes builds and queries it
-    r = run_model(model, build_prompt(task, "knowledge"))
+    r = knowledge_reply(model, name, task, rep)
     spec = last_json(r.get("text", ""), "nodes")
     usage = {k: r.get(k) for k in ("input_tokens", "output_tokens", "seconds", "cost_usd")}
+    if r.get("models"):
+        usage["models"] = r["models"]
     if spec is None:
         out.append({"arm": "knowledge", "parsed": False, "mean_error": None, **usage})
         return out
@@ -1603,8 +1684,18 @@ NO_MESSY = {"asia", "child", "insurance"}
 
 
 def cmd_build(args):
+    global PLAN, REPLIES
+    out = os.path.join(RESULTS, args.out)
+    if args.out != "build.jsonl":
+        REPLIES = os.path.splitext(out)[0] + "-replies.jsonl"
+    if args.plan_only:
+        spent = 0.0
+        if REPLIES and os.path.exists(REPLIES):
+            with open(REPLIES) as f:
+                spent = sum(json.loads(line).get("cost_usd") or 0 for line in f)
+        PLAN = PlanOnly(args.max_dollars, spent)
+        PLAN.check_login()
     tasks = load_build_tasks(args)
-    out = os.path.join(RESULTS, "build.jsonl")
     done = done_keys(out)
     for name, task in tasks.items():
         if args.nets and name not in args.nets.split(","):
@@ -1636,6 +1727,8 @@ def cmd_build(args):
         print("build", key, flush=True)
         try:
             runs = fn(model, name, tasks[name], rep)
+        except Stop:
+            raise
         except Exception as e:
             runs = [{"arm": "failure", "failure": repr(e)[:500]}]
         append(out, {"key": key, "model": model, "net": name, "rep": rep, "runs": runs})
@@ -1658,6 +1751,10 @@ def main():
     ap.add_argument("--large", action="store_true", help="also the 35- and 50-node random networks (compute)")
     ap.add_argument("--reps", type=int, default=1, help="runs per cell for Claude models (Ollama runs once: temperature 0)")
     ap.add_argument("--jobs", type=int, default=1, help="Claude runs in parallel (Ollama always runs one at a time)")
+    ap.add_argument("--out", default="build.jsonl", help="build: the results file, in results/; another name than the default "
+                    "also keeps the knowledge arm's replies, in <name>-replies.jsonl")
+    ap.add_argument("--plan-only", action="store_true", help="build: Claude only on the login of a Claude plan, never with an API key")
+    ap.add_argument("--max-dollars", type=float, default=6.0, help="with --plan-only: stop at this amount, by Claude Code's count")
     ap.add_argument("--parts", default="", help="build: only these parts (knowledge,direct,coherence,messy)")
     args = ap.parse_args()
     os.makedirs(WORK, exist_ok=True)

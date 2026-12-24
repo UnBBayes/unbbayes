@@ -23,6 +23,7 @@ import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
+import unbbayes.io.LearnedFromFileIO;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 
@@ -77,12 +78,10 @@ final class Provenance {
 
 	/** The side file's list of the tables nobody has set yet (#1522). */
 	static final String DEFAULT_TABLES = "defaultTables";
-	/** Appended to a network file's name to name its side file. */
-	static final String SIDE_FILE_SUFFIX = ".provenance.json";
 	/** The side file's {@code format} field. */
-	static final String FORMAT = "unbbayes-provenance";
+	static final String FORMAT = LearnedFromFileIO.SIDE_FILE_FORMAT;
 	/** The side file's {@code version} field. */
-	static final int VERSION = 1;
+	static final int VERSION = LearnedFromFileIO.SIDE_FILE_VERSION;
 	/** The longest reference accepted, in characters (a SQL query fits; a whole paper does not). */
 	static final int MAX_REFERENCE_LENGTH = 4000;
 	/** A number may lie this far outside its range (tables hold floats). */
@@ -318,7 +317,7 @@ final class Provenance {
 
 	/** The side file of a network file: {@code <file>.provenance.json}. */
 	static File sideFile(File networkFile) {
-		return new File(networkFile.getPath() + SIDE_FILE_SUFFIX);
+		return LearnedFromFileIO.sideFile(networkFile);
 	}
 
 	/**

@@ -28,6 +28,7 @@ import unbbayes.prs.mebn.compiler.ICompiler;
 import unbbayes.prs.mebn.compiler.chain.ChainBuilder;
 import unbbayes.prs.mebn.compiler.chain.ChainInput;
 import unbbayes.prs.mebn.compiler.chain.CountingChain;
+import unbbayes.prs.mebn.compiler.lpd.Lpd2Parser;
 import unbbayes.prs.mebn.compiler.lpd.LpdParser;
 import unbbayes.prs.mebn.entity.Entity;
 import unbbayes.prs.mebn.ssbn.exception.SSBNNodeGeneralException;
@@ -112,7 +113,9 @@ public final class CountingChains {
 		String reason = refusal(node, parents);
 		if (reason == null) {
 			LpdParser.Result script = LpdParser.parse(String.valueOf(node.getResidentNode().getTableFunction()));
-			if (script.getScript() == null || !script.getErrors().isEmpty()) {
+			if (Lpd2Parser.isLpd2(node.getResidentNode().getTableFunction())) {
+				reason = reason("Lpd2");
+			} else if (script.getScript() == null || !script.getErrors().isEmpty()) {
 				reason = reason("Script");
 			} else {
 				List<ChainInput.Parent> inputs = new ArrayList<ChainInput.Parent>();

@@ -36,7 +36,7 @@ public final class Settings {
 	/** Prefix of the system properties that override the agent's argument keys. */
 	public static final String PROPERTY_PREFIX = "unbbayes.test.timeout.";
 
-	static final double DEFAULT_FLOOR = 900;
+	static final double DEFAULT_FLOOR = 180;
 	static final double DEFAULT_UNKNOWN = 1800;
 	static final double DEFAULT_GRACE = 30;
 	static final long DEFAULT_PERIOD_MS = 1000;

@@ -51,9 +51,12 @@ import unbbayes.util.Debug;
 import edu.isi.powerloom.Environment;
 import edu.isi.powerloom.PLI;
 import edu.isi.powerloom.PlIterator;
+import edu.isi.powerloom.logic.Logic;
 import edu.isi.powerloom.logic.LogicObject;
 import edu.isi.powerloom.logic.TruthValue;
+import edu.isi.stella.KeyValueList;
 import edu.isi.stella.Module;
+import edu.isi.stella.Stella;
 import edu.isi.stella.Stella_Object;
 
 /**
@@ -183,7 +186,12 @@ public class PowerLoomKB implements KnowledgeBase {
 	 */
 	public synchronized static PowerLoomKB getNewInstanceKB() {
 		
-		return new PowerLoomKB(nextId++); 
+		initialize();  // makes the lock below, the first time
+		// PLI.createModule doesn't take PowerLoom's lock, and it adds names to the tables that removeModule takes names from:
+		// without the lock here, a fact of another thread's knowledge base was lost now and then, and its query answered UNKNOWN (#3627)
+		synchronized (Logic.$POWERLOOM_LOCK$) {
+			return new PowerLoomKB(nextId++); 
+		}
 	
 	}
 	
@@ -440,12 +448,22 @@ public class PowerLoomKB implements KnowledgeBase {
 	}
 
 	/**
-	 * Takes one module out of the PowerLoom engine. Its own method so that a test can make it fail.
+	 * Takes one module out of the PowerLoom engine, with its names. Its own method so that a test can make it fail.
+	 *
+	 * <p>By default PowerLoom keeps the names (symbols and surrogates) of a module it removes, in tables that the whole engine
+	 * shares. They grew by about 200 names per query and never shrank, and removing a module walks through these tables several
+	 * times, so every query was slower than the one before (#3627). No one can use the names of a removed knowledge base, so
+	 * PowerLoom is told not to keep them.</p>
+	 *
+	 * <p>This changes the shared tables, so it holds the lock that every call of {@link PLI} holds.</p>
 	 *
 	 * @param module the module to remove
 	 */
 	protected void removeModule(Module module) {
-		Module.destroyModule(module);
+		synchronized (Logic.$POWERLOOM_LOCK$) {
+			KeyValueList.setDynamicSlotValue(module.dynamicSlots, Stella.SYM_STELLA_PROTECT_SURROGATESp, Stella.FALSE_WRAPPER, null);
+			Module.destroyModule(module);
+		}
 	}
 
 	/** True once the finding module is out of the engine, which a {@link #destroy()} that failed half-way can leave. */
@@ -992,28 +1010,57 @@ public class PowerLoomKB implements KnowledgeBase {
 	}
 
 	/**
-	 * Searches for the entities that fulfil a condition by trying them one by one (#3548).
+	 * Searches for the entities that fulfil a condition (#3595).
 	 *
 	 * @param searched the variables to find entities for
 	 * @return the combinations of entities, as PowerLoom symbols
 	 */
-	private List<String[]> searchByTrying(ContextNode context, List<OrdinaryVariable> searched, List<OVInstance> ovInstances) {
+	private List<String[]> search(ContextNode context, List<OrdinaryVariable> searched, List<OVInstance> ovInstances) {
 		try {
-			return newFormula().search((NodeFormulaTree) context.getFormulaTree(), searched, ovInstances);
+			return newFormula().search((NodeFormulaTree) context.getFormulaTree(), searched, ovInstances, this::findForFacts);
 		} catch (IllegalStateException tooLong) {
 			throw tooLong(context, tooLong);
 		}
 	}
 
 	/**
+	 * Asks PowerLoom for the entities for which some facts are true, for example <code>all ((?S Starship_label)(?Z Zone_label))
+	 * (= (StarshipZone ?S) ?Z)</code>.
+	 */
+	private List<String[]> findForFacts(List<OrdinaryVariable> variables, String facts) {
+		StringBuilder question = new StringBuilder("all (");
+		for (OrdinaryVariable variable : variables) {
+			question.append('(').append(PowerLoomNames.variable(variable.getName())).append(' ')
+					.append(PowerLoomNames.symbol(variable.getValueType().getName())).append(')');
+		}
+		final String plQuery = question.append(") ").append(facts).toString();
+		Debug.println("PowerLoom search: " + plQuery);
+		return query(plQuery, () -> {
+			PlIterator iterator = PLI.sRetrieve(plQuery, moduleFindingName, null);
+			List<String[]> found = new ArrayList<String[]>();
+			while (iterator.nextP()) {
+				String[] line = new String[variables.size()];
+				for (int i = 0; i < line.length; i++) {
+					line[i] = symbol(PLI.getNthString(iterator, i, moduleFinding, environment));
+				}
+				found.add(line);
+			}
+			return found;
+		});
+	}
+
+	/** @return a name that PowerLoom printed, without the modules that it may write before it */
+	private static String symbol(String printed) {
+		int bar = printed.indexOf('|');
+		return printed.substring(bar >= 0 ? bar : printed.lastIndexOf('/') + 1);
+	}
+
+	/**
 	 * @see KnowledgeBase
 	 */
-    public List<String> evaluateSingleSearchContextNodeFormula(ContextNode context, List<OVInstance> ovInstances)
-                                     throws OVInstanceFaultException{
+	public List<String> evaluateSingleSearchContextNodeFormula(ContextNode context, List<OVInstance> ovInstances)
+			throws OVInstanceFaultException {
 		requireAlive();
-    	
-    	String formula = ""; 
-		
 		IncompleteConditions.check(context);
 		
 		List<OrdinaryVariable> ovFaultList = context.getOVFaultForOVInstanceSet(ovInstances); 
@@ -1028,36 +1075,11 @@ public class PowerLoomKB implements KnowledgeBase {
 			return null; 
 		}
 		
-		if (PowerLoomFormula.isSearchedByTrying((NodeFormulaTree) context.getFormulaTree())) {
-			List<String> names = new ArrayList<String>();
-			for (String[] line : searchByTrying(context, ovFaultList, ovInstances)) {
-				names.add(PowerLoomNames.fromPowerLoom(line[0]));
-			}
-			return names;
+		List<String> names = new ArrayList<String>();
+		for (String[] line : search(context, ovFaultList, ovInstances)) {
+			names.add(PowerLoomNames.fromPowerLoom(line[0]));
 		}
-		
-		//The list have only one element
-		OrdinaryVariable ovFault = ovFaultList.get(0); 
-		
-		//Build the retrieve statement. 
-		formula+=" all ";
-		
-		//List of variables of retrieve. Only one ordinary variable fault. 
-		formula+="(" + PowerLoomNames.variable(ovFault.getName()) + " " + PowerLoomNames.symbol(ovFault.getValueType().getName()) + ")"; 
-		
-		//Formula
-		formula+= PowerLoomFormula.write((NodeFormulaTree) context.getFormulaTree(), ovInstances);
-		Debug.println("PowerLoom Formula: " + formula); 
-		
-		final String plQuery = formula;
-		return query(plQuery, () -> {
-			PlIterator iterator = PLI.sRetrieve(plQuery, moduleFindingName, null);
-			List<String> result = new ArrayList<String>();
-			while (iterator.nextP()) {
-				result.add(PowerLoomNames.fromPowerLoom(PLI.getNameInModule(iterator.value, moduleFinding, environment)));
-			}
-			return result;
-		});
+		return names;
 	}
 
 	/**
@@ -1066,91 +1088,29 @@ public class PowerLoomKB implements KnowledgeBase {
 	public SearchResult evaluateSearchContextNodeFormula(
 			ContextNode context, List<OVInstance> ovInstances) {
 		requireAlive();
-		
-    	String formula = ""; 
-		
 		IncompleteConditions.check(context);
 		
-		OrdinaryVariable ovFaultArray[] = context.getOVFaultForOVInstanceSet(ovInstances).toArray(
-		                                		   new OrdinaryVariable[context.getOVFaultForOVInstanceSet(ovInstances).size()]); 
+		List<OrdinaryVariable> ovFaultList = context.getOVFaultForOVInstanceSet(ovInstances);
 		
 		//The search isn't necessary. 
-		if(ovFaultArray.length == 0){
+		if(ovFaultList.isEmpty()){
 			return null; 
 		}
 		
-		if (PowerLoomFormula.isSearchedByTrying((NodeFormulaTree) context.getFormulaTree())) {
-			SearchResult found = new SearchResult(ovFaultArray);
-			for (String[] line : searchByTrying(context, Arrays.asList(ovFaultArray), ovInstances)) {
-				for (int i = 0; i < line.length; i++) {
-					String name = PowerLoomNames.fromPowerLoom(line[i]);
-					line[i] = name.equals(line[i]) ? name.toLowerCase() : name; // as below
-				}
-				found.addResult(line);
+		List<String[]> lines = search(context, ovFaultList, ovInstances);
+		if (lines.isEmpty()) {
+			return null;
+		}
+		SearchResult found = new SearchResult(ovFaultList.toArray(new OrdinaryVariable[0]));
+		for (String[] line : lines) {
+			for (int i = 0; i < line.length; i++) {
+				String name = PowerLoomNames.fromPowerLoom(line[i]);
+				// a barred name (#342) keeps its case; a bare one was upper-cased by PowerLoom
+				line[i] = name.equals(line[i]) ? name.toLowerCase() : name;
 			}
-			return found.getValuesResultList().isEmpty() ? null : found;
+			found.addResult(line);
 		}
-		
-		//Build the retrieve statement. 
-		
-		//List of variables of retrieve
-		//Sample: (all ((?x Person)(?Y Person) (Likes ?x ?y)))
-		//That will be: (retrieve (all ((?x Person)(?Y Person) (Likes ?x ?y))))
-        
-		formula+=" all ";
-		
-		formula+="("; 
-        for(OrdinaryVariable ov: ovFaultArray){
-        	formula+= "(" + " " + PowerLoomNames.variable(ov.getName()) + " " + PowerLoomNames.symbol(ov.getValueType().getName()) + ")"; 
-        }
-        
-        formula+=")"; 
-		
-		//Formula
-		formula+= PowerLoomFormula.write((NodeFormulaTree) context.getFormulaTree(), ovInstances);
-		Debug.println("Evaluate PowerLoom Formula: " + formula); 
-		
-		PlIterator iterator = null;
-		
-		final String plQuery = formula;
-		iterator = query(plQuery, () -> PLI.sRetrieve(plQuery, moduleFindingName, null));
-		
-		SearchResult searchResult; 
-		try {
-			Debug.println("Result Set Size = " + ((iterator==null)?0:iterator.length()));
-		}catch (Exception e) {
-//			e.printStackTrace();
-			Debug.println(this.getClass(), "", e);
-		}
-		if(iterator != null && iterator.length() != 0){
-			
-			//Create the SearchResult object. 
-			searchResult = new SearchResult(ovFaultArray);
-			while(iterator.nextP()){
-				String[] resultN = new String[ovFaultArray.length];
-				Debug.print("   >"); 
-				for(int i = 0; i < ovFaultArray.length; i++){ 
-//					resultN[i] = PLI.getNthString(iterator, i, moduleFinding, environment);
-					// This is just a quick fix to avoid weird names like /PL-KERNEL-KB/PL-USER/GENERATIVE_MODULE_1/FINDINGS_MODULE_1/PERSON1
-					String printed = PLI.getNthString(iterator, i, moduleFinding, environment);
-					String name = PowerLoomNames.fromPowerLoom(printed);
-					// a barred name (#342) keeps its case; a bare one was upper-cased by PowerLoom
-					resultN[i] = !name.equals(printed) ? name
-							: printed.replaceAll("/PL-KERNEL-KB/PL-USER/GENERATIVE_MODULE_[0-9]+/FINDINGS_MODULE_[0-9]+/", "").toLowerCase();
-					Debug.print(" " + resultN[i]);
-				}
-				Debug.println(" <   "); 
-				searchResult.addResult(resultN); 
-			}
-			
-		}else{
-
-			//No result for this evaluation
-			searchResult = null; 
-			
-		}
-		
-		return searchResult;
+		return found;
 	}
 
     
@@ -1161,8 +1121,10 @@ public class PowerLoomKB implements KnowledgeBase {
 		requireAlive();
 		for (ContextNode context : contextList) {
 			IncompleteConditions.check(context);
-			if (PowerLoomFormula.isSearchedByTrying((NodeFormulaTree) context.getFormulaTree())) {
-				throw new UnsupportedOperationException("No search over several conditions with a quantifier, a state or an entity: " + context.getName());
+			if (!PowerLoomFormula.isOnlyFacts((NodeFormulaTree) context.getFormulaTree())) {
+				// nothing in UnBBayes asks this; one question to PowerLoom would miss entities (#3595)
+				throw new UnsupportedOperationException("Several conditions can be searched at once only if they are facts joined by \"and\": "
+						+ context.getName());
 			}
 		}
 	
@@ -1354,9 +1316,7 @@ public class PowerLoomKB implements KnowledgeBase {
 			List<String> symbols = new ArrayList<String>();
 			PlIterator iterator = PLI.sGetConceptInstances(type, moduleFindingName, environment);
 			while (iterator.nextP()) {
-				String printed = PLI.getNthString(iterator, 0, moduleFinding, environment);
-				int bar = printed.indexOf('|');
-				symbols.add(printed.substring(bar >= 0 ? bar : printed.lastIndexOf('/') + 1));
+				symbols.add(symbol(PLI.getNthString(iterator, 0, moduleFinding, environment)));
 			}
 			return symbols;
 		});
@@ -1760,7 +1720,10 @@ public class PowerLoomKB implements KnowledgeBase {
 		Exception lastFailure = null;
 		for (int attempt = 1; attempt <= attempts; attempt++) {
 			try {
-				return call.call();
+				// PLI looks the module up before it takes this lock, so it is taken here for the whole call (#3627)
+				synchronized (Logic.$POWERLOOM_LOCK$) {
+					return call.call();
+				}
 			} catch (Exception e) {
 				lastFailure = e;
 				Debug.println(this.getClass(), "PowerLoom query failed, attempt " + attempt + " of " + attempts + ": " + query, e);

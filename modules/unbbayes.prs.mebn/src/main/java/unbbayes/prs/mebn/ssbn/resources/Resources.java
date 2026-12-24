@@ -64,6 +64,7 @@ public class Resources extends ListResourceBundle {
 		{"OVProblemResidentChild", "Entity instance fault for evaluation the resident node child"}, 
 		{"contextNodeFailure", "The context nodes of an MFrag instance could not be evaluated, so it uses the default distribution."}, 
 		{"unknownVariableInTable", "A probability table names a variable that its MFrag doesn't have, perhaps because the variable was renamed.\nThe answer may leave out evidence. Please correct the name in the table, and ask again."},
+		{"tableWarnings", "Some conditions in the tables name something that isn't there at the moment. The answer was calculated without it.\nIf you didn't expect this, check the names."},
 		{"tableOfNode", "Table of {0} in {1}"},
 		
 		//MFragContextFailException
@@ -87,6 +88,7 @@ public class Resources extends ListResourceBundle {
 		{"NoChain.Compiler","another compiler fills its table"},
 		{"NoChain.NotNormalized","its compiler is set not to make the probabilities of a column add up to 1"},
 		{"NoChain.ExactMatch","its compiler is set to read a parent only when it has exactly the variables of the condition"},
+		{"NoChain.Lpd2","the script is in LPD 2, which has no chains yet"},
 		{"NoChain.Script","its script cannot be read"},
 		{"NoChain.TableOverBudget","one table of the chain would have {0} cells"},
 		{"IncompleteConditions","In this model, parts of conditions are missing. Each one shows as \"\u2026\".\nAn earlier version of UnBBayes may have left them out of the file."},

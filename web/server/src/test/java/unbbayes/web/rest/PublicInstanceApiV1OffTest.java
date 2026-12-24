@@ -9,8 +9,8 @@ import java.util.regex.Pattern;
 import org.junit.jupiter.api.Test;
 
 /**
- * The public instance keeps /api/v1 off until Web 1.2.0 brings login (ADR #1315 §7, #1463): its Cloud Run
- * service file sets {@code UNBBAYES_WEB_API_V1_ENABLED} to {@code "false"}.
+ * The public instance has /api/v1 off while it has no sign-in (ADR #1315 §7, #1463): its Cloud Run service file, which has
+ * sign-in off, sets {@code UNBBAYES_WEB_API_V1_ENABLED} to {@code "false"}. deploy.sh turns both on together (#3696).
  */
 class PublicInstanceApiV1OffTest {
 
