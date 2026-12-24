@@ -8,7 +8,8 @@
     'top top'
     'rail body'
     'status status';
-  height: 100vh;
+  /* less the cookie bar while it is open (#3558) */
+  height: calc(100vh - var(--ub-cookie-bar, 0px));
   background: var(--ub-chrome);
 }
 
@@ -70,7 +71,7 @@
   border-radius: 9px;
   background: var(--ub-surface);
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.18);
-  z-index: 20;
+  z-index: 46; /* above the cookie bar (45), below dialogs (50) */
 }
 
 .ub-menu-item {

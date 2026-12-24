@@ -1,4 +1,4 @@
-MEBN Learning plug-in for UnBBayes - PREVIEW (release mebn-learning 0.2.0)
+MEBN Learning plug-in for UnBBayes - PREVIEW (release mebn-learning 0.3.0)
 
 This is a preview. It adds Tools > "Learn MTheory from data... (preview)":
 choose an MTheory (.ubf), how many individuals to sample and a seed. The
@@ -17,8 +17,8 @@ Needs:
 - UnBBayes 4.50.0 or later, with the MEBN plug-in 1.22.0 or later
   (1.23.1 is recommended).
 - The mebn-learning program. Install it with uv or pipx:
-    uv tool install "git+https://github.com/UnBBayes/unbbayes@mebn-learning-v0.2.0#subdirectory=python/mebn-learning"
-    pipx install "git+https://github.com/UnBBayes/unbbayes@mebn-learning-v0.2.0#subdirectory=python/mebn-learning"
+    uv tool install "git+https://github.com/UnBBayes/unbbayes@mebn-learning-v0.3.0#subdirectory=python/mebn-learning"
+    pipx install "git+https://github.com/UnBBayes/unbbayes@mebn-learning-v0.3.0#subdirectory=python/mebn-learning"
   The plug-in looks for it in the dialog's setting first, then on the PATH.
 
 Install: unzip this file into the "plugins" folder of UnBBayes, then choose

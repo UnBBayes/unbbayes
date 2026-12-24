@@ -71,6 +71,7 @@ public class AuthProperties {
 	private final String address;
 	private final boolean hasDatabase;
 	private final String legacyGraceEnd;
+	private final String privacyNotice;
 
 	public AuthProperties(ConfigurableEnvironment env) {
 		this.mode = AuthMode.parse(env.getProperty(PREFIX + "mode"));
@@ -87,6 +88,7 @@ public class AuthProperties {
 		this.allowedOrigins = env.getProperty("unbbayes.web.allowed-origins", String[].class, new String[0]);
 		this.address = env.getProperty("server.address", "");
 		this.legacyGraceEnd = text(env.getProperty(PREFIX + "legacy-grace-end"));
+		this.privacyNotice = text(env.getProperty(PREFIX + "privacy-notice"));
 		this.hasDatabase = !text(env.getProperty("spring.datasource.url")).isEmpty();
 	}
 
@@ -147,6 +149,15 @@ public class AuthProperties {
 	}
 
 	/**
+	 * The address of this server's privacy notice ({@code unbbayes.web.auth.privacy-notice}, #3558), which the editor links
+	 * from its footer, its cookie bar and the sign-in dialog. Empty while the operator has set none, and always with
+	 * sign-in off: the editor then shows neither the footer nor the bar, since they would link to nothing.
+	 */
+	public Optional<String> privacyNotice() {
+		return enabled() && !privacyNotice.isEmpty() ? Optional.of(privacyNotice) : Optional.empty();
+	}
+
+	/**
 	 * The fail-closed start-up check; a bean that throws here stops the server from starting.
 	 *
 	 * @throws IllegalStateException if sign-in is on and a setting it needs is missing or wrong
@@ -177,6 +188,10 @@ public class AuthProperties {
 		if (!isOrigin(baseUrl)) {
 			throw new IllegalStateException("unbbayes.web.auth.mode=on needs unbbayes.web.auth.base-url, this server's "
 					+ "public address with no path, for example https://web.example.org (http only on this computer).");
+		}
+		if (!privacyNotice.isEmpty() && !isSecureUrl(privacyNotice)) {
+			throw new IllegalStateException("unbbayes.web.auth.privacy-notice must be the whole address of this server's privacy "
+					+ "notice, for example https://example.org/privacy (http only on this computer).");
 		}
 		legacyGraceEnd(); // a typo must not leave the networks open for ever, or close them early
 		boolean noOrigins = allowedOrigins == null || allowedOrigins.length == 0

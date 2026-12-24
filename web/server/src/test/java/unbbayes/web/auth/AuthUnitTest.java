@@ -72,6 +72,22 @@ class AuthUnitTest {
 		assertEquals("https://web.example", auth.baseUrl());
 	}
 
+	/** Only a server with sign-in on and an address of its own has a notice to link (#3558). */
+	@Test
+	void thePrivacyNoticeIsTheOperatorsOwnAddress() {
+		String setting = "unbbayes.web.auth.privacy-notice=";
+		assertEquals(java.util.Optional.empty(), good().privacyNotice());
+		assertEquals(java.util.Optional.empty(), good(setting + " ").privacyNotice());
+		AuthProperties set = good(setting + " https://uni.example/privacy#web\n");
+		set.validate();
+		assertEquals(java.util.Optional.of("https://uni.example/privacy#web"), set.privacyNotice());
+		assertEquals(java.util.Optional.empty(), good(setting + "https://uni.example/privacy", "unbbayes.web.auth.mode=off").privacyNotice());
+		for (String wrong : new String[] { "/privacy", "http://uni.example/privacy", "javascript:alert(1)", "uni.example/privacy", "https:///x y" }) {
+			IllegalStateException refusal = assertThrows(IllegalStateException.class, () -> good(setting + wrong).validate(), wrong);
+			assertTrue(refusal.getMessage().contains("privacy-notice"), refusal.getMessage());
+		}
+	}
+
 	/** The names an operator gives the secrets as environment variables (web/README.md). */
 	@Test
 	void theSecretsCanComeFromEnvironmentVariables() {

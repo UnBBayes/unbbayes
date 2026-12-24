@@ -7,11 +7,13 @@ import { useEffect, useRef, useState, type ReactElement, type ReactNode } from '
 import { AccountControl, useAccountMenu } from '../account/AccountControl';
 import { onlyExplains, type Explain } from '../account/ViewOnly';
 import type { Messages } from '../i18n';
+import { usePrivacy } from '../privacy/PrivacyProvider';
+import { LICENCE_URL, SOURCE_URL } from '../privacy/SiteFooter';
 import { ThemeToggle, useThemeSwitch } from '../theme/ThemeToggle';
 import { useAfterClose } from './afterClose';
 import { BrandMark } from './BrandMark';
 import { Icon } from './Icon';
-import { MoreMenu, NARROW, ROOMY, useWindow, type BarGroup } from './MoreMenu';
+import { MoreMenu, NARROW, ROOMY, useWindow, type BarCommand, type BarGroup } from './MoreMenu';
 import { Tip } from './Tip';
 
 export interface TopBarProps {
@@ -134,11 +136,21 @@ function TitleEdit({ messages, title, renaming, onRenaming, onRename }: {
 export function TopBar({ messages, title, badge, actions, commands, quick, exports, exportHint, onShare, onShortcuts, homeHref, fileItems, onRename, renaming = false, onRenaming }: TopBarProps) {
   const file = useAfterClose();
   const help = useAfterClose();
+  const { notice, showCookies } = usePrivacy();
   const theme = useThemeSwitch(messages);
   const accountMenu = useAccountMenu(messages);
   const short = useWindow(NARROW) && commands !== undefined;
   const roomy = useWindow(ROOMY);
   const guide = { label: messages.userGuide, href: messages.userGuideUrl, newTab: true };
+  // the editor has no room for the site's footer (#3558): Help has its links, in both bars
+  const site: BarCommand[] = notice
+    ? [
+        { label: messages.privacy.privacy, href: notice, newTab: true },
+        { label: messages.privacy.cookies, onSelect: showCookies, opensDialog: true },
+        { label: messages.privacy.licence, href: LICENCE_URL, newTab: true },
+        { label: messages.privacy.source, href: SOURCE_URL, newTab: true },
+      ]
+    : [];
   const share = onShare && (
     <Tip label={messages.account.share}>
       <button type="button" className="ub-button share-open" aria-label={messages.account.share} onClick={(event) => onShare(event.currentTarget)}>
@@ -181,7 +193,7 @@ export function TopBar({ messages, title, badge, actions, commands, quick, expor
               [
                 { items: [{ label: theme.label, onSelect: theme.change }] },
                 onShortcuts
-                  ? { label: messages.helpMenu, items: [guide, { label: messages.shortcutsTitle, onSelect: onShortcuts, opensDialog: true, shortcut: '?' }] }
+                  ? { label: messages.helpMenu, items: [guide, { label: messages.shortcutsTitle, onSelect: onShortcuts, opensDialog: true, shortcut: '?' }, ...site] }
                   : { items: [guide] },
               ],
               accountMenu ? [accountMenu] : [],
@@ -258,6 +270,20 @@ export function TopBar({ messages, title, badge, actions, commands, quick, expor
                     {messages.shortcutsTitle}
                     <kbd>?</kbd>
                   </Menu.Item>
+                  {site.length > 0 && <Menu.Separator className="ub-menu-separator" />}
+                  {site.map((c) =>
+                    c.onSelect ? (
+                      <Menu.Item key={c.label} className="ub-menu-item" onSelect={help.later(c.onSelect)}>
+                        {c.label}
+                      </Menu.Item>
+                    ) : (
+                      <Menu.Item key={c.label} className="ub-menu-item" asChild>
+                        <a href={c.href} target="_blank" rel="noreferrer">
+                          {c.label}
+                        </a>
+                      </Menu.Item>
+                    ),
+                  )}
                 </Menu.Content>
               </Menu.Portal>
             </Menu.Root>

@@ -1,6 +1,8 @@
 // The top bar on a phone with accounts on (#3645): as a guest, signed in and with "View only", in both languages.
 import { expect, test, type Browser, type Page } from '@playwright/test';
 
+import { privacyNotice } from '../playwright.auth.config';
+
 /** Screenshots go to UB_AUTH_SHOTS. */
 async function shot(page: Page, file: string) {
   if (process.env.UB_AUTH_SHOTS) {
@@ -68,7 +70,17 @@ for (const locale of ['en', 'pt-BR'] as const) {
     await shot(page, `96-phone-bar-account-${locale}`);
     await more.tap();
     await page.getByRole('menuitem', { name: words.account }).tap();
-    await expect(page.getByRole('menuitem', { name: words.signOut })).toBeInViewport({ ratio: 1 });
+    const signOut = page.getByRole('menuitem', { name: words.signOut });
+    await expect(signOut).toBeInViewport({ ratio: 1 });
+    // the cookie bar of a first visit is there too, and the menu lies over it (#3558)
+    const cookies = (await page.locator('.cookie-bar').boundingBox())!;
+    const last = (await signOut.boundingBox())!;
+    expect(last.y + last.height, 'the two meet, or this checks nothing').toBeGreaterThan(cookies.y);
+    expect(await signOut.evaluate((item) => {
+      const box = item.getBoundingClientRect();
+      return item.contains(document.elementFromPoint(box.left + box.width / 2, box.bottom - 4));
+    })).toBe(true);
+    await expect(page.locator('.more-menu a[target=_blank]').last()).toHaveAttribute('href', privacyNotice);
     await shot(page, `97-phone-menu-account-${locale}`);
     await page.keyboard.press('Escape');
     // the whole bar of a wider window fits too, with the longest of everything in it
@@ -103,3 +115,23 @@ for (const locale of ['en', 'pt-BR'] as const) {
     await visitor.context.close();
   });
 }
+
+test("on a phone, Help has the site's links, and Cookies gives the focus back to the menu", async ({ browser }) => {
+  const { context, page } = await phone(browser, 'en');
+  await page.goto('/');
+  await page.goto(`/?network=${await make(page)}`);
+  const more = page.getByRole('banner').getByRole('button', { name: 'More' });
+  const cookies = page.getByRole('region', { name: 'Cookies' });
+  await cookies.getByRole('button', { name: 'OK' }).tap();
+  await expect(cookies).toHaveCount(0);
+  await more.tap();
+  await page.getByRole('menuitem', { name: 'Help' }).tap();
+  const list = page.getByRole('menu').getByRole('group', { name: 'Help' });
+  await expect(list.getByRole('menuitem')).toHaveText(['User guide', 'Keyboard shortcuts', 'Privacy', 'Cookies', 'Licence', 'Source']);
+  await expect(list.getByRole('menuitem', { name: 'Privacy' })).toHaveAttribute('href', privacyNotice);
+  await list.getByRole('menuitem', { name: 'Cookies' }).tap();
+  await expect(cookies).toBeFocused();
+  await cookies.getByRole('button', { name: 'OK' }).tap();
+  await expect(more).toBeFocused();
+  await context.close();
+});

@@ -28,7 +28,7 @@ const goTo: Leave = (url) => location.assign(url);
 
 /** What the account's menu has; null while nobody is signed in. */
 function useSignedIn(messages: Messages, leave: Leave) {
-  const { state, account, notify } = useAccount();
+  const { state, account, notify, privacyNotice } = useAccount();
   const words = messages.account;
   if (state !== 'on' || !account?.signedIn) {
     return null;
@@ -46,7 +46,7 @@ function useSignedIn(messages: Messages, leave: Leave) {
     { label: messages.tokens.title, href: TOKENS_PAGE },
   ];
   const rest: BarCommand[] = [
-    { label: words.privacyNotice, href: messages.privacyUrl, newTab: true },
+    { label: words.privacyNotice, href: privacyNotice ?? messages.privacyUrl, newTab: true },
     { label: words.signOut, onSelect: () => void out() },
   ];
   return {
