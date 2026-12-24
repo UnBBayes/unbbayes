@@ -3,7 +3,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { openFile, waitForEditor } from './helpers';
 
-const nodes = (page: Page, count: number) => expect(page.getByRole('contentinfo')).toContainText(`${count} nodes`, { timeout: 30_000 });
+const nodes = (page: Page, count: number) => expect(page.getByRole('contentinfo')).toContainText(`${count} node${count === 1 ? '' : 's'} `, { timeout: 30_000 });
 
 test('deleting all of Pathfinder asks first, and the edits after it are saved', async ({ page }) => {
   await openFile(page, 'Pathfinder.net');
@@ -29,6 +29,7 @@ test('deleting all of Pathfinder asks first, and the edits after it are saved', 
 });
 
 test('an undo that the server closes the connection on is said once, and the next edit is saved', async ({ page }) => {
+  test.setTimeout(90_000); // the page connects again a few times, with megabytes to send
   // the page believes in a much larger limit than the server has, as with an operator's lower one
   let closed = 0;
   await page.routeWebSocket(/\/ws\/networks\//, (ws) => {
@@ -60,6 +61,10 @@ test('an undo that the server closes the connection on is said once, and the nex
   await page.locator('.react-flow__pane').dblclick({ position: { x: 300, y: 300 } });
   await nodes(page, 1);
   await expect(notice, 'it stays until it is closed').toBeVisible();
+  // also on a phone with a panel open, where the canvas is a narrow strip
+  await page.setViewportSize({ width: 375, height: 760 });
+  await expect(page.getByLabel('Filter nodes').first()).toBeVisible();
+  await expect(notice).toBeInViewport({ ratio: 1 });
   await notice.getByRole('button').click();
   await expect(notice).toHaveCount(0);
   await page.reload();

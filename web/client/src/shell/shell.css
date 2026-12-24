@@ -361,6 +361,16 @@
   z-index: 10;
 }
 
+/* where the panels leave the canvas little room, over the whole window, or nobody could read or close them */
+@media (max-width: 700px) {
+  .ub-notices {
+    position: fixed;
+    bottom: calc(64px + var(--ub-cookie-bar, 0px));
+    max-width: calc(100vw - 24px);
+    z-index: 50;
+  }
+}
+
 .ub-notice {
   display: flex;
   align-items: center;
