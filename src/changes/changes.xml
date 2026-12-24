@@ -8,6 +8,11 @@
 	</properties>
 	<body>
 	
+		<release version="4.51.1" date="unreleased" description="Fixes after 4.51.0. Issues refer to https://github.com/UnBBayes/unbbayes/issues">
+			<action dev="Rommel Carvalho" type="fix" issue="2916">
+				The probability of the evidence is right with many findings: it was far too large on long chains, and NaN with 100 or more findings that agree on one node, as were that node's probabilities. New method IJunctionTree.getLogN() gives its natural logarithm, however small it is.
+			</action>
+		</release>
 		<release version="4.51.0" date="unreleased" description="Changes after 4.50.0. Issues refer to https://github.com/UnBBayes/unbbayes/issues">
 			<action dev="Rommel Carvalho" type="fix" issue="2905">
 				Open and Save no longer start at the root of the disk. When UnBBayes is started from there, they start in the Documents folder, or in the home folder if there is none. Otherwise they still start in the folder UnBBayes was started from. The last folder used in the session still wins.

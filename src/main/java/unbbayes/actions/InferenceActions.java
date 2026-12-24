@@ -143,9 +143,11 @@ public final class InferenceActions {
 			}
 			final Map<String, Finding> findings = parseEvidence(session, json);
 			// propagate once with the new findings, so impossible evidence is refused here
+			final String[] tinyNote = new String[1];
 			Double pEvidence = session.withEvidence(findings, new NetworkSession.Work<Double>() {
 				public Double call() {
-					return NetworkSession.decimal(session.getNetwork().PET());
+					tinyNote[0] = session.tinyEvidenceNote();
+					return session.probabilityOfEvidence();
 				}
 			});
 			for (Map.Entry<String, Finding> entry : findings.entrySet()) {
@@ -155,6 +157,9 @@ public final class InferenceActions {
 					.put("probabilityOfEvidence", pEvidence);
 			// an influence diagram with an undecided decision: say what P(evidence) assumes (#936)
 			String note = session.probabilityOfEvidenceNote(session.getEvidence());
+			if (tinyNote[0] != null) {
+				note = note == null ? tinyNote[0] : note + " " + tinyNote[0];
+			}
 			data.put("notes", note == null ? new JSONArray() : new JSONArray().put(note));
 			return ok("Evidence now: " + describeEvidence(session.getEvidence()) + "."
 					+ (note == null ? "" : " " + note), data, false);
@@ -253,8 +258,12 @@ public final class InferenceActions {
 					}
 					// in an influence diagram this is P(evidence) with the decisions that have a finding
 					// fixed and the others weighted uniformly, like the chance marginals (#935, #936)
+					String tinyNote = session.tinyEvidenceNote();
+					if (tinyNote != null) {
+						notes.add(tinyNote);
+					}
 					return new JSONObject().put("posteriors", posteriors).put("probabilityOfEvidence",
-							NetworkSession.decimal(session.getNetwork().PET()));
+							session.probabilityOfEvidence());
 				}
 			});
 			data.put("evidence", evidenceJSON(used));
