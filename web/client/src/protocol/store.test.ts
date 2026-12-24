@@ -422,7 +422,7 @@ describe('when the sign-in or the access ends (#3075)', () => {
     const store = new NetworkStore({
       networkId: 'n1',
       author: 'ana',
-      url: () => 'ws://test',
+      url: (since) => `ws://test?since=${since}`,
       socketFactory: (url) => {
         sockets.push(new FakeSocket(url));
         return last();
@@ -684,6 +684,21 @@ describe('when the sign-in or the access ends (#3075)', () => {
     close(code);
     expect(store.dropped.map((o) => o.clientOpId)).toEqual(dropped);
     expect(unsentEdits('ana', 'n1')).toHaveLength(1 - dropped.length);
+  });
+
+  it('connects again after a claim, from the version it has, and hears that the network is no longer from before accounts', () => {
+    const store = page('a', 'ana');
+    state();
+    ready({ legacy: true, linkEnds: '2030-01-31T00:00:00Z', renameNeedsToken: true });
+    expect([store.legacy, store.linkEnds, store.canRename]).toEqual([true, '2030-01-31T00:00:00Z', false]);
+    const before = last();
+    void store.edit('move_node', { name: 'Rain', x: 1, y: 2 });
+    store.reconnect();
+    expect(last()).not.toBe(before);
+    expect(last().url).toContain('since=2');
+    ready();
+    expect([store.legacy, store.linkEnds, store.canRename]).toEqual([false, null, true]);
+    expect(last().ops()).toHaveLength(1); // the unanswered edit goes along
   });
 
   it('stays open for looking when only a link to look is left and no edit waits', () => {

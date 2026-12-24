@@ -20,6 +20,9 @@ export interface NetworkSnapshot {
   canRename: boolean;
   /** Whether it is a guest's network (#1348). */
   guest: boolean;
+  /** Whether it was made before accounts, and when it stops opening by its link (#1349). */
+  legacy: boolean;
+  linkEnds: string | null;
   /** Why this browser may not edit it any more (#3075). */
   ended: AccessEnd | null;
   /** The network is open again, without the account whose sign-in ended (#3075). */
@@ -42,6 +45,8 @@ export function useNetwork(store: NetworkStore): NetworkSnapshot {
       history: store.history,
       canRename: store.canRename,
       guest: store.guest,
+      legacy: store.legacy,
+      linkEnds: store.linkEnds,
       ended: store.ended,
       signInEnded: store.signInEnded,
       dropped: store.dropped,
@@ -58,6 +63,8 @@ export function useNetwork(store: NetworkStore): NetworkSnapshot {
       old.history === next.history &&
       old.canRename === next.canRename &&
       old.guest === next.guest &&
+      old.legacy === next.legacy &&
+      old.linkEnds === next.linkEnds &&
       old.ended === next.ended &&
       old.signInEnded === next.signInEnded &&
       old.dropped === next.dropped

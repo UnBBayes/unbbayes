@@ -56,7 +56,8 @@ import unbbayes.web.network.OpResult;
  * executor, between two ops.</li>
  * <li>{@code ready}: the replay is done; {@code version} is the latest at that moment. With {@code renameNeedsToken: true}
  * this client may rename the network only with its owner token (#2972). With {@code guest: true} the network is a guest's,
- * with a guest's limits (#1348). {@code linkEnds}, a time such as {@code 2030-01-31T00:00:00Z}, is when a network made
+ * with a guest's limits (#1348). With {@code legacy: true} it was made before accounts and opens for everyone with its
+ * link; it is missing with sign-in off (#1349). {@code linkEnds}, a time such as {@code 2030-01-31T00:00:00Z}, is when a network made
  * before accounts stops opening by its link (#1349); it is missing for any other network, and while no end is set.
  * {@code shared: {role, by}} says that a share link opened the network: {@code role} is {@code viewer}, who may not edit,
  * or {@code editor}, and {@code by} is its owner's display name.</li>
@@ -389,6 +390,9 @@ public class EditingHandler extends TextWebSocketHandler {
 				ready.put("shared", new JSONObject().put("role", grant.role().wire()).put("by", grant.by())
 						.put("member", grant.member()));
 			});
+			if (authorizer.opensAsLegacy(networkId)) {
+				ready.put("legacy", true);
+			}
 			authorizer.linkEnds(networkId).ifPresent(end -> ready.put("linkEnds", end.toString()));
 			send(out, ready);
 		}).get(30, TimeUnit.SECONDS);

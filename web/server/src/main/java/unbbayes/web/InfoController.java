@@ -90,6 +90,12 @@ public class InfoController {
 		// only with sign-in on: the editor then asks GET /api/account who is here (#1347)
 		if (auth != null && auth.enabled()) {
 			info.put("signIn", true);
+			// when networks from before accounts stop opening by their link, and from when unclaimed ones are deleted (#1349):
+			// the editor says so to whoever holds a network's owner token, who can still claim it in between
+			if (networks != null) {
+				auth.legacyGraceEnd().ifPresent(end -> info.put("legacyLinks",
+						Map.of("end", end.toString(), "claimBy", networks.legacyNetworksDeletedFrom(end).toString())));
+			}
 		}
 		return info;
 	}
