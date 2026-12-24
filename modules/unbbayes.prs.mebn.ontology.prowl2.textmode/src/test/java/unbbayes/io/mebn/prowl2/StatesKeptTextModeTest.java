@@ -10,12 +10,14 @@ import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 
+import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 
 import unbbayes.controller.mebn.ModelController;
 import unbbayes.io.mebn.UbfIO;
+import unbbayes.io.mebn.resources.IoUbfResources;
 import unbbayes.prs.mebn.MFrag;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
 import unbbayes.prs.mebn.OrdinaryVariable;
@@ -58,8 +60,12 @@ public class StatesKeptTextModeTest {
 		}
 	}
 
-	private static UbfIO io() {
-		return UbfIO2Simple.getInstance();
+	private final UbfIO io = UbfIO2Simple.getInstance();
+
+	/** In English, also if a test before this one in the same process chose another language. */
+	@Before
+	public void english() {
+		io.setResource(new IoUbfResources());
 	}
 
 	/** @return the states of each node, without the one that PR-OWL 2 adds by itself */
@@ -86,8 +92,8 @@ public class StatesKeptTextModeTest {
 		assertEquals("[SpeedMedium, SpeedHigh, SpeedVeryHigh, SpeedLow]", own.get("Speed").toString()); // in the alphabet: High, Low, Medium, VeryHigh
 		for (int time = 1; time <= 2; time++) {
 			File file = new File(folder.newFolder(), "My.ubf");
-			io().save(file, model);
-			model = (MultiEntityBayesianNetwork) io().load(file);
+			io.save(file, model);
+			model = (MultiEntityBayesianNetwork) io.load(file);
 			assertEquals("save " + time, own, states(model));
 		}
 	}
@@ -98,7 +104,6 @@ public class StatesKeptTextModeTest {
 		List<String> told = new ArrayList<String>();
 		model.setSaveNotices(told::add);
 		File file = new File(folder.getRoot(), "Marks.ubf");
-		UbfIO io = io();
 		mark(model, "Speed", "SpeedLow", true);
 		io.save(file, model);
 		String one = "This format can't keep the mark \"Globally exclusive\". The saved file doesn't have it for: SpeedLow of Speed.";

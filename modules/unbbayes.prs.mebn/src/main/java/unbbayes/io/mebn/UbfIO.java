@@ -561,7 +561,7 @@ public class UbfIO implements MebnIO {
 	private String listOf(List<String> names) {
 		int shown = names.size() > LONGEST_LIST ? LONGEST_LIST - 1 : names.size();
 		String list = String.join(", ", names.subList(0, shown));
-		return shown == names.size() ? list : MessageFormat.format(resource.getString("UbfNamesMore"), list, names.size() - shown);
+		return shown == names.size() ? list : MessageFormat.format(getResource().getString("UbfNamesMore"), list, names.size() - shown);
 	}
 	
 	private static ObjectEntityInstanceOrdereable addInstance(String name, ObjectEntity entity, MultiEntityBayesianNetwork mebn) {
@@ -832,12 +832,12 @@ public class UbfIO implements MebnIO {
 			for (ResidentNode node : mFrag.getResidentNodeList()) {
 				for (StateLink link : node.getPossibleValueLinkList()) {
 					if (link.isGloballyExclusive()) {
-						states.add(MessageFormat.format(resource.getString("UbfStateOfNode"), link.getState().getName(), node.getName()));
+						states.add(MessageFormat.format(getResource().getString("UbfStateOfNode"), link.getState().getName(), node.getName()));
 					}
 				}
 			}
 		}
-		String text = states.isEmpty() ? null : MessageFormat.format(resource.getString("UbfMarksNotKept"), listOf(states));
+		String text = states.isEmpty() ? null : MessageFormat.format(getResource().getString("UbfMarksNotKept"), listOf(states));
 		if (text != null && !(text.equals(toldMarks) && toldMarksOf.get() == mebn)) {
 			mebn.giveSaveNotice(text);
 		}
