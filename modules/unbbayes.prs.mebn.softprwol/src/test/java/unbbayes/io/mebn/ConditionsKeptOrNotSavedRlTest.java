@@ -102,6 +102,11 @@ public class ConditionsKeptOrNotSavedRlTest {
 		for (String name : new String[] {"NoArgument", "NothingYet", "GapRight", "GapLeft"}) {
 			assertTrue(name + warnings, warnings.toString().contains(name + " in Ship_MFrag"));
 		}
+		// the opened model can be saved again, over its own file and to a new one
+		for (File again : new File[] {file, new File(temporary.newFolder(), "Again.ubf")}) {
+			io.saveMebn(again, opened);
+			assertEquals(again.getName(), before, formulas(io().loadMebn(again)));
+		}
 	}
 
 	/** Each of these would lose something. No part of the files changes, and the message names the node and its MFrag. */

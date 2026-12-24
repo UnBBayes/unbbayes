@@ -962,6 +962,8 @@ public class OWLAPICompatiblePROWL2RLIO extends OWLAPICompatiblePROWL2IO impleme
 			throw new IllegalArgumentException("Invalid name: " + mebn.getName());
 		}
 		
+		resetCache(); // the last save is over: what it wrote is removed below, and must be written again (#3564)
+		
 		// ontology where MEBN will be stored
 		OWLOntology ontology = null;
 		
@@ -3261,7 +3263,29 @@ public class OWLAPICompatiblePROWL2RLIO extends OWLAPICompatiblePROWL2IO impleme
 				);
 			}
 		} else {
-			// TODO handle other types of constant arguments
+			// such as a state of a model that was opened from a file: write it by the IRI it had there (#3564)
+			IRI iri = IRIAwareMultiEntityBayesianNetwork.getIRIFromMEBN(mebn, constantState);
+			if (iri != null) {	// without it nothing is written, and the save stops and names the condition
+				OWLNamedIndividual individual = factory.getOWLNamedIndividual(iri);
+				// axiom: argumentIndividual -> typeOfArgument -> constantState
+				ontology.getOWLOntologyManager().addAxiom(
+						ontology, 
+						factory.getOWLObjectPropertyAssertionAxiom(
+								factory.getOWLObjectProperty(TYPEOFARGUMENT, prowl2Prefix), 
+								argumentIndividual,
+								individual
+						)
+				);
+				// fill inverse as well
+				ontology.getOWLOntologyManager().addAxiom(
+						ontology, 
+						factory.getOWLObjectPropertyAssertionAxiom(
+								factory.getOWLObjectProperty(ISTYPEOFARGUMENTIN, prowl2Prefix), 
+								individual,
+								argumentIndividual
+						)
+				);
+			}
 		}
 			
 		// axiom: argumentIndividual -> hasArgumentNumber -> argNumber
