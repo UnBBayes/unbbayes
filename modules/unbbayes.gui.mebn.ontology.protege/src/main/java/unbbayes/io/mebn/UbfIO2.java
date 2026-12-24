@@ -3,7 +3,6 @@ package unbbayes.io.mebn;
 import java.awt.Color;
 import java.io.BufferedReader;
 import java.io.File;
-import java.io.FileOutputStream;
 import java.io.FileReader;
 import java.io.IOException;
 import java.io.PrintStream;
@@ -888,14 +887,7 @@ public class UbfIO2 extends UbfIO {
 		final File ubfFile = file;
 		KeepOldFile.restoreIfFails(prowlFile, () -> {
 			saveProwl(prowlFile, mebn);
-			KeepOldFile.write(ubfFile, written -> {
-				try (PrintStream out = new PrintStream(new FileOutputStream(written))) {
-					writeUbf(out, prowlFile.getName(), mebn);
-					if (out.checkError()) { // a PrintStream doesn't throw, for example when the disk is full
-						throw new IOException(ubfFile + " : the file could not be written completely");
-					}
-				}
-			});
+			KeepOldFile.print(ubfFile, out -> writeUbf(out, prowlFile.getName(), mebn));
 		});
 	}
 
