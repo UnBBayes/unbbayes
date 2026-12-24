@@ -43,7 +43,9 @@ import javax.swing.tree.TreePath;
 import org.junit.After;
 import org.junit.Assume;
 import org.junit.Before;
+import org.junit.Rule;
 import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
 
 import unbbayes.controller.mebn.IMEBNMediator;
 import unbbayes.draw.CanvasPalette;
@@ -89,6 +91,9 @@ public class MEBNEditorTest {
 	public void putTheHandlerBack() {
 		Thread.setDefaultUncaughtExceptionHandler(before);
 	}
+
+	@Rule
+	public final TemporaryFolder folder = new TemporaryFolder();
 
 	private interface Step {
 		void run() throws Exception;
@@ -453,7 +458,7 @@ public class MEBNEditorTest {
 		open(1280);
 		MFrag zone = mfrag("Zone_MFrag");
 		on(() -> {
-			for (String wrong : Arrays.asList("", "two words", "regi\u00e3o", "SRData_MFrag")) {
+			for (String wrong : Arrays.asList("", "two words", "regi\u00e3o", "1abc", "9", "SRData_MFrag")) {
 				editor.getStatus().setText("");
 				assertFalse(wrong, rename(zone, wrong));
 				assertFalse(wrong, editor.getStatus().getText().isEmpty());
@@ -466,7 +471,55 @@ public class MEBNEditorTest {
 			assertEquals("the reason goes too", "Ready.", editor.getStatus().getText());
 			assertEquals("Zone_MFrag", zone.getName());
 			assertTrue("its own name is no problem", rename(zone, "Zone_MFrag"));
+			ResidentNode danger = mfrag("DangerToSelf_MFrag").getResidentNodeList().get(0);
+			for (Object element : Arrays.asList(starTrek, zone, danger)) {
+				assertFalse(rename(element, "1abc"));
+				assertEquals("A name can't start with a digit.", editor.getStatus().getText());
+				editor.getModelTree().getTree().cancelEditing();
+			}
 		});
+	}
+
+	/** What the names that are allowed are for: the model is saved, and opens again. */
+	@Test
+	public void aModelWithNewNamesOpensAgain() throws Exception {
+		open(1280);
+		ResidentNode danger = mfrag("DangerToSelf_MFrag").getResidentNodeList().get(0);
+		MFrag zone = mfrag("Zone_MFrag");
+		on(() -> assertTrue(rename(starTrek, "_Voyager1")));
+		on(() -> assertTrue(rename(zone, "_Region1")));
+		on(() -> assertTrue(rename(danger, "_risk1")));
+		// a Mac's temporary folder is behind a link, and a model saved through a link can't be opened
+		File file = new File(folder.getRoot().getCanonicalFile(), "renamed.ubf");
+		new UbfIO().saveMebn(file, starTrek);
+		MultiEntityBayesianNetwork again = new UbfIO().loadMebn(file);
+		assertEquals("_Voyager1", again.getName());
+		assertNotNull(again.getMFragByName("_Region1"));
+		assertNotNull(again.getDomainResidentNode("_risk1"));
+	}
+
+	/** New rows end the edit, and used to give the name to the node that was just deleted. */
+	@Test
+	public void aNodeThatIsGoneIsNotRenamed() throws Exception {
+		open(1280);
+		ResidentNode danger = mfrag("DangerToSelf_MFrag").getResidentNodeList().get(0);
+		on(() -> selectRow("DangerToSelf_MFrag"));
+		on(() -> {
+			JTree tree = editor.getModelTree().getTree();
+			editor.getModelTree().rename(danger);
+			((JTextField) ((DefaultCellEditor) tree.getCellEditor()).getComponent()).setText("Changed");
+			editor.getController().deleteSelected(danger);
+		});
+		on(() -> {
+			assertFalse(editor.getModelTree().getTree().isEditing());
+			assertEquals("DangerToSelf", danger.getName());
+			assertFalse("the name is free", starTrek.getNamesUsed().contains("Changed"));
+			// an edit of something that is still there ends as before: the name is taken over
+			editor.getModelTree().rename(starTrek);
+			((JTextField) ((DefaultCellEditor) editor.getModelTree().getTree().getCellEditor()).getComponent()).setText("Voyager");
+			editor.getController().deleteSelected(mfrag("DangerToSelf_MFrag").getInputNodeList().get(0));
+		});
+		on(() -> assertEquals("Voyager", starTrek.getName()));
 	}
 
 	@Test
@@ -556,8 +609,8 @@ public class MEBNEditorTest {
 			editor.getClassicViews().openTable(danger);
 			assertSame("it is still the node's window, with what was typed", first, table[0]);
 			assertTrue(first.isDisplayable());
-			choose(danger, "menuDelete");
-			assertFalse("a node that is gone has no table", table[0].isDisplayable());
+			editor.getCanvas().onShapeDeleted(editor.getCanvas().getNodeUShape(danger));
+			assertFalse("a node that is gone has no table, wherever it was deleted", table[0].isDisplayable());
 		});
 	}
 

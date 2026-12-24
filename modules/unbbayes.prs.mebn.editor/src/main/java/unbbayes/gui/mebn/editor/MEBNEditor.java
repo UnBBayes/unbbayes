@@ -60,7 +60,7 @@ public class MEBNEditor extends JPanel {
 
 	private static final String CANVAS = "canvas", EMPTY = "empty", MODEL = "model", MAP = "map";
 
-	/** The letters the classic editor allows in a name. */
+	/** The letters the classic editor allows in a name. It also allows a digit at the start, which {@link #startsWithDigit} refuses. */
 	private static final Pattern NAME = Pattern.compile("[a-zA-Z_0-9]+");
 
 	/** Between a node that is added from the tree and the nodes above it. */
@@ -113,6 +113,8 @@ public class MEBNEditor extends JPanel {
 
 		classic = new ClassicViews(controller.getModelController(), () -> SwingUtilities.getWindowAncestor(this),
 				() -> header.views.setSelectedIndex(0));
+
+		controller.beforeDeleting(classic::closeTable);
 
 		tree = new ModelTree(words, new TreeCommands());
 		sideBar = new TextTabs(words.get("sideBar"));
@@ -314,9 +316,6 @@ public class MEBNEditor extends JPanel {
 				if (!mfrag.getNodes().isEmpty() && !confirm.test(words.get("deleteMFrag", mfrag.getName()))) {
 					return;
 				}
-				for (ResidentNode node : mfrag.getResidentNodeList()) {
-					classic.closeTable(node);
-				}
 				controller.deleteMFrag(mfrag);
 				canvas.quietly(canvas::resetGraph);
 				status.setText(words.get("deleted", mfrag.getName()));
@@ -325,9 +324,6 @@ public class MEBNEditor extends JPanel {
 				String name = Part.label(node, words);
 				canvas.quietly(() -> {
 					MEBNEditor.this.open(node);
-					if (node instanceof ResidentNode) {
-						classic.closeTable((ResidentNode) node);
-					}
 					controller.deleteSelected(node);
 					canvas.update();
 					canvas.setShapeStateAll(UShape.STATE_NONE, null);
@@ -344,6 +340,9 @@ public class MEBNEditor extends JPanel {
 			}
 			if (!NAME.matcher(name).matches()) {
 				return words.get("nameLetters");
+			}
+			if (startsWithDigit(name)) {
+				return words.get("nameDigit");
 			}
 			String before = RenameField.nameOf(element);
 			try {
@@ -364,6 +363,11 @@ public class MEBNEditor extends JPanel {
 		public void say(String text) {
 			status.setText(text == null ? words.get("ready") : text);
 		}
+	}
+
+	/** With such a node or MFrag a model is saved without an error, and its file can't be opened again; the model's own name is changed. */
+	private static boolean startsWithDigit(String name) {
+		return name.charAt(0) >= '0' && name.charAt(0) <= '9';
 	}
 
 	private MFrag mfragOf(Node node) {

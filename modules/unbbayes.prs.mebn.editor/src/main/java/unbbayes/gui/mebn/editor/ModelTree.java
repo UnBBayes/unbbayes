@@ -195,8 +195,21 @@ class ModelTree extends JPanel {
 	/** Reads the model again. The selection and the open MFrags stay. */
 	void setModel(MultiEntityBayesianNetwork model) {
 		this.model = model;
+		if (tree.isEditing() && !has(elementOf(tree.getEditingPath()))) {
+			tree.cancelEditing(); // or new rows would end the edit, and give the name to something that is gone
+		}
 		open.retainAll(new HashSet<MFrag>(model.getDomainMFragList()));
 		fill();
+	}
+
+	/** Whether the model has this very element, and not only one with its name. */
+	private boolean has(Object element) {
+		for (MFrag mfrag : model.getDomainMFragList()) {
+			if (mfrag == element || nodesOf(mfrag).stream().anyMatch(node -> node == element)) {
+				return true;
+			}
+		}
+		return element == model;
 	}
 
 	private void fill() {

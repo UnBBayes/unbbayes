@@ -3,6 +3,7 @@ package unbbayes.gui.mebn.editor;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.function.Consumer;
 
 import javax.swing.SwingUtilities;
 
@@ -49,11 +50,24 @@ class EditorController extends NetworkController implements MFragCommands {
 	private boolean told = true;
 	private boolean edited;
 	private boolean renamed;
+	private Consumer<ResidentNode> beforeDeleting = node -> { };
 
 	/** @param listener is told on the interface thread when the selection, the MFrag that is drawn or the model has changed */
 	EditorController(MultiEntityBayesianNetwork model, Runnable listener) {
 		this.commands = new ModelController(model);
 		this.listener = listener;
+	}
+
+	/** @param action is given each resident node before it is deleted, from the canvas or the side bar */
+	void beforeDeleting(Consumer<ResidentNode> action) {
+		beforeDeleting = action;
+	}
+
+	private void delete(Object element) {
+		if (element instanceof ResidentNode) {
+			beforeDeleting.accept((ResidentNode) element);
+		}
+		commands.delete(element);
 	}
 
 	ModelController getModelController() {
@@ -128,7 +142,7 @@ class EditorController extends NetworkController implements MFragCommands {
 		// one by one: input nodes elsewhere forget the residents, and the names are free again
 		for (Node node : new ArrayList<Node>(mfrag.getNodes())) {
 			if (node instanceof IMultiEntityNode) {
-				commands.delete(node);
+				delete(node);
 			}
 		}
 		commands.removeMFrag(mfrag);
@@ -204,7 +218,7 @@ class EditorController extends NetworkController implements MFragCommands {
 
 	@Override
 	public void deleteSelected(Object element) {
-		commands.delete(element);
+		delete(element);
 		selected.removeIf(one -> one == element);
 		edited();
 	}
