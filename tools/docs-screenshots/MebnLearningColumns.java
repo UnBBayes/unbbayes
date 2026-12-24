@@ -162,9 +162,9 @@ public class MebnLearningColumns {
 		read();
 	}
 
-	/** Waits until the program has read the tables: the status line has no more dots at its end. */
+	/** Waits until the program has read the tables: the status line has no more dots at its end. At most 5 minutes, since the wide table takes long. */
 	private static void read() throws Exception {
-		for (int i = 0; i < 1200; i++) {
+		for (int i = 0; i < 6000; i++) {
 			String[] says = new String[1];
 			Shots.onEdt(() -> says[0] = ((JLabel) MebnLearningWindow.named(window, "status")).getText());
 			if (!says[0].endsWith("\u2026")) {

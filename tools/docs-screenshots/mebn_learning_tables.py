@@ -108,11 +108,11 @@ def flights(folder: Path) -> None:
 
 
 def wide(folder: Path) -> None:
-    """Many columns, so learning takes long."""
+    """So many columns and rows that learning takes well over 10 minutes with 3 parents, also on a fast computer."""
     shutil.rmtree(folder, ignore_errors=True)
     folder.mkdir()
     names = [f"Sensor{i:03d}" for i in range(1, 141)]
-    rows = [[f"r{i}", *(rng.choice(["low", "normal", "high"]) for _ in names)] for i in range(1, 8001)]
+    rows = [[f"r{i}", *(rng.choice(["low", "normal", "high"]) for _ in names)] for i in range(1, 20001)]
     write(folder / "Reading.csv", [["id", *names], *rows])
     (folder / "database.json").write_text(
         json.dumps({"tables": {"Reading": {"primary_key": ["id"]}}}), encoding="utf-8"
