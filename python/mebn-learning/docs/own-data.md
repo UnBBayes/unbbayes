@@ -12,6 +12,8 @@ uv run mebn-learning learn /tmp/run/data                # when it says nothing i
 `<source>` is a folder of CSV files, with the keys in `database.json` ([format](loaders.md#sources)), or a SQLite file.
 `<run>` is a new or empty folder, or the folder of an earlier check, which is replaced.
 
+`--progress json` also writes which table is being read to standard error, for another program ([events](events.md)).
+
 | Exit code | Meaning |
 |---|---|
 | 0 | Ready to learn |
@@ -80,7 +82,10 @@ write another key or other links there:
 | `tables[].key`, `key_by` | The key, and where it is from: `stated`, `proposed` or `user` |
 | `tables[].rows`, `different_keys` | The key tells all rows apart when the two are equal |
 | `tables[].columns` | For each column, how many `different` values it has and an `example` |
+| `tables[].first` | The first 5 rows, with a cell for each column: `null` when it is empty, and cut after 60 characters |
+| `tables[].tried` | Only when a key was stated or chosen and doesn't tell all rows apart: that `key`, and how many `different_keys` it has |
 | `links[].by`, `match`, `rows` | Where the link is from, and how many of the table's rows find their row, for example 800 of 800 |
+| `links[].parts` | For each column of the link and its `ref_column`, how many `different` values it has, and how many of them are `found` in the other table. Not there when the link couldn't be checked |
 | `links[].most_rows` | The most rows that point at one row of the other table |
 | `links[].ask_limit`, `ask_limit_column`, `above_limit` | See below. Only when nothing is left to settle |
 

@@ -222,6 +222,12 @@ def _build_parser() -> argparse.ArgumentParser:
     d.add_argument(
         "--choices", type=Path, default=None, help="your choices, in the form of the run folder's choices.json"
     )
+    d.add_argument(
+        "--progress",
+        choices=["text", "json"],
+        default="text",
+        help="json: also write which table is being read to standard error, one JSON object a line (docs/events.md)",
+    )
 
     ld = sub.add_parser(
         "learn-data",
@@ -685,15 +691,27 @@ def _check_data(args) -> int:
     """``check-data``: 0 when the tables are ready to learn, 2 when something is left to settle, 3 when RUN can't be written."""
     from . import owndata
 
+    progress = Progress(sys.stderr if args.progress == "json" else None)
+
+    def failed(code: int, reason: str, e: Exception) -> int:
+        print(f"mebn-learning: error: {e}", file=sys.stderr)
+        progress.failed(code, reason)
+        return code
+
     try:
-        done = owndata.check_to_folder(args.source, args.run, args.choices)
+        with cancellable() if args.progress == "json" else nullcontext(), progress.step("check") as detail:
+            done = owndata.check_to_folder(
+                args.source, args.run, args.choices, lambda t, i, k: progress.update(table=t, number=i, of=k)
+            )
+            r = done.report
+            detail |= {"tables": len(r["tables"]), "rows": sum(t["rows"] for t in r["tables"]), "ready": r["ready"]}
+    except Cancelled:
+        progress.cancelled()
+        return EXIT_CANCELLED
     except (OSError, owndata.NotOurFolder) as e:
-        print(f"mebn-learning: error: {e}", file=sys.stderr)
-        return 3
+        return failed(3, CANNOT_WRITE, e)
     except owndata.DataCheckError as e:
-        print(f"mebn-learning: error: {e}", file=sys.stderr)
-        return 2
-    r = done.report
+        return failed(2, BAD_INPUT, e)
     for p in r["problems"]:
         print(f"{owndata.problem_text(p)} Choice: {p['choice'] or 'to decide'}.")
     if r["ready"]:
@@ -709,6 +727,7 @@ def _check_data(args) -> int:
         f"wrote {args.run} ({len(r['tables'])} tables, {out:,} rows left out)"
         + ("" if r["ready"] else "; not ready to learn")
     )
+    progress.done()
     return 0 if r["ready"] else 2
 
 

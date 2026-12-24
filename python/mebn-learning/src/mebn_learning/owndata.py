@@ -61,6 +61,7 @@ from .relational import (
     Loaded,
     RawDatabase,
     RawTable,
+    Reading,
     Rules,
     _classify,
     _encode_categorical,
@@ -98,6 +99,10 @@ STATED, PROPOSED, USER = "stated", "proposed", "user"  # where a key or a link c
 TABLE_CELLS = 2**20 / 3  # the largest table that the exporter lets UnBBayes build, over the 3 states of a hub's count
 LARGE_POINTS = 20  # a difference of this many percentage points or more, on any state, is large (#3009)
 MERGED_LISTED = 100  # how many of the values in "other" are named, the most frequent first; all are counted
+FIRST_ROWS, FIRST_CELL = (
+    5,
+    60,
+)  # what check.json shows of a table: its first rows, each cell cut to this many characters
 EXAMPLES = 5  # how many different unmatched keys, or spellings of an empty key, a problem names
 
 
@@ -212,7 +217,7 @@ def _names(v) -> bool:
     return isinstance(v, list) and all(isinstance(x, str) for x in v)
 
 
-def _read_folder(src: Path) -> Source:
+def _read_folder(src: Path, reading: Reading | None = None) -> Source:
     spec_path = src / "database.json"
     files = sorted(p.name for p in src.iterdir() if p.is_file() and p.suffix.lower() == ".csv")
     db = RawDatabase(src.resolve().name, {}, [])
@@ -234,7 +239,9 @@ def _read_folder(src: Path) -> Source:
             bad("database.json", _Unreadable(e.strerror or "it can't be opened"))
     elif not files:
         bad(db.name, _Unreadable("there are no CSV files in this folder"))
-    for t, tspec in spec["tables"].items():
+    for number, (t, tspec) in enumerate(spec["tables"].items(), start=1):
+        if reading:
+            reading(t, number, len(spec["tables"]))
         file = file_of.get(t, f"{t}.csv")
         try:
             if why := _name_problem(t):
@@ -281,14 +288,14 @@ def _read_folder(src: Path) -> Source:
     return out
 
 
-def _read_sqlite(path: Path) -> Source:
+def _read_sqlite(path: Path, reading: Reading | None = None) -> Source:
     out = Source(path.stem, RawDatabase(path.stem, {}, []), "sqlite")
 
     def bad(reason: str) -> None:
         out.not_read.append({"file": path.name, "line": None, "reason": reason})
 
     try:
-        db = load_sqlite(path)
+        db = load_sqlite(path, reading)
         db.inputs[path.name] = sha256_file(path)
     except (sqlite3.Error, OSError) as e:
         bad(f"it can't be read as a SQLite database: {e}")
@@ -323,13 +330,14 @@ def _read_sqlite(path: Path) -> Source:
     return out
 
 
-def read_source(source: str | Path) -> Source:
-    """Read a folder of CSV files (with ``database.json`` or without) or a SQLite file; failures are listed, not raised."""
+def read_source(source: str | Path, reading: Reading | None = None) -> Source:
+    """Read a folder of CSV files (with ``database.json`` or without) or a SQLite file; failures are listed, not raised.
+    ``reading`` hears of each table before it is read."""
     p = Path(source)
     if p.is_dir():
-        return _read_folder(p)
+        return _read_folder(p, reading)
     if p.is_file() and p.suffix.lower() in (".sqlite", ".sqlite3", ".db"):
-        return _read_sqlite(p)
+        return _read_sqlite(p, reading)
     reason = (
         "expected a folder of CSV files or a SQLite file (.sqlite, .sqlite3, .db)" if p.exists() else "it isn't there"
     )
@@ -880,10 +888,10 @@ def column_facts(ld: Loaded, db: RawDatabase, chosen: set[tuple[str, str]] = fro
     return found
 
 
-def check_data(source: str | Path, choices: list[dict] | None = None) -> Check:
+def check_data(source: str | Path, choices: list[dict] | None = None, reading: Reading | None = None) -> Check:
     """List every problem in the user's tables, apply the choices (or the defaults) and, if nothing is left to decide,
     give the tables in the learner's data model. Reads the source and writes nothing."""
-    src = read_source(source)
+    src = read_source(source, reading)
     ch = _Checker(src, check_choices(choices or []))
     ch.blocked += [f"{f['file']}{': line ' + str(f['line']) if f['line'] else ''}: {f['reason']}" for f in src.not_read]
     if any(f["file"] == "database.json" for f in src.not_read):
@@ -926,6 +934,46 @@ def _seen(column: str, cells: list) -> dict:
     }
 
 
+def _first(raw: RawTable) -> list[list[str | None]]:
+    """The first rows as they were read, a cell for each column; an empty cell is None, and a long one is cut."""
+
+    def shown(v) -> str | None:
+        if blank(v):
+            return None
+        s = str(v)
+        return s if len(s) <= FIRST_CELL else s[: FIRST_CELL - 1] + "\N{HORIZONTAL ELLIPSIS}"
+
+    return [[shown(raw.data[c][i]) for c in raw.columns] for i in range(min(raw.n, FIRST_ROWS))]
+
+
+def _tried(ch: _Checker, t: str) -> dict:
+    """The key that doesn't tell the rows of a table apart, the user's or the stated one, with how many different ones there are."""
+    asked = ch.asked.get((NO_KEY, t, (), None), {})
+    key = list(asked.get("key") or ch.db.tables[t].primary_key)
+    if t in ch.key or t in ch.no_table or not key or any(c not in ch.db.tables[t].data for c in key):
+        return {}
+    different = {k for k in row_keys(ch.db.tables[t], key) if k is not None}
+    return {"tried": {"key": key, "different_keys": len(different)}}
+
+
+def _parts(ch: _Checker, k: _Link) -> dict:
+    """For each column of a link, how many different values it has and how many of those the other table has in its column."""
+    if k.target is None:
+        return {}
+
+    def values(table: str, c: str) -> set[str]:
+        return {key_part(v) for v in set(ch.db.tables[table].data[c]) if not blank(v)}
+
+    parts = []
+    for c, r in zip(k.fk.columns, k.there, strict=True):
+        there = values(k.fk.references, r)
+        here = {
+            v for v in values(k.fk.table, c) if v in there or not _is_missing(v)
+        }  # NA is empty, unless it is a country
+        parts.append({"column": c, "ref_column": r, "different": len(here), "found": len(here & there)})
+    return {"parts": parts}
+
+
 def ask_limit(states: int) -> int:
     """About how many rows of one parent UnBBayes can still take into one question, when the column read in them has
     ``states`` states: it builds a table with a row for each combination (18 with two states, 12 with three; see
@@ -963,6 +1011,7 @@ def _report(ch: _Checker, links: list[_Link], who: list[dict], loaded: Loaded | 
             "different_keys": len(named),
         }
         row |= {"used": t not in ch.no_table, "columns": [_seen(c, raw.data[c]) for c in raw.columns]}
+        row |= {"first": _first(raw), **_tried(ch, t)}
         if t in ch.no_table:
             row |= {"kept": 0, "left_out": raw.n, "belong_to": {}}
         else:
@@ -993,6 +1042,7 @@ def _report(ch: _Checker, links: list[_Link], who: list[dict], loaded: Loaded | 
                 "match": None if k.target is None else int((k.target >= 0).sum()),
                 "used": k.unused is None,
                 "reason": k.unused,
+                **_parts(ch, k),
                 **_related(ch, k, columns),
             }
             for k in links
@@ -1285,7 +1335,9 @@ def write_check(done: Check, folder: Path) -> None:
     (folder / CHECK_FILE).write_text(json.dumps(done.report, indent=2) + "\n", encoding="utf-8")
 
 
-def check_to_folder(source: str | Path, run: str | Path, choices: str | Path | None = None) -> Check:
+def check_to_folder(
+    source: str | Path, run: str | Path, choices: str | Path | None = None, reading: Reading | None = None
+) -> Check:
     """:func:`check_data`, with the choices of a file, written to the run folder ``run``.
 
     ``run`` is new, empty, or the folder of an earlier check, which is replaced. The choices are read first, so
@@ -1294,6 +1346,6 @@ def check_to_folder(source: str | Path, run: str | Path, choices: str | Path | N
     check_place(src, folder)
     if folder.exists() and (not folder.is_dir() or (any(folder.iterdir()) and not (folder / CHECK_FILE).is_file())):
         raise NotOurFolder(f"{folder.name}: this isn't an empty folder or an earlier check")
-    done = check_data(source, read_choices(choices) if choices else None)
+    done = check_data(source, read_choices(choices) if choices else None, reading)
     write_check(done, folder)
     return done
