@@ -549,7 +549,7 @@ public class MFragNodeShapeTest {
 		return null;
 	}
 
-	/** Nothing in it changes a colour: the new editor would not show it. */
+	/** And the colour, which only the canvas shows. */
 	@Test
 	public void theMenuOfANodeHasWhatTheTreesMenuHas() throws Exception {
 		Node node = mfrag("DangerToSelf_MFrag").getResidentNodeList().get(0);
@@ -562,7 +562,7 @@ public class MFragNodeShapeTest {
 					items.add(item.getName());
 				}
 			}
-			assertEquals(Arrays.asList("menuRename", "menuDelete", null, null), items); // Core's two have no names
+			assertEquals(Arrays.asList("menuRename", "menuColour", "menuDelete", null, null), items); // Core's two have no names
 		});
 	}
 

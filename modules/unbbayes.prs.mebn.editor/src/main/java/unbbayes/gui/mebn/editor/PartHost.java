@@ -1,0 +1,38 @@
+package unbbayes.gui.mebn.editor;
+
+import unbbayes.prs.Node;
+import unbbayes.prs.mebn.ResidentNode;
+
+/** What the pages of the inspector about a node or an MFrag ask of the editor (#2878). */
+interface PartHost extends Appearance.Commands {
+
+	/** Gives an element another name. @return why it can't have it, in words; null if it has it now */
+	String rename(Object element, String name);
+
+	/** Shows a node on the canvas and here, also one of another MFrag. */
+	void show(Node node);
+
+	void openTable(ResidentNode node);
+
+	/** Draws the arc that makes a node a parent of another. */
+	void addParent(Node parent, ResidentNode child);
+
+	/** @return whether a resident node can be an alias of another one, which the options allow */
+	boolean allowsAliases();
+
+	/**
+	 * Changes the model, unless the user takes it back or editing is paused.
+	 *
+	 * @param question what is lost, in words; null to change it without asking
+	 * @param action   the word on the button that says yes to the question
+	 * @param said     what the status line says afterwards
+	 * @return whether it was changed
+	 */
+	boolean edit(String question, String action, Runnable change, String said);
+
+	/** The description was changed while it was being typed; the model has it. */
+	void described();
+
+	/** Puts the page's title, or the element's kind for null, at the top of the inspector. */
+	void nameInspector(String title);
+}

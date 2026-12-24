@@ -135,7 +135,7 @@ public class EditorRealFocusTest {
 		assertFalse(on(() -> editor.getColumns().isPanelOpen()));
 		type(KeyEvent.VK_ENTER);
 		waitFor("Enter goes to the inspector",
-				() -> editor.getColumns().isPanelOpen() && find(editor, "editTable").isFocusOwner());
+				() -> editor.getColumns().isPanelOpen() && find(editor, "nodeName").isFocusOwner());
 		type(KeyEvent.VK_ESCAPE);
 		waitFor("Esc closes it and goes back", () -> !editor.getColumns().isPanelOpen() && from.isFocusOwner());
 	}
@@ -144,5 +144,31 @@ public class EditorRealFocusTest {
 	public void enterAndEscGoToTheInspectorAndBack() throws Exception {
 		thereAndBack(editor.getCanvas());
 		thereAndBack(editor.getModelTree().getTree());
+	}
+
+	/** The pages make their buttons again after every edit, and the way back goes to the link that opened the page (#2878). */
+	@Test
+	public void theFocusStaysWhereItWasOnAPage() throws Exception {
+		on(() -> {
+			editor.getColumns().setPanelOpen(true);
+			return find(editor, "editArguments").requestFocusInWindow();
+		});
+		waitFor("on the link", () -> find(editor, "editArguments").isFocusOwner());
+		type(KeyEvent.VK_SPACE);
+		waitFor("in the page", () -> find(editor, "back").isFocusOwner());
+		Component before = on(() -> find(editor, "removeArgument"));
+		on(() -> before.requestFocusInWindow());
+		waitFor("on Remove", before::isFocusOwner);
+		on(() -> {
+			editor.setConfirm(question -> true);
+			return null;
+		});
+		type(KeyEvent.VK_SPACE);
+		waitFor("on the next one's Remove", () -> find(editor, "removeArgument") != before
+				&& find(editor, "removeArgument").isFocusOwner());
+		on(() -> find(editor, "back").requestFocusInWindow());
+		waitFor("on the way back", () -> find(editor, "back").isFocusOwner());
+		type(KeyEvent.VK_SPACE);
+		waitFor("on the link again", () -> find(editor, "editArguments").isFocusOwner());
 	}
 }

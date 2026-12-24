@@ -213,7 +213,7 @@ public class EditorWindowTest {
 		});
 		on(() -> {
 			assertTrue("it stays open and follows the selection", editor.getColumns().isPanelOpen());
-			assertEquals("DangerToSelf", ((JTextComponent) find(editor, "inspectorName")).getText().replaceAll("\\(.*", ""));
+			assertEquals("DangerToSelf", ((JTextComponent) find(editor, "nodeName")).getText());
 			button("details").doClick();
 			assertFalse(editor.getColumns().isPanelOpen());
 			assertFalse(button("details").isSelected());
@@ -307,7 +307,7 @@ public class EditorWindowTest {
 			assertFalse(editor.getColumns().isPanelOpen());
 			press(editor.getCanvas(), KeyEvent.VK_ENTER);
 			assertTrue(editor.getColumns().isPanelOpen());
-			assertSame("the first thing to use in it", button("editTable"), editor.getFocusAskedFor());
+			assertSame("the first thing to use in it", find(editor, "nodeName"), editor.getFocusAskedFor());
 			editor.getColumns().setPanelOpen(false);
 			press(editor.getModelTree().getTree(), KeyEvent.VK_ENTER);
 			assertTrue("from the tree too", editor.getColumns().isPanelOpen());
