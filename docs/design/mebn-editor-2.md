@@ -356,6 +356,9 @@ plug-in, in a line under the header: *PR-OWL 2 works only in the classic editor.
 | **Side tabs:** MTheory tree, variables, entities, entity instances, findings | **Model, Variables, Entities** (types and instances), **Evidence** |
 | Tree menu: open, delete, add MFrag, resident, input, context | Same menu, on the Model tree |
 | **Canvas:** copy, cut and paste nodes; move them | The same, with the *Edit* menu and its shortcuts. New: **Arrange** |
+| **A node's right-click menu:** align (left, right, top, bottom), distribute (across, down), auto distribute | The same menu, after *Rename* and *Delete*. Nodes that would end up on each other are moved apart |
+| **A node's size:** its handles, *Resize to fit text* | Dropped: a node always fits its text. A size saved in the file is the least a node has |
+| **A node's colour:** *Color Change* | *Waits for Rommel.* Proposed: dropped, because the colour says the kind. A colour saved in the file stays there, and the classic editor still shows it |
 | **Tool strip:** select, MTheory, MFrag, resident, input, context, variable, edge, delete, plug-in types | Tool bar. *MTheory* becomes *Rename* on the tree's root (double-click, F2 or its menu) |
 | **Name bar** above the canvas | Top of the inspector |
 | **Resident node:** arguments, states, table, aliases for other types (polymorphism) | Inspector: *Arguments*, *States*, *Probability table*; aliases in **Arguments › Edit…** |
