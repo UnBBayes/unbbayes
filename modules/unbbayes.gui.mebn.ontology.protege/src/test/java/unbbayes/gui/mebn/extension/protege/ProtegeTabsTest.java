@@ -6,6 +6,7 @@ import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
 
 import java.awt.Component;
 import java.awt.Container;
@@ -38,12 +39,14 @@ import org.semanticweb.owlapi.model.OWLOntology;
 
 import unbbayes.gui.mebn.plugin.EditorContext;
 import unbbayes.gui.mebn.plugin.EditorPanel;
+import unbbayes.gui.mebn.plugin.ontology.ImportRefusedException;
 import unbbayes.gui.mebn.plugin.ontology.ImportedOntology;
 import unbbayes.gui.mebn.plugin.ontology.OwlProperty;
 import unbbayes.io.mebn.owlapi.IOWLAPIStorageImplementorDecorator;
 import unbbayes.io.mebn.protege.Protege41CompatiblePROWL2IO;
 import unbbayes.prs.mebn.Argument;
 import unbbayes.prs.mebn.IRIAwareMultiEntityBayesianNetwork;
+import unbbayes.prs.mebn.MFrag;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
 import unbbayes.prs.mebn.ResidentNode;
 
@@ -165,20 +168,69 @@ public class ProtegeTabsTest {
 		assertFalse(model.hasUnsavedChanges());
 	}
 
-	@Test
-	public void anImportCanBeAddedAndRemoved() throws Exception {
-		ProtegeOntology tabs = ProtegeOntology.of(model);
-		ImportedOntology own = tabs.getOntology();
-		List<String> before = addresses(own);
-		File file = File.createTempFile("other", ".owl");
+	private static File ontology(File folder, String name) throws Exception {
+		File file = new File(folder, name + ".owl");
 		file.deleteOnExit();
 		Files.write(file.toPath(), ("<?xml version=\"1.0\"?><rdf:RDF xmlns:rdf=\"http://www.w3.org/1999/02/22-rdf-syntax-ns#\" "
-				+ "xmlns:owl=\"http://www.w3.org/2002/07/owl#\"><owl:Ontology rdf:about=\"http://example.org/other\"/></rdf:RDF>").getBytes("UTF-8"));
-		tabs.addImport(own, file.toURI());
-		assertTrue(addresses(own).contains("http://example.org/other"));
+				+ "xmlns:owl=\"http://www.w3.org/2002/07/owl#\"><owl:Ontology rdf:about=\"http://example.org/" + name + "\"/></rdf:RDF>")
+				.getBytes("UTF-8"));
+		return file;
+	}
+
+	private static File folder(String name) throws Exception {
+		File folder = Files.createTempDirectory(name).toFile();
+		folder.deleteOnExit();
+		return folder;
+	}
+
+	private static MultiEntityBayesianNetwork savedAndOpened(File file, MultiEntityBayesianNetwork saved) throws Exception {
+		file.deleteOnExit();
+		Protege41CompatiblePROWL2IO.newInstance().saveMebn(file, saved);
+		return Protege41CompatiblePROWL2IO.newInstance().loadMebn(file);
+	}
+
+	/** An import from another folder was saved by its address alone, and then the saved model didn't open. */
+	@Test
+	public void anImportIsThereAgainOrIsRefused() throws Exception {
+		File folder = folder("model");
+		File saved = new File(folder, "Vehicles.owl");
+		MultiEntityBayesianNetwork copy = savedAndOpened(saved, model);
+		ProtegeOntology tabs = ProtegeOntology.of(copy);
+		List<String> before = addresses(tabs.getOntology());
+		File elsewhere = ontology(folder("elsewhere"), "other");
+		try {
+			tabs.addImport(tabs.getOntology(), elsewhere.toURI());
+			fail("it wouldn't be found");
+		} catch (ImportRefusedException e) {
+			assertTrue(e.getMessage(), e.getMessage().contains(folder.getName()));
+		}
+		assertEquals(before, addresses(tabs.getOntology()));
+
+		File beside = ontology(folder, "other");
+		tabs.addImport(tabs.getOntology(), beside.toURI());
+		assertTrue(addresses(tabs.getOntology()).contains("http://example.org/other"));
+		copy = savedAndOpened(saved, copy);
+		ImportedOntology own = ProtegeOntology.of(copy).getOntology();
 		ImportedOntology added = own.getImports().stream().filter(one -> one.getAddress().equals("http://example.org/other")).findFirst().get();
-		tabs.removeImport(own, added);
+		ProtegeOntology.of(copy).removeImport(own, added);
 		assertEquals(before, addresses(own));
+	}
+
+	/** Its link was found by the node's name, which had changed. */
+	@Test
+	public void aRenamedNodeKeepsItsProperty() throws Exception {
+		IRI property = IRI.create("http://example.org/a#b");
+		File file = new File(folder("renamed"), "Vehicles.owl");
+		MultiEntityBayesianNetwork copy = savedAndOpened(file, model);
+		ResidentNode node = copy.getDomainResidentNodes().get(0);
+		String old = node.getName();
+		ProtegeOntology.of(copy).setProperty(node, property.toString());
+		node.setName("Renamed");
+		assertEquals(property.toString(), ProtegeOntology.of(copy).getProperty(node));
+		assertNull("another node with the same name", ProtegeOntology.of(copy).getProperty(new ResidentNode("Renamed", node.getMFrag())));
+		copy = savedAndOpened(file, copy);
+		assertNull(copy.getDomainResidentNode(old));
+		assertEquals(property, IRIAwareMultiEntityBayesianNetwork.getDefineUncertaintyFromMEBN(copy, copy.getDomainResidentNode("Renamed")));
 	}
 
 	private static List<String> addresses(ImportedOntology ontology) {
@@ -225,6 +277,19 @@ public class ProtegeTabsTest {
 		assertTrue(new ProtegeTabs.Entities().isFor(fresh));
 		assertTrue(new ProtegeTabs.OwlProperties().isFor(fresh));
 		assertNotNull(ProtegeOntology.of(fresh).getOntology().getAddress());
+
+		// it isn't of the class that keeps the links, which were lost
+		MFrag mfrag = new MFrag("Things_MFrag", fresh);
+		fresh.addDomainMFrag(mfrag);
+		ResidentNode node = new ResidentNode("Thing", mfrag);
+		mfrag.addResidentNode(node);
+		fresh.startTrackingChanges();
+		assertFalse(fresh.hasUnsavedChanges());
+		ProtegeOntology.of(fresh).setProperty(node, "http://example.org/a#b");
+		assertTrue("only a link", fresh.hasUnsavedChanges());
+		MultiEntityBayesianNetwork again = savedAndOpened(file, fresh);
+		assertEquals("http://example.org/a#b", ProtegeOntology.of(again).getProperty(again.getDomainResidentNode("Thing")));
+
 		EditorContext context = (EditorContext) Proxy.newProxyInstance(getClass().getClassLoader(), new Class<?>[] {EditorContext.class},
 				(proxy, method, arguments) -> method.getName().equals("getModel") ? fresh : null);
 		SwingUtilities.invokeAndWait(() -> assertTrue(new ProtegeTabs.Entities().create(context).getComponentCount() > 0));
