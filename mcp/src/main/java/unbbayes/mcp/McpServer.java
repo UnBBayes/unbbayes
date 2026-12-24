@@ -107,6 +107,8 @@ public class McpServer {
 
 	private final ToolBackend tools;
 	private final ServerConfig config;
+	/** The record of tool calls, or null: none is kept (#1981). */
+	private CallLog callLog;
 
 	/**
 	 * @param tools  the tool backend: {@link McpTools} for stdio and HTTP, or another one, such as
@@ -116,6 +118,24 @@ public class McpServer {
 	public McpServer(ToolBackend tools, ServerConfig config) {
 		this.tools = tools;
 		this.config = config;
+	}
+
+	/**
+	 * Records every tool call in {@code log}. Only {@link McpMain} turns it on, from the user's options: a server that
+	 * embeds this class, such as the web server, keeps no record.
+	 *
+	 * @param log the log, or null for none
+	 * @return this server
+	 */
+	McpServer withCallLog(CallLog log) {
+		this.callLog = log;
+		return this;
+	}
+
+	private void log(String tool, JSONObject arguments, String error, long startNanos) {
+		if (callLog != null) {
+			callLog.add(tool, arguments, error, (System.nanoTime() - startNanos) / 1_000_000L);
+		}
 	}
 
 	/** Reads messages until the input ends, writing each response on its own line. */
@@ -324,16 +344,22 @@ public class McpServer {
 			return error(id, INVALID_PARAMS, "tools/call needs params.name");
 		}
 		String name = params.getString("name");
+		long start = System.nanoTime();
 		if (!tools.has(name)) {
+			log(name, null, "unknown_tool", start);
 			return error(id, INVALID_PARAMS, "unknown tool: " + name);
 		}
 		Object arguments = params.opt("arguments");
 		if (arguments != null && arguments != JSONObject.NULL && !(arguments instanceof JSONObject)) {
+			log(name, null, "invalid_arguments", start);
 			return error(id, INVALID_PARAMS, "params.arguments must be an object");
 		}
+		JSONObject given = arguments instanceof JSONObject ? (JSONObject) arguments : null;
 		// the action layer never throws: failures come back as {"ok": false, "error": {...}}
-		JSONObject structured = tools.call(name, arguments instanceof JSONObject ? (JSONObject) arguments : null);
+		JSONObject structured = tools.call(name, given);
 		boolean ok = structured.optBoolean("ok", false);
+		JSONObject failure = ok ? null : structured.optJSONObject("error");
+		log(name, given, ok ? null : failure == null ? "error" : failure.optString("code", "error"), start);
 		JSONObject result = new JSONObject()
 				.put("content", new JSONArray().put(text(structured.toString())))
 				.put("structuredContent", structured)
@@ -344,9 +370,8 @@ public class McpServer {
 			serverInfoMeta(result);
 		}
 		if (!ok) {
-			JSONObject error = structured.optJSONObject("error");
-			System.err.println("unbbayes-mcp: " + name + ": " + (error == null ? structured : error.optString("code")
-					+ ": " + error.optString("message")));
+			System.err.println("unbbayes-mcp: " + name + ": " + (failure == null ? structured : failure.optString("code")
+					+ ": " + failure.optString("message")));
 		}
 		return result(id, result);
 	}

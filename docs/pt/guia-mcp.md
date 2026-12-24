@@ -155,10 +155,25 @@ Exemplo: depois de `add_node` e `add_edge`, `undo` responde "Undid Add Arc." e, 
 |---|---|---|
 | **Pasta de redes** | Settings → Extensions → UnBBayes → *Networks folder*. Padrão `~/Documents/UnBBayes`, criada na primeira vez | `--root PASTA` (repita para várias). A pasta precisa existir, a menos que você acrescente `--create-roots` |
 | **Somente leitura** | a chave *Read-only*, no mesmo lugar | `--read-only` |
+| **Registro de chamadas** (a partir do MCP 1.4.0) | *Call log file*, no mesmo lugar. Vazio, o padrão, não registra nada | `--call-log ARQUIVO`, ou a variável `UNBBAYES_MCP_CALL_LOG` |
 | **Modo HTTP** | não serve para a extensão | `--http PORTA` serve HTTP em fluxo (Streamable HTTP) para o ChatGPT, o claude.ai e outros clientes remotos; é preciso um token (`UNBBAYES_MCP_TOKEN` ou `--token`), e o servidor escuta só neste computador, a menos que você dê `--host`. Veja a [página em inglês](../developer/mcp-server.md#5-over-http-chatgpt-claudeai-and-other-remote-clients) |
 
 **Somente leitura** oferece apenas as ferramentas que não mudam rede nenhuma e não gravam arquivo: abrir,
 descrever, consultar e semelhantes. Use quando o assistente nunca deve editar nem salvar.
+
+O **registro de chamadas** anota as ferramentas que o assistente chamou, por exemplo para conferir se uma resposta veio do
+UnBBayes. Ele fica desligado até você indicar um arquivo. Cada chamada acrescenta uma linha, e o que já está no arquivo fica:
+
+```json
+{"time":"2026-12-24T16:20:05.123Z","tool":"query","status":"ok","ms":12,"args":["evidence","targets"]}
+```
+
+- **As respostas nunca entram.** A linha tem a hora (UTC), a ferramenta, *ok* ou *error* (erro), quantos milissegundos levou e
+  os nomes dos argumentos. Depois de um erro, `error` traz o código dele.
+- **Os valores dos argumentos ficam de fora,** porque podem ter nomes e números privados. Para incluí-los, inicie o servidor
+  com `--call-log-args`. A extensão não oferece isso.
+- **Dê o caminho completo,** ou um que comece com `~/`. A pasta precisa existir. Se não for possível gravar o arquivo, o
+  servidor avisa no próprio log e funciona sem ele.
 
 O servidor lê e grava só dentro da pasta de redes e não segue link simbólico que saia dela. A extensão também traz
 algumas redes de exemplo, só para leitura, que abrem **pelo nome**: `asia.net`, `alarm.net`, `car_buyer.net`,
