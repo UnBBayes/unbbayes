@@ -9,6 +9,9 @@
 	<body>
 	
 		<release version="4.52.0" date="unreleased" description="Changes after 4.51.1. Issues refer to https://github.com/UnBBayes/unbbayes/issues">
+			<action dev="Rommel Carvalho" type="fix" issue="531">
+				Plug-in Junction Tree LPE 2.0.6: with it installed, File &gt; Open asked which of two readers to use for every .net file. It now asks only for a file that has a value tree. (531)
+			</action>
 			<action dev="Rommel Carvalho" type="add" issue="2960">
 				Plug-in MEBN 1.24.0: a program can stop a query of the default algorithm. ModelController.query and MEBNQueryService.generateSSBN take a signal that is asked between the steps, while the structure is built and while a table is filled; a stop throws QueryCancelledException, and the same query can be asked again. ModelController.isQueryCancellable says whether the chosen algorithm can stop. No window uses it yet. (2960)
 			</action>
