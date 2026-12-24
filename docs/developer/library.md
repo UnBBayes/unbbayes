@@ -122,6 +122,11 @@ re-runs. The same call from a shell prints the JSON
 the class comment). Two fresh JVMs give byte-identical output on the two examples (a test checks it). PR-OWL 2 files are not
 covered yet (step 2 of [#358](https://github.com/UnBBayes/unbbayes/issues/358)).
 
+From MEBN 1.24.0 `Result.getWarnings()`, and `warnings` in the JSON (only if there are any), say what may make an answer wrong
+although it was computed. One such warning names a table that uses a variable its MFrag doesn't have (#3472): the table
+compiles, but evidence it should read counts for nothing. Code that generates the network itself finds the same warnings in
+`SSBN.getWarningList()`.
+
 ### More about the API
 
 | To... | Use |

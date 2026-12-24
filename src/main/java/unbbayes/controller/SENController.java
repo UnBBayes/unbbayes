@@ -200,8 +200,8 @@ public class SENController {
 	 */
 	public void initialize() {
 		try {
-			clearNoAnswerStatus();
 			this.getInferenceAlgorithm().reset();
+			showFindings(false);
 			//by young2 (true:update, false:complie)
 			screen.getEvidenceTree().updateTree(true);
 		} catch (Exception e) {
@@ -235,13 +235,32 @@ public class SENController {
 		}
 	}
 	
+	/** The text that {@link #showFindings} put in the status line, or null */
+	private String impossibleOptionsStatus;
+
 	private static String bnText(String key) {
 		return ResourceController.newInstance().getBundle(BnResources.class.getName()).getString(key);
 	}
 
-	/** Takes back the status text that says that the numbers shown don't include the findings (#2923). */
-	private void clearNoAnswerStatus() {
-		if (bnText("statusWithoutFindings").equals(screen.getStatus().getText())) {
+	/**
+	 * Call it after a propagation or a reset, before the evidence tree is updated. The tree and the status line then say which
+	 * options have no expected utility, because the findings are impossible under them (#3490).
+	 *
+	 * @param shown true if the numbers of the network include its findings; false after a reset or if there is no answer
+	 */
+	public void showFindings(boolean shown) {
+		clearFindingsStatus();
+		screen.getEvidenceTree().setFindingsShown(shown);
+		impossibleOptionsStatus = screen.getEvidenceTree().getImpossibleOptionsText();
+		if (impossibleOptionsStatus != null) {
+			screen.setStatus(impossibleOptionsStatus);
+		}
+	}
+
+	/** Takes back the status texts about the findings: no answer (#2923), or impossible options (#3490). */
+	private void clearFindingsStatus() {
+		String status = screen.getStatus().getText();
+		if (bnText("statusWithoutFindings").equals(status) || impossibleOptionsStatus != null && impossibleOptionsStatus.equals(status)) {
 			screen.setStatus(JunctionTreeAlgorithm.getResource().getString("statusReady"));
 		}
 	}
@@ -291,11 +310,13 @@ public class SENController {
 //				((TreeVariable)singleEntityNetwork.getNode(name)).addLikeliHood(likelihood);
 //			}
 //			// Finally propage evidence
-			clearNoAnswerStatus();
+			clearFindingsStatus();
 			this.getInferenceAlgorithm().propagate();
 			JunctionTreeAlgorithm.checkEvidence(this.getInferenceAlgorithm());
+			showFindings(true);
 		} catch (Exception e) {
 			Debug.println(getClass(), "Error when propagating", e);
+			showFindings(false);
 			String message = e.getMessage();
 			if (e instanceof ImpossibleEvidenceException) {
 				// the bars show numbers, but not the ones for these findings (#2923)

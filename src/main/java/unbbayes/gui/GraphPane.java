@@ -91,6 +91,7 @@ import unbbayes.prs.bn.ProbabilisticNode;
 import unbbayes.prs.bn.NodeGroupSnapshot;
 import unbbayes.prs.bn.SelectionSnapshot;
 import unbbayes.gui.undo.NodeBoundsEdit;
+import unbbayes.prs.undo.ArcTurnEdit;
 import unbbayes.prs.undo.NodeEdit;
 import unbbayes.prs.undo.NodeGroupEdit;
 import unbbayes.prs.bn.SingleEntityNetwork;
@@ -2129,6 +2130,79 @@ public class GraphPane extends UCanvas {
 			undoManager.addEdit(new NodeGroupEdit(snapshot, (Network) graph, false,
 					resource.getString("addArcEdit"), afterUndoOrRedo, childBefore));
 		}
+	}
+
+	/** An arc is turned only where the network can be edited, as with every other change of its structure. */
+	@Override
+	public boolean isArcTurnEnabled() {
+		return isStructureEditable();
+	}
+
+	/**
+	 * Turns an arc as one undo step, with the tables of both nodes (issue #3483). An arc that can't be turned stays, and the
+	 * user reads why. A canvas whose graph isn't a {@link Network} with this arc can't record the step and turns it as before.
+	 */
+	@Override
+	public void turnArc(Edge edge) {
+		if (!isStructureEditable()) {
+			return;
+		}
+		Graph graph = controller == null ? null : controller.getGraph();
+		if (!(graph instanceof Network) || !containsSameEdge(graph.getEdges(), edge)) {
+			super.turnArc(edge);
+			return;
+		}
+		ArcTurnEdit.Refusal refusal = ArcTurnEdit.refusal((Network) graph, edge);
+		ArcTurnEdit edit = null;
+		if (refusal == null) {
+			try {
+				edit = ArcTurnEdit.turn((Network) graph, edge, resource.getString("invertArcEdit"), afterUndoOrRedo);
+			} catch (IllegalArgumentException e) {
+				Debug.println(GraphPane.class, "A node refused its new parent", e); // a rule of a plug-in's node
+				refusal = ArcTurnEdit.Refusal.PARENT_NOT_ALLOWED;
+			}
+		}
+		if (refusal != null) {
+			if (arcRefusalHandler != null) {
+				arcRefusalHandler.accept(java.text.MessageFormat.format(resource.getString(messageKey(refusal)),
+						edge.getOriginNode().getName(), edge.getDestinationNode().getName()));
+			}
+			return;
+		}
+		undoManager.addEdit(edit);
+		afterUndoOrRedo.run();
+	}
+
+	private static String messageKey(ArcTurnEdit.Refusal refusal) {
+		switch (refusal) {
+		case CYCLE:
+			return "invertArcCycle";
+		case ARC_EXISTS:
+			return "invertArcExists";
+		default:
+			return "invertArcParent";
+		}
+	}
+
+	/** Shows why an arc wasn't turned, by default in a dialog. */
+	private java.util.function.Consumer<String> arcRefusalHandler = new java.util.function.Consumer<String>() {
+		public void accept(final String message) {
+			if (GraphicsEnvironment.isHeadless()) {
+				return;
+			}
+			// later, so the menu of the arc closes before the dialog appears
+			SwingUtilities.invokeLater(new Runnable() {
+				public void run() {
+					JOptionPane.showMessageDialog(GraphPane.this, message, resource.getString("invertArcEdit"),
+							JOptionPane.INFORMATION_MESSAGE);
+				}
+			});
+		}
+	};
+
+	/** Replaces what happens when {@link #turnArc} refuses; null ignores it. */
+	public void setArcRefusalHandler(java.util.function.Consumer<String> handler) {
+		this.arcRefusalHandler = handler;
 	}
 
 	/** True if {@code edges} holds this very edge object ({@link Edge#equals} compares ends). */

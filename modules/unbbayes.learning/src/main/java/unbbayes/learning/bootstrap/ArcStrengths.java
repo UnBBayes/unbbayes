@@ -8,6 +8,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 
+import unbbayes.learning.StructureConstraints;
 import unbbayes.learning.bench.Dag;
 
 /**
@@ -191,6 +192,23 @@ public final class ArcStrengths {
 	 *         {@link unbbayes.learning.bench.StructureMetrics#extend(Dag)} to orient them.
 	 */
 	public Dag averagedNetwork(double threshold, double directionThreshold) {
+		return averagedNetwork(threshold, directionThreshold, new StructureConstraints());
+	}
+
+	/**
+	 * Builds the averaged network of {@link #averagedNetwork(double)} with what is already known (#3131).
+	 * The connections whose direction the facts fix go in first, in that direction: the required arcs, then
+	 * the others from the strongest down. The rest can't turn them. One of them that would close a cycle is
+	 * left out, because its other direction is forbidden.
+	 *
+	 * @param knowledge facts that every counted network obeys, and whose required arcs make no cycle.
+	 * @return the averaged graph; an undirected edge is two opposite arcs, and both are allowed.
+	 */
+	public Dag averagedNetwork(double threshold, StructureConstraints knowledge) {
+		return averagedNetwork(threshold, 0.5, knowledge);
+	}
+
+	private Dag averagedNetwork(double threshold, double directionThreshold, final StructureConstraints knowledge) {
 		if (!(directionThreshold >= 0.5 && directionThreshold < 1)) {
 			throw new IllegalArgumentException("the direction threshold must be in [0.5, 1), not " + directionThreshold);
 		}
@@ -201,9 +219,19 @@ public final class ArcStrengths {
 		Dag ret = new Dag(names);
 		Dag directed = new Dag(names);
 		List<int[]> arcs = new ArrayList<int[]>();
+		final List<int[]> fixed = new ArrayList<int[]>();
 		for (int a = 0; a < n; a++) {
 			for (int b = a + 1; b < n; b++) {
+				if (knowledge.isRequired(names[a], names[b]) || knowledge.isRequired(names[b], names[a])) {
+					fixed.add(knowledge.isRequired(names[a], names[b]) ? new int[] { a, b } : new int[] { b, a });
+					continue;
+				}
 				if (getStrength(a, b) <= threshold) {
+					continue;
+				}
+				boolean forward = knowledge.isAllowed(names[a], names[b]);
+				if (!forward || !knowledge.isAllowed(names[b], names[a])) {
+					fixed.add(forward ? new int[] { a, b } : new int[] { b, a });
 					continue;
 				}
 				double d = getDirection(a, b);
@@ -216,7 +244,7 @@ public final class ArcStrengths {
 				}
 			}
 		}
-		Collections.sort(arcs, new Comparator<int[]>() {
+		Comparator<int[]> strongestFirst = new Comparator<int[]>() {
 			@Override
 			public int compare(int[] x, int[] y) {
 				int c = Double.compare(getStrength(y[0], y[1]), getStrength(x[0], x[1]));
@@ -228,7 +256,17 @@ public final class ArcStrengths {
 				}
 				return c == 0 ? names[x[1]].compareTo(names[y[1]]) : c;
 			}
-		});
+		};
+		Collections.sort(arcs, strongestFirst);
+		Collections.sort(fixed, strongestFirst);
+		for (boolean required : new boolean[] { true, false }) {
+			for (int[] arc : fixed) {
+				if (knowledge.isRequired(names[arc[0]], names[arc[1]]) == required && !reaches(directed, arc[1], arc[0])) {
+					directed.addArc(arc[0], arc[1]);
+					ret.addArc(arc[0], arc[1]);
+				}
+			}
+		}
 		for (int[] arc : arcs) {
 			if (reaches(directed, arc[1], arc[0])) {
 				ret.addEdge(arc[0], arc[1]);

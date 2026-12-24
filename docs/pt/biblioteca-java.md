@@ -163,6 +163,11 @@ Os detalhes estão no
 [guia da biblioteca](../developer/library.md#query-a-mebn-ubf-without-a-window) (em inglês). Arquivos PR-OWL 2 ainda
 não são lidos ([#358](https://github.com/UnBBayes/unbbayes/issues/358)).
 
+A partir do MEBN 1.24.0, `Result.getWarnings()`, e `warnings` no JSON (só se houver algum aviso), dizem o que pode deixar uma
+resposta errada mesmo que ela tenha sido calculada. Um desses avisos aponta uma tabela que usa uma variável que a MFrag dela
+não tem (#3472): a tabela compila, mas as evidências que ela deveria ler não contam. O código que gera a rede por conta
+própria encontra os mesmos avisos em `SSBN.getWarningList()`.
+
 ## A partir do Python e de chats com IA
 
 - **Python:** o pacote `unbbayes` é um cliente leve do servidor web do UnBBayes no seu computador; todo número vem do

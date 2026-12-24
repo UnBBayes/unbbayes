@@ -34,8 +34,8 @@ import unbbayes.prs.bn.LearningNode;
  * The steps, in the order the window takes them:
  * <ol>
  * <li>{@link #parse(String, String, String)} reads and checks the options as typed;</li>
- * <li>{@link #dataset(List, int[][], int[], long, boolean)} makes the data, a compacted row repeated
- * as many times as its count;</li>
+ * <li>{@link #countedDataset(List, int[][], int[], long, boolean)} makes the data, each compacted row
+ * with its count;</li>
  * <li>{@link #baseLearner(String[], List)} takes the variables' options (maximum parents, arcs set
  * with Relations) on the window's thread;</li>
  * <li>{@link #learn(StructureLearner, Dataset, CancelFlag, BootstrapArcStrength.Progress)} runs the
@@ -186,6 +186,39 @@ public class BootstrapStructureRunner {
 	}
 
 	/**
+	 * Makes the data set of {@link #dataset}, but a compacted row keeps its count
+	 * ({@link Dataset#getCounts()}) instead of being written out, so a large count takes no memory (#3131).
+	 * The same seed gives the same resamples for both, up to ten million cases.
+	 *
+	 * @param variables  the variables, in the window's order; {@code getPos()} is each one's column.
+	 * @param matrix     the state indexes, one row per (distinct) case; may have more rows than cases.
+	 * @param vector     how many times each row occurs, used only if {@code compacted}.
+	 * @param caseNumber the number of rows read; the rows after it are ignored.
+	 * @param compacted  whether the rows carry a count.
+	 * @return the cases, with their counts if {@code compacted}.
+	 * @throws IllegalArgumentException if a value is missing, or the counts add up to more than
+	 *                                  {@link Integer#MAX_VALUE}. The message is the window's, in the
+	 *                                  interface's language.
+	 */
+	public static Dataset countedDataset(List<? extends Node> variables, int[][] matrix, int[] vector,
+			long caseNumber, boolean compacted) {
+		Dataset rows = dataset(variables, matrix, null, caseNumber, false);
+		if (!compacted || vector == null) {
+			return rows;
+		}
+		String[][] states = new String[rows.getVariableCount()][];
+		for (int i = 0; i < states.length; i++) {
+			states[i] = rows.getStates(i);
+		}
+		Dataset data = new Dataset(rows.getNames(), states, rows.getRows(), Arrays.copyOf(vector, rows.size()));
+		if (data.getCaseCount() > Integer.MAX_VALUE) {
+			throw new IllegalArgumentException(MessageFormat.format(LearningWindows.text("bootstrapCaseLimitError"),
+					data.getCaseCount(), Integer.MAX_VALUE));
+		}
+		return data;
+	}
+
+	/**
 	 * Makes the learner run on each resample: the window's search, as {@link AlgorithmController} runs
 	 * it, with the variables' options taken now. Call it on the window's thread, before the run.
 	 *
@@ -203,7 +236,7 @@ public class BootstrapStructureRunner {
 	 * {@code resamples} times one run of the base learner.
 	 *
 	 * @param base     the learner, from {@link #baseLearner(String[], List)}.
-	 * @param data     the data, from {@link #dataset(List, int[][], int[], long, boolean)}.
+	 * @param data     the data, from {@link #countedDataset(List, int[][], int[], long, boolean)}.
 	 * @param cancel   stops the run when set; null for none. Interrupting the thread stops it too.
 	 * @param progress told after each resample; null for nobody.
 	 * @return the averaged network; an undirected edge is two opposite arcs, as in {@link Dag}.

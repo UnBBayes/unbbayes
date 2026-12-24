@@ -1,11 +1,16 @@
 package unbbayes.prs.bn.numeric;
 
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.IdentityHashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import unbbayes.prs.Edge;
 import unbbayes.prs.INode;
 import unbbayes.prs.Node;
+import unbbayes.prs.bn.Clique;
 import unbbayes.prs.bn.IRandomVariable;
 import unbbayes.prs.bn.ImpossibleEvidenceException;
 import unbbayes.prs.bn.JunctionTree;
@@ -34,14 +39,18 @@ public final class NumericEvidence {
 
 	private final Map<Node, NumericFinding> findings;
 	private final Map<Node, Node> copies = new IdentityHashMap<Node, Node>();
+	private final ProbabilisticNetwork network;
 	private final ProbabilisticNetwork copy;
 	private final NumericTables tables;
+	/** the nodes of the copy with a soft finding that was propagated */
+	private final Set<Node> soft = Collections.newSetFromMap(new IdentityHashMap<Node, Boolean>());
 
 	private NumericEvidence(ProbabilisticNetwork network, Map<ProbabilisticNode, NumericFinding> findings) {
 		this.findings = new IdentityHashMap<Node, NumericFinding>(findings);
 		for (Map.Entry<ProbabilisticNode, NumericFinding> each : findings.entrySet()) {
 			check(network, each.getKey(), each.getValue());
 		}
+		this.network = network;
 		this.copy = copy(network);
 		Map<Node, NumericFinding> onCopy = new IdentityHashMap<Node, NumericFinding>();
 		findings.forEach((node, finding) -> onCopy.put(copies.get(node), finding));
@@ -178,6 +187,7 @@ public final class NumericEvidence {
 	 *             open decision, it is enough that they are so under one of its options: its expected utility would read 0
 	 */
 	public void check(JunctionTreeAlgorithm algorithm) {
+		rememberSoftFindings();
 		JunctionTreeAlgorithm.checkEvidence(algorithm);
 		if (OptionWeights.areLost(copy, tables.getLogTables())) {
 			throw new ImpossibleEvidenceException("These findings are too improbable to compute expected utilities with, at least under one"
@@ -208,6 +218,103 @@ public final class NumericEvidence {
 			beliefs[present[i]] += variable.getMarginalAt(i);
 		}
 		return beliefs;
+	}
+
+	/**
+	 * Call it after {@link #check}. Not for a node that isn't a number.
+	 * @param node a node of the network that this was made from
+	 * @return what is believed about the number, also inside its bins
+	 * @throws NumericModelException if there is no junction tree, and so no beliefs about a node together with its parents
+	 */
+	public NumericSummary summary(ProbabilisticNode node) {
+		Node twin = copies.get(node);
+		if (twin == null || node.getNumericPart() == null || !node.getNumericPart().isNumeric()) {
+			throw new NumericModelException(node.getName() + ": it isn't a number of this network.");
+		}
+		NumericFinding finding = findings.get(node);
+		if (finding != null && finding.isValue()) {
+			return new NumericSummary(finding.getLow());
+		}
+		return new NumericSummary(tables.edgesOf(twin), tables.rowsOf(twin), jointBeliefs(twin),
+				AnswerPrecision.isValueUsedByEvidence(node, known()), precision(node));
+	}
+
+	/**
+	 * Call it when all findings are entered; it says the same before and after the propagation.
+	 * @param query a node of the network that this was made from
+	 * @return whether its probabilities, and what {@link #summary} says, are exact
+	 */
+	public AnswerPrecision precision(Node query) {
+		return AnswerPrecision.of(network, query, known());
+	}
+
+	private AnswerPrecision.Known known() {
+		rememberSoftFindings();
+		return new AnswerPrecision.Known(findings, copies, soft);
+	}
+
+	/**
+	 * The propagation takes a soft finding out of its node, and gives the node an observed child instead, which isn't in the network
+	 * that this was made from. The child can be removed again, but this is for one calculation, so the finding still counts.
+	 */
+	private void rememberSoftFindings() {
+		Set<Node> own = Collections.newSetFromMap(new IdentityHashMap<Node, Boolean>());
+		own.addAll(copies.values());
+		for (Node node : copy.getNodes()) {
+			if (!own.contains(node)) {
+				for (INode parent : node.getParentNodes()) {
+					soft.add((Node) parent);
+				}
+			}
+		}
+	}
+
+	/** @return the belief in each cell of the node's table: the state of the node and of all its parents together */
+	private double[] jointBeliefs(Node twin) {
+		PotentialTable family = table(twin);
+		List<INode> variables = new ArrayList<INode>();
+		int[] familyStrides = new int[family.getVariablesSize()];
+		int size = 1;
+		for (int i = 0; i < familyStrides.length; i++) {
+			variables.add(family.getVariableAt(i));
+			familyStrides[i] = size;
+			size *= family.getVariableAt(i).getStatesSize();
+		}
+		Clique smallest = null;
+		if (copy.getJunctionTree() != null) {
+			for (Clique clique : copy.getJunctionTree().getCliques()) {
+				if (clique.getNodes().containsAll(variables) && (smallest == null
+						|| clique.getProbabilityFunction().tableSize() < smallest.getProbabilityFunction().tableSize())) {
+					smallest = clique;
+				}
+			}
+		}
+		if (smallest == null) {
+			throw new NumericModelException(twin.getName() + ": this way to calculate gives only the probability of each bin.");
+		}
+		PotentialTable cells = smallest.getProbabilityFunction();
+		int[] sizes = new int[cells.getVariablesSize()];
+		int[] strides = new int[sizes.length];
+		for (int i = 0; i < sizes.length; i++) {
+			sizes[i] = cells.getVariableAt(i).getStatesSize();
+			int at = variables.indexOf(cells.getVariableAt(i));
+			strides[i] = at < 0 ? 0 : familyStrides[at];
+		}
+		double[] result = new double[size];
+		int[] state = new int[sizes.length];
+		int to = 0;
+		for (int from = 0; from < cells.tableSize(); from++) {
+			result[to] += cells.getValue(from);
+			for (int i = 0; i < sizes.length; i++) {
+				to += strides[i];
+				if (++state[i] < sizes[i]) {
+					break;
+				}
+				to -= strides[i] * sizes[i];
+				state[i] = 0;
+			}
+		}
+		return result;
 	}
 
 	/**

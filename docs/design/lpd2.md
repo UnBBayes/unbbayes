@@ -212,7 +212,28 @@ engine tracks the **total weight** left after scaling:
 **The stored tables are never touched.** The scaled densities, and the children's rows at `x0`, belong to the query.
 Clearing the evidence gives the original tables back, and a file saved while evidence is set holds the original tables.
 
-**Means, standard deviations and percentiles** carry their own label. It is **approximate** in the first release.
+### Averages, percentiles and chances
+
+Whatever was observed below a number, an exact answer depends on it only through its bin. So inside a bin, each combination of the
+parents keeps the shape of its own distribution. `NumericSummary` calculates with those shapes, and its answers are the model's own:
+
+- **An average** has the label of the answer.
+- **A chance** such as *115 or more* has it too, also when 115 isn't an edge.
+- **A percentile** has it too, if it is **firm**: calculated at *p* − 0.000001 and at *p* + 0.000001, it moves by at most 1 % of the
+  distance between the two ends of *9 of 10*. For whole numbers, it must be the same number. Otherwise it is **approximate**, and
+  the reason is its own: hardly any value is probable there. More bins don't help. Each end has its own label.
+- **With a possible row that is `bins { … }`,** there is no average and no percentile, so there is no label. At the edges, a chance
+  keeps the label of the answer.
+- **A standard deviation** is approximate until it is calculated in the same way. An observed number has none.
+- **A distribution without an average,** such as some `student_t` later, has *no average*, never a number.
+
+**Why an end can move.** The tables are floats, so 0.05 isn't exactly 0.05. Between two separate groups, that is enough. With 95 %
+normal(60, 5) and 5 % normal(130, 5), the upper end of *9 of 10* is 96. With a millionth less or more, it is 83.7 or 109.5. With 4 %
+in the second group, it is 71.6 and firm.
+
+The Research lead wrote this rule ([#2803](https://github.com/UnBBayes/unbbayes/issues/2803#issuecomment-8031826808)). In 12,000
+random networks, each calculated with 3 and with 40 bins, the *exact* chances agreed within 0.0000002, the averages
+within 0.000004 and the firm ends within 0.00004, on numbers from about −10 to 60.
 
 ### Range evidence
 

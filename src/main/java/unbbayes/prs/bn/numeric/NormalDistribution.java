@@ -93,6 +93,14 @@ final class NormalDistribution implements NumericDistribution {
 	}
 
 	@Override
+	public double meanBetween(double from, double to) {
+		Families.checkLimits(this, from, to);
+		double a = Math.max(zLow, (from - mean) / sd);
+		double b = Math.min(zHigh, (to - mean) / sd);
+		return Math.min(high, Math.max(low, mean + sd * StandardNormal.meanBetween(a, b)));
+	}
+
+	@Override
 	public NumericDistribution truncate(double from, double to) {
 		Families.checkLimits(this, from, to);
 		return new NormalDistribution(mean, sd, Math.max(low, from), Math.min(high, to));

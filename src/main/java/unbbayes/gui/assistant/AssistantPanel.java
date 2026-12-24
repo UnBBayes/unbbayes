@@ -1859,7 +1859,8 @@ public class AssistantPanel extends JPanel {
 		for (int i = 0; i < posteriors.length(); i++) {
 			JSONObject p = posteriors.getJSONObject(i);
 			if (!shown.getEvidence().has(p.optString("node")) && p.optJSONArray("probabilities") != null
-					&& p.getJSONArray("probabilities").length() > 0 && p.optJSONArray("states") != null) {
+					&& p.getJSONArray("probabilities").length() > 0 && !p.getJSONArray("probabilities").isNull(0) // an impossible option (#3490)
+					&& p.optJSONArray("states") != null) {
 				rows.add(p);
 			}
 		}

@@ -46,6 +46,7 @@ test('only the browser that made a network renames it, and it can undo that', as
   await expect(renameButton(visitor)).toHaveCount(0);
   await visitor.keyboard.press('F2');
   await expect(visitor.getByRole('textbox', { name: 'Network name' })).toHaveCount(0);
+  await expect(visitor.getByRole('contentinfo')).toContainText('0 nodes'); // until then a double-click does nothing
   await visitor.locator('.react-flow__pane').dblclick({ position: { x: 300, y: 300 } });
   await expect(page.locator('.react-flow__node')).toHaveCount(1);
   await other.close();
@@ -179,6 +180,7 @@ test('a network from before accounts keeps its link unless its maker ticks it (#
   const other = await browser.newContext();
   const visitor = await other.newPage();
   await visitor.goto(`/?network=${id}`);
+  await expect(visitor.getByRole('contentinfo')).toContainText('0 nodes'); // until then a double-click does nothing
   await visitor.locator('.react-flow__pane').dblclick({ position: { x: 300, y: 300 } });
   await expect(page.locator('.react-flow__node')).toHaveCount(1);
 

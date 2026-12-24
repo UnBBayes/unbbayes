@@ -34,7 +34,7 @@ cookies:
 storage:
   - key: unbbayes.recent
     kind: local
-    purpose: the start page's "Your recent networks (this browser)" list
+    purpose: the start page's "Your recent networks (this browser)" list. While somebody is signed in it has none of their own networks nor those they joined; a private network that a link opened is noted with their account's id, and leaves the list when that sign-in ends (#1349)
   - key: "unbbayes.owner.*"
     kind: local
     purpose: the edit token for each network this browser created (ownership)

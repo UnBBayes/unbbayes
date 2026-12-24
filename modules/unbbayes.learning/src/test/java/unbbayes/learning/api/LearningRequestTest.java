@@ -140,6 +140,25 @@ public class LearningRequestTest {
 	}
 
 	@Test
+	public void factsThatMakeACircleTogether() {
+		assertProblems(LearningRequest.of(ABC)
+				.knowledge(new StructureConstraints().require("a", "b").require("b", "c").comesBefore("c", "a")),
+				"CIRCLE_WITH_ORDER[b, c, a]!");
+		assertProblems(LearningRequest.of(ABC)
+				.knowledge(new StructureConstraints().comesBefore("a", "b").comesBefore("b", "a")), "CIRCLE_WITH_ORDER[b, a]!");
+		// an arc that can't be there says nothing about a longer way
+		assertProblems(LearningRequest.of(ABC)
+				.knowledge(new StructureConstraints().require("a", "b").require("b", "c").forbid("a", "c")));
+		assertProblems(LearningRequest.of(ABC)
+				.knowledge(new StructureConstraints().comesBefore("a", "b").comesBefore("b", "c").comesBefore("a", "c")));
+		// two lines about the same pair are named once
+		assertProblems(LearningRequest.of(ABC)
+				.knowledge(new StructureConstraints().require("a", "b").comesBefore("b", "a")), "REQUIRED_AND_FORBIDDEN[a, b]!");
+		assertProblems(LearningRequest.of(ABC).method(LearningMethod.K2).order(Arrays.asList("c", "b", "a"))
+				.knowledge(new StructureConstraints().comesBefore("a", "c")), "ORDER_AGAINST_KNOWLEDGE[a, c]!");
+	}
+
+	@Test
 	public void problemsWithTheOrder() {
 		assertProblems(LearningRequest.of(ABC).method(LearningMethod.K2), "ORDER_NOT_SET[]");
 		LearningRequest.Builder ordered = LearningRequest.of(ABC).method(LearningMethod.K2)

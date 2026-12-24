@@ -404,6 +404,10 @@ public class GuiResources extends ListResourceBundle {
         {"deleteItem","Delete"},
         {"addNodeEdit","Add Node"},
         {"addArcEdit","Add Arc"},
+        {"invertArcEdit","Invert Edge"},
+        {"invertArcCycle","The arc from {0} to {1} can''t be inverted: {0} also leads to {1} through other nodes, so it would make a cycle."},
+        {"invertArcExists","The arc from {0} to {1} can''t be inverted: there is already an arc from {1} to {0}."},
+        {"invertArcParent","The arc from {0} to {1} can''t be inverted: {1} can''t be a parent of {0}."},
         {"moveEdit","Move"},
         {"resizeEdit","Resize"},
         {"renameEdit","Rename"},
@@ -790,5 +794,11 @@ public class GuiResources extends ListResourceBundle {
 		{"boundsRefused.bounds_finding_not_hard", "they take only findings of the form \"node is in state S\". Remove the soft, likelihood or \"not\" finding, or set a state."},
 		{"boundsRefused.bounds_finding_stale", "a finding names a state its node no longer has. Set it again."},
 		{"boundsRefused.impossible_evidence", "the findings are impossible in this network."},
+
+		// expected utilities of the options that have none (#3490)
+		{"optionImpossible", "impossible"},
+		{"optionImpossibleTooltip", "{0} = {1} is impossible with this evidence, so it has no expected utility."},
+		{"optionsImpossibleStatus", "{0} options are impossible with this evidence, so they have no expected utility."},
+		{"optionNotChosenTooltip", "Not chosen: you decided {0} = {1}."},
 	};
 }
