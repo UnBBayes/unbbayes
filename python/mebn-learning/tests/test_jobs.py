@@ -248,6 +248,23 @@ def test_a_process_that_ends_while_it_starts_is_the_same_error(tmp_path):
     assert not list((tmp_path / "temp").iterdir())
 
 
+LIKE_WINDOWS = ENDS_EARLY.replace(
+    "    resource_tracker",
+    """    from multiprocessing.connection import Connection
+    close, kept = Connection.close, []
+    Connection.close = lambda self: (kept.append(os.dup(self.fileno())), close(self))
+    resource_tracker""",
+    1,
+)
+
+
+@posix
+def test_it_is_also_seen_while_the_program_still_has_the_other_end_of_the_pipe(tmp_path):
+    """As on Windows, where the pipe of a process that ends too early never ends."""
+    done = _script(tmp_path, LIKE_WINDOWS)
+    assert "--jobs 1" in done.stdout and not done.returncode and not done.stderr
+
+
 def _half_a_result(shared, item):
     from multiprocessing.connection import Connection
 

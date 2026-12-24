@@ -87,7 +87,12 @@ class Pool:
                 process = context.Process(target=_serve, args=(there,), daemon=True)
                 process.start()
                 self._processes[here] = process
-                there.close()  # now only the process has this end
+                there.close()  # on Windows the program has this end once more, until the process takes it over
+        for pipe, process in self._processes.items():
+            with self._ended():
+                if pipe not in connection.wait([pipe, process.sentinel]):
+                    raise EOFError  # only here: a process that ended before it was ready may never end its pipe
+                pipe.recv()  # it is ready, so now only the process has the other end
         arrays: list[pickle.PickleBuffer] = []
         rest = pickle.dumps(self.shared, 5, buffer_callback=arrays.append)
         for pipe in self._processes:
@@ -175,6 +180,7 @@ def _serve(pipe: connection.Connection) -> None:
     signal.signal(signal.SIGINT, signal.SIG_IGN)
     threading.Thread(target=_end_with_parent, daemon=True).start()
     try:
+        pipe.send(None)  # ready
         shared = _received(pipe)
         while True:
             work, item = pipe.recv()
