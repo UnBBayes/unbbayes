@@ -101,7 +101,7 @@ def readers(path, files):
 
 
 class Selection:
-    """Works out the selection for one change. `changed` is {path: git status letter}."""
+    """Works out the selection for one change. `changed` is what changed_files() returns."""
 
     def __init__(self, root, coverage, changed, now=None):
         self.map = coverage
@@ -246,10 +246,8 @@ def summary(r):
 
 
 def changed_files(root, base, head):
-    """{path: status letter} between two commits. A moved file counts as deleted and added, as in select_jobs.py."""
-    out = subprocess.run(['git', '-C', str(root), 'diff', '--name-status', '--no-renames', '-z', base, head],
-                         capture_output=True, text=True, check=True).stdout.split('\0')
-    return {path: status[:1] for status, path in zip(out[::2], out[1::2])}
+    """{path: 'D' if the checked-out tree no longer has it, else 'M'}; empty, which runs everything, if git can't read the change."""
+    return {path: 'M' if Path(root, path).exists() else 'D' for path in select_jobs.changed_files(root, base, head) or ()}
 
 
 def newest(artifacts):
@@ -282,7 +280,7 @@ def main(argv=None):
     r.add_argument('--root', default='.')
     r.add_argument('--map', required=True, help='a file that is not there means: no map')
     r.add_argument('--base', required=True)
-    r.add_argument('--head', default='HEAD')
+    r.add_argument('--head', default='HEAD', help='must be what is checked out')
     r.add_argument('--summary')
     r.add_argument('-o', '--output')
     a = parser.parse_args(argv)

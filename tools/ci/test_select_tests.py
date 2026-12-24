@@ -136,7 +136,7 @@ class RulesTest(Tree):
         for path, status, rule in (('pom.xml', 'M', 'build file or unknown file'),
                                    ('src/main/resources/a/Resources.properties', 'M', 'data file or build file of a module or the core'),
                                    (SHAPE, 'M', 'no test class seen running it (an interface, for example)'),
-                                   ('src/main/java/a/New.java', 'A', 'new or unknown Java file'),
+                                   ('src/main/java/a/New.java', 'M', 'new or unknown Java file'),
                                    (NODE, 'D', 'deleted file')):
             with self.subTest(path=path, status=status):
                 r = self.select(path, status=status)
@@ -160,6 +160,11 @@ class RulesTest(Tree):
                 self.assertEqual(EVERY, set(r['selected']))
                 self.assertEqual([], r['skipped'])
                 self.assertEqual(rule, r['fallback'][0]['rule'])
+
+    def test_a_change_git_could_not_read_runs_everything(self):
+        r = self.select()
+        self.assertEqual([], r['skipped'])
+        self.assertEqual('no changed files known', r['fallback'][0]['rule'])
 
     def test_a_dependency_the_poms_lack_runs_everything_and_says_so(self):
         self.ran(PLUG, 'modules/far|f.FarTest')
@@ -202,7 +207,8 @@ class ReportTest(Tree):
         self.write(NODE, 'package a;\nclass Node { int x; }\n')
         git('add', '-A')
         git('commit', '-qm', 'two')
-        self.assertEqual({'docs/a page.md': 'D', 'docs/moved.md': 'A', NODE: 'M'}, st.changed_files(self.root, 'HEAD^1', 'HEAD'))
+        self.assertEqual({'docs/a page.md': 'D', 'docs/moved.md': 'M', NODE: 'M'}, st.changed_files(self.root, 'HEAD^1', 'HEAD'))
+        self.assertEqual({}, st.changed_files(self.root, 'no-such-commit', 'HEAD'))
         out = self.root / 'selection.json'
         run = subprocess.run([sys.executable, str(HERE / 'select_tests.py'), 'report', '--root', str(self.root), '--map', 'none.json',
                               '--base', 'HEAD^1', '-o', str(out)], capture_output=True, text=True)
