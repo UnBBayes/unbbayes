@@ -198,6 +198,10 @@ If some of the evidence depends on a decision that is still open, make that deci
 a what-if and don't say which option to choose. Each number counts only the cases that end with this evidence. An option can
 look good because its bad cases are left out. So no option is in bold or has a bar, and the status bar says why.
 
+While a decision is open, the probabilities are those you'd have if the option had been picked at random, each one equally
+likely, and you hadn't been told which. This goes for the other nodes and for the probability of the evidence. To see the
+probabilities for one option, choose it.
+
 ![The oil wildcatter: expected utilities of Test and Drill](../assets/user-guide/web/influence-diagram.png)
 
 ## Find and the command palette

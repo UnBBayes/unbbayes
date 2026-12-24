@@ -327,9 +327,27 @@ public class JunctionTree implements java.io.Serializable, IJunctionTree {
 		if (rootClique == null) {
 			rootClique = cliques.get(0);
 		}
+		propagate(rootClique, isToContinueOnEmptySep);
+	}
+
+	/** One pass to the root and back, after the findings were entered. */
+	protected void propagate(Clique rootClique, boolean isToContinueOnEmptySep) throws Exception {
 		resetTotal();
 		collectEvidence(rootClique, isToContinueOnEmptySep);
 		distributeEvidences(rootClique, isToContinueOnEmptySep);
+	}
+
+	/** Normalizes a clique during a propagation. */
+	protected float normalize(Clique clique) throws Exception {
+		return clique.normalize();
+	}
+
+	/** Puts back what a table had before a propagation, to do another one. */
+	protected void putBack(IRandomVariable place, float[] cells) {
+		System.arraycopy(cells, 0, ((PotentialTable) place.getProbabilityFunction()).getValues(), 0, cells.length);
+		if (place instanceof Clique) {
+			((Clique) place).smallestCell = 0;	// not known any more
+		}
 	}
 	
 
@@ -400,7 +418,7 @@ public class JunctionTree implements java.io.Serializable, IJunctionTree {
 			if (mayOverflow) {
 				checkDivision(clique, largestExponent);
 			}
-			float factor = clique.normalize();
+			float factor = normalize(clique);
 			if (factor > 1) {
 				clique.smallestCell /= factor;	// else the cells only became larger
 			}
@@ -437,7 +455,7 @@ public class JunctionTree implements java.io.Serializable, IJunctionTree {
 	}
 
 	/** After a propagation: true if a table became all zeros or infinite only because floats end there (#2923). */
-	boolean isEvidenceTooImprobable() {
+	protected boolean isEvidenceTooImprobable() {
 		return holdsProbabilities() && (totalUnknown || Double.isNaN(totalMantissa));
 	}
 
@@ -571,7 +589,7 @@ public class JunctionTree implements java.io.Serializable, IJunctionTree {
 
 	/** @return the total of a clique's table for each combination of its open decisions; null if it has none */
 	protected static PotentialTable probabilitiesOfChoices(Clique clique) {
-		PotentialTable left = (PotentialTable) clique.getProbabilityFunction().clone();
+		PotentialTable left = (PotentialTable) clique.getProbabilitiesOfOptions().clone();
 		for (Node node : clique.getNodesList()) {
 			if (!(node instanceof DecisionNode) || ((DecisionNode) node).hasEvidence()) {
 				if (left.variableCount() == 1) {
@@ -711,6 +729,11 @@ public class JunctionTree implements java.io.Serializable, IJunctionTree {
 			}
 		}
 		return smallest;
+	}
+
+	/** Says that a propagation lost numbers that count, so there is no answer. */
+	protected void setTotalUnknown() {
+		totalUnknown = true;
 	}
 
 	/** Starts the total of a propagation at 1. */

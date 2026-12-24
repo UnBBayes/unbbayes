@@ -200,6 +200,10 @@ Se parte das evidências depende de uma decisão ainda em aberto, tome essa deci
 respondem a um "e se" e não dizem qual opção escolher. Cada número conta só os casos que terminam com esta evidência. Uma
 opção pode parecer boa porque os casos ruins dela ficam de fora. Por isso nenhuma opção fica em negrito nem tem barra, e a barra de status diz por quê.
 
+Enquanto uma decisão está em aberto, as probabilidades são as que você teria se a opção tivesse sido sorteada, todas com a
+mesma chance, e você não soubesse qual saiu. Isso vale para os outros nós e para a probabilidade da evidência. Para ver as
+probabilidades com uma opção, escolha essa opção.
+
 ![A prospecção de petróleo: utilidades esperadas de Test e Drill](../assets/user-guide/web-pt/influence-diagram.png)
 
 ## Buscar e a paleta de comandos
