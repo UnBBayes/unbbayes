@@ -390,7 +390,7 @@ already then; Google asks for that link.
   answers any unknown address with its start page. So the start page's HTML must not say *privacy*, and the notice's text has to be readable without JavaScript.
 - **A notice somewhere else** works too: give its whole `https` address, which the script reads before it builds anything.
 - **The terms of use come with it** (#3863): `PRIVACY_NOTICE=/privacy` also turns on `/terms`, whose words are in `web/server/src/main/resources/terms/`. The same rules hold:
-  an empty day is a placeholder, and the script reads the page for its title.
+  an empty day is a placeholder, and the script reads the page for its title. Sign-in never goes on without the terms, so `SIGN_IN=on` takes no notice somewhere else.
 
 `ACCOUNT_PURGE=delete` removes what is left of a deleted account, a random ID and times, 7 days after the account was deleted (#3824). The notice says so, and by default
 the server keeps that record. So the script asks for it with `SIGN_IN=on`, and `PROMOTE` refuses sign-in without it. **Try it first on a copy of the database:**

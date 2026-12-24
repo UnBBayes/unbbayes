@@ -106,6 +106,10 @@ if [ -n "$SIGN_IN$GRACE_END" ]; then
     echo "refusing: SIGN_IN=on needs PRIVACY_NOTICE, the address of the published privacy notice. Without it there is no cookie bar." >&2
     exit 1
   fi
+  if [ "$PRIVACY_NOTICE" != "$OWN_NOTICE" ]; then
+    echo "refusing: SIGN_IN=on needs PRIVACY_NOTICE=$OWN_NOTICE, which also brings the terms of use, $OWN_TERMS. A notice somewhere else brings none." >&2
+    exit 1
+  fi
   if [ "$ACCOUNT_PURGE" != delete ]; then
     echo "refusing: SIGN_IN=on needs ACCOUNT_PURGE=delete. The privacy notice says that the empty record of a deleted account is removed, and by default the server keeps it." >&2
     exit 1
@@ -399,6 +403,10 @@ if [ -n "$PROMOTE" ]; then
     fi
     if signs_in "$promoted" && [ -z "$(setting "$promoted" UNBBAYES_WEB_AUTH_PRIVACY_NOTICE)" ]; then
       echo "refusing: tag \"$PROMOTE\" has sign-in on and no privacy notice, so no cookie bar. Make the preview again, with PRIVACY_NOTICE." >&2
+      exit 1
+    fi
+    if signs_in "$promoted" && [ -z "$(setting "$promoted" UNBBAYES_WEB_AUTH_TERMS_OF_USE)" ]; then
+      echo "refusing: tag \"$PROMOTE\" has sign-in on and no terms of use. Make the preview again, with PRIVACY_NOTICE=$OWN_NOTICE." >&2
       exit 1
     fi
     if signs_in "$promoted" && [ "$(setting "$promoted" UNBBAYES_WEB_ACCOUNT_PURGE)" != delete ]; then
