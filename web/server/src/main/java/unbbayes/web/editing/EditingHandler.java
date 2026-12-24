@@ -112,6 +112,8 @@ public class EditingHandler extends TextWebSocketHandler {
 	private static final String PLACE = "place";
 	/** When the client last showed that it is there, from {@link System#nanoTime}. */
 	private static final String HEARD = "heard";
+	/** The pieces so far of a long message, while more are to come. */
+	private static final String PIECES = "pieces";
 	/** When the share link that opened this socket ends, an Instant; missing for a socket no link opened. */
 	private static final String LINK_ENDS = "linkEnds";
 	/** Session attribute: the role an editor of a shared network was told it has. */
@@ -498,16 +500,60 @@ public class EditingHandler extends TextWebSocketHandler {
 		});
 	}
 
+	/**
+	 * The largest message a client may send, in characters: room for a batch or a node with a long description. A larger
+	 * one closes the connection with code 1009.
+	 */
+	@Value("${unbbayes.web.ws-max-message-size:1048576}")
+	private int maxMessageSize = 1 << 20;
+
+	/** Long messages come in pieces, so that no connection has to keep room for the longest (#3592). */
+	@Override
+	public boolean supportsPartialMessages() {
+		return true;
+	}
+
+	/**
+	 * Puts the pieces of a message together. A session's messages come one at a time, so its pieces need no lock.
+	 *
+	 * @return the whole message, or null while more is to come or once it is too long
+	 */
+	private String whole(WebSocketSession session, TextMessage piece) {
+		StringBuilder before = (StringBuilder) session.getAttributes().get(PIECES);
+		if ((before == null ? 0 : before.length()) + piece.getPayload().length() > maxMessageSize) {
+			session.getAttributes().remove(PIECES);
+			close(session, CloseStatus.TOO_BIG_TO_PROCESS.withReason("a message may have " + maxMessageSize + " characters"));
+			return null;
+		}
+		if (before == null && piece.isLast()) {
+			return piece.getPayload();
+		}
+		if (before == null) {
+			before = new StringBuilder();
+			session.getAttributes().put(PIECES, before);
+		}
+		before.append(piece.getPayload());
+		if (!piece.isLast()) {
+			return null;
+		}
+		session.getAttributes().remove(PIECES);
+		return before.toString();
+	}
+
 	@Override
 	protected void handleTextMessage(WebSocketSession session, TextMessage message) {
 		heard(session);
+		String text = whole(session, message);
+		if (text == null) {
+			return;
+		}
 		Outbox out = (Outbox) session.getAttributes().get(OUT);
 		if (out == null || SignedInSockets.ended(session)) {
 			return;
 		}
 		JSONObject json;
 		try {
-			json = new JSONObject(message.getPayload());
+			json = new JSONObject(text);
 		} catch (JSONException e) {
 			send(out, error("invalid_message", "the message is not a JSON object"));
 			return;
