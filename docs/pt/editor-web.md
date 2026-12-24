@@ -24,15 +24,18 @@ Começando? Veja o tutorial [Sua primeira rede no navegador](tutorial-web.md).
 - **Compartilhe uma rede** (#1349) com um link para ver ou para editar, com ou sem data de fim. Quem entra em uma conta pode participar. Você vê quem são,
   muda o que cada pessoa pode fazer ou a remove. Quem só pode ver abre uma cópia própria para testar evidências.
 - **Minhas redes, Compartilhadas comigo e Galeria** (#1349) são abas da página inicial. Uma rede excluída pode ser restaurada por 7 dias.
-- **Tokens de API** (#1352) deixam um script ou o cliente Python trabalhar com as suas redes, só para ler ou também para escrever.
+- **Tokens de API** (#1352) deixam um script ou o cliente Python trabalhar com as suas redes, só para ler ou também para escrever:
+  [passo 7 do tutorial da API REST](tutorial-web-api-rest.md#7-num-servidor-com-login-use-um-token).
 - **As suas edições sobrevivem ao fim da sessão** (#3075, #3376): ficam no navegador por 30 dias e são feitas quando você entra de novo, mas
   nunca por cima do que outra pessoa mudou nesse meio-tempo.
-- **No celular** (#3645), o editor não rola mais para o lado, e o menu **⋯** tem os comandos que não cabem na barra superior.
+- **No celular** (#3645), o editor não rola mais para o lado, e o menu **⋯** tem os comandos que não cabem na barra superior:
+  [experimente](tutorial-web-construir.md#10-no-celular). **Ajustar a rede à tela** (#3638) mostra todos os nós, com uma margem em volta.
 - **Mais pessoas na mesma conexão de internet** (#3592): os limites contam cada pessoa, e um editor que não encontra lugar avisa e se conecta sozinho depois.
 - **Abra um modelo da galeria ou um arquivo da web** (#1800): **Da galeria ou de uma URL…**, na página inicial e no menu **Arquivo**. Cada modelo mostra antes a
-  licença e a fonte.
+  licença e a fonte. O [passo 4 do tutorial](tutorial-web-construir.md#4-traga-arquivos-leve-arquivos-imprima) abre um.
 - **Diagramas de influência:** uma opção que a evidência exclui aparece como **impossível** (#3490), uma decisão já tomada diz qual opção foi escolhida
   (#3521) e, com várias decisões, cada uma mostra a melhor utilidade esperada que você ainda pode alcançar (#3531).
+  Um **?** marca uma decisão cujos valores ainda não dá para dizer, porque uma evidência depende de outra decisão aberta (#3528).
 - **Para quem opera servidores:** o login fica desligado até você [ligá-lo](web-hosting.md#login-no-seu-próprio-servidor) e, com ele desligado,
   o servidor funciona como antes. A atualização cria tabelas no banco de dados, então faça uma cópia de segurança antes.
 
@@ -117,6 +120,8 @@ rede, 1000 por padrão).
 - **Nova rede** começa uma rede vazia.
 - **Abrir um arquivo…** (ou soltar um arquivo na página) importa um `.net` do Hugin, um `.dne` do Netica
   ou um arquivo XMLBIF `.xml`.
+- **Da galeria ou de uma URL…** abre um de 11 modelos clássicos, com autores, licença e fonte, ou um arquivo em qualquer endereço `https`. Quem baixa é o
+  seu navegador, nunca o servidor. O menu **Arquivo** do editor também tem essa opção.
 - **Exemplos** abre uma cópia da Clínica de tórax (Asia), do Irrigador, da Prospecção de petróleo ou de Alarm.
   Cada visitante recebe uma cópia só sua: o que você informa ou muda nunca aparece para outro visitante
   que abra o mesmo exemplo. Abrir o mesmo exemplo de novo neste navegador reabre a sua cópia enquanto você
@@ -423,7 +428,7 @@ cliente que o esgote. Os limites (com o padrão) são propriedades `unbbayes.web
 | `networks` | 200 | criar ou importar é recusado (`507`, `network_limit`): apague redes |
 | `create-per-minute` | 10 | por conta, e por endereço para quem não tem conta: `429` com `Retry-After` |
 | `address.create-burst` | 60 | quantas redes as pessoas sem conta atrás de um endereço podem criar ou importar em seguida, para uma turma entrar de uma vez; depois vale `create-per-minute` (desde a Web 1.2.0) |
-| `edits-per-second` / `edit-burst` | 20 / 50 | por pessoa, no WebSocket: resposta `busy` com `retryAfterMs`; o editor envia a edição de novo sozinho |
+| `edits-per-second` / `edit-burst` | 20 / 50 | por pessoa, no WebSocket: resposta `busy` com `retryAfterMs`; o editor envia a edição de novo sozinho. Com o login ligado, uma chamada à API REST que edita, renomeia, consulta ou executa uma ação com `POST` conta no mesmo limite e recebe `429` com `Retry-After` (desde a Web 1.2.0). Um lote conta como uma |
 | `address.edits-per-second` / `address.edit-burst` | 100 / 300 | a mesma resposta, para todas as pessoas sem conta atrás de um endereço, juntas (desde a Web 1.2.0) |
 | `connections-per-client` | 10 | editores abertos por pessoa: a conexão é fechada (4429) com o motivo |
 | `connections-per-address` | 60 | editores abertos de todas as pessoas atrás de um endereço, juntas, com ou sem conta: fechada com 4430 (desde a Web 1.2.0) |

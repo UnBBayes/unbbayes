@@ -2,9 +2,9 @@
 
 Esta é a segunda parte dos tutoriais do editor web. [Sua primeira rede](tutorial-web.md) monta uma rede, e
 [Pergunte mais à sua rede](tutorial-web-evidencias.md) faz mais perguntas a ela. Aqui você usa um diagrama de
-influência, organiza uma rede com pastas, cores e uma explicação, copia e cola nós, traz e leva arquivos, abre uma
-rede grande, vê uma segunda aba acompanhar suas edições, controla um servidor a partir de um assistente de IA e abre
-uma rede com nós contínuos. Leva cerca de vinte minutos.
+influência, organiza uma rede com pastas, cores e uma explicação, copia e cola nós, traz e leva arquivos, abre um
+modelo da galeria, abre uma rede grande, vê uma segunda aba acompanhar suas edições, controla um servidor a partir de um assistente de IA, abre
+uma rede com nós contínuos e usa o editor no celular. Leva cerca de vinte e cinco minutos.
 
 *In English: [Build, organise and share in the browser](../tutorials/web-build.md).*
 
@@ -16,7 +16,8 @@ Abra <http://localhost:8080/> (ou <https://web.unbbayes.org>).
    utilidade (losangos rosa: **Cost** e **Payoff**) e nós de chance (**Oil** e **Seismic**).
 2. O cartão de uma decisão mostra a utilidade esperada de cada opção, e a melhor aparece em negrito: testar vale 22,5,
    não testar 20, e perfurar vale 20. Observar uma opção da decisão (clique nela) fixa essa decisão, e os outros nós se
-   atualizam.
+   atualizam. Clique em **yes** em **Test**: **no** agora mostra um traço, porque essa opção não está mais aberta, e perfurar vale 10. Clique em **yes**
+   de novo para desfazer.
 3. Clique no título de **Drill** para abrir seu inspetor. Um nó de utilidade tem uma tabela com uma linha de valores
    por combinação dos estados dos pais, editada como uma tabela de probabilidades.
 
@@ -60,10 +61,19 @@ nós copiados e a tabela. Recortar (⌘X / Ctrl+X) move os nós. Desfazer desfaz
    branco, ajustada à página. **Imprimir tabela…** na busca imprime a tabela de um nó.
 2. Volte à página inicial, clique em **Abrir um arquivo…** (ou solte um arquivo na página) e escolha `asia.net` da pasta
    `examples/bn/net` do repositório. A importação lê os mesmos formatos, e o editor lista os avisos do arquivo.
+3. Na página inicial, clique em **Da galeria ou de uma URL…**. A lista tem 11 modelos clássicos, cada um com o número de nós, a licença e um link para a
+   fonte. Clique em **Asia (chest clinic)**: a página seguinte diz quem fez o modelo e de onde ele vem. **Abrir modelo** abre uma cópia só sua.
+   Sete dos modelos vêm com o UnBBayes. Os outros quatro aparecem como **não informada**, porque a fonte não diz a licença: se o seu navegador não conseguir
+   baixar o arquivo de lá, a janela pede que você o baixe pela página da fonte e depois o abra. O UnBBayes confere se é o arquivo esperado.
+4. Para abrir um arquivo da web, digite o endereço abaixo da lista, por exemplo
+   `https://raw.githubusercontent.com/UnBBayes/unbbayes/main/examples/bn/net/asia.net`, e clique em **Abrir**. Ele deve começar com `https://` e terminar em
+   `.net`, `.net.gz`, `.dne` ou `.xml`. Ninguém conferiu esse arquivo, então abra só o que for de confiança.
 
 ![O menu Exportar](../assets/tutorials/web-build-pt/4-export.png)
 
 ![asia.net importado de um arquivo](../assets/tutorials/web-build-pt/4-imported.png)
+
+![Os modelos da galeria e o campo para um endereço](../assets/tutorials/web-build-pt/4-gallery.png)
 
 ## 5. Uma rede grande
 
@@ -142,6 +152,17 @@ Redes com nós contínuos (uma média e uma variância em vez de estados) abrem 
 ![C2 no inspetor: um nó contínuo, sua distribuição e a nota de só leitura](../assets/tutorials/web-build-pt/9-continuous.png)
 
 Para alterar um nó contínuo, ou calcular crenças para uma rede assim, abra o arquivo no programa de desktop.
+
+## 10. No celular
+
+Abra o mesmo endereço no celular, ou deixe a janela do navegador estreita.
+
+1. No começo o painel de evidências cobre quase tudo. Feche-o com **Ocultar o painel de evidências**, o botão no canto dele: a rede então ocupa a tela.
+2. A barra superior mantém o nome da rede. O botão com três pontos tem o resto: **Buscar**, **Desfazer**, **Refazer**, **Limpar evidências**, **Organizar**,
+   **Arquivo**, **Exportar**, o tema e **Ajuda**.
+3. Se você perder a rede de vista, toque em **Ajustar a rede à tela**, o último botão à esquerda. Aproxime um cartão com dois dedos.
+
+![O editor no celular, com o menu aberto](../assets/tutorials/web-build-pt/10-phone.png)
 
 ## O que vem depois
 

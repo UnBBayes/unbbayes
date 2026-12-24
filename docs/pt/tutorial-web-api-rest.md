@@ -1,23 +1,23 @@
 # Automatize sua rede com a API REST
 
-O Web 1.1.0 traz uma API REST pública e versionada em `/api/v1`: o contrato sobre o qual scripts e o cliente Python
+O editor web tem uma API REST pública e versionada em `/api/v1`: o contrato sobre o qual scripts e o cliente Python
 são construídos. Tudo o que o editor faz com uma rede, um script também faz, e um editor com a rede aberta mostra cada
 mudança na hora. Este tutorial usa o `curl` no exemplo da clínica do tórax: você importa a rede, faz uma pergunta,
 altera a rede com segurança usando um ETag e uma chave de idempotência, roda qualquer ação da camada de ações e
-exporta a rede. Leva uns quinze minutos.
+exporta a rede. O último passo usa um token de API num servidor em que as pessoas entram com uma conta. Leva uns vinte minutos.
 
 *In English: [Script your network with the REST API](../tutorials/web-rest.md).*
 
 **Antes de começar**, rode o editor web no seu computador (veja [Inicie](editor-web.md#iniciar)) e abra
 <http://localhost:8080/>. A API vem ligada num servidor que você mesmo roda. Na cópia pública em
-<https://web.unbbayes.org> ela fica desligada até existir login, então as chamadas abaixo respondem 404 lá. Baixe o
-arquivo da clínica do tórax na pasta de onde você roda o `curl`:
+<https://web.unbbayes.org> ela só fica ligada enquanto dá para entrar com uma conta, e então precisa de um token:
+[passo 7](#7-num-servidor-com-login-use-um-token). Baixe o arquivo da clínica do tórax na pasta de onde você roda o `curl`:
 
 ```bash
 curl -sLO https://raw.githubusercontent.com/UnBBayes/unbbayes/main/examples/bn/net/asia.net
 ```
 
-O `rest-v1-walkthrough.sh` do kit roda todos os comandos deste tutorial, em ordem.
+O `rest-v1-walkthrough.sh` do kit roda todos os comandos dos passos 1 a 6, em ordem.
 
 ## 1. O servidor e sua API
 
@@ -29,7 +29,7 @@ A resposta diz a versão do web, o núcleo que ele roda (`coreVersion`), o commi
 versões da API que serve (`"api": {"versions": ["v1"]}`), quantas redes guarda (`networkCount`) e o máximo que guarda
 (`networkLimit`, 200 por padrão). Ela não pede login, então um monitor pode consultá-la sempre.
 
-`GET /api/v1/actions` lista as 30 ações que este servidor roda, cada uma com seus argumentos como um JSON schema: os
+`GET /api/v1/actions` lista as ações que este servidor roda, cada uma com seus argumentos como um JSON schema: os
 mesmos nomes e argumentos das ferramentas MCP. A descrição completa da API é o documento OpenAPI em
 `/api/v1/openapi.json`; abra <http://localhost:8080/swagger-ui.html> para lê-lo no navegador e testar chamadas por lá.
 
@@ -142,10 +142,37 @@ curl -s -X DELETE -H 'X-Owner-Token: <o ownerToken do passo 2>' http://localhost
 A exportação é a rede como arquivo `.net` (também `net.gz`, `xml` ou `dne`); a exclusão responde `204`. Uma rede
 apagada pode ser restaurada por 7 dias (`POST /api/v1/networks/{id}/restore`).
 
+## 7. Num servidor com login, use um token
+
+No seu próprio servidor, que não tem login até você [ligá-lo](web-hosting.md#login-no-seu-próprio-servidor), as chamadas acima não precisam de mais nada.
+Onde as pessoas entram com uma conta, um script trabalha em seu nome, com um token de API. Sem ele, importar uma rede responde `401` com o código `login_required`.
+
+1. Entre na sua conta e escolha **Tokens de API** no menu da conta. Digite um nome, como `Notebook`, marque **write** e clique em **Criar token**. Só com
+   **read**, um script abre, consulta e exporta as suas redes, mas não as altera. O guia tem uma [imagem](editor-web.md#tokens-de-api).
+2. Copie o token agora: ele só aparece desta vez. Quem o tiver pode trabalhar nas suas redes, então guarde-o como uma senha. Ponha-o numa variável de
+   ambiente. Este comando o pede sem mostrá-lo e não o deixa no histórico do shell:
+
+    ```bash
+    read -rs UNBBAYES_TOKEN && export UNBBAYES_TOKEN
+    ```
+
+3. Envie-o em cada chamada:
+
+    ```bash
+    curl -s -X POST -H "Authorization: Bearer $UNBBAYES_TOKEN" https://web.unbbayes.org/api/v1/networks/import -F file=@asia.net
+    ```
+
+    A rede é sua: ela aparece em **Minhas redes** na página inicial, e ninguém mais pode abri-la. A resposta não tem `ownerToken`, porque o seu
+    token basta para apagá-la.
+4. Clique em **Revogar** ao lado do token quando não precisar mais dele. A mesma chamada passa a responder `401`, com o código `unauthenticated`.
+
+Um script e os seus editores abertos dividem um só limite: 20 edições ou consultas por segundo, depois de 50 seguidas. Acima dele a resposta é `429`, e o
+cabeçalho `Retry-After` diz quantos segundos esperar.
+
 ## E agora
 
 - O [guia do editor web](editor-web.md) descreve o editor, seus limites e suas configurações.
 - O [projeto da REST v1](../design/rest-v1.md) (em inglês) explica o contrato: versionamento, os códigos de erro, o cache
-  de leitura e o que muda quando o login chegar (Web 1.2.0).
+  de leitura e o login.
 - O [README do web](https://github.com/UnBBayes/unbbayes/tree/main/web) (em inglês) lista todas as configurações,
   inclusive `unbbayes.web.api.v1.enabled=false`, que desliga a v1.
