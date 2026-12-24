@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type Reac
 
 import { useAccount } from '../account/AccountProvider';
 import { fileSize } from '../account/messages';
-import { IMPORT_EXTENSIONS, ServiceError, explainServiceError, importNetwork, importWarnings } from '../api';
+import { IMPORT_EXTENSIONS, ServiceError, explainServiceError, importNetwork, importWarnings, renameNetwork } from '../api';
 import type { Messages } from '../i18n';
 import {
   FetchError, GALLERY, checkPicked, checkSha256, credit, fetchBytes, fileNameOf, isHttps, origin, reportUrl,
@@ -76,12 +76,19 @@ export function GalleryDialog({ messages, fetcher = fetch, model = null, unknown
       const { signal } = (running.current = new AbortController());
       const fail = (failure: Failure) => !signal.aborted && setStep({ at: 'failed', target, failure });
       setStep({ at: 'working', target, bytes: 0, converting: false, picked });
+      let name = '';
       try {
-        const { bytes, name } = await read(signal);
+        const file = await read(signal);
+        const { bytes } = file;
+        name = file.name;
         signal.throwIfAborted();
         setStep({ at: 'working', target, bytes: bytes.length, converting: true, picked });
         // from here on the service makes the network, so a late Cancel only leaves it unopened
         const network = await importNetwork(new File([bytes], name), fetcher);
+        if (target.model) {
+          // the file's own name can be "win95pts.source"; without the title the network still opens
+          await renameNetwork(network.id, target.model.title, fetcher).catch(() => undefined);
+        }
         if (signal.aborted) {
           return;
         }
@@ -101,7 +108,7 @@ export function GalleryDialog({ messages, fetcher = fetch, model = null, unknown
           onClose(); // a guest's limit or a wait has its own dialog or toast (#1348)
         } else if (error instanceof ServiceError) {
           const unread = error.status === 400 || error.status === 422;
-          fail({ kind: 'refused', text: unread ? words.unreadable(sentence(error.message), FORMATS) : explainServiceError(error, messages) });
+          fail({ kind: 'refused', text: unread ? words.unreadable(sentence(reason(error.message, name)), FORMATS) : explainServiceError(error, messages) });
         } else {
           fail({ kind: 'refused', text: messages.unreachable });
         }
@@ -229,6 +236,12 @@ export function GalleryDialog({ messages, fetcher = fetch, model = null, unknown
       </div>
     </div>
   );
+}
+
+/** What is wrong with the file: the service's message without "could not read a.net: ", which the dialog says itself. */
+function reason(message: string, fileName: string): string {
+  const lead = `could not read ${fileName}: `;
+  return message.startsWith(lead) ? message.slice(lead.length) : message;
 }
 
 /** The service's message as a sentence, so more text can follow it. */

@@ -34,7 +34,7 @@ function web(source: Answer, imported: Answer = () => Response.json({ id: 'n1', 
     return source();
   }) as unknown as typeof fetch;
   let reachable = true;
-  return { fetcher, calls, dead: () => (reachable = false), files: () => calls.filter((c) => c.url === '/api/networks/import').map((c) => (c.init!.body as FormData).get('file') as File) };
+  return { fetcher, calls, dead: () => (reachable = false), names: () => calls.filter((c) => c.init?.method === 'PATCH').map((c) => JSON.parse(String(c.init!.body)).name), files: () => calls.filter((c) => c.url === '/api/networks/import').map((c) => (c.init!.body as FormData).get('file') as File) };
 }
 const refuse = () => Promise.reject(new TypeError('Failed to fetch'));
 
@@ -131,6 +131,7 @@ describe('the dialog', () => {
     fireEvent.click(go);
     await waitFor(() => expect(onOpened).toHaveBeenCalledWith('n1', asia));
     expect(w.files()[0].name).toBe('asia.net');
+    expect(w.names()).toEqual(['Asia (chest clinic)']);
   });
 
   it('says that our own copy is damaged, or did not load', async () => {
@@ -197,6 +198,7 @@ describe('the dialog', () => {
     fireEvent.click(anyway);
     await waitFor(() => expect(onOpened).toHaveBeenCalledWith('n1', null));
     expect(w.files()[0].name).toBe('mine.net');
+    expect(w.names()).toEqual([]); // it keeps its own name
   });
 
   it('opens any https address, always with the warning in view, and refuses others before fetching', async () => {
@@ -218,7 +220,7 @@ describe('the dialog', () => {
   });
 
   it('says why the service could not read a file, and which formats it reads', async () => {
-    const w = web(() => new Response('junk'), () => Response.json({ code: 'import_failed', message: 'line 1 is not NET' }, { status: 422 }));
+    const w = web(() => new Response('junk'), () => Response.json({ code: 'import_failed', message: 'could not read a.net: line 1 is not NET' }, { status: 422 }));
     show(w);
     fireEvent.change(screen.getByRole('textbox', { name: 'URL' }), { target: { value: 'https://x.org/a.net' } });
     fireEvent.click(screen.getByRole('button', { name: 'Open' }));

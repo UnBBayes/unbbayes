@@ -18,13 +18,16 @@ async function waitForNetwork(page: Page) {
 test('a gallery link opens our own copy after the licence and credit, and the editor credits the model', async ({ page }) => {
   const outside: string[] = [];
   page.on('request', (r) => !r.url().startsWith('http://127.0.0.1') && outside.push(r.url()));
-  await page.goto('/open?gallery=sachs');
+  await page.goto('/open?gallery=win95pts'); // the name inside this file is win95pts.source
   await expect(dialog(page)).toContainText('Redistribution permitted by the author');
   await page.keyboard.press('Enter'); // the focus starts on Open model
   await waitForNetwork(page);
-  await expect(page.getByRole('status').filter({ hasText: 'Credit:' })).toContainText('Opened Sachs');
-  await expect(page.locator('.react-flow__node')).toHaveCount(11);
+  await expect(page.getByRole('status').filter({ hasText: 'Credit:' })).toContainText('Opened Win95pts');
+  await expect(page.locator('.react-flow__node')).toHaveCount(76);
+  await expect(page.getByText('win95pts.source')).toHaveCount(0);
   expect(outside).toEqual([]);
+  await page.goto('/');
+  await expect(page.getByText('Win95pts (printer troubleshooting)').first()).toBeVisible();
 });
 
 test('the start page loads no model: a file is read only when somebody opens it', async ({ page }) => {

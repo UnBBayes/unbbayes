@@ -189,6 +189,18 @@ export async function deleteNetwork(networkId: string, fetcher: typeof fetch = f
   }
 }
 
+/** Gives a network this browser made another name; the service trims it and takes 1 to 100 characters. */
+export async function renameNetwork(networkId: string, name: string, fetcher: typeof fetch = fetch): Promise<void> {
+  const response = await fetcher(`/api/networks/${encodeURIComponent(networkId)}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json', ...ownerHeaders(networkId) },
+    body: JSON.stringify({ name }),
+  });
+  if (!response.ok) {
+    throw await failure(response);
+  }
+}
+
 /** Brings back a network this browser deleted, while the server still keeps it (#1283). */
 export async function restoreNetwork(networkId: string, fetcher: typeof fetch = fetch): Promise<void> {
   const response = await fetcher(`/api/networks/${encodeURIComponent(networkId)}/restore`, {
