@@ -631,6 +631,11 @@ With ImageTypeReport(Rpt1) = Wheeled: an SSBN of 8 nodes, float32:
   `(ASSERT (TIMESTEP_LABEL T4))`, the first one first. From MEBN 1.24.0 a question that needs the step before
   stops, and the message names the steps. In a call to `query` its code is `SSBN_FAILED`. Other questions are
   answered. A PR-OWL file (`.owl`) doesn't keep the order, so open the `.ubf` file beside it.
+- **A `.ubf` file with something missing.** From MEBN 1.24.0, steps that the `.owl` file has and the `.ubf` file
+  doesn't name stay in the model without an order. `getOpeningNotices()` on the opened
+  `MultiEntityBayesianNetwork` names them, and says when the file ends too early; it is empty for a complete
+  file. The same text goes to the error stream
+  ([#3584](https://github.com/UnBBayes/unbbayes/issues/3584)).
 - **More in the result.** `result.toJson()` gives the whole answer as JSON, with the SSBN's size and SHA-256
   hashes of the model, the situation and the findings. `new HeadlessMebn.Options()` switches pruning off, caps
   the cells of the largest clique (`maxCells`, the guard to set on large models), sets a time limit or adds a

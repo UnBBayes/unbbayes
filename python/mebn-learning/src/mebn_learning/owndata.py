@@ -100,6 +100,7 @@ CHOICES = {
     NO_KEY: (CHOOSE_KEY, LEAVE_TABLE_OUT),
 }
 STATED, PROPOSED, USER = "stated", "proposed", "user"  # where a key or a link comes from
+ONLY_PROPOSED = "it is only proposed; name it in the table's links to use it"
 TO_DECIDE = "to-decide"  # an entry of choices.json for the user to fill in
 CATEGORY, NUMBER, DATE, LEAVE_OUT = TREATMENTS = ("category", "number", "date", "leave-out")  # *Treat as* in Columns
 TABLE_CELLS = 2**20 / 3  # the largest table that the exporter lets UnBBayes build, over the 3 states of a hub's count
@@ -694,7 +695,7 @@ class _Checker:
             elif len(f.columns) != len(there):
                 link.unused = f"it has {_columns(len(f.columns))}, and the key {' + '.join(there)} has {len(there)}"
             elif by == PROPOSED and self.key_by[f.table] != PROPOSED:
-                link.unused = "it is only proposed; name it in the table's links to use it"
+                link.unused = ONLY_PROPOSED
             elif link.name in seen:
                 link.unused = "the same column already has a link"
             else:
@@ -1091,6 +1092,36 @@ def _parts(ch: _Checker, k: _Link) -> dict:
     return {"parts": parts}
 
 
+def _waits(k: _Link) -> bool:
+    """Whether the user still has to confirm a proposed link or give it up."""
+    return k.by == PROPOSED and k.unused in (None, ONLY_PROPOSED)
+
+
+def _given_up(ch: _Checker, k: _Link, links: list[_Link]) -> dict:
+    """For a link that is only proposed, how each of its columns would be treated if the user said that it isn't a link: by the
+    usual rules, on the rows kept (#3560). Without the columns that this doesn't free: those of the key, and those the user left out.
+    A column that is in other waiting links too names them: it is only free when all of them are given up."""
+    t, raw = k.fk.table, ch.db.tables[k.fk.table]
+    if not _waits(k):
+        return {}
+    found, kept = [], np.flatnonzero(~ch.out[t]).tolist()
+    for c in k.fk.columns:
+        if c in ch.key[t] or (t, c) in ch.treat:
+            continue
+        cells = [raw.data[c][i] for i in kept]
+        kind, _, reason = _classify(t, c, cells, raw.kinds.get(c), OWN)
+        different = len({_label(v) for v in cells if not _is_missing(v)})
+        treat = _TREAT.get(kind, LEAVE_OUT)
+        learn = treat in (NUMBER, CATEGORY)
+        found.append({"column": c, "treat": treat, "reason": reason, "learn": learn, "different": different})
+        if treat == CATEGORY and different > OWN.max_plain:
+            found[-1]["other"] = different - OWN.keep_values  # as many values share the state "other"
+        also = [o.fk for o in links if o is not k and o.fk.table == t and c in o.fk.columns and _waits(o)]
+        if also:
+            found[-1]["also_in"] = [{"columns": list(f.columns), "references": f.references} for f in also]
+    return {"if_not_a_link": found}
+
+
 def ask_limit(states: int) -> int:
     """About how many rows of one parent UnBBayes can still take into one question, when the column read in them has
     ``states`` states: it builds a table with a row for each combination (18 with two states, 12 with three; see
@@ -1161,6 +1192,7 @@ def _report(ch: _Checker, links: list[_Link], who: list[dict], loaded: Loaded | 
                 "reason": k.unused,
                 **_parts(ch, k),
                 **_related(ch, k, columns),
+                **_given_up(ch, k, links),
             }
             for k in links
         ],
@@ -1209,6 +1241,85 @@ def problem_text(p: dict) -> str:
     odd = [e["value"] for e in p.get("written_as", []) if e["value"]]
     said = f" Counted as empty: {', '.join(odd)}." if odd else ""
     return f"{where}.{cols} is empty in {p['rows']:,} of {_rows(p['of'])}.{said}"
+
+
+def to_decide(r: dict) -> list[dict]:
+    """The links that are only proposed, so that the user still has to confirm each one or give it up."""
+    return [k for k in r["links"] if "if_not_a_link" in k]
+
+
+def _as_column(x: dict) -> str:
+    """What learning a column of a proposed link would mean, once the link is given up."""
+    if not x["learn"]:
+        return f"{x['column']} still isn't learned. {_WHY[x['reason']]}"
+    if also := x.get("also_in"):
+        to = _listed(list(dict.fromkeys(k["references"] for k in also)))
+        links, all_of = ("link", "both") if len(also) == 1 else ("links", "all of them")
+        alone = _as_column({k: v for k, v in x.items() if k != "also_in"})
+        return f"{x['column']} is also in the proposed {links} to {to}, so it is learned only if you give up {all_of}. Then {alone}"
+    if x["treat"] == NUMBER:
+        return f"{x['column']} is learned as a number, in groups."
+    if others := x.get("other"):
+        return f'{x["column"]} is learned with its {x["different"] - others} most frequent values. The {others:,} others become "other".'
+    return f"{x['column']} is learned with its {x['different']} values."
+
+
+def proposed_text(k: dict) -> str:
+    """A link that is only proposed: what it does now, and what each of the two ways out means (#3560)."""
+    cols, free = k["columns"], k["if_not_a_link"]
+    said = [f"We think {k['table']}.{' + '.join(cols)} names a row of {k['references']}."]
+    learned = [x["column"] for x in free if x["learn"]]
+    if learned:
+        said.append(
+            f"Until you decide, the link isn't used and {_listed(learned)} {'is' if len(learned) == 1 else 'are'}n't learned."
+        )
+        freed = [x["column"] for x in free if x["learn"] and "also_in" not in x]
+        what = "an ordinary column" if len(freed) == 1 else "ordinary columns"
+        said.append(
+            f"Confirm the link, or say that it isn't one{f' to learn {_listed(freed)} as {what}' if freed else ''}."
+        )
+    else:
+        said.append("Until you decide, the link isn't used. Confirm it, or say that it isn't one.")
+    if free:
+        said.append(f"If it isn't a link: {' '.join(map(_as_column, free))}")
+    return " ".join(said)
+
+
+def link_choices(r: dict) -> list[dict]:
+    """For each table with proposed links, the two entries for ``choices`` of ``choices.json``: all of them confirmed, and none."""
+    tables: dict[str, list[dict]] = {}
+    for k in to_decide(r):
+        tables.setdefault(k["table"], []).append({"columns": k["columns"], "references": k["references"]})
+    key = {t["table"]: t["key"] for t in r["tables"]}
+    found = []
+    for t, links in tables.items():
+        entry = {"problem": NO_KEY, "table": t, "columns": [], "choice": CHOOSE_KEY, "key": key[t]}
+        found.append({"table": t, "confirm": entry | {"links": links}, "give_up": entry | {"links": []}})
+    return found
+
+
+def render_proposed(texts: list[str], choices: list[dict]) -> list[str]:
+    """The part of a report about the links that are only proposed: what :func:`proposed_text` and :func:`link_choices` say.
+    ``learn-data``'s report has it too, for a user who skips ``check-data``."""
+    if not texts:
+        return []
+    out = ["## Proposed links", ""]
+    out += [f"- {_cell(x)}" for x in texts]
+    out += [
+        "",
+        (
+            "Put one line for each table under `choices` in `choices.json`, in place of the table's entry if it has one. "
+            "`links` replaces all the links of the table: the links you name are confirmed, and the others are given up."
+        ),
+        "",
+    ]
+    for x in choices:
+        several = len(x["confirm"]["links"]) > 1
+        out += [f"{_cell(x['table'])}: to confirm the link{'s' * several}", ""]
+        out += ["```json", json.dumps(x["confirm"], ensure_ascii=False), "```", ""]
+        out += [f"{_cell(x['table'])}: to say that {'they are not links' if several else 'it is not a link'}", ""]
+        out += ["```json", json.dumps(x["give_up"], ensure_ascii=False), "```", ""]
+    return out
 
 
 _WHY = {
@@ -1355,7 +1466,8 @@ def render_check(r: dict) -> str:
         name = t["table"] + ("" if t["used"] else " (left out)")
         out.append(f"| {_cell(name)} | {t['kept']:,} | {t['left_out']:,} | {_cell(belong)} |")
     out.append("")
-    unused = [k for k in r["links"] if not k["used"]]
+    out += render_proposed([proposed_text(k) for k in to_decide(r)], link_choices(r))
+    unused = [k for k in r["links"] if not k["used"] and "if_not_a_link" not in k]
     if unused:
         out += ["## Links not used", ""]
         out += [
@@ -1367,7 +1479,7 @@ def render_check(r: dict) -> str:
         out += ["## Links", "", "| link | to | rows that match | used |", "|---|---|---|---|"]
         for k in r["links"]:
             match = "" if k["match"] is None else f"{k['match']:,} of {k['rows']:,}"
-            used = f"no: {k['reason']}" if not k["used"] else "once you confirm it" if k["by"] == PROPOSED else "yes"
+            used = "once you confirm it" if "if_not_a_link" in k else "yes" if k["used"] else f"no: {k['reason']}"
             to = f"{k['references']}.{' + '.join(k['ref_columns'])}" if k["ref_columns"] else k["references"]
             out.append(
                 f"| {_cell(k['table'])}.{_cell(' + '.join(k['columns']))} | {_cell(to)} | {match} | {_cell(used)} |"
@@ -1410,14 +1522,11 @@ def render_check(r: dict) -> str:
         )
         out += ["", f"{said} This is the column where they differ most: {c['points']:.0f} percentage points.", ""]
     if shown := r["columns"]:
-        by = {}  # who made the links that a column is in
-        for k in r["links"]:
-            for c in k["columns"]:
-                by.setdefault((k["table"], c), set()).add(k["by"])
+        free = {(k["table"], x["column"]): x for k in to_decide(r) for x in k["if_not_a_link"]}
 
         def why(c: dict) -> str:
-            if c["reason"] == "link" and by.get((c["table"], c["column"])) == {PROPOSED}:
-                return "It is in a proposed link that you haven't confirmed. It isn't learned either way."
+            if c["reason"] == "link" and (x := free.get((c["table"], c["column"]))):
+                return f"It is in a proposed link. If you say that it isn't one: {_as_column(x)}"
             return column_text(c)
 
         out += ["## How each column will be treated", ""]
