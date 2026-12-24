@@ -21,6 +21,7 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -32,20 +33,24 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 
+import unbbayes.controller.mebn.ModelController;
 import unbbayes.io.LoadWarning;
 import unbbayes.prs.mebn.ContextNode;
 import unbbayes.prs.mebn.MFrag;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
+import unbbayes.prs.mebn.OrdinaryVariable;
 import unbbayes.prs.mebn.context.EnumSubType;
 import unbbayes.prs.mebn.context.EnumType;
 import unbbayes.prs.mebn.context.NodeFormulaTree;
+import unbbayes.prs.mebn.entity.ObjectEntity;
+import unbbayes.prs.mebn.entity.ObjectEntityInstanceOrdereable;
 import unbbayes.prs.mebn.entity.StateLink;
 
 /**
- * A condition says the same after a model is saved as PR-OWL 2 RL and opened, or the save stops and the old files stay (#3564). Before,
+ * A condition says the same after a model is saved in text mode and opened, or the save stops and the old files stay (#3564). Before,
  * parts of conditions were lost without a word, and a model with &#8707; didn't open any more.
  */
-public class ConditionsKeptOrNotSavedTest {
+public class ConditionsKeptOrNotSavedTextModeTest {
 
 	@Rule
 	public TemporaryFolder temporary = new TemporaryFolder();
@@ -66,7 +71,7 @@ public class ConditionsKeptOrNotSavedTest {
 	}
 
 	private static UbfIO io() {
-		return UbfIO2RL.getInstance();
+		return unbbayes.io.mebn.prowl2.UbfIO2Simple.getInstance();
 	}
 
 	/** What the files can hold is the same after opening, also deep inside, where the two sides could change places. */
@@ -87,6 +92,7 @@ public class ConditionsKeptOrNotSavedTest {
 		NodeFormulaTree chosen = new NodeFormulaTree("Klingon", EnumType.OPERAND, EnumSubType.ENTITY,
 				new StateLink(model.state(model.species, "Klingon"))); // as the formula editor makes it
 		model.condition("Chosen", equal(model.is(model.species, model.s), chosen));
+		model.condition("Ship", equal(variable(model.s), entity(model.st0)));
 		model.condition("NoArgument", not(model.is(model.own, null)));
 		model.condition("NothingYet", gap());
 		model.condition("GapRight", implies(model.is(model.own, model.s), gap()));
@@ -117,7 +123,6 @@ public class ConditionsKeptOrNotSavedTest {
 		lost.put("ForAll", forAll(implies(model.is(model.own, model.s), equal(variable(model.s), variable(model.st))), model.s, model.st));
 		lost.put("Inside", not(and(model.is(model.own, model.s), exists(model.is(model.own, model.st), model.st))));
 		lost.put("OnlyAVariable", variable(model.s));
-		lost.put("Ship", equal(variable(model.s), entity(model.st0)));
 		for (Map.Entry<String, NodeFormulaTree> condition : lost.entrySet()) {
 			ContextNode context = model.condition(condition.getKey(), condition.getValue());
 			String message = failingSave(file);
@@ -172,6 +177,28 @@ public class ConditionsKeptOrNotSavedTest {
 		assertFalse(warnings.toString(), warnings.toString().contains("Whole"));
 		assertEquals(warnings.toString(), 6, warnings.size());
 		assertTrue(warnings.get(0), warnings.get(0).contains("before you ask a question"));
+	}
+
+	/** The instances of an ordered type are made again after the conditions were read; a condition has the model's own (#3545). */
+	@Test
+	public void anInstanceWithAnOrderFollowsItsNewName() throws Exception {
+		ModelController edits = new ModelController(model.mebn);
+		ObjectEntity time = model.mebn.getObjectEntityContainer().createObjectEntity("TimeStep");
+		time.setOrdereable(true);
+		ObjectEntityInstanceOrdereable last = null;
+		for (String name : Arrays.asList("T1", "T2", "T3")) {
+			edits.createOrderableEntityInstance(time, name, last);
+			last = (ObjectEntityInstanceOrdereable) model.mebn.getObjectEntityContainer().getEntityInstanceByName(name);
+		}
+		OrdinaryVariable t = new OrdinaryVariable("t", time.getType(), model.mFrag);
+		model.mFrag.addOrdinaryVariable(t);
+		model.condition("Time", equal(variable(t), entity(last)));
+		File file = new File(temporary.newFolder(), "My.ubf");
+		io().saveMebn(file, model.mebn);
+		MultiEntityBayesianNetwork opened = io().loadMebn(file);
+		Object inCondition = opened.getDomainMFragList().get(0).getContextNodeList().get(0).getFormulaTree().getChildren().get(1)
+				.getNodeVariable();
+		org.junit.Assert.assertSame(opened.getObjectEntityContainer().getEntityInstanceByName("T3"), inCondition);
 	}
 
 	private String failingSave(File file) throws Exception {
