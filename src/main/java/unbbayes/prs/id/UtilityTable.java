@@ -1,5 +1,7 @@
 package unbbayes.prs.id;
 
+import java.util.Collection;
+
 import unbbayes.prs.INode;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.PotentialTable;
@@ -55,6 +57,44 @@ public class UtilityTable extends PotentialTable implements java.io.Serializable
 		removeVariable(variable); 
 	}
 	
+	/**
+	 * Removes variables from a table of utilities that are multiplied by probabilities. The best option of a decision is chosen among
+	 * those with a probability above 0: under another option the findings are impossible, so it has no expected utility. Its product
+	 * is 0, which would be better than any negative utility (#3520).
+	 * @param variables are removed in this order
+	 * @param probabilities the probabilities in the product, cell by cell; not changed
+	 */
+	public void removeVariables(Collection<? extends INode> variables, PotentialTable probabilities) {
+		PotentialTable left = null; // the probabilities without the variables that are gone; needed only for an open decision
+		for (INode variable : variables) {
+			if (variable.getType() == Node.DECISION_NODE_TYPE && !((DecisionNode) variable).hasEvidence()) {
+				left = (PotentialTable) probabilities.clone();
+				break;
+			}
+		}
+		for (INode variable : variables) {
+			boolean isChoice = left != null && variable.getType() == Node.DECISION_NODE_TYPE && !((DecisionNode) variable).hasEvidence();
+			if (isChoice) {
+				for (int i = tableSize() - 1; i >= 0; i--) {
+					if (left.getValue(i) == 0) {
+						setValue(i, Float.NEGATIVE_INFINITY);
+					}
+				}
+			}
+			removeVariable(variable);
+			if (left != null) {
+				left.removeVariable(variable);
+			}
+			if (isChoice) {
+				for (int i = tableSize() - 1; i >= 0; i--) {
+					if (getValue(i) == Float.NEGATIVE_INFINITY) {
+						setValue(i, 0); // impossible under every option
+					}
+				}
+			}
+		}
+	}
+
 	/**
 	 * This method just delegates to {@link #removeVariable(INode)},
 	 * because {@link #removeVariable(INode)} is already implemented

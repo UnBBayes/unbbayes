@@ -4,6 +4,7 @@ import java.awt.Color;
 import java.util.ArrayList;
 import java.util.List;
 
+import unbbayes.prs.INode;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.Clique;
 import unbbayes.prs.bn.IRandomVariable;
@@ -154,11 +155,14 @@ public class DecisionNode extends TreeVariable implements java.io.Serializable, 
         PotentialTable auxTab = (PotentialTable)((Clique)cliqueAssociado).getUtilityTable().clone();
         auxTab.directOpTab((PotentialTable)cliqueAssociado.getProbabilityFunction(), PotentialTable.PRODUCT_OPERATOR);
         int index = auxTab.indexOfVariable(this);
-        for (int i = 0; i < cliqueAssociado.getProbabilityFunction().variableCount(); i++) {
+        PotentialTable probabilities = (PotentialTable) cliqueAssociado.getProbabilityFunction();
+        List<INode> others = new ArrayList<INode>();
+        for (int i = 0; i < probabilities.variableCount(); i++) {
             if (i != index) {
-                auxTab.removeVariable(((PotentialTable)cliqueAssociado.getProbabilityFunction()).getVariableAt(i));
+                others.add(probabilities.getVariableAt(i));
             }
         }
+        ((UtilityTable) auxTab).removeVariables(others, probabilities);
 
         if (hasEvidence()) {
             marginalList[getEvidence()] = auxTab.getValue(getEvidence());

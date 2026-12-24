@@ -46,9 +46,7 @@ public class JunctionTreeID extends JunctionTree implements java.io.Serializable
 
         PotentialTable dummyTable = (PotentialTable) clique2.getUtilityTable().clone();
         dummyTable.directOpTab(clique2.getProbabilityFunction(), PotentialTable.PRODUCT_OPERATOR);
-        for (int i = 0; i < toDie.size(); i++) {
-            dummyTable.removeVariable(toDie.get(i));
-        }
+        ((UtilityTable) dummyTable).removeVariables(toDie, clique2.getProbabilityFunction());
 
         for (int i = separator.getUtilityTable().tableSize()-1; i >= 0; i--) {
             separator.getUtilityTable().setValue(i, dummyTable.getValue(i));
