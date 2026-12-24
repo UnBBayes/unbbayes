@@ -11,7 +11,7 @@
     "written after its own tag was cut. See docs/developer/docs-on-release.md."
   ],
   "site": {
-    "tag": "v4.51.0",
+    "tag": "docs-v4.51.0.1",
     "tag_prefixes": ["docs-v", "v"]
   },
   "products": [
@@ -76,8 +76,8 @@
     },
     {
       "name": "mebn-learning",
-      "_comment": "mebn-learning 0.2.0: the headless and GUI tutorials, EN and PT (#2583, #2674, #2826). Its nav lines come from the tag's mkdocs.yml (merge_nav, #2302), so no docs release is needed (Uber TL, #1761). docs/tutorials/index.md stays the site tag's until the next docs or core release.",
-      "tag": "mebn-learning-v0.2.0",
+      "_comment": "The mebn-learning 0.2.0 tutorials, headless and GUI, EN and PT (#2583). Their wording that says to clone the release's tag, and their row in docs/tutorials/index.md, came after the tag: docs-v4.51.0.1 carries them (#3097).",
+      "tag": "docs-v4.51.0.1",
       "tag_prefix": "mebn-learning-v",
       "pages": [
         "docs/tutorials/mebn-learning-*.md",
