@@ -82,6 +82,7 @@ import unbbayes.prs.mebn.exception.ReservedWordException;
 import unbbayes.prs.mebn.kb.KnowledgeBase;
 import unbbayes.prs.mebn.ssbn.EngineBusyException;
 import unbbayes.util.ResourceController;
+import unbbayes.util.clipboard.InternalClipboard;
 import unbbayes.util.extension.dto.INodeClassDataTransferObject;
 import unbbayes.util.extension.manager.UnBBayesPluginContextHolder;
 
@@ -926,14 +927,14 @@ public class MEBNEditor extends JPanel {
 		status.setText(words.get("arcAdded", Part.label(from, words), Part.label(to, words)));
 	}
 
-	private void deleteFromCanvas(List<UShape> shapes) {
+	private boolean deleteFromCanvas(List<UShape> shapes) {
 		if (context.isEditingPaused()) {
 			status.setText(words.get("editingPaused"));
-			return;
+			return false;
 		}
 		if (shapes.isEmpty()) {
 			status.setText(words.get("nothingToDelete"));
-			return;
+			return false;
 		}
 		List<Object> elements = new ArrayList<Object>();
 		String name = null;
@@ -949,7 +950,7 @@ public class MEBNEditor extends JPanel {
 		}
 		String formulas = FormulaQuestion.about(elements); // one question for all of them; arcs aren't in formulas
 		if (formulas != null && !confirm.test(formulas)) {
-			return;
+			return false;
 		}
 		for (Object element : elements) {
 			controller.deleteSelected(element);
@@ -958,7 +959,95 @@ public class MEBNEditor extends JPanel {
 		canvas.setShapeStateAll(UShape.STATE_NONE, null);
 		controller.unselectAll();
 		status.setText(elements.size() == 1 ? words.get("deleted", name) : words.get("deletedMany", elements.size()));
+		return true;
 	}
+
+	/**
+	 * Copies the selected nodes, and with a cut deletes them. A plug-in's node can't be copied: a copy leaves it out, and a cut
+	 * does nothing, because the node would be lost.
+	 */
+	private void copyNodes(boolean cut) {
+		if (cut && context.isEditingPaused()) {
+			status.setText(words.get("editingPaused"));
+			return;
+		}
+		List<Node> nodes = new ArrayList<>();
+		List<UShape> shapes = new ArrayList<>();
+		String plugins = null;
+		for (UShape shape : canvas.getSelectedShapes()) {
+			if (shape instanceof UShapeLine || shape.getNode() == null) {
+				continue;
+			}
+			if (NodeClipboard.canCopy(shape.getNode())) {
+				nodes.add(shape.getNode());
+				shapes.add(shape);
+			} else {
+				String name = Part.label(shape.getNode(), words);
+				plugins = plugins == null ? name : plugins + ", " + name;
+			}
+		}
+		if (plugins != null && (cut || nodes.isEmpty())) {
+			status.setText(words.get(cut ? "cantCut" : "cantCopy", plugins));
+			return;
+		}
+		if (nodes.isEmpty()) {
+			status.setText(words.get("nothingToCopy"));
+			return;
+		}
+		String name = Part.label(nodes.get(0), words);
+		NodeClipboard copied = new NodeClipboard(controller.getCurrentMFrag(), nodes, canvas::centreOf);
+		if (cut && !deleteFromCanvas(shapes)) {
+			return; // the user said no: the clipboard keeps what it had
+		}
+		InternalClipboard.getInstance().putToClipboard(copied);
+		String said = nodes.size() == 1 ? words.get(cut ? "cut" : "copied", name)
+				: words.get(cut ? "cutMany" : "copiedMany", nodes.size());
+		status.setText(plugins == null ? said : said + " " + words.get("cantCopy", plugins));
+	}
+
+	/** Pastes at the pointer, or a little beside the originals when it isn't over the canvas; then each node finds a free place. */
+	private void pasteNodes() {
+		MFrag mfrag = controller.getCurrentMFrag();
+		Object held = InternalClipboard.getInstance().getFromClipboard();
+		if (context.isEditingPaused()) {
+			status.setText(words.get("editingPaused"));
+			return;
+		}
+		if (!(held instanceof NodeClipboard) || mfrag == null) {
+			status.setText(words.get("nothingToPaste"));
+			return;
+		}
+		NodeClipboard copied = (NodeClipboard) held;
+		if (!copied.isFrom(controller.getModel())) {
+			status.setText(words.get("pasteOtherModel"));
+			return;
+		}
+		Point pointer = canvas.getMousePosition(), corner = copied.corner();
+		Map<Node, Point> pasted;
+		try {
+			pasted = pointer == null ? copied.paste(controller, BESIDE, BESIDE)
+					: copied.paste(controller, pointer.x - corner.x, pointer.y - corner.y);
+		} catch (Exception e) {
+			context.failed(e);
+			canvas.update(); // it shows what is in the model now
+			return;
+		}
+		canvas.centre(pasted);
+		canvas.setShapeStateAll(UShape.STATE_NONE, null);
+		controller.unselectAll();
+		Rectangle all = null;
+		for (Node node : pasted.keySet()) {
+			UShape shape = canvas.getNodeUShape(node);
+			shape.setState(UShape.STATE_SELECTED, null);
+			controller.selectNode(node);
+			all = all == null ? new Rectangle(shape.getBounds()) : all.union(shape.getBounds());
+		}
+		canvas.scrollRectToVisible(all);
+		status.setText(pasted.size() == 1 ? words.get("pasted", Part.label(pasted.keySet().iterator().next(), words))
+				: words.get("pastedMany", pasted.size(), mfrag.getName()));
+	}
+
+	private static final int BESIDE = 24;
 
 	private void showNotices() {
 		notices.removeAll();
@@ -1426,7 +1515,8 @@ public class MEBNEditor extends JPanel {
 				}
 			}
 			for (MFragNodeShape shape : added) {
-				if (shape.getNode() == centred) {
+				Point centredAt = centred.get(shape.getNode());
+				if (centredAt != null) {
 					Dimension size = shape.getBody().getSize();
 					shape.place(new Rectangle(Math.max(NodeSpread.ROOM, centredAt.x - size.width / 2),
 							Math.max(NodeSpread.ROOM, centredAt.y - size.height / 2), size.width, size.height));
@@ -1629,17 +1719,43 @@ public class MEBNEditor extends JPanel {
 
 		/** Draws a node that was just added, with its middle at a place, or at the nearest one with room. */
 		void centre(Node added, double x, double y) {
+			centre(Collections.singletonMap(added, new Point((int) Math.round(x), (int) Math.round(y))));
+		}
+
+		/** Draws nodes that were just added, each with its middle at a place, or at the nearest one with room. */
+		void centre(Map<Node, Point> added) {
 			centred = added;
-			centredAt = new Point((int) Math.round(x), (int) Math.round(y));
 			try {
 				update();
 			} finally {
-				centred = null;
+				centred = Collections.emptyMap();
 			}
 		}
 
-		private transient Node centred;
-		private transient Point centredAt;
+		private transient Map<Node, Point> centred = Collections.emptyMap();
+
+		/** @return where the middle of a node is now */
+		private Point centreOf(Node node) {
+			Rectangle body = ((MFragNodeShape) getNodeUShape(node)).getBody();
+			return new Point((int) body.getCenterX(), (int) body.getCenterY());
+		}
+
+		// Core's key listener and Edit menu call these three; its own versions share data between a node and its copy
+
+		@Override
+		public void copySelection() {
+			copyNodes(false);
+		}
+
+		@Override
+		public void cutSelection() {
+			copyNodes(true);
+		}
+
+		@Override
+		public void pasteFromClipboard() {
+			pasteNodes();
+		}
 
 		/** The user dragged an arc from one node to another. Core would add one that is there already, and says nothing when it can't. */
 		@Override
