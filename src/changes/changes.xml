@@ -42,6 +42,9 @@
 			<action dev="Rommel Carvalho" type="fix" issue="2959">
 				For plug-ins: a network canvas (GraphPane) can be used in a window that isn't a NetworkWindow; adding a node or going back to the selection tool no longer fails there with a NullPointerException. (2959)
 			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3047">
+				Saving asks about every file it would replace: also the X.owl and X.repository beside a MEBN model's X.ubf (with plug-in MEBN 1.24.0), the files of an MSBN's sections (with plug-in MSBN 1.2.2), and a name without extension saved as .net.gz. New default method BaseIO.getFilesWritten(File, Graph) for plug-ins. (3047)
+			</action>
 			<action dev="Rommel Carvalho" type="fix" issue="2959">
 				Plug-in MEBN 1.24.0: two things no longer use the MEBN engine at the same moment in one program. While a query runs, or a knowledge base is loaded, saved, cleared or created, the same actions in another MEBN window show a message that says what is using the engine and change nothing. Headless queries and MEBN Learning wait for their turn. (2959)
 			</action>
