@@ -40,7 +40,7 @@ TO CONFIRM ON THE FINAL BUILD: The 26 plug-in ZIPs below were installed together
 
 | Plug-in ZIP | Tier | Also install |
 |---|---|---|
-| `unbbayes.prs.mebn-1.23.1-dist.zip` (MEBN / PR-OWL) | supported | — |
+| `unbbayes.prs.mebn-1.23.2-dist.zip` (MEBN / PR-OWL) | supported | — |
 | `unbbayes.gui.mebn.ontology.protege-1.2.15-dist.zip` (PR-OWL 2) | supported | `unbbayes.prs.mebn` |
 | `unbbayes.prs.mebn.ontology.prowl2.textmode-1.1.1-dist.zip` | supported | `unbbayes.prs.mebn` |
 | `unbbayes.prs.mebn.simulation.sampling.GibbsSampling-0.1.6-dist.zip` | supported | `unbbayes.prs.mebn`, `unbbayes.simulation.sampling.GibbsSampling`, `unbbayes.simulation.montecarlo.sampling` |
