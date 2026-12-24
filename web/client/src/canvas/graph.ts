@@ -22,6 +22,8 @@ export interface Bar {
   chosen?: string;
   /** Why the decision has no expected utilities yet (#3528). */
   missing?: MissingUtilities;
+  /** The evidence that depends on the decision: the utility answers a what-if, and a bar would say which option to choose (#3528). */
+  whatIf?: string[];
 }
 
 /** What to do about a decision without expected utilities: decide, or add or remove evidence. No evidence is named if the network is too large. */
@@ -142,7 +144,7 @@ export function decisionBars(options: string[], eu: DecisionUtilities | undefine
     }
     return utility === null
       ? { state, probability: null, impossible: true }
-      : { state, utility, probability: high === low ? 1 : (utility - low) / (high - low), best: eu.bestOptions ? eu.bestOptions.includes(state) : state === eu.best };
+      : { state, utility, probability: high === low ? 1 : (utility - low) / (high - low), best: eu.bestOptions ? eu.bestOptions.includes(state) : state === eu.best, ...(eu.noBest ? { whatIf: eu.noBest } : {}) };
   });
 }
 

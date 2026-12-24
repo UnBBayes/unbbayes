@@ -40,5 +40,15 @@ test('a result of the test, entered before the test is decided, leaves the test 
   await page.getByTestId('node-Seismic').locator('.belief-bar').first().getByRole('button').click();
   await expect(card.locator('.belief-bar.best')).toHaveCount(0);
   await expect(card.locator('.belief-value').first()).toHaveText(/\d/);
-  await expect(page.getByText(/^No best option for Test: the evidence on Seismic depends on this decision\./)).toBeVisible();
+  await expect(card.locator('.belief-track')).toHaveCount(0);
+  // the sentence is on the status line, and in a narrow window on lines of its own above it
+  const note = page.getByText(/^No best option for Test: the evidence on Seismic depends on this decision\./);
+  const connection = page.locator('.ub-statusbar .ub-connection');
+  for (const [width, own] of [[1280, false], [1100, true], [375, true]] as const) {
+    await page.setViewportSize({ width, height: 720 });
+    await expect(note).toBeVisible();
+    const [text, line] = [(await note.boundingBox())!, (await connection.boundingBox())!];
+    expect(text.y + text.height <= line.y).toBe(own);
+    expect(await note.evaluate((p) => p.scrollWidth <= p.clientWidth && p.getBoundingClientRect().right <= innerWidth)).toBe(true);
+  }
 });

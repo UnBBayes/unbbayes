@@ -47,7 +47,7 @@ public class BnResources_pt extends ListResourceBundle {
 		{"tooImprobableEvidence","Estas evidências são tão improváveis juntas que o UnBBayes não consegue calcular uma resposta. Remova ou mude algumas delas."},
 		{"numbersWithoutFindings","Até lá, os outros nós mostram suas probabilidades sem nenhuma evidência."},
 		{"statusWithoutFindings","Sem resposta para estas evidências. Os números mostrados não as incluem."},
-		{"utilitiesTooMany","Ainda não há utilidades esperadas para {0}: esta rede é grande demais para calculá-las enquanto {1} está em aberto. Decida {1} primeiro."},
+		{"utilitiesTooMany","Ainda não há utilidades esperadas para {0}. Esta rede é grande demais para calculá-las enquanto {1} estiver em aberto, por isso decida {1} primeiro."},
 		{"utilitiesMissing","Ainda não há utilidades esperadas para {0}. Decida {1}, {2} ou {3}."},
 		{"utilitiesMissingEnter","adicione uma evidência em {0}"},
 		{"utilitiesMissingEnterAll","adicione evidências em tudo o que se sabe em {0}"},

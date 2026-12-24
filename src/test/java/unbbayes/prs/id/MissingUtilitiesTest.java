@@ -210,10 +210,10 @@ public class MissingUtilitiesTest {
 		assertEquals(Collections.singleton(d2), MissingUtilities.of(net).keySet());
 		assertEquals(0, d2.getMarginalAt(63), 0);
 		assertEquals(126.5, d1.getMarginalAt(0), 1e-3);
-		assertEquals("No expected utilities for D2 yet: this network is too large to calculate them while D1 is open. Decide D1 first.",
+		assertEquals("No expected utilities for D2 yet. This network is too large to calculate them while D1 is open, so decide D1 first.",
 				text(d2, Locale.ROOT));
-		assertEquals("Ainda não há utilidades esperadas para D2: esta rede é grande demais para calculá-las enquanto D1 está em aberto."
-				+ " Decida D1 primeiro.", text(d2, new Locale("pt")));
+		assertEquals("Ainda não há utilidades esperadas para D2. Esta rede é grande demais para calculá-las enquanto D1 estiver em aberto,"
+				+ " por isso decida D1 primeiro.", text(d2, new Locale("pt")));
 
 		d1.addFinding(0);
 		algorithm.propagate();

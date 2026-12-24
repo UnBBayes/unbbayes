@@ -575,7 +575,7 @@ const messages: Record<Locale, Messages> = {
     impossibleOptionOf: (node: string, option: string) => `${node} = ${option} is impossible with this evidence, so it has no expected utility.`,
     missingUtilities: (node: string, { decide, enter, remove }: MissingUtilities) =>
       remove.length === 0
-        ? `No expected utilities for ${node} yet: this network is too large to calculate them while ${decide} is open. Decide ${decide} first.`
+        ? `No expected utilities for ${node} yet. This network is too large to calculate them while ${decide} is open, so decide ${decide} first.`
         : `No expected utilities for ${node} yet. Decide ${decide}, add evidence on ${enter.length > 2 ? `everything that is known at ${decide}` : enter.join(' and ')}, or remove the evidence ${remove.length > 2 ? `that depends on ${decide}` : `on ${remove.join(' and ')}`}.`,
     missingUtilityOf: (node: string, option: string) => `Expected utility of ${node} = ${option}: not known yet.`,
     noBestOption: (node: string, evidence: string[]) =>
@@ -1005,7 +1005,7 @@ const messages: Record<Locale, Messages> = {
     impossibleOptionOf: (node: string, option: string) => `${node} = ${option} é impossível com estas evidências e por isso não tem utilidade esperada.`,
     missingUtilities: (node: string, { decide, enter, remove }: MissingUtilities) =>
       remove.length === 0
-        ? `Ainda não há utilidades esperadas para ${node}: esta rede é grande demais para calculá-las enquanto ${decide} está em aberto. Decida ${decide} primeiro.`
+        ? `Ainda não há utilidades esperadas para ${node}. Esta rede é grande demais para calculá-las enquanto ${decide} estiver em aberto, por isso decida ${decide} primeiro.`
         : `Ainda não há utilidades esperadas para ${node}. Decida ${decide}, ${enter.length > 2 ? `adicione evidências em tudo o que se sabe em ${decide}` : `adicione uma evidência em ${enter.join(' e ')}`} ou ${remove.length > 2 ? `remova as evidências que dependem de ${decide}` : `remova a evidência de ${remove.join(' e ')}`}.`,
     missingUtilityOf: (node: string, option: string) => `Utilidade esperada de ${node} = ${option}: ainda desconhecida.`,
     noBestOption: (node: string, evidence: string[]) =>

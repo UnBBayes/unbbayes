@@ -5,7 +5,7 @@ import { createContext } from 'react';
 
 import type { Explain } from '../account/ViewOnly';
 import type { Messages } from '../i18n';
-import type { Bar } from './graph';
+import { utilityText, type Bar } from './graph';
 
 export interface EvidenceHandler {
   /**
@@ -19,7 +19,7 @@ export interface EvidenceHandler {
   explain?: Explain;
   /** False while the editor cannot send edits (disconnected). */
   enabled: boolean;
-  messages: Pick<Messages, 'observe' | 'clearFinding' | 'ruledOut' | 'ruleOutHint' | 'softEvidence' | 'softEvidenceFor' | 'updating' | 'expectedUtilityOf' | 'bestOption' | 'notChosenOption' | 'impossibleOption' | 'impossibleOptionOf' | 'missingUtilities' | 'missingUtilityOf'>;
+  messages: Pick<Messages, 'observe' | 'clearFinding' | 'ruledOut' | 'ruleOutHint' | 'softEvidence' | 'softEvidenceFor' | 'updating' | 'expectedUtilityOf' | 'bestOption' | 'notChosenOption' | 'impossibleOption' | 'impossibleOptionOf' | 'missingUtilities' | 'missingUtilityOf' | 'noBestOption'>;
 }
 
 export const EvidenceContext = createContext<EvidenceHandler | null>(null);
@@ -34,4 +34,11 @@ export function noUtility(bar: Bar, node: string, messages: EvidenceHandler['mes
     return { text: '?', why, label: `${messages.missingUtilityOf(node, bar.state)} ${why}` };
   }
   return bar.impossible ? { text: messages.impossibleOption, why: messages.impossibleOptionOf(node, bar.state) } : null;
+}
+
+/** The expected utility in words, and why no option is the best; null unless the evidence depends on the decision (#3528). */
+export function whatIfText(bar: Bar, node: string, messages: EvidenceHandler['messages']): string | null {
+  return bar.whatIf && bar.utility !== undefined
+    ? `${messages.expectedUtilityOf(node, bar.state, utilityText(bar.utility))}. ${messages.noBestOption(node, bar.whatIf)}`
+    : null;
 }

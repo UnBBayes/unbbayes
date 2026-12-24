@@ -193,7 +193,7 @@ de status diz o que fazer.
 
 Se parte das evidências depende de uma decisão ainda em aberto, tome essa decisão primeiro. Até lá, os números dela
 respondem a um "e se" e não dizem qual opção escolher. Cada número conta só os casos que terminam com esta evidência. Uma
-opção pode parecer boa porque os casos ruins dela ficam de fora. Por isso nenhuma opção fica em negrito, e a barra de status avisa.
+opção pode parecer boa porque os casos ruins dela ficam de fora. Por isso nenhuma opção fica em negrito nem tem barra, e a barra de status diz por quê.
 
 ![A prospecção de petróleo: utilidades esperadas de Test e Drill](../assets/user-guide/web-pt/influence-diagram.png)
 

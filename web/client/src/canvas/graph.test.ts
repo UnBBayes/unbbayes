@@ -276,7 +276,7 @@ describe('expected utilities on decision cards (#908)', () => {
     const eu = (more: object) => ({ options: ['a'], expectedUtilities: [null], best: null, ...more });
     const missing = (decide: string) => eu({ noUtilities: { decide, enter: [], remove: [] } });
     const note = (...entries: [string, ReturnType<typeof eu>][]) => utilitiesNote(doc, new Map(entries), messagesFor('en'));
-    expect(note(['D2', missing('D1')], ['D1', missing('D2')])).toContain('for D1 yet: this network is too large');
+    expect(note(['D2', missing('D1')], ['D1', missing('D2')])).toContain('for D1 yet. This network is too large');
     expect(note(['D1', eu({ noBest: ['F'] })], ['D2', missing('D1')])).toContain('for D2 yet');
     expect(note(['D2', eu({ noBest: ['F'] })], ['D1', eu({ noBest: ['F'] })])).toContain('No best option for D1');
     expect(note(['D1', eu({ best: 'a' })])).toBeNull();

@@ -190,9 +190,9 @@ class Network:
     def expected_utilities(self) -> dict[str, dict[str, float | None]]:
         """For an influence diagram: ``{decision: {option: expected utility}}``.
 
-        An option under which the evidence is impossible has ``None``. So has every option of a decision
-        that can't be calculated yet, because evidence depends on another open decision; then
-        ``do("expected_utilities")`` says why, in ``noUtilities``.
+        An option under which the evidence is impossible has ``None``. So has every option of a
+        decision that can't be calculated yet, because evidence depends on another open decision;
+        then ``do("expected_utilities")`` says why, in ``noUtilities``.
         """
         data = self.do("expected_utilities")
         return {

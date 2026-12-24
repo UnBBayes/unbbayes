@@ -589,13 +589,18 @@ describe('Canvas', () => {
         expect(rows[1].getAttribute('title')).toBe(why);
         expect(rows[1].querySelector('button')!.getAttribute('aria-label')).toBe(`${observe}${label} ${why}`);
       }
-      expect(screen.getByText(why).className).toBe('editor-eu-problem');
+      expect(screen.getByText(why).className).toBe('ub-status-note');
       localStorage.setItem('unbbayes.leftPanel', 'closed');
     });
 
-    it('marks no option as the best while the evidence depends on the decision, and says so (#3528)', async () => {
+    it.each([
+      [{}, 'Observe Drill = yes. '],
+      [{ shared: { role: 'viewer', member: true, by: 'Ana', byProviders: [] } }, 'yes. '],
+    ] as const)('marks no option as the best while the evidence depends on the decision, draws no bars, and says so (%o, #3528)', async (access, observe) => {
+      localStorage.removeItem('unbbayes.leftPanel');
       render(<Canvas store={store} messages={messagesFor('en')} />);
-      joinOil();
+      socket.push({ type: 'state', ...oil });
+      socket.push({ type: 'ready', networkId: 'n1', version: 3, ...access });
       const read = socket.sent.filter((m) => m.action === 'expected_utilities').at(-1)!;
       await act(async () =>
         socket.answer('accepted', read, 3, { logged: false, result: { ok: true, action: 'expected_utilities', data: { decisions: [{ node: 'Drill', options: ['yes', 'no'], expectedUtilities: [59.3, 45.3], impossible: [], best: null, bestOptions: [], noUtilities: null, noBest: { reason: 'x', evidence: ['Review'] }, fixedByEvidence: false }] } } }),
@@ -603,7 +608,16 @@ describe('Canvas', () => {
       const card = screen.getByTestId('node-Drill');
       expect([...card.querySelectorAll('.belief-value')].map((v) => v.textContent)).toEqual(['59.3', '45.3']);
       expect(card.querySelector('.best')).toBeNull();
-      expect(screen.getByText("No best option for Drill: the evidence on Review depends on this decision. The numbers answer a what-if. They don't say which option to choose.")).toBeTruthy();
+      const note = "No best option for Drill: the evidence on Review depends on this decision. The numbers answer a what-if. They don't say which option to choose.";
+      expect(screen.getByText(note)).toBeTruthy();
+      const panel = [...document.querySelectorAll('.evidence-node')].find((n) => n.textContent!.includes('Drill'))!.querySelectorAll('.evidence-row');
+      for (const rows of [card.querySelectorAll('.belief-bar'), panel]) {
+        expect(rows[0].querySelector('.belief-track')).toBeNull();
+        expect(rows[0].getAttribute('title')).toBe(`Expected utility of Drill = yes: 59.3. ${note}`);
+        expect(rows[0].querySelector('button')!.getAttribute('title')).toBeNull(); // it would hide the row's
+        expect(rows[0].querySelector('button')!.getAttribute('aria-label')).toBe(`${observe}Expected utility of Drill = yes: 59.3. ${note}`);
+      }
+      localStorage.setItem('unbbayes.leftPanel', 'closed');
     });
 
     it('says why there are no expected utilities when the read fails', async () => {

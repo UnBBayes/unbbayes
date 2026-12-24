@@ -1265,11 +1265,10 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
         items={[
           doc ? messages.sizeSummary(doc.nodes.length, doc.edges.length) : null,
           pEvidence,
-          // the beliefs' notice already says why the network doesn't compile
-          expected.error && !beliefsError ? <span className="editor-eu-problem">{messages.noExpectedUtilities(expected.error)}</span> : null,
-          utilitiesText ? <span className="editor-eu-problem">{utilitiesText}</span> : null,
           stale && doc ? <span className="editor-updating">{messages.updating}</span> : null,
         ]}
+        // the beliefs' notice already says why the network doesn't compile
+        note={expected.error ? !beliefsError && messages.noExpectedUtilities(expected.error) : utilitiesText}
         trailing={
           <>
             <ServiceVersions messages={messages} />

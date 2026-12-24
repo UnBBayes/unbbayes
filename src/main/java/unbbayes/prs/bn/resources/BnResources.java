@@ -48,7 +48,7 @@ public class BnResources extends ListResourceBundle {
 		{"tooImprobableEvidence","These findings are so improbable together that UnBBayes can't compute an answer. Remove or change some of them."},
 		{"numbersWithoutFindings","Until then, the other nodes show their probabilities without any findings."},
 		{"statusWithoutFindings","No answer for these findings. The numbers shown don't include them."},
-		{"utilitiesTooMany","No expected utilities for {0} yet: this network is too large to calculate them while {1} is open. Decide {1} first."},
+		{"utilitiesTooMany","No expected utilities for {0} yet. This network is too large to calculate them while {1} is open, so decide {1} first."},
 		{"utilitiesMissing","No expected utilities for {0} yet. Decide {1}, {2}, or {3}."},
 		{"utilitiesMissingEnter","add evidence on {0}"},
 		{"utilitiesMissingEnterAll","add evidence on everything that is known at {0}"},
