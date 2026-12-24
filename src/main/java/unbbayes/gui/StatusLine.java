@@ -89,6 +89,7 @@ public class StatusLine extends JPanel {
 		setLayout(new BoxLayout(this, BoxLayout.X_AXIS));
 		warningCount.putClientProperty(FlatClientProperties.BUTTON_TYPE,
 				FlatClientProperties.BUTTON_TYPE_TOOLBAR_BUTTON); // flat, with FlatLaf's hover
+		warningCount.setName("warningCount"); // the same in every language, for tests and picture scenarios
 		warningCount.setFocusPainted(false); // the focus outline is the new design's only: see paintChildren
 		warningCount.putClientProperty(HTML_DISABLE, true);
 		warningCount.setIcon(SvgIcons.load(SvgIcons.LUCIDE_DIR + "triangle-alert.svg", 12));

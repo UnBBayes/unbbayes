@@ -1055,8 +1055,8 @@ public class UnBBayesFrame extends JFrame {
 				.actionPerformed(new ActionEvent(this, ActionEvent.ACTION_PERFORMED, "example"));
 	}
 
-	/** Shows File &gt; Open Example. The lists are read now, not at start-up. */
-	void showExamples() {
+	/** Shows File &gt; Open Example, also for a module's own button. The lists are read now, not at start-up. */
+	public void showExamples() {
 		new OpenExampleDialog(this, exampleGroups(), this::openExample, this::showGallery).setVisible(true);
 	}
 

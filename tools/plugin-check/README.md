@@ -38,6 +38,10 @@ depends on class-path order. Any jar in two versions fails the check:
   the code needs and exclude the other in the module's `pom.xml`, as the Protégé and PR-OWL 2 RL modules do
   for `activation` and `org.osgi.core`.
 
+It also fails if a ZIP or the core's download holds the MEBN 2.0 editor (`modules/unbbayes.prs.mebn.editor`), as a jar of
+its own or inside another UnBBayes jar. The editor is built and tested with the other modules, but ships only with
+MEBN 2.0 (#2877). The release that ships it takes this check out.
+
 ## Known failures
 
 `known-failures.txt` lists plug-ins that are known to fail, one per line with the open issue that

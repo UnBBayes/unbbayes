@@ -93,6 +93,7 @@ module artifacts from the local repository; the other artifacts were already the
 | OptimizerUtils | no | yes | 27 / 5 / 5 / 0 | data/expectation mismatches, "Invalid number of samples: 30", two `OutOfMemoryError`s (default heap) |
 | unbbayes.prs.mebn.ssbn.noisymax | no | yes | no tests | |
 | unbbayes.learning.mebn | no | yes | 41 / 0 / 0 / 0 | internal, not shipped until 0.5.0 (#1756): the Java side of `python/mebn-learning`; new, written for this reactor |
+| unbbayes.prs.mebn.editor | no | yes | 11 / 0 / 0 / 0 | not shipped before MEBN 2.0 (#2206): the new MEBN editor; new, written for this reactor |
 | unbbayes.prs.mebn.ssbn.ssmsbn | no | yes | no tests | |
 | unbbayes.prs.mebn.ontology.prowl2.textmode | no | yes | 43 / 0 / 4 / 0 | `SaveBNInPROWLSSBNTest` loads `http://www.pr-owl.org/pr-owl-ssbn.owl` from the network |
 | unbbayes.prs.mebn.simulation.sampling.GibbsSampling | no | yes | 1 / 0 / 1 / 0 | `2Groups.ubf` test resource rejected as "invalid pr-owl format" |

@@ -1,0 +1,73 @@
+package unbbayes.gui.mebn.editor;
+
+import javax.swing.BorderFactory;
+import javax.swing.Box;
+import javax.swing.BoxLayout;
+import javax.swing.JButton;
+import javax.swing.JPanel;
+
+import com.formdev.flatlaf.util.UIScale;
+
+import unbbayes.draw.CanvasPalette;
+import unbbayes.gui.ViewSwitch;
+
+/**
+ * The editor's top row: which view shows, at the left, and what works on the whole model, at the right. What later pieces
+ * of the editor bring is off, and its tooltip says so.
+ */
+class Header extends JPanel {
+
+	private static final long serialVersionUID = 1L;
+
+	private final Words words;
+	final ViewSwitch views;
+	final JButton knowledgeBase;
+	final JButton more;
+	final JButton ask;
+
+	Header(Words words) {
+		setLayout(new BoxLayout(this, BoxLayout.X_AXIS)); // it centres them in the row's height
+		this.words = words;
+		setName("editorHeader");
+		views = new ViewSwitch(words.get("view"), words.get("viewModel"), words.get("viewMap"), words.get("viewBeliefs"));
+		views.setNameAt(0, "viewModel");
+		views.setNameAt(1, "viewMap");
+		views.setNameAt(2, "viewBeliefs");
+		views.setEnabledAt(1, false, words.get("mapLater"));
+		views.setEnabledAt(2, false, words.get("beliefsLater"));
+		knowledgeBase = Look.button("knowledgeBase", words.get("knowledgeBaseEmpty"), words.get("knowledgeBaseLater"));
+		more = Look.button("more", words.get("more"), words.get("moreLater"));
+		ask = Look.button("ask", words.get("ask"), words.get("askLater"));
+		Look.primary(ask);
+		add(views);
+		add(Box.createHorizontalGlue());
+		for (JButton button : new JButton[] {knowledgeBase, more, ask}) {
+			add(Box.createHorizontalStrut(UIScale.scale(8)));
+			add(button);
+		}
+		applyTheme();
+	}
+
+	/** Says how many observations the model has. */
+	void setObservations(int observations) {
+		knowledgeBase.setText(observations == 0 ? words.get("knowledgeBaseEmpty")
+				: words.count("knowledgeBase", observations));
+	}
+
+	@Override
+	public void updateUI() {
+		super.updateUI();
+		if (ask != null) { // null while JPanel's constructor calls this
+			applyTheme();
+		}
+	}
+
+	private void applyTheme() {
+		CanvasPalette palette = CanvasPalette.current();
+		setBackground(palette.nodeFill());
+		setBorder(BorderFactory.createCompoundBorder(
+				BorderFactory.createMatteBorder(0, 0, UIScale.scale(1), 0, palette.divider()),
+				BorderFactory.createEmptyBorder(UIScale.scale(8), UIScale.scale(12), UIScale.scale(8),
+						UIScale.scale(12))));
+	}
+}
