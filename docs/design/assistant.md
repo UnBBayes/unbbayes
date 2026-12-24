@@ -198,7 +198,8 @@ the probabilities.* So it also comes after **Don't send**, after a change from a
 
 - **The note belongs to the whole network,** not to a table. It stays when an arc or a state changes, and every way of saving writes it: *File > Save*, *Save as* and the Assistant's own action.
 - **Three ways to get one:** the Assistant learned the network, *Keep my arcs, learn only the tables* filled it (its *Undo* takes the note away again), or it came from the Learning window. All three are in the same release, because the card promises it.
-- **The agreement stays on this computer,** in the Assistant's settings: which columns, and which service. It is never saved with the network, so a colleague who gets the file is asked.
+- **The note has a random number of its own,** made when the network is learned. The agreement refers to that number, so two files with the same columns never share one agreement.
+- **The agreement stays on this computer,** in the Assistant's settings: which note, which columns, and which service. It is never saved with the network, so a colleague who gets the file is asked.
 - **If the note is missing,** UnBBayes can't know that the network came from a file, and treats it like any other. That is so for networks that were learned before this release or in another program, or when a note beside the network wasn't copied with it. The guide says this.
 
 **The learned network has a neutral name,** *Learned network*, because its name also goes to the model. The person can save it under any name. For a network with the note, the model still gets *Learned network*, never that name or its folder. Only the person sees *Learned from Chest_Clinic.txt*.
@@ -315,8 +316,11 @@ The release comes before Core 5.0, so there is no strip, no marks and no tabs. T
 
 The screen is the same. Where its model runs, who pays and what is stored are open in #1076, so the picture names no model.
 
-**Open question, for Rommel:** in a shared network, who sees the marks, and who can undo? The proposal: everybody who can edit sees them, with the name of
-who asked, and each person takes back only their own.
+**In a shared network** (Rommel's decision of 24 December 2026, on #1076):
+
+- **Everybody who can edit sees the Assistant's changes,** with the name of the person who asked for them: on the line above the network and in each mark's tooltip.
+- **Each person can undo only the changes they asked for.** On the others, *Undo* isn't there.
+- **When somebody else's later change depends on yours,** *Undo* would take theirs back too, so it isn't done. The line names the person and the change: *Ana's change to Dyspnea depends on this one, so it can't be undone.* On a computer of one's own nothing changes: there, both can be undone together.
 
 ## Where every function goes
 
@@ -570,7 +574,7 @@ classDiagram
 8. **The contradictions checked before the search.** The learner does it only when it starts; the same check has to be callable alone.
 9. **The learning actions in the desktop app:** finding them (#3370), keeping the data between calls (#3371), and running in the background with *Stop* (#3372).
 10. **The note *learned from a file* on the whole network.** Nothing in the desktop writes one today: only the action `save_network` writes the sources of the tables, to `<network>.provenance.json`, and those of a table go away when an arc changes. The note needs one place in the network, and every way of saving has to write it. Inside
-    the network's own file is best, because it then survives a copy; where a format can't keep it, it goes beside the file. The Core team decides which formats can. The Learning window sets the same note on what it makes.
+    the network's own file is best, because it then survives a copy; where a format can't keep it, it goes beside the file. The Core team decides which formats can. The Learning window sets the same note on what it makes. It carries a random number, and `DataConsent` keeps the agreement under it. A test: a yes for one file is no yes for a second file with the same columns.
 
 ## Building order
 
@@ -626,6 +630,7 @@ The words of [Core 5.0](core-5.md#words) hold here. New ones:
 | Learn in the Learning window · Leave it out | Aprender na janela Aprendizagem · Deixar de fora |
 | Send this network to Google? It was learned from your file. | Enviar esta rede ao Google? Ela foi aprendida com seu arquivo. |
 | It is there because you said so. The data can't confirm its direction. | Ele existe porque você disse. Os dados não confirmam a direção. |
+| Ana's change to Dyspnea depends on this one, so it can't be undone. | A mudança de Ana em Dispneia depende desta, então não dá para desfazer. |
 | Learned from … · Three things to check | Aprendi com … · Três coisas para conferir |
 | Set up the Assistant · Get Ollama… · Check again | Configurar o Assistente · Obter o Ollama… · Conferir de novo |
 
