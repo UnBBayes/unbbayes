@@ -67,7 +67,7 @@ public class LearnAndReview {
 }
 ```
 
-The output isn't shown, because the classes don't exist yet. The tutorial step of #3131 will have a program like this one, with an output that every build checks.
+The [tutorial](../tutorials/learning-api.md#one-request-one-run-one-result-preview) has a program like this one, with an output that every build checks.
 
 ## The classes
 
@@ -182,7 +182,7 @@ classDiagram
 - **`add(from, to)`** draws a new arc or brings back one that was left out. If the two are already connected, it does what `direct` does.
 - **A change that isn't possible changes nothing** and returns the reason as a `LearningProblem`, for the status line: the arc would close a circle, with its nodes, or it goes against a fact. That includes removing a required arc. The person said both things, so the fact has to go first, in step 3. The message names the fact and that step. A change that worked returns an empty `Optional`.
 - **A mistake of the program** is an `IllegalArgumentException`: a name that isn't there, or `direct` or `remove` for two variables with no arc.
-- **`leaveOutBelow`** never removes an arc that is required, that the person added or directed, or that has no share.
+- **`leaveOutBelow`** never removes an arc that is required, that the person added or directed, or that has no share. It is a level: a lower share brings back what a higher one left out, except an arc that would close a circle by now.
 - **Removing an arc changes no other arc.** What was open stays open, because the data still can't tell. Only a chosen direction can make other arcs solid.
 
 #3132 adds three things:
@@ -198,7 +198,10 @@ They only gain members, which `PublicApiTest` checks for the marked ones:
 - `StructureConstraints`: a copy, and the nodes of a circle. `check` keeps its text.
 - `BootstrapArcStrength`: a second flag, which stops and keeps, and the facts, for D5. Without facts it counts and averages as today.
 
-**Today's window should not change.** It has no *must* or *can't* lines. Its averaging already gives each resample the arcs of *Relations* and the limits on parents. #3131 checks this with a test. If a number does change there, it is a fix with its own line in the release notes and the numbers before and after.
+**Today's window:** its averaging gives the same numbers as before in 90 runs (two methods, three scores, five seeds, with and without counts). Two things changed in #3131, and each has its own line in the release notes:
+
+- **Large counts:** the resamples are drawn from the counts, and the rows aren't written out in memory. Up to 10 million cases, a seed gives the same resamples as before; above that, other ones. More than 2,147,483,647 cases are refused with a message.
+- **MDL with counts (#3511):** the score used the number of rows instead of the number of cases. Averaging was right, because it wrote the rows out; a single run wasn't.
 
 ## Risks
 

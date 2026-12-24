@@ -163,10 +163,16 @@ public class BootstrapStructureRunnerTest {
 		assertEquals("ignoring the counts would learn from the distinct cases only", distinct,
 				BootstrapStructureRunner.dataset(vars, compactMatrix, vector, distinct, false).size());
 
+		Dataset counted = BootstrapStructureRunner.countedDataset(vars, compactMatrix, vector, distinct, true);
+		assertEquals("the counts aren't written out (#3131)", distinct, counted.size());
+		assertEquals(full.size(), counted.getCaseCount());
+
 		BootstrapStructureRunner runner = new BootstrapStructureRunner(4, 0.5, 11);
 		Dag compact = runner.learn(BootstrapStructureRunner.baseLearner(TABU_BIC, vars), fromCompact, null, null);
 		Dag expanded = runner.learn(BootstrapStructureRunner.baseLearner(TABU_BIC, vars), fromExpanded, null, null);
 		assertEquals(expanded.arcNames(), compact.arcNames());
+		assertEquals(expanded.arcNames(), runner
+				.learn(BootstrapStructureRunner.baseLearner(TABU_BIC, vars), counted, null, null).arcNames());
 	}
 
 	/** Bootstrap averaging needs complete data; a missing value is refused with the window's message. */
@@ -437,5 +443,28 @@ public class BootstrapStructureRunnerTest {
 		assertEquals(1, errors.size());
 		assertNotEquals(-1, errors.get(0).indexOf(chest.getVariables().get(0).getName()));
 		assertNull(controller.getPamp()[1]);
+	}
+
+	/** A count is worth that many rows, but isn't written out; above two billion cases there is a message (#3131). */
+	@Test(timeout = 60000)
+	public void theControllerTakesAVeryLargeCount() throws Exception {
+		List<String> errors = new ArrayList<String>();
+		final OrdenationInterationController controller = controllerWithChestClinic(errors);
+		int[][] matrix = { chest.getMatrix()[0], chest.getMatrix()[1] };
+		controller.setLearningData(matrix, new int[] { 500000000, 1 }, 2, true);
+		SwingUtilities.invokeAndWait(new Runnable() {
+			public void run() {
+				controller.continueEvent(SCORING, "Tabu", "BIC", "", new BootstrapStructureRunner(3, 0.5, 1));
+			}
+		});
+		waitForTheRun(controller);
+		assertEquals(new ArrayList<String>(), errors);
+		assertNotNull(controller.getBootstrapNetwork());
+
+		controller.setLearningData(matrix, new int[] { 2000000000, 2000000000 }, 2, true);
+		controller.continueEvent(SCORING, "Tabu", "BIC", "", new BootstrapStructureRunner(3, 0.5, 1));
+		assertFalse(controller.isBootstrapRunning());
+		assertEquals(1, errors.size());
+		assertNotEquals(errors.get(0), -1, errors.get(0).indexOf("4")); // 4,000,000,000 in the interface's language
 	}
 }

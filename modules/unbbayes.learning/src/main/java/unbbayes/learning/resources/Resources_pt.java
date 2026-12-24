@@ -83,6 +83,7 @@ public class Resources_pt extends ListResourceBundle {
 		{"bootstrapResamplesError","O número de reamostras deve ser um inteiro maior ou igual a 1, como 50."},
 		{"bootstrapThresholdError","O limiar de força do arco deve ser um número de 0 até 1 (sem incluir o 1), como 0,5."},
 		{"bootstrapSeedError","A semente deve ser um número inteiro, como 1."},
+		{"bootstrapCaseLimitError","A média bootstrap não pode usar estes dados: as contagens somam {0} casos, e o máximo é {1}."},
 		{"bootstrapCompleteDataError","A média bootstrap precisa de dados completos:\n{0}\nDesmarque-a para aprender com dados faltantes."},
 		{"bootstrapFailed","A média bootstrap falhou:\n{0}"},
 		// o passo da estrutura: arcos que um DAG da classe aprendida pode apontar para qualquer lado (#1906)

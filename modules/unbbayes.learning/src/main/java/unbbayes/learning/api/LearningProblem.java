@@ -19,6 +19,8 @@ public final class LearningProblem {
 	public enum Kind {
 		/** There are no rows, or the count of every row is 0. */
 		NO_ROWS(true, "There are no rows to learn from"),
+		/** The counts of the rows add up to more than {@link Integer#MAX_VALUE}, about 2.1 billion cases. */
+		TOO_MANY_CASES(true, "The rows stand for more cases than can be counted, " + Integer.MAX_VALUE),
 		/** No variable was chosen. */
 		NO_VARIABLES(true, "There are no variables to learn"),
 		/** A variable has no value in any row. */
