@@ -6,6 +6,8 @@ import java.awt.Font;
 import java.awt.Graphics2D;
 import java.awt.Graphics;
 import java.awt.RenderingHints;
+import java.awt.geom.Arc2D;
+import java.awt.geom.Ellipse2D;
 import java.awt.geom.Line2D;
 
 import javax.swing.BorderFactory;
@@ -95,6 +97,41 @@ final class Look {
 		public int getIconHeight() {
 			return UIScale.scale(6);
 		}
+	}
+
+	/** A cylinder, the sign for a database, with a small arrow after it: a menu button that has no room for its words. */
+	static Icon databaseMenu() {
+		Icon arrow = new MenuArrow();
+		return new Icon() {
+
+			@Override
+			public void paintIcon(Component c, Graphics g0, int x, int y) {
+				Graphics2D g = (Graphics2D) g0.create();
+				g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+				g.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
+				g.translate(x, y);
+				g.scale(UIScale.scale(1f), UIScale.scale(1f));
+				g.setColor(c.getForeground());
+				g.setStroke(new BasicStroke(1.3f));
+				g.draw(new Ellipse2D.Double(1, 1, 11, 4));
+				g.draw(new Line2D.Double(1, 3, 1, 11));
+				g.draw(new Line2D.Double(12, 3, 12, 11));
+				g.draw(new Arc2D.Double(1, 5, 11, 4, 180, 180, Arc2D.OPEN));
+				g.draw(new Arc2D.Double(1, 9, 11, 4, 180, 180, Arc2D.OPEN));
+				g.dispose();
+				arrow.paintIcon(c, g0, x + UIScale.scale(18), y + (getIconHeight() - arrow.getIconHeight()) / 2);
+			}
+
+			@Override
+			public int getIconWidth() {
+				return UIScale.scale(18) + arrow.getIconWidth();
+			}
+
+			@Override
+			public int getIconHeight() {
+				return UIScale.scale(14);
+			}
+		};
 	}
 
 	/** A word that does something, in the accent colour and without a box. */

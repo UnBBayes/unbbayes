@@ -349,7 +349,7 @@ public class MEBNEditorTest {
 	public void theQuestionBeforeDeletingSaysWhatItsButtonsDo() throws Exception {
 		open(1280);
 		on(() -> {
-			JOptionPane question = editor.deleteQuestion("Delete <html><b>x?");
+			JOptionPane question = editor.question("Delete <html><b>x?", "Delete");
 			assertEquals(Arrays.asList("Delete", "Cancel"), Arrays.asList(question.getOptions()));
 			assertEquals("Cancel", question.getInitialValue());
 			assertNull("a name is text", ((JComponent) question.getMessage())
@@ -470,7 +470,7 @@ public class MEBNEditorTest {
 			assertTrue(asked.get(1), asked.get(1).contains("StarshipData_MFrag and all its nodes")
 					&& asked.get(1).contains("StarshipZone"));
 			assertEquals("a line is a label", asked.get(1).split("\n").length,
-					((JComponent) editor.deleteQuestion(asked.get(1)).getMessage()).getComponentCount());
+					((JComponent) editor.question(asked.get(1), "Delete").getMessage()).getComponentCount());
 			editor.getController().getModelController().getModel().setCurrentMFrag(data);
 			editor.getCanvas().resetGraph();
 			editor.getCanvas().getNodeUShape(zone).setState(unbbayes.draw.UShape.STATE_SELECTED, null);

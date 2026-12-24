@@ -36,6 +36,11 @@ on:
       - '.github/workflows/python-quick.yml'
       - 'docs/tutorials/python.md'
       - 'docs/pt/tutorial-python.md'
+      - '!release-notes/**'
+      - '!RELEASE.txt'
+      - '!README.txt'
+      - '!mkdocs.yml'
+      - '!deploy/**'
   # A PR runs the full matrix unless every changed file is on the list below; the files that only feed the
   # package run python-quick.yml (one job), and docs, web, MCP and the core run neither (#1566).
   pull_request:
@@ -62,6 +67,11 @@ on:
       - '.github/workflows/python-quick.yml'
       - 'docs/tutorials/python.md'
       - 'docs/pt/tutorial-python.md'
+      - '!release-notes/**'
+      - '!RELEASE.txt'
+      - '!README.txt'
+      - '!mkdocs.yml'
+      - '!deploy/**'
   # Weekly, so the Pythons and OSes the quick job skips are still exercised when nothing in python/ changes.
   schedule:
     - cron: '23 5 * * 1'

@@ -36,7 +36,6 @@ stale modules/unbbayes.prs.mebn.simulation.sampling.GibbsSampling/plugins/unbbay
 stale modules/unbbayes.prs.mebn.simulation.sampling.GibbsSampling/plugins/unbbayes.simulation.sampling.GibbsSampling/plugin.xml
 stale modules/unbbayes.prs.mebn.softprwol/plugins/unbbayes.gui.mebn.ontology.protege/plugin.xml
 stale modules/unbbayes.prs.mebn.softprwol/plugins/unbbayes.io.NetIO/plugin.xml
-stale modules/unbbayes.prs.mebn.softprwol/plugins/unbbayes.prs.mebn/plugin.xml
 stale modules/unbbayes.prs.mebn.ssbn.noisymax/plugins/unbbayes.prs.bn.inference.extension.NoisyMax/plugin.xml
 stale modules/unbbayes.prs.mebn.ssbn.noisymax/plugins/unbbayes.prs.mebn/plugin.xml
 stale modules/unbbayes.prs.mebn.ssbn.ssmsbn/plugins/unbbayes.prs.mebn/plugin.xml

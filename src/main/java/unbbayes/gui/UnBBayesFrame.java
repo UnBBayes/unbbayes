@@ -391,7 +391,9 @@ public class UnBBayesFrame extends JFrame {
 
 		// add panels to the content pane
 		contentPane.add(topPanel, BorderLayout.NORTH);
-		contentPane.add(new JScrollPane(desktop), BorderLayout.CENTER);
+		contentPane.add(WindowStyle.current() == WindowStyle.NEW
+				? new WindowTabs(desktop, UnBBayesFrame::tabName, UnBBayesFrame::unsavedForTab, resource)
+				: new JScrollPane(desktop), BorderLayout.CENTER);
 		contentPane.add(bottomPanel, BorderLayout.SOUTH);
 
 		applyBrandIcon(this, iconController);
@@ -1298,6 +1300,19 @@ public class UnBBayesFrame extends JFrame {
 			Debug.println(UnBBayesFrame.class, "Could not tell whether " + module.getTitle() + " has changes", e);
 			return true;
 		}
+	}
+
+	/** @return the name of a window's tab (#2982) */
+	private static String tabName(JInternalFrame window) {
+		return window instanceof UnBBayesModule ? nameOf((UnBBayesModule) window) : window.getTitle();
+	}
+
+	/** @return whether a window's tab has the dot of unsaved changes (#2982); null while it compiles, when it can't be told */
+	private static Boolean unsavedForTab(JInternalFrame window) {
+		if (window instanceof NetworkWindow && ((NetworkWindow) window).isCompiling()) {
+			return null;
+		}
+		return window instanceof UnBBayesModule && hasUnsavedChanges((UnBBayesModule) window);
 	}
 
 	/** @return the name of a window's file, or of its content while it has no file */

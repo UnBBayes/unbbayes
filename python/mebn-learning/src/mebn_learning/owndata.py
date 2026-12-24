@@ -439,6 +439,8 @@ class Check:
     choices: list[dict]
     left_out: list[dict]  # {table, row, key, reason}: row counts from 1, without the header
     loaded: Loaded | None
+    db: RawDatabase | None = None  # with ``loaded``: the rows and tables that are kept, as they were read
+    links: dict[str, np.ndarray | str] = field(default_factory=dict)  # and each link's rows, or why it isn't used
 
 
 def _columns(k: int) -> str:
@@ -756,9 +758,11 @@ class _Checker:
         return found
 
 
-def _load(ch: _Checker, links: list[_Link], dropped: set[tuple[str, str]]) -> tuple[Loaded, list[dict]]:
+def _load(
+    ch: _Checker, links: list[_Link], dropped: set[tuple[str, str]]
+) -> tuple[Loaded, list[dict], RawDatabase, dict[str, np.ndarray | str]]:
     """The kept rows and tables in the learner's data model, by the evaluation's rules for columns (``OWN``); and how each column
-    is treated, in the order to start with."""
+    is treated, in the order to start with. Then what :func:`preprocess` got, to learn from fewer rows."""
     names = [t for t in ch.db.tables if t not in ch.no_table]
     tables, new_row = {}, {}
     for t in names:
@@ -806,7 +810,7 @@ def _load(ch: _Checker, links: list[_Link], dropped: set[tuple[str, str]]) -> tu
         # A link to a table that is left out was given to ``preprocess`` as a key, to keep it an identifier
         if f["reason"] == "key" and f["column"] not in ch.key.get(f["table"], ch.db.tables[f["table"]].primary_key):
             f["reason"] = "link"
-    return ld, facts
+    return ld, facts, db, given
 
 
 def _kinds(labels: list[str], kind: str, empty: bool, merged: bool, rules: Rules = OWN) -> list[str]:
@@ -893,7 +897,7 @@ def check_data(source: str | Path, choices: list[dict] | None = None) -> Check:
             ch.blocked.append(f"{t}: every row would be left out")
     if ch.db.tables and len(ch.no_table) == len(ch.db.tables):
         ch.blocked.append("every table is left out")
-    loaded, columns = (None, []) if ch.blocked else _load(ch, links, dropped)
+    loaded, columns, db, given = (None, [], None, {}) if ch.blocked else _load(ch, links, dropped)
     left_out = [
         {"table": t, "row": int(i) + 1, "key": " + ".join(ch.keys[t][i] or ()), "reason": ch.why[t][int(i)]}
         for t, mask in ch.out.items()
@@ -906,7 +910,8 @@ def check_data(source: str | Path, choices: list[dict] | None = None) -> Check:
         if "proposed" in p:
             guess = {"choice": CHOOSE_KEY, **p["proposed"], "by": PROPOSED}
             kept.append({"problem": NO_KEY, "table": p["table"], "columns": [], **guess})
-    return Check(src, _report(ch, links, ch.who_is_left_out(), loaded, columns), kept, left_out, loaded)
+    report = _report(ch, links, ch.who_is_left_out(), loaded, columns)
+    return Check(src, report, kept, left_out, loaded, db, given)
 
 
 def _seen(column: str, cells: list) -> dict:
@@ -1214,19 +1219,17 @@ def write_keys(folder: Path, ld: Loaded) -> None:
     (folder / KEYS_FILE).write_text(json.dumps(keys, ensure_ascii=False) + "\n", encoding="utf-8")
 
 
-def check_to_folder(source: str | Path, run: str | Path, choices: str | Path | None = None) -> Check:
-    """:func:`check_data`, with the choices of a file, written to the run folder ``run``.
-
-    ``run`` is new, empty, or the folder of an earlier check, which is replaced. The choices are read first, so
-    ``run``'s own ``choices.json`` can be the file."""
+def check_place(source: str | Path, run: str | Path) -> None:
+    """Refuse a run folder that is in the user's data, or has it inside."""
     src, folder = Path(source).resolve(), Path(run)
     if folder.resolve() == src or src in folder.resolve().parents:
         raise NotOurFolder(f"{folder.name}: choose a run folder outside your data, which is never changed")
     if folder.resolve() in src.parents:  # an earlier check's files are cleared, and these could be among them
         raise NotOurFolder(f"{folder.name}: your data is inside this run folder; choose another run folder")
-    if folder.exists() and (not folder.is_dir() or (any(folder.iterdir()) and not (folder / CHECK_FILE).is_file())):
-        raise NotOurFolder(f"{folder.name}: this isn't an empty folder or an earlier check")
-    done = check_data(source, read_choices(choices) if choices else None)
+
+
+def write_check(done: Check, folder: Path) -> None:
+    """The files of a check. An earlier check's files in ``folder`` are replaced."""
     folder.mkdir(parents=True, exist_ok=True)
     _clear(folder)
     text = render_check(done.report)
@@ -1252,4 +1255,17 @@ def check_to_folder(source: str | Path, run: str | Path, choices: str | Path | N
         w.writerows(done.left_out)
     (folder / CHOICES_FILE).write_text(json.dumps({"v": 1, "choices": done.choices}, indent=2) + "\n", encoding="utf-8")
     (folder / CHECK_FILE).write_text(json.dumps(done.report, indent=2) + "\n", encoding="utf-8")
+
+
+def check_to_folder(source: str | Path, run: str | Path, choices: str | Path | None = None) -> Check:
+    """:func:`check_data`, with the choices of a file, written to the run folder ``run``.
+
+    ``run`` is new, empty, or the folder of an earlier check, which is replaced. The choices are read first, so
+    ``run``'s own ``choices.json`` can be the file."""
+    src, folder = Path(source).resolve(), Path(run)
+    check_place(src, folder)
+    if folder.exists() and (not folder.is_dir() or (any(folder.iterdir()) and not (folder / CHECK_FILE).is_file())):
+        raise NotOurFolder(f"{folder.name}: this isn't an empty folder or an earlier check")
+    done = check_data(source, read_choices(choices) if choices else None)
+    write_check(done, folder)
     return done
