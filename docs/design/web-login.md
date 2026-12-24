@@ -495,14 +495,14 @@ leave room for it.
 - **No token can share, claim or open a share link:** the table gives these to no scope. They need the session.
 - A token with only `mcp` opens nothing yet. The page offers `read` and `write`.
 - An account has at most 20 tokens that work. One past its end stays in the list for 30 days, so its owner sees why a script
-  stopped; a revoked one is deleted at once. "Sign out everywhere" ends sessions, not tokens.
+  stopped; a revoked one leaves the list at once. Either is deleted 30 days after it ended. "Sign out everywhere" ends sessions, not tokens.
 
 ### 7. Privacy (decisions 15/16)
 
 - **Stored per user:** provider and subject (pseudonymous ids), a display name, and created and
   last-seen times. **No e-mail, avatar or provider token.**
 - **Stored per API token** (#1352): its name, what it allows, when it was made, last used (to the hour) and ends, and the
-  hash of its secret. Revoking it deletes all of that.
+  hash of its secret. All of that is deleted 30 days after the token ends or is revoked.
 - **Stored per guest:** the hash of the guest cookie, on each of their networks. Nothing else, and nothing once those are
   purged (#1348).
 - Request logs keep the client address for 30 days for abuse limits, the same as today.
