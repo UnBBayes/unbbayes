@@ -60,18 +60,29 @@ buttons disabled and the words *After you install it* beside them:
 ![Start, when the learning program is not installed](../assets/design/mebn-learning-0.3/light/02-start-missing.png#only-light)
 ![Start, when the learning program is not installed](../assets/design/mebn-learning-0.3/dark/02-start-missing.png#only-dark)
 
-- **Install** takes one file: the program attached to UnBBayes' own GitHub release of the same version. The plug-in has that file's address and its
-  SHA-256 (a fingerprint of the file) built in. It downloads the file, checks it, and only then hands it to `uv`. It starts only after the click,
-  shows its progress in the card, and then the card goes away and the buttons work.
-- **If the check fails,** nothing is installed, and the card says *The download isn't the file we published. Nothing was installed.* with **Try again**.
+- **The card names both files before the click:** *The learning runs in a small separate program, mebn-learning, which has a part in Java. UnBBayes can
+  install both for you, from the UnBBayes release on GitHub. The program's own libraries come from PyPI.* (The picture has earlier words.)
+- **Install** takes two files, the program and its Java part, both attached to UnBBayes' own GitHub release of the same version. The plug-in has
+  their addresses and their SHA-256 (a fingerprint of the file) built in. It downloads the program, checks it, and only then hands it to `uv`. Then
+  the program just installed fetches its Java part, which must have the built-in fingerprint too. It starts only after the click, shows its progress
+  in the card, and then the card goes away, the buttons work, and the status line says *mebn-learning is installed.*
+- **If the program isn't the published file,** nothing is installed, and the card says *The download isn't the file we published. Nothing was installed.*
+  with **Try again** and **Copy the details**.
+- **If only the Java part is missing,** after a failure or an install in a terminal, the card is about that alone. Title: *One part is still missing*.
+  Text: *mebn-learning is installed, but its Java part isn't. UnBBayes can install it for you, from the UnBBayes release on GitHub.* Blue button:
+  **Install the Java part**, or **Try again** after a failure. Line for the terminal: `mebn-learning setup-java`. It needs no `uv`, and it leaves out
+  *I have it: choose the program…*. A wrong file is *The Java part we downloaded isn't the file we published, so it wasn't installed.*
+- **The Java that runs it** is the one UnBBayes runs on, since many users of the desktop packages have none on the `PATH`.
 - **Never from PyPI** (the public Python package index) under the name `mebn-learning`: UnBBayes doesn't publish there, so anyone could take that name.
   The program's own libraries do come from PyPI, and the card says so.
 - **The line for the terminal** installs the same version from the source on GitHub:
   `uv tool install "git+https://github.com/UnBBayes/unbbayes@mebn-learning-v0.3.0#subdirectory=python/mebn-learning"`.
-- **For the release:** the program's file is built before the plug-in, so that the plug-in can carry its SHA-256.
+- **For the release:** the program's file and the Java part are built before the plug-in, so that the plug-in can carry their SHA-256.
 - **Without `uv`** (the installer for Python programs), UnBBayes doesn't install that too: the button is disabled, and the card says *Installing needs uv, a free
   installer for Python programs.* with **Get uv…**, which opens its page in the browser.
-- **If it fails,** the card shows the last line of the output, **Try again** and **Copy the details**.
+- **If a download fails,** the card says *The download didn't work. Check your internet connection and try again.* If `uv` fails, it shows the last line
+  of the output. Both have **Try again** and **Copy the details**.
+- **The keyboard** goes to **Try again** when the install ends, or to **Choose a folder of tables…** if it worked, unless the user has moved it.
 
 ## Learn from your own data
 

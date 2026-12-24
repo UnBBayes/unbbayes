@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -366,6 +367,14 @@ def _build_parser() -> argparse.ArgumentParser:
         help="download this release's Java bridge jar once (checked by sha256) so export and query run without Maven",
     )
     j.add_argument("--force", action="store_true", help="fetch it again even if it is in the cache")
+    j.add_argument(
+        "--check", action="store_true", help="download nothing: say whether the Java side is there (exit 1: missing)"
+    )
+    j.add_argument(
+        "--sha256",
+        default=None,
+        help="the fingerprint the jar must have (default: the one published beside it); also checks a jar already in the cache",
+    )
     j.add_argument("--version", default=None, help="the release to fetch (default: this package's version)")
     j.add_argument(
         "--url-base", default=None, help="where releases are downloaded from (default: the GitHub releases of UnBBayes)"
@@ -618,7 +627,16 @@ def main(argv: list[str] | None = None) -> int:
         elif args.command == "setup-java":
             from mebn_learning import bridge
 
-            jar = bridge.setup_java(args.version, args.url_base, args.force)
+            if args.check:
+                jar = bridge.cached_jar(args.version)
+                there = bool(os.environ.get(mtheory.CLASSPATH_ENV)) or jar.is_file()
+                print(f"ready: {jar}" if there else f"missing: {jar}")
+                return 0 if there else 1
+            try:
+                jar = bridge.setup_java(args.version, args.url_base, args.force, args.sha256)
+            except bridge.BridgeError as e:
+                print(f"mebn-learning: error: {e}", file=sys.stderr)
+                return 1 if args.sha256 is None else e.exit_code
             print(f"bridge jar ready: {jar}")
             print("export and query use it when --classpath and $MEBN_LEARNING_CLASSPATH are not set")
         elif args.command == "compare":

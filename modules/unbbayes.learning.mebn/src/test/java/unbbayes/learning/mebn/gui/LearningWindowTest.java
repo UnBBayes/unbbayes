@@ -377,10 +377,14 @@ public class LearningWindowTest {
 	}
 
 	private LearningWindow window(final FakeHost host, final boolean found, final RunFolders folders) throws Exception {
+		return window(host, found, folders, new ProgramInstaller());
+	}
+
+	private LearningWindow window(final FakeHost host, final boolean found, final RunFolders folders, final ProgramInstaller installer) throws Exception {
 		final ProgramLocator locator = locator(found);
 		LearningWindow w = onSwing(new Callable<LearningWindow>() {
 			public LearningWindow call() {
-				return new LearningWindow(words, host, locator, folders);
+				return new LearningWindow(words, host, locator, folders, installer);
 			}
 		});
 		windows.add(w);
@@ -613,5 +617,389 @@ public class LearningWindowTest {
 
 	private static void key(LearningWindow w, String action) {
 		w.getActionMap().get(action).actionPerformed(new ActionEvent(w, 0, ""));
+	}
+
+	// ---- installing the program
+
+	private static final String WHEEL = "mebn_learning-0.3.0-py3-none-any.whl";
+
+	private static final String JAR_SHA256 = new String(new char[64]).replace('\0', 'b');
+
+	/** A release with one file in it: the program, if {@code published}, or something else in its place. */
+	private ProgramFile release(boolean published) throws Exception {
+		File there = new File(tmp.newFolder(), WHEEL);
+		Files.write(there.toPath(), (published ? "wheel" : "whee1").getBytes(StandardCharsets.UTF_8));
+		return new ProgramFile("0.3.0", there.toURI().toString(), "ba59926159d2aa256eb8739b8da7e2b574b960e1202c6d624cbe981cef996c91", JAR_SHA256);
+	}
+
+	private File uvLog() {
+		return new File(tmp.getRoot(), "uv.log");
+	}
+
+	/** A uv that writes down what it is asked. {@code install} is what it does to install. */
+	private File uv(String install) throws IOException {
+		File dir = tmp.newFolder(), uv = new File(dir, "uv");
+		String log = "'" + uvLog().getPath() + "'";
+		Files.write(uv.toPath(), ("#!/bin/sh\necho \"$@\" >> " + log + "\nif [ \"$2\" = dir ]; then echo '" + dir + "'; exit 0; fi\n"
+				+ "cat \"$3\" >> " + log + "\n" + install + "\n").getBytes(StandardCharsets.UTF_8));
+		assertTrue(uv.setExecutable(true));
+		program(dir, "program", FETCHES);
+		return dir;
+	}
+
+	/** The program it installs is the script beside it, {@link #program}. */
+	private static final String INSTALLS = "echo 'Resolved 3 packages'; cd \"$(dirname \"$0\")\"; cp program mebn-learning";
+
+	/**
+	 * A mebn-learning that only knows setup-java: whether its Java part is there is a file, {@code java-part}, and {@code fetch} is what it does to
+	 * get it. It writes down what it is asked.
+	 */
+	private void program(File bin, String name, String fetch) throws IOException {
+		File program = new File(bin, name);
+		Files.write(program.toPath(), ("#!/bin/sh\ncd \"$(dirname \"$0\")\"\necho \"$0 $@\" >> '" + uvLog().getPath() + "'\nif [ \"$2\" = --check ]; then "
+				+ "[ -f java-part ] && { echo ready: x; exit 0; }; echo missing: /cache/mebn-learning-bridge-0.3.0.jar; exit 1; fi\n" + fetch + "\n").getBytes(StandardCharsets.UTF_8));
+		assertTrue(program.setExecutable(true));
+	}
+
+	private static final String FETCHES = "touch java-part; echo bridge jar ready: x";
+
+	private LearningWindow missing(ProgramFile file, File uvDir) throws Exception {
+		return window(new FakeHost(), false, new RunFolders(new File(tmp.getRoot(), "none.jsonl")),
+				new ProgramInstaller(file, java.util.Collections.singletonList(uvDir), WINDOWS));
+	}
+
+	/** Clicks Install, or Try again, and waits until it ends. */
+	private void install(final LearningWindow w) throws Exception {
+		assertFalse("nothing starts before the click", uvLog().exists() && uvLog().length() > 0);
+		onSwing(new Callable<Void>() {
+			public Void call() {
+				click(w, "install");
+				assertFalse(named(w, "install").isEnabled());
+				assertNotNull("the card says how far it is", named(w, "installProgress"));
+				return null;
+			}
+		});
+		long deadline = System.currentTimeMillis() + 20000;
+		while (onSwing(new Callable<Boolean>() {
+			public Boolean call() {
+				return named(w, "installProgress") != null;
+			}
+		})) {
+			assertTrue("the install ended", System.currentTimeMillis() < deadline);
+			Thread.sleep(20);
+		}
+		settle(w);
+	}
+
+	private String log() throws IOException {
+		return uvLog().exists() ? new String(Files.readAllBytes(uvLog().toPath()), StandardCharsets.UTF_8) : "";
+	}
+
+	private static String textOf(final LearningWindow w, final String name) throws Exception {
+		return onSwing(new Callable<String>() {
+			public String call() {
+				Component c = named(w, name);
+				return c == null ? null : c instanceof AbstractButton ? ((AbstractButton) c).getText() : ((javax.swing.JLabel) c).getText();
+			}
+		});
+	}
+
+	@Test
+	public void installTakesTheFileOfTheReleaseAndTheButtonsWork() throws Exception {
+		Assume.assumeFalse("the fake uv is a shell script", WINDOWS);
+		File bin = uv(INSTALLS);
+		final LearningWindow w = missing(release(true), bin);
+		assertTrue(onSwing(new Callable<String>() {
+			public String call() {
+				return ((javax.swing.JTextField) named(w, "installLine")).getText();
+			}
+		}).contains("@mebn-learning-v0.3.0#"));
+		install(w);
+		String[] asked = log().split("\n");
+		assertEquals("the program just installed, by its full path", new File(bin, "mebn-learning") + " setup-java --version 0.3.0 --sha256 " + JAR_SHA256, asked[2]);
+		assertTrue(log(), asked[0].matches("tool install /.*/" + WHEEL)); // a file, never the name mebn-learning
+		assertEquals(log(), "wheeltool dir --bin", asked[1]);
+		assertFalse("the download is gone", new File(asked[0].substring("tool install ".length())).exists());
+		assertNull("the card went away", named(w, "installLine"));
+		assertTrue(named(w, "chooseTables").isEnabled() && named(w, "chooseMTheory").isEnabled());
+		assertEquals(words.getString("installed"), textOf(w, "startStatus"));
+		assertEquals("chooseTables", onSwing(start(w)::focusAfterInstall));
+		assertEquals("found although it isn't on the PATH", new File(bin, "mebn-learning"), locator(false).locate());
+	}
+
+	@Test
+	public void aFileThatIsNotThePublishedOneInstallsNothing() throws Exception {
+		Assume.assumeFalse("the fake uv is a shell script", WINDOWS);
+		LearningWindow w = missing(release(false), uv(INSTALLS));
+		install(w);
+		assertEquals("uv was never started", "", log());
+		assertNull(locator(false).locate());
+		assertTrue(textOf(w, "installFailed").contains(words.getString("installWrongFile")));
+		assertEquals(words.getString("tryAgain"), textOf(w, "install"));
+		assertFalse(named(w, "chooseTables").isEnabled());
+		install(w); // the same again
+		assertEquals("", log());
+	}
+
+	@Test
+	public void aFailedInstallSaysWhyAndCanBeTriedAgain() throws Exception {
+		Assume.assumeFalse("the fake uv is a shell script", WINDOWS);
+		File bin = uv("[ -f \"$0.second\" ] || { touch \"$0.second\"; echo 'Resolving'; echo 'error: no <network>' >&2; echo >&2; exit 2; }\n" + INSTALLS);
+		ProgramInstaller installer = new ProgramInstaller(release(true), java.util.Collections.singletonList(bin), WINDOWS);
+		LearningWindow w = window(new FakeHost(), false, new RunFolders(new File(tmp.getRoot(), "none.jsonl")), installer);
+		install(w);
+		assertTrue(textOf(w, "installFailed"), textOf(w, "installFailed").contains("error: no &lt;network&gt;"));
+		assertNotNull(named(w, "copyDetails"));
+		assertEquals("install", onSwing(start(w)::focusAfterInstall));
+		assertTrue(uvLog().delete());
+		install(w);
+		assertNull(named(w, "installLine"));
+		// what Copy the details has
+		assertTrue(new File(bin, "uv.second").delete());
+		try {
+			installer.install(new ProgramInstaller.Progress() {
+				public void downloading(int percent) {
+				}
+
+				public void installing() {
+				}
+
+				public void downloadingJavaPart() {
+				}
+			});
+			org.junit.Assert.fail("installed");
+		} catch (ProgramInstaller.Failure e) {
+			assertEquals("error: no <network>", e.getMessage());
+			assertEquals(ProgramInstaller.Reason.OTHER, e.getReason());
+			assertFalse(e.isJavaPart());
+			assertTrue(e.getDetails(), e.getDetails().contains("SHA-256: ") && e.getDetails().contains("Resolving\n") && e.getDetails().contains(WHEEL));
+		}
+	}
+
+	@Test
+	public void aFileThatCannotBeFetchedSaysSo() throws Exception {
+		Assume.assumeFalse("the fake uv is a shell script", WINDOWS);
+		LearningWindow w = missing(new ProgramFile("0.3.0", new File(tmp.getRoot(), "gone/" + WHEEL).toURI().toString(), "", ""), uv(INSTALLS));
+		install(w);
+		assertTrue(textOf(w, "installFailed"), textOf(w, "installFailed").contains(words.getString("downloadFailed")));
+		assertEquals("", log());
+	}
+
+	/** The program is there and its Java part fails: the card says so, and Try again fetches only that (#3017). */
+	@Test
+	public void aFailedJavaPartIsTriedAgainAlone() throws Exception {
+		Assume.assumeFalse("the fake uv is a shell script", WINDOWS);
+		int code = 0;
+		for (String said : new String[] { "javaPartWrongFile", "downloadFailed" }) {
+			File bin = uv(INSTALLS);
+			program(bin, "program", "echo 'mebn-learning: error: x' >&2; exit " + (3 + code++)); // bridge.py: 3 is a wrong file, 4 no download
+			LearningWindow w = missing(release(true), bin);
+			install(w);
+			assertTrue(textOf(w, "installFailed"), textOf(w, "installFailed").contains(words.getString(said)));
+			assertEquals(words.getString("tryAgain"), textOf(w, "install"));
+			assertFalse(said, named(w, "chooseTables").isEnabled());
+			assertFalse("not installed yet", words.getString("installed").equals(textOf(w, "startStatus")));
+			assertNull("the program was found", named(w, "haveProgram"));
+			program(bin, "mebn-learning", FETCHES);
+			assertTrue(uvLog().delete());
+			install(w);
+			assertFalse("uv isn't asked again\n" + log(), log().contains("tool"));
+			assertTrue(named(w, "chooseTables").isEnabled());
+			assertEquals(words.getString("installed"), textOf(w, "startStatus"));
+			assertTrue(uvLog().delete());
+			prefs.clear();
+		}
+	}
+
+	/** Installed in a terminal, without setup-java: the same card, for the Java part alone, and without uv. */
+	@Test
+	public void aProgramWithoutItsJavaPartGetsThat() throws Exception {
+		Assume.assumeFalse("the program is a shell script", WINDOWS);
+		File bin = new File(tmp.getRoot(), "bin");
+		assertTrue(bin.mkdirs());
+		program(bin, "mebn-learning", FETCHES);
+		final LearningWindow w = missing(release(true), tmp.newFolder());
+		settle(w);
+		assertEquals(words.getString("installJavaPart"), textOf(w, "install"));
+		assertTrue(named(w, "install").isEnabled());
+		assertNull(named(w, "needsUv"));
+		assertNull(named(w, "haveProgram"));
+		assertFalse(named(w, "chooseMTheory").isEnabled());
+		onSwing(new Callable<Void>() {
+			public Void call() {
+				assertEquals("mebn-learning setup-java", ((javax.swing.JTextField) named(w, "installLine")).getText());
+				click(w, "checkAgain");
+				return null;
+			}
+		});
+		settle(w);
+		assertEquals(words.getString("javaPartTitle"), textOf(w, "startStatus"));
+		assertTrue(uvLog().delete());
+		install(w);
+		assertNull(named(w, "installLine"));
+		assertTrue(named(w, "chooseMTheory").isEnabled());
+		String before = log();
+		onSwing(new Callable<Void>() {
+			public Void call() {
+				w.refresh();
+				return null;
+			}
+		});
+		settle(w);
+		assertEquals("a complete program is asked once", 2, log().split("--check", -1).length);
+		assertTrue(log().startsWith(before));
+	}
+
+	/** A program of another version, or a build without the release's files, is left as it is. */
+	@Test
+	public void anotherVersionsJavaPartIsNotMissing() throws Exception {
+		Assume.assumeFalse("the program is a shell script", WINDOWS);
+		File bin = tmp.newFolder();
+		program(bin, "mebn-learning", "");
+		File program = new File(bin, "mebn-learning");
+		List<File> none = java.util.Collections.emptyList();
+		assertTrue(new ProgramInstaller(release(true), none, false).isJavaPartMissing(program));
+		assertFalse(new ProgramInstaller(new ProgramFile("0.4.0", "", "", ""), none, false).isJavaPartMissing(program));
+		assertFalse(new ProgramInstaller(null, none, false).isJavaPartMissing(program));
+		Files.write(program.toPath(), "#!/bin/sh\necho 'error: unrecognized arguments: --check' >&2; exit 2\n".getBytes(StandardCharsets.UTF_8)); // 0.2.0
+		assertFalse(new ProgramInstaller(release(true), none, false).isJavaPartMissing(program));
+	}
+
+	/** The keyboard stays where the user put it while the install ran. */
+	@Test
+	public void theInstallDoesNotTakeTheKeyboardBack() throws Exception {
+		final LearningWindow w = window(new FakeHost(), false, new RunFolders(new File(tmp.getRoot(), "none.jsonl")));
+		final java.awt.KeyboardFocusManager old = java.awt.KeyboardFocusManager.getCurrentKeyboardFocusManager();
+		final Component[] owner = { null };
+		onSwing(new Callable<Void>() {
+			public Void call() {
+				java.awt.KeyboardFocusManager.setCurrentKeyboardFocusManager(new java.awt.DefaultKeyboardFocusManager() {
+					@Override
+					public Component getFocusOwner() {
+						return owner[0];
+					}
+				});
+				try {
+					owner[0] = named(w, "howToInstall");
+					assertNull(start(w).focusAfterInstall());
+					owner[0] = start(w); // where the click on Install left it
+					assertEquals("install", start(w).focusAfterInstall());
+				} finally {
+					java.awt.KeyboardFocusManager.setCurrentKeyboardFocusManager(old);
+				}
+				return null;
+			}
+		});
+	}
+
+	/** Many users of the desktop packages have no Java on the PATH: a run gets the one UnBBayes runs on. */
+	@Test
+	public void aRunGetsTheJavaOfUnBBayes() throws Exception {
+		File out = new File(tmp.getRoot(), "run");
+		List<String> argv = new PipelineRun(new E2eRequest(new File("a.ubf"), new File("p.json"), 7, out), java.util.Collections.singletonList("m")).argv();
+		File java = new File(argv.get(argv.indexOf("--java") + 1));
+		assertTrue(argv.toString(), java.isFile() && java.toPath().startsWith(System.getProperty("java.home")));
+		assertTrue("none to give", PipelineRun.ownJava(tmp.newFolder()).isEmpty());
+	}
+
+	@Test
+	public void withoutUvTheCardOffersIt() throws Exception {
+		final FakeHost host = new FakeHost();
+		final LearningWindow w = window(host, false, new RunFolders(new File(tmp.getRoot(), "none.jsonl")),
+				new ProgramInstaller(release(true), java.util.Collections.singletonList(tmp.newFolder()), WINDOWS));
+		assertFalse(named(w, "install").isEnabled());
+		assertEquals(words.getString("needsUv"), textOf(w, "needsUv"));
+		onSwing(new Callable<Void>() {
+			public Void call() {
+				click(w, "getUv");
+				return null;
+			}
+		});
+		assertEquals("[browse https://docs.astral.sh/uv/getting-started/installation/]", host.calls.toString());
+	}
+
+	@Test
+	public void uvIsAlsoFoundWhereItsInstallersPutIt() {
+		String path = "relative" + File.pathSeparator + File.pathSeparator + tmp.getRoot().getAbsolutePath();
+		List<File> places = ProgramInstaller.places(path, new File("home").getAbsoluteFile(), null, false);
+		assertEquals("nothing in the current folder", tmp.getRoot().getAbsoluteFile(), places.get(0));
+		assertTrue(places.contains(new File(new File("home").getAbsoluteFile(), ".local/bin")));
+	}
+
+	/** The plug-in's own build has no file; the release build gives it one, and only one of its own release is taken. */
+	@Test
+	public void onlyAFileOfTheSameReleaseIsTaken() {
+		assertNull("a plug-in built by Maven", ProgramFile.builtIn());
+		String sha256 = new String(new char[64]).replace('\0', 'a'), url = ProgramFile.RELEASES + "0.3.0/" + WHEEL;
+		assertEquals(WHEEL, ProgramFile.of(properties("0.3.0", url, sha256)).getName());
+		String[][] others = { { "0.3.0", "https://pypi.org/simple/mebn-learning/" + WHEEL, sha256 }, { "0.3.1", url, sha256 }, { "0.3.0", url, "" },
+				{ "0.3.0", url.replace("https", "http"), sha256 }, { "", url, sha256 } };
+		for (String[] other : others) {
+			try {
+				ProgramFile.of(properties(other[0], other[1], other[2]));
+				org.junit.Assert.fail("took " + java.util.Arrays.toString(other));
+			} catch (IllegalStateException e) {
+				// refused
+			}
+		}
+	}
+
+	@Test
+	public void theJavaPartIsOfTheSameReleaseToo() {
+		String sha256 = new String(new char[64]).replace('\0', 'a'), url = ProgramFile.RELEASES + "0.3.0/" + WHEEL;
+		assertEquals(JAR_SHA256, ProgramFile.of(properties("0.3.0", url, sha256)).getJavaSha256());
+		String[][] others = { { "java.url", "https://example.org/mebn-learning-bridge-0.3.0.jar" }, { "java.url", "" }, { "java.sha256", "" } };
+		for (String[] other : others) {
+			java.util.Properties p = properties("0.3.0", url, sha256);
+			p.setProperty(other[0], other[1]);
+			try {
+				ProgramFile.of(p);
+				org.junit.Assert.fail("took " + other[0] + " " + other[1]);
+			} catch (IllegalStateException e) {
+				// refused
+			}
+		}
+	}
+
+	private static java.util.Properties properties(String version, String url, String sha256) {
+		java.util.Properties p = new java.util.Properties();
+		p.setProperty("version", version);
+		p.setProperty("url", url);
+		p.setProperty("sha256", sha256);
+		p.setProperty("java.url", ProgramFile.RELEASES + "0.3.0/mebn-learning-bridge-0.3.0.jar");
+		p.setProperty("java.sha256", JAR_SHA256);
+		return p;
+	}
+
+	@Test
+	public void theExampleTablesAreCopiedAndOpened() throws Exception {
+		final LearningWindow w = window(new FakeHost(), true, new RunFolders(new File(tmp.getRoot(), "none.jsonl")));
+		final File dir = new File(tmp.getRoot(), "examples/vehicles");
+		assertTrue(dir.mkdirs());
+		File mine = new File(dir, "Region.csv");
+		Files.write(mine.toPath(), "mine".getBytes(StandardCharsets.UTF_8));
+		onSwing(new Callable<Void>() {
+			public Void call() {
+				start(w).examples = dir;
+				click(w, "tryExample");
+				return null;
+			}
+		});
+		assertEquals("MEBN Learning: vehicles", onSwing(w::getTitle));
+		assertEquals(ExampleTables.FILES.length, dir.list().length);
+		assertEquals("a changed table is kept", 4, mine.length());
+		org.json.JSONObject database = new org.json.JSONObject(new String(Files.readAllBytes(new File(dir, "database.json").toPath()), StandardCharsets.UTF_8));
+		for (String table : database.getJSONObject("tables").keySet()) {
+			assertTrue(table, new File(dir, table + ".csv").isFile());
+		}
+	}
+
+	/** Swing reads a text that starts with this tag as HTML; a folder can have that name. */
+	@Test
+	public void aNameThatLooksLikeHtmlIsShownAsItIs() throws Exception {
+		for (final javax.swing.JLabel label : new javax.swing.JLabel[] { onSwing(() -> Ui.caption("<html><b>x</b>")), onSwing(() -> Ui.body("<html>x")) }) {
+			assertNull(label.getClientProperty(javax.swing.plaf.basic.BasicHTML.propertyKey));
+		}
+		assertNotNull(onSwing(() -> Ui.wrapped("x", 100, 12f, java.awt.Color.BLACK)).getClientProperty(javax.swing.plaf.basic.BasicHTML.propertyKey));
 	}
 }
