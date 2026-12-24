@@ -135,6 +135,16 @@ public class LearnedFromFileNoteGuiTest {
 		JSONObject note = new JSONObject((String) noteWhenShown.get());
 		assertEquals(Arrays.<Object>asList("Age, years", "My smoking", "Cancer"), note.getJSONArray("columns").toList());
 		assertNull("left out", shown.get().getNode("Secret"));
+		if (!"false".equals(System.getProperty("unbbayes.core.expectLearnedFromFile"))) { // the released core doesn't save it
+			SwingUtilities.invokeAndWait(() -> {
+				try {
+					LearnedFromFileNoteTest.assertSavedAndOpened(shown.get(), Arrays.asList("Age, years", "My smoking", "Cancer"),
+							folder.newFolder("saved"));
+				} catch (Exception e) {
+					throw new IllegalStateException(e);
+				}
+			});
+		}
 	}
 
 	/** Clicks the button that goes on in each window, once, later: the click can open the next modal window. */

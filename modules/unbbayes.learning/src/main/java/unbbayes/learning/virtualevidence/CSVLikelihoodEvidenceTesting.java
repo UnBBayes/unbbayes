@@ -8,6 +8,7 @@ import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
+import java.util.List;
 
 import org.apache.commons.csv.CSVRecord;
 
@@ -148,6 +149,11 @@ public class CSVLikelihoodEvidenceTesting extends CSVLikelihoodEvidenceParameter
 			Debug.println(getClass(), "Failed to delete temporary file " + file + ", but the program will continue.",
 					e);
 		}
+	}
+
+	/** Does nothing: testing a network learns nothing, so the network has no more from the file than before (#3409). */
+	@Override
+	protected void noteLearnedFromFile(ProbabilisticNetwork net, List<String> columns) {
 	}
 
 	/**
