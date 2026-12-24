@@ -654,7 +654,9 @@ def frozen_notes_changes(root, tag, shipped=None, release_of=None):
     (``unbbayes``) for ``release/4.50.0``, the module whose artifact name has the product as a word
     (``unbbayes.learning`` for ``release/learning-1.16.0``) otherwise. Other sections on the branch, such as a
     plug-in's next section being written on main, stay free: plug-ins carried by a core release ship first in
-    their own releases, whose tags freeze them.
+    their own releases, whose tags freeze them. A plug-ins release (``("plugins", "4.50.0-p3")``) ships many
+    modules, and its name has none of their versions (#3079): there, each module whose pom has a final version on the branch
+    has the section of that version frozen. A ``-SNAPSHOT`` pom there freezes nothing yet.
     """
     found = []
     listing = _git(root, "ls-tree", "-r", "--name-only", tag)
@@ -674,7 +676,10 @@ def frozen_notes_changes(root, tag, shipped=None, release_of=None):
         sections = notes_sections(_git(root, "show", f"{tag}:{path}") or "")
         if release_of:
             product, wanted = release_of
-            ships = artifact == "unbbayes" if product is None else product in re.split(r"[._-]", artifact or "")
+            if product == "plugins":
+                ships, wanted = artifact != "unbbayes", released  # a SNAPSHOT version matches no section header
+            else:
+                ships = artifact == "unbbayes" if product is None else product in re.split(r"[._-]", artifact or "")
             sections = [(v, t) for v, t in sections if ships and v == wanted]
         elif released:
             number = re.match(r"\d+(?:\.\d+)*", released)
@@ -743,12 +748,16 @@ def sections_touched(root, base):
 
 #: a cut release branch: ``release/4.50.0`` (the core) or ``release/web-1.1.0`` (a product and its version)
 _RELEASE_BRANCH = re.compile(r"release/(?:([a-z][a-z0-9-]*?)-)?v?(\d+\.\d+\.\d+)")
+#: a cut plug-ins release, which ships many modules: ``release/plugins-4.50.0-p3`` (tag ``plugins-v4.50.0-p3``)
+_BUNDLE_BRANCH = re.compile(r"release/(plugins)-v?(\d+\.\d+\.\d+-p\d+)")
 
 
 def branch_release(branch):
     """``(product, version)`` of what a ``release/*`` branch ships: ``release/4.50.0`` -> ``(None, "4.50.0")`` (the
-    core), ``release/web-1.1.0`` -> ``("web", "1.1.0")``; None for a name that doesn't say (#2444)."""
-    match = _RELEASE_BRANCH.fullmatch(branch)
+    core), ``release/web-1.1.0`` -> ``("web", "1.1.0")``, ``release/plugins-4.50.0-p3`` -> ``("plugins", "4.50.0-p3")``
+    (the ``p3`` plug-ins release for core 4.50.0; the module versions are in its poms); None for a name that doesn't
+    say (#2444)."""
+    match = _RELEASE_BRANCH.fullmatch(branch) or _BUNDLE_BRANCH.fullmatch(branch)
     return (match.group(1), match.group(2)) if match else None
 
 
