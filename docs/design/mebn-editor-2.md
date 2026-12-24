@@ -372,6 +372,13 @@ live model and knowledge base. The panel shows the elapsed time; the engine repo
 **A context node** shows its condition in the inspector, with the operators, variables, nodes and entities that can be inserted. It
 is checked like the table script. Skolem terms aren't offered: today's editor has a button for them, but it is always disabled.
 
+The model gets a condition as soon as it has no problem. Until then it keeps the one before, and a line says so; the wrong part is
+underlined. The states of the last node before the cursor are offered too, and
+a click compares the node with one. The operators can also be typed as
+`! & | -> <->`, or as `not and or implies iff forall exists`. A condition that stops fitting, because a node it names got another
+argument, has a red **!** in the side bar, and so has its MFrag while it is closed. What was typed for a node and has a problem
+is there again when the node is selected again, as long as the editor is open.
+
 ![After: the states of a resident node being edited](../assets/design/mebn-editor-2/light/15-states.png#only-light)
 ![After: the states of a resident node being edited](../assets/design/mebn-editor-2/dark/15-states.png#only-dark)
 
@@ -506,7 +513,7 @@ plug-in, in a line under the header: *PR-OWL 2 works only in the classic editor.
 | States: list, Boolean, entity type, existing states, *Globally exclusive* | **States › Edit…** |
 | **Input node:** which node it copies, its arguments | Inspector: *Copies* (a searchable list) and *Arguments* |
 | **Context node:** formula, operators, variables, nodes, entities | Inspector: *Condition*. The Skolem button, always disabled today, is dropped |
-| **Variables tab:** name, type, add, remove | **Variables** tab and inspector |
+| **Variables tab:** name, type, add, remove | **Variables** tab (the MFrags with their variables and types; the filter finds both; *Add variable* opens the new row for its name) and inspector |
 | **Resident node's arguments:** add, remove, reorder | **Arguments › Edit…**, with *Move up* and *Move down* |
 | **Entity type:** name, ordered, add, remove, add a type under another | **Entities** tab and inspector |
 | **Entities:** add, remove, reorder those of an ordered type | Inspector of the type |
@@ -741,6 +748,18 @@ The neutral bars on the belief card are **not** here: they change what 4.x shows
 | Choose a variable · This MFrag has no variable of the type {0}. Add one first. | Escolha uma variável · Esta MFrag não tem variável do tipo {0}. Adicione uma antes. |
 | Type · Change the type of {0}? The observations of {1} name entities of the type it has now. · The type of {0} is {1} now. | Tipo · Mudar o tipo de {0}? As observações de {1} usam entidades do tipo atual. · O tipo de {0} agora é {1}. |
 | Arcs are missing, because these parents aren’t in this MFrag: {0}. | Faltam arcos, porque estes pais não estão nesta MFrag: {0}. |
+| No problems · The condition is {0} now. · The model keeps {0} until this is right. | Sem problemas · A condição agora é {0}. · O modelo mantém {0} até isto estar certo. |
+| Write a condition, or put it together from the parts below. · A condition can’t begin like this. · Something is missing after {0}. | Escreva uma condição ou monte uma com as partes abaixo. · Uma condição não pode começar assim. · Falta algo depois de {0}. |
+| This parenthesis closes nothing. · A closing parenthesis is missing here. · An operator is missing before {0}. | Este parêntese não fecha nada. · Falta fechar um parêntese aqui. · Falta um operador antes de {0}. |
+| Write the variables after {0}, such as {0}(s). · This MFrag has no variable {0}. · This model has no resident node {0}. · {0} isn’t a variable of this MFrag, a node or an entity. | Escreva as variáveis depois de {0}, como {0}(s). · Esta MFrag não tem a variável {0}. · Este modelo não tem o nó residente {0}. · {0} não é uma variável desta MFrag, um nó nem uma entidade. |
+| The arguments are missing: {0}. · Argument {0} of {1} is missing: a variable of the type {2}. · Too many arguments: {0} takes {1}. · Argument {0} of {1} has the type {2}, but {3} has the type {4}. | Faltam os argumentos: {0}. · Falta o argumento {0} de {1}: uma variável do tipo {2}. · Argumentos demais: {0} recebe {1}. · O argumento {0} de {1} é do tipo {2}, mas {3} é do tipo {4}. |
+| Compare only two things with =. Join two comparisons with ∧. · Two conditions can’t be compared with =. Use ↔. · These two are never equal: their types are {0} and {1}. · {1} has no state {0}. | Compare só duas coisas com =. Junte duas comparações com ∧. · Duas condições não podem ser comparadas com =. Use ↔. · Estes dois nunca são iguais: os tipos são {0} e {1}. · {1} não tem o estado {0}. |
+| {0} isn’t true or false. Compare it with one of its values, using =. · {0} alone isn’t a condition. Compare it with something, using =. | {0} não é verdadeiro ou falso. Compare com um dos valores do nó, usando =. · {0} sozinho não é uma condição. Compare com algo, usando =. |
+| Insert an operator · Insert a variable · Insert a state of {0} · Insert a node or an entity | Inserir um operador · Inserir uma variável · Inserir um estado de {0} · Inserir um nó ou uma entidade |
+| Equal · Not · And · Or · Implies · If and only if · For all · There exists | Igual · Não · E · Ou · Implica · Se e somente se · Para todo · Existe |
+| Filter nodes and entities · No nodes or entities match "{0}". · Insert · This MFrag has no variables yet. | Filtrar nós e entidades · Nenhum nó ou entidade corresponde a "{0}". · Inserir · Esta MFrag ainda não tem variáveis. |
+| (tooltip) A condition in this MFrag has a problem. | Uma condição desta MFrag tem um problema. |
+| Filter variables and types · Add variable · Select an MFrag first. · Add a variable | Filtrar variáveis e tipos · Adicionar variável · Selecione antes uma MFrag. · Adicionar uma variável |
 | Nodes arranged. · Undo | Nós organizados. · Desfazer |
 | The nodes were already arranged. | Os nós já estavam organizados. |
 | Some nodes were too close, so they were moved apart. The file changes only if you save. | Alguns nós estavam perto demais e foram afastados. O arquivo só muda se você salvar. |
