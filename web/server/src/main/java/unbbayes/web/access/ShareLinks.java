@@ -33,6 +33,12 @@ public class ShareLinks implements LinkGrants {
 	/** The most links of one network that work at the same time. */
 	static final int MOST = 20;
 
+	/**
+	 * The most browsers and sign-ins that can have one link open: anyone can open a link again and again without a cookie,
+	 * and each time is a row. Many at the same moment may pass it by a few.
+	 */
+	static final int MOST_HOLDERS = 1000;
+
 	/** How long a browser may use a link before it has to open it again, if the link itself has no end. */
 	static final Duration GRANT_LIFETIME = Duration.ofDays(90);
 
@@ -116,20 +122,31 @@ public class ShareLinks implements LinkGrants {
 	 *
 	 * @param holder the hash the holder is known by, see {@code GrantCookies}
 	 * @return empty if no link that works has this token
+	 * @throws LimitExceededException with {@link NetworkService#NOT_ALLOWED} if {@link #MOST_HOLDERS} others have it open;
+	 *         a holder who has opened it before is let in all the same
 	 */
 	public Optional<Opened> open(String token, String holder) {
 		if (!Secrets.isWellFormed(token)) {
 			return Optional.empty();
 		}
 		Timestamp now = now();
-		// one statement, so the link cannot end between looking it up and granting it. LEAST skips a null
+		// one statement, so the link cannot end between looking it up and granting it. LEAST skips a null; a link without a
+		// row in g works, but is full
 		List<Opened> opened = jdbc.query("WITH l AS (SELECT id, network_id, role, expires_at FROM share_links l WHERE token_hash = ?"
 				+ " AND " + WORKS + "), g AS (INSERT INTO link_grants (id, share_link_id, holder_hash, created_at, expires_at)"
-				+ " SELECT ?, id, ?, ?, LEAST(expires_at, ?) FROM l ON CONFLICT (share_link_id, holder_hash)"
+				+ " SELECT ?, id, ?, ?, LEAST(expires_at, ?) FROM l WHERE EXISTS (SELECT 1 FROM link_grants o"
+				+ " WHERE o.share_link_id = l.id AND o.holder_hash = ?) OR (SELECT count(*) FROM link_grants o"
+				+ " WHERE o.share_link_id = l.id AND o.expires_at > ?) < ? ON CONFLICT (share_link_id, holder_hash)"
 				+ " DO UPDATE SET expires_at = EXCLUDED.expires_at RETURNING expires_at)"
-				+ " SELECT l.network_id, l.role, g.expires_at FROM l, g",
-				(rs, row) -> new Opened(rs.getString("network_id"), role(rs), rs.getTimestamp("expires_at").toInstant()),
-				Secrets.hash(token), now, UUID.randomUUID(), holder, now, Timestamp.from(now.toInstant().plus(GRANT_LIFETIME)));
+				+ " SELECT l.network_id, l.role, g.expires_at FROM l LEFT JOIN g ON true",
+				(rs, row) -> new Opened(rs.getString("network_id"), role(rs),
+						Optional.ofNullable(rs.getTimestamp("expires_at")).map(Timestamp::toInstant).orElse(null)),
+				Secrets.hash(token), now, UUID.randomUUID(), holder, now, Timestamp.from(now.toInstant().plus(GRANT_LIFETIME)),
+				holder, now, MOST_HOLDERS);
+		if (!opened.isEmpty() && opened.getFirst().holderEnds() == null) {
+			throw new LimitExceededException(NetworkService.NOT_ALLOWED, "this link is open in " + MOST_HOLDERS
+					+ " browsers already, the most one link can have", "Ask the network's owner for a new link.");
+		}
 		return opened.stream().findFirst().map(o -> new Opened(o.networkId(), o.role(), holderEnds(holder, now, o.holderEnds())));
 	}
 

@@ -9,13 +9,33 @@ export interface Provider {
   name: string;
 }
 
-/** GET /api/account. A visitor who is not signed in gets only `signedIn: false` and the providers. */
+/** A limit that signing in lifts (#1348), as the server names it in a refusal. */
+export type GuestLimit = 'networks' | 'nodes' | 'compile' | 'import';
+
+export interface SizeLimits {
+  networks: number;
+  nodes: number;
+  compileCells: number;
+  importBytes: number;
+}
+
+/** What a visitor may have as a guest, and what an account has here. */
+export interface GuestAllowance {
+  networksUsed: number;
+  keptDays: number;
+  limits: SizeLimits;
+  signedInLimits: SizeLimits;
+}
+
+/** GET /api/account. A visitor who is not signed in gets `signedIn: false`, the providers and a guest's limits. */
 export interface Account {
   signedIn: boolean;
   displayName?: string;
   /** The provider this browser signed in with. */
   provider?: string;
   identities?: { provider: string; linkedAt: string }[];
+  /** Only for a visitor who is not signed in. */
+  guest?: GuestAllowance;
   /** The providers this server has now, in the order to show them. */
   providers: Provider[];
 }

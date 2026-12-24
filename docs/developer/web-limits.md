@@ -53,7 +53,8 @@ cleared cookies make a new guest, and the limits per address are what holds then
 **Share links.** A network can have 20 links that work at a time; one more answers `400 not_allowed`. One address can open
 100 links in a row and then 5 a second (`429 rate_limited`), so that a whole class can open the same link at once. Whoever
 opens a link without signing in gets the cookie `__Host-ubb_grant`, which lasts as long as the link and at most 90 days;
-opening the link again starts the 90 days again. A guest's limits don't apply on a network somebody shared with them.
+opening the link again starts the 90 days again. One link can be open in 1000 browsers; the next one gets `400 not_allowed`,
+and needs a new link. A guest's limits don't apply on a network somebody shared with them.
 
 **How long the guest cookie lasts.** `unbbayes.web.auth.guest-cookie-lifetime`, 90 days (`P90D`) from the last time the editor
 was used. It must be longer than `guest.kept-for` and `unbbayes.web.delete.retention` together, so that no guest loses the key to a

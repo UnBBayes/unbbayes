@@ -1452,7 +1452,7 @@
                 }
               }
             },
-            "description": "Bad arguments, or this server has no accounts (code not_allowed)"
+            "description": "Bad arguments, or (code not_allowed) the network has 20 links, 1000 browsers have the link open, or this server has no accounts"
           },
           "401": {
             "content": {
@@ -1532,7 +1532,7 @@
                 }
               }
             },
-            "description": "Bad arguments, or this server has no accounts (code not_allowed)"
+            "description": "Bad arguments, or (code not_allowed) the network has 20 links, 1000 browsers have the link open, or this server has no accounts"
           },
           "401": {
             "content": {
@@ -1605,7 +1605,7 @@
                 }
               }
             },
-            "description": "Bad arguments, or this server has no accounts (code not_allowed)"
+            "description": "Bad arguments, or (code not_allowed) the network has 20 links, 1000 browsers have the link open, or this server has no accounts"
           },
           "401": {
             "content": {
@@ -1677,7 +1677,7 @@
                 }
               }
             },
-            "description": "Bad arguments, or this server has no accounts (code not_allowed)"
+            "description": "Bad arguments, or (code not_allowed) the network has 20 links, 1000 browsers have the link open, or this server has no accounts"
           },
           "404": {
             "content": {

@@ -49,7 +49,8 @@ import unbbayes.web.network.NetworkService;
 @RestController
 @RequestMapping({ "/api", ApiV1.PREFIX })
 @Tag(name = "Share links", description = "Links that open a private network for whoever has them")
-@ApiResponse(responseCode = "400", description = "Bad arguments, or this server has no accounts (code not_allowed)",
+@ApiResponse(responseCode = "400", description = "Bad arguments, or (code not_allowed) the network has 20 links, 1000 browsers have "
+		+ "the link open, or this server has no accounts",
 		content = @Content(schema = @Schema(implementation = ApiError.class)))
 public class ShareLinksController {
 
@@ -204,7 +205,7 @@ public class ShareLinksController {
 					.retryAfter((wait + 999) / 1000);
 		}
 		GrantCookies.Holder holder = GrantCookies.holderOf(caller(http), http);
-		ShareLinks.Opened opened = links.open(request.token(), holder.hash()).orElseThrow(() -> ApiException.of(
+		ShareLinks.Opened opened = call(() -> links.open(request.token(), holder.hash())).orElseThrow(() -> ApiException.of(
 				ErrorCodes.UNKNOWN_LINK, "this link does not work", "It may have been revoked, or be over. Ask for a new one."));
 		GrantCookies.send(response, holder, opened.holderEnds());
 		return ResponseEntity.ok().cacheControl(CacheControl.noStore())

@@ -346,6 +346,7 @@ describe('Home', () => {
   });
 
   it('opening an example again reopens this browser\'s own unedited copy, not another import (#1879)', async () => {
+    localStorage.clear(); // the test above opened this example too
     const { calls, fetcher } = service(() => Response.json({ id: 'asia-1', version: 1, ownerToken: 'tok', data: { warnings: [] } }, { status: 201 }));
     const open = vi.fn();
     render(<App messages={messagesFor('en')} fetcher={fetcher} open={open} />);
