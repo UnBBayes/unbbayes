@@ -1,6 +1,6 @@
 # Safety limits of the web server
 
-There is no sign-in. Run it on your own computer, or on a private network you trust; the jar and the
+Without sign-in (the default), run it on your own computer, or on a private network you trust; the jar and the
 compose file listen on `127.0.0.1` only. The exception is the public copy (**Try it online** in the
 [user guide](../user-guide/web-editor.md)), which runs with `allow-remote`, deleting turned off and
 these limits. Anyone who can reach a server can read, change and delete every network, so the server also protects itself from
@@ -22,6 +22,43 @@ when it starts.
 | `open-networks` / `idle-minutes` | 50 / 30 | transparent: the least recently used network is unloaded, and so is one idle for that long; the next use reloads it from its log |
 
 Errors keep the `{code, message, hint}` body.
+
+## Guests and accounts, with sign-in on
+
+With `unbbayes.web.auth.mode=on` (#1348, [the design](../design/web-login.md)) a visitor can work without an account,
+as a guest, within smaller limits. Each one is a property too, checked by the server and not only by the page. The limits above still hold for everybody. With sign-in off none of these apply.
+
+| Property (`unbbayes.web.limits.`) | Default | When a guest exceeds it |
+|---|---|---|
+| `guest.networks` | 3 | create, import or restore: `401 login_required`, `guestLimit: networks`. Deleted networks don't count |
+| `guest.nodes` | 50 | adding or importing more nodes: `login_required`, `guestLimit: nodes`. Nothing changes in the network |
+| `guest.compile-cells` | 1 000 000 | compiling or querying: `login_required`, `guestLimit: compile` |
+| `guest.import-bytes` | 262 144 | importing: `login_required`, `guestLimit: import` |
+| `guest.create-per-minute` | 3 | `429 rate_limited` with `Retry-After`, as for everybody |
+| `guest.edits-per-second` / `guest.edit-burst` | 5 / 20 | `busy` with `rate_limited` and `retryAfterMs`, as for everybody |
+| `guest.kept-for` | `P7D` (7 days) | a guest's network is deleted this long after its last edit or restore (checked once an hour). It can be restored until the purge, `unbbayes.web.delete.retention` later |
+| `user.networks` | 200 | an account that has this many: `507 network_limit` |
+
+`guestLimit` is in `details` over REST, and in `error` over the WebSocket. An account otherwise has the server's own limits:
+`unbbayes.web.max-nodes`, `compile-cells` and the upload size.
+
+**Rates.** An account has the create and edit rates of the first table for itself, wherever it signs in, so a classroom
+behind one address doesn't share them. A guest has the guest's rates, and also shares the rates of their address.
+
+**Who is a guest.** A visitor becomes one with the first network they create or import in the editor, not by looking
+around. The server then sets the cookie `__Host-ubb_guest`, which the page's scripts can't read, and keeps only its
+SHA-256, on the networks the guest makes. Nobody else can open those networks, not even with their address. The limits are soft: a private window or
+cleared cookies make a new guest, and the limits per address are what holds then.
+
+**How long the cookie lasts.** `unbbayes.web.auth.guest-cookie-lifetime`, 90 days (`P90D`) from the last time the editor
+was used. It must be longer than `guest.kept-for` and `unbbayes.web.delete.retention` together, so that no guest loses the key to a
+network that still exists. The server refuses to start otherwise.
+
+**What needs an account:** more than the limits above, everything under `/api/v1` except what anonymous callers may
+read, and, when they come, sharing and tokens. A script with no cookies gets `401 login_required` when it creates a
+network, because it could not come back to it.
+
+## More about the limits
 
 **Deleting.** Only whoever holds a network's owner token can delete or restore it. Creating or
 importing the network returns that token once, and the web client keeps it in the browser's

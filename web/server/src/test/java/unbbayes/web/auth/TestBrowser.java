@@ -41,7 +41,7 @@ final class TestBrowser {
 		}
 	}
 
-	private HttpResponse<String> send(String method, String path, String body, String type) throws Exception {
+	HttpResponse<String> send(String method, String path, String body, String type) throws Exception {
 		HttpRequest.Builder request = HttpRequest.newBuilder(URI.create(SERVER.base + path)).method(method,
 				body == null ? HttpRequest.BodyPublishers.noBody() : HttpRequest.BodyPublishers.ofString(body));
 		headers.forEach(request::header);

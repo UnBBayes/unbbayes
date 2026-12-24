@@ -92,6 +92,8 @@ UNBBAYES_HOME=target/plugin-check/check/unbbayes.learning-1.3.9-SNAPSHOT-dist \
       tools/docs-screenshots/capture.sh MebnNoisyMaxTutorial \
       modules/unbbayes.prs.mebn.ssbn.noisymax/examples/or.ubf docs/assets/tutorials/mebn-noisy-max
     ```
+- `MebnScriptTutorial.java`: the script editor's errors and warning, for the "Find the mistakes in a script" section of the same
+  page (#2602); run it like `MebnTutorial`, into `docs/assets/tutorials/mebn-script` (and `mebn-script-pt pt`).
 - `Prowl2Tutorial.java`: the scenario for "A PR-OWL 2 ontology in the MEBN editor" (#421). It answers the
   "I/O extension conflict" question with the PR-OWL 2 reader and picks the PR-OWL 2 knowledge base in MEBN
   Options. Run it with `UNBBAYES_HOME` set to the PR-OWL 2 text-mode download (it includes the MEBN plug-in),
