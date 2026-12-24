@@ -506,8 +506,8 @@ public class AssistantPanel extends JPanel {
 	public void showSetup() {
 		ollamaModels = ChatClient.detectOllamaModels(transport, Provider.OLLAMA.getBaseUrl());
 		Provider provider = settings.getProvider();
-		if (provider == null && ollamaModels != null && !ollamaModels.isEmpty()) {
-			// Ollama if it runs with a model; else nothing: a hosted service is the user's choice (#2906)
+		if (provider == null && unbbayes.assistant.LocalModels.pick(ollamaModels) != null) {
+			// Ollama if it runs with a model that can do the work (#3470); else nothing: a hosted service is the user's choice (#2906)
 			provider = Provider.OLLAMA;
 		}
 		providerBox.setSelectedItem(provider);
@@ -560,7 +560,9 @@ public class AssistantPanel extends JPanel {
 		urlLabel.setEnabled(provider != null);
 		ollamaNote.setVisible(provider == null || provider == Provider.OLLAMA);
 		ollamaNote.setText("<html><body style='width: 270px'>" + escape(ollamaModels == null ? text("ollamaMissing")
-				: ollamaModels.isEmpty() ? text("ollamaNoModel") : text("ollamaRunning", String.join(", ", ollamaModels)))
+				: ollamaModels.isEmpty() ? text("ollamaNoModel")
+						: text(unbbayes.assistant.LocalModels.pick(ollamaModels) == null ? "ollamaWeakModel" : "ollamaRunning",
+								String.join(", ", ollamaModels)))
 				+ "</body></html>");
 		if (provider == null) {
 			nothingChosen();
@@ -569,6 +571,7 @@ public class AssistantPanel extends JPanel {
 		String model = provider.getDefaultModel();
 		if (provider == Provider.OLLAMA && ollamaModels != null && !ollamaModels.isEmpty()) {
 			model = unbbayes.assistant.LocalModels.pick(ollamaModels); // the best installed one (#711)
+			model = model == null ? "" : model; // only models that are too weak: the note says which one to get (#3470)
 		}
 		modelField.setText(model);
 		urlField.setText(provider.getBaseUrl());
@@ -2656,6 +2659,11 @@ public class AssistantPanel extends JPanel {
 	/** For tests: the key field of the setup screen. */
 	JPasswordField keyFieldForTest() {
 		return keyField;
+	}
+
+	/** For tests: the model field of the setup screen. */
+	JTextField modelFieldForTest() {
+		return modelField;
 	}
 
 	/** For tests: the address field of the setup screen. */

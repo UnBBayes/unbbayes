@@ -26,11 +26,18 @@ public final class LocalModels {
 	 * it is the one the setup screen suggests installing ({@link #SUGGESTED}).</li>
 	 * <li>gpt-oss:20b: hands-on 11 of 18; Ollama failed to parse some of its table calls.</li>
 	 * <li>gemma4:12b: 23-24 of 24 answers but hands-on 7 of 18, with 6 two-minute timeouts.</li>
-	 * <li>qwen3:8b, llama3.2: older defaults, much weaker (19 and 8 of 24 answers).</li>
+	 * <li>qwen3:8b: an older default, much weaker (19 of 24 answers).</li>
 	 * </ul>
 	 */
 	public static final List<String> PREFERRED = Collections.unmodifiableList(Arrays.asList(
-			"nemotron-3.5-lightning:30b", "qwen3.5:9b", "gpt-oss:20b", "gemma4:12b", "qwen3:8b", "llama3.2"));
+			"nemotron-3.5-lightning:30b", "qwen3.5:9b", "gpt-oss:20b", "gemma4:12b", "qwen3:8b"));
+
+	/**
+	 * Never picked, not even when nothing else is installed (#3470); the user can still type them. llama3.2 (3B)
+	 * built the tutorial's network in none of its runs: it isn't shown the tools again after a tool's result, and
+	 * sometimes said that the network was there when it wasn't.
+	 */
+	static final List<String> TOO_WEAK = Collections.singletonList("llama3.2");
 
 	/**
 	 * The model the setup screen suggests installing when Ollama has none: the best hands-on
@@ -44,9 +51,9 @@ public final class LocalModels {
 
 	/**
 	 * The installed model to pick: the first of {@link #PREFERRED} that is installed, else the
-	 * first installed one, else null.
+	 * first installed one that isn't {@link #TOO_WEAK}, else null.
 	 *
-	 * @param installed the models Ollama reports, e.g. {@code ["llama3.2:latest", "gemma4:12b"]}
+	 * @param installed the models Ollama reports, e.g. {@code ["llama3.2:latest", "gemma4:12b"]}; may be null
 	 */
 	public static String pick(List<String> installed) {
 		if (installed == null || installed.isEmpty()) {
@@ -59,7 +66,16 @@ public final class LocalModels {
 				}
 			}
 		}
-		return installed.get(0);
+		for (String name : installed) {
+			boolean weak = false;
+			for (String each : TOO_WEAK) {
+				weak |= matches(each, name);
+			}
+			if (!weak) {
+				return name;
+			}
+		}
+		return null;
 	}
 
 	/** True if {@code name} is {@code wanted}, ignoring case and a ":latest" tag. */
