@@ -82,6 +82,13 @@ If several models are installed, UnBBayes picks the first of nemotron-3.5-lightn
 qwen3.5:9b, gpt-oss:20b, gemma4:12b, qwen3:8b and llama3.2. Without a
 model, no service is selected: pick one yourself. UnBBayes never chooses a cloud service for you.
 
+The assistant asks Ollama for a context of 32,768 tokens, the amount of text the model can read at once, so there
+is nothing to set. If you set a larger one in Ollama, it keeps yours. Two messages can still come up:
+
+- **Ollama read only part of the request.** The conversation outgrew the context, or your version of Ollama is too
+  old to be asked. Set the context length the message gives in Ollama's settings, or start a new conversation.
+- **This computer doesn't have enough free memory for the model.** Close other programs, or choose a smaller model.
+
 Your key is saved only on your computer, in `~/.unbbayes/assistant.properties`, and only you
 can read that file. UnBBayes ships with no key and sends nothing until you send a message.
 [Use a hosted model](assistant-hosted.md) shows how to get a Gemini key, what is sent, and the limits. On the free

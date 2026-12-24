@@ -9,6 +9,9 @@
 	<body>
 	
 		<release version="4.52.0" date="unreleased" description="Changes after 4.51.1. Issues refer to https://github.com/UnBBayes/unbbayes/issues">
+			<action dev="Rommel Carvalho" type="fix" issue="3154">
+				UnBBayes Assistant: it asks Ollama for the context it needs, 32,768 tokens. On a computer with less than 24 GiB of graphics memory, Ollama read only 4,096 tokens and dropped the rest without saying so, so a build could stop after one node. A request that is still cut, or a model that doesn't fit in memory, now stops with a message that says what to do. Tried on a Mac; not on Windows or Linux.
+			</action>
 			<action dev="Rommel Carvalho" type="fix" issue="3069">
 				UnBBayes Assistant: when you ask for a network and leave the numbers to it, the assistant checks that the network is finished. If a small model stops early, it is sent back to fill in the missing tables, and the assistant arranges and compiles the network itself if only that is left. If tables are still missing, the answer names them.
 			</action>

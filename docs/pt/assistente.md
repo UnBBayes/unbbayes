@@ -111,6 +111,14 @@ Na primeira vez, escolha o serviço:
 O UnBBayes seleciona o Ollama quando ele está rodando com um modelo. Sem ele, nenhum serviço vem selecionado: o UnBBayes
 nunca escolhe por você um serviço na nuvem.
 
+O assistente pede ao Ollama um contexto de 32.768 tokens, a quantidade de texto que o modelo consegue ler de uma vez,
+então não há nada a configurar. Se você configurou um maior no Ollama, ele mantém o seu. Ainda podem aparecer duas mensagens:
+
+- **O Ollama leu só parte do pedido.** A conversa passou do tamanho do contexto, ou a sua versão do Ollama é antiga
+  demais para receber esse pedido. Nas configurações do Ollama, ponha o tamanho que a mensagem indica, ou comece uma
+  nova conversa.
+- **Este computador não tem memória livre suficiente para o modelo.** Feche outros programas ou escolha um modelo menor.
+
 A chave fica só no seu computador, em `~/.unbbayes/assistant.properties`. A página
 [Usar um modelo hospedado](assistente-modelo-hospedado.md) mostra como obter uma chave do Gemini, o que é enviado e os
 limites. No nível gratuito, o Google pode usar o que você envia, e as respostas, para melhorar os

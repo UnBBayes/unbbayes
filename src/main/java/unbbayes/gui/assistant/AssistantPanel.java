@@ -1384,7 +1384,11 @@ public class AssistantPanel extends JPanel {
 		}
 		if (e instanceof ChatClient.CutRequestException) {
 			ChatClient.CutRequestException cut = (ChatClient.CutRequestException) e;
-			return text("contextTooSmall", cut.getRead(), cut.getSent(), ChatClient.CONTEXT_NEEDED);
+			return text("contextTooSmall", cut.getRead(), cut.getSent(), cut.getNeeded());
+		}
+		if (e instanceof ChatClient.ModelTooLargeException) {
+			ChatClient.ModelTooLargeException large = (ChatClient.ModelTooLargeException) e;
+			return text("modelTooLarge", large.getModel(), large.getContext());
 		}
 		return e.getMessage();
 	}

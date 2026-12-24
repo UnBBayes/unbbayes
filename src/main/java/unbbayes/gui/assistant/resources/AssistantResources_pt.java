@@ -129,7 +129,8 @@ public class AssistantResources_pt extends ListResourceBundle {
 			{ "compiledMode", "Volte ao modo de edição para aplicar mudanças." },
 			{ "error", "O modelo não conseguiu responder: {0}" },
 			{ "redirected", "o serviço neste endereço repassa os pedidos para {0}. Nada foi enviado para lá. Se você confia nesse endereço, coloque-o em Configurar." }, // {0}: scheme and host (#2940)
-			{ "contextTooSmall", "o Ollama leu só parte do pedido ({0} de cerca de {1} tokens), porque o contexto dele é pequeno demais, então parei. Nas configurações do Ollama, ponha o tamanho do contexto (context length) em {2} tokens ou mais e pergunte de novo." }, // {0}, {1}: tokens read and sent; {2}: tokens needed (#3154)
+			{ "contextTooSmall", "o Ollama leu só parte do pedido ({0} de cerca de {1} tokens), porque o contexto dele é pequeno demais, então parei. Nas configurações do Ollama, ponha o tamanho do contexto (context length) em {2} tokens ou mais e pergunte de novo. Se acontecer outra vez, comece uma nova conversa ou escolha outro modelo." }, // {0}, {1}: tokens read and sent; {2}: tokens needed (#3154)
+			{ "modelTooLarge", "este computador não tem memória livre suficiente para o {0} com os {1} tokens de contexto de que o assistente precisa. Feche outros programas ou escolha um modelo menor." }, // {0}: model; {1}: tokens (#3154)
 			{ "inputPlaceholder", "Pergunte sobre a sua rede…" },
 			{ "welcomeAskFirst", "Trabalho na sua janela, onde você pode acompanhar: monto ou corrijo a sua rede, preencho tabelas e mostro como as evidências mudam as probabilidades. Todos os números vêm do UnBBayes, e só mudo a sua rede depois que você clicar em Aplicar." },
 			{ "examplesName", "Perguntas sugeridas" }, // the starter buttons' group, for screen readers (#1855)

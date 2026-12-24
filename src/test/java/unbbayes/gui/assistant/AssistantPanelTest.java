@@ -293,6 +293,27 @@ public class AssistantPanelTest {
 		assertEquals("the call in the cut reply did not run", 0, session.getNetwork().getNodeCount());
 	}
 
+	/** A model that doesn't fit in memory with the context asked for (#3154) says what to do, not Ollama's buffers. */
+	@Test
+	public void aModelTooLargeForTheMemoryIsSaid() throws Exception {
+		run("new_network", "{'name': 'Flu'}");
+		unbbayes.assistant.Transport full = (method, url, headers, body, timeoutMs) -> url.endsWith("/api/chat")
+				? new unbbayes.assistant.Transport.Response(500, "{\"error\": \"ggml: failed to allocate buffer\"}")
+				: new unbbayes.assistant.Transport.Response(200, "{\"models\": []}");
+		for (Locale locale : new Locale[] { Locale.ENGLISH, new Locale("pt", "BR") }) {
+			File settings = folder.newFolder();
+			AssistantSettings.of(Provider.OLLAMA, null).save(settings);
+			AssistantPanel[] made = new AssistantPanel[1];
+			SwingUtilities.invokeAndWait(() -> made[0] = new AssistantPanel(sessionTarget(), settings, full, locale));
+			SwingUtilities.invokeAndWait(() -> made[0].sendForTest("Hi"));
+			settle(made[0]);
+			String shown = made[0].visibleConversationTextForTest().replaceAll("\\s+", " ");
+			assertTrue(shown, shown.contains(locale == Locale.ENGLISH ? "enough free memory for qwen3:8b with the 32,768 tokens"
+					: "memória livre suficiente para o qwen3:8b com os 32.768 tokens"));
+			assertFalse(shown, shown.contains("buffer"));
+		}
+	}
+
 	/** Settings that can't be saved say so, not that the conversation can't (#2930). */
 	@Test
 	public void aFailureToSaveTheSettingsNamesTheSettings() throws Exception {
