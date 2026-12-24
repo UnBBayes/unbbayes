@@ -40,6 +40,10 @@ unordered steps. What matters is what the data say about step 1.
 
 With helpers, step 1 has *no* in all of them. So the table can have lines of its own for step 1. If it doesn't, step 1 gets the lines of the last state, as above.
 
+**A warning alone isn't a sign of the error.** The right way, with helpers, also gives the warning that an MFrag instance uses the default distribution: once for
+each helper of step 1. There it is expected, because a helper's default is *no*. The wrong way, without helpers, gives the same warning once, for the variable
+itself.
+
 ## What an export has to do
 
 1. Write lines for the first step, for both kinds of parent.

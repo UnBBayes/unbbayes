@@ -42,8 +42,15 @@ import unbbayes.prs.mebn.entity.Entity;
 import unbbayes.prs.mebn.entity.ObjectEntity;
 import unbbayes.prs.mebn.entity.ObjectEntityInstance;
 import unbbayes.prs.mebn.entity.ObjectEntityInstanceOrdereable;
+import unbbayes.prs.mebn.kb.powerloom.PowerLoomKB;
+import unbbayes.prs.mebn.ssbn.BuilderStructureImpl;
 import unbbayes.prs.mebn.ssbn.HeadlessMebn;
+import unbbayes.prs.mebn.ssbn.MEBNQueryService;
+import unbbayes.prs.mebn.ssbn.SSBN;
+import unbbayes.prs.mebn.ssbn.SSBNWarning;
 import unbbayes.prs.mebn.ssbn.exception.ImplementationRestrictionException;
+import unbbayes.prs.mebn.ssbn.laskeyalgorithm.LaskeyAlgorithmParameters;
+import unbbayes.prs.mebn.ssbn.laskeyalgorithm.LaskeySSBNGenerator;
 
 /**
  * What UnBBayes answers when a variable depends on the step before (#3042). Two MTheories written by hand, each checked against the sum over
@@ -435,6 +442,27 @@ public class StepBeforeTest {
 		return found;
 	}
 
+	/** The codes of UnBBayes' own warnings about a question ({@link SSBNWarning#getCode()}). {@link RoundTrip.Result#warnings} has only this module's checks. */
+	static List<Integer> engineWarnings(MultiEntityBayesianNetwork mebn, String... node) throws Exception {
+		LaskeySSBNGenerator generator = new LaskeySSBNGenerator(new LaskeyAlgorithmParameters());
+		generator.setBuilderStructure(BuilderStructureImpl.newInstance());
+		MEBNQueryService service = new MEBNQueryService();
+		PowerLoomKB kb = PowerLoomKB.getNewInstanceKB();
+		try {
+			SSBN ssbn = service.executeQuery(mebn, kb, generator,
+					Collections.singletonList(service.createQuery(mebn, node[0], Arrays.copyOfRange(node, 1, node.length))));
+			List<Integer> all = new ArrayList<Integer>();
+			if (ssbn.getWarningList() != null) {
+				for (SSBNWarning w : ssbn.getWarningList()) {
+					all.add(w.getCode());
+				}
+			}
+			return all;
+		} finally {
+			RoundTrip.destroyQuietly(kb);
+		}
+	}
+
 	static MultiEntityBayesianNetwork savedAndLoaded(MultiEntityBayesianNetwork mebn) throws Exception {
 		File folder = Files.createTempDirectory("step-before").toFile();
 		try {
@@ -475,10 +503,12 @@ public class StepBeforeTest {
 	public void itselfIsWrongWhenTheLastStateIsTheElse() throws Exception {
 		for (Script how : new Script[] { Script.LAST_STATE_IS_ELSE, Script.OTHER_FIRST_LAST_STATE_IS_ELSE }) {
 			for (int[] q : ITSELF) {
-				RoundTrip.Result got = ask(withThings(itself(how), true).mebn, NODES, q);
+				Theory y = withThings(itself(how), true);
+				RoundTrip.Result got = ask(y.mebn, NODES, q);
 				assertArrayEquals(how + " " + Arrays.toString(q), itselfByEnumeration(2, q[0], evidence(q)), got.marginals, 1e-6);
 				assertEquals(Collections.emptyList(), got.contextFailures);
 				assertEquals(Collections.emptyList(), got.warnings);
+				assertEquals("UnBBayes says nothing", Collections.emptyList(), engineWarnings(y.mebn, NODES[q[0]]));
 			}
 			double[] first = ask(withThings(itself(how), true).mebn, NODES, 3).marginals;
 			assertEquals(0.145, difference(itselfByEnumeration(3, 3), first), 1e-6);
@@ -570,6 +600,19 @@ public class StepBeforeTest {
 					assertArrayEquals(ordered + " " + writtenOut + " " + Arrays.toString(q),
 							anotherByEnumeration(A[writtenOut ? 2 : 1], q[0], evidence(q)), got.marginals, 1e-6);
 				}
+			}
+		}
+	}
+
+	/** The right way gives the same warning as the wrong one, once for each helper of step 1, so the warning alone isn't a sign of the error. */
+	@Test
+	public void theHelpersOfTheFirstStepGiveAWarningToo() throws Exception {
+		for (int[] q : ANOTHER) {
+			for (First first : new First[] { First.ITSELF_WITH_HELPERS, First.ITSELF }) {
+				Theory y = another(first, true, true);
+				ask(y.mebn, NODES2, q);
+				assertEquals(first + " " + Arrays.toString(q), Collections.nCopies(first == First.ITSELF ? 1 : 2, SSBNWarning.CONTEXT_NODE_FAILURE),
+						engineWarnings(y.mebn, NODES2[q[0]]));
 			}
 		}
 	}
