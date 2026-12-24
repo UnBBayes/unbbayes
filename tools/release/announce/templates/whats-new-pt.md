@@ -69,6 +69,8 @@ correções de erros desde a primeira versão dele. Da 4.22.18 à {{core}} o nú
   atualização: MEBN {{published_plugin:unbbayes.prs.mebn}}. A
   [página da versão](https://github.com/UnBBayes/unbbayes/releases/tag/v{{core}}) tem uma tabela com o link da versão mais
   nova de cada plug-in.
+- **Ao atualizar um plug-in, apague a pasta antiga dele** em `plugins/`, por exemplo `unbbayes.prs.mebn-1.23.1`. Com as
+  duas lá, o UnBBayes pode carregar a antiga sem mensagem.
 
 ## Como informar problemas
 
