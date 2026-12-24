@@ -94,6 +94,25 @@ public class ArcTurnEditTest {
 		assertFalse("A to B, A to C and C to B make no cycle", net.hasCycle());
 	}
 
+	/** A file may have a cycle already. Only the turned arc counts, so turning one of its arcs can repair it. */
+	@Test
+	public void turningAnArcRepairsANetworkThatHasACycle() throws Exception {
+		arc(a, b);
+		Edge back = arc(c, a); // A to B to C to A, and A to C the other way
+		net.removeEdge(fromA);
+		fill(c, .9f, .1f, .8f, .2f);
+		ProbabilisticNode d = add(new ProbabilisticNode(), "D");
+		Edge elsewhere = arc(b, d);
+		assertTrue(net.hasCycle());
+
+		assertNull("a cycle elsewhere is no reason", ArcTurnEdit.refusal(net, elsewhere));
+		ArcTurnEdit edit = turn(back);
+		assertFalse("A to B, B to C and A to C", net.hasCycle());
+		edit.undo();
+		assertTrue("as it was", net.hasCycle());
+		assertEquals(Collections.singletonList(c), a.getParents());
+	}
+
 	@Test
 	public void refusesASecondArcTheSameWay() throws Exception {
 		arc(c, a);
