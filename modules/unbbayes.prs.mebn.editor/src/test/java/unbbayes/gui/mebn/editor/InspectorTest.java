@@ -21,6 +21,7 @@ import java.util.stream.Collectors;
 
 import javax.swing.AbstractButton;
 import javax.swing.JComboBox;
+import javax.swing.JTextArea;
 import javax.swing.JTree;
 import javax.swing.JViewport;
 import javax.swing.SwingUtilities;
@@ -33,6 +34,7 @@ import org.junit.Test;
 
 import unbbayes.io.mebn.UbfIO;
 import unbbayes.prs.Node;
+import unbbayes.prs.mebn.ContextNode;
 import unbbayes.prs.mebn.InputNode;
 import unbbayes.prs.mebn.MFrag;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
@@ -419,5 +421,145 @@ public class InspectorTest {
 		select(danger);
 		click("editStates");
 		on(() -> assertEquals(Arrays.asList("Uma lista de estados"), texts("valuesLIST")));
+	}
+
+	// ---- conditions ----
+
+	/** Selects the context node that says that the two starships are others. */
+	private ContextNode notTheSame() throws Exception {
+		for (ContextNode node : mfrag.getContextNodeList()) {
+			if (condition(node).contains("s = st")) {
+				select(node);
+				return node;
+			}
+		}
+		throw new AssertionError("no such condition");
+	}
+
+	private static String condition(ContextNode node) {
+		return Part.label(node, new Words(Locale.ENGLISH));
+	}
+
+	private JTextArea field() {
+		return (JTextArea) find("condition");
+	}
+
+	@Test
+	public void aConditionIsCheckedWhileItIsTyped() throws Exception {
+		ContextNode node = notTheSame();
+		on(() -> {
+			assertEquals(condition(node), field().getText());
+			assertEquals(Arrays.asList("\u2713 No problems"), texts("conditionAnswer"));
+			field().setText("s = st & t");
+		});
+		on(() -> {
+			assertEquals("the model keeps what was right", "\u00ac (s = st)", condition(node));
+			assertEquals("what is typed stays", "s = st & t", field().getText());
+			assertEquals(Arrays.asList("t alone isn\u2019t a condition. Compare it with something, using =."), texts("conditionAnswer"));
+			assertTrue(find("conditionKept").isVisible());
+			assertEquals("the wrong part is marked", 1, field().getHighlighter().getHighlights().length);
+			field().append(" = t");
+		});
+		on(() -> {
+			assertEquals("(s = st) \u2227 (t = t)", condition(node));
+			assertEquals("the cursor isn't disturbed", "s = st & t = t", field().getText());
+			assertFalse(find("conditionKept").isVisible());
+			assertEquals(0, field().getHighlighter().getHighlights().length);
+			field().getActionMap().get("tidy").actionPerformed(null); // Enter
+			assertEquals("(s = st) \u2227 (t = t)", field().getText());
+		});
+		assertEquals("The condition is (s = st) \u2227 (t = t) now.", said());
+	}
+
+	@Test
+	public void aConditionIsPutTogetherWithClicks() throws Exception {
+		ContextNode node = notTheSame();
+		on(() -> field().setText(""));
+		on(() -> assertEquals(Arrays.asList(new Words(Locale.ENGLISH).get("conditionEmpty")), texts("conditionAnswer")));
+		on(() -> {
+			((JTextComponent) find("filterInsert")).setText("dangertoself");
+			RowTree nodes = (RowTree) find("insertNodes");
+			assertEquals(1, nodes.getRowCount());
+			nodes.setSelectionRow(0);
+			nodes.inspect(); // Enter
+			assertEquals("s and st both fit the first argument, so the user chooses", "DangerToSelf(, t)", field().getText());
+			assertEquals("DangerToSelf(".length(), field().getCaretPosition());
+		});
+		assertEquals(Arrays.asList("s", "st", "t"), texts("insertVariable"));
+		click("insertVariable", 0);
+		on(() -> field().setCaretPosition(field().getText().length()));
+		click("insertOperator", 0);
+		List<String> states = danger.getPossibleValueList().stream().map(Entity::getName).collect(Collectors.toList());
+		assertEquals("the states of the node before", states, texts("insertState"));
+		click("insertState", 1);
+		assertEquals("DangerToSelf(s, t) = " + states.get(1), condition(node));
+		on(() -> assertEquals("DangerToSelf(s, t) = " + states.get(1), field().getText()));
+	}
+
+	@Test
+	public void aConditionFollowsANewName() throws Exception {
+		ContextNode node = notTheSame();
+		on(() -> editor.getModelTree().getCommands().rename(mfrag.getOrdinaryVariableByName("st"), "other"));
+		on(() -> assertEquals(condition(node), field().getText()));
+		assertEquals("\u00ac (s = other)", condition(node));
+	}
+
+	/** A node in the condition gets another argument: the condition is marked in the tree, and the inspector says what is missing. */
+	@Test
+	public void aConditionThatNoLongerFitsIsMarked() throws Exception {
+		ContextNode node = notTheSame();
+		RowTree tree = (RowTree) editor.getModelTree().getTree();
+		on(() -> field().setText("DangerToSelf(s, t) = " + danger.getPossibleValueList().get(0).getName()));
+		on(() -> assertNull(tree.problem(node)));
+		select(danger);
+		click("editArguments");
+		choose("addArgument", "st");
+		assertEquals("Argument 3 of DangerToSelf is missing: a variable of the type Starship.", tree.problem(node));
+		select(node);
+		on(() -> assertEquals(Arrays.asList(tree.problem(node)), texts("conditionAnswer")));
+	}
+
+	// ---- the Variables tab ----
+
+	@Test
+	public void theVariablesOfTheMFragThatIsDrawn() throws Exception {
+		RowTree tree = (RowTree) editor.getVariableTree().getTree();
+		on(() -> {
+			assertSame("a node selects its MFrag", mfrag, tree.selected());
+			assertTrue("and it is open", tree.isExpanded(tree.getSelectionPath()));
+			int row = tree.getSelectionRows()[0];
+			assertEquals("s", tree.label(RowTree.elementOf(tree.getPathForRow(row + 1))));
+			assertEquals("Starship", tree.count(RowTree.elementOf(tree.getPathForRow(row + 1))));
+			tree.setSelectionRow(row + 1);
+		});
+		on(() -> assertEquals("the inspector is about it", Arrays.asList("s"), texts("nodeName")));
+		on(() -> {
+			editor.getVariableTree().getFilter().setText("timestep");
+			for (int row = 0; row < tree.getRowCount(); row++) {
+				Object element = RowTree.elementOf(tree.getPathForRow(row));
+				assertTrue(!(element instanceof OrdinaryVariable) || tree.count(element).equals("TimeStep"));
+			}
+		});
+	}
+
+	@Test
+	public void aVariableIsAddedAndNamedInItsRow() throws Exception {
+		RowTree tree = (RowTree) editor.getVariableTree().getTree();
+		int before = mfrag.getOrdinaryVariableList().size();
+		on(() -> {
+			List<Component> found = new ArrayList<>();
+			addAll(editor.getVariableTree(), "addVariable", found);
+			((AbstractButton) found.get(0)).doClick(0);
+		});
+		on(() -> {
+			assertEquals(before + 1, mfrag.getOrdinaryVariableList().size());
+			assertTrue("its name is ready to type", tree.isEditing());
+			OrdinaryVariable added = (OrdinaryVariable) RowTree.elementOf(tree.getEditingPath());
+			tree.cancelEditing();
+			assertNull(editor.getVariableTree().getCommands().rename(added, "other"));
+			assertSame(added, mfrag.getOrdinaryVariableByName("other"));
+			editor.getVariableTree().getCommands().delete(added);
+		});
+		assertEquals(before, mfrag.getOrdinaryVariableList().size());
 	}
 }

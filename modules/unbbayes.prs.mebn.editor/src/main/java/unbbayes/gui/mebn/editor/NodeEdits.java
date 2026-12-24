@@ -57,11 +57,18 @@ final class NodeEdits {
 	private final ModelController commands;
 	private final Entities entities;
 	private final Words words;
+	private final Conditions conditions;
 
 	NodeEdits(ModelController commands, Entities entities, Words words) {
 		this.commands = commands;
 		this.entities = entities;
 		this.words = words;
+		conditions = new Conditions(commands, entities, words);
+	}
+
+	/** @return what reads and writes the conditions of context nodes */
+	Conditions getConditions() {
+		return conditions;
 	}
 
 	// ---- the arguments of a resident node ----

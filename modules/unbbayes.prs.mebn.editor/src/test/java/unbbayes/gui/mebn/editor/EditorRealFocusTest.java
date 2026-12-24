@@ -18,6 +18,7 @@ import javax.swing.JFrame;
 import javax.swing.LookAndFeel;
 import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
+import javax.swing.text.JTextComponent;
 
 import org.junit.After;
 import org.junit.Assume;
@@ -176,5 +177,33 @@ public class EditorRealFocusTest {
 		waitFor("on the way back", () -> hasFocus("back"));
 		type(KeyEvent.VK_SPACE);
 		waitFor("on the link again", () -> hasFocus("editArguments"));
+	}
+
+	/** The model gets the condition in the middle of the typing, and the canvas is drawn again: all keys must still arrive. */
+	@Test
+	public void aConditionIsTypedWithoutLosingTheFocus() throws Exception {
+		MFrag mfrag = editor.getModel().getMFragByName("DangerToSelf_MFrag");
+		on(() -> {
+			editor.getModelTree().getCommands().open(mfrag.getContextNodeList().get(0));
+			editor.getColumns().setPanelOpen(true);
+			return null;
+		});
+		waitFor("the inspector shows it", () -> find(editor, "condition") != null);
+		on(() -> {
+			JTextComponent field = (JTextComponent) find(editor, "condition");
+			field.setText("");
+			return field.requestFocusInWindow();
+		});
+		waitFor("in the field", () -> hasFocus("condition"));
+		String typed = "s = s or t = t";
+		for (char key : typed.toCharArray()) {
+			type(key == '=' ? KeyEvent.VK_EQUALS : KeyEvent.getExtendedKeyCodeForChar(key));
+		}
+		waitFor("everything is there", () -> ((JTextComponent) find(editor, "condition")).getText().equals(typed));
+		assertTrue(on(() -> hasFocus("condition")));
+		type(KeyEvent.VK_ENTER);
+		waitFor("shown as on the canvas", () -> ((JTextComponent) find(editor, "condition")).getText().equals("(s = s) \u2228 (t = t)"));
+		type(KeyEvent.VK_TAB);
+		waitFor("Tab goes to the first operator", () -> hasFocus("insertOperator"));
 	}
 }

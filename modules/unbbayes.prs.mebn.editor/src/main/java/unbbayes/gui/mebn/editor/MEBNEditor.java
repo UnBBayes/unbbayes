@@ -81,6 +81,7 @@ import unbbayes.gui.mebn.plugin.InspectorPanel;
 import unbbayes.gui.mebn.plugin.KnowledgeBaseSection;
 import unbbayes.prs.Edge;
 import unbbayes.prs.Node;
+import unbbayes.prs.mebn.ContextNode;
 import unbbayes.prs.mebn.MFrag;
 import unbbayes.prs.mebn.OrdinaryVariable;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
@@ -140,6 +141,7 @@ public class MEBNEditor extends JPanel {
 	private final ModelTree tree;
 	private final transient Entities entities;
 	private final transient NodeEdits nodeEdits;
+	private final ModelTree variableTree;
 	private final EntityTree entityTree;
 	private final transient Evidence evidence;
 	private final EvidenceTree evidenceTree;
@@ -236,6 +238,7 @@ public class MEBNEditor extends JPanel {
 		controller.beforeDeleting(classic::closeTable);
 
 		tree = new ModelTree(words, treeCommands);
+		variableTree = new VariableTree(words, treeCommands);
 		entities = new Entities(controller.getModelController(), words);
 		nodeEdits = new NodeEdits(controller.getModelController(), entities, words);
 		entityTree = new EntityTree(words, entities, new EntityCommands());
@@ -244,7 +247,7 @@ public class MEBNEditor extends JPanel {
 		knowledgeBase = new KnowledgeBaseMenu(words, controller.getModelController(), entities, evidence, this, new KnowledgeBaseHost());
 		sideBar = new TextTabs(words.get("sideBar"));
 		addTab("tabModel", tree);
-		addTab("tabVariables", new Later(words.get("variablesLater")));
+		addTab("tabVariables", variableTree);
 		addTab("tabEntities", entityTree);
 		addTab("tabEvidence", evidenceTree);
 		sideBar.setToolTipTextAt(sideBar.getTabCount() - 1, words.get("findingHint"));
@@ -658,6 +661,12 @@ public class MEBNEditor extends JPanel {
 			return null;
 		}
 
+		/** A condition can stop fitting after a node or a variable that it names was changed. One that isn't written yet says so itself. */
+		@Override
+		public String problemOf(Node node) {
+			return Part.of(node) == Part.CONTEXT ? nodeEdits.getConditions().problemOf((ContextNode) node) : null;
+		}
+
 		@Override
 		public void say(String text) {
 			status.setText(text == null ? words.get("ready") : text);
@@ -987,6 +996,7 @@ public class MEBNEditor extends JPanel {
 
 	private void readModel() {
 		tree.setModel(getModel());
+		variableTree.setModel(getModel());
 		entityTree.readModel();
 		evidenceTree.readModel();
 		header.setObservations(evidence.count());
@@ -1018,6 +1028,7 @@ public class MEBNEditor extends JPanel {
 		List<Node> nodes = controller.getSelectedNodes();
 		Object selection = nodes.size() > 1 ? new ArrayList<Node>(nodes) : controller.getSelection();
 		tree.select(nodes.size() > 1 ? mfrag : selection);
+		variableTree.select(nodes.size() > 1 ? mfrag : selection);
 		boolean another = !same(selection, shownSelection) || mfrag != shownMFrag;
 		boolean first = shownSelection == null;
 		if (another || tabPanel == null) {
@@ -1939,6 +1950,11 @@ public class MEBNEditor extends JPanel {
 
 	Canvas getCanvas() {
 		return canvas;
+	}
+
+	/** @return the <i>Variables</i> tab, for tests */
+	ModelTree getVariableTree() {
+		return variableTree;
 	}
 
 	EntityTree getEntityTree() {

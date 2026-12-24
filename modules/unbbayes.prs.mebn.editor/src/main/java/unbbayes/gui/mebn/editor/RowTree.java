@@ -106,6 +106,11 @@ abstract class RowTree extends JTree {
 		return null;
 	}
 
+	/** @return what is wrong with an element, in words: its row is marked, and the tooltip says it; null for nothing */
+	String problem(Object element) {
+		return null;
+	}
+
 	/** @return whether the rows have room for {@link #below} */
 	boolean hasSecondLine() {
 		return false;
@@ -210,6 +215,9 @@ abstract class RowTree extends JTree {
 		if (path == null) {
 			return null;
 		}
+		if (problem(elementOf(path)) != null) {
+			return problem(elementOf(path));
+		}
 		// only a name that is cut needs one
 		Rectangle row = getPathBounds(path);
 		String second = below(elementOf(path));
@@ -291,10 +299,11 @@ abstract class RowTree extends JTree {
 			name.setForeground(palette.text());
 			Font strong = tree.getFont().deriveFont(Font.BOLD);
 			bold = tree.getFontMetrics(strong).stringWidth(text) - tree.getFontMetrics(name.getFont()).stringWidth(text);
-			String number = element == null ? null : count(element);
+			String problem = element == null ? null : problem(element);
+			String number = problem != null ? "!" : element == null ? null : count(element);
 			count.setText(number);
-			count.setFont(tree.getFont().deriveFont(tree.getFont().getSize2D() - UIScale.scale(1f)));
-			count.setForeground(palette.mutedText());
+			count.setFont(problem != null ? strong : tree.getFont().deriveFont(tree.getFont().getSize2D() - UIScale.scale(1f)));
+			count.setForeground(problem != null ? palette.warning() : palette.mutedText());
 			count.setBorder(BorderFactory.createEmptyBorder(0, UIScale.scale(10), 0, UIScale.scale(12)));
 			if (hasSecondLine()) {
 				second.setText(element == null ? null : below(element));
@@ -306,7 +315,7 @@ abstract class RowTree extends JTree {
 			}
 			width = number == null || tree.getParent() == null ? 0
 					: tree.getParent().getWidth() - tree.getInsets().left - indent(node.getLevel()) - UIScale.scale(2);
-			getAccessibleContext().setAccessibleName(element == null ? "" : spoken(element));
+			getAccessibleContext().setAccessibleName(element == null ? "" : spoken(element) + (problem == null ? "" : ", " + problem));
 			return this;
 		}
 

@@ -262,7 +262,7 @@ public class MEBNEditorTest {
 			ModelTree tree = editor.getModelTree();
 			MFrag mfrag = mfrag("DangerToSelf_MFrag");
 			assertEquals(Arrays.asList("menuRename", "menuAddMFrag"), names(tree.menuOf(starTrek)));
-			assertEquals(Arrays.asList("menuRename", "menuAddResident", "menuAddInput", "menuAddContext", "menuDelete"),
+			assertEquals(Arrays.asList("menuRename", "menuAddResident", "menuAddInput", "menuAddContext", "menuAddVariable", "menuDelete"),
 					names(tree.menuOf(mfrag)));
 			assertEquals(Arrays.asList("menuRename", "menuDelete"),
 					names(tree.menuOf(mfrag.getResidentNodeList().get(0))));

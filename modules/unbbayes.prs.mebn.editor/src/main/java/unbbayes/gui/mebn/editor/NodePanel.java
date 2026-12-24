@@ -12,12 +12,12 @@ import java.util.List;
 import javax.swing.JButton;
 import javax.swing.JComponent;
 import javax.swing.JPanel;
-import javax.swing.JTextArea;
 
 import com.formdev.flatlaf.util.UIScale;
 
 import unbbayes.prs.INode;
 import unbbayes.prs.Node;
+import unbbayes.prs.mebn.ContextNode;
 import unbbayes.prs.mebn.InputNode;
 import unbbayes.prs.mebn.OrdinaryVariable;
 import unbbayes.prs.mebn.ResidentNode;
@@ -35,6 +35,8 @@ class NodePanel extends PartPanel {
 	private final transient PartPages pages;
 	private final Part part;
 	private final NameField name;
+	/** Of a context node, else null. It stays when the facts are made again, because one types in it. */
+	private final ConditionPanel condition;
 	private final JPanel facts = column();
 	private final Appearance appearance;
 	private final Description description;
@@ -56,6 +58,11 @@ class NodePanel extends PartPanel {
 			add(4, name);
 		} else {
 			name = null;
+		}
+		condition = part == Part.CONTEXT
+				? new ConditionPanel((ContextNode) element, words, edits, edits.getConditions(), host) : null;
+		if (condition != null) {
+			add(0, condition);
 		}
 		add(0, facts);
 		if (plugin != null) {
@@ -93,12 +100,7 @@ class NodePanel extends PartPanel {
 			showInput((InputNode) getElement());
 			break;
 		case CONTEXT:
-			addTo(facts, 0, title(words.get("condition"), null));
-			JTextArea condition = Look.wrapped(Part.label((Node) getElement(), words));
-			condition.setName("condition");
-			Look.theme(condition, Font.PLAIN, 0, false);
-			addTo(facts, 4, condition);
-			addTo(facts, 8, note("inspectorLater", words.get("inspectorLater")));
+			condition.refresh();
 			break;
 		case VARIABLE:
 			showVariable((OrdinaryVariable) getElement());

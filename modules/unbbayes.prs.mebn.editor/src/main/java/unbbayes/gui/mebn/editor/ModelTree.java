@@ -71,6 +71,9 @@ class ModelTree extends JPanel {
 		/** Gives an element another name. @return why it can't have it, in words; null if it has it now */
 		String rename(Object element, String name);
 
+		/** @return what is wrong with a node, in words; null for nothing */
+		String problemOf(Node node);
+
 		/** Shows a line of text in the status line; null for what it shows when there is nothing to say. */
 		void say(String text);
 	}
@@ -90,6 +93,8 @@ class ModelTree extends JPanel {
 	private final Set<MFrag> open = new HashSet<MFrag>();
 	/** By identity: a node's hash code is its name's, which can change. */
 	private final Map<Object, DefaultMutableTreeNode> rows = new IdentityHashMap<Object, DefaultMutableTreeNode>();
+	/** What is wrong with the nodes, by identity. It is asked once each time the model is read, and not whenever a row is painted. */
+	private final Map<Object, String> problems = new IdentityHashMap<Object, String>();
 	private MultiEntityBayesianNetwork model;
 	/** What is selected, also while the filter hides its row. */
 	private Object current;
@@ -98,15 +103,24 @@ class ModelTree extends JPanel {
 
 	/** @param commands is told what the user selects and asks for */
 	ModelTree(Words words, Commands commands) {
+		this(words, commands, "model", words.get("tree"), words.get("filter"));
+	}
+
+	/**
+	 * @param name       the beginning of the parts' names for tests
+	 * @param spoken     what a screen reader calls the tree
+	 * @param filterWord what the empty filter field says
+	 */
+	ModelTree(Words words, Commands commands, String name, String spoken, String filterWord) {
 		super(new BorderLayout());
 		this.words = words;
 		this.commands = commands;
-		setName("modelTab");
-		filter.setName("modelFilter");
-		filter.putClientProperty("JTextField.placeholderText", words.get("filter"));
+		setName(name + "Tab");
+		filter.setName(name + "Filter");
+		filter.putClientProperty("JTextField.placeholderText", filterWord);
 		filter.putClientProperty("JTextField.showClearButton", true);
 		filter.putClientProperty("JTextField.leadingIcon", new FlatSearchIcon());
-		filter.getAccessibleContext().setAccessibleName(words.get("filter"));
+		filter.getAccessibleContext().setAccessibleName(filterWord);
 		filter.getDocument().addDocumentListener(new DocumentListener() {
 			@Override
 			public void insertUpdate(DocumentEvent e) {
@@ -132,9 +146,9 @@ class ModelTree extends JPanel {
 				tree.requestFocusInWindow();
 			}
 		});
-		tree.setName("modelTree");
+		tree.setName(name + "Tree");
 		tree.setCellEditor(new RenameField(words.get("renameField"), commands::rename, commands::say));
-		tree.getAccessibleContext().setAccessibleName(words.get("tree"));
+		tree.getAccessibleContext().setAccessibleName(spoken);
 		tree.addTreeSelectionListener(e -> {
 			if (!quiet && e.getNewLeadSelectionPath() != null) {
 				current = RowTree.elementOf(e.getNewLeadSelectionPath());
@@ -181,6 +195,15 @@ class ModelTree extends JPanel {
 		if (tree.isEditing() && !has(RowTree.elementOf(tree.getEditingPath()))) {
 			tree.cancelEditing(); // or new rows would end the edit, and give the name to something that is gone
 		}
+		problems.clear();
+		for (MFrag mfrag : model.getDomainMFragList()) {
+			for (Node node : childrenOf(mfrag)) {
+				String problem = commands.problemOf(node);
+				if (problem != null) {
+					problems.put(node, problem);
+				}
+			}
+		}
 		open.retainAll(new HashSet<MFrag>(model.getDomainMFragList()));
 		fill();
 	}
@@ -188,11 +211,74 @@ class ModelTree extends JPanel {
 	/** Whether the model has this very element, and not only one with its name. */
 	private boolean has(Object element) {
 		for (MFrag mfrag : model.getDomainMFragList()) {
-			if (mfrag == element || nodesOf(mfrag).stream().anyMatch(node -> node == element)) {
+			if (mfrag == element || childrenOf(mfrag).stream().anyMatch(node -> node == element)) {
 				return true;
 			}
 		}
 		return element == model;
+	}
+
+	// ---- what the Variables tab does in another way ----
+
+	/** @return the nodes that have a row under their MFrag */
+	List<Node> childrenOf(MFrag mfrag) {
+		return nodesOf(mfrag);
+	}
+
+	/** @return what the filter looks for in a node */
+	String soughtOf(Node node) {
+		return labelOf(node);
+	}
+
+	String labelOf(Object element) {
+		return element instanceof MFrag ? ((MFrag) element).getName()
+				: element instanceof MultiEntityBayesianNetwork ? ((MultiEntityBayesianNetwork) element).getName()
+						: Part.label((Node) element, words);
+	}
+
+	/** @return the muted text beside a row's name; null for none */
+	String countOf(Object element) {
+		if (!(element instanceof MultiEntityBayesianNetwork)) {
+			return null;
+		}
+		int mfrags = ((MultiEntityBayesianNetwork) element).getDomainMFragList().size();
+		return mfrags == 0 ? words.get("mfragsNone") : words.count("mfrags", mfrags);
+	}
+
+	/** @return the MFrag whose row stands for a node that has none here; null for a node that has one */
+	MFrag homeOf(Node node) {
+		return node instanceof OrdinaryVariable ? ((OrdinaryVariable) node).getMFrag() : null;
+	}
+
+	boolean mayRename(Object element) {
+		return canRename(element);
+	}
+
+	void addVariable(MFrag mfrag) {
+		commands.addNode(Part.VARIABLE, mfrag);
+	}
+
+	// ---- and what it needs for that ----
+
+	final Words getWords() {
+		return words;
+	}
+
+	final MultiEntityBayesianNetwork getModel() {
+		return model;
+	}
+
+	/** @return what is selected, also while the filter hides its row */
+	final Object getCurrent() {
+		return current;
+	}
+
+	/** Shows what is in an MFrag. */
+	final void openRow(MFrag mfrag) {
+		open.add(mfrag);
+		if (rows.get(mfrag) != null) {
+			tree.expandPath(new TreePath(rows.get(mfrag).getPath()));
+		}
 	}
 
 	private void fill() {
@@ -206,8 +292,8 @@ class ModelTree extends JPanel {
 		for (MFrag mfrag : model.getDomainMFragList()) {
 			boolean all = matches(mfrag.getName(), wanted);
 			List<Node> shown = new ArrayList<Node>();
-			for (Node node : nodesOf(mfrag)) {
-				if (all || matches(Part.label(node, words), wanted)) {
+			for (Node node : childrenOf(mfrag)) {
+				if (all || matches(soughtOf(node), wanted)) {
 					shown.add(node);
 				}
 			}
@@ -282,8 +368,8 @@ class ModelTree extends JPanel {
 
 	private void show(Object element, boolean scrollTo) {
 		DefaultMutableTreeNode row = rows.get(element);
-		if (row == null && element instanceof OrdinaryVariable) {
-			row = rows.get(((OrdinaryVariable) element).getMFrag());
+		if (row == null && element instanceof Node) {
+			row = rows.get(homeOf((Node) element));
 		}
 		if (row == null) {
 			tree.clearSelection();
@@ -312,7 +398,7 @@ class ModelTree extends JPanel {
 	/** Opens the field that renames a row. */
 	void rename(Object element) {
 		DefaultMutableTreeNode row = rows.get(element);
-		if (row != null && canRename(element)) {
+		if (row != null && mayRename(element)) {
 			tree.startEditingAtPath(new TreePath(row.getPath()));
 		}
 	}
@@ -328,7 +414,7 @@ class ModelTree extends JPanel {
 	/** Adds what can be done with an element, also to the canvas' menu. */
 	void fillMenu(JPopupMenu menu, Object element) {
 		Part part = Part.of(element);
-		if (canRename(element)) {
+		if (mayRename(element)) {
 			// the tree has the key; the menu shows it
 			item(menu, "menuRename", () -> rename(element)).setAccelerator(KeyStroke.getKeyStroke(KeyEvent.VK_F2, 0));
 		}
@@ -341,6 +427,7 @@ class ModelTree extends JPanel {
 				item(menu, "menuAddResident", () -> commands.addNode(Part.RESIDENT, (MFrag) element));
 				item(menu, "menuAddInput", () -> commands.addNode(Part.INPUT, (MFrag) element));
 				item(menu, "menuAddContext", () -> commands.addNode(Part.CONTEXT, (MFrag) element));
+				item(menu, "menuAddVariable", () -> addVariable((MFrag) element));
 			}
 			if (menu.getComponentCount() > 0) {
 				menu.addSeparator();
@@ -384,7 +471,7 @@ class ModelTree extends JPanel {
 		}
 	}
 
-	private void applyTheme() {
+	void applyTheme() {
 		CanvasPalette palette = CanvasPalette.current();
 		int margin = UIScale.scale(MARGIN);
 		setBackground(palette.nodeFill());
@@ -419,9 +506,7 @@ class ModelTree extends JPanel {
 
 		@Override
 		String label(Object element) {
-			return element instanceof MFrag ? ((MFrag) element).getName()
-					: element instanceof MultiEntityBayesianNetwork ? ((MultiEntityBayesianNetwork) element).getName()
-							: Part.label((Node) element, words);
+			return labelOf(element);
 		}
 
 		@Override
@@ -431,11 +516,12 @@ class ModelTree extends JPanel {
 
 		@Override
 		String count(Object element) {
-			if (!(element instanceof MultiEntityBayesianNetwork)) {
-				return null;
-			}
-			int mfrags = ((MultiEntityBayesianNetwork) element).getDomainMFragList().size();
-			return mfrags == 0 ? words.get("mfragsNone") : words.count("mfrags", mfrags);
+			return countOf(element);
+		}
+
+		@Override
+		String problem(Object element) {
+			return problems.get(element);
 		}
 
 		@Override
@@ -446,7 +532,7 @@ class ModelTree extends JPanel {
 
 		@Override
 		boolean canRename(Object element) {
-			return ModelTree.canRename(element);
+			return mayRename(element);
 		}
 
 		@Override
