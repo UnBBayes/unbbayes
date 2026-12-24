@@ -69,6 +69,16 @@ export const SIGN_IN_NEEDED = 4401;
 /** The signed-in person may not open the network, or no longer (#1349). */
 export const NO_ACCESS = 4403;
 
+/** This person has as many editors open as one may; and all the people behind their address together have (#3592). */
+export const TOO_MANY_OF_YOURS = 4429;
+export const TOO_MANY_HERE = 4430;
+/** The whole server has as many editors open as it may (#3592). */
+export const SERVER_FULL = 4431;
+const NO_ROOM: Record<number, Full> = { [TOO_MANY_OF_YOURS]: 'person', [TOO_MANY_HERE]: 'address', [SERVER_FULL]: 'server' };
+
+/** Whose limit of open editors keeps this one waiting: this person's, that of everybody at their address, or the server's. */
+export type Full = 'person' | 'address' | 'server';
+
 /**
  * Why the server ended the connection for good (#3075): the sign-in ended while editing; a browser that was not signed in
  * has no access, or no longer; or the signed-in person has none.
@@ -146,6 +156,14 @@ export class NetworkStore {
   status: StoreStatus = 'connecting';
   /** True once the server closed the connection because the network was deleted (#1261, code 4410). */
   deleted = false;
+
+  /**
+   * Set while the server has no room for this editor (#3592), from the second refusal on: a page that was reloaded can be
+   * refused once, until the server sees that the old connection is gone. The store keeps trying, as after any lost one.
+   */
+  full: Full | null = null;
+  /** True after a refusal for want of room, until the next `ready`. */
+  private noRoomOnce = false;
 
   /** Set, with the status `closed`, once this browser may not edit the network any more (#3075). */
   ended: AccessEnd | null = null;
@@ -242,6 +260,7 @@ export class NetworkStore {
   /** Closes the connection for good. */
   close(): void {
     this.status = 'closed';
+    this.full = null; // it won't connect by itself any more
     this.detach()?.close(1000, 'closed by the client');
     this.tableReads.clear();
     this.reads.clear();
@@ -572,6 +591,9 @@ export class NetworkStore {
       this.socket = null;
       this.tableReads.clear();
       this.status = 'connecting';
+      const whose = NO_ROOM[event?.code] ?? null;
+      this.full = this.noRoomOnce ? whose : null;
+      this.noRoomOnce = whose !== null;
       const delay = this.options.reconnectDelay(this.attempts++);
       setTimeout(() => {
         if (this.status !== 'closed' && this.socket === null) {
@@ -659,6 +681,8 @@ export class NetworkStore {
       }
       case 'ready':
         this.status = 'ready';
+        this.full = null;
+        this.noRoomOnce = false;
         this.renameNeedsToken = message.renameNeedsToken === true;
         this.guest = message.guest === true;
         this.legacy = message.legacy === true;

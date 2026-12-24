@@ -21,7 +21,7 @@ spec:
         run.googleapis.com/cpu-throttling: "true"
         run.googleapis.com/startup-cpu-boost: "true"
     spec:
-      containerConcurrency: 80
+      containerConcurrency: 200   # each open editor holds one; keep it above unbbayes.web.limits.connections, 180 (#3592). Only for Web 1.2.0 and later: 80 before
       timeoutSeconds: 3600        # WebSockets last up to 60 minutes; the editor reconnects
       containers:
         - image: ${IMAGE}
@@ -52,6 +52,10 @@ spec:
               value: "false"
             - name: UNBBAYES_WEB_ANALYTICS_GOATCOUNTER   # visit counting on this copy only: no cookies, a fixed page name, never a network id (#1398)
               value: https://unbbayes-web.goatcounter.com/count
+            - name: JAVA_TOOL_OPTIONS                # Java takes a quarter of the container's memory unless told; the rest is for its threads and buffers (#3592)
+              value: -XX:MaxRAMPercentage=55
+            - name: UNBBAYES_WEB_LIMITS_CONNECTIONS_PER_CLIENT    # open editors for each person; an address has its own limit, connections-per-address (#3592)
+              value: "10"
             - name: UNBBAYES_WEB_LIMITS_STORAGE_BYTES   # Neon's free plan holds 0.5 GB
               value: "400000000"
             - name: UNBBAYES_WEB_LIMITS_NETWORKS         # the default 200 filled up with our own gate and test networks on 2026-12-16 (#2154); raised to 1000 by Rommel's go

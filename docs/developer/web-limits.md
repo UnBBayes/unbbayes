@@ -12,14 +12,18 @@ when it starts.
 | Property (`unbbayes.web.limits.`) | Default | When it is exceeded |
 |---|---|---|
 | `networks` | 200 | create or import is refused: `507`, code `network_limit`, hint to delete some networks. A deleted network still counts until the purge removes it, `unbbayes.web.delete.retention` later (7 days by default, #1283) |
-| `create-per-minute` | 10 | per client, for create and import (and, separately, for delete, #1261): `429` with `Retry-After`, code `rate_limited`; enforced in `NetworkService.create(client)`, so it holds however the URL is spelled |
-| `edits-per-second` / `edit-burst` | 20 / 50 | per client, over the WebSocket: the answer is `busy` with code `rate_limited` and `retryAfterMs` |
-| `connections-per-client` | 10 | the connection is closed (1008) with the reason |
+| `create-per-minute` | 10 | per account, and per address for everybody there without one, for create and import (and, separately, per address for delete, #1261): `429` with `Retry-After`, code `rate_limited`; enforced in `NetworkService.create(client)`, so it holds however the URL is spelled |
+| `address.create-burst` | 60 | how many networks people without an account behind one address can make or import in a row, so that a class gets in at once; then `create-per-minute` applies to them together (from Web 1.2.0) |
+| `edits-per-second` / `edit-burst` | 20 / 50 | per person, over the WebSocket: the answer is `busy` with code `rate_limited` and `retryAfterMs`. The editor sends the edit again by itself |
+| `address.edits-per-second` / `address.edit-burst` | 100 / 300 | the same answer, for all the people without an account behind one address together (from Web 1.2.0) |
+| `connections-per-client` | 10 | open editors per person: the connection is closed (4429) with the reason |
+| `connections-per-address` | 60 | open editors of all the people behind one address together, with or without an account: closed with 4430 (from Web 1.2.0) |
+| `connections` | 180 | open editors on the whole server: closed with 4431 (from Web 1.2.0). If its host limits how many requests come in at once, keep this below that number, because each open editor is one of them; pages then still load when there is no room for another editor |
 | `ops-per-network` | 20 000 | the edit is refused: `507`, code `op_limit`, hint to export and import as a new network |
 | `storage-bytes` | 1 073 741 824 | create and edits are refused: `507`, code `storage_limit` (the size is the text of every logged op) |
 | `body-bytes` | 1 048 576 | a REST body or WebSocket message over it: `413`, code `too_large`. An upload keeps its own limit, 5 MB |
 | `compile-cells` | 10 000 000 | compile is refused before it allocates anything, with the largest clique named (see below) |
-| `open-networks` / `idle-minutes` | 50 / 30 | transparent: the least recently used network is unloaded, and so is one idle for that long; the next use reloads it from its log |
+| `open-networks` / `idle-minutes` | 150 / 30 | transparent: the least recently used network is unloaded, and so is one idle for that long; the next use reloads it from its log |
 
 Errors keep the `{code, message, hint}` body.
 
@@ -38,13 +42,14 @@ as a guest, within smaller limits. Each one is a property too, checked by the se
 | `guest.edits-per-second` / `guest.edit-burst` | 5 / 20 | `busy` with `rate_limited` and `retryAfterMs`, as for everybody |
 | `guest.kept-for` | `P7D` (7 days) | a guest's network is deleted this long after its last edit or restore (checked once an hour). It can be restored until the purge, `unbbayes.web.delete.retention` later |
 | `user.networks` | 200 | an account that has this many: `507 network_limit` |
-| `sign-ins-per-minute` | 10 | sign-ins started per address, so people behind one address share it: back to the page with "Too many sign-ins", or `429` with `Retry-After` for a script |
+| `sign-ins-per-minute` / `address.sign-in-burst` | 10 / 60 | sign-ins started per address: 60 in a row, so that a class gets in at once, then 10 a minute. Past it: back to the page with "Too many sign-ins", or `429` with `Retry-After` for a script |
 
 `guestLimit` is in `details` over REST, and in `error` over the WebSocket. An account otherwise has the server's own limits:
 `unbbayes.web.max-nodes`, `compile-cells` and the upload size.
 
 **Rates.** An account has the create and edit rates of the first table for itself, wherever it signs in, so a classroom
-behind one address doesn't share them. A guest has the guest's rates, and also shares the rates of their address.
+behind one address doesn't share them. A guest has the guest's rates, and also shares the rates of their address: 60
+new networks in a row and then 10 a minute, and the higher edit rate for an address ([who is a person](#more-about-the-limits)).
 
 **Who is a guest.** A visitor becomes one with the first network they create or import in the editor, not by looking
 around. The server then sets the cookie `__Host-ubb_guest`, which the page's scripts can't read, and keeps only its
@@ -114,6 +119,20 @@ visitors' unedited example copies, so set `none` there, see the
 instance sets `gallery`: every other network is still reachable by its id, so anyone with a link can
 open it, but no one can find it. The start page then lists the networks this browser opened, from
 its local storage (#1332).
+
+**Who is a person (#3592).** For open editors and edits, a school's or a company's many people behind one address are
+counted one by one, and the address has higher limits of its own:
+
+| Who edits | Counted by |
+|---|---|
+| Somebody signed in | their account, on all their devices together. Their edits don't count for the address, their open editors do |
+| A guest | the browser's guest cookie, with the guest's edit rate |
+| Whoever opened a share link without signing in | the browser's own cookie, not the link: thirty people with one link are thirty people |
+| Anybody else, and everybody with sign-in off | nothing of their own, so only the address and its limits |
+
+An editor that finds no room says why, and connects by itself when there is some. The server asks every open editor
+each 20 seconds whether it is still there (`unbbayes.web.ws-ping-ms`), and gives back the place of one that hasn't
+answered for a minute, such as a laptop that was shut.
 
 **Who is a client.** The remote address of the connection. Behind a reverse proxy set
 `unbbayes.web.trust-proxy=true` and the **last** address of `X-Forwarded-For` is used instead: the
