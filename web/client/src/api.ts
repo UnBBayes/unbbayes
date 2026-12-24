@@ -1,5 +1,6 @@
 // The service's REST API (web/server): /api/info, and creating, importing and exporting networks
 // (unbbayes.web.rest.NetworkController, #750; used by slice 7 of #764, issue #800).
+import type { GuestLimit } from './account/account';
 import { recentNetworks, rememberNetwork } from './home/recent';
 
 /** What GET /api/info answers. */
@@ -92,6 +93,8 @@ export class ServiceError extends Error {
     readonly hint: string | null = null,
     /** Seconds the service asked to wait (Retry-After on a 429, #1263); null when it gave none. */
     readonly retryAfter: number | null = null,
+    /** The limit of a guest's that it met and that signing in lifts (#1348); null if none. */
+    readonly guestLimit: GuestLimit | null = null,
   ) {
     super(message);
     this.name = 'ServiceError';
@@ -116,11 +119,11 @@ export function explainServiceError(error: ServiceError, messages: {
 /** The service's error body as a ServiceError; a body that is not one gets the code "http_<status>". */
 async function failure(response: Response): Promise<ServiceError> {
   try {
-    const body = (await response.json()) as { code?: unknown; message?: unknown; hint?: unknown };
+    const body = (await response.json()) as { code?: unknown; message?: unknown; hint?: unknown; details?: { guestLimit?: GuestLimit } | null };
     if (typeof body.code === 'string' && typeof body.message === 'string') {
       const wait = Number(response.headers.get('Retry-After'));
       return new ServiceError(response.status, body.code, body.message, typeof body.hint === 'string' ? body.hint : null,
-        Number.isFinite(wait) && wait > 0 ? wait : null);
+        Number.isFinite(wait) && wait > 0 ? wait : null, body.details?.guestLimit ?? null);
     }
   } catch {
     // not JSON: fall through
@@ -239,7 +242,7 @@ export async function importNetwork(file: File, fetcher: typeof fetch = fetch, e
   const network = await view(
     await fetcher('/api/networks/import', { method: 'POST', headers: { Accept: 'application/json' }, body: form }),
   );
-  if (example && network.ownerToken) {
+  if (example) {
     try {
       // remembered so the start page offers no Delete the server would refuse
       localStorage.setItem(EXAMPLE_KEY + network.id, example);

@@ -18,6 +18,8 @@ export interface NetworkSnapshot {
   history: UndoCounts;
   /** Whether this browser may rename the network (#2972). */
   canRename: boolean;
+  /** Whether it is a guest's network (#1348). */
+  guest: boolean;
 }
 
 export function useNetwork(store: NetworkStore): NetworkSnapshot {
@@ -33,6 +35,7 @@ export function useNetwork(store: NetworkStore): NetworkSnapshot {
       rejection: store.lastRejection,
       history: store.history,
       canRename: store.canRename,
+      guest: store.guest,
     };
     const old = cache.current;
     if (
@@ -44,7 +47,8 @@ export function useNetwork(store: NetworkStore): NetworkSnapshot {
       old.deleted === next.deleted &&
       old.rejection === next.rejection &&
       old.history === next.history &&
-      old.canRename === next.canRename
+      old.canRename === next.canRename &&
+      old.guest === next.guest
     ) {
       return old;
     }

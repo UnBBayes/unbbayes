@@ -20,6 +20,8 @@ import {
   type ListedNetwork,
   type ServiceInfo,
 } from '../api';
+import { useAccount } from '../account/AccountProvider';
+import { GuestBanner } from '../account/GuestBanner';
 import type { Messages } from '../i18n';
 import { VersionLabel } from '../shell/Versions';
 import { Icon } from '../shell/Icon';
@@ -44,6 +46,7 @@ export interface HomeProps {
 
 export function Home({ messages, fetcher, open }: HomeProps) {
   const [work, setWork] = useState<Work>({ kind: 'idle' });
+  const { refused } = useAccount();
   const [dropping, setDropping] = useState(false);
   const picker = useRef<HTMLInputElement>(null);
   // Only the hosted public copy counts visits (#1398): the server says so in /api/info, and only then the page says what it
@@ -78,12 +81,15 @@ export function Home({ messages, fetcher, open }: HomeProps) {
     return messages.unreachable;
   };
 
+  /** A guest's limit or a wait has its own dialog or toast (#1348); anything else is said on the page. */
+  const failed = (error: unknown) => setWork(refused(error) ? { kind: 'idle' } : { kind: 'failed', message: explain(error) });
+
   const startNew = async () => {
     setWork({ kind: 'busy' });
     try {
       open((await createNetwork(messages.newNetworkName, fetcher)).id);
     } catch (error) {
-      setWork({ kind: 'failed', message: explain(error) });
+      failed(error);
     }
   };
 
@@ -103,7 +109,7 @@ export function Home({ messages, fetcher, open }: HomeProps) {
         setWork({ kind: 'warned', networkId: network.id, fileName: file.name, warnings });
       }
     } catch (error) {
-      setWork({ kind: 'failed', message: explain(error) });
+      failed(error);
     }
   };
 
@@ -150,6 +156,7 @@ export function Home({ messages, fetcher, open }: HomeProps) {
     >
       <TopBar messages={messages} title={messages.title} />
       <main className="home">
+        <GuestBanner messages={messages} count />
         <div className="home-hero">
           <BrandMark className="home-logo" size={112} label="UnBBayes" />
           <div>
@@ -308,6 +315,8 @@ function withMine(listed: ListedNetwork[]): ListedNetwork[] {
 
 /** The networks on the server, the latest change first, each a link to its editor. */
 function Networks({ messages, fetcher }: { messages: Messages; fetcher: typeof fetch }) {
+  const { state, account, refused, refresh } = useAccount();
+  const signInOn = state === 'on';
   const [listing, setListing] = useState<Listing>({ kind: 'loading' });
   /** The row whose Delete waits for confirmation, and a failed delete's row. */
   const [confirming, setConfirming] = useState<string | null>(null);
@@ -339,6 +348,9 @@ function Networks({ messages, fetcher }: { messages: Messages; fetcher: typeof f
         // a deleted network is no longer one of this browser's: it must not come back on a reload
         forgetNetwork(id);
         setDeleted((d) => new Set(d).add(id));
+        if (signInOn) {
+          void refresh(); // the banner counts the networks
+        }
       })
       .catch((error: unknown) =>
         setFailed({
@@ -352,6 +364,9 @@ function Networks({ messages, fetcher }: { messages: Messages; fetcher: typeof f
     restoreNetwork(id, fetcher)
       .then(() => {
         setFailed(null);
+        if (signInOn) {
+          void refresh();
+        }
         // restored: this browser's own again
         const row = listing.kind === 'loaded' ? listing.networks.find((n) => n.id === id) : undefined;
         rememberNetwork(id, row?.name ?? null);
@@ -361,7 +376,7 @@ function Networks({ messages, fetcher }: { messages: Messages; fetcher: typeof f
           return next;
         });
       })
-      .catch(() => setFailed({ id, message: messages.restoreFailed }));
+      .catch((error: unknown) => refused(error) || setFailed({ id, message: messages.restoreFailed }));
   };
   useEffect(() => {
     let current = true;
@@ -378,7 +393,7 @@ function Networks({ messages, fetcher }: { messages: Messages; fetcher: typeof f
     <section aria-labelledby="home-networks">
       <h2 id="home-networks" className="home-section">
         <Icon name="folder" />
-        {listing.kind === 'loaded' && !listing.onServer ? messages.recentNetworksHeading : messages.networksHeading}
+        {account?.guest ? messages.account.guestNetworksHeading : listing.kind === 'loaded' && !listing.onServer ? messages.recentNetworksHeading : messages.networksHeading}
       </h2>
       {listing.kind === 'loaded' && !listing.onServer && listing.networks.length > 0 && (
         <p className="home-note">{messages.recentNetworksNote}</p>
@@ -407,8 +422,9 @@ function Networks({ messages, fetcher }: { messages: Messages; fetcher: typeof f
                       {messages.changedAgo(n.lastChange)}
                     </time>
                   </a>
-                  {/* Delete only where the server allows it and this browser made the network (#1261, #1283) */}
-                  {!canDelete || !canDeleteHere(n.id, n.version) ? null : confirming === n.id ? (
+                  {/* Delete only where the server allows it and this browser made the network (#1261, #1283). With sign-in on the
+                      server lists only the caller's own, and they need no token (#1348) */}
+                  {!canDelete || !((signInOn && n.version >= 0) || canDeleteHere(n.id, n.version)) ? null : confirming === n.id ? (
                     <div className="home-network-confirm" role="alertdialog" aria-label={messages.deleteNetwork}>
                       <span>{messages.deleteNetworkConfirm(n.name || messages.untitled, retentionDays)}</span>
                       <button type="button" className="home-network-delete" onClick={() => remove(n.id)}>

@@ -1,6 +1,8 @@
 // The editing protocol's messages and the network document, as web/server sends them
 // (unbbayes.web.editing.EditingHandler, unbbayes.web.network.NetworkState; issues #755, #765).
 
+import type { GuestLimit } from '../account/account';
+
 /** A finding: an observed state, a ruled-out state, or soft evidence (one weight per state). */
 /** One row of a conditional likelihood (#966): a combination of the given nodes' states and a weight per state. */
 export interface ConditionalRow {
@@ -104,11 +106,12 @@ export interface NetworkDoc {
   dataNotice?: string;
 }
 
-/** {code, message, hint} of a rejected op. */
+/** {code, message, hint} of a rejected op, and the limit of a guest's that it met (#1348). */
 export interface OpError {
   code: string;
   message: string;
   hint: string | null;
+  guestLimit?: GuestLimit;
 }
 
 /** What the server answers to this client's own op. */
@@ -151,7 +154,7 @@ export interface BeliefsMessage {
 
 export type ServerMessage =
   | ({ type: 'state' } & NetworkDoc)
-  | { type: 'ready'; networkId: string; version: number; /** Only the owner token's holder may rename (#2972). */ renameNeedsToken?: boolean }
+  | { type: 'ready'; networkId: string; version: number; /** Only the owner token's holder may rename (#2972). */ renameNeedsToken?: boolean; /** A guest's network, with a guest's limits (#1348). */ guest?: boolean }
   | OpMessage
   | OpAnswer
   | BeliefsMessage

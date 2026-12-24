@@ -113,6 +113,8 @@ that names the limit.
 | Share | `Sign in to share this network with links and roles.` |
 | API tokens, MCP, the Assistant | `Sign in to use {feature}.` |
 
+- **The numbers are the server's** (#1348): the words above show the design's, and the editor fills in what
+  `GET /api/account` says, for example 1000 nodes and 5 MB for an account today.
 - **The work is never lost.** The action that failed is undone cleanly: the node isn't added, the
   file isn't imported. The user's network stays as it was.
 - **The 4th network:** the dialog also has a secondary button, `Open my networks`, so the guest can

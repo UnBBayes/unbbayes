@@ -1,8 +1,14 @@
 // The words of the sign-in screens (docs/design/web-sign-in-ux.md), in the editor's two languages.
-import type { OutcomeKind } from './account';
+import type { GuestAllowance, GuestLimit, OutcomeKind } from './account';
 
 /** An outcome that is not a success, so the page has to explain it. */
 export type Problem = Exclude<OutcomeKind, 'done' | 'linked'>;
+
+/** A file size as people write it: 256 KB, 5 MB. */
+const size = (bytes: number) => (bytes < 1024 * 1024 ? `${Math.floor(bytes / 1024)} KB` : `${Math.floor(bytes / (1024 * 1024))} MB`);
+
+/** How many times larger an account's networks may be; at least 1. */
+const times = (g: GuestAllowance) => Math.max(1, Math.floor(g.signedInLimits.compileCells / g.limits.compileCells));
 
 export interface AccountMessages {
   signIn: string;
@@ -48,6 +54,15 @@ export interface AccountMessages {
   signOutEverywhere: string;
   signedOutElsewhere: string;
   failed: string;
+  guestBannerLabel: string;
+  guestBanner: (days: number) => string;
+  networksUsed: (used: number, most: number) => string;
+  signInToKeep: string;
+  /** The limit a guest met and what signing in changes, with this server's own numbers. */
+  limit: Record<GuestLimit, (guest: GuestAllowance) => string>;
+  openMyNetworks: string;
+  tooFast: (seconds: number) => string;
+  guestNetworksHeading: string;
 }
 
 const en: AccountMessages = {
@@ -103,6 +118,22 @@ const en: AccountMessages = {
   signOutEverywhere: 'Sign out everywhere',
   signedOutElsewhere: "You've been signed out. Sign in again to go on.",
   failed: "That didn't work. Try again in a minute.",
+  guestBannerLabel: 'Guest',
+  guestBanner: (days) =>
+    `You're using UnBBayes as a guest. Networks you make here are kept for ${days} ${days === 1 ? 'day' : 'days'} after your last edit, in this browser only.`,
+  networksUsed: (used, most) => `${used} of ${most} networks used.`,
+  signInToKeep: 'Sign in to keep them',
+  limit: {
+    networks: (g) =>
+      `Guests can keep ${g.limits.networks} networks at a time. Sign in for up to ${g.signedInLimits.networks}, or delete one first.`,
+    nodes: (g) => `Guest networks can have up to ${g.limits.nodes} nodes. Sign in to build up to ${g.signedInLimits.nodes}.`,
+    compile: (g) =>
+      `This network is too large for a guest to compile (its tables would have over ${g.limits.compileCells.toLocaleString('en')} cells). Sign in to compile networks up to ${times(g)} times larger.`,
+    import: (g) => `Guests can import files up to ${size(g.limits.importBytes)}. Sign in to import up to ${size(g.signedInLimits.importBytes)}.`,
+  },
+  openMyNetworks: 'Open my networks',
+  tooFast: (seconds) => `You're going a bit fast. Try again in ${seconds} s.`,
+  guestNetworksHeading: "This browser's networks",
 };
 
 const pt: AccountMessages = {
@@ -158,6 +189,22 @@ const pt: AccountMessages = {
   signOutEverywhere: 'Sair de todos os lugares',
   signedOutElsewhere: 'Sua sessão terminou. Entre de novo para continuar.',
   failed: 'Não funcionou. Tente de novo em um minuto.',
+  guestBannerLabel: 'Visitante',
+  guestBanner: (days) =>
+    `Você está usando o UnBBayes como visitante. As redes que você cria aqui ficam guardadas por ${days} ${days === 1 ? 'dia' : 'dias'} depois da última edição, só neste navegador.`,
+  networksUsed: (used, most) => `${used} de ${most} redes usadas.`,
+  signInToKeep: 'Entrar para mantê-las',
+  limit: {
+    networks: (g) =>
+      `Visitantes podem ter ${g.limits.networks} redes por vez. Entre para ter até ${g.signedInLimits.networks} ou exclua uma antes.`,
+    nodes: (g) => `Redes de visitantes podem ter até ${g.limits.nodes} nós. Entre para criar redes de até ${g.signedInLimits.nodes}.`,
+    compile: (g) =>
+      `Esta rede é grande demais para um visitante compilar (suas tabelas teriam mais de ${g.limits.compileCells.toLocaleString('pt-BR')} células). Entre para compilar redes até ${times(g)} vezes maiores.`,
+    import: (g) => `Visitantes podem importar arquivos de até ${size(g.limits.importBytes)}. Entre para importar até ${size(g.signedInLimits.importBytes)}.`,
+  },
+  openMyNetworks: 'Abrir minhas redes',
+  tooFast: (seconds) => `Você está indo rápido demais. Tente de novo em ${seconds} s.`,
+  guestNetworksHeading: 'As redes deste navegador',
 };
 
 export const accountMessages = { en, pt };

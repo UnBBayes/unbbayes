@@ -3,9 +3,9 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 
-import { fetchInfo } from '../api';
+import { ServiceError, fetchInfo } from '../api';
 import type { Messages } from '../i18n';
-import { AccountError, fetchAccount, type Account, type Outcome } from './account';
+import { AccountError, fetchAccount, type Account, type GuestLimit, type Outcome } from './account';
 import { SignInDialog, type DialogReason } from './SignInDialog';
 import './account.css';
 
@@ -16,6 +16,8 @@ export interface Notice {
   text: string;
   /** A problem stays until it is dismissed and interrupts a screen reader; the rest goes away by itself. */
   problem?: boolean;
+  /** The text is that one has to wait this long, counted down (#1348). */
+  seconds?: number;
 }
 
 export interface AccountContextValue {
@@ -27,6 +29,10 @@ export interface AccountContextValue {
   notify: (notice: Notice) => void;
   /** What to do about a failed account call: sign in (again), or say that it failed. */
   explain: (error: unknown) => void;
+  /** Offers signing in for a limit it lifts (#1348). False, and nothing shown, if there is none. */
+  metLimit: (limit: GuestLimit | null | undefined) => boolean;
+  /** As metLimit for a refused call, or counts down the wait after going too fast. False if it is neither. */
+  refused: (error: unknown) => boolean;
 }
 
 const nothing: AccountContextValue = {
@@ -36,6 +42,8 @@ const nothing: AccountContextValue = {
   openSignIn: () => undefined,
   notify: () => undefined,
   explain: () => undefined,
+  metLimit: () => false,
+  refused: () => false,
 };
 
 const AccountContext = createContext<AccountContextValue>(nothing);
@@ -120,12 +128,36 @@ export function AccountProvider({ messages, fetcher = fetch, outcome = null, chi
   }, [fetcher, outcome, refresh, words]);
 
   useEffect(() => {
-    if (!notice || notice.problem) {
+    if (!notice || notice.problem || notice.seconds) {
       return;
     }
     const timer = setTimeout(() => setNotice(null), NOTICE_MS);
     return () => clearTimeout(timer);
   }, [notice]);
+
+  const metLimit = useCallback(
+    (limit: GuestLimit | null | undefined) => {
+      if (!limit) {
+        return false;
+      }
+      // only a server with sign-in on has guests, so this can answer before the page has heard that it is
+      setState('on');
+      void refresh(); // the count of networks may have changed in another tab
+      setDialog({ kind: 'limit', limit });
+      return true;
+    },
+    [refresh],
+  );
+  const refused = useCallback(
+    (error: unknown) => {
+      if (state === 'on' && error instanceof ServiceError && error.status === 429 && error.retryAfter) {
+        setNotice({ text: '', seconds: error.retryAfter });
+        return true;
+      }
+      return error instanceof ServiceError && metLimit(error.guestLimit);
+    },
+    [state, metLimit],
+  );
 
   const value = useMemo<AccountContextValue>(
     () => ({
@@ -134,6 +166,8 @@ export function AccountProvider({ messages, fetcher = fetch, outcome = null, chi
       refresh,
       openSignIn: (reason = { kind: 'start' }) => setDialog(reason),
       notify: setNotice,
+      metLimit,
+      refused,
       explain: (error) => {
         if (error instanceof AccountError && error.code === 'recent_sign_in_required') {
           setDialog({ kind: 'again' });
@@ -145,7 +179,7 @@ export function AccountProvider({ messages, fetcher = fetch, outcome = null, chi
         }
       },
     }),
-    [state, account, refresh, words],
+    [state, account, refresh, words, metLimit, refused],
   );
 
   return (
@@ -157,7 +191,11 @@ export function AccountProvider({ messages, fetcher = fetch, outcome = null, chi
       {/* the region is there before its text, so a screen reader reads the text when it comes */}
       {state === 'on' && (
         <div className="ub-toasts">
-          <div role="status">{notice && !notice.problem && <Toast notice={notice} label={words.close} onClose={() => setNotice(null)} />}</div>
+          <div role="status">{notice?.seconds ? (
+              <Countdown notice={notice} messages={messages} onClose={() => setNotice(null)} />
+            ) : (
+              notice && !notice.problem && <Toast notice={notice} label={words.close} onClose={() => setNotice(null)} />
+            )}</div>
           <div role="alert">{notice?.problem && <Toast notice={notice} label={words.close} onClose={() => setNotice(null)} />}</div>
         </div>
       )}
@@ -165,10 +203,38 @@ export function AccountProvider({ messages, fetcher = fetch, outcome = null, chi
   );
 }
 
-function Toast({ notice, label, onClose }: { notice: Notice; label: string; onClose: () => void }) {
+/** A toast that counts the seconds to wait and goes away at the end. A screen reader hears only the first number. */
+function Countdown({ notice, messages, onClose }: { notice: Notice; messages: Messages; onClose: () => void }) {
+  const words = messages.account;
+  const [left, setLeft] = useState(notice.seconds ?? 0);
+  const [heard, setHeard] = useState(notice);
+  if (heard !== notice) {
+    // refused again: a new wait
+    setHeard(notice);
+    setLeft(notice.seconds ?? 0);
+  }
+  useEffect(() => {
+    if (left <= 0) {
+      onClose();
+      return;
+    }
+    const timer = setTimeout(() => setLeft(left - 1), 1000);
+    return () => clearTimeout(timer);
+    // onClose is a new function on every render of the page; it must not restart the second
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [left, notice]);
+  return (
+    <Toast notice={notice} label={words.close} onClose={onClose}>
+      <span aria-hidden="true">{words.tooFast(left)}</span>
+      <span className="ub-visually-hidden">{words.tooFast(notice.seconds ?? 0)}</span>
+    </Toast>
+  );
+}
+
+function Toast({ notice, label, onClose, children }: { notice: Notice; label: string; onClose: () => void; children?: ReactNode }) {
   return (
     <div className={`ub-toast${notice.problem ? ' problem' : ''}`}>
-      <span>{notice.text}</span>
+      {children ?? <span>{notice.text}</span>}
       <button type="button" className="ub-icon-button" aria-label={label} onClick={onClose}>
         <span aria-hidden="true">✕</span>
       </button>
