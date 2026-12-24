@@ -374,6 +374,7 @@ opens the file. The numeric part is text, one attribute each:
 **When a file is opened,** every table is calculated and compared with the file's. If they agree within 1e-6, the file's own numbers
 and edges stay, so that saving again changes nothing, also on another computer. Otherwise the calculated table counts, with a
 warning. A distribution that can't be read is left out, with those that use its node as a number, and a warning names each.
+So does a warning for each name in the XMLBIF note that no node has, such as a node that was renamed outside UnBBayes.
 
 ### What Core must provide
 

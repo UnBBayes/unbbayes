@@ -389,6 +389,31 @@ public class NumericNodeFilesTest {
 		assertArrayEquals(cells(oven().getNode("Alarm")), cells(network.getNode("Alarm")), 0f);
 	}
 
+	/** A node that was renamed in an XMLBIF file, but not in the note: its distribution is lost, and a warning says so. */
+	@Test
+	public void aNoteAboutANodeThatIsNotThere() throws Exception {
+		String[][] changes = { { "\"People\":", "\"Persons\":", LoadWarning.NUMERIC_NO_NODE, "Persons" },
+				{ "\"People\":", "\"People\":3,\"Persons\":", LoadWarning.NUMERIC_LEFT_OUT, "People" } };
+		for (String[] change : changes) {
+			File file = folder.newFile("renamed" + System.nanoTime() + ".xml");
+			new XMLBIFIO().save(file, oven());
+			String text = text(file);
+			assertTrue(text, text.contains(change[0]));
+			Files.write(file.toPath(), text.replace(change[0], change[1]).getBytes(StandardCharsets.UTF_8));
+			XMLBIFIO io = new XMLBIFIO();
+			ProbabilisticNetwork network = (ProbabilisticNetwork) io.load(file);
+			assertNull(part(network, "People"));
+			assertNotNull(part(network, "Temperature"));
+			assertArrayEquals(cells(oven().getNode("People")), cells(network.getNode("People")), 0f);
+			LoadWarning warning = io.getLoadWarnings().get(0);
+			assertEquals(change[2], warning.getCode());
+			assertTrue(warning.getMessage(), warning.getMessage().contains("node " + change[3]));
+			LoadWarning last = io.getLoadWarnings().get(io.getLoadWarnings().size() - 1);
+			assertEquals(LoadWarning.NUMERIC_NO_NODE, last.getCode());
+			assertFalse(last.getMessage(new Locale("pt")).equals(last.getMessage()));
+		}
+	}
+
 	/** A damaged note in an XMLBIF file. */
 	@Test
 	public void aDamagedNote() throws Exception {

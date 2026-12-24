@@ -87,6 +87,10 @@ public class LoadWarning implements Serializable {
 	/** {@link #getCode()}: the note of an XMLBIF file with the distributions is damaged (#2803). No arguments. */
 	public static final String NUMERIC_NOT_READ = "numeric.notRead";
 
+	/** {@link #getCode()}: the note of an XMLBIF file has a distribution for a node that the network doesn't have, such as one that was
+	 * renamed outside UnBBayes (#2803). Arguments: the name in the note. */
+	public static final String NUMERIC_NO_NODE = "numeric.noNode";
+
 	/** Base name of the resource bundle with the messages of the codes (#120). */
 	public static final String MESSAGES_BUNDLE = "unbbayes.io.resources.LoadWarningResources";
 
