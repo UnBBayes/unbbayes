@@ -49,7 +49,10 @@ function home(fetcher: typeof fetch, outcome: Outcome | null = DONE, locale: Loc
   return reload;
 }
 
-beforeEach(() => localStorage.clear());
+beforeEach(() => {
+  localStorage.clear();
+  sessionStorage.clear();
+});
 afterEach(() => {
   cleanup();
   history.replaceState(null, '', '/');
@@ -73,6 +76,15 @@ describe('keeping the networks from before the sign-in (#1348)', () => {
     expect(screen.queryByText(/from before you signed in/)).toBeNull();
     await waitFor(() => expect(lists()).toBe(before + 1)); // so that they show
     expect(reload).not.toHaveBeenCalled();
+  });
+
+  it('calls off the way back to Share when it is put off', async () => {
+    sessionStorage.setItem('unbbayes.share', 'asia');
+    home(server([ASIA]).fetcher);
+    const dialog = await screen.findByRole('dialog', { name: 'Keep the networks you made here?' });
+    expect(sessionStorage.getItem('unbbayes.share')).toBe('asia');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Not now' }));
+    expect(sessionStorage.getItem('unbbayes.share')).toBeNull();
   });
 
   it('can wait: the start page says how many there are and opens the dialog again', async () => {

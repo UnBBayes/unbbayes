@@ -38,7 +38,7 @@ import unbbayes.prs.mebn.exception.ReservedWordException;
  * original that can be edited.
  * <p>
  * What a copy refers to: the copy of a node that was copied with it; else the node itself, if it is still there; else one with
- * the same name. A variable that the MFrag doesn't have is added. Findings aren't copied.
+ * the same name. A variable that the MFrag doesn't have is added. Findings aren't copied, also when the nodes are cut; the editor says how many went.
  */
 final class NodeClipboard {
 
@@ -170,6 +170,19 @@ final class NodeClipboard {
 
 	boolean isFrom(MultiEntityBayesianNetwork other) {
 		return model == other;
+	}
+
+	/** @return the parents that a paste into this MFrag leaves out: they were not copied, and it doesn't have them */
+	List<Node> parentsMissingIn(MFrag mfrag) {
+		List<Node> missing = new ArrayList<>();
+		for (Node[] arc : arcs) {
+			Node parent = arc[0];
+			if (copies.stream().noneMatch(copy -> copy.original.node == parent) && mfrag.getNodes().stream().noneMatch(node -> node == parent)
+					&& missing.stream().noneMatch(node -> node == parent)) {
+				missing.add(parent);
+			}
+		}
+		return missing;
 	}
 
 	/** @return the left and the upper end of the middles of the nodes */

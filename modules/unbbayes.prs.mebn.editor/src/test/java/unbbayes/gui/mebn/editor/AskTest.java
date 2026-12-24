@@ -58,6 +58,7 @@ import unbbayes.prs.Network;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.TreeVariable;
 import unbbayes.util.IBridgeImplementor;
+import unbbayes.prs.mebn.InputNode;
 import unbbayes.prs.mebn.MFrag;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
 import unbbayes.prs.mebn.ResidentNode;
@@ -1021,6 +1022,71 @@ public class AskTest {
 			assertFalse(isShown(all(editor.getQueryPanel(), "queryDetails").get(0)));
 			return null;
 		});
+	}
+
+	/** The inspector's pages edit the model at once, the description at each letter (#2878), so they wait too. */
+	@Test
+	public void theInspectorsPagesAreOffDuringAQuestion() throws Exception {
+		loadSituation();
+		openAbout("HarmPotential", "ST4", "T0");
+		slowDown(true);
+		ask();
+		InputNode input = editor.getModel().getDomainMFragList().stream().flatMap(mfrag -> mfrag.getInputNodeList().stream())
+				.filter(one -> MFragNodeShape.homeOf(one) != null && !MFragNodeShape.homeOf(one).getOrdinaryVariableList().isEmpty())
+				.findFirst().get();
+		on(() -> {
+			esc(); // the question goes on; the inspector is back
+			editor.getModelTree().getCommands().open(node("DangerToSelf"));
+			return null;
+		});
+		on(() -> {
+			assertTrue(editor.isPaused());
+			assertPagesOff("editArguments", "editStates", "editTable", "description", "colour", "nodeName");
+			assertTrue("looking around goes on", button("parent").isEnabled());
+			SwingUtilities.updateComponentTreeUI(editor); // another theme: the page fills itself again
+			assertPagesOff("editArguments", "editStates", "editTable", "description", "colour", "nodeName");
+			editor.getController().editedElsewhere(); // whatever tells it to read the model again
+			return null;
+		});
+		on(() -> {
+			assertPagesOff("editArguments", "editStates", "editTable", "description", "colour", "nodeName");
+			editor.getModelTree().getCommands().open(input);
+			return null;
+		});
+		on(() -> {
+			assertPagesOff("chooseCopied", "inputArgument", "description", "colour");
+			assertTrue(button("openHome").isEnabled());
+			editor.getModelTree().getCommands().open(editor.getController().getCurrentMFrag());
+			return null;
+		});
+		on(() -> {
+			assertPagesOff("nodeName", "description");
+			editor.getModelTree().getCommands().open(node("DangerToSelf"));
+			return null;
+		});
+		slow.go.countDown();
+		waitForTheEnd();
+		on(() -> {
+			assertFalse(editor.isPaused());
+			for (String name : new String[] {"editArguments", "editStates", "editTable", "description", "colour"}) {
+				JComponent control = (JComponent) all(editor.getInspector(), name).get(0);
+				assertTrue(name, control.isEnabled());
+				assertFalse(name, WHEN_READY.equals(control.getToolTipText()));
+			}
+			return null;
+		});
+	}
+
+	private void assertPagesOff(String... names) {
+		for (String name : names) {
+			List<Component> found = all(editor.getInspector(), name);
+			assertFalse("no " + name, found.isEmpty());
+			for (Component one : found) {
+				JComponent control = (JComponent) one;
+				assertFalse(name + " is on", control.isEnabled());
+				assertEquals(name, WHEN_READY, control.getToolTipText());
+			}
+		}
 	}
 
 	// ---- opening and closing ----

@@ -22,12 +22,14 @@ from __future__ import annotations
 
 import itertools
 import math
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator
 from dataclasses import dataclass, field
 
 import numpy as np
 from scipy import sparse
 from scipy.special import gammaln, logsumexp
+
+from .counting import Scorer
 
 # --------------------------------------------------------------------------------------
 # Language
@@ -195,6 +197,13 @@ def variants(schema: Schema, slot: Slot, aggregators: frozenset[str] | None = No
         r = schema.attr(slot.attr).r
         out = [Feature(slot, ("ANY", v)) for v in range(r)] + [Feature(slot, ("MODE",))]
     return out if aggregators is None else [f for f in out if f.agg[0] in aggregators]
+
+
+def feature_states(schema: Schema, f: Feature) -> int:
+    """How many states the column of a feature has."""
+    if f.agg[0] == "ANY":
+        return 2
+    return schema.attr(f.slot.attr).r + (f.agg[0] == "MODE")  # one more for no parent instance at all
 
 
 def _without_diagonal(m: sparse.csr_matrix) -> sparse.csr_matrix:
@@ -511,77 +520,94 @@ def score_family(
     prior: str = PRIOR_BDEU1,
 ) -> FamilyScores:
     """Score every parent set of ``child`` with at most ``max_parents`` parents, without a gate and with each gate."""
-    etype = schema.attr(child).etype
-    feats = [variants(schema, s, aggregators) for s in slots] if max_parents else []
-    # Every candidate parent once, by its slot's number. Looking its column up by its Feature hashed a nested object for
-    # every parent of every set (#3031).
-    options = [[parent(g, etype, i, f, values) for f in fs] for i, fs in enumerate(feats)]
-    n_gates = 1 + sum(x is not None for x in gates or [])
+    a = schema.attr(child)
+    feats = [variants(schema, s, aggregators) for s in slots]
+    gate_list = [None] + [x for x in (gates or []) if x is not None]  # index 0 = no gate
+    # one column at a time: the scorer keeps a smaller copy
+    columns = ((g.column(a.etype, f, values) for f in fs) for fs in feats) if max_parents else ()
+    scorer = family_scorer(schema, values, child, columns, alpha, prior)
 
-    def every():
-        for gi in range(n_gates):
-            for k in range(max_parents + 1):
-                if k == 0 and gi > 0:
-                    continue  # a gate with no parents is the same model as no gate
-                for combo in itertools.combinations(range(len(slots)), k):
-                    for choice in itertools.product(*[options[i] for i in combo]):
-                        yield gi, combo, choice
+    sizes = np.array([len(f) for f in feats], dtype=np.int64)
+    sets, member, gate_id = every_set(feats, len(gate_list), max_parents)
 
-    return score_sets(schema, g, values, child, slots, every(), alpha, gates, aggregators, prior)
+    # Where the scores go. A candidate's number is its place when all slots are put one after the other.
+    logml = np.empty(len(sets))
+    logml[0] = scorer.none()
+    end = np.cumsum(sizes)
+    first = end - sizes  # the number of each slot's first candidate
+    after = sizes * (sizes.sum() - end)  # how many pairs start in a slot; the second one is in a later slot
+    before = np.concatenate([[0], np.cumsum(after)])  # how many start in the slots before it
+    place = np.arange(len(scorer.slot)) - first[scorer.slot]  # of each candidate in its slot
+    at = 1
+    for gate in gate_list if max_parents and slots else []:
+        mask = None if gate is None else g.gate_mask(gate, a.etype)
+        logml[at : at + len(place)] = scorer.ones(mask)
+        at += len(place)
+        for k in range(2, min(max_parents, len(slots)) + 1):
+            for combo in itertools.combinations(range(len(slots) - 2), k - 2):  # all but the last two parents
+                here = combo[-1] + 1 if combo else 0
+                ways = math.prod(sizes[list(combo)].tolist())
+                for n, others in enumerate(itertools.product(*[range(first[i], end[i]) for i in combo])):
+                    for x, y, scores in scorer.pairs(others, first[here], mask):
+                        i, j = scorer.slot[x], scorer.slot[y]
+                        start = at + ways * (before[i] - before[here] + sizes[i] * (first[j] - end[i]))
+                        logml[start + (n * sizes[i] + place[x]) * sizes[j] + place[y]] = scores
+                at += ways * int(before[-1] - before[here])
+    assert at == len(sets)
+    return FamilyScores(child, slots, sets, [gate_list[i] for i in gate_id], logml, member, sizes, gate_id, gate_list)
 
 
-def parent(g: Grounder, etype: str, slot: int, f: Feature, values: dict[str, np.ndarray]) -> tuple:
-    """A candidate parent as :func:`score_sets` takes it: (its entry in ``FamilyScores.sets``, its column, its number of
-    states). ``slot`` is the number of its slot."""
-    return ((slot, f), *g.column(etype, f, values))
+def every_set(feats: list[list[Feature]], gates: int, max_parents: int) -> tuple[list[tuple], np.ndarray, np.ndarray]:
+    """Every parent set, which slots it uses and the number of its gate (of ``gates``; 0 is no gate).
+
+    The order: no gate first, then each gate; small sets first; the last slot and its aggregators move fastest. Of sets that
+    tie, the learner takes the first. A gate without parents is the same model as no gate, so it isn't there.
+    """
+    entries = [[(i, f) for f in fs] for i, fs in enumerate(feats)]
+    sizes = np.array([len(fs) for fs in feats], dtype=np.int64)
+    sets: list[tuple] = []
+    parts = []  # for each size, the slots of each set
+    for k in range(1, min(max_parents, len(feats)) + 1):
+        for combo in itertools.combinations(entries, k):
+            sets.extend(itertools.product(*combo))
+        flat = itertools.chain.from_iterable(itertools.combinations(range(len(feats)), k))
+        slots = np.fromiter(flat, dtype=np.int64, count=k * math.comb(len(feats), k)).reshape(-1, k)
+        parts.append(np.repeat(slots, sizes[slots].prod(axis=1), axis=0))
+    each = len(sets)
+    member = np.zeros((1 + gates * each, len(feats)), dtype=bool)
+    start = 1
+    for slots in parts:
+        member[np.arange(start, start + len(slots))[:, None], slots] = True
+        start += len(slots)
+    for gate in range(1, gates):
+        member[1 + gate * each : 1 + (gate + 1) * each] = member[1 : 1 + each]
+    gate_id = np.zeros(len(member), dtype=np.int64)
+    gate_id[1:] = np.repeat(np.arange(gates), each)
+    return [()] + sets * gates, member, gate_id
 
 
-def score_sets(
+def family_scorer(
     schema: Schema,
-    g: Grounder,
     values: dict[str, np.ndarray],
     child: str,
-    slots: list[Slot],
-    which: Iterable[tuple[int, tuple[int, ...], tuple[tuple, ...]]],
+    columns: Iterable[Iterable[tuple[np.ndarray, int]]],
     alpha: float = 1.0,
-    gates: list[Gate | None] | None = None,
-    aggregators: frozenset[str] | None = None,
     prior: str = PRIOR_BDEU1,
-) -> FamilyScores:
-    """Score the parent sets ``which``, each a gate's number (0 = no gate), its slots' numbers and its parents, as
-    :func:`parent` makes them.
+) -> Scorer:
+    """What scores the parent sets of ``child``. ``columns`` gives, for each slot, each feature's column and number of states.
 
-    :func:`score_family` gives every set. ``estimate.py`` gives a few, to time what learning will do. The columns are
-    worked out before, so they are not timed again."""
-    a = schema.attr(child)
-    y = values[child]
-    gate_list = [None] + [x for x in (gates or []) if x is not None]  # index 0 = no gate
-    feats = [variants(schema, s, aggregators) for s in slots]
-    masks: dict[int, np.ndarray | None] = {0: None}
+    ``estimate.py`` times the same object, so that it times what learning will do.
+    """
+    r = schema.attr(child).r
+    return Scorer(values[child], r, columns, lambda rows: _cell_alpha(alpha, rows, r, prior))
 
-    sets, set_gates, logml, member, gate_id = [], [], [], [], []
-    for gi, combo, parents in which:
-        if gi not in masks:
-            masks[gi] = g.gate_mask(gate_list[gi], a.etype)
-        entries, cols, cards = zip(*parents) if parents else ((), (), ())
-        sets.append(entries)
-        set_gates.append(gate_list[gi])
-        gate_id.append(gi)
-        logml.append(log_ml(y, a.r, list(cols), list(cards), alpha, masks[gi], prior))
-        m = np.zeros(len(slots), dtype=bool)
-        m[list(combo)] = True
-        member.append(m)
-    return FamilyScores(
-        child,
-        slots,
-        sets,
-        set_gates,
-        np.array(logml),
-        np.array(member).reshape(len(sets), len(slots)),
-        np.array([len(f) for f in feats]),
-        np.array(gate_id),
-        gate_list,
-    )
+
+_ROWS = 4096
+
+
+def _parts(member: np.ndarray) -> Iterator[np.ndarray]:
+    """A table of which sets use which slots, some rows at a time: a product makes 8 bytes of each of its cells."""
+    return (member[i : i + _ROWS] for i in range(0, len(member), _ROWS))
 
 
 def log_prior(fs: FamilyScores, logit: np.ndarray, gate_logodds: float = -1.0) -> np.ndarray:
@@ -590,7 +616,8 @@ def log_prior(fs: FamilyScores, logit: np.ndarray, gate_logodds: float = -1.0) -
     A set that uses a slot pays the log-odds of that slot, split evenly over its aggregator
     variants; a set with a gate pays ``gate_logodds``, split evenly over the candidate gates.
     """
-    lp = fs.member @ (logit - np.log(fs.n_var))
+    odds = logit - np.log(fs.n_var)
+    lp = np.concatenate([part @ odds for part in _parts(fs.member)])
     n_gates = max(1, len(fs.gate_list) - 1)
     lp = lp + np.where(fs.gate_id > 0, gate_logodds - math.log(n_gates), 0.0)
     return lp - logsumexp(lp)
@@ -600,7 +627,8 @@ def posterior(fs: FamilyScores, logit: np.ndarray, gate_logodds: float = -1.0):
     lp = log_prior(fs, logit, gate_logodds) + fs.logml
     evidence = logsumexp(lp)
     w = np.exp(lp - evidence)
-    pip = w @ fs.member  # posterior inclusion probability of each slot
+    # posterior inclusion probability of each slot
+    pip = sum(w[i * _ROWS : (i + 1) * _ROWS] @ part for i, part in enumerate(_parts(fs.member)))
     return w, pip, float(evidence)
 
 

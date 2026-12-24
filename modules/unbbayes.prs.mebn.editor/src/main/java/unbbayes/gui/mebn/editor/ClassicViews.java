@@ -19,6 +19,7 @@ import unbbayes.gui.GraphPane;
 import unbbayes.gui.mebn.MEBNNetworkWindow;
 import unbbayes.gui.mebn.MTheoryViewPane;
 import unbbayes.gui.mebn.cpt.OpenTables;
+import unbbayes.prs.Node;
 import unbbayes.prs.mebn.MFrag;
 import unbbayes.prs.mebn.ResidentNode;
 import unbbayes.prs.mebn.ssbn.EngineLock;
@@ -66,6 +67,11 @@ class ClassicViews {
 		return window != null && controller().isToIncludeSoftEvidences();
 	}
 
+	/** @return whether the options allow aliases of resident nodes for other types */
+	boolean allowsAliases() {
+		return window != null && controller().isPolymorphismEnabled();
+	}
+
 	/** @return the MTheory view of the model as it is now, taken out of its window */
 	JComponent mtheory() {
 		window().changeToMTheoryPane();
@@ -97,7 +103,7 @@ class ClassicViews {
 	}
 
 	/** @return what a node's new name changes in the open table windows, or null if there is none; made before the node gets the name */
-	OpenTables tablesWith(ResidentNode node, String newName) {
+	OpenTables tablesWith(Node node, String newName) {
 		return window == null ? null : controller().openTables(node, newName);
 	}
 

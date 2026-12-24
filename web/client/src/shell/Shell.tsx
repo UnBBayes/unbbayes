@@ -23,6 +23,8 @@ export interface TopBarProps {
   /** Export links; no menu while there is nothing to export. */
   exports?: ({ label: string; href: string } | { label: string; onSelect: () => void })[];
   exportHint?: string;
+  /** Shares the network (#1349); it is given the button, to say beside it why somebody can't. */
+  onShare?: (button: HTMLElement) => void;
   /** Opens the keyboard shortcuts (#905); with it, Help is a menu with the user guide and them. */
   onShortcuts?: () => void;
   /** Where the logo and name lead (the start page, #1256); without it they are not a link. */
@@ -144,7 +146,7 @@ function useAfterClose() {
   };
 }
 
-export function TopBar({ messages, title, badge, actions, exports, exportHint, onShortcuts, homeHref, fileItems, onRename, renaming = false, onRenaming }: TopBarProps) {
+export function TopBar({ messages, title, badge, actions, exports, exportHint, onShare, onShortcuts, homeHref, fileItems, onRename, renaming = false, onRenaming }: TopBarProps) {
   const file = useAfterClose();
   const help = useAfterClose();
   return (
@@ -242,6 +244,14 @@ export function TopBar({ messages, title, badge, actions, exports, exportHint, o
           <a className="ub-icon-button" href={messages.userGuideUrl} target="_blank" rel="noreferrer" aria-label={messages.userGuide}>
             <Icon name="circle-question-mark" />
           </a>
+        </Tip>
+      )}
+      {onShare && (
+        <Tip label={messages.account.share}>
+          <button type="button" className="ub-button share-open" aria-label={messages.account.share} onClick={(event) => onShare(event.currentTarget)}>
+            <Icon name="bn-share" />
+            <span>{messages.account.share}</span>
+          </button>
         </Tip>
       )}
       <AccountControl messages={messages} />

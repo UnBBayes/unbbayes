@@ -1,0 +1,427 @@
+package unbbayes.gui.mebn.editor;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertSame;
+import static org.junit.Assert.assertTrue;
+
+import java.awt.Color;
+import java.awt.Component;
+import java.awt.Container;
+import java.awt.GraphicsEnvironment;
+import java.awt.Rectangle;
+import java.io.File;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Locale;
+import java.util.stream.Collectors;
+
+import javax.swing.AbstractButton;
+import javax.swing.JComboBox;
+import javax.swing.JTree;
+import javax.swing.JViewport;
+import javax.swing.SwingUtilities;
+import javax.swing.text.JTextComponent;
+
+import org.junit.After;
+import org.junit.Assume;
+import org.junit.Before;
+import org.junit.Test;
+
+import unbbayes.io.mebn.UbfIO;
+import unbbayes.prs.Node;
+import unbbayes.prs.mebn.InputNode;
+import unbbayes.prs.mebn.MFrag;
+import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
+import unbbayes.prs.mebn.OrdinaryVariable;
+import unbbayes.prs.mebn.ResidentNode;
+import unbbayes.prs.mebn.entity.Entity;
+import unbbayes.prs.mebn.entity.ObjectEntity;
+
+/** The inspector changes the MFrag or the node that is selected (#2878), through the controls that the user has. */
+public class InspectorTest {
+
+	private MultiEntityBayesianNetwork model;
+	private MEBNEditor editor;
+	private MFrag mfrag;
+	private ResidentNode danger;
+	private final List<String> asked = new ArrayList<>();
+	private boolean answer = true;
+
+	private static volatile Throwable uncaught;
+	private Thread.UncaughtExceptionHandler before;
+
+	private interface Step {
+		void run() throws Exception;
+	}
+
+	@Before
+	public void open() throws Exception {
+		before = Thread.getDefaultUncaughtExceptionHandler();
+		uncaught = null;
+		Thread.setDefaultUncaughtExceptionHandler((thread, error) -> uncaught = error);
+		Assume.assumeFalse("needs a display", GraphicsEnvironment.isHeadless());
+		model = new UbfIO().loadMebn(new File("examples/mebn/StarTrek/StarTrek.ubf"));
+		mfrag = model.getMFragByName("DangerToSelf_MFrag");
+		danger = model.getDomainResidentNode("DangerToSelf");
+		on(() -> {
+			editor = new MEBNEditor(model, null, Locale.ENGLISH);
+			editor.setConfirm(question -> {
+				asked.add(question);
+				return answer;
+			});
+			editor.setSize(1280, 900);
+		});
+		select(danger);
+	}
+
+	@After
+	public void putTheHandlerBack() {
+		Thread.setDefaultUncaughtExceptionHandler(before);
+	}
+
+	/** Runs a step on the interface thread, and then what the step left for later. */
+	private static void on(Step step) throws Exception {
+		Throwable[] failed = new Throwable[1];
+		SwingUtilities.invokeAndWait(() -> {
+			try {
+				step.run();
+			} catch (Throwable e) {
+				failed[0] = e;
+			}
+		});
+		for (int i = 0; i < 3; i++) { // the redrawing tells the inspector again
+			SwingUtilities.invokeAndWait(() -> { });
+		}
+		Throwable error = failed[0] != null ? failed[0] : uncaught;
+		if (error instanceof Error) {
+			throw (Error) error;
+		}
+		if (error != null) {
+			throw new AssertionError("on the interface thread", error);
+		}
+	}
+
+	private void select(Object element) throws Exception {
+		on(() -> editor.getModelTree().getCommands().open(element));
+	}
+
+	private static void addAll(Container in, String name, List<Component> found) {
+		for (Component child : in.getComponents()) {
+			if (name.equals(child.getName())) {
+				found.add(child);
+			}
+			if (child instanceof Container) {
+				addAll((Container) child, name, found);
+			}
+		}
+	}
+
+	private List<Component> all(String name) {
+		List<Component> found = new ArrayList<>();
+		List<Component> inspector = new ArrayList<>();
+		addAll(editor, "inspector", inspector);
+		addAll((Container) inspector.get(0), name, found);
+		return found;
+	}
+
+	private Component find(String name) {
+		List<Component> found = all(name);
+		assertFalse(name + " isn't there", found.isEmpty());
+		return found.get(0);
+	}
+
+	private void click(String name) throws Exception {
+		click(name, 0);
+	}
+
+	private void click(String name, int at) throws Exception {
+		on(() -> ((AbstractButton) all(name).get(at)).doClick(0));
+	}
+
+	private void type(String field, String text) throws Exception {
+		on(() -> {
+			NameField name = (NameField) SwingUtilities.getAncestorOfClass(NameField.class, find(field));
+			name.getField().setText(text);
+			name.commit();
+		});
+	}
+
+	private void choose(String list, String name) throws Exception {
+		on(() -> {
+			JComboBox<?> choice = (JComboBox<?>) find(list);
+			for (int i = 0; i < choice.getItemCount(); i++) {
+				Object one = choice.getItemAt(i);
+				if ((one instanceof Entity ? ((Entity) one).getName() : ((Node) one).getName()).equals(name)) {
+					choice.setSelectedIndex(i);
+					return;
+				}
+			}
+			throw new AssertionError(name + " isn't in " + list);
+		});
+	}
+
+	private List<String> texts(String name) {
+		return all(name).stream().map(one -> one instanceof AbstractButton ? ((AbstractButton) one).getText()
+				: ((JTextComponent) one).getText()).collect(Collectors.toList());
+	}
+
+	private static List<String> names(List<? extends Node> nodes) {
+		return nodes.stream().map(Node::getName).collect(Collectors.toList());
+	}
+
+	private String said() {
+		return editor.getStatus().getText();
+	}
+
+	@Test
+	public void aResidentNodeShowsWhatItHas() throws Exception {
+		on(() -> {
+			assertEquals(Arrays.asList("DangerToSelf"), texts("nodeName"));
+			assertEquals(danger.getPossibleValueList().stream().map(Entity::getName).collect(Collectors.toList()), texts("stateChip"));
+			assertEquals(danger.getParentNodes().size(), all("parent").size());
+			assertTrue(texts("tableFacts").get(0), texts("tableFacts").get(0).matches("A script with \\d+ cases?"));
+			assertEquals("a parent for each is there already", 0, all("addParent").size());
+		});
+	}
+
+	@Test
+	public void aNodeAVariableAndAnMFragAreRenamed() throws Exception {
+		type("nodeName", "Danger");
+		assertEquals("Danger", danger.getName());
+		OrdinaryVariable s = mfrag.getOrdinaryVariableByName("s");
+		select(s);
+		type("nodeName", "ship");
+		assertEquals("ship", s.getName());
+		assertTrue(danger.getTableFunction(), said().startsWith("Renamed s to ship."));
+		type("nodeName", "st");
+		assertEquals("another variable has it", "ship", s.getName());
+		on(() -> assertTrue(find("nodeNameProblem").isVisible()));
+		select(mfrag);
+		type("nodeName", "Danger_MFrag");
+		assertEquals("Danger_MFrag", mfrag.getName());
+	}
+
+	@Test
+	public void argumentsAreAddedMovedAndRemoved() throws Exception {
+		click("editArguments");
+		on(() -> assertEquals(2, all("argument").size()));
+		click("moveDown", 0);
+		assertEquals(Arrays.asList("t", "s"), names(danger.getOrdinaryVariableList()));
+		assertEquals("s is now argument 2 of 2.", said());
+		choose("addArgument", "st");
+		assertEquals(Arrays.asList("t", "s", "st"), names(danger.getOrdinaryVariableList()));
+		on(() -> assertFalse("no variable is left", find("addArgument").isEnabled()));
+		click("removeArgument", 2);
+		assertEquals(Arrays.asList("t", "s"), names(danger.getOrdinaryVariableList()));
+		assertEquals("the page stays", 1, all("argumentsPage").size());
+		click("back");
+		assertEquals(1, all("nodePanel").size());
+	}
+
+	@Test
+	public void statesAreAddedOpenedAndRemoved() throws Exception {
+		click("editStates");
+		type("newState", "Extreme");
+		on(() -> {
+			assertTrue(danger.existsPossibleValueByName("Extreme"));
+			assertEquals("", ((JTextComponent) find("newState")).getText());
+		});
+		assertEquals("Added the state Extreme to DangerToSelf.", said());
+		type("newState", "Extreme");
+		on(() -> assertEquals(Arrays.asList("DangerToSelf has the state Extreme already."), texts("newStateProblem")));
+
+		// the states are sorted by their names
+		int at = danger.getPossibleValueLinkList().indexOf(danger.getPossibleValueLinkList().stream()
+				.filter(one -> one.getState().getName().equals("Extreme")).findFirst().get());
+		click("openState", at);
+		click("exclusive");
+		assertTrue(danger.getPossibleValueLinkList().get(at).isGloballyExclusive());
+		on(() -> assertTrue("it stays open", ((AbstractButton) find("exclusive")).isSelected()));
+		click("removeState", at);
+		assertFalse(danger.existsPossibleValueByName("Extreme"));
+		assertTrue("nothing uses it", asked.isEmpty());
+
+		answer = false;
+		String first = danger.getPossibleValueLinkList().get(0).getState().getName();
+		click("removeState", 0);
+		assertTrue(asked.toString(), asked.get(0).contains("Used in the table of DangerToSelf, in DangerToSelf_MFrag."));
+		assertTrue(danger.existsPossibleValueByName(first));
+		answer = true;
+		click("removeState", 0);
+		assertFalse(danger.existsPossibleValueByName(first));
+	}
+
+	@Test
+	public void theKindOfValuesIsPutBackAfterANo() throws Exception {
+		click("editStates");
+		answer = false;
+		click("valuesTRUE_FALSE");
+		on(() -> assertTrue(((AbstractButton) find("valuesLIST")).isSelected()));
+		assertEquals(1, asked.size());
+		answer = true;
+		click("valuesENTITIES");
+		on(() -> {
+			assertTrue("a type has to be chosen first", find("valuesType").isVisible());
+			assertNotNull("the states below are still the old ones", find("valuesTypeLine"));
+		});
+		assertSame(NodeEdits.Values.LIST, NodeEdits.valuesOf(danger));
+		choose("valuesType", "Zone");
+		assertSame(NodeEdits.Values.ENTITIES, NodeEdits.valuesOf(danger));
+		on(() -> assertFalse(find("newState").getParent().getParent().isVisible()));
+		click("valuesTRUE_FALSE");
+		assertSame(NodeEdits.Values.TRUE_FALSE, NodeEdits.valuesOf(danger));
+	}
+
+	@Test
+	public void anInputNodeCopiesTheNodeThatIsChosen() throws Exception {
+		InputNode input = mfrag.getInputNodeList().get(0);
+		select(input);
+		click("chooseCopied");
+		on(() -> {
+			((JTextComponent) find("filterResidents")).setText("starshipcl");
+			JTree list = (JTree) find("residents");
+			assertEquals(1, list.getRowCount());
+			assertEquals("the only one is selected", 0, list.getMinSelectionRow());
+			assertTrue(find("useResident").isEnabled());
+		});
+		click("useResident");
+		assertSame(model.getDomainResidentNode("StarshipClass"), input.getInputInstanceOf());
+		assertEquals("back on the first page", 1, all("nodePanel").size());
+		choose("inputArgument", "s");
+		assertEquals("s", input.getResidentNodePointer().getArgument(0).getName());
+		click("openHome");
+		assertSame(model.getDomainResidentNode("StarshipClass").getMFrag(), model.getCurrentMFrag());
+	}
+
+	/** The list opens at the node that is copied, says each node's MFrag, and says so when nothing matches. */
+	@Test
+	public void theListOfNodesToCopy() throws Exception {
+		InputNode input = mfrag.getInputNodeList().get(0);
+		select(input);
+		click("chooseCopied");
+		on(() -> {
+			RowTree list = (RowTree) find("residents");
+			assertSame(input.getInputInstanceOf(), list.selected());
+			assertFalse("it is copied already", find("useResident").isEnabled());
+			assertEquals(((ResidentNode) input.getInputInstanceOf()).getMFrag().getName(), list.below(list.selected()));
+			// the last row, so that the list has to scroll
+			list.setSelectionRow(list.getRowCount() - 1);
+			((JTextComponent) find("filterResidents")).setText(" "); // it fills the list again
+			JViewport view = (JViewport) list.getParent();
+			view.getParent().setSize(260, view.getParent().getPreferredSize().height); // no window lays it out here
+			view.getParent().doLayout();
+			view.doLayout();
+			int top = view.getViewPosition().y;
+			Rectangle row = list.getRowBounds(list.getMinSelectionRow());
+			assertTrue("it scrolled", top > 0);
+			assertEquals("the first row is whole", 0, top % list.getRowHeight());
+			assertTrue("the selected row is whole", row.y >= top && row.y + row.height <= top + view.getHeight());
+			((JTextComponent) find("filterResidents")).setText("zzz");
+			assertTrue(find("filterNothing").isVisible());
+			assertFalse(find("useResident").isEnabled());
+			((JTextComponent) find("filterResidents")).setText("");
+			assertTrue(find("residents").getParent().getParent().isVisible());
+		});
+	}
+
+	@Test
+	public void aVariableGetsAnotherType() throws Exception {
+		OrdinaryVariable st = mfrag.getOrdinaryVariableByName("st");
+		select(st);
+		choose("variableType", "Zone");
+		assertEquals("Zone", ((ObjectEntity) model.getObjectEntityContainer().getObjectEntityByType(st.getValueType())).getName());
+	}
+
+	@Test
+	public void aParentIsAddedAndAClickGoesToIt() throws Exception {
+		ResidentNode child = model.getDomainResidentNode("StarshipClass");
+		select(child);
+		int parents = child.getParentNodes().size();
+		Node[] added = new Node[1];
+		on(() -> {
+			JComboBox<?> choice = (JComboBox<?>) find("addParent");
+			added[0] = (Node) choice.getItemAt(0);
+			choice.setSelectedIndex(0);
+		});
+		assertEquals(parents + 1, child.getParentNodes().size());
+		on(() -> assertEquals(parents + 1, all("parent").size()));
+		click("parent", parents);
+		on(() -> assertEquals(Arrays.asList(added[0]), editor.getController().getSelectedNodes()));
+	}
+
+	/** The model has what is typed at once, and a name that nobody wrote isn't a description. */
+	@Test
+	public void theDescriptionIsKeptWhileItIsTyped() throws Exception {
+		on(() -> {
+			JTextComponent field = (JTextComponent) find("description");
+			field.setText("How much danger");
+			assertEquals("How much danger", danger.getDescription());
+			field.setText("");
+		});
+		danger.setDescription("DangerToSelf");
+		assertEquals("", EditorController.getDescription(danger));
+		type("nodeName", "Danger");
+		assertEquals("", EditorController.getDescription(danger));
+	}
+
+	@Test
+	public void theColourIsOfEverySelectedNode() throws Exception {
+		Node context = mfrag.getContextNodeList().get(0);
+		click("colour");
+		click("colourBlue");
+		assertEquals(new Color(0xDCEBFF), danger.getColor());
+		on(() -> {
+			assertTrue("the colours stay open", ((AbstractButton) find("colourBlue")).isSelected());
+			editor.getCanvas().setShapeStateAll(unbbayes.draw.UShape.STATE_NONE, null);
+			editor.getController().unselectAll();
+			for (Node node : Arrays.asList(danger, context)) {
+				editor.getCanvas().getNodeUShape(node).setState(unbbayes.draw.UShape.STATE_SELECTED, null);
+				editor.getController().selectNode(node);
+			}
+		});
+		click("colour");
+		click("colourRed");
+		assertEquals(new Color(0xFDE2E1), danger.getColor());
+		assertEquals(new Color(0xFDE2E1), context.getColor());
+		assertEquals("both are still selected", 2, editor.getController().getSelectedNodes().size());
+		click("colourOfKind");
+		assertEquals("the classic editor's own", new Color(0xFEFA9E), danger.getColor());
+		assertNull(NodeLook.ownColour(Part.CONTEXT, context));
+		on(() -> editor.setColourChooser(now -> Color.PINK));
+		click("anotherColour");
+		assertEquals(Color.PINK, context.getColor());
+	}
+
+	@Test
+	public void nothingChangesWhileEditingIsPaused() throws Exception {
+		click("editArguments");
+		on(() -> {
+			editor.setEditingPaused(true);
+			assertFalse("the page is off", find("moveDown").isEnabled());
+			find("moveDown").setEnabled(true); // the command checks it too
+		});
+		click("moveDown", 0);
+		assertEquals(Arrays.asList("s", "t"), names(danger.getOrdinaryVariableList()));
+		assertNotNull(said());
+	}
+
+	@Test
+	public void everyPageHasPortugueseWords() throws Exception {
+		on(() -> {
+			editor = new MEBNEditor(model, null, new Locale("pt"));
+			editor.setSize(1280, 900);
+		});
+		for (MFrag one : model.getDomainMFragList()) {
+			for (Node node : new ArrayList<>(one.getNodes())) {
+				select(node); // a word that is missing throws
+			}
+		}
+		select(danger);
+		click("editStates");
+		on(() -> assertEquals(Arrays.asList("Uma lista de estados"), texts("valuesLIST")));
+	}
+}

@@ -40,6 +40,8 @@ import '../shell/shell.css';
 import { Icon } from '../shell/Icon';
 import { useAccount } from '../account/AccountProvider';
 import { GuestBanner } from '../account/GuestBanner';
+import { ShareDialog } from '../account/ShareDialog';
+import { ShareNote } from '../account/ShareNote';
 import { SharedStrip } from '../account/SharedStrip';
 import { ViewOnlyChip, ViewOnlyNote, onlyExplains } from '../account/ViewOnly';
 import { LegacyBanner, useEndedLegacy } from '../account/LegacyBanner';
@@ -147,7 +149,7 @@ function saveLeftPanel(open: boolean) {
 
 function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps) {
   const { doc, beliefs, stale, status, deleted, rejection, history, canRename: mayRename, guest, legacy, linkEnds, shared, viewOnly, ended, signInEnded, dropped } = useNetwork(store);
-  const { state: signIn, account, metLimit, refused, refresh, notify } = useAccount();
+  const { state: signIn, account, metLimit, refused, refresh, notify, openSignIn, shareWanted, wantShare } = useAccount();
   const accountId = account?.signedIn ? account.id : undefined;
   useEffect(() => {
     if (accountId) {
@@ -179,6 +181,34 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
     }
     role.current = shared?.role ?? null;
   }, [status, shared, viewOnly, notify, messages]);
+  // `Share` (#1349): the owner's dialog, signing in first for a guest, or why this person can't, beside the button
+  const [sharing, setSharing] = useState(false);
+  const [noShare, setNoShare] = useState<HTMLElement | null>(null);
+  const [claiming, setClaiming] = useState(false);
+  const own = !shared && !legacy && !guest && !!account?.signedIn;
+  const share = useCallback(
+    (button: HTMLElement) => {
+      if (shared || legacy) {
+        setNoShare(button);
+      } else if (own) {
+        setSharing(true);
+      } else {
+        wantShare(true);
+        openSignIn({ kind: 'share' });
+      }
+    },
+    [shared, legacy, own, wantShare, openSignIn],
+  );
+  useEffect(() => {
+    if (shareWanted && own && status === 'ready') {
+      wantShare(false);
+      setSharing(true);
+    }
+  }, [shareWanted, own, status, wantShare]);
+  // whose the network is comes with the first `ready`; the button stays through a lost connection
+  const known = useRef(false);
+  known.current ||= status === 'ready';
+  const canAskToShare = signIn === 'on' && !!account && !!doc && known.current && status !== 'closed';
   const expected = useExpectedUtilities(store, doc, status !== 'closed');
   const flow = useReactFlow();
   const [nodes, setNodes] = useState<BeliefFlowNode[]>([]);
@@ -935,6 +965,7 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
         title={doc?.name ?? messages.title}
         badge={doc && explain && <ViewOnlyChip messages={messages} explain={explain} />}
         exportHint={messages.exportHint}
+        onShare={canAskToShare ? share : undefined}
         exports={
           doc
             ? [
@@ -1061,11 +1092,11 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
         ]}
       />
       {ended && ended !== 'signed-out' && endedLegacy ? (
-        <LegacyBanner messages={messages} networkId={store.networkId} name={doc?.name ?? recentNetworks().find((n) => n.id === store.networkId)?.name ?? null} ends={endedLegacy.end} claimBy={endedLegacy.claimBy} onClaimed={() => undefined} />
+        <LegacyBanner messages={messages} networkId={store.networkId} name={doc?.name ?? recentNetworks().find((n) => n.id === store.networkId)?.name ?? null} ends={endedLegacy.end} claimBy={endedLegacy.claimBy} asking={claiming} onAsking={setClaiming} onClaimed={() => undefined} />
       ) : ended ? (
         <EndedStrip messages={messages} ended={ended} kept={store.keptCount} />
       ) : legacy && !deleted ? (
-        <LegacyBanner messages={messages} networkId={store.networkId} name={doc?.name ?? null} ends={linkEnds} onClaimed={() => store.reconnect()} />
+        <LegacyBanner messages={messages} networkId={store.networkId} name={doc?.name ?? null} ends={linkEnds} asking={claiming} onAsking={setClaiming} onClaimed={() => store.reconnect()} />
       ) : shared && !deleted ? (
         <SharedStrip messages={messages} networkId={store.networkId} shared={shared} onJoined={() => store.reconnect()} />
       ) : (
@@ -1212,6 +1243,12 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
           />
         )}
       </div>
+      {sharing && account && !ended && !deleted && (
+        <ShareDialog messages={messages} networkId={store.networkId} name={doc?.name ?? null} account={account} onClose={() => setSharing(false)} fetcher={startDeps.fetcher} />
+      )}
+      {noShare && (shared || legacy) && (
+        <ShareNote messages={messages} networkId={store.networkId} shared={shared} linkEnds={linkEnds} beside={noShare} onClaim={() => setClaiming(true)} onClose={() => setNoShare(null)} />
+      )}
       {explain && explained && <ViewOnlyNote messages={messages} networkId={store.networkId} name={doc?.name ?? null} beside={explained} onClose={() => setExplained(null)} fetcher={startDeps.fetcher} />}
       <StatusBar
         connection={statusText}
