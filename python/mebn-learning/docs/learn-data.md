@@ -31,6 +31,7 @@ wrote my-run (report.md, report.json, learned/learned.ubf)
 | `--min-support` | mark table rows learned from fewer cases (default 20) |
 | `--limit-minutes`, `--limit-memory`, `--go-ahead` | when to ask before a long run, and the answer in advance ([how](estimate.md#the-limits)) |
 | `--jobs` | how many processes learn at once ([how](estimate.md#several-at-once)). Without it, up to 4 when that is worth it. The report is the same with any number |
+| `--estimate-only` | say how long the whole run would take with 2 and with 3 parents, and stop. Give no `<run>`: nothing is written, and no Java is needed |
 | `--progress json` | also write the progress to standard error |
 | `--classpath`, `--java` | as for [`export`](export-mtheory.md) |
 

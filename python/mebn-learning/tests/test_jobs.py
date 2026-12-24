@@ -387,3 +387,33 @@ def test_the_command_learns_with_the_jobs_that_it_says(tmp_path, capsys):
     assert json.loads((tmp_path / "2/estimate.json").read_text())["parents"]["2"]["jobs"] == 2
     with pytest.raises(SystemExit):
         main(["learn", str(tmp_path / "d"), "--jobs", "0"])
+
+
+@pytest.mark.parametrize("command", ["learn", "learn-data"])
+def test_the_estimate_alone_counts_the_other_processes(command, tmp_path, monkeypatch, capsys):
+    """With one process both numbers of parents would pass the limit of 80 minutes; with two, neither. And two need more memory."""
+    real = estimate.estimate
+
+    def hours(*args, **kw):
+        est = real(*args, **kw)
+        for e in est["parents"].values():
+            e["seconds"] = 6000.0
+        return est
+
+    monkeypatch.setattr(estimate, "estimate", hours)
+    tables = {"learn": tmp_path / "d", "learn-data": flights(tmp_path / "flights")}[command]
+    if command == "learn":
+        write_dataset(tables, *data(linked()))
+
+    def said(jobs):
+        args = [command, str(tables), "--estimate-only", "--jobs", str(jobs), "--limit-minutes", "80"]
+        assert main([*args, "--progress", "json"]) == 0
+        told = [json.loads(x) for x in capsys.readouterr().err.splitlines() if x.startswith("{")]
+        return next(x["detail"] for x in told if x.get("step") == "estimate" and x["state"] == "done")
+
+    one, two = said(1), said(2)
+    assert (one["over"], one["over_with"]) == (["time"], {"2": ["time"], "3": ["time"]})
+    assert (two["over"], two["over_with"]) == ([], {"2": [], "3": []})
+    for k in "23":
+        assert (one["parents"][k]["jobs"], two["parents"][k]["jobs"]) == (1, 2)
+        assert two["parents"][k]["bytes"] > 2 * one["parents"][k]["bytes"] + estimate.PROCESS_BYTES

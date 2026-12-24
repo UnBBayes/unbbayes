@@ -28,12 +28,14 @@ checked. Lines whose version is not ``x.y.z`` (``@core``) are not checked.
 
     python3 tools/release/check_version_steps.py              # from anywhere in a checkout with the tags fetched
     python3 tools/release/check_version_steps.py --branch release/web-1.1.0   # a product's release branch (also read from GitHub's base/ref env)
+    python3 tools/release/check_version_steps.py --root <checkout>   # another tree than this script's (#3279)
 
 **Product release branches.** A branch ``release/<product>-<version>`` (``release/web-1.1.0``) is cut for one product and
 can predate the core release that came after it, so its versions.txt looks like a step back for every component that
 is not the product's own (#2526). On such a branch only the product's own components are checked: ``web``, ``mcp``,
 ``python``, ``docs`` and ``rest`` have none in versions.txt (nothing to check), ``learning`` has ``unbbayes.learning*``,
 ``mebn`` has ``unbbayes.prs.mebn`` alone (a patch such as ``release/mebn-1.23.2``, #3242),
+``mebn-learning`` has ``unbbayes.learning.mebn`` alone (#3279),
 ``plugins`` has every plug-in (everything but core). A branch that is not of that form (``release/4.50.0``, a pull
 request into main) and a product not listed here get the full check. The branch is the pull request's base branch or the pushed one,
 never the pull request's head (a forward merge from the product branch into main gets the full check).
@@ -50,7 +52,7 @@ too: the plug-ins team doesn't ship MEBN or Learning, so their lines only say wh
 components those are comes from ``PRODUCT_COMPONENTS``. The number must be one that was really released, and each case is
 printed. Every other plug-in keeps the full check.
 
-Needs the release tags and ``release/*`` branches locally; CI fetches them at depth 1 (``checks.yml``, step ``version-steps``). Exits 1 with
+Needs the release tags and ``release/*`` branches locally; CI fetches them at depth 1 (``release_checks.py pull-request``). Exits 1 with
 one line per wrong component, 0 otherwise. Only the standard library.
 """
 
@@ -75,8 +77,9 @@ CORE_TAG = re.compile(r"^v(\d+\.\d+\.\d+)$")
 FINAL_TAG = re.compile(r"^(?:[a-z][a-z0-9-]*-)?v\d+\.\d+\.\d+(?:-p\d+|\.\d+)?$")
 
 
-#: release/<product>-<version>: the product is a lower-case word, then a dash and a version that starts with a digit
-PRODUCT_BRANCH = re.compile(r"^release/([a-z][a-z0-9]*)-\d")
+#: release/<product>-<version>: the product is one or more lower-case words with dashes between them (web, mebn-learning), then a
+#: dash and a version that starts with a digit
+PRODUCT_BRANCH = re.compile(r"^release/([a-z][a-z0-9]*(?:-[a-z][a-z0-9]*)*)-\d")
 #: a plug-ins release branch or its tag: release/plugins-4.50.0-p4, plugins-v4.50.0-p4; not a helper branch (-commit)
 PLUGINS_RELEASE = re.compile(r"^(?:release/plugins-|(?:refs/tags/)?plugins-v)\d+\.\d+\.\d+(?:-p\d+)?$")
 #: product -> predicate on a versions.txt component name; a product not in this table is checked in full (fail safe)
@@ -88,6 +91,7 @@ PRODUCT_COMPONENTS = {
     "rest": lambda name: False,
     "learning": lambda name: name.startswith("unbbayes.learning"),
     "mebn": lambda name: name == "unbbayes.prs.mebn",
+    "mebn-learning": lambda name: name == "unbbayes.learning.mebn",
     "plugins": lambda name: name not in ("unbbayes", "unbbayes.modules"),
 }
 
@@ -106,6 +110,14 @@ def run_branches(argv, env) -> list[str]:
     branch or tag. Never the pull request's head branch."""
     named = [argv[i + 1] for i, a in enumerate(argv) if a == "--branch" and i + 1 < len(argv)]
     return [b for b in named + [env.get(k, "") for k in ("GITHUB_BASE_REF", "GITHUB_REF_NAME")] if b]
+
+
+def tag_branch(ref) -> str:
+    """The release branch that a product's tag is named like: ``refs/tags/mebn-v1.23.3`` -> ``release/mebn-1.23.3``. A
+    branch, or a tag of another form, comes back without ``refs/heads/`` or ``refs/tags/``."""
+    name = re.sub(r"^refs/(?:heads|tags)/", "", ref or "")
+    m = re.match(r"([a-z][a-z0-9]*(?:-[a-z][a-z0-9]*)*)-v(\d.*)$", name)
+    return f"release/{m[1]}-{m[2]}" if m else name
 
 
 def carries_plugins(argv, env) -> bool:
@@ -286,8 +298,11 @@ def released_versions() -> tuple[str, dict[str, tuple[int, int, int]]]:
 
 
 def main(argv=None) -> int:
+    global ROOT
     import os
     argv = sys.argv[1:] if argv is None else argv
+    if "--root" in argv[:-1]:
+        ROOT = Path(argv[argv.index("--root") + 1]).resolve()
     scope = scope_from(argv, os.environ)
     base, sources = released_sources()
     released = merge_released(*sources)

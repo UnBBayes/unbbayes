@@ -1,0 +1,26 @@
+{"v": 1,
+ "choices": [
+  {"problem": "no-key", "table": "planes", "columns": [], "choice": "choose-key", "key": ["tailnum"]},
+  {"problem": "no-key", "table": "weather", "columns": [], "choice": "choose-key", "key": ["origin", "time_hour"]},
+  {"problem": "no-key", "table": "flights", "columns": [], "choice": "choose-key", "key": ["id"],
+   "links": [{"columns": ["tailnum"], "references": "planes"},
+             {"columns": ["origin", "time_hour"], "references": "weather"}]}
+ ],
+ "columns": [
+  {"table": "flights", "column": "dep_time", "treat": "leave-out"},
+  {"table": "flights", "column": "dep_delay", "treat": "leave-out"},
+  {"table": "flights", "column": "arr_time", "treat": "leave-out"},
+  {"table": "flights", "column": "arr_delay", "treat": "leave-out"},
+  {"table": "flights", "column": "air_time", "treat": "leave-out"},
+  {"table": "flights", "column": "sched_dep_time", "treat": "leave-out"},
+  {"table": "flights", "column": "sched_arr_time", "treat": "leave-out"},
+  {"table": "flights", "column": "minute", "treat": "leave-out"},
+  {"table": "flights", "column": "flight", "treat": "leave-out"},
+  {"table": "flights", "column": "month", "treat": "leave-out"},
+  {"table": "flights", "column": "day", "treat": "leave-out"},
+  {"table": "weather", "column": "month", "treat": "leave-out"},
+  {"table": "weather", "column": "day", "treat": "leave-out"},
+  {"table": "weather", "column": "hour", "treat": "leave-out"},
+  {"table": "weather", "column": "wind_gust", "treat": "leave-out"},
+  {"table": "planes", "column": "speed", "treat": "leave-out"}
+ ]}

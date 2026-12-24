@@ -393,6 +393,17 @@ def over(
     return [TIME] * long + [MEMORY] * (memory is not None and e["bytes"] > share * memory)
 
 
+def described(est: dict, memory: int | None, minutes: float, share: float) -> dict:
+    """What the step ``estimate`` tells other programs: the numbers, and the limits that each number of parents would pass."""
+    each = {k: over(est, memory, minutes, share, int(k)) for k in est["parents"]}
+    return {
+        **{k: est[k] for k in ("max_parents", "learnings", "parents")},
+        "over": each[str(est["max_parents"])],
+        "over_with": each,
+        "computer_memory": memory,
+    }
+
+
 class NotAgreedError(Exception):
     """Learning would pass a limit, and the answer wasn't yes. :func:`asked` has shown the message."""
 

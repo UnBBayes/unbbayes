@@ -11,38 +11,53 @@ import java.awt.Component;
 import java.awt.Container;
 import java.awt.Dimension;
 import java.awt.GraphicsEnvironment;
+import java.awt.Window;
 import java.awt.event.ContainerListener;
 import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
 import java.io.File;
 import java.util.Arrays;
+import java.util.ResourceBundle;
 
+import javax.swing.AbstractButton;
+import javax.swing.Icon;
+import javax.swing.JDialog;
+import javax.swing.JFileChooser;
 import javax.swing.JFrame;
 import javax.swing.JInternalFrame;
 import javax.swing.JLayeredPane;
+import javax.swing.JMenuBar;
+import javax.swing.JMenuItem;
 import javax.swing.JOptionPane;
 import javax.swing.JViewport;
 import javax.swing.LookAndFeel;
 import javax.swing.SwingUtilities;
+import javax.swing.Timer;
 import javax.swing.UIManager;
 import javax.swing.plaf.basic.BasicInternalFrameUI;
 
 import org.junit.After;
 import org.junit.Assume;
 import org.junit.Before;
+import org.junit.Rule;
 import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
 
 import com.formdev.flatlaf.FlatLightLaf;
 
 import unbbayes.controller.MainController;
 import unbbayes.io.NetIO;
 import unbbayes.prs.bn.ProbabilisticNetwork;
+import unbbayes.controller.IconController;
 
 /**
  * The main window has tabs with the setting of the new window (#2982), and without it nothing of them: no row of tabs, no
  * listener on the desktop or its windows, and <i>Tile</i> and <i>Cascade</i> as before.
  */
 public class MainWindowTabsTest {
+
+	@Rule
+	public final TemporaryFolder folder = new TemporaryFolder();
 
 	private String before;
 	private LookAndFeel look;
@@ -140,6 +155,147 @@ public class MainWindowTabsTest {
 		});
 	}
 
+	private static JMenuItem item(JMenuBar bar, String word) {
+		for (int i = 0; i < bar.getMenuCount(); i++) {
+			for (Component c : bar.getMenu(i).getMenuComponents()) {
+				if (c instanceof JMenuItem && word.equals(((JMenuItem) c).getText())) {
+					return (JMenuItem) c;
+				}
+			}
+		}
+		return null;
+	}
+
+	@Test
+	public void theWindowMenuTilesAndGoesBackToTabs() throws Throwable {
+		open("new");
+		ResourceBundle words = ResourceBundle.getBundle(unbbayes.gui.resources.GuiResources.class.getName());
+		String[] keys = { "windowTileItem", "cascadeItem", "windowTabsItem", "windowTileDownItem" };
+		JMenuItem[] items = new JMenuItem[keys.length];
+		EdtTestSupport.runOnEdt(() -> {
+			for (int i = 0; i < keys.length; i++) {
+				items[i] = item(frame.getJMenuBar(), words.getString(keys[i]));
+			}
+			assertTrue(items[2].isSelected());
+			items[0].doClick();
+		});
+		EdtTestSupport.settle();
+		EdtTestSupport.runOnEdt(() -> {
+			assertTrue(items[0].isSelected());
+			assertEquals("side by side", first.getY(), second.getY());
+			assertTrue(first.getX() + first.getWidth() <= second.getX());
+			assertSame(second, frame.getSelectedWindow());
+			items[3].doClick();
+		});
+		EdtTestSupport.settle();
+		EdtTestSupport.runOnEdt(() -> {
+			assertTrue(items[3].isSelected());
+			assertEquals("one below the other", first.getX(), second.getX());
+			assertTrue(first.getY() + first.getHeight() <= second.getY());
+			items[1].doClick();
+		});
+		EdtTestSupport.settle();
+		EdtTestSupport.runOnEdt(() -> {
+			assertTrue(items[1].isSelected());
+			assertTrue(first.getBounds().intersects(second.getBounds()));
+			items[2].doClick();
+		});
+		EdtTestSupport.settle();
+		EdtTestSupport.runOnEdt(() -> {
+			assertTrue(items[2].isSelected());
+			assertEquals(frame.getDesktop().getSize(), first.getSize());
+		});
+	}
+
+	/** Save as, from the menu's action on, with this file chosen and each message closed. */
+	private void saveAs(File file) throws Throwable {
+		Timer answers = new Timer(50, e -> {
+			for (Window window : Window.getWindows()) {
+				if (window instanceof JDialog && window.isShowing()) {
+					answer((JDialog) window, file);
+				}
+			}
+		});
+		EdtTestSupport.runOnEdt(() -> {
+			answers.start();
+			try {
+				frame.saveSelectedWindow(true);
+			} finally {
+				answers.stop();
+			}
+		});
+		EdtTestSupport.settle();
+	}
+
+	private static void answer(Container c, File file) {
+		for (Component child : c.getComponents()) {
+			if (child instanceof JFileChooser) {
+				((JFileChooser) child).setSelectedFile(file);
+				((JFileChooser) child).approveSelection();
+			} else if (child instanceof JOptionPane) {
+				((JOptionPane) child).setValue(JOptionPane.OK_OPTION);
+			} else if (child instanceof Container) {
+				answer((Container) child, file);
+			}
+		}
+	}
+
+	/** The title stays the same text, so Swing tells nobody about the new folder. */
+	@Test
+	public void theTabNamesTheNewFolderAfterSaveAsWithTheSameFileName() throws Throwable {
+		open("new");
+		saveAs(new File(folder.newFolder("one"), "asia.net"));
+		EdtTestSupport.runOnEdt(() -> assertEquals(Arrays.asList("asia.net \u2014 testCases", "asia.net \u2014 one"),
+				tabsIn(frame.getContentPane()).names()));
+		File two = new File(folder.newFolder("two"), "asia.net");
+		saveAs(two);
+		assertTrue(two.isFile());
+		EdtTestSupport.runOnEdt(() -> assertEquals(Arrays.asList("asia.net \u2014 testCases", "asia.net \u2014 two"),
+				tabsIn(frame.getContentPane()).names()));
+		saveAs(new File(new File(folder.getRoot(), "missing"), "asia.net"));
+		EdtTestSupport.runOnEdt(() -> {
+			assertEquals("saving failed, so it keeps its file", two, second.getFile());
+			assertEquals(Arrays.asList("asia.net \u2014 testCases", "asia.net \u2014 two"),
+					tabsIn(frame.getContentPane()).names());
+		});
+	}
+
+	private static AbstractButton button(Container c, Icon icon) {
+		for (Component child : c.getComponents()) {
+			AbstractButton found = child instanceof AbstractButton && ((AbstractButton) child).getIcon() == icon
+					? (AbstractButton) child : child instanceof Container ? button((Container) child, icon) : null;
+			if (found != null) {
+				return found;
+			}
+		}
+		return null;
+	}
+
+	@Test
+	public void withOneWindowTheWaysToTileAreOffAndSayWhy() throws Throwable {
+		open("new");
+		ResourceBundle words = ResourceBundle.getBundle(unbbayes.gui.resources.GuiResources.class.getName());
+		AbstractButton[] ways = new AbstractButton[3];
+		EdtTestSupport.runOnEdt(() -> {
+			ways[0] = button(frame.getContentPane(), IconController.getInstance().getTileHorizontallyIcon());
+			ways[1] = item(frame.getJMenuBar(), words.getString("windowTileItem"));
+			ways[2] = item(frame.getJMenuBar(), words.getString("windowTileDownItem"));
+			for (AbstractButton way : ways) {
+				assertTrue(way.isEnabled());
+			}
+			assertEquals(words.getString("tileHorizontallyToolTip"), ways[0].getToolTipText());
+			second.doDefaultCloseAction();
+		});
+		EdtTestSupport.settle();
+		EdtTestSupport.runOnEdt(() -> {
+			for (AbstractButton way : ways) {
+				assertFalse(way.isEnabled());
+				assertEquals(words.getString("windowTileNeedsTwo"), way.getToolTipText());
+			}
+			assertTrue(item(frame.getJMenuBar(), words.getString("cascadeItem")).isEnabled());
+		});
+	}
+
 	/** Plug-ins ask this way, for example Data Mining. The tabs used to take the selection back at once. */
 	@Test
 	public void aQuestionInsideTheDesktopKeepsTheSelectionUntilItIsAnswered() throws Throwable {
@@ -168,6 +324,10 @@ public class MainWindowTabsTest {
 		open("classic");
 		EdtTestSupport.runOnEdt(() -> {
 			assertNull(tabsIn(frame.getContentPane()));
+			for (String key : Arrays.asList("cascadeItem", "tileItem", "tileHorizontallyItem")) {
+				assertNotNull(key, item(frame.getJMenuBar(),
+						ResourceBundle.getBundle(unbbayes.gui.resources.GuiResources.class.getName()).getString(key)));
+			}
 			assertTrue(frame.getDesktop().getParent() instanceof JViewport);
 			assertFalse(fromTheTabs(frame.getDesktop().getListeners(ContainerListener.class)));
 			for (NetworkWindow window : Arrays.asList(first, second)) {
