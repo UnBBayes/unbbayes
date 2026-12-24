@@ -1,0 +1,112 @@
+"""Tests for H2's analysis (#2853) on made-up results over the real T1 questions. Needs numpy and scipy (pgmpy's).
+Run: (cd mcp/eval/r1 && python3 -m unittest -v test_analysis_h2)"""
+import json
+import math
+import os
+import random
+import unittest
+
+import results
+
+try:
+    import numpy as np
+    import analysis_h2
+except ImportError:
+    analysis_h2 = None
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+
+
+def expit(x):
+    return 1 / (1 + math.exp(-x))
+
+
+def made_up(chance, seed=1, runs=1, tier="mid-open"):
+    """T1 lines with right answers drawn by `chance(arm, query)`."""
+    rng = random.Random(seed)
+    with open(os.path.join(HERE, "t1-manifest.json")) as f:
+        manifest = json.load(f)
+    networks = {n["id"]: n for n in manifest["networks"]}
+    lines = []
+    for q in manifest["queries"]:
+        net = networks[q["network"]]
+        for arm in ("no-tools", "mcp"):
+            for run in range(1, runs + 1):
+                lines.append({"model_id": "made-up:1b", "provider": "ollama", "access_date": "2026-12-24", "client": "r1-harness",
+                              "client_version": "1", "server_version": "mcp-v1.3.0", "task": "T1", "arm": arm, "seed": run,
+                              "tier": tier, "freeze_sha": "a" * 40, "item": q["id"], "network": q["network"],
+                              "query_width": q["width"], "findings": q["findings"], "treewidth": net["treewidth"],
+                              "nodes": net["n"], "input_tokens": 200 * net["n"], "correct": rng.random() < chance(arm, q)})
+    return lines
+
+
+@unittest.skipIf(analysis_h2 is None, "needs numpy and scipy")
+class H2(unittest.TestCase):
+
+    def test_without_random_effects_it_is_ordinary_logistic_regression(self):
+        # 30 of 40 right at x = 0 and 10 of 40 at x = 1: the logits are log 3 and -log 3
+        y = [1] * 30 + [0] * 10 + [1] * 10 + [0] * 30
+        X = [[1, 0]] * 40 + [[1, 1]] * 40
+        _, beta, cov, _ = analysis_h2._laplace([math.log(1e-4)], np.array(y, float), np.array(X, float),
+                                               [np.arange(80) % 8], np.full(2, 1e-12), np.zeros(10))
+        self.assertAlmostEqual(beta[0], math.log(3), places=5)
+        self.assertAlmostEqual(beta[1], -2 * math.log(3), places=5)
+        self.assertAlmostEqual(math.sqrt(cov[0, 0]), math.sqrt(1 / 30 + 1 / 10), places=5)
+
+    def test_a_perfect_engine_and_a_falling_model(self):
+        r = analysis_h2.h2(made_up(lambda arm, q: 1.0 if arm == "mcp" else expit(3 - 2 * math.log(q["width"]))))
+        self.assertTrue(r["no_tools_falls"])
+        self.assertLess(r["slopes"]["no-tools"]["slope"], 0)
+        self.assertTrue(r["mcp_equivalent"])
+        self.assertLess(r["mcp_ci90"][0], r["mcp_ci90"][1])         # never an interval of width zero
+        self.assertEqual(r["mcp_questions"], {"easy": 60, "hard": 57})
+
+    def test_a_real_drop_is_not_called_equivalent(self):
+        r = analysis_h2.h2(made_up(lambda arm, q: 0.98 if q["width"] < 8 else 0.7))
+        self.assertFalse(r["mcp_equivalent"])
+        self.assertLess(r["mcp_difference"], -0.05)
+
+    def test_a_flat_model_has_no_falling_slope(self):
+        self.assertFalse(analysis_h2.h2(made_up(lambda arm, q: 0.5))["no_tools_falls"])
+
+    def test_repeats_do_not_count_as_new_questions(self):
+        once = made_up(lambda arm, q: 0.9 if arm == "mcp" else 0.4, tier="frontier")
+        thrice = [dict(l, seed=s) for l in once for s in (1, 2, 3)]
+        a, b = analysis_h2.h2(once), analysis_h2.h2(thrice)
+        self.assertEqual(a["n"], b["n"])
+        self.assertAlmostEqual(a["mcp_ci90"][0], b["mcp_ci90"][0], places=6)
+
+    def test_an_open_models_extra_runs_are_left_out(self):
+        lines = made_up(lambda arm, q: 0.9, runs=2)
+        for l in lines:
+            if l["seed"] == 2:
+                l["correct"] = False
+        self.assertGreater(np.mean([o["share"] for o in analysis_h2.observations(lines).values()]), 0.8)
+
+    def test_excluded_runs(self):
+        lines = made_up(lambda arm, q: 1.0)
+        lines[0]["excluded"] = "timeout"
+        self.assertEqual(len(analysis_h2.observations(lines)), 419)
+        self.assertEqual(sum(o["share"] for o in analysis_h2.observations(lines, True).values()), 419)
+
+    def test_models_are_never_pooled_and_smoke_lines_are_refused(self):
+        lines = made_up(lambda arm, q: 0.5)
+        with self.assertRaises(results.PoolingError):
+            analysis_h2.h2(lines + [dict(l, model_id="other:1b") for l in lines])
+        with self.assertRaises(results.ResultError):
+            analysis_h2.h2([dict(l, measured=False) for l in lines])
+        with self.assertRaises(results.ResultError):
+            analysis_h2.h2([l for l in lines if l["arm"] == "mcp"])
+
+    def test_a_drop_that_the_findings_explain_is_reported_so(self):
+        # accuracy goes by the findings alone; the wide questions have more of them
+        lines = made_up(lambda arm, q: 1.0 if arm == "mcp" else expit(4 - 1.6 * q["findings"]), seed=3)
+        r = analysis_h2.report(lines)
+        self.assertTrue(r["versions"]["main"]["no_tools_falls"])
+        self.assertFalse(r["versions"]["findings and prompt length added"]["no_tools_falls"])
+        self.assertIn("findings and prompt length added", r["verdict"]["no_tools_falls"])
+        self.assertEqual(sum(n for n, _ in r["by_treewidth"].values()), 420)
+
+
+if __name__ == "__main__":
+    unittest.main()
