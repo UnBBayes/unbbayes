@@ -42,6 +42,9 @@
 			<action dev="Rommel Carvalho" type="add" issue="2908">
 				Closing a network with unsaved changes and quitting UnBBayes ask first, and name what a file format can't keep. New method UnBBayesModule.hasUnsavedChanges(), false by default. (2908)
 			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="531">
+				Plug-in Junction Tree LPE 2.0.6: with it installed, File &gt; Open asked which of two readers to use for every .net file. It now asks only for a file that has a value tree. (531)
+			</action>
 			<action dev="Rommel Carvalho" type="fix" issue="2959">
 				For plug-ins: a network canvas (GraphPane) can be used in a window that isn't a NetworkWindow; adding a node or going back to the selection tool no longer fails there with a NullPointerException. (2959)
 			</action>
