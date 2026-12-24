@@ -72,6 +72,7 @@ final class LearnSettings {
 				: column.equals(date) ? this : new LearnSettings(parents, fewestCases, seed, column, null, 0);
 	}
 
+	/** The periods are those of {@link #getDate()}: with {@link #withDate} first, so that they aren't used for other dates. */
 	LearnSettings withPeriods(String unit, int test) {
 		return new LearnSettings(parents, fewestCases, seed, date, unit, unit == null ? 0 : test);
 	}

@@ -263,7 +263,8 @@ abstract class ColumnsCard extends JPanel {
 			}
 			String u = units.get(unit.getSelectedIndex());
 			int n = (Integer) test.getValue();
-			return u.equals(date.optString("proposed")) && n == by(u).optInt("test") ? s.withPeriods(null, 0) : s.withPeriods(u, n);
+			return u.equals(date.optString("proposed")) && n == by(u).optInt("test") ? s.withPeriods(null, 0)
+					: s.withDate(TablesCheck.nameOf(date)).withPeriods(u, n);
 		}
 
 		@Override

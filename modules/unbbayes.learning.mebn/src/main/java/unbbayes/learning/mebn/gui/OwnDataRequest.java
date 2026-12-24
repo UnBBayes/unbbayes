@@ -14,14 +14,17 @@ final class OwnDataRequest implements RunRequest {
 	private final File source;
 	private final File choices;
 	private final LearnSettings settings;
+	private final boolean timeKnown;
 	private final File outDir;
 
 	/**
 	 * @param source a folder of CSV files, or an SQLite file
 	 * @param choices this run's own copy of the user's choices, which nobody changes: a run that goes on must get the same
+	 * @param timeKnown whether the user saw how long it takes, and was asked when that is long; if not, the program refuses a run over its limits
 	 * @param outDir the run folder
 	 */
-	OwnDataRequest(File source, File choices, LearnSettings settings, File outDir) {
+	OwnDataRequest(File source, File choices, LearnSettings settings, boolean timeKnown, File outDir) {
+		this.timeKnown = timeKnown;
 		this.source = source;
 		this.choices = choices;
 		this.settings = settings;
@@ -64,7 +67,9 @@ final class OwnDataRequest implements RunRequest {
 		List<String> argv = new ArrayList<String>(program);
 		argv.addAll(Arrays.asList("learn-data", source.getAbsolutePath(), outDir.getAbsolutePath(), "--choices", choices.getAbsolutePath()));
 		argv.addAll(settings.argv());
-		argv.add("--go-ahead"); // the window has asked
+		if (timeKnown) {
+			argv.add("--go-ahead");
+		}
 		return Collections.unmodifiableList(argv);
 	}
 
@@ -77,13 +82,13 @@ final class OwnDataRequest implements RunRequest {
 
 	@Override
 	public JSONObject toJson() {
-		return new JSONObject().put("source", source.getAbsolutePath()).put("choices", choices.getAbsolutePath()).put("settings", settings.toJson());
+		return new JSONObject().put("source", source.getAbsolutePath()).put("choices", choices.getAbsolutePath()).put("settings", settings.toJson()).put("time_known", timeKnown);
 	}
 
 	/** @return the request {@link #toJson} came from, or null when something is missing in it */
 	static OwnDataRequest fromJson(JSONObject json, File outDir) {
 		String source = json.optString("source"), choices = json.optString("choices");
 		return source.isEmpty() || choices.isEmpty() ? null
-				: new OwnDataRequest(new File(source), new File(choices), LearnSettings.fromJson(json.optJSONObject("settings")), outDir);
+				: new OwnDataRequest(new File(source), new File(choices), LearnSettings.fromJson(json.optJSONObject("settings")), json.optBoolean("time_known"), outDir);
 	}
 }

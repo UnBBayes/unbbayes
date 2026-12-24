@@ -8713,6 +8713,1207 @@
     "choices": [],
     "columns": [
      {
+      "table": "Flight",
+      "column": "Day",
+      "treat": "category"
+     }
+    ],
+    "check": {
+     "v": 1,
+     "source": "columns",
+     "keys_from": "database.json",
+     "inputs": {
+      "Flight.csv": "",
+      "Plane.csv": "",
+      "database.json": ""
+     },
+     "ready": true,
+     "to_settle": [],
+     "files_not_read": [],
+     "files_not_listed": [],
+     "problems": [
+      {
+       "problem": "empty-value",
+       "table": "Plane",
+       "columns": [
+        "Size"
+       ],
+       "written_as": [
+        {
+         "value": "",
+         "rows": 1
+        }
+       ],
+       "rows": 1,
+       "of": 12,
+       "choices": [
+        "learn-missing",
+        "leave-column-out"
+       ],
+       "choice": "learn-missing",
+       "by": "default"
+      }
+     ],
+     "choices_not_used": [],
+     "tables": [
+      {
+       "table": "Plane",
+       "rows": 12,
+       "key": [
+        "id"
+       ],
+       "key_by": "stated",
+       "different_keys": 12,
+       "used": true,
+       "columns": [
+        {
+         "column": "id",
+         "different": 12,
+         "example": "p0"
+        },
+        {
+         "column": "Maker",
+         "different": 2,
+         "example": "a"
+        },
+        {
+         "column": "Size",
+         "different": 2,
+         "example": "small"
+        }
+       ],
+       "first": [
+        [
+         "p0",
+         "a",
+         "small"
+        ],
+        [
+         "p1",
+         "b",
+         "large"
+        ],
+        [
+         "p2",
+         "a",
+         "large"
+        ],
+        [
+         "p3",
+         "b",
+         null
+        ],
+        [
+         "p4",
+         "a",
+         "large"
+        ]
+       ],
+       "kept": 12,
+       "left_out": 0,
+       "belong_to": {}
+      },
+      {
+       "table": "Flight",
+       "rows": 180,
+       "key": [
+        "id"
+       ],
+       "key_by": "stated",
+       "different_keys": 180,
+       "used": true,
+       "columns": [
+        {
+         "column": "id",
+         "different": 180,
+         "example": "f0"
+        },
+        {
+         "column": "Plane",
+         "different": 12,
+         "example": "p0"
+        },
+        {
+         "column": "From",
+         "different": 9,
+         "example": "DEN"
+        },
+        {
+         "column": "Crew",
+         "different": 4,
+         "example": "2"
+        },
+        {
+         "column": "Delay",
+         "different": 180,
+         "example": "0.25"
+        },
+        {
+         "column": "Code",
+         "different": 180,
+         "example": "x0"
+        },
+        {
+         "column": "Fleet",
+         "different": 1,
+         "example": "one"
+        },
+        {
+         "column": "Day",
+         "different": 180,
+         "example": "2024-01-01"
+        }
+       ],
+       "first": [
+        [
+         "f0",
+         "p0",
+         "DEN",
+         "2",
+         "0.25",
+         "x0",
+         "one",
+         "2024-01-01"
+        ],
+        [
+         "f1",
+         "p1",
+         "BOS",
+         "3",
+         "9.5",
+         "x7",
+         "one",
+         "2024-01-02"
+        ],
+        [
+         "f2",
+         "p2",
+         "LAX",
+         "4",
+         "18.75",
+         "x14",
+         "one",
+         "2024-01-03"
+        ],
+        [
+         "f3",
+         "p3",
+         "MCO",
+         "5",
+         "28.0",
+         "x21",
+         "one",
+         "2024-01-04"
+        ],
+        [
+         "f4",
+         "p4",
+         "ORD",
+         "2",
+         "37.25",
+         "x28",
+         "one",
+         "2024-01-05"
+        ]
+       ],
+       "kept": 180,
+       "left_out": 0,
+       "belong_to": {}
+      }
+     ],
+     "links": [
+      {
+       "table": "Flight",
+       "columns": [
+        "Plane"
+       ],
+       "references": "Plane",
+       "ref_columns": [
+        "id"
+       ],
+       "by": "stated",
+       "rows": 180,
+       "match": 180,
+       "used": true,
+       "reason": null,
+       "parts": [
+        {
+         "column": "Plane",
+         "ref_column": "id",
+         "different": 12,
+         "found": 12
+        }
+       ],
+       "most_rows": 15,
+       "ask_limit": 7,
+       "ask_limit_column": "From",
+       "above_limit": 12
+      }
+     ],
+     "who_is_left_out": [],
+     "columns": [
+      {
+       "table": "Plane",
+       "column": "id",
+       "treat": "leave-out",
+       "reason": "key",
+       "learn": false,
+       "rows": 12,
+       "empty": 0,
+       "different": 12
+      },
+      {
+       "table": "Plane",
+       "column": "Maker",
+       "treat": "category",
+       "reason": "values",
+       "learn": true,
+       "rows": 12,
+       "empty": 0,
+       "different": 2,
+       "states": [
+        {
+         "state": "a",
+         "is": "value",
+         "rows": 6
+        },
+        {
+         "state": "b",
+         "is": "value",
+         "rows": 6
+        }
+       ],
+       "can_depend_on": [
+        "Plane.Size",
+        "Flight.From",
+        "Flight.Crew",
+        "Flight.Delay",
+        "Flight.Day"
+       ]
+      },
+      {
+       "table": "Plane",
+       "column": "Size",
+       "treat": "category",
+       "reason": "values",
+       "learn": true,
+       "rows": 12,
+       "empty": 1,
+       "different": 2,
+       "states": [
+        {
+         "state": "large",
+         "is": "value",
+         "rows": 8
+        },
+        {
+         "state": "small",
+         "is": "value",
+         "rows": 3
+        },
+        {
+         "state": "missing",
+         "is": "missing",
+         "rows": 1
+        }
+       ],
+       "can_depend_on": [
+        "Plane.Maker",
+        "Flight.From",
+        "Flight.Crew",
+        "Flight.Delay",
+        "Flight.Day"
+       ]
+      },
+      {
+       "table": "Flight",
+       "column": "id",
+       "treat": "leave-out",
+       "reason": "key",
+       "learn": false,
+       "rows": 180,
+       "empty": 0,
+       "different": 180
+      },
+      {
+       "table": "Flight",
+       "column": "Plane",
+       "treat": "leave-out",
+       "reason": "link",
+       "learn": false,
+       "rows": 180,
+       "empty": 0,
+       "different": 12
+      },
+      {
+       "table": "Flight",
+       "column": "From",
+       "treat": "category",
+       "reason": "values",
+       "learn": true,
+       "rows": 180,
+       "empty": 0,
+       "different": 9,
+       "states": [
+        {
+         "state": "ATL",
+         "is": "value",
+         "rows": 30
+        },
+        {
+         "state": "BOS",
+         "is": "value",
+         "rows": 30
+        },
+        {
+         "state": "LAX",
+         "is": "value",
+         "rows": 30
+        },
+        {
+         "state": "MCO",
+         "is": "value",
+         "rows": 30
+        },
+        {
+         "state": "ORD",
+         "is": "value",
+         "rows": 30
+        },
+        {
+         "state": "other",
+         "is": "other",
+         "rows": 30
+        }
+       ],
+       "can_depend_on": [
+        "Plane.Maker",
+        "Plane.Size",
+        "Flight.Crew",
+        "Flight.Delay",
+        "Flight.Day"
+       ],
+       "other": {
+        "different": 4,
+        "rows": 30,
+        "values": [
+         "DEN",
+         "JFK",
+         "SEA",
+         "SFO"
+        ]
+       }
+      },
+      {
+       "table": "Flight",
+       "column": "Crew",
+       "treat": "category",
+       "reason": "few-numbers",
+       "learn": true,
+       "rows": 180,
+       "empty": 0,
+       "different": 4,
+       "states": [
+        {
+         "state": "2",
+         "is": "value",
+         "rows": 45
+        },
+        {
+         "state": "3",
+         "is": "value",
+         "rows": 45
+        },
+        {
+         "state": "4",
+         "is": "value",
+         "rows": 45
+        },
+        {
+         "state": "5",
+         "is": "value",
+         "rows": 45
+        }
+       ],
+       "can_depend_on": [
+        "Plane.Maker",
+        "Plane.Size",
+        "Flight.From",
+        "Flight.Delay",
+        "Flight.Day"
+       ]
+      },
+      {
+       "table": "Flight",
+       "column": "Delay",
+       "treat": "number",
+       "reason": "numbers",
+       "learn": true,
+       "rows": 180,
+       "empty": 0,
+       "different": 180,
+       "states": [
+        {
+         "state": "(-inf, 15.1667]",
+         "is": "group",
+         "rows": 60,
+         "over": null,
+         "up_to": 15.166666666666666
+        },
+        {
+         "state": "(15.1667, 30.0833]",
+         "is": "group",
+         "rows": 60,
+         "over": 15.166666666666666,
+         "up_to": 30.083333333333332
+        },
+        {
+         "state": "(30.0833, +inf]",
+         "is": "group",
+         "rows": 60,
+         "over": 30.083333333333332,
+         "up_to": null
+        }
+       ],
+       "cuts": [
+        15.166666666666666,
+        30.083333333333332
+       ],
+       "can_depend_on": [
+        "Plane.Maker",
+        "Plane.Size",
+        "Flight.From",
+        "Flight.Crew",
+        "Flight.Day"
+       ]
+      },
+      {
+       "table": "Flight",
+       "column": "Code",
+       "treat": "leave-out",
+       "reason": "identifier",
+       "learn": false,
+       "rows": 180,
+       "empty": 0,
+       "different": 180
+      },
+      {
+       "table": "Flight",
+       "column": "Fleet",
+       "treat": "leave-out",
+       "reason": "one-value",
+       "learn": false,
+       "rows": 180,
+       "empty": 0,
+       "different": 1
+      },
+      {
+       "table": "Flight",
+       "column": "Day",
+       "treat": "category",
+       "reason": "user",
+       "learn": true,
+       "rows": 180,
+       "empty": 0,
+       "different": 180,
+       "states": [
+        {
+         "state": "2024-01-01",
+         "is": "value",
+         "rows": 1
+        },
+        {
+         "state": "2024-01-02",
+         "is": "value",
+         "rows": 1
+        },
+        {
+         "state": "2024-01-03",
+         "is": "value",
+         "rows": 1
+        },
+        {
+         "state": "2024-01-04",
+         "is": "value",
+         "rows": 1
+        },
+        {
+         "state": "2024-01-05",
+         "is": "value",
+         "rows": 1
+        },
+        {
+         "state": "other",
+         "is": "other",
+         "rows": 175
+        }
+       ],
+       "can_depend_on": [
+        "Plane.Maker",
+        "Plane.Size",
+        "Flight.From",
+        "Flight.Crew",
+        "Flight.Delay"
+       ],
+       "other": {
+        "different": 175,
+        "rows": 175,
+        "values": [
+         "2024-01-06",
+         "2024-01-07",
+         "2024-01-08",
+         "2024-01-09",
+         "2024-01-10",
+         "2024-01-11",
+         "2024-01-12",
+         "2024-01-13",
+         "2024-01-14",
+         "2024-01-15",
+         "2024-02-01",
+         "2024-02-02",
+         "2024-02-03",
+         "2024-02-04",
+         "2024-02-05",
+         "2024-02-06",
+         "2024-02-07",
+         "2024-02-08",
+         "2024-02-09",
+         "2024-02-10",
+         "2024-02-11",
+         "2024-02-12",
+         "2024-02-13",
+         "2024-02-14",
+         "2024-02-15",
+         "2024-03-01",
+         "2024-03-02",
+         "2024-03-03",
+         "2024-03-04",
+         "2024-03-05",
+         "2024-03-06",
+         "2024-03-07",
+         "2024-03-08",
+         "2024-03-09",
+         "2024-03-10",
+         "2024-03-11",
+         "2024-03-12",
+         "2024-03-13",
+         "2024-03-14",
+         "2024-03-15",
+         "2024-04-01",
+         "2024-04-02",
+         "2024-04-03",
+         "2024-04-04",
+         "2024-04-05",
+         "2024-04-06",
+         "2024-04-07",
+         "2024-04-08",
+         "2024-04-09",
+         "2024-04-10",
+         "2024-04-11",
+         "2024-04-12",
+         "2024-04-13",
+         "2024-04-14",
+         "2024-04-15",
+         "2024-05-01",
+         "2024-05-02",
+         "2024-05-03",
+         "2024-05-04",
+         "2024-05-05",
+         "2024-05-06",
+         "2024-05-07",
+         "2024-05-08",
+         "2024-05-09",
+         "2024-05-10",
+         "2024-05-11",
+         "2024-05-12",
+         "2024-05-13",
+         "2024-05-14",
+         "2024-05-15",
+         "2024-06-01",
+         "2024-06-02",
+         "2024-06-03",
+         "2024-06-04",
+         "2024-06-05",
+         "2024-06-06",
+         "2024-06-07",
+         "2024-06-08",
+         "2024-06-09",
+         "2024-06-10",
+         "2024-06-11",
+         "2024-06-12",
+         "2024-06-13",
+         "2024-06-14",
+         "2024-06-15",
+         "2024-07-01",
+         "2024-07-02",
+         "2024-07-03",
+         "2024-07-04",
+         "2024-07-05",
+         "2024-07-06",
+         "2024-07-07",
+         "2024-07-08",
+         "2024-07-09",
+         "2024-07-10",
+         "2024-07-11",
+         "2024-07-12",
+         "2024-07-13",
+         "2024-07-14",
+         "2024-07-15"
+        ]
+       }
+      }
+     ],
+     "dates": []
+    },
+    "left_out": "table,row,key,reason,why\n"
+   },
+   {
+    "choices": [],
+    "columns": [
+     {
+      "table": "Flight",
+      "column": "Day",
+      "treat": "date"
+     }
+    ],
+    "check": {
+     "v": 1,
+     "source": "columns",
+     "keys_from": "database.json",
+     "inputs": {
+      "Flight.csv": "",
+      "Plane.csv": "",
+      "database.json": ""
+     },
+     "ready": true,
+     "to_settle": [],
+     "files_not_read": [],
+     "files_not_listed": [],
+     "problems": [
+      {
+       "problem": "empty-value",
+       "table": "Plane",
+       "columns": [
+        "Size"
+       ],
+       "written_as": [
+        {
+         "value": "",
+         "rows": 1
+        }
+       ],
+       "rows": 1,
+       "of": 12,
+       "choices": [
+        "learn-missing",
+        "leave-column-out"
+       ],
+       "choice": "learn-missing",
+       "by": "default"
+      }
+     ],
+     "choices_not_used": [],
+     "tables": [
+      {
+       "table": "Plane",
+       "rows": 12,
+       "key": [
+        "id"
+       ],
+       "key_by": "stated",
+       "different_keys": 12,
+       "used": true,
+       "columns": [
+        {
+         "column": "id",
+         "different": 12,
+         "example": "p0"
+        },
+        {
+         "column": "Maker",
+         "different": 2,
+         "example": "a"
+        },
+        {
+         "column": "Size",
+         "different": 2,
+         "example": "small"
+        }
+       ],
+       "first": [
+        [
+         "p0",
+         "a",
+         "small"
+        ],
+        [
+         "p1",
+         "b",
+         "large"
+        ],
+        [
+         "p2",
+         "a",
+         "large"
+        ],
+        [
+         "p3",
+         "b",
+         null
+        ],
+        [
+         "p4",
+         "a",
+         "large"
+        ]
+       ],
+       "kept": 12,
+       "left_out": 0,
+       "belong_to": {}
+      },
+      {
+       "table": "Flight",
+       "rows": 180,
+       "key": [
+        "id"
+       ],
+       "key_by": "stated",
+       "different_keys": 180,
+       "used": true,
+       "columns": [
+        {
+         "column": "id",
+         "different": 180,
+         "example": "f0"
+        },
+        {
+         "column": "Plane",
+         "different": 12,
+         "example": "p0"
+        },
+        {
+         "column": "From",
+         "different": 9,
+         "example": "DEN"
+        },
+        {
+         "column": "Crew",
+         "different": 4,
+         "example": "2"
+        },
+        {
+         "column": "Delay",
+         "different": 180,
+         "example": "0.25"
+        },
+        {
+         "column": "Code",
+         "different": 180,
+         "example": "x0"
+        },
+        {
+         "column": "Fleet",
+         "different": 1,
+         "example": "one"
+        },
+        {
+         "column": "Day",
+         "different": 180,
+         "example": "2024-01-01"
+        }
+       ],
+       "first": [
+        [
+         "f0",
+         "p0",
+         "DEN",
+         "2",
+         "0.25",
+         "x0",
+         "one",
+         "2024-01-01"
+        ],
+        [
+         "f1",
+         "p1",
+         "BOS",
+         "3",
+         "9.5",
+         "x7",
+         "one",
+         "2024-01-02"
+        ],
+        [
+         "f2",
+         "p2",
+         "LAX",
+         "4",
+         "18.75",
+         "x14",
+         "one",
+         "2024-01-03"
+        ],
+        [
+         "f3",
+         "p3",
+         "MCO",
+         "5",
+         "28.0",
+         "x21",
+         "one",
+         "2024-01-04"
+        ],
+        [
+         "f4",
+         "p4",
+         "ORD",
+         "2",
+         "37.25",
+         "x28",
+         "one",
+         "2024-01-05"
+        ]
+       ],
+       "kept": 180,
+       "left_out": 0,
+       "belong_to": {}
+      }
+     ],
+     "links": [
+      {
+       "table": "Flight",
+       "columns": [
+        "Plane"
+       ],
+       "references": "Plane",
+       "ref_columns": [
+        "id"
+       ],
+       "by": "stated",
+       "rows": 180,
+       "match": 180,
+       "used": true,
+       "reason": null,
+       "parts": [
+        {
+         "column": "Plane",
+         "ref_column": "id",
+         "different": 12,
+         "found": 12
+        }
+       ],
+       "most_rows": 15,
+       "ask_limit": 7,
+       "ask_limit_column": "From",
+       "above_limit": 12
+      }
+     ],
+     "who_is_left_out": [],
+     "columns": [
+      {
+       "table": "Plane",
+       "column": "id",
+       "treat": "leave-out",
+       "reason": "key",
+       "learn": false,
+       "rows": 12,
+       "empty": 0,
+       "different": 12
+      },
+      {
+       "table": "Plane",
+       "column": "Maker",
+       "treat": "category",
+       "reason": "values",
+       "learn": true,
+       "rows": 12,
+       "empty": 0,
+       "different": 2,
+       "states": [
+        {
+         "state": "a",
+         "is": "value",
+         "rows": 6
+        },
+        {
+         "state": "b",
+         "is": "value",
+         "rows": 6
+        }
+       ],
+       "can_depend_on": [
+        "Plane.Size",
+        "Flight.From",
+        "Flight.Crew",
+        "Flight.Delay"
+       ]
+      },
+      {
+       "table": "Plane",
+       "column": "Size",
+       "treat": "category",
+       "reason": "values",
+       "learn": true,
+       "rows": 12,
+       "empty": 1,
+       "different": 2,
+       "states": [
+        {
+         "state": "large",
+         "is": "value",
+         "rows": 8
+        },
+        {
+         "state": "small",
+         "is": "value",
+         "rows": 3
+        },
+        {
+         "state": "missing",
+         "is": "missing",
+         "rows": 1
+        }
+       ],
+       "can_depend_on": [
+        "Plane.Maker",
+        "Flight.From",
+        "Flight.Crew",
+        "Flight.Delay"
+       ]
+      },
+      {
+       "table": "Flight",
+       "column": "id",
+       "treat": "leave-out",
+       "reason": "key",
+       "learn": false,
+       "rows": 180,
+       "empty": 0,
+       "different": 180
+      },
+      {
+       "table": "Flight",
+       "column": "Plane",
+       "treat": "leave-out",
+       "reason": "link",
+       "learn": false,
+       "rows": 180,
+       "empty": 0,
+       "different": 12
+      },
+      {
+       "table": "Flight",
+       "column": "From",
+       "treat": "category",
+       "reason": "values",
+       "learn": true,
+       "rows": 180,
+       "empty": 0,
+       "different": 9,
+       "states": [
+        {
+         "state": "ATL",
+         "is": "value",
+         "rows": 30
+        },
+        {
+         "state": "BOS",
+         "is": "value",
+         "rows": 30
+        },
+        {
+         "state": "LAX",
+         "is": "value",
+         "rows": 30
+        },
+        {
+         "state": "MCO",
+         "is": "value",
+         "rows": 30
+        },
+        {
+         "state": "ORD",
+         "is": "value",
+         "rows": 30
+        },
+        {
+         "state": "other",
+         "is": "other",
+         "rows": 30
+        }
+       ],
+       "can_depend_on": [
+        "Plane.Maker",
+        "Plane.Size",
+        "Flight.Crew",
+        "Flight.Delay"
+       ],
+       "other": {
+        "different": 4,
+        "rows": 30,
+        "values": [
+         "DEN",
+         "JFK",
+         "SEA",
+         "SFO"
+        ]
+       }
+      },
+      {
+       "table": "Flight",
+       "column": "Crew",
+       "treat": "category",
+       "reason": "few-numbers",
+       "learn": true,
+       "rows": 180,
+       "empty": 0,
+       "different": 4,
+       "states": [
+        {
+         "state": "2",
+         "is": "value",
+         "rows": 45
+        },
+        {
+         "state": "3",
+         "is": "value",
+         "rows": 45
+        },
+        {
+         "state": "4",
+         "is": "value",
+         "rows": 45
+        },
+        {
+         "state": "5",
+         "is": "value",
+         "rows": 45
+        }
+       ],
+       "can_depend_on": [
+        "Plane.Maker",
+        "Plane.Size",
+        "Flight.From",
+        "Flight.Delay"
+       ]
+      },
+      {
+       "table": "Flight",
+       "column": "Delay",
+       "treat": "number",
+       "reason": "numbers",
+       "learn": true,
+       "rows": 180,
+       "empty": 0,
+       "different": 180,
+       "states": [
+        {
+         "state": "(-inf, 15.1667]",
+         "is": "group",
+         "rows": 60,
+         "over": null,
+         "up_to": 15.166666666666666
+        },
+        {
+         "state": "(15.1667, 30.0833]",
+         "is": "group",
+         "rows": 60,
+         "over": 15.166666666666666,
+         "up_to": 30.083333333333332
+        },
+        {
+         "state": "(30.0833, +inf]",
+         "is": "group",
+         "rows": 60,
+         "over": 30.083333333333332,
+         "up_to": null
+        }
+       ],
+       "cuts": [
+        15.166666666666666,
+        30.083333333333332
+       ],
+       "can_depend_on": [
+        "Plane.Maker",
+        "Plane.Size",
+        "Flight.From",
+        "Flight.Crew"
+       ]
+      },
+      {
+       "table": "Flight",
+       "column": "Code",
+       "treat": "leave-out",
+       "reason": "identifier",
+       "learn": false,
+       "rows": 180,
+       "empty": 0,
+       "different": 180
+      },
+      {
+       "table": "Flight",
+       "column": "Fleet",
+       "treat": "leave-out",
+       "reason": "one-value",
+       "learn": false,
+       "rows": 180,
+       "empty": 0,
+       "different": 1
+      },
+      {
+       "table": "Flight",
+       "column": "Day",
+       "treat": "date",
+       "reason": "date",
+       "learn": false,
+       "rows": 180,
+       "empty": 0,
+       "different": 180
+      }
+     ],
+     "dates": [
+      {
+       "table": "Flight",
+       "column": "Day",
+       "rows": 180,
+       "empty": 0,
+       "unreadable": 0,
+       "examples": [],
+       "first": "2024-01-01",
+       "last": "2024-12-15",
+       "proposed": "month",
+       "by": {
+        "month": {
+         "periods": 12,
+         "test": 4,
+         "test_from": "2024-09",
+         "test_rows": 60,
+         "test_days": 60
+        },
+        "week": {
+         "periods": 36,
+         "test": 12,
+         "test_from": "2024-08-26",
+         "test_rows": 60,
+         "test_days": 60
+        },
+        "day": {
+         "periods": 180,
+         "test": 60,
+         "test_from": "2024-09-01",
+         "test_rows": 60,
+         "test_days": 60
+        }
+       }
+      }
+     ]
+    },
+    "left_out": "table,row,key,reason,why\n"
+   },
+   {
+    "choices": [],
+    "columns": [
+     {
       "table": "Plane",
       "column": "Maker",
       "treat": "leave-out"

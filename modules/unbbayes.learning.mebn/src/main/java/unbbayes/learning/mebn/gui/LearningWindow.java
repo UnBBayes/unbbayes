@@ -388,12 +388,12 @@ public final class LearningWindow extends JPanel {
 		final TimeCheck.Estimate estimate = time.getEstimate();
 		int parents = tables.getSettings().getParents();
 		if (estimate == null || !estimate.isTooLong(parents) && !estimate.isTooLarge(parents)) {
-			startTables();
+			startTables(estimate != null);
 			return;
 		}
 		openCard(new ColumnsCard.Question(say.data(), columnWords(), estimate, parents, new ColumnsCard.Question.Actions() {
 			public void learn() {
-				startTables();
+				startTables(true);
 			}
 
 			public void useTwo() {
@@ -409,7 +409,8 @@ public final class LearningWindow extends JPanel {
 		}));
 	}
 
-	private void startTables() {
+	/** @param timeKnown whether the page said how long it takes, or asked */
+	private void startTables(boolean timeKnown) {
 		card = null;
 		learnWhenTimed = false;
 		time.stop();
@@ -417,7 +418,7 @@ public final class LearningWindow extends JPanel {
 		File source = tables.getSource();
 		OwnDataRequest request;
 		try {
-			request = new OwnDataRequest(source, tables.choicesForRun(), tables.getSettings(), OwnDataRequest.newOutDir(source, places()));
+			request = new OwnDataRequest(source, tables.choicesForRun(), tables.getSettings(), timeKnown, OwnDataRequest.newOutDir(source, places()));
 		} catch (IOException e) {
 			show(step);
 			status.setForeground(Ui.palette().warning());
@@ -1066,7 +1067,7 @@ public final class LearningWindow extends JPanel {
 			LearningPath.Phase phase = model.goesOnWith();
 			status.setText(phase == null ? " " : MessageFormat.format(words.getString("stoppedAt"), words.getString(phase.titleKey())));
 			main = Ui.primary(words.getString("runAgain"));
-			main.setEnabled(LearnPage.canRunAgain(model, run));
+			main.setEnabled(LearnPage.canRunAgain(model, run) && !"over-limit".equals(model.getReason())); // nobody has agreed: Columns asks
 			main.addActionListener(new ActionListener() {
 				public void actionPerformed(ActionEvent e) {
 					LearnRun going = LearnRun.going(run.getDir());

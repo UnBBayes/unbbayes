@@ -38,7 +38,8 @@ import org.json.JSONTokener;
  * test_window_answers.py records them). The name of the tables' folder says which; choices without an answer are an error.</li>
  * <li>{@code tables} also answers {@code learn-data --estimate-only}: 4 minutes with 2 parents, and with 3 over an hour, which is over the limit.
  * {@code tables-long} is over it with 2 too, {@code tables-large} needs too much memory with 3, {@code tables-slow} takes a while to say it, and
- * {@code tables-untimed} can't. Without that option, it is a run that ends well.</li>
+ * {@code tables-untimed} can't. Without that option, it is a run that ends well; {@code tables-over} can't say it either, and refuses a run over
+ * the limits that nobody has agreed to.</li>
  * <li>{@code tables-wait}: starts to read the tables, as its events say, then waits; it waits with the time, too.</li>
  * <li>{@code sleep}: prints its process id and waits.</li>
  * </ul>
@@ -73,6 +74,9 @@ public final class FakeMebnLearning {
 		if (mode.startsWith("tables") && "learn-data".equals(rest[0])) {
 			if (Arrays.asList(rest).contains("--estimate-only")) {
 				estimate(mode, rest);
+			} else if ("tables-over".equals(mode) && !Arrays.asList(rest).contains("--go-ahead")) {
+				System.err.println("{\"v\": 1, \"event\": \"run\", \"state\": \"failed\", \"step\": \"estimate\", \"exit\": 5, \"reason\": \"over-limit\"}");
+				System.exit(5);
 			} else {
 				steps(new File(rest[2]), new String[] { "own", "none", "" }, false);
 			}
@@ -148,7 +152,7 @@ public final class FakeMebnLearning {
 	}
 
 	private static void estimate(String mode, String[] args) throws Exception {
-		if ("tables-untimed".equals(mode)) {
+		if ("tables-untimed".equals(mode) || "tables-over".equals(mode)) {
 			System.exit(1);
 		}
 		if ("tables-slow".equals(mode)) {

@@ -485,6 +485,98 @@ public class ColumnsPageTest extends OwnTablesCase {
 		assertEquals("5 columns to learn, from 2 tables. Time not known.", text("status"));
 		click("main");
 		ended();
+		assertFalse("nobody was asked: " + command(), command().contains("--go-ahead"));
+	}
+
+	@Test
+	public void aRunOverTheLimitsThatNobodyWasAskedAboutIsRefusedInWords() throws Exception {
+		columns("columns", "tables-over");
+		click("main");
+		until(() -> w.getModel().getRun() == StepState.FAILED);
+		assertHas("Learning would take too long, or too much memory", "Open Columns, leave some columns out or use 2 parents, then learn again.");
+		assertFalse("it would be refused again", canClick("main"));
+		assertTrue("Back to Columns", canClick("back"));
+	}
+
+	/** The program refuses periods without dates, and the settings have no place to change them then. */
+	@Test
+	public void thePeriodsGoWithTheirDates() throws Exception {
+		columns("columns", "tables");
+		weeks(3);
+		select("Day");
+		pick("treatAs", "Category");
+		assertEquals("6 columns to learn, from 2 tables. Takes at least 4 minutes.", text("status"));
+		pick("treatAs", "Date");
+		click("main");
+		ended();
+		assertTrue("they come back with the dates: " + command(), command().contains("--date Flight.Day --period week --test-periods 3"));
+		click("step.own.columns");
+		select("Day");
+		pick("treatAs", "Category");
+		click("main");
+		ended();
+		assertFalse(command(), command().contains("--period") || command().contains("--date"));
+	}
+
+	@Test
+	public void tooManyPeriodsAreNotSent() throws Exception {
+		columns("columns", "tables");
+		File settings = new File(place(), "my-settings.json");
+		for (int n : new int[] { 35, 36 }) { // of 36 weeks
+			Files.write(settings.toPath(), LearnSettings.USUAL.withDate("Flight.Day").withPeriods("week", n).toJson().toString().getBytes(StandardCharsets.UTF_8));
+			columns("columns", "tables");
+			click("main");
+			ended();
+			assertEquals(command(), n == 35, command().contains("--period week --test-periods 35"));
+			assertEquals(command(), n == 35, command().contains("--period"));
+		}
+		Files.write(settings.toPath(), LearnSettings.USUAL.withPeriods("week", 3).toJson().toString().getBytes(StandardCharsets.UTF_8));
+		columns("columns", "tables");
+		click("main");
+		ended();
+		assertFalse("nor those of no date: " + command(), command().contains("--period"));
+	}
+
+	@Test
+	public void anotherDateHasOtherPeriods() throws Exception {
+		columns("dates", "tables");
+		pick("date", "Sale.Day, from 2024-01-01 to 2024-12-05");
+		weeks(3);
+		pick("date", "Sale.Day, from 2024-01-01 to 2024-12-05"); // the same
+		pick("date", "Shop.Opened, from 2010-03-01 to 2015-03-01");
+		click("learningSettings");
+		type("seed", "7");
+		click("main");
+		click("main");
+		ended();
+		assertTrue(command(), command().contains("--date Shop.Opened --seed 7 --min-support 20"));
+	}
+
+	/** The second change comes before the program has looked at the first. */
+	@Test
+	public void twoChangesInQuickSuccessionBothHold() throws Exception {
+		columns("columns", "tables");
+		on(() -> {
+			for (String c : new String[] { "Maker", "Delay" }) {
+				list().setRowSelectionInterval(row(c), row(c));
+				list().getActionMap().get(list().getInputMap(JComponent.WHEN_FOCUSED).get(KeyStroke.getKeyStroke(KeyEvent.VK_SPACE, 0))).actionPerformed(null);
+			}
+			return null;
+		});
+		read();
+		assertEquals("3 columns to learn, from 2 tables. Takes at least 4 minutes.", text("status"));
+		assertEquals(2, saved().getJSONArray("columns").length());
+	}
+
+	/** <i>Learning settings…</i>: test on the last weeks. */
+	private void weeks(int n) throws Exception {
+		click("learningSettings");
+		pick("period", "weeks");
+		on(() -> {
+			((JSpinner) Ui.named(w, "testPeriods")).setValue(n);
+			return null;
+		});
+		click("main");
 	}
 
 	/** A program that asks for the time and quits as UnBBayes does: nobody closes the page. */

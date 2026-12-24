@@ -297,13 +297,21 @@ final class TablesCheck {
 		return mine.getJSONArray("choices").length() > 0 || mine.has("columns") || mine.has("order");
 	}
 
-	/** @return the settings; a column of dates that the tables don't have isn't in them */
+	/**
+	 * @return the settings, without what the tables don't have now: the column of dates, or as many periods. The user's own stay as they are until
+	 *         they are set again, so they come back with the dates
+	 */
 	LearnSettings getSettings() {
-		boolean there = reading == null || settings.getDate() == null || LearnSettings.RANDOM_ROWS.equals(settings.getDate());
-		for (JSONObject d : there ? Collections.<JSONObject>emptyList() : reading.list("dates")) {
-			there |= nameOf(d).equals(settings.getDate());
+		if (reading == null || LearnSettings.RANDOM_ROWS.equals(settings.getDate())) {
+			return settings;
 		}
-		return there ? settings : settings.withDate(null);
+		for (JSONObject d : reading.list("dates")) {
+			if (nameOf(d).equals(settings.getDate())) {
+				JSONObject by = settings.getPeriod() == null || d.optJSONObject("by") == null ? null : d.getJSONObject("by").optJSONObject(settings.getPeriod());
+				return by != null && settings.getTestPeriods() < by.optInt("periods") ? settings : settings.withPeriods(null, 0);
+			}
+		}
+		return settings.withDate(null).withPeriods(null, 0);
 	}
 
 	void setSettings(LearnSettings settings) {

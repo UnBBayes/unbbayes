@@ -559,7 +559,8 @@ final class ColumnsPage extends JPanel {
 				public void actionPerformed(ActionEvent e) {
 					String name = names.get(((JComboBox<?>) e.getSource()).getSelectedIndex());
 					boolean only = all.size() == 1 && !LearnSettings.RANDOM_ROWS.equals(name); // the program takes it by itself
-					if (name != null) {
+					String before = settings.getDate() == null && all.size() == 1 ? names.get(0) : settings.getDate();
+					if (name != null && !name.equals(before)) {
 						actions.use(settings.withDate(only ? null : name));
 					}
 				}

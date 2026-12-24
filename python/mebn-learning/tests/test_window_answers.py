@@ -180,6 +180,8 @@ CASES: dict[str, tuple] = {
             _treat("Flight.Code as category"),
             _treat("Flight.Code as leave-out"),
             _treat("Flight.Crew as number"),
+            _treat("Flight.Day as category"),
+            _treat("Flight.Day as date"),
             _treat("Plane.Maker as leave-out", "Flight.Delay as leave-out"),
             _treat("Plane.Maker as leave-out", "Flight.Delay as leave-out", "Plane.Size as leave-out"),
             _treat(*(f"{c} as leave-out" for c in ("Plane.Maker", "Flight.Delay", "Plane.Size", "Flight.From"))),
@@ -264,4 +266,6 @@ def test_the_cases_have_what_the_windows_tests_need(tmp_path):
     assert [columns[c]["reason"] for c in ("Code", "Fleet", "Day")] == ["identifier", "one-value", "date"]
     refused = [a["error"] for a in said["columns"]["answers"] if "error" in a]
     assert len(refused) == 2 and "can't be a number" in refused[0] and "only one value" in refused[1]
+    days = [i for i, a in enumerate(said["columns"]["answers"]) if "Day" in str(a.get("columns"))]
+    assert [len(check("columns", i)["dates"]) for i in days] == [0, 1]  # as a category, no column of dates is left
     assert [d["column"] for d in check("dates")["dates"]] == ["Opened", "Day"]
