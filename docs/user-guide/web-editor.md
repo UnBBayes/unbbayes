@@ -1,14 +1,15 @@
 # The web editor
 
 The web editor is UnBBayes's network editor in your browser. It uses the same core as the desktop
-program, so its numbers are the desktop's. The downloads run on your own computer; there is no login yet, so
-they listen on that computer only. The one exception is the public copy below. Em português: [O editor web](../pt/editor-web.md).
+program, so its numbers are the desktop's. The downloads run on your own computer and listen on that computer only, with no
+sign-in unless you turn it on. There is also a public copy, below. Em português: [O editor web](../pt/editor-web.md).
 New to it? Start with the tutorial [Your first network in the browser](../tutorials/web.md).
 
 !!! tip "Try it online"
-    A public copy runs at <https://web.unbbayes.org>, with nothing to install. Two differences: anyone with a network's
-    link can open and edit it, so don't put anything private there, and deleting is turned off. Its list of
-    networks shows only the gallery, plus the networks your browser opened (#1332). This copy counts visits
+    A public copy runs at <https://web.unbbayes.org>, with nothing to install. If its top bar has a **Sign in** button, your networks
+    are private: [Guests and accounts](#guests-and-accounts) says what you can do with and without signing in. If it has none,
+    anyone with a network's link can open and edit it, so don't put anything private there, and deleting is turned off. Its list
+    of networks never shows those of other visitors (#1332). This copy counts visits
     with GoatCounter, which uses no cookies: it sends only a fixed page name, never a network's link, name or content.
     The hosting sets one technical cookie, `GAESA` (session affinity), for 30 days, and the editor keeps your
     recent networks and which ones you own in this browser's local storage.
@@ -98,12 +99,14 @@ may have, 1000 by default).
 - **Examples** opens a copy of the chest clinic (Asia), the sprinkler, the oil wildcatter or Alarm.
   Every visitor gets a copy of their own, so what you enter or change is never seen by another visitor
   who opens the same example. Opening it again in this browser reopens your copy as long as you have not
-  edited it, so the list doesn't fill up with copies. A network's link is still shared on purpose: anyone
-  you send the link to opens the same network, because the id in the link is the key.
+  edited it, so the list doesn't fill up with copies. Where there is no sign-in, anyone you send a network's
+  link to opens the same network, because the id in the link is the key. Where there is, the examples are in the
+  **Gallery** tab, and you [share a network](#sharing-a-network) with a link made for that.
 - The list below shows your recent networks, newest first, so you can find one again. On a public server
   it holds only the networks this browser opened (its heading says "Your recent networks (this browser)"):
   another browser or device does not show them. A server that lists its networks, such as one on your own
-  computer, shows them all under "Networks on this server".
+  computer, shows them all under "Networks on this server". Where you can sign in, the list has
+  [tabs](#your-networks).
 - **Delete** removes a network you made in this browser, after you confirm. The row then offers
   **Restore** for a few days (7 by default). An example's copy that nobody has edited can't be deleted,
   because others may have it open.
@@ -240,6 +243,108 @@ Nodes that a result is about are ringed on the canvas.
 - **Print network…** (⌘P / Ctrl+P) prints the whole network on white, fitted to the page; **Print
   table…** in Find prints a node's table.
 
+## Guests and accounts
+
+This part is about servers where you can sign in: their top bar has a **Sign in** button at the right end. The step-by-step way in is
+[step 11 of the tutorial](../tutorials/web.md#11-sign-in-and-share-your-network). A server you run yourself has no sign-in unless you
+[turn it on](../developer/web-hosting.md#sign-in-on-your-own-server).
+
+### Working as a guest
+
+You can use the editor without signing in. Only the browser that made a guest's network can open it: its address doesn't
+work anywhere else. These are the limits, unless the server's operator changed them:
+
+| | As a guest | Signed in |
+|---|---|---|
+| Networks at a time | 3 | 200 |
+| Nodes in a network | 50 | 1000 |
+| Size of a file you open | 256 KB | 5 MB |
+| Size of the tables when the network is compiled | 1 million cells | 10 million cells |
+| How long a network is kept | 7 days after the last edit | until you delete it |
+| Sharing, and API tokens | no | yes |
+
+When you reach a limit, a dialog says which one, and nothing in your network changes. A deleted network doesn't count, so you can delete one
+to make room. If you clear the browser's cookies, or close a private window, the networks you made there as a guest can't be opened any more.
+
+![The dialog after a guest opened a file that is too large](../assets/user-guide/web/guest-limit.png#only-light)
+![The dialog after a guest opened a file that is too large](../assets/user-guide/web/guest-limit-dark.png#only-dark)
+
+### Signing in and out
+
+Click **Sign in** and choose Google, GitHub or what else the server offers. UnBBayes keeps your name and an ID from there, not your e-mail
+address and no password. If you made networks as a guest, a dialog asks which of them to **keep**. Those move to your account.
+The others stay behind: you can't open them while you're signed in, and they are deleted 7 days after their last edit. **Keep…** on the start
+page asks again.
+
+The button with your name opens the account menu, with **Sign out** at its end. You stay signed in for up to 90 days, or until you haven't used the editor
+for 14 days. If your sign-in ends while you edit, the editor says so. Changes that weren't saved yet stay in that browser for 30 days,
+and are saved when you sign in with the same account.
+
+### Your networks
+
+The start page has three tabs:
+
+- **My networks** has the networks you own. Type in **Search my networks** to find one by its name. **Share** and **Delete** are in its row. A
+  deleted network stays in the list with **Restore** and the day it will be gone, 7 days later by default. While it is deleted, the people you shared
+  it with can't open it.
+- **Shared with me** has the networks of others that you joined, with the owner's name and what you may do.
+- **Gallery** has the examples.
+
+Under your own networks, **Opened in this browser** lists the networks you opened by a link and didn't join. Only that browser knows this
+list, and **Clear list…** empties it.
+
+### Sharing a network
+
+A network in your account is private until you share it. Only its owner can. Click **Share** in the editor's top bar, or in the
+network's row on the start page.
+
+![The Share dialog: one link, and Bruno, who joined](../assets/user-guide/web/share.png#only-light)
+![The Share dialog: one link, and Bruno, who joined](../assets/user-guide/web/share-dark.png#only-dark)
+
+- **Links.** Choose **Can view** or **Can edit** and when the link ends, and click **New link**. Copy it at once, since it is shown only this
+  once. Whoever has the link can open the network without signing in, so send it only to the people you mean. A network can have 20 links.
+- **People.** Somebody who opened a link and signed in can click **Join**. They are then listed here, and the network stays
+  open to them when the link ends. You can change what each person may do, or **Remove** them.
+- **To keep somebody out,** revoke the links they may have *and* remove them under **People**. **Revoke** stops a link at once for everyone who
+  opened it, but people who joined stay. Somebody you removed can come back with a link that still works.
+- **View only.** Whoever can only view sees the beliefs and the tables but can't enter evidence. **View only** in the top bar has **Open a
+  copy**: the copy is theirs, without the evidence, and the original stays as it is.
+
+Everyone who has the network open sees each change at once, evidence included.
+
+### Your account
+
+**Account and sign-in** in the account menu has three parts:
+
+![The account page](../assets/user-guide/web/account.png#only-light)
+![The account page](../assets/user-guide/web/account-dark.png#only-dark)
+
+- **Name:** what the people you share with see.
+- **Sign-in methods:** link a second one. If you lose your Google or GitHub account and have no other way in, nobody can open your
+  UnBBayes account for you.
+- **Sessions:** **Sign out everywhere** signs out this browser and all others. API tokens go on working until you revoke them.
+
+### API tokens
+
+With a token, a script or the Python client works with your networks as you, without your browser. Choose **API tokens** in the account menu, give the
+token a name, choose what it can do (**read**, or also **write**) and when it expires, and click **Create token**. It is shown only once.
+
+![Making a token](../assets/user-guide/web/tokens.png#only-light)
+![Making a token](../assets/user-guide/web/tokens-dark.png#only-dark)
+
+Keep it like a password: put it in the environment variable `UNBBAYES_TOKEN`, never in a notebook or a file that you share. A script sends it as
+`Authorization: Bearer <token>` to `/api/v1`. **Revoke** ends a token at once. An account can have 20, each for a year at most.
+
+### Networks from before accounts
+
+Networks that a server had before it got sign-in belong to nobody yet. Whoever has the link can open and edit them until the date in the line
+above the canvas. The public copy gives 90 days.
+
+- **You made it, in this browser:** sign in and click **Claim it**. The network becomes private and yours, and its old link stops working for others.
+- **You only have the link:** sign in and click **Save a copy to my account**. The copy has no evidence.
+
+After the date the link stops working, and a network that nobody claimed is deleted 7 days later.
+
 ## Privacy
 
 What the public copy at <https://web.unbbayes.org> counts and stores (the start page links here). Copies you run yourself send nothing.
@@ -247,22 +352,25 @@ What the public copy at <https://web.unbbayes.org> counts and stores (the start 
 - **Visit counting.** GoatCounter counts page views. It sets no cookie and receives only a fixed page name: never a network's link, name or content.
 - **One technical cookie.** The hosting (Google Cloud Run) sets `GAESA`, for session affinity, for about 30 days. It carries no information about you.
 - **Your browser's own storage.** Your recent networks, the keys to edit the ones you created, your copies of the examples and your display settings (theme, panels) are kept in this browser's local storage only; your author name for the edit log is kept in the tab's session storage. None of it is sent anywhere else.
+- **Where you can sign in,** the server also sets the cookies it needs to keep you signed in, to open your networks as a guest and to protect forms. What an account keeps, and for how
+  long, is in the site's **Privacy notice**. The sign-in dialog and the account menu link to it.
 
 ## Known limits
 
 - **Continuous nodes are read-only:** a network with continuous nodes opens and shows each node's distribution, but
   the web editor cannot change those nodes or compute beliefs for such a network yet; use the desktop program.
-- **REST API v1 on the public copy:** off until sign-in exists (Web 1.2.0). Run your own server to use it; until then
+- **REST API v1 on the public copy:** only while sign-in is on there, with an [API token](#api-tokens). On a server without sign-in
   every REST caller is the same anonymous author, `rest`.
 - **Not in the web editor yet:** learning from data and the plug-ins (MEBN, OOBN, MSBN, PRM and others)
   are only in the desktop program. The plan for the first release, and what is still missing compared
   with the desktop, is in [issue #974](https://github.com/UnBBayes/unbbayes/issues/974).
-- **No login:** run it on your own computer, or on a private network you trust. Anyone who can reach the
-  server can read and change every network; only deleting is kept to the browser that made a network.
+- **A server without sign-in** (the default) belongs on your own computer, or on a private network you trust. Anyone who can reach the
+  server can read and change every network; only deleting is kept to the browser that made a network. To let others in, [turn sign-in
+  on](../developer/web-hosting.md#sign-in-on-your-own-server).
   The jar and the compose file listen on `127.0.0.1` only, and the server refuses to start on another
   address unless you set `unbbayes.web.allow-remote=true`. The exception is the public copy (see
-  **Try it online** at the top of this page): it has no login either, so anyone with a network's link
-  can open and edit it. Deleting is turned off there, and each client is capped at 10 connections and
+  **Try it online** at the top of this page): while it has no sign-in, anyone with a network's link
+  can open and edit it, and deleting is turned off there. Each client is capped at 10 connections and
   10 new networks a minute. Its network list shows only curated gallery models, none yet
   (`UNBBAYES_WEB_LIST_NETWORKS=gallery`, from Web 1.0.0-rc5), so no one can find your networks by listing,
   but a link still opens its network. The start page also lists the networks your browser opened. If you run

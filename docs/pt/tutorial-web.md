@@ -3,7 +3,8 @@
 O editor web é o editor de redes do UnBBayes no navegador, com os mesmos números do programa de
 desktop. Este tutorial vai da página inicial a uma rede sua: você abre o exemplo da clínica de tórax e vê
 as evidências mudarem as crenças, depois monta a rede do irrigador do zero, preenche as tabelas, dá um
-nome a ela, exporta, exclui e restaura. Leva cerca de quinze minutos. O
+nome a ela, exporta, exclui e restaura. Onde é possível entrar em uma conta, você ainda guarda a rede na sua
+conta e a compartilha. Leva cerca de vinte minutos. O
 [guia do usuário](editor-web.md) descreve cada parte do editor.
 
 *In English: [Your first network in the browser](../tutorials/web.md).*
@@ -12,14 +13,18 @@ Antes de começar, rode o editor web no seu computador: descompacte o arquivo co
 `docker compose up`, ou rode `java -jar unbbayes-web-1.1.0.jar` com Java 21 (veja
 [Iniciar](editor-web.md#iniciar)). Depois abra <http://localhost:8080/>.
 
-**Ou experimente online** em <https://web.unbbayes.org>: nada para instalar. Lá, qualquer pessoa com o link de uma rede
-pode abri-la e editá-la, então não coloque modelos privados, e excluir está desligado, então pule o
-passo 10.
+**Ou experimente online** em <https://web.unbbayes.org>: nada para instalar. Olhe a ponta direita da barra superior:
+
+- **Com o botão Entrar,** você trabalha como visitante até usá-lo. Só este navegador abre as redes que você cria, e
+  elas ficam guardadas por 7 dias depois da última edição. O passo 11 mostra como manter uma de vez e compartilhá-la.
+- **Sem ele,** qualquer pessoa com o link de uma rede pode abri-la e editá-la, então não coloque modelos privados.
+  Excluir está desligado: pule o passo 10 e também o 11.
 
 ## 1. A página inicial
 
 A página inicial tem **Nova rede**, **Abrir um arquivo…** (ou solte um arquivo na página), quatro
-exemplos e as suas redes recentes (em um servidor público, só as que este navegador abriu). Abaixo da linha de conexão estão as versões do editor web e do
+exemplos e as suas redes recentes (em um servidor público, só as que este navegador abriu). Onde é possível entrar em uma
+conta, os exemplos ficam na aba **Galeria**, ao lado da aba com as suas redes. Abaixo da linha de conexão estão as versões do editor web e do
 núcleo. Na cópia pública, uma nota abaixo delas diz o que aquele site conta e guarda, com um link, **O que ele conta e
 guarda**, para a seção Privacidade do guia; um servidor que você mesmo roda não envia nada e não mostra essa nota.
 
@@ -118,6 +123,49 @@ programa de desktop abre. O menu também tem `.net.gz`, XMLBIF `.xml`, `.dne` do
 ![Excluindo uma rede: a confirmação](../assets/tutorials/web-pt/10-delete.png)
 
 ![A linha da rede excluída oferece Restaurar](../assets/tutorials/web-pt/11-restore.png)
+
+## 11. Entre na sua conta e compartilhe a rede
+
+Este passo precisa de um servidor com contas: a barra superior tem o botão **Entrar**. Um servidor que você mesmo roda só o tem se
+você [ligar o login](web-hosting.md#login-no-seu-próprio-servidor), então, nesse caso, pule este passo.
+
+1. Na página inicial, uma linha no alto diz que você está usando o UnBBayes como visitante. Clique em **Entrar para mantê-las**.
+
+![A página inicial de um visitante: a linha no alto e Meu irrigador na lista](../assets/tutorials/web-pt/12-guest.png#only-light)
+![A página inicial de um visitante: a linha no alto e Meu irrigador na lista](../assets/tutorials/web-pt/12-guest-dark.png#only-dark)
+
+2. Clique em **Continuar com Google** ou **Continuar com GitHub** e entre por lá. O UnBBayes guarda o seu nome e um identificador do
+   Google ou do GitHub, sem o seu e-mail e sem nenhuma senha.
+
+![A janela para entrar. Este servidor também oferece uma entrada própria, Example University](../assets/tutorials/web-pt/13-sign-in.png#only-light)
+![A janela para entrar. Este servidor também oferece uma entrada própria, Example University](../assets/tutorials/web-pt/13-sign-in-dark.png#only-dark)
+
+3. De volta ao UnBBayes, uma janela pergunta quais das redes que você criou aqui quer manter. Deixe **Meu irrigador** marcada. A sua cópia da
+   clínica de tórax também está na lista: desmarque-a se não precisar dela. Depois clique no botão **Manter**.
+
+![A janela que pergunta quais redes manter](../assets/tutorials/web-pt/14-keep.png#only-light)
+![A janela que pergunta quais redes manter](../assets/tutorials/web-pt/14-keep-dark.png#only-dark)
+
+4. Meu irrigador agora está em **Minhas redes**. Ela não expira mais e abre em qualquer navegador em que você entrar.
+
+![Minhas redes, com Meu irrigador](../assets/tutorials/web-pt/15-my-networks.png#only-light)
+![Minhas redes, com Meu irrigador](../assets/tutorials/web-pt/15-my-networks-dark.png#only-dark)
+
+5. Clique em **Compartilhar** na linha dela. Deixe **Pode ver** como está, clique em **Novo link** e depois em **Copiar**. Copie agora: o
+   link só aparece desta vez.
+
+![A janela Compartilhar com um link novo](../assets/tutorials/web-pt/16-share.png#only-light)
+![A janela Compartilhar com um link novo](../assets/tutorials/web-pt/16-share-dark.png#only-dark)
+
+6. Mande o link para alguém, ou abra-o em uma janela anônima para ver o que a pessoa vê. A rede abre sem entrar em uma conta. Quem
+   entra pode clicar em **Participar** para encontrá-la depois em **Compartilhadas comigo**. A linha ao lado do botão diz o que você vai ver dessa pessoa.
+
+![O que Bruno vê: a rede de Ana e o botão Participar](../assets/tutorials/web-pt/17-join.png#only-light)
+![O que Bruno vê: a rede de Ana e o botão Participar](../assets/tutorials/web-pt/17-join-dark.png#only-dark)
+
+Com esse link, as pessoas veem a rede, mas não a mudam. Para testar evidências, elas abrem uma cópia própria. Se você mudar de
+ideia, abra **Compartilhar** de novo e clique em **Revogar** ao lado do link. O resto está no guia:
+[Visitantes e contas](editor-web.md#visitantes-e-contas).
 
 ## E depois
 
