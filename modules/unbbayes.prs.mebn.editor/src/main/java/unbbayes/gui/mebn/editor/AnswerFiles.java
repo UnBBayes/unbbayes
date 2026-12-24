@@ -139,15 +139,18 @@ final class AnswerFiles {
 				Graphics2D g2 = (Graphics2D) g.create();
 				g2.setColor(CanvasPalette.current().canvas());
 				g2.fillRect(0, 0, getWidth(), getHeight());
-				g2.translate(margin - all.x, margin - all.y);
-				g2.setClip(all.x - margin, all.y - margin, getWidth(), getHeight());
 				canvas.setGridSuppressed(true);
 				try {
-					if (canvas instanceof MapCanvas) {
-						((MapCanvas) canvas).paintUnmarked(g2);
-					} else {
-						canvas.runAtActualSize(() -> canvas.paintAtActualSize(g2));
-					}
+					canvas.runAtActualSize(() -> {
+						Rectangle now = canvas.getContentBounds(); // Beliefs puts its cards in the middle, which is elsewhere at another zoom
+						g2.translate(margin - now.x, margin - now.y);
+						g2.setClip(now.x - margin, now.y - margin, getWidth(), getHeight());
+						if (canvas instanceof MapCanvas) {
+							((MapCanvas) canvas).paintUnmarked(g2);
+						} else {
+							canvas.paintAtActualSize(g2);
+						}
+					});
 				} finally {
 					canvas.setGridSuppressed(false);
 					g2.dispose();

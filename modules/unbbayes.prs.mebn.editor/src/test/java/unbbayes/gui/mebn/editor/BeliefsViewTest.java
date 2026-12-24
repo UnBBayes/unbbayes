@@ -53,6 +53,7 @@ import org.junit.rules.TemporaryFolder;
 import unbbayes.controller.mebn.ModelController;
 import unbbayes.draw.CanvasPalette;
 import unbbayes.draw.NodeStyle;
+import unbbayes.draw.UCanvas;
 import unbbayes.draw.UShape;
 import unbbayes.gui.BeliefCanvas;
 import unbbayes.gui.GraphPane;
@@ -749,6 +750,34 @@ public class BeliefsViewTest {
 					}
 				} else {
 					assertArrayEquals("zoom " + zoom, pixels(first), pixels(picture));
+				}
+			}
+			return null;
+		});
+	}
+
+	/** The canvas of the beliefs puts its cards in the middle, so they have another place at each zoom. */
+	@Test
+	public void thePictureOfEachViewIsTheSameAtAnyZoom() throws Exception {
+		askAboutDanger();
+		File file = new File(folder.getRoot(), "zoom.png");
+		on(() -> {
+			beliefs().getFiles().setChoose(chooser -> file);
+			for (int view : new int[] {2, 1, 0}) {
+				editor.getHeader().views.setSelectedIndex(view);
+				layOut(editor);
+				UCanvas canvas = view == 2 ? beliefs().getCanvas() : view == 1 ? editor.getMap().getCanvas() : editor.getCanvas();
+				BufferedImage first = null;
+				for (double zoom : new double[] {1, 0.4, 2}) {
+					canvas.setZoom(zoom);
+					layOut(editor);
+					saveAsPicture();
+					BufferedImage picture = ImageIO.read(file);
+					assertTrue(file.delete());
+					if (first == null) {
+						first = picture;
+					}
+					assertArrayEquals("view " + view + ", zoom " + zoom, pixels(first), pixels(picture));
 				}
 			}
 			return null;
