@@ -34,7 +34,7 @@ Number	Request ID	Summary
 API CHANGES (source and binary)
 Number	Request ID	Summary
 1	2905		FileHistoryController gains getDocumentsDirectory(). A plug-in can list its examples in an examples.json beside the files (docs/developer/plugins.md). Additions only.
-2	627		New public class unbbayes.prs.id.BestPlan (BestPlan.of(net)). Additions only.
+2	627		New public class unbbayes.prs.id.BestPlan (BestPlan.of(net)). TreeVariable gains getVectorFinding(). Additions only.
 3	2908		UnBBayesModule gains hasUnsavedChanges(), false by default. A plug-in module that overrides it is asked about too on closing and quitting. Addition only.
 4	3047		BaseIO gains getFilesWritten(File, Graph), a default method: a format that writes more than the chosen file, or adds an extension to its name, says so by overriding it. Existing plug-ins need no change.
 5	3119		New public class unbbayes.io.xmlbif.PictureConverter, which the three XMLBIF readers share. Addition only.
