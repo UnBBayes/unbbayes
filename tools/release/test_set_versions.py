@@ -816,7 +816,7 @@ class ShippedNotesTest(unittest.TestCase):
     def test_main_reads_the_target_for_shipped_notes(self):
         # #3065: MEBN 1.23.1, published after release/mebn-learning-0.2.0 was cut, turned that branch red
         releases = ("release/4.51.0", "refs/heads/release/4.51.0", "refs/tags/v4.51.0",
-                    "release/mebn-learning-0.2.0", "refs/heads/release/mebn-learning-0.2.0", "refs/tags/learning-v1.16.0")
+                    "release/mebn-learning-0.2.0", "refs/heads/release/mebn-learning-0.2.0", "refs/tags/mebn-learning-v0.2.0")
         newer, older = "sbn-v0.2.1 unbbayes.prs.sbn.plugin-0.2.1-dist.zip\n", "v4.49.0 unbbayes.prs.sbn.plugin-0.1.4-dist.zip\n"
         for target in releases:
             code, out, err = self.run_main("0.2.0", newer, target)
@@ -834,6 +834,20 @@ class ShippedNotesTest(unittest.TestCase):
             code, out, err = self.run_main("0.2.0", newer, target)
             self.assertEqual((1, ""), (code, out), target)
             self.assertIn("no section for unbbayes.prs.sbn.plugin 0.2.1", err)
+
+    def test_a_products_release_is_asked_for_its_own_modules_only(self):
+        # #3279: release/mebn-1.23.2 was red for the notes of Learning 0.2.0, which it doesn't ship
+        shipped = "v4.49.0 unbbayes.prs.sbn.plugin-0.1.4-dist.zip\n"
+        for target in ("release/mebn-1.23.2", "refs/heads/release/mebn-1.23.2", "refs/tags/mebn-v1.23.2", "release/web-1.2.0",
+                       "refs/tags/mcp-v1.3.0"):
+            self.assertEqual((0, "", ""), self.run_main("0.2.2", shipped, target), target)
+        # main, a core release and the plug-ins release, whose module it is, still ask; so does a product without a list
+        for target in ("main", "refs/heads/main", "release/4.52.0", "refs/tags/v4.52.0", "release/plugins-4.51.0-p1",
+                       "refs/tags/plugins-v4.51.0-p1", "release/mebn-learning-0.2.0"):
+            code, _, err = self.run_main("0.2.2", shipped, target)
+            self.assertEqual(1, code, target)
+            self.assertIn("no section for unbbayes.prs.sbn.plugin 0.2.2 (current)", err, target)
+            self.assertIn("no section for unbbayes.prs.sbn.plugin 0.1.4", err, target)
 
     def run_main(self, version, assets, target):
         """``(exit code, stdout, stderr)`` of ``--check-shipped-notes --target``, with ``version`` in versions.txt."""

@@ -41,6 +41,8 @@ import javax.swing.UIManager;
 import javax.swing.event.ListSelectionEvent;
 import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.TableModel;
+import javax.swing.plaf.basic.BasicHTML;
+import javax.swing.text.View;
 
 import unbbayes.draw.CanvasPalette;
 
@@ -261,6 +263,55 @@ final class Ui {
 		JLabel l = label(Font.PLAIN, size, color);
 		l.setText("<html><body style='width:" + width + "px'>" + s + "</body></html>");
 		return l;
+	}
+
+	/** Text that wraps at whatever width its place has, and is as high as it then needs. The width it asks for is always small, so that a page can get narrower again. {@code html} is the inside of a page, with names {@link #escape}d. */
+	static JLabel flowing(String html, int style, float size, Color color) {
+		JLabel l = new JLabel() {
+			private static final long serialVersionUID = 1L;
+
+			@Override
+			public void setBounds(int x, int y, int width, int height) {
+				boolean other = width != getWidth();
+				super.setBounds(x, y, width, height);
+				if (other) { // the height depends on it, so the page is laid out once more
+					revalidate();
+				}
+			}
+
+			@Override
+			public Dimension getPreferredSize() {
+				View text = (View) getClientProperty(BasicHTML.propertyKey);
+				int width = getWidth() > 0 ? getWidth() : 200;
+				if (text == null) {
+					return new Dimension(200, super.getPreferredSize().height);
+				}
+				text.setSize(width, 0);
+				return new Dimension(200, (int) Math.ceil(text.getPreferredSpan(View.Y_AXIS)));
+			}
+
+			@Override
+			public Dimension getMinimumSize() {
+				return new Dimension(80, getPreferredSize().height);
+			}
+
+			@Override
+			public Dimension getMaximumSize() {
+				return new Dimension(Integer.MAX_VALUE, getPreferredSize().height);
+			}
+		};
+		l.setFont(font(style, size));
+		l.setForeground(color);
+		l.setVerticalAlignment(JLabel.TOP);
+		flow(l, html);
+		return l;
+	}
+
+	/** Changes a {@link #flowing} text. */
+	static void flow(JLabel flowing, String html) {
+		flowing.setText("<html><body>" + html + "</body></html>");
+		flowing.getAccessibleContext().setAccessibleName(html.replaceAll("<[^>]*>", "").replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"").replace("&amp;", "&"));
+		flowing.revalidate();
 	}
 
 	/** A name of the user's own (a file, a table) can hold what HTML reads as a tag. */

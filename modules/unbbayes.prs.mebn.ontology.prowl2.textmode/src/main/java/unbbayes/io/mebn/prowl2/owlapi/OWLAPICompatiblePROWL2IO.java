@@ -79,6 +79,7 @@ import org.semanticweb.owlapi.util.SimpleIRIMapper;
 import org.semanticweb.owlapi.vocab.OWL2Datatype;
 import org.semanticweb.owlapi.vocab.OWLRDFVocabulary;
 
+import unbbayes.io.LoadWarning;
 import unbbayes.io.NetIO;
 import unbbayes.io.StringPrintStreamBuilder;
 import unbbayes.io.exception.LoadException;
@@ -245,6 +246,9 @@ public class OWLAPICompatiblePROWL2IO
 	private ResourceBundle resource;
 
 	private INonPROWLClassExtractor nonPROWLClassExtractor;
+
+	/** What the last call of {@link #loadMebn(File)} left out or read in another way (#3333). */
+	private ReadingWarnings readingWarnings = new ReadingWarnings();
 
 	private OWLOntology lastOWLOntology;
 
@@ -481,6 +485,8 @@ public class OWLAPICompatiblePROWL2IO
 			return;
 		}
 
+		this.readingWarnings = new ReadingWarnings();
+
 		if (ontology.getOntologyID() == null
 				|| !ontology.getOntologyID().getOntologyIRI().isPresent()) {
 			throw new IllegalArgumentException("Unable to extract ontology IRI: " + ontology);
@@ -600,6 +606,8 @@ public class OWLAPICompatiblePROWL2IO
 			// make sure OVs in arguments are pointing to OVs in correct MFrag
 			this.fixOrdinaryVariablesInArguments(mebn);
 			
+			this.warnAboutDecisionNodes(ontology);
+
 			// sort the arguments of resident nodes if flag is set
 			if (isForceDeterministicArgumentOrder()) {
 				sortResidentNodeArguments(mebn);
@@ -1359,6 +1367,33 @@ public class OWLAPICompatiblePROWL2IO
 		return ret;
 	}
 
+	/** @see unbbayes.io.BaseIO#getLoadWarnings() */
+	@Override
+	public List<LoadWarning> getLoadWarnings() {
+		return this.readingWarnings.getAll();
+	}
+
+	/** Says which decision and utility nodes this reader has read as ordinary nodes (#3333). */
+	private void warnAboutDecisionNodes(OWLOntology ontology) {
+		Set<String> names = new java.util.TreeSet<>();
+		for (String uri : IPROWL2ModelUser.DECISION_NAMESPACEURIS) {
+			for (String className : IPROWL2ModelUser.DECISION_NODE_CLASSES) {
+				IRI iri = IRI.create(uri + "#" + className);
+				if (!ontology.containsClassInSignature(iri, Imports.INCLUDED)) {
+					continue;
+				}
+				this.getOWLIndividuals(ontology.getOWLOntologyManager().getOWLDataFactory().getOWLClass(iri), ontology)
+						.filter(OWLIndividual::isNamed)
+						.map(individual -> this.getMapLoadedNodes().get(this.extractName(individual.asOWLNamedIndividual())))
+						.filter(node -> node != null && node.getClass() == ResidentNode.class)
+						.forEach(node -> names.add(((ResidentNode) node).getName()));
+			}
+		}
+		if (!names.isEmpty()) {
+			this.readingWarnings.add(ReadingWarnings.DECISION_NODES, String.join(", ", names));
+		}
+	}
+
 	/*
 	 * (non-Javadoc)
 	 * 
@@ -1399,6 +1434,8 @@ public class OWLAPICompatiblePROWL2IO
 		mapObjectEntityLabels.put(mebn.getObjectEntityContainer().getRootObjectEntity().getName(),
 				mebn.getObjectEntityContainer().getRootObjectEntity());
 
+		int putBack = 0; // how many classes in a row were put back at the end of the list
+
 		// iterate on subclasses of object entities
 		while (!subClassesOfObjectEntities.isEmpty()) {
 			OWLClassExpression owlClassExpression = subClassesOfObjectEntities.remove(0); // retrieve 1st element and
@@ -1420,6 +1457,7 @@ public class OWLAPICompatiblePROWL2IO
 
 				// try to handle parent of current object entity
 				Collection<ObjectEntity> parentObjectEntities = new ArrayList<>();
+				List<String> missing = new ArrayList<>(); // parents that will never be loaded
 
 				// get parent (direct ancestor) of this object property
 				Set<OWLClassExpression> ancestors = this.getOWLSuperclasses(owlClassExpression, ontology, true); // true
@@ -1439,7 +1477,11 @@ public class OWLAPICompatiblePROWL2IO
 						String superEntityName = this.extractName(ancestor.asOWLClass()); // extract name
 						ObjectEntity parentObjEntity = mebn.getObjectEntityContainer()
 								.getObjectEntityByName(superEntityName);
-						if (parentObjEntity == null) {
+						if (parentObjEntity == null && (!subClassesOfObjectEntities.contains(ancestor)
+								|| putBack > subClassesOfObjectEntities.size())) {
+							// It never will be loaded: it is no longer in the list, or a whole pass loaded nothing (#3333)
+							missing.add(superEntityName);
+						} else if (parentObjEntity == null) {
 							// parent was not loaded yet. Postpone treatment of current entity (i.e., Load
 							// it later, after parent)
 							Debug.println(getClass(), objectEntityName + " has superclass " + superEntityName
@@ -1457,11 +1499,17 @@ public class OWLAPICompatiblePROWL2IO
 						// go to next iteration. Current entity was moved to end of collection being
 						// iterated,
 						// so it will be revisited eventually when all parents are resolved
+						putBack++;
 						continue;
 					}
 				}
+				putBack = 0;
+				for (String superEntityName : missing) {
+					this.readingWarnings.add(ReadingWarnings.NO_PARENT, objectEntityName, superEntityName);
+				}
 
-				if (!mebn.getNamesUsed().contains(objectEntityName)) {
+				// the name of an MFrag or of the model is no obstacle: the MEBN window allows it, and the file keeps them apart (#3333)
+				if (mebn.getObjectEntityContainer().getObjectEntityByName(objectEntityName) == null) {
 					// extract the container of object entities
 					ObjectEntityContainer container = mebn.getObjectEntityContainer();
 
@@ -1636,6 +1684,10 @@ public class OWLAPICompatiblePROWL2IO
 
 			mebnEntity = mebn.getObjectEntityContainer()
 					.getObjectEntityByName(this.extractName((OWLEntity) subclassExpression));
+
+			if (mebnEntity == null) {
+				continue; // loadObjectEntity left this class out, and said so (#3333)
+			}
 
 			// handle entities closer to root later
 			boolean isAllChildrenHandled = true; // if all children were already handled, then handle this entity.

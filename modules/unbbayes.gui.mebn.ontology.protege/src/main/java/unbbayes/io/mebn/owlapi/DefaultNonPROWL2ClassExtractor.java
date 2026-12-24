@@ -26,6 +26,7 @@ public class DefaultNonPROWL2ClassExtractor extends DefaultNonPROWLClassExtracto
 		// change the namespace of the scheme file to point to correct PR-OWL 2 URI
 		HashSet<String> prowlOntologyNamespaceURIs = new HashSet<String>();
 		prowlOntologyNamespaceURIs.add(IPROWL2ModelUser.PROWL2_NAMESPACEURI);
+		prowlOntologyNamespaceURIs.addAll(IPROWL2ModelUser.DECISION_NAMESPACEURIS);
 		setPROWLOntologyNamespaceURIs(prowlOntologyNamespaceURIs);
 	}
 	

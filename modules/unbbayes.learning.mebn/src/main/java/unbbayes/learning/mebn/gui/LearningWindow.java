@@ -11,6 +11,7 @@ import java.awt.event.ActionListener;
 import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
 import java.io.File;
+import java.io.IOException;
 import java.text.MessageFormat;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -27,6 +28,7 @@ import javax.swing.JPanel;
 import javax.swing.KeyStroke;
 import javax.swing.SwingUtilities;
 
+import org.json.JSONException;
 import org.json.JSONObject;
 
 /**
@@ -50,6 +52,11 @@ public final class LearningWindow extends JPanel {
 	/** What starts, stops and starts the open run again, or null when it can't be. */
 	private LearnRun run;
 	private LearnPage learning;
+	/** What the open run's Quality page says, or null when it isn't open or its report can't be read. */
+	private QualityWords quality;
+	private QualityPage.Open qualityOpen = new QualityPage.Open();
+	/** Asks where to save the report. */
+	QualitySaver saver = QualitySaver.FILES;
 	private JPanel foot;
 	private JLabel status;
 	/** How the open run was when the window last looked. */
@@ -360,6 +367,8 @@ public final class LearningWindow extends JPanel {
 		this.folder = folder;
 		this.run = run;
 		learning = null;
+		quality = null;
+		qualityOpen = new QualityPage.Open();
 		boolean focused = Ui.focusedIn(this) != null;
 		build(model.firstToShow());
 		setTitle(MessageFormat.format(words.getString("windowTitleOf"), model.getSource()));
@@ -488,7 +497,8 @@ public final class LearningWindow extends JPanel {
 						showStart();
 					}
 				}, open);
-		page.add(learning != null ? learning : step == dataStep() ? dataPage() : Ui.pad(stepPage(), 16, 18, 14, 18));
+		quality = null;
+		page.add(learning != null ? learning : step == dataStep() ? dataPage() : isQuality() && folder != null ? qualityPage() : Ui.pad(stepPage(), 16, 18, 14, 18));
 		foot = footer();
 		page.add(foot, BorderLayout.SOUTH);
 		add(page);
@@ -551,7 +561,7 @@ public final class LearningWindow extends JPanel {
 		return keys != null ? keys : data;
 	}
 
-	/** The page of a step that isn't built yet; they come with #3019 to #3024. {@link LearnPage} is the one that learns. */
+	/** The page of a step that isn't built yet; they come with #3019 to #3024. {@link LearnPage} is the one that learns, and {@link QualityPage} the first result. */
 	private JPanel stepPage() {
 		JPanel p = Ui.panel(new BorderLayout(0, 12));
 		p.add(Ui.column(Ui.text(words.getString(step.titleKey()), Font.BOLD, Ui.TITLE, Ui.palette().text()), Ui.gap(3),
@@ -583,6 +593,86 @@ public final class LearningWindow extends JPanel {
 		return foot(Ui.row(8, status, Ui.push(), cancel, main));
 	}
 
+	private boolean isQuality() {
+		return step.getId().equals("own.quality");
+	}
+
+	/** The page that says how well the model predicts (#3021), or why its report can't be read. */
+	private JPanel qualityPage() {
+		try {
+			quality = new QualityWords(words, Locale.getDefault(), HeldOutResults.read(folder.report()));
+			return new QualityPage(quality, qualityOpen);
+		} catch (IOException e) {
+			return unreadable(folder.report() + ": " + e.getMessage());
+		} catch (JSONException e) {
+			return unreadable(say("unreadable.other") + " " + folder.report() + ": " + e.getMessage());
+		}
+	}
+
+	private JPanel unreadable(String why) {
+		JPanel p = Ui.panel(new BorderLayout());
+		JPanel card = Ui.card(true, Ui.flowing(QualityWords.html(say("unreadable", why)), Font.PLAIN, Ui.BODY, Ui.palette().text()));
+		card.setName("qualityUnreadable");
+		p.add(card, BorderLayout.NORTH);
+		return Ui.pad(p, 16, 18, 14, 18);
+	}
+
+	private String say(String key, Object... values) {
+		return QualityWords.say(words, Locale.getDefault(), key, values);
+	}
+
+	/** Under the Quality page: how it was tested, the export, and where to go next. After a result with nothing better, that is back to Columns. */
+	private JPanel qualityFooter(final List<Step> steps, final int at) {
+		status.setText(quality.status());
+		if (quality.isUsedAgain()) {
+			status.setForeground(Ui.palette().warning());
+		}
+		JButton export = Ui.button(say("export")), review = quality.isNothingBetter() ? Ui.button(say("review")) : Ui.primary(say("review"));
+		export.setName("export");
+		export.addActionListener(new ActionListener() {
+			public void actionPerformed(ActionEvent e) {
+				export();
+			}
+		});
+		review.addActionListener(new ActionListener() {
+			public void actionPerformed(ActionEvent e) {
+				model.finish(step);
+				show(steps.get(at + 1));
+			}
+		});
+		if (!quality.isNothingBetter()) {
+			main = review;
+			main.setName("main");
+			return foot(Ui.row(8, status, Ui.push(), export, review));
+		}
+		review.setName("review");
+		main = Ui.primary(MessageFormat.format(words.getString("backTo"), words.getString(steps.get(1).titleKey())));
+		main.setName("main");
+		main.addActionListener(new ActionListener() {
+			public void actionPerformed(ActionEvent e) {
+				show(steps.get(1));
+			}
+		});
+		return foot(Ui.row(8, status, Ui.push(), export, review, main));
+	}
+
+	private void export() {
+		File proposed = new File(folder.getDir(), say("export.name", model.getSource()).replaceAll("[\\\\/:*?\"<>|]", "-") + ".html");
+		File file = saver.ask(this, words, proposed);
+		if (file == null) {
+			return;
+		}
+		try {
+			QualityExport.write(quality, model.getSource(), Locale.getDefault(), file);
+			status.setForeground(Ui.palette().mutedText());
+			status.setText(say("export.saved", file.getPath()));
+		} catch (IOException e) {
+			status.setForeground(Ui.palette().warning());
+			status.setText(say("export.failed", file.getPath(), e.toString()));
+		}
+		status.setToolTipText(status.getText());
+	}
+
 	private JPanel footer() {
 		final List<Step> steps = model.getPath().steps();
 		final int at = steps.indexOf(step);
@@ -594,6 +684,9 @@ public final class LearningWindow extends JPanel {
 				return keysFooter();
 			}
 			status.setText(data.status());
+		}
+		if (quality != null) {
+			return qualityFooter(steps, at);
 		}
 		if (step == model.getPath().learnStep() && model.getRun() == StepState.RUNNING) {
 			status.setText(doing());

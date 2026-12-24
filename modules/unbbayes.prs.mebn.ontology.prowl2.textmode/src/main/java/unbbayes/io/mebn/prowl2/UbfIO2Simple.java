@@ -21,10 +21,14 @@ import java.util.ResourceBundle;
 import org.apache.log4j.Logger;
 import org.semanticweb.owlapi.model.IRI;
 
+import unbbayes.io.LoadWarning;
+import unbbayes.io.exception.LoadException;
 import unbbayes.io.mebn.MebnIO;
 import unbbayes.io.mebn.UbfIO;
 import unbbayes.io.mebn.exceptions.IOMebnException;
 import unbbayes.io.mebn.prowl2.owlapi.OWLAPICompatiblePROWL2IO;
+import unbbayes.io.mebn.prowl2.owlapi.ReadingWarnings;
+import unbbayes.prs.Graph;
 import unbbayes.prs.Node;
 import unbbayes.prs.mebn.ContextNode;
 import unbbayes.prs.mebn.InputNode;
@@ -44,6 +48,9 @@ import unbbayes.util.Debug;
  * @author Shou Matsumoto
  */
 public class UbfIO2Simple extends UbfIO {
+
+	/** Whether the last file was read with {@link #getProwlIO()}. */
+	private boolean isOwlRead;
 
 	// opening a file is the first use of Protege 3: install the filter before SystemUtilities' initializer (#2179)
 	static {
@@ -139,10 +146,25 @@ public class UbfIO2Simple extends UbfIO {
 		return super.getSupportedFileExtensions(isLoadOnly);
 	}
 
+	/** Opens the file, and shows what the reader left out or read in another way when the main window is open (#3333). */
+	@Override
+	public Graph load(File input) throws LoadException, IOException {
+		Graph graph = super.load(input);
+		ReadingWarnings.show(input, this.getLoadWarnings());
+		return graph;
+	}
+
+	/** @return what the reader of the .owl file has to say; a file of an older version, which it doesn't read, has nothing */
+	@Override
+	public List<LoadWarning> getLoadWarnings() {
+		return this.isOwlRead ? this.getProwlIO().getLoadWarnings() : Collections.<LoadWarning>emptyList();
+	}
+
 	/* (non-Javadoc)
 	 * @see unbbayes.io.mebn.UbfIO#loadMebn(java.io.File)
 	 */
 	public MultiEntityBayesianNetwork loadMebn(File file) throws IOException, IOMebnException {
+		this.isOwlRead = true;
 		
 		// delegate to PR-OWL I/O if file extension is .owl instead of .ubf
 		if (file.getName().toLowerCase().endsWith("."+this.getProwlFileExtension().toLowerCase())) {
@@ -185,6 +207,7 @@ public class UbfIO2Simple extends UbfIO {
 		if (this.ubfVersion > version) {
 			reader.close();
 			// use old loader
+			this.isOwlRead = false;
 			return super.loadMebn(file);
 		}
 		
