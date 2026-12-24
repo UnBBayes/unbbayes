@@ -67,7 +67,12 @@ it discards changes or replaces a file.
 - In an influence diagram, evidence that rules out an option of a decision can give wrong expected utilities and a
   wrong best option ([#3490](https://github.com/UnBBayes/unbbayes/issues/3490),
   [#3520](https://github.com/UnBBayes/unbbayes/issues/3520)).
-- TO CONFIRM: the limit on diagrams with several decisions; its text comes on #3531.
+- Influence diagrams with two or more decisions can still show wrong expected utilities, also without evidence
+  ([#3531](https://github.com/UnBBayes/unbbayes/issues/3531),
+  [#3528](https://github.com/UnBBayes/unbbayes/issues/3528)). To choose an option, read `bestPlan` in the answer of
+  `expected_utilities`. A utility that has no link to any decision is left out of the numbers, in the window and in
+  `bestPlan`, also with only one decision. The best option stays the same. For very large diagrams, `bestPlan`
+  gives no numbers.
 - **Very improbable evidence.** An influence diagram may give no answer for findings that are very improbable
   together. A message says so ([#2923](https://github.com/UnBBayes/unbbayes/issues/2923)).
 - The LPE and MarkovEngine plug-ins show no message when the findings can't all be true

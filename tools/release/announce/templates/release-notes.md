@@ -46,7 +46,7 @@ TO CONFIRM ON THE FINAL BUILD: The 26 plug-in ZIPs below were installed together
 - **New probabilities on several nodes.** With new probabilities on several nodes that depend on each other, a node can end far from the numbers you typed (#3494).
 - **Decisions that aren't made yet.** When evidence rules out an option of such a decision, the probabilities of the other nodes may not add up to 100% (#3488, #3490).
 - In an influence diagram, evidence that rules out an option of a decision can give wrong expected utilities and a wrong best option (#3490, #3520).
-- TO CONFIRM: the limit on diagrams with several decisions; its text comes on #3531.
+- Influence diagrams with two or more decisions can still show wrong expected utilities, also without evidence (#3531, #3528). To choose an option, read `bestPlan` in the answer of `expected_utilities`. A utility that has no link to any decision is left out of the numbers, in the window and in `bestPlan`, also with only one decision. The best option stays the same. For very large diagrams, `bestPlan` gives no numbers.
 - **Very improbable evidence.** An influence diagram may give no answer for findings that are very improbable together. A message says so (#2923).
 - The LPE and MarkovEngine plug-ins show no message when the findings can't all be true (#2923).
 - The MEBN window still shows 0 for every state, with no message, when the findings can't all be true (#3185).
