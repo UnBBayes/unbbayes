@@ -348,6 +348,11 @@ e sem ela a comparação é sempre falsa.
 
 Clique em **OK** e depois em **Fechar** (*Exit*). **Compilar** não muda o modelo; só **Salvar** (*Save*) muda.
 
+**Feche a janela do modelo** quando terminar. Se você mudou o modelo, por exemplo com **Salvar** na janela da tabela, o
+UnBBayes pergunta se deve salvar o arquivo dele, com a [mesma pergunta de uma rede](primeira-rede.md). Evidências e consultas
+não são mudanças, porque o arquivo do modelo não as guarda. Isso precisa do MEBN 1.24.0 e do UnBBayes 4.52.0 ou posteriores;
+as versões anteriores fecham sem perguntar.
+
 ## Problemas conhecidos
 
 - [#666](https://github.com/UnBBayes/unbbayes/issues/666): Opções para MEBN lista os algoritmos de SSBN numa

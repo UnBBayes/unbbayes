@@ -337,6 +337,11 @@ without it the comparison is always false.
 
 Click **OK**, then **Exit**. **Compile** does not change the model; only **Save** does.
 
+**Close the model's window** when you are done. If you changed the model, for example with **Save** in the table's window,
+UnBBayes asks whether to save its file, with the [same question as for a network](../get-started/first-network.md). Evidence
+and queries aren't changes, because the model's file doesn't have them. This needs MEBN 1.24.0 and UnBBayes 4.52.0 or later;
+older versions close without asking.
+
 !!! quote "Cite the MEBN and PR-OWL work"
     For work that uses MEBN or PR-OWL in UnBBayes, cite the 2010 chapter:
 
