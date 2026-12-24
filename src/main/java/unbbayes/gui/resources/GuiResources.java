@@ -739,6 +739,9 @@ public class GuiResources extends ListResourceBundle {
 		{"statusLineWarnings", "{0,choice,1#1 warning|1<{0} warnings}"},
 		{"statusLineWarningsToolTip", "Show the warnings"},
 
+		// the tabs of the new windows (#2981)
+		{"textTabsMore", "More tabs"},
+
 		// the bounds display under the evidence tree (#2589): interval answers from the tables' ranges
 		{"boundsTitle", "Bounds from the tables' ranges"},
 		{"boundsToolTip", "The lowest and highest probability of each state over every choice of numbers inside the ranges saved with this network"},

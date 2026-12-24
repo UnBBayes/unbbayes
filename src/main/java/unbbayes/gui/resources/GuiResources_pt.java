@@ -741,6 +741,9 @@ public class GuiResources_pt extends ListResourceBundle {
 		{"statusLineWarnings", "{0,choice,1#1 aviso|1<{0} avisos}"},
 		{"statusLineWarningsToolTip", "Mostrar os avisos"},
 
+		// the tabs of the new windows (#2981)
+		{"textTabsMore", "Mais abas"},
+
 		// o painel de limites sob a árvore de evidências (#2589): respostas em intervalo a partir dos intervalos das tabelas
 		{"boundsTitle", "Limites pelos intervalos das tabelas"},
 		{"boundsToolTip", "A menor e a maior probabilidade de cada estado, sobre todas as escolhas de números dentro dos intervalos salvos com esta rede"},
