@@ -21,7 +21,6 @@ import java.io.IOException;
 import java.util.EventObject;
 import java.util.ResourceBundle;
 import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 import javax.swing.Icon;
 import javax.swing.JButton;
@@ -44,6 +43,7 @@ import unbbayes.gui.NetworkWindow;
 import unbbayes.gui.mebn.auxiliary.ButtonLabel;
 import unbbayes.gui.mebn.auxiliary.FocusListenerTextField;
 import unbbayes.gui.mebn.auxiliary.MebnToolkit;
+import unbbayes.gui.mebn.auxiliary.NameRule;
 import unbbayes.gui.mebn.extension.editor.IMEBNEditionPanelBuilder;
 import unbbayes.gui.mebn.extension.editor.IMEBNEditionPanelPluginManager;
 import unbbayes.gui.mebn.extension.editor.MEBNEditionPanelPluginManager;
@@ -506,7 +506,7 @@ public class MEBNNetworkWindow extends NetworkWindow {
       				if ((e.getKeyCode() == KeyEvent.VK_ENTER) && (getPluginNodeNameTextField().getText().length()>0)) {
       					try {
       						String name = getPluginNodeNameTextField().getText(0,getPluginNodeNameTextField().getText().length());
-      						Matcher matcher = Pattern.compile("[a-zA-Z_0-9]*").matcher(name);
+      						Matcher matcher = NameRule.PATTERN.matcher(name);
       						if (matcher.matches()) {
       							// update name
       							nodeAux.setName(name);
@@ -526,10 +526,7 @@ public class MEBNNetworkWindow extends NetworkWindow {
       							getPluginNodeNameTextField().setBackground(MebnToolkit.getColorTextFieldError());
 //      							getPluginNodeNameTextField().setForeground(Color.WHITE);
       							getPluginNodeNameTextField().selectAll();
-      							JOptionPane.showMessageDialog(MEBNNetworkWindow.this,
-      									resource.getString("nameError"),
-      									resource.getString("nameException"),
-      									JOptionPane.ERROR_MESSAGE);
+      							NameRule.showError(MEBNNetworkWindow.this, name, resource);
       						}
       					}
       					catch (javax.swing.text.BadLocationException ble) {
@@ -547,7 +544,7 @@ public class MEBNNetworkWindow extends NetworkWindow {
       			public void keyReleased(KeyEvent e){
       				try{
       						String name = getPluginNodeNameTextField().getText(0,getPluginNodeNameTextField().getText().length());
-      						Matcher matcher = Pattern.compile("[a-zA-Z_0-9]*").matcher(name);
+      						Matcher matcher = NameRule.PATTERN.matcher(name);
     						if (!matcher.matches()) {
     							getPluginNodeNameTextField().setBackground(MebnToolkit.getColorTextFieldError());
 //    							getPluginNodeNameTextField().setForeground(Color.WHITE);

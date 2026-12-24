@@ -52,6 +52,7 @@ import unbbayes.gui.mebn.MTheoryTree.FilteredTreeModel;
 import unbbayes.gui.mebn.auxiliary.ButtonLabel;
 import unbbayes.gui.mebn.auxiliary.FocusListenerTextField;
 import unbbayes.gui.mebn.auxiliary.MebnToolkit;
+import unbbayes.gui.mebn.auxiliary.NameRule;
 import unbbayes.gui.mebn.extension.editor.IMEBNEditionPanelBuilder;
 import unbbayes.gui.mebn.finding.EntityFindingEditionPane;
 import unbbayes.gui.mebn.finding.RandomVariableFindingEdtitionPane;
@@ -195,7 +196,7 @@ public class MEBNEditionPane extends JPanel {
     private boolean isTableEditionPaneShow = false; 
 
     /* Matcher used for verify if a text is a name valid*/
-    private final Pattern wordPattern = Pattern.compile("[a-zA-Z_0-9]*");
+    private final Pattern wordPattern = NameRule.PATTERN;
     private Matcher matcher;
 
     /* Icon Controller */
@@ -1518,10 +1519,7 @@ public class MEBNEditionPane extends JPanel {
   	  							txtNameMTheory.setBackground(MebnToolkit.getColorTextFieldError());
   	  							txtNameMTheory.setForeground(Color.WHITE);
   	  							txtNameMTheory.selectAll();
-  	  							JOptionPane.showMessageDialog(netWindow,
-  	  									resource.getString("nameError"),
-  	  									resource.getString("nameException"),
-  	  									JOptionPane.ERROR_MESSAGE);
+  	  							NameRule.showError(netWindow, name, resource);
   	  						}
   	  					}
   	  					catch (javax.swing.text.BadLocationException ble) {
@@ -1610,10 +1608,7 @@ public class MEBNEditionPane extends JPanel {
       							txtNameMFrag.setBackground(MebnToolkit.getColorTextFieldError());
       							txtNameMFrag.setForeground(Color.WHITE);
       							txtNameMFrag.selectAll();
-      							JOptionPane.showMessageDialog(netWindow,
-      									resource.getString("nameError"),
-      									resource.getString("nameException"),
-      									JOptionPane.ERROR_MESSAGE);
+      							NameRule.showError(netWindow, name, resource);
       						}
       					}
       					catch (javax.swing.text.BadLocationException ble) {
@@ -1794,10 +1789,7 @@ public class MEBNEditionPane extends JPanel {
     							txtNameResident.setBackground(MebnToolkit.getColorTextFieldError());
     						    txtNameResident.setForeground(Color.WHITE);
       							txtNameResident.selectAll();
-      							JOptionPane.showMessageDialog(netWindow,
-      									resource.getString("nameError"),
-      									resource.getString("nameException"),
-      									JOptionPane.ERROR_MESSAGE);
+      							NameRule.showError(netWindow, name, resource);
       						}
       					}
       					catch (javax.swing.text.BadLocationException ble) {
