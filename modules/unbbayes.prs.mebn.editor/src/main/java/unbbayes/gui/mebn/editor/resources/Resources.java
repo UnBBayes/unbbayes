@@ -251,7 +251,7 @@ public class Resources extends ListResourceBundle {
 			{"stateRemoveQuestion", "Remove the state {0} from {1}?"},
 			{"stateInTable", "The table of {0}, in {1}, uses it."},
 			{"stateInCondition", "The condition {0}, in {1}, uses it."},
-			{"stateRepair", "They stay as they are, so correct them afterwards."},
+			{"stateRepair", "Tables and conditions stay as they are: correct them afterwards."},
 			{"andMore", "And {0} more."},
 			{"observationsGoOne", "1 observation goes with it."},
 			{"observationsGoMany", "{0} observations go with it."},
