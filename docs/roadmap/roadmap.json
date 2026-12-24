@@ -45,12 +45,6 @@
   ],
   "releases": [
     {
-      "id": "core-evidence-patch",
-      "project": "core",
-      "name": "Core 4.51.1 · Right numbers from contradicting evidence",
-      "column": "Now"
-    },
-    {
       "id": "learning-1.18.0",
       "project": "learning",
       "name": "Learning 1.18.0 · The new learning API, as a preview",
@@ -97,27 +91,15 @@
       "column": "Now"
     },
     {
-      "id": "mebn-1.23.3",
+      "id": "mebn-1.25.0",
       "project": "mebn",
-      "name": "MEBN 1.23.3 · Right answers over time steps",
-      "column": "Now"
-    },
-    {
-      "id": "mebn-1.24.0",
-      "project": "mebn",
-      "name": "MEBN 1.24.0 · Table scale and counting",
+      "name": "MEBN 1.25.0 · The new table language",
       "column": "Now"
     },
     {
       "id": "mebn-2.0.0",
       "project": "mebn",
       "name": "MEBN 2.0 · The new MEBN editor",
-      "column": "Now"
-    },
-    {
-      "id": "plugins-p4",
-      "project": "plugins",
-      "name": "Plug-ins p4 · Files open without needless questions",
       "column": "Now"
     },
     {
@@ -137,19 +119,19 @@
       "id": "plugins-p5",
       "project": "plugins",
       "name": "Plug-ins p5 · PR-OWL 2 keeps your models",
-      "column": "Next"
+      "column": "Now"
     },
     {
-      "id": "mebn-1.25.0",
-      "project": "mebn",
-      "name": "MEBN 1.25.0 · The new table language",
-      "column": "Next"
+      "id": "core-bounded-bins",
+      "project": "core",
+      "name": "Core 4.53.0 · Numeric nodes",
+      "column": "Now"
     },
     {
       "id": "mebn-1.26.0",
       "project": "mebn",
       "name": "MEBN 1.26.0 · Numeric nodes",
-      "column": "Later"
+      "column": "Next"
     },
     {
       "id": "mebn-1.27.0",
@@ -158,28 +140,16 @@
       "column": "Later"
     },
     {
-      "id": "core-open-example",
-      "project": "core",
-      "name": "Core 4.52.0 · Open Example, for the desktop app",
-      "column": "Next"
-    },
-    {
-      "id": "core-bounded-bins",
-      "project": "core",
-      "name": "Core 4.53.0 · Numeric nodes",
-      "column": "Later"
-    },
-    {
       "id": "core-5.0",
       "project": "core",
       "name": "Core 5.0 · New design and Java 21",
-      "column": "Later"
+      "column": "Next"
     },
     {
       "id": "plugins-core-5",
       "project": "plugins",
       "name": "Plug-ins for Core 5.0 · Every plug-in, made for 5.0",
-      "column": "Later"
+      "column": "Next"
     },
     {
       "id": "core-5.1",
@@ -219,16 +189,10 @@
       "tracking": 1160
     },
     {
-      "id": "docs-4.51.0.1",
-      "project": "docs-infra",
-      "name": "Docs 4.51.0.1 · Which code to clone for the MEBN Learning tutorials",
-      "column": "Next"
-    },
-    {
       "id": "plugin-manager",
       "project": "docs-infra",
       "name": "Desktop 2 · Plug-in manager",
-      "column": "Later"
+      "column": "Next"
     },
     {
       "id": "desktop-editions",
@@ -283,6 +247,48 @@
       "project": "mebn-learning",
       "name": "MEBN Learning 0.10.0 · Agents and the web",
       "column": "Later"
+    },
+    {
+      "id": "mebn-1.24.0",
+      "project": "mebn",
+      "name": "MEBN 1.24.0 · Table scale and counting",
+      "column": "Shipped",
+      "shipped": "December 2026"
+    },
+    {
+      "id": "core-open-example",
+      "project": "core",
+      "name": "Core 4.52.0 · Open Example, for the desktop app",
+      "column": "Shipped",
+      "shipped": "December 2026"
+    },
+    {
+      "id": "core-evidence-patch",
+      "project": "core",
+      "name": "Core 4.51.1 · Right numbers from contradicting evidence",
+      "column": "Shipped",
+      "shipped": "December 2026"
+    },
+    {
+      "id": "plugins-p4",
+      "project": "plugins",
+      "name": "Plug-ins p4 · Files open without needless questions",
+      "column": "Shipped",
+      "shipped": "December 2026"
+    },
+    {
+      "id": "docs-4.51.0.1",
+      "project": "docs-infra",
+      "name": "Docs 4.51.0.1 · Which code to clone for the MEBN Learning tutorials",
+      "column": "Shipped",
+      "shipped": "December 2026"
+    },
+    {
+      "id": "mebn-1.23.3",
+      "project": "mebn",
+      "name": "MEBN 1.23.3 · Right answers over time steps",
+      "column": "Shipped",
+      "shipped": "December 2026"
     },
     {
       "id": "mcp-1.3.0",

@@ -150,6 +150,15 @@ public class ImpossibleOptionGuiTest {
 		window.getController().removeEvidence(drug);
 		assertEquals(java.util.Arrays.asList(yes, no, later), rows(tree, drug));
 
+		// an option that the user rules out (#3675): the others stay open
+		window.getController().removeEvidence(reaction);
+		drug.addFinding(0, true);
+		window.getController().propagate();
+		String ruledOut = row("yes", impossible, text("optionImpossibleTooltip", "Drug", "yes"));
+		assertEquals(java.util.Arrays.asList(ruledOut, row("no", "-30", "no: -30"), row("later", "-30", "later: -30")), rows(tree, drug));
+		assertEquals(text("optionImpossibleTooltip", "Drug", "yes"), window.getStatus().getText());
+		assertEquals(.75, reaction.getMarginalAt(2), 1e-6);
+
 		// compiling again starts without findings
 		assertTrue(window.getController().compileNetwork());
 		window.changeToPNCompilationPane();

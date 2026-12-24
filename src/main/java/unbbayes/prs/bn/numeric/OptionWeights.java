@@ -93,14 +93,13 @@ public final class OptionWeights {
 	static Map<DecisionNode, Set<Integer>> impossible(Network network, Map<Node, double[]> logTables) {
 		Map<DecisionNode, Set<Integer>> result = new LinkedHashMap<DecisionNode, Set<Integer>>();
 		OptionWeights weights = new OptionWeights(network, logTables);
-		if (!weights.canRuleOut()) {
-			return result; // most networks end here, without computing anything
-		}
+		boolean canRuleOut = weights.canRuleOut(); // most networks don't, and then nothing is computed
 		for (Node node : network.getNodes()) {
-			if (node instanceof DecisionNode && !((DecisionNode) node).hasEvidence() && hasFindingAfter(node)) {
+			if (node instanceof DecisionNode && !isFixed(node) && (((DecisionNode) node).hasEvidence() || hasFindingAfter(node))) {
 				Set<Integer> options = new TreeSet<Integer>();
 				for (int option = 0; option < node.getStatesSize(); option++) {
-					if (weights.isRuledOut(Collections.singletonMap((DecisionNode) node, option))) {
+					if (!((DecisionNode) node).isOpen(option) // by the evidence on the decision itself (#3675)
+							|| canRuleOut && weights.isRuledOut(Collections.singletonMap((DecisionNode) node, option))) {
 						options.add(option);
 					}
 				}
@@ -140,7 +139,7 @@ public final class OptionWeights {
 	 *         isn't 0, and for a network with nodes of another kind
 	 */
 	public boolean isImpossible(Map<DecisionNode, Integer> choices) {
-		return canRuleOut() && isRuledOut(choices);
+		return choices.entrySet().stream().anyMatch(choice -> !choice.getKey().isOpen(choice.getValue())) || canRuleOut() && isRuledOut(choices);
 	}
 
 	/** Cheap, and enough for most networks: without a finding that is impossible in some row, everything is possible. */
@@ -203,6 +202,9 @@ public final class OptionWeights {
 	}
 
 	private static boolean isFixed(Node node) {
+		if (node instanceof DecisionNode) {
+			return ((DecisionNode) node).isMade();
+		}
 		TreeVariable variable = (TreeVariable) node;
 		return variable.hasEvidence() && !variable.hasLikelihood() && variable.getVectorFinding() == null && !variable.isNegativeFinding();
 	}
@@ -348,7 +350,7 @@ public final class OptionWeights {
 			if (open.contains(node)) {
 				twin.addFinding(state[nodes.indexOf(node)]);
 			} else if (isFixed(node) && (withFindings || node instanceof DecisionNode)) {
-				twin.addFinding(((TreeVariable) node).getEvidence());
+				twin.addFinding(node instanceof DecisionNode ? ((DecisionNode) node).getChoice() : ((TreeVariable) node).getEvidence());
 			} else if (finding != null && withFindings) {
 				float[] vector = new float[finding.length];
 				for (int i = 0; i < vector.length; i++) {

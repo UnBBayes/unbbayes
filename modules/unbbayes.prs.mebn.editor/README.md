@@ -21,7 +21,10 @@ The new editor for MEBN models, built piece by piece (#2206). The design is in
 | `LoadDialog` | The question which values win when a file has others than the model, and the list of what wasn't loaded |
 | `MapView`, `MapCanvas` | The *Map*: its buttons and zoom, and the cards and arrows on its canvas |
 | `MTheoryMap`, `MapLayout` | Which MFrag uses nodes of which other one, and where the cards and arrows go; both without a window |
-| `ClassicViews` | The classic table windows, on the same model, until the new ones are built |
+| `TableDock`, `TablePanel` | The probability table under the canvas: what is open there and what leaving it asks; its script, *Insert* and *Check* |
+| `ScriptText`, `ScriptHistory` | The script's text with its colours and line numbers, and its undo |
+| `ScriptParts`, `TableCheck` | What a click puts in a script, and what is wrong with it; both without a window |
+| `ClassicViews` | What the editor still uses of the classic one: the options and saving a picture |
 | `OptionsWindow` | The MEBN options: `ChoicePage` is a tab with a list to choose from, `OptionChoice` one line of it, `DefaultAlgorithmSettings` the default algorithm's settings |
 | `OptionStack` | Parts under each other whose texts wrap |
 | `EditorController` | What the canvas asks of its window; the commands are in `ModelController` of the MEBN module |

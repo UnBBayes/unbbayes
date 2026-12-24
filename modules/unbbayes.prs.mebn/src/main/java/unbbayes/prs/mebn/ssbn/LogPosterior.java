@@ -172,14 +172,28 @@ final class LogPosterior {
 			card[i] = v.getStatesSize();
 		}
 		Table r = new Table(ids, card);
-		int[] coord = new int[n];
-		for (int lin = 0; lin < r.x.length; lin++) {
-			coord = t.getMultidimensionalCoord(lin, coord);
-			int at = 0;
-			for (int d = 0; d < n; d++) {
-				at = at * card[d] + coord[d];
+		// the core's first variable changes fastest, this table's first one slowest: count the coordinates along (#3628)
+		int[] stride = new int[n], coord = new int[n];
+		for (int d = n - 1, s = 1; d >= 0; s *= card[d--]) {
+			stride[d] = s;
+		}
+		float value = 1; // neighbouring cells often hold the same number, whose logarithm is then known
+		double log = 0;
+		for (int lin = 0, at = 0; lin < r.x.length; lin++) {
+			float v = t.getValue(lin);
+			if (v != value) {
+				value = v;
+				log = Math.log(v);
 			}
-			r.x[at] = Math.log(t.getValue(lin));
+			r.x[at] = log;
+			for (int d = 0; d < n; d++) {
+				at += stride[d];
+				if (++coord[d] < card[d]) {
+					break;
+				}
+				at -= stride[d] * card[d];
+				coord[d] = 0;
+			}
 		}
 		return r;
 	}
@@ -239,9 +253,14 @@ final class LogPosterior {
 			return step;
 		}
 
-		/** Moves {@code coord} to this table's next cell; returns the new index into the part whose {@link #steps} are given. */
-		private int next(int[] coord, int[] step, int offset) {
-			for (int d = ids.length - 1; d >= 0; d--) {
+		/** How many cells a row has: the last variable's states, whose cells are next to each other. */
+		private int rowLength() {
+			return ids.length == 0 ? 1 : card[ids.length - 1];
+		}
+
+		/** Moves {@code coord} to this table's next row; returns the new index into the part whose {@link #steps} are given. */
+		private int nextRow(int[] coord, int[] step, int offset) {
+			for (int d = ids.length - 2; d >= 0; d--) {
 				coord[d]++;
 				offset += step[d];
 				if (coord[d] < card[d]) {
@@ -256,10 +275,11 @@ final class LogPosterior {
 		/** Multiplies the numbers of {@code part} into this table: adds the logarithms. */
 		void multiply(Table part) {
 			int[] step = steps(part), coord = new int[ids.length];
-			int offset = 0;
-			for (int lin = 0; lin < x.length; lin++) {
-				x[lin] += part.x[offset];
-				offset = next(coord, step, offset);
+			int row = rowLength(), inRow = ids.length == 0 ? 0 : step[ids.length - 1], offset = 0;
+			for (int lin = 0; lin < x.length; offset = nextRow(coord, step, offset)) {
+				for (int i = 0, at = offset; i < row; i++, at += inRow) {
+					x[lin++] += part.x[at];
+				}
 			}
 		}
 
@@ -277,18 +297,23 @@ final class LogPosterior {
 			int[] step = steps(r), coord = new int[ids.length];
 			double[] max = new double[r.x.length];
 			Arrays.fill(max, Double.NEGATIVE_INFINITY);
-			int offset = 0;
-			for (int lin = 0; lin < x.length; lin++) {
-				max[offset] = Math.max(max[offset], x[lin]);
-				offset = next(coord, step, offset);
+			int row = rowLength(), inRow = ids.length == 0 ? 0 : step[ids.length - 1], offset = 0;
+			for (int lin = 0; lin < x.length; offset = nextRow(coord, step, offset)) {
+				for (int i = 0, at = offset; i < row; i++, at += inRow) {
+					max[at] = Math.max(max[at], x[lin++]);
+				}
 			}
 			offset = 0;
 			Arrays.fill(coord, 0);
-			for (int lin = 0; lin < x.length; lin++) {
-				if (max[offset] != Double.NEGATIVE_INFINITY) {
-					r.x[offset] += Math.exp(x[lin] - max[offset]);
+			for (int lin = 0; lin < x.length; offset = nextRow(coord, step, offset)) {
+				for (int i = 0, at = offset; i < row; i++, at += inRow) {
+					double log = x[lin++];
+					if (log == max[at]) {
+						r.x[at] += log == Double.NEGATIVE_INFINITY ? 0 : 1; // the largest term itself: no exponential needed
+					} else if (log != Double.NEGATIVE_INFINITY) { // a true zero adds nothing
+						r.x[at] += Math.exp(log - max[at]);
+					}
 				}
-				offset = next(coord, step, offset);
 			}
 			for (int i = 0; i < r.x.length; i++) {
 				r.x[i] = Math.log(r.x[i]) + max[i]; // stays minus infinity where every term is a true zero

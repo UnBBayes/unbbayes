@@ -1,13 +1,9 @@
 package unbbayes.gui.mebn.editor;
 
-import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.Font;
-import java.awt.Graphics;
 import java.awt.Insets;
 import java.awt.KeyboardFocusManager;
-import java.awt.Rectangle;
-import java.awt.Shape;
 import java.awt.event.ActionEvent;
 import java.awt.event.FocusAdapter;
 import java.awt.event.FocusEvent;
@@ -34,9 +30,6 @@ import javax.swing.SwingUtilities;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 import javax.swing.text.BadLocationException;
-import javax.swing.text.DefaultHighlighter;
-import javax.swing.text.JTextComponent;
-import javax.swing.text.View;
 import javax.swing.tree.DefaultMutableTreeNode;
 
 import com.formdev.flatlaf.icons.FlatSearchIcon;
@@ -297,8 +290,7 @@ class ConditionPanel extends JPanel {
 		field.getHighlighter().removeAllHighlights();
 		if (wrong && checked.end > checked.start) {
 			try {
-				field.getHighlighter().addHighlight(checked.start, checked.end,
-						new Underline(palette.warningFill(), palette.warning()));
+				field.getHighlighter().addHighlight(checked.start, checked.end, new ProblemPainter(palette));
 			} catch (BadLocationException e) {
 				throw new IllegalStateException(e); // the text was read just now
 			}
@@ -432,29 +424,6 @@ class ConditionPanel extends JPanel {
 		tree.applyTheme(palette);
 		scroll.setBorder(BorderFactory.createEmptyBorder());
 		scroll.getViewport().setBackground(palette.nodeFill());
-	}
-
-	/** Marks the wrong part with a line below it, because a background alone is too faint for one letter. */
-	private static class Underline extends DefaultHighlighter.DefaultHighlightPainter {
-
-		private final Color line;
-
-		Underline(Color fill, Color line) {
-			super(fill);
-			this.line = line;
-		}
-
-		@Override
-		public Shape paintLayer(Graphics g, int from, int to, Shape bounds, JTextComponent text, View view) {
-			Shape painted = super.paintLayer(g, from, to, bounds, text, view);
-			if (painted != null) {
-				Rectangle part = painted.getBounds();
-				int thick = UIScale.scale(2);
-				g.setColor(line);
-				g.fillRect(part.x, part.y + part.height - thick, part.width, thick);
-			}
-			return painted;
-		}
 	}
 
 	/** The rows: the model's resident nodes and its entities. */

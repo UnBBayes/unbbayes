@@ -49,9 +49,19 @@ export interface PendingOp {
   baseVersion: number;
 }
 
-/** An edit that could not be made, and why if the page knows. */
+/** An edit that could not be made, and why if the page knows: also too large to send, or in need of one that was not made (#3670). */
 export interface DroppedEdit extends PendingOp {
-  why?: Lost;
+  why?: Lost | 'too-large' | 'needed';
+}
+
+/** Changes that were too large to send, until the person has read it (#3670). */
+export interface NotMade {
+  kind: 'change' | 'undo';
+  count: number;
+  /** The change, if the person made others after it, so that they know which one it was. */
+  change: PendingOp | null;
+  /** How many later changes needed it and were not made either. */
+  needed: number;
 }
 
 export interface Rejection {
@@ -75,6 +85,15 @@ export const TOO_MANY_HERE = 4430;
 /** The whole server has as many editors open as it may (#3592). */
 export const SERVER_FULL = 4431;
 const NO_ROOM: Record<number, Full> = { [TOO_MANY_OF_YOURS]: 'person', [TOO_MANY_HERE]: 'address', [SERVER_FULL]: 'server' };
+
+/** The code of the answer to an edit or a question that is larger than the server takes; the page gives it itself (#3670). */
+export const TOO_LARGE_TO_SEND = 'too_large_to_send';
+/** The server closed the connection because a message was too large. It doesn't say which one. */
+const MESSAGE_TOO_BIG = 1009;
+/** The largest message, in characters, for a server that doesn't say its own limit in `ready`: 1 MiB is the default there. */
+const DEFAULT_MAX_MESSAGE = 1_000_000;
+/** Room for what a message has besides the action and its arguments: the type, the id, the version and the owner token. */
+const ENVELOPE = 300;
 
 /** Whose limit of open editors keeps this one waiting: this person's, that of everybody at their address, or the server's. */
 export type Full = 'person' | 'address' | 'server';
@@ -220,6 +239,19 @@ export class NetworkStore {
   private undoSteps: Step[] = [];
   private resets = 0;
   private redoSteps: Step[] = [];
+  /** Set while there is something to say about changes that were too large to send (#3670). */
+  notMade: NotMade | null = null;
+  /** The largest message the server takes, as far as the page knows. */
+  private maxMessage = DEFAULT_MAX_MESSAGE;
+  /** One less than the smallest message the server has refused as too large. */
+  private refusedAbove = Infinity;
+  /**
+   * True after the server refused a message as too large without saying which: then the waiting ones are sent one at a
+   * time, each after the answer to the one before, until the connection ends on the one it was or none is left.
+   */
+  private oneByOne = false;
+  /** The id of the message sent alone on this connection. */
+  private alone: string | null = null;
   /** The last op the server rejected, for the UI to show with its hint. */
   lastRejection: Rejection | null = null;
 
@@ -282,10 +314,18 @@ export class NetworkStore {
     if (this.status === 'ready' && this.viewOnly) {
       this.dropKept();
     } else if (this.status === 'ready') {
-      this.takeUpKept().forEach((op) => this.sendOp(op));
+      const again = this.takeUpKept();
+      this.refuseTooLarge();
+      again.filter((op) => this.isPending(op.clientOpId)).forEach((op) => this.sendOp(op));
     } else if (this.ended === 'no-access' || this.deleted) {
       this.dropKept();
     }
+    this.notify();
+  }
+
+  /** The person has read that a change was too large. */
+  dismissNotMade(): void {
+    this.notMade = null;
     this.notify();
   }
 
@@ -415,17 +455,28 @@ export class NetworkStore {
   /**
    * Sends an edit. It shows in view() at once and resolves with the server's answer (accepted
    * or rejected; busy is retried). While disconnected it waits and is sent on reconnect.
+   *
+   * @param told the person already agreed that it can't be undone, so nothing says it again
    */
-  edit(action: string, args: Record<string, unknown> | null = null): Promise<OpAnswer> {
+  edit(action: string, args: Record<string, unknown> | null = null, told = false): Promise<OpAnswer> {
     if (this.ended || this.viewOnly) {
       return Promise.resolve(this.closedAnswer(this.options.newId()));
+    }
+    if (this.tooLarge({ action, args })) {
+      // never sent, so undo and redo stay as they were
+      this.addNotMade('change', null, 0);
+      this.notify();
+      return Promise.resolve(this.tooLargeAnswer(this.options.newId()));
     }
     const before = this.view();
     const { clientOpId, answer } = this.enqueue(action, args);
     const after = this.view();
     const op = { action, args: args ?? {} };
     const inverse = before ? inverseOf(before, op) : null;
-    if (before && after && inverse) {
+    if (inverse && this.tooLarge(inverse)) {
+      this.undoSteps = [];
+      this.resets += told ? 0 : 1;
+    } else if (before && after && inverse) {
       this.undoSteps = [...this.undoSteps, { op, inverse, print: footprint(before, after), clientOpId }].slice(-UNDO_LIMIT);
     } else if (before && after !== before && this.undoSteps.length > 0) {
       // an edit this tab can't take back: undo must not skip over it to an older one
@@ -436,6 +487,22 @@ export class NetworkStore {
     this.countSteps();
     this.notify();
     return answer;
+  }
+
+  /** Whether a message with this action would be larger than the server takes (#3670). */
+  tooLarge(op: { action: string; args: Record<string, unknown> | null }): boolean {
+    return this.sizeOf(op) > Math.min(this.maxMessage, this.refusedAbove);
+  }
+
+  private sizeOf({ action, args }: { action: string; args: Record<string, unknown> | null }): number {
+    return JSON.stringify({ action, args }).length + ENVELOPE;
+  }
+
+  /** Whether the edit, made now, could not be undone because what takes it back is too large to send (#3670). */
+  undoTooLarge(action: string, args: Record<string, unknown>): boolean {
+    const now = this.view();
+    const inverse = now ? inverseOf(now, { action, args }) : null;
+    return inverse !== null && this.tooLarge(inverse);
   }
 
   /**
@@ -458,6 +525,14 @@ export class NetworkStore {
       this.countSteps();
       this.notify();
       return { kind: 'changed', node };
+    }
+    if (this.tooLarge(step.inverse)) {
+      // this step stays made, and undo must not skip over it to an older one
+      this.undoSteps = [];
+      this.addNotMade('undo', null, 0);
+      this.countSteps();
+      this.notify();
+      return null;
     }
     const { clientOpId } = this.enqueue(step.inverse.action, step.inverse.args);
     const after = this.view()!;
@@ -485,10 +560,21 @@ export class NetworkStore {
       this.notify();
       return { kind: 'changed', node };
     }
+    if (this.tooLarge(step.op)) {
+      // the other steps were made after this one
+      this.redoSteps = [];
+      this.addNotMade('change', null, 0);
+      this.countSteps();
+      this.notify();
+      return null;
+    }
     const inverse = inverseOf(now, step.op);
     const { clientOpId } = this.enqueue(step.op.action, step.op.args);
     const after = this.view()!;
-    if (inverse) {
+    if (inverse && this.tooLarge(inverse)) {
+      this.undoSteps = [];
+      this.resets++;
+    } else if (inverse) {
       this.undoSteps = [...this.undoSteps, { op: step.op, inverse, print: footprint(now, after), clientOpId }];
     }
     this.countSteps();
@@ -534,10 +620,119 @@ export class NetworkStore {
       return Promise.resolve(this.closedAnswer(clientOpId));
     }
     const op: PendingOp = { clientOpId, action, args, baseVersion: this.confirmed?.version ?? 0 };
+    if (this.tooLarge(op)) {
+      return Promise.resolve(this.tooLargeAnswer(clientOpId));
+    }
     const answer = this.wait(clientOpId);
     this.reads.set(clientOpId, op);
     this.sendOp(op);
     return answer;
+  }
+
+  // ----------------------------------------------------------------------------------------
+  // changes too large to send (#3670)
+
+  private addNotMade(kind: NotMade['kind'], change: PendingOp | null, needed: number): void {
+    const open = this.notMade;
+    // one notice for all of them, until the person closes it
+    this.notMade = open ? { kind: 'change', count: open.count + 1, change: null, needed: open.needed + needed } : { kind, count: 1, change, needed };
+  }
+
+  private tooLargeAnswer(clientOpId: string): OpAnswer {
+    return { ...this.closedAnswer(clientOpId), error: { code: TOO_LARGE_TO_SEND, message: 'The message is larger than the server takes.', hint: null } };
+  }
+
+  /**
+   * Takes back an edit that is shown as made but is too large for the server, with the later ones that can't be made
+   * without it. Undo and redo then offer what the design says (#3670, part 3).
+   */
+  private refuse(op: PendingOp): void {
+    let shown = this.confirmed;
+    let left = this.confirmed;
+    const needed: PendingOp[] = [];
+    for (const p of this.pending) {
+      const was = shown && applyOp(shown, p.action, p.args);
+      shown = was?.ok ? was.doc : shown;
+      if (p === op) {
+        continue;
+      }
+      const is = left && applyOp(left, p.action, p.args);
+      left = is?.ok ? is.doc : left;
+      if (was?.ok && !is?.ok) {
+        needed.push(p);
+      }
+    }
+    const last = this.pending[this.pending.length - 1] === op;
+    const gone = [op, ...needed];
+    const isUndo = (p: PendingOp) => this.redoSteps.some((s) => s.clientOpId === p.clientOpId);
+    const undo = isUndo(op);
+    this.undoSteps = gone.some(isUndo) ? [] : this.undoSteps.filter((s) => !gone.some((p) => p.clientOpId === s.clientOpId));
+    this.redoSteps = undo ? this.redoSteps.filter((s) => !gone.some((p) => p.clientOpId === s.clientOpId)) : [];
+    this.pending = this.pending.filter((p) => !gone.includes(p));
+    if (this.kept.has(op.clientOpId)) {
+      // the list of the kept edits says it, and there is no notice for the ones that needed it
+      this.dropped = [...this.dropped, { ...op, why: 'too-large' }, ...needed.map((p) => ({ ...p, why: 'needed' as const }))];
+    } else {
+      this.addNotMade(undo ? 'undo' : 'change', last ? null : op, needed.length);
+    }
+    gone.forEach((p) => {
+      if (this.kept.has(p.clientOpId)) {
+        this.forgetKept(p.clientOpId);
+      }
+      this.settle(this.tooLargeAnswer(p.clientOpId));
+    });
+  }
+
+  /** Refuses what waits and is larger than the server takes, now that the page knows its limit, and what undo could not send. */
+  private refuseTooLarge(): void {
+    for (const op of this.pending) {
+      if (this.isPending(op.clientOpId) && this.tooLarge(op)) {
+        this.refuse(op);
+      }
+    }
+    [...this.reads.values()].filter((op) => this.tooLarge(op)).forEach((op) => this.refuseRead(op));
+    // a step that can't be sent, and those behind it
+    const usable = (steps: Step[], sent: (s: Step) => Op) => steps.slice(steps.map((s) => this.tooLarge(sent(s))).lastIndexOf(true) + 1);
+    this.undoSteps = usable(this.undoSteps, (s) => s.inverse);
+    this.redoSteps = usable(this.redoSteps, (s) => s.op);
+  }
+
+  private refuseRead(op: PendingOp): void {
+    this.reads.delete(op.clientOpId);
+    this.settle(this.tooLargeAnswer(op.clientOpId));
+  }
+
+  /** After the server closed the connection on a message that was too large: finds out which one it was. */
+  private foundTooLarge(): void {
+    const op = this.pending.find((p) => p.clientOpId === this.alone) ?? this.reads.get(this.alone ?? '');
+    this.oneByOne = true;
+    if (!op) {
+      return; // several were on their way: they go one by one on the next connection
+    }
+    this.refusedAbove = Math.min(this.refusedAbove, this.sizeOf(op) - 1);
+    this.refuseTooLarge();
+  }
+
+  /** Sends what the server has not answered; it answers a resend with its first result. */
+  private sendWaiting(): void {
+    if (this.oneByOne) {
+      this.sendNext();
+      return;
+    }
+    this.pending.forEach((op) => this.sendOp(op));
+    this.reads.forEach((op) => this.sendOp(op));
+    this.readStaleTables();
+  }
+
+  private sendNext(): void {
+    const next = this.pending[0] ?? [...this.reads.values()][0];
+    this.alone = next?.clientOpId ?? null;
+    if (next) {
+      this.sendOp(next);
+    } else {
+      this.oneByOne = false;
+      this.readStaleTables();
+    }
   }
 
   // ----------------------------------------------------------------------------------------
@@ -555,6 +750,7 @@ export class NetworkStore {
   private open(since: number): void {
     this.detach()?.close(1000, 'reconnecting');
     this.tableReads.clear();
+    this.alone = null;
     this.status = 'connecting';
     const socket = (this.options.socketFactory ?? ((url: string) => new WebSocket(url) as unknown as SocketLike))(this.url(since));
     this.socket = socket;
@@ -591,6 +787,9 @@ export class NetworkStore {
       this.socket = null;
       this.tableReads.clear();
       this.status = 'connecting';
+      if (event?.code === MESSAGE_TOO_BIG) {
+        this.foundTooLarge();
+      }
       const whose = NO_ROOM[event?.code] ?? null;
       this.full = this.noRoomOnce ? whose : null;
       this.noRoomOnce = whose !== null;
@@ -631,7 +830,7 @@ export class NetworkStore {
   }
 
   private sendOp(op: PendingOp): void {
-    if (this.status === 'ready' && this.socket) {
+    if (this.status === 'ready' && this.socket && (!this.oneByOne || op.clientOpId === this.alone)) {
       const token = this.renameNeedsToken && flatten({ action: op.action, args: op.args ?? {} }).some((o) => o.action === RENAME)
         ? this.options.ownerToken() : null;
       this.socket.send(JSON.stringify({ type: 'op', ...op, ...(token ? { ownerToken: token } : {}) }));
@@ -688,6 +887,7 @@ export class NetworkStore {
         this.legacy = message.legacy === true;
         this.linkEnds = message.linkEnds ?? null;
         this.shared = message.shared ?? null;
+        this.maxMessage = message.maxMessage ?? DEFAULT_MAX_MESSAGE;
         this.attempts = 0;
         if (this.refusedOnce && this.account !== null) {
           this.signInEnded = true;
@@ -703,10 +903,8 @@ export class NetworkStore {
         } else {
           this.takeUpKept();
         }
-        // resend what the server has not answered; it answers a resend with its first result
-        this.pending.forEach((op) => this.sendOp(op));
-        this.reads.forEach((op) => this.sendOp(op));
-        this.readStaleTables();
+        this.refuseTooLarge();
+        this.sendWaiting();
         break;
       case 'op':
         this.remoteOp(message);
@@ -783,6 +981,7 @@ export class NetworkStore {
         setTimeout(() => this.sendOp(op), this.options.busyRetryMs);
       } else {
         this.settle(answer);
+        this.answered(id);
       }
       return;
     }
@@ -813,11 +1012,19 @@ export class NetworkStore {
       }
     }
     this.settle(answer);
+    this.answered(id);
+  }
+
+  /** While messages go one by one, sends the next when the one before has its answer. */
+  private answered(id: string | null | undefined): void {
+    if (this.oneByOne && id && id === this.alone) {
+      this.sendNext();
+    }
   }
 
   /**
    * Puts the inverse the server sent in place of the one worked out here, for the undo step of this
-   * edit if it is still there (#1395). The local one stays when the server sent none.
+   * edit if it is still there (#1395). The local one stays when the server sent none, or one too large to send (#3670).
    */
   private adoptServerInverse(clientOpId: string, answer: OpAnswer): void {
     const inverse = answer.result?.inverse;
@@ -831,7 +1038,8 @@ export class NetworkStore {
       // the server's remove_node inverse does not put the node back in its folder (#969), which this
       // tab's own does: keep that part, after the node is back
       const folders = flatten(s.inverse).filter((o) => o.action === 'set_hierarchy');
-      return { ...s, inverse: folders.length > 0 ? withAfter(inverse, folders) : { action: inverse.action, args: inverse.args } };
+      const theirs = folders.length > 0 ? withAfter(inverse, folders) : { action: inverse.action, args: inverse.args };
+      return this.tooLarge(theirs) ? s : { ...s, inverse: theirs };
     });
   }
 
@@ -840,7 +1048,7 @@ export class NetworkStore {
 
   /** Reads the table of every chance or utility node whose table is stale, unless a read is in flight. */
   private readStaleTables(): void {
-    if (!this.confirmed || this.status !== 'ready') {
+    if (!this.confirmed || this.status !== 'ready' || this.oneByOne) {
       return;
     }
     const inFlight = new Set(this.tableReads.values());

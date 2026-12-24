@@ -1011,7 +1011,7 @@ public class OWLAPICompatiblePROWL2RLIO extends OWLAPICompatiblePROWL2IO impleme
 		this.saveContextNodes(mebn,ontology); 
 		
 		this.saveGenerativeInputNodes(mebn,ontology); 
-		this.checkConditionsKept(mebn, ontology);
+		this.checkConditionsKept(mebn, ontology, file);
 		
 		// save the ontology itself as owl xml file
 		final OWLOntology complete = ontology;

@@ -73,7 +73,8 @@ public final class LearnedFromFileNote {
 		try {
 			JSONTokener tokens = new JSONTokener((String) text);
 			JSONObject note = new JSONObject(tokens);
-			if (tokens.nextClean() != 0 || !Integer.valueOf(VERSION).equals(note.opt("version"))
+			if (tokens.nextClean() != 0 || !(note.opt("version") instanceof Number)
+					|| ((Number) note.opt("version")).doubleValue() != VERSION // 1.0 is 1 for Core, too
 					|| !(note.opt("id") instanceof String) || note.getString("id").isEmpty()) {
 				return null;
 			}

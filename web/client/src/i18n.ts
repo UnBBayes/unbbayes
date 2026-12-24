@@ -356,6 +356,13 @@ export interface Messages {
   undoChanged: (node: string) => string;
   /** The last edit can't be taken back, so undo starts again after it. */
   undoReset: string;
+  /** Before a delete or a cut that can't be undone, because the undo would be too large to send (#3670). */
+  deleteForGood: string;
+  cutForGood: string;
+  /** Changes that were too large to send; `change` names it if the person made others after it. */
+  notMade: (kind: 'change' | 'undo', count: number, change: string | null, needed: number) => string;
+  /** A question to the server that was too large. */
+  readTooLarge: string;
   updating: string;
   probabilityOfEvidence: (p: number) => string;
   /** The same number when some evidence is soft: the weights' scale makes it a likelihood (#906). */
@@ -820,6 +827,19 @@ const messages: Record<Locale, Messages> = {
     undoHint: 'Undo (⌘Z / Ctrl+Z)',
     redoHint: 'Redo (⇧⌘Z / Ctrl+Y)',
     undoReset: "That edit can't be undone here, so undo starts again after it.",
+    deleteForGood: "Delete the selection? There is too much here to undo in one step, so this can't be undone. To keep a copy, cancel and export the network first.",
+    cutForGood: 'Cut the selection? There is too much here to undo in one step, and it may also be too much to paste back, so you could lose it. To keep a copy, cancel and export the network first.',
+    notMade: (kind, count, change, needed) => {
+      const what = count > 1
+        ? `${count} changes were too large to make here in one step, so they weren't made. Make them in smaller steps, or use the UnBBayes desktop app.`
+        : kind === 'undo'
+          ? "That is too large to undo in one step, so it wasn't undone. Undo starts again from here."
+          : "That change is too large to make here in one step, so it wasn't made. Make it in smaller steps, or use the UnBBayes desktop app.";
+      const it = count > 1 ? 'them' : 'it';
+      const later = needed === 0 ? '' : needed === 1 ? ` 1 later change needed ${it} and wasn't made either.` : ` ${needed} later changes needed ${it} and weren't made either.`;
+      return `${change ? `Not made: ${change}. ` : ''}${what}${later}`;
+    },
+    readTooLarge: 'That is too large to send at once.',
     undoChanged: (node: string) => `Can't take this back: ${node} was changed by someone else since. Edit it by hand instead.`,
     updating: 'Updating beliefs…',
     probabilityOfEvidence: (p: number) => `P(evidence) = ${formatProbability(p, 'en')}`,
@@ -1115,7 +1135,7 @@ const messages: Record<Locale, Messages> = {
     shortcutFind: 'Encontrar um nó (a paleta de comandos)',
     shortcutFilter: 'Filtrar os nós no painel de evidências',
     shortcutSelectAll: 'Selecionar todos os nós',
-    shortcutDelete: 'Excluir a seleção',
+    shortcutDelete: 'Remover a seleção',
     shortcutEscape: 'Voltar à ferramenta de seleção; fechar um diálogo',
     shortcutRuleOut: 'Descartar um estado',
     close: 'Fechar',
@@ -1252,6 +1272,19 @@ const messages: Record<Locale, Messages> = {
     undoHint: 'Desfazer (⌘Z / Ctrl+Z)',
     redoHint: 'Refazer (⇧⌘Z / Ctrl+Y)',
     undoReset: 'Essa edição não pode ser desfeita aqui; o desfazer recomeça a partir dela.',
+    deleteForGood: 'Remover a seleção? Há coisas demais aqui para desfazer de uma vez, então não será possível desfazer. Para guardar uma cópia, cancele e exporte a rede antes.',
+    cutForGood: 'Recortar a seleção? Há coisas demais aqui para desfazer de uma vez, e talvez também para colar de volta, então você pode perder tudo isso. Para guardar uma cópia, cancele e exporte a rede antes.',
+    notMade: (kind, count, change, needed) => {
+      const what = count > 1
+        ? `${count} alterações eram grandes demais para serem feitas aqui de uma vez, então não foram feitas. Faça-as em partes menores ou use o aplicativo UnBBayes para computador.`
+        : kind === 'undo'
+          ? 'Isso é grande demais para desfazer de uma vez, então não foi desfeito. O desfazer recomeça a partir daqui.'
+          : 'Essa alteração é grande demais para ser feita aqui de uma vez, então não foi feita. Faça-a em partes menores ou use o aplicativo UnBBayes para computador.';
+      const it = count > 1 ? 'delas' : kind === 'undo' ? 'disso' : 'dela';
+      const later = needed === 0 ? '' : needed === 1 ? ` 1 alteração posterior dependia ${it} e também não foi feita.` : ` ${needed} alterações posteriores dependiam ${it} e também não foram feitas.`;
+      return `${change ? `Não foi feita: ${change}. ` : ''}${what}${later}`;
+    },
+    readTooLarge: 'Isso é grande demais para enviar de uma vez.',
     undoChanged: (node: string) => `Não é possível desfazer: ${node} foi alterado por outra pessoa depois. Edite-o à mão.`,
     updating: 'Atualizando crenças…',
     probabilityOfEvidence: (p: number) => `P(evidência) = ${formatProbability(p, 'pt')}`,

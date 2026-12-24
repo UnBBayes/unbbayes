@@ -4,6 +4,8 @@
 
 Run on 2026-12-12 with Darwin arm64, 18 cores, openjdk version "21.0.13.1" 2026-11-17 LTS; pgmpy 1.1.2. Time limit 600 s per run.
 
+The rows of UnBBayes Tabu, HC, MMHC, PC-stable, GES (BDeu 10) and the bootstrap averages are older than Learning 1.16.0, which changed these learners: [what changed](learning-benchmark.md#results-of-2026-12-12-every-learner) ([#3732](https://github.com/UnBBayes/unbbayes/issues/3732)).
+
 Means over seeds [1, 2, 3]; ± is the standard deviation. SHD counts node pairs that differ (missing, extra or reversed arc: 1 each); lower is better. Log-likelihood is per held-out case, in nats (higher is better). BIC is per training case (higher is better). Method and analysis: [learning-benchmark.md](learning-benchmark.md).
 
 ## CPDAG SHD at 10,000 cases
