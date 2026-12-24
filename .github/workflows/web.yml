@@ -278,6 +278,15 @@ jobs:
         env:
           UB_E2E_ENGINES: all
 
+      # Signing in (#1347): the same jar with sign-in on, a provider of our own on the runner (no real one is contacted),
+      # and an empty PostgreSQL, pulled as the image job below does. Chromium only.
+      - name: Sign-in browser tests
+        run: |
+          image=$(tools/ci/pull-image.sh public.ecr.aws/docker/library/postgres:17-alpine@sha256:af0fdbc877fc571fd90e131fc083cd84b6ab35e2123a34192592c016cffb8428)
+          docker run -d --name sign-in-db -p 127.0.0.1:5432:5432 -e POSTGRES_PASSWORD=test "$image"
+          timeout 60 sh -c 'until docker exec sign-in-db pg_isready -h 127.0.0.1 -U postgres; do sleep 1; done'
+          npm --prefix web/client run e2e-auth
+
       - name: Upload the report
         if: failure()
         uses: actions/upload-artifact@v7

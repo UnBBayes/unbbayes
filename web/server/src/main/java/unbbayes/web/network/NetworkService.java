@@ -112,6 +112,10 @@ public class NetworkService {
 	public static final String DELETES_DISABLED = "deletes_disabled";
 	/** The network was deleted; its owner can still restore it (#1283). */
 	public static final String DELETED_NETWORK = "deleted_network";
+	/** Something only a signed-in caller may do (login ADR §4); signing in lifts it, so no credential was wrong (#1349). */
+	public static final String LOGIN_REQUIRED = "login_required";
+	/** The caller may see this network, but does not have the role this needs (login ADR §5, #1349). */
+	public static final String FORBIDDEN_ROLE = "forbidden_role";
 	/** Delete or restore without the network's owner token (#1283). */
 	public static final String NOT_OWNER = "not_owner";
 	/** Delete of an example's copy that nobody edited (#1283). */
@@ -130,6 +134,12 @@ public class NetworkService {
 	 * actions (#613).
 	 */
 	public static final Set<String> REFUSED = Set.of("open_network", "save_network", "undo", "redo", NetworkService.IMPORT);
+
+	/**
+	 * Actions that make a network. On one that exists they would replace all of it, its name too, which is not an edit of
+	 * it (#2957). REST never takes them as an action on a network; the WebSocket refuses them with sign-in on.
+	 */
+	public static final Set<String> NOT_ON_A_NETWORK = Set.of("new_network", "create_network");
 
 	/**
 	 * The op that {@link #importNetwork} logs as a network's first version: the file's name and its
@@ -348,8 +358,13 @@ public class NetworkService {
 	 * @throws LimitExceededException with {@link #RATE_LIMITED}, {@link #NETWORK_LIMIT} or {@link #STORAGE_LIMIT}
 	 */
 	public String create(String client) {
+		return create(client, Ownership.LEGACY);
+	}
+
+	/** As {@link #create(String)}, for this owner (#1349). */
+	public String create(String client, Ownership ownership) {
 		checkCreationRate(client);
-		return createChecked();
+		return createChecked(ownership);
 	}
 
 	/** Who a request's client is for the limits: see {@link ClientAddress}. */
@@ -370,10 +385,10 @@ public class NetworkService {
 		}
 	}
 
-	private String createChecked() {
+	private String createChecked(Ownership ownership) {
 		checkRoomForNetwork();
 		String id = UUID.randomUUID().toString();
-		oplog.create(id);
+		oplog.create(id, ownership);
 		return id;
 	}
 
@@ -518,6 +533,12 @@ public class NetworkService {
 	 */
 	public CompletableFuture<OpResult> importNetwork(String author, String fileName, byte[] content, String client,
 			String example) {
+		return importNetwork(author, fileName, content, client, example, Ownership.LEGACY);
+	}
+
+	/** As {@link #importNetwork(String, String, byte[], String, String)}, for this owner (#1349). */
+	public CompletableFuture<OpResult> importNetwork(String author, String fileName, byte[] content, String client,
+			String example, Ownership ownership) {
 		if (example != null) {
 			if (!EXAMPLE_ID.matcher(example).matches()) {
 				return CompletableFuture.completedFuture(OpResult.rejected(null, -1, null,
@@ -532,7 +553,7 @@ public class NetworkService {
 			return CompletableFuture.completedFuture(
 					OpResult.rejected(null, -1, null, e.getCode(), e.getMessage(), e.getHint()));
 		}
-		String id = createChecked();
+		String id = createChecked(ownership);
 		String by = author == null || author.isBlank() ? ANONYMOUS : author;
 		String clientOpId = "import-" + id;
 		JSONObject args = new JSONObject().put("fileName", fileName).put("content",
@@ -611,6 +632,18 @@ public class NetworkService {
 	 * alone, so no network is opened. What it lists depends on {@link ListMode}.
 	 */
 	public List<Listed> list(int limit) {
+		return list(limit, oplog::list);
+	}
+
+	/**
+	 * As {@link #list}, without the networks made while sign-in was on (#2968): what everyone may see when it is off,
+	 * whatever {@link ListMode} says.
+	 */
+	public List<Listed> listLegacy(int limit) {
+		return list(limit, oplog::listLegacy);
+	}
+
+	private List<Listed> list(int limit, java.util.function.IntFunction<List<OpLog.Entry>> entries) {
 		List<Listed> listed = new ArrayList<>();
 		if (listMode == ListMode.NONE) {
 			return listed;
@@ -622,7 +655,7 @@ public class NetworkService {
 		if (listMode == ListMode.GALLERY) {
 			return listed;
 		}
-		for (OpLog.Entry e : oplog.list(limit)) {
+		for (OpLog.Entry e : entries.apply(limit)) {
 			listed.add(new Listed(e.networkId(), nameOf(e.named()), e.version(), e.created(), e.lastChange()));
 			if (listed.size() >= limit) {
 				break;
@@ -683,9 +716,29 @@ public class NetworkService {
 		return null;
 	}
 
+	/**
+	 * The networks an account owns (#1349), the most recently changed first, at most {@code limit}. They are the
+	 * caller's own, so {@link ListMode} does not apply.
+	 */
+	public List<Listed> listOwned(UUID user, int limit) {
+		return oplog.listOwned(user, limit).stream()
+				.map(e -> new Listed(e.networkId(), nameOf(e.named()), e.version(), e.created(), e.lastChange())).toList();
+	}
+
+	/** Who the network belongs to (#1349), deleted or not; empty if there is no such network. */
+	public Optional<Ownership> ownership(String networkId) {
+		return networkId == null ? Optional.empty() : oplog.ownership(networkId);
+	}
+
 	/** The accepted ops after {@code version}, in order; empty for an unknown network. */
 	public List<OpRecord> opsAfter(String networkId, long version) {
 		return oplog.read(networkId, version);
+	}
+
+	/** True for an action this service runs that changes nothing. */
+	public boolean isReadOnly(String action) {
+		Action found = action == null ? null : actions.get(action);
+		return found != null && found.isReadOnly();
 	}
 
 	/** The network's latest version, from the log; 0 for an unknown network. */
@@ -796,6 +849,18 @@ public class NetworkService {
 	 *                                {@link #DELETED_NETWORK}, {@link #NOT_OWNER} or {@link #EXAMPLE_COPY}
 	 */
 	public boolean delete(String networkId, String client, String ownerToken) {
+		return delete(networkId, client, ownerToken, false);
+	}
+
+	/**
+	 * As {@link #delete(String, String, String)}, for a caller already known to be the network's owner by their
+	 * account or guest principal (#1349), so with no token. The example-copy rule does not apply: the copy is theirs alone.
+	 */
+	public boolean deleteAsOwner(String networkId, String client) {
+		return delete(networkId, client, null, true);
+	}
+
+	private boolean delete(String networkId, String client, String ownerToken, boolean asOwner) {
 		if (!allowDelete) {
 			throw disabled();
 		}
@@ -816,6 +881,9 @@ public class NetworkService {
 			}
 			return false;
 		}
+		if (asOwner) {
+			return softDelete(networkId);
+		}
 		checkOwner(networkId, ownerToken);
 		if (isUneditedExampleCopy(networkId)) {
 			throw new LimitExceededException(EXAMPLE_COPY, "this is an example's copy that nobody has edited yet",
@@ -832,6 +900,15 @@ public class NetworkService {
 	 * @throws LimitExceededException with {@link #NOT_DELETED} or {@link #NOT_OWNER}
 	 */
 	public boolean restore(String networkId, String ownerToken) {
+		return restore(networkId, ownerToken, false);
+	}
+
+	/** As {@link #restore(String, String)}, for the network's owner by account or guest principal (#1349). */
+	public boolean restoreAsOwner(String networkId) {
+		return restore(networkId, null, true);
+	}
+
+	private boolean restore(String networkId, String ownerToken, boolean asOwner) {
 		if (networkId == null) {
 			return false;
 		}
@@ -841,7 +918,9 @@ public class NetworkService {
 		if (oplog.deletedAt(networkId).isEmpty()) {
 			return false;
 		}
-		checkOwner(networkId, ownerToken);
+		if (!asOwner) {
+			checkOwner(networkId, ownerToken);
+		}
 		return oplog.restore(networkId);
 	}
 
@@ -859,19 +938,25 @@ public class NetworkService {
 
 	/** Refuses a delete or restore without the owner's (or the operator's) token, in constant time. */
 	private void checkOwner(String networkId, String token) {
-		if (token != null && !token.isEmpty()) {
-			byte[] given = sha256(token).getBytes(StandardCharsets.US_ASCII);
-			Optional<String> owner = oplog.ownerHash(networkId);
-			boolean ok = owner.isPresent() && MessageDigest.isEqual(given, owner.get().getBytes(StandardCharsets.US_ASCII));
-			if (adminHash != null) {
-				ok |= MessageDigest.isEqual(given, adminHash.getBytes(StandardCharsets.US_ASCII));
-			}
-			if (ok) {
-				return;
-			}
+		if (!holdsOwnerToken(networkId, token) & !isOperatorToken(token)) {
+			throw new LimitExceededException(NOT_OWNER, "only whoever made this network may delete or restore it",
+					"Delete it from the browser that made it.");
 		}
-		throw new LimitExceededException(NOT_OWNER, "only whoever made this network may delete or restore it",
-				"Delete it from the browser that made it.");
+	}
+
+	/** Whether this is the network's owner token (#1283), compared in constant time. */
+	public boolean holdsOwnerToken(String networkId, String token) {
+		return token != null && !token.isEmpty() && networkId != null && same(token, oplog.ownerHash(networkId).orElse(null));
+	}
+
+	/** Whether this is the operator's admin token ({@code unbbayes.web.admin-token}), compared in constant time. */
+	public boolean isOperatorToken(String token) {
+		return token != null && !token.isEmpty() && same(token, adminHash);
+	}
+
+	private static boolean same(String token, String hash) {
+		return hash != null && MessageDigest.isEqual(sha256(token).getBytes(StandardCharsets.US_ASCII),
+				hash.getBytes(StandardCharsets.US_ASCII));
 	}
 
 	/** True for an imported copy of an example (import arg {@code example}) still at version 1. */
@@ -1385,7 +1470,12 @@ public class NetworkService {
 
 	/** The refused action that {@code op} would run, at the top or inside a batch; null if none. */
 	private static String refusedAction(Op op) {
-		if (REFUSED.contains(op.action())) {
+		return actionIn(REFUSED, op);
+	}
+
+	/** The action of {@code actions} that {@code op} would run, at the top or inside a batch; null if none. */
+	public static String actionIn(Set<String> actions, Op op) {
+		if (op.action() != null && actions.contains(op.action())) {
 			return op.action();
 		}
 		if ("batch".equals(op.action()) && op.args() != null) {
@@ -1393,7 +1483,7 @@ public class NetworkService {
 			for (int i = 0; calls != null && i < calls.length(); i++) {
 				JSONObject call = calls.optJSONObject(i);
 				String name = call == null ? null : call.optString("action", null);
-				if (name != null && REFUSED.contains(name)) {
+				if (name != null && actions.contains(name)) {
 					return name;
 				}
 			}

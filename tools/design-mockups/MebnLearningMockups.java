@@ -61,10 +61,11 @@ public class MebnLearningMockups {
 			s.put("14-check-review", () -> check(2, reviewPage(false), t("Compared with VehicleIdentification.ubf.", "Comparado com VehicleIdentification.ubf."), DesignKit.button(t("Open in the MEBN editor", "Abrir no editor MEBN")), DesignKit.primary(t("Ask both models", "Perguntar aos dois modelos"))));
 			s.put("15-check-query", () -> check(3, checkQuery(), t("Both calculated exactly, each from its own model.", "As duas calculadas exatamente, cada uma do seu modelo."), DesignKit.button(t("Copy answers", "Copiar respostas")), DesignKit.primary(t("Ask both models", "Perguntar aos dois modelos"))));
 			s.put("16-check-compare", () -> check(4, comparePage(), t("One run, seed 7.", "Uma execução, semente 7."), DesignKit.button(t("Export report…", "Exportar relatório…")), DesignKit.primary(t("Learn again…", "Aprender de novo…"))));
+			s.put("21-time", MebnLearningMockups::timeDialogs);
 			s.put("20-layout-b", () -> frame(t("MEBN Learning: vehicle-tables", "Aprendizado MEBN: vehicle-tables"), layoutB()));
 			s.forEach((k, v) -> {
 				if (only == null || k.contains(only)) {
-					DesignKit.paint(v.get(), W, H, new File(a[0], k + ".png"));
+					DesignKit.paint(v.get(), W, k.equals("21-time") ? 372 : H, new File(a[0], k + ".png"));
 				}
 			});
 		});
@@ -573,6 +574,41 @@ public class MebnLearningMockups {
 		return page(t("Columns to learn", "Colunas a aprender"), t("Choose what to learn, and put the columns in order.", "Escolha o que aprender e ponha as colunas em ordem."), beside(left, insp, 292));
 	}
 
+	/** How long it will take: beside Most parents in the settings, and the question before a long run. The times are made up. */
+	static JComponent timeDialogs() {
+		JComponent settings = dialog(t("Learning settings", "Configurações do aprendizado"), 520, DesignKit.column(
+				DesignKit.section(t("Most parents for each column", "Máximo de pais por coluna")), g(6),
+				radio(t("2 · takes at least 4 minutes", "2 · leva pelo menos 4 minutos"), false), g(2),
+				radio(t("3 · takes at least 1 hour 20 minutes", "3 · leva pelo menos 1 hora e 20 minutos"), true),
+				DesignKit.pad(DesignKit.column(small(t("3 can predict better, but makes bigger tables.", "3 pode prever melhor, mas cria tabelas maiores."), 430)), 0, 24, 0, 0), g(14),
+				grid(2, 16, DesignKit.column(DesignKit.caption(t("Warn below this many cases", "Avisar abaixo deste número de casos")), g(3), DesignKit.field("20", "")), DesignKit.column(DesignKit.caption(t("Seed", "Semente")), g(3), DesignKit.field("7", "")))),
+				DesignKit.button(t("Cancel", "Cancelar")), DesignKit.primary("OK"));
+		JComponent ask = dialog(t("This will take at least 1 hour 20 minutes", "Isto vai levar pelo menos 1 hora e 20 minutos"), 520, DesignKit.column(
+				wrap(t("That is with 3 parents for each column. With 2, it takes at least 4 minutes.", "Isso é com 3 pais por coluna. Com 2, leva pelo menos 4 minutos."), 400), g(8),
+				wrap(t("You can keep using UnBBayes while it runs, and stop it at any time.", "Você pode continuar usando o UnBBayes enquanto isso, e parar quando quiser."), 400)),
+				DesignKit.button(t("Back to Columns", "Voltar para Colunas")), DesignKit.button(t("Use 2 parents", "Usar 2 pais")), DesignKit.primary(t("Learn with 3", "Aprender com 3")));
+		JPanel x = DesignKit.filled(new GridBagLayout(), p.canvas());
+		GridBagConstraints c = new GridBagConstraints();
+		c.insets = new Insets(0, 20, 0, 20);
+		c.anchor = GridBagConstraints.NORTH;
+		x.add(settings, c);
+		x.add(ask, c);
+		return x;
+	}
+
+	static JComponent dialog(String title, int w, JComponent content, JComponent... buttons) {
+		JPanel d = new DesignKit.Rounded(p.nodeFill(), p.arc(), 10);
+		d.setLayout(new BorderLayout(0, 18));
+		d.add(DesignKit.text(title, Font.BOLD, 16f, p.text()), BorderLayout.NORTH);
+		d.add(content);
+		JComponent[] row = new JComponent[buttons.length + 1];
+		row[0] = DesignKit.push();
+		System.arraycopy(buttons, 0, row, 1, buttons.length);
+		d.add(DesignKit.row(8, row), BorderLayout.SOUTH);
+		DesignKit.pad(d, 18, 22, 16, 22);
+		return DesignKit.pref(d, w, d.getPreferredSize().height);
+	}
+
 	/** Name, percentage and bar on one line; the accent only for the most likely state. */
 	static void bars(Graphics2D g, int w, Object[][] rows, int nameW) {
 		double top = DesignKit.largest(rows), bx = nameW + 50, bw = w - bx - 2;
@@ -748,10 +784,11 @@ public class MebnLearningMockups {
 		JComponent change = card(DesignKit.section(t("What can make this happen?", "O que pode causar isto?")), g(6),
 				wrap(t("The data may have changed: a new device, a new code for the same thing, or other people filling it in.", "Os dados podem ter mudado: um aparelho novo, um código novo para a mesma coisa ou outras pessoas preenchendo."), 200));
 		JComponent not = card(DesignKit.section(t("Not tested on later months", "Sem teste nos meses seguintes")), g(6),
-				wrap(t("<b>TerrainType and Weather.</b> Regions have no date.", "<b>TerrainType e Weather.</b> As regiões não têm data."), 200));
+				wrap(t("<b>TerrainType and Weather.</b> Regions have no date. We assume these values were known from the start.", "<b>TerrainType e Weather.</b> As regiões não têm data. Supomos que estes valores já eram conhecidos desde o início."), 200));
 		JPanel x = DesignKit.panel(new BorderLayout());
 		x.add(DesignKit.column(DesignKit.wide(strip), g(10), tbl, g(10), say, g(12), DesignKit.wide((JComponent) grid(3, 12, random, change, not)), g(12),
-				small(t("The model you save is learned again on all your months, with the same choices. The scores above come from before that.", "O modelo que você salva é aprendido de novo com todos os meses, com as mesmas escolhas. As notas acima são de antes disso."), 700)), BorderLayout.NORTH);
+				small(t("The model you save is learned again on all your months, with the same choices. The scores above come from before that.", "O modelo que você salva é aprendido de novo com todos os meses, com as mesmas escolhas. As notas acima são de antes disso."), 700), g(4),
+				small(t("To test one value, the model may read the other rows of the same months.", "Para testar um valor, o modelo pode ler as outras linhas dos mesmos meses."), 700)), BorderLayout.NORTH);
 		return page(t("On later months, it predicts 4 of 5 columns better than their overall frequencies", "Nos meses seguintes, prevê 4 de 5 colunas melhor que as frequências gerais"),
 				t("Each column given everything else that is known about the row. Learned on the first four months, tested once on the last two.", "Cada coluna, dado tudo o mais que se sabe sobre a linha. Aprendeu nos quatro primeiros meses; um só teste nos dois últimos."), x);
 	}

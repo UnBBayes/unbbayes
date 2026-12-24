@@ -176,7 +176,11 @@ jobs:
         if: startsWith(github.ref, 'refs/heads/release/') || startsWith(github.ref, 'refs/tags/') || startsWith(github.base_ref, 'release/')
         env:
           GH_TOKEN: ${{ github.token }}
-        run: python3 tools/release/set_versions.py tools/release/versions.txt --check-shipped-notes --repo "$GITHUB_REPOSITORY"
+          # a core release branch or tag may carry a plug-in older than the newest published one (#2856)
+          TARGET: ${{ github.base_ref || github.ref }}
+        run: |
+          python3 tools/release/set_versions.py tools/release/versions.txt --check-shipped-notes \
+            --target "$TARGET" --repo "$GITHUB_REPOSITORY"
 
       - name: Build
         run: mvn -B -DskipTests package
@@ -1174,6 +1178,95 @@ jobs:
           overwrite: true
           retention-days: 30
 
+  # The nightly test of the pinned plug-in modules on main's own core (#3046): most modules test on a released core, so a core change that breaks one
+  # of them would not show until the pin moves (#2851). One job, on the schedule only; the module shards above keep testing the pinned core. Which
+  # modules, the version (from the root pom.xml) and the check of the core really used are in tools/ci/own_core.py. A failure opens the nightly issue.
+  modules-own-core:
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      UNBBAYES_DEBUG_OFF: 'true'
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      # a cache scope of its own: this job's smaller repository must not take the shards' key
+      - uses: ./.github/actions/maven-setup
+        with:
+          java-version: '21'
+          scope: modules-own-core
+          central-mirror: 'true'
+
+      - name: Install the core
+        run: mvn -B -DskipTests install
+
+      - name: Pick the pinned modules and main's core version
+        id: pick
+        run: |
+          modules=$(python3 tools/ci/own_core.py modules)
+          args=$(python3 tools/ci/own_core.py args)
+          echo "modules=$modules" >> "$GITHUB_OUTPUT"
+          echo "args=$args" >> "$GITHUB_OUTPUT"
+
+      # built on main's core too, so a change that breaks a module's source shows as well as one that breaks its tests
+      - name: Install the pinned modules and what they need
+        id: install
+        run: mvn -B -DskipTests -f modules/pom.xml -pl '${{ steps.pick.outputs.modules }}' -am '${{ steps.pick.outputs.args }}' install
+
+      # as in the shard `rest` (see modules-shard for why this image); in the foreground, as a night run has time
+      - name: Start MySQL and load the PRM.ru test databases
+        run: |
+          image=$(tools/ci/pull-image.sh public.ecr.aws/docker/library/mysql:8.4@sha256:2eefa37102820b382a2655dd5f0d3c237dc9e7101881cf8606f0552b134676ac)
+          docker run -d --name mysql -p 3306:3306 -e MYSQL_ROOT_PASSWORD=fds \
+            --health-cmd "mysqladmin ping -h 127.0.0.1 -pfds" --health-interval 5s --health-timeout 5s --health-retries 20 \
+            "$image"
+          for i in $(seq 1 60); do
+            if [ "$(docker inspect -f '{{.State.Health.Status}}' mysql)" = healthy ]; then break; fi
+            sleep 3
+          done
+          if [ "$(docker inspect -f '{{.State.Health.Status}}' mysql)" != healthy ]; then
+            docker logs mysql 2>&1 | tail -20
+            echo "MySQL did not become healthy" >&2
+            exit 1
+          fi
+          prm=modules/unbbayes.prs.prm.ru
+          mysql -h 127.0.0.1 -uroot -pfds -e 'CREATE DATABASE MDA'
+          mysql -h 127.0.0.1 -uroot -pfds MDA < $prm/examples/maritimeDomainAwareness/creationScript.SQL.sql
+          mysql -h 127.0.0.1 -uroot -pfds < $prm/src/test/resources/db/PathTesting.sql
+
+      - name: Build the class-timeout agent
+        run: tools/ci/class-timeout-agent/build.sh
+
+      # -T 2 as in the shard `rest` (modules-shard.py)
+      - name: Test the pinned modules on main's own core
+        env:
+          JAVA_TOOL_OPTIONS: -javaagent:${{ github.workspace }}/tools/ci/class-timeout-agent/target/class-timeout-agent.jar=budgets=${{ github.workspace }}/tools/ci/class-timeouts.properties
+        run: xvfb-run -a mvn -B -fae -T 2 -f modules/pom.xml -pl '${{ steps.pick.outputs.modules }}' '${{ steps.pick.outputs.args }}' test
+
+      - name: Check which core the tests ran on
+        if: ${{ !cancelled() && steps.pick.outcome == 'success' }}
+        shell: bash  # with pipefail, or tee would hide a failed check
+        run: python3 tools/ci/own_core.py check | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload test reports
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: surefire-reports-modules-own-core
+          path: modules/**/target/surefire-reports
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: Save the Maven cache (main only)
+        if: always()
+        uses: ./.github/actions/maven-cache-save
+        with:
+          scope: modules-own-core
+          # a failed test does not matter here: what matters is that the downloads (install) finished
+          complete: ${{ steps.install.outcome == 'success' }}
+
   # The nightly run's failure notice (#1613). One issue, "compat: nightly failed": opened on the first red
   # night, commented on every later red night, so it is not missed and not duplicated. Only for the schedule
   # event, and the only job here with a write permission (issues). It runs `gh` with the run's own token.
@@ -1183,7 +1276,7 @@ jobs:
     # is false only when the whole run was cancelled by hand, so a manual cancel opens no issue.
     # Java 27 is report-only and cannot fail its job, so it has its own notice, from newer-java's output.
     if: ${{ !cancelled() && github.event_name == 'schedule' && (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') || needs.newer-java.outputs.java27 == 'failure') }}
-    needs: [build, headless, newer-java, modules-shard, modules, launchers, learning-macos, plugins]
+    needs: [build, headless, newer-java, modules-shard, modules, launchers, learning-macos, plugins, modules-own-core]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:

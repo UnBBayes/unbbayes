@@ -1,6 +1,8 @@
 package unbbayes.actions;
 
 import java.io.File;
+import java.math.BigDecimal;
+import java.math.MathContext;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
@@ -8,6 +10,7 @@ import java.util.IdentityHashMap;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.Callable;
@@ -1524,7 +1527,34 @@ public class NetworkSession {
 	 * is possible under at least one decision (#193).
 	 */
 	boolean evidenceIsPossible() {
-		return network.PET() > 0;
+		// the logarithm too: with many findings P(evidence) can be too small for a float (#2916)
+		return network.PET() > 0 || network.getJunctionTree().getLogN() > Double.NEGATIVE_INFINITY;
+	}
+
+	/**
+	 * After propagation: P(evidence) as the actions return it. The float that the engine keeps, as written in decimal;
+	 * when it is too small for a float, the double from the logarithm, to 7 digits (#2916). A double is 0 below about
+	 * 1e-323; {@link #tinyEvidenceNote()} says so then.
+	 */
+	double probabilityOfEvidence() {
+		float value = network.PET();
+		double log = network.getJunctionTree().getLogN();
+		if (value >= Float.MIN_NORMAL || Double.isNaN(log) || Double.isInfinite(log)) {
+			return decimal(value);
+		}
+		return new BigDecimal(Math.exp(log)).round(new MathContext(7)).doubleValue();
+	}
+
+	/**
+	 * After propagation: a note with P(evidence) as a power of ten when it is possible but too small even for a double,
+	 * so that the 0 in {@link #probabilityOfEvidence()} is not read as impossible (#2916); else null.
+	 */
+	String tinyEvidenceNote() {
+		if (!evidenceIsPossible() || probabilityOfEvidence() > 0) {
+			return null;
+		}
+		return String.format(Locale.ROOT, "P(evidence) is about 10^%.1f, too small to write as a number, so it is given as 0.",
+				network.getJunctionTree().getLogN() / Math.log(10));
 	}
 
 	/** The error for evidence with probability 0. */

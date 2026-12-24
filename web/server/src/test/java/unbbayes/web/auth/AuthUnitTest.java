@@ -61,6 +61,12 @@ class AuthUnitTest {
 		// a secret store's trailing newline is not part of the secret, and the secret never prints
 		assertEquals("s3cret", auth.providers().get(0).clientSecret());
 		assertFalse(auth.providers().toString().contains("s3cret"));
+		// Google first, then by name, whatever order they were written in
+		assertEquals(java.util.List.of("Google", "Campus", "Lab"), good("unbbayes.web.auth.oidc.a.issuer-uri=https://id.example",
+				"unbbayes.web.auth.oidc.a.client-id=c", "unbbayes.web.auth.oidc.a.client-secret=t",
+				"unbbayes.web.auth.oidc.a.name=Lab", "unbbayes.web.auth.oidc.b.issuer-uri=https://id.example",
+				"unbbayes.web.auth.oidc.b.client-id=c", "unbbayes.web.auth.oidc.b.client-secret=t",
+				"unbbayes.web.auth.oidc.b.name=Campus").providers().stream().map(AuthProperties.Provider::name).toList());
 		assertEquals("https://web.example", auth.baseUrl());
 	}
 
@@ -262,7 +268,8 @@ class AuthUnitTest {
 
 	@Test
 	void reservedAuthorsAreRecognised() {
-		for (String reserved : new String[] { "admin", " Admin ", "rest", "rest:x", "user:1", "GUEST:ab", "link:3" }) {
+		for (String reserved : new String[] { "admin", " Admin ", "rest", "rest:x", "user:1", "GUEST:ab", "link:3", "mcp-agent",
+				"Anonymous" }) {
 			assertTrue(ReservedAuthors.isReserved(reserved), reserved);
 		}
 		for (String free : new String[] { null, "", "ana", "restaurant", "administrator", "users", "userx:1" }) {

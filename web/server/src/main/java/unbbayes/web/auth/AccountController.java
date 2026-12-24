@@ -28,7 +28,7 @@ import unbbayes.web.rest.ApiError;
  * <ul>
  * <li>{@code GET /api/account}: who is signed in, how, and which providers there are;</li>
  * <li>{@code PATCH /api/account}: a new display name;</li>
- * <li>{@code DELETE /api/account/identities/<provider>}: unlink a provider, except the last one;</li>
+ * <li>{@code DELETE /api/account/identities/<provider>}: unlink a provider, except the last one, after a recent sign-in;</li>
  * <li>{@code POST /api/account/sign-out-everywhere}.</li>
  * </ul>
  *
@@ -100,11 +100,15 @@ class AccountController {
 		if (session.isEmpty()) {
 			return signedOut();
 		}
-		return switch (users.unlink(session.get().userId(), provider)) {
+		if (!SignedInSession.isRecent(request, Instant.now())) {
+			return answer(HttpStatus.FORBIDDEN, new ApiError("recent_sign_in_required",
+					"this needs a sign-in from the last " + SignedInSession.RECENT.toMinutes() + " minutes", "Sign in again first."));
+		}
+		return switch (users.unlink(session.get().userId(), provider, providers.ids())) {
 			case DONE -> account(request);
 			case NOT_LINKED -> answer(HttpStatus.NOT_FOUND, new ApiError("not_linked", "this account has no such sign-in method", null));
 			case LAST -> answer(HttpStatus.CONFLICT, new ApiError("last_sign_in_method",
-					"this is the account's only sign-in method", "Link another one first."));
+					"this is the account's only working sign-in method", "Link another one first."));
 		};
 	}
 

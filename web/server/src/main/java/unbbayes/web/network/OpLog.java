@@ -13,12 +13,21 @@ import java.util.Optional;
  */
 public interface OpLog {
 
+	/** Registers a new, empty network that anyone with its id may open ({@link Ownership#LEGACY}). */
+	default void create(String networkId) {
+		create(networkId, Ownership.LEGACY);
+	}
+
 	/**
-	 * Registers a new, empty network (version 0).
+	 * Registers a new, empty network (version 0) with its owner, in one step: there is no moment when it
+	 * exists without its owner (#1349).
 	 *
 	 * @throws OpLogException if it exists already, or the log cannot be written
 	 */
-	void create(String networkId);
+	void create(String networkId, Ownership ownership);
+
+	/** Who the network belongs to (#1349), soft-deleted or not; empty if there is no such network. */
+	Optional<Ownership> ownership(String networkId);
 
 	/** True if the network was created. */
 	boolean exists(String networkId);
@@ -61,6 +70,12 @@ public interface OpLog {
 
 	/** The networks, the most recently changed first, at most {@code limit} of them. */
 	List<Entry> list(int limit);
+
+	/** As {@link #list(int)}, only the {@link Ownership.State#LEGACY} networks (#2968). */
+	List<Entry> listLegacy(int limit);
+
+	/** As {@link #list(int)}, only the networks this account owns (#1349). */
+	List<Entry> listOwned(java.util.UUID user, int limit);
 
 	/** How many networks exist (#1263: the cap on networks). */
 	long count();

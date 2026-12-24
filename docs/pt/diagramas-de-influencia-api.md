@@ -137,6 +137,65 @@ perfurar numa estrutura fechada (*closed*) ou aberta (*open*), e não numa difus
    **Reiniciar as crenças** (*Reset beliefs*) faz no editor, decide testar, lê a probabilidade do resultado,
    entra o resultado e compara as duas opções de `Drill`.
 
+## O melhor plano numa chamada só
+
+O programa acima entra cada resultado por conta própria. `BestPlan.of(net)` faz isso por você, numa cópia: a sua rede
+e as evidências dela não mudam, e você não precisa compilá-la antes.
+
+```java title="BestPlanExample.java"
+import java.io.File;
+import java.util.Arrays;
+
+import unbbayes.io.NetIO;
+import unbbayes.prs.bn.ProbabilisticNetwork;
+import unbbayes.prs.id.BestPlan;
+
+/** Prints what follows from the best choice of the first open decision. */
+public class BestPlanExample {
+
+    public static void main(String[] args) throws Exception {
+        ProbabilisticNetwork net = (ProbabilisticNetwork) new NetIO().load(new File(args[0]));
+        for (BestPlan.Entry entry : BestPlan.of(net).getEntries()) {
+            System.out.println(entry.getNode().getName() + ": " + entry.getStatus()
+                    + ", assumes " + entry.getAssumedChoices());
+            if (entry.getStatus() == BestPlan.Status.BEST_FOR_EACH_RESULT) {
+                for (BestPlan.Result result : entry.getResults()) {
+                    System.out.println("  " + result.getGiven() + ": best " + result.getBest());
+                }
+            } else {
+                System.out.println("  " + Arrays.toString(rounded(entry.getValues())) + " " + entry.getBest());
+            }
+        }
+    }
+
+    private static double[] rounded(double[] values) {
+        for (int i = 0; i < values.length; i++) {
+            values[i] = Math.round(values[i] * 100) / 100.0;
+        }
+        return values;
+    }
+}
+```
+
+Execute do mesmo jeito, com `examples/bn/net/oil-wildcatter.net`:
+
+```text title="Output"
+Test: EXPECTED_UTILITIES, assumes {}
+  [22.5, 20.0] [yes]
+Seismic: PROBABILITIES, assumes {Test=yes}
+  [0.24, 0.35, 0.41] []
+Drill: BEST_FOR_EACH_RESULT, assumes {Test=yes}
+  {Seismic=closed}: best [yes]
+  {Seismic=open}: best [yes]
+  {Seismic=diffuse}: best [no]
+```
+
+- `Seismic` tem as probabilidades *se ela testar*, e `getAssumedChoices()` diz isso.
+- `Drill` tem a melhor escolha para cada resultado de `Seismic`. Um resultado com probabilidade 0 fica de fora.
+- Só a próxima decisão é preenchida. As decisões depois dela ficam como `DECIDE_FIRST`, e `getDecision()` diz qual
+  decisão tomar primeiro.
+- Se duas escolhas são igualmente boas, `getBest()` traz as duas, e o que vem depois é um `TIE`, sem números.
+
 ## Próximos passos
 
 - [Using UnBBayes as API](../wiki/using-unbbayes-as-api.md) (em inglês): abrir, editar e salvar redes a partir

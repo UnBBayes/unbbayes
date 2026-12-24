@@ -37,6 +37,13 @@ public class Resources_pt extends ControllerResources_pt {
 	static final Object[][] contents =
 	{	
 		
+		/* The engine's lock (#2959): {0} is one of the holders below, or a plug-in's name */
+		{"engineBusy", "O motor MEBN est\u00e1 ocupado com {0}. Tente de novo quando terminar."},
+		/* {0} is the model's name */
+		{"engineHolderQuery", "uma pergunta sobre {0}"},
+		{"engineHolderKnowledgeBase", "a base de conhecimento de {0}"},
+		{"engineHolderHeadless", "uma pergunta de um script ou plug-in"},
+
 		/* Exceptions MEBN */
 		{"withoutMFrag", "Nenhuma MFrag encontrada"}, 
 		

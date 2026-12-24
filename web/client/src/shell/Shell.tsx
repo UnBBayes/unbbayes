@@ -4,6 +4,7 @@
 import * as Menu from '@radix-ui/react-dropdown-menu';
 import { useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react';
 
+import { AccountControl } from '../account/AccountControl';
 import type { Messages } from '../i18n';
 import { ThemeToggle } from '../theme/ThemeToggle';
 import { BrandMark } from './BrandMark';
@@ -213,6 +214,7 @@ export function TopBar({ messages, title, actions, exports, exportHint, onShortc
           </a>
         </Tip>
       )}
+      <AccountControl messages={messages} />
     </header>
   );
 }
