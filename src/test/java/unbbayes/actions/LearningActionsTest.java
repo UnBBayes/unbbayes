@@ -31,6 +31,10 @@ import unbbayes.prs.Node;
 import unbbayes.prs.bn.PotentialTable;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.ProbabilisticNode;
+import unbbayes.prs.bn.numeric.NumericParser;
+import unbbayes.prs.bn.numeric.NumericPart;
+import unbbayes.prs.bn.numeric.NumericType;
+import unbbayes.prs.bn.numeric.ParentTypes;
 
 /**
  * The plumbing of load_data, learn_network and fit_cpts (issue #1088) over a stub learner: the
@@ -382,6 +386,22 @@ public class LearningActionsTest {
 		assertEquals(0.5f, cell(net, "A", 0), 1e-6);
 		assertEquals("llm", session.getProvenance(net.getNode("A")).sourceOf(0));
 		assertEquals(0.5f, cell(net, "B", 0), 1e-6);
+	}
+
+	/** A network with a calculated table is refused before the fit starts (#2803). */
+	@Test
+	public void fitCptsRefusesACalculatedTable() {
+		buildModel();
+		ok("load_data", "{'columns': ['A'], 'rows': [['yes']]}");
+		((ProbabilisticNode) session.getNetwork().getNode("B")).setNumericPart(NumericPart.numeric(
+				NumericType.REAL, NumericParser.numeric("normal(0, 1)",
+						NumericType.REAL, ParentTypes.of(Collections.<String, NumericType>emptyMap(),
+						Collections.<String, List<String>>emptyMap())),
+				Collections.<Double>emptyList(), 4));
+		learner.lastWeight = -1;
+		ActionException e = fails(ActionException.UNSUPPORTED_NODE, "fit_cpts", null);
+		assertTrue(e.getMessage(), e.getMessage().contains("the table of B is calculated"));
+		assertEquals("the learner didn't run", -1, learner.lastWeight, 0);
 	}
 
 	@Test

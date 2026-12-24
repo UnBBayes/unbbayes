@@ -10,9 +10,10 @@
 // twice.
 
 import { applyOp } from './reducers';
+import { judge, touchedBy, type Lost } from './kept';
 import { changedSince, footprint, inverseOf, type Footprint, type Op } from './undo';
 import type { BeliefsMessage, NetworkDoc, OpAnswer, OpError, OpMessage, ServerMessage, TableRow } from './types';
-import { forgetUnsent, keepUnsent, unsentEdits } from './unsent';
+import { forgetUnsent, keepUnsent, unsentEdits, type UnsentEdit } from './unsent';
 
 /** The part of WebSocket the store uses, so tests can give it a fake. */
 export interface SocketLike {
@@ -45,6 +46,11 @@ export interface PendingOp {
   action: string;
   args: Record<string, unknown> | null;
   baseVersion: number;
+}
+
+/** An edit that could not be made, and why if the page knows. */
+export interface DroppedEdit extends PendingOp {
+  why?: Lost;
 }
 
 export interface Rejection {
@@ -145,7 +151,11 @@ export class NetworkStore {
   /** True once the network opened again without the account whose sign-in ended (#3075). */
   signInEnded = false;
   /** Edits that could not be made: kept from before signing in again, or unanswered when the access ended (#3075). */
-  dropped: PendingOp[] = [];
+  dropped: DroppedEdit[] = [];
+  /** The network as it was shown when each waiting edit was made; it goes away with the edit. */
+  private madeOn = new WeakMap<PendingOp, NetworkDoc>();
+  /** How many edits wait in this browser for the account whose sign-in ended (#3376). */
+  keptCount = 0;
   /** The account that signed in here, whose edits are kept if the sign-in ends. */
   private account: string | null = null;
   /** The ids of the kept edits sent again and not answered yet. */
@@ -155,6 +165,11 @@ export class NetworkStore {
 
   /** True if the network is a guest's (#1348). */
   guest = false;
+
+  /** True if it was made before accounts and nobody has claimed it (#1349). */
+  legacy = false;
+  /** When such a network stops opening by its link; null for no date. */
+  linkEnds: string | null = null;
 
   /** True if the server lets only the holder of the network's owner token rename it (#2972). */
   private renameNeedsToken = false;
@@ -251,12 +266,28 @@ export class NetworkStore {
   }
 
   /**
-   * Puts the kept edits before this page's own, and returns them. None while the network is open without the account:
+   * Puts the kept edits that may still be made before this page's own, and returns them. One that would replace what
+   * somebody changed since is listed instead (#3376), and one the network already has is forgotten. None while the network is open without the account:
    * another tab may have kept them for it, and what is left here may refuse them (review of #3338).
    */
   private takeUpKept(): PendingOp[] {
-    const again = this.account === null || this.signInEnded ? []
-      : unsentEdits(this.account, this.options.networkId).filter((op) => !this.isPending(op.clientOpId));
+    if (this.account === null || this.signInEnded || !this.confirmed) {
+      return [];
+    }
+    const edits = unsentEdits(this.account, this.options.networkId).filter((op) => !this.isPending(op.clientOpId));
+    const verdicts = judge(this.confirmed, edits);
+    const again: PendingOp[] = [];
+    edits.forEach(({ touched: _touched, ...op }, i) => {
+      const verdict = verdicts[i];
+      if (verdict === 'make') {
+        again.push(op);
+        return;
+      }
+      this.forgetKept(op.clientOpId);
+      if (verdict !== 'there') {
+        this.dropped = [...this.dropped, { ...op, why: verdict }];
+      }
+    });
     again.forEach((op) => this.kept.add(op.clientOpId));
     this.pending = again.length > 0 ? [...again, ...this.pending] : this.pending;
     return again;
@@ -282,6 +313,18 @@ export class NetworkStore {
     this.pending = [];
   }
 
+  /**
+   * The edits without an answer, each with what it touches, to tell later whether somebody changed that (#3376). It is
+   * compared with the network the person saw when making the edit: the one here now may have somebody's change already.
+   */
+  private withTouched(): UnsentEdit[] {
+    return this.pending.map((op) => {
+      const doc = this.madeOn.get(op);
+      const step = doc && touchedBy(doc, op);
+      return step ? { ...op, touched: step.touched } : op;
+    });
+  }
+
   private forgetKept(clientOpId: string): void {
     this.kept.delete(clientOpId);
     if (this.account !== null) {
@@ -293,7 +336,7 @@ export class NetworkStore {
   private end(why: AccessEnd): void {
     this.ended = why;
     if (why === 'signed-out' && this.account !== null) {
-      keepUnsent(this.account, this.options.networkId, this.pending);
+      this.keptCount = keepUnsent(this.account, this.options.networkId, this.withTouched()) ? this.pending.length : 0;
     } else {
       this.dropAll();
     }
@@ -420,6 +463,10 @@ export class NetworkStore {
 
   private enqueue(action: string, args: Record<string, unknown> | null): { clientOpId: string; answer: Promise<OpAnswer> } {
     const op: PendingOp = { clientOpId: this.options.newId(), action, args, baseVersion: this.confirmed?.version ?? 0 };
+    const seen = this.view();
+    if (seen) {
+      this.madeOn.set(op, seen);
+    }
     this.pending = [...this.pending, op];
     const answer = this.wait(op.clientOpId);
     this.sendOp(op);
@@ -519,6 +566,14 @@ export class NetworkStore {
     };
   }
 
+  /** Connects again, to hear what this browser may do with the network now that it is the account's (#1349). */
+  reconnect(): void {
+    if (this.status !== 'closed') {
+      this.open(this.confirmed?.version ?? 0);
+      this.notify();
+    }
+  }
+
   /** Stops listening to the current socket and returns it. */
   private detach(): SocketLike | null {
     const socket = this.socket;
@@ -590,6 +645,8 @@ export class NetworkStore {
         this.status = 'ready';
         this.renameNeedsToken = message.renameNeedsToken === true;
         this.guest = message.guest === true;
+        this.legacy = message.legacy === true;
+        this.linkEnds = message.linkEnds ?? null;
         this.attempts = 0;
         if (this.refusedOnce && this.account !== null) {
           this.signInEnded = true;

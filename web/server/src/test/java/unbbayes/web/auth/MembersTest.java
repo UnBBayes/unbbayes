@@ -14,6 +14,8 @@ import static unbbayes.web.auth.ShareLinkTest.visitor;
 import java.net.http.HttpResponse;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.Callable;
@@ -98,7 +100,9 @@ class MembersTest {
 		before.op("add_node", NODE.formatted("A"));
 		assertEquals("forbidden_role", before.next("rejected").getJSONObject("error").getString("code"));
 		TestSocket socket = open(bia, SERVER.base, id);
-		assertTrue(socket.next("ready").getJSONObject("shared").getBoolean("member"));
+		JSONObject shared = socket.next("ready").getJSONObject("shared");
+		assertTrue(shared.getBoolean("member"));
+		assertEquals("Ana [\"mock\"]", shared.getString("by") + " " + shared.getJSONArray("byProviders"));
 
 		String one = members(id) + "/" + member.getString("id");
 		assertEquals(204, owner.script("DELETE", one, null).statusCode());
@@ -166,6 +170,45 @@ class MembersTest {
 		assertEquals(List.of(second + " editor"), listed(bia, "?scope=shared"), "a deleted network is in no list");
 		assertEquals(200, owner.script("POST", "/api/networks/" + first + "/restore", null).statusCode());
 		assertEquals(2, listed(bia, "?scope=shared").size(), "restoring it brings its members back");
+	}
+
+	/** The deleted networks in who's lists: the first one's id, once its dates are found right. Empty if there are none. */
+	private static String deleted(TestBrowser who, String query) throws Exception {
+		JSONArray list = new JSONArray(who.send("GET", "/api/networks" + query, null).body());
+		List<JSONObject> deleted = IntStream.range(0, list.length()).mapToObj(list::getJSONObject).filter(n -> n.has("deletedAt")).toList();
+		if (deleted.isEmpty()) {
+			return "";
+		}
+		assertTrue(list.getJSONObject(list.length() - 1).has("deletedAt"), "after the others");
+		JSONObject last = deleted.get(0);
+		assertEquals(Instant.parse(last.getString("deletedAt")).plus(Duration.ofDays(7)), Instant.parse(last.getString("restorableUntil")));
+		return last.getString("id");
+	}
+
+	@Test
+	void onlyTheOwnerFindsADeletedNetworkInTheirListAndRestoresItFromThere() throws Exception {
+		TestBrowser owner = signedIn("Ana");
+		TestBrowser bia = signedIn("Bia");
+		TestBrowser guest = visitor();
+		for (TestBrowser who : List.of(owner, guest)) {
+			String id = create(who);
+			create(who);
+			if (who == owner) {
+				join(owner, bia, id, "editor");
+			}
+			String at = "/api/networks/" + id;
+			assertEquals("", deleted(who, "?deleted=true"));
+			assertEquals(204, who.script("DELETE", at, null).statusCode());
+			assertEquals(id, deleted(who, "?deleted=true"));
+			assertEquals(id, deleted(who, "?deleted=true&scope=mine&limit=1"), "the live ones don't take its place");
+			assertEquals("", deleted(who, ""), "only when asked for: whoever lists networks to open them can't open it");
+			assertEquals("", deleted(who, "?deleted=true&scope=shared"));
+			for (TestBrowser other : List.of(bia, visitor(), signedIn("Caio"))) {
+				assertEquals("", deleted(other, "?deleted=true"));
+			}
+			assertEquals(200, who.script("POST", at + "/restore", null).statusCode());
+			assertEquals("", deleted(who, "?deleted=true"));
+		}
 	}
 
 	@Test

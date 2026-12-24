@@ -120,6 +120,7 @@ public final class TableActions {
 	static boolean write(NetworkSession session, CptLayout layout, double[][] values, Provenance provenance)
 			throws ActionException {
 		Node node = layout.getNode();
+		NumericNodes.requireTableByHand(node);
 		NodeEdit.State before = NodeEdit.capture(session.requireNetwork(), node);
 		for (int r = 0; r < values.length; r++) {
 			for (int s = 0; s < values[r].length; s++) {
@@ -145,7 +146,7 @@ public final class TableActions {
 	 * @return true if an undo step was recorded
 	 */
 	static boolean record(NetworkSession session, Node node, UndoableEdit tableEdit, Provenance before,
-			Provenance after) {
+			Provenance after) throws ActionException {
 		if (before == after) {
 			session.record(tableEdit);
 			return tableEdit != null;
@@ -370,6 +371,7 @@ public final class TableActions {
 		protected ActionResult run(NetworkSession session, Args args) throws ActionException {
 			ContinuousNodes.requireEditable(session.node(args.string("node")), "set_cpt");
 			Node node = StructureActions.nodeOf(session, args.string("node"), "set_cpt", "chance", "utility");
+			NumericNodes.requireTableByHand(node);
 			CptLayout layout = new CptLayout(node);
 			boolean normalize = args.optBoolean("normalize", false);
 			if (layout.isUtility() && normalize) {
@@ -746,6 +748,7 @@ public final class TableActions {
 		@Override
 		protected ActionResult run(NetworkSession session, Args args) throws ActionException {
 			ProbabilisticNode node = StructureActions.editableChanceNode(session, args.string("node"), "suggest_cpt");
+			NumericNodes.requireTableByHand(node);
 			CptLayout layout = new CptLayout(node);
 			boolean normalize = args.optBoolean("normalize", false);
 			JSONArray probabilities = args.optArray("probabilities");

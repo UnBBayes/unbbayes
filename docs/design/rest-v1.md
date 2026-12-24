@@ -393,6 +393,8 @@ them.
   `unbbayes.web.list-networks` (#1342).
 - A signed-in caller can add `?scope=mine|shared`. Their default is `gallery,mine,shared`; `mine` and
   `shared` aren't affected by `list-networks`.
+- `?deleted=true` adds the caller's own deleted networks, each with `deletedAt` and `restorableUntil`, after the others and
+  up to `limit` more. They are left out by default, because opening one answers `410` (#3434).
 - The cursor is opaque and stable over the union.
 - **Caching:** the gallery-only response stays `public` with its own `ETag`. Any response with `mine`
   or `shared` is `Cache-Control: private` with `Vary: Cookie, Authorization`, and its `ETag` is never

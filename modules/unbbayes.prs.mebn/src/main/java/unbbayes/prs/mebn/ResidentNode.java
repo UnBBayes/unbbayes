@@ -511,11 +511,33 @@ public class ResidentNode extends MultiEntityNode
 				this.addArgument(argument); 
 			}
 			
-			for(InputNode inputNode: getInputInstanceFromList()){
-				inputNode.updateResidentNodePointer(); 
+			// the formulas and input nodes that use this node keep their arguments, and get an empty one for the new one (#3406)
+			for (ResidentNodePointer pointer : getAllResidentNodePointers()) {
+				pointer.addArgument(ov.getValueType());
 			}
 			
 			updateLabel(); 
+			updateFormulaLabels();
+		}
+	}
+	
+	/** Shows this node's arguments again in the formulas that use it. */
+	private void updateFormulaLabels() {
+		boolean inFormula = false;
+		for (ResidentNodePointer pointer : listPointers) {
+			inFormula |= !(pointer.getOwnerNode() instanceof InputNode);
+		}
+		MultiEntityBayesianNetwork model = getMFrag() == null ? null : getMFrag().getMultiEntityBayesianNetwork();
+		if (!inFormula || model == null) {
+			return;
+		}
+		// the owner of a pointer in a nested formula isn't the context node that the window shows
+		for (MFrag any : model.getDomainMFragList()) {
+			for (ContextNode context : any.getContextNodeList()) {
+				if (context.getFormulaTree() != null) {
+					context.updateLabel();
+				}
+			}
 		}
 	}
 	
@@ -524,6 +546,7 @@ public class ResidentNode extends MultiEntityNode
 	 */
 	public void removeArgument(OrdinaryVariable ov){
 		
+		int index = getOrdinaryVariableIndex(ov); // before it goes
 		getOrdinaryVariableList().remove(ov);
 
 		int indexOfArgumentRemoved = 0; 
@@ -544,7 +567,13 @@ public class ResidentNode extends MultiEntityNode
 			}
 		}
 		
+		// every formula and input node that uses this node loses the same argument, in any MFrag (#3323, #3406)
+		for (ResidentNodePointer pointer : getAllResidentNodePointers()) {
+			pointer.removeArgument(index);
+		}
+		
 		updateLabel(); 
+		updateFormulaLabels();
 	}
 	
 	/* (non-Javadoc)

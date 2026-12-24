@@ -90,8 +90,25 @@ export interface AccountMessages {
   fromBefore: (n: number) => string;
   thisFromBefore: string;
   keep: string;
+  /** A network from before accounts (#1349); the dates are written out already. */
+  legacyLabel: string;
+  legacyOpen: (until: string | null) => string;
+  legacyEndsSoon: (on: string) => string;
+  /** `claimBy` is null once that day has passed: it may still be there to claim, but no date is sure. */
+  legacyEnded: (on: string, claimBy: string | null) => string;
+  signInToClaim: string;
+  claim: string;
+  signInToCopy: string;
+  saveCopy: string;
+  claimAsk: (name: string) => string;
+  cancel: string;
+  claimedNow: (name: string) => string;
+  copyMade: string;
   droppedEdits: (n: number) => string;
   lostEdits: (n: number) => string;
+  signedOutKept: (n: number) => string;
+  changedSince: string;
+  wasDeleted: (node: string) => string;
   show: string;
   hide: string;
   edits: EditNames;
@@ -183,8 +200,25 @@ const en: AccountMessages = {
   fromBefore: (n) => (n === 1 ? '1 network from before you signed in.' : `${n} networks from before you signed in.`),
   thisFromBefore: 'This network is from before you signed in. Keep it to open it with your account.',
   keep: 'Keep…',
+  legacyLabel: 'Made before accounts',
+  legacyOpen: (until) => `This network was made before accounts. Anyone with its link can open and edit it${until ? ` until ${until}` : ''}.`,
+  legacyEndsSoon: (on) => `This network stops being reachable by its link on ${on}. Claim it or save a copy to keep it.`,
+  legacyEnded: (on, claimBy) => `This network's link stopped working on ${on}.${claimBy ? ` Claim it by ${claimBy} to keep it.` : ''}`,
+  signInToClaim: 'Sign in to claim it',
+  claim: 'Claim it',
+  signInToCopy: 'Sign in to save a copy',
+  saveCopy: 'Save a copy to my account',
+  claimAsk: (name) =>
+    `Claim "${name}"? It becomes private, and its present link stops working for everyone else now. You can share it again with a new link.`,
+  cancel: 'Cancel',
+  claimedNow: (name) => `"${name}" is yours now. Only you can open it.`,
+  copyMade: "This is your copy, without the evidence. The original hasn't changed.",
   droppedEdits: (n) =>
     n === 1 ? "1 change made while you were signed out couldn't be applied." : `${n} changes made while you were signed out couldn't be applied.`,
+  signedOutKept: (n) =>
+    `You've been signed out. ${n === 1 ? '1 change is' : `${n} changes are`} kept in this browser for 30 days. Sign in with the same account to save ${n === 1 ? 'it' : 'them'}.`,
+  changedSince: 'someone changed it since',
+  wasDeleted: (node) => `${node} was deleted`,
   lostEdits: (n) => (n === 1 ? '1 change may not have been saved.' : `${n} changes may not have been saved.`),
   show: 'Show',
   hide: 'Hide',
@@ -292,8 +326,27 @@ const pt: AccountMessages = {
   fromBefore: (n) => (n === 1 ? '1 rede de antes de você entrar.' : `${n} redes de antes de você entrar.`),
   thisFromBefore: 'Esta rede é de antes de você entrar. Mantenha-a para abri-la com sua conta.',
   keep: 'Manter…',
+  legacyLabel: 'De antes das contas',
+  legacyOpen: (until) => `Esta rede é de antes das contas. Quem tiver o link pode abri-la e editá-la${until ? ` até ${until}` : ''}.`,
+  legacyEndsSoon: (on) => `O link desta rede deixa de funcionar em ${on}. Reivindique-a ou salve uma cópia para não perdê-la.`,
+  legacyEnded: (on, claimBy) => `O link desta rede deixou de funcionar em ${on}.${claimBy ? ` Reivindique-a até ${claimBy} para não perdê-la.` : ''}`,
+  signInToClaim: 'Entrar para reivindicá-la',
+  claim: 'Reivindicar',
+  signInToCopy: 'Entrar para salvar uma cópia',
+  saveCopy: 'Salvar uma cópia na minha conta',
+  claimAsk: (name) =>
+    `Reivindicar "${name}"? Ela passa a ser privada, e o link atual deixa de funcionar agora para todos os outros. Você pode compartilhá-la de novo com um link novo.`,
+  cancel: 'Cancelar',
+  claimedNow: (name) => `"${name}" agora é sua. Só você pode abri-la.`,
+  copyMade: 'Esta é a sua cópia, sem as evidências. A original não mudou.',
   droppedEdits: (n) =>
     n === 1 ? '1 alteração feita enquanto você estava desconectado não pôde ser aplicada.' : `${n} alterações feitas enquanto você estava desconectado não puderam ser aplicadas.`,
+  signedOutKept: (n) =>
+    n === 1
+      ? 'Sua sessão terminou. 1 alteração fica guardada neste navegador por 30 dias. Entre com a mesma conta para salvá-la.'
+      : `Sua sessão terminou. ${n} alterações ficam guardadas neste navegador por 30 dias. Entre com a mesma conta para salvá-las.`,
+  changedSince: 'alguém a mudou depois',
+  wasDeleted: (node) => `${node} foi excluído`,
   lostEdits: (n) => (n === 1 ? '1 alteração pode não ter sido salva.' : `${n} alterações podem não ter sido salvas.`),
   show: 'Mostrar',
   hide: 'Ocultar',

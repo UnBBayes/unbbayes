@@ -1,5 +1,6 @@
 package unbbayes.prs.mebn;
 
+import java.util.Arrays;
 import java.util.Vector;
 
 import unbbayes.prs.Node;
@@ -211,6 +212,23 @@ public class ResidentNodePointer {
 		if (removed != null && !stillUsed) {
 			removed.removeIsArgumentOfList(this);
 		}
+		if (node instanceof InputNode) {
+			((InputNode) node).updateLabel();
+		}
+	}
+
+	/**
+	 * Adds an empty position at the end, because the resident node has a new argument there. The others stay. An input node gets
+	 * its new label; see {@link #removeArgument(int)} for a formula.
+	 *
+	 * @param type of the new argument
+	 */
+	void addArgument(Type type) {
+		ordinaryVariableList = Arrays.copyOf(ordinaryVariableList, numberArguments + 1);
+		typesOfOrdinaryVariableList = Arrays.copyOf(typesOfOrdinaryVariableList, numberArguments + 1);
+		typesOfOrdinaryVariableList[numberArguments] = type;
+		type.addUserObject(this);
+		numberArguments++;
 		if (node instanceof InputNode) {
 			((InputNode) node).updateLabel();
 		}

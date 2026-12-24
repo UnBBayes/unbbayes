@@ -315,6 +315,7 @@ A banner on each network from before accounts, under the top bar. What it says d
 | Has only the link, signed in | The same, with `[Save a copy to my account]` |
 | The server has set no end date | Without *until {date}* |
 | After the end date, with its key | `This network's link stopped working on {date}. Claim it by {date} to keep it.` with `[Claim it]` or `[Sign in to claim it]` |
+| After the claim-by date, with its key | Only `This network's link stopped working on {date}.`, with the same button: until it is removed for good a claim can still work, but no date is sure |
 | After the end date, without its key | The network doesn't open (§12) |
 
 - **The info style** until the last 14 days. Then it uses the warning colour (`#C2410C` /
@@ -567,7 +568,8 @@ it can't describe.
 - **Unsent edits after signing back in.** The editor reloads the network and replays the kept edits
   with their client op ids (idempotent, ADR §2):
   - **an edit is made only if what it touches still looks as it did before the edit** ([#3376](https://github.com/UnBBayes/unbbayes/issues/3376)). If somebody changed it since, the edit isn't made. Edits whose node or
-    state is gone aren't made either. Several kept edits to one node still go through, each compared with the one before;
+    state is gone aren't made either. Several kept edits to one node still go through, each compared with the one before.
+    An edit the server already has is neither made again nor listed;
   - if the role is now viewer, or the network is gone, every kept edit is dropped.
 
   When any edit is dropped, a toast reads
@@ -581,6 +583,8 @@ it can't describe.
   makes them. Each is deleted 30 days after it was kept, when the web app next starts in that browser, whoever is signed
   in. The node panel is read-only too, and keeps what was typed in it. If the second try opens the network through a
   link that only lets people look, edits still waiting are kept for the account and the editor ends as signed out.
+  Each kept edit is stored with how what it touches looked before and after it, and a row of edits to one node is
+  compared step by step. A page left open without the account takes up none of them.
   When the access ends (4403) or the network is deleted, edits without an answer are listed as well:
   `{n} changes may not have been saved.`
 - **4403** (role removed or link revoked):
@@ -699,6 +703,10 @@ The [design review](https://github.com/UnBBayes/unbbayes/issues/1353#issuecommen
 | Roles that end by themselves | None yet | Under *People*, the same choice as *ends* on a link |
 
 **Needs work outside these screens, before sign-in goes live** ([#1353](https://github.com/UnBBayes/unbbayes/issues/1353))
+
+All four are built in [#3434](https://github.com/UnBBayes/unbbayes/issues/3434); *today* below is before it. The deleted networks come with
+`GET /api/networks?deleted=true`, the owner's providers as `shared.byProviders` in `ready`, and deleting follows sign-in with
+`UNBBAYES_WEB_ALLOW_DELETE=with-sign-in`.
 
 | What | Why |
 |---|---|

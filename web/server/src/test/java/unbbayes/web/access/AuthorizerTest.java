@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -72,9 +73,9 @@ class AuthorizerTest {
 		for (LinkGrants.Role member : LinkGrants.Role.values()) {
 			for (LinkGrants.Role link : LinkGrants.Role.values()) {
 				Authorizer shared = new Authorizer(auth, networks,
-						(network, holders) -> Optional.of(new LinkGrants.Grant("g1", link, Instant.MAX, "Ana")),
+						(network, holders) -> Optional.of(new LinkGrants.Grant("g1", link, Instant.MAX, new LinkGrants.Owner("Ana", List.of("google")))),
 						(network, user) -> user.toString().equals(OTHER.principalId())
-								? Optional.of(new LinkGrants.Grant("", member, null, "Ana", true)) : Optional.empty());
+								? Optional.of(new LinkGrants.Grant("", member, null, new LinkGrants.Owner("Ana", List.of("google")), true)) : Optional.empty());
 				boolean edits = member == LinkGrants.Role.EDITOR;
 				assertEquals("ok", ask(shared, OTHER, own, Need.READ, null));
 				assertEquals(edits ? "ok" : "forbidden_role", ask(shared, OTHER, own, Need.EDIT, null));
@@ -100,7 +101,7 @@ class AuthorizerTest {
 		String guests = networks.create(null, Ownership.ofGuest(GUEST.principalId()));
 		for (LinkGrants.Role role : LinkGrants.Role.values()) {
 			Authorizer shared = new Authorizer(auth, networks, (network, holders) -> holders.contains("holder")
-					? Optional.of(new LinkGrants.Grant("g1", role, Instant.MAX, "Ana")) : Optional.empty(), (network, user) -> Optional.empty());
+					? Optional.of(new LinkGrants.Grant("g1", role, Instant.MAX, new LinkGrants.Owner("Ana", List.of("google")))) : Optional.empty(), (network, user) -> Optional.empty());
 			for (Caller who : new Caller[] { OTHER, GUEST, NOBODY }) {
 				Caller holder = new Caller(who.kind(), who.principalId(), "", who.clientKey(), Set.of(), Set.of("holder"));
 				assertEquals("ok", ask(shared, holder, own, Need.READ, null));
@@ -321,9 +322,15 @@ class AuthorizerTest {
 		assertEquals(Optional.empty(), before.linkEnds(own));
 		assertEquals(Optional.empty(), before.linkEnds("no-such-network"));
 		assertEquals(Optional.empty(), on.linkEnds(id), "no date is set");
+		assertTrue(before.opensAsLegacy(id));
+		assertTrue(on.opensAsLegacy(id), "without a date too");
+		assertFalse(before.opensAsLegacy(own));
+		assertFalse(before.opensAsLegacy("no-such-network"));
+		assertFalse(at("off", GRACE_END.minusMillis(1)).opensAsLegacy(id), "without accounts every network is like that");
 
 		Authorizer after = at("on", GRACE_END);
 		assertEquals(Optional.empty(), after.linkEnds(id));
+		assertFalse(after.opensAsLegacy(id));
 		for (Need need : Need.values()) {
 			for (Caller anyone : new Caller[] { NOBODY, OWNER, GUEST, LINK }) {
 				assertEquals("unknown_network", ask(after, anyone, id, need, null), need + " " + anyone.kind());

@@ -74,7 +74,7 @@ public class LearningIT {
 		}
 		Files.write(in.toPath(), lines.toString().getBytes(StandardCharsets.UTF_8));
 		String server = System.getProperty("unbbayes.mcp.jar", "target/unbbayes-mcp.jar");
-		// the command of docs/developer/mcp-server.md, "Learning from data"
+		// the plug-in on the class path by hand; smoke-test.sh checks the downloads, which find it in lib/ (#1008)
 		ProcessBuilder builder = new ProcessBuilder(
 				System.getProperty("java.home") + File.separator + "bin" + File.separator + "java",
 				"-Djava.awt.headless=true", "-Xlog:class+load=info:file=" + classes.getAbsolutePath(),

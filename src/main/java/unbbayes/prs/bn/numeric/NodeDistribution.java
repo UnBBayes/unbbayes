@@ -54,6 +54,14 @@ public abstract class NodeDistribution {
 		return renamed(new Renaming(parent, newName, states));
 	}
 
+	/**
+	 * @param states the new name of each state of the node itself that gets one
+	 * @return the same distribution, written with the new names
+	 */
+	public NodeDistribution withOwnStates(Map<String, String> states) {
+		return renamed(new Renaming(states));
+	}
+
 	abstract NodeDistribution renamed(Renaming renaming);
 
 	/** Tells how the distribution uses each parent. A parameter always needs the parent's value. */
@@ -404,7 +412,7 @@ public abstract class NodeDistribution {
 
 		@Override
 		NodeDistribution renamed(Renaming renaming) {
-			return this;
+			return new State(renaming.ownState(state));
 		}
 
 		@Override

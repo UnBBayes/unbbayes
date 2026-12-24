@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NETWORK_DELETED, NO_ACCESS, NetworkStore, SIGN_IN_NEEDED, defaultId, type SocketLike } from './store';
+import { judge } from './kept';
 import { UNSENT_KEPT_MS, forgetExpired, forgetUnsent, keepUnsent, unsentEdits } from './unsent';
 import type { NetworkDoc } from './types';
 
@@ -422,7 +423,7 @@ describe('when the sign-in or the access ends (#3075)', () => {
     const store = new NetworkStore({
       networkId: 'n1',
       author: 'ana',
-      url: () => 'ws://test',
+      url: (since) => `ws://test?since=${since}`,
       socketFactory: (url) => {
         sockets.push(new FakeSocket(url));
         return last();
@@ -562,6 +563,29 @@ describe('when the sign-in or the access ends (#3075)', () => {
     expect(store.dropped).toEqual([]);
   });
 
+  it('does not replace what somebody changed since, and lists that edit (#3376)', async () => {
+    await signedOutWithEdits();
+    const store = page('b', 'ana');
+    last().push({ type: 'state', ...garden, version: 7, nodes: garden.nodes.map((n) => (n.name === 'Rain' ? { ...n, x: 77 } : n)) });
+    ready({ version: 7 });
+    expect(last().ops().map((o) => o.clientOpId)).toEqual(['a1']); // the new node; not the move of Rain
+    expect(last().ops()[0]).not.toHaveProperty('touched');
+    expect(store.view()!.nodes.find((n) => n.name === 'Rain')!.x).toBe(77);
+    expect(store.dropped.map((o) => [o.clientOpId, o.why])).toEqual([['a2', 'changed']]);
+    expect(unsentEdits('ana', 'n1').map((o) => o.clientOpId)).toEqual(['a1']);
+  });
+
+  it('forgets without a word what the network already has (#3376)', async () => {
+    const before = await signedOutWithEdits();
+    const added = before.view()!.nodes.find((n) => n.name === 'B')!;
+    const store = page('b', 'ana');
+    last().push({ type: 'state', ...garden, version: 3, nodes: [...garden.nodes, added] });
+    ready({ version: 3 });
+    expect(last().ops().map((o) => o.clientOpId)).toEqual(['a2']);
+    expect(store.dropped).toEqual([]);
+    expect(unsentEdits('ana', 'n1').map((o) => o.clientOpId)).toEqual(['a2']);
+  });
+
   it('sends them again after another reload in between, until each is answered', async () => {
     await signedOutWithEdits();
     page('b', 'ana');
@@ -684,6 +708,36 @@ describe('when the sign-in or the access ends (#3075)', () => {
     close(code);
     expect(store.dropped.map((o) => o.clientOpId)).toEqual(dropped);
     expect(unsentEdits('ana', 'n1')).toHaveLength(1 - dropped.length);
+  });
+
+  it('connects again after a claim, from the version it has, and hears that the network is no longer from before accounts', () => {
+    const store = page('a', 'ana');
+    state();
+    ready({ legacy: true, linkEnds: '2030-01-31T00:00:00Z', renameNeedsToken: true });
+    expect([store.legacy, store.linkEnds, store.canRename]).toEqual([true, '2030-01-31T00:00:00Z', false]);
+    const before = last();
+    void store.edit('move_node', { name: 'Rain', x: 1, y: 2 });
+    store.reconnect();
+    expect(last()).not.toBe(before);
+    expect(last().url).toContain('since=2');
+    ready();
+    expect([store.legacy, store.linkEnds, store.canRename]).toEqual([false, null, true]);
+    expect(last().ops()).toHaveLength(1); // the unanswered edit goes along
+  });
+
+  it('keeps how the table looked when the edit was made, not after somebody\'s change (review of #3452)', () => {
+    const rain = (p: number) => ({ node: 'Rain', rows: [{ given: {}, probabilities: [p, 1 - p] }] });
+    const store = page('a', 'ana');
+    state();
+    ready();
+    void store.edit('set_cpt', rain(0.3));
+    close(SIGN_IN_NEEDED);
+    // the page opens again without the account, and gets what happened meanwhile before it learns that it may only look
+    last().push({ type: 'op', networkId: 'n1', version: store.confirmed!.version + 1, clientOpId: 'b', author: 'bruno', action: 'set_cpt', args: rain(0.6) });
+    ready({ shared: { role: 'viewer' } });
+    expect(store.ended).toBe('signed-out');
+    const [kept] = unsentEdits('ana', 'n1');
+    expect(judge(store.confirmed!, [kept])).toEqual(['changed']);
   });
 
   it('stays open for looking when only a link to look is left and no edit waits', () => {

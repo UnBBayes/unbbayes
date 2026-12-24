@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.io.File;
 import java.nio.file.Files;
 import java.util.ArrayList;
+import java.util.Base64;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
@@ -83,5 +84,29 @@ class NetworkServiceHybridTest {
 		OpResult state = await(service(log).state(imported.networkId()));
 		assertEquals(OpResult.Status.ACCEPTED, state.status(), state.message());
 		assertHybrid(state.result());
+	}
+
+	/** What the editor's "Save a copy to my account" does (#1349): .net refuses the network, and .xml keeps all it shows. */
+	@Test
+	void aHybridNetworkIsCopiedThroughXml() throws Exception {
+		NetworkService service = service(new InMemoryOpLog());
+		String id = await(service.importNetwork("ana", "CN.xml",
+				Files.readAllBytes(new File("../../examples/bn/xml-bif/CN.xml").toPath()))).networkId();
+		OpResult moved = await(service.submit(id, new Op("ana", "m1", 1, "move_node",
+				new JSONObject().put("name", "C3").put("x", 77).put("y", 188))));
+		assertEquals(OpResult.Status.ACCEPTED, moved.status(), moved.message());
+
+		OpResult net = await(service.exportNetwork(id, "net"));
+		assertEquals("io_error", net.code(), "the editor goes on to .xml at this code");
+		OpResult xml = await(service.exportNetwork(id, "xml"));
+		assertEquals(OpResult.Status.ACCEPTED, xml.status(), xml.message());
+		OpResult copy = await(service.importNetwork("bob", "copy.xml",
+				Base64.getDecoder().decode(xml.result().getJSONObject("data").getString("content"))));
+		assertEquals(OpResult.Status.ACCEPTED, copy.status(), copy.message());
+		JSONObject original = await(service.state(id)).result();
+		JSONObject copied = await(service.state(copy.networkId())).result();
+		assertHybrid(copied);
+		assertTrue(original.getJSONArray("nodes").similar(copied.getJSONArray("nodes")), copied.toString());
+		assertTrue(original.getJSONArray("edges").similar(copied.getJSONArray("edges")), copied.toString());
 	}
 }

@@ -71,11 +71,15 @@ storage:
     purpose: this tab's author name in the edit log, kept for the tab's life
   - key: "unbbayes.unsent.*"
     kind: local
-    purpose: edits not sent when the sign-in ended, per account and network, until they are made; after 30 days the app deletes them when it next starts in this browser (#3075)
+    purpose: edits not sent when the sign-in ended, with how the nodes they change looked before and after, per account and network, until they are made; after 30 days the app deletes them when it next starts in this browser (#3075)
     conditional: true
   - key: unbbayes.guest-banner
     kind: session
     purpose: the guest's banner was closed (#1348)
+    conditional: true
+  - key: unbbayes.notice
+    kind: session
+    purpose: a message for the next page this tab loads, for example that a network was claimed, with its name; deleted as soon as that page shows it (#1349)
     conditional: true
 files: []
 hosts:
