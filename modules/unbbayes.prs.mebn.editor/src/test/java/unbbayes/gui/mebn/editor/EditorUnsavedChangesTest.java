@@ -11,7 +11,6 @@ import java.awt.Window;
 import java.io.File;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
-import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.ResourceBundle;
@@ -113,13 +112,11 @@ public class EditorUnsavedChangesTest {
 	}
 
 	/** Types at the end of the table of DangerToSelf, and doesn't apply it. */
-	private JFrame typeInATable() throws Exception {
+	private TablePanel typeInATable() throws Exception {
 		return on(() -> {
-			ResidentNode node = danger(window.getEditor().getModel());
-			window.getEditor().getClassicViews().openTable(node);
-			JFrame table = window.getEditor().getClassicViews().controller().getCPTEditionFrame(node);
-			JTextComponent text = editable(table.getContentPane());
-			text.getDocument().insertString(text.getDocument().getLength(), "\n" + TYPED, null);
+			window.getEditor().openTable(danger(window.getEditor().getModel()));
+			TablePanel table = window.getEditor().getDock().getTable();
+			table.getScript().getDocument().insertString(table.getScript().getDocument().getLength(), "\n" + TYPED, null);
 			return table;
 		});
 	}
@@ -235,7 +232,7 @@ public class EditorUnsavedChangesTest {
 	@Test(timeout = 120000)
 	public void anUnchangedModelClosesWithoutAQuestion() throws Exception {
 		on(() -> {
-			window.getEditor().getClassicViews().openTable(danger(window.getEditor().getModel()));
+			window.getEditor().openTable(danger(window.getEditor().getModel()));
 			return null;
 		});
 		assertFalse("a table that was only opened", on(window::hasUnsavedChanges));
@@ -253,7 +250,7 @@ public class EditorUnsavedChangesTest {
 
 	@Test(timeout = 120000)
 	public void cancelAndDontSaveLeaveTheFile() throws Exception {
-		JFrame table = typeInATable();
+		TablePanel table = typeInATable();
 		FutureTask<Boolean> closing = close(window);
 		answer("closeQuestionTitle", "closeCancel");
 		assertFalse(result(closing));

@@ -7,7 +7,6 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
-import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Component;
 import java.awt.Container;
@@ -48,11 +47,8 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 
-import unbbayes.controller.mebn.IMEBNMediator;
 import unbbayes.draw.CanvasPalette;
 import unbbayes.draw.UShape;
-import unbbayes.gui.mebn.cpt.CPTFrame;
-import unbbayes.gui.mebn.cpt.CPTFrameFactory;
 import unbbayes.gui.mebn.editor.resources.Resources;
 import unbbayes.gui.mebn.editor.resources.Resources_pt;
 import unbbayes.io.mebn.UbfIO;
@@ -598,43 +594,6 @@ public class MEBNEditorTest {
 			MFrag danger = mfrag("DangerToSelf_MFrag");
 			assertFalse(ModelTree.canRename(danger.getInputNodeList().get(0)));
 			assertFalse(ModelTree.canRename(danger.getContextNodeList().get(0)));
-		});
-	}
-
-	@Test
-	public void editTableOpensTheClassicTableWindow() throws Exception {
-		open(1280);
-		ResidentNode danger = mfrag("DangerToSelf_MFrag").getResidentNodeList().get(0);
-		CPTFrame[] table = new CPTFrame[1];
-		on(() -> {
-			editor.getClassicViews().controller().setLPDFrameFactory(new CPTFrameFactory() {
-				@Override
-				public CPTFrame buildCPTFrame(IMEBNMediator mediator, ResidentNode node) {
-					return table[0] = new CPTFrame(mediator, node) {
-						private static final long serialVersionUID = 1L;
-
-						@Override
-						protected void initComponents() {
-							setFocusableWindowState(false); // a test never takes the keyboard
-							super.initComponents();
-						}
-					};
-				}
-			});
-			editor.getModelTree().getTree().setSelectionPath(rowOf(danger));
-		});
-		on(() -> ((AbstractButton) find(editor, "editTable")).doClick());
-		on(() -> {
-			assertSame(danger, table[0].getResidentNode());
-			assertTrue(table[0].isShowing());
-			assertTrue(rename(danger, "Risk"));
-			assertEquals("Risk", table[0].getTitle());
-			CPTFrame first = table[0];
-			editor.getClassicViews().openTable(danger);
-			assertSame("it is still the node's window, with what was typed", first, table[0]);
-			assertTrue(first.isDisplayable());
-			editor.getCanvas().onShapeDeleted(editor.getCanvas().getNodeUShape(danger));
-			assertFalse("a node that is gone has no table, wherever it was deleted", table[0].isDisplayable());
 		});
 	}
 

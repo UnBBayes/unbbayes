@@ -1,0 +1,122 @@
+package unbbayes.gui.mebn.editor;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+
+import unbbayes.gui.mebn.cpt.ScriptErrors;
+import unbbayes.prs.mebn.ResidentNode;
+import unbbayes.prs.mebn.compiler.Compiler;
+import unbbayes.prs.mebn.compiler.ICompiler;
+import unbbayes.prs.mebn.compiler.lpd.LpdDiagnostic;
+import unbbayes.prs.mebn.exception.MEBNException;
+
+/**
+ * What is wrong with the script of a table, or worth knowing (#2883). It never changes the node or its model.
+ * <p>
+ * The script is read by a compiler of its own while the user types. One that a plug-in brought may keep what it read, so
+ * it reads a script only when that is about to go into the model.
+ */
+final class TableCheck {
+
+	/** One thing about the script, with its place. */
+	static final class Finding {
+
+		/** From 1; 0 when the place isn't known. */
+		final int line;
+		final int start, end;
+		/** In the user's language, with the line. */
+		final String message;
+		/** What to write there instead, or null. */
+		final String fix;
+
+		Finding(int line, int start, int end, String message, String fix) {
+			this.line = line;
+			this.start = start;
+			this.end = end;
+			this.message = message;
+			this.fix = fix;
+		}
+	}
+
+	private static final TableCheck LATER = new TableCheck(Collections.<Finding>emptyList(), false, true);
+
+	private final List<Finding> findings;
+	private final boolean refused, later;
+
+	TableCheck(List<Finding> findings, boolean refused, boolean later) {
+		this.findings = findings;
+		this.refused = refused;
+		this.later = later;
+	}
+
+	/** Checks a script that is being typed. */
+	static TableCheck of(ResidentNode node, String script, Words words) {
+		ICompiler own = node.getCompiler();
+		if (own != null && own.getClass() != Compiler.class) {
+			return LATER;
+		}
+		Compiler compiler = Compiler.getInstance(node);
+		return compiler == own ? LATER // one for the whole program: it holds what the model has
+				: read(compiler, node, script, words);
+	}
+
+	/** Checks a script that is about to go into the model, also with a plug-in's compiler, which has the model's script again if it refuses this one. */
+	static TableCheck beforeApplying(ResidentNode node, String script, Words words) {
+		TableCheck check = of(node, script, words);
+		if (!check.later) {
+			return check;
+		}
+		ICompiler compiler = node.getCompiler();
+		check = read(compiler, node, script, words);
+		if (check.refused) {
+			compiler.init(node.getTableFunction());
+		}
+		return check;
+	}
+
+	private static TableCheck read(ICompiler compiler, ResidentNode node, String script, Words words) {
+		String problem;
+		try {
+			compiler.init(script);
+			compiler.parse();
+			return new TableCheck(findings(ScriptErrors.warnings(compiler, node, script)), false, false);
+		} catch (MEBNException e) {
+			problem = e.getMessage();
+		} catch (RuntimeException e) {
+			e.printStackTrace(); // not a mistake of the user's, but the script can't be used
+			problem = e.getMessage();
+		}
+		List<Finding> errors = findings(ScriptErrors.find(compiler, node, script));
+		if (errors.isEmpty()) { // the compiler refuses it for a reason that the checker doesn't know
+			int at = Math.max(0, Math.min(compiler.getIndex(), script.length()));
+			int line = 1 + (int) script.substring(0, at).chars().filter(c -> c == '\n').count();
+			errors = Collections.singletonList(new Finding(line, at, at,
+					problem == null || problem.trim().isEmpty() ? words.get("tableRefused") : problem, null));
+		}
+		return new TableCheck(errors, true, false);
+	}
+
+	private static List<Finding> findings(List<LpdDiagnostic> found) {
+		List<Finding> all = new ArrayList<Finding>();
+		for (LpdDiagnostic one : found) {
+			all.add(new Finding(one.getLine(), one.getStart(), one.getEnd(), one.getMessage(), one.getFix()));
+		}
+		return Collections.unmodifiableList(all);
+	}
+
+	/** @return the problems of a script that can't be used, else what is worth knowing about it */
+	List<Finding> getFindings() {
+		return findings;
+	}
+
+	/** @return whether the script can't be used */
+	boolean isRefused() {
+		return refused;
+	}
+
+	/** @return whether a plug-in reads it, only when it goes into the model */
+	boolean isLater() {
+		return later;
+	}
+}

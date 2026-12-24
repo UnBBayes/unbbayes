@@ -1,6 +1,5 @@
 package unbbayes.gui.mebn.editor;
 
-import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
@@ -21,7 +20,6 @@ import java.io.IOException;
 import java.lang.ref.WeakReference;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Proxy;
-import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -53,9 +51,7 @@ import unbbayes.controller.mebn.ModelController;
 import unbbayes.gui.NetworkWindow;
 import unbbayes.gui.util.Shortcuts;
 import unbbayes.io.mebn.UbfIO;
-import unbbayes.prs.INode;
 import unbbayes.prs.Network;
-import unbbayes.prs.Node;
 import unbbayes.prs.bn.TreeVariable;
 import unbbayes.util.IBridgeImplementor;
 import unbbayes.prs.mebn.InputNode;
@@ -1175,58 +1171,58 @@ public class AskTest {
 		}
 	}
 
-	/** The answer comes from the model, so what is only typed in a table's window goes into it, or nothing is asked. */
+	/** The answer comes from the model, so what is only typed in the table goes into it, or nothing is asked. */
 	@Test
-	public void typedTablesAreAppliedFirst() throws Exception {
+	public void aTypedTableIsAppliedFirst() throws Exception {
 		openAbout("StarshipClass", "ST9");
 		slowDown(true);
-		List<String> asked = new ArrayList<>();
-		MEBNEditor.Typed[] answer = {MEBNEditor.Typed.CANCEL};
+		List<String> asked = new ArrayList<>(), told = new ArrayList<>();
+		TableDock.Typed[] answer = {TableDock.Typed.CANCEL};
 		String table = node("StarshipClass").getTableFunction();
 		on(() -> {
-			editor.getClassicViews().openTable(node("StarshipClass"));
+			editor.setWarn(told::add);
+			editor.openTable(node("StarshipClass"));
+			editor.openAsk();
 			text().setText(table + "\n ");
-			editor.setAskToApply(names -> {
-				asked.addAll(names);
+			editor.setAskToApply(name -> {
+				asked.add(name);
 				return answer[0];
 			});
 			press("askNow");
 			assertEquals("only spaces at the end: nothing to apply", Collections.emptyList(), asked);
+			assertFalse("the script can only be looked at", text().isEditable());
+			assertTrue("in its own colours", text().isEnabled());
 			return null;
 		});
 		slow.go.countDown();
 		waitForTheEnd();
 		slowDown(true);
 		on(() -> {
-			text().setText("[ " + table.trim() + " x");
+			assertTrue(text().isEditable());
+			text().setText(table.replaceFirst("=", " ="));
 			press("askNow");
 			assertEquals(Arrays.asList("StarshipClass"), asked);
 			assertNull("nothing was asked", QueryRun.getCurrent());
 			assertFalse(editor.isPaused());
 			assertEquals(table, node("StarshipClass").getTableFunction());
+			text().setText("[ " + table.trim() + " x");
+			press("askNow");
+			assertEquals("a script with a problem can't be applied", 1, asked.size());
+			assertEquals(told.toString(), 1, told.size());
+			assertNull(QueryRun.getCurrent());
+			text().setText(table.replaceFirst("=", " ="));
+			answer[0] = TableDock.Typed.APPLY;
+			press("askNow");
+			assertEquals(table.replaceFirst("=", " ="), node("StarshipClass").getTableFunction());
+			assertTrue(editor.isPaused());
 			return null;
 		});
+		slow.go.countDown();
+		waitForTheEnd();
 	}
 
-	private javax.swing.text.JTextComponent text() {
-		return text(commandsOfTables().getCPTEditionFrame(node("StarshipClass")).getContentPane());
-	}
-
-	private unbbayes.controller.mebn.MEBNController commandsOfTables() {
-		return editor.getClassicViews().controller();
-	}
-
-	private static javax.swing.text.JTextComponent text(Container parent) {
-		for (Component child : parent.getComponents()) {
-			if (child instanceof javax.swing.text.JTextComponent && ((javax.swing.text.JTextComponent) child).isEditable()) {
-				return (javax.swing.text.JTextComponent) child;
-			}
-			javax.swing.text.JTextComponent inside = child instanceof Container ? text((Container) child) : null;
-			if (inside != null) {
-				return inside;
-			}
-		}
-		return null;
+	private ScriptText text() {
+		return editor.getDock().getTable().getScript();
 	}
 
 	/** Every text of the panel is in both languages. */
