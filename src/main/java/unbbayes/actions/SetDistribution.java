@@ -106,7 +106,8 @@ final class SetDistribution extends AbstractAction {
 			unit = before.getType().getUnit();
 		}
 		type = type.withUnit(unit == null || unit.trim().isEmpty() ? null : unit.trim());
-		int bins = bins(session, args, before == null ? NumericPart.DEFAULT_BINS : before.getWantedBins());
+		// a file can have more bins than the session would make; they stay
+		int bins = before != null && !args.has("bins") ? before.getWantedBins() : bins(session, node, args);
 		List<Double> edges = before == null ? Collections.<Double>emptyList() : before.getUserEdges();
 		JSONArray wanted = args.optArray("edges");
 		if (wanted != null) {
@@ -115,26 +116,26 @@ final class SetDistribution extends AbstractAction {
 				edges.add(Args.number(wanted.get(i), "edges[" + i + "]"));
 			}
 		}
-		if (edges.size() >= session.getMaxStates()) {
+		if (wanted != null && edges.size() >= session.getMaxStates()) {
 			throw tooMany(session, node, edges.size() + 1);
 		}
 		return NumericPart.numeric(type, NumericParser.numeric(text, type, parents(node)), edges, bins);
 	}
 
-	private static int bins(NetworkSession session, Args args, int fallback) throws ActionException {
-		double bins = args.optNumber("bins", Math.min(fallback, session.getMaxStates()));
+	private static int bins(NetworkSession session, Node node, Args args) throws ActionException {
+		double bins = args.optNumber("bins", Math.min(NumericPart.DEFAULT_BINS, session.getMaxStates()));
 		if (bins != Math.rint(bins) || bins < 1) {
 			throw new ActionException(ActionException.INVALID_ARGUMENTS, "'bins' must be a whole number of at least 1, not "
 					+ NetworkSession.round(bins));
 		}
 		if (bins > session.getMaxStates()) {
-			throw tooMany(session, null, bins);
+			throw tooMany(session, node, bins);
 		}
 		return (int) bins;
 	}
 
 	private static ActionException tooMany(NetworkSession session, Node node, double bins) {
-		return new ActionException(ActionException.TOO_LARGE, (node == null ? "the node" : node.getName()) + " would have "
+		return new ActionException(ActionException.TOO_LARGE, node.getName() + " would have "
 				+ String.format(Locale.ROOT, "%.0f", bins) + " bins; the limit here is " + session.getMaxStates());
 	}
 

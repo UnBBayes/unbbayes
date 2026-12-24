@@ -147,6 +147,66 @@ public class SetDistributionTest extends ActionTestSupport {
 		assertEquals(50, ok("set_distribution", call.replace(", 49", "") + "]}").getJSONArray("states").length());
 	}
 
+	/** The limit also counts for what the text brings, to the node itself and to a number above it. */
+	@Test
+	public void tooManyBinsInTheText() {
+		StringBuilder bins = new StringBuilder();
+		StringBuilder limits = new StringBuilder();
+		for (int i = 0; i < 60; i++) {
+			bins.append(i == 0 ? "" : ", ").append(i).append("..").append(i + 1).append(": ").append(i < 50 ? "0.02" : "0");
+			limits.append("Temperature < ").append(i).append(" -> bernoulli(0.").append(10 + i).append("); ");
+		}
+		String own = "{'node': 'Temperature', 'type': 'Real', 'distribution': 'bins { " + bins + " }'}";
+		String above = "{'node': 'Alarm', 'distribution': 'case { " + limits + "else -> true }'}";
+		ok("set_distribution", TEMPERATURE);
+		for (String call : new String[] { own, above }) {
+			String before = ok("describe_network", null).toString();
+			String message = fails(ActionException.TOO_LARGE, "set_distribution", call).getMessage();
+			assertTrue(message, message.startsWith("Temperature would have ") && message.endsWith("the limit here is 50"));
+			assertEquals(before, ok("describe_network", null).toString());
+		}
+		// a network that has more already, such as one from a file, can still be changed
+		session.setMaxStates(100);
+		ok("set_distribution", "{'node': 'Temperature', 'distribution': 'normal(60, 5)', 'bins': 80}");
+		session.setMaxStates(50);
+		assertEquals(80, ok("set_distribution", "{'node': 'Temperature', 'distribution': 'normal(61, 5)'}").getJSONArray("states").length());
+	}
+
+	/** A child's typed table that is the same for all states keeps its source when it is resized; a row's own only if they agree. */
+	@Test
+	public void theSourceOfAChildsTable() {
+		ok("add_edge", "{'from': 'Faulty', 'to': 'Alarm'}"); // Alarm's parents: Temperature, Faulty
+		String row = "{'given': {'Temperature': '%s', 'Faulty': '%s'}, 'probabilities': [%s, %s]%s}";
+		String literature = ", 'source': 'literature', 'reference': 'Lee'";
+		String rows = String.format(row, "true", "true", 0.9, 0.1, literature) + "," + String.format(row, "false", "true", 0.9, 0.1, literature)
+				+ "," + String.format(row, "true", "false", 0.2, 0.8, "%s") + "," + String.format(row, "false", "false", 0.2, 0.8, "");
+		for (String third : new String[] { "", literature }) {
+			ok("set_cpt", "{'node': 'Alarm', 'source': 'user', 'reference': 'Ana', 'rows': [" + rows.replace("%s", third) + "]}");
+			String before = ok("get_cpt", "{'node': 'Alarm'}").toString();
+			JSONObject result = ok("set_distribution", TEMPERATURE);
+			assertEquals(result.toString(), !third.isEmpty(), result.has("notes") && result.get("notes").toString().contains("single rows of Alarm"));
+			JSONObject after = ok("get_cpt", "{'node': 'Alarm'}");
+			assertEquals("Ana", after.getJSONObject("provenance").getString("reference"));
+			assertEquals(64, after.getJSONArray("rows").length());
+			for (Object each : after.getJSONArray("rows")) {
+				JSONObject one = (JSONObject) each;
+				boolean faulty = one.getJSONObject("given").getString("Faulty").equals("true");
+				assertEquals(faulty ? 0.9 : 0.2, one.getJSONArray("probabilities").getDouble(0), 1e-6);
+				if (faulty) {
+					assertEquals("Lee", one.getJSONObject("provenance").getString("reference"));
+				} else {
+					assertEquals(!third.isEmpty(), one.has("provenance"));
+					assertTrue(one.isNull("provenance"));
+				}
+			}
+			ok("undo", null);
+			assertEquals(before, ok("get_cpt", "{'node': 'Alarm'}").toString());
+			ok("redo", null);
+			assertEquals(after.toString(), ok("get_cpt", "{'node': 'Alarm'}").toString());
+			ok("undo", null);
+		}
+	}
+
 	/** Asking for what is there already is no step that undo could take back. */
 	@Test
 	public void nothingToChange() {
