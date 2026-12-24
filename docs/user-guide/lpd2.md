@@ -105,6 +105,9 @@ UnBBayes builds a network for each question, so a parent or an entity can be mis
 The editor warns about an unknown entity when you click **Compile**, and suggests a similar name. You can write the script first and
 load the knowledge base later.
 
+A network can have hundreds of nodes with the same script. A message about the same line of it comes only once, with the names of the
+first nodes and how many more there are. Messages about an unknown entity come first.
+
 ## From the old language
 
 | Old | LPD 2 |
@@ -117,7 +120,38 @@ load the knowledge base later.
 | Numbers that add up to more than 1 are scaled down without a message; less than 1 is an error | Both are errors, unless you write `normalize` |
 | `if all` with nothing to check is false | `all` is true, and there is a message |
 
-Use both languages side by side and compare the answers before you replace a table.
+### Translate your scripts
+
+UnBBayes can translate the old scripts of a model for you. It answers your questions with the old and the new scripts and compares the
+tables. A script whose table would change stays as it is, and the report says why. Your model's file isn't changed: the translation
+goes to a new file, and no file that is there is written over.
+
+1. Write the questions in a file `call.json`, as for the [command line](../tutorials/mebn-api.md#headless-queries-in-a-few-lines):
+
+    ```json
+    {"queries": [{"node": "DangerToSelf", "arguments": ["ST4", "T0"]}]}
+    ```
+
+2. Run this with the jars of UnBBayes and of the MEBN plug-in:
+
+    ```bash
+    java -cp "<core and MEBN jars>" unbbayes.prs.mebn.ssbn.HeadlessMebnCli --model model.ubf --kb facts.plm --input call.json --to-lpd2 model-lpd2.ubf
+    ```
+
+    Leave out `--kb facts.plm` if the model has no knowledge base file.
+
+3. Read the report. It has each script with:
+    - `translated`: whether the new file has it in LPD 2. If not, `reason` says why. If the reason is an error of the translated
+      script, that script follows it.
+    - `tablesCompared`: how many of its tables were the same. With 0, none of your questions needed the script, so nothing was
+      compared. Ask more questions.
+    - `warnings`: what to look at.
+
+**A warning says that a condition can give a different answer** when a parent isn't in the network. The old language takes only that
+comparison as false, and the rest of the condition still decides. In LPD 2 the whole condition is false. It matters only with `~`, or
+with `|` between different parents.
+
+The Java class `Lpd2Translator` translates one script.
 
 ## What isn't possible yet
 

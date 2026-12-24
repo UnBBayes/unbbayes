@@ -2,8 +2,13 @@ package unbbayes.io.mebn;
 
 import java.io.File;
 import java.io.FileNotFoundException;
+import java.io.FileOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.io.PrintStream;
 import java.nio.file.AtomicMoveNotSupportedException;
+import java.nio.file.FileSystemException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
@@ -14,6 +19,8 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import unbbayes.io.mebn.resources.IoMebnResources;
 import unbbayes.util.ResourceController;
@@ -35,9 +42,28 @@ final class SafeSave {
 		void write(File file) throws IOException;
 	}
 
-	/** Moves one file over another. */
+	/** Prints the content of a text file. */
+	interface Printer {
+		void print(PrintStream out);
+	}
+
+	/** Opens a new file. */
+	interface Opener {
+		OutputStream open(File file) throws IOException;
+	}
+
+	/** Moves one file over another, or copies it. */
 	interface Mover {
 		void move(Path from, Path to) throws IOException;
+	}
+
+	/** A file couldn't be written, for example because the disk is full. The message gives the system's reason (#3792). */
+	static final class NotWrittenException extends IOException {
+		private static final long serialVersionUID = 1L;
+
+		private NotWrittenException(String message, Exception cause) {
+			super(message, cause);
+		}
 	}
 
 	/** Old files couldn't be put back after a failed save. The message says where they are. */
@@ -49,7 +75,61 @@ final class SafeSave {
 		}
 	}
 
+	/** The message of a {@link FileNotFoundException}: the path, which can be that of a temporary file, and the reason. */
+	private static final Pattern PATH_AND_REASON = Pattern.compile("(?s).* \\((.+)\\)");
+
 	private SafeSave() {
+	}
+
+	/** @return the error to show when a file can't be written, with the system's reason, which can be deep inside the cause */
+	static NotWrittenException notWritten(String name, Exception cause) {
+		String reason = reason(cause);
+		return new NotWrittenException(text(reason.isEmpty() ? "FileNotWrittenNoReason" : "FileNotWritten", name, reason), cause);
+	}
+
+	/** Writes a text file. A PrintStream doesn't throw, for example when the disk is full, so this method asks it. */
+	static void print(File file, Printer printer) throws NotWrittenException {
+		print(file, printer, FileOutputStream::new);
+	}
+
+	/** The same, with another way to open the file, for the tests. */
+	static void print(File file, Printer printer, Opener opener) throws NotWrittenException {
+		PrintStream out;
+		try {
+			out = new PrintStream(opener.open(file));
+		} catch (IOException e) {
+			throw notWritten(file.getName(), e);
+		}
+		try {
+			printer.print(out);
+		} finally {
+			out.close();
+		}
+		if (out.checkError()) { // after the close, because a network drive can report a full disk only there
+			throw notWritten(file.getName(), new IOException()); // the PrintStream doesn't tell the reason
+		}
+	}
+
+	static Throwable firstCause(Throwable error) {
+		Throwable first = error;
+		while (first.getCause() != null) {
+			first = first.getCause();
+		}
+		return first;
+	}
+
+	/** @return the system's reason without a path and without a period at the end, or an empty text */
+	private static String reason(Throwable error) {
+		Throwable first = firstCause(error);
+		String reason = first instanceof FileSystemException ? ((FileSystemException) first).getReason() : first.getMessage();
+		if (reason == null) {
+			return "";
+		}
+		if (first instanceof FileNotFoundException) {
+			Matcher matcher = PATH_AND_REASON.matcher(reason);
+			reason = matcher.matches() ? matcher.group(1) : "";
+		}
+		return reason.trim().replaceFirst("\\.$", "");
 	}
 
 	private static String text(String key, Object... values) {
@@ -69,6 +149,11 @@ final class SafeSave {
 
 	/** The same, with another way to move the files, for the tests. */
 	static void write(File target, Writer writer, Mover mover) throws IOException {
+		write(target, writer, mover, (from, to) -> Files.copy(from, to, StandardCopyOption.COPY_ATTRIBUTES));
+	}
+
+	/** The same, with another way to copy the old files, too. */
+	static void write(File target, Writer writer, Mover mover, Mover copier) throws IOException {
 		File folder = target.getAbsoluteFile().getParentFile();
 		if (folder == null || !folder.isDirectory() || !folder.canWrite()) {
 			throw new FileNotFoundException(target.getAbsolutePath() + " (its folder does not exist or cannot be written)");
@@ -78,11 +163,15 @@ final class SafeSave {
 		Path old = staging.resolve("old");
 		boolean keepOld = false;
 		try {
-			Files.createDirectory(staging);
-			Files.createDirectory(old);
-			Files.createDirectory(written);
+			try {
+				Files.createDirectory(staging);
+				Files.createDirectory(old);
+				Files.createDirectory(written);
+			} catch (IOException e) {
+				throw notWritten(target.getName(), e);
+			}
 			writer.write(new File(written.toFile(), target.getName()));
-			replace(written, old, folder.toPath(), target.getName(), mover);
+			replace(written, old, folder.toPath(), target.getName(), mover, copier);
 		} catch (OldFilesKeptException e) {
 			keepOld = true; // the only copies of the user's old files
 			throw e;
@@ -92,7 +181,7 @@ final class SafeSave {
 	}
 
 	/** Moves the new files over the old ones, the one called {@code last} after all others. Undoes it all if one fails. */
-	private static void replace(Path written, Path old, Path folder, String last, Mover mover)
+	private static void replace(Path written, Path old, Path folder, String last, Mover mover, Mover copier)
 			throws IOException {
 		List<String> names = new ArrayList<String>();
 		for (File file : filesOf(written.toFile())) {
@@ -109,9 +198,9 @@ final class SafeSave {
 					throw new FileNotFoundException(destination + " (it cannot be written)");
 				}
 				try {
-					Files.copy(destination, old.resolve(name), StandardCopyOption.COPY_ATTRIBUTES);
+					copier.move(destination, old.resolve(name));
 				} catch (IOException e) { // on Windows, another program can keep a file from being read, too
-					throw new IOException(text("FileNotReplaced", name), e);
+					throw canBeRead(destination) ? notWritten(name, e) : new IOException(text("FileNotReplaced", name), e);
 				}
 				keepPermissions(destination, written.resolve(name));
 			}
@@ -135,8 +224,8 @@ final class SafeSave {
 				throw new OldFilesKeptException(kept, old, e);
 			}
 			String refused = replaced.get(replaced.size() - 1);
-			if (e instanceof IOException && Files.exists(written.resolve(refused)) && Files.exists(folder.resolve(refused))) {
-				throw new IOException(text("FileNotReplaced", refused), e);
+			if (e instanceof IOException && Files.exists(written.resolve(refused))) {
+				throw Files.exists(folder.resolve(refused)) ? new IOException(text("FileNotReplaced", refused), e) : notWritten(refused, e);
 			}
 			throw e;
 		}
@@ -162,6 +251,18 @@ final class SafeSave {
 		} catch (IOException | RuntimeException e) {
 			cause.addSuppressed(e);
 			return !hadOld;
+		}
+	}
+
+	private static boolean canBeRead(Path file) {
+		try (InputStream in = Files.newInputStream(file)) {
+			byte[] part = new byte[8192];
+			while (in.read(part) >= 0) {
+				// only whether it works
+			}
+			return true;
+		} catch (IOException e) {
+			return false;
 		}
 	}
 

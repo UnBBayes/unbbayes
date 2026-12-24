@@ -192,6 +192,18 @@ public class ShareLinks implements LinkGrants {
 				(rs, row) -> role(rs), user, now, networkId, holders.toArray(String[]::new), now, now).stream().findFirst();
 	}
 
+	/**
+	 * The live networks of an account that somebody else can open (#3824): somebody has joined, or a link of it works.
+	 *
+	 * @return their ids
+	 */
+	public Set<String> sharedNetworks(UUID owner) {
+		return Set.copyOf(jdbc.queryForList("SELECT n.id FROM network n WHERE n.owner_user_id = ? AND n.deleted_at IS NULL AND ("
+				+ "EXISTS (SELECT 1 FROM network_members m JOIN users u ON u.id = m.user_id WHERE m.network_id = n.id"
+				+ " AND u.deleted_at IS NULL) OR EXISTS (SELECT 1 FROM share_links l WHERE l.network_id = n.id AND " + WORKS + "))",
+				String.class, owner, now()));
+	}
+
 	/** Removes grants that are over, and links that have been over for {@link #KEEP_ENDED}; returns how many rows. */
 	public int purge() {
 		Timestamp ended = Timestamp.from(clock.instant().minus(KEEP_ENDED));

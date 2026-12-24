@@ -19,6 +19,7 @@ import org.junit.Test;
 
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.PotentialTable;
+import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.ProbabilisticNode;
 import unbbayes.prs.bn.numeric.NumericParser;
 import unbbayes.prs.bn.numeric.NumericPart;
@@ -243,6 +244,34 @@ public class NumericEvidenceActionsTest extends ActionTestSupport {
 			assertTrue(result.getSummary(), result.getSummary().contains("(approximate)"));
 		}
 		assertEquals(tables, tables());
+	}
+
+	/** A number with a gap, as the target (#3803): 1, 2, 5 and 6 come equally often, 3 and 4 never. */
+	@Test
+	public void evaluateBinsThatCannotHappen() {
+		ok("new_network", "{'name': 'n'}");
+		add("High");
+		ok("set_cpt", "{'node': 'High', 'probabilities': [[0.5, 0.5]]}");
+		number("Die", NumericType.parse("Int[1..6]"), "case { High = yes -> uniform(5, 6); else -> uniform(1, 2) }", 6, "High");
+		// what a child compares with becomes an edge, so 3 and 4 get a bin of their own
+		discrete("Middle", "case { Die >= 3 and Die < 5 -> yes; else -> no }", "Die");
+		List<String> impossible = new ArrayList<String>();
+		for (int i = 0; i < node("Die").getStatesSize(); i++) {
+			if (node("Die").getProbabilityFunction().getValue(new int[] { i, 0 }) == 0
+					&& node("Die").getProbabilityFunction().getValue(new int[] { i, 1 }) == 0) {
+				impossible.add(node("Die").getStateAt(i));
+			}
+		}
+		assertFalse(NetworkSession.states(node("Die")).toString(), impossible.isEmpty());
+		for (String method : new String[] { "'method': 'exact'", "'sampleSize': 1000, 'seed': 1" }) {
+			JSONObject data = ok("evaluate", "{'target': 'Die', 'evidence': ['High'], " + method + "}");
+			assertEquals(method, impossible, data.getJSONArray("impossibleStates").toList());
+			// without evidence, the posterior is the prior: the diagonal adds up to 1
+			int possible = node("Die").getStatesSize() - impossible.size();
+			assertEquals(method, 1.0 / possible, data.getJSONArray("evidence").getJSONObject(0).getDouble("marginalPcc"), 1e-6);
+			// High says in which half the number is: one of the two diagonals that add up to 1
+			assertEquals(method, 2.0 / possible, data.getDouble("pcc"), 1e-6);
+		}
 	}
 
 	/** The sample has an error of its own: more trials make it smaller, and not the one from the bins. */
@@ -618,5 +647,18 @@ public class NumericEvidenceActionsTest extends ActionTestSupport {
 		assertEquals("Level can't be 30: its distribution never gives that.", message);
 		session.setMaxCliqueEntries(session.getCliqueEntries());
 		fails(ActionException.TOO_LARGE, "query", "{'evidence': {'Temp': {'range': [61, 62]}}}");
+	}
+
+	/** The copy that check_network and evaluate work on, through a temporary .net file, still has its numbers (part 6). */
+	@Test
+	public void theCopyThroughAFileKeepsTheNumbers() throws Exception {
+		alarm();
+		ProbabilisticNetwork copy = CheckActions.CheckNetwork.copyOf((ProbabilisticNetwork) session.getNetwork());
+		for (String name : new String[] { "Temp", "Alarm" }) {
+			ProbabilisticNode twin = (ProbabilisticNode) copy.getNode(name);
+			assertFalse(name, twin.getNumericPart() == null);
+			assertEquals(name, node(name).getNumericPart(), twin.getNumericPart());
+			assertArrayEquals(name, node(name).getProbabilityFunction().getValues(), twin.getProbabilityFunction().getValues(), 0f);
+		}
 	}
 }

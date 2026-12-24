@@ -4,14 +4,18 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
+import static org.junit.Assume.assumeFalse;
+import static org.junit.Assume.assumeTrue;
 
 import java.io.File;
+import java.io.FileNotFoundException;
 import java.io.FileOutputStream;
 import java.io.FilterOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.FileSystemException;
 import java.nio.file.Files;
 import java.util.Locale;
 import java.util.Map;
@@ -34,6 +38,8 @@ public class KeepOldFileTest {
 	private static final KeepOldFile.Mover REFUSE = (from, to) -> {
 		throw new IOException("in use");
 	};
+
+	private static final KeepOldFile.Mover COPY = (from, to) -> Files.copy(from, to);
 
 	@Rule
 	public TemporaryFolder temporary = new TemporaryFolder();
@@ -71,7 +77,7 @@ public class KeepOldFileTest {
 				KeepOldFile.write(file, writer, KeepOldFileTest::almostFull, (from, to) -> fail("an incomplete file must not replace the old one"));
 				fail("the disk is full");
 			} catch (IOException e) {
-				assertTrue(e.getMessage(), e.getMessage().contains("My.owl"));
+				assertTrue(e.getMessage(), e.getMessage().contains("My.owl could not be written. The system says: disk full."));
 				assertEquals("disk full", e.getCause().getMessage());
 			}
 			assertEquals("{My.owl=old}", contents().toString());
@@ -98,7 +104,7 @@ public class KeepOldFileTest {
 			}, (from, to) -> fail("an incomplete file must not replace the old one"));
 			fail("the disk is full");
 		} catch (IOException e) {
-			assertTrue(e.toString(), e.toString().contains("disk full") || e.getCause().getMessage().equals("disk full"));
+			assertTrue(e.getMessage(), e.getMessage().contains("My.owl could not be written. The system says: disk full."));
 		}
 		assertEquals("{My.owl=old}", contents().toString());
 	}
@@ -110,7 +116,7 @@ public class KeepOldFileTest {
 			Locale.setDefault(new Locale(language[0]));
 			try {
 				KeepOldFile.restoreIfFails(file,
-						() -> KeepOldFile.write(file, out -> out.write(bytes("new")), FileOutputStream::new, REFUSE), REFUSE);
+						() -> KeepOldFile.write(file, out -> out.write(bytes("new")), FileOutputStream::new, REFUSE), COPY, REFUSE);
 				fail("the file is in use");
 			} catch (IOException e) {
 				assertTrue(e.getMessage(), e.getMessage().contains("My.owl") && e.getMessage().contains(language[1]));
@@ -118,6 +124,76 @@ public class KeepOldFileTest {
 			}
 			assertEquals("{My.owl=old}", contents().toString());
 		}
+	}
+
+	/** The copy of the old file doesn't fit on the disk: that is no other program's fault, and half a copy is taken away (#3767). */
+	@Test
+	public void aCopyThatDoesNotFitNamesTheReason() throws Exception {
+		KeepOldFile.Mover full = (from, to) -> {
+			Files.write(to, bytes("ol"));
+			throw new FileSystemException(from.toString(), to.toString(), "No space left on device");
+		};
+		for (String[] language : new String[][] { { "en", "could not be written", "another program" }, { "pt", "ser gravado", "outro programa" } }) {
+			Locale.setDefault(new Locale(language[0]));
+			String message = failure(() -> KeepOldFile.restoreIfFails(file, () -> fail("the old file is not safe"), full, REFUSE));
+			assertTrue(message, message.contains("My.owl") && message.contains(language[1]) && message.contains(": No space left on device."));
+			assertFalse(message, message.contains(language[2]));
+			assertEquals("{My.owl=old}", contents().toString());
+		}
+	}
+
+	/** An old file that can't be read is still said to be in use. */
+	@Test
+	public void anOldFileThatCannotBeReadIsInUse() throws Exception {
+		assumeTrue(file.setReadable(false));
+		String message;
+		try {
+			assumeFalse(Files.isReadable(file.toPath())); // an administrator can always read
+			message = failure(() -> KeepOldFile.restoreIfFails(file, () -> fail("the old file is not safe")));
+		} finally {
+			file.setReadable(true);
+		}
+		assertTrue(message, message.contains("My.owl is in use by another program"));
+		assertEquals("{My.owl=old}", contents().toString());
+	}
+
+	/** Java names the temporary file when it can't open it; the user knows only the real one. */
+	@Test
+	public void aNewFileThatCannotBeOpenedNamesTheRealFile() throws Exception {
+		String message = failure(() -> KeepOldFile.write(file, out -> fail("there is nothing to write to"), target -> {
+			throw new FileNotFoundException(target + " (No space left on device)");
+		}, REFUSE));
+		assertTrue(message, message.contains("My.owl could not be written. The system says: No space left on device."));
+	}
+
+	/** Only the reason is shown, with one period; without a reason, the message says what to try. */
+	@Test
+	public void theReasonIsShownAlone() throws Exception {
+		String says = "The model was not saved: My.owl could not be written. The system says: No space left on device. Fix this and save again, "
+				+ "or save somewhere else. The old files are as they were.";
+		String tries = "The model was not saved: My.owl could not be written. Free some space or check the drive, and save again, "
+				+ "or save somewhere else. The old files are as they were.";
+		for (IOException system : new IOException[] { new IOException("No space left on device."),
+				new FileNotFoundException("/My files (2)/My.owl (No space left on device)"),
+				new FileSystemException("/a/My.owl", null, "No space left on device") }) {
+			assertEquals(says, failure(() -> KeepOldFile.write(file, out -> fail(), target -> {
+				throw system;
+			}, REFUSE)));
+		}
+		for (IOException system : new IOException[] { new IOException(), new FileNotFoundException("/a/My.owl"), new FileSystemException("/a/My.owl") }) {
+			assertEquals(tries, failure(() -> KeepOldFile.write(file, out -> fail(), target -> {
+				throw system;
+			}, REFUSE)));
+		}
+	}
+
+	private static String failure(KeepOldFile.Step save) {
+		try {
+			save.run();
+		} catch (IOException e) {
+			return e.getMessage();
+		}
+		throw new AssertionError("the save must fail");
 	}
 
 	/** The old file has changed and can't be put back: its copy stays, and the message says where. */
@@ -130,7 +206,7 @@ public class KeepOldFileTest {
 				KeepOldFile.restoreIfFails(file, () -> {
 					Files.write(file.toPath(), bytes("half"));
 					throw new IOException("on purpose");
-				}, REFUSE);
+				}, COPY, REFUSE);
 				fail("the step failed");
 			} catch (IOException e) {
 				String copy = e.getMessage().replaceAll("(?s).*(\\.unbbayes-save-[-0-9a-f]+).*", "$1");
@@ -150,7 +226,7 @@ public class KeepOldFileTest {
 
 	@Test
 	public void bothLanguagesHaveTheMessages() {
-		for (String key : new String[] { FormulaCheck.DELETED_NODE, KeepOldFile.NOT_REPLACED, KeepOldFile.KEPT }) {
+		for (String key : new String[] { FormulaCheck.DELETED_NODE, KeepOldFile.NOT_REPLACED, KeepOldFile.NOT_WRITTEN, KeepOldFile.NOT_WRITTEN_NO_REASON, KeepOldFile.KEPT }) {
 			String english = new ReadingWarningsResources().getString(key);
 			String portuguese = new ReadingWarningsResources_pt().getString(key);
 			assertFalse(english.equals(portuguese));

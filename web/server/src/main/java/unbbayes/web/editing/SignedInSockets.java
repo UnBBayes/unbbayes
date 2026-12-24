@@ -39,6 +39,14 @@ public class SignedInSockets {
 
 	private static final Logger log = LoggerFactory.getLogger(SignedInSockets.class);
 
+	/** The reason a socket is closed with when its sign-in ended. */
+	static final String SIGNED_OUT = "signed out";
+	/**
+	 * The reason when the account was deleted (#3824). The editor reads it: signing in again cannot bring back the edits that
+	 * were not sent, so it does not offer that.
+	 */
+	static final String ACCOUNT_DELETED = "account deleted";
+
 	/** Set on a socket whose sign-in ended, so that nothing more is taken from it while it closes. */
 	private static final String ENDED = SignedInSockets.class.getName() + ".ended";
 
@@ -133,7 +141,7 @@ public class SignedInSockets {
 	public void signedOut(SignedOut event) {
 		for (WebSocketSession socket : open.getOrDefault(event.userId().toString(), Set.of())) {
 			if (event.sessionId() == null || event.sessionId().equals(sessionOf(socket))) {
-				end(socket);
+				end(socket, event.accountDeleted() ? ACCOUNT_DELETED : SIGNED_OUT);
 			}
 		}
 	}
@@ -153,7 +161,7 @@ public class SignedInSockets {
 					}
 				});
 				if (!signed) {
-					end(socket);
+					end(socket, SIGNED_OUT);
 				}
 			}
 		}
@@ -162,12 +170,12 @@ public class SignedInSockets {
 		}
 	}
 
-	private void end(WebSocketSession socket) {
+	private void end(WebSocketSession socket, String reason) {
 		socket.getAttributes().put(ENDED, true);
 		// a close waits for a browser that stopped reading; the sign-out, and the other sockets, must not
 		Thread.ofVirtual().name("close-signed-out").start(() -> {
 			try {
-				socket.close(new CloseStatus(EditingHandler.SIGN_IN, "signed out"));
+				socket.close(new CloseStatus(EditingHandler.SIGN_IN, reason));
 			} catch (IOException | RuntimeException e) {
 				// already closing: nothing more to tell it
 			}

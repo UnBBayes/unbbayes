@@ -472,16 +472,53 @@ Sections, top to bottom:
 3. **Sessions:** what signing out ends and what it doesn't (the words are below), then the button
    `Sign out everywhere`.
 4. **Your data:** `Download my data` (JSON plus each network as `.net`).
-5. **Delete account,** at the bottom, as a danger button. It leads through three steps:
-   - export (pre-ticked `Download my data first`);
-   - each shared network: a picker with the people who can edit it, or `Delete it`. If nobody can edit it: `Nobody can take this over: only someone who can edit it can.` with `[Delete it]`, and the way out,
-     `Give someone "Can edit" in Share first`;
-   - type your display name to confirm. Upper and lower case and spaces around it don't matter.
+5. **Delete account,** at the bottom, as a danger button that opens a dialog. Its words are below.
 
-   Above the last field: `This deletes your account and {n} networks. Share links and API tokens stop working now, and people you shared with can't open them any more. This can't be undone.`
-   With networks that go to somebody else: `{m} networks go to the people you chose.`
+`Download my data`, and handing shared networks to somebody who can edit them before the account goes, come later (#3825).
 
-   Below it: `The last copies on our server are removed after 7 days.` The privacy notice says how long the database's own backups last.
+**The words of Delete account** (#3824, [approved on #1341](https://github.com/UnBBayes/unbbayes/issues/1341#issuecomment-8046371448)).
+From top to bottom:
+
+| When | English | Português |
+|---|---|---|
+| Heading on the page and title of the dialog | `Delete account` | `Excluir conta` |
+| Button on the page, which opens the dialog | `Delete account…` | `Excluir conta…` |
+| No networks | `This deletes your account.` | `Isto exclui sua conta.` |
+| 1 network | `This deletes your account and 1 network.` | `Isto exclui sua conta e 1 rede.` |
+| {n} networks | `This deletes your account and {n} networks.` | `Isto exclui sua conta e {n} redes.` |
+| Always | `Share links and API tokens stop working now. This can't be undone.` | `Os links de compartilhamento e os tokens de API deixam de funcionar agora. Não é possível desfazer.` |
+| Networks deleted before that could still be restored | `Networks you deleted before can't be restored any more.` | `As redes que você excluiu antes não podem mais ser restauradas.` |
+| 1 is shared | `The people you shared this one with can't open it any more: {name}.` | `As pessoas com quem você compartilhou esta rede não conseguem mais abri-la: {nome}.` |
+| More are shared | `The people you shared these with can't open them any more: {names}.` | `As pessoas com quem você compartilhou estas redes não conseguem mais abri-las: {nomes}.` |
+| Any is shared | `If someone still needs one, ask them to export it first.` | `Se alguém ainda precisar de uma delas, peça que a exporte antes.` |
+| Any network | `To keep a network, export it first.` `[Go to My networks]` | `Para guardar uma rede, exporte-a antes.` `[Ir para Minhas redes]` |
+| Above the field | `To confirm, type your display name: {name}` | `Para confirmar, digite seu nome de exibição: {nome}` |
+| Below the field, with networks | `Your name and the IDs from your sign-in providers are deleted now, and your networks after {d} days.` | `Seu nome e os IDs dos provedores com que você entra são excluídos agora, e suas redes, depois de {d} dias.` |
+| Below the field, without | `Your name and the IDs from your sign-in providers are deleted now.` | `Seu nome e os IDs dos provedores com que você entra são excluídos agora.` |
+| Buttons | `Delete account`, `Cancel` | `Excluir conta`, `Cancelar` |
+| Afterwards, on the start page | `Your account was deleted.` | `Sua conta foi excluída.` |
+
+- **Shared** is a network that somebody has joined, or one with a share link that still works.
+- **The shared networks are named,** because without a step to hand them over this is the only place where the person sees whose work goes too. `"Chest clinic", "Fire alarm"`: the first 5, then `and {m} more` / `e mais {m}`. The server gives the list, since asking for each network would be too many requests.
+- **{d}** is `deleteRetentionDays`, which the page has already. With 1 it is `1 day` / `1 dia`; with 0 it is the sentence without networks, with `Your name, your networks and the IDs…` / `Seu nome, suas redes e os IDs…`.
+- **{n}** leaves out networks that are deleted already. If there are any, they have the sentence of their own.
+
+**How it behaves**
+
+- **The danger button** is off until the name fits. Upper and lower case and spaces around it don't matter. The focus starts in the field, Esc cancels, and Enter does nothing while the name doesn't fit.
+- **When the sign-in isn't recent,** the dialog that asks to sign in again talks about changing how you sign in. It needs this text here: `To delete your account, first sign in again. This keeps someone else from deleting it if you left a browser open.` / `Para excluir sua conta, entre de novo primeiro. Isso impede que outra pessoa a exclua se você deixou um navegador aberto.`
+- **If it fails,** nothing is deleted, the dialog stays open, and it says `That didn't work. Try again in a minute.`, as elsewhere on the page.
+- **This browser forgets** what it keeps for the account: the list of opened networks, as after *Sign out*, and the edits that weren't sent (`unbbayes.unsent.*`).
+- **Another tab with one of these networks** says `This network was deleted.`, without *Restore*.
+- **Another tab or browser with somebody else's network** must not say that signing in with the same account saves the edits, because that account is gone. The server says why it ends the connection, the edits aren't kept, and the strip has these words, with `[Sign in]`:
+
+| When | English | Português |
+|---|---|---|
+| Always | `Your account was deleted, so you can't edit this network any more.` | `Sua conta foi excluída, então você não pode mais editar esta rede.` |
+| Added, 1 edit not sent | `1 change wasn't saved.` | `1 alteração não foi salva.` |
+| Added, {n} edits not sent | `{n} changes weren't saved.` | `{n} alterações não foram salvas.` |
+
+If the network opens without an account as well, it does so, as after any sign-in that ends, and the edits are sent then.
 
 **The words of Sessions** (#3335). Signing out ends no linked sign-in method and no API token, so scripts
 don't stop. Someone who presses the button because another person got in must know that, and must read it
@@ -716,7 +753,6 @@ For everything on this page that isn't built yet. What is built has its words in
 | Your data · Download my data · Delete account | Seus dados · Baixar meus dados · Excluir conta |
 | Download my data first | Baixar meus dados antes |
 | Nobody can take this over: only someone who can edit it can. · Give someone "Can edit" in Share first · Delete it | Ninguém pode assumir esta rede: só alguém que possa editá-la. · Antes, dê "Pode editar" a alguém em Compartilhar · Excluir |
-| This deletes your account and {n} networks. Share links and API tokens stop working now, and people you shared with can't open them any more. This can't be undone. | Isto exclui sua conta e {n} redes. Os links de compartilhamento e os tokens de API deixam de funcionar agora, e as pessoas com quem você compartilhou não conseguem mais abri-las. Não dá para desfazer. |
 | {m} networks go to the people you chose. | {m} redes passam para as pessoas que você escolheu. |
 | Type your display name to confirm. · The last copies on our server are removed after 7 days. | Digite seu nome de exibição para confirmar. · As últimas cópias no nosso servidor são removidas depois de 7 dias. |
 | Revoke "{name}"? Scripts that use it stop working now. | Revogar "{nome}"? Os scripts que o usam param de funcionar agora. |

@@ -54,9 +54,32 @@ fi
 
 curl -fsS "$base/api/info" | python3 -c 'import json,sys; i=json.load(sys.stdin); print("version", i["version"], "core", i["coreVersion"])'
 
-id="$(curl -fsS -F "file=@$root/examples/bn/net/asia.net" "$base/api/networks/import" \
+# With sign-in on (#1353) a script without cookies may not make a network, so this does what a visitor's page does and works as
+# a guest: the server's token cookie goes back in a header, and importing answers with the guest's own cookie. With sign-in off
+# there is no such token, and nothing more is sent.
+headers="$(mktemp)"
+trap 'rm -f "$headers"' EXIT
+cookies() {  # the cookies that the answer with these headers set, as a Cookie header has them
+  python3 - "$headers" <<'PY'
+import sys
+lines = open(sys.argv[1], encoding="latin-1").read().splitlines()
+print("; ".join(l.split(":", 1)[1].split(";")[0].strip() for l in lines if l.lower().startswith("set-cookie:")))
+PY
+}
+curl -fsS -D "$headers" -o /dev/null "$base/api/networks?limit=1"
+cookie="$(cookies)"
+token="$(tr ';' '\n' <<< "$cookie" | sed -n 's/^ *__Host-XSRF-TOKEN=//p')"
+visitor=(-H "Origin: $base")
+[ -z "$token" ] || visitor+=(-H "X-XSRF-TOKEN: $token")
+
+id="$(curl -fsS -D "$headers" "${visitor[@]}" ${token:+-H "Cookie: $cookie"} -F "file=@$root/examples/bn/net/asia.net" "$base/api/networks/import" \
   | python3 -c 'import json,sys; print(json.load(sys.stdin)["id"])')"
-echo "imported asia.net as $id"
+if [ -n "$token" ]; then
+  visitor+=(-H "Cookie: $cookie; $(cookies)")
+  echo "imported asia.net as $id, as a guest: sign-in is on"
+else
+  echo "imported asia.net as $id"
+fi
 
 # The live channel (#1866): a browser opens /ws/networks/<id> with the page's own Origin and gets the
 # network's nodes first. Behind a TLS-ending proxy (Cloud Run) this was refused with 403 and the editor
@@ -64,13 +87,13 @@ echo "imported asia.net as $id"
 # and in a UTF-8 terminal on a Mac grep misses the line they are on. curl reads the first frame and stops. HTTP/1.1 is forced: over HTTPS curl would pick h2, which Google's frontend answers with 400.
 frame="$(curl -sS --http1.1 -m 5 --no-buffer -i -H 'Connection: Upgrade' -H 'Upgrade: websocket' \
   -H 'Sec-WebSocket-Version: 13' -H 'Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==' \
-  -H "Origin: $base" "$base/ws/networks/$id" 2>/dev/null | LC_ALL=C strings || true)"
+  "${visitor[@]}" "$base/ws/networks/$id" 2>/dev/null | LC_ALL=C strings || true)"
 echo "$frame" | head -1 | LC_ALL=C grep -q ' 101' || { echo "WebSocket handshake refused at $base: $(echo "$frame" | head -1)" >&2; exit 1; }
 echo "$frame" | LC_ALL=C grep -q '"nodes":\[' || { echo "WebSocket sent no nodes at $base" >&2; exit 1; }
 echo "WebSocket: handshake 101, nodes received"
 
 # P(D = yes | X = yes) as the desktop computes it (web/client/e2e/fixtures/desktop.json)
-curl -fsS -X POST -H 'Content-Type: application/json' -d '{"evidence":{"X":"yes"},"targets":["D"]}' \
+curl -fsS -X POST "${visitor[@]}" -H 'Content-Type: application/json' -d '{"evidence":{"X":"yes"},"targets":["D"]}' \
   "$base/api/networks/$id/query" \
   | python3 -c '
 import json, sys

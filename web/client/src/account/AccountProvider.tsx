@@ -85,6 +85,15 @@ const nothing: AccountContextValue = {
 /** What the page before this one left to say. */
 const LEFT_NOTICE = 'unbbayes.notice';
 
+/** Leaves a notice for the page that is loaded next in this tab. */
+export function leaveNotice(notice: Notice): void {
+  try {
+    sessionStorage.setItem(LEFT_NOTICE, JSON.stringify(notice));
+  } catch {
+    // storage off: the page opens without the message
+  }
+}
+
 function takeLeftNotice(): Notice | null {
   try {
     const left = sessionStorage.getItem(LEFT_NOTICE);
@@ -302,11 +311,7 @@ export function AccountProvider({
       shareWanted,
       wantShare,
       goWith: (left, networkId) => {
-        try {
-          sessionStorage.setItem(LEFT_NOTICE, JSON.stringify(typeof left === 'string' ? { text: left } : left));
-        } catch {
-          // storage off: the network opens without the message
-        }
+        leaveNotice(typeof left === 'string' ? { text: left } : left);
         if (networkId) {
           go(networkId);
         } else {

@@ -1,6 +1,7 @@
 package unbbayes.gui.mebn.editor;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
@@ -168,6 +169,34 @@ public class Prowl2TabsTest {
 					((javax.swing.text.JTextComponent) find(editor, "noteText")).getText());
 		});
 		on(() -> assertTrue("no node covers another", !shape("MTI_hasReport").getBody().intersects(shape("MTI_hasTimeStep").getBody())));
+	}
+
+	/** The list is open beside the canvas while the options change what is in it. */
+	@Test
+	public void theListShowsRdfTypeAsSoonAsTheOptionsAllowIt() throws Exception {
+		open(vehicles());
+		on(() -> {
+			click(ID + ".OwlProperties");
+			assertFalse(isListed("rdf:type"));
+			OptionsWindow options = editor.getClassicViews().options(new Words(Locale.ENGLISH), editor.getPlugins());
+			options.setFocusableWindowState(false);
+			((AbstractButton) find(options.getContentPane(), ID + ".PROWL2Reasoner")).doClick(0);
+			((AbstractButton) find(options.getContentPane(), "rdfType")).setSelected(true);
+			SwingUtilities.invokeLater(() -> ((AbstractButton) find(options.getContentPane(), "ok")).doClick(0));
+			((AbstractButton) find(editor.moreMenu(), "options")).doClick(0); // until OK
+			options.dispose();
+		});
+		on(() -> assertTrue(isListed("rdf:type")));
+	}
+
+	private boolean isListed(String property) {
+		JList<?> list = (JList<?>) find(editor, "owlProperties");
+		for (int i = 0; i < list.getModel().getSize(); i++) {
+			if (((OwlProperty) list.getModel().getElementAt(i)).getName().equals(property)) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	/** What the list gives to the mouse when the user starts to drag. */

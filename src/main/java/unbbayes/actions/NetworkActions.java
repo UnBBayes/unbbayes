@@ -300,7 +300,10 @@ public final class NetworkActions {
 	 */
 	static String tablesSentence(NetworkSession session) throws ActionException {
 		List<String> defaults = session.nodesWithDefaultTables();
-		session.requireNetwork();
+		ProbabilisticNetwork net = session.requireNetwork();
+		if (defaults.isEmpty() && NumericNodes.anyIn(net)) {
+			return "Every table is set: query says for each probability whether it is exact or approximate.";
+		}
 		if (defaults.isEmpty()) {
 			return "Every table is set: query gives exact probabilities.";
 		}

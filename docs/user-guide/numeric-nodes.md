@@ -86,6 +86,21 @@ hold nearly all of the probability after what was observed. To see how much the 
 **An average and a chance** have the label of the answer. One **end of *9 of 10 cases*** can also be approximate because hardly any
 value is probable near it: then a tiny difference moves it far, and more steps don't help.
 
+## Files
+
+**`.net` and `.xml` keep everything:** the type, the distribution, the steps and the tables. The steps are saved as ordinary states, and
+the rest goes into extra lines.
+
+| What you do | What happens |
+|---|---|
+| Open the file in a version before 4.53.0 | It opens, as a network with states, and gives the same probabilities for them |
+| **Save it there** | **The numbers are lost:** the file then has only states and tables. Keep a copy of your own file |
+| Save as `.dne` (Netica) | It is refused, because the format has no place for a distribution. Save as `.net` or `.xml` |
+| Change a distribution in the file with a text editor | The tables are calculated again when the file is opened, and a warning names the nodes |
+
+If UnBBayes can't read a distribution, for example one from a later version, the file still opens. The node then has the states and the
+table of the file, and a warning says so. If you save the file after that, the distribution is gone.
+
 ## What isn't possible
 
 UnBBayes refuses these with a message, and changes nothing:

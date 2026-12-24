@@ -41,6 +41,7 @@ import unbbayes.util.Debug;
 
 import com.hp.hpl.jena.util.FileUtils;
 
+import edu.stanford.smi.protege.util.MessageError;
 import edu.stanford.smi.protegex.owl.ProtegeOWL;
 import edu.stanford.smi.protegex.owl.jena.JenaOWLModel;
 import edu.stanford.smi.protegex.owl.model.OWLDatatypeProperty;
@@ -162,7 +163,9 @@ public class SaverPrOwlIO extends PROWLModelUser{
 		
 		Debug.println("File saved with " + errors.size() + " errors.");
 		if (!errors.isEmpty()) { // Protege doesn't throw when the file can't be written
-			throw new IOMebnException(errors.iterator().next().toString());
+			Object error = errors.iterator().next();
+			Exception cause = error instanceof MessageError ? ((MessageError) error).getException() : null;
+			throw cause == null ? new IOMebnException(error.toString()) : new IOMebnException(cause);
 		}
 		//Debug.setDebug(false);
 	}	

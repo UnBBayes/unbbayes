@@ -1201,6 +1201,15 @@ public class NetworkService {
 		return deleted;
 	}
 
+	/**
+	 * Does what follows a soft delete that the store has already made, for one that came with its owner's account (#3824):
+	 * unloads the network and closes its editors, as after {@link #delete(String)}.
+	 */
+	public void deletedInStore(String networkId) {
+		close(networkId);
+		afterDelete(networkId);
+	}
+
 	/** Closes the editors of a network just deleted, and purges it when the retention is zero. */
 	private void afterDelete(String networkId) {
 		for (Consumer<String> listener : deleteListeners) {

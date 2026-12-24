@@ -25,6 +25,7 @@ New to it? Start with the tutorial [Your first network in the browser](../tutori
 - **Share a network** (#1349) with a link to view or to edit, with or without an end date. People who sign in can join. You see who they are, change what
   they may do, or remove them. Whoever may only view can open a copy of their own to try evidence.
 - **My networks, Shared with me and Gallery** (#1349) are tabs of the start page. A deleted network can be restored for 7 days.
+- **Delete your account** (#3824) yourself, with all its networks, on the [account page](#delete-your-account).
 - **API tokens** (#1352) let a script or the Python client work with your networks, to read or also to write:
   [step 7 of the REST tutorial](../tutorials/web-rest.md#7-on-a-server-with-sign-in-use-a-token).
 - **Your edits survive a lost sign-in** (#3075, #3376): they stay in the browser for 30 days and are made when you sign in again, but
@@ -363,7 +364,7 @@ Everyone who has the network open sees each change at once, evidence included.
 
 ### Your account
 
-**Account and sign-in** in the account menu has three parts:
+**Account and sign-in** in the account menu has four parts:
 
 ![The account page](../assets/user-guide/web/account.png#only-light)
 ![The account page](../assets/user-guide/web/account-dark.png#only-dark)
@@ -372,6 +373,20 @@ Everyone who has the network open sees each change at once, evidence included.
 - **Sign-in methods:** link a second one. If you lose your Google or GitHub account and have no other way in, nobody can open your
   UnBBayes account for you.
 - **Sessions:** **Sign out everywhere** signs out this browser and all others. API tokens go on working until you revoke them.
+- **Delete account** (#3824): see below.
+
+#### Delete your account
+
+**Delete account…** can't be undone. A dialog first says what goes with the account, and you type your display name to confirm. If you signed in more than 10 minutes ago,
+it asks you to sign in again.
+
+- **To keep a network,** [export it](#copy-paste-export-and-print) first. Deleting the account deletes all your networks. The people you shared them with
+  can't open them any more, and the dialog names those networks.
+- **At once,** your name, the IDs from your sign-in providers, your share links and your API tokens are deleted. You leave the networks that others shared with you;
+  what you changed there stays.
+- **Your networks** close at once and can't be restored. The server deletes them for good after the number of days that the dialog says, 7 on the public copy.
+- **You can sign in again** later with the same Google or GitHub account. You then get a new, empty account.
+
 
 ### API tokens
 
@@ -408,7 +423,7 @@ What the public copy at <https://web.unbbayes.org> counts and stores (the start 
 
 - **Continuous nodes are read-only:** a network with continuous nodes opens and shows each node's distribution, but
   the web editor cannot change those nodes or compute beliefs for such a network yet; use the desktop program.
-- **Deleting your account** isn't in the editor yet. You can delete your networks, end your links and revoke your tokens yourself.
+- **Deleting your account deletes your shared networks too.** You can't hand them over to somebody else yet, or download everything in one step (#3825).
 - **REST API v1 on the public copy:** only while sign-in is on there, with an [API token](#api-tokens). On a server without sign-in
   every REST caller is the same anonymous author, `rest`.
 - **Not in the web editor yet:** learning from data and the plug-ins (MEBN, OOBN, MSBN, PRM and others)

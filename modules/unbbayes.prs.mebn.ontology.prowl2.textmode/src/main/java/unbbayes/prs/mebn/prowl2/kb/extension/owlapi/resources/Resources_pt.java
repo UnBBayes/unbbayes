@@ -1,0 +1,19 @@
+package unbbayes.prs.mebn.prowl2.kb.extension.owlapi.resources;
+
+import java.util.ListResourceBundle;
+
+/** The Portuguese words of the options of PR-OWL 2's knowledge base (#2217). */
+public class Resources_pt extends ListResourceBundle {
+
+	@Override
+	protected Object[][] getContents() {
+		return new Object[][] {
+			{"separateFile", "Guardar os fatos em um arquivo de ontologia separado"},
+			{"separateFileTip", "Carregar e salvar os fatos pede um arquivo. Do contr\u00e1rio, eles ficam na ontologia do pr\u00f3prio modelo."},
+			{"rdfType", "Permitir que os n\u00f3s usem rdf:type, o tipo de um indiv\u00edduo"},
+			{"rdfTypeTip", "rdf:type passa a aparecer na lista de propriedades OWL, e um n\u00f3 ligado a ela tem como fatos os tipos dos indiv\u00edduos."},
+			{"reasoner", "O programa que raciocina sobre a ontologia \u00e9 o HermiT, que vem com este plug-in."},
+			{"noKnowledgeBase", "N\u00e3o foi poss\u00edvel criar a base de conhecimento OWL 2."},
+		};
+	}
+}

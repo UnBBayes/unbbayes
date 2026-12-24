@@ -90,6 +90,18 @@ public abstract class AEvaluation implements IEvaluation {
 	 */
 	protected List<Integer> lastUnsampledTargetStates = Collections.emptyList();
 
+	/**
+	 * Indexes of the target states with probability 0 when the last confusion matrix was computed
+	 * by {@link #computeCM(List, List)}, which sets it. The PCC leaves them out (#3803).
+	 */
+	protected List<Integer> lastImpossibleTargetStates = Collections.emptyList();
+
+	/** Names of the target states that can't happen, in the last evaluation (#3803). */
+	protected List<String> impossibleTargetStates = Collections.emptyList();
+
+	/** Number of target states that can happen, in the last evaluation; 0 while it isn't known. */
+	private int possibleTargetStates;
+
 	/** Names of the target states never sampled in the last evaluation (#69). */
 	protected List<String> unsampledTargetStates = Collections.emptyList();
 
@@ -106,6 +118,26 @@ public abstract class AEvaluation implements IEvaluation {
 		return unsampledTargetStates;
 	}
 	
+	@Override
+	public List<String> getImpossibleTargetStates() {
+		return impossibleTargetStates;
+	}
+
+	/**
+	 * The probability of correct classification of a confusion matrix: the mean of its diagonal over
+	 * the states that can happen, each with the same weight. The other states have 0 on the diagonal,
+	 * so only the divisor leaves them out, and a matrix without them gives the plain mean.
+	 * @param cm the confusion matrix.
+	 * @param possibleStates how many target states can happen; 0 or less stands for all of them.
+	 */
+	static float pcc(float[][] cm, int possibleStates) {
+		float pcc = 0;
+		for (int i = 0; i < cm.length; i++) {
+			pcc += cm[i][i];
+		}
+		return pcc / (possibleStates > 0 ? possibleStates : cm.length);
+	}
+
 	public List<EvidenceEvaluation> getEvidenceEvaluationList() {
 		return this.evidenceEvaluationList;
 	}
@@ -122,11 +154,7 @@ public abstract class AEvaluation implements IEvaluation {
 				throw new EvaluationException(
 						"Must calculate evidence set LCM before computing evidence set PCC.");
 			}
-			evidenceSetPCC = 0;
-			for (int i = 0; i < evidenceSetCM.length; i++) {
-				evidenceSetPCC += evidenceSetCM[i][i];
-			}
-			evidenceSetPCC /= evidenceSetCM.length;
+			evidenceSetPCC = pcc(evidenceSetCM, possibleTargetStates);
 		}
 		return this.evidenceSetPCC;
 	}
@@ -206,11 +234,10 @@ public abstract class AEvaluation implements IEvaluation {
 		checkCancelled();
 		evidenceSetCM = computeCM(targetNodeNameList, evidenceNodeNameList);
 		evidenceSetPCCStandardError = lastPCCStandardError;
-		List<String> unsampled = new ArrayList<String>();
-		for (int state : lastUnsampledTargetStates) {
-			unsampled.add(targetNodeList[0].getStateAt(state));
-		}
-		unsampledTargetStates = Collections.unmodifiableList(unsampled);
+		unsampledTargetStates = targetStateNames(lastUnsampledTargetStates);
+		impossibleTargetStates = targetStateNames(lastImpossibleTargetStates);
+		// the target and the conditions are the same for every matrix below, so this holds for all of them
+		possibleTargetStates = evidenceSetCM.length - impossibleTargetStates.size();
 		// As the set LCM was computed, its PCC is now unset (lazy computing)
 		evidenceSetPCC = AEvaluation.UNSET_VALUE;
 		
@@ -219,6 +246,7 @@ public abstract class AEvaluation implements IEvaluation {
 			for (String evidenceName : evidenceNodeNameList) {
 				checkCancelled();
 				EvidenceEvaluation evidenceEvaluation = new EvidenceEvaluation(evidenceName, getEvidenceSetPCC());
+				evidenceEvaluation.setPossibleTargetStates(possibleTargetStates);
 				
 				// Compute individual LCM
 				List<String> tempList = new ArrayList<String>();
@@ -235,6 +263,15 @@ public abstract class AEvaluation implements IEvaluation {
 			}
 		}
 
+	}
+
+	/** The names of the target's states with these indexes. */
+	private List<String> targetStateNames(List<Integer> states) {
+		List<String> names = new ArrayList<String>();
+		for (int state : states) {
+			names.add(targetNodeList[0].getStateAt(state));
+		}
+		return Collections.unmodifiableList(names);
 	}
 
 	protected abstract float[][] computeCM(List<String> targetNodeNameList,

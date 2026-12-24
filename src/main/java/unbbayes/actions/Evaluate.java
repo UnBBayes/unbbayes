@@ -28,7 +28,8 @@ import unbbayes.prs.bn.numeric.AnswerPrecision;
  * session's network. For one target node and a set of evidence nodes it estimates how often the
  * evidence would identify the target's true state: the confusion matrix CM[i][j] = P(the most
  * probable state given the evidence is i | the true state is j), its probability of correct
- * classification (PCC, the trace weighted by the target's prior), and for each evidence node its
+ * classification (PCC, the mean of the diagonal: every target state counts the same, whatever its
+ * prior, and a state that can't happen under the conditions doesn't count, #3803), and for each evidence node its
  * PCC alone, the PCC of the others without it, its marginal improvement, its cost and its cost
  * rate (cost / (individual PCC * 100)), ranked by marginal improvement as in the desktop.
  * <p>
@@ -66,7 +67,9 @@ final class Evaluate extends AbstractAction {
 						+ "'Evaluate network'): the confusion matrix (rows: the state the evidence points to, "
 						+ "columns: the true state), the probability of correct classification (PCC) and, for each "
 						+ "evidence node, its PCC alone, the PCC without it, its marginal improvement and cost "
-						+ "rate, best first. 'approximate' (default) samples with likelihood weighting; give "
+						+ "rate, best first. The PCC is the mean over the target's states, each with the same weight, "
+						+ "without the ones that can't happen under the conditions; 'impossibleStates' names those. "
+						+ "'approximate' (default) samples with likelihood weighting; give "
 						+ "'seed' for repeatable numbers. 'exact' enumerates, so only for a few small nodes. "
 						+ "Changes nothing.",
 				Schema.object().required("target", Schema.string("The chance node to identify"))
@@ -248,7 +251,8 @@ final class Evaluate extends AbstractAction {
 		JSONObject data = new JSONObject().put("target", target.getName())
 				.put("states", new JSONArray(NetworkSession.states(target)))
 				.put("evidence", evidenceJSON).put("conditions", conditionsJSON).put("method", method)
-				.put("pcc", NetworkSession.decimal(pcc)).put("confusionMatrix", matrix);
+				.put("pcc", NetworkSession.decimal(pcc)).put("confusionMatrix", matrix)
+				.put("impossibleStates", new JSONArray(evaluation.getImpossibleTargetStates()));
 		if (APPROXIMATE.equals(method)) {
 			float error = evaluation.getError();
 			data.put("sampleSize", sampleSize).put("standardError", Float.isNaN(error) ? JSONObject.NULL

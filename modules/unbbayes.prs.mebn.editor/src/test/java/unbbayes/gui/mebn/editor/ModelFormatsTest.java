@@ -1,0 +1,427 @@
+package unbbayes.gui.mebn.editor;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
+
+import java.awt.Component;
+import java.awt.Container;
+import java.awt.GraphicsEnvironment;
+import java.io.File;
+import java.io.IOException;
+import java.net.URI;
+import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.List;
+
+import javax.swing.AbstractButton;
+import javax.swing.SwingUtilities;
+
+import org.junit.After;
+import org.junit.Assume;
+import org.junit.Before;
+import org.junit.Rule;
+import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
+import org.semanticweb.owlapi.model.IRI;
+
+import unbbayes.controller.mebn.ModelController;
+import unbbayes.gui.mebn.extension.OWLImportTreePanelBuilder;
+import unbbayes.io.BaseIO;
+import unbbayes.io.FileExtensionIODelegator.MoreThanOneCompatibleIOException;
+import unbbayes.io.mebn.UbfIO;
+import unbbayes.io.mebn.prowl2.owlapi.IOWLAPIStorageImplementorDecorator;
+import unbbayes.prs.mebn.builtInRV.BuiltInRVEqualTo;
+import unbbayes.prs.mebn.ContextNode;
+import unbbayes.prs.mebn.IResidentNode;
+import unbbayes.prs.mebn.MFrag;
+import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
+import unbbayes.prs.mebn.OrdinaryVariable;
+import unbbayes.prs.mebn.ResidentNode;
+import unbbayes.prs.mebn.ResidentNodePointer;
+import unbbayes.prs.mebn.context.EnumSubType;
+import unbbayes.prs.mebn.context.EnumType;
+import unbbayes.prs.mebn.context.NodeFormulaTree;
+import unbbayes.prs.mebn.entity.ObjectEntity;
+import unbbayes.prs.mebn.prowl2.IRIAwareMultiEntityBayesianNetwork;
+import unbbayes.util.extension.manager.UnBBayesPluginContextHolder;
+
+/** The window opens and saves models in the formats of plug-ins too: here PR-OWL 2, with its own plugin.xml (#2217). */
+public class ModelFormatsTest {
+
+	private static final String PROWL2 = "unbbayes.prs.mebn.ontology.prowl2.textmode";
+	private static final File MODULE = new File("../" + PROWL2);
+	private static final File VEHICLES = new File(MODULE, "src/test/resources/VehicleIdentificationTBox/VehicleIdentificationTBox.ubf");
+	private static final File STAR_TREK = new File("../unbbayes.prs.mebn/examples/mebn/StarTrek/StarTrek.ubf");
+	private static final String LINK = "http://example.org/vehicles#hasSpeed";
+
+	@Rule
+	public final TemporaryFolder folder = new TemporaryFolder();
+
+	private File plugins;
+	private UnBBayesPluginContextHolder holder;
+	private final List<MEBNEditorWindow> windows = new ArrayList<MEBNEditorWindow>();
+
+	private interface Step {
+		void run() throws Exception;
+	}
+
+	private static void on(Step step) throws Exception {
+		Throwable[] failed = new Throwable[1];
+		SwingUtilities.invokeAndWait(() -> {
+			try {
+				step.run();
+			} catch (Throwable e) {
+				failed[0] = e;
+			}
+		});
+		if (failed[0] != null) {
+			throw new AssertionError(failed[0].getMessage(), failed[0]);
+		}
+	}
+
+	@Before
+	public void install() throws Exception {
+		Assume.assumeFalse("needs a display", GraphicsEnvironment.isHeadless());
+		plugins = folder.newFolder("plugins");
+		copy(new File("../../plugins/unbbayes.core/plugin.xml"), "core");
+		copy(new File("../unbbayes.prs.mebn/plugins/unbbayes.prs.mebn/plugin.xml"), "mebn");
+		copy(new File(MODULE, "plugins/unbbayes.io.mebn.UbfIO/plugin.xml"), "ubf");
+		copy(new File(MODULE, "plugins/" + PROWL2 + "/plugin.xml"), "prowl2");
+		publish();
+	}
+
+	private void publish() throws Exception {
+		holder = new UnBBayesPluginContextHolder() { };
+		holder.setPluginsDirectoryName(plugins.getAbsolutePath());
+		holder.setUserPluginsDirectory(new File(folder.getRoot(), "none"));
+		holder.publishPlugins();
+	}
+
+	@After
+	public void uninstall() throws Exception {
+		on(() -> windows.forEach(MEBNEditorWindow::dispose));
+	}
+
+	private void copy(File plugin, String name) throws Exception {
+		assertTrue(new File(plugins, name).mkdir());
+		Files.copy(plugin.toPath(), new File(plugins, name + "/plugin.xml").toPath());
+	}
+
+	/** Opens a file as the main window does. */
+	private MEBNEditorWindow open(File file) throws Exception {
+		on(() -> windows.add((MEBNEditorWindow) empty().openFile(file)));
+		return windows.get(windows.size() - 1);
+	}
+
+	private MEBNEditorWindow empty() {
+		return new MEBNEditorWindow(new MultiEntityBayesianNetwork("Model"), holder);
+	}
+
+	private static MultiEntityBayesianNetwork model(MEBNEditorWindow window) {
+		return (MultiEntityBayesianNetwork) window.getPersistingGraph();
+	}
+
+	private static IRI property(MultiEntityBayesianNetwork model) {
+		return IRIAwareMultiEntityBayesianNetwork.getDefineUncertaintyFromMEBN(model, model.getDomainResidentNode("Speed"));
+	}
+
+	/** Without the plug-ins' formats, MEBN's own reader refuses this file. */
+	@Test
+	public void aPrOwl2ModelIsOpenedAndSavedAsOne() throws Exception {
+		MEBNEditorWindow window = open(VEHICLES);
+		assertTrue(model(window).getStorageImplementor() instanceof IOWLAPIStorageImplementorDecorator);
+		File saved = folder.newFile("saved.ubf");
+		on(() -> {
+			ResidentNode speed = model(window).getDomainResidentNode("Speed");
+			IRIAwareMultiEntityBayesianNetwork.addDefineUncertaintyToMEBN(model(window), speed, IRI.create(LINK));
+			window.getIO().save(saved, window.getPersistingGraph()); // two formats write .ubf: no question, it is the model's own
+		});
+		assertEquals(2, UbfIO.readDeclaredUbfVersion(saved), 0);
+		MEBNEditorWindow again = open(saved);
+		assertEquals(IRI.create(LINK), property(model(again)));
+	}
+
+	@Test
+	public void aModelOfMebnStaysInMebnsOwnFormat() throws Exception {
+		MEBNEditorWindow window = open(STAR_TREK);
+		assertFalse(model(window).getStorageImplementor() instanceof IOWLAPIStorageImplementorDecorator);
+		File saved = folder.newFile("trek.ubf");
+		on(() -> window.getIO().save(saved, window.getPersistingGraph()));
+		assertTrue(UbfIO.readDeclaredUbfVersion(saved) < 2);
+	}
+
+	/** As the readers of plug-ins that are older than UbfIO's rule about versions. */
+	public static class OldReader extends UbfIO {
+	}
+
+	@Test
+	public void whenTwoFormatsClaimAFileTheUserChooses() throws Exception {
+		File descriptor = new File(plugins, "old/plugin.xml");
+		assertTrue(descriptor.getParentFile().mkdir());
+		Files.write(descriptor.toPath(), ("<?xml version=\"1.0\"?><!DOCTYPE plugin PUBLIC \"-//JPF//Java Plug-in Manifest 1.0\" "
+				+ "\"http://jpf.sourceforge.net/plugin_1_0.dtd\"><plugin id=\"old\" version=\"1.0.0\"><requires>"
+				+ "<import plugin-id=\"unbbayes.prs.mebn\"/></requires><extension plugin-id=\"unbbayes.prs.mebn\" point-id=\"MEBNIO\" "
+				+ "id=\"Old\"><parameter id=\"class\" value=\"" + OldReader.class.getName()
+				+ "\"/><parameter id=\"name\" value=\"Old\"/></extension></plugin>").getBytes("UTF-8"));
+		publish();
+		List<String> offered = new ArrayList<String>();
+		String[] answer = {"Old"};
+		on(() -> {
+			MEBNEditorWindow asks = new MEBNEditorWindow(new MultiEntityBayesianNetwork("Model"), holder) {
+				@Override
+				BaseIO askFormat(List<BaseIO> formats) {
+					formats.forEach(one -> offered.add(one.getName()));
+					return formats.stream().filter(one -> one.getName().equals(answer[0])).findFirst().orElse(null);
+				}
+			};
+			windows.add((MEBNEditorWindow) asks.openFile(STAR_TREK));
+			assertEquals(new HashSet<String>(Arrays.asList("Old", "UnBBayes File")), new HashSet<String>(offered));
+			windows.get(0).getIO().save(folder.newFile("again.ubf"), windows.get(0).getPersistingGraph()); // no question
+			answer[0] = null; // the user cancels
+			assertNull(asks.openFile(STAR_TREK));
+		});
+	}
+
+	/** The main window asks then, and saves with the chosen format alone; the window's own part has to be done all the same. */
+	@Test
+	public void aNewModelAsksForItsFormatOnce() throws Exception {
+		File saved = folder.newFile("new.ubf");
+		on(() -> {
+			MEBNEditorWindow window = empty();
+			windows.add(window);
+			List<BaseIO> offered = null;
+			try {
+				window.getIO().save(saved, window.getPersistingGraph());
+			} catch (MoreThanOneCompatibleIOException e) {
+				offered = e.getIOs();
+			}
+			assertNotNull(offered);
+			assertEquals(2, offered.size());
+			BaseIO mebns = offered.stream().filter(one -> one.getName().equals("UnBBayes File")).findFirst().get();
+			mebns.save(saved, window.getPersistingGraph());
+			long first = saved.length();
+			assertTrue(first > 0);
+			window.getIO().save(saved, window.getPersistingGraph()); // doesn't ask again
+		});
+	}
+
+	/** Saves a model in the format that the user chooses when the window asks. @return whether it asked */
+	private static boolean save(MEBNEditorWindow window, File file, boolean mebnsOwn) throws Exception {
+		try {
+			window.getIO().save(file, window.getPersistingGraph());
+			return false;
+		} catch (MoreThanOneCompatibleIOException e) {
+			e.getIOs().stream().filter(one -> one.getName().equals("UnBBayes File") == mebnsOwn).findFirst().get()
+					.save(file, window.getPersistingGraph());
+			return true;
+		}
+	}
+
+	/** PR-OWL 2 can't keep every condition. Its message says to save as a "UnBBayes File", so the next save has to offer that. */
+	@Test
+	public void aRefusedSaveLetsTheUserChooseAnotherFormat() throws Exception {
+		File first = folder.newFile("first.ubf"), other = new File(folder.getRoot(), "other.ubf");
+		on(() -> {
+			MEBNEditorWindow window = empty();
+			windows.add(window);
+			MultiEntityBayesianNetwork model = model(window);
+			ModelController edits = new ModelController(model);
+			MFrag mfrag = new MFrag("Ship_MFrag", model);
+			model.addDomainMFrag(mfrag);
+			ObjectEntity ship = model.getObjectEntityContainer().createObjectEntity("Starship");
+			OrdinaryVariable s = new OrdinaryVariable("s", ship.getType(), mfrag);
+			mfrag.addOrdinaryVariable(s);
+			ResidentNode own = new ResidentNode("IsOwnStarship", mfrag);
+			mfrag.addResidentNode(own);
+			own.addArgument(s, true);
+			edits.addBooleanAsPossibleValue(own);
+			own.setTypeOfStates(IResidentNode.BOOLEAN_RV_STATES);
+			assertTrue("a new model asks", save(window, first, false));
+			assertFalse("and then keeps its format", save(window, first, false));
+
+			ResidentNodePointer pointer = new ResidentNodePointer(own, null);
+			pointer.addOrdinaryVariable(s, 0);
+			BuiltInRVEqualTo equalTo = new BuiltInRVEqualTo();
+			NodeFormulaTree isTrue = new NodeFormulaTree(equalTo.getName(), EnumType.SIMPLE_OPERATOR, EnumSubType.EQUALTO, equalTo);
+			isTrue.setMnemonic(equalTo.getMnemonic());
+			isTrue.addChild(new NodeFormulaTree("IsOwnStarship", EnumType.OPERAND, EnumSubType.NODE, pointer));
+			isTrue.addChild(new NodeFormulaTree("true", EnumType.OPERAND, EnumSubType.ENTITY, own.getPossibleValueByName("true").getState()));
+			ContextNode condition = new ContextNode("CX1", mfrag);
+			mfrag.addContextNode(condition);
+			condition.setFormulaTree(isTrue);
+			String written = condition.getFormula();
+			try {
+				window.getIO().save(first, model);
+				fail("PR-OWL 2 can't keep the condition");
+			} catch (IOException e) {
+				assertFalse(e instanceof MoreThanOneCompatibleIOException);
+				assertTrue(e.getMessage(), e.getMessage().contains("CX1"));
+			}
+			assertTrue("still unsaved", window.hasUnsavedChanges());
+			assertTrue("asks again", save(window, other, true));
+			assertFalse(window.hasUnsavedChanges());
+			assertFalse("the new choice stays", save(window, other, true));
+			MultiEntityBayesianNetwork opened = UbfIO.getInstance().loadMebn(other);
+			assertNotNull(opened.getObjectEntityContainer().getObjectEntityByName("Starship"));
+			assertEquals(written, opened.getMFragByName("Ship_MFrag").getContextNodeList().get(0).getFormula());
+		});
+	}
+
+	private static List<String> tabs(Container in) {
+		List<String> names = new ArrayList<String>();
+		for (Component one : in.getComponents()) {
+			if (one instanceof AbstractButton && one.getName() != null && one.getName().startsWith(PROWL2)) {
+				names.add(one.getName());
+			}
+			if (one instanceof Container) {
+				names.addAll(tabs((Container) one));
+			}
+		}
+		return names;
+	}
+
+	/** Saving puts it in an ontology, and PR-OWL 2's tabs are for models in one. */
+	@Test
+	public void aNewModelSavedAsPrOwl2HasItsTabs() throws Exception {
+		File saved = folder.newFile("becomes.ubf");
+		on(() -> {
+			MEBNEditorWindow window = empty();
+			windows.add(window);
+			assertEquals(Collections.emptyList(), tabs(window));
+			try {
+				window.getIO().save(saved, window.getPersistingGraph());
+				fail("two formats fit");
+			} catch (MoreThanOneCompatibleIOException e) {
+				e.getIOs().stream().filter(one -> !one.getName().equals("UnBBayes File")).findFirst().get()
+						.save(saved, window.getPersistingGraph());
+			}
+			assertEquals(3, tabs(window).size());
+			assertFalse(window.hasUnsavedChanges());
+			List<Component> before = components(window);
+			window.getIO().save(saved, window.getPersistingGraph());
+			assertEquals("the tabs aren't made again without a reason", before, components(window));
+
+			MultiEntityBayesianNetwork model = model(window);
+			MFrag mfrag = new MFrag("Things_MFrag", model);
+			model.addDomainMFrag(mfrag);
+			ResidentNode node = new ResidentNode("Thing", mfrag);
+			mfrag.addResidentNode(node);
+			window.getIO().save(saved, model);
+			assertFalse(window.hasUnsavedChanges());
+			IRIAwareMultiEntityBayesianNetwork.addDefineUncertaintyToMEBN(model, node, IRI.create(LINK));
+			assertTrue("only a link", window.hasUnsavedChanges());
+			window.getIO().save(saved, model);
+			assertFalse(window.hasUnsavedChanges());
+		});
+	}
+
+	private static List<Component> components(Container in) {
+		List<Component> all = new ArrayList<Component>();
+		for (Component one : in.getComponents()) {
+			all.add(one);
+			if (one instanceof Container) {
+				all.addAll(components((Container) one));
+			}
+		}
+		return all;
+	}
+
+	@Test
+	public void theModelKeepsItsFormatWhenThePlugInsAreReloaded() throws Exception {
+		MEBNEditorWindow window = open(VEHICLES);
+		File saved = folder.newFile("reloaded.ubf");
+		on(() -> {
+			((ModelFormats) window.getIO()).reloadPlugins();
+			window.getIO().save(saved, window.getPersistingGraph());
+		});
+		assertEquals(2, UbfIO.readDeclaredUbfVersion(saved), 0);
+	}
+
+	private void publishWithoutProwl2() throws Exception {
+		plugins = folder.newFolder("fewer");
+		copy(new File("../../plugins/unbbayes.core/plugin.xml"), "core");
+		copy(new File("../unbbayes.prs.mebn/plugins/unbbayes.prs.mebn/plugin.xml"), "mebn");
+		copy(new File(MODULE, "plugins/unbbayes.io.mebn.UbfIO/plugin.xml"), "ubf");
+		publish();
+	}
+
+	/** As above, but the save before the reload failed, so the next one asks. With one format in the list it didn't, and wrote that one. */
+	@Test
+	public void theModelsFormatCanBeChosenAfterAFailedSaveWhenItsPlugInIsGone() throws Exception {
+		MEBNEditorWindow window = open(VEHICLES);
+		File saved = folder.newFile("failed.ubf");
+		on(() -> window.getIO().save(saved, model(window)));
+		publishWithoutProwl2();
+		on(() -> {
+			ModelFormats formats = (ModelFormats) window.getIO();
+			try {
+				formats.save(new File(folder.getRoot(), "no such folder/model.ubf"), model(window));
+				fail("there is no such folder");
+			} catch (IOException e) {
+				assertFalse("the save fails, it doesn't ask", e instanceof MoreThanOneCompatibleIOException);
+			}
+			formats.setUnbbayesPluginContextHolder(holder);
+			for (int time = 0; time < 2; time++) {
+				formats.reloadPlugins();
+				assertEquals(2, formats.getDelegators().size());
+			}
+			assertTrue("it asks", save(window, saved, false));
+			assertEquals(2, UbfIO.readDeclaredUbfVersion(saved), 0);
+			assertFalse("and then keeps the format", save(window, saved, false));
+		});
+	}
+
+	/** The model's plug-in is gone after a reload. Saving in the format that is left would lose what only PR-OWL 2 keeps, without a word. */
+	@Test
+	public void theModelKeepsItsFormatWhenItsPlugInIsGone() throws Exception {
+		MEBNEditorWindow window = open(VEHICLES);
+		File saved = folder.newFile("gone.ubf");
+		on(() -> window.getIO().save(saved, model(window)));
+		publishWithoutProwl2();
+		on(() -> {
+			ModelFormats formats = (ModelFormats) window.getIO();
+			formats.setUnbbayesPluginContextHolder(holder);
+			for (int time = 0; time < 2; time++) {
+				formats.reloadPlugins();
+				assertEquals("the format that is left, and the model's own", 2, formats.getDelegators().size());
+				formats.save(saved, model(window));
+				assertEquals(2, UbfIO.readDeclaredUbfVersion(saved), 0);
+			}
+			assertTrue("and a new model has the other one", ((ModelFormats) empty().getIO()).getDelegators().size() == 1);
+		});
+	}
+
+	/** Before, closing the window after one of these lost it without a question. */
+	@Test
+	public void aLinkAndAnImportAreUnsavedChanges() throws Exception {
+		MEBNEditorWindow window = open(VEHICLES);
+		MultiEntityBayesianNetwork model = model(window);
+		File saved = folder.newFile("changes.ubf");
+		File other = folder.newFile("other.owl");
+		Files.write(other.toPath(), ("<?xml version=\"1.0\"?><rdf:RDF xmlns:rdf=\"http://www.w3.org/1999/02/22-rdf-syntax-ns#\" "
+				+ "xmlns:owl=\"http://www.w3.org/2002/07/owl#\"><owl:Ontology rdf:about=\"http://example.org/other\"/></rdf:RDF>").getBytes("UTF-8"));
+		on(() -> {
+			assertFalse(window.hasUnsavedChanges());
+			ResidentNode speed = model.getDomainResidentNode("Speed");
+			IRIAwareMultiEntityBayesianNetwork.addDefineUncertaintyToMEBN(model, speed, IRI.create(LINK));
+			assertTrue("a link", window.hasUnsavedChanges());
+			window.getIO().save(saved, model);
+			assertFalse(window.hasUnsavedChanges());
+			IRIAwareMultiEntityBayesianNetwork.addSubjectToMEBN(model, speed.getArgumentList().get(0), IRI.create(LINK));
+			assertTrue("an argument", window.hasUnsavedChanges());
+			window.getIO().save(saved, model);
+			assertFalse(window.hasUnsavedChanges());
+			URI address = other.toURI();
+			new OWLImportTreePanelBuilder().addOWLImportDeclarationToOntology(
+					((IOWLAPIStorageImplementorDecorator) model.getStorageImplementor()).getAdaptee(), address);
+			assertTrue("an import", window.hasUnsavedChanges());
+		});
+	}
+}

@@ -5,8 +5,8 @@ import { START_PAGE, waysIn, type Account, type GuestLimit } from './account';
 import { ProviderForm, useLeaving } from './ProviderForm';
 import { useDialogKeys } from './useDialogKeys';
 
-/** Why it opened: the person asked, a sign-in did not work, a change needs a fresh sign-in, a guest met a limit (#1348), or wants to share (#1349). */
-export type DialogReason = { kind: 'start' } | { kind: 'problem'; text: string } | { kind: 'again' } | { kind: 'limit'; limit: GuestLimit } | { kind: 'share' };
+/** Why it opened: the person asked, a sign-in did not work, a change needs a fresh sign-in (deleting the account has its own words, #3824), a guest met a limit (#1348), or wants to share (#1349). */
+export type DialogReason = { kind: 'start' } | { kind: 'problem'; text: string } | { kind: 'again'; deleting?: boolean } | { kind: 'limit'; limit: GuestLimit } | { kind: 'share' };
 
 export interface SignInDialogProps {
   messages: Messages;
@@ -43,7 +43,7 @@ export function SignInDialog({ messages, account, reason, refresh, privacyNotice
             {problem}
           </p>
         )}
-        <p id="sign-in-lead">{met ?? (reason.kind === 'share' ? words.shareSignIn : again ? words.signInAgainLead : words.dialogLead)}</p>
+        <p id="sign-in-lead">{met ?? (reason.kind === 'share' ? words.shareSignIn : again ? (reason.kind === 'again' && reason.deleting ? words.signInToDelete : words.signInAgainLead) : words.dialogLead)}</p>
         {account ? (
           providers.map((p) => (
             <ProviderForm key={p.id} action="/auth/login/" provider={p} className="sign-in-provider" leaving={leaving} onLeave={leave}>
