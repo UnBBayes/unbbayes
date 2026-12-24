@@ -329,4 +329,13 @@ public class FileExtensionIODelegator implements BaseIO {
 		this.name = name;
 	}
 
+	/** The files of the one format that takes this file; empty if there are several, because the user picks one later. */
+	@Override
+	public List<File> getFilesWritten(File output) {
+		List<BaseIO> compatibleIOs = this.getCompatibleIOs(output, false);
+		if (compatibleIOs.size() > 1) {
+			return new ArrayList<File>();
+		}
+		return compatibleIOs.isEmpty() ? BaseIO.super.getFilesWritten(output) : compatibleIOs.get(0).getFilesWritten(output);
+	}
 }

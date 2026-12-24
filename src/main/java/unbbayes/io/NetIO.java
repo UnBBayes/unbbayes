@@ -174,10 +174,7 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
 	 * @see #checkNetworkCanBeSaved(SingleEntityNetwork)
 	 */
 	public void save(File output, Graph graph) throws FileNotFoundException {
-		if (output.getName().lastIndexOf(".") < 0) {
-			String name = output.getPath() + "."+SUPPORTED_EXTENSIONS[0];
-			output = new File(name);
-		}
+		output = withExtension(output);
 		
 		SingleEntityNetwork net = (SingleEntityNetwork) graph;
 		
@@ -1861,4 +1858,13 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
 		this.forceTableSizeJointState = forceTableSizeJointState;
 	}
 
+	/** @return the file that is written: a name without extension gets .net */
+	private static File withExtension(File output) {
+		return output.getName().lastIndexOf(".") < 0 ? new File(output.getPath() + "." + SUPPORTED_EXTENSIONS[0]) : output;
+	}
+
+	@Override
+	public java.util.List<File> getFilesWritten(File output) {
+		return java.util.Collections.singletonList(withExtension(output));
+	}
 }

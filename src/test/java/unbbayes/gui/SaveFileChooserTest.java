@@ -12,6 +12,9 @@ import java.awt.Container;
 import java.awt.GraphicsEnvironment;
 import java.awt.Window;
 import java.io.File;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
 import java.util.ResourceBundle;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
@@ -181,8 +184,8 @@ public class SaveFileChooserTest {
 				{ new GuiResources_pt(), "Substituir arquivo?", "model.ubf j\u00e1 existe. Deseja substituir?", "Substituir", "Cancelar" } };
 		for (Object[] texts : languages) {
 			SaveFileChooser[] chooser = new SaveFileChooser[1];
-			SwingUtilities.invokeAndWait(() -> chooser[0] = new SaveFileChooser(folder.getRoot(), (ResourceBundle) texts[0], null,
-					f -> new File(f.getPath() + ".ubf")));
+			SwingUtilities.invokeAndWait(() -> chooser[0] = new SaveFileChooser(folder.getRoot(), (ResourceBundle) texts[0],
+					f -> Collections.singletonList(new File(f.getPath() + ".ubf"))));
 			boolean[] approved = new boolean[1];
 			chooser[0].addActionListener(e -> approved[0] = true);
 			for (int button : new int[] { 4, 3 }) { // Cancel, then Replace
@@ -199,24 +202,77 @@ public class SaveFileChooserTest {
 		}
 	}
 
-	/** Only a format that takes a name without extension adds one; .net does not. */
+	/** Which files are in the way: those a format says it writes, that exist and are not the window's own (#3047). */
 	@Test
-	public void theNameThatIsWritten() throws Exception {
+	public void theFilesInTheWay() throws Exception {
+		File plain = folder.newFile("a");
+		File net = folder.newFile("a.net");
+		File second = folder.newFile("a.owl");
+		File x = folder.newFile("x.net");
+		File xSecond = folder.newFile("x.owl");
 		SwingUtilities.invokeAndWait(() -> {
-			NetworkWindow window = new NetworkWindow(new ProbabilisticNetwork("n"));
-			assertEquals(new File("a.net"), UnBBayesFrame.writtenFile(window, new File("a.net")));
-			NetworkWindow lenient = new NetworkWindow(new ProbabilisticNetwork("n")) {
+			assertEquals("a format is still to pick", Collections.emptyList(), UnBBayesFrame.replacedFiles(window(null), plain));
+			assertEquals(Collections.singletonList(net), UnBBayesFrame.replacedFiles(window(null), net));
+			// a format that takes any name and writes a second file
+			BaseIO two = new NetIO() {
 				@Override
-				public BaseIO getIO() {
-					return new NetIO() {
-						@Override
-						public boolean supports(File file, boolean isLoadOnly) {
-							return true;
-						}
-					};
+				public boolean supports(File file, boolean isLoadOnly) {
+					return true;
+				}
+
+				@Override
+				public List<File> getFilesWritten(File output) {
+					File file = super.getFilesWritten(output).get(0);
+					return Arrays.asList(file, new File(file.getPath().replace(".net", ".owl")));
 				}
 			};
-			assertEquals(new File("a.net"), UnBBayesFrame.writtenFile(lenient, new File("a")));
+			assertEquals(Arrays.asList(net, second), UnBBayesFrame.replacedFiles(window(two), plain));
+			NetworkWindow own = window(two);
+			own.setFile(x);
+			assertEquals("its own two files", Collections.emptyList(), UnBBayesFrame.replacedFiles(own, x));
+			assertEquals(Arrays.asList(net, second), UnBBayesFrame.replacedFiles(own, net));
+			// an older format that adds its extension without saying so
+			BaseIO silent = new NetIO() {
+				@Override
+				public boolean supports(File file, boolean isLoadOnly) {
+					return true;
+				}
+
+				@Override
+				public List<File> getFilesWritten(File output) {
+					return Collections.singletonList(output);
+				}
+			};
+			assertEquals(Arrays.asList(plain, net), UnBBayesFrame.replacedFiles(window(silent), plain));
 		});
+		assertTrue(xSecond.isFile());
+	}
+
+	private static NetworkWindow window(BaseIO io) {
+		return new NetworkWindow(new ProbabilisticNetwork("n")) {
+			@Override
+			public BaseIO getIO() {
+				return io == null ? super.getIO() : io;
+			}
+		};
+	}
+
+	/** Several files are named in one question. */
+	@Test(timeout = 90000)
+	public void twoFilesInOneQuestion() throws Exception {
+		List<File> files = Arrays.asList(new File("X.ubf"), new File("X.owl"));
+		Object[][] languages = {
+				{ new GuiResources(), "These files already exist:\nX.ubf\nX.owl\nDo you want to replace them?", false },
+				{ new GuiResources_pt(), "Estes arquivos j\u00e1 existem:\nX.ubf\nX.owl\nDeseja substitu\u00ed-los?", true } };
+		for (Object[] language : languages) {
+			FutureTask<Boolean> asked = new FutureTask<Boolean>(
+					() -> SaveFileChooser.confirmsReplacing(null, (ResourceBundle) language[0], files));
+			SwingUtilities.invokeLater(asked);
+			JOptionPane question = waitFor(JOptionPane.class);
+			assertEquals(language[1], question.getMessage());
+			boolean replace = (Boolean) language[2];
+			answer(question, (String) question.getOptions()[replace ? 0 : 1]);
+			assertEquals(replace, asked.get(10, TimeUnit.SECONDS));
+		}
 	}
 }

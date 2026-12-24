@@ -887,17 +887,13 @@ public class UbfIO implements MebnIO {
 	 */
 	public void saveMebn(File file, MultiEntityBayesianNetwork mebn)
 			throws IOException, IOMebnException {
-		if (file.getName().lastIndexOf(".") < 0) {
-			String name = file.getPath() + "."+SUPPORTED_EXTENSIONS[0];
-			file = new File(name);
-		}
+		file = withExtension(file);
 		
 		// Placeholder for Variable type names
 		String varType = null;
 		
 		// Create .owl placeholder
-		String noExtensionFileName = file.getPath().substring(0,file.getPath().lastIndexOf(this.FILE_EXTENSION));
-		File prowlFile = new File(noExtensionFileName + PROWL_EXTENSION);
+		File prowlFile = prowlFileOf(file);
 		
 		// create output stream for .ubf files
 		PrintStream out = new PrintStream(new FileOutputStream(file));
@@ -1356,6 +1352,22 @@ public class UbfIO implements MebnIO {
 	public void setTokens(String[][] tokens) {
 		this.tokens = tokens;
 	}
-	
 
+	/** @return the file that is written: a name without extension gets .ubf */
+	private static File withExtension(File file) {
+		return file.getName().lastIndexOf(".") < 0 ? new File(file.getPath() + "." + SUPPORTED_EXTENSIONS[0]) : file;
+	}
+
+	/** @return the PR-OWL file that is saved beside a .ubf file */
+	private static File prowlFileOf(File file) {
+		return new File(file.getPath().substring(0, file.getPath().lastIndexOf(FILE_EXTENSION)) + PROWL_EXTENSION);
+	}
+
+	/** Saving writes two files: X.ubf, and the model itself in X.owl beside it (issue #3047). */
+	@Override
+	public List<File> getFilesWritten(File output) {
+		File file = withExtension(output);
+		return file.getPath().lastIndexOf(FILE_EXTENSION) < 0 ? java.util.Collections.singletonList(file)
+				: java.util.Arrays.asList(file, prowlFileOf(file));
+	}
 }

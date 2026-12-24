@@ -307,6 +307,7 @@ public class GuiResources_pt extends ListResourceBundle {
         {"exampleNoneText","Esta cópia do UnBBayes veio sem a pasta de exemplos. A galeria tem modelos para baixar."},
         {"replaceFileTitle","Substituir arquivo?"},
         {"replaceFileMessage","{0} já existe. Deseja substituir?"},
+        {"replaceFilesMessage","Estes arquivos já existem:\n{0}\nDeseja substituí-los?"},
         {"replaceFileYes","Substituir"},
         {"replaceFileNo","Cancelar"},
         {"closeQuestionTitle","Salvar as mudanças?"},

@@ -325,40 +325,41 @@ public class UnsavedChangesTest {
 		assertTrue(result(closing));
 	}
 
-	/** Reproduces #3047: a name without extension saved as gzip replaces the plain file without a question. */
+	/** A name without extension, saved as .net.gz, is written as it is: the question about it comes after the format (#3047). */
 	@Test(timeout = 60000)
-	public void savingAsGzipWithoutExtension() throws Exception {
-		open("a.net");
+	public void aFormatPickedLaterAsksAboutItsFile() throws Exception {
+		NetworkWindow window = open("a.net");
+		File before = window.getFile();
 		File plain = new File(folder.getRoot(), "asia");
-		java.nio.file.Files.write(plain.toPath(), "mine".getBytes());
-		java.lang.reflect.Method saveAs = UnBBayesFrame.class.getDeclaredMethod("saveSelectedWindow", boolean.class);
-		saveAs.setAccessible(true);
-		SwingUtilities.invokeLater(new FutureTask<Object>(() -> saveAs.invoke(frame, true)));
-		choose(plain);
-		for (int i = 0; i < 4; i++) {
-			JDialog next = dialog(JOptionPane.class);
-			JOptionPane pane = onEdt(() -> all(next, JOptionPane.class, new ArrayList<>()).get(0));
-			System.err.println("R dialog: " + next.getTitle() + " | " + pane.getMessage() + " | "
-					+ java.util.Arrays.toString(pane.getSelectionValues()));
-			boolean formats = pane.getSelectionValues() != null;
+		java.nio.file.Files.write(plain.toPath(), "mine".getBytes("UTF-8"));
+		for (String answer : new String[] { "replaceFileNo", "replaceFileYes" }) {
+			SwingUtilities.invokeLater(() -> frame.saveSelectedWindow(true));
+			choose(plain);
+			JDialog formats = question("IOConflictTitle");
 			onEdt(() -> {
-				if (formats) {
-					for (Object value : pane.getSelectionValues()) {
-						if (String.valueOf(value).endsWith(".net.gz")) {
-							pane.setInputValue(value);
-						}
-					}
-				}
+				JOptionPane pane = all(formats, JOptionPane.class, new ArrayList<>()).get(0);
+				pane.setInputValue(".net.gz");
 				pane.setValue(JOptionPane.OK_OPTION);
 				return null;
 			});
-			if (!formats) {
-				break;
+			JDialog replace = question("replaceFileTitle");
+			assertEquals("asia already exists. Do you want to replace it?",
+					onEdt(() -> all(replace, JOptionPane.class, new ArrayList<>()).get(0).getMessage()));
+			assertEquals("untouched so far", 4, plain.length());
+			press(replace, answer);
+			if (answer.equals("replaceFileNo")) {
+				SwingUtilities.invokeAndWait(() -> { });
+				assertEquals("cancelled", 4, plain.length());
+				assertEquals(before, onEdt(window::getFile));
 			}
 		}
-		byte[] now = java.nio.file.Files.readAllBytes(plain.toPath());
-		System.err.println("R files: " + java.util.Arrays.toString(folder.getRoot().list()) + " asia: " + now.length
-				+ " bytes, gzip " + ((now[0] & 0xff) == 0x1f));
+		JDialog saved = question("sucess");
+		onEdt(() -> {
+			saved.dispose();
+			return null;
+		});
+		assertTrue("written as gzip", java.nio.file.Files.readAllBytes(plain.toPath())[0] == 0x1f);
+		assertFalse(new File(folder.getRoot(), "asia.net").exists());
 	}
 
 	// ---- what is no change
