@@ -2,7 +2,7 @@
 
 There is no original model to compare with, so rows are hidden instead. In each of five rounds a fifth of the *groups* is hidden,
 every column is learned from the other rows, and the hidden ones are scored. A group is a row of a table that points to no
-other table, with every row that points to it, directly or through others: a region with its objects and their reports.
+other table, with the rows that point to it, directly or through others: a region with its objects and their reports.
 Whole groups, because the rows of one region resemble each other: hiding single rows would make every column look too good.
 
 **Learning sees only the learning rows.** The groups of numbers, the frequent values and the columns that are kept come from them.
@@ -23,13 +23,13 @@ from dataclasses import dataclass, replace
 
 import numpy as np
 from scipy import sparse
-from scipy.sparse.csgraph import connected_components
+from scipy.sparse.csgraph import breadth_first_order, connected_components
 
 from .confirm import _best_one_set, _one_columns
 from .core import PRIOR_BDEU1, Path, Schema, Skeleton, Slot, _without_diagonal, candidate_slots, config_index, variants
 from .h5 import _Cached, _predict, _Rows
 from .learn import fitted_table, map_family
-from .relational import OWN, Loaded, RawDatabase, _classify, preprocess
+from .relational import OWN, Loaded, RawDatabase, _classify, _is_missing, preprocess
 
 ROUNDS = 5
 FIRM = 30  # separate groups needed before a gain may be called better or worse
@@ -46,64 +46,102 @@ BETTER, WORSE, NOT_CLEAR, NO_BETTER, UNTESTED = "better", "worse", "not-clear", 
 
 @dataclass
 class Groups:
-    """The groups made by the rows of ``tables``, which point to no other table (several only when they point at each other)."""
+    """The groups that the rows of ``tables`` make: one table that points to no other, or tables that point at each other
+    or at themselves (a circle). In a circle, rows linked through its own links are one group; its other links don't count,
+    or two employees of the same airport would be one group, and soon the whole table would be."""
 
     tables: list[str]
     n: int
-    of: dict[str, np.ndarray]  # table -> the group of each row; a table that doesn't reach ``tables`` isn't here
+    of: dict[str, np.ndarray]  # table -> the group of each row
+
+
+@dataclass
+class Way:
+    """One path of links, by name, from a table's rows to the groups they are in: *the airport where the flight lands* and
+    *the airport it leaves from* are two ways."""
+
+    groups: Groups
+    path: tuple[str, ...]
+    of: np.ndarray  # the group of each row
 
 
 def groupings(schema: Schema, skel: Skeleton) -> list[Groups]:
-    """The ways to put linked rows into groups: one for each table that points to no other table."""
+    """The tables whose rows make groups, in the schema's order."""
     number = {t: i for i, t in enumerate(schema.types)}
     ends = [(number[f.src], number[f.dst]) for f in schema.fks]
     size = len(number)
     links = sparse.csr_matrix(([1] * len(ends), tuple(zip(*ends)) if ends else ([], [])), shape=(size, size))
-    _, circle = connected_components(links, directed=True, connection="strong")  # tables that point at each other
+    _, circle = connected_components(links, directed=True, connection="strong")
+    in_circle = {circle[a] for a, b in ends if circle[a] == circle[b]}
     points_on = {circle[a] for a, b in ends if circle[a] != circle[b]}
     found = []
     for c in dict.fromkeys(circle.tolist()):
-        if c in points_on:
+        if c in points_on and c not in in_circle:
             continue
         tables = [t for t in schema.types if circle[number[t]] == c]
-        start = dict(zip(tables, np.cumsum([0, *[skel.n[t] for t in tables]]).tolist()))
-        n = sum(skel.n[t] for t in tables)
-        inside = [f for f in schema.fks if f.src in start and f.dst in start]
-        a = np.concatenate([np.zeros(0, int), *[start[f.src] + np.arange(skel.n[f.src]) for f in inside]])
-        b = np.concatenate([np.zeros(0, int), *[start[f.dst] + skel.fk[f.name] for f in inside]])
-        n_groups, group = connected_components(
-            sparse.csr_matrix((np.ones(len(a)), (a, b)), shape=(n, n)), directed=False
-        )
+        start, n = _places(tables, skel)
+        a, b = _linked_rows([f for f in schema.fks if f.src in start and f.dst in start], start, skel)
+        n_groups, group = connected_components(sparse.csr_matrix((np.ones(len(a)), (a, b)), shape=(n, n)), False)
         of = {t: group[start[t] : start[t] + skel.n[t]].astype(np.int64) for t in tables}
-        while more := [f for f in schema.fks if f.src not in of and f.dst in of]:
-            for f in more:  # with two links to the groups, the first one in the file decides
-                of.setdefault(f.src, of[f.dst][skel.fk[f.name]])
         found.append(Groups(tables, int(n_groups), of))
     return found
 
 
-def choose(ways: list[Groups], table: str) -> tuple[Groups, int]:
-    """The groups that the columns of ``table`` are tested on, and how many of them its rows are in: the fewest that are at
-    least :data:`FIRM`, because fewer and larger groups are the stricter test; when none are, the most."""
-    counted = [(g, len(np.unique(g.of[table]))) for g in ways if table in g.of]
+def _places(tables: list[str], skel: Skeleton) -> tuple[dict[str, int], int]:
+    """Where each table's rows start when the rows of all are numbered one after the other, and how many there are."""
+    ends = np.cumsum([0, *[skel.n[t] for t in tables]]).tolist()
+    return dict(zip(tables, ends)), ends[-1]
+
+
+def _linked_rows(fks: list, start: dict[str, int], skel: Skeleton) -> tuple[np.ndarray, np.ndarray]:
+    """The number of every row with one of the links, and of the row it points at."""
+    a = [start[f.src] + np.arange(skel.n[f.src]) for f in fks]
+    b = [start[f.dst] + skel.fk[f.name] for f in fks]
+    return np.concatenate([np.zeros(0, int), *a]), np.concatenate([np.zeros(0, int), *b])
+
+
+def ways(schema: Schema, skel: Skeleton, made: list[Groups], table: str) -> list[Way]:
+    """Every path of links from ``table`` to a group, in the order of the links in the data. No path visits a table twice
+    or goes on inside a circle, where all linked rows are in the same group."""
+    home = {t: g for g in made for t in g.tables}
+    found: list[Way] = []
+
+    def go(t: str, path: tuple[str, ...], rows: np.ndarray, been: frozenset[str]) -> None:
+        here = home.get(t)
+        if here:
+            found.append(Way(here, path, here.of[t][rows]))
+            been = been | set(here.tables)
+        for f in schema.fks:
+            if f.src == t and f.dst not in been:
+                go(f.dst, (*path, f.name), skel.fk[f.name][rows], been | {f.dst})
+
+    go(table, (), np.arange(skel.n[table]), frozenset([table]))
+    return found
+
+
+def choose(candidates: list[Way], known: np.ndarray) -> Way:
+    """The groups that a column is tested on, from the keys and from which of its cells are ``known``, never from a score:
+    the fewest that are at least :data:`FIRM`, because fewer and larger groups are the stricter test; when none are, the
+    most. Only groups with a known cell count. The first one wins a tie."""
+    counted = [(w, len(np.unique(w.of[known]))) for w in candidates]
     firm = [x for x in counted if x[1] >= FIRM]
-    return min(firm, key=lambda x: x[1]) if firm else max(counted, key=lambda x: x[1])
+    return (min(firm, key=lambda x: x[1]) if firm else max(counted, key=lambda x: x[1]))[0]
 
 
 def hidden_rows(schema: Schema, skel: Skeleton, groups: Groups, hide: np.ndarray) -> dict[str, np.ndarray]:
     """The rows of every table that learning must not see when the groups marked in ``hide`` are hidden: theirs, and every
-    row that points at one of those through any link."""
-    hidden = {t: np.zeros(skel.n[t], bool) for t in schema.types}
-    for t in groups.tables:
-        hidden[t] = hide[groups.of[t]]
-    changed = True
-    while changed:
-        changed = False
-        for f in schema.fks:
-            more = hidden[f.src] | hidden[f.dst][skel.fk[f.name]]
-            if (more != hidden[f.src]).any():
-                hidden[f.src], changed = more, True
-    return hidden
+    row that points at one of those, by any path."""
+    start, n = _places(list(schema.types), skel)
+    a, b = _linked_rows(schema.fks, start, skel)
+    first = np.concatenate([start[t] + np.flatnonzero(hide[groups.of[t]]) for t in groups.tables])
+    # From one more node, n, to the first hidden rows, and from each row to those that point at it
+    ends = (np.concatenate([np.full(len(first), n), b]), np.concatenate([first, a]))
+    reached = breadth_first_order(
+        sparse.csr_matrix((np.ones(len(ends[0])), ends), shape=(n + 1, n + 1)), n, return_predecessors=False
+    )
+    hidden = np.zeros(n + 1, bool)
+    hidden[reached] = True
+    return {t: hidden[start[t] : start[t] + skel.n[t]] for t in schema.types}
 
 
 # --- one round -------------------------------------------------------------------------------------------------------
@@ -180,6 +218,7 @@ class Scored:
     parents: np.ndarray
     one_row: np.ndarray
     arcs: list[str]  # the columns that this round's model reads
+    learned_from: int  # how many rows the column was learned from
 
 
 def _candidates(data: Loaded, column: str) -> list[Slot]:
@@ -204,35 +243,30 @@ def learn_column(data: Loaded, g: _Cached, column: str, rows: np.ndarray, max_pa
 
 
 def one_round(
-    tables: Tables, columns: list[str], groups: Groups, hide: np.ndarray, seed: int, max_parents: int
+    tables: Tables, columns: dict[str, tuple[Way, np.ndarray]], hide: np.ndarray, seed: int, max_parents: int
 ) -> dict[str, Scored]:
-    """Learns ``columns`` without the hidden groups and scores them on those."""
+    """Learns ``columns`` without the hidden groups and scores the known cells of those. The ways of all columns lead to the
+    same groups. A row that is hidden only by another path is neither learned from nor scored: its turn is in another round."""
     schema, skel = tables.whole.schema, tables.whole.skeleton
-    hidden = hidden_rows(schema, skel, groups, hide)
+    hidden = hidden_rows(schema, skel, next(iter(columns.values()))[0].groups, hide)
     data = tables.seen_by_learning(hidden)
     seen, everything = _Seen(data.schema, skel, hidden), _Cached(data.schema, skel)
     out = {}
-    for c in columns:
+    for c, (way, known) in columns.items():
         t = schema.attr(c).etype
-        test, train = np.flatnonzero(hide[groups.of[t]]), np.flatnonzero(~hidden[t])
+        test, train = np.flatnonzero(hide[way.of] & known), np.flatnonzero(~hidden[t])
         if not len(test):
             continue
         if c not in data.values or not len(train):  # one value among the learning rows: there is nothing to learn
             nothing = np.zeros(len(test))
-            out[c] = Scored(test, groups.of[t][test], nothing, nothing, nothing, [])
+            out[c] = Scored(test, way.of[test], nothing, nothing, nothing, [], len(train))
             continue
         a, y = data.schema.attr(c), data.values[c]
         base = np.log(fitted_table(y[train], a.r, [], [])[0, y[test]])
         feats, gate, table = learn_column(data, seen, c, train, max_parents)
         parents = _predict(_Rows(everything, t, test), t, feats, gate, table, data.values, y[test]) if feats else base
-        out[c] = Scored(
-            test,
-            groups.of[t][test],
-            base,
-            parents,
-            _one_row(data, seen, everything, c, train, test, [seed, 0, tables.whole.order.index(c)]),
-            sorted({f.slot.attr for f in feats}),
-        )
+        one = _one_row(data, seen, everything, c, train, test, [seed, 0, tables.whole.order.index(c)])
+        out[c] = Scored(test, way.of[test], base, parents, one, sorted({f.slot.attr for f in feats}), len(train))
     return out
 
 
@@ -287,24 +321,43 @@ def label(g: Gain, arcs: bool) -> str:
     return BETTER if g.low > 0 else WORSE if g.high < 0 else NOT_CLEAR
 
 
+@dataclass
+class Tested:
+    """How one column was tested."""
+
+    way: Way
+    other_ways: int  # paths to other groups, which its rows may share across rounds
+    largest: float  # the share of the tested rows in the largest group
+    rounds: list[Scored]
+
+
 def score_hidden_rows(
     tables: Tables, seed: int = 0, max_parents: int = 2, on_round: Callable[[int, int], None] | None = None
-) -> dict[str, dict]:
-    """Every column's rounds: ``{column: {"groups": Groups, "rounds": [Scored, …]}}``, in the learner's order."""
-    schema, skel, order = tables.whole.schema, tables.whole.skeleton, tables.whole.order
-    ways = groupings(schema, skel)
-    found: dict[str, dict] = {c: {"groups": choose(ways, schema.attr(c).etype)[0], "rounds": []} for c in order}
-    used = [g for g in ways if g.n > 1 and any(x["groups"] is g for x in found.values())]
+) -> dict[str, Tested]:
+    """Every column's rounds, in the learner's order. The groups are chosen before anything is learned."""
+    schema, skel = tables.whole.schema, tables.whole.skeleton
+    made = groupings(schema, skel)
+    of_table = {t: ways(schema, skel, made, t) for t in schema.types}
+    found, known = {}, {}
+    for c in tables.whole.order:
+        t, name = schema.attr(c).etype, c.split(".", 1)[1]
+        known[c] = np.array([not _is_missing(v) for v in tables.db.tables[t].data[name]])
+        way = choose(of_table[t], known[c])
+        sizes = np.bincount(way.of[known[c]])
+        found[c] = Tested(way, len(of_table[t]) - 1, float(sizes.max() / sizes.sum()), [])
+    # With a single group, there is nothing left to learn from
+    testable = [c for c, x in found.items() if len(np.unique(x.way.of[known[c]])) > 1]
+    used = [g for g in made if any(found[c].way.groups is g for c in testable)]
     of = sum(min(ROUNDS, g.n) for g in used)
     k = 0
     for g in used:
         fold = np.empty(g.n, int)
         fold[np.random.default_rng(seed).permutation(g.n)] = np.arange(g.n) % ROUNDS
-        columns = [c for c in order if found[c]["groups"] is g]
+        columns = {c: (found[c].way, known[c]) for c in testable if found[c].way.groups is g}
         for r in range(min(ROUNDS, g.n)):
             k += 1
             if on_round:
                 on_round(k, of)
-            for c, scored in one_round(tables, columns, g, fold == r, seed, max_parents).items():
-                found[c]["rounds"].append(scored)
+            for c, scored in one_round(tables, columns, fold == r, seed, max_parents).items():
+                found[c].rounds.append(scored)
     return found

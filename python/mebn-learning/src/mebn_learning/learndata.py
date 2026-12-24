@@ -54,22 +54,30 @@ def _gain(g: Gain) -> dict:
     return {k: None if x is None else round(x, 6) for k, x in (("mean", g.mean), ("low", g.low), ("high", g.high))}
 
 
-def scores(tables: heldout.Tables, found: dict[str, dict]) -> dict:
+def scores(tables: heldout.Tables, found: dict[str, heldout.Tested]) -> dict:
     """The gains of every column on its hidden rows, without what depends on the saved model."""
     level = 100 - 5 / max(1, len(found))
     columns = []
     for c, x in found.items():
-        rounds, groups = x["rounds"], x["groups"]
-        entry = {"column": c, "group_of": groups.tables, "rounds": len(rounds), "rows": 0, "groups": 0}
-        if rounds:
-            who = np.concatenate([r.groups for r in rounds])
+        entry = {
+            "column": c,
+            "group_of": x.way.groups.tables,
+            "path": list(x.way.path),
+            "other_paths": x.other_ways,
+            "largest_group": round(x.largest, 4),
+            "learned_from": [r.learned_from for r in x.rounds],
+            "rows": 0,
+            "groups": 0,
+        }
+        if x.rounds:
+            who = np.concatenate([r.groups for r in x.rounds])
             gains = {
-                "parents": np.concatenate([r.parents - r.frequencies for r in rounds]),
-                "over_one_row": np.concatenate([r.parents - r.one_row for r in rounds]),
+                "parents": np.concatenate([r.parents - r.frequencies for r in x.rounds]),
+                "over_one_row": np.concatenate([r.parents - r.one_row for r in x.rounds]),
             }
             entry |= {"rows": len(who), "groups": len(np.unique(who))}
             entry |= {name: _gain(heldout.gain(d, who, level)) for name, d in gains.items()}
-        entry["read"] = sorted({a for r in rounds for a in r.arcs})
+        entry["read"] = sorted({a for r in x.rounds for a in r.arcs})
         columns.append(entry)
     dates = [f"{t}.{c}" for t, found_dates in tables.whole.dates.items() for c in found_dates]
     return {"level": level, "date_columns": dates, "columns": columns}
@@ -85,7 +93,7 @@ def build_report(done: dict, theory: dict, settings: dict) -> dict:
     columns = []
     for s in done["columns"]:
         entry = {k: v for k, v in s.items() if k != "read"}
-        if s["rounds"]:
+        if s["rows"]:
             p = s["parents"]
             g = Gain(p["mean"], p["low"], p["high"], s["groups"])
             entry["label"] = heldout.label(g, bool(s["read"] or parents[s["column"]]))
@@ -150,6 +158,11 @@ def _says(r: dict) -> dict:
     if any(c["label"] == WORSE for c in columns):
         worse = ", ".join(c["column"] for c in columns if c["label"] == WORSE)
         notes.append(f"On these rows, the model did worse than the overall frequencies, from the parents: {worse}.")
+    if any(c["other_paths"] and c["rows"] for c in columns):
+        notes.append(
+            "Rows in different groups can still point to the same row of another table, so the ranges can be somewhat too "
+            "narrow."
+        )
     notes.append(
         "The saved model was learned again on all the rows, with the same choices. The scores come from before that."
     )
@@ -164,6 +177,11 @@ def _range(g: dict | None) -> str:
         return "–"
     said = f"{g['mean']:.2f}"
     return said if g["low"] is None else f"{said} ({g['low']:.2f} to {g['high']:.2f})"
+
+
+def _by(c: dict) -> str:
+    """The table whose rows make the groups, and the links that lead there when there is more than one way."""
+    return " and ".join(c["group_of"]) + (f" ({' → '.join(c['path'])})" if c["other_paths"] and c["path"] else "")
 
 
 def render(r: dict) -> str:
@@ -184,10 +202,10 @@ def render(r: dict) -> str:
     ]
     for c in r["columns"]:
         none = c["label"] in ("no-better", UNTESTED)
-        tested = f"{_count(c['rows'], 'row')}, {_count(c['groups'], 'group')} by {' and '.join(c['group_of'])}"
+        tested = f"{_count(c['rows'], 'row')}, {_count(c['groups'], 'group')} by {_by(c)}"
         lines.append(
             f"| {c['column']} | {LABELS[c['label']]} | {'none' if none else _range(c.get('parents'))} | "
-            f"{'none' if none else _range(c.get('over_one_row'))} | {tested if c['rounds'] else 'no rows'} |"
+            f"{'none' if none else _range(c.get('over_one_row'))} | {tested if c['rows'] else 'no rows'} |"
         )
     lines += [
         "",
