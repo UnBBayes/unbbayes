@@ -65,6 +65,9 @@ antes de descartar mudanças ou substituir um arquivo.
   outros nós podem não somar 100%. Com utilidades negativas, as utilidades esperadas e a melhor opção também podem
   estar erradas ([#3488](https://github.com/UnBBayes/unbbayes/issues/3488),
   [#3490](https://github.com/UnBBayes/unbbayes/issues/3490)).
+- **Duas decisões ainda não tomadas.** As utilidades esperadas podem estar erradas quando há evidência depois da
+  segunda decisão e falta informar algo que já se sabe quando ela é tomada. Escolha primeiro a decisão posterior,
+  ou remova a evidência que vem depois dela ([#3520](https://github.com/UnBBayes/unbbayes/issues/3520)).
 - **Evidências muito improváveis.** Um diagrama de influência pode não dar resposta quando as evidências são muito
   improváveis em conjunto. Uma mensagem avisa ([#2923](https://github.com/UnBBayes/unbbayes/issues/2923)).
 - Os plug-ins LPE e MarkovEngine não mostram mensagem quando as evidências não podem ser todas verdadeiras
