@@ -41,6 +41,11 @@ public final class NameRule {
 		dialog.accept(parent, new String[] { resource.getString(digit ? "nameStartsWithDigit" : "nameError"), resource.getString("nameException") });
 	}
 
+	/** Tells the user that something in the model already has the name. */
+	public static void showTaken(Component parent, ResourceBundle resource) {
+		dialog.accept(parent, new String[] { resource.getString("nameAlreadyExists"), resource.getString("nameException") });
+	}
+
 	/** @return the one before */
 	static BiConsumer<Component, String[]> setDialog(BiConsumer<Component, String[]> newDialog) {
 		BiConsumer<Component, String[]> before = dialog;

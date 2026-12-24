@@ -121,6 +121,8 @@ export interface Messages {
   /** What an option shows instead of its expected utility when the evidence is impossible under it (#3490). */
   impossibleOption: string;
   impossibleOptionOf: (node: string, option: string) => string;
+  /** Why an option has no expected utility once the decision is made; the desktop's words (#3521). */
+  notChosenOption: (node: string, chosen: string) => string;
   noExpectedUtilities: (error: string) => string;
   tableLoading: string;
   tableDefault: string;
@@ -565,6 +567,7 @@ const messages: Record<Locale, Messages> = {
     bestOption: 'best',
     impossibleOption: 'impossible',
     impossibleOptionOf: (node: string, option: string) => `${node} = ${option} is impossible with this evidence, so it has no expected utility.`,
+    notChosenOption: (node: string, chosen: string) => `Not chosen: you decided ${node} = ${chosen}.`,
     noExpectedUtilities: (error: string) => `No expected utilities yet: ${error}`,
     tableLoading: 'Loading the table…',
     tableDefault: 'This is still the default table: every row is uniform.',
@@ -987,6 +990,7 @@ const messages: Record<Locale, Messages> = {
     bestOption: 'melhor',
     impossibleOption: 'impossível',
     impossibleOptionOf: (node: string, option: string) => `${node} = ${option} é impossível com estas evidências e por isso não tem utilidade esperada.`,
+    notChosenOption: (node: string, chosen: string) => `Não escolhida: você decidiu ${node} = ${chosen}.`,
     noExpectedUtilities: (error: string) => `Ainda sem utilidades esperadas: ${error}`,
     tableLoading: 'Carregando a tabela…',
     tableDefault: 'Esta ainda é a tabela padrão: todas as linhas são uniformes.',

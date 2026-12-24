@@ -226,6 +226,16 @@ describe('expected utilities on decision cards (#908)', () => {
     ]);
   });
 
+  it('gives the options not chosen no number once the decision is made (#3521)', () => {
+    const decided = { options: ['drill', 'wait', 'sell'], expectedUtilities: [0, -10, null], best: 'wait', fixedByEvidence: true };
+    expect(decisionBars(decided.options, decided)).toEqual([
+      { state: 'drill', probability: null, chosen: 'wait' },
+      { state: 'wait', utility: -10, probability: 1, best: true },
+      { state: 'sell', probability: null, chosen: 'wait' },
+    ]);
+    expect(utilitiesOf({ decisions: [{ node: 'D', ...decided }] })!.get('D')).toEqual(decided);
+  });
+
   it('reads the expected_utilities result and formats a utility', () => {
     const map = utilitiesOf({ decisions: [{ node: 'D', options: ['a'], expectedUtilities: [1], best: 'a', fixedByEvidence: false }, { node: 7 }] })!;
     expect([...map.keys()]).toEqual(['D']);

@@ -757,10 +757,9 @@ def _check_tables(args, progress: Progress) -> int:
         return failed(2, BAD_INPUT, e)
     for p in r["problems"]:
         print(f"{owndata.problem_text(p)} Choice: {owndata.choice_text(p)}.")
-    if r["ready"]:
-        for k in (k for k in r["links"] if k["by"] == owndata.PROPOSED):
-            link = f"{k['table']}.{' + '.join(k['columns'])} to {k['references']}"
-            print(f"WARN not used: the proposed link {link}. Name it in the choices to use it", file=sys.stderr)
+    waiting = owndata.to_decide(r)
+    for k in waiting:
+        print(f"TO DECIDE {owndata.proposed_text(k)}", file=sys.stderr)
     for c in r["choices_not_used"]:
         where = ".".join([c["table"], *([" + ".join(c["columns"])] if c.get("columns") else [])])
         said = f"WARN no such problem in these tables: {c['problem']} in {where}"
@@ -775,14 +774,15 @@ def _check_tables(args, progress: Progress) -> int:
         + ("" if r["ready"] else "; not ready to learn")
     )
     choices = "" if args.choices is None else f" --choices {shlex.quote(str(args.choices))}"
+    if waiting:
+        lines = shlex.quote(str(args.run / owndata.REPORT_FILE))
+        print(
+            f"To confirm the proposed link{'s' * (len(waiting) > 1)} or give {'them' if len(waiting) > 1 else 'it'} up: {lines} has the lines for your choices"
+        )
     if r["ready"]:
-        waiting = sum(k["by"] == owndata.PROPOSED for k in r["links"])
-        first = f"to use the proposed link{'s' * (waiting > 1)}, name {'them' if waiting > 1 else 'it'} in the choices and check again. Then: "
         dates = [f"{d['table']}.{d['column']}" for d in r["dates"]]
         which = " --date COLUMN" if len(dates) > 1 else ""
-        print(
-            f"Next: {first * bool(waiting)}mebn-learning learn-data {shlex.quote(str(args.source))} NEW_FOLDER{choices}{which}"
-        )
+        print(f"Next: mebn-learning learn-data {shlex.quote(str(args.source))} NEW_FOLDER{choices}{which}")
         if which:
             print(
                 f"COLUMN is the column of dates that orders the rows: {', '.join(dates)}. Or none, to test on random rows"

@@ -2,6 +2,7 @@ package unbbayes.prs.mebn;
 
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -82,6 +83,8 @@ public class MultiEntityBayesianNetwork extends Network {
 
 	private transient Consumer<String> saveNotices;
 
+	private transient List<String> openingNotices;
+
     /**
 	 * Contructs a new MEBN with empty mFrag's lists.
 	 * @param name The name of the MEBN.
@@ -152,6 +155,24 @@ public class MultiEntityBayesianNetwork extends Network {
 		} else {
 			saveNotices.accept(text);
 		}
+	}
+
+	/** For the file formats: keeps what the user should know about the file this model was opened from. It goes to the error stream too. */
+	public void addOpeningNotice(String text) {
+		if (openingNotices == null) {
+			openingNotices = new ArrayList<String>();
+		}
+		openingNotices.add(text);
+		System.err.println(text);
+	}
+
+	/**
+	 * What was missing in the file this model was opened from, such as steps without a place in the order (#3584). A window shows it.
+	 *
+	 * @return texts in the user's language; empty for a complete file
+	 */
+	public List<String> getOpeningNotices() {
+		return openingNotices == null ? Collections.<String>emptyList() : Collections.unmodifiableList(openingNotices);
 	}
 
 	/**

@@ -231,8 +231,8 @@ button.belief-soft:hover {
 }
 
 /* the word is wider than a number: it takes the room of the bar too, and ends where the bar would (#3490) */
-.belief-bar.impossible .belief-value,
-.evidence-value.impossible {
+.belief-bar.no-utility .belief-value,
+.evidence-value.no-utility {
   grid-column: 2 / -1;
 }
 
@@ -243,7 +243,7 @@ button.belief-soft:hover {
 }
 
 /* an option without an expected utility says so in words (#3490) */
-.belief-bar.impossible .belief-value,
+.belief-bar.no-utility .belief-value,
 .belief-bar.observed .belief-value {
   color: var(--ub-text);
 }

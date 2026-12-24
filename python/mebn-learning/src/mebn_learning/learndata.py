@@ -23,7 +23,7 @@ from typing import TextIO
 
 import numpy as np
 
-from . import __version__, bytime, estimate, heldout, mtheory, uses
+from . import __version__, bytime, estimate, heldout, mtheory, owndata, uses
 from .e2e import (
     InputError,
     JavaRunner,
@@ -36,7 +36,7 @@ from .e2e import (
 from .heldout import AGGREGATORS, BETTER, FEW, FIRM, LEAST_ROWS, UNTESTED, WORSE, Gain
 from .jobs import Pool
 from .progress import Progress
-from .relational import _is_missing, _label
+from .relational import _is_missing, _label, are_years
 from .steps import Steps, is_new
 
 FORMAT = "mebn-learning/own-data-report/1"
@@ -176,6 +176,16 @@ def new_values(tables: heldout.Tables, days: heldout.Groups) -> list[dict]:
     return found
 
 
+def _with_groups(tables: heldout.Tables, column: str, picks: list[dict]) -> list[dict]:
+    """With the exact limits of each group when the column has numbers. ``value`` stays the name that the saved model has."""
+    of = next(c for c in tables.whole.columns if f"{c.table}.{c.column}" == column)
+    if of.kind != "numeric":
+        return picks
+    years = are_years(of.column, tables.db.tables[of.table].data[of.column])
+    limits = owndata.group_limits([owndata.limit(x) for x in of.cuts])
+    return [p | {"group": g | ({"years": True} if years else {})} for p, g in zip(picks, limits, strict=False)]
+
+
 def scores(tables: heldout.Tables, found: dict[str, heldout.Tested]) -> dict:
     """The gains of every column on its hidden rows, without what depends on the saved model."""
     dated = sum(x.way.groups.by_day for x in found.values())  # with dates, the other columns aren't tested
@@ -194,7 +204,7 @@ def scores(tables: heldout.Tables, found: dict[str, heldout.Tested]) -> dict:
             "rows": 0,
             "groups": 0,
             "read_by": sorted({d for r in x.rounds for d in r.read_by}),
-            "picks": [vars(p) for p in heldout.picks(tables, c, x)],
+            "picks": _with_groups(tables, c, [vars(p) for p in heldout.picks(tables, c, x)]),
             "arcs": [],
         }
         if x.rounds:
@@ -429,11 +439,14 @@ def _dates_used(r: dict) -> list[str]:
             f"Not tested on later {unit}s: {', '.join(d['columns_without'])}. {' and '.join(tables)} {have} no date in this test. We assume these "
             "values were known from the start."
         )
-        own = [x for x in d["others"] if x.split(".", 1)[0] in tables]
-        if own:
-            notes.append(
-                f"That may be wrong for {', '.join(own)}: these dates weren't used, because one column orders the rows."
-            )
+        for column in d["others"]:
+            if (table := column.split(".", 1)[0]) in tables:
+                notes.append(
+                    f"{table} has dates too, in {column}, but a test can use only one column of dates. So the model may have learned from "
+                    f"rows of {table} that are later than the start of the test, and the scores can look better than in real use. Will you "
+                    f"know the values of {table} when you use the model? If not, leave its columns out. Order the rows by {column} only if "
+                    f"it says when the things that you want to predict happened: `--date {column}`."
+                )
     if d["not_read"]:
         rows = " and ".join(f"{_count(n, 'row')} of {t}" for t, n in d["not_read"].items())
         notes.append(
@@ -450,6 +463,21 @@ def _dates_used(r: dict) -> list[str]:
     return notes
 
 
+def _proposed(links: list[dict]) -> list[str]:
+    """What isn't in the model because the user hasn't decided about a link (#3560). It comes first: a model without these
+    columns can look complete."""
+    if not links:
+        return []
+    said = [f"Not used: {_count(len(links), 'link')} that we only propose ({', '.join(k['link'] for k in links)})."]
+    if left := list(dict.fromkeys(c for k in links for c in k["not_learned"])):
+        said.append(f"Not learned because of {'it' if len(links) == 1 else 'them'}: {', '.join(left)}.")
+    said.append(
+        f"Confirm {'it' if len(links) == 1 else 'them'}, or say that {'it is not a link' if len(links) == 1 else 'they are not links'}: "
+        "*Proposed links* at the end of this report has the lines for `choices.json`."
+    )
+    return [" ".join(said)]
+
+
 def _says(r: dict) -> dict:
     """The sentences of the report. ``headline`` is a count or says that there is none."""
     dates = r["dates"]
@@ -460,7 +488,7 @@ def _says(r: dict) -> dict:
     better = [c for c in columns if c["label"] == BETTER]
     most_rows = max((c["rows"] for c in columns), default=0)
     most_groups = max(columns, key=lambda c: c["groups"], default=None)
-    notes = []
+    notes = _proposed(r["check"].get("links_proposed", ()))
     if not columns:
         found = "This model is untested: your tables have no column to learn"
     elif not most_rows and later:
@@ -496,7 +524,8 @@ def _says(r: dict) -> dict:
         pass  # no row was hidden, at random or otherwise
     elif split in (NOT_USED, NO_COLUMN):
         # Rows of the same days are alike, so a good result on random rows says little about later ones
-        notes = [f"On rows hidden at random: {found[0].lower()}{found[1:]}.", *notes]
+        k = 1 if r["check"].get("links_proposed") else 0
+        notes = [*notes[:k], f"On rows hidden at random: {found[0].lower()}{found[1:]}.", *notes[k:]]
         found = "Not tested on later rows"
         notes.append(
             f"Your tables have dates ({', '.join(dates['others'])}), and you chose not to use them."
@@ -568,7 +597,8 @@ def _says(r: dict) -> dict:
         )
     notes += [_together(r, c, same=True) for c in r["same_information"]]
     notes += [_together(r, c, same=False) for c in r["only_together"]]
-    left_out, unused = r["check"]["rows_left_out"], r["check"]["links_not_used"]
+    proposed = {k["link"] for k in r["check"].get("links_proposed", ())}
+    left_out, unused = r["check"]["rows_left_out"], [k for k in r["check"]["links_not_used"] if k not in proposed]
     if left_out:
         notes.append(
             f"{_count(left_out, 'row')} of your tables {'was' if left_out == 1 else 'were'} left out: check/import-report.md says why."
@@ -585,21 +615,24 @@ def _says(r: dict) -> dict:
     return {"headline": found + ".", "notes": notes}
 
 
-LABELS = {BETTER: "Better", WORSE: "Worse", "not-clear": "Not clear", "no-better": "No better", UNTESTED: "Untested"}
+LABELS = {BETTER: "Better", WORSE: "Worse", "not-clear": "Not clear", "no-better": "No better", UNTESTED: "Not tested"}
+
+
+def _two(x: float) -> str:
+    """With two decimals, and no minus before a zero."""
+    said = f"{x:.2f}"
+    return "0.00" if said == "-0.00" else said
 
 
 def _range(g: dict | None) -> str:
     if g is None:
         return "–"
-    said = f"{g['mean']:.2f}"
-    return said if g["low"] is None else f"{said} ({g['low']:.2f} to {g['high']:.2f})"
+    return _two(g["mean"]) + ("" if g["low"] is None else f" ({_two(g['low'])} to {_two(g['high'])})")
 
 
 def _mean(c: dict | None) -> str:
     """The gain of a column on random days, which has no range in the report: the later rows are the ones to look at."""
-    return (
-        "–" if c is None or not c["rows"] else "none" if c["label"] == "no-better" else f"{c['given_all']['mean']:.2f}"
-    )
+    return "–" if c is None or not c["rows"] else "none" if c["label"] == "no-better" else _two(c["given_all"]["mean"])
 
 
 def _by(c: dict) -> str:
@@ -620,10 +653,38 @@ def _changed(a: dict) -> str:
     return f"**Path chosen:** {arc}. Another path leads every row to the same rows, so the data can't tell which one is right."
 
 
-def _arc_table(arcs: list[dict], level: str, halves: int, unit: str) -> list[str]:
-    lines = [f"| Arc | Does it help? | Own gain ({level}% range) | Found again in |", "|---|---|---|---|"]
-    for a in arcs:
-        helps = "✓ Helps" if a["helps"] else "? Not clear" if a["tested"] else "**Not tested**, no tested model had it"
+def in_order(columns: list[dict]) -> list[dict]:
+    """The tested columns first, the largest gain on top, where *No better* counts as zero; then the others. Those that are equal stay in
+    the order of the user's columns."""
+
+    def place(c: dict) -> tuple[bool, float]:
+        if c["label"] == UNTESTED:
+            return True, 0.0
+        return False, 0.0 if c["label"] == heldout.NO_BETTER else -c["given_all"]["mean"]
+
+    return sorted(columns, key=place)
+
+
+def arcs_in_order(arcs: list[dict]) -> list[dict]:
+    """The arcs that help, then the other tested ones, each with the largest own gain first; then those that weren't tested."""
+    return sorted(arcs, key=lambda a: (not a["tested"], not a["helps"], -a["own_gain"]["mean"] if a["tested"] else 0.0))
+
+
+def _at_the_end(n: int, of: int, what: str) -> str:
+    """Says that the untested ones come last, when there are others above them."""
+    if not 0 < n < of:
+        return ""
+    return f"{_count(n, what)} {'wasn' if n == 1 else 'weren'}'t tested, and {'is' if n == 1 else 'are'} at the end."
+
+
+def _arc_table(arcs: list[dict], columns: list[dict], level: str, halves: int, unit: str) -> list[str]:
+    untested = {c["column"] for c in columns if c["label"] == UNTESTED}
+    last = _at_the_end(sum(not a["tested"] for a in arcs), len(arcs), "arc")
+    lines = [last, ""] if last else []
+    lines += [f"| Arc | Does it help? | Own gain ({level}% range) | Found again in |", "|---|---|---|---|"]
+    for a in arcs_in_order(arcs):
+        why = f", because {a['child']} wasn't" if a["child"] in untested else ": only the saved model has it"
+        helps = "✓ Helps" if a["helps"] else "? Not clear" if a["tested"] else f"**Not tested**{why}"
         if a["tested"] and a["within"]:
             helps += f", tested only within the same {_count(a['within']['rows'], 'row')} of {a['within']['table']}"
         again = "–"
@@ -652,7 +713,16 @@ def _arc_table(arcs: list[dict], level: str, halves: int, unit: str) -> list[str
     ]
 
 
+def _values(picks: list[dict]) -> list[str]:
+    """What the values are called: a group of numbers in words."""
+    groups = [p["group"] for p in picks if "group" in p]
+    if not groups:
+        return [p["value"] for p in picks]
+    return owndata.group_names([g["up_to"] for g in groups[:-1]], groups[0].get("years", False))
+
+
 def _pick_table(columns: list[dict]) -> list[str]:
+    exact = "A number that is exactly a limit belongs to the lower group."
     return [
         "## Would it help you pick?",
         "",
@@ -665,12 +735,13 @@ def _pick_table(columns: list[dict]) -> list[str]:
         "| Column | Value | Ranked highest | Have the value | At random |",
         "|---|---|---|---|---|",
         *(
-            f"| {c['column']} | {p['value']} | {p['rows']:,} | "
+            f"| {c['column']} | {value} | {p['rows']:,} | "
             + (f"{p['found']:,}" if p["found"] is not None else NOT_THERE)
             + f" | about {p['at_random']:.1f} |"
             for c in columns
-            for p in c["picks"]
+            for p, value in zip(c["picks"], _values(c["picks"]), strict=True)
         ),
+        *(["", exact] if any("group" in p for c in columns for p in c["picks"]) else []),
     ]
 
 
@@ -681,6 +752,8 @@ def render(r: dict) -> str:
     lines += [x for note in r["says"]["notes"] for x in (note, "")]
     random = {c["column"]: c for c in r["random_days"] or ()}
     unit = "day" if random else "group"
+    columns = in_order(r["columns"])
+    last = _at_the_end(sum(c["label"] == UNTESTED for c in columns), len(columns), "column")
     lines += [
         "## Each column, given everything else that is known",
         "",
@@ -689,12 +762,13 @@ def render(r: dict) -> str:
             "seen. The gain is the drop in log-loss against the column's overall frequencies: confident mistakes cost most, and more is better."
         ),
         "",
+        *([f"The largest gain comes first. {last}", ""] if last else []),
         f"| Column | {('Later ' + r['dates']['unit'] + 's') if random else 'Prediction'} | Gain ({level}% range) | Tested on |"
         + (" Gain on random days |" if random else ""),
         "|---|---|---|---|" + ("---|" if random else ""),
     ]
-    for c in r["columns"]:
-        none = c["label"] in ("no-better", UNTESTED)
+    for c in columns:
+        none = c["label"] == heldout.NO_BETTER
         tested = f"{_count(c['rows'], 'row')}, {_count(c['groups'], c['unit'])}" + (
             f" by {_by(c)}" if c["group_of"] else ""
         )
@@ -724,20 +798,20 @@ def render(r: dict) -> str:
         f"| Column | From its parents | Gain ({level}% range) | Over the one-row method |",
         "|---|---|---|---|",
     ]
-    for c in r["columns"]:
-        none = c["label_from_parents"] in ("no-better", UNTESTED)
+    for c in columns:
+        none = c["label_from_parents"] == heldout.NO_BETTER
         lines.append(
             f"| {c['column']} | {LABELS[c['label_from_parents']]} | {'none' if none else _range(c.get('parents'))} | "
             f"{'none' if none else _range(c.get('over_one_row'))} |"
         )
-    if any(c["picks"] for c in r["columns"]):
-        lines += ["", *_pick_table(r["columns"])]
+    if any(c["picks"] for c in columns):
+        lines += ["", *_pick_table(columns)]
     lines += [
         "",
         "## The arcs of the saved model",
         "",
     ]
-    lines += _arc_table(r["arcs"], level, r["halves"], unit) if r["arcs"] else ["None."]
+    lines += _arc_table(r["arcs"], columns, level, r["halves"], unit) if r["arcs"] else ["None."]
     if r["arcs"]:
         x = r["reversed_order"]
         lines += [
@@ -746,6 +820,10 @@ def render(r: dict) -> str:
         ]
     if r.get("arc_choices"):
         lines += ["", "## Your changes", "", *(f"- {_changed(a)}" for a in r["arc_choices"])]
+    if waiting := r["check"].get("links_proposed"):
+        from . import owndata
+
+        lines += ["", *owndata.render_proposed([k["says"] for k in waiting], r["check"]["link_choices"])[:-1]]
     return "\n".join(lines) + "\n"
 
 
@@ -892,7 +970,6 @@ def _steps(
     steps,
     pool,
 ) -> str:
-    from . import owndata
     from .learn import learn_theory
     from .report import render_report
 
@@ -922,6 +999,17 @@ def _steps(
             "rows_left_out": sum(t["left_out"] for t in done.report["tables"] if t.get("left_out")),
             "links_not_used": [f"{k['table']}.{'+'.join(k['columns'])}" for k in done.report["links"] if not k["used"]],
         }
+        if waiting := owndata.to_decide(done.report):
+            checked["links_proposed"] = [
+                {
+                    "link": f"{k['table']}.{'+'.join(k['columns'])}",
+                    "references": k["references"],
+                    "not_learned": [f"{k['table']}.{x['column']}" for x in k["if_not_a_link"] if x["learn"]],
+                    "says": owndata.proposed_text(k),
+                }
+                for k in waiting
+            ]
+            checked["link_choices"] = owndata.link_choices(done.report)
         data = done.loaded
         arcs = [heldout.ArcChoice(a["child"], a["parent"], tuple(a["links"]), a["choice"]) for a in done.choices.arcs]
         try:
