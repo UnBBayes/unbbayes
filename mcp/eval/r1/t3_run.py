@@ -14,6 +14,7 @@ Neither arm sees the network's arcs or numbers: the prompt has names, descriptio
 import json
 import os
 import re
+import time
 from dataclasses import dataclass, field
 
 import arms
@@ -129,12 +130,12 @@ def run(arm, item, model, workdir, client_factory=arms.McpClient):
         raise ValueError("T3 has the arms %s, not %r" % (" and ".join(ARMS), arm))
     os.makedirs(workdir, exist_ok=True)
     result = T3Result(arm=arm, item=item.id)
-    start = arms.time.time()
+    start = time.time()
     if arm == "no-tools":
         no_tools(item, model, result)
     else:
         knowledge(item, model, result, workdir, client_factory)
-    result.seconds = arms.time.time() - start
+    result.seconds = time.time() - start
     if result.answer is None and result.failure is None:
         result.failure = "parse"
     return result

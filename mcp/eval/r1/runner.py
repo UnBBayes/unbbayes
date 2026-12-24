@@ -32,6 +32,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -52,7 +53,6 @@ FROZEN_PATHS = ("mcp/eval/r1", "mcp/eval/run_eval.py", "mcp/eval/EvalKit.java") 
 CLIENT, CLIENT_VERSION = "unbbayes-r1-harness", "1"
 TASKS = results.FROZEN_TASKS
 ARMS_OF = {"T1": arms.PRIMARY, "T2": arms.PRIMARY, "T3": t3_run.ARMS, "T4": ("no-tools", "mcp")}
-MCP_ARMS = ("mcp", "mcp-min", "mcp-no-describe", "knowledge")
 SUBSET_SEED, SUBSET_SHARE = 20261224, 0.2           # the items that are also run at temperature 0.7
 SPREAD_TEMPERATURE = 0.7
 ATTEMPTS = 2                                        # section 7: a harness failure is re-run once
@@ -278,12 +278,12 @@ class Recorder:
 
     def chat(self, messages, tools=None):
         self.messages = messages                    # the arms grow one list, so the last request holds them all
-        start = arms.time.time()
+        start = time.time()
         reply = self.model.chat(messages, tools)
         self.replies.append({"text": reply.text, "thinking": reply.thinking, "tool_calls": reply.tool_calls,
                              "stop": reply.stop, "input_tokens": reply.input_tokens, "output_tokens": reply.output_tokens,
                              "usage": reply.usage, "served_model": reply.served_model,
-                             "seconds": round(arms.time.time() - start, 3)})
+                             "seconds": round(time.time() - start, 3)})
         return reply
 
     def transcript(self):
@@ -320,6 +320,11 @@ def execute(task, arm, item, model, workdir):
             "input_tokens": r.input_tokens, "output_tokens": r.output_tokens, "seconds": round(r.seconds, 3), **extra}
 
 
+def fixed(settings):
+    """The settings that are the same for every run of a model."""
+    return {k: v for k, v in (settings or {}).items() if k not in ("temperature", "seed")}
+
+
 def line_key(line):
     return line["task"], line["arm"], line["model_id"], line["seed"], line["item"]
 
@@ -350,12 +355,14 @@ class Runner:
             raise Stop("the last line of %s was cut off while it was written: remove that line, then run again" % path)
         return results.read_lines(path)
 
-    def check_pins(self, lines, identity):
-        """The lines of a file come from one harness and one server, and each model has one digest and settings."""
+    def check_pins(self, lines, identity, settings):
+        """The lines of a file come from one harness and one server, and each model has one digest and one set of
+        settings (the temperature and the seed apart, which the schedule sets)."""
         for line in lines:
             pins = [(k, line.get(k), self.facts.get(k)) for k in self.PINNED]
             if line["model_id"] == identity["model_id"]:
                 pins += [(k, line.get(k), identity.get(k)) for k in ("model_digest", "provider_version", "thinking", "tier")]
+                pins.append(("settings", fixed(line.get("settings")), fixed(settings)))
             for name, was, now in pins:
                 if was != now:
                     raise Stop("the results have %s %r and this run has %r: use another --out" % (name, was, now))
@@ -363,7 +370,8 @@ class Runner:
     def cells(self, task, arm, items, identity, plan, make_model):
         """Runs `plan`, [(seed, temperature, item id)], for one arm; returns how many lines were written."""
         lines = self.existing(task)
-        self.check_pins(lines, identity)
+        sample = make_model(plan[0][0], plan[0][1]) if plan else None
+        self.check_pins(lines, identity, sample.settings() if sample else None)
         done = {line_key(l) for l in lines}
         by_id = {i.id: i for i in items}
         written = 0

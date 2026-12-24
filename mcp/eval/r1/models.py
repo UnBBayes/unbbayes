@@ -62,7 +62,8 @@ def http_json(url, body=None, headers=None, timeout=TIMEOUT):
         with urllib.request.urlopen(request, timeout=timeout) as resp:
             return json.loads(resp.read())
     except urllib.error.HTTPError as e:
-        text = e.read().decode("utf-8", "replace")
+        with e:
+            text = e.read().decode("utf-8", "replace")
         try:
             error = json.loads(text).get("error", text)
             message = error.get("message", text) if isinstance(error, dict) else str(error)
@@ -97,9 +98,9 @@ class OllamaModel:
     paid = False
 
     def __init__(self, name, seed=1, temperature=0, num_ctx=NUM_CTX, max_output=MAX_OUTPUT, timeout=TIMEOUT,
-                 base_url=OLLAMA_URL):
+                 base_url=None):
         self.name = name
-        self.base_url = base_url.rstrip("/")
+        self.base_url = (base_url or OLLAMA_URL).rstrip("/")
         self.timeout = timeout
         self.options = {"temperature": temperature, "seed": seed, "num_ctx": num_ctx, "num_predict": max_output}
         self._calls = 0
