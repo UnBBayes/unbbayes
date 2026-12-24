@@ -62,7 +62,7 @@ Formats of the plug-ins (MEBN/PR-OWL, OOBN, MSBN) are listed at the [end of this
   `<file>.provenance.json`: keep the two files together. UnBBayes keeps the note since version 4.53.0. Older versions open
   these files, and lose the note when they save. **The names of the columns stay in the note, also after you delete their
   nodes.** Before you share a network, open its file, or the one beside it, in a text editor and search for
-  `learnedFromFile`. Unpack a `.net.gz` first.
+  `FromFile`. Unpack a `.net.gz` first.
 
 ## Warnings when a file opens
 

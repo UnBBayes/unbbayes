@@ -242,7 +242,7 @@ Assistente possa perguntar a você antes que um modelo on-line veja uma rede apr
 4.53.0, a anotação é salva com a rede e continua lá quando você a abre de novo
 ([onde cada formato a guarda](referencia-formatos.md#o-que-cada-formato-guarda)). Os nomes das colunas continuam na
 anotação, mesmo depois que você apaga os nós delas. Antes de compartilhar a rede, abra o arquivo dela em um editor de texto
-e procure por `learnedFromFile`.
+e procure por `FromFile`.
 
 **Valores faltantes.** Um arquivo de dados marca um valor faltante com `?` (a pasta `examples` do plug-in tem
 `contact-lenses_missing.txt`). As tabelas de probabilidade são então aprendidas com EM sobre a rede inteira:

@@ -64,7 +64,7 @@ Os formatos dos plug-ins (MEBN/PR-OWL, OOBN, MSBN) estão no [fim desta página]
   `<arquivo>.provenance.json`: mantenha os dois arquivos juntos. O UnBBayes guarda a anotação desde a versão 4.53.0. As
   versões anteriores abrem esses arquivos e perdem a anotação ao salvar. **Os nomes das colunas continuam na anotação, mesmo
   depois que você apaga os nós delas.** Antes de compartilhar uma rede, abra o arquivo dela, ou o que fica ao lado, em um
-  editor de texto e procure por `learnedFromFile`. Descompacte antes um `.net.gz`.
+  editor de texto e procure por `FromFile`. Descompacte antes um `.net.gz`.
 
 ## Avisos ao abrir um arquivo
 

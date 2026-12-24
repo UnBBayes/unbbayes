@@ -230,7 +230,7 @@ so that the Assistant can ask you before an online model sees a network learned 
 From UnBBayes 4.53.0, the note is saved with the network and is there when you open it again
 ([where each format keeps it](../reference/file-formats.md#what-each-format-keeps)). The names of the columns stay in the
 note, also after you delete their nodes. Before you share the network, open its file in a text editor and search for
-`learnedFromFile`.
+`FromFile`.
 
 **Missing values.** A data file marks a missing value with `?` (the plug-in's `examples` folder has
 `contact-lenses_missing.txt`). The probability tables are then learned with EM over the whole network: each
