@@ -20,8 +20,10 @@ import unbbayes.prs.id.UtilityNode;
 
 /**
  * Says whether an answer is <b>exact</b>, to the precision of a float, or <b>approximate</b>, because a number was replaced by
- * its mean in each bin. It is about the probabilities of states and of whole bins, and about expected utilities. A mean or a
- * percentile of a number has a label of its own.
+ * its mean in each bin. The label holds for the probabilities of states and of bins, and for expected utilities. It also holds for
+ * the average of a number and for the chance of any value or more: {@link NumericSummary} calculates them from the distributions
+ * themselves, also inside a bin. An end of <i>9 of 10 cases</i> has it too, unless hardly any value is probable there: see
+ * {@link NumericSummary.End#isExact()}. A standard deviation isn't calculated that way, so it would be approximate.
  * <p>
  * An answer is exact if every table that can change it reads each of its numeric parents without loss:
  * <ul>
@@ -33,10 +35,31 @@ import unbbayes.prs.id.UtilityNode;
  */
 public final class AnswerPrecision {
 
-	private static final AnswerPrecision EXACT = new AnswerPrecision(null, null);
+	static final AnswerPrecision EXACT = new AnswerPrecision(null, null);
 
 	private final Node child;
 	private final Node parent;
+
+	/** What was observed: values and ranges of numbers, and the findings that were entered in nodes. */
+	static final class Known {
+		private final Map<? extends Node, NumericFinding> findings;
+		private final Map<Node, Node> copies;
+		private final Set<Node> soft;
+
+		/**
+		 * @param copies for each node of the network, the one that has its other findings; null if that is the node itself
+		 * @param soft the nodes among those whose soft finding isn't in the node any more, because it was propagated
+		 */
+		Known(Map<? extends Node, NumericFinding> findings, Map<Node, Node> copies, Set<Node> soft) {
+			this.findings = findings;
+			this.copies = copies;
+			this.soft = soft;
+		}
+
+		private Node entered(Node node) {
+			return copies == null ? node : copies.get(node);
+		}
+	}
 
 	private AnswerPrecision(Node child, Node parent) {
 		this.child = child;
@@ -70,28 +93,34 @@ public final class AnswerPrecision {
 	 * @param findings the values and ranges observed of its numbers, see {@link NumericEvidence}
 	 */
 	public static AnswerPrecision of(Network network, Node query, Map<ProbabilisticNode, NumericFinding> findings) {
-		if (isFixed(query, findings)) {
+		return of(network, query, new Known(findings, null, Collections.<Node>emptySet()));
+	}
+
+	/** For the probabilities of a node, with findings that may be in a copy of the network. */
+	static AnswerPrecision of(Network network, Node query, Known known) {
+		if (isFixed(query, known)) {
 			return EXACT;
 		}
 		for (Node node : network.getNodes()) {
-			if (node instanceof DecisionNode && !isFixed(node, findings)) {
+			if (node instanceof DecisionNode && !isFixed(node, known)) {
 				// what is chosen there depends on the utilities, and on all that they depend on
-				return check(network, allAbove(network, Collections.singleton(query), findings), findings);
+				return check(network, allAbove(network, Collections.singleton(query), known), known);
 			}
 		}
-		return check(network, relevant(query, findings), findings);
+		return check(network, relevant(query, known), known);
 	}
 
 	/** For the expected utilities of a network with decisions, and so for its best choices. */
 	public static AnswerPrecision ofUtilities(Network network, Map<ProbabilisticNode, NumericFinding> findings) {
-		return check(network, allAbove(network, Collections.<Node>emptySet(), findings), findings);
+		Known known = new Known(findings, null, Collections.<Node>emptySet());
+		return check(network, allAbove(network, Collections.<Node>emptySet(), known), known);
 	}
 
-	private static AnswerPrecision check(Network network, Set<Node> tables, Map<ProbabilisticNode, NumericFinding> findings) {
+	private static AnswerPrecision check(Network network, Set<Node> tables, Known known) {
 		for (Node node : network.getNodes()) {
 			NumericPart part = part(node);
 			if (part != null && tables.contains(node)) {
-				Set<Node> parents = approximateParents(node, part, findings);
+				Set<Node> parents = approximateParents(node, part, known);
 				if (!parents.isEmpty()) {
 					return new AnswerPrecision(node, parents.iterator().next());
 				}
@@ -100,22 +129,19 @@ public final class AnswerPrecision {
 		return EXACT;
 	}
 
-	/**
-	 * @param copies the nodes that have the other findings, by the nodes of the network
-	 * @return whether a child uses the value of this number, which has only bins, and there is evidence on that child or below it
-	 */
-	static boolean isValueUsedByEvidence(Node number, Map<? extends Node, NumericFinding> findings, Map<Node, Node> copies) {
+	/** @return whether a child uses the value of this number, which has only bins, and there is evidence on that child or below it */
+	static boolean isValueUsedByEvidence(Node number, Known known) {
 		Deque<Node> next = new ArrayDeque<Node>();
 		for (INode child : number.getChildNodes()) {
 			NumericPart part = part((Node) child);
-			if (part != null && approximateParents((Node) child, part, findings).contains(number)) {
+			if (part != null && approximateParents((Node) child, part, known).contains(number)) {
 				next.add((Node) child);
 			}
 		}
 		Set<Node> seen = identitySet();
 		while (!next.isEmpty()) {
 			Node node = next.poll();
-			if (findings.containsKey(node) || hasFinding(copies.get(node))) {
+			if (known.findings.containsKey(node) || hasFinding(node, known)) {
 				return true;
 			}
 			if (seen.add(node)) {
@@ -128,7 +154,7 @@ public final class AnswerPrecision {
 	}
 
 	/** @return the parents whose value the node's distribution needs, and that have only bins, in the order of their use */
-	private static Set<Node> approximateParents(Node node, NumericPart part, Map<? extends Node, NumericFinding> findings) {
+	private static Set<Node> approximateParents(Node node, NumericPart part, Known known) {
 		Set<Node> found = new LinkedHashSet<Node>();
 		part.getDistribution().eachUse(new ParentUses() {
 			private Node node(ParentReference reference) {
@@ -142,7 +168,7 @@ public final class AnswerPrecision {
 
 			@Override
 			public Double observed(ParentReference reference) {
-				NumericFinding finding = findings.get(node(reference));
+				NumericFinding finding = known.findings.get(node(reference));
 				return finding != null && finding.isValue() ? finding.getLow() : null;
 			}
 
@@ -211,27 +237,30 @@ public final class AnswerPrecision {
 	 * @return whether the findings say exactly what the node is. That a number is in some bin doesn't: a child that uses its value
 	 *         still says something about where in the bin it is, and so about the node's parents
 	 */
-	private static boolean isFixed(Node node, Map<? extends Node, NumericFinding> findings) {
-		NumericFinding finding = findings.get(node);
+	private static boolean isFixed(Node node, Known known) {
+		NumericFinding finding = known.findings.get(node);
 		if (finding != null) {
 			return finding.isValue();
 		}
-		if (!hasFinding(node) || isNumber(node) && !hasSingleValues(node)) {
+		if (!hasFinding(node, known) || isNumber(node) && !hasSingleValues(node)) {
 			return false;
 		}
-		TreeVariable variable = (TreeVariable) node;
-		return !variable.hasLikelihood() && !variable.isNegativeFinding() && variable.getVectorFinding() == null;
+		TreeVariable variable = (TreeVariable) known.entered(node);
+		return variable.hasEvidence() && !variable.hasLikelihood() && !variable.isNegativeFinding() && variable.getVectorFinding() == null;
 	}
 
-	private static boolean hasFinding(Node node) {
-		return node instanceof TreeVariable && (((TreeVariable) node).hasEvidence() || ((TreeVariable) node).hasLikelihood());
+	private static boolean hasFinding(Node node, Known known) {
+		Node entered = known.entered(node);
+		return entered instanceof TreeVariable
+				&& (((TreeVariable) entered).hasEvidence() || ((TreeVariable) entered).hasLikelihood() || known.soft.contains(entered));
 	}
+
 
 	/**
 	 * Bayes-Ball (Shachter 1998): the nodes whose tables can change the probabilities of the query. They are the ones where another
 	 * parent wouldn't be d-separated from the query.
 	 */
-	private static Set<Node> relevant(Node query, Map<ProbabilisticNode, NumericFinding> findings) {
+	private static Set<Node> relevant(Node query, Known known) {
 		Set<Node> tables = identitySet();
 		Set<Node> passedDown = identitySet();
 		Deque<Node> fromChild = new ArrayDeque<Node>();
@@ -240,12 +269,12 @@ public final class AnswerPrecision {
 		while (!fromChild.isEmpty() || !fromParent.isEmpty()) {
 			boolean up = !fromChild.isEmpty();
 			Node node = up ? fromChild.poll() : fromParent.poll();
-			boolean fixed = isFixed(node, findings);
+			boolean fixed = isFixed(node, known);
 			if (up && fixed) {
 				continue; // what is above can't change a value that is known
 			}
 			// a finding below a table, or on its node, says something about the parents
-			boolean observed = fixed || hasFinding(node) || findings.containsKey(node);
+			boolean observed = fixed || hasFinding(node, known) || known.findings.containsKey(node);
 			if ((up || observed) && tables.add(node)) {
 				for (INode parent : node.getParentNodes()) {
 					fromChild.add((Node) parent);
@@ -261,11 +290,11 @@ public final class AnswerPrecision {
 	}
 
 	/** @return the queries, the utilities, all nodes with a finding, and everything above them: more than can change the answer */
-	private static Set<Node> allAbove(Network network, Collection<Node> queries, Map<ProbabilisticNode, NumericFinding> findings) {
+	private static Set<Node> allAbove(Network network, Collection<Node> queries, Known known) {
 		Set<Node> result = identitySet();
 		Deque<Node> next = new ArrayDeque<Node>(queries);
 		for (Node node : network.getNodes()) {
-			if (node instanceof UtilityNode || hasFinding(node) || findings.containsKey(node)) {
+			if (node instanceof UtilityNode || hasFinding(node, known) || known.findings.containsKey(node)) {
 				next.add(node);
 			}
 		}

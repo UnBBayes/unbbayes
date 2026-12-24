@@ -2,6 +2,8 @@ package unbbayes.prs.bn.numeric;
 
 import java.util.Arrays;
 
+import org.apache.commons.math3.analysis.solvers.BrentSolver;
+
 /**
  * What is believed about a number, also inside its bins: how probable a value below any limit is, the average, and where most
  * values are. Made by {@link NumericEvidence#summary}. Immutable.
@@ -26,6 +28,9 @@ public final class NumericSummary {
 	/** from here on, a quotient of two probabilities loses digits, and their logarithms are used */
 	private static final double LEAST_SAFE = 1e-290;
 
+	/** an end is firm if it stays where it is with this much more or less probability below it: some ten times a float's rounding */
+	private static final double NEAR = 1e-6;
+
 	/** the observed value, or null */
 	private final Double value;
 	private final double[] edges;
@@ -38,6 +43,7 @@ public final class NumericSummary {
 	private final double[] below;
 	private final boolean knownInside;
 	private final double[] wideStep;
+	private final AnswerPrecision precision;
 
 	/** @param value the observed value */
 	NumericSummary(double value) {
@@ -49,14 +55,16 @@ public final class NumericSummary {
 		this.below = null;
 		this.knownInside = true;
 		this.wideStep = null;
+		this.precision = AnswerPrecision.EXACT;
 	}
 
 	/**
 	 * @param rows the distribution of each row
 	 * @param joint the belief in each row and bin together, not normalized: for row r and bin k at r * (number of bins) + k
 	 * @param mayBeWide whether evidence below the node uses its value and not only its bins
+	 * @param precision of the probabilities of its bins
 	 */
-	NumericSummary(BinEdges bins, NumericDistribution[] rows, double[] joint, boolean mayBeWide) {
+	NumericSummary(BinEdges bins, NumericDistribution[] rows, double[] joint, boolean mayBeWide, AnswerPrecision precision) {
 		int count = bins.getBinCount();
 		this.value = null;
 		this.whole = bins.getType().isWhole();
@@ -97,6 +105,7 @@ public final class NumericSummary {
 			}
 		}
 		this.wideStep = wide;
+		this.precision = precision;
 	}
 
 	/**
@@ -179,19 +188,87 @@ public final class NumericSummary {
 	}
 
 	/**
-	 * @param share for example 0.9, for where 9 of 10 cases are
-	 * @return the two ends; the same probability is left out on each side. NaN twice if they aren't known: see
-	 *         {@link #isKnownInside()}. For whole numbers, the smallest ones with at least that much probability up to them
+	 * @param share for example 0.9, for where 9 of 10 cases are; with 1, the ends are those of the first and last bin that is possible
+	 * @return the lower and the upper end; the same probability is left out on each side. For whole numbers, the smallest ones with
+	 *         at least that much probability up to them. Null if nothing is known inside a bin: see {@link #isKnownInside()}
 	 */
-	public double[] between(double share) {
+	public End[] between(double share) {
 		Families.checkProbability(share);
 		if (value != null) {
-			return new double[] { value, value };
+			End end = new End(value, value, value, true, true);
+			return new End[] { end, end };
 		}
 		if (!knownInside) {
-			return new double[] { Double.NaN, Double.NaN };
+			return null;
 		}
-		return new double[] { quantile((1 - share) / 2), quantile((1 + share) / 2) };
+		double[][] ends = new double[2][];
+		for (int side = 0; side < 2; side++) {
+			double p = side == 0 ? (1 - share) / 2 : (1 + share) / 2;
+			ends[side] = new double[] { quantile(p), quantile(Math.max(0, p - NEAR)), quantile(Math.min(1, p + NEAR)) };
+		}
+		double most = whole ? 0 : (share == 0.9 ? ends[1][0] - ends[0][0] : quantile(0.95) - quantile(0.05)) / 100;
+		End[] result = new End[2];
+		for (int side = 0; side < 2; side++) {
+			double[] each = ends[side];
+			result[side] = new End(each[0], each[1], each[2], each[2] - each[1] <= most, precision.isExact());
+		}
+		return result;
+	}
+
+	/**
+	 * @return whether the average and the chances are exact, or a formula used only the average of each bin of some number. For an end
+	 *         of {@link #between}, ask {@link End#isExact()}
+	 */
+	public AnswerPrecision getPrecision() {
+		return precision;
+	}
+
+	/**
+	 * One end of where most values are. A probability in the tables isn't more precise than a float. Usually that changes nothing. But
+	 * where hardly any value is probable, such as between two separate groups, a tiny difference moves the end very far. Then the end
+	 * isn't firm. More bins don't help.
+	 */
+	public static final class End {
+		private final double value;
+		private final double lowest;
+		private final double highest;
+		private final boolean firm;
+		private final boolean exact;
+
+		private End(double value, double lowest, double highest, boolean firm, boolean exact) {
+			this.value = value;
+			this.lowest = lowest;
+			this.highest = highest;
+			this.firm = firm;
+			this.exact = exact;
+		}
+
+		public double getValue() {
+			return value;
+		}
+
+		/** @return where the end is if a millionth less probability is below it */
+		public double getLowest() {
+			return lowest;
+		}
+
+		/** @return where the end is if a millionth more probability is below it */
+		public double getHighest() {
+			return highest;
+		}
+
+		/**
+		 * @return whether {@link #getLowest()} and {@link #getHighest()} differ by at most 1 % of the distance between the two ends of
+		 *         <i>9 of 10</i>, whatever share was asked for; for whole numbers, whether they are the same
+		 */
+		public boolean isFirm() {
+			return firm;
+		}
+
+		/** @return whether the end is firm and the answer is exact, see {@link NumericSummary#getPrecision()} */
+		public boolean isExact() {
+			return firm && exact;
+		}
 	}
 
 	private double quantile(double p) {
@@ -219,19 +296,31 @@ public final class NumericSummary {
 				high = Math.min(next, Double.MAX_VALUE);
 			}
 		}
-		// the limit of 100 is for an answer next to 0, which would never be close enough
-		for (int i = 0; i < 100 && (whole ? high - low > 1 : high - low > 1e-9 * Math.max(Math.abs(low), Math.abs(high))); i++) {
-			double middle = whole ? Math.floor(low + (high - low) / 2) : low + (high - low) / 2;
-			if (middle <= low || middle >= high) {
-				break;
-			}
+		if (!whole) {
+			return realQuantile(p, low, high);
+		}
+		while (high - low > 1) {
+			double middle = Math.floor(low + (high - low) / 2);
 			if (below(middle) >= p) {
 				high = middle;
 			} else {
 				low = middle;
 			}
 		}
-		return whole ? high - 1 : low + (high - low) / 2;
+		return high - 1;
+	}
+
+	/**
+	 * Brent's method: it needs about a third of the calls of {@link #below} that halving would. It stops when the end is known to 10
+	 * digits, whatever the unit, or next to 0, when the probability below it is right to 13 decimals.
+	 */
+	private double realQuantile(double p, double low, double high) {
+		double atLow = below(low) - p;
+		double atHigh = below(high) - p;
+		if (atLow >= 0 || atHigh <= 0) {
+			return atLow >= 0 ? low : high;
+		}
+		return new BrentSolver(1e-10, Double.MIN_NORMAL, 1e-13).solve(5000, x -> below(x) - p, low, high);
 	}
 
 	/**

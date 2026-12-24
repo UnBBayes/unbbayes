@@ -3,7 +3,9 @@ package unbbayes.prs.bn.numeric;
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
@@ -139,7 +141,7 @@ public class NumericSummaryTest {
 		}
 		double all = below[count];
 		assertEquals(what + ": average", sum / all, summary.average(), error);
-		double[] ends = summary.between(0.9);
+		double[] ends = values(summary.between(0.9));
 		for (int side = 0; side < 2; side++) {
 			int at = Arrays.binarySearch(below, all * (side == 0 ? 0.05 : 0.95));
 			assertEquals(what + ": end " + side + " of 9 in 10", low + (at < 0 ? -at - 1 : at) * step, ends[side], error);
@@ -211,7 +213,7 @@ public class NumericSummaryTest {
 			}
 			assertEquals(average, summary.average(), 1e-5);
 			// up to 1: 0.075. Up to 25: 0.95; a little less than that needs 25 too
-			assertArrayEquals(new double[] { 1, 25 }, summary.between(0.8999), 0);
+			assertArrayEquals(new double[] { 1, 25 }, values(summary.between(0.8999)), 0);
 			assertNull(summary.getWideStep());
 		}
 	}
@@ -245,7 +247,7 @@ public class NumericSummaryTest {
 		assertNull("it is known", summary(heat, value(heat, 130)).getWideStep());
 		check("80", summary(heat, value(reading, 80)), 0, 160, x -> normal(x, 80, 15) * normal(80, x, 2), 0.5, 0.05, 79, 81);
 		NumericSummary off = summary(heat, value(reading, 130));
-		assertTrue("not near 125.9: " + off.between(0.9)[0], off.between(0.9)[0] < 115);
+		assertTrue("not near 125.9: " + off.between(0.9)[0].getValue(), off.between(0.9)[0].getValue() < 115);
 		double[] wide = off.getWideStep();
 		assertTrue(Arrays.toString(wide), wide[0] < 115 && wide[1] == Double.POSITIVE_INFINITY);
 		assertTrue("evidence further down", summary(heat, NOTHING, light, 0).getWideStep() != null);
@@ -274,6 +276,161 @@ public class NumericSummaryTest {
 		check("alarm", summary, 0, 240, x -> x < 120 ? 0 : normal(x, 80, 15), 0.002, 1e-4, 121, 130);
 	}
 
+	private static double[] values(NumericSummary.End[] ends) {
+		return new double[] { ends[0].getValue(), ends[1].getValue() };
+	}
+
+	/** Reading uses the values of two numbers, and only the second one has a wide bin. */
+	@Test
+	public void aWideStepOfTheSecondParent() {
+		ProbabilisticNode load = real("Load", "normal(0, 1)", 8);
+		ProbabilisticNode heat = real("Heat", "normal(80, 15)", 8);
+		ProbabilisticNode reading = real("Reading", "normal(Load + Heat, 2)", 8, load, heat);
+		NumericTables.compute(network);
+		double[] wide = summary(heat, value(reading, 130)).getWideStep();
+		assertTrue(Arrays.toString(wide), wide != null && wide[1] == Double.POSITIVE_INFINITY);
+	}
+
+	/** A bin of one whole number can't be made smaller. The other bin has nine, so the child does use the value. */
+	@Test
+	public void aSingleWholeNumberIsNeverWide() {
+		ProbabilisticNode count = number("Count", NumericType.whole(0, 9), "uniform(0, 9)", Arrays.asList(9.0), 2);
+		ProbabilisticNode loud = child("Loud", "bernoulli(logistic(20 * Count - 170))", count);
+		NumericTables.compute(network);
+		NumericSummary summary = summary(count, NOTHING, loud, 0);
+		assertTrue(summary.chanceFrom(9) > 0.99);
+		assertNull(summary.getWideStep());
+		assertNotNull("the bin of nine numbers", summary(count, NOTHING, loud, 1).getWideStep());
+	}
+
+	@Test
+	public void allCasesAreTheRange() {
+		ProbabilisticNode x = number("X", NumericType.real(0, 10), "uniform(2, 8)", Collections.<Double>emptyList(), 4);
+		NumericTables.compute(network);
+		assertArrayEquals(new double[] { 0, 10 }, values(summary(x, NOTHING).between(1)), 0);
+	}
+
+	/** The Research lead's example: 95 in 100 cases are in one group, and 9 of 10 cases end just where hardly any value is. */
+	@Test
+	public void anEndBetweenTwoGroups() {
+		ProbabilisticNode faulty = yesNo("Faulty", 0.05);
+		ProbabilisticNode heat = real("Heat", "case { Faulty = true -> normal(130, 5); else -> normal(60, 5) }", 32, faulty);
+		NumericTables.compute(network);
+		NumericSummary summary = summary(heat, NOTHING);
+		assertTrue("the average", summary.getPrecision().isExact());
+		assertEquals(63.5, summary.average(), 1e-3);
+		NumericSummary.End[] ends = summary.between(0.9);
+		assertTrue(ends[0].isExact());
+		assertFalse(ends[1].isFirm());
+		assertFalse(ends[1].isExact());
+		assertEquals(83.7, ends[1].getLowest(), 0.3);
+		assertEquals(109.5, ends[1].getHighest(), 0.3);
+		assertTrue(ends[1].getLowest() < ends[1].getValue() && ends[1].getValue() < ends[1].getHighest());
+
+		set(faulty, 0.04, 0.96);
+		NumericTables.compute(network);
+		ends = summary(heat, NOTHING).between(0.9);
+		assertTrue(ends[0].isExact() && ends[1].isExact());
+		assertEquals(71.6, ends[1].getValue(), 0.05);
+	}
+
+	@Test
+	public void anEndBetweenTwoWholeNumbers() {
+		ProbabilisticNode rare = yesNo("Rare", 0.05);
+		ProbabilisticNode count = number("Count", NumericType.whole(0, 9), "case { Rare = true -> uniform(4, 9); else -> uniform(0, 3) }",
+				Collections.<Double>emptyList(), 10, rare);
+		NumericTables.compute(network);
+		NumericSummary.End[] ends = summary(count, NOTHING).between(0.9);
+		assertTrue(ends[0].isExact());
+		assertEquals(0, ends[0].getValue(), 0);
+		assertFalse(ends[1].isExact());
+		assertEquals(3, ends[1].getLowest(), 0);
+		assertEquals(4, ends[1].getHighest(), 0);
+	}
+
+	/** The finding is only in the copy that the calculation uses, and the label sees it there. */
+	@Test
+	public void anObservedChildThatUsesTheValue() {
+		ProbabilisticNode heat = real("Heat", "normal(60, 5)", 8);
+		ProbabilisticNode smoke = child("Smoke", "bernoulli(logistic(Heat - 60))", heat);
+		NumericTables.compute(network);
+		assertTrue(summary(heat, NOTHING).getPrecision().isExact());
+		NumericSummary summary = summary(heat, NOTHING, smoke, 0);
+		assertSame(smoke, summary.getPrecision().getChild());
+		assertSame(heat, summary.getPrecision().getParent());
+		for (NumericSummary.End end : summary.between(0.9)) {
+			assertTrue(end.isFirm());
+			assertFalse(end.isExact());
+		}
+	}
+
+	/** The propagation takes a soft finding out of the node. The label and the wide step still count it, also if nobody asked before. */
+	@Test
+	public void aSoftFindingAfterThePropagation() {
+		ProbabilisticNode heat = real("Heat", "normal(60, 5)", 3);
+		ProbabilisticNode smoke = child("Smoke", "bernoulli(logistic(Heat - 60))", heat);
+		ProbabilisticNode alarm = add(new ProbabilisticNode(), "Alarm", YES_NO, smoke);
+		set(alarm, 0.9, 0.1, 0.2, 0.8);
+		NumericTables.compute(network);
+		for (ProbabilisticNode node : new ProbabilisticNode[] { smoke, alarm }) {
+			NumericEvidence evidence = NumericEvidence.of(network, NOTHING);
+			JunctionTreeAlgorithm algorithm = new JunctionTreeAlgorithm(evidence.getNetwork());
+			algorithm.run();
+			evidence.enter();
+			((TreeVariable) evidence.copyOf(node)).addLikeliHood(new float[] { 0.99f, 0.01f });
+			algorithm.propagate();
+			assertFalse("it isn't in the node any more", ((TreeVariable) evidence.copyOf(node)).hasLikelihood());
+			evidence.check(algorithm);
+			algorithm.clearVirtualNodes();
+			NumericSummary summary = evidence.summary(heat);
+			assertSame(node.getName(), smoke, summary.getPrecision().getChild());
+			assertNotNull(node.getName(), summary.getWideStep());
+			assertFalse("a soft finding on Smoke doesn't say its state", evidence.precision(alarm).isExact());
+		}
+	}
+
+	/** In farads, a capacitance is a tiny number. */
+	@Test
+	public void tinyAndLargeUnits() {
+		for (double unit : new double[] { 1e-15, 1e-12, 1e-9, 1, 1e12 }) {
+			network = new ProbabilisticNetwork("summary");
+			ProbabilisticNode x = real("X", "normal(" + 10 * unit + ", " + unit + ")", 8);
+			ProbabilisticNode zero = real("Zero", "normal(0, " + unit + ")", 3);
+			NumericTables.compute(network);
+			for (NumericSummary.End end : summary(x, NOTHING).between(0.9)) {
+				assertEquals("unit " + unit, 1.6448536, Math.abs(end.getValue() / unit - 10), 1e-5);
+				assertTrue(end.isExact());
+			}
+			assertEquals("unit " + unit, 0, summary(zero, NOTHING).between(0)[0].getValue() / unit, 1e-6);
+		}
+	}
+
+	/** Hardly any value is from 10 to 20. A millionth more or less moves the end there by 0.3 % or 7 % of the distance. */
+	@Test
+	public void howFirmAnEndMustBe() {
+		BinEdges edges = BinEdges.of(NumericType.real(0, 30), Collections.<Double>emptyList(), Arrays.asList(10.0, 20.0),
+				Collections.<Double>emptyList());
+		NumericDistribution[] rows = { new UniformDistribution(0, 30, false) };
+		for (double between : new double[] { 4e-4, 2e-5 }) {
+			NumericSummary summary = new NumericSummary(edges, rows, new double[] { 0.95 - between / 2, between, 0.05 - between / 2 },
+					false, AnswerPrecision.EXACT);
+			NumericSummary.End end = summary.between(0.9)[1];
+			assertEquals(15, end.getValue(), 1e-6);
+			assertEquals(2e-5 / between, end.getHighest() - end.getLowest(), 1e-6);
+			assertEquals(between == 4e-4, end.isFirm());
+		}
+	}
+
+	/** The distance is that of 9 of 10, also for the middle, whose two ends are the same. */
+	@Test
+	public void theMiddleIsFirm() {
+		ProbabilisticNode x = real("X", "normal(3, 1)", 3);
+		NumericTables.compute(network);
+		NumericSummary.End middle = summary(x, NOTHING).between(0)[0];
+		assertEquals(3, middle.getValue(), 1e-6);
+		assertTrue(middle.isExact());
+	}
+
 	private static Map<ProbabilisticNode, NumericFinding> value(ProbabilisticNode node, double value) {
 		return Collections.singletonMap(node, NumericFinding.value(value));
 	}
@@ -282,7 +439,7 @@ public class NumericSummaryTest {
 	public void theMiddleCanBeZero() {
 		ProbabilisticNode x = real("X", "normal(0, 1)", 3);
 		NumericTables.compute(network);
-		assertArrayEquals(new double[2], summary(x, NOTHING).between(0), 1e-6);
+		assertArrayEquals(new double[2], values(summary(x, NOTHING).between(0)), 1e-6);
 	}
 
 	@Test
@@ -291,7 +448,8 @@ public class NumericSummaryTest {
 		NumericTables.compute(network);
 		NumericSummary summary = summary(x, value(x, 0.3));
 		assertEquals(0.3, summary.average(), 0);
-		assertArrayEquals(new double[] { 0.3, 0.3 }, summary.between(0.9), 0);
+		assertArrayEquals(new double[] { 0.3, 0.3 }, values(summary.between(0.9)), 0);
+		assertTrue(summary.between(0.9)[0].isExact());
 		assertEquals("less than 0.3", 0, summary.below(0.3), 0);
 		assertEquals(1, summary.below(0.31), 0);
 		assertEquals(1, summary.chanceFrom(0.3), 0);
@@ -310,7 +468,8 @@ public class NumericSummaryTest {
 		assertEquals(0.4 + 0.6 * 0.1, summary.below(5), 1e-6);
 		assertEquals(0.3, summary.chanceFrom(10), 1e-6);
 		assertTrue(Double.isNaN(summary.below(7)) && Double.isNaN(summary.chanceFrom(7)) && Double.isNaN(summary.average()));
-		assertTrue(Double.isNaN(summary.between(0.9)[0]));
+		assertNull(summary.between(0.9));
+		assertTrue("a chance at an edge has a label", summary.getPrecision().isExact());
 		NumericSummary isKnown = summary(age, NOTHING, isNew, 0);
 		assertTrue("the other row is out", isKnown.isKnownInside());
 		assertEquals(2.5, isKnown.average(), 1e-6);
@@ -334,9 +493,9 @@ public class NumericSummaryTest {
 		BinEdges edges = BinEdges.of(NumericType.real(0, 10), Collections.<Double>emptyList(), Arrays.asList(4.0),
 				Collections.<Double>emptyList());
 		NumericDistribution[] rows = { new UniformDistribution(0, 10, false) };
-		assertArrayEquals(new double[] { 4, 10 }, new NumericSummary(edges, rows, new double[] { 0.49, 0.51 }, true).getWideStep(), 0);
-		assertNull(new NumericSummary(edges, rows, new double[] { 0.5, 0.5 }, true).getWideStep());
-		assertNull(new NumericSummary(edges, rows, new double[] { 0.49, 0.51 }, false).getWideStep());
+		assertArrayEquals(new double[] { 4, 10 }, new NumericSummary(edges, rows, new double[] { 0.49, 0.51 }, true, AnswerPrecision.EXACT).getWideStep(), 0);
+		assertNull(new NumericSummary(edges, rows, new double[] { 0.5, 0.5 }, true, AnswerPrecision.EXACT).getWideStep());
+		assertNull(new NumericSummary(edges, rows, new double[] { 0.49, 0.51 }, false, AnswerPrecision.EXACT).getWideStep());
 	}
 
 	/** The rows are the ones that filled the copy's tables, also if a table further up was changed without calculating again. */
