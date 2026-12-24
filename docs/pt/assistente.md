@@ -117,7 +117,7 @@ então não há nada a configurar. Se você configurou um maior no Ollama, ele m
 - **O Ollama leu só parte do pedido.** A conversa passou do tamanho do contexto, ou a sua versão do Ollama é antiga
   demais para receber esse pedido. Nas configurações do Ollama, ponha o tamanho que a mensagem indica, ou comece uma
   nova conversa.
-- **Este computador não tem memória livre suficiente para o modelo.** Feche outros programas ou escolha um modelo menor.
+- **O modelo é grande demais para este computador.** Ele não coube na memória, ou ficou lento demais por isso. Feche outros programas ou escolha um modelo menor.
 
 A chave fica só no seu computador, em `~/.unbbayes/assistant.properties`. A página
 [Usar um modelo hospedado](assistente-modelo-hospedado.md) mostra como obter uma chave do Gemini, o que é enviado e os

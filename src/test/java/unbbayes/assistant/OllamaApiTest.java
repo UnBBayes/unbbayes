@@ -116,6 +116,29 @@ public class OllamaApiTest {
 		assertEquals("Hi.", client.complete(hello(), null).getText());
 	}
 
+	/** Out of time, with part of the model outside graphics memory or while loading: too large. Else, just out of time. */
+	@Test
+	public void aModelTooSlowForLackOfMemoryIsTooLarge() throws Exception {
+		String ps = "{\"models\": [{\"name\": \"qwen3:8b\", \"context_length\": 32768, \"size\": 100, \"size_vram\": %d}]}";
+		for (int inside : new int[] { 60, 100 }) {
+			ChatClient client = client(true, null);
+			loaded(32768).timeout().reply(200, String.format(ps, inside));
+			try {
+				client.complete(hello(), null);
+				fail("no error");
+			} catch (ChatClient.ChatException e) {
+				assertEquals(inside == 60, e instanceof ChatClient.ModelTooLargeException);
+			}
+		}
+		loaded(0).timeout();
+		try {
+			client(true, null).complete(hello(), null);
+			fail("no error");
+		} catch (ChatClient.ModelTooLargeException e) {
+			assertEquals(32768, e.getContext());
+		}
+	}
+
 	/** A model that isn't there is said as before, and isn't taken for a missing address. */
 	@Test
 	public void aMissingModelIsSaid() throws Exception {

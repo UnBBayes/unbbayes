@@ -52,6 +52,12 @@ class FakeTransport implements Transport {
 		return this;
 	}
 
+	/** Queues a request that gets no answer within the time limit. */
+	FakeTransport timeout() {
+		replies.add(new java.net.SocketTimeoutException("Read timed out"));
+		return this;
+	}
+
 	/** Queues a chat reply with text only. */
 	FakeTransport text(String content) {
 		JSONObject message = new JSONObject().put("role", "assistant").put("content", content);

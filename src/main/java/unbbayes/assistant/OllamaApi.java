@@ -24,7 +24,7 @@ final class OllamaApi {
 	/** Ollama's texts for a model that doesn't fit in memory (its {@code llm/status.go}, v0.40.25). */
 	private static final Pattern OUT_OF_MEMORY = Pattern.compile("out of memory|out of device memory|malloc failed"
 			+ "|failed to allocate|allocation failed|not enough memory|insufficient memory|out_of_device_memory"
-			+ "|erroroutofmemory|failed to reserve graph|unable to load full model|more system memory",
+			+ "|erroroutofmemory|failed to reserve graph|signal: killed|unable to load full model|more system memory",
 			Pattern.CASE_INSENSITIVE);
 
 	/** {@code request (7376 tokens) exceeds the available context size (4096 tokens), try increasing it}. */
@@ -62,6 +62,24 @@ final class OllamaApi {
 			}
 		}
 		return 0;
+	}
+
+	/**
+	 * True if the answer of {@code /api/ps} says that part of the model is outside graphics memory,
+	 * where it is many times slower.
+	 */
+	static boolean isPartlyOutsideGraphicsMemory(Transport.Response response, String model) {
+		if (loadedContext(response, model) < 0) {
+			return false;
+		}
+		for (Object each : new JSONObject(response.getBody()).getJSONArray("models")) {
+			JSONObject loaded = (JSONObject) each;
+			String name = loaded.optString("name", "");
+			if (name.equals(model) || name.equals(model + ":latest")) {
+				return loaded.has("size_vram") && loaded.getLong("size_vram") < loaded.optLong("size", 0);
+			}
+		}
+		return false;
 	}
 
 	/**

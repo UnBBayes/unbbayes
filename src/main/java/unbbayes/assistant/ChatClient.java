@@ -185,8 +185,9 @@ public class ChatClient {
 	}
 
 	/**
-	 * Ollama could not load the model with the context the assistant needs, for lack of memory
-	 * (#3154). Its own message is about buffers; this one says what to do.
+	 * The model is too large for this computer with the context the assistant needs (#3154): Ollama
+	 * could not load it, or it doesn't fit in graphics memory and the answer took too long. Ollama's
+	 * own message is about buffers, or there is none; this one says what to do.
 	 */
 	public static class ModelTooLargeException extends ChatException {
 		private static final long serialVersionUID = 1L;
@@ -194,7 +195,7 @@ public class ChatClient {
 		private final int context;
 
 		ModelTooLargeException(String model, int context, int status) {
-			super("This computer doesn't have enough free memory for " + model + " with the " + context
+			super(model + " is too large for this computer: there isn't enough free memory for it with the " + context
 					+ " tokens of context the assistant needs. Close other programs, or choose a smaller model.", status,
 					null);
 			this.model = model;
@@ -403,8 +404,13 @@ public class ChatClient {
 		}
 		int context = OllamaApi.loadedContext(ps, model);
 		if (context == 0) {
-			Transport.Response load = ollama("POST", "/api/generate",
-					new JSONObject().put("model", model).put("stream", false).toString(), progress);
+			Transport.Response load;
+			try {
+				load = ollama("POST", "/api/generate", new JSONObject().put("model", model).put("stream", false).toString(),
+						progress);
+			} catch (ChatException e) {
+				throw isTimeout(e) ? new ModelTooLargeException(model, CONTEXT_NEEDED, 0) : e;
+			}
 			if (load.getStatus() >= 400 && OllamaApi.isOutOfMemory(load.getBody())) {
 				throw new ModelTooLargeException(model, CONTEXT_NEEDED, load.getStatus());
 			}
@@ -420,6 +426,21 @@ public class ChatClient {
 				: ollama("POST", "/api/show", new JSONObject().put("model", model).toString(), progress);
 		plan = new Plan(model, Math.max(context, CONTEXT_NEEDED), effort == null ? null : OllamaApi.think(effort, show));
 		return plan;
+	}
+
+	private static boolean isTimeout(ChatException e) {
+		return e.getCause() instanceof java.net.SocketTimeoutException;
+	}
+
+	/** True if the model Ollama has loaded is partly outside graphics memory; false if it doesn't say. */
+	private boolean isPartlyOutsideGraphicsMemory(Progress progress) throws CancelledException {
+		try {
+			return OllamaApi.isPartlyOutsideGraphicsMemory(ollama("GET", "/api/ps", null, progress), settings.getModel());
+		} catch (CancelledException e) {
+			throw e;
+		} catch (ChatException e) {
+			return false;
+		}
 	}
 
 	/** A request to Ollama that isn't a chat. */
@@ -460,10 +481,18 @@ public class ChatClient {
 		final boolean own = asked.context > 0;
 		final StreamReader events = new StreamReader(progress);
 		final Transport.Lines lines = own ? new OllamaApi.Lines(events) : events;
-		Transport.Response response = request("POST",
-				own ? OllamaApi.root(settings.getBaseUrl()) + "/api/chat" : url("/chat/completions"),
-				(own ? OllamaApi.request(request, asked.context, asked.think) : request).toString(), stream ? lines : null,
-				progress);
+		Transport.Response response;
+		try {
+			response = request("POST", own ? OllamaApi.root(settings.getBaseUrl()) + "/api/chat" : url("/chat/completions"),
+					(own ? OllamaApi.request(request, asked.context, asked.think) : request).toString(),
+					stream ? lines : null, progress);
+		} catch (ChatException e) {
+			if (own && isTimeout(e) && isPartlyOutsideGraphicsMemory(progress)) {
+				plan = null;
+				throw new ModelTooLargeException(settings.getModel(), asked.context, 0);
+			}
+			throw e;
+		}
 		if (own && OllamaApi.isNoSuchAddress(response)) {
 			plan = new Plan(settings.getModel(), 0, null); // an Ollama from before /api/chat
 			return send(messages, tools, progress, stream);

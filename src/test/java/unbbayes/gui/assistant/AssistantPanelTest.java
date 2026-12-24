@@ -308,8 +308,8 @@ public class AssistantPanelTest {
 			SwingUtilities.invokeAndWait(() -> made[0].sendForTest("Hi"));
 			settle(made[0]);
 			String shown = made[0].visibleConversationTextForTest().replaceAll("\\s+", " ");
-			assertTrue(shown, shown.contains(locale == Locale.ENGLISH ? "enough free memory for qwen3:8b with the 32,768 tokens"
-					: "memória livre suficiente para o qwen3:8b com os 32.768 tokens"));
+			assertTrue(shown, shown.contains(locale == Locale.ENGLISH ? "qwen3:8b is too large for this computer: there isn't enough free memory for it with the 32,768 tokens"
+					: "o qwen3:8b é grande demais para este computador: não há memória livre suficiente para ele com os 32.768 tokens"));
 			assertFalse(shown, shown.contains("buffer"));
 		}
 	}

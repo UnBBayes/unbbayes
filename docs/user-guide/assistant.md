@@ -87,7 +87,7 @@ is nothing to set. If you set a larger one in Ollama, it keeps yours. Two messag
 
 - **Ollama read only part of the request.** The conversation outgrew the context, or your version of Ollama is too
   old to be asked. Set the context length the message gives in Ollama's settings, or start a new conversation.
-- **This computer doesn't have enough free memory for the model.** Close other programs, or choose a smaller model.
+- **The model is too large for this computer.** It didn't fit in memory, or it was too slow because of that. Close other programs, or choose a smaller model.
 
 Your key is saved only on your computer, in `~/.unbbayes/assistant.properties`, and only you
 can read that file. UnBBayes ships with no key and sends nothing until you send a message.
