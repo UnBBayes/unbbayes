@@ -14,6 +14,7 @@ CURL = """#!/bin/sh
 for a; do case "$a" in
   */actuator/health) echo '{"status":"UP"}'; exit;;
   */api/info) echo '{"version":"1","coreVersion":"2"}'; exit;;
+  */api/networks\?limit=1) exit;;
   */import) echo '{"id":"n1"}'; exit;;
   */ws/networks/n1) cat "$FRAME"; exit;;
   */query) echo '{"data":{"posteriors":{"D":[0.640766]}}}'; exit;;

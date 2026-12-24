@@ -8,14 +8,17 @@ import java.io.FileReader;
 import java.io.IOException;
 import java.io.PrintStream;
 import java.io.StreamTokenizer;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
-import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.ResourceBundle;
+import java.util.TreeMap;
 
 import org.semanticweb.owlapi.model.IRI;
 
@@ -62,6 +65,12 @@ public class UbfIO2 extends UbfIO {
 
 	/** Whether the last file was read with {@link #getProwlIO()}. */
 	private boolean isOwlRead;
+
+	/** What the last .ubf file didn't say, because it is damaged. */
+	private ReadingWarnings ubfWarnings = new ReadingWarnings();
+
+	/** The heading of the last part, in English and in Portuguese without the accents. */
+	private static final List<String> LAST_PART_HEADINGS = Arrays.asList("Object Entity Instances", "Instncias de Entidades Objetos");
 
 	private double ubfVersion = 2.0d;
 	
@@ -167,10 +176,15 @@ public class UbfIO2 extends UbfIO {
 		return graph;
 	}
 
-	/** @return what the reader of the .owl file has to say; a file of an older version, which it doesn't read, has nothing */
+	/** @return what the readers of the .owl and the .ubf file have to say; a file of an older version, which they don't read, has nothing */
 	@Override
 	public List<LoadWarning> getLoadWarnings() {
-		return this.isOwlRead ? this.getProwlIO().getLoadWarnings() : Collections.<LoadWarning>emptyList();
+		if (!this.isOwlRead) {
+			return Collections.<LoadWarning>emptyList();
+		}
+		List<LoadWarning> warnings = this.ubfWarnings.getAll();
+		warnings.addAll(this.getProwlIO().getLoadWarnings());
+		return warnings;
 	}
 
 	/* (non-Javadoc)
@@ -179,6 +193,7 @@ public class UbfIO2 extends UbfIO {
 	public MultiEntityBayesianNetwork loadMebn(File file) throws IOException,
 			IOMebnException {
 		this.isOwlRead = true;
+		this.ubfWarnings = new ReadingWarnings();
 		
 
 		// use PR-OWL loader if this file is a .owl instead of .ubf
@@ -262,6 +277,10 @@ public class UbfIO2 extends UbfIO {
 		
 		//System.out.println("\n\nLoading UBF config");
 		
+		if (endsTooEarly(file)) {
+			this.ubfWarnings.add(ReadingWarnings.UBF_INCOMPLETE, file.getName(), prowlFile.getName());
+		}
+
 		// trating global data (MTheory)		
 		try {
 			this.updateMTheory(st,mebn, this.isToUpdateMEBNName());
@@ -288,6 +307,75 @@ public class UbfIO2 extends UbfIO {
 		return mebn;
 	}
 	
+	/**
+	 * Goes to the next word, number or sign of the line. Every loop over a line uses it: at the end of the file the tokenizer
+	 * gives TT_EOF again and again, so a loop that waits for the end of the line alone never ends (#3502).
+	 *
+	 * @return false at the end of the line or of the file
+	 */
+	private static boolean nextInLine(StreamTokenizer st) throws IOException {
+		return st.nextToken() != StreamTokenizer.TT_EOL && st.ttype != StreamTokenizer.TT_EOF;
+	}
+
+	/** Goes to the next number of the line, skipping what comes before it. @return false if the line has no more numbers */
+	private static boolean nextNumber(StreamTokenizer st) throws IOException {
+		while (nextInLine(st)) {
+			if (st.ttype == StreamTokenizer.TT_NUMBER) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * Reads the name after a declarator such as "Node=". A name that starts with a digit is one word too, not a number and a word.
+	 *
+	 * @param st right after the declarator
+	 * @return the name, or null when the line has none
+	 */
+	private static String readName(StreamTokenizer st) throws IOException {
+		st.ordinaryChars('0', '9'); // digits are letters now, and no longer the start of a number
+		st.wordChars('0', '9');
+		try {
+			while (nextInLine(st)) {
+				if (st.ttype == StreamTokenizer.TT_WORD) {
+					return st.sval;
+				}
+			}
+			return null;
+		} finally {
+			st.parseNumbers();
+		}
+	}
+
+	/** Reads the names up to the end of the line. As in {@link #readName(StreamTokenizer)}, one can start with a digit. */
+	private static List<String> readNames(StreamTokenizer st) throws IOException {
+		List<String> names = new ArrayList<String>();
+		for (String name = readName(st); name != null; name = readName(st)) {
+			names.add(name);
+		}
+		return names;
+	}
+
+	/**
+	 * Puts a node's states in the order of the file. {@link ResidentNode#getPossibleValueIndex(String)} is no help here: it is the
+	 * place in the alphabetical order (#3293).
+	 *
+	 * @param states the node's own list
+	 * @param names  in the order of the file; one that isn't a state is skipped, and states that aren't named come last
+	 */
+	private static void orderStates(List<StateLink> states, List<String> names) {
+		int next = 0;
+		for (String name : names) {
+			for (int i = next; i < states.size(); i++) {
+				if (states.get(i).getState() != null && name.equals(states.get(i).getState().getName())) {
+					states.add(next++, states.remove(i));
+					break;
+				}
+			}
+		}
+	}
+
 	/**
 	 * This method reads the version number from a UBF file
 	 * @param st : stream tokenizer of UBF file. The cursor must be immediately
@@ -320,7 +408,7 @@ public class UbfIO2 extends UbfIO {
 		while (st.nextToken() != st.TT_EOF) {
 			if ( ( st.ttype == st.TT_WORD ) 
 					&& ( this.getToken("PrOwlFileDeclarator").equals(st.sval)) ) {
-				if (st.nextToken() != st.TT_EOL) {
+				if (nextInLine(st) && st.sval != null) {
 					return st.sval;
 				}  else {
 					break;
@@ -365,11 +453,9 @@ public class UbfIO2 extends UbfIO {
 				continue;
 			}
 			if ( this.getToken("MTheoryDeclarator").equals(st.sval) )  {
-				while (st.nextToken() != st.TT_EOL) {
-					// go to the end of line.
-					if (isToUpdateMEBNName && st.ttype == st.TT_WORD) {
-						mebn.setName(st.sval);
-					}
+				List<String> names = readNames(st);
+				if (isToUpdateMEBNName && !names.isEmpty()) {
+					mebn.setName(names.get(names.size() - 1));
 				}
 			}
 			
@@ -377,12 +463,8 @@ public class UbfIO2 extends UbfIO {
 				continue;
 			}
 			if ( this.getToken("NextMFragDeclarator").equals(st.sval) )  {
-				while (st.nextToken() != st.TT_EOL) {
-					if (st.ttype == st.TT_NUMBER) {
-						mebn.setDomainMFragNum((int)st.nval);
-						//System.out.println("Setting mfrag number to " + st.nval);
-						break;
-					}
+				if (nextNumber(st)) {
+					mebn.setDomainMFragNum((int)st.nval);
 				}
 			}
 			
@@ -390,12 +472,8 @@ public class UbfIO2 extends UbfIO {
 				continue;
 			}
 			if ( this.getToken("NextResidentDeclarator").equals(st.sval)  )  {
-				while (st.nextToken() != st.TT_EOL) {
-					if (st.ttype == st.TT_NUMBER) {
-						mebn.setDomainResidentNodeNum((int)st.nval);
-						//System.out.println("Setting NextResidentDeclarator to " + st.nval);
-						break;
-					}
+				if (nextNumber(st)) {
+					mebn.setDomainResidentNodeNum((int)st.nval);
 				}
 			}
 			
@@ -403,12 +481,8 @@ public class UbfIO2 extends UbfIO {
 				continue;
 			}
 			if ( this.getToken("NextInputDeclarator").equals(st.sval) )  {
-				while (st.nextToken() != st.TT_EOL) {
-					if (st.ttype == st.TT_NUMBER) {
-						mebn.setGenerativeInputNodeNum((int)st.nval);
-						//System.out.println("Setting NextInputDeclarator to " + st.nval);
-						break;
-					}
+				if (nextNumber(st)) {
+					mebn.setGenerativeInputNodeNum((int)st.nval);
 				}
 			}
 			
@@ -416,12 +490,8 @@ public class UbfIO2 extends UbfIO {
 				continue;
 			}
 			if ( this.getToken("NextContextDeclarator").equals(st.sval) )  {
-				while (st.nextToken() != st.TT_EOL) {
-					if (st.ttype == st.TT_NUMBER) {
-						mebn.setContextNodeNum((int)st.nval);
-						//System.out.println("Setting NextContextDeclarator to " + st.nval);
-						break;
-					}
+				if (nextNumber(st)) {
+					mebn.setContextNodeNum((int)st.nval);
 				}
 			}
 			
@@ -429,11 +499,8 @@ public class UbfIO2 extends UbfIO {
 				continue;
 			}
 			if ( this.getToken("NextEntityDeclarator").equals(st.sval) )  {
-				while (st.nextToken() != st.TT_EOL) {
-					if (st.ttype == st.TT_NUMBER) {
-						mebn.setEntityNum((int)st.nval);
-						break;
-					}
+				if (nextNumber(st)) {
+					mebn.setEntityNum((int)st.nval);
 				}
 			} 
 			
@@ -471,18 +538,12 @@ public class UbfIO2 extends UbfIO {
 			
 			// determine considered mfrag
 			if ( this.getToken("MFragDeclarator").equals(st.sval)  )  {
-				while (st.nextToken() != st.TT_EOL) {
-					if (st.ttype == st.TT_WORD) {
-						mfrag = mebn.getMFragByName(st.sval);
-						if (mfrag == null) {
-							Debug.println(this.getClass(), "MFrag " + st.sval + " not found...");
-						}
-						break;
-					}
-				}
+				String name = readName(st);
+				mfrag = name == null ? null : mebn.getMFragByName(name);
 				if (mfrag == null) {
-					// UBF contains more MFrags than expected. Let's just ignore such abundant MFrags...
-					continue;	//
+					// the .owl doesn't have it: its lines are skipped, up to the next MFrag
+					Debug.println(this.getClass(), "MFrag " + name + " not found...");
+					continue;
 				} else {
 					if (this.isToUseOrderOfUBFFile()) {
 						// put mfrag to the expected position (orderingIndex)
@@ -510,18 +571,17 @@ public class UbfIO2 extends UbfIO {
 				}
 			}
 			
-			// by now, mfrag != null
+			if (mfrag == null) {
+				continue;
+			}
 			
 			if (st.ttype != st.TT_WORD) {
 				continue;
 			}
 			// Set NextOrdinalVarDeclarator
 			if ( this.getToken("NextOrdinalVarDeclarator").equals(st.sval)  )  {
-				while (st.nextToken() != st.TT_EOL) {
-					if (st.ttype == st.TT_NUMBER) {
-						mfrag.setOrdinaryVariableNum((int)st.nval);
-						break;
-					}
+				if (nextNumber(st)) {
+					mfrag.setOrdinaryVariableNum((int)st.nval);
 				}
 			}
 			
@@ -555,40 +615,26 @@ public class UbfIO2 extends UbfIO {
 	 */
 	protected void updateObjectEntities(StreamTokenizer st, MultiEntityBayesianNetwork mebn ) 
 									throws IOException, ClassCastException {
-		
+
 		ObjectEntity objectEntity = null;
-		
-		/*
-		 * Since before setting an objectEntity w/ order we must remove all instances of it,
-		 * but we need to keep track of what instances were declared within OWL file, then we
-		 * just save their names and clear them when order shall be set 
-		 */
-		Map<String, IRI> owlDeclaredInstanceNames = null;
-		while (st.nextToken() != st.TT_EOF) {
-			
-			if (st.ttype != st.TT_WORD) {
+		// the instances that the .owl file declares for the entity and that have no place in the order yet
+		Map<String, IRI> unplaced = new TreeMap<String, IRI>();
+		while (st.nextToken() != StreamTokenizer.TT_EOF) {
+			if (st.ttype != StreamTokenizer.TT_WORD) {
 				continue;
 			}
-			// determine considered mfrag
-			if ( this.getToken("ObjectEntityDeclarator").equals(st.sval) )  {
-				while (st.nextToken() != st.TT_EOL) {
-					if (st.ttype == st.TT_WORD) {
-						objectEntity = mebn.getObjectEntityContainer().getObjectEntityByName(st.sval);
-						// initiate tracking of entity instances
-						owlDeclaredInstanceNames = new HashMap<String, IRI>();
-						break;
-					}
+			if (this.getToken("ObjectEntityDeclarator").equals(st.sval)) {
+				keepUnplaced(objectEntity, unplaced, mebn);
+				unplaced.clear();
+				String name = readName(st);
+				objectEntity = name == null ? null : mebn.getObjectEntityContainer().getObjectEntityByName(name);
+				if (objectEntity == null) {
+					continue;
 				}
-			}
-			
-			if (objectEntity == null) {
-				continue;
-			}else{
-				// store already declared instances
-				for (ObjectEntityInstance entityInstance : objectEntity.getInstanceList()) {
-					owlDeclaredInstanceNames.put(entityInstance.getName(), IRIAwareMultiEntityBayesianNetwork.getIRIFromMEBN(mebn, entityInstance));
+				for (ObjectEntityInstance instance : objectEntity.getInstanceList()) {
+					unplaced.put(instance.getName(), IRIAwareMultiEntityBayesianNetwork.getIRIFromMEBN(mebn, instance));
 				}
-				// clear instances in order to let it have order
+				// an entity can become ordered only while it has no instances
 				mebn.getObjectEntityContainer().clearAllInstances(objectEntity);
 				try {
 					objectEntity.setOrdereable(true);
@@ -596,38 +642,84 @@ public class UbfIO2 extends UbfIO {
 					// UBF errors are not fatal, so, lets go on
 					e.printStackTrace();
 				}
-			}
-			
-			if (st.ttype != st.TT_WORD) {
-				continue;
-			}
-			// Set NextOrdinalVarDeclarator
-			if ( this.getToken("EntityInstancesDeclarator").equals(st.sval) )  {
-				ObjectEntityInstanceOrdereable prev = null; 
-				while (st.nextToken() != st.TT_EOL) {
-					if (st.ttype == st.TT_WORD) {
-						String name = st.sval;
-						if (owlDeclaredInstanceNames.get(name) == null) {
-							// we should only add the instances also declared previously in OWL file
-							continue;
+			} else if (objectEntity != null && this.getToken("EntityInstancesDeclarator").equals(st.sval)) {
+				List<String> names = readNames(st);
+				names.retainAll(unplaced.keySet()); // only the instances that the .owl file has too
+				if (st.ttype == StreamTokenizer.TT_EOF && !names.isEmpty()) {
+					// the file may end inside the last name: T1 can be what is left of T10
+					String last = names.get(names.size() - 1);
+					if (unplaced.keySet().stream().anyMatch(name -> name.startsWith(last) && !names.contains(name))) {
+						names.remove(names.size() - 1);
+					}
+				}
+				ObjectEntityInstanceOrdereable prev = null;
+				for (String name : names) {
+					if (!unplaced.containsKey(name)) {
+						continue; // the file names it twice
+					}
+					ObjectEntityInstanceOrdereable instance = addInstance(name, unplaced.remove(name), objectEntity, mebn);
+					if (instance != null) {
+						instance.setPrev(prev);
+						if (prev != null) {
+							prev.setProc(instance);
 						}
-						try {
-							ObjectEntityInstanceOrdereable oe = (ObjectEntityInstanceOrdereable)objectEntity.addInstance(name); 
-							IRIAwareMultiEntityBayesianNetwork.addIRIToMEBN(mebn, oe, owlDeclaredInstanceNames.get(name));
-							mebn.getObjectEntityContainer().addEntityInstance(oe);
-							oe.setPrev(prev);
-							if(prev!=null) prev.setProc(oe);
-							prev = oe; 
-						} catch (Exception e) {
-							// UBF errors are not fatal, so, lets go on
-							e.printStackTrace();
-						} 
+						prev = instance;
 					}
 				}
 			}
-			
 		} // while not EOF
+		keepUnplaced(objectEntity, unplaced, mebn);
 	}
+
+	/**
+	 * Adds the instances that the .owl file has and this one doesn't name, after the others, and says so when that leaves the order
+	 * incomplete. They used to disappear, and saving the model lost them (#3502).
+	 */
+	private void keepUnplaced(ObjectEntity entity, Map<String, IRI> unplaced, MultiEntityBayesianNetwork mebn) {
+		for (Map.Entry<String, IRI> instance : unplaced.entrySet()) {
+			addInstance(instance.getKey(), instance.getValue(), entity, mebn);
+		}
+		if (!unplaced.isEmpty() && entity.getInstanceList().size() > 1) {
+			this.ubfWarnings.add(ReadingWarnings.ORDER_INCOMPLETE, entity.getName(), ReadingWarnings.list(unplaced.keySet()));
+		}
+	}
+
+	private static ObjectEntityInstanceOrdereable addInstance(String name, IRI iri, ObjectEntity entity, MultiEntityBayesianNetwork mebn) {
+		try {
+			ObjectEntityInstanceOrdereable instance = (ObjectEntityInstanceOrdereable) entity.addInstance(name);
+			if (iri != null) {
+				IRIAwareMultiEntityBayesianNetwork.addIRIToMEBN(mebn, instance, iri);
+			}
+			mebn.getObjectEntityContainer().addEntityInstance(instance);
+			return instance;
+		} catch (Exception e) {
+			// UBF errors are not fatal, so, lets go on
+			e.printStackTrace();
+			return null;
+		}
+	}
+
+	/**
+	 * Every file of this version ends with the part for the ordered entities, also when the model has none. Without it, or with a
+	 * line in it that breaks off before the instances, the file was cut (#3502).
+	 */
+	private boolean endsTooEarly(File file) throws IOException {
+		boolean lastPart = false;
+		String lastLine = "";
+		String comment = this.getToken("CommentInitiator");
+		// the heading has accents in Portuguese, in the encoding of the computer that saved the file
+		for (String line : new String(Files.readAllBytes(file.toPath()), StandardCharsets.ISO_8859_1).split("[\r\n]+")) {
+			line = line.trim();
+			if (line.startsWith(comment)) {
+				lastPart |= LAST_PART_HEADINGS.contains(line.substring(comment.length()).trim().replaceAll("[^ -~]", ""));
+			} else if (!line.isEmpty()) {
+				lastPart |= line.startsWith(this.getToken("ObjectEntityDeclarator") + this.getToken("AttributionSeparator"));
+				lastLine = lastPart ? line : "";
+			}
+		}
+		return !lastPart || !(lastLine.isEmpty() || lastLine.startsWith(this.getToken("EntityInstancesDeclarator")));
+	}
+
 	
 
 	/**
@@ -669,12 +761,8 @@ public class UbfIO2 extends UbfIO {
 			}
 			// determine considered node
 			if ( this.getToken("NodeDeclarator").equals(st.sval) )  {
-				while (st.nextToken() != st.TT_EOL) {
-					if (st.ttype == st.TT_WORD) {
-						node = this.searchNode(st.sval,mfrag);
-						break;
-					}
-				}
+				String name = readName(st);
+				node = name == null ? null : this.searchNode(name,mfrag);
 				if (node == null) {
 					continue;
 				} else {
@@ -719,7 +807,9 @@ public class UbfIO2 extends UbfIO {
 				}
 			}
 			
-			// by now, node != null
+			if (node == null) {
+				continue; // the .owl doesn't have it: its lines are skipped, up to the next node
+			}
 			
 			// TODO verify node type using TypeDeclarator
 			
@@ -728,18 +818,10 @@ public class UbfIO2 extends UbfIO {
 			}
 			// Set node position
 			if ( this.getToken("PositionDeclarator").equals(st.sval)  )  {
-				int posx = 15;
-				while (st.nextToken() != st.TT_EOL) {
-					if (st.ttype == st.TT_NUMBER) {
-						posx = (int)st.nval;
-						while (st.nextToken() != st.TT_EOL) {
-							if (st.ttype == st.TT_NUMBER) {
-								node.setPosition(posx,(int)st.nval);
-								//System.out.println("Setting node pos:" + posx + "," + st.nval);
-								break;
-							}
-						}
-						break;
+				if (nextNumber(st)) {
+					int posx = (int)st.nval;
+					if (nextNumber(st)) {
+						node.setPosition(posx,(int)st.nval);
 					}
 				}
 			}
@@ -751,25 +833,13 @@ public class UbfIO2 extends UbfIO {
 			
 			//	Set node size (height,width)
 			if ( this.getToken("SizeDeclarator").equals(st.sval)  )  {
-				double width = 100;
-				double height = 100;
-				while (st.nextToken() != st.TT_EOL) {
-					if (st.ttype == st.TT_NUMBER) {
-						//by young						
-						width = Math.max(node.getWidth(), st.nval);
-												
-						while (st.nextToken() != st.TT_EOL) {
-							if (st.ttype == st.TT_NUMBER) {
-								
-								//by young
-								height = Math.max(node.getHeight(), st.nval);
-								Debug.println("Setting node size:" + width + "," + height);
-								node.setSize(width,height);
-								
-								break;
-							}
-						}
-						break;
+				if (nextNumber(st)) {
+					//by young
+					double width = Math.max(node.getWidth(), st.nval);
+					if (nextNumber(st)) {
+						//by young
+						double height = Math.max(node.getHeight(), st.nval);
+						node.setSize(width,height);
 					}
 				}
 			}
@@ -777,14 +847,9 @@ public class UbfIO2 extends UbfIO {
 			//by young
 			// determine node color 
 			if ( this.getToken("ColorDeclarator").equals(st.sval)  )  {
-				
-				while (st.nextToken() != st.TT_EOL) {
-					if (st.ttype == st.TT_NUMBER) {
-						Color c = new Color((int)st.nval);
-						node.setColor(c);
-						}
-						break;
-					}
+				if (nextNumber(st)) {
+					node.setColor(new Color((int)st.nval));
+				}
 			}
 			
 			if (st.ttype != st.TT_WORD) {
@@ -794,62 +859,9 @@ public class UbfIO2 extends UbfIO {
 			
 			// determine the order of possible values
 			if ( this.getToken("PossibleValuesOrder").equals(st.sval)  )  {
-				while (st.nextToken() != st.TT_EOL) {
-					if (st.ttype == st.TT_WORD || st.ttype == st.TT_NUMBER) { // accept numbers as possible values (for future releases)
-						String name = st.sval;
-						// only update resident nodes
-						if (node instanceof ResidentNode) {
-							Debug.println(this.getClass() , "Solving the order of possible values of " + node);
-							
-							ResidentNode resident = (ResidentNode)node;
-							if (!resident.hasPossibleValue(name)) {
-								// we should only add the instances also declared previously in OWL file
-								continue;
-							}
-							
-							try {
-								// solve order of possible values
-								int possibleValueIndex = 0; // this index will be used to order the possible values
-								do { // because the cursor is already at the 1st possible value, we use do-while instead of just while
-									if (st.ttype == st.TT_EOL) {
-										Debug.println(this.getClass() , "End of line found.");
-										break;
-									} else if (st.ttype == st.TT_WORD) {
-										if (this.isToUseOrderOfUBFFile()) {
-											// find the name of the state
-											Debug.println(this.getClass() , "Reordering the possible value: " + st.sval);
-											int oldIndex = resident.getPossibleValueIndex(st.sval);
-											if (oldIndex >= 0 ) {
-												Debug.println(this.getClass() , "Swapping indexes: " + possibleValueIndex + " - " + oldIndex);
-												try {
-													Collections.swap(resident.getPossibleValueLinkList(), possibleValueIndex, oldIndex);
-													possibleValueIndex++; // only update indexes if swap was successful
-												} catch (Exception e) {
-													Debug.println(this.getClass(), "Could not reorder state indexes: " 
-															+ possibleValueIndex
-															+ ", " + oldIndex, e);
-												}
-												try {
-													Debug.println(this.getClass() , "Altered values: " 
-															+ resident.getPossibleValueLinkList().get(possibleValueIndex).getState().getName()
-															+ ", " 
-															+ resident.getPossibleValueLinkList().get(oldIndex).getState().getName());
-												} catch (Throwable t) {
-													// ignore error in debug class
-												}
-											} else {
-												Debug.println(this.getClass() , "State was not found: " + st.sval);
-											}
-										}
-									}
-								} while (st.nextToken() != st.TT_EOF );
-							} catch(Exception ex){
-								ex.printStackTrace(); 
-							}
-						} else {
-							Debug.println(this.getClass(), node + " is not a resident node, thus no order is appliable.");
-						}
-					}
+				List<String> names = readNames(st);
+				if (node instanceof ResidentNode && this.isToUseOrderOfUBFFile()) {
+					orderStates(((ResidentNode)node).getPossibleValueLinkList(), names);
 				}
 			}
 		} // while not EOF

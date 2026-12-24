@@ -411,8 +411,9 @@ public class ResidentNode extends MultiEntityNode
 		getResidentNodeFatherList().remove(node); 
 	}
 	
+	/** Takes this very node off the list of parents, and not an equal one (#3513). */
 	protected void removeInputNodeFatherList(InputNode node){
-		getParentInputNodesList().remove(node); 
+		MFrag.removeThis(getParentInputNodesList(), node);
 	}	
 	
 	/* (non-Javadoc)
