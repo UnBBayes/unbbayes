@@ -18,7 +18,10 @@ import javax.xml.bind.Marshaller;
 import javax.xml.bind.Unmarshaller;
 import javax.xml.transform.sax.SAXSource;
 
+import org.apache.ws.jaxme.impl.JMControllerImpl;
 
+
+import unbbayes.io.xmlbif.PictureConverter;
 import unbbayes.io.xmlbif.SecureXMLSource;
 import unbbayes.io.exception.LoadException;
 import unbbayes.io.xmlbif.version5.VariableType;
@@ -59,6 +62,8 @@ public class XMLBIFIO {
 		Unmarshaller unmarshaller = context.createUnmarshaller();
 		
 		unmarshaller.setValidating(true);
+		// pictures (base64) with Java's own decoder: JaxMe's needs a class that Java 9 removed (issue #3119)
+		unmarshaller.setProperty(JMControllerImpl.JAXME_DATATYPE_CONVERTER, new PictureConverter());
 		
 
 			XMLBIF XMLBIF = (XMLBIF) unmarshaller.unmarshal(isource); 
