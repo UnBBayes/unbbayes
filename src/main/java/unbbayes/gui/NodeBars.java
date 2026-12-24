@@ -52,6 +52,8 @@ public class NodeBars extends JComponent {
 
 	private static final int ROW = 35;
 	private static final int BAR = 7;
+	/** Room at each side, for the outline that shows the focus. */
+	private static final int SIDE = 5;
 
 	private final transient NodeBeliefs beliefs;
 	private final transient PercentText percent;
@@ -202,7 +204,7 @@ public class NodeBars extends JComponent {
 		}
 		int state = states().get(row);
 		FontMetrics metrics = getFontMetrics(PartButton.font(Font.BOLD, 13));
-		return metrics.stringWidth(textOf(state)) + UIScale.scale(12) > getWidth() ? textOf(state) : null;
+		return metrics.stringWidth(textOf(state)) + UIScale.scale(12 + 2 * SIDE) > getWidth() ? textOf(state) : null;
 	}
 
 	@Override
@@ -217,6 +219,8 @@ public class NodeBars extends JComponent {
 		Graphics2D g = (Graphics2D) g0.create();
 		g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
 		CanvasPalette palette = CanvasPalette.current();
+		int side = UIScale.scale(SIDE), wide = getWidth() - 2 * side;
+		g.translate(side, 0);
 		List<Integer> states = states();
 		int mostLikely = node == null ? -1 : beliefs.getMostLikely(node);
 		for (int row = 0; row < states.size(); row++) {
@@ -229,17 +233,17 @@ public class NodeBars extends JComponent {
 			FontMetrics metrics = g.getFontMetrics();
 			int base = bounds.y + UIScale.scale(3) + metrics.getAscent();
 			String number = percent.format(beliefs.getBelief(node, state));
-			int left = getWidth() - metrics.stringWidth(number);
+			int left = wide - metrics.stringWidth(number);
 			FlatUIUtils.drawString(this, g, number, left, base);
 			FlatUIUtils.drawString(this, g, NodeStyle.fit(metrics, node.getStateAt(state), left - UIScale.scale(12)), 0, base);
 			int height = UIScale.scale(BAR), top = bounds.y + bounds.height - UIScale.scale(6) - height;
-			BeliefCard.paintBar(g, palette, 0, top, getWidth(), height, beliefs.getBelief(node, state),
+			BeliefCard.paintBar(g, palette, 0, top, wide, height, beliefs.getBelief(node, state),
 					BeliefCard.barColor(palette, observed, state == mostLikely));
 			double before = beliefs.getBeliefBefore(node, state);
 			if (!Double.isNaN(before)) {
 				g.setColor(palette.text());
 				int thick = UIScale.scale(2);
-				g.fillRect((int) Math.round(before * (getWidth() - thick)), top - UIScale.scale(3), thick, height + UIScale.scale(6));
+				g.fillRect((int) Math.round(before * (wide - thick)), top - UIScale.scale(3), thick, height + UIScale.scale(6));
 			}
 		}
 		g.dispose();

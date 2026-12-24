@@ -1,5 +1,6 @@
 package unbbayes.draw;
 
+import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.Font;
@@ -7,6 +8,7 @@ import java.awt.FontMetrics;
 import java.awt.Graphics2D;
 import java.awt.Rectangle;
 import java.awt.Shape;
+import java.awt.Stroke;
 import java.awt.geom.RoundRectangle2D;
 import java.awt.image.BufferedImage;
 import java.util.List;
@@ -34,6 +36,7 @@ public final class BeliefCard {
 	private static final int LONGEST = 220;
 	private static final int CHECK = 12;
 	private static final int NARROWEST = 150;
+	private static final int FOCUS_WIDTH = 2, FOCUS_DISTANCE = 3;
 
 	private final NodeBeliefs beliefs;
 	private final PercentText percent;
@@ -52,20 +55,28 @@ public final class BeliefCard {
 		}
 	}
 
-	/** @return the size of the node's card, with room for its longest name and for any percentage */
+	/** @return the size of the node's card, with room for its longest name and for any percentage. Only its height can change with the beliefs */
 	public Dimension getSize(Node node) {
+		return getSize(node, beliefs.getStates(node).size());
+	}
+
+	/** @return the size with every state that the card can ever show, for the room that the card needs */
+	public Dimension getLargestSize(Node node) {
+		return getSize(node, Math.max(node.getStatesSize(), beliefs.getStates(node).size()));
+	}
+
+	private Dimension getSize(Node node, int rowsShown) {
 		FontMetrics title = metrics(NodeStyle.titleFont());
 		FontMetrics state = metrics(NodeStyle.stateFont().deriveFont(Font.BOLD)); // the observed one is bold
 		int names = 0;
-		List<Integer> states = beliefs.getStates(node);
-		for (int each : states) {
+		for (int each = 0; each < node.getStatesSize(); each++) { // also one that is hidden now
 			names = Math.max(names, state.stringWidth(node.getStateAt(each)));
 		}
 		int rows = Math.min(names, LONGEST) + GAP + numberWidth(state) + GAP + BAR_WIDTH;
 		// the check has its place from the start, so that an observation doesn't move the card
 		int head = (int) NodeStyle.BADGE_SIZE + 7 + Math.min(title.stringWidth(beliefs.getName(node)), LONGEST) + 6 + CHECK;
 		int width = Math.max(NARROWEST, 2 * PAD + Math.max(rows, head) + 2);
-		return new Dimension(width, NodeStyle.HEADER_HEIGHT + states.size() * NodeStyle.STATE_ROW_HEIGHT
+		return new Dimension(width, NodeStyle.HEADER_HEIGHT + rowsShown * NodeStyle.STATE_ROW_HEIGHT
 				+ NodeStyle.CARD_BOTTOM_PADDING);
 	}
 
@@ -112,6 +123,25 @@ public final class BeliefCard {
 					state == mostLikely, state == hoveredState);
 			top += NodeStyle.STATE_ROW_HEIGHT;
 		}
+	}
+
+	/**
+	 * Paints the outlines of the keyboard's focus over a card that {@link #paint} has painted. The one around the card is 3 px outside it.
+	 *
+	 * @param state the state that has the focus too, with an outline of its own; -1 for none
+	 */
+	public void paintFocus(Graphics2D g, Node node, Rectangle card, int state) {
+		Stroke before = g.getStroke();
+		g.setColor(CanvasPalette.current().text());
+		g.setStroke(new BasicStroke(FOCUS_WIDTH));
+		double out = FOCUS_DISTANCE + FOCUS_WIDTH / 2.0, arc = 2 * (NodeStyle.CARD_RADIUS + out);
+		g.draw(new RoundRectangle2D.Double(card.x - out, card.y - out, card.width - 1 + 2 * out, card.height - 1 + 2 * out, arc, arc));
+		int row = beliefs.getStates(node).indexOf(state);
+		if (row >= 0) {
+			g.draw(new RoundRectangle2D.Double(card.x + 4, card.y + NodeStyle.HEADER_HEIGHT + row * NodeStyle.STATE_ROW_HEIGHT + 1,
+					card.width - 9, NodeStyle.STATE_ROW_HEIGHT - 2, 6, 6));
+		}
+		g.setStroke(before);
 	}
 
 	private void paintState(Graphics2D g, CanvasPalette palette, Node node, int state, Rectangle row, boolean mostLikely,

@@ -8,13 +8,18 @@ import java.awt.Point;
 import java.awt.Rectangle;
 import java.awt.RenderingHints;
 import java.awt.event.ActionEvent;
+import java.awt.event.FocusEvent;
+import java.awt.event.FocusListener;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseEvent;
+import java.awt.geom.Line2D;
 import java.awt.geom.Point2D;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Function;
 
 import javax.swing.AbstractAction;
@@ -63,19 +68,37 @@ public class BeliefCanvas extends UCanvas {
 	private transient List<Node> nodes = Collections.emptyList();
 	private transient Function<Node, ? extends Collection<? extends INode>> parents = node -> Collections.<Node>emptyList();
 	private transient BeliefLayout layout;
+	/** How high each card is now. The layout has room for the most that it can be. */
+	private transient Map<Node, Integer> heights = new IdentityHashMap<Node, Integer>();
 	private transient Observer observer;
 	private transient Node selected;
 	private transient Node pressed;
 	private int pressedState = -1;
 	private transient Node hovered;
 	private int hoveredState = -1;
+	/** Whether the focus is here and came from the keyboard, or was used by it since. Only then does the selected card show it. */
+	private boolean focusShown;
+	private boolean clicking;
 
 	/** @param percent writes the numbers */
 	public BeliefCanvas(NodeBeliefs beliefs, PercentText percent) {
 		this.beliefs = beliefs;
 		card = new BeliefCard(beliefs, percent);
-		layout = new BeliefLayout(nodes, parents, card::getSize);
+		layout = new BeliefLayout(nodes, parents, card::getLargestSize);
 		setToolTipText(""); // registers it for tooltips; the text is decided when one is asked for
+		addFocusListener(new FocusListener() {
+			@Override
+			public void focusGained(FocusEvent e) {
+				focusShown = !clicking;
+				repaint();
+			}
+
+			@Override
+			public void focusLost(FocusEvent e) {
+				focusShown = false;
+				repaint();
+			}
+		});
 		int[] keys = {KeyEvent.VK_LEFT, KeyEvent.VK_RIGHT, KeyEvent.VK_UP, KeyEvent.VK_DOWN};
 		int[][] ways = {{-1, 0}, {1, 0}, {0, -1}, {0, 1}};
 		for (int i = 0; i < keys.length; i++) {
@@ -86,6 +109,8 @@ public class BeliefCanvas extends UCanvas {
 
 				@Override
 				public void actionPerformed(ActionEvent e) {
+					focusShown = true;
+					repaint();
 					Node next = nodeTowards(way[0], way[1]);
 					if (next != null) {
 						select(next);
@@ -112,19 +137,25 @@ public class BeliefCanvas extends UCanvas {
 		arrange();
 	}
 
-	/** The numbers or the observations have changed. A card can also have other states now. */
+	/**
+	 * The numbers or the observations have changed. A card can also have more or fewer states now, but every card keeps its place, so that a second
+	 * click finds the state of the first.
+	 */
 	public void beliefsChanged() {
-		for (Node node : nodes) {
-			if (!card.getSize(node).equals(layout.boxes.get(node).getSize())) {
-				arrange();
-				return;
-			}
-		}
+		measure();
 		repaint();
 	}
 
+	private void measure() {
+		heights = new IdentityHashMap<Node, Integer>();
+		for (Node node : nodes) {
+			heights.put(node, card.getSize(node).height);
+		}
+	}
+
 	private void arrange() {
-		layout = new BeliefLayout(nodes, parents, card::getSize);
+		layout = new BeliefLayout(nodes, parents, card::getLargestSize);
+		measure();
 		setModelPreferredSize(layout.size);
 		revalidate();
 		repaint();
@@ -215,7 +246,7 @@ public class BeliefCanvas extends UCanvas {
 			return null;
 		}
 		Point shift = shift();
-		return new Rectangle(box.x + shift.x, box.y + shift.y, box.width, box.height);
+		return new Rectangle(box.x + shift.x, box.y + shift.y, box.width, heights.get(node));
 	}
 
 	@Override
@@ -240,6 +271,9 @@ public class BeliefCanvas extends UCanvas {
 
 	@Override
 	public void mousePressed(MouseEvent e) { // in the canvas's own coordinates, whatever the zoom
+		clicking = true; // until the button is let go, because the focus comes later
+		focusShown = false;
+		repaint();
 		requestFocusInWindow();
 		pressed = null;
 		if (!SwingUtilities.isLeftMouseButton(e) || e.getClickCount() > 1) {
@@ -256,6 +290,7 @@ public class BeliefCanvas extends UCanvas {
 	/** Not at the click event, which Swing leaves out when the pointer moved a little. */
 	@Override
 	public void mouseReleased(MouseEvent e) {
+		clicking = false;
 		Node node = pressed;
 		pressed = null;
 		if (node != null && pressedState >= 0 && boxOf(node).contains(e.getPoint()) && stateAt(node, e.getPoint()) == pressedState) {
@@ -353,14 +388,22 @@ public class BeliefCanvas extends UCanvas {
 						g.setColor(marked ? palette.accent() : palette.arc());
 						g.setStroke(NodeStyle.ARC_STROKE);
 						g.draw(arc.path);
+						Rectangle from = layout.boxes.get(arc.parent);
+						if (heights.get(arc.parent) < from.height) { // the path begins below the room of the card
+							g.draw(new Line2D.Double(from.getCenterX(), from.y + heights.get(arc.parent) - 1, from.getCenterX(), from.getMaxY()));
+						}
 						g.fill(NodeStyle.arrowHead(arc.tipX, arc.tipY - 20, arc.tipX, arc.tipY, NodeStyle.ARC_STROKE.getLineWidth()));
 					}
 				}
 			}
 			for (Node node : nodes) {
-				Rectangle box = layout.boxes.get(node);
+				Rectangle box = new Rectangle(layout.boxes.get(node));
+				box.height = heights.get(node);
 				if (g.hitClip(box.x - 8, box.y - 8, box.width + 16, box.height + 16)) { // a large network has many outside
 					card.paint(g, node, box, node == selected, node == hovered ? hoveredState : -1);
+					if (focusShown && node == selected) {
+						card.paintFocus(g, node, box, -1); // its states have the focus in NodeBars
+					}
 				}
 			}
 		} finally {

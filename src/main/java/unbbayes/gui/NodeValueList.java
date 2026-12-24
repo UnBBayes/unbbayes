@@ -10,6 +10,8 @@ import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.Rectangle;
 import java.awt.RenderingHints;
+import java.awt.event.FocusEvent;
+import java.awt.event.FocusListener;
 import java.awt.event.MouseEvent;
 import java.text.MessageFormat;
 import java.util.ArrayList;
@@ -22,6 +24,7 @@ import java.util.function.Consumer;
 
 import javax.swing.BorderFactory;
 import javax.swing.BoxLayout;
+import javax.swing.Icon;
 import javax.swing.JButton;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
@@ -51,23 +54,33 @@ public class NodeValueList extends JPanel {
 
 	private static final long serialVersionUID = 1L;
 
+	/** How a row shows that its node is observed. */
+	public enum Mark {
+		/** It doesn't. */
+		NONE,
+		/** With the green check before the name, in a list of the evidence. */
+		CHECK,
+		/** With a small ✓ after the value, in a list that also has other nodes. */
+		TICK
+	}
+
 	/** One node of the list. */
 	public static final class Row {
 		private final Node node;
 		private final String name, value, hint;
-		private final boolean observed, removable;
+		private final Mark mark;
+		private final boolean removable;
 
 		/**
 		 * @param hint      its tooltip; null for the name and the value when they are cut
-		 * @param observed  whether it has the green check mark
 		 * @param removable whether it has a ✕
 		 */
-		public Row(Node node, String name, String value, String hint, boolean observed, boolean removable) {
+		public Row(Node node, String name, String value, String hint, Mark mark, boolean removable) {
 			this.node = node;
 			this.name = name;
 			this.value = value;
 			this.hint = hint;
-			this.observed = observed;
+			this.mark = mark;
 			this.removable = removable;
 		}
 	}
@@ -77,21 +90,30 @@ public class NodeValueList extends JPanel {
 		private final String title;
 		private final int first;
 		private final List<Row> rows;
+		private final String action;
+		private final transient Runnable run;
 
 		/**
 		 * @param title null for none
 		 * @param first how many rows show before the user asks for all of them
 		 */
 		public Group(String title, int first, List<Row> rows) {
+			this(title, first, rows, null, null);
+		}
+
+		/** @param action the words of a link beside the title, for something that is done to the whole group; @param run does it */
+		public Group(String title, int first, List<Row> rows, String action, Runnable run) {
 			this.title = title;
 			this.first = first;
 			this.rows = new ArrayList<Row>(rows);
+			this.action = action;
+			this.run = run;
 		}
 	}
 
 	private static final int ROW_HEIGHT = 25;
 
-	private final String all, takeBack;
+	private final String all, takeBack, observedWord;
 	private List<Group> groups = Collections.emptyList();
 	/** The titles of the groups that show all their rows. */
 	private final Set<String> open = new HashSet<String>();
@@ -108,6 +130,7 @@ public class NodeValueList extends JPanel {
 	NodeValueList(ResourceBundle resource) {
 		all = resource.getString("nodeValuesAll");
 		takeBack = resource.getString("nodeValuesTakeBack");
+		observedWord = resource.getString("nodeObserved");
 		setLayout(new BoxLayout(this, BoxLayout.Y_AXIS));
 		setOpaque(false);
 	}
@@ -137,7 +160,17 @@ public class NodeValueList extends JPanel {
 				title.setFont(PartButton.font(Font.PLAIN, 12));
 				title.setForeground(CanvasPalette.current().mutedText());
 				title.setBorder(BorderFactory.createEmptyBorder(UIScale.scale(getComponentCount() == 0 ? 0 : 8), 0, UIScale.scale(2), 0));
-				addLine(title);
+				if (group.action == null) {
+					addLine(title);
+				} else {
+					JButton link = link(group.action);
+					link.setName("nodeValuesAction");
+					link.addActionListener(e -> group.run.run());
+					JPanel head = new Line();
+					head.add(title, BorderLayout.CENTER);
+					head.add(link, BorderLayout.EAST);
+					addLine(head);
+				}
 			}
 			// one more row takes no more room than the link
 			boolean whole = open.contains(String.valueOf(group.title)) || group.rows.size() <= group.first + 1;
@@ -145,11 +178,8 @@ public class NodeValueList extends JPanel {
 				addRow(row);
 			}
 			if (!whole) {
-				JButton link = new JButton(MessageFormat.format(all, String.valueOf(group.rows.size())));
+				JButton link = link(MessageFormat.format(all, String.valueOf(group.rows.size())));
 				link.setName("nodeValuesAll");
-				link.putClientProperty("JButton.buttonType", "borderless");
-				link.putClientProperty("FlatLaf.style", "foreground:$Component.linkColor;margin:1,0,1,0");
-				link.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
 				link.addActionListener(e -> {
 					open.add(String.valueOf(group.title));
 					fill();
@@ -161,21 +191,37 @@ public class NodeValueList extends JPanel {
 		repaint();
 	}
 
+	private static JButton link(String words) {
+		JButton link = new JButton(words);
+		link.putClientProperty("JButton.buttonType", "borderless");
+		link.putClientProperty("FlatLaf.style", "foreground:$Component.linkColor;margin:1,0,1,0");
+		link.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+		return link;
+	}
+
+	/** Parts beside each other, as high as a row. */
+	private static class Line extends JPanel {
+
+		private static final long serialVersionUID = 1L;
+
+		Line() {
+			super(new BorderLayout(UIScale.scale(4), 0));
+			setOpaque(false);
+		}
+
+		@Override
+		public Dimension getMaximumSize() {
+			return new Dimension(Integer.MAX_VALUE, Math.max(UIScale.scale(ROW_HEIGHT), getPreferredSize().height));
+		}
+	}
+
 	private void addLine(JComponent line) {
 		line.setAlignmentX(LEFT_ALIGNMENT);
 		add(line);
 	}
 
 	private void addRow(Row row) {
-		JPanel line = new JPanel(new BorderLayout(UIScale.scale(4), 0)) {
-			private static final long serialVersionUID = 1L;
-
-			@Override
-			public Dimension getMaximumSize() {
-				return new Dimension(Integer.MAX_VALUE, UIScale.scale(ROW_HEIGHT));
-			}
-		};
-		line.setOpaque(false);
+		JPanel line = new Line();
 		JButton choose = new RowButton(row);
 		choose.setName("nodeValue");
 		choose.addActionListener(e -> chooser.accept(row.node));
@@ -202,14 +248,18 @@ public class NodeValueList extends JPanel {
 	}
 
 	/** The check mark, the name, and the value at the right. */
-	private static class RowButton extends JButton {
+	private class RowButton extends JButton {
 
 		private static final long serialVersionUID = 1L;
 
 		private static final int CHECK = 13;
 		private static final int GAP = 8;
+		/** Room at each side, for the outline that shows the focus. */
+		private static final int SIDE = 5;
+		private final transient Icon tick = new CutText.Tick(CanvasPalette.current().mutedText());
 
 		private final transient Row row;
+		private boolean focused;
 
 		RowButton(Row row) {
 			this.row = row;
@@ -220,8 +270,21 @@ public class NodeValueList extends JPanel {
 			setRolloverEnabled(true);
 			setToolTipText(""); // decided when one is asked for
 			setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-			getAccessibleContext().setAccessibleName(row.value == null ? row.name : row.name + ", " + row.value);
+			getAccessibleContext().setAccessibleName(whole());
 			addChangeListener(e -> repaint());
+			addFocusListener(new FocusListener() {
+				@Override
+				public void focusGained(FocusEvent e) {
+					focused = true;
+					repaint();
+				}
+
+				@Override
+				public void focusLost(FocusEvent e) {
+					focused = false;
+					repaint();
+				}
+			});
 		}
 
 		@Override
@@ -234,20 +297,28 @@ public class NodeValueList extends JPanel {
 			return new Dimension(0, UIScale.scale(ROW_HEIGHT));
 		}
 
+		private String whole() {
+			return (row.value == null ? row.name : row.name + ", " + row.value) + (row.mark == Mark.TICK ? ", " + observedWord : "");
+		}
+
+		/** @return the width of the ✓ after the value, with the space before it */
+		private int tickWidth() {
+			return row.mark == Mark.TICK ? tick.getIconWidth() + UIScale.scale(4) : 0;
+		}
+
 		private int nameLeft() {
-			return UIScale.scale(2) + (row.observed ? UIScale.scale(CHECK + GAP) : 0);
+			return UIScale.scale(SIDE) + (row.mark == Mark.CHECK ? UIScale.scale(CHECK + GAP) : 0);
 		}
 
 		private int nameWidth() {
-			int value = row.value == null ? 0 : getFontMetrics(PartButton.font(Font.PLAIN, 12)).stringWidth(row.value) + UIScale.scale(GAP);
-			return getWidth() - nameLeft() - Math.min(value, getWidth() / 2) - UIScale.scale(2);
+			int value = row.value == null ? 0 : getFontMetrics(PartButton.font(Font.PLAIN, 12)).stringWidth(row.value) + UIScale.scale(GAP) + tickWidth();
+			return getWidth() - nameLeft() - Math.min(value, getWidth() / 2) - UIScale.scale(SIDE);
 		}
 
 		@Override
 		public String getToolTipText(MouseEvent event) {
 			boolean cut = getFontMetrics(PartButton.font(Font.PLAIN, 13)).stringWidth(row.name) > nameWidth();
-			String whole = row.value == null ? row.name : row.name + ", " + row.value;
-			return row.hint == null ? cut ? whole : null : cut ? whole + ". " + row.hint : row.hint;
+			return row.hint == null ? cut || row.mark == Mark.TICK ? whole() : null : cut ? whole() + ". " + row.hint : row.hint;
 		}
 
 		@Override
@@ -266,17 +337,20 @@ public class NodeValueList extends JPanel {
 				g.setColor(palette.selectionFill());
 				g.fillRoundRect(0, 0, getWidth(), getHeight(), UIScale.scale(12), UIScale.scale(12));
 			}
-			if (row.observed) {
+			if (row.mark == Mark.CHECK) {
 				int size = UIScale.scale(CHECK);
-				NodeStyle.paintCheck(g, UIScale.scale(2), (getHeight() - size) / 2.0, size, palette.observed(), palette.nodeFill());
+				NodeStyle.paintCheck(g, UIScale.scale(SIDE), (getHeight() - size) / 2.0, size, palette.observed(), palette.nodeFill());
 			}
 			write(g, row.name, PartButton.font(Font.PLAIN, 13), palette.text(), nameLeft(), nameWidth(), false);
 			if (row.value != null) {
-				int room = getWidth() - nameLeft() - nameWidth() - UIScale.scale(GAP);
-				write(g, row.value, PartButton.font(Font.PLAIN, 12), palette.mutedText(), getWidth() - UIScale.scale(2) - room, room, true);
+				int room = getWidth() - nameLeft() - nameWidth() - UIScale.scale(GAP) - tickWidth();
+				write(g, row.value, PartButton.font(Font.PLAIN, 12), palette.mutedText(), getWidth() - UIScale.scale(SIDE) - tickWidth() - room, room, true);
+			}
+			if (row.mark == Mark.TICK) {
+				tick.paintIcon(this, g, getWidth() - UIScale.scale(SIDE) - tick.getIconWidth(), (getHeight() - tick.getIconHeight()) / 2);
 			}
 			g.dispose();
-			if (isFocusOwner()) {
+			if (focused) {
 				PartRow.paintOutline(g0, new Rectangle(getSize()), -UIScale.scale(1f));
 			}
 		}
@@ -285,7 +359,7 @@ public class NodeValueList extends JPanel {
 			g.setFont(font);
 			g.setColor(color);
 			FontMetrics metrics = g.getFontMetrics();
-			String shown = NodeStyle.fit(metrics, text, width);
+			String shown = toTheRight ? NodeStyle.fit(metrics, text, width) : CutText.inTheMiddle(metrics, text, width);
 			FlatUIUtils.drawString(this, g, shown, toTheRight ? left + width - metrics.stringWidth(shown) : left,
 					(getHeight() - metrics.getHeight()) / 2 + metrics.getAscent());
 		}

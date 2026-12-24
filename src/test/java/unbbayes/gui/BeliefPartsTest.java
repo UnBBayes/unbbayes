@@ -7,13 +7,19 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
+import java.awt.Canvas;
 import java.awt.Color;
 import java.awt.Component;
 import java.awt.Container;
 import java.awt.Dimension;
+import java.awt.Font;
+import java.awt.FontMetrics;
 import java.awt.Graphics2D;
 import java.awt.Point;
 import java.awt.Rectangle;
+import java.awt.RenderingHints;
+import java.awt.event.FocusEvent;
+import java.awt.event.FocusListener;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseEvent;
 import java.awt.geom.PathIterator;
@@ -29,11 +35,15 @@ import java.util.Map;
 import java.util.ResourceBundle;
 
 import javax.swing.AbstractButton;
+import javax.swing.ImageIcon;
 import javax.swing.JComponent;
+import javax.swing.JLabel;
+import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JViewport;
 import javax.swing.KeyStroke;
 import javax.swing.LookAndFeel;
+import javax.swing.SwingConstants;
 import javax.swing.UIManager;
 
 import org.junit.After;
@@ -70,6 +80,12 @@ public class BeliefPartsTest {
 		final Map<Node, Integer> observed = new IdentityHashMap<Node, Integer>();
 		final Map<Node, Integer> hidden = new IdentityHashMap<Node, Integer>();
 		Node readOnly, warned;
+		double before = Double.NaN;
+
+		@Override
+		public double getBeliefBefore(Node node, int state) {
+			return state == 0 ? before : 1 - before;
+		}
 
 		@Override
 		public String getName(Node node) {
@@ -312,6 +328,59 @@ public class BeliefPartsTest {
 		assertEquals("[S=" + net.getNode("S").getStateAt(1) + "]", clicked.toString());
 	}
 
+	/** A card outside the canvas, such as in a shape of today's window, needs nothing but the painter (#2989). */
+	@Test
+	public void theCardWorksWithoutTheCanvas() {
+		Node node = net.getNode("A");
+		BeliefCard card = new BeliefCard(shown, new PercentText(1, Locale.ENGLISH));
+		Rectangle place = new Rectangle(new Point(30, 40), card.getSize(node));
+		assertEquals(-1, card.getStateAt(node, place, 40, 45));
+		assertEquals(0, card.getStateAt(node, place, 40, 40 + NodeStyle.HEADER_HEIGHT + 3));
+		assertEquals(1, card.getStateAt(node, place, 40, 40 + NodeStyle.HEADER_HEIGHT + NodeStyle.STATE_ROW_HEIGHT + 3));
+		BufferedImage image = new BufferedImage(300, 200, BufferedImage.TYPE_INT_RGB);
+		Graphics2D g = image.createGraphics();
+		card.paint(g, node, place, false, -1);
+		int outside = image.getRGB(place.x - 4, place.y + place.height / 2);
+		card.paintFocus(g, node, place, 1);
+		g.dispose();
+		assertEquals("the outline is 3 px outside", CanvasPalette.current().text().getRGB(), image.getRGB(place.x - 4, place.y + place.height / 2));
+		assertTrue(outside != image.getRGB(place.x - 4, place.y + place.height / 2));
+	}
+
+	/** The outline of the focus is for the keyboard. With the mouse, the pointer says where one is. */
+	@Test
+	public void theSelectedCardShowsTheKeyboardsFocus() {
+		canvas.setSelectedNode(net.getNode("L"));
+		Rectangle box = canvas.boxOf(net.getNode("L"));
+		Point edge = new Point(box.x - 4, box.y + box.height / 2);
+		int text = CanvasPalette.current().text().getRGB();
+		assertTrue(paint(canvas).getRGB(edge.x, edge.y) != text);
+		gainFocus(canvas);
+		assertEquals(text, paint(canvas).getRGB(edge.x, edge.y));
+		click(canvas, box.x + 10, box.y + 5, 1);
+		assertTrue(paint(canvas).getRGB(edge.x, edge.y) != text);
+	}
+
+	/** A second click takes an observation back, so the card has to be where it was, also when it or another one has fewer states now. */
+	@Test
+	public void theCardsStayInPlaceWhenAStateIsHidden() {
+		Map<Node, Point> before = new IdentityHashMap<Node, Point>();
+		for (Node node : net.getNodes()) {
+			before.put(node, canvas.boxOf(node).getLocation());
+		}
+		int high = canvas.boxOf(net.getNode("A")).height;
+		Dimension size = canvas.getPreferredSize();
+		shown.hidden.put(net.getNode("A"), 0);
+		canvas.beliefsChanged();
+		assertEquals(high - NodeStyle.STATE_ROW_HEIGHT, canvas.boxOf(net.getNode("A")).height);
+		for (Node node : net.getNodes()) {
+			assertEquals(before.get(node), canvas.boxOf(node).getLocation());
+		}
+		canvas.setNodes(net.getNodes(), Node::getParentNodes);
+		assertEquals("the room is there from the start", size, canvas.getPreferredSize());
+		assertEquals(before.get(net.getNode("X")), canvas.boxOf(net.getNode("X")).getLocation());
+	}
+
 	@Test
 	public void aNodeThatCanOnlyBeReadIsSelectedInstead() {
 		shown.readOnly = net.getNode("S");
@@ -471,7 +540,7 @@ public class BeliefPartsTest {
 	}
 
 	private NodeValueList.Row row(String name, boolean removable) {
-		return new NodeValueList.Row(net.getNode(name), net.getNode(name).getDescription(), "yes", null, true, removable);
+		return new NodeValueList.Row(net.getNode(name), net.getNode(name).getDescription(), "yes", null, NodeValueList.Mark.CHECK, removable);
 	}
 
 	private static List<AbstractButton> buttons(Container in, String name) {
@@ -510,27 +579,162 @@ public class BeliefPartsTest {
 		assertEquals("it stays open", 5, buttons(list, "nodeValue").size());
 	}
 
+	/** <i>Clear what I added</i> stands beside the title of its group. */
+	@Test
+	public void aGroupCanHaveALinkBesideItsTitle() {
+		NodeValueList list = new NodeValueList(words(true));
+		int[] ran = {0};
+		list.setGroups(Arrays.asList(new NodeValueList.Group("Added here", 5, Arrays.asList(row("A", true)), "Clear", () -> ran[0]++),
+				new NodeValueList.Group("From the file", 5, Arrays.asList(row("S", false)))));
+		list.setSize(250, 200);
+		layOut(list);
+		assertEquals(1, buttons(list, "nodeValuesAction").size());
+		assertEquals("before the first row", list.getComponent(0), buttons(list, "nodeValuesAction").get(0).getParent());
+		buttons(list, "nodeValuesAction").get(0).doClick(0);
+		assertEquals(1, ran[0]);
+	}
+
+	@Test
+	public void anObservedNodeAmongOthersSaysSo() {
+		NodeValueList list = new NodeValueList(words(true));
+		list.setGroups(Arrays.asList(new NodeValueList.Group(null, 5, Arrays.asList(
+				new NodeValueList.Row(net.getNode("A"), "Asia", "yes", null, NodeValueList.Mark.TICK, false),
+				new NodeValueList.Row(net.getNode("S"), "Smoker", "yes 50.0%", null, NodeValueList.Mark.NONE, false)))));
+		assertEquals("Asia, yes, observed", buttons(list, "nodeValue").get(0).getAccessibleContext().getAccessibleName());
+		assertEquals("Asia, yes, observed", buttons(list, "nodeValue").get(0).getToolTipText(null));
+		assertEquals("Smoker, yes 50.0%", buttons(list, "nodeValue").get(1).getAccessibleContext().getAccessibleName());
+	}
+
+	@Test
+	public void aLongNameKeepsWhatIsInItsBrackets() {
+		FontMetrics metrics = new Canvas().getFontMetrics(new Font(Font.SANS_SERIF, Font.PLAIN, 13));
+		String name = "DistFromOwn(ST1, T0)";
+		assertEquals(name, CutText.inTheMiddle(metrics, name, metrics.stringWidth(name)));
+		int room = metrics.stringWidth("DistFr\u2026(ST1, T0)");
+		String cut = CutText.inTheMiddle(metrics, name, room);
+		assertTrue(cut, cut.startsWith("Dist") && cut.endsWith("\u2026(ST1, T0)"));
+		for (String each : new String[] {name, "A long name without brackets", "f(a, very, long, list, of, arguments)"}) {
+			for (int width = 20; width < 200; width += 10) {
+				assertTrue(each + " in " + width, metrics.stringWidth(CutText.inTheMiddle(metrics, each, width)) <= width);
+			}
+		}
+	}
+
 	/** The pictures for the review: -Dunbbayes.test.shots=folder writes them. */
 	@Test
 	public void thePartsPaintInBothThemes() throws Exception {
+		Node s = net.getNode("S"), l = net.getNode("L"), a = net.getNode("A");
 		for (String theme : new String[] {"light", "dark"}) {
 			UIManager.setLookAndFeel("light".equals(theme) ? new FlatLightLaf() : new FlatDarkLaf());
-			shown.observed.put(net.getNode("S"), 0);
+			shown = new Shown();
+			shown.observed.put(s, 0);
 			canvas = canvas();
-			canvas.setSelectedNode(net.getNode("L"));
+			canvas.setSelectedNode(l);
 			write(paint(canvas), "canvas-" + theme);
+
+			JPanel sheet = new JPanel(null);
+			sheet.setBackground(CanvasPalette.current().nodeFill());
+			sheet.setSize(1130, 700);
+			shown = new Shown();
+			put(sheet, "Card", card(a, false, -1), 0, 0, 200);
+			put(sheet, "Under the pointer", card(a, false, 0), 220, 0, 200);
+			put(sheet, "Selected", card(a, true, -1), 440, 0, 200);
+			shown.observed.put(a, 0);
+			put(sheet, "Observed", card(a, false, -1), 660, 0, 200);
+			shown.observed.clear();
+			shown.warned = a;
+			put(sheet, "A state in the warning colour", card(a, false, -1), 880, 0, 200);
+			shown.warned = null;
+			shown.hidden.put(a, 0);
+			put(sheet, "A state that is hidden", card(a, false, -1), 0, 125, 200);
+			shown.hidden.clear();
+			put(sheet, "The keyboard's focus on the card", focusedCard(a, -1), 220, 125, 200);
+			put(sheet, "And on a state", focusedCard(a, 1), 440, 125, 200);
+			put(sheet, "Zoom", new ZoomBox(canvas, words(false)), 660, 125, 200);
+
+			put(sheet, "Bars", bars(), 0, 260, 200);
+			NodeBars focused = bars();
+			gainFocus(focused);
+			put(sheet, "With the keyboard's focus", focused, 220, 260, 200);
+			shown.before = 0.35;
+			put(sheet, "With the mark: before", bars(), 440, 260, 200);
+			shown.before = Double.NaN;
+			shown.observed.put(s, 0);
+			put(sheet, "Observed", bars(), 660, 260, 200);
+			shown.readOnly = s;
+			put(sheet, "Observed, only to be read", bars(), 880, 260, 200);
+
 			NodeValueList list = new NodeValueList(words(true));
-			list.setGroups(Arrays.asList(new NodeValueList.Group("Added here", 5, Arrays.asList(row("A", true), row("E", true))),
+			list.setGroups(Arrays.asList(
+					new NodeValueList.Group("Added here", 5, Arrays.asList(row("A", true), row("E", true)), "Clear what I added", () -> { }),
 					new NodeValueList.Group("From the file", 2, Arrays.asList(row("S", false), row("L", false), row("T", false), row("B", false)))));
-			javax.swing.JPanel panel = new javax.swing.JPanel(new java.awt.BorderLayout(20, 20));
-			panel.setBorder(javax.swing.BorderFactory.createEmptyBorder(14, 14, 14, 14));
-			panel.add(list, java.awt.BorderLayout.WEST);
-			panel.add(bars(), java.awt.BorderLayout.CENTER);
-			panel.add(new ZoomBox(canvas, words(false)), java.awt.BorderLayout.SOUTH);
-			list.setPreferredSize(new Dimension(250, 260));
-			panel.setSize(560, 340);
-			write(paint(panel), "parts-" + theme);
+			buttons(list, "nodeValue").get(1).getModel().setRollover(true);
+			gainFocus(buttons(list, "nodeValue").get(2));
+			put(sheet, "Values: pointer on the 2nd, focus on the 3rd", list, 0, 400, 260);
+			NodeValueList mixed = new NodeValueList(words(true));
+			mixed.setGroups(Arrays.asList(new NodeValueList.Group(null, 5, Arrays.asList(
+					new NodeValueList.Row(a, "HarmPotential(ST1, T0)", "false 95.0%", null, NodeValueList.Mark.NONE, false),
+					new NodeValueList.Row(s, "HarmPotential(ST2, T0)", "true", null, NodeValueList.Mark.TICK, false),
+					new NodeValueList.Row(l, "DistanceFromOwnStarship(ST3, T0)", "Phaser2Range", null, NodeValueList.Mark.TICK, false)))));
+			put(sheet, "Values of any nodes", mixed, 300, 400, 260);
+			NodeListPanel nodes = new NodeListPanel(words(true));
+			nodes.setKindShown(false);
+			nodes.setObserved(node -> node == s);
+			nodes.setTexts(node -> "DistanceFromOwn(" + node.getName() + ", T0)", node -> node == s ? "TorpedoRange" : "Phaser2Range 70.2%");
+			nodes.setNodes(net.getNodes());
+			nodes.setSelectedNode(l);
+			put(sheet, "Nodes with their beliefs", nodes, 600, 400, 260);
+			write(paint(sheet), "parts-" + theme);
 		}
+	}
+
+	private JComponent card(Node node, boolean selected, int hovered) {
+		BeliefCard card = new BeliefCard(shown, new PercentText(1, Locale.ENGLISH));
+		Dimension size = card.getSize(node);
+		BufferedImage image = new BufferedImage(size.width + 16, size.height + 16, BufferedImage.TYPE_INT_ARGB);
+		Graphics2D g = image.createGraphics(); // now, because what is shown changes for the next one
+		g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+		card.paint(g, node, new Rectangle(8, 8, size.width, size.height), selected, hovered);
+		g.dispose();
+		return new JLabel(new ImageIcon(image), SwingConstants.LEFT);
+	}
+
+	private JComponent focusedCard(Node node, int state) {
+		JLabel label = (JLabel) card(node, true, -1);
+		Graphics2D g = ((BufferedImage) ((ImageIcon) label.getIcon()).getImage()).createGraphics();
+		g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+		BeliefCard card = new BeliefCard(shown, new PercentText(1, Locale.ENGLISH));
+		card.paintFocus(g, node, new Rectangle(new Point(8, 8), card.getSize(node)), state);
+		g.dispose();
+		return label;
+	}
+
+	private void gainFocus(JComponent c) {
+		for (FocusListener listener : c.getFocusListeners()) {
+			listener.focusGained(new FocusEvent(c, FocusEvent.FOCUS_GAINED));
+		}
+	}
+
+	/** Puts a picture of a part, as it is now, under its caption. */
+	private void put(JPanel sheet, String caption, JComponent part, int x, int y, int width) {
+		JLabel title = new JLabel(caption);
+		title.setBounds(x + 16, y + 12, width + 60, 18);
+		sheet.add(title);
+		part.setSize(width, part instanceof NodeListPanel ? 270 : part.getPreferredSize().height);
+		JLabel picture = new JLabel(new ImageIcon(paint(part, CanvasPalette.current().nodeFill())));
+		picture.setBounds(x + 16, y + 36, part.getWidth(), part.getHeight());
+		sheet.add(picture);
+	}
+
+	private static BufferedImage paint(Component c, Color behind) {
+		layOut(c);
+		BufferedImage image = new BufferedImage(c.getWidth(), c.getHeight(), BufferedImage.TYPE_INT_RGB);
+		Graphics2D g = image.createGraphics();
+		g.setColor(behind);
+		g.fillRect(0, 0, c.getWidth(), c.getHeight());
+		c.printAll(g);
+		g.dispose();
+		return image;
 	}
 
 	private static void write(BufferedImage image, String name) throws Exception {

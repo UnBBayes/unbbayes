@@ -790,6 +790,7 @@ public class GuiResources extends ListResourceBundle {
 		{"nodeListEmpty", "No nodes yet."},
 		{"nodeListNoMatch", "No nodes match \"{0}\""},
 		{"nodeValuesAll", "Show all {0}"},
+		{"nodeObserved", "observed"},
 		{"nodeValuesTakeBack", "Take back {0}"},
 		{"zoomBoxIn", "Zoom in"},
 		{"zoomBoxOut", "Zoom out"},

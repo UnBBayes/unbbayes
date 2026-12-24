@@ -23,6 +23,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.ResourceBundle;
 import java.util.function.Function;
+import java.util.function.Predicate;
 
 import javax.accessibility.AccessibleContext;
 import javax.swing.AbstractAction;
@@ -91,6 +92,9 @@ public class NodeListPanel extends JPanel {
 	private Node selected;
 	/** What a row shows instead of the node's own name and short name; null for those. */
 	private transient Function<Node, String> names, values;
+	private transient Predicate<Node> observed = node -> false;
+	private boolean kindShown = true;
+	private final String observedWord;
 	/** While this class changes the rows or the selection itself, which is no choice of the user. */
 	private boolean changing;
 
@@ -106,6 +110,7 @@ public class NodeListPanel extends JPanel {
 		title.setText(resource.getString("nodeListTitle"));
 		noMatch = resource.getString("nodeListNoMatch");
 		empty = resource.getString("nodeListEmpty");
+		observedWord = resource.getString("nodeObserved");
 		String filterName = resource.getString("nodeListFilter");
 		filter.setName("filterNodes"); // the same in every language, for tests and picture scenarios
 		filter.getAccessibleContext().setAccessibleName(filterName);
@@ -218,13 +223,24 @@ public class NodeListPanel extends JPanel {
 	/**
 	 * Shows other texts than the node's own names. Call it again when they change.
 	 *
-	 * @param names  the name of a node, which the filter searches too; null for the node's own
+	 * @param names  the name of a node, which the filter searches too; null for the node's own. One that is too long is cut in the middle
 	 * @param values what stands at the right of the name, such as <i>yes 70.2%</i>; null for the short name
 	 */
 	public void setTexts(Function<Node, String> names, Function<Node, String> values) {
 		this.names = names;
 		this.values = values;
 		showNodes();
+	}
+
+	/** @param observed the nodes with a ✓ after the text at the right. Call {@link #setTexts} after it, and again when they change */
+	public void setObserved(Predicate<Node> observed) {
+		this.observed = observed;
+	}
+
+	/** @param shown whether each row begins with the shape of the node's kind; without it, which suits nodes of one kind, the names have more room */
+	public void setKindShown(boolean shown) {
+		kindShown = shown;
+		list.repaint();
 	}
 
 	/** @return the node that is selected, also while the filter hides it; null if there is none */
@@ -449,7 +465,7 @@ public class NodeListPanel extends JPanel {
 				return null;
 			}
 			getCellRenderer().getListCellRendererComponent(this, node, 0, node == selected, false);
-			return row.isCut(getWidth()) ? row.getAccessibleContext().getAccessibleName() : null;
+			return row.isCut(getWidth()) || observed.test(node) ? row.getAccessibleContext().getAccessibleName() : null;
 		}
 
 		/** A tooltip that shows the name as it is. */
@@ -480,6 +496,7 @@ public class NodeListPanel extends JPanel {
 		private final JLabel shortName = new JLabel();
 		private Font plain, bold;
 		private boolean chosen;
+		private String wholeName = "";
 
 		Row() {
 			super(new BorderLayout());
@@ -488,6 +505,7 @@ public class NodeListPanel extends JPanel {
 				label.putClientProperty("html.disable", true);
 			}
 			shortName.setHorizontalAlignment(SwingConstants.RIGHT);
+			shortName.setHorizontalTextPosition(SwingConstants.LEFT);
 			add(name, BorderLayout.CENTER);
 			add(shortName, BorderLayout.EAST);
 		}
@@ -506,15 +524,18 @@ public class NodeListPanel extends JPanel {
 				boolean isSelected, boolean cellHasFocus) {
 			CanvasPalette palette = CanvasPalette.current();
 			chosen = isSelected;
-			name.setText(nameOf(node));
-			name.setIcon(NodeShape.of(node));
+			wholeName = nameOf(node);
+			name.setText(wholeName);
+			name.setIcon(kindShown ? NodeShape.of(node) : null);
 			name.setFont(isSelected ? bold : plain);
 			name.setForeground(palette.text());
 			String second = values != null ? values.apply(node) : String.valueOf(node.getName());
-			shortName.setText(second.equals(name.getText()) ? "" : second); // once is enough
+			shortName.setText(second.equals(wholeName) ? "" : second); // once is enough
+			boolean marked = observed.test(node);
+			shortName.setIcon(marked ? new CutText.Tick(null) : null);
 			shortName.setForeground(palette.mutedText());
 			getAccessibleContext().setAccessibleName(
-					shortName.getText().isEmpty() ? name.getText() : name.getText() + ", " + second);
+					(shortName.getText().isEmpty() ? wholeName : wholeName + ", " + second) + (marked ? ", " + observedWord : ""));
 			return this;
 		}
 
@@ -525,6 +546,13 @@ public class NodeListPanel extends JPanel {
 			Dimension size = shortName.getPreferredSize();
 			shortName.setPreferredSize(new Dimension(Math.min(size.width, values == null ? getWidth() / 3 : getWidth() / 2), size.height));
 			super.doLayout();
+			if (names != null) { // the label itself cuts a text at its end
+				name.setText(CutText.inTheMiddle(name.getFontMetrics(name.getFont()), wholeName, roomForName()));
+			}
+		}
+
+		private int roomForName() {
+			return name.getWidth() - (name.getIcon() == null ? 0 : name.getIcon().getIconWidth() + name.getIconTextGap());
 		}
 
 		/** The list lays its rows out only in a window that shows, and it is also painted without one, for pictures. */
@@ -539,10 +567,9 @@ public class NodeListPanel extends JPanel {
 			setSize(width, UIScale.scale(ROW_HEIGHT));
 			doLayout();
 			FontMetrics metrics = name.getFontMetrics(name.getFont());
-			return name.getIcon().getIconWidth() + name.getIconTextGap() + metrics.stringWidth(name.getText()) > name
-					.getWidth()
-					|| shortName.getFontMetrics(shortName.getFont()).stringWidth(shortName.getText()) > shortName
-							.getWidth();
+			return metrics.stringWidth(wholeName) > roomForName()
+					|| shortName.getFontMetrics(shortName.getFont()).stringWidth(shortName.getText()) > shortName.getWidth()
+							- (shortName.getIcon() == null ? 0 : shortName.getIcon().getIconWidth() + shortName.getIconTextGap());
 		}
 
 		@Override
