@@ -133,6 +133,15 @@ Two columns can share a state name. No value gets into a table script in any oth
                                         "states": [{"written": "NonVehicle", "value": "NonVehicle"}, {"written": "Tracked", "value": "Tracked"}]}}}
   ```
 
+  With the data folder of `check-data`, the state *other* also has `merged`: how many of your values became *other*, in how many rows, and
+  the 100 most frequent of them, the most frequent first. A value of yours that is called *other* has none.
+
+  ```json
+  {"written": "other", "value": "other", "merged": {"different": 4, "rows": 31, "values": ["SEA", "SFO", "JFK", "DEN"]}}
+  ```
+
+  A data folder of `import` doesn't say which values these were, so `merged` isn't there.
+
 - **`query MODEL.ubf --mapping mapping.json`** answers with the names and, in `values`, with your own words. A findings file gives a state by
   its number, and the MTheory alone doesn't say which state that is. So without the mapping, `--observe` is an error on such a file, not a guess.
 - **`ask`** needs none of this: its answers always have your own words.

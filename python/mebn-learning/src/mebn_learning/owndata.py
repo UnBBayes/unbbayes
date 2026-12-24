@@ -48,10 +48,10 @@ from pathlib import Path
 import numpy as np
 
 from .dataio import write_dataset
-from .importer import WARNINGS_FILE, render_import_report, skipped_relations
+from .importer import MERGED_FILE, WARNINGS_FILE, render_import_report, skipped_relations
 from .relational import (
     _KINDS,
-    MAIN,
+    OWN,
     ForeignKey,
     Loaded,
     RawDatabase,
@@ -636,7 +636,7 @@ class _Checker:
 
         On all the rows, so that the list of problems stays the same whatever is chosen."""
         raw, ids = self.db.tables[t], self.identifiers(t)
-        kinds = {c: _classify(t, c, raw.data[c], raw.kinds.get(c), MAIN)[0] for c in raw.columns if c not in ids}
+        kinds = {c: _classify(t, c, raw.data[c], raw.kinds.get(c), OWN)[0] for c in raw.columns if c not in ids}
         return {c: k for c, k in kinds.items() if k in ("numeric", "categorical")}
 
     def empty_values(self) -> set[tuple[str, str]]:
@@ -667,7 +667,7 @@ class _Checker:
             for c, kind in self.learnable(t).items():
                 cells = self.db.tables[t].data[c]
                 encode = _encode_numeric if kind == "numeric" else _encode_categorical
-                state, labels = encode(cells, ~mask, MAIN)[
+                state, labels = encode(cells, ~mask, OWN)[
                     :2
                 ]  # groups and frequent values as the learner will have them
                 outs = np.bincount(state[mask], minlength=len(labels)).tolist()
@@ -685,7 +685,7 @@ class _Checker:
 
 
 def _load(ch: _Checker, links: list[_Link], dropped: set[tuple[str, str]]) -> tuple[Loaded, list[dict]]:
-    """The kept rows and tables in the learner's data model, by the evaluation's own rules for columns; and how each column
+    """The kept rows and tables in the learner's data model, by the evaluation's rules for columns (``OWN``); and how each column
     is treated, in the order to start with."""
     names = [t for t in ch.db.tables if t not in ch.no_table]
     tables, new_row = {}, {}
@@ -703,7 +703,7 @@ def _load(ch: _Checker, links: list[_Link], dropped: set[tuple[str, str]]) -> tu
     fks = [k.fk for k in links if named.get(k.name) is k]
     given = {name: k.unused or new_row[k.fk.references][k.target[~ch.out[k.fk.table]]] for name, k in named.items()}
     db = RawDatabase(ch.db.name, tables, fks)
-    ld = preprocess(db, MAIN, links=given)
+    ld = preprocess(db, OWN, links=given)
     for n in ld.notes:
         if (n["table"], n["column"]) in dropped:
             n["reason"] = "it has empty values, and you chose not to learn it"
@@ -1030,7 +1030,7 @@ def _clear(run: Path) -> None:
     schema = data / "schema.json"
     if schema.is_file():
         types = json.loads(schema.read_text())["types"]
-        for f in [*(f"{t}.csv" for t in types), "labels.json", WARNINGS_FILE, "schema.json"]:
+        for f in [*(f"{t}.csv" for t in types), "labels.json", MERGED_FILE, WARNINGS_FILE, "schema.json"]:
             (data / f).unlink(missing_ok=True)
     for f in (CHOICES_FILE, LEFT_OUT_FILE, REPORT_FILE):
         (run / f).unlink(missing_ok=True)
@@ -1057,6 +1057,13 @@ def check_to_folder(source: str | Path, run: str | Path, choices: str | Path | N
         ld, data = done.loaded, folder / DATA_FOLDER
         write_dataset(data, ld.schema, ld.order, ld.skeleton, ld.values)
         (data / "labels.json").write_text(json.dumps(ld.labels, indent=2) + "\n", encoding="utf-8")
+        merged = {
+            f"{c['table']}.{c['column']}": {"state": ld.rules.keep_values, **c["other"]}
+            for c in done.report["columns"]
+            if "other" in c
+        }
+        if merged:
+            (data / MERGED_FILE).write_text(json.dumps(merged, indent=2) + "\n", encoding="utf-8")
         if skipped := skipped_relations(ld):
             (data / WARNINGS_FILE).write_text(json.dumps(skipped, indent=2) + "\n", encoding="utf-8")
         text += "\n" + render_import_report(ld)

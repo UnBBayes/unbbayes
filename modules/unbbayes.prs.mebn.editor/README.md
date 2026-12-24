@@ -11,7 +11,9 @@ The new editor for MEBN models, built piece by piece (#2206). The design is in
 | `MEBNEditorWindow` | The window in UnBBayes' main window; opens a file |
 | `MEBNEditor` | The editor: header, side bar, canvas, inspector and status line |
 | `ModelTree`, `RenameField` | The side bar's *Model* tab: its filter, the rows' menu, and renaming in a row |
-| `ClassicViews` | The classic MTheory view, table windows and options, on the same model, until the new ones are built |
+| `ClassicViews` | The classic MTheory view and table windows, on the same model, until the new ones are built |
+| `OptionsWindow` | The MEBN options: `ChoicePage` is a tab with a list to choose from, `OptionChoice` one line of it, `DefaultAlgorithmSettings` the default algorithm's settings |
+| `OptionStack` | Parts under each other whose texts wrap |
 | `EditorController` | What the canvas asks of its window; the commands are in `ModelController` of the MEBN module |
 | `EditorPlugins` | Finds what the plug-ins add, and the plug-ins that work only in the classic editor |
 | `PluginContext`, `PluginPage` | What a plug-in gets from the editor, and a plug-in's tab, made when it is first shown |
@@ -35,6 +37,17 @@ Each one gets an `EditorContext`, except the knowledge base section, which gets 
 selection, the commands, and the *editing paused* state; it also takes a `CanvasDropHandler` for what is dropped on the canvas. Change
 the model only through `addNode` and `edit`, so the editor redraws and refuses changes while editing is paused. A node that implements
 `EditorContextAware` gets the context too.
+
+**Algorithms and knowledge bases** need nothing new: the options read the extension points `SSBN` and `KnowledgeBase`, as the classic
+editor does, and show the plug-in's own `optionPanel`. A plug-in can add the line under its name, and translate the name, in its text
+bundle (`<plugin id>/PluginResources.properties` and `_pt`; see `unbbayes.util.extension.PluginTexts`):
+
+```properties
+<extension id>.name=Bayes-Ball algorithm
+<extension id>.description=Also exact. Finds the nodes that matter while it builds the network, not after.
+```
+
+There is no parameter for it in `plugin.xml`, because an older MEBN would then refuse the extension.
 
 `EditorPluginsTest` has a small plug-in that adds one of each.
 

@@ -731,13 +731,16 @@ def main(argv: list[str] | None = None) -> int:
         elif args.command == "learn":
             return _learn(args)
         elif args.command == "export":
-            return mtheory.run_java(
+            code = mtheory.run_java(
                 mtheory.export_args(
                     args.theory, args.out, args.name, args.report, args.gate_as, args.data, args.mapping
                 ),
                 args.classpath,
                 args.java,
             )
+            if code == 0 and args.mapping is not None:
+                mtheory.name_merged(args.data, args.mapping)
+            return code
         elif args.command == "query":
             return mtheory.run_java(
                 mtheory.query_args(

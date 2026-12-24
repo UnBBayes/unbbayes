@@ -25,6 +25,10 @@ public final class ErrorCodes {
 	public static final String IDEMPOTENCY_KEY_REUSED = NetworkService.IDEMPOTENCY_KEY_REUSED;
 	/** A GET whose URL (its {@code args}) is longer than the server reads; use the POST form (#1464). */
 	public static final String URI_TOO_LONG = "uri_too_long";
+	/** No share link that works has this id or this token (#1349): revoked, over, or never made. */
+	public static final String UNKNOWN_LINK = "unknown_link";
+	/** An access token that is wrong, expired or revoked (#1352). */
+	public static final String UNAUTHENTICATED = "unauthenticated";
 	/** A batch with more calls than the server runs at once (#1464). */
 	public static final String BATCH_TOO_LONG = "batch_too_long";
 	/** A read's {@code args} not in canonical form, so it could not share a cache entry (#1464). */
@@ -54,7 +58,8 @@ public final class ErrorCodes {
 			NetworkService.DELETED_NETWORK, NetworkService.NOT_OWNER, NetworkService.EXAMPLE_COPY,
 			NetworkService.NOT_DELETED, NetworkService.OP_LIMIT, NetworkService.STORAGE_LIMIT,
 			NetworkService.LOGIN_REQUIRED, NetworkService.FORBIDDEN_ROLE,
-			TIMEOUT, STALE_VERSION, IDEMPOTENCY_KEY_REUSED, URI_TOO_LONG, BATCH_TOO_LONG, NON_CANONICAL_ARGS)));
+			TIMEOUT, STALE_VERSION, IDEMPOTENCY_KEY_REUSED, URI_TOO_LONG, BATCH_TOO_LONG, NON_CANONICAL_ARGS, UNKNOWN_LINK,
+			UNAUTHENTICATED)));
 
 	private ErrorCodes() {
 	}
@@ -76,6 +81,7 @@ public final class ErrorCodes {
 		}
 		switch (code) {
 		case UNKNOWN_NETWORK:
+		case UNKNOWN_LINK:
 			return HttpStatus.NOT_FOUND;
 		case BUSY:
 		case NetworkService.CLOSED:
@@ -93,6 +99,9 @@ public final class ErrorCodes {
 			return HttpStatus.INSUFFICIENT_STORAGE;
 		case NetworkService.RATE_LIMITED:
 			return HttpStatus.TOO_MANY_REQUESTS;
+		case UNAUTHENTICATED:
+			// with WWW-Authenticate: Bearer, see CallerFilter
+			return HttpStatus.UNAUTHORIZED;
 		case NetworkService.LOGIN_REQUIRED:
 			// no WWW-Authenticate: it is a limit that signing in lifts, not a challenge (login ADR section 4)
 			return HttpStatus.UNAUTHORIZED;
