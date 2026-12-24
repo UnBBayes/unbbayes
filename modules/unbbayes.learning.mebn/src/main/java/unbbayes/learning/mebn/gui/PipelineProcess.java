@@ -4,10 +4,12 @@ import java.io.BufferedReader;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStreamReader;
-import java.lang.reflect.Method;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Locale;
+import java.util.concurrent.TimeUnit;
 
 /**
  * Runs {@code mebn-learning e2e} as a child process (#2582, Uber TL's condition 2): an argument list, never a shell
@@ -23,6 +25,11 @@ public class PipelineProcess {
 
 	/** The exit code {@link #run} returns when the run was cancelled. */
 	public static final int CANCELLED = -1;
+
+	/** How long a cancelled program has to end by itself. */
+	static final int GRACE_SECONDS = 5;
+
+	private static final boolean WINDOWS = System.getProperty("os.name", "").toLowerCase(Locale.ROOT).startsWith("windows");
 
 	private final List<String> argv;
 	private final File workingDir;
@@ -81,17 +88,24 @@ public class PipelineProcess {
 		}
 	}
 
+	/** @return the program and its arguments */
+	public List<String> getArgv() {
+		return argv;
+	}
+
 	/** @return whether {@link #cancel()} was called */
 	public boolean isCancelled() {
 		return cancelled;
 	}
 
 	/**
-	 * Ends the program and every process it started (a launcher such as uv or a Python script starts children; on
-	 * Java 9 or later, which UnBBayes runs on, ProcessHandle's descendants are destroyed first).
+	 * Ends the program and every process it started (a launcher such as uv or a Python script starts children). On macOS and Linux
+	 * the program is asked first, so that it can stop its Java and record that it was cancelled (#3012); it has
+	 * {@value #GRACE_SECONDS} seconds. What is left then is ended by force, as everything is at once on Windows, which has no such
+	 * request. Returns at once.
 	 */
 	public void cancel() {
-		Process p;
+		final Process p;
 		synchronized (this) {
 			cancelled = true;
 			p = process;
@@ -99,28 +113,68 @@ public class PipelineProcess {
 		if (p == null) {
 			return;
 		}
-		destroyDescendants(p);
-		p.destroyForcibly();
+		final List<Object> family = descendants(p); // before it ends: afterwards nobody can say whose children they were
+		if (WINDOWS) {
+			end(family);
+			p.destroyForcibly();
+			return;
+		}
+		ask(p);
+		Thread t = new Thread("mebn-learning cancel") {
+			@Override
+			public void run() {
+				try {
+					p.waitFor(GRACE_SECONDS, TimeUnit.SECONDS);
+				} catch (InterruptedException e) {
+					Thread.currentThread().interrupt();
+				}
+				family.addAll(descendants(p)); // those it started since
+				end(family);
+				p.destroyForcibly();
+			}
+		};
+		t.setDaemon(true);
+		t.start();
 	}
 
-	/** Java 8 has no ProcessHandle; the module targets Java 8, so it is reached by reflection. */
-	private static void destroyDescendants(Process p) {
+	/**
+	 * The processes a process started, theirs included, as {@code ProcessHandle}s. Java 8 has none; the module targets Java 8, so
+	 * they are reached by reflection.
+	 */
+	private static List<Object> descendants(Process p) {
+		List<Object> all = new ArrayList<Object>();
 		try {
-			Method descendants = Process.class.getMethod("descendants");
-			Object stream = descendants.invoke(p);
+			Object stream = Process.class.getMethod("descendants").invoke(p);
 			// through the public interfaces: the stream's own class is internal to java.base
-			Method iterator = Class.forName("java.util.stream.BaseStream").getMethod("iterator");
-			Method destroy = Class.forName("java.lang.ProcessHandle").getMethod("destroyForcibly");
-			Iterator<?> it = (Iterator<?>) iterator.invoke(stream);
+			Iterator<?> it = (Iterator<?>) Class.forName("java.util.stream.BaseStream").getMethod("iterator").invoke(stream);
 			while (it.hasNext()) {
-				destroy.invoke(it.next());
+				all.add(it.next());
 			}
-		} catch (NoSuchMethodException e) {
-			// Java 8: only the process itself can be ended
 		} catch (ReflectiveOperationException e) {
-			// fall back to ending the process itself
+			// Java 8: only the process itself can be ended
 		} catch (RuntimeException e) {
-			// a descendant that already ended
+			// a process that ended meanwhile
+		}
+		return all;
+	}
+
+	/** Asks the program to end. Process.destroy() would also close its output, and its last lines would be lost; its handle doesn't. */
+	private static void ask(Process p) {
+		try {
+			Object handle = Process.class.getMethod("toHandle").invoke(p);
+			Class.forName("java.lang.ProcessHandle").getMethod("destroy").invoke(handle);
+		} catch (ReflectiveOperationException e) {
+			p.destroy(); // Java 8
+		}
+	}
+
+	private static void end(List<Object> handles) {
+		for (Object handle : handles) {
+			try {
+				Class.forName("java.lang.ProcessHandle").getMethod("destroyForcibly").invoke(handle);
+			} catch (ReflectiveOperationException e) {
+				// it ended already
+			}
 		}
 	}
 }

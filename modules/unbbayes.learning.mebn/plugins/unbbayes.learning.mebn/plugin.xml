@@ -18,6 +18,15 @@
         </library>
     </runtime>
 
+    <!-- Tools > MEBN Learning...: the window with the two ways to learn (#3017) -->
+    <extension plugin-id="unbbayes.util.extension.core" point-id="Module" id="MebnLearningWindow">
+        <parameter id="class" value="unbbayes.learning.mebn.gui.LearningModule" />
+        <parameter id="builder" value="unbbayes.learning.mebn.gui.LearningModule" />
+        <parameter id="description" value="MEBN Learning (preview): learn an MTheory from your own data, or check the learner on an MTheory" />
+        <parameter id="category" value="tool" />
+    </extension>
+
+    <!-- the check of 0.2.0, until the window has its own pages for it (#3024) -->
     <extension plugin-id="unbbayes.util.extension.core" point-id="Module" id="LearnMTheoryFromData">
         <parameter id="class" value="unbbayes.learning.mebn.gui.LearnMTheoryModule" />
         <parameter id="builder" value="unbbayes.learning.mebn.gui.LearnMTheoryModule" />

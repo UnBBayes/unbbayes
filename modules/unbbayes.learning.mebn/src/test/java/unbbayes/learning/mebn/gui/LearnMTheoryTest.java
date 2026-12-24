@@ -204,11 +204,11 @@ public class LearnMTheoryTest {
 					continue;
 				}
 				formatted++;
-				String shown = java.text.MessageFormat.format(text, "FIRST", "SECOND");
+				String shown = java.text.MessageFormat.format(text, "FIRST", "SECOND", "THIRD");
 				assertFalse(where + ": " + shown, shown.contains("{"));
-				assertEquals(where, text.replace("''", "'").replace("{0}", "FIRST").replace("{1}", "SECOND"), shown);
+				assertEquals(where, text.replace("''", "'").replace("{0}", "FIRST").replace("{1}", "SECOND").replace("{2}", "THIRD"), shown);
 			}
-			assertEquals(texts.getClass().getSimpleName(), 8, formatted);
+			assertEquals(texts.getClass().getSimpleName(), 19, formatted);
 		}
 	}
 

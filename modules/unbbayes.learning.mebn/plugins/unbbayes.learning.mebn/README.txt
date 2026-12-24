@@ -7,6 +7,9 @@ learns an MTheory back from that data and compares the two. When it is done,
 the original and the learned MTheory open side by side in the MEBN editor,
 where you can query them as usual, and the comparison report opens below.
 
+It also adds Tools > "MEBN Learning...", a window that lists your recent runs.
+Its pages for learning from your own data are not built yet.
+
 Needs:
 - UnBBayes 4.50.0 or later, with the MEBN plug-in 1.22.0 or later
   (1.23.1 is recommended).
