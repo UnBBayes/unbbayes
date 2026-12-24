@@ -98,6 +98,11 @@ public class ViewSwitch extends PartRow {
 		view.setToolTipText(toolTip);
 	}
 
+	/** Gives a view's button a name that doesn't change with the language, for tests and picture scenarios. */
+	public void setNameAt(int index, String name) {
+		views.get(index).setName(name);
+	}
+
 	/** @return whether the user can choose this view */
 	public boolean isEnabledAt(int index) {
 		return views.get(index).isEnabled();

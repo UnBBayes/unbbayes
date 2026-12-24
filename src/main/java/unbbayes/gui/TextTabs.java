@@ -67,6 +67,7 @@ public class TextTabs extends JPanel {
 		more.setToolTipText(resource.getString("textTabsMore"));
 		more.getAccessibleContext().setAccessibleName(resource.getString("textTabsMore"));
 		more.addActionListener(e -> hiddenTabs().show(more, 0, more.getHeight()));
+		more.setName("moreTabs");
 		more.setVisible(false);
 		row.add(more);
 		row.getAccessibleContext().setAccessibleName(accessibleName);
@@ -125,6 +126,11 @@ public class TextTabs extends JPanel {
 	/** @return the index of the tab that is chosen; -1 if there is none */
 	public int getSelectedIndex() {
 		return selected;
+	}
+
+	/** Gives a tab's button a name that doesn't change with the language, for tests and picture scenarios. */
+	public void setNameAt(int index, String name) {
+		tabs.get(index).setName(name);
 	}
 
 	/** @return the component of a tab */

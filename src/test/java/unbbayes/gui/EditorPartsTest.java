@@ -205,12 +205,56 @@ public class EditorPartsTest {
 	}
 
 	@Test
-	public void aToolsOwnToolTipWins() {
+	public void aToolsOwnToolTipComesWithItsWord() {
 		WordTool tool = WordTool.action(new Box(0), "Delete");
 		tool.setToolTipText("Delete the selected node");
 		tool.setWordShown(false);
-		assertEquals("Delete the selected node", tool.getToolTipText(null));
+		assertEquals("the word isn't said twice", "Delete the selected node", tool.getToolTipText(null));
+		tool.setToolTipText("Available when the answer is ready");
+		assertEquals("Delete: Available when the answer is ready", tool.getToolTipText(null));
+		tool.setWordShown(true);
+		assertEquals("Available when the answer is ready", tool.getToolTipText(null));
 		assertEquals("Delete", tool.getAccessibleContext().getAccessibleName());
+	}
+
+	@Test
+	public void aMenuCanBeTheActiveTool() {
+		WordTool select = WordTool.mode(new Box(0), "Select");
+		WordTool more = WordTool.menu(null, "More nodes", new JPopupMenu());
+		ButtonGroup modes = new ButtonGroup();
+		modes.add(select);
+		modes.add(more);
+		select.setSelected(true);
+		more.getModel().setArmed(true);
+		more.getModel().setPressed(true);
+		assertTrue("opening the menu changes nothing", select.isSelected());
+		assertFalse(more.isSelected());
+		more.setSelected(true);
+		assertTrue(more.isSelected());
+		assertFalse("one active tool", select.isSelected());
+		select.doClick(0);
+		assertFalse(more.isSelected());
+	}
+
+	@Test
+	public void aToolsMenuFollowsTheTheme() throws Exception {
+		JPopupMenu menu = new JPopupMenu();
+		JMenuItem item = menu.add(new JMenuItem("Decision"));
+		WordTool more = WordTool.menu(null, "More nodes", menu);
+		UIManager.setLookAndFeel(new FlatDarkLaf());
+		SwingUtilities.updateComponentTreeUI(more);
+		assertEquals(UIManager.getColor("PopupMenu.background"), menu.getBackground());
+		assertEquals(UIManager.getColor("MenuItem.foreground"), item.getForeground());
+	}
+
+	@Test
+	public void viewsAndTabsCanHaveStableNames() {
+		ViewSwitch views = new ViewSwitch("Exibi\u00e7\u00e3o", "Modelo", "Cren\u00e7as");
+		views.setNameAt(1, "beliefs");
+		assertEquals("beliefs", views.getButton(1).getName());
+		TextTabs tabs = tabs(new Locale("pt", "BR"), "Modelo", "Vari\u00e1veis");
+		tabs.setNameAt(1, "variables");
+		assertEquals("variables", tabs.getButton(1).getName());
 	}
 
 	// ---- tabs ----

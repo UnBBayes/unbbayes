@@ -15,6 +15,7 @@ import java.awt.geom.RoundRectangle2D;
 import javax.accessibility.AccessibleContext;
 import javax.accessibility.AccessibleRole;
 import javax.swing.BorderFactory;
+import javax.swing.ButtonGroup;
 import javax.swing.DefaultButtonModel;
 import javax.swing.Icon;
 import javax.swing.JToggleButton;
@@ -65,7 +66,7 @@ abstract class PartButton extends JToggleButton {
 		setRolloverEnabled(true);
 		setRequestFocusEnabled(false); // with the mouse; Tab still gets here
 		if (role == AccessibleRole.PUSH_BUTTON) {
-			setModel(new DefaultButtonModel()); // acts, and doesn't stay on
+			setModel(new ActionModel());
 		}
 		addFocusListener(new FocusListener() {
 			@Override
@@ -234,6 +235,22 @@ abstract class PartButton extends JToggleButton {
 	/** @return whether the pointer is over it and it can be used */
 	boolean isHovered() {
 		return isEnabled() && getModel().isRollover();
+	}
+
+	/** A click acts and doesn't leave the button on. The program can turn it on, and its group then turns the others off. */
+	private static class ActionModel extends DefaultButtonModel {
+
+		private static final long serialVersionUID = 1L;
+
+		@Override
+		public void setSelected(boolean selected) {
+			ButtonGroup group = getGroup();
+			if (group != null) {
+				group.setSelected(this, selected);
+				selected = group.isSelected(this);
+			}
+			super.setSelected(selected);
+		}
 	}
 
 	@Override

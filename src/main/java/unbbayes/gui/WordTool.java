@@ -10,6 +10,7 @@ import java.awt.geom.Path2D;
 import javax.accessibility.AccessibleRole;
 import javax.swing.Icon;
 import javax.swing.JPopupMenu;
+import javax.swing.SwingUtilities;
 import javax.swing.ToolTipManager;
 
 import com.formdev.flatlaf.util.UIScale;
@@ -58,6 +59,8 @@ public class WordTool extends PartButton {
 
 	/**
 	 * A tool that opens a menu, such as <i>More nodes</i>. A small arrow after the word says so.
+	 * Opening the menu doesn't turn the tool on. While something from the menu is the active tool, the window turns this
+	 * one on with {@code setSelected(true)}, and the others in its {@code ButtonGroup} go off.
 	 *
 	 * @param shape its shape, or null; without one, its word always shows
 	 */
@@ -107,11 +110,23 @@ public class WordTool extends PartButton {
 		return menu == null ? 0 : UIScale.scale(12); // the arrow and its gap
 	}
 
-	/** The tool's own tooltip if it has one; else the word, when it isn't shown. */
+	/** The tool's own tooltip if it has one, after the word when only the shape shows. */
 	@Override
 	public String getToolTipText(MouseEvent event) {
 		String own = getToolTipText();
-		return own != null && !own.isEmpty() ? own : wordShown ? null : getText();
+		if (own == null || own.isEmpty()) {
+			return wordShown ? null : getText();
+		}
+		return wordShown || own.startsWith(getText()) ? own : getText() + ": " + own;
+	}
+
+	/** Its menu isn't in the window's tree of components, so it changes its theme with the tool. */
+	@Override
+	public void updateUI() {
+		super.updateUI();
+		if (menu != null) { // null while the constructor calls this
+			SwingUtilities.updateComponentTreeUI(menu);
+		}
 	}
 
 	@Override
