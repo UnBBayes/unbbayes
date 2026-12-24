@@ -1,7 +1,8 @@
 # Tool-selection eval, Claude Code, 2026-12-12
 
 30 prompts (20 should-use, 10 should-not-use), 3 repeats each, fresh headless session per run, built-in tools off.
-Claude Code 2.1.332. Models: Haiku 5.5 and Sonnet 5.5. "before" is the mcp-v1.0.0 build; "after" is the build with the
+Claude Code 2.1.332. Models: Haiku 5.5 and Sonnet 5.5. "before" is a build of 1.0.0 made on
+the Mac four hours before the release commit, with the same server classes as the source of mcp-v1.0.0 (checked 2026-12-24); "after" is the build with the
 #1495 descriptions and instructions (PR #1549). The no-tools arm has no MCP server.
 
 | run | arm | server | should-use called | should-not-use called | answers quote the number |
