@@ -12,13 +12,18 @@ import java.awt.Container;
 import java.awt.Dimension;
 import java.awt.GraphicsEnvironment;
 import java.awt.event.ContainerListener;
+import java.awt.event.InputEvent;
+import java.awt.event.KeyEvent;
 import java.io.File;
 import java.util.Arrays;
 
 import javax.swing.JFrame;
 import javax.swing.JInternalFrame;
+import javax.swing.JLayeredPane;
+import javax.swing.JOptionPane;
 import javax.swing.JViewport;
 import javax.swing.LookAndFeel;
+import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
 import javax.swing.plaf.basic.BasicInternalFrameUI;
 
@@ -132,6 +137,29 @@ public class MainWindowTabsTest {
 		EdtTestSupport.runOnEdt(() -> {
 			assertEquals(Arrays.asList("asia.net"), tabsIn(frame.getContentPane()).names());
 			assertSame(first, frame.getSelectedWindow());
+		});
+	}
+
+	/** Plug-ins ask this way, for example Data Mining. The tabs used to take the selection back at once. */
+	@Test
+	public void aQuestionInsideTheDesktopKeepsTheSelectionUntilItIsAnswered() throws Throwable {
+		open("new");
+		int[] answer = { Integer.MIN_VALUE };
+		SwingUtilities.invokeLater(() -> answer[0] = JOptionPane.showInternalConfirmDialog(second, "Go on?"));
+		EdtTestSupport.settle();
+		EdtTestSupport.runOnEdt(() -> {
+			JInternalFrame question = frame.getDesktop().getSelectedFrame();
+			assertTrue(String.valueOf(question), JLayeredPane.getLayer(question) >= JLayeredPane.MODAL_LAYER);
+			int menuKey = InputEvent.META_MASK;
+			assertTrue(tabsIn(frame.getContentPane()).isKey(new KeyEvent(question, KeyEvent.KEY_PRESSED, 0, menuKey,
+					KeyEvent.VK_W, KeyEvent.CHAR_UNDEFINED), menuKey));
+			assertFalse(question.isClosed() || second.isClosed());
+			((JOptionPane) question.getContentPane().getComponent(0)).setValue(JOptionPane.YES_OPTION);
+		});
+		EdtTestSupport.settle();
+		EdtTestSupport.runOnEdt(() -> {
+			assertEquals(JOptionPane.YES_OPTION, answer[0]);
+			assertSame(second, frame.getSelectedWindow());
 		});
 	}
 

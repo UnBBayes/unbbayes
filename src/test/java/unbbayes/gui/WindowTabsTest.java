@@ -187,16 +187,37 @@ public class WindowTabsTest {
 
 	@Test
 	public void aDialogInsideTheDesktopStaysADialog() throws Exception {
-		open("a.net");
-		JInternalFrame dialog = new JInternalFrame("Question");
+		JInternalFrame a = open("a.net"), b = open("b.net");
+		JInternalFrame dialog = new JInternalFrame("Question") {
+			private static final long serialVersionUID = 1L;
+
+			@Override
+			public boolean isShowing() {
+				return isVisible() && getParent() != null;
+			}
+		};
 		step(() -> {
 			desktop.add(dialog);
 			desktop.setLayer(dialog, JLayeredPane.MODAL_LAYER);
 			dialog.setBounds(10, 20, 100, 50);
+			dialog.setSelected(true);
 		});
-		assertEquals(Arrays.asList("a.net"), tabs.names());
+		assertSame("the question keeps the selection", dialog, desktop.getSelectedFrame());
+		assertTrue("the tab below it still looks shown", tab(1).isSelected());
+		step(() -> assertTrue(tabs.isKey(key(KeyEvent.VK_W, KeyEvent.META_MASK), KeyEvent.META_MASK)));
+		step(() -> assertTrue(tabs.isKey(key(KeyEvent.VK_TAB, KeyEvent.CTRL_MASK), KeyEvent.META_MASK)));
+		step(() -> tab(0).doClick());
+		step(() -> buttons(AccessibleRole.PUSH_BUTTON).get(1).doClick());
+		assertSame(dialog, desktop.getSelectedFrame());
+		assertTrue(tab(1).isSelected());
+		assertFalse(a.isClosed() || b.isClosed());
+		assertEquals(Arrays.asList("a.net", "b.net"), tabs.names());
 		assertEquals(new Rectangle(10, 20, 100, 50), dialog.getBounds());
 		assertNotNull(((BasicInternalFrameUI) dialog.getUI()).getNorthPane());
+		step(() -> dialog.dispose());
+		assertSame("after the answer, the window below it is selected again", b, desktop.getSelectedFrame());
+		step(() -> assertTrue(tabs.isKey(key(KeyEvent.VK_W, KeyEvent.META_MASK), KeyEvent.META_MASK)));
+		assertTrue(b.isClosed());
 	}
 
 	@Test
@@ -347,9 +368,10 @@ public class WindowTabsTest {
 
 	@Test
 	public void aLongNameIsCutAndTheTooltipHasAllOfIt() throws Exception {
-		String name = "a-very-long-name-for-a-network-that-nobody-can-read-on-a-tab.net";
+		String name = "a-very-long-name-for-a-network-that-nobody-can-read-version-2.net";
 		open(name);
-		assertTrue(tab(0).getText().length() <= 40);
+		assertEquals("cut in the middle, because versions differ at the end", 40, tab(0).getText().length());
+		assertTrue(tab(0).getText(), tab(0).getText().matches("a-very-long-name.*\u2026.*version-2\\.net"));
 		assertEquals(name, tab(0).getToolTipText());
 		assertEquals(name, tab(0).getAccessibleContext().getAccessibleName());
 	}

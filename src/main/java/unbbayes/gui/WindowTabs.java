@@ -56,7 +56,8 @@ import unbbayes.util.Debug;
  * <ul>
  * <li>A tab is a frame, whatever its class. The tabs keep the order in which they were opened.</li>
  * <li>A frame gets a tab only if it is still there and visible when the event that added it has ended, because some
- * plug-ins add a frame and remove it at once. Dialogs that Swing puts inside the desktop are left alone.</li>
+ * plug-ins add a frame and remove it at once. Dialogs that Swing puts inside the desktop are left alone, and while one
+ * is open, the tabs don't change the shown frame and don't close one.</li>
  * <li>When a plug-in moves or resizes its frame, or the theme changes, the frame fills the desktop again.</li>
  * <li>A tab closes by the frame's own close action, so what can refuse a close still does.</li>
  * </ul>
@@ -267,8 +268,21 @@ class WindowTabs extends JPanel {
 
 	/** @return whether this frame is open, and not a dialog that Swing put in the desktop */
 	private static boolean hasTab(JInternalFrame frame) {
-		return !frame.isClosed() && (frame.isVisible() || frame.isIcon())
-				&& JLayeredPane.getLayer(frame) < JLayeredPane.MODAL_LAYER;
+		return !frame.isClosed() && (frame.isVisible() || frame.isIcon()) && !isDialog(frame);
+	}
+
+	private static boolean isDialog(JInternalFrame frame) {
+		return JLayeredPane.getLayer(frame) >= JLayeredPane.MODAL_LAYER;
+	}
+
+	/** @return whether a dialog inside the desktop waits for its answer; it keeps the selection and the keys */
+	private boolean dialogIsOpen() {
+		for (JInternalFrame frame : desktop.getAllFrames()) {
+			if (isDialog(frame) && frame.isVisible() && !frame.isClosed()) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	/** Makes a frame fill the desktop, without a title bar. */
@@ -318,15 +332,24 @@ class WindowTabs extends JPanel {
 		return tabs.get(0);
 	}
 
-	/** @return the tab of the frame that is shown, or null */
+	/** @return the tab of the frame that is shown, also when a dialog inside the desktop is in front of it, or null */
 	private Tab shown() {
 		JInternalFrame selected = desktop.getSelectedFrame();
-		return selected == null ? null : tabOf(selected);
+		Tab tab = selected == null ? null : tabOf(selected);
+		return tab == null && !tabs.isEmpty() && dialogIsOpen() ? tabOfFrameInFront() : tab;
 	}
 
 	private void show(Tab tab) {
-		select(tab);
+		if (!dialogIsOpen()) {
+			select(tab);
+		}
 		syncLater(); // also when it was refused, so that the row shows the tab that is really in front
+	}
+
+	private void close(Tab tab) {
+		if (tab.frame.isClosable() && !dialogIsOpen()) {
+			tab.frame.doDefaultCloseAction();
+		}
 	}
 
 	/** Never asks for an update itself: {@link #sync()} calls it, and a frame can refuse, or not be showing. */
@@ -387,8 +410,8 @@ class WindowTabs extends JPanel {
 		}
 		Tab shown = shown();
 		if (e.getKeyCode() == KeyEvent.VK_W && modifiers == menuKey) {
-			if (shown != null && shown.frame.isClosable()) {
-				shown.frame.doDefaultCloseAction();
+			if (shown != null) {
+				close(shown);
 			}
 			return true;
 		}
@@ -423,7 +446,9 @@ class WindowTabs extends JPanel {
 			String name = nameOf.apply(frame);
 			fullName = name == null || name.trim().isEmpty() ? words.getString("windowTabNoName") : name;
 			boolean tooLong = fullName.length() > LONGEST_NAME;
-			setText(tooLong ? fullName.substring(0, LONGEST_NAME - 1).trim() + "\u2026" : fullName);
+			int end = LONGEST_NAME / 2 - 1; // cut in the middle: versions of a file often differ only at the end
+			setText(tooLong ? fullName.substring(0, LONGEST_NAME - 1 - end) + "\u2026"
+					+ fullName.substring(fullName.length() - end) : fullName);
 			setToolTipText(tooLong ? fullName : null);
 			setIcon(unsaved ? new Dot() : null);
 			getAccessibleContext().setAccessibleName(unsaved
@@ -451,13 +476,13 @@ class WindowTabs extends JPanel {
 	}
 
 	/** The × of a tab. */
-	private static class Close extends PartButton {
+	private class Close extends PartButton {
 
 		private static final long serialVersionUID = 1L;
 
 		Close(Tab tab) {
 			super(null, new Cross(), 12.5f, 12, 7, AccessibleRole.PUSH_BUTTON);
-			addActionListener(e -> tab.frame.doDefaultCloseAction());
+			addActionListener(e -> close(tab));
 		}
 
 		@Override
