@@ -40,7 +40,6 @@ public class JunctionTreeID extends JunctionTree implements java.io.Serializable
 			told.clear();
 		}
 		super.initBeliefs();
-		(isRestored ? told : toldWhenCompiled).clear();
 		(isRestored ? told : toldWhenCompiled).putAll(isRestored ? toldWhenCompiled : told);
 	}
 

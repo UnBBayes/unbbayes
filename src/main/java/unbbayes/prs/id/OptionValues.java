@@ -54,12 +54,27 @@ final class OptionValues {
 	 *         made
 	 */
 	static float[] of(DecisionNode decision) {
-		List<Clique> path = pathToRoot((Clique) decision.getAssociatedClique(), decision);
-		// at the root, its own clique has the value at the root
-		return path.size() > 1 && isAfterAnOpenOne(decision, path) ? atTheRoot(decision, path) : inItsClique(decision, path.get(0));
+		return isReadAtTheRoot(decision) ? atTheRoot(decision, pathToRoot(decision)) : inItsClique(decision);
 	}
 
-	private static float[] inItsClique(DecisionNode decision, Clique clique) {
+	/** @return false for the only open decision and for the first one, which need no extra calculation */
+	static boolean isReadAtTheRoot(DecisionNode decision) {
+		List<Clique> path = pathToRoot(decision);
+		Set<Node> later = new HashSet<Node>();
+		collectDescendants(decision, later);
+		// if no clique further up has an earlier open decision, the messages from there only add up
+		for (Clique clique : path.subList(1, path.size())) {
+			for (Node node : clique.getNodesList()) {
+				if (node instanceof DecisionNode && !((DecisionNode) node).hasEvidence() && !later.contains(node)) {
+					return true;
+				}
+			}
+		}
+		return false;
+	}
+
+	private static float[] inItsClique(DecisionNode decision) {
+		Clique clique = (Clique) decision.getAssociatedClique();
 		PotentialTable probabilities = clique.getProbabilityFunction();
 		List<INode> others = new ArrayList<INode>();
 		for (int i = 0; i < probabilities.variableCount(); i++) {
@@ -72,40 +87,18 @@ final class OptionValues {
 		table.directOpTab(table.removeVariables(others, probabilities), PotentialTable.DIVISION_OPERATOR);
 		float[] values = new float[decision.getStatesSize()];
 		for (int i = 0; i < values.length; i++) {
-			if (!decision.hasEvidence() || decision.getEvidence() == i) {
-				values[i] = table.getValue(i);
-			}
+			values[i] = table.getValue(i);
 		}
 		return values;
 	}
 
-	/** @return the cliques from the one that is the nearest to the root among those with the decision, up to the root */
-	private static List<Clique> pathToRoot(Clique clique, DecisionNode decision) {
+	/** @return the clique of the decision and those between it and the root, which is the last one */
+	private static List<Clique> pathToRoot(DecisionNode decision) {
 		List<Clique> path = new ArrayList<Clique>();
-		for (Clique next = clique; next != null; next = next.getParent()) {
-			if (next.getNodesList().contains(decision)) {
-				path.clear();
-			}
+		for (Clique next = (Clique) decision.getAssociatedClique(); next != null; next = next.getParent()) {
 			path.add(next);
 		}
 		return path;
-	}
-
-	/**
-	 * What is known before an earlier decision can be further up than the decision itself, so it also counts when both are in one clique.
-	 * @return whether an open decision on the way to the root is made before this one, or can be
-	 */
-	private static boolean isAfterAnOpenOne(DecisionNode decision, List<Clique> path) {
-		Set<Node> later = new HashSet<Node>();
-		collectDescendants(decision, later);
-		for (Clique clique : path) {
-			for (Node node : clique.getNodesList()) {
-				if (node != decision && node instanceof DecisionNode && !((DecisionNode) node).hasEvidence() && !later.contains(node)) {
-					return true;
-				}
-			}
-		}
-		return false;
 	}
 
 	private static void collectDescendants(Node node, Set<Node> found) {
@@ -125,9 +118,6 @@ final class OptionValues {
 		}
 		float[] values = new float[decision.getStatesSize()];
 		for (int option = 0; option < values.length; option++) {
-			if (decision.hasEvidence() && decision.getEvidence() != option) {
-				continue;
-			}
 			PotentialTable probabilities = (PotentialTable) path.get(0).getProbabilityFunction().clone();
 			settle(probabilities, decision, option);
 			PotentialTable utilities = path.get(0).getUtilityTable();

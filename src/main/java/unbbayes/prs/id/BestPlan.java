@@ -248,11 +248,11 @@ public final class BestPlan {
 		};
 		/** The results for each of which the junction tree is calculated again; at least 1. */
 		private long resultsToList = 1;
-		/** Utilities closer than this are equal: the junction tree works with float numbers. */
-		private double tolerance;
+		private final BestOptions bestOptions;
 
 		Solver(ProbabilisticNetwork net, int maxResults, BestPlan plan) {
 			this.net = net;
+			this.bestOptions = new BestOptions(net);
 			this.maxResults = maxResults;
 			this.plan = plan;
 		}
@@ -308,7 +308,7 @@ public final class BestPlan {
 			}
 			if (utilities != null) {
 				putUtilities(first, utilities, assumed);
-				List<Integer> best = best(utilities);
+				List<Integer> best = bestOptions.of(utilities);
 				if (best.size() > 1) {
 					for (Node node : net.getNodes()) {
 						if (after.contains(node)) {
@@ -373,7 +373,7 @@ public final class BestPlan {
 			// one answer is a choice like the first one; otherwise what follows assumes one choice for each result
 			Map<Node, Integer> chosen = new LinkedHashMap<Node, Integer>(assumed);
 			if (utilities != null) {
-				chosen.put(next, best(utilities).get(0));
+				chosen.put(next, bestOptions.of(utilities).get(0));
 			}
 			for (Map.Entry<Node, double[]> sum : sums.entrySet()) {
 				if (tie) {
@@ -404,7 +404,7 @@ public final class BestPlan {
 				return;
 			}
 			double[] utilities = marginals(next);
-			List<Integer> best = best(utilities);
+			List<Integer> best = bestOptions.of(utilities);
 			Map<String, String> given = new LinkedHashMap<String, String>();
 			for (Node node : unknown) {
 				given.put(node.getName(), node.getStateAt(findings.get(node)));
@@ -528,13 +528,6 @@ public final class BestPlan {
 					if (table != null) {
 						table(copies.get(node)).setValues(table.getValues());
 					}
-					if (node instanceof UtilityNode) {
-						double largest = 0;
-						for (int i = 0; i < table.tableSize(); i++) {
-							largest = Math.max(largest, Math.abs(table.getValue(i)));
-						}
-						tolerance += 1e-6 * largest;
-					}
 				}
 			} catch (InvalidParentException e) {
 				throw new IllegalStateException(e.getMessage(), e);
@@ -604,7 +597,7 @@ public final class BestPlan {
 			double[] ret = results.get(0).utilities;
 			for (Result result : results) {
 				for (int i = 0; i < ret.length; i++) {
-					if (Math.abs(result.utilities[i] - ret[i]) > tolerance) {
+					if (!bestOptions.areEqual(result.utilities[i], ret[i])) {
 						return null;
 					}
 				}
@@ -615,23 +608,9 @@ public final class BestPlan {
 		private void putUtilities(DecisionNode decision, double[] utilities, Map<Node, Integer> assumed) {
 			Entry entry = new Entry(decision, Status.EXPECTED_UTILITIES);
 			entry.values = utilities;
-			entry.best = names(decision, best(utilities));
+			entry.best = names(decision, bestOptions.of(utilities));
 			entry.assumed = choices(assumed);
 			plan.entries.put(decision, entry);
-		}
-
-		private List<Integer> best(double[] utilities) {
-			double highest = Double.NEGATIVE_INFINITY;
-			for (double utility : utilities) {
-				highest = Math.max(highest, utility);
-			}
-			List<Integer> ret = new ArrayList<Integer>();
-			for (int i = 0; i < utilities.length; i++) {
-				if (utilities[i] >= highest - tolerance) {
-					ret.add(i);
-				}
-			}
-			return ret;
 		}
 
 		private static List<String> names(Node node, List<Integer> states) {
