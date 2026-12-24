@@ -6,6 +6,7 @@ Base: 1.2.0, released in plugins-v4.49.0-p2.
 BUG LIST
 Number	Request ID	Summary
 1	2543		The README.txt in the plug-in's zip sent users to the read-only SourceForge page for UnBBayes; it now points to the GitHub releases page and the install page (https://unbbayes.org/unbbayes/get-started/install/).
+2	3047		Save as writes one file for each section into the folder you choose. If some of them are already there, UnBBayes 4.52.0 names them and asks before it replaces them; they used to be replaced without a question. With an older UnBBayes nothing changes. For plug-ins: getFilesWritten(File, Graph) of DefaultMSBNIO and XMLBIFMSBNIO.
 
 
 UNBBAYES PLUGIN - MSBN VERSION 1.2.0

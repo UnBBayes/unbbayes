@@ -1367,14 +1367,14 @@ public class UbfIO implements MebnIO {
 	 * Saving writes X.ubf, and the files of the PR-OWL format beside it: X.owl, which has the model (issue #3047). This overrides a method that
 	 * BaseIO has since core 4.52.0. The module builds against an older core, so there is no Override annotation yet.
 	 */
-	public List<File> getFilesWritten(File output) {
+	public List<File> getFilesWritten(File output, Graph graph) {
 		File file = withExtension(output);
 		List<File> files = new ArrayList<File>();
 		files.add(file);
 		if (file.getPath().lastIndexOf(FILE_EXTENSION) >= 0) {
 			File prowlFile = prowlFileOf(file);
 			MebnIO io = getProwlIO(); // subclasses save with another one
-			files.addAll(io instanceof PrOwlIO ? ((PrOwlIO) io).getFilesWritten(prowlFile) : Collections.singletonList(prowlFile));
+			files.addAll(io instanceof PrOwlIO ? ((PrOwlIO) io).getFilesWritten(prowlFile, graph) : Collections.singletonList(prowlFile));
 		}
 		return files;
 	}

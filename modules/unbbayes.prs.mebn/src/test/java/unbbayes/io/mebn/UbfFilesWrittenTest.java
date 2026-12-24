@@ -28,7 +28,7 @@ public class UbfFilesWrittenTest {
 		for (String name : new String[] { "X.ubf", "Y" }) {
 			File target = folder.newFolder();
 			File chosen = new File(target, name);
-			List<File> said = UbfIO.getInstance().getFilesWritten(chosen);
+			List<File> said = UbfIO.getInstance().getFilesWritten(chosen, model);
 			String base = name.substring(0, 1);
 			assertEquals(Arrays.asList(new File(target, base + ".ubf"), new File(target, base + ".owl"),
 					new File(target, base + ".repository")), said);
@@ -43,7 +43,7 @@ public class UbfFilesWrittenTest {
 		MultiEntityBayesianNetwork model = UbfIO.getInstance().loadMebn(new File(STARTREK));
 		File target = folder.newFolder();
 		File chosen = new File(target, "X.owl");
-		List<File> said = new PrOwlIO().getFilesWritten(chosen);
+		List<File> said = new PrOwlIO().getFilesWritten(chosen, model);
 		new PrOwlIO().save(chosen, model);
 		assertEquals(new TreeSet<File>(said), new TreeSet<File>(Arrays.asList(target.listFiles())));
 	}

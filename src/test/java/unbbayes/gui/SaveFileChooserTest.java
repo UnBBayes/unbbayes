@@ -37,6 +37,7 @@ import unbbayes.gui.resources.GuiResources;
 import unbbayes.gui.resources.GuiResources_pt;
 import unbbayes.io.BaseIO;
 import unbbayes.io.NetIO;
+import unbbayes.prs.Graph;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 
 /**
@@ -210,6 +211,8 @@ public class SaveFileChooserTest {
 		File second = folder.newFile("a.owl");
 		File x = folder.newFile("x.net");
 		File xSecond = folder.newFile("x.owl");
+		File models = folder.newFolder("mymodels");
+		folder.newFile("mymodels.net");
 		SwingUtilities.invokeAndWait(() -> {
 			assertEquals("a format is still to pick", Collections.emptyList(), UnBBayesFrame.replacedFiles(window(null), plain));
 			assertEquals(Collections.singletonList(net), UnBBayesFrame.replacedFiles(window(null), net));
@@ -221,8 +224,8 @@ public class SaveFileChooserTest {
 				}
 
 				@Override
-				public List<File> getFilesWritten(File output) {
-					File file = super.getFilesWritten(output).get(0);
+				public List<File> getFilesWritten(File output, Graph graph) {
+					File file = super.getFilesWritten(output, graph).get(0);
 					return Arrays.asList(file, new File(file.getPath().replace(".net", ".owl")));
 				}
 			};
@@ -239,11 +242,25 @@ public class SaveFileChooserTest {
 				}
 
 				@Override
-				public List<File> getFilesWritten(File output) {
+				public List<File> getFilesWritten(File output, Graph graph) {
 					return Collections.singletonList(output);
 				}
 			};
 			assertEquals(Arrays.asList(plain, net), UnBBayesFrame.replacedFiles(window(silent), plain));
+			// a format for folders that doesn't say what it writes, as the MSBN plug-in up to 1.2.0
+			BaseIO folders = new NetIO() {
+				@Override
+				public boolean supports(File file, boolean isLoadOnly) {
+					return true;
+				}
+
+				@Override
+				public String[] getSupportedFileExtensions(boolean isLoadOnly) {
+					return new String[0];
+				}
+			};
+			assertEquals("mymodels.net is not in its way", Collections.emptyList(),
+					UnBBayesFrame.replacedFiles(window(folders), models));
 		});
 		assertTrue(xSecond.isFile());
 	}

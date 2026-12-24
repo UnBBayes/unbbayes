@@ -217,7 +217,19 @@ public class DefaultMSBNIO extends NetIO implements IMSBNIO {
 		this.name = name;
 	}
 
-
-	
-
+	/**
+	 * Saving writes one file for each section into the folder, named after the section (issue #3047). Without the folder it
+	 * writes nothing. This overrides a method that BaseIO has since core 4.52.0. The module builds against an older core, so
+	 * there is no Override annotation yet.
+	 */
+	public java.util.List<File> getFilesWritten(File output, Graph graph) {
+		java.util.List<File> files = new java.util.ArrayList<File>();
+		if (output.isDirectory()) {
+			SingleAgentMSBN msbn = (SingleAgentMSBN) graph;
+			for (int i = 0; i < msbn.getNetCount(); i++) {
+				files.add(new File(output, msbn.getNetAt(i).getId() + ".net"));
+			}
+		}
+		return files;
+	}
 }

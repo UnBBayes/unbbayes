@@ -149,11 +149,14 @@ names every one of them that exists:
 ```java
 /** X.ubf, and X.owl beside it. */
 @Override
-public List<File> getFilesWritten(File output) {
+public List<File> getFilesWritten(File output, Graph graph) {
     String base = output.getPath().replaceAll("\\.ubf$", "");
     return Arrays.asList(new File(base + ".ubf"), new File(base + ".owl"));
 }
 ```
+
+`graph` is the network or model that would be saved, for a format that names its files after what is in it. The MSBN
+plug-in, for example, saves to a folder, with one file for each section.
 
 The method is optional: by default a format writes the chosen file alone. It is new in core 4.52.0. A plug-in that builds
 against an older core leaves `@Override` out: UnBBayes 4.52.0 still calls the method, and older versions ignore it.

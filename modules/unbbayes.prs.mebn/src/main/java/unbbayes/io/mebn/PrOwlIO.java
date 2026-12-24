@@ -435,7 +435,7 @@ public class PrOwlIO extends PROWLModelUser implements MebnIO {
 	 * #3047). This overrides a method that BaseIO has since core 4.52.0. The module builds against an older core, so there
 	 * is no Override annotation yet.
 	 */
-	public java.util.List<File> getFilesWritten(File output) {
+	public java.util.List<File> getFilesWritten(File output, Graph graph) {
 		int dot = output.getName().lastIndexOf('.');
 		String base = dot < 0 ? output.getName() : output.getName().substring(0, dot);
 		return java.util.Arrays.asList(output, new File(output.getParentFile(), base + ".repository"));

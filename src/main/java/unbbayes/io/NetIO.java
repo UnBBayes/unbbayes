@@ -1863,8 +1863,14 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
 		return output.getName().lastIndexOf(".") < 0 ? new File(output.getPath() + "." + SUPPORTED_EXTENSIONS[0]) : output;
 	}
 
+	/**
+	 * The file, with .net added to a name without extension. A subclass without an extension of its own saves to a folder, as
+	 * the MSBN plug-in does, and never writes that file; its versions up to 1.2.0 don't override this method.
+	 */
 	@Override
-	public java.util.List<File> getFilesWritten(File output) {
-		return java.util.Collections.singletonList(withExtension(output));
+	public java.util.List<File> getFilesWritten(File output, Graph graph) {
+		String[] extensions = getSupportedFileExtensions(false);
+		boolean toFolder = extensions != null && extensions.length == 0;
+		return java.util.Collections.singletonList(toFolder ? output : withExtension(output));
 	}
 }

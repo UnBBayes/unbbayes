@@ -10849,7 +10849,7 @@ public class OWLAPICompatiblePROWL2IO
 	}
 
 	/** The OWL API writes the chosen file alone, without the .repository file of the PR-OWL 1 format (issue #3047). */
-	public java.util.List<File> getFilesWritten(File output) {
+	public java.util.List<File> getFilesWritten(File output, Graph graph) {
 		return java.util.Collections.singletonList(output);
 	}
 }

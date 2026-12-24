@@ -955,14 +955,14 @@ public class UnBBayesFrame extends JFrame {
 
 	/**
 	 * The files that saving to the chosen one would replace, for the question of Save as (#3047). A format says itself what
-	 * it writes ({@link BaseIO#getFilesWritten(File)}). If one that takes a name without extension says nothing else, the
+	 * it writes ({@link BaseIO#getFilesWritten(File, Graph)}). If one that takes a name without extension says nothing else, the
 	 * name with its first extension counts too, because older formats add it without saying so.
 	 */
 	static List<File> replacedFiles(UnBBayesModule window, File chosen) {
 		if (window == null || window.getIO() == null) {
 			return existingFiles(Collections.singletonList(chosen), Collections.emptyList());
 		}
-		List<File> written = new ArrayList<File>(window.getIO().getFilesWritten(chosen));
+		List<File> written = new ArrayList<File>(window.getIO().getFilesWritten(chosen, window.getPersistingGraph()));
 		String[] extensions = window.getSupportedFileExtensions(false);
 		if (written.equals(Collections.singletonList(chosen)) && chosen.getName().indexOf('.') < 0 && extensions != null
 				&& extensions.length > 0 && window.getIO().supports(chosen, false)) {
@@ -977,7 +977,7 @@ public class UnBBayesFrame extends JFrame {
 		if (window.getFile() != null) {
 			own.add(fileOnDisk(window.getFile()));
 			if (window.getIO() != null) {
-				own.addAll(window.getIO().getFilesWritten(window.getFile()));
+				own.addAll(window.getIO().getFilesWritten(window.getFile(), window.getPersistingGraph()));
 			}
 		}
 		return own;
@@ -1226,7 +1226,8 @@ public class UnBBayesFrame extends JFrame {
 				}
 				io = FileExtensionIODelegator.findIOByName(more.getIOs(), selectedValue);
 				// only now is it known which files this writes, so the file window could not ask (#3047)
-				if (!SaveFileChooser.confirmsReplacing(this, resource, existingFiles(io.getFilesWritten(file), own))) {
+				List<File> written = io.getFilesWritten(file, currentWindow.getPersistingGraph());
+				if (!SaveFileChooser.confirmsReplacing(this, resource, existingFiles(written, own))) {
 					return "";
 				}
 				controller.saveNet(file, io, currentWindow.getPersistingGraph());

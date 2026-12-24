@@ -190,7 +190,7 @@ public class GZIPNetIO extends NetIO {
 
 	/** Unlike {@link NetIO}, this format writes to the name as it is, also when it has no extension. */
 	@Override
-	public java.util.List<File> getFilesWritten(File output) {
+	public java.util.List<File> getFilesWritten(File output, Graph graph) {
 		return java.util.Collections.singletonList(output);
 	}
 }
