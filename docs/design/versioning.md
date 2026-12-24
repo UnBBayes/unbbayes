@@ -300,6 +300,14 @@ rc2: Web rc2 builds core and the MCP module as `-SNAPSHOT` from the same tree (#
   `tools/plugin-check/check-released-core.sh` on the final ZIPs, a release-kit step described in
   [tools/plugin-check](https://github.com/UnBBayes/unbbayes/blob/main/tools/plugin-check/README.md#against-the-released-core-release-kit). Release branches run it
   in CI too.
+- **The same commit gives the same ZIP** (#3058), for the plug-ins whose POM sets `project.build.outputTimestamp`
+  (MEBN from 1.24.0): every file in the jar and the ZIP gets that one time. The value is a constant, not the release's
+  date, so a release doesn't change it. **Before the tag, compare checksums:** build the ZIP from a fresh clone of the
+  commit to be tagged, with an empty local repository, the same JDK major version and a
+  umask of 022 or 002 (the ZIP stores file permissions, and 077 gives other ones)
+  (`mvn -Prelease clean package assembly:single` in the module's folder), and check that `shasum -a 256` gives the
+  checksum of the ZIP that was tested. If it differs, don't tag; compare the two ZIPs file by file, and the jar inside.
+  Always build with `clean`: a file left in `target/classes` goes into the jar.
 - **Carried modules are released first** (Rommel, 2026-12-12: "let's always make sure we release the
   plugin before the core makes it available then"). Every module a Core release carries with its own
   version (Learning, each plug-in, the Assistant) is released on its own before the Core release
