@@ -136,7 +136,18 @@ export function ShareDialog({ messages, networkId, name, account, onClose, fetch
 
   const setRole = (member: Member, role: Role) =>
     change(async () => {
-      const now = await changeRole(networkId, member.id, role, fetcher);
+      let now: Member;
+      try {
+        now = await changeRole(networkId, member.id, role, fetcher);
+      } catch (error) {
+        if (error instanceof AccountError && error.code === 'unknown_member') {
+          // removed in another tab, or their account is deleted: the network is still the owner's
+          setMembers((all) => all.filter((m) => m.id !== member.id));
+          requestAnimationFrame(() => peopleHead.current?.focus());
+          return;
+        }
+        throw error;
+      }
       setMembers((all) => all.map((m) => (m.id === member.id ? now : m)));
       setLowered((ids) => {
         const next = new Set(ids);

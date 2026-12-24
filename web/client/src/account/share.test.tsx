@@ -5,7 +5,7 @@ import { Canvas } from '../canvas/Canvas';
 import { messagesFor, type Locale } from '../i18n';
 import { connectedStore } from '../test/fakeSocket';
 import type { Account, Outcome } from './account';
-import { AccountProvider } from './AccountProvider';
+import { AccountProvider, NOTICE_MS } from './AccountProvider';
 import { linkAddress, linkEnd, type Member, type ShareLink } from './sharing';
 
 const PROVIDERS = [
@@ -187,6 +187,24 @@ describe('the owner\'s Share dialog (#1349)', () => {
     expect(inside.getByRole('alert').textContent).toBe('');
   });
 
+  it('takes the new link away once it is revoked', async () => {
+    const { inside } = await share();
+    fireEvent.click(inside.getByRole('button', { name: 'New link' }));
+    await inside.findByRole('button', { name: 'Copy' });
+    fireEvent.click(inside.getByRole('button', { name: 'Revoke' }));
+    fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Revoke' }));
+    await waitFor(() => expect(inside.queryByRole('button', { name: 'Copy' })).toBeNull());
+    expect(inside.queryByRole('textbox')).toBeNull();
+  });
+
+  it('takes somebody who is gone already off the list when their role changes', async () => {
+    const { dialog, inside } = await share({ members: [ANA], instead: { 'PATCH /api/networks/n1/members/ana': no(404, 'unknown_member') } });
+    fireEvent.change(inside.getByRole('combobox', { name: /^Ana/ }), { target: { value: 'viewer' } });
+    await waitFor(() => expect(rows(dialog)).toEqual(['Rita (you)']));
+    expect(inside.getByRole('alert').textContent).toBe(''); // the owner did not lose the network
+    await waitFor(() => expect(document.activeElement).toBe(inside.getByRole('heading', { name: 'People' })));
+  });
+
   it('changes a role, and warns while an edit link still works', async () => {
     const { inside, sent } = await share({ links: [EDIT], members: [ANA] });
     const role = inside.getByRole('combobox', { name: /^Ana/ }) as HTMLSelectElement;
@@ -267,9 +285,12 @@ describe('Share for somebody who can\'t (#1349)', () => {
     fireEvent.click(button);
     expect(note().textContent).toContain('Claim this network first to share it.');
     fireEvent.click(within(note()).getByRole('button', { name: 'Claim it' }));
+    const timers = vi.spyOn(globalThis, 'setTimeout');
     fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Claim it' }));
     // the toast leads to the dialog, once the editor has heard that the network is the account's
     const toast = (await screen.findByText('"Asia" is yours now. Only you can open it.')).parentElement!;
+    expect(timers.mock.calls.map(([, ms]) => ms)).not.toContain(NOTICE_MS); // it stays until it is dismissed
+    timers.mockRestore();
     fireEvent.click(within(toast).getByRole('button', { name: 'Share' }));
     expect(screen.queryByRole('dialog', { name: 'Share "Asia"' })).toBeNull();
     say({});

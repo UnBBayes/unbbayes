@@ -21,9 +21,9 @@ export type Problem = Exclude<OutcomeKind, 'done' | 'linked'>;
 /** A file size as people write it: 256 KB, 5 MB. */
 export const fileSize = (bytes: number) => (bytes < 1024 * 1024 ? `${Math.floor(bytes / 1024)} KB` : `${Math.floor(bytes / (1024 * 1024))} MB`);
 
-/** How many times larger an account's networks may be; at least 1. */
 const dayOf = (at: Date, locale: string) => at.toLocaleDateString(locale, { dateStyle: 'medium' });
 const timeOf = (at: Date, locale: string) => at.toLocaleTimeString(locale, { timeStyle: 'short' });
+/** How many times larger an account's networks may be; at least 1. */
 const times = (g: GuestAllowance) => Math.max(1, Math.floor(g.signedInLimits.compileCells / g.limits.compileCells));
 
 export interface AccountMessages {
