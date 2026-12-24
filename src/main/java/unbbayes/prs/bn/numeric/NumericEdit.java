@@ -72,7 +72,7 @@ public final class NumericEdit extends AbstractUndoableEdit {
 
 		void write() {
 			node.setNumericPart(part);
-			NumericTables.write(node, states, cells.clone());
+			NumericTables.write(node, states, cells); // the table copies them
 		}
 	}
 

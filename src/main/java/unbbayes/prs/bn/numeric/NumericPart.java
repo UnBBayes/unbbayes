@@ -24,13 +24,17 @@ public final class NumericPart {
 	private final List<Double> userEdges;
 	private final int wantedBins;
 	private final BinEdges edges;
+	/** the wanted number of bins when the edges were chosen; 0 without edges */
+	private final int edgesFor;
 
-	private NumericPart(NodeDistribution distribution, NumericType type, List<Double> userEdges, int wantedBins, BinEdges edges) {
+	private NumericPart(NodeDistribution distribution, NumericType type, List<Double> userEdges, int wantedBins, BinEdges edges,
+			int edgesFor) {
 		this.distribution = distribution;
 		this.type = type;
 		this.userEdges = userEdges;
 		this.wantedBins = wantedBins;
 		this.edges = edges;
+		this.edgesFor = edgesFor;
 	}
 
 	/**
@@ -49,7 +53,7 @@ public final class NumericPart {
 			throw new NumericModelException("A numeric node needs at least 1 bin, not " + wantedBins + ".");
 		}
 		BinEdges.of(type, Collections.<Double>emptyList(), userEdges, Collections.<Double>emptyList()); // refuses a bad edge now
-		return new NumericPart(distribution, type, Collections.unmodifiableList(new ArrayList<Double>(userEdges)), wantedBins, null);
+		return new NumericPart(distribution, type, Collections.unmodifiableList(new ArrayList<Double>(userEdges)), wantedBins, null, 0);
 	}
 
 	/** A node with states of its own, whose table is computed from its numeric parents. */
@@ -60,7 +64,7 @@ public final class NumericPart {
 		if (!distribution.isDiscrete()) {
 			throw new NumericModelException(distribution + " is for a numeric node, not for one with states.");
 		}
-		return new NumericPart(distribution, null, Collections.<Double>emptyList(), 0, null);
+		return new NumericPart(distribution, null, Collections.<Double>emptyList(), 0, null, 0);
 	}
 
 	/** @return the same numeric node with these bins; this object itself if it has them already */
@@ -75,13 +79,19 @@ public final class NumericPart {
 						+ " Their edges are " + chosen + ".");
 			}
 		}
-		return chosen.equals(edges) ? this : new NumericPart(distribution, type, userEdges, wantedBins, chosen);
+		return chosen.equals(edges) && edgesFor == wantedBins ? this
+				: new NumericPart(distribution, type, userEdges, wantedBins, chosen, wantedBins);
+	}
+
+	/** @return whether the present edges were chosen for the number of bins that is wanted now */
+	boolean hasEdgesForWantedBins() {
+		return edges != null && edgesFor == wantedBins;
 	}
 
 	/** @return this part, with the bins that the node has now: a child's hand-written table may need them to stay */
 	NumericPart after(NumericPart present) {
 		return edges != null || present == null || present.edges == null || !present.type.equals(type) ? this
-				: new NumericPart(distribution, type, userEdges, wantedBins, present.edges);
+				: new NumericPart(distribution, type, userEdges, wantedBins, present.edges, present.edgesFor);
 	}
 
 	/** @return the same node with another distribution of the same kind; a numeric node keeps its bins until they are chosen again */
@@ -90,7 +100,7 @@ public final class NumericPart {
 			throw new NumericModelException(changed + " is for " + (isNumeric() ? "a node with states, not for a number."
 					: "a numeric node, not for one with states."));
 		}
-		return new NumericPart(changed, type, userEdges, wantedBins, edges);
+		return new NumericPart(changed, type, userEdges, wantedBins, edges, edgesFor);
 	}
 
 	/** @return whether the node is a number; if not, it has states of its own and only its table is computed */
@@ -130,11 +140,11 @@ public final class NumericPart {
 		}
 		NumericPart part = (NumericPart) other;
 		return Objects.equals(type, part.type) && distribution.equals(part.distribution) && userEdges.equals(part.userEdges)
-				&& wantedBins == part.wantedBins && Objects.equals(edges, part.edges);
+				&& wantedBins == part.wantedBins && Objects.equals(edges, part.edges) && edgesFor == part.edgesFor;
 	}
 
 	@Override
 	public int hashCode() {
-		return Objects.hash(type, distribution, userEdges, wantedBins, edges);
+		return Objects.hash(type, distribution, userEdges, wantedBins, edges, edgesFor);
 	}
 }

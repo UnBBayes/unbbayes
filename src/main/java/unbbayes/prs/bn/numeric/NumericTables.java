@@ -299,9 +299,10 @@ public final class NumericTables {
 			all = mixture(plan);
 		}
 		if (fills) {
-			BinEdges needed = plan.edges;
-			plan.edges = BinEdges.of(type, thresholds, user, fill(needed, all, plan.part.getWantedBins()));
-			keepPresentEdges(plan, needed);
+			plan.edges = BinEdges.of(type, thresholds, user, fill(plan.edges, all, plan.part.getWantedBins()));
+		}
+		if (!plan.written && plan.part.hasEdgesForWantedBins() && handWrittenChild(plan) != null) {
+			keepPresentEdges(plan, thresholds, user);
 		}
 		plan.withEdges = plan.part.withEdges(plan.edges);
 		plan.numbers = numbers(plan.edges, plan.valueUser == null ? null : all);
@@ -451,24 +452,25 @@ public final class NumericTables {
 	}
 
 	/**
-	 * Under a hand-written table, automatic edges stay where they are, although they would now be at other places. So another
-	 * table of a node further up can still change. The present edges must have every edge that is needed, and the right number.
+	 * Under a hand-written table the edges stay where they are, although automatic ones would now be at other places, or there
+	 * would be another number of them. So another table of a node further up can still change. This holds as long as the present
+	 * edges have every edge that is needed, and nobody asked for another number of bins.
 	 */
-	private void keepPresentEdges(Plan plan, BinEdges needed) {
+	private static void keepPresentEdges(Plan plan, TreeSet<Double> thresholds, List<Double> user) {
 		BinEdges present = plan.part.getEdges();
-		if (present == null || !present.getType().equals(needed.getType()) || present.getBinCount() != plan.edges.getBinCount()
-				|| handWrittenChild(plan) == null) {
-			return;
-		}
-		List<Double> automatic = new ArrayList<Double>();
-		for (int i = 1; i < present.getBinCount(); i++) {
-			if (!needed.isEdge(present.getEdge(i))) {
-				automatic.add(present.getEdge(i));
+		BinEdges needed = BinEdges.of(present.getType(), thresholds, user, Collections.<Double>emptyList());
+		for (int i = 0; i <= needed.getBinCount(); i++) {
+			if (!present.isEdge(needed.getEdge(i))) {
+				return; // refused later, with the edges it would have
 			}
 		}
-		if (automatic.size() + needed.getBinCount() == present.getBinCount()) { // or one that is needed is missing
-			plan.edges = BinEdges.of(needed.getType(), needed.getEdges(Origin.THRESHOLD), needed.getEdges(Origin.USER), automatic);
+		List<Double> others = new ArrayList<Double>();
+		for (int i = 1; i < present.getBinCount(); i++) {
+			if (!needed.isEdge(present.getEdge(i))) {
+				others.add(present.getEdge(i));
+			}
 		}
+		plan.edges = BinEdges.of(present.getType(), thresholds, user, others);
 	}
 
 	/** @return a child whose table someone wrote, or null */

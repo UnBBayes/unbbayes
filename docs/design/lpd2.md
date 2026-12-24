@@ -245,8 +245,8 @@ calls `NumericEdit`, which brings everything up to date as one step with undo. I
 changes. The language names parents, so a renamed parent or state is also renamed in its children's distributions.
 
 **A child's hand-written table holds the bins of its numeric parents.** Automatic edges then stay where they are, also when
-a change further up would now put them elsewhere. A change that needs another edge or another number of bins is refused, and
-the message names the child.
+a change further up would now put them elsewhere, or would give a whole number more or fewer of them. A change that needs
+an edge that isn't there, or asks for another number of bins, is refused, and the message names the child.
 
 **A decision or a utility node can't have a numeric parent yet.** The best choice would change at the edge of a bin and not
 where it should. It is refused: a node with states goes between them. A decision *above* a number works.

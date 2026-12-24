@@ -293,6 +293,60 @@ public class NumericEditTest {
 		assertArrayEquals(new float[] { 0.1f, 0.9f, 0.8f, 0.2f }, table(y), 0);
 	}
 
+	/** From the review: whole numbers get as many bins as the tables above leave values for. Nobody asked for another number. */
+	@Test
+	public void aHandWrittenTableHoldsWholeNumbers() {
+		NumericType type = NumericType.whole(0, 100);
+		for (float[] prior : new float[][] { { 0.5f, 0.9f }, { 0.5f, 1 }, { 1, 0.5f } }) {
+			NumericEditTest each = new NumericEditTest();
+			ProbabilisticNode d = each.written("D", YES_NO, new float[] { prior[0], 1 - prior[0] });
+			ProbabilisticNode x = each.add(new ProbabilisticNode(), "X", Arrays.asList("not computed"), d);
+			x.setNumericPart(NumericPart.numeric(type, NumericParser.numeric(
+					"case { D = true -> uniform(0, 10); else -> uniform(0, 100) }", type, types(d)), NONE, 32));
+			NumericEdit.update(each.network, "First", null);
+			BinEdges held = edges(x);
+			float[] cells = new float[2 * held.getBinCount()];
+			Arrays.fill(cells, 0.5f);
+			each.written("Y", YES_NO, cells, x);
+			set(d.getProbabilityFunction(), prior[1], 1 - prior[1]);
+			assertNull("only a table that the bins no longer follow", NumericEdit.update(each.network, "Table", null));
+			assertEquals(held, edges(x));
+		}
+	}
+
+	/** From the review: a child that goes takes no edge away from under another child's hand-written table. */
+	@Test
+	public void aHandWrittenTableHoldsAnEdgeThatNobodyNeedsNow() {
+		ProbabilisticNode x = number("X", "normal(0, 1)", 2);
+		ProbabilisticNode z = child("Z", "case { X < 0 -> true; X < 1 -> bernoulli(0.5); else -> false }", x);
+		NumericEdit.update(network, "First", null);
+		written("Y", YES_NO, new float[] { 0.1f, 0.9f, 0.8f, 0.2f, 0.5f, 0.5f }, x);
+		network.removeNode(z);
+		NumericEdit.update(network, "Remove", null);
+		assertEquals(3, edges(x).getBinCount());
+		assertEquals(Collections.emptyList(), edges(x).getEdges(BinEdges.Origin.THRESHOLD));
+		assertEquals(Arrays.asList(0.0, 1.0), edges(x).getEdges(BinEdges.Origin.AUTOMATIC));
+	}
+
+	/** A change in place after undo doesn't reach the numbers that the step keeps. */
+	@Test
+	public void aStepKeepsItsOwnNumbers() {
+		ProbabilisticNode x = number("X", "normal(0, 1)", 4);
+		NumericEdit.update(network, "First", null);
+		float[] old = table(x);
+		NumericEdit edit = change(x, real("normal(0, 1)", Arrays.asList(0.5), 4));
+		float[] now = table(x);
+		edit.undo();
+		x.getProbabilityFunction().setValue(0, 9);
+		edit.redo();
+		assertArrayEquals(now, table(x), 0);
+		x.getProbabilityFunction().setValue(0, 9);
+		edit.undo();
+		assertArrayEquals(old, table(x), 0);
+		edit.redo();
+		assertArrayEquals(now, table(x), 0);
+	}
+
 	/** New names of a parent and its states, everywhere in the text; two states can swap names. */
 	@Test
 	public void newNames() {
