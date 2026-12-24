@@ -56,8 +56,8 @@ live, so it is no longer rendered from here. `PUBLISHED` in `render.py` names it
 for the next release. When a release is published, set `PUBLISHED` to it and write the next post.
 
 Merge the PR when the release is published, so the site and the release go live together.
-Publishing the GitHub release also deploys the docs site from the release tag (#1487,
-`docs/developer/docs-on-release.md`): check that the Docs run for the release is green.
+Publishing the GitHub release also deploys the docs site (#1487, `docs/developer/docs-on-release.md`): wait for the green
+**Docs site** run, then open a new page.
 
 ## Before publishing
 

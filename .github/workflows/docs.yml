@@ -1,27 +1,18 @@
 # Builds the documentation site (MkDocs, issue #149) on every push and pull
-# request that touches it. It publishes to GitHub Pages only when a release is
-# published (#1487, Rommel 2026-12-12: "Docs only on release").
+# request that touches it. A published release only builds and checks here; the
+# Docs site workflow (docs-site.yml) starts when that run ends and deploys.
 #
-# When the docs go live (#1487):
-# - Only two kinds of published release deploy (#1859). A docs release (tag docs-v<core version>, published with
-#   --latest=false, #1032) deploys the docs of a core release whose own tag predates its pages; it must be on main
-#   or a release/* branch. A core release (v*) deploys only when no docs-v* tag of its version or a newer one
-#   exists. Every other release (web-v*, mcp-v*, learning-v*, plugins-v*, assistant-v*, pre-releases included) only
-#   builds and checks: a release cut from an older commit must not roll the live site back to that commit's pages
-#   (2026-12-14: mcp-v1.1.0 deployed a tree without the 4.49.0 pages). tools/mkdocs/docs_deploy.py decides.
-# - A manual run with a `tag` input redeploys from an existing, published
-#   release tag (for example to roll back, or to republish after a failed
-#   deploy). Start it on the tag itself (`gh workflow run docs.yml --ref <tag>
-#   -f tag=<tag>`): the github-pages environment refuses a run on a release/*
+# When the docs go live (#1487, Rommel 2026-12-12: "Docs only on release"; #3129):
+# - Publishing a release of any product starts this workflow on its tag, and then Docs site, which deploys the site
+#   composed from the releases that tools/mkdocs/site-manifest.json names. Until #3129 a core or docs release put its own
+#   tag's tree online first, without the other products' newer pages. tools/mkdocs/docs_deploy.py decides.
+# - A docs release (tag docs-v<core version>, published with --latest=false, #1032) must be on main or a release/* branch.
+# - A manual run with a `tag` input deploys that tag's own tree, from an existing, published release: the way out when
+#   Docs site is broken. Otherwise the Docs site run that follows replaces it. Start it on the tag itself
+#   (`gh workflow run docs.yml --ref <tag> -f tag=<tag>`): the github-pages environment refuses a run on a release/*
 #   branch (#1929). A manual run without `tag` only builds and checks links.
 # - A push to main, a pull request or the weekly run never deploys.
-# - The modules that a Core release carries (learning-v*, plugins-v*, assistant-v*; #1506, versioning decision 8)
-#   are among those that only build and check: their tags already contain the next Core's docs, which go live
-#   with that Core's docs release. A manual run with such a tag still deploys it.
-# - Docs merged to main for unreleased work stay off the live site until the
-#   next docs or core release is published. The site shows the docs of the
-#   tag that deployed last; redeploy a tag by hand (a manual run with `tag`)
-#   to roll back or forward.
+# - A tag brings its own copy of this file: a release cut before #3129 still deploys its tree, and Docs site replaces it.
 # --strict makes broken links and anchors fail the build (issue #152).
 #
 # Guard rails (issue #152):
@@ -80,7 +71,7 @@ on:
   schedule:
     # Mondays 05:17 UTC (off the hour, when GitHub's scheduler is less busy).
     - cron: '17 5 * * 1'
-  # Publishing a release of any component publishes the docs from its tag.
+  # Publishing a release of any component builds and checks its tag here; then Docs site deploys (docs-site.yml).
   release:
     types: [published]
   workflow_dispatch:
@@ -102,7 +93,7 @@ concurrency:
   # same ref; with one group per ref, that push run (which never deploys) cancelled the release run, so
   # docs-v4.49.0 and the first try of docs-v4.49.0.1 never deployed, and nothing said so.
   group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
-  # A release run is never cancelled: each one is a deploy someone asked for.
+  # A release run is never cancelled: it checks a published release, and Docs site deploys when it ends.
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' && github.event_name != 'release' }}
 
 jobs:
@@ -126,9 +117,9 @@ jobs:
         with:
           persist-credentials: false
           ref: ${{ env.DEPLOY_TAG != '' && format('refs/tags/{0}', env.DEPLOY_TAG) || '' }}
-          # A docs release needs the branches (to check where its commit is) and a core release needs the tags (to see whether a
-          # docs release exists): full history for both. A string, because 0 is falsy in an expression and `x && 0 || 1` is 1.
-          fetch-depth: ${{ (startsWith(env.DEPLOY_TAG, 'docs-v') || startsWith(env.DEPLOY_TAG, 'v')) && '0' || '1' }}
+          # A docs release needs the branches, to check where its commit is: full history. A string, because 0 is falsy in an
+          # expression and `x && 0 || 1` is 1.
+          fetch-depth: ${{ startsWith(env.DEPLOY_TAG, 'docs-v') && '0' || '1' }}
 
       # A docs release (docs-v<core version>, #1032 step 3) carries the pages of a core release whose own tag
       # was cut before its docs were written. Its commit must be on main or on a release/* branch, so the live
@@ -171,8 +162,7 @@ jobs:
             exit 1
           fi
 
-      # Which published releases deploy (#1859): a docs-v* release, a core v* release with no docs-v* tag of its
-      # version or newer, or a manual run with a tag. Every other release builds and checks only.
+      # Only a manual run with a tag deploys here (#3129). A published release builds and checks; Docs site deploys.
       - name: Decide whether this run deploys
         id: decide
         if: env.DEPLOY_TAG != ''
@@ -228,8 +218,8 @@ jobs:
           path: site
 
   deploy:
-    # Same rule as the upload step, through the build job's output ("true" only for a docs release, a core release with
-    # no docs release of its version or newer, or a manual run that names a tag). `env` is not available in a job-level `if`.
+    # Same rule as the upload step, through the build job's output ("true" only for a manual run that names a tag). `env` is
+    # not available in a job-level `if`.
     if: needs.build.outputs.deploy == 'true'
     needs: build
     runs-on: ubuntu-latest

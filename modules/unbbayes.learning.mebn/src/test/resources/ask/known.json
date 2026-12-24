@@ -1,0 +1,114 @@
+{
+ "schema": "mebn-learning/known/1",
+ "node": "Reading.Temp",
+ "entity": "Readingx7",
+ "row": 7,
+ "key": {
+  "id": "rqx7"
+ },
+ "in_tables": {
+  "state": "64.4554 to 74.4433",
+  "state_number": 1,
+  "limits": {
+   "over": 64.45538333333333,
+   "up_to": 74.44327666666666
+  },
+  "cell": "72.87328"
+ },
+ "known": [
+  {
+   "node": "Machine.Kind",
+   "entity": "Machinex43",
+   "row": 43,
+   "key": {
+    "id": "mqx43"
+   },
+   "state": "Drill",
+   "state_number": 0,
+   "used": true,
+   "left_out": false
+  },
+  {
+   "node": "Reading.Part",
+   "entity": "Readingx7",
+   "row": 7,
+   "key": {
+    "id": "rqx7"
+   },
+   "state": "a",
+   "state_number": 0,
+   "cell": "a",
+   "used": false,
+   "left_out": false
+  },
+  {
+   "node": "Reading.Stopped",
+   "entity": "Readingx7",
+   "row": 7,
+   "key": {
+    "id": "rqx7"
+   },
+   "state": "yes",
+   "state_number": 1,
+   "used": true,
+   "left_out": false
+  }
+ ],
+ "columns": {
+  "Machine.Kind": {
+   "states": [
+    "Drill",
+    "Press",
+    "Saw"
+   ]
+  },
+  "Reading.Part": {
+   "states": [
+    "a",
+    "b",
+    "c",
+    "d",
+    "e",
+    "other"
+   ]
+  },
+  "Reading.Stopped": {
+   "states": [
+    "no",
+    "yes"
+   ]
+  },
+  "Reading.Temp": {
+   "states": [
+    "up to 64.4554",
+    "64.4554 to 74.4433",
+    "over 74.4433"
+   ],
+   "limits": [
+    {
+     "over": null,
+     "up_to": 64.45538333333333
+    },
+    {
+     "over": 64.45538333333333,
+     "up_to": 74.44327666666666
+    },
+    {
+     "over": 74.44327666666666,
+     "up_to": null
+    }
+   ]
+  }
+ },
+ "other": {
+  "Reading.Part": {
+   "state_number": 5,
+   "different": 3,
+   "values": [
+    "zeta",
+    "eta",
+    "theta"
+   ]
+  }
+ }
+}

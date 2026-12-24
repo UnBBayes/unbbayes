@@ -75,6 +75,11 @@ final class NormalDistribution implements NumericDistribution {
 	}
 
 	@Override
+	public double peakDensity() {
+		return density(Math.min(high, Math.max(low, mean)));
+	}
+
+	@Override
 	public double quantile(double p) {
 		Families.checkProbability(p);
 		if (p == 0 || p == 1) {

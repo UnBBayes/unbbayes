@@ -11,6 +11,11 @@ public class ReadingWarningsResources extends ListResourceBundle {
 			{ReadingWarnings.NO_PARENT, "The type {0} was read without the type above it, {1}."},
 			{ReadingWarnings.SAME_TYPE, "The file makes these types one and the same, for example by putting each below the other: {0}. They were read as separate types, without the links between them, and a saved copy can lack these links. Keep the original file."},
 			{ReadingWarnings.DECISION_NODES, "This model has decision or utility nodes: {0}. They were read as ordinary nodes, so don''t trust the answers. To use the decisions, install the MEDG plug-in and open the file with PR-OWL 2 Decision."},
+			{ReadingWarnings.INCOMPLETE_CONDITION, "A part of the condition {0} in {1} is missing in the file: {2}. Enter it again before you ask a question."},
+			{Conditions.NOT_SAVED, "The model was not saved, because a PR-OWL 2 file would lose a part of these conditions:{0}\n\nThe old file is as it was. Complete these conditions or write them another way, and save again."},
+			{Conditions.LINE, "\u2022 {0} in {1}: {2}"},
+			{Conditions.MORE, "\u2022 and {0} more"},
+			{Conditions.NOT_CHECKED, "The model was not saved, because UnBBayes could not read its conditions back from what it would write: {0}. The old file is as it was."},
 		};
 	}
 }

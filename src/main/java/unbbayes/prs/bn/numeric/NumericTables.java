@@ -390,7 +390,9 @@ public final class NumericTables {
 			addWrittenEdges(plan, user);
 		}
 		plan.edges = BinEdges.of(type, thresholds, user, Collections.<Double>emptyList());
-		boolean fills = !plan.written && plan.edges.getBinCount() < plan.part.getWantedBins();
+		boolean keeps = !plan.written && plan.part.hasEdgesForWantedBins() && (isHeld(plan) || handWrittenChild(plan) != null)
+				&& keepPresentEdges(plan, thresholds, user);
+		boolean fills = !keeps && !plan.written && plan.edges.getBinCount() < plan.part.getWantedBins();
 		if (fills) {
 			// whole numbers can't have more bins than values
 			double most = type.isWhole() ? Math.min(plan.part.getWantedBins(), type.getHigh() - type.getLow() + 1)
@@ -405,10 +407,7 @@ public final class NumericTables {
 			all = mixture(plan);
 		}
 		if (fills) {
-			plan.edges = BinEdges.of(type, thresholds, user, fill(plan.edges, all, plan.part.getWantedBins()));
-		}
-		if (!plan.written && plan.part.hasEdgesForWantedBins() && (isHeld(plan) || handWrittenChild(plan) != null)) {
-			keepPresentEdges(plan, thresholds, user);
+			plan.edges = BinEdges.of(type, thresholds, user, fill(plan, all));
 		}
 		plan.withEdges = plan.part.withEdges(plan.edges);
 		plan.numbers = numbers(plan.edges, plan.valueUser == null ? null : all);
@@ -576,8 +575,13 @@ public final class NumericTables {
 	/**
 	 * Shares the missing bins out among the present ones: the next one always goes where the pieces are most probable. Pieces
 	 * of one bin are equally probable. Whole numbers may give fewer bins, as {@code Int[1..6]} has only 6 values.
+	 * <p>
+	 * Finding the edges takes long with many rows. A table that will be too large is refused before it, if every edge is
+	 * certain to be a new one (#3691). If not, the size is checked when the edges are known.
 	 */
-	private static List<Double> fill(BinEdges present, Mixture distribution, int wanted) {
+	private List<Double> fill(Plan plan, Mixture distribution) {
+		BinEdges present = plan.edges;
+		int wanted = plan.part.getWantedBins();
 		int count = present.getBinCount();
 		double[] mass = new double[count];
 		for (int i = 0; i < count; i++) {
@@ -599,6 +603,15 @@ public final class NumericTables {
 			}
 			pieces[best]++;
 		}
+		double leastPiece = 1;
+		for (int i = 0; i < count; i++) {
+			if (pieces[i] > 1) {
+				leastPiece = Math.min(leastPiece, mass[i] / pieces[i]);
+			}
+		}
+		if (distribution.isApart(leastPiece)) {
+			checkSize(plan, Arrays.stream(pieces).sum());
+		}
 		List<Double> edges = new ArrayList<Double>();
 		for (int i = 0; i < count; i++) {
 			double below = distribution.probability(Double.NEGATIVE_INFINITY, present.getEdge(i));
@@ -619,13 +632,15 @@ public final class NumericTables {
 	 * Under a hand-written table the edges stay where they are, although automatic ones would now be at other places, or there
 	 * would be another number of them. So another table of a node further up can still change. This holds as long as the present
 	 * edges have every edge that is needed, and nobody asked for another number of bins.
+	 *
+	 * @return whether the present edges stay; if not, the change is refused later, with the edges it would have
 	 */
-	private static void keepPresentEdges(Plan plan, TreeSet<Double> thresholds, List<Double> user) {
+	private static boolean keepPresentEdges(Plan plan, TreeSet<Double> thresholds, List<Double> user) {
 		BinEdges present = plan.part.getEdges();
 		BinEdges needed = BinEdges.of(present.getType(), thresholds, user, Collections.<Double>emptyList());
 		for (int i = 0; i <= needed.getBinCount(); i++) {
 			if (!present.isEdge(needed.getEdge(i))) {
-				return; // refused later, with the edges it would have
+				return false;
 			}
 		}
 		List<Double> others = new ArrayList<Double>();
@@ -635,6 +650,7 @@ public final class NumericTables {
 			}
 		}
 		plan.edges = BinEdges.of(present.getType(), thresholds, user, others);
+		return true;
 	}
 
 	/** @return a child whose table someone wrote, or null */

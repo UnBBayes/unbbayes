@@ -147,7 +147,7 @@ class ShardTest(unittest.TestCase):
         self.assertEqual(['learning-mebn'], [n for n in shard.SHARDS if 'unbbayes.learning.mebn' in shard.shard_modules(n, modules)])
         self.assertNotIn('unbbayes.learning.mebn', shard.SPLIT)
         self.assertEqual('', shard.test_filter('learning-mebn'))
-        self.assertEqual([], shard.ARGS.get('learning-mebn', []))
+        self.assertEqual(['-DforkCount=4'], shard.ARGS['learning-mebn'])   # how many processes (#3627), nothing about which tests
         self.assertEqual([], [n for n in shard.SHARDS if n.startswith('learning-mebn-h9')])
         self.assertEqual(len(modules), len(shard.check(modules)))
 

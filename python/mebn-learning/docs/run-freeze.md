@@ -135,6 +135,8 @@ python3 $HEAVYRUN --label "run h1" -- uv run python -m mebn_learning.clean_run -
 - **The allowance** (`--allow FILE`) is JSON: `[{"line": "...", "ruled_by": "...", "where": "..."}]`. Commit it with the run freeze. There are no patterns: at a frozen commit a warning's
   text is fixed. Copy it from the facts, where `<checkout>` and `~` stand for local folders. A Python warning often has a second line, which needs an entry too.
 - **`PYTHONWARNINGS`** is taken out of the command's environment, so it can't silence a warning.
+- **Clean doesn't mean that every number is finite,** only that nothing unexpected was said. The package turns off some of NumPy's warnings itself, so an infinite value can come without
+  one. A run freeze that uses this check therefore also says how infinite and missing values in the records are counted.
 - **It changes no result.** It is outside the frozen code, and the records are the same with it and without it.
 
 ## Comparing records

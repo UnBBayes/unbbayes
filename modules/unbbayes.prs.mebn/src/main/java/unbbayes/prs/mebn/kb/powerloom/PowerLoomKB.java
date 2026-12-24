@@ -51,9 +51,12 @@ import unbbayes.util.Debug;
 import edu.isi.powerloom.Environment;
 import edu.isi.powerloom.PLI;
 import edu.isi.powerloom.PlIterator;
+import edu.isi.powerloom.logic.Logic;
 import edu.isi.powerloom.logic.LogicObject;
 import edu.isi.powerloom.logic.TruthValue;
+import edu.isi.stella.KeyValueList;
 import edu.isi.stella.Module;
+import edu.isi.stella.Stella;
 import edu.isi.stella.Stella_Object;
 
 /**
@@ -183,7 +186,12 @@ public class PowerLoomKB implements KnowledgeBase {
 	 */
 	public synchronized static PowerLoomKB getNewInstanceKB() {
 		
-		return new PowerLoomKB(nextId++); 
+		initialize();  // makes the lock below, the first time
+		// PLI.createModule doesn't take PowerLoom's lock, and it adds names to the tables that removeModule takes names from:
+		// without the lock here, a fact of another thread's knowledge base was lost now and then, and its query answered UNKNOWN (#3627)
+		synchronized (Logic.$POWERLOOM_LOCK$) {
+			return new PowerLoomKB(nextId++); 
+		}
 	
 	}
 	
@@ -440,12 +448,22 @@ public class PowerLoomKB implements KnowledgeBase {
 	}
 
 	/**
-	 * Takes one module out of the PowerLoom engine. Its own method so that a test can make it fail.
+	 * Takes one module out of the PowerLoom engine, with its names. Its own method so that a test can make it fail.
+	 *
+	 * <p>By default PowerLoom keeps the names (symbols and surrogates) of a module it removes, in tables that the whole engine
+	 * shares. They grew by about 200 names per query and never shrank, and removing a module walks through these tables several
+	 * times, so every query was slower than the one before (#3627). No one can use the names of a removed knowledge base, so
+	 * PowerLoom is told not to keep them.</p>
+	 *
+	 * <p>This changes the shared tables, so it holds the lock that every call of {@link PLI} holds.</p>
 	 *
 	 * @param module the module to remove
 	 */
 	protected void removeModule(Module module) {
-		Module.destroyModule(module);
+		synchronized (Logic.$POWERLOOM_LOCK$) {
+			KeyValueList.setDynamicSlotValue(module.dynamicSlots, Stella.SYM_STELLA_PROTECT_SURROGATESp, Stella.FALSE_WRAPPER, null);
+			Module.destroyModule(module);
+		}
 	}
 
 	/** True once the finding module is out of the engine, which a {@link #destroy()} that failed half-way can leave. */
@@ -1760,7 +1778,10 @@ public class PowerLoomKB implements KnowledgeBase {
 		Exception lastFailure = null;
 		for (int attempt = 1; attempt <= attempts; attempt++) {
 			try {
-				return call.call();
+				// PLI looks the module up before it takes this lock, so it is taken here for the whole call (#3627)
+				synchronized (Logic.$POWERLOOM_LOCK$) {
+					return call.call();
+				}
 			} catch (Exception e) {
 				lastFailure = e;
 				Debug.println(this.getClass(), "PowerLoom query failed, attempt " + attempt + " of " + attempts + ": " + query, e);

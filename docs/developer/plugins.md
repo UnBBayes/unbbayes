@@ -186,6 +186,26 @@ plug-in, for example, saves to a folder, with one file for each section.
 The method is optional: by default a format writes the chosen file alone. It is new in core 4.52.0. A plug-in that builds
 against an older core leaves `@Override` out: UnBBayes 4.52.0 still calls the method, and older versions ignore it.
 
+### Keep the note *learned from a file*
+
+A network can have a note that its numbers come from somebody's data file:
+[`LearnedFromFile`](../../src/main/java/unbbayes/prs/LearnedFromFile.java), new in core 4.53.0. If your format doesn't
+keep it, UnBBayes writes it beside the network, in `<file>.provenance.json`, when a person saves in the window. You don't
+need to do anything.
+
+To keep it inside your file, which survives when somebody copies only that file, write `LearnedFromFile.textOf(graph)` as it
+is, put it back with `LearnedFromFile.setText(graph, text)` when you load, and say so:
+
+```java
+@Override
+public boolean keepsLearnedFromFile(File file) {
+    return true;
+}
+```
+
+A plug-in that makes a new network from another one should bring the note along: `LearnedFromFile.addFrom(copy,
+LearnedFromFile.textOf(original))`.
+
 ## Where this is in the code
 
 | Part | Class |
