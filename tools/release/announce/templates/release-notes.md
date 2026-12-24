@@ -36,7 +36,7 @@ UnBBayes numbers each component `major.features.bugs`, counted since its first r
 
 ## Plug-ins in this release
 
-TO CONFIRM ON THE FINAL BUILD: The 26 plug-in ZIPs below were installed together in one copy of this download, and all of them load. **Supported** plug-ins have a tested tutorial ([Tutorials](https://unbbayes.org/unbbayes/tutorials/)); **experimental** ones have a short try-it page.
+The 26 plug-in ZIPs below were installed together in one copy of this download, and all of them load. **Supported** plug-ins have a tested tutorial ([Tutorials](https://unbbayes.org/unbbayes/tutorials/)); **experimental** ones have a short try-it page.
 
 {{plugin_table}}
 
