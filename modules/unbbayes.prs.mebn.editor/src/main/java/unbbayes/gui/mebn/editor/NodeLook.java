@@ -8,6 +8,8 @@ import java.awt.geom.RoundRectangle2D;
 import unbbayes.draw.CanvasPalette;
 import unbbayes.draw.CanvasPalette.MFragNode;
 import unbbayes.prs.Node;
+import unbbayes.prs.mebn.IdentityNode;
+import unbbayes.prs.mebn.extension.IMEBNPluginNode;
 
 /**
  * The shape and the colours of each kind of part, on the canvas and in the small icons of the tree, the tools and the
@@ -67,8 +69,20 @@ final class NodeLook {
 	 */
 	static Color ownColour(Part part, Node node) {
 		Color colour = node.getColor();
-		int usual = part == Part.RESIDENT ? 0xFEFA9E : part == Part.INPUT ? 0xDCDCDC : 0xB0FC83;
-		return colour == null || (colour.getRGB() & 0xFFFFFF) == usual ? null : new Color(colour.getRGB());
+		return colour == null || (colour.getRGB() & 0xFFFFFF) == usual(part, node) ? null : new Color(colour.getRGB());
+	}
+
+	/** Gives a node a colour of its own, or for null that of its kind: the file then has the classic editor's colour. */
+	static void setOwnColour(Node node, Color colour) {
+		node.setColor(colour == null ? new Color(usual(Part.of(node), node)) : colour);
+	}
+
+	/** @return the colour that the classic editor gives to a new node of this kind; a plug-in's node begins white */
+	private static int usual(Part part, Node node) {
+		if (part == Part.OTHER || node instanceof IMEBNPluginNode) {
+			return node instanceof IdentityNode ? 0xDCDCDC : 0xFFFFFF;
+		}
+		return part == Part.RESIDENT ? 0xFEFA9E : part == Part.INPUT ? 0xDCDCDC : 0xB0FC83;
 	}
 
 	static Color line(Part part, CanvasPalette palette) {

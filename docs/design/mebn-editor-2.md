@@ -710,6 +710,34 @@ The neutral bars on the belief card are **not** here: they change what 4.x shows
 | The first is the colour of its kind | A primeira é a cor do tipo |
 | Another colour… | Outra cor… |
 | (names of the colours, for tooltips and screen readers) Colour of its kind · Blue · Green · Red · Purple · Grey | Cor do tipo · Azul · Verde · Vermelho · Roxo · Cinza |
+| Arguments · States · Edit… · Choose… | Argumentos · Estados · Editar… · Escolher… |
+| The variables of this MFrag that the node is about. An observation names one entity for each. | As variáveis desta MFrag de que o nó trata. Uma observação dá uma entidade para cada uma. |
+| No arguments · Add an argument · Every variable of this MFrag is an argument already. Add a variable to the MFrag first. | Sem argumentos · Adicionar um argumento · Todas as variáveis desta MFrag já são argumentos. Adicione antes uma variável à MFrag. |
+| Add the argument {0} to {1}? Its observations have no entity for it. · Remove the argument {0} from {1}? | Adicionar o argumento {0} a {1}? As observações do nó não têm uma entidade para ele. · Remover o argumento {0} de {1}? |
+| Added the argument {0} to {1}. · Removed the argument {0} from {1}. · {0} is now argument {1} of {2}. | Argumento {0} adicionado a {1}. · Argumento {0} removido de {1}. · {0} agora é o argumento {1} de {2}. |
+| Aliases for other types · Add an alias · Nodes that are the same one for other types, also called polymorphism. Still being tested. | Apelidos para outros tipos · Adicionar um apelido · Nós que são o mesmo para outros tipos, o que também se chama polimorfismo. Ainda em teste. |
+| {0} is now an alias of {1}. · {0} is no longer an alias of {1}. | {0} agora é um apelido de {1}. · {0} não é mais um apelido de {1}. |
+| Values · A list of states · True or false · Entities of a type · Choose a type | Valores · Uma lista de estados · Verdadeiro ou falso · Entidades de um tipo · Escolha um tipo |
+| Until you choose a type, the node keeps these states. | Até você escolher um tipo, o nó mantém estes estados. |
+| Give {0} other values? The states it has now will be removed. | Dar outros valores a {0}? Os estados atuais serão removidos. |
+| {0} has a list of states now. Add the first one. · {0} is true or false now. · The values of {0} are the entities of {1} now. | {0} agora tem uma lista de estados. Adicione o primeiro. · {0} agora é verdadeiro ou falso. · Os valores de {0} agora são as entidades de {1}. |
+| Choose existing… · No other node has a state that this one lacks. · New state | Escolher existente… · Nenhum outro nó tem um estado que falte neste. · Novo estado |
+| {0} has the state {1} already. · Added the state {0} to {1}. · Removed the state {0} from {1}. | {0} já tem o estado {1}. · Estado {0} adicionado a {1}. · Estado {0} removido de {1}. |
+| Remove the state {0} from {1}? · Used in the table of {0}, in {1}. · Used in the condition {0}, in {1}. · And {0} more. | Remover o estado {0} de {1}? · Em uso na tabela de {0}, em {1}. · Em uso na condição {0}, em {1}. · E mais {0}. |
+| Tables and conditions stay as they are: correct them afterwards. | As tabelas e condições ficam como estão: corrija-as depois. |
+| 1 observation will be deleted too. · {0} observations will be deleted too. | 1 observação também será excluída. · {0} observações também serão excluídas. |
+| 1 observation was deleted too. · {0} observations were deleted too. | 1 observação também foi excluída. · {0} observações também foram excluídas. |
+| Globally exclusive · Only one combination of entities can have this state. · {0} is globally exclusive now. · {0} is no longer globally exclusive. | Exclusivo globalmente · Só uma combinação de entidades pode ter este estado. · {0} agora é exclusivo globalmente. · {0} não é mais exclusivo globalmente. |
+| Depends on · No other node yet · Add a parent | Depende de · De nenhum outro nó ainda · Adicionar um pai |
+| Probability table · No script yet: every state has the same probability. · A script with an error · A script with 1 case · A script with {0} cases | Tabela de probabilidades · Sem script ainda: todos os estados têm a mesma probabilidade. · Um script com erro · Um script com 1 caso · Um script com {0} casos |
+| Changed the colour of {0}. · Changed the colour of {0} nodes. | Cor de {0} alterada. · Cor de {0} nós alterada. |
+| Description · What does this node mean? · What does this MFrag describe? · What is this model about? | Descrição · O que este nó significa? · O que esta MFrag descreve? · De que trata este modelo? |
+| Copies · No node yet. An input node is a copy of a resident node. | Copia · Nenhum nó ainda. Um nó de entrada é uma cópia de um nó residente. |
+| Which resident node does this one copy? · Use this node | Qual nó residente este copia? · Usar este nó |
+| The input node copies {0} now. · Changed the arguments: {0}. | O nó de entrada agora copia {0}. · Argumentos alterados: {0}. |
+| Choose a variable · This MFrag has no variable of the type {0}. Add one first. | Escolha uma variável · Esta MFrag não tem variável do tipo {0}. Adicione uma antes. |
+| Type · Change the type of {0}? The observations of {1} name entities of the type it has now. · The type of {0} is {1} now. | Tipo · Mudar o tipo de {0}? As observações de {1} usam entidades do tipo atual. · O tipo de {0} agora é {1}. |
+| Arcs are missing, because these parents aren’t in this MFrag: {0}. | Faltam arcos, porque estes pais não estão nesta MFrag: {0}. |
 | Nodes arranged. · Undo | Nós organizados. · Desfazer |
 | The nodes were already arranged. | Os nós já estavam organizados. |
 | Some nodes were too close, so they were moved apart. The file changes only if you save. | Alguns nós estavam perto demais e foram afastados. O arquivo só muda se você salvar. |
