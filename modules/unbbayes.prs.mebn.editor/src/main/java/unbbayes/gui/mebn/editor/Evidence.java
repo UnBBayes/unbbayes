@@ -16,6 +16,7 @@ import unbbayes.prs.mebn.entity.BooleanStatesEntityContainer;
 import unbbayes.prs.mebn.entity.Entity;
 import unbbayes.prs.mebn.entity.ObjectEntity;
 import unbbayes.prs.mebn.entity.ObjectEntityInstance;
+import unbbayes.prs.mebn.entity.SoftEvidenceEntity;
 import unbbayes.prs.mebn.entity.StateLink;
 
 /**
@@ -56,6 +57,50 @@ class Evidence {
 			found += node.getRandomVariableFindingList().size();
 		}
 		return found;
+	}
+
+	/** @return how many observations are uncertain (#3319). A knowledge base doesn't get them, so a file doesn't either */
+	int countUncertain() {
+		int found = 0;
+		for (ResidentNode node : nodes()) {
+			found += node.getRandomVariableFindingList().stream().filter(Evidence::isUncertain).count();
+		}
+		return found;
+	}
+
+	/** @return whether an observation has numbers instead of one value. The classic editor can have added it */
+	static boolean isUncertain(RandomVariableFinding observation) {
+		return observation.getState() instanceof SoftEvidenceEntity;
+	}
+
+	/** @return the value of an observation: a state, an entity or "uncertain" */
+	String valueOf(RandomVariableFinding observation) {
+		return isUncertain(observation) ? words.get("uncertain") : observation.getState().toString();
+	}
+
+	/** @return an observation in one line, such as "StarshipClass(ST3)=Cruiser" or "StarshipClass(ST3): uncertain" */
+	String textOf(RandomVariableFinding observation) {
+		if (!isUncertain(observation)) {
+			return observation.toString();
+		}
+		return observation.getNode().getName() + "(" + about(observation) + "): " + words.get("uncertain");
+	}
+
+	/** @return the numbers of an uncertain observation, such as "Cruiser 20%, Frigate 80%" */
+	String numbersOf(RandomVariableFinding observation) {
+		List<String> numbers = new ArrayList<String>();
+		if (observation.getState() instanceof UncertainEvidence) {
+			((UncertainEvidence) observation.getState()).getPercents()
+					.forEach((value, percent) -> numbers.add(value.getName() + " " + words.percent(percent)));
+		} else {
+			// from the classic editor: the numbers go with the states by their place, and need not be percentages
+			List<Entity> states = observation.getNode().getPossibleValueListIncludingEntityInstances();
+			List<Float> typed = ((SoftEvidenceEntity) observation.getState()).getSoftEvidence();
+			for (int i = 0; i < Math.min(states.size(), typed.size()); i++) {
+				numbers.add(states.get(i).getName() + " " + typed.get(i));
+			}
+		}
+		return String.join(", ", numbers);
 	}
 
 	/** @return a node's observations, by their entities */
@@ -99,6 +144,10 @@ class Evidence {
 	String add(ResidentNode node, List<ObjectEntityInstance> arguments, Entity value) {
 		for (RandomVariableFinding known : node.getRandomVariableFindingList()) {
 			if (Arrays.asList(known.getArguments()).equals(arguments)) {
+				if (isUncertain(known)) {
+					return known.getArguments().length == 0 ? words.get("observedUncertainAlone")
+							: words.get("observedUncertain", about(known));
+				}
 				return known.getArguments().length == 0 ? words.get("observedAlreadyAlone", known.getState())
 						: words.get("observedAlready", about(known), known.getState());
 			}

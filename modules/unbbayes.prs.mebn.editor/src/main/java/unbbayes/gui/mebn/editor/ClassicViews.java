@@ -61,6 +61,11 @@ class ClassicViews {
 		return (MEBNController) window().getController();
 	}
 
+	/** @return whether the options allow uncertain evidence (#3319). It is off until the options were opened */
+	boolean allowsUncertainEvidence() {
+		return window != null && controller().isToIncludeSoftEvidences();
+	}
+
 	/** @return the MTheory view of the model as it is now, taken out of its window */
 	JComponent mtheory() {
 		window().changeToMTheoryPane();

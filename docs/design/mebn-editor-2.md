@@ -268,6 +268,8 @@ views go in the same place.
   *Clear evidence…* and *Choose another knowledge base…* (the Options tab).
 - *Clear evidence…* asks first. There is no undo for it today, so the question says so.
 - *Save evidence…* asks before it replaces a file.
+- **Uncertain evidence can't be saved:** a knowledge base only keeps plain values. *Save evidence…* says how many observations that leaves out, and asks
+  whether to save the rest, before it asks for a file.
 - *Load evidence…* adds to what is already there. What it does when something doesn't fit is [below](#when-a-file-doesnt-fit).
 - **A plug-in with its own knowledge base controls** (`IKBToolBarBuilder`) gets a section at the top of this menu, and the
   button's text comes from it. For the triplestore that is *Triplestore: connected* or *not connected*, with the repository
