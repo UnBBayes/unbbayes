@@ -143,6 +143,10 @@ public final class FakeMebnLearning {
 				boolean ready = answer.getJSONObject("check").getBoolean("ready");
 				write(new File(run, "check.json"), null, answer.getJSONObject("check").toString());
 				write(new File(run, "left-out.csv"), null, answer.getString("left_out"));
+				if (ready) { // every row used, for learn
+					new File(run, "data").mkdir();
+					write(new File(run, "data/Sale.csv"), null, "all rows");
+				}
 				System.err.println("TO SETTLE a line that is no event");
 				System.err.println(step + "\"done\", \"detail\": {\"ready\": " + ready + "}}");
 				System.err.println("{\"v\": 1, \"event\": \"run\", \"state\": \"done\"}");

@@ -3,18 +3,17 @@ package unbbayes.learning.mebn.gui;
 import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.FileVisitResult;
 import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.SimpleFileVisitor;
 import java.nio.file.StandardCopyOption;
-import java.nio.file.attribute.BasicFileAttributes;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ThreadFactory;
+import java.util.concurrent.TimeUnit;
 
 import javax.swing.SwingUtilities;
 
@@ -140,7 +139,7 @@ final class TablesCheck {
 	private final File home;
 	private final List<String> program;
 	private final List<Runnable> listeners = new ArrayList<Runnable>();
-	/** One for all: the same tables can be opened again, and what the last check left must be gone before the next one writes in the same folder. */
+	/** One for all, so the program runs once at a time, also when the tables are opened again before the last check has ended. */
 	private static final ExecutorService WORKER = Executors.newSingleThreadExecutor(new ThreadFactory() {
 		public Thread newThread(Runnable r) {
 			Thread t = new Thread(r, "mebn-learning check-data");
@@ -148,14 +147,40 @@ final class TablesCheck {
 			return t;
 		}
 	});
+	/** The checks that have a place on the disk. When UnBBayes ends, nobody closes their pages. */
+	private static final Set<TablesCheck> OPEN = Collections.synchronizedSet(new LinkedHashSet<TablesCheck>());
+	private static final int LEAVE_SECONDS = 10;
+
+	static {
+		Runtime.getRuntime().addShutdownHook(new Thread("mebn-learning check-data end") {
+			@Override
+			public void run() {
+				for (TablesCheck open : OPEN.toArray(new TablesCheck[0])) {
+					open.close();
+				}
+				try { // what a page that was just closed removes, too
+					WORKER.submit(new Runnable() {
+						public void run() {
+						}
+					}).get(LEAVE_SECONDS, TimeUnit.SECONDS);
+				} catch (Exception e) { // the next UnBBayes that opens tables removes it
+					e.printStackTrace();
+				}
+			}
+		});
+	}
+
+	private final File places;
+	/** Where the program writes, or null before it runs. The worker's only. */
+	private CheckPlace place;
 	/** The choices in force: {@code {"v": 1, "choices": [...]}}. */
 	private JSONObject mine;
 	private Reading reading;
 	private String failure;
-	private PipelineProcess going;
-	private int turn;
+	private volatile PipelineProcess going;
+	private volatile int turn;
 	private boolean busy;
-	private boolean closed;
+	private volatile boolean closed;
 	/** The table being read, its number and of how many, or null. */
 	private JSONObject progress;
 
@@ -167,6 +192,7 @@ final class TablesCheck {
 	TablesCheck(File source, File places, List<String> program) {
 		this.source = source.getAbsoluteFile();
 		this.program = program;
+		this.places = places;
 		String name = this.source.getName().replaceAll("[^\\p{L}\\p{N}._-]", "_");
 		home = new File(places, (name.length() > 40 ? name.substring(0, 40) : name) + "-" + Integer.toHexString(this.source.getPath().hashCode()));
 		mine = saved();
@@ -308,10 +334,7 @@ final class TablesCheck {
 	void stopTrying() {
 		if (!busy) {
 			turn++;
-			if (going != null) {
-				going.cancel();
-				going = null;
-			}
+			stopProgram();
 		}
 	}
 
@@ -333,22 +356,31 @@ final class TablesCheck {
 
 	private void run(final JSONObject choices, final Answer answer, final boolean shown) {
 		final int now = ++turn;
-		if (going != null) {
-			going.cancel();
-		}
+		stopProgram();
 		progress = null;
-		final File dir = new File(home, reading != null && reading.dir.getName().equals("a") ? "b" : "a"), file = new File(home, "asked.json");
-		final PipelineProcess process = program == null ? null : new PipelineProcess(argv(dir, file), null);
-		going = process;
+		final String name = reading != null && reading.dir.getName().equals("a") ? "b" : "a";
 		WORKER.execute(new Runnable() {
 			public void run() {
 				String why = "";
 				Reading found = null;
 				try {
-					if (process != null && !process.isCancelled()) {
-						remove(dir);
+					if (program != null && now == turn && !closed) {
+						if (place == null) {
+							OPEN.add(TablesCheck.this);
+							CheckPlace.sweep(places);
+							place = CheckPlace.make(places, home);
+						}
+						File dir = place.file(name), file = place.file("asked.json");
+						CheckPlace.remove(dir);
 						write(file, choices);
+						PipelineProcess process = new PipelineProcess(argv(dir, file), null);
+						going = process;
+						if (now != turn || closed) { // meanwhile
+							process.cancel();
+						}
 						why = ask(process, now, shown);
+						going = null;
+						CheckPlace.remove(new File(dir, "data")); // the copy of the rows; the page needs only what the program says about them
 						if (why == null) {
 							found = new Reading(json(new File(dir, "check.json")), choices, dir);
 						}
@@ -363,7 +395,6 @@ final class TablesCheck {
 				SwingUtilities.invokeLater(new Runnable() {
 					public void run() {
 						if (now == turn && !closed) {
-							going = null;
 							progress = null;
 							failure = result == null ? said : null;
 							answer.got(result);
@@ -372,6 +403,13 @@ final class TablesCheck {
 				});
 			}
 		});
+	}
+
+	private void stopProgram() {
+		PipelineProcess last = going;
+		if (last != null) {
+			last.cancel();
+		}
 	}
 
 	private List<String> argv(File dir, File choices) {
@@ -408,20 +446,21 @@ final class TablesCheck {
 		return done[0] ? null : errors.toString();
 	}
 
-	/** Stops the program, and removes the copy of the data that it made. The choices stay. */
+	/** Stops the program, and removes what it wrote. The choices stay. */
 	void close() {
 		closed = true;
-		if (going != null) {
-			going.cancel();
-		}
+		stopProgram();
 		WORKER.execute(new Runnable() {
 			public void run() {
 				try {
-					remove(new File(home, "a"));
-					remove(new File(home, "b"));
-					Files.deleteIfExists(new File(home, "asked.json").toPath());
+					if (place != null) {
+						place.remove();
+						place = null;
+					}
 				} catch (IOException e) {
-					e.printStackTrace(); // the next check of these tables tries again
+					e.printStackTrace(); // the next check of any tables tries again
+				} finally {
+					OPEN.remove(TablesCheck.this);
 				}
 			}
 		});
@@ -463,29 +502,6 @@ final class TablesCheck {
 
 	private static JSONObject json(File file) throws IOException {
 		return new JSONObject(new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8));
-	}
-
-	/** Removes a folder of this class' own. A link in it is removed, and what it leads to is left alone. */
-	private static void remove(File dir) throws IOException {
-		if (!Files.exists(dir.toPath(), java.nio.file.LinkOption.NOFOLLOW_LINKS)) {
-			return;
-		}
-		Files.walkFileTree(dir.toPath(), new SimpleFileVisitor<Path>() {
-			@Override
-			public FileVisitResult visitFile(Path file, BasicFileAttributes attrs) throws IOException {
-				Files.delete(file);
-				return FileVisitResult.CONTINUE;
-			}
-
-			@Override
-			public FileVisitResult postVisitDirectory(Path d, IOException e) throws IOException {
-				if (e != null) {
-					throw e;
-				}
-				Files.delete(d);
-				return FileVisitResult.CONTINUE;
-			}
-		});
 	}
 
 	static List<JSONObject> objects(JSONArray array) {

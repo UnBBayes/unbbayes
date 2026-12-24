@@ -18,6 +18,7 @@ import java.nio.file.Files;
 import java.text.MessageFormat;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 import java.util.ResourceBundle;
@@ -84,7 +85,7 @@ public class OwnTablesTest {
 			w.close();
 			return null;
 		});
-		until(() -> !new File(place(), "asked.json").exists()); // the program has ended, and the folder can be removed
+		until(() -> now() == null); // the program has ended, and the folder can be removed
 		until(() -> !words.getString("readingRuns").equals(((JLabel) Ui.named(((Container) startPage()), "startStatus")).getText()));
 		prefs.removeNode();
 	}
@@ -220,6 +221,12 @@ public class OwnTablesTest {
 	}
 
 	/** @return the folder where the choices for the open tables are kept */
+	/** @return the folder where the program writes now, or null when no check has one */
+	private File now() {
+		File[] all = place().listFiles((dir, name) -> name.startsWith("now-"));
+		return all == null || all.length == 0 ? null : all[0];
+	}
+
 	private File place() {
 		File[] all = new File(tmp.getRoot(), "places").listFiles();
 		return all == null || all.length == 0 ? new File(tmp.getRoot(), "no place") : all[0];
@@ -309,19 +316,20 @@ public class OwnTablesTest {
 		assertTrue(pt, pt.contains("Machine também está na ligação proposta para Reading, então só é aprendida se você desistir das duas."));
 	}
 
-	/** What the program found holds whole rows, also of columns that the user leaves out later. A run folder is made to be shared, so they never go there. */
+	/** The program copies every row used, and what it found holds whole rows, also of columns that the user leaves out later. A run folder is made to be shared, so they never go there. */
 	@Test
 	public void theFirstRowsStayInTheUsersOwnFolderAndGoWithThePage() throws Exception {
 		assertEquals(new File(System.getProperty("user.home"), ".unbbayes/mebn-learning-checks"), TablesCheck.places());
 		open("plain");
-		File found = new File(place(), "a/check.json");
+		File found = new File(now(), "a/check.json");
 		assertTrue(new String(Files.readAllBytes(found.toPath()), StandardCharsets.UTF_8).contains("\"first\""));
+		assertFalse("the program's copy of all the rows is gone at once", new File(now(), "a/data").exists());
 		assertEquals("nothing is written beside the tables", 3, new File(tmp.getRoot(), "plain").list().length);
 		on(() -> {
 			w.close();
 			return null;
 		});
-		until(() -> !new File(place(), "asked.json").exists() && !found.exists());
+		until(() -> now() == null);
 		assertEquals("only the choices are kept", Arrays.asList("my-choices.json"), Arrays.asList(place().list()));
 	}
 
@@ -368,7 +376,7 @@ public class OwnTablesTest {
 			w.showStart();
 			return null;
 		});
-		until(() -> !new File(place(), "a").exists() && !new File(place(), "b").exists()); // the copies of the data
+		until(() -> now() == null);
 		open("gaps");
 		assertTrue("the choices are still there", picked("choice0.drop-link"));
 		click("choice0.leave-rows-out");
@@ -405,12 +413,12 @@ public class OwnTablesTest {
 		open("plain", "tables-wait");
 		until(() -> "Reading Sale, 2 of 3\u2026".equals(((JLabel) Ui.named(w, "status")).getText()));
 		assertFalse(canClick("main"));
-		assertTrue(new File(place(), "asked.json").exists());
+		assertTrue(new File(now(), "asked.json").exists());
 		on(() -> {
 			w.showStart();
 			return null;
 		});
-		until(() -> !new File(place(), "asked.json").exists()); // removed after the program, which would wait for ten minutes, has ended
+		until(() -> now() == null); // removed after the program, which would wait for ten minutes, has ended
 	}
 
 	@Test
@@ -418,8 +426,127 @@ public class OwnTablesTest {
 		for (int i = 0; i < 6; i++) { // a page that is gone cleans up its own files, and none of the next page's
 			open("plain");
 			assertEquals("time " + i, 2, rows("tables").size());
-			assertTrue("time " + i, new File(place(), "a/check.json").exists());
+			until(() -> place().list().length == 2); // the choices, and one folder
+			assertTrue("time " + i, new File(now(), "a/check.json").exists());
 		}
+	}
+
+	/** A program that opens tables and quits as UnBBayes does: nobody closes the page. */
+	public static final class Quits {
+		public static void main(String[] args) throws Exception {
+			TablesCheck check = new TablesCheck(new File(args[0]), new File(args[1]), LearnMTheoryTest.fake(args[2]));
+			SwingUtilities.invokeAndWait(check::read);
+			while (args[2].endsWith("wait") ? check.getProgress() == null : check.getReading() == null) {
+				Thread.sleep(10);
+			}
+			if ("closed".equals(args[3])) {
+				SwingUtilities.invokeAndWait(check::close);
+			}
+			System.out.println("there " + list(new File(args[1])));
+			if ("killed".equals(args[3])) {
+				Runtime.getRuntime().halt(0);
+			}
+			System.exit(0);
+		}
+	}
+
+	private static List<String> list(File places) {
+		List<String> all = new ArrayList<String>();
+		for (File home : places.listFiles()) {
+			for (String name : home.list()) {
+				if (name.startsWith("now-")) {
+					all.add(name);
+				}
+			}
+		}
+		return all;
+	}
+
+	private static String quit(File source, File places, String mode, String how) throws Exception {
+		Process p = new ProcessBuilder(FakeMebnLearning.java(), "-Djava.awt.headless=true", "-cp", System.getProperty("java.class.path"), Quits.class.getName(), source.getPath(), places.getPath(), mode, how)
+				.redirectErrorStream(true).start();
+		p.getOutputStream().close();
+		StringBuilder said = new StringBuilder();
+		try (java.io.BufferedReader in = new java.io.BufferedReader(new java.io.InputStreamReader(p.getInputStream(), StandardCharsets.UTF_8))) {
+			for (String line = in.readLine(); line != null; line = in.readLine()) {
+				said.append(line).append('\n');
+			}
+		}
+		assertEquals(said.toString(), 0, p.waitFor());
+		return said.toString();
+	}
+
+	/** The program leaves a copy of the user's rows, and only the user may see it, for as long as it is needed. */
+	@Test
+	public void theCopyGoesWhenUnBBayesEnds() throws Exception {
+		File source = tmp.newFolder("plain"), places = new File(tmp.getRoot(), "others");
+		for (String how : new String[] { "open", "closed" }) {
+			String said = quit(source, places, "tables", how);
+			assertTrue(said, said.contains("there ["));
+			assertEquals("quit with the page " + how, Collections.emptyList(), list(places));
+		}
+		quit(source, places, "tables-wait", "open");
+		assertEquals("quit while the program reads", Collections.emptyList(), list(places));
+		quit(source, places, "tables", "killed");
+		assertEquals(1, list(places).size());
+		File left = new File(places, places.list()[0]), other = new File(places, "other-1");
+		assertTrue(left.renameTo(other));
+		final TablesCheck[] next = new TablesCheck[1];
+		on(() -> {
+			next[0] = new TablesCheck(source, places, LearnMTheoryTest.fake("tables"));
+			next[0].read();
+			return null;
+		});
+		until(() -> next[0].getReading() != null);
+		assertEquals("what a killed UnBBayes left is removed with the next tables", 0, other.listFiles((d, name) -> name.startsWith("now-")).length);
+		CheckPlace.sweep(places);
+		assertEquals("but not what this one uses", 1, list(places).size());
+		quit(source, places, "tables", "open");
+		assertEquals("nor does another UnBBayes remove it", 1, list(places).size());
+		if (Files.getFileStore(places.toPath()).supportsFileAttributeView("posix")) {
+			assertEquals("rwx------", java.nio.file.attribute.PosixFilePermissions.toString(Files.getPosixFilePermissions(places.toPath())));
+		}
+		on(() -> {
+			next[0].close();
+			return null;
+		});
+		until(() -> list(places).isEmpty());
+	}
+
+	@Test
+	public void aTrialChangesNothingAndOnlyTheLastOneIsAnswered() throws Exception {
+		open("gaps");
+		java.lang.reflect.Field f = LearningWindow.class.getDeclaredField("tables");
+		f.setAccessible(true);
+		TablesCheck check = (TablesCheck) f.get(w);
+		File leftOut = check.getReading().leftOut();
+		String before = new String(Files.readAllBytes(leftOut.toPath()), StandardCharsets.UTF_8);
+		JSONArray other;
+		try (InputStream recorded = OwnTablesTest.class.getResourceAsStream("check-data.json")) {
+			other = new JSONObject(new JSONTokener(recorded)).getJSONObject("gaps").getJSONArray("answers").getJSONObject(1).getJSONArray("choices");
+		}
+		List<String> answers = Collections.synchronizedList(new ArrayList<String>());
+		JSONObject asked = new JSONObject().put("v", 1).put("choices", other);
+		on(() -> {
+			check.tryOut(asked, found -> answers.add("first"));
+			check.tryOut(asked, found -> answers.add(found == null ? "failed" : "last"));
+			return null;
+		});
+		until(() -> !answers.isEmpty());
+		// an answer that comes after a newer question
+		on(() -> {
+			check.tryOut(asked, found -> answers.add("late"));
+			return null;
+		});
+		Thread.sleep(50);
+		on(() -> {
+			check.tryOut(asked, found -> answers.add("newest"));
+			return null;
+		});
+		until(() -> answers.contains("newest"));
+		assertEquals(Arrays.asList("last", "newest"), answers);
+		assertTrue(leftOut.exists());
+		assertEquals("the page still shows the rows of the choices in force", before, new String(Files.readAllBytes(leftOut.toPath()), StandardCharsets.UTF_8));
 	}
 
 	@Test
