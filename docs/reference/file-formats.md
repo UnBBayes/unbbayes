@@ -50,11 +50,17 @@ Formats of the plug-ins (MEBN/PR-OWL, OOBN, MSBN) are listed at the [end of this
 | Node positions | yes | yes | yes |
 | Node colours | yes | yes | no |
 | The size of a single node | no | yes | no |
+| The note *learned from a file* | yes | yes | no |
 
 - **Continuous nodes** are never dropped in silence: saving stops with a message that names the node and, for `.net`,
   tells you to use XMLBIF.
 - **The order of a node's parents** can change when you change format, for example from `[B, E]` to `[E, B]` when
   `asia.net` is saved as `.xml`. The probabilities don't change.
+- **The note *learned from a file*** has the names of the columns that a network was learned from, and a random number, so
+  that UnBBayes can ask you before an online model sees the network. It never has the file's name, its number of rows or a
+  value. A format with no place for it, such as `.dne`, `.fg` or one of a plug-in, has it beside the network, in
+  `<file>.provenance.json`: keep the two files together. UnBBayes keeps the note since version 4.53.0. Older versions open
+  these files, and lose the note when they save.
 
 ## Warnings when a file opens
 
@@ -90,6 +96,8 @@ explanation fields), and `potential` blocks (`data`, `normal`).
 - **Individual node sizes are not saved.** A node made wider in XMLBIF 0.6 (for example `Sprinkler` in
   `WetGrass_XMLBIF6.xml`, 101×60) comes back at the network's node size.
 
+The note *learned from a file* is the attribute `UnBBayes_LearnedFromFile` of the `net` block, with a JSON text in ASCII.
+
 **Text mode** reads `.net` with [`CountCompatibleNetIO`](../../src/main/java/unbbayes/io/CountCompatibleNetIO.java),
 a `NetIO` that also reads tables of counts (Dirichlet parameters) listed in the network attribute
 `UnBBayes_Count_Tables`, for example in
@@ -119,6 +127,8 @@ version in `unbbayes.io.xmlbif.version4`, `version5` and `version6`.
   write them when you save, so a file saved again has none. A damaged picture is left out, and the rest of the
   file opens ([#3119](https://github.com/UnBBayes/unbbayes/issues/3119)).
 - **Writing**: always version 0.6 (`<XMLBIF version="0.6">`), whatever version the file had.
+- **The note *learned from a file*** is a comment before the header, `<!-- unbbayes.learnedFromFile {...} -->`. Older
+  versions refuse a file with an attribute or an element that they don't know, and skip a comment.
 
 XMLBIF 0.6 is the most complete format: it is the only one that keeps continuous nodes and the size of a single node.
 

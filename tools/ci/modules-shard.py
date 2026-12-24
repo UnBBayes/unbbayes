@@ -89,8 +89,7 @@ SPLIT = {
     # a `Class#method` entry may name one test method; the catch-all then runs the rest of that class
 }
 
-# extra Maven arguments of a shard (a `-D` the tests read), by shard name; none at present (the H9 halves used
-# -Dh9.slice=K/2 until #2679)
+# extra Maven arguments of a shard, by shard name
 ARGS = {
     # `rest` holds about 30 small modules whose tests ran one module after the other on a runner with four cores.
     # `-T 2` lets Maven test two modules at a time. Each module keeps its own JVM and its own folder, so nothing is
@@ -102,6 +101,9 @@ ARGS = {
     'rest': ['-T', '2'],
     'sbn-cli': ['-T', '2'],
     'protege-query': ['-T', '2'],
+    # one module, so `-T` has nothing to share out: Surefire runs its test classes in four Java processes, as GitHub's runners have four
+    # cores, one class at a time in each (#3627). Every class still runs once and whole.
+    'learning-mebn': ['-DforkCount=4'],
 }
 
 # Modules without tests that only put jars into the local Maven repository. The step before the tests installs them, so

@@ -374,7 +374,7 @@ public class Protege41CompatiblePROWL2IO extends OWLAPICompatiblePROWL2IO {
 						
 						
 						protegeModelManager.getOWLReasonerManager().setCurrentReasonerFactoryId(info.getReasonerId());
-						protegeModelManager.getOWLReasonerManager().classifyAsynchronously(protegeModelManager.getOWLReasonerManager().getReasonerPreferences().getPrecomputedInferences());
+						protegeModelManager.getOWLReasonerManager().classifyAsynchronously(ReasonerStart.inferences(protegeModelManager.getOWLReasonerManager()));
 						
 						// maybe there would be some synchronization problems, because of protege's asynchronous initialization of reasoners. Let's wait until it becomes ready
 						for (long i = 0; i < this.getMaximumBuzyWaitingCount(); i++) {
@@ -384,7 +384,7 @@ public class Protege41CompatiblePROWL2IO extends OWLAPICompatiblePROWL2IO {
 								Debug.println(this.getClass(), "No reasoner is chosen. Trying to reload...");
 								// try reloading again
 								protegeModelManager.getOWLReasonerManager().setCurrentReasonerFactoryId(info.getReasonerId());
-								protegeModelManager.getOWLReasonerManager().classifyAsynchronously(protegeModelManager.getOWLReasonerManager().getReasonerPreferences().getPrecomputedInferences());
+								protegeModelManager.getOWLReasonerManager().classifyAsynchronously(ReasonerStart.inferences(protegeModelManager.getOWLReasonerManager()));
 								continue;
 							}
 							if (ReasonerStatus.INITIALIZED.equals(protegeModelManager.getOWLReasonerManager().getReasonerStatus())) {

@@ -13,6 +13,7 @@ import javax.swing.SwingUtilities;
 import unbbayes.gui.LoadWarningsDialog;
 import unbbayes.gui.UnBBayesFrame;
 import unbbayes.io.LoadWarning;
+import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
 import unbbayes.util.ResourceController;
 
 /**
@@ -24,8 +25,17 @@ public final class ReadingWarnings {
 	/** {@link LoadWarning#getCode()}: a type is read without the type above it. */
 	public static final String NO_PARENT = "TypeWithoutParent";
 
+	/** {@link LoadWarning#getCode()}: the file makes several types one and the same, for example each below the other. */
+	public static final String SAME_TYPE = "TypesReadWithoutTheirLinks";
+
 	/** {@link LoadWarning#getCode()}: decision and utility nodes are read as ordinary nodes. */
 	public static final String DECISION_NODES = "DecisionNodesReadAsOrdinary";
+
+	/** {@link LoadWarning#getCode()}: a part of a context node's condition isn't in the file (#3564). */
+	public static final String INCOMPLETE_CONDITION = "IncompleteCondition";
+
+	/** MEBN 1.24.0 and later tell the user about incomplete conditions, whatever read the model. */
+	private static final String MESSAGE_OF_MEBN = "unbbayes.gui.mebn.IncompleteConditionsMessage";
 
 	private final List<LoadWarning> warnings = new ArrayList<LoadWarning>();
 
@@ -54,6 +64,21 @@ public final class ReadingWarnings {
 			return;
 		}
 		List<LoadWarning> shown = new ArrayList<LoadWarning>(warnings);
+		if (isShownByMebn()) {
+			shown.removeIf(warning -> INCOMPLETE_CONDITION.equals(warning.getCode()));
+			if (shown.isEmpty()) {
+				return;
+			}
+		}
 		SwingUtilities.invokeLater(() -> new LoadWarningsDialog(UnBBayesFrame.getIUnBBayes(), file, shown).setVisible(true));
+	}
+
+	private static boolean isShownByMebn() {
+		try {
+			Class.forName(MESSAGE_OF_MEBN, false, MultiEntityBayesianNetwork.class.getClassLoader());
+			return true;
+		} catch (ClassNotFoundException | LinkageError e) {
+			return false;
+		}
 	}
 }

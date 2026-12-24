@@ -58,7 +58,7 @@ sua.
 | evidência de verossimilhança | `node.addLikeliHood(new float[] {1f, 0.8f})`, um valor por estado ([`SimpleTextMode`](../../src/main/java/unbbayes/example/SimpleTextMode.java) tem um exemplo) |
 | propagar | `algorithm.propagate()` depois de inserir as evidências |
 | remover todas as evidências | `algorithm.reset()` |
-| probabilidade da evidência | `net.PET()` (sem sentido em diagramas de influência, [#193](https://github.com/UnBBayes/unbbayes/issues/193)) |
+| probabilidade da evidência | `net.PET()` (num diagrama de influência, a média das opções das decisões em aberto) |
 | utilidades esperadas | num diagrama de influência, `decisionNode.getMarginalAt(i)` é a utilidade esperada da opção `i` (veja [Tomar uma decisão com um diagrama de influência](diagramas-de-influencia.md)) |
 | avaliar nós de evidência | `unbbayes.evaluation.ExactEvaluation` (veja [Avaliar uma rede](avaliacao.md#em-java)) |
 | montar uma rede em código | [`SimpleTextMode`](../../src/main/java/unbbayes/example/SimpleTextMode.java) acrescenta um nó, um arco e uma tabela à Asia |

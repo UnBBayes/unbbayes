@@ -43,8 +43,8 @@ REPO = "UnBBayes/unbbayes"
 #: type -> (list in RELEASE.txt, type in changes.xml, how far it raises the version: 0 nothing .. 3 major)
 TYPES = {"feature": ("FEATURE LIST", "add", 2), "fix": ("BUG LIST", "fix", 1), "breaking": ("FEATURE LIST", "update", 3),
          "api": ("API CHANGES (source and binary)", None, 0), "note": (None, None, 0)}
-#: the lists of a section, in the order in which a new one is put
-LISTS = ("FEATURE LIST", "BUG LIST", "KNOWN LIMITS", "API CHANGES")
+#: the parts of a section, in the order in which a new one is put; NOTES has no rows and stays below every list
+LISTS = ("FEATURE LIST", "BUG LIST", "KNOWN LIMITS", "API CHANGES", "NOTES")
 TABLE = "Number\tRequest ID\tSummary"
 REQUEST_IDS = ("Request IDs are GitHub issues of https://github.com/UnBBayes/unbbayes. Changes to tests, the build or the "
                "docs are not counted.")
@@ -53,7 +53,7 @@ DEV = "Rommel Carvalho"  # the dev of every entry of changes.xml so far; a fragm
 _NAME = re.compile(r"(\d+)\.([a-z]+)(?:\.([a-z0-9][a-z0-9-]*))?\.md")
 _FIELD = re.compile(r"(changes\.xml|also|dev):[ \t]*(.*)")
 _ROW = re.compile(r"(\d+)\t([^\t]*)\t(\t?)")
-_HEADING = re.compile(r"[A-Z][A-Z]+ [A-Z][A-Z ]*(?:\(.*\).*)?\s*$")
+_HEADING = re.compile(r"(?:NOTES|[A-Z][A-Z]+ [A-Z][A-Z ]*(?:\(.*\).*)?)\s*$")
 _RELEASE = re.compile(r"[ \t]*<release version=\"([^\"]+)\" date=\"([^\"]*)\".*?</release>[ \t]*\r?\n", re.S)
 _ACTION = re.compile(r"[ \t]*<action\b[^>]*\bissue=\"([^\"]*)\"[^>]*>(.*?)</action>[ \t]*\r?\n", re.S)
 

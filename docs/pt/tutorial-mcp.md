@@ -242,8 +242,8 @@ No editor desktop a mesma rede mostra os nós de decisão e de utilidade. Inform
 ![oil-wildcatter.net no UnBBayes com Test = yes e Seismic = diffuse](../assets/mcp-tutorial-pt/oil/light/03-evidence.png#only-light)
 ![oil-wildcatter.net no UnBBayes com Test = yes e Seismic = diffuse](../assets/mcp-tutorial-pt/oil/dark/03-evidence.png#only-dark)
 
-Uma observação: a probabilidade da evidência supõe que as decisões ainda não tomadas são escolhidas ao acaso,
-com a mesma chance (issue #936), e a resposta avisa isso.
+Uma observação: enquanto uma decisão está em aberto, todas as probabilidades são as que você teria se a opção tivesse
+sido sorteada, todas com a mesma chance, e você não soubesse qual saiu. A resposta avisa isso.
 
 ## 7. Garanta que o Claude use o UnBBayes
 

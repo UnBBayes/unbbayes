@@ -19,6 +19,7 @@ import unbbayes.gui.SplashScreen;
 import unbbayes.gui.UnBBayesFrame;
 import unbbayes.io.BaseIO;
 import unbbayes.io.FileExtensionIODelegator;
+import unbbayes.io.LearnedFromFileIO;
 import unbbayes.io.configurations.ConfigurationsIO;
 import unbbayes.io.configurations.ConfigurationsIOInputStream;
 import unbbayes.io.exception.UBIOException;
@@ -194,6 +195,7 @@ public class MainController {
 								.getSupportedFilesDescription(false));
 			}
 			moduleToUse.getIO().save(file, moduleToUse.getPersistingGraph());
+			LearnedFromFileIO.saveBeside(file, moduleToUse.getIO(), moduleToUse.getPersistingGraph());
 		} catch (NullPointerException e) {
 			throw new NoObjectToBeSavedException(
 					resource.getString("cannotHandleFileFormat"), e);
@@ -239,6 +241,7 @@ public class MainController {
 						+ ": " + ioToUse.getSupportedFilesDescription(false));
 			}
 			ioToUse.save(file, graphToSave);
+			LearnedFromFileIO.saveBeside(file, ioToUse, graphToSave);
 		} catch (NullPointerException e) {
 			throw new UBIOException(
 					resource.getString("cannotHandleFileFormat"), e);

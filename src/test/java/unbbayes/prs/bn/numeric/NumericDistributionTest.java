@@ -248,4 +248,15 @@ public class NumericDistributionTest {
 		assertEquals(Double.NEGATIVE_INFINITY, StandardNormal.logUpperTail(Double.POSITIVE_INFINITY), 0);
 		assertEquals(Double.NEGATIVE_INFINITY, StandardNormal.logBetween(3, 3), 0);
 	}
+
+	@Test
+	public void theLargestDensityIsTheOneAtThePeak() {
+		NormalDistribution normal = new NormalDistribution(3, 2);
+		assertEquals(1 / (2 * Math.sqrt(2 * Math.PI)), normal.peakDensity(), 1e-15);
+		// cut off on one side of the mean, the peak is at the nearest limit
+		assertEquals(normal.truncate(5, 9).density(5), normal.truncate(5, 9).peakDensity(), 0);
+		assertEquals(normal.truncate(-4, 1).density(1), normal.truncate(-4, 1).peakDensity(), 0);
+		assertEquals(0.25, new UniformDistribution(1, 5, false).peakDensity(), 0);
+		assertEquals(0.2, new UniformDistribution(1, 5, true).peakDensity(), 0);
+	}
 }

@@ -200,6 +200,10 @@ propagate. `Test` still shows two numbers, but they answer a what-if: *if* the r
 They don't say which option to choose. Each number counts only the cases that end with this evidence. An option can look
 good because its bad cases are left out. So enter your decision first, and then what you see after it.
 
+The other nodes count both options of `Test`, as if she had tossed a coin and not told you the result. But now the coin isn't
+even any more: a closed result is more likely without the test (33 %) than with it (24 %), so *not tested* counts more. To see
+the probabilities for one option, choose it.
+
 ## Known issues
 
 - [#625](https://github.com/UnBBayes/unbbayes/issues/625): the drawing cuts names of six letters or more

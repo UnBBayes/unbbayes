@@ -178,7 +178,25 @@ public class AssistantPanelTest {
 		assertEquals(Provider.OLLAMA, saved.getProvider());
 		assertEquals("qwen3.5:9b", saved.getModel());
 		assertNull(saved.getApiKey());
-		assertTrue(panel.getConversationHtml().contains("Every number comes from UnBBayes"));
+		assertTrue(panel.getConversationHtml().contains("UnBBayes calculates the probabilities."));
+	}
+
+	/**
+	 * The first message says which numbers are the assistant's own (#3613). It used to say that every number
+	 * comes from UnBBayes, which isn't true of the tables that the assistant fills in.
+	 */
+	@Test
+	public void theFirstMessageSaysThatTableNumbersAreEstimates() {
+		for (Locale locale : new Locale[] { Locale.ENGLISH, new Locale("pt", "BR") }) {
+			boolean english = locale == Locale.ENGLISH;
+			ResourceBundle text = ResourceBundle.getBundle("unbbayes.gui.assistant.resources.AssistantResources", locale);
+			for (String key : new String[] { "welcome", "welcomeAskFirst" }) {
+				String message = text.getString(key);
+				assertTrue(message, message.contains(english ? "The numbers I put into tables are my own estimates"
+						: "Os números que eu ponho nas tabelas são estimativas minhas"));
+				assertFalse(message, message.contains(english ? "very number comes from" : "odos os números vêm"));
+			}
+		}
 	}
 
 	/** Without Ollama no service is chosen for the user, and nothing can be saved or sent (#2906). */

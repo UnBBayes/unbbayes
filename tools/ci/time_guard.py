@@ -19,12 +19,13 @@ else. The Uber TL decides them: first on #2686, changed in #3666 with the measur
 - a new test class: over 10 s;
 - a job: above main's p90 AND more than 20% AND more than 30 s above main's p50;
 - any job over 300 s: reported; the jobs listed as known debt, and those whose p90 on main is over it too, never fail on
-  this flag;
+  this flag. A job that main's baseline doesn't have fails on it on any runner: a new job starts well below the limit;
+- a job on a runner of unknown speed (below): over 3 times main's p90 AND over 120 s. No runner explains that much;
 - the run's wall time over 300 s: reported only, until main is under it.
 
 Before a time is compared it is divided by the speed of its runner: the median, over the classes of that job, of this run's
-time by main's p50, never under 1. A job with fewer than 5 such classes has no known speed: its flags for a slower class or job are
-only reported. On 2026-12-24 that median went from 0.6 to 1.4. The first version of these rules compared
+time by main's p50, never under 1. A job with fewer than 5 such classes has no known speed: its flags for a slower class, a slower
+job and the 300 s line are only reported, except as the two rules above say. On 2026-12-24 that median went from 0.6 to 1.4. The first version of these rules compared
 with p50, in any one job, without the runner's speed: it flagged 57 of 60 pull request Builds. This one flags 4 of the same
 60, and 3 of those had a new slow test (#2686 has the numbers).
 
@@ -71,6 +72,9 @@ def _is(name, entries):
 
 
 UNKNOWN_SPEED = " (reported only: too few test classes to know the speed of the runner)"
+
+
+NEW_JOB = " (main's baseline doesn't have this job yet: a new job starts below the limit)"
 
 
 def shown(name):
@@ -126,7 +130,7 @@ def class_flags(cur, base_classes, speed, t):
 def compare(baseline, cur, t):
     """The flags, slowest excess first: [{"kind", "name", "now", "p50", "p90", "why", "fails"}].
 
-    kind: class | new-class | job | job-limit | run. "fails" says whether the flag may fail the check when it enforces.
+    kind: class | new-class | job | job-far-over | job-limit | run. "fails" says whether the flag may fail the check when it enforces.
     Pure: no clock, no network."""
     base_classes = (baseline or {}).get("classes") or {}
     base_jobs = (baseline or {}).get("jobs") or {}
@@ -148,11 +152,18 @@ def compare(baseline, cur, t):
                               "why": f"above main's p90, and more than {round((j['over_p50_ratio'] - 1) * 100)}% and "
                                      f"{j['over_p50_seconds']} s above its p50"
                                      + ("" if shard in speed else UNKNOWN_SPEED)})
+            u = t["job_unknown_speed"]
+            if shard not in speed and now > b["p90"] * u["over_p90_times"] and now > u["over_seconds"]:
+                flags.append({"kind": "job-far-over", "name": name, "now": now, "p50": b["p50"], "p90": b["p90"], "fails": may_fail,
+                              "why": f"more than {u['over_p90_times']} times main's p90 and over {u['over_seconds']} s: "
+                                     "more than a slow runner explains"})
         if now > t["job_limit_seconds"]:
+            new = bool(base_jobs) and b is None                       # without any baseline no job is known to be new
             debt = _is(name, t.get("known_debt_jobs", [])) or bool(b and b["p90"] > t["job_limit_seconds"])
             flags.append({"kind": "job-limit", "name": name, "now": now, "p50": b["p50"] if b else None,
-                          "p90": b["p90"] if b else None, "fails": may_fail and not debt,
-                          "why": f"over {t['job_limit_seconds']} s" + (" (known debt: reported, never fails here)" if debt else "")})
+                          "p90": b["p90"] if b else None, "fails": may_fail and not debt and (new or shard in speed),
+                          "why": f"over {t['job_limit_seconds']} s" + (" (known debt: reported, never fails here)" if debt else
+                                                                      NEW_JOB if new else "" if shard in speed else UNKNOWN_SPEED)})
 
     if cur.get("wall") is not None and cur["wall"] > t["run_wall_seconds"]:
         w = (baseline or {}).get("wall") or {}

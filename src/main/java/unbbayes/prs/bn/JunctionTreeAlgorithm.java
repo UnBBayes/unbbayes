@@ -21,6 +21,7 @@ import unbbayes.controller.INetworkMediator;
 import unbbayes.prs.Edge;
 import unbbayes.prs.Graph;
 import unbbayes.prs.INode;
+import unbbayes.prs.LearnedFromFile;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.cpt.impl.InCliqueConditionalProbabilityExtractor;
 import unbbayes.prs.bn.cpt.impl.NormalizeTableFunction;
@@ -421,7 +422,7 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 						for (Clique clique : network.getJunctionTree()
 								.getCliques()) {
 							try {
-								clique.normalize();
+								clique.normalizeTogether();
 								for (Node node : clique
 										.getAssociatedProbabilisticNodes()) {
 									if (node instanceof TreeVariable) {
@@ -704,7 +705,7 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 						for (Clique clique : network.getJunctionTree()
 								.getCliques()) {
 							try {
-								clique.normalize();
+								clique.normalizeTogether();
 								for (Node node : clique
 										.getAssociatedProbabilisticNodes()) {
 									if (node instanceof TreeVariable) {
@@ -1149,7 +1150,7 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 					for (Clique clique : network.getJunctionTree()
 							.getCliques()) {
 						try {
-							clique.normalize();
+							clique.normalizeTogether();
 							for (Node node : clique
 									.getAssociatedProbabilisticNodes()) {
 								if (node instanceof TreeVariable) {
@@ -5105,6 +5106,7 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 			this.originalNet = originalNet;
 			setCreateLog(originalNet.isCreateLog());
 			setWriteLogToDisk(originalNet.isWriteLogToDisk());
+			LearnedFromFile.setText(this, LearnedFromFile.textOf(originalNet)); // its numbers still come from the file (#3408)
 
 			// copy nodes
 			for (Node node : originalNet.getNodes()) {

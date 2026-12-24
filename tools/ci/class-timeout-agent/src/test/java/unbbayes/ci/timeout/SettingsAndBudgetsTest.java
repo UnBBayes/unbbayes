@@ -24,9 +24,9 @@ public class SettingsAndBudgetsTest {
 	}
 
 	@Test
-	public void defaultsAreGenerous() {
+	public void defaults() {
 		Settings s = Settings.parse(null);
-		assertEquals(900, s.floorSeconds, 0);
+		assertEquals("a hanging test must not hold the merge queue for long (#3627)", 180, s.floorSeconds, 0);
 		assertEquals(1800, s.unknownSeconds, 0);
 		assertEquals(30, s.graceSeconds, 0);
 		assertEquals(1000, s.periodMillis);

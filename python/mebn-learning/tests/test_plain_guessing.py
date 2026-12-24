@@ -29,24 +29,43 @@ def _script():
 script = _script()
 
 
-@pytest.fixture(scope="module")
-def generated():
+def _published(rules):
     """A generated database, and H5's own report on it, as the published file has it."""
     db = h5.generated_database(3)
-    return db, json.loads(json.dumps(h5.run_database(db, "T0", seed=7, arms=("A0", "ONE")).to_dict()))
+    report = h5.run_database(db, "T0", rules=RULE_SETS[rules], seed=7, arms=("A0", "ONE"))
+    return db, json.loads(json.dumps(report.to_dict()))
 
 
-def test_it_is_the_frequencies_of_the_training_rows(generated):
-    """Counted again by hand: (n + 1/r) / (N + 1) over the training rows of each fold, with r states."""
+@pytest.fixture(scope="module")
+def generated():
+    return _published("main")
+
+
+@pytest.fixture(scope="module", params=["main", "sensitivity"])
+def under_each_rule_set(request):
+    return _published(request.param)
+
+
+def test_the_rule_sets_differ_here(generated):
+    """Or the tests under each of them would show nothing."""
     db, published = generated
+    other = script.guess(db, _published("sensitivity")[1])
+    assert other["rules"] == "sensitivity"
+    assert other["plain_guessing"] != pytest.approx(script.guess(db, published)["plain_guessing"], abs=1e-4)
+
+
+def test_it_is_the_frequencies_of_the_training_rows(under_each_rule_set):
+    """Counted again by hand: (n + 1/r) / (N + 1) over the training rows of each fold, with r states."""
+    db, published = under_each_rule_set
+    rules = RULE_SETS[published["rules"]]
     got = script.guess(db, published)
-    full = preprocess(db, RULE_SETS["main"])
+    full = preprocess(db, rules)
     split = h5.make_split(full.schema, full.skeleton, "T0", 7)
     total, values = 0.0, 0
     for column in published["templates"]:
         mine = []
         for k in range(split.n_folds):
-            ld = preprocess(db, RULE_SETS["main"], {t: split.fold[t] != k for t in full.schema.types})
+            ld = preprocess(db, rules, {t: split.fold[t] != k for t in full.schema.types})
             if column not in ld.order:
                 continue
             a, y = ld.schema.attr(column), ld.values[column]
@@ -61,9 +80,9 @@ def test_it_is_the_frequencies_of_the_training_rows(generated):
     assert got["published_loss"] == published["loss"]
 
 
-def test_where_nothing_was_learned_it_is_a0(generated):
+def test_where_nothing_was_learned_it_is_a0(under_each_rule_set):
     """The proof that the split and the values are the published ones."""
-    db, published = generated
+    db, published = under_each_rule_set
     learned = {f["template"] for f in published["fragments"] if f["parents"]}
     same = [c for c in published["templates"] if c not in learned]
     assert same, "the database needs a column without a learned parent"
@@ -155,3 +174,32 @@ def test_the_readme_has_the_saved_numbers():
         for c, d in worse.items():
             if d > script.SAME:
                 assert c.split(".")[0] in readme and f"{d:+.4f}" in readme, f"{c} is worse than guessing"
+
+
+def test_the_readme_s_examples_are_the_saved_ones():
+    """The numbers in its sentences, not only those in its table."""
+    readme = " ".join((FOLDER / "README.md").read_text(encoding="utf-8").split())
+    saved = {
+        r["database"]: r for r in json.loads(SAVED.read_text(encoding="utf-8"))["databases"] if r["rules"] == "main"
+    }
+
+    def part(name, *columns):
+        """How much of A0's gain over guessing on a database comes from these columns, and the whole gain."""
+        r = saved[name]
+        gain = {
+            c: (g - r["published_loss_per_template"][c]["A0"]) * r["values_per_template"][c] / r["held_out_values"]
+            for c, g in r["plain_guessing_per_template"].items()
+        }
+        return sum(gain[c] for c in columns), sum(gain.values())
+
+    salt = saved["rel-salt"]
+    (billing,) = [c for c in salt["plain_guessing_per_template"] if c.endswith(".BILLINGCOMPANYCODE")]
+    a0, guessed = salt["published_loss_per_template"][billing]["A0"], salt["plain_guessing_per_template"][billing]
+    assert f"`BILLINGCOMPANYCODE` has a loss of {a0:.4f} with `SALESORGANIZATION`" in readme
+    assert f"as its parent, and {guessed:.4f} when guessed" in readme
+    name, gain = part("rel-stack", "badges.Name")
+    assert f"`badges.Name` makes up {name:.4f} of the {gain:.4f}." in readme
+    items = ("PLANT", "SHIPPINGPOINT", "ITEMINCOTERMSCLASSIFICATION")
+    three, gain = part("rel-salt", *(f"salesdocumentitem.{c}" for c in items))
+    assert f"three columns of `salesdocumentitem` make up {three:.2f} of the {gain:.2f}:" in readme
+    assert all(f"`{c}`" in readme for c in items)

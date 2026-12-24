@@ -133,8 +133,8 @@ Exemplo, em `oil-wildcatter.net`: `expected_utilities` `{}` dá "Best option for
 com as utilidades 22,5 (testar) e 20,0 (não testar). Com `{"evidence": {"Test": "yes", "Seismic": "diffuse"}}` a
 melhor opção de Drill é não perfurar (−10 contra −40,49). Enquanto uma decisão está em aberto, leia em `bestPlan` o
 que vem depois dela: aqui, perfurar se Seismic for closed ou open e não perfurar se for diffuse, supondo que o teste é
-feito. A probabilidade da evidência supõe que as decisões
-ainda não tomadas são escolhidas ao acaso, com a mesma chance (#936).
+feito. Enquanto uma decisão está em aberto, todas as probabilidades, também a da evidência, são as que você teria se a opção
+tivesse sido sorteada, todas com a mesma chance, e você não soubesse qual saiu (#3488).
 
 Uma opção pode ser impossível com a evidência: por exemplo, quem teve reação a um remédio não pode ser alguém que não o
 tomou. Ela tem então `null` em vez de um número, a decisão a lista em `impossible`, e ela nunca é a melhor opção.

@@ -31,8 +31,7 @@ import org.semanticweb.owlapi.reasoner.OWLReasoner;
  * answer: a named individual <code>x</code> is an instance of <code>P value i</code> if and only if the ontology entails
  * <code>P(x, i)</code>, which is what the reasoner's property values list.
  * <p>
- * Every other shape (<code>some</code>, <code>only</code>, negation, a class conjoined with one of those, ...)
- * is not handled: {@link #instances(OWLClassExpression, OWLReasoner)} returns <code>null</code> and the caller asks the
+ * Every other shape (<code>some</code>, <code>only</code>, negation, ...) is not handled: {@link #instances(OWLClassExpression, OWLReasoner)} returns <code>null</code> and the caller asks the
  * reasoner as before. A conjunction is handled when at least one operand is cheap to list; each remaining operand is
  * then checked for those candidates only, by the reasoner's entailment test, so the answer stays exact.
  */
@@ -40,6 +39,21 @@ public final class CheapInstanceRetrieval {
 
 	private CheapInstanceRetrieval() {
 		// static helpers only
+	}
+
+	/**
+	 * Every question for the individuals of an expression goes through here: the lookups of this class come first, then
+	 * {@link JointInstanceCheck}, and the reasoner's slow way only if neither has an answer (#3628).
+	 * @param expression the class expression to query
+	 * @param reasoner the reasoner holding the ontology
+	 * @return the named instances of the expression, never <code>null</code>
+	 */
+	public static Set<OWLNamedIndividual> allInstances(OWLClassExpression expression, OWLReasoner reasoner) {
+		Set<OWLNamedIndividual> ret = instances(expression, reasoner);
+		if (ret == null) {
+			ret = JointInstanceCheck.instances(expression, reasoner);
+		}
+		return ret != null ? ret : reasoner.getInstances(expression, false).getFlattened();
 	}
 
 	/**
@@ -146,7 +160,7 @@ public final class CheapInstanceRetrieval {
 			OWLDataHasValue hasValue = (OWLDataHasValue) expression;
 			if (!hasValue.getProperty().isAnonymous()) {
 				OWLDataProperty property = hasValue.getProperty().asOWLDataProperty();
-				if (reasoner.getDataPropertyValues(individual, property).contains(hasValue.getValue())) {
+				if (DataValues.of(individual, property, reasoner).contains(hasValue.getValue())) {
 					return true;
 				}
 			}
