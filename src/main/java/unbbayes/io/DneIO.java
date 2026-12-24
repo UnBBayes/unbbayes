@@ -37,6 +37,7 @@ import unbbayes.prs.bn.PotentialTable;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.ProbabilisticNode;
 import unbbayes.prs.bn.SingleEntityNetwork;
+import unbbayes.prs.bn.numeric.NumericPartText;
 import unbbayes.prs.builder.IProbabilisticNetworkBuilder;
 import unbbayes.prs.builder.impl.DefaultProbabilisticNetworkBuilder;
 import unbbayes.prs.builder.impl.DefaultProbabilisticNodeBuilder;
@@ -62,6 +63,9 @@ public class DneIO implements BaseIO {
 	// since the StreamTokenizer is not counting linenumber depending on the configuration,
 	// let's count it by ourselves
 	protected long lineno = 1;
+
+	/** see {@link #setStatesOnly(boolean)} */
+	private boolean isStatesOnly = false;
 	
 	/**
 	 * RGB colours of probabilistic description/explanation nodes read by
@@ -1622,6 +1626,15 @@ public class DneIO implements BaseIO {
 	}
 	
 	/**
+	 * Says what {@link #save(File, Graph)} does with a node whose table is calculated from a distribution (issue #2803).
+	 * @param statesOnly true to save its states and its table, without the distribution; false, the default, to refuse the network,
+	 * so that nobody loses a distribution without a word
+	 */
+	public void setStatesOnly(boolean statesOnly) {
+		this.isStatesOnly = statesOnly;
+	}
+
+	/**
 	 * Checks that a node can be saved in a DNE file: discrete chance nodes, decision nodes and utility nodes can (issue #85).
 	 * @param node : node to check
 	 * @throws IllegalArgumentException if the node cannot be saved
@@ -1640,6 +1653,10 @@ public class DneIO implements BaseIO {
 			}
 		} else if (!(node instanceof IRandomVariable) || node.getStatesSize() <= 0) {
 			kind = "non-discrete";
+		}
+		if (!isStatesOnly && !NumericPartText.of(node).isEmpty()) {
+			throw new IllegalArgumentException("Cannot save the distribution of node " + node.getName()
+					+ " in the Netica .dne format, which has only states and tables. Save the network as .net or .xml instead.");
 		}
 		if (kind != null) {
 			throw new IllegalArgumentException("Cannot save the " + kind + " node " + node.getName()

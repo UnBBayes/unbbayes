@@ -89,6 +89,21 @@ probabilidade depois do que foi observado. Para ver quanto os passos importam, p
 **Uma média e uma chance** têm o rótulo da resposta. Um **extremo de *9 de cada 10 casos*** também pode ser aproximado porque quase
 nenhum valor é provável perto dele: então uma diferença mínima o leva para longe, e mais passos não ajudam.
 
+## Arquivos
+
+**`.net` e `.xml` guardam tudo:** o tipo, a distribuição, os passos e as tabelas. Os passos são salvos como estados comuns, e o resto vai
+em linhas extras.
+
+| O que você faz | O que acontece |
+|---|---|
+| Abrir o arquivo numa versão anterior à 4.53.0 | Ele abre, como uma rede com estados, e dá as mesmas probabilidades para eles |
+| **Salvar ali** | **Os números se perdem:** o arquivo passa a ter só estados e tabelas. Guarde uma cópia do seu arquivo |
+| Salvar como `.dne` (Netica) | É recusado, porque o formato não tem lugar para uma distribuição. Salve como `.net` ou `.xml` |
+| Mudar uma distribuição no arquivo com um editor de texto | As tabelas são calculadas de novo ao abrir, e um aviso diz de quais nós |
+
+Se o UnBBayes não conseguir ler uma distribuição, por exemplo a de uma versão mais nova, o arquivo abre assim mesmo. O nó fica com os
+estados e a tabela do arquivo, e um aviso diz isso. Se você salvar o arquivo depois disso, a distribuição se perde.
+
 ## O que não é possível
 
 O UnBBayes recusa estes casos com uma mensagem, em inglês, e não muda nada:
