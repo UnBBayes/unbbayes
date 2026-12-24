@@ -182,6 +182,39 @@ public class ClassicEditorEditingTest {
 		});
 	}
 
+	/** The MFrag on the screen shows at once which of its input nodes have lost their node (#3384). */
+	@Test
+	public void deletingAnMFragEmptiesTheInputNodesOnTheScreen() throws Exception {
+		MultiEntityBayesianNetwork starTrek = unbbayes.io.mebn.UbfIO.getInstance().loadMebn(
+				new java.io.File("../../examples/mebn/StarTrek/StarTrek.ubf"));
+		SwingUtilities.invokeAndWait(() -> {
+			try {
+				MEBNNetworkWindow window = new MEBNNetworkWindow(starTrek);
+				MEBNController classic = (MEBNController) window.getController();
+				MFrag starship = starTrek.getMFragByName("Starship_MFrag");
+				MFrag danger = starTrek.getMFragByName("DangerToSelf_MFrag");
+				InputNode species = danger.getInputNodeList().stream()
+						.filter(input -> input.getLabel().startsWith("OperatorSpecies")).findFirst().get();
+				classic.setCurrentMFrag(danger);
+				MEBNGraphPane pane = (MEBNGraphPane) window.getGraphPane();
+				assertEquals(species.getLabel(), pane.getNodeUShape(species).getLabel());
+				MTheoryTree tree = classic.getMebnEditionPane().getMTheoryTree();
+				List<String> asked = new ArrayList<String>();
+				tree.confirm = question -> !asked.add(question);
+				chooseDelete(tree, "popupMFrag", starship, 1);
+				assertTrue(asked.toString(), asked.get(0).contains("- " + species.getName() + " in DangerToSelf_MFrag: OperatorSpecies"));
+				assertTrue(starTrek.getDomainMFragList().contains(starship));
+				tree.confirm = question -> true;
+				chooseDelete(tree, "popupMFrag", starship, 1);
+				assertEquals(danger, classic.getCurrentMFrag());
+				assertNull(species.getInputInstanceOf());
+				assertEquals(" ", pane.getNodeUShape(species).getLabel());
+			} catch (Exception e) {
+				throw new AssertionError(e);
+			}
+		});
+	}
+
 	/** The panel's button asks when formulas use the node, and works on the panel's node, also with nothing selected (#3406). */
 	@Test
 	public void takingAnArgumentOffInThePanelAsksFirst() throws Exception {
