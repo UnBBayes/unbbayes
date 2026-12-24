@@ -13,6 +13,7 @@ import javax.swing.SwingUtilities;
 import unbbayes.gui.LoadWarningsDialog;
 import unbbayes.gui.UnBBayesFrame;
 import unbbayes.io.LoadWarning;
+import unbbayes.prs.INode;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
 import unbbayes.util.ResourceController;
 
@@ -40,6 +41,9 @@ public final class ReadingWarnings {
 	/** {@link LoadWarning#getCode()}: the .ubf file gives some entities, such as time steps, no place in their order (#3502). */
 	public static final String ORDER_INCOMPLETE = "UbfOrderIncomplete";
 
+	/** {@link LoadWarning#getCode()}: a state of a node can't be read (#3869). */
+	public static final String STATE_LOST = "StateLost";
+
 	static final String NAMES_MORE = "UbfNamesMore";
 
 	/** So many names are shown in a list at most. */
@@ -55,6 +59,11 @@ public final class ReadingWarnings {
 		LoadWarning warning = new LoadWarning(code, text(code, arguments));
 		System.err.println(warning);
 		warnings.add(warning);
+	}
+
+	/** @param state the IRI of the state in the file; the user sees its name only */
+	public void addLostState(INode node, String state) {
+		add(STATE_LOST, state.substring(state.lastIndexOf('#') + 1), node.getName());
 	}
 
 	private static String text(String key, Object... arguments) {

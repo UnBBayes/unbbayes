@@ -12,6 +12,7 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -163,6 +164,12 @@ public class OWLAPICompatiblePROWLIO extends PrOwlIO implements IOWLAPIOntologyU
 	private IPROWL2ModelUser prowlModelUserDelegator;
 	
 	private INonPROWLClassExtractor nonPROWLClassExtractor;
+
+	/**
+	 * The individuals whose name differs only in upper and lower case from that of an individual read before, by name. Entities
+	 * with such names are one and the same, but states are not (#3869).
+	 */
+	private Map<String, IRI> namesInAnotherCase = new LinkedHashMap<String, IRI>();
 
 	/** What the last call of {@link #loadMebn(File)} left out or read in another way (#3333). */
 	protected ReadingWarnings readingWarnings = new ReadingWarnings();
@@ -351,6 +358,7 @@ public class OWLAPICompatiblePROWLIO extends PrOwlIO implements IOWLAPIOntologyU
 		}
 		
 		this.readingWarnings = new ReadingWarnings();
+		forgetNamesInAnotherCase();
 		
 		// fill the storage implementor of MEBN (a reference to an object that loaded/saved the mebn last time)
 		mebn.setStorageImplementor(OWLAPIStorageImplementorDecorator.newInstance(ontology));
@@ -2223,6 +2231,41 @@ public class OWLAPICompatiblePROWLIO extends PrOwlIO implements IOWLAPIOntologyU
 	}
 	
 	/**
+	 * Remembers an individual that {@link ObjectEntity#addInstance(String)} took for another one, because their names differ only in
+	 * upper and lower case. {@link #addStatesInAnotherCase} makes a state of it.
+	 *
+	 * @param instance what {@link ObjectEntity#addInstance(String)} returned for the name
+	 */
+	protected void noteNameInAnotherCase(String name, ObjectEntityInstance instance, IRI iri) {
+		if (!name.equals(instance.getName())) {
+			this.namesInAnotherCase.put(name, iri);
+		}
+	}
+
+	/**
+	 * Makes the states that have no instance of their own, because their name differs only in upper and lower case from another one.
+	 *
+	 * @param states gets them, by name
+	 */
+	protected void addStatesInAnotherCase(MultiEntityBayesianNetwork mebn, Map<String, CategoricalStateEntity> states) {
+		for (Map.Entry<String, IRI> name : this.namesInAnotherCase.entrySet()) {
+			CategoricalStateEntity state = mebn.getCategoricalStatesEntityContainer().createCategoricalEntity(name.getKey());
+			try {
+				IRIAwareMultiEntityBayesianNetwork.addIRIToMEBN(mebn, state, name.getValue());
+			} catch (Exception e) {
+				e.printStackTrace();
+			}
+			mebn.getNamesUsed().add(name.getKey());
+			states.put(name.getKey(), state);
+		}
+	}
+
+	/** To call before a model is read. */
+	protected void forgetNamesInAnotherCase() {
+		this.namesInAnotherCase.clear();
+	}
+
+	/**
 	 * Reads the OWL's ObjectEntity's individuals and fills the MEBN's OrdinaryVariableInstance
 	 * @param ontology : the OWL ontology (from OWL API) to be used to build the MEBN.
 	 * @param mebn : the loaded (but incomplete) MEBN object. This is an input and output argument (i.e. its values will be updated)
@@ -2342,6 +2385,7 @@ public class OWLAPICompatiblePROWLIO extends PrOwlIO implements IOWLAPIOntologyU
 						}
 
 						ObjectEntityInstance addedInstance = mebnEntity.addInstance(individualName);
+						noteNameInAnotherCase(individualName, addedInstance, individual.asOWLNamedIndividual().getIRI());
 						mebn.getObjectEntityContainer().addEntityInstance(addedInstance);
 						ret.put(individualName, addedInstance);
 						
