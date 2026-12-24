@@ -195,8 +195,8 @@ public final class HeadlessMebn {
 
 		/**
 		 * @return the precision of {@link #getMarginals()}: {@code float32}, the junction tree's, for nearly every answer, or
-		 *         {@code float64} when the floats were more than 1e-5 away from the double-precision pass, or gave no posterior,
-		 *         and the answer is that pass's (#2792, #2926)
+		 *         {@code float64} when the floats were more than 1e-5 away from the double-precision pass, gave 0 for a state that
+		 *         it finds possible, or gave no posterior, and the answer is that pass's (#2792, #2926, #3190)
 		 */
 		public String getPrecision() {
 			return precision;
@@ -999,10 +999,14 @@ public final class HeadlessMebn {
 		return false;
 	}
 
-	/** @return whether a marginal is more than {@link #FLOAT_TOLERANCE} from the pass's, or not a number */
+	/**
+	 * @return whether the double-precision pass must give the answer: a float marginal is more than {@link #FLOAT_TOLERANCE} from the
+	 *         pass's, or not a number, or 0 for a state that the pass says is possible (#3190). Such a zero is within the tolerance, but
+	 *         it says "impossible", and its logarithm is minus infinity
+	 */
 	private static boolean differs(double[] marginals, double[] exact) {
 		for (int i = 0; i < marginals.length; i++) {
-			if (!(Math.abs(marginals[i] - exact[i]) <= FLOAT_TOLERANCE)) {
+			if (!(Math.abs(marginals[i] - exact[i]) <= FLOAT_TOLERANCE) || marginals[i] == 0 && exact[i] > 0) {
 				return true;
 			}
 		}

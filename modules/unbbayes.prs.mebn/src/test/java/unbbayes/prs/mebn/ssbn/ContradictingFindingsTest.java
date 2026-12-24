@@ -249,6 +249,33 @@ public class ContradictingFindingsTest {
 		}
 	}
 
+	/**
+	 * A state that is possible never reads 0, on any core (#3190). 25 reports that agree leave the other two states near 1e-50, which no
+	 * float holds. The floats 1, 0, 0 are well within the tolerance, so only the zeros show that the double-precision answer is needed.
+	 */
+	@Test
+	public void aPossibleStateIsNotZero() throws Exception {
+		double[] prior = { 0.2, 0.3, 0.5 };
+		int[] counts = { 25, 0, 0 };
+		double[] expected = closedForm(prior, counts);
+		Answer a = ask(prior, counts, Order.BLOCKS);
+		assertEquals(Arrays.toString(a.getMarginals()), "float64", a.getPrecision());
+		for (int s = 0; s < expected.length; s++) {
+			// the tables are floats, so 25 reports carry their rounding 25 times
+			assertEquals(STATES[s] + ": " + Arrays.toString(a.getMarginals()), 1, a.getMarginals()[s] / expected[s], 1e-4);
+		}
+	}
+
+	/** Every other answer stays the floats': one whose small states a float holds, and one with a state the model rules out, which is 0. */
+	@Test
+	public void anImpossibleStateStaysZeroInTheFloatsAnswer() throws Exception {
+		Answer small = ask(new double[] { 0.2, 0.3, 0.5 }, new int[] { 5, 0, 0 }, Order.BLOCKS);
+		assertEquals(Arrays.toString(small.getMarginals()), "float32", small.getPrecision());
+		Answer ruledOut = ask(new double[] { 0.5, 0.5, 0 }, new int[] { 1, 0, 0 }, Order.BLOCKS);
+		assertEquals(Arrays.toString(ruledOut.getMarginals()), "float32", ruledOut.getPrecision());
+		assertEquals(0, ruledOut.getMarginals()[2], 0);
+	}
+
 	/** When the second pass cannot run, floats that look normal are not returned: 0.5, 0.5 and 0 add up to 1 and are wrong. */
 	@Test
 	public void normalLookingFloatsAreNotReturnedWhenTheSecondPassCannotRun() throws Exception {

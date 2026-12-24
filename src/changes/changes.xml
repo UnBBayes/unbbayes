@@ -121,6 +121,9 @@
 			<action dev="Rommel Carvalho" type="fix" issue="3119">
 				An XMLBIF file (.xml, versions 0.4 to 0.6) with a picture in it opens again; it failed on Java 9 and later. UnBBayes doesn't show the picture and doesn't write it when you save. A damaged picture is left out, and the rest of the file opens. (3119)
 			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3190">
+				Plug-in MEBN 1.24.0: in headless queries with findings, a state that is possible is never answered 0. When many findings agree, the other states can fall below what a 32-bit number holds; the answer then comes from the double-precision check, and its precision says float64. (3190)
+			</action>
 		</release>
 		<release version="4.51.1" date="unreleased" description="Fixes after 4.51.0. Issues refer to https://github.com/UnBBayes/unbbayes/issues">
 			<action dev="Rommel Carvalho" type="fix" issue="2916">

@@ -612,9 +612,9 @@ With ImageTypeReport(Rpt1) = Wheeled: an SSBN of 8 nodes, float32:
   que o modelo exclui (com probabilidade zero, a pergunta não tem posterior) dão `IMPOSSIBLE_EVIDENCE`, com a pergunta
   e as evidências na mensagem; antes do MEBN 1.23.0 essa pergunta era respondida com tudo zero. Uma
   pergunta com evidências também é calculada em precisão dupla, porque muitas evidências que se contradizem podem deixar o
-  `float32` errado sem nenhum sinal. Onde os dois diferem mais de 1e-5, a resposta é a da precisão dupla, e
-  o `getPrecision()` dela diz `float64` (numa resposta `float32` um estado ainda pode ler 0 quando está só
-  abaixo de cerca de 1e-45; `doublePosterior(true)` o dá em precisão dupla). Se
+  `float32` errado sem nenhum sinal. Onde os dois diferem mais de 1e-5, ou o `float32` dá 0 para um estado que é
+  possível, a resposta é a da precisão dupla, e o `getPrecision()` dela diz `float64`. (Sem evidências, um estado ainda
+  pode dar 0 quando está só abaixo de cerca de 1e-45; `doublePosterior(true)` o dá em precisão dupla.) Se
   essa conferência não puder rodar, o código é `EVIDENCE_UNDERFLOW`.
 - **Mais no resultado.** `result.toJson()` dá a resposta inteira em JSON, com o tamanho da SSBN e hashes SHA-256
   do modelo, da situação e das evidências. `new HeadlessMebn.Options()` desliga a poda, limita as células do maior
