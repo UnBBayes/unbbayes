@@ -38,6 +38,9 @@ it discards changes or replaces a file.
 - **Cancelling Save as keeps the window's file** (#2905). The window used to forget it.
 - **XMLBIF files with a picture open again** (#3119). They failed on Java 9 and later. UnBBayes doesn't show the picture,
   and doesn't write it when you save.
+- **Influence diagrams with two or more decisions no longer lose a utility in many cases** (#3531). The expected
+  utilities could leave one out, also without evidence, and a wrong option could then have the highest one. What is
+  left is under [Known limits](#known-limits).
 - Evidence files with many columns are written faster, with the same content (#2617).
 
 ### For developers

@@ -25,6 +25,7 @@ UnBBayes numbers each component `major.features.bugs`, counted since its first r
 
 - Save and Save as ask before they replace another file, and name every file they would replace (#2905, #3047). For the extra files of a MEBN model or an MSBN, this needs MEBN 1.24.0 or MSBN 1.2.2, the next versions of those plug-ins. Cancelling Save as keeps the window's file.
 - An XMLBIF file with a picture in it opens again; it failed on Java 9 and later (#3119). The picture isn't shown, and isn't written when you save.
+- Influence diagrams with two or more decisions no longer lose a utility in many cases (#3531). The expected utilities could leave one out, also without evidence, and a wrong option could then have the highest one. What is left is under *Known limits*.
 - Evidence files with many columns are written faster (#2617).
 - For plug-ins: a network canvas (`GraphPane`) works in a window that isn't a `NetworkWindow` (#2959).
 

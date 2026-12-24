@@ -39,6 +39,9 @@ antes de descartar mudanças ou substituir um arquivo.
 - **Cancelar o Salvar como mantém o arquivo da janela** (#2905). Antes, a janela o esquecia.
 - **Arquivos XMLBIF com uma imagem abrem de novo** (#3119). Eles falhavam no Java 9 e nos mais novos. O UnBBayes não
   mostra a imagem e não a grava quando você salva.
+- **Diagramas de influência com duas ou mais decisões não perdem mais uma utilidade em muitos casos** (#3531). As
+  utilidades esperadas podiam deixar uma de fora, também sem evidência, e uma opção errada podia então ficar com a
+  mais alta. O que falta está em [Limites conhecidos](#limites-conhecidos).
 - Arquivos de evidências com muitas colunas são gravados mais rápido, com o mesmo conteúdo (#2617).
 
 ### Para desenvolvedores
