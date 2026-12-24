@@ -1,0 +1,74 @@
+package unbbayes.gui;
+
+import java.awt.BasicStroke;
+import java.awt.Color;
+import java.awt.Component;
+import java.awt.Graphics;
+import java.awt.Graphics2D;
+import java.awt.RenderingHints;
+import java.awt.Shape;
+import java.awt.geom.RoundRectangle2D;
+
+import javax.swing.Icon;
+
+import com.formdev.flatlaf.util.UIScale;
+
+import unbbayes.draw.CanvasPalette;
+import unbbayes.draw.NodeStyle;
+import unbbayes.prs.Node;
+
+/** The small shape that says what kind a node is, in the colours of the theme at the time it is painted. */
+class NodeShape implements Icon {
+
+	private static final float WIDTH = 18, HEIGHT = 14, LINE = 1.5f, CORNER = 5;
+	/** How much of the line's colour is in the shape: enough to see, and the text beside it stays the strongest. */
+	private static final float FILL = 0.12f;
+
+	private final NodeStyle.Kind kind;
+	private final boolean explanation;
+
+	/** @param explanation whether it is an explanation node, which is grey */
+	NodeShape(NodeStyle.Kind kind, boolean explanation) {
+		this.kind = kind;
+		this.explanation = explanation;
+	}
+
+	/** @return the shape of this node. A plug-in's own kind of node looks like a chance node, as on the canvas */
+	static NodeShape of(Node node) {
+		NodeStyle.Kind kind = node.getType() == Node.DECISION_NODE_TYPE ? NodeStyle.Kind.DECISION
+				: node.getType() == Node.UTILITY_NODE_TYPE ? NodeStyle.Kind.UTILITY : NodeStyle.Kind.CHANCE;
+		return new NodeShape(kind, node.getInformationType() == Node.EXPLANATION_TYPE);
+	}
+
+	@Override
+	public void paintIcon(Component c, Graphics g, int x, int y) {
+		CanvasPalette palette = CanvasPalette.current();
+		Color line = explanation ? palette.mutedText() : palette.badge(kind);
+		Graphics2D g2 = (Graphics2D) g.create();
+		g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+		g2.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
+		float stroke = UIScale.scale(LINE);
+		float w = UIScale.scale(WIDTH) - stroke;
+		float h = UIScale.scale(HEIGHT) - stroke;
+		float corner = 2 * UIScale.scale(CORNER);
+		Shape shape = kind == NodeStyle.Kind.CHANCE
+				? new RoundRectangle2D.Float(x + stroke / 2, y + stroke / 2, w, h, corner, corner)
+				: NodeStyle.outline(kind, x + stroke / 2, y + stroke / 2, w, h);
+		g2.setColor(new Color(line.getRed(), line.getGreen(), line.getBlue(), Math.round(255 * FILL)));
+		g2.fill(shape);
+		g2.setColor(line);
+		g2.setStroke(new BasicStroke(stroke));
+		g2.draw(shape);
+		g2.dispose();
+	}
+
+	@Override
+	public int getIconWidth() {
+		return UIScale.scale(Math.round(WIDTH));
+	}
+
+	@Override
+	public int getIconHeight() {
+		return UIScale.scale(Math.round(HEIGHT));
+	}
+}
