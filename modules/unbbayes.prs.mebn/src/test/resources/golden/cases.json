@@ -561,6 +561,11 @@
    "issue": "#2413"
   },
   {
+   "file": "examples/mebn/ProcurementRedFlags/ProcurementRedFlags-Scene.plm",
+   "reason": "the scene of ProcurementRedFlags.ubf, a PR-OWL 2 model (step 2 of #358); ProcurementRedFlagsTest checks its answers",
+   "issue": "#2476"
+  },
+  {
    "file": "examples/mebn/ProcurementRedFlags/ProcurementRedFlags.ubf",
    "reason": "a PR-OWL 2 model: needs the PR-OWL 2 loader (step 2 of #358)",
    "issue": "#2476"

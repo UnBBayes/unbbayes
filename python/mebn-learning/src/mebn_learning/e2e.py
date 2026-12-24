@@ -28,7 +28,7 @@ from collections.abc import Callable, Mapping
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
-from . import __version__, mtheory
+from . import __version__, bridge, mtheory
 from .core import PRIOR_BDEU1
 
 SCHEMA = "mebn-learning/e2e-run/1"
@@ -168,9 +168,28 @@ def java_runner(classpath: str | None = None, java: str | None = None) -> JavaRu
     return run
 
 
+def _hide_paths(log: Path, out: Path) -> None:
+    """Take this computer's folders out of a step's log, since a run folder is made to be shared (#2712): the run folder becomes ``.``, the
+    bridge jar's cache ``<cache>`` and the home folder ``~``. The longest path goes first, as one may hold another."""
+    if not log.is_file():
+        return
+    names = {}
+    for folder, name in ((Path.home(), "~"), (bridge.cache_dir(), "<cache>"), (out, ".")):
+        for p in (folder.absolute(), folder.resolve()):
+            if p != Path(p.anchor):
+                names[str(p)] = name
+    text = log.read_text(encoding="utf-8", errors="replace")
+    clean = text
+    for path in sorted(names, key=len, reverse=True):
+        clean = clean.replace(path, names[path])
+    if clean != text:
+        log.write_text(clean, encoding="utf-8")
+
+
 def _java_step(runner: JavaRunner, step: str, args: list[str], main_class: str, out: Path) -> None:
     log = out / "logs" / f"{step}.log"
     code = runner(step, args, main_class, log)
+    _hide_paths(log, out)
     if code != 0:
         tail = ""
         if log.is_file():

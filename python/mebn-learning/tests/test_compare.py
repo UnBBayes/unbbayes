@@ -364,6 +364,29 @@ def test_a_query_that_fails_on_one_model_is_a_row_and_the_exit_code_stays_zero(b
 # --- determinism and inputs ---------------------------------------------------------------------------------------
 
 
+def test_the_engine_is_asked_on_the_sampled_world_only(tmp_path, monkeypatch):
+    """#2886: ``QueryWorld`` answers (it clears the model's own entities and findings), and a ``.plm`` is never passed."""
+    commands = []
+
+    def java_command(args, classpath=None, java=None, main_class=None):
+        commands.append((main_class, list(args)))
+        return ["java", *args]
+
+    class Done:
+        stdout, stderr, returncode = '{"answers": []}', "", 0
+
+    monkeypatch.setattr(mtheory, "java_command", java_command)
+    monkeypatch.setattr(compare.subprocess, "run", lambda *a, **k: Done())
+    model = tmp_path / "original.ubf"
+    model.write_text("")
+    model.with_suffix(".plm").write_text("(ASSERT (= (TERRAINTYPE RGN1) VERYROUGH))")
+    compare.headless_runner(max_cells=5, timeout_ms=6)(model, {"queries": []})
+    main_class, args = commands[-1]
+    assert main_class == "unbbayes.learning.mebn.sample.QueryWorld"
+    assert args[0] == str(model) and args[2:] == ["--max-cells", "5", "--timeout-ms", "6"]
+    assert not any("plm" in a or a == "--kb" for a in args)
+
+
 def test_two_runs_on_the_same_folder_give_the_same_bytes(base, tmp_path):
     data, theory = base
     folder = make_run(tmp_path / "run", data, theory, theory)

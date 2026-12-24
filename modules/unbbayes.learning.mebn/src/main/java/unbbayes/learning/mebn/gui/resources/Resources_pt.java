@@ -53,7 +53,7 @@ public class Resources_pt extends ListResourceBundle {
 					+ "<code>pipx install \"git+https://github.com/UnBBayes/unbbayes@mebn-learning-v0.2.0#subdirectory=python/mebn-learning\"</code><br><br>"
 					+ "Depois reinicie o UnBBayes, ou escolha o programa com Procurar neste diálogo.<br>"
 					+ "O primeiro passo do tutorial explica: {0}</html>" },
-			{ "tutorialUrl", "https://unbbayes.org/unbbayes/pt/aprendizagem-mebn-sem-janela/" },
+			{ "tutorialUrl", "https://unbbayes.org/unbbayes/pt/mebn-learning-na-janela/#o-que-voc%C3%AA-precisa" },
 			{ "originalTitle", "Original: {0}" },
 			{ "learnedTitle", "Aprendida: {0}" },
 			{ "reportTitle", "Relatório de comparação: {0}" },
