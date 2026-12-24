@@ -47,7 +47,7 @@ The Mac app is a zip today. It unpacks in the Downloads folder, and nothing tell
 
 | Today or planned | Here |
 |---|---|
-| Zip for the Mac, two builds (arm64, x64) | Becomes two disk images: `unbbayes-<version>-macos-aarch64.dmg` and `unbbayes-<version>-macos-x64.dmg` |
+| Zip for the Mac, two builds (arm64, x64) | Becomes two disk images: `unbbayes-<version>-macos-aarch64.dmg` and `unbbayes-<version>-macos-x64.dmg`. The zips go only after the disk images were tried from a real download on both kinds of Mac |
 | `LICENSE.txt` beside the app | Already in the app's folder, from the core's zip |
 | `README.txt` beside the app | Not in the Mac download. In the Windows and Linux zips it stays, without its lines about macOS |
 | UnBBayes' icon on the app ([#2904](https://github.com/UnBBayes/unbbayes/issues/2904)) | New shape on the Mac only; Windows and Linux stay |
