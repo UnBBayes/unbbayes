@@ -2,11 +2,13 @@
 elsewhere. Run: (cd mcp/eval/r1 && python3 -m unittest -v test_sandbox)"""
 import os
 import shutil
+import signal
 import socket
 import subprocess
 import sys
 import tempfile
 import threading
+import time
 import unittest
 from unittest import mock
 
@@ -125,6 +127,28 @@ class Sandbox(unittest.TestCase):
         self.assertIn("(deny appleevent-send)", sandbox.profile(self.work, sys.executable))
         self.assertIn("(deny process-exec*)", sandbox.profile(self.work, sys.executable))
 
+    def test_a_program_stops_when_the_harness_is_told_to(self):
+        marker = os.path.join(self.work, "pid")
+        program = "import os, time\nopen('pid', 'w').write(str(os.getpid()))\ntime.sleep(60)\n"
+        harness = ("import sys\nsys.path.insert(0, %r)\nimport arms, sandbox\nsandbox.stop_programs_with_me()\n"
+                   "arms.run_code(%r, sys.executable, %r, timeout=60)\n" % (os.path.dirname(sandbox.__file__), program, self.work))
+        proc = subprocess.Popen([sys.executable, "-c", harness])
+        end = time.monotonic() + 20
+        while time.monotonic() < end and not (os.path.exists(marker) and os.path.getsize(marker)):
+            time.sleep(0.05)
+        with open(marker) as f:
+            pid = int(f.read())
+        proc.terminate()
+        self.assertEqual(proc.wait(10), -signal.SIGTERM)
+        for _ in range(100):
+            try:
+                os.kill(pid, 0)
+            except ProcessLookupError:
+                return
+            time.sleep(0.05)
+        os.kill(pid, signal.SIGKILL)
+        self.fail("the program outlived the harness")
+
     def test_a_program_that_uses_too_much_memory_is_stopped(self):
         grow = "import time\nx = bytearray(300 * 2 ** 20)\nfor i in range(0, len(x), 4096): x[i] = 1\n%s\nprint('done')\n"
         path = os.path.join(self.work, "grow.py")
@@ -237,9 +261,10 @@ class Sandbox(unittest.TestCase):
     @unittest.skipUnless(python_with("problog"), "needs problog (R1_PGMPY_PYTHON)")
     def test_a_problog_program_works_inside(self):
         python = python_with("problog")
-        out, err = arms.run_problog("0.3::d.\n0.9::t :- d.\n0.1::t :- \\+d.\nevidence(t,true).\nquery(d).\n",
-                                    python, self.work)
-        self.assertIn("0.794", out)
+        for compiler in ("ddnnf", "sdd"):
+            out, err = arms.run_problog("0.3::d.\n0.9::t :- d.\n0.1::t :- \\+d.\nevidence(t,true).\nquery(d).\n",
+                                        python, self.work, compiler=compiler)
+            self.assertIn("0.794", out, compiler + err)
 
     def test_the_profile_names_the_working_folder_and_the_interpreter(self):
         text = sandbox.profile(self.work, sys.executable)

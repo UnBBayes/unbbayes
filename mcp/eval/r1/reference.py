@@ -142,8 +142,11 @@ def main():
     ap.add_argument("--out", required=True)
     ap.add_argument("--arms", default=",".join(ARMS))
     ap.add_argument("--items", help="comma-separated T1 query ids; all of them by default")
+    ap.add_argument("--compiler", default=arms.PROBLOG_COMPILER, choices=["sdd", "ddnnf"], help="for the problog arm")
     ap.add_argument("--jobs", type=int, default=1)
     args = ap.parse_args()
+    arms.PROBLOG_COMPILER = args.compiler
+    arms.sandbox.stop_programs_with_me()
     run(args) if args.command == "run" else record(args)
 
 

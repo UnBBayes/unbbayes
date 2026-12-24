@@ -41,6 +41,7 @@ SERVER_TIMEOUT = 600         # seconds per answer of the MCP server
 MAX_ROUNDS = 12              # chat rounds of the tool loop
 MCP_MIN_TOOLS = ("open_network", "describe_network", "set_evidence", "query")
 
+PROBLOG_COMPILER = "sdd"         # sdd (PySDD) or ddnnf (dsharp); chosen with reference.py, see the log
 PRIMARY = ("no-tools", "pgmpy-code", "problog", "mcp", "engine")
 SECONDARY = ("stdlib-code", "mcp-min", "mcp-no-describe", "pgmpy-code-no-repair")
 
@@ -438,11 +439,12 @@ def extract_problog(text):
     return max(blocks, key=len) if blocks else None
 
 
-def run_problog(program, python, workdir, timeout=CODE_TIMEOUT):
+def run_problog(program, python, workdir, timeout=CODE_TIMEOUT, compiler=None):
+    """Runs a program with a named compiler: ProbLog's own choice depends on what is installed (#2853)."""
     path = os.path.join(workdir, "model.pl")
     with open(path, "w", encoding="utf-8", errors="replace") as f:
         f.write(program)
-    stdout, stderr, rc = sandbox.run([python, "-W", "ignore", "-m", "problog", path], workdir, python, timeout,
+    stdout, stderr, rc = sandbox.run([python, "-W", "ignore", "-m", "problog", "-k", compiler or PROBLOG_COMPILER, path], workdir, python, timeout,
                                     exec_subpaths=sandbox.problog_bin(python))
     return stdout, stderr if rc else ""
 

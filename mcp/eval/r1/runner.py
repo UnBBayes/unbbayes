@@ -280,8 +280,24 @@ def interpreter_facts(wanted):
                            % (arm, library, pinned, python, (asked.stdout + asked.stderr).strip()[-200:]))
             version, installed = asked.stdout.split()[-2:]
             facts[arm] = {"python_version": version, "library": "%s %s" % (library, installed)}
+            if arm == "problog":
+                facts[arm].update(problog_compiler(python))
         else:
             facts[arm] = {"python_version": version}
+    return facts
+
+
+def problog_compiler(python):
+    """The compiler that the problog arm names, after a check that its package is the pinned one."""
+    facts = {"compiler": arms.PROBLOG_COMPILER}
+    if arms.PROBLOG_COMPILER == "sdd":
+        asked = subprocess.run([python, "-c", "import pysdd.sdd, importlib.metadata as m; print(m.version('PySDD'))"],
+                               capture_output=True, text=True)
+        pinned = pinned_versions()["PySDD"]
+        if asked.returncode or asked.stdout.strip() != pinned:
+            raise Stop("problog needs PySDD %s in %s (R1_PGMPY_PYTHON): %s"
+                       % (pinned, python, (asked.stdout + asked.stderr).strip()[-200:]))
+        facts["compiler"] += " (PySDD %s)" % pinned
     return facts
 
 
@@ -661,4 +677,5 @@ def main(argv=None):
 
 
 if __name__ == "__main__":
+    sandbox.stop_programs_with_me()
     main()

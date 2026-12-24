@@ -389,6 +389,18 @@ class Command(InFolder):
             runner.interpreter_facts({"stdlib-code"})
         self.assertEqual(runner.interpreter_facts({"no-tools", "mcp"}), {})
 
+    def test_problog_names_its_compiler_and_the_package_is_pinned(self):
+        def says(version, code=0):
+            return mock.patch.object(runner.subprocess, "run", return_value=mock.Mock(returncode=code, stdout=version, stderr=""))
+        with mock.patch.object(arms, "PROBLOG_COMPILER", "sdd"):
+            with says(runner.pinned_versions()["PySDD"] + "\n"):
+                self.assertIn("sdd (PySDD ", runner.problog_compiler("python")["compiler"])
+            for version, code in (("0.1", 0), ("", 1)):
+                with says(version, code), self.assertRaises(runner.Stop):
+                    runner.problog_compiler("python")
+        with mock.patch.object(arms, "PROBLOG_COMPILER", "ddnnf"):
+            self.assertEqual(runner.problog_compiler("python"), {"compiler": "ddnnf"})
+
 
 class Tasks(InFolder):
     """T3 and T4 lines go through the same path as T1's."""

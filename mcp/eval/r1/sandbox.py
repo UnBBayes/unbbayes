@@ -147,6 +147,24 @@ def group_memory(pgid):
     return total
 
 
+_running = set()                 # the process groups of the programs that run now
+
+
+def stop_programs_with_me():
+    """For a command's main(): when the harness is told to stop, its programs stop first. They have process groups of
+    their own, so otherwise they would go on without a time or memory limit. (Nothing helps against SIGKILL.)"""
+    def stop(number, frame):
+        for pgid in list(_running):
+            try:
+                os.killpg(pgid, signal.SIGKILL)
+            except (ProcessLookupError, PermissionError):
+                pass
+        signal.signal(number, signal.SIG_DFL)
+        os.kill(os.getpid(), number)
+    for number in (signal.SIGTERM, signal.SIGHUP):
+        signal.signal(number, stop)
+
+
 def run(argv, workdir, python, timeout, exec_subpaths=(), max_memory=MAX_MEMORY):
     """Runs argv in workdir, sandboxed unless R1_SANDBOX=off; HOME and TMPDIR are the working folder.
 
@@ -160,6 +178,7 @@ def run(argv, workdir, python, timeout, exec_subpaths=(), max_memory=MAX_MEMORY)
     out_path, err_path = os.path.join(workdir, ".stdout"), os.path.join(workdir, ".stderr")
     with open(out_path, "w") as out_f, open(err_path, "w") as err_f:
         proc = subprocess.Popen(full, stdout=out_f, stderr=err_f, cwd=workdir, env=env, start_new_session=True)
+        _running.add(proc.pid)
         stopped, end = None, time.monotonic() + timeout
         try:
             while stopped is None:
@@ -175,6 +194,7 @@ def run(argv, workdir, python, timeout, exec_subpaths=(), max_memory=MAX_MEMORY)
         finally:
             kill_group(proc)
             proc.wait()
+            _running.discard(proc.pid)
     with open(out_path, errors="replace") as f:
         out = f.read()
     with open(err_path, errors="replace") as f:
