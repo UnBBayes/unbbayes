@@ -35,25 +35,12 @@ public class ShippedScriptsTest {
 	private static final Map<String, String> WARNED = new TreeMap<String, String>();
 
 	static {
-		String starship = "\"any sr2\" matches no parent; the Starship models are corrected in a pull request of their own (#3149)";
 		REFUSED.put("examples/mebn/WineAndPizza/WineAndPizza.ubf WineSugar",
 				"the author's placeholder \"formula\" stands for three probabilities");
 		REFUSED.put("examples/mebn/WineAndPizza/WineAndPizza_Recursion.ubf WineType",
 				"no final else, and no other model says which probabilities it needs");
 		REFUSED.put("examples/mebn/WineAndPizza/WineAndPizza_Recursion.ubf OriginCountry",
 				"no final else, and no other model says which probabilities it needs");
-		WARNED.put("examples/mebn/StarTrek/StarTrek.ubf SRDistance", starship);
-		WARNED.put("examples/mebn/StarTrek/StarTrek_Laxmi.ubf SRDistance", starship);
-		WARNED.put("examples/mebn/StarTrek/StarTrek_Laxmi.ubf SRClass", starship);
-		WARNED.put("examples/mebn/StarTrek/StarTrek_Simple_TwoSTs.ubf SRDistance", starship);
-		WARNED.put("examples/mebn/StarTrek/StarTrek_Simple_TwoSTs.ubf SRClass", starship);
-		WARNED.put("modules/unbbayes.prs.mebn/examples/mebn/StarTrek/StarTrek.ubf SRDistance", starship);
-		WARNED.put("modules/unbbayes.prs.mebn/examples/mebn/StarTrek/StarTrek_Simple_TwoSTs.ubf SRDistance", starship);
-		WARNED.put("modules/unbbayes.prs.mebn/examples/mebn/StarTrek/StarTrek_Simple_TwoSTs.ubf SRClass", starship);
-		String zone = "\"any t\" doesn't match a parent (#3181); corrected with the Starship models (#3149)";
-		WARNED.put("examples/mebn/StarTrek/StarTrek_Laxmi.ubf ZoneMD", zone);
-		WARNED.put("examples/mebn/StarTrek/StarTrek_Simple_TwoSTs.ubf ZoneMD", zone);
-		WARNED.put("modules/unbbayes.prs.mebn/examples/mebn/StarTrek/StarTrek_Simple_TwoSTs.ubf ZoneMD", zone);
 	}
 
 	@Test
