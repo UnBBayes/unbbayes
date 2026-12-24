@@ -62,9 +62,11 @@ it discards changes or replaces a file.
   until 2027-01-01 (UTC). Until then, use the download.
 - **The MEBN editor doesn't ask about unsaved changes yet** ([#3068](https://github.com/UnBBayes/unbbayes/issues/3068)).
   Save a MEBN model before you close it.
-- **Loading a knowledge base in MEBN 1.23.2 can turn the order of time steps around.** Questions over time steps can then
-  get a wrong answer, with no message, in the window and from programs
-  ([#3311](https://github.com/UnBBayes/unbbayes/issues/3311)). MEBN 1.23.3 will fix it.
+- **A MEBN model saved after loading a knowledge base with MEBN 1.23.2 or earlier** can have its time steps in the wrong
+  order, and then questions over them get a wrong answer with no message
+  ([#3311](https://github.com/UnBBayes/unbbayes/issues/3311)). MEBN 1.23.3 no longer changes the order, but it can't see
+  it in a saved file. [Its release page](https://github.com/UnBBayes/unbbayes/releases/tag/mebn-v1.23.3) says how to put
+  it right.
 - **Saving a MEBN model can lose parts of its conditions:** a state or an entity in a condition, and the variables of
   ∀ and ∃. A model with ∀ or ∃ can't be opened again. Keep a copy of the earlier file
   ([#3545](https://github.com/UnBBayes/unbbayes/issues/3545)). In a call from a program, time steps given without

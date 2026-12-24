@@ -89,12 +89,12 @@ is the last node of the tree on the left, **DangerToSelf__ST0_T0**:
 
 | Node | State | Probability |
 |---|---|---|
-| DangerToSelf__ST0_T0 | Un | 74.58 % |
-| DangerToSelf__ST0_T0 | Hi | 13.91 % |
-| DangerToSelf__ST0_T0 | Medium | 7.14 % |
-| DangerToSelf__ST0_T0 | Low | 4.37 % |
+| DangerToSelf__ST0_T0 | Un | 74.51 % |
+| DangerToSelf__ST0_T0 | Hi | 13.84 % |
+| DangerToSelf__ST0_T0 | Medium | 7.10 % |
+| DangerToSelf__ST0_T0 | Low | 4.55 % |
 
-The danger to our starship is *Un*acceptable with 74.58 %. [A first MEBN model and query](../tutorials/mebn.md)
+The danger to our starship is *Un*acceptable with 74.51 %. [A first MEBN model and query](../tutorials/mebn.md)
 explains why, and what changes when a new sensor report comes in.
 
 ## How long it takes
