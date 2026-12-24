@@ -24,6 +24,7 @@ import org.junit.Assume;
 import org.junit.Before;
 import org.junit.Test;
 
+import unbbayes.gui.mebn.finding.EntityFindingEditionPane;
 import unbbayes.controller.mebn.IMEBNMediator;
 import unbbayes.controller.mebn.MEBNController;
 import unbbayes.gui.GraphAction;
@@ -39,6 +40,7 @@ import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
 import unbbayes.prs.mebn.OrdinaryVariable;
 import unbbayes.prs.mebn.ResidentNode;
 import unbbayes.prs.mebn.entity.ObjectEntity;
+import unbbayes.prs.mebn.entity.ObjectEntityInstanceOrdereable;
 import unbbayes.prs.mebn.exception.DuplicatedNameException;
 import unbbayes.prs.mebn.exception.ReservedWordException;
 
@@ -176,6 +178,39 @@ public class ClassicEditorEditingTest {
 						.anyMatch(context -> context.getLabel().equals("( StarshipZone() = z )")));
 				chooseDelete(tree, "popupNode", zone, 0);
 				assertFalse(data.getResidentNodeList().contains(zone));
+			} catch (Exception e) {
+				throw new AssertionError(e);
+			}
+		});
+	}
+
+	/** The MFrag on the screen shows at once which of its input nodes have lost their node (#3384). */
+	@Test
+	public void deletingAnMFragEmptiesTheInputNodesOnTheScreen() throws Exception {
+		MultiEntityBayesianNetwork starTrek = unbbayes.io.mebn.UbfIO.getInstance().loadMebn(
+				new java.io.File("../../examples/mebn/StarTrek/StarTrek.ubf"));
+		SwingUtilities.invokeAndWait(() -> {
+			try {
+				MEBNNetworkWindow window = new MEBNNetworkWindow(starTrek);
+				MEBNController classic = (MEBNController) window.getController();
+				MFrag starship = starTrek.getMFragByName("Starship_MFrag");
+				MFrag danger = starTrek.getMFragByName("DangerToSelf_MFrag");
+				InputNode species = danger.getInputNodeList().stream()
+						.filter(input -> input.getLabel().startsWith("OperatorSpecies")).findFirst().get();
+				classic.setCurrentMFrag(danger);
+				MEBNGraphPane pane = (MEBNGraphPane) window.getGraphPane();
+				assertEquals(species.getLabel(), pane.getNodeUShape(species).getLabel());
+				MTheoryTree tree = classic.getMebnEditionPane().getMTheoryTree();
+				List<String> asked = new ArrayList<String>();
+				tree.confirm = question -> !asked.add(question);
+				chooseDelete(tree, "popupMFrag", starship, 1);
+				assertTrue(asked.toString(), asked.get(0).contains("- " + species.getName() + " in DangerToSelf_MFrag: OperatorSpecies"));
+				assertTrue(starTrek.getDomainMFragList().contains(starship));
+				tree.confirm = question -> true;
+				chooseDelete(tree, "popupMFrag", starship, 1);
+				assertEquals(danger, classic.getCurrentMFrag());
+				assertNull(species.getInputInstanceOf());
+				assertEquals(" ", pane.getNodeUShape(species).getLabel());
 			} catch (Exception e) {
 				throw new AssertionError(e);
 			}
@@ -367,6 +402,68 @@ public class ClassicEditorEditingTest {
 				throw new AssertionError(e);
 			}
 		});
+	}
+
+	/** Steps that a program added without an order: the list says so, moving one sets it, and saving asks to check it (#3550). */
+	@Test
+	public void stepsWithoutAnOrderAreShownAndTold() throws Exception {
+		MultiEntityBayesianNetwork starTrek = unbbayes.io.mebn.UbfIO.getInstance().loadMebn(
+				new java.io.File("../../examples/mebn/StarTrek/StarTrek.ubf"));
+		ObjectEntity steps = starTrek.getObjectEntityContainer().getObjectEntityByName("TimeStep");
+		List<String> told = new ArrayList<String>();
+		java.io.File folder = java.nio.file.Files.createTempDirectory("steps").toFile();
+		try {
+			SwingUtilities.invokeAndWait(() -> {
+				try {
+					MEBNController classic = (MEBNController) new MEBNNetworkWindow(starTrek).getController();
+					classic.setWarn(told::add);
+					EntityFindingEditionPane pane = new EntityFindingEditionPane(classic);
+					pane.showEntityInstanceListPane(steps);
+					assertEquals("[T0, T1, T2, T3] ordered", listOf(pane));
+					starTrek.getObjectEntityContainer().addEntityInstance(steps.addInstance("Extra"));
+					pane.showEntityInstanceListPane(steps);
+					assertEquals("[T0, T1, T2, T3, Extra] These have no order yet.", listOf(pane));
+					unbbayes.io.mebn.UbfIO.getInstance().save(new java.io.File(folder, "steps.ubf"), starTrek);
+					classic.upEntityInstance((ObjectEntityInstanceOrdereable) steps.getInstanceByName("Extra"));
+					pane.showEntityInstanceListPane(steps);
+					assertEquals("[T0, T1, T2, Extra, T3] ordered", listOf(pane));
+				} catch (Exception e) {
+					throw new AssertionError(e);
+				}
+			});
+			SwingUtilities.invokeAndWait(() -> { });
+			assertEquals(told.toString(), 1, told.size());
+			assertTrue(told.get(0), told.get(0).contains("TimeStep") && told.get(0).contains("T3, Extra"));
+		} finally {
+			for (java.io.File file : folder.listFiles()) {
+				file.delete();
+			}
+			folder.delete();
+		}
+	}
+
+	/** The names in the pane's list of entities, and what is written above it. */
+	private static String listOf(java.awt.Container pane) {
+		for (java.awt.Component part : pane.getComponents()) {
+			if (part instanceof javax.swing.JScrollPane && ((javax.swing.JScrollPane) part).getViewport().getView() instanceof javax.swing.JList) {
+				javax.swing.ListModel<?> list = ((javax.swing.JList<?>) ((javax.swing.JScrollPane) part).getViewport().getView()).getModel();
+				if (list.getSize() == 0 || !(list.getElementAt(0) instanceof ObjectEntityInstanceOrdereable)) {
+					continue; // the list of types
+				}
+				List<String> names = new ArrayList<String>();
+				for (int i = 0; i < list.getSize(); i++) {
+					names.add(((ObjectEntityInstanceOrdereable) list.getElementAt(i)).getName());
+				}
+				javax.swing.JViewport above = ((javax.swing.JScrollPane) part).getColumnHeader();
+				String said = above == null || above.getView() == null ? "ordered" : ((javax.swing.JLabel) above.getView()).getText();
+				return names + " " + said.replaceAll("<[^>]*>", "").replaceAll("yet\\..*", "yet.");
+			}
+			String found = part instanceof java.awt.Container ? listOf((java.awt.Container) part) : null;
+			if (found != null) {
+				return found;
+			}
+		}
+		return null;
 	}
 
 	@Test

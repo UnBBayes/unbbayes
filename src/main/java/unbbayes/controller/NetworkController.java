@@ -47,6 +47,10 @@ import unbbayes.util.extension.bn.inference.IInferenceAlgorithm;
  * This class is responsible for delegating instructions that is going to be
  * executed in a SingleEntityNetwork or MultiEntityBayesianNetwork. Insert node
  * and propagate evidences, for instance.
+ * <p>
+ * Its methods change nodes and arcs only. They don't calculate the tables that come from a distribution (numeric nodes, issue
+ * #2803) and refuse nothing for them; the canvas does that. A plug-in that calls them in a network with such nodes brings the
+ * tables up to date itself, with {@link unbbayes.prs.bn.numeric.NumericEdit#update}.
  * 
  * @author Rommel Novaes Carvalho
  * @author Michael S. Onishi
