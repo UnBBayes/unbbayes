@@ -5,7 +5,7 @@ Base: 1.23.1 (release/mebn-1.23.1).
 
 FEATURE LIST
 Number	Request ID	Summary
-1	2602		Both LPD script editors show every error of a script at once. After Compile, a list gives each error with its line and column, in English or Portuguese, and the first one is selected in the script; before, the compiler stopped at the first error, and for most wrong names it said only that a condition was invalid. A parent, variable or state that is only in the wrong case gets a "Did you mean", wrong arguments show those of the parent, and a wrong state shows the states there are. When the reason is not in the script's words, such as probabilities that do not add up to 1, the compiler's own message shows as before.
+1	2602		Both LPD script editors show every error of a script at once. After Compile, a list gives each error with its line and column, in English or Portuguese, and the first one is selected in the script; before, the compiler stopped at the first error, and for most wrong names it said only that a condition was invalid. A parent, variable or state that is only in the wrong case gets a "Did you mean", wrong arguments show those of the parent, and a wrong state shows the states there are. When the reason is not in the script's words, such as probabilities that do not add up to 1, the compiler's own message shows as before. A script that compiles can have warnings: a name that is not a state and that nothing uses, which is often a misspelt state, and a name after any or all that is not a variable of the MFrag.
 
 BUG LIST
 Number	Request ID	Summary

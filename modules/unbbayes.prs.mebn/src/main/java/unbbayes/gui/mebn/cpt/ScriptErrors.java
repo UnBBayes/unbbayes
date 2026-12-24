@@ -22,7 +22,7 @@ import unbbayes.util.ResourceController;
 /** Shows every error of an LPD script at once, or the warnings of one that compiles, for both script editors (#2602). */
 final class ScriptErrors {
 
-	/** the size of the list, in characters */
+	/** the largest size of the list, in characters; it has room for four lines for each message */
 	private static final int ROWS = 12;
 	private static final int COLUMNS = 60;
 
@@ -87,7 +87,7 @@ final class ScriptErrors {
 		for (LpdDiagnostic error : errors) {
 			text.append(text.length() == 0 ? "" : "\n\n").append(error.getMessage());
 		}
-		JTextArea area = new JTextArea(text.toString(), ROWS, COLUMNS);
+		JTextArea area = new JTextArea(text.toString(), Math.min(ROWS, 4 * errors.size()), COLUMNS);
 		area.setEditable(false);
 		area.setLineWrap(true);
 		area.setWrapStyleWord(true);
