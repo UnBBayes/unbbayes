@@ -83,6 +83,7 @@ public class Resources_pt extends ListResourceBundle {
 			{ "copy", "Copiar" },
 			{ "copied", "Copiado." },
 			{ "checkAgain", "Verificar de novo" },
+			{ "stillMissing", "O mebn-learning ainda não foi encontrado." },
 			{ "notAProgram", "Este arquivo não é um programa que se possa iniciar. Escolha o próprio mebn-learning." },
 			{ "recent", "Recentes" },
 			{ "learnedFrom", "Aprendido de" },
@@ -163,6 +164,7 @@ public class Resources_pt extends ListResourceBundle {
 			{ "reason.java-not-found", "O Java não foi encontrado." },
 			{ "reason.java-side-missing", "Falta a parte em Java: execute mebn-learning setup-java." },
 			{ "reason.bad-input", "Um arquivo falta ou não pode ser lido, ou a pasta da execução não está vazia." },
+			{ "reason.cannot-continue", "Esta pasta não pode ser continuada com estes arquivos e ajustes." },
 			{ "reason.cannot-write", "Não foi possível gravar um arquivo." },
 			{ "reason.step-failed", "Veja os registros na pasta." },
 			{ "reason.unexpected-error", "Um erro inesperado no mebn-learning." }, };

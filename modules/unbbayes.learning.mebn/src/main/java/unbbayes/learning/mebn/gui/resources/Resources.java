@@ -84,6 +84,7 @@ public class Resources extends ListResourceBundle {
 			{ "copy", "Copy" },
 			{ "copied", "Copied." },
 			{ "checkAgain", "Check again" },
+			{ "stillMissing", "mebn-learning still isn't found." },
 			{ "notAProgram", "This file isn't a program that can be started. Choose mebn-learning itself." },
 			{ "recent", "Recent" },
 			{ "learnedFrom", "Learned from" },
@@ -164,6 +165,7 @@ public class Resources extends ListResourceBundle {
 			{ "reason.java-not-found", "Java wasn't found." },
 			{ "reason.java-side-missing", "Its Java part is missing: run mebn-learning setup-java." },
 			{ "reason.bad-input", "A file is missing or can't be read, or the run folder isn't empty." },
+			{ "reason.cannot-continue", "This folder can't be continued with these files and settings." },
 			{ "reason.cannot-write", "A file couldn't be written." },
 			{ "reason.step-failed", "See the logs in the run folder." },
 			{ "reason.unexpected-error", "An unexpected error in mebn-learning." }, };

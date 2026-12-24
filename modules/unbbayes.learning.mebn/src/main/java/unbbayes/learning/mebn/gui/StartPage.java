@@ -41,6 +41,7 @@ import javax.swing.KeyStroke;
 import javax.swing.ListSelectionModel;
 import javax.swing.Scrollable;
 import javax.swing.SwingWorker;
+import javax.swing.event.ListSelectionEvent;
 import javax.swing.filechooser.FileNameExtensionFilter;
 import javax.swing.table.AbstractTableModel;
 import javax.swing.table.DefaultTableCellRenderer;
@@ -98,6 +99,8 @@ final class StartPage extends JPanel {
 	private final JLabel status = Ui.caption(" ");
 	private List<Row> rows = Collections.emptyList();
 	private String refused = null;
+	/** What the status line says when the runs have been read. */
+	private String said = " ";
 	/** What the page shows now, to leave it alone when nothing changed. */
 	private String shown = "";
 	private int reading;
@@ -121,12 +124,24 @@ final class StartPage extends JPanel {
 		this.choices = choices;
 		setBackground(Ui.palette().canvas());
 		JScrollPane scroll = new JScrollPane(content);
-		scroll.setBorder(null);
+		scroll.setBorder(BorderFactory.createEmptyBorder()); // null would bring the theme's own back when the theme changes
 		scroll.getVerticalScrollBar().setUnitIncrement(16);
 		add(scroll);
 		status.setName("startStatus");
 		add(Ui.pad(Ui.row(0, status), 2, 24, 6, 24), BorderLayout.SOUTH);
 		build();
+	}
+
+	/** The theme changed: the page is built again in its colours, also while a run is open and this page isn't. */
+	@Override
+	public void updateUI() {
+		super.updateUI();
+		if (content != null) { // null while JPanel's constructor calls this
+			setBackground(Ui.palette().canvas());
+			content.setBackground(Ui.palette().canvas());
+			status.setForeground(Ui.palette().mutedText());
+			build();
+		}
 	}
 
 	/**
@@ -150,7 +165,8 @@ final class StartPage extends JPanel {
 				if (turn != reading) {
 					return; // read again since
 				}
-				status.setText(" ");
+				status.setText(said);
+				said = " ";
 				try {
 					rows = get();
 					if (!signature().equals(shown)) {
@@ -292,6 +308,10 @@ final class StartPage extends JPanel {
 		command.setMinimumSize(new Dimension(80, command.getPreferredSize().height));
 		command.setMaximumSize(new Dimension(command.getPreferredSize().width + 16, command.getPreferredSize().height));
 		command.setCaretPosition(0);
+		command.setToolTipText(line);
+		command.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(Ui.palette().mutedText()), // 3:1 on the card in both themes
+				BorderFactory.createEmptyBorder(4, 6, 4, 6)));
+		Ui.outlined(command);
 		act(have, "haveProgram", new Runnable() {
 			public void run() {
 				File f = asker.ask(StartPage.this, words.getString("haveProgram"), null, null);
@@ -324,6 +344,7 @@ final class StartPage extends JPanel {
 			public void run() {
 				refused = null;
 				refresh();
+				said = locator.locate() == null ? words.getString("stillMissing") : " ";
 			}
 		});
 		List<JComponent> parts = new ArrayList<JComponent>();
@@ -350,7 +371,7 @@ final class StartPage extends JPanel {
 	// ---- the runs
 
 	private JComponent recent() {
-		final JTable table = new JTable(new RunsModel());
+		final RunsTable table = new RunsTable();
 		table.setName("recent");
 		table.getAccessibleContext().setAccessibleName(words.getString("recent"));
 		table.setRowHeight(42);
@@ -390,7 +411,7 @@ final class StartPage extends JPanel {
 			private static final long serialVersionUID = 1L;
 
 			public void actionPerformed(ActionEvent e) {
-				open(table.getSelectedRow());
+				open(table.outlinedRow());
 			}
 		});
 		MouseAdapter mouse = new MouseAdapter() {
@@ -420,6 +441,38 @@ final class StartPage extends JPanel {
 	private void open(int row) {
 		if (row >= 0 && rows.get(row).model != null) {
 			choices.open(rows.get(row).run, rows.get(row).model);
+		}
+	}
+
+	/** With the keyboard, it has an outline around the selected run, or the first one: the one Enter opens. */
+	private final class RunsTable extends JTable {
+		private static final long serialVersionUID = 1L;
+
+		RunsTable() {
+			super(new RunsModel());
+			addFocusListener(Ui.repainter(this));
+		}
+
+		int outlinedRow() {
+			return Math.max(0, getSelectedRow());
+		}
+
+		@Override
+		public void valueChanged(ListSelectionEvent e) {
+			super.valueChanged(e);
+			repaint(); // the outline may leave a row whose selection didn't change
+		}
+
+		@Override
+		protected void paintComponent(Graphics g0) {
+			super.paintComponent(g0);
+			if (isFocusOwner() && getRowCount() > 0) {
+				Graphics2D g = Ui.smooth(g0);
+				g.setColor(Ui.palette().text());
+				g.setStroke(new BasicStroke(2f));
+				g.draw(new Rectangle2D.Double(1, outlinedRow() * getRowHeight() + 1, getWidth() - 2, getRowHeight() - 3));
+				g.dispose();
+			}
 		}
 	}
 

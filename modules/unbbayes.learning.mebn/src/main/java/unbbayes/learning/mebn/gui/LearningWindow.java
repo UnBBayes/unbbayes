@@ -1,6 +1,7 @@
 package unbbayes.learning.mebn.gui;
 
 import java.awt.BorderLayout;
+import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.GraphicsEnvironment;
@@ -24,6 +25,7 @@ import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTextArea;
 import javax.swing.KeyStroke;
+import javax.swing.SwingUtilities;
 
 /**
  * The MEBN Learning window (#3017, docs/design/mebn-learning-0.3.md): a start page with two ways to learn, then one page for each step,
@@ -141,6 +143,45 @@ public final class LearningWindow extends JPanel {
 		this.model = model;
 		this.folder = folder;
 		boolean focused = Ui.focusedIn(this) != null;
+		build(model.firstToShow());
+		setTitle(MessageFormat.format(words.getString("windowTitleOf"), model.getSource()));
+		if (focused) {
+			focusPage();
+		}
+		model.addListener(new Runnable() {
+			public void run() {
+				if (LearningWindow.this.model == model) { // else the user went on to another run
+					show(step);
+				}
+			}
+		});
+	}
+
+	/** The theme changed: what is open is built again in its colours. The start page does its own. */
+	@Override
+	public void updateUI() {
+		super.updateUI();
+		if (start == null) {
+			return; // JPanel's constructor calls this
+		}
+		setBackground(Ui.palette().canvas());
+		if (model != null) {
+			SwingUtilities.updateComponentTreeUI(start); // it isn't in the window now
+			String focused = Ui.focusedIn(this);
+			build(step);
+			if (focused != null) {
+				Component again = Ui.named(this, focused);
+				if (again == null) {
+					focusPage();
+				} else {
+					again.requestFocusInWindow();
+				}
+			}
+		}
+	}
+
+	/** Builds the pages of the open run, and shows one. */
+	private void build(Step first) {
 		removeAll();
 		JButton back = Ui.button(words.getString("startPage")), help = Ui.button(words.getString("help"));
 		back.setName("startPage");
@@ -165,19 +206,8 @@ public final class LearningWindow extends JPanel {
 			}
 		});
 		add(rail, BorderLayout.WEST);
-		setTitle(MessageFormat.format(words.getString("windowTitleOf"), model.getSource()));
 		page = null;
-		show(model.firstToShow());
-		if (focused) {
-			focusPage();
-		}
-		model.addListener(new Runnable() {
-			public void run() {
-				if (LearningWindow.this.model == model) { // else the user went on to another run
-					show(step);
-				}
-			}
-		});
+		show(first);
 	}
 
 	/** Opens a step, if it can be opened. */

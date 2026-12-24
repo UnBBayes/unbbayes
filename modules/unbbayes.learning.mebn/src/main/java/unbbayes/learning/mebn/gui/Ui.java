@@ -11,8 +11,11 @@ import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.KeyboardFocusManager;
 import java.awt.LayoutManager;
+import java.awt.Rectangle;
 import java.awt.RenderingHints;
 import java.awt.Stroke;
+import java.awt.event.FocusEvent;
+import java.awt.event.FocusListener;
 import java.awt.geom.Line2D;
 import java.awt.geom.Path2D;
 import java.awt.geom.RoundRectangle2D;
@@ -65,9 +68,59 @@ final class Ui {
 	}
 
 	static JPanel filled(LayoutManager layout, Color color) {
-		JPanel p = new JPanel(layout);
+		JPanel p = new Outliner(layout);
 		p.setBackground(color);
 		return p;
+	}
+
+	private static final String OUTLINED = "unbbayes.outlined";
+
+	/** For a control whose own look doesn't show the keyboard's focus: the card or bar it is on draws an outline around it. */
+	static <T extends JComponent> T outlined(final T control) {
+		control.putClientProperty(OUTLINED, Boolean.TRUE);
+		control.addFocusListener(repainter(control));
+		return control;
+	}
+
+	/** Repaints what is around a control when it gets or loses the keyboard. */
+	static FocusListener repainter(final JComponent control) {
+		return new FocusListener() {
+			public void focusGained(FocusEvent e) {
+				repaint();
+			}
+
+			public void focusLost(FocusEvent e) {
+				repaint();
+			}
+
+			private void repaint() {
+				Component around = SwingUtilities.getAncestorOfClass(Outliner.class, control);
+				(around == null ? control : around).repaint();
+			}
+		};
+	}
+
+	/** Draws the outline of the {@link #outlined} control on it that has the keyboard: 2 px wide, 3 px outside the control. */
+	private static class Outliner extends JPanel {
+		private static final long serialVersionUID = 1L;
+
+		Outliner(LayoutManager layout) {
+			super(layout);
+		}
+
+		@Override
+		protected void paintChildren(Graphics g0) {
+			super.paintChildren(g0);
+			Component owner = KeyboardFocusManager.getCurrentKeyboardFocusManager().getFocusOwner();
+			if (owner instanceof JComponent && ((JComponent) owner).getClientProperty(OUTLINED) != null && SwingUtilities.isDescendingFrom(owner, this)) {
+				Rectangle r = SwingUtilities.convertRectangle(owner.getParent(), owner.getBounds(), this);
+				Graphics2D g = smooth(g0);
+				g.setColor(palette().text());
+				g.setStroke(new BasicStroke(2f));
+				g.draw(new RoundRectangle2D.Double(r.x - 4, r.y - 4, r.width + 8, r.height + 8, 12, 12));
+				g.dispose();
+			}
+		}
 	}
 
 	static JPanel column(JComponent... parts) {
@@ -126,7 +179,7 @@ final class Ui {
 	static JPanel card(boolean warning, JComponent... parts) {
 		final Color fill = warning ? palette().warningFill() : palette().nodeFill();
 		final Color line = warning ? palette().warning() : palette().nodeBorder();
-		JPanel p = new JPanel(new BorderLayout()) {
+		JPanel p = new Outliner(new BorderLayout()) {
 			private static final long serialVersionUID = 1L;
 
 			@Override
@@ -194,7 +247,7 @@ final class Ui {
 		b.setBackground(palette().isDarkPalette() ? new Color(0x2563EB) : palette().accent()); // white on it has 4.5:1 in both themes
 		b.setForeground(Color.WHITE);
 		b.setBorderPainted(false);
-		return b;
+		return outlined(b);
 	}
 
 	/** A button that looks like a link. It takes the focus and the keyboard like any other. */
@@ -204,7 +257,7 @@ final class Ui {
 		b.setContentAreaFilled(false);
 		b.setBorder(BorderFactory.createEmptyBorder(3, 4, 3, 4));
 		b.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-		return b;
+		return outlined(b);
 	}
 
 	// ---- drawing

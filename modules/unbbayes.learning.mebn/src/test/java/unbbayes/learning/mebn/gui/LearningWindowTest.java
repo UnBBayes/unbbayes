@@ -6,8 +6,15 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
+import java.awt.Color;
 import java.awt.Component;
+import java.awt.Container;
+import java.awt.DefaultKeyboardFocusManager;
+import java.awt.Graphics2D;
+import java.awt.KeyboardFocusManager;
+import java.awt.Rectangle;
 import java.awt.event.ActionEvent;
+import java.awt.image.BufferedImage;
 import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -28,6 +35,7 @@ import java.util.prefs.Preferences;
 import javax.swing.AbstractButton;
 import javax.swing.JTable;
 import javax.swing.SwingUtilities;
+import javax.swing.UIManager;
 
 import org.json.JSONObject;
 import org.junit.After;
@@ -49,6 +57,7 @@ public class LearningWindowTest {
 	public TemporaryFolder tmp = new TemporaryFolder();
 
 	private final ResourceBundle words = ResourceBundle.getBundle(Resources.class.getName(), Locale.ENGLISH);
+	private final List<LearningWindow> windows = new ArrayList<LearningWindow>();
 	private Preferences prefs;
 
 	@Before
@@ -58,6 +67,11 @@ public class LearningWindowTest {
 
 	@After
 	public void tearDown() throws Exception {
+		for (LearningWindow w : windows) {
+			if (onSwing(w::getStep) == null) {
+				settle(w); // a page that still reads would fail without the settings, and take the next test's page with it
+			}
+		}
 		prefs.removeNode();
 	}
 
@@ -169,7 +183,7 @@ public class LearningWindowTest {
 					assertFalse(b.getString("programState." + state.name().toLowerCase(Locale.ROOT)).isEmpty());
 				}
 			}
-			for (String reason : new String[] { "java-not-found", "java-side-missing", "bad-input", "cannot-write", "step-failed", "unexpected-error" }) {
+			for (String reason : new String[] { "java-not-found", "java-side-missing", "bad-input", "cannot-continue", "cannot-write", "step-failed", "unexpected-error" }) {
 				assertFalse(b.getString("reason." + reason).isEmpty());
 			}
 		}
@@ -350,11 +364,11 @@ public class LearningWindowTest {
 	}
 
 	/** Waits until the start page has read the runs. */
-	private static void settle(final LearningWindow w) throws Exception {
+	private void settle(final LearningWindow w) throws Exception {
 		long deadline = System.currentTimeMillis() + 20000;
 		while (!onSwing(new Callable<Boolean>() {
 			public Boolean call() {
-				return " ".equals(((javax.swing.JLabel) named(w, "startStatus")).getText());
+				return !words.getString("readingRuns").equals(((javax.swing.JLabel) named(w, "startStatus")).getText());
 			}
 		})) {
 			assertTrue("the runs were read", System.currentTimeMillis() < deadline);
@@ -369,6 +383,7 @@ public class LearningWindowTest {
 				return new LearningWindow(words, host, locator, folders);
 			}
 		});
+		windows.add(w);
 		settle(w);
 		return w;
 	}
@@ -470,6 +485,126 @@ public class LearningWindowTest {
 				return null;
 			}
 		});
+	}
+
+	/** Runs with the keyboard on this component, as far as painting asks: headless, nothing gets the real focus. */
+	private static BufferedImage paint(LearningWindow w, final Component focused) {
+		KeyboardFocusManager old = KeyboardFocusManager.getCurrentKeyboardFocusManager();
+		KeyboardFocusManager.setCurrentKeyboardFocusManager(new DefaultKeyboardFocusManager() {
+			@Override
+			public Component getFocusOwner() {
+				return focused;
+			}
+		});
+		try {
+			w.setSize(1200, 1000);
+			layOut(w);
+			BufferedImage image = new BufferedImage(w.getWidth(), w.getHeight(), BufferedImage.TYPE_INT_RGB);
+			Graphics2D g = image.createGraphics();
+			w.paint(g);
+			g.dispose();
+			return image;
+		} finally {
+			KeyboardFocusManager.setCurrentKeyboardFocusManager(old);
+		}
+	}
+
+	private static void layOut(Container c) {
+		c.doLayout();
+		for (Component child : c.getComponents()) {
+			if (child instanceof Container) {
+				layOut((Container) child);
+			}
+		}
+	}
+
+	/** The focus is an outline in the text colour, {@code out} px outside the part (inside when negative). */
+	private static void assertOutlined(LearningWindow w, String name, int out, int row) {
+		Component c = named(w, name);
+		BufferedImage with = paint(w, c), without = paint(w, null);
+		Rectangle r = SwingUtilities.convertRectangle(c.getParent(), c.getBounds(), w);
+		int height = c instanceof JTable ? ((JTable) c).getRowHeight() : r.height;
+		int x = r.x + r.width / 2, y = r.y + row * height - out;
+		int text = Ui.palette().text().getRGB();
+		assertEquals(name + " with the focus", Integer.toHexString(text), Integer.toHexString(with.getRGB(x, y)));
+		assertFalse(name + " without it", text == without.getRGB(x, y));
+	}
+
+	@Test
+	public void whatHasTheKeyboardHasAnOutline() throws Exception {
+		RunFolders folders = new RunFolders(new File(tmp.getRoot(), "runs.jsonl"));
+		folders.add(CHECK, new File(tmp.getRoot(), "gone"), "Gone");
+		folders.add(CHECK, new File(tmp.getRoot(), "gone2"), "Gone too");
+		final LearningWindow w = window(new FakeHost(), false, folders);
+		onSwing(new Callable<Void>() {
+			public Void call() {
+				assertOutlined(w, "howToInstall", 4, 0);
+				assertOutlined(w, "installLine", 4, 0);
+				assertOutlined(w, "recent", -1, 0);
+				((JTable) named(w, "recent")).setRowSelectionInterval(1, 1);
+				assertOutlined(w, "recent", -1, 1);
+				click(w, "checkAgain");
+				return null;
+			}
+		});
+		settle(w);
+		assertEquals(words.getString("stillMissing"), ((javax.swing.JLabel) named(w, "startStatus")).getText());
+		final LearningWindow found = window(new FakeHost(), true, folders);
+		onSwing(new Callable<Void>() {
+			public Void call() {
+				assertOutlined(found, "chooseTables", 4, 0);
+				answer(found, new File("my-tables"));
+				click(found, "chooseTables");
+				assertOutlined(found, "main", 4, 0);
+				return null;
+			}
+		});
+	}
+
+	@Test
+	public void aNewThemeReachesTheOpenPageAndTheOneBehindIt() throws Exception {
+		RunFolders folders = new RunFolders(new File(tmp.getRoot(), "runs.jsonl"));
+		folders.add(CHECK, new File(tmp.getRoot(), "gone"), "Gone");
+		final LearningWindow w = window(new FakeHost(), true, folders);
+		final Object before = UIManager.get("Panel.background");
+		onSwing(new Callable<Void>() {
+			public Void call() {
+				try {
+					theme(w, Color.WHITE);
+					theme(w, new Color(0x1E1E1E));
+					assertTrue(Ui.palette().isDarkPalette());
+					assertEquals("the start page", Ui.palette().nodeFill(), ((JTable) named(w, "recent")).getBackground());
+					assertEquals("no frame around it", 0, ((javax.swing.JScrollPane) start(w).getComponent(0)).getInsets().top);
+					answer(w, new File("my-tables"));
+					click(w, "chooseTables");
+					key(w, "mainButton");
+					theme(w, Color.WHITE);
+					assertEquals("own.columns", w.getStep().getId());
+					Component rail = named(w, "step.own.data").getParent();
+					assertEquals("the steps", Ui.palette().nodeFill(), rail.getBackground());
+					assertEquals("once", 1, count(w, "step.own.data"));
+					click(w, "startPage");
+					assertEquals("the page that wasn't open", Ui.palette().nodeFill(), ((JTable) named(w, "recent")).getBackground());
+					assertEquals(Ui.palette().canvas(), start(w).getBackground());
+				} finally {
+					UIManager.put("Panel.background", before);
+				}
+				return null;
+			}
+		});
+	}
+
+	private static void theme(LearningWindow w, Color background) {
+		UIManager.put("Panel.background", background);
+		SwingUtilities.updateComponentTreeUI(w); // as Theme.apply() does with each window
+	}
+
+	private static int count(Container root, String name) {
+		int n = 0;
+		for (Component c : root.getComponents()) {
+			n += (name.equals(c.getName()) ? 1 : 0) + (c instanceof Container ? count((Container) c, name) : 0);
+		}
+		return n;
 	}
 
 	private static void open(JTable runs) {

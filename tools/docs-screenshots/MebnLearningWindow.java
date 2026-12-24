@@ -1,6 +1,8 @@
 import java.awt.Component;
 import java.awt.Container;
+import java.awt.DefaultKeyboardFocusManager;
 import java.awt.Graphics2D;
+import java.awt.KeyboardFocusManager;
 import java.awt.image.BufferedImage;
 import java.io.File;
 import java.util.prefs.Preferences;
@@ -43,6 +45,8 @@ public class MebnLearningWindow {
 			JInternalFrame window = frame.getDesktop().getSelectedFrame();
 			ready(window);
 			shoot(window, out, "02-start-missing");
+			shootFocused(window, out, "focus-link", "howToInstall");
+			shootFocused(window, out, "focus-field", "installLine");
 			prefs.put("mebnLearningProgram", new File(args[1]).getAbsolutePath());
 			Shots.onEdt(() -> Dialogs.menuItem(frame, item).doClick(0)); // the same window comes to the front
 			Shots.settle();
@@ -51,6 +55,14 @@ public class MebnLearningWindow {
 			}
 			ready(window);
 			shoot(window, out, "01-start");
+			shootFocused(window, out, "focus-blue-button", "chooseTables");
+			shootFocused(window, out, "focus-table", "recent");
+			boolean dark = "dark".equals(System.getProperty("unbbayes.theme"));
+			Shots.onEdt(() -> theme(!dark));
+			ready(window);
+			shoot(window, out, "after-theme-change");
+			Shots.onEdt(() -> theme(dark));
+			ready(window);
 			int runs = ((JTable) named(window, "recent")).getRowCount();
 			for (int i = 0; i < runs; i++) {
 				int row = i;
@@ -68,6 +80,35 @@ public class MebnLearningWindow {
 			restore.run();
 		}
 		Shots.quit();
+	}
+
+	/** What View > Theme does, without saving it as the user's choice. */
+	private static void theme(boolean dark) {
+		try {
+			java.lang.reflect.Method setup = unbbayes.gui.Theme.class.getDeclaredMethod("setup", boolean.class);
+			setup.setAccessible(true);
+			setup.invoke(null, dark);
+		} catch (ReflectiveOperationException e) {
+			throw new IllegalStateException(e);
+		}
+		com.formdev.flatlaf.FlatLaf.updateUI();
+	}
+
+	/** A picture with the keyboard on a control, as far as painting asks: the program must not take the real focus. */
+	private static void shootFocused(JInternalFrame window, File dir, String name, String control) throws Exception {
+		KeyboardFocusManager old = KeyboardFocusManager.getCurrentKeyboardFocusManager();
+		Component focused = named(window, control);
+		KeyboardFocusManager.setCurrentKeyboardFocusManager(new DefaultKeyboardFocusManager() {
+			@Override
+			public Component getFocusOwner() {
+				return focused;
+			}
+		});
+		try {
+			shoot(window, dir, name);
+		} finally {
+			KeyboardFocusManager.setCurrentKeyboardFocusManager(old);
+		}
 	}
 
 	/** Waits until the start page has read the runs. */
