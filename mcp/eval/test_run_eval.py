@@ -162,6 +162,17 @@ class PlanOnlyTest(unittest.TestCase):
                 self.assertEqual(("claude:m-1|asia|r2", "{\"nodes\": []}", ["m-1"]), (r["key"], r["text"], r["models"]))
             self.assertEqual(1, called.call_count)
 
+    def test_a_failed_reply_is_kept_but_asked_again(self):
+        with tempfile.TemporaryDirectory() as folder, \
+                mock.patch.object(run_eval, "REPLIES", os.path.join(folder, "r.jsonl")), \
+                mock.patch.object(run_eval, "build_prompt", return_value="p"), \
+                mock.patch.object(run_eval, "run_model", side_effect=[{"error": "timeout"}, {"text": "{}"}]) as called:
+            replies = [run_eval.knowledge_reply("claude:m-1", "asia", {}, 1) for _ in range(3)]
+            self.assertEqual(["timeout", None, None], [r["error"] for r in replies])
+            self.assertEqual(2, called.call_count)
+            with open(run_eval.REPLIES) as f:
+                self.assertEqual(2, len(f.readlines()))
+
 
 class FakeMcp:
     """Stands in for the learning server: records every call, answers learn_network with no arcs."""

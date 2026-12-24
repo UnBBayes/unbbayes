@@ -98,7 +98,7 @@ runs differ); Ollama runs once, at temperature 0 with a fixed seed. `--jobs` run
 parallel; Ollama runs one model at a time.
 
 With `--out`, `build` also keeps every whole reply of the `knowledge` arm in `results/<name>-replies.jsonl`, with the exact model
-name, before anything is done with it. A reply that is there is used again, so a change in the fitting needs no new model call:
+name, before anything is done with it. A reply that is there is used again, unless it failed, so a change in the fitting needs no new model call:
 delete the lines of `hybrid.jsonl` and run the same command. `--plan-only` starts Claude without any API key, refuses a login
 that isn't a Claude plan's, and stops at `--max-dollars`, at the first reply billed as extra usage, and at an error. With more
 than one reply under way (`--jobs`), the total can pass the limit by a little.

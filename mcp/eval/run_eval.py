@@ -1199,14 +1199,15 @@ REPLIES = None          # `build --out` keeps the knowledge arm's replies in thi
 
 def knowledge_reply(model, name, task, rep):
     """The model's reply with its network. With REPLIES, the whole reply is kept before anything is done with it, and a reply
-    that is already there is used again: a change in the fitting, or a run that broke off, needs no new model call."""
+    that is already there is used again: a change in the fitting, or a run that broke off, needs no new model call. A reply that
+    failed stays in the file and is asked again."""
     if REPLIES is None:
         return run_model(model, build_prompt(task, "knowledge"))
     key = rep_key(model + "|" + name, rep)
     if os.path.exists(REPLIES):
         with open(REPLIES) as f:
             for kept in map(json.loads, f):
-                if kept["key"] == key:
+                if kept["key"] == key and not kept.get("error"):
                     return kept
     r = run_model(model, build_prompt(task, "knowledge"))
     kept = {"key": key, "date": time.strftime("%Y-%m-%d", time.gmtime()),
