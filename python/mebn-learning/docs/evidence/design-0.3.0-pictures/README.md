@@ -11,6 +11,7 @@ and is never shipped.
 | `Report-problems.csv` | `Report.csv` of `vehicle-400`, spoiled by hand for `04`: 12 empty regions, 3 reports that name an object that isn't there (`o999`) and 25 empty image reports. The other tables are the same |
 | `make_tables.py` | Makes the tables of `18` (dates, with a made-up change) and `19` (shuffled) from `vehicle-400` |
 | `picture_numbers.py` | Computes the gains, ranges, marks, top-10% counts and random halves |
+| `factory.py` | Makes the made-up factory tables of `22` to `25`, and gives their gains, random halves and answer (`results/22-25.txt`) |
 | `ask-o195.json` | The question of `12`: object `o195`, and the rows near it |
 | `results/` | What `picture_numbers.py` printed (`.txt`), and the regions, days and objects of every round and half (`.json`) |
 
@@ -31,6 +32,17 @@ Each takes about two seconds, and its output is the same as the file in `results
 - **The splits** count from 0: the position of a row in `Region.csv` or `Object.csv`, or the day (reports 1 and 2 are day 0). NumPy's
   `default_rng` draws them, with seed 0 for the rounds and 7 for the halves. Use the files if another version draws differently.
 - **The dates aren't in the tables.** Two reports are one day and 60 are one month, so a report's number gives its date.
+
+**The factory pictures** (`22` to `25`) are made up, so the script draws the tables, with seed 7:
+
+```bash
+uv run python $D/factory.py tables /tmp/factory
+uv run mebn-learning check-data /tmp/factory /tmp/factory-run                                # groups and links: 24
+uv run mebn-learning learn /tmp/factory-run/data --out /tmp/factory-learned --aggregators VALUE,ANY   # supports, tables, cases: 22 and 23
+uv run python $D/factory.py numbers /tmp/factory                                             # gains, halves, and the answer of 25
+```
+
+The answer of `25` comes from the learned tables in that script. It wasn't asked with `ask`.
 
 **The question in `12`** needs Java and the bridge jar (`mebn-learning setup-java`). Learn and export `vehicle-400`, then ask:
 
