@@ -18,6 +18,8 @@ import java.io.File;
 import java.util.Arrays;
 import java.util.ResourceBundle;
 
+import javax.swing.AbstractButton;
+import javax.swing.Icon;
 import javax.swing.JFrame;
 import javax.swing.JInternalFrame;
 import javax.swing.JLayeredPane;
@@ -40,6 +42,7 @@ import com.formdev.flatlaf.FlatLightLaf;
 import unbbayes.controller.MainController;
 import unbbayes.io.NetIO;
 import unbbayes.prs.bn.ProbabilisticNetwork;
+import unbbayes.controller.IconController;
 
 /**
  * The main window has tabs with the setting of the new window (#2982), and without it nothing of them: no row of tabs, no
@@ -158,21 +161,28 @@ public class MainWindowTabsTest {
 	public void theWindowMenuTilesAndGoesBackToTabs() throws Throwable {
 		open("new");
 		ResourceBundle words = ResourceBundle.getBundle(unbbayes.gui.resources.GuiResources.class.getName());
-		String[] keys = { "windowTileItem", "cascadeItem", "windowTabsItem" };
-		JMenuItem[] items = new JMenuItem[3];
+		String[] keys = { "windowTileItem", "cascadeItem", "windowTabsItem", "windowTileDownItem" };
+		JMenuItem[] items = new JMenuItem[keys.length];
 		EdtTestSupport.runOnEdt(() -> {
-			for (int i = 0; i < 3; i++) {
+			for (int i = 0; i < keys.length; i++) {
 				items[i] = item(frame.getJMenuBar(), words.getString(keys[i]));
 			}
-			assertNull(item(frame.getJMenuBar(), words.getString("tileItem")));
 			assertTrue(items[2].isSelected());
 			items[0].doClick();
 		});
 		EdtTestSupport.settle();
 		EdtTestSupport.runOnEdt(() -> {
 			assertTrue(items[0].isSelected());
-			assertFalse(first.getBounds().intersects(second.getBounds()));
+			assertEquals("side by side", first.getY(), second.getY());
+			assertTrue(first.getX() + first.getWidth() <= second.getX());
 			assertSame(second, frame.getSelectedWindow());
+			items[3].doClick();
+		});
+		EdtTestSupport.settle();
+		EdtTestSupport.runOnEdt(() -> {
+			assertTrue(items[3].isSelected());
+			assertEquals("one below the other", first.getX(), second.getX());
+			assertTrue(first.getY() + first.getHeight() <= second.getY());
 			items[1].doClick();
 		});
 		EdtTestSupport.settle();
@@ -185,6 +195,42 @@ public class MainWindowTabsTest {
 		EdtTestSupport.runOnEdt(() -> {
 			assertTrue(items[2].isSelected());
 			assertEquals(frame.getDesktop().getSize(), first.getSize());
+		});
+	}
+
+	private static AbstractButton button(Container c, Icon icon) {
+		for (Component child : c.getComponents()) {
+			AbstractButton found = child instanceof AbstractButton && ((AbstractButton) child).getIcon() == icon
+					? (AbstractButton) child : child instanceof Container ? button((Container) child, icon) : null;
+			if (found != null) {
+				return found;
+			}
+		}
+		return null;
+	}
+
+	@Test
+	public void withOneWindowTheWaysToTileAreOffAndSayWhy() throws Throwable {
+		open("new");
+		ResourceBundle words = ResourceBundle.getBundle(unbbayes.gui.resources.GuiResources.class.getName());
+		AbstractButton[] ways = new AbstractButton[3];
+		EdtTestSupport.runOnEdt(() -> {
+			ways[0] = button(frame.getContentPane(), IconController.getInstance().getTileHorizontallyIcon());
+			ways[1] = item(frame.getJMenuBar(), words.getString("windowTileItem"));
+			ways[2] = item(frame.getJMenuBar(), words.getString("windowTileDownItem"));
+			for (AbstractButton way : ways) {
+				assertTrue(way.isEnabled());
+			}
+			assertEquals(words.getString("tileHorizontallyToolTip"), ways[0].getToolTipText());
+			second.doDefaultCloseAction();
+		});
+		EdtTestSupport.settle();
+		EdtTestSupport.runOnEdt(() -> {
+			for (AbstractButton way : ways) {
+				assertFalse(way.isEnabled());
+				assertEquals(words.getString("windowTileNeedsTwo"), way.getToolTipText());
+			}
+			assertTrue(item(frame.getJMenuBar(), words.getString("cascadeItem")).isEnabled());
 		});
 	}
 

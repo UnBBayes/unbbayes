@@ -42,6 +42,7 @@ import org.junit.Test;
 
 import com.formdev.flatlaf.FlatDarkLaf;
 import com.formdev.flatlaf.FlatLightLaf;
+import com.formdev.flatlaf.util.UIScale;
 
 import unbbayes.draw.CanvasPalette;
 
@@ -449,9 +450,11 @@ public class WindowTabsTest {
 	@Test
 	public void tilesStandInTheOrderOfTheTabsAndFillTheDesktop() throws Exception {
 		List<JInternalFrame> all = new ArrayList<JInternalFrame>(Arrays.asList(open("a.net"), open("b.net")));
+		step(() -> resize(3 * UIScale.scale(480), 600));
 		step(() -> all.get(0).setSelected(true));
 		arrange(WindowTabs.Arrangement.TILE);
 		int width = desktop.getWidth(), height = desktop.getHeight();
+		assertTrue("wide enough for three", width >= 3 * UIScale.scale(480));
 		assertEquals(new Rectangle(0, 0, width / 2, height), tile(all.get(0)));
 		assertEquals(new Rectangle(width / 2, 0, width - width / 2, height), tile(all.get(1)));
 		assertFalse(all.get(0).isMaximum());
@@ -474,6 +477,57 @@ public class WindowTabsTest {
 		assertFalse(all.get(2).isMaximum() || all.get(3).isIcon());
 		assertFalse(all.get(1).getBounds().intersects(all.get(0).getBounds()));
 		assertEquals(WindowTabs.Arrangement.TILE, tabs.getArrangement());
+	}
+
+	/** 1280 px would give each of three 426 px, too few for the buttons above a network. */
+	@Test
+	public void threeTilesThatWouldBeTooNarrowMakeAGridAndNeverOneColumn() throws Exception {
+		JInternalFrame a = open("a.net"), b = open("b.net"), c = open("c.net");
+		arrange(WindowTabs.Arrangement.TILE);
+		int narrowest = UIScale.scale(480);
+		for (int width : new int[] { 3 * narrowest - 1, narrowest }) {
+			step(() -> resize(width, 600));
+			int height = desktop.getHeight();
+			assertEquals(new Rectangle(0, 0, width / 2, height / 2), tile(a));
+			assertEquals(new Rectangle(width / 2, 0, width - width / 2, height / 2), tile(b));
+			assertEquals(new Rectangle(0, height / 2, width, height - height / 2), tile(c));
+		}
+		step(() -> resize(3 * narrowest, 600));
+		assertEquals(new Rectangle(0, 0, narrowest, desktop.getHeight()), tile(a));
+	}
+
+	@Test
+	public void tilesFromTopToBottomStandBelowEachOtherAndFourMakeTheSameGrid() throws Exception {
+		JInternalFrame a = open("a.net"), b = open("b.net"), c = open("c.net");
+		arrange(WindowTabs.Arrangement.TILE_DOWN);
+		int width = desktop.getWidth(), height = desktop.getHeight();
+		assertEquals(new Rectangle(0, 0, width, height / 3), tile(a));
+		assertEquals(new Rectangle(0, height / 3, width, height * 2 / 3 - height / 3), tile(b));
+		assertEquals(new Rectangle(0, height * 2 / 3, width, height - height * 2 / 3), tile(c));
+		JInternalFrame d = open("d.net");
+		Rectangle first = tile(a), last = tile(d);
+		assertEquals(new Rectangle(0, 0, width / 2, height / 2), first);
+		arrange(WindowTabs.Arrangement.TILE);
+		assertEquals(first, tile(a));
+		assertEquals(last, tile(d));
+		arrange(WindowTabs.Arrangement.TABS);
+		assertEquals("the titles go away", 4, desktop.getComponentCount());
+	}
+
+	@Test
+	public void tilingIsOfferedOnlyWithTwoWindows() throws Exception {
+		List<Object> told = new ArrayList<Object>();
+		tabs.addPropertyChangeListener(WindowTabs.CAN_TILE_PROPERTY, e -> told.add(e.getNewValue()));
+		open("a.net");
+		assertFalse(tabs.canTile());
+		JInternalFrame b = open("b.net");
+		assertTrue(tabs.canTile());
+		open("c.net");
+		step(b::doDefaultCloseAction);
+		assertTrue(tabs.canTile());
+		step(() -> desktop.getAllFrames()[0].doDefaultCloseAction());
+		assertFalse(tabs.canTile());
+		assertEquals(Arrays.<Object>asList(true, false), told);
 	}
 
 	@Test
@@ -609,7 +663,7 @@ public class WindowTabsTest {
 	public void theWordsAreInBothLanguages() {
 		ListResourceBundle portuguese = new unbbayes.gui.resources.GuiResources_pt();
 		for (String key : Arrays.asList("windowTabs", "windowTabNoName", "windowTabUnsaved", "windowTabClose",
-				"windowTileItem", "windowTabsItem")) {
+				"windowTileItem", "windowTileDownItem", "windowTileNeedsTwo", "windowTabsItem")) {
 			assertFalse(key, WORDS.getString(key).equals(portuguese.getString(key)));
 		}
 	}

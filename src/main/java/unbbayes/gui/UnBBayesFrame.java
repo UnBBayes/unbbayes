@@ -17,6 +17,7 @@ import java.awt.event.MouseListener;
 import java.awt.event.WindowEvent;
 import java.awt.event.WindowListener;
 import java.beans.PropertyChangeEvent;
+import java.beans.PropertyChangeListener;
 import java.beans.PropertyVetoException;
 import java.beans.VetoableChangeListener;
 import java.io.File;
@@ -34,6 +35,7 @@ import java.util.Map;
 import java.util.ResourceBundle;
 import java.util.Set;
 
+import javax.swing.AbstractButton;
 import javax.swing.ButtonGroup;
 import javax.swing.ImageIcon;
 import javax.swing.JButton;
@@ -1321,12 +1323,13 @@ public class UnBBayesFrame extends JFrame {
 		return window instanceof UnBBayesModule ? nameOf((UnBBayesModule) window) : window.getTitle();
 	}
 
-	/** Adds <i>Tile</i>, <i>Cascade</i> and <i>Tabs</i> to the <i>Window</i> menu, with a mark at the one of now (#2982). */
+	/** Adds the two ways to tile, <i>Cascade</i> and <i>Tabs</i> to the <i>Window</i> menu, with a mark at the one of now (#2982). */
 	private void addArrangements(JMenu windowMenu) {
 		ButtonGroup group = new ButtonGroup();
 		for (final WindowTabs.Arrangement one : new WindowTabs.Arrangement[] { WindowTabs.Arrangement.TILE,
-				WindowTabs.Arrangement.CASCADE, WindowTabs.Arrangement.TABS }) {
+				WindowTabs.Arrangement.TILE_DOWN, WindowTabs.Arrangement.CASCADE, WindowTabs.Arrangement.TABS }) {
 			String key = one == WindowTabs.Arrangement.TILE ? "windowTileItem"
+					: one == WindowTabs.Arrangement.TILE_DOWN ? "windowTileDownItem"
 					: one == WindowTabs.Arrangement.CASCADE ? "cascadeItem" : "windowTabsItem";
 			final JMenuItem item = new JRadioButtonMenuItem(resource.getString(key),
 					one == windowTabs.getArrangement());
@@ -1334,9 +1337,23 @@ public class UnBBayesFrame extends JFrame {
 			item.addActionListener(e -> windowTabs.arrange(one));
 			windowTabs.addPropertyChangeListener(WindowTabs.ARRANGEMENT_PROPERTY,
 					e -> item.setSelected(e.getNewValue() == one));
+			if (one == WindowTabs.Arrangement.TILE || one == WindowTabs.Arrangement.TILE_DOWN) {
+				offerWithTwoWindows(item);
+			}
 			group.add(item);
 			windowMenu.add(item);
 		}
+	}
+
+	/** Switches a way to tile off while fewer than two windows are open, and its tooltip then says why (#2982). */
+	private void offerWithTwoWindows(AbstractButton button) {
+		String tooltip = button.getToolTipText();
+		PropertyChangeListener update = e -> {
+			button.setEnabled(windowTabs.canTile());
+			button.setToolTipText(windowTabs.canTile() ? tooltip : resource.getString("windowTileNeedsTwo"));
+		};
+		windowTabs.addPropertyChangeListener(WindowTabs.CAN_TILE_PROPERTY, update);
+		update.propertyChange(null);
 	}
 
 	/** @return the file of a window's tab (#2982), or null */
@@ -2432,8 +2449,10 @@ public class UnBBayesFrame extends JFrame {
 		jtbView.add(motif);
 		jtbView.add(homeSystem);
 		jtbWindow.add(cascade);
-		if (windowTabs == null) { // the new window has one way to tile
+		if (windowTabs == null) {
 			jtbWindow.add(tile);
+		} else { // the other way to tile is in the menu
+			offerWithTwoWindows(tileHorizontally);
 		}
 		jtbWindow.add(tileHorizontally);
 		jtbHelp.add(help);

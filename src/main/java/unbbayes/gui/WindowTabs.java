@@ -84,12 +84,16 @@ class WindowTabs extends JPanel {
 		TABS,
 		/** All frames next to each other, in the order of the tabs, each with its name and ×. */
 		TILE,
+		/** As {@link #TILE}, but up to three frames stand one below the other. */
+		TILE_DOWN,
 		/** Frames with the theme's title bar, which the user moves and resizes. */
 		CASCADE
 	}
 
 	/** The property of {@link #getArrangement()}, for listeners. */
 	static final String ARRANGEMENT_PROPERTY = "arrangement";
+	/** The property of {@link #canTile()}, for listeners. */
+	static final String CAN_TILE_PROPERTY = "canTile";
 
 	/** How long after the last key or click the shown window is checked for unsaved changes, in milliseconds. */
 	private static final int CHECK_AFTER = 400;
@@ -99,8 +103,10 @@ class WindowTabs extends JPanel {
 	private static final int LONGEST_NAME = 40;
 	/** The longest folder after a name; the tooltip has all of it. */
 	private static final int LONGEST_FOLDER = 24;
-	/** Up to this many tiles stand in one row; more make a grid. */
+	/** Up to this many tiles stand in one row or one below the other; more make a grid. */
 	private static final int TILES_IN_A_ROW = 3;
+	/** More than two tiles stand beside each other only if each is at least this wide, in pixels at 100%. */
+	private static final int NARROWEST_TILE = 480;
 	/** How far each window of a cascade is from the one behind it, in pixels at 100%: its title bar stays readable. */
 	private static final int CASCADE_STEP = 30;
 	/** How much of a window's title bar stays inside the desktop, in pixels at 100%. */
@@ -118,6 +124,7 @@ class WindowTabs extends JPanel {
 	private final More more;
 	private boolean syncWaits;
 	private Arrangement arrangement = Arrangement.TABS;
+	private boolean canTile;
 
 	private final FrameListener frameListener = new FrameListener();
 	private final Timer check = new Timer(CHECK_AFTER, e -> checkShown());
@@ -200,6 +207,15 @@ class WindowTabs extends JPanel {
 		return arrangement;
 	}
 
+	/** @return whether there are two frames, so that they can be tiled */
+	boolean canTile() {
+		return canTile;
+	}
+
+	private boolean isTiled() {
+		return arrangement == Arrangement.TILE || arrangement == Arrangement.TILE_DOWN;
+	}
+
 	/**
 	 * Moves the frames. A tile needs a second one beside it, so with fewer than two frames they stay tabs. A frame that
 	 * opens or closes later is part of the arrangement.
@@ -224,7 +240,7 @@ class WindowTabs extends JPanel {
 	private void setArrangement(Arrangement value) {
 		Arrangement old = arrangement;
 		arrangement = value;
-		if (value != Arrangement.TILE) {
+		if (!isTiled()) {
 			for (Tab tab : tabs) {
 				desktop.remove(tab.title);
 			}
@@ -250,10 +266,20 @@ class WindowTabs extends JPanel {
 		}
 	}
 
+	/** @return how many tiles stand beside each other */
+	private int columns() {
+		int all = tabs.size();
+		if (all <= TILES_IN_A_ROW && arrangement == Arrangement.TILE_DOWN) {
+			return 1;
+		}
+		int wanted = all <= TILES_IN_A_ROW ? all : (int) Math.ceil(Math.sqrt(all));
+		int wideEnough = Math.max(2, desktop.getWidth() / UIScale.scale(NARROWEST_TILE));
+		return Math.min(wanted, wideEnough);
+	}
+
 	/** @return the place of the tile with this number; the tiles of a last row that isn't full are wider */
 	private Rectangle tile(int index) {
-		int all = tabs.size();
-		int columns = all <= TILES_IN_A_ROW ? all : (int) Math.ceil(Math.sqrt(all));
+		int all = tabs.size(), columns = columns();
 		int rows = (all + columns - 1) / columns;
 		int row = index / columns, column = index % columns;
 		int inThisRow = row < rows - 1 ? columns : all - row * columns;
@@ -269,7 +295,7 @@ class WindowTabs extends JPanel {
 	private void place(Tab tab) {
 		if (arrangement == Arrangement.TABS) {
 			fill(tab.frame);
-		} else if (arrangement == Arrangement.TILE) {
+		} else if (isTiled()) {
 			restore(tab.frame);
 			hideTitleBar(tab.frame, new TileBorder());
 			if (tab.title.getParent() != desktop) {
@@ -415,7 +441,10 @@ class WindowTabs extends JPanel {
 			row.add(tab, row.getComponentCount() - 1); // before the menu
 			row.add(tab.close, row.getComponentCount() - 1);
 		}
-		if (arrangement == Arrangement.TILE && tabs.size() < 2 || arrangement == Arrangement.CASCADE && isOneMaximum()) {
+		boolean couldTile = canTile;
+		canTile = tabs.size() > 1;
+		firePropertyChange(CAN_TILE_PROPERTY, couldTile, canTile);
+		if (isTiled() && !canTile || arrangement == Arrangement.CASCADE && isOneMaximum()) {
 			setArrangement(Arrangement.TABS); // maximising a window of a cascade is the way back
 		}
 		Tab before = shown();
