@@ -41,6 +41,16 @@ class RunTests(unittest.TestCase):
             with self.subTest(body):
                 self.assertEqual(1, self.run_with(body)[0])
 
+    def test_a_file_that_takes_too_long_is_stopped_and_shows_where_it_was(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder, "test_one.py")
+            path.write_text(HEAD + "    def test_slow(self):\n        import time; time.sleep(60)\n", encoding="utf-8")
+            _, outcome, output, seconds = run_tests.run_file(path, limit=2)
+        self.assertIsNone(outcome)
+        self.assertIn("test_slow", output)
+        self.assertIn("stopped after 2 seconds", output)
+        self.assertLess(seconds, 30)
+
     def test_both_folders_are_covered_and_the_slow_files_exist(self):
         names = [path.stem for path in run_tests.test_files()]
         for name in ("test_run_eval", "test_runner", "test_results", *run_tests.SLOW):

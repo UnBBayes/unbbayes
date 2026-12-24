@@ -26,12 +26,16 @@ ALLOWED_SKIPS = ("needs java", "needs pgmpy", "needs problog", "needs sandbox-ex
 # These take over half a minute each; started first, they do not hold up the end of the run.
 SLOW = ("test_t1_generate", "test_analysis_h1", "test_analysis_h2", "test_power")
 MARK = "run_tests-result "
+FILE_SECONDS = 480      # a test file that takes longer is stopped and named, before the CI job's own limit hides which one it was
+# numpy's Linux build starts one thread per processor in every process: with several files at once they fight over the
+# processors, and the first CI run did not end in 15 minutes. The matrices here are small, so one thread is enough.
+ONE_THREAD = {"OPENBLAS_NUM_THREADS": "1", "OMP_NUM_THREADS": "1"}
 
 # Runs one test file and prints what happened as one JSON line after MARK.
 CHILD = """
 import json, sys, unittest
 sys.path.insert(0, ".")
-result = unittest.TextTestRunner(verbosity=1).run(unittest.defaultTestLoader.loadTestsFromName(sys.argv[1]))
+result = unittest.TextTestRunner(verbosity=2).run(unittest.defaultTestLoader.loadTestsFromName(sys.argv[1]))
 print(%r + json.dumps({"ran": result.testsRun, "ok": result.wasSuccessful(),
                        "skipped": [[str(test), reason] for test, reason in result.skipped]}))
 """ % MARK
@@ -52,11 +56,15 @@ def problems(outcome):
                     for test, reason in outcome["skipped"] if not allowed(reason)]
 
 
-def run_file(path):
+def run_file(path, limit=FILE_SECONDS):
     """Runs one test file in its folder: (path, outcome or None, its output, seconds)."""
     started = time.time()
-    done = subprocess.run([sys.executable, "-c", CHILD, path.stem], cwd=path.parent, text=True,
-                          stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    try:
+        done = subprocess.run([sys.executable, "-c", CHILD, path.stem], cwd=path.parent, text=True,
+                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=limit, env={**os.environ, **ONE_THREAD})
+    except subprocess.TimeoutExpired as e:
+        said = e.stdout.decode(errors="replace") if isinstance(e.stdout, bytes) else e.stdout or ""
+        return path, None, said + "\nstopped after %g seconds" % limit, time.time() - started
     lines = done.stdout.splitlines()
     marked = [line for line in lines if line.startswith(MARK)]
     outcome = json.loads(marked[-1][len(MARK):]) if marked and done.returncode == 0 else None
@@ -74,7 +82,8 @@ def main(argv=None, folders=FOLDERS):
     args = parser.parse_args(argv)
     failed = ran = skipped = 0
     with concurrent.futures.ThreadPoolExecutor(max(1, args.jobs)) as pool:
-        for path, outcome, output, seconds in pool.map(run_file, test_files(folders)):
+        for run in concurrent.futures.as_completed([pool.submit(run_file, path) for path in test_files(folders)]):
+            path, outcome, output, seconds = run.result()
             found = problems(outcome)
             ran += outcome["ran"] if outcome else 0
             skipped += len(outcome["skipped"]) if outcome else 0
