@@ -42,6 +42,7 @@ import unbbayes.prs.mebn.entity.ObjectEntityInstanceOrdereable;
 import unbbayes.prs.mebn.entity.exception.EntityInstanceAlreadyExistsException;
 import unbbayes.prs.mebn.exception.DuplicatedNameException;
 import unbbayes.prs.mebn.exception.ReservedWordException;
+import unbbayes.prs.mebn.ssbn.StepOrder;
 
 /**
  * Pane for the user enter with the entity instances of the MEBN in a 
@@ -528,12 +529,7 @@ public class EntityFindingEditionPane extends JPanel {
 			jlistEntity = new JList(); 
 			
 			if(objectEntity.isOrdereable()){
-				ArrayList<ObjectEntityInstanceOrdereable> originalList = new ArrayList<ObjectEntityInstanceOrdereable>(); 
-				for(ObjectEntityInstance instance: objectEntity.getInstanceList()){
-					originalList.add((ObjectEntityInstanceOrdereable)instance);
-				}
-				
-				for(ObjectEntityInstanceOrdereable instance: ObjectEntityInstanceOrdereable.ordererList(originalList)){
+				for(ObjectEntityInstanceOrdereable instance: ObjectEntityInstanceOrdereable.inOrder(objectEntity)){
 					listModel.addElement(instance); 
 				}
 				
@@ -550,6 +546,7 @@ public class EntityFindingEditionPane extends JPanel {
 			jlistEntity.setModel(listModel);
 			scrollListObjectEntity = new JScrollPane(jlistEntity); 
 			this.add(scrollListObjectEntity);
+			showWhetherOrdered();
 			
 			jlistEntity.setCellRenderer(new ListCellRenderer(iconController.getEntityInstanceIcon())); 
 			
@@ -576,12 +573,7 @@ public class EntityFindingEditionPane extends JPanel {
 			
 			if (objectEntity != null) {
 				if(objectEntity.isOrdereable()){
-					ArrayList<ObjectEntityInstanceOrdereable> originalList = new ArrayList<ObjectEntityInstanceOrdereable>(); 
-					for(ObjectEntityInstance instance: objectEntity.getInstanceList()){
-						originalList.add((ObjectEntityInstanceOrdereable)instance);
-					}
-					
-					for(ObjectEntityInstanceOrdereable instance: ObjectEntityInstanceOrdereable.ordererList(originalList)){
+					for(ObjectEntityInstanceOrdereable instance: ObjectEntityInstanceOrdereable.inOrder(objectEntity)){
 						listModel.addElement(instance); 
 					}
 					if(listModel.size() > 0)
@@ -597,6 +589,18 @@ public class EntityFindingEditionPane extends JPanel {
 			}
 			
 			jlistEntity.setModel(listModel); 
+			showWhetherOrdered();
+		}
+		
+		/** Says above the list when the steps have no order: the list alone would look as if they had one (#3550). */
+		private void showWhetherOrdered(){
+			if(objectEntity != null && StepOrder.isMissing(objectEntity)){
+				// with a width, or the label would be one line that the narrow pane cuts off
+				JLabel noOrder = new JLabel("<html><body style='width:150px'>" + resource.getString("stepsWithoutOrder") + "</body></html>");
+				scrollListObjectEntity.setColumnHeaderView(noOrder);
+			}else{
+				scrollListObjectEntity.setColumnHeaderView(null);
+			}
 		}
 	}	
 	

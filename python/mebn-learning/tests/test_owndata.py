@@ -393,6 +393,17 @@ def test_a_number_has_its_groups_and_cut_points(tmp_path):
 YEARS = range(1990, 2020)
 
 
+def test_groups_are_named_in_one_place_and_two_limits_never_look_the_same():
+    names = owndata.group_names
+    assert names([10.0, 16.5]) == ["up to 10", "10 to 16.5", "over 16.5"]
+    assert names([71.6]) == ["up to 71.6", "over 71.6"] and names([]) == ["any number"]
+    assert names([1.0000001, 1.0000002]) == ["up to 1.0000001", "1.0000001 to 1.0000002", "over 1.0000002"]
+    assert names([0.123456789]) == ["up to 0.123457", "over 0.123457"]
+    assert names([1234567.5]) == ["up to 1,234,568", "over 1,234,568"]  # and not 1.23457e+06
+    assert names([-0.5, 0.0, None]) == ["up to -0.5", "-0.5 to 0", "0 to infinity", "over infinity"]
+    assert owndata.group_limits([1.5]) == [{"over": None, "up_to": 1.5}, {"over": 1.5, "up_to": None}]
+
+
 @pytest.mark.parametrize(
     ("column", "values", "says"),
     [

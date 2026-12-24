@@ -44,7 +44,9 @@ import math
 import re
 import sqlite3
 from collections import Counter
+from collections.abc import Sequence
 from dataclasses import dataclass, field
+from decimal import Decimal
 from itertools import pairwise
 from pathlib import Path
 
@@ -52,7 +54,7 @@ import numpy as np
 
 from . import bytime
 from .dataio import write_dataset
-from .importer import KEYS_FILE, MERGED_FILE, WARNINGS_FILE, render_import_report, skipped_relations
+from .importer import GROUPS_FILE, KEYS_FILE, MERGED_FILE, WARNINGS_FILE, render_import_report, skipped_relations
 from .keys import Key, as_numbers, blank, closest_key, key_part, propose_key, propose_links, row_keys
 from .relational import (
     _DATE,
@@ -943,7 +945,7 @@ _TREAT = {"numeric": NUMBER, "categorical": CATEGORY, "date": DATE}
 _KIND_OF = {**{treat: kind for kind, treat in _TREAT.items()}, LEAVE_OUT: "drop"}
 
 
-def _limit(x: float) -> float | None:
+def limit(x: float) -> float | None:
     """A cut point for JSON, which has no infinity."""
     return x if math.isfinite(x) else None
 
@@ -987,12 +989,12 @@ def column_facts(
             is_a = _kinds(labels, col.kind, bool(empty), bool(col.merged), ld.rules)
             fact["states"] = [{"state": s, "is": i, "rows": k} for s, i, k in zip(labels, is_a, rows, strict=True)]
             if col.kind == "numeric":
-                cuts = [_limit(x) for x in col.cuts]
+                cuts = [limit(x) for x in col.cuts]
                 fact["cuts"] = cuts
                 if are_years(c, written):
                     fact["years"] = True
-                for s, low, high in zip(fact["states"], [None, *cuts], [*cuts, None], strict=False):
-                    s |= {"over": low, "up_to": high}
+                for s, limits in zip(fact["states"], group_limits(cuts), strict=False):
+                    s |= limits
             if col.merged:
                 fact["other"] = {
                     "different": len(col.merged),
@@ -1340,13 +1342,33 @@ def _listed(words: list[str]) -> str:
     return " and ".join([", ".join(words[:-1]), words[-1]] if len(words) > 1 else words)
 
 
-def _number(x: float | None, year: bool = False) -> str:
-    """A cut point as a person writes it: 1,500,000 and not 1.5e+06, but the year 1999."""
+def _number(x: float | None, year: bool = False, digits: int = 6) -> str:
+    """A cut point as a person writes it: 1,500,000 and not 1.5e+06, but the year 1999. ``digits`` are for one that isn't whole."""
     if x is None:
         return "infinity"
-    if year:
-        return f"{x:g}"
-    return f"{int(x):,}" if x.is_integer() and abs(x) < 1e15 else f"{x:g}"
+    if year or not (x.is_integer() or abs(x) >= 1e-6) or abs(x) >= 1e15:
+        return f"{x:.{digits}g}"
+    if x.is_integer():
+        return f"{int(x):,}"
+    digits = max(digits, len(str(int(abs(x)))))
+    return f"{Decimal(f'{x:.{digits}g}'):,f}"
+
+
+def group_names(cuts: Sequence[float | None], years: bool = False) -> list[str]:
+    """The groups of a column of numbers in words, the lowest first. The one place that names them, for ``check-data``, the report
+    and ``ask`` (#3575). A number that is exactly a cut point is in the lower group."""
+    if not cuts:
+        return ["any number"]
+    for digits in range(6, 18):  # as many as it takes to tell two limits apart
+        edges = [_number(x, years, digits) for x in cuts]
+        if len(set(edges)) == len(edges):
+            break
+    return [f"up to {edges[0]}", *(f"{a} to {b}" for a, b in pairwise(edges)), f"over {edges[-1]}"]
+
+
+def group_limits(cuts: Sequence[float | None]) -> list[dict]:
+    """The exact limits of each group: more than ``over``, and not more than ``up_to``. ``None`` where the group is open."""
+    return [{"over": low, "up_to": high} for low, high in pairwise([None, *cuts, None])]
 
 
 def column_text(c: dict) -> str:
@@ -1355,9 +1377,7 @@ def column_text(c: dict) -> str:
     states = c.get("states", [])
     groups = [s for s in states if s["is"] == "group"]
     if groups:
-        edges = [_number(x, c.get("years", False)) for x in c["cuts"]]
-        middle = [f"{a} to {b}" for a, b in pairwise(edges)]
-        said.append(f"{len(groups)} groups: {', '.join([f'up to {edges[0]}', *middle, f'over {edges[-1]}'])}.")
+        said.append(f"{len(groups)} groups: {', '.join(group_names(c['cuts'], c.get('years', False)))}.")
     if other := c.get("other"):
         k = other["different"]
         many = f"The {k:,} other values, in {_rows(other['rows'])}, become" if k > 1 else ""
@@ -1542,7 +1562,15 @@ def _clear(run: Path) -> None:
             raise NotOurFolder(
                 f"{run.name}: {DATA_FOLDER}/schema.json is damaged, so its tables can't be replaced; choose another folder"
             ) from None
-        for f in [*(f"{t}.csv" for t in types), "labels.json", KEYS_FILE, MERGED_FILE, WARNINGS_FILE, "schema.json"]:
+        for f in [
+            *(f"{t}.csv" for t in types),
+            "labels.json",
+            KEYS_FILE,
+            MERGED_FILE,
+            GROUPS_FILE,
+            WARNINGS_FILE,
+            "schema.json",
+        ]:
             (data / f).unlink(missing_ok=True)
     for f in (CHOICES_FILE, LEFT_OUT_FILE, REPORT_FILE):
         (run / f).unlink(missing_ok=True)
@@ -1586,6 +1614,13 @@ def write_check(done: Check, folder: Path, first_rows: bool = False) -> None:
         }
         if merged:
             (data / MERGED_FILE).write_text(json.dumps(merged, indent=2) + "\n", encoding="utf-8")
+        groups = {
+            f"{c['table']}.{c['column']}": {k: c[k] for k in ("cuts", "years") if k in c}
+            for c in done.report["columns"]
+            if "cuts" in c
+        }
+        if groups:
+            (data / GROUPS_FILE).write_text(json.dumps(groups, indent=2) + "\n", encoding="utf-8")
         if skipped := skipped_relations(ld):
             (data / WARNINGS_FILE).write_text(json.dumps(skipped, indent=2) + "\n", encoding="utf-8")
         text += "\n" + render_import_report(ld)

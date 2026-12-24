@@ -203,7 +203,7 @@ public class FormulaTreeController {
 
      	if(nodePlace != null){
      		nodePlace.setName(link.getState().getName()); 
-     		nodePlace.setNodeVariable(link);
+     		nodePlace.setNodeVariable(link.getState()); // the link to its node isn't a part of a formula, and couldn't be saved (#3545)
      		nodePlace.setTypeNode(EnumType.OPERAND); 
      		nodePlace.setSubTypeNode(EnumSubType.ENTITY); 
 

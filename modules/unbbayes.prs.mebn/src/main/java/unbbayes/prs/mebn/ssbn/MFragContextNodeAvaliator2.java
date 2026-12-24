@@ -15,6 +15,7 @@ import unbbayes.prs.mebn.ResidentNodePointer;
 import unbbayes.prs.mebn.builtInRV.BuiltInRVNot;
 import unbbayes.prs.mebn.context.EnumSubType;
 import unbbayes.prs.mebn.context.EnumType;
+import unbbayes.prs.mebn.context.IncompleteConditions;
 import unbbayes.prs.mebn.context.NodeFormulaTree;
 import unbbayes.prs.mebn.entity.BooleanStatesEntityContainer;
 import unbbayes.prs.mebn.entity.Entity;
@@ -71,6 +72,9 @@ public class MFragContextNodeAvaliator2  implements IMFragContextNodeAvaliator {
 		
 		//Consider that the Tree with the know ordinary variables are already mounted. 
 		//Consider that the only ordinary variables filled are the already know OV
+		for (ContextNode contextNode : mFragInstance.getContextNodeList()) {
+			IncompleteConditions.check(contextNode); // before any is asked: half a formula has no answer (#3545)
+		}
 		List<OVInstance> originalOvInstanceList = mFragInstance.getOVInstanceList(); 
 		List<OrdinaryVariable> originalOVFilledList = new ArrayList<>(); 
 		

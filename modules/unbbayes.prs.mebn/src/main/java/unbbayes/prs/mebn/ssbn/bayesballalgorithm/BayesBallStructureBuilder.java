@@ -26,6 +26,7 @@ import unbbayes.prs.mebn.ssbn.OVInstance;
 import unbbayes.prs.mebn.ssbn.SSBN;
 import unbbayes.prs.mebn.ssbn.SimpleContextNodeFatherSSBNNode;
 import unbbayes.prs.mebn.ssbn.SimpleSSBNNode;
+import unbbayes.prs.mebn.ssbn.StepOrder;
 import unbbayes.prs.mebn.ssbn.exception.ImplementationRestrictionException;
 import unbbayes.prs.mebn.ssbn.exception.MFragContextFailException;
 import unbbayes.prs.mebn.ssbn.exception.SSBNNodeGeneralException;
@@ -1261,6 +1262,7 @@ public class BayesBallStructureBuilder implements IBuilderStructure{
 			throw new SSBNNodeGeneralException();
 		}
 		
+		StepOrder.check(objectEntityOrdereable);
 		ObjectEntityInstanceOrdereable previousElement = objectEntityInstanceOrdereable.getPrev(); 
 
 		if(previousElement != null){
@@ -1366,6 +1368,7 @@ public class BayesBallStructureBuilder implements IBuilderStructure{
 			throw new SSBNNodeGeneralException();
 		}
 
+		StepOrder.check(objectEntityOrdereable);
 		ObjectEntityInstanceOrdereable nextElement = objectEntityInstanceOrdereable.getProc(); 
 
 		if(nextElement != null){
