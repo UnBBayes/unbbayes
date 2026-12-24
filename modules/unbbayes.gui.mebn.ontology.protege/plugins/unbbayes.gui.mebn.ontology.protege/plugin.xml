@@ -4,7 +4,8 @@
 <!-- This version uses Protege4.1 as a library, but because protege4.1 does not work in non OSGI environments, several adaptations had to be made... -->
 <plugin id="unbbayes.gui.mebn.ontology.protege" version="1.2.16">
     <requires>
-        <import plugin-id="unbbayes.util.extension.core" plugin-version="4.21.18" />
+        <!-- 4.50.0: the oldest core this version is tested with; ReadingWarnings uses its LoadWarningsDialog (#3333) -->
+        <import plugin-id="unbbayes.util.extension.core" plugin-version="4.50.0" match="compatible" />
         <import plugin-id="unbbayes.prs.mebn" plugin-version="1.16.13"/>
     </requires>
     <runtime>

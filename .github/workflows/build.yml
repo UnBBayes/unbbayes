@@ -87,6 +87,9 @@ jobs:
       shards: ${{ steps.shards.outputs.shards || steps.every.outputs.shards }}
       # the core the module shards test on (#2684): `own` or `pinned`; empty, as when this job does not run, is pinned
       core: ${{ steps.core.outputs.core }}
+      # which of those shards run on GitHub's runners and which on the maintainer's Mac; see `route`
+      hosted: ${{ steps.route.outputs.hosted }}
+      mac: ${{ steps.route.outputs.mac }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -135,6 +138,23 @@ jobs:
           echo "shards=$shards" >> "$GITHUB_OUTPUT"
           echo "Module shards to run: ${shards:-all (fail safe)}" | tee -a "$GITHUB_STEP_SUMMARY"
 
+      # Which shards run on GitHub's runners and which on the Mac: the same as the job `route`, which explains it. A step here
+      # because that job, 15 s long, waited for a runner of its own in every Build (54 s in the median, #3627). Fail safe: if
+      # this fails, both outputs stay empty, so every shard runs on GitHub's runners.
+      - name: Route the shards
+        id: route
+        if: always()
+        env:
+          SHARDS: ${{ steps.shards.outputs.shards || steps.every.outputs.shards }}
+          MAC_ON: ${{ vars.MAC_RUNNER == 'on' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
+          MAC_SHARDS: ${{ vars.MAC_SHARDS }}
+        run: |
+          hosted=$(python3 tools/ci/modules-shard.py --route "$SHARDS" "$MAC_ON" "$MAC_SHARDS" hosted) || hosted=
+          mac=$(python3 tools/ci/modules-shard.py --route "$SHARDS" "$MAC_ON" "$MAC_SHARDS" mac) || mac=
+          echo "hosted=$hosted" >> "$GITHUB_OUTPUT"
+          echo "mac=$mac" >> "$GITHUB_OUTPUT"
+          echo "Shards: hosted $hosted, Mac $mac (Mac on: $MAC_ON)" | tee -a "$GITHUB_STEP_SUMMARY"
+
       # Most modules are pinned to a released core. Their tests run on it when a pull request changes modules/, and on
       # the branch's own core for other pull requests and in the merge queue (#2684; the rules are in shard_core.py).
       # Fail safe: if this fails, `core` stays empty and the shards test on the pinned core.
@@ -169,44 +189,31 @@ jobs:
           scope: core
           central-mirror: 'true'
 
-      # Each plug-in's RELEASE.txt agrees with tools/release/versions.txt: a raised minor or
-      # major has its section (#1403). Then the release tools' own tests, the notes check's
-      # included (#1101; it needs GitHub, so it runs at release time, not here). Plain Python, a second.
-      # Sections a release tag shipped stay as the tag has them (#1556): only the newest final v*
-      # tag is fetched, at depth 1, and known cases are listed in tools/release/frozen-notes-exceptions.txt.
-      # Each pom has its versions.txt number too (#2874): the frozen check reads what a tag released from its poms.
-      # On a release branch or tag, and in a pull request into one, a section may also be the copy the branch got at
-      # its cut (#3170): the check then asks GitHub for the merge base with main and fetches that one commit.
-      # Every release-note fragment (release-notes/) can be assembled (#2797).
+      # Each plug-in's RELEASE.txt agrees with tools/release/versions.txt (#1403), each pom has its versions.txt number
+      # (#2874), sections that the newest v* tag shipped stay as the tag has them (#1556, #3170), and every release-note
+      # fragment can be assembled (#2797). On release branches, release tags and pull requests into a release branch, also:
+      # every module version that shipped has a RELEASE.txt section (#2319, #2360).
+      # There the checks are those of main's newest commit, not the branch's old copy (#3279). They run with this job's
+      # read-only token and no secrets; keep them out of any job that publishes or signs. release_checks.py has the rest.
+      # Then the scripts' own tests, which are the branch's.
       - name: Release notes agree with versions.txt
         env:
           GH_TOKEN: ${{ github.token }}
           TARGET: ${{ github.event.merge_group.base_ref || github.base_ref || github.ref }}
         run: |
-          python3 tools/release/set_versions.py tools/release/versions.txt --check-notes
-          python3 tools/release/set_versions.py tools/release/versions.txt --check-poms
-          tag=$(git ls-remote --tags --refs origin 'refs/tags/v*' | sed 's#.*refs/tags/##' | grep -E '^v[0-9]+(\.[0-9]+)*$' | sort -V | tail -1)
-          git fetch --no-tags --depth=1 origin "+refs/tags/$tag:refs/tags/$tag"
-          python3 tools/release/set_versions.py tools/release/versions.txt --check-frozen --tag "$tag" \
-            --target "$TARGET" --repo "$GITHUB_REPOSITORY"
-          python3 -m unittest discover tools/release -p 'test_set_versions.py'
-          python3 -m unittest discover tools/release -p 'test_notes_check.py'
-          python3 tools/release/fragments.py check
-          python3 -m unittest discover tools/release -p 'test_fragments.py'
-
-      # Every module version that this release ships or an earlier one shipped has a RELEASE.txt section (#2319,
-      # docs/design/versioning.md section 4). Only on release branches, release tags and pull requests into a
-      # release branch (#2360), so a PR that drops a section fails before it merges: on main and in other pull
-      # requests, versions.txt may name the next patch, which has no section until its release. Reads the releases with gh.
-      - name: Every shipped version has a RELEASE.txt section
-        if: startsWith(github.ref, 'refs/heads/release/') || startsWith(github.ref, 'refs/tags/') || startsWith(github.base_ref, 'release/')
-        env:
-          GH_TOKEN: ${{ github.token }}
-          # a release branch or tag isn't asked for a plug-in version published after its cut (#2856, #3065)
-          TARGET: ${{ github.base_ref || github.ref }}
-        run: |
-          python3 tools/release/set_versions.py tools/release/versions.txt --check-shipped-notes \
-            --target "$TARGET" --repo "$GITHUB_REPOSITORY"
+          status=0
+          python3 tools/release/release_checks.py tree --target "$TARGET" --repo "$GITHUB_REPOSITORY" || status=1
+          # side by side: one after the other they take twice as long
+          names=(release_checks set_versions notes_check fragments); pids=()
+          for name in "${names[@]}"; do
+            python3 -m unittest discover tools/release -p "test_$name.py" > "$RUNNER_TEMP/$name.log" 2>&1 & pids+=($!)
+          done
+          for i in "${!names[@]}"; do
+            wait "${pids[i]}" || status=1
+            echo "--- test_${names[i]}.py"
+            cat "$RUNNER_TEMP/${names[i]}.log"
+          done
+          exit "$status"
 
       - name: Build
         run: mvn -B -DskipTests package
@@ -598,12 +605,12 @@ jobs:
   # service, no R and no display) go to the Mac; `off`, or anything else, sends every shard to GitHub's runners again: that one flip is the way back
   # when the Mac sleeps or is busy. A pull request from a fork never uses the Mac. The rule is route() in tools/ci/modules-shard.py. If this job
   # fails, both matrices fall back to the hosted shards.
+  # Only where `select` does not run (a push, the nightly run). On a pull request and in the merge queue `select` answers this in a step (#3627).
   route:
-    needs: [select, compat]
+    needs: [compat]
     if: >-
       !cancelled() &&
-      (github.event_name != 'pull_request' || github.event.pull_request.draft == false) &&
-      needs.select.outputs.modules != 'false' &&
+      github.event_name != 'pull_request' && github.event_name != 'merge_group' &&
       needs.compat.outputs.release_reuse == ''
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -618,7 +625,7 @@ jobs:
       - name: Route the shards
         id: route
         env:
-          SHARDS: ${{ needs.select.outputs.shards }}
+          SHARDS: ''  # `select` did not run, so every shard
           MAC_ON: ${{ vars.MAC_RUNNER == 'on' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
           MAC_SHARDS: ${{ vars.MAC_SHARDS }}
         run: |
@@ -648,13 +655,13 @@ jobs:
       needs.select.outputs.modules != 'false' &&
       needs.compat.outputs.build != 'skip' &&
       needs.compat.outputs.release_reuse == '' &&
-      needs.route.outputs.hosted != '[]'
+      needs.select.outputs.hosted != '[]' && needs.route.outputs.hosted != '[]'
     strategy:
       fail-fast: false
       matrix:
-        # the shards that hold an affected module (select) and stay on GitHub's runners (route); every shard when select narrowed nothing or did
-        # not run (a push), or when route did not answer. The list after || is every shard of tools/ci/modules-shard.py; a test keeps them equal.
-        shard: ${{ fromJSON(needs.route.outputs.hosted || needs.select.outputs.shards || '["protege", "protege-query", "optimizer", "markov-sbn", "sbn-cli", "learning-mebn", "rest"]') }}
+        # the shards that hold an affected module and stay on GitHub's runners, from `select` or, where it does not run (a push), from `route`; every
+        # shard when neither answered. The list after the last || is every shard of tools/ci/modules-shard.py; a test keeps them equal.
+        shard: ${{ fromJSON(needs.select.outputs.hosted || needs.route.outputs.hosted || needs.select.outputs.shards || '["protege", "protege-query", "optimizer", "markov-sbn", "sbn-cli", "learning-mebn", "rest"]') }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
@@ -867,11 +874,11 @@ jobs:
       (github.event_name != 'pull_request' || github.event.pull_request.draft == false) &&
       needs.select.outputs.modules != 'false' &&
       needs.compat.outputs.release_reuse == '' &&
-      needs.route.outputs.mac != '' && needs.route.outputs.mac != '[]'
+      (needs.select.outputs.mac || needs.route.outputs.mac || '[]') != '[]'
     strategy:
       fail-fast: false
       matrix:
-        shard: ${{ fromJSON(needs.route.outputs.mac) }}
+        shard: ${{ fromJSON(needs.select.outputs.mac || needs.route.outputs.mac) }}
     runs-on: [self-hosted, macOS, unbbayes-mac]
     timeout-minutes: 60
     env:
