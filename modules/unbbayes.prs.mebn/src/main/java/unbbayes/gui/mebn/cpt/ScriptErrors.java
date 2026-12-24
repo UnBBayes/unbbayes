@@ -23,7 +23,7 @@ import unbbayes.util.ResourceController;
 final class ScriptErrors {
 
 	/** the size of the list, in characters */
-	private static final int ROWS = 8;
+	private static final int ROWS = 12;
 	private static final int COLUMNS = 60;
 
 	private ScriptErrors() {
@@ -64,6 +64,7 @@ final class ScriptErrors {
 	static void select(JTextComponent editor, LpdDiagnostic error) {
 		int length = editor.getDocument().getLength();
 		editor.select(Math.min(error.getStart(), length), Math.min(error.getEnd(), length));
+		editor.getCaret().setSelectionVisible(true); // also when the button that compiles has the focus
 	}
 
 	/** @return the messages, one paragraph each, as text that can be copied */
