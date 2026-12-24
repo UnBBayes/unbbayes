@@ -440,7 +440,8 @@ public class EditingHandler extends TextWebSocketHandler {
 				leave(networkId, out);
 				return;
 			}
-			JSONObject ready = new JSONObject().put("type", "ready").put("networkId", networkId).put("version", version);
+			JSONObject ready = new JSONObject().put("type", "ready").put("networkId", networkId).put("version", version)
+					.put("maxMessage", maxMessageSize); // so that the page never sends a larger one (#3670)
 			if (!authorizer.may(caller, networkId, Need.MANAGE, null)) {
 				ready.put("renameNeedsToken", true);
 			}

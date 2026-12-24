@@ -136,6 +136,24 @@
         <parameter id="description" value="Ontologies imported to this project." />
     </extension>
     
+    <!-- The same in the MEBN 2.0 editor (#2217). A MEBN without these points ignores them. PR-OWL 2 RL has them through this plug-in. -->
+    <extension plugin-id="unbbayes.prs.mebn" point-id="EditorTab" id="OwlEntities">
+        <parameter id="class" value="unbbayes.gui.mebn.extension.protege.ProtegeTabs$Entities" />
+        <parameter id="name" value="OWL 2 entities" />
+    </extension>
+    <extension plugin-id="unbbayes.prs.mebn" point-id="EditorTab" id="Imports">
+        <parameter id="class" value="unbbayes.gui.mebn.extension.protege.ProtegeTabs$Imports" />
+        <parameter id="name" value="Imports" />
+    </extension>
+    <extension plugin-id="unbbayes.prs.mebn" point-id="EditorTab" id="PropertiesToNodes">
+        <parameter id="class" value="unbbayes.gui.mebn.extension.protege.ProtegeTabs$PropertiesToNodes" />
+        <parameter id="name" value="Properties to nodes" />
+    </extension>
+    <extension plugin-id="unbbayes.prs.mebn" point-id="EditorSideBarTab" id="OwlProperties">
+        <parameter id="class" value="unbbayes.gui.mebn.extension.protege.ProtegeTabs$OwlProperties" />
+        <parameter id="name" value="OWL properties" />
+    </extension>
+    
     <!-- DL reasoner for PR-OWL1 in OWL2 -->
     <!-- Ignore this reasoner because it is not a standard
     <extension plugin-id="unbbayes.prs.mebn" point-id="KnowledgeBase" id="Protege41Reasoners4PROWL1">

@@ -27,6 +27,7 @@ public final class OwlProperty {
 
 	/** The ontologies that are part of PR-OWL itself, and not of what a model is about. */
 	private static final List<String> PROWL_ITSELF = Collections.unmodifiableList(Arrays.asList("http://www.pr-owl.org/pr-owl2.owl",
+			"http://www.pr-owl.org/pr-owl2rl.owl",
 			"http://www.pr-owl.org/pr-owl.owl", "http://www.pr-owl.org/pr-owl2-decision.owl", "http://www.pr-owl.org/pr-owl-decision.owl",
 			"http://www.pr-owl.org/pr-owl1-decision.owl"));
 

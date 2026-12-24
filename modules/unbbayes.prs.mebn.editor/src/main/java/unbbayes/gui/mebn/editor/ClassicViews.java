@@ -2,29 +2,20 @@ package unbbayes.gui.mebn.editor;
 
 import java.awt.Component;
 import java.awt.Container;
-import java.awt.Frame;
 import java.awt.Window;
-import java.util.IdentityHashMap;
-import java.util.Map;
 import java.util.function.Supplier;
 
 import javax.swing.JComponent;
-import javax.swing.JFrame;
 import javax.swing.JTree;
-import javax.swing.text.JTextComponent;
 
 import unbbayes.controller.mebn.MEBNController;
 import unbbayes.controller.mebn.ModelController;
 import unbbayes.gui.GraphPane;
 import unbbayes.gui.mebn.MEBNNetworkWindow;
-import unbbayes.gui.mebn.cpt.OpenTables;
-import unbbayes.prs.Node;
-import unbbayes.prs.mebn.MFrag;
-import unbbayes.prs.mebn.ResidentNode;
 import unbbayes.prs.mebn.ssbn.EngineLock;
 
 /**
- * The classic editor's table windows, which the new editor opens until it has its own (#2883); and the new options (#2884). They need the classic window and its controller, so this makes one, the first time a
+ * The options (#2884), and saving a picture. They need the classic window and its controller, so this makes one, the first time a
  * view is asked for. That window is never shown. It has the new editor's {@link ModelController}, so an algorithm or a
  * knowledge base chosen in the options is the new editor's too.
  */
@@ -52,7 +43,7 @@ class ClassicViews {
 		return window;
 	}
 
-	/** @return the classic controller, which also keeps the table windows that are open */
+	/** @return the classic controller */
 	MEBNController controller() {
 		return (MEBNController) window().getController();
 	}
@@ -65,37 +56,6 @@ class ClassicViews {
 	/** @return whether the options allow aliases of resident nodes for other types */
 	boolean allowsAliases() {
 		return window != null && controller().isPolymorphismEnabled();
-	}
-
-	/** Opens the window with a resident node's table. One that is open comes to the front and keeps what was typed. */
-	void openTable(ResidentNode node) {
-		JFrame open = controller().getCPTEditionFrame(node);
-		if (open == null) {
-			controller().openCPTDialog(node);
-		} else {
-			open.setExtendedState(open.getExtendedState() & ~Frame.ICONIFIED);
-			open.toFront();
-		}
-	}
-
-	/** Closes the table's window, if it is open, because the node is gone. */
-	void closeTable(ResidentNode node) {
-		if (window != null) {
-			controller().closeCPTDialog(node);
-		}
-	}
-
-	/** @return what a node's new name changes in the open table windows, or null if there is none; made before the node gets the name */
-	OpenTables tablesWith(Node node, String newName) {
-		return window == null ? null : controller().openTables(node, newName);
-	}
-
-	/** Puts a node's new name in the title of its table's window, if it is open. */
-	void renameTable(ResidentNode node) {
-		JFrame table = window == null ? null : controller().getCPTEditionFrame(node);
-		if (table != null) {
-			table.setTitle(node.getName());
-		}
 	}
 
 	/**
@@ -123,55 +83,7 @@ class ClassicViews {
 	}
 
 	/**
-	 * @return the open tables whose text isn't the one in the model, each with that text. A window without a text the user can
-	 *         change has nothing to lose
-	 */
-	Map<ResidentNode, String> typedInTables() {
-		Map<ResidentNode, String> typed = new IdentityHashMap<ResidentNode, String>(); // equal nodes only have the same name
-		for (Map.Entry<ResidentNode, JFrame> table : openTables().entrySet()) {
-			JTextComponent text = OpenTables.textIn(table.getValue().getContentPane());
-			String inModel = table.getKey().getTableFunction();
-			if (text != null && !sameText(OpenTables.textOf(text), inModel == null ? "" : inModel)) {
-				typed.put(table.getKey(), OpenTables.textOf(text));
-			}
-		}
-		return typed;
-	}
-
-	/** Turns off what is in the open table windows. @param why the tooltip; null turns it on */
-	void pauseTables(String why) {
-		for (JFrame table : openTables().values()) {
-			Pause.apply(table.getRootPane(), why);
-		}
-	}
-
-	/** Puts what was typed in a table's window in the model, as the window's own button does. */
-	void keepTable(ResidentNode node, String text) {
-		controller().saveCPT(node, text);
-	}
-
-	private Map<ResidentNode, JFrame> openTables() {
-		Map<ResidentNode, JFrame> open = new IdentityHashMap<ResidentNode, JFrame>();
-		if (window != null) {
-			for (MFrag mfrag : commands.getModel().getDomainMFragList()) {
-				for (ResidentNode node : mfrag.getResidentNodeList()) {
-					JFrame table = controller().getCPTEditionFrame(node);
-					if (table != null) {
-						open.put(node, table);
-					}
-				}
-			}
-		}
-		return open;
-	}
-
-	private static boolean sameText(String one, String other) {
-		return one.replace("\r\n", "\n").trim().equals(other.replace("\r\n", "\n").trim());
-	}
-
-	/**
-	 * Closes the table windows and the options, and lets go of the classic window, so that it can be freed. What is typed in
-	 * a table is lost: see {@link #typedInTables}. Don't use the views after it.
+	 * Closes the options, and lets go of the classic window, so that it can be freed. Don't use the views after it.
 	 */
 	void close() {
 		if (options != null) {
@@ -180,7 +92,6 @@ class ClassicViews {
 			optionPlugins = null;
 		}
 		if (window != null) {
-			controller().closeAllCPTDialogs();
 			forgetModel(window); // the model can live on, in another editor
 			window.dispose();
 			window = null;

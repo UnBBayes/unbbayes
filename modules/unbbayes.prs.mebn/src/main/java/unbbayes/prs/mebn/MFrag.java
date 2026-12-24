@@ -278,14 +278,30 @@ public class MFrag implements Graph{
 
 	/**
 	 * Method responsible for removing the given node from its input node list.
-	 * It is also responsible to remove the same node from the node list.
+	 * It is also responsible to remove the same node from the node list. It takes
+	 * this very object: another input node that says the same is equal to it (#3513).
 	 * 
 	 * @param inputNode
 	 *            The node to be removed from the input node list.
 	 */
 	protected void removeInputNode(InputNode inputNode) {
-		inputNodeList.remove(inputNode);
-		removeNode(inputNode);
+		for (Node child : new ArrayList<Node>(inputNode.getChildren())) {
+			child.removeParent(inputNode); // a plug-in's node: the resident nodes went with their arcs
+		}
+		takeOut(inputNode);
+	}
+
+	/**
+	 * Takes this very object off a list. <code>List.remove</code> takes the first equal one, and two input nodes of an MFrag that say
+	 * the same are equal, and so are their arcs (#3513).
+	 */
+	static void removeThis(List<?> list, Object element) {
+		for (int i = 0; i < list.size(); i++) {
+			if (list.get(i) == element) {
+				list.remove(i);
+				return;
+			}
+		}
 	}
 
 	/**
@@ -405,7 +421,7 @@ public class MFrag implements Graph{
 
 	/**
 	 *  Remove the edge between two nodes and remove the relations
-	 *  between the nodes.  
+	 *  between the nodes. It takes this very arc, and not an equal one (#3513).
 	 *
 	 *  @param  arco
 	 */
@@ -417,8 +433,14 @@ public class MFrag implements Graph{
 		
 		/* graph structure */
 		origin.getChildren().remove(arco.getDestinationNode());
-	    destination.getParents().remove(arco.getOriginNode());
-	    edgeList.remove(arco);	
+	    removeThis(destination.getParents(), origin);
+	    removeThis(edgeList, arco);
+	    // Node.addParent skips a parent that is equal to one it has, so the other of two equal ones may only come into the list now
+	    for (Edge other : edgeList) {
+	    	if (other.getDestinationNode() == destination && !destination.getParents().contains(other.getOriginNode())) {
+	    		destination.getParents().add(other.getOriginNode());
+	    	}
+	    }
 	    
 	    /* mebn strucutre */
 	    if(origin instanceof IResidentNode){

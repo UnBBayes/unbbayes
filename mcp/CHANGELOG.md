@@ -30,6 +30,7 @@ on the "Unreleased" heading.
 | 3528 | `expected_utilities` gives `null` instead of numbers that can be wrong because evidence depends on another open decision; `noUtilities` says what to decide, or which evidence to add or remove. While evidence depends on an open decision, `best` is `null` for it, and `noBest` says why: its numbers answer a what-if and don't say which option to choose. |
 | 3675 | `{"not": option}` on a decision rules that option out and leaves the others open. Before, `query` refused it as impossible evidence and `expected_utilities` didn't accept it. The option has `null` in `expected_utilities`, in `bestPlan` too. A likelihood or soft evidence on a decision is refused, with what to do instead. |
 | 3488 | In an influence diagram, `probabilityOfEvidence` and the posteriors are right while a decision is open and evidence depends on it. These numbers can change. The note says what they mean: the option counts as picked at random, and nobody was told which. |
+| 3803 | `evaluate` with the exact method answers when a state of the target can't happen; it used to end in an internal error. Both methods leave such states out of the PCC, and the new field `impossibleStates` names them, so the PCC of such a target is higher than before. |
 | 736 | A `batch` whose steps come as JSON text, as small models often write them, can no longer save into the read-only examples folder. MCP 1.3.0 has this bug: it checks only steps sent as a list. Such a batch also spaces its new nodes as any other. |
 
 ## 1.3.0 (2026-12-24)

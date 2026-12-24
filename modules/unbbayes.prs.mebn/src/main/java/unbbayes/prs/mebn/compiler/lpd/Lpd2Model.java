@@ -251,7 +251,8 @@ public final class Lpd2Model {
 		return new ValueType(type.getName(), entities, kinds);
 	}
 
-	private static String withoutPrefix(String name) {
+	/** @return the name of a node without its MFrag */
+	static String withoutPrefix(String name) {
 		int at = name.lastIndexOf(SaverPrOwlIO.SCOPE_SEPARATOR);
 		return at < 0 ? name : name.substring(at + SaverPrOwlIO.SCOPE_SEPARATOR.length());
 	}

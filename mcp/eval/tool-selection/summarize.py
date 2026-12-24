@@ -12,6 +12,8 @@ rows = []
 for path in sys.argv[1:]:
     for line in open(path):
         r = json.loads(line)
+        if r.get("excluded"):           # the client failed twice: no answer to count
+            continue
         rows.append((path.split("/")[-1].replace(".jsonl", ""), r))
 agg = collections.OrderedDict()
 for name, r in rows:

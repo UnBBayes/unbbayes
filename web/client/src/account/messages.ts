@@ -15,6 +15,24 @@ export function describeEdit(op: { action: string; args: Record<string, unknown>
   return names[op.action]?.(args) ?? op.action;
 }
 
+/** The longest name of a change in a sentence or a list. */
+const NAME_CHARS = 80;
+
+/** The edit's name for a sentence: its plain line, or the batch's own name if that is too long, or null if it has none (#3670). */
+export function changeName(op: { action: string; args: Record<string, unknown> | null }, names: EditNames): string | null {
+  const line = describeEdit(op, names);
+  if (line.length <= NAME_CHARS) {
+    return line;
+  }
+  const own = op.action === 'batch' ? op.args?.name : null;
+  return typeof own === 'string' && own !== '' && own.length <= NAME_CHARS ? own : null;
+}
+
+/** The edit's name for a list, where every edit needs one: a long line without a shorter name is cut. */
+export function listName(op: { action: string; args: Record<string, unknown> | null }, names: EditNames): string {
+  return changeName(op, names) ?? `${describeEdit(op, names).slice(0, NAME_CHARS - 1)}…`;
+}
+
 /** An outcome that is not a success, so the page has to explain it. */
 export type Problem = Exclude<OutcomeKind, 'done' | 'linked'>;
 
@@ -199,7 +217,8 @@ export interface AccountMessages {
   droppedEdits: (n: number) => string;
   lostEdits: (n: number) => string;
   signedOutKept: (n: number) => string;
-  changedSince: string;
+  /** Why a kept edit was not made (#3376, #3670). */
+  whyNot: Record<'changed' | 'too-large' | 'needed', string>;
   wasDeleted: (node: string) => string;
   show: string;
   hide: string;
@@ -412,7 +431,7 @@ const en: AccountMessages = {
     n === 1 ? "1 change made while you were signed out couldn't be applied." : `${n} changes made while you were signed out couldn't be applied.`,
   signedOutKept: (n) =>
     `You've been signed out. ${n === 1 ? '1 change is' : `${n} changes are`} kept in this browser for 30 days. Sign in with the same account to save ${n === 1 ? 'it' : 'them'}.`,
-  changedSince: 'someone changed it since',
+  whyNot: { changed: 'someone changed it since', 'too-large': 'too large to make here in one step', needed: "it needed a change that wasn't made" },
   wasDeleted: (node) => `${node} was deleted`,
   lostEdits: (n) => (n === 1 ? '1 change may not have been saved.' : `${n} changes may not have been saved.`),
   show: 'Show',
@@ -644,7 +663,7 @@ const pt: AccountMessages = {
     n === 1
       ? 'Sua sessão terminou. 1 alteração fica guardada neste navegador por 30 dias. Entre com a mesma conta para salvá-la.'
       : `Sua sessão terminou. ${n} alterações ficam guardadas neste navegador por 30 dias. Entre com a mesma conta para salvá-las.`,
-  changedSince: 'alguém a mudou depois',
+  whyNot: { changed: 'alguém a mudou depois', 'too-large': 'grande demais para ser feita aqui de uma vez', needed: 'dependia de uma alteração que não foi feita' },
   wasDeleted: (node) => `${node} foi excluído`,
   lostEdits: (n) => (n === 1 ? '1 alteração pode não ter sido salva.' : `${n} alterações podem não ter sido salvas.`),
   show: 'Mostrar',

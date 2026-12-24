@@ -94,6 +94,9 @@ sequenceDiagram
 - **Durability.** An op is acknowledged only after it is committed.
 - **Idempotency.** The server keeps recent `clientOpId`s per author and network. A resent
   op returns its original result instead of being applied twice.
+- **The largest message.** `ready` has `maxMessage`: the most characters the server takes in one message
+  (`unbbayes.web.ws-max-message-size`, 1,048,576 by default). The page doesn't send a larger one. A client that does
+  has its connection closed with 1009, and must not send that message again (#3670).
 - **Renaming with sign-in on.** `ready` may say `renameNeedsToken: true`: the network was made before accounts, and a
   rename op must then carry `ownerToken` (#2972).
 - **The end of a link.** For a network made before accounts, `ready` has `legacy: true` while its link opens it, and

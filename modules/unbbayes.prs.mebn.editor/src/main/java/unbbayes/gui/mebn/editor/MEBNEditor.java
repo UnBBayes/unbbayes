@@ -31,6 +31,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.BiFunction;
 import java.util.function.Function;
 import java.util.function.Consumer;
 import java.util.function.LongSupplier;
@@ -48,7 +49,6 @@ import javax.swing.JComponent;
 import javax.swing.JDialog;
 import javax.swing.JMenuItem;
 import javax.swing.JOptionPane;
-import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JPopupMenu;
 import javax.swing.JScrollPane;
@@ -139,15 +139,7 @@ public class MEBNEditor extends JPanel {
 	/** How many of the side bar's tabs are the editor's own; the plug-ins' come after them. */
 	private static final int OWN_TABS = 4;
 
-	/** What the user wants with the text typed in the table windows. */
-	enum Typed {
-		APPLY, DISCARD, CANCEL
-	}
-
 	private static final String CANVAS = "canvas", EMPTY = "empty", MODEL = "model", MAP = "map", BELIEFS = "beliefs";
-
-	/** How many tables the question about them names; more would make it too high. */
-	private static final int TABLES_NAMED = 5;
 
 	/** Between a node that is added from the tree and the nodes above it. */
 	private static final int NODE_GAP = 40;
@@ -173,6 +165,8 @@ public class MEBNEditor extends JPanel {
 	private final JPanel arrangePlace = new JPanel(new GridBagLayout());
 	private final Canvas canvas;
 	private final JScrollPane canvasScroll;
+	/** The canvas and the table that is open under it. */
+	private final TableDock dock;
 	private final JPanel canvasPage = new JPanel(new BorderLayout());
 	private final CardLayout cards = new CardLayout();
 	private final JPanel centre = new JPanel(cards);
@@ -222,10 +216,10 @@ public class MEBNEditor extends JPanel {
 	private transient Consumer<LoadDialog> showDialog = dialog -> dialog.setVisible(true);
 	/** Shows what went wrong. */
 	private Consumer<String> warn = text -> JOptionPane.showMessageDialog(this, Look.plain(text), null, JOptionPane.WARNING_MESSAGE);
-	/** Asks what to do with the tables of these nodes, which have text that isn't in the model. */
-	private transient Function<List<String>, Typed> askAboutTables = this::askAboutTables;
+	/** Asks what to do with a node's table, which has text that isn't in the model; the second text says why it can't be applied, or is null. */
+	private transient BiFunction<String, String, TableDock.Typed> askAboutTable = (node, problem) -> askAboutTable(node, problem, true);
 	/** The same before a question to the model, which needs the text or no question. */
-	private transient Function<List<String>, Typed> askToApply = names -> askAboutTables(names, false);
+	private transient Function<String, TableDock.Typed> askToApply = node -> askAboutTable(node, null, false);
 	private boolean closed;
 	/** The whole editor without the plug-ins' tabs above it. */
 	private final JPanel page = new JPanel(new BorderLayout());
@@ -239,6 +233,8 @@ public class MEBNEditor extends JPanel {
 	private final JPanel toolPlace = new JPanel(new BorderLayout());
 	private final transient Runnable openClassic;
 	private final transient Supplier<EditorPlugins> loadPlugins;
+	/** The plug-ins' tabs that were of use for the model when they were last made. */
+	private transient List<EditorPlugins.Added<EditorPanel>> shownTabs;
 	private final transient UnBBayesPluginContextHolder installed;
 	/** Held here because the holder of the plug-ins has only a weak reference to it, so that a closed editor can be freed. */
 	private final transient UnBBayesPluginContextHolder.OnReloadActionListener reloaded = e -> onInterfaceThread(this::showPlugins);
@@ -314,8 +310,6 @@ public class MEBNEditor extends JPanel {
 		classic = new ClassicViews(controller.getModelController(), () -> SwingUtilities.getWindowAncestor(this));
 		map = new MapView(model.getDomainMFragList(), words, new MapCommands());
 
-		controller.beforeDeleting(classic::closeTable);
-
 		tree = new ModelTree(words, treeCommands);
 		variableTree = new VariableTree(words, treeCommands);
 		entities = new Entities(controller.getModelController(), words);
@@ -342,6 +336,12 @@ public class MEBNEditor extends JPanel {
 				canvas.sized();
 			}
 		});
+		viewport.addComponentListener(new ComponentAdapter() { // also when only a scroll bar comes
+			@Override
+			public void componentResized(ComponentEvent e) {
+				showNodeOfTable();
+			}
+		});
 		canvas.setTransferHandler(new Drops());
 		JPanel above = new JPanel(new BorderLayout());
 		above.setOpaque(false);
@@ -358,7 +358,9 @@ public class MEBNEditor extends JPanel {
 		arrangePlace.add(arrange); // a grid bag centres it in the title's height
 		above.add(arrangePlace, BorderLayout.EAST);
 		canvasPage.add(above, BorderLayout.NORTH);
-		canvasPage.add(canvasScroll, BorderLayout.CENTER);
+		dock = new TableDock(canvasScroll, words, new TableHost());
+		controller.beforeDeleting(this::closeTableOf);
+		canvasPage.add(dock, BorderLayout.CENTER);
 		centre.add(canvasPage, CANVAS);
 		emptyPage = new EmptyModelPage(words, this::addMFrag, openExample);
 		centre.add(emptyPage, EMPTY);
@@ -404,7 +406,7 @@ public class MEBNEditor extends JPanel {
 		askWithEnter();
 		inspector.addCloseListener(e -> leaveAsk(true));
 		moveWithArrows();
-		List<JComponent> parts = new ArrayList<JComponent>(Arrays.asList(header, sideBar, toolPlace, canvasScroll, map, inspector));
+		List<JComponent> parts = new ArrayList<JComponent>(Arrays.asList(header, sideBar, toolPlace, canvasScroll, dock.getPlace(), map, inspector));
 		parts.addAll(Arrays.asList(beliefs.parts())); // those of the view that doesn't show are skipped
 		PartKeys.install(this, parts.toArray(new JComponent[0]));
 		status.setText(words.get("ready"));
@@ -855,7 +857,7 @@ public class MEBNEditor extends JPanel {
 			}
 			String before = RenameField.nameOf(element);
 			Node node = element instanceof ResidentNode || element instanceof OrdinaryVariable ? (Node) element : null;
-			OpenTables open = node == null ? null : classic.tablesWith(node, name);
+			OpenTables open = node == null ? null : dock.tableWith(node, name);
 			LpdRename tables;
 			try {
 				tables = controller.rename(element, name);
@@ -865,12 +867,11 @@ public class MEBNEditor extends JPanel {
 				return words.get("nameReserved", name);
 			}
 			if (node != null) {
-				if (node instanceof ResidentNode) {
-					classic.renameTable((ResidentNode) node);
-				}
 				if (open != null) {
 					open.apply();
+					dock.getTable().getScript().forgetHistory(); // it has the old name
 				}
+				dock.refresh(); // at once: until it reads the new script, the old one would look typed
 				String message = TablesLeft.message(before, node, tables.getLeft(),
 						open == null ? Collections.<ResidentNode>emptyList() : open.getLeft());
 				if (message != null) {
@@ -883,9 +884,15 @@ public class MEBNEditor extends JPanel {
 			return null;
 		}
 
-		/** A condition can stop fitting after a node or a variable that it names was changed. One that isn't written yet says so itself. */
+		/**
+		 * A condition can stop fitting after a node or a variable that it names was changed. One that isn't written yet says so itself.
+		 * The model, and a file, can also have a table with a problem.
+		 */
 		@Override
 		public String problemOf(Node node) {
+			if (Part.of(node) == Part.RESIDENT) {
+				return TableCheck.isRefused((ResidentNode) node, words) ? words.get("problemInTable") : null;
+			}
 			return Part.of(node) == Part.CONTEXT ? nodeEdits.getConditions().problemOf((ContextNode) node) : null;
 		}
 
@@ -1309,6 +1316,7 @@ public class MEBNEditor extends JPanel {
 			map.read(getModel().getDomainMFragList());
 		}
 		variableTree.setModel(getModel());
+		dock.refresh();
 		entityTree.readModel();
 		evidenceTree.readModel();
 		if (isPaused()) {
@@ -1349,6 +1357,7 @@ public class MEBNEditor extends JPanel {
 		Object selection = nodes.size() > 1 ? new ArrayList<Node>(nodes) : controller.getSelection();
 		tree.select(nodes.size() > 1 ? mfrag : selection);
 		variableTree.select(nodes.size() > 1 ? mfrag : selection);
+		dock.showSelection(selection);
 		boolean another = !same(selection, shownSelection) || mfrag != shownMFrag;
 		if (edited && asking && run == null) {
 			queryPanel.refresh();
@@ -1421,7 +1430,7 @@ public class MEBNEditor extends JPanel {
 
 		@Override
 		public void openTable(ResidentNode node) {
-			classic.openTable(node);
+			MEBNEditor.this.openTable(node);
 		}
 
 		@Override
@@ -1578,7 +1587,7 @@ public class MEBNEditor extends JPanel {
 		}
 		if (node instanceof ResidentNode) {
 			JButton table = Look.button("editTable", words.get("editTable"), null);
-			table.addActionListener(e -> classic.openTable((ResidentNode) node));
+			table.addActionListener(e -> openTable((ResidentNode) node));
 			content.addPart(table);
 		}
 		pluginNode = node;
@@ -1762,20 +1771,33 @@ public class MEBNEditor extends JPanel {
 		focus(PartKeys.firstControl(queryPanel)); // the button that was pressed is gone
 	}
 
-	/** The answer comes from the model, so text that is only in a table's window must go into it first. */
-	private boolean tablesInModel() {
-		if (hasTypedInTables()) {
-			List<String> names = new ArrayList<String>();
-			for (ResidentNode node : classic.typedInTables().keySet()) {
-				names.add(node.getName());
+	/** The answer comes from the model, so text that is only in the table's editor must go into it first, and no table in it may have a problem. */
+	boolean tablesInModel() {
+		return typedInModel() && noTableRefused();
+	}
+
+	private boolean noTableRefused() {
+		for (MFrag mfrag : getModel().getDomainMFragList()) {
+			for (ResidentNode node : mfrag.getResidentNodeList()) {
+				if (TableCheck.isRefused(node, words)) {
+					warn.accept(words.get("tableFirst", node.getName()));
+					return false;
+				}
 			}
-			Collections.sort(names);
-			if (askToApply.apply(names) != Typed.APPLY) {
-				return false;
-			}
-			applyTables();
 		}
 		return true;
+	}
+
+	private boolean typedInModel() {
+		if (!dock.hasTyped()) {
+			return true;
+		}
+		String node = dock.getTable().getNode().getName();
+		if (dock.getTable().getProblem() != null) {
+			warn.accept(words.get("tableFirst", node));
+			return false;
+		}
+		return askToApply.apply(node) == TableDock.Typed.APPLY && dock.getTable().apply();
 	}
 
 	/** <i>Cancel</i> or <i>Stop waiting</i>. */
@@ -2055,6 +2077,7 @@ public class MEBNEditor extends JPanel {
 		while (sideBar.getTabCount() > OWN_TABS) {
 			sideBar.removeTab(sideBar.getTabCount() - 1);
 		}
+		shownTabs = tabsForThisModel();
 		for (EditorPlugins.Added<EditorPanel> tab : forThisModel(plugins.sideBarTabs)) {
 			addPluginTab(sideBar, tab);
 		}
@@ -2091,6 +2114,22 @@ public class MEBNEditor extends JPanel {
 		}
 		revalidate();
 		repaint();
+	}
+
+	/**
+	 * A model may become of another kind when it is saved: PR-OWL 2's format puts a new model in an ontology. The plug-ins' tabs are
+	 * then other ones too, and only then are they made again.
+	 */
+	void modelSaved() {
+		if (!tabsForThisModel().equals(shownTabs)) {
+			showPlugins();
+		}
+	}
+
+	private List<EditorPlugins.Added<EditorPanel>> tabsForThisModel() {
+		List<EditorPlugins.Added<EditorPanel>> all = forThisModel(plugins.sideBarTabs);
+		all.addAll(forThisModel(plugins.tabs));
+		return all;
 	}
 
 	/** @return the tabs that are of use for the model, in the same order; one that can't say isn't among them */
@@ -2469,7 +2508,7 @@ public class MEBNEditor extends JPanel {
 		variableTree.setPaused(why);
 		entityTree.setPaused(why);
 		evidenceTree.getTree().setPaused(why);
-		classic.pauseTables(why);
+		dock.setPaused(why);
 		header.setPaused(why);
 		Pause.apply(notices, why);
 		Pause.apply(centre, why); // the page of an empty model; the canvas has no controls
@@ -2506,76 +2545,127 @@ public class MEBNEditor extends JPanel {
 		tellNodes(null);
 	}
 
-	/** @return whether a table window has text that isn't in the model yet */
-	boolean hasTypedInTables() {
-		return !classic.typedInTables().isEmpty();
+	// ---- the probability table ----
+
+	/** Opens a resident node's table under the canvas, with its MFrag above it. */
+	void openTable(ResidentNode node) {
+		if (!dock.open(node)) {
+			return;
+		}
+		if (isMap()) {
+			header.views.setSelectedIndex(0); // the table is under the canvas
+		}
+		if (node.getMFrag() != controller.getCurrentMFrag() || controller.getSelection() != node) {
+			canvas.quietly(() -> open(node));
+		}
+		dock.showSelection(controller.getSelection());
+		focus(dock.getTable().getScript());
+		SwingUtilities.invokeLater(this::showNodeOfTable);
 	}
 
-	/** Puts the text that is typed in the table windows in the model. The windows stay open. */
-	void applyTables() {
-		classic.typedInTables().forEach(classic::keepTable);
+	/** Keeps the node above its table: the canvas gets lower when the table opens, the border is dragged or the window gets smaller. */
+	private void showNodeOfTable() {
+		TablePanel table = dock.getTable();
+		UShape shape = table == null || controller.getSelection() != table.getNode() ? null : canvas.getNodeUShape(table.getNode());
+		if (shape != null) {
+			canvas.scrollRectToVisible(new Rectangle(shape.getBounds()));
+		}
+	}
+
+	/** The node is gone, and its table with it. */
+	private void closeTableOf(ResidentNode node) {
+		if (dock.getTable() != null && dock.getTable().getNode() == node) {
+			dock.closeNow();
+		}
+	}
+
+	/** What the table asks for. */
+	private class TableHost implements TableDock.Host {
+
+		@Override
+		public boolean edit(Runnable change, String said) {
+			return partHost.edit(null, null, change, said);
+		}
+
+		@Override
+		public void say(String text) {
+			MEBNEditor.this.say(text);
+		}
+
+		@Override
+		public void go(ResidentNode node) {
+			canvas.quietly(() -> open(node));
+			focus(canvas); // the link is gone
+		}
+
+		@Override
+		public TableDock.Typed ask(String node, String problem) {
+			return askAboutTable.apply(node, problem);
+		}
+
+		@Override
+		public void closed() {
+			focus(canvas);
+		}
+	}
+
+	/** @return whether the table has text that isn't in the model yet */
+	boolean hasTypedInTables() {
+		return dock.hasTyped();
 	}
 
 	/**
-	 * Asks what to do with the text typed in the table windows that isn't in the model yet, if there is any, and does it. It is
+	 * Puts the text that is typed in the table in the model, which is about to be saved. Text with a problem goes too: the file can hold it,
+	 * and leaving it out would lose it.
+	 */
+	void applyTables() {
+		if (dock.hasTyped() && dock.getTable().keep()) {
+			String node = dock.getTable().getNode().getName();
+			SwingUtilities.invokeLater(() -> say(words.get("tableKept", node))); // after what the saving says
+		}
+	}
+
+	/**
+	 * Asks what to do with the text typed in the table that isn't in the model yet, if there is any, and does it. It is
 	 * for a model that moves to another window; when this one closes, the main window asks about all changes at once.
 	 *
 	 * @return whether the model may leave; if not, nothing has changed
 	 */
 	boolean mayLeave() {
-		Map<ResidentNode, String> typed = classic.typedInTables();
-		if (typed.isEmpty()) {
-			return true;
-		}
-		List<String> names = new ArrayList<String>();
-		for (ResidentNode node : typed.keySet()) {
-			names.add(node.getName());
-		}
-		Collections.sort(names);
-		Typed answer = askAboutTables.apply(names);
-		if (answer == Typed.APPLY) {
-			applyTables();
-		}
-		return answer != Typed.CANCEL;
+		return dock.leave();
 	}
 
-	private Typed askAboutTables(List<String> names) {
-		return askAboutTables(names, true);
-	}
-
-	private Typed askAboutTables(List<String> names, boolean canDiscard) {
-		JOptionPane pane = tablesQuestion(names, canDiscard);
+	/** @param problem why it can't be applied, or null. @param canDiscard whether what was typed can be left out: the table would still show it */
+	private TableDock.Typed askAboutTable(String node, String problem, boolean canDiscard) {
+		JOptionPane pane = tableQuestion(node, problem, canDiscard);
 		JDialog dialog = pane.createDialog(this, words.get("tablesTitle"));
 		dialog.setName("tablesQuestion");
 		dialog.setVisible(true); // until it is answered
 		dialog.dispose();
-		return words.get("tablesApply").equals(pane.getValue()) ? Typed.APPLY
-				: words.get("tablesDiscard").equals(pane.getValue()) ? Typed.DISCARD : Typed.CANCEL; // also Esc
+		return words.get("tablesApply").equals(pane.getValue()) ? TableDock.Typed.APPLY
+				: words.get("tablesDiscard").equals(pane.getValue()) ? TableDock.Typed.DISCARD : TableDock.Typed.CANCEL; // also Esc
 	}
 
-	/** @return the question about the text in the table windows of these nodes */
-	JOptionPane tablesQuestion(List<String> names) {
-		return tablesQuestion(names, true);
-	}
-
-	/** @param canDiscard whether what was typed can be left out: a table's window would still show it */
-	private JOptionPane tablesQuestion(List<String> names, boolean canDiscard) {
-		String apply = words.get("tablesApply");
-		List<JLabel> lines = new ArrayList<JLabel>();
-		if (names.size() == 1) {
-			lines.add(Look.plain(words.get("tableTyped", names.get(0))));
+	/** @return the question about the text in a node's table */
+	JOptionPane tableQuestion(String node, String problem, boolean canDiscard) {
+		List<Object> lines = new ArrayList<Object>();
+		lines.add(Look.plain(words.get("tableTyped", node)));
+		List<Object> answers = new ArrayList<Object>();
+		if (problem == null) {
+			answers.add(words.get("tablesApply"));
 		} else {
-			lines.add(Look.plain(words.get("tablesTyped")));
-			for (String name : names.subList(0, Math.min(TABLES_NAMED, names.size()))) {
-				lines.add(Look.plain(name));
-			}
-			if (names.size() > TABLES_NAMED) {
-				lines.add(Look.plain(words.get("tablesMore", names.size() - TABLES_NAMED)));
-			}
+			lines.add(Look.plain(words.get("tableCantApply")));
+			JTextArea reason = Look.wrapped(problem);
+			reason.setColumns(40);
+			reason.setSize(reason.getPreferredSize()); // it is as high as its lines at this width
+			lines.add(reason);
 		}
-		return new JOptionPane(lines.toArray(), JOptionPane.QUESTION_MESSAGE, JOptionPane.YES_NO_CANCEL_OPTION, null,
-				canDiscard ? new Object[] {apply, words.get("tablesDiscard"), words.get("cancel")}
-						: new Object[] {apply, words.get("cancel")}, apply);
+		if (canDiscard) {
+			answers.add(words.get("tablesDiscard"));
+		}
+		answers.add(words.get("cancel"));
+		return new JOptionPane(lines.toArray(), JOptionPane.QUESTION_MESSAGE, JOptionPane.DEFAULT_OPTION, null, answers.toArray(),
+				problem == null ? answers.get(0) : words.get("cancel"));
 	}
 
 	/**
@@ -2638,9 +2728,6 @@ public class MEBNEditor extends JPanel {
 		@Override
 		public void changed(Node added) {
 			controller.editedElsewhere();
-			for (ResidentNode node : controller.residents()) {
-				classic.renameTable(node);
-			}
 			if (added != null) {
 				toCanvas(); // or the new node would be selected behind the map
 				canvas.quietly(() -> {
@@ -2653,7 +2740,7 @@ public class MEBNEditor extends JPanel {
 		@Override
 		public void openTable(ResidentNode node) {
 			if (!waits()) {
-				classic.openTable(node);
+				MEBNEditor.this.openTable(node);
 			}
 		}
 
@@ -2887,11 +2974,17 @@ public class MEBNEditor extends JPanel {
 		this.confirm = confirm;
 	}
 
-	void setAskAboutTables(Function<List<String>, Typed> ask) {
-		askAboutTables = ask;
+	/** @param ask is given the node's name, and why its table can't be applied or null */
+	void setAskAboutTable(BiFunction<String, String, TableDock.Typed> ask) {
+		askAboutTable = ask;
 	}
 
-	void setAskToApply(Function<List<String>, Typed> ask) {
+	/** @return the canvas and the table under it, for tests */
+	TableDock getDock() {
+		return dock;
+	}
+
+	void setAskToApply(Function<String, TableDock.Typed> ask) {
 		askToApply = ask;
 	}
 
