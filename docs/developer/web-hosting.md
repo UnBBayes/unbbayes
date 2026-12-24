@@ -88,7 +88,7 @@ The public copy already exists (project `unbbayes`, region `us-east4`, service `
 | `UNBBAYES_WEB_EXPOSURE_ACK` | unset | the image and `compose.yaml` set it to `container`, which turns the "no sign-in" start-up warning into an info line because the port is published on `127.0.0.1` only. A public host sets it to empty (`UNBBAYES_WEB_EXPOSURE_ACK=`), so the warning stays (#2181) |
 | `UNBBAYES_WEB_TRUST_PROXY` | `true` | the per-client limits use `X-Forwarded-For` from Cloud Run's proxy |
 | `UNBBAYES_WEB_ALLOWED_ORIGINS` | `https://web.unbbayes.org` | the page's own origin may open the editing WebSocket. Behind Cloud Run the server sees http while the browser's origin is https, so without this every handshake is refused (403) and the editor stays on "Connecting…" (#1866) |
-| `UNBBAYES_WEB_ALLOW_DELETE` | `false` | with no sign-in, anyone could delete every network; the start page hides Delete (#1261) |
+| `UNBBAYES_WEB_ALLOW_DELETE` | `with-sign-in` | off while sign-in is off: anyone could delete every network, and the start page hides Delete (#1261). On together with `UNBBAYES_WEB_AUTH_MODE=on`, when everyone can delete only their own (#3434). From Web 1.2.0: an older image doesn't start with this value, so `false` stays there |
 | `UNBBAYES_WEB_LIST_NETWORKS` | `gallery` | with no sign-in a network is as private as its id: the list shows no visitor's network: `gallery` lists curated gallery models, and none exist yet, so it lists nothing and a browser's own networks come from its local storage (#1332 from Web 1.0.0-rc3; #1882 stopped listing unedited example copies) |
 | `UNBBAYES_WEB_API_V1_ENABLED` | `false` | REST API v1 stays off on a public server until Web 1.2.0 brings login (ADR #1315, #1463); self-hosted and CI servers serve it |
 | `UNBBAYES_WEB_ANALYTICS_GOATCOUNTER` | `https://unbbayes-web.goatcounter.com/count` | counts visits on this copy only (GoatCounter: it uses no cookies, a fixed page name, never a network's id; #1398, from Web 1.0.0-rc3; see [Visit counting](../../web/README.md#visit-counting-off-by-default)). Leave it out to turn counting off. The hosted copy is not cookie-free: Cloud Run's session affinity sets one technical cookie, `GAESA`, for 30 days |
@@ -107,7 +107,7 @@ Replace `web-v1.0.0-rc3` with the release's tag. The release must be published f
 workflow made the draft, Rommel published it).
 
 1. **Look first.** Check the running revision has every setting of the table above, in particular
-   `UNBBAYES_WEB_ALLOW_DELETE=false`, `UNBBAYES_WEB_ALLOW_REMOTE=true`, `UNBBAYES_WEB_TRUST_PROXY=true`. Don't paste
+   `UNBBAYES_WEB_ALLOW_DELETE=with-sign-in` (`false` before Web 1.2.0), `UNBBAYES_WEB_ALLOW_REMOTE=true`, `UNBBAYES_WEB_TRUST_PROXY=true`. Don't paste
    the output anywhere: it holds the database URL.
 
     ```bash
@@ -227,6 +227,13 @@ fault, turn it off instead: deploy the same revision with `UNBBAYES_WEB_AUTH_MOD
 keep working by their links, private networks answer "not found", and they are their owners' again when sign-in is back
 on. So a revision with #2968 must have run in production with sign-in off before sign-in is first turned on: it is the one
 to go back to.
+
+## Turning sign-in on: deleting comes with it
+
+A release deploy keeps the running service's settings, so a service from before Web 1.2.0 still has
+`UNBBAYES_WEB_ALLOW_DELETE=false`. When you set `UNBBAYES_WEB_AUTH_MODE=on`, set `UNBBAYES_WEB_ALLOW_DELETE=with-sign-in`
+in the same deploy (#3434): a guest with 3 networks is told to delete one. Afterwards `/api/info` must say
+`"deleteAllowed":true`. If sign-in is turned off again, deleting goes off by itself.
 
 ## Turning sign-in on: check the end date
 

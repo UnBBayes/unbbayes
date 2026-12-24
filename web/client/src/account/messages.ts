@@ -92,6 +92,9 @@ export interface AccountMessages {
   keep: string;
   droppedEdits: (n: number) => string;
   lostEdits: (n: number) => string;
+  signedOutKept: (n: number) => string;
+  changedSince: string;
+  wasDeleted: (node: string) => string;
   show: string;
   hide: string;
   edits: EditNames;
@@ -185,6 +188,10 @@ const en: AccountMessages = {
   keep: 'Keep…',
   droppedEdits: (n) =>
     n === 1 ? "1 change made while you were signed out couldn't be applied." : `${n} changes made while you were signed out couldn't be applied.`,
+  signedOutKept: (n) =>
+    `You've been signed out. ${n === 1 ? '1 change is' : `${n} changes are`} kept in this browser for 30 days. Sign in with the same account to save ${n === 1 ? 'it' : 'them'}.`,
+  changedSince: 'someone changed it since',
+  wasDeleted: (node) => `${node} was deleted`,
   lostEdits: (n) => (n === 1 ? '1 change may not have been saved.' : `${n} changes may not have been saved.`),
   show: 'Show',
   hide: 'Hide',
@@ -294,6 +301,12 @@ const pt: AccountMessages = {
   keep: 'Manter…',
   droppedEdits: (n) =>
     n === 1 ? '1 alteração feita enquanto você estava desconectado não pôde ser aplicada.' : `${n} alterações feitas enquanto você estava desconectado não puderam ser aplicadas.`,
+  signedOutKept: (n) =>
+    n === 1
+      ? 'Sua sessão terminou. 1 alteração fica guardada neste navegador por 30 dias. Entre com a mesma conta para salvá-la.'
+      : `Sua sessão terminou. ${n} alterações ficam guardadas neste navegador por 30 dias. Entre com a mesma conta para salvá-las.`,
+  changedSince: 'alguém a mudou depois',
+  wasDeleted: (node) => `${node} foi excluído`,
   lostEdits: (n) => (n === 1 ? '1 alteração pode não ter sido salva.' : `${n} alterações podem não ter sido salvas.`),
   show: 'Mostrar',
   hide: 'Ocultar',

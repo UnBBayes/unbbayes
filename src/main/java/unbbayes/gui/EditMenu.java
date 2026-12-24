@@ -29,11 +29,11 @@ import unbbayes.gui.util.Shortcuts;
  * <ol>
  * <li>a focused component with its own binding for the command's key, such as a text field
  * (node name, description) or a CPT table, gets its own copy/paste;</li>
- * <li>otherwise, the network canvas of the selected window, if that window is a
- * {@link NetworkWindow} in edit mode;</li>
+ * <li>otherwise, the canvas that the selected window says can be edited now, if it is an
+ * {@link EditableCanvasWindow} (a {@link NetworkWindow} in edit mode, or another editor's window);</li>
  * <li>otherwise nothing happens.</li>
  * </ol>
- * Undo and Redo act on the selected network window's canvas (issue #12): they are enabled
+ * Undo and Redo act on the selected window's canvas (issue #12): they are enabled
  * when it has something to undo or redo, and their labels name the edit ("Undo Delete").
  * A focused text field with its own undo binding handles them itself.
  */
@@ -67,7 +67,7 @@ public class EditMenu extends JMenu {
 	public enum Target {
 		/** The focused component handles it with its own key binding. */
 		FOCUSED_COMPONENT,
-		/** The selected network window's canvas handles it. */
+		/** The selected window's canvas handles it. */
 		CANVAS,
 		/** Nothing can handle it right now. */
 		NONE
@@ -153,7 +153,7 @@ public class EditMenu extends JMenu {
 			performOnFocusedComponent(command, (JComponent) focus);
 			break;
 		case CANVAS:
-			GraphPane canvas = ((NetworkWindow) window).getGraphPane();
+			GraphPane canvas = editableCanvasOf(window);
 			if (isDuplicateOfKeyboardShortcut(command, canvas, System.nanoTime())) {
 				break; // the canvas already ran this key press itself
 			}
@@ -187,12 +187,9 @@ public class EditMenu extends JMenu {
 		return Target.CANVAS;
 	}
 
-	/** The canvas of {@code window} if it is a network window in edit mode, else null. */
+	/** The canvas that {@code window} says can be edited now, else null. */
 	private static GraphPane editableCanvasOf(JInternalFrame window) {
-		if (window instanceof NetworkWindow && !((NetworkWindow) window).isCompiled()) {
-			return ((NetworkWindow) window).getGraphPane();
-		}
-		return null;
+		return window instanceof EditableCanvasWindow ? ((EditableCanvasWindow) window).getEditableCanvas() : null;
 	}
 
 	/** True if {@code component} handles {@code command} itself (text fields, tables...). */

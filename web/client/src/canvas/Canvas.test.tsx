@@ -106,6 +106,59 @@ describe('Canvas', () => {
   });
 
   it.each([
+    ['en', 1, "You've been signed out. 1 change is kept in this browser for 30 days. Sign in with the same account to save it."],
+    ['en', 2, "You've been signed out. 2 changes are kept in this browser for 30 days. Sign in with the same account to save them."],
+    ['pt', 1, 'Sua sessão terminou. 1 alteração fica guardada neste navegador por 30 dias. Entre com a mesma conta para salvá-la.'],
+    ['pt', 2, 'Sua sessão terminou. 2 alterações ficam guardadas neste navegador por 30 dias. Entre com a mesma conta para salvá-las.'],
+  ] as const)('says in %s that %i edits wait for the account (#3376)', (locale, count, text) => {
+    render(<Canvas store={store} messages={messagesFor(locale)} fitView={false} />);
+    act(() => store.signedInAs('ana'));
+    act(join);
+    act(() => {
+      for (let i = 1; i <= count; i++) {
+        void store.edit('move_node', { name: 'Rain', x: i, y: 2 });
+      }
+    });
+    act(() => socket.onclose?.({ code: 4401 }));
+    act(() => socket.onclose?.({ code: 4401 }));
+    expect(screen.getByText(text)).toBeTruthy();
+    localStorage.clear();
+  });
+
+  it('does not promise to keep edits that the browser does not store (#3376)', () => {
+    render(<Canvas store={store} messages={messagesFor('en')} fitView={false} />);
+    act(() => store.signedInAs('ana'));
+    act(join);
+    act(() => void store.edit('move_node', { name: 'Rain', x: 1, y: 2 }));
+    const full = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('full');
+    });
+    act(() => socket.onclose?.({ code: 4401 }));
+    act(() => socket.onclose?.({ code: 4401 }));
+    full.mockRestore();
+    expect(screen.getByText("You've been signed out. Sign in again to keep editing.")).toBeTruthy();
+  });
+
+  it.each([
+    ['en', ["Set Rain's table (someone changed it since)", 'Move Sun (Sun was deleted)', 'Move Rain']],
+    ['pt', ['Definir a tabela de Rain (alguém a mudou depois)', 'Mover Sun (Sun foi excluído)', 'Mover Rain']],
+  ] as const)('says in %s why each edit was not made (#3376)', (locale, lines) => {
+    const messages = messagesFor(locale);
+    render(<Canvas store={store} messages={messages} fitView={false} />);
+    act(join);
+    act(() => {
+      store.dropped = [
+        { clientOpId: 'x', action: 'set_cpt', args: { node: 'Rain' }, baseVersion: 1, why: 'changed' },
+        { clientOpId: 'y', action: 'move_node', args: { name: 'Sun' }, baseVersion: 1, why: { gone: 'Sun' } },
+        { clientOpId: 'z', action: 'move_node', args: { name: 'Rain' }, baseVersion: 1 },
+      ];
+      socket.push({ type: 'pong' });
+    });
+    fireEvent.click(screen.getByRole('button', { name: messages.account.show }));
+    expect([...document.querySelectorAll('.dropped-edits li')].map((li) => li.textContent)).toEqual(lines);
+  });
+
+  it.each([
     ['en', '1 change may not have been saved.'],
     ['pt', '1 alteração pode não ter sido salva.'],
   ] as const)('says in %s that an edit without an answer may be lost when the access ends (#3075)', (locale, text) => {
