@@ -188,6 +188,12 @@ jobs:
           done
           exit "$status"
 
+      # TEMPORARY (#3279), removed before review: how long fetching main's checks takes here, and does running the job again
+      # fetch main again? Main has no release_checks.py yet, so this ends with "has no tools/release/release_checks.py".
+      - name: Probe the fetch of main
+        run: |
+          time python3 tools/release/release_checks.py tree --target release/probe || true
+
       - name: Build
         run: mvn -B -DskipTests package
 
