@@ -367,17 +367,20 @@ PROJECT=unbbayes PREVIEW=signin LIVE_DATABASE=1 deploy/cloudrun/deploy.sh
   `DATABASE_URL='jdbc:postgresql://HOST/DATABASE?sslmode=require' DATABASE_USER=USER`. The server uses the same password secret,
   `unbbayes-db-password`, so that database must accept the same password.
 
-**Turn it on for everybody.** Like any other preview, with two more settings. Sign-in goes on for visitors with the promotion,
+**Turn it on for everybody.** Like any other preview, with three more settings. Sign-in goes on for visitors with the promotion,
 **and so does the REST API,** `/api/v1`, for scripts with an API token:
 
 ```bash
-PROJECT=unbbayes PREVIEW=v120 SIGN_IN=on GRACE_END=2027-04-01T00:00:00Z LIVE_DATABASE=1 deploy/cloudrun/deploy.sh
+PROJECT=unbbayes PREVIEW=v120 SIGN_IN=on GRACE_END=2027-04-01T00:00:00Z PRIVACY_NOTICE=https://ADDRESS LIVE_DATABASE=1 deploy/cloudrun/deploy.sh
 PROJECT=unbbayes PROMOTE=v120 deploy/cloudrun/deploy.sh
 ```
 
 `GRACE_END` is when networks from before accounts stop opening by their link, 90 days after sign-in goes on. The script refuses
 a date less than 90 or more than 100 days away; a date that people were told before may stay until it has come. It also sets `UNBBAYES_WEB_ALLOW_DELETE=with-sign-in` and one instance. Later
-previews keep sign-in, and the API with it, as it is on the live service, so they need neither setting. #1353 lists what must be true before this.
+previews keep sign-in, and the API with it, as it is on the live service, so they need none of the three. #1353 lists what must be true before this.
+
+`PRIVACY_NOTICE` is the address of our published privacy notice (#1341). Without it the site would set cookies and have no cookie bar, so the script asks for it, and
+stops if the address doesn't open. With `PREVIEW=signin` it is optional: give it to see the bar there. If the notice moves later, give the new address with the next preview.
 
 ## Turning sign-in on: deleting comes with it
 

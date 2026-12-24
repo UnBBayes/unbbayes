@@ -34,8 +34,10 @@
 #   another one when DATABASE_URL and DATABASE_USER are given:
 #     PROJECT=unbbayes PREVIEW=signin deploy/cloudrun/deploy.sh
 #   Turn it on: a preview like any other, whose promotion turns sign-in on for everybody. GRACE_END is when networks from
-#   before accounts stop opening by their link. Later previews keep sign-in as it is on the live service:
-#     PROJECT=unbbayes PREVIEW=v120 SIGN_IN=on GRACE_END=2027-04-01T00:00:00Z deploy/cloudrun/deploy.sh
+#   before accounts stop opening by their link. PRIVACY_NOTICE is the address of the published privacy notice (#1341); without
+#   it the site would set cookies and have no cookie bar. Later previews keep sign-in as it is on the live service:
+#     PROJECT=unbbayes PREVIEW=v120 SIGN_IN=on GRACE_END=2027-04-01T00:00:00Z PRIVACY_NOTICE=https://... deploy/cloudrun/deploy.sh
+#   PRIVACY_NOTICE alone works with any PREVIEW: to see the bar on the "signin" one, or when the notice's address changes.
 #
 # Two switches:
 #   LIVE_DATABASE=1  lets a new version start on the live database, which its migrations change at once, before any traffic
@@ -51,6 +53,7 @@ GATE="${GATE:-}"
 GATE_DROP="${GATE_DROP:-}"
 SIGN_IN="${SIGN_IN:-}"
 GRACE_END="${GRACE_END:-}"
+PRIVACY_NOTICE="${PRIVACY_NOTICE:-}"
 LIVE_DATABASE="${LIVE_DATABASE:-}"
 DRY_RUN="${DRY_RUN:-}"
 # The tag of the preview that tries sign-in. The callback addresses at Google and GitHub name it, so it never changes.
@@ -87,6 +90,16 @@ if [ -n "$SIGN_IN$GRACE_END" ]; then
   fi
   if ! [[ "$GRACE_END" =~ ^20[0-9][0-9]-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]Z$ ]]; then
     echo "refusing: SIGN_IN=on needs GRACE_END, a time such as 2027-04-01T00:00:00Z, not \"$GRACE_END\"." >&2
+    exit 1
+  fi
+  if [ -z "$PRIVACY_NOTICE" ]; then
+    echo "refusing: SIGN_IN=on needs PRIVACY_NOTICE, the address of the published privacy notice. Without it there is no cookie bar." >&2
+    exit 1
+  fi
+fi
+if [ -n "$PRIVACY_NOTICE" ]; then
+  if [ -z "$PREVIEW" ] || ! [[ "$PRIVACY_NOTICE" =~ ^https://[^[:space:]\|]+$ ]]; then
+    echo "refusing: PRIVACY_NOTICE is a whole https address and goes with a PREVIEW, not \"$PRIVACY_NOTICE\"." >&2
     exit 1
   fi
 fi
@@ -342,6 +355,10 @@ if [ -n "$PROMOTE" ]; then
         exit 1
       fi
     fi
+    if signs_in "$promoted" && [ -z "$(setting "$promoted" UNBBAYES_WEB_AUTH_PRIVACY_NOTICE)" ]; then
+      echo "refusing: tag \"$PROMOTE\" has sign-in on and no privacy notice, so no cookie bar. Make the preview again, with PRIVACY_NOTICE." >&2
+      exit 1
+    fi
     # The second lock (#3696). A server that isn't told has v1 on, so only a plain "false" counts as off.
     if ! signs_in "$promoted" && [ "$(setting "$promoted" UNBBAYES_WEB_API_V1_ENABLED)" != false ]; then
       echo "refusing: tag \"$PROMOTE\" has REST v1 on and sign-in off, so anyone could use the API without an account. Make the preview again." >&2
@@ -389,6 +406,17 @@ as_live() { # keeps the live revision's value of each setting, or its absence
   for name in "$@"; do
     if grep -q "^$name=" <<< "$live"; then set_to "$name" "$(setting "$live" "$name")"; else removes="$removes${removes:+,}$name"; fi
   done
+}
+# The privacy notice's address (#1353): the one given, once it opens; otherwise the live revision's, or its absence.
+privacy_notice() {
+  if [ -z "$PRIVACY_NOTICE" ]; then as_live UNBBAYES_WEB_AUTH_PRIVACY_NOTICE; return; fi
+  if [ -n "$DRY_RUN" ]; then
+    show curl "$PRIVACY_NOTICE"
+  elif ! curl -fsSL --max-time 30 -o /dev/null "$PRIVACY_NOTICE"; then
+    echo "refusing: the privacy notice at $PRIVACY_NOTICE doesn't open. Publish it first." >&2
+    exit 1
+  fi
+  set_to UNBBAYES_WEB_AUTH_PRIVACY_NOTICE "$PRIVACY_NOTICE"
 }
 # in_file <name>: a setting's value in service.yaml. Stops when it isn't there, so that a preview can't go without it.
 in_file() {
@@ -475,6 +503,7 @@ if [ -n "$PREVIEW" ]; then
     origins="$(setting "$live" UNBBAYES_WEB_ALLOWED_ORIGINS | tr ',' '\n' | { grep -vF -- "---${service_url#https://}" || true; } | paste -sd, -)"
     set_to UNBBAYES_WEB_ALLOWED_ORIGINS "${origins:-$HOSTED_ORIGIN},$preview_url"
   fi
+  privacy_notice
   # REST v1 goes with sign-in (#3696, docs/design/rest-v1.md §7): API tokens work only there, and without accounts anyone could use
   # it. Always written, never taken over from the live revision, because a server that isn't told has it on.
   set_to UNBBAYES_WEB_API_V1_ENABLED "$([ -n "$signed_in" ] && echo true || echo false)"
