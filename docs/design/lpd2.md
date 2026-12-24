@@ -63,7 +63,8 @@ Conventions, fixed here because every layer depends on them:
 
 - **Bins are closed on the left:** `[e, next)`. The last bin includes its upper end when that is finite.
 - **An open range** gives open tail bins, `(-inf, e1)` and `[e, +inf)`.
-- **`Int` edges are whole numbers,** and `X <= 3` is stored as `X < 4`.
+- **`Int` edges are whole numbers,** and `X <= 3` is stored as `X < 4`. So the last edge of `Int[0..10]` is 11, and
+  `X = 10` can have a bin of its own.
 - **`normal(mean, sd)` takes the standard deviation.** The old `ContinuousNode` stores a variance; its converter takes
   the square root.
 - **A range is a hard limit.** A family that can leave the range must be truncated explicitly:

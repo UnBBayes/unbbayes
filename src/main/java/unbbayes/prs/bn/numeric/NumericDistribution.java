@@ -1,0 +1,39 @@
+package unbbayes.prs.bn.numeric;
+
+/**
+ * A distribution of a numeric node with all its parameters known: one row of its table before the bins. Immutable.
+ * For whole numbers, the density is the probability of the value.
+ */
+public interface NumericDistribution {
+
+	/** @return the smallest value it can have, or negative infinity */
+	double getLow();
+
+	/** @return the largest value it can have, or positive infinity */
+	double getHigh();
+
+	/** @return the probability of a value up to x, x included */
+	double cumulative(double x);
+
+	/** @return the probability of a value from low, included, up to high, not included; precise far out in a tail too */
+	double probability(double low, double high);
+
+	/** @return the natural logarithm of the density at x: it keeps values that are too small for a number; negative infinity for 0 */
+	double logDensity(double x);
+
+	/** @return the density at x or, for whole numbers, the probability of x */
+	default double density(double x) {
+		return Math.exp(logDensity(x));
+	}
+
+	/** @return the smallest value whose {@link #cumulative(double)} is at least p, for p from 0 to 1 */
+	double quantile(double p);
+
+	double mean();
+
+	/**
+	 * @return this distribution given that the value is from low to high, both included
+	 * @throws NumericModelException if there is no such value, or its probability is too small to divide by
+	 */
+	NumericDistribution truncate(double low, double high);
+}
