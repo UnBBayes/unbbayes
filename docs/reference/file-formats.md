@@ -50,7 +50,7 @@ Formats of the plug-ins (MEBN/PR-OWL, OOBN, MSBN) are listed at the [end of this
 | Node positions | yes | yes | yes |
 | Node colours | yes | yes | no |
 | The size of a single node | no | yes | no |
-| The note *learned from a file* | yes | yes | beside it |
+| The note *learned from a file* | yes | yes | no |
 
 - **Continuous nodes** are never dropped in silence: saving stops with a message that names the node and, for `.net`,
   tells you to use XMLBIF.
@@ -58,7 +58,7 @@ Formats of the plug-ins (MEBN/PR-OWL, OOBN, MSBN) are listed at the [end of this
   `asia.net` is saved as `.xml`. The probabilities don't change.
 - **The note *learned from a file*** has the names of the columns that a network was learned from, and a random number, so
   that UnBBayes can ask you before an online model sees the network. It never has the file's name, its number of rows or a
-  value. A format with no place for it, such as `.fg` or one of a plug-in, has it beside the network, in
+  value. A format with no place for it, such as `.dne`, `.fg` or one of a plug-in, has it beside the network, in
   `<file>.provenance.json`: keep the two files together. UnBBayes keeps the note since version 4.53.0. Older versions open
   these files, and lose the note when they save.
 

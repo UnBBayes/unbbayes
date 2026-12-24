@@ -20,6 +20,8 @@ import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 
 import unbbayes.controller.MainController;
+import unbbayes.io.DneIO;
+import unbbayes.io.LearnedFromFileIO;
 import unbbayes.io.LibDAIFactorGraphIO;
 import unbbayes.io.NetIO;
 import unbbayes.prs.LearnedFromFile;
@@ -111,6 +113,13 @@ public class WindowTitleFileNameTest {
 				// a format with no place for it
 				frame.getController().saveNet(new File(folder.getRoot(), "a.fg"), window);
 				assertTrue(new File(folder.getRoot(), "a.fg.provenance.json").exists());
+				// opened with its note beside it
+				File netica = new File(folder.getRoot(), "a.dne");
+				new DneIO().save(netica, window.getPersistingGraph());
+				LearnedFromFileIO.saveBeside(netica, new DneIO(), window.getPersistingGraph());
+				NetworkWindow beside = (NetworkWindow) new NetworkWindow(new ProbabilisticNetwork("empty")).openFile(netica);
+				assertEquals(note, LearnedFromFile.textOf(beside.getPersistingGraph()));
+				beside.dispose();
 				// the other way of saving, with one format chosen
 				File file = new File(folder.getRoot(), "b.net");
 				frame.getController().saveNet(file, new NetIO(), window.getPersistingGraph());

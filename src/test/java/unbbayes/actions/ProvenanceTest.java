@@ -565,5 +565,12 @@ public class ProvenanceTest extends ActionTestSupport {
 			assertEquals(note, unbbayes.prs.LearnedFromFile.textOf(session.getNetwork()));
 			assertFalse(answer, answer.contains(id));
 		}
+		// a format with no place for it: the note is beside the file
+		File netica = new File(folder.getRoot(), "l.dne");
+		new unbbayes.io.DneIO().save(netica, session.getNetwork());
+		unbbayes.io.LearnedFromFileIO.saveBeside(netica, new unbbayes.io.DneIO(), session.getNetwork());
+		String answer = ok("open_network", "{'path': '" + netica.getPath() + "'}").toString();
+		assertEquals(note, unbbayes.prs.LearnedFromFile.textOf(session.getNetwork()));
+		assertFalse(answer, answer.contains(id));
 	}
 }

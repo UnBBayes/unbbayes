@@ -51,7 +51,7 @@ Os formatos dos plug-ins (MEBN/PR-OWL, OOBN, MSBN) estão no [fim desta página]
 | Posições dos nós | sim | sim | sim |
 | Cores dos nós | sim | sim | não |
 | O tamanho de um só nó | não | sim | não |
-| A anotação *aprendida de um arquivo* | sim | sim | ao lado |
+| A anotação *aprendida de um arquivo* | sim | sim | não |
 
 - **Os nós contínuos** nunca somem em silêncio: a gravação é interrompida, com uma mensagem que diz o nome do nó e, no
   `.net`,
@@ -60,7 +60,7 @@ Os formatos dos plug-ins (MEBN/PR-OWL, OOBN, MSBN) estão no [fim desta página]
   `asia.net` é salva como `.xml`. As probabilidades não mudam.
 - **A anotação *aprendida de um arquivo*** tem os nomes das colunas de que a rede foi aprendida e um número aleatório, para
   que o UnBBayes possa perguntar a você antes que um modelo on-line veja a rede. Ela nunca tem o nome do arquivo, o número
-  de linhas nem um valor. Um formato sem lugar para ela, como o `.fg` ou o de um plug-in, a guarda ao lado da rede, em
+  de linhas nem um valor. Um formato sem lugar para ela, como o `.dne`, o `.fg` ou o de um plug-in, a guarda ao lado da rede, em
   `<arquivo>.provenance.json`: mantenha os dois arquivos juntos. O UnBBayes guarda a anotação desde a versão 4.53.0. As
   versões anteriores abrem esses arquivos e perdem a anotação ao salvar.
 
