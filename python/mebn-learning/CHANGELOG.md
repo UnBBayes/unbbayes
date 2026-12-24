@@ -6,6 +6,7 @@ MEBN learning project). Releases are tagged `mebn-learning-v<version>` in this r
 
 ## 0.3.0 (unreleased)
 
+- **A tutorial for your own data, without a window: the first half** (#3540, part of #2852), in English and Portuguese. It takes three real tables of flights, planes and weather to the point where they are ready to learn from. The tables are in `examples/flights` (one flight in 50 of nycflights13, CC0), with the choices in `examples/flights-choices.json`. The tests run the page's commands and compare what it shows.
 - **`learn-data --continue` goes on after a stop** (#3014, part of #2852), as `e2e --continue` does: the finished steps are kept, and the results are the same as without the stop. The estimate is then for what is left. See [docs/learn-data.md](docs/learn-data.md#going-on-after-a-stop).
 - **`learn-data` counts how often the test rows were used** (#3014). A score is independent only the first time, so testing again with other choices is counted, across run folders, and the report says so. The count is in `~/.unbbayes`, holds nothing about the data, and only knows this computer. See [docs/learn-data.md](docs/learn-data.md#how-often-the-test-rows-were-used).
 - **You decide how columns are treated, and their order** (#3014). `choices.json` can say for a column that it is a category, a number, a date or left out, and in which order the columns are learned. `check-data` and `learn-data` read it. See [docs/own-data.md](docs/own-data.md#how-columns-are-treated-and-their-order).
