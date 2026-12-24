@@ -38,7 +38,7 @@ final class LinkMap extends JPanel {
 		void table(String name);
 	}
 
-	static final int HEIGHT = 36, DOWN = 26, ACROSS = 50, MIN = 84, MAX = 150, EDGE = 4;
+	static final int HEIGHT = 32, DOWN = 20, ACROSS = 40, MIN = 84, MAX = 150, EDGE = 4;
 
 	/** A link between two tables, and whether it is used. */
 	private static final class Arrow {

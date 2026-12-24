@@ -699,6 +699,7 @@ final class DataPage extends JPanel {
 			public Component getTableCellRendererComponent(JTable t, Object value, boolean on, boolean focus, int row, int column) {
 				putClientProperty("html.disable", Boolean.TRUE); // a table can be named like a tag
 				super.getTableCellRendererComponent(t, value, on, false, row, column);
+				setBackground(on ? Ui.palette().selectionFill() : Ui.palette().nodeFill()); // also while the keyboard is elsewhere
 				setFont(Ui.font(Font.PLAIN, Ui.BODY));
 				setBorder(BorderFactory.createEmptyBorder(0, 10, 0, 6));
 				String text = String.valueOf(value);
@@ -753,7 +754,7 @@ final class DataPage extends JPanel {
 		wide.setBorder(BorderFactory.createEmptyBorder());
 		wide.setOpaque(false);
 		wide.getViewport().setOpaque(false);
-		wide.setPreferredSize(new Dimension(500, map.getPreferredSize().height + 24));
+		wide.setPreferredSize(new Dimension(500, map.getPreferredSize().height + 16));
 		wide.setAlignmentX(0);
 		return Ui.card(false, Ui.row(8, Ui.text(say.get("mapTitle"), Font.BOLD, Ui.SECTION, Ui.palette().text()), Ui.push(), Ui.caption(dashed ? say.get("mapDashed") : say.get("mapLine"))), Ui.gap(8), wide);
 	}
