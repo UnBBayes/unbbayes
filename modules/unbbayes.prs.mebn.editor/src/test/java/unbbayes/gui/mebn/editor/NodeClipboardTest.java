@@ -38,11 +38,14 @@ import unbbayes.prs.mebn.InputNode;
 import unbbayes.prs.mebn.MFrag;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
 import unbbayes.prs.mebn.OrdinaryVariable;
+import unbbayes.prs.mebn.RandomVariableFinding;
 import unbbayes.prs.mebn.ResidentNode;
 import unbbayes.prs.mebn.ResidentNodePointer;
 import unbbayes.prs.mebn.context.EnumSubType;
 import unbbayes.prs.mebn.context.EnumType;
 import unbbayes.prs.mebn.context.NodeFormulaTree;
+import unbbayes.prs.mebn.entity.Entity;
+import unbbayes.prs.mebn.entity.ObjectEntityInstance;
 import unbbayes.prs.mebn.entity.StateLink;
 import unbbayes.util.clipboard.InternalClipboard;
 
@@ -361,6 +364,62 @@ public class NodeClipboardTest {
 					mfrag.getOrdinaryVariableList().size());
 		});
 		assertNotNull(saveAndOpen().getDomainResidentNode("DangerToSelf_2"));
+	}
+
+	/** The observations go with their node, and a paste doesn't bring them back: the user is told. */
+	@Test
+	public void aCutAndADeletionSayHowManyObservationsWent() throws Exception {
+		on(() -> {
+			MFrag mfrag = show("Starship_MFrag");
+			ResidentNode resident = model.getDomainResidentNode("CloakMode");
+			Entity value = resident.getPossibleValueLinkList().get(0).getState();
+			ObjectEntityInstance[] nobody = new ObjectEntityInstance[0];
+			resident.addRandomVariableFinding(new RandomVariableFinding(resident, nobody, value, model));
+			copy(resident);
+			assertEquals("a copy takes nothing away", "Copied: CloakMode(st).", said());
+			editor.getCanvas().cutSelection();
+			assertEquals("Cut: CloakMode(st). 1 observation was deleted too.", said());
+			paste();
+			ResidentNode pasted = model.getDomainResidentNode("CloakMode");
+			assertEquals(0, pasted.getRandomVariableFindingList().size());
+
+			pasted.addRandomVariableFinding(new RandomVariableFinding(pasted, nobody, value, model));
+			pasted.addRandomVariableFinding(new RandomVariableFinding(pasted, nobody, pasted.getPossibleValueLinkList().get(1).getState(), model));
+			select(pasted);
+			editor.getCanvas().DeleteSelectedShape();
+			assertEquals("Deleted CloakMode(st). 2 observations were deleted too.", said());
+
+			ResidentNode other = model.getDomainResidentNode("HarmPotential");
+			other.addRandomVariableFinding(new RandomVariableFinding(other, nobody, value, model));
+			editor.getModelTree().getCommands().delete(mfrag);
+			assertEquals("Deleted Starship_MFrag. 1 observation was deleted too.", said());
+		});
+	}
+
+	/** A table still names the parents that the other MFrag doesn't have, so the user has to know which they are. */
+	@Test
+	public void aPasteSaysWhichParentsAreMissing() throws Exception {
+		on(() -> {
+			show("DangerToSelf_MFrag");
+			ResidentNode original = model.getDomainResidentNode("DangerToSelf");
+			copy(original);
+			paste();
+			assertEquals("they are here", "Pasted: DangerToSelf_1(s, t).", said());
+			copy(all(original.getMFrag()));
+			editor.getController().insertDomainMFrag();
+			editor.getCanvas().resetGraph();
+			paste();
+			assertTrue("they came too: " + said(), said().endsWith("."));
+			assertFalse(said(), said().contains("Without"));
+
+			show("DangerToSelf_MFrag");
+			copy(original);
+			editor.getController().insertDomainMFrag();
+			editor.getCanvas().resetGraph();
+			paste();
+			assertTrue(said(), said().startsWith("Pasted: DangerToSelf_"));
+			assertTrue(said(), said().endsWith(" Arcs are missing, because these parents aren\u2019t in this MFrag: HarmPotential(st, t), OperatorSpecies(st)."));
+		});
 	}
 
 	@Test

@@ -21,9 +21,12 @@ export function useDialogKeys(first: string, onClose: () => void): { frame: RefO
     if (event.key === 'Escape') {
       onClose();
     } else if (event.key === 'Tab') {
-      const stops = [...(frame.current?.querySelectorAll<HTMLElement>('a[href], button:not(:disabled), input:not(:disabled)') ?? [])];
+      const stops = [...(frame.current?.querySelectorAll<HTMLElement>('a[href], button:not(:disabled), input:not(:disabled), select:not(:disabled)') ?? [])];
       const [start, end] = [stops[0], stops[stops.length - 1]];
-      if (event.shiftKey ? document.activeElement === start : document.activeElement === end) {
+      // the focus can also be on something Tab does not stop at, such as a heading, with no stop after (or before) it
+      const now = document.activeElement;
+      const beyond = event.shiftKey ? Node.DOCUMENT_POSITION_PRECEDING : Node.DOCUMENT_POSITION_FOLLOWING;
+      if (now && !stops.some((stop) => stop !== now && now.compareDocumentPosition(stop) & beyond)) {
         event.preventDefault();
         (event.shiftKey ? end : start)?.focus();
       }

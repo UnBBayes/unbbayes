@@ -2,6 +2,7 @@ package unbbayes.gui.mebn.editor;
 
 import java.awt.BorderLayout;
 import java.awt.CardLayout;
+import java.awt.Color;
 import java.awt.Component;
 import java.awt.Cursor;
 import java.awt.Dimension;
@@ -17,6 +18,7 @@ import java.awt.event.ComponentEvent;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseEvent;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
@@ -24,16 +26,20 @@ import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
+import java.util.function.UnaryOperator;
+import java.util.stream.Collectors;
 
 import javax.swing.AbstractAction;
 import javax.swing.BorderFactory;
 import javax.swing.BoxLayout;
 import javax.swing.JButton;
+import javax.swing.JColorChooser;
 import javax.swing.JComponent;
 import javax.swing.JDialog;
 import javax.swing.JMenuItem;
@@ -76,6 +82,7 @@ import unbbayes.gui.mebn.plugin.KnowledgeBaseSection;
 import unbbayes.prs.Edge;
 import unbbayes.prs.Node;
 import unbbayes.prs.mebn.MFrag;
+import unbbayes.prs.mebn.OrdinaryVariable;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
 import unbbayes.prs.mebn.RandomVariableFinding;
 import unbbayes.prs.mebn.ResidentNode;
@@ -129,8 +136,10 @@ public class MEBNEditor extends JPanel {
 	private final EditorController controller;
 	private final Header header;
 	private final TextTabs sideBar;
+	private final transient TreeCommands treeCommands = new TreeCommands();
 	private final ModelTree tree;
 	private final transient Entities entities;
+	private final transient NodeEdits nodeEdits;
 	private final EntityTree entityTree;
 	private final transient Evidence evidence;
 	private final EvidenceTree evidenceTree;
@@ -226,8 +235,9 @@ public class MEBNEditor extends JPanel {
 
 		controller.beforeDeleting(classic::closeTable);
 
-		tree = new ModelTree(words, new TreeCommands());
+		tree = new ModelTree(words, treeCommands);
 		entities = new Entities(controller.getModelController(), words);
+		nodeEdits = new NodeEdits(controller.getModelController(), entities, words);
 		entityTree = new EntityTree(words, entities, new EntityCommands());
 		evidence = new Evidence(controller.getModelController(), entities, words);
 		evidenceTree = new EvidenceTree(words, evidence, new EvidenceCommands());
@@ -469,6 +479,10 @@ public class MEBNEditor extends JPanel {
 		try {
 			classic.options(words, plugins).setVisible(true);
 			readModel(); // another knowledge base may have been chosen
+			controller.getModelController().setPolymorphismEnabled(classic.allowsAliases());
+			if (parts != null) {
+				parts.refresh(); // aliases may be allowed now, or no longer
+			}
 			if (tabPanel != null) {
 				tabPanel.refresh(); // uncertain evidence may be allowed now, or no longer
 			}
@@ -511,9 +525,12 @@ public class MEBNEditor extends JPanel {
 	/** Draws the MFrag again and leaves the selection and the focus as they are. */
 	private void redraw() {
 		Object selection = controller.getSelection();
+		List<Node> several = new ArrayList<Node>(controller.getSelectedNodes());
 		canvas.quietly(() -> {
 			canvas.update();
-			if (selection instanceof Node) {
+			if (several.size() > 1) {
+				selectOnCanvas(several);
+			} else if (selection instanceof Node) {
 				selectOnCanvas((Node) selection);
 			} else {
 				canvas.setShapeStateAll(UShape.STATE_NONE, null);
@@ -582,9 +599,10 @@ public class MEBNEditor extends JPanel {
 						&& !confirmed(formulas == null ? question : question + "\n" + formulas)) {
 					return;
 				}
+				int observations = observationsOf(mfrag.getNodes());
 				controller.deleteMFrag(mfrag);
 				canvas.quietly(canvas::resetGraph);
-				status.setText(words.get("deleted", mfrag.getName()));
+				sayDeleted(words.get("deleted", mfrag.getName()), observations);
 			} else {
 				Node node = (Node) element;
 				String formulas = FormulaQuestion.about(Collections.singleton(node));
@@ -592,6 +610,7 @@ public class MEBNEditor extends JPanel {
 					return;
 				}
 				String name = Part.label(node, words);
+				int observations = observationsOf(Collections.singleton(node));
 				canvas.quietly(() -> {
 					MEBNEditor.this.open(node);
 					controller.deleteSelected(node);
@@ -599,7 +618,7 @@ public class MEBNEditor extends JPanel {
 					canvas.setShapeStateAll(UShape.STATE_NONE, null);
 					controller.unselectAll();
 				});
-				status.setText(words.get("deleted", name));
+				sayDeleted(words.get("deleted", name), observations);
 			}
 		}
 
@@ -610,7 +629,8 @@ public class MEBNEditor extends JPanel {
 				return problem;
 			}
 			String before = RenameField.nameOf(element);
-			OpenTables open = element instanceof ResidentNode ? classic.tablesWith((ResidentNode) element, name) : null;
+			Node node = element instanceof ResidentNode || element instanceof OrdinaryVariable ? (Node) element : null;
+			OpenTables open = node == null ? null : classic.tablesWith(node, name);
 			LpdRename tables;
 			try {
 				tables = controller.rename(element, name);
@@ -619,12 +639,14 @@ public class MEBNEditor extends JPanel {
 			} catch (ReservedWordException e) {
 				return words.get("nameReserved", name);
 			}
-			if (element instanceof ResidentNode) {
-				classic.renameTable((ResidentNode) element);
+			if (node != null) {
+				if (node instanceof ResidentNode) {
+					classic.renameTable((ResidentNode) node);
+				}
 				if (open != null) {
 					open.apply();
 				}
-				String message = TablesLeft.message(before, (ResidentNode) element, tables.getLeft(),
+				String message = TablesLeft.message(before, node, tables.getLeft(),
 						open == null ? Collections.<ResidentNode>emptyList() : open.getLeft());
 				if (message != null) {
 					SwingUtilities.invokeLater(() -> warn.accept(message)); // the name's field is still closing
@@ -670,6 +692,7 @@ public class MEBNEditor extends JPanel {
 		}
 		pluginNode = null;
 		pluginContent = null;
+		pluginAppearance = null;
 		tabPanel = element instanceof Entity ? new EntityPanel((Entity) element, words, entities, new EntityCommands())
 				: new EvidencePanel((ResidentNode) element, words, evidence, new EvidenceCommands());
 		shownContent = tabPanel;
@@ -942,6 +965,19 @@ public class MEBNEditor extends JPanel {
 		controller.selectNode(node);
 	}
 
+	/** Selects several nodes, in this order. */
+	private void selectOnCanvas(List<Node> nodes) {
+		canvas.setShapeStateAll(UShape.STATE_NONE, null);
+		controller.unselectAll();
+		for (Node node : nodes) {
+			UShape shape = canvas.getNodeUShape(node);
+			if (shape != null) {
+				shape.setState(UShape.STATE_SELECTED, null);
+			}
+			controller.selectNode(node);
+		}
+	}
+
 	/** Reads the whole model again: the side bar, the header's count and the canvas. */
 	private void modelChanged() {
 		readModel();
@@ -1022,50 +1058,206 @@ public class MEBNEditor extends JPanel {
 		return same;
 	}
 
+	/** What the pages about a node or an MFrag ask for. */
+	private class PartCommands implements PartHost {
+
+		@Override
+		public String rename(Object element, String name) {
+			if (!isThere(element)) {
+				return null; // it was deleted while its name was being typed
+			}
+			return treeCommands.rename(element, name);
+		}
+
+		private boolean isThere(Object element) {
+			return element == getModel() || getModel().getDomainMFragList().stream()
+					.anyMatch(mfrag -> mfrag == element || mfrag.getNodes().stream().anyMatch(node -> node == element));
+		}
+
+		@Override
+		public void show(Node node) {
+			canvas.quietly(() -> open(node));
+			SwingUtilities.invokeLater(() -> openInspector(true)); // the button that was pressed is gone
+		}
+
+		@Override
+		public void openTable(ResidentNode node) {
+			classic.openTable(node);
+		}
+
+		@Override
+		public void addParent(Node parent, ResidentNode child) {
+			addArc(parent, child);
+		}
+
+		@Override
+		public boolean allowsAliases() {
+			return classic.allowsAliases();
+		}
+
+		@Override
+		public boolean edit(String question, String action, Runnable change, String said) {
+			if (context.isEditingPaused()) {
+				status.setText(words.get("editingPaused"));
+				return false;
+			}
+			if (question != null && !(confirm == null ? askUser(question, action) : confirm.test(question))) {
+				return false;
+			}
+			change.run();
+			controller.editedElsewhere();
+			if (said != null) {
+				status.setText(said);
+			}
+			return true;
+		}
+
+		@Override
+		public void described() {
+			controller.editedElsewhere();
+		}
+
+		@Override
+		public void nameInspector(String title) {
+			nameParts(title);
+		}
+
+		@Override
+		public void setColour(List<Node> nodes, Color colour) {
+			edit(null, null, () -> nodes.forEach(node -> NodeLook.setOwnColour(node, colour)),
+					nodes.size() == 1 ? words.get("colourChanged", Part.label(nodes.get(0), words))
+							: words.get("coloursChanged", nodes.size()));
+		}
+
+		@Override
+		public void chooseColour(List<Node> nodes) {
+			Color colour = colourChooser.apply(nodes.get(0).getColor());
+			if (colour != null) {
+				setColour(nodes, colour);
+			}
+		}
+	}
+
+	/** Asks for a colour; null when the user takes it back. */
+	private transient UnaryOperator<Color> colourChooser = this::askForColour;
+
+	private Color askForColour(Color now) {
+		return JColorChooser.showDialog(this, words.get("colourTitle"), now);
+	}
+
+	void setColourChooser(UnaryOperator<Color> chooser) {
+		colourChooser = chooser;
+	}
+
+	private final transient PartHost partHost = new PartCommands();
+	/** What the inspector shows about the selected node, MFrag or model; null when it shows something else. */
+	private PartPages parts;
+	/** What it shows about several nodes; else null. */
+	private SeveralPanel several;
+
+	/** The title above the pages: the page's own, or the element's kind. */
+	private void nameParts(String title) {
+		Part part = Part.of(parts.getElement());
+		inspector.setTitle(part == Part.MODEL ? null : new PartIcon(part), title == null ? words.get(part.key) : title);
+	}
+
+	/** Opens the colours of the selected nodes in the inspector, also in a narrow window. */
+	private void openAppearance() {
+		openInspector(true);
+		if (several != null) {
+			several.getAppearance().setOpen(true);
+			focus(several.getAppearance().getFirst());
+		} else if (parts != null) {
+			parts.openAppearance();
+		} else if (pluginAppearance != null) {
+			pluginAppearance.setOpen(true);
+			focus(pluginAppearance.getFirst());
+		}
+	}
+
+	/** The colour of the plug-in's node that is shown; else null. */
+	private Appearance pluginAppearance;
+
 	private void inspect(Object selection) {
+		if (parts != null && parts.getElement() == selection && shownContent == parts) {
+			parts.refresh(); // what the user is typing stays
+			return;
+		}
+		if (several != null && same(several.getElement(), selection) && shownContent == several) {
+			several.refresh();
+			return;
+		}
+		parts = null;
+		several = null;
 		if (selection != null && selection == pluginNode) {
 			// what the user is typing in the plug-in's panel stays
 			pluginContent.setShownName(Part.label(pluginNode, words));
+			pluginAppearance.refresh();
 			return;
 		}
 		pluginNode = null;
 		pluginContent = null;
+		pluginAppearance = null;
 		if (selection instanceof List) {
 			inspector.setTitle(null, words.get("severalSelected", ((List<?>) selection).size()));
-			shownContent = new InspectorContent(null, "", words.get("severalHint"));
-			inspector.setContent(shownContent);
+			@SuppressWarnings("unchecked")
+			List<Node> nodes = (List<Node>) selection;
+			several = new SeveralPanel(nodes, words, partHost);
+			shownContent = several;
+			inspector.setContent(several);
 			return;
 		}
 		Part part = Part.of(selection);
-		String name = part == Part.MODEL ? ((MultiEntityBayesianNetwork) selection).getName()
-				: part == Part.MFRAG ? ((MFrag) selection).getName() : Part.label((Node) selection, words);
-		inspector.setTitle(part == Part.MODEL ? null : new PartIcon(part), words.get(part.key));
-		InspectorContent content = new InspectorContent(words.get(part == Part.CONTEXT ? "condition" : "name"), name,
-				words.get("inspectorLater"));
-		if (part == Part.RESIDENT) {
+		if (part != Part.OTHER && !(selection instanceof IMEBNPluginNode)) { // MEBN's own Identity is one, and a resident node too
+			inspectPart(selection);
+			return;
+		}
+		Node node = (Node) selection;
+		inspector.setTitle(new PartIcon(part), words.get(part.key));
+		InspectorContent content = new InspectorContent(words.get("name"), Part.label(node, words), words.get("inspectorLater"));
+		JComponent panel = pluginPanelFor(node);
+		if (panel != null) {
+			content.setPanel(panel);
+		}
+		if (node instanceof ResidentNode) {
 			JButton table = Look.button("editTable", words.get("editTable"), null);
-			table.addActionListener(e -> classic.openTable((ResidentNode) selection));
-			content.addButton(table);
+			table.addActionListener(e -> classic.openTable((ResidentNode) node));
+			content.addPart(table);
 		}
-		ResidentNode home = selection instanceof Node ? MFragNodeShape.homeOf((Node) selection) : null;
-		if (home != null) { // the keyboard's way to what a click on the node's second line does
-			JButton go = Look.button("openHome", words.get("openHome", home.getMFrag().getName()), null);
-			go.addActionListener(e -> open(home));
-			content.addButton(go);
-		}
-		EditorPlugins.Added<InspectorPanel> plugin = selection instanceof Node ? plugins.inspectorPanelFor((Node) selection)
-				: null;
-		if (plugin != null) {
-			try {
-				content.setPanel(plugin.code.create(context, (Node) selection));
-				pluginNode = (Node) selection;
-				pluginContent = content;
-			} catch (Exception | LinkageError e) {
-				context.failed(e);
-			}
-		}
+		pluginNode = node;
+		pluginContent = content;
+		pluginAppearance = new Appearance(Collections.singletonList(node), words, partHost);
+		content.addPart(pluginAppearance);
+		content.addPart(PartPanel.title(words.get("description"), null));
+		Description description = new Description(words.get("description"), words.get("descriptionNode"),
+				text -> EditorController.setDescription(node, text), partHost::described);
+		description.refresh(EditorController.getDescription(node));
+		content.addPart(description);
 		shownContent = content;
 		inspector.setContent(content);
+	}
+
+	/** Shows the pages about the model, an MFrag or one of MEBN's own nodes. */
+	private void inspectPart(Object selection) {
+		parts = new PartPages(selection, words, nodeEdits, partHost,
+				selection instanceof Node ? pluginPanelFor((Node) selection) : null);
+		nameParts(null);
+		shownContent = parts;
+		inspector.setContent(parts);
+	}
+
+	/** @return the panel that a plug-in has for a node; null without one, or when it fails, which is told */
+	private JComponent pluginPanelFor(Node node) {
+		EditorPlugins.Added<InspectorPanel> plugin = plugins.inspectorPanelFor(node);
+		if (plugin == null) {
+			return null;
+		}
+		try {
+			return Objects.requireNonNull(plugin.code.create(context, node), plugin.id);
+		} catch (Exception | LinkageError e) {
+			context.failed(e);
+			return null;
+		}
 	}
 
 	// ---- the plug-ins ----
@@ -1110,6 +1302,7 @@ public class MEBNEditor extends JPanel {
 		if (again) {
 			tellNodes(context); // their listeners were forgotten with the others
 			pluginNode = null; // its panel is the old plug-in's
+			parts = null;
 			readModel();
 			if (tabPanel == null) {
 				inspect(shownSelection);
@@ -1284,14 +1477,29 @@ public class MEBNEditor extends JPanel {
 		if (formulas != null && !confirm.test(formulas)) {
 			return false;
 		}
+		int observations = observationsOf(elements);
 		for (Object element : elements) {
 			controller.deleteSelected(element);
 		}
 		canvas.update();
 		canvas.setShapeStateAll(UShape.STATE_NONE, null);
 		controller.unselectAll();
-		status.setText(elements.size() == 1 ? words.get("deleted", name) : words.get("deletedMany", elements.size()));
+		sayDeleted(elements.size() == 1 ? words.get("deleted", name) : words.get("deletedMany", elements.size()), observations);
 		return true;
+	}
+
+	/** @return how many observations go when these elements are deleted */
+	private int observationsOf(Collection<?> elements) {
+		int found = 0;
+		for (Object element : elements) {
+			found += element instanceof ResidentNode ? evidence.of((ResidentNode) element).size() : 0;
+		}
+		return found;
+	}
+
+	/** Says what was deleted or cut, and how many observations went with it: a paste doesn't bring them back. */
+	private void sayDeleted(String text, int observations) {
+		status.setText(observations == 0 ? text : text + " " + words.count("observationsGone", observations));
 	}
 
 	/**
@@ -1328,13 +1536,14 @@ public class MEBNEditor extends JPanel {
 		}
 		String name = Part.label(nodes.get(0), words);
 		NodeClipboard copied = new NodeClipboard(controller.getCurrentMFrag(), nodes, canvas::centreOf);
+		int observations = cut ? observationsOf(nodes) : 0;
 		if (cut && !deleteFromCanvas(shapes)) {
 			return; // the user said no: the clipboard keeps what it had
 		}
 		InternalClipboard.getInstance().putToClipboard(copied);
 		String said = nodes.size() == 1 ? words.get(cut ? "cut" : "copied", name)
 				: words.get(cut ? "cutMany" : "copiedMany", nodes.size());
-		status.setText(plugins == null ? said : said + " " + words.get("cantCopy", plugins));
+		sayDeleted(plugins == null ? said : said + " " + words.get("cantCopy", plugins), observations);
 	}
 
 	/** Pastes at the pointer, or a little beside the originals when it isn't over the canvas; then each node finds a free place. */
@@ -1354,6 +1563,7 @@ public class MEBNEditor extends JPanel {
 			status.setText(words.get("pasteOtherModel"));
 			return;
 		}
+		String missing = copied.parentsMissingIn(mfrag).stream().map(node -> Part.label(node, words)).collect(Collectors.joining(", "));
 		Point pointer = canvas.getMousePosition(), corner = copied.corner();
 		Map<Node, Point> pasted;
 		try {
@@ -1375,8 +1585,9 @@ public class MEBNEditor extends JPanel {
 			all = all == null ? new Rectangle(shape.getBounds()) : all.union(shape.getBounds());
 		}
 		canvas.scrollRectToVisible(all);
-		status.setText(pasted.size() == 1 ? words.get("pasted", Part.label(pasted.keySet().iterator().next(), words))
-				: words.get("pastedMany", pasted.size(), mfrag.getName()));
+		String said = pasted.size() == 1 ? words.get("pasted", Part.label(pasted.keySet().iterator().next(), words))
+				: words.get("pastedMany", pasted.size(), mfrag.getName());
+		status.setText(missing.isEmpty() ? said : said + " " + words.get("parentsMissing", missing)); // their tables may name them
 	}
 
 	private static final int BESIDE = 24;
@@ -1629,6 +1840,13 @@ public class MEBNEditor extends JPanel {
 					}
 					rename.addActionListener(e -> renameInTree(node));
 				}
+			}
+			JMenuItem colour = new JMenuItem(words.get("colour"));
+			colour.setName("menuColour");
+			colour.addActionListener(e -> openAppearance());
+			menu.insert(colour, menu.getComponentCount() > 1 ? 1 : 0); // after the name, away from Delete
+			if (menu.getComponentCount() == 2) { // a node that has no name to change
+				menu.insert(new JPopupMenu.Separator(), 1);
 			}
 		}
 	};

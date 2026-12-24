@@ -128,6 +128,12 @@ public class EditorRealFocusTest {
 		return null;
 	}
 
+	/** @return whether the control with this name has the focus; false while its page isn't there yet */
+	private boolean hasFocus(String name) {
+		Component control = find(editor, name);
+		return control != null && control.isFocusOwner();
+	}
+
 	/** Enter opens the inspector on its first control, and Esc closes it and goes back. */
 	private void thereAndBack(Component from) throws Exception {
 		on(() -> from.requestFocusInWindow());
@@ -135,7 +141,7 @@ public class EditorRealFocusTest {
 		assertFalse(on(() -> editor.getColumns().isPanelOpen()));
 		type(KeyEvent.VK_ENTER);
 		waitFor("Enter goes to the inspector",
-				() -> editor.getColumns().isPanelOpen() && find(editor, "editTable").isFocusOwner());
+				() -> editor.getColumns().isPanelOpen() && hasFocus("nodeName"));
 		type(KeyEvent.VK_ESCAPE);
 		waitFor("Esc closes it and goes back", () -> !editor.getColumns().isPanelOpen() && from.isFocusOwner());
 	}
@@ -144,5 +150,31 @@ public class EditorRealFocusTest {
 	public void enterAndEscGoToTheInspectorAndBack() throws Exception {
 		thereAndBack(editor.getCanvas());
 		thereAndBack(editor.getModelTree().getTree());
+	}
+
+	/** The pages make their buttons again after every edit, and the way back goes to the link that opened the page (#2878). */
+	@Test
+	public void theFocusStaysWhereItWasOnAPage() throws Exception {
+		on(() -> {
+			editor.getColumns().setPanelOpen(true);
+			return find(editor, "editArguments").requestFocusInWindow();
+		});
+		waitFor("on the link", () -> hasFocus("editArguments"));
+		type(KeyEvent.VK_SPACE);
+		waitFor("in the page", () -> hasFocus("back"));
+		Component before = on(() -> find(editor, "removeArgument"));
+		on(() -> before.requestFocusInWindow());
+		waitFor("on Remove", before::isFocusOwner);
+		on(() -> {
+			editor.setConfirm(question -> true);
+			return null;
+		});
+		type(KeyEvent.VK_SPACE);
+		waitFor("on the next one's Remove", () -> find(editor, "removeArgument") != before
+				&& hasFocus("removeArgument"));
+		on(() -> find(editor, "back").requestFocusInWindow());
+		waitFor("on the way back", () -> hasFocus("back"));
+		type(KeyEvent.VK_SPACE);
+		waitFor("on the link again", () -> hasFocus("editArguments"));
 	}
 }
