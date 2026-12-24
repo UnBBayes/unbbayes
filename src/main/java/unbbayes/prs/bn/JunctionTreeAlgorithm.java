@@ -189,6 +189,12 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 
 	private List<INode> sortedDecisionNodes = new ArrayList<INode>(0);
 
+	/** The largest clique, in cells, that an influence diagram may have with the links of {@link #isDecisionLinksLeftOut()}. */
+	public static final long MAX_CELLS_WITH_DECISION_LINKS = 1L << 20;
+
+	/** see {@link #isDecisionLinksLeftOut()} */
+	private boolean decisionLinksLeftOut = false;
+
 //	private List<Edge> markovArc = new ArrayList<Edge>(0);
 //
 //	private List<Edge> markovArcCpy = new ArrayList<Edge>(0);
@@ -1895,6 +1901,9 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 	 * kept one. The posteriors do not depend
 	 * on the order.
 	 * <br/>
+	 * In an influence diagram, the links between a decision's neighbours are left out if they make the tree too large: see
+	 * {@link #isDecisionLinksLeftOut()}.
+	 * <br/>
 	 * One instance keeps per-run state (the random tie breaker and {@link #getLastTriangulationReport()}), so do not
 	 * triangulate on one instance from two threads at once; use one instance for each thread.
 	 * 
@@ -1904,6 +1913,52 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 	 * @see #minimumWeightElimination(List, ProbabilisticNetwork, List)
 	 */
 	public List<INode> triangulate(ProbabilisticNetwork net) {
+		int markovArcsBefore = net.getMarkovArcs().size();
+		decisionLinksLeftOut = false;
+		List<INode> order = triangulateWithRestarts(net);
+		if (!hasDecision(net)) {
+			return order;
+		}
+		long linked = eliminationCliqueCells(order)[1];
+		if (linked <= MAX_CELLS_WITH_DECISION_LINKS) {
+			return order;
+		}
+		// too large with the links: use the smaller tree without them if there is one (#3531)
+		TriangulationReport report = lastTriangulationReport;
+		removeMarkovArcsFrom(net, markovArcsBefore);
+		decisionLinksLeftOut = true;
+		List<INode> smaller = triangulateWithRestarts(net);
+		if (linked / 2.0 > eliminationCliqueCells(smaller)[1]) {
+			return smaller;
+		}
+		removeMarkovArcsFrom(net, markovArcsBefore);
+		decisionLinksLeftOut = false;
+		order = triangulateWithRestarts(net);
+		lastTriangulationReport = report;
+		return order;
+	}
+
+	/**
+	 * Tells whether the last {@link #triangulate(ProbabilisticNetwork)} left out the links between the neighbours of each decision,
+	 * because the largest clique would have more than {@link #MAX_CELLS_WITH_DECISION_LINKS} cells with them, and more than twice as many
+	 * as without them. The junction tree can then leave a utility out, so the expected utilities may be wrong (#3531).
+	 * @return true if they were left out; always false for a network without decisions
+	 */
+	public boolean isDecisionLinksLeftOut() {
+		return decisionLinksLeftOut;
+	}
+
+	private static boolean hasDecision(ProbabilisticNetwork net) {
+		for (Node node : net.getNodes()) {
+			if (node.getType() == Node.DECISION_NODE_TYPE) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/** One triangulation, with the restarts that {@link #triangulate(ProbabilisticNetwork)} describes. */
+	private List<INode> triangulateWithRestarts(ProbabilisticNetwork net) {
 		int markovArcsBefore = net.getMarkovArcs().size();
 		tieBreaker = null;
 		List<INode> order = triangulateOnce(net);
@@ -2058,8 +2113,14 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 		for (int i = decisionNodes.size() - 1; i >= 0; i--) {
 			Node decisionNode = (Node) decisionNodes.get(i);
 			nodeEliminationOrder.add(decisionNode);
-			// its neighbours are linked, as for a chance node: without these links the tree can fall apart, and a utility gets lost (#3531)
-			addChordAndEliminateNode(decisionNode, new ArrayList<Node>(), net);
+			if (decisionLinksLeftOut) {
+				for (Node adjacent : decisionNode.getAdjacents()) {
+					adjacent.getAdjacents().remove(decisionNode);
+				}
+			} else {
+				// its neighbours are linked, as for a chance node: without these links the tree can fall apart, and a utility gets lost (#3531)
+				addChordAndEliminateNode(decisionNode, new ArrayList<Node>(), net);
+			}
 			if (net.isCreateLog()) {
 				net.getLogManager().append("\t" + nodeEliminationOrder.size()
 						+ " " + decisionNode.getName() + "\n");

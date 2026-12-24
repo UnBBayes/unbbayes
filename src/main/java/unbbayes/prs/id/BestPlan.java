@@ -42,7 +42,8 @@ import unbbayes.prs.exception.InvalidParentException;
  * possible result.</li>
  * <li>Findings on a node after an open decision leave no plan to follow, so every node is
  * {@link Status#DECIDE_FIRST}. The same goes for a network with a node that is not a chance, decision or utility node
- * with states.</li>
+ * with states, and for one that is too large to calculate exactly
+ * ({@link JunctionTreeAlgorithm#isDecisionLinksLeftOut()}, #3531).</li>
  * </ul>
  * The calculation uses the junction tree on a copy: the network and its findings are only read. A network without an open
  * decision has no entries, and its usual results are the ones to show.
@@ -245,7 +246,7 @@ public final class BestPlan {
 			DecisionNode first = open.get(0);
 			plan.firstOpenDecision = first.getName();
 			Set<Node> after = after(first);
-			if (!isSupported() || hasFinding(after)) {
+			if (!isSupported() || hasFinding(after) || !copyAndCompile()) {
 				for (Node node : net.getNodes()) {
 					if (!isObserved(node)) {
 						putWithout(node, Status.DECIDE_FIRST, first);
@@ -253,7 +254,6 @@ public final class BestPlan {
 				}
 				return;
 			}
-			copyAndCompile();
 
 			// the first open decision: one best choice if everything it depends on is known
 			Map<Node, Integer> assumed = new LinkedHashMap<Node, Integer>();
@@ -450,7 +450,8 @@ public final class BestPlan {
 					: node instanceof UtilityNode ? ((UtilityNode) node).getProbabilityFunction() : null;
 		}
 
-		private void copyAndCompile() {
+		/** @return false if the copy is too large for a junction tree that keeps every utility (#3531) */
+		private boolean copyAndCompile() {
 			ProbabilisticNetwork copy = new ProbabilisticNetwork(net.getName());
 			copy.setCreateLog(false);
 			for (Node node : net.getNodes()) {
@@ -499,6 +500,7 @@ public final class BestPlan {
 			}
 			algorithm.setNetwork(copy);
 			algorithm.run();
+			return !algorithm.isDecisionLinksLeftOut();
 		}
 
 		/** Enters the user's findings and then these ones, which win, and updates every marginal of the copy. */
