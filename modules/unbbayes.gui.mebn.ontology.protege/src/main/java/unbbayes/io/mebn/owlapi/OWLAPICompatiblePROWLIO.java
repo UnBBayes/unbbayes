@@ -96,6 +96,7 @@ import unbbayes.prs.mebn.exception.OVDontIsOfTypeExpected;
 import unbbayes.prs.mebn.ontology.IOWLClassExpressionParserFacade;
 import unbbayes.prs.mebn.ontology.protege.OWLClassExpressionParserFacade;
 import unbbayes.prs.mebn.kb.extension.ontology.protege.CheapInstanceRetrieval;
+import unbbayes.prs.mebn.kb.extension.ontology.protege.DataValues;
 import unbbayes.util.Debug;
 
 /**
@@ -288,6 +289,7 @@ public class OWLAPICompatiblePROWLIO extends PrOwlIO implements IOWLAPIOntologyU
 				this.addLocalIRIMappers(manager);
 				
 				this.setLastOWLOntology(manager.loadOntologyFromOntologyDocument(file));
+				OWLAPIObjectEntityContainer.joinDividedClasses(this.getLastOWLOntology()); // before the reasoner starts (#3598)
 			} catch (OWLOntologyCreationException e) {
 				if (file != null) {
 					throw new IllegalArgumentException(file.toString(), e);
@@ -1345,7 +1347,7 @@ public class OWLAPICompatiblePROWLIO extends PrOwlIO implements IOWLAPIOntologyU
 			// this ontology has this object property and it is not anonymous
 			try {
 				if (this.getLastOWLReasoner() != null) {
-					return this.getLastOWLReasoner().getDataPropertyValues(individual.asOWLNamedIndividual(), property.asOWLDataProperty());
+					return DataValues.of(individual.asOWLNamedIndividual(), property.asOWLDataProperty(), this.getLastOWLReasoner());
 				}
 				return individual.getDataPropertyValues(property, ontology);
 			} catch (Exception e) {
@@ -2444,6 +2446,7 @@ public class OWLAPICompatiblePROWLIO extends PrOwlIO implements IOWLAPIOntologyU
 		for(ContextNode context: mapTopLevelContextNodes.values()){
 			context.setFormulaTree(buildFormulaTree(context)); 
 		}
+		Conditions.warnAboutMissingParts(mebn, this.readingWarnings);
 	}
 	
 	/**
@@ -2519,7 +2522,12 @@ public class OWLAPICompatiblePROWLIO extends PrOwlIO implements IOWLAPIOntologyU
 			
 			List<Argument> argumentList = putArgumentListInOrder(contextNode.getArgumentList()); 
 		  		    
-		    for(Argument argument: argumentList){
+		    for(Argument argument: Conditions.inPlaces(builtIn, argumentList)){
+		    	if (argument == null || argument.getOVariable() == null && argument.getArgumentTerm() == null
+						&& argument.getEntityTerm() == null) { // the file has nothing at this place (#3564)
+					nodeFormulaRoot.addChild(Conditions.missing(nodeFormulaRoot, nodeFormulaRoot.getChildren().size()));
+					continue;
+				}
 		    	if(argument.getOVariable()!= null){
 		    		OrdinaryVariable ov = argument.getOVariable(); 
 		    		nodeFormulaChild = this.getMEBNFactory().createNodeFormulaTree(ov.getName(), EnumType.OPERAND, EnumSubType.OVARIABLE, ov); 

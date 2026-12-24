@@ -7,6 +7,8 @@ export function useDialogKeys(first: string, onClose: () => void): { frame: RefO
   // before the dialog is painted, so that no key pressed once it shows is missed
   useLayoutEffect(() => {
     const opener = document.activeElement as HTMLElement | null;
+    // a click on the dialog's text puts the focus on the dialog, not on the page behind, where Escape would not reach it (#3444)
+    frame.current?.setAttribute('tabindex', '-1');
     // a disabled one can't take the focus, and without the focus in the dialog Escape would not reach it
     const enabled = (selector: string) => [...(frame.current?.querySelectorAll<HTMLElement>(selector) ?? [])].find((e) => !e.matches(':disabled'));
     (enabled(first) ?? enabled('button'))?.focus();

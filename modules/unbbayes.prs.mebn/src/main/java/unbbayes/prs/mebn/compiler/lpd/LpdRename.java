@@ -101,6 +101,9 @@ public final class LpdRename {
 				|| renamed instanceof OrdinaryVariable && !isUsed((OrdinaryVariable) renamed, table.getMFrag())) {
 			return Collections.emptyList();
 		}
+		if (Lpd2Parser.isLpd2(text)) {
+			return placesInLpd2(text, table, renamed, old, next);
+		}
 		LpdTree.Script script = LpdParser.parse(text).getScript();
 		if (script == null) {
 			return null;
@@ -141,6 +144,54 @@ public final class LpdRename {
 		List<Integer> found = new ArrayList<Integer>(places);
 		// a keyword of the language, such as "have", is a name in the model but not in a table
 		return unclear || LpdParser.parse(replace(text, found, old.length(), next)).getScript() == null ? null : found;
+	}
+
+	/** In LPD 2 a name can only be one thing where it is, and {@link Lpd2Checker} knows what. */
+	private static List<Integer> placesInLpd2(String text, ResidentNode table, Node renamed, String old, String next) {
+		Lpd2Checker.Result found = Lpd2Checker.check(text, table);
+		if (found.getTree() == null) {
+			return null;
+		}
+		boolean variable = renamed instanceof OrdinaryVariable;
+		List<Integer> places = new ArrayList<Integer>();
+		boolean unclear = variable && (found.lets.contains(next) || table.getMFrag().getOrdinaryVariableByName(next) != null);
+		for (Map.Entry<Integer, String> each : (variable ? found.variablePlaces : found.parentPlaces).entrySet()) {
+			if (each.getValue().equals(old)) {
+				places.add(each.getKey());
+			}
+			unclear |= variable && each.getValue().equals(next);
+		}
+		if (!variable) {
+			boolean isParent = false;
+			for (ResidentNode parent : parents(table)) {
+				isParent |= parent == renamed;
+				unclear |= parent != renamed && (inTables(parent.getName()).equals(old) || inTables(parent.getName()).equals(next));
+			}
+			if (!isParent) {
+				return Collections.emptyList();
+			}
+		}
+		if (places.isEmpty()) {
+			return places;
+		}
+		if (unclear) {
+			return null;
+		}
+		// the new name must be a variable in the same places: a keyword can't, and a comparison takes a name for a value first
+		return Lpd2Parser.parse(replace(text, places, old.length(), next)).getScript() == null || variable && isValue(table, next) ? null
+				: places;
+	}
+
+	private static boolean isValue(ResidentNode table, String name) {
+		Lpd2Model model = Lpd2Model.of(table);
+		boolean found = false;
+		for (Lpd2Model.ValueType type : model.entityTypes.values()) {
+			found |= type.values.contains(name);
+		}
+		for (Lpd2Model.Parent parent : model.parents) {
+			found |= parent.type.values.contains(name);
+		}
+		return found;
 	}
 
 	/** @return a name as a table has it: without the MFrag that polymorphism puts before a node's */

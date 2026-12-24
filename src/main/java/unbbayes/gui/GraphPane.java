@@ -86,6 +86,7 @@ import unbbayes.gui.util.commands.LabelUpdaterCommand;
 import unbbayes.prs.Edge;
 import unbbayes.prs.Graph;
 import unbbayes.prs.INode;
+import unbbayes.prs.LearnedFromFile;
 import unbbayes.prs.Network;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.ExplanationPhrase;
@@ -1919,7 +1920,7 @@ public class GraphPane extends UCanvas {
 			Map<ProbabilisticNode, NumericPart> numericParts = new IdentityHashMap<ProbabilisticNode, NumericPart>();
 			BinsFromCopy bins = new BinsFromCopy(controller.getNetwork(), resource.getString("pasteItem"), afterUndoOrRedo);
 			List<String> warnings = pasteSupport.pasteAndDrawNodes(snapshot, pasted, numericParts, bins);
-			String problem = recordPaste(pasted, numericParts, bins);
+			String problem = recordPaste(pasted, numericParts, bins, snapshot.getLearnedFromFile());
 			if (problem != null) {
 				warnings = Collections.singletonList(problem); // nothing was pasted
 			}
@@ -2179,15 +2180,23 @@ public class GraphPane extends UCanvas {
 	 * Records that {@code pasted} were just added by a paste, and calculates the tables that come from a distribution, all as one step.
 	 * @param numericParts what the tables of some of them are calculated from
 	 * @param bins what changed before, so that their typed-in tables fit
+	 * @param learnedFromFile the note of the network that the nodes come from, or null
 	 * @return null, or why the nodes were taken out again
 	 */
-	private String recordPaste(List<Node> pasted, Map<ProbabilisticNode, NumericPart> numericParts, BinsFromCopy bins) {
+	private String recordPaste(List<Node> pasted, Map<ProbabilisticNode, NumericPart> numericParts, BinsFromCopy bins,
+			String learnedFromFile) {
 		Graph graph = controller == null ? null : controller.getGraph();
 		if (graph instanceof Network && !pasted.isEmpty()) {
 			NodeGroupSnapshot snapshot = NodeGroupSnapshot.capture((Network) graph, pasted,
 					Collections.<Edge> emptyList());
 			UndoableEdit edit = bins.before(
 					new NodeGroupEdit(snapshot, (Network) graph, false, resource.getString("pasteItem"), afterUndoOrRedo));
+			String noteBefore = LearnedFromFile.textOf(graph);
+			LearnedFromFile.addFrom(graph, learnedFromFile); // the tables bring their numbers along (#3408)
+			UndoableEdit note = LearnedFromFileEdit.between(graph, noteBefore);
+			if (note != null) {
+				edit = NumericNodes.together(resource.getString("pasteItem"), Arrays.asList(edit, note));
+			}
 			if (numericParts.isEmpty()) {
 				// ordinary nodes change no calculated table, so one elsewhere can't be a reason to refuse them
 				undoManager.addEdit(edit);

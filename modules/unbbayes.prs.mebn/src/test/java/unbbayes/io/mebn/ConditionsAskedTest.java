@@ -1,6 +1,7 @@
 package unbbayes.io.mebn;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 import static unbbayes.io.mebn.ConditionModel.and;
 import static unbbayes.io.mebn.ConditionModel.entity;
@@ -30,6 +31,7 @@ import unbbayes.prs.Edge;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.ProbabilisticNode;
 import unbbayes.prs.mebn.ContextNode;
+import unbbayes.prs.mebn.IResidentNode;
 import unbbayes.prs.mebn.OrdinaryVariable;
 import unbbayes.prs.mebn.RandomVariableFinding;
 import unbbayes.prs.mebn.ResidentNode;
@@ -66,6 +68,8 @@ public class ConditionsAskedTest {
 	private ConditionModel model;
 	private PowerLoomKB kb;
 	private int conditions;
+	/** Escort(s), another starship, in the tests that need a node whose value is an entity: ST1 for ST0 and ST1, not known for ST2. */
+	private ResidentNode escort;
 
 	@Before
 	public void facts() throws Exception {
@@ -86,6 +90,19 @@ public class ConditionsAskedTest {
 
 	private void addST2() throws Exception {
 		new ModelController(model.mebn).createEntityInstance(model.ship, "ST2");
+	}
+
+	private void addEscort() throws Exception {
+		ModelController edits = new ModelController(model.mebn);
+		escort = new ResidentNode("Escort", model.mFrag);
+		model.mFrag.addResidentNode(escort);
+		escort.addArgument(model.s, true);
+		edits.addPossibleValue(escort, model.ship);
+		escort.setTypeOfStates(IResidentNode.OBJECT_ENTITY);
+		ObjectEntityInstance st1 = model.mebn.getObjectEntityContainer().getEntityInstanceByName("ST1");
+		for (ObjectEntityInstance one : Arrays.asList(model.st0, st1)) {
+			escort.addRandomVariableFinding(new RandomVariableFinding(escort, new ObjectEntityInstance[] { one }, st1, model.mebn));
+		}
 	}
 
 	private void fill() {
@@ -232,6 +249,30 @@ public class ConditionsAskedTest {
 		assertEquals(ships(), found(exists(own(model.s), p)));
 	}
 
+	/** A Warship is a Starship too, so a variable for a Starship goes over it as well, and one for a Warship over nothing else. */
+	@Test
+	public void aTypeBelowAnother() throws Exception {
+		ObjectEntity warship = model.mebn.getObjectEntityContainer().createObjectEntity("Warship", model.ship);
+		new ModelController(model.mebn).createEntityInstance(warship, "WS0");
+		OrdinaryVariable w = new OrdinaryVariable("w", warship.getType(), model.mFrag);
+		model.mFrag.addOrdinaryVariable(w);
+		fact(model.own, "WS0", "true");
+		fact(model.species, "WS0", "Klingon");
+		fill();
+		// WS0 is the only own ship with Klingons, so these two would have the other answer without it
+		assertAnswer(true, exists(and(own(model.st), species(model.st, "Klingon")), model.st));
+		assertAnswer(false, forAll(implies(own(model.st), species(model.st, "Absurd_Reading")), model.st));
+		assertAnswer(true, forAll(own(w), w));
+		assertAnswer(false, exists(species(w, "Absurd_Reading"), w));
+
+		assertEquals("facts", ships("ST0", "WS0"), found(own(model.s)));
+		assertEquals("a state", ships("ST1", "WS0"), found(species(model.s, "Klingon")));
+		assertEquals("more than facts", ships("ST0", "ST1", "WS0"), found(or(own(model.s), not(own(model.s)))));
+		assertEquals("facts", ships("WS0"), found(own(w)));
+		assertEquals("a state", ships("WS0"), found(species(w, "Klingon")));
+		assertEquals("more than facts", ships(), found(not(own(w))));
+	}
+
 	@Test
 	public void searches() throws Exception {
 		addST2();
@@ -310,19 +351,20 @@ public class ConditionsAskedTest {
 	}
 
 	/**
-	 * 300 random searches for one ship or two, against {@link #value}, of the kinds that couldn't be searched before. As one question,
-	 * PowerLoom finds other ships for some of them.
+	 * 500 random searches for one ship or two, against {@link #value}. As one question, PowerLoom finds other ships for some of them
+	 * (#3595).
 	 */
 	@Test
 	public void randomSearches() throws Exception {
 		addST2();
+		addEscort();
 		fill();
 		Random random = new Random(3595);
 		int some = 0;
-		for (int i = 0; i < 300;) {
+		for (int i = 0; i < 500;) {
 			NodeFormulaTree formula = random(random, 3);
 			List<OrdinaryVariable> searched = new ArrayList<OrdinaryVariable>(formula.getVariableList());
-			if (searched.isEmpty() || !hasNewKind(formula)) {
+			if (searched.isEmpty()) {
 				continue;
 			}
 			i++;
@@ -355,19 +397,9 @@ public class ConditionsAskedTest {
 		assertTrue(some + " find something", some > 100);
 	}
 
-	/** Whether the condition has a state, an entity or a quantifier. */
-	private static boolean hasNewKind(NodeFormulaTree formula) {
-		EnumSubType kind = formula.getSubTypeNode();
-		boolean is = kind == EnumSubType.ENTITY || kind == EnumSubType.FORALL || kind == EnumSubType.EXISTS;
-		for (NodeFormulaTree part : formula.getChildren()) {
-			is |= hasNewKind(part);
-		}
-		return is;
-	}
-
-	/** Two true-or-false nodes in "=" couldn't be searched before either, and what could be is still one question. */
+	/** With one of two ships given: facts, and what PowerLoom refuses as one question. */
 	@Test
-	public void whichSearchesTryTheShips() throws Exception {
+	public void searchesWithAGivenShip() throws Exception {
 		fill();
 		assertEquals(ships("ST0"), found(equal(own(model.s), own(model.st)), is(model.st, "ST0")));
 		assertEquals(ships("ST1"), found(equal(not(own(model.s)), own(model.st)), is(model.st, "ST0")));
@@ -375,8 +407,57 @@ public class ConditionsAskedTest {
 		assertEquals(ships("ST1"), found(equal(variable(model.s), variable(model.st)), is(model.st, "ST1")));
 	}
 
+	/** As one question, PowerLoom finds nothing for the first two and only ST0 ST0, ST1 ST1 and ST2 ST2 for the third one (#3595). */
+	@Test
+	public void aNodeWithAnEntityAsItsValue() throws Exception {
+		addST2();
+		addEscort();
+		fill();
+		// ST1 escorts ST0 and itself; nobody knows who escorts ST2
+		assertPairs("ST0 ST0, ST0 ST2, ST1 ST0, ST1 ST2", not(equal(model.is(escort, model.s), variable(model.st))));
+		assertPairs("ST0 ST0, ST0 ST2", and(own(model.s), not(equal(variable(model.st), model.is(escort, model.s)))));
+		assertPairs("ST0 ST0, ST0 ST2, ST1 ST0, ST1 ST1, ST1 ST2, ST2 ST2",
+				implies(equal(variable(model.st), model.is(escort, model.s)), equal(variable(model.s), variable(model.st))));
+		assertPairs("ST0 ST1, ST1 ST1", equal(variable(model.st), model.is(escort, model.s)));
+		assertPairs("ST0 ST1", and(equal(model.is(escort, model.s), variable(model.st)), not(equal(variable(model.s), variable(model.st)))));
+	}
+
+	/** @param expected the pairs of an s and an st that the search has to find */
+	private void assertPairs(String expected, NodeFormulaTree formula) {
+		SearchResult result = kb.evaluateSearchContextNodeFormula(model.condition("C" + ++conditions, formula),
+				new ArrayList<OVInstance>());
+		assertNotNull(formula.getFormulaViewText(), result);
+		int s = result.getOrdinaryVariableSequence()[0] == model.s ? 0 : 1;
+		Set<String> found = new TreeSet<String>();
+		for (String[] line : result.getValuesResultList()) {
+			found.add((line[s] + " " + line[1 - s]).toUpperCase());
+		}
+		assertEquals(formula.getFormulaViewText(), expected, String.join(", ", found));
+	}
+
+	/** With "s = s" among the facts, PowerLoom finds every st here, and not only the one that is s. */
+	@Test
+	public void aVariableComparedWithItself() throws Exception {
+		fill();
+		ContextNode context = model.condition("C", and(own(model.s), and(equal(variable(model.s), variable(model.s)),
+				equal(variable(model.s), variable(model.st)))));
+		List<String[]> found = kb.evaluateSearchContextNodeFormula(context, new ArrayList<OVInstance>()).getValuesResultList();
+		assertEquals(1, found.size());
+		assertEquals("[st0, st0]", Arrays.toString(found.get(0)));
+	}
+
+	/** As one question, this one stops with an error inside PowerLoom. */
+	@Test
+	public void notOverAVariableComparedWithItself() throws Exception {
+		fill();
+		assertPairs("ST0 ST1, ST1 ST0", not(and(equal(variable(model.s), variable(model.st)), equal(variable(model.s), variable(model.s)))));
+	}
+
 	private NodeFormulaTree random(Random random, int depth) throws Exception {
 		OrdinaryVariable variable = random.nextBoolean() ? model.s : model.st;
+		if (depth == 0 && escort != null && random.nextBoolean()) {
+			return equal(variable(variable), model.is(escort, random.nextBoolean() ? model.s : model.st));
+		}
 		switch (depth == 0 ? random.nextInt(4) : 4 + random.nextInt(8)) {
 		case 0:
 			return own(variable);
@@ -429,6 +510,9 @@ public class ConditionsAskedTest {
 			return value(parts.get(0), s, st) * value(parts.get(1), s, st);
 		case EQUALTO:
 			NodeFormulaTree right = parts.get(1);
+			if (right.getSubTypeNode() == EnumSubType.NODE) { // the escort is ST1, or not known for ST2
+				return ship(right, s, st) == 2 ? 0 : ship(parts.get(0), s, st) == 1 ? 1 : -1;
+			}
 			if (parts.get(0).getSubTypeNode() == EnumSubType.OVARIABLE) {
 				int other = right.getSubTypeNode() == EnumSubType.OVARIABLE ? ship(right, s, st) : 0; // else it is ST0
 				return ship(parts.get(0), s, st) == other ? 1 : -1;

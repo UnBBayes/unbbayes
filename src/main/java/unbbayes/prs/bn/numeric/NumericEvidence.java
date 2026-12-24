@@ -6,6 +6,7 @@ import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.IntStream;
 
 import unbbayes.prs.Edge;
 import unbbayes.prs.INode;
@@ -71,6 +72,15 @@ public final class NumericEvidence {
 		if (network.getNode(node.getName()) != node) {
 			throw new NumericModelException(node.getName() + ": it isn't in this network.");
 		}
+		check(node, finding);
+	}
+
+	/**
+	 * Checks a finding without calculating anything. {@link #of} can still refuse it: when it ends inside a bin of
+	 * <code>bins { ... }</code>, or makes a table too large.
+	 * @throws NumericModelException if the node isn't a number, or its type has no such value; the message starts with its name
+	 */
+	public static void check(ProbabilisticNode node, NumericFinding finding) {
 		NumericPart part = node.getNumericPart();
 		if (part == null || !part.isNumeric()) {
 			throw new NumericModelException(node.getName() + ": it isn't a number, so it can't be " + finding + ".");
@@ -154,6 +164,11 @@ public final class NumericEvidence {
 	/** @return the node in {@link #getNetwork()} for a node of the network that this was made from */
 	public Node copyOf(Node node) {
 		return copies.get(node);
+	}
+
+	/** @return whether a value of this node of the network was observed, not a range */
+	public boolean hasValue(Node node) {
+		return findings.containsKey(node) && findings.get(node).isValue();
 	}
 
 	/** Enters the values and ranges in {@link #getNetwork()}, which must be compiled and have no findings on these nodes yet. */
@@ -246,6 +261,28 @@ public final class NumericEvidence {
 	 */
 	public AnswerPrecision precision(Node query) {
 		return AnswerPrecision.of(network, query, known());
+	}
+
+	/** As {@link #precision(Node)}, for the expected utilities and the best choices of a network with decisions. */
+	public AnswerPrecision precisionOfUtilities() {
+		return AnswerPrecision.ofUtilities(network, known());
+	}
+
+	/** As {@link #precision(Node)}, for the probability of the evidence. */
+	public AnswerPrecision precisionOfEvidence() {
+		return AnswerPrecision.ofEvidence(network, known());
+	}
+
+	/**
+	 * @param node a node of the network that this was made from
+	 * @return for each state of its copy, which of its own states that is part of. A bin that a range splits has two or three
+	 *         parts, and the copy of a node with an observed value has only that value and the rest: of those, only the first counts
+	 */
+	public int[] presentStatesOf(Node node) {
+		Node twin = copies.get(node);
+		boolean isNumber = node instanceof ProbabilisticNode && ((ProbabilisticNode) node).getNumericPart() != null
+				&& ((ProbabilisticNode) node).getNumericPart().isNumeric();
+		return isNumber ? tables.presentBinsOf(twin).clone() : IntStream.range(0, twin.getStatesSize()).toArray();
 	}
 
 	private AnswerPrecision.Known known() {

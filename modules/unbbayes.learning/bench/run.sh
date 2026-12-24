@@ -3,7 +3,8 @@
 #
 #   modules/unbbayes.learning/bench/run.sh [options]
 #
-# Builds the Learning plug-in, downloads the networks (checked by SHA-256), samples the data,
+# Builds the Learning plug-in, loads the networks (Sachs, Child and Insurance are bundled in the
+# plug-in; Asia and Alarm are downloaded, --download true; all checked by SHA-256), samples the data,
 # runs the pgmpy baselines (if a Python with pgmpy is available) and the R bnlearn baselines
 # (if Rscript and bnlearn are installed), runs the UnBBayes learners, and writes
 #   docs/developer/learning-benchmark-results.md   (results tables)
@@ -36,7 +37,7 @@ CP="$MODULE/target/classes:$(cat "$WORK/classpath.txt")"
 bench() { java -Xmx4g -cp "$CP" unbbayes.learning.bench.LearningBenchmark "$@"; }
 
 echo "== sampling data" >&2
-bench sample --work "$WORK" "$@"
+bench sample --work "$WORK" --download true "$@"
 
 notes=()
 if [[ $SKIP != *,pgmpy,* ]]; then
@@ -66,5 +67,5 @@ if ((${#notes[@]})); then preface+="; $(IFS=,; echo "${notes[*]}" | sed 's/,/, /
 preface+=". Time limit ${TIMEOUT} s per run."
 
 echo "== UnBBayes learners and scoring" >&2
-bench run --work "$WORK" "${learners[@]}" "$@" --preface "$preface" \
+bench run --work "$WORK" --download true "${learners[@]}" "$@" --preface "$preface" \
   --csv "$OUT/learning-benchmark-results.csv" --markdown "$OUT/learning-benchmark-results.md"

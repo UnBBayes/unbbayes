@@ -839,6 +839,16 @@
             },
             "description": "No network with this id (code unknown_network)"
           },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "On a server with sign-in: too many calls from this account or address, its open editors included (code rate_limited); see Retry-After"
+          },
           "503": {
             "content": {
               "application/json": {
@@ -964,7 +974,7 @@
                 }
               }
             },
-            "description": "Too many reads from this address (code rate_limited); see Retry-After"
+            "description": "Too many reads from this account or address (code rate_limited); see Retry-After"
           },
           "503": {
             "content": {
@@ -1080,6 +1090,16 @@
               }
             },
             "description": "If-Match names a version the network has moved past (code stale_version)"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "On a server with sign-in: too many calls from this account or address, its open editors included (code rate_limited); see Retry-After"
           },
           "503": {
             "content": {
@@ -1710,6 +1730,16 @@
               }
             },
             "description": "The evidence is impossible, or the network does not compile"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "On a server with sign-in: too many calls from this account or address, its open editors included (code rate_limited); see Retry-After"
           },
           "503": {
             "content": {

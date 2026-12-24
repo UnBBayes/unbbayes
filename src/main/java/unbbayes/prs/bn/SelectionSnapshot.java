@@ -6,6 +6,7 @@ import java.util.List;
 
 import unbbayes.prs.Graph;
 import unbbayes.prs.INode;
+import unbbayes.prs.LearnedFromFile;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.numeric.NumericPart;
 import unbbayes.prs.id.UtilityNode;
@@ -145,10 +146,12 @@ public final class SelectionSnapshot {
 
 	private final Graph source;
 	private final List<Entry> entries;
+	private final String learnedFromFile;
 
 	private SelectionSnapshot(Graph source, List<Entry> entries) {
 		this.source = source;
 		this.entries = Collections.unmodifiableList(entries);
+		this.learnedFromFile = LearnedFromFile.textOf(source);
 	}
 
 	/**
@@ -221,6 +224,11 @@ public final class SelectionSnapshot {
 	/** The network the nodes were copied from; may be null if unknown. */
 	public Graph getSource() {
 		return source;
+	}
+
+	/** The note of the network the nodes come from ({@link LearnedFromFile#textOf}), when they were copied; null for none (issue #3408). */
+	public String getLearnedFromFile() {
+		return learnedFromFile;
 	}
 
 	/** The copied nodes, in selection order. */

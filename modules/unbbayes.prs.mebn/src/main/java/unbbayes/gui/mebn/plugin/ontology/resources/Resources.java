@@ -58,6 +58,8 @@ public class Resources extends ListResourceBundle {
 				{"removeImportQuestion", "Remove the import of {0}? This model can''t use what is in it any more. To get it back, import it again."},
 				{"notAnAddress", "{0} isn''t an address."},
 				{"importFailed", "{0} wasn''t imported. It couldn''t be read as an ontology. Details: {1}"},
+				{"importElsewhere", "{0} wasn''t imported. Put the file in the model''s folder, {1}, and import it from there. From another folder, the saved model couldn''t be opened again."},
+				{"importWithoutAddress", "{0} wasn''t imported. The ontology in it has no address (IRI), so the model can''t name it."},
 				{"oneNode", "1 node"},
 				{"manyNodes", "{0} nodes"},
 				{"nodesCount", "{0}."},

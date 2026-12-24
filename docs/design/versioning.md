@@ -390,13 +390,13 @@ rc2: Web rc2 builds core and the MCP module as `-SNAPSHOT` from the same tree (#
     2. **Modules.** Each carried module cuts its release branch from the core tag, pins that core,
        and ships its own tag, GitHub release (notes and jar), and kit, with its reviewer's
        sign-off. Their GitHub releases must not deploy the docs: the docs at those tags already
-       describe 4.49.0. `docs.yml` deploys only a docs release (`docs-v*`) or a core `v*` release with no docs release of its version or newer
-       (#1859, building on #1506/#1507), so the carried modules' releases, like every other component's, only build and check, and their docs go live in step 3. Each GitHub release still mints its own Zenodo DOI.
+       describe 4.49.0. No release deploys its own tag's docs: *Docs site* deploys the pages of the releases that its manifest names
+       (#2158, #3129), so the pages of 4.49.0 go live in step 3, when the manifest names its docs release. Each GitHub release still mints its own Zenodo DOI.
     3. **Core release.** The desktop bundle is built only from released core and released
        modules, so the enforcer passes. Then the GitHub release for `v4.49.0` is created with the
-       bundle attached. That publication deploys the docs from the tag, and the news follows.
+       bundle attached. That publication starts the docs deploy, and the news follows.
        The `v4.49.0` tag was cut at step 1, before the 4.49.0 pages and the carried releases' docs existed, and tags
-       cannot move; so its own deploy would show older docs. Step 3 therefore also publishes a **docs release**:
+       cannot move; so its own tree has older docs. Step 3 therefore also publishes a **docs release**:
        tag `docs-v4.49.0` on a reviewed commit of `release/4.49.0` with those pages, a GitHub release with
        `--latest=false`, after the core's release, so the live docs are the ones of that commit
        (`docs/developer/docs-on-release.md`).

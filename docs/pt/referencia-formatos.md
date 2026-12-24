@@ -51,12 +51,20 @@ Os formatos dos plug-ins (MEBN/PR-OWL, OOBN, MSBN) estão no [fim desta página]
 | Posições dos nós | sim | sim | sim |
 | Cores dos nós | sim | sim | não |
 | O tamanho de um só nó | não | sim | não |
+| A anotação *aprendida de um arquivo* | sim | sim | não |
 
 - **Os nós contínuos** nunca somem em silêncio: a gravação é interrompida, com uma mensagem que diz o nome do nó e, no
   `.net`,
   manda usar o XMLBIF.
 - **A ordem dos pais de um nó** pode mudar quando você troca de formato, por exemplo de `[B, E]` para `[E, B]` quando a
   `asia.net` é salva como `.xml`. As probabilidades não mudam.
+- **A anotação *aprendida de um arquivo*** tem os nomes das colunas de que a rede foi aprendida e um número aleatório, para
+  que o UnBBayes possa perguntar a você antes que um modelo on-line veja a rede. Ela nunca tem o nome do arquivo, o número
+  de linhas nem um valor. Um formato sem lugar para ela, como o `.dne`, o `.fg` ou o de um plug-in, a guarda ao lado da rede, em
+  `<arquivo>.provenance.json`: mantenha os dois arquivos juntos. O UnBBayes guarda a anotação desde a versão 4.53.0. As
+  versões anteriores abrem esses arquivos e perdem a anotação ao salvar. **Os nomes das colunas continuam na anotação, mesmo
+  depois que você apaga os nós delas.** Antes de compartilhar uma rede, abra o arquivo dela, ou o que fica ao lado, em um
+  editor de texto e procure por `FromFile`. Descompacte antes um `.net.gz`.
 
 ## Avisos ao abrir um arquivo
 
@@ -92,6 +100,8 @@ blocos `potential` (`data`, `normal`).
 - **O tamanho de um só nó não é salvo.** Um nó alargado no XMLBIF 0.6 (por exemplo `Sprinkler`, em
   `WetGrass_XMLBIF6.xml`, 101×60) volta com o tamanho de nó da rede.
 
+A anotação *aprendida de um arquivo* é o atributo `UnBBayes_LearnedFromFile` do bloco `net`, com um texto JSON em ASCII.
+
 **O modo texto** lê `.net` com [`CountCompatibleNetIO`](../../src/main/java/unbbayes/io/CountCompatibleNetIO.java), um
 `NetIO` que também lê tabelas de contagens (parâmetros de Dirichlet) listadas no atributo `UnBBayes_Count_Tables` da
 rede, por exemplo em [`src/test/resources/N1N2N3_counts.net`](../../src/test/resources/N1N2N3_counts.net).
@@ -116,6 +126,8 @@ versão, em `unbbayes.io.xmlbif.version4`, `version5` e `version6`.
   salvar. Uma imagem danificada fica de fora, e o resto do arquivo abre
   ([#3119](https://github.com/UnBBayes/unbbayes/issues/3119)).
 - **Gravação**: sempre na versão 0.6 (`<XMLBIF version="0.6">`), seja qual for a versão do arquivo.
+- **A anotação *aprendida de um arquivo*** é um comentário antes do cabeçalho, `<!-- unbbayes.learnedFromFile {...} -->`. As
+  versões anteriores recusam um arquivo com um atributo ou elemento que não conhecem e pulam um comentário.
 
 O XMLBIF 0.6 é o formato mais completo: só ele guarda nós contínuos e o tamanho de um só nó.
 

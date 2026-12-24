@@ -17,8 +17,8 @@
 		<url>https://github.com/UnBBayes/unbbayes/tree/main/modules/unbbayes.prs.prm.ru</url>
 	</scm>
 	<issueManagement>
-		<system>SourceForge Tracker</system>
-		<url>http://sourceforge.net/tracker/?group_id=47519</url>
+		<system>GitHub Issues</system>
+		<url>https://github.com/UnBBayes/unbbayes/issues</url>
 	</issueManagement>
 	<properties>
 		<!-- The released core this PRM (RU) release is pinned to (versioning.md section 8, #1504), from Maven

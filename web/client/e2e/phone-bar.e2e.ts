@@ -37,6 +37,7 @@ test('the editor is as wide as a phone, and the menu has the commands', async ({
 test('the menu works with the keyboard alone', async ({ page }) => {
   const sent = sentOps(page);
   await openFile(page, 'asia.net');
+  await page.getByRole('button', { name: 'Hide the evidence panel' }).first().click(); // it covers nearly all of the canvas
   await page.getByTestId('node-S').locator('.belief-title').click();
   await page.keyboard.press('Delete');
   await expect(page.getByTestId('node-S')).toHaveCount(0);

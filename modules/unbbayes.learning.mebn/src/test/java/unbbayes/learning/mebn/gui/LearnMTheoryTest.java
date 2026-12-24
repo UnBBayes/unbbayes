@@ -199,7 +199,7 @@ public class LearnMTheoryTest {
 			for (String key : Collections.list(texts.getKeys())) {
 				String text = texts.getString(key);
 				String where = texts.getClass().getSimpleName() + " " + key;
-				boolean quality = key.startsWith("quality.") || key.startsWith("ask.");
+				boolean quality = key.startsWith("quality.") || key.startsWith("ask.") || key.startsWith("review.");
 				if (!quality && !text.contains("{0")) {
 					assertFalse(where, text.contains("''"));
 					continue;
@@ -218,7 +218,7 @@ public class LearnMTheoryTest {
 					assertEquals(where, plain, shown);
 				}
 			}
-			assertEquals(texts.getClass().getSimpleName(), 124, formatted);
+			assertEquals(texts.getClass().getSimpleName(), 163, formatted);
 		}
 	}
 

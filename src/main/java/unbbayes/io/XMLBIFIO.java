@@ -80,6 +80,7 @@ public class XMLBIFIO implements BaseIO{
 		ProbabilisticNetwork pn = load(input, id, VERSION_LOADERS);
 		// warn if the file declares another version than the one that read it (#120)
 		this.checkDeclaredVersion(input, VERSION_NAMES.get(lastLoaderIndex));
+		LearnedFromFileIO.loadComment(input, pn);
 		return pn;
 	}
 
@@ -344,5 +345,10 @@ public class XMLBIFIO implements BaseIO{
 	}
 	
 //	----------------------------------------------------------------------------------------
-	
+
+	/** The note is a comment before the header ({@link LearnedFromFileIO}). */
+	@Override
+	public boolean keepsLearnedFromFile(File file) {
+		return true;
+	}
 }
