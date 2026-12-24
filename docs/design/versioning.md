@@ -155,7 +155,14 @@ contract (§1):
     - `versions.txt` may name an older released version of a plug-in, never of the core (`check_version_steps.py`).
 
     An edit inside a frozen section still fails, and so does dropping the section of the carried version or an older
-    one. Each check prints a line for every case it lets through. On main and on product branches nothing changes.
+    one. Each check prints a line for every case it lets through. On main nothing changes, and on product branches
+    only the next rule applies.
+  - **A release isn't asked for notes published after its cut** (the Uber TL's ruling, 2026-12-23, #3065). On every
+    release branch (`release/**`), in pull requests into it and on every release tag, `--check-shipped-notes` doesn't
+    ask for a published version newer than the one in that branch's `versions.txt`, and prints a line for each one it
+    lets through. The version in `versions.txt` and every older published one still need their section. Where the
+    check is run for main, or without `--target`, every published version needs one. `--check-frozen-pr` keeps the
+    rule above: a product branch never removes another module's section.
 - **The JPF descriptor follows.** The core's plug-in descriptor (`unbbayes.util.extension.core`) takes
   the Maven version from that release on. Today it's set by hand, and plug-ins import versions from
   4.11.4 to 4.22.19.
