@@ -49,7 +49,7 @@ test('signed out in another tab: the strip, and the unsent edits after signing i
   await other.getByRole('menuitem', { name: 'Sign out' }).click();
   await expect(other.getByRole('banner').getByRole('button', { name: 'Sign in' })).toBeVisible();
 
-  const strip = page.getByRole('alert').filter({ hasText: "You've been signed out. Sign in again to keep editing." });
+  const strip = page.getByRole('alert').filter({ hasText: "You've been signed out. 1 change is kept in this browser for 30 days." });
   await expect(strip).toBeVisible();
   await expect(chip(page)).toHaveCount(0);
   await expect(page.locator('.node-panel')).toBeVisible();
@@ -66,7 +66,7 @@ test('signed out in another tab: the strip, and the unsent edits after signing i
   await page.evaluate(() => {
     const key = Object.keys(localStorage).find((k) => k.startsWith('unbbayes.unsent.'))!;
     const kept = JSON.parse(localStorage.getItem(key)!);
-    kept.push({ at: Date.now(), op: { clientOpId: 'gone-1', action: 'move_node', args: { name: 'Rain', x: 1, y: 2 }, baseVersion: 1 } });
+    kept.push({ at: Date.now(), op: { clientOpId: 'gone-1', action: 'move_node', args: { name: 'Rain', x: 1, y: 2 }, baseVersion: 1, touched: { 'node:Rain': [{ is: { x: 0 } }, { is: { x: 1 } }] } } });
     localStorage.setItem(key, JSON.stringify(kept));
   });
   cut = false;
@@ -77,7 +77,7 @@ test('signed out in another tab: the strip, and the unsent edits after signing i
   await expect(nodes(page)).toHaveCount(2);
   await expect(page.getByText("1 change made while you were signed out couldn't be applied.")).toBeVisible();
   await page.getByRole('button', { name: 'Show', exact: true }).click();
-  await expect(page.getByText('Move Rain')).toBeVisible();
+  await expect(page.getByText('Move Rain (Rain was deleted)')).toBeVisible();
   await shot(page, '31-dropped');
   await page.reload();
   await expect(nodes(page)).toHaveCount(2); // the server has the kept edit now

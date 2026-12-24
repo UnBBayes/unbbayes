@@ -1023,7 +1023,7 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
       {ended && ended !== 'signed-out' && endedLegacy ? (
         <LegacyBanner messages={messages} networkId={store.networkId} name={doc?.name ?? recentNetworks().find((n) => n.id === store.networkId)?.name ?? null} ends={endedLegacy.end} claimBy={endedLegacy.claimBy} onClaimed={() => undefined} />
       ) : ended ? (
-        <EndedStrip messages={messages} ended={ended} />
+        <EndedStrip messages={messages} ended={ended} kept={store.keptCount} />
       ) : legacy && !deleted ? (
         <LegacyBanner messages={messages} networkId={store.networkId} name={doc?.name ?? null} ends={linkEnds} onClaimed={() => store.reconnect()} />
       ) : (

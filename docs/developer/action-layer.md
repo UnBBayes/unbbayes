@@ -77,6 +77,10 @@ may differ from before). Not brought back: a table's provenance, the flag that a
 default, evidence on a removed node, and its folder, colour and explanation. An action has no
 inverse when a table it must write back is not valid.
 
+**Numeric nodes (#2803).** A table that is calculated from a distribution is never part of an inverse: it follows by itself.
+There is no inverse when a node with a distribution is removed, because no action sets one yet, or when the action moved the
+bins of another number, because the inverse would name bins that are gone. Undo works in both cases.
+
 A `batch` has an inverse too (#1210), but only when every action inside it has one: a `batch` of
 the inner inverses in reverse order, so the last change is taken back first. A batch cannot hold
 a batch, so an inner inverse that is itself a batch (`remove_node`'s) contributes its own calls.
