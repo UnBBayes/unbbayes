@@ -236,6 +236,9 @@ many groups there are, the share of the tested rows in the largest one, and how 
  "says": {"headline": "It predicts 6 of your 7 columns better than their overall frequencies.", "notes": ["…"]}}
 ```
 
+`check.links_proposed` is only there when a link waits for your decision: its columns aren't in the model (`not_learned`). `check.link_choices` has, for each
+such table, the entry of `choices.json` that confirms its links and the one that gives them up. See [own-data.md](own-data.md).
+
 `label` is `better`, `worse`, `not-clear`, `no-better` or `untested`. `low` and `high` are `null` below 10 groups. `level` is the range's, in
 percent. `score` says which gain `label` is about: `given_all`, given everything else that is known. `parents` is the gain from the parents only, with `label_from_parents`, and `over_one_row` compares that
 with the one-row method. The three gains are missing when no row was tested. `picks` has, for each value, the top 10% of the rows, how many of those have it (`found`, or `null` for a group of numbers that the rounds don't have), and how many a random 10% would have.

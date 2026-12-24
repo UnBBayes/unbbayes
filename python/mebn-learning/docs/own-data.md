@@ -86,6 +86,21 @@ write another key or other links there:
  "links": [{"columns": ["airport", "day", "hour"], "references": "Weather"}]}
 ```
 
+**A link that is only proposed waits for you, and its columns aren't learned until you decide** (#3560). `check-data` says so for each one, on the
+screen and in `import-report.md`, and so does the report of `learn-data`:
+
+> We think Object.Location names a row of Region. Until you decide, the link isn't used and Location isn't learned. Confirm the link, or say that it
+> isn't one to learn Location as an ordinary column. If it isn't a link: Location is learned with its 5 most frequent values. The 55 others become "other".
+
+Both reports have the lines to put in `choices.json`. `links` replaces all the links of a table, so you decide link by link: name the ones you
+confirm, and the others are given up. For example, when two links are proposed for Flight, `tailnum` to Plane and `origin` to Airport, this confirms the first, and `origin` is
+learned as an ordinary column:
+
+```json
+{"problem": "no-key", "table": "Flight", "columns": [], "choice": "choose-key", "key": ["id"],
+ "links": [{"columns": ["tailnum"], "references": "Plane"}]}
+```
+
 **When no key fits,** `check-data` names the columns that come closest, if at most 5% of the rows are in the way. It says in how many rows they
 are the same or empty, with one example, so that you can repair those rows. A table without a key has no
 proposed links yet. The report says that they can only be proposed once it has one.
@@ -110,6 +125,7 @@ proposed links yet. The report says that they can only be proposed once it has o
 | `problems[].links_later` | True when links from or to this table can only be proposed once it has a key |
 | `links[].by`, `match`, `rows` | Where the link is from, and how many of the table's rows find their row, for example 800 of 800 |
 | `links[].parts` | For each column of the link and its `ref_column`, how many `different` values it has, and how many of them are `found` in the other table. Not there when the link couldn't be checked |
+| `links[].if_not_a_link` | Only for a link that waits for your decision: for each of its columns, how it would be treated if you gave up the link (`treat`, `learn`, `reason`, and how many `different` values). Without the columns of the key and those you left out |
 | `links[].most_rows` | The most rows that point at one row of the other table |
 | `links[].ask_limit`, `ask_limit_column`, `above_limit` | See below. Only when nothing is left to settle |
 
@@ -193,7 +209,7 @@ half of the rows have the largest value, 40, there are two groups: *up to 28.67*
 just below it. Only the rows learned from count: a row kept back for a test gets the group that its value belongs to. *missing* is always a state of its own.
 
 **Years are shown without a comma:** *up to 1999*, and not *up to 1,999*. A column holds years when its name has *year* in it, or the word *ano* or
-*anos*, and all its numbers are whole and from 1000 to 2999. Any other number keeps its comma, such as 1,250 seats. Only the text changes: the groups and
+*anos* (also at the end, as in *NascAno*), and all its numbers are whole and from 1000 to 2999. Any other number keeps its comma, such as 1,250 seats. Only the text changes: the groups and
 the saved files are the same.
 
 **The order.** The columns are listed in the order to start with, and the ones with `learn` are in the order that `data/` gives the learner: tables

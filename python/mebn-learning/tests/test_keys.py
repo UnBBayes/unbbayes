@@ -296,7 +296,10 @@ def test_a_source_that_states_no_link_at_all_says_which_it_seems_to_have(tmp_pat
     con.commit()
     con.close()
     assert main(["check-data", str(db), str(tmp_path / "run")]) == 0  # still ready
-    assert "WARN not used: the proposed link Report.region_id to Region." in capsys.readouterr().err
+    assert (
+        "TO DECIDE We think Report.region_id names a row of Region. Until you decide, the link isn't used and region_id isn't learned."
+        in capsys.readouterr().err
+    )
     c = check_data(db)
     (k,) = c.report["links"]
     assert (k["by"], k["used"], k["references"]) == ("proposed", False, "Region") and "only proposed" in k["reason"]
@@ -333,6 +336,78 @@ def raw(name, /, **columns):
 )
 def test_when_a_columns_name_says_a_table(column, table, says):
     assert bool(keys._names(column, table)) is says
+
+
+# --- a link that is only proposed: decided one by one (#3560)
+
+PLANE = ["tailnum,Engines", *(f"N{i},{1 + i % 3}" for i in range(9))]
+PORT = ["faa,Size", *(f"P{i},{'ab'[i % 2]}" for i in range(4))]
+RIDE = ["id,tailnum,origin,Late", *(f"{i},N{i * i % 9 if i > 9 else i % 9},P{i % 4},{'yn'[i % 2]}" for i in range(40))]
+
+
+def trips(tmp_path):
+    src = bare(tmp_path, {"Plane": PLANE, "Port": PORT, "Trip": RIDE})
+    keyed = [("Plane", "tailnum"), ("Port", "faa"), ("Trip", "id")]
+    return src, [pick("no-key", t, [], "choose-key", key=[k]) for t, k in keyed]
+
+
+def learned(report):
+    return {c["column"]: c["learn"] for c in report["columns"] if c["table"] == "Trip"}
+
+
+def test_a_proposed_link_says_what_waits_and_both_ways_out(tmp_path):
+    src, keyed = trips(tmp_path)
+    r = check_data(src, keyed).report
+    assert r["ready"] and learned(r) == {"id": False, "tailnum": False, "origin": False, "Late": True}
+    plane, port = owndata.to_decide(r)
+    assert plane["if_not_a_link"] == [
+        {"column": "tailnum", "treat": "category", "reason": "values", "learn": True, "different": 9}
+    ]
+    assert owndata.proposed_text(plane) == (
+        "We think Trip.tailnum names a row of Plane. Until you decide, the link isn't used and tailnum isn't learned. Confirm the "
+        "link, or say that it isn't one to learn tailnum as an ordinary column. If it isn't a link: tailnum is learned with its "
+        '5 most frequent values. The 4 others become "other".'
+    )
+    assert owndata.proposed_text(port).endswith("If it isn't a link: origin is learned with its 4 values.")
+    text = owndata.render_check(r)
+    assert "## Proposed links" in text and "## Links not used" not in text
+    # The lines that the report gives do what it says
+    lines = [json.loads(x) for x in text.splitlines() if x.startswith('{"problem"')]
+    assert lines == [owndata.link_choices(r)[0][way] for way in ("confirm", "give_up")]
+    for line, used in zip(lines, (True, False), strict=True):
+        after = check_data(src, [*keyed[:2], line]).report
+        assert not owndata.to_decide(after) and "## Proposed links" not in owndata.render_check(after)
+        assert [k["used"] for k in after["links"]] == [True] * 2 * used
+        assert (learned(after)["tailnum"], learned(after)["origin"]) == (not used, not used)
+
+
+def test_one_proposed_link_is_confirmed_and_the_other_given_up(tmp_path):
+    src, keyed = trips(tmp_path)
+    keyed[2]["links"] = [{"columns": ["tailnum"], "references": "Plane"}]
+    r = check_data(src, keyed).report
+    assert [(k["columns"], k["used"]) for k in r["links"]] == [(["tailnum"], True)] and not owndata.to_decide(r)
+    assert learned(r) == {"id": False, "tailnum": False, "origin": True, "Late": True}
+
+
+def test_what_giving_up_a_link_frees(tmp_path):
+    """A column of the key stays one, one that the user left out stays out, and one that looks like an identifier isn't learned."""
+    plane = ["tailnum,Engines", *(f"N{i},{1 + i % 3}" for i in range(9))]
+    seat = ["tailnum,seat,Class", *(f"N{i % 9},{i // 9},{'ab'[i % 2]}" for i in range(18))]
+    pilot = ["id,tailnum,Hired", *(f"{i},N{i},{'yn'[i % 2]}" for i in range(9))]
+    src = bare(tmp_path, {"Plane": plane, "Seat": seat, "Pilot": pilot})
+    keyed = [("Plane", ["tailnum"]), ("Seat", ["tailnum", "seat"]), ("Pilot", ["id"])]
+    choices = [pick("no-key", t, [], "choose-key", key=k) for t, k in keyed]
+    said = {k["table"]: k for k in owndata.to_decide(check_data(src, choices).report)}
+    assert said["Seat"]["if_not_a_link"] == []
+    assert owndata.proposed_text(said["Seat"]) == (
+        "We think Seat.tailnum names a row of Plane. Until you decide, the link isn't used. Confirm it, or say that it isn't one."
+    )
+    assert owndata.proposed_text(said["Pilot"]).endswith(
+        "If it isn't a link: tailnum still isn't learned. Looks like an identifier: every row has a different value."
+    )
+    left = owndata.Choices(choices, {("Pilot", "tailnum"): "leave-out"})
+    said = {k["table"]: k for k in owndata.to_decide(check_data(src, left).report)}
+    assert said["Pilot"]["if_not_a_link"] == []
 
 
 def test_no_key_is_proposed_when_none_tells_the_rows_apart():
@@ -464,6 +539,18 @@ def test_a_long_table_has_a_closest_key_too_and_few_are_counted_on_all_rows(monk
     close = keys.closest_key(tables["T"], tables)
     assert (len(close["key"]), close["repeats"], close["empty"]) == (2, 2, 0)
     assert len(whole) <= keys._COUNTED
+
+
+def test_only_the_best_five_sets_of_columns_are_counted_on_all_rows(monkeypatch):
+    n = 6000
+    ends = sorted(keys._ENDINGS)  # seven names for a key of T, and all of them come close
+    several = {f"t_{end}": [*range(n - 1 - i), *[0] * (i + 1)] for i, end in enumerate(ends)}
+    t, whole, real = raw("T", **several), [], keys.row_keys
+    monkeypatch.setattr(
+        keys, "row_keys", lambda t, c, rows=None: (whole.append(c) if rows is None else None, real(t, c, rows))[1]
+    )
+    assert keys.closest_key(t, {"T": t})["key"] == ["t_code"]
+    assert len(whole) == 5 < len(ends)
 
 
 def test_the_closest_key_has_the_fewest_columns():

@@ -616,12 +616,12 @@ def _to_float(v) -> float | None:
         return None
 
 
-_SAYS_YEAR = re.compile(r"(?i:year)|(?<![A-Za-z])([Aa]nos?(?![a-z])|ANOS?(?![A-Za-z]))")
+_SAYS_YEAR = re.compile(r"(?i:year)|(?<![A-Za-z])([Aa]nos?(?![a-z])|ANOS?(?![A-Za-z]))|(?<=[a-z])Anos?(?![a-z])")
 
 
 def are_years(column: str, cells) -> bool:
     """Whether a column of numbers holds years, which are shown without a comma (#3561): its name has *year* in it, or the word
-    *ano* or *anos* (Portuguese), and every number is whole and from 1000 to 2999. A quantity such as 1,250 keeps its comma."""
+    *ano* or *anos* (Portuguese, also as in *NascAno*), and every number is whole and from 1000 to 2999. A quantity such as 1,250 keeps its comma."""
     numbers = (_to_float(v) for v in cells if not _is_missing(v))
     return bool(_SAYS_YEAR.search(column)) and all(
         x is not None and x.is_integer() and 1000 <= x <= 2999 for x in numbers

@@ -255,6 +255,30 @@ def test_other_choices_are_another_use_of_the_test_rows(tmp_path, settings_folde
     assert all(p.stat().st_size == 0 for p in settings_folder.rglob("*") if p.is_file())
 
 
+def test_the_report_names_the_columns_that_wait_for_a_decision_about_a_link(tmp_path):
+    """Whoever skips check-data sees it only here (#3560)."""
+    source = tables(tmp_path / "tables")
+    spec = json.loads((source / "database.json").read_text())
+    (source / "database.json").write_text(json.dumps(spec | {"foreign_keys": []}))
+    assert run(source, tmp_path / "run") == 0
+    r, text = report(tmp_path / "run"), (tmp_path / "run/report.md").read_text()
+    first = (
+        "Not used: 1 link that we only propose (Object.region). Not learned because of it: Object.region. Confirm it, or say that it "
+        "is not a link: *Proposed links* at the end of this report has the lines for `choices.json`."
+    )
+    assert r["says"]["notes"][0] == first and text.split("\n\n")[1] == first
+    assert not any(note.startswith("Not used as") for note in r["says"]["notes"])
+    (waits,), (lines,) = r["check"]["links_proposed"], r["check"]["link_choices"]
+    assert waits["says"] in text and "## Proposed links" in text
+    # Each of the two lines, as it is written there, settles it
+    for way, learned in (("confirm", False), ("give_up", True)):
+        assert json.dumps(lines[way]) in text.splitlines()
+        out = tmp_path / way
+        assert run(source, out, choices=choose(tmp_path, choices=[lines[way]])) == 0
+        assert "links_proposed" not in report(out)["check"] and "Proposed links" not in (out / "report.md").read_text()
+        assert ("Object.region" in {c["column"] for c in report(out)["columns"]}) == learned
+
+
 def test_a_continued_run_is_one_use(whole, tmp_path, settings_folder):
     source, _, base = whole
     for step in ("test", "learn", "report"):
@@ -471,14 +495,14 @@ def test_check_data_says_how_to_accept_what_it_proposes(tmp_path, capsys):
     mine = choose(tmp_path, choices=keys, columns=[kind])
     assert cli.main(["check-data", str(source), str(out), "--choices", str(mine)]) == 0
     said = capsys.readouterr().out
-    assert (
-        "Next: to use the proposed link, name it in the choices and check again. Then: mebn-learning learn-data" in said
-    )
+    lines = "import-report.md has the lines for your choices"
+    assert "To confirm the proposed link or give it up: " in said and lines in said
+    assert "Next: mebn-learning learn-data" in said
     assert "Object.Kind is empty in 1 of 200 rows. Choice: you left the column out." in said
     text = (out / "import-report.md").read_text()
     assert "| the column isn't learned, because you left it out |" in text
     assert (
-        "| Object | region | leave out | no | It is in a proposed link that you haven't confirmed. It isn't learned either way. |"
+        "| Object | region | leave out | no | It is in a proposed link. If you say that it isn't one: region is learned with its 5 most frequent values. "
         in text
     )
     # Named, it is used, and nothing waits
