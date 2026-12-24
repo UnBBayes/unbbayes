@@ -25,6 +25,8 @@ import { GuestBanner } from '../account/GuestBanner';
 import { KeepStrip } from '../account/KeepDialog';
 import { fileSize } from '../account/messages';
 import type { Messages } from '../i18n';
+import { usePrivacy } from '../privacy/PrivacyProvider';
+import { SiteFooter } from '../privacy/SiteFooter';
 import { VersionLabel } from '../shell/Versions';
 import { Icon } from '../shell/Icon';
 import { TopBar } from '../shell/Shell';
@@ -60,6 +62,7 @@ export function Home({ messages, fetcher, open, link = null, openedFromGallery }
   const [fromLink, setFromLink] = useState(link);
   const [work, setWork] = useState<Work>({ kind: 'idle' });
   const { state, account, refused } = useAccount();
+  const { notice } = usePrivacy();
   const [dropping, setDropping] = useState(false);
   const picker = useRef<HTMLInputElement>(null);
   // Only the hosted public copy counts visits (#1398): the server says so in /api/info, and only then the page says what it
@@ -215,7 +218,7 @@ export function Home({ messages, fetcher, open, link = null, openedFromGallery }
             <p className="home-lead">{messages.homeLead}</p>
           </div>
         </div>
-        <ServiceStatus messages={messages} fetcher={fetcher} />
+        <ServiceStatus messages={messages} fetcher={fetcher} versions={!notice} />
 
         <div className="home-cards">
           <div className="home-card">
@@ -308,7 +311,8 @@ export function Home({ messages, fetcher, open, link = null, openedFromGallery }
           </>
         )}
 
-        {counting && (
+        {/* with a privacy notice the cookie bar and the notice say this (#3558) */}
+        {counting && !notice && (
           <p className="home-note home-privacy">
             {messages.privacyNote}{' '}
             <a href={messages.privacyUrl} target="_blank" rel="noreferrer">
@@ -317,6 +321,7 @@ export function Home({ messages, fetcher, open, link = null, openedFromGallery }
           </p>
         )}
       </main>
+      <SiteFooter messages={messages} fetcher={fetcher} />
     </div>
   );
 }
@@ -505,7 +510,7 @@ function Networks({ messages, fetcher }: { messages: Messages; fetcher: typeof f
 
 type Status = { kind: 'checking' } | { kind: 'connected'; info: ServiceInfo } | { kind: 'unreachable' };
 
-function ServiceStatus({ messages, fetcher }: { messages: Messages; fetcher: typeof fetch }) {
+function ServiceStatus({ messages, fetcher, versions }: { messages: Messages; fetcher: typeof fetch; /** False where the footer shows them. */ versions: boolean }) {
   const [status, setStatus] = useState<Status>({ kind: 'checking' });
 
   useEffect(() => {
@@ -522,7 +527,7 @@ function ServiceStatus({ messages, fetcher }: { messages: Messages; fetcher: typ
     <p role="status" className={`home-status ${status.kind}`}>
       {status.kind === 'checking' && messages.checking}
       {status.kind === 'connected' && messages.connected(status.info.actions.length)}
-      {status.kind === 'connected' && <VersionLabel info={status.info} messages={messages} />}
+      {status.kind === 'connected' && versions && <VersionLabel info={status.info} messages={messages} />}
       {status.kind === 'unreachable' && messages.unreachable}
     </p>
   );
