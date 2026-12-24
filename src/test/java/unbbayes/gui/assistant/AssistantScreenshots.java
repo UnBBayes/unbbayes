@@ -313,7 +313,7 @@ public class AssistantScreenshots {
 				"suggest_cpt", "{'node': 'Sprinkler', 'probabilities': [[0.01, 0.99], [0.4, 0.6]]}",
 				"suggest_cpt", "{'node': 'WetGrass', 'probabilities': [[0.99, 0.01], [0.8, 0.2], [0.9, 0.1], [0.0, 1.0]]}");
 		model.text(pt ? "Chuva é incomum; quase ninguém rega quando chove; e a grama quase sempre fica molhada com "
-				+ "chuva ou com o regador. Uso esses números, ou você me diz os seus?"
+				+ "chuva ou com o irrigador. Uso esses números, ou você me diz os seus?"
 				: "Rain is uncommon, people rarely water when it rains, and the grass is almost always wet when "
 						+ "either is on. Shall I use these numbers, or would you give me your own?");
 		model.calls(pt ? "Combinado: escrevo os números nas tabelas." : "Agreed: I'll write them into the tables.",
@@ -578,7 +578,7 @@ public class AssistantScreenshots {
 		Object[] opened = open(theme, locale, model, new unbbayes.prs.bn.ProbabilisticNetwork("Sprinkler"));
 		unbbayes.gui.UnBBayesFrame frame = (unbbayes.gui.UnBBayesFrame) opened[0];
 		AssistantWindow assistant = (AssistantWindow) opened[1];
-		ask(assistant.getPanel(), pt ? "Monte uma rede para o porquê de a grama estar molhada: chuva ou o regador."
+		ask(assistant.getPanel(), pt ? "Monte uma rede para o porquê de a grama estar molhada: chuva ou o irrigador."
 				: "Build me a network for why the grass is wet: rain or the sprinkler.");
 		Thread.sleep(300);
 		SwingUtilities.invokeAndWait(assistant.getPanel()::scrollToLastQuestion);

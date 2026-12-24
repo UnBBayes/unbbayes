@@ -15,11 +15,12 @@ any large piece of work, so contributors can challenge the design before code ex
 | [Web editor look and gaps](web-editor-ux.md) | A modern web editor in the desktop's palette, and its feature gap with desktop | Approved | #895 |
 | [MCP server](mcp-server.md) | Why the MCP server is useful, when calling it beats the model computing, an evaluation, and the design ([prior work](mcp-server-prior-work.md), [scenario research](mcp-server-scenarios-research.md)) | Approved | #730 |
 | [MCP learning tools](mcp-learning.md) | How learning reaches the MCP tools: layering, packaging, time limits, data access | Approved | #1007 |
-| [Learning dialog flow](learning-dialog.md) | One five-step Learning dialog (data, variables, learner, options, review) with a benchmark-chosen default | In review | #1082 |
+| [Learning dialog flow](learning-dialog.md) | One five-step Learning dialog (data, variables, learner, options, review) with a benchmark-chosen default | Windows replaced by Learning 2.0 | #1082 |
 | [Influence-diagram nodes](influence-diagram-nodes.md) | UX spec: expected utilities on compiled decision and utility nodes, full node names, light and dark, desktop and web | In review | #1039 |
 | [Core 5.0 windows](core-5.md) | UX spec: start page, one tool bar with words, files as tabs, Model and Beliefs, the closed list of windows, light and dark, EN and PT | Approved | #1768 |
 | [MEBN editor 2.0](mebn-editor-2.md) | UX spec: the new MEBN editor, with the model, one MFrag and the selected node side by side, tools with words, a query panel, answer-first results and a map of the model; mockups in light and dark, EN and PT | Approved | #2206 |
 | [MEBN Learning 0.3.0](mebn-learning-0.3.md) | UX spec: learn an MTheory from your own tables (data, columns, learn, quality, review, query), or check the learner on a known one; two layouts, mockups in light and dark, EN and PT | Approved | #2852 |
+| [Learning 2.0](learning-2.md) | UX spec: learn a Bayesian network from a table in four steps (data, variables, learn, review), with how sure each arc is; update, tables and classifiers in the same place; light and dark, EN and PT | In review | #1153 |
 | [What Java 21 and 25 break](java-21-inventory.md) | Every library and call that Java 21 or 25 breaks, with the migration and the issue for each | Done | #1433 |
 | [MEBN on Java 21 and 25](mebn-java-21-25.md) | Spike: the MEBN and PR-OWL modules on Java 21 and 25, latent risks in the old OWL stack, and why #344 goes before #1436 | Decided | #1772 |
 | [Interval answers](interval-answers.md) | Lower and upper posteriors from table ranges (strong extension): exact by vertex enumeration, labelled outer bound beyond a size limit | In review | #2586, #1335 |

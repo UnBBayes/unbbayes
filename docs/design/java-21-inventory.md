@@ -75,6 +75,7 @@ includes. Those were only read:
 | `unbbayes.io.xmlbif.version7` | needs a plug-in that isn't in the repository (#157) | uses JaxMe with pictures too, so probably has the bug of #3119 |
 | `unbbayesplugin.hmlp` | needs a plug-in that isn't in the repository (#157) | not known |
 | `unbbayes.pomc/generationOfPOPlugin` | a variant of `pomcPlugin` that doesn't compile | imports `java.security.acl.Group`, removed in Java 14 |
+| `UnBBayes Server`, `UnBBayesServerEJBProject`, `unbbayes.prs.mln.old` | old code without a pom | only searched for the calls in this list: the second has 30 boxed constructors (#3122) |
 
 ## What we open in the JDK
 
