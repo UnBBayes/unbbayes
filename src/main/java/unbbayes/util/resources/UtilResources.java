@@ -34,6 +34,9 @@ public class UtilResources extends ListResourceBundle {
 		
 		// inference algorithms
 		{"junctionTreeAlgorithmName" , "Junction tree"},
+		// MessageFormat, so '' is an apostrophe: {0} the algorithm, {1} a node, {2} the junction tree's name
+		{"distributionRefused" , "\"{0}\" can''t calculate this network, because the table of {1} comes from a distribution. Only \"{2}\" can do that."},
+		{"distributionRefusedNoName" , "The chosen algorithm can''t calculate this network, because the table of {1} comes from a distribution. Only \"{2}\" can do that."},
 		{"likelihoodWeightingAlgorithmName" , "Likelihood weighting"},
 		{"gibbsAlgorithmName" , "Gibbs"},
 		{"gaussianMixtureAlgorithmName" , "Gaussian Mixture"},

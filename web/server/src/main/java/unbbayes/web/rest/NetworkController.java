@@ -260,6 +260,14 @@ public class NetworkController {
 		});
 	}
 
+	/** Refuses a caller who may not read this version of the network (#3885); null for the current one. */
+	private void requireVersion(HttpServletRequest http, String id, Long version) {
+		call(() -> {
+			authorizer.requireVersion(caller(http), id, version, http.getHeader(OWNER_TOKEN));
+			return null;
+		});
+	}
+
 	/** The most networks one list returns. */
 	static final int LIST_LIMIT = 200;
 
@@ -427,10 +435,10 @@ public class NetworkController {
 			content = @Content(schema = @Schema(implementation = ApiError.class)))
 	@ApiResponse(responseCode = "304", description = "Not modified: If-None-Match named the current version's ETag")
 	public ResponseEntity<NetworkView> read(@PathVariable String id,
-			@Parameter(description = "An earlier version to read; the current one when omitted")
+			@Parameter(description = "An earlier version to read, for people who may edit the network; the current one when omitted")
 			@RequestParam(required = false) Long version,
 			@RequestHeader(name = "If-None-Match", required = false) String ifNoneMatch, HttpServletRequest http) {
-		require(http, id, Need.READ);
+		requireVersion(http, id, version);
 		CacheControl cache = CacheControl.noCache().cachePrivate();
 		// ETag = the network's version (ADR #1315 section 5, #1466). A revalidation is answered from the op
 		// log's head, without opening the network.
@@ -476,10 +484,10 @@ public class NetworkController {
 	@ApiResponse(responseCode = "429", description = TOO_FAST,
 			content = @Content(schema = @Schema(implementation = ApiError.class)))
 	public NetworkView query(@PathVariable String id,
-			@Parameter(description = "An earlier version to query; the current one when omitted")
+			@Parameter(description = "An earlier version to query, for people who may edit the network; the current one when omitted")
 			@RequestParam(required = false) Long version,
 			@RequestBody(required = false) QueryRequest request, HttpServletRequest http) {
-		require(http, id, Need.READ);
+		requireVersion(http, id, version);
 		checkRate(rates, authorizer, networks, http);
 		JSONObject args = new JSONObject();
 		if (request != null && request.targets() != null) {

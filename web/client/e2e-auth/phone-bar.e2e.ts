@@ -164,7 +164,7 @@ test("on a phone, Help has the site's links, and Cookies gives the focus back to
   await more.tap();
   await page.getByRole('menuitem', { name: 'Help' }).tap();
   const list = page.getByRole('menu').getByRole('group', { name: 'Help' });
-  await expect(list.getByRole('menuitem')).toHaveText(['User guide', 'Keyboard shortcuts', 'Privacy', 'Cookies', 'Licence', 'Source']);
+  await expect(list.getByRole('menuitem')).toHaveText(['User guide', 'Keyboard shortcuts', 'Privacy', 'Cookies', 'Terms of use', 'Licence', 'Source']);
   await expect(list.getByRole('menuitem', { name: 'Privacy' })).toHaveAttribute('href', privacyNotice);
   await list.getByRole('menuitem', { name: 'Cookies' }).tap();
   await expect(cookies).toBeFocused();

@@ -6,6 +6,10 @@ export interface PrivacyMessages {
   privacy: string;
   /** The link that shows the bar again, and the bar's name for a screen reader. */
   cookies: string;
+  /** The whole name, not *Terms*: that could be taken for the licence beside it (#3863). */
+  terms: string;
+  /** In the sign-in dialog, around the link with the name above. */
+  acceptTerms: { before: string; after: string };
   licence: string;
   source: string;
   /** *For example*, because the list is not complete: the privacy notice has it, and a host may set a cookie of its own. */
@@ -19,6 +23,8 @@ const en: PrivacyMessages = {
   footerLabel: 'About this site',
   privacy: 'Privacy',
   cookies: 'Cookies',
+  terms: 'Terms of use',
+  acceptTerms: { before: 'By signing in, you accept the ', after: '.' },
   licence: 'Licence',
   source: 'Source',
   bar: 'UnBBayes uses only the cookies it needs to work, for example to keep you signed in, to keep the networks you made or opened as a guest, and to protect forms. No ads.',
@@ -30,6 +36,8 @@ const pt: PrivacyMessages = {
   footerLabel: 'Sobre este site',
   privacy: 'Privacidade',
   cookies: 'Cookies',
+  terms: 'Termos de uso',
+  acceptTerms: { before: 'Ao entrar, você aceita os ', after: '.' },
   licence: 'Licença',
   source: 'Código-fonte',
   bar: 'O UnBBayes usa só os cookies de que precisa para funcionar, por exemplo para manter sua conta aberta, guardar as redes que você criou ou abriu como visitante e proteger formulários. Sem anúncios.',
