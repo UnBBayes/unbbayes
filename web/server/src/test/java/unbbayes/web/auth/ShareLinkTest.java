@@ -11,6 +11,7 @@ import java.net.http.WebSocket;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.InstantSource;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
@@ -223,9 +224,10 @@ class ShareLinkTest {
 		TestBrowser owner = signedIn("Ana");
 		String id = create(owner);
 		String longer = create(owner);
-		Instant end = Instant.now().plus(Duration.ofHours(1));
+		// whole microseconds, as PostgreSQL keeps them: it rounds what Linux's clock adds, to either side
+		Instant end = Instant.now().plus(Duration.ofHours(1)).truncatedTo(ChronoUnit.MICROS);
 		JSONObject hour = share(owner, id, "viewer", end);
-		assertEquals(end, Instant.parse(hour.getString("expiresAt")).plusNanos(end.getNano() % 1000), "to the microsecond");
+		assertEquals(end, Instant.parse(hour.getString("expiresAt")));
 		TestBrowser reader = visitor();
 		long lasts = cookieLasts(redeem(reader, hour));
 		assertTrue(lasts > 3500 && lasts <= 3600, "" + lasts);
