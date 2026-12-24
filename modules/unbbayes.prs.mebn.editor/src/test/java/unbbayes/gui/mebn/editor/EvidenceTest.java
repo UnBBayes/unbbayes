@@ -299,7 +299,7 @@ public class EvidenceTest {
 			editor.setShowDialog(dialog -> {
 				assertEquals(Arrays.asList("StarshipClass(ST2) | uncertain | WarBird"), cells(dialog, "clashes"));
 				JTable table = (JTable) all(dialog.getContentPane(), "clashes").get(0);
-				assertEquals("How probable each state is now: WarBird 70%",
+				assertEquals("How probable each state should be in the answer: WarBird 70%",
 						((JComponent) table.prepareRenderer(table.getCellRenderer(0, 1), 0, 1)).getToolTipText());
 			});
 			load(SITUATION);
