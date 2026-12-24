@@ -379,9 +379,41 @@ public class ReviewPageTest {
 				Arrays.asList(say.percent(0), say.percent(.0049), say.percent(.006), say.percent(.5), say.percent(.9949), say.percent(.999), say.percent(1)));
 	}
 
+	/** The program names the parents' values of each line; the page works them out from the line's place. */
+	@Test
+	public void everyLineIsForTheValuesThatTheProgramNames() throws Exception {
+		int lines = 0;
+		for (String name : new String[] { "factory", "vehicle-400", "vehicle-60" }) {
+			File dir = copy(name);
+			ReviewModel model = new ReviewModel(new RunFolder(dir));
+			JSONObject families = json(dir, "learned/theory.json").getJSONObject("families");
+			for (String column : model.columns) {
+				ReviewModel.Table table = model.tableOf(column);
+				JSONArray rows = families.getJSONObject(column).getJSONObject("map").getJSONArray("rows");
+				for (int r = 0; r < rows.length() && !table.parents.isEmpty(); r++) {
+					String[] parts = rows.getJSONObject(r).getString("label").split(", ");
+					assertEquals(table.parents.size(), parts.length);
+					for (ReviewModel.Way w : table.parents) {
+						int of = table.rows.get(r).of[w.place];
+						assertTrue(parts[w.place], parts[w.place].contains(w.facts.parent));
+						assertTrue(parts[w.place], w.atLeastOne ? parts[w.place].startsWith(of == 0 ? "no " : "some ") && parts[w.place].endsWith(" = " + w.state) : parts[w.place].endsWith(" = " + of));
+					}
+					lines++;
+				}
+			}
+		}
+		assertTrue("lines were compared: " + lines, lines > 30);
+	}
+
 	@Test
 	public void allRowsAreSortedSearchedAndCopied() throws Exception {
-		final ReviewWords say = words("factory", Locale.US);
+		File dir = copy("factory");
+		JSONObject theory = json(dir, "learned/theory.json");
+		JSONArray lines = theory.getJSONObject("families").getJSONObject("Reading.Temperature").getJSONObject("map").getJSONArray("rows");
+		lines.getJSONObject(0).put("cases", 1200);
+		lines.getJSONObject(1).put("cases", 9).put("low", true);
+		write(dir, "learned/theory.json", theory);
+		final ReviewWords say = words(dir, Locale.US);
 		final String[] copied = { null };
 		onSwing(new Callable<Void>() {
 			public Void call() {
@@ -412,10 +444,10 @@ public class ReviewPageTest {
 				return null;
 			}
 		});
-		String[] lines = copied[0].split("\n");
-		assertEquals("the heads, and what the search left", 4, lines.length);
-		assertTrue(lines[0], lines[0].contains("62.3333 to 71.6") && lines[0].endsWith("\tCases"));
-		assertTrue(lines[1], lines[1].contains("Press"));
+		String[] text = copied[0].split("\n");
+		assertEquals("the heads, and what the search left", 4, text.length);
+		assertTrue(text[0], text[0].contains("62.3333 to 71.6") && text[0].endsWith("\tCases"));
+		assertTrue(text[1], text[1].contains("Press"));
 	}
 
 	// ---- the list
@@ -444,6 +476,19 @@ public class ReviewPageTest {
 				return null;
 			}
 		});
+	}
+
+	@Test
+	public void anArcThatIsNotClearComesBeforeOneThatHelps() throws Exception {
+		File dir = copy("factory");
+		JSONObject report = json(dir, "report.json");
+		for (Object a : report.getJSONArray("arcs")) {
+			boolean kind = ((JSONObject) a).getString("child").equals("Alarm.Kind");
+			((JSONObject) a).put("helps", !kind).put("support", kind ? 1 : .6);
+		}
+		write(dir, "report.json", report);
+		ReviewWords say = words(dir, Locale.US);
+		assertEquals("Alarm.Kind", say.model.arcs.get(say.weakestFirst().get(0)).child);
 	}
 
 	@Test
