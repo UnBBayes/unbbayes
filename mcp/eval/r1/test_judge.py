@@ -119,6 +119,15 @@ class Check(unittest.TestCase):
 
 class Label(unittest.TestCase):
 
+    def test_only_the_judge_that_passed_may_label(self):
+        settings, who = {"temperature": 0, "seed": 1, "num_predict": 8000}, {"model_digest": "d"}
+        passed = {"qualifies": True, "model_digest": "d", "judge_prompt_sha256": results.JUDGE_PROMPT_SHA256, "settings": dict(settings)}
+        judge.must_have_passed(json.loads(json.dumps(passed)), who, settings)
+        for change, word in (({"qualifies": False}, "not passed"), ({"model_digest": "e"}, "model_digest"),
+                             ({"judge_prompt_sha256": "0"}, "judge_prompt_sha256"), ({"settings": {**settings, "seed": 2}}, "settings")):
+            with self.assertRaisesRegex(runner.Stop, word):
+                judge.must_have_passed({**passed, **change}, who, settings)
+
     def test_the_wrong_lines_get_a_copy_with_the_class(self):
         item = arms.Item(id="q1", spec={}, net="", bif="", query=QUESTION["gold"], states=["low", "high"], truth=[0.3, 0.7])
         with tempfile.TemporaryDirectory() as d:

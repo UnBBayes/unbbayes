@@ -64,6 +64,7 @@ public class Resources_pt extends ListResourceBundle {
 		{"OVProblemResidentChild", "Falta instância de entidade para avaliar o nó residente filho"}, 
 		{"contextNodeFailure", "Os nós de contexto de uma instância de MFrag não puderam ser avaliados; ela usa a distribuição padrão."}, 
 		{"unknownVariableInTable", "Uma tabela de probabilidade usa uma variável que a MFrag dela não tem, talvez porque a variável foi renomeada.\nA resposta pode não considerar todas as evidências. Corrija o nome na tabela e pergunte de novo."},
+		{"tableWarnings", "Algumas condições das tabelas citam algo que não existe no momento. A resposta foi calculada sem isso.\nSe você não esperava isso, confira os nomes."},
 		{"tableOfNode", "Tabela de {0} em {1}"},
 		
 		//MFragContextFailException
@@ -85,6 +86,7 @@ public class Resources_pt extends ListResourceBundle {
 		{"NoChain.Compiler","outro compilador preenche a sua tabela"},
 		{"NoChain.NotNormalized","o seu compilador está configurado para não fazer as probabilidades de uma coluna somarem 1"},
 		{"NoChain.ExactMatch","o seu compilador está configurado para ler um pai só quando ele tem exatamente as variáveis da condição"},
+		{"NoChain.Lpd2","o script está em LPD 2, que ainda não tem cadeias"},
 		{"NoChain.Script","o seu script não pode ser lido"},
 		{"NoChain.TableOverBudget","uma tabela da cadeia teria {0} células"},
 		{"IncompleteConditions","Neste modelo, faltam partes de condições. Cada uma aparece como \"\u2026\".\nUma versão anterior do UnBBayes pode ter deixado essas partes fora do arquivo."},
