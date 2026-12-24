@@ -103,9 +103,8 @@ Quando a correção precisa de números, como uma tabela que ninguém preencheu,
 Na primeira vez, escolha o serviço:
 
 - o **Ollama** neste computador, gratuito, e a rede não sai do computador (para instalar o
-  modelo padrão: `ollama pull qwen3.5:9b`, uns 7 GB para baixar). Ele ocupa mais memória quanto mais
-  você o usa: no nosso Mac de teste, que tem 128 GB, 8 GB depois de uma pergunta e de 27 a 29 GB
-  depois de dez redes montadas em seguida. Não o testamos num computador com menos memória;
+  modelo padrão: `ollama pull qwen3.5:9b`, uns 7 GB para baixar). A tabela abaixo mostra quanta memória cada
+  modelo ocupa;
 - o **Google Gemini**, com a sua própria chave, do nível gratuito ou paga; no Espaço Econômico Europeu, na Suíça e no
   Reino Unido, uma chave paga;
 - outro serviço, com uma chave paga.
@@ -120,6 +119,25 @@ então não há nada a configurar. Se você configurou um maior no Ollama, ele m
   demais para receber esse pedido. Nas configurações do Ollama, ponha o tamanho que a mensagem indica, ou comece uma
   nova conversa.
 - **O modelo é grande demais para este computador.** Ele não coube na memória, ou ficou lento demais por isso. Feche outros programas ou escolha um modelo menor.
+
+**Quanta memória um modelo ocupa.** Depois de uma pergunta, no nosso Mac de teste, que tem 128 GB:
+
+| Modelo no Ollama | Memória |
+|---|---|
+| nemotron-3.5-lightning:30b | TODO GB |
+| qwen3.5:9b | TODO GB |
+| gpt-oss:20b | TODO GB |
+| gemma4:12b | TODO GB |
+| qwen3:8b | TODO GB |
+| llama3.2 | TODO GB |
+
+Uma conversa longa ocupa mais: o qwen3.5:9b ocupou TODO GB depois de 30 pedidos na mesma conversa. Não testamos nenhum
+deles num computador com menos memória.
+
+Quando uma conversa termina, ou quando você fecha o UnBBayes, ele pede ao Ollama que descarregue o modelo, o que libera
+essa memória. A conversa seguinte então começa TODO segundos mais tarde. O UnBBayes só descarrega um modelo que ele
+mesmo carregou, neste computador, e que nenhum outro programa usou desde então. Qualquer outro modelo fica até o Ollama
+descarregá-lo, por padrão depois de cinco minutos sem uso.
 
 A chave fica só no seu computador, em `~/.unbbayes/assistant.properties`. A página
 [Usar um modelo hospedado](assistente-modelo-hospedado.md) mostra como obter uma chave do Gemini, o que é enviado e os

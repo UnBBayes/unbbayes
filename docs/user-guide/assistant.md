@@ -72,9 +72,8 @@ The first time, pick the model service:
 | **OpenAI**, **Anthropic** or another compatible service | your paid key | that service |
 
 UnBBayes selects Ollama when it's running and has a model. To install one, run
-`ollama pull qwen3.5:9b` in a terminal (about 7 GB to download). It takes more
-memory the longer you use it: on our test Mac, which has 128 GB, 8 GB after one question and 27 to
-29 GB after ten networks built in a row. We haven't tried it on a computer with less memory. In our
+`ollama pull qwen3.5:9b` in a terminal (about 7 GB to download). [How much memory a
+model takes](#how-much-memory-a-model-takes) has the numbers. In our
 [evaluation](../developer/assistant-evaluation.md) it showed results in the window and built
 networks well, at about 10 seconds per task. If you have the memory for it,
 nemotron-3.5-lightning:30b built networks a little better but takes two to three times as long.
@@ -88,6 +87,29 @@ is nothing to set. If you set a larger one in Ollama, it keeps yours. Two messag
 - **Ollama read only part of the request.** The conversation outgrew the context, or your version of Ollama is too
   old to be asked. Set the context length the message gives in Ollama's settings, or start a new conversation.
 - **The model is too large for this computer.** It didn't fit in memory, or it was too slow because of that. Close other programs, or choose a smaller model.
+
+### How much memory a model takes
+
+After one question, on our test Mac, which has 128 GB:
+
+| Model in Ollama | Memory |
+|---|---|
+| nemotron-3.5-lightning:30b | TODO GB |
+| qwen3.5:9b | TODO GB |
+| gpt-oss:20b | TODO GB |
+| gemma4:12b | TODO GB |
+| qwen3:8b | TODO GB |
+| llama3.2 | TODO GB |
+
+A long conversation takes more: qwen3.5:9b took TODO GB after 30 requests in the same one. We haven't tried
+any of them on a computer with less memory.
+
+When a conversation ends, or you close UnBBayes, it has Ollama unload the model, which frees that memory. The next
+conversation then starts TODO seconds later. UnBBayes unloads only a model that it loaded itself, on this
+computer, and that no other program has used since. Any other model stays until Ollama unloads it, by default after
+five minutes without use.
+
+### Your key
 
 Your key is saved only on your computer, in `~/.unbbayes/assistant.properties`, and only you
 can read that file. UnBBayes ships with no key and sends nothing until you send a message.
