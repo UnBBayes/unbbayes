@@ -374,6 +374,11 @@ A banner on each network from before accounts, under the top bar. What it says d
  ┌──────────────────────────────────────────────────────────────┐
  │  Share "Asia"                                             ✕  │
  │                                                              │
+ │  Anyone with a link can view or edit the network, as the     │
+ │  link says, without signing in. They can also copy the       │
+ │  network and pass the link on. Copies stay, even after you   │
+ │  revoke the link or delete the network.                      │
+ │                                                              │
  │  Links                                                       │
  │   [ + New link ]  ( Can view ▾ )  ends ( Never ▾ )           │
  │   ┌ Copy this link now. You won't see it again. ───────────┐ │
@@ -387,11 +392,11 @@ A banner on each network from before accounts, under the top bar. What it says d
  │  People                                                      │
  │   Rommel (you)                    Owner                      │
  │   Ana (GitHub) · joined 20 Dec 2026   Can edit ▾    [Remove] │
- │                                                              │
- │  Anyone with a link can view or edit the network, as the     │
- │  link says, without signing in.                              │
  └──────────────────────────────────────────────────────────────┘
 ```
+
+**What a link allows, and copies** ([#3863](https://github.com/UnBBayes/unbbayes/issues/3863)): the paragraph stands above *Links*, so that it is read before a link is made. It is true for both roles:
+someone with `Can view` can export the network and open a copy too. It shows on every server with sharing, also without terms of use (§11b), because it says how sharing works.
 
 **Links**
 
@@ -756,7 +761,7 @@ For everything on this page that isn't built yet. What is built has its words in
 | {name} can edit again with an edit link that still works. Revoke it first. | {nome} pode voltar a editar com um link de edição que ainda funciona. Revogue-o antes. |
 | Remove {name}? {name} can't open this network any more. | Remover {nome}? {nome} não vai mais conseguir abrir esta rede. |
 | This network has 200 members, the most it can have. The link still opens it. | Esta rede tem 200 participantes, o máximo possível. O link continua abrindo a rede. |
-| Anyone with a link can view or edit the network, as the link says, without signing in. | Quem tiver um link pode ver ou editar a rede, conforme o link, sem entrar em uma conta. |
+| Anyone with a link can view or edit the network, as the link says, without signing in. They can also copy the network and pass the link on. Copies stay, even after you revoke the link or delete the network. | Quem tiver um link pode ver ou editar a rede, conforme o link, sem entrar em uma conta. Também pode copiar a rede e repassar o link. As cópias continuam existindo, mesmo depois que você revoga o link ou exclui a rede. |
 | Only the owner can share this network. Ask {Owner}. | Só o dono da rede pode compartilhá-la. Fale com {Dono}. |
 | Claim this network first to share it. | Reivindique esta rede antes de compartilhá-la. |
 | Anyone with the address can open this network until {date}. · Copy the address | Quem tiver o endereço pode abrir esta rede até {data}. · Copiar o endereço |
