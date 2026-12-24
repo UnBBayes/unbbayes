@@ -690,6 +690,15 @@ def test_the_run_folder_is_never_the_users_and_is_replaced_whole(tmp_path):
     assert not list((run / "data").iterdir())
 
 
+def test_tables_inside_the_run_folder_are_refused_and_kept(tmp_path):
+    src = folder(tmp_path, {"A": ["id,x", "1,u", "2,v"]})
+    run = tmp_path / "run"
+    check_to_folder(src, run)
+    before = {f: f.read_bytes() for f in run.rglob("*") if f.is_file()}
+    assert main(["check-data", str(run / "data"), str(run)]) == 3
+    assert {f: f.read_bytes() for f in run.rglob("*") if f.is_file()} == before
+
+
 def test_no_file_of_the_run_names_the_users_folders(spoiled, tmp_path):
     check_to_folder(spoiled, tmp_path / "run")
     for f in (tmp_path / "run").rglob("*"):

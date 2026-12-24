@@ -1047,6 +1047,8 @@ def check_to_folder(source: str | Path, run: str | Path, choices: str | Path | N
     src, folder = Path(source).resolve(), Path(run)
     if folder.resolve() == src or src in folder.resolve().parents:
         raise NotOurFolder(f"{folder.name}: choose a run folder outside your data, which is never changed")
+    if folder.resolve() in src.parents:  # an earlier check's files are cleared, and these could be among them
+        raise NotOurFolder(f"{folder.name}: your data is inside this run folder; choose another run folder")
     if folder.exists() and (not folder.is_dir() or (any(folder.iterdir()) and not (folder / CHECK_FILE).is_file())):
         raise NotOurFolder(f"{folder.name}: this isn't an empty folder or an earlier check")
     done = check_data(source, read_choices(choices) if choices else None)
