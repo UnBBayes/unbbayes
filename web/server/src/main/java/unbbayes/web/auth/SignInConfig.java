@@ -64,7 +64,8 @@ class SignInConfig {
 	/** Adds sign-in and sign-out to the filter chain of {@link SecurityConfig}. */
 	@Bean
 	Customizer<HttpSecurity> signIn(AuthProperties auth, SignInProviders providers, UserStore users, AccountSessions sessions,
-			@Value("${unbbayes.web.trust-proxy:false}") boolean trustProxy) {
+			@Value("${unbbayes.web.trust-proxy:false}") boolean trustProxy,
+			@Value("${unbbayes.web.limits.sign-ins-per-minute:10}") int signInsPerMinute) {
 		var registrations = new InMemoryClientRegistrationRepository(providers.registrations());
 		SignInOutcome outcome = new SignInOutcome(users, sessions, providers, auth.baseUrl());
 		return http -> http.securityContext(s -> s.securityContextRepository(new RequestAttributeSecurityContextRepository()))
@@ -72,7 +73,7 @@ class SignInConfig {
 				// session in memory: invalidating it would then delete the new, unsaved id, and the next getSession
 				// would find the old one through the browser's cookie and sign the person in under the planted id
 				.sessionManagement(s -> s.sessionFixation(f -> f.none()))
-				.addFilterBefore(new SignInStartFilter(providers, trustProxy, auth.baseUrl()), OAuth2AuthorizationRequestRedirectFilter.class)
+				.addFilterBefore(new SignInStartFilter(providers, trustProxy, auth.baseUrl(), signInsPerMinute), OAuth2AuthorizationRequestRedirectFilter.class)
 				.oauth2Login(o -> o.clientRegistrationRepository(registrations)
 						.authorizedClientRepository(new NoTokens())
 						// this server's own page has the sign-in dialog: no generated login page

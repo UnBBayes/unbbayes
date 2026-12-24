@@ -48,7 +48,7 @@ export default defineConfig({
       url: `${provider}/.well-known/openid-configuration`,
       reuseExistingServer: false,
     },
-    service(port, site, `--unbbayes.web.auth.mode=on --unbbayes.web.auth.base-url=${site} ${oidc('uni', 'Test University')} ${oidc('lab', 'Test Lab')}`),
+    service(port, site, `--unbbayes.web.auth.mode=on --unbbayes.web.auth.base-url=${site} --unbbayes.web.limits.sign-ins-per-minute=100 ${oidc('uni', 'Test University')} ${oidc('lab', 'Test Lab')}`),
     service(beforePort, beforeAccounts, '--unbbayes.web.auth.mode=off'),
   ],
 });

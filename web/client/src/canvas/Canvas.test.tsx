@@ -76,6 +76,35 @@ describe('Canvas', () => {
     });
   }
 
+  it.each([
+    ['en', 4401, "You've been signed out. Sign in again to keep editing.", 'Sign in', 'Set Rain\'s table'],
+    ['pt', 4401, 'Sua sessão terminou. Entre de novo para continuar editando.', 'Entrar', 'Definir a tabela de Rain'],
+    ['en', 4403, 'You no longer have access to this network.', null, ''],
+    ['pt', 4403, 'Você não tem mais acesso a esta rede.', null, ''],
+  ] as const)('says in %s why it stopped after a %i, and lists the edits that were lost (#3075)', (locale, code, text, signIn, line) => {
+    const messages = messagesFor(locale);
+    render(<Canvas store={store} messages={messages} fitView={false} />);
+    act(() => store.signedInAs('ana'));
+    act(join);
+    act(() => socket.onclose?.({ code }));
+    act(() => socket.onclose?.({ code }));
+    const strip = screen.getByText(text).closest('[role="alert"]') as HTMLElement;
+    if (signIn) {
+      expect(within(strip).getByRole('button', { name: signIn })).toBeTruthy();
+      act(() => {
+        store.dropped = [{ clientOpId: 'x', action: 'set_cpt', args: { node: 'Rain' }, baseVersion: 1 }];
+        store.connect(); // any change makes the page look again
+        socket.push({ type: 'pong' });
+      });
+      fireEvent.click(screen.getByRole('button', { name: messages.account.show }));
+      expect(screen.getByText(line)).toBeTruthy();
+      fireEvent.click(within(document.querySelector('.dropped-edits') as HTMLElement).getByRole('button', { name: messages.account.close }));
+      expect(document.querySelector('.dropped-edits')).toBeNull();
+    } else {
+      expect(within(strip).getByRole('link').getAttribute('href')).toBe('/#home-networks');
+    }
+  });
+
   it('offers a guest to sign in for a limit, once, and keeps the network as it was (#1348)', async () => {
     const guest = {
       networksUsed: 1,

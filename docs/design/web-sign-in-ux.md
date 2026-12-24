@@ -350,6 +350,11 @@ it can't describe.
   When any edit is dropped, a toast reads
   `{n} changes made while you were signed out couldn't be applied.`, with `[Show]`, which lists them
   as plain lines ("Set Rain's table"). The list is cleared when the user closes it.
+- **As built** (#3075): the first 4401 is followed by one more try, because a network anyone with the link
+  may edit opens again without the account; a second 4401 in a row is final. Someone who
+  was not signed in reads the guest's strip, also when a network open to anyone was claimed. Kept edits are stored per
+  account (`GET /api/account` gives its `id`), so the next person on a shared computer neither sees nor
+  makes them, and are forgotten after 30 days.
 - **4403** (role removed or link revoked):
   - the strip reads `You no longer have access to this network.`, with `[Go to My networks]`;
   - the canvas is read-only.
