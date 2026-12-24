@@ -3,6 +3,7 @@
 import io
 import json
 import random
+import sys
 import tracemalloc
 from collections import Counter
 from itertools import combinations, product
@@ -115,6 +116,17 @@ def test_the_memory_of_a_whole_learning_grows_with_the_rows(name, most):
     assert peak < said < 1.5 * peak
 
 
+@pytest.mark.parametrize("name", SCHEMAS)
+def test_the_estimate_itself_needs_no_more_memory_than_it_says_learning_does(name):
+    schema, order, skel, values = bigger(SCHEMAS[name](), 1000)
+    estimate.estimate(*data(SCHEMAS[name]()))
+    tracemalloc.start()
+    est = estimate.estimate(schema, order, skel, values)
+    peak = tracemalloc.get_traced_memory()[1]
+    tracemalloc.stop()
+    assert peak < est["parents"]["2"]["bytes"]
+
+
 @pytest.mark.parametrize("seed", range(5))
 def test_the_rows_that_a_path_leads_to_are_never_counted_too_low(seed):
     rng = np.random.default_rng(seed)
@@ -194,6 +206,11 @@ def test_the_time_is_rounded_down(seconds, said):
 # --- the limits
 
 
+class Terminal(io.StringIO):
+    def isatty(self):
+        return True
+
+
 def test_a_limit_is_passed_only_above_it():
     est = {"max_parents": 3, "parents": {"2": {"seconds": 1, "bytes": 1}, "3": {"seconds": 600, "bytes": 8e9}}}
     assert over(est, 16_000_000_000) == []
@@ -223,14 +240,46 @@ def test_past_the_memory_limit_it_stops_too(folder, tmp_path, capsys):
     assert "of memory; the limit is" in capsys.readouterr().err
 
 
+def test_past_the_memory_limit_nothing_is_prepared_before_it_asks(tmp_path, monkeypatch, capsys):
+    """The rows alone pass the limit: 6 columns of 40,000 rows. Preparing features to time them would use that memory."""
+    write_dataset(tmp_path / "d", *bigger(flat(), 1000))
+    monkeypatch.setattr(estimate, "computer_memory", lambda: 2_000_000)
+    prepared, real = [], core.Grounder.column
+    monkeypatch.setattr(core.Grounder, "column", lambda *a: prepared.append(1) or real(*a))
+    args = ["learn", str(tmp_path / "d"), "--out", str(tmp_path / "out"), "--progress", "json"]
+    for more, code in (([], cli.EXIT_ASK), (["--estimate-only"], 0)):
+        assert main([*args, *more]) == code
+        said = capsys.readouterr()
+        detail = events(said.err)[1]["detail"]
+        assert detail["over"] == ["memory"] and detail["parents"]["2"]["seconds"] is None
+        assert "time not measured" in said.out and not prepared
+    assert main([*args, "--go-ahead"]) == 0 and prepared
+    assert events(capsys.readouterr().err)[1]["detail"]["parents"]["2"]["seconds"] > 0
+
+
+@pytest.mark.parametrize(("answers", "code", "asked"), [("y\ny\n", 0, 2), ("y\nn\n", 5, 2), ("n\n", 5, 1)])
+def test_after_a_yes_to_the_memory_the_time_is_measured_and_asked_about(
+    folder, tmp_path, monkeypatch, answers, code, asked
+):
+    monkeypatch.setattr("sys.stdin", Terminal(answers))
+    monkeypatch.setattr("sys.stderr", Terminal())
+    args = ["learn", str(folder), "--out", str(tmp_path / "out"), "--limit-memory", "1e-12", "--limit-minutes", "1e-9"]
+    assert main(args) == code
+    said = sys.stderr.getvalue()
+    assert said.count("Go ahead?") == asked and said.count("wasn't measured") == 1
+    assert said.count("takes less than a minute") == asked - 1
+
+
+def test_a_negative_number_of_parents_is_refused(folder, capsys):
+    with pytest.raises(SystemExit):
+        main(["learn", str(folder), "--max-parents", "-1"])
+    assert "can't be negative" in capsys.readouterr().err
+
+
 @pytest.mark.parametrize(
     ("answer", "code"), [("y\n", 0), ("\n", cli.EXIT_ASK), ("no\n", cli.EXIT_ASK), ("", cli.EXIT_ASK)]
 )
 def test_at_a_terminal_it_asks(folder, tmp_path, monkeypatch, capsys, answer, code):
-    class Terminal(io.StringIO):
-        def isatty(self):
-            return True
-
     monkeypatch.setattr("sys.stdin", Terminal(answer))
     monkeypatch.setattr("sys.stderr", Terminal())
     assert main(["learn", str(folder), "--out", str(tmp_path / "out"), "--limit-minutes", "1e-9"]) == code

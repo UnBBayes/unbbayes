@@ -20,6 +20,9 @@ chosen, not measured; `--limit-minutes` and `--limit-memory` (a share, such as `
 it can't ask: it stops with exit code 5 and says which limit it is. It never changes 3 parents to 2 by itself. On a system that
 doesn't say how much memory it has, only the time is checked.
 
+**The memory is checked first.** Timing a few sets needs some of the memory that learning needs. So when the memory is over its limit, nothing is timed,
+and the message says so. At a terminal, after a *yes*, the time is measured, and it asks again if that is over its limit too.
+
 ## How it is worked out
 
 - **The sets are counted, exactly.** The learner scores every set of at most 2 or 3 parents, with every aggregator and subclass condition. How many there

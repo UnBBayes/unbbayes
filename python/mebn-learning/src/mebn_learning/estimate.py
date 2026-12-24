@@ -171,6 +171,7 @@ def estimate(
     prior: str = PRIOR_BDEU1,
     learnings: float = 1,
     seed: int = 0,
+    most_bytes: float | None = None,
 ) -> dict:
     """The sets, the seconds and the bytes of learning with at most 2 parents, 3 parents and ``max_parents``.
 
@@ -178,6 +179,9 @@ def estimate(
     a learning from part of the rows counts as that part, which can only make the estimate lower. Bytes are of one learning.
     Returns a JSON-ready dict: ``max_parents``, ``learnings``, ``parents`` (for each limit, the totals of one learning's sets,
     and the seconds and bytes) and ``columns`` (the same for each column, for one learning).
+
+    Timing holds some of the arrays that learning would. So when learning with ``max_parents`` needs more than ``most_bytes``,
+    nothing is timed, and every ``seconds`` is None: the caller can ask before the memory is used.
     """
     limits = sorted({*COMPARED, max_parents})
     allowed = None if aggregators is None else frozenset(check_aggregators(aggregators))
@@ -185,21 +189,26 @@ def estimate(
     columns = []
     found = searches(schema, order, skel, max_len, search_gates, aggregators)
     needs = {limit: memory(schema, skel, found, limit) for limit in limits}
+    timed = most_bytes is None or max(needs[max_parents], default=0) <= most_bytes
     for i, s in enumerate(found):
-        prepare, a_set = _price(s, limits, schema, g, values, allowed, prior, rng) if s.slots else (0.0, {})
         row: dict = {"column": s.column, "rows": s.rows, "links": len(s.slots), "parents": {}}
+        columns.append(row)
+        for limit in limits:
+            row["parents"][str(limit)] = {"sets": s.up_to(limit), "seconds": None, "bytes": needs[limit][i]}
+        if not timed:
+            continue
+        prepare, a_set = _price(s, limits, schema, g, values, allowed, prior, rng) if s.slots else (0.0, {})
         for limit in limits:
             seconds = prepare if limit else 0.0
             for k in range(min(limit, len(s.slots)) + 1 if s.slots else 0):
                 seconds += s.of_size(k) * a_set[min(x for x in a_set if x >= k)]
-            row["parents"][str(limit)] = {"sets": s.up_to(limit), "seconds": seconds, "bytes": needs[limit][i]}
-        columns.append(row)
+            row["parents"][str(limit)]["seconds"] = seconds
     total = {}
     for limit in map(str, limits):
         each = [c["parents"][limit] for c in columns]
         total[limit] = {
             "sets": sum(c["sets"] for c in each),
-            "seconds": learnings * sum(c["seconds"] for c in each),
+            "seconds": learnings * sum(c["seconds"] for c in each) if timed else None,
             "bytes": max((c["bytes"] for c in each), default=0),  # one column at a time
         }
     return {"max_parents": max_parents, "learnings": learnings, "parents": total, "columns": columns}
@@ -245,7 +254,8 @@ def over(
 ) -> list[str]:
     """Which limits learning with ``limit`` parents (the chosen number) would pass: ``time``, ``memory``, both or none."""
     e = est["parents"][str(est["max_parents"] if limit is None else limit)]
-    return [TIME] * (e["seconds"] > 60 * minutes) + [MEMORY] * (memory is not None and e["bytes"] > share * memory)
+    long = e["seconds"] is not None and e["seconds"] > 60 * minutes
+    return [TIME] * long + [MEMORY] * (memory is not None and e["bytes"] > share * memory)
 
 
 def time_text(seconds: float) -> str:
@@ -266,4 +276,5 @@ def memory_text(size: float) -> str:
 
 def words(e: dict) -> str:
     """One entry of ``parents`` in words."""
-    return f"{e['sets']:,} sets of parents to check, {time_text(e['seconds'])}, {memory_text(e['bytes'])} of memory"
+    how_long = "time not measured" if e["seconds"] is None else time_text(e["seconds"])
+    return f"{e['sets']:,} sets of parents to check, {how_long}, {memory_text(e['bytes'])} of memory"

@@ -146,6 +146,12 @@ def _h5(args: argparse.Namespace) -> int:
     return 0
 
 
+def _count(text: str) -> int:
+    if (n := int(text)) < 0:
+        raise argparse.ArgumentTypeError("it can't be negative")
+    return n
+
+
 def _build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="mebn-learning", description="Reference learner and generator for MEBN learning.")
     p.add_argument("--version", action="version", version=f"mebn-learning {__version__}")
@@ -290,7 +296,7 @@ def _build_parser() -> argparse.ArgumentParser:
     l = sub.add_parser("learn", help="learn a theory from a data folder; writes theory.json and report.md")
     l.add_argument("folder", type=Path)
     l.add_argument("--out", type=Path, default=None, help="output folder (default <folder>/learned)")
-    l.add_argument("--max-parents", type=int, default=2)
+    l.add_argument("--max-parents", type=_count, default=2)
     l.add_argument(
         "--estimate-only",
         action="store_true",
@@ -541,18 +547,28 @@ def _learn(args) -> int:
                 aggregators = None if args.aggregators is None else [x.strip() for x in args.aggregators.split(",")]
                 kw = {"max_parents": args.max_parents, "search_gates": not args.no_gates}
                 kw |= {"aggregators": aggregators, "prior": args.prior}
-                est = estimate.estimate(schema, order, skel, values, **kw)
                 memory = estimate.computer_memory()
+                most = None if args.go_ahead or memory is None else args.limit_memory * memory
+                est = estimate.estimate(schema, order, skel, values, **kw, most_bytes=most)
                 over = estimate.over(est, memory, args.limit_minutes, args.limit_memory)
                 detail.update({k: est[k] for k in ("max_parents", "learnings", "parents")}, over=over)
             for k, e in est["parents"].items():
-                print(f"With {k} parents: {estimate.words(e)}")
+                print(f"With {k} parents: {estimate.words(e)}", flush=True)
             if args.estimate_only:
                 progress.done()
                 return 0
-            if over and not args.go_ahead and not _asked(args, est, memory, over):
-                progress.failed(EXIT_ASK, OVER_LIMIT)
-                return EXIT_ASK
+            while over and not args.go_ahead:
+                if not _asked(args, est, memory, over):
+                    progress.failed(EXIT_ASK, OVER_LIMIT)
+                    return EXIT_ASK
+                if est["parents"][str(args.max_parents)]["seconds"] is not None:
+                    break
+                est = estimate.estimate(
+                    schema, order, skel, values, **kw
+                )  # the memory is fine: now the time can be measured
+                over = [
+                    x for x in estimate.over(est, memory, args.limit_minutes, args.limit_memory) if x == estimate.TIME
+                ]
             reason = STEP_FAILED
             with progress.step("learn") as detail:
                 left, columns = estimate.Left(est), 0
@@ -607,7 +623,8 @@ def _asked(args, est: dict, memory: int | None, over: list[str]) -> bool:
     if estimate.MEMORY in over:
         limit = estimate.memory_text(args.limit_memory * memory)
         said.append(f"needs {estimate.memory_text(e['bytes'])} of memory; the limit is {limit}")
-    print(f"Learning with {args.max_parents} parents {', and '.join(said)}.", file=sys.stderr)
+    unknown = " How long it takes wasn't measured, because that needs memory too." if e["seconds"] is None else ""
+    print(f"Learning with {args.max_parents} parents {', and '.join(said)}.{unknown}", file=sys.stderr)
     if args.progress == "none" and sys.stdin.isatty() and sys.stderr.isatty():
         print("Go ahead? [y/N] ", end="", file=sys.stderr, flush=True)
         if sys.stdin.readline().strip().lower() in ("y", "yes"):

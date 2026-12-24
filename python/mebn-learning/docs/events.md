@@ -28,7 +28,7 @@ a `detail`. In a run that was continued, a step that was already finished gives 
 | `copy` | – |
 | `sample` | `ground_nodes`, `sampled_nodes` |
 | `import` | `tables`, `rows`, `columns` |
-| `estimate` (only in `learn`) | `max_parents`, `learnings`, `over` (the limits that would be passed: `time`, `memory`) and `parents`: for `2`, `3` and the chosen number, the `sets`, `seconds` and `bytes` ([estimate.md](estimate.md)) |
+| `estimate` (only in `learn`) | `max_parents`, `learnings`, `over` (the limits that would be passed: `time`, `memory`) and `parents`: for `2`, `3` and the chosen number, the `sets`, `seconds` and `bytes`. `seconds` is `null` when the memory is over its limit, because nothing is timed then ([estimate.md](estimate.md)) |
 | `learn` | `arcs`. While the command `learn` runs: `column`, `of`, `seconds_left` |
 | `export` | – |
 | `record` | – |
