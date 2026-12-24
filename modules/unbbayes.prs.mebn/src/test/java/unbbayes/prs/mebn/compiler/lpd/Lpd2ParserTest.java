@@ -501,7 +501,7 @@ public class Lpd2ParserTest {
 	}
 
 	/** Makes random trees of the shapes that the grammar allows. */
-	private static final class Trees {
+	static final class Trees {
 		private static final String[] NAMES = { "x", "st", "count", "min", "rest", "true", "case", "1.5 L", "leak", "inf", "lpd2", "_a1" };
 		private final Random random;
 

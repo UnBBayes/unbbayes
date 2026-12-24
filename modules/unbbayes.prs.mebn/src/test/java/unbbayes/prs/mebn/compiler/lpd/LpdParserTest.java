@@ -5,6 +5,7 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import java.io.File;
+import java.lang.ref.SoftReference;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Paths;
@@ -148,8 +149,20 @@ public class LpdParserTest {
 		errors("if any st have ( A = b ) a = 1 ] else [ a = 1 ]", "1:26");
 	}
 
+	/** {@link #scripts()}, shared with {@link LpdCheckerTest}: loading the models takes most of both tests' time, and neither changes them. */
+	private static SoftReference<Collection<ResidentNode>> scripts = new SoftReference<Collection<ResidentNode>>(null);
+
 	/** @return the nodes with a script, one per different script, of every shipped example that loads (the golden tests' list) */
 	static Collection<ResidentNode> scripts() throws Exception {
+		Collection<ResidentNode> loaded = scripts.get();
+		if (loaded == null) {
+			loaded = Collections.unmodifiableCollection(loadScripts());
+			scripts = new SoftReference<Collection<ResidentNode>>(loaded);
+		}
+		return loaded;
+	}
+
+	private static Collection<ResidentNode> loadScripts() throws Exception {
 		JSONArray cases = new JSONObject(new String(Files.readAllBytes(Paths.get("src/test/resources/golden/cases.json")),
 				StandardCharsets.UTF_8)).getJSONArray("cases");
 		Set<String> models = new TreeSet<String>();
