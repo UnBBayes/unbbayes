@@ -51,3 +51,7 @@ A new model that was saved as PR-OWL 2 can be saved as a "UnBBayes File" again. 
 ==== release-notes/unbbayes.prs.mebn/3164.api.md
 New class LpdTranslation: translate(...) translates the old table scripts of a model to LPD 2, compares the tables of your questions,
 and gives the script, the reason or the warning for each node. Lpd2Translator translates a single script. Additions only.
+==== release-notes/unbbayes.prs.mebn/3792.fix.md
+When a MEBN model can't be saved because the disk is full, the message names the file and gives the system's reason. It blames another program only when the old file really can't be read or replaced.
+
+changes.xml: A MEBN save that fails on a full disk gives the system's reason, not another program.

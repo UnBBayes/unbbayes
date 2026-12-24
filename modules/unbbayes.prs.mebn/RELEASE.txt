@@ -19,6 +19,7 @@ Number	Request ID	Summary
 4	3628		MEBN queries with findings answer a little sooner: the exact check of each answer takes about 40% less time. The answers stay the same.
 5	3513		Deleting one of two input nodes that say the same, or only its arc, takes that one. Before, the other node was taken out of the MFrag, the deleted one stayed, and the resident node lost both as parents. A copy pasted into the same MFrag makes such a pair.
 6	2217		A new model that was saved as PR-OWL 2 can be saved as a "UnBBayes File" again. Before, that save stopped with an error.
+7	3792		When a MEBN model can't be saved because the disk is full, the message names the file and gives the system's reason. It blames another program only when the old file really can't be read or replaced.
 
 API CHANGES (source and binary)
 Number	Request ID	Summary

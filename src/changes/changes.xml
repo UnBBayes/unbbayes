@@ -138,6 +138,9 @@
 			<action dev="Rommel Carvalho" type="fix" issue="2217">
 				Plug-in MEBN 1.25.0: A new model that was saved as PR-OWL 2 can be saved as a "UnBBayes File" again. Before, that save stopped with an error. (2217)
 			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3792">
+				Plug-in MEBN 1.25.0: A MEBN save that fails on a full disk gives the system's reason, not another program. (3792)
+			</action>
 		</release>
 		<release version="4.52.0" date="unreleased" description="Changes after 4.51.1. Issues refer to https://github.com/UnBBayes/unbbayes/issues">
 			<action dev="Rommel Carvalho" type="fix" issue="3354">

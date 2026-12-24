@@ -50,6 +50,8 @@ public class IoMebnResources extends ListResourceBundle {
 		{"BuiltInDontImplemented", "UnBBayes cannot handle such Built-In node."},	
 		{"DeletedNodeInFormula", "The model was not saved, because a formula names something that was deleted. MFrag: {0}. Context node: {1}. Deleted: {2}. Change the formula or delete the context node, and save again. The files saved before are as they were."},
 		{"ConditionNotWritten", "The model was not saved, because a part of a condition cannot be written to the file. MFrag: {0}. Context node: {1}. Part: {2}. Change the condition or delete the context node, and save again. The files saved before are as they were."},
+		{"FileNotWritten", "The model was not saved: {0} could not be written. The system says: {1}. Fix this and save again, or save somewhere else. The old files are as they were."},
+		{"FileNotWrittenNoReason", "The model was not saved: {0} could not be written. Free some space or check the drive, and save again, or save somewhere else. The old files are as they were."},
 		{"FileNotReplaced", "The model was not saved: {0} is in use by another program or cannot be replaced. Close it there and save again. The old files are as they were."},
 		{"OldFilesKept", "The model was not saved, and these old files could not be put back in their place: {0}. They are safe in the folder {1}. Copy them from there."},
 		{"NoOVariableContextIdentifier", "No Ordinary Variable scope identifier was found in its name"}	
