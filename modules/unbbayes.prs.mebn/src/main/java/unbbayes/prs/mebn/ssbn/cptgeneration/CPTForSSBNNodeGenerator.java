@@ -879,6 +879,9 @@ public class CPTForSSBNNodeGenerator {
 	 * later queries use too (#2960).
 	 */
 	private void generateCPTUnlessCancelled(SSBNNode node) throws MEBNException, SSBNNodeGeneralException {
+		if (node.isInCountingChain()) {
+			return; // its chain gave the table (#2593), and the compiler would look for the parents of the model in it
+		}
 		if (cancelled == null) {
 			generateCPT(node);
 			return;
