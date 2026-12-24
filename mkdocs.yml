@@ -354,6 +354,7 @@ nav:
       - MEBN on Java 21 and 25: design/mebn-java-21-25.md
       - Interval answers: design/interval-answers.md
       - LPD 2 and numeric nodes: design/lpd2.md
+      - Numeric nodes in the window: design/numeric-nodes.md
   - Research Corner:
       - research/index.md
       - Design deep dives:
