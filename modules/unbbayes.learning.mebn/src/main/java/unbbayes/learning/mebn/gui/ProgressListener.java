@@ -9,7 +9,7 @@ public interface ProgressListener {
 	 * A step of the program started, went on or ended.
 	 *
 	 * @param name the step's name in events.md
-	 * @param state {@link ProgressEvent#RUNNING} or {@link ProgressEvent#DONE}
+	 * @param state {@link ProgressEvent#RUNNING}, {@link ProgressEvent#DONE} or {@link ProgressEvent#KEPT}
 	 * @param seconds how long it took, or -1
 	 * @param detail what the step says about itself, never null
 	 */

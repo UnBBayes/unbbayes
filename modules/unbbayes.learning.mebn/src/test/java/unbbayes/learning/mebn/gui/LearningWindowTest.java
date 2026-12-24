@@ -125,6 +125,21 @@ public class LearningWindowTest {
 		assertEquals("Stopped at: Learn", new RunWords(words, Locale.US).result(m));
 	}
 
+	/** A run that went on in the folder of a cancelled one (#3153): the old end doesn't count, and a kept step is done. */
+	@Test
+	public void aContinuedRunEndsAsItsLastLineSays() {
+		List<ProgressEvent> events = new ArrayList<ProgressEvent>(Arrays.asList(event("\"event\": \"step\", \"step\": \"learn\", \"state\": \"running\""),
+				event("\"event\": \"run\", \"state\": \"cancelled\", \"step\": \"learn\""), event("\"event\": \"run\", \"state\": \"continued\""),
+				event("\"event\": \"step\", \"step\": \"import\", \"state\": \"kept\""), event("\"event\": \"step\", \"step\": \"learn\", \"state\": \"running\"")));
+		RunModel m = new RunModel(CHECK, "Vehicle");
+		m.replay(events);
+		assertEquals("killed", "DFLLL", states(m));
+		assertEquals(StepState.DONE, m.programStep("import").getState());
+		events.add(event("\"event\": \"run\", \"state\": \"done\""));
+		m.replay(events);
+		assertEquals("DDAAA", states(m));
+	}
+
 	@Test
 	public void onlyEventsOfVersionOneAreEvents() {
 		for (String line : new String[] { "", "Learning...", "{\"v\": 2, \"event\": \"run\", \"state\": \"done\"}", "{\"v\": 1, \"event\": \"step\", \"state\": \"done\"}",

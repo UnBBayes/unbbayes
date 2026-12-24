@@ -146,7 +146,8 @@ public final class RunModel implements ProgressListener {
 
 	@Override
 	public void step(String name, String state, double seconds, JSONObject detail) {
-		program.put(name, new ProgramStep(ProgressEvent.DONE.equals(state) ? StepState.DONE : StepState.RUNNING, seconds, detail));
+		boolean done = ProgressEvent.DONE.equals(state) || ProgressEvent.KEPT.equals(state);
+		program.put(name, new ProgramStep(done ? StepState.DONE : StepState.RUNNING, seconds, detail));
 		changed();
 	}
 
@@ -163,14 +164,15 @@ public final class RunModel implements ProgressListener {
 		ended(state, outcome.getStoppedIn(), outcome.getReason());
 	}
 
-	/** Fills the model from the events a run left in its folder. A run with no last event was killed: it failed. */
+	/**
+	 * Fills the model from the events a run left in its folder. How it ended is the last line's to say: a run that doesn't end with that was
+	 * killed, so it failed. An end before other events is that of the run this one went on from (#3153).
+	 */
 	void replay(List<ProgressEvent> events) {
 		starting();
-		ProgressEvent last = null;
+		ProgressEvent last = events.isEmpty() || !events.get(events.size() - 1).isEnd() ? null : events.get(events.size() - 1);
 		for (ProgressEvent e : events) {
-			if (e.isRun()) {
-				last = e;
-			} else {
+			if (!e.isRun()) {
 				step(e.getStep(), e.getState(), e.getSeconds(), e.getDetail());
 			}
 		}

@@ -12,6 +12,9 @@ public final class ProgressEvent {
 	/** The states of a step and of a run. */
 	public static final String RUNNING = "running", DONE = "done", FAILED = "failed", CANCELLED = "cancelled";
 
+	/** The state of a step that a continued run took over from the run before it (#3153). */
+	public static final String KEPT = "kept";
+
 	private final boolean run;
 	private final String step;
 	private final String state;
@@ -55,7 +58,12 @@ public final class ProgressEvent {
 		return step;
 	}
 
-	/** @return {@link #RUNNING}, {@link #DONE}, {@link #FAILED} or {@link #CANCELLED} */
+	/** @return whether this event says how the run ended: {@link #DONE}, {@link #FAILED} or {@link #CANCELLED} */
+	public boolean isEnd() {
+		return run && (DONE.equals(state) || FAILED.equals(state) || CANCELLED.equals(state));
+	}
+
+	/** @return {@link #RUNNING}, {@link #DONE}, {@link #KEPT}, {@link #FAILED} or {@link #CANCELLED} */
 	public String getState() {
 		return state;
 	}

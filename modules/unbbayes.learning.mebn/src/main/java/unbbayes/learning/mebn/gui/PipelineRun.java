@@ -145,10 +145,11 @@ public class PipelineRun {
 			public void line(final String line) {
 				final ProgressEvent event = ProgressEvent.parse(line);
 				if (event != null) {
-					last[event.isRun() ? 0 : 1] = event;
 					if (event.isRun()) {
+						last[0] = event.isEnd() ? event : last[0];
 						return; // finished() tells it, when the program has really ended
 					}
+					last[1] = event;
 				}
 				SwingUtilities.invokeLater(new Runnable() {
 					public void run() {
@@ -191,10 +192,10 @@ public class PipelineRun {
 		Path events = new RunFolder(outDir).events().toPath();
 		if (Files.isRegularFile(events)) {
 			try {
-				for (ProgressEvent event : new RunFolder(outDir).readEvents()) {
-					if (event.isRun()) {
-						return event;
-					}
+				List<ProgressEvent> written = new RunFolder(outDir).readEvents();
+				ProgressEvent end = written.isEmpty() ? null : written.get(written.size() - 1); // an earlier end is another run's
+				if (end != null && end.isEnd()) {
+					return end;
 				}
 				// on a line of its own: the program may have been ended in the middle of one
 				Files.write(events, ("\n" + json + "\n").getBytes(StandardCharsets.UTF_8), StandardOpenOption.APPEND);
