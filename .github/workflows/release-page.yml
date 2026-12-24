@@ -1,0 +1,35 @@
+# Compares a release's page with the ZIPs attached to it (#2943): every core and plug-in ZIP that the page names can be
+# downloaded there, and no file was published before under the same name with other contents.
+#
+# It runs when a release is published and when its page is edited. GitHub starts nothing for a draft, so before publishing
+# run the script by hand (tools/release/announce/README.md). A release event takes this file and the script from the
+# release's tag: tags older than this file run nothing. For those, start it by hand with the tag as input.
+# It only reads. Releases without such ZIPs (web, MCP, docs) pass at once.
+name: Release page
+
+on:
+  release:
+    types: [published, edited]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Tag of the release to check, for example v4.52.0'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  release-page:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: The page names only ZIPs that people can find
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name || inputs.tag }}
+        run: python3 tools/release/announce/check_release_page.py --tag "$TAG" --repo "$GITHUB_REPOSITORY"
