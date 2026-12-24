@@ -562,8 +562,7 @@ public class Compiler implements ICompiler {
 			this.index = found.getErrors().get(0).getStart() + 1;
 			String message = found.getErrors().get(0).getMessage();
 			// in a question, the user doesn't know which table it is
-			throw new ScriptException(this.ssbnnode == null ? message
-					: MessageFormat.format(getResource().getString("TableHas"), getNode().getName(), message));
+			throw new ScriptException(this.ssbnnode == null ? message : LpdDiagnostic.inTable(getNode().getName(), message));
 		}
 		this.lpd2 = found;
 		this.index = this.script.length();

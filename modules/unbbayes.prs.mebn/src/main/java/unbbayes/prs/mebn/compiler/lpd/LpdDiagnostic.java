@@ -2,6 +2,7 @@ package unbbayes.prs.mebn.compiler.lpd;
 
 import java.text.MessageFormat;
 import java.util.ResourceBundle;
+import java.util.Locale;
 
 /** One error or warning in an LPD script: where it is, a code that does not change with the language, and a message for the author (#2602). */
 public final class LpdDiagnostic {
@@ -167,6 +168,15 @@ public final class LpdDiagnostic {
 	/** @return for {@link Code#EXPECTED}, whether the place is in the condition of an {@code if}; else false */
 	public boolean isInCondition() {
 		return inCondition;
+	}
+
+	/**
+	 * @param table   the node whose table it is
+	 * @param message a message that starts with its place, as {@link #getMessage()} does
+	 * @return the message for somebody who doesn't have the script open
+	 */
+	public static String inTable(String table, String message) {
+		return MessageFormat.format(text("TableHas"), table, message.substring(0, 1).toLowerCase(Locale.ROOT) + message.substring(1));
 	}
 
 	/** @return {@link #getMessage()} */

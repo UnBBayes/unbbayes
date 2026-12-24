@@ -274,13 +274,13 @@ public class Lpd2CompilerTest {
 			double low = .3 * count(states, "A(ST1)", "A(ST2)");
 			return new double[] { low, (1 - low) / 2, (1 - low) / 2 };
 		}, "A(ST1)", "A(ST2)");
-		assertEquals("Table of 'Danger(ST0)': Line 2, column 8: 1.2 is not a probability. It must be from 0 to 1.",
+		assertEquals("Table of 'Danger(ST0)', line 2, column 8: 1.2 is not a probability. It must be from 0 to 1.",
 				stops("{ Low: .6 * count { st : A(st) }, rest }", "A(ST1)", "A(ST2)"));
 		assertTrue(stops("{ Low: count { st : A(st) } / 2, Medium: .5 }", "A(ST1)").contains("the numbers add up to 0.5, not to 1"));
 		assertTrue(stops("{ Low: .8, Medium: .2 + .5 * count { st : A(st) } }", "A(ST1)").contains("the numbers add up to 1.5, not to 1"));
 		assertTrue(stops("normalize { Low: count { st : A(st) } }", "A(ST1)").contains("every number of this row is 0"));
 		assertTrue(stops("normalize { Low: 1 - 2 * count { st : A(st) }, High: 3 }", "A(ST1)").contains("-1 is negative"));
-		assertTrue(stops("{ Low: 1 / count { st : A(st) }, rest }", "A(ST1)").contains("'1 / count { st : A(st) }' has no value here"));
+		assertTrue(stops("{ Low: 1 / count { st : A(st) }, rest }", "A(ST1)").contains("'1 / count { st : A(st) }' can't be calculated with the values it has here"));
 	}
 
 	// ---- sets
@@ -321,12 +321,23 @@ public class Lpd2CompilerTest {
 	public void anInstanceWithoutOneOfTheParentsIsLeftOut() throws Exception {
 		String[] parents = { "A(ST1)", "A(ST2)", "A(ST3)", "B(ST1)" };
 		holds("all { st : A(st) and B(st) }", x -> yes(x, "A(ST1)", "B(ST1)"), parents);
-		warned("Table of 'Danger(ST0)', line 2: 'all { st : A(st) and B(st) }' leaves out ST2, ST3, because 'B(st)' is not in the network.");
+		warned("Table of 'Danger(ST0)', line 2: 'all { st : A(st) and B(st) }' leaves out ST2 and ST3, because 'B(st)' is not in the network for them.");
 		holds("any { st : A(st) or not B(st) }", x -> yes(x, "A(ST1)") || !yes(x, "B(ST1)"), parents);
 		holds("any { st : A(st) }", x -> count(x, "A(ST1)", "A(ST2)", "A(ST3)") > 0, parents);
 		warned();
 		holds("any { st : A(st) and Alert(s) }", x -> false, "A(ST1)");
-		warned("Table of 'Danger(ST0)', line 2: 'any { st : A(st) and Alert(s) }' leaves out ST1, because 'Alert(s)' is not in the network.");
+		warned("Table of 'Danger(ST0)', line 2: 'any { st : A(st) and Alert(s) }' leaves out ST1, because 'Alert(s)' is not in the network for them.");
+	}
+
+	@Test
+	public void manyInstancesLeftOut() throws Exception {
+		String[] parents = new String[9];
+		for (int i = 0; i < 8; i++) {
+			parents[i] = "A(X" + i + ")";
+		}
+		parents[8] = "B(X0)";
+		never("any { st : A(st) and B(st) and false }", parents);
+		assertTrue(warnings.get(0), warnings.get(0).contains("leaves out X1, X2, X3, X4, X5 and 2 more, because 'B(st)' is not in the network for them."));
 	}
 
 	@Test
@@ -360,7 +371,7 @@ public class Lpd2CompilerTest {
 		holds("any { st, st2 : Near(st, st2) and A(st) and A(st2) }",
 				x -> yes(x, "A(ST1)", "A(ST2)") && count(x, "Near(ST1,ST2)", "Near(ST2,ST1)") > 0, parents);
 		warned("Table of 'Danger(ST0)', line 2: 'any { st, st2 : Near(st, st2) and A(st) and A(st2) }' leaves out (ST2, ST3), because 'A(st2)' is"
-				+ " not in the network.");
+				+ " not in the network for them.");
 		holds("count { st : any { st2 : Near(st, st2) } and A(st) } = 2",
 				x -> yes(x, "A(ST1)", "A(ST2)", "Near(ST1,ST2)") && count(x, "Near(ST2,ST1)", "Near(ST2,ST3)") > 0, parents);
 		holds("any { st, st2 where st != st2 : A(st) and A(st2) }", x -> yes(x, "A(ST1)", "A(ST2)"), parents);
@@ -400,7 +411,7 @@ public class Lpd2CompilerTest {
 			never(condition, parents);
 			assertEquals(1, warnings.size());
 		}
-		warned("Table of 'Danger(ST0)', line 2: 'Alert(s)' is not in the network, so this condition doesn't hold.");
+		warned("Table of 'Danger(ST0)', line 2: 'Alert(s)' is not in the network, so the whole condition doesn't hold.");
 		check("case { Alert(s) -> Low; any { st : A(st) } -> Medium; else -> High }", x -> yes(x, "A(ST1)") ? MEDIUM : HIGH, parents);
 	}
 
@@ -439,7 +450,7 @@ public class Lpd2CompilerTest {
 						+ " of the type 'Place'. Correct the name, add the entity, or load the knowledge base that has it.", e.getMessage());
 			}
 		}
-		assertEquals("Table of 'Danger': Line 2, column 22: 'ST1' is not an entity of the type 'Place'. It is an entity of the type 'Ship'.",
+		assertEquals("Table of 'Danger', line 2, column 22: 'ST1' is not an entity of the type 'Place'. It is an entity of the type 'Ship'.",
 				stops("case { Location(s) = ST1 -> Low; else -> High }", "Location(ST0)"));
 		assertTrue(stops("case { Location(s) = Alert -> Low; else -> High }", "Location(ST0)").contains("'Alert' needs"));
 		assertTrue(stops("case { Location(s) = Next -> Low; else -> High }", "Location(ST0)").endsWith("It is a node."));
@@ -457,7 +468,7 @@ public class Lpd2CompilerTest {
 				+ " a question needs this table, the question goes on, and 'Location(s)' is never 'l2'.", found.getWarnings().get(0).getMessage());
 		assertEquals("L2", found.getWarnings().get(0).getFix());
 		assertEquals("Line 1, column 8: the model has no entity 'L9' of the type 'Place' at the moment. If 'L9' is still missing when a question needs"
-				+ " this table, the question stops with an error, because this row gives it a probability.",
+				+ " this table, the question stops with an error, because this line gives it a probability.",
 				Lpd2Compiler.check("lpd2 { L9: 1 }", mebn.getDomainResidentNode("Next")).getWarnings().get(0).getMessage());
 	}
 
@@ -508,7 +519,7 @@ public class Lpd2CompilerTest {
 		bodies.put("mean", "{ Low: mean { st where A(st) : .5 }, rest }");
 		bodies.put("noisy_max", "noisy_max { leak: { Low: 1 }, Alert(s) -> { High: 1 } }");
 		for (Map.Entry<String, String> each : bodies.entrySet()) {
-			assertTrue(stops(each.getValue(), "A(ST1)").endsWith(": this version can't compile '" + each.getKey() + "' yet."));
+			assertTrue(stops(each.getValue(), "A(ST1)").endsWith(": '" + each.getKey() + "' doesn't work in this version yet."));
 			Lpd2Checker.Result found = Lpd2Compiler.check("lpd2 " + each.getValue(), mebn.getDomainResidentNode("Danger"));
 			assertNull(found.getScript());
 			LpdDiagnostic error = found.getErrors().get(0);
@@ -520,7 +531,7 @@ public class Lpd2CompilerTest {
 			fill(ground(new ProbabilisticNetwork("test"), "Alert(ST0)"));
 			fail("noisy_or isn't built");
 		} catch (MEBNException e) {
-			assertEquals("Table of 'Alert': Line 1, column 6: this version can't compile 'noisy_or' yet.", e.getMessage());
+			assertEquals("Table of 'Alert', line 1, column 6: 'noisy_or' doesn't work in this version yet.", e.getMessage());
 		}
 		ResidentNode alert = mebn.getDomainResidentNode("Alert");
 		alert.setToLimitQuantityOfParentsInstances(true);
@@ -636,7 +647,7 @@ public class Lpd2CompilerTest {
 			ask("ZoneMD", "lpd2 { Low: .2 * count { st : CloakMode(st) } }", null, question);
 			fail("the numbers don't add up to 1");
 		} catch (HeadlessMebnException e) {
-			assertTrue(e.getMessage(), e.getMessage().startsWith("The SSBN could not be built: Table of 'ZoneMD(Z0, T0)': Line 1, column 6: the numbers add up to"));
+			assertTrue(e.getMessage(), e.getMessage().startsWith("The SSBN could not be built: Table of 'ZoneMD(Z0, T0)', line 1, column 6: the numbers add up to"));
 		}
 	}
 }

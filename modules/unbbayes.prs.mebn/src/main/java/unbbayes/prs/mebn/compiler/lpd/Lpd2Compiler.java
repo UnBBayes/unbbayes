@@ -145,6 +145,9 @@ public final class Lpd2Compiler {
 	/** how many columns are filled before the stop signal is asked again */
 	private static final int COLUMNS_BETWEEN_CHECKS = 1024;
 
+	/** how many names a message lists at most */
+	private static final int LISTED = 6;
+
 	private final String source;
 	private final Lpd2Checker.Result script;
 	private final Lpd2Model model;
@@ -326,7 +329,7 @@ public final class Lpd2Compiler {
 
 	/** @return the error that a number of the script gives in this network */
 	private Stop wrong(Node at, String key, String... arguments) {
-		return new Stop(message("TableHas", label(), LpdDiagnostic.at(source, Code.OUT_OF_RANGE, at.start, at.end, key, arguments).getMessage()));
+		return new Stop(LpdDiagnostic.inTable(label(), LpdDiagnostic.at(source, Code.OUT_OF_RANGE, at.start, at.end, key, arguments).getMessage()));
 	}
 
 	// ---- the table
@@ -932,6 +935,16 @@ public final class Lpd2Compiler {
 		return true;
 	}
 
+	/** @return all names, or the first ones and how many more there are */
+	private static String listed(Collection<String> names) {
+		List<String> all = new ArrayList<String>(names);
+		int last = all.size() - 1;
+		if (all.size() > LISTED) {
+			return message("NamesAndMore", String.join(", ", all.subList(0, LISTED - 1)), String.valueOf(all.size() - LISTED + 1));
+		}
+		return last == 0 ? all.get(0) : message("NamesAnd", String.join(", ", all.subList(0, last)), all.get(last));
+	}
+
 	/** Warns of the instances that have one of the parents that the set names, but not all. */
 	private void leftOut(Node at, List<Application> named, Scope outer, Map<String, Variable> variables,
 			Set<Map<String, String>> members) {
@@ -954,7 +967,7 @@ public final class Lpd2Compiler {
 			}
 		}
 		for (Map.Entry<String, Set<String>> each : out.entrySet()) {
-			warnings.add(message("LeftOut", label(), line(at), text(at), Lpd2Checker.listed(each.getValue()), each.getKey()));
+			warnings.add(message("LeftOut", label(), line(at), text(at), listed(each.getValue()), each.getKey()));
 		}
 	}
 }
