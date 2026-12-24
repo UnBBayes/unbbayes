@@ -1,6 +1,6 @@
 # MEBN Learning 0.3.0: learn from your own data
 
-**Status:** Approved (#2850), direction approved by Rommel — **Issues:** #2852 (own data), #2578 (tracking) — **Updated:** 2026-12-23
+**Status:** Approved (#2850), direction approved by Rommel — **Issues:** #2852 (own data), #2578 (tracking) — **Updated:** 2026-12-24
 
 **Context.** MEBN Learning learns a *multi-entity Bayesian network* (MEBN) theory, an **MTheory**, from tables that
 point at each other. Version 0.2.0 can do it only as a test: it draws data from an MTheory you already have, learns a
@@ -101,8 +101,8 @@ shows its links and first rows.
   and marks each as *proposed*, and **Edit keys…** opens before the user can continue. UnBBayes writes the answers to the run
   folder, never into the user's.
 - **A key can have several columns.** **Edit keys…** opens the page below.
-- **A relation with too many rows for one parent** gets a note: *The learner may still find an arc across that link. Above about 12 rows, Ask may not be able to answer questions that
-  use it.* The learner doesn't look at the number of rows, so such an arc is learned, scored and shown in Review like any other. The limit is in the table that UnBBayes builds, and it depends
+- **A relation with too many rows for one parent** gets a note: *The learner may still find an arc across that link. Ask may not be able to use it for a row with more than about 12 linked rows whose values aren't known.*
+  Most linked rows with a known value don't count, once [#3230](https://github.com/UnBBayes/unbbayes/issues/3230) is in. If 0.3.0 ships without it, the last sentence is *Above about 12 rows, Ask may not be able to answer questions that use it.* The learner doesn't look at the number of rows, so such an arc is learned, scored and shown in Review like any other. The limit is in the table that UnBBayes builds, and it depends
   on the states of the column at the far end: about 18 rows with two states, and about 12 with three. The note gives the limit for the tables at hand. The way to lift it later is `export --any-as chain`,
   which writes an `ANY` over many rows without the big table ([measured up to 500 rows](https://github.com/UnBBayes/unbbayes/blob/main/python/mebn-learning/docs/scaling-related-instances.md), with one feature).
 
@@ -113,6 +113,16 @@ Under such a link stands a note ([#3313](https://github.com/UnBBayes/unbbayes/is
 
 ![Edit keys: two columns that name a row together](../assets/design/mebn-learning-0.3/light/17-keys.png#only-light)
 ![Edit keys: two columns that name a row together](../assets/design/mebn-learning-0.3/dark/17-keys.png#only-dark)
+
+**Add a link…** opens the steps in the same page, under the key:
+
+![Add a link: two columns of Alarm find one row of Reading](../assets/design/mebn-learning-0.3/light/24-add-link.png#only-light)
+![Add a link: two columns of Alarm find one row of Reading](../assets/design/mebn-learning-0.3/dark/24-add-link.png#only-dark)
+
+1. **Which table?** *Each row of Alarm finds one row of …*
+2. **One line for each part of that table's key,** with a column of this table to choose. UnBBayes picks the column with the same name, if there is one, and says how many of its values it finds.
+3. **How many rows match** stands below, at once. With none, **Add this link** is off, and the text says *No row matches. Is it the right column?*
+4. **Add this link** puts it in the list of links, and **Remove** beside a link takes it out again. The note about columns that aren't learned stands in the form, before the user decides.
 
 **When something doesn't fit,** the list gives way to one card for each problem, with the usual choice already picked:
 
@@ -299,16 +309,45 @@ from, or the word *verdict*. Without an original, none of them can be known.
 - **When two arcs carry the same information,** each can look useless alone. If the column is *Better* and none of its arcs gets a ✓, the panel says *These arcs say the
   same thing: together they help, and either one may be enough.*
 - **Selecting an arc** shows both facts in words, how many of the 20 random halves found it, the table behind it with its number of cases, and any equal paths.
+- **An arc over many rows** and **an arc into a column with several parents** have their own panel, [below](#an-arc-over-many-rows).
 - **Two paths that fit equally well.** When two paths give the same value in every row, the learner splits the support
   between them (0.50 each). The page adds them up, says that the data can't choose, and lets the user pick.
 - **Remove this arc** learns that column again without it, tests again, and adds a line to *Changes* in the run. To add an
   arc, or edit a table by hand, the user opens the model in the MEBN editor.
-- **Save as…** writes a `.ubf`. **Open in the MEBN editor** opens it in the editor of the installed MEBN version.
+- **Save as…** writes a `.ubf`. **Open in the MEBN editor** opens it in the editor of the installed MEBN version. The file has the arcs and the probabilities. The support, the ✓ and ? and the cases aren't in it: they stay in the run folder, and *Recent* opens them again. A line under
+  the file dialog says so: *Support and cases stay with this run.*
 
 On the small tables, *ObjectType → MTI* has support 0.97, and only 8 of 20 random halves found it. With 10 regions, no arc can get a ✓:
 
 ![Review, when support is high but the arc did not hold up](../assets/design/mebn-learning-0.3/light/11-review-weak.png#only-light)
 ![Review, when support is high but the arc did not hold up](../assets/design/mebn-learning-0.3/dark/11-review-weak.png#only-dark)
+
+#### An arc over many rows
+
+A machine has many readings. So an arc from a reading's column to the machine's can't say *the* temperature. It asks whether **at least one** linked row has a value:
+
+![Review: Stopped depends on whether at least one Reading has a Temperature over 71.6](../assets/design/mebn-learning-0.3/light/22-many-rows.png#only-light)
+![Review: Stopped depends on whether at least one Reading has a Temperature over 71.6](../assets/design/mebn-learning-0.3/dark/22-many-rows.png#only-dark)
+
+- **The arc has the sign ≥1** beside its support, and the legend explains it.
+- **The panel says it in a sentence,** in this form: *Whether **at least one** Reading linked to this Machine has a Temperature **over 71.6**.* The names are the user's own tables and columns. When the link goes through another table, the sentence adds *through Order*. When a row depends on the other rows of its own table, the row itself doesn't count, and the sentence says so: *Whether **at least one other** Reading of the same Machine has…*
+- **The table has two rows,** *at least one* and *none*. A line says that a machine with no readings counts as *none*.
+- **The same column through two links** can be in the model twice, such as an object's own region and the region it was reported in. There is still one arc in the picture. The panel has one sentence, support and mark for each link, and **Remove** is beside each. The arc shows the lower support, and **?** if either of them has it. Through one link the learner takes at most one value of a column.
+- **As the parent chosen in a list,** where a node has two parents, it reads *When a Temperature over 71.6 is in: at least one* or *none*.
+- **The list form** reads *Temperature to Stopped, whether at least one Reading is over 71.6, support 1.00, helps on hidden rows*.
+- **Room for 0.4.0:** the same sentence takes *how many* and *most*. The signs are **#** and **most**, and the table's rows are *0, 1, 2 or more* or the values.
+
+#### The table when a column has several parents
+
+*Temperature* depends on *Load* and *Type*, so its table has 9 rows. With three parents of three states it has 27. The panel stays small:
+
+![Review: Temperature for each Load, when Type is Press](../assets/design/mebn-learning-0.3/light/23-two-parents.png#only-light)
+![Review: Temperature for each Load, when Type is Press](../assets/design/mebn-learning-0.3/dark/23-two-parents.png#only-dark)
+
+- **It shows the rows of the selected arc,** with one list for each other parent: *When Type is Press*. It starts at the choice with the most cases.
+- **All 9 rows…** opens the whole table in a window, with a column for each parent and the number of cases. It can be sorted, copied and searched.
+- **Few cases:** if any row of the whole table has under 20 cases, a line says how many: *⚠ 4 of 27 rows have under 20 cases.*
+- **Groups of numbers** are short in the header: *≤62.33*, *≤71.6*, *>71.6*. The tooltip and the screen reader have the long form, *62.33 to 71.6*.
 
 ### 6. Ask
 
@@ -320,9 +359,14 @@ On the small tables, *ObjectType → MTI* has support 0.97, and only 8 of 20 ran
 - **The question carries the links of that row,** and only the rows near it: those that the learned arcs connect to the asked row, directly or
   through other rows. No other row can change the answer. Without this rule, the question can't be answered at all on tables of this
   size (see [the pipeline](#what-the-pipeline-must-do), change 6).
-- **If a limit cuts that set further,** the status line says *Approximate: leaves out 12 linked rows, because the question got too large.* It takes the place of *Calculated exactly…*,
-  and an approximate answer is never used for a quality number. Only rows that no remaining row depends on can be left out: that loses information, but says nothing false. Leaving out a flight
+- **If a limit cuts that set further,** the status line says *Leaves out 12 linked rows, because the question got too large. The answer can differ.* It takes the place of *Calculated exactly…*,
+  and such an answer is never used for a quality number. Only rows that no remaining row depends on can be left out: that loses information, but says nothing false. Leaving out a flight
   that another row reads could turn *some flight is late* into *none is*. If the question is still too large, there is no answer, and the page gives the reason.
+- **Naming the row** ([#3239](https://github.com/UnBBayes/unbbayes/issues/3239)). There is one field for each column of the key, with its name. Typing a part of a key lists the rows that match, 50 at most, with *50 of 2,210 rows. Type more to find yours.*
+  When one field is filled, the others list only the values that go with it. The numbers of rows in the tables are never shown.
+    - **No such row:** *No row of Reading has Machine m3 and Day d9.*
+    - **Left out in Data:** *This row was left out in Data, because its Machine is empty. So the model can't answer about it.* with **Back to Data**.
+- **Most linked rows with a known value don't count,** once [#3230](https://github.com/UnBBayes/unbbayes/issues/3230) is in. A known row stays in the question when its value is the one the arc asks about, or when something else in the answer needs it. In the picture, without *Type* the answer needs all four readings of *m3*, because their temperatures now say something about the type. So a machine with many readings can still be too large.
 - When the tables already hold the value being asked for, the page says so and leaves it out.
 - **Before any of them** shows what the evidence changed.
 - **How far to trust it** stays beside every answer: the column's label and gain from Quality, whether the row was used for learning (then the answer *isn't a
@@ -330,6 +374,13 @@ On the small tables, *ObjectType → MTI* has support 0.97, and only 8 of 20 ran
 - **A merged value says so, and names what it is merged with.** In **What is known**, *SFO* shows as *SFO, learned as “other”*, and the line under the answer says *SFO counts
   as “other” here, together with DEN, JFK and SEA.* When the asked column has merged values, the answer has one line for them, *other*, never one for *SFO* alone, and under it *“other” is
   DEN, JFK, SEA and SFO.* Above six names, it gives the five most frequent and *and 12 more*, with all of them in the tooltip.
+- **A number shows its group too:** *66.7 · 62.33 to 71.6*, because the model learned only the groups. The answer names groups, never one number, and says so. For a *what if*, the user types another number or picks a group; the number's group then shows beside it.
+
+![Ask: a row with a key of two columns, and numbers](../assets/design/mebn-learning-0.3/light/25-ask-number.png#only-light)
+![Ask: a row with a key of two columns, and numbers](../assets/design/mebn-learning-0.3/dark/25-ask-number.png#only-dark)
+
+- **≈ isn't used in 0.3.0.** A group is a state like any other, so the calculation is exact. In 0.5.0 a number becomes a numeric node, and an answer about it can be *≈ Close, not exact*, as in [Core](https://github.com/UnBBayes/unbbayes/pull/3386). That is about steps. *Leaves out 12 linked rows* is about rows. The two sentences
+  are different on purpose, and both can be true at once.
 - **Calculated exactly from the learned model** is the status line. It doesn't say *exact answer*: the calculation is exact, and the model may still be wrong.
   It shows only for an answer that left out no linked row and passed the check in logarithms (change 6). When that check can't run, there is no answer, and the page gives the reason.
 - If the asked column is *Not clear*, *Worse* or *No better* in Quality, that card is in the warning colour and moves above the answer.
@@ -378,7 +429,7 @@ HTML or Markdown.
 | Learn | – | `06` | `07`. Cancelled: *You stopped this run.* and **Run again** | – |
 | Quality | Fewer than 20 rows in the main table: *Too few rows to test. The model below is untested.* Fewer than 30 days or groups in the test: every label is *Not clear* (`09`). Fewer than 10: also no range | Changing the picked column: the card keeps its last answer | No column better is a result: `19` | – |
 | Review | No arcs: *It found no arcs. Every column stands alone.* | Learning one column again: its node pulses once and the status bar says so | – | **Remove this arc** while it works |
-| Ask | No row chosen: the answer side says *Choose a row to see an answer* | *Working it out… 2 s* and **Cancel** | Too large to answer exactly: *This row is linked to too many others for an exact answer*, naming the link. Not checked: *This answer couldn't be checked, so it isn't shown*, with the reason | **Ask** without a row |
+| Ask | No row chosen: the answer side says *Choose a row to see an answer*. No such row, or one left out in Data: the message under the fields | *Working it out… 2 s* and **Cancel** | Too large to answer exactly: *This row is linked to too many others for an exact answer*, naming the link. Not checked: *This answer couldn't be checked, so it isn't shown*, with the reason | **Ask** without a row |
 
 ## What ships when
 
@@ -392,6 +443,28 @@ HTML or Markdown.
 | **Ask** | Its own small form, one row at a time | The MEBN 2.0 panel *Ask a question*; many rows at once |
 | **Learner** | Two parents, or three if the user chooses; paths of two steps; up to three groups for a number | Paths of three steps, and three parents from the start if they hold up (#2585); previous time step (#2584) |
 | **Layout** | A, steps | B, one window, if people ask for it |
+
+## Where the planned functions go
+
+Checked by the Learning team's reviewer on 24 December 2026, who didn't draw this page, against every open issue and the releases up to 0.10.0. The six steps can hold all of them. Each later release gets its own pictures and its own independent review before anybody builds it.
+
+| Release | Function | Where it goes |
+|---|---|---|
+| **0.3.0** | More than 19 known rows on one link (#3230) | No control. The note in *Data* counts only rows whose values aren't known. A known row still counts when something else in the answer needs it |
+| **0.4.0** | Learn a column that is part of a link (#3315, Rommel: "Add it") | *Columns* lists it with its usual treatment and the words *Also finds the row in Weather*. It starts unticked. If both linked tables have it, ticking the second one says *The same values as Weather.hour, so learn only one.* and unticks the first. Then the note of #3313 becomes *Tick them in Columns if they matter*, and no copy is needed |
+| **0.4.0** | Counts, and the most common value | The sentence, sign and table of [an arc over many rows](#an-arc-over-many-rows). The note in *Data* on too many rows goes away where it no longer holds |
+| **0.5.0** | Numeric columns ([#3398](https://github.com/UnBBayes/unbbayes/issues/3398), [#3400](https://github.com/UnBBayes/unbbayes/issues/3400)) | *Columns* says that the column becomes a number and shows the learner's groups, which stay as they are, with the first and the last one open. A column with *missing* as a value of its own stays a category. *Review*: the same groups with their limits, and no average, because the outer ones have no end. *Ask* takes a typed number, and says *87 is more than any value in the data (31 to 84)* when it lies beyond the data, and still answers. A short addition to this page comes first |
+| **0.5.0** | The new usual prior, CELL1 ([#3399](https://github.com/UnBBayes/unbbayes/issues/3399), decided in #2002) | *Learn*, in **Learning settings…**: **Prior**, with *CELL1 (usual)* and *The one before 0.5.0*. *Recent* and the report name the prior of a run. Repeating a run made with an older version says that the usual prior has changed and how to get the old one |
+| **0.6.0** | Inside the MEBN 2.0 editor ([#3402](https://github.com/UnBBayes/unbbayes/issues/3402) to [#3405](https://github.com/UnBBayes/unbbayes/issues/3405)) | The six steps open as a tab of that window, and can start from the model that is open there. Support, ✓ and ? and cases stand on its canvas and in its details, read from the run. The result opens as a new model. *Check the learner* draws its differences on the canvas, with a list beside it; one difference at a time can be taken over into the open model, with *Undo*. One question goes to both models, with the answers side by side. It gets a page of its own first (#3402) |
+| **0.7.0** | An ontology as input; PR-OWL 2 as output; proposed axioms | *Start* and *Data* take an ontology file, with a list of what was entailed and what contradicts it. **Save as…** gets the format. Proposed axioms are a list in *Review*; each one needs the user's own **Add** |
+| **0.8.0** | Statements as a prior, with learned trust | *Review* shows two numbers, never one: *Support in your data: 0.62* and *With your statements: 0.91*. An arc that only statements hold gets a mark of its own. *Quality* says how far the statements were trusted |
+| **0.9.0** | Statements from a person or a language model; questions in order of value | A step *What you know* between *Columns* and *Learn*. The questions come one at a time there. Before names or descriptions go to an online model, the card of the [Assistant](https://github.com/UnBBayes/unbbayes/pull/3381) shows them and asks |
+| **0.10.0** | Learning as actions, for AI tools and the web | Each step is an action with a preview and *Undo*. The web shows a run, read-only |
+| None yet | A column that depends on its previous step (#2584) | *Review*: an arc from a column to itself, with *previous TimeStep* in its sentence. *Columns*: the rule about the order gets this one exception, in words |
+| None yet | A fixed table limit (#3180) | No control. *Details* in *Learn* and *too large to answer* name the limit |
+| None yet | A row whose subclass isn't known (#2077) | *Check the learner*, Ask: *The type of this row isn't known, so the usual probabilities were used.* It can be said before #2077 is built |
+| None yet | An empty key that means something (#2810) | A third choice in the table of problems: *No row there, and that means something* |
+| None yet | A narrower window (#3317) | Every page works from 1000 px wide without a horizontal scroll bar. Below 1100 px the steps on the left show only their numbers, with their names in tooltips |
 
 ## What the pipeline must do
 
@@ -506,7 +579,12 @@ bundles. The terms to keep the same everywhere (evidence, arc, ask and beliefs a
 | This needs about 12 GB of memory. This computer has 16 GB. Other programs may become slow, or learning may stop. | Isto precisa de cerca de 12 GB de memória. Este computador tem 16 GB. Outros programas podem ficar lentos, ou o aprendizado pode parar. | Out of memory, heap |
 | Found in 14 of 20 random halves of your regions | Achado em 14 de 20 metades sorteadas das regiões | Stable, 5 of 5 rounds, bootstrap |
 | Calculated exactly from the learned model | Calculada exatamente a partir do modelo aprendido | Exact answer |
-| Approximate: leaves out 12 linked rows, because the question got too large | Aproximada: deixa de fora 12 linhas ligadas, porque a pergunta ficou grande demais | Pruned, truncated |
+| Leaves out 12 linked rows, because the question got too large. The answer can differ. | Deixa de fora 12 linhas ligadas, porque a pergunta ficou grande demais. A resposta pode ser outra. | Approximate, pruned, truncated |
+| Whether at least one Reading linked to this Machine has a Temperature over 71.6 · at least one · none | Se ao menos uma linha de Reading ligada a esta Machine tem Temperature acima de 71,6 · ao menos uma · nenhuma | ANY, exists |
+| Whether at least one other Reading of the same Machine has a Temperature over 71.6 · When a Temperature over 71.6 is in: at least one | Se ao menos uma outra linha de Reading da mesma Machine tem Temperature acima de 71,6 · Quando Temperature acima de 71,6 está em: ao menos uma | ANY, exists |
+| up to 62.33 · 62.33 to 71.6 · over 71.6 | até 62,33 · 62,33 a 71,6 · acima de 71,6 | Bin, interval |
+| No row of Reading has Machine m3 and Day d9 · This row was left out in Data | Nenhuma linha de Reading tem Machine m3 e Day d9 · Esta linha foi deixada de fora em Dados | Key error, not found |
+| Support and cases stay with this run | O apoio e os casos ficam nesta execução | Metadata |
 | Learn · Test, once | Aprender · Testar, uma vez | Train, validation, test set |
 | Later months · Random days | Meses seguintes · Dias sorteados | Out-of-time, cross-validation |
 | Test, used 2 times on this computer | Teste, usado 2 vezes neste computador | Leakage, contaminated |
@@ -526,6 +604,8 @@ bundles. The terms to keep the same everywhere (evidence, arc, ask and beliefs a
 
 Portuguese pictures: [Start](../assets/design/mebn-learning-0.3/light-pt/01-start.png),
 [the time before a run](../assets/design/mebn-learning-0.3/light-pt/21-time.png),
+[an arc over many rows](../assets/design/mebn-learning-0.3/light-pt/22-many-rows.png),
+[numbers in Ask](../assets/design/mebn-learning-0.3/light-pt/25-ask-number.png),
 [Quality](../assets/design/mebn-learning-0.3/light-pt/08-quality.png) and
 [Quality with dates](../assets/design/mebn-learning-0.3/light-pt/18-quality-dates.png), and the same in `dark-pt/`.
 
@@ -578,10 +658,10 @@ The PM splits these rows into issues when this page merges; the [draft split](ht
 | 2 | Pipeline changes 2 and 3 | A copy of the example with 12 empty and 3 unmatched keys gives the counts in `04`; the exported MTheory has a state called *Tracked*; a test has one of each name a script can't hold. That copy is `Report-problems.csv` in [the example's folder](#the-pictures) |
 | 3 | Pipeline changes 4, 6, 8 and 9, as the own-data command | On the tables and splits in `python/mebn-learning/docs/evidence/design-0.3.0-pictures`, the command gives the numbers in its `results`, which are those in `08` to `12`, `18` and `19`; five questions at 400 objects all answer; on a small table, the answer with the near rows equals the answer with all rows; on both paths, with 400 findings for each of two states, in blocks and alternating, the answer equals the closed form, for a node of two states and one of three. In this order: 6, then 4, then 8. Change 9 (#3030) can come at any time after change 1 |
 | 4 | The window: start page, both step rails, Recent, program missing | `01`, `02`; a unit test for each state of a step |
-| 5 | Data, Edit keys, and Columns | `03`, `04`, `05`, `17`, `21`; order changed by keyboard alone; a column with 9 different values names the 5 it keeps and counts the rows in *other* |
+| 5 | Data, Edit keys, and Columns | `03`, `04`, `05`, `17`, `21`, `24`; order changed by keyboard alone; a column with 9 different values names the 5 it keeps and counts the rows in *other* |
 | 6 | Learn, for both paths | A fake program drives done, running, failed and cancelled; `06`, `07` |
 | 7 | Quality, with its export | `08`, `09`, `18`, `19` |
-| 8 | Review and Ask | `10`, `11`, `12`; a test fails if an arc crosses a group's title; a merged value shows as *learned as “other”*, and the answer names the values in *other* |
+| 8 | Review and Ask | `10`, `11`, `12`, `22`, `23`, `25`; an arc over many rows says so in the panel, the table and the list; a row is found by a key of two columns; a test fails if an arc crosses a group's title; a merged value shows as *learned as “other”*, and the answer names the values in *other* |
 | 9 | Check the learner: set up, learn, review, ask, compare | `13` to `16`; nothing 0.2.0 checks is lost (Windows paths, a folder that isn't empty, exit codes) |
 | 10 | Tutorial and pictures, EN and PT | Follows the six steps on one real dataset, with its true result |
 
@@ -610,6 +690,7 @@ Core 4.50.0's theme and today's palette.
   May is made up:** the image report's codes *Tracked* and *Wheeled* are swapped from then on. The data, the change and the split were written down before the run, and it was run once.
 - **The gains** in `08` and `09` hide whole regions with their objects and reports, in five rounds. In `18`, the random days are also in five rounds.
 - **The tables where nothing can be predicted** (`19`) are the first 120 objects and reports, with every column shuffled.
+- **The factory tables** (`22` to `25`) are made up: 400 machines, 2,210 readings and 783 alarms. `factory.py` in the same folder draws them. `mebn-learning` learned the arcs, supports and tables. The same script gave the gains, the 20 halves and the answer in `25`, because no command gives them yet; the answer wasn't run through `ask`.
 - **Problems on purpose:** the tables in `04` are a copy with 15 keys and 25 values spoiled by hand.
 - **Illustrative:** the times in `21`, the failed run, the moment shown in Learn, the text in Details, and the times in Recent.
 
