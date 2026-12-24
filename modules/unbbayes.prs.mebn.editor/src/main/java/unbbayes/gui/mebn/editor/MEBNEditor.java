@@ -145,7 +145,7 @@ public class MEBNEditor extends JPanel {
 		APPLY, DISCARD, CANCEL
 	}
 
-	private static final String CANVAS = "canvas", EMPTY = "empty", MODEL = "model", MAP = "map";
+	private static final String CANVAS = "canvas", EMPTY = "empty", MODEL = "model", MAP = "map", BELIEFS = "beliefs";
 
 	/** How many tables the question about them names; more would make it too high. */
 	private static final int TABLES_NAMED = 5;
@@ -257,6 +257,13 @@ public class MEBNEditor extends JPanel {
 	private String fileName;
 	/** Puts the window with an answer in the main window; null if there is nowhere to put it. */
 	private transient Consumer<NetworkWindow> openAnswer;
+	/** The view with the last answer. */
+	private final BeliefsView beliefs;
+	/** What the last question was about, to ask it again. */
+	private transient ResidentNode askedNode;
+	private List<String> askedNames = Collections.emptyList();
+	/** Whether the model or its evidence has changed since the answer. */
+	private boolean beliefsStale;
 	/** What the canvas and the inspector show, to see what changed. */
 	private MFrag shownMFrag;
 	private Object shownSelection;
@@ -354,6 +361,8 @@ public class MEBNEditor extends JPanel {
 		page.add(top, BorderLayout.NORTH);
 		view.add(columns, MODEL);
 		view.add(map, MAP);
+		beliefs = new BeliefsView(words, locale, new BeliefsHost());
+		view.add(beliefs, BELIEFS);
 		page.add(view, BorderLayout.CENTER);
 		header.views.addChangeListener(e -> showView());
 		header.ask.addActionListener(e -> openAsk());
@@ -362,8 +371,20 @@ public class MEBNEditor extends JPanel {
 				e -> knowledgeBaseMenu().show(header.knowledgeBase, 0, header.knowledgeBase.getHeight()));
 		page.add(status, BorderLayout.SOUTH);
 		add(page, BorderLayout.CENTER);
-		header.list.addActionListener(e -> openList(header.list.isSelected()));
-		header.details.addActionListener(e -> openInspector(header.details.isSelected()));
+		header.list.addActionListener(e -> {
+			if (showsBeliefs()) {
+				beliefs.openList(header.list.isSelected());
+			} else {
+				openList(header.list.isSelected());
+			}
+		});
+		header.details.addActionListener(e -> {
+			if (showsBeliefs()) {
+				beliefs.openPanel(header.details.isSelected());
+			} else {
+				openInspector(header.details.isSelected());
+			}
+		});
 		columns.addChangeListener(e -> showColumnButtons());
 		sideBar.addChangeListener(e -> followTab());
 		backToSelectWithEsc();
@@ -371,7 +392,9 @@ public class MEBNEditor extends JPanel {
 		askWithEnter();
 		inspector.addCloseListener(e -> leaveAsk(true));
 		moveWithArrows();
-		PartKeys.install(this, header, sideBar, toolPlace, canvasScroll, inspector);
+		List<JComponent> parts = new ArrayList<JComponent>(Arrays.asList(header, sideBar, toolPlace, canvasScroll, inspector));
+		parts.addAll(Arrays.asList(beliefs.parts())); // those of the view that doesn't show are skipped
+		PartKeys.install(this, parts.toArray(new JComponent[0]));
 		status.setText(words.get("ready"));
 		showPlugins();
 		tellNodes(context);
@@ -440,9 +463,11 @@ public class MEBNEditor extends JPanel {
 
 	/** Shows the buttons of what no longer fits beside the canvas. The map has the whole width, so it needs none. */
 	private void showColumnButtons() {
-		boolean model = header.views.getSelectedIndex() != 1;
-		header.showList(model && columns.isListFolded(), columns.isListOpen());
-		header.showDetails(model && columns.isPanelFolded() && controller.getCurrentMFrag() != null, columns.isPanelOpen());
+		boolean answer = showsBeliefs() && beliefs.getAnswer() != null;
+		boolean model = header.views.getSelectedIndex() == 0;
+		EditorColumns shown = answer ? beliefs.columns() : columns;
+		header.showList((model || answer) && shown.isListFolded(), shown.isListOpen());
+		header.showDetails((answer || model && controller.getCurrentMFrag() != null) && shown.isPanelFolded(), shown.isPanelOpen());
 		// The columns fold in the middle of a layout, when the header has had its turn. Asked of the whole page: what holds the
 		// header waits for a layout already, so a request of the header's would stop there.
 		SwingUtilities.invokeLater(page::revalidate);
@@ -522,17 +547,35 @@ public class MEBNEditor extends JPanel {
 			map.removeAll(); // the classic view reads the model again each time
 			map.add(classic.mtheory(), BorderLayout.CENTER);
 			viewCards.show(view, MAP);
+		} else if (showsBeliefs()) {
+			viewCards.show(view, BELIEFS);
+			sayBeliefs();
 		} else {
 			viewCards.show(view, MODEL);
 			redraw(); // the MTheory view moved nodes, if the user did
 		}
 	}
 
+	private boolean showsBeliefs() {
+		return header.views.getSelectedIndex() == 2;
+	}
+
 	/** @return the header's <i>More</i> menu */
 	JPopupMenu moreMenu() {
 		JPopupMenu menu = new JPopupMenu();
 		menu.setName("moreMenu");
-		item(menu, "savePicture", () -> classic.savePicture(shownPicture())).setEnabled(controller.getCurrentMFrag() != null);
+		if (showsBeliefs()) {
+			boolean here = beliefs.getAnswer() != null; // and not in a window of its own
+			item(menu, "savePicture", beliefs::savePicture).setEnabled(here);
+			item(menu, "print", beliefs::print).setEnabled(here);
+			JMenuItem log = item(menu, "showLog", beliefs::showLog);
+			if (beliefs.log().isEmpty()) {
+				log.setEnabled(false);
+				log.setToolTipText(words.get("noLog"));
+			}
+		} else {
+			item(menu, "savePicture", () -> classic.savePicture(shownPicture())).setEnabled(controller.getCurrentMFrag() != null);
+		}
 		JMenuItem options = item(menu, "options", this::showOptions);
 		if (isPaused()) {
 			options.setEnabled(false);
@@ -1184,6 +1227,10 @@ public class MEBNEditor extends JPanel {
 			canvas.forgetArranging();
 			readModel();
 			forgetFailedAnswer();
+			beliefsStale = true;
+			if (showsBeliefs()) {
+				sayBeliefs();
+			}
 		}
 		if (controller.takeRenamed()) {
 			redraw();
@@ -1462,8 +1509,8 @@ public class MEBNEditor extends JPanel {
 
 	/** Opens the <i>Ask a question</i> panel in the inspector's place, about the resident node that is selected, if one is. */
 	void openAsk() {
-		if (header.views.getSelectedIndex() == 1) {
-			header.views.setSelectedIndex(0); // the map has the inspector's place
+		if (header.views.getSelectedIndex() != 0) {
+			header.views.setSelectedIndex(0); // the other views have the inspector's place
 		}
 		if (queryPanel == null) {
 			queryPanel = new QueryPanel(words, evidence, entities, new QueryCommands());
@@ -1590,13 +1637,16 @@ public class MEBNEditor extends JPanel {
 		Query query = new MEBNQueryService().createQuery(getModel(), node.getName(), names.toArray(new String[0]));
 		knowledgeBase.remember();
 		String question = node.getName() + (names.isEmpty() ? "" : "(" + String.join(", ", names) + ")");
+		int observations = evidence.count();
 		QueryRun asked = new QueryRun(fileName == null ? getModel().getName() : fileName, model, query,
-				result -> answered(question, result), clock);
+				result -> answered(question, query, observations, result), clock);
 		if (!asked.start()) {
 			queryPanel.showState(); // it says who asks
 			return;
 		}
 		run = asked;
+		askedNode = node;
+		askedNames = new ArrayList<String>(names);
 		setEditingPaused(true);
 		queryPanel.showRunning(run.isCancellable(), savesNow());
 		status.setText(words.get("askBuildingStatus"));
@@ -1637,7 +1687,7 @@ public class MEBNEditor extends JPanel {
 	}
 
 	/** The engine has ended, so the model can change again. */
-	private void answered(String question, QueryRun.Result result) {
+	private void answered(String question, Query query, int observations, QueryRun.Result result) {
 		seconds.stop();
 		run = null;
 		setEditingPaused(false);
@@ -1654,7 +1704,7 @@ public class MEBNEditor extends JPanel {
 			title = words.get("askNoAnswer");
 			text = words.get(result.outcome == FindingsCheck.Outcome.IMPOSSIBLE ? "askImpossible" : "askImprobable");
 		} else {
-			showAnswer(question, result.answer);
+			showAnswer(question, query, observations, result.answer);
 		}
 		if (title != null) {
 			queryPanel.showFailure(title, text, log);
@@ -1665,13 +1715,103 @@ public class MEBNEditor extends JPanel {
 			} else {
 				status.setText(title, words.get("show"), this::openAsk);
 			}
+		} else if (showsBeliefs() && beliefs.getAnswer() != null) {
+			focus(beliefs.getCanvas());
 		} else if (asking) {
 			focus(queryPanel.firstToChoose()); // the button that stops is gone
 		}
 	}
 
-	/** Opens the network in a window of its own, with the algorithm that compiled it. The <i>Beliefs</i> view comes with #2881. */
-	private void showAnswer(String question, SSBN answer) {
+	/** Shows the network in the <i>Beliefs</i> view. What the view can't show, a network with decisions, gets a window of its own. */
+	private void showAnswer(String question, Query query, int observations, SSBN result) {
+		Answer answer = Answer.of(result, query, getModel());
+		if (answer == null) {
+			openInWindow(question, result);
+			return;
+		}
+		beliefsStale = false;
+		beliefs.setAnswer(answer, observations);
+		showBeliefs();
+	}
+
+	private void showBeliefs() {
+		header.views.setEnabledAt(2, true, null);
+		if (showsBeliefs()) {
+			showView();
+		} else {
+			header.views.setSelectedIndex(2);
+		}
+	}
+
+	/** Says in the status line what the <i>Beliefs</i> view shows, or that the model isn't the one that was asked any more. */
+	private void sayBeliefs() {
+		if (beliefs.getAnswer() == null) {
+			return; // the page says where the answer is
+		}
+		if (beliefsStale) {
+			status.setText(words.get("beliefsStale"), words.get("askAgain"), () -> askAgain(true));
+		} else {
+			status.setText(beliefs.summary());
+		}
+	}
+
+	/**
+	 * Opens the last question again.
+	 *
+	 * @param now whether it is asked at once, if it still can be; if not, the panel says why
+	 */
+	private void askAgain(boolean now) {
+		openAsk();
+		if (askedNode != null && getModel().getDomainResidentNode(askedNode.getName()) == askedNode) {
+			queryPanel.setQuestion(askedNode, askedNames);
+			if (now) {
+				queryPanel.askNow();
+			}
+		}
+	}
+
+	/** What the <i>Beliefs</i> view asks for. */
+	private class BeliefsHost implements BeliefsView.Host {
+
+		@Override
+		public void askAgain() {
+			MEBNEditor.this.askAgain(false);
+		}
+
+		@Override
+		public void openMFrag(ResidentNode node) {
+			if (mfragOf(node) == null) {
+				status.setText(words.get("beliefsNodeGone", node.getName()));
+				return;
+			}
+			header.views.setSelectedIndex(0);
+			leaveAsk(false); // the inspector shows the node
+			canvas.quietly(() -> open(node));
+		}
+
+		@Override
+		public void columnsChanged() {
+			showColumnButtons();
+		}
+
+		@Override
+		public void say(String text) {
+			status.setText(text);
+		}
+
+		@Override
+		public void warn(String text) {
+			warn.accept(text);
+		}
+
+		@Override
+		public boolean confirm(String question, String action) {
+			return confirm == null ? askUser(question, action) : confirm.test(question);
+		}
+	}
+
+	/** Opens the network in a window of its own, with the algorithm that compiled it. */
+	private void openInWindow(String question, SSBN answer) {
 		if (openAnswer == null) {
 			status.setText(words.get("askAnswered", question));
 			return;
@@ -1691,26 +1831,31 @@ public class MEBNEditor extends JPanel {
 		window.getEvidenceTree().resetTree();
 		window.changeToPNCompilationPane();
 		openAnswer.accept(window);
-		sayAnswered(question, new WeakReference<NetworkWindow>(window)); // the user can close it
+		WeakReference<NetworkWindow> opened = new WeakReference<NetworkWindow>(window); // the user can close it
+		beliefs.setElsewhere(question, () -> showWindow(question, opened));
+		showBeliefs();
+		sayAnswered(question, opened);
 	}
 
 	private void sayAnswered(String question, WeakReference<NetworkWindow> answer) {
-		status.setText(words.get("askInWindow", question), words.get("showIt"), () -> {
-			NetworkWindow window = answer.get();
-			if (window == null || window.isClosed()) {
-				status.setText(words.get("askWindowClosed"));
-				return;
-			}
-			sayAnswered(question, answer); // the word goes when it is used
-			try {
-				window.setIcon(false);
-				window.setVisible(true);
-				window.setSelected(true);
-			} catch (PropertyVetoException e) {
-				e.printStackTrace(); // it stays as it is
-			}
-			window.toFront();
-		});
+		status.setText(words.get("askInWindow", question), words.get("showIt"), () -> showWindow(question, answer));
+	}
+
+	private void showWindow(String question, WeakReference<NetworkWindow> answer) {
+		NetworkWindow window = answer.get();
+		if (window == null || window.isClosed()) {
+			status.setText(words.get("askWindowClosed"));
+			return;
+		}
+		sayAnswered(question, answer); // the word goes when it is used
+		try {
+			window.setIcon(false);
+			window.setVisible(true);
+			window.setSelected(true);
+		} catch (PropertyVetoException e) {
+			e.printStackTrace(); // it stays as it is
+		}
+		window.toFront();
 	}
 
 	private void showDetails(String log) {
@@ -2320,6 +2465,7 @@ public class MEBNEditor extends JPanel {
 			run.forget(); // the engine goes on until it can stop, and no other question starts before that
 		}
 		classic.close();
+		beliefs.forget();
 		installed.removeListener(reloaded);
 		context.forgetPlugins();
 		for (PluginPage page : pluginPages) {
@@ -2527,6 +2673,10 @@ public class MEBNEditor extends JPanel {
 
 	ModelTree getModelTree() {
 		return tree;
+	}
+
+	BeliefsView getBeliefs() {
+		return beliefs;
 	}
 
 	EditorColumns getColumns() {

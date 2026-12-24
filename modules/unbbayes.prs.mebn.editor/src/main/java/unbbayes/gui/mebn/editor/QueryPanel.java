@@ -266,6 +266,22 @@ class QueryPanel extends JPanel {
 		fillForm();
 	}
 
+	/** Makes the question about this node and these entities, one for each argument. While a question is answered it stays what was asked. */
+	void setQuestion(ResidentNode node, List<String> names) {
+		if (running) {
+			return;
+		}
+		Map<String, Integer> seen = new HashMap<String, Integer>();
+		for (int i = 0; i < node.getOrdinaryVariableList().size() && i < names.size(); i++) {
+			String type = String.valueOf(node.getOrdinaryVariableList().get(i).getValueType());
+			chosen.put(type + " " + seen.merge(type, 1, Integer::sum), names.get(i));
+		}
+		this.node = node;
+		forgetFailure();
+		showRow();
+		fillForm();
+	}
+
 	/** @return the node the question is about; null for none */
 	ResidentNode getNode() {
 		return node;

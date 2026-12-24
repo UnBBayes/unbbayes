@@ -41,23 +41,34 @@ class WrapRow extends JPanel {
 		});
 	}
 
-	/** Puts the parts in their places, if asked, and returns the height they need. */
+	/** Puts the parts in their places, if asked, and returns the height they need. A lower part stands in the middle of its line. */
 	private int wrap(int width, boolean place) {
-		int beside = UIScale.scale(gap), below = UIScale.scale(GAP), x = 0, y = 0, line = 0;
-		for (Component part : getComponents()) {
+		int beside = UIScale.scale(gap), below = UIScale.scale(GAP), x = 0, y = 0, high = 0, first = 0;
+		for (int i = 0; i < getComponentCount(); i++) {
+			Component part = getComponent(i);
 			Dimension size = part.getPreferredSize();
 			if (x > 0 && x + size.width > width) {
+				centre(first, i, y, high, place);
 				x = 0;
-				y += line + below;
-				line = 0;
+				y += high + below;
+				high = 0;
+				first = i;
 			}
 			if (place) {
 				part.setBounds(x, y, Math.min(size.width, Math.max(1, width)), size.height);
 			}
 			x += size.width + beside;
-			line = Math.max(line, size.height);
+			high = Math.max(high, size.height);
 		}
-		return y + line;
+		centre(first, getComponentCount(), y, high, place);
+		return y + high;
+	}
+
+	private void centre(int from, int to, int y, int high, boolean place) {
+		for (int i = from; place && i < to; i++) {
+			Component part = getComponent(i);
+			part.setLocation(part.getX(), y + (high - part.getHeight()) / 2);
+		}
 	}
 
 	@Override

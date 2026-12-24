@@ -54,7 +54,7 @@ import unbbayes.gui.NetworkWindow;
 import unbbayes.gui.util.Shortcuts;
 import unbbayes.io.mebn.UbfIO;
 import unbbayes.prs.INode;
-import unbbayes.prs.Network;
+import unbbayes.prs.id.UtilityNode;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.TreeVariable;
 import unbbayes.util.IBridgeImplementor;
@@ -431,7 +431,7 @@ public class AskTest {
 
 	/** The numbers of MEBN 1.x, from its engine without a window. */
 	@Test
-	public void theAnswerIsThatOfMebn1InAWindowOfItsOwn() throws Exception {
+	public void theAnswerIsThatOfMebn1() throws Exception {
 		loadSituation();
 		openAbout("HarmPotential", "ST4", "T0");
 		slowDown(true);
@@ -441,22 +441,19 @@ public class AskTest {
 		HeadlessMebn.Answer expected = HeadlessMebn.query(HeadlessMebn.load(new File(FOLDER, "StarTrek.ubf"), SITUATION),
 				Collections.<HeadlessMebn.Finding>emptyList(), Arrays.asList(new HeadlessMebn.Question("HarmPotential", "ST4", "T0"))).getAnswers().get(0);
 		on(() -> {
-			assertEquals(1, answers.size());
-			assertEquals("on the interface thread", Arrays.asList(true), onInterfaceThread);
-			NetworkWindow answer = answers.get(0);
-			assertEquals("HarmPotential(ST4, T0)", answer.getTitle());
-			assertEquals("The answer is in the window \"HarmPotential(ST4, T0)\"", status());
-			Network net = answer.getController().getNetwork();
-			TreeVariable asked = (TreeVariable) net.getNode("HarmPotential__ST4_T0");
-			assertNotNull(net.getNodes().toString(), asked);
+			assertTrue("no window: the Beliefs view has it", answers.isEmpty());
+			Answer answer = editor.getBeliefs().getAnswer();
+			TreeVariable asked = (TreeVariable) answer.getAsked();
+			assertEquals("HarmPotential(ST4, T0)", answer.nameOf(asked));
+			assertEquals(expected.getMarginals().length, asked.getStatesSize());
 			for (int i = 0; i < asked.getStatesSize(); i++) {
-				assertEquals(expected.getMarginals()[i], asked.getMarginalAt(i), 1e-6);
+				assertEquals(expected.getMarginals()[i], answer.beliefIn(asked, i), 1e-6);
 			}
-			assertTrue("it shows the compiled network", answer.isCompiled());
 			return null;
 		});
 	}
 
+	/** The <i>Beliefs</i> view shows no decisions and utilities, so such a network has a window of its own. */
 	@Test
 	public void theWindowGetsTheAlgorithmThatCompiledTheNetwork() throws Exception {
 		loadSituation();
@@ -466,7 +463,12 @@ public class AskTest {
 		commands().setSSBNGenerator((ISSBNGenerator) Proxy.newProxyInstance(getClass().getClassLoader(),
 				new Class<?>[] {ISSBNGenerator.class}, (proxy, method, arguments) -> {
 					Object result = method.invoke(usual, arguments);
-					made[0] = result instanceof SSBN ? (SSBN) result : made[0];
+					if (result instanceof SSBN) {
+						made[0] = (SSBN) result;
+						UtilityNode cost = new UtilityNode();
+						cost.setName("Cost");
+						made[0].getNetwork().addNode(cost);
+					}
 					return result;
 				}));
 		on(() -> {
@@ -475,6 +477,10 @@ public class AskTest {
 		});
 		waitForTheEnd();
 		on(() -> {
+			assertEquals("on the interface thread", Arrays.asList(true), onInterfaceThread);
+			assertEquals("HarmPotential(ST4, T0)", answers.get(0).getTitle());
+			assertTrue("it shows the compiled network", answers.get(0).isCompiled());
+			assertEquals("The answer is in the window \"HarmPotential(ST4, T0)\"", status());
 			assertSame(made[0].getNetwork(), answers.get(0).getController().getNetwork());
 			assertSame(made[0].getAlgorithm(), answers.get(0).getController().getInferenceAlgorithm());
 			return null;
@@ -698,7 +704,7 @@ public class AskTest {
 		slow.go.countDown();
 		waitForTheEnd();
 		assertFalse("the question did ask it", elsewhere.isEmpty());
-		assertEquals(1, answers.size());
+		assertNotNull(on(() -> editor.getBeliefs().getAnswer()));
 		on(() -> {
 			commands().setKnowledgeBase(real); // so that it is emptied
 			return null;
@@ -754,7 +760,7 @@ public class AskTest {
 		on(() -> {
 			assertFalse(editor.isPaused());
 			assertEquals("The question was stopped. You can edit again.", status());
-			assertTrue(answers.isEmpty());
+			assertNull(editor.getBeliefs().getAnswer());
 			assertTrue("the question can be asked again", button("askNow").isEnabled());
 			assertEquals(Arrays.asList("ST9"), editor.getQueryPanel().getNames());
 			return null;
@@ -781,7 +787,7 @@ public class AskTest {
 		waitForTheEnd();
 		on(() -> {
 			assertFalse(editor.isPaused());
-			assertTrue("the late answer is dropped", answers.isEmpty());
+			assertNull("the late answer is dropped", editor.getBeliefs().getAnswer());
 			assertTrue(button("askNow").isEnabled());
 			return null;
 		});
@@ -927,7 +933,7 @@ public class AskTest {
 			assertTrue(isShown(button("queryDetails")));
 			assertEquals(Arrays.asList("ST9"), editor.getQueryPanel().getNames());
 			assertFalse(editor.isPaused());
-			assertTrue(answers.isEmpty());
+			assertNull(editor.getBeliefs().getAnswer());
 			type(0, "ST8");
 			assertNull("it was about another question", shown("queryMessageTitle"));
 			return null;
@@ -990,7 +996,7 @@ public class AskTest {
 		on(() -> {
 			assertEquals("The evidence leaves no answer.", shown("queryMessageTitle"));
 			assertTrue(shown("queryMessageText").startsWith("These observations can't all be true"));
-			assertTrue("no window with zeros", answers.isEmpty());
+			assertNull("no answer with zeros", editor.getBeliefs().getAnswer());
 			esc();
 			editor.openAsk();
 			assertEquals("closing the panel changes nothing", "The evidence leaves no answer.", shown("queryMessageTitle"));

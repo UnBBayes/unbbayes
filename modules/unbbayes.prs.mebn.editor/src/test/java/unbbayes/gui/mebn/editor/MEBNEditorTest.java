@@ -895,6 +895,7 @@ public class MEBNEditorTest {
 		for (Component child : parent.getComponents()) {
 			// a hidden one, such as the status line's action while there is nothing to offer, has no words yet
 			if (child instanceof AbstractButton && child.isVisible() && !child.getClass().getName().startsWith("com.formdev")
+					&& !child.getClass().getName().startsWith("com.apple.laf") // the arrow of a combo box on macOS
 					&& !child.getClass().getName().startsWith("javax.swing.plaf")) {
 				String words = child.getAccessibleContext().getAccessibleName();
 				assertTrue(child.getName() + " has no words", words != null && !words.trim().isEmpty());

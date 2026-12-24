@@ -9,6 +9,8 @@ import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 import java.io.File;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
@@ -222,5 +224,52 @@ public class AnswerTest {
 		Node asked = answer.getAsked();
 		assertEquals("Un", asked.getStateAt(answer.mostLikely(asked)));
 		assertArrayEquals(new int[] {8, 0}, new int[] {answer.parentsOf(asked).size(), answer.getWarnings().size()});
+	}
+
+	/**
+	 * The case of #2926: 170 reports for one state and then 170 for another push each state out of the range of a float on the way. The numbers have a
+	 * closed form: each report names the true type with 0.98 and each other one with 0.01, so only the difference of the counts matters.
+	 */
+	@Test
+	public void aZeroIsNeverAStateThatWasLostOnTheWay() throws Exception {
+		commands.clearKnowledgeBase();
+		File vehicles = new File("examples/mebn/VehicleIdentification/VehicleIdentification.ubf");
+		model = new UbfIO().loadMebn(vehicles);
+		String[] states = {"NonVehicle", "Tracked", "Wheeled"};
+		StringBuilder table = new StringBuilder();
+		for (int s = 0; s < 3; s++) {
+			table.append(s == 2 ? "" : "if any obj have ( ObjectType = " + states[s] + " ) ").append("[ NonVehicle = " + (s == 0 ? 0.98 : 0.01)
+					+ ", Tracked = " + (s == 1 ? 0.98 : 0.01) + ", Wheeled = " + (s == 2 ? 0.98 : 0.01) + " ]").append(s == 2 ? "" : " else ");
+		}
+		model.getDomainResidentNode("ObjectType").setTableFunction("[ NonVehicle = 0.2, Tracked = 0.5, Wheeled = 0.3 ]");
+		model.getDomainResidentNode("ImageTypeReport").setTableFunction(table.toString());
+		commands = new ModelController(model);
+		commands.loadFindings(reports("TRACKED", 170, "WHEELED", 170));
+		answer = ask("ObjectType", "Obj1");
+		Node type = answer.getAsked();
+		assertEquals(0.625, answer.beliefIn(type, state(type, "Tracked")), 1e-4); // 0.5 : 0.3
+		assertEquals(0.375, answer.beliefIn(type, state(type, "Wheeled")), 1e-4);
+		// and after an observation of the user's, and without it again
+		assertEquals(Outcome.ANSWERED, answer.observe(type, state(type, "Wheeled")));
+		assertEquals(1, answer.beliefIn(type, state(type, "Wheeled")), 1e-6);
+		answer.clearAdded();
+		assertEquals(0.625, answer.beliefIn(type, state(type, "Tracked")), 1e-4);
+		assertEquals(0.375, answer.beliefIn(type, state(type, "Wheeled")), 1e-4);
+	}
+
+	/** A knowledge base with so many reports on one object that name the first type, and then so many that name the second. */
+	private static File reports(String first, int firsts, String second, int seconds) throws Exception {
+		String module = "\"/PL-KERNEL-KB/PL-USER/GENERATIVE_MODULE_1/FINDINGS_MODULE_1\"";
+		StringBuilder text = new StringBuilder("(CL:IN-PACKAGE \"STELLA\")\n(DEFMODULE " + module + "\n  :CASE-SENSITIVE? FALSE)\n(IN-MODULE " + module
+				+ ")\n(IN-DIALECT :KIF)\n(ASSERT (OBJECT_LABEL OBJ1))\n(ASSERT (REGION_LABEL RGN1))\n(ASSERT (= (LOCATION OBJ1) RGN1))\n(ASSERT (TIMESTEP_LABEL T0))\n");
+		for (int i = 1; i <= firsts + seconds; i++) {
+			String report = String.format("RPT%04d", i); // an alphabetical order is this order too
+			text.append("(ASSERT (REPORT_LABEL " + report + "))\n(ASSERT (= (REPORTEDOBJECT " + report + ") OBJ1))\n(ASSERT (= (REPORTEDREGION " + report
+					+ ") RGN1))\n(ASSERT (= (IMAGETYPEREPORT " + report + ") " + (i <= firsts ? first : second) + "))\n");
+		}
+		File file = File.createTempFile("reports", ".plm");
+		file.deleteOnExit();
+		Files.write(file.toPath(), text.toString().getBytes(StandardCharsets.UTF_8));
+		return file;
 	}
 }

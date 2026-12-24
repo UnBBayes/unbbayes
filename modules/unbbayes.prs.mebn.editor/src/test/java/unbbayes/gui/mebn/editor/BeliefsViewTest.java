@@ -1,0 +1,554 @@
+package unbbayes.gui.mebn.editor;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertSame;
+import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
+
+import java.awt.Component;
+import java.awt.Container;
+import java.awt.GraphicsEnvironment;
+import java.awt.Rectangle;
+import java.awt.event.MouseEvent;
+import java.io.File;
+import java.lang.reflect.Proxy;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
+import java.util.Locale;
+import java.util.concurrent.Callable;
+import java.util.concurrent.TimeUnit;
+import java.util.function.Consumer;
+import java.util.prefs.Preferences;
+
+import javax.imageio.ImageIO;
+import javax.swing.AbstractButton;
+import javax.swing.JComboBox;
+import javax.swing.JDialog;
+import javax.swing.JLabel;
+import javax.swing.JTextArea;
+import javax.swing.SwingUtilities;
+
+import org.junit.After;
+import org.junit.Assume;
+import org.junit.Before;
+import org.junit.Rule;
+import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
+
+import unbbayes.controller.mebn.ModelController;
+import unbbayes.draw.NodeStyle;
+import unbbayes.gui.BeliefCanvas;
+import unbbayes.gui.NetworkWindow;
+import unbbayes.io.NetIO;
+import unbbayes.io.mebn.UbfIO;
+import unbbayes.prs.Network;
+import unbbayes.prs.Node;
+import unbbayes.prs.id.UtilityNode;
+import unbbayes.prs.mebn.ResidentNode;
+import unbbayes.prs.mebn.kb.powerloom.PowerLoomKB;
+import unbbayes.prs.mebn.ssbn.ISSBNGenerator;
+import unbbayes.prs.mebn.ssbn.SSBN;
+import unbbayes.prs.mebn.ssbn.SSBNWarning;
+
+/** The <i>Beliefs</i> view of the editor (#2881), with the StarTrek example. */
+public class BeliefsViewTest {
+
+	private static final File FOLDER = new File("examples/mebn/StarTrek");
+
+	private MEBNEditorWindow window;
+	private MEBNEditor editor;
+	private Preferences usual;
+	private final List<NetworkWindow> windows = new ArrayList<>();
+	private final List<JDialog> dialogs = new ArrayList<>();
+
+	@Rule
+	public final TemporaryFolder folder = new TemporaryFolder();
+
+	@Before
+	public void open() throws Exception {
+		Assume.assumeFalse("needs a display", GraphicsEnvironment.isHeadless());
+		Locale.setDefault(Locale.ENGLISH);
+		usual = BeliefsView.remembered;
+		BeliefsView.remembered = Preferences.userRoot().node("unbbayes-test-beliefs-" + System.nanoTime());
+		openWindow();
+	}
+
+	private void openWindow() throws Exception {
+		on(() -> {
+			if (window != null) {
+				window.dispose();
+			}
+			window = new MEBNEditorWindow(new UbfIO().loadMebn(new File(FOLDER, "StarTrek.ubf")));
+			editor = window.getEditor();
+			editor.setSize(1280, 760);
+			layOut(editor);
+			editor.setWarn(text -> fail(text));
+			editor.setOpenAnswer(windows::add);
+			beliefs().getFiles().setOpen(dialogs::add);
+			editor.getKnowledgeBase().setChoose((chooser, toLoad) -> new File(FOLDER, "KnowledgeBase_Situation1.plm"));
+			editor.getKnowledgeBase().load();
+			return null;
+		});
+	}
+
+	/** The engine and PowerLoom are one for the whole program. */
+	@After
+	public void close() throws Exception {
+		if (window == null) {
+			return;
+		}
+		waitUntil(() -> QueryRun.getCurrent() == null);
+		on(() -> {
+			if (commands().getKnowledgeBaseInUse() instanceof PowerLoomKB) {
+				commands().clearKnowledgeBase();
+			}
+			window.dispose();
+			windows.forEach(NetworkWindow::dispose);
+			dialogs.forEach(JDialog::dispose);
+			return null;
+		});
+		BeliefsView.remembered.removeNode();
+		BeliefsView.remembered = usual;
+	}
+
+	/** Runs a step on the interface thread, and then what the step left for later. */
+	private static <T> T on(Callable<T> step) throws Exception {
+		List<T> result = new ArrayList<>();
+		Throwable[] failed = new Throwable[1];
+		SwingUtilities.invokeAndWait(() -> {
+			try {
+				result.add(step.call());
+			} catch (Throwable e) {
+				failed[0] = e;
+			}
+		});
+		SwingUtilities.invokeAndWait(() -> { });
+		if (failed[0] instanceof Error) {
+			throw (Error) failed[0];
+		} else if (failed[0] != null) {
+			throw (Exception) failed[0];
+		}
+		return result.get(0);
+	}
+
+	private static void waitUntil(Callable<Boolean> done) throws Exception {
+		long end = System.nanoTime() + TimeUnit.SECONDS.toNanos(60);
+		while (!on(done)) {
+			assertTrue("it takes too long", System.nanoTime() < end);
+			Thread.sleep(10);
+		}
+	}
+
+	private static void layOut(Container parent) {
+		parent.doLayout();
+		for (Component child : parent.getComponents()) {
+			if (child instanceof Container) {
+				layOut((Container) child);
+			}
+		}
+	}
+
+	private static List<Component> all(Container parent, String name) {
+		List<Component> found = new ArrayList<>();
+		for (Component child : parent.getComponents()) {
+			if (name.equals(child.getName())) {
+				found.add(child);
+			}
+			if (child instanceof Container) {
+				found.addAll(all((Container) child, name));
+			}
+		}
+		return found;
+	}
+
+	private Component part(String name) {
+		List<Component> found = all(editor, name);
+		assertFalse("no " + name, found.isEmpty());
+		return found.get(0);
+	}
+
+	private void press(String name) {
+		AbstractButton button = (AbstractButton) part(name);
+		assertTrue(name + " is off", button.isEnabled() && button.isVisible());
+		button.doClick(0);
+	}
+
+	private String text(String name) {
+		Component part = part(name);
+		return !isShown(part) ? null : part instanceof JLabel ? ((JLabel) part).getText() : ((JTextArea) part).getText();
+	}
+
+	private boolean isShown(Component part) {
+		return part == editor || part.isVisible() && isShown(part.getParent());
+	}
+
+	/** @return the rows of a list, as a screen reader reads them */
+	private List<String> rows(String list) {
+		List<String> rows = new ArrayList<>();
+		for (Component row : all((Container) part(list), "nodeValue")) {
+			rows.add(row.getAccessibleContext().getAccessibleName());
+		}
+		return rows;
+	}
+
+	private ModelController commands() {
+		return editor.getController().getModelController();
+	}
+
+	private BeliefsView beliefs() {
+		return editor.getBeliefs();
+	}
+
+	private Answer answer() {
+		return beliefs().getAnswer();
+	}
+
+	private Node node(String name) {
+		for (Node node : answer().getNodes()) {
+			if (answer().nameOf(node).equals(name)) {
+				return node;
+			}
+		}
+		throw new AssertionError("no " + name);
+	}
+
+	private void ask(String node, String... names) throws Exception {
+		on(() -> {
+			editor.openAsk();
+			editor.getQueryPanel().setQuestion(editor.getModel().getDomainResidentNode(node), Arrays.asList(names));
+			press("askNow");
+			return null;
+		});
+		waitUntil(() -> QueryRun.getCurrent() == null);
+		on(() -> {
+			layOut(editor);
+			return null;
+		});
+	}
+
+	private void askAboutDanger() throws Exception {
+		ask("DangerToSelf", "ST0", "T0");
+	}
+
+	/** Clicks a state on its card. */
+	private void click(String name, String state) {
+		BeliefCanvas canvas = beliefs().getCanvas();
+		Node node = node(name);
+		Rectangle card = canvas.boxOf(node);
+		assertNotNull(name + " isn't shown", card);
+		int row = 0;
+		for (int each : answer().statesOf(node)) {
+			if (node.getStateAt(each).equals(state)) {
+				break;
+			}
+			row++;
+		}
+		double zoom = canvas.getZoom();
+		int x = (int) ((card.x + 20) * zoom), y = (int) ((card.y + NodeStyle.HEADER_HEIGHT + (row + 0.5) * NodeStyle.STATE_ROW_HEIGHT) * zoom);
+		canvas.dispatchEvent(new MouseEvent(canvas, MouseEvent.MOUSE_PRESSED, 0, 0, x, y, 1, false, MouseEvent.BUTTON1));
+		canvas.dispatchEvent(new MouseEvent(canvas, MouseEvent.MOUSE_RELEASED, 0, 0, x, y, 1, false, MouseEvent.BUTTON1));
+	}
+
+	private String status() {
+		return editor.getStatus().getText();
+	}
+
+	// ---- the answer ----
+
+	@Test
+	public void theViewOpensOnTheAnswerAndItsParents() throws Exception {
+		on(() -> {
+			assertFalse("there is no answer yet", editor.getHeader().views.isEnabledAt(2));
+			return null;
+		});
+		askAboutDanger();
+		on(() -> {
+			assertEquals(2, editor.getHeader().views.getSelectedIndex());
+			assertEquals("9 of 38 nodes", text("beliefsCount"));
+			assertEquals("DangerToSelf(ST0, T0)", text("beliefsNode"));
+			assertEquals("Answer", beliefs().getPanel().getTitle());
+			assertSame(answer().getAsked(), beliefs().getNodeList().getSelectedNode());
+			assertEquals("Built from 36 observations: 38 nodes, 62 arcs.", status());
+			assertNull("no warnings, no line", text("beliefsWarnings"));
+			assertNull(text("beliefsRefused"));
+			assertEquals("18", text("evidenceCount"));
+			assertEquals("CloakMode(ST1), false", rows("evidence").get(0));
+			assertEquals(4, rows("evidence").size());
+			assertTrue("the knowledge base's have no \u2715", all(editor, "takeBack").isEmpty());
+			assertEquals("HarmPotential(ST1, T0), false 95.0%", rows("beliefsParents").get(0));
+			assertEquals("the only state that is possible", "HarmPotential(ST2, T0), true 100.0%", rows("beliefsParents").get(1));
+			assertTrue(windows.isEmpty());
+			return null;
+		});
+	}
+
+	@Test
+	public void showIsRememberedAndAHiddenNodeIsBroughtIn() throws Exception {
+		askAboutDanger();
+		on(() -> {
+			Node zone = node("ZoneNature(Z2)");
+			assertFalse(beliefs().getCanvas().shows(zone));
+			beliefs().getNodeList().setSelectedNode(null);
+			chooseInList(zone);
+			assertTrue(beliefs().getCanvas().shows(zone));
+			assertSame(zone, beliefs().getCanvas().getSelectedNode());
+			assertEquals("10 of 38 nodes", text("beliefsCount"));
+			assertEquals("Node", beliefs().getPanel().getTitle());
+			((JComboBox<?>) part("beliefsShow", JComboBox.class)).setSelectedIndex(2);
+			assertEquals("38 of 38 nodes", text("beliefsCount"));
+			return null;
+		});
+		openWindow();
+		askAboutDanger();
+		on(() -> {
+			assertEquals("38 of 38 nodes", text("beliefsCount"));
+			return null;
+		});
+	}
+
+	private Component part(String name, Class<?> type) {
+		return all(editor, name).stream().filter(type::isInstance).findFirst().get();
+	}
+
+	/** Chooses a row as a click does. */
+	private void chooseInList(Node node) {
+		javax.swing.JList<?> list = (javax.swing.JList<?>) all(beliefs().getNodeList(), "nodes").get(0);
+		for (int i = 0; i < list.getModel().getSize(); i++) {
+			if (list.getModel().getElementAt(i) == node) {
+				list.setSelectedIndex(i);
+				return;
+			}
+		}
+		fail("not in the list: " + node);
+	}
+
+	// ---- the "what if" ----
+
+	@Test
+	public void anObservationOnACardUpdatesAtOnceAndCanBeTakenBack() throws Exception {
+		askAboutDanger();
+		on(() -> {
+			int before = countObservations();
+			String first = beliefs().textOf(answer().getAsked());
+			assertNull(text("beliefsChanged"));
+			click("HarmPotential(ST3, T0)", "false");
+			assertFalse(first.equals(beliefs().textOf(answer().getAsked())));
+			assertEquals("HarmPotential(ST3, T0), false", rows("evidence").get(0));
+			assertEquals("19", text("evidenceCount"));
+			String changed = text("beliefsChanged");
+			assertTrue(changed, changed.matches("What you added (raised|lowered) \\w+ from \\d+\\.\\d% to \\d+\\.\\d%\\. The mark on each bar shows where it was before\\."));
+			assertEquals("the knowledge base stays as it is", before, countObservations());
+
+			click("HarmPotential(ST3, T0)", "false"); // a second click takes it back
+			assertEquals(first, beliefs().textOf(answer().getAsked()));
+			click("HarmPotential(ST3, T0)", "true");
+			press("takeBack");
+			assertEquals(first, beliefs().textOf(answer().getAsked()));
+			click("HarmPotential(ST3, T0)", "true");
+			click("HarmPotential(ST1, T0)", "true");
+			press("clearAdded");
+			assertEquals(first, beliefs().textOf(answer().getAsked()));
+			assertEquals("18", text("evidenceCount"));
+			assertNull(text("beliefsChanged"));
+			assertFalse(part("clearAdded").isVisible());
+			return null;
+		});
+	}
+
+	private int countObservations() {
+		return new Evidence(commands(), new Entities(commands(), new Words(Locale.ENGLISH)), new Words(Locale.ENGLISH)).count();
+	}
+
+	@Test
+	public void anObservationThatCannotBeTrueIsNotAddedAndALineSaysSo() throws Exception {
+		askAboutDanger();
+		on(() -> {
+			String first = beliefs().textOf(answer().getAsked());
+			click("HarmPotential(ST2, T0)", "false"); // 0.0%
+			assertEquals("HarmPotential(ST2, T0) = false can't be true together with what you observed. It wasn't added.", text("beliefsRefused"));
+			assertEquals("18", text("evidenceCount"));
+			assertEquals(first, beliefs().textOf(answer().getAsked()));
+			click("HarmPotential(ST1, T0)", "false");
+			assertNull("the next one that works takes the line away", text("beliefsRefused"));
+			return null;
+		});
+	}
+
+	@Test
+	public void anObservationOfTheKnowledgeBaseIsExplainedAndStays() throws Exception {
+		askAboutDanger();
+		on(() -> {
+			chooseInList(node("CloakMode(ST1)"));
+			click("CloakMode(ST1)", "true");
+			assertEquals("18", text("evidenceCount"));
+			assertTrue(text("beliefsKnown"), text("beliefsKnown").startsWith("The network was built from this observation."));
+			assertFalse("there is nothing to press", part("beliefsBars").isFocusable());
+			return null;
+		});
+	}
+
+	// ---- the model changes ----
+
+	@Test
+	public void afterAChangeTheStatusLineOffersToAskAgain() throws Exception {
+		askAboutDanger();
+		Answer first = answer();
+		on(() -> {
+			editor.getHeader().views.setSelectedIndex(0);
+			editor.getController().editedElsewhere();
+			return null;
+		});
+		on(() -> {
+			assertSame("the answer stays", first, answer());
+			editor.getHeader().views.setSelectedIndex(2);
+			assertEquals("The model has changed since this answer.", status());
+			pressStatus("Ask again");
+			return null;
+		});
+		waitUntil(() -> QueryRun.getCurrent() == null);
+		on(() -> {
+			assertFalse(first == answer());
+			assertEquals("DangerToSelf(ST0, T0)", text("beliefsNode"));
+			assertEquals("Built from 36 observations: 38 nodes, 62 arcs.", status());
+			return null;
+		});
+	}
+
+	private void pressStatus(String word) {
+		for (Component button : buttons(editor.getStatus())) {
+			if (word.equals(((AbstractButton) button).getText()) && button.isVisible()) {
+				((AbstractButton) button).doClick(0);
+				return;
+			}
+		}
+		fail("no " + word + " after " + status());
+	}
+
+	private static List<Component> buttons(Container parent) {
+		List<Component> found = new ArrayList<>();
+		for (Component child : parent.getComponents()) {
+			if (child instanceof AbstractButton) {
+				found.add(child);
+			} else if (child instanceof Container) {
+				found.addAll(buttons((Container) child));
+			}
+		}
+		return found;
+	}
+
+	@Test
+	public void askAgainOpensTheSameQuestionAndAnMFragCanBeOpened() throws Exception {
+		askAboutDanger();
+		on(() -> {
+			chooseInList(node("HarmPotential(ST3, T0)"));
+			press("openItsMFrag");
+			assertEquals(0, editor.getHeader().views.getSelectedIndex());
+			ResidentNode harm = editor.getModel().getDomainResidentNode("HarmPotential");
+			assertSame(harm.getMFrag(), editor.getController().getCurrentMFrag());
+			assertSame(harm, editor.getController().getSelectedNode());
+			editor.getHeader().views.setSelectedIndex(2);
+			editor.getQueryPanel().setNode(harm);
+			press("beliefsAskAgain");
+			assertTrue(editor.isAsking());
+			assertEquals("DangerToSelf", editor.getQueryPanel().getNode().getName());
+			assertEquals(Arrays.asList("ST0", "T0"), editor.getQueryPanel().getNames());
+			return null;
+		});
+	}
+
+	// ---- other networks ----
+
+	/** What an algorithm does to its result. */
+	private void change(Consumer<SSBN> change) {
+		ISSBNGenerator real = commands().getSSBNGenerator();
+		commands().setSSBNGenerator((ISSBNGenerator) Proxy.newProxyInstance(getClass().getClassLoader(), new Class<?>[] {ISSBNGenerator.class},
+				(proxy, method, arguments) -> {
+					Object result = method.invoke(real, arguments);
+					if (result instanceof SSBN) {
+						change.accept((SSBN) result);
+					}
+					return result;
+				}));
+	}
+
+	@Test
+	public void warningsHaveALineWithTheirNumberAndAList() throws Exception {
+		change(ssbn -> ssbn.setWarningList(Arrays.asList(new SSBNWarning(SSBNWarning.CONTEXT_NODE_FAILURE, null, null, "MFrag", "condition"),
+				new SSBNWarning(SSBNWarning.CONTEXT_NODE_FAILURE, null, null, "MFrag", "condition"))));
+		askAboutDanger();
+		on(() -> {
+			assertEquals("2 warnings while building this network", text("beliefsWarnings"));
+			press("showWarnings");
+			assertEquals("Warnings", dialogs.get(0).getTitle());
+			assertFalse(((JTextArea) all(dialogs.get(0), "answerText").get(0)).getText().isEmpty());
+			return null;
+		});
+	}
+
+	/** An influence diagram can't be shown here. */
+	@Test
+	public void anAnswerWithDecisionsHasAWindowAndTheViewSaysWhere() throws Exception {
+		change(ssbn -> {
+			UtilityNode utility = new UtilityNode();
+			utility.setName("Cost");
+			ssbn.getNetwork().addNode(utility);
+		});
+		ask("HarmPotential", "ST4", "T0");
+		on(() -> {
+			assertEquals(1, windows.size());
+			assertEquals(2, editor.getHeader().views.getSelectedIndex());
+			assertNull(answer());
+			assertEquals("The answer is in the window \"HarmPotential(ST4, T0)\"", text("beliefsElsewhere"));
+			assertTrue(part("beliefsShowIt").isVisible());
+			return null;
+		});
+	}
+
+	// ---- files ----
+
+	@Test
+	public void theNetworkThePictureAndTheLogCanBeSaved() throws Exception {
+		askAboutDanger();
+		File network = new File(folder.getRoot(), "answer"), picture = new File(folder.getRoot(), "answer.png");
+		on(() -> {
+			beliefs().getFiles().setChoose(chooser -> {
+				assertEquals("DangerToSelf_ST0_T0.net", chooser.getSelectedFile().getName());
+				return network;
+			});
+			press("saveNetwork");
+			assertEquals("Saved as answer.net.", status());
+			beliefs().getFiles().setChoose(chooser -> picture);
+			press("saveBeliefsPicture");
+			assertEquals("Saved as answer.png.", status());
+			return null;
+		});
+		assertNotNull("files keep today's names", ((Network) new NetIO().load(new File(folder.getRoot(), "answer.net"))).getNode("DangerToSelf__ST0_T0"));
+		Rectangle shown = on(() -> beliefs().getCanvas().getContentBounds());
+		assertEquals("all of it, twice as sharp", 2 * shown.width, ImageIO.read(picture).getWidth());
+		on(() -> {
+			for (Component item : editor.moreMenu().getComponents()) {
+				if (item instanceof AbstractButton && !"options".equals(item.getName()) && !"savePicture".equals(item.getName())) {
+					assertTrue(item.getName(), item.isEnabled());
+					((AbstractButton) item).doClick(0);
+				}
+			}
+			assertEquals(Arrays.asList("Print", "Show log"), Arrays.asList(dialogs.get(0).getTitle(), dialogs.get(1).getTitle()));
+			assertTrue(((JTextArea) all(dialogs.get(1), "answerText").get(0)).getText().length() > 100);
+			return null;
+		});
+	}
+
+	@Test
+	public void theBarOfTheMostLikelyStateIsNamedWithItsNumberOnCopy() throws Exception {
+		askAboutDanger();
+		String text = on(() -> beliefs().textOf(answer().getAsked()));
+		assertTrue(text, text.startsWith("DangerToSelf(ST0, T0)\n"));
+		assertTrue(text, text.contains("Un\t74."));
+		assertEquals(Collections.emptyList(), windows);
+	}
+}
