@@ -15,6 +15,7 @@ import unbbayes.prs.Graph;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.SingleEntityNetwork;
+import unbbayes.prs.mebn.IMultiEntityNode;
 import unbbayes.prs.mebn.InputNode;
 import unbbayes.prs.mebn.MFrag;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
@@ -22,8 +23,10 @@ import unbbayes.prs.mebn.OrdinaryVariable;
 import unbbayes.prs.mebn.ResidentNode;
 import unbbayes.prs.mebn.exception.ArgumentNodeAlreadySetException;
 import unbbayes.prs.mebn.exception.CycleFoundException;
+import unbbayes.prs.mebn.exception.DuplicatedNameException;
 import unbbayes.prs.mebn.exception.MFragDoesNotExistException;
 import unbbayes.prs.mebn.exception.OVDontIsOfTypeExpected;
+import unbbayes.prs.mebn.exception.ReservedWordException;
 import unbbayes.util.mebn.extension.manager.MEBNPluginNodeManager;
 
 /**
@@ -44,6 +47,7 @@ class EditorController extends NetworkController implements MFragCommands {
 	private boolean modelSelected;
 	private boolean told = true;
 	private boolean edited;
+	private boolean renamed;
 
 	/** @param listener is told on the interface thread when the selection, the MFrag that is drawn or the model has changed */
 	EditorController(MultiEntityBayesianNetwork model, Runnable listener) {
@@ -91,6 +95,44 @@ class EditorController extends NetworkController implements MFragCommands {
 		boolean was = edited;
 		edited = false;
 		return was;
+	}
+
+	/** @return whether the canvas must be drawn again, because a name it may show was changed from outside it */
+	boolean takeRenamed() {
+		boolean was = renamed;
+		renamed = false;
+		return was;
+	}
+
+	/**
+	 * Gives the model, an MFrag or a resident node another name.
+	 *
+	 * @throws DuplicatedNameException if something in the model has the name
+	 * @throws ReservedWordException   if the file format or the knowledge base uses the word
+	 */
+	void rename(Object element, String name) throws DuplicatedNameException, ReservedWordException {
+		if (element instanceof MFrag) {
+			commands.renameMFrag((MFrag) element, name);
+		} else if (element instanceof ResidentNode) {
+			commands.renameResidentNode((ResidentNode) element, name);
+		} else {
+			commands.renameMTheory(name);
+		}
+		renamed = true;
+		edited();
+	}
+
+	/** Removes an MFrag with its nodes. If it was the current one, another takes its place. */
+	void deleteMFrag(MFrag mfrag) {
+		// one by one: input nodes elsewhere forget the residents, and the names are free again
+		for (Node node : new ArrayList<Node>(mfrag.getNodes())) {
+			if (node instanceof IMultiEntityNode) {
+				commands.delete(node);
+			}
+		}
+		commands.removeMFrag(mfrag);
+		edited = true;
+		unselectAll();
 	}
 
 	/**

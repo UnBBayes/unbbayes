@@ -5,24 +5,31 @@ import java.awt.CardLayout;
 import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.Font;
+import java.awt.Rectangle;
 import java.awt.event.ActionEvent;
 import java.awt.event.ComponentAdapter;
 import java.awt.event.ComponentEvent;
+import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
-import java.util.function.Consumer;
 
 import javax.swing.AbstractAction;
 import javax.swing.BorderFactory;
 import javax.swing.JLabel;
+import javax.swing.JMenuItem;
 import javax.swing.JPanel;
+import javax.swing.JPopupMenu;
 import javax.swing.JScrollPane;
+import javax.swing.JTextArea;
 import javax.swing.JTextField;
 import javax.swing.JToolTip;
 import javax.swing.JTree;
@@ -37,6 +44,7 @@ import javax.swing.tree.TreeCellRenderer;
 import javax.swing.tree.TreePath;
 import javax.swing.tree.TreeSelectionModel;
 
+import com.formdev.flatlaf.icons.FlatSearchIcon;
 import com.formdev.flatlaf.util.UIScale;
 
 import unbbayes.draw.CanvasPalette;
@@ -59,35 +67,57 @@ class ModelTree extends JPanel {
 
 	private static final long serialVersionUID = 1L;
 
+	/** What the user can do with a row. The element is the model, an MFrag or a node. */
+	interface Commands {
+
+		/** Shows an element that was selected. */
+		void open(Object element);
+
+		void addMFrag();
+
+		/** Adds a node to an MFrag. */
+		void addNode(Part kind, MFrag mfrag);
+
+		void delete(Object element);
+
+		/** Gives an element another name. @return why it can't have it, in words; null if it has it now */
+		String rename(Object element, String name);
+
+		/** Shows a line of text in the status line; null for what it shows when there is nothing to say. */
+		void say(String text);
+	}
+
 	private static final int MARGIN = 12;
 
 	private final Words words;
-	private final Consumer<Object> opener;
+	private final Commands commands;
 	private final JTextField filter = new JTextField();
 	private final Tree tree = new Tree();
-	private final JLabel nothing = new JLabel();
+	private final JTextArea nothing = Look.wrapped(""); // plain text: what was typed is never HTML
 	private final CardLayout cards = new CardLayout();
 	private final JPanel body = new JPanel(cards);
 	private final JScrollPane scroll = new JScrollPane(tree, JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED,
 			JScrollPane.HORIZONTAL_SCROLLBAR_AS_NEEDED);
 	/** The MFrags the user has open while there is no filter. */
 	private final Set<MFrag> open = new HashSet<MFrag>();
-	private final Map<Object, DefaultMutableTreeNode> rows = new LinkedHashMap<Object, DefaultMutableTreeNode>();
+	/** By identity: a node's hash code is its name's, which can change. */
+	private final Map<Object, DefaultMutableTreeNode> rows = new IdentityHashMap<Object, DefaultMutableTreeNode>();
 	private MultiEntityBayesianNetwork model;
 	/** What is selected, also while the filter hides its row. */
 	private Object current;
 	/** On while the tree is filled or follows the canvas, so that it doesn't answer itself. */
 	private boolean quiet;
 
-	/** @param opener is given the model, the MFrag or the node that the user selects */
-	ModelTree(Words words, Consumer<Object> opener) {
+	/** @param commands is told what the user selects and asks for */
+	ModelTree(Words words, Commands commands) {
 		super(new BorderLayout());
 		this.words = words;
-		this.opener = opener;
+		this.commands = commands;
 		setName("modelTab");
 		filter.setName("modelFilter");
 		filter.putClientProperty("JTextField.placeholderText", words.get("filter"));
 		filter.putClientProperty("JTextField.showClearButton", true);
+		filter.putClientProperty("JTextField.leadingIcon", new FlatSearchIcon());
 		filter.getAccessibleContext().setAccessibleName(words.get("filter"));
 		filter.getDocument().addDocumentListener(new DocumentListener() {
 			@Override
@@ -115,11 +145,12 @@ class ModelTree extends JPanel {
 			}
 		});
 		tree.setName("modelTree");
+		tree.setCellEditor(new RenameField(words.get("renameField"), commands::rename, commands::say));
 		tree.getAccessibleContext().setAccessibleName(words.get("tree"));
 		tree.addTreeSelectionListener(e -> {
 			if (!quiet && e.getNewLeadSelectionPath() != null) {
 				current = elementOf(e.getNewLeadSelectionPath());
-				opener.accept(current);
+				commands.open(current);
 			}
 		});
 		tree.addTreeExpansionListener(new TreeExpansionListener() {
@@ -133,8 +164,7 @@ class ModelTree extends JPanel {
 				remember(event, false);
 			}
 		});
-		nothing.setText(words.get("filterNothing"));
-		nothing.setVerticalAlignment(JLabel.TOP);
+		nothing.setName("filterNothing");
 		body.add(scroll, "tree");
 		body.add(nothing, "nothing");
 		add(filter, BorderLayout.NORTH);
@@ -175,7 +205,7 @@ class ModelTree extends JPanel {
 		String wanted = filterText();
 		rows.clear();
 		DefaultMutableTreeNode root = row(model);
-		boolean any = wanted.isEmpty();
+		boolean any = wanted.isEmpty() || model.getDomainMFragList().isEmpty(); // no field to empty then
 		for (MFrag mfrag : model.getDomainMFragList()) {
 			boolean all = matches(mfrag.getName(), wanted);
 			List<Node> shown = new ArrayList<Node>();
@@ -195,7 +225,7 @@ class ModelTree extends JPanel {
 		}
 		quiet = true;
 		try {
-			tree.setModel(new DefaultTreeModel(root));
+			tree.setModel(new Rows(root));
 			for (Map.Entry<Object, DefaultMutableTreeNode> row : rows.entrySet()) {
 				if (row.getKey() instanceof MFrag && (!wanted.isEmpty() || open.contains(row.getKey()))) {
 					tree.expandPath(new TreePath(row.getValue().getPath()));
@@ -204,6 +234,10 @@ class ModelTree extends JPanel {
 			show(current, false);
 		} finally {
 			quiet = false;
+		}
+		filter.setVisible(!model.getDomainMFragList().isEmpty()); // nothing to filter yet
+		if (!any) {
+			nothing.setText(words.get("filterNothing", filter.getText().trim()));
 		}
 		cards.show(body, any ? "tree" : "nothing");
 	}
@@ -239,7 +273,7 @@ class ModelTree extends JPanel {
 	}
 
 	/**
-	 * Selects a row, opens what it is in and scrolls to it, without telling the opener. An element that has no row, such as
+	 * Selects a row, opens what it is in and scrolls to it, without opening it. An element that has no row, such as
 	 * a variable, selects its MFrag.
 	 */
 	void select(Object element) {
@@ -275,6 +309,61 @@ class ModelTree extends JPanel {
 		}
 	}
 
+	/** Names can be changed for the model, an MFrag and a resident node; the others are named by what they say. */
+	static boolean canRename(Object element) {
+		Part part = Part.of(element);
+		return element != null && (part == Part.MODEL || part == Part.MFRAG || part == Part.RESIDENT);
+	}
+
+	/** Opens the field that renames a row. */
+	void rename(Object element) {
+		DefaultMutableTreeNode row = rows.get(element);
+		if (row != null && canRename(element)) {
+			tree.startEditingAtPath(new TreePath(row.getPath()));
+		}
+	}
+
+	/** @return the menu of a row: what the classic tree's has, and <i>Rename</i> */
+	JPopupMenu menuOf(Object element) {
+		JPopupMenu menu = new JPopupMenu();
+		menu.setName("treeMenu");
+		Part part = Part.of(element);
+		if (part != Part.MODEL) {
+			item(menu, "menuOpen", () -> commands.open(element));
+		}
+		if (canRename(element)) {
+			item(menu, "menuRename", () -> rename(element));
+		}
+		if (part == Part.MODEL) {
+			menu.addSeparator();
+			item(menu, "menuAddMFrag", commands::addMFrag);
+		} else {
+			if (part == Part.MFRAG) {
+				menu.addSeparator();
+				item(menu, "menuAddResident", () -> commands.addNode(Part.RESIDENT, (MFrag) element));
+				item(menu, "menuAddInput", () -> commands.addNode(Part.INPUT, (MFrag) element));
+				item(menu, "menuAddContext", () -> commands.addNode(Part.CONTEXT, (MFrag) element));
+			}
+			menu.addSeparator();
+			item(menu, "menuDelete", () -> commands.delete(element));
+		}
+		return menu;
+	}
+
+	private void item(JPopupMenu menu, String key, Runnable action) {
+		JMenuItem item = new JMenuItem(words.get(key));
+		item.setName(key);
+		item.addActionListener(e -> action.run());
+		menu.add(item);
+	}
+
+	private void showMenu(TreePath path, int x, int y) {
+		if (path != null && !tree.isEditing()) {
+			tree.setSelectionPath(path); // the menu is about the row that is marked
+			menuOf(elementOf(path)).show(tree, x, y);
+		}
+	}
+
 	/** @return the tree, for tests and for the window's focus */
 	JTree getTree() {
 		return tree;
@@ -302,7 +391,7 @@ class ModelTree extends JPanel {
 		scroll.setBorder(BorderFactory.createEmptyBorder(UIScale.scale(8), 0, 0, 0));
 		scroll.setBackground(palette.nodeFill());
 		scroll.getViewport().setBackground(palette.nodeFill());
-		nothing.setForeground(palette.mutedText());
+		Look.theme(nothing, Font.PLAIN, 0, true);
 		nothing.setBorder(BorderFactory.createEmptyBorder(margin, margin, 0, margin));
 		tree.applyTheme(palette);
 	}
@@ -313,6 +402,21 @@ class ModelTree extends JPanel {
 		super.doLayout();
 		int margin = UIScale.scale(MARGIN);
 		filter.setBounds(margin, filter.getY(), Math.max(0, getWidth() - 2 * margin), filter.getHeight());
+	}
+
+	/** The rows' model. {@link RenameField} has renamed the element already, and the row keeps the element. */
+	private class Rows extends DefaultTreeModel {
+
+		private static final long serialVersionUID = 1L;
+
+		Rows(DefaultMutableTreeNode root) {
+			super(root);
+		}
+
+		@Override
+		public void valueForPathChanged(TreePath path, Object name) {
+			// the default would put the text in the element's place
+		}
 	}
 
 	/** The rows: a shape and a name, and beside the model how many MFrags it has. */
@@ -326,6 +430,51 @@ class ModelTree extends JPanel {
 			setShowsRootHandles(false);
 			getSelectionModel().setSelectionMode(TreeSelectionModel.SINGLE_TREE_SELECTION);
 			setCellRenderer(new Row());
+			setToggleClickCount(0); // a double-click renames; the arrow opens and closes
+			setInvokesStopCellEditing(true); // a click elsewhere keeps the new name
+			setEditable(true);
+			// some themes have F2 for this, but not on a Mac
+			getInputMap().put(KeyStroke.getKeyStroke(KeyEvent.VK_F2, 0), "rename");
+			getActionMap().put("rename", new AbstractAction() {
+				private static final long serialVersionUID = 1L;
+
+				@Override
+				public void actionPerformed(ActionEvent e) {
+					if (getSelectionPath() != null) {
+						rename(elementOf(getSelectionPath()));
+					}
+				}
+			});
+			addMouseListener(new MouseAdapter() {
+				@Override
+				public void mousePressed(MouseEvent e) {
+					popup(e);
+				}
+
+				@Override
+				public void mouseReleased(MouseEvent e) {
+					popup(e); // Windows asks for the menu here
+				}
+
+				private void popup(MouseEvent e) {
+					if (e.isPopupTrigger()) {
+						showMenu(getClosestPathForLocation(e.getX(), e.getY()), e.getX(), e.getY());
+					}
+				}
+			});
+			getInputMap().put(KeyStroke.getKeyStroke(KeyEvent.VK_CONTEXT_MENU, 0), "menu");
+			getInputMap().put(KeyStroke.getKeyStroke(KeyEvent.VK_F10, InputEvent.SHIFT_DOWN_MASK), "menu");
+			getActionMap().put("menu", new AbstractAction() {
+				private static final long serialVersionUID = 1L;
+
+				@Override
+				public void actionPerformed(ActionEvent e) {
+					Rectangle row = getSelectionPath() == null ? null : getPathBounds(getSelectionPath());
+					if (row != null) {
+						showMenu(getSelectionPath(), row.x, row.y + row.height);
+					}
+				}
+			});
 			setToolTipText(""); // so that the rows' tooltips show
 			addComponentListener(new ComponentAdapter() {
 				/** The count at the right moves with the edge, and the tree keeps the sizes of its rows. */
@@ -336,6 +485,11 @@ class ModelTree extends JPanel {
 					}
 				}
 			});
+		}
+
+		@Override
+		public boolean isPathEditable(TreePath path) {
+			return canRename(elementOf(path));
 		}
 
 		void applyTheme(CanvasPalette palette) {
@@ -370,13 +524,13 @@ class ModelTree extends JPanel {
 		}
 
 		@Override
-		public String getToolTipText(java.awt.event.MouseEvent event) {
+		public String getToolTipText(MouseEvent event) {
 			TreePath path = getPathForLocation(event.getX(), event.getY());
 			if (path == null) {
 				return null;
 			}
 			// only a name that is cut needs one
-			java.awt.Rectangle row = getPathBounds(path);
+			Rectangle row = getPathBounds(path);
 			return row != null && row.x + row.width > getVisibleRect().x + getVisibleRect().width
 					? convertValueToText(path.getLastPathComponent(), false, false, false, 0, false) : null;
 		}
