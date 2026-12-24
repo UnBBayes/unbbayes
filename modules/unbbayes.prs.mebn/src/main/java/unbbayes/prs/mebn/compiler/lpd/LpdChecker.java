@@ -113,6 +113,10 @@ public final class LpdChecker {
 	private final Set<Entry> unused = new LinkedHashSet<Entry>();
 	/** the names after {@code any} or {@code all} that already have a warning: one place each is enough */
 	private final Set<String> unknown = new LinkedHashSet<String>();
+	/** the {@code any} or {@code all} of the condition that is being checked */
+	private LpdTree.Quantified guard;
+	/** the parents that already have a warning, each with the names after its {@code any} or {@code all} */
+	private final Set<String> unmatched = new LinkedHashSet<String>();
 
 	private LpdChecker(String source, ResidentNode node, Collection<String> functions) {
 		this.source = source;
@@ -139,8 +143,9 @@ public final class LpdChecker {
 
 	/**
 	 * What the compiler accepts although it is probably a mistake: a variable that nothing uses, because {@code [ Hgih = .2 ]} gives a
-	 * variable a value when the state {@code High} is misspelt, and the row's probabilities are then not the ones the author meant; and a
-	 * name after {@code any} or {@code all} that is not a variable of the MFrag.
+	 * variable a value when the state {@code High} is misspelt, and the row's probabilities are then not the ones the author meant; a name
+	 * after {@code any} or {@code all} that is not a variable of the MFrag; and a parent in the condition that has none of the variables
+	 * after its {@code any} or {@code all}.
 	 *
 	 * @param script a script that the compiler accepts
 	 * @param node   the node that has it, in its MFrag and model
@@ -181,6 +186,7 @@ public final class LpdChecker {
 			Case c = (Case) body;
 			for (Arm arm : c.arms) {
 				varset(arm.guard);
+				guard = arm.guard; // before the body: a nested "if" has a guard of its own
 				condition(arm.guard.head);
 				body(arm.body, outer);
 			}
@@ -334,6 +340,7 @@ public final class LpdChecker {
 			return; // what the right side can be depends on the left one
 		}
 		arguments(c.left);
+		matched(c.left);
 		Collection<String> values = values(c.left.name);
 		if (values.contains(c.right.name)) {
 			if (c.right.args != null) {
@@ -341,6 +348,7 @@ public final class LpdChecker {
 			}
 		} else if (isConditionant(c.right.name)) {
 			arguments(c.right);
+			matched(c.right);
 		} else {
 			Set<String> candidates = new LinkedHashSet<String>(values);
 			candidates.addAll(conditionants());
@@ -349,6 +357,43 @@ public final class LpdChecker {
 				hint = MessageFormat.format(LpdDiagnostic.text("ValuesAre"), listed(values));
 			}
 			error(Code.UNKNOWN_STATE, c.right, "UnknownState", c.right.name, c.left.name, hint);
+		}
+	}
+
+	/**
+	 * Warns about a parent that has arguments, but none of the variables after its {@code any} or {@code all}. For the
+	 * compiler, a comparison with such a parent is always false. For a nested {@code if} it looks only at the variables of that
+	 * {@code if}, not at those of the ones around it.
+	 */
+	private void matched(Name name) {
+		for (String each : guard.varset) {
+			if (node.getMFrag().getOrdinaryVariableByName(each) == null) {
+				return; // it has a warning of its own, and is probably the missing variable, misspelt
+			}
+		}
+		Set<String> missing = new LinkedHashSet<String>();
+		for (MultiEntityNode parent : parents(name.name)) {
+			List<String> variables = new ArrayList<String>();
+			for (OrdinaryVariable variable : parent.getOrdinaryVariablesInArgument()) {
+				if (variable != null) {
+					variables.add(variable.getName());
+				}
+			}
+			if (name.args != null && !name.args.containsAll(variables)) {
+				continue; // the arguments written say that another parent with this name is meant
+			}
+			if (variables.isEmpty() || !Collections.disjoint(variables, guard.varset)) {
+				return;
+			}
+			missing.addAll(variables);
+		}
+		if (missing.isEmpty() && node.getMFrag().getOrdinaryVariableByName(name.name) != null && !guard.varset.contains(name.name)) {
+			missing.add(name.name); // a variable of the MFrag in a condition is matched like a parent that has it as its argument
+		}
+		if (!missing.isEmpty() && unmatched.add(name + " " + guard.varset)) {
+			String pattern = missing.size() == 1 ? "UnmatchedParent" : "UnmatchedParentOneOf";
+			warn(Code.UNMATCHED_PARENT, name.start, name.end, pattern, name.toString(), listed(missing),
+					guard.kind == LpdTree.Kind.ANY ? "any" : "all");
 		}
 	}
 

@@ -213,6 +213,33 @@ public class LpdCheckerTest {
 		}
 	}
 
+	/** Such a comparison is always false (#3181); {@code UnmatchedParentTableTest} compares this with the tables. */
+	@Test
+	public void anAnyThatNeverMatchesAParentIsAWarning() throws Exception {
+		String species = "OperatorSpecies = Klingon";
+		warnings("if any t have ( " + species + " ) [ Un = 1 ] else [ Un = 1 ]",
+				"Line 1, column 17: 'OperatorSpecies' needs 'st' after \"any\". Without it, this comparison is always false.");
+		warnings("if all s have ( HarmPotential(st,t) = true ) [ Un = 1 ] else [ Un = 1 ]", "Line 1, column 17: 'HarmPotential(st,t)' needs one of "
+				+ "these variables after \"all\": st, t. Without one, this comparison is always false.");
+		// the parent on the right, one warning for a parent that is there twice, and each "if" on its own
+		assertEquals(1, LpdChecker.warnings("if any t have ( HarmPotential = true & " + species + " | " + species + " ) [ Un = 1 ] else [ Un = 1 ]",
+				danger()).size());
+		assertEquals(2, LpdChecker.warnings("if any t have ( " + species + " ) [ Un = 1 ] else if any s have ( " + species + " ) [ Un = 1 ] else [ Un = 1 ]",
+				danger()).size());
+		// the nested "if" has the variable, the one around it doesn't, and the other way round
+		String nested = "if any %s have ( " + species + " ) [ if any %s have ( " + species + " ) [ Un = 1 ] else [ Un = 1 ] ] else [ Un = 1 ]";
+		assertEquals(17, LpdChecker.warnings(String.format(nested, "t", "st"), danger()).get(0).getColumn());
+		assertTrue(LpdChecker.warnings(String.format(nested, "st", "t"), danger()).get(0).getColumn() > 40);
+		warnings(when("HarmPotential = true & " + species));
+		warnings("if any t.st have ( " + species + " ) [ Un = 1 ] else [ Un = 1 ]");
+		// a name that is not a variable has its own warning, and is probably the missing one
+		assertEquals(Code.UNKNOWN_VARIABLE, LpdChecker.warnings("if any t.ts have ( " + species + " ) [ Un = 1 ] else [ Un = 1 ]", danger()).get(0).getCode());
+		assertEquals(1, LpdChecker.warnings("if any t.ts have ( " + species + " ) [ Un = 1 ] else [ Un = 1 ]", danger()).size());
+		Locale.setDefault(new Locale("pt", "BR"));
+		assertTrue(LpdChecker.warnings("if any t have ( " + species + " ) [ Un = 1 ] else [ Un = 1 ]", danger()).get(0).getMessage()
+				.startsWith("Linha 1, coluna 17: 'OperatorSpecies' precisa de 'st' depois de \"any\"."));
+	}
+
 	/** In Turkish, the lowercase of "I" is not "i", so a state written in another case must not depend on the computer's language. */
 	@Test
 	public void statesDoNotDependOnTheComputersLanguage() throws Exception {

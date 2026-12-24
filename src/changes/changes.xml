@@ -21,6 +21,9 @@
 			<action dev="Rommel Carvalho" type="add" issue="2602">
 				Plug-in MEBN 1.24.0: both LPD script editors show every error of a script at once, each with its line and column, instead of only the first; a script that compiles gets a warning for a name that is probably a misspelt state, and for a name after any or all that is not a variable of the MFrag. (2602)
 			</action>
+			<action dev="Rommel Carvalho" type="add" issue="3181">
+				Plug-in MEBN 1.24.0: both LPD script editors warn about a parent in a condition that has none of the variables after its any or all, because a comparison with it is always false, and name the variable it needs. (3181)
+			</action>
 			<action dev="Rommel Carvalho" type="fix" issue="2951">
 				Plug-in MEBN 1.24.0: in an LPD script, a state or variable that starts with a lowercase "i" is no longer taken for an "if" after a comma, and an "IF" in capitals after a comma is. (2951)
 			</action>

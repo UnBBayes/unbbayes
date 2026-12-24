@@ -69,6 +69,8 @@ public class Resources_pt extends ListResourceBundle {
 		{"UnknownFunction","Linha {0}, coluna {1}: não existe a função ''{2}''."},
 		{"UnusedVariable","Linha {0}, coluna {1}: ''{2}'' não é um estado de ''{3}'', então é uma variável, e nada a usa. Os estados são: {4}."},
 		{"UnknownVariable","Linha {0}, coluna {1}: ''{2}'' não é uma variável da MFrag, então não corresponde a nenhum pai que tenha argumentos. As variáveis são: {3}."},
+		{"UnmatchedParent","Linha {0}, coluna {1}: ''{2}'' precisa de ''{3}'' depois de \"{4}\". Sem isso, esta comparação é sempre falsa."},
+		{"UnmatchedParentOneOf","Linha {0}, coluna {1}: ''{2}'' precisa de uma destas variáveis depois de \"{4}\": {3}. Sem nenhuma, esta comparação é sempre falsa."},
 		{"DidYouMean"," Você quis dizer ''{0}''?"},
 		{"ValuesAre"," Os valores são: {0}."},
 	};
