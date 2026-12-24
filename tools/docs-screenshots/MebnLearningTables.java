@@ -61,6 +61,8 @@ public class MebnLearningTables {
 			shoot("17-keys-proposed");
 			press("cancelKeys");
 			shoot("data-no-keys");
+			open(new File(tables, "vehicle.sqlite"));
+			shoot("data-sqlite");
 			open(new File(tables, "vehicle-unlinked"));
 			shoot("data-proposed-link");
 			open(new File(tables, "factory-tables"));

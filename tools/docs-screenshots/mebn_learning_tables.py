@@ -1,12 +1,14 @@
 """Tables for the pictures of the MEBN Learning window's Data page (#3019): python3 mebn_learning_tables.py EXAMPLE OUT
 
-EXAMPLE is the folder of the vehicle tables that come with the plug-in. The others are made from it, always the same: with gaps, without keys, without links, with
-a line that can't be read; and one of machines, whose readings have a key of two columns."""
+EXAMPLE is the folder of the vehicle tables that come with the plug-in. The others are made from it, always the same: with gaps, without keys, without links, in
+a SQLite file, with a line that can't be read; and one of machines, whose readings have a key of two columns."""
 
+import contextlib
 import csv
 import json
 import random
 import shutil
+import sqlite3
 import sys
 from pathlib import Path
 
@@ -57,6 +59,20 @@ def factory(folder: Path) -> None:
     (folder / "database.json").write_text(json.dumps(stated, indent=1), encoding="utf-8")
 
 
+def sqlite(source: Path, database: Path) -> None:
+    """The same tables in a SQLite file, with the keys stated in it."""
+    spec = json.loads((source / "database.json").read_text(encoding="utf-8"))
+    with contextlib.closing(sqlite3.connect(database)) as db, db:
+        for table, about in spec["tables"].items():
+            head, *rows = csv.reader((source / f"{table}.csv").read_text(encoding="utf-8").splitlines())
+            parts = [f'"{c}" TEXT' for c in head] + [f"PRIMARY KEY ({', '.join(about['primary_key'])})"]
+            for link in spec["foreign_keys"]:
+                if link["table"] == table:
+                    parts.append(f'FOREIGN KEY ({", ".join(link["columns"])}) REFERENCES "{link["references"]}"')
+            db.execute(f'CREATE TABLE "{table}" ({", ".join(parts)})')
+            db.executemany(f'INSERT INTO "{table}" VALUES ({", ".join("?" * len(head))})', rows)
+
+
 out.mkdir(parents=True, exist_ok=True)
 copy("vehicle-tables")
 gaps(copy("vehicle-gaps"))
@@ -65,6 +81,9 @@ unlinked = copy("vehicle-unlinked") / "database.json"
 unlinked.write_text(
     json.dumps(json.loads(unlinked.read_text(encoding="utf-8")) | {"foreign_keys": []}), encoding="utf-8"
 )
+database = out / "vehicle.sqlite"
+database.unlink(missing_ok=True)
+sqlite(out / "vehicle-tables", database)
 broken = copy("vehicle-broken") / "Report.csv"
 lines = broken.read_text(encoding="utf-8").split("\n")
 lines[212] += ",extra"
