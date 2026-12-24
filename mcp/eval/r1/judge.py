@@ -130,7 +130,7 @@ def check(out, model, identity, commit, log=print):
 
 # ---------------------------------------------------------------- the labels
 
-def must_have_passed(passed, identity, settings):
+def must_have_passed(passed, identity, settings, log=print):
     """The judge that labels is the one that passed: the same model, prompt and settings. `passed` is its judge-check.json."""
     if not passed["qualifies"]:
         raise runner.Stop("this judge has not passed the check")
@@ -138,6 +138,8 @@ def must_have_passed(passed, identity, settings):
     changed = [k for k, v in now.items() if passed.get(k) != v]
     if changed:
         raise runner.Stop("the check was passed with another %s" % ", ".join(changed))
+    if passed.get("provider_version") != identity["provider_version"]:         # said, not refused: the Research lead decides what it means
+        log("NOTE: the check was passed with %s, and this is %s" % (passed.get("provider_version"), identity["provider_version"]))
 
 
 def label(folder, items, model, identity, tasks=("T1", "T2"), log=print):
@@ -158,7 +160,8 @@ def label(folder, items, model, identity, tasks=("T1", "T2"), log=print):
                 transcript = json.load(f)
             item = items[task][line["item"]]
             found, reason, _ = ask(model, pieces(line["arm"], transcript, line, item.gold or item.query, item.states, item.truth))
-            copy = dict(line, judge_reason=reason, judge_model=identity["model_id"], judge_digest=identity["model_digest"])
+            copy = dict(line, judge_reason=reason, judge_model=identity["model_id"], judge_digest=identity["model_digest"],
+                        judge_provider_version=identity["provider_version"])
             if found:
                 copy.update(judge_class=found, judge_prompt_sha256=results.JUDGE_PROMPT_SHA256)
             results.append_line(target, copy)
