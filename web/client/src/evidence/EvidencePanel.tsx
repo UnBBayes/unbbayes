@@ -4,6 +4,7 @@
 
 import { useRef, useState, type CSSProperties, type ReactNode } from 'react';
 
+import { onlyExplains } from '../account/ViewOnly';
 import { stateMarks, takesEvidence, utilityText, type BeliefFlowNode } from '../canvas/graph';
 import type { EvidenceHandler } from '../canvas/evidence';
 import type { Messages } from '../i18n';
@@ -95,6 +96,7 @@ function Tree({ level, render }: { level: Level; render: (node: BeliefFlowNode) 
 }
 
 export function EvidencePanel({ nodes, hierarchy, evidence, messages, pEvidence, onClearAll, onLoadEvidence = null, onSaveEvidence = null, onFind, onClose }: EvidencePanelProps) {
+  const blocked = evidence.explain && onlyExplains(evidence.explain);
   const picker = useRef<HTMLInputElement>(null);
   const [tab, setTab] = useState<Tab>('evidence');
   const [filter, setFilter] = useState('');
@@ -155,13 +157,13 @@ export function EvidencePanel({ nodes, hierarchy, evidence, messages, pEvidence,
         <>
           <div className="evidence-summary">
             <span>{pEvidence ?? messages.noEvidence}</span>
-            <button type="button" className="ub-button" disabled={!onClearAll} onClick={() => onClearAll?.()}>
+            <button type="button" className="ub-button" disabled={!blocked && !onClearAll} onClick={() => onClearAll?.()} {...blocked}>
               <Icon name="bn-reset-evidence" />
               {messages.clearAll}
             </button>
           </div>
           <div className="evidence-files">
-            <button type="button" className="ub-button" disabled={!onLoadEvidence} onClick={() => picker.current?.click()}>
+            <button type="button" className="ub-button" disabled={!blocked && !onLoadEvidence} onClick={() => picker.current?.click()} {...blocked}>
               <Icon name="folder-open" size={14} />
               {messages.evidenceLoad}
             </button>
@@ -184,7 +186,7 @@ export function EvidencePanel({ nodes, hierarchy, evidence, messages, pEvidence,
               }}
             />
           </div>
-          <p className="evidence-hint">{messages.evidenceHint}</p>
+          <p className="evidence-hint">{blocked ? messages.account.viewOnlyWhy : messages.evidenceHint}</p>
           <ul className="evidence-tree" role="tabpanel" aria-label={messages.evidenceTab}>
             <Tree level={tree} render={(n) => <EvidenceNode key={n.id} node={n} evidence={evidence} />} />
           </ul>
@@ -217,6 +219,7 @@ function EvidenceNode({ node, evidence }: { node: BeliefFlowNode; evidence: Evid
     data.finding,
   );
   const clickable = evidence.enabled && takesEvidence(data.type);
+  const readOnly = evidence.explain && { ...onlyExplains(evidence.explain), 'aria-label': undefined, title: undefined };
   return (
     <li className={`evidence-node kind-${data.type}${data.finding !== null ? ' observed' : ''}`}>
       <div className="evidence-node-name">
@@ -267,6 +270,7 @@ function EvidenceNode({ node, evidence }: { node: BeliefFlowNode; evidence: Evid
                   aria-label={bar.impossible ? `${label}. ${evidence.messages.impossibleOptionOf(data.name, bar.state)}` : label}
                   title={bar.impossible ? evidence.messages.impossibleOptionOf(data.name, bar.state) : `${label} ${evidence.messages.ruleOutHint}`}
                   onClick={(event) => evidence.onState(data.name, bar.state, event.altKey)}
+                  {...readOnly}
                 >
                   {row}
                 </button>

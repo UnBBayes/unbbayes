@@ -42,12 +42,13 @@ a {
   cursor: pointer;
 }
 
-.ub-icon-button:hover:not(:disabled) {
+.ub-icon-button:hover:not(:disabled, [aria-disabled='true']) {
   background: var(--ub-hover);
   color: var(--ub-text);
 }
 
-.ub-icon-button:disabled {
+.ub-icon-button:disabled,
+.ub-icon-button[aria-disabled='true'] {
   opacity: 0.4;
   cursor: default;
 }
@@ -75,7 +76,7 @@ button:not([class]),
 }
 
 button:not([class]):hover:not(:disabled),
-.ub-button:hover:not(:disabled) {
+.ub-button:hover:not(:disabled, [aria-disabled='true']) {
   background: var(--ub-hover);
 }
 

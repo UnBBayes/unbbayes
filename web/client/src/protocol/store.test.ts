@@ -740,6 +740,33 @@ describe('when the sign-in or the access ends (#3075)', () => {
     expect(judge(store.confirmed!, [kept])).toEqual(['changed']);
   });
 
+  it('lists the unanswered and the kept edits when the role is now viewer, and takes no new one (#1349)', async () => {
+    await signedOutWithEdits();
+    const store = page('b', 'ana');
+    state();
+    void store.edit('move_node', { name: 'Rain', x: 5, y: 5 });
+    ready({ shared: { role: 'viewer', member: true } });
+    expect(store.dropped.map((o) => o.clientOpId)).toEqual(['a1', 'a2', 'b1']);
+    expect(localStorage).toHaveLength(0);
+    expect([store.pending, store.history.undo, last().ops()]).toEqual([[], 0, []]);
+    expect(await store.edit('move_node', { name: 'Rain', x: 6, y: 6 })).toMatchObject({ type: 'rejected' });
+    expect(last().ops()).toEqual([]);
+    ready({ shared: { role: 'editor', member: true } });
+    void store.edit('move_node', { name: 'Rain', x: 7, y: 7 });
+    expect(last().ops()).toHaveLength(1);
+  });
+
+  it('lists the kept edits of a viewer whose account is known after the connection is ready', async () => {
+    await signedOutWithEdits();
+    const store = page('b');
+    state();
+    ready({ shared: { role: 'viewer', member: true } });
+    expect(store.dropped).toEqual([]);
+    store.signedInAs('ana');
+    expect(store.dropped.map((o) => o.clientOpId)).toEqual(['a1', 'a2']);
+    expect(last().ops()).toEqual([]);
+  });
+
   it('stays open for looking when only a link to look is left and no edit waits', () => {
     const store = page('a', 'ana');
     state();

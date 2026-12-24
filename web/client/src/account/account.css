@@ -396,3 +396,175 @@
 .link-page a.ub-button {
   text-decoration: none;
 }
+
+/* somebody who may only view (#1349): the chip beside the name, and its text beside what they tried to use */
+.view-only-chip {
+  flex: none;
+  padding: 2px 8px;
+  border: 1px solid var(--ub-node-border);
+  border-radius: 999px;
+  background: var(--ub-surface);
+  color: var(--ub-text);
+  font: inherit;
+  font-size: 12px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.view-only-chip:hover {
+  background: var(--ub-hover);
+}
+
+/* on a narrow window the icon says it, and the button keeps its name */
+@media (max-width: 1100px) {
+  .share-open > span {
+    display: none;
+  }
+}
+
+/* on a phone there is no room for both the chip and the name of the program, whose mark stays */
+@media (max-width: 720px) {
+  .ub-topbar:has(> .view-only-chip) .ub-brand-name {
+    display: none;
+  }
+}
+
+.note-beside {
+  position: fixed;
+  z-index: 40;
+  box-sizing: border-box;
+  width: min(280px, calc(100vw - 16px));
+  padding: 12px;
+  border: 1px solid var(--ub-node-border);
+  border-radius: 9px;
+  background: var(--ub-surface);
+  color: var(--ub-text);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.18);
+}
+
+.note-beside p {
+  margin: 0 0 10px;
+}
+
+.note-beside p:last-child {
+  margin: 0;
+}
+
+.belief-state-button[aria-disabled='true'],
+.evidence-row-button[aria-disabled='true'] {
+  cursor: default;
+}
+
+.panel-view-only {
+  margin: 0;
+  padding: 8px 0;
+  color: var(--ub-muted);
+}
+
+.share-open {
+  flex: none;
+}
+
+.ub-dialog.share-dialog {
+  box-sizing: border-box;
+  width: 520px;
+}
+
+.share-dialog h2 {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.share-dialog h3 {
+  margin: 14px 0 8px;
+  font-size: 13px;
+}
+
+.share-make {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.share-once {
+  margin: 10px 0;
+  padding: 10px;
+  border: 1px solid var(--ub-accent);
+  border-radius: 9px;
+}
+
+.share-once p {
+  margin: 0 0 8px;
+}
+
+.share-once > div {
+  display: flex;
+  gap: 8px;
+}
+
+.share-once input {
+  flex: 1;
+  min-width: 0;
+}
+
+.share-rows {
+  margin: 8px 0;
+  padding: 0;
+  list-style: none;
+}
+
+.share-rows li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  padding: 6px 0;
+  border-top: 1px solid var(--ub-divider);
+}
+
+.share-rows li > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+
+/* a long name is cut; its tooltip and a screen reader have the whole of it */
+.share-person {
+  display: inline-block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: bottom;
+}
+
+.share-line {
+  display: block;
+  flex-basis: 100%;
+}
+
+.ub-dialog.share-ask {
+  box-sizing: border-box;
+  width: 400px;
+}
+
+/* on a phone it is a full sheet, with each row's buttons under it */
+@media (max-width: 480px) {
+  .ub-dialog.share-dialog {
+    width: 100vw;
+    min-width: 0;
+    max-width: none;
+    height: 100vh;
+    max-height: none;
+    border: 0;
+    border-radius: 0;
+  }
+
+  .ub-dialog.share-ask {
+    min-width: 0;
+  }
+
+  .share-rows li > :first-child {
+    flex-basis: 100%;
+  }
+}
