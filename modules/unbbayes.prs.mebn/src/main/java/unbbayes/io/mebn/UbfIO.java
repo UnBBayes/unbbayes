@@ -11,8 +11,10 @@ import java.io.StreamTokenizer;
 import java.text.MessageFormat;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Map;
 import java.util.ResourceBundle;
 
 import unbbayes.io.exception.LoadException;
@@ -26,6 +28,7 @@ import unbbayes.prs.mebn.MFrag;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
 import unbbayes.prs.mebn.OrdinaryVariable;
 import unbbayes.prs.mebn.ResidentNode;
+import unbbayes.prs.mebn.context.NodeFormulaTree;
 import unbbayes.prs.mebn.entity.ObjectEntity;
 import unbbayes.prs.mebn.entity.ObjectEntityInstance;
 import unbbayes.prs.mebn.entity.ObjectEntityInstanceOrdereable;
@@ -506,6 +509,36 @@ public class UbfIO implements MebnIO {
 		} // while not EOF
 	}
 	
+	/**
+	 * The instances of an ordered entity are made again in the order of the .ubf file, after the .owl file's formulas were read.
+	 * A formula that names one gets the new instance. With the old one, it would keep the old name when the entity is renamed (#3545).
+	 */
+	private static void useNewInstancesInFormulas(MultiEntityBayesianNetwork mebn) {
+		Map<String, ObjectEntityInstance> instances = new HashMap<String, ObjectEntityInstance>();
+		for (ObjectEntity entity : mebn.getObjectEntityContainer().getListEntity()) {
+			for (ObjectEntityInstance instance : entity.getInstanceList()) {
+				instances.put(instance.getName(), instance);
+			}
+		}
+		for (MFrag mfrag : mebn.getDomainMFragList()) {
+			for (ContextNode context : mfrag.getContextNodeList()) {
+				useNewInstances(context.getFormulaTree(), instances);
+			}
+		}
+	}
+
+	private static void useNewInstances(NodeFormulaTree formula, Map<String, ObjectEntityInstance> instances) {
+		if (formula == null) {
+			return;
+		}
+		if (formula.getEntity() instanceof ObjectEntityInstance && instances.containsKey(formula.getEntity().getName())) {
+			formula.setNodeVariable(instances.get(formula.getEntity().getName()));
+		}
+		for (NodeFormulaTree child : formula.getChildren()) {
+			useNewInstances(child, instances);
+		}
+	}
+
 	private void updateNode(StreamTokenizer st, MFrag mfrag) throws IOException {
 		
 		Node node = null;
@@ -900,6 +933,7 @@ public class UbfIO implements MebnIO {
 
 	    // treating object entity (instances) information (mainly, ordenable entities)
 		updateObjectEntities(st, mebn);
+		useNewInstancesInFormulas(mebn);
 
 		reader.close();
 		

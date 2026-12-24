@@ -43,6 +43,10 @@ import unbbayes.prs.mebn.context.EnumSubType;
 import unbbayes.prs.mebn.context.EnumType;
 import unbbayes.prs.mebn.context.IncompleteConditions;
 import unbbayes.prs.mebn.context.NodeFormulaTree;
+import unbbayes.controller.mebn.ModelController;
+import unbbayes.prs.mebn.entity.ObjectEntity;
+import unbbayes.prs.mebn.entity.ObjectEntityInstance;
+import unbbayes.prs.mebn.entity.ObjectEntityInstanceOrdereable;
 import unbbayes.prs.mebn.kb.KnowledgeBase;
 import unbbayes.prs.mebn.kb.powerloom.PowerLoomKB;
 import unbbayes.prs.mebn.ssbn.BuilderStructureImpl;
@@ -117,6 +121,37 @@ public class ConditionsKeptTest {
 		formula = formula.getSubTypeNode() == EnumSubType.NOT ? formula.getChildren().get(0) : formula;
 		assertSame(opened.getDomainResidentNode("SensorReport").getPossibleValueByName("Absurd_Reading").getState(),
 				formula.getChildren().get(1).getEntity());
+	}
+
+	/** Entities with an order are made again after the formulas were read. A formula has the model's entity, so it follows a new name. */
+	@Test
+	public void anEntityWithAnOrderIsTheModelsOwn() throws Exception {
+		ModelController edits = new ModelController(model.mebn);
+		ObjectEntity time = model.mebn.getObjectEntityContainer().createObjectEntity("TimeStep");
+		time.setOrdereable(true);
+		ObjectEntityInstanceOrdereable last = null;
+		for (String name : Arrays.asList("T1", "T2", "T3")) {
+			edits.createOrderableEntityInstance(time, name, last);
+			last = (ObjectEntityInstanceOrdereable) model.mebn.getObjectEntityContainer().getEntityInstanceByName(name);
+		}
+		OrdinaryVariable t = new OrdinaryVariable("t", time.getType(), model.mFrag);
+		model.mFrag.addOrdinaryVariable(t);
+		model.condition("Time", not(equal(variable(t), entity(model.mebn.getObjectEntityContainer().getEntityInstanceByName("T3")))));
+		model.condition("Ship", equal(variable(model.s), entity(model.st0)));
+
+		MultiEntityBayesianNetwork opened = saveAndOpen(model.mebn);
+		for (String[] names : new String[][] { { "T3", "T9" }, { "ST0", "ST9" } }) {
+			ObjectEntityInstance instance = opened.getObjectEntityContainer().getEntityInstanceByName(names[0]);
+			NodeFormulaTree formula = context(opened, names[0].equals("T3") ? "Time" : "Ship").getFormulaTree();
+			formula = names[0].equals("T3") ? formula.getChildren().get(0) : formula;
+			assertSame(instance, formula.getChildren().get(1).getEntity());
+			assertTrue(opened.getObjectEntityContainer().getListEntity().stream()
+					.anyMatch(one -> one.getInstanceList().stream().anyMatch(each -> each == instance)));
+			new ModelController(opened).renameEntityInstance(instance, names[1]);
+		}
+		MultiEntityBayesianNetwork renamed = saveAndOpen(opened);
+		assertEquals("( \u00ac ( t = T9 ) )", text(renamed, "Time"));
+		assertEquals("( s = ST9 )", text(renamed, "Ship"));
 	}
 
 	/** The classic formula editor puts a node's link to its state in the formula, and a bound variable as the part that binds it. */
