@@ -57,6 +57,19 @@ It takes about 20 seconds. Most of it is the questions of the report, each asked
 process. Run it again with the same seed into another folder and every file but `cost.json` and `logs/` is the same,
 byte for byte.
 
+!!! tip "It says 3 failed instead of 1 failed?"
+    That happens on a computer with less than 16 GB of memory. By default Java takes a quarter of the memory, and
+    UnBBayes refuses a question whose tables might not fit in that. The learned MTheory is the same; only the report's
+    questions are affected. Let Java use 4 GB, delete the folder `vi-run`, and run the command again in the same terminal
+    window:
+
+    - macOS and Linux: `export JAVA_TOOL_OPTIONS=-Xmx4g`
+    - Windows (PowerShell): `$env:JAVA_TOOL_OPTIONS = "-Xmx4g"`
+
+    The setting counts only in that terminal window. Java may print a line that starts with
+    `Picked up JAVA_TOOL_OPTIONS`; that's normal. This was tried on a Linux computer with 8 GB, where the run used less
+    than 1 GB.
+
 ## 2. What it made
 
 | step | what it did | where |
