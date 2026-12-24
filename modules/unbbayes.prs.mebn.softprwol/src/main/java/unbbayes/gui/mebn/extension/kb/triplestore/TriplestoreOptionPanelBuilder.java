@@ -1,13 +1,15 @@
 package unbbayes.gui.mebn.extension.kb.triplestore;
 
 import java.awt.BorderLayout;
-import java.awt.Color;
-import java.awt.GridLayout;
+import java.awt.GridBagConstraints;
+import java.awt.GridBagLayout;
+import java.awt.Insets;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.util.Locale;
 import java.util.ResourceBundle;
 
+import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
@@ -15,7 +17,6 @@ import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTextField;
-import javax.swing.border.TitledBorder;
 
 import unbbayes.gui.mebn.extension.kb.IKBOptionPanelBuilder;
 import unbbayes.prs.mebn.kb.KnowledgeBase;
@@ -33,7 +34,7 @@ public class TriplestoreOptionPanelBuilder extends JScrollPane implements
 
 	private TriplestoreKnowledgeBase kb;
 	
-	private JButton btnStatus; 
+	private JLabel status;
 	
   	private ResourceBundle resource; 
   	
@@ -46,7 +47,8 @@ public class TriplestoreOptionPanelBuilder extends JScrollPane implements
 				Locale.getDefault(),
 				this.getClass().getClassLoader());
 	  	
-		this.setName("Available OWL2 Reasoners");
+		this.setName("Triplestore");
+		this.showSettings();
 		
 	}
 	
@@ -84,46 +86,26 @@ public class TriplestoreOptionPanelBuilder extends JScrollPane implements
 		return kb;
 	}
 	
-	public void updateUI() {
+	/**
+	 * Fills this panel once. A change of theme doesn't, or it would clear the address that the user has typed. It has no title,
+	 * because the options that show it name the knowledge base above it (#2217).
+	 */
+	private void showSettings() {
 		
-		final JTextField repositoryNameTextField = new JTextField(30); ; 
-		final JTextField databaseURLTextField = new JTextField(30); ; 
-		JButton btnConnect; 
+		final JTextField databaseURLTextField = field("DatabaseURL");
+		final JTextField repositoryNameTextField = field("RepositoryName");
 		
-		JPanel newView = new JPanel(new BorderLayout());
-		
-		newView.setBackground(Color.WHITE);
-		newView.setBorder(new TitledBorder(this.getName()));
-		
-		
-		JPanel formPanel = new JPanel(new GridLayout(4,0)); 
-		
-		formPanel.add(new JLabel("Connection Configuration")); 
-		
-		JPanel line = new JPanel(); 
-		line.add(new JLabel("   Database URL:"));
-//		databaseURLTextField.setText("http://localhost:8080/graphdb-workbench-free/");
-		line.add(databaseURLTextField); 
-		
-		formPanel.add(line); 
-		
-		line = new JPanel(); 
-		line.add(new JLabel("Repository Name:")); 
-//		repositoryNameTextField.setText("LUBM1RL");
-		line.add(repositoryNameTextField);
-		formPanel.add(line); 
-		
-		line = new JPanel(); 
-		
-		btnConnect = new JButton("Connect"); 
-		btnStatus = new JButton(""); 
-		
+		JButton btnConnect = new JButton(resource.getString("Connect"));
+		btnConnect.setName("Connect");
+		status = new JLabel();
+		status.setName("Status");
 		setStatusOff();
 		
-		line.add(btnConnect);
-		line.add(btnStatus); 
-		
-		formPanel.add(line); 
+		JPanel newView = new JPanel(new GridBagLayout());
+		newView.setOpaque(false);
+		addRow(newView, 0, label("DatabaseURL", databaseURLTextField), databaseURLTextField);
+		addRow(newView, 1, label("RepositoryName", repositoryNameTextField), repositoryNameTextField);
+		addRow(newView, 2, btnConnect, status);
 		
 		btnConnect.addActionListener(new ActionListener() {
             public void actionPerformed(ActionEvent e) {
@@ -167,29 +149,45 @@ public class TriplestoreOptionPanelBuilder extends JScrollPane implements
             }
         });
 		
-		
-		newView.add(formPanel, BorderLayout.PAGE_START); 
-		
-		newView.add(new JPanel(), BorderLayout.CENTER); 
-		
-		this.setViewportView(newView);
-		
-		super.updateUI();
-		
-		this.repaint();
-		
+		JPanel top = new JPanel(new BorderLayout()); // in a tall window the settings stay together at the top
+		top.setOpaque(false);
+		top.add(newView, BorderLayout.NORTH);
+		this.setViewportView(top);
+		this.setBorder(BorderFactory.createEmptyBorder());
+		this.setOpaque(false);
+		this.getViewport().setOpaque(false);
 	}
 
+	private static JTextField field(String name) {
+		JTextField field = new JTextField(20);
+		field.setName(name);
+		return field;
+	}
+
+	private JLabel label(String key, JTextField field) {
+		JLabel label = new JLabel(resource.getString(key));
+		label.setLabelFor(field);
+		return label;
+	}
+
+	private static void addRow(JPanel panel, int row, JComponent left, JComponent right) {
+		GridBagConstraints place = new GridBagConstraints();
+		place.gridy = row;
+		place.anchor = GridBagConstraints.LINE_START;
+		place.insets = new Insets(4, 4, 4, 8);
+		panel.add(left, place);
+		place.fill = GridBagConstraints.HORIZONTAL;
+		place.weightx = 1;
+		panel.add(right, place);
+	}
+
+	/** The state is in words, and not only in a colour. */
 	private void setStatusOff() {
-		btnStatus.setText("OFF");
-		btnStatus.setBackground(Color.RED);
-		btnStatus.repaint();
+		status.setText(resource.getString("TriplestoreNotConnected"));
 	}
 	
 	private void setStatusOn() {
-		btnStatus.setBackground(Color.green);
-    	btnStatus.setText("ON");
-    	btnStatus.repaint();
+		status.setText(resource.getString("TriplestoreConnected"));
 	}
 
 	@Override

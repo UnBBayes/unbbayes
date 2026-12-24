@@ -2,6 +2,7 @@ package unbbayes.prs.mebn.prowl2.kb.extension.owlapi;
 
 import java.awt.BorderLayout;
 import java.awt.Component;
+import java.awt.Dimension;
 import java.util.Locale;
 import java.util.ResourceBundle;
 
@@ -15,6 +16,7 @@ import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTextArea;
 import javax.swing.UIManager;
+import javax.swing.text.View;
 
 import unbbayes.gui.mebn.extension.OWLPropertyViewerPanel;
 import unbbayes.gui.mebn.extension.kb.IKBOptionPanelBuilder;
@@ -34,6 +36,9 @@ import unbbayes.util.ResourceController;
 public class PROWL2KnowledgeBaseOptionPanelBuilder extends JScrollPane implements IKBOptionPanelBuilder {
 
 	private static final long serialVersionUID = 852831723404785005L;
+
+	/** How wide a line of text wants to be, in letters; it fits in the narrowest options window. */
+	private static final int TEXT_COLUMNS = 45;
 
 	private transient KnowledgeBase kb;
 
@@ -229,6 +234,20 @@ public class PROWL2KnowledgeBaseOptionPanelBuilder extends JScrollPane implement
 				super.updateUI();
 				setFont(UIManager.getFont("Label.font"));
 				setForeground(UIManager.getColor("Label.foreground"));
+			}
+
+			/** The text's height depends on its width, which the options don't know yet when they ask for the size. */
+			@Override
+			public Dimension getPreferredSize() {
+				int width = getFontMetrics(getFont()).charWidth('n') * TEXT_COLUMNS;
+				View view = getUI().getRootView(this);
+				view.setSize(width, Short.MAX_VALUE);
+				return new Dimension(width, (int) Math.ceil(view.getPreferredSpan(View.Y_AXIS)));
+			}
+
+			@Override
+			public Dimension getMaximumSize() {
+				return new Dimension(Short.MAX_VALUE, getPreferredSize().height);
 			}
 		};
 		text.setName(key);

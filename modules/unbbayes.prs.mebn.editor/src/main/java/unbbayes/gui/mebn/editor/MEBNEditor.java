@@ -694,6 +694,7 @@ public class MEBNEditor extends JPanel {
 		try {
 			classic.options(words, plugins).setVisible(true);
 			readModel(); // another knowledge base may have been chosen
+			context.tell(EditorContextListener::modelChanged); // a plug-in's settings may change what its tabs show
 			controller.getModelController().setPolymorphismEnabled(classic.allowsAliases());
 			if (parts != null) {
 				parts.refresh(); // aliases may be allowed now, or no longer

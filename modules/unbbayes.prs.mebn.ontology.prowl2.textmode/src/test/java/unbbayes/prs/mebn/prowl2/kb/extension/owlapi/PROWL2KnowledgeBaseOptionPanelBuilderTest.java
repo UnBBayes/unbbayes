@@ -7,6 +7,7 @@ import static org.junit.Assert.assertTrue;
 
 import java.awt.Component;
 import java.awt.Container;
+import java.awt.Rectangle;
 import java.util.Collections;
 import java.util.Locale;
 import java.util.ResourceBundle;
@@ -75,6 +76,25 @@ public class PROWL2KnowledgeBaseOptionPanelBuilderTest {
 		assertEquals("The program that reasons about the ontology is HermiT, which comes with this plug-in.",
 				((JTextComponent) find(options, "reasoner")).getText());
 		assertNoFrames(options);
+	}
+
+	/** The last words of the line about the reasoner were cut off. */
+	@Test
+	public void theLineAboutTheReasonerHasRoomForAllItsWords() throws Exception {
+		JTextComponent line = (JTextComponent) find(options, "reasoner");
+		options.setSize(line.getPreferredSize().width + 20, options.getPreferredSize().height);
+		layOut(options);
+		Rectangle end = line.modelToView(line.getText().length());
+		assertTrue(line.getSize() + " doesn't show " + end, end.y + end.height <= line.getHeight());
+	}
+
+	private static void layOut(Container parent) {
+		parent.doLayout();
+		for (Component child : parent.getComponents()) {
+			if (child instanceof Container) {
+				layOut((Container) child);
+			}
+		}
 	}
 
 	@Test
