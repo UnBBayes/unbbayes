@@ -901,6 +901,12 @@ How to read it:
 - **`leaveOutBelow(0.8)`** took out *Cance → Fumante* (73%) and *Cance → Dispneia* (51%). A lower value brings them back.
   An arc that you required, drew or directed always stays. Confirming an arc that isn't open changes nothing, so that
   arc can still go. `review.undo()` takes back one step.
+- **`review.checkDirections()`** says whether the arcs still fit the data as well as the learned ones, after you turned
+  some. If they don't, it names the variables in the way and has directions that fit. `useDirectionsThatFit()` takes them.
+- **`review.getCompeting(arc)`** gives the variables that could have been the parent instead. *Cance → Dispneia* competes
+  with *TbOrca → Dispneia*, because the columns TbOrca and Cance differ in only 6 of the 1,000 rows.
+- **`comesBefore("Fumante", "Cance")`,** beside `require` and `forbid`, only rules out the arc back. `request.check()` finds
+  what you require and what comes before what when they make a circle, and names its variables.
 
 More choices:
 

@@ -185,11 +185,16 @@ classDiagram
 - **`leaveOutBelow`** never removes an arc that is required, that the person added or directed, or that has no share. It is a level: a lower share brings back what a higher one left out, except an arc that would close a circle by now.
 - **Removing an arc changes no other arc.** What was open stays open, because the data still can't tell. Only a chosen direction can make other arcs solid.
 
-#3132 adds three things:
+#3132 added three things:
 
-1. **`checkDirections()`** says whether the chosen directions fit. If not, it has the nodes in the way, and a set of directions that fits if there is one.
-2. **`getCompeting(arc)`** gives the variables that compete with an arc, and in how many rows the two columns differ.
+1. **`checkDirections()`** says whether the directions still fit the data as well as the learned ones. If not, it has the nodes in the way, and a full set of directions that fits.
+    - **In the way** are the nodes of the smallest group of choices that clash. If the choices can all stay and only an older arc is wrong, there are none.
+    - **The set** keeps the other choices and turns the ones that clash, as the page's button *Point both away from Fumante* does. `useDirectionsThatFit()` takes it, as one step to undo.
+    - It looks only at learned arcs. An arc that the person drew closes no circle with the set. If the search finds no such set, there is none in the answer.
+2. **`getCompeting(arc)`** gives the variables that compete with an arc, and in how many rows the two columns differ. Its rule is the one of the page, with 25% and 95%. Columns whose states have other names are compared by pairs of states: *True* and *False* in TbOrca are *Present* and *Absent* in Cance.
 3. **Facts that contradict each other** become a `LearningProblem` with the nodes of the circle, also when *must point to* and *comes before* are mixed.
+    - `StructureConstraints.comesBefore(A, B)` forbids the arc back, as `forbid(B, A)` does, and remembers why. So *can't point to* never counts in a circle: *A must point to B*, *B must point to C* and *A can't point to C* go well together.
+    - The learner may still find a longer way from B back to A, as the page says. Only the person's own lines may not make a circle.
 
 ## What changes in today's classes
 

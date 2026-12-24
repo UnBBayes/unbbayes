@@ -920,6 +920,12 @@ Como ler:
 - **`leaveOutBelow(0.8)`** tirou *Cance → Fumante* (73%) e *Cance → Dispneia* (51%). Um valor menor traz os dois de volta.
   Um arco que você exigiu, desenhou ou direcionou sempre fica. Confirmar um arco que já tem direção certa não muda nada,
   então ele ainda pode sair. `review.undo()` desfaz um passo.
+- **`review.checkDirections()`** diz se os arcos ainda se ajustam aos dados tão bem quanto os aprendidos, depois que você
+  virou alguns. Se não, ele diz quais variáveis atrapalham e traz direções que se ajustam. `useDirectionsThatFit()` as usa.
+- **`review.getCompeting(arc)`** dá as variáveis que poderiam ser o pai no lugar da atual. *Cance → Dispneia* compete com
+  *TbOrca → Dispneia*, porque as colunas TbOrca e Cance diferem em só 6 das 1.000 linhas.
+- **`comesBefore("Fumante", "Cance")`,** ao lado de `require` e `forbid`, só proíbe o arco de volta. Se o que você exige e
+  o que vem antes formam um círculo, `request.check()` o encontra e diz quais são as variáveis.
 
 Outras escolhas:
 
