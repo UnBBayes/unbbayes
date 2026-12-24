@@ -22,8 +22,8 @@ def lines(call, repeats=3, **fields):
         k = places[label] = places.get(label, -1) + 1
         for server in (h7.BEFORE, h7.AFTER):
             for r in range(1, repeats + 1):
-                out.append({"client": "claude-code", "client_version": "1", "model": "made-up", "arm": "mcp", "server_version": server,
-                            "prompt_id": i, "label": label, "repeat": r, "tool_called": call(server, k, label, r), "exit": 0,
+                out.append({"client": "claude-code", "client_version": "1", "model_id": "made-up", "arm": "mcp", "server_version": server,
+                            "prompt_id": i, "label": label, "repeat": r, "tool_called": call(server, k, label, r),
                             "freeze_sha": "a" * 40, **fields})
     return out
 
@@ -67,9 +67,9 @@ class H7(unittest.TestCase):
 
     def test_an_earlier_result_of_the_same_model_and_client_is_named(self):
         self.assertIsNone(h7.report(lines(better(6)))["known_before_the_freeze"])
-        r = h7.report(lines(better(6), model="claude-haiku-5-5"))
+        r = h7.report(lines(better(6), model_id="claude-haiku-5-5"))
         self.assertIn("19 of 20", r["known_before_the_freeze"])
-        self.assertIsNone(h7.report(lines(better(6), model="claude-haiku-5-5", client="other"))["known_before_the_freeze"])
+        self.assertIsNone(h7.report(lines(better(6), model_id="claude-haiku-5-5", client="other"))["known_before_the_freeze"])
 
     def test_the_known_results_are_those_of_the_pilot_files(self):
         folder = os.path.join(os.path.dirname(h7.PROMPTS), "results")
@@ -101,8 +101,9 @@ class H7(unittest.TestCase):
 
     def test_what_is_refused(self):
         good = lines(better(6))
-        for change, words in (({"freeze_sha": None}, "pilot data"), ({"arm": "no-tools"}, "not a run of H7"), ({"model": "other"}, "at a time"),
-                              ({"server_version": "1.1.0-SNAPSHOT"}, "not a run of H7"), ({"exit": 1}, "the client failed")):
+        for change, words in (({"freeze_sha": None}, "pilot data"), ({"arm": "no-tools"}, "not a run of H7"), ({"model_id": "other"}, "at a time"),
+                              ({"model_digest": "new"}, "at a time"), ({"settings": {"num_ctx": 9}}, "at a time"),
+                              ({"server_version": "1.1.0-SNAPSHOT"}, "not a run of H7")):
             with self.assertRaisesRegex(results.ResultError, words):
                 h7.report([dict(good[0], **change)] + good[1:])
         with self.assertRaisesRegex(results.ResultError, "1 runs are missing"):

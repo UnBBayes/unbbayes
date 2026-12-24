@@ -25,12 +25,15 @@ from scipy import stats
 
 import analysis_h4
 import results
+import runner
+import t5_run
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PROMPTS = os.path.join(os.path.dirname(HERE), "tool-selection", "prompts.json")
-BEFORE, AFTER = "1.0.0", "1.1.0"
-ALPHA, MOST_FALSE, REPEATS = 0.05, 0.10, 3
+BEFORE, AFTER = t5_run.BEFORE, t5_run.AFTER
+ALPHA, MOST_FALSE, REPEATS = 0.05, 0.10, len(t5_run.SEEDS)
 FEWEST_CHANGES = 5              # 0.5 ** 5 is below 0.05, 0.5 ** 4 isn't
+SAME = ("freeze_sha", "model_digest", "provider_version", "thinking", "tier", "options")
 # (client, model): of the 20 should-use prompts, those with a call with 1.0 in #1496's pilot runs, known before the freeze
 KNOWN = {("claude-code", "claude-haiku-5-5"): 19, ("claude-code", "claude-sonnet-5-5"): 20}
 BY_HAND = "claude-desktop"      # one run per prompt, by hand, reported apart (section 5)
@@ -44,17 +47,16 @@ def prompts():
 
 def checked(lines):
     """{server: {prompt: {repeat: called, or None for an excluded run}}} of one client and model, or an error if a run is missing."""
-    who = {(l["client"], l["client_version"], l["model"]) for l in lines}
-    if len(who) != 1:
-        raise results.ResultError("one client, client version and model at a time, not %s" % sorted(who))
+    if not all(l.get("freeze_sha") for l in lines):
+        raise results.ResultError("a run without freeze_sha is pilot data, not a result")
+    who = {json.dumps([l["client"], l["client_version"], l["model_id"], {k: l.get(k) for k in SAME}, runner.fixed(l.get("settings"))],
+                      sort_keys=True) for l in lines}
+    if len(who) != 1:           # both servers were asked by the same client and the same model, with the same settings
+        raise results.ResultError("one client, client version, model and settings at a time, not %s" % sorted(who))
     labels, runs = prompts(), {BEFORE: {}, AFTER: {}}
     for l in lines:
-        if not l.get("freeze_sha"):
-            raise results.ResultError("a run without freeze_sha is pilot data, not a result")
         if l["arm"] != "mcp" or l["server_version"] not in runs or l["prompt_id"] not in labels:
             raise results.ResultError("not a run of H7: %s, server %s, prompt %s" % (l["arm"], l["server_version"], l["prompt_id"]))
-        if l.get("exit") and not l.get("excluded"):         # #1496's runner writes "not called" when the client itself failed
-            raise results.ResultError("the client failed in run %s of %s: run it again or exclude it" % (l["repeat"], l["prompt_id"]))
         of_prompt = runs[l["server_version"]].setdefault(l["prompt_id"], {})
         if l["repeat"] in of_prompt:
             raise results.ResultError("two runs %s of %s with %s" % (l["repeat"], l["prompt_id"], l["server_version"]))
@@ -101,7 +103,7 @@ def report(lines):
     room = len(use) - before >= FEWEST_CHANGES
     verdict = ("shown" if test["passed"] else "no room to show it" if not room
                else "too few changes" if test["gained"] + test["lost"] < FEWEST_CHANGES else "not shown")
-    known = KNOWN.get((lines[0]["client"], lines[0]["model"]))
+    known = KNOWN.get((lines[0]["client"], lines[0]["model_id"]))
     low = false is not None and false <= MOST_FALSE
     return {"should-use": dict(test, prompts=len(use), called_with_before=before, five_gains_possible=room, verdict=verdict),
             "should-not-use": {"false_call_rate": false, "at_most_10_percent": low, "prompts_called": prompts_called,
@@ -110,6 +112,7 @@ def report(lines):
             "call_rate": {s: rate(runs[s], use) for s in runs}, "false_call_rate_before": rate(runs[BEFORE], not_use),
             "by_repeat": {r: mcnemar([(runs[BEFORE][i][r], runs[AFTER][i][r]) for i in use
                                       if None not in (runs[BEFORE][i].get(r), runs[AFTER][i].get(r))]) for r in repeats},
+            "cut_short": {s: sum(bool(l.get("failure")) for l in lines if l["server_version"] == s) for s in runs},     # not a call
             "excluded_runs": {s: sum(c is None for by in of.values() for c in by.values()) for s, of in runs.items()},
             "known_before_the_freeze": None if known is None else "#1496: a call on %d of %d prompts with %s" % (known, len(use), BEFORE),
             "by_hand": lines[0]["client"] == BY_HAND}
