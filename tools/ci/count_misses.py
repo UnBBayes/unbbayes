@@ -112,7 +112,7 @@ def failed_tests(name, archive):
         folder = entry.split('/target/')[0] if '/target/' in entry else ''
         if name.startswith('surefire-reports-modules-'):   # paths start below modules/
             folder = 'modules/' + folder
-        found.add((folder or '.') + '|' + suite.get('name'))
+        found.add((folder or '.') + '|' + suite.get('name').split('$')[0])   # a nested class runs with its outer class, which is what is selected
     return found
 
 

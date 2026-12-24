@@ -180,6 +180,7 @@ Clique no nome de um nó para abrir o inspetor à direita.
 Nós de decisão (D) e de utilidade (U) formam diagramas de influência. O cartão de uma decisão mostra a
 utilidade esperada de cada opção, com a melhor em negrito. Um nó de utilidade tem uma linha de valores por
 combinação de estados dos pais, editada no inspetor. Observar uma opção de uma decisão fixa essa decisão.
+Uma opção que mostra **impossível** não pode ser verdadeira junto com as evidências e por isso não tem utilidade esperada.
 
 ![A prospecção de petróleo: utilidades esperadas de Test e Drill](../assets/user-guide/web-pt/influence-diagram.png)
 

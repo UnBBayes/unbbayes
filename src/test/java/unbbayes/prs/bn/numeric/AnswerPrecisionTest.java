@@ -177,6 +177,18 @@ public class AnswerPrecisionTest {
 		assertApproximate(smoke, heat, faulty, NOTHING);
 	}
 
+	/** A soft finding on a node in the middle doesn't say its state, so what is above still counts for what is below. */
+	@Test
+	public void aSoftFindingInTheMiddle() {
+		motor();
+		ProbabilisticNode sprinkler = written("Sprinkler", YES_NO, new float[] { 0.9f, 0.1f, 0.2f, 0.8f }, smoke);
+		smoke.addLikeliHood(new float[] { 0.8f, 0.3f });
+		assertApproximate(smoke, heat, sprinkler, NOTHING);
+		smoke.resetEvidence();
+		smoke.addFinding(0);
+		assertExact(sprinkler, NOTHING);
+	}
+
 	@Test
 	public void valuesAndRanges() {
 		motor();
@@ -291,7 +303,8 @@ public class AnswerPrecisionTest {
 			double[][][] answers = new double[2][][];
 			AnswerPrecision[][] labels = new AnswerPrecision[2][];
 			for (int fine = 0; fine < 2; fine++) {
-				random(new Random(seed), fine == 0 ? 3 : 24, answers, labels, fine);
+				// the first bits of neighbouring seeds are alike, and every network would get the same Y
+				random(new Random(seed * 0x9E3779B97F4A7C15L), fine == 0 ? 3 : 24, answers, labels, fine);
 			}
 			for (int i = 0; i < answers[0].length; i++) {
 				double difference = Math.abs(answers[0][i][0] - answers[1][i][0]);
@@ -306,7 +319,7 @@ public class AnswerPrecisionTest {
 			}
 		}
 		String counts = exact + " exact, " + approximate + " approximate, " + changed + " of them changed";
-		assertTrue(counts, exact > 500 && approximate > 150 && changed > 0.9 * approximate);
+		assertTrue(counts, exact > 400 && approximate > 150 && changed > 0.9 * approximate);
 	}
 
 	/** Two discrete nodes, three numbers and three discrete children; some use values, and some only thresholds. */

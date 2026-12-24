@@ -84,6 +84,11 @@ class MissesTest(unittest.TestCase):
         self.assertEqual([(7, 'pull request', '.|a.FastTest', 'selected'), (7, 'pull request', '.|a.SlowTest', 'MISSED'),
                           (7, 'pull request', MEBN, "not in today's rule")], self.rows())
 
+    def test_a_nested_class_counts_as_its_outer_class(self):
+        self.github.build(20, 'pull_request', 'b7', 'failure', selected=(), skipped={'.|a.SlowTest'},
+                          surefire_reports={'TEST-a.SlowTest$Inner.xml': suite('a.SlowTest$Inner', failures=1)})
+        self.assertEqual([(7, 'pull request', '.|a.SlowTest', 'MISSED')], self.rows())
+
     def test_a_failure_in_the_merge_queue_counts_against_the_pull_requests_last_selection(self):
         self.github.build(20, 'pull_request', 'b7', 'success', selected={'.|a.SlowTest'})
         self.github.build(21, 'pull_request', 'b7', 'success', created='2026-12-25T11:00:00Z', selected=(), skipped={'.|a.SlowTest'})

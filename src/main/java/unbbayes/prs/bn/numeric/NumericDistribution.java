@@ -43,6 +43,11 @@ public interface NumericDistribution {
 
 	double mean();
 
+	/** @return the mean of the values from low to high, both included, also where they have almost no probability */
+	default double meanBetween(double low, double high) {
+		return truncate(low, high).mean();
+	}
+
 	/**
 	 * @return this distribution given that the value is from low to high, both included
 	 * @throws NumericModelException if there is no such value, or its probability is too small to divide by

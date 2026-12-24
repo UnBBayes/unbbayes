@@ -1,7 +1,7 @@
 // The networks this browser made before somebody signed in, which their account can take over (issue #1348,
 // docs/design/web-login.md §3 "Claiming", docs/design/web-sign-in-ux.md §5).
 import { ownerToken } from '../api';
-import { recentNetworks } from '../home/recent';
+import { forgetNetwork, recentNetworks } from '../home/recent';
 import { AccountError, call } from './account';
 
 export interface Claimable {
@@ -33,6 +33,7 @@ export async function fetchClaimable(fetcher: typeof fetch): Promise<Claimable[]
 export async function claimNetwork(id: string, fetcher: typeof fetch): Promise<void> {
   const token = ownerToken(id);
   await call(fetcher, 'POST', `/api/networks/${encodeURIComponent(id)}/claim`, undefined, token ? { 'X-Owner-Token': token } : {});
+  forgetNetwork(id); // the account's list has it from now on, and its name must not stay here after signing out
   try {
     localStorage.removeItem('unbbayes.owner.' + id); // it opens nothing any more
   } catch {

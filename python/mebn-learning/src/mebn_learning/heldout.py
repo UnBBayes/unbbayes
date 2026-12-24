@@ -17,7 +17,11 @@ are scored on the same hidden rows. A second parent that says what the first one
 random halves of the groups the learner finds the arc again (:func:`count_halves`); two of the five rounds share 75% of their
 rows, so they would overstate that.
 
-Today a column is predicted from its parents only. The evaluation (``h5.py``) isn't changed; this uses its pieces.
+**With dates** (``bytime.py``, #3011), the groups are the days: one round hides those of the test period, and five more hide
+random days, to compare with.
+
+**Each column has two scores:** given everything else that is known (``given.py``), which is what a question in UnBBayes can use, and
+from its parents only, which is what the arcs to it say. The evaluation (``h5.py``) isn't changed; this uses its pieces.
 """
 
 from __future__ import annotations
@@ -32,6 +36,7 @@ from scipy.sparse.csgraph import breadth_first_order, connected_components
 
 from .confirm import _best_one_set, _one_columns
 from .core import PRIOR_BDEU1, Path, Schema, Skeleton, Slot, _without_diagonal, candidate_slots, config_index
+from .given import log_given_all
 from .h5 import _Cached, _predict, _Rows
 from .learn import candidates, fitted_table, map_family
 from .relational import OWN, Loaded, RawDatabase, _classify, _is_missing, preprocess
@@ -41,12 +46,17 @@ HALVES = 20
 MANY = 2  # a table is halved too when an arc goes through it and this many rows, on average, share one of its rows
 FIRM = 30  # separate groups needed before a gain may be called better or worse
 FEW = 10  # below this many groups there is no range
+SAME_CHANCE = 1e-9  # probabilities that differ by less are equal
+NO_CHANCE = 1e-12  # instead of 0, which has no logarithm; less than SAME_CHANCE
 LEAST_ROWS = 20  # with fewer hidden rows for every column, the model is untested
 RESAMPLES = 20_000
 MOST_UNITS = 1_000  # what is resampled: the groups, or batches of them when there are more
 AGGREGATORS = ("VALUE", "ANY")  # what UnBBayes can hold exactly
 
 Arc = tuple[str, tuple[str, ...]]  # the parent and the links to it, with ~ before one that is followed backwards
+
+# With dates, the groups are the days, after one for the rows of tables without a date and one for the dates that can't be read
+NO_DATE, NOT_READ, DATED = 0, 1, 2
 
 BETTER, WORSE, NOT_CLEAR, NO_BETTER, UNTESTED = "better", "worse", "not-clear", "no-better", "untested"
 
@@ -64,6 +74,18 @@ class Groups:
     n: int
     of: dict[str, np.ndarray]  # table -> the group of each row
     circle: bool = False
+    drawn: np.ndarray | None = None  # when the groups are days: those to learn from, which the halves are drawn from
+
+    @property
+    def by_day(self) -> bool:
+        return self.drawn is not None
+
+    def not_learned(self) -> np.ndarray:
+        """The days that learning never sees: those of the test period, and the rows whose date can't be read."""
+        hide = np.ones(self.n, bool)
+        hide[NO_DATE] = False
+        hide[self.drawn] = False
+        return hide
 
 
 @dataclass
@@ -274,6 +296,21 @@ class Tables:
     whole: Loaded  # as the saved model learns them
     _first: dict[str, dict[tuple[str, ...], tuple[str, ...]]] = field(default_factory=dict)
 
+    def known(self, column: str) -> np.ndarray:
+        """Which rows have a value of ``column``."""
+        table, name = self.whole.schema.attr(column).etype, column.split(".", 1)[1]
+        return np.array([not _is_missing(v) for v in self.db.tables[table].data[name]])
+
+    def depending(self, columns) -> list[str]:
+        """The other columns that may have one of ``columns`` as a parent."""
+        data = self.whole
+        return [
+            d
+            for d in data.order
+            if d not in columns
+            and any(s.attr in columns for s in candidates(data.schema, data.order, d, 2, frozenset(AGGREGATORS)))
+        ]
+
     def first_links(self, table: str) -> dict[tuple[str, ...], tuple[str, ...]]:
         """For each path of links from ``table``, the first path that leads every row to the same rows. When every report names
         the region its object is in, both ways to the region are one arc: which of the two the learner takes is a coin toss."""
@@ -337,6 +374,10 @@ class Scored:
     frequencies: np.ndarray
     parents: np.ndarray
     one_row: np.ndarray
+    given_all: np.ndarray  # rows by states: the log-probability of each state, given everything else that is known
+    values: np.ndarray  # the state that each row has
+    labels: list[str]  # of the states: the frequent values and the groups of numbers are this round's own
+    read_by: list[str]  # the columns that depend on this one, in this round's models
     arcs: dict[Arc, np.ndarray]  # those of this round's model, each with its own gain on every row
     learned_from: int  # how many rows the column was learned from
 
@@ -368,20 +409,44 @@ def one_round(
     tables: Tables, columns: dict[str, tuple[Way, np.ndarray]], hide: np.ndarray, seed: int, max_parents: int
 ) -> dict[str, Scored]:
     """Learns ``columns`` without the hidden groups and scores the known cells of those. The ways of all columns lead to the
-    same groups. A row that is hidden only by another path is neither learned from nor scored: its turn is in another round."""
+    same groups. A row that is hidden only by another path is neither learned from nor scored: its turn is in another round.
+    The columns that may depend on them are learned too, from the same rows, because they say something about a hidden cell."""
     schema, skel = tables.whole.schema, tables.whole.skeleton
     hidden = hidden_rows(schema, skel, _groups(columns), hide)
     data = tables.seen_by_learning(hidden)
     seen, everything = _Seen(data.schema, skel, hidden), _Cached(data.schema, skel)
+    shown = {t: np.flatnonzero(~x) for t, x in hidden.items()}
+    models = {
+        c: learn_column(data, seen, c, shown[schema.attr(c).etype], max_parents)
+        for c in [*columns, *tables.depending(columns)]
+        if c in data.values
+        and len(shown[schema.attr(c).etype])  # with one value among the learning rows, nothing to learn
+    }
     out = {}
     for c, (way, known) in columns.items():
         t = schema.attr(c).etype
-        test, train = np.flatnonzero(hide[way.of] & known), np.flatnonzero(~hidden[t])
+        test, train = np.flatnonzero(hide[way.of] & known), shown[t]
         if not len(test):
             continue
-        if c not in data.values or not len(train):  # one value among the learning rows: there is nothing to learn
-            nothing = np.zeros(len(test))
-            out[c] = Scored(test, way.of[test], nothing, nothing, nothing, {}, len(train))
+        if c not in models:
+            # Every method then says how often each value occurs, so none gains anything. With one value, the others have no chance
+            values, r = tables.whole.values[c], schema.attr(c).r
+            seen_rows = np.bincount(values[train], minlength=r)
+            share = np.log(np.maximum(seen_rows / len(train), NO_CHANCE) if len(train) else np.full(r, 1 / r))
+            same = share[values[test]]
+            out[c] = Scored(
+                test,
+                way.of[test],
+                same,
+                same,
+                same,
+                np.tile(share, (len(test), 1)),
+                values[test],
+                tables.whole.labels[c],
+                [],
+                {},
+                len(train),
+            )
             continue
         a, y = data.schema.attr(c), data.values[c]
         base = np.log(fitted_table(y[train], a.r, [], [])[0, y[test]])
@@ -390,8 +455,7 @@ def one_round(
             feats, gate, table = model
             return _predict(_Rows(everything, t, test), t, feats, gate, table, data.values, y[test]) if feats else base
 
-        model = learn_column(data, seen, c, train, max_parents)
-        parents, arcs = predicted(model), tables.arcs_of(c, model[0])
+        parents, arcs = predicted(models[c]), tables.arcs_of(c, models[c][0])
         own = {
             x: parents - predicted(learn_column(data, seen, c, train, max_parents, tables.slots_of(c, {*arcs} - {x})))
             for x in arcs
@@ -403,6 +467,10 @@ def one_round(
             base,
             parents,
             one,
+            log_given_all(everything, c, test, models, data.values),
+            y[test],
+            data.labels[c],
+            [d for d, m in models.items() if any(f.slot.attr == c for f in m[0])],
             own,
             len(train),
         )
@@ -496,16 +564,30 @@ class Plan:
 
     tested: dict[str, Tested]  # every column, in the learner's order; the rounds aren't in it yet
     rounds: list[tuple[dict[str, tuple[Way, np.ndarray]], np.ndarray]]
+    days: Groups | None = None  # with dates: the only round hides the days of the test period
+    random_days: Plan | None = None  # and this hides days at random, to compare with
+
+    def all_rounds(self) -> list[tuple[dict[str, tuple[Way, np.ndarray]], np.ndarray]]:
+        return self.rounds + (self.random_days.rounds if self.random_days else [])
 
     def learnings(self, tables: Tables) -> dict[str, float]:
         """How many times each column is learned in the rounds; from a part of the rows counts as that part."""
-        return self._learnings(tables, [(list(columns), _groups(columns), hide, 1) for columns, hide in self.rounds])
+        return self._learnings(
+            tables,
+            [
+                ([*columns, *tables.depending(columns)], _groups(columns), hide, 1)
+                for columns, hide in self.all_rounds()
+            ],
+        )
 
     def halves(self, tables: Tables) -> dict[str, float]:
         """The same for the random halves of each column's groups. Halves of another table that an arc goes through come on top,
         and nobody knows the arcs yet."""
-        firsts = {id(_groups(columns)): columns for columns, _ in self.rounds}.values()
-        parts = [(list(x), _groups(x), ~next(random_halves(_groups(x).n, 0)), HALVES) for x in firsts]
+        firsts: dict[int, tuple[Groups, list[str]]] = {}
+        for c, x in self.tested.items():
+            if x.known_groups > 1:
+                firsts.setdefault(id(x.way.groups), (x.way.groups, []))[1].append(c)
+        parts = [(columns, groups, next(hidden_halves(groups, 0)), HALVES) for groups, columns in firsts.values()]
         return self._learnings(tables, parts)
 
     def _learnings(self, tables: Tables, parts: list[tuple[list[str], Groups, np.ndarray, int]]) -> dict[str, float]:
@@ -523,14 +605,24 @@ def _groups(columns: dict[str, tuple[Way, np.ndarray]]) -> Groups:
     return next(iter(columns.values()))[0].groups
 
 
-def plan(tables: Tables, seed: int = 0) -> Plan:
-    """Every column's groups, and which of them each round hides."""
+def _in_rounds(columns: dict[str, tuple[Way, np.ndarray]], groups: Groups, first: int, seed: int) -> list:
+    """The groups from number ``first`` on, dealt at random to the rounds. With dates, rows that may be from any day are always hidden."""
+    n = groups.n - first
+    fold = np.full(groups.n, -1)
+    fold[first + np.random.default_rng(seed).permutation(n)] = np.arange(n) % ROUNDS
+    always = np.arange(groups.n) == NOT_READ if groups.by_day else np.zeros(groups.n, bool)
+    return [(columns, (fold == r) | always) for r in range(min(ROUNDS, n))]
+
+
+def plan(tables: Tables, seed: int = 0, days: Groups | None = None) -> Plan:
+    """Every column's groups, and which of them each round hides. With ``days`` (``bytime.day_groups``), the test is on the later
+    days; a column whose table has no date isn't tested, and keeps the groups that its halves are drawn from."""
     schema, skel = tables.whole.schema, tables.whole.skeleton
     choices = Choices(schema, skel)
     found, known = {}, {}
     for c in tables.whole.order:
-        t, name = schema.attr(c).etype, c.split(".", 1)[1]
-        known[c] = np.array([not _is_missing(v) for v in tables.db.tables[t].data[name]])
+        t = schema.attr(c).etype
+        known[c] = tables.known(c)
         possible, passed_over = choices.of(t, known[c])
         way = choose(possible, known[c])
         sizes = np.bincount(way.of[known[c]])
@@ -543,10 +635,27 @@ def plan(tables: Tables, seed: int = 0) -> Plan:
     for g in choices.all():
         columns = {c: (found[c].way, known[c]) for c in testable if found[c].way.groups is g}
         if columns:
-            fold = np.empty(g.n, int)
-            fold[np.random.default_rng(seed).permutation(g.n)] = np.arange(g.n) % ROUNDS
-            rounds += [(columns, fold == r) for r in range(min(ROUNDS, g.n))]
-    return Plan(found, rounds)
+            rounds += _in_rounds(columns, g, 0, seed)
+    return Plan(found, rounds) if days is None else _by_day(schema, found, known, days, seed)
+
+
+def _by_day(schema: Schema, found: dict[str, Tested], known: dict[str, np.ndarray], days: Groups, seed: int) -> Plan:
+    later, whole, columns = days.not_learned(), {}, {}
+
+    def tested(way: Way, counted: np.ndarray, scored: np.ndarray) -> Tested:
+        sizes = np.bincount(way.of[scored]) if scored.any() else np.ones(1)
+        return Tested(way, 0, len(np.unique(way.of[counted])), float(sizes.max() / sizes.sum()), [], {})
+
+    for c in found:
+        t = schema.attr(c).etype
+        if t in days.tables:
+            way = Way(days, (), days.of[t])
+            dated = known[c] & (way.of >= DATED)
+            columns[c] = (way, dated)
+            hidden = later[way.of]
+            found[c], whole[c] = tested(way, dated & ~hidden, dated & hidden), tested(way, dated, dated)
+    rounds = [(columns, later)] if columns else []
+    return Plan(found, rounds, days, Plan(whole, _in_rounds(columns, days, DATED, seed) if columns else []))
 
 
 def score_hidden_rows(
@@ -558,12 +667,70 @@ def score_hidden_rows(
 ) -> dict[str, Tested]:
     """Every column's rounds, in the learner's order. ``on_round`` gets the number of the round that begins, and of how many."""
     planned = planned or plan(tables, seed)
-    for k, (columns, hide) in enumerate(planned.rounds, 1):
+    rounds = planned.all_rounds()
+    for k, (columns, hide) in enumerate(rounds, 1):
         if on_round:
-            on_round(k, len(planned.rounds))
+            on_round(k, len(rounds))
+        tested = planned.tested if k <= len(planned.rounds) else planned.random_days.tested
         for c, scored in one_round(tables, columns, hide, seed, max_parents).items():
-            planned.tested[c].rounds.append(scored)
+            tested[c].rounds.append(scored)
     return planned.tested
+
+
+@dataclass
+class Pick:
+    """The rows that the model ranks highest for one value, given everything else known: a tenth of those tested."""
+
+    value: str
+    rows: int
+    found: int | None  # those of them that have the value, or None when the rounds have no such group of numbers
+    at_random: float  # how many a random tenth would have, on average
+
+
+def picks(tables: Tables, column: str, tested: Tested) -> list[Pick]:
+    """For each value of the saved model, which also says which rows have it: a group of numbers has the saved limits in all rounds.
+    The rounds only rank the rows. A value that wasn't frequent in a round is ranked there by the chance of *other*, and a group of
+    numbers by that of the group in the same place, whose limits differ slightly. A round with another number of groups still has a lowest
+    and a highest one, but nothing to rank a group in between by.
+
+    A table has few different rows, so many cells get the same probability. Those share the places that are left for them: by their order in
+    the file, which is often sorted, the count could be almost anything."""
+    whole, rounds = tables.whole, tested.rounds
+    n = sum(len(r.rows) for r in rounds) // 10
+    if not n:
+        return []
+    labels = [x for x in whole.labels[column] if x != "missing"]
+    kind = next(c.kind for c in whole.columns if f"{c.table}.{c.column}" == column)
+    out = []
+    for k, value in enumerate(labels):
+        chance, has, same_groups = [], [], True
+        for r in rounds:
+            there = [x for x in r.labels if x != "missing"]
+            has.append(whole.values[column][r.rows] == k)
+            if kind == "numeric":
+                ends = {0: 0, len(labels) - 1: len(there) - 1}
+                place = k if len(there) == len(labels) else ends.get(k)
+                same_groups = same_groups and place is not None
+            else:
+                place = there.index(value) if value in there else there.index("other") if "other" in there else None
+            chance.append(r.given_all[:, place] if place is not None else np.full(len(r.rows), -np.inf))
+        hit, p = np.concatenate(has), np.exp(np.concatenate(chance))
+        last = np.sort(p)[-n]
+        above, tied = p >= last + SAME_CHANCE, np.abs(p - last) < SAME_CHANCE
+        found = hit[above].sum() + (n - above.sum()) * hit[tied].mean()
+        out.append(Pick(value, n, math.floor(found + 0.5) if same_groups else None, round(float(n * hit.mean()), 4)))
+    return out
+
+
+def reversed_pairs(tables: Tables, max_parents: int = 2) -> set[frozenset[str]]:
+    """The pairs of columns that an arc joins when every column is learned with the order reversed. An arc may turn round, but a
+    pair that is no longer joined was there only because of the order."""
+    data = replace(tables.whole, order=tables.whole.order[::-1])
+    g, found = _Cached(data.schema, data.skeleton), set()
+    for c in data.order:
+        rows = np.arange(data.skeleton.n[data.schema.attr(c).etype])
+        found |= {frozenset({c, f.slot.attr}) for f in learn_column(data, g, c, rows, max_parents)[0]}
+    return found
 
 
 # --- random halves ---------------------------------------------------------------------------------------------------
@@ -575,7 +742,8 @@ class Found:
 
     tables: list[str]
     times: int
-    kept: float  # the share of the column's rows that a half learns from, on average
+    kept: float  # the share of the column's rows that a half learns from, on average; with dates, of those before the test period
+    by_day: bool = False  # halves of the days to learn from
 
 
 def random_halves(n: int, seed: int) -> Iterator[np.ndarray]:
@@ -586,6 +754,17 @@ def random_halves(n: int, seed: int) -> Iterator[np.ndarray]:
         half = np.zeros(n, bool)
         half[rng.permutation(n)[: n // 2]] = True
         yield half
+
+
+def hidden_halves(groups: Groups, seed: int) -> Iterator[np.ndarray]:
+    """The groups to hide for each of :func:`random_halves`. With dates, a half is one of the days to learn from."""
+    if not groups.by_day:
+        yield from (~half for half in random_halves(groups.n, seed))
+        return
+    for half in random_halves(len(groups.drawn), seed):
+        hide = groups.not_learned()
+        hide[groups.drawn[~half]] = True
+        yield hide
 
 
 def shared_tables(
@@ -617,44 +796,51 @@ def count_halves(
     seed: int = 0,
     max_parents: int = 2,
     on_half: Callable[[int, int, int, int], None] | None = None,
+    days: Groups | None = None,
 ) -> dict[tuple[str, Arc], list[Found]]:
     """In how many random halves each of ``arcs``, by column, is learned again: halves of the column's own groups first, then of
     each table in :func:`shared_tables`. The lowest count is the one to show. An arc has no entry when there is nothing to halve, and
     neither when its column has known values in fewer than :data:`FEW` groups: half of eight countries is four rows. ``on_half`` gets
-    the number of the half, how many there are, and how many columns were learned before it, of how many."""
+    the number of the half, how many there are, and how many columns were learned before it, of how many. With ``days``, no half has a row
+    of the test period, whatever it is a half of."""
     schema, skel = tables.whole.schema, tables.whole.skeleton
     made = groupings(schema, skel)
-    jobs: dict[tuple[str, ...], tuple[Groups, dict[str, list[Arc]]]] = {}
+    never = {t: np.zeros(n, bool) for t, n in skel.n.items()}
+    if days is not None:
+        never = hidden_rows(schema, skel, days, days.not_learned())
+    jobs: dict[tuple[tuple[str, ...], bool], tuple[Groups, dict[str, list[Arc]]]] = {}
     for c, found in arcs.items():
         way = tested[c].way
         if tested[c].known_groups < FEW:
             continue
         for arc in found:
             for g in [way.groups, *shared_tables(schema, skel, made, way.groups, c, arc)]:
-                jobs.setdefault(tuple(g.tables), (g, {}))[1].setdefault(c, []).append(arc)
+                jobs.setdefault((tuple(g.tables), g.by_day), (g, {}))[1].setdefault(c, []).append(arc)
     out: dict[tuple[str, Arc], list[Found]] = {}
     done = learned = 0
     to_learn = HALVES * sum(len(columns) for _, columns in jobs.values())
     for groups, columns in jobs.values():
         times = {(c, arc): 0 for c in columns for arc in columns[c]}
         kept = dict.fromkeys(columns, 0.0)
-        for half in random_halves(groups.n, seed):
+        for hide in hidden_halves(groups, seed):
             done += 1
             if on_half:
                 on_half(done, HALVES * len(jobs), learned, to_learn)
             learned += len(columns)
-            hidden = hidden_rows(schema, skel, groups, ~half)
+            hidden = {t: x | never[t] for t, x in hidden_rows(schema, skel, groups, hide).items()}
             data = tables.seen_by_learning(hidden)
             seen = _Seen(data.schema, skel, hidden)
             for c in columns:
-                rows = np.flatnonzero(~hidden[schema.attr(c).etype])
-                kept[c] += len(rows) / skel.n[schema.attr(c).etype] / HALVES
+                t = schema.attr(c).etype
+                rows = np.flatnonzero(~hidden[t])
+                kept[c] += len(rows) / max(1, int((~never[t]).sum())) / HALVES
                 if c in data.values and len(rows):
                     for arc in tables.arcs_of(c, learn_column(data, seen, c, rows, max_parents)[0]):
                         if (c, arc) in times:
                             times[c, arc] += 1
         for (c, arc), k in times.items():
-            entry = Found(groups.tables, k, kept[c])
+            entry = Found(groups.tables, k, kept[c], groups.by_day)
             place = out.setdefault((c, arc), [])
-            place.insert(0 if groups.tables == tested[c].way.groups.tables else len(place), entry)
+            own = tested[c].way.groups
+            place.insert(0 if (groups.tables, groups.by_day) == (own.tables, own.by_day) else len(place), entry)
     return out

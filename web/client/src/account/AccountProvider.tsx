@@ -4,6 +4,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
 import { ServiceError, editorUrl, fetchInfo, type ServiceInfo } from '../api';
+import { forgetOtherAccounts } from '../home/recent';
 import type { Messages } from '../i18n';
 import { forgetExpired } from '../protocol/unsent';
 import { AccountError, fetchAccount, type Account, type GuestLimit, type Outcome } from './account';
@@ -19,6 +20,8 @@ export interface Notice {
   text: string;
   /** A problem stays until it is dismissed and interrupts a screen reader; the rest goes away by itself. */
   problem?: boolean;
+  /** Offers to share the open network, and stays until it is dismissed: a button must not go away by itself (#1349). */
+  share?: boolean;
   /** The text is that one has to wait this long, counted down (#1348). */
   seconds?: number;
 }
@@ -43,7 +46,11 @@ export interface AccountContextValue {
   /** This network moved to the account by its own banner (#1349). It is not offered any more. */
   claimed: (id: string) => void;
   /** Leaves this text for the page that is loaded next, and loads it: the network's, or this page again. */
-  goWith: (text: string, networkId?: string) => void;
+  goWith: (notice: string | Notice, networkId?: string) => void;
+  /** The Share dialog of the open network should open as soon as it is the account's and connected (#1349). */
+  shareWanted: boolean;
+  /** Asks for that, also of the page after signing in, or takes it back. */
+  wantShare: (wanted: boolean) => void;
   /** The dates for networks from before accounts, if the operator set them. */
   legacyLinks: ServiceInfo['legacyLinks'] | null;
   /** Goes up each time networks moved to the account, so a list of them can be read again. */
@@ -63,6 +70,8 @@ const nothing: AccountContextValue = {
   openKeep: () => undefined,
   claimed: () => undefined,
   goWith: () => undefined,
+  shareWanted: false,
+  wantShare: () => undefined,
   legacyLinks: null,
   keptTimes: 0,
 };
@@ -70,13 +79,25 @@ const nothing: AccountContextValue = {
 /** What the page before this one left to say. */
 const LEFT_NOTICE = 'unbbayes.notice';
 
-function takeLeftNotice(): string | null {
+function takeLeftNotice(): Notice | null {
   try {
-    const text = sessionStorage.getItem(LEFT_NOTICE);
+    const left = sessionStorage.getItem(LEFT_NOTICE);
     sessionStorage.removeItem(LEFT_NOTICE);
-    return text;
+    return left === null ? null : (JSON.parse(left) as Notice);
   } catch {
     return null;
+  }
+}
+
+/** The network whose Share dialog is to open, kept across the sign-in and the page that opens after keeping the network. */
+const SHARE_WANTED = 'unbbayes.share';
+
+function shareIsWanted(): boolean {
+  try {
+    const wanted = sessionStorage.getItem(SHARE_WANTED);
+    return wanted !== null && wanted === openNetwork();
+  } catch {
+    return false;
   }
 }
 
@@ -122,12 +143,28 @@ export function AccountProvider({
   const [keeping, setKeeping] = useState<Claimable[] | null>(null);
   const [keptTimes, setKeptTimes] = useState(0);
   const [legacyLinks, setLegacyLinks] = useState<ServiceInfo['legacyLinks'] | null>(null);
+  const [shareWanted, setShareWanted] = useState(shareIsWanted);
+  const wantShare = useCallback((wanted: boolean) => {
+    const id = openNetwork();
+    try {
+      if (wanted && id) {
+        sessionStorage.setItem(SHARE_WANTED, id);
+      } else {
+        sessionStorage.removeItem(SHARE_WANTED);
+      }
+    } catch {
+      // storage off: it opens on this page, and after a sign-in the person presses Share again
+    }
+    setShareWanted(wanted);
+  }, []);
   /** The network this page has open was kept: it opens once the dialog is closed. */
   const openKept = useRef(false);
 
   const refresh = useCallback(async () => {
     try {
       const now = await fetchAccount(fetcher);
+      // before anything is drawn for this answer: a sign-in that ended takes its private networks off the list
+      forgetOtherAccounts(now.signedIn ? (now.id ?? null) : null);
       setAccount(now);
       return now;
     } catch {
@@ -146,6 +183,9 @@ export function AccountProvider({
       }
       setLegacyLinks(info?.legacyLinks ?? null);
       if (info?.signIn !== true) {
+        if (info) {
+          forgetOtherAccounts(null);
+        }
         setState('off');
         return;
       }
@@ -156,7 +196,7 @@ export function AccountProvider({
       setState('on');
       const left = takeLeftNotice();
       if (left) {
-        setNotice({ text: left });
+        setNotice(left);
       }
       if (now?.signedIn) {
         // not worth a message if it fails: the next page asks again
@@ -172,6 +212,9 @@ export function AccountProvider({
       }
       if (!outcome) {
         return;
+      }
+      if (outcome.kind !== 'done') {
+        wantShare(false); // the sign-in it waited for did not happen
       }
       // only a provider this server has is named: the address could say anything
       const name = now?.providers.find((p) => p.id === outcome.provider)?.name ?? null;
@@ -196,10 +239,10 @@ export function AccountProvider({
     return () => {
       current = false;
     };
-  }, [fetcher, outcome, refresh, words]);
+  }, [fetcher, outcome, refresh, words, wantShare]);
 
   useEffect(() => {
-    if (!notice || notice.problem || notice.seconds) {
+    if (!notice || notice.problem || notice.seconds || notice.share) {
       return;
     }
     const timer = setTimeout(() => setNotice(null), NOTICE_MS);
@@ -246,9 +289,11 @@ export function AccountProvider({
         setClaimable((networks) => networks.filter((n) => n.id !== id));
         setKeptTimes((n) => n + 1);
       },
-      goWith: (text, networkId) => {
+      shareWanted,
+      wantShare,
+      goWith: (left, networkId) => {
         try {
-          sessionStorage.setItem(LEFT_NOTICE, text);
+          sessionStorage.setItem(LEFT_NOTICE, JSON.stringify(typeof left === 'string' ? { text: left } : left));
         } catch {
           // storage off: the network opens without the message
         }
@@ -273,7 +318,7 @@ export function AccountProvider({
     }),
     // go and reload are new functions on every render
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [state, account, refresh, words, metLimit, refused, claimable, keptTimes, legacyLinks],
+    [state, account, refresh, words, metLimit, refused, claimable, keptTimes, legacyLinks, shareWanted, wantShare],
   );
 
   const closeKeep = () => {
@@ -282,6 +327,8 @@ export function AccountProvider({
     if (openKept.current) {
       openKept.current = false;
       reload();
+    } else {
+      wantShare(false); // the network did not become the account's
     }
   };
 
@@ -305,7 +352,12 @@ export function AccountProvider({
     <AccountContext.Provider value={value}>
       {children}
       {state === 'on' && dialog && (
-        <SignInDialog messages={messages} account={account} reason={dialog} refresh={refresh} onClose={() => setDialog(null)} />
+        <SignInDialog messages={messages} account={account} reason={dialog} refresh={refresh}
+          onClose={() => {
+            setDialog(null);
+            wantShare(false);
+          }}
+        />
       )}
       {state === 'on' && keeping && account?.signedIn && !dialog && (
         <KeepDialog
@@ -327,7 +379,27 @@ export function AccountProvider({
           <div role="status">{notice?.seconds ? (
               <Countdown notice={notice} messages={messages} onClose={() => setNotice(null)} />
             ) : (
-              notice && !notice.problem && <Toast notice={notice} label={words.close} onClose={() => setNotice(null)} />
+              notice && !notice.problem && (
+                <Toast
+                  notice={notice}
+                  label={words.close}
+                  onClose={() => setNotice(null)}
+                  button={
+                    notice.share && (
+                      <button
+                        type="button"
+                        className="ub-button"
+                        onClick={() => {
+                          setNotice(null);
+                          wantShare(true);
+                        }}
+                      >
+                        {words.share}
+                      </button>
+                    )
+                  }
+                />
+              )
             )}</div>
           <div role="alert">{notice?.problem && <Toast notice={notice} label={words.close} onClose={() => setNotice(null)} />}</div>
         </div>
@@ -364,10 +436,11 @@ function Countdown({ notice, messages, onClose }: { notice: Notice; messages: Me
   );
 }
 
-function Toast({ notice, label, onClose, children }: { notice: Notice; label: string; onClose: () => void; children?: ReactNode }) {
+function Toast({ notice, label, onClose, button, children }: { notice: Notice; label: string; onClose: () => void; button?: ReactNode; children?: ReactNode }) {
   return (
     <div className={`ub-toast${notice.problem ? ' problem' : ''}`}>
       {children ?? <span>{notice.text}</span>}
+      {button}
       <button type="button" className="ub-icon-button" aria-label={label} onClick={onClose}>
         <span aria-hidden="true">✕</span>
       </button>

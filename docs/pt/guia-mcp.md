@@ -136,6 +136,9 @@ que vem depois dela: aqui, perfurar se Seismic for closed ou open e não perfura
 feito. A probabilidade da evidência supõe que as decisões
 ainda não tomadas são escolhidas ao acaso, com a mesma chance (#936).
 
+Uma opção pode ser impossível com a evidência: por exemplo, quem teve reação a um remédio não pode ser alguém que não o
+tomou. Ela tem então `null` em vez de um número, a decisão a lista em `impossible`, e ela nunca é a melhor opção.
+
 ## Desfazer, refazer e lote
 
 | Ferramenta | O que faz |

@@ -61,8 +61,20 @@ public abstract class ScoringToolkit extends LearningToolkit{
             nij = 0;
             riSum = 0;
         }
-        qiSum -= 0.5*qi*(ri -1)*log(caseNumber);
+        qiSum -= 0.5*qi*(ri -1)*log(getCaseCount());
         return qiSum;
+	}
+
+	/** @return how many cases the rows stand for: with counts, their sum */
+	private double getCaseCount() {
+		if (!compacted) {
+			return caseNumber;
+		}
+		double cases = 0;
+		for (int row = 0; row < caseNumber; row++) {
+			cases += vector[row];
+		}
+		return cases;
 	}
 	
    

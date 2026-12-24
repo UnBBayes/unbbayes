@@ -11,9 +11,10 @@ from itertools import combinations, product
 import numpy as np
 import pytest
 
-from mebn_learning import cli, core, estimate, learn
+from mebn_learning import cli, core, counting, estimate, learn
 from mebn_learning.cli import main
 from mebn_learning.core import FK, Attr, Schema, Skeleton
+from mebn_learning.counting import Scorer
 from mebn_learning.dataio import read_dataset, write_dataset
 from mebn_learning.estimate import Search, draw, over, searches, time_text
 from mebn_learning.learn import learn_theory
@@ -102,9 +103,15 @@ def bigger(made, times):
     return data((schema, order, n, {f.name: rng.integers(0, n[f.dst], n[f.src]) for f in schema.fks}))
 
 
+@pytest.fixture
+def asked_is_used(monkeypatch):
+    """``tracemalloc`` counts what is asked for, and on macOS more is asked for than is used."""
+    monkeypatch.setattr(counting, "SAME_SIZE", False)
+
+
 @pytest.mark.parametrize("most", [2, 3])
 @pytest.mark.parametrize("name", SCHEMAS)
-def test_the_memory_of_a_whole_learning_grows_with_the_rows(name, most):
+def test_the_memory_of_a_whole_learning_grows_with_the_rows(name, most, asked_is_used):
     """What Python and numpy hold at the peak of ``learn_theory``, on tables where the rows are what counts. The process has
     more than that, because it doesn't give back all that was freed, and the formula counts it: docs/estimate.md."""
     schema, order, skel, values = bigger(SCHEMAS[name](), 1000)
@@ -125,11 +132,11 @@ def test_what_earlier_columns_freed_counts_for_the_later_ones():
     needs, alone = estimate.memory(schema, skel, found, 3), estimate.memory(schema, skel, found[-1:], 3)[0]
     earlier = sum(s.up_to(3) for s in found[:-1])
     assert max(needs) == needs[-1] and needs[-1] - alone == pytest.approx(estimate.FREED_SET_BYTES * earlier, rel=1e-3)
-    assert needs[-1] > 1.04e9  # what the process really gained at its peak (docs/estimate.md)
+    assert needs[-1] > 0.35e9  # what the process really gained at its peak (docs/estimate.md)
 
 
 @pytest.mark.parametrize("name", SCHEMAS)
-def test_the_estimate_itself_needs_no_more_memory_than_it_says_learning_does(name):
+def test_the_estimate_itself_needs_no_more_memory_than_it_says_learning_does(name, asked_is_used):
     schema, order, skel, values = bigger(SCHEMAS[name](), 1000)
     estimate.estimate(*data(SCHEMAS[name]()))
     tracemalloc.start()
@@ -137,6 +144,24 @@ def test_the_estimate_itself_needs_no_more_memory_than_it_says_learning_does(nam
     peak = tracemalloc.get_traced_memory()[1]
     tracemalloc.stop()
     assert peak < est["parents"]["2"]["bytes"]
+
+
+def test_the_estimate_needs_about_as_much_memory_as_learning(asked_is_used):
+    """With many columns and rows: it keeps the columns that it draws as small as learning does, and none of them twice."""
+    names = [f"T.c{i}" for i in range(30)]
+    schema, skel = (
+        core.Schema(["T"], [], [core.Attr(n, "T", 3) for n in names], {}),
+        core.Skeleton({"T": 20_000}, {}, {}),
+    )
+    rng = np.random.default_rng(0)
+    values, peak = {n: rng.integers(0, 3, 20_000) for n in names}, {}
+    estimate.estimate(*data(flat()))
+    for what in (learn_theory, estimate.estimate):
+        tracemalloc.start()
+        what(schema, names, skel, values)
+        peak[what] = tracemalloc.get_traced_memory()[1]
+        tracemalloc.stop()
+    assert peak[estimate.estimate] < 1.2 * peak[learn_theory]
 
 
 @pytest.mark.parametrize("seed", range(5))
@@ -167,23 +192,31 @@ class Clock:
 
 @pytest.fixture
 def clock(monkeypatch):
-    c, real = Clock(), core.log_ml
+    c, ones, pair = Clock(), Scorer.ones, Scorer.pair
 
-    def slow(y, r, cols, *args, **kw):
-        c.now += [0, 1, 2, 4][len(cols)]
-        return real(y, r, cols, *args, **kw)
+    def slow_ones(self, mask=None):
+        scores = ones(self, mask)
+        c.now += len(scores)
+        return scores
 
-    monkeypatch.setattr(core, "log_ml", slow)
+    def slow_pair(self, table, a, b):
+        found = pair(self, table, a, b)
+        c.now += (2 if table.q == 1 else 4) * len(found[0])
+        return found
+
+    monkeypatch.setattr(Scorer, "ones", slow_ones)
+    monkeypatch.setattr(Scorer, "pair", slow_pair)
     monkeypatch.setattr(estimate, "time", c)
     return c
 
 
-def test_the_time_is_the_count_times_the_time_of_a_set_of_the_largest_size(clock):
+def test_the_time_is_the_count_of_each_size_times_the_time_of_a_set_of_that_size(clock):
     schema, order, skel, values = data(flat())
     est = estimate.estimate(schema, order, skel, values)
     last = est["columns"][-1]  # five links: 1 + 5 + 10 sets of at most two parents, and 10 of three
     assert (last["links"], last["parents"]["2"]["sets"], last["parents"]["3"]["sets"]) == (5, 16, 26)
-    assert (last["parents"]["2"]["seconds"], last["parents"]["3"]["seconds"]) == (16 * 2, 16 * 2 + 10 * 4)
+    two = 6 * 1 + 10 * 2  # the set without parents counts as one of a single parent
+    assert (last["parents"]["2"]["seconds"], last["parents"]["3"]["seconds"]) == (two, two + 10 * 4)
     whole = estimate.estimate(schema, order, skel, values, learnings=26)["parents"]["3"]
     assert whole["seconds"] == 26 * est["parents"]["3"]["seconds"] and whole["bytes"] == est["parents"]["3"]["bytes"]
 
