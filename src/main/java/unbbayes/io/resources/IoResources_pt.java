@@ -59,6 +59,7 @@ public class IoResources_pt extends ListResourceBundle {
 		{"CreationFileError", "Erro ao tentar criar arquivo"}, 
 		{"WriteReaderFileError", "Erro ao tentar ler ou escrever em arquivo"},
 		{"UnsupportedError", "Esse formato não é suportado."},
+		{"learnedFromFileNotSaved", "{0} foi salvo, mas sem a anotação de que os números vêm de um arquivo: {1} já existe e não pode ser lido. Mova esse arquivo para outro lugar e salve de novo."},
 		
 	};
 }

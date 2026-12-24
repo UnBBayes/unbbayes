@@ -218,6 +218,10 @@ network itself was saved) and `open_network` skips it with a `provenance` warnin
 over 8 MiB is not read. When an arc or a state changed since a table's provenance was recorded,
 `save_network` leaves that provenance out and names the nodes in `provenanceNotSaved`.
 
+**The note *learned from a file*** (#3408) belongs to the whole network, not to a table, and stays when an arc or a state
+changes. `save_network` writes it inside the `.net` or `.xml` file and `open_network` reads it. No action shows it to a
+model. See [File formats](../reference/file-formats.md#what-each-format-keeps).
+
 **Evidence** (`set_evidence`, and `evidence` in `query`): a state name (`"yes"`), a state ruled
 out (`{"not": "yes"}`), likelihood evidence (`{"likelihood": [0.8, 0.2]}`, one weight per state),
 or soft evidence by Jeffrey's rule (`{"soft": [0.7, 0.3]}`, the probability each state should end

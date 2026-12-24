@@ -227,6 +227,8 @@ To keep the network, choose **File > Save as...** and save it as a `.net` file.
 **The note *learned from a file*.** From version 1.18.0 of the plug-in, the network has a note with the names of the
 columns you used and a random number. It doesn't have the file's name, the number of rows or any value. The note is there
 so that the Assistant can ask you before an online model sees a network learned from your data.
+From UnBBayes 4.53.0, the note is saved with the network and is there when you open it again
+([where each format keeps it](../reference/file-formats.md#what-each-format-keeps)).
 
 **Missing values.** A data file marks a missing value with `?` (the plug-in's `examples` folder has
 `contact-lenses_missing.txt`). The probability tables are then learned with EM over the whole network: each

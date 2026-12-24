@@ -51,6 +51,7 @@ import unbbayes.gui.table.IGUIPotentialTable;
 import unbbayes.gui.table.extension.IProbabilityFunctionPanelBuilder;
 import unbbayes.io.BaseIO;
 import unbbayes.io.FileExtensionIODelegator;
+import unbbayes.io.LearnedFromFileIO;
 import unbbayes.io.LoadWarning;
 import unbbayes.io.extension.jpf.PluginAwareFileExtensionIODelegator;
 import unbbayes.prs.Graph;
@@ -1006,6 +1007,7 @@ public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindo
 		
 		try {
 			ConfigurationsController.getInstance().addFileToListRecentFiles(file); 
+			LearnedFromFileIO.loadBeside(file, usedIO, g);
 			window = new NetworkWindow((Network)g);	
 			((NetworkWindow)window).setFile(file); // the name as on disk, not lower-cased (#622)
 		} catch (Exception e) {

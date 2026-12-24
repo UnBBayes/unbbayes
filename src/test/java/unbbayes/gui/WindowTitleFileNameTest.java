@@ -1,11 +1,14 @@
 package unbbayes.gui;
 
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import java.awt.GraphicsEnvironment;
 import java.io.File;
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
+import java.util.Arrays;
 
 import javax.swing.JFrame;
 
@@ -17,6 +20,10 @@ import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 
 import unbbayes.controller.MainController;
+import unbbayes.io.LibDAIFactorGraphIO;
+import unbbayes.io.NetIO;
+import unbbayes.prs.LearnedFromFile;
+import unbbayes.prs.bn.ProbabilisticNetwork;
 
 /**
  * The network window's title names the file as it is on disk, upper case included (issue #622): before, it was
@@ -84,5 +91,34 @@ public class WindowTitleFileNameTest {
 			}
 		});
 		assertTrue(window.getTitle(), window.getTitle().endsWith("[Asia_Saved.XML]"));
+	}
+
+	/** Issue #3408: saving from the window and opening keep the note that the network was learned from a file, in every format. */
+	@Test
+	public void savingKeepsTheNoteOfALearnedNetwork() throws Throwable {
+		EdtTestSupport.runOnEdt(new EdtTestSupport.EdtTask() {
+			public void run() throws Throwable {
+				LearnedFromFile.add(window.getPersistingGraph(), Arrays.asList("Asia", "Smoking"));
+				String note = LearnedFromFile.textOf(window.getPersistingGraph());
+				for (String name : new String[] { "a.net", "a.xml" }) {
+					File file = new File(folder.getRoot(), name);
+					frame.getController().saveNet(file, window);
+					assertFalse(name, new File(file.getPath() + ".provenance.json").exists());
+					NetworkWindow opened = (NetworkWindow) new NetworkWindow(new ProbabilisticNetwork("empty")).openFile(file);
+					assertEquals(name, note, LearnedFromFile.textOf(opened.getPersistingGraph()));
+					opened.dispose();
+				}
+				// a format with no place for it
+				frame.getController().saveNet(new File(folder.getRoot(), "a.fg"), window);
+				assertTrue(new File(folder.getRoot(), "a.fg.provenance.json").exists());
+				// the other way of saving, with one format chosen
+				File file = new File(folder.getRoot(), "b.net");
+				frame.getController().saveNet(file, new NetIO(), window.getPersistingGraph());
+				assertEquals(note, LearnedFromFile.textOf(new NetIO().load(file)));
+				file = new File(folder.getRoot(), "b.fg");
+				frame.getController().saveNet(file, new LibDAIFactorGraphIO(), window.getPersistingGraph());
+				assertTrue(new File(folder.getRoot(), "b.fg.provenance.json").exists());
+			}
+		});
 	}
 }
