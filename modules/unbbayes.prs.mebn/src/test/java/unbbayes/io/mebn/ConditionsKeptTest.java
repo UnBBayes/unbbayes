@@ -143,8 +143,8 @@ public class ConditionsKeptTest {
 		assertEquals("( IsOwnStarship(s) \u2227 ( \u00ac ( s = st ) ) )", text(opened, "CX_kept"));
 
 		assertEquals("( s = \u2026 )", text(opened, "CX_ship"));
-		assertEquals("( \u2203(  )IsOwnStarship(st))", text(opened, "CX_exists"));
-		assertEquals("( \u00ac ( \u2200(  )( IsOwnStarship(s) \u2228 IsOwnStarship(st) )) )", text(opened, "CX_forall"));
+		assertEquals("( \u2203( \u2026 )IsOwnStarship(st))", text(opened, "CX_exists"));
+		assertEquals("( \u00ac ( \u2200( \u2026 )( IsOwnStarship(s) \u2228 IsOwnStarship(st) )) )", text(opened, "CX_forall"));
 		List<String> incomplete = new ArrayList<String>();
 		for (ContextNode context : IncompleteConditions.in(opened)) {
 			incomplete.add(context.getName());

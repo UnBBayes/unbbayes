@@ -354,6 +354,7 @@ public class NodeFormulaTree{
 				formula+= exemplarList.getChildren().get(i).getName();
 				if(i < exemplarListSize - 1) formula+= ","; 
 			}
+			if(exemplarListSize == 0) formula+= "\u2026"; // so that one sees that they are missing
 			formula+= " )"; 
 			
 			// formula 
