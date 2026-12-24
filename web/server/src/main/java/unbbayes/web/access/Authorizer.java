@@ -3,10 +3,13 @@ package unbbayes.web.access;
 import java.time.Instant;
 import java.time.InstantSource;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import unbbayes.web.auth.AuthProperties;
@@ -23,9 +26,12 @@ import unbbayes.web.network.Ownership;
  * <table>
  * <caption>Who may do what</caption>
  * <tr><th></th><th>legacy</th><th>guest</th><th>private</th></tr>
- * <tr><td>read</td><td>anyone with the id</td><td>its guest; with no guest, its owner-token holder</td><td>its account</td></tr>
- * <tr><td>edit</td><td>anyone with the id</td><td>its guest</td><td>its account</td></tr>
+ * <tr><td>read</td><td>anyone with the id</td><td>its guest; with no guest, its owner-token holder</td><td>its account, and
+ * whoever opened one of its share links</td></tr>
+ * <tr><td>edit</td><td>anyone with the id</td><td>its guest</td><td>its account, and
+ * whoever opened a link for editors</td></tr>
  * <tr><td>rename, delete, restore</td><td>its owner-token holder</td><td>its guest</td><td>its account</td></tr>
+ * <tr><td>share</td><td></td><td></td><td>its account</td></tr>
  * </table>
  *
  * <p>A caller who may not read a network gets the very answer an id that does not exist gets, so nobody can find out
@@ -41,7 +47,12 @@ import unbbayes.web.network.Ownership;
  * and the holder of its owner token can read and claim it until it is purged. The stored state stays legacy, so there is
  * no conversion that could be late or fail half-way, and moving the date undoes it.
  *
- * <p>Members and share links (ADR §5) will add rows to {@link #allowed}; no caller of this class changes then.
+ * <p><b>Share links</b> ({@link ShareLinks}): what a link opened comes on top of who the caller is, so an account or a guest
+ * can use one too. It is looked up for each question, and only when nothing else lets the caller in. Members (ADR §5)
+ * will add a row to {@link #allowed} in the same way.
+ *
+ * <p><b>Access tokens</b> (ADR §6, #1352) take away: a script with one is its account, and may do what both the table and the
+ * token's scopes allow. Sharing and claiming are in no scope, so they need the person's own browser.
  */
 @Component
 public class Authorizer {
@@ -67,13 +78,27 @@ public class Authorizer {
 	/** What the holder of an owner token can do about a network that belongs to nobody. */
 	static final String CLAIM_IT = "Sign in and claim it with its owner token (POST /api/v1/networks/{id}/claim): then it is yours.";
 
+	private static final LinkGrants NO_LINKS = (networkId, holders) -> Optional.empty();
+
 	private final boolean enabled;
+	private final LinkGrants links;
 	private final NetworkService networks;
 	/** When legacy networks stop opening by their link; null while no date is set, and with sign-in off. */
 	private final Instant graceEnd;
 	private volatile InstantSource clock = InstantSource.system();
 
+	@Autowired
+	Authorizer(AuthProperties auth, NetworkService networks, ObjectProvider<LinkGrants> links) {
+		this(auth, networks, links.getIfAvailable(() -> NO_LINKS));
+	}
+
+	/** An authorizer on a server without share links. */
 	public Authorizer(AuthProperties auth, NetworkService networks) {
+		this(auth, networks, NO_LINKS);
+	}
+
+	Authorizer(AuthProperties auth, NetworkService networks, LinkGrants links) {
+		this.links = links;
 		this.enabled = auth.enabled();
 		this.graceEnd = auth.legacyGraceEnd().orElse(null);
 		this.networks = networks;
@@ -141,6 +166,7 @@ public class Authorizer {
 			return;
 		}
 		if (allowed(caller, networkId, ownership, need, token)) {
+			requireScope(caller, need == Need.READ ? Caller.READ : Caller.WRITE);
 			if (need == Need.READ) {
 				checkNotCleanedUp(caller, networkId);
 			}
@@ -154,6 +180,13 @@ public class Authorizer {
 			throw new LimitExceededException(NetworkService.NOT_OWNER, "only whoever made this network may do that",
 					"Do it from the browser that made it.");
 		}
+		LinkGrants.Grant grant = grant(caller, networkId, ownership).orElse(null);
+		if (grant != null) {
+			// not "sign in": an account would not change what the link allows
+			throw new LimitExceededException(NetworkService.FORBIDDEN_ROLE, "the link you opened lets you "
+					+ (grant.role() == LinkGrants.Role.EDITOR ? "edit" : "view") + " this network, but not do that",
+					"Ask its owner.");
+		}
 		String hint = enabled && ownership.needsToken() ? CLAIM_IT : null;
 		if (enabled && caller.kind() != Caller.Kind.USER) {
 			throw new LimitExceededException(NetworkService.LOGIN_REQUIRED, "sign in to do that with this network", hint);
@@ -161,10 +194,31 @@ public class Authorizer {
 		throw new LimitExceededException(NetworkService.FORBIDDEN_ROLE, "you can read this network but not do that with it", hint);
 	}
 
+	/** Refuses a token without this scope. */
+	private static void requireScope(Caller caller, String scope) {
+		if (!caller.covers(scope)) {
+			throw new LimitExceededException(NetworkService.FORBIDDEN_ROLE,
+					"this access token lacks the scope " + scope + " (insufficient_scope)", "Use one that has it.");
+		}
+	}
+
+	/**
+	 * Refuses every token, for what no scope covers.
+	 *
+	 * @throws LimitExceededException with {@link NetworkService#FORBIDDEN_ROLE}
+	 */
+	public static void requireNoToken(Caller caller, String what) {
+		if (caller.isToken()) {
+			throw new LimitExceededException(NetworkService.FORBIDDEN_ROLE,
+					"no access token can " + what + " (insufficient_scope)", "Do it in the web editor.");
+		}
+	}
+
 	/** Whether the caller may do this; false too for a network that does not exist. */
 	public boolean may(Caller caller, String networkId, Need need, String token) {
 		return ownership(networkId)
-				.map(ownership -> unasked(ownership) || allowed(caller, networkId, ownership, need, token)).orElse(false);
+				.map(ownership -> unasked(ownership) || caller.covers(need == Need.READ ? Caller.READ : Caller.WRITE)
+						&& allowed(caller, networkId, ownership, need, token)).orElse(false);
 	}
 
 	/** Whether this class leaves the network to the service's own checks: a legacy one, with sign-in off. */
@@ -183,11 +237,13 @@ public class Authorizer {
 			return Proof.TOKEN;
 		}
 		if (owns(caller, ownership)) {
+			requireScope(caller, Caller.WRITE);
 			return Proof.PRINCIPAL;
 		}
 		if (ownership.state() != Ownership.State.LEGACY) {
 			require(caller, networkId, Need.MANAGE, token);
 		}
+		requireScope(caller, Caller.WRITE);
 		return Proof.TOKEN;
 	}
 
@@ -197,11 +253,65 @@ public class Authorizer {
 		}
 		return switch (need) {
 			case READ -> ownership.state() == Ownership.State.LEGACY
-					|| ownership.equals(Ownership.TOKEN_ONLY) && networks.holdsOwnerToken(networkId, token);
-			case EDIT -> ownership.state() == Ownership.State.LEGACY;
+					|| ownership.equals(Ownership.TOKEN_ONLY) && networks.holdsOwnerToken(networkId, token)
+					|| grant(caller, networkId, ownership).isPresent();
+			case EDIT -> ownership.state() == Ownership.State.LEGACY
+					|| grant(caller, networkId, ownership).filter(g -> g.role() == LinkGrants.Role.EDITOR).isPresent();
 			case MANAGE -> networks.isOperatorToken(token)
 					|| ownership.state() == Ownership.State.LEGACY && networks.holdsOwnerToken(networkId, token);
 		};
+	}
+
+	/** What a share link lets this caller do with somebody else's network; only a private one has links. */
+	private Optional<LinkGrants.Grant> grant(Caller caller, String networkId, Ownership ownership) {
+		return enabled && ownership.state() == Ownership.State.PRIVATE && !caller.holders().isEmpty() && !owns(caller, ownership)
+				? links.find(networkId, caller.holders()) : Optional.empty();
+	}
+
+	/** The share link's grant by which this caller has the network; empty for its owner, and for one with no link. */
+	public Optional<LinkGrants.Grant> sharedWith(Caller caller, String networkId) {
+		return ownership(networkId).flatMap(ownership -> grant(caller, networkId, ownership));
+	}
+
+	/**
+	 * Who this caller is on this network. Someone without an account who is there by a share link is that link's
+	 * {@link Caller.Kind#LINK holder}, a guest too: the network is not theirs, so neither their name nor a guest's limits
+	 * belong there. Everyone else is who they are.
+	 */
+	public Caller on(Caller caller, String networkId) {
+		if (caller.kind() != Caller.Kind.GUEST && caller.kind() != Caller.Kind.ANONYMOUS) {
+			return caller;
+		}
+		return sharedWith(caller, networkId).map(grant -> new Caller(Caller.Kind.LINK, grant.id(), "", caller.clientKey(),
+				Set.of(), caller.holders())).orElse(caller);
+	}
+
+	/**
+	 * For making, listing and revoking share links: only the account that owns the network.
+	 *
+	 * @return the account's id
+	 * @throws LimitExceededException as {@link #require}; {@link NetworkService#NOT_ALLOWED} on a server without accounts,
+	 *                                and {@link NetworkService#LOGIN_REQUIRED} if nobody is signed in
+	 */
+	public UUID requireSharer(Caller caller, String networkId, String token) {
+		require(caller, networkId, Need.READ, token);
+		if (!enabled) {
+			throw new LimitExceededException(NetworkService.NOT_ALLOWED, "this server has no accounts to share a network from", null);
+		}
+		requireNoToken(caller, "share a network");
+		if (caller.kind() != Caller.Kind.USER) {
+			throw new LimitExceededException(NetworkService.LOGIN_REQUIRED, "sharing a network needs an account", "Sign in first.");
+		}
+		Ownership ownership = ownership(networkId).orElseThrow(() -> unknown(networkId));
+		if (!owns(caller, ownership)) {
+			throw new LimitExceededException(NetworkService.FORBIDDEN_ROLE, "only the owner of this network can share it",
+					ownership.needsToken() ? CLAIM_IT : "Ask its owner.");
+		}
+		if (networks.isDeleted(networkId)) {
+			throw new LimitExceededException(NetworkService.DELETED_NETWORK, "network " + networkId + " was deleted",
+					"Restore it first.");
+		}
+		return UUID.fromString(caller.principalId());
 	}
 
 	/** Whether the network is this account's or this guest's; the operator's token may do anything. */
@@ -223,6 +333,7 @@ public class Authorizer {
 		if (!enabled) {
 			return Ownership.LEGACY;
 		}
+		requireScope(caller, Caller.WRITE);
 		return switch (caller.kind()) {
 			case USER -> Ownership.ofUser(UUID.fromString(caller.principalId()));
 			case GUEST -> Ownership.ofGuest(caller.principalId());
@@ -267,6 +378,7 @@ public class Authorizer {
 		if (!enabled) {
 			throw new LimitExceededException(NetworkService.NOT_ALLOWED, "this server has no accounts to claim a network for", null);
 		}
+		requireNoToken(caller, "claim a network");
 		if (caller.kind() != Caller.Kind.USER) {
 			throw new LimitExceededException(NetworkService.LOGIN_REQUIRED, "claiming a network needs an account", "Sign in first.");
 		}

@@ -98,6 +98,8 @@ sequenceDiagram
   rename op must then carry `ownerToken` (#2972).
 - **The end of a link.** For a network made before accounts, `ready` has `linkEnds`: when it stops opening by its link, if
   the operator set a date (#1349).
+- **By a share link.** For someone who opened the network with a share link, `ready` has `shared: {role, by}`: `viewer` or
+  `editor`, and the owner's display name. A viewer's edits are rejected with `forbidden_role` (#1349).
 - **Conflicts** are ordinary validation failures. For example, an edit to a node someone
   else just deleted fails with a hint.
 - **Kept out of the log.** Dragging is sent as presence, and a single `move_node` op is

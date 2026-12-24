@@ -1,7 +1,7 @@
 UNBBAYES PLUGIN - MEBN VERSION 1.24.0
 ----------------------------
 Request IDs are GitHub issues of https://github.com/UnBBayes/unbbayes. Changes to tests, the build or the docs are not counted.
-Base: 1.23.1 (release/mebn-1.23.1).
+Base: 1.23.2 (release/mebn-1.23.2).
 
 FEATURE LIST
 Number	Request ID	Summary
@@ -21,6 +21,20 @@ Number	Request ID	Summary
 NOTES
 - The LPD compiler reads scripts with the new parser (2602). Every script that compiled before gives the same table. A script with several errors may name another one first, because all of the script is read before its names are checked. For a developer: the methods of Compiler that read the script one character at a time (such as scan, match, bExpression and getMemento) are gone; LpdParser gives the script as a tree. An error's getIndex() is now its exact place in the script.
 - The classic editor's controller is split (2959): the new ModelController edits a model and answers queries without a window, and MEBNGraphPane can edit through any MFragCommands. MEBNController and MEBNGraphPane keep their constructors and public methods. Not a counted change.
+
+
+UNBBAYES PLUGIN - MEBN VERSION 1.23.2
+----------------------------
+Request IDs are GitHub issues of https://github.com/UnBBayes/unbbayes. Changes to tests, the build or the docs are not counted.
+Base: 1.23.1 (release/mebn-1.23.1).
+Needs core 4.37.52 or later, as 1.23.1 does.
+
+BUG LIST
+Number	Request ID	Summary
+1	3242		A save that fails leaves every old file as it was. Before, a MEBN model that couldn't be written left the user's old .ubf empty, for example after deleting a node that a context node's formula names. The .ubf, .owl and .repository files are now complete before any old one is replaced, and the message names the MFrag and the context node to repair, or the file that another program has open. If an old file cannot be put back after a failed replacement, it is kept in a folder that the message names. New files are made beside the old ones first, so a folder where files may be changed but not added is now refused.
+2	3243		The editor does not take a name that starts with a digit for a model, an MFrag, a node, a variable or an entity, and says why. Such a name was saved without a warning, and then the file could not be opened again, or opened with another name. For a variable with a character that is not allowed, the message said that the name was duplicated; it says what is wrong now. An entity's instance can still get such a name (3264).
+3	3190		Headless queries (HeadlessMebn, HeadlessMebnCli, QueryWorld): with findings, a state that is possible is no longer answered 0 because a 32-bit number cannot hold its probability. When many findings agree, the other states can fall below what a 32-bit number holds, and they read exactly 0 although the double-precision check had their value, for example 1e-50. The whole answer now comes from that check, and its precision says float64. A state that the model rules out is still 0, and so is one below about 1e-308, which a 64-bit number cannot hold either.
+4	3244		A model saved in a folder that is reached through a link opens again. Before, its .ubf had the full path of its .owl, and opening it said "No pr-owl file found". To repair a .ubf that was saved that way, open it in a text editor and leave only the file's name in its PrOwl line: PrOwl="/the/full/path/model.owl" becomes PrOwl="model.owl".
 
 
 UNBBAYES PLUGIN - MEBN VERSION 1.23.1

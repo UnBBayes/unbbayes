@@ -72,6 +72,20 @@ public class SafeSave2Test {
 		assertEquals(before, contents());
 	}
 
+	/** The PR-OWL 2 formats tell the model that it was saved, so that closing doesn't ask again (#3068). */
+	@Test
+	public void savingTakesTheUnsavedChangesAway() throws Exception {
+		model.startTrackingChanges();
+		model.setDescription("new");
+		assertTrue(model.hasUnsavedChanges());
+		UbfIO2.getInstance().save(new File(folder, "My.ubf"), model);
+		assertFalse(model.hasUnsavedChanges());
+
+		model.setDescription("newer");
+		((OWLAPICompatiblePROWL2IO) UbfIO2.getInstance().getProwlIO()).save(new File(folder, "My.owl"), model);
+		assertFalse(model.hasUnsavedChanges());
+	}
+
 	/** The .owl was written, and then the .ubf can't be: the old .owl comes back. */
 	@Test
 	public void aProtectedUbfKeepsTheOwl() throws Exception {

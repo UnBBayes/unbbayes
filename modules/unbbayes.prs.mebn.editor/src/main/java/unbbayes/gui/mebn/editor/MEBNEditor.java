@@ -5,6 +5,7 @@ import java.awt.CardLayout;
 import java.awt.Component;
 import java.awt.Cursor;
 import java.awt.Font;
+import java.awt.GridLayout;
 import java.awt.Point;
 import java.awt.Rectangle;
 import java.awt.datatransfer.Transferable;
@@ -54,6 +55,7 @@ import unbbayes.gui.TextTabs;
 import unbbayes.gui.TitleLine;
 import unbbayes.gui.WordTool;
 import unbbayes.gui.WordToolBar;
+import unbbayes.gui.mebn.FormulaQuestion;
 import unbbayes.gui.mebn.MEBNGraphPane;
 import unbbayes.gui.mebn.MTheoryViewPane;
 import unbbayes.gui.mebn.plugin.EditorContext;
@@ -399,7 +401,7 @@ public class MEBNEditor extends JPanel {
 
 	private void showOptions() {
 		try {
-			classic.options().setVisible(true);
+			classic.options(words, plugins).setVisible(true);
 			readModel(); // another knowledge base may have been chosen
 		} catch (EngineBusyException e) {
 			status.setText(e.getMessage()); // it says what is using the engine
@@ -418,7 +420,14 @@ public class MEBNEditor extends JPanel {
 	/** @return the question before something is deleted for good. <i>Cancel</i> has the focus, so that Enter deletes nothing. */
 	JOptionPane deleteQuestion(String question) {
 		String delete = words.get("menuDelete"), cancel = words.get("cancel");
-		return new JOptionPane(Look.plain(question), JOptionPane.QUESTION_MESSAGE, JOptionPane.OK_CANCEL_OPTION, null,
+		JComponent message = Look.plain(question);
+		if (question.indexOf('\n') >= 0) { // a label shows one line
+			message = new JPanel(new GridLayout(0, 1));
+			for (String line : question.split("\n")) {
+				message.add(Look.plain(line));
+			}
+		}
+		return new JOptionPane(message, JOptionPane.QUESTION_MESSAGE, JOptionPane.OK_CANCEL_OPTION, null,
 				new Object[] {delete, cancel}, cancel);
 	}
 
@@ -493,7 +502,10 @@ public class MEBNEditor extends JPanel {
 		public void delete(Object element) {
 			if (element instanceof MFrag) {
 				MFrag mfrag = (MFrag) element;
-				if (!mfrag.getNodes().isEmpty() && !confirm.test(words.get("deleteMFrag", mfrag.getName()))) {
+				String question = words.get("deleteMFrag", mfrag.getName());
+				String formulas = FormulaQuestion.about(Collections.singleton(mfrag));
+				if (!mfrag.getNodes().isEmpty()
+						&& !confirm.test(formulas == null ? question : question + "\n" + formulas)) {
 					return;
 				}
 				controller.deleteMFrag(mfrag);
@@ -501,6 +513,10 @@ public class MEBNEditor extends JPanel {
 				status.setText(words.get("deleted", mfrag.getName()));
 			} else {
 				Node node = (Node) element;
+				String formulas = FormulaQuestion.about(Collections.singleton(node));
+				if (formulas != null && !confirm.test(formulas)) {
+					return;
+				}
 				String name = Part.label(node, words);
 				canvas.quietly(() -> {
 					MEBNEditor.this.open(node);
@@ -1081,12 +1097,23 @@ public class MEBNEditor extends JPanel {
 		tellNodes(null);
 	}
 
+	/** @return whether a table window has text that isn't in the model yet */
+	boolean hasTypedInTables() {
+		return !classic.typedInTables().isEmpty();
+	}
+
+	/** Puts the text that is typed in the table windows in the model. The windows stay open. */
+	void applyTables() {
+		classic.typedInTables().forEach(classic::keepTable);
+	}
+
 	/**
-	 * Asks what to do with the text typed in the table windows that isn't in the model yet, if there is any, and does it.
+	 * Asks what to do with the text typed in the table windows that isn't in the model yet, if there is any, and does it. It is
+	 * for a model that moves to another window; when this one closes, the main window asks about all changes at once.
 	 *
-	 * @return whether the editor may close; if not, nothing has changed
+	 * @return whether the model may leave; if not, nothing has changed
 	 */
-	boolean mayClose() {
+	boolean mayLeave() {
 		Map<ResidentNode, String> typed = classic.typedInTables();
 		if (typed.isEmpty()) {
 			return true;
@@ -1098,7 +1125,7 @@ public class MEBNEditor extends JPanel {
 		Collections.sort(names);
 		Typed answer = askAboutTables.apply(names);
 		if (answer == Typed.APPLY) {
-			typed.forEach(classic::keepTable);
+			applyTables();
 		}
 		return answer != Typed.CANCEL;
 	}
@@ -1133,8 +1160,8 @@ public class MEBNEditor extends JPanel {
 	}
 
 	/**
-	 * Closes the windows it opened and lets go of what would keep it in memory. Call {@link #mayClose} before, because the
-	 * text in the table windows is lost. Don't use the editor after it.
+	 * Closes the windows it opened and lets go of what would keep it in memory. The text in the table windows
+	 * is lost: see {@link #hasTypedInTables}. Don't use the editor after it.
 	 */
 	void close() {
 		if (closed) {
@@ -1305,6 +1332,11 @@ public class MEBNEditor extends JPanel {
 		return classic;
 	}
 
+	/** @return what the plug-ins add; other objects after a reload */
+	EditorPlugins getPlugins() {
+		return plugins;
+	}
+
 	void setConfirm(Predicate<String> confirm) {
 		this.confirm = confirm;
 	}
@@ -1340,6 +1372,11 @@ public class MEBNEditor extends JPanel {
 
 		/** The plug-in's tool that is on; null for <i>Select</i>. */
 		private transient EditorTool tool;
+
+		@Override
+		protected boolean confirmDeleting(String question) {
+			return confirm.test(question);
+		}
 
 		private void setTool(EditorTool tool) {
 			this.tool = tool;

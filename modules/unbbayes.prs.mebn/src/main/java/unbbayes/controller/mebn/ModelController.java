@@ -177,11 +177,15 @@ public class ModelController {
 	/**
 	 * Fills the knowledge base from the model, loads a file of findings into it, and copies what it finds to the
 	 * model's resident nodes. A node whose findings can't be read doesn't stop the others.
+	 * <p>
+	 * The entities that the file names become part of the model. They are in that file, so a model without unsaved changes
+	 * still has none after it (#3068).
 	 *
 	 * @param file the file, or null for a knowledge base that isn't in a file
 	 * @return true if the findings of every node were read
 	 */
 	public boolean loadFindings(File file) throws UBIOException, MEBNException {
+		boolean changed = model.hasUnsavedChanges();
 		try (EngineLock.Hold hold = holdForKnowledgeBase()) {
 			resetKnowledgeBase();
 
@@ -202,6 +206,10 @@ public class ModelController {
 			System.out.println("Load time = " + (System.currentTimeMillis() - initialTime)
 					+ "ms (with time to load on GUI)");
 			return allRead;
+		} finally {
+			if (!changed) {
+				model.markSaved();
+			}
 		}
 	}
 

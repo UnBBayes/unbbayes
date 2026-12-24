@@ -1,6 +1,7 @@
 """The Java bridge jar: fetch with a checksum, keep in the cache, found by export and query (#2100). No network: releases are file: URLs."""
 
 import hashlib
+import tomllib
 import zipfile
 from pathlib import Path
 
@@ -153,6 +154,14 @@ def test_the_command_says_what_is_missing_and_how_it_failed(tmp_path, cache, cap
     assert not cache.exists()
     assert cli.main(["setup-java", "--url-base", base, "--sha256", "0" * 64]) == 3
     assert cli.main(["setup-java", "--url-base", "file:///nowhere", "--sha256", "0" * 64]) == 4
+    monkeypatch.setenv(bridge.CACHE_ENV, str(tmp_path / "file" / "cache"))
+    (tmp_path / "file").touch()
+    published = tmp_path / "releases" / f"mebn-learning-v{VERSION}" / bridge.jar_name(VERSION)
+    assert (
+        cli.main(["setup-java", "--url-base", base, "--sha256", bridge.sha256_of(published)]) == 5
+    )  # not a failed download (#3252)
+    assert str(tmp_path / "file" / "cache") in capsys.readouterr().err
+    monkeypatch.setenv(bridge.CACHE_ENV, str(cache))
     assert cli.main(["setup-java", "--url-base", base]) == 0
     capsys.readouterr()
     assert cli.main(["setup-java", "--check"]) == 0
@@ -160,3 +169,13 @@ def test_the_command_says_what_is_missing_and_how_it_failed(tmp_path, cache, cap
     bridge.cached_jar().unlink()
     monkeypatch.setenv(mtheory.CLASSPATH_ENV, "classes")
     assert cli.main(["setup-java", "--check"]) == 0
+
+
+def test_the_program_says_the_version_of_its_package(capsys):
+    """#3252: the plug-in's window compares what --version prints with the version of the wheel, which comes from pyproject.toml."""
+    package = tomllib.loads((Path(__file__).parents[1] / "pyproject.toml").read_text(encoding="utf-8"))["project"][
+        "version"
+    ]
+    with pytest.raises(SystemExit):
+        cli.main(["--version"])
+    assert capsys.readouterr().out == f"mebn-learning {package}\n"
