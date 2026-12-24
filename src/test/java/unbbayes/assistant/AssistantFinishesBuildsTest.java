@@ -270,7 +270,12 @@ public class AssistantFinishesBuildsTest {
 				"Build me a network from scratch about whether my flight will be delayed: bad weather and a late incoming "
 						+ "plane both cause delays. I don't have any numbers, so use your best judgment.",
 				"Build a network for flu; you choose the numbers", "Build a network for flu and use your best guess for the tables",
-				"Build a network about data breaches", "Build a network for flu.\nYou choose the numbers\nThank you",
+				"Build a network about data breaches", "Build me a network from scratch for lung cancer risk: Smoking, Pollution "
+						+ "and a family history of cancer all raise the chance of LungCancer, each with states yes and no. I don't "
+						+ "have any numbers, so use your best judgment.", // the evaluation's hands-build-11 (#2271)
+				"Monte uma rede sobre câncer: fumar aumenta a chance de câncer",
+				"Build a network for flu; a vaccine lowers the chance of flu", "Monte uma rede sobre gripe; a vacina reduz a chance de gripe",
+				"Build a network for flu.\nYou choose the numbers\nThank you",
 				"Build a network for flu with your estimates for the tables",
 				"Monte uma rede sobre gripe usando suas próprias estimativas", "Build a network for flu. I have no data, so estimate the probabilities.",
 				"Build a network for flu with your own estimates",
@@ -340,6 +345,14 @@ public class AssistantFinishesBuildsTest {
 				"Build a network for flu and tell me when you set the probabilities",
 				"Build a network for flu. You choose the numbers, except for Fever",
 				"Monte uma rede sobre gripe. Você escolhe os números que faltam no artigo");
+		// "the chance of" alone is a number, and so is a cause with an amount
+		assertRequests(false, "Build a network for flu. The chance of flu is in the paper.",
+				"Monte uma rede sobre gripe. A chance de gripe está no artigo.",
+				"Build a network for lung cancer: smoking raises the chance of cancer by half",
+				"Build a network for flu; crowds raise the chance of flu to one in ten",
+				"Build a network for flu; crowds raise the chance of flu, and the numbers are in the paper",
+				"Build a network for flu; crowds double the chance of flu",
+				"Monte uma rede sobre gripe; multidões aumentam a chance de gripe em 20 pontos");
 		// their own pace
 		assertRequests(false, "Build this with me, step by step: Rain causes WetGrass.", "Build a network for flu, one table at a time",
 				"Build a network for flu and go through the tables one by one", "Monte uma rede sobre gripe, uma tabela de cada vez",

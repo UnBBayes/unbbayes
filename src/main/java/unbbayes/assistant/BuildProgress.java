@@ -55,6 +55,15 @@ final class BuildProgress {
 			+ "|percentua\\w+|my data|have (?:the |some |real )?data|tenho (?:os |alguns )?dados|meus dados)\\b", FLAGS);
 	private static final String EN_NUMBERS = "(?:numbers?|probabilit(?:y|ies)|estimates?|tables?|data)";
 	private static final String PT_NUMBERS = "(?:números?|probabilidades?|estimativas?|tabelas?|dados)";
+	/**
+	 * A cause, not a number: "smoking raises the chance of lung cancer". Only with such a verb: "the
+	 * chance of flu is in the paper" is about a number. So is an amount later in the sentence ("by
+	 * half", "to one in ten").
+	 */
+	private static final Pattern CAUSE = Pattern.compile("\\b(?:rais\\w+|increas\\w+|reduc\\w+|lower(?:s|ed|ing)?"
+			+ "|aument\\w+|elev\\w+|reduz\\w*|diminu\\w+) (?:the |a |as )?"
+			+ "(?:chances?|likelihood|probability|probabilidade) (?:of|de|d[aeo]s?)\\b"
+			+ "(?![^.!;\\n]*(?:\\d|\\b(?:by|to|half|twice|double|times|fold|twofold|por|para|metade|dobro|vezes|em)\\b))", FLAGS);
 	/** The user has no numbers. Alone it hands nothing over: "I don't have the numbers, my colleague does". */
 	private static final Pattern LACKS = Pattern.compile("\\b(?:(?:(?:don't|do not) have|have no) (?:any |the |real )?" + EN_NUMBERS
 			+ "|não tenho (?:os |as |nenhum |nenhuma )?" + PT_NUMBERS + ")\\b", FLAGS);
@@ -129,9 +138,10 @@ final class BuildProgress {
 
 	/** Whether {@code text} says nothing of numbers, or every mention of them is part of handing them over. */
 	private static boolean leavesNumbers(String text) {
-		String rest = HANDED_OVER.matcher(text).replaceAll(" ");
+		String told = CAUSE.matcher(text).replaceAll(" ");
+		String rest = HANDED_OVER.matcher(told).replaceAll(" ");
 		boolean lacks = LACKS.matcher(rest).find();
-		return (!lacks || !rest.equals(text)) && !NUMBERS.matcher(LACKS.matcher(rest).replaceAll(" ")).find();
+		return (!lacks || !rest.equals(told)) && !NUMBERS.matcher(LACKS.matcher(rest).replaceAll(" ")).find();
 	}
 
 	/** Takes note of the edits of one step that worked, in their order. */
