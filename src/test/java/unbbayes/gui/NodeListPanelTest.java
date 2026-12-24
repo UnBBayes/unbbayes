@@ -12,6 +12,7 @@ import java.awt.Color;
 import java.awt.Component;
 import java.awt.Container;
 import java.awt.Graphics2D;
+import java.awt.GraphicsEnvironment;
 import java.awt.Rectangle;
 import java.awt.event.FocusEvent;
 import java.awt.event.FocusListener;
@@ -37,6 +38,7 @@ import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
 
 import org.junit.After;
+import org.junit.Assume;
 import org.junit.Before;
 import org.junit.Test;
 
@@ -245,6 +247,8 @@ public class NodeListPanelTest {
 
 	@Test
 	public void aClickChoosesAlsoTheSameNodeAgain() throws Exception {
+		Assume.assumeFalse("Swing's list asks the display for the menu key at each click",
+				GraphicsEnvironment.isHeadless());
 		List<Node> nodes = asia();
 		NodeListPanel panel = panel(nodes);
 		click(panel, 2);
@@ -252,8 +256,16 @@ public class NodeListPanelTest {
 		assertEquals("once", 1, told);
 		click(panel, 2);
 		assertEquals("to bring it into view again", 2, told);
+	}
+
+	@Test
+	public void enterChoosesTheSameNodeAgain() throws Exception {
+		List<Node> nodes = asia();
+		NodeListPanel panel = panel(nodes);
+		panel.setSelectedNode(nodes.get(2));
 		press(panel.getList(), KeyEvent.VK_ENTER);
-		assertEquals("the same with the keyboard", 3, told);
+		assertSame(nodes.get(2), panel.getSelectedNode());
+		assertEquals("to bring it into view again", 1, told);
 	}
 
 	@Test
