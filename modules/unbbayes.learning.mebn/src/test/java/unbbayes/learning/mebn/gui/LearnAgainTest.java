@@ -347,6 +347,42 @@ public class LearnAgainTest extends OwnTablesCase {
 		assertNotNull(text("arcTitle"));
 	}
 
+	/** A reason can take more lines than the time, and the buttons stay in the card. */
+	@Test
+	public void theCardGrowsWithItsText() throws Exception {
+		String[] time = { "Takes less than a minute." };
+		on(() -> {
+			DataWords say = new DataWords(words, java.util.Locale.US);
+			ColumnsCard.Again card = new ColumnsCard.Again(say, new ColumnWords(say, java.util.Locale.US), "Learn again?", new ArrayList<String>(), "Back", new ColumnsCard.Again.Actions() {
+				public String problem() {
+					return null;
+				}
+
+				public String time() {
+					return time[0];
+				}
+
+				public boolean canLearn() {
+					return true;
+				}
+
+				public void learn() {
+				}
+
+				public void back() {
+				}
+			});
+			card.addNotify(); // as in a window: Swing keeps the sizes of what was never laid out
+			card.setSize(900, 600);
+			card.validate();
+			int before = card.getPreferredSize().height;
+			time[0] = "A reason that is much longer than the time, so that it takes a second line on the card, and then one more line after that.";
+			card.refresh();
+			assertTrue(card.getPreferredSize().height > before + 10);
+			return null;
+		});
+	}
+
 	@Test
 	public void oneRunAtATimeLearnsFromTheTables() throws Exception {
 		review("tables");

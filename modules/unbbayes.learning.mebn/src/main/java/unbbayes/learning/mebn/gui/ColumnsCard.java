@@ -68,11 +68,19 @@ abstract class ColumnsCard extends JPanel {
 	/** The program said how long learning takes, or the theme changed. */
 	abstract void refresh();
 
-	final void show(int width, JButton primary, JComponent... parts) {
+	final void show(final int width, JButton primary, JComponent... parts) {
 		main = primary;
 		removeAll();
-		JPanel card = Ui.pad(Ui.card(false, parts), 18, 20, 18, 20);
-		card.setPreferredSize(new Dimension(width, card.getPreferredSize().height));
+		JPanel card = new JPanel(new BorderLayout()) {
+			private static final long serialVersionUID = 1L;
+
+			@Override
+			public Dimension getPreferredSize() {
+				return new Dimension(width, super.getPreferredSize().height); // as high as its text is now
+			}
+		};
+		card.setOpaque(false);
+		card.add(Ui.pad(Ui.card(false, parts), 18, 20, 18, 20));
 		JPanel left = Ui.panel(new BorderLayout());
 		left.add(card, BorderLayout.WEST);
 		add(Ui.pad(left, 24, 24, 0, 24), BorderLayout.NORTH);
