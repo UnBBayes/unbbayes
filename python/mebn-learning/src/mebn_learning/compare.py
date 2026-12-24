@@ -203,27 +203,6 @@ def _reference(c, owl: Path) -> tuple[u.Theory, int, dict]:
     return u.Theory(slots, gates), c.not_stated, c.not_stated_reasons()
 
 
-_CHILD_PARENT = re.compile(r"^\s*(\w+)\(.*<-\s*(\w+)\(")
-
-
-def _unstated(c) -> list[dict]:
-    """The arcs of the original that the learner has no way to express, by name, each with coverage's reason (#3012)."""
-    rows = []
-    for a in c.counted:
-        if a.stated:
-            continue
-        m = _CHILD_PARENT.match(a.label)
-        rows.append(
-            {
-                "child": m.group(1) if m else None,
-                "parent": m.group(2) if m else None,
-                "arc": a.label,
-                "reason": a.status.removeprefix("not stated: "),
-            }
-        )
-    return sorted(rows, key=lambda r: r["arc"])
-
-
 def structure(run: Run) -> dict:
     if run.original_theory is not None:
         route = "theory"
@@ -237,7 +216,7 @@ def structure(run: Run) -> dict:
         owl = run.folder / "original.owl"
         c = coverage.analyse_file(owl)
         ref, unstated, reasons = _reference(c, owl)
-        unstated_arcs = _unstated(c)
+        unstated_arcs = c.not_learnable()
         learned = learned_theory(run, steps_only=True)
 
     both = ref.slots & learned.slots

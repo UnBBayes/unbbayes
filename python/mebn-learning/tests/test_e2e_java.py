@@ -21,7 +21,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from mebn_learning import bridge, compare, e2e
+from mebn_learning import bridge, compare, describe, e2e
 
 pytestmark = pytest.mark.skipif(
     not os.environ.get("MEBN_LEARNING_CLASSPATH"), reason="needs the Java side ($MEBN_LEARNING_CLASSPATH)"
@@ -61,6 +61,12 @@ def _answers(row: dict, side: str) -> dict:
 def test_the_ground_network_is_the_populations(run_dir):
     sample = json.loads((run_dir / "data" / "sample.json").read_text())
     assert (sample["ground_nodes"], sample["sampled_nodes"], sample["seed"], sample["worlds"]) == (34, 25, SEED, 1)
+
+
+def test_the_rows_are_those_that_describe_says(run_dir):
+    tables = [p for p in (run_dir / "data").glob("*.csv")]
+    said = [n for t in describe.describe(VI, POPULATION)["things"] for n in t["rows"]]
+    assert sorted(said) == sorted(len(p.read_text().splitlines()) - 1 for p in tables)
 
 
 def test_the_original_answers_its_root_questions_with_its_own_tables(run_dir):
