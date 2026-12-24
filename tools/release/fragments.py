@@ -628,7 +628,11 @@ def component_problems(fragments, known, lists):
 
 def issue_problem(number, repo=REPO):
     """``(error, warning)``: whether ``number`` is an issue of ``repo``; a warning when GitHub doesn't answer."""
-    done = subprocess.run(["gh", "api", f"repos/{repo}/issues/{number}", "--jq", "has(\"pull_request\")"], capture_output=True, text=True)
+    try:
+        done = subprocess.run(["gh", "api", f"repos/{repo}/issues/{number}", "--jq", "has(\"pull_request\")"],
+                              capture_output=True, text=True, timeout=30)
+    except (OSError, subprocess.TimeoutExpired):
+        return None, f"can't ask GitHub about #{number}"
     if done.returncode == 0:
         return (f"#{number} is a pull request; name the issue", None) if done.stdout.strip() == "true" else (None, None)
     if "HTTP 404" in done.stderr or "HTTP 410" in done.stderr:

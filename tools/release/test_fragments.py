@@ -6,6 +6,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import unittest.mock
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
@@ -392,6 +393,22 @@ Number\tRequest ID\tSummary
         self.assertEqual(["301", "302"], asked)
         self.assertIn("no issue #302 (release-notes/unbbayes/301.fix.md)", self.err.getvalue())
         self.assertIn("warning: can't ask GitHub about #301", self.out.getvalue())
+
+    def test_only_a_missing_issue_is_an_error_not_an_outage(self):
+        # `checks` is a required check: GitHub out of reach must not block every pull request
+        def answer(code, out="", err=""):
+            done = subprocess.CompletedProcess([], code, out, err)
+            with unittest.mock.patch.object(fr.subprocess, "run", return_value=done):
+                return fr.issue_problem("7")
+        self.assertEqual((None, None), answer(0, "false\n"))
+        self.assertIn("is a pull request", answer(0, "true\n")[0])
+        self.assertIn("no issue #7", answer(1, err="gh: Not Found (HTTP 404)")[0])
+        for err in ("gh: API rate limit exceeded (HTTP 403)", "gh: Bad Gateway (HTTP 502)", "error connecting to api.github.com", ""):
+            error, warning = answer(1, err=err)
+            self.assertIsNone(error, err)
+            self.assertIn("can't ask GitHub", warning)
+        with unittest.mock.patch.object(fr.subprocess, "run", side_effect=FileNotFoundError("gh")):
+            self.assertIn("can't ask GitHub", fr.issue_problem("7")[1])
 
     def test_a_release_with_fragments_left_fails_and_a_carried_plugin_is_named(self):
         self.fragment("300.fix", "Core.")
