@@ -833,7 +833,8 @@ public class ModelController {
 	public void renameEntityInstance(ObjectEntityInstance instance, String name)
 			throws EntityInstanceAlreadyExistsException, ReservedWordException {
 		checkReservedWord(name);
-		if (model.getObjectEntityContainer().getEntityInstanceByName(name) != null) {
+		ObjectEntityInstance known = model.getObjectEntityContainer().getEntityInstanceByName(name);
+		if (known != null && known != instance) { // its own name in small or capital letters is found too
 			throw new EntityInstanceAlreadyExistsException();
 		}
 		model.getNamesUsed().remove(instance.getName());

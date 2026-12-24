@@ -11,6 +11,9 @@ The new editor for MEBN models, built piece by piece (#2206). The design is in
 | `MEBNEditorWindow` | The window in UnBBayes' main window; opens a file |
 | `MEBNEditor` | The editor: header, side bar, canvas, inspector and status line |
 | `ModelTree`, `RenameField` | The side bar's *Model* tab: its filter, the rows' menu, and renaming in a row |
+| `RowTree` | What the side bar's trees share: the rows, their menu and their keys |
+| `EntityTree`, `EntityPanel` | The side bar's *Entities* tab, and what the inspector shows about an entity type or an entity |
+| `Entities` | What the *Entities* tab reads and changes in the model, without a window |
 | `ClassicViews` | The classic MTheory view, table windows and options, on the same model, until the new ones are built |
 | `EditorController` | What the canvas asks of its window; the commands are in `ModelController` of the MEBN module |
 | `EditorPlugins` | Finds what the plug-ins add, and the plug-ins that work only in the classic editor |
