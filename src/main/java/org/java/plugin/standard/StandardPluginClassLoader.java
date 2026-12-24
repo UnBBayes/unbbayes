@@ -27,9 +27,7 @@ import java.io.OutputStream;
 import java.net.MalformedURLException;
 import java.net.URL;
 import java.net.URLClassLoader;
-import java.security.AccessController;
 import java.security.CodeSource;
-import java.security.PrivilegedAction;
 import java.security.ProtectionDomain;
 import java.util.Arrays;
 import java.util.Collections;
@@ -932,17 +930,7 @@ public class StandardPluginClassLoader extends PluginClassLoader {
             if (urls.isEmpty()) {
                 return null;
             }
-            /*
-             * return new PluginResourceLoader(urls.toArray( new
-             * URL[urls.size()]));
-             */
-            return AccessController
-                    .<PluginResourceLoader> doPrivileged(new PrivilegedAction<PluginResourceLoader>() {
-                        public PluginResourceLoader run() {
-                            return new PluginResourceLoader(urls
-                                    .toArray(new URL[urls.size()]));
-                        }
-                    });
+            return new PluginResourceLoader(urls.toArray(new URL[urls.size()]));
         }
 
         /**

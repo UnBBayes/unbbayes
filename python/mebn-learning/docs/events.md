@@ -18,7 +18,7 @@ Standard error also has the program's messages for people. A line that isn't a J
 ## The steps
 
 Each step gives `running`, then `done` with its `seconds`. A step that can say how far it is gives `running` again, with
-a `detail`. `detail` may gain fields, so ignore the ones you don't know.
+a `detail`. In a run that was continued, a step that was already finished gives only `kept`, with its `detail` from then. `detail` may gain fields, so ignore the ones you don't know.
 
 | step | `detail` when done |
 |---|---|
@@ -39,11 +39,16 @@ a `detail`. `detail` may gain fields, so ignore the ones you don't know.
 | `failed` | `step`, `exit` (the exit code) and `reason` |
 | `cancelled` | `step`, the one it stopped in |
 
+**A continued run** ([e2e.md](e2e.md#going-on-after-a-stop)) adds its events to the same `events.jsonl`, after `{"v": 1, "event": "run", "state": "continued"}`. So the
+file can have several `run` events, and only its last line says how the run ended. If that line isn't `done`, `failed` or `cancelled`, the run was killed or is still
+going. A line cut short by a kill stays, so skip what isn't a JSON object.
+
 | `reason` | when |
 |---|---|
 | `java-not-found` | there is no Java on the `PATH`, `--java` names none, or what is there doesn't start |
 | `java-side-missing` | the bridge jar is missing or damaged: run `mebn-learning setup-java` |
 | `bad-input` | an input is missing or can't be read, or the run folder isn't empty |
+| `cannot-continue` | the folder's run isn't the same one, a file of it was changed, or it has no `state.json`; nothing in the folder changed |
 | `cannot-write` | a file of the run can't be written, or can't be read back |
 | `step-failed` | the step failed; if it is a Java step, its log is in `logs/` |
 | `unexpected-error` | a defect in the program; the exit code is 1 |
@@ -55,5 +60,5 @@ The events hold no path and no message, because a run folder is made to be share
 Ctrl+C, or a request to end the process (`SIGTERM`), stops the run and the Java it started. The exit code is 130, and the
 run folder keeps what was finished.
 
-**A run with no last event was killed.** That is always so on Windows when another program ends it, because Windows has no
+**A run whose last line isn't one of those was killed.** That is always so on Windows when another program ends it, because Windows has no
 such request.
