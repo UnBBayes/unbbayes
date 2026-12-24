@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -170,8 +171,9 @@ def copy_original(mtheory_file: Path, out: Path) -> Path:
 def java_runner(classpath: str | None = None, java: str | None = None) -> JavaRunner:
     """Runs a main class of the Java side as ``export`` does (``--classpath``, ``$MEBN_LEARNING_CLASSPATH``, the bridge
     jar), with its stdout and stderr in the step's log file."""
-    mtheory.java_command([], classpath, java)  # fail now, before any step, if there is no Java side
+    # fail now, before any step, if there is no Java side; Java first, as the bridge jar is of no use without it
     mtheory.check_java(java)
+    mtheory.java_command([], classpath, java)
 
     def run(step: str, args: list[str], main_class: str, log: Path) -> int:
         cmd = mtheory.java_command(args, classpath, java, main_class=main_class)
@@ -418,7 +420,7 @@ def run(
                 runner,
                 progress,
             )
-            print(summary(Path(out)), flush=True)
+            line = summary(Path(out))
     except Cancelled:
         print("mebn-learning: cancelled", file=sys.stderr)
         progress.cancelled()
@@ -434,12 +436,13 @@ def run(
     except StepError as e:
         code, reason = _say(EXIT_STEP, e), STEP_FAILED
     except OSError as e:
-        code, reason = _say(EXIT_WRITE, f"cannot write the run folder: {e}"), CANNOT_WRITE
+        code, reason = _say(EXIT_WRITE, f"cannot read or write a file of the run: {e}"), CANNOT_WRITE
     except BaseException:
         progress.failed(code, reason)
         raise
     else:
         progress.done()
+        _print_line(line)
         return EXIT_OK
     progress.failed(code, reason)
     return code
@@ -449,6 +452,16 @@ class _CompareError(Exception):
     def __init__(self, code: int):
         super().__init__(code)
         self.code = code
+
+
+def _print_line(line: str) -> None:
+    """Print the run's one line. If its reader is gone the run is still done: what is left goes nowhere, so that Python
+    doesn't fail on it either when it ends."""
+    try:
+        print(line, flush=True)
+    except OSError:
+        with open(os.devnull, "w") as nowhere:
+            os.dup2(nowhere.fileno(), sys.stdout.fileno())
 
 
 def _say(code: int, message: object) -> int:
@@ -578,8 +591,6 @@ def summary(out: Path) -> str:
 
 def classpath_label(classpath: str | None) -> str:
     """What ran the Java steps, for cost.json: the bridge jar's file name, or ``classpath`` (no path is recorded)."""
-    import os
-
     cp = classpath or os.environ.get(mtheory.CLASSPATH_ENV)
     if cp and cp.endswith(".jar") and os.pathsep not in cp:
         return Path(cp).name

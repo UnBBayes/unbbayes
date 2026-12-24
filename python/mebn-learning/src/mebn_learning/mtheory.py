@@ -18,6 +18,7 @@ from mebn_learning import bridge
 
 MAIN_CLASS = "unbbayes.learning.mebn.Main"
 CLASSPATH_ENV = "MEBN_LEARNING_CLASSPATH"
+JAVA_ANSWERS_WITHIN = 60  # seconds for "java -version", which takes well under one
 
 
 def identifier(name: str) -> str:
@@ -68,7 +69,15 @@ def check_java(java: str | None = None) -> None:
     only fails when it is run."""
     exe = find_java(java)
     try:
-        done = subprocess.run([exe, "-version"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
+        done = subprocess.run(
+            [exe, "-version"],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            check=False,
+            timeout=JAVA_ANSWERS_WITHIN,
+        )
+    except subprocess.TimeoutExpired:
+        raise JavaNotFoundError(f"{exe} did not answer 'java -version' in {JAVA_ANSWERS_WITHIN} seconds") from None
     except OSError as e:
         raise JavaNotFoundError(f"{exe} does not start: {e.strerror or e}") from None
     if done.returncode != 0:

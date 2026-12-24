@@ -83,7 +83,7 @@ own record of time and heap moves there from `data/`, because `data/` is hashed 
 |---|---|
 | 0 | the report was written, whatever it found; a question that fails is data in the report |
 | 2 | an input is missing or unreadable, the output folder is not empty, there is no Java side, or no Java that starts |
-| 3 | the run folder could not be written |
+| 3 | a file of the run could not be written, or read back |
 | 4 | a step failed: the message names the step and its log, with the log's last lines |
 | 130 | the run was cancelled (Ctrl+C); the run folder keeps what was finished |
 

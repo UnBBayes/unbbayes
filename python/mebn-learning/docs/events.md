@@ -44,7 +44,7 @@ a `detail`. `detail` may gain fields, so ignore the ones you don't know.
 | `java-not-found` | there is no Java on the `PATH`, `--java` names none, or what is there doesn't start |
 | `java-side-missing` | the bridge jar is missing or damaged: run `mebn-learning setup-java` |
 | `bad-input` | an input is missing or can't be read, or the run folder isn't empty |
-| `cannot-write` | the run folder can't be written |
+| `cannot-write` | a file of the run can't be written, or can't be read back |
 | `step-failed` | the step failed; if it is a Java step, its log is in `logs/` |
 | `unexpected-error` | a defect in the program; the exit code is 1 |
 

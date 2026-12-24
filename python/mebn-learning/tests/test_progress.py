@@ -83,6 +83,24 @@ def test_a_reader_that_goes_away_does_not_stop_the_run(tmp_path):
     assert code == e2e.EXIT_OK and _saved(tmp_path / "run")[-1]["state"] == "done"
 
 
+@posix_only
+def test_a_finished_run_is_done_even_if_nobody_reads_its_output(tmp_path):
+    """The reader of standard output is gone before the run ends, as in ``mebn-learning e2e ... | true``."""
+    code = (
+        "import sys; from pathlib import Path; sys.path.insert(0, sys.argv[1]); import test_e2e as t; "
+        "sys.exit(t.e2e.run(t.VI, t.POPULATION, t.SEED, Path(sys.argv[2]), queries_off=True, runner=t.FakeJava()))"
+    )
+    read, write = os.pipe()
+    os.close(read)
+    argv = [sys.executable, "-c", code, str(Path(__file__).parent), str(tmp_path / "run")]
+    try:
+        p = subprocess.run(argv, stdout=write, stderr=subprocess.PIPE, text=True, check=False)
+    finally:
+        os.close(write)
+    assert (p.returncode, p.stderr) == (e2e.EXIT_OK, "")
+    assert _saved(tmp_path / "run")[-1] == {"v": 1, "event": "run", "state": "done"}
+
+
 # --- a failed run --------------------------------------------------------------------------------------------------
 
 
@@ -132,44 +150,62 @@ def test_an_error_nobody_expected_still_ends_the_events(tmp_path, monkeypatch):
 # --- no Java -------------------------------------------------------------------------------------------------------
 
 
-def _without_java(tmp_path, java):
-    code, events = _run(tmp_path / "run", classpath="x.jar", java=java)
+@pytest.fixture(params=["with a class path", "with no bridge jar either"])
+def classpath(request, tmp_path, monkeypatch):
+    """A computer with nothing installed has no bridge jar either, and is still told about Java first."""
+    monkeypatch.delenv(mtheory.CLASSPATH_ENV, raising=False)
+    monkeypatch.setenv("MEBN_LEARNING_CACHE", str(tmp_path / "cache"))
+    return "x.jar" if request.param == "with a class path" else None
+
+
+def _without_java(tmp_path, java, classpath):
+    code, events = _run(tmp_path / "run", classpath=classpath, java=java)
     assert code == e2e.EXIT_INPUT
     assert (events[-1]["state"], events[-1]["exit"], events[-1]["reason"]) == ("failed", 2, "java-not-found")
     assert not (tmp_path / "run").exists()
 
 
-def test_no_java_on_the_path_is_java_not_found(tmp_path, monkeypatch, capsys):
+def test_no_java_on_the_path_is_java_not_found(tmp_path, monkeypatch, capsys, classpath):
     monkeypatch.setenv("PATH", str(tmp_path))
-    _without_java(tmp_path, None)
+    _without_java(tmp_path, None, classpath)
     assert "no 'java' on the PATH" in capsys.readouterr().err
 
 
-def test_a_java_option_that_names_no_file_is_java_not_found(tmp_path, capsys):
-    _without_java(tmp_path, str(tmp_path / "no" / "java"))
+def test_a_java_option_that_names_no_file_is_java_not_found(tmp_path, capsys, classpath):
+    _without_java(tmp_path, str(tmp_path / "no" / "java"), classpath)
     err = capsys.readouterr().err
     assert f"there is no Java at {tmp_path / 'no' / 'java'}" in err and "cannot write" not in err
 
 
 @posix_only
-def test_a_java_that_only_says_there_is_none_is_java_not_found(tmp_path, capsys):
+def test_a_java_that_only_says_there_is_none_is_java_not_found(tmp_path, capsys, classpath):
     """macOS has a /usr/bin/java with no Java installed; it prints a message and exits with 1."""
-    _without_java(tmp_path, str(_script(tmp_path / "java", "echo 'Unable to locate a Java Runtime.' >&2\nexit 1\n")))
+    java = _script(tmp_path / "java", "echo 'Unable to locate a Java Runtime.' >&2\nexit 1\n")
+    _without_java(tmp_path, str(java), classpath)
     assert "not a working Java" in capsys.readouterr().err
 
 
+@posix_only
+def test_a_java_that_never_answers_is_java_not_found(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(mtheory, "JAVA_ANSWERS_WITHIN", 0.2)
+    _without_java(tmp_path, str(_script(tmp_path / "java", "exec sleep 60\n")), "x.jar")
+    assert "did not answer" in capsys.readouterr().err
+
+
+@posix_only
 def test_no_java_side_is_another_reason(tmp_path, monkeypatch):
     monkeypatch.delenv(mtheory.CLASSPATH_ENV, raising=False)
     monkeypatch.setenv("MEBN_LEARNING_CACHE", str(tmp_path / "cache"))
-    code, events = _run(tmp_path / "run")
+    code, events = _run(tmp_path / "run", java=str(_script(tmp_path / "java", "exit 0\n")))
     assert (code, events[-1]["reason"]) == (e2e.EXIT_INPUT, "java-side-missing")
 
 
+@posix_only
 def test_a_damaged_bridge_jar_is_that_reason_too(tmp_path, monkeypatch, capsys):
     jar = tmp_path / "mebn-learning-bridge-9.9.9.jar"
     jar.write_text("cut short")
     (tmp_path / (jar.name + ".sha256")).write_text("0" * 64 + "\n")
-    code, events = _run(tmp_path / "run", classpath=str(jar))
+    code, events = _run(tmp_path / "run", classpath=str(jar), java=str(_script(tmp_path / "java", "exit 0\n")))
     assert (code, events[-1]["reason"]) == (e2e.EXIT_INPUT, "java-side-missing")
     assert "does not match" in capsys.readouterr().err
 
