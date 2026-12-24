@@ -258,11 +258,12 @@ resample (they are a property of the search, not of the sample). A tool that tel
 data are should report the strength as evidence, not as a probability, and say that strengths below 1 are
 uncertain.
 
-Reproduce the calibration (after `run.sh` has downloaded Asia and Alarm):
+Reproduce the calibration (`--download true` allows downloading Asia and Alarm, if `run.sh` hasn't done it yet):
 
 ```sh
 java -cp "modules/unbbayes.learning/target/classes:$(cat modules/unbbayes.learning/bench/work/classpath.txt)" \
-    unbbayes.learning.bench.BootstrapCalibration --cache modules/unbbayes.learning/bench/work/networks
+    unbbayes.learning.bench.BootstrapCalibration --download true \
+    --cache modules/unbbayes.learning/bench/work/networks
 ```
 
 ## PC-stable's cost bound (#884, 2026-12-16)

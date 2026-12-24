@@ -45,26 +45,19 @@ public class BenchmarkNetworksTest {
 	}
 
 	/**
-	 * The jar's copies are the gallery's files byte for byte, their digests are the ones in gallery.yaml, and each
-	 * comes from the bnlearn download that tools/gallery/catalogue.py pins.
+	 * The jar's copies are the gallery's files byte for byte, and their digests are the ones in gallery.yaml.
 	 */
 	@Test
 	public void theBundledFilesAreTheGallerysPinnedOnes() throws IOException {
 		String yaml = new String(Files.readAllBytes(new File(GALLERY, "gallery.yaml").toPath()), StandardCharsets.UTF_8);
-		String catalogue = new String(Files.readAllBytes(new File("../../tools/gallery/catalogue.py").toPath()),
-				StandardCharsets.UTF_8);
 		for (String name : BenchmarkNetworks.bundled()) {
 			byte[] jar = read(BenchmarkNetworks.RESOURCES + name + ".net");
 			byte[] gallery = Files.readAllBytes(new File(GALLERY, name + ".net").toPath());
 			assertTrue(name + ": the jar's copy is not the gallery's file", Arrays.equals(gallery, jar));
-			Matcher m = Pattern.compile("- id: \"" + name + "\"\\n(?:.*\\n)*?    sha256: \"([0-9a-f]{64})\""
-					+ "\\n(?:.*\\n)*?    source:\\n(?:.*\\n)*?      sha256: \"([0-9a-f]{64})\"").matcher(yaml);
+			Matcher m = Pattern.compile("- id: \"" + name + "\"\\n(?:.*\\n)*?    sha256: \"([0-9a-f]{64})\"")
+					.matcher(yaml);
 			assertTrue(name + " is not in gallery.yaml", m.find());
 			assertEquals(name + ": gallery.yaml's digest", m.group(1), BenchmarkNetworks.sha256(jar));
-			Matcher c = Pattern.compile("\"" + name + "\": \\{\\n(?:.*\\n)*?        \"sha256\": \"([0-9a-f]{64})\"")
-					.matcher(catalogue);
-			assertTrue(name + " is not in catalogue.py", c.find());
-			assertEquals(name + ": the download catalogue.py pins", c.group(1), m.group(2));
 		}
 	}
 

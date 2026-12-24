@@ -148,6 +148,16 @@ public final class BenchmarkNetworks {
 		return read(net, name);
 	}
 
+	/**
+	 * The former name of {@link #loadOrDownload(String, File)}, kept for programs that call it.
+	 *
+	 * @deprecated use {@link #load(String)} for a bundled network, or {@link #loadOrDownload(String, File)}.
+	 */
+	@Deprecated
+	public static ProbabilisticNetwork load(String name, File cache) throws IOException {
+		return loadOrDownload(name, cache);
+	}
+
 	private static IllegalArgumentException unknown(String name) {
 		List<String> known = new ArrayList<String>(DEFAULT);
 		for (String b : BUNDLED.keySet()) {
