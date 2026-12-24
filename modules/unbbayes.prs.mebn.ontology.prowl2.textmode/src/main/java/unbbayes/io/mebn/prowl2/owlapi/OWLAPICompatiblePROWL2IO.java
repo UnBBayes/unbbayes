@@ -9490,6 +9490,8 @@ public class OWLAPICompatiblePROWL2IO
 	 */
 	public MultiEntityBayesianNetwork loadMebn(File file) throws IOException, IOMebnException {
 
+		OtherFormatException.refuseRl(file); // before its import, which isn't on the web, stops the loading (#3838)
+
 		// the main access point to OWLAPI is OWLOntology and OWLOntologyManager
 		// Instantiate the manager to load and control ontologies
 //		OWLOntologyManager manager = (getLastOWLOntology() == null) ? OWLManager.createOWLOntologyManager()

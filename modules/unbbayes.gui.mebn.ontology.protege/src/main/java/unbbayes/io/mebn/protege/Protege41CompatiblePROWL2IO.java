@@ -83,6 +83,8 @@ public class Protege41CompatiblePROWL2IO extends OWLAPICompatiblePROWL2IO {
 			IOMebnException {
 //		System.gc();
 		
+		this.refuseOtherFormat(file); // before Protege asks for its definitions
+		
 		OWLEditorKit kit = null;	// kit to extract ontology and fill storage implementor (of mebn)
 		
 		try {
