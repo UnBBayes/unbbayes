@@ -6,6 +6,7 @@ from unittest import mock
 import models
 import results
 import test_analysis_h2
+from test_analysis_h2 import filled
 
 try:
     import analysis_h1
@@ -31,7 +32,7 @@ class H1(unittest.TestCase):
         self.assertEqual(analysis_h1.holm({"a": 0.2, "b": 0.02}), {"a": False, "b": True})
 
     def test_a_perfect_mcp(self):
-        r = analysis_h1.report(made_up({"no-tools": 0.4, "mcp": 1.0, "pgmpy-code": 1.0, "problog": 0.9}))
+        r = analysis_h1.report(filled(made_up({"no-tools": 0.4, "mcp": 1.0, "pgmpy-code": 1.0, "problog": 0.9})))
         self.assertTrue(r["h1_holds"])
         self.assertEqual(set(r["verdict"].values()), {"shown"})
         self.assertGreater(r["versions"]["main"]["against_no_tools"]["lower95"], 0.4)
@@ -57,19 +58,19 @@ class H1(unittest.TestCase):
         with self.assertRaises(results.ResultError):
             analysis_h1.h1([l for l in lines if l["arm"] != "pgmpy-code"])
         out = [dict(l, correct=False, failure="context") if l["arm"] == "no-tools" else l for l in lines]
-        none_fit = analysis_h1.report(out)                                  # no network fits: the rest is still reported
+        none_fit = analysis_h1.report(filled(out))                          # no network fits: the rest is still reported
         self.assertIn("missing", none_fit["versions"]["networks that fit no-tools"]["not_computed"])
         self.assertTrue(none_fit["versions"]["main"]["passed"]["not_worse_than_code"])
         self.assertFalse(none_fit["h1_holds"])
-        r = analysis_h1.report(lines, {"pgmpy-code": [lines[0]["item"]]})
+        r = analysis_h1.report(filled(lines), {"pgmpy-code": [lines[0]["item"]]})
         self.assertEqual(r["versions"]["without questions a correct pgmpy program cannot answer"]["n"],
-                         {"no-tools": 209, "mcp": 209, "pgmpy-code": 209})
+                         {"no-tools": 209, "mcp": 209, "pgmpy-code": 209, "problog": 209})
 
     def test_what_problog_cannot_answer_says_nothing_about_mcp(self):
         lines = made_up({"no-tools": 0.4, "mcp": 1.0, "pgmpy-code": 1.0, "problog": 0.3})
         wide = sorted({l["item"] for l in lines if l["query_width"] >= 5})
-        r = analysis_h1.report(lines, {"problog": wide, "pgmpy-code": []})
-        self.assertEqual(r["verdict"], analysis_h1.report(lines)["verdict"])
+        r = analysis_h1.report(filled(lines), {"problog": wide, "pgmpy-code": []})
+        self.assertEqual(r["verdict"], analysis_h1.report(filled(lines))["verdict"])
         self.assertEqual(set(r["verdict"].values()), {"shown"})
         self.assertEqual({(v["n"]["mcp"], v["n"]["pgmpy-code"]) for v in r["versions"].values()}, {(210, 210)})
         own = [l["correct"] for l in lines if l["arm"] == "problog" and l["item"] not in wide]
@@ -93,7 +94,7 @@ class H1(unittest.TestCase):
         spread = {first[net] for net in nets[1:16]}
         out = [dict(l, correct=False) if (l["arm"] == "mcp" and l["network"] in (nets[0], nets[20]))
                or (l["arm"] == "pgmpy-code" and l["item"] in spread) else l for l in lines]
-        r = analysis_h1.report(out)
+        r = analysis_h1.report(filled(out))
         main, nets_only = r["versions"]["main"], r["versions"]["by network"]
         self.assertAlmostEqual(nets_only["against_code"]["difference"], 5 / 210)
         self.assertEqual((nets_only["against_code"]["networks"], nets_only["n"]["mcp"]), (42, 210))
@@ -104,14 +105,28 @@ class H1(unittest.TestCase):
         self.assertTrue(r["h1_holds"])                                      # reported beside it: the rule doesn't change
 
     def test_no_report_before_a_models_last_run(self):
-        lines = made_up({"no-tools": 0.4, "mcp": 1.0, "pgmpy-code": 1.0})
-        with self.assertRaisesRegex(results.ResultError, "mcp has no line yet for 1 of its 210"):
-            analysis_h1.report([l for l in lines if (l["arm"], l["item"]) != ("mcp", lines[0]["item"])])
+        reports = (analysis_h1.report, test_analysis_h2.analysis_h2.report)
+        full = filled(made_up({"no-tools": 0.4, "mcp": 1.0, "pgmpy-code": 1.0}))
+        hot = next(l for l in full if l["arm"] == "mcp" and l["seed"] == 3)
+        for report in reports:
+            for one in (full[0], hot):                      # a run at temperature 0, and one of the two at 0.7
+                with self.assertRaisesRegex(results.ResultError, "%s has no line yet for 1 of its 294 runs" % one["arm"]):
+                    report([l for l in full if l is not one])
+            for arm in ("no-tools", "mcp", "pgmpy-code", "problog"):
+                with self.assertRaisesRegex(results.ResultError, "%s has no line yet for 294 of its 294" % arm):
+                    report([l for l in full if l["arm"] != arm])
         with mock.patch.dict(models.T1_BLOCKS_OF, {"made-up:1b": 2}):
-            for report in (analysis_h1.report, test_analysis_h2.analysis_h2.report):
-                with self.assertRaisesRegex(results.ResultError, "210 of its 420"):
-                    report(lines)
-            self.assertTrue(analysis_h1.report(lines, blocks=1)["h1_holds"])        # its second block was dropped
+            for report in reports:
+                with self.assertRaisesRegex(results.ResultError, "294 of its 588 runs, on 210 questions"):
+                    report(full)
+            self.assertTrue(analysis_h1.report(full, blocks=1)["h1_holds"])         # its second block was dropped
+
+    def test_a_closed_model_needs_its_three_runs(self):
+        full = filled(made_up({"no-tools": 0.4, "mcp": 1.0, "pgmpy-code": 1.0}, tier="frontier"))
+        self.assertTrue(analysis_h1.report(full)["h1_holds"])
+        for report in (analysis_h1.report, test_analysis_h2.analysis_h2.report):
+            with self.assertRaisesRegex(results.ResultError, "has no line yet for 420 of its 630 runs, on 210 questions"):
+                report([l for l in full if l["seed"] == 1])
 
 
 if __name__ == "__main__":
