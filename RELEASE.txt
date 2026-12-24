@@ -18,7 +18,7 @@ Number	Request ID	Summary
 API CHANGES (source and binary)
 Number	Request ID	Summary
 1	2905		FileHistoryController gains getDocumentsDirectory(). A plug-in can list its examples in an examples.json beside the files (docs/developer/plugins.md). Additions only.
-2	627		New public class unbbayes.prs.id.BestPlan (BestPlan.of(net)). TreeVariable gains getVectorFinding(). Additions only.
+2	627		New public class unbbayes.prs.id.BestPlan (BestPlan.of(net)). Additions only.
 3	2908		UnBBayesModule gains hasUnsavedChanges(), false by default. A plug-in module that overrides it is asked about too on closing and quitting. Addition only.
 
 UNBBAYES VERSION 4.51.1
@@ -33,7 +33,7 @@ Number	Request ID	Summary
 API CHANGES (source and binary)
 Number	Request ID	Summary
 1	2916		New method IJunctionTree.getLogN(), the natural logarithm of the probability of the evidence: minus infinity for impossible evidence, NaN when a float cannot tell impossible from too improbable. It is a default method, so existing implementations keep working. getN() is unchanged for ordinary results, and is 0 when the probability is too small for a float.
-2	2923		New method TreeVariable.isNegativeFinding(): true if the evidence says that the node is not in the state getEvidence(). Use it instead of looking for a marginal of 0. Restoring such a finding with addFinding(int) and the old marginals still works through setMarginalProbabilities.
+2	2923		New method TreeVariable.isNegativeFinding(): true if the evidence says that the node is not in the state getEvidence(). Use it instead of looking for a marginal of 0. Restoring such a finding with addFinding(int) and the old marginals still works through setMarginalProbabilities. TreeVariable also gains getVectorFinding(): the likelihood of each state when the evidence is a likelihood in an influence diagram, null otherwise.
 
 UNBBAYES VERSION 4.51.0
 -----------------------------
