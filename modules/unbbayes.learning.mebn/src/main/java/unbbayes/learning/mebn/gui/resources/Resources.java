@@ -46,14 +46,15 @@ public class Resources extends ListResourceBundle {
 			{ "problemOutDirIsFile", "The run folder is a file." },
 			{ "problemNumber", "The seed must be a whole number." },
 			{ "notFoundTitle", "mebn-learning not found" },
+			// a text with a {0} goes through MessageFormat, where an apostrophe is written twice (#2712)
 			{ "notFoundText", "<html>UnBBayes runs the <code>mebn-learning</code> program, and it is not set here or on the PATH.<br><br>"
 					+ "Install it with <a href=\"https://docs.astral.sh/uv/\">uv</a>:<br>"
 					+ "<code>uv tool install \"git+https://github.com/UnBBayes/unbbayes@mebn-learning-v0.2.0#subdirectory=python/mebn-learning\"</code><br>"
 					+ "or with pipx:<br>"
 					+ "<code>pipx install \"git+https://github.com/UnBBayes/unbbayes@mebn-learning-v0.2.0#subdirectory=python/mebn-learning\"</code><br><br>"
 					+ "Then restart UnBBayes, or choose the program with Browse in this dialog.<br>"
-					+ "The tutorial's first step explains it: {0}</html>" },
-			{ "tutorialUrl", "https://unbbayes.org/unbbayes/tutorials/mebn-learning-headless/#what-you-need" },
+					+ "The tutorial''s first step explains it: {0}</html>" },
+			{ "tutorialUrl", "https://unbbayes.org/unbbayes/tutorials/mebn-learning-gui/#what-you-need" },
 			{ "originalTitle", "Original: {0}" },
 			{ "learnedTitle", "Learned: {0}" },
 			{ "reportTitle", "Comparison report: {0}" },
