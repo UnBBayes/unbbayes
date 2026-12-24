@@ -29,8 +29,11 @@ public class AssistantResources extends ListResourceBundle {
 			{ "typedAddress", "the address you type" },
 			{ "ollamaNote", "Runs on {0}: your questions and the network''s names and numbers are sent there." }, // {0}: the computer in the address (#3475)
 			{ "ollamaTypedNote", "Runs at the address you type: your questions and the network's names and numbers are sent there." },
+			{ "ollamaCloudNote", "This model runs on Ollama's servers: your questions and the network's names and numbers are sent there." }, // (#3479)
+			{ "ollamaUnknownNote", "UnBBayes can't tell where this model runs, because it isn't in Ollama's list. It may be on Ollama's servers." },
 			{ "ollamaRunning", "Ollama is running with: {0}" },
 			{ "ollamaNoModel", "Ollama is running but has no model yet. In a terminal: ollama pull qwen3.5:9b" },
+			{ "ollamaOnlyCloud", "Ollama is running, but its models run on Ollama''s servers: {0}. For one on this computer, in a terminal: ollama pull qwen3.5:9b" }, // (#3479)
 			{ "ollamaWeakModel", "Ollama is running with: {0}. The assistant needs a larger model. In a terminal: ollama pull qwen3.5:9b" }, // (#3470)
 			{ "ollamaMissing", "Ollama is not running on this computer." },
 			{ "chooseService", "Choose a service" },
@@ -54,6 +57,8 @@ public class AssistantResources extends ListResourceBundle {
 			{ "local", "on this computer" },
 			{ "onComputer", "on {0}" }, // {0}: the computer in the address (#3475)
 			{ "onSavedAddress", "at the address you saved" },
+			{ "onOllamasServers", "on Ollama's servers" }, // (#3479)
+			{ "notKnownWhere", "not known where it runs" },
 			{ "ollamaHere", "Ollama on this computer" },
 			{ "ollamaOn", "Ollama on {0}" },
 			{ "cloud", "cloud" },

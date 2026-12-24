@@ -29,6 +29,16 @@ public class ServerAddressTest {
 	}
 
 	@Test
+	public void theSameServer() {
+		assertEquals("localhost:11434", ServerAddress.server("http://127.0.0.1:11434/v1"));
+		assertEquals("localhost:11434", ServerAddress.server(" http://LocalHost:11434"));
+		assertEquals("lab-server:80", ServerAddress.server("http://Lab-Server/v1"));
+		assertEquals("example.org:443", ServerAddress.server("https://example.org/v1"));
+		assertNull(ServerAddress.server("http://"));
+		assertNull(ServerAddress.server(null));
+	}
+
+	@Test
 	public void theComputerAsTyped() {
 		assertEquals("lab_server", ServerAddress.host("http://lab_server:11434/v1"));
 		assertEquals("192.168.1.20", ServerAddress.host(" http://192.168.1.20:11434/v1 "));

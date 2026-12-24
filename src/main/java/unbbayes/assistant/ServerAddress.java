@@ -26,6 +26,26 @@ public final class ServerAddress {
 	}
 
 	/**
+	 * The server in an address, to tell whether two addresses are the same one: the computer and the port, with
+	 * one name for this computer.
+	 *
+	 * @return null if no computer can be found in it
+	 */
+	public static String server(String url) {
+		String host = host(url);
+		if (host == null) {
+			return null;
+		}
+		try {
+			java.net.URL parsed = new java.net.URL(url.trim());
+			return (isThisComputer(url) ? "localhost" : host.toLowerCase(java.util.Locale.ROOT)) + ":"
+					+ (parsed.getPort() < 0 ? parsed.getDefaultPort() : parsed.getPort());
+		} catch (java.net.MalformedURLException e) {
+			return null;
+		}
+	}
+
+	/**
 	 * True only for {@code localhost}, 127.x.x.x and {@code [::1]}. This computer's own name or number in the
 	 * local network gives false: from here it can't be told from another computer's.
 	 */

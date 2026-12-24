@@ -989,7 +989,7 @@ public class ChatClient {
 	 * (e.g. {@code http://localhost:11434}). An empty list means Ollama runs but has no model
 	 * yet ({@code ollama pull qwen3.5:9b}).
 	 */
-	public static List<String> detectOllamaModels(Transport transport, String baseUrl) {
+	public static OllamaModels detectOllamaModels(Transport transport, String baseUrl) {
 		try {
 			String root = OllamaApi.root(baseUrl);
 			Transport.Response response = transport.send("GET", root + "/api/tags",
@@ -997,12 +997,7 @@ public class ChatClient {
 			if (response.getStatus() != 200) {
 				return null;
 			}
-			JSONArray models = new JSONObject(response.getBody()).optJSONArray("models");
-			List<String> ret = new ArrayList<String>();
-			for (int i = 0; models != null && i < models.length(); i++) {
-				ret.add(models.getJSONObject(i).getString("name"));
-			}
-			return ret;
+			return new OllamaModels(response.getBody());
 		} catch (IOException | JSONException e) {
 			return null;
 		}
