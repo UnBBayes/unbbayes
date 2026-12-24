@@ -116,7 +116,7 @@ script primeiro e carregar a base de conhecimento depois.
 | `[ Un = .9, Hi = .1 ]` | `{ Un: 0.9, Hi: 0.1 }` |
 | `CARDINALITY(st)` | `count { … }` com a condição escrita dentro |
 | Os estados que você não escreve dividem o que sobra | Eles recebem 0, a não ser que você escreva `rest` |
-| Números que não somam 1 são corrigidos sem mensagem | Um erro, a não ser que você escreva `normalize` |
+| Números que somam mais de 1 são reduzidos sem mensagem; uma soma menor que 1 é um erro | Os dois casos são erros, a não ser que você escreva `normalize` |
 | `if all` sem nada para verificar é falsa | `all` é verdadeira, e há uma mensagem |
 
 Use as duas linguagens lado a lado e compare as respostas antes de trocar uma tabela.

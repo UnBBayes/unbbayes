@@ -8,6 +8,8 @@ import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
 import java.io.File;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -20,7 +22,9 @@ import java.util.function.Predicate;
 
 import org.junit.After;
 import org.junit.Before;
+import org.junit.Rule;
 import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
 
 import unbbayes.prs.Edge;
 import unbbayes.prs.INode;
@@ -52,6 +56,9 @@ public class Lpd2CompilerTest {
 	private static final double[] LOW = { 1, 0, 0 };
 	private static final double[] MEDIUM = { 0, 1, 0 };
 	private static final double[] HIGH = { 0, 0, 1 };
+
+	@Rule
+	public TemporaryFolder folder = new TemporaryFolder();
 
 	private Locale locale;
 	private MultiEntityBayesianNetwork mebn;
@@ -648,6 +655,87 @@ public class Lpd2CompilerTest {
 			fail("the numbers don't add up to 1");
 		} catch (HeadlessMebnException e) {
 			assertTrue(e.getMessage(), e.getMessage().startsWith("The SSBN could not be built: Table of 'ZoneMD(Z0, T0)', line 1, column 6: the numbers add up to"));
+		}
+	}
+
+	private static final String[] SPECIES = { "Cardassian", "Friend", "Klingon", "Romulan", "Unknown" };
+
+	/**
+	 * Asks for a ship's species when no zone of a ship is known. The table is then made of one table for each zone that the ship can be in
+	 * (an uncertain reference), and each of those is filled through a temporary node.
+	 */
+	private HeadlessMebn.Result whereNoZoneIsKnown(String script, String ship) throws Exception {
+		File situation = folder.newFile();
+		String text = new String(Files.readAllBytes(SITUATION.toPath()), StandardCharsets.UTF_8);
+		String without = text.replaceAll("(?m)^.*STARSHIPZONE.*$", "");
+		assertFalse(text.equals(without));
+		Files.write(situation.toPath(), without.getBytes(StandardCharsets.UTF_8));
+		HeadlessMebn.Model model = HeadlessMebn.load(STAR_TREK, situation);
+		if (script != null) {
+			model.getMebn().getDomainResidentNode("OperatorSpecies").setTableFunction(script);
+		}
+		return HeadlessMebn.query(model, null, null, Collections.singletonList(new Question("OperatorSpecies", ship)), new HeadlessMebn.Options().nodeTables(true));
+	}
+
+	/** Every column of the ship's table is this one. */
+	private static void eachColumn(HeadlessMebn.Result result, String ship, double... expected) {
+		List<String> states = result.getAnswers().get(0).getStates();
+		float[] cells = result.getNodeTables().get("OperatorSpecies__" + ship).getCells();
+		assertTrue("the zone and the parents of each zone are in the table", cells.length > states.size());
+		for (int cell = 0; cell < cells.length; cell++) {
+			int species = Arrays.asList(SPECIES).indexOf(states.get(cell % states.size()));
+			assertEquals("cell " + cell, species < 0 ? 0 : expected[species], cells[cell], 1e-6);
+		}
+	}
+
+	private static final String TWO_ROWS = " -> { Cardassian: .6, Friend: .1, Klingon: .1, Romulan: .1, Unknown: .1 }; else -> { Cardassian: .1, Friend: .5, Klingon: .2, Romulan: .1, Unknown: .1 } }";
+
+	/** The table can use the node's own variable, outside a set and inside one. */
+	@Test
+	public void theNodesOwnVariableWithAnUncertainReference() throws Exception {
+		String own = "lpd2 case { st = ST1" + TWO_ROWS;
+		HeadlessMebn.Result result = whereNoZoneIsKnown(own, "ST1");
+		boolean uncertain = false;
+		for (Map.Entry<String, NodeTable> each : result.getNodeTables().entrySet()) {
+			uncertain |= each.getKey().startsWith("OperatorSpecies__") && each.getValue().getVariables().toString().toLowerCase().contains("starshipzone");
+		}
+		assertTrue("the zone is a parent: " + result.getNodeTables().keySet(), uncertain);
+		eachColumn(result, "ST1", .6, .1, .1, .1, .1);
+		eachColumn(whereNoZoneIsKnown(own, "ST3"), "ST3", .1, .5, .2, .1, .1);
+		String inASet = "lpd2 case { any { z : ZoneEShips(z) = C1 and st = ST1 }" + TWO_ROWS;
+		assertArrayEquals(whereNoZoneIsKnown("lpd2 case { any { z : ZoneEShips(z) = C1 }" + TWO_ROWS, "ST1").getNodeTables().get("OperatorSpecies__ST1").getCells(),
+				whereNoZoneIsKnown(inASet, "ST1").getNodeTables().get("OperatorSpecies__ST1").getCells(), 1e-6f);
+		eachColumn(whereNoZoneIsKnown(inASet, "ST3"), "ST3", .1, .5, .2, .1, .1);
+	}
+
+	/** Its warnings come with the answer, once for the node and not once for each zone, and a message names the node with its entities. */
+	@Test
+	public void warningsAndErrorsWithAnUncertainReference() throws Exception {
+		List<String> found = whereNoZoneIsKnown("lpd2 case { any { z : z = Z9 and ZoneEShips(z) = C1 }" + TWO_ROWS, "ST1").getWarnings();
+		assertEquals(found.toString(), 1, found.size());
+		assertEquals("one line for all zones: " + found.get(0), 2, found.get(0).split("Table of 'OperatorSpecies", -1).length);
+		assertTrue(found.get(0), found.get(0).contains("the model has no entity 'Z9' of the type 'Zone'"));
+		found = whereNoZoneIsKnown("lpd2 case { all { x in Starship : x = ST1 }" + TWO_ROWS, "ST1").getWarnings();
+		assertEquals(found.toString(), 1, found.size());
+		assertTrue(found.get(0), found.get(0).contains("OperatorSpecies(ST1)"));
+		try {
+			whereNoZoneIsKnown("lpd2 { Friend: .2 * count { z : z = Z9 } }", "ST1");
+			fail("the numbers don't add up to 1");
+		} catch (HeadlessMebnException e) {
+			assertTrue(e.getMessage(), e.getMessage().contains("Table of 'OperatorSpecies(ST1)', line 1"));
+		}
+	}
+
+	/** A script that names only parents gives the same tables in both languages. */
+	@Test
+	public void bothLanguagesWithAnUncertainReference() throws Exception {
+		Map<String, NodeTable> today = whereNoZoneIsKnown("if any z have ( ZoneEShips = C1 ) [ Cardassian = .6, Friend = .1, Klingon = .1, Romulan = .1, Unknown = .1 ]"
+				+ " else [ Cardassian = .1, Friend = .5, Klingon = .2, Romulan = .1, Unknown = .1 ]", "ST1").getNodeTables();
+		Map<String, NodeTable> lpd2 = whereNoZoneIsKnown("lpd2 case { any { z : ZoneEShips(z) = C1 } -> { Cardassian: .6, Friend: .1, Klingon: .1, Romulan: .1, Unknown: .1 };"
+				+ " else -> { Cardassian: .1, Friend: .5, Klingon: .2, Romulan: .1, Unknown: .1 } }", "ST1").getNodeTables();
+		assertEquals(today.keySet(), lpd2.keySet());
+		for (Map.Entry<String, NodeTable> each : today.entrySet()) {
+			assertArrayEquals(each.getKey(), each.getValue().getCells(), lpd2.get(each.getKey()).getCells(), 1e-6f);
 		}
 	}
 }

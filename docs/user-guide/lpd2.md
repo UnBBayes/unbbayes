@@ -114,7 +114,7 @@ load the knowledge base later.
 | `[ Un = .9, Hi = .1 ]` | `{ Un: 0.9, Hi: 0.1 }` |
 | `CARDINALITY(st)` | `count { … }` with the condition written in it |
 | States that you leave out share what is left | They get 0, unless you write `rest` |
-| Numbers that don't add up to 1 are corrected without a message | An error, unless you write `normalize` |
+| Numbers that add up to more than 1 are scaled down without a message; less than 1 is an error | Both are errors, unless you write `normalize` |
 | `if all` with nothing to check is false | `all` is true, and there is a message |
 
 Use both languages side by side and compare the answers before you replace a table.
