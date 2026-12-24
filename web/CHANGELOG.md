@@ -28,7 +28,7 @@ can't use them.
 | 1348, 3448 | Work as a guest, without an account: up to 3 networks of 50 nodes, files up to 256 KB, each network deleted 7 days after its last edit. The editor says which limit was met. After signing in it offers to keep the networks made in this browser before. |
 | 1349 | A network belongs to the account that made it, and nobody else can open it. The owner shares it with links to view or to edit, with or without an end date, and sees, changes or removes the people who joined. |
 | 1349, 3434 | The start page has the tabs `My networks`, `Shared with me` and `Gallery`. Deleted networks can be restored there. |
-| 1349, 2972 | Networks from before accounts still open by their link until the date the operator sets (`unbbayes.web.auth.legacy-grace-end`). Whoever made one can claim it; others can save a copy. |
+| 1349, 2972 | Networks from before accounts still open by their link until the date the operator sets (`unbbayes.web.auth.legacy-grace-end`). Whoever made one can claim it; others can save a copy. **For operators:** a network that nobody claims within 7 days after that date is deleted, and 7 days after that it is removed for good. A server that starts after the date logs a warning with the day the deleting begins. |
 | 1349 | Someone who may only view a network sees `View only`, and `Open a copy` makes one of their own. |
 | 1352, 3335 | Personal access tokens for `/api/v1`, to read or also to write, for 30 days, 90 days or a year. A token is shown once and can be revoked at any time; the server keeps only its hash. |
 | 3075, 3376 | When a sign-in or the access to a network ends, the editor says so and turns read-only. Edits not sent yet are kept in the browser for 30 days and made after signing in again, but never over something that somebody else changed since. |
@@ -46,12 +46,15 @@ can't use them.
 
 | Issue | Summary |
 |---|---|
+| 3488 | Influence diagrams: P(evidence) and the probabilities of the chance nodes were wrong while a decision was open and evidence depended on it; an observed state could show 50%. They are right now, so these numbers can change from 1.1.0. |
+| 3491 | Influence diagrams: a utility that has no connection to the decision is counted. It was left out, and every option could show 0. |
 | 3490 | Influence diagrams: an option under which the evidence is impossible says **impossible** instead of an expected utility of 0, and is never marked as the best one. |
 | 3521 | Influence diagrams: once a decision is made, the options not chosen show a dash instead of 0, and say which option was chosen. |
 | 3531 | Influence diagrams with several decisions: no utility is left out any more, and a decision after another open one shows the best expected utility you can still reach with each option. Options that are equally good are all in bold. These numbers can change from 1.1.0. |
 | 3528 | Influence diagrams: a decision whose expected utilities can be wrong, because evidence depends on another open decision, shows **?** instead, and the status bar says what to do. |
 | 2953 | Networks with two or more parents on a node, with several findings, or with a node at the edge of the canvas are now stored as snapshots, so they load without replaying their whole history. Nothing was lost before. |
 | 3638 | `Fit the network on screen`, and opening a network, show every card with a free edge around them, also for large networks and on a phone once the Evidence panel is closed. Cards used to touch the edge or were cut off. Showing or hiding the Evidence panel fits the network again, unless you have moved it. |
+| 3670 | A change that is too large to send no longer keeps the editor from saving the ones after it. The page says that it wasn't made and goes on. Before you delete or cut so much that it can't be undone, the page asks first. |
 | 3737 | An edit that arrives just as a busy server unloads its network waits a moment and goes to the reopened network. Before, it was refused, and the person had to make it again. |
 | 3075 | The Evidence panel no longer cuts off the percentages of a network that is read-only. |
 | 3592 | An editor whose computer went away, such as a laptop that was shut, gives back its place after about a minute. |

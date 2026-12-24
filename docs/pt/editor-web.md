@@ -36,6 +36,9 @@ Começando? Veja o tutorial [Sua primeira rede no navegador](tutorial-web.md).
 - **Diagramas de influência:** uma opção que a evidência exclui aparece como **impossível** (#3490), uma decisão já tomada diz qual opção foi escolhida
   (#3521) e, com várias decisões, cada uma mostra a melhor utilidade esperada que você ainda pode alcançar (#3531).
   Um **?** marca uma decisão cujos valores ainda não dá para dizer, porque uma evidência depende de outra decisão aberta (#3528).
+- **Números corrigidos em diagramas de influência** (#3488, #3491): na 1.1.0, P(evidência) e as probabilidades dos nós de chance ficavam erradas enquanto uma
+  decisão estava em aberto e a evidência dependia dela (um estado observado podia mostrar 50%), e uma utilidade sem ligação com a decisão não era contada.
+  Se você usou esses números da 1.1.0, abra a rede de novo e confira.
 - **Para quem opera servidores:** o login fica desligado até você [ligá-lo](web-hosting.md#login-no-seu-próprio-servidor) e, com ele desligado,
   o servidor funciona como antes. A atualização cria tabelas no banco de dados, então faça uma cópia de segurança antes.
 
@@ -169,6 +172,11 @@ um arco e pressione Delete para removê-lo. **Organizar automaticamente** (L) ar
 
 Toda edição pode ser desfeita com **Desfazer** (⌘Z / Ctrl+Z) e refeita com **Refazer** (⇧⌘Z / Ctrl+Y).
 Se você abrir a mesma rede em duas abas, as duas veem cada mudança.
+
+Em uma rede muito grande, uma edição pode ser grande demais para desfazer de uma vez. Antes de remover ou recortar
+tanto assim, o editor pergunta, e você pode cancelar e exportar a rede antes. Depois de qualquer outra edição desse
+tipo, ele avisa que o desfazer recomeça. Uma alteração que é ela mesma grande demais não é feita, e o editor avisa:
+faça-a em partes menores ou use o aplicativo para computador. As alterações seguintes são salvas normalmente.
 
 ## Evidências
 

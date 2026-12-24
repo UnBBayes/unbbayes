@@ -73,7 +73,7 @@ class EditingBufferLimitTest {
 		edit(id, "new_network", new JSONObject().put("name", "Long"));
 		EditingHandlerTest.Client client = join(id);
 		try {
-			client.next("ready");
+			assertEquals(50000, client.next("ready").getInt("maxMessage"), "the page must know the limit (#3670)");
 			String description = "ação ".repeat(8_000); // 40 000 characters, 56 000 bytes
 			JSONObject add = new JSONObject().put("type", "op").put("clientOpId", "long").put("baseVersion", 1).put("action", "add_node")
 					.put("args", new JSONObject().put("name", "Rain").put("states", new org.json.JSONArray().put("y").put("n"))

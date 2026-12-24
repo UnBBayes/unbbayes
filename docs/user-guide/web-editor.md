@@ -37,6 +37,9 @@ New to it? Start with the tutorial [Your first network in the browser](../tutori
 - **Influence diagrams:** an option that the evidence rules out says **impossible** (#3490), a decision already made says which option was chosen
   (#3521), and with several decisions each one shows the best expected utility you can still reach (#3531).
   A **?** marks a decision whose values can't be told yet, because evidence depends on another open decision (#3528).
+- **Corrected numbers in influence diagrams** (#3488, #3491): in 1.1.0, P(evidence) and the probabilities of the chance nodes were wrong while a decision was open and
+  evidence depended on it (an observed state could show 50%), and a utility with no connection to the decision wasn't counted.
+  If you used such numbers from 1.1.0, open the network again and check them.
 - **For operators:** sign-in is off until you [turn it on](../developer/web-hosting.md#sign-in-on-your-own-server), and with it off
   the server works as before. The update adds tables to the database, so make a backup first.
 
@@ -168,6 +171,11 @@ remove it. **Auto layout** (L) arranges the network.
 
 Every edit can be undone with **Undo** (⌘Z / Ctrl+Z) and redone with **Redo** (⇧⌘Z / Ctrl+Y). If you open
 the same network in two tabs, both see every change.
+
+In a very large network, an edit can be too large to undo in one step. Before you delete or cut that much, the
+editor asks, and you can cancel and export the network first. After any other edit like that, it says that undo
+starts again. A change that is itself too large isn't made, and the editor says so: make it in smaller steps, or use
+the desktop app. The changes after it are saved as usual.
 
 ## Evidence
 
