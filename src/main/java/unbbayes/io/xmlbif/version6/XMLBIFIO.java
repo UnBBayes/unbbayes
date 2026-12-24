@@ -22,6 +22,7 @@ import org.apache.ws.jaxme.impl.JMControllerImpl;
 
 
 import unbbayes.io.LearnedFromFileIO;
+import unbbayes.io.NumericNodesXml;
 import unbbayes.io.xmlbif.PictureConverter;
 import unbbayes.io.xmlbif.SecureXMLSource;
 import unbbayes.io.exception.LoadException;
@@ -339,7 +340,7 @@ public class XMLBIFIO {
 		marshaller.setProperty(Marshaller.JAXB_ENCODING, "US-ASCII");
 		java.io.StringWriter buffer = new java.io.StringWriter();
 		marshaller.marshal(xmlBif , buffer);
-		arq.print(LearnedFromFileIO.withComment(escapeAttributeWhitespace(buffer.toString()), net));
+		arq.print(NumericNodesXml.withComment(LearnedFromFileIO.withComment(escapeAttributeWhitespace(buffer.toString()), net), net));
 		arq.flush();
 	}    
 

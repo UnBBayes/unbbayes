@@ -210,7 +210,7 @@ public final class McpOutputSchemas {
 				"bestPlan", bestPlan(), "evidence", map(), "algorithm", str()));
 		put("evaluate", obj("target,pcc", "target", str(), "states", list(str()), "pcc", num(), "standardError", num(),
 				"sampleSize", num(), "method", str(), "conditions", map(), "confusionMatrix", list(list(num())),
-				"unsampledStates", list(any()), "evidence", list(obj("node,marginalImprovement", "node", str(), "cost", num(),
+				"impossibleStates", list(str()), "unsampledStates", list(any()), "evidence", list(obj("node,marginalImprovement", "node", str(), "cost", num(),
 						"costRate", num(), "individualPcc", num(), "marginalPcc", num(), "marginalImprovement", num()))));
 		put("bayes_update", obj("prior,posterior,steps", "prior", num(), "posterior", num(), "probabilityOfEvidence", num(),
 				"hypothesis", str(), "source", str(), "assumption", str(), "steps",

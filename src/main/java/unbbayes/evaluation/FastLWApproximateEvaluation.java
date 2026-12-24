@@ -180,6 +180,7 @@ public class FastLWApproximateEvaluation extends AEvaluation implements ILongTas
 		float[][] CM = estimate.getCM();
 		lastPCCStandardError = estimate.getPCCStandardError();
 		lastUnsampledTargetStates = estimate.getUnsampledStates();
+		lastImpossibleTargetStates = estimate.getImpossibleStates();
 		
 		long end = System.currentTimeMillis();
 		System.out.println("Time elapsed for computing CM: " + (float)(end-init)/1000);

@@ -191,7 +191,7 @@ class AccountTest {
 	}
 
 	/** Moves this browser's sign-in into the past. */
-	private static <S extends org.springframework.session.Session> void age(
+	static <S extends org.springframework.session.Session> void age(
 			org.springframework.session.SessionRepository<S> sessions, TestBrowser browser, java.time.Duration by) {
 		S session = sessions.findById(new String(java.util.Base64.getDecoder().decode(browser.session())));
 		session.setAttribute(SignedInSession.CREATED_AT, java.time.Instant.now().minus(by).toEpochMilli());

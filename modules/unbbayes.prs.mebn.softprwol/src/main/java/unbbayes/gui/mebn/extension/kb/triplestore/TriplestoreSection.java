@@ -22,7 +22,9 @@ public class TriplestoreSection implements KnowledgeBaseSection {
 	/** The plug-in mechanism needs a constructor without parameters. */
 	public TriplestoreSection() {
 		this(ResourceController.newInstance().getBundle(
-				unbbayes.gui.mebn.extension.kb.triplestore.resources.Resources.class.getName()));
+				unbbayes.gui.mebn.extension.kb.triplestore.resources.Resources.class.getName(),
+				ResourceController.newInstance().getDefaultLocale(),
+				TriplestoreSection.class.getClassLoader())); // the program's own class loader doesn't see a plug-in's classes
 	}
 
 	TriplestoreSection(ResourceBundle resource) {

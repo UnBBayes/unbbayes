@@ -107,6 +107,9 @@ seguinte.
 O editor avisa sobre uma entidade desconhecida quando você clica em **Compilar** e sugere um nome parecido. Você pode escrever o
 script primeiro e carregar a base de conhecimento depois.
 
+Uma rede pode ter centenas de nós com o mesmo script. Uma mensagem sobre a mesma linha dele aparece só uma vez, com os nomes dos
+primeiros nós e quantos mais há. As mensagens sobre uma entidade desconhecida vêm primeiro.
+
 ## A partir da linguagem antiga
 
 | Antiga | LPD 2 |
@@ -119,7 +122,38 @@ script primeiro e carregar a base de conhecimento depois.
 | Números que somam mais de 1 são reduzidos sem mensagem; uma soma menor que 1 é um erro | Os dois casos são erros, a não ser que você escreva `normalize` |
 | `if all` sem nada para verificar é falsa | `all` é verdadeira, e há uma mensagem |
 
-Use as duas linguagens lado a lado e compare as respostas antes de trocar uma tabela.
+### Traduza os seus scripts
+
+O UnBBayes pode traduzir os scripts antigos de um modelo para você. Ele responde às suas perguntas com os scripts antigos e os novos e
+compara as tabelas. Um script cuja tabela mudaria fica como está, e o relatório diz por quê. O arquivo do seu modelo não muda: a
+tradução vai para um arquivo novo, e nenhum arquivo que já existe é sobrescrito.
+
+1. Escreva as perguntas em um arquivo `call.json`, como para a [linha de comando](mebn-api.md#consultas-sem-janela-em-poucas-linhas):
+
+    ```json
+    {"queries": [{"node": "DangerToSelf", "arguments": ["ST4", "T0"]}]}
+    ```
+
+2. Execute isto com os jars do UnBBayes e do plug-in MEBN:
+
+    ```bash
+    java -cp "<jars do núcleo e do MEBN>" unbbayes.prs.mebn.ssbn.HeadlessMebnCli --model model.ubf --kb facts.plm --input call.json --to-lpd2 model-lpd2.ubf
+    ```
+
+    Deixe `--kb facts.plm` de fora se o modelo não tem um arquivo de base de conhecimento.
+
+3. Leia o relatório. Ele tem cada script com:
+    - `translated`: se o arquivo novo tem o script em LPD 2. Se não tem, `reason` diz por quê. Se o motivo é um erro do script
+      traduzido, esse script vem logo depois.
+    - `tablesCompared`: quantas das tabelas dele ficaram iguais. Com 0, nenhuma das suas perguntas precisou do script, então nada foi
+      comparado. Faça mais perguntas.
+    - `warnings`: o que você deve olhar.
+
+**Um aviso diz que uma condição pode dar uma resposta diferente** quando um pai não está na rede. A linguagem antiga toma só essa
+comparação como falsa, e o resto da condição ainda decide. Em LPD 2, a condição inteira é falsa. Isso só importa com `~`, ou com `|`
+entre pais diferentes.
+
+A classe Java `Lpd2Translator` traduz um só script.
 
 ## O que ainda não é possível
 
