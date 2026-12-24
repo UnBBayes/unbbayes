@@ -154,20 +154,22 @@ class Choices:
         place = {t: i for i, t in enumerate(self.schema.types)}
         return sorted(self._same.values(), key=lambda g: place[g.tables[0]])
 
-    def of(self, table: str, known: np.ndarray) -> tuple[list[Way], list[str]]:
-        """The ways of a column of ``table``, and the lookup tables that were passed over for it."""
-        without: frozenset[str] = frozenset()
+    def of(self, table: str, known: np.ndarray) -> tuple[list[Way], dict[str, int]]:
+        """The ways of a column of ``table``, and the lookup tables that were passed over for it, each with the number of its rows that
+        the known cells lead to: 3 of a list of 200 countries, when the data uses 3."""
+        passed_over: dict[str, int] = {}
         while True:
+            without = frozenset(passed_over)
             found = ways(self.schema, self.skel, self.made(without), table, without)
             most: dict[str, int] = {}  # by two links to the same table, the one that gives more groups counts
             for w in found:
                 if not w.groups.circle and table not in w.groups.tables:
                     (t,) = w.groups.tables
                     most[t] = max(most.get(t, 0), len(np.unique(w.of[known])))
-            small = {t for t, n in most.items() if n < FEW}
+            small = {t: n for t, n in most.items() if n < FEW}
             if not small:
-                return found, [t for t in self.schema.types if t in without]
-            without |= small
+                return found, {t: passed_over[t] for t in self.schema.types if t in passed_over}
+            passed_over |= small
 
 
 def hidden_rows(schema: Schema, skel: Skeleton, groups: Groups, hide: np.ndarray) -> dict[str, np.ndarray]:
@@ -384,7 +386,7 @@ class Tested:
     other_ways: int  # paths to other groups, which its rows may share across rounds
     largest: float  # the share of the tested rows in the largest group
     rounds: list[Scored]
-    passed_over: list[str]  # the lookup tables: the hidden rows have the same few rows of them as the others
+    passed_over: dict[str, int]  # the lookup tables, with how many of their rows are used: all rows share these few
 
 
 @dataclass

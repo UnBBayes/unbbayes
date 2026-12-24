@@ -77,7 +77,7 @@ def scores(tables: heldout.Tables, found: dict[str, heldout.Tested]) -> dict:
             "group_of": x.way.groups.tables,
             "path": list(x.way.path),
             "other_paths": x.other_ways,
-            "passed_over": [{"table": t, "rows": tables.whole.skeleton.n[t]} for t in x.passed_over],
+            "passed_over": [{"table": t, "rows": n} for t, n in x.passed_over.items()],
             "largest_group": round(x.largest, 4),
             "learned_from": [r.learned_from for r in x.rounds],
             "rows": 0,
@@ -193,13 +193,15 @@ def _says(r: dict) -> dict:
     if any(c["label"] == WORSE for c in columns):
         worse = ", ".join(c["column"] for c in columns if c["label"] == WORSE)
         notes.append(f"On these rows, the model did worse than the overall frequencies, from the parents: {worse}.")
-    lookups = {x["table"]: x["rows"] for c in columns if c["rows"] for x in c["passed_over"]}
+    lookups: dict[str, int] = {}
+    for x in (x for c in columns if c["rows"] for x in c["passed_over"]):
+        lookups[x["table"]] = max(x["rows"], lookups.get(x["table"], 0))
     for t, n in lookups.items():
         new = dict.fromkeys(
             g for c in columns if c["rows"] for x in c["passed_over"] if x["table"] == t for g in c["group_of"]
         )
         notes.append(
-            f"{t} has only {_count(n, 'row')}, too few to test on others. So the test is on new rows of {' and '.join(new)} within the same "
+            f"The tested rows lead to only {_count(n, 'row')} of {t}, too few to test on others. So the test is on new rows of {' and '.join(new)} within the same "
             f"{_count(n, 'row')} of {t}. This says nothing about other rows of {t}."
         )
     if any(c["other_paths"] and c["rows"] for c in columns):

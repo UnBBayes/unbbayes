@@ -146,8 +146,9 @@ def test_employees_are_grouped_by_their_managers_links_only(tmp_path):
     assert sorted(np.concatenate([r.rows for r in found.rounds])) == list(range(180))
 
 
-def countries(folder: Path, n: int | None) -> Path:
-    """600 flights that land at 40 airports, in ``n`` countries or without them. The delay follows the airport's weather."""
+def countries(folder: Path, n: int | None, listed: int = 0) -> Path:
+    """600 flights that land at 40 airports, in ``n`` countries or without them. The delay follows the airport's weather.
+    ``listed``: how many countries the table has, when that is more than ``n``."""
     rng = np.random.default_rng(4)
     airports = [{"id": f"a{i}", "Weather": rng.choice(["fine", "storm"])} for i in range(40)]
     rows = []
@@ -157,7 +158,7 @@ def countries(folder: Path, n: int | None) -> Path:
         rows.append({"id": f"f{i}", "airport": f"a{k}", "Late": "yes" if late else "no"})
     tables, links = {"Airport": airports, "Flight": rows}, [("Flight", "airport", "Airport")]
     if n:
-        size = [{"id": f"c{i}", "Size": ["small", "large"][i % 2]} for i in range(n)]
+        size = [{"id": f"c{i}", "Size": ["small", "large"][i % 2]} for i in range(max(n, listed))]
         airports[:] = [a | {"country": f"c{i % n}"} for i, a in enumerate(airports)]
         tables, links = {"Country": size, **tables}, [*links, ("Airport", "country", "Country")]
     return write(folder, tables, {t: "id" for t in tables}, links)
@@ -174,7 +175,7 @@ def test_a_small_lookup_table_does_not_decide_the_groups(tmp_path):
         late[n] = columns["Flight.Late"]
         text = (out / "report.md").read_text()
         said = (
-            "Country has only 3 rows, too few to test on others. So the test is on new rows of Airport within the same 3 rows of "
+            "The tested rows lead to only 3 rows of Country, too few to test on others. So the test is on new rows of Airport within the same 3 rows of "
             "Country. This says nothing about other rows of Country."
         )
         assert (said in text) == (n == 3)
@@ -190,7 +191,30 @@ def test_a_small_lookup_table_does_not_decide_the_groups(tmp_path):
 @pytest.mark.parametrize("n, group", [(9, "Airport"), (10, "Country")])
 def test_fewer_than_ten_rows_are_passed_over(n, group, tmp_path):
     x = heldout.plan(loaded(countries(tmp_path / "tables", n))).tested["Flight.Late"]
-    assert x.way.groups.tables == [group] and x.passed_over == (["Country"] if n == 9 else [])
+    assert x.way.groups.tables == [group] and x.passed_over == ({"Country": 9} if n == 9 else {})
+
+
+def test_only_the_rows_of_a_lookup_table_that_are_used_count(tmp_path):
+    """A list of 200 countries, of which the airports use 3."""
+    out = tmp_path / "run"
+    assert learndata.run(countries(tmp_path / "tables", 3, listed=200), out, runner=exported) == 0
+    r = json.loads((out / "report.json").read_text())
+    columns = {c["column"]: c for c in r["columns"]}
+    assert columns["Flight.Late"]["passed_over"] == [{"table": "Country", "rows": 3}]
+    assert columns["Flight.Late"]["group_of"] == ["Airport"] and columns["Flight.Late"]["label"] == BETTER
+    said = " ".join(r["says"]["notes"])
+    assert (
+        "lead to only 3 rows of Country" in said and "within the same 3 rows of Country" in said and "200" not in said
+    )
+
+
+def test_the_note_has_the_largest_number_and_an_arc_its_own_columns():
+    def few(n):
+        return {"read": [["C.size", ["T.to"]]], "passed_over": [{"table": "C", "rows": n}]}
+
+    r = report([few(3), few(5), few(4)], parents={"T.c0": "C.size", "T.c1": "C.size"})
+    assert "lead to only 5 rows of C," in " ".join(r["says"]["notes"])
+    assert [a["within"]["rows"] for a in r["arcs"]] == [3, 5]
 
 
 def test_lookup_tables_are_passed_over_down_to_the_columns_own_table(tmp_path):
@@ -204,7 +228,7 @@ def test_lookup_tables_are_passed_over_down_to_the_columns_own_table(tmp_path):
     planned = heldout.plan(loaded(write(tmp_path / "shop", tables, {t: "id" for t in tables}, links)))
     x = planned.tested["Customer.Buys"]
     assert (x.way.groups.tables, x.way.path, x.way.groups.n) == (["Customer"], (), 90)
-    assert x.passed_over == ["Continent", "Country"]
+    assert x.passed_over == {"Continent": 2, "Country": 3}
     # The rounds of the countries' own columns and those of the customers are apart, and each group table has one set of rounds
     assert planned.tested["Country.Rich"].way.groups.tables == ["Country"]
     assert len(planned.rounds) == 3 + 5
@@ -220,7 +244,7 @@ def test_a_circle_is_never_passed_over(tmp_path):
     keys = {"Airport": "id", "Employee": "id"}
     x = heldout.plan(loaded(write(tmp_path / "staff", {"Airport": airports, "Employee": staff}, keys, links)))
     x = x.tested["Employee.Shift"]
-    assert x.way.groups.tables == ["Employee"] and x.way.groups.n == 1 and x.passed_over == ["Airport"]
+    assert x.way.groups.tables == ["Employee"] and x.way.groups.n == 1 and x.passed_over == {"Airport": 3}
 
 
 def test_an_arc_from_a_lookup_table_says_so():
