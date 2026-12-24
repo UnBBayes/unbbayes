@@ -20,7 +20,7 @@ When digits are lost and the findings are very improbable, UnBBayes repeats the 
 
 ### Plug-ins
 
-**Plug-ins you already have keep working and don't have to be installed again.** We recommend one update: MEBN {{published_plugin:unbbayes.prs.mebn}}, because of a limit of 1.23.1 (see "Known limits"). **When you update a plug-in, delete its older folder,** for example `unbbayes.prs.mebn-1.23.1`: with both there, UnBBayes may load the old one without a message.
+**Plug-ins you already have keep working and don't have to be installed again.** We recommend one update: MEBN {{published_plugin:unbbayes.prs.mebn}}, because of a limit of 1.23.1 (see "Known limits"). After an update you can delete the older folder, for example `unbbayes.prs.mebn-1.23.1`: when `plugins/` has two versions of a plug-in, UnBBayes loads only the newest.
 
 This release has no new plug-ins. The table links to the newest published ZIP of each one. To add a plug-in, download its ZIP and the ones under "Also install", unzip them into the `plugins/` folder and restart UnBBayes.
 
