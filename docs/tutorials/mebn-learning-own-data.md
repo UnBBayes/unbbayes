@@ -411,7 +411,8 @@ uv run mebn-learning ask flights-model/check/data flights-model/learned/theory.j
 flights.late of id 287351: no: 0.2736, yes: 0.6577, missing: 0.0688 (calculated exactly from the learned model)
 ```
 
-Now it is 66%. The model never sees the value that you ask about. `answer.json` lists the values that the answer rests on: here only the hour and
+Now it is 66%. For the answer, the value you ask about is hidden. But both flights are among the rows that this model learned from, so this
+isn't a test. `answer.json` lists the values that the answer rests on: here only the hour and
 the rain.
 
 Both flights were in fact late, by 170 and 119 minutes. A 33% chance doesn't mean *on time*: it means one in three. And *calculated exactly* is about the
