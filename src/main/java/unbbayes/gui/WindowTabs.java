@@ -274,7 +274,6 @@ class WindowTabs extends JPanel {
 			hideTitleBar(tab.frame, new TileBorder());
 			if (tab.title.getParent() != desktop) {
 				SwingUtilities.updateComponentTreeUI(tab.title); // it wasn't there while the theme changed
-				tab.title.update();
 				desktop.add(tab.title);
 			}
 			Rectangle tile = tile(tabs.indexOf(tab));
@@ -771,6 +770,14 @@ class WindowTabs extends JPanel {
 					}
 				}
 			});
+		}
+
+		@Override
+		public void updateUI() {
+			super.updateUI();
+			if (tab != null) { // null while the constructor above calls this
+				update();
+			}
 		}
 
 		void update() {

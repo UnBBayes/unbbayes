@@ -43,6 +43,8 @@ import org.junit.Test;
 import com.formdev.flatlaf.FlatDarkLaf;
 import com.formdev.flatlaf.FlatLightLaf;
 
+import unbbayes.draw.CanvasPalette;
+
 /** The windows of the main window as tabs (#2982, decision D1 of {@code docs/design/core-5.md}). Needs no display. */
 public class WindowTabsTest {
 
@@ -548,6 +550,8 @@ public class WindowTabsTest {
 		assertEquals(desktop.getWidth(), a.getWidth() + b.getWidth());
 		assertNull(titleBar(b));
 		assertNotNull(tileTitle(b));
+		assertEquals("the title has the new theme's colour", CanvasPalette.current().text(),
+				tileTitle(b).getComponent(0).getForeground());
 		arrange(WindowTabs.Arrangement.CASCADE);
 		step(() -> {
 			UIManager.setLookAndFeel(new FlatLightLaf());
