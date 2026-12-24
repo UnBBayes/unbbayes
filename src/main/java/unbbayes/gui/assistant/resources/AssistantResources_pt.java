@@ -26,6 +26,7 @@ public class AssistantResources_pt extends ListResourceBundle {
 			{ "keyNote", "Salva só neste computador, em {0}, e só você pode lê-la." },
 			{ "localNote", "Roda neste computador: a sua rede e as suas perguntas ficam aqui." },
 			{ "cloudNote", "Serviço na nuvem: as suas perguntas e os nomes e números da rede são enviados para {0}." },
+			{ "typedAddress", "o endereço que você digitar" },
 			{ "ollamaRunning", "O Ollama está rodando com: {0}" },
 			{ "ollamaNoModel", "O Ollama está rodando, mas ainda sem modelo. Num terminal: ollama pull qwen3.5:9b" },
 			{ "ollamaMissing", "O Ollama não está rodando neste computador." },
