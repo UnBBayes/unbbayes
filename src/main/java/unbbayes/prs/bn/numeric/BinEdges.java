@@ -105,6 +105,20 @@ public final class BinEdges {
 		}
 	}
 
+	/** @return these edges and more, which split bins; one that is there already, or an end of the range, changes nothing */
+	BinEdges with(Collection<Double> more) {
+		TreeMap<Double, Origin> all = new TreeMap<Double, Origin>();
+		for (int i = 0; i < edges.length; i++) {
+			all.put(edges[i], origins[i]);
+		}
+		for (double edge : more) {
+			if (edge > edges[0] && edge < edges[edges.length - 1]) {
+				add(type, all, edge, Origin.USER);
+			}
+		}
+		return new BinEdges(type, all);
+	}
+
 	public NumericType getType() {
 		return type;
 	}
