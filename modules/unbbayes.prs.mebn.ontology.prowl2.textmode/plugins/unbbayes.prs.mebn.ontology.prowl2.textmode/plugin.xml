@@ -318,4 +318,14 @@
         <parameter id="description" value="Ontologies imported to this project." />
     </extension>
     
+    <!-- The same in the MEBN 2.0 editor (#2217). A MEBN without these points ignores them. -->
+    <extension plugin-id="unbbayes.prs.mebn" point-id="EditorTab" id="PropertiesToNodes">
+        <parameter id="class" value="unbbayes.gui.mebn.extension.prowl2.PropertiesToNodesTab" />
+        <parameter id="name" value="Properties to nodes" />
+    </extension>
+    <extension plugin-id="unbbayes.prs.mebn" point-id="EditorSideBarTab" id="OwlProperties">
+        <parameter id="class" value="unbbayes.gui.mebn.extension.prowl2.OwlPropertiesTab" />
+        <parameter id="name" value="OWL properties" />
+    </extension>
+    
 </plugin>

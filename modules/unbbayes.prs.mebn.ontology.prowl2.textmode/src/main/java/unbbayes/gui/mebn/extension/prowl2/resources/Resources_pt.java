@@ -1,0 +1,54 @@
+package unbbayes.gui.mebn.extension.prowl2.resources;
+
+import java.util.ListResourceBundle;
+
+/** The Portuguese words of PR-OWL 2's tabs in the MEBN 2.0 editor. */
+public class Resources_pt extends ListResourceBundle {
+
+	@Override
+	protected Object[][] getContents() {
+		return new Object[][] {
+				{"owlProperties", "Propriedades OWL"},
+				{"filterProperties", "Filtrar {0} propriedades"},
+				{"filterOneProperty", "Filtrar 1 propriedade"},
+				{"dragProperty", "Arraste uma ou mais para a MFrag para criar um n\u00f3 para cada uma."},
+				{"showProwlItself", "Mostrar as do PR-OWL ({0})"},
+				{"hasNode", "tem n\u00f3"},
+				{"objectProperty", "Propriedade de objeto"},
+				{"dataProperty", "Propriedade de dados"},
+				{"otherProperty", "Outro tipo de propriedade"},
+				// after a drop
+				{"nodeAdded", "1 n\u00f3 adicionado a {0}."},
+				{"nodesAdded", "{0} n\u00f3s adicionados a {1}."},
+				{"oneWasnt", "1 n\u00e3o foi."},
+				{"othersWerent", "{0} n\u00e3o foram."},
+				{"nodeNotAdded", "O n\u00f3 n\u00e3o foi adicionado."},
+				{"noneAdded", "Nenhum dos {0} n\u00f3s foi adicionado."},
+				{"someAdded", "{0} dos {1} n\u00f3s foi adicionado."},
+				{"severalAdded", "{0} dos {1} n\u00f3s foram adicionados."},
+				{"nameInMFrag", "{0} n\u00e3o: j\u00e1 existe um n\u00f3 com esse nome, em {1}."},
+				{"otherReason", "{0} n\u00e3o: {1}"},
+				{"moreProblems", "E mais {0} n\u00e3o."},
+				// the table
+				{"nodesTitle", "Que propriedade cont\u00e9m os fatos de cada n\u00f3?"},
+				{"nodesHint", "Os fatos de uma propriedade viram observa\u00e7\u00f5es do n\u00f3 ligado a ela."},
+				{"node", "N\u00f3"},
+				{"owlProperty", "Propriedade OWL"},
+				{"arguments", "Seus argumentos na propriedade"},
+				{"isSubject", "{0} \u00e9 o sujeito"},
+				{"isObject", "{0} \u00e9 o objeto"},
+				{"argumentProperty", "{0}: {1}"},
+				{"notSaid", "N\u00e3o informado"},
+				{"none", "Nenhuma"},
+				{"chooseProperty", "Escolher uma propriedade\u2026"},
+				{"matchArguments", "Associar os argumentos\u2026"},
+				{"removeLink", "Remover a liga\u00e7\u00e3o"},
+				{"removeLinkQuestion", "Remover a liga\u00e7\u00e3o entre {0} e a propriedade {1}? A associa\u00e7\u00e3o dos argumentos tamb\u00e9m ser\u00e1 removida. N\u00e3o d\u00e1 para desfazer."},
+				{"cancel", "Cancelar"},
+				{"oneNode", "1 n\u00f3"},
+				{"manyNodes", "{0} n\u00f3s"},
+				{"nodesCount", "{0}."},
+				{"nodesToLookAt", "{0}, {1} a conferir."},
+		};
+	}
+}

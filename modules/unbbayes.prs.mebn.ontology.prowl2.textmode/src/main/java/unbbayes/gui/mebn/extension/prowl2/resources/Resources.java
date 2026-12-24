@@ -1,0 +1,54 @@
+package unbbayes.gui.mebn.extension.prowl2.resources;
+
+import java.util.ListResourceBundle;
+
+/** The English words of PR-OWL 2's tabs in the MEBN 2.0 editor. */
+public class Resources extends ListResourceBundle {
+
+	@Override
+	protected Object[][] getContents() {
+		return new Object[][] {
+				{"owlProperties", "OWL properties"},
+				{"filterProperties", "Filter {0} properties"},
+				{"filterOneProperty", "Filter 1 property"},
+				{"dragProperty", "Drag one or more to the MFrag to make a node for each."},
+				{"showProwlItself", "Show PR-OWL''s own ({0})"},
+				{"hasNode", "has a node"},
+				{"objectProperty", "Object property"},
+				{"dataProperty", "Data property"},
+				{"otherProperty", "Another kind of property"},
+				// after a drop
+				{"nodeAdded", "1 node added to {0}."},
+				{"nodesAdded", "{0} nodes added to {1}."},
+				{"oneWasnt", "1 wasn't."},
+				{"othersWerent", "{0} weren''t."},
+				{"nodeNotAdded", "The node wasn't added."},
+				{"noneAdded", "None of the {0} nodes was added."},
+				{"someAdded", "{0} of the {1} nodes was added."},
+				{"severalAdded", "{0} of the {1} nodes were added."},
+				{"nameInMFrag", "{0} wasn''t: there is already a node with this name, in {1}."},
+				{"otherReason", "{0} wasn''t: {1}"},
+				{"moreProblems", "And {0} more weren''t."},
+				// the table
+				{"nodesTitle", "Which property holds the facts of each node?"},
+				{"nodesHint", "The facts of a property become observations of the node linked to it."},
+				{"node", "Node"},
+				{"owlProperty", "OWL property"},
+				{"arguments", "Its arguments in the property"},
+				{"isSubject", "{0} is the subject"},
+				{"isObject", "{0} is the object"},
+				{"argumentProperty", "{0}: {1}"},
+				{"notSaid", "Not said"},
+				{"none", "None"},
+				{"chooseProperty", "Choose a property\u2026"},
+				{"matchArguments", "Match the arguments\u2026"},
+				{"removeLink", "Remove the link"},
+				{"removeLinkQuestion", "Remove the link between {0} and the property {1}? How its arguments fit is removed too. This can''t be undone."},
+				{"cancel", "Cancel"},
+				{"oneNode", "1 node"},
+				{"manyNodes", "{0} nodes"},
+				{"nodesCount", "{0}."},
+				{"nodesToLookAt", "{0}, {1} to look at."},
+		};
+	}
+}
