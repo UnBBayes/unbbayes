@@ -7,7 +7,7 @@
 (function () {
   var REPO = "https://github.com/UnBBayes/unbbayes";
   var COLUMNS = ["Now", "Next", "Later", "Shipped"];
-  var RELEASE_FIELDS = ["id", "project", "name", "column", "tracking", "milestone", "latest_by", "shipped"];
+  var RELEASE_FIELDS = ["id", "project", "name", "column", "tracking", "milestone", "shipped"];
   var MONTH = /^(January|February|March|April|May|June|July|August|September|October|November|December) \d{4}$/;
   var DATE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -26,7 +26,6 @@
       if (COLUMNS.indexOf(r.column) < 0) return false;
       if (Object.keys(r).some(function (k) { return RELEASE_FIELDS.indexOf(k) < 0; })) return false;
       if ("tracking" in r && !(Number.isInteger(r.tracking) && r.tracking > 0)) return false;
-      if ("latest_by" in r && !MONTH.test(r.latest_by)) return false;
       if (r.column === "Shipped" && !MONTH.test(r.shipped)) return false;
       return true;
     });
@@ -61,10 +60,10 @@
         .sort(function (a, b) { return a[0] - b[0] || a[1] - b[1]; })
         .map(function (x) { return x[2]; });
       out.push('<h2 id="roadmap-' + e(p.id) + '">' + e(p.name) + "</h2>");
-      out.push("<table><thead><tr><th>When</th><th>Release</th><th>Issue</th><th>Latest by</th></tr></thead><tbody>");
+      out.push("<table><thead><tr><th>When</th><th>Release</th><th>Issue</th></tr></thead><tbody>");
       rows.forEach(function (r) {
         out.push('<tr data-id="' + e(r.id) + '"><td>' + r.column + "</td><td>" + e(r.name) + "</td><td>" +
-          link(r) + "</td><td>" + e(r.latest_by || "") + "</td></tr>");
+          link(r) + "</td></tr>");
       });
       out.push("</tbody></table>");
     });
