@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { Canvas } from '../canvas/Canvas';
+import type { Layouter } from '../layout/runLayout';
 import { messagesFor } from '../i18n';
 import { connectedStore } from '../test/fakeSocket';
 import type { Account } from './account';
@@ -26,7 +27,7 @@ beforeEach(() => {
 afterEach(cleanup);
 
 /** The editor on somebody else's network; `copy` answers the import that makes a copy. */
-async function open(shared: Shared, copy: () => Response = () => Response.json({ id: 'copy' })) {
+async function open(shared: Shared, copy: () => Response = () => Response.json({ id: 'copy' }), doc: object = RAIN, layouter?: Layouter) {
   const calls: string[] = [];
   const go = vi.fn();
   const fetcher = (async (path: string, init?: RequestInit) => {
@@ -45,14 +46,14 @@ async function open(shared: Shared, copy: () => Response = () => Response.json({
   const { store, socket } = connectedStore();
   render(
     <AccountProvider messages={messagesFor('en')} fetcher={fetcher} go={go}>
-      <Canvas store={store} messages={messagesFor('en')} fitView={false} start={{ fetcher }} />
+      <Canvas store={store} messages={messagesFor('en')} fitView={false} layouter={layouter} start={{ fetcher }} />
     </AccountProvider>,
   );
   const ready = (as: Shared) => socket().push({ type: 'ready', networkId: 'n1', version: 1, shared: as });
-  socket().push({ type: 'state', ...RAIN });
+  socket().push({ type: 'state', ...doc });
   ready(shared);
   await screen.findByRole('complementary', { name: 'Shared with you' });
-  return { socket, ready, calls, go };
+  return { socket, store, ready, calls, go };
 }
 
 const chip = () => screen.getByRole('button', { name: 'View only' });
@@ -100,6 +101,36 @@ describe('a network the person may only view (#1349)', () => {
     fireEvent.keyDown(window, { key: 'F2' });
     expect(socket().ops().some((o) => ['set_evidence', 'add_node', 'layout_network', 'batch'].includes(String(o.action)))).toBe(false);
     expect(screen.queryByRole('textbox', { name: messagesFor('en').networkNameLabel })).toBeNull();
+  });
+
+  it('shows the table by rows or by columns, and lets nobody change it', async () => {
+    const table = { rows: [{ given: {}, probabilities: [0.2, 0.8] }], defaultTable: false };
+    await open(VIEWER, undefined, { ...RAIN, nodes: [{ ...RAIN.nodes[0], parents: [], table }] });
+    fireEvent.click(screen.getByTestId('node-Rain'));
+    const panel = await screen.findByRole('complementary', { name: 'Node Rain' });
+    const layouts = within(within(panel).getByRole('group', { name: messagesFor('en').tableLayout })).getAllByRole('button');
+    for (const button of layouts) {
+      expect(button.matches(':disabled')).toBe(false);
+      fireEvent.click(button);
+      expect(button.getAttribute('aria-pressed')).toBe('true');
+      const cells = [...panel.querySelectorAll('.cpt-scroll input')];
+      expect(cells).toHaveLength(2);
+      expect(cells.every((cell) => cell.matches(':disabled'))).toBe(true);
+    }
+  });
+
+  it('does not lay out a network whose nodes overlap: that would be an edit', async () => {
+    const layouter = vi.fn(async (nodes: { name: string }[]) => new Map(nodes.map((n, i) => [n.name, { x: 100 * i, y: 0 }])));
+    const twins = { ...RAIN, nodes: [RAIN.nodes[0], { ...RAIN.nodes[0], name: 'Snow' }] };
+    // the network comes before `ready` says that it can't be changed
+    const { socket, store } = await open(VIEWER, undefined, twins, layouter);
+    await screen.findByTestId('node-Snow');
+    expect(layouter).not.toHaveBeenCalled();
+    expect(socket().ops()).toEqual([]);
+    expect(store.dropped).toEqual([]);
+    cleanup();
+    await open({ role: 'editor', member: false }, undefined, twins, layouter);
+    await waitFor(() => expect(layouter).toHaveBeenCalledOnce()); // as it does for somebody who may edit it
   });
 
   it('opens a copy with the network\'s name', async () => {

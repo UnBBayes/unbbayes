@@ -113,6 +113,7 @@ function Panel({ store, messages, doc, node, closed, viewOnly, onRenamed, onSoft
         <EvidenceSection finding={doc.evidence[node.name] ?? null} node={node} messages={messages} onSoftEvidence={onSoftEvidence} onConditional={onConditional} onClear={() => send({ action: 'clear_evidence', args: { nodes: [node.name] } })} />
       )}
       {node.type === 'chance' && <ExplanationSection doc={doc} node={node} messages={messages} onApply={send} />}
+      </fieldset>
       {node.type === 'continuous' ? (
         <DistributionSection node={node} messages={messages} />
       ) : (
@@ -123,13 +124,14 @@ function Panel({ store, messages, doc, node, closed, viewOnly, onRenamed, onSoft
         ) : !node.table ? (
           <p role="status">{messages.tableLoading}</p>
         ) : node.type === 'utility' ? (
-          <UtilityTableSection node={node} table={node.table} messages={messages} onApply={(draft) => send(setUtilityOp(node.name, draft))} />
+          <fieldset className="panel-fields" disabled={closed}>
+            <UtilityTableSection node={node} table={node.table} messages={messages} onApply={(draft) => send(setUtilityOp(node.name, draft))} />
+          </fieldset>
         ) : (
-          <TableSection node={node} table={node.table} messages={messages} onApply={(draft) => send(setCptOp(node.name, draft))} />
+          <TableSection node={node} table={node.table} messages={messages} closed={closed} viewOnly={viewOnly} onApply={(draft) => send(setCptOp(node.name, draft))} />
         )}
       </section>
       )}
-      </fieldset>
     </aside>
   );
 }
@@ -492,7 +494,7 @@ function StatesSection({ doc, node, messages, onApply, closed }: { doc: NetworkD
 const features = tableFeatures({});
 const column = createColumnHelper<typeof features, DraftRow>();
 
-function TableSection({ node, table, messages, onApply }: { node: NetworkNode; table: NodeTable; messages: Messages; onApply: (draft: DraftRow[]) => void }) {
+function TableSection({ node, table, messages, closed, viewOnly, onApply }: { node: NetworkNode; table: NodeTable; messages: Messages; closed: boolean; viewOnly: boolean; onApply: (draft: DraftRow[]) => void }) {
   const [draft, setDraft] = useState(() => draftOf(table));
   // a different table from the service (this client's or another's) replaces the draft; keyed
   // by content, so an unrelated op (which hands out new objects) keeps what is being typed
@@ -552,6 +554,8 @@ function TableSection({ node, table, messages, onApply }: { node: NetworkNode; t
   return (
     <>
       {table.defaultTable && <p className="panel-note">{messages.tableDefault}</p>}
+      {/* how this browser shows the table, not an edit: also for somebody who may only view the network (#1349) */}
+      <fieldset className="panel-fields" disabled={closed && !viewOnly}>
       <div className="panel-row table-tools">
         <div className="segmented" role="group" aria-label={messages.tableLayout}>
           <button type="button" aria-pressed={layout === 'desktop'} onClick={() => choose('desktop')}>
@@ -562,6 +566,8 @@ function TableSection({ node, table, messages, onApply }: { node: NetworkNode; t
           </button>
         </div>
       </div>
+      </fieldset>
+      <fieldset className="panel-fields" disabled={closed}>
       <div className="panel-row table-tools" role="group" aria-label={messages.tableFunctions}>
         <button type="button" title={messages.uniformHint} onClick={() => setDraft(uniformTable)}>
           {messages.uniform}
@@ -612,6 +618,7 @@ function TableSection({ node, table, messages, onApply }: { node: NetworkNode; t
         </button>
       </div>
       {!allOk && <p className="panel-problem">{layout === 'desktop' ? messages.columnsMustSumToOne : messages.rowsMustSumToOne}</p>}
+      </fieldset>
     </>
   );
 }
