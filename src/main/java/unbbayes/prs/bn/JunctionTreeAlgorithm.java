@@ -3568,8 +3568,13 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 		virtualNode.addFinding(0);
 
 		// create clique and separator for the virtual node
-		Collection<IRandomVariable> sepAndCliqueSet = createCliqueAndSeparatorForVirtualNode(
-				virtualNode, parentNodes, net);
+		Collection<IRandomVariable> sepAndCliqueSet;
+		try {
+			sepAndCliqueSet = createCliqueAndSeparatorForVirtualNode(virtualNode, parentNodes, net);
+		} catch (RuntimeException e) {
+			net.removeNode(virtualNode, false); // a node without a clique would make every later propagation fail (#3686)
+			throw e;
+		}
 
 		// register new virtual node (so that it can be removed later)
 		this.getVirtualNodesToCliquesAndSeparatorsMap().put(virtualNode,

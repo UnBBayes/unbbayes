@@ -3,6 +3,7 @@ package unbbayes.prs.bn;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -18,6 +19,7 @@ import org.junit.Test;
 
 import unbbayes.prs.Edge;
 import unbbayes.prs.INode;
+import unbbayes.prs.Node;
 
 /**
  * Evidence of one node can be replaced or taken back, and the likelihood evidence of the other nodes still counts (#3686).
@@ -230,6 +232,60 @@ public class ReplacedLikelihoodEvidenceTest {
 		assertEquals("A is where it was put", 0.8, example.nodes.get(0).getMarginalAt(0), 1e-4);
 		example.takeBack(0);
 		example.assertRight("only B");
+	}
+
+	/**
+	 * Evidence on A given B, when only a temporary clique holds both. The approximate tree of the incremental junction tree
+	 * plug-in makes such cliques. A message says that there is no clique, and nothing of the attempt stays behind.
+	 */
+	@Test
+	public void aTemporaryCliqueIsNoSubstituteForOneOfTheNetwork() throws Exception {
+		Case apart = new Case(new int[] { 2, 2 }, new int[][] { {}, {} }, new float[][] { { 0.6f, 0.4f }, { 0.3f, 0.7f } });
+		apart.propagate();
+		ProbabilisticNode temporary = new ProbabilisticNode();
+		temporary.setName("temporary");
+		temporary.appendState("yes");
+		Clique clique = new Clique();
+		clique.getNodesList().addAll(Arrays.<Node>asList(temporary, apart.nodes.get(0), apart.nodes.get(1)));
+		for (Node node : clique.getNodesList()) {
+			clique.getProbabilityFunction().addVariable(node);
+		}
+		clique.setInternalIdentificator(100);
+		JunctionTree tree = (JunctionTree) apart.net.getJunctionTree();
+		Clique own = tree.getCliques().get(0);
+		Separator separator = new Separator(own, clique);
+		separator.setNodes(new ArrayList<Node>(own.getNodesList()));
+		tree.getCliques().add(clique);
+		tree.addSeparator(separator);
+		separator.setInternalIdentificator(-100);
+		apart.algorithm.getVirtualNodesToCliquesAndSeparatorsMap().put(temporary, Arrays.<IRandomVariable>asList(clique, separator));
+		List<INode> both = Arrays.<INode>asList(apart.nodes.get(0), apart.nodes.get(1));
+		assertEquals("the temporary clique holds both", 1, tree.getCliquesContainingAllNodes(both, 9).size());
+
+		apart.nodes.get(0).addLikeliHood(new float[] { 0.2f, 0.3f, 0.9f, 0.1f }, Collections.<INode>singletonList(apart.nodes.get(1)));
+		try {
+			apart.algorithm.addVirtualNode(apart.net, both);
+			fail("the evidence would be lost together with the temporary clique");
+		} catch (IllegalArgumentException e) {
+			assertTrue(e.getMessage(), e.getMessage().contains("N0") && e.getMessage().contains("N1"));
+		}
+		assertEquals("no node is left behind", 2, apart.net.getNodes().size());
+	}
+
+	/** The same message for two nodes that no clique holds, and the network can still be used after it. */
+	@Test
+	public void theNetworkWorksAfterEvidenceThatHasNoClique() throws Exception {
+		Case apart = new Case(new int[] { 2, 2 }, new int[][] { {}, {} }, new float[][] { { 0.6f, 0.4f }, { 0.3f, 0.7f } });
+		apart.likelihood(0, 1, 0.2f, 0.3f, 0.9f, 0.1f);
+		try {
+			apart.propagate();
+			fail("no clique holds both nodes");
+		} catch (RuntimeException e) {
+			assertTrue(e.getMessage(), e.getMessage().contains("N0") && e.getMessage().contains("N1"));
+		}
+		apart.takeBack(0);
+		apart.likelihood(1, -1, 0.5f, 0.1f);
+		apart.assertRight("other evidence");
 	}
 
 	/** Also networks in several parts, zeros in the tables, and evidence that is refused on the way. */
