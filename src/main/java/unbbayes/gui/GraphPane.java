@@ -1462,6 +1462,11 @@ public class GraphPane extends UCanvas {
 		if (line != null) {
 			Edge e = new Edge(line.getSource().getNode(), line.getTarget()
 					.getNode());
+			if (refusesDrawnArc(e)) {
+				delShape(line);
+				repaint();
+				return null;
+			}
 			if (e != null) {
 				// the child's table before the arc grows it, so undo can put it back exactly
 				NodeGroupSnapshot.TableState childBefore = NodeGroupSnapshot
@@ -2132,6 +2137,40 @@ public class GraphPane extends UCanvas {
 		}
 	}
 
+	/**
+	 * True if this canvas says no to an arc that would make a cycle, or be the second one between two nodes (issue #3483). A
+	 * canvas of its own class, such as those for MEBN fragments and OOBN classes, has its own rules and may override this.
+	 */
+	protected boolean isDrawnArcChecked() {
+		return getClass() == GraphPane.class;
+	}
+
+	/** Checks an arc the user has just drawn; if it can't stay, the user reads why. */
+	private boolean refusesDrawnArc(Edge drawn) {
+		Graph graph = controller == null ? null : controller.getGraph();
+		if (!isDrawnArcChecked() || !(graph instanceof Network)) {
+			return false;
+		}
+		Node parent = drawn.getOriginNode();
+		Node child = drawn.getDestinationNode();
+		if (parent == child) {
+			return true; // released on the node where it began: the user changed their mind, or only clicked
+		}
+		ArcTurnEdit.Refusal refusal = ArcTurnEdit.refusalOfNew((Network) graph, parent, child);
+		if (refusal == null) {
+			return false;
+		}
+		tellArcRefused(refusal == ArcTurnEdit.Refusal.CYCLE ? "drawArcCycle" : "drawArcExists", drawn);
+		return true;
+	}
+
+	private void tellArcRefused(String messageKey, Edge edge) {
+		if (arcRefusalHandler != null) {
+			arcRefusalHandler.accept(java.text.MessageFormat.format(resource.getString(messageKey),
+					edge.getOriginNode().getName(), edge.getDestinationNode().getName()));
+		}
+	}
+
 	/** An arc is turned only where the network can be edited, as with every other change of its structure. */
 	@Override
 	public boolean isArcTurnEnabled() {
@@ -2163,10 +2202,7 @@ public class GraphPane extends UCanvas {
 			}
 		}
 		if (refusal != null) {
-			if (arcRefusalHandler != null) {
-				arcRefusalHandler.accept(java.text.MessageFormat.format(resource.getString(messageKey(refusal)),
-						edge.getOriginNode().getName(), edge.getDestinationNode().getName()));
-			}
+			tellArcRefused(messageKey(refusal), edge);
 			return;
 		}
 		undoManager.addEdit(edit);
@@ -2184,7 +2220,7 @@ public class GraphPane extends UCanvas {
 		}
 	}
 
-	/** Shows why an arc wasn't turned, by default in a dialog. */
+	/** Shows why an arc wasn't turned or added, by default in a dialog. */
 	private java.util.function.Consumer<String> arcRefusalHandler = new java.util.function.Consumer<String>() {
 		public void accept(final String message) {
 			if (GraphicsEnvironment.isHeadless()) {
@@ -2193,14 +2229,14 @@ public class GraphPane extends UCanvas {
 			// later, so the menu of the arc closes before the dialog appears
 			SwingUtilities.invokeLater(new Runnable() {
 				public void run() {
-					JOptionPane.showMessageDialog(GraphPane.this, message, resource.getString("invertArcEdit"),
+					JOptionPane.showMessageDialog(GraphPane.this, message, resource.getString("arcRefusedTitle"),
 							JOptionPane.INFORMATION_MESSAGE);
 				}
 			});
 		}
 	};
 
-	/** Replaces what happens when {@link #turnArc} refuses; null ignores it. */
+	/** Replaces what happens when {@link #turnArc} or a drawn arc is refused; null ignores it. */
 	public void setArcRefusalHandler(java.util.function.Consumer<String> handler) {
 		this.arcRefusalHandler = handler;
 	}

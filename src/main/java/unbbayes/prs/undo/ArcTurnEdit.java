@@ -113,6 +113,25 @@ public final class ArcTurnEdit extends AbstractUndoableEdit {
 		return reachesAnotherWay(parent, child) ? Refusal.CYCLE : null;
 	}
 
+	/**
+	 * The same check for an arc that isn't in the network yet. It looks only at what this arc adds: a network that has a cycle
+	 * elsewhere can still be edited, and so repaired.
+	 *
+	 * @return {@link Refusal#ARC_EXISTS} if there is an arc between the two nodes, whichever way; {@link Refusal#CYCLE} if the
+	 *         child leads to the parent, or is the parent; null if the arc can be added
+	 */
+	public static Refusal refusalOfNew(Network network, Node parent, Node child) {
+		for (Edge other : network.getEdges()) {
+			Node from = other.getOriginNode();
+			Node to = other.getDestinationNode();
+			if (from == parent && to == child || from == child && to == parent) {
+				return Refusal.ARC_EXISTS;
+			}
+		}
+		// there is no arc between them, so any way from the child to the parent goes through other nodes
+		return parent == child || reachesAnotherWay(child, parent) ? Refusal.CYCLE : null;
+	}
+
 	/** The rules the networks check when they are compiled, and those of {@link ContinuousNode#addParent(Node)}. */
 	private static boolean mayBeParent(Node parent, Node child) {
 		if (parent.getType() == Node.UTILITY_NODE_TYPE) {

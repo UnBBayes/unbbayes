@@ -110,7 +110,8 @@ bar** and **Properties...**.
 ### Arcs
 
 Click **Insert edge**, then drag from the parent node to the child node. The child's table gets a column
-for each state of the new parent. To remove an arc, select it and press **Delete**. Right-click an arc for its line
+for each state of the new parent. UnBBayes doesn't add an arc that would make a cycle, or a second arc between the same two
+nodes, and says why. To remove an arc, select it and press **Delete**. Right-click an arc for its line
 style and for **Invert Edge**, which makes the child the parent. **Undo** turns the arc back with the numbers of both
 tables. UnBBayes doesn't invert an arc if that would make a cycle, or if the child can't be a parent: a utility node has no
 children. While the network is compiled, the command is off.

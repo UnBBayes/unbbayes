@@ -473,6 +473,79 @@ public class EditNetworkIntegrityTest {
 		assertSameNetwork("compiled", before, snapshot(net));
 	}
 
+	/** An arc that makes a cycle, a second arc and a click without dragging add nothing: no arc, no line and no undo step. */
+	@Test
+	public void aDrawnArcThatCannotStayIsRefusedAndSaysWhy() throws Throwable {
+		Snapshot before = snapshot(net);
+		int lines = lines();
+		List<String> messages = new ArrayList<String>();
+		window.getGraphPane().setArcRefusalHandler(messages::add);
+		draw("Dyspnoea", "Smoker");
+		draw("Smoker", "LungCancer");
+		draw("LungCancer", "Smoker");
+		draw("Smoker", "Smoker");
+		assertSameNetwork("refused", before, snapshot(net));
+		assertEquals(lines, lines());
+		assertTrue("no step", !window.getGraphPane().canUndo());
+		assertEquals(Arrays.asList("An arc from Dyspnoea to Smoker would make a cycle: Smoker already leads to Dyspnoea.",
+				"There is already an arc between Smoker and LungCancer.", "There is already an arc between LungCancer and Smoker."),
+				messages);
+
+		draw("Smoker", "Dyspnoea");
+		assertEquals("no cycle, so it is drawn", before.edges + 1, net.getEdges().size());
+		assertEquals(lines + 1, lines());
+		assertEquals(3, messages.size());
+	}
+
+	/** A file can have a cycle already. The user can still draw, invert and delete arcs in it. */
+	@Test
+	public void aNetworkThatHasACycleCanBeRepaired() throws Throwable {
+		Edge back = new Edge(net.getNode("Dyspnoea"), net.getNode("Smoker"));
+		net.addEdge(back);
+		window.getGraphPane().update();
+		assertTrue(net.hasCycle());
+		draw("Asia", "Xray");
+		assertEquals(10, net.getEdges().size());
+		window.getGraphPane().turnArc(back);
+		assertTrue("inverted", !net.hasCycle());
+		window.getGraphPane().undo();
+		assertTrue(net.hasCycle());
+		assertTrue("Compile still reports it", !compiles());
+		net.removeEdge(back);
+		assertTrue("deleted", !net.hasCycle());
+	}
+
+	private boolean compiles() {
+		try {
+			new unbbayes.prs.bn.JunctionTreeAlgorithm(net).run();
+			return true;
+		} catch (Exception e) {
+			return false;
+		}
+	}
+
+	private int lines() {
+		int count = 0;
+		for (java.awt.Component component : window.getGraphPane().getComponents()) {
+			count += component instanceof unbbayes.draw.UShapeLine ? 1 : 0;
+		}
+		return count;
+	}
+
+	/** Releases the mouse over {@code to} with the arc tool, after pressing it on {@code from}. */
+	private void draw(String from, String to) {
+		GraphPane pane = window.getGraphPane();
+		pane.setShapeStateAll(UShape.STATE_NONE, null);
+		select(from);
+		UShape target = pane.getNodeUShape(node(to));
+		pane.setState(unbbayes.draw.UCanvas.STATE_CONNECT_COMP);
+		try {
+			pane.onDrawConnectLineReleased(null, target.getX() + target.getWidth() / 2, target.getY() + target.getHeight() / 2);
+		} finally {
+			pane.setState(unbbayes.draw.UCanvas.STATE_NONE);
+		}
+	}
+
 	private Edge arc(String from, String to) {
 		for (Edge edge : net.getEdges()) {
 			if (edge.getOriginNode().getName().equals(from) && edge.getDestinationNode().getName().equals(to)) {
