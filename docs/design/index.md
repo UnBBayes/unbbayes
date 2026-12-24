@@ -12,6 +12,7 @@ any large piece of work, so contributors can challenge the design before code ex
 | [REST API v1](rest-v1.md) | The web server's REST API as a public, versioned contract (ADR) | Approved | #1315 |
 | [Web login](web-login.md) | Google and GitHub sign-in, guests with limits, sharing and API tokens (ADR) | In review | #1346 |
 | [Web sign-in screens](web-sign-in-ux.md) | UX spec: sign-in dialog, guest banner and limits, keeping networks, account, sharing, tokens, where the privacy notice sits | In review | #1347 |
+| [The gallery and its models](web-gallery.md) | UX spec: a page with a fixed address for each model, a copy for each learner, credit that stays with the copy, the Gallery tab; light and dark, EN and PT | In review | #1339 |
 | [Web editor look and gaps](web-editor-ux.md) | A modern web editor in the desktop's palette, and its feature gap with desktop | Approved | #895 |
 | [MCP server](mcp-server.md) | Why the MCP server is useful, when calling it beats the model computing, an evaluation, and the design ([prior work](mcp-server-prior-work.md), [scenario research](mcp-server-scenarios-research.md)) | Approved | #730 |
 | [MCP learning tools](mcp-learning.md) | How learning reaches the MCP tools: layering, packaging, time limits, data access | Approved | #1007 |

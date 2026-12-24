@@ -187,6 +187,20 @@ contract (§1):
   - **A cut plug-ins branch counts as cut** (#3079). `release/plugins-4.50.0-p3` ships many modules, and its name has none of
     their versions. So both checks read its `pom.xml` files: from the cut on, a module with a final version there
     (no `-SNAPSHOT`) has its `RELEASE.txt` section of that version frozen, and main may take the module's next version.
+  - **A release is checked with main's scripts** (the Uber TL's ruling, 2026-12-24, #3279). A release branch keeps the
+    scripts it was cut with, and those don't know the releases made since. So on release branches and tags, and in pull
+    requests into a release branch, `tools/release/release_checks.py` fetches main's newest commit and runs that commit's
+    checks on the branch's files. The log starts with `Release checks from main at <commit>`. If main can't be fetched, the
+    check fails. The scripts' own unit tests stay the branch's.
+    - **On a product's branch or tag, `--check-shipped-notes` asks only for that product's own modules**, as the version
+      steps do. A plug-ins release asks for every plug-in. Main and a core release ask for every module.
+    - **If a change on main turns a release branch red by mistake**, fix main and run the failed job again: it fetches main
+      again. If that can't wait, the captain pins the branch: `tools/release/checks-commit.txt`, with a commit of main on
+      the first line and the reason on the second. The job's summary shows the pin, and the captain names it when asking
+      for the technical go. Delete the file before the branch is merged into main: the checks refuse it there.
+    - **A tag can't get a pin**, because a new commit would end the technical go. Fix main first, then run the tag's failed
+      job again.
+    - Branches cut before this rule keep their own scripts.
 - **The JPF descriptor follows.** The core's plug-in descriptor (`unbbayes.util.extension.core`) takes
   the Maven version from that release on. Today it's set by hand, and plug-ins import versions from
   4.11.4 to 4.22.19.

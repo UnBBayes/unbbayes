@@ -337,13 +337,12 @@ loads the same scene file and checks both numbers, and compares them with a hand
 
 ## Known issues
 
+- **Save a copy before you change conditions.** A model in a PR-OWL 2 format can lose parts of a context node's condition when you
+  save it: an entity, `= true`, or the variables of ∀ and ∃. With ∃ the save works, and the file can't be opened again
+  ([#3564](https://github.com/UnBBayes/unbbayes/issues/3564)). MEBN 1.24.0 fixes this only for `.ubf` files in PR-OWL 1.
 - [#602](https://github.com/UnBBayes/unbbayes/issues/602): in the Portuguese interface, the PR-OWL 2 reader,
   knowledge base and tabs keep their English names; in the dark theme, the reasoner's parameters in MEBN
   Options are on a white panel.
-- [#573](https://github.com/UnBBayes/unbbayes/issues/573): in the dark theme, some MEBN text is hard to read
-  (the Description box, the argument labels of the Query dialog).
-- [#557](https://github.com/UnBBayes/unbbayes/issues/557): the SSBN algorithm prints a long trace on standard
-  output (in the terminal you started UnBBayes from).
 - The MEBN buttons have icons and no text; hover over a button to see its name.
 
 ## Next steps
