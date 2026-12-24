@@ -82,15 +82,7 @@ final class QueryScenarios extends AbstractAction {
 					public JSONObject call() throws ActionException {
 						JSONArray posteriors = new JSONArray();
 						for (TreeVariable node : targets) {
-							JSONArray values = new JSONArray();
-							for (int s = 0; s < node.getStatesSize(); s++) {
-								float value = node.getMarginalAt(s);
-								if (Float.isNaN(value)) {
-									throw NetworkSession.impossible(null);
-								}
-								values.put(NetworkSession.decimal(value));
-							}
-							posteriors.put(new JSONObject().put("node", node.getName()).put("probabilities", values));
+							posteriors.put(InferenceActions.posterior(session, node));
 						}
 						String tinyNote = session.tinyEvidenceNote();
 						if (tinyNote != null) {

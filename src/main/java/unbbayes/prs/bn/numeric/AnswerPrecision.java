@@ -112,7 +112,11 @@ public final class AnswerPrecision {
 
 	/** For the expected utilities of a network with decisions, and so for its best choices. */
 	public static AnswerPrecision ofUtilities(Network network, Map<ProbabilisticNode, NumericFinding> findings) {
-		Known known = new Known(findings, null, Collections.<Node>emptySet());
+		return ofUtilities(network, new Known(findings, null, Collections.<Node>emptySet()));
+	}
+
+	/** For the expected utilities, with findings that may be in a copy of the network. */
+	static AnswerPrecision ofUtilities(Network network, Known known) {
 		return check(network, allAbove(network, Collections.<Node>emptySet(), known), known);
 	}
 

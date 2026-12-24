@@ -17,6 +17,7 @@ import unbbayes.prs.INode;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.TreeVariable;
+import unbbayes.prs.bn.numeric.AnswerPrecision;
 import unbbayes.util.dseparation.impl.MSeparationUtility;
 
 /**
@@ -85,23 +86,28 @@ final class EvidenceImpact extends AbstractAction {
 					"Pick a target without evidence, or leave its finding out with 'evidence'.");
 		}
 		final boolean compiledNow = !session.isCompiled();
+		final AnswerPrecision[] precision = new AnswerPrecision[1]; // only in a network with a number (#2803)
 		NetworkSession.Work<Double> read = new NetworkSession.Work<Double>() {
 			public Double call() throws ActionException {
-				float value = target.getMarginalAt(state);
-				if (Float.isNaN(value)) {
-					throw NetworkSession.impossible(null);
+				if (session.numericAnswer() != null) {
+					AnswerPrecision now = session.numericAnswer().precision(target);
+					// the first reason stays until the next impact: a difference is exact if both of its numbers are
+					precision[0] = precision[0] == null || precision[0].isExact() ? now : precision[0];
 				}
-				return NetworkSession.decimal(value);
+				return session.beliefs(target)[state];
 			}
 		};
 		double with = session.withFindings(all, read);
+		final AnswerPrecision withPrecision = precision[0];
 		double prior = session.withFindings(Collections.<String, Finding>emptyMap(), read);
+		final AnswerPrecision both = precision[0];
 
 		List<JSONObject> impacts = new ArrayList<JSONObject>();
 		for (Map.Entry<String, Finding> finding : all.entrySet()) {
 			Map<String, Finding> others = new LinkedHashMap<String, Finding>(all);
 			others.remove(finding.getKey());
 			// leaving out a finding of possible evidence leaves possible evidence
+			precision[0] = withPrecision;
 			double without = session.withFindings(others, read);
 			double difference = NetworkSession.round(with - without);
 			Node node = session.node(finding.getKey());
@@ -137,6 +143,9 @@ final class EvidenceImpact extends AbstractAction {
 					&& !node.getDescription().equals(node.getName())) {
 				impact.put("label", node.getDescription());
 			}
+			if (precision[0] != null) {
+				InferenceActions.putPrecision(impact, precision[0]);
+			}
 			impacts.add(impact);
 		}
 		// biggest mover first; ties keep the order the findings were entered
@@ -163,6 +172,9 @@ final class EvidenceImpact extends AbstractAction {
 				.put("biggest", biggest == null ? JSONObject.NULL : (Object) biggest.getString("node"))
 				.put("pathNodes", new JSONArray(pathNodes)).put("algorithm", InferenceActions.ALGORITHM)
 				.put("compiledNow", compiledNow);
+		if (both != null) {
+			InferenceActions.putPrecision(data, both);
+		}
 		return ok(summary(target.getName() + " = " + target.getStateAt(state), all, with, prior, biggest), data, false);
 	}
 
@@ -202,9 +214,11 @@ final class EvidenceImpact extends AbstractAction {
 	/**
 	 * True if a finding fixes its node's state, so the node blocks a chain through it: a state, or
 	 * "not" one of two states. A likelihood, or "not" one of three or more states, does not.
+	 * For a number, its value does, but not a range or a bin: a child may use the value, which can still be any in there.
 	 */
 	static boolean blocks(Node node, Finding finding) {
-		return finding.getKind() == Finding.Kind.STATE
+		return finding.getKind() == Finding.Kind.VALUE
+				|| finding.getKind() == Finding.Kind.STATE && !NumericNodes.isWideBin(node, finding.getState())
 				|| (finding.getKind() == Finding.Kind.NOT_STATE && node.getStatesSize() == 2);
 	}
 

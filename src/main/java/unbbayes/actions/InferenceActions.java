@@ -1,5 +1,7 @@
 package unbbayes.actions;
 
+import java.math.BigDecimal;
+import java.math.MathContext;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
@@ -11,7 +13,11 @@ import org.json.JSONObject;
 
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.ProbabilisticNetwork;
+import unbbayes.prs.bn.ProbabilisticNode;
 import unbbayes.prs.bn.TreeVariable;
+import unbbayes.prs.bn.numeric.AnswerPrecision;
+import unbbayes.prs.bn.numeric.NumericEvidence;
+import unbbayes.prs.bn.numeric.NumericSummary;
 
 /**
  * Inference actions (issue #486): {@code compile}, {@code set_evidence},
@@ -87,6 +93,56 @@ public final class InferenceActions {
 		return ret;
 	}
 
+	/**
+	 * What is believed about a node while an answer is read: its probabilities. In a network with a number (#2803) also whether they
+	 * are exact, and for a number its average and <i>9 of 10</i>, whose ends have a label each.
+	 */
+	static JSONObject posterior(NetworkSession session, TreeVariable node) throws ActionException {
+		JSONObject ret = new JSONObject().put("node", node.getName()).put("probabilities", new JSONArray(session.beliefs(node)));
+		NumericEvidence answer = session.numericAnswer();
+		if (answer == null) {
+			return ret;
+		}
+		putPrecision(ret, answer.precision(node));
+		if (!NumericNodes.isNumber(node)) {
+			return ret;
+		}
+		NumericSummary summary = answer.summary((ProbabilisticNode) node);
+		if (summary.isKnownInside()) {
+			double average = summary.average();
+			if (!Double.isNaN(average) && !Double.isInfinite(average)) {
+				ret.put("average", significant(average));
+			}
+			JSONArray ends = new JSONArray();
+			for (NumericSummary.End end : summary.between(0.9)) {
+				ends.put(new JSONObject().put("value", significant(end.getValue())).put("precision", label(end.isExact())));
+			}
+			ret.put("nineOfTen", ends);
+		}
+		double[] wide = summary.getWideStep();
+		if (wide != null) {
+			ret.put("wideBin", new JSONArray().put(Finding.end(wide[0])).put(Finding.end(wide[1])));
+		}
+		return ret;
+	}
+
+	/** Adds "precision", and for an approximate answer "approximateBecause". */
+	static void putPrecision(JSONObject to, AnswerPrecision precision) {
+		to.put("precision", label(precision.isExact()));
+		if (!precision.isExact()) {
+			to.put("approximateBecause", precision.getChild().getName() + " uses the value of " + precision.getParent().getName());
+		}
+	}
+
+	private static String label(boolean isExact) {
+		return isExact ? "exact" : "approximate";
+	}
+
+	/** The tables are floats, so a number that is calculated from them has about 7 digits. */
+	private static double significant(double value) {
+		return new BigDecimal(value).round(new MathContext(7)).doubleValue();
+	}
+
 	/** {@code compile}. */
 	static final class Compile extends AbstractAction {
 		Compile() {
@@ -144,8 +200,8 @@ public final class InferenceActions {
 			final Map<String, Finding> findings = parseEvidence(session, json);
 			// propagate once with the new findings, so impossible evidence is refused here
 			final String[] tinyNote = new String[1];
-			Double pEvidence = session.withEvidence(findings, new NetworkSession.Work<Double>() {
-				public Double call() {
+			Object pEvidence = session.withEvidence(findings, new NetworkSession.Work<Object>() {
+				public Object call() {
 					tinyNote[0] = session.tinyEvidenceNote();
 					return session.probabilityOfEvidence();
 				}
@@ -245,16 +301,7 @@ public final class InferenceActions {
 				public JSONObject call() throws ActionException {
 					JSONArray posteriors = new JSONArray();
 					for (TreeVariable node : targets) {
-						JSONArray values = new JSONArray();
-						for (int i = 0; i < node.getStatesSize(); i++) {
-							float value = node.getMarginalAt(i);
-							if (Float.isNaN(value)) {
-								throw NetworkSession.impossible(null);
-							}
-							values.put(NetworkSession.decimal(value));
-						}
-						posteriors.put(new JSONObject().put("node", node.getName())
-								.put("states", new JSONArray(NetworkSession.states(node))).put("probabilities", values));
+						posteriors.put(posterior(session, node).put("states", new JSONArray(NetworkSession.states(node))));
 					}
 					// in an influence diagram this is P(evidence) with the decisions that have a finding
 					// fixed and the others weighted uniformly, like the chance marginals (#935, #936)
@@ -282,6 +329,11 @@ public final class InferenceActions {
 							+ "the model's yet."), data, false);
 		}
 
+		private static String end(JSONArray ends, int i) {
+			JSONObject end = ends.getJSONObject(i);
+			return end.getDouble("value") + ("exact".equals(end.getString("precision")) ? "" : " (approximate)");
+		}
+
 		/** "P(Flu = yes | Test = positive) = 0.161; ..." for up to three targets. */
 		private static String summary(JSONObject data, Map<String, Finding> used) {
 			JSONArray posteriors = data.getJSONArray("posteriors");
@@ -292,6 +344,13 @@ public final class InferenceActions {
 				if (ret.length() > 0) {
 					ret.append("; ");
 				}
+				String approximate = "approximate".equals(posterior.optString("precision")) ? " (approximate)" : "";
+				if (posterior.has("average")) {
+					JSONArray ends = posterior.getJSONArray("nineOfTen"); // a number's bins would fill the summary
+					ret.append(posterior.getString("node")).append(given).append(": average ").append(posterior.getDouble("average"))
+							.append(approximate).append(", 9 of 10 from ").append(end(ends, 0)).append(" to ").append(end(ends, 1));
+					continue;
+				}
 				ret.append("P(").append(posterior.getString("node")).append(given).append(") = ");
 				JSONArray states = posterior.getJSONArray("states");
 				JSONArray values = posterior.getJSONArray("probabilities");
@@ -299,6 +358,7 @@ public final class InferenceActions {
 					ret.append(s == 0 ? "" : ", ").append(states.getString(s)).append(' ')
 							.append(NetworkSession.round(values.getDouble(s)));
 				}
+				ret.append(approximate);
 			}
 			if (posteriors.length() > 3) {
 				ret.append("; and ").append(posteriors.length() - 3).append(" more nodes");
