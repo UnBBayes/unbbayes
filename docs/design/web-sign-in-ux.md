@@ -150,6 +150,11 @@ editor where the protocol allows; otherwise the op is rejected and undone.
 - **Result:**
   - a toast, `Kept 2 networks. They're in My networks.`;
   - on a partial failure: `Kept 1 of 2. "Sprinkler" couldn't be moved: {reason}. Try again`.
+- **As built** (#1348): after a partial failure the dialog stays open with only the networks that didn't move. "Fewer than
+  2 nodes" is taken from the number of edits. Someone who signed in from inside a guest network's editor and chose
+  `Not now` reads there "This network is from before you signed in. Keep it to open it with your account." instead of §12's
+  "You no longer have access to this network."; once kept, it opens. Of the networks from before accounts, those this
+  browser still lists are offered (its last 30); for older ones there is the banner (§7).
 
 ## 6. The account menu and the home page
 

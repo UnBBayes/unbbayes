@@ -68,6 +68,39 @@ test('a guest keeps a network, meets the limits, and deletes one to make room', 
   await expect(banner).toContainText('2 of 3 networks used.');
 });
 
+test('a guest signs in from the editor and keeps the network', async ({ page }) => {
+  await page.goto('/');
+  await page.locator('input[type=file]').setInputFiles(file(2));
+  await expect(nodes(page)).toHaveCount(2);
+  const network = page.url();
+  await page.goto('/');
+  await page.getByRole('button', { name: 'New network' }).click(); // unnamed and empty
+  await expect(page).toHaveURL(/\?network=/);
+  await page.goto(network);
+  await page.getByRole('complementary', { name: 'Guest' }).getByRole('button', { name: 'Sign in to keep them' }).click();
+  await page.getByRole('button', { name: 'Continue with Test University' }).click();
+  await page.getByRole('link', { name: 'Continue as Ana Souza' }).click();
+
+  const dialog = page.getByRole('dialog', { name: 'Keep the networks you made here?' });
+  await expect(dialog.getByRole('checkbox')).toHaveCount(2);
+  await expect(dialog.getByRole('checkbox', { checked: true })).toHaveCount(1);
+  await shot(page, '27-keep');
+  await dialog.getByRole('button', { name: 'Not now' }).click();
+  await expect(page.getByText('This network is from before you signed in.')).toBeVisible();
+  await shot(page, '28-keep-strip');
+  await page.getByRole('button', { name: 'Keep…' }).click();
+  await dialog.getByRole('button', { name: 'Keep 1 network' }).click();
+  await expect(nodes(page)).toHaveCount(2); // it opens, without another click
+  expect(page.url()).toBe(network);
+  await add(page, 5, 5);
+  await expect(nodes(page)).toHaveCount(3);
+
+  await page.goto('/');
+  await expect(page.getByText('1 network from before you signed in.')).toBeVisible();
+  await expect(page.locator(`a[href="${new URL(network).search}"]`)).toContainText('2 edits');
+  await shot(page, '29-kept-home');
+});
+
 test('a guest in Portuguese, in the dark and on a phone', async ({ browser }) => {
   const context = await browser.newContext({ colorScheme: 'dark', locale: 'pt-BR' });
   const page = await context.newPage();

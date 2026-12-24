@@ -22,6 +22,7 @@ import {
 } from '../api';
 import { useAccount } from '../account/AccountProvider';
 import { GuestBanner } from '../account/GuestBanner';
+import { KeepStrip } from '../account/KeepDialog';
 import { fileSize } from '../account/messages';
 import type { Messages } from '../i18n';
 import { VersionLabel } from '../shell/Versions';
@@ -161,6 +162,7 @@ export function Home({ messages, fetcher, open }: HomeProps) {
       <TopBar messages={messages} title={messages.title} />
       <main className="home">
         <GuestBanner messages={messages} count />
+        <KeepStrip messages={messages} />
         <div className="home-hero">
           <BrandMark className="home-logo" size={112} label="UnBBayes" />
           <div>
@@ -319,7 +321,7 @@ function withMine(listed: ListedNetwork[]): ListedNetwork[] {
 
 /** The networks on the server, the latest change first, each a link to its editor. */
 function Networks({ messages, fetcher }: { messages: Messages; fetcher: typeof fetch }) {
-  const { state, account, refused, refresh } = useAccount();
+  const { state, account, refused, refresh, keptTimes } = useAccount();
   const signInOn = state === 'on';
   const [listing, setListing] = useState<Listing>({ kind: 'loading' });
   /** The row whose Delete waits for confirmation, and a failed delete's row. */
@@ -391,7 +393,7 @@ function Networks({ messages, fetcher }: { messages: Messages; fetcher: typeof f
     return () => {
       current = false;
     };
-  }, [fetcher]);
+  }, [fetcher, keptTimes]);
 
   return (
     <section aria-labelledby="home-networks">

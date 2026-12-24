@@ -6,6 +6,8 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import { ServiceError, fetchInfo } from '../api';
 import type { Messages } from '../i18n';
 import { AccountError, fetchAccount, type Account, type GuestLimit, type Outcome } from './account';
+import { fetchClaimable, type Claimable } from './claim';
+import { KeepDialog } from './KeepDialog';
 import { SignInDialog, type DialogReason } from './SignInDialog';
 import './account.css';
 
@@ -33,6 +35,12 @@ export interface AccountContextValue {
   metLimit: (limit: GuestLimit | null | undefined) => boolean;
   /** As metLimit for a refused call, or counts down the wait after going too fast. False if it is neither. */
   refused: (error: unknown) => boolean;
+  /** What this browser made before the sign-in and the account can still keep (#1348). */
+  claimable: Claimable[];
+  /** Offers to keep them. */
+  openKeep: () => void;
+  /** Goes up each time networks moved to the account, so a list of them can be read again. */
+  keptTimes: number;
 }
 
 const nothing: AccountContextValue = {
@@ -44,6 +52,9 @@ const nothing: AccountContextValue = {
   explain: () => undefined,
   metLimit: () => false,
   refused: () => false,
+  claimable: [],
+  openKeep: () => undefined,
+  keptTimes: 0,
 };
 
 const AccountContext = createContext<AccountContextValue>(nothing);
@@ -60,15 +71,21 @@ export interface AccountProviderProps {
   fetcher?: typeof fetch;
   /** What this page came back with from a provider (readOutcome), read once when the page starts. */
   outcome?: Outcome | null;
+  /** Loads the page again, for the open network that just became the account's; tests replace it. */
+  reload?: () => void;
   children: ReactNode;
 }
 
-export function AccountProvider({ messages, fetcher = fetch, outcome = null, children }: AccountProviderProps) {
+export function AccountProvider({ messages, fetcher = fetch, outcome = null, reload = () => location.reload(), children }: AccountProviderProps) {
   const words = messages.account;
   const [state, setState] = useState<SignInState>('unknown');
   const [account, setAccount] = useState<Account | null>(null);
   const [dialog, setDialog] = useState<DialogReason | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
+  const [claimable, setClaimable] = useState<Claimable[]>([]);
+  /** The networks the dialog that offers to keep them is open for. */
+  const [keeping, setKeeping] = useState<Claimable[] | null>(null);
+  const [keptTimes, setKeptTimes] = useState(0);
 
   const refresh = useCallback(async () => {
     try {
@@ -99,6 +116,18 @@ export function AccountProvider({ messages, fetcher = fetch, outcome = null, chi
         return;
       }
       setState('on');
+      if (now?.signedIn) {
+        // not worth a message if it fails: the next page asks again
+        void fetchClaimable(fetcher).then(
+          (networks) => {
+            if (current) {
+              setClaimable(networks);
+              setKeeping(outcome?.kind === 'done' && networks.length > 0 ? networks : null);
+            }
+          },
+          () => undefined,
+        );
+      }
       if (!outcome) {
         return;
       }
@@ -168,6 +197,10 @@ export function AccountProvider({ messages, fetcher = fetch, outcome = null, chi
       notify: setNotice,
       metLimit,
       refused,
+      // after a sign-out in this page they are a guest's again
+      claimable: account?.signedIn ? claimable : [],
+      openKeep: () => setKeeping(claimable),
+      keptTimes,
       explain: (error) => {
         if (error instanceof AccountError && error.code === 'recent_sign_in_required') {
           setDialog({ kind: 'again' });
@@ -179,14 +212,44 @@ export function AccountProvider({ messages, fetcher = fetch, outcome = null, chi
         }
       },
     }),
-    [state, account, refresh, words, metLimit, refused],
+    [state, account, refresh, words, metLimit, refused, claimable, keptTimes],
   );
+
+  const kept = (ids: string[], all: boolean) => {
+    const left = (networks: Claimable[]) => networks.filter((n) => !ids.includes(n.id));
+    setClaimable(left);
+    setKeeping((shown) => (all || !shown ? null : left(shown)));
+    if (ids.length === 0) {
+      return;
+    }
+    setKeptTimes((n) => n + 1);
+    if (all) {
+      setNotice({ text: words.kept(ids.length) });
+      // the editor was refused it, as the network was a guest's; now it opens
+      if (ids.includes(new URLSearchParams(location.search).get('network') ?? '')) {
+        reload();
+      }
+    }
+  };
 
   return (
     <AccountContext.Provider value={value}>
       {children}
       {state === 'on' && dialog && (
         <SignInDialog messages={messages} account={account} reason={dialog} refresh={refresh} onClose={() => setDialog(null)} />
+      )}
+      {state === 'on' && keeping && account?.signedIn && !dialog && (
+        <KeepDialog
+          messages={messages}
+          networks={keeping}
+          fetcher={fetcher}
+          onKept={kept}
+          onSignedOut={(error) => {
+            setKeeping(null);
+            value.explain(error);
+          }}
+          onClose={() => setKeeping(null)}
+        />
       )}
       {/* the region is there before its text, so a screen reader reads the text when it comes */}
       {state === 'on' && (

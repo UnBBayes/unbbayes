@@ -53,10 +53,17 @@ export class AccountError extends Error {
   }
 }
 
-async function call(fetcher: typeof fetch, method: string, path: string, body?: unknown): Promise<Response> {
+/** Calls the service; anything but a success is an AccountError. */
+export async function call(
+  fetcher: typeof fetch,
+  method: string,
+  path: string,
+  body?: unknown,
+  headers: Record<string, string> = {},
+): Promise<Response> {
   const response = await fetcher(path, {
     method,
-    headers: { Accept: 'application/json', ...(body === undefined ? {} : { 'Content-Type': 'application/json' }) },
+    headers: { ...headers, Accept: 'application/json', ...(body === undefined ? {} : { 'Content-Type': 'application/json' }) },
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   });
   if (!response.ok) {

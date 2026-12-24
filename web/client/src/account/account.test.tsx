@@ -36,6 +36,9 @@ function server(account: Account, answer: (method: string, path: string, body: s
     if (path.startsWith('/api/networks')) {
       return Response.json([]);
     }
+    if (path === '/api/account/claimable') {
+      return Response.json({ guest: [], owned: [] });
+    }
     state.calls.push(`${init?.method} ${path} ${init?.body ?? ''}`.trim());
     return answer(init?.method ?? 'GET', path, init?.body as string | undefined);
   }) as typeof fetch;

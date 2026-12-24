@@ -12,14 +12,27 @@ import { describeEdit } from './messages';
 
 const MY_NETWORKS = `${START_PAGE}#home-networks`;
 
+/** Whether this page's network is one the account can keep from before the sign-in (#1348). */
+function useFromBefore(): boolean {
+  const { claimable } = useAccount();
+  const open = new URLSearchParams(location.search).get('network');
+  return claimable.some((n) => n.id === open);
+}
+
 /** The strip under the top bar: why this network cannot be edited here any more, and the way on. */
 export function EndedStrip({ messages, ended }: { messages: Messages; ended: AccessEnd }) {
-  const { openSignIn } = useAccount();
+  const { openSignIn, openKeep } = useAccount();
   const words = messages.account;
+  const fromBefore = useFromBefore() && ended === 'no-access';
   return (
     <div role="alert" className="guest-banner ended-strip">
       <Icon name="triangle-alert" />
-      <p>{words.ended[ended]}</p>
+      <p>{fromBefore ? words.thisFromBefore : words.ended[ended]}</p>
+      {fromBefore && (
+        <button type="button" className="ub-button" onClick={openKeep}>
+          {words.keep}
+        </button>
+      )}
       {ended !== 'no-access' && (
         <button type="button" className="ub-button" onClick={() => openSignIn()}>
           {words.signIn}
