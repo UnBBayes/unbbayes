@@ -166,7 +166,7 @@ public class Lpd2CompilerTest {
 
 	private double[] fill(SSBNNode child) throws Exception {
 		PotentialTable table = Compiler.getInstance(child.getResident(), child).generateCPT(child);
-		warnings = child.getTableWarnings();
+		warnings = LpdTableWarning.texts(child.getTableWarnings());
 		double[] cells = new double[table.tableSize()];
 		INode node = child.getProbNode();
 		List<String> order = Arrays.asList("Low", "Medium", "High"); // the model sorts the states by name; the tests don't
@@ -354,6 +354,10 @@ public class Lpd2CompilerTest {
 		assertArrayEquals("also without parents", LOW, table("case { all { st : B(st) } -> Low; else -> High }"), 0);
 		holds("any { st } and all { st : B(st) }", x -> yes(x, "B(ST1)"), "B(ST1)");
 		warned();
+		holds("any { st : B(st) } and all { st : B(st) }", x -> false, "A(ST1)");
+		warned(); // the "any" says what to do with nothing
+		holds("all { st : B(st) } and any { st : B(st) } or all { st : B(st) }", x -> true, "A(ST1)");
+		assertEquals(1, warnings.size());
 	}
 
 	/** A set without a parent has the instances that have some parent. */

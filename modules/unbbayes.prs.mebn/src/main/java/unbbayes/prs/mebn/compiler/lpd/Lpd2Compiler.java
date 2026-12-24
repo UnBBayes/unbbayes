@@ -45,6 +45,7 @@ import unbbayes.prs.mebn.compiler.lpd.Lpd2Tree.Truth;
 import unbbayes.prs.mebn.compiler.lpd.Lpd2Tree.Value;
 import unbbayes.prs.mebn.compiler.lpd.Lpd2Tree.Variable;
 import unbbayes.prs.mebn.compiler.lpd.LpdDiagnostic.Code;
+import unbbayes.prs.mebn.compiler.lpd.LpdTableWarning.Kind;
 import unbbayes.prs.mebn.compiler.lpd.LpdTree.And;
 import unbbayes.prs.mebn.compiler.lpd.LpdTree.Binary;
 import unbbayes.prs.mebn.compiler.lpd.LpdTree.Body;
@@ -145,8 +146,8 @@ public final class Lpd2Compiler {
 	/** how many columns are filled before the stop signal is asked again */
 	private static final int COLUMNS_BETWEEN_CHECKS = 1024;
 
-	/** how many names a message lists at most */
-	private static final int LISTED = 6;
+	/** a condition that no column fulfils, because one of its sets has nothing */
+	private static final Test NEVER = column -> false;
 
 	private final String source;
 	private final Lpd2Checker.Result script;
@@ -157,7 +158,7 @@ public final class Lpd2Compiler {
 	private final Map<String, String> spellings = new TreeMap<String, String>(String.CASE_INSENSITIVE_ORDER);
 	private final Set<String> knownEntities = new HashSet<String>();
 	private final List<GroundParent> parents = new ArrayList<GroundParent>();
-	private final Set<String> warnings = new LinkedHashSet<String>();
+	private final Set<LpdTableWarning> warnings = new LinkedHashSet<LpdTableWarning>();
 
 	private Lpd2Compiler(String source, Lpd2Checker.Result script, SSBNNode node) {
 		this.source = source;
@@ -203,11 +204,11 @@ public final class Lpd2Compiler {
 	 * @param node      the node of the network, with its parents
 	 * @param table     its table
 	 * @param cancelled says whether to stop; null for never
-	 * @return what the user should know about the table, in the user's language; empty if there is nothing
+	 * @return what the user should know about the table; empty if there is nothing
 	 * @throws MEBNException           if the script gives no table in this network, with a message for the user
 	 * @throws QueryCancelledException if it stopped
 	 */
-	public static List<String> fill(String source, Lpd2Checker.Result script, SSBNNode node, PotentialTable table, BooleanSupplier cancelled)
+	public static List<LpdTableWarning> fill(String source, Lpd2Checker.Result script, SSBNNode node, PotentialTable table, BooleanSupplier cancelled)
 			throws MEBNException {
 		Lpd2Compiler compiler = new Lpd2Compiler(source, script, node);
 		try {
@@ -216,7 +217,7 @@ public final class Lpd2Compiler {
 		} catch (Stop e) {
 			throw new ScriptException(e.getMessage());
 		}
-		return new ArrayList<String>(compiler.warnings);
+		return new ArrayList<LpdTableWarning>(compiler.warnings);
 	}
 
 	// ---- the network
@@ -286,7 +287,7 @@ public final class Lpd2Compiler {
 		Set<String> inQuestion = script.missing.isEmpty() ? Collections.<String>emptySet() : entitiesOfTheNetwork();
 		for (Missing each : script.missing) {
 			if (!inQuestion.contains(each.entity)) {
-				warnings.add(message("BuiltWithoutEntity", model.name, line(each.at), each.entity, each.type, text(each.comparedWith)));
+				warn(Kind.BuiltWithoutEntity, Collections.<String>emptySet(), each.at, each.entity, each.type, text(each.comparedWith));
 			}
 		}
 	}
@@ -313,6 +314,12 @@ public final class Lpd2Compiler {
 
 	private static String message(String key, String... arguments) {
 		return MessageFormat.format(LpdDiagnostic.text(key), (Object[]) arguments);
+	}
+
+	private void warn(Kind kind, Collection<String> entities, Node at, String... texts) {
+		List<String> place = new ArrayList<String>(Arrays.asList(texts));
+		place.add(0, line(at));
+		warnings.add(new LpdTableWarning(kind, model.name, label(), entities, place.toArray(new String[0])));
 	}
 
 	private String line(Node at) {
@@ -629,7 +636,7 @@ public final class Lpd2Compiler {
 		boolean there = true;
 		for (Application a : named) {
 			if (find(a, scope) < 0) {
-				warnings.add(message("BuiltWithoutParent", label(), line(a), text(a)));
+				warn(Kind.BuiltWithoutParent, Collections.<String>emptySet(), a, text(a));
 				there = false;
 			}
 		}
@@ -641,8 +648,13 @@ public final class Lpd2Compiler {
 			boolean or = c instanceof Or;
 			List<Condition> operands = or ? ((Or) c).operands : ((And) c).operands;
 			Test[] tests = new Test[operands.size()];
+			Set<LpdTableWarning> before = new HashSet<LpdTableWarning>(warnings);
 			for (int i = 0; i < tests.length; i++) {
 				tests[i] = condition(operands.get(i), scope);
+			}
+			if (!or && Arrays.asList(tests).contains(NEVER)) { // as in "any { x } and all { x : C }", which says what to do with nothing
+				warnings.removeIf(each -> each.getKind() == Kind.AllOverNothing && !before.contains(each));
+				return NEVER;
 			}
 			return column -> {
 				for (Test test : tests) {
@@ -668,8 +680,11 @@ public final class Lpd2Compiler {
 		if (c instanceof Quantified) {
 			boolean any = ((Quantified) c).kind == Aggregate.ANY;
 			Test[] members = heads(c, ((Quantified) c).set, scope, ((Quantified) c).kind);
-			if (!any && members.length == 0) {
-				warnings.add(message("AllOverNothing", label(), line(c), text(c)));
+			if (members.length == 0) {
+				if (any) {
+					return NEVER;
+				}
+				warn(Kind.AllOverNothing, Collections.<String>emptySet(), c, text(c));
 			}
 			return column -> {
 				for (Test member : members) {
@@ -935,16 +950,6 @@ public final class Lpd2Compiler {
 		return true;
 	}
 
-	/** @return all names, or the first ones and how many more there are */
-	private static String listed(Collection<String> names) {
-		List<String> all = new ArrayList<String>(names);
-		int last = all.size() - 1;
-		if (all.size() > LISTED) {
-			return message("NamesAndMore", String.join(", ", all.subList(0, LISTED - 1)), String.valueOf(all.size() - LISTED + 1));
-		}
-		return last == 0 ? all.get(0) : message("NamesAnd", String.join(", ", all.subList(0, last)), all.get(last));
-	}
-
 	/** Warns of the instances that have one of the parents that the set names, but not all. */
 	private void leftOut(Node at, List<Application> named, Scope outer, Map<String, Variable> variables,
 			Set<Map<String, String>> members) {
@@ -967,7 +972,7 @@ public final class Lpd2Compiler {
 			}
 		}
 		for (Map.Entry<String, Set<String>> each : out.entrySet()) {
-			warnings.add(message("LeftOut", label(), line(at), text(at), listed(each.getValue()), each.getKey()));
+			warn(Kind.LeftOut, each.getValue(), at, text(at), each.getKey());
 		}
 	}
 }

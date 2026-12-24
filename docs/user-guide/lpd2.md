@@ -105,6 +105,9 @@ UnBBayes builds a network for each question, so a parent or an entity can be mis
 The editor warns about an unknown entity when you click **Compile**, and suggests a similar name. You can write the script first and
 load the knowledge base later.
 
+A network can have hundreds of nodes with the same script. A message about the same line of it comes only once, with the names of the
+first nodes and how many more there are. Messages about an unknown entity come first.
+
 ## From the old language
 
 | Old | LPD 2 |

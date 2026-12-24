@@ -436,7 +436,8 @@ noisy_or {
   so the translator adds a test.
 - **An `all` that had nothing to check is reported.** "All nearby ships are friendly, so it's safe" is also true with no
   ship nearby. The compile report names the node and the instance, and the guide shows the safer form beside `all`:
-  `any { st } and all { st : Friendly(st) }`.
+  `any { st } and all { st : Friendly(st) }`. There is no report where such an `any` over nothing already makes the whole
+  `and` false.
 - **The other aggregates over nothing.** `count` and `sum` are 0. `mean`, `min`, `max` and `mode` have no answer, so they
   are errors unless the script guards the case, for example with `count { … } >= 1`.
 - **A condition outside a set needs its parents too.** If a parent that it names outside a set isn't in the network, the condition
@@ -723,6 +724,8 @@ This is the noisy-MAX example `or.ubf`: 30 parents give 2^31 cells, which today'
 - **Instances left out.** `warnings` also lists each instance that a set left out because a parent it names isn't in the
   network, with that parent's name. For example, in `all { st : A(st) and B(st) }` a ship without `B` is left out, and
   the `all` can be true without it.
+- **Short for any network** (#3786). Nodes with the same script line share one warning, which names the first ones and says how
+  many more there are. Warnings about an entity that the model doesn't have come first.
 - **Diagnostics** share the format: line, column, a stable code, a message and, where there is one, a fix. A check
   reports every error it finds, not just the first. The MCP server can return the same report, so an assistant can
   repair its own script. Two mistakes need especially clear messages, because they kept coming back in the authoring
