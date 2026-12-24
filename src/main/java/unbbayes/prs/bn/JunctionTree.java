@@ -591,7 +591,7 @@ public class JunctionTree implements java.io.Serializable, IJunctionTree {
 	protected static PotentialTable probabilitiesOfChoices(Clique clique) {
 		PotentialTable left = (PotentialTable) clique.getProbabilitiesOfOptions().clone();
 		for (Node node : clique.getNodesList()) {
-			if (!(node instanceof DecisionNode) || ((DecisionNode) node).hasEvidence()) {
+			if (!(node instanceof DecisionNode) || ((DecisionNode) node).isMade()) {
 				if (left.variableCount() == 1) {
 					return null;
 				}

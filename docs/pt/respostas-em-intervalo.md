@@ -66,8 +66,8 @@ Antes de qualquer evidência:
 ## 3. Informe o resultado positivo
 
 1. Na árvore de evidências, dê um duplo clique no estado `positive` de `Test`.
-2. Clique em **Propagar as evidências** (*Propagate evidence*). Os limites mudam já no duplo clique, mas as
-   probabilidades esperam esse botão; propague antes de comparar.
+2. Clique em **Propagar as evidências** (*Propagate evidence*). As probabilidades e os limites mudam juntos. Antes da
+   versão 4.53.0, os limites mudam já no duplo clique.
 3. Ao lado de **Nó:**, escolha `Disease`, se ainda não estiver escolhido.
 
 | Test = positive | Probabilidade | Menor | Maior |

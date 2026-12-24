@@ -170,6 +170,9 @@
 		     the three time-limit tests are skipped there (#2811, Uber TL ruling). Remove with #2650's bridge when
 		     unbbayes.core.release reaches 4.51.0. -->
 		<unbbayes.core.expectSearchSeconds>true</unbbayes.core.expectSearchSeconds>
+		<!-- The same for the class unbbayes.prs.LearnedFromFile (#3408, core 4.53.0), with which a network keeps the note
+		     of #3409 when it is saved. Remove when unbbayes.core.release reaches 4.53.0. -->
+		<unbbayes.core.expectLearnedFromFile>true</unbbayes.core.expectLearnedFromFile>
    		<project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
  	</properties>
 	
@@ -201,6 +204,7 @@
 				<configuration>
 					<systemPropertyVariables>
 						<unbbayes.core.expectSearchSeconds>${unbbayes.core.expectSearchSeconds}</unbbayes.core.expectSearchSeconds>
+						<unbbayes.core.expectLearnedFromFile>${unbbayes.core.expectLearnedFromFile}</unbbayes.core.expectLearnedFromFile>
 					</systemPropertyVariables>
 				</configuration>
 			</plugin>
@@ -328,6 +332,8 @@
 				<unbbayes.core.version>${unbbayes.core.release}</unbbayes.core.version>
 				<!-- core 4.50.0 has no search time limit (#2811) -->
 				<unbbayes.core.expectSearchSeconds>false</unbbayes.core.expectSearchSeconds>
+				<!-- and doesn't save the note "learned from a file" (#3408) -->
+				<unbbayes.core.expectLearnedFromFile>false</unbbayes.core.expectLearnedFromFile>
 			</properties>
 			<build>
 				<plugins>

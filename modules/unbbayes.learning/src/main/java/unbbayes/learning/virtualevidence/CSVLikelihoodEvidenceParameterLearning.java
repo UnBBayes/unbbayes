@@ -7,6 +7,7 @@ import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.UncheckedIOException;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
@@ -274,33 +275,41 @@ public class CSVLikelihoodEvidenceParameterLearning implements VirtualEvidencePa
 			// count the frequency of class variable to update its CPT after loop
 			int[] classVarAbsoluteFrequency = new int[headerNodes[0].getStatesSize()];
 
-			// iterate on the records and add likelihood evidence
-			for (CSVRecord record : csvParser) {
-				// Process this row.
-				processRecord(algorithm, record, headerNodes, classVarAbsoluteFrequency);
-			}
-
-			if (isUpdateClassVarCPT()) {
-				// The structure is expected to be a naive bayes.
-				// The class variable (1st header) supposedly has no parent,
-				// so we can just update its CPT directly.
-				// Otherwise, we should use soft evidence.
-				PotentialTable classVarTable = headerNodes[0].getProbabilityFunction();
-				for (int state = 0; state < classVarAbsoluteFrequency.length; state++) {
-					classVarTable.setValue(state, classVarAbsoluteFrequency[state]
-							// In Dirichlet-based parameter learning, the prior probability
-							// should be considered (added) to get the average posterior.
-							// This is usually "1" by default.
-							+ getDirichletDefaultPrior());
-				}
-				// normalize table to get relative frequencies (probabilities)
-				new NormalizeTableFunction().applyFunction(classVarTable);
-			}
-
-			// last, when all tables are there (#3409): the header's names, in the order of the columns
+			// the header's names, in the order of the columns
 			List<String> columns = new ArrayList<String>(headerMap.keySet());
 			columns.sort(Comparator.comparing(headerMap::get));
-			LearnedFromFileNote.write(net, columns);
+			List<float[]> tablesBefore = tablesOf(headerNodes);
+			boolean finished = false;
+			try {
+				// iterate on the records and add likelihood evidence
+				for (CSVRecord record : csvParser) {
+					// Process this row.
+					processRecord(algorithm, record, headerNodes, classVarAbsoluteFrequency);
+				}
+
+				if (isUpdateClassVarCPT()) {
+					// The structure is expected to be a naive bayes.
+					// The class variable (1st header) supposedly has no parent,
+					// so we can just update its CPT directly.
+					// Otherwise, we should use soft evidence.
+					PotentialTable classVarTable = headerNodes[0].getProbabilityFunction();
+					for (int state = 0; state < classVarAbsoluteFrequency.length; state++) {
+						classVarTable.setValue(state, classVarAbsoluteFrequency[state]
+								// In Dirichlet-based parameter learning, the prior probability
+								// should be considered (added) to get the average posterior.
+								// This is usually "1" by default.
+								+ getDirichletDefaultPrior());
+					}
+					// normalize table to get relative frequencies (probabilities)
+					new NormalizeTableFunction().applyFunction(classVarTable);
+				}
+				finished = true;
+			} finally {
+				// a row that fails leaves what the rows before it changed, so the network needs the note then, too (#3409)
+				if (finished || !sameTables(tablesBefore, tablesOf(headerNodes))) {
+					noteLearnedFromFile(net, columns);
+				}
+			}
 
 		} catch (IOException e) {
 			throw new UncheckedIOException(e);
@@ -314,6 +323,32 @@ public class CSVLikelihoodEvidenceParameterLearning implements VirtualEvidencePa
 				System.err.println("  " + cell);
 			}
 		}
+	}
+
+	/**
+	 * Adds the note <i>learned from a file</i> to the network, once its tables have numbers from the data.
+	 * @param net     : the network
+	 * @param columns : the names of the columns, in their order
+	 */
+	protected void noteLearnedFromFile(ProbabilisticNetwork net, List<String> columns) {
+		LearnedFromFileNote.write(net, columns);
+	}
+
+	private static List<float[]> tablesOf(ProbabilisticNode[] nodes) {
+		List<float[]> tables = new ArrayList<float[]>();
+		for (ProbabilisticNode node : nodes) {
+			PotentialTable table = node.getProbabilityFunction();
+			float[] values = new float[table.tableSize()];
+			for (int i = 0; i < values.length; i++) {
+				values[i] = table.getValue(i);
+			}
+			tables.add(values);
+		}
+		return tables;
+	}
+
+	private static boolean sameTables(List<float[]> before, List<float[]> after) {
+		return Arrays.deepEquals(before.toArray(), after.toArray());
 	}
 
 	/**
