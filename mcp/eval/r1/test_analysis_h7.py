@@ -22,8 +22,8 @@ def lines(call, repeats=3, **fields):
         k = places[label] = places.get(label, -1) + 1
         for server in (h7.BEFORE, h7.AFTER):
             for r in range(1, repeats + 1):
-                out.append({"client": "claude-code", "client_version": "1", "model": "made-up", "arm": "mcp", "server_version": server,
-                            "prompt_id": i, "label": label, "repeat": r, "tool_called": call(server, k, label, r), "exit": 0,
+                out.append({"client": "claude-code", "client_version": "1", "model_id": "made-up", "arm": "mcp", "server_version": server,
+                            "prompt_id": i, "label": label, "repeat": r, "tool_called": call(server, k, label, r),
                             "freeze_sha": "a" * 40, **fields})
     return out
 
@@ -54,6 +54,38 @@ class H7(unittest.TestCase):
         r = h7.report(lines(better(6, 4)))
         self.assertEqual((r["should-use"]["verdict"], r["should-not-use"]["at_most_10_percent"], r["h7_holds"]), ("shown", False, False))
 
+    def test_a_reply_that_was_cut_short_does_not_help(self):
+        made = lines(better(6, 2))                                  # two false calls in 30 runs
+        others = [l for l in made if l["label"] == "should-not-use" and l["server_version"] == h7.AFTER and not l["tool_called"]]
+        others[0]["failure"] = "length"
+        r = h7.report(made)
+        self.assertEqual((r["h7_holds"], r["cut_short"]), (True, {h7.BEFORE: {}, h7.AFTER: {"length": 1}}))      # 3 of 30: exactly 10%
+        others[1]["failure"] = "bad-tool-call"
+        r = h7.report(made)
+        rates = [r["should-not-use"][k] for k in ("false_call_rate", "false_call_rate_with_cut_short_as_calls")]
+        self.assertEqual([round(x, 4) for x in rates], [0.0667, 0.1333])
+        self.assertEqual((r["should-use"]["verdict"], r["h7_holds"], r["statement"]), ("shown", False, None))
+        self.assertEqual(r["cut_short"][h7.AFTER], {"length": 1, "bad-tool-call": 1})
+
+    def test_gains_that_come_from_replies_cut_short_with_1_0_do_not_count(self):
+        made = lines(better(6))
+        for l in made:                                              # with 1.0.0 every run of the six gained prompts was cut short
+            if l["label"] == "should-use" and l["server_version"] == h7.BEFORE and not l["tool_called"] and l["prompt_id"] < "u15":
+                l["failure"] = "context"
+        r = h7.report(made)
+        self.assertEqual((r["h7_holds"], r["statement"]), (False, None))
+        r = r["should-use"]
+        self.assertEqual((r["verdict"], r["passed"], r["gained"], r["if_cut_short_with_before_were_calls"]["gained"]), ("not shown", True, 6, 0))
+
+    def test_both_servers_were_asked_by_the_same_model(self):
+        made = lines(better(6), served_model="m-1", access_date="2027-01-05")
+        self.assertEqual(h7.report(made)["access_dates"], {h7.BEFORE: ["2027-01-05"], h7.AFTER: ["2027-01-05"]})
+        for l in made:
+            if l["server_version"] == h7.AFTER:
+                l["served_model"] = "m-2"
+        with self.assertRaisesRegex(results.ResultError, "different models"):
+            h7.report(made)
+
     def test_four_changes_can_never_pass(self):
         self.assertEqual(h7.report(lines(better(4)))["should-use"]["verdict"], "too few changes")
         self.assertEqual(h7.report(lines(better(h7.FEWEST_CHANGES)))["should-use"]["verdict"], "shown")
@@ -67,9 +99,10 @@ class H7(unittest.TestCase):
 
     def test_an_earlier_result_of_the_same_model_and_client_is_named(self):
         self.assertIsNone(h7.report(lines(better(6)))["known_before_the_freeze"])
-        r = h7.report(lines(better(6), model="claude-haiku-5-5"))
+        r = h7.report(lines(better(6), model_id="claude-haiku-5-5"))
         self.assertIn("19 of 20", r["known_before_the_freeze"])
-        self.assertIsNone(h7.report(lines(better(6), model="claude-haiku-5-5", client="other"))["known_before_the_freeze"])
+        self.assertIn("CLAUDE.md", r["known_before_the_freeze"])
+        self.assertIsNone(h7.report(lines(better(6), model_id="claude-haiku-5-5", client="other"))["known_before_the_freeze"])
 
     def test_the_known_results_are_those_of_the_pilot_files(self):
         folder = os.path.join(os.path.dirname(h7.PROMPTS), "results")
@@ -101,8 +134,9 @@ class H7(unittest.TestCase):
 
     def test_what_is_refused(self):
         good = lines(better(6))
-        for change, words in (({"freeze_sha": None}, "pilot data"), ({"arm": "no-tools"}, "not a run of H7"), ({"model": "other"}, "at a time"),
-                              ({"server_version": "1.1.0-SNAPSHOT"}, "not a run of H7"), ({"exit": 1}, "the client failed")):
+        for change, words in (({"freeze_sha": None}, "pilot data"), ({"arm": "no-tools"}, "not a run of H7"), ({"model_id": "other"}, "at a time"),
+                              ({"model_digest": "new"}, "at a time"), ({"settings": {"num_ctx": 9}}, "at a time"),
+                              ({"server_version": "1.1.0-SNAPSHOT"}, "not a run of H7")):
             with self.assertRaisesRegex(results.ResultError, words):
                 h7.report([dict(good[0], **change)] + good[1:])
         with self.assertRaisesRegex(results.ResultError, "1 runs are missing"):

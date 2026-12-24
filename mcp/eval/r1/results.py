@@ -33,7 +33,7 @@ TAXONOMY = ("parse", "mapping", "import", "tool", "numeric", "other")
 TASKS = ("T1", "T2", "T3", "T4", "T5")
 ARMS = ("no-tools", "pgmpy-code", "problog", "mcp", "engine", "stdlib-code", "mcp-min", "mcp-no-describe",
         "pgmpy-code-no-repair", "knowledge")       # knowledge: T3 only (section 5)
-FROZEN_TASKS = ("T1", "T2", "T3", "T4")            # the tasks this harness runs; T5 has its own runner (#1496)
+FROZEN_TASKS = TASKS         # a measured line of any task names the frozen harness; of T5 also one from Claude Code (#1496)
 HUMAN_SHARE = 0.2
 CODE_ARMS = ("pgmpy-code", "stdlib-code", "problog", "pgmpy-code-no-repair")   # arms that run model-written code
 SANDBOX_PATTERN = re.compile(r"^sandbox-exec/[0-9a-f]{64}$")   # sandbox.state(): "sandbox-exec/<sha256 of the profile>" (#2633)
