@@ -12,6 +12,7 @@ import static org.junit.Assert.fail;
 import java.awt.GraphicsEnvironment;
 import java.awt.event.InputEvent;
 import java.awt.event.MouseEvent;
+import java.awt.event.WindowEvent;
 
 import javax.swing.SwingUtilities;
 
@@ -19,8 +20,11 @@ import org.junit.Assume;
 import org.junit.Before;
 import org.junit.Test;
 
+import unbbayes.controller.mebn.IMEBNMediator;
 import unbbayes.controller.mebn.MEBNController;
 import unbbayes.gui.GraphAction;
+import unbbayes.gui.mebn.cpt.CPTFrame;
+import unbbayes.gui.mebn.cpt.CPTFrameFactory;
 import unbbayes.prs.Edge;
 import unbbayes.prs.Node;
 import unbbayes.prs.mebn.ContextNode;
@@ -127,6 +131,40 @@ public class ClassicEditorEditingTest {
 				assertSame("the argument is in the same MFrag", argument, copy.getOrdinaryVariableList().get(0));
 				assertSame(copy, controller.getSelectedNode());
 			} catch (Exception e) {
+				throw new AssertionError(e);
+			}
+		});
+	}
+
+	/** A node's hash code is its name's: the window was lost by a rename, and then its close button did nothing (#2877). */
+	@Test
+	public void theTablesWindowStaysWithItsNodeThroughARename() throws Exception {
+		SwingUtilities.invokeAndWait(() -> {
+			try {
+				CPTFrame[] made = new CPTFrame[1];
+				controller.setLPDFrameFactory(new CPTFrameFactory() {
+					@Override
+					public CPTFrame buildCPTFrame(IMEBNMediator mediator, ResidentNode node) {
+						return made[0] = new CPTFrame(mediator, node) {
+							private static final long serialVersionUID = 1L;
+
+							@Override
+							protected void initComponents() {
+								setFocusableWindowState(false); // a test never takes the keyboard
+								super.initComponents();
+							}
+						};
+					}
+				});
+				controller.insertDomainMFrag();
+				ResidentNode node = (ResidentNode) insert(GraphAction.CREATE_RESIDENT_NODE, 100, 90);
+				controller.openCPTDialog(node);
+				controller.renameDomainResidentNode(node, "Risk");
+				assertSame(made[0], controller.getCPTEditionFrame(node));
+				made[0].dispatchEvent(new WindowEvent(made[0], WindowEvent.WINDOW_CLOSING));
+				assertFalse(made[0].isDisplayable());
+				assertNull(controller.getCPTEditionFrame(node));
+			} catch (DuplicatedNameException | ReservedWordException e) {
 				throw new AssertionError(e);
 			}
 		});

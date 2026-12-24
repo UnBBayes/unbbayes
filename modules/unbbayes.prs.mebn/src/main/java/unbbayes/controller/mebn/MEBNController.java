@@ -9,6 +9,7 @@ import java.text.NumberFormat;
 import java.util.ArrayList;
 import java.util.EventObject;
 import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -186,7 +187,8 @@ public class MEBNController extends NetworkController implements IMEBNMediator, 
 	/*-------------------------------------------------------------------------*/
 	/* Pools of frames */
 	/*-------------------------------------------------------------------------*/
-	private HashMap<ResidentNode, JFrame> mapCpt = new HashMap<ResidentNode, JFrame>();
+	// by identity: a node's hash code is its name's, so a node that is renamed would lose its window (#2877)
+	private Map<ResidentNode, JFrame> mapCpt = new IdentityHashMap<ResidentNode, JFrame>();
 
 	/*-------------------------------------------------------------------------*/
 	/* Constants */
@@ -257,13 +259,30 @@ public class MEBNController extends NetworkController implements IMEBNMediator, 
 	 */
 	public MEBNController(MultiEntityBayesianNetwork multiEntityBayesianNetwork, MEBNNetworkWindow screen) {
 
-		this.multiEntityBayesianNetwork = multiEntityBayesianNetwork;
 		this.modelController = new ModelController(multiEntityBayesianNetwork) {
 			@Override
 			protected MEBNQueryService newQueryService() {
 				return MEBNController.this.newQueryService(); // which a subclass may change
 			}
 		};
+		open(multiEntityBayesianNetwork, screen);
+	}
+
+	/**
+	 * A controller for the classic views of a model that another editor has open (#2877). It uses that editor's model
+	 * controller, so both have one knowledge base, one algorithm and the same options.
+	 *
+	 * @param modelController the other editor's
+	 * @param screen          the classic window that holds the views
+	 */
+	public MEBNController(ModelController modelController, MEBNNetworkWindow screen) {
+		this.modelController = modelController;
+		open(modelController.getModel(), screen);
+	}
+
+	/** What both constructors do once there is a model controller. */
+	private void open(MultiEntityBayesianNetwork multiEntityBayesianNetwork, MEBNNetworkWindow screen) {
+		this.multiEntityBayesianNetwork = multiEntityBayesianNetwork;
 
 		// initialize plugin-aware IO with some attribute customization
 		this.setBaseIO(this.setUpPluginIO());
@@ -275,7 +294,6 @@ public class MEBNController extends NetworkController implements IMEBNMediator, 
 			}
 		});
 
-		this.multiEntityBayesianNetwork = multiEntityBayesianNetwork;
 		this.setScreen(screen);
 		this.mebnEditionPane = new MEBNEditionPane(screen, this);
 

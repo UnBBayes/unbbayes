@@ -10,7 +10,8 @@ The new editor for MEBN models, built piece by piece (#2206). The design is in
 |---|---|
 | `MEBNEditorWindow` | The window in UnBBayes' main window; opens a file |
 | `MEBNEditor` | The editor: header, side bar, canvas, inspector and status line |
-| `ModelTree` | The side bar's *Model* tab, with its filter |
+| `ModelTree`, `RenameField` | The side bar's *Model* tab: its filter, the rows' menu, and renaming in a row |
+| `ClassicViews` | The classic MTheory view, table windows and options, on the same model, until the new ones are built |
 | `EditorController` | What the canvas asks of its window; the commands are in `ModelController` of the MEBN module |
 | `EmptyModelPage` | What shows while the model has no MFrag |
 

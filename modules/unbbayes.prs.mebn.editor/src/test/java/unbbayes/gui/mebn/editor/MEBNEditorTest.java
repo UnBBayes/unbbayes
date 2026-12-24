@@ -7,9 +7,15 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
+import java.awt.BorderLayout;
+import java.awt.Color;
 import java.awt.Component;
 import java.awt.Container;
 import java.awt.GraphicsEnvironment;
+import java.awt.Rectangle;
+import java.awt.event.ActionEvent;
+import java.awt.event.InputEvent;
+import java.awt.event.MouseEvent;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -21,22 +27,45 @@ import java.util.ResourceBundle;
 import java.util.Set;
 
 import javax.swing.AbstractButton;
+import javax.swing.DefaultCellEditor;
+import javax.swing.JComponent;
+import javax.swing.JMenuItem;
+import javax.swing.JOptionPane;
+import javax.swing.JPopupMenu;
+import javax.swing.JTextField;
 import javax.swing.JTree;
+import javax.swing.KeyStroke;
 import javax.swing.SwingUtilities;
+import javax.swing.text.JTextComponent;
+import javax.swing.tree.DefaultMutableTreeNode;
 import javax.swing.tree.TreePath;
 
 import org.junit.After;
 import org.junit.Assume;
 import org.junit.Before;
+import org.junit.Rule;
 import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
 
+import unbbayes.controller.mebn.IMEBNMediator;
+import unbbayes.draw.CanvasPalette;
 import unbbayes.draw.UShape;
+import unbbayes.gui.mebn.MEBNNetworkWindow;
+import unbbayes.gui.mebn.MTheoryGraphPane;
+import unbbayes.gui.mebn.MTheoryViewPane;
+import unbbayes.gui.mebn.OptionsDialog;
+import unbbayes.gui.mebn.cpt.CPTFrame;
+import unbbayes.gui.mebn.cpt.CPTFrameFactory;
 import unbbayes.gui.mebn.editor.resources.Resources;
 import unbbayes.gui.mebn.editor.resources.Resources_pt;
 import unbbayes.io.mebn.UbfIO;
 import unbbayes.prs.Node;
+import unbbayes.prs.mebn.InputNode;
 import unbbayes.prs.mebn.MFrag;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
+import unbbayes.prs.mebn.ResidentNode;
+import unbbayes.prs.mebn.ssbn.laskeyalgorithm.LaskeyAlgorithmParameters;
+import unbbayes.prs.mebn.ssbn.laskeyalgorithm.LaskeySSBNGenerator;
 
 /** The new editor's window opens a model, shows it, and keeps its side bar, canvas and inspector in step (#2877). */
 public class MEBNEditorTest {
@@ -62,6 +91,9 @@ public class MEBNEditorTest {
 	public void putTheHandlerBack() {
 		Thread.setDefaultUncaughtExceptionHandler(before);
 	}
+
+	@Rule
+	public final TemporaryFolder folder = new TemporaryFolder();
 
 	private interface Step {
 		void run() throws Exception;
@@ -200,6 +232,410 @@ public class MEBNEditorTest {
 		});
 	}
 
+	private void choose(Object element, String item) {
+		((AbstractButton) find(editor.getModelTree().menuOf(element), item)).doClick();
+	}
+
+	private static List<String> names(Container menu) {
+		List<String> names = new ArrayList<>();
+		for (Component item : menu.getComponents()) {
+			if (item instanceof AbstractButton) {
+				names.add(item.getName());
+			}
+		}
+		return names;
+	}
+
+	/** Types a name in the field that F2, a double-click or the menu opens, and presses Enter. */
+	private boolean rename(Object element, String name) {
+		JTree tree = editor.getModelTree().getTree();
+		editor.getModelTree().rename(element);
+		assertTrue(tree.isEditing());
+		((JTextField) ((DefaultCellEditor) tree.getCellEditor()).getComponent()).setText(name);
+		return tree.stopEditing();
+	}
+
+	@Test
+	public void theTreesMenuHasWhatEachRowCanDo() throws Exception {
+		open(1280);
+		on(() -> {
+			ModelTree tree = editor.getModelTree();
+			MFrag mfrag = mfrag("DangerToSelf_MFrag");
+			assertEquals(Arrays.asList("menuRename", "menuAddMFrag"), names(tree.menuOf(starTrek)));
+			assertEquals(Arrays.asList("menuRename", "menuAddResident", "menuAddInput", "menuAddContext", "menuDelete"),
+					names(tree.menuOf(mfrag)));
+			assertEquals(Arrays.asList("menuRename", "menuDelete"),
+					names(tree.menuOf(mfrag.getResidentNodeList().get(0))));
+			JPopupMenu input = tree.menuOf(mfrag.getInputNodeList().get(0));
+			assertEquals(Collections.singletonList("menuDelete"), names(input));
+			assertEquals("no line above the only item", 1, input.getComponentCount());
+			assertEquals("the menu teaches the key", KeyStroke.getKeyStroke("F2"),
+					((JMenuItem) find(tree.menuOf(mfrag), "menuRename")).getAccelerator());
+		});
+	}
+
+	/** The last row can be a node, and deleting a node asks nothing. */
+	@Test
+	public void aRightClickBelowTheRowsIsAboutTheModel() throws Exception {
+		open(1280);
+		on(() -> {
+			ModelTree tree = editor.getModelTree();
+			JTree rows = tree.getTree();
+			rows.expandRow(rows.getRowCount() - 1);
+			int last = rows.getRowCount() - 1;
+			assertTrue(elementAt(rows.getPathForRow(last)) instanceof Node);
+			Rectangle row = rows.getRowBounds(last);
+			assertEquals(rows.getPathForRow(last), tree.rowForMenu(row.x + 2, row.y + row.height - 1));
+			assertEquals("beside the name", rows.getPathForRow(last), tree.rowForMenu(row.x + row.width + 50, row.y + 1));
+			assertSame(starTrek, elementAt(tree.rowForMenu(row.x + 2, row.y + row.height)));
+			assertSame(starTrek, elementAt(tree.rowForMenu(row.x + 2, row.y + row.height + 200)));
+		});
+	}
+
+	private static Object elementAt(TreePath path) {
+		return ((DefaultMutableTreeNode) path.getLastPathComponent()).getUserObject();
+	}
+
+	/** Nodes with the same name are equal, and a model from elsewhere can have two. */
+	@Test
+	public void twoNodesWithOneNameAreTwoNodes() throws Exception {
+		open(1280);
+		MFrag self = mfrag("DangerToSelf_MFrag"), others = mfrag("DangerToOthers_MFrag");
+		ResidentNode one = self.getResidentNodeList().get(0), two = others.getResidentNodeList().get(0);
+		Node variable = self.getOrdinaryVariableList().get(0), input = self.getInputNodeList().get(0);
+		on(() -> {
+			one.setName("Danger");
+			two.setName("Danger");
+			variable.setName("Danger");
+			input.setName("Danger");
+			assertEquals(one, two);
+			editor.getModelTree().setModel(starTrek);
+			editor.getCanvas().resetGraph();
+		});
+		for (Node node : Arrays.asList(one, two, one, input)) {
+			on(() -> editor.getModelTree().select(node == two ? others : self));
+			on(() -> editor.getModelTree().getTree().setSelectionPath(rowOf(node)));
+			on(() -> {
+				assertSame(node == two ? others : self, editor.getController().getCurrentMFrag());
+				assertEquals(1, editor.getController().getSelectedNodes().size());
+				assertSame(node, editor.getController().getSelectedNode());
+				assertSame(node, elementAt(editor.getModelTree().getTree().getSelectionPath()));
+				assertEquals(1, editor.getCanvas().getSelectedShapes().size());
+				assertSame(node, editor.getCanvas().getSelectedShapes().get(0).getNode());
+			});
+		}
+		on(() -> {
+			editor.getController().unselectAll();
+			Node context = self.getContextNodeList().get(0);
+			context.setName("Danger");
+			editor.getController().selectNode(one);
+			editor.getController().selectNode(context);
+			assertEquals("both are selected", 2, editor.getController().getSelectedNodes().size());
+		});
+	}
+
+	/** The row of this very node, in an MFrag that it opens. */
+	private TreePath rowOf(Node node) {
+		DefaultMutableTreeNode root = (DefaultMutableTreeNode) editor.getModelTree().getTree().getModel().getRoot();
+		for (Object row : Collections.list(root.depthFirstEnumeration())) {
+			if (((DefaultMutableTreeNode) row).getUserObject() == node) {
+				return new TreePath(((DefaultMutableTreeNode) row).getPath());
+			}
+		}
+		throw new AssertionError("no row for " + node);
+	}
+
+	/** Enter must not delete: the question opens on Cancel. */
+	@Test
+	public void theQuestionBeforeDeletingSaysWhatItsButtonsDo() throws Exception {
+		open(1280);
+		on(() -> {
+			JOptionPane question = editor.deleteQuestion("Delete <html><b>x?");
+			assertEquals(Arrays.asList("Delete", "Cancel"), Arrays.asList(question.getOptions()));
+			assertEquals("Cancel", question.getInitialValue());
+			assertNull("a name is text", ((JComponent) question.getMessage())
+					.getClientProperty(javax.swing.plaf.basic.BasicHTML.propertyKey));
+		});
+	}
+
+	@Test
+	public void theMenuAddsAndDeletes() throws Exception {
+		open(1280);
+		MFrag zone = mfrag("Zone_MFrag");
+		on(() -> selectRow("Zone_MFrag"));
+		on(() -> assertSame(zone, editor.getController().getCurrentMFrag()));
+		MFrag danger = mfrag("DangerToSelf_MFrag");
+		on(() -> choose(danger, "menuAddResident"));
+		on(() -> {
+			assertSame(danger, editor.getController().getCurrentMFrag());
+			assertEquals(2, danger.getResidentNodeList().size());
+			Node added = danger.getResidentNodeList().get(1);
+			assertEquals(Collections.singletonList(added), editor.getController().getSelectedNodes());
+			assertEquals(Part.label(added, new Words(Locale.ENGLISH)), selectedRow());
+			for (Node node : danger.getNodes()) {
+				assertTrue(node + " is above it",
+						node == added || node.getPosition().getY() + node.getHeight() <= added.getPosition().getY());
+			}
+		});
+		int inputs = danger.getInputNodeList().size(), contexts = danger.getContextNodeList().size();
+		on(() -> choose(danger, "menuAddInput"));
+		on(() -> choose(danger, "menuAddContext"));
+		on(() -> {
+			assertEquals(inputs + 1, danger.getInputNodeList().size());
+			assertEquals(contexts + 1, danger.getContextNodeList().size());
+		});
+		on(() -> choose(danger.getResidentNodeList().get(1), "menuDelete"));
+		on(() -> {
+			assertEquals(1, danger.getResidentNodeList().size());
+			assertEquals("DangerToSelf_MFrag", selectedRow());
+		});
+		on(() -> choose(starTrek, "menuAddMFrag"));
+		on(() -> {
+			assertEquals(9, starTrek.getDomainMFragList().size());
+			assertEquals(starTrek.getDomainMFragList().get(8).getName(), selectedRow());
+		});
+	}
+
+	@Test
+	public void deletingAnMFragAsksFirstAndLeavesNothingBehind() throws Exception {
+		open(1280);
+		MFrag starship = mfrag("Starship_MFrag");
+		ResidentNode species = null;
+		for (ResidentNode node : starship.getResidentNodeList()) {
+			species = node.getName().equals("OperatorSpecies") ? node : species;
+		}
+		assertNotNull(species);
+		InputNode[] copy = new InputNode[1];
+		for (InputNode input : mfrag("DangerToSelf_MFrag").getInputNodeList()) {
+			copy[0] = input.getInputInstanceOf() == species ? input : copy[0];
+		}
+		assertNotNull(copy[0]);
+		List<String> asked = new ArrayList<>();
+		on(() -> {
+			editor.setConfirm(question -> !asked.add(question));
+			choose(starship, "menuDelete");
+			assertEquals(1, asked.size());
+			assertTrue(asked.get(0), asked.get(0).contains("Starship_MFrag"));
+			assertEquals("the answer was no", 8, starTrek.getDomainMFragList().size());
+			editor.setConfirm(question -> true);
+			choose(starship, "menuDelete");
+		});
+		on(() -> {
+			assertEquals(7, starTrek.getDomainMFragList().size());
+			assertFalse(rows().toString(), rows().contains("Starship_MFrag"));
+			assertNull("the copy has nothing to copy now", copy[0].getInputInstanceOf());
+			assertFalse("its nodes' names are free", starTrek.getNamesUsed().contains("OperatorSpecies"));
+			assertFalse(starTrek.getNamesUsed().contains("Starship_MFrag"));
+		});
+	}
+
+	@Test
+	public void theModelAnMFragAndAResidentNodeAreRenamedInTheTree() throws Exception {
+		open(1280);
+		MFrag zone = mfrag("Zone_MFrag");
+		ResidentNode danger = mfrag("DangerToSelf_MFrag").getResidentNodeList().get(0);
+		on(() -> assertTrue(rename(starTrek, "Voyager")));
+		on(() -> assertTrue(rename(zone, "Region")));
+		on(() -> selectRow("DangerToSelf_MFrag"));
+		on(() -> editor.getModelTree().getTree().expandRow(rows().indexOf("DangerToSelf_MFrag")));
+		on(() -> selectRow("DangerToSelf(s, t)"));
+		on(() -> assertTrue(rename(danger, "Risk")));
+		on(() -> {
+			assertEquals("Voyager", starTrek.getName());
+			assertEquals("Voyager", rows().get(0));
+			assertEquals("Region", zone.getName());
+			assertTrue(rows().toString(), rows().contains("Region"));
+			assertEquals("Risk(s, t)", selectedRow());
+			assertEquals("the node is still selected", Collections.singletonList(danger),
+					editor.getController().getSelectedNodes());
+			assertEquals(UShape.STATE_SELECTED, editor.getCanvas().getNodeUShape(danger).getState());
+			assertTrue(editor.getStatus().getText(), editor.getStatus().getText().contains("Risk"));
+		});
+	}
+
+	@Test
+	public void aNameThatCanNotBeUsedKeepsTheFieldOpenAndSaysWhy() throws Exception {
+		open(1280);
+		MFrag zone = mfrag("Zone_MFrag");
+		on(() -> {
+			for (String wrong : Arrays.asList("", "two words", "regi\u00e3o", "1abc", "9", "SRData_MFrag")) {
+				editor.getStatus().setText("");
+				assertFalse(wrong, rename(zone, wrong));
+				assertFalse(wrong, editor.getStatus().getText().isEmpty());
+			}
+			JComponent field = (JComponent) ((DefaultCellEditor) editor.getModelTree().getTree().getCellEditor()).getComponent();
+			assertEquals("the outline can be seen, with the focus and without",
+					Collections.singleton(CanvasPalette.current().warning()),
+					new HashSet<>(Arrays.asList((Color[]) field.getClientProperty("JComponent.outline"))));
+			editor.getModelTree().getTree().cancelEditing();
+			assertEquals("the reason goes too", "Ready.", editor.getStatus().getText());
+			assertEquals("Zone_MFrag", zone.getName());
+			assertTrue("its own name is no problem", rename(zone, "Zone_MFrag"));
+			ResidentNode danger = mfrag("DangerToSelf_MFrag").getResidentNodeList().get(0);
+			for (Object element : Arrays.asList(starTrek, zone, danger)) {
+				assertFalse(rename(element, "1abc"));
+				assertEquals("A name can't start with a digit.", editor.getStatus().getText());
+				editor.getModelTree().getTree().cancelEditing();
+			}
+		});
+	}
+
+	/** What the names that are allowed are for: the model is saved, and opens again. */
+	@Test
+	public void aModelWithNewNamesOpensAgain() throws Exception {
+		open(1280);
+		ResidentNode danger = mfrag("DangerToSelf_MFrag").getResidentNodeList().get(0);
+		MFrag zone = mfrag("Zone_MFrag");
+		on(() -> assertTrue(rename(starTrek, "_Voyager1")));
+		on(() -> assertTrue(rename(zone, "_Region1")));
+		on(() -> assertTrue(rename(danger, "_risk1")));
+		// a Mac's temporary folder is behind a link, and a model saved through a link can't be opened
+		File file = new File(folder.getRoot().getCanonicalFile(), "renamed.ubf");
+		new UbfIO().saveMebn(file, starTrek);
+		MultiEntityBayesianNetwork again = new UbfIO().loadMebn(file);
+		assertEquals("_Voyager1", again.getName());
+		assertNotNull(again.getMFragByName("_Region1"));
+		assertNotNull(again.getDomainResidentNode("_risk1"));
+	}
+
+	/** New rows end the edit, and used to give the name to the node that was just deleted. */
+	@Test
+	public void aNodeThatIsGoneIsNotRenamed() throws Exception {
+		open(1280);
+		ResidentNode danger = mfrag("DangerToSelf_MFrag").getResidentNodeList().get(0);
+		on(() -> selectRow("DangerToSelf_MFrag"));
+		on(() -> {
+			JTree tree = editor.getModelTree().getTree();
+			editor.getModelTree().rename(danger);
+			((JTextField) ((DefaultCellEditor) tree.getCellEditor()).getComponent()).setText("Changed");
+			editor.getController().deleteSelected(danger);
+		});
+		on(() -> {
+			assertFalse(editor.getModelTree().getTree().isEditing());
+			assertEquals("DangerToSelf", danger.getName());
+			assertFalse("the name is free", starTrek.getNamesUsed().contains("Changed"));
+			// an edit of something that is still there ends as before: the name is taken over
+			editor.getModelTree().rename(starTrek);
+			((JTextField) ((DefaultCellEditor) editor.getModelTree().getTree().getCellEditor()).getComponent()).setText("Voyager");
+			editor.getController().deleteSelected(mfrag("DangerToSelf_MFrag").getInputNodeList().get(0));
+		});
+		on(() -> assertEquals("Voyager", starTrek.getName()));
+	}
+
+	@Test
+	public void aDoubleClickRenamesAndAClickDoesNot() throws Exception {
+		open(1280);
+		on(() -> {
+			JTree tree = editor.getModelTree().getTree();
+			for (int clicks = 1; clicks <= 2; clicks++) {
+				MouseEvent click = new MouseEvent(tree, MouseEvent.MOUSE_PRESSED, 0, InputEvent.BUTTON1_DOWN_MASK, 5, 5,
+						clicks, false, MouseEvent.BUTTON1);
+				assertEquals(clicks == 2, tree.getCellEditor().isCellEditable(click));
+			}
+			tree.setSelectionRow(0);
+			Object f2 = tree.getInputMap(JComponent.WHEN_FOCUSED).get(KeyStroke.getKeyStroke("F2"));
+			tree.getActionMap().get(f2).actionPerformed(new ActionEvent(tree, ActionEvent.ACTION_PERFORMED, "F2"));
+			assertTrue(tree.isEditing());
+			tree.cancelEditing();
+			assertEquals("a double-click doesn't open or close the row too", 0, tree.getToggleClickCount());
+			MFrag danger = mfrag("DangerToSelf_MFrag");
+			assertFalse(ModelTree.canRename(danger.getInputNodeList().get(0)));
+			assertFalse(ModelTree.canRename(danger.getContextNodeList().get(0)));
+		});
+	}
+
+	private MTheoryViewPane shownMap() {
+		MTheoryViewPane map = ((MEBNNetworkWindow) editor.getClassicViews().controller().getScreen()).getMtheoryViewPane();
+		assertTrue("it is in the editor", SwingUtilities.isDescendingFrom(map, editor));
+		assertTrue("it can be seen", map.isVisible());
+		return map;
+	}
+
+	@Test
+	public void theMapShowsTheClassicMTheoryView() throws Exception {
+		open(1280);
+		on(() -> assertFalse("it isn't made before it is needed", editor.getClassicViews().isMade()));
+		on(() -> ((AbstractButton) find(editor, "viewMap")).doClick());
+		on(() -> {
+			MTheoryViewPane map = shownMap();
+			assertTrue(map.getParent().isVisible());
+			assertFalse("one status line is enough", ((BorderLayout) map.getLayout())
+					.getLayoutComponent(BorderLayout.SOUTH).isVisible());
+			assertFalse(editor.getColumns().isVisible());
+			assertEquals(8, ((MTheoryGraphPane) map.getGraphPane()).getShapes().size());
+		});
+		on(() -> ((AbstractButton) find(editor, "viewModel")).doClick());
+		on(() -> choose(starTrek, "menuAddMFrag"));
+		on(() -> ((AbstractButton) find(editor, "viewMap")).doClick());
+		on(() -> {
+			MTheoryViewPane map = shownMap();
+			assertEquals("it shows the model as it is now", 9, ((MTheoryGraphPane) map.getGraphPane()).getShapes().size());
+			// its Edit button leaves it
+			((MEBNNetworkWindow) editor.getClassicViews().controller().getScreen()).changeToMEBNEditionPane();
+			assertTrue(editor.getColumns().isVisible());
+			assertFalse(map.getParent().isVisible());
+		});
+	}
+
+	@Test
+	public void editTableOpensTheClassicTableWindow() throws Exception {
+		open(1280);
+		ResidentNode danger = mfrag("DangerToSelf_MFrag").getResidentNodeList().get(0);
+		CPTFrame[] table = new CPTFrame[1];
+		on(() -> {
+			editor.getClassicViews().controller().setLPDFrameFactory(new CPTFrameFactory() {
+				@Override
+				public CPTFrame buildCPTFrame(IMEBNMediator mediator, ResidentNode node) {
+					return table[0] = new CPTFrame(mediator, node) {
+						private static final long serialVersionUID = 1L;
+
+						@Override
+						protected void initComponents() {
+							setFocusableWindowState(false); // a test never takes the keyboard
+							super.initComponents();
+						}
+					};
+				}
+			});
+			editor.getModelTree().getTree().setSelectionPath(rowOf(danger));
+		});
+		on(() -> ((AbstractButton) find(editor, "editTable")).doClick());
+		on(() -> {
+			assertSame(danger, table[0].getResidentNode());
+			assertTrue(table[0].isShowing());
+			assertTrue(rename(danger, "Risk"));
+			assertEquals("Risk", table[0].getTitle());
+			CPTFrame first = table[0];
+			editor.getClassicViews().openTable(danger);
+			assertSame("it is still the node's window, with what was typed", first, table[0]);
+			assertTrue(first.isDisplayable());
+			editor.getCanvas().onShapeDeleted(editor.getCanvas().getNodeUShape(danger));
+			assertFalse("a node that is gone has no table, wherever it was deleted", table[0].isDisplayable());
+		});
+	}
+
+	@Test
+	public void moreOpensTheClassicOptionsForThisModel() throws Exception {
+		open(1280);
+		on(() -> assertEquals(Arrays.asList("savePicture", "options"), names(editor.moreMenu())));
+		OptionsDialog[] options = new OptionsDialog[1];
+		on(() -> {
+			options[0] = editor.getClassicViews().options();
+			options[0].setFocusableWindowState(false);
+			options[0].setModal(false); // or this step would wait for a person
+			((AbstractButton) find(editor.moreMenu(), "options")).doClick();
+		});
+		on(() -> {
+			assertTrue(options[0].isShowing());
+			assertSame(editor.getController().getModelController(), options[0].getController().getModelController());
+			options[0].dispose();
+			// what is chosen there is the new editor's
+			LaskeySSBNGenerator chosen = new LaskeySSBNGenerator(new LaskeyAlgorithmParameters());
+			editor.getClassicViews().controller().setSSBNGenerator(chosen);
+			assertSame(chosen, editor.getController().getModelController().getSSBNGenerator());
+		});
+	}
+
 	@Test
 	public void aNameIsNeverDrawnAsHtml() throws Exception {
 		open(1280);
@@ -263,6 +699,7 @@ public class MEBNEditorTest {
 		on(() -> assertEquals(Arrays.asList(starTrek.getName(), "DangerToSelf_MFrag", "DangerToSelf(s, t)"), rows()));
 		on(() -> editor.getModelTree().getFilter().setText("no such name"));
 		on(() -> assertEquals(Collections.singletonList(starTrek.getName()), rows()));
+		on(() -> assertTrue(((JTextComponent) find(editor, "filterNothing")).getText().contains("no such name")));
 		on(() -> assertNull(selectedRow()));
 		on(() -> editor.getModelTree().getFilter().setText(""));
 		on(() -> assertEquals(before, rows()));
@@ -288,6 +725,7 @@ public class MEBNEditorTest {
 		on(() -> show(new MEBNEditor(starTrek, null, Locale.ENGLISH), 1280));
 		on(() -> {
 			assertTrue(find(editor, "emptyModel").isVisible());
+			assertFalse("nothing to filter", find(editor, "modelFilter").isVisible());
 			assertFalse("nothing can show the examples", find(editor, "openExample").isVisible());
 			((AbstractButton) find(editor, "addFirstMFrag")).doClick();
 		});

@@ -28,7 +28,7 @@ class EmptyModelPage extends JPanel {
 
 	private static final long serialVersionUID = 1L;
 
-	private static final int TEXT_WIDTH = 330;
+	private static final int TEXT_WIDTH = 430;
 
 	private final JLabel title;
 	private final JTextArea text;

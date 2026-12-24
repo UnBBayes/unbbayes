@@ -3,6 +3,7 @@ package unbbayes.gui.mebn.editor;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.function.Consumer;
 
 import javax.swing.SwingUtilities;
 
@@ -15,6 +16,7 @@ import unbbayes.prs.Graph;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.SingleEntityNetwork;
+import unbbayes.prs.mebn.IMultiEntityNode;
 import unbbayes.prs.mebn.InputNode;
 import unbbayes.prs.mebn.MFrag;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
@@ -22,8 +24,10 @@ import unbbayes.prs.mebn.OrdinaryVariable;
 import unbbayes.prs.mebn.ResidentNode;
 import unbbayes.prs.mebn.exception.ArgumentNodeAlreadySetException;
 import unbbayes.prs.mebn.exception.CycleFoundException;
+import unbbayes.prs.mebn.exception.DuplicatedNameException;
 import unbbayes.prs.mebn.exception.MFragDoesNotExistException;
 import unbbayes.prs.mebn.exception.OVDontIsOfTypeExpected;
+import unbbayes.prs.mebn.exception.ReservedWordException;
 import unbbayes.util.mebn.extension.manager.MEBNPluginNodeManager;
 
 /**
@@ -40,15 +44,30 @@ class EditorController extends NetworkController implements MFragCommands {
 	private final Runnable listener;
 	/** What the canvas draws when the model has no MFrag. */
 	private final Graph nothing = new ProbabilisticNetwork("");
+	/** Compared by identity: two nodes with the same name, such as a variable and a resident node, are equal. */
 	private final List<Node> selected = new ArrayList<Node>();
 	private boolean modelSelected;
 	private boolean told = true;
 	private boolean edited;
+	private boolean renamed;
+	private Consumer<ResidentNode> beforeDeleting = node -> { };
 
 	/** @param listener is told on the interface thread when the selection, the MFrag that is drawn or the model has changed */
 	EditorController(MultiEntityBayesianNetwork model, Runnable listener) {
 		this.commands = new ModelController(model);
 		this.listener = listener;
+	}
+
+	/** @param action is given each resident node before it is deleted, from the canvas or the side bar */
+	void beforeDeleting(Consumer<ResidentNode> action) {
+		beforeDeleting = action;
+	}
+
+	private void delete(Object element) {
+		if (element instanceof ResidentNode) {
+			beforeDeleting.accept((ResidentNode) element);
+		}
+		commands.delete(element);
 	}
 
 	ModelController getModelController() {
@@ -93,6 +112,44 @@ class EditorController extends NetworkController implements MFragCommands {
 		return was;
 	}
 
+	/** @return whether the canvas must be drawn again, because a name it may show was changed from outside it */
+	boolean takeRenamed() {
+		boolean was = renamed;
+		renamed = false;
+		return was;
+	}
+
+	/**
+	 * Gives the model, an MFrag or a resident node another name.
+	 *
+	 * @throws DuplicatedNameException if something in the model has the name
+	 * @throws ReservedWordException   if the file format or the knowledge base uses the word
+	 */
+	void rename(Object element, String name) throws DuplicatedNameException, ReservedWordException {
+		if (element instanceof MFrag) {
+			commands.renameMFrag((MFrag) element, name);
+		} else if (element instanceof ResidentNode) {
+			commands.renameResidentNode((ResidentNode) element, name);
+		} else {
+			commands.renameMTheory(name);
+		}
+		renamed = true;
+		edited();
+	}
+
+	/** Removes an MFrag with its nodes. If it was the current one, another takes its place. */
+	void deleteMFrag(MFrag mfrag) {
+		// one by one: input nodes elsewhere forget the residents, and the names are free again
+		for (Node node : new ArrayList<Node>(mfrag.getNodes())) {
+			if (node instanceof IMultiEntityNode) {
+				delete(node);
+			}
+		}
+		commands.removeMFrag(mfrag);
+		edited = true;
+		unselectAll();
+	}
+
 	/**
 	 * The listener runs after the event that edits the model, so this may be called before the edit is done. That holds only
 	 * while no command opens a dialog in the middle of an edit: a dialog runs the events that wait, the listener's too.
@@ -134,7 +191,7 @@ class EditorController extends NetworkController implements MFragCommands {
 
 	@Override
 	public void selectNode(Node node) {
-		if (node != null && !selected.contains(node)) {
+		if (node != null && selected.stream().noneMatch(one -> one == node)) {
 			selected.add(node);
 		}
 		modelSelected = false;
@@ -161,8 +218,8 @@ class EditorController extends NetworkController implements MFragCommands {
 
 	@Override
 	public void deleteSelected(Object element) {
-		commands.delete(element);
-		selected.remove(element);
+		delete(element);
+		selected.removeIf(one -> one == element);
 		edited();
 	}
 

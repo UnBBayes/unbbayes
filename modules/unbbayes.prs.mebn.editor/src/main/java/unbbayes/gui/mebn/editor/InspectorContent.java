@@ -5,6 +5,7 @@ import java.awt.Font;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
+import javax.swing.JButton;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
@@ -43,6 +44,13 @@ class InspectorContent extends JPanel {
 		add(Box.createVerticalStrut(UIScale.scale(16)));
 		add(this.hint);
 		applyTheme();
+	}
+
+	/** Puts a button at the bottom. */
+	void addButton(JButton button) {
+		button.setAlignmentX(LEFT_ALIGNMENT);
+		add(Box.createVerticalStrut(UIScale.scale(16)));
+		add(button);
 	}
 
 	@Override
