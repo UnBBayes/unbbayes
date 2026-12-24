@@ -32,6 +32,8 @@ import org.json.JSONTokener;
  * <li>{@code polite}: as {@code hang}, but it writes the last event, cancelled, when it is asked to end.</li>
  * <li>{@code own-STEP-HOW} and {@code check-STEP-HOW}: the steps of a way to learn up to STEP, where it ends with the reason HOW, or waits when HOW
  * is {@code wait}. With {@code --continue} it keeps the steps before STEP and does the rest.</li>
+ * <li>{@code asks}: writes the arguments and the file of {@code --known} into --out, which is a file here (#3023).</li>
+ * <li>{@code ask-refused}: no answer, with the reason as the program gives it, exit 1.</li>
  * <li>{@code tables}: {@code check-data}, with the answers that the real program gave (check-data.json, #3019; python/mebn-learning's
  * test_window_answers.py records them). The name of the tables' folder says which; choices without an answer are an error.</li>
  * <li>{@code tables} also answers {@code learn-data --estimate-only}: 4 minutes with 2 parents, and with 3 over an hour, which is over the limit.
@@ -81,6 +83,19 @@ public final class FakeMebnLearning {
 			return;
 		}
 		File out = new File("learn-data".equals(rest[0]) ? rest[2] : arg(rest, "--out"));
+		if ("asks".equals(mode)) {
+			org.json.JSONObject all = new org.json.JSONObject().put("arguments", rest).put("folder", out.getParent());
+			if (Arrays.asList(rest).contains("--known")) {
+				all.put("known", new org.json.JSONArray(new String(Files.readAllBytes(new File(arg(rest, "--known")).toPath()), StandardCharsets.UTF_8)));
+			}
+			Files.write(out.toPath(), all.toString().getBytes(StandardCharsets.UTF_8));
+			return;
+		}
+		if ("ask-refused".equals(mode)) {
+			System.err.println("mebn-learning: error: no answer: the fake has none");
+			System.err.println("a line after it");
+			System.exit(1);
+		}
 		if (mode.startsWith("own-") || mode.startsWith("check-")) {
 			steps(out, mode.split("-", 3), Arrays.asList(rest).contains("--continue"));
 			return;

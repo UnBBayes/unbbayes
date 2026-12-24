@@ -211,6 +211,10 @@ opção? Eles não dizem qual opção escolher. Cada número conta só os casos 
 parecer boa porque os casos ruins dela ficam de fora. Por isso, entre primeiro a sua decisão e depois o que você vê depois
 dela.
 
+Os outros nós contam as duas opções de `Test`, como se ela tivesse jogado uma moeda e não contasse o resultado. Mas agora os
+dois lados não contam o mesmo: um resultado closed é mais provável sem o teste (33 %) do que com ele (24 %), então *sem teste*
+conta mais. Para ver as probabilidades com uma opção, escolha essa opção.
+
 ## Problemas conhecidos
 
 - [#625](https://github.com/UnBBayes/unbbayes/issues/625): o desenho corta nomes de seis letras ou mais

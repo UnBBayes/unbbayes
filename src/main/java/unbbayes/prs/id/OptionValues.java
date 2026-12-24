@@ -103,7 +103,7 @@ final class OptionValues {
 			if (isReadAtTheRoot(other)) {
 				for (Clique clique : pathToRoot(other)) {
 					// one pass for each option, and one for what was told before
-					cells += (long) clique.getProbabilityFunction().tableSize() * (other.getStatesSize() + 1);
+					cells += (long) clique.getProbabilitiesOfOptions().tableSize() * (other.getStatesSize() + 1);
 				}
 			}
 		}
@@ -123,7 +123,7 @@ final class OptionValues {
 
 	private static float[] inItsClique(DecisionNode decision) {
 		Clique clique = (Clique) decision.getAssociatedClique();
-		PotentialTable probabilities = clique.getProbabilityFunction();
+		PotentialTable probabilities = clique.getProbabilitiesOfOptions();
 		List<INode> others = new ArrayList<INode>();
 		for (int i = 0; i < probabilities.variableCount(); i++) {
 			if (probabilities.getVariableAt(i) != decision) {
@@ -162,18 +162,18 @@ final class OptionValues {
 		List<Message> told = new ArrayList<Message>();
 		for (int i = 0; i < path.size() - 1; i++) {
 			Clique clique = path.get(i);
-			told.add(new Message(clique, clique.getProbabilityFunction(), clique.getUtilityTable(), notIn(path.get(i + 1), clique)));
+			told.add(new Message(clique, clique.getProbabilitiesOfOptions(), clique.getUtilityTable(), notIn(path.get(i + 1), clique)));
 		}
 		float[] values = new float[decision.getStatesSize()];
 		for (int option = 0; option < values.length; option++) {
-			PotentialTable probabilities = (PotentialTable) path.get(0).getProbabilityFunction().clone();
+			PotentialTable probabilities = (PotentialTable) path.get(0).getProbabilitiesOfOptions().clone();
 			settle(probabilities, decision, option);
 			PotentialTable utilities = path.get(0).getUtilityTable();
 			for (int i = 0; i < told.size(); i++) {
 				Clique parent = path.get(i + 1);
 				Message now = new Message(path.get(i), probabilities, utilities, notIn(parent, path.get(i)));
 				Message before = told.get(i);
-				probabilities = (PotentialTable) parent.getProbabilityFunction().clone();
+				probabilities = (PotentialTable) parent.getProbabilitiesOfOptions().clone();
 				utilities = (PotentialTable) parent.getUtilityTable().clone();
 				if (now.probabilities == null) {
 					for (int k = 0; k < utilities.tableSize(); k++) {
@@ -214,8 +214,8 @@ final class OptionValues {
 
 	/** @return the expected utility of a clique, with the best options of its open decisions; 0 if its findings are impossible */
 	static double expectedUtility(Clique clique) {
-		return expectedUtility(product(clique.getUtilityTable(), clique.getProbabilityFunction()), clique.getNodesList(),
-				clique.getProbabilityFunction());
+		return expectedUtility(product(clique.getUtilityTable(), clique.getProbabilitiesOfOptions()), clique.getNodesList(),
+				clique.getProbabilitiesOfOptions());
 	}
 
 	private static double expectedUtility(UtilityTable products, List<Node> nodes, PotentialTable probabilities) {

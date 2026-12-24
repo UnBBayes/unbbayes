@@ -289,6 +289,13 @@ class CollectTest(unittest.TestCase):
             self.assertEqual(2, self.collect(fake, d))
             self.assertEqual(calls + 1, len(fake.paths), "a second collect only lists: every run and log is cached")
 
+    def test_a_run_that_is_listed_twice_counts_once(self):
+        jobs = run(1, 1, "2026-12-23T07:05:00Z")["jobs"]
+        fake = FakeGitHub([api_run(30), api_run(30), api_run(29)], {30: jobs, 29: jobs})
+        with tempfile.TemporaryDirectory() as d:
+            self.assertEqual(2, self.collect(fake, d, runs=2))
+            self.assertEqual(["29", "30"], sorted(os.listdir(d)))
+
     def test_all_logs_of_a_run_come_in_one_call(self):
         fake = FakeGitHub([api_run(29)], {29: run(29, 1, "2026-12-23T07:05:00Z")["jobs"]})
         with tempfile.TemporaryDirectory() as d:

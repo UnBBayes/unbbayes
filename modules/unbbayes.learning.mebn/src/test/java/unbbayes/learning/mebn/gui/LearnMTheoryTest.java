@@ -189,7 +189,7 @@ public class LearnMTheoryTest {
 
 	/**
 	 * #2712: MessageFormat takes a single apostrophe for a quote and then shows {0} as it is. So each text with a placeholder must show its values,
-	 * and a text without one, which is not formatted, must not have a doubled apostrophe. The Quality page formats all of its texts (#3021).
+	 * and a text without one, which is not formatted, must not have a doubled apostrophe. The Quality and Ask pages format all of their texts (#3021, #3023).
 	 */
 	@Test
 	public void everyTextWithAPlaceholderShowsItsValues() {
@@ -199,7 +199,7 @@ public class LearnMTheoryTest {
 			for (String key : Collections.list(texts.getKeys())) {
 				String text = texts.getString(key);
 				String where = texts.getClass().getSimpleName() + " " + key;
-				boolean quality = key.startsWith("quality.");
+				boolean quality = key.startsWith("quality.") || key.startsWith("ask.");
 				if (!quality && !text.contains("{0")) {
 					assertFalse(where, text.contains("''"));
 					continue;

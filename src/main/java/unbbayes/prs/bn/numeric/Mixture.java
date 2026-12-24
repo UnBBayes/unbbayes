@@ -47,6 +47,31 @@ final class Mixture {
 		return sum;
 	}
 
+	/**
+	 * Quick, also for very many rows, because it needs no quantile. The probability between two values is at most their distance
+	 * times the largest density. So quantiles that are this far apart in probability have a least distance, and it only has to be
+	 * more than a double can lose at the size of these values.
+	 *
+	 * @param step a probability
+	 * @return true if it is certain that {@link #quantile(double)} gives different values for all probabilities from step to
+	 *         1 - step that are at least step apart; false if two may be the same
+	 */
+	boolean isApart(double step) {
+		if (!(step > 100 * TOLERANCE)) {
+			return false; // the quantiles themselves aren't that precise
+		}
+		double peak = 0;
+		for (int i = 0; i < rows.length; i++) {
+			peak += weights[i] * rows[i].peakDensity();
+		}
+		double distance = step / 2 / peak; // half of the step is left for what the quantiles are off by
+		if (!(distance > (whole ? 1 : 0))) {
+			return false; // a whole number may have more probability than a step
+		}
+		double farthest = distance * (1L << 49); // up to here, neighbouring doubles are at most an eighth of the distance apart
+		return upTo(-farthest) < step / 2 && upTo(farthest) > 1 - step / 2;
+	}
+
 	/** @return a value with this probability below it or at it; for whole numbers, the smallest one with at least that */
 	double quantile(double p) {
 		if (rows.length == 1) {

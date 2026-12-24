@@ -368,6 +368,33 @@ public class InfluenceDiagramActionsTest extends ActionTestSupport {
 				+ "Impossible with this evidence, so without an expected utility: Drug = yes, Drug = no."));
 	}
 
+	/** A utility that has no connection to the only decision counts for every option. Core 4.52.0 left it out, and gave 0 and 0 (#3491). */
+	@Test
+	public void aUtilityWithNoConnectionToTheDecision() {
+		ok("new_network", "{'name': 'Drug'}");
+		ok("add_node", "{'name': 'Drug', 'type': 'decision', 'states': ['give', 'wait']}");
+		ok("add_node", "{'name': 'Sick', 'states': ['yes', 'no']}");
+		ok("add_node", "{'name': 'Cost', 'type': 'utility'}");
+		ok("add_edge", "{'from': 'Sick', 'to': 'Cost'}");
+		ok("set_cpt", "{'node': 'Sick', 'probabilities': [0.5, 0.5]}");
+		ok("set_cpt", "{'node': 'Cost', 'rows': [{'given': {'Sick': 'yes'}, 'probabilities': [-50]},"
+				+ "{'given': {'Sick': 'no'}, 'probabilities': [-10]}]}");
+		assertDrug(null, -30, -30);
+
+		// a second utility depends on the decision: both count
+		ok("add_node", "{'name': 'Price', 'type': 'utility'}");
+		ok("add_edge", "{'from': 'Drug', 'to': 'Price'}");
+		ok("set_cpt", "{'node': 'Price', 'probabilities': [-5, 0]}");
+		assertDrug(null, -35, -30);
+		assertDrug("{'evidence': {'Sick': 'yes'}}", -55, -50);
+	}
+
+	private void assertDrug(String arguments, double give, double wait) {
+		JSONArray values = ok("expected_utilities", arguments).getJSONArray("decisions").getJSONObject(0).getJSONArray("expectedUtilities");
+		assertEquals(give, values.getDouble(0), 1e-4);
+		assertEquals(wait, values.getDouble(1), 1e-4);
+	}
+
 	/** The order is easy or hard, and Second sees it. With a good review but no order, the engine gives First 78.16 of at most 60 (#3528). */
 	@Test
 	public void noUtilitiesBeforeAnotherDecision() {

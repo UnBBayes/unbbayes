@@ -442,7 +442,7 @@ final class QualityPage extends JPanel {
 	private JPanel pickCard() {
 		final List<Column> columns = say.pickColumns();
 		open.column = Math.min(open.column, columns.size() - 1);
-		final JComboBox<String> column = combo("pickColumn", "pick.column"), value = combo("pickValue", "pick.value");
+		final JComboBox<String> column = Ui.combo("pickColumn", say.say("pick.column")), value = Ui.combo("pickValue", say.say("pick.value"));
 		for (Column c : columns) {
 			column.addItem(say.name(c.name));
 		}
@@ -488,34 +488,5 @@ final class QualityPage extends JPanel {
 				Ui.gap(4), limit);
 		card.setName("pickCard");
 		return card;
-	}
-
-	private JComboBox<String> combo(String name, String spoken) {
-		JComboBox<String> box = new JComboBox<String>() {
-			private static final long serialVersionUID = 1L;
-
-			@Override
-			public Dimension getMaximumSize() {
-				return new Dimension(260, getPreferredSize().height);
-			}
-
-			@Override
-			public Dimension getMinimumSize() { // a long value must not make the page wider
-				return new Dimension(80, getPreferredSize().height);
-			}
-		};
-		box.setName(name);
-		box.setFont(Ui.font(Font.PLAIN, Ui.BODY));
-		box.getAccessibleContext().setAccessibleName(say.say(spoken));
-		box.setRenderer(new javax.swing.DefaultListCellRenderer() {
-			private static final long serialVersionUID = 1L;
-
-			@Override
-			public Component getListCellRendererComponent(javax.swing.JList<?> list, Object value, int index, boolean selected, boolean focus) {
-				putClientProperty("html.disable", Boolean.TRUE);
-				return super.getListCellRendererComponent(list, value, index, selected, focus);
-			}
-		});
-		return box;
 	}
 }

@@ -1,0 +1,399 @@
+{
+  "format": "mebn-learning-theory/1",
+  "min_support": 20,
+  "schema": {
+    "types": [
+      "Machine",
+      "Reading"
+    ],
+    "fks": [
+      {
+        "name": "Reading.machine",
+        "src": "Reading",
+        "dst": "Machine"
+      }
+    ],
+    "attrs": [
+      {
+        "name": "Machine.Kind",
+        "etype": "Machine",
+        "r": 3
+      },
+      {
+        "name": "Reading.Temp",
+        "etype": "Reading",
+        "r": 3
+      },
+      {
+        "name": "Reading.Part",
+        "etype": "Reading",
+        "r": 6
+      },
+      {
+        "name": "Reading.Stopped",
+        "etype": "Reading",
+        "r": 2
+      }
+    ],
+    "subs": {},
+    "order": [
+      "Machine.Kind",
+      "Reading.Temp",
+      "Reading.Part",
+      "Reading.Stopped"
+    ]
+  },
+  "subclass_shares": {},
+  "families": {
+    "Machine.Kind": {
+      "entity_type": "Machine",
+      "states": 3,
+      "arcs": [],
+      "map": {
+        "features": [],
+        "gate": null,
+        "gate_probability": 0.0,
+        "posterior_weight": 1.0,
+        "table": [
+          [
+            0.33333333333333337,
+            0.33333333333333337,
+            0.33333333333333337
+          ]
+        ],
+        "source": "data",
+        "rows": [
+          {
+            "label": "all groundings",
+            "cases": 45,
+            "probabilities": [
+              0.33333333333333337,
+              0.33333333333333337,
+              0.33333333333333337
+            ],
+            "low": false
+          }
+        ],
+        "related": []
+      },
+      "log_evidence": 0.0,
+      "local_distribution": "table"
+    },
+    "Reading.Temp": {
+      "entity_type": "Reading",
+      "states": 3,
+      "arcs": [
+        {
+          "path": [
+            {
+              "fk": "Reading.machine",
+              "fwd": true
+            }
+          ],
+          "attr": "Machine.Kind",
+          "description": "Machine.Kind via Reading.machine",
+          "probability": 1.0,
+          "source": "data"
+        }
+      ],
+      "map": {
+        "features": [
+          {
+            "path": [
+              {
+                "fk": "Reading.machine",
+                "fwd": true
+              }
+            ],
+            "attr": "Machine.Kind",
+            "agg": [
+              "VALUE"
+            ]
+          }
+        ],
+        "gate": null,
+        "gate_probability": 0.0,
+        "posterior_weight": 1.0,
+        "table": [
+          [
+            0.02368866328257191,
+            0.8993231810490694,
+            0.0769881556683587
+          ],
+          [
+            0.9338118022328549,
+            0.06539074960127592,
+            0.0007974481658692184
+          ],
+          [
+            0.0008658008658008657,
+            0.03982683982683982,
+            0.9593073593073592
+          ]
+        ],
+        "source": "data",
+        "rows": [
+          {
+            "label": "Machine.Kind via Reading.machine = 0",
+            "cases": 131,
+            "probabilities": [
+              0.02368866328257191,
+              0.8993231810490694,
+              0.0769881556683587
+            ],
+            "low": false
+          },
+          {
+            "label": "Machine.Kind via Reading.machine = 1",
+            "cases": 139,
+            "probabilities": [
+              0.9338118022328549,
+              0.06539074960127592,
+              0.0007974481658692184
+            ],
+            "low": false
+          },
+          {
+            "label": "Machine.Kind via Reading.machine = 2",
+            "cases": 128,
+            "probabilities": [
+              0.0008658008658008657,
+              0.03982683982683982,
+              0.9593073593073592
+            ],
+            "low": false
+          }
+        ],
+        "related": [
+          {
+            "attr": "Machine.Kind",
+            "path": [
+              {
+                "fk": "Reading.machine",
+                "fwd": true
+              }
+            ],
+            "min": 1,
+            "max": 1,
+            "mean": 1.0
+          }
+        ]
+      },
+      "log_evidence": -118.85351791085665,
+      "local_distribution": "table"
+    },
+    "Reading.Part": {
+      "entity_type": "Reading",
+      "states": 6,
+      "arcs": [
+        {
+          "path": [
+            {
+              "fk": "Reading.machine",
+              "fwd": true
+            },
+            {
+              "fk": "Reading.machine",
+              "fwd": false
+            }
+          ],
+          "attr": "Reading.Temp",
+          "description": "Reading.Temp via Reading.machine . ~Reading.machine",
+          "probability": 1.1549445409882889e-08,
+          "source": "data"
+        },
+        {
+          "path": [],
+          "attr": "Reading.Temp",
+          "description": "Reading.Temp via same entity",
+          "probability": 1.404579742405597e-15,
+          "source": "data"
+        },
+        {
+          "path": [
+            {
+              "fk": "Reading.machine",
+              "fwd": true
+            }
+          ],
+          "attr": "Machine.Kind",
+          "description": "Machine.Kind via Reading.machine",
+          "probability": 9.334872053586615e-16,
+          "source": "data"
+        }
+      ],
+      "map": {
+        "features": [],
+        "gate": null,
+        "gate_probability": 0.0,
+        "posterior_weight": 0.9999999884505543,
+        "table": [
+          [
+            0.28863826232247286,
+            0.24853801169590645,
+            0.22598162071846284,
+            0.07811194653299917,
+            0.09816207184628237,
+            0.06056808688387636
+          ]
+        ],
+        "source": "data",
+        "rows": [
+          {
+            "label": "all groundings",
+            "cases": 398,
+            "probabilities": [
+              0.28863826232247286,
+              0.24853801169590645,
+              0.22598162071846284,
+              0.07811194653299917,
+              0.09816207184628237,
+              0.06056808688387636
+            ],
+            "low": false
+          }
+        ],
+        "related": []
+      },
+      "log_evidence": -669.0183283881411,
+      "local_distribution": "table"
+    },
+    "Reading.Stopped": {
+      "entity_type": "Reading",
+      "states": 2,
+      "arcs": [
+        {
+          "path": [],
+          "attr": "Reading.Temp",
+          "description": "Reading.Temp via same entity",
+          "probability": 0.999996877123559,
+          "source": "data"
+        },
+        {
+          "path": [
+            {
+              "fk": "Reading.machine",
+              "fwd": true
+            }
+          ],
+          "attr": "Machine.Kind",
+          "description": "Machine.Kind via Reading.machine",
+          "probability": 0.37730181076665886,
+          "source": "data"
+        },
+        {
+          "path": [
+            {
+              "fk": "Reading.machine",
+              "fwd": true
+            },
+            {
+              "fk": "Reading.machine",
+              "fwd": false
+            }
+          ],
+          "attr": "Reading.Temp",
+          "description": "Reading.Temp via Reading.machine . ~Reading.machine",
+          "probability": 0.004572597361720427,
+          "source": "data"
+        },
+        {
+          "path": [
+            {
+              "fk": "Reading.machine",
+              "fwd": true
+            },
+            {
+              "fk": "Reading.machine",
+              "fwd": false
+            }
+          ],
+          "attr": "Reading.Part",
+          "description": "Reading.Part via Reading.machine . ~Reading.machine",
+          "probability": 0.0018559973687891584,
+          "source": "data"
+        },
+        {
+          "path": [],
+          "attr": "Reading.Part",
+          "description": "Reading.Part via same entity",
+          "probability": 9.775018628484077e-12,
+          "source": "data"
+        }
+      ],
+      "map": {
+        "features": [
+          {
+            "path": [],
+            "attr": "Reading.Temp",
+            "agg": [
+              "VALUE"
+            ]
+          }
+        ],
+        "gate": null,
+        "gate_probability": 0.0,
+        "posterior_weight": 0.6162696479237237,
+        "table": [
+          [
+            0.9987499999999998,
+            0.0012499999999999998
+          ],
+          [
+            0.7493702770780857,
+            0.2506297229219143
+          ],
+          [
+            0.0012499999999999998,
+            0.9987499999999998
+          ]
+        ],
+        "source": "data",
+        "rows": [
+          {
+            "label": "Reading.Temp via same entity = 0",
+            "cases": 133,
+            "probabilities": [
+              0.9987499999999998,
+              0.0012499999999999998
+            ],
+            "low": false
+          },
+          {
+            "label": "Reading.Temp via same entity = 1",
+            "cases": 132,
+            "probabilities": [
+              0.7493702770780857,
+              0.2506297229219143
+            ],
+            "low": false
+          },
+          {
+            "label": "Reading.Temp via same entity = 2",
+            "cases": 133,
+            "probabilities": [
+              0.0012499999999999998,
+              0.9987499999999998
+            ],
+            "low": false
+          }
+        ],
+        "related": [
+          {
+            "attr": "Reading.Temp",
+            "path": [],
+            "min": 1,
+            "max": 1,
+            "mean": 1.0
+          }
+        ]
+      },
+      "log_evidence": -82.73294308466286,
+      "local_distribution": "table"
+    }
+  },
+  "aggregators": [
+    "ANY",
+    "VALUE"
+  ]
+}

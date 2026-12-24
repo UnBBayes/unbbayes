@@ -98,12 +98,41 @@ public class ClassWithoutItsParentTest {
 		assertEquals("one of them is read without its parent", 1, io.getLoadWarnings().size());
 	}
 
-	/** Two classes are each below the other, and the reasoner finds that they are the same. */
+	/** Two classes are each below the other: the reasoner finds that they are the same, and a message names both. */
 	@Test(timeout = TIME_LIMIT)
 	public void twoClassesBelowEachOther() throws Exception {
+		useTheReasoner();
 		ObjectEntityContainer entities = open(subclass("#A1", "#A2") + subclass("#A2", "#A1")).getObjectEntityContainer();
 		assertNotNull(entities.getObjectEntityByName("A1"));
 		assertNotNull(entities.getObjectEntityByName("A2"));
+		assertOneMessageNames("A1, A2");
+	}
+
+	/** One message for the whole circle, and none for the class below it, which keeps its parent. */
+	@Test(timeout = TIME_LIMIT)
+	public void aCircleOfThreeAndAClassBelowIt() throws Exception {
+		useTheReasoner();
+		ObjectEntityContainer entities = open(subclass("#A1", "#A2") + subclass("#A2", "#A3") + subclass("#A3", "#A1")
+				+ subclass("#B", "#A2")).getObjectEntityContainer();
+		assertOneMessageNames("A1, A2, A3");
+		TreeSet<String> parents = new TreeSet<String>();
+		for (ObjectEntity parent : entities.getParentsOfObjectEntity(entities.getObjectEntityByName("B"))) {
+			parents.add(parent.getName());
+		}
+		assertTrue(parents.toString(), parents.contains("A1") || parents.contains("A2") || parents.contains("A3"));
+	}
+
+	/** UnBBayes reads with HermiT. An assertion of its own fails on valid models, and assertions are only on in tests. */
+	private void useTheReasoner() {
+		org.semanticweb.HermiT.hierarchy.InstanceManager.class.getClassLoader()
+				.setClassAssertionStatus(org.semanticweb.HermiT.hierarchy.InstanceManager.class.getName(), false);
+		io.setToInitializeReasoner(true);
+	}
+
+	private void assertOneMessageNames(String types) {
+		assertEquals(1, io.getLoadWarnings().size());
+		assertEquals(ReadingWarnings.SAME_TYPE, io.getLoadWarnings().get(0).getCode());
+		assertTrue(io.getLoadWarnings().get(0).getMessage(), io.getLoadWarnings().get(0).getMessage().contains(": " + types + "."));
 	}
 
 	/** The reader of PR-OWL 1 models, which is the one above, has a loop of its own. */
@@ -126,6 +155,21 @@ public class ClassWithoutItsParentTest {
 		assertNotNull(mebn.getObjectEntityContainer().getObjectEntityByName("OwnNode"));
 		assertNotNull(mebn.getObjectEntityContainer().getObjectEntityByName("A1"));
 		assertNotNull(mebn.getObjectEntityContainer().getObjectEntityByName("A2"));
+	}
+
+	/** With the reasoner, the reader above names the classes of a circle too. */
+	@Test(timeout = TIME_LIMIT)
+	public void theReaderAboveNamesThemToo() throws Exception {
+		useTheReasoner();
+		open(subclass("#A1", "#A2") + subclass("#A2", "#A1"));
+		MultiEntityBayesianNetwork mebn = IRIAwareMultiEntityBayesianNetwork.getInstance("again");
+		OWLAPICompatiblePROWLIO above = new OWLAPICompatiblePROWLIO();
+		above.setNonPROWLClassExtractor(io.getNonPROWLClassExtractor());
+		above.setLastOWLOntology(io.getLastOWLOntology());
+		above.setLastOWLReasoner(io.getLastOWLReasoner());
+		above.loadObjectEntity(io.getLastOWLOntology(), mebn);
+		assertEquals(1, above.getLoadWarnings().size());
+		assertTrue(above.getLoadWarnings().get(0).getMessage().contains(": A1, A2."));
 	}
 
 	/** The parent is a class of PR-OWL 2 itself, which is never an entity. */

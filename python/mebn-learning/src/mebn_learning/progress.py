@@ -160,6 +160,16 @@ class _Cancel:
 _cancel: _Cancel | None = None  # of the block that the main thread is in
 
 
+@contextmanager
+def uninterrupted() -> Iterator[None]:
+    """A cancel asked for inside comes at the end. Outside :func:`cancellable`, or in another thread, nothing changes."""
+    if _cancel is None or threading.current_thread() is not threading.main_thread():
+        yield
+        return
+    with _cancel.later():
+        yield
+
+
 def run_program(cmd: Sequence[str], timeout: float | None = None, **kwargs) -> subprocess.CompletedProcess:
     """``subprocess.run(cmd, check=False)`` that a cancel can't leave running (#3416). ``subprocess.run`` stops the program
     only once ``Popen`` has returned: a signal just before that raises :class:`Cancelled` while the program runs already and

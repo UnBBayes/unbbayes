@@ -244,8 +244,8 @@ In the desktop editor the same network shows the decision and utility nodes. Ent
 ![oil-wildcatter.net in UnBBayes with Test = yes and Seismic = diffuse](../assets/mcp-tutorial/oil/light/03-evidence.png#only-light)
 ![oil-wildcatter.net in UnBBayes with Test = yes and Seismic = diffuse](../assets/mcp-tutorial/oil/dark/03-evidence.png#only-dark)
 
-One thing to know: the probability of the evidence assumes the decisions you have not made yet are chosen
-uniformly at random (issue #936), and the answer says so.
+One thing to know: while a decision is open, all probabilities are those you'd have if its option had been picked at
+random, each one equally likely, and you hadn't been told which. The answer says so.
 
 ## 7. Make sure Claude uses UnBBayes
 

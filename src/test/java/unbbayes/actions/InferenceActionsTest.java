@@ -266,7 +266,8 @@ public class InferenceActionsTest extends ActionTestSupport {
 
 		// D1, D2 and D3 are undecided: all three tools say what P(evidence) assumes (#936)
 		session.clearEvidence();
-		String assumption = "P(evidence) assumes the undecided decisions [D1, D2, D3] are chosen uniformly at random.";
+		String assumption = "While the decisions D1, D2, D3 are open, P(evidence) and the probabilities are those you'd have if their options had been"
+				+ " picked at random, each one equally likely, and you hadn't been told which. To see the probabilities for one option, choose it.";
 		assertNote("set_evidence", "{'evidence': {'C5': 'one defect'}}", assumption, true);
 		assertNote("query", null, assumption, true);
 		assertNote("query_scenarios", "{'scenarios': [{'C5': 'one defect'}]}", assumption, true);
@@ -274,13 +275,13 @@ public class InferenceActionsTest extends ActionTestSupport {
 		session.clearEvidence();
 		// (C5 stays out: with no test done, "one defect" is impossible)
 		String all = "{'D1': 'no test', 'D2': 'no test', 'D3': 'buy'}";
-		assertNote("set_evidence", "{'evidence': " + all + "}", "assumes the undecided", false);
-		assertNote("query", null, "assumes the undecided", false);
-		assertNote("query_scenarios", "{'scenarios': [" + all + "]}", "assumes the undecided", false);
+		assertNote("set_evidence", "{'evidence': " + all + "}", "picked at random", false);
+		assertNote("query", null, "picked at random", false);
+		assertNote("query_scenarios", "{'scenarios': [" + all + "]}", "picked at random", false);
 		// one decision left open: the note names only that one
 		session.clearEvidence();
 		ok("set_evidence", "{'evidence': {'D1': 'no test', 'D2': 'no test'}}");
-		assertNote("query", null, "the undecided decisions [D3] are", true);
+		assertNote("query", null, "While the decision D3 is open, P(evidence) and the probabilities are those you'd have if its option had been", true);
 	}
 
 	/** Runs the action; both its notes and its summary contain the text, or (false) neither does. */

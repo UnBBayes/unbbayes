@@ -55,6 +55,35 @@ On one Mac with other programs running (2026-12-24), estimated and real seconds 
 It is not a promise. It leaves out the noisy-or candidate (`--noisy-or`), writing the files, and what other programs do to the computer meanwhile, so the time is
 rounded down and called *at least*.
 
+## Several at once
+
+`learn` learns several columns at once, and `learn-data` several rounds and halves, each in a process of its own (#3031). **The result is the same byte for byte
+with any number.** Without `--jobs`:
+
+- **up to 4 processes,** and no more than the computer has cores;
+- **one** when learning takes less than about 2 seconds, because starting the others takes 0.2 to 0.6 seconds;
+- **only as many as the memory limit has room for,** also when `--jobs` asks for more. Each process needs about 60 MB for Python, a copy of the tables, and the
+  memory of learning one column. With one process nothing is copied.
+
+The numbers that it says before learning are those of all processes together. *Cancel*, an error, or the end of the program itself leaves none of them running.
+
+Seconds on one Mac that other programs were using too (2026-12-24, the median of three runs). The numbers of jobs were set by hand, also where the program itself would
+use one:
+
+| What | 1 job | 2 | 4 | 8 |
+|---|---:|---:|---:|---:|
+| `learn`, 10 columns, 500 rows, 2 parents | 0.01 | 0.19 | 0.20 | 0.24 |
+| `learn`, 12 columns, 100,000 rows, 2 parents | 0.19 | 0.45 | 0.78 | – |
+| `learn`, the bundled example, 3 parents | 1.6 | 1.1 | 0.9 | 1.0 |
+| `learn`, 60 columns, 2,000 rows, 3 parents | 1.4 | 1.0 | 0.9 | 1.4 |
+| `learn`, 41 columns, 200,000 rows, 2 parents | 2.8 | 1.9 | 1.5 | 1.8 |
+| `learn-data`, 2,000 rows in the largest table | 0.9 | 0.8 | 0.9 | 1.6 |
+| `learn-data`, 20,000 rows | 6.2 | 3.7 | 2.5 | 2.6 |
+| `learn-data`, 100,000 rows | 29.5 | 14.8 | 9.6 | 9.0 |
+
+For `learn-data` these are the learning parts only, without Java and the files. 8 jobs were hardly ever faster than 4 and need about twice the memory, so 4 is the most
+without `--jobs`.
+
 ## How good it is
 
 On one Mac (2026-12-24), estimated and real seconds for learning once:
@@ -72,22 +101,22 @@ Below a tenth of a second it can be off by a third, which doesn't matter: it say
 The memory that a process gained at its peak, every value with 3 states (2026-12-24, two or three runs each). `learn` always estimates first, so the last
 column is what it needs:
 
-| Data | Parents | Sets | Formula, MB | Learning alone, MB | Estimate, then learning, MB |
-|---|---:|---:|---:|---:|---:|
-| 41 columns, 200,000 rows | 2 | 11,520 | 116 | 120 to 123 | 137 to 145 |
-| 41 columns, 1,000,000 rows | 2 | 11,520 | 576 | 529 to 544 | 622 to 637 |
-| 12 columns, 1,000,000 rows | 3 | 792 | 242 | 191 to 198 | 204 to 206 |
-| 60 columns, 2,000 rows | 3 | 523,684 | 51 | 18 to 25 | 21 to 22 |
-| 100 columns, 2,000 rows | 3 | 4,087,974 | 372 | 354 to 365 | 358 to 359 |
-| 4 linked tables, the largest with 1,000,000 rows | 2 | 1,159 | 538 | 495 to 498 | 580 to 586 |
-| The same with 6 states | 2 | 2,413 | 1,049 | 924 to 927 | 1,123 to 1,137 |
-| The same with 200,000 rows and more columns | 2 | 3,014 | 136 | 136 to 149 | 155 to 161 |
-| The same with 200,000 rows and a subclass | 2 | 2,275 | 108 | 141 to 152 | 147 to 149 |
-| The same with 20,000 rows | 3 | 26,334 | 17 | 22 to 27 | 30 to 31 |
+| Data | Parents | Sets | Formula, MB | Mac: learning alone, MB | Mac: estimate, then learning, MB | Linux: both, MB |
+|---|---:|---:|---:|---:|---:|---:|
+| 41 columns, 200,000 rows | 2 | 11,520 | 116 | 120 to 123 | 137 to 145 | 121 |
+| 41 columns, 1,000,000 rows | 2 | 11,520 | 576 | 529 to 544 | 622 to 637 | 509 |
+| 12 columns, 1,000,000 rows | 3 | 792 | 242 | 191 to 198 | 204 to 206 | 178 |
+| 60 columns, 2,000 rows | 3 | 523,684 | 51 | 18 to 25 | 21 to 22 | 13 |
+| 100 columns, 2,000 rows | 3 | 4,087,974 | 372 | 354 to 365 | 358 to 359 | – |
+| 4 linked tables, the largest with 1,000,000 rows | 2 | 1,159 | 538 | 495 to 498 | 580 to 586 | 345 |
+| The same with 6 states | 2 | 2,413 | 1,049 | 924 to 927 | 1,123 to 1,137 | – |
+| The same with 200,000 rows and more columns | 2 | 3,014 | 136 | 136 to 149 | 155 to 161 | 93 |
+| The same with 200,000 rows and a subclass | 2 | 2,275 | 108 | 141 to 152 | 147 to 149 | 70 |
+| The same with 20,000 rows | 3 | 26,334 | 17 | 22 to 27 | 30 to 31 | 11 |
 
 So it can say two to three times as much as a small learning takes. With the estimate before it, learning took up to 11% more than the formula says in the
 three tables that need over 500 MB, and up to 80% more in the small ones. The estimate asks for about as much memory as learning does, but on a Mac not all that it frees
-is used again. This can differ on Windows and Linux, where it hasn't been measured.
+is used again. On Linux (one run each, in Docker) it is, and nothing took more than 4% over the formula. It hasn't been measured on Windows.
 
 The sets of a single column with 3 parents and few rows:
 

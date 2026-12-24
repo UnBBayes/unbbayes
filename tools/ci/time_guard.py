@@ -11,8 +11,8 @@ wall time is made fast first or ships optional. This is the check that keeps it 
 - this run: DIR/jobs.json (the run's jobs from the API, {"jobs": [...]}) and DIR/<job id>.log (a test job's log), the
   layout of ci_baseline's cache, so the same parser reads both;
 
-and writes a Markdown table of what got slower. The thresholds are in time-guard.json beside this file (the Uber TL's
-ruling on #2686) and nowhere else:
+and writes a Markdown table of what got slower. The thresholds are in time-guard.json beside this file and nowhere
+else. The Uber TL decides them: first on #2686, changed in #3666 with the measurements there:
 
 - a test class that main has: above main's p90 by more than 25% AND by more than 5 s, in EVERY job of the run that runs it
   (the core's classes run in two or three jobs: a real slowdown shows in all of them, a stutter of one runner in one);
@@ -23,7 +23,8 @@ ruling on #2686) and nowhere else:
 - the run's wall time over 300 s: reported only, until main is under it.
 
 Before a time is compared it is divided by the speed of its runner: the median, over the classes of that job, of this run's
-time by main's p50, never under 1. On 2026-12-24 that median went from 0.6 to 1.4. The first version of these rules compared
+time by main's p50, never under 1. A job with fewer than 5 such classes has no known speed: its flags for a slower class, a slower
+job and the 300 s line are only reported. On 2026-12-24 that median went from 0.6 to 1.4. The first version of these rules compared
 with p50, in any one job, without the runner's speed: it flagged 57 of 60 pull request Builds. This one flags 4 of the same
 60, and 3 of those had a new slow test (#2686 has the numbers).
 
@@ -69,19 +70,28 @@ def _is(name, entries):
     return any(name == e or name.startswith(e + " (") for e in entries)
 
 
+UNKNOWN_SPEED = " (reported only: too few test classes to know the speed of the runner)"
+
+
 def shown(name):
     """A class's key for a table cell: GitHub ends the cell at a "|", even inside backticks."""
     return name.replace("|", " · ")
 
 
-def speeds(cur, base_classes, thin):
-    """{shard: how much slower than usual its runner was}: the median ratio of its classes to main's p50, at least 1."""
+def factors(cur, base_classes, thin):
+    """{shard: its classes' times against main's p50, as one number (the median ratio)}; 1.0 is as usual, 1.4 is 40% slower.
+    A shard with fewer than 5 classes to measure by is not in it."""
     ratios = {}
     for key, now in cur["classes"].items():
         b = base_classes.get(key)
         if b and b["n"] >= thin and b["p50"] >= 0.5:      # shorter ones are mostly rounding and start-up
             ratios.setdefault(key.split("|", 1)[0], []).append(now / b["p50"])
-    return {shard: max(1.0, statistics.median(v)) for shard, v in ratios.items() if len(v) >= 5}
+    return {shard: statistics.median(v) for shard, v in ratios.items() if len(v) >= 5}
+
+
+def speeds(cur, base_classes, thin):
+    """{shard: how much slower than usual its runner was}, at least 1. The flags of a shard that is not in it never fail."""
+    return {shard: max(1.0, f) for shard, f in factors(cur, base_classes, thin).items()}
 
 
 def class_flags(cur, base_classes, speed, t):
@@ -104,10 +114,12 @@ def class_flags(cur, base_classes, speed, t):
     for rows in seen.values():
         if all(r[0] for r in rows):
             _, _, key, now, b = max(rows, key=lambda r: r[1])
+            known_speed = any(r[2].split("|", 1)[0] in speed for r in rows)
             flags.append({"kind": "class", "name": key, "now": now, "p50": b["p50"], "p90": b["p90"],
-                          "fails": key.split("|", 1)[0] not in quiet,
+                          "fails": key.split("|", 1)[0] not in quiet and known_speed,
                           "why": f"more than {round((c['over_p90_ratio'] - 1) * 100)}% and {c['over_p90_seconds']} s above main's p90"
-                                 + (f", in all {len(rows)} jobs that run it" if len(rows) > 1 else "")})
+                                 + (f", in all {len(rows)} jobs that run it" if len(rows) > 1 else "")
+                                 + ("" if known_speed else UNKNOWN_SPEED)})
     return flags
 
 
@@ -131,14 +143,17 @@ def compare(baseline, cur, t):
             j = t["job"]
             fair = now / speed.get(shard, 1.0)
             if fair > b["p90"] and fair > b["p50"] * j["over_p50_ratio"] and fair > b["p50"] + j["over_p50_seconds"]:
-                flags.append({"kind": "job", "name": name, "now": now, "p50": b["p50"], "p90": b["p90"], "fails": may_fail,
+                flags.append({"kind": "job", "name": name, "now": now, "p50": b["p50"], "p90": b["p90"],
+                              "fails": may_fail and shard in speed,
                               "why": f"above main's p90, and more than {round((j['over_p50_ratio'] - 1) * 100)}% and "
-                                     f"{j['over_p50_seconds']} s above its p50"})
+                                     f"{j['over_p50_seconds']} s above its p50"
+                                     + ("" if shard in speed else UNKNOWN_SPEED)})
         if now > t["job_limit_seconds"]:
             debt = _is(name, t.get("known_debt_jobs", [])) or bool(b and b["p90"] > t["job_limit_seconds"])
             flags.append({"kind": "job-limit", "name": name, "now": now, "p50": b["p50"] if b else None,
-                          "p90": b["p90"] if b else None, "fails": may_fail and not debt,
-                          "why": f"over {t['job_limit_seconds']} s" + (" (known debt: reported, never fails here)" if debt else "")})
+                          "p90": b["p90"] if b else None, "fails": may_fail and not debt and shard in speed,
+                          "why": f"over {t['job_limit_seconds']} s" + (" (known debt: reported, never fails here)" if debt else
+                                                                      "" if shard in speed else UNKNOWN_SPEED)})
 
     if cur.get("wall") is not None and cur["wall"] > t["run_wall_seconds"]:
         w = (baseline or {}).get("wall") or {}
@@ -166,7 +181,7 @@ def _s(x):
     return "-" if x is None else (f"{x:.0f} s" if x >= 10 else f"{x:.1f} s")
 
 
-def markdown(baseline, cur, flags, line):
+def markdown(baseline, cur, flags, line, thin=10):
     out = ["## CI time budget", ""]
     if not baseline or not baseline.get("runs"):
         out += ["No baseline to compare with (the nightly baseline file is missing or empty): nothing flagged.", ""]
@@ -175,7 +190,13 @@ def markdown(baseline, cur, flags, line):
     w = (baseline or {}).get("wall") or {}
     out += [f"- This run: wall time **{_s(cur.get('wall'))}** (main p50 {_s(w.get('p50'))}, p90 {_s(w.get('p90'))}); "
             f"longest job {_s(max(cur['jobs'].values()) if cur['jobs'] else None)}.",
-            f"- Verdict: {line}.", ""]
+            f"- Verdict: {line}."]
+    speed = factors(cur, (baseline or {}).get("classes") or {}, thin)
+    if speed:
+        # said openly, because the comparison divides by it: a change that slows a whole job alike shows here and in no flag
+        out.append("- Test times of each job against main's (1.0 = as usual; one job far above the others may be the change, "
+                   "not the runner): " + ", ".join(f"{s} **{f:.1f}**" for s, f in sorted(speed.items(), key=lambda x: -x[1])) + ".")
+    out.append("")
     if flags:
         out += ["| What | Name | Now | Main p50 | Main p90 | Why | May fail |", "|---|---|---|---|---|---|---|"]
         for f in flags:
@@ -220,7 +241,7 @@ def main(argv=None):
     cur = current(load_run(a.run))
     flags = compare(baseline, cur, t)
     code, line = verdict(flags, [x.strip() for x in a.labels.split(",") if x.strip()], t, a.enforce)
-    text = markdown(baseline, cur, flags, line)
+    text = markdown(baseline, cur, flags, line, t.get("min_runs", 10))
     sys.stdout.write(text)
     if a.summary:
         with open(a.summary, "a", encoding="utf-8") as f:

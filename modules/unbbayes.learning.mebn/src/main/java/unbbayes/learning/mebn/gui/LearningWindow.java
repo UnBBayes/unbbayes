@@ -5,7 +5,9 @@ import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.GraphicsEnvironment;
+import java.awt.HeadlessException;
 import java.awt.Toolkit;
+import java.awt.datatransfer.StringSelection;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.awt.event.InputEvent;
@@ -43,6 +45,11 @@ public final class LearningWindow extends JPanel {
 	/** The property that changes with the window's title. */
 	public static final String TITLE = "learningWindowTitle";
 
+	interface Clip {
+		/** @throws IllegalStateException when another program is using the clipboard */
+		void put(String text);
+	}
+
 	private final ResourceBundle words;
 	private final WindowHost host;
 	private final StartPage start;
@@ -57,6 +64,21 @@ public final class LearningWindow extends JPanel {
 	private QualityPage.Open qualityOpen = new QualityPage.Open();
 	/** Asks where to save the report. */
 	QualitySaver saver = QualitySaver.FILES;
+	/** The open run's question, or null before its Ask page was opened; and why it can't be asked, or null. */
+	private AskModel question;
+	private String noQuestion;
+	/** Goes up when the open run changes, so that tables that are still being read for another one are dropped. */
+	private int asking;
+	/** The Ask page, or null when it isn't open. */
+	private AskPage askPage;
+	/** A test's fake of {@link AskCommand}, or null. */
+	AskProgram asker;
+	/** Puts an answer in the clipboard. */
+	Clip clip = new Clip() {
+		public void put(String text) {
+			Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new StringSelection(text), null);
+		}
+	};
 	private JPanel foot;
 	private JLabel status;
 	/** How the open run was when the window last looked. */
@@ -209,6 +231,7 @@ public final class LearningWindow extends JPanel {
 
 	/** The window is gone: stops what only it waits for. A run that learns goes on. */
 	void close() {
+		closeQuestion();
 		closeTables();
 	}
 
@@ -506,6 +529,7 @@ public final class LearningWindow extends JPanel {
 
 	/** Shows the start page, with the program looked for and the runs read again. */
 	public void showStart() {
+		closeQuestion();
 		closeTables();
 		model = null;
 		folder = null;
@@ -563,6 +587,7 @@ public final class LearningWindow extends JPanel {
 	List<String> fake;
 
 	private void open(final RunModel model, RunFolder folder, LearnRun run) {
+		closeQuestion();
 		if (model.getPath() != LearningPaths.OWN_DATA || folder != null && (kept == null || kept != tables)) {
 			closeTables(); // the open run isn't about them
 		}
@@ -594,6 +619,9 @@ public final class LearningWindow extends JPanel {
 	/** The open run went on. A page that shows it is put up to date in place; when the last step ends, the result opens. */
 	private void follow() {
 		StepState before = seen, now = model.getRun();
+		if (now != before) {
+			closeQuestion(); // its tables may be others now
+		}
 		if (learning == null || step != model.getPath().learnStep()) {
 			if (now != before) {
 				show(step);
@@ -712,7 +740,9 @@ public final class LearningWindow extends JPanel {
 					}
 				}, open);
 		quality = null;
-		page.add(learning != null ? learning : step == dataStep() ? dataPage() : step == columnsStep() ? columnsPage() : isQuality() && folder != null ? qualityPage() : Ui.pad(stepPage(), 16, 18, 14, 18));
+		askPage = null;
+		page.add(learning != null ? learning : step == dataStep() ? dataPage() : step == columnsStep() ? columnsPage() : isQuality() && folder != null ? qualityPage()
+				: isAsk() && folder != null ? askPage() : Ui.pad(stepPage(), 16, 18, 14, 18));
 		foot = footer();
 		page.add(foot, BorderLayout.SOUTH);
 		add(page);
@@ -775,7 +805,7 @@ public final class LearningWindow extends JPanel {
 		return keys != null ? keys : data;
 	}
 
-	/** The page of a step that isn't built yet; they come with #3019 to #3024. {@link LearnPage} is the one that learns, and {@link QualityPage} the first result. */
+	/** The page of a step that isn't built yet; they come with #3019 to #3024. {@link LearnPage} is the one that learns, {@link QualityPage} the first result, and {@link AskPage} asks. */
 	private JPanel stepPage() {
 		JPanel p = Ui.panel(new BorderLayout(0, 12));
 		p.add(Ui.column(Ui.text(words.getString(step.titleKey()), Font.BOLD, Ui.TITLE, Ui.palette().text()), Ui.gap(3),
@@ -830,11 +860,100 @@ public final class LearningWindow extends JPanel {
 	}
 
 	private JPanel unreadable(String why) {
+		return message(true, say("unreadable", why), "qualityUnreadable");
+	}
+
+	private static JPanel message(boolean warning, String text, String name) {
 		JPanel p = Ui.panel(new BorderLayout());
-		JPanel card = Ui.card(true, Ui.flowing(QualityWords.html(say("unreadable", why)), Font.PLAIN, Ui.BODY, Ui.palette().text()));
-		card.setName("qualityUnreadable");
+		JPanel card = Ui.card(warning, Ui.flowing(QualityWords.html(text), Font.PLAIN, Ui.BODY, Ui.palette().text()));
+		card.setName(name);
 		p.add(card, BorderLayout.NORTH);
 		return Ui.pad(p, 16, 18, 14, 18);
+	}
+
+	private boolean isAsk() {
+		return step.getId().equals("own.ask");
+	}
+
+	/** The page that asks the learned model (#3023). The first time, the run's tables are read in the background. */
+	private JPanel askPage() {
+		if (noQuestion != null) {
+			return message(true, noQuestion, "askUnreadable");
+		}
+		if (question == null) {
+			readTables();
+			return message(false, PageWords.format(words, Locale.getDefault(), "ask.reading"), "askReading");
+		}
+		HeldOutResults tested;
+		try {
+			tested = HeldOutResults.read(folder.report());
+		} catch (IOException e) {
+			tested = null; // the page then says that it isn't known how well the column is predicted
+		} catch (JSONException e) {
+			tested = null;
+		}
+		askPage = new AskPage(new AskWords(words, Locale.getDefault(), question, tested), question, new AskPage.Actions() {
+			public void backToData() {
+				show(model.getPath().steps().get(0));
+			}
+
+			public boolean copy(String text) {
+				try {
+					clip.put(text);
+					return true;
+				} catch (IllegalStateException e) {
+					return false;
+				} catch (HeadlessException e) {
+					return false;
+				}
+			}
+		}, model.getSource());
+		return askPage;
+	}
+
+	private void readTables() {
+		final int mine = ++asking;
+		final RunFolder of = folder;
+		final AskProgram program = asker != null ? asker : new AskCommand(folder, locator, run);
+		Thread t = new Thread("mebn-learning tables") {
+			@Override
+			public void run() {
+				AskTables tables = null;
+				String why = null;
+				try {
+					tables = new AskTables(of);
+				} catch (IOException e) {
+					why = e.getClass().getSimpleName() + ": " + e.getMessage();
+				} catch (JSONException e) {
+					why = say("unreadable.other") + " " + e.getMessage();
+				}
+				final AskTables read = tables;
+				final String failed = why == null && read.columns.isEmpty() ? say("headline.noColumns") : why;
+				SwingUtilities.invokeLater(new Runnable() {
+					public void run() {
+						if (mine == asking) {
+							question = failed == null ? new AskModel(read, program) : null;
+							noQuestion = failed == null ? null : PageWords.format(words, Locale.getDefault(), "ask.unreadable", failed);
+							if (isAsk()) {
+								show(step);
+							}
+						}
+					}
+				});
+			}
+		};
+		t.setDaemon(true);
+		t.start();
+	}
+
+	/** The open run goes away or starts again: its question ends. */
+	private void closeQuestion() {
+		asking++;
+		if (question != null) {
+			question.close();
+		}
+		question = null;
+		noQuestion = null;
 	}
 
 	private String say(String key, Object... values) {
@@ -914,6 +1033,11 @@ public final class LearningWindow extends JPanel {
 		}
 		if (quality != null) {
 			return qualityFooter(steps, at);
+		}
+		if (askPage != null) {
+			status = askPage.status;
+			main = askPage.ask;
+			return foot(Ui.row(8, status, Ui.push(), askPage.cancel, askPage.copy, main));
 		}
 		if (step == model.getPath().learnStep() && model.getRun() == StepState.RUNNING) {
 			status.setText(doing());

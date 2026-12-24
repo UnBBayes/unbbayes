@@ -1520,10 +1520,9 @@ public class NetworkSession {
 	/**
 	 * The note to add to a result that reports P(evidence) when the network is an influence diagram
 	 * and some decision has no finding, or null when there is nothing to say (no decisions, or every
-	 * decision fixed). With an undecided decision the number is not "the" probability of the
-	 * evidence: it is P(evidence) with the undecided decisions chosen uniformly at random, the
-	 * same weighting the chance marginals use (#935, #936). Clients quote the number, so the
-	 * assumption has to travel with it.
+	 * decision fixed). With an undecided decision the numbers, also those of the chance nodes, are
+	 * the ones for an option picked at random that nobody was told (#935, #936, #3488). Clients
+	 * quote them, so the assumption has to travel with them.
 	 *
 	 * @param findings the findings the probability was computed with, by node name
 	 */
@@ -1537,8 +1536,11 @@ public class NetworkSession {
 		if (undecided.isEmpty()) {
 			return null;
 		}
-		return "For an influence diagram, P(evidence) assumes the undecided decisions " + undecided
-				+ " are chosen uniformly at random.";
+		boolean isOne = undecided.size() == 1;
+		return "While " + (isOne ? "the decision " : "the decisions ") + String.join(", ", undecided) + (isOne ? " is" : " are")
+				+ " open, P(evidence) and the probabilities are those you'd have if " + (isOne ? "its option" : "their options")
+				+ " had been picked at random, each one equally likely, and you hadn't been told which. To see the probabilities for"
+				+ " one option, choose it.";
 	}
 
 	/** True if the network has a decision node (an influence diagram). */
@@ -1553,9 +1555,9 @@ public class NetworkSession {
 
 	/**
 	 * After propagation: true if the evidence entered is possible, that is P(evidence) &gt; 0.
-	 * In an influence diagram, P(evidence) fixes decisions that have a finding and weights the
-	 * other decisions uniformly, as the chance marginals do; so this is true when the evidence
-	 * is possible under at least one decision (#193).
+	 * In an influence diagram, P(evidence) fixes decisions that have a finding and is the average
+	 * over the options of the others; so this is true when the evidence is possible under at least
+	 * one option (#193).
 	 */
 	boolean evidenceIsPossible() {
 		// the logarithm too: with many findings P(evidence) can be too small for a float (#2916)

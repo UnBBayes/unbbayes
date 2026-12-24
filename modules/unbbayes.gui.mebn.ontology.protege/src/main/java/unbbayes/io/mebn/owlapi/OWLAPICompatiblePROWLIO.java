@@ -17,6 +17,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.ResourceBundle;
 import java.util.Set;
+import java.util.TreeSet;
 
 import org.protege.editor.owl.model.OWLModelManager;
 import org.semanticweb.HermiT.Reasoner;
@@ -94,6 +95,7 @@ import unbbayes.prs.mebn.entity.ontology.owlapi.OWLAPIObjectEntityContainer;
 import unbbayes.prs.mebn.exception.OVDontIsOfTypeExpected;
 import unbbayes.prs.mebn.ontology.IOWLClassExpressionParserFacade;
 import unbbayes.prs.mebn.ontology.protege.OWLClassExpressionParserFacade;
+import unbbayes.prs.mebn.kb.extension.ontology.protege.CheapInstanceRetrieval;
 import unbbayes.util.Debug;
 
 /**
@@ -758,12 +760,10 @@ public class OWLAPICompatiblePROWLIO extends PrOwlIO implements IOWLAPIOntologyU
 		// try using reasoner first
 		try {
 			if (this.getLastOWLReasoner() != null) {
-				NodeSet<OWLNamedIndividual> individuals = this.getLastOWLReasoner().getInstances(owlClassExpression, false);	// obtain indirect individuals as well
-				if (individuals != null) {
-					ret.addAll(individuals.getFlattened());
-					// comment the following return if you want this method to be safer (returns individuals even when the reasoner detects unsolvable individuals)
-					return ret;
-				}
+				// obtain indirect individuals as well, if possible without a reasoning task for each individual (#3628)
+				ret.addAll(CheapInstanceRetrieval.allInstances(owlClassExpression, this.getLastOWLReasoner()));
+				// comment the following return if you want this method to be safer (returns individuals even when the reasoner detects unsolvable individuals)
+				return ret;
 			}
 		} catch (Exception e) {
 			e.printStackTrace();
@@ -901,9 +901,39 @@ public class OWLAPICompatiblePROWLIO extends PrOwlIO implements IOWLAPIOntologyU
 			}
 		}	
 		
+		this.warnAboutSameTypes(entityClasses, ontology);
 		return mapObjectEntityLabels;
 	}
 	
+	/**
+	 * Names the types that the reasoner takes for one and the same, such as two that are each below the other (#3333).
+	 * It gives none of them as the parent of another, so they are read without the links between them.
+	 * Without a reasoner the parents come from the file, and {@link ReadingWarnings#NO_PARENT} names what is left out.
+	 *
+	 * @param entityClasses the classes that were read as types
+	 */
+	protected void warnAboutSameTypes(Set<OWLClassExpression> entityClasses, OWLOntology ontology) {
+		if (this.getLastOWLReasoner() == null) {
+			return;
+		}
+		Set<OWLClassExpression> named = new HashSet<OWLClassExpression>();
+		for (OWLClassExpression entityClass : entityClasses) {
+			if (entityClass == null || entityClass.isAnonymous() || named.contains(entityClass)) {
+				continue;
+			}
+			Set<OWLClass> same = new HashSet<OWLClass>(this.getLastOWLReasoner().getEquivalentClasses(entityClass).getEntities());
+			same.retainAll(entityClasses);
+			if (same.size() > 1) {
+				named.addAll(same);
+				Set<String> names = new TreeSet<String>();
+				for (OWLClass type : same) {
+					names.add(this.extractName(ontology, type));
+				}
+				this.readingWarnings.add(ReadingWarnings.SAME_TYPE, String.join(", ", names));
+			}
+		}
+	}
+
 	/**
 	 * Simply delegates to {@link #getNonPROWLClassExtractor()}
 	 * @see unbbayes.io.mebn.owlapi.INonPROWLClassExtractor#getNonPROWLClasses(org.semanticweb.owlapi.model.OWLOntology)
