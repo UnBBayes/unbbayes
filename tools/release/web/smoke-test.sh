@@ -60,12 +60,13 @@ echo "imported asia.net as $id"
 
 # The live channel (#1866): a browser opens /ws/networks/<id> with the page's own Origin and gets the
 # network's nodes first. Behind a TLS-ending proxy (Cloud Run) this was refused with 403 and the editor
-# stayed on "Connecting...", while every REST call above passed. curl reads the first frame and stops. HTTP/1.1 is forced: over HTTPS curl would pick h2, which Google's frontend answers with 400.
+# stayed on "Connecting...", while every REST call above passed. LC_ALL=C: the frame's length bytes are not valid UTF-8,
+# and in a UTF-8 terminal on a Mac grep misses the line they are on. curl reads the first frame and stops. HTTP/1.1 is forced: over HTTPS curl would pick h2, which Google's frontend answers with 400.
 frame="$(curl -sS --http1.1 -m 5 --no-buffer -i -H 'Connection: Upgrade' -H 'Upgrade: websocket' \
   -H 'Sec-WebSocket-Version: 13' -H 'Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==' \
-  -H "Origin: $base" "$base/ws/networks/$id" 2>/dev/null | strings || true)"
-echo "$frame" | head -1 | grep -q ' 101' || { echo "WebSocket handshake refused at $base: $(echo "$frame" | head -1)" >&2; exit 1; }
-echo "$frame" | grep -q '"nodes":\[' || { echo "WebSocket sent no nodes at $base" >&2; exit 1; }
+  -H "Origin: $base" "$base/ws/networks/$id" 2>/dev/null | LC_ALL=C strings || true)"
+echo "$frame" | head -1 | LC_ALL=C grep -q ' 101' || { echo "WebSocket handshake refused at $base: $(echo "$frame" | head -1)" >&2; exit 1; }
+echo "$frame" | LC_ALL=C grep -q '"nodes":\[' || { echo "WebSocket sent no nodes at $base" >&2; exit 1; }
 echo "WebSocket: handshake 101, nodes received"
 
 # P(D = yes | X = yes) as the desktop computes it (web/client/e2e/fixtures/desktop.json)
