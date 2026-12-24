@@ -4,22 +4,19 @@
 
 ## Mailing list / long form
 
-**Subject:** UnBBayes {{core}} released: probabilities as ranges, not only as single numbers
+**Subject:** UnBBayes {{core}} released: right answers from contradicting findings
 
 Hello,
 
 UnBBayes {{core}} is out. UnBBayes is a free, open-source editor and framework for probabilistic networks
 (Bayesian networks, influence diagrams, and MEBN/PR-OWL through plug-ins), started at the University of Brasília.
-It follows 4.50.0 (23 December 2026).
+It follows 4.51.0 and fixes wrong probabilities. Nothing else changes.
 
 What is new:
 
-- Interval answers: when the numbers of a table are known only as ranges, UnBBayes gives the lowest and highest
-  probability they allow, in the desktop and in the action layer. The MCP server gets it in version 1.3.0,
-  its next release.
-- Plug-ins also load from a folder of your own, ~/.unbbayes/plugins.
-- One notice at start-up names every plug-in that cannot be used, and says why.
-- Large networks compile and propagate faster, with the same results.
+- Findings that contradict each other, or many findings together, get the right answer.
+- Findings that can't all be true get a message, instead of 0 for every probability.
+- The probability of the evidence is right with many findings.
 
 Not on Maven Central yet: the upload waits for Central's monthly cap, until 2027-01-01 (UTC).
 
@@ -43,15 +40,14 @@ Rommel Carvalho
 
 ## Short post (about 280 characters)
 
-UnBBayes {{core}} is out: when the numbers in your model are only known as ranges, it gives the lowest and highest probability they allow. Download: https://github.com/UnBBayes/unbbayes/releases/tag/v{{core}}
+UnBBayes {{core}} is out. It fixes wrong probabilities from many findings, or from findings that contradict each other. Please update. Download: https://github.com/UnBBayes/unbbayes/releases/tag/v{{core}}
 
 ## Longer social post (LinkedIn and similar)
 
 UnBBayes, the open-source Bayesian network editor started at the University of Brasília, has a new release:
 {{core}}.
 
-[Optional personal line from Rommel.] Published numbers often come as ranges: "sensitivity between 0.85 and 0.95".
-{{core}} keeps the range with the table's source and answers with the lowest and highest probability it allows, and
-says whether that interval is exact.
+[Optional personal line from Rommel.] It fixes wrong probabilities: with many findings, or findings that contradict each
+other, 4.51.0 and earlier could give a wrong answer with no error. Please update.
 
 Download: https://github.com/UnBBayes/unbbayes/releases/tag/v{{core}}
