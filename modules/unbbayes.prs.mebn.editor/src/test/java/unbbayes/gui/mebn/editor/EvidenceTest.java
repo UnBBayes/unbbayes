@@ -239,8 +239,9 @@ public class EvidenceTest {
 	@Test
 	public void whatFailsIsSaidAndNoFileChosenDoesNothing() throws Exception {
 		on(() -> {
+			String before = editor.getStatus().getText();
 			load(null);
-			assertEquals("Ready.", editor.getStatus().getText());
+			assertEquals("no file, so nothing is said", before, editor.getStatus().getText());
 			load(new File(folder.getRoot(), "missing.plm"));
 			assertEquals(1, warned.size());
 			assertTrue(warned.get(0), warned.get(0).startsWith("The evidence couldn't be loaded: "));

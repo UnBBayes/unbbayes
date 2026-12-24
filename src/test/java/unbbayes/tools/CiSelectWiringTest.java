@@ -47,19 +47,19 @@ public class CiSelectWiringTest {
 
 	/**
 	 * The merge queue (#1508): Build starts on a queue entry ({@code merge_group}), or its required checks would never
-	 * report there. An entry is selected like a pull request, from its diff with the tip of the branch it merges into:
-	 * that diff holds the pull requests ahead of it in the queue too, so what two of them break together is selected.
-	 * compat (pushes to main) does not run on it, and no macOS job, as on a pull request.
+	 * report there. An entry is selected like a pull request, from its own change: its diff with the entry directly ahead
+	 * of it, which must be the commit GitHub names, or everything runs (#3341). Its tests run on the tree with everything
+	 * ahead of it. compat (pushes to main) does not run on it, and no macOS job, as on a pull request.
 	 */
 	@Test
-	public void aMergeQueueEntryIsSelectedFromItsDiffWithTheBaseBranch() throws Exception {
+	public void aMergeQueueEntryIsSelectedFromItsOwnChange() throws Exception {
 		String yml = build();
 		String on = yml.substring(yml.indexOf("\non:\n"), yml.indexOf("\npermissions:"));
 		assertTrue(on, on.contains("\n  merge_group:\n"));
 		String sel = yml.substring(yml.indexOf("\n  select:\n"), yml.indexOf("\n  build:\n"));
-		assertTrue(sel.contains("QUEUE_BASE_REF: ${{ github.event.merge_group.base_ref }}"));
-		assertTrue(sel.contains("git fetch --no-tags --depth=1 origin \"+$QUEUE_BASE_REF:refs/remotes/origin/queue-base\""));
-		assertTrue(sel.contains("base=(--base refs/remotes/origin/queue-base --head HEAD)"));
+		assertTrue(sel.contains("QUEUE_BASE_SHA: ${{ github.event.merge_group.base_sha }}"));
+		assertTrue(sel.contains("\n            base=(--base HEAD^1 --expect-base \"$QUEUE_BASE_SHA\" --head HEAD)\n"));
+		assertTrue("HEAD^1 must be in the clone", sel.contains("fetch-depth: 2"));
 		String compat = yml.substring(yml.indexOf("\n  compat:\n"), yml.indexOf("\n  headless:\n"));
 		assertFalse("compat is for pushes to main only", compat.contains("merge_group"));
 		assertTrue("launchers: the pull-request OS list on an entry", yml.contains(

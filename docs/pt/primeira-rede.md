@@ -220,8 +220,7 @@ Para criar a rede do zero:
 6. Compile e compare suas probabilidades com as desta página.
 7. Salve com **Arquivo > Salvar como...** (*File > Save as...*) e um nome de arquivo terminado em `.net`.
    O formato `.net` (Hugin) guarda nós, estados, tabelas e posições; o XMLBIF (`.xml`) e o `.net.gz` também
-   estão disponíveis. O que cada formato guarda está em [File formats](../reference/file-formats.md) (em
-   inglês).
+   estão disponíveis. O que cada formato guarda está em [Formatos de arquivo](referencia-formatos.md).
 8. Feche a janela da rede. Se você mudou algo depois de salvar, o UnBBayes pergunta antes: **Salvar**, **Não
    salvar** ou **Cancelar**. Compilar e informar evidências não são mudanças, porque o arquivo não as guarda.
 

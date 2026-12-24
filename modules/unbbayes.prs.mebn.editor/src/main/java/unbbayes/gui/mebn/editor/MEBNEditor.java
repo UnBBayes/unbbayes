@@ -4,19 +4,25 @@ import java.awt.BorderLayout;
 import java.awt.CardLayout;
 import java.awt.Component;
 import java.awt.Cursor;
+import java.awt.Dimension;
 import java.awt.GridLayout;
 import java.awt.Point;
 import java.awt.Rectangle;
 import java.awt.datatransfer.Transferable;
 import java.awt.event.ActionEvent;
+import java.awt.event.ActionListener;
 import java.awt.event.ComponentEvent;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseEvent;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
@@ -44,6 +50,7 @@ import com.formdev.flatlaf.util.UIScale;
 
 import unbbayes.draw.CanvasPalette;
 import unbbayes.draw.UCanvas;
+import unbbayes.draw.INodeHolderShape;
 import unbbayes.draw.UShape;
 import unbbayes.gui.EditorColumns;
 import unbbayes.gui.GraphPane;
@@ -71,6 +78,7 @@ import unbbayes.prs.mebn.ResidentNode;
 import unbbayes.prs.mebn.entity.Entity;
 import unbbayes.prs.mebn.entity.ObjectEntity;
 import unbbayes.prs.mebn.entity.ObjectEntityInstance;
+import unbbayes.prs.mebn.extension.IMEBNPluginNode;
 import unbbayes.prs.mebn.exception.DuplicatedNameException;
 import unbbayes.prs.mebn.exception.MFragDoesNotExistException;
 import unbbayes.prs.mebn.exception.ReservedWordException;
@@ -285,9 +293,11 @@ public class MEBNEditor extends JPanel {
 		return controller.getModel();
 	}
 
-	/** Says in the status line that the model was read from a file. */
+	/** Says in the status line that the model was read from a file, unless it says that nodes moved: the title has the file's name. */
 	void sayOpened(String fileName) {
-		status.setText(words.get("opened", fileName, mfragCount()));
+		if (!status.getText().equals(words.get("nodesMovedApart"))) {
+			status.setText(words.get("opened", fileName, mfragCount()));
+		}
 	}
 
 	private String mfragCount() {
@@ -967,6 +977,12 @@ public class MEBNEditor extends JPanel {
 			table.addActionListener(e -> classic.openTable((ResidentNode) selection));
 			content.addButton(table);
 		}
+		ResidentNode home = selection instanceof Node ? MFragNodeShape.homeOf((Node) selection) : null;
+		if (home != null) { // the keyboard's way to what a click on the node's second line does
+			JButton go = Look.button("openHome", words.get("openHome", home.getMFrag().getName()), null);
+			go.addActionListener(e -> open(home));
+			content.addButton(go);
+		}
 		EditorPlugins.Added<InspectorPanel> plugin = selection instanceof Node ? plugins.inspectorPanelFor((Node) selection)
 				: null;
 		if (plugin != null) {
@@ -1319,6 +1335,55 @@ public class MEBNEditor extends JPanel {
 		}
 	}
 
+	/** What the nodes on the canvas ask for. */
+	private final transient MFragNodeShape.Host nodeHost = new MFragNodeShape.Host() {
+
+		@Override
+		public void openHome(ResidentNode node) {
+			open(node);
+		}
+
+		@Override
+		public void nodeMoved() {
+			canvas.keepPlaces();
+		}
+
+		@Override
+		public void nodeDropped(MFragNodeShape shape) {
+			canvas.dropped(shape);
+		}
+
+		/** The new name is typed in the tree, so the tree must be there. */
+		@Override
+		public void fillMenu(JPopupMenu menu, Node node) {
+			tree.fillMenu(menu, node);
+			for (Component item : menu.getComponents()) {
+				if ("menuRename".equals(item.getName())) {
+					JMenuItem rename = (JMenuItem) item;
+					for (ActionListener inTree : rename.getActionListeners()) {
+						rename.removeActionListener(inTree);
+					}
+					rename.addActionListener(e -> renameInTree(node));
+				}
+			}
+		}
+	};
+
+	/**
+	 * A file gets the nodes where the user sees them, in every MFrag that was shown.
+	 *
+	 * @return puts the model back as it was, for a save that failed
+	 */
+	Runnable writeShownPlaces() {
+		return canvas.shown.writeToModel();
+	}
+
+	private void renameInTree(Node node) {
+		sideBar.setSelectedIndex(0);
+		openList(true);
+		tree.rename(node);
+	}
+
 	/** Gives what is dropped on the canvas to the plug-ins. */
 	private class Drops extends TransferHandler {
 
@@ -1455,12 +1520,215 @@ public class MEBNEditor extends JPanel {
 
 		private static final long serialVersionUID = 1L;
 
+		/** A row of nodes goes on in another one when it is wider than the canvas, but never when it is narrower than this. */
+		private static final int LEAST_ROW = 600;
+
 		private boolean quiet;
 		/** How often the focus was asked for, for the tests: they can't take it. */
 		int focusRequests;
 
 		Canvas(EditorController controller, JViewport viewport) {
 			super(controller, viewport, controller);
+		}
+
+		/** MEBN's own kinds have the new shapes; a plug-in's node brings its own. */
+		@Override
+		public void createNode(Node node) {
+			Part part = Part.of(node);
+			if (part.colours == null || node instanceof IMEBNPluginNode) {
+				super.createNode(node);
+				return;
+			}
+			MFragNodeShape shape = new MFragNodeShape(this, node, words, nodeHost);
+			addShape(shape);
+			shape.setState(UShape.STATE_SELECTED, null);
+		}
+
+		/** Where nodes are shown that had too little room; null while the constructor above this one runs. */
+		private final transient ShownPlaces shown = new ShownPlaces();
+		/** The nodes of each MFrag that was shown, by the MFrags and nodes themselves: equal ones can be others. */
+		private final transient Map<MFrag, Set<Node>> seen = new IdentityHashMap<>();
+
+		/** Draws the model again, with no node over another. */
+		@Override
+		public void update() {
+			super.update();
+			MFrag mfrag = controller == null || shown == null ? null : MEBNEditor.this.controller.getCurrentMFrag();
+			if (mfrag != null) {
+				giveRoom(mfrag);
+			}
+		}
+
+		/**
+		 * Gives the nodes places where none covers another. The model keeps its own places until the user moves a node or saves,
+		 * so that looking at a model never changes it.
+		 */
+		private void giveRoom(MFrag mfrag) {
+			Set<Node> known = seen.get(mfrag);
+			List<MFragNodeShape> shapes = new ArrayList<>(), added = new ArrayList<>();
+			for (MFragNodeShape shape : nodeShapes()) {
+				(known == null || known.contains(shape.getNode()) ? shapes : added).add(shape);
+				Point before = shown.get(shape.getNode());
+				if (before != null) {
+					shape.setLocation(before);
+				}
+			}
+			List<Rectangle> places = known == null && isUnplaced(shapes) ? rows(shapes) : bodies(shapes);
+			places = NodeSpread.separate(places, fixedBodies());
+			boolean moved = false;
+			for (int i = 0; i < shapes.size(); i++) {
+				MFragNodeShape shape = shapes.get(i);
+				moved |= !places.get(i).equals(shape.getBody());
+				shape.place(places.get(i));
+				if (shape.isWhereTheModelSays()) {
+					shown.remove(shape.getNode());
+				} else {
+					shown.put(shape.getNode(), shape.getLocation());
+				}
+			}
+			settle(added);
+			Set<Node> now = Collections.newSetFromMap(new IdentityHashMap<>());
+			now.addAll(mfrag.getNodes());
+			seen.put(mfrag, now);
+			nodesPlaced();
+			if (moved && known == null) {
+				status.setText(words.get("nodesMovedApart"));
+			}
+		}
+
+		/** An arc is only painted inside its bounds, which are still those between the nodes' old places. */
+		private void nodesPlaced() {
+			updateLines();
+			fitCanvasSizeToAllUShapes();
+			repaint();
+		}
+
+		/** More than half of the nodes have the same place as another one: nobody has placed them. */
+		private boolean isUnplaced(List<MFragNodeShape> shapes) {
+			Map<Object, Integer> at = new HashMap<>();
+			for (MFragNodeShape shape : shapes) {
+				at.merge(Arrays.asList(shape.getNode().getPosition().x, shape.getNode().getPosition().y), 1, Integer::sum);
+			}
+			int shared = 0;
+			for (int nodes : at.values()) {
+				shared += nodes > 1 ? nodes : 0;
+			}
+			return 2 * shared > shapes.size();
+		}
+
+		private List<Rectangle> rows(List<MFragNodeShape> shapes) {
+			List<Dimension> sizes = new ArrayList<>();
+			int[] kinds = new int[shapes.size()];
+			Map<Node, Integer> index = new IdentityHashMap<>();
+			for (MFragNodeShape shape : shapes) {
+				Part part = Part.of(shape.getNode());
+				kinds[sizes.size()] = part == Part.VARIABLE ? NodeRows.VARIABLES : part == Part.CONTEXT ? NodeRows.CONTEXT
+						: part == Part.INPUT ? NodeRows.INPUTS : NodeRows.RESIDENTS;
+				index.put(shape.getNode(), sizes.size());
+				sizes.add(shape.getBody().getSize());
+			}
+			List<int[]> arcs = new ArrayList<>();
+			for (MFragNodeShape shape : shapes) {
+				for (Node child : shape.getNode().getChildren()) {
+					if (index.containsKey(child)) {
+						arcs.add(new int[] {index.get(shape.getNode()), index.get(child)});
+					}
+				}
+			}
+			return NodeRows.arrange(sizes, kinds, arcs, Math.max(LEAST_ROW, getParent() == null ? 0 : getParent().getWidth()));
+		}
+
+		private List<MFragNodeShape> nodeShapes() {
+			List<MFragNodeShape> shapes = new ArrayList<>();
+			for (Component shape : getComponents()) {
+				if (shape instanceof MFragNodeShape) {
+					shapes.add((MFragNodeShape) shape);
+				}
+			}
+			return shapes;
+		}
+
+		private List<Rectangle> bodies(List<MFragNodeShape> shapes) {
+			List<Rectangle> bodies = new ArrayList<>();
+			for (MFragNodeShape shape : shapes) {
+				bodies.add(shape.getBody());
+			}
+			return bodies;
+		}
+
+		/** A plug-in's shapes tell the model whenever they move, so they stay and the others give way. */
+		private List<Rectangle> fixedBodies() {
+			List<Rectangle> bodies = new ArrayList<>();
+			for (Component shape : getComponents()) {
+				if (shape instanceof INodeHolderShape && !(shape instanceof MFragNodeShape)) {
+					bodies.add(shape.getBounds());
+				}
+			}
+			return bodies;
+		}
+
+		/** Nodes that the user added or dropped go to the nearest place with room. The others stay. */
+		private void settle(List<MFragNodeShape> placed) {
+			List<MFragNodeShape> others = nodeShapes();
+			others.removeAll(placed);
+			List<Rectangle> taken = bodies(others);
+			taken.addAll(fixedBodies());
+			for (MFragNodeShape shape : placed) {
+				Rectangle place = NodeSpread.nearestFree(shape.getBody(), taken);
+				if (!place.equals(shape.getBody())) {
+					shape.place(place);
+					shape.keepPlace();
+				}
+				taken.add(place);
+			}
+		}
+
+		/** The user arranges the nodes: the places on the canvas become the model's, so that a file has what the user sees. */
+		void keepPlaces() {
+			for (MFragNodeShape shape : nodeShapes()) {
+				shape.keepPlace();
+				shown.remove(shape.getNode());
+			}
+		}
+
+		/** The user let go of a node, and of the others that are selected with it. */
+		void dropped(MFragNodeShape shape) {
+			keepPlaces();
+			List<MFragNodeShape> moved = nodeShapes();
+			moved.removeIf(one -> one != shape && !UShape.STATE_SELECTED.equals(one.getState()));
+			settle(moved);
+			nodesPlaced();
+		}
+
+		/** Aligning or distributing nodes can put them on each other: then they move apart. */
+		private void moveNodes(Runnable command) {
+			List<Rectangle> before = bodies(nodeShapes());
+			command.run();
+			List<MFragNodeShape> shapes = nodeShapes();
+			if (before.equals(bodies(shapes))) {
+				return;
+			}
+			List<Rectangle> places = NodeSpread.separate(bodies(shapes), fixedBodies());
+			for (int i = 0; i < shapes.size(); i++) {
+				shapes.get(i).place(places.get(i));
+			}
+			keepPlaces();
+			nodesPlaced();
+		}
+
+		@Override
+		public void onAlignNodes(String how) {
+			moveNodes(() -> super.onAlignNodes(how));
+		}
+
+		@Override
+		public void redistributeUShapeProbabilisticNode() {
+			moveNodes(super::redistributeUShapeProbabilisticNode);
+		}
+
+		@Override
+		public void redistributeUShapeProbabilisticNodeVertically() {
+			moveNodes(super::redistributeUShapeProbabilisticNodeVertically);
 		}
 
 		/** The plug-in's tool that is on; null for <i>Select</i>. */
