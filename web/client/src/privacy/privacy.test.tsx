@@ -122,6 +122,16 @@ describe('with a privacy notice', () => {
     expect(document.activeElement).toBe(bar());
   });
 
+  it('gives the focus back to whoever asked for it', async () => {
+    localStorage.setItem('unbbayes.cookie-bar', '1');
+    show(ON);
+    const cookies = within(await screen.findByRole('contentinfo')).getByRole('button', { name: 'Cookies' });
+    cookies.focus();
+    fireEvent.click(cookies);
+    fireEvent.click(screen.getByRole('button', { name: 'OK' }));
+    expect(document.activeElement).toBe(cookies);
+  });
+
   it('comes back when the choices have changed', async () => {
     localStorage.setItem('unbbayes.cookie-bar', '0');
     show(ON);
@@ -170,6 +180,8 @@ describe('with a privacy notice', () => {
     ]);
     fireEvent.click(screen.getByRole('menuitem', { name: 'Cookies' }));
     await waitFor(() => expect(document.activeElement).toBe(bar()));
+    fireEvent.click(screen.getByRole('button', { name: 'OK' }));
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Help' }));
   });
 });
 

@@ -41,7 +41,10 @@ export function PrivacyProvider({ messages, children }: { messages: Messages; ch
   /** Goes up each time somebody asks for the bar. */
   const [asked, setAsked] = useState(0);
   const top = useRef<HTMLDivElement>(null);
+  /** What had the focus when somebody asked for the bar. */
+  const opener = useRef<Element | null>(null);
   const showCookies = useCallback(() => {
+    opener.current = document.activeElement;
     setOpen(true);
     setAsked((n) => n + 1);
   }, []);
@@ -54,7 +57,9 @@ export function PrivacyProvider({ messages, children }: { messages: Messages; ch
     }
     setOpen(false);
     // the button that had the focus is gone; the page must not jump for somebody who had scrolled down
-    top.current?.focus({ preventScroll: true });
+    const back = opener.current instanceof HTMLElement && opener.current !== document.body && opener.current.isConnected ? opener.current : top.current;
+    opener.current = null;
+    back?.focus({ preventScroll: true });
   };
   return (
     <PrivacyContext.Provider value={value}>

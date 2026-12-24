@@ -59,7 +59,7 @@ body {
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
-  gap: 6px 24px;
+  gap: 12px 24px;
   width: min(1000px, 100% - 3rem);
   margin: 0 auto;
   padding: 14px 0;
@@ -71,7 +71,8 @@ body {
 .site-footer ul {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px 16px;
+  /* the rows of links are far enough apart to touch on a phone (WCAG 2.5.8) */
+  gap: 12px 16px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -93,4 +94,15 @@ body {
   background: none;
   text-decoration: underline;
   cursor: pointer;
+}
+
+/* a fixed bar would be on the paper */
+@media print {
+  html {
+    --ub-cookie-bar: 0px !important;
+  }
+
+  .cookie-bar {
+    display: none;
+  }
 }

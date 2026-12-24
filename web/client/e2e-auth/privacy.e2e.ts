@@ -14,6 +14,15 @@ async function shot(page: Page, name: string) {
 const bar = (page: Page) => page.getByRole('region', { name: 'Cookies' });
 const footer = (page: Page) => page.getByRole('contentinfo', { name: /About this site|Sobre este site/ });
 
+/**
+ * Lets the page read a changed /api/info. The server is asked once, before: a page asks several times, and a request passed
+ * on to the server could still be on its way when the test ends.
+ */
+async function answerInfo(page: Page, change: (info: Record<string, unknown>) => Record<string, unknown>) {
+  const json = change((await (await page.request.get('/api/info')).json()) as Record<string, unknown>);
+  await page.route('/api/info', (route) => route.fulfill({ json }));
+}
+
 /** Tabs through the whole page: whatever has the focus must be inside the window and not under the bar. Returns the stops. */
 async function tabThrough(page: Page) {
   const stops: string[] = [];
@@ -63,6 +72,9 @@ test('the cookie bar on a first visit, and the footer', async ({ page }) => {
   await footer(page).getByRole('button', { name: 'Cookies' }).click();
   await expect(bar(page)).toBeFocused();
   expect(outside).toEqual([]);
+  await page.emulateMedia({ media: 'print' });
+  await expect(bar(page)).toBeHidden();
+  expect(await page.evaluate(() => getComputedStyle(document.body).paddingBottom)).toBe('0px');
 });
 
 test('in the editor the bar is below the status line, and Help has the links', async ({ page }) => {
@@ -95,17 +107,31 @@ test('in the editor the bar is below the status line, and Help has the links', a
   await expect(bar(page)).toBeFocused();
 });
 
-test('in Portuguese, dark, on a phone', async ({ browser }) => {
+test('in Portuguese, dark, on a phone, with the longest text', async ({ browser }) => {
   const context = await browser.newContext({ locale: 'pt-BR', colorScheme: 'dark', viewport: { width: 375, height: 700 } });
   const page = await context.newPage();
+  // as on a server that counts page views; the count itself goes nowhere
+  await page.route('https://count.example/**', (route) => route.abort());
+  await answerInfo(page, (info) => ({ ...info, analytics: 'https://count.example/count' }));
   await page.goto('/');
-  await expect(bar(page)).toContainText('O UnBBayes usa só os cookies de que precisa para funcionar');
+  await expect(bar(page)).toContainText(/O UnBBayes usa só os cookies .* Sem anúncios\. As visitas às páginas são contadas sem cookies\./);
+  expect((await bar(page).boundingBox())!.height, 'a third of the window at most').toBeLessThanOrEqual(700 / 3);
   await shot(page, '75-cookies-pt-dark-phone');
-  await footer(page).scrollIntoViewIfNeeded();
+  await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+  // at its end the page shows the whole footer above the bar
+  await expect
+    .poll(async () => {
+      const box = (await footer(page).boundingBox())!;
+      return (await bar(page).boundingBox())!.y - (box.y + box.height);
+    })
+    .toBeGreaterThanOrEqual(0);
   await expect(footer(page)).toContainText('Código-fonte');
   // nothing wider than the phone
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375);
   await shot(page, '76-footer-pt-dark-phone');
+  const middles = await footer(page).locator('li').evaluateAll((all) => [...new Set(all.map((li) => li.getBoundingClientRect()).map((b) => Math.round(b.top + b.height / 2)))]);
+  expect(middles.length).toBeGreaterThan(1);
+  expect(Math.min(...middles.slice(1).map((y, i) => y - middles[i]!)), 'rows far enough apart to touch').toBeGreaterThanOrEqual(24);
   await context.close();
 });
 
@@ -114,11 +140,9 @@ test('without a notice, or with sign-in off, there is no bar and no footer', asy
   await expect(page.locator('.home-status')).toContainText('UnBBayes Web');
   await expect(bar(page).or(footer(page))).toHaveCount(0);
 
-  await page.route('**/api/info', async (route) => {
-    const answer = await route.fetch();
-    const { privacyNotice: set, ...info } = (await answer.json()) as Record<string, unknown>;
+  await answerInfo(page, ({ privacyNotice: set, ...info }) => {
     expect(set).toBe(privacyNotice);
-    await route.fulfill({ response: answer, json: info });
+    return info;
   });
   await page.goto('/');
   await expect(page.getByRole('banner').getByRole('button', { name: 'Sign in' })).toBeVisible();
