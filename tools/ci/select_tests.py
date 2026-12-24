@@ -9,10 +9,13 @@ REPORT ONLY: every test still runs. `report` prints the selection next to the te
 
 1. A production Java file with test classes in the map: those test classes.
 2. A test class: itself, unless another test file names it. Then it is a helper too, and rule 4 decides.
-3. A file select_jobs.py counts as docs, or one of the parts with their own workflows (web, mcp, python): the page
-   tests, and the test classes of today's rule that name the file's folder, themselves or through a helper.
+3. A file select_jobs.py counts as docs, or one of the parts with their own workflows (web, mcp, python): the page tests.
 4. Any other file: what today's rule runs for it, up to everything. That is a build file, a data file, a deleted file, a
    test helper, and a production file that is new or has an empty list in the map (an interface, for example).
+
+Added for every changed file: the test classes of today's rule that name its folder, themselves or through a helper. They may
+read it as text or data, which the map can't see: ActionNamesInTextTest reads Java sources, and CoreDescriptorCopiesTest
+reads the modules' plugin.xml files.
 
 Added to every selection: the map's `always_run` classes, and the test classes the map doesn't name. With no map, or
 one older than 48 hours, everything today's rule runs is selected. The same happens if the map selects a test class outside today's rule,
@@ -53,7 +56,7 @@ class TestFile:
         self.name = path[at + len(TEST_ROOT):-len('.java')].replace('/', '.')
         self.stem = self.name.rsplit('.', 1)[-1]
         self.id = self.module + '|' + self.name
-        self.text = text
+        self.names = re.sub(r'"\s*,\s*"', '/', text)   # Paths.get("src", "main") names src/main
         self.words = set(WORD.findall(text))
         self.runs = bool(TEST_NAME.match(self.stem) and HOLDS_TESTS.search(text)
                          and not re.search(r'\babstract\s+class\s+%s\b' % re.escape(self.stem), text))
@@ -80,15 +83,35 @@ def class_path(source):
     return re.sub(r'^(.*/)?src/(main/java/)?', '', source)
 
 
-def readers(path, files):
-    """The test classes that name the folder of `path` (or the file, at the top of the repository), directly or through a helper."""
+def split_module(path):
+    """`modules/a/b/src/x` -> (`modules/a/b`, `src/x`); a module's folder ends before src/ or plugins/. The core is '.'."""
     parts = path.split('/')
-    if len(parts) == 1:
-        pattern = re.escape(path)
-    else:   # `src` alone would match nearly every test
-        folder = '/'.join(parts[:2]) if parts[0] == 'src' else parts[0]
-        pattern = r'(?<![\w.])%s(?=/|")' % re.escape(folder)
-    named = [f for f in files if re.search(pattern, f.text)]
+    if parts[0] != 'modules' or len(parts) < 3:
+        return '.', path
+    end = next((k for k, p in enumerate(parts) if k > 1 and p in ('src', 'plugins')), len(parts) - 1)
+    return '/'.join(parts[:end]), '/'.join(parts[end:])
+
+
+def names_folder(path):
+    """A pattern for the text of a test that reads this file: it names `docs`, all of `src`, `src/main` but not another folder in it, or a file at the top."""
+    parts = path.split('/')
+    if parts[0] != 'src' or len(parts) < 3:
+        return r'(?<![\w.])%s(?![\w-])' % re.escape(parts[0])
+    other = r'(?!/(?!%s\b)\w)' % re.escape(parts[2]) if len(parts) > 3 else ''
+    return r'"src/?"|(?<![\w.])%s(?![\w-])%s' % (re.escape('/'.join(parts[:2])), other)
+
+
+def readers(path, files):
+    """The test classes that may read this file as text or data: they name its folder, directly or through a helper.
+
+    A module's own tests run in its folder, so they name what follows it; other tests name `modules` or the module's folder."""
+    module, rest = split_module(path)
+    own = re.compile(names_folder(rest))
+    if module == '.':
+        named = [f for f in files if own.search(f.names)]
+    else:
+        others = re.compile(r'(?<![\w.])(modules|%s)(?=/|")' % re.escape(module.rsplit('/', 1)[-1]))
+        named = [f for f in files if others.search(f.names) or (f.module == module and own.search(f.names))]
     helpers = {f.stem for f in named if not f.runs}
     seen = set()
     while helpers - seen:   # a helper may be used by another helper
@@ -111,7 +134,7 @@ class Selection:
         self.by_path = {f.path: f for f in self.files}
         self.reasons = []       # (rule, path, how many test classes): every file sent to today's rule, or the whole change
         self.now = now or datetime.now(timezone.utc)
-        self.seconds, self.mapped = {}, []
+        self.seconds, self.mapped, self.read_by = {}, [], {}
         in_tree = {f.id for f in self.files if f.runs}
         if coverage:
             self.mapped = [t['module'] + '|' + t['class'] for t in coverage['tests']]
@@ -141,13 +164,20 @@ class Selection:
         closure = select_jobs.affected_closure(self.projects, {folder})
         return {i for i in self.every if i.split('|', 1)[0] in closure}
 
+    def readers_of(self, path):
+        """readers(), worked out once for all changed files of a folder."""
+        module, rest = split_module(path)
+        key = module, names_folder(rest)
+        if key not in self.read_by:
+            self.read_by[key] = readers(path, self.files)
+        return self.read_by[key]
+
     def of(self, path, status):
         """(test classes, rule) for one changed file; the rule is None unless today's rule decided."""
         kind, _ = select_jobs.classify(path, self.projects)
         test = self.by_path.get(path)
         if not test and kind in ('docs', 'own'):
-            # today's rule names the few module tests that read a page (DOCS_READERS); the others only mention the folder
-            return {i for i in self.every if is_page_test(i)} | (readers(path, self.files) & self.today), None
+            return {i for i in self.every if is_page_test(i)}, None
         if status == 'D':
             return self.todays(path), 'deleted file'
         if test:
@@ -180,18 +210,20 @@ class Selection:
             return self.whole('the map is %d hours old' % (age.total_seconds() // 3600))
         if not self.changed:
             return self.whole('no changed files known')
-        chosen = set()
+        chosen, read = set(), set()
         for path in sorted(self.changed):
             tests, rule = self.of(path, self.changed[path])
             if rule:
                 self.reasons.append((rule, path, len(tests)))
             chosen |= tests
+            read |= self.readers_of(path)
         outside = chosen - self.today
         if outside:
             return self.whole("the map selects a test class outside today's rule, so a POM lacks a dependency: " + ', '.join(sorted(outside)[:5]))
         always = {self.mapped[i] for i in self.map['always_run']} & self.today
         unmapped = self.unmapped & self.today
-        return chosen | always | unmapped, always, unmapped
+        # a test may name a folder it never opens, so one outside today's rule is no sign of a missing dependency
+        return chosen | (read & self.today) | always | unmapped, always, unmapped
 
     def result(self):
         selected, always, unmapped = self.compute()

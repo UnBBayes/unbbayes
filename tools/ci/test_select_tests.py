@@ -143,9 +143,28 @@ class RulesTest(Tree):
                 self.assertEqual(EVERY, set(r['selected']))
                 self.assertEqual([{'rule': rule, 'file': path, 'tests': len(EVERY)}], r['fallback'])
 
-    def test_a_data_file_of_a_module_does_not_select_the_core(self):
-        self.assertEqual({'modules/m|m.PlugTest', 'modules/m|m.PlugPageTest', 'modules/user|u.UserTest'},
-                         self.chosen('modules/m/src/main/resources/plugin.xml'))
+    def test_a_data_file_of_a_module_selects_the_module_and_the_core_tests_that_read_modules(self):
+        module = {'modules/m|m.PlugTest', 'modules/m|m.PlugPageTest', 'modules/user|u.UserTest'}
+        self.assertEqual(module, self.chosen('modules/m/plugins/m/plugin.xml'))
+        for body in ('new File("modules").listFiles();', 'read("modules/far/pom.xml");', 'Paths.get("..", "m", "plugins");'):
+            with self.subTest(body=body):   # like CoreDescriptorCopiesTest
+                self.add_test('.|a.OtherTest', body)
+                self.assertEqual(module | {'.|a.OtherTest'}, self.chosen('modules/m/plugins/m/plugin.xml'))
+
+    def test_a_java_file_selects_the_tests_that_read_sources_as_text(self):
+        for body in ('read("src/main/java/a");', 'new File(root, "src/main");', 'Paths.get("src", "main", "java");', 'walk("src");'):
+            with self.subTest(body=body):   # like ActionNamesInTextTest
+                self.add_test('.|unbbayes.docs.FirstPageTest', body)
+                self.assertEqual({'.|a.NodeTest', 'modules/m|m.PlugTest', '.|unbbayes.docs.FirstPageTest'}, self.chosen(NODE))
+        self.add_test('.|unbbayes.docs.FirstPageTest', 'read("src/main/resources/a.txt"); read("src/test/resources/b.txt");')
+        self.assertEqual({'.|a.NodeTest', 'modules/m|m.PlugTest'}, self.chosen(NODE))
+
+    def test_a_modules_own_tests_that_read_its_sources_are_selected(self):
+        self.add_test('modules/m|m.PlugPageTest', 'read("src/main/java/m");')
+        self.assertEqual({'modules/m|m.PlugTest', 'modules/m|m.PlugPageTest', 'modules/user|u.UserTest'}, self.chosen(PLUG))
+        # another module's test reads its own src/main, not this one's
+        self.add_test('modules/user|u.UserTest', 'read("src/main/java/u");')
+        self.assertEqual({'modules/far|f.FarTest'}, self.chosen(FAR))
 
     def test_the_tests_of_a_deleted_test_class_are_gone(self):
         (self.root / 'modules/far/src/test/java/f/FarTest.java').unlink()
