@@ -63,9 +63,16 @@ def pictures_numbers(name: str) -> dict[str, dict]:
     text = (PICTURES / "results" / f"{name}.txt").read_text().split("\nhalves")[0]
     triple = r"\(([-\d.]+), ([-\d.]+), ([-\d.]+)\)"
     for line in text.splitlines():
-        if m := re.match(rf"(\S+)\s+rows\s+(\d+) groups\s+(\d+) .*parents only {triple}", line):
+        if m := re.match(
+            rf"(\S+)\s+rows\s+(\d+) groups\s+(\d+) .*everything else {triple} .*parents only {triple}", line
+        ):
             column = m[1]
-            found[column] = {"rows": int(m[2]), "groups": int(m[3]), "parents": [float(x) for x in m.groups()[3:]]}
+            found[column] = {
+                "rows": int(m[2]),
+                "groups": int(m[3]),
+                "given_all": [float(x) for x in m.groups()[3:6]],
+                "parents": [float(x) for x in m.groups()[6:]],
+            }
         elif m := re.match(rf"\s+over the one-row method {triple}", line):
             found[column]["over_one_row"] = [float(x) for x in m.groups()]
     return found
@@ -119,7 +126,8 @@ def made_tables(tmp_path_factory):
 @pytest.mark.parametrize("name, folder", [("08-10", "vehicle-400"), ("09-11", "vehicle-60"), ("19", "shuffled-120")])
 def test_the_numbers_are_those_of_the_design_pictures(name, folder, made_tables):
     tables = loaded((made_tables if folder.startswith("shuffled") else PICTURES) / folder)
-    got = learndata.scores(tables, heldout.score_hidden_rows(tables))
+    tested = heldout.score_hidden_rows(tables)
+    got = learndata.scores(tables, tested)
     want = pictures_numbers(name)
     assert [c["column"] for c in got["columns"]] == list(want)
     assert len(want) == 7
@@ -128,6 +136,29 @@ def test_the_numbers_are_those_of_the_design_pictures(name, folder, made_tables)
         assert (c["rows"], c["groups"]) == (w["rows"], w["groups"])
         for k in ("parents", "over_one_row"):
             assert [c[k]["mean"], c[k]["low"], c[k]["high"]] == pytest.approx(w[k], abs=0.00051), (c["column"], k)
+        rounds = tested[c["column"]].rounds
+        gained = [x.given_all[np.arange(len(x.rows)), x.values] - x.frequencies for x in rounds]
+        g = heldout.gain(np.concatenate(gained), np.concatenate([x.groups for x in rounds]), got["level"])
+        assert [g.mean, g.low, g.high] == pytest.approx(w["given_all"], abs=0.00051), c["column"]
+
+
+def test_a_column_that_depends_on_a_hidden_one_is_learned_from_the_same_rows(tmp_path, monkeypatch):
+    """Planes and flights are hidden in different rounds. When a plane's size is asked for, its flights say something about it, with a
+    table that was learned without the flights of the hidden planes."""
+    tables = loaded(flights(tmp_path / "flights"))
+    assert tables.depending(["Plane.Size"]) == ["Flight.Late", "Flight.Full"]
+    planned, learned, real = heldout.plan(tables), [], heldout.learn_column
+    columns, hide = next(x for x in planned.rounds if "Plane.Size" in x[0])
+
+    def learn(data, g, column, rows, *more):
+        learned.append((column, rows))
+        return real(data, g, column, rows, *more)
+
+    monkeypatch.setattr(heldout, "learn_column", learn)
+    found = heldout.one_round(tables, columns, hide, 0, 2)
+    assert list(found) == ["Plane.Size"] and {c for c, _ in learned} == {"Plane.Size", "Flight.Late", "Flight.Full"}
+    plane = tables.whole.skeleton.fk["Flight.plane"]
+    assert all(not hide[plane[rows]].any() for c, rows in learned if c.startswith("Flight."))
 
 
 # --- groups ----------------------------------------------------------------------------------------------------------
@@ -945,8 +976,10 @@ def test_the_estimate_counts_the_learnings_of_the_rounds(tmp_path):
     planned = heldout.plan(tables)
     assert len(planned.rounds) == 10
     n = planned.learnings(tables)
-    assert n["Airport.Weather"] == n["Plane.Size"] == pytest.approx(4)
-    assert 3 < n["Flight.Late"] == n["Flight.Full"] < 3.5  # 0.8 * 0.8 of the rows, five times
+    # A column is also learned in the rounds of those that it may depend on. The planes come after the airports, and none are hidden there
+    assert n["Airport.Weather"] == pytest.approx(4) and n["Plane.Size"] == pytest.approx(4 + 5)
+    own = n["Flight.Late"] - 4  # 0.8 of the flights, in the five rounds of the planes
+    assert 3 < own < 3.5 and n["Flight.Full"] == n["Flight.Late"]  # 0.8 * 0.8 of the rows, five times
     data = tables.whole
     of = [data.schema, data.order, data.skeleton, data.values]
     est = estimate.estimate(*of, learnings=n)
@@ -956,7 +989,7 @@ def test_the_estimate_counts_the_learnings_of_the_rounds(tmp_path):
     want = sum(n[c["column"]] * c["parents"]["2"]["seconds"] for c in est["columns"])
     assert est["parents"]["2"]["seconds"] == pytest.approx(want)
     scored = heldout.score_hidden_rows(tables, planned=planned)
-    assert sum(scored["Flight.Late"].rounds[r].learned_from for r in range(5)) / 240 == pytest.approx(n["Flight.Late"])
+    assert sum(scored["Flight.Late"].rounds[r].learned_from for r in range(5)) / 240 == pytest.approx(own)
 
 
 def test_a_table_where_all_rows_are_linked_is_untested(tmp_path):
