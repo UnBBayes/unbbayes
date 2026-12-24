@@ -308,6 +308,70 @@ public class NumericNodeFilesTest {
 		assertArrayEquals(cells, cells(network.getNode("Smoke")), 0f);
 	}
 
+	/** Numbers that another computer rounded in another way stay as they are, without a warning. */
+	@Test
+	public void roundingIsNotAChange() throws Exception {
+		ProbabilisticNetwork network = new ProbabilisticNetwork("rounding");
+		ProbabilisticNode number = add(network, "Number", Arrays.asList("?"));
+		number(number, NumericType.REAL, "normal(3, 2)", 8);
+		NumericTables.compute(network);
+		File file = folder.newFile("rounding.net");
+		new NetIO().save(file, network);
+		String edge = Double.toString(number.getNumericPart().getEdges().getEdge(1));
+		String rounded = edge.substring(0, edge.length() - 4);
+		Files.write(file.toPath(), text(file).replace(edge, rounded).getBytes(StandardCharsets.UTF_8));
+		List<String> codes = new ArrayList<String>();
+		ProbabilisticNetwork copy = open(file, codes);
+		assertEquals(Collections.emptyList(), codes);
+		assertEquals(Double.parseDouble(rounded), part(copy, "Number").getEdges().getEdge(1), 0);
+		assertTrue(copy.getNode("Number").getStateAt(1).startsWith(rounded + ".."));
+	}
+
+	/** A child that the file has before its parent is left out with it too. */
+	@Test
+	public void aChildBeforeItsParent() throws Exception {
+		ProbabilisticNetwork network = new ProbabilisticNetwork("order");
+		ProbabilisticNode child = add(network, "Child", YES_NO);
+		ProbabilisticNode parent = add(network, "Parent", Arrays.asList("?"));
+		network.addEdge(new Edge(parent, child));
+		number(parent, NumericType.REAL, "normal(3, 2)", 4);
+		calculated(child, "case { Parent > 4 -> true; else -> false }");
+		NumericTables.compute(network);
+		File file = folder.newFile("order.net");
+		new NetIO().save(file, network);
+		Files.write(file.toPath(), text(file).replace("normal(", "unknown(").getBytes(StandardCharsets.UTF_8));
+		List<String> codes = new ArrayList<String>();
+		ProbabilisticNetwork copy = open(file, codes);
+		assertEquals(Arrays.asList(LoadWarning.NUMERIC_LEFT_OUT, LoadWarning.NUMERIC_LEFT_OUT), codes);
+		assertNull(part(copy, "Child"));
+		assertNull(part(copy, "Parent"));
+	}
+
+	/** The bins depend on how probable the parents' states are, so they wait until all counts are probabilities. */
+	@Test
+	public void columnsWithDifferentTotals() throws Exception {
+		ProbabilisticNetwork network = new ProbabilisticNetwork("totals");
+		ProbabilisticNode first = add(network, "First", YES_NO);
+		ProbabilisticNode second = add(network, "Second", YES_NO, first);
+		float[] cells = { 0.25f, 0.75f, 0.75f, 0.25f };
+		for (int i = 0; i < cells.length; i++) {
+			second.getProbabilityFunction().setValue(i, cells[i]);
+		}
+		ProbabilisticNode number = add(network, "Number", Arrays.asList("?"), second);
+		number(number, NumericType.REAL, "case { Second = true -> normal(0, 1); else -> normal(9, 1) }", 8);
+		NumericTables.compute(network);
+		File file = folder.newFile("totals.net");
+		new NetIO().save(file, network);
+		String text = text(file);
+		String counts = text.replaceFirst("0\\.25\\s+0\\.75", "1 3").replaceFirst("0\\.75\\s+0\\.25", "300 100");
+		assertFalse(text.equals(counts));
+		Files.write(file.toPath(), counts.getBytes(StandardCharsets.UTF_8));
+		CountCompatibleNetIO io = new CountCompatibleNetIO();
+		ProbabilisticNetwork copy = (ProbabilisticNetwork) io.load(file);
+		assertTrue(io.getLoadWarnings().toString(), io.getLoadWarnings().isEmpty());
+		assertSameNetwork("totals", network, copy);
+	}
+
 	/** A model that can't be calculated, here because a limit moved under a hand-written table, opens as the file has it. */
 	@Test
 	public void aModelThatCanNotBeCalculated() throws Exception {
