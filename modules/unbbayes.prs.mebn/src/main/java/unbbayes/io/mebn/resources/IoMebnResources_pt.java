@@ -47,6 +47,7 @@ public class IoMebnResources_pt extends ListResourceBundle {
 		{"FileNotFoundException","Não foi possível abrir o arquivo!"},	  
 		{"ErrorReadingFile", "Ocorreu erro ao tentar ler o arquivo"}, 
 		{"BuiltInDontImplemented", "Built-In não é implementada no UnBBayes"},
+		{"DeletedNodeInFormula", "O modelo não foi salvo, porque uma fórmula cita algo que foi excluído. MFrag: {0}. Nó de contexto: {1}. Excluído: {2}. Mude a fórmula ou exclua o nó de contexto, e salve de novo. Os arquivos salvos antes continuam como estavam."},
 		{"NoOVariableContextIdentifier", "Não foi encontrado um identificador de escopo da Variável Ordinária no seu nome"}	
 		
 	};

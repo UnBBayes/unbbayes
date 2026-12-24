@@ -4,6 +4,9 @@ import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Set;
+import java.util.HashSet;
+import java.text.MessageFormat;
 import java.util.HashMap;
 import java.util.List;
 import java.util.ResourceBundle;
@@ -109,6 +112,7 @@ public class SaverPrOwlIO extends PROWLModelUser{
 		
 		//Debug.setDebug(true);
 	    mebn = _mebn; 	
+	    checkFormulas(); // before anything is changed
 	    if (this.owlModel == null) {
 	    	this.owlModel = ProtegeOWL.createJenaOWLModel();
 			//this.setOWLModelToUse(this.owlModel);   // currently redundant, but extended classes may be not
@@ -135,29 +139,80 @@ public class SaverPrOwlIO extends PROWLModelUser{
 		Debug.println("-> MTheory load sucess ");
 		saveDomainResidentNodes(); 
 		Debug.println("-> Domain Resident Nodes load sucess ");		
-		saveContextNode(); 
+		try {
+			saveContextNode(); 
+		} finally {
+			clearAuxiliaryLists(); // also after a failure: the nodes in them are not the model's
+		}
 		Debug.println("-> Context Node load sucess ");		
 		saveGenerativeInputNode(); 
 		Debug.println("-> Generative Input Node load sucess ");		
 		saveEntityIndividuals();
 		Debug.println("-> Entity Individuals load sucess ");		
 		
-		clearAuxiliaryLists(); 
-		
 		/* saving */
 		
-		Collection<String> errors = new ArrayList<String>();
+		Collection<Object> errors = new ArrayList<Object>(); // Protege's MessageError
 		owlModel.save(file.toURI(), FileUtils.langXMLAbbrev, errors);
 		
 		Debug.println("File saved with " + errors.size() + " errors.");
-		for(String error: errors){
-			Debug.println(" > " + error); 
+		if (!errors.isEmpty()) { // Protege doesn't throw when the file can't be written
+			throw new IOMebnException(errors.iterator().next().toString());
 		}
-		Debug.println("\n"); 
 		//Debug.setDebug(false);
 	}	
 	
 	
+	/**
+	 * A formula can name a node or a variable that was deleted, and PR-OWL has no way to write that. The user gets the context
+	 * node to repair (#3242); before, the message was "null value".
+	 */
+	private void checkFormulas() throws DeletedNodeInFormulaException {
+		Set<Object> inModel = new HashSet<Object>();
+		for (MFrag mFrag : mebn.getDomainMFragList()) {
+			inModel.addAll(mFrag.getResidentNodeList());
+			inModel.addAll(mFrag.getOrdinaryVariableList());
+		}
+		for (MFrag mFrag : mebn.getDomainMFragList()) {
+			for (ContextNode contextNode : mFrag.getContextNodeList()) {
+				String deleted = findDeleted(contextNode.getFormulaTree(), inModel);
+				if (deleted != null) {
+					throw new DeletedNodeInFormulaException(MessageFormat.format(resource.getString("DeletedNodeInFormula"),
+							mFrag.getName(), contextNode.getName(), deleted));
+				}
+			}
+		}
+	}
+
+	/** @return the name of a resident node or ordinary variable of the formula that isn't in the model, or null */
+	private static String findDeleted(NodeFormulaTree formula, Set<Object> inModel) {
+		if (formula == null) {
+			return null;
+		}
+		Object variable = formula.getNodeVariable();
+		if (variable instanceof ResidentNodePointer) {
+			ResidentNodePointer pointer = (ResidentNodePointer) variable;
+			if (!inModel.contains(pointer.getResidentNode())) {
+				return pointer.getResidentNode().getName();
+			}
+			for (OrdinaryVariable argument : pointer.getOrdinaryVariableArray()) {
+				if (argument != null && !inModel.contains(argument)) {
+					return argument.getName();
+				}
+			}
+		} else if (variable instanceof OrdinaryVariable && formula.getSubTypeNode() == EnumSubType.OVARIABLE
+				&& !inModel.contains(variable)) {
+			return ((OrdinaryVariable) variable).getName();
+		}
+		for (NodeFormulaTree child : formula.getChildren()) {
+			String deleted = findDeleted(child, inModel);
+			if (deleted != null) {
+				return deleted;
+			}
+		}
+		return null;
+	}
+
 	/**
 	 * Save the mebn structure in an file pr-owl. 
 	 * This is equivalent to calling setOWLModelToUse -> saveMebn.
@@ -1169,6 +1224,7 @@ public class SaverPrOwlIO extends PROWLModelUser{
 		for(ContextNode context: auxContextNodeList){
 			context.delete(); 
 		}
+		auxContextNodeList.clear();
 		
 	}
 	

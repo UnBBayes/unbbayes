@@ -48,6 +48,7 @@ public class IoMebnResources extends ListResourceBundle {
 		{"FileNotFoundException","Could not access the file."},	
 		{"ErrorReadingFile", "There was an error reading the file."}, 
 		{"BuiltInDontImplemented", "UnBBayes cannot handle such Built-In node."},	
+		{"DeletedNodeInFormula", "The model was not saved, because a formula names something that was deleted. MFrag: {0}. Context node: {1}. Deleted: {2}. Change the formula or delete the context node, and save again. The files saved before are as they were."},
 		{"NoOVariableContextIdentifier", "No Ordinary Variable scope identifier was found in its name"}	
 	};
 }
