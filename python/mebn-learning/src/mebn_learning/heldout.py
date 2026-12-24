@@ -34,7 +34,7 @@ from .relational import OWN, Loaded, RawDatabase, _classify, preprocess
 ROUNDS = 5
 FIRM = 30  # separate groups needed before a gain may be called better or worse
 FEW = 10  # below this many groups there is no range
-LEAST_ROWS = 20  # below this many hidden rows a column is untested
+LEAST_ROWS = 20  # with fewer hidden rows for every column, the model is untested
 RESAMPLES = 20_000
 AGGREGATORS = ("VALUE", "ANY")  # what UnBBayes can hold exactly
 
@@ -278,18 +278,16 @@ def gain(d: np.ndarray, groups: np.ndarray, level: float, seed: int = 0) -> Gain
     return Gain(float(d.mean()), float(low), float(high), n)
 
 
-def label(g: Gain, rows: int, arcs: bool) -> str:
+def label(g: Gain, arcs: bool) -> str:
     """What may be said about a column. ``arcs``: whether any model, tested or saved, reads another column for it."""
-    if rows < LEAST_ROWS or g.groups < 2:
-        return UNTESTED
     if not arcs:
         return NO_BETTER
-    if g.groups >= FIRM and g.low > 0:
-        return BETTER
-    return WORSE if g.groups >= FIRM and g.high < 0 else NOT_CLEAR
+    if g.groups < FIRM:
+        return NOT_CLEAR
+    return BETTER if g.low > 0 else WORSE if g.high < 0 else NOT_CLEAR
 
 
-def test_on_hidden_rows(
+def score_hidden_rows(
     tables: Tables, seed: int = 0, max_parents: int = 2, on_round: Callable[[int, int], None] | None = None
 ) -> dict[str, dict]:
     """Every column's rounds: ``{column: {"groups": Groups, "rounds": [Scored, …]}}``, in the learner's order."""

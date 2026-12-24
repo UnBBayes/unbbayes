@@ -214,6 +214,29 @@ def _build_parser() -> argparse.ArgumentParser:
         "--choices", type=Path, default=None, help="your choices, in the form of the run folder's choices.json"
     )
 
+    ld = sub.add_parser(
+        "learn-data",
+        help="learn a model from your own tables, test it on hidden rows, and export it for UnBBayes",
+        description="Checks your tables as 'check-data' does, tests on hidden rows how well each column is predicted, learns the model "
+        "on all the rows and exports it. RUN gets report.md, report.json, learned/learned.ubf and check/. See docs/learn-data.md. "
+        "Exit 0: done. 2: something you can settle, such as an empty key or a missing Java. 3: RUN can't be written. 4: a step failed.",
+    )
+    ld.add_argument(
+        "source", type=Path, help="a folder of CSV files, with database.json for the keys, or a SQLite file"
+    )
+    ld.add_argument("run", type=Path, help="the run folder: new or empty")
+    ld.add_argument("--choices", type=Path, default=None, help="your choices: the choices.json of a check-data run")
+    ld.add_argument("--max-parents", type=int, choices=(2, 3), default=2, help="most parents of a column (default 2)")
+    ld.add_argument("--seed", type=int, default=0, help="which rows are hidden in each round (default 0)")
+    ld.add_argument("--min-support", type=int, default=20, help="mark table rows learned from fewer cases (default 20)")
+    ld.add_argument(
+        "--progress",
+        choices=["text", "json"],
+        default="text",
+        help="json: also write the progress events to standard error, one JSON object a line (docs/events.md)",
+    )
+    _java_options(ld)
+
     y = sub.add_parser(
         "dry-load",
         help="load a RelBench database (parquet) against its declaration and report tables, kinds and order; no learning",
@@ -694,6 +717,20 @@ def main(argv: list[str] | None = None) -> int:
                 max_cells=args.max_cells,
                 timeout_ms=args.timeout_ms,
                 go_on=args.go_on,
+            )
+        elif args.command == "learn-data":
+            from mebn_learning import learndata
+
+            return learndata.run(
+                args.source,
+                args.run,
+                args.choices,
+                args.seed,
+                args.max_parents,
+                args.min_support,
+                args.classpath,
+                args.java,
+                events=sys.stderr if args.progress == "json" else None,
             )
         elif args.command == "report":
             theory = json.loads(args.theory.read_text())

@@ -1200,19 +1200,17 @@ def _clear(run: Path) -> None:
     (run / CHECK_FILE).write_text(json.dumps(unfinished) + "\n", encoding="utf-8")
 
 
-def check_to_folder(source: str | Path, run: str | Path, choices: str | Path | None = None) -> Check:
-    """:func:`check_data`, with the choices of a file, written to the run folder ``run``.
-
-    ``run`` is new, empty, or the folder of an earlier check, which is replaced. The choices are read first, so
-    ``run``'s own ``choices.json`` can be the file."""
+def check_place(source: str | Path, run: str | Path) -> None:
+    """Refuse a run folder that is in the user's data, or has it inside."""
     src, folder = Path(source).resolve(), Path(run)
     if folder.resolve() == src or src in folder.resolve().parents:
         raise NotOurFolder(f"{folder.name}: choose a run folder outside your data, which is never changed")
     if folder.resolve() in src.parents:  # an earlier check's files are cleared, and these could be among them
         raise NotOurFolder(f"{folder.name}: your data is inside this run folder; choose another run folder")
-    if folder.exists() and (not folder.is_dir() or (any(folder.iterdir()) and not (folder / CHECK_FILE).is_file())):
-        raise NotOurFolder(f"{folder.name}: this isn't an empty folder or an earlier check")
-    done = check_data(source, read_choices(choices) if choices else None)
+
+
+def write_check(done: Check, folder: Path) -> None:
+    """The files of a check. An earlier check's files in ``folder`` are replaced."""
     folder.mkdir(parents=True, exist_ok=True)
     _clear(folder)
     text = render_check(done.report)
@@ -1230,4 +1228,17 @@ def check_to_folder(source: str | Path, run: str | Path, choices: str | Path | N
         w.writerows(done.left_out)
     (folder / CHOICES_FILE).write_text(json.dumps({"v": 1, "choices": done.choices}, indent=2) + "\n", encoding="utf-8")
     (folder / CHECK_FILE).write_text(json.dumps(done.report, indent=2) + "\n", encoding="utf-8")
+
+
+def check_to_folder(source: str | Path, run: str | Path, choices: str | Path | None = None) -> Check:
+    """:func:`check_data`, with the choices of a file, written to the run folder ``run``.
+
+    ``run`` is new, empty, or the folder of an earlier check, which is replaced. The choices are read first, so
+    ``run``'s own ``choices.json`` can be the file."""
+    src, folder = Path(source).resolve(), Path(run)
+    check_place(src, folder)
+    if folder.exists() and (not folder.is_dir() or (any(folder.iterdir()) and not (folder / CHECK_FILE).is_file())):
+        raise NotOurFolder(f"{folder.name}: this isn't an empty folder or an earlier check")
+    done = check_data(source, read_choices(choices) if choices else None)
+    write_check(done, folder)
     return done

@@ -1,0 +1,300 @@
+"""``learn-data``: a model from a user's own tables, tested on hidden rows, in one command (#3014, docs/learn-data.md).
+
+Steps: **check** the tables and the user's choices, as ``check-data`` does; write the kept rows (**import**); **test**: learn without some
+of the rows and predict them (``heldout.py``); **learn** the model that is saved, on all the rows; **export** it for UnBBayes;
+**report**. The window computes no measure of its own: what it shows is in ``report.json``.
+
+There is no original model to compare with. So the report never speaks of a right structure, only of what helps to predict
+rows the model hasn't seen.
+"""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import TextIO
+
+import numpy as np
+
+from . import __version__, heldout, mtheory
+from .e2e import (
+    InputError,
+    JavaRunner,
+    _java_step,
+    _write_json,
+    guarded,
+    java_runner,
+    java_side_sha256,
+)
+from .heldout import AGGREGATORS, BETTER, FEW, FIRM, LEAST_ROWS, UNTESTED, WORSE, Gain
+from .progress import Progress
+from .steps import Steps
+
+FORMAT = "mebn-learning/own-data-report/1"
+NOT_READY = "not-ready"
+OUTPUTS = {
+    "import": ["check"],
+    "test": ["scores.json"],
+    "learn": ["learned/theory.json", "learned/report.md"],
+    "export": ["learned/learned.*", "learned/export-report.json", "learned/mapping.json"],
+    "report": ["report.json", "report.md"],
+}
+
+
+class NotReadyError(InputError):
+    """The tables have something left to settle: ``check-data`` lists it."""
+
+    reason = NOT_READY
+
+
+# --- the report ------------------------------------------------------------------------------------------------------
+
+
+def _gain(g: Gain) -> dict:
+    return {k: None if x is None else round(x, 6) for k, x in (("mean", g.mean), ("low", g.low), ("high", g.high))}
+
+
+def scores(tables: heldout.Tables, found: dict[str, dict]) -> dict:
+    """The gains of every column on its hidden rows, without what depends on the saved model."""
+    level = 100 - 5 / max(1, len(found))
+    columns = []
+    for c, x in found.items():
+        rounds, groups = x["rounds"], x["groups"]
+        entry = {"column": c, "group_of": groups.tables, "rounds": len(rounds), "rows": 0, "groups": 0}
+        if rounds:
+            who = np.concatenate([r.groups for r in rounds])
+            gains = {
+                "parents": np.concatenate([r.parents - r.frequencies for r in rounds]),
+                "over_one_row": np.concatenate([r.parents - r.one_row for r in rounds]),
+            }
+            entry |= {"rows": len(who), "groups": len(np.unique(who))}
+            entry |= {name: _gain(heldout.gain(d, who, level)) for name, d in gains.items()}
+        entry["read"] = sorted({a for r in rounds for a in r.arcs})
+        columns.append(entry)
+    dates = [f"{t}.{c}" for t, found_dates in tables.whole.dates.items() for c in found_dates]
+    return {"level": level, "date_columns": dates, "columns": columns}
+
+
+def _count(n: int, what: str) -> str:
+    return f"{n:,} {what}" + ("" if n == 1 else "s")
+
+
+def build_report(done: dict, theory: dict, settings: dict) -> dict:
+    """``report.json``: the scores, a label for each column, the arcs of the saved model, and what may be said about it all."""
+    parents = {c: sorted({f["attr"] for f in x["map"]["features"]}) for c, x in theory["families"].items()}
+    columns = []
+    for s in done["columns"]:
+        entry = {k: v for k, v in s.items() if k != "read"}
+        if s["rounds"]:
+            p = s["parents"]
+            g = Gain(p["mean"], p["low"], p["high"], s["groups"])
+            entry["label"] = heldout.label(g, bool(s["read"] or parents[s["column"]]))
+        else:
+            entry["label"] = UNTESTED
+        columns.append(entry)
+    read = {s["column"]: s["read"] for s in done["columns"]}
+    arcs = [{"parent": p, "child": c, "tested": p in read[c]} for c, ps in parents.items() for p in ps]
+    report = {
+        "format": FORMAT,
+        "version": __version__,
+        **settings,
+        "score": "from-parents",
+        "level": round(done["level"], 4),
+        "columns": columns,
+        "arcs": arcs,
+        "date_columns": done["date_columns"],
+    }
+    return report | {"says": _says(report)}
+
+
+def _says(r: dict) -> dict:
+    """The sentences of the report. ``headline`` is a count or says that there is none."""
+    columns, dates = r["columns"], r["date_columns"]
+    better = [c for c in columns if c["label"] == BETTER]
+    most_rows = max((c["rows"] for c in columns), default=0)
+    most_groups = max(columns, key=lambda c: c["groups"], default=None)
+    notes = []
+    if all(c["label"] == UNTESTED for c in columns) or most_rows < LEAST_ROWS:
+        found = f"This model is untested: there are only {_count(most_rows, 'row')} to test it on, and it takes {LEAST_ROWS}"
+        if most_rows >= LEAST_ROWS:
+            found = "This model is untested: all the rows are linked to each other, so none can be hidden"
+    elif most_groups["groups"] < FIRM:
+        found = "There isn't enough data to say how well it predicts"
+        of = " and ".join(most_groups["group_of"])
+        notes.append(
+            f"Too few separate groups for a firm answer. A group is a row of {of} with every row that points to it. You "
+            f"have {most_groups['groups']}, and it takes {FIRM}."
+        )
+    elif better:
+        of = f"{len(better)} of your {len(columns)} columns" if len(columns) > 1 else "your column"
+        found = f"It predicts {of} better than {'their' if len(columns) > 1 else 'its'} overall frequencies, from {'their' if len(columns) > 1 else 'its'} parents"
+    else:
+        found = "It doesn't predict any column better than its overall frequencies"
+        notes.append(
+            "The arcs it found didn't help on hidden rows."
+            if r["arcs"] or any(c["label"] != heldout.NO_BETTER for c in columns)
+            else "It found no column that helps predict another."
+        )
+    if dates:
+        # Rows of the same days are alike, so a good result on random rows says little about later ones
+        notes = [f"On rows hidden at random: {found[0].lower()}{found[1:]}.", *notes]
+        found = "Not tested on later rows"
+        notes.append(f"Your tables have dates ({', '.join(dates)}), and this version can only hide rows at random.")
+    else:
+        notes.append("Your tables have no dates, so the hidden rows were picked at random.")
+    if better and any(c["label"] not in (BETTER, UNTESTED) for c in columns):
+        notes.append(
+            "For a column that isn't called better: its parents don't predict it better than its overall frequencies. "
+            "Evidence about other columns may still help."
+        )
+    if any(c["label"] == WORSE for c in columns):
+        worse = ", ".join(c["column"] for c in columns if c["label"] == WORSE)
+        notes.append(f"On these rows, the model did worse than the overall frequencies, from the parents: {worse}.")
+    notes.append(
+        "The saved model was learned again on all the rows, with the same choices. The scores come from before that."
+    )
+    return {"headline": found + ".", "notes": notes}
+
+
+LABELS = {BETTER: "Better", WORSE: "Worse", "not-clear": "Not clear", "no-better": "No better", UNTESTED: "Untested"}
+
+
+def _range(g: dict | None) -> str:
+    if g is None:
+        return "–"
+    said = f"{g['mean']:.2f}"
+    return said if g["low"] is None else f"{said} ({g['low']:.2f} to {g['high']:.2f})"
+
+
+def render(r: dict) -> str:
+    """``report.md``."""
+    level = f"{r['level']:.1f}".removesuffix(".0")
+    lines = [f"# {r['says']['headline'].removesuffix('.')}", ""]
+    lines += [x for note in r["says"]["notes"] for x in (note, "")]
+    lines += [
+        "## Each column, from its parents",
+        "",
+        (
+            "Each column is predicted from its parents only, on rows the model hadn't seen. The gain is the drop in log-loss against "
+            "the column's overall frequencies: confident mistakes cost most, and more is better."
+        ),
+        "",
+        f"| Column | From its parents | Gain ({level}% range) | Over the one-row method | Tested on |",
+        "|---|---|---|---|---|",
+    ]
+    for c in r["columns"]:
+        none = c["label"] in ("no-better", UNTESTED)
+        tested = f"{_count(c['rows'], 'row')}, {_count(c['groups'], 'group')} by {' and '.join(c['group_of'])}"
+        lines.append(
+            f"| {c['column']} | {LABELS[c['label']]} | {'none' if none else _range(c.get('parents'))} | "
+            f"{'none' if none else _range(c.get('over_one_row'))} | {tested if c['rounds'] else 'no rows'} |"
+        )
+    lines += [
+        "",
+        (
+            f"*Better* and *Worse* need at least {FIRM} separate groups and a range wholly on one side of zero. Below {FEW} groups there is no "
+            "range. The range resamples whole groups, and is wider with more columns. The one-row method looks at one linked row at a time."
+        ),
+        "",
+        "## The arcs of the saved model",
+        "",
+    ]
+    lines += [
+        f"- {a['parent']} → {a['child']}" + ("" if a["tested"] else ": **not tested**, no tested model had it")
+        for a in r["arcs"]
+    ] or ["None."]
+    return "\n".join(lines) + "\n"
+
+
+# --- the run ---------------------------------------------------------------------------------------------------------
+
+
+def run(
+    source: str | Path,
+    out: str | Path,
+    choices: str | Path | None = None,
+    seed: int = 0,
+    max_parents: int = 2,
+    min_support: int = 20,
+    classpath: str | None = None,
+    java: str | None = None,
+    runner: JavaRunner | None = None,
+    events: TextIO | None = None,
+) -> int:
+    """Learn from ``source`` into the new or empty folder ``out`` and return the exit code: 0 done, 2 for what the user can
+    settle (the tables, a choice, Java), 3 when a file can't be written, 4 when a step fails."""
+    progress = Progress(events)
+    given = (Path(source), Path(out), choices, seed, max_parents, min_support, classpath, java, runner)
+    return guarded(progress, lambda: _steps(*given, Steps(progress, OUTPUTS)))
+
+
+def _steps(source, out, choices, seed, max_parents, min_support, classpath, java, runner, steps) -> str:
+    from . import owndata
+    from .learn import learn_theory
+    from .report import render_report
+
+    with steps.first("check") as detail:
+        if max_parents not in (2, 3):
+            raise InputError("--max-parents is 2 or 3")
+        if out.exists() and not out.is_dir():
+            raise InputError(f"{out.name}: this is a file; choose a new or empty folder")
+        if out.is_dir() and any(out.iterdir()):
+            raise InputError(f"{out.name}: this folder isn't empty; choose a new or empty one")
+        try:
+            owndata.check_place(source, out)
+            done = owndata.check_data(source, owndata.read_choices(choices) if choices else None)
+        except ValueError as e:
+            raise InputError(e) from None
+        if not done.loaded:
+            left = "\n".join(f"TO SETTLE {x}" for x in done.report["to_settle"])
+            raise NotReadyError(f"the tables aren't ready to learn from; 'check-data' has the details\n{left}")
+        java_side = None
+        if runner is None:  # before any work: without Java there is no model to open
+            runner = java_runner(classpath, java)
+            java_side = java_side_sha256(classpath)
+        settings = {"seed": seed, "max_parents": max_parents, "min_support": min_support, "aggregators": AGGREGATORS}
+        settings = json.loads(json.dumps(settings))
+        steps.open(out, {"command": "learn-data", "version": __version__, "settings": settings, "java_side": java_side})
+        data = done.loaded
+        detail.update(tables=len(data.schema.types), rows=sum(data.skeleton.n.values()), columns=len(data.order))
+    with steps.step("import"):
+        owndata.write_check(done, out / "check")
+    with steps.step("test") as detail:
+        tables = heldout.Tables(done.db, done.links, data)
+        found = heldout.score_hidden_rows(
+            tables, seed, max_parents, lambda k, of: steps.progress.update(round=k, of=of)
+        )
+        tested = scores(tables, found)
+        _write_json(out / "scores.json", tested)
+    learned = out / "learned"
+    with steps.step("learn") as detail:
+        learned.mkdir()
+        theory = learn_theory(
+            data.schema,
+            data.order,
+            data.skeleton,
+            data.values,
+            max_parents=max_parents,
+            min_support=min_support,
+            aggregators=list(AGGREGATORS),
+        )
+        (learned / "theory.json").write_text(json.dumps(theory, indent=2) + "\n", encoding="utf-8")
+        (learned / "report.md").write_text(render_report(theory), encoding="utf-8")
+        detail["arcs"] = sum(len(f["map"]["features"]) for f in theory["families"].values())
+    with steps.step("export"):
+        args = mtheory.export_args(
+            learned / "theory.json",
+            learned / "learned.ubf",
+            None,
+            learned / "export-report.json",
+            None,
+            out / "check" / owndata.DATA_FOLDER,
+            learned / "mapping.json",
+        )
+        _java_step(runner, "export", args, mtheory.MAIN_CLASS, out)
+    with steps.step("report") as detail:
+        report = build_report(tested, theory, settings)
+        _write_json(out / "report.json", report)
+        (out / "report.md").write_text(render(report), encoding="utf-8")
+        detail["better"] = sum(c["label"] == BETTER for c in report["columns"])
+    return f"{report['says']['headline']}\nwrote {out} (report.md, report.json, learned/learned.ubf)"

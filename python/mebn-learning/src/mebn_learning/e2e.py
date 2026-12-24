@@ -79,6 +79,8 @@ JavaRunner = Callable[[str, list[str], str, Path], int]
 class InputError(ValueError):
     """An input is missing or unreadable, or the output folder is not empty (exit 2)."""
 
+    reason = BAD_INPUT
+
 
 class StepError(RuntimeError):
     """A step of the cycle failed (exit 4); the message names the step and its log."""
@@ -465,26 +467,35 @@ def run(
     continues the run that stopped in ``out``; with nothing there it starts from the beginning.
     """
     progress = Progress(events)
+
+    def cycle() -> str:
+        _cycle(
+            Path(mtheory_file),
+            Path(population),
+            seed,
+            Path(out),
+            classpath,
+            java,
+            options,
+            queries_off,
+            max_queries,
+            max_cells,
+            timeout_ms,
+            runner,
+            Steps(progress, OUTPUTS),
+            go_on,
+        )
+        return summary(Path(out))
+
+    return guarded(progress, cycle)
+
+
+def guarded(progress: Progress, work: Callable[[], str]) -> int:
+    """Do ``work`` and print the line it returns. An error becomes a message, an exit code and the last event."""
     code, reason = EXIT_UNEXPECTED, UNEXPECTED
     try:
         with cancellable():
-            _cycle(
-                Path(mtheory_file),
-                Path(population),
-                seed,
-                Path(out),
-                classpath,
-                java,
-                options,
-                queries_off,
-                max_queries,
-                max_cells,
-                timeout_ms,
-                runner,
-                Steps(progress, OUTPUTS),
-                go_on,
-            )
-            line = summary(Path(out))
+            line = work()
     except Cancelled:
         print("mebn-learning: cancelled", file=sys.stderr)
         progress.cancelled()
@@ -492,7 +503,7 @@ def run(
     except _CompareError as e:  # compare has printed its message
         code, reason = e.code, BAD_INPUT if e.code == EXIT_INPUT else CANNOT_WRITE
     except InputError as e:
-        code, reason = _say(EXIT_INPUT, e), BAD_INPUT
+        code, reason = _say(EXIT_INPUT, e), e.reason
     except CannotContinueError as e:
         code, reason = _say(EXIT_INPUT, e), CANNOT_CONTINUE
     except mtheory.JavaNotFoundError as e:
