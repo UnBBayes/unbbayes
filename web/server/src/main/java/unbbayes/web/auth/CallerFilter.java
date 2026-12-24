@@ -20,7 +20,8 @@ import unbbayes.web.rest.ApiV1;
  * Resolves the {@link Caller} once per HTTP request and keeps it in the request attribute {@link #ATTRIBUTE}
  * (design docs/design/web-login.md §2). A browser whose session holds a sign-in is that {@link Caller.Kind#USER}; one
  * with a guest cookie is that {@link Caller.Kind#GUEST}, and using the editor renews the cookie (#1348). The
- * public API ({@link ApiV1}) is for accounts and tokens only (design §4), so to it a guest is nobody;
+ * public API ({@link ApiV1}) is for accounts and tokens only (design §4), so to it a guest is nobody. Whoever they are,
+ * the caller also has the share links this browser opened ({@link GrantCookies}, #1349);
  * everyone else, and everyone with {@code auth.mode=off}, is anonymous. Limits are keyed on the client's address
  * either way. It runs after Spring Security's chain, and so after the session is available.
  */
@@ -67,6 +68,9 @@ public class CallerFilter extends OncePerRequestFilter {
 					guests.renew(request, response);
 				}
 			}
+		}
+		if (auth.enabled()) {
+			caller = caller.withHolders(GrantCookies.holders(request, signedIn != null));
 		}
 		request.setAttribute(ATTRIBUTE, caller);
 		chain.doFilter(request, response);

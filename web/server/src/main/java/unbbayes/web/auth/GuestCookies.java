@@ -1,20 +1,13 @@
 package unbbayes.web.auth;
 
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
-import java.security.SecureRandom;
 import java.time.Duration;
 import java.util.Arrays;
-import java.util.Base64;
-import java.util.HexFormat;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.LongSupplier;
-import java.util.regex.Pattern;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpHeaders;
@@ -40,9 +33,6 @@ public class GuestCookies {
 
 	static final String NAME = SecurityConfig.COOKIE_PREFIX + "guest";
 
-	/** 32 bytes in base64url without padding; anything else was not made here. */
-	private static final Pattern VALUE = Pattern.compile("[A-Za-z0-9_-]{43}");
-
 	/** How long requests with the same CSRF token get the same new guest: far longer than an answer takes to arrive. */
 	static final Duration NEW_FOR = Duration.ofMinutes(1);
 	/** New guests remembered at most, so that a flood of made-up tokens cannot fill the memory. */
@@ -60,7 +50,6 @@ public class GuestCookies {
 	private final boolean enabled;
 	private final Duration lifetime;
 	private final Duration networksLast;
-	private final SecureRandom random = new SecureRandom();
 
 	/**
 	 * @param lifetime  how long the browser keeps the cookie after its last use
@@ -86,11 +75,11 @@ public class GuestCookies {
 
 	/** The guest a request's cookie names: the SHA-256 of its value, in hex. Empty with sign-in off. */
 	public Optional<String> principal(HttpServletRequest request) {
-		return value(request).map(GuestCookies::hash);
+		return value(request).map(Secrets::hash);
 	}
 
 	private Optional<String> value(HttpServletRequest request) {
-		return enabled ? cookie(request, NAME).filter(v -> VALUE.matcher(v).matches()) : Optional.empty();
+		return enabled ? cookie(request, NAME).filter(Secrets::isWellFormed) : Optional.empty();
 	}
 
 	/** Starts the cookie's lifetime again, for a guest who is using the editor. */
@@ -110,9 +99,9 @@ public class GuestCookies {
 		if (!enabled || caller.kind() != Caller.Kind.ANONYMOUS || !repeatsCsrfToken(request)) {
 			return caller;
 		}
-		String value = newGuest(hash(request.getHeader(SecurityConfig.CSRF_HEADER)));
+		String value = newGuest(Secrets.hash(request.getHeader(SecurityConfig.CSRF_HEADER)));
 		send(response, value);
-		Caller guest = guest(hash(value), caller.clientKey());
+		Caller guest = guest(Secrets.hash(value), caller.clientKey());
 		request.setAttribute(CallerFilter.ATTRIBUTE, guest);
 		return guest;
 	}
@@ -124,11 +113,7 @@ public class GuestCookies {
 			while (oldest.hasNext() && (now - oldest.next().since() > NEW_FOR.toNanos() || justMade.size() >= NEW_AT_MOST)) {
 				oldest.remove();
 			}
-			return justMade.computeIfAbsent(browser, b -> {
-				byte[] bits = new byte[32];
-				random.nextBytes(bits);
-				return new NewGuest(Base64.getUrlEncoder().withoutPadding().encodeToString(bits), now);
-			}).value();
+			return justMade.computeIfAbsent(browser, b -> new NewGuest(Secrets.random(), now)).value();
 		}
 	}
 
@@ -150,13 +135,5 @@ public class GuestCookies {
 	private void send(HttpServletResponse response, String value) {
 		response.addHeader(HttpHeaders.SET_COOKIE, ResponseCookie.from(NAME, value).httpOnly(true).secure(true)
 				.path("/").sameSite("Lax").maxAge(lifetime).build().toString());
-	}
-
-	private static String hash(String value) {
-		try {
-			return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(value.getBytes(StandardCharsets.UTF_8)));
-		} catch (NoSuchAlgorithmException e) {
-			throw new IllegalStateException(e);
-		}
 	}
 }

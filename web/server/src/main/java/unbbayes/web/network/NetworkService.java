@@ -839,9 +839,14 @@ public class NetworkService {
 	public boolean claim(String networkId, Ownership from, UUID user, boolean evenDeleted) {
 		boolean claimed = oplog.claim(networkId, from, user, evenDeleted);
 		if (claimed) {
-			accessListeners.forEach(listener -> listener.accept(networkId));
+			accessChanged(networkId);
 		}
 		return claimed;
+	}
+
+	/** Says that somebody may no longer open a network, for example because a share link was revoked (#1349). */
+	public void accessChanged(String networkId) {
+		accessListeners.forEach(listener -> listener.accept(networkId));
 	}
 
 	/** Called with a network's id after who may open it changed, so that open editors can be checked again (#1349). */

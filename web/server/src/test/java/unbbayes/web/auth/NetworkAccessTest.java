@@ -159,7 +159,7 @@ class NetworkAccessTest {
 					continue;
 				}
 				for (RequestMethod method : mapping.getMethodsCondition().getMethods()) {
-					String path = pattern.replace("{action}", "describe_network") + (method == RequestMethod.GET
+					String path = pattern.replace("{action}", "describe_network").replace("{link}", UUID.randomUUID().toString()) + (method == RequestMethod.GET
 							&& pattern.contains("{action}") ? "?args=%7B%7D" : "");
 					String body = method == RequestMethod.GET || method == RequestMethod.DELETE ? null : "{}";
 					for (Browser caller : callers) {
@@ -455,6 +455,9 @@ class NetworkAccessTest {
 			}
 
 			// the agent's: its owner token reads it and no more
+			assertEquals("400 not_allowed", code(anyone.json("POST", "/api/v1/share-links/redeem", "{\"token\":\"x\"}")));
+			assertEquals("400 not_allowed", code(anyone.json("POST", "/api/v1/networks/" + old + "/share-links", "{}")));
+
 			String path = "/api/v1/networks/" + agents;
 			assertEquals("404 unknown_network", code(anyone.json("GET", path, null)));
 			assertEquals(200, anyone.json("GET", path, null, "X-Owner-Token", agentsToken).statusCode());
