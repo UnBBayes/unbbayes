@@ -158,6 +158,58 @@ class NoToolsArm(ArmTest):
         self.assertFalse(s["correct_0.001"])
 
 
+def read_tables(text):
+    """The nodes of a structure_text with tables, read back by the rules TABLES gives the model."""
+    nodes, states = [], {}
+    lines = text.split("\n")
+    for line in lines:
+        m = re.match(r"- (\w+)(?: \(.*\))?: states (.*?)(?:; parents (.*))?$", line)
+        if m:
+            nodes.append({"name": m[1], "states": m[2].split(", "), "parents": m[3].split(", ") if m[3] else [], "cpt": []})
+            heading = None
+            continue
+        node = nodes[-1]
+        before, _, groups = line.rpartition(": ")
+        groups = groups.split(" | ")
+        if node["parents"] and heading is None:
+            assert before.split() == node["parents"][:-1], line
+            heading = [g.split("=") for g in groups]
+            assert {name for name, _ in heading} == {node["parents"][-1]}, line
+            continue
+        for i, group in enumerate(groups):
+            given = dict(zip(node["parents"], before.split() + ([heading[i][1]] if node["parents"] else [])))
+            node["cpt"].append({"given": given, "p": [float(x) for x in group.split()]})
+    return nodes
+
+
+class NetworkText(unittest.TestCase):
+
+    def test_the_prompt_holds_every_number_of_all_42_networks(self):
+        for n, w, rep in t1_generate.sweep_cells():
+            spec, _ = t1_generate.make_network(t1_generate.SEED, n, w, rep)
+            nodes = [{k: x[k] for k in ("name", "states", "parents", "cpt")} for x in spec["nodes"]]
+            self.assertEqual(read_tables(arms.structure_text(spec, tables=True)), nodes, spec["name"])
+
+    def test_the_legends_example_is_in_the_layout_of_the_networks(self):
+        rows = [("dry", "low", .9, .1), ("dry", "high", .75, .25), ("wet", "low", .4, .6), ("wet", "high", .3, .7)]
+        spec = {"nodes": [{"name": "Season", "states": ["dry", "wet"], "parents": [], "cpt": [{"given": {}, "p": [.5, .5]}]},
+                          {"name": "Wind", "states": ["low", "high"], "parents": [], "cpt": [{"given": {}, "p": [.5, .5]}]},
+                          {"name": "Rain", "states": ["no", "yes"], "parents": ["Season", "Wind"], "cpt": [
+                              {"given": {"Season": s, "Wind": w}, "p": [a, b]} for s, w, a, b in rows]}]}
+        text = arms.structure_text(spec, tables=True)
+        self.assertIn(text[text.index("- Rain"):], arms.TABLES)
+
+    def test_the_code_arms_get_the_structure_and_a_file_with_the_numbers(self):
+        item = arms.Item("i", SPEC, None, None, {"target": "Disease", "evidence": {"Test": "pos"}}, ["yes", "no"], TRUTH)
+        for arm, name in (("pgmpy-code", "network.bif"), ("problog", "network.pl"), ("stdlib-code", "network.json")):
+            prompt = arms.ARMS[arm]().prompt(item)
+            self.assertIn("- Test: states pos, neg; parents Disease", prompt)
+            self.assertIn(name, prompt)
+            self.assertNotIn(".08", prompt)
+        self.assertEqual(arms.problog_text(SPEC), "0.01::disease(yes); 0.99::disease(no).\n"
+                         "0.9::test(pos); 0.1::test(neg) :- disease(yes).\n0.08::test(pos); 0.92::test(neg) :- disease(no).\n")
+
+
 class CodeArms(ArmTest):
 
     def test_stdlib_code_runs_the_program(self):

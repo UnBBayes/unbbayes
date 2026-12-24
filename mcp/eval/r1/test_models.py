@@ -67,7 +67,7 @@ class Ollama(WithServer):
         server = self.serve(api_chat=[(200, ollama_reply("hi", thinking="hmm"))])
         reply = models.OllamaModel("m:1", seed=3, temperature=0.7, base_url=server.url).chat([{"role": "user", "content": "q"}])
         body = server.requests[0]["body"]
-        self.assertEqual(body["options"], {"temperature": 0.7, "seed": 3, "num_ctx": 32768, "num_predict": 12000})
+        self.assertEqual(body["options"], {"temperature": 0.7, "seed": 3, "num_ctx": 49152, "num_predict": 12000})
         self.assertEqual((body["truncate"], body["shift"], body["stream"]), (False, False, False))
         self.assertNotIn("tools", body)
         self.assertNotIn("think", body)                             # the model's default level, recorded by identity()
@@ -95,6 +95,32 @@ class Ollama(WithServer):
         model = models.OllamaModel("m:1", base_url=server.url)
         self.assertEqual([model.chat([{"role": "user", "content": "q"}]).stop for _ in range(3)],
                          ["length", "context", "bad-tool-call"])
+
+    def test_a_full_context_is_told_from_the_output_limit(self):
+        server = self.serve(api_chat=[(200, ollama_reply("cut", done_reason="length", prompt_eval_count=80, eval_count=n))
+                                      for n in (20, 10)])
+        model = models.OllamaModel("m:1", num_ctx=100, max_output=10, base_url=server.url)
+        self.assertEqual([model.chat([{"role": "user", "content": "q"}]).stop for _ in range(2)], ["context", "length"])
+
+    def test_a_prompt_fits_with_a_full_reply_or_not_at_all(self):
+        server = self.serve(api_chat=[(200, ollama_reply("a", prompt_eval_count=n)) for n in (90, 91)])
+        model = models.OllamaModel("m:1", num_ctx=100, max_output=10, base_url=server.url)
+        self.assertEqual([model.chat([{"role": "user", "content": "q"}]).fits for _ in range(2)], [True, False])
+
+    def test_each_model_has_its_context_and_its_time_limit(self):
+        with mock.patch.dict(models.TIMEOUT_OF, {"qwen3:8b": 900}):
+            small, other = (models.OllamaModel(n).settings() for n in ("qwen3:8b", "gpt-oss:20b"))
+        self.assertEqual((small["num_ctx"], small["timeout_s"]), (40960, 900))
+        self.assertEqual((other["num_ctx"], other["timeout_s"]), (49152, 1800))
+
+    def test_warming_loads_the_model_with_the_settings_of_the_run(self):
+        server = self.serve(api_chat=[(200, ollama_reply("OK", load_duration=5, eval_duration=3))])
+        model = models.OllamaModel("m:1", num_ctx=100, max_output=10, base_url=server.url)
+        model.warm()
+        self.assertEqual(model.chat([{"role": "user", "content": "q"}]).usage, {"load_duration": 5, "eval_duration": 3})
+        warm, real = (r["body"] for r in server.requests)
+        self.assertEqual(warm["options"], {**real["options"], "num_predict": 1})        # another num_ctx would load it again
+        self.assertEqual(warm["keep_alive"], real["keep_alive"])
 
     def test_an_outage_and_a_refusal_are_told_apart(self):
         server = self.serve(api_chat=[(500, {"error": "the runner crashed"}), (400, {"error": "m does not support tools"}),

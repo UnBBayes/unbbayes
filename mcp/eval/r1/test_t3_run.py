@@ -121,6 +121,18 @@ class Knowledge(unittest.TestCase):
         self.assertEqual(result.failure, "tool")
         self.assertIn("set_cpt", result.build_issues[0])
 
+    def test_a_table_too_large_to_list_is_the_models_failure(self):
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(run_eval, "MAX_TABLE_ROWS", 1):
+            result = t3_run.run("knowledge", item(), arms.StubModel([json.dumps(MODEL_SPEC)]), d, client_factory=BuildingClient)
+        self.assertEqual(result.failure, "tool")
+        self.assertIn("would have 2 rows", result.build_issues[0])
+
+    def test_an_evalkit_that_gives_no_answer_is_an_error_like_the_others(self):
+        with mock.patch.object(t1, "classpath", lambda: "x"), \
+                mock.patch.object(t1.subprocess, "run", side_effect=t1.subprocess.TimeoutExpired("java", 1)), \
+                self.assertRaisesRegex(RuntimeError, "EvalKit compare gave no answer"):
+            t1.kit("compare", "a.net", "b.net")
+
     def test_a_network_unbbayes_cannot_query_is_the_models_failure(self):
         def kit(command, net, *rest):
             if net.endswith("model.net") or rest:

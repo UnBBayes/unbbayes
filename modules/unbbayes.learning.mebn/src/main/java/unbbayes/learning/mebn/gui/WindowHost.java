@@ -17,6 +17,9 @@ public interface WindowHost {
 	/** Opens the original and the learned MTheory and the report of a finished check. */
 	void showCheck(RunFolder folder);
 
+	/** Shows a folder in the computer's file manager. */
+	void openFolder(File dir);
+
 	/** Opens a page of the web site in the browser. */
 	void browse(String url);
 }

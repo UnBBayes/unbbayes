@@ -27,6 +27,7 @@ in the file is skipped).
 
 import argparse
 import json
+import math
 import os
 import random
 import re
@@ -136,6 +137,9 @@ class Mcp:
         self.proc.wait(timeout=10)
 
 
+MAX_TABLE_ROWS = 100_000        # a model can name so many parents that listing the rows would use up the memory
+
+
 def build_network(mcp, name, nodes, out_file):
     """Builds a network through the MCP tools from {name, states, parents, cpt:[{given, p}]} nodes.
 
@@ -166,6 +170,9 @@ def build_network(mcp, name, nodes, out_file):
                 issues.append("arc %s->%s: %s" % (p, n["name"], r["error"]["code"]))
     for n in nodes:
         states = n["states"]
+        count = math.prod(len(by_name[p]["states"]) for p in parents[n["name"]])
+        if count > MAX_TABLE_ROWS:
+            raise RuntimeError("the table of %s would have %d rows" % (n["name"], count))
         given_rows = {}
         for row in n.get("cpt", []):
             key = tuple(str(row.get("given", {}).get(p, "")).lower() for p in parents[n["name"]])

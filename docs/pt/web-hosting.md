@@ -18,7 +18,11 @@ Em resumo:
    com `gh auth login`. O primeiro deploy (ou uma mudança em `service.yaml`): na raiz do repositório, rode
    `deploy/cloudrun/deploy.sh` com `PROJECT`, `DATABASE_URL` e `DATABASE_USER`; ele aplica `service.yaml` e move
    todo o tráfego de uma vez. Depois confira com `SMOKE_ALLOW_REMOTE=1 tools/release/web/smoke-test.sh URL`.
-6. **Versões seguintes, primeiro sem tráfego** (#1874): `PROJECT=unbbayes PREVIEW=v110 deploy/cloudrun/deploy.sh`
+6. **Antes de cada versão, a cópia de teste** (#2247), com o "vai" do Rommel: `PROJECT=unbbayes GATE=1 deploy/cloudrun/deploy.sh` inicia um
+   serviço à parte, `unbbayes-web-gate`, com um banco vazio que some junto com ele. Os testes que criam redes rodam nele, e não no banco
+   dos visitantes. Depois, apague-o: `PROJECT=unbbayes GATE_DROP=1 deploy/cloudrun/deploy.sh`. A conta de serviço dele é criada uma
+   vez e não recebe nenhum papel; veja os comandos em [The gate copy](../developer/web-hosting.md#the-gate-copy) (em inglês).
+7. **Versões seguintes, primeiro sem tráfego** (#1874): `PROJECT=unbbayes PREVIEW=v110 deploy/cloudrun/deploy.sh`
    cria uma revisão com **0% do tráfego** na tag `v110` do Cloud Run, com as configurações da revisão atual (banco
    incluído, sem digitar nada dele), e mostra a URL da tag. Ele também põe essa URL em
    `UNBBAYES_WEB_ALLOWED_ORIGINS`; sem isso, o WebSocket do editor recebe 403 na prévia. Rode nela o portão de

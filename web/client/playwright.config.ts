@@ -8,7 +8,7 @@ import { readdirSync } from 'node:fs';
 const port = Number(process.env.UB_E2E_PORT ?? 18080);
 
 /** The jar to start: UB_E2E_JAR, else the one in web/server/target. */
-function jar(): string {
+export function jar(): string {
   if (process.env.UB_E2E_JAR) {
     return process.env.UB_E2E_JAR;
   }

@@ -71,6 +71,15 @@ public final class Main {
 		return "UnBBayes could not build this query's network (a table too large to index, over 2^31 cells): " + name;
 	}
 
+	/**
+	 * The {@code code} of a query that isn't built, for {@code mebn-learning ask} (#3239): {@code TOO_LARGE} when the engine itself says that
+	 * the network doesn't fit, so that fewer rows can help. An {@link ArrayIndexOutOfBoundsException} doesn't say that: an older core gave it for a
+	 * large table, but since core 4.50.0 such a table has its own exception, so it can be any defect.
+	 */
+	static String notBuiltCode(Throwable t) {
+		return t instanceof ArrayIndexOutOfBoundsException ? "NOT_BUILT" : "TOO_LARGE";
+	}
+
 	static final String USAGE_TEXT = String.join("\n",
 			"usage: Main export THEORY.json OUT.ubf [--name N] [--report REPORT.json] [--gate-as context_node|input_node] [--any-as hub|chain|parents]",
 			"                  [--labels LABELS.json --mapping MAPPING.json]",
@@ -337,7 +346,7 @@ public final class Main {
 				if (reason == null) {
 					throw e;
 				}
-				r.put("built", false).put("error", reason).put("warnings", new JSONArray());
+				r.put("built", false).put("code", notBuiltCode(e)).put("error", reason).put("warnings", new JSONArray());
 			} catch (Exception e) {
 				// the MEBN plug-in's cell budget (#2592) is a checked exception: a query not built, like the errors above. Found in the
 				// causes too, should a later engine wrap it
@@ -348,7 +357,7 @@ public final class Main {
 				if (budget == null) {
 					throw e;
 				}
-				r.put("built", false).put("error", notBuiltReason(budget)).put("warnings", new JSONArray());
+				r.put("built", false).put("code", notBuiltCode(budget)).put("error", notBuiltReason(budget)).put("warnings", new JSONArray());
 			}
 			results.put(r);
 		}

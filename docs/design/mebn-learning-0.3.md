@@ -82,6 +82,9 @@ buttons disabled and the words *After you install it* beside them:
   installer for Python programs.* with **Get uv…**, which opens its page in the browser.
 - **If a download fails,** the card says *The download didn't work. Check your internet connection and try again.* If `uv` fails, it shows the last line
   of the output. Both have **Try again** and **Copy the details**.
+- **When an older program is there** ([#3252](https://github.com/UnBBayes/unbbayes/issues/3252)), the same card says *mebn-learning can be updated*, with **Update to 0.3.0**, **Go on with 0.2.0** and **Choose another program…**. With 0.2.0 the user can check the learner, but not learn from
+  their own data. After *Go on*, one line stays in its place, with **Update…**. If the old file stays where it was, the card says so. All words, also for a copy from `pipx`, are in
+  [the spec](https://github.com/UnBBayes/unbbayes/issues/3252#issuecomment-8022123353).
 - **The keyboard** goes to **Try again** when the install ends, or to **Choose a folder of tables…** if it worked, unless the user has moved it.
 
 ## Learn from your own data
@@ -105,6 +108,8 @@ shows its links and first rows.
 
 **Edit keys…** answers two questions for one table: what names a row, and where its links go. It says at once whether the ticked columns tell
 all rows apart, and how many rows each link matches. A link to a table with a key of several columns needs one column for each part.
+Under such a link stands a note ([#3313](https://github.com/UnBBayes/unbbayes/issues/3313)): *The columns airport, day and hour are used to find the row in Weather, so they aren't learned themselves. If one of them matters, add a copy of it to Flights under another name, then read the tables again. The copy can be learned, unless it is a date.*
+**Read the tables again** stands at its end. When the file already states the link, the note is on the *Data* page, under the link.
 
 ![Edit keys: two columns that name a row together](../assets/design/mebn-learning-0.3/light/17-keys.png#only-light)
 ![Edit keys: two columns that name a row together](../assets/design/mebn-learning-0.3/dark/17-keys.png#only-dark)
@@ -511,6 +516,8 @@ bundles. The terms to keep the same everywhere (evidence, arc, ask and beliefs a
 | The arcs it found didn't help on hidden rows | Os arcos que ele achou não ajudaram nas linhas escondidas | Spurious arcs |
 | Better · Not clear · Worse · No better | Melhor · Incerto · Pior · Não é melhor | Supported, significant |
 | Don't rely on this model to predict … | Não confie neste modelo para prever … | Low quality |
+| mebn-learning can be updated · Update to 0.3.0 · Go on with 0.2.0 | O mebn-learning pode ser atualizado · Atualizar para o 0.3.0 · Continuar com o 0.2.0 | Upgrade, outdated |
+| The columns … are used to find the row in Weather, so they aren't learned themselves. | As colunas … servem para encontrar a linha em Weather, por isso elas não são aprendidas. | Foreign key |
 | Ask, question | Perguntar, pergunta | Query, run |
 | Cases | Casos | Support, n |
 | SFO, learned as “other” · SFO counts as “other” here, together with DEN, JFK and SEA · “other” is DEN, JFK, SEA and SFO | SFO, aprendido como “outros” · Aqui, SFO conta como “outros”, junto com DEN, JFK e SEA · “outros” são DEN, JFK, SEA e SFO | Rare, unknown, misc |
