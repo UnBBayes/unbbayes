@@ -192,6 +192,16 @@ public class BeliefCanvas extends UCanvas {
 		}
 	}
 
+	/**
+	 * The arrangement has its own margins and stands in the middle, so the canvas never needs to be larger than that. Without this, each zoom would
+	 * count the empty space around the cards as a part of the network.
+	 */
+	@Override
+	protected void setModelPreferredSize(Dimension model, Dimension reach) {
+		Dimension size = layout == null ? model : layout.size; // null while the constructor of the superclass calls this
+		super.setModelPreferredSize(size, layout == null ? reach : size);
+	}
+
 	/** What is smaller than the canvas stands in its middle. */
 	private Point shift() {
 		Dimension room = getModelSize();

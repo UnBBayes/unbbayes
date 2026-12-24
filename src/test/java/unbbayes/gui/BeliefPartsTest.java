@@ -47,6 +47,8 @@ import unbbayes.draw.BeliefCard;
 import unbbayes.draw.CanvasPalette;
 import unbbayes.draw.NodeBeliefs;
 import unbbayes.draw.NodeStyle;
+import unbbayes.draw.UCanvas;
+import unbbayes.draw.UShapeProbabilisticNode;
 import unbbayes.io.NetIO;
 import unbbayes.prs.INode;
 import unbbayes.prs.Node;
@@ -357,6 +359,24 @@ public class BeliefPartsTest {
 		assertTrue(viewport.getViewRect() + " " + canvas.boxOf(last), viewport.getViewRect().contains(canvas.boxOf(last)));
 	}
 
+	@Test
+	public void theCanvasIsNeverLargerThanItsCardsNeed() {
+		JScrollPane pane = new JScrollPane(canvas);
+		pane.setSize(900, 700);
+		layOut(pane);
+		Dimension size = canvas.getPreferredSize();
+		canvas.zoomToFit();
+		layOut(pane);
+		assertTrue(canvas.getPreferredSize() + " " + pane.getViewport().getExtentSize(),
+				canvas.getPreferredSize().width <= pane.getViewport().getExtentSize().width);
+		canvas.zoomIn();
+		canvas.zoomOut();
+		canvas.zoomOut();
+		canvas.zoomOut();
+		canvas.resetZoom();
+		assertEquals("the empty space around the cards isn't a part of the network", size, canvas.getPreferredSize());
+	}
+
 	// ---------------------------------------------------------------- the colours
 
 	@Test
@@ -381,6 +401,35 @@ public class BeliefPartsTest {
 		assertEquals(0, count(paint(canvas), card, palette.warning()));
 		shown.warned = net.getNode("A");
 		assertTrue(count(paint(canvas), card, palette.warning()) > 0);
+	}
+
+	/** The card is a class of its own: the shape of today's window keeps its colours, and painting a card changes nothing of its node. */
+	@Test
+	public void theCardOfTodaysWindowLooksAsBefore() {
+		CanvasPalette palette = CanvasPalette.current();
+		ProbabilisticNode node = (ProbabilisticNode) net.getNode("A"); // yes 1%, no 99%
+		node.setDisplayMode(Node.DISPLAY_MODE_BAR);
+		BufferedImage before = todaysCard(node);
+		Rectangle all = new Rectangle(before.getWidth(), before.getHeight());
+		assertTrue("the ramp of colours", count(before, all, palette.barColor(node.getMarginalAt(1))) > 100);
+		assertEquals("not the new accent", 0, count(before, all, palette.mostLikely()));
+		Rectangle place = new Rectangle((int) node.getPosition().x, (int) node.getPosition().y, node.getWidth(), node.getHeight());
+		shown.observed.put(node, 0);
+		paint(canvas());
+		assertEquals(place, new Rectangle((int) node.getPosition().x, (int) node.getPosition().y, node.getWidth(), node.getHeight()));
+		assertEquals(Node.DISPLAY_MODE_BAR, node.getDisplayMode());
+		BufferedImage after = todaysCard(node);
+		for (int x = 0; x < all.width; x++) {
+			for (int y = 0; y < all.height; y++) {
+				assertEquals(x + "," + y, before.getRGB(x, y), after.getRGB(x, y));
+			}
+		}
+	}
+
+	private static BufferedImage todaysCard(Node node) {
+		UShapeProbabilisticNode shape = new UShapeProbabilisticNode(new UCanvas(), node, 0, 0, 160, 60);
+		shape.setSize(Math.max(1, shape.getWidth()), Math.max(1, shape.getHeight()));
+		return paint(shape);
 	}
 
 	// ---------------------------------------------------------------- the bars of one node

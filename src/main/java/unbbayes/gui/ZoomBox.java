@@ -32,7 +32,7 @@ public class ZoomBox extends JPanel {
 	}
 
 	/** @param resource the words, from {@code unbbayes.gui.resources.GuiResources} */
-	public ZoomBox(UCanvas canvas, ResourceBundle resource) {
+	ZoomBox(UCanvas canvas, ResourceBundle resource) {
 		super(new FlowLayout(FlowLayout.CENTER, 0, 0));
 		setName("zoomBox");
 		setOpaque(false);

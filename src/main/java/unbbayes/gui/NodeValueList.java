@@ -105,7 +105,7 @@ public class NodeValueList extends JPanel {
 	}
 
 	/** @param resource the words, from {@code unbbayes.gui.resources.GuiResources} */
-	public NodeValueList(ResourceBundle resource) {
+	NodeValueList(ResourceBundle resource) {
 		all = resource.getString("nodeValuesAll");
 		takeBack = resource.getString("nodeValuesTakeBack");
 		setLayout(new BoxLayout(this, BoxLayout.Y_AXIS));
