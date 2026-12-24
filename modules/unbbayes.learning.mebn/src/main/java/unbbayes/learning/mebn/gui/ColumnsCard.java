@@ -303,6 +303,11 @@ abstract class ColumnsCard extends JPanel {
 
 			void learn();
 
+			/** @return whether something about the tables must be decided on the page Data first */
+			boolean mustDecide();
+
+			void openData();
+
 			void back();
 		}
 
@@ -348,7 +353,11 @@ abstract class ColumnsCard extends JPanel {
 			});
 			learn = act(Ui.primary(say.get("again.learn")), "main", new Runnable() {
 				public void run() {
-					actions.learn();
+					if (actions.mustDecide()) {
+						actions.openData();
+					} else {
+						actions.learn();
+					}
 				}
 			});
 			parts.add(Ui.row(10, Ui.push(), back, learn));
@@ -366,7 +375,8 @@ abstract class ColumnsCard extends JPanel {
 			String problem = actions.problem();
 			time.setText(Ui.wrapped(problem == null ? actions.time() : problem, 350, Ui.BODY, Ui.palette().text()).getText());
 			time.setForeground(problem == null ? Ui.palette().text() : Ui.palette().warning());
-			learn.setEnabled(actions.canLearn());
+			learn.setText(say.get(actions.mustDecide() ? "again.openData" : "again.learn"));
+			learn.setEnabled(actions.mustDecide() || actions.canLearn());
 		}
 	}
 

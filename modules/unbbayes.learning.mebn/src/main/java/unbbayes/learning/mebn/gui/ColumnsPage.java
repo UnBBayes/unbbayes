@@ -594,6 +594,10 @@ final class ColumnsPage extends JPanel {
 		if (!tables.arcs().isEmpty()) {
 			List<JComponent> parts = new ArrayList<JComponent>();
 			parts.add(Ui.text(say.get("arcsTitle"), Font.BOLD, Ui.SECTION, Ui.palette().text()));
+			parts.add(Ui.gap(2));
+			JLabel from = Ui.flowing(Ui.escape(say.get("arcsLine")), Font.PLAIN, Ui.SMALL, Ui.palette().mutedText());
+			from.setName("arcsLine");
+			parts.add(from);
 			int i = 0;
 			for (final JSONObject arc : tables.arcs()) {
 				String text = words.arc(arc, rows), waits = words.hindered(arc, tables);

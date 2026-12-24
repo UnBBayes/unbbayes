@@ -60,6 +60,26 @@ public class LearnAgainTest extends OwnTablesCase {
 		reopen();
 	}
 
+	/** The tables have no stated key any more, so the way on is the page Data. */
+	@Test
+	public void whatMustBeDecidedFirstOpensData() throws Exception {
+		review("tables");
+		File other = tmp.newFolder("nokeys");
+		open(new OwnDataRequest(other, choices, LearnSettings.USUAL, true, run), false);
+		on(() -> {
+			w.show(w.getModel().getPath().steps().get(4));
+			return null;
+		});
+		click("remove");
+		timed();
+		assertEquals("The tables have changed since this run, and something must be decided first.", text("againTime"));
+		assertEquals("Open Data", on(() -> ((javax.swing.AbstractButton) Ui.named(w, "main")).getText()));
+		click("main");
+		assertEquals("own.data", step());
+		assertEquals("Machine and Reading need a key before you can go on.", text("dataLine"));
+		assertNull("the question is over", text("cardTitle"));
+	}
+
 	private void reopen() throws Exception {
 		final OwnDataRequest request = new OwnDataRequest(new File(tmp.getRoot(), "columns"), choices, LearnSettings.USUAL, true, run);
 		open(request, false);
@@ -141,9 +161,9 @@ public class LearnAgainTest extends OwnTablesCase {
 		assertEquals("Maker \u2192 Delay", text("arcTitle"));
 		click("remove");
 		timed();
-		assertEquals("Leave out Maker \u2192 Delay and learn again?", text("cardTitle"));
+		assertEquals("Remove Maker \u2192 Delay and learn again?", text("cardTitle"));
 		assertEquals("Delay is learned without this arc. Another arc may take its place.", text("line0"));
-		assertHas("Everything is learned and tested again, as a new run. This run stays as it is, and you can open it from the start page.",
+		assertHas("Everything is learned and tested again, as a new run. The run you are looking at stays as it is, and you can open it from the start page.",
 				"The same rows are tested once more, so the new score is no longer independent.");
 		assertEquals("Takes at least 4 minutes.", text("againTime"));
 		click("backToReview");
@@ -163,7 +183,8 @@ public class LearnAgainTest extends OwnTablesCase {
 		assertTrue("the first run stays as it was", Arrays.equals(before, Files.readAllBytes(new File(run, "report.json").toPath())));
 		toColumns();
 		assertHas("Changes to the arcs");
-		assertEquals("Maker \u2192 Delay by Plane: left out", text("arc0"));
+		assertEquals("Maker \u2192 Delay by Plane: removed", text("arc0"));
+		assertEquals("You made these on Review. They count each time you learn.", text("arcsLine"));
 		assertNull(text("arcWaits0"));
 		click("undoArc0");
 		assertNull(text("arc0"));
@@ -225,7 +246,7 @@ public class LearnAgainTest extends OwnTablesCase {
 			return null;
 		});
 		assertEquals("[remove Flight.Crew to Flight.Delay over [], remove Plane.Maker to Flight.Delay over [Flight.Plane]]", arcs(saved()));
-		assertEquals("Crew \u2192 Delay within the same row: left out", text("arc0"));
+		assertEquals("Crew \u2192 Delay within the same row: removed", text("arc0"));
 	}
 
 	@Test
@@ -305,7 +326,7 @@ public class LearnAgainTest extends OwnTablesCase {
 		assertEquals("This will take at least 25 minutes", text("cardTitle"));
 		assertFalse("nothing has started", new File(tmp.getRoot(), "columns-learned").exists());
 		click("backToColumns");
-		assertEquals("Maker \u2192 Delay by Plane: left out", text("arc0"));
+		assertEquals("Maker \u2192 Delay by Plane: removed", text("arc0"));
 		click("main");
 		click("main");
 		ended();
@@ -367,6 +388,13 @@ public class LearnAgainTest extends OwnTablesCase {
 				}
 
 				public void learn() {
+				}
+
+				public boolean mustDecide() {
+					return false;
+				}
+
+				public void openData() {
 				}
 
 				public void back() {

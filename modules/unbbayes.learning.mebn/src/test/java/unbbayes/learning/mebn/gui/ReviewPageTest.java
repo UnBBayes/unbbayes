@@ -201,7 +201,7 @@ public class ReviewPageTest {
 		String panel = panelOf(say, arc);
 		has(panel, "What it looks at", "Support in your data: 1.00", "Given the column order you chose. It shows dependence, not cause.", "On hidden rows: it helps",
 				"Its own gain is 0.14 (0.08 to 0.20). Found in 20 of 20 random halves of Machine.", "Another column could sometimes take this arc's place.",
-				"Stopped, with a Temperature over 71.6 in", "at least one|29%|71%|313|none|91%|9%|87", "A Machine with no Reading counts as “none”.", "Remove this arc",
+				"Stopped, with a Temperature over 71.6 in", "at least one|29%|71%|313|none|91%|9%|87", "Machine rows with no Reading count as “none”.", "Remove this arc",
 				"Temperature gives the answer away…");
 		assertFalse("one parent: the table is all there", panel.contains("All "));
 	}

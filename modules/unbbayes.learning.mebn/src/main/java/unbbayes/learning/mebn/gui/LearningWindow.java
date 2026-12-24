@@ -430,7 +430,11 @@ public final class LearningWindow extends JPanel {
 				return null;
 			}
 			return tables.getReading() == null ? say.data().format("again.failed", tables.getFailure() == null || tables.getFailure().isEmpty() ? say.data().get("checkFailedText") : tables.getFailure())
-					: tables.getReading().isReady() ? hindered() : say.data().get("again.decide");
+					: mustDecide() ? say.data().get("again.decide") : hindered();
+		}
+
+		public boolean mustDecide() {
+			return refused == null && !tables.isBusy() && !tables.isTrying() && tables.getReading() != null && !tables.getReading().isReady();
 		}
 
 		public String time() {
@@ -481,9 +485,17 @@ public final class LearningWindow extends JPanel {
 			}
 		}
 
+		public void openData() {
+			leave(dataStep());
+		}
+
 		public void back() {
+			leave(step);
+		}
+
+		private void leave(Step to) {
 			forgetChange();
-			show(step);
+			show(to);
 			focusPage();
 		}
 	}
