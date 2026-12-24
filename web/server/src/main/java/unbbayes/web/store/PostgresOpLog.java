@@ -228,6 +228,18 @@ public class PostgresOpLog implements OpLog {
 	}
 
 	@Override
+	public boolean claim(String networkId, Ownership from, UUID user) {
+		try {
+			return jdbc.update("UPDATE network SET state = 'private', owner_user_id = ?, owner_guest = NULL, owner_hash = NULL"
+					+ " WHERE id = ? AND deleted_at IS NULL AND state = ? AND owner_user_id IS NOT DISTINCT FROM ?"
+					+ " AND owner_guest IS NOT DISTINCT FROM ?", user, networkId,
+					from.state().name().toLowerCase(Locale.ROOT), from.ownerUser(), from.ownerGuest()) == 1;
+		} catch (DataAccessException e) {
+			throw new OpLogException("cannot claim " + networkId + ": " + e.getMessage(), e);
+		}
+	}
+
+	@Override
 	public void setOwnerHash(String networkId, String hash) {
 		try {
 			if (jdbc.update("UPDATE network SET owner_hash = ? WHERE id = ?", hash, networkId) == 0) {

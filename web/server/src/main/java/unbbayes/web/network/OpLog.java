@@ -152,6 +152,14 @@ public interface OpLog {
 	/** The networks soft-deleted before {@code cutoff}, which the purge removes (#1283). */
 	List<String> deletedBefore(Instant cutoff);
 
+	/**
+	 * Gives a network to an account and forgets its owner token, in one step and only if it still belongs to
+	 * {@code from} (#1349): of two people claiming at once, one gets it.
+	 *
+	 * @return false if it was given away, deleted or purged in the meantime
+	 */
+	boolean claim(String networkId, Ownership from, java.util.UUID user);
+
 	/** Keeps the SHA-256 of a network's owner token (#1283); null clears it. */
 	void setOwnerHash(String networkId, String hash);
 

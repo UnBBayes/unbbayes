@@ -181,6 +181,9 @@ public class LpdParserTest {
 	/**
 	 * On the shipped examples' scripts, and on those scripts with one token removed, doubled or replaced, the parser refuses nothing that
 	 * the compiler accepts. The other way round is not checked: the compiler also refuses names that the model does not have.
+	 *
+	 * <p>Since the compiler reads the parser's tree (#2602), it can't accept what the parser refuses. What this still checks is that a tree
+	 * printed as a script compiles, and that broken scripts give errors and nothing worse.</p>
 	 */
 	@Test
 	public void whatTheCompilerAcceptsParses() throws Exception {

@@ -282,6 +282,31 @@ public class NetworkController {
 	/** The header that carries a network's owner token (#1283). */
 	static final String OWNER_TOKEN = "X-Owner-Token";
 
+	@PostMapping(path = "/{id}/claim", produces = MediaType.APPLICATION_JSON_VALUE)
+	@Operation(summary = "Claim a network for your account",
+			description = "Makes a network from before accounts yours: afterwards only you can open it, its link stops working "
+					+ "for everyone else, and its owner token is no longer needed or accepted. Send the ownerToken that "
+					+ "creating or importing it returned, in X-Owner-Token. Claiming a network you own already does nothing "
+					+ "(#1349).")
+	@ApiResponse(responseCode = "200", description = "Yours; the network as it is now")
+	@ApiResponse(responseCode = "400", description = "This server has no accounts (code not_allowed)",
+			content = @Content(schema = @Schema(implementation = ApiError.class)))
+	@ApiResponse(responseCode = "401", description = "Nobody is signed in (code login_required)",
+			content = @Content(schema = @Schema(implementation = ApiError.class)))
+	@ApiResponse(responseCode = "403", description = "No or wrong owner token (code not_owner)",
+			content = @Content(schema = @Schema(implementation = ApiError.class)))
+	@ApiResponse(responseCode = "404", description = "No network with this id that you can open (code unknown_network)",
+			content = @Content(schema = @Schema(implementation = ApiError.class)))
+	@ApiResponse(responseCode = "410", description = "The network was deleted (code deleted_network)",
+			content = @Content(schema = @Schema(implementation = ApiError.class)))
+	public NetworkView claim(@PathVariable String id, HttpServletRequest http) {
+		call(() -> {
+			authorizer.claim(caller(http), id, http.getHeader(OWNER_TOKEN));
+			return null;
+		});
+		return run(id, null, "describe_network", new JSONObject(), null);
+	}
+
 	@PostMapping(path = "/{id}/restore", produces = MediaType.APPLICATION_JSON_VALUE)
 	@Operation(summary = "Restore a deleted network",
 			description = "Brings back a network deleted less than unbbayes.web.delete.retention ago, as it was: same "

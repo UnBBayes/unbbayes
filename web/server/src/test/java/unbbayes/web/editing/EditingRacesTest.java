@@ -9,8 +9,10 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import java.net.URI;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
@@ -18,6 +20,8 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.BooleanSupplier;
 
 import org.json.JSONObject;
 import org.junit.jupiter.api.AfterEach;
@@ -41,13 +45,25 @@ import unbbayes.web.limits.Limits;
 import unbbayes.web.network.InMemoryOpLog;
 import unbbayes.web.network.NetworkService;
 import unbbayes.web.network.Op;
+import unbbayes.web.network.OpLogException;
+import unbbayes.web.network.Ownership;
 
-/** A sign-out while a socket waits to join its network, and while its close is still under way (review of #3073). */
-class SignOutWhileJoiningTest {
+/** What sockets do when a sign-out (review of #3073) or a claim (review of #3083) comes at a bad moment. */
+class EditingRacesTest {
 
 	private static final UUID ANA = UUID.randomUUID();
 
-	private final NetworkService networks = new NetworkService(new InMemoryOpLog(), new CoreSetup(), 64);
+	/** How many of the next reads of a network's ownership fail. */
+	private final AtomicInteger failures = new AtomicInteger();
+	private final NetworkService networks = new NetworkService(new InMemoryOpLog() {
+		@Override
+		public Optional<Ownership> ownership(String networkId) {
+			if (failures.getAndUpdate(n -> Math.max(0, n - 1)) > 0) {
+				throw new OpLogException("database down");
+			}
+			return super.ownership(networkId);
+		}
+	}, new CoreSetup(), 64);
 	private final SignedInSockets signedIn = new SignedInSockets((String session) -> true);
 	private final EditingHandler handler = new EditingHandler(networks,
 			new Authorizer(new AuthProperties(new MockEnvironment().withProperty("unbbayes.web.auth.mode", "on")), networks),
@@ -55,6 +71,8 @@ class SignOutWhileJoiningTest {
 	private final String network = networks.create();
 	/** The types of the messages the socket was sent. */
 	private final List<String> sent = new CopyOnWriteArrayList<>();
+	/** The codes sockets were closed with. */
+	private final List<Integer> codes = new CopyOnWriteArrayList<>();
 
 	@AfterEach
 	void shutDown() {
@@ -74,6 +92,7 @@ class SignOutWhileJoiningTest {
 		doAnswer(call -> sent.add(new JSONObject(call.<TextMessage>getArgument(0).getPayload()).getString("type")))
 				.when(socket).sendMessage(any());
 		doAnswer(call -> {
+			codes.add(call.<CloseStatus>getArgument(0).getCode());
 			onClose.accept(socket);
 			return null;
 		}).when(socket).close(any(CloseStatus.class));
@@ -90,11 +109,21 @@ class SignOutWhileJoiningTest {
 		return (Map<?, ?>) ReflectionTestUtils.getField(handler, "rooms");
 	}
 
-	@Test
-	void aSocketThatClosedBeforeItJoinedIsNotLeftInTheRoom() throws Exception {
+	private interface Step {
+		void run() throws Exception;
+	}
+
+	private static void await(BooleanSupplier condition) throws InterruptedException {
+		for (long end = System.nanoTime() + TimeUnit.SECONDS.toNanos(20); !condition.getAsBoolean();) {
+			assertTrue(System.nanoTime() < end, "it did not happen in 20 s");
+			Thread.sleep(5);
+		}
+	}
+
+	/** Connects a socket, and runs {@code meanwhile} while it waits for the busy network to join it. */
+	private void connectWhile(WebSocketSession socket, Step meanwhile) throws Exception {
 		CountDownLatch holding = new CountDownLatch(1);
 		CountDownLatch release = new CountDownLatch(1);
-		CountDownLatch gone = new CountDownLatch(1);
 		networks.atCurrentVersion(network, (version, state) -> {
 			holding.countDown();
 			try {
@@ -104,10 +133,6 @@ class SignOutWhileJoiningTest {
 			}
 		});
 		assertTrue(holding.await(20, TimeUnit.SECONDS));
-		WebSocketSession socket = socket(closed -> {
-			handler.afterConnectionClosed(closed, new CloseStatus(EditingHandler.SIGN_IN));
-			gone.countDown();
-		});
 		CompletableFuture<Void> connecting = CompletableFuture.runAsync(() -> {
 			try {
 				handler.afterConnectionEstablished(socket);
@@ -117,13 +142,49 @@ class SignOutWhileJoiningTest {
 		});
 		// it is among the signed-in sockets just before it waits for the network
 		Map<?, ?> open = (Map<?, ?>) ReflectionTestUtils.getField(signedIn, "open");
-		for (long end = System.nanoTime() + TimeUnit.SECONDS.toNanos(20); open.isEmpty() && System.nanoTime() < end;) {
-			Thread.sleep(5);
-		}
-		signedIn.signedOut(new SignedOut(ANA, null));
-		assertTrue(gone.await(20, TimeUnit.SECONDS));
+		await(() -> !open.isEmpty());
+		meanwhile.run();
 		release.countDown();
 		connecting.get(20, TimeUnit.SECONDS);
+	}
+
+	/** Somebody else claims the network. */
+	private void claimed() {
+		assertTrue(networks.claim(network, Ownership.LEGACY, UUID.randomUUID()));
+	}
+
+	@Test
+	void aSocketThatClosedBeforeItJoinedIsNotLeftInTheRoom() throws Exception {
+		CountDownLatch gone = new CountDownLatch(1);
+		WebSocketSession socket = socket(closed -> {
+			handler.afterConnectionClosed(closed, new CloseStatus(EditingHandler.SIGN_IN));
+			gone.countDown();
+		});
+		connectWhile(socket, () -> {
+			signedIn.signedOut(new SignedOut(ANA, null));
+			assertTrue(gone.await(20, TimeUnit.SECONDS));
+		});
+		assertEquals(Map.of(), rooms());
+	}
+
+	@Test
+	void aSocketThatJoinsWhileItsNetworkIsClaimedIsDisconnected() throws Exception {
+		connectWhile(socket(closed -> { }), this::claimed);
+		await(() -> !codes.isEmpty());
+		assertEquals(List.of(EditingHandler.NO_ACCESS), codes);
+		assertEquals(Map.of(), rooms());
+	}
+
+	/** Nobody looks at the room again, so whoever could not be checked may not stay, and the others are still checked. */
+	@Test
+	void aFailedReadDuringAClaimLeavesNobodyConnected() throws Exception {
+		handler.afterConnectionEstablished(socket(closed -> { }));
+		handler.afterConnectionEstablished(socket(closed -> { }));
+		await(() -> Collections.frequency(sent, "beliefs") == 2);
+		failures.set(1);
+		claimed();
+		await(() -> codes.size() == 2);
+		assertEquals(Set.of(EditingHandler.TRY_AGAIN_LATER, EditingHandler.NO_ACCESS), Set.copyOf(codes));
 		assertEquals(Map.of(), rooms());
 	}
 
@@ -132,9 +193,7 @@ class SignOutWhileJoiningTest {
 		edit("new_network", "{\"name\":\"Garden\"}");
 		WebSocketSession socket = socket(closed -> { }); // a browser that never answers the close
 		handler.afterConnectionEstablished(socket);
-		for (long end = System.nanoTime() + TimeUnit.SECONDS.toNanos(20); !sent.contains("beliefs") && System.nanoTime() < end;) {
-			Thread.sleep(5);
-		}
+		await(() -> sent.contains("beliefs"));
 		assertEquals(List.of("state", "ready", "beliefs"), sent);
 		signedIn.signedOut(new SignedOut(ANA, null));
 		edit("add_node", "{\"name\":\"A\",\"states\":[\"x\",\"y\"]}");
