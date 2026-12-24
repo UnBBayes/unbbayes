@@ -6,6 +6,7 @@ import java.util.Collection;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.function.BooleanSupplier;
 
 import unbbayes.io.log.ISSBNLogManager;
 import unbbayes.io.log.SSBNTextLogManager;
@@ -22,6 +23,7 @@ import unbbayes.prs.mebn.ResidentNode;
 import unbbayes.prs.mebn.entity.Entity;
 import unbbayes.prs.mebn.entity.SoftEvidenceEntity;
 import unbbayes.prs.mebn.kb.KnowledgeBase;
+import unbbayes.prs.mebn.ssbn.exception.QueryCancelledException;
 import unbbayes.prs.mebn.ssbn.exception.SSBNNodeGeneralException;
 import unbbayes.prs.mebn.ssbn.util.ISSBNDescriptionFiller;
 import unbbayes.util.Debug;
@@ -81,6 +83,9 @@ public class SSBN {
 	
 	private State state = State.INITIAL;
 
+	/** Says whether the query that builds this SSBN should stop; null for never (#2960). */
+	private BooleanSupplier cancelled;
+
 	
 	
 	/**
@@ -104,6 +109,27 @@ public class SSBN {
 	
 	
 	
+	/** @param cancelled says whether the query that builds this SSBN should stop; null for never (#2960) */
+	public void setCancelled(BooleanSupplier cancelled) {
+		this.cancelled = cancelled;
+	}
+
+	/** @return says whether the query that builds this SSBN should stop; null for never */
+	public BooleanSupplier getCancelled() {
+		return cancelled;
+	}
+
+	/**
+	 * Every long step of an algorithm calls this now and then.
+	 *
+	 * @throws QueryCancelledException if the query should stop
+	 */
+	public void stopIfCancelled() {
+		if (cancelled != null && cancelled.getAsBoolean()) {
+			throw new QueryCancelledException();
+		}
+	}
+
 	//---------- METHODS FOR ADD COMPONENTS TO THE ALGORITHM EVALUATION ---
 	
 	/**
