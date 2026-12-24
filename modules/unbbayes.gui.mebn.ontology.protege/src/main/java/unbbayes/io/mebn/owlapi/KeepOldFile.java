@@ -138,11 +138,14 @@ public final class KeepOldFile {
 			} catch (IOException e) {
 				throw notWritten(target, e);
 			}
-			try (PrintStream out = new PrintStream(file)) {
+			PrintStream out = new PrintStream(file);
+			try {
 				printer.print(out);
-				if (out.checkError()) {
-					throw notWritten(target, new IOException()); // the PrintStream doesn't tell the reason
-				}
+			} finally {
+				out.close();
+			}
+			if (out.checkError()) { // after the close, because a network drive can report a full disk only there
+				throw notWritten(target, new IOException()); // the PrintStream doesn't tell the reason
 			}
 		});
 	}

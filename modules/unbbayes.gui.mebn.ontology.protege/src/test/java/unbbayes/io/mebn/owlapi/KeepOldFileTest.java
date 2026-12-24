@@ -53,7 +53,7 @@ public class KeepOldFileTest {
 		}
 	}
 
-	/** The .ubf can't be opened, or it breaks off in the middle, which a PrintStream doesn't report. */
+	/** The .ubf can't be opened, or it breaks off in the middle or only when it is closed, which a PrintStream doesn't report. */
 	@Test
 	public void aTextFileThatCannotBeWrittenKeepsTheOldFile() throws Exception {
 		Locale.setDefault(Locale.ENGLISH);
@@ -69,8 +69,15 @@ public class KeepOldFileTest {
 				throw new IOException("No space left on device");
 			}
 		};
+		KeepOldFile.Opener fullAtClose = target -> new FileOutputStream(target) {
+			@Override
+			public void close() throws IOException { // a network drive can report a full disk only here
+				super.close();
+				throw new IOException("No space left on device");
+			}
+		};
 		String[] says = { "The system says: No space left on device. Fix this", "Free some space or check the drive" };
-		for (KeepOldFile.Opener opener : new KeepOldFile.Opener[] { closed, full }) {
+		for (KeepOldFile.Opener opener : new KeepOldFile.Opener[] { closed, full, fullAtClose }) {
 			try {
 				KeepOldFile.print(file, out -> out.println("a new text"), opener);
 				fail("the disk is full");
