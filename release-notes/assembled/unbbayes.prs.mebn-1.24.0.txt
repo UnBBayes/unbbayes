@@ -1,0 +1,233 @@
+==== release-notes/unbbayes.prs.mebn/3149.fix.md
+The Starship examples (StarTrek.ubf and StarTrek_Simple_TwoSTs.ubf) use what a sensor report says about a ship's
+distance. The scripts of SRDistance, and in StarTrek_Simple_TwoSTs.ubf also of SRClass, said "any sr2", a variable their
+MFrag does not have, so none of their conditions could apply; they now say "any st". In StarTrek_Simple_TwoSTs.ubf the
+script of ZoneMD had the same kind of mistake ("any t") and has the conditions of StarTrek.ubf now. In the tutorial's
+question, DangerToSelf(ST0, T0) = Un is now 74.43 % instead of 74.51 %, and HarmPotential(ST3, T0) = true is 48.23 %
+instead of 55.33 %. Only the examples change; your own models give the same answers as before.
+
+changes.xml: the Starship examples use what a sensor report says about a ship's distance; a typing mistake in their
+scripts had left it out. The tutorial's answer, DangerToSelf(ST0, T0) = Un, is now 74.43 % instead of 74.51 %.
+==== release-notes/unbbayes.prs.mebn/2877.fix.md
+The window with a resident node's table stays with its node when the node is renamed. Its close button did nothing
+after that, and opening the table again made a second window.
+
+changes.xml: after a resident node is renamed, the open window with its table can be closed again, and editing the table
+doesn't open a second one.
+==== release-notes/unbbayes.prs.mebn/3185.fix.md
+The MEBN window says so when findings can't all be true, after a query, a new finding or a reset. It showed 0 for every
+state, with no message. The findings stay; the other nodes show their probabilities without any findings, and the status
+line says so, until a finding is removed or changed. Findings too improbable to compute with get their own message. In
+English and Portuguese. With an UnBBayes before 4.51.1, findings that
+contradict each other but are possible can still give a wrong answer (2923).
+
+changes.xml: The MEBN window says so when findings can't all be true, instead of showing 0 for every state with no
+message. The findings stay, and the other nodes show their probabilities without any findings until one is removed or
+changed.
+==== release-notes/unbbayes.prs.mebn/2593.feature.md
+A query can answer some nodes that it refused because their table was too large. With 30 entities, OR(a) in the example
+or.ubf needs a table of 2^31 cells; it now gets a chain of small tables, with the same answer. This works for a script
+whose conditions with any, all or CARDINALITY are all over the same variables. It doesn't yet when one condition is over
+one variable and another over a different one, as in the Lahore bombing examples: 78 of the 81 large questions we tried
+with our examples are still refused, and the message now says why (3227). In the network, such a node has helper nodes
+between it and its parents, for example OR__a__chain1, each with a description. Networks whose tables fit stay as they
+were. For plug-ins and scripts: SSBN.getHelperNodes() and, in headless answers, getHelperNodes() say which nodes are not
+the model's. A generator that extends LaskeySSBNGenerator gets no chains. -Dunbbayes.mebn.countingChains=off turns the
+chains off.
+
+changes.xml: a query can answer some nodes that it refused because their table was too large, by using a chain of small
+tables with the same answer. The script's conditions with any, all or CARDINALITY must all be over the same variables;
+other large nodes are still refused, and the message now says why.
+==== release-notes/unbbayes.prs.mebn/3282.fix.md
+Each MEBN model that was opened left a little memory in use until UnBBayes closed: what its tables use to find user-defined
+functions. It is freed with the model now.
+
+changes.xml: MEBN models free what their tables used to find user-defined functions.
+==== release-notes/unbbayes.prs.mebn/3068.feature.md
+Closing a MEBN model, or quitting UnBBayes, asks whether to save it when it has changes that aren't saved: its MFrags, nodes,
+tables and entities, and where the nodes are drawn. The classic editor asks too. Evidence, queries and generated networks
+don't count, because they aren't in the model's file. Needs core 4.52.0 or later; older versions close without asking, as
+before.
+
+changes.xml: Closing a MEBN model or quitting asks whether to save its changes, in the classic editor too. Needs core 4.52.0
+or later.
+==== release-notes/unbbayes.prs.mebn/3245.fix.md
+The MEBN editor asks before it deletes a node, a variable or an MFrag that the formula of a context node names. The
+question lists those context nodes with their MFrags and formulas, and Cancel is the default. Before, nothing was said: the
+model often could not be saved any more, or a formula was saved without one of its arguments.
+==== release-notes/unbbayes.prs.mebn/3323.fix.md
+Deleting an ordinary variable that is an argument of a resident node now asks first when formulas or input nodes use that
+node, in any MFrag, and lists them. They lose the argument too, and the editor now shows it. Before, nothing was said, the
+editor showed the old arguments, and the saved file always left out the last argument, even if another one was deleted.
+==== release-notes/unbbayes.prs.mebn/2879.fix.md
+An entity can be renamed to its own name in other small or capital letters, such as st1 to ST1. Before, the editor said
+that the name was already in use.
+==== release-notes/unbbayes.prs.mebn/3406.fix.md
+Changing the arguments of a resident node in its panel now keeps the formulas and input nodes that use the node right, in any
+MFrag. Taking an argument off asks first and lists them; they lose that argument too. Before, nothing was said, the editor
+showed the old arguments, and the saved file left out the last argument, even if another one was taken off. Adding an argument
+gives them an empty place for it; before, input nodes lost all their arguments, and a formula's empty place only showed after
+the model was saved and opened again.
+==== release-notes/unbbayes.prs.mebn/3246.fix.md
+MEBN models that an older editor saved with a name that starts with a digit, such as `1abc`, open again: a node, an MFrag or
+a variable with such a name gave `Stream closed`. An entity and the model keep their name; they came back as `_1abc`, and
+the entity lost the order of its instances. A model that was saved through a linked folder, with the full path of its
+`.owl` in the `.ubf`, opens too. If a probability table names a variable such as `1abc`, give the variable another name in
+the editor and in the table: the table's language doesn't read such a name.
+==== release-notes/unbbayes.prs.mebn/3253.fix.md
+Renaming a resident node now also changes its name in the probability tables that use it, in any MFrag and in tables that are
+open in a window. Context nodes and input nodes show the new name at once. Before, those tables kept the old name and no longer
+compiled, and nothing was said. A table is left as it is when it has an error or when the name could mean something else there;
+the editor then lists those tables. For plug-ins: ModelController.renameResidentNodeAndTables says which tables changed and which
+were left.
+
+changes.xml: Renaming a resident node also changes its name in the probability tables that use it. The editor lists the tables
+where it can't do that.
+==== release-notes/unbbayes.prs.mebn/3472.fix.md
+Renaming an ordinary variable now also changes its name in the probability tables that use it, and in context nodes and input
+nodes. Before, the tables kept the old name, and queries could answer without the evidence and say nothing: with the example
+VehicleIdentification, renaming the variable of Speed changed ObjectType(Obj1) = Tracked from 94.9 % to 80 %. The editor lists
+the tables where it can't change the name, because they have an error or the name could mean something else there. A model in
+which you renamed a variable with an earlier version still has the old name in its tables: open such a table and compile it,
+and the editor names the variable. For plug-ins: ModelController.renameOrdinaryVariableAndTables says which tables changed and
+which were left.
+
+changes.xml: Renaming an ordinary variable also changes its name in the probability tables that use it. Before, queries could
+then answer without the evidence and say nothing.
+==== release-notes/unbbayes.prs.mebn/3425.fix.md
+Deleting a resident node whose parent is an input node now takes the arc between them away too. Before, the arc stayed in the
+open model, and the editor drew it into a new node that got the old name. Saved files were right.
+==== release-notes/unbbayes.prs.mebn/3481.fix.md
+A likelihood on a node no longer hides the other evidence about that node. The answer left that evidence out, with no message:
+for example, a report on a vehicle didn't count if the vehicle's type also had a likelihood. This needs the option for
+uncertain evidence, which is off by default.
+==== release-notes/unbbayes.prs.mebn/3481.note.md
+Known limit: with the option for uncertain evidence on, don't use both kinds in one question. New probabilities on several
+nodes, or beside other evidence that isn't behind that node, may not end on the numbers you typed (3482).
+==== release-notes/unbbayes.prs.mebn/3472.fix.old-files.md
+A query now warns when its answer comes from a probability table that names a variable its MFrag doesn't have. Such a table
+compiles, but evidence it should read counts for nothing, so the answer can be wrong. Earlier versions left files like that
+behind when a variable was renamed. The warning names the table and the variable; please correct the name and ask again. It
+is in the MEBN window's list of warnings, and scripts get it from Result.getWarnings() and the JSON. In English and
+Portuguese.
+
+changes.xml: A query warns when its answer comes from a probability table that names a variable its MFrag doesn't have, as
+files from earlier versions can after a variable was renamed.
+==== release-notes/unbbayes.prs.mebn/2878.api.md
+New method ResidentNode.moveArgument(from, to): moves an argument to another place, also in the formulas, input nodes and
+findings that use the node. An addition only.
+==== release-notes/unbbayes.prs.mebn/3388.api.md
+ModelController.readFindings(File) reads a knowledge base without changing the model and returns a FindingsLoad: the
+observations that have another value in the model, and the lines that can't be used. loadFindings(FindingsLoad, Choice)
+then loads it, and the caller says which values win. loadFindings(File) works as before. KnowledgeBase has two new methods
+with a default, readFindings(File) and refuses(String), so other knowledge bases need no change.
+==== release-notes/unbbayes.prs.mebn/3388.fix.md
+With two MEBN windows open, loading a knowledge base in the first one after the second had used its own could add every
+entity a second time, under a name that begins with /PL-KERNEL-KB/. The names are right now.
+
+In scripts, HeadlessMebn now says which lines of a PowerLoom file it couldn't use, and why: a value that isn't one of the
+node's states, an entity of the wrong type, a node that the model doesn't have, the wrong number of arguments, two values for
+the same entities, or a value that PowerLoom refuses. Result.getKnowledgeBaseProblems() has the list, and the JSON answer has
+it as knowledgeBaseProblems. A file that stops making sense, for example because a bracket is missing, is an error that names
+the line. Two values for the same entities used to leave one of them or both, without a word; now neither is used.
+A script can stop where it ran before: a file with another value than a finding on the model itself is now a BAD_INPUT error that
+names both values. Take one of them out, so that they agree.
+
+changes.xml: loading a knowledge base in one MEBN window after another window used its own no longer adds every entity a
+second time, and HeadlessMebn says which lines of a PowerLoom file it couldn't use, and why. A file with another
+value than the model's own finding is now an error.
+==== release-notes/unbbayes.prs.mebn/3293.fix.md
+A state's "globally exclusive" mark is still there after a model is saved and opened again. The file always had it, but the
+reader didn't find it, so models saved with an earlier version get it back too; save them once more to be sure. A mark on an
+entity used as a state wasn't read at all. The states of a node also have the order that the .ubf file gives; the reader mixed
+it up for many nodes. No answer changes: a query uses neither the mark nor this order.
+
+changes.xml: A state's "globally exclusive" mark and the order of a node's states are kept when a model is saved and opened
+again.
+==== release-notes/unbbayes.prs.mebn/3545.fix.md
+The conditions of context nodes are complete in the file. Before, saving a model left out an entity, as in s = ST0; opening
+it left out a state, as in OperatorSpecies(st) = Klingon; and a model with "for all" or "there exists" could not be opened
+again. A model that an earlier version saved shows its states again, and one with "for all" or "there exists" opens now.
+The entities and the variables of "for all" and "there exists" are not in those files: when you open such a model, a
+message lists the conditions with their MFrags, so that you can write them again. Until then, a question that needs one of
+them stops and names it. If something in a condition cannot be written to the file, the save says so, and the earlier file
+stays as it was. In the LSERA example, two conditions of TechnologyInitiative_MF were already incomplete, and opening it
+says so. Models in the PR-OWL 2 formats still have the problem (3564).
+
+changes.xml: the conditions of context nodes keep their states, their entities and the variables of "for all" and "there
+exists" when a model is saved and opened. For models of earlier versions, a message lists the conditions to write again.
+==== release-notes/unbbayes.prs.mebn/3499.fix.md
+Opening a model no longer hangs when its .ubf file has no line break at the end, or was cut off by a broken copy
+or download. The program had to be closed by force. A file that only lacks the last line break now opens as the
+same model. One that was cut off opens with what it has, or says that it can't be read.
+
+changes.xml: a .ubf file without a line break at the end, or cut off, no longer hangs the program when it is
+opened.
+==== release-notes/unbbayes.prs.mebn/3384.fix.md
+Deleting a resident node, or an MFrag, asks first when input nodes elsewhere stand for the node. The question
+lists them with their MFrags. Without the node they are empty in the
+saved file, and until now nothing said so. They also went on showing the old name after
+their MFrag was deleted; now the window shows what the file will have.
+
+changes.xml: deleting a resident node or an MFrag lists the input nodes that will be empty and asks first, and
+the classic window shows them empty.
+==== release-notes/unbbayes.prs.mebn/3550.api.md
+New methods: ObjectEntityInstanceOrdereable.link(steps) gives the entities of an ordered type their order,
+inOrder(type) lists them and withoutPrevious(type) finds those with none before them. ordererList now returns
+every entity it is given: it left out those that weren't linked.
+MultiEntityBayesianNetwork.setSaveNotices(...) receives what the user should check after a model was saved;
+without it the text goes to the error stream.
+==== release-notes/unbbayes.prs.mebn/3550.fix.md
+Time steps, and other entities of an ordered type, no longer give wrong answers when they have no order. This
+happened when a program gave the steps with its question (HeadlessMebn and HeadlessMebnCli), or added them to
+a model without saying which comes before which: every step then counted as the first one, with no warning.
+The steps of a call now have the order in which the call gives them, after those the model has; a call that
+has the model's own steps in another order stops. A question that needs the step before stops when two or more
+steps have none, and the message names them. Questions that don't need it are answered as before. The same
+goes for steps that a facts file uses but never declares with a line such as (ASSERT (TIMESTEP_LABEL T4)):
+their order was a guess. Models made in the editor, or opened from a .ubf file, have an order and give the
+same answers.
+
+Saving keeps every step. It used to drop those without an order; now they come last, in the
+order they were added, and a message asks you to check the order. The editor lists them too and says that the
+order is missing: moving one sets it.
+
+changes.xml: time steps that a program gives with its question have the order of the call; they had none,
+which gave wrong answers with no warning. A question that needs the step before stops when the steps have no
+order, and saving no longer drops such steps.
+==== release-notes/unbbayes.prs.mebn/3584.api.md
+New method: MultiEntityBayesianNetwork.getOpeningNotices() gives what was missing in the file the model was opened
+from; it is empty for a complete file.
+==== release-notes/unbbayes.prs.mebn/3584.fix.md
+Opening a .ubf file that was cut off now says what is missing. Time steps, and other entities of an ordered type,
+that the .owl file has and the .ubf file doesn't name used to disappear without a word. They now stay in the model
+without a place in the order, a message names them, and a question that needs the order stops until you put them in
+order. A file that ends in an earlier part gives a message that it is incomplete. Steps whose names are numbers,
+such as 1 to 5, were lost even from a complete file; they are kept, in their order. A file that was cut right after
+the heading of its last part, or between two ordered types, still opens without a message.
+
+changes.xml: opening a .ubf file that was cut off says what is missing, and steps that the file doesn't name, or
+whose names are numbers, no longer disappear.
+==== release-notes/unbbayes.prs.mebn/3548.fix.md
+A question can use every condition that the formula editor offers. Before, it stopped with an internal error when a condition
+compared with a state or an entity, as in OperatorSpecies(st) = Klingon, s = ST0 or IsOwnStarship(s) = true, or had "for all"
+or "there exists". These two go over the entities of the variable's type that the knowledge base has. A condition with "and"
+is also false when one part is false and the part before it isn't known; before, that counted as not known. This is for the
+default knowledge base, PowerLoom. A state called Unknown can't be compared: PowerLoom has its own meaning for
+that name, so such a condition is never known. When a condition has a variable that UnBBayes has to find the entities for, the
+search can still miss some, without a message, if the condition has "=" together with "or", "implies", "if and only if" or "not";
+the answer then uses fewer parents than it should. MEBN 1.25.0 will fix it (#3595).
+
+changes.xml: conditions of context nodes that compare with a state, an entity or true and false, or have "for all" or "there
+exists", are answered instead of stopping the question with an internal error.
+==== release-notes/unbbayes.prs.mebn/3596.fix.md
+An entity can no longer get the name of an MFrag, a node or anything else in the model that isn't an entity. The editor says that the name is in use, and the entity keeps its name. It used to get the name without a message, and
+the model then held it twice.
+
+changes.xml: an entity can no longer get the name of an MFrag, a node or anything else that isn't an entity.
+==== release-notes/unbbayes.prs.mebn/3620.fix.md
+After an MFrag is deleted, the names of its nodes are free again. A new node or an entity could not get such a name: the
+message said that an object with this name exists, although nothing in the model had it. In an older version, save the model
+and open it again to free the names.
+==== release-notes/unbbayes.prs.mebn/3623.note.md
+Needs core 4.49.0 or later. For an older UnBBayes, use MEBN 1.23.3.
