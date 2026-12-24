@@ -74,8 +74,9 @@ public class MEBNEditorWindow extends UnBBayesModule {
 	MEBNNetworkWindow classicWindow() {
 		MEBNNetworkWindow classic = new MEBNNetworkWindow(editor.getModel());
 		editor.leaveModel(); // when nothing failed: until then this window keeps working
-		classic.setTitle(getTitle());
-		classic.setFile(getFile());
+		if (getFile() != null) {
+			classic.setFile(getFile()); // which also puts its name in the title
+		}
 		return classic;
 	}
 

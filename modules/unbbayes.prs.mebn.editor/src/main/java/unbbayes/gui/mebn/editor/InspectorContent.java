@@ -53,11 +53,11 @@ class InspectorContent extends JPanel {
 		}
 	}
 
-	/** Puts a plug-in's panel in the place of the hint. */
+	/** Puts a plug-in's panel in the place of the hint: under the name, above the buttons. */
 	void setPanel(JComponent panel) {
 		hint.setVisible(false);
 		panel.setAlignmentX(LEFT_ALIGNMENT);
-		add(panel);
+		add(panel, getComponentZOrder(hint));
 	}
 
 	/** Puts a button at the bottom. */

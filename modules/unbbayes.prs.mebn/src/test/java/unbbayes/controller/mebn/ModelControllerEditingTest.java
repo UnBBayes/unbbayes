@@ -14,7 +14,9 @@ import java.util.Set;
 import org.junit.Test;
 
 import unbbayes.prs.Edge;
+import unbbayes.prs.Node;
 import unbbayes.prs.mebn.ContextNode;
+import unbbayes.prs.mebn.IdentityNode;
 import unbbayes.prs.mebn.InputNode;
 import unbbayes.prs.mebn.MFrag;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
@@ -67,6 +69,52 @@ public class ModelControllerEditingTest {
 		assertTrue(mfrag.getNodes().isEmpty());
 		assertFalse(model.getNamesUsed().contains(first.getName()));
 		assertFalse(model.getNamesUsed().contains(context.getName()));
+	}
+
+	/** A node that a plug-in made (#2877) keeps its name and description, and is refused before anything changes. */
+	@Test
+	public void aNodeMadeElsewhereIsAddedUnlessItsNameIsTaken() throws Exception {
+		MFrag mfrag = controller.insertMFrag();
+		ResidentNode node = new ResidentNode("hasSpeed", mfrag);
+		node.setDescription("From an ontology");
+		controller.addNode(node, 10, 20);
+		assertSame(node, model.getDomainResidentNode("hasSpeed"));
+		assertEquals("From an ontology", node.getDescription());
+		assertEquals(20, node.getPosition().getY(), 0);
+		OrdinaryVariable variable = new OrdinaryVariable("v", TypeContainer.getDefaultType(), mfrag);
+		controller.addNode(variable, 0, 0);
+		assertSame(variable, mfrag.getOrdinaryVariableByName("v"));
+
+		for (Node taken : new Node[] {new ResidentNode("hasSpeed", mfrag),
+				new OrdinaryVariable("v", TypeContainer.getDefaultType(), mfrag)}) {
+			try {
+				controller.addNode(taken, 0, 0);
+				fail(taken + " is taken");
+			} catch (DuplicatedNameException expected) {
+				assertEquals(2, mfrag.getNodes().size());
+			}
+		}
+		MFrag other = controller.insertMFrag();
+		try {
+			controller.addNode(new ResidentNode("elsewhere", mfrag), 0, 0);
+			fail("it was made for the MFrag that isn't the current one");
+		} catch (IllegalArgumentException expected) {
+			assertTrue(other.getNodes().isEmpty());
+			assertFalse(model.getNamesUsed().contains("elsewhere"));
+		}
+	}
+
+	/** MEBN's own plug-in node finds its argument's type without the classic editor (#2877). */
+	@Test
+	public void anIdentityNodeNeedsNoMediator() throws Exception {
+		controller.insertMFrag();
+		ObjectEntity ship = controller.createObjectEntity(null);
+		IdentityNode node = new IdentityNode();
+		controller.addNode(node, 0, 0);
+		OrdinaryVariable variable = controller.addOrdinaryVariable();
+		variable.setValueType(ship.getType());
+		node.addArgument(variable, true);
+		assertTrue(node.hasPossibleValue(ship));
 	}
 
 	@Test

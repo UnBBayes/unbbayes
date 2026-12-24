@@ -339,7 +339,13 @@ public class EditorPluginsTest {
 			assertEquals("Draws a node", ((JComponent) find(ID + ".tool")).getToolTipText());
 			given.selectNode(resident("DangerToSelf"));
 		});
-		on(() -> assertEquals("plug-in: DangerToSelf", ((JLabel) find("pluginPanel")).getText()));
+		on(() -> {
+			Component panel = find("pluginPanel");
+			assertEquals("plug-in: DangerToSelf", ((JLabel) panel).getText());
+			List<Component> inspector = Arrays.asList(panel.getParent().getComponents());
+			assertTrue("under the name", inspector.indexOf(find("inspectorName")) < inspector.indexOf(panel));
+			assertTrue("above the button", inspector.indexOf(panel) < inspector.size() - 1);
+		});
 		on(() -> {
 			assertFalse("no knowledge base yet, and showing the button makes none", find("knowledgeBase").isEnabled());
 			assertNull(editor.getController().getModelController().getKnowledgeBaseInUse());
@@ -601,7 +607,7 @@ public class EditorPluginsTest {
 			assertSame(window.getEditor().getModel(), classic.getMultiEntityBayesianNetwork());
 			assertNotNull(classic.getMultiEntityBayesianNetwork().getDomainResidentNode("Unsaved"));
 			assertEquals(file, classic.getFile());
-			assertEquals(window.getTitle(), classic.getTitle());
+			assertTrue(classic.getTitle(), classic.getTitle().contains("StarTrek.ubf"));
 			assertSame(classic.getController(), identity.getMediator());
 			classic.dispose();
 			window.dispose();
