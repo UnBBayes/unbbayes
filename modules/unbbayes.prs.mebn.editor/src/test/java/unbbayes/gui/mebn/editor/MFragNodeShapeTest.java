@@ -7,10 +7,12 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
+import java.awt.Color;
 import java.awt.Component;
 import java.awt.Container;
 import java.awt.Graphics2D;
 import java.awt.GraphicsEnvironment;
+import java.awt.Point;
 import java.awt.Rectangle;
 import java.awt.Shape;
 import java.awt.event.MouseEvent;
@@ -33,6 +35,7 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 
+import unbbayes.draw.CanvasPalette;
 import unbbayes.draw.NodeNameFit;
 import unbbayes.draw.UCanvas;
 import unbbayes.draw.UShape;
@@ -270,6 +273,67 @@ public class MFragNodeShapeTest {
 			checked++;
 		}
 		assertTrue(checked > 0);
+	}
+
+	/** Two nodes on one spot aren't a reason to undo the places that somebody chose for the others. */
+	@Test
+	public void twoNodesOnOneSpotLeaveTheOthersWhereTheyAre() throws Exception {
+		MFrag mfrag = mfrag("Starship_MFrag");
+		List<Node> nodes = mfrag.getNodes();
+		assertTrue(nodes.size() >= 12);
+		for (int i = 0; i < nodes.size(); i++) {
+			nodes.get(i).setPosition(20 + i % 4 * 600, 20 + i / 4 * 200);
+		}
+		nodes.get(1).setPosition(nodes.get(0).getPosition().x, nodes.get(0).getPosition().y);
+		show(mfrag);
+		on(() -> {
+			for (int i = 0; i < nodes.size(); i++) {
+				if (i != 1) {
+					assertEquals(nodes.get(i).getName(), new Point((int) nodes.get(i).getPosition().x,
+							(int) nodes.get(i).getPosition().y), shape(nodes.get(i)).getLocation());
+				}
+			}
+			assertFalse(NodeSpread.areClose(shape(nodes.get(0)).getBody(), shape(nodes.get(1)).getBody()));
+		});
+	}
+
+	/** The fill is the user's, all text is readable on it, and the line still says the kind. */
+	@Test
+	public void aNodeKeepsAColourOfItsOwn() throws Exception {
+		MFrag mfrag = mfrag("DangerToSelf_MFrag");
+		show(mfrag);
+		Node resident = mfrag.getResidentNodeList().get(0), input = mfrag.getInputNodeList().get(0);
+		on(() -> {
+			CanvasPalette palette = CanvasPalette.current();
+			for (Node node : mfrag.getNodes()) {
+				assertNull(node.getName() + " has the usual colour of the classic editor", NodeLook.ownColour(Part.of(node), node));
+			}
+			for (Node node : new Node[] {resident, input}) {
+				for (Color own : new Color[] {new Color(0x102060), new Color(0xFFD0D0)}) {
+					node.setColor(own);
+					assertEquals(own, NodeLook.ownColour(Part.of(node), node));
+					java.util.Set<Integer> colours = coloursOf(shape(node));
+					assertTrue(colours.contains(own.getRGB()));
+					assertTrue(colours.contains(palette.textOn(own).getRGB()));
+					assertFalse(colours.contains(NodeLook.fill(Part.of(node), palette).getRGB()));
+					assertTrue(CanvasPalette.contrast(palette.textOn(own), own) >= 4.5);
+				}
+			}
+		});
+	}
+
+	private static java.util.Set<Integer> coloursOf(Component shape) {
+		BufferedImage image = new BufferedImage(shape.getWidth(), shape.getHeight(), BufferedImage.TYPE_INT_RGB);
+		Graphics2D g = image.createGraphics();
+		shape.paint(g);
+		g.dispose();
+		java.util.Set<Integer> colours = new java.util.HashSet<>();
+		for (int x = 0; x < image.getWidth(); x++) {
+			for (int y = 0; y < image.getHeight(); y++) {
+				colours.add(image.getRGB(x, y));
+			}
+		}
+		return colours;
 	}
 
 	@Test

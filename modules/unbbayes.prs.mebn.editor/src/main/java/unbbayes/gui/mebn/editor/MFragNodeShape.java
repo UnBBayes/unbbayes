@@ -1,6 +1,7 @@
 package unbbayes.gui.mebn.editor;
 
 import java.awt.BasicStroke;
+import java.awt.Color;
 import java.awt.Cursor;
 import java.awt.Font;
 import java.awt.FontMetrics;
@@ -206,7 +207,9 @@ class MFragNodeShape extends UShapeMultiEntityNode implements INodeHolderShape {
 		if (selected) {
 			NodeStyle.paintHalo(g, outline, palette);
 		}
-		g.setColor(NodeLook.fill(part, palette));
+		// only the inside: the line still says the kind
+		Color own = NodeLook.ownColour(part, getNode());
+		g.setColor(own == null ? NodeLook.fill(part, palette) : own);
 		g.fill(outline);
 		g.setColor(selected ? palette.accent() : NodeLook.line(part, palette));
 		float width = selected ? SELECTED_LINE : LINE;
@@ -220,7 +223,7 @@ class MFragNodeShape extends UShapeMultiEntityNode implements INodeHolderShape {
 		int high = lines.size() * name.getHeight() + (detail == null ? 0 : small.getHeight());
 		int y = GAP + roof + (getHeight() - 2 * GAP - roof - high) / 2;
 		g.setFont(nameFont());
-		g.setColor(palette.text());
+		g.setColor(own == null ? palette.text() : palette.textOn(own));
 		for (String line : lines) {
 			g.drawString(line, (getWidth() - name.stringWidth(line)) / 2, y + name.getAscent());
 			y += name.getHeight();
@@ -229,7 +232,7 @@ class MFragNodeShape extends UShapeMultiEntityNode implements INodeHolderShape {
 		if (detail != null) {
 			int wide = small.stringWidth(detail), x = (getWidth() - wide) / 2;
 			g.setFont(detailFont());
-			g.setColor(palette.mutedText());
+			g.setColor(own == null ? palette.mutedText() : palette.textOn(own));
 			g.drawString(detail, x, y + small.getAscent());
 			if (part == Part.INPUT) {
 				link = new Rectangle(x - 3, y - 1, wide + 6, small.getHeight() + 2);

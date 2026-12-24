@@ -17,7 +17,7 @@ import java.awt.event.MouseEvent;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
-import java.util.HashSet;
+import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -1307,15 +1307,17 @@ public class MEBNEditor extends JPanel {
 			repaint();
 		}
 
-		/** Two nodes in the same place: nobody has placed them. */
+		/** More than half of the nodes have the same place as another one: nobody has placed them. */
 		private boolean isUnplaced(List<MFragNodeShape> shapes) {
-			Set<Object> places = new HashSet<>();
+			Map<Object, Integer> at = new HashMap<>();
 			for (MFragNodeShape shape : shapes) {
-				if (!places.add(Arrays.asList(shape.getNode().getPosition().x, shape.getNode().getPosition().y))) {
-					return true;
-				}
+				at.merge(Arrays.asList(shape.getNode().getPosition().x, shape.getNode().getPosition().y), 1, Integer::sum);
 			}
-			return false;
+			int shared = 0;
+			for (int nodes : at.values()) {
+				shared += nodes > 1 ? nodes : 0;
+			}
+			return 2 * shared > shapes.size();
 		}
 
 		private List<Rectangle> rows(List<MFragNodeShape> shapes) {

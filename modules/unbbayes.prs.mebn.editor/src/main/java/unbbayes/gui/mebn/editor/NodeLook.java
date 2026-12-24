@@ -7,6 +7,7 @@ import java.awt.geom.RoundRectangle2D;
 
 import unbbayes.draw.CanvasPalette;
 import unbbayes.draw.CanvasPalette.MFragNode;
+import unbbayes.prs.Node;
 
 /**
  * The shape and the colours of each kind of part, on the canvas and in the small icons of the tree, the tools and the
@@ -56,6 +57,17 @@ final class NodeLook {
 	/** @return the colour inside; an MFrag and a plug-in's node have the neutral one */
 	static Color fill(Part part, CanvasPalette palette) {
 		return part.colours == null ? palette.nodeFill() : palette.fill(part.colours);
+	}
+
+	/**
+	 * A file has a colour for every node, also when nobody chose one: then it is the one that the classic editor gives to its kind.
+	 *
+	 * @return the colour that the user gave to this node, or null when it has that of its kind
+	 */
+	static Color ownColour(Part part, Node node) {
+		Color colour = node.getColor();
+		int usual = part == Part.RESIDENT ? 0xFEFA9E : part == Part.INPUT ? 0xDCDCDC : 0xB0FC83;
+		return colour == null || (colour.getRGB() & 0xFFFFFF) == usual ? null : new Color(colour.getRGB());
 	}
 
 	static Color line(Part part, CanvasPalette palette) {
