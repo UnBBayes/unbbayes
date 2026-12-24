@@ -6,6 +6,7 @@ import java.awt.Font;
 import java.awt.FontMetrics;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
+import java.awt.Point;
 import java.awt.Rectangle;
 import java.awt.RenderingHints;
 import java.awt.Shape;
@@ -57,6 +58,9 @@ class MFragNodeShape extends UShapeMultiEntityNode implements INodeHolderShape {
 
 		/** Adds what can be done with this node to its menu. */
 		void fillMenu(JPopupMenu menu, Node node);
+
+		/** The user moved a node, so what is on the canvas is now how the user wants it. */
+		void nodeMoved();
 	}
 
 	private final transient Host host;
@@ -67,6 +71,8 @@ class MFragNodeShape extends UShapeMultiEntityNode implements INodeHolderShape {
 	/** Where the line about the input's home is, in this component; null when there is none. */
 	private Rectangle link;
 	private boolean overLink;
+	/** Where the canvas put this node; null once the place is the model's. */
+	private Point placed;
 
 	MFragNodeShape(UCanvas canvas, Node node, Words words, Host host) {
 		super(canvas, node, (int) node.getPosition().x, (int) node.getPosition().y, node.getWidth(), node.getHeight());
@@ -74,6 +80,7 @@ class MFragNodeShape extends UShapeMultiEntityNode implements INodeHolderShape {
 		this.words = words;
 		part = Part.of(node);
 		fit();
+		placed = getLocation();
 	}
 
 	// ---- what it says ----
@@ -260,23 +267,45 @@ class MFragNodeShape extends UShapeMultiEntityNode implements INodeHolderShape {
 		// no handles
 	}
 
-	/** A place is in whole pixels here, and not in every file. Only a node that really moved tells the model. */
-	private boolean isWhereTheModelSays() {
-		return getX() == Math.max(0, (int) getNode().getPosition().x) && getY() == Math.max(0, (int) getNode().getPosition().y);
+	/** @return where the node is drawn on the canvas, without the margin around it */
+	Rectangle getBody() {
+		return new Rectangle(getX() + GAP, getY() + GAP, getWidth() - 2 * GAP, getHeight() - 2 * GAP);
+	}
+
+	/** The canvas shows the node here, so that it covers no other. The model isn't told. */
+	void place(Rectangle body) {
+		placed = new Point(body.x - GAP, body.y - GAP);
+		setLocation(placed);
+	}
+
+	/** From now on this place is the model's too, because the user is arranging the nodes. */
+	void keepPlace() {
+		if (placed != null) {
+			placed = null;
+			super.copyBoundsToNode();
+		}
+	}
+
+	/** Only a node that the user moved tells the model. A place is in whole pixels here, and not in every file. */
+	private boolean isWhereTheCanvasPutIt() {
+		return placed != null && placed.equals(getLocation());
 	}
 
 	@Override
 	public void componentMoved(ComponentEvent e) {
-		if (getParent() != null && isWhereTheModelSays()) {
+		if (getParent() != null && isWhereTheCanvasPutIt()) {
 			getCanvas().onPositionChanged(this);
 		} else {
 			super.componentMoved(e);
+			if (getParent() != null) {
+				host.nodeMoved();
+			}
 		}
 	}
 
 	@Override
 	public void copyBoundsToNode() {
-		if (!isWhereTheModelSays()) {
+		if (!isWhereTheCanvasPutIt()) {
 			super.copyBoundsToNode();
 		}
 	}

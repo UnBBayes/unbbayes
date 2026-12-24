@@ -44,6 +44,7 @@ import com.formdev.flatlaf.util.UIScale;
 
 import unbbayes.draw.CanvasPalette;
 import unbbayes.draw.UCanvas;
+import unbbayes.draw.INodeHolderShape;
 import unbbayes.draw.UShape;
 import unbbayes.gui.EditorColumns;
 import unbbayes.gui.GraphPane;
@@ -1032,6 +1033,11 @@ public class MEBNEditor extends JPanel {
 			open(node);
 		}
 
+		@Override
+		public void nodeMoved() {
+			canvas.keepPlaces();
+		}
+
 		/** The new name is typed in the tree, so the tree must be there. */
 		@Override
 		public void fillMenu(JPopupMenu menu, Node node) {
@@ -1200,6 +1206,46 @@ public class MEBNEditor extends JPanel {
 			MFragNodeShape shape = new MFragNodeShape(this, node, words, nodeHost);
 			addShape(shape);
 			shape.setState(UShape.STATE_SELECTED, null);
+		}
+
+		/** Draws the model again, with no node over another. */
+		@Override
+		public void update() {
+			super.update();
+			spread();
+		}
+
+		/**
+		 * Gives the nodes places where none covers another. The model keeps its own places until the user moves a node, so that
+		 * looking at a model never changes it. A plug-in's shapes tell the model whenever they move, so they stay.
+		 */
+		private void spread() {
+			List<MFragNodeShape> shapes = new ArrayList<>();
+			List<Rectangle> bodies = new ArrayList<>(), fixed = new ArrayList<>();
+			for (Component shape : getComponents()) {
+				if (shape instanceof MFragNodeShape) {
+					shapes.add((MFragNodeShape) shape);
+					bodies.add(((MFragNodeShape) shape).getBody());
+				} else if (shape instanceof INodeHolderShape) {
+					fixed.add(shape.getBounds());
+				}
+			}
+			List<Rectangle> places = NodeSpread.spread(bodies, fixed);
+			for (int i = 0; i < places.size(); i++) {
+				if (!places.get(i).equals(bodies.get(i))) {
+					shapes.get(i).place(places.get(i));
+				}
+			}
+			fitCanvasSizeToAllUShapes();
+		}
+
+		/** The user arranges the nodes: the places on the canvas become the model's, so that a file has what the user sees. */
+		void keepPlaces() {
+			for (Component shape : getComponents()) {
+				if (shape instanceof MFragNodeShape) {
+					((MFragNodeShape) shape).keepPlace();
+				}
+			}
 		}
 
 		/** The plug-in's tool that is on; null for <i>Select</i>. */

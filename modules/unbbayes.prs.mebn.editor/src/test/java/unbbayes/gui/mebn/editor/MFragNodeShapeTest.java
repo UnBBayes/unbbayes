@@ -69,11 +69,13 @@ public class MFragNodeShapeTest {
 	public void open() throws Exception {
 		Assume.assumeFalse("needs a display", GraphicsEnvironment.isHeadless());
 		model = new UbfIO().loadMebn(new File("examples/mebn/StarTrek/StarTrek.ubf"));
-		on(() -> {
-			editor = new MEBNEditor(model, null, Locale.ENGLISH);
-			editor.setSize(1280, 700);
-			layOut(editor);
-		});
+		on(() -> show(new MEBNEditor(model, null, Locale.ENGLISH)));
+	}
+
+	private void show(MEBNEditor shown) {
+		editor = shown;
+		editor.setSize(1280, 700);
+		layOut(editor);
 	}
 
 	private static void layOut(Container parent) {
@@ -153,6 +155,74 @@ public class MFragNodeShapeTest {
 		on(() -> {
 			assertEquals(321, node.getPosition().x, 0);
 			assertEquals(234, node.getPosition().y, 0);
+		});
+	}
+
+	/** Room for every node in every model that comes with MEBN, and none of them is changed by it. */
+	@Test
+	public void noNodeCoversAnotherInTheExamples() throws Exception {
+		List<File> files = new ArrayList<>();
+		try (java.util.stream.Stream<java.nio.file.Path> all = java.nio.file.Files.walk(new File("examples/mebn").toPath())) {
+			all.filter(path -> path.toString().endsWith(".ubf")).sorted().forEach(path -> files.add(path.toFile()));
+		}
+		assertTrue(files.toString(), files.size() >= 7);
+		int moved = 0;
+		for (File file : files) {
+			model = new UbfIO().loadMebn(file);
+			on(() -> show(new MEBNEditor(model, null, Locale.ENGLISH)));
+			List<String> before = places();
+			for (MFrag mfrag : model.getDomainMFragList()) {
+				if (mfrag.getNodes().isEmpty()) {
+					continue;
+				}
+				show(mfrag);
+				int[] here = new int[1];
+				on(() -> here[0] = assertSpread(file.getName() + ", " + mfrag.getName(), mfrag));
+				moved += here[0];
+			}
+			assertEquals(file.getName(), before, places());
+		}
+		assertTrue("the examples have nodes that needed room", moved > 0);
+	}
+
+	/** @return how many nodes are shown somewhere else than in the model */
+	private int assertSpread(String where, MFrag mfrag) {
+		int moved = 0;
+		List<Node> nodes = new ArrayList<>(mfrag.getNodes());
+		for (int i = 0; i < nodes.size(); i++) {
+			Node node = nodes.get(i);
+			moved += shape(node).getX() == Math.max(0, (int) node.getPosition().x)
+					&& shape(node).getY() == Math.max(0, (int) node.getPosition().y) ? 0 : 1;
+			for (Node other : nodes.subList(i + 1, nodes.size())) {
+				assertFalse(where + ": " + node.getName() + " and " + other.getName(),
+						shape(node).getBody().intersects(shape(other).getBody()));
+			}
+		}
+		return moved;
+	}
+
+	/** What the user sees is what a file gets, once the user arranges the nodes. */
+	@Test
+	public void movingOneNodeKeepsThePlacesOfAll() throws Exception {
+		MFrag mfrag = mfrag("SensorReport_MFrag");
+		show(mfrag);
+		Node node = mfrag.getResidentNodeList().get(0);
+		int[] waiting = new int[1];
+		on(() -> waiting[0] = assertSpread("before", mfrag));
+		assertTrue("some nodes needed room", waiting[0] > 0);
+		on(() -> shape(node).setLocation(shape(node).getX(), shape(node).getY() + 60));
+		on(() -> assertEquals("the model has every place now", 0, assertSpread("after", mfrag)));
+	}
+
+	/** A node that grows makes room for itself. */
+	@Test
+	public void aLongerNameCoversNoOtherNode() throws Exception {
+		MFrag mfrag = mfrag("DangerToSelf_MFrag");
+		show(mfrag);
+		on(() -> {
+			mfrag.getOrdinaryVariableList().get(0).setName("aVariableWithAMuchLongerNameThanBefore");
+			editor.getCanvas().update();
+			assertSpread("renamed", mfrag);
 		});
 	}
 
