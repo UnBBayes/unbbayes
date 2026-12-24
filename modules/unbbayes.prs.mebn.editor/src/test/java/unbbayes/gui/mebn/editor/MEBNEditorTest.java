@@ -53,7 +53,6 @@ import unbbayes.draw.UShape;
 import unbbayes.gui.mebn.MEBNNetworkWindow;
 import unbbayes.gui.mebn.MTheoryGraphPane;
 import unbbayes.gui.mebn.MTheoryViewPane;
-import unbbayes.gui.mebn.OptionsDialog;
 import unbbayes.gui.mebn.cpt.CPTFrame;
 import unbbayes.gui.mebn.cpt.CPTFrameFactory;
 import unbbayes.gui.mebn.editor.resources.Resources;
@@ -615,19 +614,20 @@ public class MEBNEditorTest {
 	}
 
 	@Test
-	public void moreOpensTheClassicOptionsForThisModel() throws Exception {
+	public void moreOpensTheOptionsForThisModel() throws Exception {
 		open(1280);
 		on(() -> assertEquals(Arrays.asList("savePicture", "options"), names(editor.moreMenu())));
-		OptionsDialog[] options = new OptionsDialog[1];
+		OptionsWindow[] options = new OptionsWindow[1];
 		on(() -> {
-			options[0] = editor.getClassicViews().options();
+			options[0] = editor.getClassicViews().options(new Words(Locale.ENGLISH), editor.getPlugins());
 			options[0].setFocusableWindowState(false);
 			options[0].setModal(false); // or this step would wait for a person
 			((AbstractButton) find(editor.moreMenu(), "options")).doClick();
 		});
 		on(() -> {
 			assertTrue(options[0].isShowing());
-			assertSame(editor.getController().getModelController(), options[0].getController().getModelController());
+			assertSame("the plug-ins are the same, so it is the same window", options[0],
+					editor.getClassicViews().options(new Words(Locale.ENGLISH), editor.getPlugins()));
 			options[0].dispose();
 			// what is chosen there is the new editor's
 			LaskeySSBNGenerator chosen = new LaskeySSBNGenerator(new LaskeyAlgorithmParameters());

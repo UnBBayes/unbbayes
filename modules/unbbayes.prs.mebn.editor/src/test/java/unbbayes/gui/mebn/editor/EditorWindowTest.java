@@ -445,7 +445,7 @@ public class EditorWindowTest {
 		openTable(resident("DangerToSelf"));
 		on(() -> {
 			button("viewMap").doClick();
-			editor.getClassicViews().options();
+			editor.getClassicViews().options(new Words(Locale.ENGLISH), editor.getPlugins());
 			return null;
 		});
 		WeakReference<Object> model = new WeakReference<>(editor.getModel());
