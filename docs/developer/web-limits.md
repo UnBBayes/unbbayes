@@ -12,7 +12,8 @@ when it starts.
 | Property (`unbbayes.web.limits.`) | Default | When it is exceeded |
 |---|---|---|
 | `networks` | 200 | create or import is refused: `507`, code `network_limit`, hint to delete some networks. A deleted network still counts until the purge removes it, `unbbayes.web.delete.retention` later (7 days by default, #1283) |
-| `create-per-minute` | 10 | per client, for create and import (and, separately, for delete, #1261): `429` with `Retry-After`, code `rate_limited`; enforced in `NetworkService.create(client)`, so it holds however the URL is spelled |
+| `create-per-minute` | 10 | per account, and per address for everybody there without one, for create and import (and, separately, per address for delete, #1261): `429` with `Retry-After`, code `rate_limited`; enforced in `NetworkService.create(client)`, so it holds however the URL is spelled |
+| `address.create-burst` | 60 | how many networks people without an account behind one address can make or import in a row, so that a class gets in at once; then `create-per-minute` applies to them together (from Web 1.2.0) |
 | `edits-per-second` / `edit-burst` | 20 / 50 | per person, over the WebSocket: the answer is `busy` with code `rate_limited` and `retryAfterMs`. The editor sends the edit again by itself |
 | `address.edits-per-second` / `address.edit-burst` | 100 / 300 | the same answer, for all the people without an account behind one address together (from Web 1.2.0) |
 | `connections-per-client` | 10 | open editors per person: the connection is closed (4429) with the reason |
@@ -40,14 +41,14 @@ as a guest, within smaller limits. Each one is a property too, checked by the se
 | `guest.edits-per-second` / `guest.edit-burst` | 5 / 20 | `busy` with `rate_limited` and `retryAfterMs`, as for everybody |
 | `guest.kept-for` | `P7D` (7 days) | a guest's network is deleted this long after its last edit or restore (checked once an hour). It can be restored until the purge, `unbbayes.web.delete.retention` later |
 | `user.networks` | 200 | an account that has this many: `507 network_limit` |
-| `sign-ins-per-minute` | 10 | sign-ins started per address, so people behind one address share it: back to the page with "Too many sign-ins", or `429` with `Retry-After` for a script |
+| `sign-ins-per-minute` / `address.sign-in-burst` | 10 / 60 | sign-ins started per address: 60 in a row, so that a class gets in at once, then 10 a minute. Past it: back to the page with "Too many sign-ins", or `429` with `Retry-After` for a script |
 
 `guestLimit` is in `details` over REST, and in `error` over the WebSocket. An account otherwise has the server's own limits:
 `unbbayes.web.max-nodes`, `compile-cells` and the upload size.
 
 **Rates.** An account has the create and edit rates of the first table for itself, wherever it signs in, so a classroom
-behind one address doesn't share them. A guest has the guest's rates, and also shares the rates of their address: the
-create rate of the first table, and the higher edit rate for an address ([who is a person](#more-about-the-limits)).
+behind one address doesn't share them. A guest has the guest's rates, and also shares the rates of their address: 60
+new networks in a row and then 10 a minute, and the higher edit rate for an address ([who is a person](#more-about-the-limits)).
 
 **Who is a guest.** A visitor becomes one with the first network they create or import in the editor, not by looking
 around. The server then sets the cookie `__Host-ubb_guest`, which the page's scripts can't read, and keeps only its

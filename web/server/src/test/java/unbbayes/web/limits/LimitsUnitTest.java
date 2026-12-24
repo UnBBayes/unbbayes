@@ -146,6 +146,21 @@ class LimitsUnitTest {
 	}
 
 	@Test
+	void aClassGetsInAtOnceAndThenTenAMinute() {
+		long[] now = { 0 };
+		RateLimiter limiter = new RateLimiter(10 / 60.0, 60, () -> now[0]);
+		for (int i = 0; i < 60; i++) {
+			assertEquals(0, limiter.tryAcquire("school"));
+		}
+		assertEquals(6000, limiter.tryAcquire("school"));
+		now[0] += 61_000_000_000L;
+		for (int i = 0; i < 10; i++) {
+			assertEquals(0, limiter.tryAcquire("school"));
+		}
+		assertTrue(limiter.tryAcquire("school") > 0);
+	}
+
+	@Test
 	void theDefaultsAreTheIssuesTable() {
 		Limits l = Limits.DEFAULTS;
 		assertEquals(200, l.networks());
@@ -154,6 +169,7 @@ class LimitsUnitTest {
 		assertEquals(50, l.editBurst());
 		assertEquals(10, l.connectionsPerClient());
 		assertEquals(50, l.connectionsPerAddress());
+		assertEquals(60, l.addressCreateBurst());
 		assertEquals(100, l.addressEditsPerSecond());
 		assertEquals(300, l.addressEditBurst());
 		assertEquals(20_000, l.opsPerNetwork());

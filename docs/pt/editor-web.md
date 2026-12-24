@@ -262,7 +262,7 @@ Não há login. Rode no seu próprio computador, ou em uma rede privada em que v
 servidor pode ler, alterar e apagar todas as redes. O jar e o arquivo compose só escutam em `127.0.0.1`.
 A exceção é a cópia pública (**Experimente online**, no começo desta página): também sem login,
 qualquer pessoa com o link de uma rede pode abri-la e editá-la; lá, excluir está desligado e cada
-cliente tem no máximo 50 editores abertos e 10 redes novas por minuto. A lista de redes mostra só modelos
+conexão de internet tem no máximo 50 editores abertos e 60 redes novas em seguida, depois 10 por minuto. A lista de redes mostra só modelos
 selecionados da galeria, nenhum ainda (`UNBBAYES_WEB_LIST_NETWORKS=gallery`, desde a Web 1.0.0-rc5): ninguém acha as suas
 redes pela lista, mas o link ainda abre a rede. Se você opera um servidor que outras pessoas alcançam, configure
 isso também: veja o [aviso de segurança](seguranca-lista-redes-web.md). Por isso o servidor também se protege contra um
@@ -273,7 +273,8 @@ cliente que o esgote. Os limites (com o padrão) são propriedades `unbbayes.web
 | Propriedade | Padrão | Ao exceder |
 |---|---|---|
 | `networks` | 200 | criar ou importar é recusado (`507`, `network_limit`): apague redes |
-| `create-per-minute` | 10 | por cliente: `429` com `Retry-After` |
+| `create-per-minute` | 10 | por conta, e por endereço para quem não tem conta: `429` com `Retry-After` |
+| `address.create-burst` | 60 | quantas redes as pessoas sem conta atrás de um endereço podem criar ou importar em seguida, para uma turma entrar de uma vez; depois vale `create-per-minute` (desde a Web 1.2.0) |
 | `edits-per-second` / `edit-burst` | 20 / 50 | por pessoa, no WebSocket: resposta `busy` com `retryAfterMs`; o editor envia a edição de novo sozinho |
 | `address.edits-per-second` / `address.edit-burst` | 100 / 300 | a mesma resposta, para todas as pessoas sem conta atrás de um endereço, juntas (desde a Web 1.2.0) |
 | `connections-per-client` | 10 | editores abertos por pessoa: a conexão é fechada (4429) com o motivo |

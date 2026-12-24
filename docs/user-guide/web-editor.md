@@ -257,7 +257,7 @@ What the public copy at <https://web.unbbayes.org> counts and stores (the start 
   address unless you set `unbbayes.web.allow-remote=true`. The exception is the public copy (see
   **Try it online** at the top of this page): it has no login either, so anyone with a network's link
   can open and edit it. Deleting is turned off there, and one internet connection is capped at 50 open
-  editors and 10 new networks a minute. Its network list shows only curated gallery models, none yet
+  editors and 60 new networks in a row, then 10 a minute. Its network list shows only curated gallery models, none yet
   (`UNBBAYES_WEB_LIST_NETWORKS=gallery`, from Web 1.0.0-rc5), so no one can find your networks by listing,
   but a link still opens its network. The start page also lists the networks your browser opened. If you run
   a server that others can reach, set it too: see the

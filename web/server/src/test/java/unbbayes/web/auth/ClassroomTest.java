@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.net.URI;
 import java.net.http.HttpClient;
+import java.net.http.HttpResponse;
 import java.net.http.WebSocket;
 import java.util.ArrayList;
 import java.util.List;
@@ -141,6 +142,35 @@ class ClassroomTest {
 			edit(student, address, id).next("ready");
 		}
 		assertEquals(EditingHandler.TOO_MANY_OF_YOURS, code(edit(student, address, id)));
+	}
+
+	/** What a class does first. Two networks each are the 60 an address may make in a row; then 10 a minute. */
+	@Test
+	void everyGuestOfAClassMakesANetworkAtTheSameTime() throws Exception {
+		String address = "203.0.113.5";
+		TestBrowser guest = null;
+		for (int i = 0; i < CLASS; i++) {
+			guest = ShareLinkTest.visitor();
+			guest.headers.put("X-Forwarded-For", address);
+			ShareLinkTest.create(guest);
+			ShareLinkTest.create(guest);
+		}
+		// one more fits every 6 seconds, so a slow run may have let some in
+		HttpResponse<String> last = null;
+		for (int i = 0; i < 10 && (last == null || last.statusCode() != 429); i++) {
+			TestBrowser late = ShareLinkTest.visitor();
+			late.headers.put("X-Forwarded-For", address);
+			last = late.script("POST", "/api/networks", "{}");
+		}
+		assertEquals(429, last.statusCode(), last.body());
+		assertTrue(last.body().contains("from this address"), last.body());
+		int wait = Integer.parseInt(last.headers().firstValue("retry-after").orElseThrow());
+		assertTrue(wait >= 1 && wait <= 6, "10 a minute, got " + wait);
+
+		// an account has its own rate, also from there
+		TestBrowser ana = ShareLinkTest.signedIn("Ana");
+		ana.headers.put("X-Forwarded-For", address);
+		ShareLinkTest.create(ana);
 	}
 
 	@Test
