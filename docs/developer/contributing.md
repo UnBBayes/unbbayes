@@ -71,7 +71,8 @@ A plug-in's tests are in its own folder under `modules/`; the command is in
 4. **Push your branch and open the pull request.** Name the issue in it (`Fixes #123`), and say what changed, why, and how
    you tested it.
 
-The checks start with the pull request. The `PR labels` check asks for two labels. If you can't set labels, leave it red: a
+If you aren't a member of the project, GitHub holds the checks of your pull request until a maintainer allows them, so it is
+normal that nothing runs at first. The `PR labels` check asks for two labels. If you can't set labels, leave it red: a
 maintainer adds them. Someone reviews every pull request before it is merged.
 
 ## 5. Redo the pictures of the docs

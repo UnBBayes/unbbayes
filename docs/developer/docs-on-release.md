@@ -105,6 +105,7 @@ that is new must already be in the `site` tag's nav, or the strict build fails.
 
 **A product that isn't released yet** (#2722): its pages can be on `main`, and in a core or docs release, before the
 product's tag has them. Give its manifest entry `"unreleased": true`. Its `tag` can be an earlier release of the product.
+For a product that has never had a release, name an older tag that doesn't have its pages, such as an earlier core tag.
 The composed site then leaves out:
 
 - the pages its `pages` globs match;
