@@ -158,7 +158,7 @@ def test_a_date_that_cannot_be_read_is_neither_learned_from_nor_scored(tmp_path)
 def a_report(tables, planned, said) -> dict:
     done = learndata.scores(tables, planned.tested) | {"dates": said}
     done["random_days"] = learndata.scores(tables, planned.random_days.tested)
-    return learndata.build_report(done, [], {}, {"rows_left_out": 0, "links_not_used": []})
+    return learndata.build_report(done, [], {}, {"rows_left_out": 0, "links_not_used": []}, {"joined": 0, "of": 0})
 
 
 # --- what learning sees ----------------------------------------------------------------------------------------------
@@ -269,8 +269,12 @@ def test_the_numbers_are_those_of_the_picture_with_dates(dated):
         for c in (c for c in got["columns"] if c["rows"]):
             w = want[c["column"]]
             assert (c["rows"], c["groups"]) == (w["rows"], w["groups"])
-            for k in ("parents", "over_one_row"):
+            for k in ("given_all", "parents", "over_one_row"):
                 assert [c[k]["mean"], c[k]["low"], c[k]["high"]] == pytest.approx(w[k], abs=0.00051), (c["column"], k)
+        (image,) = [c for c in got["columns"] if c["column"] == "Report.ImageTypeReport"]
+        picks = {p["value"]: (p["rows"], p["found"]) for p in image["picks"]}
+        top = re.findall(r"top (\d+) for (\w+): (\d+) hits", part)
+        assert picks == {value: (int(n), int(hits)) for n, value, hits in top} and len(picks) == 3
     # How often the halves of the learning days find each arc
     counts = ast.literal_eval(re.search(r"halves of learning days (\{.*\})", text)[1])
     saved = {c: [a for a in x if c != "Region.Weather"] for c, x in saved_model_arcs(tables).items()}
@@ -284,9 +288,9 @@ def numbers(part: str) -> dict:
     found, column = {}, None
     triple = r"\(([-\d.]+), ([-\d.]+), ([-\d.]+)\)"
     for line in part.splitlines():
-        if m := re.match(rf"(\S+)\s+rows\s+(\d+) groups\s+(\d+) .*parents only {triple}", line):
-            column = m[1]
-            found[column] = {"rows": int(m[2]), "groups": int(m[3]), "parents": [float(x) for x in m.groups()[3:]]}
+        if m := re.match(rf"(\S+)\s+rows\s+(\d+) groups\s+(\d+) .*else {triple}.*parents only {triple}", line):
+            column, gains = m[1], [float(x) for x in m.groups()[3:]]
+            found[column] = {"rows": int(m[2]), "groups": int(m[3]), "given_all": gains[:3], "parents": gains[3:]}
         elif m := re.match(rf"\s+over the one-row method {triple}", line):
             found[column]["over_one_row"] = [float(x) for x in m.groups()]
     return found
@@ -300,16 +304,11 @@ def test_a_whole_run_with_dates(dated, tmp_path):
     assert learndata.run(dated, out, runner=exported) == 0
     r = json.loads((out / "report.json").read_text())
     head, notes = r["says"]["headline"], " ".join(r["says"]["notes"])
-    assert (
-        head == "On later months, it predicts 4 of 5 columns better than their overall frequencies, from their parents."
-    )
+    assert head == "On later months, it predicts 4 of 5 columns better than their overall frequencies."
     assert "learned on the first 4 months (2023-01 to 2023-04: 240 rows on 120 days)" in notes
     assert "tested on the last 2 months (2023-05 and 2023-06: 120 rows on 60 days)" in notes
     assert "On random days, it predicts 5 of 5 columns better." in notes
-    assert (
-        "On these months, the model did worse than the overall frequencies, from the parents: Report.ImageTypeReport"
-        in notes
-    )
+    assert "On these months, the model did worse than the overall frequencies: Report.ImageTypeReport" in notes
     assert "Better on random days and worse on the later months: Report.ImageTypeReport." in notes
     assert "Not tested on later months: Region.TerrainType, Region.Weather. Region has no date" in notes
     assert "We assume these values were known from the start." in notes
@@ -321,10 +320,7 @@ def test_a_whole_run_with_dates(dated, tmp_path):
     assert labels["Report.ImageTypeReport"] == "worse" and labels["Region.TerrainType"] == "untested"
     assert not any(a["helps"] for a in r["arcs"] if a["child"] == "Report.ImageTypeReport")
     text = (out / "report.md").read_text()
-    assert (
-        "| Report.ImageTypeReport | Worse | -0.59 (-0.81 to -0.34) | 0.00 (0.00 to 0.00) | 120 rows, 60 days | 0.15 |"
-        in text
-    )
+    assert "| Report.ImageTypeReport | Worse | -0.59 (-0.81 to -0.34) | 120 rows, 60 days | 0.15 |" in text
     assert "random halves of the days to learn from" in text
     rounds = [json.loads(x).get("detail", {}) for x in (out / "events.jsonl").read_text().splitlines()]
     assert {d["of"] for d in rounds if "round" in d} == {6}  # the later months, and five of random days
@@ -338,7 +334,7 @@ def says(tables, **asked) -> tuple[str, str]:
     done = learndata.scores(tables, heldout.score_hidden_rows(tables, planned=planned)) | {"dates": said}
     if planned.random_days:
         done["random_days"] = learndata.scores(tables, planned.random_days.tested)
-    r = learndata.build_report(done, [], {}, {"rows_left_out": 0, "links_not_used": []})
+    r = learndata.build_report(done, [], {}, {"rows_left_out": 0, "links_not_used": []}, {"joined": 0, "of": 0})
     learndata.render(r)
     return r["says"]["headline"], " ".join(r["says"]["notes"])
 

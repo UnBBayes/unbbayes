@@ -20,7 +20,8 @@ rows, so they would overstate that.
 **With dates** (``bytime.py``, #3011), the groups are the days: one round hides those of the test period, and five more hide
 random days, to compare with.
 
-Today a column is predicted from its parents only. The evaluation (``h5.py``) isn't changed; this uses its pieces.
+**Each column has two scores:** given everything else that is known (``given.py``), which is what a question in UnBBayes can use, and
+from its parents only, which is what the arcs to it say. The evaluation (``h5.py``) isn't changed; this uses its pieces.
 """
 
 from __future__ import annotations
@@ -35,6 +36,7 @@ from scipy.sparse.csgraph import breadth_first_order, connected_components
 
 from .confirm import _best_one_set, _one_columns
 from .core import PRIOR_BDEU1, Path, Schema, Skeleton, Slot, _without_diagonal, candidate_slots, config_index
+from .given import log_given_all
 from .h5 import _Cached, _predict, _Rows
 from .learn import candidates, fitted_table, map_family
 from .relational import OWN, Loaded, RawDatabase, _classify, _is_missing, preprocess
@@ -292,6 +294,21 @@ class Tables:
     whole: Loaded  # as the saved model learns them
     _first: dict[str, dict[tuple[str, ...], tuple[str, ...]]] = field(default_factory=dict)
 
+    def known(self, column: str) -> np.ndarray:
+        """Which rows have a value of ``column``."""
+        table, name = self.whole.schema.attr(column).etype, column.split(".", 1)[1]
+        return np.array([not _is_missing(v) for v in self.db.tables[table].data[name]])
+
+    def depending(self, columns) -> list[str]:
+        """The other columns that may have one of ``columns`` as a parent."""
+        data = self.whole
+        return [
+            d
+            for d in data.order
+            if d not in columns
+            and any(s.attr in columns for s in candidates(data.schema, data.order, d, 2, frozenset(AGGREGATORS)))
+        ]
+
     def first_links(self, table: str) -> dict[tuple[str, ...], tuple[str, ...]]:
         """For each path of links from ``table``, the first path that leads every row to the same rows. When every report names
         the region its object is in, both ways to the region are one arc: which of the two the learner takes is a coin toss."""
@@ -355,6 +372,10 @@ class Scored:
     frequencies: np.ndarray
     parents: np.ndarray
     one_row: np.ndarray
+    given_all: np.ndarray  # rows by states: the log-probability of each state, given everything else that is known
+    values: np.ndarray  # the state that each row has
+    labels: list[str]  # of the states: the frequent values and the groups of numbers are this round's own
+    read_by: list[str]  # the columns that depend on this one, in this round's models
     arcs: dict[Arc, np.ndarray]  # those of this round's model, each with its own gain on every row
     learned_from: int  # how many rows the column was learned from
 
@@ -386,20 +407,41 @@ def one_round(
     tables: Tables, columns: dict[str, tuple[Way, np.ndarray]], hide: np.ndarray, seed: int, max_parents: int
 ) -> dict[str, Scored]:
     """Learns ``columns`` without the hidden groups and scores the known cells of those. The ways of all columns lead to the
-    same groups. A row that is hidden only by another path is neither learned from nor scored: its turn is in another round."""
+    same groups. A row that is hidden only by another path is neither learned from nor scored: its turn is in another round.
+    The columns that may depend on them are learned too, from the same rows, because they say something about a hidden cell."""
     schema, skel = tables.whole.schema, tables.whole.skeleton
     hidden = hidden_rows(schema, skel, _groups(columns), hide)
     data = tables.seen_by_learning(hidden)
     seen, everything = _Seen(data.schema, skel, hidden), _Cached(data.schema, skel)
+    shown = {t: np.flatnonzero(~x) for t, x in hidden.items()}
+    models = {
+        c: learn_column(data, seen, c, shown[schema.attr(c).etype], max_parents)
+        for c in [*columns, *tables.depending(columns)]
+        if c in data.values
+        and len(shown[schema.attr(c).etype])  # with one value among the learning rows, nothing to learn
+    }
     out = {}
     for c, (way, known) in columns.items():
         t = schema.attr(c).etype
-        test, train = np.flatnonzero(hide[way.of] & known), np.flatnonzero(~hidden[t])
+        test, train = np.flatnonzero(hide[way.of] & known), shown[t]
         if not len(test):
             continue
-        if c not in data.values or not len(train):  # one value among the learning rows: there is nothing to learn
-            nothing = np.zeros(len(test))
-            out[c] = Scored(test, way.of[test], nothing, nothing, nothing, {}, len(train))
+        if c not in models:
+            nothing, r = np.zeros(len(test)), schema.attr(c).r
+            same = np.full((len(test), r), -math.log(r))
+            out[c] = Scored(
+                test,
+                way.of[test],
+                nothing,
+                nothing,
+                nothing,
+                same,
+                tables.whole.values[c][test],
+                [],
+                [],
+                {},
+                len(train),
+            )
             continue
         a, y = data.schema.attr(c), data.values[c]
         base = np.log(fitted_table(y[train], a.r, [], [])[0, y[test]])
@@ -408,8 +450,7 @@ def one_round(
             feats, gate, table = model
             return _predict(_Rows(everything, t, test), t, feats, gate, table, data.values, y[test]) if feats else base
 
-        model = learn_column(data, seen, c, train, max_parents)
-        parents, arcs = predicted(model), tables.arcs_of(c, model[0])
+        parents, arcs = predicted(models[c]), tables.arcs_of(c, models[c][0])
         own = {
             x: parents - predicted(learn_column(data, seen, c, train, max_parents, tables.slots_of(c, {*arcs} - {x})))
             for x in arcs
@@ -421,6 +462,10 @@ def one_round(
             base,
             parents,
             one,
+            log_given_all(everything, c, test, models, data.values),
+            y[test],
+            data.labels[c],
+            [d for d, m in models.items() if any(f.slot.attr == c for f in m[0])],
             own,
             len(train),
         )
@@ -523,7 +568,11 @@ class Plan:
     def learnings(self, tables: Tables) -> dict[str, float]:
         """How many times each column is learned in the rounds; from a part of the rows counts as that part."""
         return self._learnings(
-            tables, [(list(columns), _groups(columns), hide, 1) for columns, hide in self.all_rounds()]
+            tables,
+            [
+                ([*columns, *tables.depending(columns)], _groups(columns), hide, 1)
+                for columns, hide in self.all_rounds()
+            ],
         )
 
     def halves(self, tables: Tables) -> dict[str, float]:
@@ -567,8 +616,8 @@ def plan(tables: Tables, seed: int = 0, days: Groups | None = None) -> Plan:
     choices = Choices(schema, skel)
     found, known = {}, {}
     for c in tables.whole.order:
-        t, name = schema.attr(c).etype, c.split(".", 1)[1]
-        known[c] = np.array([not _is_missing(v) for v in tables.db.tables[t].data[name]])
+        t = schema.attr(c).etype
+        known[c] = tables.known(c)
         possible, passed_over = choices.of(t, known[c])
         way = choose(possible, known[c])
         sizes = np.bincount(way.of[known[c]])
@@ -621,6 +670,57 @@ def score_hidden_rows(
         for c, scored in one_round(tables, columns, hide, seed, max_parents).items():
             tested[c].rounds.append(scored)
     return planned.tested
+
+
+@dataclass
+class Pick:
+    """The rows that the model ranks highest for one value, given everything else known: a tenth of those tested."""
+
+    value: str
+    rows: int
+    found: int | None  # those of them that have the value, or None when the rounds have no such group of numbers
+    at_random: float  # how many a random tenth would have, on average
+
+
+def picks(tables: Tables, column: str, tested: Tested) -> list[Pick]:
+    """For each value of the saved model, which also says which rows have it: a group of numbers has the saved limits in all rounds.
+    The rounds only rank the rows. A value that wasn't frequent in a round is ranked there by the chance of *other*, and a group of
+    numbers by that of the group in the same place, whose limits differ slightly. A round with another number of groups still has a lowest
+    and a highest one, but nothing to rank a group in between by."""
+    whole, rounds = tables.whole, [r for r in tested.rounds if r.labels]
+    n = sum(len(r.rows) for r in rounds) // 10
+    if not n:
+        return []
+    labels = [x for x in whole.labels[column] if x != "missing"]
+    kind = next(c.kind for c in whole.columns if f"{c.table}.{c.column}" == column)
+    out = []
+    for k, value in enumerate(labels):
+        chance, has, same_groups = [], [], True
+        for r in rounds:
+            there = [x for x in r.labels if x != "missing"]
+            has.append(whole.values[column][r.rows] == k)
+            if kind == "numeric":
+                ends = {0: 0, len(labels) - 1: len(there) - 1}
+                place = k if len(there) == len(labels) else ends.get(k)
+                same_groups = same_groups and place is not None
+            else:
+                place = there.index(value) if value in there else there.index("other") if "other" in there else None
+            chance.append(r.given_all[:, place] if place is not None else np.full(len(r.rows), -np.inf))
+        hit = np.concatenate(has)
+        top = np.argsort(-np.concatenate(chance), kind="stable")[:n]
+        out.append(Pick(value, n, int(hit[top].sum()) if same_groups else None, round(float(n * hit.mean()), 4)))
+    return out
+
+
+def reversed_pairs(tables: Tables, max_parents: int = 2) -> set[frozenset[str]]:
+    """The pairs of columns that an arc joins when every column is learned with the order reversed. An arc may turn round, but a
+    pair that is no longer joined was there only because of the order."""
+    data = replace(tables.whole, order=tables.whole.order[::-1])
+    g, found = _Cached(data.schema, data.skeleton), set()
+    for c in data.order:
+        rows = np.arange(data.skeleton.n[data.schema.attr(c).etype])
+        found |= {frozenset({c, f.slot.attr}) for f in learn_column(data, g, c, rows, max_parents)[0]}
+    return found
 
 
 # --- random halves ---------------------------------------------------------------------------------------------------

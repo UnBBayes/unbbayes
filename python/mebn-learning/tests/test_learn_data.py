@@ -6,6 +6,7 @@ import importlib.util
 import json
 import re
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -14,6 +15,7 @@ from mebn_learning import cli, estimate, heldout, learndata
 from mebn_learning.core import Feature, Grounder, Skeleton, candidate_slots
 from mebn_learning.heldout import BETTER, NO_BETTER, NOT_CLEAR, UNTESTED, WORSE, Gain, Passed, Tables
 from mebn_learning.owndata import check_data
+from mebn_learning.relational import Column
 
 PICTURES = Path(__file__).resolve().parents[1] / "docs/evidence/design-0.3.0-pictures"
 
@@ -63,9 +65,16 @@ def pictures_numbers(name: str) -> dict[str, dict]:
     text = (PICTURES / "results" / f"{name}.txt").read_text().split("\nhalves")[0]
     triple = r"\(([-\d.]+), ([-\d.]+), ([-\d.]+)\)"
     for line in text.splitlines():
-        if m := re.match(rf"(\S+)\s+rows\s+(\d+) groups\s+(\d+) .*parents only {triple}", line):
+        if m := re.match(
+            rf"(\S+)\s+rows\s+(\d+) groups\s+(\d+) .*everything else {triple} .*parents only {triple}", line
+        ):
             column = m[1]
-            found[column] = {"rows": int(m[2]), "groups": int(m[3]), "parents": [float(x) for x in m.groups()[3:]]}
+            found[column] = {
+                "rows": int(m[2]),
+                "groups": int(m[3]),
+                "given_all": [float(x) for x in m.groups()[3:6]],
+                "parents": [float(x) for x in m.groups()[6:]],
+            }
         elif m := re.match(rf"\s+over the one-row method {triple}", line):
             found[column]["over_one_row"] = [float(x) for x in m.groups()]
     return found
@@ -119,7 +128,8 @@ def made_tables(tmp_path_factory):
 @pytest.mark.parametrize("name, folder", [("08-10", "vehicle-400"), ("09-11", "vehicle-60"), ("19", "shuffled-120")])
 def test_the_numbers_are_those_of_the_design_pictures(name, folder, made_tables):
     tables = loaded((made_tables if folder.startswith("shuffled") else PICTURES) / folder)
-    got = learndata.scores(tables, heldout.score_hidden_rows(tables))
+    tested = heldout.score_hidden_rows(tables)
+    got = learndata.scores(tables, tested)
     want = pictures_numbers(name)
     assert [c["column"] for c in got["columns"]] == list(want)
     assert len(want) == 7
@@ -128,6 +138,29 @@ def test_the_numbers_are_those_of_the_design_pictures(name, folder, made_tables)
         assert (c["rows"], c["groups"]) == (w["rows"], w["groups"])
         for k in ("parents", "over_one_row"):
             assert [c[k]["mean"], c[k]["low"], c[k]["high"]] == pytest.approx(w[k], abs=0.00051), (c["column"], k)
+        rounds = tested[c["column"]].rounds
+        gained = [x.given_all[np.arange(len(x.rows)), x.values] - x.frequencies for x in rounds]
+        g = heldout.gain(np.concatenate(gained), np.concatenate([x.groups for x in rounds]), got["level"])
+        assert [g.mean, g.low, g.high] == pytest.approx(w["given_all"], abs=0.00051), c["column"]
+
+
+def test_a_column_that_depends_on_a_hidden_one_is_learned_from_the_same_rows(tmp_path, monkeypatch):
+    """Planes and flights are hidden in different rounds. When a plane's size is asked for, its flights say something about it, with a
+    table that was learned without the flights of the hidden planes."""
+    tables = loaded(flights(tmp_path / "flights"))
+    assert tables.depending(["Plane.Size"]) == ["Flight.Late", "Flight.Full"]
+    planned, learned, real = heldout.plan(tables), [], heldout.learn_column
+    columns, hide = next(x for x in planned.rounds if "Plane.Size" in x[0])
+
+    def learn(data, g, column, rows, *more):
+        learned.append((column, rows))
+        return real(data, g, column, rows, *more)
+
+    monkeypatch.setattr(heldout, "learn_column", learn)
+    found = heldout.one_round(tables, columns, hide, 0, 2)
+    assert list(found) == ["Plane.Size"] and {c for c, _ in learned} == {"Plane.Size", "Flight.Late", "Flight.Full"}
+    plane = tables.whole.skeleton.fk["Flight.plane"]
+    assert all(not hide[plane[rows]].any() for c, rows in learned if c.startswith("Flight."))
 
 
 # --- groups ----------------------------------------------------------------------------------------------------------
@@ -384,7 +417,9 @@ def test_fewer_than_ten_groups_have_no_halves(known, halves, tmp_path):
         "level": 99.0,
         "columns": learndata.scores(tables, heldout.score_hidden_rows(tables))["columns"],
     }
-    said = learndata.render(learndata.build_report(done, [arc], {}, {"rows_left_out": 0, "links_not_used": []}))
+    said = learndata.render(
+        learndata.build_report(done, [arc], {}, {"rows_left_out": 0, "links_not_used": []}, {"joined": 0, "of": 0})
+    )
     (line,) = [x for x in said.splitlines() if x.startswith("| Country.A → Country.B")]
     assert line.endswith("| – |") == (not halves)
 
@@ -539,7 +574,7 @@ def test_a_parent_that_is_a_copy_of_the_other_gets_no_tick(tmp_path, monkeypatch
     arcs = saved_model_arcs(tables)
     assert len(arcs["Object.Kind"]) == 2
     halves = learndata.count_halves(tables, tested, arcs)
-    r = learndata.build_report(done, halves, {}, {"rows_left_out": 0, "links_not_used": []})
+    r = learndata.build_report(done, halves, {}, {"rows_left_out": 0, "links_not_used": []}, {"joined": 0, "of": 0})
     mine = [a for a in r["arcs"] if a["child"] == "Object.Kind"]
     assert next(c["label"] for c in r["columns"] if c["column"] == "Object.Kind") == BETTER
     assert [(a["tested"], a["helps"]) for a in mine] == [(True, False)] * 2
@@ -582,7 +617,12 @@ def test_two_weak_parents_do_not_say_the_same_thing(tmp_path):
 def test_arcs_say_the_same_thing_below_half_of_the_columns_gain(own, same):
     gain = {"mean": own, "low": -0.1, "high": 0.6}
     arcs = [{"child": "T.C", "tested": True, "helps": False, "own_gain": gain}] * 2
-    column = {"column": "T.C", "label": BETTER, "parents": {"mean": 1.0, "low": 0.5, "high": 1.5}}
+    column = {
+        "column": "T.C",
+        "label": BETTER,
+        "label_from_parents": BETTER,
+        "parents": {"mean": 1.0, "low": 0.5, "high": 1.5},
+    }
     assert learndata._no_arc_alone([column], arcs) == ((["T.C"], []) if same else ([], ["T.C"]))
 
 
@@ -774,8 +814,9 @@ def report(columns: list[dict], dates=None, parents=None, left_out=0, through=("
             "passed_over": [],
         }
         base |= {"learned_from": [80] * 5, "rows": 100, "groups": 100, "parents": gains, "over_one_row": gains}
+        base |= {"given_all": c.get("given", gains), "read_by": [], "picks": []}
         base["arcs"] = [{"parent": p, "links": x, "own_gain": gains} for p, x in c.get("read", [["T.c9", []]])]
-        done["columns"].append(base | {k: v for k, v in c.items() if k not in ("low", "high", "read")})
+        done["columns"].append(base | {k: v for k, v in c.items() if k not in ("low", "high", "read", "given")})
     halves = [
         {
             "parent": p,
@@ -788,7 +829,11 @@ def report(columns: list[dict], dates=None, parents=None, left_out=0, through=("
         for c, p in (parents or {}).items()
     ]
     return learndata.build_report(
-        done, halves, {"seed": 0, "max_parents": 2}, {"rows_left_out": left_out, "links_not_used": []}
+        done,
+        halves,
+        {"seed": 0, "max_parents": 2},
+        {"rows_left_out": left_out, "links_not_used": []},
+        {"joined": 3, "of": 6},
     )
 
 
@@ -799,11 +844,15 @@ def test_headlines():
         r = report(list(columns), **more)
         return r["says"]["headline"], " ".join(r["says"]["notes"])
 
+    assert says({}, none)[0] == "It predicts 1 of your 2 columns better than their overall frequencies."
     assert (
-        says({}, none)[0]
-        == "It predicts 1 of your 2 columns better than their overall frequencies, from their parents."
+        "Don't rely on this model to predict T.c1. It found nothing that goes with T.c1, so there it can only repeat how often each value occurs."
+        in says({}, none)[1]
     )
-    assert "Evidence about other columns may still help" in says({}, none)[1]
+    notes = says({}, none, {"low": -0.1}, {"low": -0.3, "high": -0.1})[1]
+    assert "Don't rely on this model to predict T.c1, T.c2 and T.c3. It found nothing that goes with T.c1," in notes
+    assert "For T.c2 and T.c3, the test doesn't show that it does better than that." in notes
+    assert "rely" not in says({})[1] and "rely" not in says({"groups": 12}, none)[1]
     head, notes = says(none, none)
     assert head == "It doesn't predict any column better than its overall frequencies."
     assert "It found no column that helps predict another." in notes
@@ -819,6 +868,71 @@ def test_headlines():
     )
     assert "3 rows of your tables were left out" in says({}, left_out=3)[1] and "left out" not in says({})[1]
     assert "somewhat too narrow" in says({"other_paths": 1})[1] and "too narrow" not in says({})[1]
+
+
+def test_a_column_without_parents_can_be_better():
+    """Nothing points at the terrain, but the reports about it say a lot."""
+    g = {"mean": 1.1, "low": 1.0, "high": 1.2}
+    r = report([{"read": [], "low": 0.0, "high": 0.0, "given": g, "read_by": ["R.x"]}, {}])
+    c = r["columns"][0]
+    assert (c["label"], c["label_from_parents"]) == (BETTER, "no-better") and "read_by" not in c
+    assert "| T.c0 | Better | 1.10 (1.00 to 1.20) |" in learndata.render(r)
+    assert "| T.c0 | No better | none | none |" in learndata.render(r)
+    assert r["says"]["headline"] == "It predicts 2 of your 2 columns better than their overall frequencies."
+    # Only the saved model has an arc from it: not "no better", which means no arc at all
+    r = report([{"read": [], "low": 0.0, "high": 0.0}, {}], parents={"T.c1": "T.c0"})
+    assert r["columns"][0]["label"] == NOT_CLEAR
+
+
+def test_the_top_tenth_and_the_reversed_order_equal_the_pictures():
+    tables = loaded(PICTURES / "vehicle-400")
+    column = "Report.ImageTypeReport"
+    tested = heldout.score_hidden_rows(tables)
+    got = [(p.value, p.rows, p.found, round(p.at_random, 1)) for p in heldout.picks(tables, column, tested[column])]
+    text = (PICTURES / "results" / "08-10.txt").read_text()
+    want = re.findall(r"top (\d+) for (\w+): (\d+) hits, at random ([\d.]+)", text)
+    assert got == [(v, int(n), int(k), float(x)) for n, v, k, x in want] and len(got) == 3
+    pairs = heldout.reversed_pairs(tables)
+    joined = [frozenset({p, c}) in pairs for c, arcs in saved_model_arcs(tables).items() for p, _ in arcs]
+    assert (sum(joined), len(joined)) == (3, 6)
+
+
+def test_the_top_tenth_when_the_rounds_have_other_values_and_cut_points():
+    """A round may not keep a value that is frequent in the whole, and cuts numbers elsewhere."""
+    kinds = [Column("T", "Kind", "categorical", "values", True), Column("T", "Size", "numeric", "numbers", True)]
+    whole = SimpleNamespace(
+        columns=kinds,
+        labels={"T.Kind": ["a", "b", "other", "missing"], "T.Size": ["(-inf, 1]", "(1, 2]", "(2, +inf]"]},
+        values={"T.Kind": np.array([0, 1] * 10), "T.Size": np.array([0] * 17 + [1, 2, 2])},
+    )
+
+    def scored(rows, values, labels, given_all):
+        n = np.zeros(len(rows))
+        return heldout.Scored(rows, rows, n, n, n, np.log(given_all), values, labels, [], {}, 1)
+
+    first, last = np.arange(10), np.arange(10, 20)
+    # Kind: in the second round b is among the others. Its best rows are 13 and 15
+    a = scored(first, first % 2, ["a", "b", "other"], np.tile([0.5, 0.3, 0.2], (10, 1)))
+    chance = np.full((10, 2), 0.5)
+    chance[[3, 5]] = [0.1, 0.9]
+    b = scored(last, last % 2, ["a", "other"], chance)
+    tested = SimpleNamespace(rounds=[a, b])
+    found = {p.value: p for p in heldout.picks(SimpleNamespace(whole=whole), "T.Kind", tested)}
+    assert list(found) == ["a", "b", "other"]
+    assert (found["b"].rows, found["b"].found, found["b"].at_random) == (2, 2, 1.0)
+    # Size: the second round has two groups, and puts row 17 in its highest one too. The saved limits say which rows have a value
+    a = scored(first, np.full(10, 0), ["l", "m", "h"], np.tile([0.4, 0.4, 0.2], (10, 1)))
+    high = np.where(last >= 18, 0.8, np.where(last == 17, 0.9, 0.1))
+    b = scored(last, (last >= 17).astype(int), ["l", "h"], np.stack([1 - high, high], 1))
+    low, middle, top = heldout.picks(SimpleNamespace(whole=whole), "T.Size", SimpleNamespace(rounds=[a, b]))
+    assert (top.rows, top.found, top.at_random) == (2, 1, 0.2) and (low.found, low.at_random) == (2, 1.7)
+    assert middle.found is None and middle.at_random == 0.1
+    said = learndata._pick_table([{"column": "T.Size", "picks": [vars(middle)]}])[-1]
+    assert "Not available for this group: the test rounds cut the numbers into different groups" in said
+    # With three groups in both, the middle one is there
+    b = scored(last, np.zeros(10, int), ["l", "m", "h"], np.stack([1 - high, high / 2, high / 2], 1))
+    middle = heldout.picks(SimpleNamespace(whole=whole), "T.Size", SimpleNamespace(rounds=[a, b]))[1]
+    assert middle.found == 1
 
 
 def test_an_arc_that_no_tested_model_had_is_marked():
@@ -877,7 +991,7 @@ def test_a_whole_run(tmp_path, capsys):
     assert learndata.run(PICTURES / "vehicle-60", out, max_parents=3, runner=exported) == 0
     assert "There isn't enough data to say how well it predicts." in capsys.readouterr().out
     r = json.loads((out / "report.json").read_text())
-    assert (r["max_parents"], r["score"], r["seed"]) == (3, "from-parents", 0)
+    assert (r["max_parents"], r["score"], r["seed"]) == (3, "given-all-known", 0)
     assert all(len(c["learned_from"]) == 5 and c["path"] is not None for c in r["columns"])
     assert (out / "learned/learned.ubf").is_file() and (out / "check/check.json").is_file()
     keys = json.loads((out / "check/data/keys.json").read_text())  # what `ask --key` reads
@@ -947,8 +1061,10 @@ def test_the_estimate_counts_the_learnings_of_the_rounds(tmp_path):
     planned = heldout.plan(tables)
     assert len(planned.rounds) == 10
     n = planned.learnings(tables)
-    assert n["Airport.Weather"] == n["Plane.Size"] == pytest.approx(4)
-    assert 3 < n["Flight.Late"] == n["Flight.Full"] < 3.5  # 0.8 * 0.8 of the rows, five times
+    # A column is also learned in the rounds of those that it may depend on. The planes come after the airports, and none are hidden there
+    assert n["Airport.Weather"] == pytest.approx(4) and n["Plane.Size"] == pytest.approx(4 + 5)
+    own = n["Flight.Late"] - 4  # 0.8 of the flights, in the five rounds of the planes
+    assert 3 < own < 3.5 and n["Flight.Full"] == n["Flight.Late"]  # 0.8 * 0.8 of the rows, five times
     data = tables.whole
     of = [data.schema, data.order, data.skeleton, data.values]
     est = estimate.estimate(*of, learnings=n)
@@ -958,7 +1074,7 @@ def test_the_estimate_counts_the_learnings_of_the_rounds(tmp_path):
     want = sum(n[c["column"]] * c["parents"]["2"]["seconds"] for c in est["columns"])
     assert est["parents"]["2"]["seconds"] == pytest.approx(want)
     scored = heldout.score_hidden_rows(tables, planned=planned)
-    assert sum(scored["Flight.Late"].rounds[r].learned_from for r in range(5)) / 240 == pytest.approx(n["Flight.Late"])
+    assert sum(scored["Flight.Late"].rounds[r].learned_from for r in range(5)) / 240 == pytest.approx(own)
 
 
 def test_a_table_where_all_rows_are_linked_is_untested(tmp_path):

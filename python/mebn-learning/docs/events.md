@@ -39,7 +39,7 @@ a `detail`. In a run that was continued, a step that was already finished gives 
 | step | `detail` when done |
 |---|---|
 | `check` (your tables, the choices and Java) | `tables`, `rows`, `columns` |
-| `estimate` | as in `learn`; `learnings` has a number for each column: once for the saved model, and the parts of the rows that the rounds and the random halves learn from |
+| `estimate` | as in `learn`; `learnings` has a number for each column: once for the saved model, and the parts of the rows that the rounds and the random halves learn from, and once with the column order reversed |
 | `import` | – |
 | `test` | –. While it runs: `round`, `of` (5 for each table that makes groups, or 6 with [dates](learn-data.md#when-your-tables-have-dates)), `seconds_left`, which counts the steps after it too |
 | `learn` | `arcs` |

@@ -9,7 +9,7 @@ uv run mebn-learning learn-data docs/evidence/design-0.3.0-pictures/vehicle-400 
 ```
 
 ```
-It predicts 5 of your 7 columns better than their overall frequencies, from their parents.
+It predicts 6 of your 7 columns better than their overall frequencies.
 wrote my-run (report.md, report.json, learned/learned.ubf)
 ```
 
@@ -18,7 +18,7 @@ wrote my-run (report.md, report.json, learned/learned.ubf)
 | `report.md`, `report.json` | how well the model predicts rows it hasn't seen, and its arcs |
 | `learned/learned.ubf` | the model, to open in UnBBayes. `learned/theory.json` is the one that [`ask`](ask.md) reads |
 | `check/` | what [`check-data`](own-data.md) writes: the problems, how each column is treated, and the rows left out |
-| `scores.json`, `halves.json`, `events.jsonl`, `state.json`, `logs/` | the scores without labels, how often each arc was found again, the [progress](events.md) and the export's log |
+| `scores.json`, `halves.json`, `reversed.json`, `events.jsonl`, `state.json`, `logs/` | the scores without labels, how often each arc was found again, how many are left with the column order reversed, the [progress](events.md) and the export's log |
 
 | Option | What it is |
 |---|---|
@@ -49,18 +49,27 @@ model predicts rows it hasn't seen.
    tested. An arc that none of them had is marked *not tested*.
 
 The **gain** is the drop in log-loss: how much more probability the model gives to the values that were there. Confident mistakes
-cost most. Each column is predicted **from its parents** only, so evidence about other columns may help where the parents don't.
+cost most. There are two scores, for two questions:
+
+- **Can it predict this column, given what is known?** This is the main score, with the labels below and the headline. The column is predicted given **everything else that is
+  known** about the row and the rows linked to it: its parents, and the columns that depend on it. Nothing points at a region's terrain, but a report about the
+  region says a lot about it.
+- **What do its parents alone say?** This score is lower for a column that others depend on. It is compared with the **one-row method**, a simpler one that looks at one linked row at
+  a time, because that one reads only parents too.
 
 | Label | When |
 |---|---|
 | *Better*, *Worse* | at least 30 groups, and the range is wholly on one side of zero |
 | *Not clear* | anything else. With 10 to 29 groups there is a range, and below 10 there is none |
-| *No better* | the model found no parent for the column, so it predicts the overall frequencies |
+| *No better* | the model found no arc to or from the column, so it predicts the overall frequencies |
 | *Untested* | all the rows with a known value are in one group. The whole model is untested when no column has 20 such rows |
 
 The range resamples whole groups, and is wider with more columns, so that many columns don't bring many chances of a false alarm.
 More than 1,000 groups are first put together at random into 1,000 batches, which are resampled in their place.
-The report also has the gain over the **one-row method**, a simpler one that looks at one linked row at a time.
+
+**Would it help you pick?** For each value of a column, the report ranks the tested rows by how likely the model says the value is, and counts how many of the top 10% have it. Next to
+it is how many a random 10% would have. For numbers, the value is a group of the saved model, such as *over 71.6*, and its limits decide which rows have it. The rounds cut the numbers
+themselves, at slightly different points, so the ranking is a little less sharp. When a round has another number of groups, a group in the middle has no count.
 
 ## When your tables have dates
 
@@ -95,7 +104,7 @@ both are scored on the same hidden rows. **✓ Helps** needs at least 30 groups 
 
 - The learner isn't asked to find a replacement for the arc. Another column could sometimes take its place.
 - **Two arcs that carry the same information** both get a **?**, because either one is enough. The report says that they *say much the same thing* when the column
-  is *Better*, none of its arcs gets a ✓, and their own gains add up to less than half of the column's gain from its parents.
+  is *Better* from its parents, none of its arcs gets a ✓, and their own gains add up to less than half of the column's gain from its parents.
 - **Two weak causes** can both get a **?** too, when there is too little data to see what each one adds. Their own gains add up to more, so the report says that
   they *help together, but it isn't clear how much each one adds*.
 - A round whose model didn't have the arc counts as a gain of zero.
@@ -111,6 +120,9 @@ halves of Region*. No group is drawn twice. The five rounds would overstate this
 - **A column with fewer than 10 groups of its own has no count,** for the same reason. The report shows a dash.
 - **Two paths that lead every row to the same rows are one arc.** When each report names the region its object is in, an object's region can be reached by its own link or by
   its report's. The learner may take either one.
+
+**What if the columns were in another order?** An arc always goes from an earlier column to a later one. The model is learned once more with the order reversed, and the report says how many
+of the arcs still join the same two columns. The direction may change, which is no reason to doubt an arc.
 
 ## Which rows are a group
 
@@ -140,7 +152,8 @@ many groups there are, the share of the tested rows in the largest one, and how 
 
 - **Rows in different groups can share a row of another table.** Two flights that land at different airports may have had the same plane. The ranges can
   then be somewhat too narrow, and the report says so.
-- **Empty cells aren't scored.** While learning, they are the state *missing*.
+- **Empty cells aren't scored.** While learning, they are the state *missing*. An empty cell in another column counts as known to be empty, as in [`ask`](ask.md). If a cell is empty because
+  of the value you ask for, such as a delay reason that is only filled in for late flights, the score is better than it would be before that is known.
 - **The list of a category's values comes from all your rows,** and nothing else does. A value that only hidden rows have would otherwise have
   probability zero. The overall frequencies use the same list.
 - **The halves take longer than the rest.** They are 20 more learnings, each from about half of the rows or fewer, and 20 more for each shared table. The [estimate](estimate.md) counts those
@@ -152,22 +165,26 @@ many groups there are, the share of the tested rows in the largest one, and how 
 ```json
 {"format": "mebn-learning/own-data-report/1", "seed": 0, "max_parents": 2,
  "check": {"rows_left_out": 0, "links_not_used": []},
- "score": "from-parents", "level": 99.2857,
- "columns": [{"column": "Object.ObjectType", "unit": "group", "label": "better", "rows": 400, "groups": 60,
+ "score": "given-all-known", "level": 99.2857,
+ "columns": [{"column": "Object.ObjectType", "unit": "group", "label": "better", "label_from_parents": "better", "rows": 400, "groups": 60,
               "group_of": ["Region"], "path": ["Object.Location"], "other_paths": 0, "largest_group": 0.0325, "passed_over": [],
               "learned_from": [322, 317, 320, 313, 328],
+              "picks": [{"value": "NonVehicle", "rows": 40, "found": 24, "at_random": 3.9}, …],
+              "given_all": {"mean": 0.566099, "low": 0.388263, "high": 0.717407},
               "parents": {"mean": 0.332076, "low": 0.241233, "high": 0.421676},
               "over_one_row": {"mean": 0.002714, "low": -0.006516, "high": 0.012367}}],
  "arcs": [{"parent": "Region.TerrainType", "links": ["Report.ReportedRegion"], "child": "Report.GISReport", "tested": true, "within": null,
            "own_gain": {"mean": 0.624499, "low": 0.485237, "high": 0.753098}, "helps": true,
            "found": 20, "halves": [{"unit": "group", "of": ["Region"], "found": 20, "kept": 0.5018}]}],
- "halves": 20, "same_information": [], "only_together": [],
+ "halves": 20, "same_information": [], "only_together": [], "reversed_order": {"joined": 3, "of": 6},
  "dates": null, "random_days": null,
- "says": {"headline": "It predicts 5 of your 7 columns better …", "notes": ["…"]}}
+ "says": {"headline": "It predicts 6 of your 7 columns better than their overall frequencies.", "notes": ["…"]}}
 ```
 
 `label` is `better`, `worse`, `not-clear`, `no-better` or `untested`. `low` and `high` are `null` below 10 groups. `level` is the range's, in
-percent. `score` says what the gain is measured on. `parents` and `over_one_row` are missing when no row was tested.
+percent. `score` says which gain `label` is about: `given_all`, given everything else that is known. `parents` is the gain from the parents only, with `label_from_parents`, and `over_one_row` compares that
+with the one-row method. The three gains are missing when no row was tested. `picks` has, for each value, the top 10% of the rows, how many of those have it (`found`, or `null` for a group of numbers that the rounds don't have), and how many a random 10% would have.
+`reversed_order` says how many `of` the arcs still join the same two columns with the order reversed.
 `passed_over` lists the lookup tables that didn't make the groups, such as `{"table": "Country", "rows": 3, "groups": null}`, and an arc from one of them or through one has it as `within`: the one with the fewest rows, if there are several.
 `rows` counts the rows that the column's known values lead to, so it is 3 also when the table lists 200 countries.
 `groups` is `null`, or for a table that points at itself, how many separate groups those rows make.
