@@ -5,7 +5,7 @@
 #
 # Needs the built server (target/unbbayes-mcp.jar and target/lib) and Node.js for the MCPB tool,
 # @anthropic-ai/mcpb, which validates the manifest and writes the zip. The extension holds:
-#   manifest.json, icon.png, server/unbbayes-mcp(.cmd), server/unbbayes-mcp.jar, server/lib/*.jar, server/examples/*.net (the example networks and the gallery's five), GALLERY-README.md
+#   manifest.json, icon.png, server/unbbayes-mcp(.cmd), server/unbbayes-mcp.jar, server/lib/*.jar (with unbbayes.learning.jar), server/examples/*.net (the example networks and the gallery's five), GALLERY-README.md
 set -eu
 
 MCPB_VERSION=2.1.2
@@ -27,6 +27,8 @@ cp "$HERE/server/unbbayes-mcp" "$HERE/server/unbbayes-mcp.cmd" "$STAGE/server/"
 chmod 755 "$STAGE/server/unbbayes-mcp"
 cp "$TARGET/unbbayes-mcp.jar" "$STAGE/server/"
 cp -R "$TARGET/lib" "$STAGE/server/lib"
+# the published UnBBayes Learning plug-in, for load_data, learn_network and fit_cpts (#1008)
+echo "build.sh: UnBBayes Learning $("$MCP/../tools/release/mcp/add-learning.sh" "$STAGE/server/lib")"
 # a few small example networks, read-only, always available to open (--examples in the manifest)
 mkdir -p "$STAGE/server/examples"
 for n in asia alarm car_buyer oil-wildcatter ChestClinic; do cp "$MCP/../examples/bn/net/$n.net" "$STAGE/server/examples/"; done
