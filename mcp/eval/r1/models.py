@@ -200,6 +200,11 @@ class OllamaModel:
 
 # ---------------------------------------------------------------- the two vendors
 
+def system_text(messages):
+    """The system prompt, which both vendors take outside the list of messages. Only T5 has one: the server's instructions."""
+    return "\n\n".join(m["content"] for m in messages if m["role"] == "system")
+
+
 class VendorModel:
     """What the paid adapters share: the approval, the key from the environment, and the retries."""
     provider = key_variable = default_url = path = None
@@ -276,9 +281,11 @@ class AnthropicModel(VendorModel):
                     turns[-1]["content"].append(block)          # all results of one reply go in one user turn
                 else:
                     turns.append({"role": "user", "content": [block]})
-            else:
+            elif m["role"] != "system":
                 turns.append({"role": "user", "content": m["content"]})
         body = {"model": self.name, "max_tokens": self.max_output, "messages": turns}
+        if system_text(messages):
+            body["system"] = system_text(messages)
         if tools:
             body["tools"] = [{"name": t["function"]["name"], "description": t["function"]["description"],
                               "input_schema": t["function"]["parameters"]} for t in tools]
@@ -317,10 +324,12 @@ class OpenAIModel(VendorModel):
                     items.append({"role": "assistant", "content": m["content"]})
             elif m["role"] == "tool":
                 items.append({"type": "function_call_output", "call_id": m["tool_call_id"], "output": m["content"]})
-            else:
+            elif m["role"] != "system":
                 items.append({"role": "user", "content": m["content"]})
         body = {"model": self.name, "input": items, "store": False, "include": ["reasoning.encrypted_content"],
                 "max_output_tokens": self.max_output}
+        if system_text(messages):
+            body["instructions"] = system_text(messages)
         if tools:
             # strict would need every parameter to be required, which the server's schemas are not
             body["tools"] = [{"type": "function", "name": t["function"]["name"], "strict": False,

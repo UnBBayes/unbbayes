@@ -463,6 +463,80 @@ public class ColumnsPageTest extends OwnTablesCase {
 		assertEquals("This computer has 16 GB. Other programs may become slow, or learning may stop.", text("line1"));
 	}
 
+	/** The program answered, but not with a time. */
+	@Test
+	public void withoutATimeNobodyHasAgreed() throws Exception {
+		columns("columns", "tables-large");
+		click("main");
+		ended();
+		assertFalse(command(), command().contains("--go-ahead"));
+	}
+
+	/** Asked with 3 parents that need too much memory, the program times nothing, for 2 parents either (#3784). */
+	private void askedWithThree(String mode) throws Exception {
+		columns("columns", mode);
+		click("learningSettings");
+		click("parents3");
+		click("main");
+		tick("Maker"); // so the program is asked with 3
+		assertEquals("4 columns to learn, from 2 tables. Time not known.", text("status"));
+	}
+
+	@Test
+	public void useTwoParentsWorksOutTheirTimeFirst() throws Exception {
+		askedWithThree("tables-larger");
+		click("main");
+		assertEquals("This needs about 12 GB of memory", text("cardTitle"));
+		on(() -> {
+			((AbstractButton) Ui.named(w, "useTwo")).doClick(0);
+			assertEquals("Working out the time\u2026", ((JLabel) Ui.named(w, "status")).getText());
+			assertEquals("it waits", StepState.AVAILABLE, w.getModel().getRun());
+			return null;
+		});
+		ended();
+		assertTrue("the time was known: " + command(), command().contains("--max-parents 2") && command().contains("--go-ahead"));
+	}
+
+	@Test
+	public void useTwoParentsAsksWhenTheyTakeLongToo() throws Exception {
+		askedWithThree("tables-larger-long");
+		click("main");
+		click("useTwo");
+		until(() -> Ui.named(w, "cardTitle") != null);
+		assertEquals("This will take at least 25 minutes", text("cardTitle"));
+		assertEquals("nothing has started", StepState.AVAILABLE, model().getRun());
+	}
+
+	@Test
+	public void twoParentsInTheSettingsWorkOutTheirTime() throws Exception {
+		askedWithThree("tables-larger-long");
+		click("learningSettings");
+		click("parents2");
+		click("main");
+		assertEquals("4 columns to learn, from 2 tables. Takes at least 25 minutes.", text("status"));
+		click("main");
+		assertEquals("This will take at least 25 minutes", text("cardTitle"));
+		assertEquals("nothing has started", StepState.AVAILABLE, model().getRun());
+	}
+
+	/** The answer for 3 parents comes after the change to 2. */
+	@Test
+	public void twoParentsWhileTheTimeOfThreeIsWorkedOut() throws Exception {
+		columns("columns", "tables-larger-long");
+		on(() -> {
+			for (String parents : new String[] { "parents3", "parents2" }) {
+				((AbstractButton) Ui.named(w, "learningSettings")).doClick(0);
+				((AbstractButton) Ui.named(w, parents)).doClick(0);
+				((JComboBox<?>) Ui.named(w, "period")).setSelectedItem("weeks"); // other than before, so the program is asked with 3
+				((AbstractButton) Ui.named(w, "main")).doClick(0);
+				assertEquals("5 columns to learn, from 2 tables. Working out the time\u2026", ((JLabel) Ui.named(w, "status")).getText());
+			}
+			return null;
+		});
+		read();
+		assertEquals("5 columns to learn, from 2 tables. Takes at least 25 minutes.", text("status"));
+	}
+
 	@Test
 	public void learnCanBePressedBeforeTheTimeIsKnown() throws Exception {
 		open("columns", "tables-slow");

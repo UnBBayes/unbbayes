@@ -373,7 +373,7 @@ public class OptionsWindowTest {
 		return titles;
 	}
 
-	/** Every check box and field of the classic dialog, whatever it says, is here too: they are the classic panel's own. */
+	/** Every check box and field of the classic dialog but one, whatever it says, is here too: they are the classic panel's own. */
 	@Test
 	public void everyOptionOfTheClassicDialogIsHere() throws Exception {
 		open(Locale.ENGLISH);
@@ -388,7 +388,7 @@ public class OptionsWindowTest {
 				boxes -= one instanceof JCheckBox ? 1 : 0;
 				fields -= one instanceof JTextField ? 1 : 0;
 			}
-			assertEquals(0, boxes);
+			assertEquals("all but the one for the script editor with colours: the table under the canvas always has them", 1, boxes);
 			assertEquals(0, fields);
 			assertEquals(old.getTabPane().getTabCount(), options.getTabs().getTabCount());
 			assertEquals(old.getSSBNToOptionMap().size(), names(1).size());
@@ -406,7 +406,6 @@ public class OptionsWindowTest {
 			((JTextField) find("samples")).setText("250");
 			click(ID + ".base");
 			click("optionSoftEvidence");
-			click("optionTableEditor");
 			click("optionAliases");
 			assertTrue("nothing changes before OK", used().getSSBNGenerator().getClass() == LaskeySSBNGenerator.class);
 			click("ok");
@@ -414,17 +413,11 @@ public class OptionsWindowTest {
 			assertEquals(Base.class, used().getKnowledgeBaseInUse().getClass());
 			assertTrue(classic().isToIncludeSoftEvidences());
 			assertTrue(used().isPolymorphismEnabled());
-			assertNotSame(MEBNController.DEFAULT_CPT_FRAME_FACTORY, classic().getLPDFrameFactory());
 		});
 		on(() -> {
-			Object factory = classic().getLPDFrameFactory();
 			assertSame(options, editor.getClassicViews().options(new Words(Locale.ENGLISH), editor.getPlugins()));
-			assertTrue(isOn(ID + ".sampler") && isOn(ID + ".base") && isOn("optionTableEditor"));
+			assertTrue(isOn(ID + ".sampler") && isOn(ID + ".base"));
 			click("ok");
-			assertSame("a plug-in's own table editor would stay too", factory, classic().getLPDFrameFactory());
-			click("optionTableEditor");
-			click("ok");
-			assertSame(MEBNController.DEFAULT_CPT_FRAME_FACTORY, classic().getLPDFrameFactory());
 		});
 	}
 

@@ -494,7 +494,7 @@ public final class Lpd2Compiler {
 				sum += value;
 			}
 			boolean rest = hasRest && !left.isEmpty();
-			if (row.normalized && sum == 0) {
+			if (row.normalized && sum == 0 && !rest) {
 				throw wrong(row, "NothingToNormalize");
 			}
 			if (!row.normalized && sum > 1 + Lpd2Checker.TOLERANCE) {

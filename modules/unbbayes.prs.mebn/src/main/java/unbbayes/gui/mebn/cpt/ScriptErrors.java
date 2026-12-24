@@ -21,8 +21,11 @@ import unbbayes.prs.mebn.compiler.lpd.LpdChecker;
 import unbbayes.prs.mebn.compiler.lpd.LpdDiagnostic;
 import unbbayes.util.ResourceController;
 
-/** Shows every error of an LPD script at once, or the warnings of one that compiles, for both script editors (#2602). */
-final class ScriptErrors {
+/**
+ * Finds every error of an LPD script at once, or the warnings of one that compiles, for all script editors (#2602, #2883), and shows them in the
+ * classic ones.
+ */
+public final class ScriptErrors {
 
 	/** the largest size of the list, in characters; it has room for four lines for each message */
 	private static final int ROWS = 12;
@@ -38,7 +41,7 @@ final class ScriptErrors {
 	 * @return the errors that the parser and the checker find; empty when the compiler refused the script for another reason, such as
 	 *         probabilities that do not add up to 1
 	 */
-	static List<LpdDiagnostic> find(ICompiler compiler, ResidentNode node, String script) {
+	public static List<LpdDiagnostic> find(ICompiler compiler, ResidentNode node, String script) {
 		if (compiler == null || compiler.getClass() != Compiler.class) {
 			return Collections.emptyList();
 		}
@@ -56,7 +59,7 @@ final class ScriptErrors {
 	 * @param compiler the node's compiler, which accepted the script; the list is empty for another plug-in's compiler
 	 * @return what is probably a mistake although the script compiles, such as a misspelt state; empty when the check itself fails
 	 */
-	static List<LpdDiagnostic> warnings(ICompiler compiler, ResidentNode node, String script) {
+	public static List<LpdDiagnostic> warnings(ICompiler compiler, ResidentNode node, String script) {
 		if (compiler == null || compiler.getClass() != Compiler.class) {
 			return Collections.emptyList();
 		}

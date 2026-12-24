@@ -137,4 +137,98 @@ public class HeadlessMebnCliTest {
 			pool.shutdownNow();
 		}
 	}
+
+	/** --to-lpd2 (#3164): the copy has the scripts in LPD 2 and gives the same answer, and the model's own file is untouched. */
+	@Test
+	public void translatesTheScripts() throws Exception {
+		File folder = Files.createTempDirectory("to-lpd2").toFile();
+		File copy = new File(folder, "vehicles.ubf");
+		File model = new File(VEHICLES + "VehicleIdentification.ubf");
+		byte[] before = Files.readAllBytes(model.toPath());
+		String[] call = { "--model", model.getPath(), "--kb", VEHICLES + "VehicleIdentification.plm", "--input", input(VEHICLE_CALL).getPath() };
+		String[] translating = Arrays.copyOf(call, call.length + 2);
+		translating[call.length] = "--to-lpd2";
+		translating[call.length + 1] = copy.getPath();
+		try {
+			String[] r = inProcess(translating);
+			assertEquals(r[1], "0", r[0]);
+			org.json.JSONArray scripts = new org.json.JSONObject(r[1]).getJSONArray("scripts");
+			int compared = 0;
+			for (int i = 0; i < scripts.length(); i++) {
+				org.json.JSONObject script = scripts.getJSONObject(i);
+				assertTrue(script.toString(), script.getBoolean("translated"));
+				compared += script.getInt("tablesCompared") > 0 ? 1 : 0;
+				assertEquals(script.getString("script"),
+						HeadlessMebn.load(copy).getMebn().getDomainResidentNode(script.getString("node")).getTableFunction());
+			}
+			assertTrue("compared: " + compared, compared > 3);
+			org.junit.Assert.assertArrayEquals(before, Files.readAllBytes(model.toPath()));
+			String[] old = inProcess(call);
+			call[1] = copy.getPath();
+			org.json.JSONArray expected = new org.json.JSONObject(old[1]).getJSONArray("answers");
+			org.json.JSONArray answers = new org.json.JSONObject(inProcess(call)[1]).getJSONArray("answers");
+			assertEquals(expected.length(), answers.length());
+			for (int i = 0; i < expected.length(); i++) {
+				org.json.JSONArray want = expected.getJSONObject(i).getJSONArray("marginals");
+				for (int k = 0; k < want.length(); k++) {
+					assertEquals(want.getDouble(k), answers.getJSONObject(i).getJSONArray("marginals").getDouble(k), 1e-6);
+				}
+			}
+			assertEquals("it doesn't write over a file", "1", inProcess(translating)[0]);
+		} finally {
+			for (File file : folder.listFiles()) {
+				file.delete();
+			}
+			folder.delete();
+		}
+	}
+
+	/** Saving adds the extension and writes an .owl beside the .ubf: none of the files may be there before (#3164). */
+	@Test
+	public void theTranslationWritesOverNoFile() throws Exception {
+		File folder = Files.createTempDirectory("to-lpd2").toFile();
+		File model = new File(folder, "Vehicles.ubf"), ontology = new File(folder, "Vehicles.owl"), other = new File(folder, "other.owl");
+		Files.copy(new File(VEHICLES + "VehicleIdentification.ubf").toPath(), model.toPath());
+		Files.copy(new File(VEHICLES + "VehicleIdentification.owl").toPath(), ontology.toPath());
+		Files.write(other.toPath(), new byte[] { 1, 2, 3 });
+		File[] files = { model, ontology, other };
+		List<byte[]> before = new ArrayList<byte[]>();
+		for (File file : files) {
+			before.add(Files.readAllBytes(file.toPath()));
+		}
+		try {
+			for (String name : new String[] { "Vehicles", "Vehicles.ubf", "other", "other.ubf" }) {
+				assertEquals(name, "1", inProcess("--model", model.getPath(), "--kb", VEHICLES + "VehicleIdentification.plm", "--input",
+						input(VEHICLE_CALL).getPath(), "--to-lpd2", new File(folder, name).getPath())[0]);
+				for (int i = 0; i < files.length; i++) {
+					org.junit.Assert.assertArrayEquals(name + ": " + files[i], before.get(i), Files.readAllBytes(files[i].toPath()));
+				}
+				assertEquals(name, files.length, folder.listFiles().length);
+			}
+		} finally {
+			for (File file : folder.listFiles()) {
+				file.delete();
+			}
+			folder.delete();
+		}
+	}
+
+	/** A script can name an entity that only the knowledge base file (ST1) or only the call (ST77) has (#3164). */
+	@Test
+	public void translatesNamesOfTheCallsEntities() throws Exception {
+		File kb = new File(STAR_TREK + "KnowledgeBase_Situation1.plm");
+		for (String ship : new String[] { "ST1", "ST77" }) {
+			HeadlessMebn.Model model = HeadlessMebn.load(new File(STAR_TREK + "StarTrek.ubf"), kb);
+			model.getMebn().getDomainResidentNode("ZoneMD").setTableFunction("if any st have ( st = " + ship + " & CloakMode = true ) "
+					+ "[ Low = .5, Medium = .4, High = .1 ] else [ Low = .1, Medium = .4, High = .5 ]");
+			for (unbbayes.prs.mebn.compiler.lpd.LpdTranslation.Item item : unbbayes.prs.mebn.compiler.lpd.LpdTranslation.translate(model,
+					java.util.Collections.singletonMap("Starship", Arrays.asList("ST77")), null,
+					Arrays.asList(new HeadlessMebn.Question("ZoneMD", "Z0", "T1")), null)) {
+				if (item.getNode().getName().equals("ZoneMD")) {
+					assertEquals(ship, null, item.getReason());
+					assertTrue(item.getScript(), item.getScript().contains("st = " + ship) && item.getTables() > 0);
+				}
+			}
+		}
+	}
 }
