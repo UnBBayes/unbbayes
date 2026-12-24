@@ -103,7 +103,7 @@ proposed links yet. The report says that they can only be proposed once it has o
 | `tables[].key`, `key_by` | The key, and where it is from: `stated`, `proposed` or `user` |
 | `tables[].rows`, `different_keys` | The key tells all rows apart when the two are equal |
 | `tables[].columns` | For each column, how many `different` values it has and an `example` |
-| `tables[].first` | The first 5 rows, with a cell for each column: `null` when it is empty, and cut after 60 characters |
+| `tables[].first` | The first 5 rows, with a cell for each column: `null` when it is empty, and cut after 60 characters. These are whole rows, also with the columns that you leave out or that aren't learned. Only `check-data` writes them: the copy that `learn-data` keeps in its run folder doesn't have them |
 | `tables[].tried` | Only when a key was stated or chosen and doesn't tell all rows apart: that `key`, and how many `different_keys` it has |
 | `problems[].closest` | When no key fits: the columns that come closest (`key`), in how many rows they are the same (`repeats`) or empty (`empty`), and one `example` |
 | `problems[].links_later` | True when links from or to this table can only be proposed once it has a key |

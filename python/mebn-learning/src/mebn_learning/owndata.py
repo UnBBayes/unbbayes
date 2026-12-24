@@ -1437,8 +1437,11 @@ def check_place(source: str | Path, run: str | Path) -> None:
         raise NotOurFolder(f"{folder.name}: your data is inside this run folder; choose another run folder")
 
 
-def write_check(done: Check, folder: Path) -> None:
-    """The files of a check. An earlier check's files in ``folder`` are replaced."""
+def write_check(done: Check, folder: Path, first_rows: bool = False) -> None:
+    """The files of a check. An earlier check's files in ``folder`` are replaced.
+
+    ``first_rows`` keeps the first rows of each table in ``check.json``. They have every column, also one that the user
+    left out, so they never go into a folder that is made to be shared, as ``learn-data``'s is."""
     folder.mkdir(parents=True, exist_ok=True)
     _clear(folder)
     text = render_check(done.report)
@@ -1473,7 +1476,10 @@ def write_check(done: Check, folder: Path) -> None:
     if done.choices.order:
         choices["order"] = done.choices.order
     (folder / CHOICES_FILE).write_text(json.dumps(choices, indent=2) + "\n", encoding="utf-8")
-    (folder / CHECK_FILE).write_text(json.dumps(done.report, indent=2) + "\n", encoding="utf-8")
+    report = done.report
+    if not first_rows:
+        report = report | {"tables": [{k: v for k, v in t.items() if k != "first"} for t in report["tables"]]}
+    (folder / CHECK_FILE).write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
 
 
 def check_to_folder(
@@ -1488,5 +1494,5 @@ def check_to_folder(
     if folder.exists() and (not folder.is_dir() or (any(folder.iterdir()) and not (folder / CHECK_FILE).is_file())):
         raise NotOurFolder(f"{folder.name}: this isn't an empty folder or an earlier check")
     done = check_data(source, read_choices(choices) if choices else None, reading)
-    write_check(done, folder)
+    write_check(done, folder, first_rows=True)
     return done
