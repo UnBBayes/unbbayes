@@ -53,6 +53,12 @@ final class DataWords {
 		return s.toString();
 	}
 
+	/** @return which table the program reads now */
+	String reading(TablesCheck tables) {
+		JSONObject at = tables.getProgress();
+		return at == null ? get("readingTables") : format("readingTable", at.optString("table"), at.optInt("number"), at.optInt("of"));
+	}
+
 	/** @return for example <i>6 tables, 2,462 rows</i> */
 	String size(TablesCheck.Reading reading) {
 		int rows = 0;

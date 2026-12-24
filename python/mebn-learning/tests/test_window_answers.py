@@ -79,8 +79,21 @@ FLIGHTS = _rows(
 )
 PLANES = _rows("id,Maker,Size", 12, lambda i: (f"p{i}", "ab"[i % 2], "" if i == 3 else "large" if i % 3 else "small"))
 
+
+# An alarm finds its reading by machine and day, so neither is learned (#3313)
+ALARMS = _rows("id,Machine,Day,Kind", 24, lambda i: (f"a{i}", f"m{i % 6}", f"d{i % 3}", "ab"[i % 2]))
+TO_READING = {"columns": ["Machine", "Day"], "references": "Reading"}
+TO_MACHINE = {"columns": ["Machine"], "references": "Machine"}
+READING_TO_MACHINE = {"table": "Reading", **TO_MACHINE}
+ALARM_KEYS = {"keys": {"Reading": ["Machine", "Day"]}}
+
+
+def _alarm(*links: dict, key: tuple = ("id",)) -> list[dict]:
+    return [pick("no-key", "Alarm", [], "choose-key", key=list(key), links=list(links))]
+
+
 # Each case: the tables, their links (None: no database.json, so no keys are stated either), and the choices asked for, for each answer: a list for the problems, or
-# a dict with the ``columns`` too
+# a dict with the ``columns`` too. A fourth part is more of database.json
 CASES: dict[str, tuple] = {
     "plain": (PLAIN, [("Sale", "Shop", "Shop")], [[]]),
     "gaps": (
@@ -168,6 +181,41 @@ CASES: dict[str, tuple] = {
             ]
         ],
     ),
+    "alarms": (
+        {"Machine": MACHINES, "Reading": READINGS, "Alarm": ALARMS},
+        [],
+        [[], _alarm(), _alarm(TO_READING), _alarm(TO_READING, key=("id", "Kind")), _alarm(TO_READING, TO_MACHINE)],
+        {**ALARM_KEYS, "foreign_keys": [READING_TO_MACHINE, {"table": "Alarm", **TO_READING}]},
+    ),
+    # The same tables after the user added a copy of the day to the alarms
+    "alarms-copy": (
+        {
+            "Machine": MACHINES,
+            "Reading": READINGS,
+            "Alarm": [f"{line},{line.split(',')[2] if i else 'Weekday'}" for i, line in enumerate(ALARMS)],
+        },
+        [],
+        [[], _alarm(), _alarm(TO_READING), _alarm(TO_READING, key=("id", "Kind")), _alarm(TO_READING, TO_MACHINE)],
+        {**ALARM_KEYS, "foreign_keys": [READING_TO_MACHINE, {"table": "Alarm", **TO_READING}]},
+    ),
+    # With a machine that has a cell too many
+    "alarms-broken": (
+        {"Machine": [*MACHINES[:3], "m2,new,extra", *MACHINES[4:]], "Reading": READINGS, "Alarm": ALARMS},
+        [],
+        [[]],
+        {**ALARM_KEYS, "foreign_keys": [READING_TO_MACHINE, {"table": "Alarm", **TO_READING}]},
+    ),
+    # And after the day and the kind were taken out of them
+    "alarms-less": (
+        {
+            "Machine": MACHINES,
+            "Reading": READINGS,
+            "Alarm": _rows("id,Machine,Level", 24, lambda i: (f"a{i}", f"m{i % 6}", "xy"[i % 2])),
+        },
+        [],
+        [[], _alarm()],
+        {**ALARM_KEYS, "foreign_keys": [READING_TO_MACHINE]},
+    ),
     "columns": (
         {"Plane": PLANES, "Flight": FLIGHTS},
         [("Flight", "Plane", "Plane")],
@@ -206,10 +254,10 @@ CASES: dict[str, tuple] = {
 
 def _answers(tmp_path: Path) -> dict:
     said = {}
-    for name, (tables, links, asked) in CASES.items():
+    for name, (tables, links, asked, *more) in CASES.items():
         at = tmp_path / name
         at.mkdir()
-        src = folder(at, tables, links=links or [])
+        src = folder(at, tables, links=links or [], **(more[0] if more else {}))
         if links is None:
             (src / "database.json").unlink()
         said[name] = {"files": sorted(p.name for p in src.iterdir()), "answers": []}
@@ -259,6 +307,9 @@ def test_the_cases_have_what_the_windows_tests_need(tmp_path):
         [True],
         [True, False],
     ]
+    learned = [{c["column"] for c in check(name)["columns"] if c["learn"]} for name in ("alarms", "alarms-copy")]
+    assert "Day" not in learned[0] | learned[1] and learned[1] - learned[0] == {"Weekday"}
+    assert check("alarms-copy")["links"][1]["used"], "the copy is learned, and the link still works"
     assert check("broken")["files_not_read"][0]["line"] == 4
     columns = {c["column"]: c for c in check("columns")["columns"]}
     assert columns["From"]["other"]["different"] == 4 and len(columns["From"]["states"]) == 6
