@@ -24,6 +24,7 @@ import org.json.JSONObject;
 import unbbayes.prs.INode;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.Clique;
+import unbbayes.prs.bn.ImpossibleEvidenceException;
 import unbbayes.prs.bn.JunctionTreeAlgorithm;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.ProbabilisticNode;
@@ -1362,6 +1363,7 @@ public class NetworkSession {
 			}
 			try {
 				algorithm.propagate();
+				JunctionTreeAlgorithm.checkEvidence(algorithm);
 			} catch (RuntimeException e) {
 				throw impossible(e);
 			}
@@ -1448,6 +1450,7 @@ public class NetworkSession {
 			}
 			try {
 				algorithm.propagate();
+				JunctionTreeAlgorithm.checkEvidence(algorithm);
 			} catch (RuntimeException e) {
 				throw impossible(e);
 			}
@@ -1557,8 +1560,14 @@ public class NetworkSession {
 				network.getJunctionTree().getLogN() / Math.log(10));
 	}
 
-	/** The error for evidence with probability 0. */
+	/** The error for evidence with probability 0, or too improbable to compute with (#2923). */
 	static ActionException impossible(Throwable cause) {
+		if (cause instanceof ImpossibleEvidenceException && ((ImpossibleEvidenceException) cause).isTooImprobable()) {
+			return new ActionException(ActionException.IMPOSSIBLE_EVIDENCE,
+					"the evidence is too improbable to compute an answer",
+					"It may be possible, but its probability is too small for the engine. Remove some findings with clear_evidence.",
+					cause);
+		}
 		return new ActionException(ActionException.IMPOSSIBLE_EVIDENCE,
 				"the evidence has probability 0 in this network",
 				"The findings contradict each other or a zero in a table. Remove one with clear_evidence.", cause);
