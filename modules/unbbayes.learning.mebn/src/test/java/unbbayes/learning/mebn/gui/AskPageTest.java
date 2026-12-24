@@ -278,7 +278,7 @@ public class AskPageTest {
 				+ "- 64.4554 to 74.4433: 74.6%\n" //
 				+ "- over 74.4433: 25.4%\n" //
 				+ "- up to 64.4554: under 0.1%\n" //
-				+ "With the 3 values ticked on the left. One of them can't change it. The model learned 3 groups, so it can't say which number.\n" //
+				+ "With the 3 values below. One of them can't change the answer. The model learned 3 groups, so it can't say which number.\n" //
 				+ "\n" //
 				+ "What is known\n" //
 				+ "- Stopped (rqx7): yes\n" //
@@ -299,6 +299,7 @@ public class AskPageTest {
 				+ "\n" //
 				+ "Calculated exactly from the learned model.\n" //
 				+ "MEBN Learning, my tables\n", say.copy("my tables"));
+		assertEquals("on the page, the same is said of what is seen there", "With the 3 values ticked on the left. One of them, in grey, can't change the answer.", say.answerLines().get(0).replaceAll(" The model.*", ""));
 		assertEquals("64.4554 to 74.4433: 74.6%", say.headline());
 		assertEquals("Temp of rqx7 is 72.87328 in your tables. It isn't used, or the answer would be given away.", say.inTables());
 		assertTrue("the most likely one leads", say.lines().get(0).first && !say.lines().get(1).first && say.before().get(1).first);
@@ -576,6 +577,7 @@ public class AskPageTest {
 		AskWords say = words(m, Locale.US);
 		assertNull("it would be the same answer twice", say.before());
 		assertTrue(say.answerLines().get(0).startsWith("With no value ticked on the left."));
+		assertTrue(say.copy("x"), say.copy("x").contains("\nWith no value known. The model") && !say.copy("x").contains("What is known"));
 		m.reset();
 		assertEquals(0, program.last().changes.length());
 	}
@@ -707,6 +709,18 @@ public class AskPageTest {
 
 	// ---- the window
 
+	/** What a screen reader hears of a cell besides its text. */
+	private static String described(JTable table, int row, int column) {
+		return table.prepareRenderer(table.getCellRenderer(row, column), row, column).getAccessibleContext().getAccessibleDescription();
+	}
+
+	/** What the table does when the keyboard comes to it; without a screen no component gets the real focus. */
+	private static void focus(JTable table) {
+		for (java.awt.event.FocusListener l : table.getFocusListeners()) {
+			l.focusGained(new java.awt.event.FocusEvent(table, java.awt.event.FocusEvent.FOCUS_GAINED));
+		}
+	}
+
 	@Test
 	public void theWholeWayInTheWindow() throws Exception {
 		final LearningWindow w = open();
@@ -715,7 +729,7 @@ public class AskPageTest {
 				assertEquals(" ", status(w));
 				assertFalse(button(w, "main").isEnabled());
 				((JComboBox<?>) Ui.named(w, "askColumn")).setSelectedIndex(1);
-				assertEquals("of this Reading:", ((JLabel) Ui.named(w, "askOfThis")).getText());
+				assertEquals("of this row of Reading:", ((JLabel) Ui.named(w, "askOfThis")).getText());
 				type(w, "rqx7");
 				JList<?> found = (JList<?>) Ui.named(w, "askMatches");
 				assertEquals("rqx7", found.getModel().getElementAt(0));
@@ -735,6 +749,25 @@ public class AskPageTest {
 				assertEquals("Drill", known.getValueAt(1, 1));
 				assertEquals(true, known.getValueAt(1, 2));
 				assertFalse(button(w, "resetKnown").isVisible());
+				assertEquals("a grey row says so to a screen reader", "It can't change this answer.", described(known, 2, 0));
+				assertEquals("It can't change this answer.", described(known, 2, 1));
+				assertEquals("It can't change this answer.", described(known, 2, 2));
+				assertNull(described(known, 0, 0));
+				assertNull(described(known, 0, 2));
+
+				assertEquals(-1, known.getSelectedRow());
+				focus(known);
+				assertEquals("the row that Space and Enter are about", 0, known.getSelectedRow());
+				press(known, "SPACE");
+				program.says(json("known"));
+				assertEquals(false, known.getValueAt(0, 2));
+				known.setRowSelectionInterval(1, 1);
+				focus(known);
+				assertEquals("a row that is selected stays so", 1, known.getSelectedRow());
+				known.setRowSelectionInterval(0, 0);
+				press(known, "SPACE");
+				program.says(json("known"));
+				assertEquals(true, known.getValueAt(0, 2));
 
 				button(w, "main").doClick(0);
 				program.says(json("answer"));

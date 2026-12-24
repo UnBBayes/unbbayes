@@ -320,13 +320,18 @@ final class AskWords extends PageWords {
 
 	/** @return the line under the answer: what it was given, and what a state stands for */
 	List<String> answerLines() {
+		return answerLines("");
+	}
+
+	/** @param copy <code>"copy."</code> for a text that is read without the page, where nothing is on the left or in grey */
+	private List<String> answerLines(String copy) {
 		int used = used(), idle = 0;
 		for (Value v : model.getKnown().known) {
 			idle += model.isUsed(v) && !v.used ? 1 : 0;
 		}
-		String with = used == 0 ? say("with.none") : count("with", used);
+		String with = used == 0 ? say(copy + "with.none") : count(copy + "with", used);
 		if (idle > 0) {
-			with += " " + (idle == used ? say(one("idle.all", used)) : count("idle", idle));
+			with += " " + (idle == used ? say(one(copy + "idle.all", used)) : count(copy + "idle", idle));
 		}
 		States s = states(model.getColumn());
 		if (s.isNumbers()) {
@@ -474,9 +479,11 @@ final class AskWords extends PageWords {
 		}
 		all.add(asked());
 		add(all, lines());
-		all.addAll(answerLines());
-		all.add("");
-		all.add(say("known"));
+		all.addAll(answerLines("copy."));
+		if (isAnythingUsed()) {
+			all.add("");
+			all.add(say("known"));
+		}
 		for (Value v : model.getKnown().known) {
 			if (model.isUsed(v)) {
 				all.add("- " + say("copy.line", place(v), value(v)));

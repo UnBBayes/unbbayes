@@ -587,6 +587,12 @@ final class AskPage extends JPanel implements AskModel.Listener {
 			setFocusTraversalKeys(KeyboardFocusManager.FORWARD_TRAVERSAL_KEYS, null); // Tab leaves the table
 			setFocusTraversalKeys(KeyboardFocusManager.BACKWARD_TRAVERSAL_KEYS, null);
 			addFocusListener(Ui.repainter(this));
+			addFocusListener(new java.awt.event.FocusAdapter() {
+				@Override
+				public void focusGained(java.awt.event.FocusEvent e) {
+					selectOne();
+				}
+			});
 			key(KeyEvent.VK_SPACE, "tick", new Runnable() {
 				public void run() {
 					if (getSelectedRow() >= 0) {
@@ -646,6 +652,13 @@ final class AskPage extends JPanel implements AskModel.Listener {
 			}
 		}
 
+		/** With the keyboard here, a row is always selected: Space and Enter are about it. */
+		private void selectOne() {
+			if (getSelectedRow() < 0 && getRowCount() > 0) {
+				setRowSelectionInterval(0, 0);
+			}
+		}
+
 		private void edit() {
 			if (getSelectedRow() >= 0 && editCellAt(getSelectedRow(), VALUE)) {
 				getEditorComponent().requestFocusInWindow();
@@ -677,6 +690,8 @@ final class AskPage extends JPanel implements AskModel.Listener {
 			}
 			if (at >= 0 && at < all.size()) {
 				setRowSelectionInterval(at, at);
+			} else if (isFocusOwner()) {
+				selectOne();
 			}
 			fit(0, 24);
 			fit(VALUE, 34);
@@ -742,6 +757,11 @@ final class AskPage extends JPanel implements AskModel.Listener {
 			return "<html>" + PageWords.html(text) + (isIdle(v) ? "<br>" + PageWords.html(say.say("idleTip")) : "") + "</html>";
 		}
 
+		/** The grey in words, also for a screen reader; null for a row that isn't grey for this reason. */
+		private String idleTip(Value v) {
+			return isIdle(v) ? say.say("idleTip") : null;
+		}
+
 		/** Given to the model, but it can't change the answer. */
 		private boolean isIdle(Value v) {
 			return model.isUsed(v) && !v.used;
@@ -750,11 +770,11 @@ final class AskPage extends JPanel implements AskModel.Listener {
 		@Override
 		protected void paintComponent(Graphics g0) {
 			super.paintComponent(g0);
-			if (isFocusOwner() && getRowCount() > 0) {
+			if (isFocusOwner() && getSelectedRow() >= 0) {
 				Graphics2D g = Ui.smooth(g0);
 				g.setColor(Ui.palette().text());
 				g.setStroke(new java.awt.BasicStroke(2f));
-				g.draw(new RoundRectangle2D.Double(1, Math.max(0, getSelectedRow()) * ROW + 1, getWidth() - 2, ROW - 2, 6, 6));
+				g.draw(new RoundRectangle2D.Double(1, getSelectedRow() * ROW + 1, getWidth() - 2, ROW - 2, 6, 6));
 				g.dispose();
 			}
 		}
@@ -773,6 +793,7 @@ final class AskPage extends JPanel implements AskModel.Listener {
 				super.getTableCellRendererComponent(table, text, false, false, row, column);
 				Value v = model.getKnown().known.get(row);
 				value = column == VALUE;
+				getAccessibleContext().setAccessibleDescription(idleTip(v));
 				setFont(Ui.font(value && model.changeOf(v).state != null ? Font.BOLD : Font.PLAIN, Ui.BODY));
 				setForeground(!model.isUsed(v) || !v.used ? Ui.palette().mutedText() : Ui.palette().text());
 				setBackground(Ui.palette().nodeFill());
@@ -811,6 +832,7 @@ final class AskPage extends JPanel implements AskModel.Listener {
 				setBackground(Ui.palette().nodeFill());
 				setBorder(line(row));
 				getAccessibleContext().setAccessibleName(say.say("head.use") + ", " + say.place(AskPage.this.model.getKnown().known.get(row)));
+				getAccessibleContext().setAccessibleDescription(idleTip(AskPage.this.model.getKnown().known.get(row)));
 				return this;
 			}
 		}
