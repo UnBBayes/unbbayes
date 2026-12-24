@@ -29,6 +29,8 @@ Usage::
     tools/release/set_versions.py tools/release/versions.txt --check-frozen --tag plugins-v4.49.0-p1 [--shipped FILE]
         # a product tag: only the modules whose -dist.zip its GitHub release published are frozen
         # (#2289), the core's included when the tag publishes the core's -dist.zip (#2356)
+    tools/release/set_versions.py tools/release/versions.txt --check-frozen --target release/4.51.1
+        # on a release branch or tag, a section may also be the copy the branch got at its cut (#3170)
     tools/release/set_versions.py tools/release/versions.txt --check-frozen-pr [--base HEAD^1] [--target release/4.50]
         # a PR must not edit a section frozen at any final tag since v4.49.0 or on a cut release/* branch (#2444);
         # a section that becomes exactly the cut branch's passes, so main can take it before the tag (#3112)
@@ -708,7 +710,36 @@ def frozen_notes_changes(root, tag, shipped=None, release_of=None, now_ref=None)
     return found
 
 
-def check_frozen(root, tag, exceptions, err=sys.stderr, exceptions_tag=None, shipped=None):
+def merge_base_on_github(root, name, repo):
+    """The merge base of ``main`` and the branch or tag ``name``, asked of GitHub, or None. A shallow checkout has no
+    history to find it in."""
+    done = subprocess.run(["gh", "api", f"repos/{repo}/compare/main...{name}?per_page=1", "--jq", ".merge_base_commit.sha"],
+                          cwd=str(root), capture_output=True, text=True)
+    sha = done.stdout.strip()
+    return sha if done.returncode == 0 and re.fullmatch(r"[0-9a-f]{40}", sha) else None
+
+
+def find_cut(root, target, repo="UnBBayes/unbbayes"):
+    """The commit where the release branch or tag ``target`` left main (their merge base), or None if it can't be
+    found (#3170). The commit is in the repository when this returns it.
+
+    A full clone finds it itself. A shallow one, as in CI, asks GitHub and fetches only that commit."""
+    name = re.sub(r"^refs/(?:heads|tags)/", "", target)
+    if (_git(root, "rev-parse", "--is-shallow-repository") or "").strip() == "true":
+        cut = merge_base_on_github(root, name, repo)
+        if cut and _git(root, "cat-file", "-e", f"{cut}^{{commit}}") is None:
+            _git(root, "fetch", "--quiet", "--no-tags", "--depth=1", "origin", cut)
+    else:
+        # a branch as GitHub has it; a tag has no remote-tracking ref
+        remote = f"refs/remotes/origin/{name}"
+        ref = remote if _git(root, "rev-parse", "--verify", "--quiet", remote) else f"refs/tags/{name}"
+        cut = (_git(root, "merge-base", "refs/remotes/origin/main", ref) or "").strip()
+    # without the commit, every section would look missing at the cut
+    return cut if cut and _git(root, "cat-file", "-e", f"{cut}^{{commit}}") is not None else None
+
+
+def check_frozen(root, tag, exceptions, err=sys.stderr, exceptions_tag=None, shipped=None, target=None,
+                 repo="UnBBayes/unbbayes", out=sys.stdout):
     """Report released sections changed since ``tag`` that ``exceptions`` does not cover, and
     exceptions that no longer match a change (their line should go); return the exit code.
 
@@ -717,6 +748,12 @@ def check_frozen(root, tag, exceptions, err=sys.stderr, exceptions_tag=None, shi
     what that tag released, so nothing differs any more, and main must not turn red on the day
     the next release is tagged. Their lines can then be deleted. ``shipped`` is passed on to
     ``frozen_notes_changes`` (#2289).
+
+    ``target`` is the branch or tag being checked, or the branch a pull request goes into. On a release branch or tag
+    (``is_release``), a section that differs from ``tag`` passes if it is exactly the copy the branch got at its cut
+    (``find_cut``), or is missing in both: the branch changed nothing, and ``tag`` came after the cut (the Uber TL's
+    ruling on #3170; ``plugins-v4.50.0-p3``, cut before v4.51.0 and tagged after it, failed). Each one is a line in
+    ``out``. If the cut can't be found, nothing is let through. Anywhere else, ``target`` changes nothing.
     """
     if exceptions and exceptions_tag != tag:
         print(f"warning: {FROZEN_EXCEPTIONS.name} lists cases found against {exceptions_tag}, not {tag}; "
@@ -725,9 +762,19 @@ def check_frozen(root, tag, exceptions, err=sys.stderr, exceptions_tag=None, shi
     status = 0
     changes = frozen_notes_changes(root, tag, shipped)
     seen = set()
+    cut = None
+    if is_release(target) and any((path, version) not in exceptions for path, version, _ in changes):
+        cut = find_cut(root, target, repo)
+        if cut is None:
+            print(f"warning: can't find where {target} was cut from main, so every section must be as in {tag} (#3170)",
+                  file=err)
     for path, version, problem in changes:
         if (path, version) in exceptions:
             seen.add((path, version))
+            continue
+        if cut and dict(_sections_now(root, path)).get(version) == dict(_sections_now(root, path, cut)).get(version):
+            print(f"note: {path}: the {version} section isn't the one released in {tag}, but it is as {target} got it "
+                  f"at its cut from main ({cut[:9]}), so it passes (#3170)", file=out)
             continue
         status = 1
         print(f"error: {path}: the {version} section, released in {tag}, was {problem}; put new entries "
@@ -1017,7 +1064,9 @@ def main(argv=None):
                         help="with --check-frozen-pr: the release/* branch the PR targets (skipped: its own PRs write its "
                              "notes); on a core release (release/x.y.z) a section newer than the version versions.txt carries may "
                              "be missing (#2856). With --check-shipped-notes: the branch or tag checked; on any release branch "
-                             "or tag, newer published versions than the one versions.txt carries aren't asked for (#3065)")
+                             "or tag, newer published versions than the one versions.txt carries aren't asked for (#3065). "
+                             "With --check-frozen: the branch or tag checked; on a release branch or tag, a section may be "
+                             "the copy it got at its cut from main (#3170)")
     parser.add_argument("--check-shipped-notes", action="store_true",
                         help="only check that every versions.txt version and every version a published release "
                              "shipped in a ZIP has a RELEASE.txt section (#2319); reads the releases with gh")
@@ -1027,7 +1076,7 @@ def main(argv=None):
                         help="with --check-shipped-notes: the oldest core v* tag to count (default %(default)s); "
                              "'all' counts every release")
     parser.add_argument("--repo", default="UnBBayes/unbbayes",
-                        help="with --check-frozen and a non-core tag: the GitHub repository whose release to read")
+                        help="with --check-frozen: the GitHub repository whose release or merge base to read")
     parser.add_argument("--exceptions", default=FROZEN_EXCEPTIONS, type=Path,
                         help="with --check-frozen and --check-frozen-pr: known cases, one 'path version reason' per line "
                              "(--check-frozen-pr lets through only those exact pairs, at the file's tag: #2321)")
@@ -1090,7 +1139,8 @@ def main(argv=None):
         if shipped is not None and exceptions_tag != tag:
             # the file's cases belong to a core tag, which a product tag doesn't make stale: skip them quietly
             exceptions, exceptions_tag = {}, tag
-        return check_frozen(root, tag, exceptions, exceptions_tag=exceptions_tag, shipped=shipped)
+        return check_frozen(root, tag, exceptions, exceptions_tag=exceptions_tag, shipped=shipped,
+                            target=args.target, repo=args.repo)
     if args.check_poms:
         drifted = pom_version_mismatches(root, read_versions(args.versions))
         for pom, artifact, wanted, declared in drifted:
