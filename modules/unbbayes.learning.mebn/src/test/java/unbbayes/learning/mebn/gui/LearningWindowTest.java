@@ -1440,7 +1440,7 @@ public class LearningWindowTest {
 		assertTrue(java.setExecutable(true));
 		onSwing(new Callable<Void>() {
 			public Void call() {
-				assertEquals("3 of 4 steps were reached. Nothing was lost.", text(w, "learnLine"));
+				assertEquals("2 of 4 steps finished. Nothing was lost.", text(w, "learnLine"));
 				assertEquals("UnBBayes couldn't start Java to write the MTheory", text(w, "why"));
 				assertEquals("Not run", text(w, "about.test"));
 				click(w, "openRunFolder");
@@ -1546,6 +1546,7 @@ public class LearningWindowTest {
 			public Void call() {
 				open((JTable) named(w, "recent"));
 				assertEquals("DFLL", phases(w.getModel()));
+				assertEquals("The check stopped", text(w, "learnTitle"));
 				assertEquals("Stopped at Learn the arcs and the tables.", text(w, "status"));
 				click(w, "main");
 				return null;

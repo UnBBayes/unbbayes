@@ -158,15 +158,15 @@ final class LearnPage extends JPanel {
 	/** Shows where the run is now. */
 	void refresh() {
 		StepState state = model.getRun();
-		int reached = 0;
+		int finished = 0;
 		for (PhaseRow row : rows) {
 			row.refresh();
-			reached += model.stateOf(row.phase) == StepState.LOCKED ? 0 : 1;
+			finished += model.stateOf(row.phase) == StepState.DONE ? 1 : 0;
 		}
 		boolean own = model.getPath() == LearningPaths.OWN_DATA;
-		title.setText(words.getString(state == StepState.RUNNING ? own ? "learningOwn" : "learningCheck" : state == StepState.DONE ? "learningDone" : "learningStopped"));
+		title.setText(words.getString(state == StepState.RUNNING ? own ? "learningOwn" : "learningCheck" : state == StepState.DONE ? own ? "learningDone" : "checkDone" : own ? "learningStopped" : "checkStopped"));
 		line.setText(state == StepState.RUNNING ? words.getString("whileRuns") : state == StepState.DONE ? say.result(model)
-				: reached <= 1 ? words.getString("firstStepReached") : MessageFormat.format(words.getString("stepsReached"), reached, rows.size()));
+				: finished == 0 ? words.getString("firstStepReached") : MessageFormat.format(words.getString("stepsFinished"), finished, rows.size()));
 		folder.setVisible(dir != null && dir.isDirectory() && (state == StepState.RUNNING || state == StepState.DONE)); // the card has it too
 		String now = state + "|" + model.getReason() + "|" + refused + "|" + (run == null ? null : run.getJava());
 		if (!now.equals(shown)) {
