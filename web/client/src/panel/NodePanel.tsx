@@ -79,16 +79,16 @@ export interface NodePanelProps {
 }
 
 export function NodePanel({ store, messages, node: name, onRenamed, onSoftEvidence, onConditional }: NodePanelProps) {
-  const { doc, status } = useNetwork(store);
+  const { doc, status, viewOnly } = useNetwork(store);
   const node = doc?.nodes.find((n) => n.name === name);
   if (!doc || !node) {
     return null;
   }
   // a new key per node, so drafts never leak from one node to another
-  return <Panel key={node.name} store={store} messages={messages} doc={doc} node={node} closed={status === 'closed'} onRenamed={onRenamed} onSoftEvidence={onSoftEvidence} onConditional={onConditional} />;
+  return <Panel key={node.name} store={store} messages={messages} doc={doc} node={node} closed={status === 'closed' || viewOnly} viewOnly={viewOnly} onRenamed={onRenamed} onSoftEvidence={onSoftEvidence} onConditional={onConditional} />;
 }
 
-function Panel({ store, messages, doc, node, closed, onRenamed, onSoftEvidence, onConditional }: { store: NetworkStore; messages: Messages; doc: NetworkDoc; node: NetworkNode; closed: boolean; onRenamed?: (n: string) => void; onSoftEvidence?: (n: string) => void; onConditional?: (n: string) => void }) {
+function Panel({ store, messages, doc, node, closed, viewOnly, onRenamed, onSoftEvidence, onConditional }: { store: NetworkStore; messages: Messages; doc: NetworkDoc; node: NetworkNode; closed: boolean; viewOnly: boolean; onRenamed?: (n: string) => void; onSoftEvidence?: (n: string) => void; onConditional?: (n: string) => void }) {
   const send = (op: { action: string; args: Record<string, unknown> }) => void store.edit(op.action, op.args);
   return (
     <aside className="node-panel" aria-label={messages.panelLabel(node.name)}>
@@ -97,7 +97,8 @@ function Panel({ store, messages, doc, node, closed, onRenamed, onSoftEvidence, 
         <span className="panel-title">{node.name}</span>
         <span className="panel-kind">{messages.nodeKind(node.type)}</span>
       </header>
-      {/* no edit can be made any more: signed out, no access or deleted (#3075). What was typed stays, to copy it */}
+      {viewOnly && <p className="panel-view-only">{messages.account.viewOnlyWhy}</p>}
+      {/* no edit can be made any more: signed out, no access or deleted (#3075), or none may be made (#1349). What was typed stays, to copy it */}
       <fieldset className="panel-fields" disabled={closed}>
       <DetailsSection node={node} messages={messages} onSave={(newName, description) => {
         send(renameOp(node, newName, description));

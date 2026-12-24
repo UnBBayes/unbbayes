@@ -116,6 +116,12 @@ export interface AccountMessages {
   sharedWithYou: (edits: boolean) => { before: string; after: string };
   join: string;
   joined: string;
+  /** For somebody who may only view the network. */
+  viewOnly: string;
+  viewOnlyWhy: string;
+  openCopy: string;
+  nowEditor: string;
+  nowViewer: string;
   membersFull: string;
   linkBroken: string;
   linkBrokenWhy: string;
@@ -248,6 +254,11 @@ const en: AccountMessages = {
   }),
   join: 'Join',
   joined: 'Added to Shared with me.',
+  viewOnly: 'View only',
+  viewOnlyWhy: 'You can view this network, not change it. To try evidence, open a copy.',
+  openCopy: 'Open a copy',
+  nowEditor: 'You can now edit this network.',
+  nowViewer: 'You can now only view this network.',
   membersFull: 'This network has 200 members, the most it can have. The link still opens it.',
   linkBroken: "This link doesn't work",
   linkBrokenWhy: 'It may have been revoked, or its end date has passed. Ask the person who sent it for a new one.',
@@ -398,6 +409,11 @@ const pt: AccountMessages = {
   }),
   join: 'Participar',
   joined: 'Adicionada a Compartilhadas comigo.',
+  viewOnly: 'Só leitura',
+  viewOnlyWhy: 'Você pode ver esta rede, mas não mudá-la. Para testar evidências, abra uma cópia.',
+  openCopy: 'Abrir uma cópia',
+  nowEditor: 'Agora você pode editar esta rede.',
+  nowViewer: 'Agora você só pode ver esta rede.',
   membersFull: 'Esta rede tem 200 participantes, o máximo possível. O link continua abrindo a rede.',
   linkBroken: 'Este link não funciona',
   linkBrokenWhy: 'Ele pode ter sido revogado, ou a data de fim já passou. Peça um novo a quem o enviou.',

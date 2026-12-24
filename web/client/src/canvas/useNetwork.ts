@@ -26,6 +26,8 @@ export interface NetworkSnapshot {
   linkEnds: string | null;
   /** Set if it is somebody else's private network (#1349). */
   shared: Shared | null;
+  /** Whether this browser may look at it but not change it (#1349). */
+  viewOnly: boolean;
   /** Why this browser may not edit it any more (#3075). */
   ended: AccessEnd | null;
   /** The network is open again, without the account whose sign-in ended (#3075). */
@@ -51,6 +53,7 @@ export function useNetwork(store: NetworkStore): NetworkSnapshot {
       legacy: store.legacy,
       linkEnds: store.linkEnds,
       shared: store.shared,
+      viewOnly: store.viewOnly,
       ended: store.ended,
       signInEnded: store.signInEnded,
       dropped: store.dropped,
@@ -70,6 +73,7 @@ export function useNetwork(store: NetworkStore): NetworkSnapshot {
       old.legacy === next.legacy &&
       old.linkEnds === next.linkEnds &&
       old.shared === next.shared &&
+      old.viewOnly === next.viewOnly &&
       old.ended === next.ended &&
       old.signInEnded === next.signInEnded &&
       old.dropped === next.dropped

@@ -8,6 +8,7 @@
 import { Handle, Position, type NodeProps } from '@xyflow/react';
 import { createContext, useContext, type CSSProperties } from 'react';
 
+import { onlyExplains } from '../account/ViewOnly';
 import { Icon } from '../shell/Icon';
 import { isSoft, likelihoodText } from '../evidence/softEvidence';
 import { EvidenceContext } from './evidence';
@@ -48,6 +49,8 @@ export function BeliefNode({ data, selected }: NodeProps<BeliefFlowNode>) {
     data.finding,
   );
   const clickable = !!evidence && evidence.enabled && takesEvidence(data.type);
+  // somebody who may only view reads the state and its number, and hears on a click why it does nothing (#1349)
+  const readOnly = evidence?.explain && { ...onlyExplains(evidence.explain), 'aria-label': undefined, title: undefined };
   const classes = [
     'belief-node',
     `kind-${kind(data.type)}`,
@@ -139,6 +142,7 @@ export function BeliefNode({ data, selected }: NodeProps<BeliefFlowNode>) {
                       evidence.onState(data.name, bar.state, event.altKey);
                     }}
                     onDoubleClick={(event) => event.stopPropagation()}
+                    {...readOnly}
                   >
                     {row}
                   </button>

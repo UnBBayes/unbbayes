@@ -99,6 +99,76 @@ test('a visitor opens a share link, signs in, joins, and keeps the network when 
   await ana.close();
 });
 
+test('someone who may only view reads everything, tries a state, and opens a copy to change', async ({ page, browser }) => {
+  const ana = await owner(browser, 'Orchard');
+  const { path } = await ana.link('viewer');
+  const version = async () => (await call<{ version: number }>(ana.page, 'GET', `/api/networks/${ana.id}`)).version;
+  const asMade = await version();
+  await page.goto(path);
+  const chip = page.getByRole('button', { name: 'View only' });
+  const note = page.getByRole('dialog', { name: 'View only' });
+  await expect(chip).toHaveAccessibleDescription('You can view this network, not change it. To try evidence, open a copy.');
+  const node = page.getByTestId('node-Rain');
+  // forced: Playwright would wait for aria-disabled to go away, and a person clicks
+  await node.getByRole('button', { name: /^yes/ }).click({ force: true });
+  await expect(note).toBeVisible();
+  const [beside, at] = [(await node.boundingBox())!, (await note.boundingBox())!];
+  expect(at.x >= beside.x + beside.width || at.x + at.width <= beside.x || at.y >= beside.y + beside.height).toBe(true);
+  await shot(page, '55-view-only-state');
+  await page.keyboard.press('Escape');
+  await expect(note).toHaveCount(0);
+  await expect(node.getByRole('button', { name: /^yes/ })).toBeFocused();
+
+  // nothing changes by mouse or keyboard, neither here nor for the owner
+  const before = (await node.boundingBox())!;
+  await page.mouse.move(before.x + 40, before.y + 12);
+  await page.mouse.down();
+  await page.mouse.move(before.x + 160, before.y + 90, { steps: 5 });
+  await page.mouse.up();
+  await node.locator('.belief-title').click();
+  await expect(page.getByRole('complementary', { name: /Rain/ })).toContainText('You can view this network, not change it.');
+  await shot(page, '56-view-only-panel');
+  await page.keyboard.press('Delete');
+  await page.locator('.react-flow__pane').dblclick({ position: { x: 60, y: 60 } });
+  await expect(page.locator('.react-flow__node')).toHaveCount(1);
+  expect(await version()).toBe(asMade);
+
+  await chip.focus();
+  await page.keyboard.press('Enter');
+  await expect(note.getByRole('button', { name: 'Open a copy' })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.getByText("This is your copy, without the evidence. The original hasn't changed.")).toBeVisible();
+  await expect(title(page, 'Orchard')).toBeVisible();
+  await expect(chip).toHaveCount(0);
+  expect(page.url()).not.toContain(ana.id);
+  await page.getByTestId('node-Rain').getByRole('button', { name: /yes/ }).click();
+  await expect(page.getByTestId('node-Rain')).toHaveClass(/observed/);
+  await shot(page, '57-view-only-copy');
+  await ana.close();
+});
+
+test('a member hears that the role changed while the network is open', async ({ page, browser }) => {
+  const ana = await owner(browser, 'Orchard');
+  const { path } = await ana.link('viewer');
+  await signIn(page, 'Bruno Lima');
+  await page.goto(path);
+  await strip(page).getByRole('button', { name: 'Join' }).click();
+  await expect(strip(page)).toHaveCount(0);
+  const chip = page.getByRole('button', { name: 'View only' });
+  await expect(chip).toBeVisible();
+  const [member] = await call<{ id: string }[]>(ana.page, 'GET', `/api/networks/${ana.id}/members`);
+  await call(ana.page, 'PATCH', `/api/networks/${ana.id}/members/${member.id}`, { role: 'editor' });
+  await expect(page.getByText('You can now edit this network.')).toBeVisible();
+  await expect(chip).toHaveCount(0);
+  await page.getByTestId('node-Rain').getByRole('button', { name: /yes/ }).click();
+  await expect(page.getByTestId('node-Rain')).toHaveClass(/observed/);
+  await call(ana.page, 'PATCH', `/api/networks/${ana.id}/members/${member.id}`, { role: 'viewer' });
+  await expect(page.getByText('You can now only view this network.')).toBeVisible();
+  await expect(chip).toBeVisible();
+  await shot(page, '58-role-changed');
+  await ana.close();
+});
+
 test('a private network opened by a link leaves the start page when the sign-in ends', async ({ page, browser }) => {
   const ana = await owner(browser, 'Salaries');
   const { path } = await ana.link('viewer');
@@ -153,6 +223,13 @@ test('a revoked link has a page of its own, in Portuguese, in the dark and on a 
   const button = (await shared.getByRole('button').boundingBox())!;
   expect(button.x + button.width).toBeLessThanOrEqual(375);
   await shot(page, '53-shared-phone-dark-pt');
+  const [brand, only] = [(await page.locator('.ub-brand').boundingBox())!, (await page.getByRole('button', { name: 'Só leitura' }).boundingBox())!];
+  expect(only.x).toBeGreaterThanOrEqual(brand.x + brand.width);
+  await page.getByRole('button', { name: 'Só leitura' }).click();
+  const why = page.getByRole('dialog', { name: 'Só leitura' });
+  await expect(why.getByRole('button', { name: 'Abrir uma cópia' })).toBeInViewport({ ratio: 1 });
+  await shot(page, '59-view-only-phone-dark-pt');
+  await page.keyboard.press('Escape');
 
   await call(ana.page, 'DELETE', `/api/networks/${ana.id}/share-links/${link.id}`);
   await expect(page.getByRole('alert').filter({ hasText: 'Você não tem mais acesso a esta rede.' })).toBeVisible();
