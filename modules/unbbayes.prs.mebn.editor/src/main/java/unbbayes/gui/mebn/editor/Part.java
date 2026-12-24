@@ -91,7 +91,7 @@ enum Part {
 
 	/** Takes the spaces inside parentheses out, and the parentheses around the whole: <code>( &not; ( s = st ) )</code> is <code>&not; (s = st)</code>. */
 	static String tidy(String condition) {
-		String shown = condition.trim().replaceAll("\\(\\s+", "(").replaceAll("\\s+\\)", ")");
+		String shown = condition.trim().replaceAll("\\(\\s+", "(").replaceAll("\\s+\\)", ")").replaceAll(",(?=\\S)", ", ");
 		return shown.startsWith("(") && closes(shown) == shown.length() - 1 ? tidy(shown.substring(1, shown.length() - 1))
 				: shown;
 	}

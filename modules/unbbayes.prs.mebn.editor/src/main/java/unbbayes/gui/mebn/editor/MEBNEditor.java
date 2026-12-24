@@ -92,6 +92,7 @@ import unbbayes.io.mebn.MEBNStorageImplementorDecorator;
 import unbbayes.prs.Edge;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.JunctionTreeAlgorithm;
+import unbbayes.prs.mebn.ContextNode;
 import unbbayes.prs.mebn.MFrag;
 import unbbayes.prs.mebn.OrdinaryVariable;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
@@ -160,6 +161,7 @@ public class MEBNEditor extends JPanel {
 	private final ModelTree tree;
 	private final transient Entities entities;
 	private final transient NodeEdits nodeEdits;
+	private final ModelTree variableTree;
 	private final EntityTree entityTree;
 	private final transient Evidence evidence;
 	private final EvidenceTree evidenceTree;
@@ -300,6 +302,7 @@ public class MEBNEditor extends JPanel {
 		controller.beforeDeleting(classic::closeTable);
 
 		tree = new ModelTree(words, treeCommands);
+		variableTree = new VariableTree(words, treeCommands);
 		entities = new Entities(controller.getModelController(), words);
 		nodeEdits = new NodeEdits(controller.getModelController(), entities, words);
 		entityTree = new EntityTree(words, entities, new EntityCommands());
@@ -308,7 +311,7 @@ public class MEBNEditor extends JPanel {
 		knowledgeBase = new KnowledgeBaseMenu(words, controller.getModelController(), entities, evidence, this, new KnowledgeBaseHost());
 		sideBar = new TextTabs(words.get("sideBar"));
 		addTab("tabModel", tree);
-		addTab("tabVariables", new Later(words.get("variablesLater")));
+		addTab("tabVariables", variableTree);
 		addTab("tabEntities", entityTree);
 		addTab("tabEvidence", evidenceTree);
 		sideBar.setToolTipTextAt(sideBar.getTabCount() - 1, words.get("findingHint"));
@@ -746,6 +749,12 @@ public class MEBNEditor extends JPanel {
 			return null;
 		}
 
+		/** A condition can stop fitting after a node or a variable that it names was changed. One that isn't written yet says so itself. */
+		@Override
+		public String problemOf(Node node) {
+			return Part.of(node) == Part.CONTEXT ? nodeEdits.getConditions().problemOf((ContextNode) node) : null;
+		}
+
 		@Override
 		public void say(String text) {
 			status.setText(text == null ? words.get("ready") : text);
@@ -1151,6 +1160,7 @@ public class MEBNEditor extends JPanel {
 
 	private void readModel() {
 		tree.setModel(getModel());
+		variableTree.setModel(getModel());
 		entityTree.readModel();
 		evidenceTree.readModel();
 		if (isPaused()) {
@@ -1186,6 +1196,7 @@ public class MEBNEditor extends JPanel {
 		List<Node> nodes = controller.getSelectedNodes();
 		Object selection = nodes.size() > 1 ? new ArrayList<Node>(nodes) : controller.getSelection();
 		tree.select(nodes.size() > 1 ? mfrag : selection);
+		variableTree.select(nodes.size() > 1 ? mfrag : selection);
 		boolean another = !same(selection, shownSelection) || mfrag != shownMFrag;
 		if (edited && asking && run == null) {
 			queryPanel.refresh();
@@ -2173,11 +2184,17 @@ public class MEBNEditor extends JPanel {
 		this.warn = warn;
 	}
 
+	/** Shows a warning when what runs now, such as saving a file, is done. */
+	void warnLater(String text) {
+		SwingUtilities.invokeLater(() -> warn.accept(text));
+	}
+
 	/** Turns everything off that would change the model, here and in the plug-ins, or turns it on again (#2880). */
 	void setEditingPaused(boolean paused) {
 		context.setEditingPaused(paused);
 		String why = paused ? words.get("whenReady") : null;
 		tree.setPaused(why);
+		variableTree.setPaused(why);
 		entityTree.setPaused(why);
 		evidenceTree.getTree().setPaused(why);
 		classic.pauseTables(why);
@@ -2192,6 +2209,9 @@ public class MEBNEditor extends JPanel {
 		}
 		if (!paused) {
 			readModel();
+			if (parts != null && shownContent == parts) {
+				parts.refresh(); // a condition that became right meanwhile goes into the model now
+			}
 		}
 		if (paused) {
 			backToSelect();
@@ -2494,6 +2514,11 @@ public class MEBNEditor extends JPanel {
 
 	Canvas getCanvas() {
 		return canvas;
+	}
+
+	/** @return the <i>Variables</i> tab, for tests */
+	ModelTree getVariableTree() {
+		return variableTree;
 	}
 
 	EntityTree getEntityTree() {

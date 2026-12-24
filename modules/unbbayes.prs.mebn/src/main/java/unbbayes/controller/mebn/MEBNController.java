@@ -21,6 +21,7 @@ import javax.swing.JDialog;
 import javax.swing.JFileChooser;
 import javax.swing.JFrame;
 import javax.swing.JOptionPane;
+import javax.swing.SwingUtilities;
 import javax.swing.JToolBar;
 
 import unbbayes.controller.FileHistoryController;
@@ -283,6 +284,9 @@ public class MEBNController extends NetworkController implements IMEBNMediator, 
 				return MEBNController.this.newQueryService(); // which a subclass may change
 			}
 		};
+		if (multiEntityBayesianNetwork != null) { // later: the file is still being saved
+			multiEntityBayesianNetwork.setSaveNotices(text -> SwingUtilities.invokeLater(() -> warn.accept(text)));
+		}
 		open(multiEntityBayesianNetwork, screen);
 	}
 
@@ -536,6 +540,7 @@ public class MEBNController extends NetworkController implements IMEBNMediator, 
 		if (mFragActive != domainMFrag) {
 			// If the removed MFrag is not the active one, go back to the active
 			multiEntityBayesianNetwork.setCurrentMFrag(mFragActive);
+			getScreen().getGraphPane().update(); // its input nodes may have lost their node
 		} else if (multiEntityBayesianNetwork.getCurrentMFrag() != null) {
 			// If the removed MFrag is the active one, show the one that took its place
 			showGraphMFrag(multiEntityBayesianNetwork.getCurrentMFrag());

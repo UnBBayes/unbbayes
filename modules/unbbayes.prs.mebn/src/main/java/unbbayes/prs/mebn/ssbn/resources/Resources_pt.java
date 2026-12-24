@@ -41,6 +41,8 @@ public class Resources_pt extends ListResourceBundle {
 		{"MoreThanOneContextNodeFather", "Um nó não pode ter dois nós de contexto pais!"},
 		{"NoContextNodeFather", "Context node necessário para a busca não encontrado!"},
 		{"RVNotRecursive","O nó residente não é recursivo pois não possui variáveis ordinárias ordenáveis. Ciclo Encontrado"}, 		
+		{"StepsWithoutOrder","Os passos de {0} não têm ordem, então não dá para saber qual vem antes de outro. Estes não têm nenhum antes deles: {1}. Só o primeiro passo pode não ter."},
+		{"StepsSavedWithoutOrder","Os passos de {0} não tinham ordem. No arquivo eles estão como {1}. Confira se essa é a ordem certa."},
 		{"InvalidContextNodeFormula","Formula do nó de contexto inválida"},
 		{"FindingNotHaveParent","Um finding não pode ter um pai"},
 		{"IncompleteInformation","Não foi possível encontrar entidades que validassem os nós de contexto"},
@@ -85,5 +87,12 @@ public class Resources_pt extends ListResourceBundle {
 		{"NoChain.ExactMatch","o seu compilador está configurado para ler um pai só quando ele tem exatamente as variáveis da condição"},
 		{"NoChain.Script","o seu script não pode ser lido"},
 		{"NoChain.TableOverBudget","uma tabela da cadeia teria {0} células"},
+		{"IncompleteConditions","Neste modelo, faltam partes de condições. Cada uma aparece como \"\u2026\".\nUma versão anterior do UnBBayes pode ter deixado essas partes fora do arquivo."},
+		{"IncompleteConditionLine","\u2022 {0} em {1}: {2}"},
+		{"IncompleteConditionsMore","\u2022 e mais {0}"},
+		{"IncompleteConditionsRepair","Escreva o que falta e salve o modelo. Até lá, uma pergunta que precise de uma dessas condições não pode ser respondida."},
+		{"IncompleteConditionInQuestion","Esta pergunta não pode ser respondida, porque falta uma parte da condição {0} em {1}: {2}. Escreva o que falta e pergunte de novo."},
+		{"IncompleteConditionsTitle","Condições incompletas"},
+		{"IncompleteConditionCut","(e mais)"},
 	};
 }

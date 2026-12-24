@@ -78,14 +78,18 @@ planes.speed is empty in 2,000 of 2,009 rows. Counted as empty: NA. Choice: lear
 weather.wind_dir is empty in 157 of 6,178 rows. Counted as empty: NA. Choice: learn-missing.
 weather.wind_gust is empty in 4,720 of 6,178 rows. Counted as empty: NA. Choice: learn-missing.
 weather.pressure is empty in 683 of 6,178 rows. Counted as empty: NA. Choice: learn-missing.
+TO DECIDE We think flights.tailnum names a row of planes. Until you decide, the link isn't used and tailnum isn't learned. Confirm the link, or say that it isn't one to learn tailnum as an ordinary column. If it isn't a link: tailnum is learned with its 5 most frequent values. The 1,998 others become "other".
+TO DECIDE We think flights.origin + time_hour names a row of weather. Until you decide, the link isn't used and origin isn't learned. Confirm the link, or say that it isn't one to learn origin as an ordinary column. If it isn't a link: origin is learned with its 3 values. time_hour still isn't learned. A date isn't learned. It can order the rows, to test on later ones.
 TO SETTLE flights: no key is stated (id is proposed); choose its key columns or leave the table out
 TO SETTLE planes: no key is stated (tailnum is proposed); choose its key columns or leave the table out
 TO SETTLE weather: no key is stated (origin + time_hour is proposed); choose its key columns or leave the table out
 wrote flights-check (3 tables, 1,061 rows left out); not ready to learn
+To confirm the proposed links or give them up: flights-check/import-report.md has the lines for your choices
 Next: copy flights-check/choices.json, fill in what is to settle, and check again with --choices and your copy (docs/own-data.md). To accept a proposed key, delete "by": "proposed" from its entry
 ```
 
-Parece muito, mas só as três linhas com `TO SETTLE` nos impedem de seguir. O programa descobriu sozinho quais colunas dão nome às linhas
+Parece muito, mas só as três linhas com `TO SETTLE` nos impedem de seguir, e as duas com
+`TO DECIDE` perguntam sobre ligações. O próximo passo responde a todas as cinco. O programa descobriu sozinho quais colunas dão nome às linhas
 (a **chave** de uma tabela) e quais apontam para outra tabela (as suas **ligações**):
 
 - o nome de um voo é o seu `id`, e o de um avião é a sua matrícula, `tailnum`;
@@ -146,6 +150,8 @@ aceitar uma proposta, apague o `"by": "proposed"` dela. Depois acrescente as sua
 
 Uma ligação proposta não é usada até você aceitá-la, e as colunas que a formam também não são aprendidas. Então decida cada uma. Nos
 `links` de uma tabela, mantenha as ligações que você quer e apague as outras: uma coluna de uma ligação apagada vira uma coluna comum.
+A parte *Proposed links* (ligações propostas) do `import-report.md` tem as linhas para copiar se você quer todas as
+ligações de uma tabela, ou nenhuma.
 
 ## 4. Confira de novo
 

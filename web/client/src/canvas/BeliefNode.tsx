@@ -11,7 +11,7 @@ import { createContext, useContext, type CSSProperties } from 'react';
 import { onlyExplains } from '../account/ViewOnly';
 import { Icon } from '../shell/Icon';
 import { isSoft, likelihoodText } from '../evidence/softEvidence';
-import { EvidenceContext } from './evidence';
+import { EvidenceContext, noUtility } from './evidence';
 import { stateMarks, takesEvidence, utilityText, type BeliefFlowNode } from './graph';
 
 /** How nodes are drawn: full cards with beliefs, or compact pills for structure work. */
@@ -108,12 +108,13 @@ export function BeliefNode({ data, selected }: NodeProps<BeliefFlowNode>) {
           {data.bars.map((bar, i) => {
             const mark = marks[i];
             const p = bar.probability;
+            const none = evidence && noUtility(bar, data.name, evidence.messages);
             const row = (
               <>
                 <span className="belief-state">{bar.state}</span>
-                <span className="belief-value">{bar.impossible && evidence ? evidence.messages.impossibleOption : bar.utility !== undefined ? utilityText(bar.utility) : p === null ? '–' : percent(p)}</span>
+                <span className="belief-value">{none ? none.text : bar.utility !== undefined ? utilityText(bar.utility) : p === null ? '–' : percent(p)}</span>
                 {/* an empty track would look like 0 (#3490) */}
-                {!bar.impossible && (
+                {!none && (
                   <span className="belief-track">
                     <span className="belief-fill" style={{ width: p === null ? 0 : `${p * 100}%`, '--p': p ?? 0 } as CSSProperties} />
                   </span>
@@ -130,22 +131,23 @@ export function BeliefNode({ data, selected }: NodeProps<BeliefFlowNode>) {
             return (
               <li
                 key={bar.state}
-                className={`belief-bar${mark ? ` ${mark}` : ''}${bar.best ? ' best' : ''}${bar.impossible ? ' impossible' : ''}`}
-                title={bar.impossible && evidence ? evidence.messages.impossibleOptionOf(data.name, bar.state) : bar.utility !== undefined && evidence ? evidence.messages.expectedUtilityOf(data.name, bar.state, utilityText(bar.utility)) + (bar.best ? ` (${evidence.messages.bestOption})` : '') : undefined}
+                className={`belief-bar${mark ? ` ${mark}` : ''}${bar.best ? ' best' : ''}${none ? ' no-utility' : ''}`}
+                title={none ? none.why : bar.utility !== undefined && evidence ? evidence.messages.expectedUtilityOf(data.name, bar.state, utilityText(bar.utility)) + (bar.best ? ` (${evidence.messages.bestOption})` : '') : undefined}
               >
                 {clickable ? (
                   <button
                     type="button"
                     className="belief-state-button nodrag"
                     aria-pressed={mark === 'observed'}
-                    aria-label={label && bar.impossible ? `${label}. ${evidence.messages.impossibleOptionOf(data.name, bar.state)}` : (label ?? undefined)}
-                    title={bar.impossible ? undefined : label ? `${label} ${evidence.messages.ruleOutHint}` : undefined}
+                    aria-label={label ?? undefined}
+                    title={none ? undefined : label ? `${label} ${evidence.messages.ruleOutHint}` : undefined}
                     onClick={(event) => {
                       event.stopPropagation();
                       evidence.onState(data.name, bar.state, event.altKey);
                     }}
                     onDoubleClick={(event) => event.stopPropagation()}
                     {...readOnly}
+                    {...(none && { 'aria-label': `${evidence.explain ? bar.state : label}. ${none.why}` })}
                   >
                     {row}
                   </button>

@@ -85,20 +85,35 @@ public class FormulaQuestionTest {
 		assertNull(FormulaQuestion.about(Collections.emptyList()));
 	}
 
-	/** Each MFrag of the example, deleted from a fresh copy. */
+	/**
+	 * Each MFrag of the example, deleted from a fresh copy. The question says that the model may not be saved exactly when it can't
+	 * be. Without a question, every input node that stays says what it said before (#3384).
+	 */
 	@Test
-	public void forAnMFragItIsAskedExactlyWhenTheModelCouldNotBeSaved() throws Exception {
+	public void forAnMFragItIsAskedWhenTheModelCouldNotBeSavedOrAnInputNodeIsEmptied() throws Exception {
+		Map<String, String> before = texts(model);
 		int asked = 0;
+		int inputs = 0;
 		int mfrags = model.getDomainMFragList().size();
 		for (int i = 0; i < mfrags; i++) {
 			open();
 			MFrag mfrag = model.getDomainMFragList().get(i);
 			String question = FormulaQuestion.about(Collections.singleton(mfrag));
 			new ModelController(model).removeMFrag(mfrag);
-			assertEquals(mfrag.getName() + ": " + question, question == null, canBeSaved());
-			asked += question == null ? 0 : 1;
+			boolean stops = question != null && question.contains("may not be saved");
+			assertEquals(mfrag.getName() + ": " + question, !stops, canBeSaved());
+			asked += stops ? 1 : 0;
+			boolean emptied = false;
+			for (MFrag other : model.getDomainMFragList()) {
+				for (InputNode input : other.getInputNodeList()) {
+					emptied |= !before.get(other.getName() + "." + input.getName()).equals(input.getLabel());
+				}
+			}
+			assertEquals(mfrag.getName() + ": " + question, emptied, question != null && question.contains("input nodes stand for"));
+			inputs += emptied ? 1 : 0;
 		}
 		assertTrue(asked + " of " + mfrags, asked > 0 && asked < mfrags);
+		assertTrue(inputs + " of " + mfrags, inputs > 0 && inputs < mfrags);
 	}
 
 	/** The save doesn't stop the user then, so the question is the only warning, and it can't say that the save will fail. */
@@ -153,6 +168,60 @@ public class FormulaQuestionTest {
 		String after = texts(model).toString();
 		assertTrue(after, after.contains("IsTarget(vn)") && !after.contains("IsTarget(vn,pln)"));
 		theFileHasWhatTheWindowShows();
+	}
+
+	/** The window went on showing the old text, and only the file had an empty node (#3384). */
+	@Test
+	public void anInputNodeIsEmptyWithoutTheMFragOfItsNode() throws Exception {
+		model = UbfIO.getInstance().loadMebn(new File(FRAUD));
+		MFrag person = model.getMFragByName("PersonalInfo_MFrag");
+		InputNode related = input("ChangeCommittee_MFrag", "IX4");
+		assertEquals("AreRelated(member,person)", related.getLabel());
+		String question = FormulaQuestion.about(Collections.singleton(person));
+		assertTrue(question, question.contains("- IX4 in ChangeCommittee_MFrag: AreRelated(member,person)"));
+		new ModelController(model).removeMFrag(person);
+		assertNull(related.getInputInstanceOf());
+		assertEquals(" ", related.getLabel());
+		theFileHasWhatTheWindowShows();
+	}
+
+	@Test
+	public void anInputNodeIsEmptyWithoutItsNode() throws Exception {
+		model = UbfIO.getInstance().loadMebn(new File(FRAUD));
+		ResidentNode related = model.getDomainResidentNode("AreRelated");
+		String question = FormulaQuestion.about(Collections.singleton(related));
+		assertTrue(question, question.contains("AreRelated,\nand will be empty:\n"));
+		assertTrue(question, question.contains("- IX4 in ChangeCommittee_MFrag: AreRelated(member,person)"));
+		List<Object> together = new ArrayList<Object>(model.getMFragByName("ChangeCommittee_MFrag").getInputNodeList());
+		together.add(related);
+		question = FormulaQuestion.about(together);
+		assertFalse("it goes too", question != null && question.contains("IX4 in ChangeCommittee_MFrag"));
+		new ModelController(model).delete(related);
+		assertEquals(" ", input("ChangeCommittee_MFrag", "IX4").getLabel());
+		theFileHasWhatTheWindowShows();
+	}
+
+	/** Two input nodes that say the same are equal. When one of them got another node, the other one was forgotten. */
+	@Test
+	public void ofTwoEqualInputNodesTheRightOneIsForgotten() throws Exception {
+		MFrag danger = model.getMFragByName("DangerToSelf_MFrag");
+		ResidentNode species = model.getDomainResidentNode("OperatorSpecies");
+		InputNode first = new InputNode("First", danger);
+		InputNode second = new InputNode("Second", danger);
+		for (InputNode input : Arrays.asList(first, second)) {
+			danger.addInputNode(input);
+			input.setInputInstanceOf(species);
+		}
+		assertEquals(first, second);
+		second.setInputInstanceOf(model.getDomainResidentNode("StarshipClass"));
+		assertTrue(first.getLabel(), first.getLabel().startsWith("OperatorSpecies"));
+		new ModelController(model).delete(species);
+		assertNull(first.getInputInstanceOf());
+		assertTrue(second.getLabel(), second.getLabel().startsWith("StarshipClass"));
+	}
+
+	private InputNode input(String mfrag, String name) {
+		return model.getMFragByName(mfrag).getInputNodeList().stream().filter(input -> input.getName().equals(name)).findFirst().get();
 	}
 
 	/** The first of two arguments goes: the second one has to stay, not the first. Input nodes are cut in the same way. */
@@ -211,7 +280,7 @@ public class FormulaQuestionTest {
 		}
 		String after = texts(model).toString();
 		assertTrue(after, after.contains("IsFrontFor(person1,enterprise1, )"));
-		assertTrue(after, after.contains("IsParticipantIn(enterprise1,procurement,)"));
+		assertTrue(after, after.contains("IsParticipantIn(enterprise1,procurement,\u2026)"));
 		theFileHasWhatTheWindowShows();
 
 		// taking it off again gives the model of before
@@ -274,7 +343,7 @@ public class FormulaQuestionTest {
 			languages.add(texts);
 		}
 		for (String key : Arrays.asList("deletedNodeInFormulas", "formulaOfContextNode", "moreFormulas", "deleteAndRepair",
-				"deletedArgument", "deleteAndShorten",
+				"deletedArgument", "deleteAndShorten", "deletedNodeOfInputs",
 				"deleteAnyway", "cancelDeleting")) {
 			for (Map<String, String> texts : languages) {
 				assertNotNull(key, texts.get(key));

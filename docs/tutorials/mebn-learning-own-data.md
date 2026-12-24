@@ -77,14 +77,18 @@ planes.speed is empty in 2,000 of 2,009 rows. Counted as empty: NA. Choice: lear
 weather.wind_dir is empty in 157 of 6,178 rows. Counted as empty: NA. Choice: learn-missing.
 weather.wind_gust is empty in 4,720 of 6,178 rows. Counted as empty: NA. Choice: learn-missing.
 weather.pressure is empty in 683 of 6,178 rows. Counted as empty: NA. Choice: learn-missing.
+TO DECIDE We think flights.tailnum names a row of planes. Until you decide, the link isn't used and tailnum isn't learned. Confirm the link, or say that it isn't one to learn tailnum as an ordinary column. If it isn't a link: tailnum is learned with its 5 most frequent values. The 1,998 others become "other".
+TO DECIDE We think flights.origin + time_hour names a row of weather. Until you decide, the link isn't used and origin isn't learned. Confirm the link, or say that it isn't one to learn origin as an ordinary column. If it isn't a link: origin is learned with its 3 values. time_hour still isn't learned. A date isn't learned. It can order the rows, to test on later ones.
 TO SETTLE flights: no key is stated (id is proposed); choose its key columns or leave the table out
 TO SETTLE planes: no key is stated (tailnum is proposed); choose its key columns or leave the table out
 TO SETTLE weather: no key is stated (origin + time_hour is proposed); choose its key columns or leave the table out
 wrote flights-check (3 tables, 1,061 rows left out); not ready to learn
+To confirm the proposed links or give them up: flights-check/import-report.md has the lines for your choices
 Next: copy flights-check/choices.json, fill in what is to settle, and check again with --choices and your copy (docs/own-data.md). To accept a proposed key, delete "by": "proposed" from its entry
 ```
 
-That looks like a lot, but only the three lines with `TO SETTLE` stop us. The program found out by itself which columns name the rows
+That looks like a lot, but only the three lines with `TO SETTLE` stop us, and the two with `TO DECIDE` ask
+about links. The next step answers all five. The program found out by itself which columns name the rows
 (the **key** of a table) and which columns point at another table (its **links**):
 
 - a flight is named by its `id`, and a plane by its tail number, `tailnum`;
@@ -145,6 +149,7 @@ accept a proposal, delete its `"by": "proposed"`. Then add your `columns`.
 
 A proposed link isn't used until you accept it, and the columns it is made of aren't learned either. So decide each one. In a
 table's `links`, keep the links you want and delete the others: a column of a deleted link becomes an ordinary column.
+The part *Proposed links* of `import-report.md` has the lines to copy if you want all the links of a table, or none.
 
 ## 4. Check again
 

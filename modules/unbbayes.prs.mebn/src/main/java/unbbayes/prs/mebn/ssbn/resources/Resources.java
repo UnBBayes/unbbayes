@@ -41,6 +41,8 @@ public class Resources extends ListResourceBundle {
 		{"MoreThanOneContextNodeFather", "A node can not have more than one context node as father!"},
 		{"NoContextNodeFather", "Context node necessary for search not found!"},
 		{"RVNotRecursive","The resident node is not recursive because it does not have ordereable ordinary variable. Cycle found!"}, 	
+		{"StepsWithoutOrder","The steps of {0} have no order, so nobody can tell which one is before another. These have none before them: {1}. Only the first step may have none."},
+		{"StepsSavedWithoutOrder","The steps of {0} had no order. The file has them as {1}. Check that this is the right order."},
 		{"InvalidContextNodeFormula","Invalid Context node Formula"}, 
 		{"FindingNotHaveParent","An finding don't should have a parent"}, 
 		{"IncompleteInformation","Impossible find variables that validate the context nodes"},
@@ -87,5 +89,12 @@ public class Resources extends ListResourceBundle {
 		{"NoChain.ExactMatch","its compiler is set to read a parent only when it has exactly the variables of the condition"},
 		{"NoChain.Script","its script cannot be read"},
 		{"NoChain.TableOverBudget","one table of the chain would have {0} cells"},
+		{"IncompleteConditions","In this model, parts of conditions are missing. Each one shows as \"\u2026\".\nAn earlier version of UnBBayes may have left them out of the file."},
+		{"IncompleteConditionLine","\u2022 {0} in {1}: {2}"},
+		{"IncompleteConditionsMore","\u2022 and {0} more"},
+		{"IncompleteConditionsRepair","Write what is missing and save the model. Until then, a question that needs such a condition can't be answered."},
+		{"IncompleteConditionInQuestion","This question can''t be answered, because a part of the condition {0} in {1} is missing: {2}. Write what is missing and ask again."},
+		{"IncompleteConditionsTitle","Incomplete conditions"},
+		{"IncompleteConditionCut","(and more)"},
 	};
 }
