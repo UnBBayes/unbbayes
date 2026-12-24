@@ -129,6 +129,37 @@ final class DataWords {
 		return text.contains("{0") ? format("choice." + choice, rows) : text;
 	}
 
+	// ---- reasons
+
+	/** @return why a file couldn't be read or a link isn't used, in the window's language when the program says it as a code, or else in the program's own words */
+	String reason(JSONObject of) {
+		JSONObject why = of.optJSONObject("why");
+		String code = why == null ? "" : why.optString("code"), key = "because." + code;
+		if (why == null || !words.containsKey(key)) {
+			return of.optString("reason");
+		}
+		switch (code) {
+		case "no-name":
+			return format(key, why.optInt("column"));
+		case "same-name":
+			return format(key, why.optString("name"));
+		case "not-csv":
+			return format(key, why.optString("said"));
+		case "cells":
+			return format(key, why.optInt("cells"), why.optInt("header"));
+		case "leave-table-out":
+		case "table-not-read":
+			return format(key, why.optString("table"));
+		case "other-key":
+			List<String> columns = TablesCheck.strings(why.optJSONArray("key"));
+			return format(key, why.optInt("columns"), String.join(" + ", columns), columns.size());
+		case "key-repeats":
+			return format(key, why.optString("table"), String.join(" + ", TablesCheck.strings(why.optJSONArray("columns"))), why.optInt("rows"));
+		default:
+			return get(key);
+		}
+	}
+
 	// ---- links
 
 	/** @return what a link is like: how many rows meet in one, or why it isn't used */
@@ -138,7 +169,7 @@ final class DataWords {
 			return waits(link);
 		}
 		if (!link.optBoolean("used")) {
-			return isDropped(link, reading) ? get("linkDropped") : format("linkUnused", link.optString("reason"));
+			return isDropped(link, reading) ? get("linkDropped") : format("linkUnused", reason(link));
 		}
 		JSONObject there = reading.table(to);
 		int match = link.optInt("match"), most = link.optInt("most_rows"), rows = there == null ? 0 : there.getInt("rows");

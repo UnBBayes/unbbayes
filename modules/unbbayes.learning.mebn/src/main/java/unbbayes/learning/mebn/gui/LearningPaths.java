@@ -13,7 +13,12 @@ public final class LearningPaths {
 
 	/** Learn from your own data: six steps, with no original to compare with. */
 	public static final LearningPath OWN_DATA = new Path("own", 2, 3, Arrays.asList("data", "columns", "learn", "quality", "review", "ask"),
-			phase("read", "import"), phase("learn", "learn"), phase("write", "export"), phase("test", "test"));
+			phase("read", "check", "estimate", "import"), phase("test", "test"), phase("learn", "learn"), phase("write", "export"), phase("halves", "halves", "report")) {
+		@Override
+		public RunRequest request(JSONObject inputs, File dir) {
+			return OwnDataRequest.fromJson(inputs, dir);
+		}
+	};
 
 	/** Check the learner: draw data from an MTheory, learn it back and compare. */
 	public static final LearningPath CHECK = new Path("check", 1, 4, Arrays.asList("setup", "learn", "review", "ask", "compare"),
@@ -36,7 +41,7 @@ public final class LearningPaths {
 		return OWN_DATA.getId().equals(id) ? OWN_DATA : CHECK.getId().equals(id) ? CHECK : null;
 	}
 
-	private static class Path implements LearningPath {
+	private abstract static class Path implements LearningPath {
 		private final String id;
 		private final List<Step> steps;
 		private final int learn;
@@ -89,12 +94,6 @@ public final class LearningPaths {
 		@Override
 		public List<Phase> phases() {
 			return phases;
-		}
-
-		/** The own data's request comes with its command (#3014) and its page (#3019). */
-		@Override
-		public RunRequest request(JSONObject inputs, File dir) {
-			return null;
 		}
 	}
 }

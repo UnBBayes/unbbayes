@@ -71,8 +71,9 @@ nave depende do potencial de dano de todas as outras, quantas forem.
 - `StarTrek.ubf` e `StarTrek.owl`: a MTheory, em PR-OWL. Mantenha os dois arquivos juntos.
   A partir do MEBN 1.24.0, um arquivo `.ubf` cortado, por exemplo por uma cópia que falhou, abre com uma mensagem que
   diz o que falta ([#3584](https://github.com/UnBBayes/unbbayes/issues/3584)).
-  Dois tipos de corte ainda abrem sem mensagem ([#3615](https://github.com/UnBBayes/unbbayes/issues/3615)): um logo depois do título da última
-  parte, e um entre dois tipos ordenados, que deixa o segundo tipo sem ordem.
+  Arquivos salvos com o MEBN 1.25.0 ou mais novo terminam com a linha `% End of file`, e assim todo corte é percebido
+  ([#3615](https://github.com/UnBBayes/unbbayes/issues/3615)). Em arquivos mais antigos, dois tipos de corte abrem sem mensagem: um logo depois
+  do título da última parte, e um entre dois tipos ordenados, que deixa o segundo tipo sem ordem.
 - `KnowledgeBase_Situation1.plm`: uma situação, na linguagem do PowerLoom: as naves ST0 (a nossa) a ST4, três
   zonas, quatro relatórios de sensor, os instantes T0 a T3 e o que se sabe sobre eles.
 

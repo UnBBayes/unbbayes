@@ -11,6 +11,7 @@ try:
     import analysis_h2 as mixed
     import analysis_h3
     import analysis_h4
+    import simulate_h4
 except ImportError:
     analysis_h3 = None
 
@@ -100,12 +101,12 @@ class H3(unittest.TestCase):
                 l["excluded"] = "timeout"
         self.assertEqual(analysis_h3.report(lines)["questions_without_a_pair"], {"pgmpy-code": 0, "problog": 1})
 
-    def excluded(self, lines, which):
+    def excluded(self, lines, which, reason="timeout"):
         for l in lines:
             if which(l):
                 for k in ("seconds", "output_tokens", "input_tokens", "correct"):
                     del l[k]
-                l["excluded"] = "timeout"
+                l["excluded"] = reason
         return lines
 
     def test_timeouts_of_mcp_do_not_make_it_faster(self):
@@ -115,10 +116,19 @@ class H3(unittest.TestCase):
         self.assertEqual(set(r["verdict"].values()), {"shown in the main result, not shown with: " + analysis_h3.AGAINST_MCP})
         self.assertEqual(r["excluded_runs"], {"mcp": {"runs": 93, "for time": 93}, "pgmpy-code": {"runs": 0, "for time": 0},
                                               "problog": {"runs": 0, "for time": 0}})
+        self.assertFalse(r["h3_holds"])
         # one of three runs of a closed model, on every question
         r = analysis_h3.report(self.excluded(made_up("T1", faster, "openai"), lambda l: l["arm"] == "mcp" and l["seed"] == 1))
         self.assertEqual((r["excluded_runs"]["mcp"]["runs"], r["questions_without_a_pair"]["problog"]), (210, 0))
         self.assertEqual({t["p"] for t in r["versions"][analysis_h3.AGAINST_MCP]["tests"].values()}, {1.0})
+
+    def test_an_outage_is_not_held_against_mcp_and_a_timeout_of_the_other_arm_is_left_out(self):
+        ids, faster = runner.item_ids("T1"), used({"mcp": 200}, {"mcp": 20})
+        for arm, reason in (("mcp", "HTTP 503"), ("problog", "timeout")):
+            r = analysis_h3.report(self.excluded(made_up("T1", faster), lambda l: l["arm"] == arm and l["item"] in ids[:93], reason))
+            tests = r["versions"][analysis_h3.AGAINST_MCP]["tests"]
+            self.assertEqual(tests["wall time", "problog"]["n"], 117)
+            self.assertEqual((r["h3_holds"], r["questions_without_a_pair"]["problog"]), (True, 93))
 
     def test_large_savings_on_fewer_than_half_of_the_questions(self):
         ids = runner.item_ids("T1")
@@ -188,51 +198,95 @@ class H4(unittest.TestCase):
         self.assertLess(analysis_h4.wilson(n - 1, n - 1)[0], 0.5)
         self.assertGreater(analysis_h4.wilson(n, n)[0], 0.5)
 
+    def one(self, classes, human=None, provider="ollama"):
+        """The report of a model whose errors have these classes, and the human says the same, or `human` (a function of the judge's)."""
+        lines = errors(classes, provider)
+        by_run = {(l["item"], l["seed"]): analysis_h4.judged_as(l) for l in lines}
+        read = analysis_h4.to_read(lines)
+        return analysis_h4.report(lines, {k: human(by_run[k]) if human else by_run[k] for k in read})
+
     def test_the_verdicts(self):
-        ids = runner.item_ids("T2")
+        good = self.one(["mapping"] * 30)
         for classes, words in (([], "no errors"), (["mapping"] * 3, "too few errors"), (["mapping"] * 18 + ["numeric"] * 2, "shown"),
                                (["mapping"] * 11 + ["numeric"] * 9, "not shown")):
-            agrees = {(ids[i], 1): c for i, c in enumerate(classes)}
-            self.assertEqual(analysis_h4.report(errors(classes), agrees)["verdict"], words)
+            v = analysis_h4.verdicts({"a": self.one(classes), "b": good, "c": good})
+            self.assertEqual((v["models"]["a"], v["models"]["b"]), (words, "shown"))
 
-    def test_h4_is_not_shown_without_a_judge_that_the_human_confirms(self):
-        ids, classes = runner.item_ids("T2"), ["mapping"] * 18 + ["numeric"] * 2
-        self.assertEqual(analysis_h4.report(errors(classes))["verdict"], analysis_h4.NO_HUMAN)
-        r = analysis_h4.report(errors(classes), {(ids[0], 1): "mapping", (ids[1], 1): "import", (ids[18], 1): "numeric"})
-        self.assertLess(r["kappa"], analysis_h4.MIN_KAPPA)
-        self.assertEqual(r["verdict"], analysis_h4.NO_AGREEMENT)
+    def test_the_judge_is_checked_over_all_models(self):
+        good, bad = self.one(["mapping"] * 30), self.one(["mapping"] * 30, lambda c: "numeric")
+        self.assertEqual(analysis_h4.verdicts({"a": good})["models"], {"a": analysis_h4.TOO_FEW_READ})      # 10 runs read
+        v = analysis_h4.verdicts({"a": good, "b": good, "c": bad})
+        self.assertEqual((v["judge"]["read"], v["judge"]["agreed"]), (30, 20))
+        self.assertEqual(set(v["models"].values()), {analysis_h4.NO_AGREEMENT})
+        v = analysis_h4.verdicts({**{m: good for m in "abdef"}, "c": bad})                                  # 50 of 60 agree
+        self.assertEqual((v["models"]["a"], v["models"]["c"]), ("shown", analysis_h4.NOT_MAPPING))
+
+    def test_a_low_kappa_alone_changes_nothing(self):
+        once = iter(["numeric"])
+        r = self.one(["mapping"] * 30, lambda c: next(once, "mapping"))
+        v = analysis_h4.verdicts({"a": r, "b": self.one(["mapping"] * 30)})
+        self.assertEqual((v["judge"]["agreed"], v["judge"]["kappa"], v["models"]["a"]), (19, 0.0, "shown"))
+
+    def test_the_simulated_rule_stops_a_judge_that_says_mapping_too_often(self):
+        interval, shown = simulate_h4.shares(200, 40, 0.5, 0.95, 0.5)
+        self.assertGreater(interval, 0.6)
+        self.assertLess(shown, 0.12)
+        interval, shown = simulate_h4.shares(200, 20, 0.9, 0.95, 0.05)
+        self.assertGreater(shown, 0.85)
+
+    def test_what_the_human_reads(self):
+        few, many = errors(["mapping"] * 6), errors([("mapping",) * 3] * 70, "openai")
+        self.assertEqual(len(analysis_h4.to_read(few)), 6)
+        read = analysis_h4.to_read(many)
+        self.assertEqual((len(read), len({i for i, _ in read}), read), (14, 14, analysis_h4.to_read(many)))      # one run a question
+        self.assertEqual({s for _, s in read}, {1, 2, 3})
+        for l in many:
+            l.pop("judge_class", None)
+        self.assertEqual(analysis_h4.to_read(many), read)                                       # the judge plays no part
+
+    def test_a_verdict_that_cannot_be_read_counts_against_h4(self):
+        lines = errors(["mapping"] * 10)
+        first = next(l for l in lines if l.get("judge_class"))
+        del first["judge_class"]
+        first["judge_reason"] = "no JSON verdict in the reply"
+        r = analysis_h4.report(lines, {k: "mapping" for k in analysis_h4.to_read(lines)})
+        self.assertEqual((r["versions"][analysis_h4.MAIN]["mapping"], r["agreed_on_mapping_or_not"], r["read_by_the_human"]), (9, 9, 10))
 
     def test_a_question_is_one_case_whatever_its_runs(self):
-        r = analysis_h4.report(errors([("mapping",) * 3, ("mapping", None, "mapping"), ("mapping", "numeric", None),
-                                       ("mapping", "mapping", "tool"), (None, None, "parse")], "openai"))
+        r = self.one([("mapping",) * 3, ("mapping", None, "mapping"), ("mapping", "numeric", None),
+                      ("mapping", "mapping", "tool"), (None, None, "parse")], provider="openai")
         main = r["versions"][analysis_h4.MAIN]
-        self.assertEqual((r["wrong_runs"], main["errors"], main["mapping"]), (11, 5, 3))
+        self.assertEqual((r["wrong_runs"], main["errors"], main["mapping"], r["read_by_the_human"]), (11, 5, 3, 5))
         self.assertEqual((main["classes"]["mixed"], main["classes"]["parse"]), (1, 1))
 
     def test_the_humans_labels_are_a_second_version(self):
-        classes, ids = ["mapping"] * 16 + ["numeric"] * 6, runner.item_ids("T2")
-        r = analysis_h4.report(errors(classes), {(i, 1): c for i, c in zip(ids, ["import"] + classes[1:])})
+        lines = errors(["mapping"] * 16 + ["numeric"] * 6)
+        by_run = {(l["item"], l["seed"]): l.get("judge_class") for l in lines}
+        human = {k: by_run[k] for k in analysis_h4.to_read(lines)}
+        human[next(k for k, c in human.items() if c == "mapping")] = "import"
+        r = analysis_h4.report(lines, human)
         self.assertEqual([r["versions"][v]["mapping"] for v in (analysis_h4.MAIN, analysis_h4.HUMAN)], [16, 15])
-        self.assertEqual(r["verdict"], "shown in the main result, not shown with: " + analysis_h4.HUMAN)
-        self.assertEqual((r["kappa"] > 0.8, r["read_by_the_human"]), (True, 22))
+        good = self.one(["mapping"] * 30)
+        self.assertEqual(analysis_h4.verdicts({"a": r, "b": good, "c": good})["models"]["a"],
+                         "shown in the main result, not shown with: " + analysis_h4.HUMAN)
 
     def test_a_label_on_a_warm_run_is_left_out_and_counted(self):
         spread = sorted(runner.subset(runner.item_ids("T2")))[0]
         lines = errors(["mapping"] * 100)
-        first = runner.item_ids("T2")[0]
-        r = analysis_h4.report(lines, {(spread, 2): "numeric", (first, 1): "mapping"})
-        self.assertEqual((r["read_by_the_human"], r["read_but_not_counted"], r["kappa"]), (1, 1, 1.0))
-        self.assertEqual(r["versions"][analysis_h4.HUMAN]["mapping"], 100)
-        self.assertEqual(r["verdict"], "shown")
+        r = analysis_h4.report(lines, {**{k: "mapping" for k in analysis_h4.to_read(lines)}, (spread, 2): "numeric"})
+        self.assertEqual((r["read_by_the_human"], r["read_but_not_counted"], r["kappa"]), (20, 1, 1.0))
 
     def test_what_is_refused(self):
         lines = errors(["mapping"] * 5)
+        human = {k: "mapping" for k in analysis_h4.to_read(lines)}
         with self.assertRaisesRegex(results.ResultError, "for no wrong run"):
-            analysis_h4.report(lines, {("t2_nothing", 1): "mapping"})
+            analysis_h4.report(lines, {**human, ("t2_nothing", 1): "mapping"})
+        with self.assertRaisesRegex(results.ResultError, "has not read 5 of the 5 runs"):
+            analysis_h4.report(lines)
         for l in lines:
             l.pop("judge_class", None)
         with self.assertRaisesRegex(results.ResultError, "5 wrong runs of mcp have no label"):
-            analysis_h4.report(lines)
+            analysis_h4.report(lines, human)
         with self.assertRaisesRegex(results.ResultError, "no analysis before"):
             analysis_h4.report(errors([])[1:])
 

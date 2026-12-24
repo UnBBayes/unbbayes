@@ -19,6 +19,7 @@ import unbbayes.io.mebn.exceptions.IOMebnException;
 import unbbayes.io.mebn.prowl2rl.IPROWL2RLModelUser;
 import unbbayes.io.mebn.prowl2rl.OWLAPICompatiblePROWL2RLIO;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
+import unbbayes.prs.mebn.entity.ontology.owlapi.OWLAPIObjectEntityContainer;
 import unbbayes.prs.mebn.ontology.protege.IBundleLauncher;
 import unbbayes.prs.mebn.ontology.protege.OWLClassExpressionParserFacade;
 import unbbayes.prs.mebn.ontology.protege.ProtegeBundleLauncher;
@@ -75,6 +76,7 @@ public class Protege41CompatiblePROWL2RLIO extends OWLAPICompatiblePROWL2RLIO{
 			
 			// indicate the super class to use the ontology loaded by protege
 			this.setLastOWLOntology(kit.getOWLModelManager().getActiveOntology());
+			OWLAPIObjectEntityContainer.joinDividedClasses(this.getLastOWLOntology()); // before the reasoner starts (#3598)
 
 			//For the constructor, yes. 
 			if (isToInitializeReasoner()) {

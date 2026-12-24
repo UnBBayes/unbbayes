@@ -178,6 +178,31 @@ public class UbfCutOffTest {
 				UbfIO.getInstance().loadMebn(new File(folder.getRoot(), "Saved.ubf")).getOpeningNotices());
 	}
 
+	/**
+	 * A new file says near its start that it has an end line, so these cuts are noticed too: right after the heading of the last part, and
+	 * after an ordered type, where another one could follow (#3615). A file of an older version, without that line, opens as before.
+	 */
+	@Test
+	public void aNewFileWithoutItsEndLineSaysSo() throws Exception {
+		String complete = new String(saved(open(text)), StandardCharsets.ISO_8859_1).replace("\r\n", "\n");
+		assertTrue(complete, complete.endsWith("\nInstances=T0,T1,T2,T3\n\n% End of file\n"));
+		String promise = complete.split("\n")[1] + "\n";
+		assertTrue(promise, promise.endsWith("% End of file\n"));
+		String heading = "% Object Entity Instances\n";
+		int afterHeading = complete.indexOf(heading) + heading.length();
+		int afterTheType = complete.indexOf("% End of file\n", afterHeading);
+		for (int cut : new int[] { afterHeading, afterTheType, complete.length() - 2 }) {
+			String shorter = complete.substring(0, cut);
+			List<String> notices = open(shorter).getOpeningNotices();
+			assertEquals("cut at " + cut + ": " + notices, 1, notices.size());
+			assertTrue(notices.get(0), notices.get(0).startsWith("Cut.ubf ") && notices.get(0).contains("Saved.owl"));
+			assertEquals("an older file", Collections.emptyList(), open(shorter.replace(promise, "")).getOpeningNotices());
+		}
+		for (String whole : new String[] { complete, complete.trim(), complete.replace("\n", "\r\n"), complete + "% a comment of the user\n" }) {
+			assertEquals(Collections.emptyList(), open(whole).getOpeningNotices());
+		}
+	}
+
 	/** Its .owl reader calls them _1 to _5; the file's 1 to 5 were not found, and all five were lost. */
 	@Test
 	public void stepsWhoseNamesAreNumbersKeepTheirOrder() throws Exception {
