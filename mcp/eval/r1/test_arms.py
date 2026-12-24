@@ -8,6 +8,7 @@ import json
 import os
 import re
 import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -157,6 +158,58 @@ class NoToolsArm(ArmTest):
         self.assertFalse(s["correct_0.001"])
 
 
+def read_tables(text):
+    """The nodes of a structure_text with tables, read back by the rules TABLES gives the model."""
+    nodes, states = [], {}
+    lines = text.split("\n")
+    for line in lines:
+        m = re.match(r"- (\w+)(?: \(.*\))?: states (.*?)(?:; parents (.*))?$", line)
+        if m:
+            nodes.append({"name": m[1], "states": m[2].split(", "), "parents": m[3].split(", ") if m[3] else [], "cpt": []})
+            heading = None
+            continue
+        node = nodes[-1]
+        before, _, groups = line.rpartition(": ")
+        groups = groups.split(" | ")
+        if node["parents"] and heading is None:
+            assert before.split() == node["parents"][:-1], line
+            heading = [g.split("=") for g in groups]
+            assert {name for name, _ in heading} == {node["parents"][-1]}, line
+            continue
+        for i, group in enumerate(groups):
+            given = dict(zip(node["parents"], before.split() + ([heading[i][1]] if node["parents"] else [])))
+            node["cpt"].append({"given": given, "p": [float(x) for x in group.split()]})
+    return nodes
+
+
+class NetworkText(unittest.TestCase):
+
+    def test_the_prompt_holds_every_number_of_all_42_networks(self):
+        for n, w, rep in t1_generate.sweep_cells():
+            spec, _ = t1_generate.make_network(t1_generate.SEED, n, w, rep)
+            nodes = [{k: x[k] for k in ("name", "states", "parents", "cpt")} for x in spec["nodes"]]
+            self.assertEqual(read_tables(arms.structure_text(spec, tables=True)), nodes, spec["name"])
+
+    def test_the_legends_example_is_in_the_layout_of_the_networks(self):
+        rows = [("dry", "low", .9, .1), ("dry", "high", .75, .25), ("wet", "low", .4, .6), ("wet", "high", .3, .7)]
+        spec = {"nodes": [{"name": "Season", "states": ["dry", "wet"], "parents": [], "cpt": [{"given": {}, "p": [.5, .5]}]},
+                          {"name": "Wind", "states": ["low", "high"], "parents": [], "cpt": [{"given": {}, "p": [.5, .5]}]},
+                          {"name": "Rain", "states": ["no", "yes"], "parents": ["Season", "Wind"], "cpt": [
+                              {"given": {"Season": s, "Wind": w}, "p": [a, b]} for s, w, a, b in rows]}]}
+        text = arms.structure_text(spec, tables=True)
+        self.assertIn(text[text.index("- Rain"):], arms.TABLES)
+
+    def test_the_code_arms_get_the_structure_and_a_file_with_the_numbers(self):
+        item = arms.Item("i", SPEC, None, None, {"target": "Disease", "evidence": {"Test": "pos"}}, ["yes", "no"], TRUTH)
+        for arm, name in (("pgmpy-code", "network.bif"), ("problog", "network.pl"), ("stdlib-code", "network.json")):
+            prompt = arms.ARMS[arm]().prompt(item)
+            self.assertIn("- Test: states pos, neg; parents Disease", prompt)
+            self.assertIn(name, prompt)
+            self.assertNotIn(".08", prompt)
+        self.assertEqual(arms.problog_text(SPEC), "0.01::disease(yes); 0.99::disease(no).\n"
+                         "0.9::test(pos); 0.1::test(neg) :- disease(yes).\n0.08::test(pos); 0.92::test(neg) :- disease(no).\n")
+
+
 class CodeArms(ArmTest):
 
     def test_stdlib_code_runs_the_program(self):
@@ -198,6 +251,16 @@ class CodeArms(ArmTest):
         result = arms.ARMS["pgmpy-code-no-repair"]().run(self.item, model, self.work())
         self.assertEqual(len(model.requests), 1)
         self.assertEqual(result.failure, "exec")
+
+    def test_a_program_from_a_reply_that_was_cut_short_is_not_run(self):
+        for arm, text in (("stdlib-code", STDLIB_PROGRAM), ("problog", PROBLOG_PROGRAM)):
+            model = arms.StubModel([arms.Reply(text=text, stop="length")])
+            result = arms.ARMS[arm]().run(self.item, model, self.work())
+            self.assertEqual((result.failure, result.answer, result.repairs), ("length", None, 0))
+
+    def test_a_program_with_half_an_emoji_is_run(self):
+        out, _, rc = arms.run_code("print('\ud83d' != '')", sys.executable, self.work())
+        self.assertEqual((out.strip(), rc), ("True", 0))
 
     def test_a_reply_without_code_is_an_exec_failure(self):
         result = arms.ARMS["stdlib-code"](repair_rounds=0).run(self.item, arms.StubModel(["no code here"]), self.work())
@@ -313,6 +376,23 @@ class McpArms(ArmTest):
         clients = []
         result = self.run_arm("mcp", [self.call("compile"), arms.Reply(text="It failed.")], clients)
         self.assertEqual(result.failure, "tool")
+
+    def test_a_server_that_ends_or_hangs_is_gone(self):
+        for script, limit in (("import sys; sys.stdin.readline()", 30), ("import time; time.sleep(60)", 0.3)):
+            client = arms.McpClient.__new__(arms.McpClient)
+            client.next_id, client.timeout = 1, limit
+            client.proc = subprocess.Popen([sys.executable, "-c", script], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+            with self.assertRaises(arms.ServerGone):
+                client.call("query", {})
+            client.close()
+            client.proc.stdout.close()
+
+    def test_a_server_that_is_gone_is_not_the_models_failure(self):
+        class Dying(FakeClient):
+            def call(self, name, arguments):
+                raise arms.ServerGone("ended")
+        with self.assertRaises(arms.ServerGone):
+            arms.ARMS["mcp"](client_factory=Dying).run(self.item, arms.StubModel([self.call("query")]), self.work())
 
     def test_the_loop_stops_at_the_round_limit(self):
         clients = []

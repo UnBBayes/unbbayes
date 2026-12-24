@@ -10,7 +10,9 @@ import subprocess
 import sys
 import tempfile
 import contextlib
+import fnmatch
 import io
+import re
 import unittest
 from pathlib import Path
 
@@ -50,7 +52,7 @@ class FailSafeTest(unittest.TestCase):
 
     def test_build_files_run_everything(self):
         for path in ('pom.xml', 'modules/pom.xml', 'modules/unbbayes.prs.mebn/pom.xml', '.github/workflows/build.yml',
-                     '.github/actions/maven-setup/action.yml', 'tools/ci/select_jobs.py', 'tools/release/set_versions.py',
+                     '.github/actions/maven-setup/action.yml', 'tools/ci/select_jobs.py', 'tools/release/versions.txt',
                      'mvnw', '.sdkmanrc', '.mvn/wrapper/x.properties'):
             self.assertFull([path])
 
@@ -244,6 +246,179 @@ class PerJobNeedsTest(unittest.TestCase):
         self.assertGreater(len(result['modules']), 30)
 
 
+def code_of(java):
+    """The text of a Java file without its comments (strings that hold // or /* are not told apart: none of ours do that before a path)."""
+    text = re.sub(r'/\*.*?\*/', '', java.read_text(encoding='utf-8', errors='replace'), flags=re.S)
+    return re.sub(r'(?m)^\s*//.*$', '', text)
+
+
+def module_tests():
+    """Every Java test source of the modules and plug-ins."""
+    for top in ('modules', 'plugins'):
+        for path in sorted((ROOT / top).rglob('*.java')):
+            rel = path.relative_to(ROOT).as_posix()
+            if '/src/test/' in rel and not sj.SKIP_PROJECT_PARTS.intersection(rel.split('/')):
+                yield rel, path
+
+
+#: How a script, a workflow or a module's test would name a file of AS_DOCS. A module's own RELEASE.txt doesn't count.
+HEAVY_MUST_NOT_USE = (r'tools/(release|checks|mkdocs|docs|docs-screenshots|design-mockups|gallery)/|tools/ci/test_|release-notes/|mkdocs\.yml|src/changes/'
+                      r'|\bdeploy/|\.github/(workflows|ISSUE_TEMPLATE|pull_request|lychee)|(?<![\w}/.-])(\.\./\.\./|\./)?RELEASE\.txt')
+
+
+class DocsToolingTest(unittest.TestCase):
+    """#3341: files outside docs/ that only the always-run jobs and the Checks and Docs workflows use run what a docs change runs."""
+
+    def test_the_sites_tools_the_release_scripts_and_the_cores_page_tests_skip_the_heavy_jobs(self):
+        for path in ('mkdocs.yml', 'tools/mkdocs/hooks.py', 'tools/checks/x/y.py', 'tools/release/set_versions.py', 'release-notes/123.txt',
+                     'RELEASE.txt', 'src/changes/changes.xml', 'tools/docs-screenshots/HelpMenuShots.java',
+                     'tools/design-mockups/PlugInKit.java', 'tools/docs/check.py', 'tools/gallery/tests/data/x.json', 'deploy/cloudrun/deploy.sh',
+                     'tools/ci/test_ci_tools.py', '.github/workflows/web.yml', '.github/ISSUE_TEMPLATE/bug.yml',
+                     'src/test/java/unbbayes/docs/FirstNetworkPageTest.java', 'src/test/java/unbbayes/docs/TutorialPagesTest.java'):
+            result = pick([path])
+            self.assertFalse(result['full'], path)
+            self.assertEqual(['build', 'headless', 'plugins'], ran(result), path)
+
+    def test_the_exceptions_run_everything(self):
+        for path in ('tools/release/versions.txt', 'src/test/java/unbbayes/docs/TutorialPage.java', 'src/test/java/unbbayes/docs/CitePage.java',
+                     'src/test/java/unbbayes/gui/SomePageTest.java', 'tools/ci/modules-shard.py', '.github/workflows/build.yml', '.github/actions/maven-setup/action.yml',
+                     'tools/ci/class-timeouts.properties', 'tools/plugin-check/x.sh', 'modules/RELEASE.txt', 'src/main/resources/RELEASE.txt'):
+            self.assertTrue(pick([path])['full'], path)
+
+    def test_no_heavy_job_uses_them(self):
+        """What the heavy jobs and the scripts they call name; a new use must take the file off AS_DOCS."""
+        build = (ROOT / '.github/workflows/build.yml').read_text(encoding='utf-8')
+        texts = {}
+        for job in ('newer-java', 'modules-shard', 'launchers', 'learning-macos'):
+            texts['job ' + job] = re.search(r'(?ms)^  %s:\n(.*?)(?=^  [a-z][a-z-]*:\n|\Z)' % re.escape(job), build).group(1)
+        for folder in ('tools/plugin-check', '.github/actions'):
+            for path in (ROOT / folder).rglob('*'):
+                if path.is_file() and path.suffix in ('.sh', '.py', '.yml', '.java', '.xml'):
+                    texts[path.relative_to(ROOT).as_posix()] = path.read_text(encoding='utf-8', errors='replace')
+        for where, text in texts.items():
+            code = '\n'.join(line for line in text.splitlines() if not line.lstrip().startswith('#'))
+            self.assertIsNone(re.search(HEAVY_MUST_NOT_USE, code), where)
+
+    def test_no_module_test_uses_them(self):
+        for rel, path in module_tests():
+            self.assertIsNone(re.search(HEAVY_MUST_NOT_USE, code_of(path)), rel)
+
+    def test_every_entry_is_checked_and_names_something(self):
+        for pattern in sj.AS_DOCS:
+            if not pattern.startswith('src/test/'):
+                self.assertRegex(pattern.replace('*', 'x'), HEAVY_MUST_NOT_USE)
+            self.assertTrue(list(ROOT.glob(pattern)), pattern)
+
+    def test_no_module_test_uses_a_page_test_of_the_core(self):
+        names = [p.stem for p in (ROOT / 'src/test/java/unbbayes/docs').glob('*.java')
+                 if any(fnmatch.fnmatchcase(p.relative_to(ROOT).as_posix(), pattern) for pattern in sj.AS_DOCS)]
+        self.assertIn('TutorialPagesTest', names)
+        self.assertNotIn('TutorialPage', names)
+        used = re.compile(r'\b(%s)\b' % '|'.join(names))
+        for rel, path in module_tests():
+            self.assertIsNone(used.search(code_of(path)), rel)
+
+
+class DocsReadersTest(unittest.TestCase):
+    """#3341: a module test that reads a page runs when the page changes, also when it is no *PageTest (those run in `plugins`)."""
+
+    def test_a_page_selects_the_module_whose_test_reads_it_and_nothing_else(self):
+        for page, module in (('docs/design/lpd2.md', 'modules/unbbayes.prs.mebn'), ('docs/pt/prm.md', 'modules/unbbayes.prs.prm.ru'),
+                             ('docs/developer/learning-benchmark-results.csv', 'modules/unbbayes.learning'),
+                             ('docs/tutorials/mebn-learning-gui.md', 'modules/unbbayes.learning.mebn')):
+            result = pick([page])
+            self.assertEqual([module], result['modules'], page)
+            self.assertEqual(['build', 'headless', 'launchers', 'modules', 'plugins'], ran(result), page)
+        self.assertEqual([], pick(['docs/a.md'])['modules'])
+
+    def test_the_list_names_real_tests_and_real_pages(self):
+        for test, pages in sj.DOCS_READERS.items():
+            self.assertIsNotNone(sj.owner(PROJECTS, test), test)
+            for page in (test, *pages):
+                self.assertTrue((ROOT / page).is_file(), page)
+
+    def test_no_reader_is_missing_and_each_page_it_names_is_listed(self):
+        found = {}
+        for rel, path in module_tests():
+            if rel.endswith('PageTest.java'):
+                continue
+            code = code_of(path)
+            paths = re.findall(r'"(?:\.\./)*(docs(?:/[^"]*)?)"', code)
+            if paths and re.search(r'"(?:\.\./)+docs|projectFile\("docs|TutorialPage\.read\(|, "docs', code):
+                found[rel] = {p for p in paths if '.' in p}
+        self.assertEqual(sorted(sj.DOCS_READERS), sorted(found), 'a module test that reads docs/ belongs in DOCS_READERS (select_jobs.py)')
+        for rel, pages in found.items():
+            self.assertLessEqual(pages, set(sj.DOCS_READERS[rel]), rel)
+
+    def test_the_two_pages_the_learning_dialog_links_to_are_listed(self):
+        """LearnMTheoryTest takes its pages from the dialog's links, so the scan above cannot see them."""
+        gui = ROOT / 'modules/unbbayes.learning.mebn/src/main/java/unbbayes/learning/mebn/gui/resources'
+        linked = {'docs/%s.md' % m for name in ('Resources.java', 'Resources_pt.java')
+                  for m in re.findall(r'"tutorialUrl", "https://[^/"]+/unbbayes/([^"#]+?)/#', (gui / name).read_text(encoding='utf-8'))}
+        self.assertEqual(2, len(linked))
+        self.assertEqual(linked, {p for test, pages in sj.DOCS_READERS.items() if test.endswith('LearnMTheoryTest.java') for p in pages})
+
+
+class QueueDiffTest(unittest.TestCase):
+    """#3341: a queue entry's own change is read in every position, from the shallow clone the job has."""
+
+    def git(self, folder, *args):
+        return subprocess.run(['git', '-C', str(folder), '-c', 'user.name=t', '-c', 'user.email=t@t', *args],
+                              capture_output=True, text=True, check=True).stdout.strip()
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.origin = Path(tmp.name) / 'origin'
+        self.origin.mkdir()
+        self.git(self.origin, 'init', '-q', '-b', 'main')
+        self.shas = []
+        for n, name in enumerate(('base.txt', 'first.txt', 'second.txt', 'third.txt')):   # main, then three entries, each on the one ahead
+            (self.origin / name).write_text('%d a line long enough for git to see a move\n' % n)
+            self.git(self.origin, 'add', '-A')
+            self.git(self.origin, 'commit', '-q', '-m', name)
+            self.shas.append(self.git(self.origin, 'rev-parse', 'HEAD'))
+        self.tmp = Path(tmp.name)
+
+    def clone(self, sha):
+        """A checkout of one commit with fetch-depth 2, as actions/checkout makes it."""
+        folder = self.tmp / ('clone-' + sha[:8])
+        folder.mkdir()
+        self.git(folder, 'init', '-q')
+        self.git(self.origin, 'branch', '-f', 'entry', sha)
+        self.git(folder, 'fetch', '-q', '--depth=2', 'file://%s' % self.origin, 'entry')
+        self.git(folder, 'checkout', '-q', 'FETCH_HEAD')
+        return folder
+
+    def test_the_first_and_a_later_entry_show_their_own_file_only(self):
+        for n, name in ((1, 'first.txt'), (3, 'third.txt')):
+            folder = self.clone(self.shas[n])
+            self.assertEqual([name], sj.changed_files(folder, 'HEAD^1', 'HEAD', self.shas[n - 1]))
+
+    def test_another_base_than_the_one_named_is_not_read(self):
+        folder = self.clone(self.shas[3])
+        for expected in (self.shas[0], '', 'HEAD^1'):
+            self.assertIsNone(sj.changed_files(folder, 'HEAD^1', 'HEAD', expected))
+        self.assertIsNone(sj.changed_files(folder, 'HEAD^7', 'HEAD', self.shas[0]))
+
+    def test_a_moved_file_counts_under_both_names(self):
+        self.git(self.origin, 'mv', 'base.txt', 'moved.txt')
+        self.git(self.origin, 'commit', '-q', '-m', 'move')
+        self.assertEqual(['base.txt', 'moved.txt'], sj.changed_files(self.origin, 'HEAD^1', 'HEAD'))
+
+    def test_a_move_between_modules_selects_both(self):
+        old, new = 'modules/unbbayes.prs.msbn/src/main/java/A.java', 'modules/unbbayes.metaphor/src/main/java/A.java'
+        self.assertLessEqual({'modules/unbbayes.prs.msbn', 'modules/unbbayes.metaphor'}, set(pick([old, new])['modules']))
+
+    def test_an_unread_diff_shows_a_warning_on_the_run(self):
+        run = lambda *args: subprocess.run([sys.executable, str(HERE / 'select_jobs.py'), '--root', str(ROOT), *args], capture_output=True, text=True)
+        bad = run('--base', 'HEAD', '--expect-base', '0' * 40, '--head', 'HEAD')
+        self.assertIn('FULL: could not read the diff', bad.stdout)
+        self.assertRegex(bad.stderr, r'(?m)^::warning ')
+        self.assertNotIn('::warning', bad.stdout)
+        self.assertEqual('', run('docs/a.md').stderr)
+
+
 class PushRangeTest(unittest.TestCase):
     """#1613: a push to main is classified like a diff when it brings its range; everything else runs all."""
 
@@ -281,9 +456,9 @@ class PushRangeTest(unittest.TestCase):
         self.assertTrue(self.ranged(['docs/index.md'], event='schedule')['full'])
 
     def test_an_unreadable_range_runs_everything(self):
-        self.assertIsNone(sj.pushed_files(ROOT, '0' * 40, 'HEAD'))
-        self.assertIsNone(sj.pushed_files(ROOT, '', 'HEAD'))
-        self.assertIsNone(sj.pushed_files(ROOT, 'deadbeef' * 5, 'HEAD'))
+        self.assertIsNone(sj.changed_files(ROOT, '0' * 40, 'HEAD'))
+        self.assertIsNone(sj.changed_files(ROOT, '', 'HEAD'))
+        self.assertIsNone(sj.changed_files(ROOT, 'deadbeef' * 5, 'HEAD'))
         with contextlib.redirect_stdout(io.StringIO()) as out:
             code = sj.main(['--root', str(ROOT), '--event', 'push', '--ref', 'refs/heads/main',
                             '--before', 'deadbeef' * 5, '--format', 'json'])

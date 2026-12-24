@@ -430,7 +430,8 @@ limits and protocol details.
 - **`403` over HTTP.** The request came from a web page on another site (its `Origin` header).
   Add that origin with `--allow-origin` if you trust it.
 - **`timeout`.** The network is too big for the time limit (`--timeout-seconds`, 30 by default),
-  which applies to every tool call.
+  which applies to every tool call. `learn_network` and `fit_cpts` (offered when learning is installed) have
+  their own limit, `--learn-timeout-seconds` (120 by default); past it the network stays open and unchanged.
 - **`busy`.** An earlier call timed out and its inference is still running in the background; the
   server refuses every call until it ends, because two inferences at once could corrupt each
   other. Retry later, or restart the server.

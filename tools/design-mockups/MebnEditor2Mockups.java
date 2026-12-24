@@ -880,13 +880,13 @@ public class MebnEditor2Mockups extends JComponent {
 		dlg.add(DesignKit.column(DesignKit.pad(DesignKit.row(0, title, DesignKit.push()), 14, 18, 8, 18), DesignKit.pad(tabs, 0, 10, 0, 10)), BorderLayout.NORTH);
 		dlg.add(DesignKit.pad(DesignKit.column(DesignKit.strong(t("How should questions be answered?", "Como as perguntas devem ser respondidas?")), DesignKit.gap(10),
 				radio(t("Default algorithm", "Algoritmo padrão"), t("Builds the network from the evidence, then calculates the answer exactly.", "Constrói a rede a partir das evidências e calcula a resposta exatamente."), false), DesignKit.gap(8),
-				radio(t("Bayes-Ball algorithm", "Algoritmo Bayes-Ball"), t("The same, but leaves out nodes that can't change the answer.", "O mesmo, mas deixa de fora nós que não mudam a resposta."), false), DesignKit.gap(8),
+				radio(t("Bayes-Ball algorithm", "Algoritmo Bayes-Ball"), t("Also exact. Finds the nodes that matter while it builds the network, not after. ", "Também exato. Encontra os nós que importam enquanto constrói a rede, não depois. "), false), DesignKit.gap(8),
 				radio(t("Grounded Gibbs sampling", "Amostragem de Gibbs"), t("An approximate answer, by sampling.", "Uma resposta aproximada, por amostragem."), false), DesignKit.gap(8),
 				radio("Noisy-MAX", t("Combines many parents with noisy-MAX. From the Noisy-MAX plug-in.", "Combina muitos pais com noisy-MAX. Do plug-in Noisy-MAX."), true), DesignKit.gap(18),
 				DesignKit.strong(t("Settings for Noisy-MAX", "Configurações do Noisy-MAX")), DesignKit.gap(8), DesignKit.row(10, DesignKit.fixed(DesignKit.body(t("Tolerance (ε)", "Tolerância (ε)")), 120), DesignKit.fixed(DesignKit.field(t("0.00005", "0,00005"), ""), 120), DesignKit.push())),
 				16, 18, 10, 18));
 		dlg.add(DesignKit.pad(DesignKit.edge(DesignKit.row(8, DesignKit.push(), DesignKit.button(t("Cancel", "Cancelar")), DesignKit.primary("OK")), 1, 0, 0, 0), 12, 18, 14, 18), BorderLayout.SOUTH);
-		return over(base, dlg, (W - 520) / 2, (H - 500) / 2, 520, 500, true);
+		return over(base, dlg, (W - 570) / 2, (H - 500) / 2, 570, 500, true);
 	}
 
 	/** An MFrag after Arrange nodes: a row for each kind, and the residents below their parents. The status line offers the way back. */
@@ -969,8 +969,8 @@ public class MebnEditor2Mockups extends JComponent {
 	// ---- first use ----
 
 	static JComponent fresh() {
-		Doc d = new Doc(t("New MTheory", "Nova MTheory"), t("Knowledge base: empty", "Base: vazia"), null, null);
-		JComponent side = side(0, DesignKit.column(DesignKit.item(0, null, t("New MTheory", "Nova MTheory"), t("no MFrags", "sem MFrags"), true)));
+		Doc d = new Doc(t("New_MTheory", "Nova_MTheory"), t("Knowledge base: empty", "Base: vazia"), null, null);
+		JComponent side = side(0, DesignKit.column(DesignKit.item(0, null, t("New_MTheory", "Nova_MTheory"), t("no MFrags", "sem MFrags"), true)));
 		JPanel c = new JPanel(new GridBagLayout()) {
 			@Override
 			protected void paintComponent(Graphics g0) {

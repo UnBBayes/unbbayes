@@ -327,6 +327,12 @@ public class InMemoryOpLog implements OpLog {
 		return list(limit, owner -> user.equals(owner.ownerUser()));
 	}
 
+	/** None: members are kept in PostgreSQL only. */
+	@Override
+	public List<Entry> listJoined(java.util.UUID user, int limit) {
+		return List.of();
+	}
+
 	@Override
 	public List<Entry> listOwnedByGuest(String principal, int limit) {
 		java.util.Objects.requireNonNull(principal, "principal");

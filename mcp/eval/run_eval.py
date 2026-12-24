@@ -27,6 +27,7 @@ in the file is skipped).
 
 import argparse
 import json
+import math
 import os
 import random
 import re
@@ -136,6 +137,9 @@ class Mcp:
         self.proc.wait(timeout=10)
 
 
+MAX_TABLE_ROWS = 100_000        # a model can name so many parents that listing the rows would use up the memory
+
+
 def build_network(mcp, name, nodes, out_file):
     """Builds a network through the MCP tools from {name, states, parents, cpt:[{given, p}]} nodes.
 
@@ -166,6 +170,9 @@ def build_network(mcp, name, nodes, out_file):
                 issues.append("arc %s->%s: %s" % (p, n["name"], r["error"]["code"]))
     for n in nodes:
         states = n["states"]
+        count = math.prod(len(by_name[p]["states"]) for p in parents[n["name"]])
+        if count > MAX_TABLE_ROWS:
+            raise RuntimeError("the table of %s would have %d rows" % (n["name"], count))
         given_rows = {}
         for row in n.get("cpt", []):
             key = tuple(str(row.get("given", {}).get(p, "")).lower() for p in parents[n["name"]])
@@ -189,8 +196,8 @@ def build_network(mcp, name, nodes, out_file):
 
 def valid_row(p, size):
     try:
-        return isinstance(p, list) and len(p) == size and all(float(x) >= 0 for x in p) and sum(float(x) for x in p) > 0
-    except (TypeError, ValueError):
+        return isinstance(p, list) and len(p) == size and all(0 <= float(x) < float("inf") for x in p) and sum(float(x) for x in p) > 0
+    except (TypeError, ValueError, OverflowError):
         return False
 
 
@@ -531,13 +538,13 @@ def last_json(text, key=None, want_list=False):
     for c in candidates:
         try:
             found.append(json.loads(c))
-        except ValueError:
+        except (ValueError, RecursionError):
             pass
     for s in starts:
         try:
             obj, _ = decoder.raw_decode(text[s:])
             found.append(obj)
-        except ValueError:
+        except (ValueError, RecursionError):
             pass
     for obj in reversed(found):
         if want_list:
@@ -560,7 +567,7 @@ def answer_vector(obj, states):
             return [low.get(s.lower()) for s in states] if all(s.lower() in low for s in states) else None
         if isinstance(p, list) and len(p) == len(states):
             return [float(x) for x in p]
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):      # OverflowError: a whole number of 400 digits
         return None
     return None
 

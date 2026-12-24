@@ -249,6 +249,12 @@ Eles impedem que um pedido descontrolado trave o computador. Cada um tem uma op�
 | Máximo de entradas em todas as tabelas de cliques após compilar | 20.000.000 | `--max-clique-entries` |
 | Redes mantidas abertas (a menos usada recentemente fecha) | 8 | `--max-networks` |
 | Limite de tempo de cada chamada | 30 segundos | `--timeout-seconds` |
+| Limite de tempo do aprendizado em `learn_network` e `fit_cpts` | 120 segundos | `--learn-timeout-seconds` |
+| Maior arquivo de dados que `load_data` lê | 64 MiB | `--max-data-file-mb` |
+| Máximo de linhas num conjunto de dados | 100.000 | `--max-data-rows` |
+| Máximo de células (linhas × colunas) em todos os conjuntos de dados de uma rede | 20.000.000 | `--max-data-cells` |
+
+Os quatro últimos são das ferramentas de aprendizado, que o servidor só oferece com o UnBBayes Learning instalado ao lado.
 
 Uma rede grande demais para compilar dentro dos limites é recusada, com uma mensagem que diz qual limite.
 

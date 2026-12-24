@@ -101,8 +101,10 @@ parallel; Ollama runs one model at a time.
   `generate` writes the 42 networks (`.net` and BIF) and the 210 queries with UnBBayes's answers, `crosscheck`
   compares every answer with pgmpy (`r1/requirements-r1.txt`). `r1/t1-manifest.json` is the sweep's record:
   achieved treewidth per network, and each query with its answer. Generated networks go to `work/`.
+  A node has at most 3 parents, so that every network fits a prompt, and each query is the one of 1,000 that needs the widest inference.
   `r1/arms.py` is the arms (#2562): one `run(item, model, workdir)` interface for each arm of the
-  preregistration, a `ChatModel` interface (`StubModel` for the tests) and the scoring of one answer.
+  preregistration, a `ChatModel` interface (`StubModel` for the tests) and the scoring of one answer. `no-tools` has the tables in
+  the prompt; the code arms have the variables and arcs there, and the tables in a file (`network.bif`, `network.pl`, `network.json`).
   `r1/t3_generate.py` is the T3 twins (#2564, #2632): random, plausible (same signs of qualitative influence), renamed and
   anonymized twins, and the scores of two references that need no model (uniform tables, the recalled original), of
   Asia, Child, Insurance and Alarm. `r1/t3-manifest.json` is the record: the eight queries of each version and UnBBayes's
@@ -121,6 +123,23 @@ parallel; Ollama runs one model at a time.
   is the question set.
   `r1/t4_conversations.py` is task T4 (#2565): the 12-turn conversations, the `no-tools` and `mcp` runners over `arms.ChatModel`,
   and the residuals of the five identities with their turn. `r1/t4-manifest.json` has the questions and UnBBayes's answers.
+  `r1/models.py` is the chat adapters (#2853): Ollama, Anthropic and OpenAI over plain HTTP. A prompt that does not fit is reported
+  as `context`, where Ollama by default would drop the oldest messages without an error. The two paid adapters refuse to call out without a link to the
+  approval of the budget. Each local model has one context size for every arm, and a time limit that `runner.py timing` measured.
+  `r1/t3_run.py` is T3's two arms, `no-tools` and `knowledge` (the model writes a JSON spec that UnBBayes builds).
+  `r1/reference.py` runs one correct program per code arm on every T1 query, without a model; `reference.json` (not made yet) will have the
+  queries an engine can't answer within the limits.
+  `r1/runner.py` runs T1 to T4 and writes one line per run: `prepare` builds the networks and checks them against the
+  manifests, `plan` counts the runs, `run` runs what has no line yet. A measured run needs the frozen harness: the
+  deviations log names the commit as "Harness freeze: `<sha>`", and `run` stops if `r1/`, `run_eval.py` or
+  `EvalKit.java` differ from it. `run --smoke --limit 2` tries the runner and marks its lines as not measured.
+  **A measured run has the Mac to itself:** H3 compares wall time, so nothing else heavy runs, and no other program uses Ollama.
+  All arms answer an item one after the other, in an order drawn with a fixed seed. Before a model's first measured run,
+  `timing` measures its time on the longest prompt; put the limit it prints in `models.TIMEOUT_OF` before the freeze.
+  A paid model needs `--paid-approval`, `--price` and `--max-dollars`; `costs.jsonl` in the results folder has what each reply
+  cost, and `run` stops before a request that could pass the amount. The amount is per results folder, so use one folder per approval.
+  `plan --price ... --like RESULTS` estimates the dollars first.
+  `results.py` has the counts of cut-off replies, prompts that didn't fit and excluded runs, per network and arm.
 - `run_eval.py`: the harness (tasks, prompts, model back ends, a small MCP client, scoring).
 - `EvalKit.java`: ground truth through UnBBayes: exact posteriors, forward sampling, K2 learning
   (the Learning plug-in), CPT fitting with a Dirichlet prior, SHD.

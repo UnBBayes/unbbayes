@@ -19,6 +19,9 @@ public abstract class Condition {
 
 	abstract void eachParent(Consumer<ParentReference> action);
 
+	/** Tells how the condition uses each parent. */
+	abstract void eachUse(ParentUses uses);
+
 	private static String part(Condition part, int needed) {
 		return part.binding() >= needed ? part.toString() : "(" + part + ")";
 	}
@@ -52,6 +55,10 @@ public abstract class Condition {
 
 		@Override
 		void eachParent(Consumer<ParentReference> action) {
+		}
+
+		@Override
+		void eachUse(ParentUses uses) {
 		}
 
 		@Override
@@ -89,6 +96,17 @@ public abstract class Condition {
 		}
 
 		@Override
+		void eachUse(ParentUses uses) {
+			if (left instanceof Expression.Parent && right.isConstant()) {
+				uses.threshold(((Expression.Parent) left).parent, comparison, right.evaluate(null));
+			} else if (right instanceof Expression.Parent && left.isConstant()) {
+				uses.threshold(((Expression.Parent) right).parent, comparison.swapped(), left.evaluate(null));
+			} else {
+				eachParent(uses::value);
+			}
+		}
+
+		@Override
 		public String toString() {
 			return left + " " + comparison + " " + right;
 		}
@@ -122,6 +140,11 @@ public abstract class Condition {
 		}
 
 		@Override
+		void eachUse(ParentUses uses) {
+			uses.state(parent, state);
+		}
+
+		@Override
 		public String toString() {
 			return parent + (equal ? " = " : " != ") + Tokens.state(state);
 		}
@@ -147,6 +170,11 @@ public abstract class Condition {
 		@Override
 		void eachParent(Consumer<ParentReference> action) {
 			inner.eachParent(action);
+		}
+
+		@Override
+		void eachUse(ParentUses uses) {
+			inner.eachUse(uses);
 		}
 
 		@Override
@@ -181,6 +209,12 @@ public abstract class Condition {
 		void eachParent(Consumer<ParentReference> action) {
 			left.eachParent(action);
 			right.eachParent(action);
+		}
+
+		@Override
+		void eachUse(ParentUses uses) {
+			left.eachUse(uses);
+			right.eachUse(uses);
 		}
 
 		@Override

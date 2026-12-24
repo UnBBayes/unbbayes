@@ -208,6 +208,38 @@ def test_the_tables_of_the_design_page_get_their_keys_back(tmp_path):
     assert "| Object_TimeStep.Object | Object.id | 6 of 6 | once you confirm it |" in text
 
 
+def test_the_report_says_that_a_links_columns_are_not_learned(tmp_path):
+    """Only for a link of several columns that is used, or that waits to be confirmed (#3313)."""
+    said = (
+        "**The columns airport, day and hour are used to find the row in Weather, so they aren't learned themselves.** If one of "
+        "them matters, add a copy of it to Flight under another name"
+    )
+    for at in ("stated", "proposed", "dropped", "one"):
+        (tmp_path / at).mkdir()
+    assert owndata.render_check(check_data(flights(tmp_path / "stated")).report).count(said) == 1
+    proposed = check_data(bare(tmp_path / "proposed", {"Weather": WEATHER, "Flight": FLIGHT})).report
+    assert not proposed["ready"] and owndata.render_check(proposed).count(said) == 1
+    links = [link("Flight", ["airport", "day"], "Weather")]  # not used: the key has three columns
+    src = folder(
+        tmp_path / "dropped", {"Weather": WEATHER, "Flight": FLIGHT}, keys={"Weather": PARTS}, foreign_keys=links
+    )
+    assert "aren't learned" not in owndata.render_check(check_data(src).report)
+    tables = {"Region": ["id,z", "1,a", "2,b"], "Report": ["id,region_id,y", "1,1,u", "2,2,v", "3,1,u"]}
+    assert "aren't learned" not in owndata.render_check(check_data(bare(tmp_path / "one", tables)).report)
+
+
+def test_a_copy_of_a_links_column_is_learned(tmp_path):
+    """The way around it that the report gives: the copy is a column to learn, and the link is still used (#3313)."""
+    head, *lines = FLIGHT
+    flight = [f"{head},hour_of_day"] + [f"{x},{x.split(',')[3]}" for x in lines]
+    c = check_data(flights(tmp_path, flight=flight))
+    learned = {(x["table"], x["column"]): x["learn"] for x in c.report["columns"]}
+    assert learned["Flight", "hour_of_day"] and not learned["Flight", "hour"]
+    assert "Flight.hour_of_day" in c.loaded.order
+    (k,) = c.report["links"]
+    assert k["used"] and k["columns"] == PARTS and k["match"] == k["rows"] == 5
+
+
 def test_weather_is_found_by_the_columns_it_shares(tmp_path):
     guess = proposals(check_data(bare(tmp_path, {"Weather": WEATHER, "Flight": FLIGHT})).report)
     assert guess["Weather"] == {"key": PARTS, "links": []}

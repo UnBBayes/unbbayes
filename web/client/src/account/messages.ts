@@ -65,6 +65,8 @@ export interface AccountMessages {
   sessionsTitle: string;
   sessionsLead: string;
   sessionsCheck: string;
+  /** After sessionsCheck: signing out ends no API token (#3335). `link` goes to the tokens page. */
+  sessionsTokens: { before: string; link: string; after: string };
   signOutEverywhere: string;
   signedOutElsewhere: string;
   failed: string;
@@ -147,6 +149,7 @@ const en: AccountMessages = {
   sessionsTitle: 'Sessions',
   sessionsLead: 'Sign out this browser and every other one that is signed in to your account.',
   sessionsCheck: "If you think someone else got in, first check the sign-in methods above and unlink any you don't recognise: a linked method still works after signing out.",
+  sessionsTokens: { before: 'API tokens still work too: check your ', link: 'API tokens', after: " and revoke any you don't recognise." },
   signOutEverywhere: 'Sign out everywhere',
   signedOutElsewhere: "You've been signed out. Sign in again to go on.",
   failed: "That didn't work. Try again in a minute.",
@@ -255,6 +258,7 @@ const pt: AccountMessages = {
   sessionsTitle: 'Sessões',
   sessionsLead: 'Sair deste navegador e de todos os outros em que sua conta está aberta.',
   sessionsCheck: 'Se você acha que outra pessoa entrou, confira antes as formas de entrar acima e desvincule as que não reconhece: uma forma vinculada continua funcionando depois de sair.',
+  sessionsTokens: { before: 'Os tokens de API também continuam funcionando: confira seus ', link: 'tokens de API', after: ' e revogue os que não reconhece.' },
   signOutEverywhere: 'Sair de todos os lugares',
   signedOutElsewhere: 'Sua sessão terminou. Entre de novo para continuar.',
   failed: 'Não funcionou. Tente de novo em um minuto.',

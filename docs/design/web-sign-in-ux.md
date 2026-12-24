@@ -212,8 +212,13 @@ A banner on each legacy network, under the top bar:
  │  Share "Asia"                                  ✕  │
  │                                                   │
  │  Links                                            │
- │   Can view   web.unbbayes.org/n/…  [Copy] [Revoke]  │
  │   [ + New link   ( Can view ▾ ) ]                 │
+ │   ┌ Copy this link now. You won't see it again. ┐ │
+ │   │ [ https://web.unbbayes.org/n/…  ]    [Copy] │ │
+ │   └─────────────────────────────────────────────┘ │
+ │   Can view · made 24 Dec 2026, 14:05   [Revoke]   │
+ │   Can edit · made 20 Dec 2026, 09:12   [Revoke]   │
+ │   Lost a link? Revoke it and make a new one.      │
  │                                                   │
  │  People                                           │
  │   Rommel (you)                 Owner              │
@@ -225,6 +230,8 @@ A banner on each legacy network, under the top bar:
  └───────────────────────────────────────────────────┘
 ```
 
+- **A link is shown once,** because the server keeps only a fingerprint of it ([#1349](https://github.com/UnBBayes/unbbayes/issues/1349)). The new link stands above the list, with the focus on **Copy**, until the
+  dialog closes or another link is made. Older rows have no **Copy**. They have the time, because two links may be made on one day, and `no end date`, `until {date}` or `ended on {date}`.
 - **Copy:** the full link goes to the clipboard, with a toast: `Link copied. Anyone with it can
   {view/edit}.`
 - **Opening someone else's link, signed in:** a strip, `{Owner} shared this network with you as

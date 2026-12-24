@@ -25,7 +25,7 @@ export interface TopBarProps {
   /** Where the logo and name lead (the start page, #1256); without it they are not a link. */
   homeHref?: string;
   /** The File menu's items (New network, Open a file…, #1256); no menu without any. */
-  fileItems?: { label: string; onSelect: () => void }[];
+  fileItems?: { label: string; onSelect: () => void; /** The item opens a dialog, which takes the focus. */ opensDialog?: boolean }[];
   /**
    * Makes the title editable in place (#1262): it is called with the trimmed new name when that
    * changed and is not empty. Without it the title is plain text (a closed network, the start page).
@@ -117,7 +117,33 @@ function TitleEdit({ messages, title, renaming, onRenaming, onRename }: {
   );
 }
 
+/**
+ * For a menu item that opens a dialog. A closing menu gives the focus back to its button, which would take it from a
+ * dialog that is already open. So the dialog opens after that, and then finds the button to give the focus back to.
+ */
+function useAfterClose() {
+  const button = useRef<HTMLButtonElement>(null);
+  const next = useRef<(() => void) | null>(null);
+  return {
+    button,
+    later: (run: () => void) => () => {
+      next.current = run;
+    },
+    onCloseAutoFocus: (event: Event) => {
+      const run = next.current;
+      next.current = null;
+      if (run) {
+        event.preventDefault();
+        button.current?.focus();
+        run();
+      }
+    },
+  };
+}
+
 export function TopBar({ messages, title, actions, exports, exportHint, onShortcuts, homeHref, fileItems, onRename, renaming = false, onRenaming }: TopBarProps) {
+  const file = useAfterClose();
+  const help = useAfterClose();
   return (
     <header className="ub-topbar">
       {homeHref ? (
@@ -139,15 +165,15 @@ export function TopBar({ messages, title, actions, exports, exportHint, onShortc
       {actions}
       {fileItems && fileItems.length > 0 && (
         <Menu.Root>
-          <Menu.Trigger className="ub-button">
+          <Menu.Trigger ref={file.button} className="ub-button">
             <Icon name="folder-open" />
             {messages.fileMenu}
             <span className="ub-caret" aria-hidden="true" />
           </Menu.Trigger>
           <Menu.Portal>
-            <Menu.Content className="ub-menu" align="end" sideOffset={4}>
+            <Menu.Content className="ub-menu" align="end" sideOffset={4} onCloseAutoFocus={file.onCloseAutoFocus}>
               {fileItems.map((item) => (
-                <Menu.Item key={item.label} className="ub-menu-item" onSelect={item.onSelect}>
+                <Menu.Item key={item.label} className="ub-menu-item" onSelect={item.opensDialog ? file.later(item.onSelect) : item.onSelect}>
                   {item.label}
                 </Menu.Item>
               ))}
@@ -189,18 +215,18 @@ export function TopBar({ messages, title, actions, exports, exportHint, onShortc
       {onShortcuts ? (
         <Menu.Root>
           <Tip label={messages.helpMenu}>
-            <Menu.Trigger className="ub-icon-button" aria-label={messages.helpMenu}>
+            <Menu.Trigger ref={help.button} className="ub-icon-button" aria-label={messages.helpMenu}>
               <Icon name="circle-question-mark" />
             </Menu.Trigger>
           </Tip>
           <Menu.Portal>
-            <Menu.Content className="ub-menu" align="end" sideOffset={4}>
+            <Menu.Content className="ub-menu" align="end" sideOffset={4} onCloseAutoFocus={help.onCloseAutoFocus}>
               <Menu.Item className="ub-menu-item" asChild>
                 <a href={messages.userGuideUrl} target="_blank" rel="noreferrer">
                   {messages.userGuide}
                 </a>
               </Menu.Item>
-              <Menu.Item className="ub-menu-item" onSelect={onShortcuts}>
+              <Menu.Item className="ub-menu-item" onSelect={help.later(onShortcuts)}>
                 {messages.shortcutsTitle}
                 <kbd>?</kbd>
               </Menu.Item>

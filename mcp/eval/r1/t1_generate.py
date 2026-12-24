@@ -19,10 +19,14 @@ The design, as preregistered, and what this file adds:
   target), evidential (descendants) and intercausal (at least one finding is a common child of the target and
   another node). The type stream cycles over the 42 x 5 = 210 queries, so each type gets exactly 70.
 
-One choice the preregistration leaves open (logged in the deviations log, see PR): with arcs oriented along the
-k-tree's construction order, a node can have w parents, and its CPT has about 2.5^w rows: millions for w = 15.
-The arc-deletion step therefore also caps the number of parents per node (MAX_PARENTS); the achieved
-treewidth is measured and reported, and is lower than the target for the widest cells.
+Two choices the preregistration leaves open (deviations log): with arcs oriented along the k-tree's construction
+order, a node can have w parents, and its CPT has about 2.5^w rows: millions for w = 15. The random arc deletion is
+therefore a cap of 3 parents per node (MAX_PARENTS), and nothing more is deleted. The text of a network then stays
+about equally long whatever its treewidth, and fits a prompt (#2853: with 8 parents it reached 8.8 million characters).
+The achieved treewidth is measured and reported, and is lower than the target for the widest cells.
+
+A query needs only a part of its network, and with few parents that part is much narrower than the network. So each query
+is the widest of CANDIDATES random ones (ranked_queries), and the manifest has the width it needs. H2 goes by that width.
 """
 import argparse
 import itertools
@@ -43,10 +47,13 @@ NETWORKS_PER_CELL = 2
 QUERIES_PER_NETWORK = 5
 QUERY_TYPES = ("causal", "evidential", "intercausal")
 STATES = (2, 3)                 # 2-3 states per node
-MAX_PARENTS = 8                 # CPT cap (see the module docstring)
-DELETE_FRACTION = 0.15          # share of the remaining arcs deleted at random, after the cap
+MAX_PARENTS = 3                 # CPT cap (see the module docstring)
+DELETE_FRACTION = 0             # share of the remaining arcs deleted at random, after the cap: the cap is the deletion
 MAX_FINDINGS = 5
-PROB_DECIMALS = 6
+CANDIDATES = 1000               # queries drawn for each one kept: the one that needs the widest inference (query_width)
+NEAR_CERTAIN = 0.995            # as in T3: a query with a state above this is not kept
+BATCH = 10                      # candidates per query that UnBBayes answers at once
+PROB_DECIMALS = 3               # and no probability is 0 (dirichlet_row)
 CROSSCHECK_TOLERANCE = 1e-4     # UnBBayes keeps CPTs and potentials as 32-bit floats (see crosscheck)
 
 
@@ -154,40 +161,114 @@ def relations(spec):
             "descendants": {x: closure(x, children) for x in parents}}
 
 
-def make_queries(seed, spec, rep_key, types):
-    """One query per entry of `types` (causal, evidential or intercausal), with 1-5 findings.
+def draw_query(rng, rel, names, states, kind):
+    """One random query of a type, with 1-5 findings, or None when the drawn target cannot have one (no ancestors, no
+    descendants, no common child)."""
+    target = rng.choice(names)
+    if kind == "intercausal":
+        common = [c for c in sorted(rel["children"][target]) if len(rel["parents"][c]) > 1]
+        if not common:
+            return None
+        first = rng.choice(common)
+        extra = [x for x in names if x not in (target, first)]
+        findings = [first] + rng.sample(extra, min(len(extra), rng.randint(0, MAX_FINDINGS - 1)))
+    else:
+        pool = sorted(rel["ancestors" if kind == "causal" else "descendants"][target])
+        findings = rng.sample(pool, min(len(pool), rng.randint(1, MAX_FINDINGS))) if pool else []
+    if not findings:
+        return None
+    return {"type": kind, "target": target, "evidence": {f: rng.choice(states[f]) for f in sorted(findings)}}
 
-    A type that a drawn target cannot support (no ancestors, no descendants, no common child) redraws the
-    target; the draws are deterministic, so the same seed gives the same queries.
-    """
+
+def query_width(spec, target, findings):
+    """The width of exact inference for one query: the largest number of neighbours a variable has when it is eliminated,
+    in min-fill order, on the part of the network the query needs. That part has the target, the findings and their
+    ancestors, without the findings themselves and without what they cut off from the target. An upper bound, as min-fill
+    is a heuristic. The network's treewidth can be far larger (#2853)."""
+    parents = {x["name"]: x["parents"] for x in spec["nodes"]}
+    needed, todo = set(), [target, *findings]
+    while todo:
+        v = todo.pop()
+        if v not in needed:
+            needed.add(v)
+            todo.extend(parents[v])
+    near = {v: set() for v in needed if v not in findings}
+    for v in needed:
+        family = [x for x in [v, *parents[v]] if x not in findings]
+        for x in family:
+            near[x].update(y for y in family if y != x)
+    reached, todo = {target}, [target]
+    while todo:
+        new = near[todo.pop()] - reached
+        reached |= new
+        todo.extend(new)
+    near = {v: near[v] for v in reached}
+    width = 0
+    while near:
+        v = min(near, key=lambda u: (sum(1 for x in near[u] for y in near[u] if x < y and y not in near[x]), len(near[u]), u))
+        width = max(width, len(near[v]))
+        for x in near[v]:
+            near[x] |= near[v] - {x}
+            near[x].discard(v)
+        del near[v]
+    return width
+
+
+def is_lookup(spec, rel, query):
+    """Whether the answer is one row of the target's table: its parents are all findings, and no descendant is one."""
+    found = set(query["evidence"])
+    return set(rel["parents"][query["target"]]) <= found and not found & rel["descendants"][query["target"]]
+
+
+def ranked_queries(seed, spec, rep_key, types):
+    """For each entry of `types`, CANDIDATES random queries of that type that are not lookups, the widest first and, at the
+    same width, in the order they were drawn. Deterministic: the same seed gives the same lists."""
     rng = random.Random(network_seed(seed, *rep_key) + 7919)
     rel = relations(spec)
     states = {x["name"]: x["states"] for x in spec["nodes"]}
     names = [x["name"] for x in spec["nodes"]]
-    queries = []
+    widths, ranked = {}, []
     for kind in types:
-        for _ in range(1000):
-            target = rng.choice(names)
-            if kind == "causal":
-                pool = sorted(rel["ancestors"][target])
-                findings = rng.sample(pool, min(len(pool), rng.randint(1, MAX_FINDINGS))) if pool else []
-            elif kind == "evidential":
-                pool = sorted(rel["descendants"][target])
-                findings = rng.sample(pool, min(len(pool), rng.randint(1, MAX_FINDINGS))) if pool else []
-            else:
-                common = [c for c in sorted(rel["children"][target]) if len(rel["parents"][c]) > 1]
-                if not common:
-                    continue
-                first = rng.choice(common)
-                extra = [x for x in names if x not in (target, first)]
-                findings = [first] + rng.sample(extra, min(len(extra), rng.randint(0, MAX_FINDINGS - 1)))
-            if findings:
+        drawn, misses = [], 0
+        while len(drawn) < CANDIDATES:
+            query = draw_query(rng, rel, names, states, kind)
+            if query is None:
+                misses += 1
+                if misses > 100 * CANDIDATES:
+                    raise RuntimeError("no %s query in %s" % (kind, spec["name"]))
+                continue
+            drawn.append(query)
+        for query in drawn:
+            key = query["target"], *query["evidence"]
+            if key not in widths:
+                widths[key] = query_width(spec, query["target"], set(query["evidence"]))
+            query.update(width=widths[key], findings=len(query["evidence"]))
+        ranked.append(sorted((q for q in drawn if not is_lookup(spec, rel, q)), key=lambda q: -q["width"]))
+    return ranked
+
+
+def usable(answer):
+    """Whether a question is worth asking: its evidence is possible, and no state of the answer is nearly certain."""
+    return answer is not None and abs(sum(answer["p"]) - 1.0) <= 1e-3 and max(answer["p"]) <= NEAR_CERTAIN
+
+
+def choose_queries(ranked, ask):
+    """The first usable candidate of each list, and none twice, with its answer. `ask` gives UnBBayes's answers to a list
+    of queries; it is asked in batches, because each call starts Java."""
+    chosen = []
+    batches = [candidates[:BATCH] for candidates in ranked]
+    answers = iter(ask([q for batch in batches for q in batch]))
+    for candidates, batch in zip(ranked, batches):
+        known = [next(answers) for _ in batch]
+        for i, query in enumerate(candidates):
+            answer = known[i] if i < len(known) else ask([query])[0]
+            taken = any((query["target"], query["evidence"]) == (c["target"], c["evidence"]) for c, _ in chosen)
+            if usable(answer) and not taken:
+                chosen.append((query, answer))
                 break
         else:
-            raise RuntimeError("no %s query in %s" % (kind, spec["name"]))
-        queries.append({"type": kind, "target": target,
-                        "evidence": {f: rng.choice(states[f]) for f in sorted(findings)}})
-    return queries
+            raise RuntimeError("no usable query among %d candidates" % len(candidates))
+    return chosen
 
 
 def sweep_cells():
@@ -213,11 +294,17 @@ def classpath():
     return run_eval.CLASSPATH
 
 
+KIT_TIMEOUT = 3600              # seconds for one EvalKit command
+
+
 def kit(*args):
     """Runs an EvalKit command and returns its JSON result (the last line of stdout)."""
     env = dict(os.environ, JAVA_TOOL_OPTIONS="-Djava.awt.headless=true -Dapple.awt.UIElement=true")
-    out = subprocess.run(["java", "-cp", classpath(), os.path.join(EVAL, "EvalKit.java")] + [str(a) for a in args],
-                         capture_output=True, text=True, env=env, timeout=3600)
+    try:
+        out = subprocess.run(["java", "-cp", classpath(), os.path.join(EVAL, "EvalKit.java")] + [str(a) for a in args],
+                             capture_output=True, text=True, env=env, timeout=KIT_TIMEOUT)
+    except subprocess.TimeoutExpired:
+        raise RuntimeError("EvalKit %s gave no answer in %d s" % (args[0], KIT_TIMEOUT)) from None
     if out.returncode != 0:
         raise RuntimeError("EvalKit %s failed: %s" % (args[0], out.stderr[-2000:]))
     return json.loads(out.stdout.strip().splitlines()[-1])
@@ -246,6 +333,7 @@ def generate(out, seed=SEED, cells=None, log=print):
     os.makedirs(out, exist_ok=True)
     cells = cells or sweep_cells()
     manifest = {"task": "T1", "seed": seed, "max_parents": MAX_PARENTS, "delete_fraction": DELETE_FRACTION,
+                "candidates": CANDIDATES,
                 "networks": [], "queries": []}
     for index, (n, w, rep) in enumerate(cells):
         spec, facts = make_network(seed, n, w, rep)
@@ -260,9 +348,9 @@ def generate(out, seed=SEED, cells=None, log=print):
         facts.update(id=name, treewidth=width["treewidth"], max_clique_states=width["max_clique_states"],
                      cliques=width["cliques"])
         manifest["networks"].append(facts)
-        queries = make_queries(seed, spec, (n, w, rep), query_types_for(index))
-        answers = kit_queries(out, name, net, queries)
-        for j, (q, a) in enumerate(zip(queries, answers)):
+        ranked = ranked_queries(seed, spec, (n, w, rep), query_types_for(index))
+        queries = choose_queries(ranked, lambda asked: kit_queries(out, name, net, asked))
+        for j, (q, a) in enumerate(queries):
             q.update(id="%s_q%d" % (name, j + 1), network=name, truth=a["p"], states=a["states"])
             manifest["queries"].append(q)
         log("%s: treewidth %d (target %d), %d arcs, %d queries" % (name, width["treewidth"], w, facts["arcs"], len(queries)))
@@ -277,8 +365,6 @@ def kit_queries(out, name, net, queries):
         json.dump([{"target": q["target"], "evidence": q["evidence"]} for q in queries], f)
     answers = kit("query", net, path)
     os.remove(path)
-    if any(a is None for a in answers):
-        raise RuntimeError("impossible evidence in %s" % name)
     return answers
 
 
