@@ -335,6 +335,10 @@ parent with arguments: such a name matches none of them. A parent in the conditi
 variables stands after `any` or `all`. In `any t have (OperatorSpecies = Klingon)`, `OperatorSpecies` needs `st`, and
 without it the comparison is always false.
 
+From MEBN 1.24.0 a query warns about such a name too, when its answer uses the table. Earlier versions left the old name in
+the tables when you renamed a variable, so a file saved with one of them can have it. Correct the name in the table, and ask
+again.
+
 Click **OK**, then **Exit**. **Compile** does not change the model; only **Save** does.
 
 **Close the model's window** when you are done. If you changed the model, for example with **Save** in the table's window,
