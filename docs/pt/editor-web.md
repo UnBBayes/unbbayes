@@ -275,6 +275,8 @@ Os nós de que um resultado trata ficam destacados no canvas.
   Esses nós precisam compartilhar uma clique com o nó, como os pais dele.
 - **Evidência suave pela regra de Jeffrey.** No diálogo de evidência suave, escolha o *Tipo de evidência suave* e
   dê a cada estado a probabilidade que ele deve ter, dadas as outras evidências.
+  Com vários nós assim, cada um fica com os seus números, e o resto da rede muda o mínimo possível. As outras evidências são
+  usadas primeiro.
 - **Abas de análise.** *Árvore de junção* compila a rede e mostra suas cliques e o log de compilação (clique em
   uma clique para destacar seus nós). *Cenários* carrega um CSV de casos, roda cada linha separadamente e deixa
   baixar as probabilidades em CSV. *Avaliação* é o Avaliar rede do desktop: quão bem observar alguns nós

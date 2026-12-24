@@ -272,6 +272,8 @@ Nodes that a result is about are ringed on the canvas.
   Those nodes must share a clique with the node, such as its parents.
 - **Soft evidence by Jeffrey's rule.** In the soft evidence dialog, choose *Kind of soft evidence* and give
   each state the probability it should end up with, given the other evidence.
+  With several such nodes, each one ends on your numbers, and the rest of the network changes as little as possible.
+  Other evidence is used first.
 - **Analysis tabs.** *Junction tree* compiles the network and shows its cliques and the compilation log (click a
   clique to ring its nodes). *Scenarios* loads a CSV of cases, runs each row on its own and lets you download the
   probabilities as CSV. *Evaluation* is the desktop's Evaluate network: how well observing some nodes

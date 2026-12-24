@@ -410,8 +410,8 @@ public class BeliefUpdates {
 		for (Map.Entry<TreeVariable, Observation> each : observations.entrySet()) {
 			each.getValue().enterInto(each.getKey());
 		}
-		algorithm.propagate();
 		try {
+			algorithm.propagate(); // refuses new probabilities that don't fit (#3494)
 			JunctionTreeAlgorithm.checkEvidence(algorithm);
 			return null;
 		} catch (ImpossibleEvidenceException e) {

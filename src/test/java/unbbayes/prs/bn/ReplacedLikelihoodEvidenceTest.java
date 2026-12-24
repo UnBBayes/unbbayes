@@ -215,7 +215,7 @@ public class ReplacedLikelihoodEvidenceTest {
 		chain.assertRight("only A");
 	}
 
-	/** With <i>Use soft evidence</i>, the engine turns the new probabilities into a likelihood; that one stays in force. */
+	/** With <i>Use soft evidence</i>, a node stays on its new probabilities when those of another node change or go (#3494). */
 	@Test
 	public void newProbabilitiesOfAnotherNodeCountAfterOneIsTakenBack() throws Exception {
 		Case example = example();
@@ -225,12 +225,13 @@ public class ReplacedLikelihoodEvidenceTest {
 		example.nodes.get(1).addLikeliHood(new float[] { 0.5f, 0.5f });
 		assertTrue(example.propagate());
 		assertEquals("B is where it was put", 0.5, example.nodes.get(1).getMarginalAt(0), 1e-4);
-		// B was at 0.3 * 0.6 + 0.7 * 0.8 = 0.74, so its likelihood is 0.5 / 0.74 to 0.5 / 0.26
-		example.evidence.put(1, new Evidence(-1, 0.5f / 0.74f, 0.5f / 0.26f));
 		example.nodes.get(0).addLikeliHood(new float[] { 0.8f, 0.2f });
 		assertTrue(example.propagate());
 		assertEquals("A is where it was put", 0.8, example.nodes.get(0).getMarginalAt(0), 1e-4);
+		assertEquals("and B still is", 0.5, example.nodes.get(1).getMarginalAt(0), 1e-4);
 		example.takeBack(0);
+		// without evidence, A is 0.6 and B is 0.6 * 0.6 + 0.4 * 0.8 = 0.68, so B's likelihood is 0.5 / 0.68 to 0.5 / 0.32
+		example.evidence.put(1, new Evidence(-1, 0.5f / 0.68f, 0.5f / 0.32f));
 		example.assertRight("only B");
 	}
 
