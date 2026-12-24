@@ -231,7 +231,9 @@ public class PrOwlIO extends PROWLModelUser implements MebnIO {
 			jenaOWLModel = null;
 		}
 
-		saver.saveMebn(file, mebn, jenaOWLModel);
+		// the old files stay as they were if this fails (#3242)
+		final JenaOWLModel ontology = jenaOWLModel;
+		SafeSave.write(file, written -> saver.saveMebn(written, mebn, ontology));
 
 	   // update reference to last edited ontology
 	   try{
