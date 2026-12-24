@@ -147,6 +147,10 @@ public class LearningRunTest {
 			assertEquals(method.name(), learn(LearningRequest.of(writtenOut).method(method)),
 					learn(LearningRequest.of(counted).method(method)));
 		}
+		for (LearningScore score : LearningScore.values()) { // MDL took the number of rows for the number of cases
+			LearningRequest.Builder request = LearningRequest.of(writtenOut).method(LearningMethod.TABU).score(score);
+			assertEquals(score.name(), learn(request), learn(LearningRequest.of(counted).method(LearningMethod.TABU).score(score)));
+		}
 	}
 
 	@Test
