@@ -3,6 +3,7 @@ package unbbayes.controller.mebn;
 import java.io.File;
 import java.text.MessageFormat;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.regex.Pattern;
 import java.util.Set;
@@ -443,15 +444,50 @@ public class ModelController {
 		return mfrag;
 	}
 
-	/** Removes an MFrag. If it was the current one, the first of the others is, or none when it was the last. */
+	/**
+	 * Removes an MFrag, and frees its name and those of its nodes. If it was the current one, the first of the others is,
+	 * or none when it was the last.
+	 */
 	public void removeMFrag(MFrag mfrag) {
 		MFrag current = model.getCurrentMFrag();
+		Set<String> names = namesOf(mfrag); // while it still has its nodes
 		model.removeDomainMFrag(mfrag); // which leaves the model with no current MFrag
-		model.getNamesUsed().remove(mfrag.getName());
+		free(names);
 		if (current == mfrag) {
 			current = model.getDomainMFragList().isEmpty() ? null : model.getDomainMFragList().get(0);
 		}
 		model.setCurrentMFrag(current);
+	}
+
+	/** @return the names in use that an MFrag has: its own and its nodes', but not its variables', which only it knows */
+	private static Set<String> namesOf(MFrag mfrag) {
+		Set<String> names = new HashSet<String>();
+		names.add(mfrag.getName());
+		for (Node node : mfrag.getNodes()) {
+			if (!(node instanceof OrdinaryVariable)) {
+				names.add(node.getName());
+			}
+		}
+		return names;
+	}
+
+	/** Frees the names of something that was removed, except those that something else in the model has. */
+	private void free(Set<String> names) {
+		Set<String> free = new HashSet<String>(names);
+		free.remove(model.getName());
+		for (MFrag mfrag : model.getDomainMFragList()) {
+			free.removeAll(namesOf(mfrag));
+		}
+		for (ObjectEntity entity : model.getObjectEntityContainer().getListEntity()) {
+			free.remove(entity.getName());
+		}
+		for (ObjectEntityInstance instance : model.getObjectEntityContainer().getListEntityInstances()) {
+			free.remove(instance.getName());
+		}
+		for (CategoricalStateEntity state : model.getCategoricalStatesEntityContainer().getListEntity()) {
+			free.remove(state.getName());
+		}
+		model.getNamesUsed().removeAll(free);
 	}
 
 	/** Renames an MFrag; throws as {@link #renameMTheory(String)} does. */
@@ -636,7 +672,7 @@ public class ModelController {
 	}
 
 	/**
-	 * Removes a node or an edge from the model, and frees the node's name. Something that isn't one of MEBN's own
+	 * Removes a node or an edge from the model, and frees the node's name if nothing else has it. Something that isn't one of MEBN's own
 	 * nodes, such as a plug-in's, is removed from the current MFrag. Anything else is ignored.
 	 */
 	public void delete(Object selected) {
@@ -648,6 +684,7 @@ public class ModelController {
 			((InputNode) selected).delete();
 		} else if (selected instanceof OrdinaryVariable) {
 			((OrdinaryVariable) selected).delete();
+			return; // its name was never one of the model's
 		} else {
 			if (selected instanceof Edge) {
 				model.getCurrentMFrag().removeEdge((Edge) selected);
@@ -656,7 +693,7 @@ public class ModelController {
 			}
 			return;
 		}
-		model.getNamesUsed().remove(((Node) selected).getName());
+		free(Collections.singleton(((Node) selected).getName()));
 	}
 
 	/**

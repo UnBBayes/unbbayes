@@ -214,6 +214,22 @@ public class BestOverPossibleTest {
 		}
 	}
 
+	/** With y already decided, x isn't an option any more, so it doesn't matter that its findings were lost. */
+	@Test
+	public void aCombinationThatIsNoLongerOpen() throws Exception {
+		four(1e-30);
+		DecisionNode d1 = (DecisionNode) net.getNode("D1");
+		JunctionTreeAlgorithm algorithm = new JunctionTreeAlgorithm(net);
+		algorithm.run();
+		((DecisionNode) net.getNode("D2")).addFinding(1);
+		for (int i = 0; i < 4; i++) {
+			((ProbabilisticNode) net.getNode("F" + i)).addFinding(0);
+		}
+		algorithm.propagate();
+		JunctionTreeAlgorithm.checkEvidence(algorithm);
+		assertArrayEquals(new double[] { -30, -40 }, numbers(d1), 1e-4);
+	}
+
 	@Test
 	public void theSameFindingsWithARealZero() throws Exception {
 		assertArrayEquals(new double[] { -30, -40 }, observeFour(0), 1e-4);
@@ -292,6 +308,12 @@ public class BestOverPossibleTest {
 	}
 
 	private double[] observeFour(double other) throws Exception {
+		ProbabilisticNode[] seen = four(other);
+		observeFirstStates(seen);
+		return numbers(net.getNode("D1"));
+	}
+
+	private ProbabilisticNode[] four(double other) throws Exception {
 		DecisionNode d1 = add(new DecisionNode(), "D1", 2);
 		DecisionNode d2 = add(new DecisionNode(), "D2", 2, d1);
 		ProbabilisticNode a = add(new ProbabilisticNode(), "A", 2);
@@ -304,8 +326,7 @@ public class BestOverPossibleTest {
 			set(seen[i], withS0, 1 - withS0, withS1, 1 - withS1, .5, .5, .5, .5);
 		}
 		set(add(new UtilityNode(), "U", 0, d1, d2), -10, -20, -30, -40);
-		observeFirstStates(seen);
-		return numbers(d1);
+		return seen;
 	}
 
 	/** Random networks with two or three decisions, against adding up all combinations. */

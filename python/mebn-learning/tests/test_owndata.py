@@ -1,8 +1,11 @@
 """``mebn-learning check-data``: every problem listed at once, the choices applied, the user's files untouched (#3009)."""
 
+import contextlib
+import copy
 import csv
 import hashlib
 import json
+import pickle
 import shutil
 import sqlite3
 from pathlib import Path
@@ -310,6 +313,7 @@ def test_the_reasons_have_a_code_with_its_values(tmp_path):
         "NoName.csv": (b"id,,x\n1,2,3\n", {"code": "no-name", "column": 2}),
         "Twice.csv": (b"id,x,x\n1,2,3\n", {"code": "same-name", "name": "x"}),
         "Cells.csv": (b"id,x\n1,2,3\n", {"code": "cells", "cells": 3, "header": 2}),
+        "Quote.csv": (b'id,x\n1,"a"b\n', {"code": "not-csv", "said": "',' expected after '\"'"}),
     }
     (files := tmp_path / "files").mkdir()
     for name, (text, _) in bad.items():
@@ -323,6 +327,30 @@ def test_the_reasons_have_a_code_with_its_values(tmp_path):
         ("C", 1, {"code": "belongs", "table": "B"}),
     ]
     json.dumps(c.report)
+
+
+def test_what_is_missing_has_a_code_too_and_a_report_can_be_copied(tmp_path):
+    (empty := tmp_path / "empty").mkdir()
+    (none,) = check_data(empty).report["files_not_read"]
+    assert none["why"] == {"code": "no-csv"}
+    src = folder(tmp_path, {"A": ["id,x", "a,u", "b,v"], "B": ["id,x", "1,u"]})
+    (src / "B.csv").unlink()
+    spec = json.loads((src / "database.json").read_text())
+    spec["tables"]["a/b"] = {"primary_key": ["id"]}
+    (src / "database.json").write_text(json.dumps(spec))
+    report = check_data(src).report
+    assert {f["file"]: f["why"]["code"] for f in report["files_not_read"]} == {
+        "B.csv": "no-file",
+        "a/b.csv": "file-name",
+    }
+    with contextlib.closing(sqlite3.connect(tmp_path / "none.sqlite")) as db:
+        db.execute("CREATE TABLE t (x)")
+        db.execute("DROP TABLE t")
+        db.commit()
+    (none,) = check_data(tmp_path / "none.sqlite").report["files_not_read"]
+    assert none["why"] == {"code": "no-tables"}
+    for again in (copy.deepcopy(report), pickle.loads(pickle.dumps(report))):
+        assert again == report and again["files_not_read"][0]["reason"].why == report["files_not_read"][0]["reason"].why
 
 
 def test_a_link_that_is_not_used_says_why_as_a_code(tmp_path):

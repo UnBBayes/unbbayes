@@ -74,7 +74,7 @@ public class UtilityTable extends PotentialTable implements java.io.Serializable
 	public PotentialTable removeVariables(Collection<? extends INode> variables, PotentialTable probabilities) {
 		PotentialTable left = (PotentialTable) probabilities.clone();
 		for (INode variable : variables) {
-			boolean isChoice = variable.getType() == Node.DECISION_NODE_TYPE && !((DecisionNode) variable).hasEvidence();
+			boolean isChoice = variable.getType() == Node.DECISION_NODE_TYPE;
 			if (isChoice) {
 				for (int i = tableSize() - 1; i >= 0; i--) {
 					setValue(i, left.getValue(i) == 0 ? Float.NEGATIVE_INFINITY : getValue(i) / left.getValue(i));

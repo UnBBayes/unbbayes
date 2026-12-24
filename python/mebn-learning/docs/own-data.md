@@ -164,7 +164,7 @@ another language: `{"code": "not-there", "columns": ["ReportedObject"], "value":
 
 | Where | `code` and its values |
 |---|---|
-| `files_not_read` | `empty-file`, `not-utf-8`, `no-commas`, `no-name` (`column`, from 1), `same-name` (`name`), `cells` (`cells` in the line, and in the `header`) |
+| `files_not_read` | `empty-file`, `not-utf-8`, `no-commas`, `no-name` (`column`, from 1), `same-name` (`name`), `cells` (`cells` in the line, and in the `header`), `not-csv` (`said`, the parser's words), `no-file`, `file-name` (the table's name can't be one), `no-csv` (in the folder), `no-tables` (in the SQLite file) |
 | `links` | `only-proposed`, `drop-link`, `leave-table-out` (`table`), `table-not-read` (`table`), `no-key-yet`, `other-key` (`columns`, how many the link has, and the `key`), `same-column`, `key-repeats` (`table`, `columns`, `rows`) |
 | `left-out.csv` | `empty` (`columns`), `empty-key` (`columns`), `not-there` (`columns`, `value`, `table`), `belongs` (`table`: the row belongs to one of that table that is left out) |
 

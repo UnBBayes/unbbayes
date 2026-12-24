@@ -42,6 +42,11 @@ public final class RunFolder {
 		return new File(dir, "report.md");
 	}
 
+	/** @return the report with everything it has to say, for a program to read */
+	public File report() {
+		return new File(dir, "report.json");
+	}
+
 	/** @return the run's progress events, one a line (#3012); mebn-learning 0.2.0 wrote none */
 	public File events() {
 		return new File(dir, "events.jsonl");

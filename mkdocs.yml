@@ -177,6 +177,7 @@ nav:
           - Automatize sua rede com a API REST: pt/tutorial-web-api-rest.md
           - Peça ao Claude probabilidades exatas com o UnBBayes: pt/tutorial-mcp.md
           - Faça uma pergunta a uma rede da galeria pelo Claude: pt/tutorial-mcp-galeria.md
+          - Junte o que um especialista sabe com poucos dados: pt/tutorial-mcp-especialista-dados.md
           - Use o UnBBayes a partir do Python: pt/tutorial-python.md
           - Experimentar os modelos relacionais probabilísticos: pt/prm.md
           - Experimentar os modelos relacionais probabilísticos com a API: pt/prm-api.md
@@ -261,6 +262,7 @@ nav:
       - Script your network with the REST API: tutorials/web-rest.md
       - Ask Claude for exact probabilities with UnBBayes: tutorials/mcp.md
       - Ask a gallery network a question through Claude: tutorials/mcp-gallery.md
+      - Combine what an expert knows with a small table of data: tutorials/mcp-expert-data.md
       - Use UnBBayes from Python: tutorials/python.md
       - Experimental:
           - Try probabilistic relational models: tutorials/prm.md
@@ -346,6 +348,7 @@ nav:
       - REST API v1: design/rest-v1.md
       - Web login: design/web-login.md
       - Web sign-in screens: design/web-sign-in-ux.md
+      - Gallery and its models: design/web-gallery.md
       - Web editor look and gaps: design/web-editor-ux.md
       - Learning dialog flow: design/learning-dialog.md
       - Influence-diagram nodes: design/influence-diagram-nodes.md

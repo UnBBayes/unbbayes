@@ -148,6 +148,13 @@ class Reason(str):
         said.why = {"code": code, **values}
         return said
 
+    def __reduce__(self) -> tuple:  # a report that has one can be copied
+        return _again, (str(self), self.why)
+
+
+def _again(text: str, why: dict) -> Reason:
+    return Reason(text, **why)
+
 
 def _why(reason: str | None) -> dict:
     """The field ``why`` beside a ``reason`` that has a code; most have none."""
@@ -204,7 +211,7 @@ def _parse_csv(text: str) -> tuple[list[str], dict[str, list]]:
                     data[c].append(v)
             start = reader.line_num + 1
     except csv.Error as e:
-        raise _Unreadable(f"it isn't valid CSV: {e}", start) from None
+        raise _Unreadable(Reason(f"it isn't valid CSV: {e}", "not-csv", said=str(e)), start) from None
     if header is None:
         raise _Unreadable(Reason("the file is empty", "empty-file"))
     return header, data
@@ -213,7 +220,7 @@ def _parse_csv(text: str) -> tuple[list[str], dict[str, list]]:
 def _name_problem(name: str) -> str | None:
     """Why a table's name can't be a file name here, or None: it names the file read and the one written."""
     if not name.strip() or name in (".", "..") or re.search(r'[/\\:*?"<>|\x00-\x1f]', name):
-        return "the table's name can't be used as a file name"
+        return Reason("the table's name can't be used as a file name", "file-name")
     return None
 
 
@@ -271,7 +278,7 @@ def _read_folder(src: Path, reading: Reading | None = None) -> Source:
         except OSError as e:
             bad("database.json", _Unreadable(e.strerror or "it can't be opened"))
     elif not files:
-        bad(db.name, _Unreadable("there are no CSV files in this folder"))
+        bad(db.name, _Unreadable(Reason("there are no CSV files in this folder", "no-csv")))
     for number, (t, tspec) in enumerate(spec["tables"].items(), start=1):
         if reading:
             reading(t, number, len(spec["tables"]))
@@ -280,7 +287,7 @@ def _read_folder(src: Path, reading: Reading | None = None) -> Source:
             if why := _name_problem(t):
                 raise _Unreadable(why)
             if not (src / file).is_file():
-                raise _Unreadable("the file isn't there")
+                raise _Unreadable(Reason("the file isn't there", "no-file"))
             raw = (src / file).read_bytes()
             header, data = _parse_csv(_decode(raw))
         except _Unreadable as e:
@@ -325,7 +332,7 @@ def _read_sqlite(path: Path, reading: Reading | None = None) -> Source:
     out = Source(path.stem, RawDatabase(path.stem, {}, []), "sqlite")
 
     def bad(reason: str) -> None:
-        out.not_read.append({"file": path.name, "line": None, "reason": reason})
+        out.not_read.append({"file": path.name, "line": None, "reason": reason, **_why(reason)})
 
     try:
         db = load_sqlite(path, reading)
@@ -335,7 +342,7 @@ def _read_sqlite(path: Path, reading: Reading | None = None) -> Source:
         return out
     out.db = db
     if not db.tables:
-        bad("there are no tables in this file")
+        bad(Reason("there are no tables in this file", "no-tables"))
     for t in db.tables:
         if why := _name_problem(t):
             bad(f"table '{t}': {why}")

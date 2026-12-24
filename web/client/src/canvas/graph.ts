@@ -27,6 +27,8 @@ export interface DecisionUtilities {
   /** null for an option under which the evidence is impossible (#3490) */
   expectedUtilities: (number | null)[];
   best: string;
+  /** `best` and the options that are equally good (#3531) */
+  bestOptions?: string[];
   /** True when the evidence has the decision already made, for `best` (#3521) */
   fixedByEvidence?: boolean;
 }
@@ -121,7 +123,7 @@ export function decisionBars(options: string[], eu: DecisionUtilities | undefine
     }
     return utility === null
       ? { state, probability: null, impossible: true }
-      : { state, utility, probability: high === low ? 1 : (utility - low) / (high - low), best: state === eu.best };
+      : { state, utility, probability: high === low ? 1 : (utility - low) / (high - low), best: eu.bestOptions ? eu.bestOptions.includes(state) : state === eu.best };
   });
 }
 
@@ -132,9 +134,9 @@ export function utilitiesOf(data: unknown): Map<string, DecisionUtilities> | nul
     return null;
   }
   const ret = new Map<string, DecisionUtilities>();
-  for (const d of decisions as { node?: unknown; options?: unknown; expectedUtilities?: unknown; best?: unknown; fixedByEvidence?: unknown }[]) {
+  for (const d of decisions as { node?: unknown; options?: unknown; expectedUtilities?: unknown; best?: unknown; bestOptions?: unknown; fixedByEvidence?: unknown }[]) {
     if (typeof d?.node === 'string' && Array.isArray(d.options) && Array.isArray(d.expectedUtilities) && typeof d.best === 'string') {
-      ret.set(d.node, { options: d.options as string[], expectedUtilities: d.expectedUtilities as (number | null)[], best: d.best, ...(d.fixedByEvidence === true ? { fixedByEvidence: true } : {}) });
+      ret.set(d.node, { options: d.options as string[], expectedUtilities: d.expectedUtilities as (number | null)[], best: d.best, ...(Array.isArray(d.bestOptions) ? { bestOptions: d.bestOptions as string[] } : {}), ...(d.fixedByEvidence === true ? { fixedByEvidence: true } : {}) });
     }
   }
   return ret;
