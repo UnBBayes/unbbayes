@@ -151,6 +151,9 @@
 			<action dev="Rommel Carvalho" type="fix" issue="3479">
 				UnBBayes Assistant: with one of Ollama's cloud models, the set-up and the chat say that it runs on Ollama's servers, and UnBBayes never selects such a model by itself. (3479)
 			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3531">
+				Influence diagrams with two or more decisions no longer lose a utility in many cases: the expected utilities could leave one out, also without evidence, and a wrong option could then have the highest one. (3531)
+			</action>
 		</release>
 		<release version="4.51.1" date="unreleased" description="Fixes after 4.51.0. Issues refer to https://github.com/UnBBayes/unbbayes/issues">
 			<action dev="Rommel Carvalho" type="fix" issue="2916">
