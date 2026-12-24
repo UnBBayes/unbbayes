@@ -268,6 +268,10 @@ The actions, which the assistant, MCP and the web use, take both kinds of eviden
   `probabilityOfEvidenceApproximateBecause` and a note when it is approximate. It is exact if no table of a node with evidence, or of
   one above it, uses the value of a number that has only bins.
 - **`probabilityOfEvidence` is `null`,** with a note and without a label, when a number that isn't whole was observed at a value.
+- **`evaluate`** has one label for all its numbers: they follow from the probabilities of the target and the evidence together, so one
+  table that loses something is enough. A number as evidence says in which bin it is. With a sample the label is always
+  `approximate`. The reason names the bins too if they add an error, because `standardError` is the error of the sample only.
+- **`bounds` refuses a network with a number,** naming it.
 - **While a decision is open,** findings that are too improbable to calculate under one of its options are refused in every action.
   The message says to choose an option.
 
@@ -345,8 +349,8 @@ One shape for discrete, numeric and interval answers (#1335):
 | `interval_method` | `exact` or `outer`, as [interval answers](interval-answers.md) define them |
 
 `label` and `interval_method` answer different questions, so they stay separate fields. Interval answers refuse
-continuous nodes today. The first release lifts that only where the label would be `exact`. An interval on top of an
-approximate point would look like a guarantee it isn't.
+continuous nodes, and in the first release every network with a numeric node. A later one can lift that where the label would
+be `exact`. An interval on top of an approximate point would look like a guarantee it isn't.
 
 ### What Core must provide
 
