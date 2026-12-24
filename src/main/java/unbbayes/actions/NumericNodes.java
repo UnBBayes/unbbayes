@@ -12,19 +12,25 @@ import javax.swing.undo.UndoableEdit;
 
 import org.json.JSONObject;
 
+import unbbayes.prs.Network;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.ProbabilisticNode;
+import unbbayes.prs.bn.SelectionSnapshot;
+import unbbayes.prs.bn.numeric.NodeDistribution;
 import unbbayes.prs.bn.numeric.NumericEdit;
 import unbbayes.prs.bn.numeric.NumericModelException;
 import unbbayes.prs.bn.numeric.NumericPart;
 import unbbayes.prs.bn.numeric.ParentReference;
 
 /**
- * What the actions need to know about nodes whose table is calculated from a distribution (#2803): what they refuse, and how
- * the tables follow each change. In a network without such a node, nothing here does anything.
+ * What the actions and the network window (#3483) need to know about nodes whose table is calculated from a distribution
+ * (#2803): what they refuse, and how the tables follow each change. In a network without such a node, nothing here does anything.
+ * <p>
+ * <b>Not yet public API:</b> numeric nodes are being built. Code that changes a network without this, for example a plug-in that
+ * calls the network window's controller, has to bring the tables up to date itself, with {@link NumericEdit}.
  */
-final class NumericNodes {
+public final class NumericNodes {
 
 	private NumericNodes() {
 	}
@@ -34,11 +40,12 @@ final class NumericNodes {
 		return node instanceof ProbabilisticNode ? ((ProbabilisticNode) node).getNumericPart() : null;
 	}
 
-	static boolean isNumber(Node node) {
+	/** @return whether the node is a number, so that its states are bins */
+	public static boolean isNumber(Node node) {
 		return part(node) != null && part(node).isNumeric();
 	}
 
-	static boolean anyIn(ProbabilisticNetwork network) {
+	static boolean anyIn(Network network) {
 		for (Node node : network.getNodes()) {
 			if (part(node) != null) {
 				return true;
@@ -137,6 +144,45 @@ final class NumericNodes {
 	}
 
 	/**
+	 * What a pasted node's table is calculated from: the copied distribution, with the names that its parents and the states have
+	 * where it is pasted.
+	 * @param copied the node as it was copied, with a numeric part
+	 * @param copy the pasted node
+	 * @param parents the node that each of the copied node's parents became, in the same order; null for one that isn't linked
+	 */
+	public static NumericPart pasted(SelectionSnapshot.Entry copied, Node copy, List<Node> parents) {
+		NodeDistribution distribution = copied.getNumericPart().getDistribution();
+		// one parent can get the name that another one had, so all of them first get a name that nobody has
+		for (int i = 0; i < parents.size(); i++) {
+			if (parents.get(i) != null) {
+				distribution = distribution.renamed(copied.getParentNames().get(i), "\0" + i,
+						newNames(copied.getParentStates().get(i), parents.get(i)));
+			}
+		}
+		for (int i = 0; i < parents.size(); i++) {
+			if (parents.get(i) != null) {
+				distribution = distribution.renamed("\0" + i, parents.get(i).getName(), Collections.<String, String>emptyMap());
+			}
+		}
+		if (!copied.getNumericPart().isNumeric()) {
+			distribution = distribution.withOwnStates(newNames(copied.getStates(), copy));
+		}
+		return copied.getNumericPart().withDistribution(distribution);
+	}
+
+	/** @return the states that have another name now, matched by position; none if their number changed */
+	private static Map<String, String> newNames(List<String> before, Node node) {
+		List<String> now = NetworkSession.states(node);
+		Map<String, String> names = new HashMap<String, String>();
+		for (int i = 0; now.size() == before.size() && !isNumber(node) && i < now.size(); i++) {
+			if (!now.get(i).equals(before.get(i))) {
+				names.put(before.get(i), now.get(i));
+			}
+		}
+		return names;
+	}
+
+	/**
 	 * Brings the calculated tables up to date after an edit, in the same undo step.
 	 * @param edit what was changed already; it is undone if the tables can't follow
 	 * @param parts nodes that get another distribution with it
@@ -148,11 +194,10 @@ final class NumericNodes {
 		if (edit == null || network == null || !anyIn(network)) {
 			return edit;
 		}
-		NumericEdit tables;
+		UndoableEdit step;
 		try {
-			tables = NumericEdit.change(network, parts, edit.getPresentationName(), session.refreshHook());
+			step = follow(network, edit, parts, session.refreshHook());
 		} catch (NumericModelException e) {
-			edit.undo();
 			throw new ActionException(ActionException.INVALID_TABLE, e.getMessage(), "Nothing was changed.", e);
 		}
 		List<Node> calculated = new ArrayList<Node>();
@@ -162,6 +207,25 @@ final class NumericNodes {
 			}
 		}
 		calculated.forEach(session::markTableSet); // nobody has to fill it in
+		return step;
+	}
+
+	/**
+	 * As {@link #follow(NetworkSession, UndoableEdit, Map)}, for a caller without a session, such as the network window.
+	 * @param refresh run after each undo and redo; may be null
+	 * @throws NumericModelException if the tables can't follow; then the edit is undone already
+	 */
+	public static UndoableEdit follow(Network network, UndoableEdit edit, Map<ProbabilisticNode, NumericPart> parts, Runnable refresh) {
+		if (parts.isEmpty() && !anyIn(network)) {
+			return edit;
+		}
+		NumericEdit tables;
+		try {
+			tables = NumericEdit.change(network, parts, edit.getPresentationName(), refresh);
+		} catch (NumericModelException e) {
+			edit.undo();
+			throw e;
+		}
 		if (tables == null) {
 			return edit;
 		}

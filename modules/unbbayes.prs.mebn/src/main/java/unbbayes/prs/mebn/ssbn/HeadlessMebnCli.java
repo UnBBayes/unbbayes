@@ -35,7 +35,8 @@ import unbbayes.util.Debug;
  *  "queries":  [{"node": "Collusion", "arguments": ["L1"]}]}
  * </pre>
  *
- * <p>{@code entities} and {@code findings} may be left out; names are used exactly as written. The output is
+ * <p>{@code entities} and {@code findings} may be left out; names are used exactly as written. The entities
+ * of an ordered type, such as time steps, have the order of the list, after those the model has (#3550). The output is
  * {@link HeadlessMebn.Result#toJson()}, exit code 0; on an error it is {@code {"error":{"code":..,"message":..}}} with exit
  * code 2 (bad command line: exit code 1, usage on standard error).</p>
  */
