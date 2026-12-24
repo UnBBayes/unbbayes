@@ -25,6 +25,8 @@ Number	Request ID	Summary
 13	3352		UnBBayes Assistant: Undo or Clear on an older card can't change another network any more. After a switch of network, Settings > Save and start or a new lesson, the older cards have no buttons and say why. A proposal that was waiting is taken away with a line that says it wasn't made, and the message box works again.
 14	3353		UnBBayes Assistant: Cancel on the first set-up closes the assistant; a docked panel couldn't be closed until a model was set. With the service Other, the note on where your questions go names the address you type; it could say "null".
 15	3470		UnBBayes Assistant: with a Llama 3 model in Ollama it no longer stops after its first change and says that Ollama read only part of the request. These models don't get the list of tools again after a tool's result, so the request is shorter, not cut. UnBBayes no longer selects llama3.2 by itself, because it is too small to build networks. If it is the only model you have, the set-up says which one to get. You can still choose it yourself.
+16	3475		UnBBayes Assistant: with Ollama on another computer, the set-up and the chat no longer say that your network and questions stay on this one. They name the computer that gets them.
+17	3479		UnBBayes Assistant: with one of Ollama's cloud models, the set-up and the chat no longer say that your network and questions stay on this computer. They say that the model runs on Ollama's servers. UnBBayes never selects such a model by itself.
 
 API CHANGES (source and binary)
 Number	Request ID	Summary
