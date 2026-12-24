@@ -5,7 +5,8 @@ How to use the UnBBayes editor, task by task. For a first tour, see
 
 - [The Bayesian network editor](editor.md): the window, menus and toolbars; building a network (nodes,
   arcs, states, probability tables); compiling, entering and removing evidence; opening and saving;
-  keyboard shortcuts; what delete, cut and paste do to arcs and tables ([em português](../pt/editar-tabelas.md)).
+  keyboard shortcuts ([em português](../pt/editor.md)); what delete, cut and paste do to arcs and tables
+  ([em português](../pt/editar-tabelas.md)).
 - [The web editor](web-editor.md): the editor in your browser, run on your own computer: building and
   editing networks, evidence, influence diagrams, analysis, export and print.
 - [Evaluating a network](evaluation.md): what the evaluation dialog computes (PCC, MPCC, IPCC, MI, the
@@ -32,11 +33,3 @@ here.
   network can be restored for 7 days (the server's `unbbayes.web.delete.retention`); after that it is gone
   for good. Clearing the browser's site data loses the right to delete the networks it made. An example's
   copy that nobody has edited can't be deleted ([#1283](https://github.com/UnBBayes/unbbayes/issues/1283)).
-
-## Planned
-
-Tracked in [issue #1938](https://github.com/UnBBayes/unbbayes/issues/1938):
-
-- **The editor guide** with the newer menus: Edit (undo and redo), zoom and fit, the grid, the light and dark
-  themes, the order of the evidence tree, and opening models from the gallery. Also in Portuguese.
-- **Load warnings** shown after opening a file.

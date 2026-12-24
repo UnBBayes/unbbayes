@@ -137,7 +137,8 @@ class GuestCookiesTest {
 	private String[] filtered(String path, Cookie cookie) throws Exception {
 		MockHttpServletRequest request = editor(path, cookie);
 		MockHttpServletResponse response = new MockHttpServletResponse();
-		new CallerFilter(false, mode("on"), guests).doFilter(request, response, new MockFilterChain());
+		new CallerFilter(false, mode("on"), guests,
+				new org.springframework.beans.factory.support.StaticListableBeanFactory().getBeanProvider(ApiTokens.class)).doFilter(request, response, new MockFilterChain());
 		return new String[] { ((Caller) request.getAttribute(CallerFilter.ATTRIBUTE)).kind().name(),
 				response.getHeader("Set-Cookie") };
 	}

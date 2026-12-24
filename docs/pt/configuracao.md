@@ -30,7 +30,7 @@ Outros plug-ins podem guardar arquivos próprios na mesma pasta, como a lista de
 `mebn-learning-runs.jsonl`.
 
 Para ficar com a rede de uma lição que você mudou, salve-a em outra pasta com **Arquivo > Salvar como...**. Começar a
-mesma lição de novo substitui a cópia que está em `lessons/`.
+mesma lição de novo, ou outra que usa a mesma rede, substitui a cópia que está em `lessons/`.
 
 !!! warning "Dois desses arquivos podem guardar segredos"
     O `assistant.properties` pode ter uma chave de API, e o `mln.properties`, a senha de um banco de dados. Deixe os

@@ -6,6 +6,7 @@ import java.awt.Component;
 import java.awt.Cursor;
 import java.awt.Dimension;
 import java.awt.Font;
+import java.awt.GridLayout;
 import java.awt.Point;
 import java.awt.Rectangle;
 import java.awt.datatransfer.Transferable;
@@ -31,6 +32,7 @@ import javax.swing.AbstractAction;
 import javax.swing.BorderFactory;
 import javax.swing.BoxLayout;
 import javax.swing.JButton;
+import javax.swing.JComponent;
 import javax.swing.JDialog;
 import javax.swing.JMenuItem;
 import javax.swing.JOptionPane;
@@ -58,6 +60,7 @@ import unbbayes.gui.SidePanel;
 import unbbayes.gui.StatusLine;
 import unbbayes.gui.TextTabs;
 import unbbayes.gui.TitleLine;
+import unbbayes.gui.mebn.FormulaQuestion;
 import unbbayes.gui.mebn.MEBNGraphPane;
 import unbbayes.gui.mebn.MTheoryViewPane;
 import unbbayes.gui.mebn.plugin.EditorContext;
@@ -441,7 +444,14 @@ public class MEBNEditor extends JPanel {
 	/** @return the question before something is deleted for good. <i>Cancel</i> has the focus, so that Enter deletes nothing. */
 	JOptionPane deleteQuestion(String question) {
 		String delete = words.get("menuDelete"), cancel = words.get("cancel");
-		return new JOptionPane(Look.plain(question), JOptionPane.QUESTION_MESSAGE, JOptionPane.OK_CANCEL_OPTION, null,
+		JComponent message = Look.plain(question);
+		if (question.indexOf('\n') >= 0) { // a label shows one line
+			message = new JPanel(new GridLayout(0, 1));
+			for (String line : question.split("\n")) {
+				message.add(Look.plain(line));
+			}
+		}
+		return new JOptionPane(message, JOptionPane.QUESTION_MESSAGE, JOptionPane.OK_CANCEL_OPTION, null,
 				new Object[] {delete, cancel}, cancel);
 	}
 
@@ -513,7 +523,10 @@ public class MEBNEditor extends JPanel {
 		public void delete(Object element) {
 			if (element instanceof MFrag) {
 				MFrag mfrag = (MFrag) element;
-				if (!mfrag.getNodes().isEmpty() && !confirm.test(words.get("deleteMFrag", mfrag.getName()))) {
+				String question = words.get("deleteMFrag", mfrag.getName());
+				String formulas = FormulaQuestion.about(Collections.singleton(mfrag));
+				if (!mfrag.getNodes().isEmpty()
+						&& !confirm.test(formulas == null ? question : question + "\n" + formulas)) {
 					return;
 				}
 				controller.deleteMFrag(mfrag);
@@ -521,6 +534,10 @@ public class MEBNEditor extends JPanel {
 				status.setText(words.get("deleted", mfrag.getName()));
 			} else {
 				Node node = (Node) element;
+				String formulas = FormulaQuestion.about(Collections.singleton(node));
+				if (formulas != null && !confirm.test(formulas)) {
+					return;
+				}
 				String name = Part.label(node, words);
 				canvas.quietly(() -> {
 					MEBNEditor.this.open(node);
@@ -929,6 +946,10 @@ public class MEBNEditor extends JPanel {
 				elements.add(shape.getNode());
 				name = Part.label(shape.getNode(), words);
 			}
+		}
+		String formulas = FormulaQuestion.about(elements); // one question for all of them; arcs aren't in formulas
+		if (formulas != null && !confirm.test(formulas)) {
+			return;
 		}
 		for (Object element : elements) {
 			controller.deleteSelected(element);
@@ -1559,6 +1580,11 @@ public class MEBNEditor extends JPanel {
 
 		/** What the tool that is on does; null for <i>Select</i>. */
 		private transient InsertToolBar.Use tool;
+
+		@Override
+		protected boolean confirmDeleting(String question) {
+			return confirm.test(question);
+		}
 
 		private void setTool(InsertToolBar.Use tool) {
 			this.tool = tool;

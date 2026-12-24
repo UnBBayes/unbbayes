@@ -12,6 +12,7 @@ import java.awt.Container;
 import java.awt.Graphics2D;
 import java.awt.GraphicsEnvironment;
 import java.awt.Insets;
+import java.awt.Robot;
 import java.awt.event.FocusEvent;
 import java.awt.event.FocusListener;
 import java.awt.event.MouseEvent;
@@ -355,6 +356,11 @@ public class StatusLineTest {
 			window.setSize(600, 400);
 			window.setVisible(true);
 		});
+		if (System.getProperty("os.name").startsWith("Linux")) {
+			// X11 reports the size of a new window once more, a little later. FlatLaf closes an open list when its window is
+			// resized, so a click before that report opens a list that closes again by itself (#3219).
+			new Robot().waitForIdle();
+		}
 	}
 
 	@After
@@ -385,15 +391,24 @@ public class StatusLineTest {
 		return open[0];
 	}
 
+	/** Clicks the count, which must open a new list; if none is open, the message says whether the click opened one at all. */
+	private void clickOpensTheList(String which, long when) throws Exception {
+		JPopupMenu[] list = new JPopupMenu[2];
+		SwingUtilities.invokeAndWait(() -> list[0] = probe.getOpenList());
+		clickTheCount(when);
+		boolean open = listIsOpen();
+		SwingUtilities.invokeAndWait(() -> list[1] = probe.getOpenList());
+		assertTrue(which + " click opens it, but the list " + (list[1] == list[0] ? "never opened" : "opened and closed again")
+				+ "; the count is at " + probe.getWarningCount().getBounds() + " in a line of " + probe.getSize(), open);
+	}
+
 	@Test
 	public void aSecondClickOnTheCountClosesTheList() throws Exception {
 		showProbe();
-		clickTheCount(1000);
-		assertTrue("the first click opens it", listIsOpen());
+		clickOpensTheList("the first", 1000);
 		clickTheCount(2000);
 		assertFalse("the second click closes it, and doesn't open it again", listIsOpen());
-		clickTheCount(3000);
-		assertTrue("the third click opens it", listIsOpen());
+		clickOpensTheList("the third", 3000);
 	}
 
 	@Test

@@ -1,0 +1,54 @@
+/* The API tokens page (docs/design/web-sign-in-ux.md §10); the rest is account.css. */
+
+.token-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  overflow-wrap: anywhere;
+}
+
+.token-scope {
+  padding: 0 7px;
+  border: 1px solid var(--ub-node-border);
+  border-radius: 9px;
+  color: var(--ub-muted);
+  font-size: 12px;
+}
+
+.token-form {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.token-form > label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: min(320px, 100%);
+}
+
+.token-form p {
+  margin: 0;
+}
+
+.token-form fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.token-check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 0;
+}
+
+/* the whole token shows where there is room for it */
+.account-row.token-once input {
+  max-width: none;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}

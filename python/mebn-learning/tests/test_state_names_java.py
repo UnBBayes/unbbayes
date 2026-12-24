@@ -50,3 +50,27 @@ def test_the_exported_file_answers_in_the_words_of_the_data(tmp_path):
     assert got["states"] == ["Sao_Paulo", "Inactive"]
     states = json.loads(mapping.read_text(encoding="utf-8"))["attributes"]["Region.Weather"]["states"]
     assert [(s["written"], s["value"]) for s in states] == list(zip(got["states"], got["values"], strict=True))
+
+
+def test_the_mapping_names_the_values_that_became_other(tmp_path):
+    """From the user's own tables: check-data, learn, export."""
+    src, run = tmp_path / "mine", tmp_path / "run"
+    src.mkdir()
+    dest = ["São Paulo"] * 9 + ["other"] * 8 + [*"aaaaaaabbbbbbccccc", "東京", "東京", "Zürich"]
+    rows = [f"{i},{d},{'yes' if i % 3 else 'no'}" for i, d in enumerate(dest)]
+    (src / "Flight.csv").write_text("\n".join(["id,dest,late", *rows]) + "\n", encoding="utf-8")
+    (src / "database.json").write_text(json.dumps({"tables": {"Flight": {"primary_key": ["id"]}}}))
+    assert cli.main(["check-data", str(src), str(run)]) == 0
+    assert cli.main(["learn", str(run / "data"), "--out", str(run)]) == 0
+    mapping = run / "mapping.json"
+    argv = ["export", str(run / "theory.json"), str(run / "m.ubf"), "--data", str(run / "data")]
+    assert cli.main([*argv, "--mapping", str(mapping)]) == 0
+    states = json.loads(mapping.read_text(encoding="utf-8"))["attributes"]["Flight.dest"]["states"]
+    assert [(s["value"], s["written"], s.get("merged")) for s in states] == [
+        ("São Paulo", "Sao_Paulo", None),
+        ("a", "a", None),
+        ("b", "b", None),
+        ("c", "c", None),
+        ("other", "value_other", None),
+        ("other", "other", {"different": 2, "rows": 3, "values": ["東京", "Zürich"]}),
+    ]

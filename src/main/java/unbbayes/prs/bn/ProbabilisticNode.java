@@ -13,6 +13,7 @@ import unbbayes.prs.bn.cpt.IProbabilityFunctionAdapter;
 import unbbayes.prs.bn.cpt.IProbabilityFunctionFactory;
 import unbbayes.prs.bn.cpt.impl.NormalizeTableFunction;
 import unbbayes.prs.bn.cpt.impl.ProbabilisticTableFactory;
+import unbbayes.prs.bn.numeric.NumericPart;
 import unbbayes.util.Debug;
 import unbbayes.util.SetToolkit;
 
@@ -40,6 +41,9 @@ public class ProbabilisticNode extends TreeVariable implements IRandomVariable, 
 	private Color nodeDescriptionColor;
 
 	private Color nodeExplanationColor;
+
+	/** What the table is computed from, if it comes from a distribution (issue #2803); null for an ordinary node. */
+	private NumericPart numericPart;
 
 	/** Load resource file from this package */
 	private static ResourceBundle resource = unbbayes.util.ResourceController
@@ -96,6 +100,7 @@ public class ProbabilisticNode extends TreeVariable implements IRandomVariable, 
 		no.setDescription(resource.getString("copyName")
 				+ this.getDescription());
 		no.tabelaPot = (ProbabilisticTable) this.tabelaPot.clone();
+		no.numericPart = numericPart;
 		return no;
 	}
 	
@@ -105,12 +110,14 @@ public class ProbabilisticNode extends TreeVariable implements IRandomVariable, 
 		copyNodeColorsTo(clone);
 		super.clone(clone);
 		clone.tabelaPot = (ProbabilisticTable) this.tabelaPot.clone();
+		clone.numericPart = numericPart;
 		return clone;
 	}
 	
 	public Object clone() {
 		ProbabilisticNode cloned = new ProbabilisticNode();
 		cloned.tabelaPot = (ProbabilisticTable) this.tabelaPot.clone();
+		cloned.numericPart = numericPart;
 		// the class-wide colours are not touched (issue #130)
 		copyNodeColorsTo(cloned);
 		cloned.setDescription(this.getDescription());
@@ -151,6 +158,7 @@ public class ProbabilisticNode extends TreeVariable implements IRandomVariable, 
 		// cloned.setPosition(this.getPosition().getX(),
 		// this.getPosition().getY());
 		cloned.setStates(SetToolkit.clone(states));
+		cloned.numericPart = numericPart;
 		if (super.marginalList != null) {
 			float[] marginais = new float[super.marginalList.length];
 			System.arraycopy(super.marginalList, 0, marginais, 0,
@@ -177,6 +185,27 @@ public class ProbabilisticNode extends TreeVariable implements IRandomVariable, 
 	 */
 	public PotentialTable getProbabilityFunction() {
 		return tabelaPot;
+	}
+
+	/**
+	 * <b>Not yet public API:</b> numeric nodes are being built (issue #2803).
+	 *
+	 * @return what this node's table is computed from, or null for an ordinary node, whose table is all there is
+	 */
+	public NumericPart getNumericPart() {
+		return numericPart;
+	}
+
+	/**
+	 * Says what this node's table is computed from. It changes neither the states nor the table, and neither does a later
+	 * change of an arc or a state: a copy often gets its arcs and its numbers after this. The copies of a node keep it.
+	 * <p>
+	 * <b>Not yet public API:</b> numeric nodes are being built (issue #2803).
+	 *
+	 * @param numericPart null for an ordinary node
+	 */
+	public void setNumericPart(NumericPart numericPart) {
+		this.numericPart = numericPart;
 	}
 
 	/**
