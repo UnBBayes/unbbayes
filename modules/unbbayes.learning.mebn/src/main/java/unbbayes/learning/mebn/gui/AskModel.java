@@ -4,6 +4,8 @@ import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -57,6 +59,8 @@ final class AskModel {
 			listener.tick();
 		}
 	});
+	/** The place on the page of each value, by its {@link Value#id}. */
+	private final Map<String, Integer> order = new HashMap<String, Integer>();
 	private Listener listener;
 	private String column;
 	private List<String> typed;
@@ -188,6 +192,7 @@ final class AskModel {
 		failed = null;
 		changedSince = false;
 		changes.clear();
+		order.clear();
 		if (row >= 0) {
 			typed = new ArrayList<String>(table().key(row));
 			list();
@@ -313,6 +318,7 @@ final class AskModel {
 				if (said == null) {
 					failed = reply;
 				} else if (what == Doing.LISTING) {
+					arrange(said.known);
 					known = said;
 				} else {
 					answer = said;
@@ -323,6 +329,27 @@ final class AskModel {
 			}
 		});
 		listener.changed();
+	}
+
+	/**
+	 * Values that can change the answer come first, and among them those of the asked row. This is decided when a value is first listed: no change moves
+	 * it to another place.
+	 */
+	private void arrange(List<Value> values) {
+		final Table mine = table();
+		for (int rank = 0; rank < 4; rank++) {
+			for (Value v : values) {
+				boolean own = tables.tableOf(v.column) == mine && v.row == row;
+				if (rank == (v.used ? 0 : 2) + (own ? 0 : 1) && !order.containsKey(v.id())) {
+					order.put(v.id(), order.size());
+				}
+			}
+		}
+		Collections.sort(values, new Comparator<Value>() {
+			public int compare(Value a, Value b) {
+				return order.get(a.id()) - order.get(b.id());
+			}
+		});
 	}
 
 	private void end() {

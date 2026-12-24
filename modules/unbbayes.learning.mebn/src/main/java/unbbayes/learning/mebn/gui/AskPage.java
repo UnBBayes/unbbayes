@@ -690,6 +690,7 @@ final class AskPage extends JPanel implements AskModel.Listener {
 			for (int row = 0; row < getRowCount(); row++) {
 				widest = Math.max(widest, getFontMetrics(Ui.font(Font.BOLD, Ui.BODY)).stringWidth(getValueAt(row, column).toString()));
 			}
+			getColumnModel().getColumn(column).setMinWidth(Math.min(110, widest + margin)); // also in a small window
 			getColumnModel().getColumn(column).setPreferredWidth(widest + margin);
 		}
 

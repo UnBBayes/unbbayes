@@ -281,9 +281,9 @@ public class AskPageTest {
 				+ "With the 3 values ticked on the left. One of them can't change it. The model learned 3 groups, so it can't say which number.\n" //
 				+ "\n" //
 				+ "What is known\n" //
+				+ "- Stopped (rqx7): yes\n" //
 				+ "- Kind (mqx43): Drill\n" //
 				+ "- Part (rqx7): a\n" //
-				+ "- Stopped (rqx7): yes\n" //
 				+ "\n" //
 				+ "Before any of them\n" //
 				+ "- 64.4554 to 74.4433: 33.5%\n" //
@@ -377,6 +377,9 @@ public class AskPageTest {
 		assertEquals("impossible is said as it is", "0.0%", say.lines().get(2).percent);
 		assertEquals("3 other values", say.lines().get(7).name);
 		assertEquals("30.0%", say.before().get(7).percent);
+		for (AskWords.Line l : say.before()) {
+			assertFalse("all are as likely", l.first);
+		}
 	}
 
 	@Test
@@ -407,6 +410,11 @@ public class AskPageTest {
 		for (String no : new String[] { "", "x", "1,2,3", "1e5", "NaN", "46.1 kg" }) {
 			assertNull(no, en.typedNumber(no));
 		}
+		AskResult.States temp = m.getKnown().states.get("Reading.Temp");
+		double limit = temp.upTo.get(0);
+		assertEquals("a limit belongs to the group below it, as in the program", 0, temp.of(limit));
+		assertEquals(1, temp.of(limit + 1e-9));
+		assertEquals(2, temp.of(1e9));
 	}
 
 	/** What the program refuses with is text: this holds the page's reading of it against the program's sources, where they are beside this module. */
@@ -500,6 +508,10 @@ public class AskPageTest {
 		program.says(answer);
 		assertEquals(3, words(m, Locale.US).before().size());
 
+		m.use(value(m, KIND), false);
+		assertTrue("changed, but left out", sorted(program.last().changes).contains("\"row\":43,\"state_number\":null"));
+		m.use(value(m, KIND), true);
+		assertTrue("the change is back", sorted(program.last().changes).contains("\"row\":43,\"state_number\":2"));
 		int asked = program.asked.size();
 		m.set(value(m, KIND), 2, null);
 		m.use(value(m, STOPPED), false);
@@ -524,6 +536,32 @@ public class AskPageTest {
 			all.add("{\"node\":\"" + c.getString("node") + "\",\"row\":" + c.getInt("row") + ",\"state_number\":" + c.get("state_number") + "}");
 		}
 		return "[" + String.join(",", all) + "]";
+	}
+
+	/** Those that can change the answer first, the asked row's own before others'. A change doesn't move them, and a new one comes last. */
+	@Test
+	public void valuesThatMatterComeFirstAndStayInPlace() throws Exception {
+		JSONObject known = json("known");
+		AskModel m = listed(known);
+		assertEquals(Arrays.asList(STOPPED, KIND, PART), ids(m));
+		known(known, STOPPED).put("used", false);
+		known(known, PART).put("used", true);
+		known.getJSONArray("known").put(0, new JSONObject(known(known, KIND).toString()).put("row", 9));
+		known.getJSONArray("known").put(new JSONObject(json("known").getJSONArray("known").getJSONObject(0).toString()));
+		m.use(value(m, STOPPED), false);
+		program.says(known);
+		assertEquals(Arrays.asList(STOPPED, KIND, PART, "Machine.Kind#9"), ids(m));
+		m.choose(7);
+		program.says(known);
+		assertEquals("another question starts again", Arrays.asList(PART, "Machine.Kind#9", KIND, STOPPED), ids(m));
+	}
+
+	private static List<String> ids(AskModel m) {
+		List<String> all = new ArrayList<String>();
+		for (Value v : m.getKnown().known) {
+			all.add(v.id());
+		}
+		return all;
 	}
 
 	@Test
@@ -692,9 +730,10 @@ public class AskPageTest {
 				assertFalse(button(w, "cancel").isVisible());
 				assertFalse(button(w, "copyAnswer").isEnabled());
 				JTable known = (JTable) Ui.named(w, "askKnown");
-				assertEquals("Kind (mqx43)", known.getValueAt(0, 0));
-				assertEquals("Drill", known.getValueAt(0, 1));
-				assertEquals(true, known.getValueAt(0, 2));
+				assertEquals("Stopped (rqx7)", known.getValueAt(0, 0));
+				assertEquals("Kind (mqx43)", known.getValueAt(1, 0));
+				assertEquals("Drill", known.getValueAt(1, 1));
+				assertEquals(true, known.getValueAt(1, 2));
 				assertFalse(button(w, "resetKnown").isVisible());
 
 				button(w, "main").doClick(0);
@@ -730,26 +769,26 @@ public class AskPageTest {
 			public Void call() throws Exception {
 				JSONObject list = json("known");
 				JSONObject temp = known(list, PART); // a number among the known values
-				temp.put("node", "Reading.Temp").put("state_number", 1).put("cell", "72.87328");
+				temp.put("node", "Reading.Temp").put("state_number", 1).put("cell", "72.87328").put("used", true);
 				((JComboBox<?>) Ui.named(w, "askColumn")).setSelectedIndex(3);
 				type(w, "rqx7");
 				((JTextField) Ui.named(w, "askKey0")).postActionEvent(); // Enter
 				program.says(list.put("node", "Reading.Stopped").put("in_tables", new JSONObject().put("state_number", 1)));
 				JTable known = (JTable) Ui.named(w, "askKnown");
-				assertEquals("72.87328 · 64.4554 to 74.4433", known.getValueAt(1, 1));
-				edit(known, 1, "80");
+				assertEquals("72.87328 · 64.4554 to 74.4433", known.getValueAt(0, 1));
+				edit(known, 0, "80");
 				assertEquals(2, program.last().changes.getJSONObject(0).getInt("state_number"));
 				program.says(list);
-				assertEquals("80 · over 74.4433, instead of 72.87328", known.getValueAt(1, 1));
-				edit(known, 1, "up to 64.4554");
+				assertEquals("80 · over 74.4433, instead of 72.87328", known.getValueAt(0, 1));
+				edit(known, 0, "up to 64.4554");
 				program.says(list);
-				assertEquals("up to 64.4554, instead of 72.87328", known.getValueAt(1, 1));
+				assertEquals("up to 64.4554, instead of 72.87328", known.getValueAt(0, 1));
 				int asked = program.asked.size();
-				edit(known, 1, "warm");
+				edit(known, 0, "warm");
 				assertEquals("nothing to ask", asked, program.asked.size());
 				assertEquals("Temp has no value “warm”. Type a number or pick a group.", said(w, "askKnownNote"));
 				assertTrue(Ui.named(w, "askKnownNote").isVisible());
-				edit(known, 0, "Saw");
+				edit(known, 2, "Saw");
 				assertEquals(2, program.last().changes.length());
 				return null;
 			}
@@ -828,6 +867,37 @@ public class AskPageTest {
 			}
 		});
 		settle(w);
+	}
+
+	/** Tables that are read after the user opened another run aren't that run's. */
+	@Test
+	public void tablesOfAnotherRunAreDropped() throws Exception {
+		final LearningWindow w = window(); // the first run's tables are being read, or were just now
+		onSwing(new Callable<Void>() {
+			public Void call() throws Exception {
+				RunFolder folder = new RunFolder(dir);
+				RunModel m = new RunModel(LearningPaths.OWN_DATA, "other tables");
+				m.replay(folder.readEvents());
+				w.open(m, folder);
+				w.show(m.getPath().steps().get(5)); // reads again
+				w.open(m, folder);
+				return null;
+			}
+		});
+		for (Thread t : Thread.getAllStackTraces().keySet()) {
+			if (t.getName().equals("mebn-learning tables")) {
+				t.join(20000);
+			}
+		}
+		onSwing(NOTHING);
+		onSwing(new Callable<Void>() {
+			public Void call() {
+				w.show(w.getModel().getPath().steps().get(5));
+				assertNotNull("it reads its own", Ui.named(w, "askReading"));
+				return null;
+			}
+		});
+		until(w, "askPage");
 	}
 
 	@Test

@@ -47,7 +47,7 @@ final class AskWords extends PageWords {
 	static final class Line {
 		final String name, percent;
 		final double part;
-		/** The most likely one. */
+		/** The most likely one; none is when two look the same. */
 		final boolean first;
 
 		Line(String name, String percent, double part, boolean first) {
@@ -280,13 +280,17 @@ final class AskWords extends PageWords {
 				return Double.compare(answer[b], answer[a]);
 			}
 		});
+		boolean tie = false;
+		for (int i = 0; i < parts.length; i++) {
+			tie |= i != most && percent(parts[i]).equals(percent(parts[most]));
+		}
 		List<Line> lines = new ArrayList<Line>();
 		int own = parts.length <= LINES ? parts.length : LINES - 1; // never "the 1 other"
 		double rest = 0;
 		for (int i = 0; i < parts.length; i++) {
 			int state = order.get(i);
 			if (i < own) {
-				lines.add(new Line(names.get(state), percent(parts[state]), parts[state], state == most));
+				lines.add(new Line(names.get(state), percent(parts[state]), parts[state], state == most && !tie));
 			} else {
 				rest += parts[state];
 			}
