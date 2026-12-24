@@ -162,7 +162,7 @@ Uma rede também pode ter decisões e utilidades: um diagrama de influência. `o
 clássico do prospector de petróleo: decida se faz um teste sísmico (`Test`, que custa 10) e depois se
 perfura (`Drill`); o retorno depende de quanto petróleo há. `expected_utilities()` dá as opções de
 cada decisão com a utilidade esperada delas, dada a evidência até ali, ou `None` se a opção é
-impossível com essa evidência. Tome as decisões em ordem e
+impossível com essa evidência ou ainda não pode ser calculada. Tome as decisões em ordem e
 insira cada escolha como evidência antes de perguntar pela próxima:
 
 ```python

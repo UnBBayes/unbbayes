@@ -139,7 +139,7 @@ jobs:
           echo "Module shards to run: ${shards:-all (fail safe)}" | tee -a "$GITHUB_STEP_SUMMARY"
 
       # Which shards run on GitHub's runners and which on the Mac: the same as the job `route`, which explains it. A step here
-      # because that job, 15 s long, waited for a runner of its own in every Build (54 s in the median, #3627). Fail safe: if
+      # because that job, 15 s long, waited for a runner of its own in every Build (8 s in the median, 58 s in the five slowest, #3627). Fail safe: if
       # this fails, both outputs stay empty, so every shard runs on GitHub's runners.
       - name: Route the shards
         id: route
@@ -705,9 +705,27 @@ jobs:
 
       # OptimizerUtils' UserActivitySimulatorTest runs PCA_DownSelect_Driver.r, which needs
       # Rscript and the reshape2 package (issue #608).
+      # Normally 14 s. On a slow Ubuntu mirror the download took over a minute in 14 of 296 queue Builds, up to 32 minutes (#3627).
       - name: Install R
+        id: r
         if: matrix.shard == 'optimizer'
+        continue-on-error: true
+        timeout-minutes: 1
         run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends r-base-core r-cran-reshape2
+
+      # As in web.yml (#2901): stop the apt-get that the time limit leaves running, which holds the lock, and use Ubuntu's own mirror
+      # instead of the runner's regional one. Packages already fetched are kept. If this fails too, the job fails.
+      - name: Install R, second try
+        if: matrix.shard == 'optimizer' && steps.r.outcome != 'success'
+        timeout-minutes: 6
+        run: |
+          sudo pkill -KILL -x apt-get || true
+          sudo pkill -KILL -x dpkg || true
+          sleep 1
+          sudo dpkg --configure -a
+          sudo sed -E -i 's#[a-z0-9.-]+\.archive\.ubuntu\.com#archive.ubuntu.com#g' $(ls /etc/apt/apt-mirrors.txt /etc/apt/sources.list /etc/apt/sources.list.d/* 2>/dev/null)
           sudo apt-get update -qq
           sudo apt-get install -y -qq --no-install-recommends r-base-core r-cran-reshape2
 

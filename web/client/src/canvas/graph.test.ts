@@ -15,7 +15,9 @@ import {
   utilityText,
   wouldCycle,
   type BeliefFlowNode,
+  utilitiesNote,
 } from './graph';
+import { messagesFor } from '../i18n';
 
 const table = { rows: [], defaultTable: true };
 
@@ -258,5 +260,25 @@ describe('expected utilities on decision cards (#908)', () => {
     const nodes = toFlowNodes(id, null, false, [], new Map([['D', { options: ['a', 'b'], expectedUtilities: [1, 2], best: 'b' }]]));
     expect(nodes[0].data.bars.map((b) => b.utility)).toEqual([1, 2]);
     expect(nodes[1].data.bars).toEqual([]);
+  });
+
+  it('reads why a decision has no numbers, also when it is made (#3528)', () => {
+    const noUtilities = { decide: 'E', enter: ['X'], remove: ['F'] };
+    const made = utilitiesOf({ decisions: [{ node: 'D', options: ['a', 'b'], expectedUtilities: [null, null], best: 'a', fixedByEvidence: true, impossible: [], noUtilities: { reason: 'r', ...noUtilities }, noBest: null }] })!.get('D')!;
+    expect(decisionBars(['a', 'b'], made)).toEqual([
+      { state: 'a', probability: null, missing: noUtilities },
+      { state: 'b', probability: null, chosen: 'a' },
+    ]);
+  });
+
+  it('has the note of the earlier decision, and a missing number before a what-if (#3528)', () => {
+    const doc = { edges: [{ from: 'D1', to: 'X' }, { from: 'X', to: 'D2' }] } as NetworkDoc;
+    const eu = (more: object) => ({ options: ['a'], expectedUtilities: [null], best: null, ...more });
+    const missing = (decide: string) => eu({ noUtilities: { decide, enter: [], remove: [] } });
+    const note = (...entries: [string, ReturnType<typeof eu>][]) => utilitiesNote(doc, new Map(entries), messagesFor('en'));
+    expect(note(['D2', missing('D1')], ['D1', missing('D2')])).toContain('for D1 yet. This network is too large');
+    expect(note(['D1', eu({ noBest: ['F'] })], ['D2', missing('D1')])).toContain('for D2 yet');
+    expect(note(['D2', eu({ noBest: ['F'] })], ['D1', eu({ noBest: ['F'] })])).toContain('No best option for D1');
+    expect(note(['D1', eu({ best: 'a' })])).toBeNull();
   });
 });
