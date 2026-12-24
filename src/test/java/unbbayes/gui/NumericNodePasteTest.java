@@ -328,7 +328,7 @@ public class NumericNodePasteTest {
 		NumericEdit.update(net, "Build", null);
 		window.getGraphPane().update();
 		List<String> messages = new ArrayList<String>();
-		window.getGraphPane().setArcRefusalHandler((title, message) -> messages.add(title + ": " + message));
+		window.getGraphPane().setRefusalHandler((title, message) -> messages.add(title + ": " + message));
 		String before = all(net);
 		draw("Temp", "Act");
 		draw("Temp", "Gain");

@@ -459,6 +459,13 @@ The list was checked against the code by a reviewer of the Core team, who didn't
 | Alarm wasn't pasted: its distribution uses nodes that aren't in this network: Temperature, Load. | Alarme não foi colado: a distribuição dele usa nós que não estão nesta rede: Temperatura, Carga. |
 | And 3 more. | E mais 3. |
 | With this change, the table of Temperature couldn't be calculated. | Com esta mudança, não seria possível calcular a tabela de Temperatura. |
+| The arc from Temperature to Alarm can't be deleted: the distribution of Alarm uses Temperature. | O arco de Temperatura para Alarme não pode ser excluído: a distribuição de Alarme usa Temperatura. |
+| The arc from Temperature to Alarm can't be inverted: the distribution of Alarm uses Temperature. | O arco de Temperatura para Alarme não pode ser invertido: a distribuição de Alarme usa Temperatura. |
+| Temperature can't be deleted: the distribution of Alarm uses it. | Temperatura não pode ser excluído: a distribuição de Alarme usa esse nó. |
+| Temperature can't be deleted: the distributions of these nodes use it: Alarm, Load. | Temperatura não pode ser excluído: as distribuições destes nós usam esse nó: Alarme, Carga. |
+| The table of Alarm is calculated from its distribution, so it can't be changed by hand. | A tabela de Alarme é calculada a partir da distribuição, por isso não pode ser mudada à mão. |
+| Temperature is a number: its states are its calculation steps. They can't be added, removed or renamed. | Temperatura é um número: seus estados são os passos de cálculo. Não é possível adicionar, remover nem renomear esses passos. |
+| Arc not deleted · Nothing was deleted · Nothing was changed | Arco não excluído · Nada foi excluído · Nada foi alterado |
 | Make Faulty? a number? · Keep the states · Make it a number | Transformar Defeito? em número? · Manter os estados · Transformar em número |
 
 *Desvio* stands for *desvio padrão*, which is the tooltip.

@@ -89,8 +89,8 @@ public final class NumericTables {
 		void run(Consumer<Plan> step) {
 			try {
 				step.accept(this);
-			} catch (Refusal e) {
-				throw e;
+			} catch (Refusal | TableTooLargeException e) {
+				throw e; // it names a node already
 			} catch (NumericModelException e) {
 				throw refuse(e.getMessage());
 			}
@@ -707,9 +707,10 @@ public final class NumericTables {
 			product.append(i == 0 ? "" : " x ").append(Numbers.text(count)).append(" (").append(variable.getName()).append(")");
 		}
 		if (cells > getMaxCells()) {
-			throw plan.refuse(String.format(Locale.ROOT,
+			throw new TableTooLargeException(plan.node.getName(), String.format(Locale.ROOT,
 					"its table would have %,.0f cells: %s. The limit for one table is %,d. Use fewer bins or fewer parents, or raise"
-							+ " the limit with the system property %s.", cells, product, getMaxCells(), MAX_CELLS_PROPERTY));
+							+ " the limit with the system property %s.", cells, product, getMaxCells(), MAX_CELLS_PROPERTY),
+					cells, getMaxCells());
 		}
 	}
 
