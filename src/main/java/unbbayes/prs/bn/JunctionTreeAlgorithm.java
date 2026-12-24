@@ -3588,7 +3588,10 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 	 * and separators related to the virtual node (of soft/likelihood evidences)
 	 * will be handled by the algorithm. For instance, algorithms not actually
 	 * using junction trees can simply overwrite this method so that it does not
-	 * do anything.
+	 * do anything. <br/>
+	 * Each virtual node can be removed on its own, in any order (issue #3686). So its clique is never attached to
+	 * the clique of another virtual node, and its clique and separator get numbers that no other one has:
+	 * {@link #removeVirtualNodeFromNetwork(INode)} and {@link JunctionTree#getSeparator(Clique, Clique)} find them by number.
 	 * 
 	 * @param virtualNode
 	 *            : the virtual node generated in
@@ -3612,7 +3615,10 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 		Clique smallestCliqueContainingAllParents = null;
 		for (Clique clique : junctionTree
 				.getCliquesContainingAllNodes(parentNodes, Integer.MAX_VALUE)) {
-			if (!clique.getNodesList().contains(virtualNode) && (clique
+			// the clique of another virtual node may be the smallest, but it goes away with that node's evidence (#3686)
+			if (!clique.getNodesList().contains(virtualNode)
+					&& Collections.disjoint(clique.getNodesList(), getVirtualNodesToCliquesAndSeparatorsMap().keySet())
+					&& (clique
 					.getProbabilityFunction().tableSize() < smallestSize)) {
 				smallestCliqueContainingAllParents = clique;
 				smallestSize = clique.getProbabilityFunction().tableSize();
@@ -3671,8 +3677,12 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 			cliqueOfVirtualNode.getProbabilityFunction()
 					.addVariable(parentNode);
 		}
-		cliqueOfVirtualNode
-				.setInternalIdentificator(junctionTree.getCliques().size());
+		// not the number of cliques: after a virtual node was removed, another clique may have that number (#3686)
+		int cliqueNumber = 0;
+		for (Clique clique : junctionTree.getCliques()) {
+			cliqueNumber = Math.max(cliqueNumber, clique.getInternalIdentificator() + 1);
+		}
+		cliqueOfVirtualNode.setInternalIdentificator(cliqueNumber);
 
 		// add clique to junction tree, so that the algorithm can handle the
 		// clique correctly
@@ -3690,9 +3700,13 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 			separatorOfVirtualCliqueAndParents.getProbabilityFunction()
 					.addVariable(parentNode);
 		}
+		// separators count down from -1, and theirs has to be a new number too (#3686)
+		int separatorNumber = -1;
+		for (Separator separator : junctionTree.getSeparators()) {
+			separatorNumber = Math.min(separatorNumber, separator.getInternalIdentificator() - 1);
+		}
 		junctionTree.addSeparator(separatorOfVirtualCliqueAndParents);
-		separatorOfVirtualCliqueAndParents.setInternalIdentificator(
-				-(junctionTree.getSeparators().size() + 1));
+		separatorOfVirtualCliqueAndParents.setInternalIdentificator(separatorNumber);
 
 		// just to guarantee that the network is fresh
 		net.resetNodesCopy();
