@@ -9,6 +9,9 @@
 	<body>
 	
 		<release version="4.52.0" date="unreleased" description="Changes after 4.51.1. Issues refer to https://github.com/UnBBayes/unbbayes/issues">
+			<action dev="Rommel Carvalho" type="fix" issue="3116">
+				Plug-ins Medical Metaphor 1.3.2 and AFIN Metaphor 1.3.2: with either one installed, File &gt; Open asked which module to use for every .net and XMLBIF file. The network now opens in the editor with no question, and the plug-ins' own windows open and save networks as before. (3116)
+			</action>
 			<action dev="Rommel Carvalho" type="fix" issue="3002">
 				Plug-in MLN 1.0.8: the windows that load a model, evidence or query file started in the folder UnBBayes was started from, which is the root of the disk in the macOS desktop app. They now start in the folder that File &gt; Open uses, and File &gt; Open follows them when you pick a file in another folder. (3002)
 			</action>
