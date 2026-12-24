@@ -1664,13 +1664,14 @@ public class AssistantPanel extends JPanel {
 		StringBuilder ret = new StringBuilder("<table class='card' data-kind='shown' width='100%' cellspacing='0' "
 				+ "cellpadding='6' bgcolor='").append(hex(colours[0], "#eeeeee")).append("'><tr><td").append(style)
 				.append("><b>&#9673; ").append(escape(text("shown"))).append("</b></td><td align='right'>");
+		String old = ""; // below the bars: the evidence and what follows from it belong together
 		if (evidence.length() > 0 && !isCurrent(shown)) {
-			lines.append("<i>").append(escape(text("oldClear"))).append("</i><br>");
+			old = "<i>" + escape(text("oldClear")) + "</i>";
 		} else if (evidence.length() > 0) {
 			ret.append(pill(LINK + "clear/" + shown.getId(), text("clearEvidence"), colours[0]));
 		}
 		ret.append("</td></tr><tr><td colspan='2' class='cardbody'").append(style).append(">").append(lines)
-				.append(bars(shown, colours)).append("</td></tr></table>");
+				.append(bars(shown, colours)).append(old).append("</td></tr></table>");
 		return ret.toString();
 	}
 

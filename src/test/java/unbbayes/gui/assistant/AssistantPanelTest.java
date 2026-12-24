@@ -1342,8 +1342,8 @@ public class AssistantPanelTest {
 		model.calls(null, "add_node", "{'name': 'Rain', 'states': ['yes', 'no']}").text("Rain is there.");
 		say(panel, "Add rain.");
 		assertEquals("only the new card has Undo", 1, count(panel, AssistantPanel.LINK + "undo/1"));
-		assertEquals("the old one says why not", 1, count(panel, "Undo is off here"));
-		assertTrue(panel.getConversationHtml().indexOf("Undo is off here") < panel.getConversationHtml()
+		assertEquals("the old one says why not", 1, count(panel, "so it has no Undo"));
+		assertTrue(panel.getConversationHtml().indexOf("so it has no Undo") < panel.getConversationHtml()
 				.indexOf(AssistantPanel.LINK + "undo/1"));
 
 		SwingUtilities.invokeAndWait(() -> panel.clickLinkForTest(AssistantPanel.LINK + "undo/1"));
@@ -1356,6 +1356,7 @@ public class AssistantPanelTest {
 	public void anOldEvidenceCardsClearIsOffAfterASwitchOfNetwork() throws Exception {
 		run("new_network", "{'name': 'Flu'}");
 		run("add_node", "{'name': 'Flu', 'states': ['yes', 'no']}");
+		run("add_node", "{'name': 'Cough', 'states': ['yes', 'no']}");
 		TwoWindows editor = new TwoWindows();
 		AssistantPanel panel = panel(editor, false);
 		model.calls(null, "show_in_window", "{'evidence': {'Flu': 'yes'}}").text("Flu is certain.");
@@ -1369,7 +1370,10 @@ public class AssistantPanelTest {
 		registry.run(editor.second, "set_evidence", new JSONObject("{\"evidence\": {\"Rain\": \"yes\"}}"));
 		assertTrue(editor.second.getEvidence().containsKey("Rain"));
 		assertEquals(0, count(panel, AssistantPanel.LINK + "clear/"));
-		assertEquals(1, count(panel, "Clear is off here"));
+		assertEquals(1, count(panel, "so it has no Clear"));
+		String html = panel.getConversationHtml();
+		assertTrue("the sentence stands below the bars", html.contains("Cough = yes")
+				&& html.indexOf("Cough = yes") < html.indexOf("so it has no Clear"));
 		SwingUtilities.invokeAndWait(() -> panel.clickLinkForTest(AssistantPanel.LINK + "clear/1"));
 		assertTrue("the new network's evidence stays", editor.second.getEvidence().containsKey("Rain"));
 		assertTrue(session.getEvidence().containsKey("Flu"));
@@ -1388,7 +1392,7 @@ public class AssistantPanelTest {
 			panel.saveSetupForTest();
 		});
 		assertFalse(panel.isProposalShown());
-		assertEquals(1, count(panel, "The proposed change was taken away"));
+		assertEquals(1, count(panel, "because a new conversation started"));
 		assertNull("it was not made", session.getNetwork().getNode("Fever"));
 
 		model.text("Hello.");
@@ -1407,7 +1411,7 @@ public class AssistantPanelTest {
 			panel.saveSetupForTest();
 		});
 		assertEquals(0, count(panel, AssistantPanel.LINK + "undo/"));
-		assertEquals(1, count(panel, "Undo is off here"));
+		assertEquals(1, count(panel, "so it has no Undo"));
 		SwingUtilities.invokeAndWait(() -> panel.clickLinkForTest(AssistantPanel.LINK + "undo/1"));
 		assertNotNull(session.getNetwork().getNode("Fever"));
 	}
@@ -1424,7 +1428,7 @@ public class AssistantPanelTest {
 
 		SwingUtilities.invokeAndWait(() -> panel.clickLinkForTest(AssistantPanel.LINK + "lesson/build-it"));
 		assertFalse(panel.isProposalShown());
-		assertEquals(1, count(panel, "The proposed change was taken away"));
+		assertEquals(1, count(panel, "because a new conversation started"));
 		assertNotNull(panel.getLessonForTest());
 		assertNull(session.getNetwork().getNode("Fever"));
 		assertEquals(0, editor.second.getNetwork().getNodeCount());

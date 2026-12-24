@@ -306,7 +306,8 @@ you share.
 - The card's **Undo** takes back only its own change. If you edited the network after it,
   the card says so: use **Edit > Undo** to step back through your edits first.
 - Cards from an earlier conversation, for example before you switched to another network or changed the settings, no
-  longer have **Undo** or **Clear**, and say so. Use **Edit > Undo** or **Reset** in the network's own window.
+  longer have **Undo** or **Clear**, and say so. In that network's own window, **Edit > Undo** takes back its last
+  change, and **Reset beliefs** clears its evidence.
 - Answers can include tables, lists and headings.
 - When it shows evidence, the assistant compiles your network and changes the evidence in
   your window; that's the point. When it only needs a number for itself, it queries a copy,
