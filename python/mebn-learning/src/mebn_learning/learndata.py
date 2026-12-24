@@ -612,9 +612,7 @@ def _changed(a: dict) -> str:
     arc = f"{a['parent']} → {a['child']}{_over(a['links'])}"
     if a["choice"] == heldout.REMOVE:
         return f"**Removed:** {arc}. {a['child']} was learned and tested again without it."
-    return (
-        f"**Path chosen:** {arc}. Another path leads every row to the same rows, so the data can't choose between them."
-    )
+    return f"**Path chosen:** {arc}. Another path leads every row to the same rows, so the data can't tell which one is right."
 
 
 def _arc_table(arcs: list[dict], level: str, halves: int, unit: str) -> list[str]:

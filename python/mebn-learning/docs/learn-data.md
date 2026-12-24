@@ -152,11 +152,13 @@ When an arc makes no sense to you, or gives the answer away, learn again without
  "arcs": [{"child": "Object.ObjectType", "parent": "Region.TerrainType", "links": ["Object.Location"], "choice": "remove"}]}
 ```
 
-`child`, `parent` and `links` are as in the arcs of `report.json`.
+`child`, `parent` and `links` are as in the arcs of `report.json`. Look at the arc's own gain first: that is about what the column loses without it, or less when another
+parent can take its place.
 
-- **`remove`:** that column is learned without this arc, in the test, in the random halves and in the saved model. Another path that leads every row to the same rows goes too, because it would only
+- **`remove`:** that column is learned without this arc, in the test, in the random halves and in the saved model. The one-row method doesn't get it either, so that comparison still shows only
+  what reading several linked rows adds. Another path that leads every row to the same rows goes too, because it would only
   bring the arc back. The learner may put another arc in its place.
-- **`use`:** when several paths lead every row to the same rows, the data can't choose between them, and the learner splits their support. This picks the path that the saved model has. What the arc says stays the same.
+- **`use`:** when several paths lead every row to the same rows, the data can't tell which one is right, and the learner splits their support. This picks the path that the saved model has. What the arc says stays the same.
 - **The other columns are learned as before.** Their score given everything else can change a little, because a column's children say something about it too.
 - **It counts as another use of the test rows** ([below](#how-often-the-test-rows-were-used)). The report lists your changes, and `report.json` has them as `arc_choices`.
 - **An arc that the learner could never find is refused,** such as one from a later column. To add an arc or to edit a table, open the model in the MEBN editor.
