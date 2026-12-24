@@ -209,7 +209,8 @@ public final class AssistantMockups {
 	static boolean online;
 
 	static JComponent icon(String name) {
-		return new JLabel(SvgIcons.lucide(name));
+		Icon i = SvgIcons.lucide(name);
+		return new JLabel(i == null ? SvgIcons.unbbayes(name) : i); // UnBBayes has drawn a few of its own
 	}
 
 	/** @param foot what stands above the message box, or null; @param way how it changes the network */
@@ -1031,10 +1032,10 @@ public final class AssistantMockups {
 	static JComponent learnFile() {
 		JComponent talk = talk(me(t("Learn a network from my data.", "Aprenda uma rede com meus dados.")),
 				card("Chest_Clinic.txt", DesignKit.link(t("Another file…", "Outro arquivo…")), line("✓", t("1,000 cases, 8 columns", "1.000 casos, 8 colunas"), null), line("✓", t("Nothing is missing", "Não falta nada"), null)),
-				it(t("Data shows what goes together, not what causes what. <b>What do you already know?</b> For example, what comes before what.", "Os dados mostram o que anda junto, não o que causa o quê. <b>O que você já sabe?</b> Por exemplo, o que vem antes do quê.")),
-				me(t("Smoking comes before cancer.", "Fumar vem antes do câncer.")),
+				it(t("Data shows what goes together, not what causes what. <b>What do you already know?</b> For example, what causes what.", "Os dados mostram o que anda junto, não o que causa o quê. <b>O que você já sabe?</b> Por exemplo, o que causa o quê.")),
+				me(t("Smoking causes cancer.", "Fumar causa câncer.")),
 				card(t("Ready to learn", "Pronto para aprender"), null, line("→", "Fumante → Cance" + t(", from you", ", de você"), null), line("+", t("The other arcs and all tables, from the data", "Os outros arcos e as tabelas, dos dados"), null), DesignKit.gap(2), DesignKit.row(8, DesignKit.primary(t("Learn", "Aprender")), DesignKit.button(t("Add something", "Acrescentar algo")), DesignKit.push())),
-				PlugInKit.quiet(t("It opens in its own tab. The cases stay on this computer: the model sees only the names of the columns, their values and how many are missing.", "Ela abre em outra aba. Os casos ficam neste computador: o modelo só vê os nomes das colunas, seus valores e quantos faltam."), IN - 6));
+				PlugInKit.quiet(t("It opens in its own tab. The cases stay on this computer: the model sees only the names of the columns, their values, and how many cases there are and are missing.", "Ela abre em outra aba. Os casos ficam neste computador: o modelo só vê os nomes das colunas, seus valores, e quantos casos há e quantos faltam."), IN - 6));
 		return behind(assistant(talk));
 	}
 
@@ -1052,7 +1053,7 @@ public final class AssistantMockups {
 	}
 
 	static String sentText() {
-		return t("To help you learn, Gemini needs the names of the columns and their values. Later it also sees the network you learn. The 1,000 cases stay on this computer.", "Para ajudar você a aprender, o Gemini precisa dos nomes das colunas e dos seus valores. Depois ele também vê a rede aprendida. Os 1.000 casos ficam neste computador.");
+		return t("Gemini would get what is below, and that there are 1,000 cases with nothing missing. Later it also sees the network you learn, with its probabilities. The cases and the name of the file are never sent.", "O Gemini receberia o que está abaixo, e que há 1.000 casos sem nada faltando. Depois ele também vê a rede aprendida, com suas probabilidades. Os casos e o nome do arquivo nunca são enviados.");
 	}
 
 	static JComponent learnOnline() {
@@ -1063,7 +1064,7 @@ public final class AssistantMockups {
 		return behind(assistant(talk(me(t("Learn a network from my data.", "Aprenda uma rede com meus dados.")),
 				card("Chest_Clinic.txt", DesignKit.link(t("Another file…", "Outro arquivo…")), line("✓", t("1,000 cases, 8 columns", "1.000 casos, 8 colunas"), null), line("✓", t("Nothing is missing", "Não falta nada"), null)),
 				card(sentTitle(), null, c.toArray(new JComponent[0])),
-				PlugInKit.quiet(t("Nothing from the file was sent yet. If you don't send it, you can learn in the Learning window, which uses no model.", "Nada do arquivo foi enviado ainda. Se não enviar, você pode aprender na janela Aprendizagem, que não usa modelo."), IN - 6))));
+				PlugInKit.quiet(t("Nothing from the file was sent yet. If you don't send it, you can learn in the Learning window, which uses no model. If you then ask me about that network, I ask you first again.", "Nada do arquivo foi enviado ainda. Se não enviar, você pode aprender na janela Aprendizagem, que não usa modelo. Se depois você me perguntar sobre essa rede, eu pergunto de novo antes."), IN - 6))));
 	}
 
 	/** An arc that the Assistant suggests: not ticked, because it counts only when the user agrees. */
@@ -1084,7 +1085,7 @@ public final class AssistantMockups {
 	static JComponent learnSuggest() {
 		List<JComponent> c = new ArrayList<>(List.of(suggestions(IN - 60)));
 		c.add(DesignKit.row(8, DesignKit.primary(t("Learn", "Aprender")), DesignKit.button(t("Add something", "Acrescentar algo")), DesignKit.push()));
-		return behind(assistant(talk(me(t("Smoking comes before cancer. What else could I say?", "Fumar vem antes do câncer. O que mais posso dizer?")),
+		return behind(assistant(talk(me(t("Smoking causes cancer. What else could I say?", "Fumar causa câncer. O que mais posso dizer?")),
 				it(t("Two more links look clear to me. They come from general knowledge, not from your data, so they count only if you tick them.", "Mais duas ligações me parecem claras. Elas vêm de conhecimento geral, não dos seus dados, então só contam se você marcar.")),
 				card(t("Ready to learn", "Pronto para aprender"), null, c.toArray(new JComponent[0])),
 				PlugInKit.quiet(t("The other arcs and all tables come from the data. For every setting, and for how sure each arc is,", "Os outros arcos e as tabelas vêm dos dados. Para todos os ajustes, e para saber a certeza de cada arco,") + "&nbsp;<u>" + t("go on in Learning", "continue em Aprendizagem") + "</u>.", IN - 6))));
@@ -1126,12 +1127,12 @@ public final class AssistantMockups {
 		JComponent ask = me(t("Learn a network from my data.", "Aprenda uma rede com meus dados."));
 		JComponent read = flat(BLUE, "Chest_Clinic.txt", step == 0 ? t("Another file…", "Outro arquivo…") : null, t("1,000 cases, 8 columns, nothing missing", "1.000 casos, 8 colunas, nada faltando"));
 		JComponent talk = step == 0 ? talk(ask, read, PlugInKit.say(t("I need your answer below before I go on. Nothing from the file was sent yet.", "Preciso da sua resposta abaixo antes de continuar. Nada do arquivo foi enviado ainda."), px))
-				: step == 1 ? talk(ask, read, PlugInKit.say(t("Data shows what goes together, not what causes what. <b>What do you already know?</b>", "Os dados mostram o que anda junto, não o que causa o quê. <b>O que você já sabe?</b>"), px), me(t("Smoking comes before cancer.", "Fumar vem antes do câncer.")),
+				: step == 1 ? talk(ask, read, PlugInKit.say(t("Data shows what goes together, not what causes what. <b>What do you already know?</b>", "Os dados mostram o que anda junto, não o que causa o quê. <b>O que você já sabe?</b>"), px), me(t("Smoking causes cancer.", "Fumar causa câncer.")),
 						PlugInKit.say(t("Two more links look clear to me. They come from general knowledge, not from your data, so they count only if you tick them.", "Mais duas ligações me parecem claras. Elas vêm de conhecimento geral, não dos seus dados, então só contam se você marcar."), px))
 						: talk(flat(GREEN, "✦ " + t("Learned from Chest_Clinic.txt", "Aprendi com Chest_Clinic.txt"), t("Show", "Mostrar"), t("+ 8 nodes and 7 arcs", "+ 8 nós e 7 arcos"), t("+ 8 tables, from 1,000 cases", "+ 8 tabelas, de 1.000 casos"), t("In a new window. asia.net didn't change.", "Em uma janela nova. asia.net não mudou.")),
 								PlugInKit.say(t("<b>Three things to check:</b>", "<b>Três coisas para conferir:</b>"), px),
 								PlugInKit.say(t("<b>Asia</b> has no arcs. Only 10 of the 1,000 cases had a visit, too few to show a link.", "<b>Asia</b> não tem arcos. Só 10 dos 1.000 casos tinham visita, poucos para mostrar uma ligação."), px),
-								PlugInKit.say(t("<b>Fumante → Cance</b> has the direction you gave. From the data alone, it points the other way.", "<b>Fumante → Cance</b> tem a direção que você deu. Só com os dados, ele aponta para o outro lado."), px),
+								PlugInKit.say(t("<b>Fumante → Cance</b> is there because you said so. The data can't confirm its direction.", "<b>Fumante → Cance</b> existe porque você disse. Os dados não confirmam a direção."), px),
 								PlugInKit.say(t("<b>TbOrca</b>: no case had both diseases, so that column is 0.5 and 0.5. If you know better, type your own numbers.", "<b>TbOrca</b>: nenhum caso tinha as duas doenças, então essa coluna é 0,5 e 0,5. Se você sabe melhor, digite os seus números."), px));
 		List<JComponent> below = new ArrayList<>();
 		if (step < 2) {
@@ -1185,7 +1186,7 @@ public final class AssistantMockups {
 		JComponent talk = talk(card(t("Learned from Chest_Clinic.txt", "Aprendi com Chest_Clinic.txt"), show(), line("+", t("8 nodes and 7 arcs", "8 nós e 7 arcos"), null), line("+", t("8 tables, from 1,000 cases", "8 tabelas, de 1.000 casos"), null)),
 				it(t("<b>Three things to check:</b>", "<b>Três coisas para conferir:</b>")),
 				problem("Asia", t("No arcs. Only 10 of the 1,000 cases had a visit, too few to show a link.", "Sem arcos. Só 10 dos 1.000 casos tinham visita, poucos para mostrar uma ligação."), DesignKit.link(t("Add an arc to ", "Criar arco até ") + "Tuberculose")),
-				problem("Fumante → Cance", t("The direction is yours. From the data alone, the arc points the other way.", "A direção é sua. Só com os dados, o arco aponta para o outro lado.")),
+				problem("Fumante → Cance", t("It is there because you said so. The data can't confirm its direction.", "Ele existe porque você disse. Os dados não confirmam a direção.")),
 				problem("TbOrca", t("No case had both diseases, so that column is 0.5 and 0.5.", "Nenhum caso tinha as duas doenças, então essa coluna é 0,5 e 0,5."), DesignKit.link(t("Open its table", "Abrir a tabela"))));
 		return window(true, clinicTabs(), 2, page(1, clinicSide(null), strip(t("<b>Learned from 1,000 cases:</b> 23 changes", "<b>Aprendida de 1.000 casos:</b> 23 mudanças"), DesignKit.button(t("Look at each", "Ver uma a uma")), DesignKit.button(t("Undo all", "Desfazer tudo")), hide()), clinic(true, null).mark("Asia", "Tuberculose", "Fumante", "Cance", "TbOrca", "XRay", "Bronquite", "Dispneia"), null),
 				t("8 nodes · 7 arcs · junction tree", "8 nós · 7 arcos · árvore de junção"), assistant(talk));

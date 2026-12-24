@@ -1,6 +1,6 @@
 # The Assistant in the window: UX spec
 
-**Status:** In review; the direction was approved by Rommel on 2026-12-23. An independent design review was answered on 2026-12-24; the learning screens still need theirs — **Issues:** #1768 (this design), #1070 and #1071 (learning from data), #1074 (suggested arcs), #1076 (the web panel) — **Updated:** 2026-12-24 — **Owner:** Org · Product designer
+**Status:** In review; the direction was approved by Rommel on 2026-12-23. Two independent design reviews were answered on 2026-12-24, the second one on learning from data — **Issues:** #1768 (this design), #1070 and #1071 (learning from data), #1074 (suggested arcs), #1076 (the web panel) — **Updated:** 2026-12-24 — **Owner:** Org · Product designer
 
 **Context.** The Assistant works in the user's own window: it builds networks, fills in tables, fixes problems and sets
 evidence. Today people follow that work in the chat, card by card, while the network beside it only selects the nodes that changed.
@@ -186,23 +186,48 @@ This is the next release, so its screens are also drawn [for UnBBayes 4.x](#in-u
 ![What would be sent to Google](../assets/design/assistant/light/30-learn-online.png#only-light)
 ![What would be sent to Google](../assets/design/assistant/dark/30-learn-online.png#only-dark)
 
-- UnBBayes reads the file on this computer. Then this card shows **exactly** what the model would get: each column's name and values. The cases themselves are never sent.
-- **An unticked column** isn't sent and isn't learned.
+- UnBBayes reads the file on this computer. Then this card shows **everything** the model would get: each column's name and values, the number of cases, and how many values are missing. **The cases and the file's name are never sent**, nor its folder.
+- **An unticked column** isn't sent and isn't learned. It is taken out before anything else reads the file, so no message can name it.
 - **A column with more than 20 different values starts unticked,** with their number instead of the values, because it may hold names or codes of people: *PatientName: 1,000 different values*.
-- **Send** agrees for this file and this service only. Another file or another service asks again.
-- **Don't send** keeps the file unused, and offers the Learning window, which uses no model.
-- The card also says that the model later sees the learned network. That is needed to talk about it.
-- **With a model on this computer** the card isn't shown. *This computer* means an Ollama address that is local. An address on another computer counts as online.
+- **The learned network tells more than names:** with few cases behind a column, its probabilities describe those few people. So the card says that the model later sees it *with its probabilities*.
+- **Send** agrees for this file, these columns and this service. Another file, one more column or another service asks again.
+- **Don't send** keeps the file unused, and the box offers **Learn in the Learning window** and **Another file…**.
+
+**A network that was learned from a file keeps that with it:** the columns, and the service that the person agreed to, if any. It is saved beside the network, where the sources of its tables already are. Before an
+online model without that agreement reads the network for the first time, the same card comes up: *Send this network to Google? It was learned from your file. Gemini would get the names, the values and the probabilities.* So it also comes after
+**Don't send**, after a change from a model on this computer to an online one, and when the file is opened again next month. Without a yes, the Assistant answers only what needs no network, and says so.
+Networks from the Learning window need the same note, which Learning has to write.
+
+**Which model is on this computer.** The card isn't shown for one. Both must be true: Ollama's address is this computer, **and** the model itself runs here. Ollama also offers models that run on its own servers through the same local address. Its list of models marks them
+(`remote_model` and `remote_host`, [Ollama's documentation](https://docs.ollama.com/api/tags)). Such a model, or one that UnBBayes can't tell, counts as online: the header names *Ollama's servers*, and the card says *Send this to Ollama?*
 
 ### What you already know
 
 ![What the person said, and two suggestions](../assets/design/assistant/light/31-learn-suggest.png#only-light)
 ![What the person said, and two suggestions](../assets/design/assistant/dark/31-learn-suggest.png#only-dark)
 
-- **From you:** what the person said, as arcs, to check that it was understood. Three kinds: *must be there*, *can't be there*, and *comes before*.
+- **From you:** what the person said, to check that it was understood. Three kinds:
+
+| The person says | The box shows | What the search gets |
+|---|---|---|
+| *Smoking causes cancer* | *Fumante → Cance, must be there* | A required arc |
+| *An X-ray doesn't cause cancer* | *XRay → Cance, can't be there* | A forbidden arc |
+| *Smoking comes before cancer* | *Fumante comes before Cance* | The arc *Cance → Fumante* is forbidden. No arc is forced |
+
+- **"Comes before" adds nothing that wasn't said.** Each pair forbids only the arc backwards. If A comes before B and B before C, then C → A is forbidden too. *A before B* and *C before D* say nothing about A and C, so they aren't made into one list. The search's own order is used only when the person puts all columns in order. If a longer way still leads backwards, the result names it as a thing to check.
+- **When it is unclear** which kind was meant, the Assistant asks. It never turns *before* into *must be there*.
 - **Suggestions** (#1074) stand apart. Each has a reason and **starts without a tick**. Unticked ones don't reach the search.
-- Two facts that contradict each other are named before the search starts, and **Learn** is off until one goes.
+- Two facts that contradict each other are named before the search starts, and **Learn** is off until one goes. That includes arcs that go round in a circle.
 - **Go on in Learning** takes the file and the ticked facts to the Learning window. That one has every setting and, in [Learning 2.0](learning-2.md), how sure each arc is.
+
+**What stops the learning is said on the card, before Learn:**
+
+| Found in the file | Words |
+|---|---|
+| Too large: by default more than 100,000 cases, 200 columns or 64 MB | *This file has 240,000 cases. The Assistant can learn from up to 100,000. The Learning window can take more.* |
+| A column with one value | *Country has only one value, so it can't tell you anything. It is left out.* |
+| Something is missing in every case | *Every case has something missing, so there is no complete case to learn from. Leave out the column with the most gaps:* **Leave out Age** |
+| A column of numbers with more than 10 different values | *Age has 63 different numbers. Each one counts as a state of its own.* **Leave it out** |
 
 ### What it learned
 
@@ -211,14 +236,14 @@ This is the next release, so its screens are also drawn [for UnBBayes 4.x](#in-u
 
 - While it learns, the strip counts the seconds and has **Stop**, and the window stays usable. A stop leaves no half-made network.
 - The network opens **in its own tab**. The one that was open doesn't change.
-- The answer names **up to three things to check**, never more: a node without arcs, a direction that came from the person and not from the data, a column without cases. UnBBayes finds them; the model only words them.
-- At the time limit, the best network so far opens, and the strip says so, with **Learn longer**.
+- The answer names **up to three things to check**, never more: a node without arcs, an arc that is there because the person said so, a column without cases. UnBBayes finds them; the model only words them.
+- **At the time limit** there are two outcomes. Usually the best network so far opens, and the strip says so. If the tables didn't finish either, there is no network: *There wasn't enough time for a network with 40 columns. Leave some out, or use the Learning window.*
 
 ![Where a learned number comes from](../assets/design/assistant/light/21-learn-table.png#only-light)
 ![Where a learned number comes from](../assets/design/assistant/dark/21-learn-table.png#only-dark)
 
 - The table says *From 1,000 cases in Chest_Clinic.txt*, and a row has the number of cases behind each column. Fewer than 10 are in bold.
-- **Keep my arcs, learn only the tables** works on the open network. It first lists the names that don't match. One *Undo* brings every table back.
+- **Keep my arcs, learn only the tables** works on the open network. At least one column must have a node's name, and its values must be that node's states. Before it starts, it lists the columns that aren't used and the values that don't fit. All nodes must be chance nodes with states; with a decision or a utility node it says why it can't. One *Undo* brings every table back.
 
 ### In UnBBayes 4.x
 
@@ -238,6 +263,16 @@ The release comes before Core 5.0, so there is no strip, no marks and no tabs. T
 - While it learns, the line above the message says *Learning from 1,000 cases… 12 s*, and *Send* is **Stop**, as today.
 - **Show** brings the new window to the front. There is no *Undo*: closing the window without saving is enough, and the open network never changed.
 - The number of cases behind each column isn't shown in the table yet. The answer names the weak ones.
+
+| Function | In this release? |
+|---|---|
+| Leave out a column, facts, suggestions, *Stop*, three things to check | Yes |
+| **Keep my arcs, learn only the tables** | Yes. It is the one that changes the open network, so its card has *Undo*, as every step today |
+| **Learn in the Learning window,** after *Don't send* | Yes: it opens the window, where the person chooses the file again |
+| **Go on in Learning,** with the file and the facts | Later. Learning's window can't take them today; it comes with Learning 2.0 |
+| **More,** with other search methods, and smoothing | Later. The usual one is used. The Learning window has them |
+| Group numbers into ranges | Later, with Learning. Until then, *Leave it out* |
+| **Learn longer** | Later. An action can't go over the session's limit, 120 seconds by default |
 
 ## Lessons, problems and saving
 
@@ -399,18 +434,36 @@ The list comes from the code, main at 798667b47, and was checked by the reviewer
 | Today | New design |
 |---|---|
 | The action can load any data file you can read, or cases typed in the chat. Today the desktop Assistant can't reach it yet (#3370) | **Only you choose the file**, in the usual window or by dropping it on the Assistant. The model can't name one or open one. It says how many cases and columns there are and what is missing ([Choose the file](#choose-the-file)). Typing cases still works |
-| Loading gives the model every column's name and its values | With an online model, you see them and agree **before** anything is sent, and you can leave columns out ([Before an online model sees anything](#before-an-online-model-sees-anything)). If you say no, you can still learn in the Learning window, without a model |
+| Loading gives the model every column's name and its values | With an online model, you see all of it and agree **before** anything is sent, and you can leave columns out ([Before an online model sees anything](#before-an-online-model-sees-anything)). If you say no, you can still learn in the Learning window, without a model. A network learned from a file asks again before an online model reads it. |
 | Arcs that the Assistant proposes from what it knows: planned (#1074) | Each is a box that starts empty, with a reason. It counts only if you tick it ([What you already know](#what-you-already-know)) |
 | The Learning window, with every setting and how sure each arc is: planned for Learning 2.0 (#1153) | **Go on in Learning** takes the file and what you already said to that window ([What you already know](#what-you-already-know)) |
 | Values that also mean *missing*, such as -99 | It asks when a column has a value that looks like one |
-| Numbers in a column are read as names of states | It says so before learning, and offers to group them into ranges |
+| Numbers in a column are read as names of states | It says so before learning, and offers to leave the column out. Grouping them into ranges comes later, with Learning |
+| Limits: 100,000 cases, 200 columns and 64 MB | The card says which one the file goes over, and that the Learning window can take more |
+| A column with a single value stops the learning, and so does a file where every case has something missing | Both are said before **Learn**, with the way out |
+| Only one learning at a time: a second call is refused | **Learn** is off while it learns, and its tooltip says so |
+| Smoothing (*pseudocount*) | The usual one case for each cell. Another value: in **More**, later, and in the Learning window. |
 | Arcs that must or must not be there, and an order | It asks what you already know, in your words, and shows how it understood you ([Choose the file](#choose-the-file)) |
 | It learns arcs and tables, and replaces the network that is open | The new network opens in its own tab, so nothing is replaced ([What it learned](#what-it-learned)). In UnBBayes 4.x, in a new window ([In UnBBayes 4.x](#in-unbbayes-4x)) |
-| A time limit; the best network found so far is kept | The same. The strip says *Stopped at the time limit*, with **Learn longer**. Not drawn |
-| Five search methods | The usual one. **More** on the card has the others |
-| It can learn only the tables of the network that is open. The names of columns and nodes must match | The same: *Keep my arcs, learn only the tables*. It lists the names that don't match before it starts. Your own numbers can count as a number of cases. **Undo all** brings every table back. Not drawn |
+| A time limit of 120 seconds. The best network found so far is kept; if its tables don't finish either, there is no network | The same two outcomes, each with its words. **Learn longer** comes later, because today's limit can't be passed. Not drawn |
+| Five search methods | The usual one. The others come later, in **More** on the card. The Learning window has them |
+| It can learn only the tables of the network that is open. At least one column must have the name of a node, its values must be the node's states, and all nodes must be chance nodes with states | The same: *Keep my arcs, learn only the tables*. Before it starts, it lists the columns that aren't used and the values that don't fit, and says why it can't work with a decision or a utility node. Your own numbers can count as a number of cases. **Undo all** brings every table back. Not drawn |
 | The warnings are text: check the arcs, because data shows association | Up to three things to check, each with its place on the network ([What it learned](#what-it-learned)) |
 | Which numbers come from data is recorded in the network | The table says from which file, and how many cases are behind each column ([What it learned](#what-it-learned)). These numbers have no ≈ |
+
+**Planned, and where it goes**
+
+| Planned | Where it goes |
+|---|---|
+| An off switch, and the Assistant in final versions (#1065) | **Options › Assistant**: *Show the Assistant*. Off, the tool, the menu item and the panel go away, and nothing starts |
+| Long tables in an answer (#2270) | Four rows, then **Show all 12 rows**. Not drawn |
+| One format for percentages (#2202) | Core's rule, in the chat too |
+| The order of the buttons in *Conversation saved* (#2252) | The main button at the right, as in every window of Core 5.0 |
+| Arcs from general knowledge (#1074), and how well they work (#1072) | Picture 31. The measurement has no screen |
+| A lesson that learns from data (#1073) | In **Lessons**, with the same bar as the others ([Lessons, problems and saving](#lessons-problems-and-saving)) |
+| The panel in the web editor (#1076) | Picture 17. Where its model runs, who pays and what is stored are open there |
+| How sure each arc is, in Learning 2.0 (#1153) | In Learning's window, through **Go on in Learning** |
+| Numeric nodes (#3360) | They are read, changed and observed as other nodes. Their numbers have ≈ for two reasons then, so the tooltip says which: *chosen by the Assistant*, or *close, not exact* |
 
 **Lessons**
 
@@ -476,7 +529,7 @@ classDiagram
         <<Decorator>>
     }
     class LearningTask {
-        file, agreed columns, facts
+        file, columns, facts
         +learn()
         +stop()
     }
@@ -485,10 +538,17 @@ classDiagram
     ChangeStrip --> AssistantState
     ChangeMarks --> AnswerChanges
     ChangeUndo --> AnswerChanges
+    class DataConsent {
+        <<Proxy>>
+        file, columns, service
+        +allows(what, service)
+    }
     LearningTask --> Workspace : opens the result
+    LearningTask --> DataConsent
+    Workspace --> DataConsent : before a model reads
 ```
 
-`AnswerChanges`, `ChangeUndo`, `AssistantState` and `LearningTask` have no window, so tests and the web panel can use them.
+`AnswerChanges`, `ChangeUndo`, `AssistantState`, `LearningTask` and `DataConsent` have no window, so tests and the web panel can use them.
 
 **Today's code already has** one undo step for each group of edits (`Workspace.apply`), a card for each step with its own network, the sources of a table's numbers
 (`Provenance`, saved beside the network), the check for numbers that no calculation gave (`NumberCheck`), and the learning actions with required and forbidden arcs, an order and a time limit.
@@ -499,8 +559,11 @@ classDiagram
 2. **Evidence kept by names** through an edit and its undo, as in Core 5.0's *Beliefs*.
 3. **The source of each cell,** not only of each row, to draw ≈ and =. A row that mixes them is recorded as mixed today.
 4. **The number of cases for each column** in what `learn_network` and `fit_cpts` return.
-5. **A consent that code checks, not the model.** The columns and values of a file reach an online model only through one method, which needs the person's answer for that file and that service.
-6. **The learning actions in the desktop app:** finding them (#3370), keeping the data between calls (#3371), and running in the background with *Stop* (#3372).
+5. **A consent that code checks, not the model.** One method (`DataConsent`) stands before every way from a file to an online model, and needs the person's answer for that file, those columns and that service. The ways are: what `load_data` returns, which includes the path today; what `learn_network` and `fit_cpts` return, with `ignoredColumns`; every error message of the three; and every action that reads a network learned from a file, `describe_network` and the summary of the open network included. The note on where a table's numbers come from names the file today; a model gets *a data file* instead.
+6. **The model can't choose a file.** `load_data` has an argument `path` and counts as read-only, and the Assistant runs such actions at once. So the desktop never offers a model `load_data` with `path`, and refuses a call that has it anyway. Only the window's own code loads a file. The model gets the data set by a neutral name, *your file*.
+7. **Leaving out columns while the file is read,** because messages and results list the names of all columns that were loaded.
+8. **The contradictions checked before the search.** The learner does it only when it starts; the same check has to be callable alone.
+9. **The learning actions in the desktop app:** finding them (#3370), keeping the data between calls (#3371), and running in the background with *Stop* (#3372).
 
 ## Building order
 
@@ -511,25 +574,26 @@ Small pull requests, in this order. Each one that changes a screen gets a design
 | # | Piece | Needs |
 |---|---|---|
 | 1 | #3370, #3371 and #3372, without a screen | Nothing |
-| 2 | Choosing the file, reading it, and the consent (5 above) | 1 |
-| 3 | The box *Ready to learn*, with the person's facts | 2 |
+| 2 | Choosing the file, reading it without the columns left out, and the consent for the file and for the learned network (5, 6 and 7 above) | 1 |
+| 3 | The box *Ready to learn*, with the person's facts, the contradictions (8 above) and what stops the learning | 2 |
 | 4 | Suggestions (#1074). The release doesn't wait for them | 3 |
-| 5 | The result in a new window, with up to three things to check | 3 |
-| 6 | Guide and lesson (#1073) in English and Portuguese | 5 |
+| 5 | The number of cases for each column (4 above), and the result in a new window with up to three things to check | 3 |
+| 6 | *Keep my arcs, learn only the tables* | 5 |
+| 7 | Guide and lesson (#1073) in English and Portuguese | 5 |
 
 **B. The rest,** in Core 5.1:
 
 | # | Piece | Needs |
 |---|---|---|
-| 7 | `AnswerChanges` and `ChangeUndo`, with evidence kept (1 and 2 above) | Nothing; it also fixes #3352 |
-| 8 | The column, its header and its widths | Core 5.0's tabs |
-| 9 | The strip and the marks | 7, 8 |
-| 10 | ≈ and = in the table and the details | 3 above, 9 |
-| 11 | *Look at each*, *Undo this one*, older cards | 9 |
-| 12 | Proposals, problems and explanations on the network | 9 |
-| 13 | The set-up with the download | 8 |
-| 14 | Learning in tabs, with the cases for each column | 9, and A |
-| 15 | Pictures, guide and tutorial in English and Portuguese | What ships |
+| 8 | `AnswerChanges` and `ChangeUndo`, with evidence kept (1 and 2 above) | Nothing; it also fixes #3352 |
+| 9 | The column, its header and its widths | Core 5.0's tabs |
+| 10 | The strip and the marks | 8, 9 |
+| 11 | ≈ and = in the table and the details | 3 above, 10 |
+| 12 | *Look at each*, *Undo this one*, older cards | 10 |
+| 13 | Proposals, problems and explanations on the network | 10 |
+| 14 | The set-up with the download | 9 |
+| 15 | Learning in tabs, with the cases for each column in the table | 10, and A |
+| 16 | Pictures, guide and tutorial in English and Portuguese | What ships |
 
 ## Words
 
@@ -551,7 +615,10 @@ The words of [Core 5.0](core-5.md#words) hold here. New ones:
 | Untick a column to leave it out of the network too. | Desmarque uma coluna para deixá-la fora da rede também. |
 | Ready to learn · Learn · Add something | Pronto para aprender · Aprender · Acrescentar algo |
 | From you · My suggestions: tick what you agree with | De você · Minhas sugestões: marque se concordar |
-| must be there · can't be there | tem que existir · não pode existir |
+| must be there · can't be there · comes before | tem que existir · não pode existir · vem antes de |
+| Learn in the Learning window · Leave it out | Aprender na janela Aprendizagem · Deixar de fora |
+| Send this network to Google? It was learned from your file. | Enviar esta rede ao Google? Ela foi aprendida com seu arquivo. |
+| It is there because you said so. The data can't confirm its direction. | Ele existe porque você disse. Os dados não confirmam a direção. |
 | Learned from … · Three things to check | Aprendi com … · Três coisas para conferir |
 | Set up the Assistant · Get Ollama… · Check again | Configurar o Assistente · Obter o Ollama… · Conferir de novo |
 
@@ -568,7 +635,7 @@ The words of [Core 5.0](core-5.md#words) hold here. New ones:
 
 ## Risks
 
-- **Undo of an older step can go wrong in ways nobody sees.** It needs tests that make random edits, undo one, and compare the network with one built without it. Until piece 7 has them, today's refusal stays.
+- **Undo of an older step can go wrong in ways nobody sees.** It needs tests that make random edits, undo one, and compare the network with one built without it. Until piece 8 has them, today's refusal stays.
 - **People may take ≈ for "nearly right".** It means *chosen by the Assistant*. The tooltip and the legend always say so.
 - **A consent that people click without reading.** The card shows the real names and values, not a general sentence, and columns with many values start unticked.
 - **Suggested arcs can be wrong in a convincing way.** So they start without a tick, and #1072 measures whether they help.
@@ -576,8 +643,9 @@ The words of [Core 5.0](core-5.md#words) hold here. New ones:
 ## Done when
 
 - Each row of [Where every function goes](#where-every-function-goes) has been tried.
-- A test with an online model records what is sent: before *Send*, no column name or value; after it, only the ticked columns, and never a case.
-- With `Chest_Clinic.txt` and *Fumante must point to Cance*, the network has the 7 arcs of the picture. Without that fact, the arc points the other way.
+- A test with an online model records everything that is sent: before *Send*, no column name or value; after it, only the ticked columns, and never a case, the file's name or its folder. The same test asks a question after **Don't send**, after a change of service, after an error, about a network from the Learning window, and with one of Ollama's cloud models behind the local address.
+- A model that calls `load_data` with a `path` gets a refusal, and no file is read.
+- With `Chest_Clinic.txt` and *Smoking causes cancer*, the network has the 7 arcs of the picture. With *Smoking comes before cancer*, no arc *Cance → Fumante* appears, and none is forced.
 - Evidence that the user entered is still there after every kind of change and undo, or the window named what was dropped.
 - Pictures in light and dark, English and Portuguese, match these, and the design review says ok.
 
