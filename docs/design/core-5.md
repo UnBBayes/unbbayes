@@ -266,17 +266,17 @@ The zoom of *Fit* with each of them, on a canvas of 900 × 600:
 
 | Network | Factor | As it is | Moved apart | In rows | What *Beliefs* does |
 |---|---:|---:|---:|---:|---|
-| asia, oil-wildcatter | 1 | 100%, 99% | – | 100% | As drawn |
-| FootballCompiled | 1.09 | 34% | 31% | 50% | Moved apart: it was below 40% before |
+| asia, oil-wildcatter | 1 | 97%, 95% | – | 100% | As drawn |
+| FootballCompiled | 1.12 | 34% | 30% | 50% | Moved apart: it was below 40% before |
 | Pathfinder | 1.34 | 21% | 16% | 20% | Moved apart: rows can't be read either |
 | mildew3, mildew3-2 | 2.39 | 100% | 67%, 70% | 50%, 65% | Moved apart |
-| HumanIdentification_eng, _eng2 | 2.64 | 100% | 59% | 100% | Moved apart |
 | Football | 2.08 | 49% | 25% | 63% | Rows: too small to read |
-| Cardio7Final4 | 2.87 | 64% | 25% | 46% | Rows: too small to read |
+| Cardio7Final4 | 2.87 | 64% | 25% | 41% | Rows: too small to read |
+| HumanIdentification_eng, _eng2 | 3.11 | 100% | 50% | 100% | Rows: more than 3 |
 | alarm (the one that comes with UnBBayes) | 5.33 | 59% | 12% | 33% | Rows: more than 3 |
-| car_buyer | 6.15 | 100% | 51% | 66% | Rows: more than 3 |
+| car_buyer | 6.62 | 100% | 48% | 66% | Rows: more than 3 |
 
-(Counted with the card sizes of [#3606](https://github.com/UnBBayes/unbbayes/pull/3606) and the positions as UnBBayes loads them: a coordinate of 0 or less becomes the node's width or height, so two nodes of `car_buyer` stand almost on each other.)
+(Counted with the card sizes of [#3606](https://github.com/UnBBayes/unbbayes/pull/3606), with room for the word *uncertain* on every card, and the positions as UnBBayes loads them: a coordinate of 0 or less becomes the node's width or height, so two nodes of `car_buyer` stand almost on each other.)
 
 - **The cards don't jump while someone works.** The places are worked out when the network compiles, and again only after an edit of nodes, arcs, names, states or positions in *Model*. Evidence, the filter, *Show as a shape* and the size of the window change nothing: every node counts as a card with all the rows it can have, also one that is hidden or shown as a shape, and the canvas always counts as 900 × 600.
 - **Arcs in rows go around the cards,** through the gaps between them, as in the MEBN editor's *Beliefs*. This is in 5.0, and it has nothing to do with the curved arcs of [D5](#how-it-is-built). With straight arcs, all 43 arcs of Cardio7Final4 would pass behind a card. When many arcs pass through one gap, it gets wider, so that they stay 4 px apart. Moved apart, arcs are straight.
@@ -650,7 +650,7 @@ The Uber TL reviewed these on [the pull request](https://github.com/UnBBayes/unb
 - **D15. What [#2989](https://github.com/UnBBayes/unbbayes/issues/2989) adds to the shared parts of [#3606](https://github.com/UnBBayes/unbbayes/pull/3606).** Rows and their arcs are there.
     - The factor, and the choice between it and rows. Test: the last column of the table in [Where the cards stand](#where-the-cards-stand).
     - A gap that gets wider with its arcs, the free space for the zoom buttons, and moving a card.
-    - Uncertain evidence: the dashed outline, and room for the word *uncertain* in the title line.
+    - Uncertain evidence: the dashed outline, and the word *uncertain* in the title line. Every card keeps room for the word from the start, as #3606 does for the check mark. So evidence never makes a card wider, and two cards can't come to touch.
     - Five states at most, and the line *72 more*.
 
 | Plug-ins add | Where it shows in 5.0 | Must keep working |
@@ -790,7 +790,7 @@ on the selected row, or on the first row when none is selected.
 - **Plug-ins that depend on a frame's title bar or size** may look wrong with D1. The plug-in checks of the release cover each one.
 - **MEBN Learning puts the original model, the learned one and its report side by side.** In 5.0 they are three tabs, and *Tile* brings them together. Its new design has one window.
 - **Updating at once** can be slow in a large network, so it starts off when compiling was slow (see *Beliefs*).
-- **These fixes come first:** contradictory evidence (#2923), without which 5.0 can't ship, and closing with unsaved changes (#2908).
+- **One fix comes first:** contradictory evidence (#2923), without which 5.0 can't ship. Closing with unsaved changes (#2908) is done.
 - **Decisions need right numbers.** With several decisions, expected values can be wrong today, even without evidence, and nothing says so ([#3531](https://github.com/UnBBayes/unbbayes/issues/3531), [#3528](https://github.com/UnBBayes/unbbayes/issues/3528)). A utility that isn't connected to the decision counts as 0 ([#3491](https://github.com/UnBBayes/unbbayes/issues/3491)), and with an open decision, evidence can give wrong probabilities ([#3488](https://github.com/UnBBayes/unbbayes/issues/3488)). All four are planned for 4.53.0. Part 6 doesn't ship before they are fixed.
 - **People who know the icons** lose them. The table above goes in the release notes and the user guide, and every shortcut stays except ⌘P.
 - **Too much for one release.** The nine parts ship in the order below, and the last ones can move to 5.1 without breaking the first.
