@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.Set;
 
 import unbbayes.io.mebn.SaverPrOwlIO;
+import unbbayes.prs.Edge;
 import unbbayes.prs.bn.IRandomVariable;
 import unbbayes.prs.bn.PotentialTable;
 import unbbayes.prs.mebn.compiler.Compiler;
@@ -904,6 +905,14 @@ public class ResidentNode extends MultiEntityNode
 		
 		while(!getInputInstanceFromList().isEmpty()){
 			getInputInstanceFromList().remove(0).setInputInstanceOf(); 
+		}
+		
+		// the arcs from input nodes are taken from the MFrag, and not from the list of parents: two input nodes that say the same are
+		// equal, so taking one off that list can take the other
+		for (Edge arc : new ArrayList<Edge>(getMFrag().getEdges())) {
+			if (arc.getDestinationNode() == this && arc.getOriginNode() instanceof InputNode) {
+				getMFrag().removeEdge(arc);
+			}
 		}
 		
 		while(!getParentInputNodesList().isEmpty()){

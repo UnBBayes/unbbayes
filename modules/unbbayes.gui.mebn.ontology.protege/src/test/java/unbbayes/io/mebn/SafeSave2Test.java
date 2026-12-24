@@ -15,6 +15,7 @@ import java.nio.file.Path;
 import java.util.Locale;
 import java.util.Map;
 import java.util.TreeMap;
+import java.util.regex.Pattern;
 
 import org.junit.Before;
 import org.junit.Rule;
@@ -25,6 +26,7 @@ import unbbayes.gui.mebn.ontology.protege.resources.Resources;
 import unbbayes.gui.mebn.ontology.protege.resources.Resources_pt;
 import unbbayes.io.mebn.owlapi.KeepOldFile;
 import unbbayes.io.mebn.owlapi.OWLAPICompatiblePROWL2IO;
+import unbbayes.prs.mebn.MFrag;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
 
 /** A PR-OWL 2 save that fails leaves every old file as it was: before, the user's .ubf was empty (#3242). */
@@ -70,6 +72,31 @@ public class SafeSave2Test {
 			assertTrue(e.getMessage(), e.getMessage().contains("StarshipZone"));
 		}
 		assertEquals(before, contents());
+	}
+
+	/**
+	 * A node with an input node as its parent, deleted alone or with that parent, is nowhere in the files, so no arc names it
+	 * (#3425). The text is read because opening the file again takes seconds.
+	 */
+	@Test
+	public void aDeletedNodeIsNowhereInTheFiles() throws Exception {
+		Pattern name = Pattern.compile("DangerToOthers(?!_MFrag)");
+		for (String order : new String[] {"", "node", "node, parent", "parent, node"}) {
+			model = UbfIO.getInstance().loadMebn(new File("../../examples/mebn/StarTrek/StarTrek.ubf"));
+			MFrag mfrag = model.getMFragByName("DangerToOthers_MFrag");
+			for (String which : order.split(", ")) {
+				if (which.equals("node")) {
+					model.getDomainResidentNode("DangerToOthers").delete();
+				} else if (which.equals("parent")) {
+					mfrag.getInputNodeList().get(0).delete();
+				}
+			}
+			assertEquals(order, order.isEmpty() ? 1 : 0, mfrag.getEdges().size());
+			UbfIO2.getInstance().save(new File(folder, "My.ubf"), model);
+			for (Map.Entry<String, String> file : contents().entrySet()) {
+				assertEquals(order + ": " + file.getKey(), order.isEmpty(), name.matcher(file.getValue()).find());
+			}
+		}
 	}
 
 	/** The PR-OWL 2 formats tell the model that it was saved, so that closing doesn't ask again (#3068). */
