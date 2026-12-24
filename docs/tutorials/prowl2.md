@@ -340,6 +340,10 @@ loads the same scene file and checks both numbers, and compares them with a hand
 - **Save a copy before you change conditions.** A model in a PR-OWL 2 format can lose parts of a context node's condition when you
   save it: an entity, `= true`, or the variables of ∀ and ∃. With ∃ the save works, and the file can't be opened again
   ([#3564](https://github.com/UnBBayes/unbbayes/issues/3564)). MEBN 1.24.0 fixes this only for `.ubf` files in PR-OWL 1.
+- **A question can stop at a condition.** The PR-OWL 2 knowledge base checks a yes-or-no node, a comparison with `=` between a
+  variable, a state or an entity and one other variable or node, and ¬ in front of these. The Triplestore Reasoner also checks ∧ and
+  ∨ between them. With any other condition, such as one with →, ∀ or ∃, the question stops, and a message names the condition and its
+  MFrag ([#3583](https://github.com/UnBBayes/unbbayes/issues/3583)). Instead of *A* ∧ *B*, you can use two context nodes, *A* and *B*.
 - [#602](https://github.com/UnBBayes/unbbayes/issues/602): in the Portuguese interface, the PR-OWL 2 reader,
   knowledge base and tabs keep their English names; in the dark theme, the reasoner's parameters in MEBN
   Options are on a white panel.

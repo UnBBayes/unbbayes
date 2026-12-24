@@ -329,6 +329,10 @@ carrega o mesmo arquivo de cena, confere os dois números e os compara com um c�
 - **Salve uma cópia antes de mudar condições.** Um modelo num formato PR-OWL 2 pode perder partes da condição de um nó de contexto
   quando você o salva: uma entidade, `= true` ou as variáveis de ∀ e ∃. Com ∃, o modelo é salvo, mas o arquivo não abre mais
   ([#3564](https://github.com/UnBBayes/unbbayes/issues/3564)). O MEBN 1.24.0 corrige isso só para arquivos `.ubf` em PR-OWL 1.
+- **Uma pergunta pode parar numa condição.** A base de conhecimento do PR-OWL 2 verifica um nó de sim ou não, uma comparação com `=`
+  entre uma variável, um estado ou uma entidade e outra variável ou outro nó, e ¬ antes disso. O Triplestore Reasoner também verifica
+  ∧ e ∨ entre eles. Com qualquer outra condição, como uma com →, ∀ ou ∃, a pergunta para, e uma mensagem mostra a condição e a MFrag
+  dela ([#3583](https://github.com/UnBBayes/unbbayes/issues/3583)). Em vez de *A* ∧ *B*, você pode usar dois nós de contexto, *A* e *B*.
 - [#602](https://github.com/UnBBayes/unbbayes/issues/602): na interface em português, o leitor, a base de
   conhecimento e as abas do PR-OWL 2 continuam com os nomes em inglês; no tema escuro, os parâmetros do
   raciocinador em Opções para MEBN ficam num painel branco.
