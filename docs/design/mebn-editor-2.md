@@ -46,7 +46,7 @@ main window around the editor (Core 5.0).
 |---|---|---|
 | **Header** | The view switch **Model · Map · Beliefs**; on the right, **Knowledge base**, **More** (Save as picture…, Options…) and **Ask…** | *Beliefs* is enabled once a question has been answered. The knowledge base button always says what is loaded. |
 | **Side bar**, left | Four text tabs: **Model, Variables, Entities, Evidence**, each with a filter and a list | 252 px, resizable; it grows to fit its tab names. Counts are plain muted text. |
-| **Tool bar**, above the canvas | **Select**, then **MFrag, Resident, Input, Context, Variable, Arc**, then **More nodes** with the plug-ins' types (MEBN itself brings one, *Identity*), then **Delete** | Each tool shows the shape it draws, and a word. The active tool has the accent outline and bold text. |
+| **Tool bar**, above the canvas | **Select**, then **MFrag, Resident, Input, Context, Variable, Arc**, then **More nodes** with the plug-ins' types (MEBN itself brings one, *Identity node*), then **Delete** | Each tool shows the shape it draws, and a word. The active tool has the accent outline and bold text. |
 | **Canvas** | One MFrag: its path, name and a one-line summary; the nodes; a legend; zoom and **Fit**; **Arrange** in the title line | The legend hides when the canvas is less than 400 px high. |
 | **Inspector**, right | Everything about the selected element, with its **name at the top** | 284 px, resizable, closed with ✕, back on the next selection or with *View › Inspector*. Narrow windows differ, see below. |
 | **Status line** | The result of the last action | Success never opens a dialog. |
@@ -59,8 +59,8 @@ title bar of its own:
 ![After: the editor as a tab of the Core 5.0 window, with one observation added in Beliefs](../assets/design/mebn-editor-2/light/17-in-the-app.png#only-light)
 ![After: the editor as a tab of the Core 5.0 window, with one observation added in Beliefs](../assets/design/mebn-editor-2/dark/17-in-the-app.png#only-dark)
 
-**Narrow windows.** When the tools no longer fit, their words go first and the shapes stay, with the word as tooltip and
-accessible name. *Delete* is the first to lose its word, as in the Portuguese window below, then the others together. This is measured, not a fixed width, because Portuguese words are longer. Two parts then
+**Narrow windows.** When the tools no longer fit, the bar gives way in this order: the gaps get smaller, down to 4 px; *Delete* loses its word, as in the Portuguese window below; then the other tools do, except the active one. A shape without
+its word keeps it as tooltip and accessible name. This is measured, not a fixed width, because Portuguese words are longer. When the header no longer fits, the **Knowledge base** button moves into **More**. While the tools are off, the status line says why. Two parts then
 move behind a button, as in [Core 5.0](core-5.md):
 
 | Width | What changes |
@@ -346,7 +346,8 @@ mark. Double-click opens the MFrag. Positions are laid out on opening, in the di
 ![After: the MEBN options, SSBN algorithm tab](../assets/design/mebn-editor-2/dark/10-options.png#only-dark)
 
 The algorithms are a vertical list in a fixed order (default first, then by name), with one line each. Each plug-in gives its
-name, its line and labelled settings; one without a line shows only its name. The buttons are **OK** and **Cancel**. After a refused *OK*, nothing has changed, and *Cancel* leaves everything as it was. The
+name, its line and labelled settings; one without a line shows only its name. The buttons are **OK** and **Cancel**. After a refused *OK*, nothing has changed, and *Cancel* leaves everything as it was. One case differs: a plug-in's
+knowledge base that accepted its new settings keeps them when something after it is refused. The window is at least 460 px wide, so that no check box is cut. The
 tabs stay *Knowledge base*, *SSBN algorithm* and *Miscellaneous*.
 
 ## A new model
@@ -369,7 +370,7 @@ appear only when a plug-in adds one. They stay above the editor, because each on
 ![After: the editor with the MEDG plug-in](../assets/design/mebn-editor-2/light/13-medg.png#only-light)
 ![After: the editor with the MEDG plug-in](../assets/design/mebn-editor-2/dark/13-medg.png#only-dark)
 
-**MEDG** adds *Decision* and *Utility* to **More nodes**, next to MEBN's own *Identity*. The menu shows each type's shape and the plug-in's own
+**MEDG** adds *Decision* and *Utility* to **More nodes**, next to MEBN's own *Identity node*. The menu shows each type's shape and the plug-in's own
 name for it, and follows a *reload plug-ins* while the window is open. In the MFrag, the utility node is a **diamond**, as in the Bayesian network
 editor ([influence-diagram nodes](influence-diagram-nodes.md)).
 
@@ -590,6 +591,12 @@ The neutral bars on the belief card are **not** here: they change what 4.x shows
 | StarTrek.ubf is answering a question. | StarTrek.ubf está respondendo a uma pergunta. |
 | PR-OWL 2 works only in the classic editor. · Open in the classic editor · Dismiss | PR-OWL 2 só funciona no editor clássico. · Abrir no editor clássico · Dispensar |
 | Open models in the classic editor | Abrir modelos no editor clássico |
+| Which knowledge base should hold the evidence? | Qual base de conhecimento deve guardar as evidências? |
+| (Bayes-Ball) Also exact. Finds the nodes that matter while it builds the network, not after. | Também exato. Encontra os nós que importam enquanto constrói a rede, não depois. |
+| Maximum number of nodes · Allow uncertain conditions | Número máximo de nós · Permitir condições incertas |
+| When the evidence doesn't say whether a condition holds, its probability is used. Only for a condition that is a single true-or-false node. | Quando as evidências não dizem se uma condição vale, a probabilidade dela é usada. Só para uma condição que é um único nó de verdadeiro ou falso. |
+| Use the script editor with colours · For probability tables. Tables that are open keep the editor they have. Still being tested. | Usar o editor de scripts com cores · Para as tabelas de probabilidade. As tabelas abertas continuam com o editor que têm. Ainda em teste. |
+| {0}: these settings can't be used, so nothing has changed. Correct them and press OK again. | {0}: não é possível usar estas configurações, então nada mudou. Corrija-as e clique em OK de novo. |
 | What do you want to know? · For which entities? | O que você quer saber? · Para quais entidades? |
 | ST9 is not in the knowledge base. The answer uses only the general model. | ST9 não está na base de conhecimento. A resposta usa só o modelo geral. |
 | Building the network… 3 s · Stopping… | Construindo a rede… 3 s · Parando… |

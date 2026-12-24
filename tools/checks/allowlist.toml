@@ -25,6 +25,8 @@ private_name_sha256 = [
 allowed_text = [
   "/private/tmp/x",   # src/main/java/unbbayes/actions/FileAccess.java: how macOS links /tmp
   "`/private/tmp`",   # CONTRIBUTING.md, "Fast PR checks": names the folder the check looks for
+  # mcp/eval/r1/sandbox.py: macOS's shared temporary folders, which the sandbox hides from model-written programs
+  '"/private/tmp", "/private/var/folders", "/private/var/tmp"',
 ]
 
 # Whole files skipped by the private-path check (token patterns still apply to them).

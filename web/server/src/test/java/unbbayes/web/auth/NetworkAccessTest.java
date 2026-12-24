@@ -159,7 +159,8 @@ class NetworkAccessTest {
 					continue;
 				}
 				for (RequestMethod method : mapping.getMethodsCondition().getMethods()) {
-					String path = pattern.replace("{action}", "describe_network").replace("{link}", UUID.randomUUID().toString()) + (method == RequestMethod.GET
+					String path = pattern.replace("{action}", "describe_network").replace("{link}", UUID.randomUUID().toString())
+							.replace("{member}", UUID.randomUUID().toString()) + (method == RequestMethod.GET
 							&& pattern.contains("{action}") ? "?args=%7B%7D" : "");
 					String body = method == RequestMethod.GET || method == RequestMethod.DELETE ? null : "{}";
 					for (Browser caller : callers) {

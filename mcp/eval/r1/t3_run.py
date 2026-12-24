@@ -93,14 +93,14 @@ def clean_spec(spec):
 def no_tools(item, model, result):
     prompt = run_eval.build_prompt({"desc": item.spec, "queries": item.queries}, "direct")
     result.transcript.append({"role": "user", "text": prompt})
-    result.text = arms.Arm.ask(model, [{"role": "user", "content": prompt}], result).text
+    result.text = arms.Arm.ask(model, [{"role": "user", "content": prompt}], result, one_prompt=True).text
     result.answer = read_answers(result.text, item.queries)
 
 
 def knowledge(item, model, result, workdir, client_factory):
     prompt = run_eval.build_prompt({"desc": item.spec}, "knowledge")
     result.transcript.append({"role": "user", "text": prompt})
-    result.text = arms.Arm.ask(model, [{"role": "user", "content": prompt}], result).text
+    result.text = arms.Arm.ask(model, [{"role": "user", "content": prompt}], result, one_prompt=True).text
     spec = run_eval.last_json(result.text, "nodes")
     if spec is None or not clean_spec(spec)["nodes"]:
         return

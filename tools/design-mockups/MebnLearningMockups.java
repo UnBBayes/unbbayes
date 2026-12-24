@@ -62,6 +62,10 @@ public class MebnLearningMockups {
 			s.put("15-check-query", () -> check(3, checkQuery(), t("Both calculated exactly, each from its own model.", "As duas calculadas exatamente, cada uma do seu modelo."), DesignKit.button(t("Copy answers", "Copiar respostas")), DesignKit.primary(t("Ask both models", "Perguntar aos dois modelos"))));
 			s.put("16-check-compare", () -> check(4, comparePage(), t("One run, seed 7.", "Uma execução, semente 7."), DesignKit.button(t("Export report…", "Exportar relatório…")), DesignKit.primary(t("Learn again…", "Aprender de novo…"))));
 			s.put("21-time", MebnLearningMockups::timeDialogs);
+			s.put("22-many-rows", () -> shop(4, shopReview(true), t("4 arcs learned.", "4 arcos aprendidos."), DesignKit.button(t("Save as…", "Salvar como…")), DesignKit.button(t("Open in the MEBN editor", "Abrir no editor MEBN")), DesignKit.primary(t("Ask a question", "Fazer uma pergunta"))));
+			s.put("23-two-parents", () -> shop(4, shopReview(false), t("4 arcs learned.", "4 arcos aprendidos."), DesignKit.button(t("Save as…", "Salvar como…")), DesignKit.button(t("Open in the MEBN editor", "Abrir no editor MEBN")), DesignKit.primary(t("Ask a question", "Fazer uma pergunta"))));
+			s.put("24-add-link", () -> shop(0, addLink(), t("Alarm: 783 rows, 783 different keys.", "Alarm: 783 linhas, 783 chaves diferentes."), DesignKit.button(t("Cancel", "Cancelar")), DesignKit.button(t("Read the tables again", "Ler as tabelas de novo"))));
+			s.put("25-ask-number", () -> shop(5, shopAsk(), t("Calculated exactly from the learned model.", "Calculada exatamente a partir do modelo aprendido."), DesignKit.button(t("Copy answer", "Copiar resposta")), DesignKit.primary(t("Ask", "Perguntar"))));
 			s.put("20-layout-b", () -> frame(t("MEBN Learning: vehicle-tables", "Aprendizado MEBN: vehicle-tables"), layoutB()));
 			s.forEach((k, v) -> {
 				if (only == null || k.contains(only)) {
@@ -182,7 +186,7 @@ public class MebnLearningMockups {
 	}
 
 	/** A table drawn as rows of labels: widths in pixels, the last column takes the rest. A cell is a String or a component. */
-	static JComponent table(int[] w, int rowH, int selected, String[] head, Object[]... rows) {
+	static JComponent table(int[] w, int rowH, int selected, Object[] head, Object[]... rows) {
 		JPanel x = DesignKit.panel((LayoutManager) null);
 		x.setLayout(new BoxLayout(x, BoxLayout.Y_AXIS));
 		for (int i = -1; i < rows.length; i++) {
@@ -467,8 +471,8 @@ public class MebnLearningMockups {
 				small(t("One report for each object.", "Um relatório para cada objeto."), 192), g(9), DesignKit.strong("ReportedRegion → Region"), g(2),
 				small(t("6.7 reports for each region on average, 13 at most.", "6,7 relatórios por região em média, 13 no máximo."), 192), g(14), DesignKit.strong(t("First rows", "Primeiras linhas")), g(5),
 				table(new int[] { 40, 80 }, 24, -1, new String[] { "id", "GISReport", "ImageType…" }, new Object[] { "p1", "Road", "Wheeled" }, new Object[] { "p2", "Road", "Wheeled" }), g(14),
-				DesignKit.note(t("<b>TimeStep links 400 rows each.</b> The learner may still find an arc across that link. Above about 12 rows, Ask may not be able to answer questions that use it.",
-						"<b>TimeStep liga 400 linhas cada.</b> O aprendiz ainda pode achar um arco por essa ligação. Acima de umas 12 linhas, Perguntar talvez não consiga responder perguntas que o usem."), 178, false));
+				DesignKit.note(t("<b>TimeStep links 400 rows each.</b> The learner may still find an arc across that link. Ask may not be able to use it for a row with more than about 12 linked rows whose values aren't known.",
+						"<b>TimeStep liga 400 linhas cada.</b> O aprendiz ainda pode achar um arco por essa ligação. Perguntar talvez não consiga usá-lo quando mais de umas 12 linhas ligadas não têm valor conhecido."), 178, false));
 		return page(t("Your tables", "Suas tabelas"), t("Check that every table is here and that the links between them are right.", "Confira se todas as tabelas estão aqui e se as ligações estão certas."), stack(source(), beside(stack(tbl, map), insp, 292)));
 	}
 
@@ -863,19 +867,23 @@ public class MebnLearningMockups {
 	static final Object[][] NODE = { { "Weather", 28, 192 }, { "TerrainType", 28, 250 }, { "ObjectType", 264, 294 }, { "GISReport", 478, 58 }, { "ImageTypeReport", 478, 130 }, { "MTI", 478, 358 }, { "Speed", 204, 426 } };
 
 	static JComponent canvas(boolean own) {
-		Map<String, Rectangle2D> r = new LinkedHashMap<>();
-		for (Object[] n : NODE) {
-			r.put((String) n[0], new Rectangle2D.Double((Integer) n[1], (Integer) n[2], 154, 42));
-		}
 		// parent, child, support or status, label place along the arc
 		Object[][] arcs = own && weak ? new Object[][] { { "TerrainType", "GISReport", "1.00 ?", .45 }, { "TerrainType", "ObjectType", "0.78 ?", .5 }, { "TerrainType", "ImageTypeReport", "0.89 ?", .55 }, { "ObjectType", "Speed", "1.00 ?", .5 }, { "ObjectType", "MTI", "0.97 ?", .5 } }
 				: own ? new Object[][] { { "TerrainType", "GISReport", "1.00 ✓", .45 }, { "TerrainType", "ObjectType", "0.99 ✓", .5 }, { "TerrainType", "Speed", "1.00 ✓", .55 }, { "ObjectType", "ImageTypeReport", "1.00 ✓", .3 }, { "ObjectType", "Speed", "1.00 ✓", .5 }, { "ObjectType", "MTI", "1.00 ✓", .5 } }
 				: new Object[][] { { "TerrainType", "GISReport", "", .5 }, { "TerrainType", "Speed", "", .5 }, { "ObjectType", "ImageTypeReport", "", .5 }, { "ObjectType", "Speed", "", .5 }, { "TerrainType", "ObjectType", "≈", .5 }, { "ObjectType", "MTI", "+", .5 },
 						{ "Weather", "ImageTypeReport", "–", .4 }, { "Speed", "MTI", "∅", .5 }, { "Speed", "Speed", "∅", .5 } };
-		boolean small = weak;
+		return picture(BOX, NODE, arcs, own ? weak ? "ObjectType>MTI" : "TerrainType>GISReport" : null, own);
+	}
+
+	/** A model: groups, nodes and arcs (parent, child, label, where the label goes). {@code chosen} is "parent>child". */
+	static JComponent picture(Object[][] boxes, Object[][] nodes, Object[][] arcs, String chosen, boolean own) {
+		Map<String, Rectangle2D> r = new LinkedHashMap<>();
+		for (Object[] n : nodes) {
+			r.put((String) n[0], new Rectangle2D.Double((Integer) n[1], (Integer) n[2], 154, 42));
+		}
 		return draw(680, 540, g -> {
 			DesignKit.grid(g, 2000, 2000);
-			for (Object[] b : BOX) {
+			for (Object[] b : boxes) {
 				RoundRectangle2D f = new RoundRectangle2D.Double((Integer) b[1], (Integer) b[2], (Integer) b[3], (Integer) b[4], 16, 16);
 				g.setColor(DesignKit.alpha(p.nodeFill(), 170));
 				g.fill(f);
@@ -887,7 +895,7 @@ public class MebnLearningMockups {
 			for (Object[] e : arcs) {
 				Rectangle2D a = r.get(e[0]), b = r.get(e[1]);
 				String s = (String) e[2];
-				boolean sel = own && e[1].equals(small ? "MTI" : "GISReport"), unsure = s.endsWith("?");
+				boolean sel = (e[0] + ">" + e[1]).equals(chosen), unsure = s.endsWith("?");
 				Color c = sel || s.equals("+") ? p.accent() : s.equals("–") ? p.warning() : s.equals("≈") || s.equals("∅") ? p.mutedText() : neutral();
 				float w = sel || s.equals("+") ? 2.8f : 1.7f;
 				Stroke st = s.equals("–") || unsure ? new BasicStroke(w, 0, 0, 10, new float[] { 7, 5 }, 0) : s.equals("∅") ? new BasicStroke(1.9f, BasicStroke.CAP_ROUND, 0, 10, new float[] { 1, 5 }, 0) : new BasicStroke(w);
@@ -901,7 +909,7 @@ public class MebnLearningMockups {
 				}
 				double[] u = DesignKit.leave(a, b.getCenterX(), b.getCenterY()), v = DesignKit.leave(b, a.getCenterX(), a.getCenterY());
 				DesignKit.arrow(g, u[0], u[1], v[0], v[1], c, st);
-				for (Object[] q : BOX) { // the rule: no arc crosses a group's title
+				for (Object[] q : boxes) { // the rule: no arc crosses a group's title
 					Rectangle2D title = title(q);
 					if (title.intersectsLine(u[0], u[1], v[0], v[1])) {
 						System.out.println("Exception: arc " + e[0] + "->" + e[1] + " crosses the title " + q[0]);
@@ -912,7 +920,7 @@ public class MebnLearningMockups {
 					labels.add(new Object[] { u[0] + (v[0] - u[0]) * k, u[1] + (v[1] - u[1]) * k, s, c });
 				}
 			}
-			for (Object[] b : BOX) {
+			for (Object[] b : boxes) {
 				g.setColor(p.mutedText());
 				g.setFont(DesignKit.font(Font.BOLD, 11.5f));
 				Rectangle2D q = title(b);
@@ -937,7 +945,7 @@ public class MebnLearningMockups {
 
 	/** Where a group's title goes: above its nodes, or below them for the two groups whose arcs arrive from above. */
 	static Rectangle2D title(Object[] b) {
-		return new Rectangle2D.Double((Integer) b[1] + 14, (Integer) b[2] + (((String) b[0]).endsWith("TimeStep") ? 70 : 8), DesignKit.width(DesignKit.font(Font.BOLD, 11.5f), (String) b[0]), 16);
+		return new Rectangle2D.Double((Integer) b[1] + 14, (Integer) b[2] + ((((String) b[0]).endsWith("TimeStep") || b[0].equals("Alarm")) ? 70 : 8), DesignKit.width(DesignKit.font(Font.BOLD, 11.5f), (String) b[0]), 16);
 	}
 
 	static JComponent reviewPage(boolean own) {
@@ -997,6 +1005,85 @@ public class MebnLearningMockups {
 						DesignKit.section(t("Can't be learned", "Não dá para aprender")), g(4), small(t("The original has 2 arcs the learner has no way to express: Speed on its own previous time step, and MTI on Speed. They are not counted as missed.", "A original tem 2 arcos que o aprendiz não consegue expressar: Speed em seu passo anterior e MTI em Speed. Eles não contam como perdidos."), 192));
 		return page(own ? t("What it learned", "O que ele aprendeu") : t("It recovered 4 of the 6 arcs it can express", "Recuperou 4 dos 6 arcos que consegue expressar"),
 				own ? t("Each arc shows its support in your data, from 0 to 1, and whether it helps on hidden rows.", "Cada arco mostra o apoio nos seus dados, de 0 a 1, e se ajuda nas linhas escondidas.") : t("The learned model, marked with what differs from the original.", "O modelo aprendido, com as diferenças em relação à original."), beside(c, insp, 292));
+	}
+
+	// ---- 22 to 25: many rows, two parents, a link of two columns, numbers ----
+
+	/** Made-up tables: 400 machines, 2,210 readings with a key of two columns, 783 alarms. The numbers come from the learner. */
+	static JComponent shop(int step, JComponent page, String status, JComponent... buttons) {
+		String[][] lines = OWN_LINE.clone();
+		lines[0] = new String[] { "3 tables, 3,393 rows", "3 tabelas, 3.393 linhas" };
+		lines[1] = new String[] { "5 to learn", "5 a aprender" };
+		return workspace(t("MEBN Learning: ", "Aprendizado MEBN: ") + "factory-tables", t("Learn from your data", "Aprender dos seus dados"), "factory-tables", OWN, lines, step, page, status, buttons);
+	}
+
+	static String c(String number) {
+		return DesignKit.pt ? number.replace('.', ',') : number;
+	}
+
+	static JComponent shopReview(boolean many) {
+		Object[][] boxes = { { "Machine", 14, 40, 182, 346 }, { "Reading", 344, 110, 182, 190 }, { "Alarm", 446, 390, 182, 96 } };
+		Object[][] nodes = { { "Type", 28, 72 }, { "Stopped", 28, 330 }, { "Load", 358, 142 }, { "Temperature", 358, 244 }, { "Kind", 460, 404 } };
+		Object[][] arcs = { { "Type", "Temperature", "1.00 ✓", .45 }, { "Load", "Temperature", "1.00 ✓", .45 }, { "Temperature", "Stopped", "1.00 ✓  ≥1", .5 }, { "Temperature", "Kind", "1.00 ✓", .45 } };
+		JPanel c = DesignKit.panel(new BorderLayout());
+		c.add(picture(boxes, nodes, arcs, many ? "Temperature>Stopped" : "Load>Temperature", true));
+		c.setBorder(BorderFactory.createLineBorder(p.nodeBorder()));
+		JPanel l = DesignKit.filled(new BorderLayout(), p.nodeFill());
+		l.add(DesignKit.pad(DesignKit.column(DesignKit.row(12, DesignKit.text(t("✓ helps, beyond the column's other arcs", "✓ ajuda, além dos outros arcos da coluna   "), Font.PLAIN, 12f, p.text()), DesignKit.text(t("?  not clear that it adds anything", "?  não está claro se acrescenta algo   "), Font.PLAIN, 12f, p.text()), DesignKit.push()), g(4),
+				DesignKit.text(t("≥1  looks at many rows, and asks whether at least one has a value     ", "≥1  olha muitas linhas e pergunta se ao menos uma tem um valor     "), Font.PLAIN, 12f, p.text())), 7, 12, 7, 12));
+		c.add(DesignKit.edge(l, 1, 0, 0, 0), BorderLayout.SOUTH);
+		JComponent support = DesignKit.column(DesignKit.strong(t("Support in your data: 1.00", "Apoio nos seus dados: 1,00")), g(2), small(t("Given the column order you chose. It shows dependence, not cause.", "Dada a ordem de colunas que você escolheu. Mostra dependência, não causa."), 192));
+		JComponent insp = many
+				? card(DesignKit.section("Temperature → Stopped"), g(10), DesignKit.strong(t("What it looks at", "O que ele olha")), g(2),
+						wrap(t("Whether <b>at least one</b> Reading linked to this Machine has a Temperature <b>over 71.6</b>.", "Se <b>ao menos uma</b> linha de Reading ligada a esta Machine tem Temperature <b>acima de 71,6</b>."), 188), g(12), support, g(10),
+						DesignKit.strong(t("On hidden rows: it helps", "Nas linhas escondidas: ajuda")), g(2), small(t("Its own gain is 0.14 (0.09 to 0.20). Found in 20 of 20 random halves of your machines.", "Seu próprio ganho é 0,14 (0,09 a 0,20). Achado em 20 de 20 metades sorteadas das máquinas."), 192), g(12),
+						DesignKit.strong(t("Stopped, with a Temperature over 71.6 in", "Stopped, com mais de 71,6 em")), g(5),
+						table(new int[] { 102, 44, 44 }, 26, -1, new String[] { "", "no", "yes", t("Cases", "Casos") }, new Object[] { t("at least one", "ao menos uma"), pc(29), pc(71), "313" }, new Object[] { t("none", "nenhuma"), pc(91), pc(9), "87" }), g(5),
+						small(t("A machine with no readings counts as “none”.", "Uma máquina sem leituras conta como “nenhuma”."), 192), g(12), DesignKit.row(8, DesignKit.button(t("Remove this arc", "Remover este arco"))))
+				: card(DesignKit.section("Load → Temperature"), g(10), support, g(10), DesignKit.strong(t("On hidden rows: it helps", "Nas linhas escondidas: ajuda")), g(2),
+						small(t("Its own gain is 0.33 (0.29 to 0.37). Found in 20 of 20 random halves of your machines.", "Seu próprio ganho é 0,33 (0,29 a 0,37). Achado em 20 de 20 metades sorteadas das máquinas."), 192), g(14),
+						DesignKit.strong(t("Temperature for each Load", "Temperature para cada Load")), g(2), small(t("Temperature also depends on Type, so choose one:", "Temperature também depende de Type, então escolha um:"), 192), g(6),
+						DesignKit.row(8, DesignKit.body(t("When Type is", "Quando Type é")), DesignKit.fixed(DesignKit.combo("Press"), 110), DesignKit.push()), g(8),
+						table(new int[] { 62, 45, 42, 42 }, 26, -1, new Object[] { "", small(c("≤62.33"), 60), small(c("≤71.6"), 60), small(c(">71.6"), 60), t("Cases", "Casos") }, new Object[] { c("≤ 50.7"), pc(39), pc(49), pc(13), "296" }, new Object[] { c("≤ 65.97"), pc(3), pc(44), pc(53), "321" },
+								new Object[] { c("> 65.97"), pc(0), pc(8), pc(92), "303" }), g(8), DesignKit.link(t("All 9 rows…", "Todas as 9 linhas…")), g(14), DesignKit.row(8, DesignKit.button(t("Remove this arc", "Remover este arco"))));
+		return page(t("What it learned", "O que ele aprendeu"), t("Each arc shows its support in your data, from 0 to 1, and whether it helps on hidden rows.", "Cada arco mostra o apoio nos seus dados, de 0 a 1, e se ajuda nas linhas escondidas."), beside(c, insp, 292));
+	}
+
+	static JComponent addLink() {
+		JComponent key = table(new int[] { 170, 130, 150 }, 25, -1, new String[] { t("Part of the key", "Faz parte da chave"), t("Values", "Valores"), t("Example", "Exemplo") },
+				new Object[] { tick("id", true), t("783 different", "783 diferentes"), "a1" }, new Object[] { tick("Machine", false), t("338 different", "338 diferentes"), "m1" }, new Object[] { tick("Day", false), t("8 different", "8 diferentes"), "d1" }, new Object[] { tick("Kind", false), t("3 different", "3 diferentes"), "Heat" });
+		JComponent parts = table(new int[] { 210, 210 }, 34, -1, new String[] { t("Part of Reading's key", "Parte da chave de Reading"), t("Column of Alarm", "Coluna de Alarm"), t("Values found", "Valores achados") },
+				new Object[] { "Machine", DesignKit.fixed(DesignKit.combo("Machine"), 190), t("338 of 338", "338 de 338") }, new Object[] { "Day", DesignKit.fixed(DesignKit.combo("Day"), 190), t("8 of 8", "8 de 8") });
+		JComponent add = card(DesignKit.section(t("New link", "Nova ligação")), g(8), DesignKit.row(8, DesignKit.body(t("Each row of Alarm finds one row of", "Cada linha de Alarm acha uma linha de")), DesignKit.fixed(DesignKit.combo("Reading"), 170), DesignKit.push()), g(10), parts, g(10),
+				DesignKit.body(t("✓  783 of 783 rows of Alarm find their row in Reading.", "✓  783 de 783 linhas de Alarm acham sua linha em Reading.")), g(8),
+				DesignKit.note(t("The columns Machine and Day are used to find the row in Reading, so they aren't learned themselves. If one of them matters, add a copy of it to Alarm under another name, then read the tables again.",
+						"As colunas Machine e Day servem para encontrar a linha em Reading, por isso elas não são aprendidas. Se uma delas importa, acrescente uma cópia dela a Alarm com outro nome e leia as tabelas de novo."), 440, false), g(10),
+				DesignKit.row(8, DesignKit.primary(t("Add this link", "Incluir esta ligação")), DesignKit.button(t("Don't add", "Não incluir")), DesignKit.push()));
+		JComponent main = DesignKit.column(card(DesignKit.section(t("What names one row?", "O que identifica uma linha?")), g(8), key, g(8), DesignKit.body(t("✓  id names all 783 rows.", "✓  id identifica as 783 linhas."))), g(12), add);
+		JComponent side = card(DesignKit.section(t("Links of Alarm", "Ligações de Alarm")), g(6), wrap(t("None yet. Without a link, nothing in the other tables can explain an alarm.", "Nenhuma ainda. Sem ligação, nada nas outras tabelas pode explicar um alarme."), 166), g(14),
+				DesignKit.section(t("Why two columns?", "Por que duas colunas?")), g(6), wrap(t("A Reading is named by Machine and Day together, so a link to it needs both.", "Uma linha de Reading é identificada por Machine e Day juntos, então a ligação precisa dos dois."), 166), g(14),
+				small(t("Saved with this run. Your files are never changed.", "Salvo nesta execução. Seus arquivos nunca são alterados."), 150));
+		return page(t("Keys of Alarm", "Chaves de Alarm"), t("Keys tell the learner which rows belong together.", "As chaves dizem ao aprendiz quais linhas pertencem juntas."), beside(main, side, 240));
+	}
+
+	static JComponent shopAsk() {
+		String mid = t("62.33 to 71.6", "62,33 a 71,6"), low = t("up to 62.33", "até 62,33"), high = t("over 71.6", "acima de 71,6");
+		JComponent form = card(DesignKit.section(t("What do you want to know?", "O que você quer saber?")), g(8), DesignKit.row(8, DesignKit.fixed(DesignKit.combo("Temperature"), 150), DesignKit.body(t("of this Reading:", "desta Reading:")), DesignKit.push()), g(8),
+				DesignKit.row(8, DesignKit.body("Machine"), DesignKit.fixed(DesignKit.field("m3", ""), 110), DesignKit.body("Day"), DesignKit.fixed(DesignKit.field("d3", ""), 80), DesignKit.push()), g(4), small(t("2,210 rows. Type a part of a key to find one.", "2.210 linhas. Digite parte de uma chave para achar uma."), 290), g(14),
+				DesignKit.section(t("What is known", "O que se sabe")), g(2), small(t("Taken from your tables. Untick a value to leave it out, or change it to try “what if”. For a number, the model knows only its group.", "Vem das suas tabelas. Desmarque um valor para ignorá-lo, ou mude-o para testar um “e se”. De um número, o modelo só conhece o grupo."), 290), g(8),
+				table(new int[] { 166, 150 }, 30, -1, new String[] { t("Column", "Coluna"), t("Value", "Valor"), t("Use", "Usar") }, known("Load (m3, d3)", c("46.1") + " · " + t("up to 50.7", "até 50,7"), true), known("Type (m3)", "Press", true), known("Stopped (m3)", "yes", true), known("Kind (a4)", "Heat", true),
+						known("Temperature (m3, d1)", c("66.7") + " · " + mid, true), known("Temperature (m3, d2)", c("54.2") + " · " + low, true), known("Temperature (m3, d4)", c("69.5") + " · " + mid, true)), g(10),
+				small(t("Temperature of m3, d3 is 80.4 in your tables. It isn't used, or the answer would be given away.", "Temperature de m3, d3 é 80,4 nas suas tabelas. Não é usado, senão entregaria a resposta."), 290));
+		Object[][] now = { { high, .7803 }, { mid, .1738 }, { low, .0459 } }, before = { { high, .3237 }, { mid, .3367 }, { low, .3397 } };
+		JComponent ans = DesignKit.wide(card(DesignKit.section(t("Temperature of m3, d3", "Temperature de m3, d3")), g(8), DesignKit.text(t("over 71.6: 78.0%", "acima de 71,6: 78,0%"), Font.BOLD, 26f, p.text()), g(14), draw(420, 76, g -> bars(g, 430, now, 100)), g(4),
+				small(t("With the 7 values ticked on the left. The model learned three groups, so it can't say which number.", "Com os 7 valores marcados à esquerda. O modelo aprendeu três grupos, então não diz qual número."), 330)));
+		JComponent base = DesignKit.wide(card(DesignKit.section(t("Before any of them", "Antes de qualquer um deles")), g(10), draw(420, 76, g -> bars(g, 430, before, 100)), g(4), small(t("Knowing only which rows are linked to it.", "Sabendo só quais linhas estão ligadas a ela."), 380)));
+		JComponent sure = DesignKit.wide(card(DesignKit.section(t("How far to trust it", "Até onde confiar")), g(6), wrap(t("In Quality, Temperature is <b>better</b> than its frequencies.<br>This row was used for learning, so this answer <b>isn't a test</b>.",
+				"Em Qualidade, Temperature é <b>melhor</b> que suas frequências.<br>Esta linha foi usada para aprender, então esta resposta <b>não é um teste</b>."), 380), g(8), DesignKit.strong(t("Cases behind it", "Casos por trás")), g(3),
+				wrap(t("Temperature, for a Press with a Load up to 50.7: 296<br>Stopped, with at least one Temperature over 71.6: 313", "Temperature, para uma Press com Load até 50,7: 296<br>Stopped, com ao menos uma Temperature acima de 71,6: 313"), 380)));
+		JPanel r = DesignKit.panel(new BorderLayout());
+		r.add(DesignKit.column(ans, g(12), base, g(12), sure), BorderLayout.NORTH);
+		return page(t("Ask the learned model", "Pergunte ao modelo aprendido"), t("Pick a row and a column. The answer uses only the rows linked to it.", "Escolha uma linha e uma coluna. A resposta usa só as linhas ligadas a ela."), beside(form, r, 500));
 	}
 
 	static String pc(int v) {

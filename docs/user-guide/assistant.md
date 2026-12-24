@@ -94,18 +94,21 @@ After one question, on our test Mac, which has 128 GB:
 
 | Model in Ollama | Memory |
 |---|---|
-| nemotron-3.5-lightning:30b | TODO GB |
-| qwen3.5:9b | TODO GB |
-| gpt-oss:20b | TODO GB |
-| gemma4:12b | TODO GB |
-| qwen3:8b | TODO GB |
-| llama3.2 | TODO GB |
+| nemotron-3.5-lightning:30b | 20 GB |
+| qwen3.5:9b | 8 GB |
+| gpt-oss:20b | 13 GB |
+| gemma4:12b | 9 GB |
+| qwen3:8b | 9 GB |
+| llama3.2 | 6 GB |
 
-A long conversation takes more: qwen3.5:9b took TODO GB after 30 requests in the same one. We haven't tried
-any of them on a computer with less memory.
+While it loads and reads the first question, nemotron-3.5-lightning:30b took up to 39 GB for a moment.
+
+A long conversation takes more. With qwen3.5:9b it was up to 16 GB in the first 30 requests, and up to 18 GB when the
+conversation filled the context, after 44. A new conversation starts small again. We haven't tried any of these models on
+a computer with less memory.
 
 When a conversation ends, or you close UnBBayes, it has Ollama unload the model, which frees that memory. The next
-conversation then starts TODO seconds later. UnBBayes unloads only a model that it loaded itself, on this
+conversation then starts about 6 seconds later on that Mac. UnBBayes unloads only a model that it loaded itself, on this
 computer, and leaves it alone if it sees that another program has used it too. Any other model stays until Ollama unloads it, by default after
 five minutes without use.
 
