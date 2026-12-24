@@ -3,8 +3,8 @@
 <!-- This is the plugin descriptor for UnBBayes' MEBN module. -->
 <plugin id="unbbayes.prs.mebn" version="1.24.0">
     <requires>
-        <!-- 4.37.52: the first core with SvgIcons.fromUrl and IconController.svgOrBitmap, which the icons use (#1805) -->
-        <import plugin-id="unbbayes.util.extension.core" plugin-version="4.37.52" match="greater-or-equal"/>
+        <!-- The core that the plug-in is built with (unbbayes.core.release in pom.xml), or a later 4.x (#3167) -->
+        <import plugin-id="unbbayes.util.extension.core" plugin-version="4.49.0" match="compatible"/>
     </requires>
     <runtime>
         <library type="resources" path="icons/" id="icons">
