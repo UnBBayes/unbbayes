@@ -55,6 +55,7 @@ class InspectorContent extends JPanel {
 	/** Puts a plug-in's panel in the place of the hint: under the name, above the buttons. */
 	void setPanel(JComponent panel) {
 		hint.setVisible(false);
+		Pause.stays(panel); // it hears of the pause, and knows what it can still show
 		panel.setAlignmentX(LEFT_ALIGNMENT);
 		add(panel, getComponentZOrder(hint));
 	}

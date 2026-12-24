@@ -18,6 +18,8 @@ import java.awt.event.ActionListener;
 import java.awt.event.ComponentEvent;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseEvent;
+import java.beans.PropertyVetoException;
+import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Arrays;
@@ -31,6 +33,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.function.Consumer;
+import java.util.function.LongSupplier;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 import java.util.function.UnaryOperator;
@@ -49,14 +52,17 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JPopupMenu;
 import javax.swing.JScrollPane;
+import javax.swing.JTextArea;
 import javax.swing.JViewport;
 import javax.swing.KeyStroke;
 import javax.swing.SwingUtilities;
+import javax.swing.Timer;
 import javax.swing.TransferHandler;
 import javax.swing.undo.AbstractUndoableEdit;
 
 import com.formdev.flatlaf.util.UIScale;
 
+import unbbayes.controller.mebn.ModelController;
 import unbbayes.draw.CanvasPalette;
 import unbbayes.draw.UCanvas;
 import unbbayes.draw.INodeHolderShape;
@@ -64,6 +70,7 @@ import unbbayes.draw.UShape;
 import unbbayes.draw.UShapeLine;
 import unbbayes.gui.EditorColumns;
 import unbbayes.gui.GraphPane;
+import unbbayes.gui.NetworkWindow;
 import unbbayes.gui.PartKeys;
 import unbbayes.gui.SidePanel;
 import unbbayes.gui.StatusLine;
@@ -80,8 +87,11 @@ import unbbayes.gui.mebn.plugin.EditorPanel;
 import unbbayes.gui.mebn.plugin.EditorTool;
 import unbbayes.gui.mebn.plugin.InspectorPanel;
 import unbbayes.gui.mebn.plugin.KnowledgeBaseSection;
+import unbbayes.gui.util.Shortcuts;
+import unbbayes.io.mebn.MEBNStorageImplementorDecorator;
 import unbbayes.prs.Edge;
 import unbbayes.prs.Node;
+import unbbayes.prs.bn.JunctionTreeAlgorithm;
 import unbbayes.prs.mebn.MFrag;
 import unbbayes.prs.mebn.OrdinaryVariable;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
@@ -99,7 +109,15 @@ import unbbayes.prs.mebn.exception.ReservedWordException;
 import unbbayes.prs.mebn.kb.FindingsLoad;
 import unbbayes.prs.mebn.kb.KnowledgeBase;
 import unbbayes.prs.mebn.ssbn.EngineBusyException;
+import unbbayes.prs.mebn.ssbn.EngineLock;
+import unbbayes.prs.mebn.ssbn.FindingsCheck;
+import unbbayes.prs.mebn.ssbn.MEBNQueryService;
+import unbbayes.prs.mebn.ssbn.Query;
+import unbbayes.prs.mebn.ssbn.SSBN;
+import unbbayes.util.IBridgeImplementor;
 import unbbayes.util.ResourceController;
+import unbbayes.util.extension.bn.inference.IInferenceAlgorithm;
+import unbbayes.util.extension.bn.inference.InferenceAlgorithmOptionPanel;
 import unbbayes.util.clipboard.InternalClipboard;
 import unbbayes.util.extension.dto.INodeClassDataTransferObject;
 import unbbayes.util.extension.manager.UnBBayesPluginContextHolder;
@@ -159,7 +177,34 @@ public class MEBNEditor extends JPanel {
 	private final JPanel centre = new JPanel(cards);
 	private final SidePanel inspector = new SidePanel();
 	private final EditorColumns columns;
-	private final StatusLine status = new StatusLine();
+	private final StatusLine status = new StatusLine() {
+
+		private static final long serialVersionUID = 1L;
+
+		/** The method with an offer calls the one without. */
+		private boolean offering;
+
+		@Override
+		public void setText(String message) {
+			if (offering) {
+				super.setText(message);
+			} else {
+				setText(message, null, null);
+			}
+		}
+
+		/** While a question runs and its panel is closed, <i>Show</i> is the way back to it, so it stays beside every message. */
+		@Override
+		public void setText(String message, String label, Runnable offer) {
+			boolean away = run != null && !asking;
+			offering = true;
+			try {
+				super.setText(message, away ? words.get("show") : label, away ? MEBNEditor.this::openAsk : offer);
+			} finally {
+				offering = false;
+			}
+		}
+	};
 	/** The view that the header's switch chose: the columns, or the classic MTheory view. */
 	private final CardLayout viewCards = new CardLayout();
 	private final JPanel view = new JPanel(viewCards);
@@ -174,6 +219,8 @@ public class MEBNEditor extends JPanel {
 	private Consumer<String> warn = text -> JOptionPane.showMessageDialog(this, Look.plain(text), null, JOptionPane.WARNING_MESSAGE);
 	/** Asks what to do with the tables of these nodes, which have text that isn't in the model. */
 	private transient Function<List<String>, Typed> askAboutTables = this::askAboutTables;
+	/** The same before a question to the model, which needs the text or no question. */
+	private transient Function<List<String>, Typed> askToApply = names -> askAboutTables(names, false);
 	private boolean closed;
 	/** The whole editor without the plug-ins' tabs above it. */
 	private final JPanel page = new JPanel(new BorderLayout());
@@ -195,6 +242,19 @@ public class MEBNEditor extends JPanel {
 	private transient Node pluginNode;
 	private InspectorContent pluginContent;
 	private JComponent shownContent;
+	/** The <i>Ask a question</i> panel, which keeps what was chosen; null until it is opened first. */
+	private QueryPanel queryPanel;
+	/** Whether that panel has the inspector's place, and whether the inspector was open before. */
+	private boolean asking, openBeforeAsking;
+	/** The question that is being answered; null for none. The model must stay as it is until the engine ends. */
+	private transient QueryRun run;
+	/** Moves the panel's seconds on. */
+	private final transient Timer seconds = new Timer(250, e -> queryPanel.showSeconds(run.getSeconds()));
+	private transient LongSupplier clock = () -> System.nanoTime() / 1000000;
+	/** What the other windows call this model; null for its name. */
+	private String fileName;
+	/** Puts the window with an answer in the main window; null if there is nowhere to put it. */
+	private transient Consumer<NetworkWindow> openAnswer;
 	/** What the canvas and the inspector show, to see what changed. */
 	private MFrag shownMFrag;
 	private Object shownSelection;
@@ -271,6 +331,7 @@ public class MEBNEditor extends JPanel {
 		above.add(title, BorderLayout.CENTER);
 		arrange = Look.button("arrange", words.get("arrange"), null);
 		arrange.setToolTipText(words.get("arrangeHint"));
+		Pause.stays(arrange); // setEditingPaused turns it off
 		arrange.addActionListener(e -> canvas.arrange());
 		arrangePlace.setOpaque(false);
 		arrangePlace.add(arrange); // a grid bag centres it in the title's height
@@ -292,6 +353,7 @@ public class MEBNEditor extends JPanel {
 		view.add(map, MAP);
 		page.add(view, BorderLayout.CENTER);
 		header.views.addChangeListener(e -> showView());
+		header.ask.addActionListener(e -> openAsk());
 		header.more.addActionListener(e -> moreMenu().show(header.more, 0, header.more.getHeight()));
 		header.knowledgeBase.addActionListener(
 				e -> knowledgeBaseMenu().show(header.knowledgeBase, 0, header.knowledgeBase.getHeight()));
@@ -303,6 +365,8 @@ public class MEBNEditor extends JPanel {
 		sideBar.addChangeListener(e -> followTab());
 		backToSelectWithEsc();
 		inspectWithEnter();
+		askWithEnter();
+		inspector.addCloseListener(e -> leaveAsk(true));
 		moveWithArrows();
 		PartKeys.install(this, header, sideBar, toolPlace, canvasScroll, inspector);
 		status.setText(words.get("ready"));
@@ -344,6 +408,9 @@ public class MEBNEditor extends JPanel {
 	}
 
 	private void addMFrag() {
+		if (waits()) {
+			return;
+		}
 		controller.insertDomainMFrag();
 		modelChanged();
 		status.setText(words.get("mfragAdded", controller.getCurrentMFrag().getName()));
@@ -463,7 +530,11 @@ public class MEBNEditor extends JPanel {
 		JPopupMenu menu = new JPopupMenu();
 		menu.setName("moreMenu");
 		item(menu, "savePicture", () -> classic.savePicture(shownPicture())).setEnabled(controller.getCurrentMFrag() != null);
-		item(menu, "options", this::showOptions);
+		JMenuItem options = item(menu, "options", this::showOptions);
+		if (isPaused()) {
+			options.setEnabled(false);
+			options.setToolTipText(words.get("whenReady"));
+		}
 		return menu;
 	}
 
@@ -480,6 +551,9 @@ public class MEBNEditor extends JPanel {
 	}
 
 	private void showOptions() {
+		if (waits()) {
+			return;
+		}
 		try {
 			classic.options(words, plugins).setVisible(true);
 			readModel(); // another knowledge base may have been chosen
@@ -487,6 +561,7 @@ public class MEBNEditor extends JPanel {
 			if (parts != null) {
 				parts.refresh(); // aliases may be allowed now, or no longer
 			}
+			forgetFailedAnswer(); // or another algorithm
 			if (tabPanel != null) {
 				tabPanel.refresh(); // uncertain evidence may be allowed now, or no longer
 			}
@@ -570,6 +645,9 @@ public class MEBNEditor extends JPanel {
 		/** The node goes below the others, where it hides none. */
 		@Override
 		public void addNode(Part kind, MFrag mfrag) {
+			if (waits()) {
+				return;
+			}
 			canvas.quietly(() -> {
 				if (mfrag != controller.getCurrentMFrag()) {
 					showMFrag(mfrag);
@@ -595,6 +673,9 @@ public class MEBNEditor extends JPanel {
 		/** An MFrag that has nodes asks first: deleting it can't be undone, and it can hold hours of work. */
 		@Override
 		public void delete(Object element) {
+			if (waits()) {
+				return;
+			}
 			if (element instanceof MFrag) {
 				MFrag mfrag = (MFrag) element;
 				String question = words.get("deleteMFrag", mfrag.getName());
@@ -628,6 +709,9 @@ public class MEBNEditor extends JPanel {
 
 		@Override
 		public String rename(Object element, String name) {
+			if (isPaused()) {
+				return words.get("editingPaused");
+			}
 			String problem = Names.problem(name, words);
 			if (problem != null) {
 				return problem;
@@ -674,6 +758,9 @@ public class MEBNEditor extends JPanel {
 	private void followTab() {
 		Component tab = sideBar.getComponentAt(sideBar.getSelectedIndex());
 		Object selected = tab == entityTree ? entityTree.getSelected() : tab == evidenceTree ? evidenceTree.getSelected() : null;
+		if (asking) {
+			return; // going to a tab isn't choosing something in it
+		}
 		if (selected != null) {
 			showTabPanel(selected);
 		} else if (tabPanel != null) {
@@ -694,6 +781,10 @@ public class MEBNEditor extends JPanel {
 			nameTabPanel(element);
 			return;
 		}
+		if (asking && run != null) {
+			return; // the row is selected; the inspector says what it is when the question's panel closes
+		}
+		asking = false; // the user has gone on to something else
 		pluginNode = null;
 		pluginContent = null;
 		pluginAppearance = null;
@@ -702,6 +793,8 @@ public class MEBNEditor extends JPanel {
 		shownContent = tabPanel;
 		nameTabPanel(element);
 		inspector.setContent(tabPanel);
+		pauseContent();
+		tabPanel.setRefreshed(this::pauseContent);
 		if (!columns.isPanelFolded()) {
 			columns.setPanelOpen(true);
 		}
@@ -758,6 +851,9 @@ public class MEBNEditor extends JPanel {
 
 		@Override
 		public String add(ResidentNode node, List<ObjectEntityInstance> arguments, Entity value) {
+			if (isPaused()) {
+				return words.get("editingPaused");
+			}
 			String problem = evidence.add(node, arguments, value);
 			if (problem == null) {
 				controller.editedElsewhere();
@@ -769,6 +865,9 @@ public class MEBNEditor extends JPanel {
 
 		@Override
 		public void remove(RandomVariableFinding observation) {
+			if (waits()) {
+				return;
+			}
 			evidence.remove(observation);
 			controller.editedElsewhere();
 			status.setText(evidence.say(observation, "uncertainRemoved", "observationRemoved"));
@@ -845,6 +944,11 @@ public class MEBNEditor extends JPanel {
 		public void showOptions() {
 			MEBNEditor.this.showOptions();
 		}
+
+		@Override
+		public String paused() {
+			return isPaused() ? words.get("whenReady") : null;
+		}
 	}
 
 	/** What the <i>Entities</i> tab and its inspector ask for. */
@@ -875,6 +979,9 @@ public class MEBNEditor extends JPanel {
 		/** The new type has a name nobody asked for, so its row opens for the right one, after the editor has read the model. */
 		@Override
 		public void addType(ObjectEntity parent) {
+			if (waits()) {
+				return;
+			}
 			ObjectEntity type = entities.addType(parent);
 			controller.editedElsewhere();
 			status.setText(words.get("entityTypeAdded", type.getName()));
@@ -889,6 +996,9 @@ public class MEBNEditor extends JPanel {
 
 		@Override
 		public void addEntity(ObjectEntity type) {
+			if (waits()) {
+				return;
+			}
 			if (tabPanel == null || tabPanel.getElement() != type) {
 				entityTree.select(type);
 				showTabPanel(type);
@@ -900,6 +1010,9 @@ public class MEBNEditor extends JPanel {
 
 		@Override
 		public String createEntity(ObjectEntity type, String name) {
+			if (isPaused()) {
+				return words.get("editingPaused");
+			}
 			String problem = entities.addEntity(type, name);
 			if (problem == null) {
 				controller.editedElsewhere();
@@ -910,6 +1023,9 @@ public class MEBNEditor extends JPanel {
 
 		@Override
 		public void setOrdered(ObjectEntity type, boolean ordered) {
+			if (waits()) {
+				return;
+			}
 			entities.setOrdered(type, ordered);
 			controller.editedElsewhere();
 			status.setText(words.get(ordered ? "orderedOn" : "orderedOff", type.getName()));
@@ -917,6 +1033,9 @@ public class MEBNEditor extends JPanel {
 
 		@Override
 		public void move(ObjectEntityInstance entity, boolean up) {
+			if (waits()) {
+				return;
+			}
 			entities.move(entity, up);
 			controller.editedElsewhere();
 			List<ObjectEntityInstance> all = entities.entitiesOf(entity.getInstanceOf());
@@ -926,6 +1045,9 @@ public class MEBNEditor extends JPanel {
 		/** What the model uses can't go: a variable without a type would leave a model that can't be asked. */
 		@Override
 		public void delete(Entity element) {
+			if (waits()) {
+				return;
+			}
 			int users = entities.usersOf(element, true).size();
 			if (users > 0) {
 				status.setText(words.get("entityUsed", element.getName(), words.count("nodes", users)));
@@ -947,6 +1069,9 @@ public class MEBNEditor extends JPanel {
 
 		@Override
 		public String rename(Entity element, String name) {
+			if (isPaused()) {
+				return words.get("editingPaused");
+			}
 			if (!entities.has(element)) {
 				return null; // it was deleted while its name was being typed
 			}
@@ -1013,14 +1138,24 @@ public class MEBNEditor extends JPanel {
 	/** Reads the whole model again: the side bar, the header's count and the canvas. */
 	private void modelChanged() {
 		readModel();
+		forgetFailedAnswer();
 		canvas.resetGraph();
 		selectionChanged();
+	}
+
+	private void forgetFailedAnswer() {
+		if (queryPanel != null) {
+			queryPanel.modelChanged();
+		}
 	}
 
 	private void readModel() {
 		tree.setModel(getModel());
 		entityTree.readModel();
 		evidenceTree.readModel();
+		if (isPaused()) {
+			return; // the button keeps its words: the knowledge base can't be asked now
+		}
 		header.setObservations(evidence.count());
 		KnowledgeBaseSection section = knowledgeBaseSection();
 		if (section != null) {
@@ -1038,6 +1173,7 @@ public class MEBNEditor extends JPanel {
 		if (edited) {
 			canvas.forgetArranging();
 			readModel();
+			forgetFailedAnswer();
 		}
 		if (controller.takeRenamed()) {
 			redraw();
@@ -1051,6 +1187,9 @@ public class MEBNEditor extends JPanel {
 		Object selection = nodes.size() > 1 ? new ArrayList<Node>(nodes) : controller.getSelection();
 		tree.select(nodes.size() > 1 ? mfrag : selection);
 		boolean another = !same(selection, shownSelection) || mfrag != shownMFrag;
+		if (edited && asking && run == null) {
+			queryPanel.refresh();
+		}
 		boolean first = shownSelection == null;
 		if (another || tabPanel == null) {
 			leaveTab();
@@ -1066,6 +1205,8 @@ public class MEBNEditor extends JPanel {
 		}
 		if (mfrag == null) {
 			backToSelect(); // there is no canvas to draw on
+		}
+		if (mfrag == null && !asking) {
 			columns.setPanelOpen(false); // an empty model has nothing to say
 		}
 		showColumnButtons();
@@ -1155,6 +1296,11 @@ public class MEBNEditor extends JPanel {
 		}
 
 		@Override
+		public void filled() {
+			pauseContent();
+		}
+
+		@Override
 		public void setColour(List<Node> nodes, Color colour) {
 			edit(null, null, () -> nodes.forEach(node -> NodeLook.setOwnColour(node, colour)),
 					nodes.size() == 1 ? words.get("colourChanged", Part.label(nodes.get(0), words))
@@ -1195,6 +1341,10 @@ public class MEBNEditor extends JPanel {
 
 	/** Opens the colours of the selected nodes in the inspector, also in a narrow window. */
 	private void openAppearance() {
+		if (waits()) {
+			return;
+		}
+		leaveAsk(false); // the colours are in the inspector's own pages
 		openInspector(true);
 		if (several != null) {
 			several.getAppearance().setOpen(true);
@@ -1211,12 +1361,20 @@ public class MEBNEditor extends JPanel {
 	private Appearance pluginAppearance;
 
 	private void inspect(Object selection) {
+		if (asking) {
+			if (selection instanceof ResidentNode) {
+				queryPanel.setNode((ResidentNode) selection);
+			}
+			return;
+		}
 		if (parts != null && parts.getElement() == selection && shownContent == parts) {
 			parts.refresh(); // what the user is typing stays
+			pauseContent();
 			return;
 		}
 		if (several != null && same(several.getElement(), selection) && shownContent == several) {
 			several.refresh();
+			pauseContent();
 			return;
 		}
 		parts = null;
@@ -1237,6 +1395,7 @@ public class MEBNEditor extends JPanel {
 			several = new SeveralPanel(nodes, words, partHost);
 			shownContent = several;
 			inspector.setContent(several);
+			pauseContent();
 			return;
 		}
 		Part part = Part.of(selection);
@@ -1267,6 +1426,327 @@ public class MEBNEditor extends JPanel {
 		content.addPart(description);
 		shownContent = content;
 		inspector.setContent(content);
+		pauseContent();
+	}
+
+	// ---- asking a question ----
+
+	private void askWithEnter() {
+		getInputMap(WHEN_ANCESTOR_OF_FOCUSED_COMPONENT).put(
+				KeyStroke.getKeyStroke(KeyEvent.VK_ENTER, Shortcuts.menuMask()), "ask");
+		getActionMap().put("ask", new AbstractAction() {
+
+			private static final long serialVersionUID = 1L;
+
+			@Override
+			public void actionPerformed(ActionEvent e) {
+				if (asking && run == null && columns.isPanelOpen()) {
+					queryPanel.askNow();
+				} else {
+					openAsk();
+				}
+			}
+		});
+	}
+
+	/** Opens the <i>Ask a question</i> panel in the inspector's place, about the resident node that is selected, if one is. */
+	void openAsk() {
+		if (header.views.getSelectedIndex() == 1) {
+			header.views.setSelectedIndex(0); // the map has the inspector's place
+		}
+		if (queryPanel == null) {
+			queryPanel = new QueryPanel(words, evidence, entities, new QueryCommands());
+		}
+		if (!asking) {
+			Object selected = tabPanel instanceof EvidencePanel ? tabPanel.getElement() : controller.getSelection();
+			openBeforeAsking = columns.isPanelOpen() && !columns.isPanelFolded();
+			asking = true;
+			tabPanel = null; // its row stays selected
+			pluginNode = null;
+			pluginContent = null;
+			pluginAppearance = null;
+			parts = null;
+			several = null;
+			if (run == null) {
+				queryPanel.refresh();
+				if (selected instanceof ResidentNode) {
+					queryPanel.setNode((ResidentNode) selected);
+				}
+			}
+			shownContent = queryPanel;
+			inspector.setTitle(null, words.get("askTitle"));
+			inspector.setContent(queryPanel);
+		}
+		columns.setPanelOpen(true);
+		showColumnButtons();
+		focus(run == null ? queryPanel.firstToChoose() : PartKeys.firstControl(queryPanel));
+	}
+
+	/**
+	 * Puts back what the inspector showed. A question that is being answered goes on, and the status line has a way back to it.
+	 *
+	 * @param close whether the inspector closes too if it was closed before
+	 */
+	private void leaveAsk(boolean close) {
+		if (!asking) {
+			return;
+		}
+		asking = false;
+		if (run != null) {
+			sayRunning();
+		}
+		inspect(shownSelection);
+		followTab();
+		if (close) {
+			boolean back = openBeforeAsking && !columns.isPanelFolded() && controller.getCurrentMFrag() != null;
+			columns.setPanelOpen(false); // the focus goes back to where it was
+			if (back) {
+				SwingUtilities.invokeLater(() -> { // the columns close the panel too, after this
+					openInspector(true); // with the focus in it, so that another Esc closes it
+				});
+			}
+		}
+		showColumnButtons();
+	}
+
+	/** Without the seconds, so that a screen reader isn't told every second. */
+	private void sayRunning() {
+		status.setText(words.get("askBuildingStatus")); // with Show
+	}
+
+	/** What the panel asks for. */
+	private class QueryCommands implements QueryPanel.Commands {
+
+		@Override
+		public void ask(ResidentNode node, List<String> names) {
+			MEBNEditor.this.ask(node, names);
+		}
+
+		@Override
+		public void stop() {
+			stopRun();
+		}
+
+		@Override
+		public boolean loadsEvidence() {
+			return knowledgeBase.loadsAndSaves();
+		}
+
+		@Override
+		public void loadEvidence() {
+			knowledgeBase.load();
+		}
+
+		/** In the MFrag on the canvas; a model without one gets one. */
+		@Override
+		public void addResident() {
+			if (waits()) {
+				return;
+			}
+			if (controller.getCurrentMFrag() == null) {
+				addMFrag();
+			}
+			tree.getCommands().addNode(Part.RESIDENT, controller.getCurrentMFrag());
+		}
+
+		@Override
+		public void showOnCanvas(ResidentNode node) {
+			canvas.quietly(() -> open(node));
+		}
+
+		@Override
+		public String busy() {
+			QueryRun other = QueryRun.getCurrent();
+			if (other != null) {
+				return other == run ? null : words.get("askBusy", other.getAsker());
+			}
+			String holder = EngineLock.getInstance().getHolder();
+			return holder == null ? null : new EngineBusyException(holder).getMessage();
+		}
+
+		@Override
+		public void showDetails(String log) {
+			MEBNEditor.this.showDetails(log);
+		}
+	}
+
+	/** @param names an entity for each argument of the node */
+	private void ask(ResidentNode node, List<String> names) {
+		if (run != null || !tablesInModel()) {
+			return;
+		}
+		ModelController model = controller.getModelController();
+		Query query = new MEBNQueryService().createQuery(getModel(), node.getName(), names.toArray(new String[0]));
+		knowledgeBase.remember();
+		String question = node.getName() + (names.isEmpty() ? "" : "(" + String.join(", ", names) + ")");
+		QueryRun asked = new QueryRun(fileName == null ? getModel().getName() : fileName, model, query,
+				result -> answered(question, result), clock);
+		if (!asked.start()) {
+			queryPanel.showState(); // it says who asks
+			return;
+		}
+		run = asked;
+		setEditingPaused(true);
+		queryPanel.showRunning(run.isCancellable(), savesNow());
+		status.setText(words.get("askBuildingStatus"));
+		seconds.start();
+		focus(PartKeys.firstControl(queryPanel)); // the button that was pressed is gone
+	}
+
+	/** The answer comes from the model, so text that is only in a table's window must go into it first. */
+	private boolean tablesInModel() {
+		if (hasTypedInTables()) {
+			List<String> names = new ArrayList<String>();
+			for (ResidentNode node : classic.typedInTables().keySet()) {
+				names.add(node.getName());
+			}
+			Collections.sort(names);
+			if (askToApply.apply(names) != Typed.APPLY) {
+				return false;
+			}
+			applyTables();
+		}
+		return true;
+	}
+
+	/** <i>Cancel</i> or <i>Stop waiting</i>. */
+	private void stopRun() {
+		if (run != null) {
+			seconds.stop();
+			if (run.isCancellable()) {
+				run.cancel();
+				status.setText(words.get("askStopping"));
+			} else {
+				run.abandon();
+				status.setText(words.get("askFinishing"));
+			}
+			queryPanel.showStopping(run.isCancellable());
+			focus(PartKeys.firstControl(inspector)); // the button that was pressed is off
+		}
+	}
+
+	/** The engine has ended, so the model can change again. */
+	private void answered(String question, QueryRun.Result result) {
+		seconds.stop();
+		run = null;
+		setEditingPaused(false);
+		queryPanel.showEnded();
+		String title = null, text = "", log = null;
+		if (result.stopped) {
+			status.setText(words.get("askStopped"));
+		} else if (result.problem != null) {
+			MFrag where = QueryProblem.mfragOf(result.problem, getModel());
+			title = where == null ? words.get("askFailed") : words.get("askFailedIn", where.getName());
+			text = QueryProblem.reason(result.problem, getModel(), words);
+			log = QueryProblem.log(result.problem);
+		} else if (result.outcome != FindingsCheck.Outcome.ANSWERED) {
+			title = words.get("askNoAnswer");
+			text = words.get(result.outcome == FindingsCheck.Outcome.IMPOSSIBLE ? "askImpossible" : "askImprobable");
+		} else {
+			showAnswer(question, result.answer);
+		}
+		if (title != null) {
+			queryPanel.showFailure(title, text, log);
+			String said = title + " " + text;
+			if (asking) {
+				status.setText(said);
+				focus(PartKeys.firstControl(queryPanel));
+			} else {
+				status.setText(title, words.get("show"), this::openAsk);
+			}
+		} else if (asking) {
+			focus(queryPanel.firstToChoose()); // the button that stops is gone
+		}
+	}
+
+	/** Opens the network in a window of its own, with the algorithm that compiled it. The <i>Beliefs</i> view comes with #2881. */
+	private void showAnswer(String question, SSBN answer) {
+		if (openAnswer == null) {
+			status.setText(words.get("askAnswered", question));
+			return;
+		}
+		NetworkWindow window = new NetworkWindow(answer.getNetwork());
+		window.setTitle(question);
+		IInferenceAlgorithm algorithm = answer.getAlgorithm();
+		window.getController().setInferenceAlgorithm(algorithm);
+		if (algorithm instanceof JunctionTreeAlgorithm) { // it takes the window from its options, and works without one
+			InferenceAlgorithmOptionPanel options = ((JunctionTreeAlgorithm) algorithm).getOptionPanel();
+			if (options != null && options.getInferenceAlgorithm() == algorithm) {
+				options.setMediator(window.getController());
+			}
+		} else {
+			algorithm.setMediator(window.getController());
+		}
+		window.getEvidenceTree().resetTree();
+		window.changeToPNCompilationPane();
+		openAnswer.accept(window);
+		sayAnswered(question, new WeakReference<NetworkWindow>(window)); // the user can close it
+	}
+
+	private void sayAnswered(String question, WeakReference<NetworkWindow> answer) {
+		status.setText(words.get("askInWindow", question), words.get("showIt"), () -> {
+			NetworkWindow window = answer.get();
+			if (window == null || window.isClosed()) {
+				status.setText(words.get("askWindowClosed"));
+				return;
+			}
+			sayAnswered(question, answer); // the word goes when it is used
+			try {
+				window.setIcon(false);
+				window.setVisible(true);
+				window.setSelected(true);
+			} catch (PropertyVetoException e) {
+				e.printStackTrace(); // it stays as it is
+			}
+			window.toFront();
+		});
+	}
+
+	private void showDetails(String log) {
+		JTextArea text = new JTextArea(log, 24, 90);
+		text.setName("queryLog");
+		text.setEditable(false);
+		text.setCaretPosition(0);
+		JOptionPane.showMessageDialog(this, new JScrollPane(text), words.get("askDetails"), JOptionPane.PLAIN_MESSAGE);
+	}
+
+	/** @return whether a question is being answered, so that nothing may change the model */
+	boolean isPaused() {
+		return context.isEditingPaused();
+	}
+
+	/** For a command that would change the model. @return whether it has to wait; then the status line says why */
+	private boolean waits() {
+		if (isPaused()) {
+			status.setText(words.get("editingPaused"));
+		}
+		return isPaused();
+	}
+
+	/**
+	 * @return whether the model can be saved now: one in an ontology (PR-OWL 2) can't be written while the engine reads the ontology.
+	 *         A <code>.ubf</code> file has an ontology of its own (PR-OWL 1), which no knowledge base reads
+	 */
+	boolean savesNow() {
+		IBridgeImplementor storage = getModel().getStorageImplementor();
+		return !isPaused() || storage == null || storage instanceof MEBNStorageImplementorDecorator;
+	}
+
+	/** Turns off what edits in the inspector, also after the panel has filled itself again. */
+	private void pauseContent() {
+		if (isPaused() && shownContent != null && shownContent != queryPanel) {
+			Pause.apply(shownContent, words.get("whenReady"));
+		}
+	}
+
+	/** @param name what the other windows call this model while it is asked, such as its file's name */
+	void setFileName(String name) {
+		fileName = name;
+	}
+
+	/** @param openAnswer puts the window with an answer in the main window */
+	void setOpenAnswer(Consumer<NetworkWindow> openAnswer) {
+		this.openAnswer = openAnswer;
 	}
 
 	/** Shows the pages about the model, an MFrag or one of MEBN's own nodes. */
@@ -1276,6 +1756,7 @@ public class MEBNEditor extends JPanel {
 		nameParts(null);
 		shownContent = parts;
 		inspector.setContent(parts);
+		pauseContent();
 	}
 
 	/** @return the panel that a plug-in has for a node; null without one, or when it fails, which is told */
@@ -1357,6 +1838,7 @@ public class MEBNEditor extends JPanel {
 		toolPlace.removeAll();
 		tools = new InsertToolBar(words, new ToolHost(), () -> controller.getPluginNodeManager().getAllLoadedPluginNodes(),
 				plugins.tools);
+		Pause.stays(tools); // it pauses by itself: Select goes on working
 		tools.setPaused(context.isEditingPaused());
 		toolPlace.add(tools, BorderLayout.CENTER);
 	}
@@ -1644,6 +2126,9 @@ public class MEBNEditor extends JPanel {
 	}
 
 	private void openInClassic() {
+		if (waits()) {
+			return;
+		}
 		try {
 			openClassic.run();
 		} catch (EngineBusyException e) {
@@ -1693,9 +2178,26 @@ public class MEBNEditor extends JPanel {
 		SwingUtilities.invokeLater(() -> warn.accept(text));
 	}
 
-	/** Pauses or resumes editing by the plug-ins. The rest of the editor pauses with the query panel (#2880). */
+	/** Turns everything off that would change the model, here and in the plug-ins, or turns it on again (#2880). */
 	void setEditingPaused(boolean paused) {
 		context.setEditingPaused(paused);
+		String why = paused ? words.get("whenReady") : null;
+		tree.setPaused(why);
+		entityTree.setPaused(why);
+		evidenceTree.getTree().setPaused(why);
+		classic.pauseTables(why);
+		header.setPaused(why);
+		Pause.apply(notices, why);
+		Pause.apply(centre, why); // the page of an empty model; the canvas has no controls
+		if (shownContent != null && shownContent != queryPanel) {
+			Pause.apply(shownContent, why);
+			if (!paused && tabPanel != null) {
+				tabPanel.refresh();
+			}
+		}
+		if (!paused) {
+			readModel();
+		}
 		if (paused) {
 			backToSelect();
 			status.setText(words.get("editingPaused"));
@@ -1704,7 +2206,7 @@ public class MEBNEditor extends JPanel {
 		}
 		tools.setPaused(paused);
 		arrange.setEnabled(!paused);
-		arrange.setToolTipText(words.get(paused ? "editingPaused" : "arrangeHint"));
+		arrange.setToolTipText(words.get(paused ? "whenReady" : "arrangeHint"));
 	}
 
 	/** @return the canvas that the program's <i>Edit</i> menu works on now; null while another view shows, or when there is no MFrag */
@@ -1751,7 +2253,11 @@ public class MEBNEditor extends JPanel {
 	}
 
 	private Typed askAboutTables(List<String> names) {
-		JOptionPane pane = tablesQuestion(names);
+		return askAboutTables(names, true);
+	}
+
+	private Typed askAboutTables(List<String> names, boolean canDiscard) {
+		JOptionPane pane = tablesQuestion(names, canDiscard);
 		JDialog dialog = pane.createDialog(this, words.get("tablesTitle"));
 		dialog.setName("tablesQuestion");
 		dialog.setVisible(true); // until it is answered
@@ -1762,6 +2268,11 @@ public class MEBNEditor extends JPanel {
 
 	/** @return the question about the text in the table windows of these nodes */
 	JOptionPane tablesQuestion(List<String> names) {
+		return tablesQuestion(names, true);
+	}
+
+	/** @param canDiscard whether what was typed can be left out: a table's window would still show it */
+	private JOptionPane tablesQuestion(List<String> names, boolean canDiscard) {
 		String apply = words.get("tablesApply");
 		List<JLabel> lines = new ArrayList<JLabel>();
 		if (names.size() == 1) {
@@ -1776,7 +2287,8 @@ public class MEBNEditor extends JPanel {
 			}
 		}
 		return new JOptionPane(lines.toArray(), JOptionPane.QUESTION_MESSAGE, JOptionPane.YES_NO_CANCEL_OPTION, null,
-				new Object[] {apply, words.get("tablesDiscard"), words.get("cancel")}, apply);
+				canDiscard ? new Object[] {apply, words.get("tablesDiscard"), words.get("cancel")}
+						: new Object[] {apply, words.get("cancel")}, apply);
 	}
 
 	/**
@@ -1788,6 +2300,10 @@ public class MEBNEditor extends JPanel {
 			return;
 		}
 		closed = true;
+		seconds.stop();
+		if (run != null) {
+			run.forget(); // the engine goes on until it can stop, and no other question starts before that
+		}
 		classic.close();
 		installed.removeListener(reloaded);
 		context.forgetPlugins();
@@ -1837,7 +2353,9 @@ public class MEBNEditor extends JPanel {
 
 		@Override
 		public void openTable(ResidentNode node) {
-			classic.openTable(node);
+			if (!waits()) {
+				classic.openTable(node);
+			}
 		}
 
 		@Override
@@ -1852,6 +2370,11 @@ public class MEBNEditor extends JPanel {
 		@Override
 		public void openHome(ResidentNode node) {
 			open(node);
+		}
+
+		@Override
+		public boolean canMove() {
+			return !isPaused();
 		}
 
 		@Override
@@ -2026,6 +2549,29 @@ public class MEBNEditor extends JPanel {
 
 	void setAskAboutTables(Function<List<String>, Typed> ask) {
 		askAboutTables = ask;
+	}
+
+	void setAskToApply(Function<List<String>, Typed> ask) {
+		askToApply = ask;
+	}
+
+	/** Counts the milliseconds of a question, for tests. */
+	void setClock(LongSupplier clock) {
+		this.clock = clock;
+	}
+
+	/** @return the <i>Ask a question</i> panel; null before it is opened first */
+	QueryPanel getQueryPanel() {
+		return queryPanel;
+	}
+
+	/** @return whether that panel is in the inspector's place */
+	boolean isAsking() {
+		return asking;
+	}
+
+	Header getHeader() {
+		return header;
 	}
 
 	/** @return what the editor gave the focus to last, or tried to */
@@ -2326,6 +2872,9 @@ public class MEBNEditor extends JPanel {
 
 		/** Aligning or distributing nodes can put them on each other: then they move apart. */
 		private void moveNodes(Runnable command) {
+			if (waits()) {
+				return;
+			}
 			List<Rectangle> before = bodies(nodeShapes());
 			command.run();
 			List<MFragNodeShape> shapes = nodeShapes();
@@ -2507,6 +3056,33 @@ public class MEBNEditor extends JPanel {
 		@Override
 		public void redistributeUShapeProbabilisticNodeVertically() {
 			moveNodes(super::redistributeUShapeProbabilisticNodeVertically);
+		}
+
+		/** Nothing is deleted, cut, pasted, undone or redone while a question is being answered. */
+		@Override
+		public boolean isStructureEditable() {
+			return !isPaused() && super.isStructureEditable();
+		}
+
+		@Override
+		public void deleteSelection() {
+			if (!waits()) { // which says why nothing happens
+				super.deleteSelection();
+			}
+		}
+
+		@Override
+		public boolean insertEdge(Edge edge) {
+			return !waits() && super.insertEdge(edge);
+		}
+
+		/** What edits in a node's menu is off meanwhile, whoever added it. */
+		@Override
+		public void showPopup(JPopupMenu popup, Component invoker, int x, int y) {
+			if (isPaused()) {
+				Pause.apply(popup, words.get("whenReady")); // a menu is made again each time
+			}
+			super.showPopup(popup, invoker, x, y);
 		}
 
 		/** What the tool that is on does; null for <i>Select</i>. */

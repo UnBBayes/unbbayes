@@ -104,6 +104,30 @@ class Entities {
 		return named;
 	}
 
+	/** @return the entities of a type and then those of the types below it, for a question about any of them */
+	List<ObjectEntityInstance> entitiesWithin(ObjectEntity type) {
+		List<ObjectEntityInstance> found = entitiesOf(type);
+		for (ObjectEntity subtype : typesUnder(type)) {
+			found.addAll(entitiesWithin(subtype));
+		}
+		return found;
+	}
+
+	/** @return the type of an argument; null if the model has none by that name */
+	ObjectEntity typeFor(OrdinaryVariable argument) {
+		return all().getObjectEntityByType(argument.getValueType());
+	}
+
+	/** @return the entity with this name, whatever its capitals; null for none */
+	ObjectEntityInstance find(String name) {
+		for (ObjectEntityInstance entity : all().getListEntityInstances()) {
+			if (entity.getName().equalsIgnoreCase(name)) {
+				return entity;
+			}
+		}
+		return null;
+	}
+
 	/** @return how many entities the model has, of all types */
 	int count() {
 		return all().getListEntityInstances().size();

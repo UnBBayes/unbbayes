@@ -1,9 +1,12 @@
 package unbbayes.gui.mebn.editor;
 
+import java.awt.AlphaComposite;
 import java.awt.BorderLayout;
 import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.Font;
+import java.awt.Graphics;
+import java.awt.Graphics2D;
 import java.awt.Rectangle;
 import java.awt.event.ActionEvent;
 import java.awt.event.ComponentAdapter;
@@ -47,6 +50,9 @@ abstract class RowTree extends JTree {
 
 	private static final long serialVersionUID = 1L;
 
+	/** Why nothing can be renamed or done from a menu now; null when it can (#2880). */
+	private String paused;
+
 	RowTree() {
 		super(new DefaultTreeModel(new DefaultMutableTreeNode()));
 		getSelectionModel().setSelectionMode(TreeSelectionModel.SINGLE_TREE_SELECTION);
@@ -75,7 +81,7 @@ abstract class RowTree extends JTree {
 			}
 
 			private void popup(MouseEvent e) {
-				if (e.isPopupTrigger()) {
+				if (e.isPopupTrigger() && isEnabled()) {
 					showMenu(rowForMenu(e.getX(), e.getY()), e.getX(), e.getY());
 				}
 			}
@@ -161,13 +167,34 @@ abstract class RowTree extends JTree {
 	private void showMenu(TreePath path, int x, int y) {
 		if (path != null && !isEditing()) {
 			setSelectionPath(path); // the menu is about the row that is marked
-			menuOf(elementOf(path)).show(this, x, y);
+			menuFor(elementOf(path)).show(this, x, y);
 		}
+	}
+
+	/** @return the menu of a row, with what edits turned off while editing is paused */
+	final JPopupMenu menuFor(Object element) {
+		JPopupMenu menu = menuOf(element);
+		if (paused != null) {
+			Pause.apply(menu, paused);
+		}
+		return menu;
+	}
+
+	/** Turns renaming and the menus off. A name that is being typed is given up. @param why the tooltip; null turns them on */
+	final void setPaused(String why) {
+		if (why != null) {
+			cancelEditing();
+		}
+		paused = why;
+	}
+
+	final boolean isPaused() {
+		return paused != null;
 	}
 
 	@Override
 	public boolean isPathEditable(TreePath path) {
-		return canRename(elementOf(path));
+		return paused == null && canRename(elementOf(path));
 	}
 
 	void applyTheme(CanvasPalette palette) {
@@ -251,6 +278,34 @@ abstract class RowTree extends JTree {
 		}
 	}
 
+	/** An icon of a row that is off. */
+	private static class Faded implements Icon {
+
+		private final Icon icon;
+
+		Faded(Icon icon) {
+			this.icon = icon;
+		}
+
+		@Override
+		public void paintIcon(Component on, Graphics g, int x, int y) {
+			Graphics2D faded = (Graphics2D) g.create();
+			faded.setComposite(AlphaComposite.SrcOver.derive(0.42f)); // as the tools that are off
+			icon.paintIcon(on, faded, x, y);
+			faded.dispose();
+		}
+
+		@Override
+		public int getIconWidth() {
+			return icon.getIconWidth();
+		}
+
+		@Override
+		public int getIconHeight() {
+			return icon.getIconHeight();
+		}
+	}
+
 	/** Paints a row. */
 	private class Row extends JPanel implements TreeCellRenderer {
 
@@ -289,6 +344,8 @@ abstract class RowTree extends JTree {
 			name.setIconTextGap(UIScale.scale(8));
 			name.setFont(tree.getFont().deriveFont(selected ? Font.BOLD : Font.PLAIN));
 			name.setForeground(palette.text());
+			name.setEnabled(tree.isEnabled()); // then the text has the theme's colour of text that is off
+			name.setDisabledIcon(name.getIcon() == null ? null : new Faded(name.getIcon())); // Swing would draw none
 			Font strong = tree.getFont().deriveFont(Font.BOLD);
 			bold = tree.getFontMetrics(strong).stringWidth(text) - tree.getFontMetrics(name.getFont()).stringWidth(text);
 			String number = element == null ? null : count(element);

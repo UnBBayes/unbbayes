@@ -52,7 +52,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import unbbayes.actions.ActionException;
 import unbbayes.web.access.Authorizer;
 import unbbayes.web.access.Authorizer.Need;
-import unbbayes.web.access.LinkGrants.Role;
+import unbbayes.web.access.LinkGrants.Grant;
 import unbbayes.web.access.NetworkMembers;
 import unbbayes.web.auth.Caller;
 import unbbayes.web.auth.CallerFilter;
@@ -242,7 +242,7 @@ public class NetworkController {
 	@Operation(summary = "List networks",
 			description = "The networks on this server, the most recently changed first: id, name, version (how many "
 					+ "edits), when each was created and last changed. With sign-in on, the signed-in caller's own networks, "
-					+ "and those of others they joined, which have the caller's role there; without sign-in, what "
+					+ "and those of others they joined, which have the caller's role there and the owner's name; without sign-in, what "
 					+ "unbbayes.web.list-networks says.")
 	@ApiResponse(responseCode = "200", description = "The networks")
 	public ResponseEntity<List<NetworkService.Listed>> list(
@@ -293,10 +293,13 @@ public class NetworkController {
 	private List<NetworkService.Listed> listOf(UUID user, String scope, int limit) {
 		List<NetworkService.Listed> ret = new ArrayList<>(SHARED.equals(scope) ? List.of() : networks.listOwned(user, limit));
 		if (!MINE.equals(scope) && members != null) {
-			Map<String, Role> roles = members.of(user);
+			Map<String, Grant> grants = members.of(user);
 			// one without a role was joined or left between the two questions
-			networks.listJoined(user, limit).stream().filter(network -> roles.containsKey(network.id()))
-					.forEach(network -> ret.add(NetworkService.withRole(network, roles.get(network.id()).wire())));
+			networks.listJoined(user, limit).stream().filter(network -> grants.containsKey(network.id()))
+					.forEach(network -> {
+						Grant grant = grants.get(network.id());
+						ret.add(NetworkService.joined(network, grant.role().wire(), grant.by().displayName(), grant.by().providers()));
+					});
 		}
 		ret.sort(Comparator.comparing(NetworkService.Listed::lastChange).reversed().thenComparing(NetworkService.Listed::id));
 		return ret.subList(0, Math.min(limit, ret.size()));

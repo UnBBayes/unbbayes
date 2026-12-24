@@ -74,7 +74,7 @@ describe('keeping the networks from before the sign-in (#1348)', () => {
     expect(claims()).toEqual(['asia', 'blank']);
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(screen.queryByText(/from before you signed in/)).toBeNull();
-    await waitFor(() => expect(lists()).toBe(before + 1)); // so that they show
+    await waitFor(() => expect(lists()).toBe(before + 2)); // their own and those shared with them, so that they show
     expect(reload).not.toHaveBeenCalled();
   });
 

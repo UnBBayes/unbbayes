@@ -234,8 +234,17 @@ class EntityTree extends JPanel {
 	}
 
 	private void showButtons() {
-		addEntity.setEnabled(current != null);
-		addEntity.setToolTipText(current == null ? words.get("addEntityWhere") : null);
+		if (!tree.isPaused()) { // else they are off, and say why
+			addEntity.setEnabled(current != null);
+			addEntity.setToolTipText(current == null ? words.get("addEntityWhere") : null);
+		}
+	}
+
+	/** Turns off what edits. The rows can still be looked at. @param why the tooltip; null turns it on */
+	void setPaused(String why) {
+		tree.setPaused(why);
+		Pause.apply(buttons, why);
+		showButtons();
 	}
 
 	/** Selects an element's row, opens what it is in and scrolls to it, without opening it. Null selects nothing. */

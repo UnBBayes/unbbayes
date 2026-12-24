@@ -3,6 +3,7 @@
 // is as private as its id; so the start page shows "my networks" from here, and the server's list.
 
 const KEY = 'unbbayes.recent';
+/** How many it keeps, besides those this browser has the key of. */
 const LIMIT = 30;
 
 /** A network this browser opened: its id, the name it had then, and when it was last opened. */
@@ -63,10 +64,40 @@ function write(networks: RecentNetwork[]): void {
   }
 }
 
-/** Notes that a network was opened (or renamed), moving it to the front; at most 30 are kept. */
+/**
+ * Whether this browser has the network's key. Then its entry must stay: only this browser knows the key, and without the
+ * entry nothing offers to claim the network before it is deleted (#1349).
+ */
+function hasKey(id: string): boolean {
+  try {
+    return localStorage.getItem('unbbayes.owner.' + id) !== null;
+  } catch {
+    return false;
+  }
+}
+
+/** The latest 30, and any older one that this browser has the key of. */
+function trimmed(networks: RecentNetwork[]): RecentNetwork[] {
+  let others = 0;
+  return networks.filter((n) => hasKey(n.id) || ++others <= LIMIT);
+}
+
+/** Drops a network that did not open when it was tried, unless this browser has its key: then it can still be claimed. */
+export function forgetUnopenable(id: string): void {
+  if (!hasKey(id)) {
+    forgetNetwork(id);
+  }
+}
+
+/** Clears the list of networks that somebody's link opened here. The networks stay. */
+export function clearOpened(): void {
+  write(read().filter((n) => hasKey(n.id)));
+}
+
+/** Notes that a network was opened (or renamed), moving it to the front; see {@link trimmed} for how many are kept. */
 export function rememberNetwork(id: string, name: string | null, now: Date = new Date(), account?: string): void {
   const rest = read().filter((n) => n.id !== id);
-  write([{ id, name, openedAt: now.toISOString(), ...(account === undefined ? {} : { account }) }, ...rest].slice(0, LIMIT));
+  write(trimmed([{ id, name, openedAt: now.toISOString(), ...(account === undefined ? {} : { account }) }, ...rest]));
 }
 
 /** Drops a network from the list (it was purged or can no longer be opened). */
