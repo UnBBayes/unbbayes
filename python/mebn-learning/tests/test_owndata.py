@@ -89,9 +89,18 @@ def test_the_example_compares_the_rows_left_out_with_the_rows_kept(spoiled):
     assert (who["left_out"], who["kept"]) == (15, 385)
     image, gis = who["columns"]  # the column where they differ most comes first
     assert (image["column"], image["points"], image["large"]) == ("ImageTypeReport", 10.0, False)
-    assert gis["column"] == "GISReport"
-    shares = {s["state"]: (round(s["left_out"]), round(s["kept"])) for s in gis["states"]}
-    assert shares == {"Road": (40, 42), "OffRoad": (33, 36), "VeryRough": (27, 22)}  # the table of picture 04
+    assert (gis["column"], gis["points"]) == ("GISReport", 4.6)
+
+    def shares(column):
+        return {s["state"]: (s["left_out"], s["kept"]) for s in column["states"]}
+
+    assert shares(image) == {
+        "NonVehicle": (6.7, 16.6),
+        "Tracked": (46.7, 41.0),
+        "Wheeled": (40.0, 36.1),
+        "missing": (6.7, 6.2),
+    }
+    assert shares(gis) == {"OffRoad": (33.3, 36.1), "Road": (40.0, 41.8), "VeryRough": (26.7, 22.1)}
 
 
 def test_the_example_can_be_learned_and_its_choices_given_back(spoiled, tmp_path, capsys):
