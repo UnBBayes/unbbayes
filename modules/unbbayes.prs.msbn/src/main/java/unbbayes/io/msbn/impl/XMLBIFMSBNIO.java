@@ -220,8 +220,12 @@ public class XMLBIFMSBNIO implements IMSBNIO {
 	 * Saving writes one file for each section into the folder, named after the section (issue #3047). Without the folder it
 	 * writes nothing. This overrides a method that BaseIO has since core 4.52.0. The module builds against an older core, so
 	 * there is no Override annotation yet.
+	 * @param graph the MSBN; without one the names of the sections are unknown, and the answer is the folder alone
 	 */
 	public java.util.List<File> getFilesWritten(File output, Graph graph) {
+		if (graph == null) {
+			return java.util.Collections.singletonList(output);
+		}
 		java.util.List<File> files = new java.util.ArrayList<File>();
 		if (output.isDirectory()) {
 			SingleAgentMSBN msbn = (SingleAgentMSBN) graph;

@@ -39,5 +39,7 @@ public class MSBNFilesWrittenTest {
 		File missing = new File(folder.getRoot(), "missing");
 		assertEquals("nothing is written without the folder", Collections.emptyList(),
 				DefaultMSBNIO.newInstance().getFilesWritten(missing, msbn));
+		assertEquals("no graph", Collections.singletonList(nets), DefaultMSBNIO.newInstance().getFilesWritten(nets, null));
+		assertEquals("no graph", Collections.singletonList(xmls), XMLBIFMSBNIO.getInstance().getFilesWritten(xmls, null));
 	}
 }

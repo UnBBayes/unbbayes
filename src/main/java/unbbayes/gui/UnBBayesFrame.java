@@ -956,15 +956,18 @@ public class UnBBayesFrame extends JFrame {
 	/**
 	 * The files that saving to the chosen one would replace, for the question of Save as (#3047). A format says itself what
 	 * it writes ({@link BaseIO#getFilesWritten(File, Graph)}). If one that takes a name without extension says nothing else, the
-	 * name with its first extension counts too, because older formats add it without saying so.
+	 * name with its first extension counts too, because older formats add it without saying so. That doesn't hold for a folder
+	 * and a model that isn't a single network: such a format writes into the folder, as the MSBN plug-in does.
 	 */
 	static List<File> replacedFiles(UnBBayesModule window, File chosen) {
 		if (window == null || window.getIO() == null) {
 			return existingFiles(Collections.singletonList(chosen), Collections.emptyList());
 		}
-		List<File> written = new ArrayList<File>(window.getIO().getFilesWritten(chosen, window.getPersistingGraph()));
+		unbbayes.prs.Graph graph = window.getPersistingGraph();
+		List<File> written = new ArrayList<File>(window.getIO().getFilesWritten(chosen, graph));
+		boolean intoFolder = chosen.isDirectory() && graph != null && !(graph instanceof unbbayes.prs.bn.SingleEntityNetwork);
 		String[] extensions = window.getSupportedFileExtensions(false);
-		if (written.equals(Collections.singletonList(chosen)) && chosen.getName().indexOf('.') < 0 && extensions != null
+		if (!intoFolder && written.equals(Collections.singletonList(chosen)) && chosen.getName().indexOf('.') < 0 && extensions != null
 				&& extensions.length > 0 && window.getIO().supports(chosen, false)) {
 			written.add(new File(chosen.getPath() + "." + extensions[0]));
 		}

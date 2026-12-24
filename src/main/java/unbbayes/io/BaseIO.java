@@ -106,7 +106,8 @@ public interface BaseIO {
 	 * replaces one of them (issue #3047). A format that adds an extension to the name, or writes another file beside it,
 	 * overrides this method.
 	 * @param output the file as it would be given to {@link #save(File, Graph)}
-	 * @param graph the network or model that would be saved: a format may name its files after what is in it
+	 * @param graph the network or model that would be saved: a format may name its files after what is in it. It can be null
+	 * if the window has none; the format then answers from the name alone
 	 * @return the files, whether they exist or not; empty if that depends on a format the user has not picked yet.
 	 * The default is the given file alone.
 	 */

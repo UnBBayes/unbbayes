@@ -1864,13 +1864,13 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
 	}
 
 	/**
-	 * The file, with .net added to a name without extension. A subclass without an extension of its own saves to a folder, as
-	 * the MSBN plug-in does, and never writes that file; its versions up to 1.2.1 don't override this method.
+	 * The file, with .net added to a name without extension. This class can write only a {@link SingleEntityNetwork}, so any
+	 * other graph is saved by a subclass in its own way, and .net isn't added for it: the MSBN plug-in saves to a folder, and
+	 * its versions up to 1.2.1 don't override this method.
 	 */
 	@Override
 	public java.util.List<File> getFilesWritten(File output, Graph graph) {
-		String[] extensions = getSupportedFileExtensions(false);
-		boolean toFolder = extensions != null && extensions.length == 0;
-		return java.util.Collections.singletonList(toFolder ? output : withExtension(output));
+		boolean mine = graph == null || graph instanceof SingleEntityNetwork;
+		return java.util.Collections.singletonList(mine ? withExtension(output) : output);
 	}
 }

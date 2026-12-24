@@ -212,7 +212,9 @@ public class SaveFileChooserTest {
 		File x = folder.newFile("x.net");
 		File xSecond = folder.newFile("x.owl");
 		File models = folder.newFolder("mymodels");
-		folder.newFile("mymodels.net");
+		File section = new File(models, "net1.net");
+		assertTrue(section.createNewFile());
+		File besideModels = folder.newFile("mymodels.net");
 		SwingUtilities.invokeAndWait(() -> {
 			assertEquals("a format is still to pick", Collections.emptyList(), UnBBayesFrame.replacedFiles(window(null), plain));
 			assertEquals(Collections.singletonList(net), UnBBayesFrame.replacedFiles(window(null), net));
@@ -247,26 +249,53 @@ public class SaveFileChooserTest {
 				}
 			};
 			assertEquals(Arrays.asList(plain, net), UnBBayesFrame.replacedFiles(window(silent), plain));
-			// a format for folders that doesn't say what it writes, as the MSBN plug-in up to 1.2.1
-			BaseIO folders = new NetIO() {
-				@Override
-				public boolean supports(File file, boolean isLoadOnly) {
-					return true;
-				}
-
-				@Override
-				public String[] getSupportedFileExtensions(boolean isLoadOnly) {
-					return new String[0];
-				}
-			};
+			// a network that .net can't hold goes into the folder in the format's own way. The MSBN plug-in up to 1.2.1 doesn't
+			// say which files that writes, and a newer one does
+			Graph sections = (Graph) java.lang.reflect.Proxy.newProxyInstance(Graph.class.getClassLoader(),
+					new Class<?>[] { Graph.class }, (proxy, method, arguments) -> null);
+			BaseIO oldFolders = folderFormat(null);
 			assertEquals("mymodels.net is not in its way", Collections.emptyList(),
-					UnBBayesFrame.replacedFiles(window(folders), models));
+					UnBBayesFrame.replacedFiles(window(oldFolders, sections), models));
+			assertEquals("the section that is there, and nothing beside the folder", Collections.singletonList(section),
+					UnBBayesFrame.replacedFiles(window(folderFormat(Arrays.asList(section, new File(models, "net2.net"))), sections), models));
+			assertEquals("nor with an extension", Collections.emptyList(), UnBBayesFrame.replacedFiles(window(silent, sections), models));
+			// an ordinary network saved onto a folder is written beside it
+			assertEquals(Collections.singletonList(besideModels), UnBBayesFrame.replacedFiles(window(oldFolders), models));
 		});
 		assertTrue(xSecond.isFile());
 	}
 
+	/** @param written what the format says it writes, or null for the answer it inherits from NetIO */
+	private static BaseIO folderFormat(List<File> written) {
+		return new NetIO() {
+			@Override
+			public boolean supports(File file, boolean isLoadOnly) {
+				return true;
+			}
+
+			@Override
+			public String[] getSupportedFileExtensions(boolean isLoadOnly) {
+				return new String[0];
+			}
+
+			@Override
+			public List<File> getFilesWritten(File output, Graph graph) {
+				return written == null ? super.getFilesWritten(output, graph) : written;
+			}
+		};
+	}
+
 	private static NetworkWindow window(BaseIO io) {
+		return window(io, new ProbabilisticNetwork("n"));
+	}
+
+	private static NetworkWindow window(BaseIO io, Graph saved) {
 		return new NetworkWindow(new ProbabilisticNetwork("n")) {
+			@Override
+			public Graph getPersistingGraph() {
+				return saved;
+			}
+
 			@Override
 			public BaseIO getIO() {
 				return io == null ? super.getIO() : io;
