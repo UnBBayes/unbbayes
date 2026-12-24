@@ -64,7 +64,9 @@ antes de descartar mudanças ou substituir um arquivo.
   ([#3068](https://github.com/UnBBayes/unbbayes/issues/3068)). Salve o modelo MEBN antes de fechar.
 - **Carregar uma base de conhecimento no MEBN 1.23.2 pode inverter a ordem dos passos de tempo.** Perguntas sobre passos
   de tempo podem então receber uma resposta errada, sem aviso, na janela e em programas
-  ([#3311](https://github.com/UnBBayes/unbbayes/issues/3311)). O MEBN 1.23.3 corrigirá isso.
+  ([#3311](https://github.com/UnBBayes/unbbayes/issues/3311)). Um modelo salvo depois disso fica com a ordem
+  errada: ponha os passos em ordem com os botões para cima e para baixo do painel de instâncias de entidades e salve de
+  novo. O MEBN 1.23.3 corrigirá o carregamento.
 - **Salvar um modelo MEBN pode perder partes das condições:** um estado ou uma entidade em uma condição, e as variáveis
   de ∀ e ∃. Um modelo com ∀ ou ∃ não pode ser aberto de novo. Guarde uma cópia do arquivo anterior
   ([#3545](https://github.com/UnBBayes/unbbayes/issues/3545)). Em uma chamada feita por um programa, passos de

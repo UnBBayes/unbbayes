@@ -64,7 +64,9 @@ it discards changes or replaces a file.
   Save a MEBN model before you close it.
 - **Loading a knowledge base in MEBN 1.23.2 can turn the order of time steps around.** Questions over time steps can then
   get a wrong answer, with no message, in the window and from programs
-  ([#3311](https://github.com/UnBBayes/unbbayes/issues/3311)). MEBN 1.23.3 will fix it.
+  ([#3311](https://github.com/UnBBayes/unbbayes/issues/3311)). A model saved after such a load keeps the wrong
+  order: put the steps in order with the up and down buttons of the entity instances panel, and save again. MEBN 1.23.3
+  will fix the loading.
 - **Saving a MEBN model can lose parts of its conditions:** a state or an entity in a condition, and the variables of
   ∀ and ∃. A model with ∀ or ∃ can't be opened again. Keep a copy of the earlier file
   ([#3545](https://github.com/UnBBayes/unbbayes/issues/3545)). In a call from a program, time steps given without
