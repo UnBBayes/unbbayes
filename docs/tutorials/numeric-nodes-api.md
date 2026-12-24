@@ -35,11 +35,13 @@ first after a measurement, then after an alarm, then after smoke. It shows when 
 Save it as `OvenTemperature.java` in your UnBBayes folder.
 
 ```java title="OvenTemperature.java"
+import java.io.File;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
+import unbbayes.io.NetIO;
 import unbbayes.prs.Edge;
 import unbbayes.prs.bn.JunctionTreeAlgorithm;
 import unbbayes.prs.bn.ProbabilisticNetwork;
@@ -144,6 +146,13 @@ public class OvenTemperature {
             OvenTemperature again = new OvenTemperature(steps);
             print("Faulty, if there is smoke, " + steps + " steps", again.ask(NOTHING, again.smoke), again.faulty);
         }
+
+        // 5. A .net file keeps the numbers
+        File file = new File("oven.net");
+        new NetIO().save(file, oven.network);
+        ProbabilisticNetwork opened = (ProbabilisticNetwork) new NetIO().load(file);
+        NumericPart part = ((ProbabilisticNode) opened.getNode("Temperature")).getNumericPart();
+        System.out.println("From oven.net: " + part.getType() + ", " + part.getDistribution());
     }
 }
 ```
@@ -166,6 +175,7 @@ Faulty, if there is an alarm                  99.91 %  exact
 Faulty, if there is smoke, 4 steps            83.07 %  approximate: Smoke uses the value of Temperature
 Faulty, if there is smoke, 32 steps           81.77 %  approximate: Smoke uses the value of Temperature
 Faulty, if there is smoke, 128 steps          82.13 %  approximate: Smoke uses the value of Temperature
+From oven.net: Real, case { Faulty = true -> normal(mean: 85, sd: 10); else -> normal(mean: 60, sd: 5) }
 ```
 
 ## Check one answer by hand
@@ -187,6 +197,8 @@ The temperature is 75. How probable is a faulty oven?
 4. **A question.** `NumericEvidence.of` makes a copy of the network for what you know about the numbers. Compile the copy, call
    `enter()`, add what else was seen on `copyOf(node)`, propagate, and call `check`. Then read `beliefs`, `precision` and `summary`.
    Your own network doesn't change.
+5. **The file.** `NetIO` saves the network with its distributions and opens it again; `XMLBIFIO` does the same for `.xml`.
+   [An older version](../user-guide/numeric-nodes.md#files) opens the file with states only.
 
 ## Exact or approximate
 

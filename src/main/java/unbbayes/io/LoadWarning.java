@@ -7,6 +7,8 @@ import java.util.Locale;
 import java.util.MissingResourceException;
 import java.util.ResourceBundle;
 
+import unbbayes.prs.bn.numeric.NumericPartText;
+
 /**
  * A non-fatal problem found while loading a file (issue #116): the file was loaded, but something
  * in it was ignored, repaired or read differently from what the user may expect.
@@ -70,6 +72,24 @@ public class LoadWarning implements Serializable {
 	/** {@link #getCode()}: an XMLBIF file was read by the reader of another version than the one it declares (#120).
 	 * Arguments: the version the file declares, the version it was read as. */
 	public static final String XMLBIF_VERSION_FALLBACK = "xmlbif.version.fallback";
+
+	/** {@link #getCode()}: a node's distribution can't be read, so it is a node with states (#2803). Arguments: node, the reason. */
+	public static final String NUMERIC_LEFT_OUT = "numeric.leftOut";
+
+	/** {@link #getCode()}: a node's table wasn't the one its distribution gives, so it was calculated again (#2803).
+	 * Arguments: node. */
+	public static final String NUMERIC_CALCULATED_AGAIN = "numeric.calculatedAgain";
+
+	/** {@link #getCode()}: the distributions are there, but the tables can't be calculated from them (#2803).
+	 * Arguments: the reason, which names the node. */
+	public static final String NUMERIC_NOT_CALCULATED = "numeric.notCalculated";
+
+	/** {@link #getCode()}: the note of an XMLBIF file with the distributions is damaged (#2803). No arguments. */
+	public static final String NUMERIC_NOT_READ = "numeric.notRead";
+
+	/** {@link #getCode()}: the note of an XMLBIF file has a distribution for a node that the network doesn't have, such as one that was
+	 * renamed outside UnBBayes (#2803). Arguments: the name in the note. */
+	public static final String NUMERIC_NO_NODE = "numeric.noNode";
 
 	/** Base name of the resource bundle with the messages of the codes (#120). */
 	public static final String MESSAGES_BUNDLE = "unbbayes.io.resources.LoadWarningResources";
@@ -136,6 +156,18 @@ public class LoadWarning implements Serializable {
 			english = code + " " + Arrays.toString(args);
 		}
 		return new LoadWarning(code, english, nodeName, line, args);
+	}
+
+	/** @return the warning about a distribution that wasn't taken over as the file has it */
+	static LoadWarning of(NumericPartText.Problem problem) {
+		switch (problem.getKind()) {
+		case LEFT_OUT:
+			return create(NUMERIC_LEFT_OUT, problem.getNode(), 0, problem.getNode(), problem.getReason());
+		case CALCULATED_AGAIN:
+			return create(NUMERIC_CALCULATED_AGAIN, problem.getNode(), 0, problem.getNode());
+		default:
+			return create(NUMERIC_NOT_CALCULATED, null, 0, problem.getReason());
+		}
 	}
 
 	/**

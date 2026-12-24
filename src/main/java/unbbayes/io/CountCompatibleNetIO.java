@@ -43,6 +43,9 @@ public class CountCompatibleNetIO extends NetIO {
 
 	private boolean isForceCountTables = true;
 
+	/** whether the tables of the network that is being read aren't probabilities yet */
+	private boolean isReadingCounts = false;
+
 	/**
 	 * 
 	 */
@@ -59,7 +62,7 @@ public class CountCompatibleNetIO extends NetIO {
 	@Override
 	protected void savePotentialDeclarationBody(PrintStream stream, Node node, SingleEntityNetwork net) {
 		
-		PotentialTable countTable = (PotentialTable) net.getProperty(DEFAULT_COUNT_TABLE_PREFIX + node.getName());
+		PotentialTable countTable = getCountTable(node, net);
 		if (countTable == null) {
 			// if there is no count table to store, then reuse superclass' method
 			super.savePotentialDeclarationBody(stream, node, net);
@@ -146,6 +149,23 @@ public class CountCompatibleNetIO extends NetIO {
 		}
 	}
 	
+	/** @return the node's counts, or null if it has none. A table that is calculated from a distribution (#2803) never has any. */
+	private static PotentialTable getCountTable(Node node, SingleEntityNetwork net) {
+		return isCalculated(node) ? null : (PotentialTable) net.getProperty(DEFAULT_COUNT_TABLE_PREFIX + node.getName());
+	}
+
+	private static boolean isCalculated(Node node) {
+		return node instanceof ProbabilisticNode && ((ProbabilisticNode) node).getNumericPart() != null;
+	}
+
+	/** Does nothing yet: the tables are counts until {@link #load(File, SingleEntityNetwork, IProbabilisticNetworkBuilder)} ends. */
+	@Override
+	protected void loadNumericParts(SingleEntityNetwork net) {
+		if (!isReadingCounts) {
+			super.loadNumericParts(net);
+		}
+	}
+
 	/**
 	 * Method in superclass is overridden in order to load the potential data
 	 * to the count tables and then set the conditional probability tables to
@@ -157,7 +177,12 @@ public class CountCompatibleNetIO extends NetIO {
 	protected void load(File input, SingleEntityNetwork net, IProbabilisticNetworkBuilder networkBuilder) throws IOException, LoadException {
 		
 		// run the same code of superclass (this should fill the potential tables with counts)
-		super.load(input, net, networkBuilder);
+		isReadingCounts = true;
+		try {
+			super.load(input, net, networkBuilder);
+		} finally {
+			isReadingCounts = false;
+		}
 		
 		// prepare component to normalize potential table.
 		// A column that is already a distribution within float rounding is left as the file has it (#863):
@@ -190,6 +215,14 @@ public class CountCompatibleNetIO extends NetIO {
 				
 				// convert original table to table of conditional probabilities (by normalization)
 				normalizer.applyFunction(table);
+			}
+		}
+		
+		// the bins and tables of numbers depend on the probabilities above them, which are there only now (#2803)
+		loadNumericParts(net);
+		for (Node node : net.getNodes()) {
+			if (isCalculated(node)) {
+				net.removeProperty(DEFAULT_COUNT_TABLE_PREFIX + node.getName());
 			}
 		}
 	}
@@ -231,7 +264,7 @@ public class CountCompatibleNetIO extends NetIO {
 			for (Iterator<Node> iterator = net.getNodes().iterator(); iterator.hasNext(); ) {
 				// extract node and its count table
 				Node node = iterator.next();
-				PotentialTable countTable = (PotentialTable) net.getProperty(DEFAULT_COUNT_TABLE_PREFIX + node.getName());
+				PotentialTable countTable = getCountTable(node, net);
 				if (countTable != null) {
 					// this node has count tables
 					if (hasWritten) {

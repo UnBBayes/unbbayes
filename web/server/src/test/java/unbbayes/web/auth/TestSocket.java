@@ -16,6 +16,8 @@ import org.json.JSONObject;
 final class TestSocket implements WebSocket.Listener {
 	final LinkedBlockingQueue<JSONObject> messages = new LinkedBlockingQueue<>();
 	final CompletableFuture<Integer> closed = new CompletableFuture<>();
+	/** Why it was closed; read it after {@link #closed}. */
+	volatile String reason;
 	private final StringBuilder text = new StringBuilder();
 	WebSocket ws;
 
@@ -32,6 +34,7 @@ final class TestSocket implements WebSocket.Listener {
 
 	@Override
 	public CompletionStage<?> onClose(WebSocket socket, int code, String reason) {
+		this.reason = reason;
 		closed.complete(code);
 		return null;
 	}

@@ -306,7 +306,7 @@ final class HeldOutResults {
 		ofReversed = reversed == null ? 0 : reversed.getLong("of");
 		boolean removed = false;
 		for (JSONObject a : objects(r.optJSONArray("arc_choices"))) {
-			removed |= "remove".equals(a.optString("choice"));
+			removed |= "remove".equals(a.optString("choice")) && !a.has("not_used"); // new rows can leave a choice nothing to say
 		}
 		arcRemoved = removed;
 		JSONObject check = r.optJSONObject("check");

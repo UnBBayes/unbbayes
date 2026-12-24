@@ -84,10 +84,42 @@ Saber só um intervalo não é o mesmo que observar o valor. Com números inteir
 
 Com fumaça, os 32 passos de costume erram por 0,33 ponto percentual, e 4 passos erram por 0,97. O valor exato foi calculado sem o
 UnBBayes, por integração numérica. **Em outro modelo pode ser muito mais,** sobretudo se poucos passos têm quase toda a
-probabilidade depois do que foi observado. Para ver quanto os passos importam, pergunte de novo com mais deles.
+probabilidade depois do que foi observado. Numa cadeia longa de números, isso acontece facilmente quando as observações ficam longe do
+esperado. Para ver quanto os passos importam, pergunte de novo com mais deles.
 
 **Uma média e uma chance** têm o rótulo da resposta. Um **extremo de *9 de cada 10 casos*** também pode ser aproximado porque quase
 nenhum valor é provável perto dele: então uma diferença mínima o leva para longe, e mais passos não ajudam.
+
+## Com o assistente ou um cliente MCP
+
+O assistente do UnBBayes e qualquer programa conectado ao [servidor MCP](guia-mcp.md) (1.4.0 ou mais novo) podem fazer de um nó um
+número, mudá-lo e perguntar sobre ele. Diga o que você sabe com as suas palavras, como *um forno bom fica em torno de 60 °C, 5 para mais
+ou para menos*. O [tutorial do MCP](tutorial-mcp.md#12-um-número-o-forno-está-com-defeito) monta este forno.
+
+| Ferramenta | O que faz aqui |
+|---|---|
+| `set_distribution` | dá ao nó a sua distribuição. Com `type`, o nó vira um número; sem ele, um nó com estados recebe a tabela de uma fórmula |
+| `set_evidence`, `query` | aceitam um valor, `{"value": 75}`, ou um intervalo, `{"range": [70, 80]}` |
+| `describe_network`, `get_cpt` | mostram a distribuição, o tipo e a unidade |
+
+Um desfazer volta uma mudança inteira, com todas as tabelas que vieram dela. **A tabela de um filho que você preencheu mantém os passos
+no lugar.** Uma mudança que os moveria é recusada, e a mensagem diz qual é o filho. Uma tabela que ninguém preencheu ainda acompanha os
+passos.
+
+## Arquivos
+
+**`.net` e `.xml` guardam tudo:** o tipo, a distribuição, os passos e as tabelas. Os passos são salvos como estados comuns, e o resto vai
+em linhas extras.
+
+| O que você faz | O que acontece |
+|---|---|
+| Abrir o arquivo numa versão anterior à 4.53.0 | Ele abre, como uma rede com estados, e dá as mesmas probabilidades para eles |
+| **Salvar ali** | **Os números se perdem:** o arquivo passa a ter só estados e tabelas. Guarde uma cópia do seu arquivo |
+| Salvar como `.dne` (Netica) | É recusado, porque o formato não tem lugar para uma distribuição. Salve como `.net` ou `.xml` |
+| Mudar uma distribuição no arquivo com um editor de texto | As tabelas são calculadas de novo ao abrir, e um aviso diz de quais nós |
+
+Se o UnBBayes não conseguir ler uma distribuição, por exemplo a de uma versão mais nova, o arquivo abre assim mesmo. O nó fica com os
+estados e a tabela do arquivo, e um aviso diz isso. Se você salvar o arquivo depois disso, a distribuição se perde.
 
 ## O que não é possível
 

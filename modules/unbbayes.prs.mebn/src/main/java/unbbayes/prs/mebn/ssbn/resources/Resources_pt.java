@@ -65,7 +65,12 @@ public class Resources_pt extends ListResourceBundle {
 		{"contextNodeFailure", "Os nós de contexto de uma instância de MFrag não puderam ser avaliados; ela usa a distribuição padrão."}, 
 		{"unknownVariableInTable", "Uma tabela de probabilidade usa uma variável que a MFrag dela não tem, talvez porque a variável foi renomeada.\nA resposta pode não considerar todas as evidências. Corrija o nome na tabela e pergunte de novo."},
 		{"tableWarnings", "Algumas condições das tabelas citam algo que não existe no momento. A resposta foi calculada sem isso.\nSe você não esperava isso, confira os nomes."},
+		{"missedNumbers", "{0} não ficou com os seus números. Você deu: {1}. Na resposta: {2}."},
+		{"missedNumbersWhy", "Você deu probabilidades para vários nós. Cada um recebeu os seus números separadamente e, juntos, eles alteram uns aos outros. Um nó fica com os seus números quando só ele tem probabilidades dadas por você."},
 		{"tableOfNode", "Tabela de {0} em {1}"},
+		
+		//ImpossibleNumbersException (#3482)
+		{"impossibleNumbers", "{0} não pode ser {1}, por causa das outras evidências, mas você deu {2} a esse estado. Mude esse número para 0 ou remova uma observação."},
 		
 		//MFragContextFailException
 		{"EmptyTree", "Novos valores para as variáveis ordinárias do nó de contexto são inconsistentes com os anteriores. Arvore de avaliação vazia."},

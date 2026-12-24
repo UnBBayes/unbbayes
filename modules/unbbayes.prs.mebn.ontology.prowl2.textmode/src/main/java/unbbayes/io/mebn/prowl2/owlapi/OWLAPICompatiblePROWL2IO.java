@@ -3937,6 +3937,7 @@ public class OWLAPICompatiblePROWL2IO
 			// replace the manager of object entity to an instance which also manages OWL
 			// entities.
 			mebn.setObjectEntityContainer(new OWLAPIObjectEntityContainer(mebn));
+			IRIAwareMultiEntityBayesianNetwork.tellFormatContent(mebn); // it may not be of that class
 
 			// make sure we initialize the same mapper we would have if we were loading new
 			// file
@@ -9488,6 +9489,8 @@ public class OWLAPICompatiblePROWL2IO
 	 * @see #getReasonerFactory()
 	 */
 	public MultiEntityBayesianNetwork loadMebn(File file) throws IOException, IOMebnException {
+
+		OtherFormatException.refuseRl(file); // before its import, which isn't on the web, stops the loading (#3838)
 
 		// the main access point to OWLAPI is OWLOntology and OWLOntologyManager
 		// Instantiate the manager to load and control ontologies

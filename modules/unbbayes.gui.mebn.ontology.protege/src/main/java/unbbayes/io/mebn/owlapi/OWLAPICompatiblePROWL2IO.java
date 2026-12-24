@@ -301,6 +301,18 @@ public class OWLAPICompatiblePROWL2IO extends OWLAPICompatiblePROWLIO implements
 		
 	}
 	
+	/** Refuses a file of the other PR-OWL 2 format before anything is read, so that no save can write an empty model over it (#3838). */
+	@Override
+	public MultiEntityBayesianNetwork loadMebn(File file) throws IOException, IOMebnException {
+		this.refuseOtherFormat(file);
+		return super.loadMebn(file);
+	}
+
+	/** @throws OtherFormatException if the file has the MFrags of PR-OWL 2 RL, and none that this reader finds */
+	protected void refuseOtherFormat(File file) throws OtherFormatException {
+		OtherFormatException.refuse(file, OtherFormatException.ORDINARY);
+	}
+
 	/*
 	 * (non-Javadoc)
 	 * @see unbbayes.io.mebn.owlapi.IOWLAPIOntologyUser#loadMEBNFromOntology(unbbayes.prs.mebn.MultiEntityBayesianNetwork, org.semanticweb.owlapi.model.OWLOntology, org.semanticweb.owlapi.reasoner.OWLReasoner)
@@ -2450,6 +2462,7 @@ public class OWLAPICompatiblePROWL2IO extends OWLAPICompatiblePROWLIO implements
 			
 			// replace the manager of object entity to an instance which also manages OWL entities.
 			mebn.setObjectEntityContainer(new OWLAPIObjectEntityContainer(mebn));
+			IRIAwareMultiEntityBayesianNetwork.tellFormatContent(mebn); // it may not be of that class
 		}
 		
 		// do not allow current ontology to use pr-owl (1) URI
@@ -2528,6 +2541,8 @@ public class OWLAPICompatiblePROWL2IO extends OWLAPICompatiblePROWLIO implements
 			}
 		});
 		
+		ontology.getOWLOntologyManager().setOntologyDocumentIRI(ontology, IRI.create(file)); // its imports are looked for there
+
 		// mark it as the last used ontology
 		this.setLastOWLOntology(ontology);
 		

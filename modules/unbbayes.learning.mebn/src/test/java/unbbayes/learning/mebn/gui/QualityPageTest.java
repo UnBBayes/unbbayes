@@ -488,6 +488,8 @@ public class QualityPageTest {
 			assertTrue(name, say.notes().get(0).startsWith("These rows were used for 3 tests on this computer, each with different choices."));
 			report.put("test_uses", 1).put("arc_choices", new JSONArray().put(json("{'choice': 'keep'}")));
 			assertFalse(name, words(report).isUsedAgain());
+			report.put("arc_choices", new JSONArray().put(json("{'choice': 'remove', 'not_used': 'other choice'}")));
+			assertFalse(name + ": it had nothing to say in this run", words(report).isUsedAgain());
 			report.put("arc_choices", new JSONArray().put(json("{'choice': 'remove'}")));
 			say = words(report);
 			assertTrue(name, say.isUsedAgain());

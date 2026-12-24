@@ -4,6 +4,7 @@ import { useState } from 'react';
 
 import type { Messages } from '../i18n';
 import { Icon } from '../shell/Icon';
+import { guestSection } from '../privacy/notice';
 import { useAccount } from './AccountProvider';
 
 const DISMISSED = 'unbbayes.guest-banner';
@@ -18,13 +19,13 @@ function dismissed(): boolean {
 
 export interface GuestBannerProps {
   messages: Messages;
-  /** Says how many networks the guest has too, for the home page. */
+  /** For the home page: says how many networks the guest has too, and links the privacy notice. */
   count?: boolean;
 }
 
 /** Shows to a visitor who is not signed in, where people can sign in, until it is dismissed for this browser session. */
 export function GuestBanner({ messages, count = false }: GuestBannerProps) {
-  const { state, account, openSignIn } = useAccount();
+  const { state, account, openSignIn, privacyNotice } = useAccount();
   const [hidden, setHidden] = useState(dismissed);
   const guest = account?.guest;
   if (state !== 'on' || !guest || hidden) {
@@ -37,6 +38,15 @@ export function GuestBanner({ messages, count = false }: GuestBannerProps) {
       <p>
         {words.guestBanner(guest.keptDays)}
         {count && guest.networksUsed > 0 && ` ${words.networksUsed(guest.networksUsed, guest.limits.networks)}`}
+        {count && privacyNotice && (
+          <>
+            {' '}
+            <a href={guestSection(privacyNotice)} target="_blank" rel="noreferrer">
+              {words.guestLearnMore}
+              <span className="ub-visually-hidden"> ({words.opensInNewTab})</span>
+            </a>
+          </>
+        )}
       </p>
       <button type="button" className="ub-button" onClick={() => openSignIn()}>
         {words.signInToKeep}

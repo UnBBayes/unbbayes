@@ -2085,6 +2085,8 @@ public class AssistantPanelTest {
 				card(panel, "set_hierarchy", "{'hierarchy': [{'folder': 'Causes', 'items': ['S', 'A']}]}"));
 		assertEquals("Removed the node folders", card(panel, "set_hierarchy", "{'hierarchy': []}"));
 		assertEquals("Filled in the table of L from counts", card(panel, "set_cpt_from_counts", "{'node': 'L', 'counts': []}"));
+		assertEquals("Gave T the distribution normal(60, 5)",
+				card(panel, "set_distribution", "{'node': 'T', 'type': 'Real', 'distribution': 'normal(60, 5)'}"));
 		AssistantPanel pt = panel(new Locale("pt", "BR"));
 		assertEquals("Cor do nó L mudada para #FF0000", card(pt, "set_node_color", "{'name': 'L', 'color': '#FF0000'}"));
 		assertEquals("Tabela de L preenchida a partir de contagens", card(pt, "set_cpt_from_counts", "{'node': 'L'}"));

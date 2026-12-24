@@ -45,7 +45,7 @@ export default defineConfig({
       : []),
   ],
   webServer: {
-    command: `java -jar ${jar()} --server.port=${port} --server.address=127.0.0.1 --unbbayes.web.limits.create-per-minute=1000`,
+    command: `java -jar ${jar()} --server.port=${port} --server.address=127.0.0.1 --unbbayes.web.limits.create-per-minute=1000 --unbbayes.web.auth.privacy-notice=/privacy`,
     url: `http://127.0.0.1:${port}/actuator/health`,
     timeout: 120_000,
     reuseExistingServer: false,

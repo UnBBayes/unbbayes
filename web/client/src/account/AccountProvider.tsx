@@ -6,6 +6,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { ServiceError, editorUrl, fetchInfo, type ServiceInfo } from '../api';
 import { forgetOtherAccounts } from '../home/recent';
 import type { Messages } from '../i18n';
+import { noticeAddress } from '../privacy/notice';
 import { forgetExpired } from '../protocol/unsent';
 import { AccountError, fetchAccount, type Account, type GuestLimit, type Outcome } from './account';
 import { fetchClaimable, type Claimable } from './claim';
@@ -84,6 +85,15 @@ const nothing: AccountContextValue = {
 
 /** What the page before this one left to say. */
 const LEFT_NOTICE = 'unbbayes.notice';
+
+/** Leaves a notice for the page that is loaded next in this tab. */
+export function leaveNotice(notice: Notice): void {
+  try {
+    sessionStorage.setItem(LEFT_NOTICE, JSON.stringify(notice));
+  } catch {
+    // storage off: the page opens without the message
+  }
+}
 
 function takeLeftNotice(): Notice | null {
   try {
@@ -190,7 +200,8 @@ export function AccountProvider({
         return;
       }
       setLegacyLinks(info?.legacyLinks ?? null);
-      setPrivacyNotice((info?.signIn === true && info.privacyNotice) || null);
+      const address = info?.signIn === true && info.privacyNotice;
+      setPrivacyNotice(address ? noticeAddress(address, document.documentElement.lang) : null);
       setCountsVisits(Boolean(info?.analytics));
       if (info?.signIn !== true) {
         if (info) {
@@ -302,11 +313,7 @@ export function AccountProvider({
       shareWanted,
       wantShare,
       goWith: (left, networkId) => {
-        try {
-          sessionStorage.setItem(LEFT_NOTICE, JSON.stringify(typeof left === 'string' ? { text: left } : left));
-        } catch {
-          // storage off: the network opens without the message
-        }
+        leaveNotice(typeof left === 'string' ? { text: left } : left);
         if (networkId) {
           go(networkId);
         } else {

@@ -92,10 +92,15 @@ public final class McpOutputSchemas {
 		return obj("given,probabilities", "given", map(), "probabilities", list(num()));
 	}
 
+	/** What a node that is a number says beside its distribution (#2803). */
+	private static JSONObject number() {
+		return obj("type,bins", "type", str(), "bins", num(), "unit", str(), "edges", list(num()));
+	}
+
 	/** What get_cpt, set_cpt, suggest_cpt and set_cpt_from_counts return: the node's table. */
 	private static JSONObject table(Object... more) {
 		JSONObject ret = obj("node,states,parents,rows,defaultTable", "node", str(), "states", list(str()), "parents", list(str()),
-				"parentStates", map(), "rows", list(row()), "defaultTable", bool());
+				"parentStates", map(), "rows", list(row()), "defaultTable", bool(), "distribution", str(), "number", number());
 		for (int i = 0; i < more.length; i += 2) {
 			ret.getJSONObject("properties").put((String) more[i], more[i + 1]);
 		}
@@ -119,7 +124,7 @@ public final class McpOutputSchemas {
 
 	private static JSONObject node() {
 		return obj("name,type,states", "name", str(), "type", str(), "states", list(str()), "description", str(),
-				"parents", list(str()), "children", list(str()), "x", num(), "y", num());
+				"parents", list(str()), "children", list(str()), "x", num(), "y", num(), "number", number());
 	}
 
 	/** The network as describe_network and open_network show it. */
@@ -172,6 +177,8 @@ public final class McpOutputSchemas {
 		put("set_cpt_noisy_or", table());
 		put("set_cpt_from_counts", table("countTotal", num(), "rowsWithoutCounts", list(any()), "zeroProbabilities", num(),
 				"provenance", map()));
+		put("set_distribution", obj("node,states,parents,distribution", "node", str(), "states", list(str()), "parents", list(str()),
+				"distribution", str(), "number", number(), "notes", list(str())));
 		// learn from data; served only with the Learning plug-in (#736)
 		put("load_data", obj("name,rows,missing,columns", "name", str(), "rows", num(), "path", str(), "missing", num(),
 				"columns", list(obj("name,states,missing", "name", str(), "states", list(str()), "missing", num()))));
@@ -183,10 +190,10 @@ public final class McpOutputSchemas {
 		// ask
 		put("compile", obj("nodes,cliques", "nodes", num(), "cliques", num(), "cliqueTableEntries", num(),
 				"defaultTables", list(str()), "notes", list(str())));
-		put("set_evidence", obj("evidence", "evidence", map(), "probabilityOfEvidence", num(), "notes", list(str())));
+		put("set_evidence", obj("evidence", "evidence", map(), "probabilityOfEvidence", orNull("number"), "notes", list(str())));
 		put("clear_evidence", obj("evidence", "evidence", map(), "cleared", list(str())));
 		put("query", obj("posteriors,evidence", "posteriors", list(posterior()), "evidence", map(),
-				"probabilityOfEvidence", num(), "algorithm", str(), "compiledNow", bool(), "defaultTables", list(str()),
+				"probabilityOfEvidence", orNull("number"), "algorithm", str(), "compiledNow", bool(), "defaultTables", list(str()),
 				"notes", list(str())));
 		put("bounds", obj("node,states,lower,upper,method", "node", str(), "states", list(str()), "lower", list(num()),
 				"upper", list(num()), "method", str(), "vertexCombinations", num(), "rowsDropped", num(), "evidence", map(),
@@ -202,7 +209,7 @@ public final class McpOutputSchemas {
 						"direction", str(), "dSeparated", bool(), "morePaths", bool(),
 						"paths", list(obj("nodes,text", "nodes", list(str()), "text", str()))))));
 		put("query_scenarios", obj("scenarios,targets", "scenarios", list(obj("posteriors,probabilityOfEvidence",
-				"probabilityOfEvidence", num(), "posteriors", list(posterior()))), "targets",
+				"probabilityOfEvidence", orNull("number"), "posteriors", list(posterior()))), "targets",
 				list(obj("node,states", "node", str(), "states", list(str()))), "notes", list(str())));
 		put("expected_utilities", obj("decisions", "decisions", list(obj("node,options,expectedUtilities,best", "node", str(),
 				"options", list(str()), "expectedUtilities", list(orNull("number")), "impossible", list(str()), "best", orNull("string"), "bestOptions", list(str()), "fixedByEvidence", bool(),
@@ -210,7 +217,7 @@ public final class McpOutputSchemas {
 				"bestPlan", bestPlan(), "evidence", map(), "algorithm", str()));
 		put("evaluate", obj("target,pcc", "target", str(), "states", list(str()), "pcc", num(), "standardError", num(),
 				"sampleSize", num(), "method", str(), "conditions", map(), "confusionMatrix", list(list(num())),
-				"unsampledStates", list(any()), "evidence", list(obj("node,marginalImprovement", "node", str(), "cost", num(),
+				"impossibleStates", list(str()), "unsampledStates", list(any()), "evidence", list(obj("node,marginalImprovement", "node", str(), "cost", num(),
 						"costRate", num(), "individualPcc", num(), "marginalPcc", num(), "marginalImprovement", num()))));
 		put("bayes_update", obj("prior,posterior,steps", "prior", num(), "posterior", num(), "probabilityOfEvidence", num(),
 				"hypothesis", str(), "source", str(), "assumption", str(), "steps",

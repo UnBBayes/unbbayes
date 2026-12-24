@@ -129,6 +129,117 @@ public class EvaluateTest extends ActionTestSupport {
 		assertTrue(e.getMessage(), e.getMessage().contains("stopped"));
 	}
 
+	/** A node with these states and, for each state of its parents, a row of probabilities. */
+	private void node(String name, String states, String rows, String... parents) {
+		ok("add_node", "{'name': '" + name + "', 'states': " + states + "}");
+		for (String parent : parents) {
+			ok("add_edge", "{'from': '" + parent + "', 'to': '" + name + "'}");
+		}
+		ok("set_cpt", "{'node': '" + name + "', 'probabilities': " + rows + "}");
+	}
+
+	private static void assertMatrix(double[][] expected, JSONObject data, double delta) {
+		for (int i = 0; i < expected.length; i++) {
+			for (int j = 0; j < expected.length; j++) {
+				assertEquals("CM " + i + "," + j, expected[i][j], data.getJSONArray("confusionMatrix").getJSONArray(i).getDouble(j), delta);
+			}
+		}
+	}
+
+	/**
+	 * A target state that can't happen (#3803): the exact method used to end in an internal error, and
+	 * the sample counted the state as never recognised. By hand: P(x | b1) = 0.4 / 0.55 and
+	 * P(x | b2) = 0.1 / 0.45, so CM[x][x] = 0.8 * 0.4 / 0.55 + 0.2 * 0.1 / 0.45, and y gives the same.
+	 */
+	@Test
+	public void leavesOutAStateThatCannotHappen() {
+		ok("new_network", "{'name': 'n'}");
+		node("A", "['x', 'y', 'z']", "[[0.5, 0.5, 0]]");
+		node("B", "['b1', 'b2']", "[[0.8, 0.2], [0.3, 0.7], [0.6, 0.4]]", "A");
+		double right = 0.8 * 0.4 / 0.55 + 0.2 * 0.1 / 0.45;
+		double[][] matrix = { { right, 1 - right, 0 }, { 1 - right, right, 0 }, { 0, 0, 0 } };
+		String asked = "{'target': 'A', 'evidence': ['B'], ";
+
+		JSONObject exact = ok("evaluate", asked + "'method': 'exact'}");
+		assertMatrix(matrix, exact, 1e-6);
+		assertEquals(right, exact.getDouble("pcc"), 1e-6);
+		JSONObject row = exact.getJSONArray("evidence").getJSONObject(0);
+		assertEquals(right, row.getDouble("individualPcc"), 1e-6);
+		assertEquals(0.5, row.getDouble("marginalPcc"), 1e-6); // without B it's a guess between two states, not three
+		assertEquals(right - 0.5, row.getDouble("marginalImprovement"), 1e-6);
+		assertEquals(Arrays.asList("z"), toList(exact.getJSONArray("impossibleStates")));
+
+		JSONObject sample = ok("evaluate", asked + "'sampleSize': 20000, 'seed': 3}");
+		assertMatrix(matrix, sample, 0.01);
+		assertEquals(right, sample.getDouble("pcc"), 4 * sample.getDouble("standardError")); // a number, where it was null
+		assertEquals(0.5, sample.getJSONArray("evidence").getJSONObject(0).getDouble("marginalPcc"), 1e-6);
+		assertEquals(Arrays.asList("z"), toList(sample.getJSONArray("impossibleStates")));
+		assertEquals(0, sample.getJSONArray("unsampledStates").length());
+	}
+
+	/** Only one state is possible: it's always recognised, with or without evidence. */
+	@Test
+	public void oneStateThatCanHappen() {
+		ok("new_network", "{'name': 'n'}");
+		node("A", "['x', 'y', 'z']", "[[0, 1, 0]]");
+		node("B", "['b1', 'b2']", "[[0.8, 0.2], [0.3, 0.7], [0.6, 0.4]]", "A");
+		for (String method : new String[] { "'method': 'exact'", "'sampleSize': 1000, 'seed': 3" }) {
+			JSONObject data = ok("evaluate", "{'target': 'A', 'evidence': ['B'], " + method + "}");
+			assertEquals(method, 1, data.getDouble("pcc"), 1e-6);
+			assertMatrix(new double[][] { { 0, 0, 0 }, { 0, 1, 0 }, { 0, 0, 0 } }, data, 1e-6);
+			assertEquals(method, 0, data.getJSONArray("evidence").getJSONObject(0).getDouble("marginalImprovement"), 1e-6);
+			assertEquals(method, Arrays.asList("x", "z"), toList(data.getJSONArray("impossibleStates")));
+		}
+	}
+
+	/** A condition rules z out; without it, z can happen and counts. */
+	@Test
+	public void aConditionMakesAStateImpossible() {
+		ok("new_network", "{'name': 'n'}");
+		node("C", "['c1', 'c2']", "[[0.5, 0.5]]");
+		node("A", "['x', 'y', 'z']", "[[0.5, 0.5, 0], [0.2, 0.2, 0.6]]", "C");
+		node("B", "['b1', 'b2']", "[[0.8, 0.2], [0.3, 0.7], [0.6, 0.4]]", "A");
+		String asked = "{'target': 'A', 'evidence': ['B'], 'sampleSize': 20000, 'seed': 3";
+		JSONObject data = ok("evaluate", asked + ", 'conditions': {'C': 'c1'}}");
+		assertEquals(Arrays.asList("z"), toList(data.getJSONArray("impossibleStates")));
+		assertEquals(0, data.getJSONArray("unsampledStates").length());
+		assertEquals(0.8 * 0.4 / 0.55 + 0.2 * 0.1 / 0.45, data.getDouble("pcc"), 4 * data.getDouble("standardError"));
+
+		data = ok("evaluate", asked + "}");
+		assertEquals(0, data.getJSONArray("impossibleStates").length());
+		assertTrue(data.getJSONArray("confusionMatrix").getJSONArray(2).getDouble(2) > 0);
+	}
+
+	/** A state that can happen, but that the sample didn't meet, still counts as 0 and is named apart. */
+	@Test
+	public void aStateTheSampleMissedIsNotImpossible() {
+		ok("new_network", "{'name': 'n'}");
+		node("A", "['x', 'y', 'rare', 'never']", "[[0.5, 0.499999, 0.000001, 0]]");
+		node("B", "['b1', 'b2']", "[[0.8, 0.2], [0.3, 0.7], [0.6, 0.4], [0.5, 0.5]]", "A");
+		JSONObject data = ok("evaluate", "{'target': 'A', 'evidence': ['B'], 'sampleSize': 200, 'seed': 3}");
+		assertEquals(Arrays.asList("rare"), toList(data.getJSONArray("unsampledStates")));
+		assertEquals(Arrays.asList("never"), toList(data.getJSONArray("impossibleStates")));
+		assertTrue(data.isNull("standardError"));
+		JSONArray matrix = data.getJSONArray("confusionMatrix");
+		assertEquals((matrix.getJSONArray(0).getDouble(0) + matrix.getJSONArray(1).getDouble(1)) / 3, data.getDouble("pcc"), 1e-6);
+	}
+
+	/** Where every state can happen, the numbers are those of the version before #3803, to the last digit. */
+	@Test
+	public void sameNumbersWhereEveryStateCanHappen() throws Exception {
+		ExactEvaluation exact = new ExactEvaluation();
+		quietly(exact, (ProbabilisticNetwork) new NetIO().load(ASIA), "B", "X", "D", "S");
+		assertEquals(0.74617887f, exact.getEvidenceSetPCC(), 0);
+		EvidenceEvaluation best = exact.getBestMarginalImprovement().get(0);
+		assertEquals(0.5454545f, best.getMarginalPCC(), 0);
+		assertEquals(0.7302178f, best.getIndividualPCC(), 0);
+		FastLWApproximateEvaluation sample = new FastLWApproximateEvaluation(20000, 61L);
+		quietly(sample, (ProbabilisticNetwork) new NetIO().load(ASIA), "B", "X", "D", "S");
+		assertEquals(0.74297345f, sample.getEvidenceSetPCC(), 0);
+		assertEquals(0.0018027689f, sample.getError(), 0);
+		assertTrue(exact.getImpossibleTargetStates().isEmpty() && sample.getImpossibleTargetStates().isEmpty());
+	}
+
 	private static void assertSameAsDesktop(IEvaluation desktop, JSONObject data, java.util.Map<String, Float> costs) throws Exception {
 		float[][] cm = desktop.getEvidenceSetCM();
 		JSONArray matrix = data.getJSONArray("confusionMatrix");

@@ -50,7 +50,19 @@ public class LoadWarningResources_pt extends ListResourceBundle {
 		{"net.potential.empty", "O potencial do nó {0} está vazio: sua tabela ficou vazia, preencha-a antes de"
 				+ " compilar a rede."},
 
+		// números, em .net e XMLBIF
+		{"numeric.leftOut", "Não foi possível ler a distribuição do nó {0}: {1} O nó foi aberto com os estados"
+				+ " e a tabela que estão no arquivo. Salvar o arquivo não grava a distribuição."},
+		{"numeric.calculatedAgain", "A tabela do nó {0} não era a que a distribuição dele dá, por isso foi"
+				+ " calculada de novo."},
+		{"numeric.notCalculated", "Não foi possível calcular as tabelas a partir das distribuições. A rede foi aberta"
+				+ " com as tabelas que estão no arquivo. O motivo: {0}"},
+
 		// XMLBIF
+		{"numeric.notRead", "Não foi possível ler as distribuições do arquivo. A rede foi aberta com os estados e"
+				+ " as tabelas que estão no arquivo. Salvar o arquivo não grava as distribuições."},
+		{"numeric.noNode", "O arquivo tem uma distribuição para o nó {0}, mas nenhum nó com esse nome, por isso a"
+				+ " distribuição não foi aberta. Salvar o arquivo não a grava."},
 		{"xmlbif.version.fallback", "O arquivo declara a versão {0} do XMLBIF, mas foi lido como XMLBIF {1}"
 				+ " (a versão cujo formato ele tem): verifique a rede. Salvar o arquivo grava XMLBIF 0.6."},
 	};

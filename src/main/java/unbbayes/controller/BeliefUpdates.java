@@ -20,6 +20,7 @@ import unbbayes.prs.bn.ImpossibleEvidenceException;
 import unbbayes.prs.bn.JunctionTreeAlgorithm;
 import unbbayes.prs.bn.SingleEntityNetwork;
 import unbbayes.prs.bn.TreeVariable;
+import unbbayes.prs.bn.numeric.DistributionRefusedException;
 import unbbayes.util.Debug;
 import unbbayes.util.extension.bn.inference.IInferenceAlgorithm;
 
@@ -87,6 +88,8 @@ public class BeliefUpdates {
 	private Map<TreeVariable, Observation> wanted = new LinkedHashMap<TreeVariable, Observation>();
 	private Map<TreeVariable, Observation> counted = new LinkedHashMap<TreeVariable, Observation>();
 	private Map<TreeVariable, float[]> beliefs = new HashMap<TreeVariable, float[]>();
+	/** The beliefs right after compiling. */
+	private Map<TreeVariable, float[]> beforeEvidence = new HashMap<TreeVariable, float[]>();
 	private boolean slow = true;
 	private Boolean chosen;
 	private FutureTask<Result> running;
@@ -112,14 +115,25 @@ public class BeliefUpdates {
 	 * @param milliseconds how long compiling took
 	 */
 	public void compiled(long milliseconds) {
+		compiled(milliseconds, Collections.<TreeVariable, Observation>emptyMap());
+	}
+
+	/**
+	 * Starts again with observations that the user made before. They count like new ones: at once, or with
+	 * {@link #update()}. One that has no answer any more is refused.
+	 * @param milliseconds how long compiling took
+	 * @param observations what is still observed, in that order
+	 */
+	public void compiled(long milliseconds, Map<TreeVariable, Observation> observations) {
 		if (isRunning()) {
 			throw new IllegalStateException("An update still runs");
 		}
-		wanted = new LinkedHashMap<TreeVariable, Observation>();
+		wanted = new LinkedHashMap<TreeVariable, Observation>(observations);
 		counted = new LinkedHashMap<TreeVariable, Observation>();
 		beliefs = readBeliefs();
+		beforeEvidence = beliefs; // an update makes new arrays, so nobody writes to these
 		slow = milliseconds > AT_ONCE_UP_TO;
-		window.beliefsChanged();
+		changed();
 	}
 
 	/** @return whether an observation changes the beliefs at once: as the user chose, else as fits the network */
@@ -164,6 +178,25 @@ public class BeliefUpdates {
 	public float[] getBeliefs(TreeVariable node) {
 		float[] all = beliefs.get(node);
 		return all == null ? null : all.clone();
+	}
+
+	/** @return the belief in each state without any observation, a copy from when the network was compiled; null for a node that has none */
+	public float[] getBeliefsBeforeEvidence(TreeVariable node) {
+		float[] all = beforeEvidence.get(node);
+		return all == null ? null : all.clone();
+	}
+
+	/**
+	 * Puts these observations in the place of all others, for undo and redo.
+	 * @return false if nothing happened, because an update runs or exactly these are observed
+	 */
+	public boolean observeOnly(Map<TreeVariable, Observation> observations) {
+		if (isRunning() || observations.equals(wanted)) {
+			return false;
+		}
+		wanted = new LinkedHashMap<TreeVariable, Observation>(observations);
+		changed();
+		return true;
 	}
 
 	/**
@@ -314,6 +347,7 @@ public class BeliefUpdates {
 			Map<TreeVariable, Observation> after) {
 		Result result = new Result();
 		try {
+			DistributionRefusedException.check(network, algorithm);
 			ImpossibleEvidenceException why = propagate(algorithm, after);
 			result.counted = why == null ? after : addOneByOne(algorithm, before, after, result.refusals);
 			if (why != null) { // the last try may have been one that was left out
@@ -333,7 +367,7 @@ public class BeliefUpdates {
 	/** @return the observations that have an answer together */
 	private Map<TreeVariable, Observation> addOneByOne(IInferenceAlgorithm algorithm, Map<TreeVariable, Observation> before,
 			Map<TreeVariable, Observation> after, List<Refusal> refusals) {
-		Map<TreeVariable, Observation> kept = new LinkedHashMap<TreeVariable, Observation>(before);
+		final Map<TreeVariable, Observation> kept = new LinkedHashMap<TreeVariable, Observation>(before);
 		kept.entrySet().removeIf(each -> !each.getValue().equals(after.get(each.getKey()))); // taken back or replaced
 		for (Map.Entry<TreeVariable, Observation> each : after.entrySet()) {
 			TreeVariable node = each.getKey();
@@ -341,7 +375,10 @@ public class BeliefUpdates {
 				add(algorithm, node, before.get(node), kept, refusals); // it no longer replaces the old one
 			}
 		}
-		return kept;
+		Map<TreeVariable, Observation> ordered = new LinkedHashMap<TreeVariable, Observation>(before);
+		ordered.entrySet().removeIf(each -> !each.getValue().equals(kept.get(each.getKey())));
+		kept.forEach(ordered::putIfAbsent); // the old ones in their old order, so a refused change is no change
+		return ordered;
 	}
 
 	/** Adds an observation to those kept if there is an answer for all together, else to those refused. */

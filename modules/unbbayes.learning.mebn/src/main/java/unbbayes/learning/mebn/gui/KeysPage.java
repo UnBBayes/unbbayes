@@ -55,7 +55,7 @@ final class KeysPage extends JPanel {
 	private final JScrollPane scroll = new JScrollPane(sheet);
 	/** The ticked columns, in the order of the table. */
 	private final List<String> key = new ArrayList<String>();
-	private final List<JSONObject> links;
+	private final List<JSONObject> links = new ArrayList<JSONObject>();
 	/** Whether the program proposed the key, and the user has not ticked anything yet. */
 	private boolean proposed;
 	private boolean changed;
@@ -69,6 +69,8 @@ final class KeysPage extends JPanel {
 	private boolean failed;
 	/** Whether the program still counts how many rows match the links that it proposed. */
 	private boolean matching;
+	/** The button that made the program read the tables again, while it does; else null. */
+	private String rereading;
 	private final Timer soon = new Timer(250, new ActionListener() {
 		public void actionPerformed(ActionEvent e) {
 			ask();
@@ -81,12 +83,7 @@ final class KeysPage extends JPanel {
 		this.tables = tables;
 		this.table = table;
 		this.actions = actions;
-		TablesCheck.Reading now = tables.getReading();
-		JSONObject t = now.table(table), tried = t.optJSONObject("tried");
-		key.addAll(TablesCheck.strings(!t.isNull("key") ? t.getJSONArray("key") : tried != null ? tried.getJSONArray("key") : null));
-		proposed = TablesCheck.PROPOSED.equals(t.optString("key_by"));
-		links = new ArrayList<JSONObject>(now.linksOf(table));
-		found = key.isEmpty() ? null : now;
+		load();
 		soon.setRepeats(false);
 		setOpaque(false);
 		setName("keysPage");
@@ -95,6 +92,78 @@ final class KeysPage extends JPanel {
 		add(scroll);
 		matchProposed();
 		build();
+	}
+
+	/** Shows the key and the links that the tables have now. */
+	private void load() {
+		TablesCheck.Reading now = tables.getReading();
+		JSONObject t = now.table(table), tried = t.optJSONObject("tried");
+		key.clear();
+		key.addAll(TablesCheck.strings(!t.isNull("key") ? t.getJSONArray("key") : tried != null ? tried.getJSONArray("key") : null));
+		proposed = TablesCheck.PROPOSED.equals(t.optString("key_by"));
+		links.clear();
+		links.addAll(now.linksOf(table));
+		found = key.isEmpty() ? null : now;
+	}
+
+	/** Reads the files again, for example because the user added a copy of a column. What was changed on the page stays. */
+	private void readAgain(String button) {
+		soon.stop();
+		rereading = button;
+		tables.read();
+		build();
+	}
+
+	/**
+	 * The program reads the tables, or has read them.
+	 *
+	 * @return whether the page can still be shown; without its table, or with a file that can't be read, the page Data says what is wrong
+	 */
+	boolean refresh() {
+		if (rereading == null) {
+			return true;
+		}
+		if (tables.isBusy()) {
+			actions.changed();
+			return true;
+		}
+		String button = rereading;
+		rereading = null;
+		TablesCheck.Reading now = tables.getReading();
+		if (now == null || now.table(table) == null || !now.list("files_not_read").isEmpty()) {
+			return false;
+		}
+		if (changed || target != null) {
+			dropWhatIsGone();
+			recount();
+		} else {
+			load();
+			matchProposed();
+			build();
+			actions.changed();
+		}
+		Component again = Ui.named(sheet, button);
+		if (again != null) {
+			again.requestFocusInWindow();
+		}
+		return true;
+	}
+
+	/** Takes out of the key and the links what the files don't have any more. */
+	private void dropWhatIsGone() {
+		List<String> columns = columns(), to = targets();
+		key.retainAll(columns);
+		for (JSONObject k : new ArrayList<JSONObject>(links)) {
+			if (!columns.containsAll(TablesCheck.strings(k.getJSONArray("columns"))) || !to.contains(k.getString("references"))
+					|| keyOf(k.getString("references")).size() != k.getJSONArray("columns").length()) {
+				links.remove(k);
+			}
+		}
+		if (target != null && !to.contains(target)) {
+			target = null;
+		} else if (target != null && (parts.size() != keyOf(target).size() || !columns.containsAll(parts))) {
+			parts = guesses(target);
+		}
 	}
 
 	/** The theme changed: the page is built again in its colours. */
@@ -114,7 +183,7 @@ final class KeysPage extends JPanel {
 
 	/** @return whether the ticked columns are a key that can be used */
 	boolean canUse() {
-		return fits() && target == null;
+		return rereading == null && fits() && target == null;
 	}
 
 	private boolean fits() {
@@ -170,6 +239,9 @@ final class KeysPage extends JPanel {
 
 	/** @return what the status line says */
 	String status() {
+		if (rereading != null) {
+			return say.reading(tables);
+		}
 		int others = others();
 		String more = others > 0 ? " " + say.format("keysLeft", say.number(others), others) : "";
 		if (key.isEmpty()) {
@@ -306,6 +378,9 @@ final class KeysPage extends JPanel {
 		body.add(left);
 		body.add(side, BorderLayout.EAST);
 		sheet.add(body);
+		if (rereading != null) {
+			DataPage.enable(sheet, false);
+		}
 		sheet.revalidate();
 		sheet.repaint();
 		scroll.getVerticalScrollBar().setValue(at);
@@ -466,6 +541,10 @@ final class KeysPage extends JPanel {
 				});
 				remove.getAccessibleContext().setAccessibleName(say.format("removeLink", columns, to));
 				rows.add(new Object[] { columns, DataWords.isProposed(k) ? say.format("linkIsProposed", to) : to, match(found(k)), remove });
+				List<String> mine = TablesCheck.strings(k.getJSONArray("columns"));
+				if (mine.size() > 1) {
+					rows.add(new Object[] { Ui.note(notLearned(mine, to, "notLearned" + i)) });
+				}
 			}
 			all.add(Ui.grid(new int[] { 170, 170, 130, 100 }, 31, new String[] { say.get("linkColumn"), say.get("linkTo"), say.get("linkRows"), "" }, rows));
 		}
@@ -482,6 +561,19 @@ final class KeysPage extends JPanel {
 			all.add(Ui.row(0, add));
 		}
 		return Ui.card(false, all.toArray(new JComponent[0]));
+	}
+
+	/** The note about a link of several columns: they aren't learned, and what to do if one of them matters (#3313). */
+	private JComponent[] notLearned(List<String> columns, String to, final String name) {
+		JLabel note = Ui.wrapped(say.format("linkNotLearned", say.listed(columns), to, table), 380, Ui.CAPTION, Ui.palette().text());
+		note.setName(name);
+		JButton again = act(Ui.link(say.get("readAgain")), name + "Read", new Runnable() {
+			public void run() {
+				readAgain(name + "Read");
+			}
+		});
+		again.setBorder(BorderFactory.createEmptyBorder(2, 0, 2, 0)); // in line with the text above it
+		return new JComponent[] { note, Ui.gap(4), again };
 	}
 
 	/** @return a link of the page as the program found it, or null */
@@ -504,15 +596,23 @@ final class KeysPage extends JPanel {
 	/** Starts a link to a table. A column with the name of a part of its key is the first guess; the program counts whether it fits. */
 	private void aim(String to) {
 		target = to;
-		parts = new ArrayList<String>();
-		List<String> there = TablesCheck.strings(tables.getReading().table(to).getJSONArray("key"));
+		parts = guesses(to);
+		recount();
+	}
+
+	private List<String> keyOf(String other) {
+		return TablesCheck.strings(tables.getReading().table(other).getJSONArray("key"));
+	}
+
+	private List<String> guesses(String to) {
+		List<String> all = new ArrayList<String>(), there = keyOf(to);
 		for (String part : there) {
 			// a key of one column is named after its table where it is used: Object, not id
 			String guess = there.size() == 1 ? named(to) : null;
 			guess = guess == null ? named(part) : guess;
-			parts.add(guess == null ? columns().get(0) : guess);
+			all.add(guess == null ? columns().get(0) : guess);
 		}
-		recount();
+		return all;
 	}
 
 	private String named(String name) {
@@ -566,7 +666,7 @@ final class KeysPage extends JPanel {
 		String trouble = newLinkTrouble();
 		JSONObject counted = trouble == null ? found(newLink()) : null;
 		List<JSONObject> each = counted == null ? new ArrayList<JSONObject>() : TablesCheck.objects(counted.optJSONArray("parts"));
-		List<String> there = TablesCheck.strings(tables.getReading().table(target).getJSONArray("key"));
+		List<String> there = keyOf(target);
 		List<Object[]> rows = new ArrayList<Object[]>();
 		for (int i = 0; i < there.size(); i++) {
 			final int part = i;
@@ -598,9 +698,7 @@ final class KeysPage extends JPanel {
 		all.add(result);
 		if (parts.size() > 1 && trouble == null && !none) {
 			all.add(Ui.gap(6));
-			JLabel note = Ui.wrapped(say.format("linkNotLearned", say.listed(parts), target, table), 380, Ui.CAPTION, p.mutedText());
-			note.setName("newLinkNote");
-			all.add(note);
+			all.addAll(Arrays.asList(notLearned(parts, target, "newLinkNote")));
 		}
 		all.add(Ui.gap(8));
 		JButton add = act(Ui.button(say.get("addThisLink")), "addThisLink", new Runnable() {

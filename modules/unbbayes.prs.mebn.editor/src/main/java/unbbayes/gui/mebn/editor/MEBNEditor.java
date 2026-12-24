@@ -233,6 +233,8 @@ public class MEBNEditor extends JPanel {
 	private final JPanel toolPlace = new JPanel(new BorderLayout());
 	private final transient Runnable openClassic;
 	private final transient Supplier<EditorPlugins> loadPlugins;
+	/** The plug-ins' tabs that were of use for the model when they were last made. */
+	private transient List<EditorPlugins.Added<EditorPanel>> shownTabs;
 	private final transient UnBBayesPluginContextHolder installed;
 	/** Held here because the holder of the plug-ins has only a weak reference to it, so that a closed editor can be freed. */
 	private final transient UnBBayesPluginContextHolder.OnReloadActionListener reloaded = e -> onInterfaceThread(this::showPlugins);
@@ -641,7 +643,16 @@ public class MEBNEditor extends JPanel {
 
 		@Override
 		public void savePicture() {
-			classic.savePicture(map.picture());
+			MEBNEditor.this.savePicture();
+		}
+	}
+
+	/** Saves the whole map, or all the nodes of the open MFrag. */
+	private void savePicture() {
+		if (isMap()) {
+			beliefs.getFiles().savePicture(map.picture(), getModel().getName());
+		} else {
+			beliefs.getFiles().savePicture(AnswerFiles.pictureOf(canvas, UIScale.scale(24)), controller.getCurrentMFrag().getName());
 		}
 	}
 
@@ -663,13 +674,8 @@ public class MEBNEditor extends JPanel {
 				log.setToolTipText(words.get("noLog"));
 			}
 		} else {
-			item(menu, "savePicture", () -> {
-				if (isMap()) {
-					classic.savePicture(map.picture());
-				} else {
-					classic.savePicture(canvas);
-				}
-			}).setEnabled(controller.getCurrentMFrag() != null && (!isMap() || map.hasPicture()));
+			item(menu, "savePicture", this::savePicture)
+					.setEnabled(controller.getCurrentMFrag() != null && (isMap() ? map.hasPicture() : canvas.getContentBounds() != null));
 		}
 		JMenuItem options = item(menu, "options", this::showOptions);
 		if (isPaused()) {
@@ -694,6 +700,7 @@ public class MEBNEditor extends JPanel {
 		try {
 			classic.options(words, plugins).setVisible(true);
 			readModel(); // another knowledge base may have been chosen
+			context.tell(EditorContextListener::modelChanged); // a plug-in's settings may change what its tabs show
 			controller.getModelController().setPolymorphismEnabled(classic.allowsAliases());
 			if (parts != null) {
 				parts.refresh(); // aliases may be allowed now, or no longer
@@ -2075,6 +2082,7 @@ public class MEBNEditor extends JPanel {
 		while (sideBar.getTabCount() > OWN_TABS) {
 			sideBar.removeTab(sideBar.getTabCount() - 1);
 		}
+		shownTabs = tabsForThisModel();
 		for (EditorPlugins.Added<EditorPanel> tab : forThisModel(plugins.sideBarTabs)) {
 			addPluginTab(sideBar, tab);
 		}
@@ -2111,6 +2119,22 @@ public class MEBNEditor extends JPanel {
 		}
 		revalidate();
 		repaint();
+	}
+
+	/**
+	 * A model may become of another kind when it is saved: PR-OWL 2's format puts a new model in an ontology. The plug-ins' tabs are
+	 * then other ones too, and only then are they made again.
+	 */
+	void modelSaved() {
+		if (!tabsForThisModel().equals(shownTabs)) {
+			showPlugins();
+		}
+	}
+
+	private List<EditorPlugins.Added<EditorPanel>> tabsForThisModel() {
+		List<EditorPlugins.Added<EditorPanel>> all = forThisModel(plugins.sideBarTabs);
+		all.addAll(forThisModel(plugins.tabs));
+		return all;
 	}
 
 	/** @return the tabs that are of use for the model, in the same order; one that can't say isn't among them */

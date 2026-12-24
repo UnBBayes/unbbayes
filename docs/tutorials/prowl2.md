@@ -224,9 +224,9 @@ whether its committee is suspicious.
 ### Connect
 
 Click the gear button of the tool bar, **Open MEBN Options**. In the **Knowledge Base** tab, select
-**Triplestore Reasoner**. Under
-Connection Configuration, enter the **Database URL** `http://localhost:7200/` and the **Repository Name**
-`procurement`, and click **Connect**. A message says "Connection sucessfull." and the status turns to a green ON.
+**Triplestore Reasoner**. Under it, enter the **Database URL** `http://localhost:7200/` and the **Repository name**
+`procurement`, and click **Connect**. A message says that you are connected, and so does the status beside the
+button.
 Click **Confirm**.
 
 ![MEBN Options, Knowledge Base tab: Triplestore Reasoner selected; below it, Connection Configuration with Database URL http://localhost:7200/, Repository Name procurement, a Connect button and a green ON status](../assets/tutorials/prowl2-rl/light/03-knowledge-base.png#only-light)

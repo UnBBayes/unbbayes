@@ -1,5 +1,6 @@
 package unbbayes.gui.mebn.editor;
 
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
@@ -14,10 +15,13 @@ import java.awt.Dimension;
 import java.awt.GraphicsEnvironment;
 import java.awt.Point;
 import java.awt.Rectangle;
+import java.awt.event.KeyEvent;
 import java.awt.event.MouseEvent;
 import java.awt.image.BufferedImage;
 import java.io.File;
 import java.lang.reflect.Proxy;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -29,7 +33,10 @@ import java.util.concurrent.Callable;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 import java.util.prefs.Preferences;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
+import com.formdev.flatlaf.util.UIScale;
 import javax.imageio.ImageIO;
 import javax.swing.AbstractButton;
 import javax.swing.JButton;
@@ -39,6 +46,7 @@ import javax.swing.JDialog;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JTextArea;
+import javax.swing.KeyStroke;
 import javax.swing.SwingUtilities;
 
 import org.junit.After;
@@ -51,6 +59,8 @@ import org.junit.rules.TemporaryFolder;
 import unbbayes.controller.mebn.ModelController;
 import unbbayes.draw.CanvasPalette;
 import unbbayes.draw.NodeStyle;
+import unbbayes.draw.UCanvas;
+import unbbayes.draw.UShape;
 import unbbayes.gui.BeliefCanvas;
 import unbbayes.gui.GraphPane;
 import unbbayes.gui.NetworkWindow;
@@ -62,10 +72,14 @@ import unbbayes.prs.id.UtilityNode;
 import unbbayes.prs.mebn.RandomVariableFinding;
 import unbbayes.prs.mebn.ResidentNode;
 import unbbayes.prs.mebn.entity.Entity;
+import unbbayes.prs.mebn.entity.ObjectEntityInstance;
+import unbbayes.prs.mebn.entity.SoftEvidenceEntity;
 import unbbayes.prs.mebn.kb.powerloom.PowerLoomKB;
 import unbbayes.prs.mebn.ssbn.ISSBNGenerator;
+import unbbayes.prs.mebn.ssbn.NewProbabilities;
 import unbbayes.prs.mebn.ssbn.SSBN;
 import unbbayes.prs.mebn.ssbn.SSBNWarning;
+import unbbayes.util.PercentText;
 
 /** The <i>Beliefs</i> view of the editor (#2881), with the StarTrek example. */
 public class BeliefsViewTest {
@@ -91,18 +105,22 @@ public class BeliefsViewTest {
 	}
 
 	private void openWindow() throws Exception {
+		openWindow(new File(FOLDER, "StarTrek.ubf"), new File(FOLDER, "KnowledgeBase_Situation1.plm"));
+	}
+
+	private void openWindow(File model, File facts) throws Exception {
 		on(() -> {
 			if (window != null) {
 				window.dispose();
 			}
-			window = new MEBNEditorWindow(new UbfIO().loadMebn(new File(FOLDER, "StarTrek.ubf")));
+			window = new MEBNEditorWindow(new UbfIO().loadMebn(model));
 			editor = window.getEditor();
 			editor.setSize(1280, 760);
 			layOut(editor);
 			editor.setWarn(text -> fail(text));
 			editor.setOpenAnswer(windows::add);
 			beliefs().getFiles().setOpen(dialogs::add);
-			editor.getKnowledgeBase().setChoose((chooser, toLoad) -> new File(FOLDER, "KnowledgeBase_Situation1.plm"));
+			editor.getKnowledgeBase().setChoose((chooser, toLoad) -> facts);
 			editor.getKnowledgeBase().load();
 			return null;
 		});
@@ -619,6 +637,195 @@ public class BeliefsViewTest {
 		});
 	}
 
+	/** Opens a model where two reports are about Obj1, and gives each report of the names new probabilities of 20%, 30% and 50%. */
+	private void askAboutReports(String... reports) throws Exception {
+		openWithNumbers("ImageTypeReport", reports);
+		ask("ObjectType", "Obj1");
+	}
+
+	/** The same, about the entities of any node with the states NonVehicle, Tracked and Wheeled. */
+	private void openWithNumbers(String about, String... entities) throws Exception {
+		File vehicles = new File("examples/mebn/VehicleIdentification"), facts = folder.newFile();
+		String text = new String(Files.readAllBytes(new File(vehicles, "VehicleIdentification.plm").toPath()), StandardCharsets.UTF_8);
+		Files.write(facts.toPath(), text.replace("(REPORTEDOBJECT RPT2) OBJ2", "(REPORTEDOBJECT RPT2) OBJ1")
+				.replace("(REPORTEDREGION RPT2) RGN2", "(REPORTEDREGION RPT2) RGN1").getBytes(StandardCharsets.UTF_8));
+		openWindow(new File(vehicles, "VehicleIdentification.ubf"), facts);
+		on(() -> {
+			ResidentNode node = editor.getModel().getDomainResidentNode(about);
+			for (String entity : entities) {
+				ObjectEntityInstance argument = editor.getModel().getObjectEntityContainer().getEntityInstanceByName(entity);
+				node.addRandomVariableFinding(new RandomVariableFinding(node, new ObjectEntityInstance[] {argument},
+						new SoftEvidenceEntity("uncertain", Arrays.asList(0.2f, 0.3f, 0.5f), false), editor.getModel()));
+			}
+			return null;
+		});
+	}
+
+	/** Two nodes with new probabilities move each other, so the user reads where each of them ended (#3482). */
+	@Test
+	public void nodesThatMissTheirNumbersHaveALineAListAndASentence() throws Exception {
+		askAboutReports("Rpt1", "Rpt2");
+		on(() -> {
+			List<NewProbabilities> missed = answer().getMissed();
+			assertEquals(2, missed.size());
+			NewProbabilities first = missed.get(0);
+			String name = answer().nameOf((Node) first.getNode()), state = first.getStateName(first.getFarthestState());
+			String line = text("beliefsMissed");
+			assertTrue(line, line.matches("2 nodes didn't end on your numbers\\. The largest difference: " + Pattern.quote(name) + ", where you gave " + state
+					+ " (20|30|50)%, and it is \\d+\\.\\d%\\."));
+			assertEquals("for a screen reader", line, part("beliefsMissed").getAccessibleContext().getAccessibleName());
+			assertNull("the asked node got no numbers", text("beliefsMissedHere"));
+
+			press("showMissed");
+			JDialog list = dialogs.get(0);
+			assertEquals("Nodes that didn't end on your numbers", list.getTitle());
+			assertEquals(2, all(list, "missedNode").size());
+			assertEquals(name, ((AbstractButton) all(list, "missedNode").get(0)).getText());
+			List<JLabel> cells = new ArrayList<>();
+			for (Component cell : ((Container) all(list, "missedList").get(0)).getComponents()) {
+				if (cell instanceof JLabel) {
+					cells.add((JLabel) cell);
+				}
+			}
+			assertEquals("State, You gave, In the answer", cells.subList(0, 3).stream().map(JLabel::getText).collect(Collectors.joining(", ")));
+			int states = answer().statesOf((Node) first.getNode()).size();
+			assertEquals("a heading and all the states of both", 2 * 3 * (1 + states), cells.size());
+			for (int i = 0; i < states; i++) {
+				int at = answer().statesOf((Node) first.getNode()).get(i);
+				JLabel cell = cells.get(3 + 3 * i);
+				assertEquals(first.getStateName(at), cell.getText());
+				assertEquals(cell.getText(), first.isMissed(at), cell.getFont().isBold());
+			}
+
+			((AbstractButton) all(list, "missedNode").get(0)).doClick(0);
+			assertEquals("a click selects the node", line.substring(line.indexOf(name) + name.length()).replace(", where", ":"),
+					text("beliefsMissedHere").substring((name + " didn't end on your numbers").length()));
+			return null;
+		});
+	}
+
+	/** Every node on its numbers: nothing to say. */
+	@Test
+	public void theLineAboutMissedNumbersFollowsWhatTheUserTries() throws Exception {
+		askAboutReports("Rpt1");
+		on(() -> {
+			assertNull("one node is on its numbers", text("beliefsMissed"));
+			click("ObjectType(Obj1)", "Tracked");
+			assertNull("also with an observation that the user tries", text("beliefsMissed"));
+			return null;
+		});
+		askAboutReports("Rpt1", "Rpt2");
+		on(() -> {
+			String before = text("beliefsMissed");
+			assertNotNull(before);
+			click("ObjectType(Obj1)", "Tracked");
+			assertFalse("the numbers moved", before.equals(text("beliefsMissed")));
+			click("ObjectType(Obj1)", "Tracked");
+			assertEquals("taken back", before, text("beliefsMissed"));
+			for (Node node : answer().getNodes()) { // everything that the reports share
+				if (!answer().isKnown(node) && answer().observedState(node) == null) {
+					beliefs().observe(node, answer().mostLikely(node));
+				}
+			}
+			assertNull("each is on its numbers", text("beliefsMissed"));
+			return null;
+		});
+	}
+
+	private JDialog openMissedList() {
+		press("showMissed");
+		return dialogs.get(dialogs.size() - 1);
+	}
+
+	private static String numbers(JDialog list) {
+		return Arrays.stream(((Container) all(list, "missedList").get(0)).getComponents())
+				.map(cell -> cell instanceof JLabel ? ((JLabel) cell).getText() : ((AbstractButton) cell).getText()).collect(Collectors.joining(" "));
+	}
+
+	@Test
+	public void theListOfMissedNumbersFollowsTheAnswerAndClosesWithIt() throws Exception {
+		askAboutReports("Rpt1", "Rpt2");
+		on(() -> {
+			JDialog list = openMissedList();
+			String before = numbers(list);
+			click("ObjectType(Obj1)", "Tracked");
+			String now = numbers(list);
+			assertFalse("it follows what the user tries", before.equals(now));
+			for (NewProbabilities numbers : answer().getMissed()) {
+				int state = numbers.getFarthestState();
+				assertTrue(now, now.contains(new PercentText(1, Locale.ENGLISH).format(numbers.getInAnswer(state))));
+			}
+			click("ObjectType(Obj1)", "Tracked");
+			assertEquals(before, numbers(list));
+
+			press("showMissed");
+			assertEquals("the open one comes to the front", 1, dialogs.size());
+
+			for (Node node : answer().getNodes()) {
+				if (!answer().isKnown(node) && answer().observedState(node) == null) {
+					beliefs().observe(node, answer().mostLikely(node));
+				}
+			}
+			assertNull(text("beliefsMissed"));
+			assertFalse("every node is on its numbers", list.isDisplayable());
+			return null;
+		});
+	}
+
+	@Test
+	public void theListOfMissedNumbersClosesWithAnotherAnswerAndWithNone() throws Exception {
+		askAboutReports("Rpt1", "Rpt2");
+		JDialog first = on(this::openMissedList);
+		ask("ObjectType", "Obj1");
+		on(() -> {
+			assertFalse("another answer", first.isDisplayable());
+			JDialog second = openMissedList();
+			assertTrue(second != first && second.isDisplayable());
+			beliefs().forget();
+			assertFalse("no answer", second.isDisplayable());
+			return null;
+		});
+	}
+
+	@Test
+	public void escClosesTheListOfMissedNumbers() throws Exception {
+		askAboutReports("Rpt1", "Rpt2");
+		on(() -> {
+			JDialog list = openMissedList();
+			list.getRootPane().getActionForKeyStroke(KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0)).actionPerformed(null);
+			assertFalse(list.isDisplayable());
+			assertTrue("Show opens a new one", openMissedList().isDisplayable());
+			return null;
+		});
+	}
+
+	/** Only a wheeled vehicle is very fast, so the numbers for the other types couldn't be kept. */
+	@Test
+	public void anObservationThatRulesOutAStateWithANumberIsNotAdded() throws Exception {
+		openWithNumbers("ObjectType", "Obj1");
+		ask("Speed", "Obj1", "T0");
+		on(() -> {
+			Node type = node("ObjectType(Obj1)"), speed = node("Speed(Obj1, T0)");
+			String first = beliefs().textOf(type);
+			int state = 0;
+			while (!speed.getStateAt(state).equals("VeryFast")) {
+				state++;
+			}
+			beliefs().observe(speed, state);
+			assertEquals("Speed(Obj1, T0) = VeryFast can't be true together with the evidence. It wasn't added.", text("beliefsRefused"));
+			assertEquals(first, beliefs().textOf(type));
+			return null;
+		});
+	}
+
+	@Test
+	public void aLongNameIsCutInTheMiddle() {
+		assertEquals("ImageTypeReport(Rpt1)", MissedNumbers.shorter("ImageTypeReport(Rpt1)"));
+		String cut = MissedNumbers.shorter("AnExtremelyLongNameOfAReportAboutTheTypeOfAnObject(Report_1, Region_1)");
+		assertEquals(48, cut.length());
+		assertTrue(cut, cut.startsWith("AnExtremelyLong") && cut.contains("\u2026") && cut.endsWith("(Report_1, Region_1)"));
+	}
+
 	/** An influence diagram can't be shown here. */
 	@Test
 	public void anAnswerWithDecisionsHasAWindowAndTheViewSaysWhere() throws Exception {
@@ -680,50 +887,141 @@ public class BeliefsViewTest {
 	@Test
 	public void eachViewSavesItsOwnPicture() throws Exception {
 		askAboutDanger();
-		File answer = new File(folder.getRoot(), "answer.png");
-		List<BufferedImage> classic = new ArrayList<>(); // what the classic window would ask a file for
+		File file = new File(folder.getRoot(), "picture.png");
 		on(() -> {
-			java.lang.reflect.Field field = MEBNEditor.class.getDeclaredField("classic");
-			field.setAccessible(true);
-			field.set(editor, new ClassicViews(commands(), () -> null) {
-
-				@Override
-				void savePicture(GraphPane canvas) {
-					paint(canvas.getGraphViewport(), (int) canvas.getBiggestPoint().getX(), (int) canvas.getBiggestPoint().getY());
-				}
-
-				@Override
-				void savePicture(JComponent picture) {
-					paint(picture, picture.getWidth(), picture.getHeight());
-				}
-
-				private void paint(Component what, int width, int height) {
-					BufferedImage image = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB);
-					what.paint(image.getGraphics());
-					classic.add(image);
-				}
-			});
-			beliefs().getFiles().setChoose(chooser -> answer);
-
-			saveAsPicture();
-			assertEquals(0, classic.size());
-			assertEquals(2 * beliefs().getCanvas().getContentBounds().width, ImageIO.read(answer).getWidth());
-			assertTrue(answer.delete());
-
-			editor.getHeader().views.setSelectedIndex(1);
-			layOut(editor);
-			saveAsPicture();
-			assertEquals(1, classic.size());
-			assertEquals(editor.getMap().picture().getSize(), new Dimension(classic.get(0).getWidth(), classic.get(0).getHeight()));
-
-			editor.getHeader().views.setSelectedIndex(0);
-			layOut(editor);
-			saveAsPicture();
-			assertEquals(2, classic.size());
-			assertFalse("the answer isn't saved again", answer.exists());
-			for (BufferedImage image : classic) {
+			beliefs().getFiles().setChoose(chooser -> file);
+			List<BufferedImage> pictures = new ArrayList<>();
+			for (int view : new int[] {2, 1, 0}) {
+				editor.getHeader().views.setSelectedIndex(view);
+				layOut(editor);
+				saveAsPicture();
+				pictures.add(ImageIO.read(file));
+				assertTrue(file.delete());
+			}
+			assertEquals(2 * beliefs().getCanvas().getContentBounds().width, pictures.get(0).getWidth());
+			assertEquals(2 * editor.getMap().picture().getWidth(), pictures.get(1).getWidth());
+			assertEquals(2 * editor.getMap().picture().getHeight(), pictures.get(1).getHeight());
+			assertEquals(2 * AnswerFiles.pictureOf(editor.getCanvas(), UIScale.scale(24)).getWidth(), pictures.get(2).getWidth());
+			for (BufferedImage image : pictures) {
 				assertTrue("something is drawn", Arrays.stream(image.getRGB(0, 0, image.getWidth(), image.getHeight(), null, 0, image.getWidth()))
 						.distinct().count() > 10);
+			}
+			return null;
+		});
+	}
+
+	/** Before, the picture ended where the smaller nodes of the classic window would (#3660). */
+	@Test
+	public void theModelsPictureHasEveryNodeWholeAtAnyZoomAndPlace() throws Exception {
+		File file = new File(folder.getRoot(), "model.png");
+		on(() -> {
+			beliefs().getFiles().setChoose(chooser -> file);
+			editor.getModelTree().getCommands().open(editor.getModel().getMFragByName("SensorReport_MFrag"));
+			layOut(editor);
+			GraphPane canvas = editor.getCanvas();
+			canvas.setZoom(1);
+			Rectangle all = canvas.getContentBounds();
+			int margin = UIScale.scale(24);
+			BufferedImage first = null;
+			for (double zoom : new double[] {1, 0.5, 2}) {
+				canvas.setZoom(zoom);
+				layOut(editor);
+				canvas.scrollRectToVisible(new Rectangle(canvas.getWidth() - 1, canvas.getHeight() - 1, 1, 1));
+				saveAsPicture();
+				BufferedImage picture = ImageIO.read(file);
+				assertTrue(file.delete());
+				assertEquals("the view stays as it was", zoom, canvas.getZoom(), 0);
+				assertEquals(2 * (all.width + 2 * margin), picture.getWidth());
+				assertEquals(2 * (all.height + 2 * margin), picture.getHeight());
+				if (first == null) {
+					first = picture;
+					int background = picture.getRGB(1, 1);
+					for (Component node : canvas.getComponents()) {
+						if (node instanceof UShape && node.isVisible() && node.getWidth() > 0) {
+							Point middle = new Point(node.getX() + node.getWidth() / 2 - all.x + margin, node.getY() + node.getHeight() / 2 - all.y + margin);
+							assertTrue(node.getName(), Arrays.stream(picture.getRGB(2 * middle.x - 20, 2 * middle.y - 6, 40, 12, null, 0, 40))
+									.anyMatch(color -> color != background));
+						}
+					}
+					for (int x = 0; x < picture.getWidth(); x++) { // nothing reaches the edge, and there are no dots
+						assertEquals(background, picture.getRGB(x, 0));
+						assertEquals(background, picture.getRGB(x, picture.getHeight() - 1));
+					}
+					for (int y = 0; y < picture.getHeight(); y++) {
+						assertEquals(background, picture.getRGB(0, y));
+						assertEquals(background, picture.getRGB(picture.getWidth() - 1, y));
+					}
+				} else {
+					assertArrayEquals("zoom " + zoom, pixels(first), pixels(picture));
+				}
+			}
+			return null;
+		});
+	}
+
+	/** The canvas of the beliefs puts its cards in the middle, so they have another place at each zoom. */
+	@Test
+	public void thePictureOfEachViewIsTheSameAtAnyZoom() throws Exception {
+		askAboutDanger();
+		File file = new File(folder.getRoot(), "zoom.png");
+		on(() -> {
+			beliefs().getFiles().setChoose(chooser -> file);
+			for (int view : new int[] {2, 1, 0}) {
+				editor.getHeader().views.setSelectedIndex(view);
+				layOut(editor);
+				UCanvas canvas = view == 2 ? beliefs().getCanvas() : view == 1 ? editor.getMap().getCanvas() : editor.getCanvas();
+				BufferedImage first = null;
+				for (double zoom : new double[] {1, 0.4, 2}) {
+					canvas.setZoom(zoom);
+					layOut(editor);
+					saveAsPicture();
+					BufferedImage picture = ImageIO.read(file);
+					assertTrue(file.delete());
+					if (first == null) {
+						first = picture;
+					}
+					assertArrayEquals("view " + view + ", zoom " + zoom, pixels(first), pixels(picture));
+				}
+			}
+			return null;
+		});
+	}
+
+	private static int[] pixels(BufferedImage image) {
+		return image.getRGB(0, 0, image.getWidth(), image.getHeight(), null, 0, image.getWidth());
+	}
+
+	/** Without room for a sharp picture it is saved at its own size, and without room for that a message says so, in all three views (#3660). */
+	@Test
+	public void aPictureThatIsTooLargeIsNotSavedAndAMessageSaysSo() throws Exception {
+		askAboutDanger();
+		File file = new File(folder.getRoot(), "large.png");
+		on(() -> {
+			List<String> warnings = new ArrayList<>();
+			editor.setWarn(warnings::add);
+			beliefs().getFiles().setChoose(chooser -> file);
+			for (int view : new int[] {2, 1, 0}) {
+				editor.getHeader().views.setSelectedIndex(view);
+				layOut(editor);
+				beliefs().getFiles().setRoom(() -> Long.MAX_VALUE);
+				saveAsPicture();
+				BufferedImage sharp = ImageIO.read(file);
+				int width = sharp.getWidth() / 2, height = sharp.getHeight() / 2;
+				beliefs().getFiles().setRoom(() -> 4L * width * height);
+				assertTrue(file.delete());
+				saveAsPicture();
+				assertEquals(width, ImageIO.read(file).getWidth());
+				assertEquals(height, ImageIO.read(file).getHeight());
+				assertEquals(Collections.emptyList(), warnings);
+
+				assertTrue(file.delete());
+				beliefs().getFiles().setRoom(() -> 4L * width * height - 4);
+				saveAsPicture();
+				assertFalse(file.exists());
+				Words words = new Words(Locale.ENGLISH);
+				assertEquals(Collections.singletonList("large.png wasn't saved. The picture would have " + words.number(width) + " \u00d7 "
+						+ words.number(height) + " pixels, and there isn't enough memory for it."), warnings);
+				warnings.clear();
 			}
 			return null;
 		});

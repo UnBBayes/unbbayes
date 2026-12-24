@@ -160,14 +160,18 @@ final class ReviewWords extends PageWords {
 
 	/** @return a path in words: <i>by ReportedObject, then Location</i> */
 	String path(List<String> links) {
+		return path(words, locale, links);
+	}
+
+	static String path(ResourceBundle words, Locale locale, List<String> links) {
 		if (links.isEmpty()) {
-			return say("path.same");
+			return format(words, locale, "review.path.same");
 		}
 		List<String> steps = new ArrayList<String>();
 		for (String link : links) {
-			steps.add(link.startsWith("~") ? say("path.back", HeldOutResults.tableOf(link.substring(1)), columnsOf(link)) : columnsOf(link));
+			steps.add(link.startsWith("~") ? format(words, locale, "review.path.back", HeldOutResults.tableOf(link.substring(1)), columnsOf(link)) : columnsOf(link));
 		}
-		return say("path", String.join(say("path.then"), steps));
+		return format(words, locale, "review.path", String.join(format(words, locale, "review.path.then"), steps));
 	}
 
 	String supportTitle(Way w) {

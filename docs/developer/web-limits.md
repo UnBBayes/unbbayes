@@ -68,6 +68,12 @@ not_allowed`, and the link still opens the network for them.
 **API tokens.** An account can have 20 that work at a time (`409 too_many_tokens`), each for a year at most. What a script does with one
 counts towards the account's own rates and its 200 networks, together with its browsers.
 
+**Deleted accounts.** Deleting an account takes the name, the sign-in methods, tokens, links and memberships at once, and deletes its
+networks, which are removed for good `unbbayes.web.delete.retention` later. A row with a random id and times is left. What happens to it is
+`unbbayes.web.account.purge`: `off` (the default) keeps it, `list` writes to the log once an hour how many are due, and `delete` removes
+it `unbbayes.web.account.delete.retention` (`P7D`) after the account was deleted, once its networks are gone. Try `list` first.
+The server says at each start if it isn't `delete`.
+
 **How long the guest cookie lasts.** `unbbayes.web.auth.guest-cookie-lifetime`, 90 days (`P90D`) from the last time the editor
 was used. It must be longer than `guest.kept-for` and `unbbayes.web.delete.retention` together, so that no guest loses the key to a
 network that still exists. The server refuses to start otherwise.

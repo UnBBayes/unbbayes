@@ -2,6 +2,7 @@
 package unbbayes.prs.mebn.ssbn;
 
 import java.text.MessageFormat;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.ResourceBundle;
 
@@ -73,6 +74,41 @@ public class SSBNWarning {
 	public final static int TABLE_WARNINGS = 0x0006; 
 
 	/**
+	 * A node didn't end on the probabilities that the user gave it, because there are several such nodes and they move each other (#3482).
+	 * Arguments:
+	 * - String: which node, what the user gave and what is in the answer, in the user's language
+	 * - String, only with the last of these warnings: why
+	 */
+	public final static int MISSED_NUMBERS = 0x0007; 
+
+	/** A node with more states than this has only those in its warning that are away from their numbers. */
+	private static final int MOST_STATES = 6;
+
+	/**
+	 * @param missed the nodes, such as {@link SSBN#getMissedNumbers()} gives them after the propagation. Only the numbers of now are read
+	 * @return a {@link #MISSED_NUMBERS} warning for each
+	 */
+	public static List<SSBNWarning> missedNumbers(List<NewProbabilities> missed) {
+		ResourceBundle resource = unbbayes.util.ResourceController.newInstance().getBundle(unbbayes.prs.mebn.ssbn.resources.Resources.class.getName());
+		List<SSBNWarning> warnings = new ArrayList<SSBNWarning>();
+		for (NewProbabilities numbers : missed) {
+			List<String> given = new ArrayList<String>(), inAnswer = new ArrayList<String>();
+			for (int state = 0; state < numbers.getStatesSize(); state++) {
+				boolean says = numbers.getStatesSize() > MOST_STATES ? numbers.isMissed(state)
+						: numbers.getGiven(state) > 0 || numbers.getInAnswer(state) > 0 || !"absurd".equalsIgnoreCase(numbers.getStateName(state));
+				if (says) {
+					given.add(numbers.getStateName(state) + " " + numbers.givenText(state, resource.getLocale()));
+					inAnswer.add(numbers.getStateName(state) + " " + numbers.inAnswerText(state, resource.getLocale()));
+				}
+			}
+			String said = MessageFormat.format(resource.getString("missedNumbers"), numbers.getName(), String.join(", ", given), String.join(", ", inAnswer));
+			warnings.add(warnings.size() < missed.size() - 1 ? new SSBNWarning(MISSED_NUMBERS, null, null, said)
+					: new SSBNWarning(MISSED_NUMBERS, null, null, said, resource.getString("missedNumbersWhy")));
+		}
+		return warnings;
+	}
+
+	/**
 	 * @param mFragInstance the MFrag instance whose context nodes could not be evaluated
 	 * @param e the cause
 	 * @return a {@link #CONTEXT_NODE_FAILURE} warning
@@ -128,6 +164,9 @@ public class SSBNWarning {
 
 		case TABLE_WARNINGS:
 			return resource.getString("tableWarnings");
+
+		case MISSED_NUMBERS:
+			return String.valueOf(arguments[0]);
 		default: 
 				return ""; 
 		
@@ -182,6 +221,10 @@ public class SSBNWarning {
 			for (Object argument : arguments) {
 				explanation.append(explanation.length() == 0 ? "" : "\n").append(argument);
 			}
+			break; 
+
+		case MISSED_NUMBERS:
+			explanation.append(arguments.length > 1 ? arguments[1] : "");
 			break; 
 		default: 
 			break; 

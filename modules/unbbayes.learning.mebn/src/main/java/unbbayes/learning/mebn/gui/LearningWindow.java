@@ -121,6 +121,8 @@ public final class LearningWindow extends JPanel {
 	private ColumnsPage columns;
 	/** <i>Learning settings…</i> or the question before a long run, while it stands in place of {@link #columns}. */
 	private ColumnsCard card;
+	/** The change to the model that {@link #card} asks about on the page Review, or null. */
+	private Change change;
 	private TimeCheck time;
 	/** Whether the user pressed Learn before the time was known. */
 	private boolean learnWhenTimed;
@@ -244,6 +246,7 @@ public final class LearningWindow extends JPanel {
 			time.close();
 		}
 		tables = null;
+		change = null;
 		time = null;
 		columns = null;
 		card = null;
@@ -290,6 +293,9 @@ public final class LearningWindow extends JPanel {
 		if (step == columnsStep()) {
 			columnsChanged();
 		}
+		if (change != null) {
+			change.changed();
+		}
 		rail.refresh(step);
 		if (step != dataStep()) {
 			return;
@@ -305,21 +311,25 @@ public final class LearningWindow extends JPanel {
 			}
 			data.refresh();
 			refreshFoot();
+		} else if (!keys.refresh()) {
+			keys = null;
+			deciding = null;
+			show(dataStep());
 		}
 	}
 
 	/** What is learned, or how, is another: the page shows it, and the time is asked for again. */
 	private void columnsChanged() {
 		learnWhenTimed = false;
+		columns.refresh(); // first: whether learning can start is read off its rows
 		askTime();
-		columns.refresh();
 		rail.refresh(step);
 		refreshFoot();
 	}
 
 	private void askTime() {
 		if (columns.canLearn()) {
-			time.askFor(tables.getReading(), tables.getChoices(), tables.getSettings());
+			time.askFor(tables.getReading(), tables.toLearn(), tables.getSettings());
 		} else {
 			time.stop();
 		}
@@ -327,6 +337,10 @@ public final class LearningWindow extends JPanel {
 
 	/** The program said how long learning takes, or couldn't. */
 	private void timeChanged() {
+		if (change != null) {
+			change.refresh();
+			return;
+		}
 		if (step == null || step != columnsStep()) {
 			return;
 		}
@@ -382,6 +396,211 @@ public final class LearningWindow extends JPanel {
 		}
 	}
 
+	/**
+	 * A change to the model that the user asked for on the page Review (#3022). It is a new run, so a card first says what that means and how long it takes.
+	 * Then the change is one of the choices, the page Columns opens, which shows it with a way back, and it learns as <b>Learn</b> does there: a run
+	 * over a limit asks first.
+	 */
+	private abstract class Change implements ColumnsCard.Again.Actions {
+		/** The program is looking at the change, and learning starts when it agrees. */
+		private boolean started;
+		/** Why the program refused the change, or null. */
+		private String refused;
+
+		/** @return why it can't be made with what the tables have now, or null */
+		abstract String hindered();
+
+		/** @return the choices with it */
+		abstract JSONObject choices();
+
+		/** Makes it one of the choices in force. */
+		abstract void make();
+
+		private boolean isRead() {
+			return !tables.isBusy() && !tables.isTrying() && tables.getReading() != null && tables.getReading().isReady();
+		}
+
+		public String problem() {
+			if (refused != null) {
+				return refused;
+			}
+			if (tables.isBusy() || tables.isTrying()) {
+				return null;
+			}
+			return tables.getReading() == null ? say.data().format("again.failed", tables.getFailure() == null || tables.getFailure().isEmpty() ? say.data().get("checkFailedText") : tables.getFailure())
+					: mustDecide() ? say.data().get("again.decide") : hindered();
+		}
+
+		public boolean mustDecide() {
+			return refused == null && !tables.isBusy() && !tables.isTrying() && tables.getReading() != null && !tables.getReading().isReady();
+		}
+
+		public String time() {
+			return isRead() ? columnWords().takes(time, tables.getSettings().getParents()) : say.data().get("readingTables");
+		}
+
+		public boolean canLearn() {
+			return !started && isRead() && problem() == null;
+		}
+
+		/** The tables were read, or the program looked at the change. */
+		void changed() {
+			if (started && !tables.isTrying() && refused == null) {
+				go();
+				return;
+			}
+			if (canLearn()) {
+				time.askFor(tables.getReading(), tables.toLearn(choices()), tables.getSettings());
+			} else if (!started) {
+				time.stop();
+			}
+			refresh();
+		}
+
+		void refresh() {
+			card.refresh();
+			refreshFoot();
+		}
+
+		public void learn() {
+			started = true;
+			make();
+		}
+
+		/** The program said no. */
+		void refuse(String why) {
+			started = false;
+			refused = say.data().format("again.failed", why == null || why.isEmpty() ? say.data().get("checkFailedText") : why);
+		}
+
+		private void go() {
+			change = null;
+			card = null;
+			time.readAs(tables.getReading()); // the time that was asked for is the one with the change
+			show(columnsStep());
+			if (columns.canLearn()) {
+				learnTables();
+			}
+		}
+
+		public void openData() {
+			leave(dataStep());
+		}
+
+		public void back() {
+			leave(step);
+		}
+
+		private void leave(Step to) {
+			forgetChange();
+			show(to);
+			focusPage();
+		}
+	}
+
+	/** The question on the page Review is over, and nothing was changed. */
+	private void forgetChange() {
+		if (change == null) {
+			return;
+		}
+		boolean asked = change.started;
+		change = null;
+		card = null;
+		time.stop(); // that was the time with the change
+		if (asked && tables.isTrying()) {
+			tables.read(); // the program is still looking at it: its answer isn't wanted any more
+		}
+	}
+
+	private void ask(Change asked, String title, List<String> lines) {
+		tablesOfRun();
+		List<String> all = new ArrayList<String>(lines);
+		all.add(review.say("again.new"));
+		all.add(review.say("again.test"));
+		if (!tables.isBusy() && tables.getReading() != null && !tables.isAsIn((OwnDataRequest) run.getRequest())) {
+			all.add(review.say("again.columnsToo"));
+		}
+		change = asked;
+		card = new ColumnsCard.Again(say.data(), columnWords(), title, all, MessageFormat.format(words.getString("backTo"), words.getString(step.titleKey())), asked);
+		show(step);
+		asked.changed();
+		card.first().requestFocusInWindow();
+	}
+
+	private void changeArc(ReviewModel.Way way, List<String> links, String choice) {
+		final List<List<String>> same = new ArrayList<List<String>>(way.facts.sameRows);
+		same.add(way.facts.links);
+		same.remove(links);
+		final JSONObject arc = TablesCheck.arc(way.facts.child, way.facts.parent, links, same, choice);
+		boolean use = TablesCheck.USE.equals(choice);
+		String named = review.say("again.arc", review.name(way.facts.parent), review.name(way.facts.child)), child = review.name(way.facts.child);
+		List<String> lines = new ArrayList<String>();
+		if (use) {
+			lines.add(review.say("again.use", named, review.path(links)));
+		} else {
+			lines.add(review.say(same.isEmpty() ? "again.remove" : "again.remove.equal", child));
+		}
+		ask(new Change() {
+			@Override
+			String hindered() {
+				return columnWords().hindered(arc, tables);
+			}
+
+			@Override
+			JSONObject choices() {
+				return tables.withArc(arc);
+			}
+
+			@Override
+			void make() {
+				tables.choose(arc);
+			}
+		}, use ? review.say("again.use.title") : review.say(isOneOfSeveral(way) ? "again.remove.path.title" : "again.remove.title", named, review.path(links)), lines);
+	}
+
+	/** Whether the model has another arc from the same parent to the same child, over other rows. */
+	private boolean isOneOfSeveral(ReviewModel.Way way) {
+		for (ReviewModel.Joined arc : review.model.arcs) {
+			if (arc.ways.contains(way)) {
+				return arc.ways.size() > 1;
+			}
+		}
+		return false;
+	}
+
+	private void leaveOut(final String column) {
+		String named = review.name(column);
+		ask(new Change() {
+			private JSONObject found() {
+				for (JSONObject c : tables.getReading().columns()) {
+					if (TablesCheck.nameOf(c).equals(column)) {
+						return c;
+					}
+				}
+				return null;
+			}
+
+			@Override
+			String hindered() {
+				return found() == null ? say.data().format("arcWaits.column", column) : null;
+			}
+
+			@Override
+			JSONObject choices() {
+				return tables.withoutColumn(found());
+			}
+
+			@Override
+			void make() {
+				tables.treat(found(), TablesCheck.LEAVE_OUT, new TablesCheck.Refused() {
+					public void because(String why) {
+						refuse(why);
+					}
+				});
+			}
+		}, review.say("again.leaveOut.title", named), Collections.singletonList(review.say("again.leaveOut", named)));
+	}
+
 	private ColumnsCard settingsCard(LearnSettings settings) {
 		JSONObject date = null;
 		List<JSONObject> dates = tables.getReading().list("dates");
@@ -404,7 +623,7 @@ public final class LearningWindow extends JPanel {
 
 	/** <b>Learn</b> on the page Columns. A run that takes long or needs much memory asks first; so it waits until that is known. */
 	private void learnTables() {
-		TimeCheck.Before before = time.before(tables.getReading(), tables.getChoices(), tables.getSettings());
+		TimeCheck.Before before = time.before(tables.getReading(), tables.toLearn(), tables.getSettings());
 		if (before == TimeCheck.Before.WAIT) {
 			learnWhenTimed = true;
 			refreshFoot();
@@ -636,6 +855,8 @@ public final class LearningWindow extends JPanel {
 						follow();
 					} else if (LearningWindow.this.model == null && model.getRun() != StepState.RUNNING) {
 						start.refresh(); // Recent says how it ended
+					} else if (review != null && card == null && model.getRun() != StepState.RUNNING) {
+						show(step); // it may have learned from the same tables, and then this one can be learned again now
 					}
 				}
 			});
@@ -689,6 +910,7 @@ public final class LearningWindow extends JPanel {
 			SwingUtilities.updateComponentTreeUI(start); // it isn't in the window now
 			String focused = Ui.focusedIn(this);
 			if (step != columnsStep() || card != null) { // it isn't in the window, so it still has the old colours
+				forgetChange();
 				columns = null;
 				card = null;
 			}
@@ -740,6 +962,7 @@ public final class LearningWindow extends JPanel {
 			return;
 		}
 		if (wanted != step) {
+			forgetChange();
 			card = null;
 			learnWhenTimed = false;
 		}
@@ -907,22 +1130,28 @@ public final class LearningWindow extends JPanel {
 		String why;
 		try {
 			review = new ReviewWords(words, Locale.getDefault(), new ReviewModel(folder));
+			if (change != null) {
+				return card;
+			}
 			return new ReviewPage(review, reviewOpen, new ReviewPage.Actions() {
 				public boolean isAgain() {
-					return false; // comes with the page Columns (#3019), which knows how to start a run
+					return run != null && run.getRequest() instanceof OwnDataRequest && ((OwnDataRequest) run.getRequest()).getSource().exists();
 				}
 
 				public boolean canLearn() {
-					return false;
+					return !LearnRun.learnsFrom(((OwnDataRequest) run.getRequest()).getSource());
 				}
 
 				public void remove(ReviewModel.Way way) {
+					changeArc(way, way.facts.links, TablesCheck.REMOVE);
 				}
 
 				public void use(ReviewModel.Way way, List<String> links) {
+					changeArc(way, links, TablesCheck.USE);
 				}
 
 				public void leaveOut(String column) {
+					LearningWindow.this.leaveOut(column);
 				}
 
 				public void allRows(ReviewWords say, String column) {
@@ -940,6 +1169,10 @@ public final class LearningWindow extends JPanel {
 
 	/** Under the Review page: what was learned, and what to do with the model. */
 	private JPanel reviewFooter(final Step ask) {
+		if (change != null) {
+			main = card.getMain();
+			return foot(Ui.row(8, status));
+		}
 		status.setText(review.status());
 		JButton save = Ui.button(review.say("save")), edit = Ui.button(review.say("open"));
 		save.setName("save");

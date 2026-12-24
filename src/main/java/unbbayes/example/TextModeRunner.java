@@ -26,6 +26,7 @@ import unbbayes.prs.Node;
 import unbbayes.prs.bn.JunctionTreeAlgorithm;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.TreeVariable;
+import unbbayes.prs.bn.numeric.DistributionRefusedException;
 import unbbayes.util.Debug;
 import unbbayes.util.extension.bn.inference.IInferenceAlgorithm;
 import unbbayes.util.extension.dto.IInferenceAlgorithmOptionPanelDataTransferObject;
@@ -87,8 +88,9 @@ public class TextModeRunner {
 			runner.run();
 		} catch (Throwable t) {
 			Debug.println(TextModeRunner.class, "Error running in test mode", t);
-			if (t instanceof IOException && t.getMessage() != null) {
-				// a problem in a file the user gave (e.g. an evidence file, #292): say what and where, then the usage
+			if ((t instanceof IOException || t instanceof DistributionRefusedException) && t.getMessage() != null) {
+				// a problem in a file the user gave (e.g. an evidence file, #292), or an algorithm that can't calculate it (#3847):
+				// say what and where, then the usage
 				System.err.println("Error: " + t.getMessage());
 			}
 			if (runner != null) {
@@ -490,6 +492,7 @@ public class TextModeRunner {
 			Debug.println(getClass(), "Using default algorithm: " + algorithm);
 		}
 
+		DistributionRefusedException.check(net, algorithm);
 		algorithm.setNetwork(net);
 		algorithm.run();
 		

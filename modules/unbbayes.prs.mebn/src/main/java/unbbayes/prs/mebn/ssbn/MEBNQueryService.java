@@ -3,7 +3,6 @@ package unbbayes.prs.mebn.ssbn;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.IdentityHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.function.BooleanSupplier;
@@ -19,6 +18,7 @@ import unbbayes.prs.mebn.compiler.Compiler;
 import unbbayes.prs.mebn.compiler.lpd.Lpd2Parser;
 import unbbayes.prs.mebn.compiler.lpd.LpdChecker;
 import unbbayes.prs.mebn.compiler.lpd.LpdDiagnostic;
+import unbbayes.prs.mebn.compiler.lpd.LpdTableWarning;
 import unbbayes.prs.mebn.entity.ObjectEntityInstance;
 import unbbayes.prs.mebn.entity.SoftEvidenceEntity;
 import unbbayes.prs.mebn.kb.KnowledgeBase;
@@ -154,14 +154,14 @@ public class MEBNQueryService {
 				warnings.add(new SSBNWarning(SSBNWarning.UNKNOWN_VARIABLE_IN_TABLE, null, null, arguments.toArray()));
 			}
 		}
-		Set<String> aboutTables = new LinkedHashSet<String>();
+		List<LpdTableWarning> aboutTables = new ArrayList<LpdTableWarning>();
 		if (ssbn.getSsbnNodeList() != null) {
 			for (SSBNNode node : ssbn.getSsbnNodeList()) {
 				aboutTables.addAll(node.getTableWarnings());
 			}
 		}
 		if (!aboutTables.isEmpty()) {
-			warnings.add(new SSBNWarning(SSBNWarning.TABLE_WARNINGS, null, null, aboutTables.toArray()));
+			warnings.add(new SSBNWarning(SSBNWarning.TABLE_WARNINGS, null, null, LpdTableWarning.texts(aboutTables).toArray()));
 		}
 		if (!warnings.isEmpty()) {
 			if (ssbn.getWarningList() == null) {

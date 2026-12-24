@@ -152,6 +152,32 @@ final class ColumnWords {
 		return why == null || why.isEmpty() ? say.get("checkFailedText") : ONE_VALUE.matcher(why).matches() ? say.get("onlyOneValue") : say.format("notPossible", why);
 	}
 
+	/** @return a choice about an arc: <i>Type → Temperature by Machine: left out</i> */
+	String arc(JSONObject arc, List<JSONObject> all) {
+		String key = TablesCheck.USE.equals(arc.getString("choice")) ? "arcUsed" : "arcLeftOut";
+		return say.format(key, name(arc.getString("parent"), all), name(arc.getString("child"), all), say.path(TablesCheck.strings(arc.getJSONArray("links"))));
+	}
+
+	/** @return why a choice about an arc isn't used now, or null when it is */
+	String hindered(JSONObject arc, TablesCheck tables) {
+		String why = tables.hinders(arc);
+		if (why == null) {
+			return null;
+		}
+		List<JSONObject> all = tables.getReading().columns();
+		String parent = name(arc.getString("parent"), all), child = name(arc.getString("child"), all);
+		if (TablesCheck.NOT_LEARNED.equals(why)) {
+			for (JSONObject c : tables.getReading().learned()) {
+				if (TablesCheck.nameOf(c).equals(arc.getString("child"))) {
+					return say.format("arcWaits.column", parent);
+				}
+			}
+			return say.format("arcWaits.column", child);
+		}
+		return TablesCheck.BELOW.equals(why) ? say.format("arcWaits.order", parent, child)
+				: TablesCheck.NO_LINK.equals(why) ? say.format("arcWaits.link", tables.missingLink(TablesCheck.strings(arc.getJSONArray("links")))) : say.get("arcWaits.path");
+	}
+
 	/** @return a column's name, with its table when another column in the list has the same one */
 	static String name(String full, List<JSONObject> all) {
 		int same = 0;

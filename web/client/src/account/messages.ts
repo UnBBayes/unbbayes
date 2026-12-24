@@ -44,6 +44,15 @@ const timeOf = (at: Date, locale: string) => at.toLocaleTimeString(locale, { tim
 /** How many times larger an account's networks may be; at least 1. */
 const times = (g: GuestAllowance) => Math.max(1, Math.floor(g.signedInLimits.compileCells / g.limits.compileCells));
 
+/** How many shared networks are named before the rest is only counted. */
+const MOST_NAMED = 5;
+
+/** The names in quotes, the first few only; a network without a name has `untitled`. */
+function quoted(names: (string | null)[], untitled: string, more: (rest: number) => string): string {
+  const shown = names.slice(0, MOST_NAMED).map((name) => `"${name || untitled}"`).join(', ');
+  return names.length > MOST_NAMED ? `${shown} ${more(names.length - MOST_NAMED)}` : shown;
+}
+
 export interface AccountMessages {
   signIn: string;
   dialogTitle: string;
@@ -88,10 +97,28 @@ export interface AccountMessages {
   /** After sessionsCheck: signing out ends no API token (#3335). `link` goes to the tokens page. */
   sessionsTokens: { before: string; link: string; after: string };
   signOutEverywhere: string;
+  /** Deleting the account (#3824); the words of docs/design/web-sign-in-ux.md §9. */
+  signInToDelete: string;
+  deleteAccount: string;
+  /** The button that opens the dialog. */
+  deleteAccountOpen: string;
+  deletes: (networks: number) => string;
+  deletesNow: string;
+  deletedBefore: string;
+  sharedLost: (names: (string | null)[]) => string;
+  exportShared: string;
+  exportFirst: string;
+  confirmName: (name: string) => string;
+  /** `days` until the networks are deleted for good; null if the account has none. */
+  deletedWhen: (days: number | null) => string;
+  accountDeleted: string;
+  notSaved: (n: number) => string;
   signedOutElsewhere: string;
   failed: string;
   guestBannerLabel: string;
   guestBanner: (days: number) => string;
+  /** Links the privacy notice's section on guests. */
+  guestLearnMore: string;
   networksUsed: (used: number, most: number) => string;
   signInToKeep: string;
   /** The limit a guest met and what signing in changes, with this server's own numbers. */
@@ -279,12 +306,32 @@ const en: AccountMessages = {
   sessionsCheck: "If you think someone else got in, first check the sign-in methods above and unlink any you don't recognise: a linked method still works after signing out.",
   sessionsTokens: { before: 'API tokens still work too: check your ', link: 'API tokens', after: " and revoke any you don't recognise." },
   signOutEverywhere: 'Sign out everywhere',
+  signInToDelete: 'To delete your account, first sign in again. This keeps someone else from deleting it if you left a browser open.',
+  deleteAccount: 'Delete account',
+  deleteAccountOpen: 'Delete account…',
+  deletes: (n) => (n === 0 ? 'This deletes your account.' : `This deletes your account and ${n === 1 ? '1 network' : `${n} networks`}.`),
+  deletesNow: "Share links and API tokens stop working now. This can't be undone.",
+  deletedBefore: "Networks you deleted before can't be restored any more.",
+  sharedLost: (names) =>
+    `The people you shared ${names.length === 1 ? "this one with can't open it" : "these with can't open them"} any more: ${quoted(names, 'Untitled', (m) => `and ${m} more`)}.`,
+  exportShared: 'If someone still needs one, ask them to export it first.',
+  exportFirst: 'To keep a network, export it first.',
+  confirmName: (name) => `To confirm, type your display name: ${name}`,
+  deletedWhen: (days) =>
+    days === null
+      ? 'Your name and the IDs from your sign-in providers are deleted now.'
+      : days === 0
+        ? 'Your name, your networks and the IDs from your sign-in providers are deleted now.'
+        : `Your name and the IDs from your sign-in providers are deleted now, and your networks after ${days === 1 ? '1 day' : `${days} days`}.`,
+  accountDeleted: 'Your account was deleted.',
+  notSaved: (n) => (n === 1 ? "1 change wasn't saved." : `${n} changes weren't saved.`),
   signedOutElsewhere: "You've been signed out. Sign in again to go on.",
   failed: "That didn't work. Try again in a minute.",
   guestBannerLabel: 'Guest',
   guestBanner: (days) =>
     `You're using UnBBayes as a guest. Networks you make here are kept for ${days} ${days === 1 ? 'day' : 'days'} after your last edit, in this browser only.`,
   networksUsed: (used, most) => `${used} of ${most} networks used.`,
+  guestLearnMore: 'Learn more',
   signInToKeep: 'Sign in to keep them',
   limit: {
     networks: (g) =>
@@ -299,6 +346,7 @@ const en: AccountMessages = {
     'signed-out': "You've been signed out. Sign in again to keep editing.",
     unavailable: "This network isn't available to this browser. Sign in, or open your networks.",
     'no-access': 'You no longer have access to this network.',
+    'account-deleted': "Your account was deleted, so you can't edit this network any more.",
   },
   full: {
     person: 'You have UnBBayes open in too many tabs or windows. Close one, and this one connects by itself.',
@@ -508,12 +556,32 @@ const pt: AccountMessages = {
   sessionsCheck: 'Se você acha que outra pessoa entrou, confira antes as formas de entrar acima e desvincule as que não reconhece: uma forma vinculada continua funcionando depois de sair.',
   sessionsTokens: { before: 'Os tokens de API também continuam funcionando: confira seus ', link: 'tokens de API', after: ' e revogue os que não reconhece.' },
   signOutEverywhere: 'Sair de todos os lugares',
+  signInToDelete: 'Para excluir sua conta, entre de novo primeiro. Isso impede que outra pessoa a exclua se você deixou um navegador aberto.',
+  deleteAccount: 'Excluir conta',
+  deleteAccountOpen: 'Excluir conta…',
+  deletes: (n) => (n === 0 ? 'Isto exclui sua conta.' : `Isto exclui sua conta e ${n === 1 ? '1 rede' : `${n} redes`}.`),
+  deletesNow: 'Os links de compartilhamento e os tokens de API deixam de funcionar agora. Não é possível desfazer.',
+  deletedBefore: 'As redes que você excluiu antes não podem mais ser restauradas.',
+  sharedLost: (names) =>
+    `As pessoas com quem você compartilhou ${names.length === 1 ? 'esta rede não conseguem mais abri-la' : 'estas redes não conseguem mais abri-las'}: ${quoted(names, 'Sem título', (m) => `e mais ${m}`)}.`,
+  exportShared: 'Se alguém ainda precisar de uma delas, peça que a exporte antes.',
+  exportFirst: 'Para guardar uma rede, exporte-a antes.',
+  confirmName: (name) => `Para confirmar, digite seu nome de exibição: ${name}`,
+  deletedWhen: (days) =>
+    days === null
+      ? 'Seu nome e os IDs dos provedores com que você entra são excluídos agora.'
+      : days === 0
+        ? 'Seu nome, suas redes e os IDs dos provedores com que você entra são excluídos agora.'
+        : `Seu nome e os IDs dos provedores com que você entra são excluídos agora, e suas redes, depois de ${days === 1 ? '1 dia' : `${days} dias`}.`,
+  accountDeleted: 'Sua conta foi excluída.',
+  notSaved: (n) => (n === 1 ? '1 alteração não foi salva.' : `${n} alterações não foram salvas.`),
   signedOutElsewhere: 'Sua sessão terminou. Entre de novo para continuar.',
   failed: 'Não funcionou. Tente de novo em um minuto.',
   guestBannerLabel: 'Visitante',
   guestBanner: (days) =>
     `Você está usando o UnBBayes como visitante. As redes que você cria aqui ficam guardadas por ${days} ${days === 1 ? 'dia' : 'dias'} depois da última edição, só neste navegador.`,
   networksUsed: (used, most) => `${used} de ${most} redes usadas.`,
+  guestLearnMore: 'Saiba mais',
   signInToKeep: 'Entrar para mantê-las',
   limit: {
     networks: (g) =>
@@ -528,6 +596,7 @@ const pt: AccountMessages = {
     'signed-out': 'Sua sessão terminou. Entre de novo para continuar editando.',
     unavailable: 'Esta rede não está disponível neste navegador. Entre ou abra suas redes.',
     'no-access': 'Você não tem mais acesso a esta rede.',
+    'account-deleted': 'Sua conta foi excluída, então você não pode mais editar esta rede.',
   },
   full: {
     person: 'Você está com o UnBBayes aberto em abas ou janelas demais. Feche uma, e esta se conecta sozinha.',

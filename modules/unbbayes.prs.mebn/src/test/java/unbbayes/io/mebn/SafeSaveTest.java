@@ -9,8 +9,10 @@ import static org.junit.Assume.assumeTrue;
 
 import java.io.File;
 import java.io.FileNotFoundException;
+import java.io.FileOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.FileSystemException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
@@ -217,6 +219,102 @@ public class SafeSaveTest {
 			assertEquals(MessageFormat.format(ResourceController.newInstance().getBundle(IoMebnResources.class.getName())
 					.getString("FileNotReplaced"), held), message);
 		}
+	}
+
+	/** The copy of an old file fails: on a full disk the message says so, and it names another program only if the file can't be read (#3792). */
+	@Test
+	public void aFullDiskIsNotBlamedOnAnotherProgram() throws Exception {
+		File owl = Files.write(folder.toPath().resolve("a.owl"), bytes("old owl")).toFile();
+		Files.write(folder.toPath().resolve("a.ubf"), bytes("old ubf"));
+		Map<String, String> before = contents();
+		assertEquals(shown("FileNotWritten", "a.owl", "No space left on device"), failingCopy(new FileSystemException(owl.getPath(), "copy", "No space left on device")));
+		assertEquals(shown("FileNotWrittenNoReason", "a.owl"), failingCopy(new IOException()));
+		assertEquals(before, contents());
+
+		assumeTrue(owl.setReadable(false));
+		try {
+			assumeFalse(owl.canRead()); // an administrator can always read
+			assertEquals(shown("FileNotReplaced", "a.owl"), failingCopy(new FileSystemException(owl.getPath())));
+		} finally {
+			owl.setReadable(true);
+		}
+		assertEquals(before, contents());
+	}
+
+	/** Protege only lists an error when it can't write the .owl. The message had a class name instead of the reason. */
+	@Test
+	public void anOwlThatCannotBeWrittenGivesTheSystemsReason() throws Exception {
+		File ubf = new File(folder, "My.ubf");
+		UbfIO.getInstance().save(ubf, model);
+		Map<String, String> before = contents();
+		try {
+			SafeSave.write(ubf, file -> { // the folder where My.owl is written can't be used
+				File staging = file.getParentFile();
+				assumeTrue(staging.setWritable(false));
+				try {
+					assumeFalse(staging.canWrite());
+					new SaverPrOwlIO().saveMebn(new File(staging, "My.owl"), model);
+				} finally {
+					staging.setWritable(true);
+				}
+			});
+			fail("My.owl can't be written");
+		} catch (IOException e) {
+			assertFalse(e.getMessage(), e.getMessage().contains("MessageError"));
+			assertTrue(String.valueOf(SafeSave.firstCause(e)), e.getCause() != null && SafeSave.firstCause(e) instanceof IOException);
+			String message = SafeSave.notWritten("My.owl", e).getMessage();
+			assertTrue(message, message.contains("My.owl could not be written") || message.contains("My.owl não pôde ser gravado"));
+			assertFalse(message, message.contains(folder.getName()));
+		}
+		assertEquals(before, contents());
+	}
+
+	/** The .ubf can't be opened, or it breaks off in the middle or only when it is closed, which a PrintStream doesn't report. */
+	@Test
+	public void aTextFileThatBreaksOffIsNoticed() throws Exception {
+		File file = new File(folder, "a.ubf");
+		SafeSave.Opener closed = target -> {
+			throw new FileNotFoundException(target + " (No space left on device)");
+		};
+		SafeSave.Opener full = target -> new FileOutputStream(target) {
+			@Override
+			public void write(byte[] bytes, int offset, int length) throws IOException {
+				throw new IOException("No space left on device");
+			}
+		};
+		SafeSave.Opener fullAtClose = target -> new FileOutputStream(target) {
+			@Override
+			public void close() throws IOException { // a network drive can report a full disk only here
+				super.close();
+				throw new IOException("No space left on device");
+			}
+		};
+		for (SafeSave.Opener opener : new SafeSave.Opener[] { closed, full, fullAtClose }) {
+			try {
+				SafeSave.print(file, out -> out.println("a new text"), opener);
+				fail("the disk is full");
+			} catch (IOException e) {
+				assertEquals(opener == closed ? shown("FileNotWritten", "a.ubf", "No space left on device") : shown("FileNotWrittenNoReason", "a.ubf"), e.getMessage());
+			}
+		}
+	}
+
+	private static String shown(String key, Object... values) {
+		return MessageFormat.format(ResourceController.newInstance().getBundle(IoMebnResources.class.getName()).getString(key), values);
+	}
+
+	private String failingCopy(IOException error) {
+		try {
+			SafeSave.write(new File(folder, "a.ubf"), file -> {
+				Files.write(file.toPath().resolveSibling("a.owl"), bytes("new owl"));
+				Files.write(file.toPath(), bytes("new ubf"));
+			}, (from, to) -> fail("nothing may be moved"), (from, to) -> {
+				throw error;
+			});
+		} catch (IOException e) {
+			return e.getMessage();
+		}
+		throw new AssertionError("an old file can't be copied");
 	}
 
 	/** A move that stops halfway changes the old file, so it has to be put back, although the move failed. */

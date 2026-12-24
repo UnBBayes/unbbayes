@@ -16,7 +16,7 @@ server works as before. The user guide's
 **Operators:** the update runs the database migrations V3 to V9, with sign-in off too, so make a backup first. How to turn sign-in on is in
 [Sign-in on your own server](https://unbbayes.org/unbbayes/developer/web-hosting/#sign-in-on-your-own-server).
 
-**Known limits:** nobody can delete their own account in the editor yet. Somebody who loses the account at Google or GitHub, and has
+**Known limits:** deleting an account deletes its shared networks too; they can't be handed over to somebody else yet (#3825). Somebody who loses the account at Google or GitHub, and has
 linked no second one, can't get back into theirs. API tokens work on `/api/v1` only, so a server that has the REST API off
 can't use them.
 
@@ -36,9 +36,11 @@ can't use them.
 | 3592 | People behind one internet connection no longer share the limits of one person: each person may have 10 editors open, and an address 60. An editor that finds no room says why and connects by itself when there is some; it used to show an empty page. |
 | 1800 | `From the gallery or a URL…` opens 11 gallery models, with their licence and source, or any `https` address of a `.net`, `.net.gz`, `.dne` or `.xml` file. Your browser downloads the file, never the server. Four models have to be downloaded from their source first. |
 | 3558 | A site footer and a bar about the cookies the site needs, once the operator has set the address of their privacy notice (`unbbayes.web.auth.privacy-notice`). |
+| 3830 | The privacy notice of web.unbbayes.org, at `/privacy`, in English and Portuguese. The banner for guests on the start page and the account page link it. A server of your own links your own notice. |
 | 2968 | Turning sign-in off again keeps private networks closed: nobody can open them until it is on again. Networks made without accounts work as before. |
 | 3592 | Limits for operators: `connections-per-client` and `edits-per-second` count people instead of addresses. New ones, all under `unbbayes.web.limits.`: `connections-per-address` (60), `connections` for the whole server (180), `address.edits-per-second` (100), `address.edit-burst` (300), `address.create-burst` and `address.sign-in-burst` (60 each). With sign-in off, only the limits for an address apply. |
 | 3434 | `unbbayes.web.allow-delete=with-sign-in` turns deleting on together with sign-in. |
+| 3824 | People can delete their own account on the account page. The dialog says what goes with it and names the shared networks. `DELETE /api/account` does it, after a recent sign-in: the name, sign-in methods, tokens, links and memberships go at once, and its networks are deleted, shared ones too. This can't be undone; the same person can sign in again and gets a new, empty account. **For operators:** a row with a random id and times is left. `unbbayes.web.account.purge` is `off` by default; `list` counts such rows in the log, and `delete` removes them after `unbbayes.web.account.delete.retention` (7 days). The purge of deleted networks is unchanged. |
 | 3696 | On the public copy, switching sign-in on also opens the REST API, `/api/v1`, and switching it off closes both. On your own server the API is on unless you turn it off (`unbbayes.web.api.v1.enabled`). |
 | 3696 | With sign-in on, a script with an API token shares the rate of its account's browsers: 20 edits, queries or other `POST` and `PATCH` calls a second after 50 in a row, then `429` with `Retry-After`. `GET` reads are counted per account instead of per address. With sign-in off nothing changes. |
 
@@ -58,6 +60,7 @@ can't use them.
 | 3737 | An edit that arrives just as a busy server unloads its network waits a moment and goes to the reopened network. Before, it was refused, and the person had to make it again. |
 | 3075 | The Evidence panel no longer cuts off the percentages of a network that is read-only. |
 | 3592 | An editor whose computer went away, such as a laptop that was shut, gives back its place after about a minute. |
+| 3803 | Evaluation: a target state that can't happen no longer counts as never recognized, so the PCC is higher for such a target. The exact method now answers for it; it used to fail. |
 | 1349, 1351 | A WebSocket client may no longer pick the author names that the server uses itself, such as `admin` or `user:...`. |
 
 ## 1.1.0 (2026-12-23)

@@ -2,7 +2,7 @@
 
 O servidor MCP deixa um assistente de IA usar o UnBBayes. Ele roda no seu computador e o assistente chama as
 suas **38 ferramentas** para abrir, montar, editar, salvar e consultar redes bayesianas e diagramas de
-influência, e a partir da 1.4.0 mais três para [aprender com dados](#aprender-com-dados). Toda probabilidade de uma resposta vem da inferência exata do UnBBayes, não do modelo de linguagem.
+influência, e a partir da 1.4.0 `set_distribution`, para [números](nos-numericos.md), e mais três para [aprender com dados](#aprender-com-dados). Toda probabilidade de uma resposta vem da inferência exata do UnBBayes, não do modelo de linguagem.
 Esta página é a referência de uso; se você está começando, veja o [tutorial](tutorial-mcp.md). A instalação e a
 conexão de cada cliente estão na [página de instalação](servidor-mcp.md).
 
@@ -59,6 +59,7 @@ avisa das tabelas ainda no padrão.
 | `suggest_cpt` | confere uma tabela proposta **sem** gravá-la, para o assistente mostrar os números antes de usá-los |
 | `set_cpt_noisy_or` | preenche a tabela de um nó de dois estados com um número por causa e um vazamento |
 | `set_cpt_from_counts` | monta uma tabela a partir de contagens, por exemplo o resultado de um `GROUP BY` de SQL, com um peso a priori |
+| `set_distribution` (a partir da 1.4.0) | faz de um nó um [número](nos-numericos.md), como uma temperatura, ou calcula a tabela de um nó a partir dos números acima dele |
 
 Exemplo: *"A tosse é causada pela bronquite (80%) e acontece 10% das vezes sem ela."* `set_cpt_noisy_or`
 `{"node": "Cough", "state": "yes", "causes": [{"parent": "B", "state": "yes", "probability": 0.8}], "leak": 0.1}`:
@@ -74,7 +75,7 @@ uma proposta antes.
 |---|---|
 | `compile` | compila a rede numa árvore de junção (as consultas fazem isso quando preciso) |
 | `junction_tree` | o registro da compilação, com cliques e separadores |
-| `set_evidence`, `clear_evidence` | informa ou remove achados (evidência dura ou suave) |
+| `set_evidence`, `clear_evidence` | informa ou remove achados (evidência dura ou suave; para um número, um valor ou um intervalo) |
 | `query` | probabilidades posteriores exatas dos nós perguntados, dada a evidência |
 | `query_scenarios` | uma consulta por cenário, cada um sozinho, como os cenários CSV do desktop |
 | `evidence_impact` | explica por que uma probabilidade mudou: quanto cada achado contribui |

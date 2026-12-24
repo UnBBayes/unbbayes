@@ -131,6 +131,10 @@ It shows what a finished `learn-data` run learned, and what supports each arc (#
   cross a title or a card. `ReviewPageTest` checks that on three real runs and on 60 random models.
 - `ReviewWords` makes every sentence, also those of the list, which has the same arcs for the keyboard and screen readers. `RowsPanel` is a column's whole table.
 - `ModelSaver` writes the `.ubf` and the `.owl` that it names. In the MEBN editor the model opens without its file, so *Save* there asks where and the run keeps what it learned.
+- **Learning again** without an arc, with another equal path or without a column is a new run, and the old one stays as it is. `ColumnsCard.Again` first says what that means and how long it takes.
+  Then the change is one of the choices (`TablesCheck`, `arcs` in [learn-data.md](../../python/mebn-learning/docs/learn-data.md#leaving-out-an-arc-or-choosing-a-path)), and it learns as **Learn** on *Columns* does, so a run over a limit still asks.
+- *Columns* lists the changed arcs, each with **Undo**. The program refuses a whole run when a choice is about an arc that it can't find, such as one of a column that isn't learned any more. So
+  `TablesCheck.hinders` finds these: they stay in the list with the reason, aren't sent, and are used again when the column, the order or the link is back. `LearnAgainTest` checks this.
 
 The three runs in `src/test/resources/review` come from `mebn-learning learn-data`: a small factory, and the vehicle tables of `python/mebn-learning/docs/evidence/design-0.3.0-pictures`.
 

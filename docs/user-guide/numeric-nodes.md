@@ -81,10 +81,41 @@ Knowing only a range isn't the same as observing the value. With whole numbers, 
 
 With smoke, the usual 32 steps are 0.33 percentage points off, and 4 steps are 0.97 off. The exact value was calculated without
 UnBBayes, by numerical integration. **In another model it can be much more,** above all if only a few steps
-hold nearly all of the probability after what was observed. To see how much the steps matter, ask again with more of them.
+hold nearly all of the probability after what was observed. In a long chain of numbers, observations far from what was expected do
+that easily. To see how much the steps matter, ask again with more of them.
 
 **An average and a chance** have the label of the answer. One **end of *9 of 10 cases*** can also be approximate because hardly any
 value is probable near it: then a tiny difference moves it far, and more steps don't help.
+
+## With the assistant or an MCP client
+
+The assistant in UnBBayes and any program connected to the [MCP server](mcp.md) (1.4.0 or later) can make a node a number, change it and
+ask about it. Say what you know in your own words, such as *a good oven is around 60 °C, give or take 5*. The
+[MCP tutorial](../tutorials/mcp.md#12-a-number-is-the-oven-faulty) builds this oven.
+
+| Tool | What it does here |
+|---|---|
+| `set_distribution` | gives a node its distribution. With `type` the node becomes a number; without it, a node with states gets its table from a formula |
+| `set_evidence`, `query` | take a value, `{"value": 75}`, or a range, `{"range": [70, 80]}` |
+| `describe_network`, `get_cpt` | show the distribution, the type and the unit |
+
+One undo takes a change back, with every table that followed from it. **A child's table that you filled in keeps the steps where they
+are.** A change that would move them is refused, and the message names the child. A table that nobody filled in yet follows the steps.
+
+## Files
+
+**`.net` and `.xml` keep everything:** the type, the distribution, the steps and the tables. The steps are saved as ordinary states, and
+the rest goes into extra lines.
+
+| What you do | What happens |
+|---|---|
+| Open the file in a version before 4.53.0 | It opens, as a network with states, and gives the same probabilities for them |
+| **Save it there** | **The numbers are lost:** the file then has only states and tables. Keep a copy of your own file |
+| Save as `.dne` (Netica) | It is refused, because the format has no place for a distribution. Save as `.net` or `.xml` |
+| Change a distribution in the file with a text editor | The tables are calculated again when the file is opened, and a warning names the nodes |
+
+If UnBBayes can't read a distribution, for example one from a later version, the file still opens. The node then has the states and the
+table of the file, and a warning says so. If you save the file after that, the distribution is gone.
 
 ## What isn't possible
 

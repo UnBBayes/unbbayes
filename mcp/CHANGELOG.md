@@ -17,17 +17,20 @@ on the "Unreleased" heading.
 | 1981 | An optional call log: `--call-log FILE`, `UNBBAYES_MCP_CALL_LOG` or the extension's *Call log file* setting adds one JSON line per tool call (time, tool, status, duration, the arguments' names). Off by default. The answers are never written, and the arguments' values only with `--call-log-args`. A file that can't be written gives a warning and stops nothing. |
 | 1010 | A worked example, EN and PT (`docs/tutorials/mcp-expert-data.md`): in this example, an expert's arcs and 100 deliveries together answer better than either alone. With about 1,000 deliveries, the data alone is almost as good. It also shows what a forgotten arc does. The tests run its calls and compare its numbers (`mcp/eval/demo_expert_data.py`). |
 | 2228 | The MCP tutorial, EN and PT, has the steps it lacked: a second test result and one you aren't sure of (`bayes_update`), the skill, the ready-made requests, and the server behind a tunnel for the ChatGPT app. |
+| 2803 | A node can be a number, such as a temperature or a price. The new tool `set_distribution` gives it a distribution, or calculates the table of a node with states from the numbers above it. `set_evidence` and `query` take a value, `{"value": 75}`, or a range, `{"range": [70, 80]}`, and an answer says whether it is exact or approximate. The MCP tutorial has a new step 12, in English and Portuguese. |
 
 ### Bugs fixed
 
 | Issue | Summary |
 |---|---|
+| 3360 | The output schemas of `set_evidence`, `query` and `query_scenarios` allow `null` for `probabilityOfEvidence`, which these tools give when a number was observed exactly. |
 | 3490 | `expected_utilities` no longer gives 0 to an option under which the evidence is impossible, or names it as the best one. Such an option has `null`, and the decision lists it in `impossible`. |
 | 3491 | `expected_utilities` counts a utility that has no connection to the decision. Before, it was left out, and every option could have 0. |
 | 3531 | `expected_utilities`: in a diagram with several decisions, a utility is no longer left out, and the numbers of a decision after another open one are the best expected utility that can still be reached with each option. These numbers can change. `bestOptions` lists all the options that are equally good; `best` is the first of them. |
 | 3528 | `expected_utilities` gives `null` instead of numbers that can be wrong because evidence depends on another open decision; `noUtilities` says what to decide, or which evidence to add or remove. While evidence depends on an open decision, `best` is `null` for it, and `noBest` says why: its numbers answer a what-if and don't say which option to choose. |
 | 3675 | `{"not": option}` on a decision rules that option out and leaves the others open. Before, `query` refused it as impossible evidence and `expected_utilities` didn't accept it. The option has `null` in `expected_utilities`, in `bestPlan` too. A likelihood or soft evidence on a decision is refused, with what to do instead. |
 | 3488 | In an influence diagram, `probabilityOfEvidence` and the posteriors are right while a decision is open and evidence depends on it. These numbers can change. The note says what they mean: the option counts as picked at random, and nobody was told which. |
+| 3803 | `evaluate` with the exact method answers when a state of the target can't happen; it used to end in an internal error. Both methods leave such states out of the PCC, and the new field `impossibleStates` names them, so the PCC of such a target is higher than before. |
 | 736 | A `batch` whose steps come as JSON text, as small models often write them, can no longer save into the read-only examples folder. MCP 1.3.0 has this bug: it checks only steps sent as a list. Such a batch also spaces its new nodes as any other. |
 
 ## 1.3.0 (2026-12-24)

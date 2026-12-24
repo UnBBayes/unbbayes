@@ -243,6 +243,10 @@
   margin-top: 8px;
 }
 
+.account-privacy {
+  margin: 0 0 1rem;
+}
+
 /* a guest's banner: a card on the home page, a strip under the editor's top bar */
 .guest-banner {
   display: flex;
@@ -553,4 +557,23 @@
   .share-rows li > :first-child {
     flex-basis: 100%;
   }
+}
+
+/* deleting the account (#3824) */
+.ub-dialog.delete-account {
+  box-sizing: border-box;
+  width: 460px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.delete-account label,
+.delete-account input {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+}
+
+.delete-account label {
+  margin-bottom: 6px;
 }

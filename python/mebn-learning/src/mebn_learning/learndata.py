@@ -665,8 +665,25 @@ def _over(links: list[str]) -> str:
 def _changed(a: dict) -> str:
     """One of the user's changes to the model, in words."""
     arc = f"{a['parent']} → {a['child']}{_over(a['links'])}"
+    if a.get("not_used") == "one path":
+        return (
+            f"**No longer a choice:** {arc}. When you chose this path, another one led every row to the same rows. With the rows "
+            "that the tables have now, none does, so this run was learned without your choice."
+        )
+    if a.get("not_used"):
+        was = "removed the arc" if a["choice"] == heldout.REMOVE else "chose this path"
+        return (
+            f"**Not used:** {arc}, where you {was}. With the rows that the tables have now, it leads every row to the same rows as "
+            f"the path {_over(a['other'])[2:]}, which you chose too. That one was used."
+        )
     if a["choice"] == heldout.REMOVE:
-        return f"**Removed:** {arc}. {a['child']} was learned and tested again without it."
+        said = f"**Removed:** {arc}. {a['child']} was learned and tested again without it."
+        for other in a.get("no_longer_same", []):
+            said += (
+                f" When you removed it, the path {_over(other)[2:]} led every row to the same rows. Now it doesn't, so it wasn't "
+                "removed with it. If you don't want that one either, remove it too."
+            )
+        return said
     return f"**Path chosen:** {arc}. Another path leads every row to the same rows, so the data can't tell which one is right."
 
 
@@ -917,19 +934,19 @@ def _choices(done, tables: heldout.Tables, settings: dict, dated: dict | None) -
     applied, so that a choice that is written down and the same one by default are one."""
     r = done.report
 
-    def arc(a: dict) -> dict:
+    def arc(x: heldout.ArcChoice) -> dict:
         """Removing an arc removes its equal paths too, so whichever of them was named is one choice."""
-        if a["choice"] != heldout.REMOVE:
-            return a
-        first = tables.first_links(tables.whole.schema.attr(a["child"]).etype)
-        return a | {"links": list(first[tuple(a["links"])])}
+        links = x.links
+        if x.choice == heldout.REMOVE:
+            links = tables.first_links(tables.whole.schema.attr(x.child).etype)[links]
+        return {"child": x.child, "parent": x.parent, "links": list(links), "choice": x.choice}
 
     return {
         "keys": {t["table"]: t["key"] for t in r["tables"] if t["used"]},
         "links": [[k["table"], k["columns"], k["references"], k["ref_columns"], k["used"]] for k in r["links"]],
         "problems": [[p["problem"], p["table"], p["columns"], p.get("references"), p["choice"]] for p in r["problems"]],
         "columns": [[c["table"], c["column"], c["treat"]] for c in r["columns"] if c["learn"]],
-        "arcs": sorted(json.dumps(arc(a), sort_keys=True) for a in settings.get("arc_choices", [])),
+        "arcs": sorted(json.dumps(arc(x), sort_keys=True) for x in tables.arc_choices),
         # Without a later period, rows are hidden at random, whatever the column
         "dates": settings["dates"] if dated and dated["split"] == LATER else None,
         **{k: settings[k] for k in ("seed", "max_parents")},
@@ -1067,13 +1084,22 @@ def _steps(
             ]
             checked["link_choices"] = owndata.link_choices(done.report)
         data = done.loaded
-        arcs = [heldout.ArcChoice(a["child"], a["parent"], tuple(a["links"]), a["choice"]) for a in done.choices.arcs]
+        arcs = [
+            heldout.ArcChoice(
+                a["child"],
+                a["parent"],
+                tuple(a["links"]),
+                a["choice"],
+                tuple(map(tuple, a["same_rows"])) if "same_rows" in a else None,
+            )
+            for a in done.choices.arcs
+        ]
         try:
             tables = heldout.Tables(done.db, done.links, data, arcs)
         except ValueError as e:
             raise InputError(e) from None
         if arcs:
-            settings["arc_choices"] = done.choices.arcs
+            settings["arc_choices"] = [a | tables.overtaken.get(i, {}) for i, a in enumerate(done.choices.arcs)]
         days, dated = by_time(tables, dates)
         if dated and dated["column"]:
             settings["dates"] = {k: dated.get(k) for k in ("column", "unit", "test_from")}

@@ -1,7 +1,7 @@
 # Web sign-in: the screens
 
 **Status:** In review — **Issues:** #1347 (sign-in), #1348 (guests and limits), #1349 (my networks,
-claiming), #1341 (privacy notice), #1352 (tokens page), #3592 (too many editors) — **Updated:** 2026-12-24
+claiming), #1341 (privacy notice), #1352 (tokens page), #3592 (too many editors), #3863 (terms of use) — **Updated:** 2026-12-24
 
 A UX spec by the Org · Product designer. The web login ADR ([web-login.md](web-login.md), #1346) decides
 the mechanics: providers, sessions, guest limits, roles and the privacy rules. This page decides
@@ -65,6 +65,9 @@ name, `View only`, `Share` as an icon and `⋯` with every other command. From 6
  │  provider. No e-mail, no password.         │
  │  Privacy notice ↗                          │
  │                                            │
+ │  By signing in, you accept the             │
+ │  Terms of use ↗.                           │
+ │                                            │
  │  Keep using as a guest                     │
  └────────────────────────────────────────────┘
 ```
@@ -79,6 +82,7 @@ name, `View only`, `Share` as an icon and `⋯` with every other command. From 6
   - A provider that isn't configured isn't shown.
 - **The privacy line** is always visible, never behind a link. `Privacy notice` opens `/privacy`
   in a new tab. Until that page exists (#1341), it opens the privacy section of the user guide.
+- **The line about the terms of use** is below it (§11b).
 - **`Keep using as a guest`** closes the dialog and is a text button.
   - When a limit opened the dialog, it reads `Not now`.
 - **Return:** after the provider, the user lands back on the same page (the same-origin return
@@ -302,7 +306,7 @@ editor where the protocol allows; otherwise the op is rejected and undone. While
   Opened in this browser                                              [Clear list…]
   Class example            opened 3 Dec 2026, by link
  ─────────────────────────────────────────────────────────────────────────────────
-  Privacy · Cookies · Licence · Source · User guide            UnBBayes web 1.2.0
+  Privacy · Cookies · Terms of use · Licence · Source · User guide   UnBBayes web 1.2.0
 ```
 
 | Tab | Guest | Signed in |
@@ -370,6 +374,11 @@ A banner on each network from before accounts, under the top bar. What it says d
  ┌──────────────────────────────────────────────────────────────┐
  │  Share "Asia"                                             ✕  │
  │                                                              │
+ │  Anyone with a link can view or edit the network, as the     │
+ │  link says, without signing in. They can also copy the       │
+ │  network and pass the link on. Copies stay, even after you   │
+ │  revoke the link or delete the network.                      │
+ │                                                              │
  │  Links                                                       │
  │   [ + New link ]  ( Can view ▾ )  ends ( Never ▾ )           │
  │   ┌ Copy this link now. You won't see it again. ───────────┐ │
@@ -383,11 +392,11 @@ A banner on each network from before accounts, under the top bar. What it says d
  │  People                                                      │
  │   Rommel (you)                    Owner                      │
  │   Ana (GitHub) · joined 20 Dec 2026   Can edit ▾    [Remove] │
- │                                                              │
- │  Anyone with a link can view or edit the network, as the     │
- │  link says, without signing in.                              │
  └──────────────────────────────────────────────────────────────┘
 ```
+
+**What a link allows, and copies** ([#3863](https://github.com/UnBBayes/unbbayes/issues/3863)): the paragraph stands above *Links*, so that it is read before a link is made. It is true for both roles:
+someone with `Can view` can export the network and open a copy too. It shows on every server with sharing, also without terms of use (§11b), because it says how sharing works.
 
 **Links**
 
@@ -472,16 +481,53 @@ Sections, top to bottom:
 3. **Sessions:** what signing out ends and what it doesn't (the words are below), then the button
    `Sign out everywhere`.
 4. **Your data:** `Download my data` (JSON plus each network as `.net`).
-5. **Delete account,** at the bottom, as a danger button. It leads through three steps:
-   - export (pre-ticked `Download my data first`);
-   - each shared network: a picker with the people who can edit it, or `Delete it`. If nobody can edit it: `Nobody can take this over: only someone who can edit it can.` with `[Delete it]`, and the way out,
-     `Give someone "Can edit" in Share first`;
-   - type your display name to confirm. Upper and lower case and spaces around it don't matter.
+5. **Delete account,** at the bottom, as a danger button that opens a dialog. Its words are below.
 
-   Above the last field: `This deletes your account and {n} networks. Share links and API tokens stop working now, and people you shared with can't open them any more. This can't be undone.`
-   With networks that go to somebody else: `{m} networks go to the people you chose.`
+`Download my data`, and handing shared networks to somebody who can edit them before the account goes, come later (#3825).
 
-   Below it: `The last copies on our server are removed after 7 days.` The privacy notice says how long the database's own backups last.
+**The words of Delete account** (#3824, [approved on #1341](https://github.com/UnBBayes/unbbayes/issues/1341#issuecomment-8046371448)).
+From top to bottom:
+
+| When | English | Português |
+|---|---|---|
+| Heading on the page and title of the dialog | `Delete account` | `Excluir conta` |
+| Button on the page, which opens the dialog | `Delete account…` | `Excluir conta…` |
+| No networks | `This deletes your account.` | `Isto exclui sua conta.` |
+| 1 network | `This deletes your account and 1 network.` | `Isto exclui sua conta e 1 rede.` |
+| {n} networks | `This deletes your account and {n} networks.` | `Isto exclui sua conta e {n} redes.` |
+| Always | `Share links and API tokens stop working now. This can't be undone.` | `Os links de compartilhamento e os tokens de API deixam de funcionar agora. Não é possível desfazer.` |
+| Networks deleted before that could still be restored | `Networks you deleted before can't be restored any more.` | `As redes que você excluiu antes não podem mais ser restauradas.` |
+| 1 is shared | `The people you shared this one with can't open it any more: {name}.` | `As pessoas com quem você compartilhou esta rede não conseguem mais abri-la: {nome}.` |
+| More are shared | `The people you shared these with can't open them any more: {names}.` | `As pessoas com quem você compartilhou estas redes não conseguem mais abri-las: {nomes}.` |
+| Any is shared | `If someone still needs one, ask them to export it first.` | `Se alguém ainda precisar de uma delas, peça que a exporte antes.` |
+| Any network | `To keep a network, export it first.` `[Go to My networks]` | `Para guardar uma rede, exporte-a antes.` `[Ir para Minhas redes]` |
+| Above the field | `To confirm, type your display name: {name}` | `Para confirmar, digite seu nome de exibição: {nome}` |
+| Below the field, with networks | `Your name and the IDs from your sign-in providers are deleted now, and your networks after {d} days.` | `Seu nome e os IDs dos provedores com que você entra são excluídos agora, e suas redes, depois de {d} dias.` |
+| Below the field, without | `Your name and the IDs from your sign-in providers are deleted now.` | `Seu nome e os IDs dos provedores com que você entra são excluídos agora.` |
+| Buttons | `Delete account`, `Cancel` | `Excluir conta`, `Cancelar` |
+| Afterwards, on the start page | `Your account was deleted.` | `Sua conta foi excluída.` |
+
+- **Shared** is a network that somebody has joined, or one with a share link that still works.
+- **The shared networks are named,** because without a step to hand them over this is the only place where the person sees whose work goes too. `"Chest clinic", "Fire alarm"`: the first 5, then `and {m} more` / `e mais {m}`. The server gives the list, since asking for each network would be too many requests.
+- **{d}** is `deleteRetentionDays`, which the page has already. With 1 it is `1 day` / `1 dia`; with 0 it is the sentence without networks, with `Your name, your networks and the IDs…` / `Seu nome, suas redes e os IDs…`.
+- **{n}** leaves out networks that are deleted already. If there are any, they have the sentence of their own.
+
+**How it behaves**
+
+- **The danger button** is off until the name fits. Upper and lower case and spaces around it don't matter. The focus starts in the field, Esc cancels, and Enter does nothing while the name doesn't fit.
+- **When the sign-in isn't recent,** the dialog that asks to sign in again talks about changing how you sign in. It needs this text here: `To delete your account, first sign in again. This keeps someone else from deleting it if you left a browser open.` / `Para excluir sua conta, entre de novo primeiro. Isso impede que outra pessoa a exclua se você deixou um navegador aberto.`
+- **If it fails,** nothing is deleted, the dialog stays open, and it says `That didn't work. Try again in a minute.`, as elsewhere on the page.
+- **This browser forgets** what it keeps for the account: the list of opened networks, as after *Sign out*, and the edits that weren't sent (`unbbayes.unsent.*`).
+- **Another tab with one of these networks** says `This network was deleted.`, without *Restore*.
+- **Another tab or browser with somebody else's network** must not say that signing in with the same account saves the edits, because that account is gone. The server says why it ends the connection, the edits aren't kept, and the strip has these words, with `[Sign in]`:
+
+| When | English | Português |
+|---|---|---|
+| Always | `Your account was deleted, so you can't edit this network any more.` | `Sua conta foi excluída, então você não pode mais editar esta rede.` |
+| Added, 1 edit not sent | `1 change wasn't saved.` | `1 alteração não foi salva.` |
+| Added, {n} edits not sent | `{n} changes weren't saved.` | `{n} alterações não foram salvas.` |
+
+If the network opens without an account as well, it does so, as after any sign-in that ends, and the edits are sent then.
 
 **The words of Sessions** (#3335). Signing out ends no linked sign-in method and no API token, so scripts
 don't stop. Someone who presses the button because another person got in must know that, and must read it
@@ -535,7 +581,7 @@ The notice is `/privacy`, and Rommel approves its text. It is linked from:
 **On a server run by someone else** with sign-in on, the operator sets the address of their own notice, because this one names who runs the public copy.
 
 **As built ([#3558](https://github.com/UnBBayes/unbbayes/issues/3558)):** the address is `unbbayes.web.auth.privacy-notice`. The footer, its links in the Help menu and the cookie bar
-show only with sign-in on and that address set. Without it the start page keeps today's note. The public copy sets it when its notice exists (#1341).
+show only with sign-in on and that address set. Without it the start page keeps today's note. The public copy sets it to `/privacy`, the page in the program ([#3830](https://github.com/UnBBayes/unbbayes/issues/3830)). The banner's `Learn more` opens the section on guests only there: another operator's notice opens at its start.
 
 ## 11a. The cookie banner (Rommel, 2026-12-14: keep one; Google Analytics may come later)
 
@@ -591,6 +637,20 @@ before identity-linked analytics. GAESA's exact purpose and lifetime are unverif
 notice doesn't list it until the implementer has confirmed both from the host's documentation; until
 then, the bar's wording ("the cookies it needs to work") covers it, and the notice names no cookie
 it can't describe.
+
+## 11b. Where the terms of use are linked ([#3863](https://github.com/UnBBayes/unbbayes/issues/3863))
+
+The *Terms of use* are a short page of their own, apart from the privacy notice, and Rommel approves the text. The name is the same everywhere, also as the page's title. A short *Terms* could be
+taken for the program's licence, which stands beside it. They are linked from:
+
+- **The site footer,** after `Cookies`, and at the same place in the editor's Help menu (`?`). Guests need it there: they use the site without ever seeing the sign-in dialog.
+- **The sign-in dialog:** a line of its own below the privacy line, in the same muted style, whenever the dialog opens: `By signing in, you accept the Terms of use.` The name is the link.
+  - There is no checkbox: signing in is the action, and the line stands beside its buttons.
+  - It is apart from the privacy line, because people accept the terms, but the privacy notice only informs them.
+
+The link opens a new tab, in the editor's language. **It is there only if the server has terms with approved words.** Without them there is no link, no sentence and no empty space. On a server run by
+someone else, the operator can give the address of their own terms, as with the notice. There is no link in the account menu, at the top of `/account`, in the cookie bar or in the guest banner: the
+footer is on those pages already.
 
 ## 12. Session ends while editing (WebSocket 4401, 4403)
 
@@ -675,7 +735,7 @@ For everything on this page that isn't built yet. What is built has its words in
 | Clear list… · Clear this list? The networks stay. To open one again, you need its link. · Clear | Limpar lista… · Limpar esta lista? As redes continuam existindo. Para abrir uma de novo, você precisa do link dela. · Limpar |
 | No networks yet. · Browse the gallery | Nenhuma rede ainda. · Ver a galeria |
 | Nothing shared with you yet. When someone shares a network, open its link and choose Join. | Nada foi compartilhado com você ainda. Quando alguém compartilhar uma rede, abra o link e escolha Participar. |
-| Privacy · Cookies · Licence · Source | Privacidade · Cookies · Licença · Código-fonte |
+| Privacy · Cookies · Terms of use · Licence · Source | Privacidade · Cookies · Termos de uso · Licença · Código-fonte |
 | **Networks from before accounts (§7)** |  |
 | This network was made before accounts. Anyone with its link can open and edit it until {date}. | Esta rede é de antes das contas. Quem tiver o link pode abri-la e editá-la até {data}. |
 | This network stops being reachable by its link on {date}. Claim it or save a copy to keep it. | O link desta rede deixa de funcionar em {data}. Reivindique-a ou salve uma cópia para não perdê-la. |
@@ -701,7 +761,7 @@ For everything on this page that isn't built yet. What is built has its words in
 | {name} can edit again with an edit link that still works. Revoke it first. | {nome} pode voltar a editar com um link de edição que ainda funciona. Revogue-o antes. |
 | Remove {name}? {name} can't open this network any more. | Remover {nome}? {nome} não vai mais conseguir abrir esta rede. |
 | This network has 200 members, the most it can have. The link still opens it. | Esta rede tem 200 participantes, o máximo possível. O link continua abrindo a rede. |
-| Anyone with a link can view or edit the network, as the link says, without signing in. | Quem tiver um link pode ver ou editar a rede, conforme o link, sem entrar em uma conta. |
+| Anyone with a link can view or edit the network, as the link says, without signing in. They can also copy the network and pass the link on. Copies stay, even after you revoke the link or delete the network. | Quem tiver um link pode ver ou editar a rede, conforme o link, sem entrar em uma conta. Também pode copiar a rede e repassar o link. As cópias continuam existindo, mesmo depois que você revoga o link ou exclui a rede. |
 | Only the owner can share this network. Ask {Owner}. | Só o dono da rede pode compartilhá-la. Fale com {Dono}. |
 | Claim this network first to share it. | Reivindique esta rede antes de compartilhá-la. |
 | Anyone with the address can open this network until {date}. · Copy the address | Quem tiver o endereço pode abrir esta rede até {data}. · Copiar o endereço |
@@ -716,10 +776,11 @@ For everything on this page that isn't built yet. What is built has its words in
 | Your data · Download my data · Delete account | Seus dados · Baixar meus dados · Excluir conta |
 | Download my data first | Baixar meus dados antes |
 | Nobody can take this over: only someone who can edit it can. · Give someone "Can edit" in Share first · Delete it | Ninguém pode assumir esta rede: só alguém que possa editá-la. · Antes, dê "Pode editar" a alguém em Compartilhar · Excluir |
-| This deletes your account and {n} networks. Share links and API tokens stop working now, and people you shared with can't open them any more. This can't be undone. | Isto exclui sua conta e {n} redes. Os links de compartilhamento e os tokens de API deixam de funcionar agora, e as pessoas com quem você compartilhou não conseguem mais abri-las. Não dá para desfazer. |
 | {m} networks go to the people you chose. | {m} redes passam para as pessoas que você escolheu. |
 | Type your display name to confirm. · The last copies on our server are removed after 7 days. | Digite seu nome de exibição para confirmar. · As últimas cópias no nosso servidor são removidas depois de 7 dias. |
 | Revoke "{name}"? Scripts that use it stop working now. | Revogar "{nome}"? Os scripts que o usam param de funcionar agora. |
+| **Terms of use (§11b)** |  |
+| By signing in, you accept the Terms of use. | Ao entrar, você aceita os Termos de uso. |
 | **Cookies (§11a)** |  |
 | UnBBayes uses only the cookies it needs to work, for example to keep you signed in, to keep the networks you made or opened as a guest, and to protect forms. No ads. Page views are counted without cookies. | O UnBBayes usa só os cookies de que precisa para funcionar, por exemplo para manter sua conta aberta, guardar as redes que você criou ou abriu como visitante e proteger formulários. Sem anúncios. As visitas às páginas são contadas sem cookies. |
 | Learn more | Saiba mais |
@@ -807,6 +868,7 @@ All four are built in [#3434](https://github.com/UnBBayes/unbbayes/issues/3434);
 - At 375 px no strip, toast or cookie bar covers a button, in English and in Portuguese.
 - Screenshots of §1–§10 in light and dark, in the release kit.
 - The privacy link is reachable from each place in §11. A test checks the dialog's link.
+- The terms of use are reachable from each place in §11b, and nothing of them shows on a server without them. A test checks both.
 - The cookie bar shows on a first visit, `OK` hides it, and it stays hidden on reload. The footer's
   `Cookies` link reopens it. A test checks that no request goes to an analytics host.
 - Frontend evidence before going live (Rommel, 2026-12-14): the flows above run in a real browser,

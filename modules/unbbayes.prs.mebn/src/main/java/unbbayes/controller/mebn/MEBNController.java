@@ -1952,6 +1952,9 @@ public class MEBNController extends NetworkController implements IMEBNMediator, 
 
 				try {
 
+					if (noAnswer == null) { // otherwise the numbers are the ones without findings
+						warnAboutMissedNumbers(ssbn);
+					}
 					if (ssbn.getWarningList().size() > 0) {
 						openWarningDialog();
 					}
@@ -1972,6 +1975,17 @@ public class MEBNController extends NetworkController implements IMEBNMediator, 
 		}
 
 		return ret;
+	}
+
+	/** Adds a warning for each node that didn't end on the probabilities that the user gave it (#3482). */
+	static void warnAboutMissedNumbers(SSBN ssbn) {
+		List<SSBNWarning> warnings = SSBNWarning.missedNumbers(ssbn.getMissedNumbers());
+		if (!warnings.isEmpty()) {
+			if (ssbn.getWarningList() == null) {
+				ssbn.setWarningList(new ArrayList<SSBNWarning>());
+			}
+			ssbn.getWarningList().addAll(warnings);
+		}
 	}
 
 	/**
