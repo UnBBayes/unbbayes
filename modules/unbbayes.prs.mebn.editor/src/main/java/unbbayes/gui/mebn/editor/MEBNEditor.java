@@ -3,6 +3,7 @@ package unbbayes.gui.mebn.editor;
 import java.awt.BorderLayout;
 import java.awt.CardLayout;
 import java.awt.Rectangle;
+import java.awt.event.ComponentEvent;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -337,6 +338,12 @@ public class MEBNEditor extends JPanel {
 			} finally {
 				quiet = false;
 			}
+		}
+
+		/** The canvas moves when it scrolls. The selection stays then; the classic canvas forgets it. */
+		@Override
+		public void componentMoved(ComponentEvent e) {
+			// nothing to do
 		}
 
 		@Override

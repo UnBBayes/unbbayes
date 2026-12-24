@@ -179,6 +179,37 @@ public class MEBNEditorTest {
 		});
 	}
 
+	/** Scrolling moves the canvas, and the classic canvas forgets its selection then. */
+	@Test
+	public void aNodeTheCanvasScrollsToStaysSelected() throws Exception {
+		open(1280);
+		Node node = mfrag("Starship_MFrag").getResidentNodeList().get(0);
+		on(() -> selectRow("Starship_MFrag"));
+		on(() -> {
+			UShape shape = editor.getCanvas().getNodeUShape(node);
+			editor.getCanvas().setPreferredSize(new java.awt.Dimension(4000, 4000));
+			editor.getCanvas().setSize(4000, 4000);
+			shape.setLocation(3000, 3000);
+		});
+		on(() -> editor.getModelTree().getTree().expandRow(rows().indexOf("Starship_MFrag")));
+		on(() -> selectRow(Part.label(node, new Words(Locale.ENGLISH))));
+		on(() -> {
+			assertTrue("it scrolled", editor.getCanvas().getY() < 0);
+			assertEquals(UShape.STATE_SELECTED, editor.getCanvas().getNodeUShape(node).getState());
+			assertEquals(1, editor.getCanvas().getSelectedShapes().size());
+		});
+	}
+
+	@Test
+	public void aNameIsNeverDrawnAsHtml() throws Exception {
+		open(1280);
+		on(() -> {
+			javax.swing.JToolTip tip = editor.getModelTree().getTree().createToolTip();
+			tip.setTipText("<html><img src='file:/x.png'>long");
+			assertNull(tip.getClientProperty(javax.swing.plaf.basic.BasicHTML.propertyKey));
+		});
+	}
+
 	@Test
 	public void aNodeSelectedOnTheCanvasIsSelectedInTheTree() throws Exception {
 		open(1280);

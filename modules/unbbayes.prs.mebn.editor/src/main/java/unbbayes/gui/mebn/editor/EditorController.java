@@ -93,7 +93,10 @@ class EditorController extends NetworkController implements MFragCommands {
 		return was;
 	}
 
-	/** The listener runs after the event that edits the model, so this may be called before the edit is done. */
+	/**
+	 * The listener runs after the event that edits the model, so this may be called before the edit is done. That holds only
+	 * while no command opens a dialog in the middle of an edit: a dialog runs the events that wait, the listener's too.
+	 */
 	private void edited() {
 		edited = true;
 		changed();
