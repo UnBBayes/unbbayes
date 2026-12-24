@@ -19,8 +19,9 @@ ten networks (#742); §5.7 ranks the claims by the strength of the evidence.
   including two networks written for this evaluation. On the networks with realistic tables,
   UnBBayes's own structure learning was 9–67 arcs off even with 10,000 rows. On the perturbed
   twins, whose random tables make strong dependencies, hill climbing did much better and once
-  beat Sonnet (§5.2). Haiku's graphs are weaker. The learner in today's MCP tools does better: 0–11 arcs
-  off on Asia, Ads, Incident and Child with 10,000 rows, and still 35 and 45 on Insurance and Alarm (#1009).
+  beat Sonnet (§5.2). Haiku's graphs are weaker. The learner in today's MCP tools does better on
+  Asia, Ads and Incident: 0–11 arcs off with 10,000 rows. On Child it is a little worse (11, was 9), and on Insurance and
+  Alarm it is still 35 and 45 off (#1009).
 - **Numbers from the model's knowledge: only where common sense pins them.** On Asia it is exact
   because it remembers it. Redraw every table at random (four "perturbed twins") and both Claude
   models are off by 0.25–0.38, whether they answer in text or build a network. Exact inference
