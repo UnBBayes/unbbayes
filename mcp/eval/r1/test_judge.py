@@ -120,9 +120,13 @@ class Check(unittest.TestCase):
 class Label(unittest.TestCase):
 
     def test_only_the_judge_that_passed_may_label(self):
-        settings, who = {"temperature": 0, "seed": 1, "num_predict": 8000}, {"model_digest": "d"}
-        passed = {"qualifies": True, "model_digest": "d", "judge_prompt_sha256": results.JUDGE_PROMPT_SHA256, "settings": dict(settings)}
-        judge.must_have_passed(json.loads(json.dumps(passed)), who, settings)
+        settings, who = {"temperature": 0, "seed": 1, "num_predict": 8000}, {"model_digest": "d", "provider_version": "ollama 1"}
+        passed = {"qualifies": True, "provider_version": "ollama 1", "model_digest": "d", "judge_prompt_sha256": results.JUDGE_PROMPT_SHA256, "settings": dict(settings)}
+        said = []
+        judge.must_have_passed(json.loads(json.dumps(passed)), who, settings, said.append)
+        self.assertEqual(said, [])
+        judge.must_have_passed(passed, {**who, "provider_version": "ollama 2"}, settings, said.append)
+        self.assertEqual(said, ["NOTE: the check was passed with ollama 1, and this is ollama 2"])
         for change, word in (({"qualifies": False}, "not passed"), ({"model_digest": "e"}, "model_digest"),
                              ({"judge_prompt_sha256": "0"}, "judge_prompt_sha256"), ({"settings": {**settings, "seed": 2}}, "settings")):
             with self.assertRaisesRegex(runner.Stop, word):
@@ -143,7 +147,7 @@ class Label(unittest.TestCase):
             lines = [line, dict(line, seed=2, correct=True), dict(line, seed=3, excluded="timed out"), dict(line, arm="engine", tier=results.REFERENCE_TIER)]
             with open(os.path.join(d, "T1.jsonl"), "w") as f:
                 f.writelines(json.dumps(l) + "\n" for l in lines)
-            model, who = Stub([verdict("numeric")]), {"model_id": "stub", "model_digest": "d"}
+            model, who = Stub([verdict("numeric")]), {"model_id": "stub", "model_digest": "d", "provider_version": "ollama 1"}
             run = lambda: judge.label(d, {"T1": {"q1": item}}, model, who, log=lambda *a: None)     # noqa: E731
             self.assertEqual((run(), run()), (1, 0))                                                # what has a label is skipped
             asked = model.requests[0]["messages"][0]["content"]

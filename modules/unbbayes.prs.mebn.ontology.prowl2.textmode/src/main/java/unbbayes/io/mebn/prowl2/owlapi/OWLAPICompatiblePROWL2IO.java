@@ -4038,6 +4038,8 @@ public class OWLAPICompatiblePROWL2IO
 		// save the ontology itself as owl xml file
 		writeOntology(file, ontology);
 
+		ontology.getOWLOntologyManager().setOntologyDocumentIRI(ontology, IRI.create(file)); // its imports are looked for there
+
 		// mark it as the last used ontology
 		this.setLastOWLOntology(ontology);
 
@@ -9600,6 +9602,8 @@ public class OWLAPICompatiblePROWL2IO
 				resetCache();
 			}
 			this.setLastOWLOntology(loadedOntology);
+			// it was read from a stream, so the manager doesn't know in what folder its imports are looked for
+			manager.setOntologyDocumentIRI(loadedOntology, IRI.create(file));
 			OWLAPIObjectEntityContainer.joinDividedClasses(this.getLastOWLOntology()); // before the reasoner starts (#3598)
 		}
 

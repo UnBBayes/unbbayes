@@ -1,5 +1,6 @@
 package unbbayes.prs.bn;
 
+import java.util.Arrays;
 import java.util.List;
 
 import unbbayes.prs.Graph;
@@ -107,12 +108,21 @@ public class JeffreyRuleLikelihoodExtractor extends AbstractLikelihoodExtractor 
 			currentProbability[i] /= total;
 		}
 		
+		if (isImpossible(expectedProbability, currentProbability, node.getStatesSize())) {
+			// No ratio makes a state possible again. With only zeros, the propagation has total 0, and
+			// JunctionTreeAlgorithm#checkEvidence says that the findings can't all be true. The ratio stays in the virtual node
+			// when another finding is taken back, so it must not allow any state: that would be other evidence than the user's (#3667)
+			Arrays.fill(ratio, 0f);
+			return ratio;
+		}
+		
 		// this value will be reused to normalize the ratio
 		total = 0;	
 		// calculate ratio. 
 		for (int i = 0; i < ratio.length; i++) {
-			if (expectedProbability[i] == 0f && currentProbability[i] == 0f) {
+			if (currentProbability[i] == 0f) {
 				// we are changing the probability from 0 to 0. Although 0/0 is not defined, we consider the ratio to be 1 (because they don't change)
+				// or another finding rules out the condition of this column, so what is expected under it has no say (#3667)
 				ratio[i] = 1f;
 			} else {
 				ratio[i] = expectedProbability[i] / currentProbability[i];
@@ -165,6 +175,34 @@ public class JeffreyRuleLikelihoodExtractor extends AbstractLikelihoodExtractor 
 		}
 		
 		return ratio;
+	}
+
+	/**
+	 * @return true if some state should get probability, but is impossible now, under a condition that is possible
+	 */
+	private static boolean isImpossible(float[] expected, float[] current, int states) {
+		for (int i = 0; i < expected.length; i++) {
+			if (expected[i] > 0f && current[i] == 0f && isConditionPossible(current, i, states)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * A column of the table has the states of the main node under one combination of the conditions' states. It holds only
+	 * zeros if the other findings rule that combination out.
+	 * 
+	 * @param cell : any cell of the column
+	 */
+	private static boolean isConditionPossible(float[] current, int cell, int states) {
+		int first = cell - cell % states;
+		for (int i = first; i < first + states && i < current.length; i++) {
+			if (current[i] > 0f) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 }
