@@ -200,6 +200,19 @@ def _build_parser() -> argparse.ArgumentParser:
     i.add_argument("out", type=Path)
     i.add_argument("--rules", choices=sorted(RULE_SETS), default="main", help="preprocessing rule set (default main)")
 
+    d = sub.add_parser(
+        "check-data",
+        help="read your own tables (CSV folder or SQLite), list every problem at once, and apply your choices",
+        description="Reads your tables and never changes them. RUN gets check.json, choices.json, left-out.csv, "
+        "import-report.md and, when nothing is left to decide, data/ for 'learn'. Exit 0: ready to learn. 2: something "
+        "to settle first (it is listed), or a wrong choice. 3: RUN can't be written.",
+    )
+    d.add_argument("source", type=Path, help="a folder of CSV files, with database.json for the keys, or a SQLite file")
+    d.add_argument("run", type=Path, help="the run folder: new, empty, or one of an earlier check")
+    d.add_argument(
+        "--choices", type=Path, default=None, help="your choices, in the form of the run folder's choices.json"
+    )
+
     y = sub.add_parser(
         "dry-load",
         help="load a RelBench database (parquet) against its declaration and report tables, kinds and order; no learning",
@@ -356,6 +369,12 @@ def _build_parser() -> argparse.ArgumentParser:
     x.add_argument("--population", type=Path, required=True, help="the population file (docs/sampling.md)")
     x.add_argument("--seed", type=int, required=True, help="the sampler's seed; the run is determined by it")
     x.add_argument("--out", type=Path, required=True, help="the run folder to write (must not exist or be empty)")
+    x.add_argument(
+        "--continue",
+        dest="go_on",
+        action="store_true",
+        help="go on with the run that failed or was cancelled in --out: keep its finished steps",
+    )
     x.add_argument("--max-parents", type=int, default=2)
     x.add_argument("--no-gates", action="store_true", help="do not search gating contexts")
     x.add_argument(
@@ -440,6 +459,33 @@ def _dry_load(args: argparse.Namespace) -> int:
     return 0
 
 
+def _check_data(args) -> int:
+    """``check-data``: 0 when the tables are ready to learn, 2 when something is left to settle, 3 when RUN can't be written."""
+    from . import owndata
+
+    try:
+        done = owndata.check_to_folder(args.source, args.run, args.choices)
+    except (OSError, owndata.NotOurFolder) as e:
+        print(f"mebn-learning: error: {e}", file=sys.stderr)
+        return 3
+    except owndata.DataCheckError as e:
+        print(f"mebn-learning: error: {e}", file=sys.stderr)
+        return 2
+    r = done.report
+    for p in r["problems"]:
+        print(f"{owndata.problem_text(p)} Choice: {p['choice'] or 'to decide'}.")
+    for c in r["choices_not_used"]:
+        print(f"WARN no such problem in these tables: {c['problem']} in {c['table']}", file=sys.stderr)
+    for text in r["to_settle"]:
+        print(f"TO SETTLE {text}", file=sys.stderr)
+    out = sum(t["left_out"] for t in r["tables"])
+    print(
+        f"wrote {args.run} ({len(r['tables'])} tables, {out:,} rows left out)"
+        + ("" if r["ready"] else "; not ready to learn")
+    )
+    return 0 if r["ready"] else 2
+
+
 def import_warnings(folder: Path) -> list[dict]:
     """What `import` recorded in the data folder about relations it dropped (empty for a folder that was not imported)."""
     marker = folder / WARNINGS_FILE
@@ -479,6 +525,8 @@ def main(argv: list[str] | None = None) -> int:
             print(
                 f"wrote {args.out} ({len(ld.schema.types)} types, {len(ld.schema.attrs)} templates, {sum(ld.row_counts.values())} rows)"
             )
+        elif args.command == "check-data":
+            return _check_data(args)
         elif args.command == "dry-load":
             return _dry_load(args)
         elif args.command == "h5":
@@ -563,6 +611,7 @@ def main(argv: list[str] | None = None) -> int:
                 events=sys.stderr if args.progress == "json" else None,
                 max_cells=args.max_cells,
                 timeout_ms=args.timeout_ms,
+                go_on=args.go_on,
             )
         elif args.command == "report":
             theory = json.loads(args.theory.read_text())

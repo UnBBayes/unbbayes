@@ -1,16 +1,23 @@
 package unbbayes.gui;
 
+import java.awt.AWTEvent;
 import java.awt.BasicStroke;
+import java.awt.Component;
 import java.awt.Cursor;
 import java.awt.Dimension;
+import java.awt.EventQueue;
 import java.awt.Font;
-import java.awt.FontMetrics;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
+import java.awt.Insets;
+import java.awt.KeyboardFocusManager;
 import java.awt.Rectangle;
 import java.awt.RenderingHints;
+import java.awt.event.ActionEvent;
 import java.awt.event.FocusEvent;
 import java.awt.event.FocusListener;
+import java.awt.event.KeyEvent;
+import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.awt.geom.RoundRectangle2D;
 import java.text.MessageFormat;
@@ -21,16 +28,21 @@ import java.util.ResourceBundle;
 
 import javax.accessibility.AccessibleContext;
 import javax.accessibility.AccessibleRole;
+import javax.swing.AbstractAction;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
 import javax.swing.JButton;
+import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JPopupMenu;
 import javax.swing.JScrollPane;
 import javax.swing.JTextArea;
-import javax.swing.JToolTip;
+import javax.swing.KeyStroke;
+import javax.swing.SwingUtilities;
+import javax.swing.event.PopupMenuEvent;
+import javax.swing.event.PopupMenuListener;
 
 import com.formdev.flatlaf.FlatClientProperties;
 import com.formdev.flatlaf.util.UIScale;
@@ -40,7 +52,7 @@ import unbbayes.draw.CanvasPalette;
 /**
  * The line at the bottom of a window that says what the last action did (MEBN editor 2.0, #2876): a text on the left,
  * the number of warnings if there are any, and a value such as the zoom on the right. The number opens the list of
- * warnings.
+ * warnings. A line in the divider's colour separates it from what is above.
  * <p>
  * It needs nothing from the main window, so it works in any window, and it follows a change of theme while it is open.
  * Use it on the interface thread, like every Swing component.
@@ -79,6 +91,10 @@ public class StatusLine extends JPanel {
 	private boolean warningCountFocused;
 	/** The list of warnings opened last, or null; it may be closed by now. */
 	private JPopupMenu openList;
+	/** When the mouse press happened that closed the list last ({@link MouseEvent#getWhen()}), or -1. */
+	private long closedByPressAt = -1;
+	/** Whether the click going on now has closed the list already, so that it must not open it again. */
+	private boolean clickClosedTheList;
 
 	/** An empty status line, in the program's language. */
 	public StatusLine() {
@@ -96,7 +112,24 @@ public class StatusLine extends JPanel {
 		warningCount.putClientProperty(HTML_DISABLE, true);
 		warningCount.setIcon(SvgIcons.load(SvgIcons.LUCIDE_DIR + "triangle-alert.svg", 12));
 		warningCount.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-		warningCount.addActionListener(e -> showWarnings());
+		warningCount.addActionListener(e -> {
+			if (!clickClosedTheList) {
+				showWarnings();
+			}
+		});
+		// Swing closes an open list at the press, before the button sees it; the click must not open it again
+		warningCount.addMouseListener(new MouseAdapter() {
+			@Override
+			public void mousePressed(MouseEvent e) {
+				clickClosedTheList = e.getWhen() == closedByPressAt;
+			}
+
+			@Override
+			public void mouseReleased(MouseEvent e) {
+				// later, because the button may act after this listener
+				SwingUtilities.invokeLater(() -> clickClosedTheList = false);
+			}
+		});
 		warningCount.addFocusListener(new FocusListener() {
 			@Override
 			public void focusGained(FocusEvent e) {
@@ -113,6 +146,7 @@ public class StatusLine extends JPanel {
 		add(text);
 		add(Box.createHorizontalGlue());
 		add(warningCount);
+		value.putClientProperty(HTML_DISABLE, true);
 		add(value);
 		setValue("");
 		setWarnings(null);
@@ -126,10 +160,16 @@ public class StatusLine extends JPanel {
 	 *                gives it whole
 	 */
 	public void setText(String message) {
+		String before = getText();
 		// a blank keeps the line's height
 		text.setText(message == null || message.isEmpty() ? " " : message);
-		// fires a change of the accessible name, which is how a screen reader learns of it
-		text.getAccessibleContext().setAccessibleName(getText());
+		// fires a change of the accessible name, which is how a screen reader learns of it; the same text again, such
+		// as for a second "Deleted.", is a change only if the name was another one in between
+		AccessibleContext accessible = text.getAccessibleContext();
+		if (getText().equals(before)) {
+			accessible.setAccessibleName(null);
+		}
+		accessible.setAccessibleName(getText());
 	}
 
 	/** @return the text, or an empty one */
@@ -137,7 +177,10 @@ public class StatusLine extends JPanel {
 		return text.getText().trim();
 	}
 
-	/** @param shown the value on the right, such as "100%"; null or empty for none */
+	/**
+	 * @param shown the value on the right, such as "100%"; null or empty for none. It is left out while the line is too
+	 *              narrow for it
+	 */
 	public void setValue(String shown) {
 		value.setText(shown);
 		value.setVisible(shown != null && !shown.isEmpty());
@@ -171,7 +214,10 @@ public class StatusLine extends JPanel {
 		return warnings;
 	}
 
-	/** Opens the list of warnings above their number, if there are any. Esc or a click elsewhere closes it. */
+	/**
+	 * Opens the list of warnings above their number, if there are any. Esc, a click elsewhere or a second click on the
+	 * number closes it, and the number gets the keyboard's focus back.
+	 */
 	public void showWarnings() {
 		if (warnings.isEmpty() || !warningCount.isShowing()) {
 			return;
@@ -180,12 +226,65 @@ public class StatusLine extends JPanel {
 		popup.setBorder(BorderFactory.createLineBorder(CanvasPalette.current().nodeBorder()));
 		JScrollPane list = warningList();
 		popup.add(list);
+		// the list has the focus, so it hears Esc itself; Swing's own Esc for menus depends on where the menu opened
+		list.getInputMap(JComponent.WHEN_ANCESTOR_OF_FOCUSED_COMPONENT)
+				.put(KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0), "close");
+		list.getActionMap().put("close", new AbstractAction() {
+			private static final long serialVersionUID = 1L;
+
+			@Override
+			public void actionPerformed(ActionEvent e) {
+				popup.setVisible(false);
+			}
+		});
+		popup.addPopupMenuListener(new ListCloses(popup));
 		Dimension size = popup.getPreferredSize();
 		// against the line's right end when the list is wider than the room to the right of the button
 		int x = Math.min(0, getWidth() - warningCount.getX() - size.width);
 		popup.show(warningCount, x, -warningCount.getY() - size.height); // its bottom on the line's top
 		openList = popup;
 		list.getViewport().getView().requestFocusInWindow(); // so the arrow keys scroll it
+	}
+
+	/** @return the component with the keyboard's focus, or null; a test, whose windows never take the focus, says which */
+	Component focusOwner() {
+		return KeyboardFocusManager.getCurrentKeyboardFocusManager().getFocusOwner();
+	}
+
+	/** Puts the keyboard's focus on the number of warnings; a test counts the calls. */
+	void focusWarningCount() {
+		warningCount.requestFocusInWindow();
+	}
+
+	/** Gives the focus back when the list closes, and remembers the click that closed it. */
+	private final class ListCloses implements PopupMenuListener {
+		private final JPopupMenu popup;
+
+		ListCloses(JPopupMenu popup) {
+			this.popup = popup;
+		}
+
+		@Override
+		public void popupMenuWillBecomeInvisible(PopupMenuEvent e) {
+			AWTEvent cause = EventQueue.getCurrentEvent();
+			closedByPressAt = cause instanceof MouseEvent && cause.getID() == MouseEvent.MOUSE_PRESSED
+					? ((MouseEvent) cause).getWhen() : -1;
+			Component focused = focusOwner();
+			// not when the user went on elsewhere already; a click on something else takes the focus after this
+			if (focused != null && SwingUtilities.isDescendingFrom(focused, popup)) {
+				focusWarningCount();
+			}
+		}
+
+		@Override
+		public void popupMenuWillBecomeVisible(PopupMenuEvent e) {
+			// only closing matters
+		}
+
+		@Override
+		public void popupMenuCanceled(PopupMenuEvent e) {
+			// popupMenuWillBecomeInvisible comes too
+		}
 	}
 
 	/** The list that {@link #showWarnings()} opens, as tall as its warnings need up to a limit. */
@@ -202,7 +301,7 @@ public class StatusLine extends JPanel {
 		area.setFont(font());
 		area.setForeground(palette.text());
 		area.setBackground(palette.nodeFill());
-		area.setMargin(new java.awt.Insets(8, 12, 8, 12)); // FlatLaf scales it
+		area.setMargin(new Insets(8, 12, 8, 12)); // FlatLaf scales it
 		area.setCaretPosition(0);
 		area.getAccessibleContext().setAccessibleName(warningCount.getText());
 		int width = UIScale.scale(LIST_WIDTH);
@@ -213,6 +312,15 @@ public class StatusLine extends JPanel {
 		list.setBorder(BorderFactory.createEmptyBorder());
 		list.setPreferredSize(new Dimension(width, height));
 		return list;
+	}
+
+	/** Leaves the value out when there is no room for it, instead of letting it run out of the line. */
+	@Override
+	public void doLayout() {
+		super.doLayout();
+		if (value.isVisible() && value.getX() + value.getWidth() > getWidth() - getInsets().right) {
+			value.setSize(0, value.getHeight());
+		}
 	}
 
 	/** Adds the focus outline of the new design: 2 px in the text colour, 3 px outside the button. */
@@ -246,8 +354,10 @@ public class StatusLine extends JPanel {
 	private void applyTheme() {
 		CanvasPalette palette = CanvasPalette.current();
 		setBackground(palette.nodeFill());
-		setBorder(BorderFactory.createEmptyBorder(UIScale.scale(5), UIScale.scale(12), UIScale.scale(6),
-				UIScale.scale(12)));
+		setBorder(BorderFactory.createCompoundBorder(
+				BorderFactory.createMatteBorder(Math.max(1, UIScale.scale(1)), 0, 0, 0, palette.divider()),
+				BorderFactory.createEmptyBorder(UIScale.scale(5), UIScale.scale(12), UIScale.scale(6),
+						UIScale.scale(12))));
 		Font font = font();
 		text.setFont(font);
 		text.setForeground(palette.mutedText());
@@ -259,7 +369,7 @@ public class StatusLine extends JPanel {
 		warningCount.setFont(font);
 		warningCount.setForeground(palette.warning());
 		warningCount.setIconTextGap(UIScale.scale(5));
-		warningCount.setMargin(new java.awt.Insets(0, 4, 0, 4));
+		warningCount.setMargin(new Insets(0, 4, 0, 4));
 	}
 
 	private static Font font() {
@@ -292,39 +402,13 @@ public class StatusLine extends JPanel {
 		return openList;
 	}
 
+	/** @return the label with the value on the right, for tests */
+	JLabel getValueLabel() {
+		return value;
+	}
+
 	/** @return the label with the text, for tests */
 	JLabel getTextLabel() {
 		return text;
-	}
-
-	/** A label that gives way to what is on its right, and whose tooltip is its text when that is cut. */
-	private static class CutLabel extends JLabel {
-
-		private static final long serialVersionUID = 1L;
-
-		CutLabel() {
-			super(" ");
-			putClientProperty(HTML_DISABLE, true);
-			setToolTipText(""); // registers it for tooltips; the text is decided when one is asked for
-		}
-
-		@Override
-		public Dimension getMinimumSize() {
-			return new Dimension(0, super.getMinimumSize().height);
-		}
-
-		/** A tooltip that shows the text as it is, like the label. */
-		@Override
-		public JToolTip createToolTip() {
-			JToolTip tip = super.createToolTip();
-			tip.putClientProperty(HTML_DISABLE, true);
-			return tip;
-		}
-
-		@Override
-		public String getToolTipText(MouseEvent event) {
-			FontMetrics metrics = getFontMetrics(getFont());
-			return metrics.stringWidth(getText()) > getWidth() - getInsets().right ? getText() : null;
-		}
 	}
 }

@@ -248,6 +248,9 @@ A page on the evaluation is planned in [issue #151](https://github.com/UnBBayes/
 - **File > Save as...** (Ctrl+I) asks for a file name. The filter is **Net (.net), XMLBIF (.xml), NET in
   GZIP (.net.gz)**: the format follows the extension you type. A message **File saved** confirms it, and the
   window title shows the new name.
+- **When a file is already there**, UnBBayes asks *Do you want to replace it?* before it writes anything. The question
+  names every file that would be replaced: a MEBN model, for example, is saved as `X.ubf`, `X.owl` and
+  `X.repository`, and an MSBN as one file for each section, in the folder you choose.
 - **File > Recent Files** lists the files opened before.
 - **Closing a network with unsaved changes** asks *Save changes to asia.net?*, with **Save**, **Don't save** and
   **Cancel**. A change counts by content: what you change and change back is not a change, and neither are compiling

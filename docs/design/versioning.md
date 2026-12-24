@@ -163,6 +163,10 @@ contract (§1):
     lets through. The version in `versions.txt` and every older published one still need their section. Where the
     check is run for main, or without `--target`, every published version needs one. `--check-frozen-pr` keeps the
     rule above: a product branch never removes another module's section.
+  - **Main takes the final notes before the tag** (the Uber TL's ruling, 2026-12-24, #3112). A pull request into main may
+    change the section of a cut release to exactly the one on its release branch, the whole section; any other edit still
+    fails `--check-frozen-pr`. `--compare-notes release/4.51.1` compares the two on GitHub and names each difference. The
+    captain runs it before the tag: after it, `--check-frozen` stops every merge into main until they are equal.
   - **A cut plug-ins branch counts as cut** (#3079). `release/plugins-4.50.0-p3` ships many modules, and its name has none of
     their versions. So both checks read its `pom.xml` files: from the cut on, a module with a final version there
     (no `-SNAPSHOT`) has its `RELEASE.txt` section of that version frozen, and main may take the module's next version.
@@ -237,10 +241,13 @@ If Rommel rejects trigger 2, only edit 7's id rename is skipped, and `core-java-
 ## 6. Plug-in compatibility
 
 - **What a plug-in declares:** `<import plugin-id="unbbayes.util.extension.core" plugin-version="4.49.0"
-  match="compatible"/>`, which in JPF means the same major and at least that version. JPF 1.5's match
-  rules should be checked against its documentation in #1048; that's unverified here. From 4.49.0 on,
-  a 5.0 core refuses 4.x plug-ins **at load, with a clear message**, not with a `NoSuchMethodError` in
-  the middle of a session.
+  match="compatible"/>`, which in JPF means the same major and at least that version. #1434 checked this
+  against JPF 1.5 on Java 21 and 25 (`PluginVersionMatchTest`): a 5.0 core refuses such a plug-in **at load,
+  with a clear message**, not with a `NoSuchMethodError` in the middle of a session. A version without
+  `match` means the same.
+- **What doesn't protect a 5.0 core:** `match="greater-or-equal"`, and an import without a version. JPF
+  accepts any later core for both, 5.0 included. On 2026-12-23, 80 of the 114 core imports in this
+  repository's descriptors were like that (20 and 60), so those 4.x plug-ins would load on 5.0 (#3167).
 - **What #1048 enforces in CI:**
   - japicmp compares the plug-in-facing packages against the last release tag of the same major;
   - a binary or source break fails the build unless the major is bumped;

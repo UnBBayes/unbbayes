@@ -49,11 +49,20 @@ final class ScriptErrors {
 
 	/**
 	 * @param compiler the node's compiler, which accepted the script; the list is empty for another plug-in's compiler
-	 * @return what is probably a mistake although the script compiles, such as a misspelt state
+	 * @return what is probably a mistake although the script compiles, such as a misspelt state; empty when the check itself fails
 	 */
 	static List<LpdDiagnostic> warnings(ICompiler compiler, ResidentNode node, String script) {
-		return compiler == null || compiler.getClass() != Compiler.class ? Collections.<LpdDiagnostic>emptyList()
-				: LpdChecker.warnings(script, node);
+		if (compiler == null || compiler.getClass() != Compiler.class) {
+			return Collections.emptyList();
+		}
+		try {
+			return LpdChecker.warnings(script, node);
+		} catch (RuntimeException e) {
+			// The script compiled. The editors call this where they catch the compiler's errors, so without this they would show the
+			// failure as an error in the script (#3161).
+			e.printStackTrace();
+			return Collections.emptyList();
+		}
 	}
 
 	/**

@@ -325,6 +325,43 @@ public class UnsavedChangesTest {
 		assertTrue(result(closing));
 	}
 
+	/** A name without extension, saved as .net.gz, is written as it is: the question about it comes after the format (#3047). */
+	@Test(timeout = 60000)
+	public void aFormatPickedLaterAsksAboutItsFile() throws Exception {
+		NetworkWindow window = open("a.net");
+		File before = window.getFile();
+		File plain = new File(folder.getRoot(), "asia");
+		java.nio.file.Files.write(plain.toPath(), "mine".getBytes("UTF-8"));
+		for (String answer : new String[] { "replaceFileNo", "replaceFileYes" }) {
+			SwingUtilities.invokeLater(() -> frame.saveSelectedWindow(true));
+			choose(plain);
+			JDialog formats = question("IOConflictTitle");
+			onEdt(() -> {
+				JOptionPane pane = all(formats, JOptionPane.class, new ArrayList<>()).get(0);
+				pane.setInputValue(".net.gz");
+				pane.setValue(JOptionPane.OK_OPTION);
+				return null;
+			});
+			JDialog replace = question("replaceFileTitle");
+			assertEquals("asia already exists. Do you want to replace it?",
+					onEdt(() -> all(replace, JOptionPane.class, new ArrayList<>()).get(0).getMessage()));
+			assertEquals("untouched so far", 4, plain.length());
+			press(replace, answer);
+			if (answer.equals("replaceFileNo")) {
+				SwingUtilities.invokeAndWait(() -> { });
+				assertEquals("cancelled", 4, plain.length());
+				assertEquals(before, onEdt(window::getFile));
+			}
+		}
+		JDialog saved = question("sucess");
+		onEdt(() -> {
+			saved.dispose();
+			return null;
+		});
+		assertTrue("written as gzip", java.nio.file.Files.readAllBytes(plain.toPath())[0] == 0x1f);
+		assertFalse(new File(folder.getRoot(), "asia.net").exists());
+	}
+
 	// ---- what is no change
 
 	/**
@@ -334,7 +371,7 @@ public class UnsavedChangesTest {
 	@Test(timeout = 600000)
 	public void openingCompilingAndEvidenceAreNoChange() throws Exception {
 		List<File> files = NetworkContentTest.examples();
-		files.removeIf(f -> !f.getName().matches("asia\\.net|Football\\.net|car_buyer.*\\.xml|CN\\.xml"));
+		files.removeIf(f -> !f.getName().matches("asia\\.net|Football\\.net|car_buyer.*|CN\\.xml"));
 		assertTrue(files.toString(), files.size() >= 4);
 		for (File file : files) {
 			NetworkWindow window = onEdt(() -> {
