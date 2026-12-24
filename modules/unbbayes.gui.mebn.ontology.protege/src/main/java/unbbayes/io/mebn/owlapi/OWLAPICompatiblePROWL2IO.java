@@ -691,26 +691,16 @@ public class OWLAPICompatiblePROWL2IO extends OWLAPICompatiblePROWLIO implements
 					if (container instanceof OWLAPIObjectEntityContainer) {
 						// this is a special case which needs attention, because we don't want to create owl classes in original ontologies at this point
 						// create object entity without adding new class to ontology
-						objectEntityMebn = ((OWLAPIObjectEntityContainer) container).createObjectEntity(objectEntityName, false);
+						// only below its parent: without a parent here, it would be below Thing too (#3598)
+						OWLAPIObjectEntityContainer owlContainer = (OWLAPIObjectEntityContainer) container;
+						boolean backup = owlContainer.isToCreateOWLEntity();
+						owlContainer.setToCreateOWLEntity(false);
 						try {
-							// register uri in advance, so that container can make references to it when registering subclasses
-							IRIAwareMultiEntityBayesianNetwork.addIRIToMEBN(mebn, objectEntityMebn, subClass.getIRI());
-						} catch (Exception e) {
-							e.printStackTrace();
+							objectEntityMebn = container.createObjectEntity(objectEntityName, parentObjectEntity);
+						} finally {
+							owlContainer.setToCreateOWLEntity(backup);
 						}
-						ObjectEntity referenceToObjectEntity = objectEntityMebn;
-						// add as child (this will reuse existing object entity if name is already used)
-						objectEntityMebn = container.createObjectEntity(objectEntityName, parentObjectEntity ); 	
-						if (referenceToObjectEntity != objectEntityMebn) {
-							System.err.println("Warning: two different instances of object entities were created for same IRI " + subClass.getIRI());
-							System.err.println("The program can continue, but this is likely a bug. Please, report.");
-							try {
-								// register uri in advance, so that container can make references to it when registering subclasses
-								IRIAwareMultiEntityBayesianNetwork.addIRIToMEBN(mebn, objectEntityMebn, subClass.getIRI());
-							} catch (Exception e) {
-								e.printStackTrace();
-							}
-						}
+						IRIAwareMultiEntityBayesianNetwork.addIRIToMEBN(mebn, objectEntityMebn, subClass.getIRI());
 					} else {
 						objectEntityMebn = container.createObjectEntity(objectEntityName, parentObjectEntity ); 	
 						try {
