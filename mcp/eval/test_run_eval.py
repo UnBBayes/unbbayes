@@ -18,6 +18,7 @@ import unittest
 import zipfile
 from unittest import mock
 
+import report
 import run_eval
 
 
@@ -94,6 +95,30 @@ class WithoutJava(unittest.TestCase):
             with mock.patch.object(run_eval, "NETS", nets), mock.patch.object(run_eval, "BNLEARN_SHA256", pinned), \
                     mock.patch.object(run_eval.urllib.request, "urlopen", side_effect=AssertionError("downloaded")):
                 self.assertEqual(os.path.join(nets, "true-child.net"), run_eval.fetch_bnlearn("child"))
+
+class HybridReportTest(unittest.TestCase):
+
+    def test_errors_and_counts(self):
+        data = {"key": "data|asia", "model": None, "net": "asia", "runs": [
+            {"arm": arm, "n": n, "mean_error": e} for n in report.SIZES
+            for arm, e in (("data-k2-random-order", 0.3), ("data-k2-random-order", 0.1), ("data-hill-climbing-bic", 0.15),
+                           ("true-structure-fit", 0.005))]}
+        reply = lambda rep, own, hybrid: {"key": "k", "model": "m", "net": "asia", "rep": rep, "runs": [
+            {"arm": "knowledge", "mean_error": own, "models": ["m-1"], "cost_usd": 0.5}] + (
+            [] if own is None else [{"arm": "hybrid-fit", "n": n, "mean_error": hybrid} for n in report.SIZES])}
+        rows = [data, reply(1, 0.2, 0.01), reply(2, 0.4, 0.02), reply(3, None, None)]
+        cell = report.hybrid_errors(rows)["m"]["asia"]
+        self.assertEqual((3, 1), (cell["runs"], cell["failed"]))
+        self.assertAlmostEqual(0.3, cell["own"])
+        self.assertAlmostEqual(0.015, cell["hybrid", 100])
+        self.assertAlmostEqual(0.15, cell["data", 100])                 # K2's mean is 0.2; hill climbing is better
+        self.assertEqual((1, 0, 0), report.against([cell], ("hybrid", 100), ("data", 100)))
+        self.assertEqual((0, 1, 0), report.against([cell], ("hybrid", 100), ("ceiling", 100)))
+        text = "\n".join(report.hybrid_tables(rows, []))
+        self.assertIn("## m (`m-1`)", text)
+        self.assertIn("3 replies, 1 without a usable network, $1.50", text)
+        self.assertIn("| asia | 2 | 0.300 | 0.015 | 0.150 | 0.005 |", text)
+
 
 class PlanOnlyTest(unittest.TestCase):
     """--plan-only (#1009): no API key, a limit, and nothing recorded for a call that failed. No model is called."""
