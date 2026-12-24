@@ -127,6 +127,10 @@ public class AssistantResources extends ListResourceBundle {
 			{ "reject", "Reject" },
 			{ "applied", "Applied as one step: Edit > Undo takes it back." },
 			{ "rejected", "Rejected; nothing changed." },
+			{ "proposalDropped", "The proposed change wasn't made, because a new conversation started. Ask again if you still want it." },
+			{ "oldUndo", "This card is from an earlier conversation, so it has no Undo. Edit > Undo in that network's window takes back its last change." },
+			{ "oldRedo", "This card is from an earlier conversation, so it has no Redo. Edit > Redo in that network's window brings back the last change you undid." },
+			{ "oldClear", "This card is an older one, so it has no Clear. Reset beliefs in that network's window clears its evidence." },
 			{ "compiledMode", "Switch to edit mode to apply changes." },
 			{ "error", "The model could not answer: {0}" },
 			{ "redirected", "the service at this address passes requests on to {0}. Nothing was sent there. If you trust that address, put it in Settings." }, // {0}: scheme and host (#2940)
