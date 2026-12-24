@@ -33,12 +33,12 @@ class StepThreeNoteTest(unittest.TestCase):
                 return tuple(int(n) for n in parts[1].split("."))
         self.fail("released-versions.txt has no unbbayes line")
 
-    def test_templates_carry_the_note_from_4_49_0_on_and_not_before(self):
-        """Before 4.49.0 is the published release, the templates render the published pages, which must not claim the
-        deprecation; from 4.49.0 on they must carry the three blocks (the step-3 kit pastes them in)."""
+    def test_templates_carry_the_note_for_4_49_and_4_50_only(self):
+        """The module was deprecated in 4.49.0 and removed in 4.50.0, so the templates of those two releases carry the
+        note. An earlier release must not claim it, and a later one says only what is new since 4.50.0 (#2856)."""
         templates = Path(__file__).parent / "templates"
         pages = ["whats-new-en.md", "whats-new-pt.md", "release-notes.md"]
-        carries = self.published_core() >= (4, 49, 0)
+        carries = (4, 49, 0) <= self.published_core() < (4, 51, 0)
         for name in pages:
             text = (templates / name).read_text(encoding="utf-8")
             if carries:
@@ -46,11 +46,17 @@ class StepThreeNoteTest(unittest.TestCase):
                 self.assertIn("4.50.0", text, name)
                 self.assertIn("#1564", text, name)
                 self.assertIn("#1329", text, name)
-            else:
-                self.assertNotIn("springframework", text, name)
         for template in templates.glob("*.md"):
-            if template.name not in pages and not carries:
+            if not carries:
                 self.assertNotIn("springframework", template.read_text(encoding="utf-8"), template.name)
+
+    def test_the_4_50_0_pages_keep_the_removal(self):
+        """The what's-new pages of 4.50.0 are frozen: a reader must still find the removal there."""
+        docs = Path(__file__).resolve().parents[3] / "docs"
+        for page in ("project/whats-new/4.50.0.md", "pt/novidades/4.50.0.md"):
+            text = (docs / page).read_text(encoding="utf-8")
+            self.assertIn("modules/unbbayes.server.springframework.boot", text, page)
+            self.assertIn("#1564", text, page)
 
 
 if __name__ == "__main__":

@@ -41,7 +41,15 @@ barra de ferramentas ganha um botão para uma nova MEBN. As duas últimas seçõ
 O MEBN Gibbs precisa de mais dois plug-ins, instalados do mesmo jeito: o plug-in de amostragem de Gibbs
 (`unbbayes.simulation.sampling.GibbsSampling-<versão>-dist.zip`) e o que ele usa, a amostragem de Monte Carlo
 (`unbbayes.simulation.montecarlo.sampling-<versão>-dist.zip`). Se faltar um deles, **Grounded Gibbs Sampling**
-não aparece na lista **SSBN Algorithm**, e o UnBBayes escreve um aviso no console com o nome do plug-in que falta.
+não aparece na lista **SSBN Algorithm**, e o UnBBayes mostra na abertura um aviso com o nome do plug-in que falta:
+descompacte o ZIP dele também e abra o UnBBayes de novo. (A frase que cita os plug-ins ainda aparece em inglês.)
+
+![O aviso na abertura: a amostragem de Gibbs não pode ser usada, porque precisa do plug-in de amostragem de Monte Carlo](../assets/tutorials/mebn-pt/light/missing-plugin.png#only-light)
+![O aviso na abertura: a amostragem de Gibbs não pode ser usada, porque precisa do plug-in de amostragem de Monte Carlo](../assets/tutorials/mebn-pt/dark/missing-plugin.png#only-dark)
+
+Você também pode descompactar plug-ins em **`~/.unbbayes/plugins`**, uma pasta só sua, dentro da sua pasta pessoal,
+que o UnBBayes cria na primeira vez que abre. Os plug-ins de lá continuam quando você troca a instalação. Ponha cada
+plug-in em uma só das duas pastas: uma segunda cópia é recusada.
 
 ### Encontre o plug-in
 
