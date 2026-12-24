@@ -35,7 +35,8 @@ import org.json.JSONTokener;
  * <li>{@code asks}: writes the arguments and the file of {@code --known} into --out, which is a file here (#3023).</li>
  * <li>{@code ask-refused}: no answer, with the reason as the program gives it, exit 1.</li>
  * <li>{@code tables}: {@code check-data}, with the answers that the real program gave (check-data.json, #3019; python/mebn-learning's
- * test_window_answers.py records them). The name of the tables' folder says which; choices without an answer are an error.</li>
+ * test_window_answers.py records them). The name of the tables' folder says which, or the file now.txt in
+ * it, for tables that the user changed; choices without an answer are an error.</li>
  * <li>{@code tables} also answers {@code learn-data --estimate-only}: 4 minutes with 2 parents, and with 3 over an hour, which is over the limit.
  * {@code tables-long} is over it with 2 too, {@code tables-large} needs too much memory with 3, {@code tables-slow} takes a while to say it, and
  * {@code tables-untimed} can't. Without that option, it is a run that ends well; {@code tables-over} can't say it either, and refuses a run over
@@ -180,7 +181,9 @@ public final class FakeMebnLearning {
 			Thread.sleep(600000L);
 		}
 		InputStream recorded = FakeMebnLearning.class.getResourceAsStream("check-data.json");
-		JSONObject said = new JSONObject(new JSONTokener(recorded)).getJSONObject(new File(args[1]).getName());
+		File changed = new File(args[1], "now.txt");
+		JSONObject said = new JSONObject(new JSONTokener(recorded))
+				.getJSONObject(changed.isFile() ? new String(Files.readAllBytes(changed.toPath()), StandardCharsets.UTF_8) : new File(args[1]).getName());
 		recorded.close();
 		String asked = all(new JSONObject(new String(Files.readAllBytes(new File(arg(args, "--choices")).toPath()), StandardCharsets.UTF_8)));
 		for (Object o : said.getJSONArray("answers")) {

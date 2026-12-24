@@ -481,6 +481,122 @@ public class OwnTablesTest extends OwnTablesCase {
 		assertEquals("Reading | 18 | Heat | Machine", rows("tables").get(1));
 	}
 
+	// ---- the columns of a link aren't learned (#3313)
+
+	private static final String NOT_LEARNED = "The columns Machine and Day are used to find the row in Reading, so they aren't learned themselves. If one of them matters, add a copy of it to Alarm "
+			+ "under another name, then read the tables again. The copy can be learned, unless it is a date.";
+
+	/** From now on, the tables that are open have what those of another recorded case have. */
+	private void change(String now) throws Exception {
+		Files.write(new File(tmp.getRoot(), "alarms/now.txt").toPath(), now.getBytes(StandardCharsets.UTF_8));
+	}
+
+	private void select(int row) throws Exception {
+		on(() -> {
+			((JTable) Ui.named(w, "tables")).setRowSelectionInterval(row, row);
+			return null;
+		});
+	}
+
+	@Test
+	public void aStatedLinkOfSeveralColumnsSaysThatTheyArentLearned() throws Exception {
+		open("alarms");
+		assertEquals("Alarm", on(() -> ((JTable) Ui.named(w, "tables")).getValueAt(2, 0)));
+		select(1);
+		assertNull("a link of one column costs nothing", text("notLearned0"));
+		select(2);
+		assertEquals(NOT_LEARNED, text("notLearned0"));
+		change("alarms-copy");
+		click("readAgain");
+		assertEquals("Alarm | 24 | Kind, Weekday | Reading", rows("tables").get(2));
+	}
+
+	@Test
+	public void editKeysSaysItUnderTheLinkAndReadsAgainOnThePage() throws Exception {
+		open("alarms");
+		select(1);
+		click("editKeys");
+		assertHas("Keys of Reading");
+		assertNull(text("notLearned0"));
+		click("cancelKeys");
+		select(2);
+		click("editKeys");
+		assertEquals(NOT_LEARNED, text("notLearned0"));
+		assertNull(on(() -> Ui.named(w, "part4")));
+		change("alarms-copy");
+		on(() -> {
+			((AbstractButton) Ui.named(w, "notLearned0Read")).doClick(0);
+			assertFalse("nothing can be changed while it reads", Ui.named(w, "part0").isEnabled() || Ui.named(w, "keysOf").isEnabled() || Ui.named(w, "main").isEnabled());
+			assertTrue(Ui.named(w, "cancelKeys").isEnabled());
+			return null;
+		});
+		read();
+		assertHas("Keys of Alarm", "Weekday");
+		assertEquals(NOT_LEARNED, text("notLearned0"));
+		assertTrue(canClick("part4") && canClick("main"));
+		click("removeLink0");
+		assertNull("it goes with its link", text("notLearned0"));
+	}
+
+	@Test
+	public void readingAgainKeepsWhatWasChangedOnThePage() throws Exception {
+		open("alarms");
+		select(2);
+		click("editKeys");
+		click("removeLink0");
+		click("addLink");
+		pick("newLinkTo", "Reading");
+		assertEquals(NOT_LEARNED, text("newLinkNote"));
+		change("alarms-copy");
+		click("newLinkNoteRead");
+		assertEquals("the new link is still there, and counted", "24 of 24 rows of Alarm find their row in Reading.", text("newLinkResult"));
+		assertNotNull(on(() -> Ui.named(w, "part4")));
+		click("addThisLink");
+		assertEquals(NOT_LEARNED, text("notLearned0"));
+		click("main");
+		assertEquals("Alarm | 24 | Kind, Weekday | Reading", rows("tables").get(2));
+	}
+
+	@Test
+	public void whatTheFilesDontHaveAnyMoreIsTakenOut() throws Exception {
+		open("alarms");
+		select(2);
+		click("editKeys");
+		click("part3");
+		assertEquals("id and Kind together name all 24 rows.", text("keyResult"));
+		change("alarms-less");
+		click("notLearned0Read");
+		assertHas("Keys of Alarm", "Level", "None yet.");
+		assertTrue("id is still ticked", picked("part0"));
+		assertEquals("id names all 24 rows.", text("keyResult"));
+	}
+
+	@Test
+	public void withAFileThatCantBeReadThePageDataSaysWhy() throws Exception {
+		open("alarms");
+		select(2);
+		click("editKeys");
+		change("broken");
+		click("notLearned0Read");
+		assertNull("Edit keys is closed", on(() -> Ui.named(w, "keysPage")));
+		assertHas("Shop.csv can't be read", "Line 4 of the file");
+	}
+
+	@Test
+	public void cancelWhileItReadsAgainLeavesThePage() throws Exception {
+		open("alarms");
+		select(2);
+		click("editKeys");
+		on(() -> {
+			((AbstractButton) Ui.named(w, "notLearned0Read")).doClick(0);
+			((AbstractButton) Ui.named(w, "cancelKeys")).doClick(0);
+			return null;
+		});
+		read();
+		assertNull(on(() -> Ui.named(w, "keysPage")));
+		assertEquals("3 tables, 48 rows. Nothing to fix.", text("status"));
+	}
+
 	// ---- the picture, the words
 
 	/** Every arrow goes around the tables that it passes, and a ring of links has a picture too. */
