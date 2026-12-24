@@ -6,6 +6,7 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
+import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.IdentityHashMap;
@@ -27,6 +28,7 @@ import unbbayes.prs.INode;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.Clique;
 import unbbayes.prs.bn.IRandomVariable;
+import unbbayes.prs.bn.JunctionTree;
 import unbbayes.prs.bn.JunctionTreeAlgorithm;
 import unbbayes.prs.bn.PotentialTable;
 import unbbayes.prs.bn.ProbabilisticNetwork;
@@ -106,6 +108,42 @@ public class SeveralDecisionsTest {
 		assertPlan(d2, 50, -40, "s0");
 	}
 
+	/**
+	 * U has nothing to do with a decision: it is .25 * 40 + .75 * 80 = 70 whatever is decided. V adds 70 or 60. Core 4.52 left U out,
+	 * because A and the decisions have no node in common, and showed 70 and 60 (#3531).
+	 */
+	@Test
+	public void aUtilityWithoutADecision() throws Exception {
+		ProbabilisticNode a = add(new ProbabilisticNode(), "A", 2);
+		set(a, .25, .75);
+		set(add(new UtilityNode(), "U", 0, a), 40, 80);
+		DecisionNode d0 = add(new DecisionNode(), "D0", 2);
+		DecisionNode d1 = add(new DecisionNode(), "D1", 2, d0);
+		set(add(new UtilityNode(), "V", 0, d1), 70, 60);
+		JunctionTreeAlgorithm algorithm = new JunctionTreeAlgorithm(net);
+		algorithm.run();
+		d0.addFinding(1);
+		algorithm.propagate();
+		assertArrayEquals(new double[] { 140, 130 }, numbers(d1), 1e-4);
+		// what is told from one part to the other is told once, also after a reset and a second propagation
+		algorithm.propagate();
+		assertArrayEquals(new double[] { 140, 130 }, numbers(d1), 1e-4);
+		algorithm.reset();
+		a.addFinding(1);
+		algorithm.propagate();
+		assertArrayEquals(new double[] { 150, 140 }, numbers(d1), 1e-4);
+		algorithm.reset();
+		algorithm.propagate();
+		assertArrayEquals(new double[] { 140, 140 }, numbers(d0), 1e-4);
+		// the plug-in for incremental compilation makes the tables of a tree again like this
+		Method setInitialized = JunctionTree.class.getDeclaredMethod("setInitialized", boolean.class);
+		setInitialized.setAccessible(true);
+		setInitialized.invoke(net.getJunctionTree(), false);
+		algorithm.reset();
+		algorithm.propagate();
+		assertArrayEquals(new double[] { 140, 140 }, numbers(d0), 1e-4);
+	}
+
 	private void assertPlan(DecisionNode decision, double first, double second, String... best) {
 		BestPlan.Entry entry = BestPlan.of(net).getEntry(decision);
 		assertArrayEquals(new double[] { first, second }, entry.getValues(), 1e-4);
@@ -121,9 +159,13 @@ public class SeveralDecisionsTest {
 		ProbabilisticNode f = add(new ProbabilisticNode(), "F", 2, d2);
 		set(f, 0, 1, .5, .5);
 		set(add(new UtilityNode(), "U", 0, d0, d2), -10, -20, -30, -40);
-		new JunctionTreeAlgorithm(net).run();
+		JunctionTreeAlgorithm algorithm = new JunctionTreeAlgorithm(net);
+		algorithm.run();
 		d1.addFinding(0);
 		f.addFinding(0);
+		algorithm.propagate();
+		assertEquals(0, d2.getMarginalAt(0), 0);
+		assertEquals(-30, d2.getMarginalAt(1), 1e-4); // with D0 = s0
 		BestPlan plan = BestPlan.of(net);
 		for (Node node : new Node[] { d0, d2 }) {
 			assertEquals(BestPlan.Status.DECIDE_FIRST, plan.getEntry(node).getStatus());
@@ -135,142 +177,79 @@ public class SeveralDecisionsTest {
 
 	/**
 	 * Decisions in a row, each with its own utility. The decision i sees the score i, which matters again for the decision
-	 * <code>i + scores</code>. The links between a decision's neighbours put all the scores into one clique.
+	 * <code>i + scores</code>. Core 4.52 linked what a decision sees, which put all the scores into one clique: with 11 of them it had
+	 * more than four million cells, and links were left out.
 	 */
-	private DecisionNode[] scores(int scores) throws Exception {
-		return scores(scores, 1);
-	}
-
-	/** @param seen the number of scores that the first decision sees */
-	private DecisionNode[] scores(int scores, int seen) throws Exception {
-		ProbabilisticNode[] score = new ProbabilisticNode[scores];
-		for (int i = 0; i < scores; i++) {
+	@Test(timeout = 20000)
+	public void whatADecisionSeesIsNotLinked() throws Exception {
+		ProbabilisticNode[] score = new ProbabilisticNode[11];
+		for (int i = 0; i < score.length; i++) {
 			score[i] = add(new ProbabilisticNode(), "S" + i, 4);
 			set(score[i], .25, .25, .25, .25);
 		}
-		DecisionNode[] row = new DecisionNode[2 * scores];
+		DecisionNode[] row = new DecisionNode[2 * score.length];
 		for (int i = 0; i < row.length; i++) {
-			Node own = score[i % scores];
+			Node own = score[i % score.length];
 			row[i] = i == 0 ? add(new DecisionNode(), "D0", 2, own) : add(new DecisionNode(), "D" + i, 2, row[i - 1], own);
 			set(add(new UtilityNode(), "U" + i, 0, row[i], own), 1, 2, 3, 4, 5, 6, 7, 8);
 		}
-		for (int i = 1; i < seen; i++) {
-			net.addEdge(new Edge(score[i], row[0]));
-		}
-		return row;
-	}
-
-	/** With the links, the largest clique would have more than four million cells. */
-	@Test(timeout = 20000)
-	public void tooLargeWithTheLinks() throws Exception {
-		scores(11);
 		JunctionTreeAlgorithm algorithm = new JunctionTreeAlgorithm(net);
 		algorithm.run();
-		assertTrue(algorithm.isDecisionLinksLeftOut());
-		assertTrue(algorithm.getLastTriangulationReport().getChosenLargestCliqueCells() < 1000);
-		List<BestPlan.Entry> entries = BestPlan.of(net).getEntries();
-		assertEquals(33, entries.size());
-		for (BestPlan.Entry entry : entries) {
-			assertEquals(BestPlan.Status.TOO_LARGE, entry.getStatus());
-			assertNull(entry.getDecision());
-			assertEquals(0, entry.getValues().length);
+		assertEquals(8, algorithm.getLastTriangulationReport().getChosenLargestCliqueCells());
+		// the second option gives 2, 4, 6 or 8 for each decision, so 5 on average; the first option costs 1 once
+		for (DecisionNode decision : row) {
+			assertArrayEquals(decision.getName(), new double[] { 109, 110 }, numbers(decision), 1e-3);
 		}
 	}
 
-	/** Four states for each of 8 scores and two for each of two decisions are 262,144 cells: the limit. One score more is too large. */
-	@Test(timeout = 20000)
-	public void theLimit() throws Exception {
-		scores(8);
-		JunctionTreeAlgorithm algorithm = new JunctionTreeAlgorithm(net);
-		algorithm.run();
-		assertFalse(algorithm.isDecisionLinksLeftOut());
-		assertEquals(262144, algorithm.getLastTriangulationReport().getChosenLargestCliqueCells());
-		// it took 50 s while the largest cell was found in quadratic time
-		assertEquals(BestPlan.Status.BEST_FOR_EACH_RESULT, BestPlan.of(net).getEntry(net.getNode("D0")).getStatus());
-
-		setUp();
-		scores(9);
-		algorithm.setNetwork(net);
-		algorithm.run();
-		assertTrue(algorithm.isDecisionLinksLeftOut());
-
-		// the same instance, with a network that has no decision
-		setUp();
-		set(add(new ProbabilisticNode(), "A", 2), .5, .5);
-		algorithm.setNetwork(net);
-		algorithm.run();
-		assertFalse(algorithm.isDecisionLinksLeftOut());
-	}
-
-	/**
-	 * {@link BestPlan} has a limit of its own, for the cells times the results: 262,144 cells with 16 results are just inside. With 64
-	 * results it says at once that the diagram is too large, and entering one of the scores brings the numbers.
-	 */
-	@Test(timeout = 60000)
-	public void manyResultsInALargeDiagram() throws Exception {
-		DecisionNode first = scores(8, 3)[0];
-		for (BestPlan.Entry entry : BestPlan.of(net).getEntries()) {
-			assertEquals(BestPlan.Status.TOO_LARGE, entry.getStatus());
-		}
-		new JunctionTreeAlgorithm(net).run(); // the window still has its numbers
-		assertArrayEquals(new double[] { 79, 80 }, numbers(first), 1e-3);
-		((ProbabilisticNode) net.getNode("S2")).addFinding(0);
-		BestPlan.Entry entry = BestPlan.of(net).getEntry(first);
-		assertEquals(BestPlan.Status.BEST_FOR_EACH_RESULT, entry.getStatus());
-		assertEquals(16, entry.getResults().size());
-
-		// the first decision has 4 results, and the second one 64
-		setUp();
-		DecisionNode second = scores(8)[1];
-		net.addEdge(new Edge(net.getNode("S2"), second));
-		assertEquals(BestPlan.Status.TOO_LARGE, BestPlan.of(net).getEntry(second).getStatus());
-	}
-
-	/** The utility alone has 524,288 cells. Leaving the links out makes nothing smaller, so they stay, with the right numbers. */
-	@Test(timeout = 20000)
-	public void largeWithAndWithoutTheLinks() throws Exception {
+	/** One utility with 9 chance nodes of four states: 524,288 cells. @param seen how many of them the decision sees */
+	private DecisionNode large(int seen) throws Exception {
 		Node[] parents = new Node[10];
 		for (int i = 0; i < 9; i++) {
 			parents[i] = add(new ProbabilisticNode(), "A" + i, 4);
 			set(parents[i], .25, .25, .25, .25);
 		}
-		DecisionNode decision = add(new DecisionNode(), "D", 2);
+		DecisionNode decision = add(new DecisionNode(), "D", 2, Arrays.copyOf(parents, seen));
 		parents[9] = decision;
 		Node utility = add(new UtilityNode(), "U", 0, parents);
 		for (int i = 0; i < table(utility).tableSize(); i++) {
 			table(utility).setValue(i, i < table(utility).tableSize() / 2 ? 1 : 3); // the decision is the last variable
 		}
-		JunctionTreeAlgorithm algorithm = new JunctionTreeAlgorithm(net);
-		algorithm.run();
-		assertFalse(algorithm.isDecisionLinksLeftOut());
-		assertArrayEquals(new double[] { 1, 3 }, numbers(decision), 1e-4);
+		return decision;
+	}
+
+	/**
+	 * {@link BestPlan} has a limit for the cells times the results. With 16 results it says at once that the diagram is too large, and
+	 * entering what is known brings the numbers.
+	 */
+	@Test(timeout = 60000)
+	public void manyResultsInALargeDiagram() throws Exception {
+		DecisionNode decision = large(2);
+		for (BestPlan.Entry entry : BestPlan.of(net).getEntries()) {
+			assertEquals(BestPlan.Status.TOO_LARGE, entry.getStatus());
+			assertNull(entry.getDecision());
+			assertEquals(0, entry.getValues().length);
+		}
+		new JunctionTreeAlgorithm(net).run(); // the window still has its numbers
+		assertArrayEquals(new double[] { 1, 3 }, numbers(decision), 1e-3);
+		((ProbabilisticNode) net.getNode("A0")).addFinding(0);
+		assertPlan(decision, 1, 3, "s1");
 	}
 
 	/** The action passes the status on, and its text doesn't send the reader to numbers that aren't there. */
 	@Test(timeout = 20000)
 	public void theActionSaysThatTheDiagramIsTooLarge() throws Exception {
-		scores(11);
+		large(2);
 		NetworkSession session = new NetworkSession(net, new UndoManager(), null);
 		ActionResult result = ActionRegistry.standard().run(session, "expected_utilities", null);
 		assertTrue(result.toString(), result.isOk());
 		JSONArray nodes = result.getData().getJSONObject("bestPlan").getJSONArray("nodes");
-		assertEquals(33, nodes.length());
+		assertTrue(nodes.length() > 0);
 		for (int i = 0; i < nodes.length(); i++) {
 			assertEquals("too_large", nodes.getJSONObject(i).getString("status"));
 			assertFalse(nodes.getJSONObject(i).has("decision"));
 		}
 		assertTrue(result.getSummary(), result.getSummary().endsWith("The diagram is too large for bestPlan, which has no numbers."));
-	}
-
-	/** The same diagram with fewer decisions keeps the links, and the first decision has every utility. */
-	@Test
-	public void smallEnoughWithTheLinks() throws Exception {
-		DecisionNode first = scores(3)[0];
-		JunctionTreeAlgorithm algorithm = new JunctionTreeAlgorithm(net);
-		algorithm.run();
-		assertFalse(algorithm.isDecisionLinksLeftOut());
-		// the second option is never worse: 2, 4, 6 or 8 for each decision; the first option costs 1 once
-		assertArrayEquals(new double[] { 29, 30 }, numbers(first), 1e-3);
 	}
 
 	/** Without decisions, the elimination order and the cliques are those from before #3531. */
@@ -310,7 +289,6 @@ public class SeveralDecisionsTest {
 				+ ",  (N6)][ (N11),  (N6),  (N7),  (N8)][ (N1),  (N2),  (N3),  (N4),  (N5)][ (N0),  (N1),  (N2),  (N4)]"
 				+ "[ (N11),  (N12),  (N7),  (N8),  (N9)][ (N10),  (N7),  (N9)][ (N10),  (N13)]",
 				order + " " + cliques);
-		assertFalse(algorithm.isDecisionLinksLeftOut());
 	}
 
 	// ---- random networks, against the full tables ----
@@ -320,6 +298,8 @@ public class SeveralDecisionsTest {
 	private UtilityNode[] utilities;
 	/** the decision before which X and Y are seen; the number of decisions if never */
 	private int[] seenBefore;
+	/** a likelihood finding for A, X and Y; null if there is none */
+	private float[][] likelihoods;
 
 	/** For the first open decision and the next one, {@link BestPlan} gives what the best choices later on lead to. */
 	@Test
@@ -364,12 +344,132 @@ public class SeveralDecisionsTest {
 		assertTrue("only " + checked, checked > 2000);
 	}
 
+	/**
+	 * The window shows for each option what can still be reached with it, before anything else is known: the full tables give the same,
+	 * for the first open decision, a later one, and one that is made after an open one. The first one has its number also when its clique
+	 * isn't the root, and {@link BestPlan} has the same.
+	 */
+	@Test
+	public void theWindowAgreesWithTheFullTables() throws Exception {
+		int later = 0;
+		int madeAfterAnOpenOne = 0;
+		int firstAwayFromTheRoot = 0;
+		int withLikelihood = 0;
+		for (int run = 0; run < 3000; run++) {
+			Random random = new Random(run);
+			setUp();
+			build(random, run % 10 == 0 ? 4 : 2 + run % 2, run % 4 > 1);
+			JunctionTreeAlgorithm algorithm = new JunctionTreeAlgorithm(net);
+			algorithm.run();
+			Map<Node, Integer> entered = new IdentityHashMap<Node, Integer>();
+			int made = random.nextInt(decisions.length);
+			for (int i = 0; i < decisions.length; i++) {
+				if (i < made || i > made && random.nextInt(4) == 0) {
+					entered.put(decisions[i], random.nextInt(2));
+					decisions[i].addFinding(entered.get(decisions[i]));
+				}
+			}
+			for (int k = 0; k < 3; k++) { // evidence that can come after a decision already made
+				if ((k == 0 || seenBefore[k - 1] <= made) && random.nextInt(3) == 0) {
+					if (random.nextBoolean()) {
+						entered.put(chance[k], 0);
+						chance[k].addFinding(0);
+					} else {
+						likelihoods[k] = random.nextInt(3) == 0 ? new float[] { 0, 1 } : new float[] { 1, .25f };
+						chance[k].addLikeliHood(likelihoods[k]);
+						withLikelihood++;
+					}
+				}
+			}
+			double probability = total(entered)[0];
+			if (probability == 0) {
+				continue;
+			}
+			algorithm.propagate();
+			for (int i = made; i < decisions.length; i++) {
+				for (int option = 0; option < 2; option++) {
+					boolean open = !entered.containsKey(decisions[i]);
+					double right = open || entered.get(decisions[i]) == option ? best(with(entered, decisions[i], option), 0) / probability : 0;
+					assertEquals("run " + run + ", D" + i + " = s" + option, right, decisions[i].getMarginalAt(option), .01);
+					later += open && i > made ? 1 : 0;
+					madeAfterAnOpenOne += open ? 0 : 1;
+				}
+			}
+			// a chance node is the average over the options of the open decisions, as before #3531: no evidence comes after one
+			for (int k = 0; k < 3; k++) {
+				assertEquals("run " + run + ", " + chance[k], chanceOf(k, entered, made) / probability, chance[k].getMarginalAt(0), 1e-3);
+			}
+			assertFalse("run " + run, OptionValues.isReadAtTheRoot(decisions[made]));
+			if (decisions[made].getAssociatedClique() != net.getJunctionTree().getCliques().get(0)) {
+				firstAwayFromTheRoot++;
+			}
+			BestPlan.Entry entry = BestPlan.of(net).getEntry(decisions[made]);
+			if (entry.getStatus() == BestPlan.Status.EXPECTED_UTILITIES) {
+				assertArrayEquals("run " + run, entry.getValues(), numbers(decisions[made]), .01);
+			}
+		}
+		assertTrue("later " + later + ", made after an open one " + madeAfterAnOpenOne + ", first away from the root " + firstAwayFromTheRoot
+				+ ", likelihoods " + withLikelihood,
+				later > 2000 && madeAfterAnOpenOne > 500 && firstAwayFromTheRoot > 200 && withLikelihood > 300);
+	}
+
+	/** Each decision is settled on each option in between. Neither its findings nor the tables of the tree may change. */
+	@Test
+	public void readingTheNumbersChangesNothing() throws Exception {
+		build(new Random(3), 4, false);
+		JunctionTreeAlgorithm algorithm = new JunctionTreeAlgorithm(net);
+		algorithm.run();
+		algorithm.propagate();
+		List<float[]> before = tables();
+		for (DecisionNode decision : decisions) {
+			decision.marginal();
+			assertFalse(decision.hasEvidence());
+		}
+		List<float[]> after = tables();
+		for (int i = 0; i < before.size(); i++) {
+			assertArrayEquals(before.get(i), after.get(i), 0);
+		}
+	}
+
+	private List<float[]> tables() {
+		List<float[]> tables = new ArrayList<float[]>();
+		for (Clique clique : net.getJunctionTree().getCliques()) {
+			tables.add(clique.getProbabilityFunction().getValues().clone());
+			tables.add(clique.getUtilityTable().getValues().clone());
+		}
+		return tables;
+	}
+
+	/** The first two options have the same three payments in another order: float numbers may differ in the last digit, a tie stays a tie. */
+	@Test
+	public void equallyGoodOptions() throws Exception {
+		ProbabilisticNode a = add(new ProbabilisticNode(), "A", 3);
+		set(a, 1 / 3., 1 / 3., 1 / 3.);
+		DecisionNode d = add(new DecisionNode(), "D", 3);
+		set(add(new UtilityNode(), "U", 0, a, d), 0.1, 0.2, 0.3, 0.3, 0.1, 0.2, 0, 0, 0);
+		NetworkSession session = new NetworkSession(net, new UndoManager(), null);
+		ActionResult result = ActionRegistry.standard().run(session, "expected_utilities", null);
+		assertTrue(result.toString(), result.isOk());
+		assertEquals("[\"s0\",\"s1\"]",
+				result.getData().getJSONArray("decisions").getJSONObject(0).getJSONArray("bestOptions").toString());
+		assertEquals("s0", result.getData().getJSONArray("decisions").getJSONObject(0).getString("best"));
+		assertTrue(result.getSummary(), result.getSummary().startsWith("Equally good best options for D: s0, s1."));
+		assertEquals(Arrays.asList("s0", "s1"), BestPlan.of(net).getEntry(d).getBest());
+
+		// the tolerance goes with the utilities: the largest one is 0.3 here, so it is 0.0000003
+		BestOptions options = new BestOptions(net);
+		assertEquals(Arrays.asList(0, 1), options.of(new double[] { .2, .2 + 2e-7, .1 }));
+		assertEquals(Arrays.asList(1), options.of(new double[] { .2, .2 + 4e-7, .1 }));
+		assertEquals(Arrays.asList(1), options.of(new double[] { Double.NaN, -5 }));
+	}
+
 	/** @param zeros whether some rows of the tables have a certain state */
 	private void build(Random random, int count, boolean zeros) throws Exception {
 		ProbabilisticNode a = add(new ProbabilisticNode(), "A", 2);
 		ProbabilisticNode x = add(new ProbabilisticNode(), "X", 2, a);
 		ProbabilisticNode y = add(new ProbabilisticNode(), "Y", 2, a);
 		chance = new ProbabilisticNode[] { a, x, y };
+		likelihoods = new float[3][];
 		decisions = new DecisionNode[count];
 		seenBefore = new int[] { random.nextInt(count + 1), random.nextInt(count + 1) };
 		for (int i = 0; i < count; i++) {
@@ -401,6 +501,18 @@ public class SeveralDecisionsTest {
 				table(node).setValue(i, random.nextInt(100) - 50);
 			}
 		}
+	}
+
+	/** @return the probability that this chance node has its first state, as an average over the options from this decision on */
+	private double chanceOf(int node, Map<Node, Integer> states, int decision) {
+		if (decision == decisions.length) {
+			return states.getOrDefault(chance[node], 0) == 0 ? total(with(states, chance[node], 0))[0] : 0;
+		}
+		if (states.containsKey(decisions[decision])) {
+			return chanceOf(node, states, decision + 1);
+		}
+		return (chanceOf(node, with(states, decisions[decision], 0), decision + 1)
+				+ chanceOf(node, with(states, decisions[decision], 1), decision + 1)) / 2;
 	}
 
 	private Map<Node, Integer> with(Map<Node, Integer> states, Map<String, String> more) {
@@ -444,6 +556,9 @@ public class SeveralDecisionsTest {
 		if (unknown != null) {
 			return best(with(states, unknown, 0), decision) + best(with(states, unknown, 1), decision);
 		}
+		if (states.containsKey(decisions[decision])) {
+			return best(states, decision + 1);
+		}
 		return Math.max(best(with(states, decisions[decision], 0), decision + 1), best(with(states, decisions[decision], 1), decision + 1));
 	}
 
@@ -471,7 +586,10 @@ public class SeveralDecisionsTest {
 				all.putIfAbsent(decision, 0);
 			}
 			if (fits) {
-				double probability = cell(chance[0], all) * cell(chance[1], all) * cell(chance[2], all);
+				double probability = 1;
+				for (int k = 0; k < 3; k++) {
+					probability *= cell(chance[k], all) * (likelihoods[k] == null ? 1 : likelihoods[k][all.get(chance[k])]);
+				}
 				total[0] += probability;
 				total[1] += probability * (cell(utilities[0], all) + cell(utilities[1], all) + cell(utilities[2], all));
 			}

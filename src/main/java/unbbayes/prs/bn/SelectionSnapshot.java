@@ -6,6 +6,7 @@ import java.util.List;
 
 import unbbayes.prs.Graph;
 import unbbayes.prs.INode;
+import unbbayes.prs.LearnedFromFile;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.numeric.NumericPart;
 import unbbayes.prs.id.UtilityNode;
@@ -37,18 +38,26 @@ public final class SelectionSnapshot {
 		private final List<String> states;
 		private final List<String> parentNames = new ArrayList<String>();
 		private final List<List<String>> parentStates = new ArrayList<List<String>>();
+		private final List<NumericPart> parentParts = new ArrayList<NumericPart>();
+		private final List<float[]> parentWeights = new ArrayList<float[]>();
 
 		Entry(Node node, List<Node> parents, int[] tableSizes, float[] tableValues) {
 			this.node = node;
 			this.parents = Collections.unmodifiableList(parents);
 			this.tableSizes = tableSizes;
 			this.tableValues = tableValues;
-			this.numericPart = node instanceof ProbabilisticNode ? ((ProbabilisticNode) node).getNumericPart() : null;
+			this.numericPart = partOf(node);
 			this.states = statesOf(node);
 			for (Node parent : parents) {
 				parentNames.add(parent.getName());
 				parentStates.add(statesOf(parent));
+				parentParts.add(partOf(parent));
+				parentWeights.add(SelectionSnapshot.parentWeights(parent));
 			}
+		}
+
+		private static NumericPart partOf(Node node) {
+			return node instanceof ProbabilisticNode ? ((ProbabilisticNode) node).getNumericPart() : null;
 		}
 
 		private static List<String> statesOf(Node node) {
@@ -92,6 +101,32 @@ public final class SelectionSnapshot {
 			return Collections.unmodifiableList(parentStates);
 		}
 
+		/** What each parent's table was calculated from when the node was copied, in {@link #getParents()} order; null for an ordinary one. */
+		public List<NumericPart> getParentParts() {
+			return Collections.unmodifiableList(parentParts);
+		}
+
+		/**
+		 * Whether the numbers of the copied table still mean the same for this parent: it has the states from when the node was copied,
+		 * and if it is a number, also the same bins.
+		 * @param i index into {@link #getParents()}
+		 */
+		public boolean isParentAsCopied(int i) {
+			NumericPart then = parentParts.get(i);
+			NumericPart now = partOf(parents.get(i));
+			return statesOf(parents.get(i)).equals(parentStates.get(i))
+					&& (then == null || now == null || then.getEdges() == null || then.getEdges().hasSameBins(now.getEdges()));
+		}
+
+		/**
+		 * The weights to average the copied table over a parent that the copy isn't linked to: how probable its states are now, or were
+		 * when the node was copied if it has other states since.
+		 * @param i index into {@link #getParents()}
+		 */
+		public float[] getParentWeights(int i) {
+			return isParentAsCopied(i) ? SelectionSnapshot.parentWeights(parents.get(i)) : parentWeights.get(i).clone();
+		}
+
 		/**
 		 * Number of states of each table variable when copied: index 0 is the node itself,
 		 * then one per parent, in {@link #getParents()} order. Null if the node had no table.
@@ -111,10 +146,12 @@ public final class SelectionSnapshot {
 
 	private final Graph source;
 	private final List<Entry> entries;
+	private final String learnedFromFile;
 
 	private SelectionSnapshot(Graph source, List<Entry> entries) {
 		this.source = source;
 		this.entries = Collections.unmodifiableList(entries);
+		this.learnedFromFile = LearnedFromFile.textOf(source);
 	}
 
 	/**
@@ -187,6 +224,11 @@ public final class SelectionSnapshot {
 	/** The network the nodes were copied from; may be null if unknown. */
 	public Graph getSource() {
 		return source;
+	}
+
+	/** The note of the network the nodes come from ({@link LearnedFromFile#textOf}), when they were copied; null for none (issue #3408). */
+	public String getLearnedFromFile() {
+		return learnedFromFile;
 	}
 
 	/** The copied nodes, in selection order. */

@@ -3,6 +3,7 @@ package unbbayes.learning.mebn.gui;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.OutputStream;
 import java.lang.management.ManagementFactory;
 import java.nio.charset.StandardCharsets;
@@ -10,6 +11,12 @@ import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
 import java.util.Arrays;
+import java.util.Set;
+import java.util.TreeSet;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+import org.json.JSONTokener;
 
 /**
  * A fake {@code mebn-learning} for the plug-in's tests (#2582, Uber TL's condition 4): it echoes its arguments and
@@ -25,6 +32,11 @@ import java.util.Arrays;
  * <li>{@code polite}: as {@code hang}, but it writes the last event, cancelled, when it is asked to end.</li>
  * <li>{@code own-STEP-HOW} and {@code check-STEP-HOW}: the steps of a way to learn up to STEP, where it ends with the reason HOW, or waits when HOW
  * is {@code wait}. With {@code --continue} it keeps the steps before STEP and does the rest.</li>
+ * <li>{@code asks}: writes the arguments and the file of {@code --known} into --out, which is a file here (#3023).</li>
+ * <li>{@code ask-refused}: no answer, with the reason as the program gives it, exit 1.</li>
+ * <li>{@code tables}: {@code check-data}, with the answers that the real program gave (check-data.json, #3019; python/mebn-learning's
+ * test_window_answers.py records them). The name of the tables' folder says which; choices without an answer are an error.</li>
+ * <li>{@code tables-wait}: starts to read the tables, as its events say, then waits.</li>
  * <li>{@code sleep}: prints its process id and waits.</li>
  * </ul>
  */
@@ -55,7 +67,24 @@ public final class FakeMebnLearning {
 			Thread.sleep(600000L);
 			return;
 		}
+		if (mode.startsWith("tables")) {
+			tables(rest, "tables-wait".equals(mode));
+			return;
+		}
 		File out = new File(arg(rest, "--out"));
+		if ("asks".equals(mode)) {
+			org.json.JSONObject all = new org.json.JSONObject().put("arguments", rest).put("folder", out.getParent());
+			if (Arrays.asList(rest).contains("--known")) {
+				all.put("known", new org.json.JSONArray(new String(Files.readAllBytes(new File(arg(rest, "--known")).toPath()), StandardCharsets.UTF_8)));
+			}
+			Files.write(out.toPath(), all.toString().getBytes(StandardCharsets.UTF_8));
+			return;
+		}
+		if ("ask-refused".equals(mode)) {
+			System.err.println("mebn-learning: error: no answer: the fake has none");
+			System.err.println("a line after it");
+			System.exit(1);
+		}
 		if (mode.startsWith("own-") || mode.startsWith("check-")) {
 			steps(out, mode.split("-", 3), Arrays.asList(rest).contains("--continue"));
 			return;
@@ -105,6 +134,64 @@ public final class FakeMebnLearning {
 				"# Comparison report\n\n| arcs | in both |\n|---|---|\n| 3 | 3 |\n");
 		System.out.println("wrote " + out);
 		System.exit(0);
+	}
+
+	private static void tables(String[] args, boolean waits) throws Exception {
+		String step = "{\"v\": 1, \"event\": \"step\", \"step\": \"check\", \"state\": ";
+		System.err.println(step + "\"running\"}");
+		System.err.println(step + "\"running\", \"detail\": {\"table\": \"Sale\", \"number\": 2, \"of\": 3}}");
+		System.err.flush();
+		if (waits) {
+			Thread.sleep(600000L);
+		}
+		InputStream recorded = FakeMebnLearning.class.getResourceAsStream("check-data.json");
+		JSONObject said = new JSONObject(new JSONTokener(recorded)).getJSONObject(new File(args[1]).getName());
+		recorded.close();
+		String asked = choices(new JSONObject(new String(Files.readAllBytes(new File(arg(args, "--choices")).toPath()), StandardCharsets.UTF_8)).getJSONArray("choices"));
+		for (Object o : said.getJSONArray("answers")) {
+			JSONObject answer = (JSONObject) o;
+			if (choices(answer.getJSONArray("choices")).equals(asked)) {
+				File run = new File(args[2]);
+				if (!run.mkdir()) {
+					throw new IOException("not a new folder: " + run);
+				}
+				boolean ready = answer.getJSONObject("check").getBoolean("ready");
+				write(new File(run, "check.json"), null, answer.getJSONObject("check").toString());
+				write(new File(run, "left-out.csv"), null, answer.getString("left_out"));
+				if (ready) { // every row used, for learn
+					new File(run, "data").mkdir();
+					write(new File(run, "data/Sale.csv"), null, "all rows");
+				}
+				System.err.println("TO SETTLE a line that is no event");
+				System.err.println(step + "\"done\", \"detail\": {\"ready\": " + ready + "}}");
+				System.err.println("{\"v\": 1, \"event\": \"run\", \"state\": \"done\"}");
+				System.exit(ready ? 0 : 2);
+			}
+		}
+		System.err.println("mebn-learning: error: no recorded answer for " + asked);
+		System.err.println("{\"v\": 1, \"event\": \"run\", \"state\": \"failed\", \"step\": \"check\", \"exit\": 2, \"reason\": \"bad-input\"}");
+		System.exit(2);
+	}
+
+	/** @return choices in one spelling, whatever their order and the order of their fields */
+	private static String choices(JSONArray choices) {
+		Set<String> all = new TreeSet<String>();
+		for (Object o : choices) {
+			JSONObject c = (JSONObject) o;
+			StringBuilder one = new StringBuilder();
+			for (String field : new String[] { "problem", "table", "columns", "references", "choice", "key", "links" }) {
+				if ("links".equals(field) && c.has(field)) {
+					one.append(" links");
+					for (Object link : c.getJSONArray(field)) {
+						one.append(' ').append(((JSONObject) link).getJSONArray("columns")).append("->").append(((JSONObject) link).getString("references"));
+					}
+				} else if (!c.isNull(field)) {
+					one.append(' ').append(c.get(field));
+				}
+			}
+			all.add(one.toString());
+		}
+		return all.toString();
 	}
 
 	private static void steps(File out, String[] mode, boolean goOn) throws Exception {

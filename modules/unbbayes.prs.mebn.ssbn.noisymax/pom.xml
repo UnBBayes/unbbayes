@@ -17,8 +17,8 @@
 		</license>
 	</licenses>
 	<issueManagement>
-		<system>SourceForge Tracker</system>
-		<url>https://sourceforge.net/p/unbbayes/_list/tickets</url>
+		<system>GitHub Issues</system>
+		<url>https://github.com/UnBBayes/unbbayes/issues</url>
 	</issueManagement>
 	<inceptionYear>2017</inceptionYear>
 	<mailingLists>
@@ -140,7 +140,7 @@
 		<dependency>
 			<groupId>org.unbbayes</groupId>
 			<artifactId>unbbayes.prs.mebn</artifactId>
-			<version>1.24.0-SNAPSHOT</version>
+			<version>1.25.0-SNAPSHOT</version>
 			<scope>provided</scope>
 		</dependency>
 		

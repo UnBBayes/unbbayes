@@ -18,7 +18,9 @@ when you ask them to:
 
 - the [Assistant](../user-guide/assistant.md) sends your messages and the open network to the model provider you
   choose;
-- the learning benchmarks download their networks from the [bnlearn repository](https://www.bnlearn.com/bnrepository/);
+- the learning benchmarks download two networks, Asia and Alarm, from the
+  [bnlearn repository](https://www.bnlearn.com/bnrepository/), and only with `--download true`, which their script
+  `run.sh` sets;
 - PR-OWL 2 RL connects to the triplestore you set up;
 - **Help** opens these docs in your browser, where the counting above applies.
 

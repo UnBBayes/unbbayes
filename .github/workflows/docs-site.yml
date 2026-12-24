@@ -14,8 +14,8 @@
 # Nothing else deploys it: pushes and pull requests only build and test (docs.yml), so "docs only on release"
 # (#1487) still holds; the manifest names published release tags only.
 #
-# The Docs workflow (docs.yml) may also deploy a docs-v* or core tag's own tree, from the tag's copy of docs.yml. This
-# run comes after it (it starts when that run completes) and replaces it with the composed site.
+# A published release's Docs run (docs.yml) only builds and checks since #3129. A tag cut before that has the older
+# docs.yml, which may deploy the tag's own tree; this run starts when that one ends, and replaces it.
 name: Docs site
 
 on:

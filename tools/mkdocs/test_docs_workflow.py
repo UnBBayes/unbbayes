@@ -2,9 +2,10 @@
 
 Rommel decided on 2026-12-12 that the docs site goes live only when a release is
 published. These tests fail if a later edit lets a push to main, a pull request or
-the weekly run deploy again, or lets a deploy build anything but a release tag. Since #1859 only a docs-v* release,
-a core v* release with no docs release of its version or newer, and a manual run with a tag deploy; the decision is
-tools/mkdocs/docs_deploy.py (tested in test_docs_deploy.py) and these tests check that the workflow uses it.
+the weekly run deploy again, or lets a deploy build anything but a release tag. Since #3129 a published release only
+builds and checks here, and the Docs site workflow deploys (test_compose_site.py); only a manual run with a tag deploys
+from this workflow. The decision is tools/mkdocs/docs_deploy.py (tested in test_docs_deploy.py) and these tests check
+that the workflow uses it.
 
 Run: python3 -m unittest discover tools/mkdocs   (needs PyYAML, installed with MkDocs)
 """
@@ -15,8 +16,6 @@ import yaml
 
 import docs_deploy
 
-# Modules a Core release carries: their releases never deploy the docs (#1506, decision 8).
-BUNDLED = ("learning-v", "plugins-v", "assistant-v")
 WORKFLOW = Path(__file__).resolve().parents[2] / ".github" / "workflows" / "docs.yml"
 
 
@@ -54,7 +53,7 @@ class DocsOnReleaseTest(unittest.TestCase):
         self.assertNotIn("github.ref", tag)
 
     def test_the_decide_step_runs_the_script_for_a_run_that_has_a_tag(self):
-        """#1859: which releases deploy is decided by docs_deploy.py, from the event and the tag, after the checkout and the docs guard."""
+        """#1859: whether a run deploys is decided by docs_deploy.py, from the event and the tag, after the checkout and the docs guard."""
         steps = self.jobs["build"]["steps"]
         decide = [s for s in steps if s.get("id") == "decide"]
         self.assertEqual(len(decide), 1)
@@ -67,7 +66,7 @@ class DocsOnReleaseTest(unittest.TestCase):
 
     def test_a_tag_push_run_cannot_cancel_the_release_run(self):
         """#1929: publishing a release pushes its tag too. The push run and the release run share the ref, so the event
-        must be part of the concurrency group, or the push run (cancel-in-progress) cancels the deploying release run."""
+        must be part of the concurrency group, or the push run (cancel-in-progress) cancels the release run and its checks."""
         group = self.wf["concurrency"]["group"]
         self.assertIn("github.event_name", group)
         self.assertIn("github.ref", group)
@@ -86,16 +85,11 @@ class DocsOnReleaseTest(unittest.TestCase):
         names = [s.get("name") for s in steps]
         self.assertLess(names.index("A manual deploy runs on the tag ref"), names.index("Decide whether this run deploys"))
 
-    def test_which_releases_deploy(self):
-        """#1859: mcp-v*, web-v* and the bundled modules never deploy from a release; docs-v* does; v* only with no docs release."""
-        def deploys(tag, docs=()):
-            return docs_deploy.decide("release", tag, list(docs))[0]
-        for tag in ("mcp-v1.1.0", "web-v1.0.0") + tuple(p + "1.0.0" for p in BUNDLED):
-            self.assertFalse(deploys(tag), tag)
-        self.assertTrue(deploys("docs-v4.49.0"))
-        self.assertTrue(deploys("v4.49.0"))
-        self.assertFalse(deploys("v4.49.0", docs=["docs-v4.49.0"]))
-        self.assertTrue(docs_deploy.decide("workflow_dispatch", "mcp-v1.1.0", [])[0])      # a manual run with a tag still deploys
+    def test_no_release_deploys_from_here(self):
+        """#3129: a published release of any product only builds and checks; a manual run with a tag still deploys."""
+        for tag in ("docs-v4.49.0", "v4.49.0", "mcp-v1.1.0", "web-v1.0.0", "learning-v1.0.0", "plugins-v1.0.0", "assistant-v1.0.0"):
+            self.assertFalse(docs_deploy.decide("release", tag)[0], tag)
+            self.assertTrue(docs_deploy.decide("workflow_dispatch", tag)[0], tag)
 
     def test_checkout_builds_the_tag_not_a_branch(self):
         checkout = self.jobs["build"]["steps"][0]
@@ -103,7 +97,7 @@ class DocsOnReleaseTest(unittest.TestCase):
         self.assertIn("refs/tags/", checkout["with"]["ref"])
 
     def test_docs_release_must_be_on_main_or_a_release_branch(self):
-        """#1032: a docs-v* release deploys, but only from a commit on main or release/* (the guard runs before the build)."""
+        """#1032: a docs-v* release is built only from a commit on main or release/* (the guard runs before the build)."""
         steps = self.jobs["build"]["steps"]
         guard = [s for s in steps if s.get("name") == "A docs release is on main or a release branch"]
         self.assertEqual(len(guard), 1)
@@ -115,12 +109,9 @@ class DocsOnReleaseTest(unittest.TestCase):
         self.assertEqual(steps.index(guard[0]), 1)
         depth = steps[0]["with"]["fetch-depth"]
         self.assertIn("docs-v", depth)
-        self.assertIn("startsWith(env.DEPLOY_TAG, 'v')", depth)           # a core release needs the tags too
         # 0 is falsy in an expression: `x && 0 || 1` is 1 (a shallow checkout that cannot see the branches). Use strings.
         self.assertIn("&& '0' || '1'", depth)
         self.assertNotIn("&& 0 ||", depth)
-        # no bundled-module prefix catches docs-v, so its release deploys
-        self.assertFalse(any("docs-v".startswith(p) for p in BUNDLED))
 
     def test_the_release_page_check_only_reads_and_holds_nothing_up(self):
         """#2943: it runs for a published release, with the read-only default permissions, and no job waits for it."""
@@ -135,7 +126,7 @@ class DocsOnReleaseTest(unittest.TestCase):
     EVERY_TAG = {"maven-central-dry-run.yml", "mcp-packages.yml", "mcp-tests.yml", "web.yml", "docs.yml", "python-quick.yml"}
 
     def test_no_other_workflow_publishes_on_a_docs_tag(self):
-        """#1032: the docs-v* tag and its release start Docs. Only `release: published` deploys, and only Docs has it;
+        """#1032: the docs-v* tag and its release start Docs. Only Docs has `release: published`;
         the workflows that run on every tag push are the known build-and-test ones."""
         every_tag = set()
         for path in sorted(WORKFLOW.parent.glob("*.yml")):

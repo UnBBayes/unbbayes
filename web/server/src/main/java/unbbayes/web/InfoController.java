@@ -36,7 +36,7 @@ public class InfoController {
 	/** The visit counter's address (#1398); empty, the default, means the editor counts nothing. */
 	private final String analytics;
 
-	/** Whether /api/v1 is served (#1463); off on the public instance until Web 1.2.0. */
+	/** Whether /api/v1 is served (#1463); on the public instance only together with sign-in, #3696. */
 	private final boolean v1;
 
 	/** Whether this server has sign-in (#1347); null in tests that build the controller alone. */
@@ -90,6 +90,8 @@ public class InfoController {
 		// only with sign-in on: the editor then asks GET /api/account who is here (#1347)
 		if (auth != null && auth.enabled()) {
 			info.put("signIn", true);
+			// the operator's own notice (#3558): without it the editor shows no footer and no cookie bar
+			auth.privacyNotice().ifPresent(notice -> info.put("privacyNotice", notice));
 			// when networks from before accounts stop opening by their link, and from when unclaimed ones are deleted (#1349):
 			// the editor says so to whoever holds a network's owner token, who can still claim it in between
 			if (networks != null) {

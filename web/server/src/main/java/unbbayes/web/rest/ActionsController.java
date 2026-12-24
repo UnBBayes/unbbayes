@@ -53,6 +53,7 @@ import unbbayes.web.access.Authorizer;
 import unbbayes.web.access.Authorizer.Need;
 import unbbayes.web.auth.Caller;
 import unbbayes.web.auth.CallerFilter;
+import unbbayes.web.editing.EditRates;
 import unbbayes.web.limits.RateLimiter;
 import unbbayes.web.network.NetworkService;
 import unbbayes.web.network.Op;
@@ -121,6 +122,8 @@ public class ActionsController {
 	private final ResultMemo memo;
 	/** Reads that reach a network's executor, per client (reads-per-second, read-burst; #1466). */
 	private final RateLimiter reads;
+	/** Everything sent with POST, on a server with sign-in (#3696). */
+	private final EditRates rates;
 
 	public ActionsController(NetworkService networks, Authorizer authorizer,
 			@Value("${unbbayes.web.rest.timeout-seconds:60}") long timeoutSeconds,
@@ -128,7 +131,8 @@ public class ActionsController {
 			@Value("${unbbayes.web.limits.reads-per-second:20}") int readsPerSecond,
 			@Value("${unbbayes.web.limits.read-burst:50}") int readBurst,
 			@Value("${unbbayes.web.rest.memo-entries:1000}") int memoEntries,
-			@Value("${unbbayes.web.rest.memo-bytes:16777216}") long memoBytes) {
+			@Value("${unbbayes.web.rest.memo-bytes:16777216}") long memoBytes, EditRates rates) {
+		this.rates = rates;
 		this.networks = networks;
 		this.authorizer = authorizer;
 		this.timeoutSeconds = timeoutSeconds;
@@ -164,7 +168,7 @@ public class ActionsController {
 	@ApiResponse(responseCode = "308", description = "Redirect to the same query with canonical arguments")
 	@ApiResponse(responseCode = "414", description = "The URL is over 8 KiB (code uri_too_long)",
 			content = @Content(schema = @Schema(implementation = ApiError.class)))
-	@ApiResponse(responseCode = "429", description = "Too many reads from this address (code rate_limited); see Retry-After",
+	@ApiResponse(responseCode = "429", description = "Too many reads from this account or address (code rate_limited); see Retry-After",
 			content = @Content(schema = @Schema(implementation = ApiError.class)))
 	public ResponseEntity<NetworkView> read(@PathVariable String id, @PathVariable String action,
 			@Parameter(description = "The arguments as JSON, e.g. {\"targets\":[\"Cancer\"]}") @RequestParam(required = false) String args,
@@ -230,9 +234,12 @@ public class ActionsController {
 		}
 		NetworkView remembered = memo.get(etag);
 		if (remembered == null) {
-			long wait = reads.tryAcquire(networks.clientOf(http.getRemoteAddr(), http.getHeader("X-Forwarded-For")));
+			Caller caller = caller(http);
+			boolean user = caller.kind() == Caller.Kind.USER;
+			long wait = reads.tryAcquire(user ? "user:" + caller.principalId()
+					: networks.clientOf(http.getRemoteAddr(), http.getHeader("X-Forwarded-For")));
 			if (wait > 0) {
-				throw ApiException.of(NetworkService.RATE_LIMITED, "too many reads from this address",
+				throw ApiException.of(NetworkService.RATE_LIMITED, "too many reads from " + (user ? "this account" : "this address"),
 						"Try again in " + ((wait + 999) / 1000) + " s.").retryAfter((wait + 999) / 1000);
 			}
 			JSONObject parsed = new JSONObject(canonical);
@@ -309,6 +316,8 @@ public class ActionsController {
 			content = @Content(schema = @Schema(implementation = ApiError.class)))
 	@ApiResponse(responseCode = "412", description = "If-Match names a version the network has moved past (code stale_version)",
 			content = @Content(schema = @Schema(implementation = ApiError.class)))
+	@ApiResponse(responseCode = "429", description = NetworkController.TOO_FAST,
+			content = @Content(schema = @Schema(implementation = ApiError.class)))
 	public ResponseEntity<NetworkView> run(@PathVariable String id, @PathVariable String action,
 			@Parameter(description = "Run a read-only action on this earlier version") @RequestParam(required = false) Long version,
 			@Parameter(description = "A UUID: a retry with the same key returns the first result instead of applying the edit twice")
@@ -325,6 +334,7 @@ public class ActionsController {
 			checkBatch(args);
 		}
 		require(http, id, found.isReadOnly() ? Need.READ : Authorizer.needOf(action, args));
+		NetworkController.checkRate(rates, authorizer, networks, http);
 		OpResult result;
 		if (found.isReadOnly()) {
 			if (version != null) {

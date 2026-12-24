@@ -20,6 +20,8 @@ wrote my-run (report.md, report.json, learned/learned.ubf)
 | `check/` | what [`check-data`](own-data.md) writes: the problems, how each column is treated, and the rows left out |
 | `scores.json`, `uses.json`, `halves.json`, `reversed.json`, `events.jsonl`, `state.json`, `logs/` | the scores without labels, [how often the test rows were used](#how-often-the-test-rows-were-used), how often each arc was found again, how many are left with the column order reversed, the [progress](events.md), what is [finished](#going-on-after-a-stop) and the export's log |
 
+`check/` has your rows, with their keys and exact numbers: see [before you share a run folder](own-data.md#what-it-writes).
+
 | Option | What it is |
 |---|---|
 | `--choices` | your choices for the problems in your tables: `choices.json` of a `check-data` run, changed ([how](own-data.md#problems-and-choices)). It can also say [how columns are treated and their order](own-data.md#how-columns-are-treated-and-their-order). Without it, the usual choices are used |
@@ -30,6 +32,8 @@ wrote my-run (report.md, report.json, learned/learned.ubf)
 | `--seed` | which rows are hidden in each round (default 0). The same seed gives the same report, except for the count of uses |
 | `--min-support` | mark table rows learned from fewer cases (default 20) |
 | `--limit-minutes`, `--limit-memory`, `--go-ahead` | when to ask before a long run, and the answer in advance ([how](estimate.md#the-limits)) |
+| `--jobs` | how many processes learn at once ([how](estimate.md#several-at-once)). Without it, up to 4 when that is worth it. The report is the same with any number |
+| `--estimate-only` | say how long the whole run would take with 2 and with 3 parents, and stop. Give no `<run>`: nothing is written, and no Java is needed |
 | `--progress json` | also write the progress to standard error |
 | `--classpath`, `--java` | as for [`export`](export-mtheory.md) |
 
@@ -164,7 +168,7 @@ parent can take its place.
   what reading several linked rows adds. Another path that leads every row to the same rows goes too, because it would only
   bring the arc back. The learner may put another arc in its place.
   Another path to *other* rows of the same column stays. To take the column away altogether, remove each path, or leave the column out.
-- **`use`:** when several paths lead every row to the same rows, the data can't tell which one is right, and the learner splits their support. This picks the path that the saved model has. What the arc says stays the same.
+- **`use`:** when several paths lead every row to the same rows, the data can't tell which one is right, and the learner splits their support. The report lists these paths under *More than one path fits equally well*. This picks the one that the saved model has. What the arc says stays the same.
 - **The other columns are learned as before.** Their score given everything else can change a little, because a column's children say something about it too.
 - **It counts as another use of the test rows** ([below](#how-often-the-test-rows-were-used)). The report lists your changes, and `report.json` has them as `arc_choices`.
 - **An arc that the learner could never find is refused,** such as one from a later column. To add an arc or to edit a table, open the model in the MEBN editor.
@@ -231,7 +235,8 @@ many groups there are, the share of the tested rows in the largest one, and how 
               "given_all": {"mean": 0.566099, "low": 0.388263, "high": 0.717407},
               "parents": {"mean": 0.332076, "low": 0.241233, "high": 0.421676},
               "over_one_row": {"mean": 0.002714, "low": -0.006516, "high": 0.012367}}],
- "arcs": [{"parent": "Region.TerrainType", "links": ["Report.ReportedRegion"], "child": "Report.GISReport", "tested": true, "within": null,
+ "arcs": [{"parent": "Region.TerrainType", "links": ["Report.ReportedRegion"], "child": "Report.GISReport", "support": 1.0,
+           "same_rows": [["Report.ReportedObject", "Object.Location"]], "tested": true, "within": null,
            "own_gain": {"mean": 0.624499, "low": 0.485237, "high": 0.753098}, "helps": true,
            "found": 20, "halves": [{"unit": "group", "of": ["Region"], "found": 20, "kept": 0.5018}]}],
  "halves": 20, "same_information": [], "only_together": [], "reversed_order": {"joined": 3, "of": 6},
@@ -269,6 +274,7 @@ instead of `group`, `groups` counts days, and `group_of` and `of` are empty. The
 date of its Monday as its name.
 
 For each arc, `links` are the ones to follow from the child's row to the parent's; `~` marks a link followed backwards, from a row to those that point to
-it. `own_gain` is `null` when no tested model had the arc, `helps` is the ✓, and `found` is the lowest count in `halves`, or `null` when there was nothing to
+it. `same_rows` has the other paths of links that lead every row to the same rows, also after you chose one of them. `support` is the arc's support in your data, from 0 to 1. The
+learner splits it between such paths, so it is their sum. `own_gain` is `null` when no tested model had the arc, `helps` is the ✓, and `found` is the lowest count in `halves`, or `null` when there was nothing to
 halve. `kept` is the share of the column's rows that a half learns from, on average. `same_information` lists the columns whose arcs say much the same thing, and `only_together` those whose arcs help together
 while it isn't clear how much each one adds.

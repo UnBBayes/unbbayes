@@ -13,3 +13,6 @@ web/client/node_modules
 web/client/dist
 web/server/target
 web/compose.yaml
+# secrets and settings of the person who builds (docs/developer/web-hosting.md, "Sign-in on your own server")
+web/.env
+web/compose.override.yaml

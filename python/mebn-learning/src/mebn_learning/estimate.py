@@ -54,6 +54,13 @@ ROW_BYTES = 64
 # it is used again. Measured on one Mac: bytes for every set of the columns before, and a share of what the rows need
 FREED_SET_BYTES, FREED_ROWS_SHARE = 80, 0.15
 
+# Several columns at once (docs/estimate.md): at most so many when the user names no number, and only for work that is longer than
+# starting the processes. Each one has Python and numpy, and its own copy of the tables. Measured on one Mac
+MOST_JOBS, WORTH_SECONDS, START_SECONDS = 4, 2.0, 0.3
+PROCESS_BYTES, COPIES = 60_000_000, 2.0
+# The part of the work that several processes don't make faster: they share the computer's memory, and some wait at the end
+NOT_SHARED = 0.1
+
 _SAMPLE, _BUDGET = 40, 0.01  # at most 40 sets of a size for a column, for 0.01 seconds
 _LISTED = 5000  # sets that are listed to time that
 
@@ -314,6 +321,34 @@ def estimate(
     }
 
 
+def of_each_process(skel: Skeleton, values: dict[str, np.ndarray]) -> int:
+    """The bytes that a process needs beside those of learning its column."""
+    return PROCESS_BYTES + round(
+        COPIES * sum(x.nbytes for x in (*values.values(), *skel.fk.values(), *skel.sub.values()))
+    )
+
+
+def share_out(est: dict, each: int, pieces: int, asked: int | None = None, room: float | None = None) -> int:
+    """How many jobs learning gets, for each number of parents: ``est`` then has them, with their seconds and bytes together.
+
+    ``each`` is what a process needs beside the bytes in ``est``, and ``pieces`` how many can be worked on at once. ``asked`` is the
+    user's number, else it follows from the cores and from whether it is worth it. In any case no more start than fit in ``room`` bytes.
+    Returns the number for ``max_parents``.
+    """
+    for e in est["parents"].values():
+        jobs = asked or min(MOST_JOBS, os.cpu_count() or 1)
+        if e["seconds"] is None or (asked is None and e["seconds"] < WORTH_SECONDS):
+            jobs = 1
+        jobs = max(1, min(jobs, pieces))
+        while jobs > 1 and room is not None and jobs * (each + e["bytes"]) > room:
+            jobs -= 1
+        e["jobs"] = jobs
+        if jobs > 1:
+            e["bytes"] = jobs * (each + e["bytes"])
+            e["seconds"] = START_SECONDS + e["seconds"] * (NOT_SHARED + (1 - NOT_SHARED) / jobs)
+    return est["parents"][str(est["max_parents"])]["jobs"]
+
+
 class Left:
     """The seconds left, corrected by how long the finished columns took."""
 
@@ -356,6 +391,17 @@ def over(
     e = est["parents"][str(est["max_parents"] if limit is None else limit)]
     long = e["seconds"] is not None and e["seconds"] > 60 * minutes
     return [TIME] * long + [MEMORY] * (memory is not None and e["bytes"] > share * memory)
+
+
+def described(est: dict, memory: int | None, minutes: float, share: float) -> dict:
+    """What the step ``estimate`` tells other programs: the numbers, and the limits that each number of parents would pass."""
+    each = {k: over(est, memory, minutes, share, int(k)) for k in est["parents"]}
+    return {
+        **{k: est[k] for k in ("max_parents", "learnings", "parents")},
+        "over": each[str(est["max_parents"])],
+        "over_with": each,
+        "computer_memory": memory,
+    }
 
 
 class NotAgreedError(Exception):
@@ -403,4 +449,5 @@ def memory_text(size: float) -> str:
 def words(e: dict) -> str:
     """One entry of ``parents`` in words."""
     how_long = "time not measured" if e["seconds"] is None else time_text(e["seconds"])
-    return f"{e['sets']:,} sets of parents to check, {how_long}, {memory_text(e['bytes'])} of memory"
+    at_once = f", {e['jobs']} at a time" if e.get("jobs", 1) > 1 else ""
+    return f"{e['sets']:,} sets of parents to check{at_once}, {how_long}, {memory_text(e['bytes'])} of memory"

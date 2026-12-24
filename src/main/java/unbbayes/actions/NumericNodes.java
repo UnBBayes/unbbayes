@@ -1,8 +1,10 @@
 package unbbayes.actions;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
@@ -17,6 +19,7 @@ import unbbayes.prs.Node;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.ProbabilisticNode;
 import unbbayes.prs.bn.SelectionSnapshot;
+import unbbayes.prs.bn.numeric.BinEdges;
 import unbbayes.prs.bn.numeric.NodeDistribution;
 import unbbayes.prs.bn.numeric.NumericEdit;
 import unbbayes.prs.bn.numeric.NumericModelException;
@@ -45,7 +48,28 @@ public final class NumericNodes {
 		return part(node) != null && part(node).isNumeric();
 	}
 
-	static boolean anyIn(Network network) {
+	/** @return whether this state is a bin of a number with more than one value in it */
+	static boolean isWideBin(Node node, String state) {
+		int bin = NetworkSession.states(node).indexOf(state);
+		if (!isNumber(node) || bin < 0) {
+			return false;
+		}
+		BinEdges edges = part(node).getEdges();
+		return !part(node).getType().isWhole() || edges.getEdge(bin + 1) - edges.getEdge(bin) > 1;
+	}
+
+	/** @return whether the node's table is calculated from a distribution */
+	public static boolean isCalculated(Node node) {
+		return part(node) != null;
+	}
+
+	/** @return whether the child's table is calculated from a distribution that uses this parent */
+	public static boolean uses(Node child, Node parent) {
+		return part(child) != null && part(child).getDistribution().getParents().contains(new ParentReference(parent.getName(), null));
+	}
+
+	/** @return whether the network has a node whose table is calculated */
+	public static boolean anyIn(Network network) {
 		for (Node node : network.getNodes()) {
 			if (part(node) != null) {
 				return true;
@@ -100,7 +124,7 @@ public final class NumericNodes {
 	/** Refuses to take a parent away from children whose distribution uses it. */
 	static void requireUnused(Node parent, List<Node> children) throws ActionException {
 		for (Node child : children) {
-			if (part(child) != null && part(child).getDistribution().getParents().contains(new ParentReference(parent.getName(), null))) {
+			if (uses(child, parent)) {
 				throw new ActionException(ActionException.UNSUPPORTED_NODE, "the distribution of " + child.getName() + " uses "
 						+ parent.getName() + ": " + part(child).getDistribution(),
 						"Remove " + child.getName() + " first, or give it another distribution.");
@@ -130,6 +154,33 @@ public final class NumericNodes {
 			parts.put((ProbabilisticNode) node, part(node).withDistribution(part(node).getDistribution().withOwnStates(names)));
 		}
 		return parts;
+	}
+
+	/**
+	 * What follows from an edit of one node's name or states that didn't go through an action.
+	 * @param oldName the name before the edit
+	 * @param oldStates the states before the edit
+	 * @return the distributions that name the node or its states, with the new names
+	 * @throws NumericModelException if two states have the same name now, so that a distribution can't tell them apart
+	 */
+	public static Map<ProbabilisticNode, NumericPart> edited(Node node, String oldName, List<String> oldStates) {
+		if (!node.getName().equals(oldName)) {
+			return renamed(node, oldName);
+		}
+		List<String> states = NetworkSession.states(node);
+		if (isNumber(node) || states.equals(oldStates)) {
+			return Collections.emptyMap();
+		}
+		if (new HashSet<String>(states).size() < states.size()) {
+			List<Node> users = new ArrayList<Node>(node.getChildren());
+			users.add(0, node);
+			for (Node user : users) {
+				if (user == node ? part(node) != null : uses(user, node)) {
+					throw new NumericModelException(user.getName() + ": " + node.getName() + " has two states with the same name.");
+				}
+			}
+		}
+		return renamedStates(node, oldStates, states);
 	}
 
 	private static Map<ProbabilisticNode, NumericPart> children(Node parent, String oldName, Map<String, String> states) {
@@ -229,8 +280,12 @@ public final class NumericNodes {
 		if (tables == null) {
 			return edit;
 		}
-		final String name = edit.getPresentationName();
-		CompoundEdit both = new CompoundEdit() {
+		return together(edit.getPresentationName(), Arrays.asList(edit, tables)); // the tables last, so that they are undone first
+	}
+
+	/** @return one step with this name; its edits are undone from the last to the first */
+	public static UndoableEdit together(String name, List<? extends UndoableEdit> edits) {
+		CompoundEdit all = new CompoundEdit() {
 			private static final long serialVersionUID = 1L;
 
 			@Override
@@ -238,9 +293,8 @@ public final class NumericNodes {
 				return name;
 			}
 		};
-		both.addEdit(edit);
-		both.addEdit(tables); // last, so that it is undone first
-		both.end();
-		return both;
+		edits.forEach(all::addEdit);
+		all.end();
+		return all;
 	}
 }

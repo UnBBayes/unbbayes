@@ -1,0 +1,425 @@
+package unbbayes.gui.mebn.editor;
+
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.Deque;
+import java.util.HashMap;
+import java.util.IdentityHashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+import unbbayes.prs.INode;
+import unbbayes.prs.Node;
+import unbbayes.prs.bn.ProbabilisticNetwork;
+import unbbayes.prs.bn.ProbabilisticNode;
+import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
+import unbbayes.prs.mebn.ResidentNode;
+import unbbayes.prs.mebn.entity.ObjectEntityInstance;
+import unbbayes.prs.mebn.entity.SoftEvidenceEntity;
+import unbbayes.prs.mebn.ssbn.FindingsCheck;
+import unbbayes.prs.mebn.ssbn.OVInstance;
+import unbbayes.prs.mebn.ssbn.Query;
+import unbbayes.prs.mebn.ssbn.SSBN;
+import unbbayes.prs.mebn.ssbn.SSBNNode;
+import unbbayes.prs.mebn.ssbn.SSBNWarning;
+import unbbayes.prs.mebn.ssbn.SimpleSSBNNode;
+
+/**
+ * The network that answers a question, for the <i>Beliefs</i> view (#2881): the names of its nodes as people read them, which nodes to show, what was
+ * observed, and the "what if" that the user tries on it.
+ * <p>
+ * What the user adds is entered in this network only. It reaches neither the model nor the knowledge base. Each change enters the observations of the
+ * knowledge base and then all of the user's again, so taking them back gives the first numbers exactly, whatever the order.
+ * <p>
+ * A node that a counting chain added (#2593) is no node of the model. It isn't listed, and a parent behind it counts as a parent of its child.
+ * <p>
+ * Use it on the interface thread.
+ */
+final class Answer {
+
+	/** How much of the network the view shows. */
+	enum Scope {
+		/** The answer and its parents. */
+		PARENTS,
+		/** Everything the answer depends on: its parents, their parents and so on. */
+		DEPENDS,
+		/** All nodes, also those that are there because they were observed. */
+		ALL
+	}
+
+	/** The state that a table gives when its condition should never hold. It is hidden while it is impossible. */
+	private static final String ABSURD = "absurd";
+
+	/** <i>Node(first,second)</i>, as the engine describes a node. */
+	private static final Pattern DESCRIPTION = Pattern.compile("([^(]+)\\((.*)\\)");
+
+	private final SSBN ssbn;
+	private final ProbabilisticNetwork network;
+	private final Node asked;
+	/** Without the nodes of counting chains, by name. */
+	private final List<Node> nodes = new ArrayList<Node>();
+	private final Map<Node, String> names = new IdentityHashMap<Node, String>();
+	private final Map<Node, ResidentNode> residents = new IdentityHashMap<Node, ResidentNode>();
+	private final Map<Node, List<Node>> parents = new IdentityHashMap<Node, List<Node>>();
+	/** The observed state, or null for an uncertain observation; in the order of {@link #nodes}. */
+	private final Map<Node, String> known = new LinkedHashMap<Node, String>();
+	private final Map<Node, Integer> added = new LinkedHashMap<Node, Integer>();
+	private final Map<Node, float[]> first = new IdentityHashMap<Node, float[]>();
+	private final int arcs;
+
+	private Answer(SSBN ssbn, ProbabilisticNetwork network, Node asked, Query query, MultiEntityBayesianNetwork model) {
+		this.ssbn = ssbn;
+		this.network = network;
+		this.asked = asked;
+		nameNodes(query, model);
+		int arcs = 0;
+		for (Node node : network.getNodes()) {
+			if (names.containsKey(node)) {
+				nodes.add(node);
+				List<Node> found = parentsBehindHelpers(node);
+				parents.put(node, found);
+				arcs += found.size();
+				first.put(node, beliefs(node));
+			}
+		}
+		this.arcs = arcs;
+		nodes.sort(Comparator.comparing(names::get, Entities.BY_NAME));
+		for (List<Node> each : parents.values()) {
+			each.sort(Comparator.comparing(names::get, Entities.BY_NAME));
+		}
+		findObservations();
+	}
+
+	/**
+	 * @param query what was asked
+	 * @param model the model, which says how the user spelled each entity
+	 * @return the answer; null if this view can't show it, such as a network with decisions, which has a window of its own
+	 */
+	static Answer of(SSBN ssbn, Query query, MultiEntityBayesianNetwork model) {
+		if (!(ssbn.getNetwork() instanceof ProbabilisticNetwork)) {
+			return null;
+		}
+		ProbabilisticNetwork network = (ProbabilisticNetwork) ssbn.getNetwork();
+		for (Node node : network.getNodes()) {
+			if (!(node instanceof ProbabilisticNode)) {
+				return null;
+			}
+		}
+		Node asked = findAsked(ssbn, network, query);
+		return asked == null ? null : new Answer(ssbn, network, asked, query, model);
+	}
+
+	private static Node findAsked(SSBN ssbn, ProbabilisticNetwork network, Query query) {
+		SimpleSSBNNode found = query.getSSBNNode();
+		if (found != null && found.getProbNode() != null) {
+			return inNetwork(network, found.getProbNode());
+		}
+		// an algorithm of a plug-in may not say which one it is
+		String name = query.getResidentNode().getName() + "(" + entitiesOf(query.getArguments(), ",") + ")";
+		for (Node node : network.getNodes()) {
+			if (name.equalsIgnoreCase(node.getDescription())) {
+				return node;
+			}
+		}
+		return null;
+	}
+
+	/** @return the network's own node, which can be another object with the same name; null if it has none */
+	private static Node inNetwork(ProbabilisticNetwork network, Node node) {
+		return network.getNode(node.getName());
+	}
+
+	private static String entitiesOf(Collection<OVInstance> arguments, String separator) {
+		List<String> entities = new ArrayList<String>();
+		for (OVInstance argument : arguments) {
+			entities.add(argument.getEntity().getInstanceName());
+		}
+		return String.join(separator, entities);
+	}
+
+	/** Names every node but the ones of counting chains and of uncertain evidence. */
+	private void nameNodes(Query query, MultiEntityBayesianNetwork model) {
+		// a knowledge base may give an entity back in lower case
+		Map<String, String> spelled = new HashMap<String, String>();
+		for (ObjectEntityInstance entity : model.getObjectEntityContainer().getListEntityInstances()) {
+			spelled.put(entity.getName().toLowerCase(Locale.ROOT), entity.getName());
+		}
+		for (OVInstance argument : query.getArguments()) { // also one that isn't in the knowledge base
+			String entity = argument.getEntity().getInstanceName();
+			spelled.putIfAbsent(entity.toLowerCase(Locale.ROOT), entity);
+		}
+		Map<Node, SSBNNode> built = new IdentityHashMap<Node, SSBNNode>();
+		for (SSBNNode node : ssbn.getSsbnNodeList()) { // empty with some algorithms
+			if (node.getProbNode() != null) {
+				built.put(inNetwork(network, node.getProbNode()), node);
+			}
+		}
+		Set<Node> helpers = Collections.newSetFromMap(new IdentityHashMap<Node, Boolean>());
+		helpers.addAll(ssbn.getHelperNodes());
+		for (Node node : network.getNodes()) {
+			if (helpers.contains(node)) {
+				continue;
+			}
+			SSBNNode from = built.get(node);
+			ResidentNode resident = from == null ? null : from.getResident();
+			List<String> entities = new ArrayList<String>();
+			Matcher description = DESCRIPTION.matcher(String.valueOf(node.getDescription()));
+			if (resident != null) {
+				for (OVInstance argument : from.getArguments()) {
+					entities.add(argument.getEntity().getInstanceName());
+				}
+			} else if (description.matches()) {
+				resident = model.getDomainResidentNode(description.group(1));
+				Collections.addAll(entities, description.group(2).isEmpty() ? new String[0] : description.group(2).split(","));
+			}
+			if (resident == null) {
+				names.put(node, node.getName()); // a condition that the evidence doesn't settle is a node too
+				continue;
+			}
+			entities.replaceAll(entity -> spelled.getOrDefault(entity.toLowerCase(Locale.ROOT), entity));
+			names.put(node, resident.getName() + "(" + String.join(", ", entities) + ")");
+			residents.put(node, resident);
+		}
+	}
+
+	private List<Node> parentsBehindHelpers(Node child) {
+		Set<Node> seen = Collections.newSetFromMap(new IdentityHashMap<Node, Boolean>());
+		List<Node> found = new ArrayList<Node>();
+		Deque<INode> open = new ArrayDeque<INode>(child.getParentNodes());
+		while (!open.isEmpty()) {
+			Node node = (Node) open.pop();
+			if (!seen.add(node)) {
+				continue;
+			}
+			if (names.containsKey(node)) {
+				found.add(node);
+			} else {
+				open.addAll(node.getParentNodes());
+			}
+		}
+		return found;
+	}
+
+	private void findObservations() {
+		Map<Node, String> found = new IdentityHashMap<Node, String>();
+		for (Node node : nodes) {
+			ProbabilisticNode probabilistic = (ProbabilisticNode) node;
+			if (probabilistic.hasEvidence()) {
+				found.put(node, probabilistic.hasLikelihood() ? null : node.getStateAt(probabilistic.getEvidence()));
+			}
+		}
+		for (SimpleSSBNNode finding : ssbn.getFindingList()) { // uncertain evidence leaves no mark on the node itself
+			Node node = finding.getProbNode() == null ? null : inNetwork(network, finding.getProbNode());
+			if (node != null && names.containsKey(node) && finding.getState() instanceof SoftEvidenceEntity) {
+				found.put(node, null);
+			}
+		}
+		for (Node node : nodes) {
+			if (found.containsKey(node)) {
+				known.put(node, found.get(node));
+			}
+		}
+	}
+
+	/** @return the network, for saving it and for its window */
+	ProbabilisticNetwork getNetwork() {
+		return network;
+	}
+
+	/** @return what was built, with its log and its algorithm */
+	SSBN getSSBN() {
+		return ssbn;
+	}
+
+	/** @return the node that the question is about */
+	Node getAsked() {
+		return asked;
+	}
+
+	/** @return all nodes, by name: ST2 comes before ST10 */
+	List<Node> getNodes() {
+		return Collections.unmodifiableList(nodes);
+	}
+
+	/** @return how many arcs there are between {@link #getNodes()} */
+	int getArcs() {
+		return arcs;
+	}
+
+	/** @return the warnings of the build; empty for none */
+	List<SSBNWarning> getWarnings() {
+		return ssbn.getWarningList() == null ? Collections.<SSBNWarning>emptyList() : ssbn.getWarningList();
+	}
+
+	/** @return the name on the screen, such as <i>HarmPotential(ST3, T0)</i>, with each entity as the user entered it */
+	String nameOf(Node node) {
+		return names.get(node);
+	}
+
+	/** @return the node of the model that this one comes from; null for a condition that became a node */
+	ResidentNode residentOf(Node node) {
+		return residents.get(node);
+	}
+
+	/** @return what the node depends on, by name */
+	List<Node> parentsOf(Node node) {
+		return Collections.unmodifiableList(parents.get(node));
+	}
+
+	/** @return the nodes to show, by identity */
+	Set<Node> shown(Scope scope) {
+		Set<Node> shown = Collections.newSetFromMap(new IdentityHashMap<Node, Boolean>());
+		if (scope == Scope.ALL) {
+			shown.addAll(nodes);
+			return shown;
+		}
+		Deque<Node> open = new ArrayDeque<Node>();
+		open.add(asked);
+		while (!open.isEmpty()) {
+			Node node = open.pop();
+			if (shown.add(node) && (scope == Scope.DEPENDS || node == asked)) {
+				open.addAll(parents.get(node));
+			}
+		}
+		return shown;
+	}
+
+	/** @return the nodes that the knowledge base observed, by name */
+	List<Node> getKnown() {
+		return new ArrayList<Node>(known.keySet());
+	}
+
+	/** @return whether the knowledge base observed the node, so that a click can't change it */
+	boolean isKnown(Node node) {
+		return known.containsKey(node);
+	}
+
+	/** @return the nodes that the user observed here, in the order they were added */
+	List<Node> getAdded() {
+		return new ArrayList<Node>(added.keySet());
+	}
+
+	/** @return the state that was observed, here or in the knowledge base; null for none, and for an uncertain observation */
+	String observedState(Node node) {
+		Integer state = added.get(node);
+		return state == null ? known.get(node) : node.getStateAt(state);
+	}
+
+	/** @return the states to show, in the node's own order: all but an <i>absurd</i> one that is impossible */
+	List<Integer> statesOf(Node node) {
+		List<Integer> states = new ArrayList<Integer>();
+		for (int i = 0; i < node.getStatesSize(); i++) {
+			if (!isAbsurd(node, i) || beliefIn(node, i) != 0) {
+				states.add(i);
+			}
+		}
+		return states;
+	}
+
+	/** @return whether the state says that the model contradicts itself or its evidence */
+	static boolean isAbsurd(Node node, int state) {
+		return ABSURD.equalsIgnoreCase(node.getStateAt(state));
+	}
+
+	float beliefIn(Node node, int state) {
+		return ((ProbabilisticNode) node).getMarginalAt(state);
+	}
+
+	/** @return the probability before the user added anything */
+	float beliefBefore(Node node, int state) {
+		return first.get(node)[state];
+	}
+
+	private float[] beliefs(Node node) {
+		float[] beliefs = new float[node.getStatesSize()];
+		for (int i = 0; i < beliefs.length; i++) {
+			beliefs[i] = beliefIn(node, i);
+		}
+		return beliefs;
+	}
+
+	/** @return the most likely state, the first of several */
+	int mostLikely(Node node) {
+		int best = 0;
+		for (int i = 1; i < node.getStatesSize(); i++) {
+			if (beliefIn(node, i) > beliefIn(node, best)) {
+				best = i;
+			}
+		}
+		return best;
+	}
+
+	/**
+	 * Observes a state, or takes it back if it is observed already. An observation that can't be true together with the others, or is too improbable
+	 * to calculate, isn't added, and the numbers stay as they were.
+	 *
+	 * @return what the check said; {@link FindingsCheck.Outcome#ANSWERED} if it was done, or if the knowledge base observed the node, which changes nothing
+	 */
+	FindingsCheck.Outcome observe(Node node, int state) {
+		if (isKnown(node)) {
+			return FindingsCheck.Outcome.ANSWERED;
+		}
+		Map<Node, Integer> before = new LinkedHashMap<Node, Integer>(added);
+		if (Integer.valueOf(state).equals(added.get(node))) {
+			added.remove(node);
+		} else {
+			added.put(node, state);
+		}
+		FindingsCheck.Outcome outcome;
+		try {
+			outcome = calculate();
+		} catch (RuntimeException e) {
+			putBack(before);
+			throw e;
+		}
+		if (outcome != FindingsCheck.Outcome.ANSWERED) {
+			putBack(before);
+		}
+		return outcome;
+	}
+
+	private void putBack(Map<Node, Integer> before) {
+		added.clear();
+		added.putAll(before);
+		calculate();
+	}
+
+	/** Takes back what the user observed about a node. */
+	void takeBack(Node node) {
+		if (added.remove(node) != null) {
+			calculate();
+		}
+	}
+
+	/** Takes back all that the user added. */
+	void clearAdded() {
+		if (!added.isEmpty()) {
+			added.clear();
+			calculate();
+		}
+	}
+
+	private FindingsCheck.Outcome calculate() {
+		try {
+			ssbn.getAlgorithm().reset();
+			ssbn.addFindings(); // the ones of the knowledge base
+			for (Map.Entry<Node, Integer> each : added.entrySet()) {
+				((ProbabilisticNode) each.getKey()).addFinding(each.getValue());
+			}
+			ssbn.getAlgorithm().propagate();
+			return FindingsCheck.check(ssbn.getAlgorithm(), network, null);
+		} catch (RuntimeException e) {
+			throw e;
+		} catch (Exception e) { // an observation that the network was built with is no state any more: can't happen
+			throw new IllegalStateException(e);
+		}
+	}
+}

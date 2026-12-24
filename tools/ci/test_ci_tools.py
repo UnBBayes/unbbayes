@@ -95,8 +95,8 @@ class ShardTest(unittest.TestCase):
         # the shards are read from modules-shard.py, so a later split needs no change to build.yml (#1562)
         yml = (HERE.parents[1] / '.github' / 'workflows' / 'build.yml').read_text(encoding='utf-8')
         fallback = "'%s'" % json.dumps(shard.SHARDS)
-        self.assertIn('shard: ${{ fromJSON(needs.route.outputs.hosted || needs.select.outputs.shards || %s) }}' % fallback, yml)
-        self.assertIn('shard: ${{ fromJSON(needs.route.outputs.mac) }}', yml)         # the Mac shards come from `route` (#1533)
+        self.assertIn('shard: ${{ fromJSON(needs.select.outputs.hosted || needs.route.outputs.hosted || needs.select.outputs.shards || %s) }}' % fallback, yml)
+        self.assertIn('shard: ${{ fromJSON(needs.select.outputs.mac || needs.route.outputs.mac) }}', yml)   # the Mac shards (#1533)
         self.assertIn('modules-shard.py --route', yml)
         self.assertIn('steps.shards.outputs.shards || steps.every.outputs.shards', yml)
         self.assertIn('modules-shard.py --shards-json', yml)
@@ -107,6 +107,38 @@ class ShardTest(unittest.TestCase):
         self.assertEqual(1, yml.count(fallback), 'the hosted matrix carries the fallback; the Mac matrix has none (route.mac is empty, not every shard)')
         self.assertEqual(1, len(re.findall(r'\["[a-z0-9-]+"(?:, "[a-z0-9-]+")*\]', yml)))
 
+    def test_no_job_of_its_own_routes_the_shards_where_select_runs(self):
+        """#3627: `route`, a job of 15 s, waited for its own runner in every pull request and queue Build. There `select` answers in a
+        step; the job is left for the events on which `select` does not run, and both give the same answer."""
+        yml = (HERE.parents[1] / '.github' / 'workflows' / 'build.yml').read_text(encoding='utf-8')
+        job = lambda name: re.split(r'\n  [a-z][a-z0-9-]*:\n', yml[yml.index('\n  %s:\n' % name) + 1:].split('\n', 1)[1], maxsplit=1)[0]
+        select, route = job('select'), job('route')
+        self.assertIn("if: github.event_name == 'pull_request' || github.event_name == 'merge_group'\n", select)
+        self.assertIn("github.event_name != 'pull_request' && github.event_name != 'merge_group' &&\n", route.split('    steps:')[0])
+        steps = [part[part.index('- name: Route the shards'):].split('\n\n')[0] for part in (select, route)]
+        line = lambda step, key: [x.strip() for x in step.splitlines() if x.strip().startswith(key)]
+        for key in ('MAC_ON:', 'MAC_SHARDS:'):                                    # a fork never gets the Mac, in either place
+            self.assertEqual(line(steps[0], key), line(steps[1], key))
+            self.assertEqual(1, len(line(steps[0], key)))
+        self.assertIn('hosted) || hosted=\n', steps[0])                           # a failed step must not take `select` down with it
+        self.assertIn('mac) || mac=\n', steps[0])
+        for name in ('hosted', 'mac'):
+            for part in (select, route):
+                self.assertIn('      %s: ${{ steps.route.outputs.%s }}\n' % (name, name), part)
+        # the hosted shards start unless one of the two says that all of them are on the Mac
+        self.assertIn("needs.select.outputs.hosted != '[]' && needs.route.outputs.hosted != '[]'\n", job('modules-shard'))
+        self.assertIn("(needs.select.outputs.mac || needs.route.outputs.mac || '[]') != '[]'\n", job('modules-shard-mac'))
+
+    def test_a_slow_mirror_does_not_hold_the_optimizer_shard(self):
+        """#3627: the first try to install R gives up after a minute; only the second one can fail the job."""
+        yml = (HERE.parents[1] / '.github' / 'workflows' / 'build.yml').read_text(encoding='utf-8')
+        first, second = (yml.split('- name: %s\n' % name)[1].split('\n\n')[0] for name in ('Install R', 'Install R, second try'))
+        self.assertIn('        continue-on-error: true\n        timeout-minutes: 1\n', first)
+        self.assertNotIn('continue-on-error', second)
+        self.assertIn("if: matrix.shard == 'optimizer' && steps.r.outcome != 'success'\n        timeout-minutes: 6\n", second)
+        install = [x.strip() for x in first.splitlines() if 'apt-get install' in x]
+        self.assertEqual(install, [x.strip() for x in second.splitlines() if 'apt-get install' in x])   # the same packages
+
     def test_learning_mebn_is_one_shard_with_every_test(self):
         """#2679: the H9 bar is back in `learning-mebn` (it had two shards of half the theories, #2533): the whole
         module, no test filter and no -Dh9.slice, in one shard and nowhere else."""
@@ -115,7 +147,7 @@ class ShardTest(unittest.TestCase):
         self.assertEqual(['learning-mebn'], [n for n in shard.SHARDS if 'unbbayes.learning.mebn' in shard.shard_modules(n, modules)])
         self.assertNotIn('unbbayes.learning.mebn', shard.SPLIT)
         self.assertEqual('', shard.test_filter('learning-mebn'))
-        self.assertEqual([], shard.ARGS.get('learning-mebn', []))
+        self.assertEqual(['-DforkCount=4'], shard.ARGS['learning-mebn'])   # how many processes (#3627), nothing about which tests
         self.assertEqual([], [n for n in shard.SHARDS if n.startswith('learning-mebn-h9')])
         self.assertEqual(len(modules), len(shard.check(modules)))
 

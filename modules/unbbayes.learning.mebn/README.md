@@ -111,6 +111,41 @@ never on Maven Central. It needs core 4.50.0 or later and the MEBN plug-in 1.22.
   3 (the run folder can't be written) and 4 (a step failed) each get their own message, and the streamed output names the step
   and its log.
 
+### The *Quality* page of Tools > MEBN Learning...
+
+The page (#3021) shows a finished `learn-data` run, from the `report.json` in its folder ([format](../../python/mebn-learning/docs/learn-data.md)):
+
+- `HeldOutResults` reads the file. It works out no number, and refuses a format that it doesn't know; the page then says so.
+- `QualityWords` makes every sentence in the user's language. `QualityPage` and `QualityExport` (a web page or Markdown) both show these, so they can't differ.
+- All `quality.*` texts in `Resources` go through `MessageFormat`: write an apostrophe twice.
+
+`QualityPageTest` holds the page against the program's own `report.md` for five whole runs in `src/test/resources/quality`: the headline, and each column's
+label, gain, range and rows. When the report's format or words change, make them again with `mebn-learning learn-data` and copy `report.json` and `report.md`.
+
+### The *Review* page of Tools > MEBN Learning...
+
+It shows what a finished `learn-data` run learned, and what supports each arc (#3022).
+
+- `ReviewModel` joins the arcs of `report.json` with the tables of `learned/theory.json`. It works out no measure, and says so when the two files aren't those of one run.
+- `ModelPicture` draws the model. Each table is a box, in layers from left to right. An arc runs only between the layers, or in a lane of its own in a layer that it passes, so it can't
+  cross a title or a card. `ReviewPageTest` checks that on three real runs and on 60 random models.
+- `ReviewWords` makes every sentence, also those of the list, which has the same arcs for the keyboard and screen readers. `RowsPanel` is a column's whole table.
+- `ModelSaver` writes the `.ubf` and the `.owl` that it names. In the MEBN editor the model opens without its file, so *Save* there asks where and the run keeps what it learned.
+
+The three runs in `src/test/resources/review` come from `mebn-learning learn-data`: a small factory, and the vehicle tables of `python/mebn-learning/docs/evidence/design-0.3.0-pictures`.
+
+### The *Ask* page of Tools > MEBN Learning...
+
+It asks `mebn-learning ask` about one column of one row of the user's tables (#3023; [the command](../../python/mebn-learning/docs/ask.md)).
+
+- `AskTables` reads the run's files: which columns were learned, the keys of the rows, and why a row was left out.
+- `AskModel` is the question: the row, the user's changes and the answer. After each change it lists what is known again, and it runs one command at a time.
+- `AskCommand` runs the program in the background. The question and its answer are in a temporary folder that is deleted at once, because they have values of the user's tables.
+- `AskWords` makes every sentence, on the page and in the copied text. `PageWords` has what it shares with `QualityWords`. `AskPage` only shows them.
+
+The program gives its reasons for no answer as text, and `AskWords` puts those it knows in the user's words. `AskPageTest` holds those patterns against the program's sources, so a
+change there fails here.
+
 Build the zip:
 
 ```sh
@@ -127,4 +162,3 @@ ending the process tree. No window is opened. The pictures of each step come fro
 `tools/docs-screenshots/LearnMTheoryTutorial.java` (in-process, printAll), with the plug-ins in `UNBBAYES_HOME`:
 `docs/assets/tutorials/mebn-learning-gui/{light,dark}/` (EN) and `mebn-learning-gui-pt/` (PT), made on a released UnBBayes
 4.50.0 with the MEBN plug-in 1.22.0 and a real `mebn-learning e2e` run on Vehicle Identification, seed 1.
-

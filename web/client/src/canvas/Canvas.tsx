@@ -45,7 +45,7 @@ import { ShareNote } from '../account/ShareNote';
 import { SharedStrip } from '../account/SharedStrip';
 import { ViewOnlyChip, ViewOnlyNote, onlyExplains } from '../account/ViewOnly';
 import { LegacyBanner, useEndedLegacy } from '../account/LegacyBanner';
-import { DroppedEdits, EndedStrip } from '../account/SessionStrips';
+import { DroppedEdits, EndedStrip, FullStrip } from '../account/SessionStrips';
 import { StatusBar, ToolRail, TopBar } from '../shell/Shell';
 import { Tip } from '../shell/Tip';
 import { ServiceVersions } from '../shell/Versions';
@@ -68,6 +68,7 @@ import {
   moveOps,
   toFlowEdges,
   toFlowNodes,
+  utilitiesNote,
   wouldCycle,
   type BeliefFlowNode,
   type CanvasOp,
@@ -148,7 +149,7 @@ function saveLeftPanel(open: boolean) {
 }
 
 function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps) {
-  const { doc, beliefs, stale, status, deleted, rejection, history, canRename: mayRename, guest, legacy, linkEnds, shared, viewOnly, ended, signInEnded, dropped } = useNetwork(store);
+  const { doc, beliefs, stale, status, deleted, rejection, history, canRename: mayRename, guest, legacy, linkEnds, shared, viewOnly, ended, full, waiting, signInEnded, dropped } = useNetwork(store);
   const { state: signIn, account, metLimit, refused, refresh, notify, openSignIn, shareWanted, wantShare } = useAccount();
   const accountId = account?.signedIn ? account.id : undefined;
   useEffect(() => {
@@ -210,6 +211,7 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
   known.current ||= status === 'ready';
   const canAskToShare = signIn === 'on' && !!account && !!doc && known.current && status !== 'closed';
   const expected = useExpectedUtilities(store, doc, status !== 'closed');
+  const utilitiesText = doc && expected.utilities ? utilitiesNote(doc, expected.utilities, messages) : null;
   const flow = useReactFlow();
   const [nodes, setNodes] = useState<BeliefFlowNode[]>([]);
   const [edges, setEdges] = useState<FlowEdge[]>([]);
@@ -727,6 +729,35 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
         : messages.probabilityOfEvidence(beliefs.probabilityOfEvidence)
       : null;
 
+  const undoAndRedo = (
+    <>
+      <Tip label={messages.undo} shortcut="Mod+Z">
+        <button
+          type="button"
+          className="ub-icon-button"
+          aria-label={messages.undo}
+          disabled={!blocked && (!canEdit || !history.undoReady)}
+          onClick={() => undo(false)}
+          {...blocked}
+        >
+          <Icon name="undo-2" />
+        </button>
+      </Tip>
+      <Tip label={messages.redo} shortcut="Mod+Shift+Z">
+        <button
+          type="button"
+          className="ub-icon-button ub-flip"
+          aria-label={messages.redo}
+          disabled={!blocked && (!canEdit || !history.redoReady)}
+          onClick={() => undo(true)}
+          {...blocked}
+        >
+          <Icon name="undo-2" />
+        </button>
+      </Tip>
+    </>
+  );
+
   // copy, cut and paste of the selected nodes with the arcs between them (#909), through the
   // system clipboard; not while typing in a field or a dialog, which keep their own
   const selectedNames = useMemo(() => nodes.filter((n) => n.selected).map((n) => n.id), [nodes]);
@@ -906,7 +937,7 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
     return list;
   }, [doc, canEdit, messages, newNetwork, history, leftPanel, view, autoLayout, clearEvidence, undo, openAnalysis, toggleLeftPanel, filterNodes, chooseView, flow, findNode, send, selected.length, arrangeSelection, arrangeLabels, exportImage, printNetwork, printTable, canRename]);
 
-  const statusText = status === 'ready' ? messages.statusReady : status === 'closed' ? messages.statusClosed : messages.statusConnecting;
+  const statusText = status === 'ready' ? messages.statusReady : status === 'closed' ? messages.statusClosed : full ? messages.account.statusFull : messages.statusConnecting;
 
   const connected = status === 'ready';
   return (
@@ -986,6 +1017,32 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
               ]
             : undefined
         }
+        commands={[
+          [{ items: [{ label: messages.paletteOpen, onSelect: () => setPalette(true), disabled: !doc, opensDialog: true, shortcut: 'Mod+K' }] }],
+          [
+            {
+              items: [
+                { label: messages.undo, onSelect: () => undo(false), disabled: !canEdit || !history.undoReady, explain, inBar: true },
+                { label: messages.redo, onSelect: () => undo(true), disabled: !canEdit || !history.redoReady, explain, inBar: true },
+                { label: messages.clearEvidence, onSelect: () => clearAll && send(clearAll), disabled: !clearAll || !canEdit, explain },
+                ...(explain ? [{ label: messages.arrangeMenu, explain }] : []),
+              ],
+            },
+            ...(explain
+              ? []
+              : [
+                  {
+                    label: messages.arrangeMenu,
+                    items: [...ALIGNMENTS, ...DISTRIBUTIONS].map((a) => ({
+                      label: arrangeLabels[a],
+                      onSelect: () => arrangeSelection(a),
+                      disabled: !canEdit || selected.length < minimumFor(a),
+                    })),
+                  },
+                ]),
+          ],
+        ]}
+        quick={undoAndRedo}
         actions={
           <>
             <Tip label={messages.paletteLabel} shortcut="Mod+K">
@@ -995,30 +1052,7 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
                 <kbd>{keys('Mod+K')}</kbd>
               </button>
             </Tip>
-            <Tip label={messages.undo} shortcut="Mod+Z">
-              <button
-                type="button"
-                className="ub-icon-button"
-                aria-label={messages.undo}
-                disabled={!blocked && (!canEdit || !history.undoReady)}
-                onClick={() => undo(false)}
-                {...blocked}
-              >
-                <Icon name="undo-2" />
-              </button>
-            </Tip>
-            <Tip label={messages.redo} shortcut="Mod+Shift+Z">
-              <button
-                type="button"
-                className="ub-icon-button ub-flip"
-                aria-label={messages.redo}
-                disabled={!blocked && (!canEdit || !history.redoReady)}
-                onClick={() => undo(true)}
-                {...blocked}
-              >
-                <Icon name="undo-2" />
-              </button>
-            </Tip>
+            {undoAndRedo}
             {blocked ? (
               <button type="button" className="ub-button" {...blocked}>
                 <Icon name="align-start-vertical" />
@@ -1102,6 +1136,8 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
         <LegacyBanner messages={messages} networkId={store.networkId} name={doc?.name ?? recentNetworks().find((n) => n.id === store.networkId)?.name ?? null} ends={endedLegacy.end} claimBy={endedLegacy.claimBy} asking={claiming} onAsking={setClaiming} onClaimed={() => undefined} />
       ) : ended ? (
         <EndedStrip messages={messages} ended={ended} kept={store.keptCount} />
+      ) : full ? (
+        <FullStrip messages={messages} full={full} signedIn={account?.signedIn === true} edits={waiting} />
       ) : legacy && !deleted ? (
         <LegacyBanner messages={messages} networkId={store.networkId} name={doc?.name ?? null} ends={linkEnds} asking={claiming} onAsking={setClaiming} onClaimed={() => store.reconnect()} />
       ) : shared && !deleted ? (
@@ -1263,14 +1299,14 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
         items={[
           doc ? messages.sizeSummary(doc.nodes.length, doc.edges.length) : null,
           pEvidence,
-          // the beliefs' notice already says why the network doesn't compile
-          expected.error && !beliefsError ? <span className="editor-eu-problem">{messages.noExpectedUtilities(expected.error)}</span> : null,
-          stale && doc ? <span className="editor-updating">{messages.updating}</span> : null,
+          stale && doc && connected ? <span className="editor-updating">{messages.updating}</span> : null,
         ]}
+        // the beliefs' notice already says why the network doesn't compile
+        note={expected.error ? !beliefsError && messages.noExpectedUtilities(expected.error) : utilitiesText}
         trailing={
           <>
             <ServiceVersions messages={messages} />
-            {!viewOnly && <span className="ub-hint">{messages.canvasHint}</span>}
+            {doc && !viewOnly && <span className="ub-hint">{messages.canvasHint}</span>}
           </>
         }
       />

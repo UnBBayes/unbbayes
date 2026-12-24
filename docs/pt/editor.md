@@ -210,11 +210,26 @@ Na árvore de evidências:
 Depois clique em **Propagar as evidências** (ou tecle Ctrl + P). Para informar mais evidências, repita e propague de
 novo.
 
-Num diagrama de influência, algumas opções de uma decisão aparecem sem número:
+Num diagrama de influência, uma decisão mostra a utilidade esperada de cada opção.
+Numa decisão que vem depois de outra ainda em aberto, o número de uma opção é a maior utilidade esperada que você ainda
+pode alcançar se ficar com essa opção desde já, não importa o que descubra antes, e escolher a melhor opção em todas as
+outras decisões. Tome as decisões na ordem delas, e cada uma mostra o que escolher naquele momento.
+
+Algumas opções aparecem sem número:
 
 - **impossível**: a opção não pode ser verdadeira junto com as evidências e por isso não tem utilidade esperada. A linha
   de status também avisa.
 - **–**: você escolheu outra opção dessa decisão.
+- **?**: o número ainda não pode ser calculado, porque parte das evidências depende de outra decisão ainda em aberto. A
+  dica e a linha de status dizem o que fazer.
+
+Se parte das evidências depende de uma decisão ainda em aberto, tome essa decisão primeiro. Até lá, os números dela
+respondem a um "e se" e não dizem qual opção escolher. Cada número conta só os casos que terminam com esta evidência. Uma
+opção pode parecer boa porque os casos ruins dela ficam de fora.
+
+Enquanto uma decisão está em aberto, as probabilidades são as que você teria se a opção tivesse sido sorteada, todas com a
+mesma chance, e você não soubesse qual saiu. Isso vale para os outros nós e para a probabilidade da evidência. Para ver as
+probabilidades com uma opção, escolha essa opção.
 
 ### Limites a partir dos intervalos das tabelas
 
@@ -238,6 +253,9 @@ estão em [Avaliar uma rede](avaliacao.md).
 ## Abrir e salvar
 
 - **Arquivo > Abrir...** (Ctrl+O) abre uma rede: `.net`, `.net.gz`, `.xml` (XMLBIF) ou `.dne` (Netica).
+- **Arquivo > Abrir exemplo...** lista as redes que vêm com o UnBBayes e com cada plug-in instalado, com uma busca. Enquanto
+  nenhuma rede está aberta, a janela principal oferece três delas. Um exemplo abre como cópia: **Salvar** pergunta onde
+  guardá-lo, e o próprio exemplo nunca muda.
 - **Arquivo > Salvar** (Ctrl+S) grava no arquivo de onde a rede veio. Para uma rede nova, ou um formato que o editor não
   grava (`.dne`), ele pede antes um nome.
 - **Arquivo > Salvar como...** (Ctrl+Shift+S) pede um nome. A extensão que você digita define o formato: `.net`, `.xml`,

@@ -3,6 +3,7 @@ package unbbayes.prs.bn.numeric;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.Deque;
@@ -89,8 +90,8 @@ public final class NumericTables {
 		void run(Consumer<Plan> step) {
 			try {
 				step.accept(this);
-			} catch (Refusal e) {
-				throw e;
+			} catch (Refusal | TableTooLargeException e) {
+				throw e; // it names a node already
 			} catch (NumericModelException e) {
 				throw refuse(e.getMessage());
 			}
@@ -118,8 +119,12 @@ public final class NumericTables {
 	private final Map<Node, float[]> widened = new IdentityHashMap<Node, float[]>();
 	private double logScale;
 
-	private NumericTables(Map<Node, NumericFinding> findings) {
+	/** numbers whose present edges have to stay, as under a hand-written table */
+	private final Collection<? extends Node> held;
+
+	private NumericTables(Map<Node, NumericFinding> findings, Collection<? extends Node> held) {
 		this.findings = findings;
+		this.held = held;
 	}
 
 	/** @return the largest number of cells that one table may have, from {@link #MAX_CELLS_PROPERTY} if that is above 0 */
@@ -137,7 +142,19 @@ public final class NumericTables {
 	 *             as it was
 	 */
 	public static void compute(Network network) {
-		new NumericTables(null).computeAll(network);
+		compute(network, Collections.<Node>emptyList());
+	}
+
+	/**
+	 * As {@link #compute(Network)}, but the present bins of some numbers have to stay, as if a hand-written table hung on them.
+	 * @throws NumericModelException also if one of them needs other edges
+	 */
+	static void compute(Network network, Collection<? extends Node> held) {
+		new NumericTables(null, held).computeAll(network);
+	}
+
+	private boolean isHeld(Plan plan) {
+		return held.stream().anyMatch(node -> node == plan.node); // equals compares names
 	}
 
 	/**
@@ -149,7 +166,7 @@ public final class NumericTables {
 	 * @return what is needed to read the answer
 	 */
 	static NumericTables forEvidence(Network copy, Map<Node, NumericFinding> findings) {
-		NumericTables tables = new NumericTables(findings);
+		NumericTables tables = new NumericTables(findings, Collections.<Node>emptyList());
 		tables.computeAll(copy);
 		return tables;
 	}
@@ -249,7 +266,7 @@ public final class NumericTables {
 		for (Node parent : plan.node.getParents()) {
 			plan.parents.put(parent.getName(), parent);
 		}
-		if (plan.part.isNumeric() && plan.part.getEdges() != null
+		if (plan.part.isNumeric() && plan.part.getEdges() != null && !isHeld(plan) // held bins may be new to the node
 				&& plan.part.getEdges().getBinCount() != plan.node.getStatesSize()) {
 			throw plan.refuse("it has " + plan.node.getStatesSize() + " states, but " + plan.part.getEdges().getBinCount()
 					+ " bins. A numeric node's states can't be edited.");
@@ -373,7 +390,9 @@ public final class NumericTables {
 			addWrittenEdges(plan, user);
 		}
 		plan.edges = BinEdges.of(type, thresholds, user, Collections.<Double>emptyList());
-		boolean fills = !plan.written && plan.edges.getBinCount() < plan.part.getWantedBins();
+		boolean keeps = !plan.written && plan.part.hasEdgesForWantedBins() && (isHeld(plan) || handWrittenChild(plan) != null)
+				&& keepPresentEdges(plan, thresholds, user);
+		boolean fills = !keeps && !plan.written && plan.edges.getBinCount() < plan.part.getWantedBins();
 		if (fills) {
 			// whole numbers can't have more bins than values
 			double most = type.isWhole() ? Math.min(plan.part.getWantedBins(), type.getHigh() - type.getLow() + 1)
@@ -388,10 +407,7 @@ public final class NumericTables {
 			all = mixture(plan);
 		}
 		if (fills) {
-			plan.edges = BinEdges.of(type, thresholds, user, fill(plan.edges, all, plan.part.getWantedBins()));
-		}
-		if (!plan.written && plan.part.hasEdgesForWantedBins() && handWrittenChild(plan) != null) {
-			keepPresentEdges(plan, thresholds, user);
+			plan.edges = BinEdges.of(type, thresholds, user, fill(plan, all));
 		}
 		plan.withEdges = plan.part.withEdges(plan.edges);
 		plan.numbers = numbers(plan.edges, plan.valueUser == null ? null : all);
@@ -559,8 +575,13 @@ public final class NumericTables {
 	/**
 	 * Shares the missing bins out among the present ones: the next one always goes where the pieces are most probable. Pieces
 	 * of one bin are equally probable. Whole numbers may give fewer bins, as {@code Int[1..6]} has only 6 values.
+	 * <p>
+	 * Finding the edges takes long with many rows. A table that will be too large is refused before it, if every edge is
+	 * certain to be a new one (#3691). If not, the size is checked when the edges are known.
 	 */
-	private static List<Double> fill(BinEdges present, Mixture distribution, int wanted) {
+	private List<Double> fill(Plan plan, Mixture distribution) {
+		BinEdges present = plan.edges;
+		int wanted = plan.part.getWantedBins();
 		int count = present.getBinCount();
 		double[] mass = new double[count];
 		for (int i = 0; i < count; i++) {
@@ -582,6 +603,15 @@ public final class NumericTables {
 			}
 			pieces[best]++;
 		}
+		double leastPiece = 1;
+		for (int i = 0; i < count; i++) {
+			if (pieces[i] > 1) {
+				leastPiece = Math.min(leastPiece, mass[i] / pieces[i]);
+			}
+		}
+		if (distribution.isApart(leastPiece)) {
+			checkSize(plan, Arrays.stream(pieces).sum());
+		}
 		List<Double> edges = new ArrayList<Double>();
 		for (int i = 0; i < count; i++) {
 			double below = distribution.probability(Double.NEGATIVE_INFINITY, present.getEdge(i));
@@ -602,13 +632,15 @@ public final class NumericTables {
 	 * Under a hand-written table the edges stay where they are, although automatic ones would now be at other places, or there
 	 * would be another number of them. So another table of a node further up can still change. This holds as long as the present
 	 * edges have every edge that is needed, and nobody asked for another number of bins.
+	 *
+	 * @return whether the present edges stay; if not, the change is refused later, with the edges it would have
 	 */
-	private static void keepPresentEdges(Plan plan, TreeSet<Double> thresholds, List<Double> user) {
+	private static boolean keepPresentEdges(Plan plan, TreeSet<Double> thresholds, List<Double> user) {
 		BinEdges present = plan.part.getEdges();
 		BinEdges needed = BinEdges.of(present.getType(), thresholds, user, Collections.<Double>emptyList());
 		for (int i = 0; i <= needed.getBinCount(); i++) {
 			if (!present.isEdge(needed.getEdge(i))) {
-				return; // refused later, with the edges it would have
+				return false;
 			}
 		}
 		List<Double> others = new ArrayList<Double>();
@@ -618,6 +650,7 @@ public final class NumericTables {
 			}
 		}
 		plan.edges = BinEdges.of(present.getType(), thresholds, user, others);
+		return true;
 	}
 
 	/** @return a child whose table someone wrote, or null */
@@ -633,16 +666,12 @@ public final class NumericTables {
 	/** A table that someone wrote has a column for each of this node's present bins, so these can't move. */
 	private void checkHandWrittenChildren(Plan plan) {
 		INode child = handWrittenChild(plan);
-		if (child == null) {
+		if (child == null && !isHeld(plan)) {
 			return;
 		}
 		BinEdges present = plan.part.getEdges();
-		boolean same = present != null && present.getBinCount() == plan.edges.getBinCount();
-		for (int i = 0; same && i <= present.getBinCount(); i++) {
-			same = present.getEdge(i) == plan.edges.getEdge(i);
-		}
-		if (!same) {
-			throw plan.refuse("its bins can't change, because the table of " + child.getName() + " was written for "
+		if (!plan.edges.hasSameBins(present)) {
+			throw plan.refuse("its bins can't change, because the table of " + (child == null ? "a child" : child.getName()) + " was written for "
 					+ (present == null ? "its present states" : "the edges " + present) + ". The new edges would be "
 					+ plan.edges + ".");
 		}
@@ -707,9 +736,10 @@ public final class NumericTables {
 			product.append(i == 0 ? "" : " x ").append(Numbers.text(count)).append(" (").append(variable.getName()).append(")");
 		}
 		if (cells > getMaxCells()) {
-			throw plan.refuse(String.format(Locale.ROOT,
+			throw new TableTooLargeException(plan.node.getName(), String.format(Locale.ROOT,
 					"its table would have %,.0f cells: %s. The limit for one table is %,d. Use fewer bins or fewer parents, or raise"
-							+ " the limit with the system property %s.", cells, product, getMaxCells(), MAX_CELLS_PROPERTY));
+							+ " the limit with the system property %s.", cells, product, getMaxCells(), MAX_CELLS_PROPERTY),
+					cells, getMaxCells());
 		}
 	}
 

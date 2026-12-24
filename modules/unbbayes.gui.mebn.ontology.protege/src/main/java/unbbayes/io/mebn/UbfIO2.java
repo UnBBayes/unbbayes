@@ -19,11 +19,14 @@ import java.util.ResourceBundle;
 
 import org.semanticweb.owlapi.model.IRI;
 
+import unbbayes.io.LoadWarning;
 import unbbayes.io.exception.LoadException;
 import unbbayes.io.mebn.exceptions.IOMebnException;
+import unbbayes.io.mebn.owlapi.Conditions;
 import unbbayes.io.mebn.owlapi.FormulaCheck;
 import unbbayes.io.mebn.owlapi.KeepOldFile;
 import unbbayes.io.mebn.owlapi.OWLAPICompatiblePROWLIO;
+import unbbayes.io.mebn.owlapi.ReadingWarnings;
 import unbbayes.io.mebn.protege.Protege41CompatiblePROWL2IO;
 import unbbayes.prs.Graph;
 import unbbayes.prs.Node;
@@ -56,6 +59,9 @@ import unbbayes.util.Debug;
  *
  */
 public class UbfIO2 extends UbfIO {
+
+	/** Whether the last file was read with {@link #getProwlIO()}. */
+	private boolean isOwlRead;
 
 	private double ubfVersion = 2.0d;
 	
@@ -153,11 +159,26 @@ public class UbfIO2 extends UbfIO {
 		return super.getSupportedFileExtensions(isLoadOnly);
 	}
 
+	/** Opens the file, and shows what the reader left out or read in another way when the main window is open (#3333). */
+	@Override
+	public Graph load(File input) throws LoadException, IOException {
+		Graph graph = super.load(input);
+		ReadingWarnings.show(input, this.getLoadWarnings());
+		return graph;
+	}
+
+	/** @return what the reader of the .owl file has to say; a file of an older version, which it doesn't read, has nothing */
+	@Override
+	public List<LoadWarning> getLoadWarnings() {
+		return this.isOwlRead ? this.getProwlIO().getLoadWarnings() : Collections.<LoadWarning>emptyList();
+	}
+
 	/* (non-Javadoc)
 	 * @see unbbayes.io.mebn.UbfIO#loadMebn(java.io.File)
 	 */
 	public MultiEntityBayesianNetwork loadMebn(File file) throws IOException,
 			IOMebnException {
+		this.isOwlRead = true;
 		
 
 		// use PR-OWL loader if this file is a .owl instead of .ubf
@@ -201,6 +222,7 @@ public class UbfIO2 extends UbfIO {
 		if (this.ubfVersion > version) {
 			// use old loader
 			reader.close();
+			this.isOwlRead = false;
 			return super.loadMebn(file);
 		}
 		
@@ -259,6 +281,7 @@ public class UbfIO2 extends UbfIO {
 
 	    // treating object entity (instances) information (mainly, ordenable entities)
 		this.updateObjectEntities(st, mebn);
+		Conditions.useInstancesOf(mebn);
 		
 		reader.close();
 		
@@ -869,6 +892,8 @@ public class UbfIO2 extends UbfIO {
 		// save .owl
 		try {
 			this.getProwlIO().saveMebn(prowlFile,mebn);
+		} catch(IOMebnException e) {
+			throw e; // it says what the user can repair
 		} catch(Exception e) {
 			e.printStackTrace();
 			throw new IOException(e.getLocalizedMessage() + " : " + this.resource.getString("UnknownPrOWLError"));

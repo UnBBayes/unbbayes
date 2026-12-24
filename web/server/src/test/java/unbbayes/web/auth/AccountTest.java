@@ -2,9 +2,11 @@ package unbbayes.web.auth;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.net.http.HttpResponse;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -19,6 +21,8 @@ import org.springframework.context.ApplicationEvent;
 import org.springframework.context.ApplicationListener;
 import org.springframework.context.PayloadApplicationEvent;
 import org.springframework.jdbc.core.JdbcTemplate;
+
+import com.zaxxer.hikari.HikariDataSource;
 
 import unbbayes.web.auth.MockProvider.Person;
 
@@ -288,6 +292,50 @@ class AccountTest {
 		}
 		assertEquals("Ana Lúcia", laptop.account().getString("displayName"));
 		assertEquals(403, laptop.send("PATCH", "/api/account", "x").statusCode(), "needs the token");
+	}
+
+	/**
+	 * The database may return the rows of an account's sessions mixed, and Spring Session then read each session as several
+	 * halves: the name was saved, the answer was a 500, and other browsers kept the old name (#3646).
+	 */
+	@Test
+	void aNewNameReachesEverySessionWhateverOrderTheirRowsComeIn() throws Exception {
+		Person ana = someone("Ana");
+		List<TestBrowser> browsers = new ArrayList<>();
+		for (int i = 0; i < 4; i++) {
+			browsers.add(signedIn(ana, "mock"));
+		}
+		String user = userOf(ana, "mock");
+		// stored by attribute, not by session, and joined by the one plan that keeps that order
+		jdbc.execute("create table mixed as select a.* from spring_session_attributes a join spring_session s"
+				+ " on s.primary_id = a.session_primary_id where s.principal_name = '" + user + "'");
+		var pool = SERVER.context.getBean(HikariDataSource.class).getHikariPoolMXBean();
+		String database = "alter database " + SERVER.db.getDatabaseName();
+		try {
+			jdbc.update("delete from spring_session_attributes where session_primary_id in (select session_primary_id from mixed)");
+			jdbc.update("insert into spring_session_attributes select * from mixed order by attribute_name, session_primary_id");
+			for (String plan : List.of("enable_nestloop", "enable_mergejoin", "enable_indexscan", "enable_bitmapscan")) {
+				jdbc.execute(database + " set " + plan + " = off");
+			}
+			pool.softEvictConnections();
+			List<String> rows = jdbc.queryForList("select s.primary_id from spring_session s left join spring_session_attributes a"
+					+ " on s.primary_id = a.session_primary_id where s.principal_name = ?", String.class, user);
+			assertNotEquals(rows.stream().sorted().toList(), rows, "the rows must come mixed, or this test shows nothing");
+
+			HttpResponse<String> renamed = browsers.get(0).script("PATCH", "/api/account", "{\"displayName\":\"Ana Lima\"}");
+			assertEquals(200, renamed.statusCode(), renamed.body());
+			for (TestBrowser browser : browsers) {
+				assertEquals("Ana Lima", browser.account().getString("displayName"));
+			}
+			// the copy each session keeps
+			assertEquals(4, jdbc.queryForObject("select count(*) from spring_session s join spring_session_attributes a"
+					+ " on a.session_primary_id = s.primary_id where s.principal_name = ? and a.attribute_name = ?"
+					+ " and encode(a.attribute_bytes, 'escape') like '%Ana Lima%'", Integer.class, user, SignedInSession.NAME));
+		} finally {
+			jdbc.execute(database + " reset all");
+			pool.softEvictConnections();
+			jdbc.execute("drop table mixed");
+		}
 	}
 
 	@Test

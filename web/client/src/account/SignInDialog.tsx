@@ -13,10 +13,12 @@ export interface SignInDialogProps {
   account: Account | null;
   reason: DialogReason;
   refresh: () => Promise<Account | null>;
+  /** The address of this server's privacy notice; without one the user guide's section on privacy is linked. */
+  privacyNotice?: string | null;
   onClose: () => void;
 }
 
-export function SignInDialog({ messages, account, reason, refresh, onClose }: SignInDialogProps) {
+export function SignInDialog({ messages, account, reason, refresh, privacyNotice = null, onClose }: SignInDialogProps) {
   const words = messages.account;
   // the first way in, or Close when there is none
   const { frame, onKeyDown } = useDialogKeys('form button', onClose);
@@ -55,7 +57,7 @@ export function SignInDialog({ messages, account, reason, refresh, onClose }: Si
         )}
         <p className="sign-in-privacy">
           {words.whatWeKeep}{' '}
-          <a href={messages.privacyUrl} target="_blank" rel="noreferrer">
+          <a href={privacyNotice ?? messages.privacyUrl} target="_blank" rel="noreferrer">
             {words.privacyNotice}
             <span className="ub-visually-hidden"> ({words.opensInNewTab})</span>
           </a>

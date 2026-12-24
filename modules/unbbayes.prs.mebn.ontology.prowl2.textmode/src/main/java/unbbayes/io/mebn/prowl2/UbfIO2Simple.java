@@ -3,12 +3,10 @@ package unbbayes.io.mebn.prowl2;
 import java.awt.Color;
 import java.io.BufferedReader;
 import java.io.File;
-import java.io.FileOutputStream;
 import java.io.FileReader;
 import java.io.IOException;
 import java.io.PrintStream;
 import java.io.StreamTokenizer;
-import java.net.URI;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -21,10 +19,16 @@ import java.util.ResourceBundle;
 import org.apache.log4j.Logger;
 import org.semanticweb.owlapi.model.IRI;
 
+import unbbayes.io.LoadWarning;
+import unbbayes.io.exception.LoadException;
 import unbbayes.io.mebn.MebnIO;
 import unbbayes.io.mebn.UbfIO;
 import unbbayes.io.mebn.exceptions.IOMebnException;
 import unbbayes.io.mebn.prowl2.owlapi.OWLAPICompatiblePROWL2IO;
+import unbbayes.io.mebn.prowl2.owlapi.Conditions;
+import unbbayes.io.mebn.prowl2.owlapi.KeepOldFile;
+import unbbayes.io.mebn.prowl2.owlapi.ReadingWarnings;
+import unbbayes.prs.Graph;
 import unbbayes.prs.Node;
 import unbbayes.prs.mebn.ContextNode;
 import unbbayes.prs.mebn.InputNode;
@@ -44,6 +48,9 @@ import unbbayes.util.Debug;
  * @author Shou Matsumoto
  */
 public class UbfIO2Simple extends UbfIO {
+
+	/** Whether the last file was read with {@link #getProwlIO()}. */
+	private boolean isOwlRead;
 
 	// opening a file is the first use of Protege 3: install the filter before SystemUtilities' initializer (#2179)
 	static {
@@ -139,10 +146,25 @@ public class UbfIO2Simple extends UbfIO {
 		return super.getSupportedFileExtensions(isLoadOnly);
 	}
 
+	/** Opens the file, and shows what the reader left out or read in another way when the main window is open (#3333). */
+	@Override
+	public Graph load(File input) throws LoadException, IOException {
+		Graph graph = super.load(input);
+		ReadingWarnings.show(input, this.getLoadWarnings());
+		return graph;
+	}
+
+	/** @return what the reader of the .owl file has to say; a file of an older version, which it doesn't read, has nothing */
+	@Override
+	public List<LoadWarning> getLoadWarnings() {
+		return this.isOwlRead ? this.getProwlIO().getLoadWarnings() : Collections.<LoadWarning>emptyList();
+	}
+
 	/* (non-Javadoc)
 	 * @see unbbayes.io.mebn.UbfIO#loadMebn(java.io.File)
 	 */
 	public MultiEntityBayesianNetwork loadMebn(File file) throws IOException, IOMebnException {
+		this.isOwlRead = true;
 		
 		// delegate to PR-OWL I/O if file extension is .owl instead of .ubf
 		if (file.getName().toLowerCase().endsWith("."+this.getProwlFileExtension().toLowerCase())) {
@@ -185,6 +207,7 @@ public class UbfIO2Simple extends UbfIO {
 		if (this.ubfVersion > version) {
 			reader.close();
 			// use old loader
+			this.isOwlRead = false;
 			return super.loadMebn(file);
 		}
 		
@@ -237,6 +260,7 @@ public class UbfIO2Simple extends UbfIO {
 
 	    // treating object entity (instances) information (mainly, ordenable entities)
 		this.updateObjectEntities(st, mebn);
+		Conditions.useInstancesOf(mebn);
 
 		reader.close();
 		
@@ -827,25 +851,31 @@ public class UbfIO2Simple extends UbfIO {
 		String noExtensionFileName = file.getName().substring(0,file.getName().lastIndexOf(this.getUBFFileExtension()));
 		File prowlFile = new File(file.getParent(), noExtensionFileName + this.getProwlFileExtension());
 		
-		// create output stream for .ubf files
-		PrintStream out = new PrintStream(new FileOutputStream(file));
-		
-		// save .owl
+		// if any of this fails, both old files are as they were, and the .ubf comes last (#3256)
+		final File ubfFile = file;
+		KeepOldFile.restoreIfFails(prowlFile, () -> {
+			saveProwl(prowlFile, mebn);
+			KeepOldFile.write(ubfFile, written -> {
+				PrintStream out = new PrintStream(written);
+				writeUbf(out, prowlFile.getName(), mebn);
+				out.flush();
+			});
+		});
+	}
+
+	/** Writes the .owl file. */
+	private void saveProwl(File prowlFile, MultiEntityBayesianNetwork mebn) throws IOException {
 		try {
 			this.getProwlIO().saveMebn(prowlFile,mebn);
+		} catch(IOMebnException e) {
+			throw e; // it says what the user can repair
 		} catch(Exception e) {
-			out.close();
 			throw new IOException("Failed  to write associated PR-OWL (.owl) file: " + e.getLocalizedMessage(), e);
 		}
-		
-		
-		// Extract relative prowlFile URI
-		//File root = new File("root");
-		//URI relativeURI = root.getCanonicalFile().getParentFile().toURI();
-		URI relativeURI = file.getCanonicalFile().getParentFile().toURI();
-		relativeURI = relativeURI.relativize(prowlFile.getCanonicalFile().toURI());
-		
-		
+	}
+
+	/** Writes what the .ubf file has: the name of its .owl file, which is beside it, and where each node is drawn. */
+	private void writeUbf(PrintStream out, String prowlFileName, MultiEntityBayesianNetwork mebn) {
 		// Save .ubf header
 		out.println(this.getToken("CommentInitiator") + resource.getString("UBFFileHeader"));
 		out.println(this.getToken("VersionDeclarator") 
@@ -853,7 +883,7 @@ public class UbfIO2Simple extends UbfIO {
 		out.println(this.getToken("PrOwlFileDeclarator")				  
 				  + this.getToken("AttributionSeparator") 
 				  + this.getToken("Quote")
-				  + relativeURI.getPath()
+				  + prowlFileName
 				  + this.getToken("Quote") );
 		
 		// Save Mtheory declarations
@@ -1046,9 +1076,6 @@ public class UbfIO2Simple extends UbfIO {
 				out.println(instances);
 			}
 		}
-		
-		out.close();
-		
 	}
 
 	/**

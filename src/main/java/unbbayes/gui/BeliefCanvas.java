@@ -1,0 +1,431 @@
+package unbbayes.gui;
+
+import java.awt.Cursor;
+import java.awt.Dimension;
+import java.awt.Graphics;
+import java.awt.Graphics2D;
+import java.awt.Point;
+import java.awt.Rectangle;
+import java.awt.RenderingHints;
+import java.awt.event.ActionEvent;
+import java.awt.event.FocusEvent;
+import java.awt.event.FocusListener;
+import java.awt.event.KeyEvent;
+import java.awt.event.MouseEvent;
+import java.awt.geom.Line2D;
+import java.awt.geom.Point2D;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.IdentityHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.function.Function;
+
+import javax.swing.AbstractAction;
+import javax.swing.JToolTip;
+import javax.swing.JViewport;
+import javax.swing.KeyStroke;
+import javax.swing.SwingUtilities;
+import javax.swing.event.ChangeEvent;
+import javax.swing.event.ChangeListener;
+
+import unbbayes.draw.BeliefCard;
+import unbbayes.draw.CanvasPalette;
+import unbbayes.draw.NodeBeliefs;
+import unbbayes.draw.NodeStyle;
+import unbbayes.draw.UCanvas;
+import unbbayes.prs.INode;
+import unbbayes.prs.Node;
+import unbbayes.util.PercentText;
+
+/**
+ * Shows some of a network's nodes as {@linkplain BeliefCard belief cards}, with the arcs between them (MEBN editor 2.0,
+ * #2881; made so that Core 5.0's <i>Beliefs</i>, #2989, can use its parts). It arranges the cards itself, and changes nothing in the network:
+ * the nodes keep their positions, and nothing can be edited or moved here.
+ * <p>
+ * A click on a state tells the {@linkplain #setObserver observer}, which decides what it means. Clicks that follow it
+ * quickly are ignored, because a double-click counts as one. A click anywhere else on a card selects its node, and the change listeners are
+ * told. They are told only of what the <i>user</i> selects.
+ * <p>
+ * <b>Keyboard.</b> The arrows go from node to node. The states of the selected node are in {@link NodeBars}, for the panel beside the canvas.
+ * <p>
+ * It zooms and pans like every {@link UCanvas}. Use it on the interface thread, like every Swing component.
+ * <p>
+ * <b>Not yet public API:</b> nothing in Core 4.x uses it, and it may change until MEBN 2.0 ships.
+ */
+public class BeliefCanvas extends UCanvas {
+
+	private static final long serialVersionUID = 1L;
+
+	/** Is told that the user clicked a state. */
+	public interface Observer {
+		void stateClicked(Node node, int state);
+	}
+
+	private final transient NodeBeliefs beliefs;
+	private final transient BeliefCard card;
+	private transient List<Node> nodes = Collections.emptyList();
+	private transient Function<Node, ? extends Collection<? extends INode>> parents = node -> Collections.<Node>emptyList();
+	private transient BeliefLayout layout;
+	/** How high each card is now. The layout has room for the most that it can be. */
+	private transient Map<Node, Integer> heights = new IdentityHashMap<Node, Integer>();
+	private transient Observer observer;
+	private transient Node selected;
+	private transient Node pressed;
+	private int pressedState = -1;
+	private transient Node hovered;
+	private int hoveredState = -1;
+	/** Whether the focus is here and came from the keyboard, or was used by it since. Only then does the selected card show it. */
+	private boolean focusShown;
+	private boolean clicking;
+	/** Whether another window or a menu has the focus only for a while, and what {@link #focusShown} was before. */
+	private boolean away, shownBefore;
+
+	/** @param percent writes the numbers */
+	public BeliefCanvas(NodeBeliefs beliefs, PercentText percent) {
+		this.beliefs = beliefs;
+		card = new BeliefCard(beliefs, percent);
+		layout = new BeliefLayout(nodes, parents, card::getLargestSize);
+		setToolTipText(""); // registers it for tooltips; the text is decided when one is asked for
+		addFocusListener(new FocusListener() {
+			@Override
+			public void focusGained(FocusEvent e) {
+				if (away) { // back from another window or a menu: as it was
+					away = false;
+					focusShown = shownBefore;
+				} else {
+					focusShown = !clicking;
+					if (focusShown && selected == null && !nodes.isEmpty()) { // something has to show where the focus is
+						Node first = nodeTowards(0, 1);
+						select(first);
+						showNode(first);
+					}
+				}
+				repaint();
+			}
+
+			@Override
+			public void focusLost(FocusEvent e) {
+				away = e.isTemporary();
+				shownBefore = focusShown;
+				focusShown = false;
+				repaint();
+			}
+		});
+		int[] keys = {KeyEvent.VK_LEFT, KeyEvent.VK_RIGHT, KeyEvent.VK_UP, KeyEvent.VK_DOWN};
+		int[][] ways = {{-1, 0}, {1, 0}, {0, -1}, {0, 1}};
+		for (int i = 0; i < keys.length; i++) {
+			int[] way = ways[i];
+			getInputMap().put(KeyStroke.getKeyStroke(keys[i], 0), "node" + i);
+			getActionMap().put("node" + i, new AbstractAction() {
+				private static final long serialVersionUID = 1L;
+
+				@Override
+				public void actionPerformed(ActionEvent e) {
+					focusShown = true;
+					repaint();
+					Node next = nodeTowards(way[0], way[1]);
+					if (next != null) {
+						select(next);
+						showNode(next);
+					}
+				}
+			});
+		}
+	}
+
+	/**
+	 * Shows these nodes and arranges them. The selection stays if its node is still there.
+	 *
+	 * @param nodes   the nodes, in the order they have when nothing else decides
+	 * @param parents where the arcs come from; a parent that isn't among the nodes is left out
+	 */
+	public void setNodes(Collection<? extends Node> nodes, Function<Node, ? extends Collection<? extends INode>> parents) {
+		this.nodes = new ArrayList<Node>(nodes);
+		this.parents = parents;
+		if (!shows(selected)) {
+			selected = null;
+		}
+		hovered = pressed = null;
+		arrange();
+	}
+
+	/**
+	 * The numbers or the observations have changed. A card can also have more or fewer states now, but every card keeps its place, so that a second
+	 * click finds the state of the first.
+	 */
+	public void beliefsChanged() {
+		measure();
+		repaint();
+	}
+
+	private void measure() {
+		heights = new IdentityHashMap<Node, Integer>();
+		for (Node node : nodes) {
+			heights.put(node, card.getSize(node).height);
+		}
+	}
+
+	private void arrange() {
+		layout = new BeliefLayout(nodes, parents, card::getLargestSize);
+		measure();
+		setModelPreferredSize(layout.size);
+		revalidate();
+		repaint();
+	}
+
+	/** A change of the look and feel changes the fonts, and so the cards. */
+	@Override
+	public void updateUI() {
+		super.updateUI();
+		if (layout != null) { // null while the constructor of the superclass calls this
+			arrange();
+		}
+	}
+
+	/** @return whether this very node is on the canvas */
+	public boolean shows(Node node) {
+		return node != null && layout.boxes.containsKey(node);
+	}
+
+	/** @return the selected node, or null */
+	public Node getSelectedNode() {
+		return selected;
+	}
+
+	/** Selects a node without telling the change listeners. @param node one that isn't on the canvas selects none */
+	public void setSelectedNode(Node node) {
+		selected = shows(node) ? node : null;
+		getAccessibleContext().setAccessibleDescription(selected == null ? null : beliefs.getName(selected));
+		repaint();
+	}
+
+	/** Brings a node to the middle of what can be seen. */
+	public void showNode(Node node) {
+		JViewport viewport = getScrollViewport();
+		if (!shows(node) || viewport == null) {
+			return;
+		}
+		Rectangle box = boxOf(node);
+		Point2D centre = toView(new Point2D.Double(box.getCenterX(), box.getCenterY()));
+		Dimension extent = viewport.getExtentSize(), size = getSize();
+		viewport.setViewPosition(new Point(
+				Math.max(0, Math.min((int) centre.getX() - extent.width / 2, size.width - extent.width)),
+				Math.max(0, Math.min((int) centre.getY() - extent.height / 2, size.height - extent.height))));
+	}
+
+	/** @param observer is told that a state was clicked; null if the numbers can only be read */
+	public void setObserver(Observer observer) {
+		this.observer = observer;
+	}
+
+	/** @param listener is told when the user selects a node */
+	public void addChangeListener(ChangeListener listener) {
+		listenerList.add(ChangeListener.class, listener);
+	}
+
+	public void removeChangeListener(ChangeListener listener) {
+		listenerList.remove(ChangeListener.class, listener);
+	}
+
+	private void select(Node node) {
+		setSelectedNode(node);
+		ChangeEvent event = new ChangeEvent(this);
+		for (ChangeListener listener : listenerList.getListeners(ChangeListener.class)) {
+			listener.stateChanged(event);
+		}
+	}
+
+	/**
+	 * The arrangement has its own margins and stands in the middle, so the canvas never needs to be larger than that. Without this, each zoom would
+	 * count the empty space around the cards as a part of the network.
+	 */
+	@Override
+	protected void setModelPreferredSize(Dimension model, Dimension reach) {
+		Dimension size = layout == null ? model : layout.size; // null while the constructor of the superclass calls this
+		super.setModelPreferredSize(size, layout == null ? reach : size);
+	}
+
+	/** What is smaller than the canvas stands in its middle. */
+	private Point shift() {
+		Dimension room = getModelSize();
+		return new Point(Math.max(0, (room.width - layout.size.width) / 2), Math.max(0, (room.height - layout.size.height) / 2));
+	}
+
+	/** @return where a node's card is, in the canvas's own coordinates at 100%; null if it isn't shown */
+	public Rectangle boxOf(Node node) {
+		Rectangle box = layout.boxes.get(node);
+		if (box == null) {
+			return null;
+		}
+		Point shift = shift();
+		return new Rectangle(box.x + shift.x, box.y + shift.y, box.width, heights.get(node));
+	}
+
+	@Override
+	public Rectangle getContentBounds() {
+		return nodes.isEmpty() ? null : new Rectangle(shift(), layout.size);
+	}
+
+	private Node nodeAt(Point point) {
+		for (Node node : nodes) {
+			if (boxOf(node).contains(point)) {
+				return node;
+			}
+		}
+		return null;
+	}
+
+	/** @return the state that a click at this point observes, or -1 */
+	private int stateAt(Node node, Point point) {
+		return node == null || observer == null || !beliefs.isObservable(node) ? -1
+				: card.getStateAt(node, boxOf(node), point.x, point.y);
+	}
+
+	@Override
+	public void mousePressed(MouseEvent e) { // in the canvas's own coordinates, whatever the zoom
+		clicking = true; // until the button is let go, because the focus comes later
+		focusShown = false;
+		repaint();
+		requestFocusInWindow();
+		pressed = null;
+		if (!SwingUtilities.isLeftMouseButton(e) || e.getClickCount() > 1) {
+			return;
+		}
+		Node node = nodeAt(e.getPoint());
+		pressedState = stateAt(node, e.getPoint());
+		pressed = node;
+		if (node != null && pressedState < 0) {
+			select(node);
+		}
+	}
+
+	/** Not at the click event, which Swing leaves out when the pointer moved a little. */
+	@Override
+	public void mouseReleased(MouseEvent e) {
+		clicking = false;
+		Node node = pressed;
+		pressed = null;
+		if (node != null && pressedState >= 0 && boxOf(node).contains(e.getPoint()) && stateAt(node, e.getPoint()) == pressedState) {
+			observer.stateClicked(node, pressedState);
+		}
+	}
+
+	@Override
+	public void mouseDragged(MouseEvent e) {
+		// there is no rubber band: one node is selected at a time
+	}
+
+	@Override
+	public void mouseMoved(MouseEvent e) {
+		Node node = nodeAt(e.getPoint());
+		hover(node, stateAt(node, e.getPoint()));
+	}
+
+	@Override
+	public void mouseExited(MouseEvent e) {
+		hover(null, -1);
+	}
+
+	private void hover(Node node, int state) {
+		if (node != hovered || state != hoveredState) {
+			hovered = node;
+			hoveredState = state;
+			setCursor(state >= 0 ? Cursor.getPredefinedCursor(Cursor.HAND_CURSOR) : null);
+			repaint();
+		}
+	}
+
+	@Override
+	public String getToolTipText(MouseEvent e) { // Swing asks with the place on the screen, not on the canvas
+		Point2D point = toModel(e.getPoint());
+		Node node = nodeAt(new Point((int) point.getX(), (int) point.getY()));
+		if (node == null) {
+			return null;
+		}
+		String hint = beliefs.getHint(node);
+		return !card.isNameCut(node) ? hint : hint == null ? beliefs.getName(node) : beliefs.getName(node) + ". " + hint;
+	}
+
+	/** A tooltip that shows a name as it is. */
+	@Override
+	public JToolTip createToolTip() {
+		JToolTip tip = super.createToolTip();
+		tip.putClientProperty("html.disable", true);
+		return tip;
+	}
+
+	/** @return the nearest node in a direction from the selected one, or the first of the top row when none is selected; null for none */
+	Node nodeTowards(int right, int down) {
+		Rectangle from = boxOf(selected);
+		Node nearest = null;
+		double least = Double.MAX_VALUE;
+		for (Node node : nodes) {
+			if (node == selected) {
+				continue;
+			}
+			Rectangle box = boxOf(node);
+			double far;
+			if (from == null) {
+				far = box.y * 100000.0 + box.x;
+			} else {
+				double x = box.getCenterX() - from.getCenterX(), y = box.getCenterY() - from.getCenterY();
+				double ahead = x * right + y * down, aside = Math.abs(x * down) + Math.abs(y * right);
+				if (ahead <= 0) {
+					continue;
+				}
+				far = ahead + 2 * aside; // one that is straight ahead comes before a closer one that is off to a side
+			}
+			if (far < least) {
+				least = far;
+				nearest = node;
+			}
+		}
+		return nearest;
+	}
+
+	@Override
+	public void DeleteSelectedShape() {
+		// nothing can be deleted here
+	}
+
+	@Override
+	public void paintComponent(Graphics g0) {
+		super.paintComponent(g0);
+		Graphics2D g = (Graphics2D) g0.create();
+		try {
+			g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+			CanvasPalette palette = CanvasPalette.current();
+			Point shift = shift();
+			g.translate(shift.x, shift.y);
+			for (int pass = 0; pass < 2; pass++) { // those of the selected node last, so that no other arc covers them
+				for (BeliefLayout.Arc arc : layout.arcs) {
+					boolean marked = arc.child == selected || arc.parent == selected;
+					if (marked == (pass == 1)) {
+						g.setColor(marked ? palette.accent() : palette.arc());
+						g.setStroke(NodeStyle.ARC_STROKE);
+						g.draw(arc.path);
+						Rectangle from = layout.boxes.get(arc.parent);
+						if (heights.get(arc.parent) < from.height) { // the path begins below the room of the card
+							g.draw(new Line2D.Double(from.getCenterX(), from.y + heights.get(arc.parent) - 1, from.getCenterX(), from.getMaxY()));
+						}
+						g.fill(NodeStyle.arrowHead(arc.tipX, arc.tipY - 20, arc.tipX, arc.tipY, NodeStyle.ARC_STROKE.getLineWidth()));
+					}
+				}
+			}
+			for (Node node : nodes) {
+				Rectangle box = new Rectangle(layout.boxes.get(node));
+				box.height = heights.get(node);
+				if (g.hitClip(box.x - 8, box.y - 8, box.width + 16, box.height + 16)) { // a large network has many outside
+					card.paint(g, node, box, node == selected, node == hovered ? hoveredState : -1);
+					if (focusShown && node == selected) {
+						card.paintFocus(g, node, box, -1); // its states have the focus in NodeBars
+					}
+				}
+			}
+		} finally {
+			g.dispose();
+		}
+	}
+}

@@ -4,7 +4,7 @@
 - Result lines: one JSON line per run. `validate_line` rejects a line that does not pin the model id, the provider,
   the access date and the client (section 4), and the server version, task, arm and seed (section 8), or that has
   no model tier, or that is a code arm's line without the sandbox state (#2633). `append_line` validates before it writes, so a bad line never reaches a results file.
-- Tiers: every model belongs to one tier (small local, mid-size open or frontier) and is reported inside it, never
+- Tiers: every model belongs to one tier (small local, mid-size open, small closed or frontier) and is reported inside it, never
   pooled with another (Uber TL, agent-org#583). `accuracy_table` groups by tier and model and has no overall row;
   `pool` refuses a mix of tiers.
 - The judge: the first coder of the error taxonomy (section 6) is an LLM with the fixed prompt in judge-prompt.md.
@@ -26,7 +26,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 JUDGE_PROMPT_PATH = os.path.join(HERE, "judge-prompt.md")
 JUDGE_PROMPT_SHA256 = "3d18cd509e6d081fb311ca8abae0aa3db71fb3b6c5566d695926911782f1e4cf"
 
-TIERS = ("small-local", "mid-open", "frontier")
+TIERS = ("small-local", "mid-open", "small-closed", "frontier")
+CLOSED_TIERS = ("small-closed", "frontier")      # section 4: a small and a frontier model from each vendor
 REFERENCE_TIER = "reference"          # the engine arm: no model, so no tier of models; reported on its own row
 TAXONOMY = ("parse", "mapping", "import", "tool", "numeric", "other")
 TASKS = ("T1", "T2", "T3", "T4", "T5")

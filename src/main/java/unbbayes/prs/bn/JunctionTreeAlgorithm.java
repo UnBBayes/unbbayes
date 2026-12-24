@@ -21,6 +21,7 @@ import unbbayes.controller.INetworkMediator;
 import unbbayes.prs.Edge;
 import unbbayes.prs.Graph;
 import unbbayes.prs.INode;
+import unbbayes.prs.LearnedFromFile;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.cpt.impl.InCliqueConditionalProbabilityExtractor;
 import unbbayes.prs.bn.cpt.impl.NormalizeTableFunction;
@@ -189,16 +190,6 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 	private List<IJunctionTreeCommand> verifyConsistencyCommandList;
 
 	private List<INode> sortedDecisionNodes = new ArrayList<INode>(0);
-
-	/**
-	 * The largest clique, in cells, that an influence diagram may have with the links of {@link #isDecisionLinksLeftOut()}. The time
-	 * grows with the cells; at this limit, the compilation took 0.1 s. {@link unbbayes.prs.id.BestPlan} calculates the tree many times and
-	 * has a limit of its own.
-	 */
-	public static final long MAX_CELLS_WITH_DECISION_LINKS = 1L << 18;
-
-	/** see {@link #isDecisionLinksLeftOut()} */
-	private boolean decisionLinksLeftOut = false;
 
 //	private List<Edge> markovArc = new ArrayList<Edge>(0);
 //
@@ -431,7 +422,7 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 						for (Clique clique : network.getJunctionTree()
 								.getCliques()) {
 							try {
-								clique.normalize();
+								clique.normalizeTogether();
 								for (Node node : clique
 										.getAssociatedProbabilisticNodes()) {
 									if (node instanceof TreeVariable) {
@@ -714,7 +705,7 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 						for (Clique clique : network.getJunctionTree()
 								.getCliques()) {
 							try {
-								clique.normalize();
+								clique.normalizeTogether();
 								for (Node node : clique
 										.getAssociatedProbabilisticNodes()) {
 									if (node instanceof TreeVariable) {
@@ -1159,7 +1150,7 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 					for (Clique clique : network.getJunctionTree()
 							.getCliques()) {
 						try {
-							clique.normalize();
+							clique.normalizeTogether();
 							for (Node node : clique
 									.getAssociatedProbabilisticNodes()) {
 								if (node instanceof TreeVariable) {
@@ -1849,12 +1840,9 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 		net.setEdgesCopy(SetToolkit.clone(net.getEdges()));
 
 		// remove the list of edges for information
-		int sizeArcos = net.getMarkovArcs().size() - 1;
-		for (int i = sizeArcos; i >= 0; i--) {
-			Edge edge = net.getMarkovArcs().get(i);
-			if (edge.getDestinationNode()
-					.getType() == Node.DECISION_NODE_TYPE) {
-				net.getMarkovArcs().remove(i);
+		for (int i = net.getEdgesCopy().size() - 1; i >= 0; i--) {
+			if (net.getEdgesCopy().get(i).getDestinationNode().getType() == Node.DECISION_NODE_TYPE) {
+				net.getEdgesCopy().remove(i);
 			}
 		}
 
@@ -1906,9 +1894,6 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 	 * kept one. The posteriors do not depend
 	 * on the order.
 	 * <br/>
-	 * In an influence diagram, the links between a decision's neighbours are left out if they make the tree too large: see
-	 * {@link #isDecisionLinksLeftOut()}.
-	 * <br/>
 	 * One instance keeps per-run state (the random tie breaker and {@link #getLastTriangulationReport()}), so do not
 	 * triangulate on one instance from two threads at once; use one instance for each thread.
 	 * 
@@ -1918,52 +1903,6 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 	 * @see #minimumWeightElimination(List, ProbabilisticNetwork, List)
 	 */
 	public List<INode> triangulate(ProbabilisticNetwork net) {
-		int markovArcsBefore = net.getMarkovArcs().size();
-		decisionLinksLeftOut = false;
-		List<INode> order = triangulateWithRestarts(net);
-		if (!hasDecision(net)) {
-			return order;
-		}
-		long linked = eliminationCliqueCells(order)[1];
-		if (linked <= MAX_CELLS_WITH_DECISION_LINKS) {
-			return order;
-		}
-		// too large with the links: use the smaller tree without them if there is one (#3531)
-		TriangulationReport report = lastTriangulationReport;
-		removeMarkovArcsFrom(net, markovArcsBefore);
-		decisionLinksLeftOut = true;
-		List<INode> smaller = triangulateWithRestarts(net);
-		if (linked / 2.0 > eliminationCliqueCells(smaller)[1]) {
-			return smaller;
-		}
-		removeMarkovArcsFrom(net, markovArcsBefore);
-		decisionLinksLeftOut = false;
-		order = triangulateWithRestarts(net);
-		lastTriangulationReport = report;
-		return order;
-	}
-
-	/**
-	 * Tells whether the last {@link #triangulate(ProbabilisticNetwork)} left out the links between the neighbours of each decision,
-	 * because the largest clique would have more than {@link #MAX_CELLS_WITH_DECISION_LINKS} cells with them, and more than twice as many
-	 * as without them. The junction tree can then leave a utility out, so the expected utilities may be wrong (#3531).
-	 * @return true if they were left out; always false for a network without decisions
-	 */
-	public boolean isDecisionLinksLeftOut() {
-		return decisionLinksLeftOut;
-	}
-
-	private static boolean hasDecision(ProbabilisticNetwork net) {
-		for (Node node : net.getNodes()) {
-			if (node.getType() == Node.DECISION_NODE_TYPE) {
-				return true;
-			}
-		}
-		return false;
-	}
-
-	/** One triangulation, with the restarts that {@link #triangulate(ProbabilisticNetwork)} describes. */
-	private List<INode> triangulateWithRestarts(ProbabilisticNetwork net) {
 		int markovArcsBefore = net.getMarkovArcs().size();
 		tieBreaker = null;
 		List<INode> order = triangulateOnce(net);
@@ -2020,6 +1959,16 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 		}
 		lastTriangulationReport = new TriangulationReport(first, best, run, bestRestart, safetyNetFired, this);
 		return order;
+	}
+
+	/**
+	 * Core 4.52 left out links of influence diagrams that made the junction tree too large. The tree doesn't need that any more (#3531).
+	 * @return false
+	 * @deprecated nothing is left out
+	 */
+	@Deprecated
+	public boolean isDecisionLinksLeftOut() {
+		return false;
 	}
 
 	/** Removes the arcs that a triangulation added to {@link ProbabilisticNetwork#getMarkovArcs()} after the first <code>size</code> ones, and rebuilds the adjacents. */
@@ -2118,14 +2067,8 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 		for (int i = decisionNodes.size() - 1; i >= 0; i--) {
 			Node decisionNode = (Node) decisionNodes.get(i);
 			nodeEliminationOrder.add(decisionNode);
-			if (decisionLinksLeftOut) {
-				for (Node adjacent : decisionNode.getAdjacents()) {
-					adjacent.getAdjacents().remove(decisionNode);
-				}
-			} else {
-				// its neighbours are linked, as for a chance node: without these links the tree can fall apart, and a utility gets lost (#3531)
-				addChordAndEliminateNode(decisionNode, new ArrayList<Node>(), net);
-			}
+			// its neighbours are linked, as for a chance node: without these links the tree can fall apart, and a utility gets lost (#3531)
+			addChordAndEliminateNode(decisionNode, new ArrayList<Node>(), net);
 			if (net.isCreateLog()) {
 				net.getLogManager().append("\t" + nodeEliminationOrder.size()
 						+ " " + decisionNode.getName() + "\n");
@@ -2479,7 +2422,9 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 							// note: decision nodes should only be associated
 							// with cliques, not separators
 							((DecisionNode) node).setAssociatedClique(clique);
-							break; // no need to be in the smallest clique
+							// the first one is nearest to the root, and it has to be: a smaller one
+							// further out gives wrong expected utilities (see OptionValues, #3531)
+							break;
 						}
 						smallestTableSize = clique.getProbabilityFunction()
 								.tableSize();
@@ -3624,8 +3569,13 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 		virtualNode.addFinding(0);
 
 		// create clique and separator for the virtual node
-		Collection<IRandomVariable> sepAndCliqueSet = createCliqueAndSeparatorForVirtualNode(
-				virtualNode, parentNodes, net);
+		Collection<IRandomVariable> sepAndCliqueSet;
+		try {
+			sepAndCliqueSet = createCliqueAndSeparatorForVirtualNode(virtualNode, parentNodes, net);
+		} catch (RuntimeException e) {
+			getNet().removeNode(virtualNode, false); // a node without a clique would make every later propagation fail (#3686)
+			throw e;
+		}
 
 		// register new virtual node (so that it can be removed later)
 		this.getVirtualNodesToCliquesAndSeparatorsMap().put(virtualNode,
@@ -3644,7 +3594,10 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 	 * and separators related to the virtual node (of soft/likelihood evidences)
 	 * will be handled by the algorithm. For instance, algorithms not actually
 	 * using junction trees can simply overwrite this method so that it does not
-	 * do anything.
+	 * do anything. <br/>
+	 * Each virtual node can be removed on its own, in any order (issue #3686). So its clique is never attached to
+	 * the clique of another virtual node, and its clique and separator get numbers that no other one has:
+	 * {@link #removeVirtualNodeFromNetwork(INode)} and {@link JunctionTree#getSeparator(Clique, Clique)} find them by number.
 	 * 
 	 * @param virtualNode
 	 *            : the virtual node generated in
@@ -3668,7 +3621,10 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 		Clique smallestCliqueContainingAllParents = null;
 		for (Clique clique : junctionTree
 				.getCliquesContainingAllNodes(parentNodes, Integer.MAX_VALUE)) {
-			if (!clique.getNodesList().contains(virtualNode) && (clique
+			// the clique of another virtual node may be the smallest, but it goes away with that node's evidence (#3686)
+			if (!clique.getNodesList().contains(virtualNode)
+					&& Collections.disjoint(clique.getNodesList(), getVirtualNodesToCliquesAndSeparatorsMap().keySet())
+					&& (clique
 					.getProbabilityFunction().tableSize() < smallestSize)) {
 				smallestCliqueContainingAllParents = clique;
 				smallestSize = clique.getProbabilityFunction().tableSize();
@@ -3727,8 +3683,12 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 			cliqueOfVirtualNode.getProbabilityFunction()
 					.addVariable(parentNode);
 		}
-		cliqueOfVirtualNode
-				.setInternalIdentificator(junctionTree.getCliques().size());
+		// not the number of cliques: after a virtual node was removed, another clique may have that number (#3686)
+		int cliqueNumber = 0;
+		for (Clique clique : junctionTree.getCliques()) {
+			cliqueNumber = Math.max(cliqueNumber, clique.getInternalIdentificator() + 1);
+		}
+		cliqueOfVirtualNode.setInternalIdentificator(cliqueNumber);
 
 		// add clique to junction tree, so that the algorithm can handle the
 		// clique correctly
@@ -3746,9 +3706,13 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 			separatorOfVirtualCliqueAndParents.getProbabilityFunction()
 					.addVariable(parentNode);
 		}
+		// separators count down from -1, and theirs has to be a new number too (#3686)
+		int separatorNumber = -1;
+		for (Separator separator : junctionTree.getSeparators()) {
+			separatorNumber = Math.min(separatorNumber, separator.getInternalIdentificator() - 1);
+		}
 		junctionTree.addSeparator(separatorOfVirtualCliqueAndParents);
-		separatorOfVirtualCliqueAndParents.setInternalIdentificator(
-				-(junctionTree.getSeparators().size() + 1));
+		separatorOfVirtualCliqueAndParents.setInternalIdentificator(separatorNumber);
 
 		// just to guarantee that the network is fresh
 		net.resetNodesCopy();
@@ -5161,6 +5125,7 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 			this.originalNet = originalNet;
 			setCreateLog(originalNet.isCreateLog());
 			setWriteLogToDisk(originalNet.isWriteLogToDisk());
+			LearnedFromFile.setText(this, LearnedFromFile.textOf(originalNet)); // its numbers still come from the file (#3408)
 
 			// copy nodes
 			for (Node node : originalNet.getNodes()) {
@@ -5899,6 +5864,7 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 		if (junctionTree == null) {
 			return ret;
 		}
+		LearnedFromFile.setText(ret, LearnedFromFile.textOf(getNetwork())); // the cliques' tables have the file's numbers (#3408)
 
 		// create a node for each clique
 		Map<Clique, ProbabilisticNode> cliqueToNodeMap = new HashMap<Clique, ProbabilisticNode>();

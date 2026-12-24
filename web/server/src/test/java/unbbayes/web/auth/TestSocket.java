@@ -8,6 +8,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Predicate;
 
 import org.json.JSONObject;
 
@@ -36,10 +37,18 @@ final class TestSocket implements WebSocket.Listener {
 	}
 
 	JSONObject next(String type) throws Exception {
+		return next(type, message -> type.equals(message.getString("type")));
+	}
+
+	JSONObject next(Predicate<JSONObject> wanted) throws Exception {
+		return next("such", wanted);
+	}
+
+	private JSONObject next(String name, Predicate<JSONObject> wanted) throws Exception {
 		for (;;) {
 			JSONObject message = messages.poll(20, TimeUnit.SECONDS);
-			assertTrue(message != null, "no " + type + " message");
-			if (type.equals(message.getString("type"))) {
+			assertTrue(message != null, "no " + name + " message");
+			if (wanted.test(message)) {
 				return message;
 			}
 		}

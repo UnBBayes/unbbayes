@@ -220,7 +220,7 @@ public class GUIPotentialTableFactoryImpl implements IGUIPotentialTableFactory {
 		 * |------------------------------------------------------|
 		 * 
 		 */
-		DefaultTableModel model = new DefaultTableModel();
+		DefaultTableModel model = new CptTableModel(potentialTable);
 		model.setDataVector(data, column);
 		
 		final JTable table = new JTable();

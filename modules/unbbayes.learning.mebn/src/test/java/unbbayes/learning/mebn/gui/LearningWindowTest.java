@@ -336,6 +336,10 @@ public class LearningWindowTest {
 			calls.add("show " + folder.getDir().getName());
 		}
 
+		public void openLearned(File ubf) {
+			calls.add("open " + ubf.getName());
+		}
+
 		public void browse(String url) {
 			calls.add("browse " + url);
 		}
@@ -440,6 +444,21 @@ public class LearningWindowTest {
 		};
 	}
 
+	/** The next tables that the user chooses are ones without a problem, about which {@link FakeMebnLearning} knows. */
+	private void plainTables(LearningWindow w) {
+		w.fake = LearnMTheoryTest.fake("tables");
+		w.places = new File(tmp.getRoot(), "places");
+		answer(w, new File(tmp.getRoot(), "plain"));
+	}
+
+	private static void untilRead(final LearningWindow w) throws Exception {
+		until(w, new Callable<Boolean>() {
+			public Boolean call() {
+				return named(w, "main").isEnabled();
+			}
+		});
+	}
+
 	@Test
 	public void theTwoWaysAndARunOpenTheirSteps() throws Exception {
 		RunFolders folders = new RunFolders(new File(tmp.getRoot(), "runs.jsonl"));
@@ -463,14 +482,22 @@ public class LearningWindowTest {
 				click(w, "chooseMTheory");
 				assertEquals("[check Open.ubf]", host.calls.toString());
 
-				answer(w, new File("my-tables"));
+				plainTables(w);
 				click(w, "chooseTables");
 				assertEquals("own.data", w.getStep().getId());
-				assertEquals("MEBN Learning: my-tables", w.getTitle());
+				assertEquals("MEBN Learning: plain", w.getTitle());
 				assertEquals("the list of steps has its width", StepRail.RAIL_WIDTH - 1, named(w, "step.own.data").getPreferredSize().width);
 				assertFalse("a locked step can't be opened", named(w, "step.own.learn").isEnabled());
 				key(w, "step3");
 				assertEquals("own.data", w.getStep().getId());
+				key(w, "mainButton");
+				assertEquals("the tables are still being read", "own.data", w.getStep().getId());
+				return null;
+			}
+		});
+		untilRead(w);
+		onSwing(new Callable<Void>() {
+			public Void call() {
 				key(w, "mainButton");
 				assertEquals("own.columns", w.getStep().getId());
 				assertEquals("Step 1, Data, done", named(w, "step.own.data").getAccessibleContext().getAccessibleName());
@@ -569,8 +596,14 @@ public class LearningWindowTest {
 		onSwing(new Callable<Void>() {
 			public Void call() {
 				assertOutlined(found, "chooseTables", 4, 0);
-				answer(found, new File("my-tables"));
+				plainTables(found);
 				click(found, "chooseTables");
+				return null;
+			}
+		});
+		untilRead(found);
+		onSwing(new Callable<Void>() {
+			public Void call() {
 				assertOutlined(found, "main", 4, 0);
 				return null;
 			}
@@ -591,8 +624,19 @@ public class LearningWindowTest {
 					assertTrue(Ui.palette().isDarkPalette());
 					assertEquals("the start page", Ui.palette().nodeFill(), ((JTable) named(w, "recent")).getBackground());
 					assertEquals("no frame around it", 0, ((javax.swing.JScrollPane) start(w).getComponent(0)).getInsets().top);
-					answer(w, new File("my-tables"));
+					plainTables(w);
 					click(w, "chooseTables");
+				} finally {
+					UIManager.put("Panel.background", before);
+				}
+				return null;
+			}
+		});
+		untilRead(w);
+		onSwing(new Callable<Void>() {
+			public Void call() {
+				try {
+					theme(w, new Color(0x1E1E1E));
 					key(w, "mainButton");
 					theme(w, Color.WHITE);
 					assertEquals("own.columns", w.getStep().getId());

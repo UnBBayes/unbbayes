@@ -42,6 +42,26 @@ public final class RunFolder {
 		return new File(dir, "report.md");
 	}
 
+	/** @return the report with everything it has to say, for a program to read */
+	public File report() {
+		return new File(dir, "report.json");
+	}
+
+	/** @return the learned model with its probabilities, for the program to ask */
+	File theory() {
+		return new File(new File(dir, "learned"), "theory.json");
+	}
+
+	/** @return the user's own tables as the program learned from them (#3014) */
+	File data() {
+		return new File(new File(dir, "check"), "data");
+	}
+
+	/** @return the rows of the user's tables that were left out, and why */
+	File leftOut() {
+		return new File(new File(dir, "check"), "left-out.csv");
+	}
+
 	/** @return the run's progress events, one a line (#3012); mebn-learning 0.2.0 wrote none */
 	public File events() {
 		return new File(dir, "events.jsonl");

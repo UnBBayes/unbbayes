@@ -2,6 +2,7 @@ package unbbayes.prs.bn.numeric;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.List;
@@ -107,6 +108,17 @@ public final class NumericEdit extends AbstractUndoableEdit {
 	 * @throws NumericModelException if something can't be computed; then nothing has changed
 	 */
 	public static NumericEdit change(Network network, Map<ProbabilisticNode, NumericPart> parts, String name, Runnable refresh) {
+		return change(network, parts, Collections.<Node>emptyList(), name, refresh);
+	}
+
+	/**
+	 * As {@link #change(Network, Map, String, Runnable)}, but the bins of some numbers have to stay as their part says, although no
+	 * hand-written table hangs on them yet: one is about to be pasted.
+	 * @param held these numbers
+	 * @throws NumericModelException also if one of them needs other bins; then nothing has changed
+	 */
+	public static NumericEdit change(Network network, Map<ProbabilisticNode, NumericPart> parts, Collection<? extends Node> held,
+			String name, Runnable refresh) {
 		Map<ProbabilisticNode, NumericPart> present = new IdentityHashMap<ProbabilisticNode, NumericPart>();
 		List<Content> before = new ArrayList<Content>();
 		for (Node node : network.getNodes()) {
@@ -126,7 +138,7 @@ public final class NumericEdit extends AbstractUndoableEdit {
 		boolean done = false;
 		try {
 			parts.forEach((node, part) -> node.setNumericPart(part == null ? null : part.after(present.get(node))));
-			NumericTables.compute(network);
+			NumericTables.compute(network, held);
 			done = true;
 		} finally {
 			if (!done) {

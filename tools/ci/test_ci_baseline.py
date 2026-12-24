@@ -10,6 +10,7 @@ import json
 import os
 import tempfile
 import unittest
+import zipfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -47,6 +48,10 @@ def run(id_, rest_secs, last_end):
 class ParseTest(unittest.TestCase):
     def test_classes_with_their_module(self):
         got = cb.parse_surefire(LOG)
+        # a line as in Build 51629401768: LaTeX's own message came right behind the class
+        stuck = LOG.replace("in unbbayes.learning.TanWithoutBSearchTest", "in unbbayes.learning.TanWithoutBSearchTestERROR: Can't use the class")
+        self.assertNotEqual(LOG, stuck)
+        self.assertEqual(got, cb.parse_surefire(stuck))
         self.assertEqual([
             ("unbbayes.learning", "unbbayes.learning.TanWithoutBSearchTest", 0.96, 1),
             ("unbbayes.learning", "unbbayes.learning.bench.DefaultLearnerShdTest", 2.182, 3),
@@ -230,6 +235,8 @@ class FakeGitHub:
 
     def __init__(self, runs, jobs_of, page_size=100):
         self.runs, self.jobs_of, self.page_size, self.paths = runs, jobs_of, page_size, []
+        self.missing = ()
+        self.log = run(0, 42, "2026-12-23T07:05:00Z")["logs"]["2"] + "noise that is not kept\n"
 
     def json(self, path):
         self.paths.append(path)
@@ -241,6 +248,16 @@ class FakeGitHub:
         n = self.page_size
         return {"total_count": len(jobs), "jobs": jobs[(page - 1) * n:page * n]}
 
+    def file(self, path, target):
+        """All logs of a run as GitHub zips them: a file per job, and a folder with the steps of each."""
+        self.paths.append(path)
+        jobs = self.jobs_of[int(path.split("/runs/")[1].split("/")[0])]
+        with zipfile.ZipFile(target, "w") as z:
+            for n, j in enumerate(jobs):
+                if j["conclusion"] != "skipped" and j["name"] not in self.missing:
+                    z.writestr(f"{n}_{j['name']}.txt", self.log)
+                    z.writestr(f"{j['name']}/1_Set up job.txt", "a step")
+
     def text(self, path):
         self.paths.append(path)
         return run(0, 42, "2026-12-23T07:05:00Z")["logs"]["2"] + "noise that is not kept\n"
@@ -248,13 +265,13 @@ class FakeGitHub:
 
 class CollectTest(unittest.TestCase):
     def collect(self, fake, cache, runs=20):
-        old = cb.gh_json, cb.gh_text
-        cb.gh_json, cb.gh_text = fake.json, fake.text
+        old = cb.gh_json, cb.gh_text, cb.gh_file
+        cb.gh_json, cb.gh_text, cb.gh_file = fake.json, fake.text, fake.file
         try:
             with contextlib.redirect_stderr(io.StringIO()):
-                return cb.collect(cache, runs)
+                return cb.collect(cache, runs) if isinstance(runs, int) else runs()
         finally:
-            cb.gh_json, cb.gh_text = old
+            cb.gh_json, cb.gh_text, cb.gh_file = old
 
     def test_skip_runs_are_cached_but_not_reported_and_the_queue_counts(self):
         listed = [api_run(30), api_run(29, "merge_group", "gh-readonly-queue/main/pr-1-a"),
@@ -275,6 +292,44 @@ class CollectTest(unittest.TestCase):
             calls = len(fake.paths)
             self.assertEqual(2, self.collect(fake, d))
             self.assertEqual(calls + 1, len(fake.paths), "a second collect only lists: every run and log is cached")
+
+    def test_a_run_that_is_listed_twice_counts_once(self):
+        jobs = run(1, 1, "2026-12-23T07:05:00Z")["jobs"]
+        fake = FakeGitHub([api_run(30), api_run(30), api_run(29)], {30: jobs, 29: jobs})
+        with tempfile.TemporaryDirectory() as d:
+            self.assertEqual(2, self.collect(fake, d, runs=2))
+            self.assertEqual(["29", "30"], sorted(os.listdir(d)))
+
+    def test_all_logs_of_a_run_come_in_one_call(self):
+        fake = FakeGitHub([api_run(29)], {29: run(29, 1, "2026-12-23T07:05:00Z")["jobs"]})
+        with tempfile.TemporaryDirectory() as d:
+            self.assertEqual(1, self.collect(fake, d))
+            self.assertEqual(1, len([p for p in fake.paths if p.endswith("/logs")]), fake.paths)
+            self.assertEqual({"jobs.json", "1.log", "2.log"}, set(os.listdir(os.path.join(d, "29"))), "the zip is not kept")
+
+    def test_a_job_that_the_zip_does_not_hold_is_fetched_alone(self):
+        fake = FakeGitHub([api_run(29)], {29: run(29, 1, "2026-12-23T07:05:00Z")["jobs"]})
+        fake.missing = ("headless",)
+        with tempfile.TemporaryDirectory() as d:
+            self.collect(fake, d)
+            self.assertTrue(any(p.endswith("/jobs/1/logs") for p in fake.paths))
+            self.assertTrue(os.path.exists(os.path.join(d, "29", "1.log")))
+
+    def test_a_parallel_build_is_still_seen_as_one_in_the_kept_lines(self):
+        text = cb.kept(["[INFO] Using the MultiThreadedBuilder implementation with a thread count of 3\n", "noise\n",
+                        "[INFO] --- surefire:3.2.5:test (default-test) @ wrong.module ---\r\n",
+                        "[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1 s -- in a.B\n"])
+        self.assertEqual([("right.module", "a.B", 1.0, 1)], cb.parse_surefire(text, {"a.B": "right.module"}))
+
+    def test_fetch_takes_any_run_and_says_when_no_test_ran(self):
+        fake = FakeGitHub([], {7: run(7, 1, "2026-12-23T07:05:00Z")["jobs"], 8: skip_run_jobs()})
+        with tempfile.TemporaryDirectory() as d:
+            self.assertTrue(self.collect(fake, d, lambda: cb.fetch(7, os.path.join(d, "a"))))
+            self.assertIn("2.log", os.listdir(os.path.join(d, "a")))
+            calls = len(fake.paths)
+            tests = [j for j in skip_run_jobs() if cb.job_times(j) and cb.TEST_JOBS.match(j["name"])]
+            self.assertEqual(bool(tests), self.collect(fake, d, lambda: cb.fetch(8, os.path.join(d, "b"))))
+            self.assertEqual(calls + 1 + bool(tests), len(fake.paths))
 
     def test_stops_at_the_wanted_number_of_runs(self):
         listed = [api_run(i) for i in range(50, 40, -1)]

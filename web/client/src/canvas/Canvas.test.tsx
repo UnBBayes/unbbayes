@@ -106,6 +106,38 @@ describe('Canvas', () => {
   });
 
   it.each([
+    ['en', 4429, 'You have UnBBayes open in too many tabs or windows. Close one, and this one connects by itself.'],
+    ['en', 4430, "Too many people are using UnBBayes from the same internet connection, such as a school's or a company's. This page connects by itself when there is room."],
+    ['en', 4431, 'Too many people are using UnBBayes right now. This page connects by itself when there is room.'],
+    ['pt', 4431, 'Há pessoas demais usando o UnBBayes neste momento. Esta página se conecta sozinha quando houver lugar.'],
+    ['pt', 4429, 'Você está com o UnBBayes aberto em abas ou janelas demais. Feche uma, e esta se conecta sozinha.'],
+    ['pt', 4430, 'Há pessoas demais usando o UnBBayes pela mesma conexão de internet, como a de uma escola ou empresa. Esta página se conecta sozinha quando houver lugar.'],
+  ] as const)('says in %s why there is no room after a second %i, until there is (#3592)', (locale, code, text) => {
+    const [status, keep] = locale === 'en'
+      ? ['Waiting for room', 'Keep this page open: your latest changes are sent then.']
+      : ['Aguardando lugar', 'Deixe esta página aberta: suas últimas alterações serão enviadas nesse momento.'];
+    render(<Canvas store={store} messages={messagesFor(locale)} fitView={false} />);
+    expect(screen.queryByText(messagesFor(locale).canvasHint)).toBeNull(); // no network yet to add a node to
+    act(join);
+    expect(screen.getByText(messagesFor(locale).canvasHint)).toBeTruthy();
+    const refuse = () => act(() => {
+      socket.onclose?.({ code });
+      store.connect();
+    });
+    refuse();
+    expect(screen.queryByText(text)).toBeNull();
+    refuse();
+    expect(screen.getByText(text).closest('[role="status"]')).toBeTruthy();
+    expect(screen.getByText(status)).toBeTruthy();
+    act(() => void store.edit('move_node', { name: 'Rain', x: 1, y: 2 }));
+    expect(screen.getByText(`${text} ${keep}`)).toBeTruthy();
+    expect(screen.queryByText(messagesFor(locale).updating)).toBeNull(); // nothing is, until it connects
+    act(join);
+    expect(document.querySelector('.guest-banner')).toBeNull();
+    expect(screen.queryByText(status)).toBeNull();
+  });
+
+  it.each([
     ['en', 1, "You've been signed out. 1 change is kept in this browser for 30 days. Sign in with the same account to save it."],
     ['en', 2, "You've been signed out. 2 changes are kept in this browser for 30 days. Sign in with the same account to save them."],
     ['pt', 1, 'Sua sessão terminou. 1 alteração fica guardada neste navegador por 30 dias. Entre com a mesma conta para salvá-la.'],
@@ -563,6 +595,59 @@ describe('Canvas', () => {
         expect(rows[1].getAttribute('title')).toBe(why);
         expect(rows[1].querySelector('button')!.getAttribute('title')).toBeNull(); // it would hide the row's
         expect(rows[1].querySelector('button')!.getAttribute('aria-label')).toBe(`${label}. ${why}`);
+      }
+      localStorage.setItem('unbbayes.leftPanel', 'closed');
+    });
+
+    it.each([
+      ['en', {}, 'Observe Drill = no. ', 'Expected utility of Drill = no: not known yet.', 'No expected utilities for Drill yet. Decide Test, add evidence on Oil, or remove the evidence on Review.'],
+      ['pt', {}, 'Observar Drill = no. ', 'Utilidade esperada de Drill = no: ainda desconhecida.', 'Ainda não há utilidades esperadas para Drill. Decida Test, adicione uma evidência em Oil ou remova a evidência de Review.'],
+    ] as const)('has a question mark while the expected utilities can be wrong, and says what to do (%s, %o, #3528)', async (locale, access, observe, label, why) => {
+      localStorage.removeItem('unbbayes.leftPanel');
+      render(<Canvas store={store} messages={messagesFor(locale)} />);
+      socket.push({ type: 'state', ...oil });
+      socket.push({ type: 'ready', networkId: 'n1', version: 3, ...access });
+      const read = socket.sent.filter((m) => m.action === 'expected_utilities').at(-1)!;
+      const noUtilities = { reason: 'the English words', decide: 'Test', enter: ['Oil'], remove: ['Review'] };
+      await act(async () =>
+        socket.answer('accepted', read, 3, { logged: false, result: { ok: true, action: 'expected_utilities', data: { decisions: [{ node: 'Drill', options: ['yes', 'no'], expectedUtilities: [null, null], impossible: ['yes'], best: null, bestOptions: [], noUtilities, noBest: null, fixedByEvidence: false }] } } }),
+      );
+      const card = screen.getByTestId('node-Drill').querySelectorAll('.belief-bar');
+      const panel = [...document.querySelectorAll('.evidence-node')].find((n) => n.textContent!.includes('Drill'))!.querySelectorAll('.evidence-row');
+      for (const [rows, value] of [[card, '.belief-value'], [panel, '.evidence-value']] as const) {
+        expect(rows[0].querySelector(value)!.textContent).toBe(locale === 'en' ? 'impossible' : 'impossível');
+        expect(rows[1].querySelector(value)!.textContent).toBe('?');
+        expect(rows[1].querySelector('.belief-track')).toBeNull();
+        expect(rows[1].getAttribute('title')).toBe(why);
+        expect(rows[1].querySelector('button')!.getAttribute('aria-label')).toBe(`${observe}${label} ${why}`);
+      }
+      expect(screen.getByText(why).className).toBe('ub-status-note');
+      localStorage.setItem('unbbayes.leftPanel', 'closed');
+    });
+
+    it.each([
+      [{}, 'Observe Drill = yes. '],
+      [{ shared: { role: 'viewer', member: true, by: 'Ana', byProviders: [] } }, 'yes. '],
+    ] as const)('marks no option as the best while the evidence depends on the decision, draws no bars, and says so (%o, #3528)', async (access, observe) => {
+      localStorage.removeItem('unbbayes.leftPanel');
+      render(<Canvas store={store} messages={messagesFor('en')} />);
+      socket.push({ type: 'state', ...oil });
+      socket.push({ type: 'ready', networkId: 'n1', version: 3, ...access });
+      const read = socket.sent.filter((m) => m.action === 'expected_utilities').at(-1)!;
+      await act(async () =>
+        socket.answer('accepted', read, 3, { logged: false, result: { ok: true, action: 'expected_utilities', data: { decisions: [{ node: 'Drill', options: ['yes', 'no'], expectedUtilities: [59.3, 45.3], impossible: [], best: null, bestOptions: [], noUtilities: null, noBest: { reason: 'x', evidence: ['Review'] }, fixedByEvidence: false }] } } }),
+      );
+      const card = screen.getByTestId('node-Drill');
+      expect([...card.querySelectorAll('.belief-value')].map((v) => v.textContent)).toEqual(['59.3', '45.3']);
+      expect(card.querySelector('.best')).toBeNull();
+      const note = "No best option for Drill: the evidence on Review depends on this decision. The numbers answer a what-if. They don't say which option to choose.";
+      expect(screen.getByText(note)).toBeTruthy();
+      const panel = [...document.querySelectorAll('.evidence-node')].find((n) => n.textContent!.includes('Drill'))!.querySelectorAll('.evidence-row');
+      for (const rows of [card.querySelectorAll('.belief-bar'), panel]) {
+        expect(rows[0].querySelector('.belief-track')).toBeNull();
+        expect(rows[0].getAttribute('title')).toBe(`Expected utility of Drill = yes: 59.3. ${note}`);
+        expect(rows[0].querySelector('button')!.getAttribute('title')).toBeNull(); // it would hide the row's
+        expect(rows[0].querySelector('button')!.getAttribute('aria-label')).toBe(`${observe}Expected utility of Drill = yes: 59.3. ${note}`);
       }
       localStorage.setItem('unbbayes.leftPanel', 'closed');
     });

@@ -51,6 +51,7 @@ import unbbayes.gui.table.IGUIPotentialTable;
 import unbbayes.gui.table.extension.IProbabilityFunctionPanelBuilder;
 import unbbayes.io.BaseIO;
 import unbbayes.io.FileExtensionIODelegator;
+import unbbayes.io.LearnedFromFileIO;
 import unbbayes.io.LoadWarning;
 import unbbayes.io.extension.jpf.PluginAwareFileExtensionIODelegator;
 import unbbayes.prs.Graph;
@@ -598,6 +599,9 @@ public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindo
 	/** True while a compilation started by the compile button runs (issue #121). */
 	private boolean compiling = false;
 
+	/** True while the beliefs are updated on a background thread (#2988). */
+	private boolean updating = false;
+
 	/** Transparent layer over the window that takes its input while it compiles. */
 	private JComponent inputBlocker = null;
 
@@ -605,11 +609,28 @@ public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindo
 	private Component focusBeforeCompiling = null;
 
 	/**
-	 * @return true while a compilation on a background thread runs
+	 * @return true while a compilation, or an update of the beliefs, runs on a background thread
 	 * @see #setCompiling(boolean)
+	 * @see #setUpdating(boolean)
 	 */
 	public boolean isCompiling() {
-		return compiling;
+		return compiling || updating;
+	}
+
+	/**
+	 * Closes this window to input while the beliefs are updated on a background thread, and opens it again. As while it
+	 * compiles, it can't be closed or compiled meanwhile. The network doesn't change by it. For the new window of Core 5.0
+	 * (#2988). Call on the event dispatch thread.
+	 */
+	void setUpdating(boolean updating) {
+		if (this.updating == updating) {
+			return;
+		}
+		if (compiling) {
+			throw new IllegalStateException("The network is being compiled");
+		}
+		this.updating = updating;
+		closeToInput(updating);
 	}
 
 	/**
@@ -625,6 +646,9 @@ public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindo
 		if (this.compiling == compiling) {
 			return;
 		}
+		if (updating) {
+			throw new IllegalStateException("The beliefs are being updated");
+		}
 		// compiling scales the columns of a table that do not add up to 1 exactly; that is not a change of the user, but
 		// whatever else is different at the end is: a large network can be edited while it compiles
 		if (compiling) {
@@ -637,7 +661,12 @@ public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindo
 			contentBeforeCompiling = null;
 		}
 		this.compiling = compiling;
-		if (compiling && !vetoesCloseWhileCompiling) {
+		closeToInput(compiling);
+	}
+
+	/** Takes the mouse and the keyboard away from this window and refuses to close it, or ends that. */
+	private void closeToInput(boolean closed) {
+		if (closed && !vetoesCloseWhileCompiling) {
 			addVetoableChangeListener(new VetoableChangeListener() {
 				public void vetoableChange(PropertyChangeEvent evt) throws PropertyVetoException {
 					vetoCloseWhileCompiling(evt);
@@ -646,10 +675,10 @@ public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindo
 			vetoesCloseWhileCompiling = true;
 		}
 		if (pnEditionPane != null) {
-			pnEditionPane.setEditingEnabled(!compiling);
+			pnEditionPane.setEditingEnabled(!closed);
 		}
 		JLayeredPane layers = getLayeredPane();
-		if (compiling) {
+		if (closed) {
 			if (inputBlocker == null) {
 				inputBlocker = createInputBlocker(layers);
 			}
@@ -668,7 +697,7 @@ public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindo
 		}
 	}
 
-	/** True once {@link #setCompiling(boolean)} added the listener that calls {@link #vetoCloseWhileCompiling(PropertyChangeEvent)}. */
+	/** True once {@link #closeToInput(boolean)} added the listener that calls {@link #vetoCloseWhileCompiling(PropertyChangeEvent)}. */
 	private boolean vetoesCloseWhileCompiling = false;
 
 	/** Takes the network as it is now as the one without unsaved changes: it was just opened or created. */
@@ -747,7 +776,7 @@ public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindo
 	 * close button and {@link #setClosed(boolean)}; tells the user why, once the veto is done.
 	 */
 	private void vetoCloseWhileCompiling(PropertyChangeEvent evt) throws PropertyVetoException {
-		if (!compiling || !IS_CLOSED_PROPERTY.equals(evt.getPropertyName())
+		if (!isCompiling() || !IS_CLOSED_PROPERTY.equals(evt.getPropertyName())
 				|| !Boolean.TRUE.equals(evt.getNewValue())) {
 			return;
 		}
@@ -1006,6 +1035,7 @@ public class NetworkWindow extends UnBBayesModule implements EditableCanvasWindo
 		
 		try {
 			ConfigurationsController.getInstance().addFileToListRecentFiles(file); 
+			LearnedFromFileIO.loadBeside(file, usedIO, g);
 			window = new NetworkWindow((Network)g);	
 			((NetworkWindow)window).setFile(file); // the name as on disk, not lower-cased (#622)
 		} catch (Exception e) {

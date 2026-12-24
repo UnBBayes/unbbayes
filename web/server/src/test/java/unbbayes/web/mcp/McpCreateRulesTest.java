@@ -23,7 +23,8 @@ import unbbayes.web.network.NetworkService;
  * delete and restore ask for. Two creations a minute here, so the third is refused.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
-		properties = { "unbbayes.web.mcp.token=s3cret", "unbbayes.web.limits.create-per-minute=2" })
+		properties = { "unbbayes.web.mcp.token=s3cret", "unbbayes.web.limits.create-per-minute=2",
+				"unbbayes.web.limits.address.create-burst=2" })
 class McpCreateRulesTest {
 
 	@Autowired

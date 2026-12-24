@@ -180,7 +180,7 @@ public class MebnLearningWindow {
 		}
 	}
 
-	private static void press(JInternalFrame window, String name) throws Exception {
+	static void press(JInternalFrame window, String name) throws Exception {
 		Shots.onEdt(() -> {
 			AbstractButton b = (AbstractButton) named(window, name);
 			if (!b.isEnabled()) {
@@ -365,7 +365,7 @@ public class MebnLearningWindow {
 	}
 
 	/** A picture with the keyboard on a control, as far as painting asks: the program must not take the real focus. */
-	private static void shootFocused(JInternalFrame window, File dir, String name, String control) throws Exception {
+	static void shootFocused(JInternalFrame window, File dir, String name, String control) throws Exception {
 		KeyboardFocusManager old = KeyboardFocusManager.getCurrentKeyboardFocusManager();
 		Component focused = named(window, control);
 		KeyboardFocusManager.setCurrentKeyboardFocusManager(new DefaultKeyboardFocusManager() {
@@ -382,7 +382,7 @@ public class MebnLearningWindow {
 	}
 
 	/** Waits until the start page has read the runs. */
-	private static void ready(JInternalFrame window) throws Exception {
+	static void ready(JInternalFrame window) throws Exception {
 		for (int i = 0; i < 100; i++) {
 			Shots.settle();
 			if (!((JLabel) named(window, "startStatus")).getText().endsWith("…")) {
@@ -393,7 +393,7 @@ public class MebnLearningWindow {
 		throw new IllegalStateException("the start page still reads the runs");
 	}
 
-	private static void shoot(JInternalFrame window, File dir, String name) throws Exception {
+	static void shoot(JInternalFrame window, File dir, String name) throws Exception {
 		File file = new File(dir, name + ".png");
 		BufferedImage image = new BufferedImage(window.getWidth() * 2, window.getHeight() * 2, BufferedImage.TYPE_INT_RGB);
 		Shots.onEdt(() -> {
@@ -406,7 +406,7 @@ public class MebnLearningWindow {
 		System.out.println("wrote " + file + " " + window.getWidth() + "x" + window.getHeight());
 	}
 
-	private static Component named(Container root, String name) {
+	static Component named(Container root, String name) {
 		for (Component c : root.getComponents()) {
 			Component found = name.equals(c.getName()) ? c : c instanceof Container ? named((Container) c, name) : null;
 			if (found != null) {

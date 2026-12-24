@@ -307,9 +307,9 @@ public class PipelineRun {
 		return new Outcome(missing.isEmpty() ? Status.DONE : Status.MISSING, 0, folder, missing, null);
 	}
 
-	/** @return whether a run is going on: the program it uses can't be replaced now (#3252) */
+	/** @return whether a run or a question is going on: the program it uses can't be replaced now (#3252) */
 	static boolean isAnyGoing() {
-		return !GOING.isEmpty();
+		return !GOING.isEmpty() || AskCommand.isAnyGoing();
 	}
 
 	/** @return whether a run is going on in this folder */
@@ -322,9 +322,10 @@ public class PipelineRun {
 		return false;
 	}
 
-	/** Stops every run, and waits until their folders say so, but not longer than this. */
+	/** Stops every run and question, and waits until the folders of the runs say so, but not longer than this. */
 	static void stopAll(long millis) {
 		long deadline = System.currentTimeMillis() + millis;
+		AskCommand.cancelAll();
 		for (PipelineRun run : GOING.keySet()) {
 			run.cancel();
 		}

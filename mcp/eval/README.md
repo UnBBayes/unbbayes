@@ -80,7 +80,11 @@ mvn -q -DskipTests install                  # the core, from the repository root
 python3 mcp/eval/run_eval.py compute  --models ollama:qwen3:8b,claude:sonnet --large --reps 3 --jobs 4
 python3 mcp/eval/run_eval.py build    --models ollama:gpt-oss:20b,claude:sonnet --reps 3 --jobs 4
 python3 mcp/eval/run_eval.py converse --models ollama:gpt-oss:20b,claude:sonnet --reps 3 --jobs 4
-python3 mcp/eval/report.py                  # writes results/summary.md
+python3 mcp/eval/report.py                  # writes results/summary.md, and results/hybrid.md for the run below
+
+# the hybrids through the learning tools (#1009): Claude only on the login of your Claude plan, at most $6 by its own count
+python3 mcp/eval/run_eval.py build --models claude:haiku,claude:sonnet --reps 3 --parts knowledge --out hybrid.jsonl \
+    --plan-only --max-dollars 6
 ```
 
 Models are given as `ollama:<model>` (a local [Ollama](https://ollama.com), temperature 0) or
@@ -93,12 +97,18 @@ same tasks. `--reps 3` runs each Claude cell three times (`claude -p` has no tem
 runs differ); Ollama runs once, at temperature 0 with a fixed seed. `--jobs` runs Claude cells in
 parallel; Ollama runs one model at a time.
 
+With `--out`, `build` also keeps every whole reply of the `knowledge` arm in `results/<name>-replies.jsonl`, with the exact model
+name, before anything is done with it. A reply that is there is used again, unless it failed, so a change in the fitting needs no new model call:
+delete the lines of `hybrid.jsonl` and run the same command. `--plan-only` starts Claude without any API key, refuses a login
+that isn't a Claude plan's, and stops at `--max-dollars`, at the first reply billed as extra usage, and at an error. With more
+than one reply under way (`--jobs`), the total can pass the limit by a little.
+
 ## Files
 
 - `PREREGISTRATION-R1.md`: the R1 pre-registration (#1319): hypotheses, arms, tasks and
   metrics, fixed before the new runs. The runs above are the exploratory pilot.
 - `r1/`: the R1 harness, built in parts (#2561 to #2566). `r1/t1_generate.py` is task T1, the treewidth sweep:
-  `generate` writes the 42 networks (`.net` and BIF) and the 210 queries with UnBBayes's answers, `crosscheck`
+  `generate` writes the 42 networks (`.net` and BIF) and the 420 queries with UnBBayes's answers, in two blocks of 210, `crosscheck`
   compares every answer with pgmpy (`r1/requirements-r1.txt`). `r1/t1-manifest.json` is the sweep's record:
   achieved treewidth per network, and each query with its answer. Generated networks go to `work/`.
   A node has at most 3 parents, so that every network fits a prompt, and each query is the one of 1,000 that needs the widest inference.
@@ -135,17 +145,33 @@ parallel; Ollama runs one model at a time.
   `EvalKit.java` differ from it. `run --smoke --limit 2` tries the runner and marks its lines as not measured.
   **A measured run has the Mac to itself:** H3 compares wall time, so nothing else heavy runs, and no other program uses Ollama.
   All arms answer an item one after the other, in an order drawn with a fixed seed. Before a model's first measured run,
-  `timing` measures its time on the longest prompt; put the limit it prints in `models.TIMEOUT_OF` before the freeze.
+  `timing` times three questions outside the study in each arm. It saves no answers. Put the time limit it prints in `models.TIMEOUT_OF`
+  before the freeze, and the model in `models.T1_BLOCKS_OF` if its hours allow 420 questions: `run --block 2` then runs the second 210.
+  **Nobody opens a result before a model's last block is in.** The log of a measured run says only that a run is done, and the
+  analyses refuse a model until every primary arm has a line for every run of the schedule.
+  `r1/analysis_h1.py` and `r1/analysis_h2.py` are the analyses of H1 and H2, one model at a time. `r1/power.py` simulates studies, to show how
+  often each test finds an effect that is there; no model runs.
+  `r1/analysis_h3.py` compares the output tokens and the wall time of `mcp` with those of the code arms, and `r1/analysis_h4.py` says
+  whether most errors of `mcp` on T2 are mapping errors. Each takes the lines of one model.
   A paid model needs `--paid-approval`, `--price` and `--max-dollars`; `costs.jsonl` in the results folder has what each reply
   cost, and `run` stops before a request that could pass the amount. The amount is per results folder, so use one folder per approval.
   `plan --price ... --like RESULTS` estimates the dollars first.
   `results.py` has the counts of cut-off replies, prompts that didn't fit and excluded runs, per network and arm.
+- `run_tests.py`: runs every Python test of this folder and of `r1/`, as CI does on each change here (#3697). It fails when a test
+  is skipped for a reason other than a tool that CI lacks (Java, pgmpy, ProbLog, the macOS sandbox). Without numpy and scipy
+  (`requirements-tests.txt`) it fails, because the tests of the analyses would be skipped.
+  **For reviewers:** the check "MCP evaluation tests" isn't a required one, so name its result in the verdict on any change here. A change
+  to `r1/sandbox.py` also needs a run of the tests on a Mac, because Linux has no `sandbox-exec` and skips those tests.
 - `run_eval.py`: the harness (tasks, prompts, model back ends, a small MCP client, scoring).
 - `EvalKit.java`: ground truth through UnBBayes: exact posteriors, forward sampling, K2 learning
   (the Learning plug-in), CPT fitting with a Dirichlet prior, SHD.
 - `demo_medical.py`: the scripted medical base-rate demo (#741): published inputs through the MCP
   tools, checked against Bayes' rule and the published answers; `results/demo-medical-scripted.md`
   is its report. Page: `docs/developer/mcp-demo-medical.md` (and `docs/pt/demo-medico.md`).
+- `demo_expert_data.py`: the worked example of an expert's network plus a small CSV (#1010), through `load_data`,
+  `learn_network` and `fit_cpts`, on made-up deliveries whose right answers are known. The MCP tests workflow runs it: it fails
+  if a call or a number on `docs/tutorials/mcp-expert-data.md` or its Portuguese version is not what the tools return.
+  `test_demo_expert_data.py` tests its parts without a server.
 - `report.py`: tables for `results/summary.md`.
 - `results/`: the raw runs (`compute.jsonl`, `build.jsonl`, `converse.jsonl`) and the summary.
   Knowledge and messy runs keep the model's arcs, and messy runs also keep the SQL queries and

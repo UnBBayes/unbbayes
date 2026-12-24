@@ -51,6 +51,7 @@ import unbbayes.io.mebn.owlapi.INonPROWLClassExtractor;
 import unbbayes.io.mebn.owlapi.IOWLAPIStorageImplementorDecorator;
 import unbbayes.io.mebn.owlapi.IPROWL2ModelUser;
 import unbbayes.io.mebn.protege.ProtegeStorageImplementorDecorator;
+import unbbayes.io.mebn.protege.ReasonerStart;
 import unbbayes.prs.mebn.Argument;
 import unbbayes.prs.mebn.ContextNode;
 import unbbayes.prs.mebn.DefaultMappingArgumentExtractor;
@@ -982,7 +983,7 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 		}
 		
 		// reload reasoner
-		this.getOWLModelManager().getOWLReasonerManager().classifyAsynchronously(this.getOWLModelManager().getReasonerPreferences().getPrecomputedInferences());
+		this.getOWLModelManager().getOWLReasonerManager().classifyAsynchronously(ReasonerStart.inferences(this.getOWLModelManager().getOWLReasonerManager()));
 		
 		// maybe there would be some synchronization problems, because of protege's asynchronous initialization of reasoners. Let's wait until it becomes ready
 		for (long i = 0; i < this.getMaximumBuzyWaitingCount(); i++) {
@@ -1146,7 +1147,7 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 				OWLDataProperty property = factory.getOWLDataProperty(propertyIRI);
 				
 				// search values using reasoner
-				Set<OWLLiteral> booleanLiterals = reasoner.getDataPropertyValues(subject, property);
+				Set<OWLLiteral> booleanLiterals = DataValues.of(subject, property, reasoner);
 				if (booleanLiterals != null) {
 					for (OWLLiteral owlLiteral : booleanLiterals) {
 						try {
@@ -1707,13 +1708,8 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 	 */
 	protected Collection<OWLIndividual> getOWLIndividuals(String expression, OWLReasoner reasoner, OWLOntology rootOntology) {
 		OWLClassExpression parsed = this.parseExpression(expression);
-		// the shapes that name an individual are answered by cheap lookups, without a reasoning task per
-		// individual (#2617); the others, and any doubt, go to the reasoner as before
-		Collection<OWLIndividual> cheap = (Collection)CheapInstanceRetrieval.instances(parsed, reasoner);
-		if (cheap != null) {
-			return cheap;
-		}
-		return (Collection)reasoner.getInstances(parsed, false).getFlattened();
+		// most questions are answered without a reasoning task per individual (#2617, #3628)
+		return (Collection)CheapInstanceRetrieval.allInstances(parsed, reasoner);
 	}
 
 	/**
@@ -1929,7 +1925,7 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 						// generate argument (it should have only 1 argument if code reaches this point)...
 						ObjectEntityInstance argument = resident.getMFrag().getMultiEntityBayesianNetwork().getObjectEntityContainer().getEntityInstanceByName(this.extractName(subject));
 						// for each individual, extract the associated value and create resident node's finding
-						for (OWLLiteral literal : reasoner.getDataPropertyValues(subject.asOWLNamedIndividual(), property)) {
+						for (OWLLiteral literal : DataValues.of(subject.asOWLNamedIndividual(), property, reasoner)) {
 							try {
 								// generate finding
 								RandomVariableFinding finding = new RandomVariableFinding(
@@ -3620,7 +3616,7 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 					} else {
 						// we can query the property directly
 						if (property.isDataPropertyExpression()) {
-							Set<OWLLiteral> dataPropertyValues = reasoner.getDataPropertyValues(tuple.asOWLNamedIndividual(), property.asOWLDataProperty());
+							Set<OWLLiteral> dataPropertyValues = DataValues.of(tuple.asOWLNamedIndividual(), property.asOWLDataProperty(), reasoner);
 							if (dataPropertyValues != null && !dataPropertyValues.isEmpty() ) {
 								result[i] = dataPropertyValues.iterator().next().getLiteral();
 							}

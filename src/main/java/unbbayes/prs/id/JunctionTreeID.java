@@ -3,9 +3,13 @@ package unbbayes.prs.id;
 
 
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.IdentityHashMap;
+import java.util.Map;
 
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.Clique;
+import unbbayes.prs.bn.IRandomVariable;
 import unbbayes.prs.bn.JunctionTree;
 import unbbayes.prs.bn.PotentialTable;
 import unbbayes.prs.bn.Separator;
@@ -22,51 +26,81 @@ public class JunctionTreeID extends JunctionTree implements java.io.Serializable
 	/** Serialization runtime version number */
 	private static final long serialVersionUID = 0;
 
-	/** True if a table read in this propagation has a combination of options under which the findings are impossible (#3520). */
-	private transient boolean unevenOptions;
+	/**
+	 * For each two cliques with no node in common, the expected utility that was last told from one to the other. A table that has no
+	 * node can't hold it. It is needed to tell only the difference the next time (#3531).
+	 */
+	private final Map<Separator, Double> told = new IdentityHashMap<Separator, Double>();
+
+	/** {@link #told} as it was when the network was compiled, as the copies of the tables. */
+	private final Map<Separator, Double> toldWhenCompiled = new IdentityHashMap<Separator, Double>();
+
+	/** True in the pass that leaves the utilities alone; see {@link #propagate}. */
+	private boolean isForProbabilities;
 
 	@Override
 	public void initBeliefs() throws Exception {
-		unevenOptions = false;
+		boolean isRestored = isInitialized();
+		if (!isRestored) {
+			told.clear();
+		}
+		getCliques().forEach(clique -> clique.setProbabilitiesOfOptions(null));
 		super.initBeliefs();
-		tellCliques();
+		(isRestored ? told : toldWhenCompiled).putAll(isRestored ? toldWhenCompiled : told);
+	}
+
+	/**
+	 * While a decision is open, each of its options counts the same before the findings, and after them as much as it makes the
+	 * findings probable. The probability of the findings and the chance nodes need that weight, but the expected utilities don't: an
+	 * option can be so improbable that a float would lose it. So if findings depend on an open decision, there are two passes: one
+	 * for the utilities, where each combination of options has its own scale, and one for the probabilities (#3488).
+	 */
+	@Override
+	protected void propagate(Clique root, boolean isToContinueOnEmptySep) throws Exception {
+		getCliques().forEach(clique -> clique.setProbabilitiesOfOptions(null));
+		if (!isAnOpenDecisionBeforeFindings()) {
+			super.propagate(root, isToContinueOnEmptySep);
+			return;
+		}
+		Map<IRandomVariable, float[]> before = new IdentityHashMap<IRandomVariable, float[]>();
+		for (Clique clique : getCliques()) {
+			before.put(clique, cells(clique));
+		}
+		for (Separator separator : getSeparators()) {
+			before.put(separator, cells(separator));
+		}
+		super.propagate(root, isToContinueOnEmptySep);
+		boolean isLost = isEvidenceTooImprobable();
+		for (Clique clique : getCliques()) {
+			clique.setProbabilitiesOfOptions((PotentialTable) clique.getProbabilityFunction().clone());
+		}
+		before.forEach(this::putBack);
+		isForProbabilities = true;
+		try {
+			super.propagate(root, isToContinueOnEmptySep);
+		} finally {
+			isForProbabilities = false;
+		}
+		if (isLost) {
+			setTotalUnknown();
+		}
+	}
+
+	private static float[] cells(IRandomVariable place) {
+		PotentialTable table = (PotentialTable) place.getProbabilityFunction();
+		return Arrays.copyOf(table.getValues(), table.tableSize());
+	}
+
+	private boolean isAnOpenDecisionBeforeFindings() {
+		return getCliques().stream().flatMap(clique -> clique.getNodesList().stream()).distinct().anyMatch(node -> node instanceof DecisionNode
+				&& !((DecisionNode) node).hasEvidence() && !MissingUtilities.findingsBelow((DecisionNode) node).isEmpty());
 	}
 
 	@Override
-	public void consistency(Clique rootClique, boolean isToContinueOnEmptySep) throws Exception {
-		unevenOptions = false;
-		super.consistency(rootClique, isToContinueOnEmptySep);
-		tellCliques();
+	protected float normalize(Clique clique) throws Exception {
+		return isForProbabilities ? clique.normalizeTogether() : super.normalize(clique);
 	}
 
-	/** A combination that is impossible in one clique changes the scales in others, so all of them get the same answer. */
-	private void tellCliques() {
-		unevenOptions = false;	// a table can have been restored since it was read
-		for (Clique clique : getCliques()) {
-			readOptions(clique);
-		}
-		for (Clique clique : getCliques()) {
-			clique.setUnevenOptions(unevenOptions);
-		}
-	}
-
-	private void readOptions(Clique clique) {
-		if (unevenOptions || !hasZero(clique.getProbabilityFunction())) {
-			return;
-		}
-		PotentialTable choices = probabilitiesOfChoices(clique);
-		unevenOptions = choices != null && hasZero(choices);
-	}
-
-	private static boolean hasZero(PotentialTable table) {
-		for (int i = table.tableSize() - 1; i >= 0; i--) {
-			if (table.getValue(i) == 0) {
-				return true;
-			}
-		}
-		return false;
-	}
-	
    /**
     * Overrides the method in JunctionTree.
     *
@@ -76,6 +110,9 @@ public class JunctionTreeID extends JunctionTree implements java.io.Serializable
     protected void absorb(Clique clique1, Clique clique2) {    	
         Separator separator = getSeparator(clique1, clique2);
         super.absorb(clique1, clique2);
+        if (isForProbabilities) {
+        	return;
+        }
 //        clique1.absorb(clique2, separator.getPotentialTable());
         
         if (separator == null) {
@@ -86,19 +123,13 @@ public class JunctionTreeID extends JunctionTree implements java.io.Serializable
 
         PotentialTable originalSeparatorUtilityTable = (PotentialTable) separator.getUtilityTable().clone();
         if (originalSeparatorUtilityTable.tableSize() <= 0) {
+        	tellExpectedUtility(clique1, clique2, separator);
         	return;
         }
 
         PotentialTable dummyTable = (PotentialTable) clique2.getUtilityTable().clone();
         dummyTable.directOpTab(clique2.getProbabilityFunction(), PotentialTable.PRODUCT_OPERATOR);
-        readOptions(clique2);
-        if (unevenOptions) {
-            ((UtilityTable) dummyTable).removeVariables(toDie, clique2.getProbabilityFunction());
-        } else {
-            for (int i = 0; i < toDie.size(); i++) {
-                dummyTable.removeVariable(toDie.get(i));
-            }
-        }
+        ((UtilityTable) dummyTable).removeVariables(toDie, clique2.getProbabilityFunction());
 
         for (int i = separator.getUtilityTable().tableSize()-1; i >= 0; i--) {
             separator.getUtilityTable().setValue(i, dummyTable.getValue(i));
@@ -108,4 +139,14 @@ public class JunctionTreeID extends JunctionTree implements java.io.Serializable
         dummyTable.directOpTab(originalSeparatorUtilityTable, PotentialTable.MINUS_OPERATOR);
         clique1.getUtilityTable().opTab(dummyTable, PotentialTable.PLUS_OPERATOR);
     }
+
+	/** The utilities add up, so what one part of the tree is worth is a number for every cell of the other. */
+	private void tellExpectedUtility(Clique to, Clique from, Separator separator) {
+		double now = OptionValues.expectedUtility(from);
+		Double before = told.put(separator, now);
+		PotentialTable utilities = to.getUtilityTable();
+		for (int i = 0; i < utilities.tableSize(); i++) {
+			utilities.setValue(i, (float) (utilities.getValue(i) + now - (before == null ? 0 : before)));
+		}
+	}
 }

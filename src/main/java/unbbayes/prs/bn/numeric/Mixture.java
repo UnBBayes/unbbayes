@@ -47,6 +47,31 @@ final class Mixture {
 		return sum;
 	}
 
+	/**
+	 * Quick, also for very many rows, because it needs no quantile. The probability between two values is at most their distance
+	 * times the largest density. So quantiles that are this far apart in probability have a least distance, and it only has to be
+	 * more than a double can lose at the size of these values.
+	 *
+	 * @param step a probability
+	 * @return true if it is certain that {@link #quantile(double)} gives different values for all probabilities from step to
+	 *         1 - step that are at least step apart; false if two may be the same
+	 */
+	boolean isApart(double step) {
+		if (!(step > 100 * TOLERANCE)) {
+			return false; // the quantiles themselves aren't that precise
+		}
+		double peak = 0;
+		for (int i = 0; i < rows.length; i++) {
+			peak += weights[i] * rows[i].peakDensity();
+		}
+		double distance = step / 2 / peak; // half of the step is left for what the quantiles are off by
+		if (!(distance > (whole ? 1 : 0))) {
+			return false; // a whole number may have more probability than a step
+		}
+		double farthest = distance * (1L << 49); // up to here, neighbouring doubles are at most an eighth of the distance apart
+		return upTo(-farthest) < step / 2 && upTo(farthest) > 1 - step / 2;
+	}
+
 	/** @return a value with this probability below it or at it; for whole numbers, the smallest one with at least that */
 	double quantile(double p) {
 		if (rows.length == 1) {
@@ -76,10 +101,15 @@ final class Mixture {
 		return low;
 	}
 
-	/** Newton's method, halving the interval whenever a step would leave it. */
+	/**
+	 * Newton's method, but only while each step is at most half as long as the one before; otherwise the interval is halved. So it
+	 * can't jump to and fro between the same values. It needs no limit on the number of tries: each one makes the interval smaller,
+	 * and at the latest it ends where no double is left in it.
+	 */
 	private double realQuantile(double p, double low, double high) {
-		double x = low + (high - low) / 2;
-		for (int i = 0; i < 100 && x > low && x < high; i++) {
+		double x = low / 2 + high / 2;
+		double lastStep = high - low;
+		while (x > low && x < high) {
 			double error = upTo(x) - p;
 			if (Math.abs(error) <= TOLERANCE) {
 				break;
@@ -90,7 +120,11 @@ final class Mixture {
 				low = x;
 			}
 			double next = x - error / density(x);
-			x = next > low && next < high ? next : low + (high - low) / 2; // NaN is in no interval either
+			if (!(next > low && next < high && Math.abs(next - x) <= lastStep / 2)) { // also if it is NaN
+				next = low / 2 + high / 2;
+			}
+			lastStep = Math.abs(next - x);
+			x = next;
 		}
 		return x;
 	}

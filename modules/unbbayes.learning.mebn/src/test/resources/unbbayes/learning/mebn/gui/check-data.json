@@ -1,0 +1,4510 @@
+{
+ "plain": {
+  "files": [
+   "Sale.csv",
+   "Shop.csv",
+   "database.json"
+  ],
+  "answers": [
+   {
+    "choices": [],
+    "check": {
+     "v": 1,
+     "source": "plain",
+     "keys_from": "database.json",
+     "inputs": {
+      "Sale.csv": "",
+      "Shop.csv": "",
+      "database.json": ""
+     },
+     "ready": true,
+     "to_settle": [],
+     "files_not_read": [],
+     "files_not_listed": [],
+     "problems": [],
+     "choices_not_used": [],
+     "tables": [
+      {
+       "table": "Shop",
+       "rows": 6,
+       "key": [
+        "id"
+       ],
+       "key_by": "stated",
+       "different_keys": 6,
+       "used": true,
+       "columns": [
+        {
+         "column": "id",
+         "different": 6,
+         "example": "s0"
+        },
+        {
+         "column": "Size",
+         "different": 2,
+         "example": "small"
+        }
+       ],
+       "first": [
+        [
+         "s0",
+         "small"
+        ],
+        [
+         "s1",
+         "big"
+        ],
+        [
+         "s2",
+         "small"
+        ],
+        [
+         "s3",
+         "big"
+        ],
+        [
+         "s4",
+         "small"
+        ]
+       ],
+       "kept": 6,
+       "left_out": 0,
+       "belong_to": {}
+      },
+      {
+       "table": "Sale",
+       "rows": 40,
+       "key": [
+        "id"
+       ],
+       "key_by": "stated",
+       "different_keys": 40,
+       "used": true,
+       "columns": [
+        {
+         "column": "id",
+         "different": 40,
+         "example": "c0"
+        },
+        {
+         "column": "Shop",
+         "different": 6,
+         "example": "s0"
+        },
+        {
+         "column": "Paid",
+         "different": 2,
+         "example": "cash"
+        }
+       ],
+       "first": [
+        [
+         "c0",
+         "s0",
+         "cash"
+        ],
+        [
+         "c1",
+         "s0",
+         "card"
+        ],
+        [
+         "c2",
+         "s0",
+         "card"
+        ],
+        [
+         "c3",
+         "s0",
+         "cash"
+        ],
+        [
+         "c4",
+         "s0",
+         "card"
+        ]
+       ],
+       "kept": 40,
+       "left_out": 0,
+       "belong_to": {}
+      }
+     ],
+     "links": [
+      {
+       "table": "Sale",
+       "columns": [
+        "Shop"
+       ],
+       "references": "Shop",
+       "ref_columns": [
+        "id"
+       ],
+       "by": "stated",
+       "rows": 40,
+       "match": 40,
+       "used": true,
+       "reason": null,
+       "parts": [
+        {
+         "column": "Shop",
+         "ref_column": "id",
+         "different": 6,
+         "found": 6
+        }
+       ],
+       "most_rows": 35,
+       "ask_limit": 18,
+       "ask_limit_column": "Paid",
+       "above_limit": 1
+      }
+     ],
+     "who_is_left_out": [],
+     "columns": [
+      {
+       "table": "Shop",
+       "column": "id",
+       "treat": "leave-out",
+       "reason": "key",
+       "learn": false,
+       "rows": 6,
+       "empty": 0,
+       "different": 6
+      },
+      {
+       "table": "Shop",
+       "column": "Size",
+       "treat": "category",
+       "reason": "values",
+       "learn": true,
+       "rows": 6,
+       "empty": 0,
+       "different": 2,
+       "states": [
+        {
+         "state": "big",
+         "is": "value",
+         "rows": 3
+        },
+        {
+         "state": "small",
+         "is": "value",
+         "rows": 3
+        }
+       ],
+       "can_depend_on": [
+        "Sale.Paid"
+       ]
+      },
+      {
+       "table": "Sale",
+       "column": "id",
+       "treat": "leave-out",
+       "reason": "key",
+       "learn": false,
+       "rows": 40,
+       "empty": 0,
+       "different": 40
+      },
+      {
+       "table": "Sale",
+       "column": "Shop",
+       "treat": "leave-out",
+       "reason": "link",
+       "learn": false,
+       "rows": 40,
+       "empty": 0,
+       "different": 6
+      },
+      {
+       "table": "Sale",
+       "column": "Paid",
+       "treat": "category",
+       "reason": "values",
+       "learn": true,
+       "rows": 40,
+       "empty": 0,
+       "different": 2,
+       "states": [
+        {
+         "state": "card",
+         "is": "value",
+         "rows": 26
+        },
+        {
+         "state": "cash",
+         "is": "value",
+         "rows": 14
+        }
+       ],
+       "can_depend_on": [
+        "Shop.Size"
+       ]
+      }
+     ],
+     "dates": []
+    },
+    "left_out": "table,row,key,reason,why\n"
+   }
+  ]
+ },
+ "gaps": {
+  "files": [
+   "Line.csv",
+   "Sale.csv",
+   "Shop.csv",
+   "database.json"
+  ],
+  "answers": [
+   {
+    "choices": [],
+    "check": {
+     "v": 1,
+     "source": "gaps",
+     "keys_from": "database.json",
+     "inputs": {
+      "Line.csv": "",
+      "Sale.csv": "",
+      "Shop.csv": "",
+      "database.json": ""
+     },
+     "ready": true,
+     "to_settle": [],
+     "files_not_read": [],
+     "files_not_listed": [],
+     "problems": [
+      {
+       "problem": "empty-key",
+       "table": "Sale",
+       "columns": [
+        "Shop"
+       ],
+       "references": "Shop",
+       "written_as": [
+        {
+         "value": "",
+         "rows": 2
+        }
+       ],
+       "rows": 2,
+       "of": 24,
+       "choices": [
+        "leave-rows-out",
+        "drop-link"
+       ],
+       "choice": "leave-rows-out",
+       "by": "default"
+      },
+      {
+       "problem": "unmatched-key",
+       "table": "Sale",
+       "columns": [
+        "Shop"
+       ],
+       "references": "Shop",
+       "different": 1,
+       "examples": [
+        {
+         "value": "s9",
+         "rows": 1
+        }
+       ],
+       "rows": 1,
+       "of": 24,
+       "choices": [
+        "leave-rows-out",
+        "drop-link"
+       ],
+       "choice": "leave-rows-out",
+       "by": "default"
+      },
+      {
+       "problem": "empty-value",
+       "table": "Sale",
+       "columns": [
+        "Paid"
+       ],
+       "written_as": [
+        {
+         "value": "",
+         "rows": 2
+        }
+       ],
+       "rows": 2,
+       "of": 24,
+       "choices": [
+        "learn-missing",
+        "leave-column-out"
+       ],
+       "choice": "learn-missing",
+       "by": "default"
+      }
+     ],
+     "choices_not_used": [],
+     "tables": [
+      {
+       "table": "Shop",
+       "rows": 6,
+       "key": [
+        "id"
+       ],
+       "key_by": "stated",
+       "different_keys": 6,
+       "used": true,
+       "columns": [
+        {
+         "column": "id",
+         "different": 6,
+         "example": "s0"
+        },
+        {
+         "column": "Size",
+         "different": 2,
+         "example": "small"
+        }
+       ],
+       "first": [
+        [
+         "s0",
+         "small"
+        ],
+        [
+         "s1",
+         "big"
+        ],
+        [
+         "s2",
+         "small"
+        ],
+        [
+         "s3",
+         "big"
+        ],
+        [
+         "s4",
+         "small"
+        ]
+       ],
+       "kept": 6,
+       "left_out": 0,
+       "belong_to": {}
+      },
+      {
+       "table": "Sale",
+       "rows": 24,
+       "key": [
+        "id"
+       ],
+       "key_by": "stated",
+       "different_keys": 24,
+       "used": true,
+       "columns": [
+        {
+         "column": "id",
+         "different": 24,
+         "example": "c0"
+        },
+        {
+         "column": "Shop",
+         "different": 7,
+         "example": "s0"
+        },
+        {
+         "column": "Paid",
+         "different": 2,
+         "example": "cash"
+        }
+       ],
+       "first": [
+        [
+         "c0",
+         "s0",
+         "cash"
+        ],
+        [
+         "c1",
+         "s1",
+         "cash"
+        ],
+        [
+         "c2",
+         "s2",
+         "cash"
+        ],
+        [
+         "c3",
+         null,
+         "card"
+        ],
+        [
+         "c4",
+         null,
+         "card"
+        ]
+       ],
+       "kept": 21,
+       "left_out": 3,
+       "belong_to": {}
+      },
+      {
+       "table": "Line",
+       "rows": 24,
+       "key": [
+        "id"
+       ],
+       "key_by": "stated",
+       "different_keys": 24,
+       "used": true,
+       "columns": [
+        {
+         "column": "id",
+         "different": 24,
+         "example": "l0"
+        },
+        {
+         "column": "Sale",
+         "different": 24,
+         "example": "c0"
+        },
+        {
+         "column": "Kind",
+         "different": 2,
+         "example": "a"
+        }
+       ],
+       "first": [
+        [
+         "l0",
+         "c0",
+         "a"
+        ],
+        [
+         "l1",
+         "c1",
+         "b"
+        ],
+        [
+         "l2",
+         "c2",
+         "a"
+        ],
+        [
+         "l3",
+         "c3",
+         "b"
+        ],
+        [
+         "l4",
+         "c4",
+         "a"
+        ]
+       ],
+       "kept": 21,
+       "left_out": 3,
+       "belong_to": {
+        "Sale": 3
+       }
+      }
+     ],
+     "links": [
+      {
+       "table": "Sale",
+       "columns": [
+        "Shop"
+       ],
+       "references": "Shop",
+       "ref_columns": [
+        "id"
+       ],
+       "by": "stated",
+       "rows": 24,
+       "match": 21,
+       "used": true,
+       "reason": null,
+       "parts": [
+        {
+         "column": "Shop",
+         "ref_column": "id",
+         "different": 7,
+         "found": 6
+        }
+       ],
+       "most_rows": 4,
+       "ask_limit": 12,
+       "ask_limit_column": "Paid",
+       "above_limit": 0
+      },
+      {
+       "table": "Line",
+       "columns": [
+        "Sale"
+       ],
+       "references": "Sale",
+       "ref_columns": [
+        "id"
+       ],
+       "by": "stated",
+       "rows": 24,
+       "match": 24,
+       "used": true,
+       "reason": null,
+       "parts": [
+        {
+         "column": "Sale",
+         "ref_column": "id",
+         "different": 24,
+         "found": 24
+        }
+       ],
+       "most_rows": 1,
+       "ask_limit": 18,
+       "ask_limit_column": "Kind",
+       "above_limit": 0
+      }
+     ],
+     "who_is_left_out": [
+      {
+       "table": "Sale",
+       "left_out": 3,
+       "kept": 21,
+       "columns": [
+        {
+         "column": "Paid",
+         "points": 95.2,
+         "large": true,
+         "states": [
+          {
+           "state": "card",
+           "is": "value",
+           "left_out": 100.0,
+           "kept": 4.8
+          },
+          {
+           "state": "cash",
+           "is": "value",
+           "left_out": 0.0,
+           "kept": 85.7
+          },
+          {
+           "state": "missing",
+           "is": "missing",
+           "left_out": 0.0,
+           "kept": 9.5
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "table": "Line",
+       "left_out": 3,
+       "kept": 21,
+       "columns": [
+        {
+         "column": "Kind",
+         "points": 19.0,
+         "large": false,
+         "states": [
+          {
+           "state": "a",
+           "is": "value",
+           "left_out": 33.3,
+           "kept": 52.4
+          },
+          {
+           "state": "b",
+           "is": "value",
+           "left_out": 66.7,
+           "kept": 47.6
+          }
+         ]
+        }
+       ]
+      }
+     ],
+     "columns": [
+      {
+       "table": "Shop",
+       "column": "id",
+       "treat": "leave-out",
+       "reason": "key",
+       "learn": false,
+       "rows": 6,
+       "empty": 0,
+       "different": 6
+      },
+      {
+       "table": "Shop",
+       "column": "Size",
+       "treat": "category",
+       "reason": "values",
+       "learn": true,
+       "rows": 6,
+       "empty": 0,
+       "different": 2,
+       "states": [
+        {
+         "state": "big",
+         "is": "value",
+         "rows": 3
+        },
+        {
+         "state": "small",
+         "is": "value",
+         "rows": 3
+        }
+       ],
+       "can_depend_on": [
+        "Sale.Paid",
+        "Line.Kind"
+       ]
+      },
+      {
+       "table": "Sale",
+       "column": "id",
+       "treat": "leave-out",
+       "reason": "key",
+       "learn": false,
+       "rows": 21,
+       "empty": 0,
+       "different": 21
+      },
+      {
+       "table": "Sale",
+       "column": "Shop",
+       "treat": "leave-out",
+       "reason": "link",
+       "learn": false,
+       "rows": 21,
+       "empty": 0,
+       "different": 6
+      },
+      {
+       "table": "Sale",
+       "column": "Paid",
+       "treat": "category",
+       "reason": "values",
+       "learn": true,
+       "rows": 21,
+       "empty": 2,
+       "different": 2,
+       "states": [
+        {
+         "state": "card",
+         "is": "value",
+         "rows": 1
+        },
+        {
+         "state": "cash",
+         "is": "value",
+         "rows": 18
+        },
+        {
+         "state": "missing",
+         "is": "missing",
+         "rows": 2
+        }
+       ],
+       "can_depend_on": [
+        "Shop.Size",
+        "Line.Kind"
+       ]
+      },
+      {
+       "table": "Line",
+       "column": "id",
+       "treat": "leave-out",
+       "reason": "key",
+       "learn": false,
+       "rows": 21,
+       "empty": 0,
+       "different": 21
+      },
+      {
+       "table": "Line",
+       "column": "Sale",
+       "treat": "leave-out",
+       "reason": "link",
+       "learn": false,
+       "rows": 21,
+       "empty": 0,
+       "different": 21
+      },
+      {
+       "table": "Line",
+       "column": "Kind",
+       "treat": "category",
+       "reason": "values",
+       "learn": true,
+       "rows": 21,
+       "empty": 0,
+       "different": 2,
+       "states": [
+        {
+         "state": "a",
+         "is": "value",
+         "rows": 11
+        },
+        {
+         "state": "b",
+         "is": "value",
+         "rows": 10
+        }
+       ],
+       "can_depend_on": [
+        "Shop.Size",
+        "Sale.Paid"
+       ]
+      }
+     ],
+     "dates": []
+    },
+    "left_out": "table,row,key,reason,why\nSale,4,c3,Shop is empty,\"{\"\"code\"\": \"\"empty\"\", \"\"columns\"\": [\"\"Shop\"\"]}\"\nSale,5,c4,Shop is empty,\"{\"\"code\"\": \"\"empty\"\", \"\"columns\"\": [\"\"Shop\"\"]}\"\nSale,6,c5,\"Shop names s9, which isn't in Shop\",\"{\"\"code\"\": \"\"not-there\"\", \"\"columns\"\": [\"\"Shop\"\"], \"\"value\"\": \"\"s9\"\", \"\"table\"\": \"\"Shop\"\"}\"\nLine,4,l3,it belongs to a row of Sale that is left out,\"{\"\"code\"\": \"\"belongs\"\", \"\"table\"\": \"\"Sale\"\"}\"\nLine,5,l4,it belongs to a row of Sale that is left out,\"{\"\"code\"\": \"\"belongs\"\", \"\"table\"\": \"\"Sale\"\"}\"\nLine,6,l5,it belongs to a row of Sale that is left out,\"{\"\"code\"\": \"\"belongs\"\", \"\"table\"\": \"\"Sale\"\"}\"\n"
+   },
+   {
+    "choices": [
+     {
+      "problem": "empty-key",
+      "table": "Sale",
+      "columns": [
+       "Shop"
+      ],
+      "references": "Shop",
+      "choice": "drop-link"
+     },
+     {
+      "problem": "unmatched-key",
+      "table": "Sale",
+      "columns": [
+       "Shop"
+      ],
+      "references": "Shop",
+      "choice": "drop-link"
+     }
+    ],
+    "check": {
+     "v": 1,
+     "source": "gaps",
+     "keys_from": "database.json",
+     "inputs": {
+      "Line.csv": "",
+      "Sale.csv": "",
+      "Shop.csv": "",
+      "database.json": ""
+     },
+     "ready": true,
+     "to_settle": [],
+     "files_not_read": [],
+     "files_not_listed": [],
+     "problems": [
+      {
+       "problem": "empty-key",
+       "table": "Sale",
+       "columns": [
+        "Shop"
+       ],
+       "references": "Shop",
+       "written_as": [
+        {
+         "value": "",
+         "rows": 2
+        }
+       ],
+       "rows": 2,
+       "of": 24,
+       "choices": [
+        "leave-rows-out",
+        "drop-link"
+       ],
+       "choice": "drop-link",
+       "by": "user"
+      },
+      {
+       "problem": "unmatched-key",
+       "table": "Sale",
+       "columns": [
+        "Shop"
+       ],
+       "references": "Shop",
+       "different": 1,
+       "examples": [
+        {
+         "value": "s9",
+         "rows": 1
+        }
+       ],
+       "rows": 1,
+       "of": 24,
+       "choices": [
+        "leave-rows-out",
+        "drop-link"
+       ],
+       "choice": "drop-link",
+       "by": "user"
+      },
+      {
+       "problem": "empty-value",
+       "table": "Sale",
+       "columns": [
+        "Paid"
+       ],
+       "written_as": [
+        {
+         "value": "",
+         "rows": 2
+        }
+       ],
+       "rows": 2,
+       "of": 24,
+       "choices": [
+        "learn-missing",
+        "leave-column-out"
+       ],
+       "choice": "learn-missing",
+       "by": "default"
+      }
+     ],
+     "choices_not_used": [],
+     "tables": [
+      {
+       "table": "Shop",
+       "rows": 6,
+       "key": [
+        "id"
+       ],
+       "key_by": "stated",
+       "different_keys": 6,
+       "used": true,
+       "columns": [
+        {
+         "column": "id",
+         "different": 6,
+         "example": "s0"
+        },
+        {
+         "column": "Size",
+         "different": 2,
+         "example": "small"
+        }
+       ],
+       "first": [
+        [
+         "s0",
+         "small"
+        ],
+        [
+         "s1",
+         "big"
+        ],
+        [
+         "s2",
+         "small"
+        ],
+        [
+         "s3",
+         "big"
+        ],
+        [
+         "s4",
+         "small"
+        ]
+       ],
+       "kept": 6,
+       "left_out": 0,
+       "belong_to": {}
+      },
+      {
+       "table": "Sale",
+       "rows": 24,
+       "key": [
+        "id"
+       ],
+       "key_by": "stated",
+       "different_keys": 24,
+       "used": true,
+       "columns": [
+        {
+         "column": "id",
+         "different": 24,
+         "example": "c0"
+        },
+        {
+         "column": "Shop",
+         "different": 7,
+         "example": "s0"
+        },
+        {
+         "column": "Paid",
+         "different": 2,
+         "example": "cash"
+        }
+       ],
+       "first": [
+        [
+         "c0",
+         "s0",
+         "cash"
+        ],
+        [
+         "c1",
+         "s1",
+         "cash"
+        ],
+        [
+         "c2",
+         "s2",
+         "cash"
+        ],
+        [
+         "c3",
+         null,
+         "card"
+        ],
+        [
+         "c4",
+         null,
+         "card"
+        ]
+       ],
+       "kept": 24,
+       "left_out": 0,
+       "belong_to": {}
+      },
+      {
+       "table": "Line",
+       "rows": 24,
+       "key": [
+        "id"
+       ],
+       "key_by": "stated",
+       "different_keys": 24,
+       "used": true,
+       "columns": [
+        {
+         "column": "id",
+         "different": 24,
+         "example": "l0"
+        },
+        {
+         "column": "Sale",
+         "different": 24,
+         "example": "c0"
+        },
+        {
+         "column": "Kind",
+         "different": 2,
+         "example": "a"
+        }
+       ],
+       "first": [
+        [
+         "l0",
+         "c0",
+         "a"
+        ],
+        [
+         "l1",
+         "c1",
+         "b"
+        ],
+        [
+         "l2",
+         "c2",
+         "a"
+        ],
+        [
+         "l3",
+         "c3",
+         "b"
+        ],
+        [
+         "l4",
+         "c4",
+         "a"
+        ]
+       ],
+       "kept": 24,
+       "left_out": 0,
+       "belong_to": {}
+      }
+     ],
+     "links": [
+      {
+       "table": "Sale",
+       "columns": [
+        "Shop"
+       ],
+       "references": "Shop",
+       "ref_columns": [
+        "id"
+       ],
+       "by": "stated",
+       "rows": 24,
+       "match": 21,
+       "used": false,
+       "reason": "you chose to keep the rows and not use this link",
+       "why": {
+        "code": "drop-link"
+       },
+       "parts": [
+        {
+         "column": "Shop",
+         "ref_column": "id",
+         "different": 7,
+         "found": 6
+        }
+       ]
+      },
+      {
+       "table": "Line",
+       "columns": [
+        "Sale"
+       ],
+       "references": "Sale",
+       "ref_columns": [
+        "id"
+       ],
+       "by": "stated",
+       "rows": 24,
+       "match": 24,
+       "used": true,
+       "reason": null,
+       "parts": [
+        {
+         "column": "Sale",
+         "ref_column": "id",
+         "different": 24,
+         "found": 24
+        }
+       ],
+       "most_rows": 1,
+       "ask_limit": 18,
+       "ask_limit_column": "Kind",
+       "above_limit": 0
+      }
+     ],
+     "who_is_left_out": [],
+     "columns": [
+      {
+       "table": "Shop",
+       "column": "id",
+       "treat": "leave-out",
+       "reason": "key",
+       "learn": false,
+       "rows": 6,
+       "empty": 0,
+       "different": 6
+      },
+      {
+       "table": "Shop",
+       "column": "Size",
+       "treat": "category",
+       "reason": "values",
+       "learn": true,
+       "rows": 6,
+       "empty": 0,
+       "different": 2,
+       "states": [
+        {
+         "state": "big",
+         "is": "value",
+         "rows": 3
+        },
+        {
+         "state": "small",
+         "is": "value",
+         "rows": 3
+        }
+       ],
+       "can_depend_on": []
+      },
+      {
+       "table": "Sale",
+       "column": "id",
+       "treat": "leave-out",
+       "reason": "key",
+       "learn": false,
+       "rows": 24,
+       "empty": 0,
+       "different": 24
+      },
+      {
+       "table": "Sale",
+       "column": "Shop",
+       "treat": "leave-out",
+       "reason": "link",
+       "learn": false,
+       "rows": 24,
+       "empty": 2,
+       "different": 7
+      },
+      {
+       "table": "Sale",
+       "column": "Paid",
+       "treat": "category",
+       "reason": "values",
+       "learn": true,
+       "rows": 24,
+       "empty": 2,
+       "different": 2,
+       "states": [
+        {
+         "state": "card",
+         "is": "value",
+         "rows": 4
+        },
+        {
+         "state": "cash",
+         "is": "value",
+         "rows": 18
+        },
+        {
+         "state": "missing",
+         "is": "missing",
+         "rows": 2
+        }
+       ],
+       "can_depend_on": [
+        "Line.Kind"
+       ]
+      },
+      {
+       "table": "Line",
+       "column": "id",
+       "treat": "leave-out",
+       "reason": "key",
+       "learn": false,
+       "rows": 24,
+       "empty": 0,
+       "different": 24
+      },
+      {
+       "table": "Line",
+       "column": "Sale",
+       "treat": "leave-out",
+       "reason": "link",
+       "learn": false,
+       "rows": 24,
+       "empty": 0,
+       "different": 24
+      },
+      {
+       "table": "Line",
+       "column": "Kind",
+       "treat": "category",
+       "reason": "values",
+       "learn": true,
+       "rows": 24,
+       "empty": 0,
+       "different": 2,
+       "states": [
+        {
+         "state": "a",
+         "is": "value",
+         "rows": 12
+        },
+        {
+         "state": "b",
+         "is": "value",
+         "rows": 12
+        }
+       ],
+       "can_depend_on": [
+        "Sale.Paid"
+       ]
+      }
+     ],
+     "dates": []
+    },
+    "left_out": "table,row,key,reason,why\n"
+   }
+  ]
+ },
+ "nokeys": {
+  "files": [
+   "Machine.csv",
+   "Reading.csv"
+  ],
+  "answers": [
+   {
+    "choices": [],
+    "check": {
+     "v": 1,
+     "source": "nokeys",
+     "keys_from": "none",
+     "inputs": {
+      "Machine.csv": "",
+      "Reading.csv": ""
+     },
+     "ready": false,
+     "to_settle": [
+      "Machine: no key is stated (id is proposed); choose its key columns or leave the table out",
+      "Reading: no key is stated; choose its key columns or leave the table out"
+     ],
+     "files_not_read": [],
+     "files_not_listed": [],
+     "problems": [
+      {
+       "problem": "no-key",
+       "table": "Machine",
+       "columns": [],
+       "reason": "no key is stated",
+       "unique_columns": [
+        "id"
+       ],
+       "rows": 6,
+       "of": 6,
+       "choices": [
+        "choose-key",
+        "leave-table-out"
+       ],
+       "choice": null,
+       "by": null,
+       "proposed": {
+        "key": [
+         "id"
+        ],
+        "links": []
+       }
+      },
+      {
+       "problem": "no-key",
+       "table": "Reading",
+       "columns": [],
+       "reason": "no key is stated",
+       "unique_columns": [],
+       "rows": 18,
+       "of": 18,
+       "choices": [
+        "choose-key",
+        "leave-table-out"
+       ],
+       "choice": null,
+       "by": null,
+       "links_later": true
+      }
+     ],
+     "choices_not_used": [],
+     "tables": [
+      {
+       "table": "Machine",
+       "rows": 6,
+       "key": [
+        "id"
+       ],
+       "key_by": "proposed",
+       "different_keys": 6,
+       "used": true,
+       "columns": [
+        {
+         "column": "id",
+         "different": 6,
+         "example": "m0"
+        },
+        {
+         "column": "Age",
+         "different": 2,
+         "example": "new"
+        }
+       ],
+       "first": [
+        [
+         "m0",
+         "new"
+        ],
+        [
+         "m1",
+         "old"
+        ],
+        [
+         "m2",
+         "new"
+        ],
+        [
+         "m3",
+         "old"
+        ],
+        [
+         "m4",
+         "new"
+        ]
+       ],
+       "kept": 6,
+       "left_out": 0,
+       "belong_to": {}
+      },
+      {
+       "table": "Reading",
+       "rows": 18,
+       "key": null,
+       "key_by": null,
+       "different_keys": 0,
+       "used": true,
+       "columns": [
+        {
+         "column": "Machine",
+         "different": 6,
+         "example": "m0"
+        },
+        {
+         "column": "Day",
+         "different": 3,
+         "example": "d0"
+        },
+        {
+         "column": "Heat",
+         "different": 2,
+         "example": "low"
+        }
+       ],
+       "first": [
+        [
+         "m0",
+         "d0",
+         "low"
+        ],
+        [
+         "m1",
+         "d0",
+         "high"
+        ],
+        [
+         "m2",
+         "d0",
+         "high"
+        ],
+        [
+         "m3",
+         "d0",
+         "high"
+        ],
+        [
+         "m4",
+         "d0",
+         "high"
+        ]
+       ],
+       "kept": 18,
+       "left_out": 0,
+       "belong_to": {}
+      }
+     ],
+     "links": [],
+     "who_is_left_out": [],
+     "columns": [],
+     "dates": []
+    },
+    "left_out": "table,row,key,reason,why\n"
+   },
+   {
+    "choices": [
+     {
+      "problem": "no-key",
+      "table": "Machine",
+      "columns": [],
+      "references": null,
+      "choice": "choose-key",
+      "key": [
+       "id"
+      ]
+     }
+    ],
+    "check": {
+     "v": 1,
+     "source": "nokeys",
+     "keys_from": "none",
+     "inputs": {
+      "Machine.csv": "",
+      "Reading.csv": ""
+     },
+     "ready": false,
+     "to_settle": [
+      "Reading: no key is stated; choose its key columns or leave the table out"
+     ],
+     "files_not_read": [],
+     "files_not_listed": [],
+     "problems": [
+      {
+       "problem": "no-key",
+       "table": "Machine",
+       "columns": [],
+       "reason": "no key is stated",
+       "unique_columns": [
+        "id"
+       ],
+       "rows": 6,
+       "of": 6,
+       "choices": [
+        "choose-key",
+        "leave-table-out"
+       ],
+       "choice": "choose-key",
+       "by": "user",
+       "key": [
+        "id"
+       ],
+       "repeats": 0
+      },
+      {
+       "problem": "no-key",
+       "table": "Reading",
+       "columns": [],
+       "reason": "no key is stated",
+       "unique_columns": [],
+       "rows": 18,
+       "of": 18,
+       "choices": [
+        "choose-key",
+        "leave-table-out"
+       ],
+       "choice": null,
+       "by": null,
+       "links_later": true
+      }
+     ],
+     "choices_not_used": [],
+     "tables": [
+      {
+       "table": "Machine",
+       "rows": 6,
+       "key": [
+        "id"
+       ],
+       "key_by": "user",
+       "different_keys": 6,
+       "used": true,
+       "columns": [
+        {
+         "column": "id",
+         "different": 6,
+         "example": "m0"
+        },
+        {
+         "column": "Age",
+         "different": 2,
+         "example": "new"
+        }
+       ],
+       "first": [
+        [
+         "m0",
+         "new"
+        ],
+        [
+         "m1",
+         "old"
+        ],
+        [
+         "m2",
+         "new"
+        ],
+        [
+         "m3",
+         "old"
+        ],
+        [
+         "m4",
+         "new"
+        ]
+       ],
+       "kept": 6,
+       "left_out": 0,
+       "belong_to": {}
+      },
+      {
+       "table": "Reading",
+       "rows": 18,
+       "key": null,
+       "key_by": null,
+       "different_keys": 0,
+       "used": true,
+       "columns": [
+        {
+         "column": "Machine",
+         "different": 6,
+         "example": "m0"
+        },
+        {
+         "column": "Day",
+         "different": 3,
+         "example": "d0"
+        },
+        {
+         "column": "Heat",
+         "different": 2,
+         "example": "low"
+        }
+       ],
+       "first": [
+        [
+         "m0",
+         "d0",
+         "low"
+        ],
+        [
+         "m1",
+         "d0",
+         "high"
+        ],
+        [
+         "m2",
+         "d0",
+         "high"
+        ],
+        [
+         "m3",
+         "d0",
+         "high"
+        ],
+        [
+         "m4",
+         "d0",
+         "high"
+        ]
+       ],
+       "kept": 18,
+       "left_out": 0,
+       "belong_to": {}
+      }
+     ],
+     "links": [],
+     "who_is_left_out": [],
+     "columns": [],
+     "dates": []
+    },
+    "left_out": "table,row,key,reason,why\n"
+   },
+   {
+    "choices": [
+     {
+      "problem": "no-key",
+      "table": "Machine",
+      "columns": [],
+      "references": null,
+      "choice": "choose-key",
+      "key": [
+       "id"
+      ]
+     },
+     {
+      "problem": "no-key",
+      "table": "Reading",
+      "columns": [],
+      "references": null,
+      "choice": "choose-key",
+      "key": [
+       "Machine"
+      ]
+     }
+    ],
+    "check": {
+     "v": 1,
+     "source": "nokeys",
+     "keys_from": "none",
+     "inputs": {
+      "Machine.csv": "",
+      "Reading.csv": ""
+     },
+     "ready": false,
+     "to_settle": [
+      "Reading: the key Machine is the same in 18 rows"
+     ],
+     "files_not_read": [],
+     "files_not_listed": [],
+     "problems": [
+      {
+       "problem": "no-key",
+       "table": "Machine",
+       "columns": [],
+       "reason": "no key is stated",
+       "unique_columns": [
+        "id"
+       ],
+       "rows": 6,
+       "of": 6,
+       "choices": [
+        "choose-key",
+        "leave-table-out"
+       ],
+       "choice": "choose-key",
+       "by": "user",
+       "key": [
+        "id"
+       ],
+       "repeats": 0
+      },
+      {
+       "problem": "no-key",
+       "table": "Reading",
+       "columns": [],
+       "reason": "no key is stated",
+       "unique_columns": [],
+       "rows": 18,
+       "of": 18,
+       "choices": [
+        "choose-key",
+        "leave-table-out"
+       ],
+       "choice": "choose-key",
+       "by": "user",
+       "key": [
+        "Machine"
+       ],
+       "repeats": 18,
+       "links_later": true
+      }
+     ],
+     "choices_not_used": [],
+     "tables": [
+      {
+       "table": "Machine",
+       "rows": 6,
+       "key": [
+        "id"
+       ],
+       "key_by": "user",
+       "different_keys": 6,
+       "used": true,
+       "columns": [
+        {
+         "column": "id",
+         "different": 6,
+         "example": "m0"
+        },
+        {
+         "column": "Age",
+         "different": 2,
+         "example": "new"
+        }
+       ],
+       "first": [
+        [
+         "m0",
+         "new"
+        ],
+        [
+         "m1",
+         "old"
+        ],
+        [
+         "m2",
+         "new"
+        ],
+        [
+         "m3",
+         "old"
+        ],
+        [
+         "m4",
+         "new"
+        ]
+       ],
+       "kept": 6,
+       "left_out": 0,
+       "belong_to": {}
+      },
+      {
+       "table": "Reading",
+       "rows": 18,
+       "key": null,
+       "key_by": null,
+       "different_keys": 0,
+       "used": true,
+       "columns": [
+        {
+         "column": "Machine",
+         "different": 6,
+         "example": "m0"
+        },
+        {
+         "column": "Day",
+         "different": 3,
+         "example": "d0"
+        },
+        {
+         "column": "Heat",
+         "different": 2,
+         "example": "low"
+        }
+       ],
+       "first": [
+        [
+         "m0",
+         "d0",
+         "low"
+        ],
+        [
+         "m1",
+         "d0",
+         "high"
+        ],
+        [
+         "m2",
+         "d0",
+         "high"
+        ],
+        [
+         "m3",
+         "d0",
+         "high"
+        ],
+        [
+         "m4",
+         "d0",
+         "high"
+        ]
+       ],
+       "tried": {
+        "key": [
+         "Machine"
+        ],
+        "different_keys": 6
+       },
+       "kept": 18,
+       "left_out": 0,
+       "belong_to": {}
+      }
+     ],
+     "links": [],
+     "who_is_left_out": [],
+     "columns": [],
+     "dates": []
+    },
+    "left_out": "table,row,key,reason,why\n"
+   },
+   {
+    "choices": [
+     {
+      "problem": "no-key",
+      "table": "Machine",
+      "columns": [],
+      "references": null,
+      "choice": "choose-key",
+      "key": [
+       "id"
+      ]
+     },
+     {
+      "problem": "no-key",
+      "table": "Reading",
+      "columns": [],
+      "references": null,
+      "choice": "choose-key",
+      "key": [
+       "Machine",
+       "Day"
+      ]
+     }
+    ],
+    "check": {
+     "v": 1,
+     "source": "nokeys",
+     "keys_from": "none",
+     "inputs": {
+      "Machine.csv": "",
+      "Reading.csv": ""
+     },
+     "ready": true,
+     "to_settle": [],
+     "files_not_read": [],
+     "files_not_listed": [],
+     "problems": [
+      {
+       "problem": "no-key",
+       "table": "Machine",
+       "columns": [],
+       "reason": "no key is stated",
+       "unique_columns": [
+        "id"
+       ],
+       "rows": 6,
+       "of": 6,
+       "choices": [
+        "choose-key",
+        "leave-table-out"
+       ],
+       "choice": "choose-key",
+       "by": "user",
+       "key": [
+        "id"
+       ],
+       "repeats": 0
+      },
+      {
+       "problem": "no-key",
+       "table": "Reading",
+       "columns": [],
+       "reason": "no key is stated",
+       "unique_columns": [],
+       "rows": 18,
+       "of": 18,
+       "choices": [
+        "choose-key",
+        "leave-table-out"
+       ],
+       "choice": "choose-key",
+       "by": "user",
+       "key": [
+        "Machine",
+        "Day"
+       ],
+       "repeats": 0
+      }
+     ],
+     "choices_not_used": [],
+     "tables": [
+      {
+       "table": "Machine",
+       "rows": 6,
+       "key": [
+        "id"
+       ],
+       "key_by": "user",
+       "different_keys": 6,
+       "used": true,
+       "columns": [
+        {
+         "column": "id",
+         "different": 6,
+         "example": "m0"
+        },
+        {
+         "column": "Age",
+         "different": 2,
+         "example": "new"
+        }
+       ],
+       "first": [
+        [
+         "m0",
+         "new"
+        ],
+        [
+         "m1",
+         "old"
+        ],
+        [
+         "m2",
+         "new"
+        ],
+        [
+         "m3",
+         "old"
+        ],
+        [
+         "m4",
+         "new"
+        ]
+       ],
+       "kept": 6,
+       "left_out": 0,
+       "belong_to": {}
+      },
+      {
+       "table": "Reading",
+       "rows": 18,
+       "key": [
+        "Machine",
+        "Day"
+       ],
+       "key_by": "user",
+       "different_keys": 18,
+       "used": true,
+       "columns": [
+        {
+         "column": "Machine",
+         "different": 6,
+         "example": "m0"
+        },
+        {
+         "column": "Day",
+         "different": 3,
+         "example": "d0"
+        },
+        {
+         "column": "Heat",
+         "different": 2,
+         "example": "low"
+        }
+       ],
+       "first": [
+        [
+         "m0",
+         "d0",
+         "low"
+        ],
+        [
+         "m1",
+         "d0",
+         "high"
+        ],
+        [
+         "m2",
+         "d0",
+         "high"
+        ],
+        [
+         "m3",
+         "d0",
+         "high"
+        ],
+        [
+         "m4",
+         "d0",
+         "high"
+        ]
+       ],
+       "kept": 18,
+       "left_out": 0,
+       "belong_to": {}
+      }
+     ],
+     "links": [
+      {
+       "table": "Reading",
+       "columns": [
+        "Machine"
+       ],
+       "references": "Machine",
+       "ref_columns": [
+        "id"
+       ],
+       "by": "proposed",
+       "rows": 18,
+       "match": null,
+       "used": false,
+       "reason": "it is only proposed; name it in the table's links to use it",
+       "why": {
+        "code": "only-proposed"
+       },
+       "if_not_a_link": []
+      }
+     ],
+     "who_is_left_out": [],
+     "columns": [
+      {
+       "table": "Machine",
+       "column": "id",
+       "treat": "leave-out",
+       "reason": "key",
+       "learn": false,
+       "rows": 6,
+       "empty": 0,
+       "different": 6
+      },
+      {
+       "table": "Machine",
+       "column": "Age",
+       "treat": "category",
+       "reason": "values",
+       "learn": true,
+       "rows": 6,
+       "empty": 0,
+       "different": 2,
+       "states": [
+        {
+         "state": "new",
+         "is": "value",
+         "rows": 3
+        },
+        {
+         "state": "old",
+         "is": "value",
+         "rows": 3
+        }
+       ],
+       "can_depend_on": []
+      },
+      {
+       "table": "Reading",
+       "column": "Machine",
+       "treat": "leave-out",
+       "reason": "link",
+       "learn": false,
+       "rows": 18,
+       "empty": 0,
+       "different": 6
+      },
+      {
+       "table": "Reading",
+       "column": "Day",
+       "treat": "leave-out",
+       "reason": "key",
+       "learn": false,
+       "rows": 18,
+       "empty": 0,
+       "different": 3
+      },
+      {
+       "table": "Reading",
+       "column": "Heat",
+       "treat": "category",
+       "reason": "values",
+       "learn": true,
+       "rows": 18,
+       "empty": 0,
+       "different": 2,
+       "states": [
+        {
+         "state": "high",
+         "is": "value",
+         "rows": 14
+        },
+        {
+         "state": "low",
+         "is": "value",
+         "rows": 4
+        }
+       ],
+       "can_depend_on": []
+      }
+     ],
+     "dates": []
+    },
+    "left_out": "table,row,key,reason,why\n"
+   },
+   {
+    "choices": [
+     {
+      "problem": "no-key",
+      "table": "Machine",
+      "columns": [],
+      "references": null,
+      "choice": "choose-key",
+      "key": [
+       "id"
+      ]
+     },
+     {
+      "problem": "no-key",
+      "table": "Reading",
+      "columns": [],
+      "references": null,
+      "choice": "choose-key",
+      "key": [
+       "Machine",
+       "Day"
+      ],
+      "links": [
+       {
+        "columns": [
+         "Machine"
+        ],
+        "references": "Machine"
+       }
+      ]
+     }
+    ],
+    "check": {
+     "v": 1,
+     "source": "nokeys",
+     "keys_from": "none",
+     "inputs": {
+      "Machine.csv": "",
+      "Reading.csv": ""
+     },
+     "ready": true,
+     "to_settle": [],
+     "files_not_read": [],
+     "files_not_listed": [],
+     "problems": [
+      {
+       "problem": "no-key",
+       "table": "Machine",
+       "columns": [],
+       "reason": "no key is stated",
+       "unique_columns": [
+        "id"
+       ],
+       "rows": 6,
+       "of": 6,
+       "choices": [
+        "choose-key",
+        "leave-table-out"
+       ],
+       "choice": "choose-key",
+       "by": "user",
+       "key": [
+        "id"
+       ],
+       "repeats": 0
+      },
+      {
+       "problem": "no-key",
+       "table": "Reading",
+       "columns": [],
+       "reason": "no key is stated",
+       "unique_columns": [],
+       "rows": 18,
+       "of": 18,
+       "choices": [
+        "choose-key",
+        "leave-table-out"
+       ],
+       "choice": "choose-key",
+       "by": "user",
+       "key": [
+        "Machine",
+        "Day"
+       ],
+       "links": [
+        {
+         "columns": [
+          "Machine"
+         ],
+         "references": "Machine"
+        }
+       ],
+       "repeats": 0
+      }
+     ],
+     "choices_not_used": [],
+     "tables": [
+      {
+       "table": "Machine",
+       "rows": 6,
+       "key": [
+        "id"
+       ],
+       "key_by": "user",
+       "different_keys": 6,
+       "used": true,
+       "columns": [
+        {
+         "column": "id",
+         "different": 6,
+         "example": "m0"
+        },
+        {
+         "column": "Age",
+         "different": 2,
+         "example": "new"
+        }
+       ],
+       "first": [
+        [
+         "m0",
+         "new"
+        ],
+        [
+         "m1",
+         "old"
+        ],
+        [
+         "m2",
+         "new"
+        ],
+        [
+         "m3",
+         "old"
+        ],
+        [
+         "m4",
+         "new"
+        ]
+       ],
+       "kept": 6,
+       "left_out": 0,
+       "belong_to": {}
+      },
+      {
+       "table": "Reading",
+       "rows": 18,
+       "key": [
+        "Machine",
+        "Day"
+       ],
+       "key_by": "user",
+       "different_keys": 18,
+       "used": true,
+       "columns": [
+        {
+         "column": "Machine",
+         "different": 6,
+         "example": "m0"
+        },
+        {
+         "column": "Day",
+         "different": 3,
+         "example": "d0"
+        },
+        {
+         "column": "Heat",
+         "different": 2,
+         "example": "low"
+        }
+       ],
+       "first": [
+        [
+         "m0",
+         "d0",
+         "low"
+        ],
+        [
+         "m1",
+         "d0",
+         "high"
+        ],
+        [
+         "m2",
+         "d0",
+         "high"
+        ],
+        [
+         "m3",
+         "d0",
+         "high"
+        ],
+        [
+         "m4",
+         "d0",
+         "high"
+        ]
+       ],
+       "kept": 18,
+       "left_out": 0,
+       "belong_to": {}
+      }
+     ],
+     "links": [
+      {
+       "table": "Reading",
+       "columns": [
+        "Machine"
+       ],
+       "references": "Machine",
+       "ref_columns": [
+        "id"
+       ],
+       "by": "user",
+       "rows": 18,
+       "match": 18,
+       "used": true,
+       "reason": null,
+       "parts": [
+        {
+         "column": "Machine",
+         "ref_column": "id",
+         "different": 6,
+         "found": 6
+        }
+       ],
+       "most_rows": 3,
+       "ask_limit": 18,
+       "ask_limit_column": "Heat",
+       "above_limit": 0
+      }
+     ],
+     "who_is_left_out": [],
+     "columns": [
+      {
+       "table": "Machine",
+       "column": "id",
+       "treat": "leave-out",
+       "reason": "key",
+       "learn": false,
+       "rows": 6,
+       "empty": 0,
+       "different": 6
+      },
+      {
+       "table": "Machine",
+       "column": "Age",
+       "treat": "category",
+       "reason": "values",
+       "learn": true,
+       "rows": 6,
+       "empty": 0,
+       "different": 2,
+       "states": [
+        {
+         "state": "new",
+         "is": "value",
+         "rows": 3
+        },
+        {
+         "state": "old",
+         "is": "value",
+         "rows": 3
+        }
+       ],
+       "can_depend_on": [
+        "Reading.Heat"
+       ]
+      },
+      {
+       "table": "Reading",
+       "column": "Machine",
+       "treat": "leave-out",
+       "reason": "link",
+       "learn": false,
+       "rows": 18,
+       "empty": 0,
+       "different": 6
+      },
+      {
+       "table": "Reading",
+       "column": "Day",
+       "treat": "leave-out",
+       "reason": "key",
+       "learn": false,
+       "rows": 18,
+       "empty": 0,
+       "different": 3
+      },
+      {
+       "table": "Reading",
+       "column": "Heat",
+       "treat": "category",
+       "reason": "values",
+       "learn": true,
+       "rows": 18,
+       "empty": 0,
+       "different": 2,
+       "states": [
+        {
+         "state": "high",
+         "is": "value",
+         "rows": 14
+        },
+        {
+         "state": "low",
+         "is": "value",
+         "rows": 4
+        }
+       ],
+       "can_depend_on": [
+        "Machine.Age"
+       ]
+      }
+     ],
+     "dates": []
+    },
+    "left_out": "table,row,key,reason,why\n"
+   },
+   {
+    "choices": [
+     {
+      "problem": "no-key",
+      "table": "Machine",
+      "columns": [],
+      "references": null,
+      "choice": "choose-key",
+      "key": [
+       "id"
+      ]
+     },
+     {
+      "problem": "no-key",
+      "table": "Reading",
+      "columns": [],
+      "references": null,
+      "choice": "choose-key",
+      "key": [
+       "Machine",
+       "Day"
+      ],
+      "links": []
+     }
+    ],
+    "check": {
+     "v": 1,
+     "source": "nokeys",
+     "keys_from": "none",
+     "inputs": {
+      "Machine.csv": "",
+      "Reading.csv": ""
+     },
+     "ready": true,
+     "to_settle": [],
+     "files_not_read": [],
+     "files_not_listed": [],
+     "problems": [
+      {
+       "problem": "no-key",
+       "table": "Machine",
+       "columns": [],
+       "reason": "no key is stated",
+       "unique_columns": [
+        "id"
+       ],
+       "rows": 6,
+       "of": 6,
+       "choices": [
+        "choose-key",
+        "leave-table-out"
+       ],
+       "choice": "choose-key",
+       "by": "user",
+       "key": [
+        "id"
+       ],
+       "repeats": 0
+      },
+      {
+       "problem": "no-key",
+       "table": "Reading",
+       "columns": [],
+       "reason": "no key is stated",
+       "unique_columns": [],
+       "rows": 18,
+       "of": 18,
+       "choices": [
+        "choose-key",
+        "leave-table-out"
+       ],
+       "choice": "choose-key",
+       "by": "user",
+       "key": [
+        "Machine",
+        "Day"
+       ],
+       "links": [],
+       "repeats": 0
+      }
+     ],
+     "choices_not_used": [],
+     "tables": [
+      {
+       "table": "Machine",
+       "rows": 6,
+       "key": [
+        "id"
+       ],
+       "key_by": "user",
+       "different_keys": 6,
+       "used": true,
+       "columns": [
+        {
+         "column": "id",
+         "different": 6,
+         "example": "m0"
+        },
+        {
+         "column": "Age",
+         "different": 2,
+         "example": "new"
+        }
+       ],
+       "first": [
+        [
+         "m0",
+         "new"
+        ],
+        [
+         "m1",
+         "old"
+        ],
+        [
+         "m2",
+         "new"
+        ],
+        [
+         "m3",
+         "old"
+        ],
+        [
+         "m4",
+         "new"
+        ]
+       ],
+       "kept": 6,
+       "left_out": 0,
+       "belong_to": {}
+      },
+      {
+       "table": "Reading",
+       "rows": 18,
+       "key": [
+        "Machine",
+        "Day"
+       ],
+       "key_by": "user",
+       "different_keys": 18,
+       "used": true,
+       "columns": [
+        {
+         "column": "Machine",
+         "different": 6,
+         "example": "m0"
+        },
+        {
+         "column": "Day",
+         "different": 3,
+         "example": "d0"
+        },
+        {
+         "column": "Heat",
+         "different": 2,
+         "example": "low"
+        }
+       ],
+       "first": [
+        [
+         "m0",
+         "d0",
+         "low"
+        ],
+        [
+         "m1",
+         "d0",
+         "high"
+        ],
+        [
+         "m2",
+         "d0",
+         "high"
+        ],
+        [
+         "m3",
+         "d0",
+         "high"
+        ],
+        [
+         "m4",
+         "d0",
+         "high"
+        ]
+       ],
+       "kept": 18,
+       "left_out": 0,
+       "belong_to": {}
+      }
+     ],
+     "links": [],
+     "who_is_left_out": [],
+     "columns": [
+      {
+       "table": "Machine",
+       "column": "id",
+       "treat": "leave-out",
+       "reason": "key",
+       "learn": false,
+       "rows": 6,
+       "empty": 0,
+       "different": 6
+      },
+      {
+       "table": "Machine",
+       "column": "Age",
+       "treat": "category",
+       "reason": "values",
+       "learn": true,
+       "rows": 6,
+       "empty": 0,
+       "different": 2,
+       "states": [
+        {
+         "state": "new",
+         "is": "value",
+         "rows": 3
+        },
+        {
+         "state": "old",
+         "is": "value",
+         "rows": 3
+        }
+       ],
+       "can_depend_on": []
+      },
+      {
+       "table": "Reading",
+       "column": "Machine",
+       "treat": "leave-out",
+       "reason": "key",
+       "learn": false,
+       "rows": 18,
+       "empty": 0,
+       "different": 6
+      },
+      {
+       "table": "Reading",
+       "column": "Day",
+       "treat": "leave-out",
+       "reason": "key",
+       "learn": false,
+       "rows": 18,
+       "empty": 0,
+       "different": 3
+      },
+      {
+       "table": "Reading",
+       "column": "Heat",
+       "treat": "category",
+       "reason": "values",
+       "learn": true,
+       "rows": 18,
+       "empty": 0,
+       "different": 2,
+       "states": [
+        {
+         "state": "high",
+         "is": "value",
+         "rows": 14
+        },
+        {
+         "state": "low",
+         "is": "value",
+         "rows": 4
+        }
+       ],
+       "can_depend_on": []
+      }
+     ],
+     "dates": []
+    },
+    "left_out": "table,row,key,reason,why\n"
+   },
+   {
+    "choices": [
+     {
+      "problem": "no-key",
+      "table": "Machine",
+      "columns": [],
+      "references": null,
+      "choice": "choose-key",
+      "key": [
+       "id"
+      ]
+     },
+     {
+      "problem": "no-key",
+      "table": "Reading",
+      "columns": [],
+      "references": null,
+      "choice": "choose-key",
+      "key": [
+       "Machine",
+       "Day"
+      ],
+      "links": [
+       {
+        "columns": [
+         "Day"
+        ],
+        "references": "Machine"
+       }
+      ]
+     }
+    ],
+    "check": {
+     "v": 1,
+     "source": "nokeys",
+     "keys_from": "none",
+     "inputs": {
+      "Machine.csv": "",
+      "Reading.csv": ""
+     },
+     "ready": false,
+     "to_settle": [
+      "Reading: every row would be left out"
+     ],
+     "files_not_read": [],
+     "files_not_listed": [],
+     "problems": [
+      {
+       "problem": "no-key",
+       "table": "Machine",
+       "columns": [],
+       "reason": "no key is stated",
+       "unique_columns": [
+        "id"
+       ],
+       "rows": 6,
+       "of": 6,
+       "choices": [
+        "choose-key",
+        "leave-table-out"
+       ],
+       "choice": "choose-key",
+       "by": "user",
+       "key": [
+        "id"
+       ],
+       "repeats": 0
+      },
+      {
+       "problem": "no-key",
+       "table": "Reading",
+       "columns": [],
+       "reason": "no key is stated",
+       "unique_columns": [],
+       "rows": 18,
+       "of": 18,
+       "choices": [
+        "choose-key",
+        "leave-table-out"
+       ],
+       "choice": "choose-key",
+       "by": "user",
+       "key": [
+        "Machine",
+        "Day"
+       ],
+       "links": [
+        {
+         "columns": [
+          "Day"
+         ],
+         "references": "Machine"
+        }
+       ],
+       "repeats": 0
+      },
+      {
+       "problem": "unmatched-key",
+       "table": "Reading",
+       "columns": [
+        "Day"
+       ],
+       "references": "Machine",
+       "different": 3,
+       "examples": [
+        {
+         "value": "d0",
+         "rows": 6
+        },
+        {
+         "value": "d1",
+         "rows": 6
+        },
+        {
+         "value": "d2",
+         "rows": 6
+        }
+       ],
+       "rows": 18,
+       "of": 18,
+       "choices": [
+        "leave-rows-out",
+        "drop-link"
+       ],
+       "choice": "leave-rows-out",
+       "by": "default"
+      }
+     ],
+     "choices_not_used": [],
+     "tables": [
+      {
+       "table": "Machine",
+       "rows": 6,
+       "key": [
+        "id"
+       ],
+       "key_by": "user",
+       "different_keys": 6,
+       "used": true,
+       "columns": [
+        {
+         "column": "id",
+         "different": 6,
+         "example": "m0"
+        },
+        {
+         "column": "Age",
+         "different": 2,
+         "example": "new"
+        }
+       ],
+       "first": [
+        [
+         "m0",
+         "new"
+        ],
+        [
+         "m1",
+         "old"
+        ],
+        [
+         "m2",
+         "new"
+        ],
+        [
+         "m3",
+         "old"
+        ],
+        [
+         "m4",
+         "new"
+        ]
+       ],
+       "kept": 6,
+       "left_out": 0,
+       "belong_to": {}
+      },
+      {
+       "table": "Reading",
+       "rows": 18,
+       "key": [
+        "Machine",
+        "Day"
+       ],
+       "key_by": "user",
+       "different_keys": 18,
+       "used": true,
+       "columns": [
+        {
+         "column": "Machine",
+         "different": 6,
+         "example": "m0"
+        },
+        {
+         "column": "Day",
+         "different": 3,
+         "example": "d0"
+        },
+        {
+         "column": "Heat",
+         "different": 2,
+         "example": "low"
+        }
+       ],
+       "first": [
+        [
+         "m0",
+         "d0",
+         "low"
+        ],
+        [
+         "m1",
+         "d0",
+         "high"
+        ],
+        [
+         "m2",
+         "d0",
+         "high"
+        ],
+        [
+         "m3",
+         "d0",
+         "high"
+        ],
+        [
+         "m4",
+         "d0",
+         "high"
+        ]
+       ],
+       "kept": 0,
+       "left_out": 18,
+       "belong_to": {}
+      }
+     ],
+     "links": [
+      {
+       "table": "Reading",
+       "columns": [
+        "Day"
+       ],
+       "references": "Machine",
+       "ref_columns": [
+        "id"
+       ],
+       "by": "user",
+       "rows": 18,
+       "match": 0,
+       "used": true,
+       "reason": null,
+       "parts": [
+        {
+         "column": "Day",
+         "ref_column": "id",
+         "different": 3,
+         "found": 0
+        }
+       ],
+       "most_rows": 0
+      }
+     ],
+     "who_is_left_out": [],
+     "columns": [],
+     "dates": []
+    },
+    "left_out": "table,row,key,reason,why\nReading,1,m0 + d0,\"Day names d0, which isn't in Machine\",\"{\"\"code\"\": \"\"not-there\"\", \"\"columns\"\": [\"\"Day\"\"], \"\"value\"\": \"\"d0\"\", \"\"table\"\": \"\"Machine\"\"}\"\nReading,2,m1 + d0,\"Day names d0, which isn't in Machine\",\"{\"\"code\"\": \"\"not-there\"\", \"\"columns\"\": [\"\"Day\"\"], \"\"value\"\": \"\"d0\"\", \"\"table\"\": \"\"Machine\"\"}\"\nReading,3,m2 + d0,\"Day names d0, which isn't in Machine\",\"{\"\"code\"\": \"\"not-there\"\", \"\"columns\"\": [\"\"Day\"\"], \"\"value\"\": \"\"d0\"\", \"\"table\"\": \"\"Machine\"\"}\"\nReading,4,m3 + d0,\"Day names d0, which isn't in Machine\",\"{\"\"code\"\": \"\"not-there\"\", \"\"columns\"\": [\"\"Day\"\"], \"\"value\"\": \"\"d0\"\", \"\"table\"\": \"\"Machine\"\"}\"\nReading,5,m4 + d0,\"Day names d0, which isn't in Machine\",\"{\"\"code\"\": \"\"not-there\"\", \"\"columns\"\": [\"\"Day\"\"], \"\"value\"\": \"\"d0\"\", \"\"table\"\": \"\"Machine\"\"}\"\nReading,6,m5 + d0,\"Day names d0, which isn't in Machine\",\"{\"\"code\"\": \"\"not-there\"\", \"\"columns\"\": [\"\"Day\"\"], \"\"value\"\": \"\"d0\"\", \"\"table\"\": \"\"Machine\"\"}\"\nReading,7,m0 + d1,\"Day names d1, which isn't in Machine\",\"{\"\"code\"\": \"\"not-there\"\", \"\"columns\"\": [\"\"Day\"\"], \"\"value\"\": \"\"d1\"\", \"\"table\"\": \"\"Machine\"\"}\"\nReading,8,m1 + d1,\"Day names d1, which isn't in Machine\",\"{\"\"code\"\": \"\"not-there\"\", \"\"columns\"\": [\"\"Day\"\"], \"\"value\"\": \"\"d1\"\", \"\"table\"\": \"\"Machine\"\"}\"\nReading,9,m2 + d1,\"Day names d1, which isn't in Machine\",\"{\"\"code\"\": \"\"not-there\"\", \"\"columns\"\": [\"\"Day\"\"], \"\"value\"\": \"\"d1\"\", \"\"table\"\": \"\"Machine\"\"}\"\nReading,10,m3 + d1,\"Day names d1, which isn't in Machine\",\"{\"\"code\"\": \"\"not-there\"\", \"\"columns\"\": [\"\"Day\"\"], \"\"value\"\": \"\"d1\"\", \"\"table\"\": \"\"Machine\"\"}\"\nReading,11,m4 + d1,\"Day names d1, which isn't in Machine\",\"{\"\"code\"\": \"\"not-there\"\", \"\"columns\"\": [\"\"Day\"\"], \"\"value\"\": \"\"d1\"\", \"\"table\"\": \"\"Machine\"\"}\"\nReading,12,m5 + d1,\"Day names d1, which isn't in Machine\",\"{\"\"code\"\": \"\"not-there\"\", \"\"columns\"\": [\"\"Day\"\"], \"\"value\"\": \"\"d1\"\", \"\"table\"\": \"\"Machine\"\"}\"\nReading,13,m0 + d2,\"Day names d2, which isn't in Machine\",\"{\"\"code\"\": \"\"not-there\"\", \"\"columns\"\": [\"\"Day\"\"], \"\"value\"\": \"\"d2\"\", \"\"table\"\": \"\"Machine\"\"}\"\nReading,14,m1 + d2,\"Day names d2, which isn't in Machine\",\"{\"\"code\"\": \"\"not-there\"\", \"\"columns\"\": [\"\"Day\"\"], \"\"value\"\": \"\"d2\"\", \"\"table\"\": \"\"Machine\"\"}\"\nReading,15,m2 + d2,\"Day names d2, which isn't in Machine\",\"{\"\"code\"\": \"\"not-there\"\", \"\"columns\"\": [\"\"Day\"\"], \"\"value\"\": \"\"d2\"\", \"\"table\"\": \"\"Machine\"\"}\"\nReading,16,m3 + d2,\"Day names d2, which isn't in Machine\",\"{\"\"code\"\": \"\"not-there\"\", \"\"columns\"\": [\"\"Day\"\"], \"\"value\"\": \"\"d2\"\", \"\"table\"\": \"\"Machine\"\"}\"\nReading,17,m4 + d2,\"Day names d2, which isn't in Machine\",\"{\"\"code\"\": \"\"not-there\"\", \"\"columns\"\": [\"\"Day\"\"], \"\"value\"\": \"\"d2\"\", \"\"table\"\": \"\"Machine\"\"}\"\nReading,18,m5 + d2,\"Day names d2, which isn't in Machine\",\"{\"\"code\"\": \"\"not-there\"\", \"\"columns\"\": [\"\"Day\"\"], \"\"value\"\": \"\"d2\"\", \"\"table\"\": \"\"Machine\"\"}\"\n"
+   },
+   {
+    "choices": [
+     {
+      "problem": "no-key",
+      "table": "Machine",
+      "columns": [],
+      "references": null,
+      "choice": "choose-key",
+      "key": [
+       "id"
+      ]
+     },
+     {
+      "problem": "no-key",
+      "table": "Reading",
+      "columns": [],
+      "references": null,
+      "choice": "leave-table-out"
+     }
+    ],
+    "check": {
+     "v": 1,
+     "source": "nokeys",
+     "keys_from": "none",
+     "inputs": {
+      "Machine.csv": "",
+      "Reading.csv": ""
+     },
+     "ready": true,
+     "to_settle": [],
+     "files_not_read": [],
+     "files_not_listed": [],
+     "problems": [
+      {
+       "problem": "no-key",
+       "table": "Machine",
+       "columns": [],
+       "reason": "no key is stated",
+       "unique_columns": [
+        "id"
+       ],
+       "rows": 6,
+       "of": 6,
+       "choices": [
+        "choose-key",
+        "leave-table-out"
+       ],
+       "choice": "choose-key",
+       "by": "user",
+       "key": [
+        "id"
+       ],
+       "repeats": 0
+      },
+      {
+       "problem": "no-key",
+       "table": "Reading",
+       "columns": [],
+       "reason": "no key is stated",
+       "unique_columns": [],
+       "rows": 18,
+       "of": 18,
+       "choices": [
+        "choose-key",
+        "leave-table-out"
+       ],
+       "choice": "leave-table-out",
+       "by": "user"
+      }
+     ],
+     "choices_not_used": [],
+     "tables": [
+      {
+       "table": "Machine",
+       "rows": 6,
+       "key": [
+        "id"
+       ],
+       "key_by": "user",
+       "different_keys": 6,
+       "used": true,
+       "columns": [
+        {
+         "column": "id",
+         "different": 6,
+         "example": "m0"
+        },
+        {
+         "column": "Age",
+         "different": 2,
+         "example": "new"
+        }
+       ],
+       "first": [
+        [
+         "m0",
+         "new"
+        ],
+        [
+         "m1",
+         "old"
+        ],
+        [
+         "m2",
+         "new"
+        ],
+        [
+         "m3",
+         "old"
+        ],
+        [
+         "m4",
+         "new"
+        ]
+       ],
+       "kept": 6,
+       "left_out": 0,
+       "belong_to": {}
+      },
+      {
+       "table": "Reading",
+       "rows": 18,
+       "key": null,
+       "key_by": null,
+       "different_keys": 0,
+       "used": false,
+       "columns": [
+        {
+         "column": "Machine",
+         "different": 6,
+         "example": "m0"
+        },
+        {
+         "column": "Day",
+         "different": 3,
+         "example": "d0"
+        },
+        {
+         "column": "Heat",
+         "different": 2,
+         "example": "low"
+        }
+       ],
+       "first": [
+        [
+         "m0",
+         "d0",
+         "low"
+        ],
+        [
+         "m1",
+         "d0",
+         "high"
+        ],
+        [
+         "m2",
+         "d0",
+         "high"
+        ],
+        [
+         "m3",
+         "d0",
+         "high"
+        ],
+        [
+         "m4",
+         "d0",
+         "high"
+        ]
+       ],
+       "kept": 0,
+       "left_out": 18,
+       "belong_to": {}
+      }
+     ],
+     "links": [],
+     "who_is_left_out": [],
+     "columns": [
+      {
+       "table": "Machine",
+       "column": "id",
+       "treat": "leave-out",
+       "reason": "key",
+       "learn": false,
+       "rows": 6,
+       "empty": 0,
+       "different": 6
+      },
+      {
+       "table": "Machine",
+       "column": "Age",
+       "treat": "category",
+       "reason": "values",
+       "learn": true,
+       "rows": 6,
+       "empty": 0,
+       "different": 2,
+       "states": [
+        {
+         "state": "new",
+         "is": "value",
+         "rows": 3
+        },
+        {
+         "state": "old",
+         "is": "value",
+         "rows": 3
+        }
+       ],
+       "can_depend_on": []
+      }
+     ],
+     "dates": []
+    },
+    "left_out": "table,row,key,reason,why\n"
+   }
+  ]
+ },
+ "unlinked": {
+  "files": [
+   "Machine.csv",
+   "Owner.csv",
+   "Repair.csv",
+   "database.json"
+  ],
+  "answers": [
+   {
+    "choices": [],
+    "check": {
+     "v": 1,
+     "source": "unlinked",
+     "keys_from": "database.json",
+     "inputs": {
+      "Machine.csv": "",
+      "Owner.csv": "",
+      "Repair.csv": "",
+      "database.json": ""
+     },
+     "ready": true,
+     "to_settle": [],
+     "files_not_read": [],
+     "files_not_listed": [],
+     "problems": [],
+     "choices_not_used": [],
+     "tables": [
+      {
+       "table": "Machine",
+       "rows": 6,
+       "key": [
+        "id"
+       ],
+       "key_by": "stated",
+       "different_keys": 6,
+       "used": true,
+       "columns": [
+        {
+         "column": "id",
+         "different": 6,
+         "example": "m0"
+        },
+        {
+         "column": "Age",
+         "different": 2,
+         "example": "new"
+        }
+       ],
+       "first": [
+        [
+         "m0",
+         "new"
+        ],
+        [
+         "m1",
+         "old"
+        ],
+        [
+         "m2",
+         "new"
+        ],
+        [
+         "m3",
+         "old"
+        ],
+        [
+         "m4",
+         "new"
+        ]
+       ],
+       "kept": 6,
+       "left_out": 0,
+       "belong_to": {}
+      },
+      {
+       "table": "Owner",
+       "rows": 8,
+       "key": [
+        "id"
+       ],
+       "key_by": "stated",
+       "different_keys": 8,
+       "used": true,
+       "columns": [
+        {
+         "column": "id",
+         "different": 8,
+         "example": "o0"
+        },
+        {
+         "column": "City",
+         "different": 2,
+         "example": "x"
+        }
+       ],
+       "first": [
+        [
+         "o0",
+         "x"
+        ],
+        [
+         "o1",
+         "y"
+        ],
+        [
+         "o2",
+         "x"
+        ],
+        [
+         "o3",
+         "y"
+        ],
+        [
+         "o4",
+         "x"
+        ]
+       ],
+       "kept": 8,
+       "left_out": 0,
+       "belong_to": {}
+      },
+      {
+       "table": "Repair",
+       "rows": 16,
+       "key": [
+        "id"
+       ],
+       "key_by": "stated",
+       "different_keys": 16,
+       "used": true,
+       "columns": [
+        {
+         "column": "id",
+         "different": 16,
+         "example": "r0"
+        },
+        {
+         "column": "Machine",
+         "different": 6,
+         "example": "m0"
+        },
+        {
+         "column": "Owner",
+         "different": 8,
+         "example": "o0"
+        },
+        {
+         "column": "Cost",
+         "different": 2,
+         "example": "a"
+        }
+       ],
+       "first": [
+        [
+         "r0",
+         "m0",
+         "o0",
+         "a"
+        ],
+        [
+         "r1",
+         "m1",
+         "o1",
+         "b"
+        ],
+        [
+         "r2",
+         "m2",
+         "o2",
+         "a"
+        ],
+        [
+         "r3",
+         "m3",
+         "o3",
+         "b"
+        ],
+        [
+         "r4",
+         "m4",
+         "o4",
+         "a"
+        ]
+       ],
+       "kept": 16,
+       "left_out": 0,
+       "belong_to": {}
+      }
+     ],
+     "links": [
+      {
+       "table": "Repair",
+       "columns": [
+        "Machine"
+       ],
+       "references": "Machine",
+       "ref_columns": [
+        "id"
+       ],
+       "by": "proposed",
+       "rows": 16,
+       "match": null,
+       "used": false,
+       "reason": "it is only proposed; name it in the table's links to use it",
+       "why": {
+        "code": "only-proposed"
+       },
+       "if_not_a_link": [
+        {
+         "column": "Machine",
+         "treat": "category",
+         "reason": "values",
+         "learn": true,
+         "different": 6
+        }
+       ]
+      },
+      {
+       "table": "Repair",
+       "columns": [
+        "Owner"
+       ],
+       "references": "Owner",
+       "ref_columns": [
+        "id"
+       ],
+       "by": "proposed",
+       "rows": 16,
+       "match": null,
+       "used": false,
+       "reason": "it is only proposed; name it in the table's links to use it",
+       "why": {
+        "code": "only-proposed"
+       },
+       "if_not_a_link": [
+        {
+         "column": "Owner",
+         "treat": "category",
+         "reason": "values",
+         "learn": true,
+         "different": 8,
+         "other": 3
+        }
+       ]
+      }
+     ],
+     "who_is_left_out": [],
+     "columns": [
+      {
+       "table": "Machine",
+       "column": "id",
+       "treat": "leave-out",
+       "reason": "key",
+       "learn": false,
+       "rows": 6,
+       "empty": 0,
+       "different": 6
+      },
+      {
+       "table": "Machine",
+       "column": "Age",
+       "treat": "category",
+       "reason": "values",
+       "learn": true,
+       "rows": 6,
+       "empty": 0,
+       "different": 2,
+       "states": [
+        {
+         "state": "new",
+         "is": "value",
+         "rows": 3
+        },
+        {
+         "state": "old",
+         "is": "value",
+         "rows": 3
+        }
+       ],
+       "can_depend_on": []
+      },
+      {
+       "table": "Owner",
+       "column": "id",
+       "treat": "leave-out",
+       "reason": "key",
+       "learn": false,
+       "rows": 8,
+       "empty": 0,
+       "different": 8
+      },
+      {
+       "table": "Owner",
+       "column": "City",
+       "treat": "category",
+       "reason": "values",
+       "learn": true,
+       "rows": 8,
+       "empty": 0,
+       "different": 2,
+       "states": [
+        {
+         "state": "x",
+         "is": "value",
+         "rows": 4
+        },
+        {
+         "state": "y",
+         "is": "value",
+         "rows": 4
+        }
+       ],
+       "can_depend_on": []
+      },
+      {
+       "table": "Repair",
+       "column": "id",
+       "treat": "leave-out",
+       "reason": "key",
+       "learn": false,
+       "rows": 16,
+       "empty": 0,
+       "different": 16
+      },
+      {
+       "table": "Repair",
+       "column": "Machine",
+       "treat": "leave-out",
+       "reason": "link",
+       "learn": false,
+       "rows": 16,
+       "empty": 0,
+       "different": 6
+      },
+      {
+       "table": "Repair",
+       "column": "Owner",
+       "treat": "leave-out",
+       "reason": "link",
+       "learn": false,
+       "rows": 16,
+       "empty": 0,
+       "different": 8
+      },
+      {
+       "table": "Repair",
+       "column": "Cost",
+       "treat": "category",
+       "reason": "values",
+       "learn": true,
+       "rows": 16,
+       "empty": 0,
+       "different": 2,
+       "states": [
+        {
+         "state": "a",
+         "is": "value",
+         "rows": 8
+        },
+        {
+         "state": "b",
+         "is": "value",
+         "rows": 8
+        }
+       ],
+       "can_depend_on": []
+      }
+     ],
+     "dates": []
+    },
+    "left_out": "table,row,key,reason,why\n"
+   },
+   {
+    "choices": [
+     {
+      "problem": "no-key",
+      "table": "Repair",
+      "columns": [],
+      "references": null,
+      "choice": "choose-key",
+      "key": [
+       "id"
+      ],
+      "links": [
+       {
+        "columns": [
+         "Machine"
+        ],
+        "references": "Machine"
+       },
+       {
+        "columns": [
+         "Owner"
+        ],
+        "references": "Owner"
+       }
+      ]
+     }
+    ],
+    "check": {
+     "v": 1,
+     "source": "unlinked",
+     "keys_from": "database.json",
+     "inputs": {
+      "Machine.csv": "",
+      "Owner.csv": "",
+      "Repair.csv": "",
+      "database.json": ""
+     },
+     "ready": true,
+     "to_settle": [],
+     "files_not_read": [],
+     "files_not_listed": [],
+     "problems": [],
+     "choices_not_used": [],
+     "tables": [
+      {
+       "table": "Machine",
+       "rows": 6,
+       "key": [
+        "id"
+       ],
+       "key_by": "stated",
+       "different_keys": 6,
+       "used": true,
+       "columns": [
+        {
+         "column": "id",
+         "different": 6,
+         "example": "m0"
+        },
+        {
+         "column": "Age",
+         "different": 2,
+         "example": "new"
+        }
+       ],
+       "first": [
+        [
+         "m0",
+         "new"
+        ],
+        [
+         "m1",
+         "old"
+        ],
+        [
+         "m2",
+         "new"
+        ],
+        [
+         "m3",
+         "old"
+        ],
+        [
+         "m4",
+         "new"
+        ]
+       ],
+       "kept": 6,
+       "left_out": 0,
+       "belong_to": {}
+      },
+      {
+       "table": "Owner",
+       "rows": 8,
+       "key": [
+        "id"
+       ],
+       "key_by": "stated",
+       "different_keys": 8,
+       "used": true,
+       "columns": [
+        {
+         "column": "id",
+         "different": 8,
+         "example": "o0"
+        },
+        {
+         "column": "City",
+         "different": 2,
+         "example": "x"
+        }
+       ],
+       "first": [
+        [
+         "o0",
+         "x"
+        ],
+        [
+         "o1",
+         "y"
+        ],
+        [
+         "o2",
+         "x"
+        ],
+        [
+         "o3",
+         "y"
+        ],
+        [
+         "o4",
+         "x"
+        ]
+       ],
+       "kept": 8,
+       "left_out": 0,
+       "belong_to": {}
+      },
+      {
+       "table": "Repair",
+       "rows": 16,
+       "key": [
+        "id"
+       ],
+       "key_by": "user",
+       "different_keys": 16,
+       "used": true,
+       "columns": [
+        {
+         "column": "id",
+         "different": 16,
+         "example": "r0"
+        },
+        {
+         "column": "Machine",
+         "different": 6,
+         "example": "m0"
+        },
+        {
+         "column": "Owner",
+         "different": 8,
+         "example": "o0"
+        },
+        {
+         "column": "Cost",
+         "different": 2,
+         "example": "a"
+        }
+       ],
+       "first": [
+        [
+         "r0",
+         "m0",
+         "o0",
+         "a"
+        ],
+        [
+         "r1",
+         "m1",
+         "o1",
+         "b"
+        ],
+        [
+         "r2",
+         "m2",
+         "o2",
+         "a"
+        ],
+        [
+         "r3",
+         "m3",
+         "o3",
+         "b"
+        ],
+        [
+         "r4",
+         "m4",
+         "o4",
+         "a"
+        ]
+       ],
+       "kept": 16,
+       "left_out": 0,
+       "belong_to": {}
+      }
+     ],
+     "links": [
+      {
+       "table": "Repair",
+       "columns": [
+        "Machine"
+       ],
+       "references": "Machine",
+       "ref_columns": [
+        "id"
+       ],
+       "by": "user",
+       "rows": 16,
+       "match": 16,
+       "used": true,
+       "reason": null,
+       "parts": [
+        {
+         "column": "Machine",
+         "ref_column": "id",
+         "different": 6,
+         "found": 6
+        }
+       ],
+       "most_rows": 3,
+       "ask_limit": 18,
+       "ask_limit_column": "Cost",
+       "above_limit": 0
+      },
+      {
+       "table": "Repair",
+       "columns": [
+        "Owner"
+       ],
+       "references": "Owner",
+       "ref_columns": [
+        "id"
+       ],
+       "by": "user",
+       "rows": 16,
+       "match": 16,
+       "used": true,
+       "reason": null,
+       "parts": [
+        {
+         "column": "Owner",
+         "ref_column": "id",
+         "different": 8,
+         "found": 8
+        }
+       ],
+       "most_rows": 2,
+       "ask_limit": 18,
+       "ask_limit_column": "Cost",
+       "above_limit": 0
+      }
+     ],
+     "who_is_left_out": [],
+     "columns": [
+      {
+       "table": "Machine",
+       "column": "id",
+       "treat": "leave-out",
+       "reason": "key",
+       "learn": false,
+       "rows": 6,
+       "empty": 0,
+       "different": 6
+      },
+      {
+       "table": "Machine",
+       "column": "Age",
+       "treat": "category",
+       "reason": "values",
+       "learn": true,
+       "rows": 6,
+       "empty": 0,
+       "different": 2,
+       "states": [
+        {
+         "state": "new",
+         "is": "value",
+         "rows": 3
+        },
+        {
+         "state": "old",
+         "is": "value",
+         "rows": 3
+        }
+       ],
+       "can_depend_on": [
+        "Owner.City",
+        "Repair.Cost"
+       ]
+      },
+      {
+       "table": "Owner",
+       "column": "id",
+       "treat": "leave-out",
+       "reason": "key",
+       "learn": false,
+       "rows": 8,
+       "empty": 0,
+       "different": 8
+      },
+      {
+       "table": "Owner",
+       "column": "City",
+       "treat": "category",
+       "reason": "values",
+       "learn": true,
+       "rows": 8,
+       "empty": 0,
+       "different": 2,
+       "states": [
+        {
+         "state": "x",
+         "is": "value",
+         "rows": 4
+        },
+        {
+         "state": "y",
+         "is": "value",
+         "rows": 4
+        }
+       ],
+       "can_depend_on": [
+        "Machine.Age",
+        "Repair.Cost"
+       ]
+      },
+      {
+       "table": "Repair",
+       "column": "id",
+       "treat": "leave-out",
+       "reason": "key",
+       "learn": false,
+       "rows": 16,
+       "empty": 0,
+       "different": 16
+      },
+      {
+       "table": "Repair",
+       "column": "Machine",
+       "treat": "leave-out",
+       "reason": "link",
+       "learn": false,
+       "rows": 16,
+       "empty": 0,
+       "different": 6
+      },
+      {
+       "table": "Repair",
+       "column": "Owner",
+       "treat": "leave-out",
+       "reason": "link",
+       "learn": false,
+       "rows": 16,
+       "empty": 0,
+       "different": 8
+      },
+      {
+       "table": "Repair",
+       "column": "Cost",
+       "treat": "category",
+       "reason": "values",
+       "learn": true,
+       "rows": 16,
+       "empty": 0,
+       "different": 2,
+       "states": [
+        {
+         "state": "a",
+         "is": "value",
+         "rows": 8
+        },
+        {
+         "state": "b",
+         "is": "value",
+         "rows": 8
+        }
+       ],
+       "can_depend_on": [
+        "Machine.Age",
+        "Owner.City"
+       ]
+      }
+     ],
+     "dates": []
+    },
+    "left_out": "table,row,key,reason,why\n"
+   }
+  ]
+ },
+ "twolinks": {
+  "files": [
+   "Machine.csv",
+   "Reading.csv",
+   "Repair.csv"
+  ],
+  "answers": [
+   {
+    "choices": [
+     {
+      "problem": "no-key",
+      "table": "Machine",
+      "columns": [],
+      "references": null,
+      "choice": "choose-key",
+      "key": [
+       "id"
+      ]
+     },
+     {
+      "problem": "no-key",
+      "table": "Reading",
+      "columns": [],
+      "references": null,
+      "choice": "choose-key",
+      "key": [
+       "Machine",
+       "Day"
+      ],
+      "links": []
+     },
+     {
+      "problem": "no-key",
+      "table": "Repair",
+      "columns": [],
+      "references": null,
+      "choice": "choose-key",
+      "key": [
+       "id"
+      ]
+     }
+    ],
+    "check": {
+     "v": 1,
+     "source": "twolinks",
+     "keys_from": "none",
+     "inputs": {
+      "Machine.csv": "",
+      "Reading.csv": "",
+      "Repair.csv": ""
+     },
+     "ready": true,
+     "to_settle": [],
+     "files_not_read": [],
+     "files_not_listed": [],
+     "problems": [
+      {
+       "problem": "no-key",
+       "table": "Machine",
+       "columns": [],
+       "reason": "no key is stated",
+       "unique_columns": [
+        "id"
+       ],
+       "rows": 6,
+       "of": 6,
+       "choices": [
+        "choose-key",
+        "leave-table-out"
+       ],
+       "choice": "choose-key",
+       "by": "user",
+       "key": [
+        "id"
+       ],
+       "repeats": 0
+      },
+      {
+       "problem": "no-key",
+       "table": "Reading",
+       "columns": [],
+       "reason": "no key is stated",
+       "unique_columns": [],
+       "rows": 18,
+       "of": 18,
+       "choices": [
+        "choose-key",
+        "leave-table-out"
+       ],
+       "choice": "choose-key",
+       "by": "user",
+       "key": [
+        "Machine",
+        "Day"
+       ],
+       "links": [],
+       "repeats": 0
+      },
+      {
+       "problem": "no-key",
+       "table": "Repair",
+       "columns": [],
+       "reason": "no key is stated",
+       "unique_columns": [
+        "id"
+       ],
+       "rows": 24,
+       "of": 24,
+       "choices": [
+        "choose-key",
+        "leave-table-out"
+       ],
+       "choice": "choose-key",
+       "by": "user",
+       "key": [
+        "id"
+       ],
+       "repeats": 0
+      }
+     ],
+     "choices_not_used": [],
+     "tables": [
+      {
+       "table": "Machine",
+       "rows": 6,
+       "key": [
+        "id"
+       ],
+       "key_by": "user",
+       "different_keys": 6,
+       "used": true,
+       "columns": [
+        {
+         "column": "id",
+         "different": 6,
+         "example": "m0"
+        },
+        {
+         "column": "Age",
+         "different": 2,
+         "example": "new"
+        }
+       ],
+       "first": [
+        [
+         "m0",
+         "new"
+        ],
+        [
+         "m1",
+         "old"
+        ],
+        [
+         "m2",
+         "new"
+        ],
+        [
+         "m3",
+         "old"
+        ],
+        [
+         "m4",
+         "new"
+        ]
+       ],
+       "kept": 6,
+       "left_out": 0,
+       "belong_to": {}
+      },
+      {
+       "table": "Reading",
+       "rows": 18,
+       "key": [
+        "Machine",
+        "Day"
+       ],
+       "key_by": "user",
+       "different_keys": 18,
+       "used": true,
+       "columns": [
+        {
+         "column": "Machine",
+         "different": 6,
+         "example": "m0"
+        },
+        {
+         "column": "Day",
+         "different": 3,
+         "example": "d0"
+        },
+        {
+         "column": "Heat",
+         "different": 2,
+         "example": "low"
+        }
+       ],
+       "first": [
+        [
+         "m0",
+         "d0",
+         "low"
+        ],
+        [
+         "m1",
+         "d0",
+         "high"
+        ],
+        [
+         "m2",
+         "d0",
+         "high"
+        ],
+        [
+         "m3",
+         "d0",
+         "high"
+        ],
+        [
+         "m4",
+         "d0",
+         "high"
+        ]
+       ],
+       "kept": 18,
+       "left_out": 0,
+       "belong_to": {}
+      },
+      {
+       "table": "Repair",
+       "rows": 24,
+       "key": [
+        "id"
+       ],
+       "key_by": "user",
+       "different_keys": 24,
+       "used": true,
+       "columns": [
+        {
+         "column": "id",
+         "different": 24,
+         "example": "r0"
+        },
+        {
+         "column": "Machine",
+         "different": 6,
+         "example": "m0"
+        },
+        {
+         "column": "Day",
+         "different": 3,
+         "example": "d0"
+        },
+        {
+         "column": "Cost",
+         "different": 2,
+         "example": "a"
+        }
+       ],
+       "first": [
+        [
+         "r0",
+         "m0",
+         "d0",
+         "a"
+        ],
+        [
+         "r1",
+         "m1",
+         "d1",
+         "b"
+        ],
+        [
+         "r2",
+         "m2",
+         "d2",
+         "a"
+        ],
+        [
+         "r3",
+         "m3",
+         "d0",
+         "b"
+        ],
+        [
+         "r4",
+         "m4",
+         "d1",
+         "a"
+        ]
+       ],
+       "kept": 24,
+       "left_out": 0,
+       "belong_to": {}
+      }
+     ],
+     "links": [
+      {
+       "table": "Repair",
+       "columns": [
+        "Machine"
+       ],
+       "references": "Machine",
+       "ref_columns": [
+        "id"
+       ],
+       "by": "proposed",
+       "rows": 24,
+       "match": null,
+       "used": false,
+       "reason": "it is only proposed; name it in the table's links to use it",
+       "why": {
+        "code": "only-proposed"
+       },
+       "if_not_a_link": [
+        {
+         "column": "Machine",
+         "treat": "category",
+         "reason": "values",
+         "learn": true,
+         "different": 6,
+         "also_in": [
+          {
+           "columns": [
+            "Machine",
+            "Day"
+           ],
+           "references": "Reading"
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "table": "Repair",
+       "columns": [
+        "Machine",
+        "Day"
+       ],
+       "references": "Reading",
+       "ref_columns": [
+        "Machine",
+        "Day"
+       ],
+       "by": "proposed",
+       "rows": 24,
+       "match": null,
+       "used": false,
+       "reason": "it is only proposed; name it in the table's links to use it",
+       "why": {
+        "code": "only-proposed"
+       },
+       "if_not_a_link": [
+        {
+         "column": "Machine",
+         "treat": "category",
+         "reason": "values",
+         "learn": true,
+         "different": 6,
+         "also_in": [
+          {
+           "columns": [
+            "Machine"
+           ],
+           "references": "Machine"
+          }
+         ]
+        },
+        {
+         "column": "Day",
+         "treat": "category",
+         "reason": "values",
+         "learn": true,
+         "different": 3
+        }
+       ]
+      }
+     ],
+     "who_is_left_out": [],
+     "columns": [
+      {
+       "table": "Machine",
+       "column": "id",
+       "treat": "leave-out",
+       "reason": "key",
+       "learn": false,
+       "rows": 6,
+       "empty": 0,
+       "different": 6
+      },
+      {
+       "table": "Machine",
+       "column": "Age",
+       "treat": "category",
+       "reason": "values",
+       "learn": true,
+       "rows": 6,
+       "empty": 0,
+       "different": 2,
+       "states": [
+        {
+         "state": "new",
+         "is": "value",
+         "rows": 3
+        },
+        {
+         "state": "old",
+         "is": "value",
+         "rows": 3
+        }
+       ],
+       "can_depend_on": []
+      },
+      {
+       "table": "Reading",
+       "column": "Machine",
+       "treat": "leave-out",
+       "reason": "key",
+       "learn": false,
+       "rows": 18,
+       "empty": 0,
+       "different": 6
+      },
+      {
+       "table": "Reading",
+       "column": "Day",
+       "treat": "leave-out",
+       "reason": "key",
+       "learn": false,
+       "rows": 18,
+       "empty": 0,
+       "different": 3
+      },
+      {
+       "table": "Reading",
+       "column": "Heat",
+       "treat": "category",
+       "reason": "values",
+       "learn": true,
+       "rows": 18,
+       "empty": 0,
+       "different": 2,
+       "states": [
+        {
+         "state": "high",
+         "is": "value",
+         "rows": 14
+        },
+        {
+         "state": "low",
+         "is": "value",
+         "rows": 4
+        }
+       ],
+       "can_depend_on": []
+      },
+      {
+       "table": "Repair",
+       "column": "id",
+       "treat": "leave-out",
+       "reason": "key",
+       "learn": false,
+       "rows": 24,
+       "empty": 0,
+       "different": 24
+      },
+      {
+       "table": "Repair",
+       "column": "Machine",
+       "treat": "leave-out",
+       "reason": "link",
+       "learn": false,
+       "rows": 24,
+       "empty": 0,
+       "different": 6
+      },
+      {
+       "table": "Repair",
+       "column": "Day",
+       "treat": "leave-out",
+       "reason": "link",
+       "learn": false,
+       "rows": 24,
+       "empty": 0,
+       "different": 3
+      },
+      {
+       "table": "Repair",
+       "column": "Cost",
+       "treat": "category",
+       "reason": "values",
+       "learn": true,
+       "rows": 24,
+       "empty": 0,
+       "different": 2,
+       "states": [
+        {
+         "state": "a",
+         "is": "value",
+         "rows": 12
+        },
+        {
+         "state": "b",
+         "is": "value",
+         "rows": 12
+        }
+       ],
+       "can_depend_on": []
+      }
+     ],
+     "dates": []
+    },
+    "left_out": "table,row,key,reason,why\n"
+   }
+  ]
+ },
+ "broken": {
+  "files": [
+   "Shop.csv",
+   "database.json"
+  ],
+  "answers": [
+   {
+    "choices": [],
+    "check": {
+     "v": 1,
+     "source": "broken",
+     "keys_from": "database.json",
+     "inputs": {
+      "database.json": ""
+     },
+     "ready": false,
+     "to_settle": [
+      "Shop.csv: line 4: the line has 3 cells and the header has 2"
+     ],
+     "files_not_read": [
+      {
+       "file": "Shop.csv",
+       "line": 4,
+       "reason": "the line has 3 cells and the header has 2",
+       "why": {
+        "code": "cells",
+        "cells": 3,
+        "header": 2
+       }
+      }
+     ],
+     "files_not_listed": [],
+     "problems": [],
+     "choices_not_used": [],
+     "tables": [],
+     "links": [],
+     "who_is_left_out": [],
+     "columns": [],
+     "dates": []
+    },
+    "left_out": "table,row,key,reason,why\n"
+   }
+  ]
+ },
+ "empty": {
+  "files": [],
+  "answers": [
+   {
+    "choices": [],
+    "check": {
+     "v": 1,
+     "source": "empty",
+     "keys_from": "none",
+     "inputs": {},
+     "ready": false,
+     "to_settle": [
+      "mine: there are no CSV files in this folder"
+     ],
+     "files_not_read": [
+      {
+       "file": "mine",
+       "line": null,
+       "reason": "there are no CSV files in this folder",
+       "why": {
+        "code": "no-csv"
+       }
+      }
+     ],
+     "files_not_listed": [],
+     "problems": [],
+     "choices_not_used": [],
+     "tables": [],
+     "links": [],
+     "who_is_left_out": [],
+     "columns": [],
+     "dates": []
+    },
+    "left_out": "table,row,key,reason,why\n"
+   }
+  ]
+ }
+}
