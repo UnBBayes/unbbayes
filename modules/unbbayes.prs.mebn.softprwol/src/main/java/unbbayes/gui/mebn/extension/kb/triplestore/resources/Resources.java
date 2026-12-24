@@ -34,7 +34,8 @@ public class Resources extends unbbayes.gui.mebn.resources.Resources {
 		{"Message" , "Message"},
 		{"Error" , "Error"},
 		
-		{"ConnectionError" , "Error trying connect to triplestore."},
+		{"ConnectionError" , "Couldn't connect to the triplestore. Check the URL and the repository name."},
+		{"ConnectionErrorDetails" , "The system says: {0}"},
 		{"ConnectionSuccessfull" , "Connected."},
 		// the options (#2217)
 		{"DatabaseURL" , "Database URL"},

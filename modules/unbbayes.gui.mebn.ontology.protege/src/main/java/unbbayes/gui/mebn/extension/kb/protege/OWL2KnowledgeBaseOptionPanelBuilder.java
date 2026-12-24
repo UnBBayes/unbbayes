@@ -15,13 +15,12 @@ import javax.swing.AbstractButton;
 import javax.swing.BorderFactory;
 import javax.swing.BoxLayout;
 import javax.swing.ButtonGroup;
-import javax.swing.ImageIcon;
 import javax.swing.JCheckBox;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
-import javax.swing.JRadioButtonMenuItem;
+import javax.swing.JRadioButton;
 import javax.swing.JScrollPane;
 import javax.swing.JTextArea;
 import javax.swing.SwingConstants;
@@ -111,7 +110,7 @@ public class OWL2KnowledgeBaseOptionPanelBuilder extends JScrollPane implements 
 			this.getOWLAPIReasonerOptionPanel().setOpaque(false);
 			
 			// just create a label telling what is the currently selected reasoner
-			this.setOWLAPIReasonerLabel(new JLabel(reasoner.getReasonerName(),IconController.getInstance().getCompileIcon(), SwingConstants.CENTER));
+			this.setOWLAPIReasonerLabel(new JLabel(shown(reasoner.getReasonerName()),IconController.getInstance().getCompileIcon(), SwingConstants.CENTER));
 			this.getOWLAPIReasonerLabel().setToolTipText(word("currentReasonerTip"));
 			this.getOWLAPIReasonerOptionPanel().add( this.getOWLAPIReasonerLabel() , BorderLayout.CENTER);
 			
@@ -122,7 +121,7 @@ public class OWL2KnowledgeBaseOptionPanelBuilder extends JScrollPane implements 
 					if (e.getChangeFlags() == HierarchyEvent.SHOWING_CHANGED) {
 						Debug.println(this.getClass(), "Showing changed on OWLAPI Reasoner label");
 						try {
-							getOWLAPIReasonerLabel().setText(((OWL2KnowledgeBase)getKB()).getDefaultOWLReasoner().getReasonerName());
+							getOWLAPIReasonerLabel().setText(shown(((OWL2KnowledgeBase)getKB()).getDefaultOWLReasoner().getReasonerName()));
 							getOWLAPIReasonerLabel().updateUI();
 							getOWLAPIReasonerLabel().repaint();
 						} catch (Exception e2) {
@@ -144,14 +143,14 @@ public class OWL2KnowledgeBaseOptionPanelBuilder extends JScrollPane implements 
 	}
 	
 	/**
-	 * This is just an extension of {@link JRadioButtonMenuItem} which also holds an instance of {@link OWLReasonerInfo}.s
+	 * This is just an extension of {@link JRadioButton} which also holds an instance of {@link OWLReasonerInfo}.s
 	 * @author Shou Matsumoto
 	 */
-	class JRadioButtonMenuItemWithReasonerInfo extends JRadioButtonMenuItem {
+	class JRadioButtonWithReasonerInfo extends JRadioButton {
 		private static final long serialVersionUID = -2542776227138651025L;
 		private OWLReasonerInfo reasonerInfo;
-		public JRadioButtonMenuItemWithReasonerInfo(OWLReasonerInfo reasonerInfo, ImageIcon icon, boolean selected) {
-			super(reasonerInfo.getReasonerName(), icon, selected);
+		public JRadioButtonWithReasonerInfo(OWLReasonerInfo reasonerInfo, boolean selected) {
+			super(shown(reasonerInfo.getReasonerName()), selected);
 			this.reasonerInfo = reasonerInfo;
 			// the name will store the reasoner ID
 			this.setName(reasonerInfo.getReasonerId());
@@ -210,25 +209,15 @@ public class OWL2KnowledgeBaseOptionPanelBuilder extends JScrollPane implements 
 			// reset previously selected reasoner option
 //			for (ProtegeOWLReasonerInfo installedReasoner : protegeStorageImplementor.getOWLEditorKit().getOWLModelManager().getOWLReasonerManager().getInstalledReasonerFactories()) {
 			for (OWLReasonerInfo reasonerInfo : owl2KB.getAvailableOWLReasonersInfo()) {
-				JRadioButtonMenuItem radioItem = null;
+				JRadioButton radioItem = null;
 				try {
 					// create radio item representing a reasoner installed in protege
-					radioItem = new JRadioButtonMenuItemWithReasonerInfo(
+					radioItem = new JRadioButtonWithReasonerInfo(
 										reasonerInfo, 
-										IconController.getInstance().getEntityInstance(),
 										reasonerInfo.getReasonerName().equals(reasonerName)	// just test name equality
 //										|| reasonerInfo.getReasonerFactory().createReasoner(currentReasoner.getRootOntology()).getClass().equals(currentReasoner.getClass())  // test class equality
 								);	
 					radioItem.setOpaque(false);
-					// This is strange, but Swing is not "marking" the selected radio Items (even when the item is selected, its radio button is not visually "selected")
-//					if (radioItem.isSelected()) {
-//						// reinforce GUI to "mark" it as selected by "pressing" it
-//						try {
-//							radioItem.doClick();
-//						}catch (Exception e) {
-//							Debug.println(getClass(), "Error during click processing", e);
-//						}
-//					}
 					Debug.println(this.getClass(), radioItem.getName() + (radioItem.isSelected()?" is selected.":" is not selected."));
 				} catch (Throwable e) {
 					// OK. This one failed, but let's try the others
@@ -333,7 +322,7 @@ public class OWL2KnowledgeBaseOptionPanelBuilder extends JScrollPane implements 
 		try {
 			Enumeration<AbstractButton> buttonGroupElements = this.getReasonerButtonGroup().getElements();
 			while (buttonGroupElements.hasMoreElements()) {
-				JRadioButtonMenuItemWithReasonerInfo selectedMenu = (JRadioButtonMenuItemWithReasonerInfo)buttonGroupElements.nextElement();
+				JRadioButtonWithReasonerInfo selectedMenu = (JRadioButtonWithReasonerInfo)buttonGroupElements.nextElement();
 				
 				if (selectedMenu.isSelected()) {
 					// extract the reasoner ID from the selected radio button (it is stored in its name)
@@ -428,7 +417,7 @@ public class OWL2KnowledgeBaseOptionPanelBuilder extends JScrollPane implements 
 		// iterate on all button elements to check which one should be set as selected
 		Enumeration<AbstractButton> buttonGroupElements = this.getReasonerButtonGroup().getElements();
 		while (buttonGroupElements.hasMoreElements()) {
-			JRadioButtonMenuItemWithReasonerInfo menu = (JRadioButtonMenuItemWithReasonerInfo)buttonGroupElements.nextElement();
+			JRadioButtonWithReasonerInfo menu = (JRadioButtonWithReasonerInfo)buttonGroupElements.nextElement();
 			menu.setSelected(menu.getReasonerInfo().getReasonerName().equals(reasonerName));	// just test name equality
 			menu.updateUI();
 			menu.repaint();
@@ -537,6 +526,11 @@ public class OWL2KnowledgeBaseOptionPanelBuilder extends JScrollPane implements 
 		this.setBorder(BorderFactory.createEmptyBorder());
 		this.setOpaque(false);
 		this.getViewport().setOpaque(false);
+	}
+
+	/** @return a reasoner's name; for Prot&eacute;g&eacute;'s reasoner that does nothing, under both its names, a word that says so */
+	private static String shown(String reasonerName) {
+		return "None".equals(reasonerName) || "Prot\u00e9g\u00e9 Null Reasoner".equals(reasonerName) ? word("nullReasoner") : reasonerName;
 	}
 
 	/** @return the text in the language that UnBBayes shows */

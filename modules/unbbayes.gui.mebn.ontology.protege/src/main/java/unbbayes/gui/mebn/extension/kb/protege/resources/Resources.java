@@ -9,7 +9,8 @@ public class Resources extends ListResourceBundle {
 	protected Object[][] getContents() {
 		return new Object[][] {
 			{"currentReasoner", "Reasoner in use"},
-			{"currentReasonerTip", "To change it, choose another one below and press OK."},
+			{"currentReasonerTip", "To change it, choose another one below."},
+			{"nullReasoner", "No reasoner"},
 			{"otherReasoner", "Choose another reasoner"},
 			{"noReasoner", "No OWL 2 reasoner was found."},
 			{"separateFile", "Keep the facts in a separate ontology file"},

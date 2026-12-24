@@ -63,6 +63,15 @@ public class TriplestoreOptionPanelBuilderTest {
 		assertEquals("Triplestore: not connected", status.getText());
 	}
 
+	/** The window showed only the error's own text, which can be empty. */
+	@Test
+	public void aFailedConnectionSaysWhatToDo() {
+		String whatToDo = "Couldn't connect to the triplestore. Check the URL and the repository name.";
+		assertEquals(whatToDo, options().connectionError(new Exception()));
+		assertEquals(whatToDo, options().connectionError(new Exception(" ")));
+		assertEquals(whatToDo + "\nThe system says: it's {closed}", options().connectionError(new Exception("it's {closed}")));
+	}
+
 	@Test
 	public void theWordsAreInBothLanguages() {
 		assertEquals(new Resources().keySet(), new Resources_pt().keySet());

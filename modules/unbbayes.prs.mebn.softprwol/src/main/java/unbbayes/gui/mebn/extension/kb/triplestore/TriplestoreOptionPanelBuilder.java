@@ -6,6 +6,7 @@ import java.awt.GridBagLayout;
 import java.awt.Insets;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
+import java.text.MessageFormat;
 import java.util.Locale;
 import java.util.ResourceBundle;
 
@@ -131,7 +132,7 @@ public class TriplestoreOptionPanelBuilder extends JScrollPane implements
 					setStatusOff();
 					
 					JOptionPane.showMessageDialog(null, 
-							e2.getMessage(),
+							connectionError(e2),
 							resource.getString("Error"), 
 							JOptionPane.ERROR_MESSAGE);
 					e2.printStackTrace();
@@ -140,7 +141,7 @@ public class TriplestoreOptionPanelBuilder extends JScrollPane implements
 					
 					setStatusOff();
 					JOptionPane.showMessageDialog(null, 
-							e1.getMessage(),
+							connectionError(e1),
 							resource.getString("Error"), 
 							JOptionPane.ERROR_MESSAGE);
 					e1.printStackTrace();
@@ -156,6 +157,13 @@ public class TriplestoreOptionPanelBuilder extends JScrollPane implements
 		this.setBorder(BorderFactory.createEmptyBorder());
 		this.setOpaque(false);
 		this.getViewport().setOpaque(false);
+	}
+
+	/** @return what to do, and in a second line what the system says, if it says anything */
+	String connectionError(Exception e) {
+		String details = e.getMessage() == null ? "" : e.getMessage().trim();
+		return resource.getString("ConnectionError")
+				+ (details.isEmpty() ? "" : "\n" + MessageFormat.format(resource.getString("ConnectionErrorDetails"), details));
 	}
 
 	private static JTextField field(String name) {

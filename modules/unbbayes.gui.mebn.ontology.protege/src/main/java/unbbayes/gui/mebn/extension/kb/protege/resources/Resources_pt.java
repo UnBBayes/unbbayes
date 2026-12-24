@@ -9,7 +9,8 @@ public class Resources_pt extends ListResourceBundle {
 	protected Object[][] getContents() {
 		return new Object[][] {
 			{"currentReasoner", "Raciocinador em uso"},
-			{"currentReasonerTip", "Para trocar, escolha outro abaixo e pressione OK."},
+			{"currentReasonerTip", "Para trocar, escolha outro abaixo."},
+			{"nullReasoner", "Nenhum raciocinador"},
 			{"otherReasoner", "Escolher outro raciocinador"},
 			{"noReasoner", "Nenhum raciocinador OWL 2 foi encontrado."},
 			{"separateFile", "Guardar os fatos em um arquivo de ontologia separado"},
