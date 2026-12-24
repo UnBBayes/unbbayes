@@ -337,6 +337,37 @@ public class AssistantPanelTest {
 		}
 	}
 
+	/** A new conversation unloads the local model that the old one made Ollama load, to free its memory (#3203). */
+	@Test
+	public void aNewConversationUnloadsTheModel() throws Exception {
+		run("new_network", "{'name': 'Flu'}");
+		java.util.concurrent.CountDownLatch unloaded = new java.util.concurrent.CountDownLatch(1);
+		boolean[] loaded = new boolean[1];
+		unbbayes.assistant.Transport ollama = (method, url, headers, body, timeoutMs) -> {
+			if (url.endsWith("/api/generate")) {
+				loaded[0] = !body.contains("keep_alive");
+				if (!loaded[0]) {
+					unloaded.countDown();
+				}
+			}
+			String answer = url.endsWith("/api/ps") ? "{\"models\": [" + (loaded[0] ? "{\"name\": \"only-here:1b\", \"context_length\": 32768, "
+					+ "\"expires_at\": \"" + java.time.OffsetDateTime.now().plusMinutes(5) + "\"}" : "") + "]}"
+					: "{\"message\": {\"role\": \"assistant\", \"content\": \"Hi.\"}, \"done\": true}";
+			return new unbbayes.assistant.Transport.Response(200, answer);
+		};
+		File settings = folder.newFolder();
+		AssistantSettings chosen = AssistantSettings.of(Provider.OLLAMA, null);
+		chosen.setModel("only-here:1b"); // other tests leave conversations with the default model open
+		chosen.save(settings);
+		AssistantPanel[] made = new AssistantPanel[1];
+		SwingUtilities.invokeAndWait(() -> made[0] = new AssistantPanel(sessionTarget(), settings, ollama, Locale.ENGLISH));
+		SwingUtilities.invokeAndWait(() -> made[0].sendForTest("Hi"));
+		settle(made[0]);
+		assertTrue("loaded while the conversation goes on", loaded[0]);
+		SwingUtilities.invokeAndWait(() -> made[0].newChat());
+		assertTrue("not unloaded", unloaded.await(10, java.util.concurrent.TimeUnit.SECONDS));
+	}
+
 	/** Settings that can't be saved say so, not that the conversation can't (#2930). */
 	@Test
 	public void aFailureToSaveTheSettingsNamesTheSettings() throws Exception {
