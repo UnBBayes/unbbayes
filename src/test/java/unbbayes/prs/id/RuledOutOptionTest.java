@@ -9,18 +9,22 @@ import static org.junit.Assert.fail;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
-import java.util.Map;
 import java.util.Random;
+import java.util.Set;
+import java.util.TreeSet;
 
 import org.junit.Test;
 
 import unbbayes.prs.Edge;
 import unbbayes.prs.Node;
+import unbbayes.prs.bn.Clique;
 import unbbayes.prs.bn.IRandomVariable;
+import unbbayes.prs.bn.ImpossibleEvidenceException;
 import unbbayes.prs.bn.JunctionTreeAlgorithm;
 import unbbayes.prs.bn.PotentialTable;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.ProbabilisticNode;
+import unbbayes.prs.bn.ProbabilisticTable;
 import unbbayes.prs.bn.TreeVariable;
 import unbbayes.prs.bn.numeric.OptionWeights;
 
@@ -165,6 +169,110 @@ public class RuledOutOptionTest {
 		assertArrayEquals(new double[] { .7, .3 }, numbers(x), 1e-6);
 	}
 
+	/** With two findings, an option counts as much as it makes both of them probable: (.5 * .4 + .2 * .1) / 2. */
+	@Test
+	public void twoFindings() throws Exception {
+		DecisionNode decision = d.add(new DecisionNode(), "D", 3);
+		ProbabilisticNode x = d.add(new ProbabilisticNode(), "X", 2, decision);
+		ProbabilisticNode y = d.add(new ProbabilisticNode(), "Y", 2, decision);
+		set(x, .9, .1, .5, .5, .2, .8);
+		set(y, .7, .3, .4, .6, .1, .9);
+		d.algorithm.run();
+		decision.addFinding(0, true);
+		x.addFinding(0);
+		y.addFinding(0);
+		d.algorithm.propagate();
+		assertEquals(.11, d.net.PET(), 1e-6);
+	}
+
+	/** The second option is possible, but a float loses its findings: no answer then, as without the ruled-out option (#3520). */
+	@Test
+	public void anOptionThatAFloatLost() throws Exception {
+		DecisionNode decision = d.add(new DecisionNode(), "D", 3);
+		ProbabilisticNode a = d.add(new ProbabilisticNode(), "A", 2);
+		set(a, .5, .5);
+		set(d.add(new UtilityNode(), "U", 0, decision, a), 1, 2, 3, 4, 5, 6);
+		List<ProbabilisticNode> findings = new ArrayList<ProbabilisticNode>();
+		for (int i = 0; i < 4; i++) {
+			ProbabilisticNode finding = d.add(new ProbabilisticNode(), "F" + i, 2, a, decision);
+			double first = i < 2 ? 1 : 1e-30; // under s1, two findings say that A is s0 and two that it is s1
+			set(finding, .5, .5, .5, .5, first, 1 - first, 1e-30 / first, 1 - 1e-30 / first, .5, .5, .5, .5);
+			findings.add(finding);
+		}
+		d.algorithm.run();
+		decision.addFinding(0, true);
+		findings.forEach(finding -> finding.addFinding(0));
+		try {
+			d.algorithm.propagate();
+			JunctionTreeAlgorithm.checkEvidence(d.algorithm);
+			fail("no message");
+		} catch (ImpossibleEvidenceException e) {
+			assertTrue(e.getMessage(), e.isTooImprobable());
+		}
+	}
+
+	/** A table of probabilities without the decision is the mean over the options that are left. */
+	@Test
+	public void aTableWithoutTheDecision() throws Exception {
+		DecisionNode decision = d.add(new DecisionNode(), "D", 3);
+		ProbabilisticNode x = d.add(new ProbabilisticNode(), "X", 2, decision);
+		set(x, .9, .1, .5, .5, .2, .8);
+		decision.addFinding(0, true);
+		for (boolean normalize : new boolean[] { false, true }) {
+			PotentialTable left = (PotentialTable) table(x).clone();
+			if (normalize) {
+				left.removeVariable(decision, true);
+			} else {
+				left.removeVariable(decision);
+			}
+			assertEquals(.35, left.getValue(0), 1e-6);
+			assertEquals(.65, left.getValue(1), 1e-6);
+		}
+	}
+
+	/** The number that a clique is divided by is the mean over the options that are left, also if the decision is its first node. */
+	@Test
+	public void aCliqueThatStartsWithTheDecision() throws Exception {
+		DecisionNode decision = d.add(new DecisionNode(), "D", 3);
+		ProbabilisticTable table = new ProbabilisticTable();
+		table.addVariable(decision);
+		table.setValue(0, 0);
+		table.setValue(1, .5f);
+		table.setValue(2, .2f);
+		Clique clique = new Clique(table);
+		clique.getNodesList().add(decision);
+		decision.addFinding(0, true);
+		assertEquals(.35, clique.normalizeTogether(), 1e-6);
+		assertEquals(.5 / .35, table.getValue(1), 1e-6);
+	}
+
+	/** D1, D2 and D3 are made in this order. While D2 and D3 have two options left each, they aren't made. */
+	@Test
+	public void laterDecisionsAreStillOpen() throws Exception {
+		DecisionNode d1 = d.add(new DecisionNode(), "D1", 2);
+		ProbabilisticNode x = d.add(new ProbabilisticNode(), "X", 2, d1);
+		set(x, .9, .1, .5, .5);
+		DecisionNode d2 = d.add(new DecisionNode(), "D2", 3, d1, x);
+		ProbabilisticNode y = d.add(new ProbabilisticNode(), "Y", 2, d2);
+		set(y, .8, .2, .5, .5, .3, .7);
+		DecisionNode d3 = d.add(new DecisionNode(), "D3", 3, d2, y);
+		ProbabilisticNode z = d.add(new ProbabilisticNode(), "Z", 2, d3);
+		set(z, .8, .2, .6, .4, .3, .7);
+		set(d.add(new UtilityNode(), "U", 0, x, d2, y, d3), new double[36]);
+		set(d.add(new UtilityNode(), "V", 0, d1), 1, 2);
+		d2.addFinding(0, true);
+		d3.addFinding(0, true);
+		BestPlan plan = BestPlan.of(d.net);
+		assertEquals("D1", plan.getFirstOpenDecision());
+		assertEquals(BestPlan.Status.DECIDE_FIRST, plan.getEntry(d3).getStatus());
+		assertEquals(BestPlan.Status.DECIDE_FIRST, plan.getEntry(z).getStatus());
+
+		z.addFinding(0);
+		assertEquals(Collections.singletonList(z), MissingUtilities.findingsBelow(d1));
+		d3.addFinding(1);
+		assertEquals("behind a decision that is made", Collections.emptyList(), MissingUtilities.findingsBelow(d1));
+	}
+
 	/** Every number, the best plan included, is the same as without the option. */
 	@Test
 	public void asIfTheOptionHadNeverBeenThere() throws Exception {
@@ -205,6 +313,7 @@ public class RuledOutOptionTest {
 			}
 			assertEquals(text, 1, whole.net.PET() / less.net.PET(), 1e-4);
 			assertEquals(text, names(MissingUtilities.of(less.net).keySet()), names(MissingUtilities.of(whole.net).keySet()));
+			assertEquals(text, impossible(less, decision, isMade ? -1 : option), impossible(whole, decision, -1));
 			assertEquals(text, less.get(decision).getStatesSize() == 1, ((DecisionNode) whole.get(decision)).isMade());
 			for (int i = 0; i < 6; i++) {
 				if (MissingUtilities.of(whole.net).containsKey(whole.get(i))) {
@@ -218,6 +327,16 @@ public class RuledOutOptionTest {
 		}
 		assertTrue(compared + " numbers, " + refused + " refused, " + plans + " entries of plans",
 				compared > 15000 && refused > 50 && plans > 1000 && openAfter[0] > 300 && openAfter[1] > 300);
+	}
+
+	/** @param without the option that this diagram lacks, which the whole one names; -1 for none */
+	private static Set<String> impossible(Diagram diagram, int decision, int without) {
+		Set<String> names = new TreeSet<String>();
+		OptionWeights.impossible(diagram.net).forEach((node, options) -> options.forEach(i -> names.add(node.getName() + " " + node.getStateAt(i))));
+		if (without >= 0) {
+			names.add("N" + decision + " s" + without);
+		}
+		return names;
 	}
 
 	private static List<String> names(Iterable<? extends Node> nodes) {
@@ -374,5 +493,9 @@ public class RuledOutOptionTest {
 		two.addFinding(0, true);
 		assertTrue(two.isMade());
 		assertEquals(1, two.getChoice());
+		assertEquals("only D has an open option less", Collections.emptyMap(), OptionWeights.impossible(d.net));
+		decision.addFinding(1, true);
+		assertTrue(OptionWeights.of(d.net).isImpossible(Collections.singletonMap(decision, 1)));
+		assertFalse(OptionWeights.of(d.net).isImpossible(Collections.singletonMap(decision, 0)));
 	}
 }

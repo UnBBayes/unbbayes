@@ -182,11 +182,11 @@ public class MissingUtilitiesTest {
 		assertTrue("a decision that is made", MissingUtilities.findingsBelow(d2).isEmpty());
 	}
 
-	/** The passes to the root for D2, with 64 options, would go through 17 million cells: over the limit of about 16.8 million. */
+	/** The passes to the root for D2, with 64 options, would go through 26 million cells: over the limit of about 16.8 million. */
 	@Test
 	public void aNetworkThatIsTooLarge() throws Exception {
 		ProbabilisticNode known = add(new ProbabilisticNode(), "Known", 2);
-		DecisionNode d1 = add(new DecisionNode(), "D1", 2, known);
+		DecisionNode d1 = add(new DecisionNode(), "D1", 3, known);
 		add(new UtilityNode(), "U", 0, known, d1);
 		ProbabilisticNode a = add(new ProbabilisticNode(), "A", 2);
 		ProbabilisticNode[] seen = new ProbabilisticNode[10];
@@ -194,7 +194,7 @@ public class MissingUtilitiesTest {
 		net.addEdge(new Edge(d1, d2));
 		for (int i = 0; i < seen.length; i++) {
 			seen[i] = add(new ProbabilisticNode(), "X" + i, 2, a, d1);
-			set(seen[i], .5, .5, .5, .5, .5, .5, .5, .5);
+			set(seen[i], .5, .5, .5, .5, .5, .5, .5, .5, .5, .5, .5, .5);
 			net.addEdge(new Edge(seen[i], d2));
 		}
 		add(new UtilityNode(), "V", 0, a, d2);
@@ -215,6 +215,12 @@ public class MissingUtilitiesTest {
 		assertEquals("Ainda não há utilidades esperadas para D2. Esta rede é grande demais para calculá-las enquanto D1 estiver em aberto,"
 				+ " por isso decida D1 primeiro.", text(d2, new Locale("pt")));
 
+		// with two of three options left, D1 is still to be decided (#3675)
+		d1.addFinding(2, true);
+		algorithm.propagate();
+		assertEquals(d1, MissingUtilities.of(net).get(d2).getDecision());
+
+		algorithm.reset();
 		d1.addFinding(0);
 		algorithm.propagate();
 		assertTrue("the advice helps", MissingUtilities.of(net).isEmpty());

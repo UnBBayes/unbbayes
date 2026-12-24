@@ -530,7 +530,7 @@ public class InfluenceDiagramActionsTest extends ActionTestSupport {
 		assertEquals("[\"b\"]", plan.getJSONArray("best").toString());
 
 		// with two options, the other one is the choice
-		ok("set_states", "{'node': 'D', 'states': ['a', 'b']}");
+		ok("set_states", "{'name': 'D', 'states': ['a', 'b']}");
 		data = ok("expected_utilities", "{'evidence': {'D': {'not': 'a'}}}");
 		decision = data.getJSONArray("decisions").getJSONObject(0);
 		assertTrue(decision.getBoolean("fixedByEvidence"));

@@ -183,7 +183,7 @@ public class Clique implements IRandomVariable, java.io.Serializable, Cloneable 
 		} else {
 			DecisionNode decision = (DecisionNode) nodes.get(0);
 			for (int i = 0; i < sum.tableSize(); i++) {
-				mean += decision.isOpen(i) ? sum.getValue(i) / decision.countOpenOptions() : 0;
+				mean += sum.getValue(i) / Math.max(1, decision.countOpenOptions());
 			}
 		}
 		for (int i = potentialTable.tableSize() - 1; mean != 0 && i >= 0; i--) {
