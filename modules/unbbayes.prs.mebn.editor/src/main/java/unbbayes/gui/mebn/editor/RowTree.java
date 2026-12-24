@@ -1,9 +1,12 @@
 package unbbayes.gui.mebn.editor;
 
+import java.awt.AlphaComposite;
 import java.awt.BorderLayout;
 import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.Font;
+import java.awt.Graphics;
+import java.awt.Graphics2D;
 import java.awt.Rectangle;
 import java.awt.event.ActionEvent;
 import java.awt.event.ComponentAdapter;
@@ -263,6 +266,34 @@ abstract class RowTree extends JTree {
 		}
 	}
 
+	/** An icon of a row that is off. */
+	private static class Faded implements Icon {
+
+		private final Icon icon;
+
+		Faded(Icon icon) {
+			this.icon = icon;
+		}
+
+		@Override
+		public void paintIcon(Component on, Graphics g, int x, int y) {
+			Graphics2D faded = (Graphics2D) g.create();
+			faded.setComposite(AlphaComposite.SrcOver.derive(0.42f)); // as the tools that are off
+			icon.paintIcon(on, faded, x, y);
+			faded.dispose();
+		}
+
+		@Override
+		public int getIconWidth() {
+			return icon.getIconWidth();
+		}
+
+		@Override
+		public int getIconHeight() {
+			return icon.getIconHeight();
+		}
+	}
+
 	/** Paints a row. */
 	private class Row extends JPanel implements TreeCellRenderer {
 
@@ -295,6 +326,8 @@ abstract class RowTree extends JTree {
 			name.setIconTextGap(UIScale.scale(8));
 			name.setFont(tree.getFont().deriveFont(selected ? Font.BOLD : Font.PLAIN));
 			name.setForeground(palette.text());
+			name.setEnabled(tree.isEnabled()); // then the text has the theme's colour of text that is off
+			name.setDisabledIcon(name.getIcon() == null ? null : new Faded(name.getIcon())); // Swing would draw none
 			Font strong = tree.getFont().deriveFont(Font.BOLD);
 			bold = tree.getFontMetrics(strong).stringWidth(text) - tree.getFontMetrics(name.getFont()).stringWidth(text);
 			String number = element == null ? null : count(element);

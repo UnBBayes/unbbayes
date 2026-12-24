@@ -381,7 +381,7 @@ public class NodeClipboardTest {
 			select(resident);
 			editor.getCanvas().cutSelection();
 			editor.getCanvas().pasteFromClipboard();
-			assertEquals("Working out the answer. You can change the model when it is done.", said());
+			assertEquals("You can change the model when the question ends.", said());
 			editor.setEditingPaused(false);
 			assertSame("the clipboard keeps what it had", held, InternalClipboard.getInstance().getFromClipboard());
 			assertEquals(nodes, mfrag.getNodes().size());

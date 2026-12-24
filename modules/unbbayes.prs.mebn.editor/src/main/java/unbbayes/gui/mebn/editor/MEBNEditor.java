@@ -168,7 +168,34 @@ public class MEBNEditor extends JPanel {
 	private final JPanel centre = new JPanel(cards);
 	private final SidePanel inspector = new SidePanel();
 	private final EditorColumns columns;
-	private final StatusLine status = new StatusLine();
+	private final StatusLine status = new StatusLine() {
+
+		private static final long serialVersionUID = 1L;
+
+		/** The method with an offer calls the one without. */
+		private boolean offering;
+
+		@Override
+		public void setText(String message) {
+			if (offering) {
+				super.setText(message);
+			} else {
+				setText(message, null, null);
+			}
+		}
+
+		/** While a question runs and its panel is closed, <i>Show</i> is the way back to it, so it stays beside every message. */
+		@Override
+		public void setText(String message, String label, Runnable offer) {
+			boolean away = run != null && !asking;
+			offering = true;
+			try {
+				super.setText(message, away ? words.get("show") : label, away ? MEBNEditor.this::openAsk : offer);
+			} finally {
+				offering = false;
+			}
+		}
+	};
 	/** The view that the header's switch chose: the columns, or the classic MTheory view. */
 	private final CardLayout viewCards = new CardLayout();
 	private final JPanel view = new JPanel(viewCards);
@@ -1291,10 +1318,7 @@ public class MEBNEditor extends JPanel {
 
 	/** Without the seconds, so that a screen reader isn't told every second. */
 	private void sayRunning() {
-		status.setText(words.get("askBuildingStatus"), words.get("show"), () -> {
-			sayRunning(); // the word goes when it is used
-			openAsk();
-		});
+		status.setText(words.get("askBuildingStatus")); // with Show
 	}
 
 	/** What the panel asks for. */
@@ -1420,7 +1444,7 @@ public class MEBNEditor extends JPanel {
 		} else if (result.problem != null) {
 			MFrag where = QueryProblem.mfragOf(result.problem, getModel());
 			title = where == null ? words.get("askFailed") : words.get("askFailedIn", where.getName());
-			text = QueryProblem.reason(result.problem, words);
+			text = QueryProblem.reason(result.problem, getModel(), words);
 			log = QueryProblem.log(result.problem);
 		} else if (result.outcome != FindingsCheck.Outcome.ANSWERED) {
 			title = words.get("askNoAnswer");
@@ -1941,7 +1965,7 @@ public class MEBNEditor extends JPanel {
 		}
 		tools.setPaused(paused);
 		arrange.setEnabled(!paused);
-		arrange.setToolTipText(words.get(paused ? "editingPaused" : "arrangeHint"));
+		arrange.setToolTipText(words.get(paused ? "whenReady" : "arrangeHint"));
 	}
 
 	/** @return the canvas that the program's <i>Edit</i> menu works on now; null while another view shows, or when there is no MFrag */

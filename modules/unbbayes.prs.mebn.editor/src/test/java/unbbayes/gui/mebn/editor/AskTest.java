@@ -35,6 +35,7 @@ import java.util.function.BooleanSupplier;
 import javax.swing.AbstractButton;
 import javax.swing.JComboBox;
 import javax.swing.JComponent;
+import javax.swing.JLabel;
 import javax.swing.JPopupMenu;
 import javax.swing.JTextArea;
 import javax.swing.JTextField;
@@ -70,13 +71,15 @@ import unbbayes.prs.mebn.ssbn.ISSBNGenerator;
 import unbbayes.prs.mebn.ssbn.Query;
 import unbbayes.prs.mebn.ssbn.SSBN;
 import unbbayes.prs.mebn.ssbn.exception.QueryCancelledException;
+import unbbayes.prs.mebn.ssbn.exception.SSBNTableTooLargeException;
+import unbbayes.prs.mebn.ssbn.laskeyalgorithm.LaskeySSBNGenerator;
 
 /** The <i>Ask a question</i> panel, and the editor while a question is being answered (#2880). */
 public class AskTest {
 
 	private static final File FOLDER = new File("examples/mebn/StarTrek");
 	private static final File SITUATION = new File(FOLDER, "KnowledgeBase_Situation1.plm");
-	private static final String WHEN_READY = "Available when the answer is ready";
+	private static final String WHEN_READY = "Available when the question ends";
 
 	private MEBNEditorWindow window;
 	private MEBNEditor editor;
@@ -498,6 +501,12 @@ public class AskTest {
 			assertEquals("Cancel", button("queryStop").getText());
 			assertNull(shown("querySlow"));
 			assertFalse(argument(0).isEnabled());
+			RowTree list = (RowTree) all(editor.getQueryPanel(), "queryNodes").get(0);
+			Container row = (Container) list.getCellRenderer().getTreeCellRendererComponent(list, list.getPathForRow(0).getLastPathComponent(),
+					false, false, true, 0, false);
+			JLabel name = (JLabel) row.getComponent(0);
+			assertFalse("the rows look off", name.isEnabled());
+			assertNotNull("and keep their icons", name.getDisabledIcon());
 			AbstractButton ask = button("ask");
 			assertFalse(ask.isEnabled());
 			assertEquals(WHEN_READY, ask.getToolTipText());
@@ -525,7 +534,7 @@ public class AskTest {
 
 			// the commands themselves, which a key can reach
 			editor.getModelTree().getCommands().addNode(Part.RESIDENT, editor.getController().getCurrentMFrag());
-			assertEquals("Working out the answer. You can change the model when it is done.", status());
+			assertEquals("You can change the model when the question ends.", status());
 			editor.getModelTree().getCommands().addMFrag();
 			editor.getModelTree().getCommands().delete(node("StarshipClass"));
 			assertNotNull(editor.getModelTree().getCommands().rename(node("StarshipClass"), "Other"));
@@ -540,7 +549,7 @@ public class AskTest {
 		assertNull(on(() -> shown("querySlow")));
 		now[0] = 61000;
 		waitUntil(() -> shown("querySlow") != null);
-		assertEquals("This is taking long. Another algorithm in More \u203a Options may be faster.", on(() -> shown("querySlow")));
+		assertEquals("This is taking long. You can stop it and try another algorithm in More \u203a Options.", on(() -> shown("querySlow")));
 		slow.go.countDown();
 		waitForTheEnd();
 		on(() -> {
@@ -550,7 +559,7 @@ public class AskTest {
 			assertTrue(items(editor.knowledgeBaseMenu()).get(0).isEnabled());
 			editor.getController().setCurrentMFrag(editor.getModel().getDomainMFragList().get(0));
 			editor.getModelTree().getCommands().addNode(Part.RESIDENT, editor.getController().getCurrentMFrag());
-			assertNotSame("Working out the answer. You can change the model when it is done.", status());
+			assertNotSame("You can change the model when the question ends.", status());
 			return null;
 		});
 		assertTrue(nodes > 0);
@@ -580,7 +589,7 @@ public class AskTest {
 			assertEquals(before, shape.getLocation());
 			assertFalse(editor.getCanvas().isStructureEditable());
 			editor.getCanvas().deleteSelection();
-			assertEquals("the Delete key says why", "Working out the answer. You can change the model when it is done.", status());
+			assertEquals("the Delete key says why", "You can change the model when the question ends.", status());
 			editor.getCanvas().cutSelection();
 			editor.getCanvas().DeleteSelectedShape();
 			assertNotNull(node("StarshipClass"));
@@ -720,7 +729,7 @@ public class AskTest {
 				window.getIO().save(saved, window.getPersistingGraph());
 				fail("the question reads the ontology");
 			} catch (IOException e) {
-				assertEquals("This model is in an ontology, which the question is reading. Save again when the answer is ready.", e.getMessage());
+				assertEquals("This model is in an ontology, which the question is reading. Save again when the question ends.", e.getMessage());
 			}
 			return null;
 		});
@@ -924,6 +933,44 @@ public class AskTest {
 		});
 	}
 
+	/** With the exception of the engine, whose own message is a paragraph about the program's memory. */
+	@Test
+	public void aTableThatIsTooLargeIsSaidInWords() throws Exception {
+		loadSituation();
+		openAbout("HarmPotential", "ST4", "T0");
+		((LaskeySSBNGenerator) commands().getSSBNGenerator()).setMaxTableCells(1000);
+		on(() -> {
+			press("askNow");
+			return null;
+		});
+		waitForTheEnd();
+		on(() -> {
+			String said = shown("queryMessageText");
+			assertTrue(said, said.matches("The table of \\w+\\(\\w+(, \\w+)*\\) would have [\\d,]+ numbers, and the limit is 1,000\\."
+					+ " With fewer entities in the knowledge base, it gets smaller\\."));
+			assertTrue(isShown(button("queryDetails")));
+			return null;
+		});
+	}
+
+	@Test
+	public void theSizesFollowTheLanguage() throws Exception {
+		loadSituation();
+		Words en = new Words(Locale.ENGLISH), pt = new Words(new Locale("pt"));
+		Exception table = new Exception(new SSBNTableTooLargeException("heap", "DangerToSelf__ST0_T0", 9, 4100625, 1048576));
+		assertEquals("The table of DangerToSelf(ST0, T0) would have 4,100,625 numbers, and the limit is 1,048,576."
+				+ " With fewer entities in the knowledge base, it gets smaller.", QueryProblem.reason(table, editor.getModel(), en));
+		assertTrue(QueryProblem.reason(table, editor.getModel(), pt).contains("4.100.625"));
+		assertTrue("the whole message is in the details", QueryProblem.log(table).contains("heap"));
+		assertEquals("The table of DangerToSelf(ST0, T0) would have more numbers than the limit, 1,048,576."
+				+ " With fewer entities in the knowledge base, it gets smaller.",
+				QueryProblem.reason(new SSBNTableTooLargeException("", "DangerToSelf__ST0_T0", 90, Long.MAX_VALUE, 1048576), editor.getModel(), en));
+		assertEquals("The network for this question would need more than 5,000 numbers, which is the limit."
+				+ " With fewer entities in the knowledge base, it gets smaller.",
+				QueryProblem.reason(new SSBNTableTooLargeException("", "A, B", -1, 9000, 5000), editor.getModel(), en));
+		assertEquals("a name that can't be read stays", "Other__X", QueryProblem.asQuestion("Other__X", editor.getModel()));
+	}
+
 	/** The situation says a value that the model rules out. */
 	@Test
 	public void impossibleEvidenceIsSaid() throws Exception {
@@ -991,6 +1038,34 @@ public class AskTest {
 			press(show.get(0));
 			assertTrue(editor.isAsking());
 			assertNotNull(shown("queryProgress"));
+			return null;
+		});
+	}
+
+	/** A key that has to wait says so in the same line, which must not take the way back away. */
+	@Test
+	public void showStaysBesideWhatAKeySays() throws Exception {
+		openAbout("StarshipClass", "ST9");
+		slowDown(true);
+		ask();
+		on(() -> {
+			editor.getCanvas().deleteSelection();
+			assertFalse("the panel is there", button("statusAction").isVisible());
+			esc();
+			editor.getCanvas().deleteSelection();
+			assertEquals("You can change the model when the question ends.", status());
+			assertTrue(button("statusAction").isVisible());
+			press("statusAction");
+			assertTrue(editor.isAsking());
+			assertTrue("Cancel can be reached", isShown(button("queryStop")));
+			return null;
+		});
+		slow.go.countDown();
+		waitForTheEnd();
+		on(() -> {
+			esc();
+			editor.getStatus().setText("Something else");
+			assertFalse("no question runs", button("statusAction").isVisible());
 			return null;
 		});
 	}
@@ -1063,9 +1138,9 @@ public class AskTest {
 	@Test
 	public void theReasonLeavesOutTheNamesOfClasses() {
 		Words words = new Words(Locale.ENGLISH);
-		assertEquals("There is no reason given. Show details has the whole error.", QueryProblem.reason(new NullPointerException(), words));
-		assertEquals("no parents", QueryProblem.reason(new Exception(new Exception(new IOException("no parents"))), words));
+		assertEquals("There is no reason given. Show details has the whole error.", QueryProblem.reason(new NullPointerException(), editor.getModel(), words));
+		assertEquals("no parents", QueryProblem.reason(new Exception(new Exception(new IOException("no parents"))), editor.getModel(), words));
 		assertEquals("There isn't enough memory for this network.",
-				QueryProblem.reason(new Exception(new OutOfMemoryError("Java heap space")), words));
+				QueryProblem.reason(new Exception(new OutOfMemoryError("Java heap space")), editor.getModel(), words));
 	}
 }

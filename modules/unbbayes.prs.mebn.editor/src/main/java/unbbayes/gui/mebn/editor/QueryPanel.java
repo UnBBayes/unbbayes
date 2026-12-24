@@ -179,8 +179,8 @@ class QueryPanel extends JPanel {
 		add(4, form);
 		add(6, uses);
 		add(0, message);
+		add(10, load); // Ask is off when it shows
 		add(10, ask);
-		add(10, load);
 		add(10, details);
 		add(10, addResident);
 		add(6, busyLine);

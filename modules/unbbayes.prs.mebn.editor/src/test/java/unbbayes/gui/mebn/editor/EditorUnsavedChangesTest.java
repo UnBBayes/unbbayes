@@ -10,11 +10,13 @@ import java.awt.GraphicsEnvironment;
 import java.awt.Window;
 import java.io.File;
 import java.lang.reflect.Method;
+import java.lang.reflect.Proxy;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.ResourceBundle;
 import java.util.concurrent.Callable;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
 
@@ -22,6 +24,7 @@ import javax.swing.JButton;
 import javax.swing.JDialog;
 import javax.swing.JFrame;
 import javax.swing.JInternalFrame;
+import javax.swing.JOptionPane;
 import javax.swing.SwingUtilities;
 import javax.swing.text.JTextComponent;
 
@@ -40,6 +43,8 @@ import unbbayes.io.mebn.UbfIO;
 import unbbayes.prs.mebn.MFrag;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
 import unbbayes.prs.mebn.ResidentNode;
+import unbbayes.prs.mebn.ssbn.ISSBNGenerator;
+import unbbayes.util.IBridgeImplementor;
 import unbbayes.util.ResourceController;
 
 /**
@@ -190,6 +195,39 @@ public class EditorUnsavedChangesTest {
 		throw new AssertionError("no question " + title);
 	}
 
+	/** @return the list where the question's entity is typed */
+	private static Container form(Container parent) {
+		for (Component child : parent.getComponents()) {
+			Container found = "argument".equals(child.getName()) ? (Container) child
+					: child instanceof Container ? form((Container) child) : null;
+			if (found != null) {
+				return found;
+			}
+		}
+		return null;
+	}
+
+	/** Waits for a message of the main window and closes it. @return what it said */
+	private static String closeTheMessage() throws Exception {
+		for (int i = 0; i < 400; i++) {
+			String said = on(() -> {
+				for (Window open : Window.getWindows()) {
+					if (open instanceof JDialog && open.isShowing() && TEXT.getString("error").equals(((JDialog) open).getTitle())) {
+						JOptionPane pane = (JOptionPane) ((JDialog) open).getContentPane().getComponent(0);
+						open.dispose();
+						return String.valueOf(pane.getMessage());
+					}
+				}
+				return null;
+			});
+			if (said != null) {
+				return said;
+			}
+			Thread.sleep(25);
+		}
+		throw new AssertionError("no message");
+	}
+
 	private boolean isInTheFile() throws Exception {
 		return danger(new UbfIO().loadMebn(file)).getTableFunction().contains(TYPED);
 	}
@@ -241,6 +279,48 @@ public class EditorUnsavedChangesTest {
 		answer("quitTitle", "quitSaveAndQuit");
 		assertTrue(result(quitting));
 		assertTrue(isInTheFile());
+	}
+
+	/** An ontology can't be written while a question reads it (#2880): the window says so, and stays. */
+	@Test(timeout = 120000)
+	public void aSaveThatIsRefusedDuringAQuestionLeavesTheWindowOpen() throws Exception {
+		CountDownLatch go = new CountDownLatch(1);
+		on(() -> {
+			MEBNEditor editor = window.getEditor();
+			danger(editor.getModel()).setTableFunction(TYPED);
+			editor.getModel().setStorageImplementor((IBridgeImplementor) Proxy.newProxyInstance(getClass().getClassLoader(),
+					new Class<?>[] {IBridgeImplementor.class}, (proxy, method, arguments) -> null));
+			editor.getController().getModelController().setSSBNGenerator((ISSBNGenerator) Proxy.newProxyInstance(getClass().getClassLoader(),
+					new Class<?>[] {ISSBNGenerator.class}, (proxy, method, arguments) -> {
+						if (method.getName().equals("generateSSBN")) {
+							go.await();
+							throw new IllegalStateException("no answer");
+						}
+						return method.getReturnType() == boolean.class ? (Object) false : method.getReturnType() == int.class ? 0 : null;
+					}));
+			editor.openAsk();
+			editor.getQueryPanel().setNode(editor.getModel().getDomainResidentNode("StarshipClass")); // it needs no time step
+			return null;
+		});
+		try {
+			on(() -> {
+				editable(form(window.getEditor().getQueryPanel())).setText("X1");
+				window.getEditor().getQueryPanel().askNow();
+				assertTrue("it runs", window.getEditor().isPaused());
+				return null;
+			});
+			FutureTask<Boolean> closing = close(window);
+			answer("closeQuestionTitle", "closeSave");
+			String said = closeTheMessage();
+			assertTrue(said, said.contains("Save again when the question ends."));
+			assertFalse("the window stays", result(closing));
+			assertFalse(isInTheFile());
+		} finally {
+			go.countDown();
+			while (QueryRun.getCurrent() != null) {
+				Thread.sleep(10);
+			}
+		}
 	}
 
 	/** Nothing was saved when the model moved to the classic editor, so closing that one asks. */

@@ -494,7 +494,7 @@ public class EditorPluginsTest {
 					edit.run();
 					fail("it was edited");
 				} catch (IllegalStateException e) {
-					assertEquals("Working out the answer. You can change the model when it is done.", e.getMessage());
+					assertEquals("You can change the model when the question ends.", e.getMessage());
 				}
 			}
 			assertNull(resident("Late"));
