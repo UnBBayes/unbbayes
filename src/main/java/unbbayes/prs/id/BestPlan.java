@@ -43,6 +43,7 @@ import unbbayes.prs.exception.InvalidParentException;
  * <li>Findings on a node after an open decision leave no plan to follow, so every node is
  * {@link Status#DECIDE_FIRST}. The same goes for a network with a node that is not a chance, decision or utility node
  * with states.</li>
+ * <li>In a network that is too large to calculate, every node is {@link Status#TOO_LARGE}.</li>
  * </ul>
  * The calculation uses the junction tree on a copy: the network and its findings are only read. A network without an open
  * decision has no entries, and its usual results are the ones to show.
@@ -51,6 +52,12 @@ public final class BestPlan {
 
 	/** The most results for which {@link #of(ProbabilisticNetwork)} gives a best choice each. */
 	public static final int DEFAULT_MAX_RESULTS = 100;
+
+	/**
+	 * The most cells of the largest clique, times the results to list: the time grows with both, because the junction tree is calculated
+	 * again for each result (#3531). At this limit it took about 5 s.
+	 */
+	static final long MAX_CELLS_TIMES_RESULTS = 1L << 22;
 
 	/** What an {@link Entry} says about its node. */
 	public enum Status {
@@ -65,7 +72,14 @@ public final class BestPlan {
 		/** No numbers: a decision before this node has equally good choices; {@link Entry#getDecision()} says which one. */
 		TIE,
 		/** No numbers until {@link Entry#getDecision()} is decided. */
-		DECIDE_FIRST
+		DECIDE_FIRST,
+		/**
+		 * No numbers: the diagram is too large (#3531). Either the plan can't be calculated exactly
+		 * ({@link JunctionTreeAlgorithm#isDecisionLinksLeftOut()}), or it would take too long, because there are many results to list in a
+		 * large diagram. In the second case, it can help to enter what is already known: there are fewer results then. Every node has
+		 * this status, and {@link Entry#getDecision()} is null, because making a decision usually doesn't help.
+		 */
+		TOO_LARGE
 	}
 
 	/** One result of what is known when a decision is made, and the best choice then. */
@@ -210,6 +224,11 @@ public final class BestPlan {
 		return entries.get(node);
 	}
 
+	/** Leaves the compilation of the copy when the size of its junction tree is known. */
+	private static final class TooLarge extends RuntimeException {
+		private static final long serialVersionUID = 1L;
+	}
+
 	/** One calculation: the copy, its compiled junction tree, and the findings of the user. */
 	private static final class Solver {
 		private final ProbabilisticNetwork net;
@@ -217,7 +236,20 @@ public final class BestPlan {
 		private final BestPlan plan;
 		/** From each node to its copy. */
 		private final Map<Node, Node> copies = new HashMap<Node, Node>();
-		private final JunctionTreeAlgorithm algorithm = new JunctionTreeAlgorithm();
+		/** Stops before any table is made if the diagram is too large. */
+		private final JunctionTreeAlgorithm algorithm = new JunctionTreeAlgorithm() {
+			@Override
+			public List<INode> triangulate(ProbabilisticNetwork copy) {
+				List<INode> order = super.triangulate(copy);
+				if (isDecisionLinksLeftOut()
+						|| getLastTriangulationReport().getChosenLargestCliqueCells() > MAX_CELLS_TIMES_RESULTS / resultsToList) {
+					throw new TooLarge();
+				}
+				return order;
+			}
+		};
+		/** The results for each of which the junction tree is calculated again; at least 1. */
+		private long resultsToList = 1;
 		/** Utilities closer than this are equal: the junction tree works with float numbers. */
 		private double tolerance;
 
@@ -245,15 +277,26 @@ public final class BestPlan {
 			DecisionNode first = open.get(0);
 			plan.firstOpenDecision = first.getName();
 			Set<Node> after = after(first);
-			if (!isSupported() || hasFinding(after)) {
+			boolean findingAfter = false; // under such a finding an option can be impossible, and its number a 0 that means nothing (#3490)
+			for (DecisionNode decision : open) {
+				findingAfter |= hasFinding(after(decision));
+			}
+			for (DecisionNode decision : open.subList(0, Math.min(2, open.size()))) { // the plan gets no further
+				long results = combinations(unknownWhenDeciding(decision, decisions));
+				if (results <= maxResults) {
+					resultsToList = Math.max(resultsToList, results);
+				}
+			}
+			boolean decideFirst = !isSupported() || findingAfter;
+			if (decideFirst || !copyAndCompile()) {
 				for (Node node : net.getNodes()) {
 					if (!isObserved(node)) {
-						putWithout(node, Status.DECIDE_FIRST, first);
+						// in a diagram that is too large, a decision that is made brings no numbers (#3531)
+						putWithout(node, decideFirst ? Status.DECIDE_FIRST : Status.TOO_LARGE, decideFirst ? first : null);
 					}
 				}
 				return;
 			}
-			copyAndCompile();
 
 			// the first open decision: one best choice if everything it depends on is known
 			Map<Node, Integer> assumed = new LinkedHashMap<Node, Integer>();
@@ -450,7 +493,8 @@ public final class BestPlan {
 					: node instanceof UtilityNode ? ((UtilityNode) node).getProbabilityFunction() : null;
 		}
 
-		private void copyAndCompile() {
+		/** @return false if the copy is too large: see {@link Status#TOO_LARGE} */
+		private boolean copyAndCompile() {
 			ProbabilisticNetwork copy = new ProbabilisticNetwork(net.getName());
 			copy.setCreateLog(false);
 			for (Node node : net.getNodes()) {
@@ -498,7 +542,15 @@ public final class BestPlan {
 				throw new IllegalStateException(e.getMessage(), e);
 			}
 			algorithm.setNetwork(copy);
-			algorithm.run();
+			try {
+				algorithm.run();
+			} catch (IllegalStateException e) {
+				if (e.getCause() instanceof TooLarge) {
+					return false;
+				}
+				throw e;
+			}
+			return true;
 		}
 
 		/** Enters the user's findings and then these ones, which win, and updates every marginal of the copy. */
@@ -613,7 +665,7 @@ public final class BestPlan {
 		private void putWithout(Node node, Status status, DecisionNode decision) {
 			if (!(node instanceof UtilityNode)) {
 				Entry entry = new Entry(node, status);
-				entry.decision = decision.getName();
+				entry.decision = decision == null ? null : decision.getName();
 				plan.entries.put(node, entry);
 			}
 		}
