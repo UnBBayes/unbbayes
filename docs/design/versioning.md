@@ -259,8 +259,9 @@ If Rommel rejects trigger 2, only edit 7's id rename is skipped, and `core-java-
   repository's descriptors were like that (20 and 60), so those 4.x plug-ins would load on 5.0 (#3167).
 - **Core 5.0 refuses the older ZIPs** (Uber TL, 2026-12-24, #3167). JPF alone would accept most of them, so our own
   loader (#2395) applies the rule. It changes nothing on a 4.x core:
-  - a plug-in whose import of the core names another major version than the running core, or no version, isn't
-    loaded. No version counts as 4, and `match="greater-or-equal"` doesn't get around the rule;
+  - a plug-in whose import of the core names another major version than the running core, or no version, or a
+    plug-in that doesn't import the core at all, isn't loaded. The last two count as 4, and
+    `match="greater-or-equal"` doesn't get around the rule;
   - a plug-in that needs a refused one isn't loaded either, and the message says which one is missing;
   - one message, in English and Portuguese, names every refused plug-in with its version, and says that it was made
     for UnBBayes 4 and needs a newer version. UnBBayes and the other plug-ins start normally;

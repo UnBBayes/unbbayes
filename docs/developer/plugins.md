@@ -136,8 +136,9 @@ a plug-in made for 4.x. It will name the plug-in and say that it needs a newer v
 - **Which version to write:** the core you build and test with, or an older one that you have tested too. Don't write the
   newest one by habit: people with an older 4.x could then not use your plug-in.
 - **Import the core even if you import another plug-in**, such as MEBN. That import says nothing about the core.
-- **Without a version, or with `match="greater-or-equal"`,** UnBBayes 4.x accepts the plug-in on any later core. 5.0 will still
-  refuse it, unless the version you write is a 5.x.
+- **Without a version, with `match="greater-or-equal"`, or without importing the core at all,** UnBBayes 4.x accepts the
+  plug-in on any later core. 5.0 will still refuse it, unless the version you write is a 5.x: no version, or no import of
+  the core, counts as 4.
 
 In this repository, `tools/checks/plugin_imports.py` checks every plug-in that ships. Those that don't follow the rule yet
 are listed in `tools/checks/allowlist.toml`. Each one changes with its next version.
