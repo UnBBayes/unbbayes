@@ -1,5 +1,6 @@
 package unbbayes.gui.mebn.editor;
 
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
@@ -35,6 +36,7 @@ import java.util.prefs.Preferences;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
+import com.formdev.flatlaf.util.UIScale;
 import javax.imageio.ImageIO;
 import javax.swing.AbstractButton;
 import javax.swing.JButton;
@@ -57,6 +59,8 @@ import org.junit.rules.TemporaryFolder;
 import unbbayes.controller.mebn.ModelController;
 import unbbayes.draw.CanvasPalette;
 import unbbayes.draw.NodeStyle;
+import unbbayes.draw.UCanvas;
+import unbbayes.draw.UShape;
 import unbbayes.gui.BeliefCanvas;
 import unbbayes.gui.GraphPane;
 import unbbayes.gui.NetworkWindow;
@@ -883,50 +887,141 @@ public class BeliefsViewTest {
 	@Test
 	public void eachViewSavesItsOwnPicture() throws Exception {
 		askAboutDanger();
-		File answer = new File(folder.getRoot(), "answer.png");
-		List<BufferedImage> classic = new ArrayList<>(); // what the classic window would ask a file for
+		File file = new File(folder.getRoot(), "picture.png");
 		on(() -> {
-			java.lang.reflect.Field field = MEBNEditor.class.getDeclaredField("classic");
-			field.setAccessible(true);
-			field.set(editor, new ClassicViews(commands(), () -> null) {
-
-				@Override
-				void savePicture(GraphPane canvas) {
-					paint(canvas.getGraphViewport(), (int) canvas.getBiggestPoint().getX(), (int) canvas.getBiggestPoint().getY());
-				}
-
-				@Override
-				void savePicture(JComponent picture) {
-					paint(picture, picture.getWidth(), picture.getHeight());
-				}
-
-				private void paint(Component what, int width, int height) {
-					BufferedImage image = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB);
-					what.paint(image.getGraphics());
-					classic.add(image);
-				}
-			});
-			beliefs().getFiles().setChoose(chooser -> answer);
-
-			saveAsPicture();
-			assertEquals(0, classic.size());
-			assertEquals(2 * beliefs().getCanvas().getContentBounds().width, ImageIO.read(answer).getWidth());
-			assertTrue(answer.delete());
-
-			editor.getHeader().views.setSelectedIndex(1);
-			layOut(editor);
-			saveAsPicture();
-			assertEquals(1, classic.size());
-			assertEquals(editor.getMap().picture().getSize(), new Dimension(classic.get(0).getWidth(), classic.get(0).getHeight()));
-
-			editor.getHeader().views.setSelectedIndex(0);
-			layOut(editor);
-			saveAsPicture();
-			assertEquals(2, classic.size());
-			assertFalse("the answer isn't saved again", answer.exists());
-			for (BufferedImage image : classic) {
+			beliefs().getFiles().setChoose(chooser -> file);
+			List<BufferedImage> pictures = new ArrayList<>();
+			for (int view : new int[] {2, 1, 0}) {
+				editor.getHeader().views.setSelectedIndex(view);
+				layOut(editor);
+				saveAsPicture();
+				pictures.add(ImageIO.read(file));
+				assertTrue(file.delete());
+			}
+			assertEquals(2 * beliefs().getCanvas().getContentBounds().width, pictures.get(0).getWidth());
+			assertEquals(2 * editor.getMap().picture().getWidth(), pictures.get(1).getWidth());
+			assertEquals(2 * editor.getMap().picture().getHeight(), pictures.get(1).getHeight());
+			assertEquals(2 * AnswerFiles.pictureOf(editor.getCanvas(), UIScale.scale(24)).getWidth(), pictures.get(2).getWidth());
+			for (BufferedImage image : pictures) {
 				assertTrue("something is drawn", Arrays.stream(image.getRGB(0, 0, image.getWidth(), image.getHeight(), null, 0, image.getWidth()))
 						.distinct().count() > 10);
+			}
+			return null;
+		});
+	}
+
+	/** Before, the picture ended where the smaller nodes of the classic window would (#3660). */
+	@Test
+	public void theModelsPictureHasEveryNodeWholeAtAnyZoomAndPlace() throws Exception {
+		File file = new File(folder.getRoot(), "model.png");
+		on(() -> {
+			beliefs().getFiles().setChoose(chooser -> file);
+			editor.getModelTree().getCommands().open(editor.getModel().getMFragByName("SensorReport_MFrag"));
+			layOut(editor);
+			GraphPane canvas = editor.getCanvas();
+			canvas.setZoom(1);
+			Rectangle all = canvas.getContentBounds();
+			int margin = UIScale.scale(24);
+			BufferedImage first = null;
+			for (double zoom : new double[] {1, 0.5, 2}) {
+				canvas.setZoom(zoom);
+				layOut(editor);
+				canvas.scrollRectToVisible(new Rectangle(canvas.getWidth() - 1, canvas.getHeight() - 1, 1, 1));
+				saveAsPicture();
+				BufferedImage picture = ImageIO.read(file);
+				assertTrue(file.delete());
+				assertEquals("the view stays as it was", zoom, canvas.getZoom(), 0);
+				assertEquals(2 * (all.width + 2 * margin), picture.getWidth());
+				assertEquals(2 * (all.height + 2 * margin), picture.getHeight());
+				if (first == null) {
+					first = picture;
+					int background = picture.getRGB(1, 1);
+					for (Component node : canvas.getComponents()) {
+						if (node instanceof UShape && node.isVisible() && node.getWidth() > 0) {
+							Point middle = new Point(node.getX() + node.getWidth() / 2 - all.x + margin, node.getY() + node.getHeight() / 2 - all.y + margin);
+							assertTrue(node.getName(), Arrays.stream(picture.getRGB(2 * middle.x - 20, 2 * middle.y - 6, 40, 12, null, 0, 40))
+									.anyMatch(color -> color != background));
+						}
+					}
+					for (int x = 0; x < picture.getWidth(); x++) { // nothing reaches the edge, and there are no dots
+						assertEquals(background, picture.getRGB(x, 0));
+						assertEquals(background, picture.getRGB(x, picture.getHeight() - 1));
+					}
+					for (int y = 0; y < picture.getHeight(); y++) {
+						assertEquals(background, picture.getRGB(0, y));
+						assertEquals(background, picture.getRGB(picture.getWidth() - 1, y));
+					}
+				} else {
+					assertArrayEquals("zoom " + zoom, pixels(first), pixels(picture));
+				}
+			}
+			return null;
+		});
+	}
+
+	/** The canvas of the beliefs puts its cards in the middle, so they have another place at each zoom. */
+	@Test
+	public void thePictureOfEachViewIsTheSameAtAnyZoom() throws Exception {
+		askAboutDanger();
+		File file = new File(folder.getRoot(), "zoom.png");
+		on(() -> {
+			beliefs().getFiles().setChoose(chooser -> file);
+			for (int view : new int[] {2, 1, 0}) {
+				editor.getHeader().views.setSelectedIndex(view);
+				layOut(editor);
+				UCanvas canvas = view == 2 ? beliefs().getCanvas() : view == 1 ? editor.getMap().getCanvas() : editor.getCanvas();
+				BufferedImage first = null;
+				for (double zoom : new double[] {1, 0.4, 2}) {
+					canvas.setZoom(zoom);
+					layOut(editor);
+					saveAsPicture();
+					BufferedImage picture = ImageIO.read(file);
+					assertTrue(file.delete());
+					if (first == null) {
+						first = picture;
+					}
+					assertArrayEquals("view " + view + ", zoom " + zoom, pixels(first), pixels(picture));
+				}
+			}
+			return null;
+		});
+	}
+
+	private static int[] pixels(BufferedImage image) {
+		return image.getRGB(0, 0, image.getWidth(), image.getHeight(), null, 0, image.getWidth());
+	}
+
+	/** Without room for a sharp picture it is saved at its own size, and without room for that a message says so, in all three views (#3660). */
+	@Test
+	public void aPictureThatIsTooLargeIsNotSavedAndAMessageSaysSo() throws Exception {
+		askAboutDanger();
+		File file = new File(folder.getRoot(), "large.png");
+		on(() -> {
+			List<String> warnings = new ArrayList<>();
+			editor.setWarn(warnings::add);
+			beliefs().getFiles().setChoose(chooser -> file);
+			for (int view : new int[] {2, 1, 0}) {
+				editor.getHeader().views.setSelectedIndex(view);
+				layOut(editor);
+				beliefs().getFiles().setRoom(() -> Long.MAX_VALUE);
+				saveAsPicture();
+				BufferedImage sharp = ImageIO.read(file);
+				int width = sharp.getWidth() / 2, height = sharp.getHeight() / 2;
+				beliefs().getFiles().setRoom(() -> 4L * width * height);
+				assertTrue(file.delete());
+				saveAsPicture();
+				assertEquals(width, ImageIO.read(file).getWidth());
+				assertEquals(height, ImageIO.read(file).getHeight());
+				assertEquals(Collections.emptyList(), warnings);
+
+				assertTrue(file.delete());
+				beliefs().getFiles().setRoom(() -> 4L * width * height - 4);
+				saveAsPicture();
+				assertFalse(file.exists());
+				Words words = new Words(Locale.ENGLISH);
+				assertEquals(Collections.singletonList("large.png wasn't saved. The picture would have " + words.number(width) + " \u00d7 "
+						+ words.number(height) + " pixels, and there isn't enough memory for it."), warnings);
+				warnings.clear();
 			}
 			return null;
 		});
