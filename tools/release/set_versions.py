@@ -591,7 +591,7 @@ def _notes_for(root, folder):
         folder = folder.parent
 
 
-def missing_notes_sections(root, versions, shipped, release=False, skipped=None):
+def missing_notes_sections(root, versions, shipped, release=False, skipped=None, scope=None):
     """``(folder, artifactId, version, why)`` for each module version with no RELEASE.txt section (#2319).
 
     Every version that shipped in a ZIP gets a section, even one that only says it was released with a core
@@ -604,11 +604,14 @@ def missing_notes_sections(root, versions, shipped, release=False, skipped=None)
 
     ``release`` (``is_release``, #2856, #3065): a shipped version newer than the one ``versions`` names is not asked
     for, because this release carries the older one. Each one let through is appended to ``skipped`` (a list), if given,
-    as a line to print."""
+    as a line to print.
+
+    ``scope``: a predicate on the artifactId; only the modules it keeps are asked for. A product's release branch asks for
+    that product's own (#3279): ``release/mebn-1.23.2`` was red for Learning 0.2.0, published after its cut."""
     found = []
     for pom in _files(root, "pom.xml"):
         artifact, _ = _project(_read(pom))
-        if artifact is None or artifact == "unbbayes.modules":
+        if artifact is None or artifact == "unbbayes.modules" or (scope is not None and not scope(artifact)):
             continue
         wanted = {}
         if artifact in versions:
@@ -1065,7 +1068,8 @@ def main(argv=None):
                         help="with --check-frozen-pr: the release/* branch the PR targets (skipped: its own PRs write its "
                              "notes); on a core release (release/x.y.z) a section newer than the version versions.txt carries may "
                              "be missing (#2856). With --check-shipped-notes: the branch or tag checked; on any release branch "
-                             "or tag, newer published versions than the one versions.txt carries aren't asked for (#3065). "
+                             "or tag, newer published versions than the one versions.txt carries aren't asked for (#3065), and on a "
+                             "product's only its own modules are (#3279). "
                              "With --check-frozen: the branch or tag checked; on a release branch or tag, a section may be "
                              "the copy it got at its cut from main (#3170)")
     parser.add_argument("--check-shipped-notes", action="store_true",
@@ -1097,8 +1101,12 @@ def main(argv=None):
                 return 1
         since = None if args.since == "all" else args.since
         skipped = []
+        scope = None
+        if is_release(args.target):  # a product's branch or tag is asked for its own modules, as its version steps are (#3279)
+            import check_version_steps as steps  # imports this module
+            scope = steps.branch_scope([steps.tag_branch(args.target)])
         missing = missing_notes_sections(root, read_versions(args.versions), shipped_module_versions(records, since),
-                                         is_release(args.target), skipped)
+                                         is_release(args.target), skipped, scope)
         pending = []
         if is_release(args.target):  # what this release ships must be assembled (#2797)
             import fragments  # imports this module

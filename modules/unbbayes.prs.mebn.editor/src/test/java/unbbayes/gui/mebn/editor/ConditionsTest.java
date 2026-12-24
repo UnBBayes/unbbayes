@@ -168,6 +168,18 @@ public class ConditionsTest {
 		wrong("", "", words.get("conditionEmpty"));
 	}
 
+	/** A formula shows &hellip; where a part is missing (#3545). It isn't a name, so the problem is what is missing there. */
+	@Test
+	public void aMissingPartIsNamed() {
+		String gap = "\u2026";
+		wrong("DangerToSelf(s, " + gap + ") = Never", gap, words.get("conditionNoArgument", 2, "DangerToSelf",
+				model.getDomainResidentNode("DangerToSelf").getOrdinaryVariableList().get(1).getValueType()));
+		wrong("s = " + gap, gap, words.get("conditionMissing", "="));
+		wrong("\u00ac (" + gap + " = s)", gap, words.get("conditionMissing", "("));
+		wrong(gap + " = s", gap, words.get("conditionBegin"));
+		wrong("\u2200(" + gap + ") (s = st)", gap, words.get("conditionBound", "\u2200"));
+	}
+
 	@Test
 	public void anEntityCanBeCompared() {
 		Entities entities = new Entities(new ModelController(model), words);

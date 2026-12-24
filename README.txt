@@ -70,6 +70,12 @@ python3 tools/release/set_versions.py tools/release/versions.txt --check-poms
 section, even one that only says it was released with this core version (#2319, docs/design/versioning.md
 section 4). The Build workflow checks it on release/** branches and tags; to run it by hand:
 python3 tools/release/set_versions.py tools/release/versions.txt --check-shipped-notes
+On a release branch or tag, and in a pull request into a release branch, CI runs the checks of 2c and 2d with the
+scripts of main's newest commit, not the branch's own (#3279). To run them by hand, the same way, with
+the release branch checked out:
+python3 tools/release/release_checks.py tree --target release/<version>
+If a mistake on main turns the release red, fix main and run the failed job again. On a branch, never on a tag,
+tools/release/checks-commit.txt can hold the checks at an older commit of main (docs/design/versioning.md section 4).
 2e. Before the tag, main must have the release branch's final RELEASE.txt sections: once the tag exists, --check-frozen
 fails on every change into main until they are equal (#3112). Compare the two, as they are on GitHub, and put any
 difference on main in a pull request (CI lets one through that makes the section exactly the branch's):

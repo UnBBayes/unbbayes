@@ -8,8 +8,11 @@ import java.io.FileReader;
 import java.io.IOException;
 import java.io.PrintStream;
 import java.io.StreamTokenizer;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.text.MessageFormat;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.Iterator;
@@ -35,7 +38,7 @@ import unbbayes.prs.mebn.entity.ObjectEntityInstance;
 import unbbayes.prs.mebn.entity.ObjectEntityInstanceOrdereable;
 import unbbayes.prs.mebn.entity.StateLink;
 import unbbayes.prs.mebn.entity.exception.ObjectEntityHasInstancesException;
-import unbbayes.prs.mebn.entity.exception.TypeException;
+import unbbayes.prs.mebn.ssbn.StepOrder;
 import unbbayes.util.Debug;
 
 /**
@@ -56,6 +59,9 @@ public class UbfIO implements MebnIO {
 		unbbayes.util.ResourceController.newInstance().getBundle(unbbayes.io.mebn.resources.IoUbfResources.class.getName());	
 	
 	private MebnIO prowlIO = null;	// stores files w/ .owl extension
+
+	/** Whether {@link #saveMebn} already looked for steps without an order. */
+	private boolean askedToCheckSteps;
 		
 	
 	private String[][] tokens = { // tokens used for .ubf file construction
@@ -107,6 +113,14 @@ public class UbfIO implements MebnIO {
 	/** Supported file extensions for loading and savin time (no dots) */
 	public static final String[] SUPPORTED_EXTENSIONS = {FILE_EXTENSION};
 
+	/** The heading of the file's last part, without the accents: "Object Entity Instances" in English and in Portuguese */
+	private static final List<String> LAST_PART_HEADINGS = Arrays.asList("Object Entity Instances", "Instncias de Entidades Objetos");
+	
+	private static final double VERSION_WITH_LAST_PART = 0.03;
+	
+	/** The most names in one line of a message */
+	private static final int LONGEST_LIST = 12;
+	
 	private String name = "UnBBayes Format for MEBN";
 	
 	private boolean toUseOrderOfUBFFile = true;
@@ -460,83 +474,115 @@ public class UbfIO implements MebnIO {
 		} // while not EOF
 	}
 	
+	/**
+	 * Gives the ordered entities their order. Instances that the .owl file has and this one doesn't name stay in the model without
+	 * an order, and the user hears which ones: they used to disappear without a word (#3584).
+	 */
 	private void updateObjectEntities(StreamTokenizer st, MultiEntityBayesianNetwork mebn ) 
 	throws IOException, ClassCastException {
 		
 		ObjectEntity objectEntity = null;
-		
-		/*
-		 * Since before setting an objectEntity w/ order we must remove all instances of it,
-		 * but we need to keep track of what instances were declared within OWL file, then we
-		 * just save their names and clear them when order shall be set 
-		 */
-		List<String> owlDeclaredInstanceNames = null;
+		List<String> unplaced = new ArrayList<String>(); // the .owl file's instances of the entity that have no place yet
 		while (st.nextToken() != st.TT_EOF) {
-			//System.out.println(">> Read (str)" + st.sval + " from UBF");
-			//System.out.println(">> Read (number)" + st.nval + " from UBF");
-			
 			if (st.ttype != st.TT_WORD) {
 				continue;
 			}
-			// determine considered mfrag
 			if ( this.getToken("ObjectEntityDeclarator").equals(st.sval) )  {
+				keepUnplaced(objectEntity, unplaced, mebn);
+				unplaced.clear();
 				String entityName = readName(st);
-				if (entityName != null) {
-					objectEntity = mebn.getObjectEntityContainer().getObjectEntityByName(entityName);
-					// initiate tracking of entity instances
-					owlDeclaredInstanceNames = new ArrayList<String>();
+				objectEntity = entityName == null ? null : mebn.getObjectEntityContainer().getObjectEntityByName(entityName);
+				if (objectEntity != null) {
+					for (ObjectEntityInstance entityInstance : objectEntity.getInstanceList()) {
+						unplaced.add(entityInstance.getName());
+					}
+					// an entity can become ordered only while it has no instances
+					mebn.getObjectEntityContainer().clearAllInstances(objectEntity);
+					try {
+						objectEntity.setOrdereable(true);
+					} catch (ObjectEntityHasInstancesException e) {
+						e.printStackTrace();
+					}
 				}
-			}
-			
-			
-			if (objectEntity == null) {
-				//System.out.println("ObjectEntity still not found");
-				continue;
-			}else{
-				// store already declared instances
-				for (ObjectEntityInstance entityInstance : objectEntity.getInstanceList()) {
-					owlDeclaredInstanceNames.add(entityInstance.getName());
+			} else if (objectEntity != null && this.getToken("EntityInstancesDeclarator").equals(st.sval) )  {
+				List<String> names = readNames(st);
+				// the reader of the .owl file puts _ before a name that starts with a digit (#3264)
+				names.replaceAll(name -> !unplaced.contains(name) && Character.isDigit(name.charAt(0)) ? "_" + name : name);
+				names.retainAll(unplaced); // only the instances that the .owl file has too
+				if (st.ttype == StreamTokenizer.TT_EOF && !names.isEmpty()) {
+					// the file may end inside the last name: T1 can be what is left of T10
+					String last = names.get(names.size() - 1);
+					if (unplaced.stream().anyMatch(name -> name.startsWith(last) && !names.contains(name))) {
+						names.remove(names.size() - 1);
+					}
 				}
-				// clear instances in order to let it have order
-				mebn.getObjectEntityContainer().clearAllInstances(objectEntity);
-				try {
-					objectEntity.setOrdereable(true);
-				} catch (ObjectEntityHasInstancesException e) {
-					// TODO Auto-generated catch block
-					e.printStackTrace();
-				}
-			}
-			
-			if (st.ttype != st.TT_WORD) {
-				continue;
-			}
-			// Set NextOrdinalVarDeclarator
-			if ( this.getToken("EntityInstancesDeclarator").equals(st.sval) )  {
 				ObjectEntityInstanceOrdereable prev = null; 
-				while (nextInLine(st)) {
-					if (st.ttype == st.TT_WORD) {
-						String name = st.sval;
-						if (!owlDeclaredInstanceNames.contains(name)) {
-							// we should only add the instances also declared previously in OWL file
-							continue;
-						}
-						try {
-							ObjectEntityInstanceOrdereable oe = (ObjectEntityInstanceOrdereable)objectEntity.addInstance(name); 
-							mebn.getObjectEntityContainer().addEntityInstance(oe);
-							oe.setPrev(prev);
-							if(prev!=null) prev.setProc(oe);
-							prev = oe; 
-						} catch (TypeException e) {
-							// TODO Auto-generated catch block
-							e.printStackTrace();
-						} catch(Exception ex){
-							ex.printStackTrace(); 
+				for (String name : names) {
+					if (unplaced.remove(name)) { // once, also when the file names it twice
+						ObjectEntityInstanceOrdereable instance = addInstance(name, objectEntity, mebn);
+						if (instance != null) {
+							instance.setPrev(prev);
+							if (prev != null) {
+								prev.setProc(instance);
+							}
+							prev = instance;
 						}
 					}
 				}
 			}
-			
 		} // while not EOF
+		keepUnplaced(objectEntity, unplaced, mebn);
+	}
+	
+	/** Adds the instances that have no place in the order, and says so when that leaves the order incomplete. */
+	private void keepUnplaced(ObjectEntity entity, List<String> unplaced, MultiEntityBayesianNetwork mebn) {
+		Collections.sort(unplaced); // the .owl file gives them in any order
+		for (String name : unplaced) {
+			addInstance(name, entity, mebn);
+		}
+		if (!unplaced.isEmpty() && StepOrder.isMissing(entity)) {
+			int shown = unplaced.size() > LONGEST_LIST ? LONGEST_LIST - 1 : unplaced.size();
+			String names = String.join(", ", unplaced.subList(0, shown));
+			if (shown < unplaced.size()) {
+				names = MessageFormat.format(resource.getString("UbfNamesMore"), names, unplaced.size() - shown);
+			}
+			mebn.addOpeningNotice(MessageFormat.format(resource.getString("UbfOrderIncomplete"), entity.getName(), names));
+		}
+	}
+	
+	private static ObjectEntityInstanceOrdereable addInstance(String name, ObjectEntity entity, MultiEntityBayesianNetwork mebn) {
+		try {
+			ObjectEntityInstanceOrdereable instance = (ObjectEntityInstanceOrdereable) entity.addInstance(name);
+			mebn.getObjectEntityContainer().addEntityInstance(instance);
+			return instance;
+		} catch (Exception e) {
+			e.printStackTrace();
+			return null;
+		}
+	}
+	
+	/**
+	 * Whether the file ends before its last part. Since version {@value #VERSION_WITH_LAST_PART}, every file has the heading of that
+	 * part, in English or Portuguese, also when no entity is ordered. After it come two lines for each ordered entity.
+	 */
+	private boolean endsTooEarly(File file, double version) throws IOException {
+		if (version < VERSION_WITH_LAST_PART) {
+			return false;
+		}
+		boolean lastPart = false;
+		String lastLine = "";
+		String comment = this.getToken("CommentInitiator");
+		// the heading has accents in Portuguese, in the encoding of the computer that saved the file
+		for (String line : new String(Files.readAllBytes(file.toPath()), StandardCharsets.ISO_8859_1).split("[\r\n]+")) {
+			line = line.trim();
+			if (line.startsWith(comment)) {
+				lastPart |= LAST_PART_HEADINGS.contains(line.substring(comment.length()).trim().replaceAll("[^ -~]", ""));
+			} else if (!line.isEmpty()) {
+				lastPart |= line.startsWith(this.getToken("ObjectEntityDeclarator") + this.getToken("AttributionSeparator"));
+				lastLine = lastPart ? line : "";
+			}
+		}
+		return !lastPart || !(lastLine.isEmpty() || lastLine.startsWith(this.getToken("EntityInstancesDeclarator")));
 	}
 	
 	/**
@@ -741,8 +787,21 @@ public class UbfIO implements MebnIO {
 	 * @see unbbayes.io.BaseIO#save(java.io.File, unbbayes.prs.Graph)
 	 */
 	public void save(File output, Graph net) throws IOException {
+		askedToCheckSteps = false;
 		this.saveMebn(output, (MultiEntityBayesianNetwork)net);
 		((MultiEntityBayesianNetwork)net).markSaved(); // here, because the PR-OWL 2 formats have a saveMebn of their own
+		if (!askedToCheckSteps) { // the same goes for this
+			askToCheckSteps((MultiEntityBayesianNetwork) net);
+		}
+	}
+
+	/** Says so when steps had no order: the file gives them one, so opening it won't show that it was missing (#3550). */
+	private void askToCheckSteps(MultiEntityBayesianNetwork mebn) {
+		askedToCheckSteps = true;
+		String unordered = StepOrder.savedWithoutOrder(mebn);
+		if (unordered != null) {
+			mebn.giveSaveNotice(unordered);
+		}
 	}
 	
 	/**
@@ -881,6 +940,10 @@ public class UbfIO implements MebnIO {
 					+ resource.getString("MFragConfigError"));
 		}
 
+		if (endsTooEarly(file, version)) {
+			mebn.addOpeningNotice(MessageFormat.format(resource.getString("UbfIncomplete"), file.getName(), prowlFile.getName()));
+		}
+		
 	    // treating object entity (instances) information (mainly, ordenable entities)
 		updateObjectEntities(st, mebn);
 		useNewInstancesInFormulas(mebn);
@@ -897,6 +960,7 @@ public class UbfIO implements MebnIO {
 			throws IOException, IOMebnException {
 		// both files are complete before an old one is replaced, and the .ubf comes last (#3242)
 		SafeSave.write(withExtension(file), written -> writeFiles(written, mebn));
+		askToCheckSteps(mebn);
 	}
 
 	/** Writes the .ubf file, and its .owl beside it. */

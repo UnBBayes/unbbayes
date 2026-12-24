@@ -12,7 +12,7 @@ import unbbayes.gui.NetworkWindow;
 import unbbayes.gui.GraphPane;
 import unbbayes.gui.EditableCanvasWindow;
 import unbbayes.gui.UnBBayesFrame;
-import unbbayes.gui.mebn.IncompleteConditionsMessage;
+import unbbayes.gui.mebn.OpenedModelMessage;
 import unbbayes.gui.mebn.MEBNNetworkWindow;
 import unbbayes.io.BaseIO;
 import unbbayes.io.mebn.UbfIO;
@@ -55,6 +55,7 @@ public class MEBNEditorWindow extends UnBBayesModule implements EditableCanvasWi
 				editor.close(); // setClosed(true) doesn't dispose
 			}
 		});
+		model.setSaveNotices(editor::warnLater);
 		model.startTrackingChanges(); // last: from here on the changes are the user's
 	}
 
@@ -191,7 +192,7 @@ public class MEBNEditorWindow extends UnBBayesModule implements EditableCanvasWi
 		window.setFile(file);
 		window.editor.sayOpened(file.getName());
 		dispose();
-		IncompleteConditionsMessage.showFor(window, (MultiEntityBayesianNetwork) graph);
+		OpenedModelMessage.showFor(window, (MultiEntityBayesianNetwork) graph);
 		return window;
 	}
 

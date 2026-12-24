@@ -32,10 +32,12 @@ import org.junit.Test;
 
 import unbbayes.io.mebn.UbfIO;
 import unbbayes.prs.Node;
+import unbbayes.prs.mebn.MFrag;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
 import unbbayes.prs.mebn.entity.Entity;
 import unbbayes.prs.mebn.entity.ObjectEntity;
 import unbbayes.prs.mebn.entity.ObjectEntityInstance;
+import unbbayes.prs.mebn.ssbn.StepOrder;
 
 /** The side bar's <i>Entities</i> tab and what the inspector shows about a type or an entity (#2879). */
 public class EntityTreeTest {
@@ -274,6 +276,20 @@ public class EntityTreeTest {
 		});
 	}
 
+	/** The names of MFrags and nodes are taken too (#3596). */
+	@Test
+	public void aTypeDoesNotGetTheNameOfAnMFragOrANode() throws Exception {
+		on(() -> {
+			Words words = new Words(Locale.ENGLISH);
+			Entities entities = new Entities(editor.getController().getModelController(), words);
+			MFrag mfrag = model.getDomainMFragList().get(0);
+			for (String name : new String[] { mfrag.getName(), mfrag.getResidentNodeList().get(0).getName() }) {
+				assertEquals(words.get("nameTaken", name), entities.rename(type("Starship"), name));
+				assertEquals("Starship", type("Starship").getName());
+			}
+		});
+	}
+
 	@Test
 	public void aTypeAddedUnderAnotherIsShownUnderIt() throws Exception {
 		ObjectEntity ship = type("Starship");
@@ -316,6 +332,34 @@ public class EntityTreeTest {
 		on(() -> {
 			assertEquals("also in the side bar", Arrays.asList("T0", "T1", "T2", "T3"), names("TimeStep"));
 			assertSame(entity("T0"), tree().selected());
+		});
+	}
+
+	/** Steps that a program added without an order (#3550). */
+	@Test
+	public void stepsWithoutAnOrderAreListedAndMovingOneSetsIt() throws Exception {
+		on(() -> select("TimeStep"));
+		on(() -> {
+			assertFalse(part("noOrder").isVisible());
+			ObjectEntity steps = type("TimeStep");
+			model.getObjectEntityContainer().clearAllInstances(steps);
+			for (String name : new String[] {"T9", "T10", "T1"}) {
+				model.getObjectEntityContainer().addEntityInstance(steps.addInstance(name));
+			}
+			select("Starship");
+		});
+		on(() -> select("TimeStep"));
+		on(() -> {
+			assertEquals("in the order they were added", Arrays.asList("T9", "T10", "T1"), names("TimeStep"));
+			assertEquals(3, order().getModel().getSize());
+			assertTrue(part("noOrder").isVisible());
+			order().setSelectedIndex(2);
+			press(part("moveUp"));
+		});
+		on(() -> {
+			assertEquals(Arrays.asList("T9", "T1", "T10"), names("TimeStep"));
+			assertFalse(part("noOrder").isVisible());
+			assertFalse(StepOrder.isMissing(type("TimeStep")));
 		});
 	}
 

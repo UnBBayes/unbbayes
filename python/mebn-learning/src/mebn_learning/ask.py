@@ -19,9 +19,10 @@ from pathlib import Path
 
 from . import mtheory
 from .dataio import read_dataset, schema_from_dict
-from .importer import KEYS_FILE
+from .importer import GROUPS_FILE, KEYS_FILE
 from .keys import key_part
 from .near import CannotCut, Near, Node, Question, key_words, known_values
+from .owndata import group_limits, group_names
 from .progress import Cancelled, run_program
 
 SCHEMA = "mebn-learning/answer/1"
@@ -202,7 +203,12 @@ def ask_file(
     answer = ask(near, asked, known, engine(theory, classpath, java), max_rows)
     labels = Path(data) / "labels.json"  # what each state is called in the tables; 'import' writes it
     if labels.is_file():
-        _label(answer, json.loads(labels.read_text(encoding="utf-8")))
+        groups = Path(data) / GROUPS_FILE  # only check-data writes it
+        _label(
+            answer,
+            json.loads(labels.read_text(encoding="utf-8")),
+            json.loads(groups.read_text(encoding="utf-8")) if groups.is_file() else {},
+        )
     try:
         Path(out).write_text(json.dumps(answer, indent=1) + "\n", encoding="utf-8")
     except Cancelled:
@@ -212,18 +218,34 @@ def ask_file(
     return answer
 
 
-def _label(answer: dict, labels: Mapping[str, list]) -> None:
-    """Puts the tables' own words for the states. The engine's record is in the learner's order, state k first."""
+def _label(answer: dict, labels: Mapping[str, list], groups: Mapping[str, dict]) -> None:
+    """Puts the tables' own words for the states. The engine's record is in the learner's order, state k first. A group of numbers is
+    named in words, with its exact limits in ``limits``."""
+
+    def named(node: str) -> tuple[list[str], list[dict | None]]:
+        names, limits = [str(x) for x in labels[node]], []
+        if node in groups:
+            limits = group_limits(groups[node]["cuts"])
+            names[: len(limits)] = group_names(groups[node]["cuts"], groups[node].get("years", False))
+            limits += [None] * (len(names) - len(limits))  # the state "missing"
+        return names, limits
+
     if answer["node"] in labels:
-        answer["states"] = [str(x) for x in labels[answer["node"]]]
+        answer["states"], limits = named(answer["node"])
+        if limits:
+            answer["limits"] = limits
     for k in answer["known"]:
         if k["node"] in labels:
-            k["state"] = str(labels[k["node"]][k["state"]])
+            names, limits = named(k["node"])
+            place = k["state"]
+            k["state"] = names[place]
+            if limits and limits[place]:
+                k["limits"] = limits[place]
 
 
 def line(answer: Mapping) -> str:
     """The answer in one line, with what may not be left unsaid."""
-    ps = ", ".join(f"{s} {p:.4f}" for s, p in zip(answer["states"], answer["probabilities"], strict=True))
+    ps = ", ".join(f"{s}: {p:.4f}" for s, p in zip(answer["states"], answer["probabilities"], strict=True))
     n = answer["rows"]["left_out"]
     how = (
         f"approximate: leaves out {n} linked row{'s' if n > 1 else ''}"
