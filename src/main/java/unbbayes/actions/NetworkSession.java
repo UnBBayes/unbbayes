@@ -12,8 +12,10 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.ResourceBundle;
 import java.util.Set;
 import java.util.concurrent.Callable;
+import java.util.concurrent.CancellationException;
 
 import javax.swing.undo.CompoundEdit;
 import javax.swing.undo.UndoManager;
@@ -26,14 +28,17 @@ import unbbayes.prs.Node;
 import unbbayes.prs.bn.Clique;
 import unbbayes.prs.bn.ImpossibleEvidenceException;
 import unbbayes.prs.bn.JunctionTreeAlgorithm;
+import unbbayes.prs.bn.NewProbabilitiesException;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.ProbabilisticNode;
+import unbbayes.prs.bn.SoftEvidenceFit;
 import unbbayes.prs.bn.TreeVariable;
 import unbbayes.prs.bn.numeric.NumericEvidence;
 import unbbayes.prs.bn.numeric.NumericFinding;
 import unbbayes.prs.bn.numeric.NumericModelException;
 import unbbayes.prs.bn.numeric.NumericPart;
 import unbbayes.prs.bn.numeric.TableTooLargeException;
+import unbbayes.prs.bn.resources.BnResources;
 import unbbayes.prs.id.DecisionNode;
 import unbbayes.prs.id.UtilityNode;
 
@@ -116,6 +121,8 @@ public class NetworkSession {
 	private JunctionTreeAlgorithm algorithm;
 	/** The copy with the evidence, while an answer is read in a network with numbers (#2803); null otherwise. */
 	private NumericEvidence numeric;
+	/** How the soft evidence of the last propagation was fitted (#3494); null if it had none. */
+	private SoftEvidenceFit softFit;
 	private String compiledFingerprint;
 	private long cliqueEntries;
 	private int cliqueCount;
@@ -1419,6 +1426,7 @@ public class NetworkSession {
 
 	/** Enters all findings and propagates them. */
 	private void propagate(JunctionTreeAlgorithm algorithm, Map<Node, Finding> apply) throws ActionException {
+		softFit = null;
 		Map<Node, float[]> soft = softEvidenceRatios(algorithm, apply);
 		if (numeric != null) {
 			numeric.enter();
@@ -1599,22 +1607,22 @@ public class NetworkSession {
 	}
 
 	/**
-	 * Soft evidence by Jeffrey's rule (issue #967), as the desktop's
-	 * {@code JeffreyRuleLikelihoodExtractor} does it: the other findings go in first, then each
-	 * soft finding becomes the likelihood ratio target / current probability, so that the node
-	 * ends up with the target. All soft findings are worked out from the same propagation, like
-	 * the desktop's; when several soft findings depend on each other, each lands near its target
-	 * rather than on it. Leaves the algorithm reset, with no findings.
+	 * Soft evidence by Jeffrey's rule (issue #967): the other findings go in first, then {@link SoftEvidenceFit} finds a
+	 * likelihood for each node with soft evidence, so that all of them end up with their targets (#3494). The desktop's junction
+	 * tree uses the same class. Leaves the algorithm reset, with no findings.
 	 *
-	 * @return the ratio for each node with soft evidence; empty when there is none
+	 * @return the likelihood for each node with soft evidence; empty when there is none
 	 */
 	private Map<Node, float[]> softEvidenceRatios(JunctionTreeAlgorithm algorithm, Map<Node, Finding> apply) throws ActionException {
 		Map<Node, float[]> ratios = new IdentityHashMap<Node, float[]>();
-		boolean any = false;
-		for (Finding finding : apply.values()) {
-			any |= finding.getKind() == Finding.Kind.SOFT;
+		Map<TreeVariable, double[]> targets = new LinkedHashMap<TreeVariable, double[]>();
+		for (Map.Entry<Node, Finding> entry : apply.entrySet()) {
+			if (entry.getValue().getKind() == Finding.Kind.SOFT) {
+				// it has the node's own states: only a range splits them
+				targets.put((TreeVariable) answered(entry.getKey()), entry.getValue().getLikelihood());
+			}
 		}
-		if (!any) {
+		if (targets.isEmpty()) {
 			return ratios;
 		}
 		try {
@@ -1635,30 +1643,22 @@ public class NetworkSession {
 			if (!evidenceIsPossible()) {
 				throw impossible(null);
 			}
+			try {
+				softFit = SoftEvidenceFit.of(answered(), targets, () -> Thread.currentThread().isInterrupted());
+			} catch (NewProbabilitiesException e) {
+				ResourceBundle words = new BnResources(); // the actions speak English
+				throw new ActionException(ActionException.IMPOSSIBLE_EVIDENCE, e.what(words), e.whatToDo(words), e);
+			} catch (CancellationException e) {
+				throw new ActionException(ActionException.TIMEOUT, "the calculation was stopped before every node with soft evidence"
+						+ " was on its numbers", "Give soft evidence to fewer nodes.", e);
+			}
+			if (softFit == null) {
+				throw impossible(null);
+			}
 			for (Map.Entry<Node, Finding> entry : apply.entrySet()) {
-				if (entry.getValue().getKind() != Finding.Kind.SOFT) {
-					continue;
+				if (entry.getValue().getKind() == Finding.Kind.SOFT) {
+					ratios.put(entry.getKey(), softFit.getVector((TreeVariable) answered(entry.getKey())));
 				}
-				Node node = entry.getKey();
-				TreeVariable variable = (TreeVariable) answered(node); // it has the node's own states: only a range splits them
-				double[] target = entry.getValue().getLikelihood();
-				double total = 0;
-				for (double t : target) {
-					total += t;
-				}
-				float[] ratio = new float[target.length];
-				for (int i = 0; i < target.length; i++) {
-					double now = variable.getMarginalAt(i);
-					double wanted = target[i] / total;
-					if (now <= 0 && wanted > 0) {
-						throw new ActionException(ActionException.IMPOSSIBLE_EVIDENCE,
-								"the soft evidence on " + node.getName() + " gives probability to "
-										+ node.getStateAt(i) + ", which the other findings make impossible",
-								"Give " + node.getStateAt(i) + " probability 0, or remove a finding with clear_evidence.");
-					}
-					ratio[i] = now <= 0 ? 0f : (float) (wanted / now);
-				}
-				ratios.put(node, ratio);
 			}
 			return ratios;
 		} finally {
@@ -1761,11 +1761,11 @@ public class NetworkSession {
 
 	/** @return the natural logarithm of P(evidence) */
 	private double logProbability() {
-		return answered().getJunctionTree().getLogN() + (numeric == null ? 0 : numeric.getLogScale());
+		return (softFit != null ? softFit.getLogProbabilityOfEvidence() : answered().getJunctionTree().getLogN()) + (numeric == null ? 0 : numeric.getLogScale());
 	}
 
 	private double probability() {
-		float value = answered().PET();
+		float value = softFit != null ? softFit.getProbabilityOfEvidence() : answered().PET();
 		double log = logProbability();
 		if (numeric != null && numeric.getLogScale() != 0) {
 			return new BigDecimal(Math.exp(log)).round(new MathContext(7)).doubleValue();
@@ -1791,6 +1791,18 @@ public class NetworkSession {
 		}
 		return String.format(Locale.ROOT, "P(evidence) is about 10^%.1f, too small to write as a number, so it is given as 0.",
 				logProbability() / Math.log(10));
+	}
+
+	/** After propagation: what to say about the evidence, {@link #tinyEvidenceNote()} and {@link #onlyJustFitNote()}; null if nothing. */
+	String evidenceNote() {
+		String tiny = tinyEvidenceNote();
+		String close = onlyJustFitNote();
+		return tiny == null ? close : close == null ? tiny : tiny + " " + close;
+	}
+
+	/** After propagation: says so if the answer is only close to the targets of the soft evidence, see {@link SoftEvidenceFit#isExact()}; else null. */
+	String onlyJustFitNote() {
+		return softFit == null || softFit.isExact() ? null : new BnResources().getString("onlyJustFit");
 	}
 
 	/** The error for evidence with probability 0, or too improbable to compute with (#2923). */

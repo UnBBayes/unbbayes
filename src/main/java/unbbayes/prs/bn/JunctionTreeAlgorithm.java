@@ -9,6 +9,8 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
+import java.util.Iterator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -16,6 +18,7 @@ import java.util.Random;
 import java.util.Map.Entry;
 import java.util.ResourceBundle;
 import java.util.Set;
+import java.util.function.BooleanSupplier;
 
 import unbbayes.controller.INetworkMediator;
 import unbbayes.prs.Edge;
@@ -503,6 +506,8 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 				SingleEntityNetwork net = (SingleEntityNetwork) algorithm
 						.getNetwork();
 				if (algorithm instanceof JunctionTreeAlgorithm) {
+					// new probabilities on several nodes: all of them end on their numbers (#3494)
+					((JunctionTreeAlgorithm) algorithm).fitNewProbabilities();
 					// a new likelihood on a node replaces the one entered before (#921)
 					((JunctionTreeAlgorithm) algorithm)
 							.retractOldLikelihoodEvidence();
@@ -594,7 +599,8 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 											 * values
 											 */
 											likelihoodMap.put(node.getName(),
-													node.getLikelihood());
+													node.getFittedVector() != null ? node.getFittedVector()
+															: node.getLikelihood());
 											/*
 											 * Putting in evidenceMap will mark
 											 * this node as evidence (no matter
@@ -3406,17 +3412,171 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 				continue; // utility nodes have no probabilities
 			}
 			TreeVariable variable = (TreeVariable) node;
-			variable.restoreMarginal();
-			if (variable.getVectorFinding() != null) {
-				variable.addVectorFinding(variable.getVectorFinding());
-			} else if (variable.hasEvidence()) {
-				variable.addFinding(variable.getEvidence(), variable.isNegativeFinding());
-			}
+			showWithoutFindings(variable);
 		}
 		throw new ImpossibleEvidenceException(
 				unbbayes.util.ResourceController.newInstance().getBundle(unbbayes.prs.bn.resources.BnResources.class.getName())
 						.getString(tooImprobable ? "tooImprobableEvidence" : "impossibleEvidence"),
 				tooImprobable);
+	}
+
+	/** Puts back the probabilities that a node had before any evidence. Its own finding stays. */
+	private static void showWithoutFindings(TreeVariable variable) {
+		variable.restoreMarginal();
+		if (variable.hasLikelihood()) {
+			return; // not propagated yet, and it isn't shown before
+		}
+		if (variable.getVectorFinding() != null) {
+			variable.addVectorFinding(variable.getVectorFinding());
+		} else if (variable.hasEvidence()) {
+			variable.addFinding(variable.getEvidence(), variable.isNegativeFinding());
+		}
+	}
+
+	/** New probabilities that were propagated, as they were given. The virtual nodes only have vectors (#3494). */
+	private final Map<TreeVariable, float[]> newProbabilities = new LinkedHashMap<TreeVariable, float[]>();
+
+	/** See {@link #getSoftEvidenceFit()}. */
+	private SoftEvidenceFit softEvidenceFit;
+
+	/** See {@link #setFitCanceled(BooleanSupplier)}. */
+	private BooleanSupplier fitCanceled;
+
+	/**
+	 * @return how the new probabilities (soft evidence by Jeffrey's rule) of the last propagation were fitted: exactly or not,
+	 *         and the probability of the other evidence, because new probabilities have none of their own. Null if there were none,
+	 *         or only such that depend on another node (#3494)
+	 */
+	public SoftEvidenceFit getSoftEvidenceFit() {
+		return softEvidenceFit;
+	}
+
+	/**
+	 * Fitting new probabilities on several nodes can take many propagations (#3494).
+	 * @param canceled asked before each of them. When it says true, {@link #propagate()} throws a
+	 *                 {@link java.util.concurrent.CancellationException} and leaves the evidence and all numbers as they were.
+	 *                 Null if it can't be canceled
+	 */
+	public void setFitCanceled(BooleanSupplier canceled) {
+		this.fitCanceled = canceled;
+	}
+
+	/**
+	 * With {@link JeffreyRuleLikelihoodExtractor}, before a propagation: finds the vectors that put every node with new
+	 * probabilities on its numbers, those propagated earlier included. They then wait in the nodes, as if all of them had just
+	 * been entered. So the order in which evidence was entered doesn't change the answer (#3494).
+	 *
+	 * @throws NewProbabilitiesException if there is no answer. The findings stay, and the nodes show their probabilities
+	 *             without any findings, as after {@link #checkEvidence(IInferenceAlgorithm)}
+	 */
+	private void fitNewProbabilities() {
+		softEvidenceFit = null;
+		if (!(getLikelihoodExtractor() instanceof JeffreyRuleLikelihoodExtractor) || getNet().getJunctionTree() == null) {
+			newProbabilities.clear();
+			return;
+		}
+		Map<TreeVariable, double[]> given = new LinkedHashMap<TreeVariable, double[]>();
+		List<TreeVariable> dependent = new ArrayList<TreeVariable>();
+		// first those that were propagated before, then the new ones, so that the last one in the list was entered last
+		Set<INode> virtualNodes = getVirtualNodesToCliquesAndSeparatorsMap().keySet();
+		Map<TreeVariable, List<INode>> dependsOn = new HashMap<TreeVariable, List<INode>>();
+		List<INode> replaced = new ArrayList<INode>();
+		for (INode virtualNode : virtualNodes) {
+			List<INode> parents = virtualNode.getParentNodes();
+			TreeVariable node = (TreeVariable) parents.get(0);
+			if (parents.size() > 1) {
+				if (!node.hasLikelihood()) { // else the new one replaces it
+					dependent.add(node);
+					dependsOn.put(node, new ArrayList<INode>(parents.subList(1, parents.size())));
+				}
+			} else if (newProbabilities.containsKey(node)) {
+				replaced.add(virtualNode);
+			}
+		}
+		for (Iterator<Map.Entry<TreeVariable, float[]>> each = newProbabilities.entrySet().iterator(); each.hasNext();) {
+			Map.Entry<TreeVariable, float[]> entry = each.next();
+			TreeVariable node = entry.getKey();
+			boolean isStillThere = node.getVectorFinding() != null;
+			for (INode virtualNode : replaced) {
+				isStillThere |= virtualNode.getParentNodes().get(0) == node && !node.hasEvidence();
+			}
+			if (isStillThere) {
+				given.put(node, toDouble(entry.getValue()));
+			} else { // removed, or another finding on the node took its place
+				each.remove();
+				if (!node.hasLikelihood()) { // else retractOldLikelihoodEvidence() does it, and takes it out of the tables
+					removeVirtualNodes(node);
+				}
+			}
+		}
+		for (Node each : getNet().getNodes()) {
+			if (each instanceof TreeVariable && ((TreeVariable) each).hasLikelihood()) {
+				TreeVariable node = (TreeVariable) each;
+				if (node.getLikelihoodParents().isEmpty()) {
+					given.put(node, toDouble(node.getLikelihood()));
+				} else {
+					given.remove(node);
+					dependent.add(node);
+					dependsOn.put(node, new ArrayList<INode>(node.getLikelihoodParents()));
+				}
+			}
+		}
+		if (!dependent.isEmpty() && dependent.size() + given.size() > 1) {
+			TreeVariable last = dependent.get(dependent.size() - 1);
+			List<String> others = new ArrayList<String>();
+			for (Node each : getNet().getNodes()) {
+				if (each != last && (given.containsKey(each) || dependent.contains(each))) {
+					others.add(each.getName());
+				}
+			}
+			List<String> names = new ArrayList<String>();
+			for (INode each : dependsOn.get(last)) {
+				names.add(each.getName());
+			}
+			showWithoutFindings();
+			throw NewProbabilitiesException.dependsOnOther(last.getName(), names, others);
+		}
+		if (given.isEmpty()) {
+			return;
+		}
+		SoftEvidenceFit fit;
+		try {
+			fit = SoftEvidenceFit.of(getNet(), given, replaced, fitCanceled);
+		} catch (NewProbabilitiesException e) {
+			showWithoutFindings();
+			throw e;
+		}
+		for (Map.Entry<TreeVariable, double[]> each : given.entrySet()) {
+			TreeVariable node = each.getKey();
+			float[] numbers = new float[each.getValue().length];
+			float[] same = new float[numbers.length];
+			for (int i = 0; i < numbers.length; i++) {
+				numbers[i] = (float) each.getValue()[i];
+				same[i] = 1f / numbers.length;
+			}
+			removeVirtualNodes(node);
+			node.addLikeliHood(numbers);
+			// without a fit, the other findings have no answer: these numbers then change nothing about that
+			node.setFittedVector(fit == null ? same : fit.getVector(node));
+			newProbabilities.put(node, numbers.clone());
+		}
+		softEvidenceFit = fit;
+	}
+
+	private void showWithoutFindings() {
+		for (Node node : getNet().getNodesCopy()) {
+			if (node instanceof TreeVariable) {
+				showWithoutFindings((TreeVariable) node);
+			}
+		}
+	}
+
+	private static double[] toDouble(float[] values) {
+		double[] ret = new double[values.length];
+		for (int i = 0; i < ret.length; i++) {
+			ret[i] = values[i];
+		}
+		return ret;
 	}
 
 	/**
