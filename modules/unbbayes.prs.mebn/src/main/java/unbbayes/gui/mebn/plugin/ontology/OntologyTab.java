@@ -1,5 +1,6 @@
 package unbbayes.gui.mebn.plugin.ontology;
 
+import java.awt.Component;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
@@ -7,6 +8,8 @@ import java.util.List;
 import java.util.Set;
 
 import javax.swing.JComponent;
+import javax.swing.JOptionPane;
+import javax.swing.UIManager;
 
 import unbbayes.gui.mebn.plugin.EditorContext;
 import unbbayes.gui.mebn.plugin.EditorPanel;
@@ -64,5 +67,16 @@ public abstract class OntologyTab implements EditorPanel {
 		}
 		linked.remove(null);
 		return linked;
+	}
+
+	/** Asks before something is removed. @param remove the name of the button that does it, and the window's title */
+	static boolean confirms(Component parent, String question, String remove) {
+		Object[] answers = {remove, Texts.get("cancel")};
+		Muted words = Muted.wrapped(question);
+		words.setForeground(UIManager.getColor("Label.foreground"));
+		words.setColumns(36);
+		words.setSize(words.getPreferredSize()); // so that it knows how many lines it has
+		return JOptionPane.showOptionDialog(parent, words, remove, JOptionPane.DEFAULT_OPTION, JOptionPane.QUESTION_MESSAGE, null,
+				answers, answers[1]) == 0;
 	}
 }
