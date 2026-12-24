@@ -15,6 +15,9 @@ on:
       - '**'
       - '!docs/**'
       - 'docs/design/mcp-server.md'
+      - 'docs/tutorials/mcp.md'
+      - 'docs/pt/tutorial-mcp.md'
+      - 'docs/assets/mcp-tutorial/learning/**'
       - '!*.md'
       - '!python/**'
       - '!testdata/**'
@@ -38,8 +41,9 @@ on:
       - '.github/workflows/mcp-tests.yml'
   # A PR skips this workflow only when every changed file is on the "cannot affect it" list below
   # (#1566): a pattern with ! removes files from the match, so anything not listed there still runs it.
-  # The server depends on the core (src/, lib/, pom.xml, .github/actions/ ...) and reads examples/bn/ and
-  # docs/design/mcp-server.md (DocsToolListTest), which is listed again after docs/**.
+  # The server depends on the core (src/, lib/, pom.xml, .github/actions/ ...) and reads examples/bn/,
+  # docs/design/mcp-server.md (DocsToolListTest) and the two tutorials with their data (LearningIT); those
+  # docs are listed again after docs/**. LearningIT's plug-in comes from tools/release/mcp/, which is not skipped.
   # Unlike build.yml, PRs from this repository are checked here too. Tests pin this list:
   # tools/ci/test_workflow_paths.py.
   pull_request:
@@ -47,6 +51,9 @@ on:
       - '**'
       - '!docs/**'
       - 'docs/design/mcp-server.md'
+      - 'docs/tutorials/mcp.md'
+      - 'docs/pt/tutorial-mcp.md'
+      - 'docs/assets/mcp-tutorial/learning/**'
       - '!*.md'
       - '!python/**'
       - '!testdata/**'
@@ -108,7 +115,9 @@ jobs:
           set -o pipefail   # so a failing mvn is not hidden by the tail below
           # read from the pom, not with Maven's help plugin, which hung downloading itself (#1639)
           core=$(tools/release/central/pom-version.sh pom.xml)
-          mvn -B -f mcp/pom.xml -Dunbbayes.version="$core" verify
+          # the published Learning plug-in, for LearningIT (#736): a real learner beside the server
+          learning=$(tools/release/mcp/fetch-learning.sh "$RUNNER_TEMP/learning")
+          mvn -B -f mcp/pom.xml -Dunbbayes.version="$core" -Dunbbayes.learning.jar="$learning" verify
 
       - name: Upload test reports
         if: failure()

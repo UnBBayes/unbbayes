@@ -27,6 +27,9 @@ Every action is a tool: `new_network`, `create_network`, `open_network`, `save_n
   network (the hypothesis, each test a child of it) and queries it, so the number is the junction tree's,
   and it leaves that network open with the findings entered. It returns the posterior after each result.
   Every number is required: a missing one is an error, never a default.
+- **Learning from data** (#736): `load_data`, `learn_network` and `fit_cpts`, offered only when the UnBBayes Learning jar
+  is on the class path. Without it, `initialize`'s instructions say so. How to add it:
+  [`docs/developer/mcp-server.md`](../docs/developer/mcp-server.md#learning-from-data).
 - **Several networks at once.** `new_network`, `create_network` (a whole network from one spec,
   #734), `open_network` and `bayes_update` return the network's id as
   `network` (`n1`, `n2`, ...). Every other tool takes an optional `network` argument; without it,
@@ -54,7 +57,8 @@ mvn verify                      # builds target/unbbayes-mcp.jar (+ target/lib) 
 
 `mvn verify` runs the unit tests and an end-to-end test that starts the jar and speaks MCP over
 pipes: it opens, queries, builds a network, and checks that stdout carries only JSON-RPC and that no
-Swing user-interface class is loaded. The module is a separate Maven project, not a module of the
+Swing user-interface class is loaded. With `-Dunbbayes.learning.jar=$(../tools/release/mcp/fetch-learning.sh /tmp/learning)`,
+as in CI, `LearningIT` also runs the learning tools with the published Learning plug-in; without it that test is skipped. The module is a separate Maven project, not a module of the
 root pom. CI runs these tests in `.github/workflows/mcp-tests.yml` on every push to main and on
 pull requests that change `mcp/` or the core's action layer (`src/main/java/unbbayes/actions/`).
 
