@@ -234,17 +234,34 @@ def _count(n: int, what: str) -> str:
     return f"{n:,} {what}" + ("" if n == 1 else "s")
 
 
+def _links(path: list[dict]) -> tuple[str, ...]:
+    """:func:`heldout.links_of` for a path in ``theory.json``."""
+    return tuple(("" if step["fwd"] else "~") + step["fk"] for step in path)
+
+
 def saved_arcs(theory: dict) -> dict[str, list[heldout.Arc]]:
     """The arcs of the saved model, by column. The same parent over another link is another arc."""
     return {
-        c: sorted(
-            {
-                (f["attr"], tuple(("" if step["fwd"] else "~") + step["fk"] for step in f["path"]))
-                for f in x["map"]["features"]
-            }
-        )
-        for c, x in theory["families"].items()
+        c: sorted({(f["attr"], _links(f["path"])) for f in x["map"]["features"]}) for c, x in theory["families"].items()
     }
+
+
+def arc_supports(tables: heldout.Tables, theory: dict) -> dict[tuple[str, str, tuple[str, ...]], dict]:
+    """For each arc of the saved model, by child, parent and links: ``same_rows``, the other paths that lead every row to the same rows
+    (also after the user chose this one), and its ``support``. The learner splits the support between such paths, so it is their sum. A set
+    of parents with two of them counts twice in it, so it stops at 1."""
+    schema, order, said = tables.whole.schema, tables.whole.order, {}
+    for child, arcs in saved_arcs(theory).items():
+        first = tables.first_links(schema.attr(child).etype)
+        slots = heldout.candidates(schema, order, child, 2, frozenset(heldout.AGGREGATORS))
+        ways = [(s.attr, heldout.links_of(s.path)) for s in slots]
+        family = theory["families"][child]["arcs"]
+        support = {(a["attr"], _links(a["path"])): a["probability"] for a in family}
+        for parent, links in arcs:
+            same = [x for p, x in ways if p == parent and x != links and first[x] == first[links]]
+            both = sum(support.get((parent, x), 0.0) for x in (links, *same))
+            said[child, parent, links] = {"support": round(min(both, 1.0), 6), "same_rows": [list(x) for x in same]}
+    return said
 
 
 def count_halves(tables: heldout.Tables, found: dict[str, heldout.Tested], arcs: dict, **more) -> list[dict]:
@@ -314,7 +331,7 @@ def build_report(
         own = tested.get((a["child"], a["parent"], tuple(a["same_as"])))
         arcs.append(
             {
-                **{k: a[k] for k in ("parent", "links", "child")},
+                **{k: a[k] for k in ("parent", "links", "child", "same_rows", "support")},
                 "tested": own is not None,
                 "within": min(
                     (x for x in few[a["child"]] if x["table"] in a["through"]), key=lambda x: x["rows"], default=None
@@ -653,6 +670,27 @@ def _changed(a: dict) -> str:
     return f"**Path chosen:** {arc}. Another path leads every row to the same rows, so the data can't tell which one is right."
 
 
+def _equal_paths(arcs: list[dict]) -> list[str]:
+    """Says which arcs could go over another path, so that the user can choose one."""
+    ways = [
+        f"- {a['parent']} → {a['child']}: the model has it{_over(a['links']) or ' within the row'}. It could also go "
+        f"{'; or '.join(_over(x)[2:] or 'within the row' for x in a['same_rows'])}."
+        for a in arcs
+        if a["same_rows"]
+    ]
+    if not ways:
+        return []
+    return [
+        "",
+        (
+            "**More than one path fits equally well.** These paths lead every row to the same rows, so the data can't tell which one is right. "
+            "To pick the one that makes sense, choose it in `choices.json` and learn again:"
+        ),
+        "",
+        *ways,
+    ]
+
+
 def in_order(columns: list[dict]) -> list[dict]:
     """The tested columns first, the largest gain on top, where *No better* counts as zero; then the others. Those that are equal stay in
     the order of the user's columns."""
@@ -812,6 +850,7 @@ def render(r: dict) -> str:
         "",
     ]
     lines += _arc_table(r["arcs"], columns, level, r["halves"], unit) if r["arcs"] else ["None."]
+    lines += _equal_paths(r["arcs"])
     if r["arcs"]:
         x = r["reversed_order"]
         lines += [
@@ -1152,6 +1191,8 @@ def _steps(
                 days=days,
                 pool=pool,
             )
+            supports = arc_supports(tables, theory)
+            again = [a | supports[a["child"], a["parent"], tuple(a["links"])] for a in again]
             _write_json(out / "halves.json", again)
             pairs = heldout.reversed_pairs(tables, max_parents, pool)
             reversed_order = {
