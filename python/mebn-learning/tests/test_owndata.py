@@ -10,7 +10,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from mebn_learning import mtheory, owndata
+from mebn_learning import mtheory, owndata, relational
 from mebn_learning.cli import main
 from mebn_learning.dataio import read_dataset
 from mebn_learning.importer import import_database
@@ -405,6 +405,7 @@ YEARS = range(1990, 2020)
             [*range(1950, 1980), "NA"],
             "up to 1959.67, 1959.67 to 1969.33, over 1969.33",
         ),  # an empty cell says nothing
+        ("NascAno", range(1950, 1981), "up to 1960, 1960 to 1970, over 1970"),
         ("seats", range(1950, 1981), "up to 1,960, 1,960 to 1,970, over 1,970"),  # a quantity in the same range
         ("plano", range(1950, 1981), "up to 1,960, 1,960 to 1,970, over 1,970"),  # ends in ano, and isn't a year
         ("cost_per_year", range(1000, 4100, 100), "up to 2,000, 2,000 to 3,000, over 3,000"),  # too large for years
@@ -419,6 +420,14 @@ def test_years_have_no_comma_and_quantities_keep_theirs(tmp_path, column, values
     assert f.get("years", False) == ("," not in says.replace(", ", " "))
     low, high = (f"{x:g}" for x in f["cuts"])  # what is saved is the same for both, and has no comma
     assert c.loaded.labels[f"T.{column}"][:3] == [f"(-inf, {low}]", f"({low}, {high}]", f"({high}, +inf]"]
+
+
+def test_a_number_of_years_is_not_a_year():
+    """Its name has *year* in it, and one large value alone doesn't make the others years (#3561)."""
+    assert not relational.are_years("years_employed", [*range(1, 31), 1250])
+    assert relational.are_years("year_employed", [1000, 2999]) and not relational.are_years(
+        "year_employed", [999, 2000]
+    )
 
 
 HOURS = [*[40] * 10, 10, 15, 18, 20, 22, 25, 28, 30, 34, 36]  # a cap: the last group had no row
