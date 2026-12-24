@@ -101,8 +101,11 @@ function Panel({ store, messages, doc, node, closed, viewOnly, onRenamed, onSoft
       {/* no edit can be made any more: signed out, no access or deleted (#3075), or none may be made (#1349). What was typed stays, to copy it */}
       <fieldset className="panel-fields" disabled={closed}>
       <DetailsSection node={node} messages={messages} onSave={(newName, description) => {
-        send(renameOp(node, newName, description));
-        if (newName !== node.name) {
+        const op = renameOp(node, newName, description);
+        const made = !store.tooLarge(op);
+        send(op);
+        // a rename that is too large is not made, and the node stays selected under its old name (#3670)
+        if (made && newName !== node.name) {
           onRenamed?.(newName);
         }
       }} />

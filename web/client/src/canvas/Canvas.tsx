@@ -16,6 +16,7 @@ import {
   type Edge as FlowEdge,
   type EdgeChangeset,
   type NodeChangeset,
+  type OnBeforeDelete,
   type OnDelete,
   type OnNodeDrag,
 } from '@xyflow/react';
@@ -45,6 +46,8 @@ import { ShareNote } from '../account/ShareNote';
 import { SharedStrip } from '../account/SharedStrip';
 import { ViewOnlyChip, ViewOnlyNote, onlyExplains } from '../account/ViewOnly';
 import { LegacyBanner, useEndedLegacy } from '../account/LegacyBanner';
+import { Ask } from '../account/Ask';
+import { changeName } from '../account/messages';
 import { DroppedEdits, EndedStrip, FullStrip } from '../account/SessionStrips';
 import { StatusBar, ToolRail, TopBar } from '../shell/Shell';
 import { Tip } from '../shell/Tip';
@@ -75,7 +78,7 @@ import {
 } from './graph';
 import { useNetwork } from './useNetwork';
 import { useExpectedUtilities } from './useExpectedUtilities';
-import { MAX_OP_CHARS, copyNodes, isOversizedClip, opChars, parseClip, pasteOps } from './clipboard';
+import { copyNodes, isOversizedClip, parseClip, pasteOps } from './clipboard';
 import { download, imageFileName, renderImage, type ImageFormat } from './exportImage';
 import { inLightTheme, networkHtml, printHtml, tableHtml } from '../print/print';
 
@@ -149,7 +152,7 @@ function saveLeftPanel(open: boolean) {
 }
 
 function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps) {
-  const { doc, beliefs, stale, status, deleted, rejection, history, canRename: mayRename, guest, legacy, linkEnds, shared, viewOnly, ended, full, waiting, signInEnded, dropped } = useNetwork(store);
+  const { doc, beliefs, stale, status, deleted, rejection, history, canRename: mayRename, guest, legacy, linkEnds, shared, viewOnly, ended, full, waiting, signInEnded, dropped, notMade } = useNetwork(store);
   const { state: signIn, account, metLimit, refused, refresh, notify, openSignIn, shareWanted, wantShare } = useAccount();
   const accountId = account?.signedIn ? account.id : undefined;
   useEffect(() => {
@@ -310,7 +313,8 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
       });
       setEdges((previous) => toFlowEdges(doc, previous));
     }
-  }, [doc, beliefs, stale, expected.utilities, spread]);
+    // also when a change was not made: the canvas may have moved or removed something already (#3670)
+  }, [doc, beliefs, stale, expected.utilities, spread, notMade]);
 
   // the account changes while the page is open, which is no reason to say a refusal again
   const offerSignIn = useRef(metLimit);
@@ -328,10 +332,10 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
   }, [beliefsLimit]);
 
   const send = useCallback(
-    (op: CanvasOp | null) => {
+    (op: CanvasOp | null, told = false) => {
       if (op) {
         setNotice(null);
-        void store.edit(op.action, op.args);
+        void store.edit(op.action, op.args, told);
       }
     },
     [store],
@@ -365,15 +369,59 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
     [doc, messages, send],
   );
 
+  /** The question before a delete or cut that can't be undone, while it is open (#3670). */
+  const [losing, setLosing] = useState<{ cut: boolean; answer: (yes: boolean) => void } | null>(null);
+  /** Whether the person agreed to the delete that comes next. */
+  const agreed = useRef(false);
+  /** Whether to go on: at once if it can be undone, else as the person answers. */
+  const askFirst = useCallback(
+    (op: CanvasOp | null, cut: boolean) =>
+      op && store.undoTooLarge(op.action, op.args)
+        ? new Promise<boolean>((resolve) => {
+            setLosing({
+              cut,
+              answer: (yes) => {
+                setLosing(null);
+                agreed.current = yes;
+                resolve(yes);
+              },
+            });
+          })
+        : null,
+    [store],
+  );
+  useEffect(() => {
+    if (losing && !canEdit) {
+      losing.answer(false);
+    }
+  }, [losing, canEdit]);
+  /** Deletes what is still there: somebody else may have changed the network while the question was open. */
+  const deleteNow = useCallback(
+    (names: string[], cut: { from: string; to: string }[], step: string) => {
+      const now = store.view();
+      const ops = deleteOps(
+        names.filter((name) => now?.nodes.some((n) => n.name === name)),
+        cut.filter((e) => now?.edges.some((x) => x.from === e.from && x.to === e.to)),
+      );
+      send(asOne(ops, step), agreed.current);
+      agreed.current = false;
+    },
+    [store, send],
+  );
+
+  // before the canvas takes the nodes away, so that Cancel leaves them and the selection as they were
+  const onBeforeDelete: OnBeforeDelete<BeliefFlowNode, FlowEdge> = useCallback(
+    async ({ nodes: gone, edges: cut }) => {
+      const ops = deleteOps(gone.map((n) => n.id), cut.map((e) => ({ from: e.source, to: e.target })));
+      return (await askFirst(asOne(ops, messages.deleteStep), false)) ?? true;
+    },
+    [askFirst, messages],
+  );
   const onDelete: OnDelete<BeliefFlowNode, FlowEdge> = useCallback(
     ({ nodes: gone, edges: cut }) => {
-      const ops = deleteOps(
-        gone.map((n) => n.id),
-        cut.map((e) => ({ from: e.source, to: e.target })),
-      );
-      send(asOne(ops, messages.deleteStep));
+      deleteNow(gone.map((n) => n.id), cut.map((e) => ({ from: e.source, to: e.target })), messages.deleteStep);
     },
-    [messages, send],
+    [messages, deleteNow],
   );
 
   const onNodeDragStop: OnNodeDrag<BeliefFlowNode> = useCallback(
@@ -770,11 +818,18 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
       data.setData('text/plain', JSON.stringify(clip));
       pastes.current = 0;
       if (cut && canEdit) {
-        send(asOne(deleteOps(clip.nodes.map((n) => n.name), []), messages.cutStep));
+        const names = clip.nodes.map((n) => n.name);
+        const cutNow = () => deleteNow(names, [], messages.cutStep);
+        const answer = askFirst(asOne(deleteOps(names, []), messages.cutStep), true);
+        if (answer) {
+          void answer.then((yes) => yes && cutNow());
+        } else {
+          cutNow();
+        }
       }
       return true;
     },
-    [doc, selectedNames, canEdit, send, messages],
+    [doc, selectedNames, canEdit, deleteNow, askFirst, messages],
   );
   const pasteClip = useCallback(
     (text: string | null | undefined) => {
@@ -787,8 +842,7 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
         return false;
       }
       const pasted = pasteOps(doc, clip, { x: 40 * (pastes.current + 1), y: 40 * (pastes.current + 1) }, messages.pasteStep);
-      // the server would close the socket on it, and the store would resend it on every reconnect
-      if (pasted && opChars(pasted.op) > MAX_OP_CHARS) {
+      if (pasted && store.tooLarge(pasted.op)) {
         setNotice(messages.pasteTooLarge);
         return true;
       }
@@ -799,10 +853,10 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
       }
       return true;
     },
-    [doc, canEdit, send, messages],
+    [doc, canEdit, send, messages, store],
   );
   useEffect(() => {
-    const inField = (event: Event) => (event.target as HTMLElement | null)?.closest?.('input, textarea, select, [contenteditable="true"], [role="dialog"]');
+    const inField = (event: Event) => (event.target as HTMLElement | null)?.closest?.('input, textarea, select, [contenteditable="true"], [role="dialog"], [role="alertdialog"]');
     // text selected on the page (in a panel, the status bar) is copied as text, not as nodes
     const selectingText = () => {
       const selection = window.getSelection();
@@ -1173,6 +1227,7 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
               onEdgesChange={onEdgesChange}
               onConnect={onConnect}
               isValidConnection={isValidConnection}
+              onBeforeDelete={onBeforeDelete}
               onDelete={onDelete}
               onNodeDragStop={onNodeDragStop}
               onPaneClick={onPaneClick}
@@ -1205,6 +1260,7 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
               {messages.viewCompact}
             </button>
           </div>
+          <div className="ub-notices">
           {deleted && (
             <div role="alert" className="ub-notice">
               <Icon name="triangle-alert" />
@@ -1245,6 +1301,19 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
               )}
             </div>
           )}
+          {notMade && (
+            // in a box of its own, which no other message replaces and only the person closes (#3670)
+            <div role="alert" className="ub-notice">
+              <Icon name="triangle-alert" />
+              <span>{messages.notMade(notMade.kind, notMade.count, notMade.change && changeName(notMade.change, messages.account.edits), notMade.needed)}</span>
+              <Tip label={messages.dismiss}>
+                <button type="button" className="ub-icon-button" aria-label={messages.dismiss} onClick={() => store.dismissNotMade()}>
+                  <Icon name="minus" />
+                </button>
+              </Tip>
+            </div>
+          )}
+          </div>
         </div>
         {analysis && doc ? (
           <AnalysisPanel
@@ -1286,6 +1355,15 @@ function Flow({ store, messages, fitView = true, layouter, start }: CanvasProps)
           />
         )}
       </div>
+      {losing && (
+        <Ask
+          text={losing.cut ? messages.cutForGood : messages.deleteForGood}
+          yes={losing.cut ? messages.cutStep : messages.deleteStep}
+          no={messages.cancel}
+          onYes={() => losing.answer(true)}
+          onNo={() => losing.answer(false)}
+        />
+      )}
       {sharing && account && !ended && !deleted && (
         <ShareDialog messages={messages} networkId={store.networkId} name={doc?.name ?? null} account={account} onClose={() => setSharing(false)} fetcher={startDeps.fetcher} />
       )}

@@ -8,7 +8,7 @@ import type { AccessEnd, DroppedEdit, Full } from '../protocol/store';
 import { Icon } from '../shell/Icon';
 import { START_PAGE } from './account';
 import { useAccount } from './AccountProvider';
-import { describeEdit } from './messages';
+import { listName } from './messages';
 
 const MY_NETWORKS = `${START_PAGE}#home-networks`;
 
@@ -88,8 +88,8 @@ export function DroppedEdits({ messages, edits, closed, onClose }: { messages: M
           <ul>
             {edits.map((op) => (
               <li key={op.clientOpId}>
-                {describeEdit(op, words.edits)}
-                {op.why && ` (${op.why === 'changed' ? words.changedSince : words.wasDeleted(op.why.gone)})`}
+                {listName(op, words.edits)}
+                {op.why && ` (${typeof op.why === 'string' ? words.whyNot[op.why] : words.wasDeleted(op.why.gone)})`}
               </li>
             ))}
           </ul>
