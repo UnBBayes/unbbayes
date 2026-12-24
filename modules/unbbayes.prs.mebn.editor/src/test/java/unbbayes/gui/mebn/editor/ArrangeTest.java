@@ -10,6 +10,8 @@ import java.awt.Component;
 import java.awt.Container;
 import java.awt.GraphicsEnvironment;
 import java.awt.Rectangle;
+import java.awt.event.InputEvent;
+import java.awt.event.MouseEvent;
 import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -274,6 +276,35 @@ public class ArrangeTest {
 			assertEquals("Ready.", said());
 			assertFalse(offer().isVisible());
 		});
+	}
+
+	/** <i>Undo</i> never takes back what the user did after arranging: moving a node ends the offer, and a late click does nothing. */
+	@Test
+	public void theOfferGoesWhenANodeIsMoved() throws Exception {
+		open(STAR_TREK, Locale.ENGLISH);
+		MFrag mfrag = model.getMFragByName("Starship_MFrag");
+		show(mfrag);
+		on(this::arrange);
+		Component shape = editor.getCanvas().getNodeUShape(mfrag.getResidentNodeList().get(0));
+		List<List<Object>> arranged = places(mfrag);
+		on(() -> {
+			int x = shape.getWidth() / 2, y = shape.getHeight() / 2;
+			mouse(shape, MouseEvent.MOUSE_PRESSED, x, y);
+			mouse(shape, MouseEvent.MOUSE_DRAGGED, x + 15, y + 200);
+			mouse(shape, MouseEvent.MOUSE_RELEASED, x, y);
+		});
+		on(() -> {
+			List<List<Object>> moved = places(mfrag);
+			assertFalse("the node moved", arranged.equals(moved));
+			assertFalse(offer().isVisible());
+			assertEquals("Ready.", said());
+			editor.getCanvas().undo();
+			assertEquals("nothing goes back", moved, places(mfrag));
+		});
+	}
+
+	private static void mouse(Component at, int what, int x, int y) {
+		at.dispatchEvent(new MouseEvent(at, what, 0, InputEvent.BUTTON1_DOWN_MASK, x, y, 1, false, MouseEvent.BUTTON1));
 	}
 
 	@Test

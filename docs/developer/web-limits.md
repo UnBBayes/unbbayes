@@ -2,7 +2,7 @@
 
 Without sign-in (the default), run it on your own computer, or on a private network you trust; the jar and the
 compose file listen on `127.0.0.1` only. The exception is the public copy (**Try it online** in the
-[user guide](../user-guide/web-editor.md)), which runs with `allow-remote`, deleting turned off and
+[user guide](../user-guide/web-editor.md)), which runs with `allow-remote`, deleting turned off until it has sign-in and
 these limits. Anyone who can reach a server can read, change and delete every network, so the server also protects itself from
 one client using it up: every limit below is a property, with the default shown, and `0` or less is
 refused at start. Set them in `application.properties`, as `--unbbayes.web.limits.<name>=<value>`, or
@@ -56,6 +56,9 @@ cleared cookies make a new guest, and the limits per address are what holds then
 opens a link without signing in gets the cookie `__Host-ubb_grant`, which lasts as long as the link and at most 90 days;
 opening the link again starts the 90 days again. One link can be open in 1000 browsers; the next one gets `400 not_allowed`,
 and needs a new link. A guest's limits don't apply on a network somebody shared with them.
+
+**Members.** A network can have 200 members, the accounts that opened a share link and joined; one more answers `400
+not_allowed`, and the link still opens the network for them.
 
 **API tokens.** An account can have 20 that work at a time (`409 too_many_tokens`), each for a year at most. What a script does with one
 counts towards the account's own rates and its 200 networks, together with its browsers.

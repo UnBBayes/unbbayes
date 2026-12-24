@@ -20,10 +20,13 @@ from pathlib import Path
 
 from . import mtheory
 from .dataio import read_dataset, schema_from_dict
-from .near import CannotCut, Near, Node, Question, known_values
+from .importer import KEYS_FILE
+from .keys import key_part
+from .near import CannotCut, Near, Node, Question, key_words, known_values
 
 SCHEMA = "mebn-learning/answer/1"
 TOO_BIG_TO_CHECK = "the network is too big for it"  # RoundTrip.whyUnchecked
+TOO_LARGE = "TOO_LARGE"  # Main.notBuiltCode: the only reason to ask again with fewer rows
 
 # the world and the question (attribute, entity) in, the record of ``query`` out
 Engine = Callable[[dict, str, str], dict]
@@ -51,7 +54,7 @@ def engine(theory: Path, classpath: str | None = None, java: str | None = None) 
         said = next((x for x in lines if x.startswith("error: ")), lines[-1] if lines else f"exit {done.returncode}")
         said = said.removeprefix("error: ")
         if TOO_BIG_TO_CHECK in said:
-            return {"built": False, "error": said}
+            return {"built": False, "code": TOO_LARGE, "error": said}
         if "unknown option --check" in said:
             said = mtheory.OLD_JAVA_SIDE
         raise NoAnswer(said)
@@ -65,6 +68,42 @@ def row_number(text: str, etype: str, n: int) -> int:
     if m is None or int(m[1]) >= n:
         raise ValueError(f"{etype} has no row {text!r}: give a number from 0 to {n - 1}")
     return int(m[1])
+
+
+class Keys:
+    """The key that each row has in the user's own tables, from the data folder's ``keys.json``. Its numbers there needn't be
+    the user's: a check of the data can leave rows out."""
+
+    def __init__(self, data: Path, n: Mapping[str, int]):
+        file = Path(data) / KEYS_FILE
+        self.of: dict = json.loads(file.read_text(encoding="utf-8")) if file.is_file() else {}
+        for t, k in self.of.items():
+            if len(k["keys"]) != n.get(t):
+                raise ValueError(f"{file} doesn't fit the tables beside it: import or check your data again")
+
+    def key(self, etype: str, i: int) -> dict[str, str] | None:
+        """The key of a row, per column; None when the table has none, or a part of it is empty."""
+        if etype not in self.of or self.of[etype]["keys"][i] is None:
+            return None
+        return dict(zip(self.of[etype]["columns"], self.of[etype]["keys"][i], strict=True))
+
+    def row(self, etype: str, cells: list[str]) -> int:
+        """The number of the row with this key, compared as ``check-data`` compares keys."""
+        if etype not in self.of:
+            raise ValueError(
+                f"{etype}'s keys aren't in the data folder (check-data writes them): give --row, the row's number from 0"
+            )
+        columns, keys = self.of[etype]["columns"], self.of[etype]["keys"]
+        if len(cells) != len(columns):
+            raise ValueError(f"the key of {etype} is {', '.join(columns)}: give --key once for each, in this order")
+        wanted = [key_part(c) for c in cells]
+        found = [i for i, k in enumerate(keys) if k == wanted]
+        if len(found) == 1:
+            return found[0]
+        asked = key_words(dict(zip(columns, wanted, strict=True)))
+        if found:
+            raise ValueError(f"{len(found)} rows of {etype} have the key {asked}: give --row, the row's number from 0")
+        raise ValueError(f"{etype} has no row with the key {asked}, or the check of the data left it out")
 
 
 def ask(near: Near, asked: Node, known: Mapping[Node, int], run: Engine, max_rows: int | None = None) -> dict:
@@ -82,6 +121,7 @@ def ask(near: Near, asked: Node, known: Mapping[Node, int], run: Engine, max_row
     answer = _run(near, question, run)
     if not answer["built"]:
         # too large: the rows that must stay come first, since when they don't fit nothing does; then as many as fit
+        # (any other reason has ended in NoAnswer: fewer rows would only hide it)
         fewest = near.fewest(asked_with)
         smallest = near.cut(asked_with, fewest)
         spare = len(asked_with.rows) - fewest
@@ -103,24 +143,29 @@ def ask(near: Near, asked: Node, known: Mapping[Node, int], run: Engine, max_row
 
 
 def _run(near: Near, question: Question, run: Engine) -> dict:
+    """The engine's record; ``built`` is false only when the question was too large."""
     attr, i = question.asked
-    return run(near.world(question), attr, near.name(near.type_of[attr], i))
+    answer = run(near.world(question), attr, near.name(near.type_of[attr], i))
+    if not answer["built"] and answer.get("code") != TOO_LARGE:
+        raise NoAnswer(f"no answer: {answer['error']}")
+    return answer
+
+
+def _row(near: Near, attr: str, i: int) -> dict:
+    etype = near.type_of[attr]
+    return {"node": attr, "entity": near.name(etype, i), "row": i, "key": near.key_of(etype, i)}
 
 
 def _record(near: Near, whole: Question, question: Question, answer: dict) -> dict:
     left_out = len(whole.rows) - len(question.rows)
     return {
         "schema": SCHEMA,
-        "node": question.asked[0],
-        "entity": near.name(near.type_of[question.asked[0]], question.asked[1]),
+        **_row(near, *question.asked),
         "states": answer["states"],
         "probabilities": answer["exact"],
         "calculation": "approximate" if left_out else "exact",
         "rows": {"used": len(question.rows), "left_out": left_out},
-        "known": [
-            {"node": a, "entity": near.name(near.type_of[a], i), "state": s}
-            for (a, i), s in sorted(question.used.items())
-        ],
+        "known": [{**_row(near, a, i), "state": s} for (a, i), s in sorted(question.known.items())],
         "warnings": [w for w in answer["warnings"] if not w.startswith("answered in double precision")],
         "context_failures": answer.get("context_failures", []),
     }
@@ -130,20 +175,22 @@ def ask_file(
     data: Path,
     theory: Path,
     node: str,
-    row: str,
+    row: str | list[str],
     out: Path,
     observe: list[str] | None = None,
     max_rows: int | None = None,
     classpath: str | None = None,
     java: str | None = None,
 ) -> dict:
-    """``mebn-learning ask``: writes the answer to ``out``, and nothing when there is none."""
+    """``mebn-learning ask``: writes the answer to ``out``, and nothing when there is none. ``row`` is the number (or entity
+    name) of the row, or the list of the cells of its key."""
     schema, _order, skel, values = read_dataset(data)
     learned = json.loads(Path(theory).read_text(encoding="utf-8"))
     of = schema_from_dict(learned["schema"])[0]
     if (of.types, of.fks, of.attrs, of.subs) != (schema.types, schema.fks, schema.attrs, schema.subs):
         raise ValueError(f"{theory} was not learned from {data}: the tables, links or columns are not the same")
-    near = Near(schema, skel, learned)
+    near, keys = Near(schema, skel, learned), Keys(data, skel.n)
+    near.key_of = keys.key
     by_name = {mtheory.identifier(a.name): a.name for a in schema.attrs}
     unknown = [a for a in [node, *(observe or [])] if mtheory.identifier(a) not in by_name]
     if unknown:
@@ -151,7 +198,7 @@ def ask_file(
     attr = by_name[mtheory.identifier(node)]
     etype = near.type_of[attr]
     known = known_values(schema, values, None if observe is None else [by_name[mtheory.identifier(a)] for a in observe])
-    asked = attr, row_number(row, etype, skel.n[etype])
+    asked = attr, keys.row(etype, row) if isinstance(row, list) else row_number(row, etype, skel.n[etype])
     answer = ask(near, asked, known, engine(theory, classpath, java), max_rows)
     labels = Path(data) / "labels.json"  # what each state is called in the tables; 'import' writes it
     if labels.is_file():
@@ -178,4 +225,4 @@ def line(answer: Mapping) -> str:
         if n
         else "calculated exactly from the learned model"
     )
-    return f"{answer['node']} of {answer['entity']}: {ps} ({how})"
+    return f"{answer['node']} of {key_words(answer['key']) if answer['key'] else answer['entity']}: {ps} ({how})"

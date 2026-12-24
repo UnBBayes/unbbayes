@@ -765,6 +765,10 @@ public class GuiResources_pt extends ListResourceBundle {
 
 		// the tabs of the new windows (#2981)
 		{"textTabsMore", "Mais abas"},
+		{"windowTabs", "Arquivos abertos"},
+		{"windowTabNoName", "Sem nome"},
+		{"windowTabUnsaved", "{0}, com alterações não salvas"},
+		{"windowTabClose", "Fechar {0}"},
 		{"sidePanelClose", "Fechar"},
 		{"columnsListWidth", "Largura da lista"},
 		{"columnsPanelWidth", "Largura do painel"},

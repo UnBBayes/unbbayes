@@ -103,6 +103,19 @@ Example: *"Why does a positive X-ray matter so much for lung cancer?"* `evidence
 `{"target": "L", "state": "yes", "evidence": {"X": "yes", "S": "yes"}}`: "P(L = yes | S = yes, X = yes) = 0.645991
 (prior 0.055). Biggest mover: X = yes (without it 0.1, difference 0.545991), via X <- E <- L."
 
+## Learning from data
+
+From MCP 1.4.0, when UnBBayes Learning is installed beside the server ([tutorial, step 11](../tutorials/mcp.md#11-learn-from-data)).
+
+| Tool | What it does |
+|---|---|
+| `load_data` | keeps a data set with the open network, from rows in the call or from a file in the networks folder (a `.csv` whose first line names the columns, or UnBBayes' learning text format) |
+| `learn_network` | learns the arcs and the tables from the data and opens the result in place of the current network; `order`, `required_arcs` and `forbidden_arcs` say what you already know |
+| `fit_cpts` | keeps the arcs and learns only the tables, also when values are missing; one `undo` takes it back |
+
+`fit_cpts`' `prior_weight` says how many cases the current tables are worth. The default is 0: the data decides. A high weight
+on a wrong model makes the numbers worse, so raise it only for tables you trust.
+
 ## Reasoning about structure and decisions
 
 | Tool | What it does |
@@ -249,6 +262,12 @@ These keep a runaway request from hanging your computer. Each has an option; the
 | Most entries in all clique tables after compiling | 20,000,000 | `--max-clique-entries` |
 | Networks kept open (the least recently used closes) | 8 | `--max-networks` |
 | Time limit of every tool call | 30 seconds | `--timeout-seconds` |
+| Time limit of the learner in `learn_network` and `fit_cpts` | 120 seconds | `--learn-timeout-seconds` |
+| Largest data file `load_data` reads | 64 MiB | `--max-data-file-mb` |
+| Most rows in a data set | 100,000 | `--max-data-rows` |
+| Most cells (rows × columns) in all data sets of one network | 20,000,000 | `--max-data-cells` |
+
+The last four are for the learning tools, which the server offers only when UnBBayes Learning is installed beside it.
 
 A network too big to compile within the limits is refused with a message that says which limit.
 

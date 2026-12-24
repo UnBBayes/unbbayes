@@ -37,6 +37,9 @@ function server(account: Account, answer: (method: string, path: string, body: s
     if (path.startsWith('/api/networks')) {
       return Response.json([]);
     }
+    if (path === '/api/account/claimable') {
+      return Response.json({ guest: [], owned: [] });
+    }
     state.calls.push(`${init?.method} ${path} ${init?.body ?? ''}`.trim());
     return answer(init?.method ?? 'GET', path, init?.body as string | undefined);
   }) as typeof fetch;
@@ -360,6 +363,18 @@ describe('the account page', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Unlink GitHub' }));
     expect((await screen.findByRole('dialog')).textContent).toContain("You've been signed out.");
     expect(await screen.findByText('Sign in to see your account.')).toBeTruthy();
+  });
+
+  it.each([
+    ['en', 'Sessions', 'API tokens', "after signing out. API tokens still work too: check your API tokens and revoke any you don't recognise."],
+    ['pt', 'Sessões', 'tokens de API', 'depois de sair. Os tokens de API também continuam funcionando: confira seus tokens de API e revogue os que não reconhece.'],
+  ] as const)('says before the button that API tokens outlive signing out everywhere (%s, #3335)', async (locale, title, link, words) => {
+    page(server(ANA).fetcher, vi.fn(), locale);
+    const section = within(await screen.findByRole('region', { name: title }));
+    const tokens = section.getByRole('link', { name: link });
+    expect(tokens.getAttribute('href')).toBe('/account/tokens');
+    expect(tokens.closest('p')!.textContent).toContain(words);
+    expect(tokens.compareDocumentPosition(section.getByRole('button')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it('signs out everywhere, after pointing at the sign-in methods', async () => {

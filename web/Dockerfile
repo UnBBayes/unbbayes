@@ -48,8 +48,9 @@ COPY web/Dockerfile web/pins.en[v] web/
 COPY tools/release/web tools/release/web
 RUN tools/release/web/install-pinned.sh
 
-# the home page's examples (#904) are bundled from examples/bn
+# the home page's examples (#904) are bundled from examples/bn, and the gallery's shared models (#1800) from both
 COPY examples/bn examples/bn
+COPY examples/gallery/bnlearn examples/gallery/bnlearn
 COPY web web
 # -Pclient builds the editor (it downloads its own Node) and puts it in the jar under static/.
 # COMMIT is the short git sha shown by /api/info (#1392). The build context has no .git, so it comes in as a

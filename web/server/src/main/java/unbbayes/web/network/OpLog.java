@@ -61,8 +61,9 @@ public interface OpLog {
 	 * @param version    its latest version; 0 while empty
 	 * @param lastChange when its latest op was logged; {@code created} while empty
 	 * @param named      the op that named it; null while empty
+	 * @param deletedAt  when it was soft-deleted; null for a live network
 	 */
-	record Entry(String networkId, Instant created, long version, Instant lastChange, OpRecord named) {
+	record Entry(String networkId, Instant created, long version, Instant lastChange, OpRecord named, Instant deletedAt) {
 	}
 
 	/** The action that renames a network (#1262); a list takes the name from the latest one. */
@@ -77,8 +78,19 @@ public interface OpLog {
 	/** As {@link #list(int)}, only the networks this account owns (#1349). */
 	List<Entry> listOwned(java.util.UUID user, int limit);
 
+	/** As {@link #list(int)}, only the networks of others that this account is a member of (#1349). */
+	List<Entry> listJoined(java.util.UUID user, int limit);
+
 	/** As {@link #list(int)}, only the networks this guest owns (#1348). */
 	List<Entry> listOwnedByGuest(String principal, int limit);
+
+	/**
+	 * This account's or guest's soft-deleted networks (#3434), the most recently deleted first.
+	 *
+	 * @param owner an ownership with an account or a guest in it
+	 * @param since leaves out what was deleted before then
+	 */
+	List<Entry> listDeleted(Ownership owner, Instant since, int limit);
 
 	/**
 	 * How many live networks this account or guest has (#1348); soft-deleted ones do not count.

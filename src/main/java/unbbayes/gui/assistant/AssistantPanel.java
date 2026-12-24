@@ -184,6 +184,8 @@ public class AssistantPanel extends JPanel {
 
 	private AssistantSettings settings;
 	private Assistant assistant;
+	/** The conversation's connection to the model; null without a conversation. */
+	private ChatClient client;
 	private Target target;
 	/** This conversation, for Save (#1724); cleared by New chat. */
 	private final unbbayes.assistant.ConversationLog log = new unbbayes.assistant.ConversationLog();
@@ -582,6 +584,10 @@ public class AssistantPanel extends JPanel {
 			setupMessage.setText(text("chooseService"));
 			return;
 		}
+		if (busy) {
+			setupMessage.setText(text("saveWhileBusy")); // saving ends the conversation, and with it the turn (#3203)
+			return;
+		}
 		AssistantSettings next = new AssistantSettings();
 		next.setProvider((Provider) providerBox.getSelectedItem());
 		// with Gemini selected, its notes are on this screen
@@ -603,7 +609,7 @@ public class AssistantPanel extends JPanel {
 			return;
 		}
 		settings = next;
-		assistant = null; // the next message starts with the new model
+		endConversation(); // the next message starts with the new model
 		showChat();
 	}
 
@@ -1021,7 +1027,7 @@ public class AssistantPanel extends JPanel {
 			note(text("lessonNoStart"));
 			return;
 		}
-		assistant = null; // a new conversation, with the lesson in its instructions
+		endConversation(); // a new conversation, with the lesson in its instructions
 		target = null;
 		lesson = new unbbayes.assistant.LessonRun(chosen);
 		startersPanel.setVisible(false); // the lesson bar takes their place (#1855)
@@ -1100,12 +1106,21 @@ public class AssistantPanel extends JPanel {
 		return lesson;
 	}
 
+	/** The next message starts a new conversation; the old one's local model is unloaded if it was ours (#3203). */
+	private void endConversation() {
+		assistant = null;
+		if (client != null) {
+			client.end();
+			client = null;
+		}
+	}
+
 	/** Forgets the conversation; the network is unchanged. */
 	public void newChat() {
 		if (busy) {
 			return;
 		}
-		assistant = null;
+		endConversation();
 		target = null;
 		log.clear();
 		parts.clear();
@@ -1130,7 +1145,7 @@ public class AssistantPanel extends JPanel {
 				return;
 			}
 			target = null; // a new network: a new conversation with it
-			assistant = null;
+			endConversation();
 			append("<div class='note'>" + escape(text("startedNew", current.getName())) + " "
 					+ openLink() + "</div>");
 		}
@@ -1139,7 +1154,8 @@ public class AssistantPanel extends JPanel {
 				note(text("switched", current.getName()));
 			}
 			target = current;
-			ChatClient client = new ChatClient(settings, transport);
+			endConversation(); // with the network selected before
+			client = new ChatClient(settings, transport);
 			client.setStreaming(true); // the text appears as it is written (#723)
 			assistant = new Assistant(client, current.getWorkspace(), registry,
 					new DocsSearch(DocsLinks.base(), transport), locale, settings.isAskFirst());
@@ -1360,10 +1376,7 @@ public class AssistantPanel extends JPanel {
 				try {
 					turn = work.call();
 				} catch (ChatClient.ChatException e) {
-					// #2940: the one failure whose cure is a setting, so it is said in the user's language
-					error = e.getCause() instanceof Transport.RedirectException
-							? text("redirected", ((Transport.RedirectException) e.getCause()).getTarget())
-							: e.getMessage();
+					error = failure(e);
 				} catch (RuntimeException | Error e) {
 					// as done() reported it: the panel must not stay busy
 					error = String.valueOf(e);
@@ -1378,6 +1391,25 @@ public class AssistantPanel extends JPanel {
 				return null;
 			}
 		}.execute();
+	}
+
+	/** Why a turn failed. In the user's language if the cure is a setting (#2940, #3154). */
+	private String failure(ChatClient.ChatException e) {
+		if (e.getCause() instanceof Transport.RedirectException) {
+			return text("redirected", ((Transport.RedirectException) e.getCause()).getTarget());
+		}
+		if (e instanceof ChatClient.CutRequestException) {
+			ChatClient.CutRequestException cut = (ChatClient.CutRequestException) e;
+			return text("contextTooSmall", cut.getRead(), cut.getSent(), cut.getNeeded());
+		}
+		if (e instanceof ChatClient.ModelTooLargeException) {
+			ChatClient.ModelTooLargeException large = (ChatClient.ModelTooLargeException) e;
+			return text("modelTooLarge", large.getModel(), large.getContext());
+		}
+		if (e instanceof ChatClient.SlowLoadException) {
+			return text("modelSlowToLoad", ((ChatClient.SlowLoadException) e).getModel(), ChatClient.CHAT_TIMEOUT_MS / 1000);
+		}
+		return e.getMessage();
 	}
 
 	/**

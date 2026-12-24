@@ -10,6 +10,7 @@ import os
 import shutil
 import tempfile
 import unittest
+from unittest import mock
 
 import t1_generate as t1
 
@@ -86,7 +87,11 @@ class Generation(unittest.TestCase):
                 continue
             spec, _ = t1.make_network(t1.SEED, n, w, rep)
             rel = t1.relations(spec)
-            for q in t1.make_queries(t1.SEED, spec, (n, w, rep), t1.query_types_for(index)):
+            with mock.patch.object(t1, "CANDIDATES", 50):
+                ranked = t1.ranked_queries(t1.SEED, spec, (n, w, rep), t1.query_types_for(index))
+            self.assertEqual([c[0]["type"] for c in ranked], t1.query_types_for(index))
+            for q in (q for candidates in ranked for q in candidates):
+                self.assertFalse(t1.is_lookup(spec, rel, q))
                 found = set(q["evidence"])
                 self.assertTrue(1 <= len(found) <= t1.MAX_FINDINGS)
                 self.assertNotIn(q["target"], found)
@@ -97,6 +102,38 @@ class Generation(unittest.TestCase):
                 else:
                     self.assertTrue(any(f in rel["children"][q["target"]] and len(rel["parents"][f]) > 1 for f in found))
 
+    def test_the_width_of_a_query_is_that_of_the_part_it_needs(self):
+        def net(**parents):
+            return {"nodes": [{"name": k, "parents": list(v)} for k, v in parents.items()]}
+        chain = net(A="", B="A", C="B", D="C")
+        self.assertEqual(t1.query_width(chain, "A", {"D"}), 1)
+        self.assertEqual(t1.query_width(chain, "A", {"B"}), 0)              # B cuts C and D off
+        self.assertEqual(t1.query_width(chain, "D", {"C"}), 0)
+        self.assertEqual(t1.query_width(net(A="", B="", C="AB"), "A", set()), 0)        # nobody asked about C
+        self.assertEqual(t1.query_width(net(A="", B="", C="AB"), "A", {"C"}), 1)        # explaining away joins A and B
+        self.assertEqual(t1.query_width(net(A="", B="A", C="AB", D="ABC", E="D"), "E", set()), 3)
+        for n, w in ((20, 6), (50, 15)):
+            spec, _ = t1.make_network(t1.SEED, n, w, 0)
+            whole = treewidth_upper_bound(spec)
+            for x in spec["nodes"]:
+                self.assertLessEqual(t1.query_width(spec, x["name"], {spec["nodes"][-1]["name"]} - {x["name"]}), whole + 1)
+
+    def test_a_lookup_is_told_from_inference(self):
+        rel = t1.relations({"nodes": [{"name": k, "parents": list(v)} for k, v in dict(A="", B="", C="AB", D="C").items()]})
+        for target, found, expected in (("C", "AB", True), ("C", "A", False), ("C", "ABD", False), ("A", "B", True), ("A", "C", False)):
+            self.assertEqual(t1.is_lookup(None, rel, {"target": target, "evidence": dict.fromkeys(found, "s0")}), expected)
+
+    def test_the_widest_usable_query_is_kept(self):
+        q = [{"target": "T", "evidence": {"E": "s%d" % i}, "width": 9 - i} for i in range(4)]
+        fine, certain = {"p": [0.4, 0.6]}, {"p": [0.001, 0.999]}
+        said = {"s0": certain, "s1": None, "s2": {"p": [0.0, 0.0]}, "s3": fine}
+        with mock.patch.object(t1, "BATCH", 2):
+            self.assertEqual(t1.choose_queries([q], lambda asked: [said[x["evidence"]["E"]] for x in asked]), [(q[3], fine)])
+        with self.assertRaises(RuntimeError):
+            t1.choose_queries([q[:3]], lambda asked: [said[x["evidence"]["E"]] for x in asked])
+        kept = t1.choose_queries([q, q], lambda asked: [fine] * len(asked))
+        self.assertEqual([k for k, _ in kept], [q[0], q[1]])                 # the same question is not asked twice
+
     def test_bif_text_lists_every_variable_and_row(self):
         spec, _ = t1.make_network(t1.SEED, 20, 2, 0)
         text = t1.bif_text(spec)
@@ -105,7 +142,8 @@ class Generation(unittest.TestCase):
         self.assertEqual(text.count("probability ("), 20)
 
     def test_committed_manifest_matches_the_generator(self):
-        """The queries in t1-manifest.json (type, target, findings) are what the seed gives today."""
+        """Each query in t1-manifest.json is among the seed's candidates today, and as wide as the widest of them, unless
+        that one was not usable (UnBBayes decides; `generate` repeats it)."""
         manifest = json.load(open(os.path.join(HERE, "t1-manifest.json")))
         self.assertEqual(manifest["seed"], t1.SEED)
         self.assertEqual(len(manifest["networks"]), 42)
@@ -115,9 +153,12 @@ class Generation(unittest.TestCase):
             by_net[q["network"]].append(q)
         for index, (n, w, rep) in enumerate(t1.sweep_cells()):
             spec, _ = t1.make_network(t1.SEED, n, w, rep)
-            again = t1.make_queries(t1.SEED, spec, (n, w, rep), t1.query_types_for(index))
-            kept = [{k: q[k] for k in ("type", "target", "evidence")} for q in by_net[spec["name"]]]
-            self.assertEqual(kept, again, spec["name"])
+            if n == 100:
+                continue                                                    # `prepare` regenerates them all
+            again = t1.ranked_queries(t1.SEED, spec, (n, w, rep), t1.query_types_for(index))
+            for q, candidates in zip(by_net[spec["name"]], again):
+                kept = {k: q[k] for k in ("type", "target", "evidence", "width", "findings")}
+                self.assertIn(kept, candidates[:t1.BATCH], q["id"])
         for net in manifest["networks"]:
             self.assertLessEqual(net["treewidth"], net["target_treewidth"])
 

@@ -6,7 +6,7 @@ This script only *decides*; it changes no CI behaviour. Phase 3b wires its answe
 Rules (the Uber TL's review bar on #1508):
 
 1. Fail safe. Anything not classified below runs everything, and so does any build file
-   (any ``pom.xml``, ``.github/**``, ``tools/**``, ``mvnw``, ``.sdkmanrc``, ``.mvn/**``), any file of
+   (any ``pom.xml``, ``.github/**`` and ``tools/**`` but for rule 2, ``mvnw``, ``.sdkmanrc``, ``.mvn/**``), any file of
    the core (``src/**``) and any failure to read the diff, which also prints a warning on the run's page:
    unseen, it made 23 of 28 merge-queue Builds of one evening run everything (#3341).
 2. Docs-only means only ``docs/**`` and ``*.md`` outside a ``src`` folder. Docs-only changes still run
@@ -17,7 +17,9 @@ Rules (the Uber TL's review bar on #1508):
    change to such a page also runs that module's shard.
    Some files outside ``docs/`` count as docs, because only the jobs that always run and the Checks and Docs
    workflows use them (``AS_DOCS``, #3341): the site's settings and tools, the release scripts except
-   ``versions.txt``, and the core's page tests, but not their helpers, which the modules' tests use.
+   ``versions.txt``, the core's release notes, the programs that draw screenshots and mock-ups, the deploy files,
+   the tests of the CI scripts, every workflow but ``build.yml``, and the core's page tests, but not their
+   helpers, which the modules' tests use.
 3. ``mcp/**``, ``web/**`` and ``python/**`` have their own workflows; alone they need no Java job
    beyond the cheap ones that always run.
 4. A module's tests are skipped only if neither it nor anything it depends on changed. The dependency
@@ -70,9 +72,12 @@ BUILD_DIRS = (".github", "tools", ".mvn")
 #: Files outside docs/ that no module, plug-in check or launcher step uses, so they need what a docs change needs
 #: (#3341). test_select_jobs.py checks that this stays true.
 AS_DOCS = ("mkdocs.yml", "tools/mkdocs/*", "tools/checks/*", "tools/release/*", "release-notes/*",
+           "RELEASE.txt", "src/changes/*", "tools/docs/*", "tools/docs-screenshots/*", "tools/design-mockups/*",
+           "tools/gallery/*", "deploy/*", "tools/ci/test_*.py", ".github/workflows/*", ".github/ISSUE_TEMPLATE/*",
+           ".github/pull_request_template.md", ".github/lychee.toml",
            "src/test/java/unbbayes/docs/*PageTest.java", "src/test/java/unbbayes/docs/*PagesTest.java")
-#: Exceptions to AS_DOCS: the build reads the versions from it.
-NOT_AS_DOCS = ("tools/release/versions.txt",)
+#: Exceptions to AS_DOCS: the build reads the versions from the first, and the second is the build.
+NOT_AS_DOCS = ("tools/release/versions.txt", ".github/workflows/build.yml")
 #: Module tests outside the ``*PageTest`` classes (the ``plugins`` job runs those) that read files under docs/, and
 #: the files they read (#3341). test_select_jobs.py fails when a new one is missing here.
 DOCS_READERS = {

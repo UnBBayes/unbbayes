@@ -168,7 +168,7 @@ def build_questions(t1_manifest=None):
                 "evidence": {rename[n]: state_map[n][s] for n, s in q["evidence"].items()}}
         questions.append({"id": "t2_" + q["id"][3:], "t1_id": q["id"], "network": twin["name"], "t1_network": net,
                           "domain": domain["name"], "type": q["type"], "text": question_text(by_name, gold),
-                          "gold": gold, "states": by_name[gold["target"]]["states"], "truth": q["truth"]})
+                          "gold": gold, "width": q["width"], "findings": q["findings"], "states": by_name[gold["target"]]["states"], "truth": q["truth"]})
     return questions, twins
 
 

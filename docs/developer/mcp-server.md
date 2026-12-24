@@ -413,6 +413,20 @@ it, the network used last). See the action layer page for the arguments, and the
 [server's README](https://github.com/UnBBayes/unbbayes/blob/main/mcp/README.md) for the options,
 limits and protocol details.
 
+## Learning from data
+
+`load_data`, `learn_network` and `fit_cpts` need the UnBBayes Learning plug-in. The server offers them when its jar is on the
+class path. Without it they aren't in the tool list, and the server's instructions tell the assistant why. The 1.4.0 downloads
+include the jar. To add it yourself, take `unbbayes.learning-1.17.0-dist.zip` from the
+[Learning release](https://github.com/UnBBayes/unbbayes/releases/tag/learning-v1.17.0), put its
+`unbbayes.learning-1.17.0.jar` next to `unbbayes-mcp.jar`, and start the server this way (on Windows, `;` instead of `:`):
+
+```sh
+java -Djava.awt.headless=true -cp unbbayes-mcp.jar:unbbayes.learning-1.17.0.jar unbbayes.mcp.McpMain --root /path/to/networks
+```
+
+[Step 11 of the tutorial](../tutorials/mcp.md#11-learn-from-data) has an example.
+
 ## Troubleshooting
 
 - **The client says the server failed to start.** Run the same command (the launcher, or
@@ -430,7 +444,8 @@ limits and protocol details.
 - **`403` over HTTP.** The request came from a web page on another site (its `Origin` header).
   Add that origin with `--allow-origin` if you trust it.
 - **`timeout`.** The network is too big for the time limit (`--timeout-seconds`, 30 by default),
-  which applies to every tool call.
+  which applies to every tool call. `learn_network` and `fit_cpts` (offered when learning is installed) have
+  their own limit, `--learn-timeout-seconds` (120 by default); past it the network stays open and unchanged.
 - **`busy`.** An earlier call timed out and its inference is still running in the background; the
   server refuses every call until it ends, because two inferences at once could corrupt each
   other. Retry later, or restart the server.

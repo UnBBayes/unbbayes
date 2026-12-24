@@ -54,10 +54,16 @@ export class AccountError extends Error {
 }
 
 /** One call of the editor's own account API; a refusal is an {@link AccountError}. */
-export async function call(fetcher: typeof fetch, method: string, path: string, body?: unknown): Promise<Response> {
+export async function call(
+  fetcher: typeof fetch,
+  method: string,
+  path: string,
+  body?: unknown,
+  headers: Record<string, string> = {},
+): Promise<Response> {
   const response = await fetcher(path, {
     method,
-    headers: { Accept: 'application/json', ...(body === undefined ? {} : { 'Content-Type': 'application/json' }) },
+    headers: { ...headers, Accept: 'application/json', ...(body === undefined ? {} : { 'Content-Type': 'application/json' }) },
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   });
   if (!response.ok) {

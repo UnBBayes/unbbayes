@@ -1,0 +1,189 @@
+package unbbayes.gui;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertSame;
+import static org.junit.Assert.assertTrue;
+
+import java.awt.Component;
+import java.awt.Container;
+import java.awt.Dimension;
+import java.awt.GraphicsEnvironment;
+import java.awt.event.ContainerListener;
+import java.awt.event.InputEvent;
+import java.awt.event.KeyEvent;
+import java.io.File;
+import java.util.Arrays;
+
+import javax.swing.JFrame;
+import javax.swing.JInternalFrame;
+import javax.swing.JLayeredPane;
+import javax.swing.JOptionPane;
+import javax.swing.JViewport;
+import javax.swing.LookAndFeel;
+import javax.swing.SwingUtilities;
+import javax.swing.UIManager;
+import javax.swing.plaf.basic.BasicInternalFrameUI;
+
+import org.junit.After;
+import org.junit.Assume;
+import org.junit.Before;
+import org.junit.Test;
+
+import com.formdev.flatlaf.FlatLightLaf;
+
+import unbbayes.controller.MainController;
+import unbbayes.io.NetIO;
+import unbbayes.prs.bn.ProbabilisticNetwork;
+
+/**
+ * The main window has tabs with the setting of the new window (#2982), and without it nothing of them: no row of tabs, no
+ * listener on the desktop or its windows, and <i>Tile</i> and <i>Cascade</i> as before.
+ */
+public class MainWindowTabsTest {
+
+	private String before;
+	private LookAndFeel look;
+	private UnBBayesFrame frame;
+	private NetworkWindow first, second;
+
+	@Before
+	public void needsADisplay() {
+		before = System.getProperty(WindowStyle.PROPERTY);
+		Assume.assumeFalse("Needs a display", GraphicsEnvironment.isHeadless());
+	}
+
+	@After
+	public void close() throws Throwable {
+		EdtTestSupport.disposeAndSettle(first);
+		EdtTestSupport.disposeAndSettle(second);
+		EdtTestSupport.runOnEdt(() -> {
+			if (frame != null) {
+				frame.dispose();
+			}
+			if (look != null) {
+				UIManager.setLookAndFeel(look);
+			}
+		});
+		EdtTestSupport.settle();
+		if (before == null) {
+			System.clearProperty(WindowStyle.PROPERTY);
+		} else {
+			System.setProperty(WindowStyle.PROPERTY, before);
+		}
+	}
+
+	private void open(String style) throws Throwable {
+		System.setProperty(WindowStyle.PROPERTY, style);
+		EdtTestSupport.runOnEdt(() -> {
+			look = UIManager.getLookAndFeel();
+			UIManager.setLookAndFeel(new FlatLightLaf()); // as in the application; macOS's own has no title bar to look for
+			frame = new MainController().getScreen();
+			frame.setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
+			first = add("/testCases/asia.net");
+			second = add("/testCases/asia.net");
+		});
+		EdtTestSupport.settle();
+	}
+
+	private NetworkWindow add(String name) throws Exception {
+		File file = new File(getClass().getResource(name).toURI());
+		NetworkWindow window = new NetworkWindow((ProbabilisticNetwork) new NetIO().load(file));
+		window.setFile(file);
+		frame.addWindow(window);
+		return window;
+	}
+
+	private static WindowTabs tabsIn(Container c) {
+		for (Component child : c.getComponents()) {
+			WindowTabs found = child instanceof WindowTabs ? (WindowTabs) child
+					: child instanceof Container ? tabsIn((Container) child) : null;
+			if (found != null) {
+				return found;
+			}
+		}
+		return null;
+	}
+
+	private static Component titleBar(JInternalFrame window) {
+		return ((BasicInternalFrameUI) window.getUI()).getNorthPane();
+	}
+
+	private static boolean fromTheTabs(Object[] listeners) {
+		for (Object listener : listeners) {
+			if (listener.getClass().getName().startsWith(WindowTabs.class.getName())) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	@Test
+	public void withTheSettingEachWindowIsATab() throws Throwable {
+		open("new");
+		EdtTestSupport.runOnEdt(() -> {
+			WindowTabs tabs = tabsIn(frame.getContentPane());
+			assertEquals(Arrays.asList("asia.net", "asia.net"), tabs.names());
+			assertSame(second, frame.getSelectedWindow());
+			for (NetworkWindow window : Arrays.asList(first, second)) {
+				assertEquals(frame.getDesktop().getSize(), window.getSize());
+				assertNull(titleBar(window));
+			}
+			second.doDefaultCloseAction();
+		});
+		EdtTestSupport.settle();
+		EdtTestSupport.runOnEdt(() -> {
+			assertEquals(Arrays.asList("asia.net"), tabsIn(frame.getContentPane()).names());
+			assertSame(first, frame.getSelectedWindow());
+		});
+	}
+
+	/** Plug-ins ask this way, for example Data Mining. The tabs used to take the selection back at once. */
+	@Test
+	public void aQuestionInsideTheDesktopKeepsTheSelectionUntilItIsAnswered() throws Throwable {
+		open("new");
+		int[] answer = { Integer.MIN_VALUE };
+		SwingUtilities.invokeLater(() -> answer[0] = JOptionPane.showInternalConfirmDialog(second, "Go on?"));
+		EdtTestSupport.settle();
+		EdtTestSupport.runOnEdt(() -> {
+			JInternalFrame question = frame.getDesktop().getSelectedFrame();
+			assertTrue(String.valueOf(question), JLayeredPane.getLayer(question) >= JLayeredPane.MODAL_LAYER);
+			int menuKey = InputEvent.META_MASK;
+			assertTrue(tabsIn(frame.getContentPane()).isKey(new KeyEvent(question, KeyEvent.KEY_PRESSED, 0, menuKey,
+					KeyEvent.VK_W, KeyEvent.CHAR_UNDEFINED), menuKey));
+			assertFalse(question.isClosed() || second.isClosed());
+			((JOptionPane) question.getContentPane().getComponent(0)).setValue(JOptionPane.YES_OPTION);
+		});
+		EdtTestSupport.settle();
+		EdtTestSupport.runOnEdt(() -> {
+			assertEquals(JOptionPane.YES_OPTION, answer[0]);
+			assertSame(second, frame.getSelectedWindow());
+		});
+	}
+
+	@Test
+	public void withoutTheSettingNothingChanges() throws Throwable {
+		open("classic");
+		EdtTestSupport.runOnEdt(() -> {
+			assertNull(tabsIn(frame.getContentPane()));
+			assertTrue(frame.getDesktop().getParent() instanceof JViewport);
+			assertFalse(fromTheTabs(frame.getDesktop().getListeners(ContainerListener.class)));
+			for (NetworkWindow window : Arrays.asList(first, second)) {
+				assertFalse(fromTheTabs(window.getComponentListeners()));
+				assertFalse(fromTheTabs(window.getPropertyChangeListeners()));
+				assertNotNull(titleBar(window));
+				assertFalse(window.isMaximum());
+			}
+			Dimension all = frame.getDesktop().getSize();
+			((MDIDesktopPane) frame.getDesktop()).tileFrames();
+			assertEquals("side by side or one above the other", 2,
+					(all.width / first.getWidth()) * (all.height / first.getHeight()));
+			assertFalse(first.getBounds().intersects(second.getBounds()));
+			((MDIDesktopPane) frame.getDesktop()).cascadeFrames();
+			assertTrue(first.getBounds().intersects(second.getBounds()));
+			assertFalse(first.getLocation().equals(second.getLocation()));
+		});
+	}
+}

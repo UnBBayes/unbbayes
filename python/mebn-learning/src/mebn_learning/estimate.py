@@ -15,7 +15,7 @@ import os
 import random
 import sys
 import time
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 
 import numpy as np
@@ -27,6 +27,7 @@ COMPARED = (2, 3)  # the most parents that a user chooses between
 MINUTES = 10.0  # past this many minutes, or this share of the computer's memory, ask first: the Research lead's
 MEMORY_SHARE = 0.5  # choice on #3030, not measured
 TIME, MEMORY = "time", "memory"
+EXIT_ASK = 5  # the exit code when learning would pass a limit, and nobody has said to go ahead
 
 # Bytes a scored set adds to the process at its peak, which is when the posterior is computed: measured on one Mac with
 # 36,051 to 562,626 sets over 60 to 150 links (docs/estimate.md)
@@ -174,14 +175,15 @@ def estimate(
     search_gates: bool = True,
     aggregators: Iterable[str] | None = None,
     prior: str = PRIOR_BDEU1,
-    learnings: float = 1,
+    learnings: float | Mapping[str, float] = 1,
     seed: int = 0,
     most_bytes: float | None = None,
 ) -> dict:
     """The sets, the seconds and the bytes of learning with at most 2 parents, 3 parents and ``max_parents``.
 
     ``learnings`` is how many times the caller will learn all this (a command that tests a model learns it many times);
-    a learning from part of the rows counts as that part, which can only make the estimate lower. Bytes are of one learning.
+    a learning from part of the rows counts as that part, which can only make the estimate lower. It can be a number for each
+    column. Bytes are of one learning.
     Returns a JSON-ready dict: ``max_parents``, ``learnings``, ``parents`` (for each limit, the totals of one learning's sets,
     and the seconds and bytes) and ``columns`` (the same for each column, for one learning).
 
@@ -208,15 +210,21 @@ def estimate(
             for k in range(min(limit, len(s.slots)) + 1 if s.slots else 0):
                 seconds += s.of_size(k) * a_set[min(x for x in a_set if x >= k)]
             row["parents"][str(limit)]["seconds"] = seconds
+    times = [learnings[c] if isinstance(learnings, Mapping) else learnings for c in order]
     total = {}
     for limit in map(str, limits):
         each = [c["parents"][limit] for c in columns]
         total[limit] = {
             "sets": sum(c["sets"] for c in each),
-            "seconds": learnings * sum(c["seconds"] for c in each) if timed else None,
+            "seconds": sum(n * c["seconds"] for n, c in zip(times, each)) if timed else None,
             "bytes": max((c["bytes"] for c in each), default=0),  # one column at a time
         }
-    return {"max_parents": max_parents, "learnings": learnings, "parents": total, "columns": columns}
+    return {
+        "max_parents": max_parents,
+        "learnings": dict(learnings) if isinstance(learnings, Mapping) else learnings,
+        "parents": total,
+        "columns": columns,
+    }
 
 
 class Left:
@@ -261,6 +269,32 @@ def over(
     e = est["parents"][str(est["max_parents"] if limit is None else limit)]
     long = e["seconds"] is not None and e["seconds"] > 60 * minutes
     return [TIME] * long + [MEMORY] * (memory is not None and e["bytes"] > share * memory)
+
+
+class NotAgreedError(Exception):
+    """Learning would pass a limit, and the answer wasn't yes. :func:`asked` has shown the message."""
+
+
+def asked(
+    est: dict, memory: int | None, over: list[str], minutes: float, share: float, at_terminal: bool = True
+) -> bool:
+    """Say which limit learning will pass and ask, when there is somebody at a terminal to answer; otherwise say how to go on."""
+    e = est["parents"][str(est["max_parents"])]
+    said = []
+    if TIME in over:
+        said.append(f"takes {time_text(e['seconds'])}; the limit is {minutes:g} minutes")
+    if MEMORY in over:
+        said.append(f"needs {memory_text(e['bytes'])} of memory; the limit is {memory_text(share * memory)}")
+    unknown = " How long it takes wasn't measured, because that needs memory too." if e["seconds"] is None else ""
+    print(f"Learning with {est['max_parents']} parents {', and '.join(said)}.{unknown}", file=sys.stderr)
+    if at_terminal and sys.stdin.isatty() and sys.stderr.isatty():
+        print("Go ahead? [y/N] ", end="", file=sys.stderr, flush=True)
+        if sys.stdin.readline().strip().lower() in ("y", "yes"):
+            return True
+        print("Nothing was learned.", file=sys.stderr)
+    else:
+        print("Nothing was learned. To learn anyway, add --go-ahead.", file=sys.stderr)
+    return False
 
 
 def time_text(seconds: float) -> str:

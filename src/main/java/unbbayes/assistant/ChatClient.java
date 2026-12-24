@@ -29,6 +29,10 @@ import org.json.JSONTokener;
  * A stream must end with {@code [DONE]} or a {@code finish_reason}; one that closes before is
  * an error, not a shorter answer (issue #913). A request with a {@link Progress} can be
  * cancelled while it waits, streamed or not.
+ * <p>
+ * Ollama is asked at its own address, {@code /api/chat}, because only there a request can set the
+ * context it needs (issue #3154): see {@link OllamaApi} for the translation and {@link #plan} for
+ * how much is asked for.
  */
 public class ChatClient {
 
@@ -138,18 +142,164 @@ public class ChatClient {
 		}
 	}
 
+	/**
+	 * The model's server read only part of the request, because its context is too small (#3154).
+	 * Ollama then drops the start, with the instructions and most tools, and answers as usual: the
+	 * reply is worth nothing, and nothing else would tell the user why.
+	 */
+	public static class CutRequestException extends ChatException {
+		private static final long serialVersionUID = 1L;
+		private final int read;
+		private final int sent;
+
+		CutRequestException(int read, int sent) {
+			super("The model read only " + read + " of about " + sent + " tokens of the request, because its context "
+					+ "length is too small. Set it to " + needed(sent) + " tokens or more in Ollama's settings, "
+					+ "and ask again. If it happens again, start a new conversation or choose another model.", 200, null);
+			this.read = read;
+			this.sent = sent;
+		}
+
+		/** The tokens the model read. */
+		public int getRead() {
+			return read;
+		}
+
+		/** About how many tokens were sent. */
+		public int getSent() {
+			return sent;
+		}
+
+		/** The context length to set: {@link #CONTEXT_NEEDED}, or more for a conversation that outgrew it. */
+		public int getNeeded() {
+			return needed(sent);
+		}
+
+		private static int needed(int sent) {
+			int ret = CONTEXT_NEEDED;
+			while (ret < sent + sent / 2) { // room for the answer and the next steps
+				ret *= 2;
+			}
+			return ret;
+		}
+	}
+
+	/**
+	 * The model is too large for this computer with the context the assistant needs (#3154): Ollama
+	 * could not load it, or it doesn't fit in graphics memory and the answer took too long. Ollama's
+	 * own message is about buffers, or there is none; this one says what to do.
+	 */
+	public static class ModelTooLargeException extends ChatException {
+		private static final long serialVersionUID = 1L;
+		private final String model;
+		private final int context;
+
+		ModelTooLargeException(String model, int context, int status) {
+			super(model + " is too large for this computer: there isn't enough free memory for it with the " + context
+					+ " tokens of context the assistant needs. Close other programs, or choose a smaller model.", status,
+					null);
+			this.model = model;
+			this.context = context;
+		}
+
+		/** The model's name. */
+		public String getModel() {
+			return model;
+		}
+
+		/** The tokens of context it was asked to load with. */
+		public int getContext() {
+			return context;
+		}
+	}
+
+	/**
+	 * Ollama did not finish loading the model within {@link #CHAT_TIMEOUT_MS} (#3154): a large model,
+	 * a slow disk or an Ollama busy with another program, which can't be told apart from here.
+	 */
+	public static class SlowLoadException extends ChatException {
+		private static final long serialVersionUID = 1L;
+		private final String model;
+
+		SlowLoadException(String model) {
+			super("Ollama took more than " + CHAT_TIMEOUT_MS / 1000 + " seconds to load " + model
+					+ ". Try again, or choose a smaller model.", 0, null);
+			this.model = model;
+		}
+
+		/** The model's name. */
+		public String getModel() {
+			return model;
+		}
+	}
+
+	/** The context length to ask for (#3154): one build of a small network used up to 22,422 tokens. */
+	public static final int CONTEXT_NEEDED = 32768;
+
+	/**
+	 * Characters per token of the assistant's requests, for {@link CutRequestException#getSent()}:
+	 * 4.5 with qwen3:8b and 3.8 with qwen3.5:9b (33,069 characters, #3154).
+	 */
+	private static final int CHARS_PER_TOKEN = 4;
+
+	/**
+	 * More characters per token than this, and the request was cut (#3154). A whole request has about
+	 * 4. Ollama cuts to half the context, so a cut one has at least twice that: 8 when it just
+	 * missed an 8,192-token context, 16 in a 4,096-token one.
+	 */
+	private static final int CUT_CHARS_PER_TOKEN = 7;
+
 	private final AssistantSettings settings;
 	private final Transport transport;
 	/** Ask for streamed replies; off until {@link #setStreaming}, or after the server refused it. */
 	private volatile boolean streaming;
+	/** How to ask Ollama, decided once per model (#3154); null before the first request, or to decide again. */
+	private Plan plan;
+	private final LoadedModels loadedModels;
+	/** The model this conversation told {@link #loadedModels} about, or null. */
+	private String started;
+
+	/** How to ask Ollama for one model: at which address, with how much context, thinking or not. */
+	private static final class Plan {
+		private final String model;
+		/** Tokens of context to ask for; 0 to use the OpenAI-style address, as for every other service. */
+		private final int context;
+		private final Object think;
+
+		Plan(String model, int context, Object think) {
+			this.model = model;
+			this.context = context;
+			this.think = think;
+		}
+	}
 
 	/**
 	 * @param settings  the provider, URL, model and key
 	 * @param transport how to send requests; {@link Transport#DEFAULT} outside tests
 	 */
 	public ChatClient(AssistantSettings settings, Transport transport) {
+		this(settings, transport, LoadedModels.SHARED);
+	}
+
+	/** For tests: with its own record of the loaded models. */
+	ChatClient(AssistantSettings settings, Transport transport, LoadedModels loadedModels) {
 		this.settings = settings;
 		this.transport = transport;
+		this.loadedModels = loadedModels;
+	}
+
+	/**
+	 * The conversation ended. If it was the last one with a local model that UnBBayes made Ollama
+	 * load, Ollama is asked to unload it, which frees the memory of all its conversations (issue
+	 * #3203). Returns at once, and does nothing the second time. Not to be called while {@code complete} runs: its
+	 * next request would count as a new conversation.
+	 */
+	public void end() {
+		if (started != null) {
+			loadedModels.ended(OllamaApi.root(settings.getBaseUrl()), started);
+			started = null;
+			plan = null;
+		}
 	}
 
 	/**
@@ -251,8 +401,8 @@ public class ChatClient {
 		if (streaming) {
 			try {
 				return send(messages, tools, progress, true);
-			} catch (CancelledException e) {
-				throw e;
+			} catch (CancelledException | CutRequestException e) {
+				throw e; // a request that is too long is as long without streaming (#3154)
 			} catch (ChatException e) {
 				if (e.getStatus() < 400 || e.getStatus() > 422 || e.getStatus() == 401 || e.getStatus() == 403
 						|| e.getStatus() == 404) {
@@ -269,6 +419,117 @@ public class ChatClient {
 		return send(messages, tools, progress, false);
 	}
 
+	/**
+	 * Decides how to ask Ollama (#3154), once per conversation and model, because another context
+	 * makes it load the model again:
+	 * <ul>
+	 * <li>The context is what the model is loaded with, or {@link #CONTEXT_NEEDED} if that is more.
+	 * It is always sent: a request without it goes back to Ollama's default, even when the model is
+	 * loaded with more.</li>
+	 * <li>A model that isn't loaded is loaded first, without a context. Ollama then uses the user's
+	 * setting, and tries a smaller context if memory is short, which it doesn't do when asked for
+	 * one.</li>
+	 * <li>A server that doesn't answer as Ollama does is asked at the OpenAI-style address.</li>
+	 * </ul>
+	 */
+	private Plan plan(Progress progress) throws ChatException {
+		String model = settings.getModel();
+		if (plan != null && plan.model.equals(model)) {
+			return plan;
+		}
+		loadedModels.settle();
+		Transport.Response ps;
+		try {
+			ps = ollama("GET", "/api/ps", null, progress);
+		} catch (CancelledException e) {
+			throw e;
+		} catch (ChatException e) {
+			return new Plan(model, 0, null); // no answer: the chat request says why, and the next one asks again
+		}
+		int context = OllamaApi.loadedContext(ps, model);
+		boolean ours = context == 0;
+		if (ours) {
+			try {
+				ollama("POST", "/api/generate", new JSONObject().put("model", model).put("stream", false).toString(),
+						progress);
+			} catch (ChatException e) {
+				throw isTimeout(e) ? new SlowLoadException(model) : e;
+			}
+			// a refusal is not said here: the chat request says that a model isn't there, and one that
+			// doesn't fit with the user's own larger context may still fit with the one it asks for
+			ps = ollama("GET", "/api/ps", null, progress);
+			context = Math.max(0, OllamaApi.loadedContext(ps, model));
+		}
+		if (context < 0) {
+			plan = new Plan(model, 0, null);
+			return plan;
+		}
+		if (!model.equals(started)) {
+			end(); // another model in the settings
+			loadedModels.started(transport, OllamaApi.root(settings.getBaseUrl()), model, ours ? ps : null);
+			started = model;
+		}
+		String effort = settings.getReasoningEffort();
+		Transport.Response show = effort == null || "none".equals(effort) ? null
+				: ollama("POST", "/api/show", new JSONObject().put("model", model).toString(), progress);
+		plan = new Plan(model, Math.max(context, CONTEXT_NEEDED), effort == null ? null : OllamaApi.think(effort, show));
+		return plan;
+	}
+
+	/**
+	 * After a model no longer loads with the larger context it had before, such as the user's own
+	 * setting: plans one more try with {@link #CONTEXT_NEEDED}, and never with less.
+	 */
+	private boolean canAskForLess(ChatException error, Plan asked) {
+		if (!(error instanceof ModelTooLargeException) || asked.context <= CONTEXT_NEEDED) {
+			return false;
+		}
+		plan = new Plan(asked.model, CONTEXT_NEEDED, asked.think);
+		return true;
+	}
+
+	private static boolean isTimeout(ChatException e) {
+		return e.getCause() instanceof java.net.SocketTimeoutException;
+	}
+
+	/**
+	 * Why Ollama gave no answer in time, as far as it says: the model is partly outside graphics
+	 * memory, or it was still loading with the context asked for. Else the time limit as it came.
+	 */
+	private ChatException timeout(ChatException error, Plan asked, Progress progress) throws CancelledException {
+		Transport.Response ps;
+		try {
+			ps = ollama("GET", "/api/ps", null, progress);
+		} catch (CancelledException e) {
+			throw e;
+		} catch (ChatException e) {
+			return error;
+		}
+		if (OllamaApi.isPartlyOutsideGraphicsMemory(ps, asked.model)) {
+			plan = null; // the user may free memory: look again next time
+			return new ModelTooLargeException(asked.model, asked.context, 0);
+		}
+		return OllamaApi.loadedContext(ps, asked.model) == 0 ? new SlowLoadException(asked.model) : error;
+	}
+
+	/** A request to Ollama that isn't a chat. */
+	private Transport.Response ollama(String method, String path, String body, Progress progress) throws ChatException {
+		return request(method, OllamaApi.root(settings.getBaseUrl()) + path, body, null, progress);
+	}
+
+	/** The error to show for a refusal of Ollama's that has a clearer one here (#3154), or null. */
+	private ChatException ollamaError(String error, int status, Plan asked) {
+		if (settings.getProvider() != Provider.OLLAMA) {
+			return null;
+		}
+		int[] tooLong = OllamaApi.tooLong(error);
+		if (tooLong != null) {
+			return new CutRequestException(tooLong[1], tooLong[0]);
+		}
+		return OllamaApi.isOutOfMemory(error)
+				? new ModelTooLargeException(settings.getModel(), Math.max(asked.context, CONTEXT_NEEDED), status) : null;
+	}
+
 	private Reply send(List<JSONObject> messages, JSONArray tools, final Progress progress, boolean stream)
 			throws ChatException {
 		JSONObject request = new JSONObject().put("model", settings.getModel()).put("messages", new JSONArray(messages));
@@ -281,27 +542,68 @@ public class ChatClient {
 		}
 		if (stream) {
 			request.put("stream", true);
+			if (settings.getProvider().isLocal()) {
+				request.put("stream_options", new JSONObject().put("include_usage", true)); // see checkWhole
+			}
 		}
+		final Plan asked = settings.getProvider() == Provider.OLLAMA ? plan(progress) : new Plan(settings.getModel(), 0, null);
+		final boolean own = asked.context > 0;
 		final StreamReader events = new StreamReader(progress);
-		Transport.Response response = request(request.toString(), stream, events, progress);
+		final Transport.Lines lines = own ? new OllamaApi.Lines(events) : events;
+		Transport.Response response;
+		if (own) {
+			loadedModels.using(OllamaApi.root(settings.getBaseUrl()), asked.model);
+		}
+		try {
+			response = request("POST", own ? OllamaApi.root(settings.getBaseUrl()) + "/api/chat" : url("/chat/completions"),
+					(own ? OllamaApi.request(request, asked.context, asked.think) : request).toString(),
+					stream ? lines : null, progress);
+		} catch (ChatException e) {
+			throw own && isTimeout(e) ? timeout(e, asked, progress) : e;
+		} finally {
+			if (own) {
+				loadedModels.used(OllamaApi.root(settings.getBaseUrl()), asked.model);
+			}
+		}
+		if (own && OllamaApi.isNoSuchAddress(response)) {
+			plan = new Plan(settings.getModel(), 0, null); // an Ollama from before /api/chat
+			return send(messages, tools, progress, stream);
+		}
 		if (response.getStatus() >= 400) {
+			ChatException clearer = ollamaError(response.getBody(), response.getStatus(), asked);
+			if (canAskForLess(clearer, asked)) {
+				return send(messages, tools, progress, stream);
+			}
+			if (clearer != null) {
+				plan = null; // the user may change the setting, or free memory: look again next time
+				throw clearer;
+			}
 			throw new ChatException(describeError(response), response.getStatus(), null);
 		}
 		try {
 			JSONObject message;
+			JSONObject usage;
 			String body = response.getBody();
-			if (body == null || (!body.trim().startsWith("{") && EVENT_LINE.matcher(body).find())) {
+			if (own || body == null || (!body.trim().startsWith("{") && EVENT_LINE.matcher(body).find())) {
 				// streamed: the lines went to the reader as they came, or all at once in the body
 				if (body != null) {
 					try {
 						for (String line : body.split("\r?\n")) {
-							events.line(line);
+							lines.line(line);
 						}
 					} catch (IOException e) {
 						throw new CancelledException(); // only a cancel throws here
 					}
 				}
 				if (events.error != null) {
+					ChatException clearer = ollamaError(events.error, response.getStatus(), asked);
+					if (canAskForLess(clearer, asked)) {
+						return send(messages, tools, progress, stream);
+					}
+					if (clearer != null) {
+						plan = null;
+						throw clearer;
+					}
 					throw new ChatException(host() + ": " + events.error, response.getStatus(), null);
 				}
 				if (!events.isComplete()) {
@@ -311,12 +613,39 @@ public class ChatClient {
 							response.getStatus(), null);
 				}
 				message = events.message();
+				usage = events.usage;
 			} else {
-				message = new JSONObject(body).getJSONArray("choices").getJSONObject(0).getJSONObject("message");
+				JSONObject answer = new JSONObject(body);
+				message = answer.getJSONArray("choices").getJSONObject(0).getJSONObject("message");
+				usage = answer.optJSONObject("usage");
 			}
+			checkWhole(messages, tools, usage);
 			return reply(message);
 		} catch (JSONException e) {
 			throw new ChatException("could not read the reply of " + host() + ": " + e.getMessage(), response.getStatus(), e);
+		}
+	}
+
+	/**
+	 * Throws if a model on this computer read only part of the request (#3154), going by the token
+	 * count in its answer. An answer without one says nothing, and neither does a hosted model:
+	 * those refuse a request that is too long.
+	 */
+	private void checkWhole(List<JSONObject> messages, JSONArray tools, JSONObject usage) throws CutRequestException {
+		int read = usage == null ? 0 : usage.optInt("prompt_tokens", 0);
+		if (!settings.getProvider().isLocal() || read <= 0) {
+			return;
+		}
+		int chars = tools == null ? 0 : tools.toString().length();
+		for (JSONObject message : messages) {
+			// not the reasoning: a model's template leaves out that of earlier replies
+			chars += message.optString("content", "").length();
+			JSONArray calls = message.optJSONArray("tool_calls");
+			chars += calls == null ? 0 : calls.toString().length();
+		}
+		if (chars / read >= CUT_CHARS_PER_TOKEN) {
+			plan = null; // the user is told to change the context: look again next time
+			throw new CutRequestException(read, chars / CHARS_PER_TOKEN);
 		}
 	}
 
@@ -330,21 +659,21 @@ public class ChatClient {
 	 * transport closes the connection) and {@link CancelledException} thrown at once, so Stop
 	 * works on a request that is not streamed, or a stream whose first line has not come yet.
 	 *
-	 * @param body     the JSON request
-	 * @param stream   true to ask for server-sent events
-	 * @param events   receives the stream's lines
+	 * @param method   the HTTP method
+	 * @param url      the full address
+	 * @param body     the JSON request; null for none
+	 * @param lines    receives the answer's lines as they come; null for an answer read whole
 	 * @param progress may cancel; null for a request that can't be cancelled
 	 * @throws CancelledException if the progress cancelled the request
 	 * @throws ChatException      if there was no answer
 	 */
-	private Transport.Response request(final String body, final boolean stream, final StreamReader events,
-			Progress progress) throws ChatException {
-		final String url = url("/chat/completions");
+	private Transport.Response request(final String method, final String url, final String body,
+			final Transport.Lines lines, Progress progress) throws ChatException {
 		final Map<String, String> headers = headers();
 		final Transport.Abort abort = new Transport.Abort();
-		java.util.concurrent.Callable<Transport.Response> call = () -> stream
-				? transport.stream("POST", url, headers, body, CHAT_TIMEOUT_MS, events, abort)
-				: transport.send("POST", url, headers, body, CHAT_TIMEOUT_MS, abort);
+		java.util.concurrent.Callable<Transport.Response> call = () -> lines != null
+				? transport.stream(method, url, headers, body, CHAT_TIMEOUT_MS, lines, abort)
+				: transport.send(method, url, headers, body, CHAT_TIMEOUT_MS, abort);
 		try {
 			if (progress == null) {
 				return call.call();
@@ -440,6 +769,8 @@ public class ChatClient {
 		private final java.util.Map<Integer, Integer> slots = new java.util.HashMap<Integer, Integer>();
 		/** An error the server sent in the stream, or null. */
 		String error;
+		/** The token counts, in the last chunk when asked for; or null. */
+		private JSONObject usage;
 		/** True once the stream sent {@code data: [DONE]}. */
 		private boolean done;
 		/** True once a chunk gave a {@code finish_reason} (Ollama may close without [DONE]). */
@@ -477,6 +808,9 @@ public class ChatClient {
 			} else if (err instanceof String) {
 				error = (String) err;
 				return;
+			}
+			if (chunk.optJSONObject("usage") != null) {
+				usage = chunk.getJSONObject("usage");
 			}
 			JSONArray choices = chunk.optJSONArray("choices");
 			JSONObject choice = choices == null ? null : choices.optJSONObject(0);
@@ -622,7 +956,7 @@ public class ChatClient {
 	 */
 	public static List<String> detectOllamaModels(Transport transport, String baseUrl) {
 		try {
-			String root = baseUrl.replaceAll("/v1/?$", "");
+			String root = OllamaApi.root(baseUrl);
 			Transport.Response response = transport.send("GET", root + "/api/tags",
 					Collections.<String, String>emptyMap(), null, DETECT_TIMEOUT_MS);
 			if (response.getStatus() != 200) {

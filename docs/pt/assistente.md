@@ -101,13 +101,45 @@ Quando a correção precisa de números, como uma tabela que ninguém preencheu,
 Na primeira vez, escolha o serviço:
 
 - o **Ollama** neste computador, gratuito, e a rede não sai do computador (para instalar o
-  modelo padrão: `ollama pull qwen3.5:9b`);
+  modelo padrão: `ollama pull qwen3.5:9b`, uns 7 GB para baixar). A tabela abaixo mostra quanta memória cada
+  modelo ocupa;
 - o **Google Gemini**, com a sua própria chave, do nível gratuito ou paga; no Espaço Econômico Europeu, na Suíça e no
   Reino Unido, uma chave paga;
 - outro serviço, com uma chave paga.
 
 O UnBBayes seleciona o Ollama quando ele está rodando com um modelo. Sem ele, nenhum serviço vem selecionado: o UnBBayes
 nunca escolhe por você um serviço na nuvem.
+
+O assistente pede ao Ollama um contexto de 32.768 tokens, a quantidade de texto que o modelo consegue ler de uma vez,
+então não há nada a configurar. Se você configurou um maior no Ollama, ele mantém o seu. Ainda podem aparecer duas mensagens:
+
+- **O Ollama leu só parte do pedido.** A conversa passou do tamanho do contexto, ou a sua versão do Ollama é antiga
+  demais para receber esse pedido. Nas configurações do Ollama, ponha o tamanho que a mensagem indica, ou comece uma
+  nova conversa.
+- **O modelo é grande demais para este computador.** Ele não coube na memória, ou ficou lento demais por isso. Feche outros programas ou escolha um modelo menor.
+
+**Quanta memória um modelo ocupa.** Depois de uma pergunta, no nosso Mac de teste, que tem 128 GB:
+
+| Modelo no Ollama | Memória |
+|---|---|
+| nemotron-3.5-lightning:30b | 20 GB |
+| qwen3.5:9b | 8 GB |
+| gpt-oss:20b | 13 GB |
+| gemma4:12b | 9 GB |
+| qwen3:8b | 9 GB |
+| llama3.2 | 6 GB |
+
+Enquanto carrega e lê a primeira pergunta, o nemotron-3.5-lightning:30b chegou a ocupar 39 GB por um momento.
+
+Uma conversa longa ocupa mais. Com o qwen3.5:9b, foram até 16 GB nos primeiros 30 pedidos, e até 18 GB quando a conversa
+encheu o contexto, depois de 44. Uma conversa nova começa pequena de novo. Não testamos nenhum desses modelos num
+computador com menos memória. Se o seu tem 16 GB, clique em **Nova conversa** para cada rede nova, e escolha um modelo
+menor se o computador ficar lento.
+
+Quando uma conversa termina, ou quando você fecha o UnBBayes, ele pede ao Ollama que descarregue o modelo, o que libera
+essa memória. A conversa seguinte então começa cerca de 6 segundos mais tarde, nesse Mac. O UnBBayes só descarrega um modelo que ele
+mesmo carregou, neste computador, e não mexe nele se perceber que outro programa também o usou. Qualquer outro modelo fica até o Ollama
+descarregá-lo, por padrão depois de cinco minutos sem uso.
 
 A chave fica só no seu computador, em `~/.unbbayes/assistant.properties`. A página
 [Usar um modelo hospedado](assistente-modelo-hospedado.md) mostra como obter uma chave do Gemini, o que é enviado e os
@@ -122,9 +154,9 @@ produtos dele, e pessoas podem ler esse conteúdo; então não o use com uma red
 
 **Lições**, no alto do painel, lista lições curtas feitas a partir dos tutoriais: **Sua
 primeira rede**, **Monte você mesmo**, **Tabelas grandes com noisy-OR** e **Conheça o
-assistente**. Clique numa para começar. A lição abre a rede de que precisa (uma cópia do
-exemplo fica em `~/.unbbayes/lessons`, ou uma rede nova) e mostra o primeiro passo. A barra da
-lição, acima da caixa de mensagem, mostra onde você está:
+assistente**. Clique numa para começar. A lição abre a rede de que precisa (uma cópia de um
+exemplo, ou uma rede nova) e mostra o primeiro passo. A cópia ainda não tem arquivo: **Arquivo >
+Salvar** pergunta onde guardá-la. A barra da lição, acima da caixa de mensagem, mostra onde você está:
 
 - **Verificar** olha a sua rede e a janela. Se o passo estiver feito, aparece o próximo; se não,
   diz o que falta, por exemplo "A rede ainda não foi compilada." Passos que só pedem para olhar

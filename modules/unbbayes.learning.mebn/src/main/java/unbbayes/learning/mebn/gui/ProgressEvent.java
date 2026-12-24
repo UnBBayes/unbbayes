@@ -15,6 +15,9 @@ public final class ProgressEvent {
 	/** The state of a step that a continued run took over from the run before it (#3153). */
 	public static final String KEPT = "kept";
 
+	/** The state of a run that goes on after an earlier one in the same folder (#3153). */
+	static final String CONTINUED = "continued";
+
 	private final boolean run;
 	private final String step;
 	private final String state;

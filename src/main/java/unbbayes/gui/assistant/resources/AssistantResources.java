@@ -30,6 +30,7 @@ public class AssistantResources extends ListResourceBundle {
 			{ "ollamaNoModel", "Ollama is running but has no model yet. In a terminal: ollama pull qwen3.5:9b" },
 			{ "ollamaMissing", "Ollama is not running on this computer." },
 			{ "chooseService", "Choose a service" },
+			{ "saveWhileBusy", "The assistant is still working. Click Cancel, then wait for its answer or click Stop, and save after that." },
 			{ "nothingChosen", "Choose where the model runs. With Ollama, everything stays on this computer. UnBBayes never chooses a cloud service for you." },
 			{ "geminiRegionTitle", "In the European Economic Area, Switzerland or the United Kingdom, you need a paid key." },
 			{ "geminiRegion", "Google's terms allow only the paid service in apps offered to people there." },
@@ -129,6 +130,9 @@ public class AssistantResources extends ListResourceBundle {
 			{ "compiledMode", "Switch to edit mode to apply changes." },
 			{ "error", "The model could not answer: {0}" },
 			{ "redirected", "the service at this address passes requests on to {0}. Nothing was sent there. If you trust that address, put it in Settings." }, // {0}: scheme and host (#2940)
+			{ "contextTooSmall", "Ollama read only part of the request ({0} of about {1} tokens), because its context length is too small, so I stopped. In Ollama''s settings, set the context length to {2} tokens or more, then ask again. If it happens again, start a new conversation or choose another model." }, // {0}, {1}: tokens read and sent; {2}: tokens needed (#3154)
+			{ "modelTooLarge", "{0} is too large for this computer: there isn''t enough free memory for it with the {1} tokens of context the assistant needs. Close other programs, or choose a smaller model." }, // {0}: model; {1}: tokens (#3154)
+			{ "modelSlowToLoad", "Ollama took more than {1} seconds to load {0}. Try again, or choose a smaller model." }, // {0}: model; {1}: seconds (#3154)
 			{ "inputPlaceholder", "Ask about your network…" },
 			{ "welcomeAskFirst", "I work in your window, where you can watch: I build or fix your network, fill in tables, and show how evidence changes the probabilities. Every number comes from UnBBayes, and I only change your network after you click Apply." },
 			{ "examplesName", "Suggested questions" }, // the starter buttons' group, for screen readers (#1855)

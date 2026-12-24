@@ -391,7 +391,9 @@ public class UnBBayesFrame extends JFrame {
 
 		// add panels to the content pane
 		contentPane.add(topPanel, BorderLayout.NORTH);
-		contentPane.add(new JScrollPane(desktop), BorderLayout.CENTER);
+		contentPane.add(WindowStyle.current() == WindowStyle.NEW
+				? new WindowTabs(desktop, UnBBayesFrame::tabName, UnBBayesFrame::unsavedForTab, resource)
+				: new JScrollPane(desktop), BorderLayout.CENTER);
 		contentPane.add(bottomPanel, BorderLayout.SOUTH);
 
 		applyBrandIcon(this, iconController);
@@ -1055,6 +1057,34 @@ public class UnBBayesFrame extends JFrame {
 				.actionPerformed(new ActionEvent(this, ActionEvent.ACTION_PERFORMED, "example"));
 	}
 
+	/**
+	 * Reads a network that comes with UnBBayes, an example (#2905) or a lesson's (#3354), as a copy: the window has no
+	 * file, so Save asks for a place, and the path that was read doesn't enter the recent files.
+	 *
+	 * @param file   the file to read; Save offers its name
+	 * @param module the window to read it into; the caller adds it to the desktop
+	 * @param name   the name for the window's title
+	 * @return the window, or null if the module opened nothing
+	 * @throws IOException if the file can't be read
+	 */
+	public UnBBayesModule loadCopy(File file, UnBBayesModule module, String name) throws IOException {
+		unbbayes.gui.Configurations configurations = ConfigurationsController.getInstance().getConfigurations();
+		List<String> recentFiles = new ArrayList<String>(configurations.getPreviewOpenFiles());
+		try {
+			UnBBayesModule copy = controller.loadNet(file, module);
+			if (copy != null) {
+				String title = java.text.MessageFormat.format(resource.getString("exampleWindowTitle"), name);
+				copy.putClientProperty(EXAMPLE_TITLE, title);
+				copy.putClientProperty(EXAMPLE_FILE_NAME, file.getName());
+				copy.setFile(null);
+				copy.setTitle(title);
+			}
+			return copy;
+		} finally {
+			configurations.setPreviewOpenFiles(recentFiles); // loading adds the file to them
+		}
+	}
+
 	/** Shows File &gt; Open Example, also for a module's own button. The lists are read now, not at start-up. */
 	public void showExamples() {
 		new OpenExampleDialog(this, exampleGroups(), this::openExample, this::showGallery).setVisible(true);
@@ -1270,6 +1300,19 @@ public class UnBBayesFrame extends JFrame {
 			Debug.println(UnBBayesFrame.class, "Could not tell whether " + module.getTitle() + " has changes", e);
 			return true;
 		}
+	}
+
+	/** @return the name of a window's tab (#2982) */
+	private static String tabName(JInternalFrame window) {
+		return window instanceof UnBBayesModule ? nameOf((UnBBayesModule) window) : window.getTitle();
+	}
+
+	/** @return whether a window's tab has the dot of unsaved changes (#2982); null while it compiles, when it can't be told */
+	private static Boolean unsavedForTab(JInternalFrame window) {
+		if (window instanceof NetworkWindow && ((NetworkWindow) window).isCompiling()) {
+			return null;
+		}
+		return window instanceof UnBBayesModule && hasUnsavedChanges((UnBBayesModule) window);
 	}
 
 	/** @return the name of a window's file, or of its content while it has no file */
@@ -2974,24 +3017,14 @@ public class UnBBayesFrame extends JFrame {
 					return;
 				}
 
-				// loading adds the file to the recent ones; an example's own path must not stay there
-				unbbayes.gui.Configurations configurations = ConfigurationsController.getInstance().getConfigurations();
-				List<String> recentFiles = new ArrayList<String>(configurations.getPreviewOpenFiles());
 				try {
 					// loading network
-					UnBBayesModule mod = controller.loadNet(currentFile,
-							selectedModule);
-					// Set current file
+					UnBBayesModule mod = example == null ? controller.loadNet(currentFile, selectedModule)
+							: loadCopy(currentFile, selectedModule, example.getName());
 
 					if (mod != null) {
 						if (example == null) {
 							mod.setFile(currentFile);
-						} else {
-							String title = java.text.MessageFormat.format(resource.getString("exampleWindowTitle"), example.getName());
-							mod.putClientProperty(EXAMPLE_TITLE, title);
-							mod.putClientProperty(EXAMPLE_FILE_NAME, currentFile.getName());
-							mod.setFile(null);
-							mod.setTitle(title);
 						}
 						addWindow(mod);
 						showLoadWarnings(mod, currentFile);
@@ -3004,10 +3037,6 @@ public class UnBBayesFrame extends JFrame {
 							e.getMessage(),
 							resource.getString("loadNetException"),
 							JOptionPane.ERROR_MESSAGE);
-				} finally {
-					if (example != null) {
-						configurations.setPreviewOpenFiles(recentFiles);
-					}
 				}
 
 			}

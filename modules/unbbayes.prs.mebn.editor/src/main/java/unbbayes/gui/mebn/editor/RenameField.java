@@ -17,9 +17,10 @@ import unbbayes.draw.CanvasPalette;
 import unbbayes.prs.Node;
 import unbbayes.prs.mebn.MFrag;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
+import unbbayes.prs.mebn.entity.Entity;
 
 /**
- * The field in which a row of the Model tree is renamed: F2, a double-click or the menu opens it, Enter renames and Esc leaves
+ * The field in which a row of the side bar is renamed: F2, a double-click or the menu opens it, Enter renames and Esc leaves
  * the name as it was. A name that can't be used keeps the field open, with a red outline and the reason in the status line.
  */
 class RenameField extends DefaultCellEditor {
@@ -64,7 +65,7 @@ class RenameField extends DefaultCellEditor {
 	static String nameOf(Object element) {
 		return element instanceof MFrag ? ((MFrag) element).getName()
 				: element instanceof MultiEntityBayesianNetwork ? ((MultiEntityBayesianNetwork) element).getName()
-						: ((Node) element).getName();
+						: element instanceof Entity ? ((Entity) element).getName() : ((Node) element).getName();
 	}
 
 	/** F2 and the menu send no event. With the mouse it takes a double-click. */

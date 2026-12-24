@@ -101,4 +101,32 @@ public class BundledExamplesTest {
 		String hint = open.getJSONObject("error").getString("hint");
 		assertTrue(hint, hint.contains(root.toString()) && hint.contains("sachs.net"));
 	}
+
+	/** A batch cannot save into the examples, whether its steps are a list or the same list as JSON text (#736). */
+	@Test
+	public void aBatchCannotSaveIntoTheExamples() throws Exception {
+		Path examples = examplesWithTheGallery();
+		McpTools tools = tools(Files.createTempDirectory("unbbayes-nets").toRealPath(), examples);
+		assertTrue(tools.call("new_network", new JSONObject().put("name", "mine")).getBoolean("ok"));
+		Path target = examples.resolve("mine.net");
+		org.json.JSONArray steps = new org.json.JSONArray().put(new JSONObject().put("action", "save_network")
+				.put("args", new JSONObject().put("path", target.toString())));
+		for (Object actions : new Object[] {steps, steps.toString()}) {
+			JSONObject refused = tools.call("batch", new JSONObject().put("actions", actions));
+			assertTrue(refused.toString(), !refused.getBoolean("ok"));
+			assertEquals("path_not_allowed", refused.getJSONObject("error").getString("code"));
+			assertTrue("nothing was written", !Files.exists(target));
+		}
+	}
+
+	/** Text that is no list still gets the action's own error. */
+	@Test
+	public void aBatchOfPlainTextIsRefusedByTheAction() throws Exception {
+		McpTools tools = tools(Files.createTempDirectory("unbbayes-nets").toRealPath(), examplesWithTheGallery());
+		assertTrue(tools.call("new_network", new JSONObject().put("name", "mine")).getBoolean("ok"));
+		for (String actions : new String[] {"save it", "[{"}) {
+			JSONObject refused = tools.call("batch", new JSONObject().put("actions", actions));
+			assertEquals("invalid_arguments", refused.getJSONObject("error").getString("code"));
+		}
+	}
 }

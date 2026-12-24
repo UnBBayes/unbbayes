@@ -438,8 +438,18 @@ class NetworkServiceTest {
 			}
 
 			@Override
+			public List<Entry> listDeleted(Ownership owner, java.time.Instant since, int limit) {
+				return store.listDeleted(owner, since, limit);
+			}
+
+			@Override
 			public List<Entry> listOwned(java.util.UUID user, int limit) {
 				return store.listOwned(user, limit);
+			}
+
+			@Override
+			public List<Entry> listJoined(java.util.UUID user, int limit) {
+				return store.listJoined(user, limit);
 			}
 
 			@Override

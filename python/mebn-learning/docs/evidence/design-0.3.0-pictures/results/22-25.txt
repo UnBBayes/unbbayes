@@ -1,0 +1,10 @@
+Reading.Load -> Reading.Temperature: own gain 0.33 (0.29 to 0.37, 99%)
+Machine.Type -> Reading.Temperature: own gain 0.18 (0.15 to 0.21, 99%)
+Reading.Temperature -> Machine.Stopped: own gain 0.14 (0.09 to 0.20, 99%)
+Reading.Temperature -> Alarm.Kind: own gain 0.11 (0.06 to 0.16, 99%)
+Machine.Type -> Reading.Temperature, VALUE: found in 20 of 20 random halves
+Reading.Load -> Reading.Temperature, VALUE: found in 20 of 20 random halves
+Reading.Temperature -> Alarm.Kind, VALUE: found in 20 of 20 random halves
+Reading.Temperature -> Machine.Stopped, ANY: found in 20 of 20 random halves
+Temperature of m3, d3: 0.0464, 0.1738, 0.7798
+Before any of them: 0.3397, 0.3367, 0.3236

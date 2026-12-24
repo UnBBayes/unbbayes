@@ -263,7 +263,7 @@ network      + owner_user_id uuid null, + owner_guest text null,      -- V5; the
              + state text check (state in ('legacy','guest','private'))
              + restored_at timestamptz null                           -- V6; restarts a guest network's retention
                                                                       -- no guests table: the hash on the network is enough (#1348)
-network_members (network_id, user_id, role check (role in ('viewer','editor')), added_by, added_at,
+network_members (network_id, user_id, role check (role in ('viewer','editor')), added_by, added_at,   -- V9
                  primary key (network_id, user_id))
 share_links  (id uuid pk, network_id, token_hash text unique,          -- V7; hashes in hex, like owner_hash
               role check (role in ('viewer','editor')),
@@ -325,7 +325,11 @@ spring_session, spring_session_attributes
   can "Save a copy to my account".
 - **The call** is `POST /api/v1/networks/{id}/claim` with the token in `X-Owner-Token`, one network at a time, so each
   succeeds or fails on its own. Repeating it does no harm. The owner token stops working, and everyone else who has the
-  network open is disconnected at once (4401 or 4403). Claiming by guest principal comes with #1348.
+  network open is disconnected at once (4401 or 4403). A guest's network needs no token: the
+  guest cookie the browser sends along shows that it made it (#1348). That works only in the editor, not under `/api/v1`,
+  which has no guests.
+- **What to offer:** `POST /api/account/claimable` takes the owner tokens the browser still holds and answers with the
+  guest's networks and the ones among the tokens' that can be claimed. It is a POST so that no token gets into an address.
 - **A claim is never refused for the number of networks the account has.** The network exists already, and refusing would
   lose it to its maker when the grace period ends. It counts like any other when the account next makes one.
 
@@ -421,6 +425,18 @@ What signing in unlocks is enforced exactly, because it is keyed to the account.
   It doesn't remove members who clicked "Join".
 - **The owner sees the member list** (display names, role, joined date) with **Remove**, and can
   revoke links one by one.
+- **As built (#1349, members, server):**
+  - `POST /api/v1/networks/{id}/members` is the "Join" click. It needs a link that works and an account, and gives the link's
+    role. Joining by a link for editors makes a viewer an editor; no link takes a role away.
+  - `GET`, `PATCH .../{member}` (the role) and `DELETE .../{member}` are the owner's. The list has the providers next to the
+    name, because anyone can choose any name. A network has at most 200 members.
+  - Whoever has both a membership and a link may do the most that one of them allows.
+  - An open editor whose role changes closes with 1013 and connects again, so that it is told the new one; a removed member's
+    closes with 4403.
+  - **Removing a member, or making them a viewer, does not revoke the link they came by.** While it works they can join
+    again with its role, and revoking it later does not undo that. So the owner revokes the link first.
+  - A deleted network keeps its members, and restoring it brings them back.
+  - The networks somebody joined are open to their API tokens too, within the token's scopes. No token can join.
 
 ### 5a. Gallery maintainers (decided by Rommel, 2026-12-12: "by account")
 
@@ -492,7 +508,7 @@ leave room for it.
   one from nobody, as before.
 - A refused bearer (unknown, revoked, past its end, or not one of ours) gets `401 unauthenticated` with
   `WWW-Authenticate: Bearer`. A missing scope gets `403 forbidden_role` with `insufficient_scope` in the message.
-- **No token can share, claim or open a share link:** the table gives these to no scope. They need the session.
+- **No token can share, claim, join or open a share link:** the table gives these to no scope. They need the session.
 - A token with only `mcp` opens nothing yet. The page offers `read` and `write`.
 - An account has at most 20 tokens that work. One past its end stays in the list for 30 days, so its owner sees why a script
   stopped; a revoked one leaves the list at once. Either is deleted 30 days after it ended. "Sign out everywhere" ends sessions, not tokens.
@@ -509,6 +525,8 @@ leave room for it.
 - **Who sees what:**
   - display names are shown to collaborators on networks you edit, and to the owner of a network
     whose link you redeem while signed in;
+  - the owner's display name and sign-in providers are shown to people who open their network by a link while signed in, and
+    to its members. Somebody without an account doesn't get them (#3434);
   - authors in the op log are pseudonymous ids.
 - **Where:** Neon Postgres (AWS us-east-1) and Cloud Run (us-east4). The notice names both, and
   Google and GitHub for sign-in.
@@ -586,6 +604,8 @@ leave room for it.
 - **`GET /api/v1/networks`:**
   - anonymous callers and guests get the gallery list, capped by `list-networks` (#1342);
   - signed-in callers can add `?scope=mine|shared` (the default for them is `gallery,mine,shared`);
+  - `?deleted=true` adds the caller's own deleted networks that can still be restored, after the others (#3434). Guests can
+    ask for theirs in the editor's own API;
   - personalised responses are `Cache-Control: private` with `Vary: Cookie, Authorization`, and their
     `ETag`s are never shared with the public gallery list;
   - the cursor is opaque and stable over the union.

@@ -68,7 +68,8 @@ final class StartPage extends JPanel {
 
 		void check(File mtheory);
 
-		void open(RunFolders.Run run, RunModel model);
+		/** @param live the run itself while it is going, or null */
+		void open(RunFolders.Run run, RunModel model, LearnRun live);
 	}
 
 	/** Asks for a file; the tests answer instead of the user. */
@@ -86,7 +87,10 @@ final class StartPage extends JPanel {
 	private final Choices choices;
 	/** Where the example tables are copied to. */
 	File examples = ExampleTables.place();
-	Asker asker = new Asker() {
+	Asker asker = FILES;
+
+	/** The system's way to ask. */
+	static final Asker FILES = new Asker() {
 		public File ask(Component over, String title, File proposed, String filter, String... extensions) {
 			JFileChooser chooser = new JFileChooser();
 			chooser.setDialogTitle(title);
@@ -145,6 +149,7 @@ final class StartPage extends JPanel {
 	private static final class Row {
 		RunFolders.Run run;
 		RunModel model;
+		LearnRun live;
 		String from;
 		String result;
 		String when;
@@ -256,9 +261,11 @@ final class StartPage extends JPanel {
 		for (RunFolders.Run run : folders.list()) {
 			Row row = new Row();
 			row.run = run;
-			row.model = run.getProblem() == null ? run.toModel() : null;
-			row.from = say.learnedFrom(run, row.model);
-			row.result = row.model == null ? words.getString(run.getProblem()) : say.result(row.model);
+			boolean going = run.isGoing();
+			row.live = LearnRun.going(run.getDir()); // a run of the 0.2.0 dialog has none: it is followed there
+			row.model = going ? row.live == null ? null : row.live.getModel() : run.getProblem() == null ? run.toModel() : null;
+			row.from = say.learnedFrom(run, going ? null : row.model); // the Swing thread changes the model of a run that is going
+			row.result = going ? words.getString("resultRunning") : row.model == null ? words.getString(run.getProblem()) : say.result(row.model);
 			row.when = say.when(run.getStarted(), now);
 			all.add(row);
 		}
@@ -794,7 +801,7 @@ final class StartPage extends JPanel {
 
 	private void open(int row) {
 		if (row >= 0 && rows.get(row).model != null) {
-			choices.open(rows.get(row).run, rows.get(row).model);
+			choices.open(rows.get(row).run, rows.get(row).model, rows.get(row).live);
 		}
 	}
 
@@ -946,7 +953,7 @@ final class StartPage extends JPanel {
 	}
 
 	/** As wide as the window, and as high as it needs: only a small window scrolls. */
-	private static final class Sheet extends JPanel implements Scrollable {
+	static final class Sheet extends JPanel implements Scrollable {
 		private static final long serialVersionUID = 1L;
 
 		Sheet() {

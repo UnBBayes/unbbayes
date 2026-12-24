@@ -163,13 +163,33 @@ public class ShareLinks implements LinkGrants {
 			return Optional.empty();
 		}
 		Timestamp now = now();
-		return jdbc.query("SELECT g.id, l.role, g.expires_at, u.display_name FROM link_grants g JOIN share_links l ON"
-				+ " l.id = g.share_link_id JOIN network n ON n.id = l.network_id JOIN users u ON u.id = n.owner_user_id"
-				+ " WHERE l.network_id = ? AND g.holder_hash = ANY (?) AND g.expires_at > ? AND " + WORKS
+		return jdbc.query("SELECT g.id, l.role, g.expires_at, u.display_name, " + NetworkMembers.PROVIDERS
+				+ " FROM link_grants g JOIN share_links l ON l.id = g.share_link_id JOIN network n ON n.id = l.network_id"
+				+ " JOIN users u ON u.id = n.owner_user_id WHERE l.network_id = ? AND g.holder_hash = ANY (?) AND g.expires_at > ? AND " + WORKS
 				+ " ORDER BY l.role = 'editor' DESC, g.expires_at DESC, g.id LIMIT 1",
 				(rs, row) -> new Grant(rs.getString("id"), role(rs), rs.getTimestamp("expires_at").toInstant(),
-						rs.getString("display_name")),
+						NetworkMembers.owner(rs)),
 				networkId, holders.toArray(String[]::new), now, now).stream().findFirst();
+	}
+
+	/**
+	 * Makes an account a member of a network by the links it has open; see {@link NetworkMembers#join}. It locks
+	 * the link: the insert may have to wait for an edit of the network, and a revoke that ended in that time would not be
+	 * seen. So either the member is there before the revoke returns, or the link makes none.
+	 *
+	 * @return the role the member has now; empty if none of the holders has a link that works
+	 */
+	Optional<Role> join(String networkId, UUID user, Set<String> holders) {
+		if (holders.isEmpty()) {
+			return Optional.empty();
+		}
+		Timestamp now = now();
+		return jdbc.query("INSERT INTO network_members AS m (network_id, user_id, role, added_by, added_at)"
+				+ " SELECT l.network_id, ?, l.role, l.created_by, ? FROM link_grants g JOIN share_links l ON l.id = g.share_link_id"
+				+ " WHERE l.network_id = ? AND g.holder_hash = ANY (?) AND g.expires_at > ? AND " + WORKS
+				+ " ORDER BY l.role = 'editor' DESC LIMIT 1 FOR SHARE OF l ON CONFLICT (network_id, user_id) DO UPDATE"
+				+ " SET role = CASE WHEN m.role = 'editor' THEN m.role ELSE EXCLUDED.role END RETURNING role",
+				(rs, row) -> role(rs), user, now, networkId, holders.toArray(String[]::new), now, now).stream().findFirst();
 	}
 
 	/** Removes grants that are over, and links that have been over for {@link #KEEP_ENDED}; returns how many rows. */

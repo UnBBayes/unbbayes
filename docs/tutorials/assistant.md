@@ -31,7 +31,8 @@ in step 6 is that tutorial.
     ollama pull qwen3.5:9b
     ```
 
-    It is about 7 GB and runs on a 16 GB Mac. UnBBayes selects Ollama by itself when it is
+    It is about 7 GB to download, and takes about 8 GB of memory after one question:
+    [How much memory a model takes](../user-guide/assistant.md#how-much-memory-a-model-takes). UnBBayes selects Ollama by itself when it is
     running with a model. Without one, pick a hosted service and use your own key:
     [Use a hosted model](../user-guide/assistant-hosted.md) says how, and what is sent. With **Google Gemini**, read the
     two notes on the screen first.

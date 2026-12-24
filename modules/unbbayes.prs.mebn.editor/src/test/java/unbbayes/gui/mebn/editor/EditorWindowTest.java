@@ -23,7 +23,6 @@ import java.util.concurrent.Callable;
 
 import javax.swing.AbstractButton;
 import javax.swing.JButton;
-import javax.swing.JMenuItem;
 import javax.swing.JComponent;
 import javax.swing.JDesktopPane;
 import javax.swing.JFrame;
@@ -267,21 +266,15 @@ public class EditorWindowTest {
 			assertEquals("all of its words show", ask.getPreferredSize().width, ask.getWidth());
 			assertTrue("in the window: " + ask.getBounds(), ask.getX() + ask.getWidth() <= narrow.getWidth());
 			JButton base = (JButton) find(narrow, "knowledgeBase");
-			assertFalse("its words don't fit", base.isVisible());
-			JMenuItem item = (JMenuItem) narrow.moreMenu().getComponent(0);
-			assertEquals("so More has them, first", base.getText(), item.getText());
-			assertEquals("and why it is off", base.getToolTipText(), item.getToolTipText());
-			assertFalse(item.isEnabled());
-			narrow.setSize(1280, 600);
-			narrow.validate();
-			return null;
-		});
-		on(() -> {
-			narrow.validate();
-			JButton base = (JButton) find(narrow, "knowledgeBase");
-			assertTrue("there is room again", base.isVisible());
-			assertEquals(base.getPreferredSize().width, base.getWidth());
-			assertEquals("savePicture", narrow.moreMenu().getComponent(0).getName());
+			assertTrue("its words don't fit", base.getWidth() < base.getPreferredSize().width);
+			assertTrue("a cylinder in their place", ((Header.CutButton) base).isSmall());
+			assertEquals("", base.getText());
+			assertEquals("no wider than its sign needs", base.getMinimumSize().width, base.getWidth());
+			assertEquals("Base: vazia", base.getToolTipText(null));
+			assertEquals("Base de conhecimento: vazia", base.getAccessibleContext().getAccessibleName());
+			base.setSize(base.getPreferredSize());
+			assertEquals("the words are back", "Base: vazia", base.getText());
+			assertNull("all words show", base.getToolTipText(null));
 			narrow.close();
 			desktop.remove(narrow);
 			return null;
