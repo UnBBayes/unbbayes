@@ -122,18 +122,21 @@ então não há nada a configurar. Se você configurou um maior no Ollama, ele m
 
 | Modelo no Ollama | Memória |
 |---|---|
-| nemotron-3.5-lightning:30b | TODO GB |
-| qwen3.5:9b | TODO GB |
-| gpt-oss:20b | TODO GB |
-| gemma4:12b | TODO GB |
-| qwen3:8b | TODO GB |
-| llama3.2 | TODO GB |
+| nemotron-3.5-lightning:30b | 20 GB |
+| qwen3.5:9b | 8 GB |
+| gpt-oss:20b | 13 GB |
+| gemma4:12b | 9 GB |
+| qwen3:8b | 9 GB |
+| llama3.2 | 6 GB |
 
-Uma conversa longa ocupa mais: o qwen3.5:9b ocupou TODO GB depois de 30 pedidos na mesma conversa. Não testamos nenhum
-deles num computador com menos memória.
+Enquanto carrega e lê a primeira pergunta, o nemotron-3.5-lightning:30b chegou a ocupar 39 GB por um momento.
+
+Uma conversa longa ocupa mais. Com o qwen3.5:9b, foram até 16 GB nos primeiros 30 pedidos, e até 18 GB quando a conversa
+encheu o contexto, depois de 44. Uma conversa nova começa pequena de novo. Não testamos nenhum desses modelos num
+computador com menos memória.
 
 Quando uma conversa termina, ou quando você fecha o UnBBayes, ele pede ao Ollama que descarregue o modelo, o que libera
-essa memória. A conversa seguinte então começa TODO segundos mais tarde. O UnBBayes só descarrega um modelo que ele
+essa memória. A conversa seguinte então começa cerca de 6 segundos mais tarde, nesse Mac. O UnBBayes só descarrega um modelo que ele
 mesmo carregou, neste computador, e não mexe nele se perceber que outro programa também o usou. Qualquer outro modelo fica até o Ollama
 descarregá-lo, por padrão depois de cinco minutos sem uso.
 
