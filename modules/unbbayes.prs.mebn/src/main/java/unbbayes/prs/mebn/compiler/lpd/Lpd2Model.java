@@ -83,21 +83,21 @@ public final class Lpd2Model {
 		public final String name;
 		/** what it can be */
 		public final ValueType type;
-		/** its arguments: each variable's name and type */
-		public final Map<String, ValueType> arguments;
+		/** its arguments, in order; a variable can be there twice */
+		public final List<String> arguments;
 
-		/** @param arguments each variable's name and type, in order */
-		public Parent(String name, ValueType type, Map<String, ValueType> arguments) {
+		/** @param arguments the names of its arguments, which are variables of the MFrag */
+		public Parent(String name, ValueType type, List<String> arguments) {
 			this.name = name;
 			this.type = type;
-			this.arguments = Collections.unmodifiableMap(new LinkedHashMap<String, ValueType>(arguments));
+			this.arguments = Collections.unmodifiableList(new ArrayList<String>(arguments));
 		}
 
 		/** @return the parent as a script writes it */
 		@Override
 		public String toString() {
 			List<String> names = new ArrayList<String>();
-			for (String argument : arguments.keySet()) {
+			for (String argument : arguments) {
 				names.add(Lpd2Formatter.name(argument));
 			}
 			return Lpd2Formatter.name(name) + "(" + String.join(", ", names) + ")";
@@ -158,7 +158,13 @@ public final class Lpd2Model {
 	}
 
 	private static Parent parent(MultiEntityBayesianNetwork mebn, ResidentNode node, MultiEntityNode use) {
-		return new Parent(withoutPrefix(node.getName()), typeOf(mebn, node), variables(mebn, use.getOrdinaryVariablesInArgument()));
+		List<String> arguments = new ArrayList<String>();
+		for (OrdinaryVariable variable : use.getOrdinaryVariablesInArgument()) {
+			if (variable != null) {
+				arguments.add(variable.getName());
+			}
+		}
+		return new Parent(withoutPrefix(node.getName()), typeOf(mebn, node), arguments);
 	}
 
 	private static Map<String, ValueType> variables(MultiEntityBayesianNetwork mebn, List<OrdinaryVariable> variables) {

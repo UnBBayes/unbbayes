@@ -24,6 +24,7 @@ import org.junit.Test;
 
 import unbbayes.io.mebn.UbfIO;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
+import unbbayes.prs.mebn.ResidentNode;
 import unbbayes.prs.mebn.compiler.lpd.Lpd2Model.Parent;
 import unbbayes.prs.mebn.compiler.lpd.Lpd2Model.ValueType;
 import unbbayes.prs.mebn.compiler.lpd.LpdDiagnostic.Code;
@@ -62,12 +63,12 @@ public class Lpd2CheckerTest {
 
 	/** A node N(s, t) with parents of every sort. */
 	private static Lpd2Model model(ValueType type) {
-		List<Parent> parents = Arrays.asList(new Parent("Harm", BOOLEAN, variables("st", SHIP, "t", TIME)),
-				new Parent("Species", ValueType.states("Klingon", "Friend", "1"), variables("st", SHIP)),
-				new Parent("Class", ValueType.states("Cruiser", "Frigate"), variables("st", SHIP)),
-				new Parent("Species2", ValueType.states("Klingon", "Romulan"), variables("s", SHIP)),
-				new Parent("Subject", SHIP, variables("t", TIME)), new Parent("Load", ValueType.NUMBER, variables("s", SHIP)),
-				new Parent("Alert", BOOLEAN, variables("s", SHIP)), new Parent("sqrt", ValueType.NUMBER, variables("s", SHIP)));
+		List<Parent> parents = Arrays.asList(new Parent("Harm", BOOLEAN, Arrays.asList("st", "t")),
+				new Parent("Species", ValueType.states("Klingon", "Friend", "1"), Arrays.asList("st")),
+				new Parent("Class", ValueType.states("Cruiser", "Frigate"), Arrays.asList("st")),
+				new Parent("Species2", ValueType.states("Klingon", "Romulan"), Arrays.asList("s")),
+				new Parent("Subject", SHIP, Arrays.asList("t")), new Parent("Load", ValueType.NUMBER, Arrays.asList("s")),
+				new Parent("Alert", BOOLEAN, Arrays.asList("s")), new Parent("sqrt", ValueType.NUMBER, Arrays.asList("s")));
 		return new Lpd2Model("N", type, Arrays.asList("s", "t"), VARIABLES, Arrays.asList(SHIP, TIME), parents);
 	}
 
@@ -180,6 +181,39 @@ public class Lpd2CheckerTest {
 		errors(STATES, false, "let n = 1; " + when("Alert(n)"), "UNKNOWN_VARIABLE n");
 	}
 
+	/** The node's own arguments have one value each, so in the place of one of them another one is another instance, which is no parent. */
+	@Test
+	public void swappedArguments() throws Exception {
+		Map<String, ValueType> variables = variables("x", SHIP, "y", SHIP, "z", SHIP);
+		Lpd2Model near = new Lpd2Model("N", ValueType.states("Low", "High"), Arrays.asList("x", "y"), variables, Arrays.asList(SHIP),
+				Arrays.asList(new Parent("Near", BOOLEAN, Arrays.asList("x", "y")), new Parent("Far", BOOLEAN, Arrays.asList("x", "z")),
+						new Parent("Both", BOOLEAN, Arrays.asList("x", "y")), new Parent("Both", BOOLEAN, Arrays.asList("y", "x")),
+						new Parent("Self", BOOLEAN, Arrays.asList("x", "x"))));
+		assertEquals("Line 1, column 13: 'Near(y, x)' does not have the arguments of this parent. Write Near(x, y).",
+				errors(near, false, when("Near(y, x)"), "WRONG_ARGUMENTS Near(y, x)").get(0).getMessage());
+		errors(near, false, when("Near(x, x)"), "WRONG_ARGUMENTS Near(x, x)");
+		errors(near, false, when("Far(y, x)"), "WRONG_ARGUMENTS Far(y, x)");
+		errors(near, false, when("any { y : Near(y, x) }"), "WRONG_ARGUMENTS Near(y, x)");
+		errors(near, false, when("Self(x, y)"), "WRONG_ARGUMENTS Self(x, y)");
+		fine(near, when("Near(x, y)"), when("Far(x, y)"), when("Both(y, x) and Both(x, y)"), when("Self(x, x)"),
+				when("any { z : Near(z, y) }"), when("any { y : Near(x, y) }"), when("any { x, y : Near(y, x) }"));
+
+		ResidentNode related = UbfIO.getInstance().loadMebn(new File("examples/mebn/LahoreBombing/LahoreBombing.ubf"))
+				.getDomainResidentNode("SNRelated");
+		String script = "lpd2 case { SNRival(%s) -> " + related.getPossibleValueList().get(0).getName() + "; else -> "
+				+ related.getPossibleValueList().get(1).getName() + " }";
+		assertEquals(Collections.emptyList(), Lpd2Checker.check(String.format(script, "agt1, agt2"), related).getErrors());
+		assertEquals(Code.WRONG_ARGUMENTS, Lpd2Checker.check(String.format(script, "agt2, agt1"), related).getErrors().get(0).getCode());
+	}
+
+	@Test
+	public void theMessageSaysWhereAVariableBelongs() {
+		assertEquals("Line 1, column 30: 's' is the value that a \"let\" defines, and the arguments of a parent are variables. Give the \"let\" "
+				+ "another name.", errors(STATES, false, "let s = 1; " + when("Alert(s)"), "UNKNOWN_VARIABLE s").get(0).getMessage());
+		assertTrue(errors(YES_NO, false, "noisy_or { leak: 0, Alert(st) -> .5 }", "UNBOUND_VARIABLE st").get(0).getMessage()
+				.endsWith("Declare it at the start of this cause: for st : …"));
+	}
+
 	@Test
 	public void sameNameTwice() {
 		error("{ Low: .5, Low: .5 }", "DUPLICATE_NAME Low");
@@ -266,6 +300,7 @@ public class Lpd2CheckerTest {
 		errors(STATES, true, "case { Alert(s) -> { Low: 1 }; else -> High }", "NOT_DETERMINED { Low: 1 }");
 		errors(STATES, true, "categorical([1, 0, 0])", "NOT_DETERMINED categorical([1, 0, 0])");
 		errors(NUMBER, true, "normal(0, 1)", "NOT_DETERMINED normal(0, 1)");
+		errors(NUMBER, true, "{ Low: 1 }", "NOT_DETERMINED { Low: 1 }");
 		errors(NUMBER, true, "Species(s)", "NOT_A_NUMBER Species(s)");
 		errors(YES_NO, true, "noisy_or { leak: 0 }", "NOT_DETERMINED noisy_or { leak: 0 }");
 	}
@@ -345,8 +380,8 @@ public class Lpd2CheckerTest {
 	/** Whatever a script says, the checker ends, and each error and warning has a place inside the text and a complete message. */
 	@Test
 	public void randomScripts() {
-		List<Parent> parents = Arrays.asList(new Parent("x", ValueType.states("rest", "1.5 L"), variables("st", SHIP)),
-				new Parent("min", ValueType.NUMBER, variables()), new Parent("leak", BOOLEAN, variables("_a1", null)));
+		List<Parent> parents = Arrays.asList(new Parent("x", ValueType.states("rest", "1.5 L"), Arrays.asList("st")),
+				new Parent("min", ValueType.NUMBER, Collections.<String>emptyList()), new Parent("leak", BOOLEAN, Arrays.asList("_a1")));
 		Map<String, ValueType> variables = variables("st", SHIP, "_a1", null, "case", TIME);
 		Map<Code, Integer> seen = new TreeMap<Code, Integer>();
 		for (int seed = 0; seed < 3000; seed++) {

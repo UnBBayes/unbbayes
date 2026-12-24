@@ -117,6 +117,8 @@ public final class Lpd2Checker {
 		final Let let;
 		/** the value of a let, if it is known */
 		final Double constant;
+		/** whether it is one of the node's own arguments, which have one value in the whole script */
+		boolean own;
 
 		Item(ValueType type, Let let, Double constant) {
 			this.type = type;
@@ -173,6 +175,8 @@ public final class Lpd2Checker {
 	private final List<LpdDiagnostic> errors = new ArrayList<LpdDiagnostic>();
 	private final List<LpdDiagnostic> warnings = new ArrayList<LpdDiagnostic>();
 	private final Set<Let> unused = new LinkedHashSet<Let>();
+	/** whether the place is in a cause of a noisy distribution, where "for" declares variables */
+	private boolean inCause;
 
 	private Lpd2Checker(String source, Lpd2Model model, boolean determined) {
 		this.source = source;
@@ -204,7 +208,9 @@ public final class Lpd2Checker {
 		Lpd2Checker checker = new Lpd2Checker(script, model, determined);
 		Scope scope = new Scope(null);
 		for (Map.Entry<String, ValueType> argument : model.arguments.entrySet()) {
-			scope.items.put(argument.getKey(), new Item(argument.getValue(), null, null));
+			Item item = new Item(argument.getValue(), null, null);
+			item.own = true;
+			scope.items.put(argument.getKey(), item);
 		}
 		checker.block(parsed.getScript().body, scope);
 		for (Let let : checker.unused) {
@@ -306,7 +312,9 @@ public final class Lpd2Checker {
 			notDetermined(body);
 		} else if (numeric != model.type.isNumber()) {
 			notADistribution(body);
-			return;
+		}
+		if (numeric != model.type.isNumber()) {
+			return; // its states or bins can't be those of the node
 		}
 		if (body instanceof Row) {
 			row((Row) body, scope);
@@ -465,12 +473,14 @@ public final class Lpd2Checker {
 		effect(noisy.max, noisy.leak, scope);
 		for (Cause cause : noisy.causes) {
 			Scope inside = new Scope(scope);
+			inCause = true;
 			variables(cause.variables, inside);
 			if (cause.where != null) {
 				condition(cause.where, inside);
 			}
 			condition(cause.guard, inside);
 			effect(noisy.max, cause.effect, inside);
+			inCause = false;
 		}
 	}
 
@@ -641,7 +651,7 @@ public final class Lpd2Checker {
 			error(Code.WRONG_ARGUMENTS, at.start, at.end, "ParentNeedsArguments", parents.size() == 1 ? parents.get(0).toString() : null, name,
 					forms(parents));
 		} else if (model.variables.containsKey(name)) {
-			error(Code.UNBOUND_VARIABLE, at, "VariableOutsideSet", name);
+			unbound(at, name);
 		} else if (number) {
 			unknown(Code.UNDECLARED_VALUE, at, name, "UndeclaredName", scope.names(true), "");
 		} else {
@@ -651,6 +661,10 @@ public final class Lpd2Checker {
 			}
 			unknown(Code.UNKNOWN_PARENT, at, name, "UnknownParent", candidates, "");
 		}
+	}
+
+	private void unbound(Node at, String name) {
+		error(Code.UNBOUND_VARIABLE, at, inCause ? "VariableOutsideFor" : "VariableOutsideSet", name);
 	}
 
 	private ValueType application(Application a, Scope scope) {
@@ -736,7 +750,7 @@ public final class Lpd2Checker {
 	/** Checks the arguments of a parent. @return the parent's type; the parent exists */
 	private ValueType parent(Application a, Scope scope) {
 		List<Parent> parents = parents(a.name);
-		List<ValueType> types = new ArrayList<ValueType>();
+		List<Item> written = new ArrayList<Item>();
 		boolean known = true;
 		boolean names = true;
 		for (Argument arg : a.args) {
@@ -747,15 +761,15 @@ public final class Lpd2Checker {
 			Item item = use(name, scope);
 			if (item == null || item.let != null) {
 				known = false;
-				wrongInstance(a.args.get(i), name, parents, scope);
+				wrongInstance(a.args.get(i), name, item, parents, scope);
 			}
-			types.add(item == null ? null : item.type);
+			written.add(item);
 		}
 		if (names && !known) {
 			return parents.get(0).type;
 		}
 		for (Parent parent : parents) {
-			if (names && fits(types, new ArrayList<ValueType>(parent.arguments.values()))) {
+			if (names && fits(a, written, parent.arguments)) {
 				return parent.type;
 			}
 		}
@@ -763,12 +777,21 @@ public final class Lpd2Checker {
 		return parents.get(0).type;
 	}
 
-	private static boolean fits(List<ValueType> written, List<ValueType> declared) {
+	/**
+	 * @return whether the arguments can be those of a parent in the network: each has the type that is declared, and where the parent has
+	 *         one of the node's own arguments, no other own argument is written, because that is another instance
+	 */
+	private boolean fits(Application a, List<Item> written, List<String> declared) {
 		if (written.size() != declared.size()) {
 			return false;
 		}
 		for (int i = 0; i < written.size(); i++) {
-			if (written.get(i) != null && declared.get(i) != null && !written.get(i).canEqual(declared.get(i))) {
+			ValueType type = model.variables.get(declared.get(i));
+			if (written.get(i).type != null && type != null && !written.get(i).type.canEqual(type)) {
+				return false;
+			}
+			if (written.get(i).own && model.arguments.containsKey(declared.get(i))
+					&& !declared.get(i).equals(((NameValue) a.args.get(i).value).name)) {
 				return false;
 			}
 		}
@@ -776,9 +799,13 @@ public final class Lpd2Checker {
 	}
 
 	/** Reports an argument of a parent that is not a variable here: a wrong instance name. */
-	private void wrongInstance(Argument at, String name, List<Parent> parents, Scope scope) {
+	private void wrongInstance(Argument at, String name, Item item, List<Parent> parents, Scope scope) {
+		if (item != null) {
+			error(Code.UNKNOWN_VARIABLE, at, "LetAsArgument", name);
+			return;
+		}
 		if (model.variables.containsKey(name)) {
-			error(Code.UNBOUND_VARIABLE, at, "VariableOutsideSet", name);
+			unbound(at, name);
 			return;
 		}
 		for (ValueType type : model.entityTypes.values()) {

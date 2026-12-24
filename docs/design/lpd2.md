@@ -405,6 +405,8 @@ name      = letter { letter | digit | "_" } | "`" any text "`"
   A bare name compared with a discrete parent is read as that parent's state.
 - **Variables.** Outside a set, only the node's own arguments can be used: another variable can stand for several
   entities. The arguments of a parent are variables, never entities.
+  Where a parent has one of the node's own arguments, a script can't write another of them: for a parent `Near(x, y)` of
+  a node with the arguments `x` and `y`, `Near(y, x)` is an error.
 
 ### The text format for models (#1213)
 

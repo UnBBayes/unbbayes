@@ -79,6 +79,8 @@ public class Resources extends ListResourceBundle {
 		{"UnknownInstance","Line {0}, column {1}: there is no variable ''{2}'' here.{4}"},
 		{"EntityAsArgument","Line {0}, column {1}: ''{2}'' is an entity, and the arguments of a parent are variables. To ask about one entity, compare a variable with it in a set: any '{' x where x = {2} : … '}'."},
 		{"VariableOutsideSet","Line {0}, column {1}: ''{2}'' can stand for several entities here. Use it in a set that starts with it: any '{' {2} : … '}'."},
+		{"VariableOutsideFor","Line {0}, column {1}: ''{2}'' can stand for several entities here. Declare it at the start of this cause: for {2} : …"},
+		{"LetAsArgument","Line {0}, column {1}: ''{2}'' is the value that a \"let\" defines, and the arguments of a parent are variables. Give the \"let\" another name."},
 		{"UnknownSetVariable","Line {0}, column {1}: ''{2}'' is not a variable of the MFrag. A new variable needs its type: {2} in Type.{4}"},
 		{"UnknownType","Line {0}, column {1}: the model has no type ''{2}''.{3}"},
 		{"AggregateNeedsValue","Line {0}, column {1}: ''{2}'' needs a value after \":\"."},

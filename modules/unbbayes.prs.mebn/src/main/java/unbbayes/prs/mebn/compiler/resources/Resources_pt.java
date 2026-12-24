@@ -79,6 +79,8 @@ public class Resources_pt extends ListResourceBundle {
 		{"UnknownInstance","Linha {0}, coluna {1}: não há uma variável ''{2}'' aqui.{4}"},
 		{"EntityAsArgument","Linha {0}, coluna {1}: ''{2}'' é uma entidade, e os argumentos de um pai são variáveis. Para perguntar sobre uma entidade, compare uma variável com ela em um conjunto: any '{' x where x = {2} : … '}'."},
 		{"VariableOutsideSet","Linha {0}, coluna {1}: ''{2}'' pode representar várias entidades aqui. Use-a em um conjunto que comece com ela: any '{' {2} : … '}'."},
+		{"VariableOutsideFor","Linha {0}, coluna {1}: ''{2}'' pode representar várias entidades aqui. Declare-a no começo desta causa: for {2} : …"},
+		{"LetAsArgument","Linha {0}, coluna {1}: ''{2}'' é o valor que um \"let\" define, e os argumentos de um pai são variáveis. Dê outro nome ao \"let\"."},
 		{"UnknownSetVariable","Linha {0}, coluna {1}: ''{2}'' não é uma variável do MFrag. Uma variável nova precisa do seu tipo: {2} in Tipo.{4}"},
 		{"UnknownType","Linha {0}, coluna {1}: o modelo não tem o tipo ''{2}''.{3}"},
 		{"AggregateNeedsValue","Linha {0}, coluna {1}: ''{2}'' precisa de um valor depois de \":\"."},
