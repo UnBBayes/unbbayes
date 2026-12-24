@@ -68,6 +68,7 @@ class NetworkServiceSoftEvidenceLimitTest {
 	void theNextRequestIsAnsweredAfterACallOverTheLimit() throws Exception {
 		NetworkService service = service(0);
 		String id = network(service);
+		ok(service, id, "compile", "{}"); // so that no answer says it was compiled for it
 		String before = ok(service, id, "query", "{}").toString();
 		long version = service.version(id);
 		service.setSoftEvidenceLimit(VERY_SHORT);
