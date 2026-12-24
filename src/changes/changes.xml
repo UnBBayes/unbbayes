@@ -9,6 +9,9 @@
 	<body>
 	
 		<release version="4.52.0" date="unreleased" description="Changes after 4.51.1. Issues refer to https://github.com/UnBBayes/unbbayes/issues">
+			<action dev="Rommel Carvalho" type="add" issue="2960">
+				Plug-in MEBN 1.24.0: a program can stop a query of the default algorithm. ModelController.query and MEBNQueryService.generateSSBN take a signal that is asked between the steps, while the structure is built and while a table is filled; a stop throws QueryCancelledException, and the same query can be asked again. ModelController.isQueryCancellable says whether the chosen algorithm can stop. No window uses it yet. (2960)
+			</action>
 			<action dev="Rommel Carvalho" type="fix" issue="2951">
 				Plug-in MEBN 1.24.0: in an LPD script, a state or variable that starts with a lowercase "i" is no longer taken for an "if" after a comma, and an "IF" in capitals after a comma is. (2951)
 			</action>
@@ -43,9 +46,6 @@
 			</action>
 		</release>
 		<release version="4.51.0" date="unreleased" description="Changes after 4.50.0. Issues refer to https://github.com/UnBBayes/unbbayes/issues">
-			<action dev="Rommel Carvalho" type="add" issue="2960">
-				Plug-in MEBN 1.24.0: a program can stop a query of the default algorithm. ModelController.query and MEBNQueryService.generateSSBN take a signal that is asked between the steps, while the structure is built and while a table is filled; a stop throws QueryCancelledException, and the same query can be asked again. ModelController.isQueryCancellable says whether the chosen algorithm can stop. No window uses it yet. (2960)
-			</action>
 			<action dev="Rommel Carvalho" type="fix" issue="2959">
 				Plug-in MEBN 1.24.0: two things no longer use the MEBN engine at the same moment in one program. While a query runs, or a knowledge base is loaded, saved, cleared or created, the same actions in another MEBN window show a message that says what is using the engine and change nothing. Headless queries and MEBN Learning wait for their turn. (2959)
 			</action>

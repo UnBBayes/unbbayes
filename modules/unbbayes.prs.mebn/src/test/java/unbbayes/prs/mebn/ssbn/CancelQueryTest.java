@@ -303,6 +303,12 @@ public class CancelQueryTest {
 		assertFalse("another structure builder, as in PR-OWL 2's text mode", generator.isCancellable());
 
 		generator = generator();
+		BuilderStructureImpl builder = (BuilderStructureImpl) BuilderStructureImpl.newInstance();
+		builder.setContextEvaluationFactory(ssbn -> new MFragContextNodeAvaliator2(ssbn));
+		generator.setBuilderStructure(builder);
+		assertFalse("another evaluator of context nodes", generator.isCancellable());
+
+		generator = generator();
 		generator.setPruneStructure(ssbn -> { });
 		assertFalse("another pruner", generator.isCancellable());
 		generator.setPruneStructure(PruneStructureImpl.newInstance());

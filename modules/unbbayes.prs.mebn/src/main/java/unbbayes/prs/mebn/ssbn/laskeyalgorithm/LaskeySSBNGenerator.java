@@ -33,6 +33,7 @@ import unbbayes.prs.mebn.ssbn.CancellableSSBNGenerator;
 import unbbayes.prs.mebn.ssbn.IBuilderLocalDistribution;
 import unbbayes.prs.mebn.ssbn.IBuilderStructure;
 import unbbayes.prs.mebn.ssbn.LiteralEntityInstance;
+import unbbayes.prs.mebn.ssbn.MFragContextNodeEvaluationFactoryImpl;
 import unbbayes.prs.mebn.ssbn.OVInstance;
 import unbbayes.prs.mebn.ssbn.Parameters;
 import unbbayes.prs.mebn.ssbn.Query;
@@ -114,13 +115,15 @@ public class LaskeySSBNGenerator implements CancellableSSBNGenerator {
 	/**
 	 * {@inheritDoc}
 	 * <p>
-	 * Only this class itself with its own steps can: a subclass, or another structure builder, pruner or table step, may do
-	 * long work that never looks at the signal. Compiling the network is Core's code and doesn't look at it either (#2913),
-	 * so a stop asked for during that step takes effect when the step ends.
+	 * Only this class itself with its own steps can: a subclass, or another structure builder, context evaluator, pruner
+	 * or table step, may do long work that never looks at the signal. Compiling the network is Core's code and doesn't look
+	 * at it either (#2913), so a stop asked for during that step takes effect when the step ends.
 	 */
 	@Override
 	public boolean isCancellable() {
 		return getClass() == LaskeySSBNGenerator.class && isExactly(getBuilderStructure(), BuilderStructureImpl.class)
+				&& isExactly(((BuilderStructureImpl) getBuilderStructure()).getContextEvaluationFactory(),
+						MFragContextNodeEvaluationFactoryImpl.class)
 				&& isExactly(getPruneStructure(), PruneStructureImpl.class)
 				&& isExactly(getBuildLocalDistribution(), BuilderLocalDistributionImpl.class)
 				&& isExactly(((BuilderLocalDistributionImpl) getBuildLocalDistribution()).getCptForSSBNNodeGeneratorBuilder(),
