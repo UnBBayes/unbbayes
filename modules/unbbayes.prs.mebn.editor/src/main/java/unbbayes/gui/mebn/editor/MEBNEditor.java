@@ -92,10 +92,13 @@ public class MEBNEditor extends JPanel {
 
 	/** What the user wants with the text typed in the table windows. */
 	enum Typed {
-		KEEP, DISCARD, CANCEL
+		APPLY, DISCARD, CANCEL
 	}
 
 	private static final String CANVAS = "canvas", EMPTY = "empty", MODEL = "model", MAP = "map";
+
+	/** How many tables the question about them names; more would make it too high. */
+	private static final int TABLES_NAMED = 5;
 
 	/** Between a node that is added from the tree and the nodes above it. */
 	private static final int NODE_GAP = 40;
@@ -911,7 +914,7 @@ public class MEBNEditor extends JPanel {
 		}
 		Collections.sort(names);
 		Typed answer = askAboutTables.apply(names);
-		if (answer == Typed.KEEP) {
+		if (answer == Typed.APPLY) {
 			typed.forEach(classic::keepTable);
 		}
 		return answer != Typed.CANCEL;
@@ -923,17 +926,27 @@ public class MEBNEditor extends JPanel {
 		dialog.setName("tablesQuestion");
 		dialog.setVisible(true); // until it is answered
 		dialog.dispose();
-		return words.get("tablesKeep").equals(pane.getValue()) ? Typed.KEEP
+		return words.get("tablesApply").equals(pane.getValue()) ? Typed.APPLY
 				: words.get("tablesDiscard").equals(pane.getValue()) ? Typed.DISCARD : Typed.CANCEL; // also Esc
 	}
 
 	/** @return the question about the text in the table windows of these nodes */
 	JOptionPane tablesQuestion(List<String> names) {
-		String keep = words.get("tablesKeep");
-		String question = names.size() == 1 ? words.get("tableTyped", names.get(0))
-				: words.get("tablesTyped", String.join(", ", names));
-		return new JOptionPane(Look.plain(question), JOptionPane.QUESTION_MESSAGE, JOptionPane.YES_NO_CANCEL_OPTION, null,
-				new Object[] {keep, words.get("tablesDiscard"), words.get("cancel")}, keep);
+		String apply = words.get("tablesApply");
+		List<JLabel> lines = new ArrayList<JLabel>();
+		if (names.size() == 1) {
+			lines.add(Look.plain(words.get("tableTyped", names.get(0))));
+		} else {
+			lines.add(Look.plain(words.get("tablesTyped")));
+			for (String name : names.subList(0, Math.min(TABLES_NAMED, names.size()))) {
+				lines.add(Look.plain(name));
+			}
+			if (names.size() > TABLES_NAMED) {
+				lines.add(Look.plain(words.get("tablesMore", names.size() - TABLES_NAMED)));
+			}
+		}
+		return new JOptionPane(lines.toArray(), JOptionPane.QUESTION_MESSAGE, JOptionPane.YES_NO_CANCEL_OPTION, null,
+				new Object[] {apply, words.get("tablesDiscard"), words.get("cancel")}, apply);
 	}
 
 	/**

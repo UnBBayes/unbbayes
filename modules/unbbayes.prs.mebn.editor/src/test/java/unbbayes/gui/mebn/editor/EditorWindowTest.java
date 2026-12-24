@@ -18,9 +18,11 @@ import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
 import java.util.concurrent.Callable;
 
 import javax.swing.AbstractButton;
+import javax.swing.JButton;
 import javax.swing.JComponent;
 import javax.swing.JDesktopPane;
 import javax.swing.JFrame;
@@ -238,13 +240,32 @@ public class EditorWindowTest {
 		});
 	}
 
+	/** In Portuguese, whose words are longer. 640 px is what text at 200% leaves of a screen of 1280 px. */
 	@Test
-	public void askStaysInTheHeaderOfAVeryNarrowWindow() throws Exception {
-		width(680); // the Portuguese words need 660
+	public void theHeaderFitsIn640Pixels() throws Exception {
+		MEBNEditor narrow = on(() -> {
+			MEBNEditor shown = new MEBNEditor(new UbfIO().loadMebn(STAR_TREK), null, new Locale("pt"));
+			shown.setBounds(0, 0, 640, 600);
+			desktop.add(shown);
+			main.validate();
+			return shown;
+		});
 		on(() -> {
-			assertTrue(button("list").isShowing() && button("details").isShowing());
-			assertTrue("all of it shows", button("ask").getX() + button("ask").getWidth() <= editor.getWidth());
-			assertEquals(button("ask").getPreferredSize().width, button("ask").getWidth());
+			narrow.validate();
+			return null;
+		});
+		on(() -> {
+			assertTrue(find(narrow, "list").isShowing() && find(narrow, "details").isShowing());
+			Component ask = find(narrow, "ask");
+			assertEquals("all of its words show", ask.getPreferredSize().width, ask.getWidth());
+			assertTrue("in the window: " + ask.getBounds(), ask.getX() + ask.getWidth() <= narrow.getWidth());
+			JButton base = (JButton) find(narrow, "knowledgeBase");
+			assertTrue("its words are cut", base.getWidth() < base.getPreferredSize().width);
+			assertEquals("Base: vazia. " + base.getToolTipText(), base.getToolTipText(null));
+			base.setSize(base.getPreferredSize());
+			assertEquals("all words show, so only why it is off", base.getToolTipText(), base.getToolTipText(null));
+			narrow.close();
+			desktop.remove(narrow);
 			return null;
 		});
 	}
@@ -361,7 +382,7 @@ public class EditorWindowTest {
 		assertTrue("nothing changed", table.isShowing() && other.isShowing() && window.isShowing());
 		assertEquals(before, danger.getTableFunction());
 
-		assertTrue(typeAndClose(table, MEBNEditor.Typed.KEEP));
+		assertTrue(typeAndClose(table, MEBNEditor.Typed.APPLY));
 		assertTrue(danger.getTableFunction(), danger.getTableFunction().trim().endsWith("ZZZ ZZZ"));
 		assertFalse("they close with the editor", table.isDisplayable() || other.isDisplayable());
 	}
@@ -391,12 +412,20 @@ public class EditorWindowTest {
 	}
 
 	@Test
-	public void theQuestionHasThreeAnswers() throws Exception {
+	public void theQuestionNamesAtMostFiveTables() throws Exception {
 		on(() -> {
 			assertEquals(3, editor.tablesQuestion(Arrays.asList("A")).getOptions().length);
-			assertTrue(((JLabel) editor.tablesQuestion(Arrays.asList("A", "B")).getMessage()).getText().contains("A, B"));
+			assertEquals(1, lines("A"));
+			assertEquals("the sentence, and a line for each", 6, lines("A", "B", "C", "D", "E"));
+			assertEquals("and how many more", 7, lines("A", "B", "C", "D", "E", "F", "G", "H"));
+			Object[] all = (Object[]) editor.tablesQuestion(Arrays.asList("A", "B", "C", "D", "E", "F", "G", "H")).getMessage();
+			assertTrue(((JLabel) all[6]).getText().contains("3"));
 			return null;
 		});
+	}
+
+	private int lines(String... tables) {
+		return ((Object[]) editor.tablesQuestion(Arrays.asList(tables)).getMessage()).length;
 	}
 
 	/** With all that it opened: the map, a table and the options. */

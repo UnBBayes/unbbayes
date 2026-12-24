@@ -107,12 +107,13 @@ public class Resources extends ListResourceBundle {
 			{"list", "List"},
 			{"listHint", "Show or hide the model's parts"},
 			{"details", "Details"},
-			{"detailsHint", "Show or hide what the selected element has"},
-			{"tablesTitle", "Unsaved tables"},
+			{"detailsHint", "Show or hide the details of the selected element"},
+			{"tablesTitle", "Apply the changes?"},
 			{"tableTyped", "The table of {0} has changes that aren't in the model yet."},
-			{"tablesTyped", "These tables have changes that aren't in the model yet: {0}."},
-			{"tablesKeep", "Keep the changes"},
-			{"tablesDiscard", "Discard them"},
+			{"tablesTyped", "These tables have changes that aren't in the model yet:"},
+			{"tablesMore", "and {0} more"},
+			{"tablesApply", "Apply"},
+			{"tablesDiscard", "Discard"},
 			{"editingPaused", "Editing is paused until the answer is ready."},
 		};
 	}

@@ -2,12 +2,15 @@ package unbbayes.gui.mebn.editor;
 
 import java.awt.Component;
 import java.awt.Dimension;
+import java.awt.event.MouseEvent;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
 import javax.swing.JButton;
+import javax.swing.JComponent;
 import javax.swing.JPanel;
 import javax.swing.JToggleButton;
+import javax.swing.JToolTip;
 
 import com.formdev.flatlaf.util.UIScale;
 
@@ -29,8 +32,8 @@ class Header extends JPanel {
 	final ViewSwitch views;
 	/** Opens and closes the inspector; it shows only while the window is too narrow for the inspector. */
 	final JToggleButton details;
-	private final Component afterList = Box.createHorizontalStrut(UIScale.scale(8));
-	private final Component beforeDetails = Box.createHorizontalStrut(UIScale.scale(8));
+	private final Component afterList = new Gap();
+	private final Component beforeDetails = new Gap();
 	final JButton knowledgeBase;
 	final JButton more;
 	final JButton ask;
@@ -44,8 +47,8 @@ class Header extends JPanel {
 		views.setNameAt(1, "viewMap");
 		views.setNameAt(2, "viewBeliefs");
 		views.setEnabledAt(2, false, words.get("beliefsLater"));
-		knowledgeBase = Look.button("knowledgeBase", words.get("knowledgeBaseEmpty"), words.get("knowledgeBaseLater"));
-		knowledgeBase.putClientProperty("html.disable", Boolean.TRUE); // a plug-in may write a file's name in it
+		knowledgeBase = new CutButton();
+		knowledgeBase.setName("knowledgeBase");
 		more = Look.button("more", words.get("more"), null);
 		more.setToolTipText(words.get("moreHint"));
 		Look.opensMenu(more);
@@ -60,9 +63,10 @@ class Header extends JPanel {
 		add(details);
 		showList(false, false);
 		showDetails(false, false);
+		setObservations(0);
 		add(Box.createHorizontalGlue());
 		for (JButton button : new JButton[] {knowledgeBase, more, ask}) {
-			add(Box.createHorizontalStrut(UIScale.scale(8)));
+			add(new Gap());
 			add(button);
 		}
 		applyTheme();
@@ -95,7 +99,7 @@ class Header extends JPanel {
 	void setKnowledgeBase(String title) {
 		knowledgeBase.setText(title);
 		knowledgeBase.getAccessibleContext().setAccessibleName(title);
-		knowledgeBase.setToolTipText(null);
+		knowledgeBase.setToolTipText("");
 		Look.opensMenu(knowledgeBase);
 		knowledgeBase.setEnabled(true);
 	}
@@ -109,6 +113,56 @@ class Header extends JPanel {
 				: words.count("knowledgeBase", observations));
 		knowledgeBase.getAccessibleContext().setAccessibleName(observations == 0 ? words.get("knowledgeBaseLongEmpty")
 				: words.count("knowledgeBaseLong", observations));
+	}
+
+	/** The space between two buttons, from outline to outline 12 px, and 6 px while <b>List</b> says that the row is short. */
+	private class Gap extends JComponent {
+
+		private static final long serialVersionUID = 1L;
+
+		@Override
+		public Dimension getPreferredSize() {
+			return new Dimension(UIScale.scale(list.isVisible() ? 2 : 8), 0); // the outlines are 2 px inside the buttons
+		}
+
+		@Override
+		public Dimension getMinimumSize() {
+			return getPreferredSize();
+		}
+
+		@Override
+		public Dimension getMaximumSize() {
+			return getPreferredSize();
+		}
+	}
+
+	/**
+	 * A button whose words may be cut; then its tooltip has all of them, and after them why it is off. It shows words as they
+	 * are, because a plug-in may write a file's name in it.
+	 */
+	private static class CutButton extends JButton {
+
+		private static final long serialVersionUID = 1L;
+
+		CutButton() {
+			putClientProperty("html.disable", Boolean.TRUE);
+			setToolTipText(""); // registers it for tooltips; the text is decided when one is asked for
+		}
+
+		@Override
+		public String getToolTipText(MouseEvent event) {
+			String why = getToolTipText() == null ? "" : getToolTipText();
+			String words = getWidth() < getPreferredSize().width ? getText() : "";
+			String tip = words + (words.isEmpty() || why.isEmpty() ? "" : ". ") + why;
+			return tip.isEmpty() ? null : tip;
+		}
+
+		@Override
+		public JToolTip createToolTip() {
+			JToolTip tip = super.createToolTip();
+			tip.putClientProperty("html.disable", Boolean.TRUE);
+			return tip;
+		}
 	}
 
 	@Override
