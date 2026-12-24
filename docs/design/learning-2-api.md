@@ -121,7 +121,7 @@ classDiagram
 | `LearningData` | The rows as state numbers, how often each row occurs, and the gaps. `read` reports a bad line with its number |
 | `LearningDataReader` | The choices for reading a file: `missing`, `countColumn`, `separator` and `firstRowHasNames`, and then `read()`. See D8 |
 | `LearningMethod` | An enum: GES (the default), Tabu, hill climbing, both of these averaged, K2, PC-stable, MMHC and B. It says which settings the method uses, whether it obeys facts, and whether it can learn with gaps |
-| `LearningRequest` | The choices of steps 1 to 3, made with a builder. It includes a limit on parents for one variable, which the design keeps for Java programs |
+| `LearningRequest` | The choices of steps 1 to 3, made with a builder. It includes a limit on parents for one variable, which the design keeps for Java programs. When nobody sets a seed, it is 1, and the request in the result names it like any other setting |
 | `LearningProblem` | A kind (an enum), whether it stops the run, and the variables it is about. The page writes its own sentence from these, in English or Portuguese. `toString()` is English, for programs |
 | `LearningRun` | One run, used once. A second `learn()` throws an `IllegalStateException` |
 | `LearningListener` | `progress(LearningProgress)`, and `arcsFound(LearningResult)`, which does nothing by default. See D11 |
@@ -134,14 +134,14 @@ classDiagram
 ## Key decisions
 
 - **D1. The request can't change after it is built.** The run works on another thread, so a request that the page still edits could change under it. The result can also keep the request for *Learned from* and *Learn again…*. The steps write to the builder, and `toBuilder()` starts from an old request. `StructureConstraints` can change, so the request keeps a copy.
-- **D2. `learn()` works on the thread that calls it, and there is no `start()`.** A program gets its result or an exception in the usual way, and a window calls it from a `SwingWorker`, as today. The design's first diagram had `start()`, which would need a second way to return results and errors.
+- **D2. `learn()` works on the thread that calls it, and there is no `start()`.** The caller chooses the thread. A program gets its result or an exception in the usual way, and a window calls it from a `SwingWorker`, as today. The design's first diagram had `start()`, which would need a second way to return results and errors.
 - **D3. Stop and cancel are two things.** `cancel()`, or an interrupt, makes `learn()` throw today's `LearningCancelledException`. `stopAndKeep()` ends only the resampling:
     - The resample in progress is dropped, and those that are done count.
     - If it comes earlier, the arcs are still found from all the rows, and there are no shares. The search for the arcs is never cut short.
     - **The averaged methods** have no search on all the rows: their arcs come from the resamples. After 20 of 50, the network is the average of those 20, the same as a run of 20. The first resample always finishes, as with today's time limit, so there is a network to return.
     - Both can be called from any thread, also before `learn()`. After `cancel()`, `learn()` throws at once. After `stopAndKeep()`, it finds the arcs without resampling, or averages one resample. If both were called, cancel wins. After the end they do nothing.
     - The page decides that its button shows from the 20th resample on.
-- **D4. Shares are on by default, with 200 resamples,** as Rommel decided for the page. A program that needs only the arcs writes `resamples(0)`. The averaged methods use their own resamples, 50 by default. With gaps in the data the shares are left out and the result says so, but an averaged method is refused.
+- **D4. Shares are on by default, with 200 resamples,** as Rommel decided for the page, and for programs too: the same request then gives the same result in both. A program that needs only the arcs writes `resamples(0)`. The averaged methods use their own resamples, 50 by default. With gaps in the data the shares are left out and the result says so, but an averaged method is refused.
 - **D5. Each resample gets the same request** as the run on all the rows: facts, order, settings and limits on parents. So a required arc is in every resample. Averaging needs more than that, so that no direction gets lost:
     - **Counting:** each resample's equivalence class is taken with the facts applied, as in D6. Today it is taken without them, so a required arc whose direction the data can't tell counts half for each direction.
     - **Averaging:** the arcs whose direction the facts fix go in first, the required ones before the others. The rest can't turn them. An arc that would close a circle with them loses its direction today, and could then be turned into a forbidden one. If the facts allow only that direction, the arc is left out instead, and is in the list of arcs left out.
@@ -156,7 +156,7 @@ classDiagram
 - **D9. No old helper class shows in the new signatures.** Resampling uses `Dataset` and `Dag` of the `bench` package, which were made for the benchmark. The new classes use them inside only, so 2.0 can still move them.
 - **D10. Both `createNetwork()` methods share one piece of code** for arcs, tables and layout. The tables come from `ParameterFitter`, on every row, also those with gaps. They also write the note of #3409, *learned from a file*:
     - One small helper writes the note, and today's window calls it too, because in 1.18.0 that window doesn't use these classes.
-    - `LearningData` remembers whether it came from a file. `of(DataTable, boolean fromFile)` asks for it, because a table can't tell, and a note that is missing in silence is worse than one more argument.
+    - `LearningData` remembers whether it came from a file. `of(DataTable, boolean fromFile)` asks for it, because a table can't tell, and a note that is missing in silence is worse than one more argument. Its Javadoc says: when you don't know, pass `true`.
 - **D11. The arcs can show before the shares are ready.** The design page asks for it. When the arcs from all the rows are found and resamples follow, the listener gets `arcsFound` with a complete result whose shares are *not ready yet*. A review can start with it.
     - When `learn()` returns, `useShares(result)` gives that review the shares and the arcs left out. The person's changes stay, and it isn't a step to undo. It takes only a result of the same run.
     - `leaveOutBelow` waits for the shares, and then never touches an arc that the person changed.
@@ -180,7 +180,7 @@ classDiagram
 
 - **`direct(from, to)`** is used for turning an arc and for confirming the direction it already has. Either way, the arc is no longer open.
 - **`add(from, to)`** draws a new arc or brings back one that was left out. If the two are already connected, it does what `direct` does.
-- **A change that isn't possible changes nothing** and returns the reason as a `LearningProblem`, for the status line: the arc would close a circle, with its nodes, or it goes against a fact. That includes removing a required arc. The person said both things, so the fact has to go first, in step 3. A change that worked returns an empty `Optional`.
+- **A change that isn't possible changes nothing** and returns the reason as a `LearningProblem`, for the status line: the arc would close a circle, with its nodes, or it goes against a fact. That includes removing a required arc. The person said both things, so the fact has to go first, in step 3. The message names the fact and that step. A change that worked returns an empty `Optional`.
 - **A mistake of the program** is an `IllegalArgumentException`: a name that isn't there, or `direct` or `remove` for two variables with no arc.
 - **`leaveOutBelow`** never removes an arc that is required, that the person added or directed, or that has no share.
 - **Removing an arc changes no other arc.** What was open stays open, because the data still can't tell. Only a chosen direction can make other arcs solid.
@@ -200,12 +200,10 @@ They only gain members, which `PublicApiTest` checks for the marked ones:
 
 **Today's window should not change.** It has no *must* or *can't* lines. Its averaging already gives each resample the arcs of *Relations* and the limits on parents. #3131 checks this with a test. If a number does change there, it is a fix with its own line in the release notes and the numbers before and after.
 
-## Risks and open questions
+## Risks
 
 - **Risk:** the first page needs something else. That is why this is a preview, without `@PublicApi`.
 - **Risk:** 200 resamples are slow on large data, and a program has no button. The Javadoc of `learn()` and the tutorial say how to turn them off.
-- **Question for the Uber TL:** is D2 right, with no `start()`? The Learning reviewer agrees with it.
-- **Question for the Uber TL:** is D4's default right for programs too? The Learning reviewer agrees with it. The other choice is 0 for programs, with the page asking for 200. The same request would then give a program less than the page.
 
 ## Plan
 
