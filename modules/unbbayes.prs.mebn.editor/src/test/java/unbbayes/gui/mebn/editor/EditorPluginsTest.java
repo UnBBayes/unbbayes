@@ -125,6 +125,24 @@ public class EditorPluginsTest {
 		}
 	}
 
+	/** Only for a model with the name that the test gives it. */
+	public static class PickyTab extends Tab {
+		static String wanted;
+
+		@Override
+		public boolean isFor(MultiEntityBayesianNetwork model) {
+			return model.getName().equals(wanted);
+		}
+	}
+
+	/** Can't say whether it is for a model. */
+	public static class UnsureTab extends Tab {
+		@Override
+		public boolean isFor(MultiEntityBayesianNetwork model) {
+			throw new IllegalStateException("for the test");
+		}
+	}
+
 	/** Can't be made. */
 	public static class BrokenTab implements EditorPanel {
 		@Override
@@ -547,6 +565,28 @@ public class EditorPluginsTest {
 		});
 		assertEquals("only a weak listener, so a closed editor can be freed", strong, holder.getOnReloadListeners().size());
 		assertFalse(holder.getWeakOnReloadListeners().isEmpty());
+	}
+
+	/** As PR-OWL 2's tabs, which need a model that is stored in an ontology (#2217). */
+	@Test
+	public void aTabThatIsNotForTheModelIsNotThere() throws Exception {
+		plugin(ID, extension("EditorTab", "unsure", code(UnsureTab.class), "name", "Unsure")
+				+ extension("EditorTab", "picky", code(PickyTab.class), "name", "Picky")
+				+ extension("EditorSideBarTab", "side", code(PickyTab.class), "name", "Picky side"));
+		PickyTab.wanted = "another model";
+		open(null);
+		on(() -> {
+			assertNull("no row of tabs with only MTheory in it", editor.getTopTabs());
+			assertEquals(4, editor.getSideBar().getTabCount());
+			assertTrue("the plug-in is made for this editor", all(editor, "classicOnly").isEmpty());
+
+			PickyTab.wanted = model.getName();
+			holder.notifyReload(this);
+			assertEquals("MTheory and the one for this model", 2, editor.getTopTabs().getTabCount());
+			assertEquals(5, editor.getSideBar().getTabCount());
+			click(ID + ".picky");
+			assertEquals(Collections.singletonList("tab made"), events);
+		});
 	}
 
 	@Test

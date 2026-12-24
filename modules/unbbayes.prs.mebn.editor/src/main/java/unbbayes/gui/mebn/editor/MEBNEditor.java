@@ -2039,7 +2039,7 @@ public class MEBNEditor extends JPanel {
 		while (sideBar.getTabCount() > OWN_TABS) {
 			sideBar.removeTab(sideBar.getTabCount() - 1);
 		}
-		for (EditorPlugins.Added<EditorPanel> tab : plugins.sideBarTabs) {
+		for (EditorPlugins.Added<EditorPanel> tab : forThisModel(plugins.sideBarTabs)) {
 			addPluginTab(sideBar, tab);
 		}
 		if (topTabs != null) {
@@ -2049,14 +2049,15 @@ public class MEBNEditor extends JPanel {
 		} else {
 			remove(page);
 		}
-		if (plugins.tabs.isEmpty()) {
+		List<EditorPlugins.Added<EditorPanel>> above = forThisModel(plugins.tabs);
+		if (above.isEmpty()) {
 			add(page, BorderLayout.CENTER);
 		} else {
 			topTabs = new TextTabs(words.get("topTabs"));
 			topTabs.setName("topTabs");
 			topTabs.addTab(words.get("tabMTheory"), page);
 			topTabs.setNameAt(0, "tabMTheory");
-			for (EditorPlugins.Added<EditorPanel> tab : plugins.tabs) {
+			for (EditorPlugins.Added<EditorPanel> tab : above) {
 				addPluginTab(topTabs, tab);
 			}
 			add(topTabs, BorderLayout.CENTER);
@@ -2074,6 +2075,21 @@ public class MEBNEditor extends JPanel {
 		}
 		revalidate();
 		repaint();
+	}
+
+	/** @return the tabs that are of use for the model, in the same order; one that can't say isn't among them */
+	private List<EditorPlugins.Added<EditorPanel>> forThisModel(List<EditorPlugins.Added<EditorPanel>> tabs) {
+		List<EditorPlugins.Added<EditorPanel>> found = new ArrayList<EditorPlugins.Added<EditorPanel>>();
+		for (EditorPlugins.Added<EditorPanel> tab : tabs) {
+			try {
+				if (tab.code.isFor(getModel())) {
+					found.add(tab);
+				}
+			} catch (RuntimeException | LinkageError e) {
+				e.printStackTrace(); // the others may still be for it
+			}
+		}
+		return found;
 	}
 
 	private void addPluginTab(TextTabs tabs, EditorPlugins.Added<EditorPanel> tab) {
