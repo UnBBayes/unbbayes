@@ -425,6 +425,7 @@ arithmetic, not about the model. Remember what the report said: don't rely on th
 
 1. **Leave out what you wouldn't know in time.** We tried it: with the departure delay left in, 122
    of the 188 flights were late, not 56. That model is useless, because it needs to know how late the plane left.
+   Ask the same about the weather: we used what was measured at the hour of departure. The day before, you would only have a forecast.
 2. **Look at who is left out.** Ours knows almost nothing about Envoy.
 3. **Read the test before the model,** and look for the column that you care about, not at the title.
 4. **A weak result is a result.** Better columns, such as the airport or the delay of the plane's flight before, may do more than another try with

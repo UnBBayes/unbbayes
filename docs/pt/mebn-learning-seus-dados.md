@@ -434,6 +434,7 @@ Os dois voos, na verdade, atrasaram: 170 e 119 minutos. Uma chance de 33% não q
 
 1. **Deixe de fora o que você não saberia a tempo.** Nós testamos: com o atraso da partida nas tabelas,
    122 dos 188 voos atrasaram, não 56. Esse modelo é inútil, porque precisa saber com quanto atraso o avião partiu.
+   Pergunte o mesmo sobre o clima: usamos o que foi medido na hora da partida. Na véspera, você só teria uma previsão.
 2. **Veja quem ficou de fora.** O nosso não sabe quase nada sobre a Envoy.
 3. **Leia o teste antes do modelo,** e procure a coluna que importa para você, não o título.
 4. **Um resultado fraco é um resultado.** Colunas melhores, como o aeroporto ou o atraso do voo anterior do avião, podem fazer mais do que outra
